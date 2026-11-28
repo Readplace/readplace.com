@@ -62,6 +62,8 @@ export {
 	type RunSavedLinksJobDetail,
 	SavedLinksJobCompletedEvent,
 	SavedLinksJobFailedEvent,
+	PurgeRemovedNewsletterIssuesCommand,
+	RemovedNewsletterIssuesPurgedEvent,
 	UserDataExportedEvent,
 	UserDataExportSkippedEvent,
 	type UserDataExportSkippedDetail,

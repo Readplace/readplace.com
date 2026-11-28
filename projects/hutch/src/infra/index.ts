@@ -17,6 +17,7 @@ import {
 	AgeLockDeletionDueCommand,
 	RunBulkArticlesCommand, BulkArticlesProgressedEvent,
 	RunSavedLinksJobCommand,
+	PurgeRemovedNewsletterIssuesCommand,
 	DisconnectGmailCommand,
 	GMAIL_FILTER_REWRITE_FAILED_EVENT,
 	GMAIL_EMAIL_UPDATE_FAILED_EVENT,
@@ -398,11 +399,6 @@ const dynamodb = new DynamoDBAccess("hutch-dynamodb-access", {
 	],
 });
 
-const webUsersScan = new DynamoDBAccess("hutch-web-users-scan", {
-	tables: [{ arn: storage.usersTable.arn, includeIndexes: false }],
-	actions: ["dynamodb:Scan"],
-});
-
 const oauthConditions = new DynamoDBAccess("hutch-oauth-conditions", {
 	tables: [{ arn: storage.oauthTable.arn, includeIndexes: false }],
 	actions: ["dynamodb:ConditionCheckItem"],
@@ -528,6 +524,13 @@ const heldUploadScheduleReadPolicy = {
 			Resource: `${groupArn.replace(":schedule-group/", ":schedule/")}/held-upload-*` }],
 	})),
 };
+const removedIssuesScheduleReadPolicy = {
+	name: "user-data-jobs-read-removed-issues-schedules",
+	policy: trialSchedulerGroup.arn.apply(groupArn => JSON.stringify({
+		Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "scheduler:GetSchedule",
+			Resource: `${groupArn.replace(":schedule-group/", ":schedule/")}/removed-issues-*` }],
+	})),
+};
 
 const lambda = new Lambda(LAMBDA_NAMES.hutchHandler, {
 	entryPoint: "./src/runtime/lambda.main.ts",
@@ -610,7 +613,6 @@ const lambda = new Lambda(LAMBDA_NAMES.hutchHandler, {
 		RECRAWL_SERVICE_TOKEN: pulumi.secret(requireEnv("RECRAWL_SERVICE_TOKEN")),
 		TRIAL_SCHEDULER_GROUP_NAME: trialSchedulerGroup.name,
 		TRIAL_SCHEDULER_ROLE_ARN: trialSchedulerRole.arn,
-		FOUNDING_MEMBER_LIMIT: config.require("foundingMemberLimit"),
 		STRIPE_KEEP_OFFER_COUPON_ID: config.require("stripeKeepOfferCouponId"),
 	},
 	policies: [
@@ -618,7 +620,6 @@ const lambda = new Lambda(LAMBDA_NAMES.hutchHandler, {
 		...oauthConditions.policies,
 		...webUserArticleConditions.policies,
 		...oauthOutcomesWrite.policies,
-		...webUsersScan.policies,
 		...webIssueLinksRead.policies,
 		...webCanaryReportsRead.policies,
 		...webMediaTranscriptQuota.policies,
@@ -960,7 +961,7 @@ const userDataJobsUserArticlesDynamodb = new DynamoDBAccess("user-data-jobs-user
 
 const userDataJobsEmailIdentitiesDynamodb = new DynamoDBAccess("user-data-jobs-email-identities-dynamodb", {
 	tables: [{ arn: dynamoTableArn(tableNames.emailIdentities), includeIndexes: true }],
-	actions: ["dynamodb:Query", "dynamodb:DeleteItem"],
+	actions: ["dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:DeleteItem"],
 });
 
 const userDataJobsQueue = new Sqs("user-data-jobs", {
@@ -1036,6 +1037,7 @@ const userDataJobsLambda = new Lambda("user-data-jobs", {
 		...userExportBucket.writePolicies("user-data-jobs-bucket-write"),
 		userDataJobsSchedulerManagePolicy,
 		heldUploadScheduleReadPolicy,
+		removedIssuesScheduleReadPolicy,
 	],
 });
 
@@ -1049,7 +1051,7 @@ const userDataJobsWithSQS = new SqsBackedLambda("user-data-jobs", {
 });
 
 eventBus.subscribeAll(
-	[DeleteAccountCommand, ExportUserDataCommand, RunSavedLinksJobCommand, RunBulkArticlesCommand, BulkArticlesProgressedEvent, AgeLockDeletionDueCommand],
+	[DeleteAccountCommand, ExportUserDataCommand, RunSavedLinksJobCommand, PurgeRemovedNewsletterIssuesCommand, RunBulkArticlesCommand, BulkArticlesProgressedEvent, AgeLockDeletionDueCommand],
 	userDataJobsWithSQS,
 	{ name: "user-data-jobs" },
 );
