@@ -39,10 +39,10 @@ The limits are plain. One article makes one file, with no way to bind several in
 
 | Method | Needs installed | Cost and caps | Images | Long pages | Where it fails | Tested here |
 |---|---|---|---|---|---|---|
-| **Readplace** | Nothing, it runs on a web page | No sign-up for the download | In the file, up to 3.5 MB shared by all images | Arrived whole in the test, one article per file | No file for a page behind a login | Yes |
+| **Readplace** | Nothing, it runs on a web page | No sign-up for the download | In the file, up to 3.5 MB shared by all images | Whole on Wikipedia, but the MDN guide lost its opening section. One article per file | No file for a page behind a login | Yes |
 | **EpubPress** | Chrome or Firefox extension | Free, no signup, a spare-time project | Up to 30 per book, each 1 MB or less | Up to 50 articles in one book | A book over 10 MB doesn't go by email | No |
 | **dotEPUB** | Bookmarklet, or an extension for Chrome, Firefox, Edge or Safari for Mac | No price, asks for donations | Optional, and dropped in immersive mode | Not stated | Its site is dated August 31, 2021 | No |
-| **percollate** | Node.js 14.17.0 or later, then the npm package | No account | External images bundled into the EPUB | Several pages into one book by default | Needs a terminal | Yes, 4.3.0 |
+| **percollate** | Node.js 14.17.0 or later, then the npm package | No account | External images bundled into the EPUB | Whole on Wikipedia, but the MDN guide lost its opening section. Several pages into one book by default | Needs a terminal | Yes, 4.3.0 |
 | **Calibre** | The Calibre app, and the page saved as HTML first | Not checked for this page | Whatever the saved copy holds | The whole saved file, menus included | Takes a saved file, not a link | Yes, 7.6.0 |
 | **Push to Kindle** | Nothing to start | Free for 10 articles a month, Premium $2.99 a month, no card or account to start | Not stated | Not stated | Kobo isn't on its list of destinations | No |
 
