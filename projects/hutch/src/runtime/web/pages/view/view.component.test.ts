@@ -26,6 +26,7 @@ const baseInput: ViewPageInput = {
 	readerSection: TEST_READER_SECTION,
 	now: new Date("2026-11-05T10:00:00.000Z"),
 	signedIn: false,
+	epubDownloadEmphasis: "icon",
 	articleUrl: "https://example.com/post",
 	destinationUrl: destinationUrl("https://example.com/post"),
 	appOrigin: "http://localhost:3000",

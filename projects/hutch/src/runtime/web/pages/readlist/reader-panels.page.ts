@@ -90,6 +90,7 @@ export function initReaderPanelRoutes(
 						? renderReaderDownloadsSlotOob({
 								downloadHref: readerEpubHrefFor(req, { article, appClient: appClientOf(req) }),
 								guide: epubGuideFor(req, article),
+								emphasis: "icon",
 								placements: ["toolbar", "menu"],
 							})
 						: renderReaderDownloadsOob({ articleUrl, appClient: appClientOf(req), guide: epubGuideFor(req, article) })
