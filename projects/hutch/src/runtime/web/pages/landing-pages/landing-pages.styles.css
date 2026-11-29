@@ -155,6 +155,21 @@
   max-width: 520px;
 }
 
+.lp-form-section__actions {
+  max-width: 520px;
+}
+
+.lp-form-section__actions .lp-action {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.lp-action__input--multiline {
+  flex: 0 0 auto;
+  min-height: 8rem;
+  resize: vertical;
+}
+
 .lp-steps {
   list-style: none;
   display: grid;

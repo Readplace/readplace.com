@@ -47,6 +47,7 @@ function toChapter(input: {
 		articleUrl: input.article.url,
 		title: input.article.metadata.title,
 		siteName: input.article.metadata.siteName,
+		sourceUrl: input.article.destinationUrl,
 		excerpt: input.article.metadata.excerpt,
 		summary: input.summary,
 		contentHtml: input.contentHtml,

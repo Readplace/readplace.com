@@ -287,6 +287,32 @@ export interface EpubImagesOverBudgetEvent {
 	is_authenticated: 0 | 1;
 }
 
+export interface EpubBookStartedEvent {
+	stream: typeof STREAMS.analytics;
+	event: typeof ANALYTICS_EVENTS.epubBookStarted;
+	timestamp: string;
+	path: string;
+	link_count: number;
+	new_crawl_count: number;
+	limited_count: number;
+	visitor_id: string;
+	is_authenticated: 0 | 1;
+}
+
+export interface EpubBookDownloadedEvent {
+	stream: typeof STREAMS.analytics;
+	event: typeof ANALYTICS_EVENTS.epubBookDownloaded;
+	timestamp: string;
+	path: string;
+	chapter_count: number;
+	left_out_count: number;
+	skipped_count: number;
+	skipped_bytes: number;
+	embedded_bytes: number;
+	visitor_id: string;
+	is_authenticated: 0 | 1;
+}
+
 /**
  * Emitted when a user signals intent to save an article to their queue. Born on
  * the public reader's "Save to My Readlist" click — the warmest funnel moment,
@@ -537,6 +563,8 @@ export type AnalyticsEvent =
 	| McpToolsListedEvent
 	| OAuthTokenRevokedEvent
 	| EpubImagesOverBudgetEvent
+	| EpubBookStartedEvent
+	| EpubBookDownloadedEvent
 	| HighlightCreatedEvent
 	| HighlightDeletedEvent
 	| HighlightNoteSavedEvent

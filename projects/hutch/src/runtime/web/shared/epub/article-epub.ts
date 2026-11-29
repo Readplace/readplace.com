@@ -74,6 +74,7 @@ export function initBuildArticleEpub(deps: BuildArticleEpubDependencies): BuildA
 		const frontMatter = articleFrontMatterXhtml({
 			title: params.title,
 			siteName: params.siteName,
+			sourceUrl: params.sourceUrl,
 			excerpt: params.excerpt,
 			summary: params.summary,
 		});

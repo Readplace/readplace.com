@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { strFromU8, unzipSync } from "fflate";
 import { DOMParser } from "linkedom";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { ReaderArticleHashId } from "@packages/domain/article";
+import { articleDestinationUrl, ReaderArticleHashId } from "@packages/domain/article";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
 import type { ReadArticleImage } from "@packages/provider-contracts/article-store";
 import { initReadArticleImageByIdentity } from "../../../providers/read-article-image-by-identity";
-import { type BookChapter, initBuildBookEpub } from "./book-epub";
+import { type BookChapter, deflatedBookTextBytes, initBuildBookEpub } from "./book-epub";
 import { articleBody } from "@packages/test-fixtures";
 
 const MODIFIED_AT = new Date("2026-10-12T08:30:00.000Z");
@@ -24,11 +24,18 @@ function chapter(input: Partial<BookChapter> & { articleUrl: string }): BookChap
 	return {
 		title: "Untitled",
 		siteName: "Example",
+		sourceUrl: articleDestinationUrl({ url: input.articleUrl, displayUrl: undefined }),
 		excerpt: "",
 		summary: undefined,
 		contentHtml: articleBody("<p>Body.</p>"),
 		...input,
 	};
+}
+
+function bookBuilder(deps: { readArticleImage: ReadArticleImage; maxImageBytes: number }) {
+	const build = initBuildBookEpub({ readArticleImage: deps.readArticleImage, logError: () => {} });
+	return async (params: Omit<Parameters<typeof build>[0], "maxImageBytes">) =>
+		(await build({ ...params, maxImageBytes: deps.maxImageBytes })).bytes;
 }
 
 function imgSrcsOf(xhtml: string): string[] {
@@ -39,7 +46,7 @@ function imgSrcsOf(xhtml: string): string[] {
 describe("initBuildBookEpub", () => {
 	it("sets each article in its own chapter, in the given order, each opening with that article's front matter, and closes the book with the colophon once", async () => {
 		const store = initInMemoryArticleStore();
-		const build = initBuildBookEpub({ readArticleImage: store.readArticleImage, maxImageBytes: 1_000 });
+		const build = bookBuilder({ readArticleImage: store.readArticleImage, maxImageBytes: 1_000 });
 
 		const files = unzipSync(
 			await build({
@@ -61,8 +68,8 @@ describe("initBuildBookEpub", () => {
 			return Array.from(body.children, (element) => element.textContent);
 		});
 		expect(outline).toEqual([
-			["Second saved", "example.org", "", "Second body."],
-			["First saved", "example.com", "", "First body.", "", "Read the Web, not the Slop."],
+			["Second saved", "example.org", SECOND_URL, "", "Second body."],
+			["First saved", "example.com", FIRST_URL, "", "First body.", "", "Read the Web, not the Slop."],
 		]);
 		const opf = strFromU8(files["OEBPS/content.opf"]);
 		expect(opf).toContain("<dc:title>Waiting in your readlist — Oct 12, 2026</dc:title>");
@@ -76,7 +83,7 @@ describe("initBuildBookEpub", () => {
 		const publicFile = "abcdef0123456789.jpg";
 		const shared: ReadArticleImage = async ({ filename }) => (filename === publicFile ? new Uint8Array([1]) : undefined);
 		const privateImages: ReadArticleImage = async ({ filename }) => (filename === privateFile ? new Uint8Array([2]) : undefined);
-		const build = initBuildBookEpub({
+		const build = bookBuilder({
 			readArticleImage: initReadArticleImageByIdentity({ shared, private: privateImages }),
 			maxImageBytes: 1_000,
 		});
@@ -103,7 +110,7 @@ describe("initBuildBookEpub", () => {
 		const filename = "abcdef0123456789.png";
 		await store.writeImage({ url: FIRST_URL, filename, body: Buffer.from([1]), contentType: "image/png" });
 		await store.writeImage({ url: SECOND_URL, filename, body: Buffer.from([2]), contentType: "image/png" });
-		const build = initBuildBookEpub({ readArticleImage: store.readArticleImage, maxImageBytes: 1_000 });
+		const build = bookBuilder({ readArticleImage: store.readArticleImage, maxImageBytes: 1_000 });
 
 		const files = unzipSync(
 			await build({
@@ -137,7 +144,7 @@ describe("initBuildBookEpub", () => {
 				contentType: "image/jpeg",
 			});
 		}
-		const build = initBuildBookEpub({ readArticleImage: store.readArticleImage, maxImageBytes: 10 });
+		const build = bookBuilder({ readArticleImage: store.readArticleImage, maxImageBytes: 10 });
 
 		const files = unzipSync(
 			await build({
@@ -167,7 +174,7 @@ describe("initBuildBookEpub", () => {
 
 	it("builds the book without a stored image whose format an EPUB cannot carry", async () => {
 		const store = initInMemoryArticleStore();
-		const build = initBuildBookEpub({ readArticleImage: store.readArticleImage, maxImageBytes: 1_000 });
+		const build = bookBuilder({ readArticleImage: store.readArticleImage, maxImageBytes: 1_000 });
 		const unsupported = imageSrc({ articleUrl: FIRST_URL, filename: "6666666666666666.bin" });
 
 		const files = unzipSync(
@@ -184,23 +191,50 @@ describe("initBuildBookEpub", () => {
 		expect(xhtml).toContain("<p>Kept text.</p>");
 	});
 
-	it("refuses to build a book when an article's image is missing from the store, naming the image", async () => {
+	it("logs an image missing from the store and builds the book without it", async () => {
 		const store = initInMemoryArticleStore();
-		const build = initBuildBookEpub({ readArticleImage: store.readArticleImage, maxImageBytes: 1_000 });
+		const errors: string[] = [];
+		const build = initBuildBookEpub({ readArticleImage: store.readArticleImage, logError: (message) => errors.push(message) });
 		const filename = "4444444444444444.jpg";
 
-		await expect(
-			build({
-				title: "Book",
-				identifier: "book",
-				modifiedAt: MODIFIED_AT,
-				chapters: [chapter({ articleUrl: FIRST_URL, contentHtml: articleBody(`<img src="${imageSrc({ articleUrl: FIRST_URL, filename })}" />`) })],
-			}),
-		).rejects.toThrow(`[BookEpub] image ${filename} of ${FIRST_URL} is missing from the store`);
+		const book = await build({
+			title: "Book",
+			identifier: "book",
+			modifiedAt: MODIFIED_AT,
+			chapters: [chapter({ articleUrl: FIRST_URL, contentHtml: articleBody(`<p>Kept text.</p><img src="${imageSrc({ articleUrl: FIRST_URL, filename })}" />`) })],
+			maxImageBytes: 1_000,
+		});
+
+		const xhtml = strFromU8(unzipSync(book.bytes)["OEBPS/chapter-01.xhtml"]);
+		expect(imgSrcsOf(xhtml)).toEqual([]);
+		expect(xhtml).toContain("<p>Kept text.</p>");
+		expect(errors).toEqual([`[BookEpub] image ${filename} missing from store; skipping`]);
+		expect(book.skippedOverBudget).toEqual([]);
+	});
+
+	it("reports the bytes it embedded and each image it left out over the budget", async () => {
+		const store = initInMemoryArticleStore();
+		await store.writeImage({ url: FIRST_URL, filename: "1111111111111111.jpg", body: Buffer.alloc(6), contentType: "image/jpeg" });
+		await store.writeImage({ url: SECOND_URL, filename: "2222222222222222.jpg", body: Buffer.alloc(7), contentType: "image/jpeg" });
+		const build = initBuildBookEpub({ readArticleImage: store.readArticleImage, logError: () => {} });
+
+		const book = await build({
+			title: "Book",
+			identifier: "book",
+			modifiedAt: MODIFIED_AT,
+			chapters: [
+				chapter({ articleUrl: FIRST_URL, contentHtml: articleBody(`<img src="${imageSrc({ articleUrl: FIRST_URL, filename: "1111111111111111.jpg" })}" />`) }),
+				chapter({ articleUrl: SECOND_URL, contentHtml: articleBody(`<img src="${imageSrc({ articleUrl: SECOND_URL, filename: "2222222222222222.jpg" })}" />`) }),
+			],
+			maxImageBytes: 10,
+		});
+
+		expect(book.embeddedBytes).toBe(6);
+		expect(book.skippedOverBudget).toEqual([{ filename: "2222222222222222.jpg", bytes: 7 }]);
 	});
 
 	it("refuses to build a book when reading an image fails", async () => {
-		const build = initBuildBookEpub({
+		const build = bookBuilder({
 			readArticleImage: async () => {
 				throw new Error("S3 unavailable");
 			},
@@ -224,7 +258,7 @@ describe("initBuildBookEpub", () => {
 
 	it("builds the same bytes when the same book is built again later", async () => {
 		const store = initInMemoryArticleStore();
-		const build = initBuildBookEpub({ readArticleImage: store.readArticleImage, maxImageBytes: 1_000 });
+		const build = bookBuilder({ readArticleImage: store.readArticleImage, maxImageBytes: 1_000 });
 		const book = {
 			title: "Book",
 			identifier: "book",
@@ -233,5 +267,17 @@ describe("initBuildBookEpub", () => {
 		};
 
 		expect(await build(book)).toEqual(await build(book));
+	});
+});
+
+describe("deflatedBookTextBytes", () => {
+	it("grows with the text of every chapter", () => {
+		const one = deflatedBookTextBytes([chapter({ articleUrl: FIRST_URL, contentHtml: articleBody("<p>Short.</p>") })]);
+		const two = deflatedBookTextBytes([
+			chapter({ articleUrl: FIRST_URL, contentHtml: articleBody("<p>Short.</p>") }),
+			chapter({ articleUrl: SECOND_URL, contentHtml: articleBody(`<p>${"Different words in a longer body. ".repeat(40)}</p>`) }),
+		]);
+		expect(one).toBeGreaterThan(0);
+		expect(two).toBeGreaterThan(one);
 	});
 });
