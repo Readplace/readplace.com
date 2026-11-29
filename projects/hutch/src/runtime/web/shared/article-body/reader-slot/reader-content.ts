@@ -7,6 +7,7 @@ import { parseEmailIssueArticleUrl } from "@packages/domain/inbox";
 import { labelUnsavedImages } from "./label-unsaved-images";
 import {
 	markHighlights,
+	type PageText,
 	type ReaderHighlightState,
 	type ReaderHighlights,
 } from "./mark-highlights";
@@ -31,6 +32,7 @@ interface PrepareReaderContentInput {
 
 type PreparedReaderContent = SectionPage & {
 	text: string;
+	page: PageText;
 	states: readonly ReaderHighlightState[];
 	noteEnds: ReadonlySet<HighlightId>;
 };
@@ -70,6 +72,7 @@ const preparedWholeHtml = rememberLastCall({
 		return {
 			html: layout === "email" ? labelUnsavedImages(sanitized) : sanitized,
 			text: marked.text,
+			page: marked.page,
 			states: marked.states,
 			noteEnds: marked.noteEnds,
 		};
@@ -97,6 +100,7 @@ export const prepareReaderContent = rememberLastCall({
 				split: readerSectionSplitFor(input.url),
 			}),
 			text: whole.text,
+			page: whole.page,
 			states: whole.states,
 			noteEnds: whole.noteEnds,
 		};

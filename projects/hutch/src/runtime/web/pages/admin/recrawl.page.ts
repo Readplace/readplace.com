@@ -329,6 +329,7 @@ function handleSummaryPoll(
 			readerViewFailedOob: NO_READER_VIEW_FAILED_OOB,
 			renderDownloadsOob: undefined,
 			renderShareOob: undefined,
+			highlightShareFor: undefined,
 		});
 		const html = component.to("text/html");
 		res.status(html.statusCode).type("html").send(html.body);
@@ -368,6 +369,7 @@ function handleReaderPoll(
 			readerViewFailedOob: NO_READER_VIEW_FAILED_OOB,
 			renderDownloadsOob: undefined,
 			renderShareOob: undefined,
+			highlightShareFor: undefined,
 		});
 		const html = component.to("text/html");
 		res.status(html.statusCode).type("html").send(html.body);
