@@ -11,7 +11,7 @@
     <li class="issue-links__row" data-test-issue-link="{{ordinal}}">
       <a class="issue-links__link" href="{{href}}" rel="noopener noreferrer">
         <span class="issue-links__link-title">{{title}}</span>
-        <span class="issue-links__host">{{icon "globe"}}<span class="issue-links__host-name">{{host}}</span></span>
+        <span class="issue-links__host">{{icon "globe"}}<span class="issue-links__host-name" data-test-issue-link-host>{{host}}</span></span>
       </a>
       <form class="issue-links__save" method="POST" action="{{@root.saveUrl}}" hx-boost="true" hx-target="#issue-links" hx-select="#issue-links" hx-swap="outerHTML show:none" hx-push-url="false">
         <input type="hidden" name="ordinal" value="{{ordinal}}">
