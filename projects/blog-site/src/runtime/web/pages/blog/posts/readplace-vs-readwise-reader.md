@@ -5,7 +5,7 @@ excerpt: "Readwise Reader costs $119.88 a year and does more, so the question is
 tldr: "Readwise Reader ($119.88/year) has the deeper feature set: Ghostreader AI, highlight sync to Obsidian/Notion/Logseq, RSS, a newsletter inbox, PDF and EPUB uploads, YouTube transcripts, podcasts, and listening. Readplace is simpler, with AI TL;DR summaries, OCR for scanned PDFs, an address per newsletter, EPUB download and upload, transcripts of uploaded audio and video, Australian hosting, and source-available code. Pick Readwise if you need highlighting that syncs into a note-taking tool, RSS, YouTube, or listening. Pick Readplace if you want AI summaries and privacy at a lower price."
 slug: "readplace-vs-readwise-reader"
 date: "2026-04-06"
-lastModified: "2026-11-19"
+lastModified: "2026-11-29"
 author: "Fayner Brack"
 keywords: "readplace vs readwise, read it later app, read it later AI"
 ---
@@ -46,7 +46,7 @@ For the short version, [the Readwise Reader alternative page](/readwise-reader-a
 
 ## Price
 
-Readwise Reader costs $119.88/year. Readplace lists its current plans in the [pricing section of the home page](/?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=pricing#pricing).
+Readwise Reader costs $119.88/year. [The Readwise Reader pricing post](/blog/readwise-reader-pricing) breaks that down plan by plan, with the trial and the discounts. Readplace lists its current plans in the [pricing section of the home page](/?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=pricing#pricing).
 
 Both include their AI features in that base price, with no add-ons and no usage caps to watch.
 
