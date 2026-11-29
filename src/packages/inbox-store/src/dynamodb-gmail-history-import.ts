@@ -36,6 +36,7 @@ import {
 } from "@packages/domain/gmail";
 import { InboxAddressSchema } from "@packages/domain/inbox";
 import { type UserId, UserIdSchema } from "@packages/domain/user";
+import { jobKey, rawCaptureKey } from "./gmail-history-import-keys";
 
 const DAY_MS = 86_400_000;
 const PAGE_LEASE_MS = 60_000;
@@ -90,10 +91,6 @@ const RecordKeyRow = z.object({
 });
 
 type JobRef = { userId: UserId; jobId: GmailHistoryImportJobId };
-
-function jobKey(input: JobRef): { userId: UserId; recordKey: string } {
-	return { userId: input.userId, recordKey: `JOB#${input.jobId}` };
-}
 
 function messageKey(input: JobRef & { gmailMessageId: GmailMessageId }): { userId: UserId; recordKey: string } {
 	return { userId: input.userId, recordKey: `MSG#${input.jobId}#${input.gmailMessageId}` };
@@ -271,7 +268,7 @@ export function initDynamoDbGmailHistoryImport(deps: {
 				}),
 			)).kind === "written",
 		reserveRawCapture: async ({ userId, jobId, gmailMessageId, generation, initialTimestamp }) => {
-			const key = { userId, recordKey: `RAW#${jobId}#${gmailMessageId}` };
+			const key = rawCaptureKey({ userId, jobId, gmailMessageId });
 			// A delayed worker must not recreate a clock while disconnect deletes the partition.
 			const result = await transactIfConditions(() => transact([
 				{ ConditionCheck: {

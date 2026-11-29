@@ -66,6 +66,13 @@ export const enUS = {
 			},
 		},
 	},
+	mcpConnect: {
+		access: "The MCP tools offer no delete action. The connection also gives the assistant access to saved newsletter issues and lets it open a browser session to read your Readplace inbox. A browser session the assistant opened can stay signed in after you disconnect it.",
+	},
+	developers: {
+		createSessionAccess: "This session can open the Readplace inbox and read imported and forwarded message bodies. The token can read saved newsletter issues and summaries. Disconnecting Gmail preserves these copies and your app grant. Disconnecting through Connected apps can leave an existing browser session signed in. Revoking a self-registered app's token also leaves its session signed in. Clear its cookie from your web view when disconnected.",
+		browserHandoffSignedIn: "A browser that opens the handoff page with that code is signed in as the reader and can open the Readplace inbox.",
+	},
 	exportLimitReached: {
 		title: "Export limit reached",
 		limit: "You've reached today's limit for exports.",

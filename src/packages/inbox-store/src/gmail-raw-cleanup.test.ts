@@ -4,14 +4,16 @@ import { initGmailRawCleanup } from "./gmail-raw-cleanup";
 
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-11-27T12:00:00Z");
-const RAW = "gmail-import/reader/job/";
+const JOB = "0123456789abcdef0123456789abcdef";
+const MISSING_JOB = "fedcba9876543210fedcba9876543210";
+const RAW = `gmail-import/reader/${JOB}/`;
 const ISSUE = "content/saved-issue/content.html";
 
 function harness() {
 	const old = NOW - 30 * DAY;
 	const contents = new Map([
 		[`${RAW}first.eml`, "raw 1"], [`${RAW}later.eml`, "raw 2"],
-		[`${RAW}legacy.eml`, "raw 3"], ["gmail-import/reader/missing/noClock.eml", "orphan"], [`${RAW}boundary.eml`, "raw 4"],
+		[`${RAW}legacy.eml`, "raw 3"], [`gmail-import/reader/${MISSING_JOB}/noClock.eml`, "orphan"], [`${RAW}boundary.eml`, "raw 4"],
 		["gmail-import/orphan", "raw 5"], [ISSUE, "<p>Saved synthetic issue</p>"],
 		["inbound/forwarded", "forwarded"],
 	]);
@@ -36,7 +38,7 @@ function harness() {
 	} } as unknown as Pick<S3Client, "send">;
 	const db = { send: async (command: { input: { RequestItems: { imports: { Keys: { userId: string; recordKey: string }[] } } } }) => {
 		const rows = command.input.RequestItems.imports.Keys.map((key) => {
-			if (key.recordKey === "JOB#missing") return key;
+			if (key.recordKey === `JOB#${MISSING_JOB}`) return key;
 			if (key.recordKey.startsWith("JOB#")) return { ...key, createdAt: new Date(old).toISOString() };
 			const firstCapturedAt = timestamps[key.recordKey.split("#")[2]];
 			return firstCapturedAt === undefined ? undefined : { ...key, firstCapturedAt };

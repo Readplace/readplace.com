@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { DeleteObjectsCommand, ListObjectsV2Command, type S3Client } from "@aws-sdk/client-s3";
-import { GMAIL_RAW_RETENTION_MS } from "@packages/domain/gmail";
+import { GMAIL_RAW_RETENTION_MS, parseGmailHistoryImportRawKey } from "@packages/domain/gmail";
 import { batchGetFromTable, type DynamoDBDocumentClient } from "@packages/storage-client";
 import { z } from "zod";
+import { jobKey, rawCaptureKey } from "./gmail-history-import-keys";
 
 const ClockRow = z.object({
 	userId: z.string(),
@@ -24,11 +25,10 @@ export function initGmailRawCleanup(deps: {
 	async function dueKeys(keys: string[], cutoff: number) {
 		const clocks = new Map<string, RowKey>();
 		const objects = keys.map((key) => {
-			const match = /^gmail-import\/([^/]+)\/([^/]+)\/([^/]+)\.eml$/.exec(key);
-			if (!match) return { key };
-			const [, userId, jobId, messageId] = match;
-			const capture = { userId, recordKey: `RAW#${jobId}#${messageId}` };
-			const job = { userId, recordKey: `JOB#${jobId}` };
+			const ref = parseGmailHistoryImportRawKey(key);
+			if (!ref) return { key };
+			const capture = rawCaptureKey(ref);
+			const job = jobKey(ref);
 			clocks.set(id(capture), capture);
 			clocks.set(id(job), job);
 			return { key, capture, job };

@@ -3,7 +3,7 @@
         <h1 class="oauth-authorize__title">{{heading}}</h1>
         <div class="oauth-authorize__request">
           <p class="oauth-authorize__text">{{body}}</p>
-          <p class="oauth-authorize__text">This app can read your saved newsletter issues, including their text and summaries. It can open a signed-in browser session and use your Readplace inbox to read imported and forwarded messages. Disconnecting Gmail leaves that access in place. Disconnecting the app revokes its tokens, but a browser session it already opened can stay signed in.</p>
+          <p class="oauth-authorize__text">{{t "oauthConsent.access"}}</p>
           {{{noticeHtml}}}
         </div>
         <section class="oauth-authorize__account {{accountStateClass}}" aria-labelledby="oauth-authorize-account" data-test-consent-account>

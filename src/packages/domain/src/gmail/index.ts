@@ -72,6 +72,7 @@ export type {
 export {
 	type GmailHistoryImportFetchedRecording,
 	gmailHistoryImportRawKey,
+	parseGmailHistoryImportRawKey,
 	settledCount,
 	planFetchedRecording,
 	canRestartGmailHistoryImport,

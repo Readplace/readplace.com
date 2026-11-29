@@ -1,10 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type BuiltInOAuthClientId, type SupportedClient, isBuiltInOAuthClientId } from "@packages/supported-clients";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 import { render } from "@packages/web-shell";
 import type { AlertContent } from "@packages/web-shell";
 
 export const CONSENT_DISCLOSURE_VERSION = "2026-11-27";
+
+const { t } = translator(hutchAuth, DEFAULT_LOCALE);
 
 const NOTICE_TEMPLATE = readFileSync(join(__dirname, "oauth-authorize-notice.template.html"), "utf-8");
 
@@ -40,7 +44,7 @@ const COPY_BY_AUDIENCE = {
 	}),
 	selfRegistered: ({ clientName, redirectHost }) => ({
 		heading: `Connect ${clientName}`,
-		body: `Allow ${clientName} to read and change your readlists. Its tools can save and open articles, change their read status and organize them into readlists.`,
+		body: t("oauthConsent.selfRegisteredBody", { clientName }),
 		notice: { variant: "warning", message: { html: render(NOTICE_TEMPLATE, { clientName, redirectHost }) } },
 	}),
 } satisfies Record<ConsentAudience, (client: { clientName: string; redirectHost: string }) => ConsentCopy>;
