@@ -73,6 +73,9 @@ export const enUS = {
 			edited: "(edited in the current version; you highlighted “{quote}”)",
 			notFound: "(not found in the current version)",
 		},
+		epubColophon: {
+			madeWith: "Made with Readplace",
+		},
 		readerFailed: {
 			title: {
 				linkSaved: "Your link is saved",

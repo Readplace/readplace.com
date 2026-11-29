@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DOMParser } from "linkedom";
+import { DOMParser, parseHTML } from "linkedom";
 import { strFromU8, unzipSync } from "fflate";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { type Highlight, HighlightIdSchema, ReaderArticleHashId, SaveAttemptIdSchema } from "@packages/domain/article";
@@ -346,6 +346,7 @@ describe("initBuildArticleEpub", () => {
 			["p", "Body copy."],
 			["hr", ""],
 			["p", "Read the Web, not the Slop."],
+			["p", "Made with Readplace · readplace.com"],
 		]);
 		const files = unzipSync(bytes);
 		expect(strFromU8(files["OEBPS/content.xhtml"])).toContain("<title>The Article</title>");
@@ -371,7 +372,30 @@ describe("initBuildArticleEpub", () => {
 		const paragraphs = contentOutline(bytes)
 			.filter(([element]) => element === "p")
 			.map(([, text]) => text);
-		expect(paragraphs.slice(-2)).toEqual(["Body copy.", "Read the Web, not the Slop."]);
+		expect(paragraphs.slice(-3)).toEqual(["Body copy.", "Read the Web, not the Slop.", "Made with Readplace · readplace.com"]);
+	});
+
+	it("links the colophon's domain to the EPUB page, tagged as an EPUB colophon visit", async () => {
+		const build = initBuildArticleEpub({
+			readArticleImage: readerFor({}),
+			logError: jest.fn(),
+			now: NOW,
+		});
+
+		const { bytes } = await build({
+			articleUrl: ARTICLE_URL,
+			title: "The Article",
+			siteName: "example.com",
+			excerpt: "Parsed blurb.",
+			summary: undefined,
+			contentHtml: articleBody("<p>Body copy.</p>"),
+		});
+
+		const xhtml = strFromU8(unzipSync(bytes)["OEBPS/content.xhtml"]);
+		const links = Array.from(parseHTML(xhtml).document.querySelectorAll("a"));
+		expect(links.map((link) => [link.getAttribute("href"), link.textContent])).toEqual([
+			["https://readplace.com/article-to-epub?utm_source=epub-colophon&utm_medium=epub&utm_content=made-with", "readplace.com"],
+		]);
 	});
 });
 

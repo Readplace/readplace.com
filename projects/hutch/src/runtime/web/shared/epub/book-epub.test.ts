@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { strFromU8, unzipSync } from "fflate";
-import { DOMParser } from "linkedom";
+import { DOMParser, parseHTML } from "linkedom";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { ReaderArticleHashId } from "@packages/domain/article";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
@@ -60,9 +60,19 @@ describe("initBuildBookEpub", () => {
 			assert(body, `${path} must carry a body`);
 			return Array.from(body.children, (element) => element.textContent);
 		});
+		const linksByChapter = ["OEBPS/chapter-01.xhtml", "OEBPS/chapter-02.xhtml"].map((path) => {
+			const file = files[path];
+			assert(file, `${path} must be in the book`);
+			const { document } = parseHTML(strFromU8(file));
+			return Array.from(document.querySelectorAll("a"), (link) => [link.getAttribute("href"), link.textContent]);
+		});
+		expect(linksByChapter).toEqual([
+			[],
+			[["https://readplace.com/article-to-epub?utm_source=epub-colophon&utm_medium=epub&utm_content=made-with", "readplace.com"]],
+		]);
 		expect(outline).toEqual([
 			["Second saved", "example.org", "", "Second body."],
-			["First saved", "example.com", "", "First body.", "", "Read the Web, not the Slop."],
+			["First saved", "example.com", "", "First body.", "", "Read the Web, not the Slop.", "Made with Readplace · readplace.com"],
 		]);
 		const opf = strFromU8(files["OEBPS/content.opf"]);
 		expect(opf).toContain("<dc:title>Waiting in your readlist — Oct 12, 2026</dc:title>");
