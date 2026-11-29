@@ -6,7 +6,9 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { SQSClient } from "@aws-sdk/client-sqs";
 import chromium from "@sparticuz/chromium";
 import { consoleLogger } from "@packages/logger";
-import { EventBridgeClient } from "@packages/infra-components/runtime";
+import { EventBridgeClient, initHandleByDetailType } from "@packages/infra-components/runtime";
+import { EmailLinkPreviewDeferredToRenderEvent, RenderCrawlCommand } from "@packages/infra-components";
+import { initDynamoDbInboxEmailLink } from "@packages/inbox-store";
 import { createDynamoDocumentClient } from "@packages/storage-client";
 import { CRAWL_PERSONAS, defaultResolveAll, initCrawlArticle, rejectDocumentLandingPage, initCrawlFetch } from "@packages/crawl-article";
 import { isBlockedIpAddress, parseCoverageRuleModes } from "@packages/domain/article";
@@ -16,6 +18,9 @@ import { z } from "zod";
 import { initCanonicalAliasStore, initDynamoDbMeteredLegLedger } from "@packages/article-store";
 import { initRenderCrawlHandler } from "./domain/render-crawl/render-crawl-handler";
 import { initStagePdfToS3 } from "./domain/article-parser/init-stage-pdf-to-s3";
+import { initRenderEmailLinkPreviewHandler } from "./domain/render-crawl/render-email-link-preview-handler";
+import { initLoadPreviewAttempt } from "./domain/email-link-preview/load-preview-attempt";
+import { initSettlePreviewAttempt } from "./domain/email-link-preview/settle-preview-attempt";
 import { initAdoptCanonicalIdentity } from "./domain/save-link/adopt-canonical-identity";
 import { initDynamoDbPaidCrawlBudget } from "./providers/paid-crawl-budget/dynamodb-paid-crawl-budget";
 import { initPuppeteerRenderPage } from "./providers/render-page/puppeteer-render-page";
@@ -45,6 +50,7 @@ const eventBusName = env.EVENT_BUS_NAME;
 const imagesCdnBaseUrl = env.IMAGES_CDN_BASE_URL;
 const generateSummaryQueueUrl = env.GENERATE_SUMMARY_QUEUE_URL;
 const rateLimitsTable = env.DYNAMODB_RATE_LIMITS_TABLE;
+const inboxEmailLinksTable = env.DYNAMODB_INBOX_EMAIL_LINKS_TABLE;
 const renderCrawlBudget = parseRateLimitRule(env.RENDER_CRAWL_BUDGET);
 const crawlEgressProxyUrl = env.CRAWL_EGRESS_PROXY_URL;
 const crawlResidentialProxyUrl = env.CRAWL_RESIDENTIAL_PROXY_URL;
@@ -136,7 +142,13 @@ const proxiedCrawlArticle = initCrawlArticle({
 	fetchTimeouts: RENDER_CRAWL_TIMEOUTS.webUnlockerFetch,
 });
 
-export const handler = initRenderCrawlHandler({
+const residentialEgress = initResidentialEgress({
+	proxy: parseRenderProxy(crawlResidentialProxyUrl),
+	newSessionToken: () => randomBytes(8).toString("hex"),
+});
+const webUnlockerEgress = { kind: "web-unlocker", proxy: parseRenderProxy(crawlEgressProxyUrl) } as const;
+
+const renderCrawlHandler = initRenderCrawlHandler({
 	...sourceIdentity,
 	findAdoptedFetchUrl: canonicalAliasStore.findAdoptedFetchUrl,
 	crawlArticle: parser.crawlArticle,
@@ -152,15 +164,41 @@ export const handler = initRenderCrawlHandler({
 	adoptCanonicalIdentity,
 	stagePdf: initStagePdfToS3({ client: s3Client, bucketName: contentBucketName, logger: consoleLogger }).stagePdf,
 	renderPage,
-	residentialEgress: initResidentialEgress({
-		proxy: parseRenderProxy(crawlResidentialProxyUrl),
-		newSessionToken: () => randomBytes(8).toString("hex"),
-	}),
-	webUnlockerEgress: { kind: "web-unlocker", proxy: parseRenderProxy(crawlEgressProxyUrl) },
+	residentialEgress,
+	webUnlockerEgress,
 	reportProxiedRenderAttempt: initReportProxiedRenderAttempt({
 		logger: consoleLogger,
 		diagnostics: renderRequestDiagnostics,
 		newRenderAttemptId: randomUUID,
 	}),
 	now,
+});
+
+const inboxEmailLinks = initDynamoDbInboxEmailLink({ client: dynamoClient, tableName: inboxEmailLinksTable });
+const renderEmailLinkPreviewHandler = initRenderEmailLinkPreviewHandler({
+	loadPreviewAttempt: initLoadPreviewAttempt({ getLink: inboxEmailLinks.getLink }),
+	settlePreviewAttempt: initSettlePreviewAttempt({
+		settleLinkPreviewAttempt: inboxEmailLinks.settleLinkPreviewAttempt,
+		publishEvent: events.publishEvent,
+		now,
+		logger: observability.logger,
+	}),
+	proxiedCrawlArticle,
+	finalizeArticle: crawlAndFinalize.finalizeArticle,
+	renderPage,
+	residentialEgress,
+	webUnlockerEgress,
+	consumeRenderCrawlBudget,
+	...meteredLegLedger,
+	publishEvent: events.publishEvent,
+	now,
+	logger: observability.logger,
+});
+
+export const handler = initHandleByDetailType({
+	routes: {
+		[RenderCrawlCommand.detailType]: [renderCrawlHandler],
+		[EmailLinkPreviewDeferredToRenderEvent.detailType]: [renderEmailLinkPreviewHandler],
+	},
+	logger: observability.logger,
 });

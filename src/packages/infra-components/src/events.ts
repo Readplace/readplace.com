@@ -1153,6 +1153,74 @@ export const CrawlEmailLinkPreview = defineEvent({
 	}),
 });
 
+const EmailIssueKeySchema = z.object({
+	userId: UserIdSchema,
+	receivedAtMessageId: z.string(),
+});
+
+const EmailLinkPreviewAttemptSchema = EmailIssueKeySchema.extend({
+	ordinal: z.string(),
+	generation: z.number().int().positive(),
+	attemptId: z.uuid(),
+});
+
+export const RecrawlEmailIssueLinksCommand = defineEvent({
+	name: "recrawl-email-issue-links-command",
+	source: "hutch.api",
+	detailType: "RecrawlEmailIssueLinksCommand",
+	detailSchema: EmailIssueKeySchema.extend({
+		sweepId: z.uuid(),
+		surface: z.enum(["readlist-html", "readlist-siren", "reader"]),
+	}),
+});
+
+export const EmailIssueLinksSweptEvent = defineEvent({
+	name: "email-issue-links-swept",
+	source: "hutch.inbox",
+	detailType: "EmailIssueLinksSwept",
+	detailSchema: EmailIssueKeySchema.extend({
+		sweepId: z.uuid(),
+		outcome: z.enum(["completed", "released"]),
+		claimed: z.number().int().nonnegative(),
+	}),
+});
+
+export const EmailLinkPreviewAttemptClaimedEvent = defineEvent({
+	name: "email-link-preview-attempt-claimed",
+	source: "hutch.inbox",
+	detailType: "EmailLinkPreviewAttemptClaimed",
+	detailSchema: EmailLinkPreviewAttemptSchema,
+});
+
+const DeferredPreviewSchema = EmailLinkPreviewAttemptSchema.extend({
+	fetchUrl: ObservedFetchTarget,
+	finalUrl: ObservedFetchTarget.optional(),
+});
+
+export const EmailLinkPreviewDeferredToRenderEvent = defineEvent({
+	name: "email-link-preview-deferred-to-render",
+	source: "hutch.save-link",
+	detailType: "EmailLinkPreviewDeferredToRender",
+	detailSchema: DeferredPreviewSchema.extend({ unsupportedReason: z.enum(["javascript-required", "blocked"]) }),
+});
+
+export const EmailLinkPreviewDeferredToComprehensiveEvent = defineEvent({
+	name: "email-link-preview-deferred-to-comprehensive",
+	source: "hutch.save-link",
+	detailType: "EmailLinkPreviewDeferredToComprehensive",
+	detailSchema: DeferredPreviewSchema,
+});
+
+export const EmailLinkPreviewAttemptSettledEvent = defineEvent({
+	name: "email-link-preview-attempt-settled",
+	source: "hutch.save-link",
+	detailType: "EmailLinkPreviewAttemptSettled",
+	detailSchema: EmailLinkPreviewAttemptSchema.extend({
+		stage: z.enum(["tier-1", "render", "comprehensive", "dead-letter"]),
+		outcome: z.string(),
+	}),
+});
+
 const TriagedLinkSchema = z.object({ ordinal: z.string(), url: z.string(), anchorText: z.string() });
 
 export const EmailLinksTriagedEvent = defineEvent({

@@ -4,7 +4,7 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { SQSClient } from "@aws-sdk/client-sqs";
 import { consoleLogger } from "@packages/logger";
 import { EventBridgeClient, initHandleByDetailType } from "@packages/infra-components/runtime";
-import { ResolveArticleOnViewCommand, StaleCheckRequestedEvent, SubmitLinkCommand } from "@packages/infra-components";
+import { EmailLinkPreviewAttemptClaimedEvent, ResolveArticleOnViewCommand, StaleCheckRequestedEvent, SubmitLinkCommand } from "@packages/infra-components";
 import { createDynamoDocumentClient } from "@packages/storage-client";
 import { readEnv } from "@packages/require-env";
 import { SUBMIT_LINK_ENV } from "./submit-link.env";
@@ -36,6 +36,11 @@ import { initEmitSimpleCrawlUnsupported, initEventsDepBundle } from "./dep-bundl
 import { initArticleAggregateDepBundle } from "./dep-bundles/article-aggregate";
 import { initArticleCrawlDepBundle } from "./dep-bundles/article-crawl";
 import { initAdoptCanonicalIdentity } from "./domain/save-link/adopt-canonical-identity";
+import { initDynamoDbInboxEmailLink } from "@packages/inbox-store";
+import { hasPaidFeatures, initDynamoDbSubscriptionRead, resolveEffectiveAccess } from "@packages/subscription-access";
+import { initEmailLinkPreviewTier1Handler } from "./domain/email-link-preview/email-link-preview-tier1-handler";
+import { initLoadPreviewAttempt } from "./domain/email-link-preview/load-preview-attempt";
+import { initSettlePreviewAttempt } from "./domain/email-link-preview/settle-preview-attempt";
 
 const env = readEnv(SUBMIT_LINK_ENV);
 const coverageRuleModes = parseCoverageRuleModes(env.COVERAGE_RULE_MODES);
@@ -49,6 +54,8 @@ const imagesCdnBaseUrl = env.IMAGES_CDN_BASE_URL;
 const generateSummaryQueueUrl = env.GENERATE_SUMMARY_QUEUE_URL;
 const crawlEgressProxyUrl = env.CRAWL_EGRESS_PROXY_URL;
 const usersTable = env.DYNAMODB_USERS_TABLE;
+const inboxEmailLinksTable = env.DYNAMODB_INBOX_EMAIL_LINKS_TABLE;
+const subscriptionProvidersTable = env.DYNAMODB_SUBSCRIPTION_PROVIDERS_TABLE;
 
 const s3Client = new S3Client({});
 const sqsClient = new SQSClient({});
@@ -196,10 +203,30 @@ const resolveArticleOnViewHandler = initResolveArticleOnViewHandler({
 	logger: observability.logger,
 });
 
+const inboxEmailLinks = initDynamoDbInboxEmailLink({ client: dynamoClient, tableName: inboxEmailLinksTable });
+const subscriptionRead = initDynamoDbSubscriptionRead({ client: dynamoClient, tableName: subscriptionProvidersTable });
+const emailLinkPreviewTier1Handler = initEmailLinkPreviewTier1Handler({
+	loadPreviewAttempt: initLoadPreviewAttempt({ getLink: inboxEmailLinks.getLink }),
+	startLinkPreviewAttempt: inboxEmailLinks.startLinkPreviewAttempt,
+	settlePreviewAttempt: initSettlePreviewAttempt({
+		settleLinkPreviewAttempt: inboxEmailLinks.settleLinkPreviewAttempt,
+		publishEvent: events.publishEvent,
+		now,
+		logger: observability.logger,
+	}),
+	hasPreviewAccess: async (userId) => hasPaidFeatures(resolveEffectiveAccess(await subscriptionRead.findByUserId(userId), now())),
+	resolveWrapperTarget: sourceIdentity.resolveWrapperTarget,
+	crawlAndFinalizeArticle: crawlAndFinalize.crawlAndFinalizeArticle,
+	publishEvent: events.publishEvent,
+	now,
+	logger: observability.logger,
+});
+
 export const handler = initHandleByDetailType({
 	routes: {
 		[SubmitLinkCommand.detailType]: [submitLinkHandler],
 		[ResolveArticleOnViewCommand.detailType]: [resolveArticleOnViewHandler],
+		[EmailLinkPreviewAttemptClaimedEvent.detailType]: [emailLinkPreviewTier1Handler],
 	},
 	logger: observability.logger,
 });

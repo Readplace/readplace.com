@@ -30,6 +30,7 @@ import {
 	LinkDequeuedEvent,
 	LinkQueueFailedEvent,
 	LinkQueuedEvent,
+	RecrawlEmailIssueLinksCommand,
 } from "@packages/infra-components";
 import { requireEnv } from "@packages/require-env";
 import { InboxMail } from "./inbox-mail";
@@ -45,6 +46,7 @@ import { INGEST_GMAIL_IMPORT_ENV } from "../runtime/ingest-gmail-import.env";
 import { RECEIVE_EMAIL_ENV } from "../runtime/receive-email.env";
 import { RECORD_EMAIL_LINKS_FILTERED_ENV } from "../runtime/record-email-links-filtered.env";
 import { RECORD_LINK_QUEUED_ENV } from "../runtime/record-link-queued.env";
+import { RECRAWL_EMAIL_ISSUE_LINKS_ENV } from "../runtime/recrawl-email-issue-links.env";
 
 /**
  * inbox is deployed as its own Lambda behind hutch's existing API Gateway:
@@ -611,6 +613,11 @@ const failuresDlqDynamodb = new DynamoDBAccess(`${INBOX_FAILURES_DLQ}-dlq-dynamo
 	actions: ["dynamodb:PutItem", "dynamodb:UpdateItem"],
 });
 
+const failuresDlqEmailsDynamodb = new DynamoDBAccess(`${INBOX_FAILURES_DLQ}-dlq-emails-dynamodb`, {
+	tables: [{ arn: inboxStorage.emailsTable.arn, includeIndexes: false }],
+	actions: ["dynamodb:UpdateItem"],
+});
+
 const failuresDlqLambda = new Lambda(`${INBOX_FAILURES_DLQ}-dlq`, {
 	entryPoint: `./src/runtime/${INBOX_FAILURES_DLQ}-dlq.main.ts`,
 	outputDir: `.lib/${INBOX_FAILURES_DLQ}-dlq`,
@@ -619,10 +626,11 @@ const failuresDlqLambda = new Lambda(`${INBOX_FAILURES_DLQ}-dlq`, {
 	timeout: 30,
 	environmentNames: INBOX_FAILURES_DLQ_ENV,
 	environment: {
+		DYNAMODB_INBOX_EMAILS_TABLE: tableNames.inboxEmails,
 		DYNAMODB_INBOX_EMAIL_LINKS_TABLE: tableNames.inboxEmailLinks,
 		EVENT_BUS_NAME: eventBus.eventBusName,
 	},
-	policies: [...failuresDlqDynamodb.policies],
+	policies: [...failuresDlqDynamodb.policies, ...failuresDlqEmailsDynamodb.policies],
 });
 
 eventBus.grantPublish(failuresDlqLambda);
@@ -770,6 +778,72 @@ const crawlEmailLinkPreviewWithSQS = new SqsBackedLambda("inbox-crawl-email-link
 
 eventBus.subscribe(CrawlEmailLinkPreview, crawlEmailLinkPreviewWithSQS, {
 	name: "inbox-crawl-email-link-preview",
+});
+
+const recrawlEmailIssueLinksEmails = new DynamoDBAccess("inbox-recrawl-email-issue-links-emails", {
+	tables: [{ arn: inboxStorage.emailsTable.arn, includeIndexes: false }],
+	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+});
+
+const recrawlEmailIssueLinksLinks = new DynamoDBAccess("inbox-recrawl-email-issue-links-links", {
+	tables: [{ arn: inboxStorage.emailLinksTable.arn, includeIndexes: false }],
+	actions: ["dynamodb:Query", "dynamodb:GetItem", "dynamodb:UpdateItem"],
+});
+
+const recrawlEmailIssueLinksSubscriptionProvidersRead = new DynamoDBAccess(
+	"inbox-recrawl-email-issue-links-subscription-providers-read",
+	{
+		tables: [{ arn: tableArn(tableNames.subscriptionProviders), includeIndexes: false }],
+		actions: ["dynamodb:GetItem"],
+	},
+);
+
+const recrawlEmailIssueLinksQueue = new Sqs(INBOX_DLQ_SOURCES.recrawlEmailIssueLinks, {
+	visibilityTimeoutSeconds: 60,
+	sharedDlq: failuresDlq,
+});
+
+const recrawlEmailIssueLinksLambda = new Lambda("inbox-recrawl-email-issue-links", {
+	entryPoint: "./src/runtime/recrawl-email-issue-links.main.ts",
+	outputDir: ".lib/inbox-recrawl-email-issue-links",
+	assetDir: "./src/runtime",
+	memorySize: 256,
+	timeout: 60,
+	environmentNames: RECRAWL_EMAIL_ISSUE_LINKS_ENV,
+	environment: {
+		DYNAMODB_INBOX_EMAILS_TABLE: tableNames.inboxEmails,
+		DYNAMODB_INBOX_EMAIL_LINKS_TABLE: tableNames.inboxEmailLinks,
+		DYNAMODB_SUBSCRIPTION_PROVIDERS_TABLE: tableNames.subscriptionProviders,
+		EVENT_BUS_NAME: eventBus.eventBusName,
+		RECRAWL_EMAIL_ISSUE_LINKS_QUEUE_URL: recrawlEmailIssueLinksQueue.queueUrl,
+	},
+	policies: [
+		...recrawlEmailIssueLinksEmails.policies,
+		...recrawlEmailIssueLinksLinks.policies,
+		...recrawlEmailIssueLinksSubscriptionProvidersRead.policies,
+		{
+			name: "inbox-recrawl-email-issue-links-change-visibility",
+			policy: pulumi.output(recrawlEmailIssueLinksQueue.queueArn).apply((arn) =>
+				JSON.stringify({
+					Version: "2012-10-17",
+					Statement: [{ Effect: "Allow", Action: ["sqs:ChangeMessageVisibility"], Resource: [arn] }],
+				}),
+			),
+		},
+	],
+});
+
+eventBus.grantPublish(recrawlEmailIssueLinksLambda);
+
+const recrawlEmailIssueLinksWithSQS = new SqsBackedLambda("inbox-recrawl-email-issue-links", {
+	lambda: recrawlEmailIssueLinksLambda,
+	queue: recrawlEmailIssueLinksQueue,
+	alertEmailDLQEntry: alertEmail,
+	batchSize: 1,
+});
+
+eventBus.subscribe(RecrawlEmailIssueLinksCommand, recrawlEmailIssueLinksWithSQS, {
+	name: "inbox-recrawl-email-issue-links",
 });
 
 const confirmGmailForwardingQueue = new Sqs(INBOX_DLQ_SOURCES.confirmGmailForwarding, {

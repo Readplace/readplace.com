@@ -1,4 +1,5 @@
 import type { CaptureTrigger, SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
+import type { LinkSweepId } from "@packages/domain/inbox";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import type { BillingPlan } from "./subscription-providers";
@@ -185,6 +186,15 @@ export type PublishUpdateFetchTimestamp = (params: {
 }) => Promise<void>;
 
 export type ResolveOnViewSurface = "readlist-html" | "readlist-siren" | "reader" | "reader-capture-gave-up" | "queue-digest";
+
+export type IssueLinksOnViewSurface = "readlist-html" | "readlist-siren" | "reader";
+
+export type PublishRecrawlEmailIssueLinks = (detail: {
+	userId: UserId;
+	receivedAtMessageId: string;
+	sweepId: LinkSweepId;
+	surface: IssueLinksOnViewSurface;
+}) => Promise<void>;
 
 export type PublishResolveArticleOnView = (params: {
 	url: string;

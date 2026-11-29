@@ -38,7 +38,7 @@ import type { FinalizeArticle } from "@packages/finalize-article";
 import type { AdoptCanonicalIdentity } from "../save-link/adopt-canonical-identity";
 import type { DownloadStagedPdf } from "../pdf-page-ocr/pdf-page-ocr-handler.types";
 
-type CrawlArticleWithPermit = (
+export type CrawlArticleWithPermit = (
 	params: Parameters<CrawlArticle>[0] & { permit: PaidLegPermit },
 ) => ReturnType<CrawlArticle>;
 
@@ -47,6 +47,13 @@ const REFUNDED_CRAWL_STATUSES: ReadonlySet<Awaited<ReturnType<CrawlArticle>>["st
 	"pdf-awaiting-saver",
 	"over-ocr-quota",
 ]);
+
+export function refundsPaidCrawlSlot(params: {
+	budget: { consumed: boolean };
+	status: Awaited<ReturnType<CrawlArticle>>["status"];
+}): boolean {
+	return params.budget.consumed && REFUNDED_CRAWL_STATUSES.has(params.status);
+}
 
 const RecordedComprehensiveCandidate = z.object({ id: CandidateIdSchema, tier: z.literal("tier-1") });
 
@@ -367,7 +374,7 @@ export function initComprehensiveCrawlHandler(deps: {
 					 * whose slot was already accounted on the first receive; best-effort,
 					 * since a failed refund merely leaves the window slightly over-counted,
 					 * which fails safe toward under-spending. */
-					if (budget.consumed && REFUNDED_CRAWL_STATUSES.has(crawlResult.status)) {
+					if (refundsPaidCrawlSlot({ budget, status: crawlResult.status })) {
 						await refundPaidCrawlBudget().catch((error: unknown) => {
 							logger.warn(`${logPrefix} paid-crawl budget refund failed`, {
 								url,

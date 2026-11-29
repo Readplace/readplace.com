@@ -419,6 +419,11 @@ const webIssueLinksRead = new DynamoDBAccess("hutch-web-issue-links-read", {
 	actions: ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query"],
 });
 
+const webInboxEmailLinkSweep = new DynamoDBAccess("hutch-web-inbox-email-link-sweep", {
+	tables: [{ arn: dynamoTableArn(tableNames.inboxEmails), includeIndexes: false }],
+	actions: ["dynamodb:UpdateItem"],
+});
+
 const webCanaryReportsRead = new DynamoDBAccess("hutch-web-canary-reports-read", {
 	tables: [{ arn: storage.canaryReportsTable.arn, includeIndexes: false }],
 	actions: ["dynamodb:Query"],
@@ -586,6 +591,7 @@ const lambda = new Lambda(LAMBDA_NAMES.hutchHandler, {
 		RATE_LIMITS: formatEnvMap(rateLimitRules),
 		BULK_ARTICLES_ENABLED: String(config.getBoolean("bulkArticlesEnabled") ?? false),
 		OAUTH_REFRESH_ENROLLMENT_ENABLED: String(config.requireBoolean("oauthRefreshEnrollmentEnabled")),
+		ISSUE_LINK_RECRAWL_ON_VIEW_ENABLED: String(config.requireBoolean("issueLinkRecrawlOnViewEnabled")),
 		GOOGLE_LOGIN_CLIENT_ID: requireEnv("GOOGLE_LOGIN_CLIENT_ID"),
 		GOOGLE_LOGIN_CLIENT_SECRET: pulumi.secret(requireEnv("GOOGLE_LOGIN_CLIENT_SECRET")),
 		GMAIL_INTEGRATION_CLIENT_ID: requireEnv("GMAIL_INTEGRATION_CLIENT_ID"),
@@ -622,6 +628,7 @@ const lambda = new Lambda(LAMBDA_NAMES.hutchHandler, {
 		...webUserArticleConditions.policies,
 		...oauthOutcomesWrite.policies,
 		...webIssueLinksRead.policies,
+		...webInboxEmailLinkSweep.policies,
 		...webCanaryReportsRead.policies,
 		...webMediaTranscriptQuota.policies,
 		...S3ReadWrite.readPoliciesForBucket("hutch-content-s3", contentBucketName),

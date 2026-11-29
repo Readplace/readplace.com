@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import {
+	EmailLinkOrdinalSchema,
 	InboxAddressSchema,
 	type InboxEmailEntry,
+	LinkSweepIdSchema,
 	MessageIdSchema,
 } from "@packages/domain/inbox";
 import { UserIdSchema } from "@packages/domain/user";
@@ -464,5 +466,88 @@ describe("initInMemoryInboxEmail", () => {
 
 		await store.deleteEmail(key);
 		expect(await store.getEmail(key)).toBeUndefined();
+	});
+});
+
+describe("issue link sweeps", () => {
+	const key = { userId: owner, receivedAtMessageId: "2026-06-23T00:00:00.000Z#<m-1@example.com>" };
+	const SWEEP_ID = LinkSweepIdSchema.parse("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+	const NEXT_SWEEP_ID = LinkSweepIdSchema.parse("1a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+	const claim = {
+		...key,
+		sweepId: SWEEP_ID,
+		now: "2026-11-29T00:00:00.000Z",
+		leaseUntil: "2026-11-29T00:45:00.000Z",
+		cooldownCutoff: "2026-11-28T00:00:00.000Z",
+	};
+	const cursor = EmailLinkOrdinalSchema.parse("0024");
+
+	async function storedEmail() {
+		const store = initInMemoryInboxEmail();
+		await store.putEmail(makeEntry());
+		return store;
+	}
+
+	it("reads a never-swept email as unswept, and nothing for a missing one", async () => {
+		expect(await (await storedEmail()).findLinkSweep(key)).toEqual({ removed: false, sweep: undefined });
+		expect(await initInMemoryInboxEmail().findLinkSweep(key)).toBeUndefined();
+	});
+
+	it("never claims a sweep on a missing or removed email", async () => {
+		const store = await storedEmail();
+		await store.markEmailRemoved({ ...key, jobId: "job-1", at: new Date("2026-11-28T00:00:00.000Z") });
+
+		expect(await initInMemoryInboxEmail().claimLinkSweep(claim)).toBe("not-claimed");
+		expect(await store.claimLinkSweep(claim)).toBe("not-claimed");
+		expect(await store.findLinkSweep(key)).toEqual({ removed: true, sweep: undefined });
+	});
+
+	it("loses a racing claim while the lease is live, and wins once it expired", async () => {
+		const store = await storedEmail();
+
+		expect(await store.claimLinkSweep(claim)).toBe("claimed");
+		expect(await store.claimLinkSweep({ ...claim, sweepId: NEXT_SWEEP_ID, now: claim.leaseUntil })).toBe("not-claimed");
+		expect(await store.claimLinkSweep({ ...claim, sweepId: NEXT_SWEEP_ID, now: "2026-11-29T00:45:00.001Z", leaseUntil: "2026-11-29T01:30:00.001Z" })).toBe("claimed");
+		expect((await store.findLinkSweep(key))?.sweep).toEqual({ sweepId: NEXT_SWEEP_ID, leaseUntil: "2026-11-29T01:30:00.001Z", completedAt: undefined, cursor: undefined });
+		expect(await store.recordLinkSweepCursor({ ...key, sweepId: SWEEP_ID, cursor, leaseUntil: "2026-11-29T02:00:00.000Z" })).toBe("superseded");
+	});
+
+	it("records the cursor, then completes, holding the next claim through the cooldown", async () => {
+		const store = await storedEmail();
+		await store.claimLinkSweep(claim);
+
+		expect(await store.recordLinkSweepCursor({ ...key, sweepId: SWEEP_ID, cursor, leaseUntil: "2026-11-29T01:00:00.000Z" })).toBe("recorded");
+		expect((await store.findLinkSweep(key))?.sweep).toEqual({ sweepId: SWEEP_ID, leaseUntil: "2026-11-29T01:00:00.000Z", completedAt: undefined, cursor });
+		expect(await store.completeLinkSweep({ ...key, sweepId: SWEEP_ID, completedAt: "2026-11-29T00:10:00.000Z" })).toBe("completed");
+		expect((await store.findLinkSweep(key))?.sweep).toEqual({ sweepId: SWEEP_ID, leaseUntil: undefined, completedAt: "2026-11-29T00:10:00.000Z", cursor: undefined });
+		expect(await store.completeLinkSweep({ ...key, sweepId: SWEEP_ID, completedAt: "2026-11-29T00:11:00.000Z" })).toBe("superseded");
+
+		const later = { ...claim, sweepId: NEXT_SWEEP_ID, now: "2026-11-30T00:10:00.000Z", leaseUntil: "2026-11-30T00:55:00.000Z" };
+		expect(await store.claimLinkSweep({ ...later, cooldownCutoff: "2026-11-29T00:10:00.000Z" })).toBe("not-claimed");
+		expect(await store.claimLinkSweep({ ...later, cooldownCutoff: "2026-11-29T00:10:00.001Z" })).toBe("claimed");
+		expect((await store.findLinkSweep(key))?.sweep).toMatchObject({ sweepId: NEXT_SWEEP_ID, completedAt: "2026-11-29T00:10:00.000Z" });
+	});
+
+	it("releases a held sweep without a completion, so it can be claimed again at once", async () => {
+		const store = await storedEmail();
+		await store.claimLinkSweep(claim);
+		await store.recordLinkSweepCursor({ ...key, sweepId: SWEEP_ID, cursor, leaseUntil: "2026-11-29T01:00:00.000Z" });
+
+		expect(await store.releaseLinkSweep({ ...key, sweepId: NEXT_SWEEP_ID })).toBe("superseded");
+		expect(await store.releaseLinkSweep({ ...key, sweepId: SWEEP_ID })).toBe("released");
+		expect((await store.findLinkSweep(key))?.sweep).toEqual({ sweepId: SWEEP_ID, leaseUntil: undefined, completedAt: undefined, cursor: undefined });
+		expect(await store.releaseLinkSweep({ ...key, sweepId: SWEEP_ID })).toBe("superseded");
+		expect(await store.claimLinkSweep({ ...claim, sweepId: NEXT_SWEEP_ID })).toBe("claimed");
+	});
+
+	it("writes nothing for a sweep whose email was deleted", async () => {
+		const store = await storedEmail();
+		await store.claimLinkSweep(claim);
+		await store.deleteEmail(key);
+
+		expect(await store.findLinkSweep(key)).toBeUndefined();
+		expect(await store.recordLinkSweepCursor({ ...key, sweepId: SWEEP_ID, cursor, leaseUntil: "2026-11-29T01:00:00.000Z" })).toBe("superseded");
+		expect(await store.completeLinkSweep({ ...key, sweepId: SWEEP_ID, completedAt: "2026-11-29T00:10:00.000Z" })).toBe("superseded");
+		expect(await store.releaseLinkSweep({ ...key, sweepId: SWEEP_ID })).toBe("superseded");
 	});
 });

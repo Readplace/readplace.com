@@ -23,6 +23,7 @@ export const INBOX_DLQ_SOURCES = {
 	crawlEmailLinkPreview: "inbox-crawl-email-link-preview",
 	confirmGmailForwarding: "inbox-confirm-gmail-forwarding",
 	ingestGmailImport: "inbox-ingest-gmail-import",
+	recrawlEmailIssueLinks: "inbox-recrawl-email-issue-links",
 } as const;
 
 export const MEDIA_BOOK_DLQ_SOURCES = {
@@ -72,6 +73,7 @@ export const INBOX_DLQ_SOURCE_QUEUES = {
 	crawlEmailLinkPreview: `${INBOX_DLQ_SOURCES.crawlEmailLinkPreview}-q`,
 	confirmGmailForwarding: `${INBOX_DLQ_SOURCES.confirmGmailForwarding}-q`,
 	ingestGmailImport: `${INBOX_DLQ_SOURCES.ingestGmailImport}-q`,
+	recrawlEmailIssueLinks: `${INBOX_DLQ_SOURCES.recrawlEmailIssueLinks}-q`,
 } as const satisfies QueueNamesFor<typeof INBOX_DLQ_SOURCES>;
 
 export const MEDIA_BOOK_DLQ_SOURCE_QUEUES = {

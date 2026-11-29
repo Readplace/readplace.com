@@ -6,6 +6,11 @@ import type { PublishEvent } from "@packages/infra-components/runtime";
 import { initRenderCrawlDlqHandler } from "./render-crawl-dlq-handler";
 import type { SQSEvent, SQSRecordAttributes } from "aws-lambda";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
+import { buildSqsEvent } from "@packages/test-fixtures/sqs";
+import { initInMemoryInboxEmailLink } from "@packages/test-fixtures/providers/inbox-email";
+import { formatEmailLinkOrdinal, IMPORT_PREVIEW_GENERATION, LinkSweepIdSchema, PreviewAttemptIdSchema } from "@packages/domain/inbox";
+import { UserIdSchema } from "@packages/domain/user";
+import { initSettlePreviewAttempt, type SettlePreviewAttempt } from "../email-link-preview/settle-preview-attempt";
 
 function attributes(receiveCount: number): SQSRecordAttributes {
 	return {
@@ -24,7 +29,7 @@ function createSqsEvent(
 		Records: [{
 			messageId: "msg-1",
 			receiptHandle: "receipt-1",
-			body: JSON.stringify({ detail: { trigger: "save", ...detail, saveAttemptId: "attempt-1", unsupportedReason: "javascript-required" } }),
+			body: JSON.stringify({ "detail-type": "RenderCrawlCommand", detail: { trigger: "save", ...detail, saveAttemptId: "attempt-1", unsupportedReason: "javascript-required" } }),
 			attributes: attributes(receiveCount),
 			messageAttributes: {},
 			md5OfBody: "",
@@ -35,6 +40,10 @@ function createSqsEvent(
 	};
 }
 
+const unusedSettle: SettlePreviewAttempt = async () => {
+	throw new Error("a render crawl dead letter settles no preview attempt");
+};
+
 describe("initRenderCrawlDlqHandler", () => {
 	it("dispatches the markCrawlExhausted transition with the URL, reason, and receiveCount from the DLQ record", async () => {
 		const transitionAndPersist: TransitionAndPersist = jest
@@ -42,6 +51,7 @@ describe("initRenderCrawlDlqHandler", () => {
 			.mockResolvedValue(undefined);
 
 		const handler = initRenderCrawlDlqHandler({
+			settlePreviewAttempt: unusedSettle,
 			transitionAndPersist,
 			publishEvent: async () => {},
 			logger: noopLogger,
@@ -68,6 +78,7 @@ describe("initRenderCrawlDlqHandler", () => {
 		const transitionAndPersist: TransitionAndPersist = jest.fn();
 
 		const handler = initRenderCrawlDlqHandler({
+			settlePreviewAttempt: unusedSettle,
 			transitionAndPersist,
 			publishEvent: async () => {},
 			logger: noopLogger,
@@ -78,7 +89,7 @@ describe("initRenderCrawlDlqHandler", () => {
 			Records: [{
 				messageId: "msg-1",
 				receiptHandle: "receipt-1",
-				body: JSON.stringify({ detail: { invalid: true } }),
+				body: JSON.stringify({ "detail-type": "RenderCrawlCommand", detail: { invalid: true } }),
 				attributes: attributes(3),
 				messageAttributes: {},
 				md5OfBody: "",
@@ -105,6 +116,7 @@ describe("initRenderCrawlDlqHandler", () => {
 			},
 		};
 		const handler = initRenderCrawlDlqHandler({
+			settlePreviewAttempt: unusedSettle,
 			transitionAndPersist,
 			publishEvent: async () => {},
 			logger,
@@ -130,6 +142,7 @@ describe("initRenderCrawlDlqHandler", () => {
 			},
 		};
 		const handler = initRenderCrawlDlqHandler({
+			settlePreviewAttempt: unusedSettle,
 			transitionAndPersist,
 			publishEvent: async () => {},
 			logger,
@@ -151,6 +164,7 @@ describe("initRenderCrawlDlqHandler with stored candidates", () => {
 		const logged: unknown[][] = [];
 		const transitionAndPersist = jest.fn(async () => {});
 		const handler = initRenderCrawlDlqHandler({
+			settlePreviewAttempt: unusedSettle,
 			transitionAndPersist,
 			publishEvent: async (event, detail) => {
 				await publishEvent(event, detail);
@@ -197,7 +211,7 @@ describe("initRenderCrawlDlqHandler with stored candidates", () => {
 		const { handler, published } = createHandler();
 
 		const event = createSqsEvent({ url: "https://example-spa.test/post" }, 1);
-		event.Records[0].body = JSON.stringify({ detail: { url: "https://example-spa.test/post", recrawl: true, candidates: [wrapper], saveAttemptId: "attempt-1", unsupportedReason: "javascript-required" } });
+		event.Records[0].body = JSON.stringify({ "detail-type": "RenderCrawlCommand", detail: { url: "https://example-spa.test/post", recrawl: true, candidates: [wrapper], saveAttemptId: "attempt-1", unsupportedReason: "javascript-required" } });
 
 		const result = await handler(event, buildLambdaContext(), () => {});
 
@@ -225,5 +239,96 @@ describe("initRenderCrawlDlqHandler with stored candidates", () => {
 		const result = await handler(createSqsEvent({ url: "https://example-spa.test/post", candidates: [wrapper] }, 1), buildLambdaContext(), () => {});
 
 		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+	});
+});
+
+describe("a dead-lettered email link preview render", () => {
+	const USER = UserIdSchema.parse("user-1");
+	const MESSAGE = "2026-11-29T10:00:00.000Z#msg-1";
+	const ORDINAL = formatEmailLinkOrdinal(3);
+	const ATTEMPT = "6f1c1b7e-4a52-4c8e-9a51-1f8f0c2b6d11";
+	const ids = { userId: USER, receivedAtMessageId: MESSAGE, ordinal: ORDINAL, generation: 1, attemptId: ATTEMPT };
+	const previewBody = (detail: Record<string, unknown>) => JSON.stringify({ "detail-type": "EmailLinkPreviewDeferredToRender", detail });
+
+	async function setup() {
+		const store = initInMemoryInboxEmailLink();
+		await store.putLink({
+			userId: USER,
+			receivedAtMessageId: MESSAGE,
+			ordinal: ORDINAL,
+			url: "https://link.mail.beehiiv.com/ss/c/tok_SECRET123/abc",
+			resolvedUrl: undefined,
+			status: "pending",
+			title: undefined,
+			excerpt: undefined,
+			siteName: undefined,
+			imageUrl: undefined,
+			failureReason: undefined,
+			skipReason: undefined,
+			anchorText: undefined,
+		});
+		await store.failPendingLink({ userId: USER, receivedAtMessageId: MESSAGE, ordinal: ORDINAL, failureReason: "crawl-failed" });
+		await store.claimLinkPreviewAttempt({
+			userId: USER,
+			receivedAtMessageId: MESSAGE,
+			ordinal: ORDINAL,
+			expectedGeneration: IMPORT_PREVIEW_GENERATION,
+			expectedStatus: "failed",
+			sweepId: LinkSweepIdSchema.parse("3d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a"),
+			attemptId: PreviewAttemptIdSchema.parse(ATTEMPT),
+			claimedAt: "2026-11-29T10:00:00.000Z",
+			leaseUntil: "2026-11-29T13:00:00.000Z",
+			cooldownCutoff: "2026-11-29T09:00:00.000Z",
+		});
+		const published: Array<{ detailType: string; detail: unknown }> = [];
+		const transitionAndPersist: TransitionAndPersist = jest.fn().mockResolvedValue(undefined);
+		const handler = initRenderCrawlDlqHandler({
+			transitionAndPersist,
+			publishEvent: async () => {},
+			logger: noopLogger,
+			now: () => new Date(),
+			settlePreviewAttempt: initSettlePreviewAttempt({
+				settleLinkPreviewAttempt: store.settleLinkPreviewAttempt,
+				publishEvent: async (event, detail) => {
+					published.push({ detailType: event.detailType, detail });
+				},
+				now: () => new Date("2026-11-29T11:00:00.000Z"),
+				logger: noopLogger,
+			}),
+		});
+		const run = (body: string) => handler(buildSqsEvent([{ messageId: "m-1", body }]), buildLambdaContext(), () => {});
+		return { store, published, transitionAndPersist, run };
+	}
+
+	it("settles the attempt as retries-exhausted at the dead-letter stage and touches no article", async () => {
+		const { store, published, transitionAndPersist, run } = await setup();
+
+		const result = await run(previewBody({ ...ids, fetchUrl: "https://publisher.example/story", unsupportedReason: "blocked" }));
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(published).toEqual([
+			{ detailType: "EmailLinkPreviewAttemptSettled", detail: { ...ids, stage: "dead-letter", outcome: "retries-exhausted" } },
+		]);
+		expect(transitionAndPersist).not.toHaveBeenCalled();
+		const link = await store.getLink({ userId: USER, receivedAtMessageId: MESSAGE, ordinal: ORDINAL });
+		expect(link?.previewAttempt?.state).toBe("settled");
+	});
+
+	it("settles from the ids alone when the rest of the dead letter cannot be read", async () => {
+		const { published, run } = await setup();
+
+		const result = await run(previewBody({ ...ids, fetchUrl: 7 }));
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(published).toHaveLength(1);
+	});
+
+	it("fails a dead letter whose ids cannot be read", async () => {
+		const { published, run } = await setup();
+
+		const result = await run(previewBody({ ...ids, attemptId: "not-a-uuid" }));
+
+		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-1" }] });
+		expect(published).toEqual([]);
 	});
 });

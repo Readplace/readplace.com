@@ -12,7 +12,9 @@ import { initDynamoDbSubscriptionRead, initGetEffectiveAccess } from "@packages/
 import { initDynamoDbOcrPageQuota } from "./providers/ocr-page-quota/dynamodb-ocr-page-quota";
 import { initChargeOcrPagesForAccount } from "./providers/ocr-page-quota/select-ocr-charger";
 
-import { EventBridgeClient } from "@packages/infra-components/runtime";
+import { EventBridgeClient, initHandleByDetailType } from "@packages/infra-components/runtime";
+import { ComprehensiveCrawlCommand, EmailLinkPreviewDeferredToComprehensiveEvent } from "@packages/infra-components";
+import { initDynamoDbInboxEmailLink } from "@packages/inbox-store";
 import { createDynamoDocumentClient } from "@packages/storage-client";
 import { extractPdfMetadata } from "@packages/crawl-article";
 import { parseRateLimitRule } from "@packages/domain/rate-limit";
@@ -21,7 +23,10 @@ import { parseCoverageRuleModes } from "@packages/domain/article";
 import { COMPREHENSIVE_CRAWL_COMMAND_ENV } from "./comprehensive-crawl-command.env";
 import { initCanonicalAliasStore, initDynamoDbMeteredLegLedger } from "@packages/article-store";
 import { initRunMeteredLeg } from "./domain/metered-leg/run-metered-leg";
-import { initComprehensiveCrawlHandler } from "./domain/comprehensive-crawl/comprehensive-crawl-handler";
+import { type CrawlArticleWithPermit, initComprehensiveCrawlHandler } from "./domain/comprehensive-crawl/comprehensive-crawl-handler";
+import { initComprehensiveEmailLinkPreviewHandler } from "./domain/comprehensive-crawl/comprehensive-email-link-preview-handler";
+import { initLoadPreviewAttempt } from "./domain/email-link-preview/load-preview-attempt";
+import { initSettlePreviewAttempt } from "./domain/email-link-preview/settle-preview-attempt";
 import { initAdoptCanonicalIdentity } from "./domain/save-link/adopt-canonical-identity";
 import { initDynamoDbPaidCrawlBudget } from "./providers/paid-crawl-budget/dynamodb-paid-crawl-budget";
 import { initSaveLinkPdfExtract } from "./domain/article-parser/init-save-link-pdf-extract";
@@ -172,9 +177,11 @@ const adoptCanonicalIdentity = initAdoptCanonicalIdentity({
 	logger: consoleLogger,
 });
 
-export const handler = initComprehensiveCrawlHandler({
+const crawlArticleWithPermit: CrawlArticleWithPermit = ({ permit: _permit, ...params }) => parser.crawlArticle(params);
+
+const comprehensiveCrawlHandler = initComprehensiveCrawlHandler({
 	...sourceIdentity,
-	crawlArticleWithPermit: ({ permit: _permit, ...params }) => parser.crawlArticle(params),
+	crawlArticleWithPermit,
 	downloadStagedPdf: initDownloadStagedPdf({ client: s3Client, bucketName: contentBucketName }).downloadStagedPdf,
 	chargeOcrPagesFor,
 	markOcrPagesHeld,
@@ -189,4 +196,29 @@ export const handler = initComprehensiveCrawlHandler({
 	refundPaidCrawlBudget,
 	adoptCanonicalIdentity,
 	now,
+});
+
+const inboxEmailLinks = initDynamoDbInboxEmailLink({ client: dynamoClient, tableName: env.DYNAMODB_INBOX_EMAIL_LINKS_TABLE });
+const comprehensiveEmailLinkPreviewHandler = initComprehensiveEmailLinkPreviewHandler({
+	loadPreviewAttempt: initLoadPreviewAttempt({ getLink: inboxEmailLinks.getLink }),
+	settlePreviewAttempt: initSettlePreviewAttempt({
+		settleLinkPreviewAttempt: inboxEmailLinks.settleLinkPreviewAttempt,
+		publishEvent: events.publishEvent,
+		now,
+		logger: observability.logger,
+	}),
+	runMeteredLeg,
+	consumePaidCrawlBudget,
+	refundPaidCrawlBudget,
+	crawlArticleWithPermit,
+	finalizeArticle: crawlAndFinalize.finalizeArticle,
+	logger: observability.logger,
+});
+
+export const handler = initHandleByDetailType({
+	routes: {
+		[ComprehensiveCrawlCommand.detailType]: [comprehensiveCrawlHandler],
+		[EmailLinkPreviewDeferredToComprehensiveEvent.detailType]: [comprehensiveEmailLinkPreviewHandler],
+	},
+	logger: observability.logger,
 });

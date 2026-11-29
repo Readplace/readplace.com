@@ -38,6 +38,8 @@ function issue(overrides: Partial<IssueLinksSectionInput> = {}): IssueLinksSecti
 		saveUrl: "/queue/abc/issue-links?utm_source=reader",
 		returnTo: "/queue/abc/view",
 		inboxHref: "/inbox/2026-06-24?tab=articles",
+		checking: false,
+		pollUrl: undefined,
 		...overrides,
 	};
 }
@@ -176,5 +178,41 @@ describe("renderIssueLinksSection", () => {
 				"/inbox/2026-06-24?tab=articles",
 			],
 		);
+	});
+
+	it("links to the verified destination only, and titles a row by its anchor text when no preview title is stored", () => {
+		const html = renderIssueLinksSection(
+			issue({
+				links: [
+					link({ ordinal: "0000", url: "https://a.test/x", status: "crawled", resolvedUrl: "https://localhost/admin", anchorText: "Read the story" }),
+					link({ ordinal: "0001", url: "https://b.test/y", status: "crawled", title: "", anchorText: "" }),
+				],
+			}),
+		);
+		const rows = [...parse(html).querySelectorAll("[data-test-issue-link]")].map((row) => [
+			row.querySelector("a")?.getAttribute("href"),
+			row.querySelector(".issue-links__link-title")?.textContent,
+		]);
+
+		assert.deepEqual(rows, [
+			["https://a.test/x", "Read the story"],
+			["https://b.test/y", "https://b.test/y"],
+		]);
+	});
+
+	it("polls itself only while work is outstanding and says the links are being checked", () => {
+		const outstanding = renderIssueLinksSection(
+			issue({ links: [link({ ordinal: "0000", url: "https://a.test/x" })], checking: true, pollUrl: "/queue/abc/issue-links?poll=1" }),
+		);
+		const settled = renderIssueLinksSection(issue({ links: [link({ ordinal: "0000", url: "https://a.test/x" })] }));
+		const section = sectionOf(outstanding);
+
+		assert.ok(section.hasAttribute("data-test-issue-links-poll"), "an outstanding panel carries its poll");
+		assert.deepEqual(
+			[section.getAttribute("hx-get"), section.getAttribute("hx-trigger"), section.getAttribute("hx-select"), section.getAttribute("hx-swap")],
+			["/queue/abc/issue-links?poll=1", "every 3s", "#issue-links", "outerHTML"],
+		);
+		assert.equal(parse(outstanding).querySelector("[data-test-issue-links-lede]")?.textContent, "Checking where these links lead…");
+		assert.equal(sectionOf(settled).hasAttribute("hx-get"), false);
 	});
 });

@@ -84,6 +84,7 @@ import { initInMemoryRelatedPassRequests } from "./providers/related-articles/in
 import { initInMemoryComputeRelatedPastReads } from "./providers/events/in-memory-compute-related-past-reads";
 import { initInMemoryComputeRelatedPasses } from "./providers/events/in-memory-compute-related-passes";
 import { initInMemoryResolveArticleOnView } from "./providers/events/in-memory-resolve-article-on-view";
+import { initInMemoryRecrawlEmailIssueLinks } from "./providers/events/in-memory-recrawl-email-issue-links";
 import { initInMemoryClaimResolutionOnView } from "./providers/article-crawl/in-memory-resolution-on-view";
 import { initInMemoryLinkSaved } from "./providers/events/in-memory-link-saved";
 import { initInMemoryRecrawlLinkInitiated } from "./providers/events/in-memory-recrawl-link-initiated";
@@ -317,6 +318,7 @@ export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
 	const summary = createFakeSummaryProvider({ findItemOwner: articleStoreMemory.findItemOwner });
 	const claimResolutionOnView = initInMemoryClaimResolutionOnView({ crawl: articleCrawl, summary, findItemOwner: articleStoreMemory.findItemOwner, now: () => new Date() });
 	const resolveArticleOnView = initInMemoryResolveArticleOnView({ logger: noopLogger });
+	const recrawlEmailIssueLinks = initInMemoryRecrawlEmailIssueLinks({ logger: noopLogger });
 	const newsletterCatalog = initInMemoryNewsletterCatalog(undefined);
 	const email = initInMemoryEmail();
 	const emailVerification = initInMemoryEmailVerification();
@@ -560,6 +562,7 @@ export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
 		publishedQueueEntryCreated: queueEntryCreated.publishedQueueEntryCreated,
 		publishedComputeRelatedPasses: computeRelatedPasses.publishedComputeRelatedPasses,
 		resolutionOnView: { claimResolutionOnView, ...resolveArticleOnView },
+		recrawlEmailIssueLinks,
 		publishedComputeRelatedPastReads: computeRelatedPastReads.publishedComputeRelatedPastReads,
 		events: {
 			publishLinkSaved: createFakePublishLinkSaved(applyParseResult),

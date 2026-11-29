@@ -111,6 +111,7 @@ import type {
 import type { PublishQueueEntryCreated } from "@packages/provider-contracts/events";
 import type { PublishComputeRelatedPastReads, PublishComputeRelatedPasses } from "@packages/provider-contracts/events";
 import type { RequestResolutionOnView } from "../../../domain/resolve-on-view/request-resolution-on-view";
+import type { RequestIssueLinksOnView } from "../../../domain/resolve-on-view/request-issue-links-on-view";
 import type {
 	MarkRelatedPassesRequested,
 	ReadRelatedPassRequestState,
@@ -201,6 +202,8 @@ export interface ReadlistDependencies {
 	publishComputeRelatedPastReads: PublishComputeRelatedPastReads;
 	publishComputeRelatedPasses: PublishComputeRelatedPasses;
 	requestResolutionOnView: RequestResolutionOnView;
+	requestIssueLinksOnView: RequestIssueLinksOnView;
+	findIssueLinkSweep: InboxEmailStore["findLinkSweep"];
 	readRelatedPassRequestState: ReadRelatedPassRequestState;
 	markRelatedPassesRequested: MarkRelatedPassesRequested;
 	findRelatedArticles: FindRelatedArticles;

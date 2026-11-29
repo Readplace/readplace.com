@@ -3,11 +3,17 @@ import {
 	EmailLinkOrdinalSchema,
 	EmailLinkSkipReasonSchema,
 	EmailLinkStatusSchema,
-	type InboxEmailLinkEntry,
 	type InboxEmailLinkStore,
 	type InboxEmailLinksMeta,
 	type InboxReadlistOutcome,
 	InboxReadlistOutcomeSchema,
+	LinkSweepIdSchema,
+	type LinkPreviewAttempt,
+	PreviewAttemptGenerationSchema,
+	PreviewAttemptIdSchema,
+	PreviewAttemptOutcomeSchema,
+	type PreviewAttemptResult,
+	type StoredInboxEmailLink,
 } from "@packages/domain/inbox";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { type UserId, UserIdSchema } from "@packages/domain/user";
@@ -25,6 +31,8 @@ import { z } from "zod";
  * the meta item trails the link rows in a single ascending Query. */
 const META_SORT_KEY = "meta";
 const READLIST_OUTCOME_PREFIX = "readlist#";
+
+const IMPORT_GENERATION_ONLY = "attribute_not_exists(attemptGeneration)";
 
 const FAILED_UPDATE_EXPRESSION =
 	"SET #status = :status, #failureReason = :failureReason REMOVE #title, #excerpt, #siteName, #imageUrl, #resolvedUrl, #skipReason";
@@ -89,11 +97,66 @@ const InboxEmailLinkRow = z.object({
 			held: z.boolean(),
 		}),
 	),
+	attemptGeneration: dynamoField(PreviewAttemptGenerationSchema),
+	attemptId: dynamoField(PreviewAttemptIdSchema),
+	attemptSweepId: dynamoField(LinkSweepIdSchema),
+	attemptState: dynamoField(z.enum(["in-flight", "settled"])),
+	attemptClaimedAt: dynamoField(z.string()),
+	attemptLeaseUntil: dynamoField(z.string()),
+	attemptSettledAt: dynamoField(z.string()),
+	attemptOutcome: dynamoField(PreviewAttemptOutcomeSchema),
+	attemptStartedBy: dynamoField(z.string()),
+	attemptStartedAt: dynamoField(z.string()),
 });
 
 type InboxEmailLinkRowType = z.infer<typeof InboxEmailLinkRow>;
 
-function toEntry(row: InboxEmailLinkRowType): InboxEmailLinkEntry {
+function toPreviewAttempt(row: InboxEmailLinkRowType): LinkPreviewAttempt | undefined {
+	if (row.attemptGeneration === undefined) return undefined;
+	assert(row.attemptId !== undefined, "preview attempt missing id");
+	assert(row.attemptSweepId !== undefined, "preview attempt missing sweep");
+	assert(row.attemptState !== undefined, "preview attempt missing state");
+	assert(row.attemptClaimedAt !== undefined, "preview attempt missing claim time");
+	assert(row.attemptLeaseUntil !== undefined, "preview attempt missing lease");
+	return {
+		generation: row.attemptGeneration,
+		attemptId: row.attemptId,
+		sweepId: row.attemptSweepId,
+		state: row.attemptState,
+		claimedAt: row.attemptClaimedAt,
+		leaseUntil: row.attemptLeaseUntil,
+		settledAt: row.attemptSettledAt,
+		outcome: row.attemptOutcome,
+	};
+}
+
+function settleUpdate(result: PreviewAttemptResult): { sets: string[]; removes: string[]; values: Record<string, unknown> } {
+	if (result.kind === "unavailable") return { sets: [], removes: [], values: {} };
+	const sets: string[] = [];
+	const values: Record<string, unknown> = {};
+	if (result.destination !== undefined) {
+		sets.push("#resolvedUrl = :resolvedUrl");
+		values[":resolvedUrl"] = result.destination;
+	}
+	if (result.metadata === undefined) return { sets, removes: [], values };
+	sets.push("#status = :crawled", "#title = :title", "#excerpt = :excerpt", "#siteName = :siteName");
+	Object.assign(values, {
+		":crawled": "crawled",
+		":title": result.metadata.title,
+		":excerpt": result.metadata.excerpt,
+		":siteName": result.metadata.siteName,
+	});
+	const removes = ["#failureReason"];
+	if (result.metadata.imageUrl === undefined) {
+		removes.push("#imageUrl");
+	} else {
+		sets.push("#imageUrl = :imageUrl");
+		values[":imageUrl"] = result.metadata.imageUrl;
+	}
+	return { sets, removes, values };
+}
+
+function toEntry(row: InboxEmailLinkRowType): StoredInboxEmailLink {
 	assert(row.url !== undefined, "link row missing url");
 	assert(row.status !== undefined, "link row missing status");
 	return {
@@ -110,6 +173,7 @@ function toEntry(row: InboxEmailLinkRowType): InboxEmailLinkEntry {
 		failureReason: row.failureReason,
 		skipReason: row.skipReason,
 		anchorText: row.anchorText,
+		previewAttempt: toPreviewAttempt(row),
 	};
 }
 
@@ -234,17 +298,17 @@ export function initDynamoDbInboxEmailLink(deps: {
 				} else {
 					removes.push("#resolvedUrl");
 				}
-				await table.update({
+				const crawledOutcome = await writeIfCondition(() => table.update({
 					Key,
 					// Fail closed if the pending row is gone: a bare UpdateItem would
 					// upsert a partial item with no url/userId, which then fails the read
 					// schema and breaks the whole email's link list.
-					ConditionExpression: "attribute_exists(ordinal)",
+					ConditionExpression: `attribute_exists(ordinal) AND ${IMPORT_GENERATION_ONLY}`,
 					UpdateExpression: `SET ${sets.join(", ")} REMOVE ${removes.join(", ")}`,
 					ExpressionAttributeNames: names,
 					ExpressionAttributeValues: values,
-				});
-				return;
+				}));
+				return crawledOutcome.kind === "written" ? "stored" : "superseded";
 			}
 			const failedValues: Record<string, unknown> = {
 				":status": "failed",
@@ -258,13 +322,14 @@ export function initDynamoDbInboxEmailLink(deps: {
 			} else {
 				failedRemoves.push("#resolvedUrl");
 			}
-			await table.update({
+			const failedOutcome = await writeIfCondition(() => table.update({
 				Key,
-				ConditionExpression: "attribute_exists(ordinal)",
+				ConditionExpression: `attribute_exists(ordinal) AND ${IMPORT_GENERATION_ONLY}`,
 				UpdateExpression: `SET ${failedSets.join(", ")} REMOVE ${failedRemoves.join(", ")}`,
 				ExpressionAttributeNames: FAILED_UPDATE_NAMES,
 				ExpressionAttributeValues: failedValues,
-			});
+			}));
+			return failedOutcome.kind === "written" ? "stored" : "superseded";
 		},
 		failPendingLink: async ({
 			userId,
@@ -278,7 +343,7 @@ export function initDynamoDbInboxEmailLink(deps: {
 					ordinal,
 				},
 				ConditionExpression:
-					"attribute_exists(ordinal) AND #status = :pending",
+					`attribute_exists(ordinal) AND #status = :pending AND ${IMPORT_GENERATION_ONLY}`,
 				UpdateExpression: FAILED_UPDATE_EXPRESSION,
 				ExpressionAttributeNames: FAILED_UPDATE_NAMES,
 				ExpressionAttributeValues: {
@@ -440,7 +505,7 @@ export function initDynamoDbInboxEmailLink(deps: {
 			return "stored";
 		},
 		listLinksByEmail: async ({ userId, receivedAtMessageId }) => {
-			const links: InboxEmailLinkEntry[] = [];
+			const links: StoredInboxEmailLink[] = [];
 			let meta: InboxEmailLinksMeta | undefined;
 			const readlistOutcomes: InboxReadlistOutcome[] = [];
 			await forEachQueryPage(table, {
@@ -479,6 +544,104 @@ export function initDynamoDbInboxEmailLink(deps: {
 			});
 			if (row === undefined) return undefined;
 			return toEntry(row);
+		},
+		listLinksPage: async ({ userId, receivedAtMessageId, after, limit }) => {
+			const group = groupKey({ userId, receivedAtMessageId });
+			const { items, lastEvaluatedKey } = await table.query({
+				ConsistentRead: true,
+				KeyConditionExpression: "userLinkGroup = :pk AND ordinal < :meta",
+				ExpressionAttributeValues: { ":pk": group, ":meta": META_SORT_KEY },
+				ScanIndexForward: true,
+				Limit: limit + 1,
+				ExclusiveStartKey: after === undefined ? undefined : { userLinkGroup: group, ordinal: after },
+			});
+			const links = items.slice(0, limit).map(toEntry);
+			if (lastEvaluatedKey === undefined) return { links, next: undefined };
+			const last = links.at(-1);
+			assert(last !== undefined, "a link page that reports more rows holds at least one");
+			return { links, next: last.ordinal };
+		},
+		claimLinkPreviewAttempt: async ({
+			userId,
+			receivedAtMessageId,
+			ordinal,
+			expectedGeneration,
+			expectedStatus,
+			sweepId,
+			attemptId,
+			claimedAt,
+			leaseUntil,
+			cooldownCutoff,
+		}) => {
+			const generation = PreviewAttemptGenerationSchema.parse(expectedGeneration + 1);
+			const generationMatches = expectedGeneration === 0 ? IMPORT_GENERATION_ONLY : "attemptGeneration = :expectedGeneration";
+			const outcome = await writeIfCondition(() => table.update({
+				Key: { userLinkGroup: groupKey({ userId, receivedAtMessageId }), ordinal },
+				ConditionExpression: `attribute_exists(ordinal) AND #status = :expectedStatus AND ${generationMatches} AND (attribute_not_exists(attemptState) OR (attemptState = :inFlight AND attemptLeaseUntil < :claimedAt) OR (attemptState = :settled AND attemptSettledAt < :cooldownCutoff))`,
+				UpdateExpression:
+					"SET attemptGeneration = :generation, attemptId = :attemptId, attemptSweepId = :sweepId, attemptState = :inFlight, attemptClaimedAt = :claimedAt, attemptLeaseUntil = :leaseUntil REMOVE attemptSettledAt, attemptOutcome, attemptStartedBy, attemptStartedAt",
+				ExpressionAttributeNames: { "#status": "status" },
+				ExpressionAttributeValues: {
+					":expectedStatus": expectedStatus,
+					...(expectedGeneration === 0 ? {} : { ":expectedGeneration": expectedGeneration }),
+					":generation": generation,
+					":attemptId": attemptId,
+					":sweepId": sweepId,
+					":inFlight": "in-flight",
+					":settled": "settled",
+					":claimedAt": claimedAt,
+					":leaseUntil": leaseUntil,
+					":cooldownCutoff": cooldownCutoff,
+				},
+			}));
+			return outcome.kind === "written" ? { kind: "claimed", generation } : { kind: "lost" };
+		},
+		startLinkPreviewAttempt: async ({ attempt, messageId, startedAt }) => {
+			const outcome = await writeIfCondition(() => table.update({
+				Key: { userLinkGroup: groupKey(attempt), ordinal: attempt.ordinal },
+				ConditionExpression:
+					"attribute_exists(ordinal) AND attemptGeneration = :generation AND attemptId = :attemptId AND attemptState = :inFlight AND (attribute_not_exists(attemptStartedBy) OR attemptStartedBy = :messageId)",
+				UpdateExpression: "SET attemptStartedBy = :messageId, attemptStartedAt = if_not_exists(attemptStartedAt, :startedAt)",
+				ExpressionAttributeValues: {
+					":generation": attempt.generation,
+					":attemptId": attempt.attemptId,
+					":inFlight": "in-flight",
+					":messageId": messageId,
+					":startedAt": startedAt,
+				},
+			}));
+			return outcome.kind === "written" ? "started" : "taken";
+		},
+		settleLinkPreviewAttempt: async ({ attempt, settledAt, result }) => {
+			const preview = settleUpdate(result);
+			const sets = [
+				"attemptState = :settled",
+				"attemptSettledAt = :settledAt",
+				"attemptOutcome = :outcome",
+				...preview.sets,
+			];
+			const names: Record<string, string> = {};
+			for (const clause of [...preview.sets, ...preview.removes]) {
+				const name = clause.split(" ")[0];
+				names[name] = name.slice(1);
+			}
+			const outcome = await writeIfCondition(() => table.update({
+				Key: { userLinkGroup: groupKey(attempt), ordinal: attempt.ordinal },
+				ConditionExpression:
+					"attribute_exists(ordinal) AND attemptGeneration = :generation AND attemptId = :attemptId AND attemptState = :inFlight",
+				UpdateExpression: `SET ${sets.join(", ")}${preview.removes.length === 0 ? "" : ` REMOVE ${preview.removes.join(", ")}`}`,
+				...(Object.keys(names).length === 0 ? {} : { ExpressionAttributeNames: names }),
+				ExpressionAttributeValues: {
+					":generation": attempt.generation,
+					":attemptId": attempt.attemptId,
+					":inFlight": "in-flight",
+					":settled": "settled",
+					":settledAt": settledAt,
+					":outcome": result.kind === "resolved" ? "resolved" : result.outcome,
+					...preview.values,
+				},
+			}));
+			return outcome.kind === "written" ? "settled" : "superseded";
 		},
 		findLinksMeta: async ({ userId, receivedAtMessageId }) => {
 			const row = await table.get({

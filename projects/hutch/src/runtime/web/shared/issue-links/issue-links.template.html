@@ -1,6 +1,6 @@
-<section id="issue-links" class="issue-links {{stateClass}}" data-test-reader-issue-links data-issue-links-state="{{state}}">
+<section id="issue-links" class="issue-links {{stateClass}}" data-test-reader-issue-links data-issue-links-state="{{state}}"{{#if pollUrl}} data-test-issue-links-poll hx-get="{{pollUrl}}" hx-trigger="every 3s" hx-select="#issue-links" hx-swap="outerHTML"{{/if}}>
   {{#if visible}}
-  <h2 class="issue-links__title">Links in this issue</h2>
+  <h2 class="issue-links__title">{{t "reader.issueLinks.title"}}</h2>
   <p class="issue-links__lede" data-test-issue-links-lede>{{lede}}</p>
   {{#if dailyLimitReached}}
   <p class="issue-links__lede" role="status" data-test-issue-links-daily-limit>{{t "readlistSaveLimit.formError"}}</p>
@@ -22,6 +22,6 @@
     {{/each}}
   </ul>
   {{/if}}
-  <a class="issue-links__inbox" href="{{inboxHref}}" data-test-issue-links-inbox>Open this email in your inbox</a>
+  <a class="issue-links__inbox" href="{{inboxHref}}" data-test-issue-links-inbox>{{t "reader.issueLinks.openInInbox"}}</a>
   {{/if}}
 </section>

@@ -6,6 +6,11 @@ import type { PublishEvent } from "@packages/infra-components/runtime";
 import { initComprehensiveCrawlDlqHandler } from "./comprehensive-crawl-dlq-handler";
 import type { SQSEvent, SQSRecordAttributes } from "aws-lambda";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
+import { buildSqsEvent } from "@packages/test-fixtures/sqs";
+import { formatEmailLinkOrdinal } from "@packages/domain/inbox";
+import type { SettlePreviewAttempt } from "../email-link-preview/settle-preview-attempt";
+
+const settleNoPreviewAttempt: SettlePreviewAttempt = async () => "settled";
 
 function attributes(receiveCount: number): SQSRecordAttributes {
 	return {
@@ -24,7 +29,7 @@ function createSqsEvent(
 		Records: [{
 			messageId: "msg-1",
 			receiptHandle: "receipt-1",
-			body: JSON.stringify({ detail: { trigger: "save", ...detail, saveAttemptId: "attempt-1" } }),
+			body: JSON.stringify({ "detail-type": "ComprehensiveCrawlCommand", detail: { trigger: "save", ...detail, saveAttemptId: "attempt-1" } }),
 			attributes: attributes(receiveCount),
 			messageAttributes: {},
 			md5OfBody: "",
@@ -42,6 +47,7 @@ describe("initComprehensiveCrawlDlqHandler", () => {
 			.mockResolvedValue(undefined);
 
 		const handler = initComprehensiveCrawlDlqHandler({
+			settlePreviewAttempt: settleNoPreviewAttempt,
 			transitionAndPersist,
 			publishEvent: async () => {},
 			logger: noopLogger,
@@ -68,6 +74,7 @@ describe("initComprehensiveCrawlDlqHandler", () => {
 		const transitionAndPersist: TransitionAndPersist = jest.fn();
 
 		const handler = initComprehensiveCrawlDlqHandler({
+			settlePreviewAttempt: settleNoPreviewAttempt,
 			transitionAndPersist,
 			publishEvent: async () => {},
 			logger: noopLogger,
@@ -78,7 +85,7 @@ describe("initComprehensiveCrawlDlqHandler", () => {
 			Records: [{
 				messageId: "msg-1",
 				receiptHandle: "receipt-1",
-				body: JSON.stringify({ detail: { invalid: true } }),
+				body: JSON.stringify({ "detail-type": "ComprehensiveCrawlCommand", detail: { invalid: true } }),
 				attributes: attributes(3),
 				messageAttributes: {},
 				md5OfBody: "",
@@ -105,6 +112,7 @@ describe("initComprehensiveCrawlDlqHandler", () => {
 			},
 		};
 		const handler = initComprehensiveCrawlDlqHandler({
+			settlePreviewAttempt: settleNoPreviewAttempt,
 			transitionAndPersist,
 			publishEvent: async () => {},
 			logger,
@@ -130,6 +138,7 @@ describe("initComprehensiveCrawlDlqHandler", () => {
 			},
 		};
 		const handler = initComprehensiveCrawlDlqHandler({
+			settlePreviewAttempt: settleNoPreviewAttempt,
 			transitionAndPersist,
 			publishEvent: async () => {},
 			logger,
@@ -151,6 +160,7 @@ describe("initComprehensiveCrawlDlqHandler with stored candidates", () => {
 		const logged: unknown[][] = [];
 		const transitionAndPersist = jest.fn(async () => {});
 		const handler = initComprehensiveCrawlDlqHandler({
+			settlePreviewAttempt: settleNoPreviewAttempt,
 			transitionAndPersist,
 			publishEvent: async (event, detail) => {
 				await publishEvent(event, detail);
@@ -197,7 +207,7 @@ describe("initComprehensiveCrawlDlqHandler with stored candidates", () => {
 		const { handler, published } = createHandler();
 
 		const event = createSqsEvent({ url: "https://example.com/scan.pdf" }, 1);
-		event.Records[0].body = JSON.stringify({ detail: { url: "https://example.com/scan.pdf", recrawl: true, candidates: [wrapper], saveAttemptId: "attempt-1" } });
+		event.Records[0].body = JSON.stringify({ "detail-type": "ComprehensiveCrawlCommand", detail: { url: "https://example.com/scan.pdf", recrawl: true, candidates: [wrapper], saveAttemptId: "attempt-1" } });
 
 		const result = await handler(event, buildLambdaContext(), () => {});
 
@@ -225,5 +235,62 @@ describe("initComprehensiveCrawlDlqHandler with stored candidates", () => {
 		const result = await handler(createSqsEvent({ url: "https://example.com/scan.pdf", candidates: [wrapper] }, 1), buildLambdaContext(), () => {});
 
 		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+	});
+});
+
+describe("initComprehensiveCrawlDlqHandler for an email-link preview", () => {
+	const ids = {
+		userId: "user-1",
+		receivedAtMessageId: "2026-11-29T10:00:00.000Z#msg-1",
+		ordinal: formatEmailLinkOrdinal(3),
+		generation: 2,
+		attemptId: "6f1c1b7e-4a52-4c8e-9a51-1f8f0c2b6d11",
+	};
+
+	function createPreviewHandler() {
+		const settles: Array<Parameters<SettlePreviewAttempt>[0]> = [];
+		const logged: unknown[][] = [];
+		const transitionAndPersist = jest.fn(async () => {});
+		const handler = initComprehensiveCrawlDlqHandler({
+			settlePreviewAttempt: async (params) => {
+				settles.push(params);
+				return "settled";
+			},
+			transitionAndPersist,
+			publishEvent: async () => {},
+			logger: { ...noopLogger, error: (...args) => { logged.push(args); } },
+			now: () => new Date("2026-11-29T10:00:00.000Z"),
+		});
+		return { handler, settles, logged, transitionAndPersist };
+	}
+
+	it("settles the attempt as retries-exhausted from its ids alone, without touching an article", async () => {
+		const { handler, settles, logged, transitionAndPersist } = createPreviewHandler();
+		const body = JSON.stringify({
+			"detail-type": "EmailLinkPreviewDeferredToComprehensive",
+			detail: { ...ids, fetchUrl: "https://publisher.example/story?tok_SECRET123" },
+		});
+
+		const result = await handler(buildSqsEvent([{ messageId: "m-1", body }]), buildLambdaContext(), () => {});
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(settles).toEqual([{
+			attempt: ids,
+			stage: "dead-letter",
+			result: { kind: "unavailable", outcome: "retries-exhausted" },
+		}]);
+		expect(transitionAndPersist.mock.calls).toEqual([]);
+		expect(JSON.stringify(logged)).not.toContain("tok_SECRET123");
+		expect(logged.map((args) => args[0])).toEqual(["[ComprehensiveCrawlDlq] email-link-preview dead-lettered after 1 receives"]);
+	});
+
+	it("fails the record when the ids do not parse", async () => {
+		const { handler, settles } = createPreviewHandler();
+		const body = JSON.stringify({ "detail-type": "EmailLinkPreviewDeferredToComprehensive", detail: { userId: "user-1" } });
+
+		const result = await handler(buildSqsEvent([{ messageId: "m-1", body }]), buildLambdaContext(), () => {});
+
+		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-1" }] });
+		expect(settles).toEqual([]);
 	});
 });

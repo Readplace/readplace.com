@@ -48,6 +48,7 @@ describe("createTestApp + createDefaultTestAppFixture", () => {
 			publishedQueueEntryCreated: fixture.publishedQueueEntryCreated,
 			publishedComputeRelatedPasses: fixture.publishedComputeRelatedPasses,
 			resolutionOnView: fixture.resolutionOnView,
+			recrawlEmailIssueLinks: fixture.recrawlEmailIssueLinks,
 			publishedComputeRelatedPastReads: fixture.publishedComputeRelatedPastReads,
 			pendingHtml: fixture.pendingHtml,
 			pendingPdf: fixture.pendingPdf,

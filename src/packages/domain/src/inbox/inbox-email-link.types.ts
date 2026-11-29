@@ -6,6 +6,14 @@ import type {
 	EmailLinkStatus,
 	InboxReadlistOutcome,
 } from "./inbox-email-link.schema";
+import type {
+	LinkSweepId,
+	PreviewAttemptGeneration,
+	PreviewAttemptId,
+	PreviewAttemptKey,
+	PreviewAttemptOutcome,
+	StoredInboxEmailLink,
+} from "./email-link-preview-attempt";
 
 /** One extracted link from a received email, with its crawled preview. Lives in
  * its own table (not inlined on the email row): each link transitions and is
@@ -76,6 +84,17 @@ export type EmailLinkOutcome =
 		}
 	| { status: "failed"; failureReason: string; resolvedUrl: string | undefined };
 
+export interface PreviewMetadata {
+	title: string;
+	excerpt: string;
+	siteName: string;
+	imageUrl: string | undefined;
+}
+
+export type PreviewAttemptResult =
+	| { kind: "resolved"; destination: string | undefined; metadata: PreviewMetadata | undefined }
+	| { kind: "unavailable"; outcome: Exclude<PreviewAttemptOutcome, "resolved"> };
+
 export interface InboxEmailLinkStore {
 	/** Insert one extracted link as `pending`. Conditional on the sort key so a
 	 * re-delivered event never double-inserts. Returns `"duplicate"` when present. */
@@ -87,7 +106,7 @@ export interface InboxEmailLinkStore {
 		receivedAtMessageId: string;
 		ordinal: EmailLinkOrdinal;
 		outcome: EmailLinkOutcome;
-	}) => Promise<void>;
+	}) => Promise<"stored" | "superseded">;
 	failPendingLink: (input: {
 		userId: UserId;
 		receivedAtMessageId: string;
@@ -143,7 +162,7 @@ export interface InboxEmailLinkStore {
 		userId: UserId;
 		receivedAtMessageId: string;
 	}) => Promise<{
-		links: InboxEmailLinkEntry[];
+		links: StoredInboxEmailLink[];
 		meta: InboxEmailLinksMeta | undefined;
 	}>;
 	/** Read one link by ordinal (the per-card poll route). */
@@ -151,7 +170,35 @@ export interface InboxEmailLinkStore {
 		userId: UserId;
 		receivedAtMessageId: string;
 		ordinal: EmailLinkOrdinal;
-	}) => Promise<InboxEmailLinkEntry | undefined>;
+	}) => Promise<StoredInboxEmailLink | undefined>;
+	listLinksPage: (input: {
+		userId: UserId;
+		receivedAtMessageId: string;
+		after: EmailLinkOrdinal | undefined;
+		limit: number;
+	}) => Promise<{ links: StoredInboxEmailLink[]; next: EmailLinkOrdinal | undefined }>;
+	claimLinkPreviewAttempt: (input: {
+		userId: UserId;
+		receivedAtMessageId: string;
+		ordinal: EmailLinkOrdinal;
+		expectedGeneration: PreviewAttemptGeneration;
+		expectedStatus: "crawled" | "failed";
+		sweepId: LinkSweepId;
+		attemptId: PreviewAttemptId;
+		claimedAt: string;
+		leaseUntil: string;
+		cooldownCutoff: string;
+	}) => Promise<{ kind: "claimed"; generation: PreviewAttemptGeneration } | { kind: "lost" }>;
+	startLinkPreviewAttempt: (input: {
+		attempt: PreviewAttemptKey;
+		messageId: string;
+		startedAt: string;
+	}) => Promise<"started" | "taken">;
+	settleLinkPreviewAttempt: (input: {
+		attempt: PreviewAttemptKey;
+		settledAt: string;
+		result: PreviewAttemptResult;
+	}) => Promise<"settled" | "superseded">;
 	findLinksMeta: (input: {
 		userId: UserId;
 		receivedAtMessageId: string;

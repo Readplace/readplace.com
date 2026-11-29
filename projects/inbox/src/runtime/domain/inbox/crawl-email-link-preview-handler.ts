@@ -46,7 +46,7 @@ export function initCrawlEmailLinkPreviewHandler(deps: {
 
 			if (receiveCount > 1) {
 				const link = await getLink({ userId, receivedAtMessageId, ordinal });
-				if (link?.status !== "pending") {
+				if (link?.status !== "pending" || link.previewAttempt !== undefined) {
 					logger.info("[crawl-email-link-preview] redelivery skipped", {
 						receivedAtMessageId,
 						ordinal,
@@ -57,10 +57,15 @@ export function initCrawlEmailLinkPreviewHandler(deps: {
 				}
 			}
 
+			const supersededByAttempt = () => {
+				logger.info("[crawl-email-link-preview] superseded by a newer attempt", { receivedAtMessageId, ordinal, receiveCount });
+				return SETTLED;
+			};
+
 			const result = await crawlAndFinalize({ url });
 			if (result.status === "fetched") {
 				const { metadata } = result.article;
-				await setLinkOutcome({
+				const stored = await setLinkOutcome({
 					userId,
 					receivedAtMessageId,
 					ordinal,
@@ -73,6 +78,7 @@ export function initCrawlEmailLinkPreviewHandler(deps: {
 						resolvedUrl: toResolvedUrl({ url, finalUrl: result.finalUrl }),
 					},
 				});
+				if (stored === "superseded") return supersededByAttempt();
 				logger.info("[crawl-email-link-preview] crawled", { receivedAtMessageId, ordinal, receiveCount });
 				return SETTLED;
 			}
@@ -91,7 +97,7 @@ export function initCrawlEmailLinkPreviewHandler(deps: {
 				result.status === "blocked"
 					? result.status
 					: result.reason;
-			await setLinkOutcome({
+			const failedStored = await setLinkOutcome({
 				userId,
 				receivedAtMessageId,
 				ordinal,
@@ -101,6 +107,7 @@ export function initCrawlEmailLinkPreviewHandler(deps: {
 					resolvedUrl: toResolvedUrl({ url, finalUrl: result.status === "not-modified" ? undefined : result.finalUrl }),
 				},
 			});
+			if (failedStored === "superseded") return supersededByAttempt();
 			logger.info("[crawl-email-link-preview] preview unavailable", {
 				receivedAtMessageId,
 				ordinal,

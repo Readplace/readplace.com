@@ -1,5 +1,5 @@
 /* c8 ignore start -- composition root, no logic to test */
-import { RunBulkArticlesCommand, CancelSubscriptionCommand, ComputeRelatedPassesCommand, ComputeRelatedPastReadsCommand, DeleteAccountCommand, ExportUserDataCommand, LinkDequeuedEvent, LinkQueuedEvent, SaveLinkCommand, MediaUploadCommittedEvent, MediaUploadStagedEvent, QueueEntryCreatedEvent, RecrawlLinkInitiatedEvent, RemoveMyContentCommand, ResolveArticleOnViewCommand, SaveAnonymousLinkCommand, SaveLinkRawHtmlCommand, SaveLinkRawPdfCommand, StaleCheckRequestedEvent, SubmitLinkCommand, UpdateFetchTimestampCommand } from "@packages/infra-components";
+import { RunBulkArticlesCommand, CancelSubscriptionCommand, ComputeRelatedPassesCommand, ComputeRelatedPastReadsCommand, DeleteAccountCommand, ExportUserDataCommand, LinkDequeuedEvent, LinkQueuedEvent, SaveLinkCommand, MediaUploadCommittedEvent, MediaUploadStagedEvent, QueueEntryCreatedEvent, RecrawlLinkInitiatedEvent, RemoveMyContentCommand, RecrawlEmailIssueLinksCommand, ResolveArticleOnViewCommand, SaveAnonymousLinkCommand, SaveLinkRawHtmlCommand, SaveLinkRawPdfCommand, StaleCheckRequestedEvent, SubmitLinkCommand, UpdateFetchTimestampCommand } from "@packages/infra-components";
 import { initDynamoBulkSelections } from "../bulk-articles/selection-store";
 import { SSMClient } from "@aws-sdk/client-ssm";
 import { initSsmAdminTotpSecrets } from "./admin-totp-secrets/ssm-admin-totp-secrets";
@@ -71,6 +71,7 @@ import { initDynamoDbFindItemOwner, initReadArticleContent } from "@packages/art
 import { initCanonicalAliasStore } from "@packages/article-store";
 import { EventBridgeClient, initEventBridgePublisher } from "@packages/infra-components/runtime";
 import { initRequestResolutionOnView } from "../domain/resolve-on-view/request-resolution-on-view";
+import { initHasPreviewAccess, initRequestIssueLinksOnView, skipIssueLinksOnView } from "../domain/resolve-on-view/request-issue-links-on-view";
 import { initRequestStaleCheck } from "../domain/stale-check/request-stale-check";
 import { initPutPendingHtml } from "./pending-html/put-pending-html";
 import { initPutPendingPdf } from "./pending-pdf/put-pending-pdf";
@@ -132,7 +133,7 @@ import { Logger, consoleLogger } from "@packages/logger";
 import { isBlockedIpAddress, validateSaveableUrl } from "@packages/domain/article";
 import { getEnv, requireEnv } from "@packages/require-env";
 import { initDynamoDbInboxAddress, initDynamoDbInboxEmail, initDynamoDbInboxEmailLink, initDynamoDbInboxSavedLink } from "@packages/inbox-store";
-import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS } from "@packages/domain/inbox";
+import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
 import type { CreateRoutedInboxAddress } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 import type { ReadlistSlug } from "@packages/domain/readlist";
@@ -442,6 +443,17 @@ export function initProdProviders(input: { appOrigin: string }) {
 	});
 	const inboxEmailStore = initDynamoDbInboxEmail({ client, tableName: tables.inboxEmails });
 	const inboxEmailLinkStore = initDynamoDbInboxEmailLink({ client, tableName: inboxEmailLinksTable });
+	const requestIssueLinksOnView = requireEnv<"true" | "false">("ISSUE_LINK_RECRAWL_ON_VIEW_ENABLED") === "true"
+		? initRequestIssueLinksOnView({
+				claimLinkSweep: inboxEmailStore.claimLinkSweep,
+				releaseLinkSweep: inboxEmailStore.releaseLinkSweep,
+				publishRecrawlEmailIssueLinks: (detail) => publishEvent(RecrawlEmailIssueLinksCommand, detail),
+				hasPreviewAccess: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: subscriptionProviders.findByUserId, now: () => new Date() })),
+				newSweepId: () => LinkSweepIdSchema.parse(randomUUID()),
+				logger,
+				now: () => new Date(),
+			})
+		: skipIssueLinksOnView;
 	const inboxSavedLinkStore = initDynamoDbInboxSavedLink({ client, tableName: inboxSavedLinksTable, now: () => new Date() });
 
 	const gmailCredentialsStore = initDynamoDbGmailCredentials({
@@ -680,6 +692,8 @@ export function initProdProviders(input: { appOrigin: string }) {
 		publishComputeRelatedPastReads,
 		publishComputeRelatedPasses,
 		requestResolutionOnView,
+		requestIssueLinksOnView,
+		findIssueLinkSweep: inboxEmailStore.findLinkSweep,
 		readRelatedPassRequestState: relatedPassRequests.readRelatedPassRequestState,
 		markRelatedPassesRequested: relatedPassRequests.markRelatedPassesRequested,
 		publishRecrawlLinkInitiated,

@@ -29,6 +29,9 @@ import {
 	SimpleCrawlUnsupportedEvent,
 	ComprehensiveCrawlCommand,
 	RenderCrawlCommand,
+	EmailLinkPreviewAttemptClaimedEvent,
+	EmailLinkPreviewDeferredToComprehensiveEvent,
+	EmailLinkPreviewDeferredToRenderEvent,
 	LinkSavedEvent,
 	AnonymousLinkSavedEvent,
 	CanonicalContentChangedEvent,
@@ -431,6 +434,11 @@ const reselectAfterRemovalQueue = new Sqs(SAVE_LINK_DLQ_SOURCES.reselectAfterRem
 	dlqMaxReceiveCount: SELECT_CONTENT_MAX_RECEIVE_COUNT,
 });
 
+const failuresDlqInboxEmailLinksDynamodb = new DynamoDBAccess(`${SAVE_LINK_FAILURES_DLQ_CONSUMER}-inbox-email-links-dynamodb`, {
+	tables: [{ arn: inboxEmailLinksTableArn, includeIndexes: false }],
+	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+});
+
 new DLQEventHandler(SAVE_LINK_FAILURES_DLQ_CONSUMER, {
 	deadLetterQueue: failuresDlq,
 	tableArn: articlesTableArn,
@@ -442,8 +450,10 @@ new DLQEventHandler(SAVE_LINK_FAILURES_DLQ_CONSUMER, {
 		DYNAMODB_ARTICLES_TABLE: articlesTableName,
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		GENERATE_SUMMARY_QUEUE_URL: generateSummaryFifoQueue.queueUrl,
+		DYNAMODB_INBOX_EMAIL_LINKS_TABLE: inboxEmailLinksTableName,
 	},
 	additionalPolicies: [
+		...failuresDlqInboxEmailLinksDynamodb.policies,
 		...renamePolicies(generateSummaryQueue.policies, SAVE_LINK_FAILURES_DLQ_CONSUMER),
 		...renamePolicies(generateSummaryFifoQueue.policies, SAVE_LINK_FAILURES_DLQ_CONSUMER),
 	],
@@ -548,6 +558,16 @@ const submitLinkOnboardingDynamodb = new DynamoDBAccess("submit-link-onboarding-
 	actions: ["dynamodb:UpdateItem"],
 });
 
+const submitLinkInboxEmailLinksDynamodb = new DynamoDBAccess("submit-link-inbox-email-links-dynamodb", {
+	tables: [{ arn: inboxEmailLinksTableArn, includeIndexes: false }],
+	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+});
+
+const submitLinkSubscriptionProvidersRead = new DynamoDBAccess("submit-link-subscription-providers-read", {
+	tables: [{ arn: subscriptionProvidersTableArn, includeIndexes: false }],
+	actions: ["dynamodb:GetItem"],
+});
+
 const submitLinkLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.submitLink, {
 	entryPoint: "./src/runtime/submit-link.main.ts",
 	outputDir: ".lib/submit-link",
@@ -566,6 +586,8 @@ const submitLinkLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.submitLink, {
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		IMAGES_CDN_BASE_URL: contentMediaCdn.baseUrl,
 		GENERATE_SUMMARY_QUEUE_URL: generateSummaryFifoQueue.queueUrl,
+		DYNAMODB_INBOX_EMAIL_LINKS_TABLE: inboxEmailLinksTableName,
+		DYNAMODB_SUBSCRIPTION_PROVIDERS_TABLE: subscriptionProvidersTableName,
 		...crawlEgressProxyEnvironment,
 	},
 	policies: [
@@ -573,6 +595,8 @@ const submitLinkLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.submitLink, {
 		...submitLinkUserArticlesDynamodb.policies,
 		...submitLinkOnboardingDynamodb.policies,
 		...submitLinkUsersRead.policies,
+		...submitLinkInboxEmailLinksDynamodb.policies,
+		...submitLinkSubscriptionProvidersRead.policies,
 		...contentBucket.readPolicies("submit-link-content-read"),
 		...contentBucket.writePolicies("submit-link-s3"),
 		...renamePolicies(generateSummaryQueue.policies, "submit-link"),
@@ -589,7 +613,7 @@ const submitLinkLambdaWithSQS = new SqsBackedLambda("submit-link", {
 	batchSize: 1,
 });
 
-eventBus.subscribeAll([SubmitLinkCommand, ResolveArticleOnViewCommand], submitLinkLambdaWithSQS, { name: SubmitLinkCommand.name });
+eventBus.subscribeAll([SubmitLinkCommand, ResolveArticleOnViewCommand, EmailLinkPreviewAttemptClaimedEvent], submitLinkLambdaWithSQS, { name: SubmitLinkCommand.name });
 
 const saveEmailIssueQueue = new Sqs("save-email-issue-command", {
 	visibilityTimeoutSeconds: 120,
@@ -970,6 +994,11 @@ const comprehensiveCrawlCommandSubscriptionProvidersRead = new DynamoDBAccess("c
 	actions: ["dynamodb:GetItem"],
 });
 
+const comprehensiveCrawlCommandInboxEmailLinksDynamodb = new DynamoDBAccess("comprehensive-crawl-command-inbox-email-links-dynamodb", {
+	tables: [{ arn: inboxEmailLinksTableArn, includeIndexes: false }],
+	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+});
+
 const comprehensiveCrawlCommandUserArticlesDynamodb = new DynamoDBAccess("comprehensive-crawl-command-user-articles-dynamodb", {
 	tables: [{ arn: userArticlesTableArn, includeIndexes: false }],
 	actions: ["dynamodb:UpdateItem"],
@@ -1045,9 +1074,11 @@ const comprehensiveCrawlCommandLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.compre
 		PDF_PAGE_HTML_CONVERT_FUNCTION_NAME: pdfPageHtmlConvertLambda.functionName,
 		DYNAMODB_USER_ARTICLES_TABLE: userArticlesTableName,
 		DYNAMODB_SUBSCRIPTION_PROVIDERS_TABLE: subscriptionProvidersTableName,
+		DYNAMODB_INBOX_EMAIL_LINKS_TABLE: inboxEmailLinksTableName,
 	},
 	policies: [
 		...comprehensiveCrawlCommandDynamodb.policies,
+		...comprehensiveCrawlCommandInboxEmailLinksDynamodb.policies,
 		...comprehensiveCrawlCommandOcrPageQuotaDynamodb.policies,
 		...comprehensiveCrawlCommandSubscriptionProvidersRead.policies,
 		...comprehensiveCrawlCommandUserArticlesDynamodb.policies,
@@ -1073,7 +1104,7 @@ const comprehensiveCrawlCommandLambdaWithSQS = new SqsBackedLambda("comprehensiv
 	batchSize: 1,
 });
 
-eventBus.subscribe(ComprehensiveCrawlCommand, comprehensiveCrawlCommandLambdaWithSQS);
+eventBus.subscribeAll([ComprehensiveCrawlCommand, EmailLinkPreviewDeferredToComprehensiveEvent], comprehensiveCrawlCommandLambdaWithSQS, { name: ComprehensiveCrawlCommand.name });
 
 const renderCrawlCommandQueue = new Sqs(
 	SAVE_LINK_DLQ_SOURCES.renderCrawlCommand,
@@ -1089,6 +1120,11 @@ const renderCrawlCommandDynamodb = new DynamoDBAccess("render-crawl-command-dyna
 		{ arn: articlesTableArn, includeIndexes: false },
 		{ arn: rateLimitsTableArn, includeIndexes: false },
 	],
+	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+});
+
+const renderCrawlCommandInboxEmailLinksDynamodb = new DynamoDBAccess("render-crawl-command-inbox-email-links-dynamodb", {
+	tables: [{ arn: inboxEmailLinksTableArn, includeIndexes: false }],
 	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
 });
 
@@ -1111,9 +1147,11 @@ const renderCrawlCommandLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.renderCrawlCo
 		IMAGES_CDN_BASE_URL: contentMediaCdn.baseUrl,
 		GENERATE_SUMMARY_QUEUE_URL: generateSummaryFifoQueue.queueUrl,
 		AWS_LAMBDA_JS_RUNTIME: "nodejs22.x",
+		DYNAMODB_INBOX_EMAIL_LINKS_TABLE: inboxEmailLinksTableName,
 	},
 	policies: [
 		...renderCrawlCommandDynamodb.policies,
+		...renderCrawlCommandInboxEmailLinksDynamodb.policies,
 		...contentBucket.readPolicies("render-crawl-command-content-read"),
 		...contentBucket.writePolicies("render-crawl-command-s3"),
 		...renamePolicies(generateSummaryQueue.policies, "render-crawl-command"),
@@ -1130,7 +1168,7 @@ const renderCrawlCommandLambdaWithSQS = new SqsBackedLambda("render-crawl-comman
 	batchSize: 1,
 });
 
-eventBus.subscribe(RenderCrawlCommand, renderCrawlCommandLambdaWithSQS);
+eventBus.subscribeAll([RenderCrawlCommand, EmailLinkPreviewDeferredToRenderEvent], renderCrawlCommandLambdaWithSQS, { name: RenderCrawlCommand.name });
 
 // --- SaveLinkRawPdfCommand handler ---
 // Client-uploaded PDFs (tier-0) arrive already in the browser, so there is no
