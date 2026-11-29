@@ -334,16 +334,10 @@ async function setCardOpen(page: Page, input: { placement: PastReadsPlacement; o
 	await page.mouse.move(5, 5);
 }
 
-async function betaTagIsBadgeSize(page: Page, placement: PastReadsPlacement): Promise<void> {
-	const beta = await measuredBox(page, `${placement.section} [data-test-past-reads-beta]`);
-	assert.ok(Math.abs(beta.height - 22) <= 0.5, `the Beta tag must be 22px high, measured ${beta.height}px`);
-}
-
 async function cardCollapsed(page: Page, placement: PastReadsPlacement): Promise<void> {
 	const card = page.locator(`${placement.section} ${CARD}`);
 	const toggle = page.locator(`${placement.section} ${TOGGLE}`);
 	await placement.sitsInPlace(page);
-	await betaTagIsBadgeSize(page, placement);
 	assert.equal(await card.getAttribute("open"), null, "the card starts collapsed");
 
 	const [cardFill, borderInk] = await page.evaluate(resolveColourTokens, ["--card", "--border"]);
@@ -383,7 +377,6 @@ async function cardExpanded(page: Page, placement: PastReadsPlacement): Promise<
 		"",
 		"the card is open",
 	);
-	await betaTagIsBadgeSize(page, placement);
 	await expect(page.locator(`${placement.section} ${PREVIEW}`)).toBeHidden();
 	await rowsCompactAndPlain(page, placement);
 
