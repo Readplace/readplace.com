@@ -299,3 +299,17 @@ The owner asked for the rows judged fixable on #1497 to be repaired, and for a t
 | claude.ai published artifact, row 72 | Yes | [Artifact frame crawl](https://github.com/Readplace/readplace.com/commit/f97820167b9d3cce8980c9cfa1fe40bf8e7aa1ee), retained; adds a public artifact to the Tier 1+ canary, [run as a recrawl](https://github.com/Readplace/readplace.com/commit/bf0ca0aaae1d538fd98c46dacd5b817e0998e22a), retained | Ready, with the summary. The body and the reader page hold the artifact's document, about 9,200 words with its 3 tables and 16 images, instead of the platform's empty shell. The canary entry first ran as a duplicate save, which the harness refuses without an archive save before it, and failed the canary; it now runs as a recrawl. The next canary run stopped at the FAI airmanship PDF, a source listed before the artifact that already failed before this run, so the canary has not yet reached the artifact entry. A recrawl of the canary's artifact through the same path showed its expected text and not the error. | 1/85 (1.2%) full |
 
 Unique verified recoveries: 6 of 85 (7.1%). Four are full: the three Reddit rows and the artifact. Two crawls recovered with a content shortfall: MercadoLibre on ordered coverage, Springer on its Abstract.
+
+## 29 November 2026, the remaining rows on #1548
+
+[#1548](https://github.com/Readplace/readplace.com/issues/1548) reported 20 eligible failures. At the owner's request, the rows with other or unknown access history were ignored by key, and the rest were analysed one at a time. The denominator is those 20.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Amazon storefront `/clp/` product link, row 4 | Yes | [Amazon /clp/ normalisation](https://github.com/Readplace/readplace.com/commit/9bbe537cb8a4dd23585326f2d7bcd603f4f531e0), retained | The `/clp/` row and a regional `/dp/` row now alias the ready `/dp/` product row. All three addresses render the ready book page. New `/clp/` saves take the `/dp/` identity. | 1/20 (5%) full |
+| LinkedIn share link to a McKinsey article, row 1 | Data repair only | None. The unwrap that prevents a repeat shipped earlier, in [the LinkedIn unwrap](https://github.com/Readplace/readplace.com/commit/a916a950dc7e6d6f9c2c387b56eb49ee8bd7d426) | The row now aliases the shared article, and its reader page shows that article. The article itself fails: every transport leg to the McKinsey host is refused (HTTP/2 protocol error directly, blocked through both unlocker tiers), and the host has had no ready save since 29 October 2026. This is a new host-block category, not a recovery. Revisit when a transport reaches the origin. | n/a, identity repaired, destination blocked |
+| Amazon Music pages, rows 2, 7, 13, 20 | Exclude by owner policy | [Amazon Music exclude](https://github.com/Readplace/readplace.com/commit/bd90bc2f251dd11aad00e6f77e7461c2a7ba99ea), retained | Out of scope by product policy, not recovered. | n/a |
+| Archive of Our Own works open only to registered readers, rows 11, 16 | Ignored by key | None. The private key list was updated | Public works on the host save fine, so the host is not excluded. | n/a |
+| FAI PDF demoted on recrawl, row 14 | No | None | Left on the report. The row was ready at merge time, so ignoring it would hide a future regression. | n/a |
+
+Unique verified recoveries: 1 of 20 (5%).
