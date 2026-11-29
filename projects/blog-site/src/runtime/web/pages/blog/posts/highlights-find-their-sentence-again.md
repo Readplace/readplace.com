@@ -1,5 +1,5 @@
 ---
-title: "Highlights that find their sentence again when the page changes"
+title: "Highlights that find their sentence again"
 description: "Highlights and notes are in the Readplace reader, on the web and in the iPhone app. Each mark is stored as the quote it covers, so when a page's stored copy changes, Readplace finds the passage again, keeps a lost mark as \"Not found in this version\" instead of guessing, and carries every mark into the markdown, the EPUB and the account export."
 tldr: "Highlights and notes are in the reader for any account that can save, on the web and in the iPhone app. Readplace stores each mark as the exact words it covers plus the text around them, and when a page's stored copy changes, it compares the new text with the copy the mark was placed on and carries the mark to where its words went, through a reworded sentence too. A mark it can't place again is kept and labelled \"Not found in this version\" rather than moved to a near miss. The marks travel into the markdown download, the EPUB and the account export, and an AI assistant connected over MCP can list them or make one from a quote."
 excerpt: "Paper holds still under a pencil line. Web pages don't, so a highlight is stored as its quote."

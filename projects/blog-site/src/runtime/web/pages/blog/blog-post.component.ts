@@ -9,13 +9,20 @@ import type { BlogPost } from "./blog.posts";
 
 const BLOG_POST_TEMPLATE = readFileSync(join(__dirname, "blog-post.template.html"), "utf-8");
 
+const DOCUMENT_TITLE_MAX_LENGTH = 60;
+
+export function blogPostDocumentTitle(title: string): string {
+	const withSiteName = `${title} | Readplace`;
+	return withSiteName.length <= DOCUMENT_TITLE_MAX_LENGTH ? withSiteName : title;
+}
+
 export function BlogPostPage(params: { post: BlogPost; staticBaseUrl: string }): PageBody {
 	const { post, staticBaseUrl } = params;
 	const shareImage = `${staticBaseUrl}/og-image-1200x630.png`;
 
 	return {
 		seo: {
-			title: `${post.title} — Readplace Blog`,
+			title: blogPostDocumentTitle(post.title),
 			description: post.description,
 			canonicalUrl: `https://readplace.com/blog/${post.slug}`,
 			ogType: "article",

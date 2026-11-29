@@ -1,6 +1,6 @@
 ---
 title: "Saved Newsletters Stop Sitting Unread in Gmail"
-description: "Saving a newsletter to a readlist used to leave its Gmail copy untouched, so the same issue was cleared twice: once in Readplace, once back in the inbox. A checkbox on each sender now has Readplace mark the original read and label it imported-to-readplace once the save has safely landed, and a backfill does the same for the issues saved while the option was off."
+description: "Mark newsletters read in Gmail once they are saved. A checkbox per sender has Readplace mark the original read and label it; a backfill covers older saves."
 excerpt: "A saved newsletter no longer sits unread in Gmail, waiting to be cleared a second time."
 tldr: "The Gmail copy of a newsletter Readplace saved used to stay bold and unread, waiting to be cleared by hand. A checkbox on each sender now has Readplace label the original `imported-to-readplace` and mark it read, once everything the email selected to save has actually been saved. The option is off until ticked, it asks Google for the extra permission only at that moment, and an Apply to earlier emails button reaches the issues saved before it was on."
 slug: "saved-newsletters-stop-sitting-unread-in-gmail"

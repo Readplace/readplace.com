@@ -1,6 +1,6 @@
 ---
 title: "Instapaper vs Readplace in 2026: Which One to Pick"
-description: "Instapaper has run since 2008 with a free tier, native apps and Kobo sync. Readplace is a newer app with a free plan under daily limits that writes an AI summary on its own when you save."
+description: "Instapaper vs Readplace: Instapaper dates from 2008, with a free tier, native apps and Kobo sync. Readplace writes AI summaries, free with daily limits."
 excerpt: "Both have a free plan. Instapaper has Kobo sync, while Readplace writes a summary on its own."
 tldr: "Instapaper is the familiar Pocket replacement: mature, stable, a free tier, native mobile apps, Kobo support, but little recent development and only metered, on-request AI summaries. Readplace is newer and shipping every week: AI summaries, Australian hosting, source-available code, a free plan with daily limits and a paid plan, iPhone and Android apps (the iPhone one also runs on Mac), and no offline reading. Pick Instapaper for stability and the wider spread of devices. Pick Readplace for AI triage and active development."
 slug: "readplace-vs-instapaper"
