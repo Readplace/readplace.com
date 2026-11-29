@@ -19,6 +19,7 @@ import request from "supertest";
 import { useLoopbackServer } from "@packages/web-test-harness";
 import { createBlogApp } from "../../../app";
 import { drawFigure } from "./blog-figure";
+import { blogPostDocumentTitle } from "./blog-post.component";
 import { labelTableCells } from "./blog-table-labels";
 import { initBlogRoutes } from "./blog.page";
 import { type BlogPosts, initBlogPosts } from "./blog.posts";
@@ -195,6 +196,12 @@ describe("GET /blog/:slug", () => {
 		const response = await request(serve(app)).get(`/blog/${firstPost.slug}`);
 		expect(response.status).toBe(200);
 		expect(response.headers["content-type"]).toMatch(/text\/html/);
+	});
+
+	it("should render the document title from the post title", async () => {
+		const response = await request(serve(app)).get(`/blog/${firstPost.slug}`);
+		const doc = new JSDOM(response.text).window.document;
+		expect(doc.title).toBe(blogPostDocumentTitle(firstPost.title));
 	});
 
 	it("should render the post title as h1", async () => {
