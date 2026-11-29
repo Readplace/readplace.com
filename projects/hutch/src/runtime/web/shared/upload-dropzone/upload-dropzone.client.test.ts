@@ -4,8 +4,7 @@ import { acceptsFile, classifyFile, formatBytes, initUploadDropzone, type Upload
 
 const ORIGIN = "https://readplace.com";
 const BOOK_ACCEPT = "application/epub+zip,.epub";
-const IMPORT_URL = `${ORIGIN}/import?utm_source=test`;
-const SIREN = "application/vnd.siren+json";
+const STORAGE_URL = "https://media.example/bucket";
 
 interface MarkupInput {
 	signInHref?: string;
@@ -15,9 +14,11 @@ interface MarkupInput {
 function formMarkup(input: MarkupInput = {}): string {
 	const signIn = input.signInHref ? ` data-sign-in-href="${input.signInHref}"` : "";
 	const uploadOnChoose = input.uploadOnChoose ?? true;
-	return `<form id="form" method="POST" action="/import?utm_source=test" enctype="multipart/form-data"
+	return `<div id="root" data-upload-dropzone-root>
+<form id="form" method="POST" action="/import?utm_source=test" enctype="multipart/form-data"
+	hx-post="/import?utm_source=test" hx-trigger="upload-links"
 	data-upload-dropzone data-upload-state="idle" data-test-form="upload-file"
-	data-upload-start-action="/upload" data-import-max-bytes="100"${signIn}
+	data-import-max-bytes="100"${signIn}
 	data-upload-on-choose="${uploadOnChoose}"
 	data-message-unsupported="Unsupported" data-message-import-too-large="Import too large"
 	data-message-failed="Failed">
@@ -32,53 +33,46 @@ function formMarkup(input: MarkupInput = {}): string {
 	</div>
 	<div><div id="fill" data-upload-dropzone-progress-fill style="width: 0%"></div><p id="label" data-upload-dropzone-progress-label>Preparing</p></div>
 </form>
+<form id="start" hidden hx-post="/upload" hx-trigger="upload-media" data-upload-dropzone-start>
+	<input id="start-name" type="hidden" name="fileName">
+	<input type="hidden" name="byteLength">
+</form>
+<div id="staging" hidden data-upload-dropzone-staging></div>
+</div>
 <form id="other-form" method="POST" action="/elsewhere"><button id="other-submit" type="submit">Go</button></form>
 <p id="outside">outside</p>`;
 }
 
+const STAGED_FRAGMENT = `<form method="POST" action="${STORAGE_URL}" enctype="multipart/form-data" data-upload-dropzone-storage><input type="hidden" name="key" value="pending/abc/original"><input type="hidden" name="success_action_status" value="201"></form>
+<form id="received" hx-post="/upload/abc/received" hx-trigger="upload-received" data-upload-dropzone-received></form>`;
+
 interface FakeRequest extends UploadRequest {
 	method: string;
 	url: string;
-	headers: Record<string, string>;
-	body: FormData | string | undefined;
-	respond(answer: { status: number; responseURL?: string; contentType?: string; body?: string }): void;
+	body: FormData | undefined;
+	respond(status: number): void;
 	fail(): void;
 	progress(event: UploadProgress): void;
 }
 
 function fakeRequest(): FakeRequest {
-	let responseHeaders: Record<string, string> = {};
 	const request: FakeRequest = {
 		method: "",
 		url: "",
-		headers: {},
 		body: undefined,
 		upload: { onprogress: null },
 		onload: null,
 		onerror: null,
 		status: 0,
-		responseURL: "",
-		responseText: "",
 		open(method, url) {
 			request.method = method;
 			request.url = url;
 		},
-		setRequestHeader(name, value) {
-			request.headers[name] = value;
-		},
 		send(body) {
 			request.body = body;
 		},
-		getResponseHeader(name) {
-			return responseHeaders[name] ?? null;
-		},
-		respond(answer) {
-			responseHeaders = answer.contentType ? { "Content-Type": answer.contentType } : {};
-			Object.assign(request, {
-				status: answer.status,
-				responseURL: answer.responseURL ?? request.url,
-				responseText: answer.body ?? "",
-			});
+		respond(status) {
+			Object.assign(request, { status });
 			request.onload?.();
 		},
 		fail() {
@@ -91,11 +85,20 @@ function fakeRequest(): FakeRequest {
 	return request;
 }
 
+const HTMX_TRIGGERS = ["upload-links", "upload-media", "upload-received"];
+
 function setup(input: MarkupInput = {}) {
 	const dom = new JSDOM(`<!doctype html><html><body>${formMarkup(input)}</body></html>`, { url: `${ORIGIN}/import` });
 	const document = dom.window.document;
 	const requests: FakeRequest[] = [];
 	const navigations: string[] = [];
+	const triggered: { type: string; on: string }[] = [];
+	for (const type of HTMX_TRIGGERS) {
+		document.addEventListener(type, (event) => {
+			assert(event.target instanceof dom.window.Element);
+			triggered.push({ type, on: event.target.id });
+		}, true);
+	}
 	initUploadDropzone({
 		document,
 		createRequest: () => {
@@ -117,7 +120,25 @@ function setup(input: MarkupInput = {}) {
 		input2.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
 	};
 	const file = (parts: string[], name: string, type: string) => new dom.window.File(parts, name, { type });
-	return { dom, document, requests, navigations, byId, input: input2, choose, file };
+	const settle = (html: string) => {
+		const staging = byId("staging");
+		staging.innerHTML = html;
+		staging.dispatchEvent(new dom.window.CustomEvent("htmx:afterSettle", { bubbles: true }));
+	};
+	const htmxEvent = (id: string, type: string, detail?: unknown) =>
+		byId(id).dispatchEvent(new dom.window.CustomEvent(type, { bubbles: true, detail }));
+	const listenerErrors: string[] = [];
+	dom.window.addEventListener("error", (event) => {
+		event.preventDefault();
+		listenerErrors.push(event.error.message);
+	});
+	return { dom, document, requests, navigations, triggered, byId, input: input2, choose, file, settle, htmxEvent, listenerErrors };
+}
+
+function startBook(input: MarkupInput = {}) {
+	const context = setup(input);
+	context.choose(context.file(["PK"], "book.epub", "application/epub+zip"));
+	return context;
 }
 
 describe("classifyFile", () => {
@@ -200,23 +221,33 @@ describe("initUploadDropzone", () => {
 		expect(zone.classList.contains("upload-dropzone--dragover")).toBe(false);
 	});
 
-	it("leaves drags and drops outside a dropzone alone", () => {
-		const { dom, byId, requests } = setup();
-		const outside = byId("outside");
+	it.each(["outside", "staging"])("leaves drags, drops, changes and submits on #%s alone", (id) => {
+		const { dom, byId, triggered } = setup();
+		const element = byId(id);
 		const enter = new dom.window.Event("dragenter", { bubbles: true, cancelable: true });
-		outside.dispatchEvent(enter);
-		outside.dispatchEvent(new dom.window.Event("dragleave", { bubbles: true }));
+		element.dispatchEvent(enter);
+		element.dispatchEvent(new dom.window.Event("dragleave", { bubbles: true }));
 		const drop = new dom.window.Event("drop", { bubbles: true, cancelable: true });
-		outside.dispatchEvent(drop);
-		dom.window.document.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+		element.dispatchEvent(drop);
+		element.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
 
 		expect(enter.defaultPrevented).toBe(false);
 		expect(drop.defaultPrevented).toBe(false);
-		expect(requests).toEqual([]);
+		expect(triggered).toEqual([]);
 	});
 
-	it("hands a dropped file to the input and uploads it", () => {
-		const { dom, byId, input, file, requests } = setup();
+	it("leaves a change to the start form's own fields alone", () => {
+		const { dom, byId, triggered } = setup();
+		byId("start-name").dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+		const submit = new dom.window.Event("submit", { bubbles: true, cancelable: true });
+		byId("start").dispatchEvent(submit);
+
+		expect(submit.defaultPrevented).toBe(false);
+		expect(triggered).toEqual([]);
+	});
+
+	it("hands a dropped file to the input and imports it", () => {
+		const { dom, byId, input, file, triggered } = setup();
 		const zone = byId("zone");
 		Object.defineProperty(input, "files", { configurable: true, writable: true, value: [] });
 		zone.classList.add("upload-dropzone--dragover");
@@ -229,29 +260,29 @@ describe("initUploadDropzone", () => {
 		expect(drop.defaultPrevented).toBe(true);
 		expect(zone.classList.contains("upload-dropzone--dragover")).toBe(false);
 		expect(input.files).toBe(dropped);
-		expect(requests.map((request) => request.url)).toEqual([IMPORT_URL]);
+		expect(triggered).toEqual([{ type: "upload-links", on: "form" }]);
 	});
 
 	it("does nothing with a drop that carries no files", () => {
-		const { dom, byId, requests } = setup();
+		const { dom, byId, triggered } = setup();
 		const empty = new dom.window.Event("drop", { bubbles: true, cancelable: true });
 		Object.defineProperty(empty, "dataTransfer", { value: { files: [] } });
 		byId("zone").dispatchEvent(empty);
 		byId("zone").dispatchEvent(new dom.window.Event("drop", { bubbles: true, cancelable: true }));
 
-		expect(requests).toEqual([]);
+		expect(triggered).toEqual([]);
 	});
 
 	it("does nothing when the picker closes without a file", () => {
-		const { dom, input, requests } = setup();
+		const { dom, input, triggered } = setup();
 		Object.defineProperty(input, "files", { configurable: true, value: [] });
 		input.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
 
-		expect(requests).toEqual([]);
+		expect(triggered).toEqual([]);
 	});
 
 	it("shows the file name and refuses a type it cannot read", () => {
-		const { byId, choose, file, input, requests, document } = setup();
+		const { byId, choose, file, input, triggered, document } = setup();
 		choose(file(["%PDF"], "paper.pdf", "application/pdf"));
 
 		expect(byId("meta").textContent).toBe("paper.pdf");
@@ -259,7 +290,7 @@ describe("initUploadDropzone", () => {
 		expect(byId("error").hidden).toBe(false);
 		expect(input.getAttribute("aria-invalid")).toBe("true");
 		expect(document.getElementById("form")?.getAttribute("data-upload-state")).toBe("idle");
-		expect(requests).toEqual([]);
+		expect(triggered).toEqual([]);
 	});
 
 	it("clears an earlier error when the next file is chosen", () => {
@@ -273,299 +304,181 @@ describe("initUploadDropzone", () => {
 	});
 
 	it("refuses a link export over the import cap", () => {
-		const { byId, choose, file, requests } = setup();
+		const { byId, choose, file, triggered } = setup();
 		choose(file(["x".repeat(101)], "links.txt", "text/plain"));
 
 		expect(byId("error").textContent).toBe("Import too large");
-		expect(requests).toEqual([]);
+		expect(triggered).toEqual([]);
 	});
 
 	it("refuses a book over the book cap", () => {
-		const { byId, choose, file, requests } = setup();
+		const { byId, choose, file, triggered } = setup();
 		choose(file(["x".repeat(1001)], "book.epub", "application/epub+zip"));
 
 		expect(byId("error").textContent).toBe("Book too large");
-		expect(requests).toEqual([]);
+		expect(triggered).toEqual([]);
 	});
 
 	it("sends a signed-out reader with a book to sign up without a request", () => {
-		const { choose, file, requests, navigations } = setup({ signInHref: "/signup?return=%2Fupload" });
-		choose(file(["PK"], "book.epub", "application/epub+zip"));
+		const { navigations, triggered, requests } = startBook({ signInHref: "/signup?return=%2Fupload" });
 
 		expect(navigations).toEqual(["/signup?return=%2Fupload"]);
+		expect(triggered).toEqual([]);
 		expect(requests).toEqual([]);
 	});
 
-	it("posts a link export as multipart, shows its progress and follows the review redirect", () => {
-		const { choose, file, requests, navigations, byId, document } = setup();
-		const links = file(["https://a.example"], "links.txt", "text/plain");
-		choose(links);
+	it("hands a link export to htmx and shows the progress htmx reports for it", () => {
+		const { choose, file, triggered, requests, byId, htmxEvent } = setup();
+		choose(file(["https://a.example"], "links.txt", "text/plain"));
 
-		const [request] = requests;
-		expect(document.getElementById("form")?.getAttribute("data-upload-state")).toBe("uploading");
-		expect(request.method).toBe("POST");
-		expect(request.headers.Accept).toBe(`${SIREN}, text/html;q=0.9`);
-		const body = request.body;
-		assert(typeof body !== "string" && body !== undefined);
-		expect(body.get("file")).toBeTruthy();
+		expect(byId("form").getAttribute("data-upload-state")).toBe("uploading");
+		expect(triggered).toEqual([{ type: "upload-links", on: "form" }]);
+		expect(requests).toEqual([]);
 
-		request.progress({ loaded: 50, total: 0, lengthComputable: false });
+		htmxEvent("form", "htmx:xhr:progress", { loaded: 50, total: 0, lengthComputable: false });
 		expect(byId("label").textContent).toBe("Preparing");
-		request.progress({ loaded: 512, total: 1024, lengthComputable: true });
+		htmxEvent("form", "htmx:xhr:progress", { loaded: 512, total: 1024, lengthComputable: true });
 		expect(byId("fill").style.width).toBe("50%");
 		expect(byId("label").textContent).toBe("Uploading 1 KB of 1 KB (50%)");
-
-		request.respond({ status: 200, responseURL: `${ORIGIN}/import/abc`, contentType: "text/html" });
-		expect(navigations).toEqual([`${ORIGIN}/import/abc`]);
 	});
 
-	it("shows a Siren refusal inline and goes back to idle", () => {
-		const { choose, file, requests, byId, document, navigations } = setup();
+	it("ignores the start form's progress and names a progress event without counts a bug", () => {
+		const { byId, htmxEvent, listenerErrors } = setup();
+		htmxEvent("start", "htmx:xhr:progress", { loaded: 512, total: 1024, lengthComputable: true });
+		expect(byId("label").textContent).toBe("Preparing");
+
+		htmxEvent("form", "htmx:xhr:progress");
+		expect(listenerErrors).toEqual(["htmx progress events carry their counts"]);
+	});
+
+	it("shows a refusal fragment inline, goes back to idle and empties the staging slot", () => {
+		const { choose, file, byId, settle, navigations } = setup();
 		choose(file(["nothing"], "links.txt", "text/plain"));
 
-		requests[0].respond({
-			status: 422,
-			contentType: SIREN,
-			body: JSON.stringify({ class: ["error"], properties: { code: "import_no_urls", message: "No links" } }),
-		});
+		settle("<p data-upload-dropzone-refusal>No links</p>");
 
 		expect(byId("error").textContent).toBe("No links");
-		expect(document.getElementById("form")?.getAttribute("data-upload-state")).toBe("idle");
+		expect(byId("error").hidden).toBe(false);
+		expect(byId("form").getAttribute("data-upload-state")).toBe("idle");
+		expect(byId("staging").innerHTML).toBe("");
 		expect(navigations).toEqual([]);
 	});
 
-	it.each([
-		["a body that is not JSON", "<html>oops</html>"],
-		["a body that is not an object", "null"],
-		["a class that is not a list", JSON.stringify({ class: "error" })],
-		["a class with a name that is not text", JSON.stringify({ class: [1] })],
-	])("reports a Siren answer with %s as a failed upload", (_label, body) => {
-		const { choose, file, requests, byId } = setup();
-		choose(file(["https://a.example"], "links.txt", "text/plain"));
-
-		requests[0].respond({ status: 422, contentType: SIREN, body });
+	it("reports an answer that is neither staged nor a refusal as a failed upload", () => {
+		const { byId, settle } = startBook();
+		settle("<h1>Your account is locked</h1>");
 
 		expect(byId("error").textContent).toBe("Failed");
+		expect(byId("staging").innerHTML).toBe("");
 	});
 
-	it("names a Siren refusal whose properties are not an object a bug", () => {
-		const { choose, file, requests } = setup();
-		choose(file(["nothing"], "links.txt", "text/plain"));
+	it("ignores a settle outside the staging slot", () => {
+		const { byId, htmxEvent } = startBook();
+		htmxEvent("form", "htmx:afterSettle");
 
-		expect(() =>
-			requests[0].respond({ status: 422, contentType: SIREN, body: JSON.stringify({ class: ["error"], properties: "No links" }) }),
-		).toThrow("a Siren error must carry its message");
+		expect(byId("error").hidden).toBe(true);
 	});
 
-	it("names a Siren refusal without its message a bug", () => {
-		const { choose, file, requests } = setup();
-		choose(file(["nothing"], "links.txt", "text/plain"));
-
-		expect(() => requests[0].respond({ status: 422, contentType: SIREN, body: JSON.stringify({ class: ["error"] }) })).toThrow(
-			"a Siren error must carry its message",
-		);
-	});
-
-	it.each([
-		["a network error", (request: FakeRequest) => request.fail()],
-		["an answer that neither redirects nor speaks Siren", (request: FakeRequest) => request.respond({ status: 500, contentType: "text/html" })],
-		["a Siren entity that answered an error status", (request: FakeRequest) => request.respond({ status: 500, contentType: SIREN, body: JSON.stringify({ class: ["upload-staged"] }) })],
-		["a Siren entity where a redirect was due", (request: FakeRequest) => request.respond({ status: 200, contentType: SIREN, body: JSON.stringify({ class: ["upload-staged"] }) })],
-	])("reports %s on a link export as a failed upload", (_label, answer) => {
-		const { choose, file, requests, byId } = setup();
-		choose(file(["https://a.example"], "links.txt", "text/plain"));
-
-		answer(requests[0]);
+	it.each(["htmx:responseError", "htmx:sendError"])("reports %s from the dropzone as a failed upload", (type) => {
+		const { byId, htmxEvent } = startBook();
+		htmxEvent("start", type);
 
 		expect(byId("error").textContent).toBe("Failed");
+		expect(byId("form").getAttribute("data-upload-state")).toBe("idle");
 	});
 
-	function stagedEntity() {
-		return JSON.stringify({
-			class: ["upload-staged"],
-			actions: [
-				{
-					name: "upload-content",
-					href: "https://media.s3.amazonaws.com/",
-					method: "POST",
-					type: "multipart/form-data",
-					fields: [
-						{ name: "key", type: "hidden", value: "staged/abc" },
-						{ name: "policy", type: "hidden", value: "p" },
-						{ name: "file", type: "file" },
-					],
-				},
-				{ name: "confirm-received", href: "/upload/abc/received", method: "POST" },
-			],
-		});
-	}
+	it("leaves htmx errors outside a dropzone alone", () => {
+		const { byId, htmxEvent } = setup();
+		htmxEvent("outside", "htmx:responseError");
 
-	function startBook() {
-		const harness = setup();
-		harness.choose(harness.file(["PK"], "book.epub", ""));
-		return harness;
-	}
-
-	it("starts a book on /upload, posts it to storage with the file last, confirms it and follows the queue redirect", () => {
-		const { requests, navigations, byId } = startBook();
-
-		const [start] = requests;
-		expect(start.url).toBe(`${ORIGIN}/upload`);
-		expect(start.headers["Content-Type"]).toBe("application/x-www-form-urlencoded");
-		expect(new URLSearchParams(String(start.body)).toString()).toBe("fileName=book.epub&byteLength=2");
-		start.respond({ status: 200, contentType: SIREN, body: stagedEntity() });
-
-		const storage = requests[1];
-		expect(storage.url).toBe("https://media.s3.amazonaws.com/");
-		const body = storage.body;
-		assert(typeof body !== "string" && body !== undefined);
-		expect([...body.keys()]).toEqual(["key", "policy", "file"]);
-		storage.progress({ loaded: 1, total: 2, lengthComputable: true });
-		expect(byId("label").textContent).toBe("Uploading 0 KB of 0 KB (50%)");
-		storage.respond({ status: 201 });
-
-		const confirm = requests[2];
-		expect(confirm.url).toBe(`${ORIGIN}/upload/abc/received`);
-		expect(confirm.method).toBe("POST");
-		confirm.respond({ status: 200, responseURL: `${ORIGIN}/queue`, contentType: "text/html" });
-
-		expect(navigations).toEqual([`${ORIGIN}/queue`]);
+		expect(byId("error").hidden).toBe(true);
 	});
 
-	it("reports storage refusing the book as a failed upload", () => {
-		const { requests, byId } = startBook();
-		requests[0].respond({ status: 200, contentType: SIREN, body: stagedEntity() });
-		requests[1].respond({ status: 403 });
+	it("starts a book through the start form, posts it to storage with the file last, then confirms it through the received form", () => {
+		const { byId, triggered, requests, settle } = startBook();
+		expect(byId("form").getAttribute("data-upload-state")).toBe("uploading");
+		expect(triggered).toEqual([{ type: "upload-media", on: "start" }]);
+		const start = byId("start");
+		expect(start.querySelector<HTMLInputElement>('input[name="fileName"]')?.value).toBe("book.epub");
+		expect(start.querySelector<HTMLInputElement>('input[name="byteLength"]')?.value).toBe("2");
 
-		expect(requests).toHaveLength(2);
-		expect(byId("error").textContent).toBe("Failed");
-	});
+		settle(STAGED_FRAGMENT);
 
-	it.each([
-		["start", 0],
-		["storage", 1],
-		["confirmation", 2],
-	])("reports a network error at the %s step as a failed upload", (_label, step) => {
-		const { requests, byId } = startBook();
-		if (step > 0) requests[0].respond({ status: 200, contentType: SIREN, body: stagedEntity() });
-		if (step > 1) requests[1].respond({ status: 201 });
-		requests[step].fail();
+		const [request] = requests;
+		expect(request.method).toBe("POST");
+		expect(request.url).toBe(STORAGE_URL);
+		const body = request.body;
+		assert(body);
+		expect(Array.from(body.keys())).toEqual(["key", "success_action_status", "file"]);
+		expect(body.get("key")).toBe("pending/abc/original");
 
-		expect(byId("error").textContent).toBe("Failed");
-	});
+		request.progress({ loaded: 1024, total: 2048, lengthComputable: true });
+		expect(byId("label").textContent).toBe("Uploading 1 KB of 2 KB (50%)");
 
-	it("reports a confirmation that does not redirect as a failed upload", () => {
-		const { requests, byId } = startBook();
-		requests[0].respond({ status: 200, contentType: SIREN, body: stagedEntity() });
-		requests[1].respond({ status: 201 });
-		requests[2].respond({ status: 200, contentType: SIREN, body: JSON.stringify({ class: ["upload-staged"] }) });
-
-		expect(byId("error").textContent).toBe("Failed");
-	});
-
-	it("skips malformed actions and fields in a staged entity", () => {
-		const { requests } = startBook();
-		requests[0].respond({
-			status: 200,
-			contentType: SIREN,
-			body: JSON.stringify({
-				class: ["upload-staged"],
-				actions: [
-					"junk",
-					{ name: "upload-content" },
-					{
-						name: "upload-content",
-						href: "https://media.s3.amazonaws.com/",
-						fields: ["junk", { value: "nameless" }, { name: "key", type: "hidden", value: "staged/abc" }, { name: "file", type: "file" }],
-					},
-					{ name: "confirm-received", href: "/upload/abc/received" },
-				],
-			}),
-		});
-
-		const body = requests[1].body;
-		assert(typeof body !== "string" && body !== undefined);
-		expect([...body.entries()].map(([name, value]) => [name, typeof value === "string" ? value : "file"])).toEqual([
-			["key", "staged/abc"],
-			["file", "file"],
+		request.respond(201);
+		expect(triggered).toEqual([
+			{ type: "upload-media", on: "start" },
+			{ type: "upload-received", on: "received" },
 		]);
 	});
 
-	it("names an upload action without its presigned fields a bug", () => {
-		const { requests } = startBook();
+	it.each([
+		{ answer: "a status other than 201", act: (request: FakeRequest) => request.respond(403) },
+		{ answer: "a network failure", act: (request: FakeRequest) => request.fail() },
+	])("reports storage answering with $answer as a failed upload", ({ act }) => {
+		const { byId, triggered, requests, settle } = startBook();
+		settle(STAGED_FRAGMENT);
+		act(requests[0]);
 
-		expect(() =>
-			requests[0].respond({
-				status: 200,
-				contentType: SIREN,
-				body: JSON.stringify({
-					class: ["upload-staged"],
-					actions: [
-						{ name: "upload-content", href: "https://media.s3.amazonaws.com/" },
-						{ name: "confirm-received", href: "/upload/abc/received" },
-					],
-				}),
-			}),
-		).toThrow("the upload-content action must name the presigned fields");
+		expect(byId("error").textContent).toBe("Failed");
+		expect(triggered.map((event) => event.type)).toEqual(["upload-media"]);
+	});
+
+	it("names a staged answer with no chosen file a bug", () => {
+		const { input, settle, listenerErrors } = startBook();
+		Object.defineProperty(input, "files", { configurable: true, value: [] });
+
+		settle(STAGED_FRAGMENT);
+		expect(listenerErrors).toEqual(["a staged upload must have its file chosen"]);
 	});
 
 	it("restarts the book flow when the form is submitted after a failed upload, without a native submit", () => {
-		const { dom, requests, byId } = startBook();
-		requests[0].fail();
+		const { dom, byId, triggered, htmxEvent } = startBook();
+		htmxEvent("start", "htmx:responseError");
 		expect(byId("error").textContent).toBe("Failed");
 
 		const submit = new dom.window.Event("submit", { bubbles: true, cancelable: true });
 		byId("form").dispatchEvent(submit);
 
 		expect(submit.defaultPrevented).toBe(true);
-		expect(requests).toHaveLength(2);
-		expect(requests[1].url).toBe(`${ORIGIN}/upload`);
+		expect(triggered.map((event) => event.type)).toEqual(["upload-media", "upload-media"]);
 		expect(byId("error").hidden).toBe(true);
 	});
 
 	it("does nothing when the form is submitted with no file chosen", () => {
-		const { dom, requests, byId } = setup();
+		const { dom, triggered, byId } = setup();
 
 		const submit = new dom.window.Event("submit", { bubbles: true, cancelable: true });
 		byId("form").dispatchEvent(submit);
 
 		expect(submit.defaultPrevented).toBe(true);
-		expect(requests).toHaveLength(0);
+		expect(triggered).toEqual([]);
 	});
 
 	it("leaves other forms' submits alone", () => {
-		const { dom, requests, byId } = setup();
+		const { dom, triggered, byId } = setup();
 
 		const submit = new dom.window.Event("submit", { bubbles: true, cancelable: true });
 		byId("other-form").dispatchEvent(submit);
 
 		expect(submit.defaultPrevented).toBe(false);
-		expect(requests).toHaveLength(0);
-	});
-
-	it("reports a staged entity missing its actions as a failed upload", () => {
-		const { requests, byId } = startBook();
-		requests[0].respond({ status: 200, contentType: SIREN, body: JSON.stringify({ class: ["upload-staged"] }) });
-
-		expect(requests).toHaveLength(1);
-		expect(byId("error").textContent).toBe("Failed");
-	});
-
-	it("shows a Siren refusal of the book start inline", () => {
-		const { requests, byId } = startBook();
-		requests[0].respond({
-			status: 413,
-			contentType: SIREN,
-			body: JSON.stringify({ class: ["error"], properties: { code: "upload_too_large", message: "Too big" } }),
-		});
-
-		expect(byId("error").textContent).toBe("Too big");
+		expect(triggered).toEqual([]);
 	});
 });
 
 describe("initUploadDropzone when choosing a file waits for Send", () => {
 	it("keeps a chosen file in the input, names it and clears an earlier error, without uploading", () => {
-		const { byId, choose, file, input, requests } = setup({ uploadOnChoose: false });
+		const { byId, choose, file, input, triggered } = setup({ uploadOnChoose: false });
 		byId("error").textContent = "Earlier";
 		byId("error").hidden = false;
 		input.setAttribute("aria-invalid", "true");
@@ -575,11 +488,11 @@ describe("initUploadDropzone when choosing a file waits for Send", () => {
 		expect(byId("primary").textContent).toBe("book.epub");
 		expect(byId("error").hidden).toBe(true);
 		expect(input.hasAttribute("aria-invalid")).toBe(false);
-		expect(requests).toEqual([]);
+		expect(triggered).toEqual([]);
 	});
 
 	it("keeps a dropped file in the input without uploading", () => {
-		const { dom, byId, input, file, requests } = setup({ uploadOnChoose: false });
+		const { dom, byId, input, file, triggered } = setup({ uploadOnChoose: false });
 		Object.defineProperty(input, "files", { configurable: true, writable: true, value: [] });
 		const dropped = [file(["https://a.example"], "links.txt", "text/plain")];
 		const drop = new dom.window.Event("drop", { bubbles: true, cancelable: true });
@@ -589,26 +502,37 @@ describe("initUploadDropzone when choosing a file waits for Send", () => {
 
 		expect(input.files).toBe(dropped);
 		expect(byId("primary").textContent).toBe("links.txt");
-		expect(requests).toEqual([]);
+		expect(triggered).toEqual([]);
 	});
 
 	it("leaves the dropzone alone when the picker closes without a file", () => {
-		const { dom, byId, input, requests } = setup({ uploadOnChoose: false });
+		const { dom, byId, input, triggered } = setup({ uploadOnChoose: false });
 		Object.defineProperty(input, "files", { configurable: true, value: [] });
 		input.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
 
 		expect(byId("primary").textContent).toBe("Choose a file");
-		expect(requests).toEqual([]);
+		expect(triggered).toEqual([]);
 	});
 
 	it("uploads the kept file when the form is submitted", () => {
-		const { dom, choose, file, requests, document } = setup({ uploadOnChoose: false });
+		const { dom, choose, file, triggered, byId } = setup({ uploadOnChoose: false });
 		choose(file(["https://a.example"], "links.txt", "text/plain"));
-		const form = document.getElementById("form");
-		assert(form);
 
-		form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+		byId("form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
 
-		expect(requests.map((request) => request.url)).toEqual([IMPORT_URL]);
+		expect(triggered).toEqual([{ type: "upload-links", on: "form" }]);
+	});
+});
+
+describe("initUploadDropzone never asks Readplace for Siren", () => {
+	it("leaves every Readplace request to htmx and makes its own only to storage", () => {
+		const { choose, file, requests, settle, triggered } = setup();
+		choose(file(["https://a.example"], "links.txt", "text/plain"));
+		choose(file(["PK"], "book.epub", "application/epub+zip"));
+		settle(STAGED_FRAGMENT);
+		requests[0].respond(201);
+
+		expect(requests.map((request) => request.url)).toEqual([STORAGE_URL]);
+		expect(triggered.map((event) => event.type)).toEqual(["upload-links", "upload-media", "upload-received"]);
 	});
 });

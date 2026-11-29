@@ -1,6 +1,3 @@
-import { SIREN_MEDIA_TYPE } from "../../api/siren";
-const SIREN_ACCEPT = `${SIREN_MEDIA_TYPE}, text/html;q=0.9`;
-
 export type FileKind = "upload" | "links" | "unsupported";
 
 export function acceptsFile(file: { name: string; type: string }, accept: string): boolean {
@@ -40,15 +37,11 @@ export interface UploadProgress {
 
 export interface UploadRequest {
 	open(method: string, url: string): void;
-	setRequestHeader(name: string, value: string): void;
-	send(body: FormData | string): void;
-	getResponseHeader(name: string): string | null;
+	send(body: FormData): void;
 	readonly upload: { onprogress: ((event: UploadProgress) => void) | null };
 	onload: (() => void) | null;
 	onerror: (() => void) | null;
 	readonly status: number;
-	readonly responseURL: string;
-	readonly responseText: string;
 }
 
 interface UploadDropzoneDeps {
@@ -57,94 +50,8 @@ interface UploadDropzoneDeps {
 	navigate: (url: string) => void;
 }
 
-interface SirenField {
-	readonly name: string;
-	readonly value?: string;
-	readonly type?: string;
-}
-
-interface SirenAction {
-	readonly name: string;
-	readonly href: string;
-	readonly fields?: readonly SirenField[];
-}
-
-interface SirenEntity {
-	readonly class: readonly string[];
-	readonly message?: string;
-	readonly actions: readonly SirenAction[];
-}
-
-type Answer =
-	| { kind: "navigate"; url: string }
-	| { kind: "refused"; message: string }
-	| { kind: "entity"; entity: SirenEntity }
-	| { kind: "failed" };
-
 function assert(cond: unknown, message: string): asserts cond {
 	if (!cond) throw new Error(message);
-}
-
-function parseJson(text: string): unknown {
-	try {
-		return JSON.parse(text);
-	} catch {
-		return undefined;
-	}
-}
-
-function isRecord(value: unknown): value is object {
-	return typeof value === "object" && value !== null;
-}
-
-function optionalString(value: unknown): string | undefined {
-	return typeof value === "string" ? value : undefined;
-}
-
-function toField(value: unknown): SirenField[] {
-	if (!isRecord(value)) return [];
-	const name: unknown = Reflect.get(value, "name");
-	if (typeof name !== "string") return [];
-	return [{ name, value: optionalString(Reflect.get(value, "value")), type: optionalString(Reflect.get(value, "type")) }];
-}
-
-function toAction(value: unknown): SirenAction[] {
-	if (!isRecord(value)) return [];
-	const name: unknown = Reflect.get(value, "name");
-	const href: unknown = Reflect.get(value, "href");
-	if (typeof name !== "string" || typeof href !== "string") return [];
-	const fields: unknown = Reflect.get(value, "fields");
-	return [{ name, href, fields: Array.isArray(fields) ? fields.flatMap(toField) : undefined }];
-}
-
-function toEntity(value: unknown): SirenEntity | undefined {
-	if (!isRecord(value)) return undefined;
-	const classes: unknown = Reflect.get(value, "class");
-	if (!Array.isArray(classes) || !classes.every((name) => typeof name === "string")) return undefined;
-	const properties: unknown = Reflect.get(value, "properties");
-	const actions: unknown = Reflect.get(value, "actions");
-	return {
-		class: classes,
-		message: isRecord(properties) ? optionalString(Reflect.get(properties, "message")) : undefined,
-		actions: Array.isArray(actions) ? actions.flatMap(toAction) : [],
-	};
-}
-
-function readAnswer(request: UploadRequest, requestUrl: string): Answer {
-	const isSiren = String(request.getResponseHeader("Content-Type")).includes(SIREN_MEDIA_TYPE);
-	const entity = isSiren ? toEntity(parseJson(request.responseText)) : undefined;
-	if (isSiren && !entity) return { kind: "failed" };
-	if (entity?.class.includes("error")) {
-		assert(entity.message, "a Siren error must carry its message");
-		return { kind: "refused", message: entity.message };
-	}
-	if (request.responseURL !== requestUrl) return { kind: "navigate", url: request.responseURL };
-	if (entity && request.status < 300) return { kind: "entity", entity };
-	return { kind: "failed" };
-}
-
-function findAction(entity: SirenEntity, name: string): SirenAction | undefined {
-	return entity.actions.find((action) => action.name === name);
 }
 
 interface OfferedKind {
@@ -169,6 +76,8 @@ function offeredKindOf(element: Element): OfferedKind {
 
 interface Widget {
 	form: HTMLFormElement;
+	start: HTMLFormElement;
+	staging: HTMLElement;
 	input: HTMLInputElement;
 	zone: HTMLElement;
 	primary: HTMLElement;
@@ -180,8 +89,12 @@ interface Widget {
 
 function widgetOf(view: Window & typeof globalThis, target: EventTarget | null): Widget | undefined {
 	if (!(target instanceof view.Element)) return undefined;
-	const form = target.closest("[data-upload-dropzone]");
-	if (!(form instanceof view.HTMLFormElement)) return undefined;
+	const root = target.closest("[data-upload-dropzone-root]");
+	if (!root) return undefined;
+	const form = root.querySelector("form[data-upload-dropzone]");
+	const start = root.querySelector("form[data-upload-dropzone-start]");
+	const staging = root.querySelector<HTMLElement>("[data-upload-dropzone-staging]");
+	assert(form instanceof view.HTMLFormElement && start instanceof view.HTMLFormElement && staging, "the upload dropzone is missing its forms");
 	const input = form.querySelector<HTMLInputElement>('input[type="file"]');
 	const zone = form.querySelector<HTMLElement>("[data-upload-dropzone-zone]");
 	const primary = form.querySelector<HTMLElement>("[data-upload-dropzone-primary]");
@@ -190,7 +103,7 @@ function widgetOf(view: Window & typeof globalThis, target: EventTarget | null):
 	const fill = form.querySelector<HTMLElement>("[data-upload-dropzone-progress-fill]");
 	const label = form.querySelector<HTMLElement>("[data-upload-dropzone-progress-label]");
 	assert(input && zone && primary && error && meta && fill && label, "the upload dropzone is missing one of its parts");
-	return { form, input, zone, primary, error, meta, fill, label };
+	return { form, start, staging, input, zone, primary, error, meta, fill, label };
 }
 
 function windowOf(doc: Document): Window & typeof globalThis {
@@ -199,10 +112,15 @@ function windowOf(doc: Document): Window & typeof globalThis {
 	return view;
 }
 
+function namedInput(form: HTMLFormElement, name: string): HTMLInputElement {
+	const input = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+	assert(input, `the upload start form must carry ${name}`);
+	return input;
+}
+
 export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 	const doc = deps.document;
 	const view = windowOf(doc);
-	const resolve = (href: string): string => new URL(href, doc.baseURI).href;
 
 	function message(widget: Widget, key: string): string {
 		return requiredAttribute(widget.form, `data-message-${key}`);
@@ -213,6 +131,10 @@ export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 		widget.error.textContent = text;
 		widget.error.hidden = false;
 		widget.input.setAttribute("aria-invalid", "true");
+	}
+
+	function showFailed(widget: Widget): void {
+		showError(widget, message(widget, "failed"));
 	}
 
 	function clearError(widget: Widget): void {
@@ -228,102 +150,47 @@ export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 		widget.label.textContent = `Uploading ${formatBytes(progress.loaded)} of ${formatBytes(progress.total)} (${pct}%)`;
 	}
 
-	function send(input: {
-		method: string;
-		url: string;
-		body: FormData | string;
-		contentType?: string;
-		onProgress?: (progress: UploadProgress) => void;
-		onDone: (request: UploadRequest) => void;
-		onError: () => void;
-	}): void {
-		const request = deps.createRequest();
-		request.open(input.method, input.url);
-		request.setRequestHeader("Accept", SIREN_ACCEPT);
-		if (input.contentType) request.setRequestHeader("Content-Type", input.contentType);
-		if (input.onProgress) request.upload.onprogress = input.onProgress;
-		request.onload = () => input.onDone(request);
-		request.onerror = input.onError;
-		request.send(input.body);
-	}
-
-	function follow(widget: Widget, request: UploadRequest, url: string, next: (entity: SirenEntity) => void): void {
-		const answer = readAnswer(request, url);
-		if (answer.kind === "refused") showError(widget, answer.message);
-		else if (answer.kind === "navigate") deps.navigate(answer.url);
-		else if (answer.kind === "entity") next(answer.entity);
-		else showError(widget, message(widget, "failed"));
-	}
-
-	function uploadLinks(widget: Widget, file: File): void {
-		const url = widget.form.action;
-		const body = new view.FormData();
-		body.append("file", file, file.name);
-		send({
-			method: "POST",
-			url,
-			body,
-			onProgress: (progress) => showProgress(widget, progress),
-			onDone: (request) => follow(widget, request, url, () => showError(widget, message(widget, "failed"))),
-			onError: () => showError(widget, message(widget, "failed")),
-		});
-	}
-
-	function confirmReceived(widget: Widget, action: SirenAction): void {
-		const url = resolve(action.href);
-		send({
-			method: "POST",
-			url,
-			body: "",
-			contentType: "application/x-www-form-urlencoded",
-			onDone: (request) => follow(widget, request, url, () => showError(widget, message(widget, "failed"))),
-			onError: () => showError(widget, message(widget, "failed")),
-		});
-	}
-
-	function uploadContent(widget: Widget, file: File, entity: SirenEntity): void {
-		const upload = findAction(entity, "upload-content");
-		const confirm = findAction(entity, "confirm-received");
-		if (!upload || !confirm) {
-			showError(widget, message(widget, "failed"));
-			return;
-		}
-		const body = new view.FormData();
-		assert(upload.fields, "the upload-content action must name the presigned fields");
-		for (const field of upload.fields) {
-			if (field.type !== "file") body.append(field.name, String(field.value));
-		}
-		body.append("file", file, file.name);
-		send({
-			method: "POST",
-			url: upload.href,
-			body,
-			onProgress: (progress) => showProgress(widget, progress),
-			onDone: (request) => {
-				if (request.status === 201) confirmReceived(widget, confirm);
-				else showError(widget, message(widget, "failed"));
-			},
-			onError: () => showError(widget, message(widget, "failed")),
-		});
-	}
-
-	function uploadMedia(widget: Widget, file: File): void {
-		const url = resolve(requiredAttribute(widget.form, "data-upload-start-action"));
-		const body = new URLSearchParams({ fileName: file.name, byteLength: String(file.size) }).toString();
-		send({
-			method: "POST",
-			url,
-			body,
-			contentType: "application/x-www-form-urlencoded",
-			onDone: (request) => follow(widget, request, url, (entity) => uploadContent(widget, file, entity)),
-			onError: () => showError(widget, message(widget, "failed")),
-		});
-	}
-
 	function chosenFile(widget: Widget): File | undefined {
 		const files = widget.input.files;
 		assert(files, "a file input always has a file list");
 		return files[0];
+	}
+
+	function uploadToStorage(widget: Widget, storage: HTMLFormElement, received: HTMLFormElement): void {
+		const file = chosenFile(widget);
+		assert(file, "a staged upload must have its file chosen");
+		const body = new view.FormData(storage);
+		body.append("file", file, file.name);
+		const request = deps.createRequest();
+		request.open("POST", storage.action);
+		request.upload.onprogress = (progress) => showProgress(widget, progress);
+		request.onload = () => {
+			if (request.status === 201) received.dispatchEvent(new view.CustomEvent("upload-received"));
+			else showFailed(widget);
+		};
+		request.onerror = () => showFailed(widget);
+		request.send(body);
+	}
+
+	function settleStaging(widget: Widget): void {
+		const refusal = widget.staging.querySelector("[data-upload-dropzone-refusal]");
+		const storage = widget.staging.querySelector("form[data-upload-dropzone-storage]");
+		const received = widget.staging.querySelector("form[data-upload-dropzone-received]");
+		if (refusal) {
+			showError(widget, String(refusal.textContent));
+			widget.staging.replaceChildren();
+		} else if (storage instanceof view.HTMLFormElement && received instanceof view.HTMLFormElement) {
+			uploadToStorage(widget, storage, received);
+		} else {
+			widget.staging.replaceChildren();
+			showFailed(widget);
+		}
+	}
+
+	function startMedia(widget: Widget, file: File): void {
+		namedInput(widget.start, "fileName").value = file.name;
+		namedInput(widget.start, "byteLength").value = String(file.size);
+		widget.start.dispatchEvent(new view.CustomEvent("upload-media"));
 	}
 
 	function handle(widget: Widget, file: File | undefined): void {
@@ -342,7 +209,7 @@ export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 				return;
 			}
 			widget.form.dataset.uploadState = "uploading";
-			uploadLinks(widget, file);
+			widget.form.dispatchEvent(new view.CustomEvent("upload-links"));
 			return;
 		}
 		const kind = offered.find((candidate) => acceptsFile(file, candidate.accept));
@@ -357,7 +224,7 @@ export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 			return;
 		}
 		widget.form.dataset.uploadState = "uploading";
-		uploadMedia(widget, file);
+		startMedia(widget, file);
 	}
 
 	function keep(widget: Widget, file: File | undefined): void {
@@ -371,15 +238,19 @@ export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 		else keep(widget, file);
 	}
 
+	function insideForm(widget: Widget, target: EventTarget | null): boolean {
+		return target instanceof view.Node && widget.form.contains(target);
+	}
+
 	doc.addEventListener("change", (event) => {
 		const widget = widgetOf(view, event.target);
-		if (widget) choose(widget, chosenFile(widget));
+		if (widget && insideForm(widget, event.target)) choose(widget, chosenFile(widget));
 	});
 
 	for (const type of ["dragenter", "dragover"]) {
 		doc.addEventListener(type, (event) => {
 			const widget = widgetOf(view, event.target);
-			if (!widget) return;
+			if (!widget || !insideForm(widget, event.target)) return;
 			event.preventDefault();
 			widget.zone.classList.add("upload-dropzone--dragover");
 		});
@@ -393,14 +264,14 @@ export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 
 	doc.addEventListener("submit", (event) => {
 		const widget = widgetOf(view, event.target);
-		if (!widget) return;
+		if (!widget || event.target !== widget.form) return;
 		event.preventDefault();
 		handle(widget, chosenFile(widget));
 	});
 
 	doc.addEventListener("drop", (event) => {
 		const widget = widgetOf(view, event.target);
-		if (!widget) return;
+		if (!widget || !insideForm(widget, event.target)) return;
 		event.preventDefault();
 		widget.zone.classList.remove("upload-dropzone--dragover");
 		const files: FileList | undefined = Reflect.get(event, "dataTransfer")?.files;
@@ -408,4 +279,28 @@ export function initUploadDropzone(deps: UploadDropzoneDeps): void {
 		widget.input.files = files;
 		choose(widget, files[0]);
 	});
+
+	doc.addEventListener("htmx:xhr:progress", (event) => {
+		const widget = widgetOf(view, event.target);
+		if (!widget || event.target !== widget.form) return;
+		const detail: unknown = Reflect.get(event, "detail");
+		assert(typeof detail === "object" && detail !== null, "htmx progress events carry their counts");
+		showProgress(widget, {
+			loaded: Number(Reflect.get(detail, "loaded")),
+			total: Number(Reflect.get(detail, "total")),
+			lengthComputable: Reflect.get(detail, "lengthComputable") === true,
+		});
+	});
+
+	doc.addEventListener("htmx:afterSettle", (event) => {
+		const widget = widgetOf(view, event.target);
+		if (widget && event.target === widget.staging) settleStaging(widget);
+	});
+
+	for (const type of ["htmx:responseError", "htmx:sendError"]) {
+		doc.addEventListener(type, (event) => {
+			const widget = widgetOf(view, event.target);
+			if (widget) showFailed(widget);
+		});
+	}
 }

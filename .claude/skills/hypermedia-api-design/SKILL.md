@@ -34,6 +34,8 @@ One URL per capability serves both the browser (HTML) and a programmatic client 
 - `GET /` with `Accept: text/html` → home page
 - Branch on the Siren content-negotiation predicate (see [References](#references)), then emit from the same domain data
 
+Siren clients are external: the extensions, the iOS and Android apps, the MCP server and third parties. Pages this server renders are HTML and htmx clients of the same URLs, never Siren clients, so "no parallel JSON API" is never a reason for browser script to ask for Siren; see the web skill's [Browser code is an HTML client](../web/references/server-side-rendering.md#browser-code-is-an-html-client-never-a-siren-client).
+
 The entry point answers rather than redirects because some HTTP stacks drop `Authorization` on a redirect (Obsidian mobile's `requestUrl`, .NET, PowerShell; the native iOS app keeps it). Clients still learn `/queue` only from links, so renaming it stays a server-internal change.
 
 [An Article's Markdown Is Its `read` Link, Negotiated](references/markdown-read-link.md) — read when changing how an article's Markdown is served or how a client reads it.
