@@ -15,6 +15,7 @@ import type {
 	FindArticleCrawlVersions,
 	FindArticleFreshness,
 	FindIdentityRow,
+	GlobalArticleData,
 	PinContentSource,
 	SaveArticleGlobally,
 } from "@packages/provider-contracts/article-store";
@@ -80,8 +81,10 @@ import {
 	epubFilename,
 	initBuildArticleEpub,
 } from "../../shared/epub/article-epub";
+import { initBuildBookEpub } from "../../shared/epub/book-epub";
+import { initBookRoutes } from "./book/book.page";
 import { EPUB_GUIDE_CONTENT, epubDownloadGuideFor, KINDLE_GUIDE_PATH, type EpubDownloadGuide } from "../../shared/epub/epub-download-guide";
-import { initResolveStoredArticle } from "../../shared/resolve-stored-article";
+import { initResolveStoredArticle, type StoredArticle } from "../../shared/resolve-stored-article";
 import { staleCheckRequesterOf } from "../../shared/stale-check-requester";
 import { initStartAnonymousCrawl, type ResolveSaveIdentity } from "@packages/save-article";
 import {
@@ -110,7 +113,7 @@ function downloadEmphasisFor(leadsWithEpub: boolean): DownloadEmphasis {
 	return leadsWithEpub ? "labelled" : "icon";
 }
 
-interface ViewDependencies {
+export interface ViewDependencies {
 	readerSectionThresholdBytes: number;
 	validateSaveableUrl: ValidateSaveableUrl;
 	appOrigin: string;
@@ -350,13 +353,107 @@ function handleViewRoot(deps: ViewDependencies) {
 	};
 }
 
+type FirstVisitProceeds = { articleUrl: string; existing: GlobalArticleData | null };
+
+type FirstVisitWaits = { articleUrl: string; retryAfterSeconds: number };
+
+export type FirstVisitOutcome =
+	| ({ kind: "skipped" } & FirstVisitProceeds)
+	| ({ kind: "withheld" } & FirstVisitProceeds)
+	| ({ kind: "existing" } & FirstVisitProceeds)
+	| ({ kind: "started" } & FirstVisitProceeds)
+	| ({ kind: "limited" } & FirstVisitWaits)
+	| ({ kind: "daily-limited" } & FirstVisitWaits)
+	| { kind: "unresolved" }
+	| { kind: "purged" };
+
+export type StartFirstVisit = (input: { req: Request; validatedUrl: string; stored: StoredArticle }) => Promise<FirstVisitOutcome>;
+
+/** Decides and starts the paid work of a first visit: the crawl of a link
+ * nobody stored yet, a wrapper capture, or the stale check of a stored row. */
+export function initStartFirstVisit(deps: ViewDependencies): StartFirstVisit {
+	const startAnonymousCrawl = initStartAnonymousCrawl(deps);
+	return async ({ req, validatedUrl, stored }) => {
+		let { articleUrl, existing } = stored;
+		// A prefetch gets the rendered page but triggers none of the paid crawl
+		// work: a speculative fetch is not a reader asking to spend budget. Bots
+		// are deliberately NOT excluded — a third-party importer fetching a /view
+		// link must be able to materialise the article it came for.
+		if (req.method === "HEAD" || isPrefetchRequest(req)) return { kind: "skipped", articleUrl, existing };
+		if (isPubliclyWithheld(articleUrl)) return { kind: "withheld", articleUrl, existing };
+		let started = false;
+		let wrapperCandidatesQueued = false;
+		const locallyUnwrapped = unwrapWrapperUrl(validatedUrl);
+		const unwrapsToPlainOriginal =
+			locallyUnwrapped.url !== validatedUrl &&
+			locallyUnwrapped.contentSourceUrl === undefined &&
+			!isWrapperUrl(locallyUnwrapped.url);
+		const priorCapture =
+			existing !== null &&
+			articleUrl !== validatedUrl &&
+			wrapperFamilyOf(validatedUrl) !== undefined &&
+			!unwrapsToPlainOriginal
+				? await captureAlreadyOffered(deps, { wrapperUrl: validatedUrl, articleUrl })
+				: undefined;
+		const offersCapture = priorCapture?.offered === false;
+		if (priorCapture?.provenOriginalUrl !== undefined) {
+			articleUrl = priorCapture.provenOriginalUrl;
+			existing = await deps.findArticleByUrl(articleUrl);
+			if (existing?.purgedAt) return { kind: "purged" };
+		}
+		if (!existing || offersCapture) {
+			const meteredUserId =
+				req.userId !== undefined && deps.isDailyLimited(await deps.getEffectiveAccess(req.userId)) ? req.userId : undefined;
+			const decision = meteredUserId !== undefined
+				? undefined
+				: await deps.consumeRateLimit(
+						req.userId === undefined
+							? { bucket: "view-crawl", key: rateLimitKeyFromRequest(req), rule: deps.viewCrawlRateLimit }
+							: { bucket: "view-crawl-signed-in", key: rateLimitKeyFromRequest(req), rule: deps.viewCrawlSignedInRateLimit },
+					);
+			if (decision !== undefined && !decision.allowed && !existing) {
+				return { kind: "limited", articleUrl, retryAfterSeconds: decision.retryAfterSeconds };
+			}
+			const identity = decision === undefined || decision.allowed ? await deps.resolveSaveIdentity(validatedUrl) : undefined;
+			if (identity?.status === "unresolved" && !existing) return { kind: "unresolved" };
+			if (identity?.status === "resolved") {
+				if (identity.url !== validatedUrl) {
+					articleUrl = identity.url;
+					existing = await deps.findArticleByUrl(articleUrl);
+				}
+				if (existing?.purgedAt) return { kind: "purged" };
+				if (meteredUserId !== undefined && (!existing || identity.contentSourceUrl !== undefined)) {
+					const claim = await deps.claimDailySaves({ userId: meteredUserId, urls: [articleUrl] });
+					if (claim.refused.length > 0) {
+						assert(claim.retryAfterSeconds !== undefined, "a refused daily-save claim carries Retry-After");
+						return { kind: "daily-limited", articleUrl, retryAfterSeconds: claim.retryAfterSeconds };
+					}
+				}
+				wrapperCandidatesQueued = identity.contentSourceUrl !== undefined;
+				if (!existing) {
+					await startAnonymousCrawl({ identity: { ...identity, url: articleUrl }, userId: req.userId });
+					started = true;
+				} else if (identity.contentSourceUrl !== undefined) {
+					if (isArchiveHost(identity.contentSourceUrl)) {
+						await deps.pinContentSource({ articleUrl, contentSourceUrl: identity.contentSourceUrl, sourceOriginalUrl: identity.sourceOriginalUrl });
+					}
+					await deps.publishSaveAnonymousLink({ url: articleUrl, captureUrl: identity.contentSourceUrl, sourceOriginalUrl: identity.sourceOriginalUrl, saveAttemptId: newSaveAttemptId(), userId: req.userId });
+					started = true;
+				}
+			}
+		}
+		if (existing !== null && !wrapperCandidatesQueued && !isPrefetchOrBot(req)) await deps.requestStaleCheck({ url: articleUrl, requester: staleCheckRequesterOf(req) });
+		return started ? { kind: "started", articleUrl, existing } : { kind: "existing", articleUrl, existing };
+	};
+}
+
 function handleViewArticle(
 	deps: ViewDependencies,
 	reader: ReturnType<typeof initArticleReader>,
 	buildArticleEpub: BuildArticleEpub,
 ) {
 	const resolveStoredArticle = initResolveStoredArticle(deps);
-	const startAnonymousCrawl = initStartAnonymousCrawl(deps);
+	const startFirstVisit = initStartFirstVisit(deps);
 	return async (
 		req: Request<{ splat: string[] }>,
 		res: Response,
@@ -411,6 +508,7 @@ function handleViewArticle(
 				articleUrl,
 				title,
 				siteName: existing.metadata.siteName,
+				sourceUrl: existing.destinationUrl,
 				excerpt: existing.metadata.excerpt,
 				summary,
 				contentHtml: stored.body,
@@ -444,109 +542,51 @@ function handleViewArticle(
 		}
 		const stubReadTime = calculateReadTime(0);
 		const gated = isPubliclyWithheld(articleUrl);
-		// A prefetch gets the rendered page (stub metadata below) but triggers
-		// none of the paid crawl work: a speculative fetch is not a reader asking
-		// to spend budget. Bots are deliberately NOT excluded — a third-party
-		// importer fetching a /view link must be able to materialise the article
-		// it came for.
-		if (req.method !== "HEAD" && !isPrefetchRequest(req) && !gated) {
-			let wrapperCandidatesQueued = false;
-			const locallyUnwrapped = unwrapWrapperUrl(validation.url);
-			const unwrapsToPlainOriginal =
-				locallyUnwrapped.url !== validation.url &&
-				locallyUnwrapped.contentSourceUrl === undefined &&
-				!isWrapperUrl(locallyUnwrapped.url);
-			const priorCapture =
-				existing !== null &&
-				articleUrl !== validation.url &&
-				wrapperFamilyOf(validation.url) !== undefined &&
-				!unwrapsToPlainOriginal
-					? await captureAlreadyOffered(deps, { wrapperUrl: validation.url, articleUrl })
-					: undefined;
-			const offersCapture = priorCapture?.offered === false;
-			if (priorCapture?.provenOriginalUrl !== undefined) {
-				articleUrl = priorCapture.provenOriginalUrl;
-				existing = await deps.findArticleByUrl(articleUrl);
-				if (existing?.purgedAt) {
-					sendComponent(req, res, Base(NotFoundPage(), await deps.buildBannerState(req)));
-					return;
-				}
-			}
-			if (!existing || offersCapture) {
-				const meteredUserId =
-					req.userId !== undefined && deps.isDailyLimited(await deps.getEffectiveAccess(req.userId)) ? req.userId : undefined;
-				const decision = meteredUserId !== undefined
-					? undefined
-					: await deps.consumeRateLimit(
-							req.userId === undefined
-								? { bucket: "view-crawl", key: rateLimitKeyFromRequest(req), rule: deps.viewCrawlRateLimit }
-								: { bucket: "view-crawl-signed-in", key: rateLimitKeyFromRequest(req), rule: deps.viewCrawlSignedInRateLimit },
-						);
-				if (decision !== undefined && !decision.allowed && !existing && req.userId !== undefined) {
-					sendRateLimited(res, decision.retryAfterSeconds);
-					return;
-				}
-				if (decision !== undefined && !decision.allowed && !existing) {
-					if (isCountableBrowserRequest({ req, ownHost: deps.ownHost })) {
-						assert(req.visitorId, "visitor-id middleware must run before the /view router");
-						deps.recordAnalyticsEvent(req, {
-							stream: STREAMS.analytics,
-							event: ANALYTICS_EVENTS.viewCrawlLimited,
-							timestamp: deps.now().toISOString(),
-							path: originalPath,
-							article_host: articleHostFrom(articleUrl),
-							visitor_hash: hashIp({ ip: viewerOf(req).ip, salt: deps.salt }),
-							visitor_id: req.visitorId,
-							is_authenticated: 0,
-						});
-					}
-					if (!isPrefetchOrBot(req)) setLastViewUrl({ res, secure: deps.secureCookies }, articleUrl);
-					res.set("Retry-After", String(decision.retryAfterSeconds));
-					sendComponent(req, res, Base(ViewCrawlLimitPage({ retryAfterSeconds: decision.retryAfterSeconds }), await deps.buildBannerState(req)));
-					return;
-				}
-				const identity = decision === undefined || decision.allowed ? await deps.resolveSaveIdentity(validation.url) : undefined;
-				if (identity?.status === "unresolved" && !existing) {
-					await renderError(deps, req, res, { title: "The original article could not be resolved", statusCode: 422 });
-					return;
-				}
-				if (identity?.status === "resolved") {
-					if (identity.url !== validation.url) {
-						articleUrl = identity.url;
-						existing = await deps.findArticleByUrl(articleUrl);
-					}
-					if (existing?.purgedAt) {
-						sendComponent(req, res, Base(NotFoundPage(), await deps.buildBannerState(req)));
-						return;
-					}
-					if (meteredUserId !== undefined && (!existing || identity.contentSourceUrl !== undefined)) {
-						const claim = await deps.claimDailySaves({ userId: meteredUserId, urls: [articleUrl] });
-						if (claim.refused.length > 0) {
-							assert(claim.retryAfterSeconds !== undefined, "a refused daily-save claim carries Retry-After");
-							res.set("Retry-After", String(claim.retryAfterSeconds));
-							deps.recordUngatedAnalyticsEvent(
-								buildSaveRefusedEvent(
-									{ now: deps.now, salt: deps.salt },
-									{ req, path: originalPath, status: 429, code: SAVE_REFUSAL_CODES.dailySaveLimit, client: saveClientOf(req) },
-								),
-							);
-							sendComponent(req, res, Base(ViewDailySaveLimitPage(), await deps.buildBannerState(req)));
-							return;
-						}
-					}
-					wrapperCandidatesQueued = identity.contentSourceUrl !== undefined;
-					if (!existing) {
-						await startAnonymousCrawl({ identity: { ...identity, url: articleUrl }, userId: req.userId });
-					} else if (identity.contentSourceUrl !== undefined) {
-						if (isArchiveHost(identity.contentSourceUrl)) {
-							await deps.pinContentSource({ articleUrl, contentSourceUrl: identity.contentSourceUrl, sourceOriginalUrl: identity.sourceOriginalUrl });
-						}
-						await deps.publishSaveAnonymousLink({ url: articleUrl, captureUrl: identity.contentSourceUrl, sourceOriginalUrl: identity.sourceOriginalUrl, saveAttemptId: newSaveAttemptId(), userId: req.userId });
-					}
-				}
-			}
-			if (existing !== null && !wrapperCandidatesQueued && !isPrefetchOrBot(req)) await deps.requestStaleCheck({ url: articleUrl, requester: staleCheckRequesterOf(req) });
+		const visit = await startFirstVisit({ req, validatedUrl: validation.url, stored: { articleUrl, existing } });
+		if (visit.kind === "purged") {
+			sendComponent(req, res, Base(NotFoundPage(), await deps.buildBannerState(req)));
+			return;
 		}
+		if (visit.kind === "unresolved") {
+			await renderError(deps, req, res, { title: "The original article could not be resolved", statusCode: 422 });
+			return;
+		}
+		if (visit.kind === "limited") {
+			if (req.userId !== undefined) {
+				sendRateLimited(res, visit.retryAfterSeconds);
+				return;
+			}
+			if (isCountableBrowserRequest({ req, ownHost: deps.ownHost })) {
+				assert(req.visitorId, "visitor-id middleware must run before the /view router");
+				deps.recordAnalyticsEvent(req, {
+					stream: STREAMS.analytics,
+					event: ANALYTICS_EVENTS.viewCrawlLimited,
+					timestamp: deps.now().toISOString(),
+					path: originalPath,
+					article_host: articleHostFrom(visit.articleUrl),
+					visitor_hash: hashIp({ ip: viewerOf(req).ip, salt: deps.salt }),
+					visitor_id: req.visitorId,
+					is_authenticated: 0,
+				});
+			}
+			if (!isPrefetchOrBot(req)) setLastViewUrl({ res, secure: deps.secureCookies }, visit.articleUrl);
+			res.set("Retry-After", String(visit.retryAfterSeconds));
+			sendComponent(req, res, Base(ViewCrawlLimitPage({ retryAfterSeconds: visit.retryAfterSeconds }), await deps.buildBannerState(req)));
+			return;
+		}
+		if (visit.kind === "daily-limited") {
+			res.set("Retry-After", String(visit.retryAfterSeconds));
+			deps.recordUngatedAnalyticsEvent(
+				buildSaveRefusedEvent(
+					{ now: deps.now, salt: deps.salt },
+					{ req, path: originalPath, status: 429, code: SAVE_REFUSAL_CODES.dailySaveLimit, client: saveClientOf(req) },
+				),
+			);
+			sendComponent(req, res, Base(ViewDailySaveLimitPage(), await deps.buildBannerState(req)));
+			return;
+		}
+		articleUrl = visit.articleUrl;
+		existing = visit.existing;
 		const fallbackDestination = articleDestinationUrl({ url: articleUrl, displayUrl: undefined });
 		const renderStub: SavedArticle["metadata"] = { ...hostStubMetadata(fallbackDestination), wordCount: 0 };
 
@@ -773,7 +813,15 @@ export function initViewRoutes(deps: ViewDependencies): Router {
 	});
 	router.use(redirectMixedCaseMount);
 
+	const book = initBookRoutes({
+		...deps,
+		startFirstVisit: initStartFirstVisit(deps),
+		buildBookEpub: initBuildBookEpub({ readArticleImage: deps.readArticleImage, logError: deps.logError }),
+	});
+
 	router.get("/", handleViewRoot(deps));
+	router.get("/book", book.page);
+	router.get("/book/status", book.status);
 	router.get("/summary", handleViewPoll(deps, reader.handleSummaryPoll));
 	router.get("/reader", handleViewPoll(deps, reader.handleReaderPoll));
 	router.get<string, { splat: string[] }>("/*splat", handleViewArticle(deps, reader, buildArticleEpub));

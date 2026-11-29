@@ -1,5 +1,6 @@
 import type { BuildBookEpub } from "./shared/epub/book-epub";
 import { initBuildQueueDigestBook } from "./queue-digest-book";
+import { articleDestinationUrl } from "@packages/domain/article";
 import { articleBody } from "@packages/test-fixtures";
 
 describe("initBuildQueueDigestBook", () => {
@@ -10,6 +11,7 @@ describe("initBuildQueueDigestBook", () => {
 				articleUrl: "https://example.com/a",
 				title: "A",
 				siteName: "example.com",
+				sourceUrl: articleDestinationUrl({ url: "https://example.com/a", displayUrl: undefined }),
 				excerpt: "",
 				summary: undefined,
 				contentHtml: articleBody("<p>A</p>"),
@@ -18,8 +20,9 @@ describe("initBuildQueueDigestBook", () => {
 		const buildQueueDigestBook = initBuildQueueDigestBook({
 			buildBookEpub: async (params) => {
 				builds.push(params);
-				return new Uint8Array([7, 7, 7]);
+				return { bytes: new Uint8Array([7, 7, 7]), embeddedBytes: 0, skippedOverBudget: [] };
 			},
+			maxImageBytes: 1_000,
 		});
 		const sentAt = new Date("2026-10-12T23:30:00.000Z");
 
@@ -41,6 +44,7 @@ describe("initBuildQueueDigestBook", () => {
 				identifier: "urn:readplace:queue-digest:msg-1",
 				modifiedAt: sentAt,
 				chapters,
+				maxImageBytes: 1_000,
 			},
 		]);
 	});

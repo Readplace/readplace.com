@@ -149,6 +149,52 @@ export const enUS = {
 			minutes: { one: "{count} minute", other: "{count} minutes" },
 			hours: { one: "{count} hour", other: "{count} hours" },
 		},
+		book: {
+			seoTitle: "Several links into one EPUB book — Readplace",
+			seoDescription: "Paste several article links and download them as one EPUB book.",
+			title: "One EPUB book from several links",
+			lede: {
+				one: "{count} link. Each ready article becomes a chapter.",
+				other: "{count} links. Each ready article becomes a chapter.",
+			},
+			state: {
+				reading: "Reading",
+				ready: "Ready",
+				failed: "Could not be read",
+				notEpub: "Cannot go into an EPUB",
+				waiting: "Waiting",
+				notLink: "Not a link",
+				stalled: "Still reading. Open this page again later.",
+			},
+			waiting: {
+				network: "This network has started its free reads for today.",
+				retry: "Try again in about {wait}.",
+				later: "Open this page again later to start it.",
+				signup: "Create a free account",
+				login: "Log in",
+			},
+			download: "Download EPUB book",
+			leftOut: {
+				one: "{count} link will be left out:",
+				other: "{count} links will be left out:",
+			},
+			imagesNote: "Every article's text goes in. Images are added until the file reaches about 4 MB; the rest are left out.",
+			tooLong: "These articles are too long for one file. Split the list into two books.",
+			form: {
+				label: "Links to articles, one per line",
+				placeholder: "https://example.com/first-article\nhttps://example.org/second-article",
+				submit: "Make one EPUB book",
+			},
+			refused: {
+				tooMany: "That's more than {cap} links. Split them into several books of up to {cap} links each.",
+				tooLong: "Those links are too long to fit in one book. Split them into two books.",
+				empty: "Paste at least two links, one per line.",
+			},
+			epubTitle: {
+				one: "Readplace book: {count} article",
+				other: "Readplace book: {count} articles",
+			},
+		},
 		highlights: {
 			title: "Highlights",
 			kept: "Kept in this browser only. Up to {limit}.",

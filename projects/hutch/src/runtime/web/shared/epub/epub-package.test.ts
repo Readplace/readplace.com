@@ -50,8 +50,7 @@ describe("buildEpub", () => {
 		expect(opf).toContain(
 			'<item id="img1" href="images/abcdef0123456789.png" media-type="image/png"/>',
 		);
-		expect(opf).toContain('<spine toc="ncx">');
-		expect(opf).toContain('<itemref idref="content"/>');
+		expect(opf).toContain('<spine toc="ncx">\n<itemref idref="content"/>\n</spine>');
 	});
 
 	it("rejects an image whose extension has no known media type", () => {
@@ -80,6 +79,12 @@ describe("packageEpub", () => {
 		chapters,
 		images: [{ href: "images/02/abcdef0123456789.png", body: new Uint8Array([4, 5]) }],
 	};
+
+	it("opens a book of several chapters on its contents page", () => {
+		const opf = strFromU8(unzipSync(packageEpub(book))["OEBPS/content.opf"]);
+
+		expect(opf).toContain('<spine toc="ncx">\n<itemref idref="nav"/>\n<itemref idref="chapter-01"/>');
+	});
 
 	it("lists every chapter in the manifest, spine, nav and ncx, in the given order", () => {
 		const files = unzipSync(packageEpub(book));

@@ -440,6 +440,7 @@ function toBookChapter({ candidate, summary, contentHtml }: ReadyItem): BookChap
 		articleUrl: candidate.article.url,
 		title: candidate.article.metadata.title,
 		siteName: candidate.article.metadata.siteName,
+		sourceUrl: candidate.article.destinationUrl,
 		excerpt: candidate.article.metadata.excerpt,
 		summary,
 		contentHtml,

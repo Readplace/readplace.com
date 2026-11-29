@@ -1,0 +1,29 @@
+<section id="view-book-status" class="view-book__status" data-test-view-book-status data-book-status="{{status}}"{{#if pollUrl}} data-background-request hx-get="{{pollUrl}}" hx-trigger="every 3s [document.visibilityState === 'visible']" hx-swap="outerHTML"{{/if}}>
+  <ol class="view-book__links">
+    {{#each entries}}
+    <li class="view-book__link view-book__link--{{state}}" data-test-book-link data-book-state="{{state}}">
+      <span class="view-book__link-label">{{#if href}}<a class="view-book__link-anchor" href="{{href}}">{{label}}</a>{{else}}{{label}}{{/if}}</span>
+      <span class="view-book__link-state" data-test-book-link-state>{{stateLabel}}</span>
+      {{#each notes}}
+      <span class="view-book__link-note" data-test-book-link-note>{{this}}</span>
+      {{/each}}
+      {{#each actions}}
+      <a class="view-book__link-action" href="{{href}}" data-test-book-link-action="{{key}}">{{label}}</a>
+      {{/each}}
+    </li>
+    {{/each}}
+  </ol>
+  <div class="view-book__download {{downloadClass}}" data-test-view-book-download>
+    <form class="view-book__download-form" method="GET" action="/view/book">
+      {{#each downloadParams}}<input type="hidden" name="{{name}}" value="{{value}}">{{/each}}
+      <button class="btn btn--primary" type="submit" data-test-view-book-action="download">{{t "view.book.download"}}</button>
+    </form>
+    <p class="view-book__text" data-test-view-book-left-out-count>{{leftOutLine}}</p>
+    <ul class="view-book__left-out">
+      {{#each leftOut}}
+      <li class="view-book__left-out-item" data-test-view-book-left-out>{{this}}</li>
+      {{/each}}
+    </ul>
+    <p class="view-book__text">{{t "view.book.imagesNote"}}</p>
+  </div>
+</section>

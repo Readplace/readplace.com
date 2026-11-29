@@ -52,6 +52,8 @@ export const ANALYTICS_EVENTS = {
 	mcpToolsListed: "mcp_tools_listed",
 	oauthTokenRevoked: "oauth_token_revoked",
 	epubImagesOverBudget: "epub_images_over_budget",
+	epubBookStarted: "epub_book_started",
+	epubBookDownloaded: "epub_book_downloaded",
 } as const;
 
 export const KEEP_OFFER_SURFACES = {

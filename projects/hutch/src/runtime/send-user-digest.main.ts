@@ -160,8 +160,9 @@ const buildQueueDigestBook = initBuildQueueDigestBook({
 			shared: initS3ReadArticleImage({ send: (command) => s3.send(command), bucketName: contentBucketName }),
 			private: initS3ReadMediaImage({ send: (command) => s3.send(command), bucketName: requireEnv("MEDIA_BUCKET_NAME") }),
 		}),
-		maxImageBytes: MAX_DIGEST_BOOK_IMAGE_BYTES,
+		logError: (message, error) => logger.error(message, { error }),
 	}),
+	maxImageBytes: MAX_DIGEST_BOOK_IMAGE_BYTES,
 });
 const starterState = initDynamoDbEngagementStarter({
 	client: dynamoClient,
