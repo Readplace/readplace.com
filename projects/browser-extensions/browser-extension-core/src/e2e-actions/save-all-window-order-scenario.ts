@@ -17,11 +17,17 @@ const ORDINARY_TAB_COUNT = 4;
 
 type NeverAnsweringServer = { port: number; close: () => Promise<void> };
 
-export async function startNeverAnsweringServer(): Promise<NeverAnsweringServer> {
+export async function startNeverAnsweringServer(input: { sendsHeadFirst: boolean }): Promise<NeverAnsweringServer> {
 	const sockets = new Set<net.Socket>();
 	const server = net.createServer((socket) => {
 		sockets.add(socket);
 		socket.on("close", () => sockets.delete(socket));
+		if (!input.sendsHeadFirst) return;
+		socket.once("data", () => {
+			socket.write("HTTP/1.1 200 OK\r\ncontent-type: text/html\r\ntransfer-encoding: chunked\r\n\r\n");
+			const head = "<!doctype html><html><head><title>Never finishes</title></head><body>";
+			socket.write(`${Buffer.byteLength(head).toString(16)}\r\n${head}\r\n`);
+		});
 	});
 	await new Promise<void>((resolve) => {
 		server.listen(0, "127.0.0.1", resolve);

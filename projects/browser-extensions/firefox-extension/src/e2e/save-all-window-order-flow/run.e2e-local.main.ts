@@ -105,7 +105,7 @@ test("saves every tab's link first, in tab order, and each page as its capture l
 	const server = await startTestServer();
 	armSuiteFailsafe(server);
 	const tabServer = await startTabPageServer();
-	const neverAnswering = await startNeverAnsweringServer();
+	const neverAnswering = await startNeverAnsweringServer({ sendsHeadFirst: true });
 	try {
 		const { options, service } = createFirefoxBrowser({ ci: getEnv("CI") === "true" });
 		service.setPort(await getFreePort());

@@ -133,7 +133,7 @@ test("saves every tab's link first, in tab order, and each page as its capture l
 	const server = await startTestServer();
 	armSuiteFailsafe(server);
 	const tabServer = await startTabPageServer();
-	const neverAnswering = await startNeverAnsweringServer();
+	const neverAnswering = await startNeverAnsweringServer({ sendsHeadFirst: false });
 	try {
 		await runTest({ tabOrigin: tabServer.origin, neverAnsweringOrigin: `http://${PERF_TAB_HOST}:${neverAnswering.port}` });
 	} finally {
