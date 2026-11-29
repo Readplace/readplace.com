@@ -69,6 +69,21 @@ async function bearerUploadAndReceive(params: {
 	return post(confirm).redirects(0);
 }
 
+async function htmxUploadAndReceive(params: {
+	signed: Pick<Awaited<ReturnType<typeof signedIn>>, "harness" | "agent">;
+	bytes: Uint8Array;
+}) {
+	const staged = await params.signed.agent.post("/upload?features=transcripts").set("HX-Request", "true").type("form").send({});
+	const received = documentOf(staged.text).querySelector("form[data-upload-dropzone-received]")?.getAttribute("hx-post");
+	assert(received, "the staged fragment must carry the received form");
+	params.signed.harness.mediaUpload.receivePendingOriginal({ uploadId: UploadIdSchema.parse(received.split("/")[2]), bytes: params.bytes });
+	return params.signed.agent.post(received).set("HX-Request", "true");
+}
+
+function refusalOf(html: string): string | null | undefined {
+	return documentOf(html).querySelector("[data-upload-dropzone-refusal]")?.textContent;
+}
+
 function errorMessages(body: string) {
 	return [{ type: "error", content: { type: "text/html", body } }];
 }
@@ -235,6 +250,40 @@ describe("Metered upload commit", () => {
 		const retryAt: string = second.body.properties.retryAt;
 		expect(second.body.properties.messages).toEqual(errorMessages(bookQuotaMessageOf(new Date(retryAt))));
 		expect(new Date(retryAt).toISOString()).toBe(retryAt);
+	});
+
+	it("answers the dropzone's transcript-quota refusal with a 422 fragment", async () => {
+		const signed = await signedIn();
+		await htmxUploadAndReceive({ signed, bytes: mp3Prefix() });
+		await htmxUploadAndReceive({ signed, bytes: mp3Prefix() });
+
+		const third = await htmxUploadAndReceive({ signed, bytes: mp3Prefix() });
+
+		expect(third.status).toBe(422);
+		expect(refusalOf(third.text)).toBe(uploadRefusalCopyOf(TEST_TRANSCRIPT_ALLOWANCE_SECONDS)["transcript-quota"]);
+	});
+
+	it("answers the dropzone's book-quota refusal with a 422 fragment naming when the next book may go up", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		fixture.rateLimit = {
+			...fixture.rateLimit,
+			rules: { ...fixture.rateLimit.rules, bookUpload: { limit: 1, windowSeconds: 86_400 } },
+		};
+		const signed = await signedIn(fixture);
+		signed.harness.subscriptionProviders.seedRow({
+			userId: signed.userId,
+			provider: "stripe",
+			status: "cancelled",
+			createdAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+			updatedAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+		});
+		await htmxUploadAndReceive({ signed, bytes: epubPrefix() });
+
+		const second = await htmxUploadAndReceive({ signed, bytes: epubPrefix() });
+
+		expect(second.status).toBe(422);
+		expect(refusalOf(second.text)).toMatch(/^You've reached today's limit for book uploads. You can upload another book after .+\.$/);
+		expect(signed.harness.mediaUpload.publishedMediaUploadCommitted).toHaveLength(1);
 	});
 
 	it("hides the refusal alert for an unknown reason", async () => {

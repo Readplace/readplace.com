@@ -6,6 +6,7 @@ A card that collapses is a `<details class="disclosure-card">`: its `<summary>` 
 
 - **Card.** `--card` on a 1px `--border`, `--radius-lg` corners and no shadow. It never sets `overflow: hidden`, so a focus ring inside it is not clipped.
 - **Header.** 64px tall for a one-line title, with a 20px inset: the title (16px/600 on a 24px line, `--foreground`, wrapping) and a 24px `chevron-down` in `--foreground` that rotates 180° when the card is open. The header hovers to `--muted`, and its focus ring sits 2px outside it.
+- **Heading only on a phone.** Below 601px, a closed past-reads card in the article card shows its header alone, with no preview, and so does the summary disclosure above it.
 - **Body.** A full-width 1px `--border` divider separates it from the header. The card sets nothing else inside the body; each consumer lays out its own.
 - **Open state is never persisted.** Each consumer picks its default and a reload returns to it: the table of contents and Article history start open, past reads start closed, and the import page's two cards start open while its FAQ rows start closed.
 - **Static header.** A card that never collapses (the import FAQ) is a `section.disclosure-card` whose header is a `div` with `.disclosure-card__header--static`. It keeps the 64px header and the title, and has no chevron, no hover fill and no pointer cursor.

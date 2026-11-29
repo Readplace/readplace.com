@@ -23,7 +23,7 @@ const STORE_HOSTS: ReadonlySet<string> = new Set([
 	"www.amazon.sg",
 ]);
 const ELIGIBLE_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:"]);
-const PRODUCT_PATH = /^(?:(?:\/[^/]+)?\/dp|\/gp\/product)\/([A-Z0-9]{10})$/;
+const PRODUCT_PATH = /^(?:(?:\/[^/]+)?\/dp|\/gp\/product|\/clp)\/([A-Z0-9]{10})$/;
 
 export function toAmazonProductUrl(url: string): string {
 	let parsed: URL;

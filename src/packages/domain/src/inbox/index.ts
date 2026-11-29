@@ -98,6 +98,7 @@ export {
 } from "./parse-email";
 export { parseHttpUrl } from "./parse-http-url";
 export { sanitizeEmailHtml } from "./sanitize-email-html";
+export { projectEmailIssueHtml } from "./project-email-issue";
 export { deriveSanitizedBody } from "./derive-sanitized-body";
 export { emailImageCdnUrl, emailImageS3KeyPrefix } from "./email-image-keys";
 export { capEmailLinks, INBOX_MAX_LINKS_PER_EMAIL } from "./cap-email-links";

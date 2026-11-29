@@ -11,7 +11,7 @@ function parse(html: string): Element {
 }
 
 function described(html: string): Element {
-	return parse(describeReaderTables(html));
+	return parse(describeReaderTables(html, { layout: "article" }));
 }
 
 function firstTable(root: Element): Element {
@@ -321,7 +321,9 @@ describe("describeReaderTables", () => {
 			["a", "b"],
 		);
 		assert.doesNotThrow(() =>
-			describeReaderTables('<table><tbody><tr><td colspan="5000" rowspan="70000">x</td></tr></tbody></table>'),
+			describeReaderTables('<table><tbody><tr><td colspan="5000" rowspan="70000">x</td></tr></tbody></table>', {
+				layout: "article",
+			}),
 		);
 	});
 
@@ -340,7 +342,7 @@ describe("describeReaderTables", () => {
 
 	it("leaves markup without tables unchanged", () => {
 		const html = '<p>Hello <a href="https://example.com/a">a link</a></p><ul><li>one</li></ul>';
-		assert.equal(describeReaderTables(html), html);
+		assert.equal(describeReaderTables(html, { layout: "article" }), html);
 	});
 
 	it("estimates the hostile e2e fixture: the wide table does not fit, the split-bodies and row-header tables do", () => {
@@ -543,5 +545,65 @@ describe("describeReaderTables", () => {
 		assert.equal(headed.querySelector("[data-reader-header]"), null);
 		assert.equal(headed.hasAttribute("data-reader-fits"), false);
 		assert.equal(flow.hasAttribute("data-reader-flow"), true);
+	});
+});
+
+function emailDescribed(html: string): Element {
+	return parse(describeReaderTables(html, { layout: "email" }));
+}
+
+function flowMarks(root: Element): boolean[] {
+	return Array.from(root.querySelectorAll("table"), (table) => table.hasAttribute("data-reader-flow"));
+}
+
+describe("describeReaderTables in the email layout", () => {
+	it("flows a two-column table with fewer than two rows of text cells, drops its fit mark and its empty cells", () => {
+		const out = emailDescribed(
+			'<table><tbody><tr><td>Left</td><td>Right</td></tr><tr><td>Only</td><td> </td><td><hr></td><td><img alt=""></td></tr></tbody></table>',
+		);
+
+		assert.deepEqual(flowMarks(out), [true]);
+		assert.equal(firstTable(out).hasAttribute("data-reader-fits"), false);
+		assert.deepEqual(
+			Array.from(out.querySelectorAll("td"), (cell) => cell.innerHTML),
+			["Left", "Right", "Only", "<hr>", '<img alt="">'],
+		);
+	});
+
+	it("keeps a table with two rows of two text cells, or with a header cell, a table", () => {
+		const out = emailDescribed(
+			"<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table><table><tr><th>h</th><td>v</td></tr></table>",
+		);
+
+		assert.deepEqual(flowMarks(out), [false, false]);
+	});
+
+	it("does not count a cell that holds a table as a text cell, and keeps that cell", () => {
+		const out = emailDescribed(
+			"<table><tr><td>a</td><td><table><tr><td>x</td></tr></table></td></tr><tr><td>b</td><td><table><tr><td>y</td></tr></table></td></tr></table>",
+		);
+
+		assert.deepEqual(flowMarks(out), [true, true, true]);
+		assert.equal(out.querySelectorAll("table table").length, 2);
+	});
+
+	it("keeps an outer table a table when a nested table holds a header cell", () => {
+		const out = emailDescribed("<table><tr><td>a</td><td><table><tr><th>h</th></tr></table></td></tr></table>");
+
+		assert.deepEqual(flowMarks(out), [false, true]);
+	});
+
+	it("counts a cell of only invisible characters as empty", () => {
+		const out = emailDescribed("<table><tr><td>a</td><td>\u200b\u00ad</td></tr><tr><td>b</td><td>c</td></tr></table>");
+
+		assert.deepEqual(flowMarks(out), [true]);
+		assert.equal(out.querySelectorAll("td").length, 3);
+	});
+
+	it("leaves the same table a table in the article layout", () => {
+		const html = "<table><tr><td>a</td><td></td></tr><tr><td>b</td><td>c</td></tr></table>";
+
+		assert.deepEqual(flowMarks(described(html)), [false]);
+		assert.deepEqual(flowMarks(emailDescribed(html)), [true]);
 	});
 });

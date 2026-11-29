@@ -123,6 +123,25 @@ describe("renderReaderSkeleton", () => {
 		]);
 	});
 
+	it("paints the Details toggle as an inert copy htmx has nothing to preserve from", () => {
+		const meta = templateContent().querySelector(".article-body__meta");
+		assert(meta, "the skeleton must paint the facts row");
+		expect(Array.from(meta.children, (child) => child.className)).toEqual([
+			"article-body__fact article-body__site",
+			"article-body__facts-disclosure",
+			"article-body__fact article-body__saved",
+			"article-body__fact article-body__read-time",
+			"article-body__fact article-body__original",
+		]);
+		const disclosure = meta.querySelector(".article-body__facts-disclosure");
+		assert(disclosure, "the skeleton must paint the facts disclosure");
+		expect(disclosure.tagName.toLowerCase()).toBe("details");
+		expect(disclosure.getAttributeNames()).toEqual(["class", "inert"]);
+		expect(Array.from(disclosure.children, (child) => [child.tagName.toLowerCase(), child.className, child.textContent])).toEqual([
+			["summary", "article-body__facts-toggle", "Details"],
+		]);
+	});
+
 	it("labels the saved fact the way the header does, so the copied time does not flash unlabelled", () => {
 		const saved = templateContent().querySelector(".article-body__saved");
 		assert(saved, "the skeleton must carry a saved fact");

@@ -141,7 +141,7 @@ describe("save identity", () => {
 
 	it("follows a newsletter tracker past the Reddit media viewer to the image it shows", async () => {
 		const tracker = "https://link.mail.beehiiv.com/ss/c/u001.TOKEN/4vf/TOKEN/h101/h001.TOKEN";
-		const image = "https://i.redd.it/example1234.png?_bhlid=abc";
+		const image = "https://i.redd.it/example1234.png?width=640";
 		const h = harness({ targets: { [tracker]: { url: `https://www.reddit.com/media?url=${encodeURIComponent(image)}`, contentSourceUrl: tracker } } });
 		expect(await h.resolve(tracker)).toEqual(resolved({ url: image }));
 		expect(h.claims).toEqual([expect.objectContaining({ aliasUrl: tracker, targetOriginalUrl: image })]);

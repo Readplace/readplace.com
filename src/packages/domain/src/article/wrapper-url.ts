@@ -95,6 +95,7 @@ const NEWSLETTER_TRACKERS: readonly TrackerRule[] = [
 	{ host: "www.google.com", path: GOOGLE_SHARE_HOP_PATH, requiresParam: "q" },
 	{ host: "semafor.com", path: SEMAFOR_SHORT_LINK_PATH },
 	{ host: "link.mail.beehiiv.com", path: BEEHIIV_LINK_PATH, newSavesOnly: true, unlockOnChallenge: true },
+	{ host: "elinkc09.newsletter.manager.dev", path: BEEHIIV_LINK_PATH, newSavesOnly: true, unlockOnChallenge: true },
 	{ host: HUBSPOT_HOST, path: HUBSPOT_CLICK_PATH, newSavesOnly: true },
 	{ host: HUBSPOT_HOST, path: HUBSPOT_TRACK_PATH, newSavesOnly: true },
 	{ host: "www.quora.com", path: QUORA_CLICK_PATH, newSavesOnly: true },

@@ -93,17 +93,11 @@ export function initComputeRelatedPastReadsHandler(
 					continue;
 				}
 
-				const store = async (
+				const markReadyAndAnnounce = async (
 					pastReads: readonly PastReadLink[],
 					fingerprint: string,
-					tokens: {
-						samples: SelectionSample[];
-						inputTokens: number;
-						outputTokens: number;
-						droppedNoSharedWord: number;
-						droppedReasonNotAboutPick: number;
-					},
-				): Promise<void> => {
+					tokens: { inputTokens: number; outputTokens: number },
+				): Promise<"stored" | "superseded"> => {
 					const outcome = await markPastReadsReady({
 						userId,
 						url: entry.url,
@@ -115,7 +109,7 @@ export function initComputeRelatedPastReadsHandler(
 					});
 					if (outcome === "superseded") {
 						logger.info("[ComputeRelatedPastReads] superseded", { url: entry.url });
-						return;
+						return outcome;
 					}
 					await publishEvent(RelatedPastReadsComputedEvent, {
 						url: entry.url,
@@ -125,6 +119,23 @@ export function initComputeRelatedPastReadsHandler(
 						inputTokens: tokens.inputTokens,
 						outputTokens: tokens.outputTokens,
 					});
+					return outcome;
+				};
+
+				const store = async (
+					pastReads: readonly PastReadLink[],
+					fingerprint: string,
+					tokens: {
+						samples: SelectionSample[];
+						inputTokens: number;
+						outputTokens: number;
+						droppedNoSharedWord: number;
+						droppedReasonNotAboutPick: number;
+					},
+				): Promise<void> => {
+					if ((await markReadyAndAnnounce(pastReads, fingerprint, tokens)) === "superseded") {
+						return;
+					}
 					logger.info("[ComputeRelatedPastReads] completed", {
 						sampleCount: tokens.samples.length,
 						samples: tokens.samples,
@@ -132,6 +143,8 @@ export function initComputeRelatedPastReadsHandler(
 						relatedCount: pastReads.length,
 						droppedNoSharedWord: tokens.droppedNoSharedWord,
 						droppedReasonNotAboutPick: tokens.droppedReasonNotAboutPick,
+						trigger,
+						candidateCount: candidates.length,
 					});
 				};
 
@@ -191,6 +204,13 @@ export function initComputeRelatedPastReadsHandler(
 					logger.info("[ComputeRelatedPastReads] inputs unchanged; kept cache", {
 						url: entry.url,
 					});
+					continue;
+				}
+
+				if (candidates.length === 0) {
+					if ((await markReadyAndAnnounce([], fingerprint, { inputTokens: 0, outputTokens: 0 })) === "stored") {
+						logger.info("[ComputeRelatedPastReads] no earlier read; nothing to compare", { url: entry.url, trigger });
+					}
 					continue;
 				}
 

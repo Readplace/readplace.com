@@ -155,7 +155,7 @@ describe("renderPastReadsSection", () => {
 		expect(heading.querySelector(".disclosure-card__title")?.textContent).toBe(
 			"You've already seen this before",
 		);
-		expect(heading.querySelector("[data-test-past-reads-beta]")?.textContent).toBe("Beta");
+		expect(heading.querySelector(".chip")).toBeNull();
 		const list = card.querySelector(":scope > ul.past-reads__list");
 		assert(list, "the rows sit in the card's body");
 		expect(list.className).toBe("disclosure-card__body past-reads__list");

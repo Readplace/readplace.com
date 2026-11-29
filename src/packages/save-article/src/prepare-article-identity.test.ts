@@ -74,8 +74,8 @@ it("fetches the post of a row pinned to its Substack comment view under the row'
 });
 
 it("fetches the image a row pinned to the Reddit media viewer shows under the row's own key", async () => {
-	const viewer = "https://www.reddit.com/media?url=https%3A%2F%2Fi.redd.it%2Fexample1234.png%3F_bhlid%3Dabc";
-	const image = "https://i.redd.it/example1234.png?_bhlid=abc";
+	const viewer = "https://www.reddit.com/media?url=https%3A%2F%2Fi.redd.it%2Fexample1234.png%3Fwidth%3D640";
+	const image = "https://i.redd.it/example1234.png?width=640";
 	const h = harness({ kind: "article", originalUrl: viewer });
 	assert.deepEqual(await h.prepare(viewer), { status: "resolved", url: viewer, originalUrl: image });
 	assert.deepEqual(h.repairs, [{ articleUrl: viewer, expectedOriginalUrl: viewer, originalUrl: image, contentSourceUrl: undefined }]);

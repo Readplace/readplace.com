@@ -123,4 +123,40 @@ describe("sanitizeEmailHtml", () => {
 
 		expect(result).toBe("<p>Hi</p> ");
 	});
+
+	it("drops a preheader hidden with display:none together with its text", () => {
+		const result = sanitizeEmailHtml({
+			html: '<div style="display: none; max-height: 0">Preview text for the inbox list</div><p>The quarter closed early.</p>',
+			rehostedImages: NO_IMAGES,
+		});
+
+		expect(result).toBe("<p>The quarter closed early.</p>");
+	});
+
+	it("drops a hidden link and a hidden image", () => {
+		const result = sanitizeEmailHtml({
+			html: '<p>Read on.</p><a href="https://example.test/open" style="display:none">open</a><img alt="pixel" style="DISPLAY:NONE">',
+			rehostedImages: NO_IMAGES,
+		});
+
+		expect(result).toBe("<p>Read on.</p>");
+	});
+
+	it("keeps a styled block that is visible", () => {
+		const result = sanitizeEmailHtml({
+			html: '<p style="text-align:center">Centred note</p>',
+			rehostedImages: NO_IMAGES,
+		});
+
+		expect(result).toBe('<p style="text-align:center">Centred note</p>');
+	});
+
+	it("drops the document title so its text does not lead the body", () => {
+		const result = sanitizeEmailHtml({
+			html: "<html><head><title>Weekly digest</title></head><body><p>Hello readers.</p></body></html>",
+			rehostedImages: NO_IMAGES,
+		});
+
+		expect(result).toBe("<p>Hello readers.</p>");
+	});
 });

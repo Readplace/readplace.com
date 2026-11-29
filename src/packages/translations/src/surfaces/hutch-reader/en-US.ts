@@ -5,8 +5,15 @@ export const enUS = {
 		},
 	},
 	articleBody: {
+		header: {
+			details: "Details",
+		},
 		provenance: {
 			hnSuggestion: "Added by Readplace from Hacker News",
+		},
+		unsavedImage: {
+			label: "Image not saved",
+			describedLabel: "{description} · Image not saved",
 		},
 		highlightToolbar: {
 			beta: "Beta",
@@ -39,6 +46,9 @@ export const enUS = {
 			copy: "Copy highlight",
 			copied: "Highlight copied",
 			copyFailed: "Couldn't copy the highlight. Select its text to copy it.",
+			share: "Share highlight",
+			shareTargets: "Share highlight",
+			quote: "“{quote}”",
 		},
 		highlightsRail: {
 			title: "Highlights",
@@ -62,6 +72,9 @@ export const enUS = {
 		highlightExport: {
 			edited: "(edited in the current version; you highlighted “{quote}”)",
 			notFound: "(not found in the current version)",
+		},
+		epubColophon: {
+			madeWith: "Made with Readplace",
 		},
 		readerFailed: {
 			title: {
@@ -190,6 +203,9 @@ export const enUS = {
 			},
 			choice: {
 				legend: "Send to an app",
+			},
+			target: {
+				email: "Email",
 			},
 		},
 		sharingOff: {

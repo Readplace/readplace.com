@@ -9,7 +9,7 @@ import type { CrawlFetch } from "@packages/crawl-article";
 import type { Logger } from "@packages/logger";
 import { parseHTML } from "linkedom";
 
-const MAX_IMAGES = 20;
+const MAX_IMAGES = 40;
 const DOWNLOAD_TIMEOUT_MS = 5_000;
 const CONCURRENCY = 5;
 /** An `<img>` declaring itself at most this many pixels wide AND tall is a
@@ -27,12 +27,17 @@ export interface DownloadedEmailImage {
 	filename: string;
 }
 
+export interface EmailImageDownload {
+	images: DownloadedEmailImage[];
+	imagesOverCap: number;
+}
+
 /**
  * A URL that fails (unreachable, non-image, oversize) is absent from the
  * result, so the sanitizer strips its src — the pre-rehost behaviour — and the
  * email body still stores.
  */
-export type DownloadEmailImages = (input: { html: string }) => Promise<DownloadedEmailImage[]>;
+export type DownloadEmailImages = (input: { html: string }) => Promise<EmailImageDownload>;
 
 /**
  * Download each remote newsletter image exactly once per message, before the
@@ -49,7 +54,8 @@ export function initDownloadEmailImages(deps: {
 
 	return async ({ html }) => {
 		const downloaded: DownloadedEmailImage[] = [];
-		const urls = selectRemoteImageUrls(html);
+		const remoteImageUrls = selectRemoteImageUrls(html);
+		const urls = remoteImageUrls.slice(0, MAX_IMAGES);
 		for (let i = 0; i < urls.length; i += CONCURRENCY) {
 			await Promise.all(
 				urls.slice(i, i + CONCURRENCY).map(async (originalUrl) => {
@@ -75,7 +81,7 @@ export function initDownloadEmailImages(deps: {
 				}),
 			);
 		}
-		return downloaded;
+		return { images: downloaded, imagesOverCap: remoteImageUrls.length - urls.length };
 	};
 }
 
@@ -91,7 +97,6 @@ function selectRemoteImageUrls(html: string): string[] {
 		// everything the sanitizer will strip or has already rehosted.
 		if (!src || !/^https?:\/\//i.test(src)) continue;
 		if (isDeclaredTrackingPixel(img)) continue;
-		if (seen.size >= MAX_IMAGES) break;
 		seen.add(src);
 	}
 	return [...seen];

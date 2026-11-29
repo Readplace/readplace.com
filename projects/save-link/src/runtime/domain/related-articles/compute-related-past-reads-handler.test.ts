@@ -191,14 +191,14 @@ describe("initComputeRelatedPastReadsHandler", () => {
 		expect(storedTokens).toEqual([{ inputTokens: 0, outputTokens: 0 }]);
 		expect(published).toEqual([{ outcome: "ready", relatedCount: 0 }]);
 		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] no earlier read shares the article's words", { url: TARGET_URL, bestScore: 7.98, candidateCount: 2 });
-		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 0, droppedReasonNotAboutPick: 0 });
+		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 0, droppedReasonNotAboutPick: 0, trigger: "reader-request", candidateCount: 2 });
 	});
 
 	it("logs the selector's disjoint drop counts on completion", async () => {
 		const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
 		const { handler } = createHandler({ logger, selectPastReads: async () => ({ kind: "ready", samples: [], related: [], inputTokens: 200, outputTokens: 40, droppedNoSharedWord: 2, droppedReasonNotAboutPick: 1 }) });
-		await handler(command, buildLambdaContext(), () => {});
-		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 2, droppedReasonNotAboutPick: 1 });
+		await handler(sqsEvent({ url: TARGET_URL, userId: USER_ID }, QueueEntryCreatedEvent.detailType), buildLambdaContext(), () => {});
+		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 2, droppedReasonNotAboutPick: 1, trigger: "save", candidateCount: 2 });
 	});
 
 	it.each(["stub", "shared-boilerplate"])("logs zero drops when %s makes no model call", async (kind) => {
@@ -210,7 +210,7 @@ describe("initComputeRelatedPastReadsHandler", () => {
 		});
 		await handler(command, buildLambdaContext(), () => {});
 		expect(storedTokens).toEqual([{ inputTokens: 0, outputTokens: 0 }]);
-		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 0, droppedReasonNotAboutPick: 0 });
+		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 0, droppedReasonNotAboutPick: 0, trigger: "reader-request", candidateCount: 2 });
 	});
 	it("stores the selected past reads with their reading-list context and announces the outcome", async () => {
 		const { handler, marked, published } = createHandler();
@@ -267,6 +267,51 @@ describe("initComputeRelatedPastReadsHandler", () => {
 
 		expect(modelCalled).toBe(false);
 		expect(marked[0]?.pastReads).toEqual([]);
+	});
+
+	it.each([
+		{ label: "an article", article: crawledTarget(), detailType: QueueEntryCreatedEvent.detailType, trigger: "save" },
+		{ label: "a stub-metadata article", article: crawledTarget({ hasStubMetadata: true }), detailType: ComputeRelatedPastReadsCommand.detailType, trigger: "reader-request" },
+	])("marks $label ready with no picks and asks no selection when the reader has no earlier read", async ({ article, detailType, trigger }) => {
+		const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
+		const { handler, marked, published, storedTokens, selected } = createHandler({
+			logger,
+			targetLookup: { state: "found", article },
+			candidates: [],
+		});
+
+		const result = await handler(sqsEvent({ url: TARGET_URL, userId: USER_ID }, detailType), buildLambdaContext(), () => {});
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(selected).toEqual([]);
+		expect(marked).toEqual([{ url: TARGET_URL, pastReads: [], fingerprint: fingerprintFor([]) }]);
+		expect(storedTokens).toEqual([{ inputTokens: 0, outputTokens: 0 }]);
+		expect(published).toEqual([{ outcome: "ready", relatedCount: 0 }]);
+		expect(logger.info.mock.calls).toEqual([
+			["[ComputeRelatedPastReads] no earlier read; nothing to compare", { url: TARGET_URL, trigger }],
+		]);
+	});
+
+	it("replaces picks stored earlier with an empty list once the reader's earlier reads are gone", async () => {
+		const { handler, marked, published } = createHandler({
+			state: { fingerprint: fingerprintFor(["example.com/a", "example.com/b"]), computedAt: NOW },
+			candidates: [],
+		});
+
+		await handler(command, buildLambdaContext(), () => {});
+
+		expect(marked).toEqual([{ url: TARGET_URL, pastReads: [], fingerprint: fingerprintFor([]) }]);
+		expect(published).toEqual([{ outcome: "ready", relatedCount: 0 }]);
+	});
+
+	it("announces nothing when a newer computation settled the row of a reader with no earlier read", async () => {
+		const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
+		const { handler, published } = createHandler({ logger, candidates: [], markOutcome: "superseded" });
+
+		await handler(command, buildLambdaContext(), () => {});
+
+		expect(published).toEqual([]);
+		expect(logger.info.mock.calls).toEqual([["[ComputeRelatedPastReads] superseded", { url: TARGET_URL }]]);
 	});
 
 	it("skips a purged article without writing or announcing anything", async () => {

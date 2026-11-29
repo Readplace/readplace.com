@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
+import { projectEmailIssueHtml } from "@packages/domain/inbox";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { EmailIssueSaveSkippedEvent, EmailOutputSavedToAllEvent, TierContentExtractedEvent } from "@packages/infra-components";
 import type { Logger } from "@packages/logger";
@@ -38,6 +39,7 @@ function makeHarness(opts: {
 	kind?: "saved" | "removed-by-reader" | "paid-plan-required";
 	filings?: EmailIssueFiling[];
 	readEmailBodyFails?: boolean;
+	projectEmailIssueHtml?: (html: string) => string;
 	recordInboxArticleQueued?: () => Promise<void>;
 }) {
 	const reads: string[] = [];
@@ -57,6 +59,7 @@ function makeHarness(opts: {
 			if (opts.readEmailBodyFails) throw new Error("S3 throttled");
 			return "body" in opts ? opts.body : BODY;
 		},
+		projectEmailIssueHtml: opts.projectEmailIssueHtml ?? projectEmailIssueHtml,
 		saveEmailIssue: async ({ onSavedToAll, requestedAt, ...params }) => {
 			saves.push(params);
 			requests.push(requestedAt);
@@ -188,6 +191,18 @@ describe("initSaveEmailIssueCommandHandler", () => {
 				},
 			},
 		]);
+	});
+
+	it("stores and describes the issue as the projection returns it", async () => {
+		const projected = "<p>Yahoo's first employee looks back on the early years.</p>";
+		const harness = makeHarness({ projectEmailIssueHtml: () => projected });
+
+		await harness.run(COMMAND);
+
+		assert.deepEqual(
+			harness.tierSources.map(({ html, metadata }) => ({ html, excerpt: metadata.excerpt, wordCount: metadata.wordCount })),
+			[{ html: projected, excerpt: "Yahoo's first employee looks back on the early years.", wordCount: 9 }],
+		);
 	});
 
 	it("stages no content again for an issue whose content is already ready", async () => {

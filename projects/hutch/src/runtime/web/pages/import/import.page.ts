@@ -39,6 +39,8 @@ import { ImportAcquirePage, ImportPage } from "./import.component";
 import { type ImportRefusalCode, importErrorMessageMapping, importRefusalMessage } from "./import.error";
 import { SIREN_MEDIA_TYPE, sirenError } from "../../api/siren";
 import { wantsSiren } from "../../content-negotiation";
+import { HxRedirectPage } from "../../hx-redirect-page";
+import { renderUploadDropzoneRefusal } from "../../shared/upload-dropzone/upload-dropzone.component";
 import { toImportAcquireViewModel, toImportViewModel } from "./import.viewmodel";
 import { initMultipartUpload } from "./multipart-upload";
 import { buildImportDailyLimitUrl, buildImportUrl, parseImportDailyLimitSavedCount, parseImportPage } from "./import.url";
@@ -90,12 +92,20 @@ const IMPORT_REFUSAL_STATUS: Record<ImportRefusalCode, number> = {
 
 const BOOK_SNIFF_BYTES = 4096;
 
+function isHtmxRequest(req: Request): boolean {
+	return req.get("HX-Request") === "true";
+}
+
 function refuseImport(req: Request, res: Response, code: ImportRefusalCode): void {
 	if (wantsSiren(req)) {
 		res
 			.status(IMPORT_REFUSAL_STATUS[code])
 			.type(SIREN_MEDIA_TYPE)
 			.json(sirenError({ code, message: importRefusalMessage(code) }));
+		return;
+	}
+	if (isHtmxRequest(req)) {
+		res.status(422).type("html").send(renderUploadDropzoneRefusal(importRefusalMessage(code)));
 		return;
 	}
 	res.redirect(303, `/import?mode=upload&error_code=${code}`);
@@ -197,6 +207,10 @@ export function initImportSessionRoutes(deps: ImportRouteDependencies): Router {
 			visitor_hash: hashIp({ ip: viewerOf(req).ip, salt: deps.salt }),
 			is_authenticated: req.userId ? 1 : 0,
 		});
+		if (isHtmxRequest(req)) {
+			sendComponent(req, res, HxRedirectPage(`/import/${session.id}`));
+			return;
+		}
 		res.redirect(303, `/import/${session.id}`);
 	});
 

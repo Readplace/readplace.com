@@ -174,6 +174,7 @@ function createHandler(overrides: Partial<HandlerDeps> = {}) {
 		updateFetchTimestamp: jest.fn().mockResolvedValue(undefined),
 		transitionAndPersist: jest.fn().mockResolvedValue(undefined),
 		markCrawlStage: jest.fn().mockResolvedValue(undefined),
+		stagePdf: jest.fn().mockRejectedValue(new Error("this test stages no PDF")),
 		consumeRenderCrawlBudget: jest.fn().mockResolvedValue({ allowed: true, consumed: true }),
 		...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => new Date("2026-10-28T12:00:00.000Z") }),
 		adoptCanonicalIdentity: jest.fn().mockResolvedValue(undefined),
@@ -822,6 +823,97 @@ describe("initRenderCrawlHandler", () => {
 			expect(markCrawlStage).toHaveBeenCalledWith({ url: URL, stage: "comprehensive-fetching" });
 			expect(renderPage).toHaveBeenCalledTimes(2);
 			expect(transitionAndPersist).not.toHaveBeenCalled();
+		});
+
+		describe("a PDF the Web Unlocker fetch already holds", () => {
+			const RENDERED_PDF = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(481_453 - 9, 0x20)]);
+			const STAGED_KEY = "pdf-rasterise-staging/11-28/source.pdf";
+			const proxiedPdf = (overrides: { unsupportedReason?: CrawlUnsupportedReason; finalUrl?: string } = {}): CrawlArticle => async () => ({
+				status: "unsupported",
+				reason: "unsupported content type: application/pdf",
+				unsupportedReason: overrides.unsupportedReason,
+				finalUrl: overrides.finalUrl,
+				deferredPdf: { buffer: RENDERED_PDF, httpStatus: 200 },
+			});
+			const stagingAt = (key: string) => jest.fn().mockResolvedValue({ key, cleanup: async () => {} });
+
+			it("stages the 481,453-byte PDF from the 2026-11-28 run before marking the stage, and hands its key to the comprehensive crawl", async () => {
+				const order: string[] = [];
+				const stagePdf = jest.fn(async () => {
+					order.push("stage");
+					return { key: STAGED_KEY, cleanup: async () => {} };
+				});
+				const markCrawlStage = jest.fn(async () => {
+					order.push("mark");
+				});
+				const { publishEvent, published } = initRecordingPublishEvent();
+				const handler = createHandler({
+					stagePdf,
+					markCrawlStage,
+					publishEvent,
+					renderPage: renderPageAnswering({ direct: failed("direct timeout"), residential: blocked(403) }),
+					proxiedCrawlArticle: proxiedPdf({ finalUrl: "https://example-spa.test/post.pdf" }),
+				});
+
+				const response = await run(handler, { url: URL, userId: "user-1" });
+
+				expect(response).toEqual({ batchItemFailures: [] });
+				expect(stagePdf).toHaveBeenCalledTimes(1);
+				expect(stagePdf).toHaveBeenCalledWith(RENDERED_PDF);
+				expect(order).toEqual(["stage", "mark"]);
+				expect(published).toEqual([{ detailType: ComprehensiveCrawlCommand.detailType, detail: expect.objectContaining({
+					url: URL,
+					stagedPdf: { key: STAGED_KEY, httpStatus: 200, finalUrl: "https://example-spa.test/post.pdf", etag: undefined, lastModified: undefined },
+				}) }]);
+			});
+
+			it("publishes today's command, with nothing staged, when the deferral holds no PDF", async () => {
+				const stagePdf = stagingAt(STAGED_KEY);
+				const { publishEvent, published } = initRecordingPublishEvent();
+				const handler = createHandler({
+					stagePdf,
+					publishEvent,
+					renderPage: renderPageAnswering({ direct: failed("direct timeout"), residential: blocked(403) }),
+					proxiedCrawlArticle: proxiedCrawlUnsupported({ kind: "non-html-content", contentType: "application/pdf" }),
+				});
+
+				await run(handler, { url: URL, userId: "user-1" });
+
+				expect(stagePdf).not.toHaveBeenCalled();
+				expect(published).toHaveLength(1);
+				expect(published[0].detail).not.toHaveProperty("stagedPdf");
+			});
+
+			it("stages nothing when the unsupported reason is terminal", async () => {
+				const stagePdf = stagingAt(STAGED_KEY);
+				const handler = createHandler({
+					stagePdf,
+					renderPage: renderPageAnswering({ direct: failed("direct timeout"), residential: blocked(403) }),
+					proxiedCrawlArticle: proxiedPdf({ unsupportedReason: { kind: "content-too-large", bytes: 100_000_000 } }),
+				});
+
+				await run(handler, { url: URL });
+
+				expect(stagePdf).not.toHaveBeenCalled();
+			});
+
+			it("records the page the free crawl reached as the staged PDF's final URL when the fetch reports none", async () => {
+				const PUBLISHER = "https://publisher.example/report.pdf";
+				const { publishEvent, published } = initRecordingPublishEvent();
+				const handler = createHandler({
+					stagePdf: stagingAt(STAGED_KEY),
+					publishEvent,
+					prepareArticleIdentity: async (url) => ({ status: "resolved", url, originalUrl: "https://links.tracker.example/r/abc?mid=1" }),
+					renderPage: renderPageAnswering({ direct: failed("direct timeout"), residential: blocked(403) }),
+					proxiedCrawlArticle: proxiedPdf(),
+				});
+
+				await run(handler, { url: "https://links.tracker.example/r/abc?mid=1", finalUrl: PUBLISHER });
+
+				expect(published).toEqual([{ detailType: ComprehensiveCrawlCommand.detailType, detail: expect.objectContaining({
+					stagedPdf: expect.objectContaining({ key: STAGED_KEY, finalUrl: PUBLISHER }),
+				}) }]);
+			});
 		});
 
 		it("settles an oversized fetched body as unsupported with no Web Unlocker render", async () => {

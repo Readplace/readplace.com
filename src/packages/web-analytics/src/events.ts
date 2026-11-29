@@ -28,6 +28,7 @@ export const ANALYTICS_EVENTS = {
 	highlightNoteSaved: "highlight_note_saved",
 	highlightOpened: "highlight_opened",
 	highlightCopied: "highlight_copied",
+	highlightShared: "highlight_shared",
 	viewHighlight: "view_highlight",
 	viewHighlightsHandedOver: "view_highlights_handed_over",
 	viewHighlightsClaimed: "view_highlights_claimed",
@@ -178,7 +179,6 @@ export const SAVE_SURFACES = {
 	readlistSaveBar: "queue_save_bar",
 	extension: "extension",
 	mcp: "mcp",
-	oauthConsentSeed: "oauth_consent_seed",
 } as const;
 
 export const SAVE_SURFACE_QUERY = "save_surface";

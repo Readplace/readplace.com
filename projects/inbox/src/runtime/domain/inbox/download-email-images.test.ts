@@ -47,7 +47,7 @@ describe("initDownloadEmailImages", () => {
 		const { crawlFetch } = fakeImageFetch({});
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html: '<img src="https://newsletter.test/hero.png" width="640" alt="">',
 		});
 
@@ -62,7 +62,7 @@ describe("initDownloadEmailImages", () => {
 		const { crawlFetch, requested } = fakeImageFetch({});
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html:
 				'<img src="https://newsletter.test/logo.png" width="100"><img src="https://newsletter.test/logo.png" width="100">',
 		});
@@ -71,25 +71,41 @@ describe("initDownloadEmailImages", () => {
 		expect(images).toHaveLength(1);
 	});
 
-	it("caps downloads at 20 images", async () => {
+	it("caps downloads at 40 images and counts the distinct images past the cap", async () => {
 		const { crawlFetch, requested } = fakeImageFetch({});
 		const download = initSubject(crawlFetch);
 		const imgs = Array.from(
-			{ length: 25 },
+			{ length: 45 },
+			(_, i) => `<img src="https://newsletter.test/${i}.png" width="100">`,
+		).join("");
+		const repeats = '<img src="https://newsletter.test/0.png"><img src="https://newsletter.test/44.png">';
+
+		const { images, imagesOverCap } = await download({ html: imgs + repeats });
+
+		expect(requested).toHaveLength(40);
+		expect(images).toHaveLength(40);
+		expect(imagesOverCap).toBe(5);
+	});
+
+	it("counts no images past the cap when an email holds exactly 40", async () => {
+		const { crawlFetch } = fakeImageFetch({});
+		const download = initSubject(crawlFetch);
+		const imgs = Array.from(
+			{ length: 40 },
 			(_, i) => `<img src="https://newsletter.test/${i}.png" width="100">`,
 		).join("");
 
-		const images = await download({ html: imgs });
+		const { images, imagesOverCap } = await download({ html: imgs });
 
-		expect(requested).toHaveLength(20);
-		expect(images).toHaveLength(20);
+		expect(images).toHaveLength(40);
+		expect(imagesOverCap).toBe(0);
 	});
 
 	it("never fetches an image declaring tracking-pixel dimensions (both ≤ 3)", async () => {
 		const { crawlFetch, requested } = fakeImageFetch({});
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html:
 				'<img src="https://tracker.test/open.gif" width="3" height="1" alt="n">' +
 				'<img src="https://newsletter.test/thin.png" width="1" height="600">' +
@@ -114,7 +130,7 @@ describe("initDownloadEmailImages", () => {
 		const { crawlFetch, requested } = fakeImageFetch({});
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html:
 				'<img src="data:image/png;base64,AQID">' +
 				'<img src="email://cid/logo@x">' +
@@ -131,7 +147,7 @@ describe("initDownloadEmailImages", () => {
 		const { crawlFetch } = fakeImageFetch({ status: 404 });
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html: '<img src="https://newsletter.test/gone.png" width="640">',
 		});
 
@@ -142,7 +158,7 @@ describe("initDownloadEmailImages", () => {
 		const { crawlFetch } = fakeImageFetch({ contentType: "text/html" });
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html: '<img src="https://newsletter.test/page.png" width="640">',
 		});
 
@@ -153,7 +169,7 @@ describe("initDownloadEmailImages", () => {
 		const { crawlFetch } = fakeImageFetch({ contentType: null });
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html: '<img src="https://newsletter.test/photo.jpg" width="640">',
 		});
 
@@ -165,7 +181,7 @@ describe("initDownloadEmailImages", () => {
 		const { crawlFetch } = fakeImageFetch({ contentLength: "3" });
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html: '<img src="https://newsletter.test/small.png" width="640">',
 		});
 
@@ -178,7 +194,7 @@ describe("initDownloadEmailImages", () => {
 		});
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html: '<img src="https://newsletter.test/huge.png" width="640">',
 		});
 
@@ -193,7 +209,7 @@ describe("initDownloadEmailImages", () => {
 		});
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html: '<img src="https://newsletter.test/huge.png" width="640">',
 		});
 
@@ -217,7 +233,7 @@ describe("initDownloadEmailImages", () => {
 		};
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html:
 				'<img src="https://reset.test/x.png" width="640"><img src="https://newsletter.test/ok.png" width="640">',
 		});
@@ -235,7 +251,7 @@ describe("initDownloadEmailImages", () => {
 		};
 		const download = initSubject(crawlFetch);
 
-		const images = await download({
+		const { images } = await download({
 			html:
 				'<img src="https://dead.test/x.png" width="640"><img src="https://newsletter.test/ok.png" width="640">',
 		});
@@ -247,7 +263,7 @@ describe("initDownloadEmailImages", () => {
 		const { crawlFetch, requested } = fakeImageFetch({});
 		const download = initSubject(crawlFetch);
 
-		const images = await download({ html: "<p>text only</p>" });
+		const { images } = await download({ html: "<p>text only</p>" });
 
 		expect(requested).toHaveLength(0);
 		expect(images).toEqual([]);

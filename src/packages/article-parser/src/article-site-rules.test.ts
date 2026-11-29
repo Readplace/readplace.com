@@ -7,6 +7,7 @@ import { defensePhotoSiteRules } from "./defense-photo-site-rules";
 import { githubPullRequestSiteRules } from "./github-pull-request-site-rules";
 import { granolaSiteRules } from "./granola-site-rules";
 import { intuitPrivacySiteRules } from "./intuit-privacy-site-rules";
+import { managerDevSiteRules } from "./manager-dev-site-rules";
 import { lavcaSiteRules } from "./lavca-site-rules";
 import { linkedinSiteRules } from "./linkedin-site-rules";
 import { mediaWikiSiteRules } from "./mediawiki-site-rules";
@@ -52,6 +53,7 @@ describe("initArticleSiteRules", () => {
 			danaMcNeilSiteRules,
 			bugzillaSiteRules,
 			intuitPrivacySiteRules,
+			managerDevSiteRules,
 			...crawlClaimingSiteRules,
 		]);
 		expect(crawlClaimingSiteRules).toHaveLength(10);

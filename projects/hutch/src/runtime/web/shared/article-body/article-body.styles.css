@@ -314,6 +314,42 @@
   text-align: center;
 }
 
+.article-body__content a[data-reader-image-unsaved] {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0.75rem 0;
+  padding: 0 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--primary-text);
+  text-decoration: underline;
+}
+
+.article-body__content a[data-reader-image-unsaved]::before {
+  content: attr(aria-label);
+}
+
+.article-body__content a[data-reader-image-unsaved] img {
+  display: none;
+}
+
+.article-body__content [data-reader-image-description] {
+  display: block;
+  margin: 0.75rem 0;
+  font-size: 0.875rem;
+  font-style: italic;
+  color: var(--muted-foreground);
+}
+
+.article-body__content [data-reader-image-description]::before {
+  content: attr(aria-label);
+}
+
 /**
  * 1. Full-column width is the most useful default for tables in a
  *    reading surface — narrow tables left-aligned in a wide column look

@@ -7,6 +7,7 @@ describe("toAmazonProductUrl", () => {
 		["/dp/<ASIN>", "https://www.amazon.com.au/dp/1492043451?ref_=mr_direct_us_au_au&showmri"],
 		["/<title>/dp/<ASIN>", "https://www.amazon.com.au/Fundamentals-Software-Architecture-Neal-Ford/dp/1492043451"],
 		["/gp/product/<ASIN>", "https://www.amazon.com.au/gp/product/1492043451"],
+		["/clp/<ASIN>", "https://www.amazon.com.au/clp/1492043451"],
 	])("rewrites the %s form to the bare product link", (_form, url) => {
 		expect(toAmazonProductUrl(url)).toBe(BARE);
 	});
@@ -91,6 +92,8 @@ describe("toAmazonProductUrl", () => {
 		["a language prefix", "https://www.amazon.de/-/en/dp/1492043451"],
 		["the /gp/aw/d/ form", "https://www.amazon.com.au/gp/aw/d/1492043451"],
 		["a title before /gp/product/", "https://www.amazon.com.au/Fundamentals/gp/product/1492043451"],
+		["a title before /clp/", "https://www.amazon.com.au/Fundamentals/clp/1492043451"],
+		["a ref segment after a /clp/ ASIN", "https://www.amazon.com.au/clp/1492043451/ref=x"],
 		["a review page", "https://www.amazon.com.au/product-reviews/1492043451"],
 		["two leading segments", "https://www.amazon.com.au/books/Fundamentals/dp/1492043451"],
 		["a search page", "https://www.amazon.com.au/s?k=echo+dot"],

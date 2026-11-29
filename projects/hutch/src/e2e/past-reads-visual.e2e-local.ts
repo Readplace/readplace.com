@@ -38,7 +38,10 @@ const SUMMARY = "[data-test-reader-summary]";
 const READER_SLOT = "[data-test-reader-slot]";
 const ROW_GAP_PX = 0;
 const RAIL_GAP_PX = 16;
-const PHONE_HOLDING_THE_ARTICLE_HEAD_AND_PAST_READS = { width: 390, height: 1600 };
+const PHONE_HOLDING_THE_ARTICLE_HEAD_AND_PAST_READS = {
+	width: 390,
+	height: 1600,
+};
 
 const LONG_TITLE =
 	"How the Postgres Query Planner Picks Between Sequential, Index and Bitmap Heap Scans Once Table Statistics Go Stale";
@@ -68,6 +71,7 @@ const PAST_READS = [
 interface PastReadsPlacement {
 	section: string;
 	sitsInPlace: (page: Page) => Promise<void>;
+	closedCard: "preview" | "heading-only";
 }
 
 function pinnedReadTimes(placement: PastReadsPlacement) {
@@ -124,7 +128,10 @@ async function loginAs(page: Page, email: string): Promise<void> {
 
 async function openReader(
 	page: Page,
-	options: { stamp: string; pastReads: "ready-on-load" | "pending" | "ready-after-load" },
+	options: {
+		stamp: string;
+		pastReads: "ready-on-load" | "pending" | "ready-after-load";
+	},
 ): Promise<{ settlePastReads: () => Promise<void> }> {
 	const email = `past-reads-${options.stamp}@example.com`;
 	const userId = await createOwner(page, email);
@@ -235,11 +242,13 @@ async function sectionInArticleCardBetweenSummaryAndText(page: Page): Promise<vo
 const RAIL_PLACEMENT: PastReadsPlacement = {
 	section: SECTION,
 	sitsInPlace: sectionInRailBelowArticleHistory,
+	closedCard: "preview",
 };
 
 const INLINE_PLACEMENT: PastReadsPlacement = {
 	section: INLINE_SECTION,
 	sitsInPlace: sectionInArticleCardBetweenSummaryAndText,
+	closedCard: "heading-only",
 };
 
 async function rowsCompactAndPlain(page: Page, placement: PastReadsPlacement): Promise<void> {
@@ -294,18 +303,14 @@ async function rowsCompactAndPlain(page: Page, placement: PastReadsPlacement): P
 	for (const heading of headings) {
 		assert.equal(heading.titleClipped, false, "a title must render whole rather than clip");
 		assert.ok(heading.siteWidth > 0, "the site name must stay visible");
-		assert.ok(
-			heading.siteRight <= heading.linkRight + 0.5,
-			"the site name must never overflow its row",
-		);
+		assert.ok(heading.siteRight <= heading.linkRight + 0.5, "the site name must never overflow its row");
 	}
 
 	const longTitleWrapped = await page
 		.locator(`${placement.section} ${TITLE}`)
 		.first()
 		.evaluate(
-			(el) =>
-				el.getBoundingClientRect().height > Number.parseFloat(window.getComputedStyle(el).lineHeight) * 1.5,
+			(el) => el.getBoundingClientRect().height > Number.parseFloat(window.getComputedStyle(el).lineHeight) * 1.5,
 		);
 	assert.equal(longTitleWrapped, true, "a long title must wrap rather than widen the row");
 	await expect(links.first()).toHaveAttribute("aria-label", new RegExp(LONG_TITLE));
@@ -334,16 +339,10 @@ async function setCardOpen(page: Page, input: { placement: PastReadsPlacement; o
 	await page.mouse.move(5, 5);
 }
 
-async function betaTagIsBadgeSize(page: Page, placement: PastReadsPlacement): Promise<void> {
-	const beta = await measuredBox(page, `${placement.section} [data-test-past-reads-beta]`);
-	assert.ok(Math.abs(beta.height - 22) <= 0.5, `the Beta tag must be 22px high, measured ${beta.height}px`);
-}
-
 async function cardCollapsed(page: Page, placement: PastReadsPlacement): Promise<void> {
 	const card = page.locator(`${placement.section} ${CARD}`);
 	const toggle = page.locator(`${placement.section} ${TOGGLE}`);
 	await placement.sitsInPlace(page);
-	await betaTagIsBadgeSize(page, placement);
 	assert.equal(await card.getAttribute("open"), null, "the card starts collapsed");
 
 	const [cardFill, borderInk] = await page.evaluate(resolveColourTokens, ["--card", "--border"]);
@@ -355,13 +354,16 @@ async function cardCollapsed(page: Page, placement: PastReadsPlacement): Promise
 	await expect(toggle).toHaveCSS("min-height", "64px");
 	await expect(toggle).toHaveCSS("padding", "20px");
 
-	const previewTitle = await page.locator(`${placement.section} ${PREVIEW_TITLE}`).evaluate((el) => ({
-		clipped: el.scrollWidth > el.clientWidth,
-		wrapped:
-			el.getBoundingClientRect().height > Number.parseFloat(window.getComputedStyle(el).lineHeight) * 1.5,
-	}));
-	assert.equal(previewTitle.clipped, false, "a long preview title renders whole");
-	assert.equal(previewTitle.wrapped, true, "a long preview title wraps rather than clipping");
+	if (placement.closedCard === "heading-only") {
+		await expect(page.locator(`${placement.section} ${PREVIEW}`)).toBeHidden();
+	} else {
+		const previewTitle = await page.locator(`${placement.section} ${PREVIEW_TITLE}`).evaluate((el) => ({
+			clipped: el.scrollWidth > el.clientWidth,
+			wrapped: el.getBoundingClientRect().height > Number.parseFloat(window.getComputedStyle(el).lineHeight) * 1.5,
+		}));
+		assert.equal(previewTitle.clipped, false, "a long preview title renders whole");
+		assert.equal(previewTitle.wrapped, true, "a long preview title wraps rather than clipping");
+	}
 
 	const cardBox = await measuredBox(page, `${placement.section} ${CARD}`);
 
@@ -371,19 +373,11 @@ async function cardCollapsed(page: Page, placement: PastReadsPlacement): Promise
 	assert.equal(cardOverflows, false, "the collapsed card has no horizontal overflow");
 	const viewport = page.viewportSize();
 	assert.ok(viewport, "past-reads checkpoints run with an explicit viewport");
-	assert.ok(
-		cardBox.x >= 0 && cardBox.x + cardBox.width <= viewport.width,
-		"the card fits the viewport horizontally",
-	);
+	assert.ok(cardBox.x >= 0 && cardBox.x + cardBox.width <= viewport.width, "the card fits the viewport horizontally");
 }
 
 async function cardExpanded(page: Page, placement: PastReadsPlacement): Promise<void> {
-	assert.equal(
-		await page.locator(`${placement.section} ${CARD}`).getAttribute("open"),
-		"",
-		"the card is open",
-	);
-	await betaTagIsBadgeSize(page, placement);
+	assert.equal(await page.locator(`${placement.section} ${CARD}`).getAttribute("open"), "", "the card is open");
 	await expect(page.locator(`${placement.section} ${PREVIEW}`)).toBeHidden();
 	await rowsCompactAndPlain(page, placement);
 
@@ -450,22 +444,14 @@ function expandedSectionCheckpoint(name: string, placement: PastReadsPlacement):
 test.describe("You've already seen this before (desktop)", () => {
 	test.use({ timezoneId: "UTC", viewport: { width: 1280, height: 900 } });
 
-	test("collapses past reads into a rail card under Article history (light)", async ({
-		page,
-	}) => {
+	test("collapses past reads into a rail card under Article history (light)", async ({ page }) => {
 		await page.emulateMedia({ colorScheme: "light" });
 		await openReader(page, {
 			stamp: `desktop-light-${test.info().workerIndex}-${Date.now()}`,
 			pastReads: "ready-on-load",
 		});
-		await captureCheckpoint(
-			page,
-			collapsedInReaderCheckpoint("past-reads-in-reader-desktop-light", RAIL_PLACEMENT),
-		);
-		await captureCheckpoint(
-			page,
-			collapsedSectionCheckpoint("past-reads-section-desktop-light", RAIL_PLACEMENT),
-		);
+		await captureCheckpoint(page, collapsedInReaderCheckpoint("past-reads-in-reader-desktop-light", RAIL_PLACEMENT));
+		await captureCheckpoint(page, collapsedSectionCheckpoint("past-reads-section-desktop-light", RAIL_PLACEMENT));
 		await captureCheckpoint(
 			page,
 			expandedSectionCheckpoint("past-reads-section-expanded-desktop-light", RAIL_PLACEMENT),
@@ -484,18 +470,13 @@ test.describe("You've already seen this before (desktop)", () => {
 		await expect(firstLink).toBeFocused();
 	});
 
-	test("collapses past reads into a rail card under Article history (dark)", async ({
-		page,
-	}) => {
+	test("collapses past reads into a rail card under Article history (dark)", async ({ page }) => {
 		await page.emulateMedia({ colorScheme: "dark" });
 		await openReader(page, {
 			stamp: `desktop-dark-${test.info().workerIndex}-${Date.now()}`,
 			pastReads: "ready-on-load",
 		});
-		await captureCheckpoint(
-			page,
-			collapsedSectionCheckpoint("past-reads-section-desktop-dark", RAIL_PLACEMENT),
-		);
+		await captureCheckpoint(page, collapsedSectionCheckpoint("past-reads-section-desktop-dark", RAIL_PLACEMENT));
 		await captureCheckpoint(
 			page,
 			expandedSectionCheckpoint("past-reads-section-expanded-desktop-dark", RAIL_PLACEMENT),
@@ -527,15 +508,9 @@ test.describe("You've already seen this before (mobile)", () => {
 		const phone = page.viewportSize();
 		assert.ok(phone, "the phone checkpoints run with an explicit viewport");
 		await page.setViewportSize(PHONE_HOLDING_THE_ARTICLE_HEAD_AND_PAST_READS);
-		await captureCheckpoint(
-			page,
-			collapsedInReaderCheckpoint("past-reads-in-reader-mobile-light", INLINE_PLACEMENT),
-		);
+		await captureCheckpoint(page, collapsedInReaderCheckpoint("past-reads-in-reader-mobile-light", INLINE_PLACEMENT));
 		await page.setViewportSize(phone);
-		await captureCheckpoint(
-			page,
-			collapsedSectionCheckpoint("past-reads-section-mobile-light", INLINE_PLACEMENT),
-		);
+		await captureCheckpoint(page, collapsedSectionCheckpoint("past-reads-section-mobile-light", INLINE_PLACEMENT));
 		await captureCheckpoint(
 			page,
 			expandedSectionCheckpoint("past-reads-section-expanded-mobile-light", INLINE_PLACEMENT),
@@ -548,10 +523,7 @@ test.describe("You've already seen this before (mobile)", () => {
 			stamp: `mobile-dark-${test.info().workerIndex}-${Date.now()}`,
 			pastReads: "ready-on-load",
 		});
-		await captureCheckpoint(
-			page,
-			collapsedSectionCheckpoint("past-reads-section-mobile-dark", INLINE_PLACEMENT),
-		);
+		await captureCheckpoint(page, collapsedSectionCheckpoint("past-reads-section-mobile-dark", INLINE_PLACEMENT));
 		await captureCheckpoint(
 			page,
 			expandedSectionCheckpoint("past-reads-section-expanded-mobile-dark", INLINE_PLACEMENT),
@@ -579,9 +551,7 @@ test.describe("You've already seen this before (mobile)", () => {
 		assert.equal(railHeight, 0, "the rail copy must take no vertical space on a phone");
 	});
 
-	test("reveals the in-article card once past reads settle after the page loaded", async ({
-		page,
-	}) => {
+	test("reveals the in-article card once past reads settle after the page loaded", async ({ page }) => {
 		await page.emulateMedia({ colorScheme: "light" });
 		const { settlePastReads } = await openReader(page, {
 			stamp: `mobile-settles-${test.info().workerIndex}-${Date.now()}`,
@@ -594,7 +564,9 @@ test.describe("You've already seen this before (mobile)", () => {
 
 		await settlePastReads();
 
-		await expect(inline).toHaveAttribute("data-topic-reads-status", "ready", { timeout: 10_000 });
+		await expect(inline).toHaveAttribute("data-topic-reads-status", "ready", {
+			timeout: 10_000,
+		});
 		await expect(inline).toHaveClass(/past-reads--ready/);
 		await expect(page.locator(`${INLINE_SECTION} ${CARD}`)).toBeVisible();
 		await expect(page.locator(`${INLINE_SECTION} ${ROW}`)).toHaveCount(PAST_READS.length);

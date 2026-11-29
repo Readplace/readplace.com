@@ -15,7 +15,7 @@ Only articles with a recorded full-processing admission for the latest attempt q
 
 The initial list covers 197 articles from [#1456](https://github.com/Readplace/readplace.com/issues/1456). It includes 62 login, share, subscription or account pages, 56 apps, indexes, storefronts, profiles or other non-article destinations, 40 access refusals or challenges, and 39 redirect notices. A new article in any of these groups remains eligible for the report unless its own key is added.
 
-Three individually approved keys from [#1491](https://github.com/Readplace/readplace.com/issues/1491) with no verifiable article-specific access history bring the list to 200. All other rows with missing access history still follow the ordinary eligibility rules.
+Three individually approved keys from [#1491](https://github.com/Readplace/readplace.com/issues/1491) with no verifiable article-specific access history bring the list to 200. Later individually approved keys, among them non-article pages and works open only to registered readers from [#1548](https://github.com/Readplace/readplace.com/issues/1548), bring it to 218. All other rows with missing access history still follow the ordinary eligibility rules.
 
 Keep the canonical JSON array in private storage. For each individually approved article, add the lowercase SHA-256 hex digest of the raw DynamoDB `url` key encoded as UTF-8, preserving the key's case and every character. Use the physical key as stored, without formatting it as a URL or substituting `originalUrl`. Keep the entries unique and read the keys in a private local session.
 

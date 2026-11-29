@@ -553,6 +553,129 @@ describe("Upload routes", () => {
 	});
 });
 
+const HTMX = { "HX-Request": "true" } as const;
+
+function storageFormOf(html: string): HTMLFormElement {
+	const form = documentOf(html).querySelector<HTMLFormElement>("form[data-upload-dropzone-storage]");
+	assert(form, "the staged fragment must carry the storage form");
+	return form;
+}
+
+function receivedActionOf(html: string): string {
+	const action = documentOf(html).querySelector("form[data-upload-dropzone-received]")?.getAttribute("hx-post");
+	assert(action, "the staged fragment must carry the received form");
+	return action;
+}
+
+function refusalOf(html: string): string | null | undefined {
+	return documentOf(html).querySelector("[data-upload-dropzone-refusal]")?.textContent;
+}
+
+describe("Upload routes for the dropzone's htmx requests", () => {
+	it("stages a fragment whose storage form answers 201, carries no file input, and whose received form confirms the upload", async () => {
+		const { harness, agent, userId } = await signedIn();
+		const response = await agent
+			.post("/upload")
+			.set(HTMX)
+			.type("form")
+			.send({ fileName: "talk.mp3", byteLength: "1024" });
+
+		expect(response.status).toBe(200);
+		expect(response.headers["content-type"]).toContain("text/html");
+		const storage = storageFormOf(response.text);
+		expect(storage.getAttribute("action")).toBe(`${TEST_APP_ORIGIN}/e2e/s3-media`);
+		const fields = Array.from(storage.querySelectorAll("input"), (input) => [input.name, input.type, input.value]);
+		expect(fields.map(([name]) => name)).toEqual(["key", "success_action_status"]);
+		expect(fields.every(([, type]) => type === "hidden")).toBe(true);
+		expect(storage.querySelector('input[name="success_action_status"]')?.getAttribute("value")).toBe("201");
+		const key = storage.querySelector('input[name="key"]')?.getAttribute("value");
+		assert(key, "the storage form must carry the object key");
+		const uploadId = UploadIdSchema.parse(key.replace("pending/", "").replace("/original", ""));
+		expect(receivedActionOf(response.text)).toBe(`/upload/${uploadId}/received`);
+		expect((await harness.mediaUpload.findMediaUploadByCapability({ uploadId, userId }))?.fileName).toBe("talk.mp3");
+	});
+
+	it("drives a signed-in dialog upload from start to the readlist with no Siren and no 401", async () => {
+		const { harness, agent } = await signedIn();
+		const staged = await agent.post("/upload").set(HTMX).type("form").send({ fileName: "talk.mp3", byteLength: "1024" });
+		const received = receivedActionOf(staged.text);
+		const uploadId = UploadIdSchema.parse(received.split("/")[2]);
+
+		harness.mediaUpload.receivePendingOriginal({ uploadId, bytes: mp3Prefix() });
+		const committed = await agent.post(received).set(HTMX);
+		expect(committed.status).toBe(200);
+		expect(committed.headers["hx-redirect"]).toBe("/queue?queue=default");
+
+		const landing = await agent.get(committed.headers["hx-redirect"]).set(BROWSER_REQUEST_HEADERS);
+		expect(landing.status).toBe(200);
+		expect(landing.headers["content-type"]).toContain("text/html");
+
+		const again = await agent.post(received).set(HTMX);
+		expect(again.headers["hx-redirect"]).toBe("/queue?queue=default");
+	});
+
+	it("sends a guest's received upload to its review page", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const staged = await request(harness.server).post("/upload").set(HTMX).type("form").send({ fileName: "dune.epub" });
+		const received = receivedActionOf(staged.text);
+		const uploadId = UploadIdSchema.parse(received.split("/")[2]);
+		harness.mediaUpload.receivePendingOriginal({ uploadId, bytes: epubPrefix() });
+
+		const response = await request(harness.server).post(received).set(HTMX);
+		expect(response.status).toBe(200);
+		expect(response.headers["hx-redirect"]).toBe(`/upload/${uploadId}`);
+	});
+
+	it("answers every refusal with a 422 fragment carrying its message", async () => {
+		const { harness, agent, fixture } = await signedIn();
+		const tooLarge = await agent
+			.post("/upload")
+			.set(HTMX)
+			.type("form")
+			.send({ byteLength: String(2 * 1024 * 1024 * 1024 + 1) });
+		expect(tooLarge.status).toBe(422);
+		expect(refusalOf(tooLarge.text)).toBe("That file is over the upload limit.");
+
+		const unknown = await agent.post("/upload/0123456789abcdef0123456789abcdef/received").set(HTMX);
+		expect(unknown.status).toBe(422);
+		expect(refusalOf(unknown.text)).toBe("We couldn't find that upload. Start a new one.");
+
+		const staged = await agent.post("/upload").set(HTMX).type("form").send({});
+		const received = receivedActionOf(staged.text);
+		const uploadId = UploadIdSchema.parse(received.split("/")[2]);
+		const notYet = await agent.post(received).set(HTMX);
+		expect(notYet.status).toBe(422);
+		expect(refusalOf(notYet.text)).toBe("We didn't receive your file. Choose it and upload it again.");
+
+		harness.mediaUpload.receivePendingOriginal({ uploadId, bytes: Buffer.from("not a zip at all") });
+		const unrecognised = await agent.post(received).set(HTMX);
+		expect(unrecognised.status).toBe(422);
+		expect(refusalOf(unrecognised.text)).toBe(
+			"That file type isn't supported. Upload a DRM-free EPUB, an MP3 or M4A file, or an MP4 file.",
+		);
+
+		harness.mediaUpload.receivePendingOriginal({ uploadId, bytes: epubPrefix() });
+		expect((await agent.post(received).set(HTMX)).headers["hx-redirect"]).toBe("/queue?queue=default");
+		await fixture.mediaUpload.failMediaUpload({ uploadId });
+		const failed = await agent.post(received).set(HTMX);
+		expect(failed.status).toBe(422);
+		expect(refusalOf(failed.text)).toBe(UPLOAD_FAILED_MESSAGE);
+	});
+
+	it("renders the upload pages in full for an htmx GET", async () => {
+		const { agent } = await signedIn();
+		const start = await agent.get("/upload").set(HTMX);
+		expect(start.status).toBe(200);
+		expect(documentOf(start.text).querySelector("[data-test-upload-start]")).not.toBeNull();
+
+		const staged = await agent.post("/upload").set(HTMX).type("form").send({});
+		const uploadId = UploadIdSchema.parse(receivedActionOf(staged.text).split("/")[2]);
+		const landing = await agent.get(`/upload/${uploadId}`).set(HTMX);
+		expect(landing.status).toBe(200);
+		expect(documentOf(landing.text).querySelector("[data-test-upload-continue]")).not.toBeNull();
+	});
+});
+
 function errorMessages(body: string) {
 	return [{ type: "error", content: { type: "text/html", body } }];
 }

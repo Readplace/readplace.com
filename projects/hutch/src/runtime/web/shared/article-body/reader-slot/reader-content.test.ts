@@ -5,6 +5,8 @@ import {
 	describeRange,
 	normaliseText,
 } from "@packages/domain/article/highlight";
+import { emailIssueArticleUrl } from "@packages/domain/inbox";
+import { UserIdSchema } from "@packages/domain/user";
 import { mintPrivateItemUrl, UploadIdSchema } from "@packages/media-contracts";
 import { articleBody } from "@packages/test-fixtures";
 import { JSDOM } from "jsdom";
@@ -294,4 +296,200 @@ describe("prepareReaderContent at the reader body limit", () => {
 		expect(prepared.html).not.toContain("Chapter 3</h2>");
 		expect(elapsedMs).toBeLessThan(5_000);
 	}, 30_000);
+});
+
+const EMAIL_ISSUE_URL = emailIssueArticleUrl({
+	userId: UserIdSchema.parse("reader-1"),
+	receivedAtMessageId: "2026-06-24T09:00:00.000Z#<issue@example.com>",
+});
+
+function prepareAt(input: { url: string; content: string }) {
+	return prepareReaderContent({
+		content: articleBody(input.content),
+		appOrigin: APP_ORIGIN,
+		url: input.url,
+		section: TEST_READER_SECTION,
+	});
+}
+
+function servedRoot(html: string): Element {
+	const root = parseHTML(
+		`<!doctype html><html><body><div id="served">${html}</div></body></html>`,
+	).document.querySelector("div#served");
+	assert(root);
+	return root;
+}
+
+function attributesOf(element: Element | null): Record<string, string> {
+	assert(element);
+	return Object.fromEntries(Array.from(element.attributes, ({ name, value }) => [name, value]));
+}
+
+describe("prepareReaderContent unsaved images in an email issue", () => {
+	it("labels a link whose only content is an unsaved image and drops a sender's copy of the marks", () => {
+		const served = servedRoot(
+			prepareAt({
+				url: EMAIL_ISSUE_URL,
+				content:
+					'<p>Intro words</p><a href="https://example.com/watch"><img alt="" width="600" height="338"></a>' +
+					'<p><a href="https://example.com/more" data-reader-image-unsaved="" aria-label="Forged label">Read more</a></p>' +
+					'<span data-reader-image-description="" role="img" aria-label="Forged description">Plain words</span>',
+			}).html,
+		);
+
+		const [labelled, forged] = Array.from(served.querySelectorAll("a"));
+		assert.deepEqual(attributesOf(labelled), {
+			href: "https://example.com/watch",
+			"data-reader-image-unsaved": "",
+			"aria-label": "Image not saved",
+		});
+		assert.deepEqual(attributesOf(forged), {
+			href: "https://example.com/more",
+		});
+		assert.deepEqual(attributesOf(served.querySelector("span")), {});
+	});
+
+	it("keeps a video embed's link around a nested unsaved poster and labels it", () => {
+		const served = servedRoot(
+			prepareAt({
+				url: EMAIL_ISSUE_URL,
+				content:
+					'<div><a href="https://example.com/p/video-post"><span><img alt="" width="560" height="315"></span></a></div><p>After the video</p>',
+			}).html,
+		);
+
+		const link = served.querySelector("a");
+		assert.deepEqual(attributesOf(link), {
+			href: "https://example.com/p/video-post",
+			"data-reader-image-unsaved": "",
+			"aria-label": "Image not saved",
+		});
+		assert.equal(link?.querySelector("span > img")?.getAttribute("width"), "560");
+	});
+
+	it("labels a figure link with an empty alt and flows its layout table with the caption row", () => {
+		const served = servedRoot(
+			prepareAt({
+				url: EMAIL_ISSUE_URL,
+				content:
+					'<table><tbody><tr><td><a href="https://example.com/figure"><img alt=" " width="500"></a></td><td></td></tr>' +
+					"<tr><td>A synthetic caption</td><td></td></tr></tbody></table>",
+			}).html,
+		);
+
+		const table = served.querySelector("table");
+		assert.deepEqual(attributesOf(table), { "data-reader-flow": "" });
+		assert.deepEqual(
+			Array.from(served.querySelectorAll("td"), (cell) => cell.textContent),
+			["", "A synthetic caption"],
+		);
+		assert.equal(served.querySelector("a")?.getAttribute("aria-label"), "Image not saved");
+	});
+
+	it("names both the image and the label when the unsaved image in a link has alt text", () => {
+		const served = servedRoot(
+			prepareAt({
+				url: EMAIL_ISSUE_URL,
+				content: '<a href="https://example.com/chart"><img alt="Monthly chart" width="600"></a>',
+			}).html,
+		);
+
+		assert.equal(served.querySelector("a")?.getAttribute("aria-label"), "Monthly chart · Image not saved");
+	});
+
+	it("leaves an icon link of 32px unlabelled", () => {
+		const content = '<p><a href="https://example.com/share"><img alt="" width="32" height="32"></a></p>';
+
+		assert.equal(
+			prepareAt({ url: EMAIL_ISSUE_URL, content }).html,
+			'<p><a href="https://example.com/share"><img alt="" width="32" height="32" /></a></p>',
+		);
+	});
+
+	it("describes an unsaved image outside a link by its alt text and leaves one with no alt as it was", () => {
+		const served = servedRoot(
+			prepareAt({
+				url: EMAIL_ISSUE_URL,
+				content: '<p>Before</p><img alt="A synthetic diagram"><img alt="" width="400"><p>After</p>',
+			}).html,
+		);
+
+		assert.deepEqual(attributesOf(served.querySelector("span")), {
+			"data-reader-image-description": "",
+			role: "img",
+			"aria-label": "A synthetic diagram",
+		});
+		assert.deepEqual(attributesOf(served.querySelector("img")), {
+			alt: "",
+			width: "400",
+		});
+	});
+
+	it("keeps a data table in an email a table", () => {
+		const served = servedRoot(
+			prepareAt({
+				url: EMAIL_ISSUE_URL,
+				content:
+					"<table><tbody><tr><th>Plan</th><th>Price</th></tr><tr><td>Basic</td><td>Free</td></tr></tbody></table>",
+			}).html,
+		);
+
+		assert.deepEqual(attributesOf(served.querySelector("table")), {
+			"data-reader-fits": "",
+		});
+	});
+
+	it("serves the same text with and without labels, and the browser reads that text from the labelled page", () => {
+		const content =
+			'<p>Opening words</p><a href="https://example.com/watch"><img alt="Poster" width="600"></a><img alt="A diagram"><p>Closing words</p>';
+
+		const email = prepareAt({ url: EMAIL_ISSUE_URL, content });
+		const web = prepareAt({ url: TEST_READER_URL, content });
+
+		assert.equal(email.text, web.text);
+		assert.equal(browserTextOf(email.html), email.text);
+		assert.equal(email.text, "Opening words\nClosing words");
+	});
+
+	it("serves a doubly encoded javascript: link in an email as the inert span the sanitiser leaves", () => {
+		const content = '<a href="&amp;#106;avascript:alert(1)"><img alt="" width="600"></a>';
+
+		assert.equal(prepareAt({ url: EMAIL_ISSUE_URL, content }).html, '<span><img alt="" width="600" /></span>');
+	});
+
+	it("keeps an escaped ampersand in a labelled link's href", () => {
+		const content = '<a href="/x?a=1&amp;b=2"><img alt="" width="600"></a>';
+
+		assert.equal(
+			prepareAt({ url: EMAIL_ISSUE_URL, content }).html,
+			'<a aria-label="Image not saved" data-reader-image-unsaved="" href="/x?a=1&amp;b=2"><img alt="" width="600"></a>',
+		);
+	});
+
+	it("does not share a cached result between an email issue and a web article with the same content", () => {
+		const content =
+			'<table><tbody><tr><td><a href="https://example.com/figure"><img alt="" width="500"></a></td></tr></tbody></table>';
+		const flowedAndLabelled =
+			'<table data-reader-flow=""><tbody><tr><td><a aria-label="Image not saved" data-reader-image-unsaved="" href="https://example.com/figure"><img alt="" width="500"></a></td></tr></tbody></table>';
+		const flowed =
+			'<table data-reader-flow><tbody><tr><td><a href="https://example.com/figure"><img alt="" width="500" /></a></td></tr></tbody></table>';
+
+		assert.equal(prepareAt({ url: EMAIL_ISSUE_URL, content }).html, flowedAndLabelled);
+		assert.equal(prepareAt({ url: TEST_READER_URL, content }).html, flowed);
+		assert.equal(prepareAt({ url: EMAIL_ISSUE_URL, content }).html, flowedAndLabelled);
+	});
+});
+
+describe("prepareReaderContent web articles", () => {
+	it("leaves a srcset-only image, an alt-only image and a layout-shaped table as the article reader serves them", () => {
+		const content =
+			'<p><img srcset="https://example.com/a.png 1x" alt=""></p><p><a href="https://example.com/x"><img alt="A synthetic photo"></a></p>' +
+			"<table><tbody><tr><td>Left words</td><td></td></tr><tr><td>More words</td><td>Right words</td></tr></tbody></table>";
+
+		assert.equal(
+			prepareAt({ url: TEST_READER_URL, content }).html,
+			'<p><img srcset="https://example.com/a.png 1x" alt="" /></p><p><a href="https://example.com/x"><img alt="A synthetic photo" /></a></p>' +
+				"<table data-reader-fits><tbody><tr><td>Left words</td><td></td></tr><tr><td>More words</td><td>Right words</td></tr></tbody></table>",
+		);
+	});
 });

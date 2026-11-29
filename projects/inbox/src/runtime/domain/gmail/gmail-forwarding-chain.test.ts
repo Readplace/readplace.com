@@ -104,7 +104,7 @@ function makeInbox() {
 		findByAddress: addresses.findByAddress,
 		putEmail: emails.putEmail,
 		parseEmail,
-		downloadEmailImages: async () => [],
+		downloadEmailImages: async () => ({ images: [], imagesOverCap: 0 }),
 		resolveIdentity: initResolveEmailIdentity({
 			identities: initInMemoryEmailIdentity(),
 			findReceivedByMessageId: emails.findReceivedByMessageId,
@@ -112,6 +112,7 @@ function makeInbox() {
 			now,
 		}),
 		ingest: initIngestParsedEmail({
+			reportImageOverflow: async () => {},
 			storeBody: async () => "content/email/content.html",
 			putEmail: emails.putEmail,
 			getEmail: emails.getEmail,

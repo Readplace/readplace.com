@@ -157,7 +157,7 @@ function makeHarness(opts?: {
 		parseEmail: opts?.parseEmail ?? (async () => parsedOk()),
 		downloadEmailImages: async ({ html }) => {
 			imageDownloadCalls.push({ html });
-			return [];
+			return { images: [], imagesOverCap: 0 };
 		},
 		resolveIdentity: initResolveEmailIdentity({
 			identities,
@@ -166,6 +166,7 @@ function makeHarness(opts?: {
 			now: () => new Date(RECEIVED_AT),
 		}),
 		ingest: initIngestParsedEmail({
+			reportImageOverflow: async () => {},
 			storeBody: opts?.storeBody ?? (async () => "content/email/content.html"),
 			putEmail: emailStore.putEmail,
 			getEmail: emailStore.getEmail,

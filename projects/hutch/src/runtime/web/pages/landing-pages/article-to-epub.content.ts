@@ -62,7 +62,7 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 		"The EPUB opens with the article's title, the site it came from and its excerpt. If the AI TL;DR has been written by the time you press the button, it follows as its own section, ahead of the body.",
 		`Images are written into the file rather than linked, so they show on a device with no network. They share a size budget, and an image past it is left out, which keeps the file small enough to email. <a href="${bodyLink("article-to-epub", "/blog/read-your-saved-articles-on-a-kindle-or-kobo", "post-kindle-or-kobo")}">How the file is built</a>.`,
 		`A PDF link works too. Readplace reads the PDF into text first, so the EPUB reflows on a small screen. <a href="${bodyLink("article-to-epub", "/pdf-reflow", "pdf-reflow")}">Reading a PDF on a phone</a> has its own page.`,
-		`An EPUB can also go the other way. <a href="${bodyLink("article-to-epub", "/upload", "upload")}">Upload a DRM-free EPUB</a>, up to 200 MB, and it opens in the same reader, with its chapters in the table of contents. Uploading needs an account; the download doesn't.`,
+		`An EPUB can also go the other way. <a href="${bodyLink("article-to-epub", "/upload", "upload")}">Upload a DRM-free EPUB</a>, up to 200 MB, and it opens in the same reader, with its chapters in the table of contents. Uploading needs an account; the download doesn't. <a href="${bodyLink("article-to-epub", "/blog/turn-a-web-page-into-an-epub", "post-web-page-to-epub")}">Six ways to turn a web page into an EPUB</a> compares this download with browser extensions, a command-line tool and Calibre.`,
 	],
 	comparisons: [],
 	limitsTitle: "What this does not do",

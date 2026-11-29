@@ -8,6 +8,7 @@ const anyHost = (_hostname: string) => true;
 const PERSONAL_LINK_PARAM_RULES: readonly PersonalLinkParamRule[] = [
 	{ appliesTo: anyHost, params: ["_hsenc", "_hsmi"] },
 	{ appliesTo: anyHost, params: ["mc_cid", "mc_eid"] },
+	{ appliesTo: anyHost, params: ["_bhlid"] },
 	{ appliesTo: (hostname) => hostname === "quora.com" || hostname.endsWith(".quora.com"), params: ["qv_src"] },
 	{ appliesTo: (hostname) => hostname === "www.ai-supremacy.com", params: ["token"] },
 ];

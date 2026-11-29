@@ -300,6 +300,7 @@ export function ViewPage(input: ViewPageInput): PageBody {
 		articleId: undefined,
 		saved: undefined,
 		publishedOn: input.metadata.publishedOn,
+		factsDisclosureFor: undefined,
 		content: input.content,
 		crawl: input.crawl,
 		readerPollUrl: input.readerPollUrl,

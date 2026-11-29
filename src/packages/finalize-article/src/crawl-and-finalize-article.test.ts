@@ -191,6 +191,28 @@ describe("initCrawlAndFinalizeArticle", () => {
 		});
 	});
 
+	it("carries the deferred PDF bytes through the unsupported status for the comprehensive crawl to reuse", async () => {
+		const deferredPdf = { buffer: Buffer.from("%PDF-1.7\n"), httpStatus: 200, etag: '"report-v1"' };
+		const crawlAndFinalize = initCrawlAndFinalizeArticle({
+			crawlArticle: async () => ({
+				status: "unsupported",
+				reason: "unsupported content type: application/pdf",
+				finalUrl: "https://dest.example/report.pdf",
+				deferredPdf,
+			}),
+			finalizeArticle: okFinalize,
+		});
+
+		const result = await crawlAndFinalize({ url: URL_UNDER_TEST });
+
+		expect(result).toEqual({
+			status: "unsupported",
+			reason: "unsupported content type: application/pdf",
+			finalUrl: "https://dest.example/report.pdf",
+			deferredPdf,
+		});
+	});
+
 	it("carries a structured content-too-large reason through the unsupported status", async () => {
 		const crawlAndFinalize = initCrawlAndFinalizeArticle({
 			crawlArticle: async () => ({

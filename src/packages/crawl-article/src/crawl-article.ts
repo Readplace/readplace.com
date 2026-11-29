@@ -10,12 +10,14 @@ import type {
 	ComprehensiveCrawlProgress,
 	CrawlArticle,
 	CrawlArticleResult,
+	PrefetchedPdf,
 } from "./crawl-article.types";
 import { deadlineReason } from "./crawl-budget";
 import { type CrawlFetch, PROXIED_CRAWL_HEADERS_MILLISECONDS } from "./crawl-fetch";
 import { isBufferedFastlyClientChallenge } from "./fastly-client-challenge";
 import { decideFetchFailure, type FetchRetryDecision } from "./fetch-retry-decision";
 import { extractThumbnailCandidates, initFetchThumbnailImage, type LogThumbnailNotDelivered } from "./extract-thumbnail";
+import { withResolvedUrl } from "./follow-redirects";
 import { headerOrUndefined } from "./header-utils";
 import { MAX_HTML_BYTES } from "./html-body-limit";
 import { initLogFetchFailure } from "./log-fetch-failure";
@@ -541,7 +543,9 @@ export function initCrawlArticle(deps: {
 				currentUrl = claimed.url;
 				continue;
 			}
-			const fetched = await conditionalGet({ ...params, url: currentUrl });
+			const fetched = params.prefetchedPdf
+				? prefetchedPdfOutcome({ prefetchedPdf: params.prefetchedPdf, currentUrl })
+				: await conditionalGet({ ...params, url: currentUrl });
 			if (fetched.status !== "ok") return recoverRefusedTerminal({ fetched, redirectingSite, logInfo });
 			/* c8 ignore next -- V8 block-coverage phantom: the early-return continuation gets a spurious zero-count sub-range even though the ok and non-ok statuses both have tests; restructuring only relocates it. See bcoe/c8#319 and https://v8.dev/blog/javascript-code-coverage */
 			const terminalClaim = await claimRedirectTerminal({ requestedUrl: currentUrl, response: fetched.response });
@@ -622,6 +626,21 @@ export function initCrawlArticle(deps: {
 	}
 }
 
+function prefetchedPdfOutcome(input: {
+	prefetchedPdf: PrefetchedPdf;
+	currentUrl: string;
+}): Extract<FetchOutcome, { status: "ok" }> {
+	const { prefetchedPdf } = input;
+	const headers = new Headers({ "content-type": "application/pdf" });
+	if (prefetchedPdf.etag !== undefined) headers.set("etag", prefetchedPdf.etag);
+	if (prefetchedPdf.lastModified !== undefined) headers.set("last-modified", prefetchedPdf.lastModified);
+	const response = withResolvedUrl(
+		new Response(null, { status: prefetchedPdf.httpStatus, headers }),
+		prefetchedPdf.finalUrl ?? input.currentUrl,
+	);
+	return { status: "ok", response, buffer: prefetchedPdf.buffer };
+}
+
 /**
  * Content-type dispatch for a successfully fetched body. Kept as one exhaustive
  * switch so adding a `MEDIA_TYPE_MATCHERS` member fails to compile until handled
@@ -662,7 +681,17 @@ async function dispatchSupportedMedia(input: {
 			if (!input.extractPdf) {
 				const suffix = redirectSuffix({ requestedUrl: url, responseUrl: terminalUrl(response) });
 				logInfo(`[CrawlArticle] PDF deferred to comprehensive crawl (no extractPdf in this runtime) for ${url}${suffix}`);
-				return { status: "unsupported", reason: `unsupported content type: ${contentType}` };
+				if (!response.ok) return { status: "unsupported", reason: `unsupported content type: ${contentType}` };
+				return {
+					status: "unsupported",
+					reason: `unsupported content type: ${contentType}`,
+					deferredPdf: {
+						buffer,
+						httpStatus: response.status,
+						etag: headerOrUndefined(response.headers, "etag"),
+						lastModified: headerOrUndefined(response.headers, "last-modified"),
+					},
+				};
 			}
 			if (!input.chargeOcrPages) {
 				const suffix = redirectSuffix({ requestedUrl: url, responseUrl: terminalUrl(response) });

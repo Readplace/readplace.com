@@ -27,6 +27,9 @@ const GENERATED_SUMMARY = {
 	excerpt: "A seeded summary for the reader header baseline.",
 };
 const SAVED_PIN = { selector: "[data-test-reader-saved]", text: "6h ago" };
+const PHONE_MAX_WIDTH = 600;
+const FACTS_DISCLOSURE = "#article-header [data-test-reader-facts-disclosure]";
+const FACTS_TOGGLE = "#article-header [data-test-reader-facts-toggle]";
 
 const CreatedUser = z.union([
 	z.object({ ok: z.literal(true), userId: z.string() }),
@@ -52,10 +55,7 @@ async function loginAs(page: Page, email: string): Promise<void> {
 	await page.waitForSelector("body.page-readlist");
 }
 
-async function openOwnerReader(
-	page: Page,
-	params: { stamp: string; provenance: object },
-): Promise<void> {
+async function openOwnerReader(page: Page, params: { stamp: string; provenance: object }): Promise<void> {
 	const email = `provenance-owner-${params.stamp}@example.com`;
 	const ownerUserId = await createOwner(page, email);
 	const response = await page.request.post(`${BASE_URL}/e2e/seed-crawled-article`, {
@@ -72,11 +72,13 @@ async function openOwnerReader(
 	assert.equal(response.status(), 201, "seed endpoint must create the crawled article");
 	const { articleId } = SeededArticle.parse(await response.json());
 	await loginAs(page, email);
-	await page.goto(`${BASE_URL}/queue/${articleId}/view`, { waitUntil: "domcontentloaded" });
+	await page.goto(`${BASE_URL}/queue/${articleId}/view`, {
+		waitUntil: "domcontentloaded",
+	});
 }
 
-async function openPublicView(page: Page, stamp: string): Promise<void> {
-	const slug = `reader-header-public-${stamp}`;
+async function openPublicView(page: Page, params: { stamp: string; publishedOn?: string }): Promise<void> {
+	const slug = `reader-header-public-${params.stamp}`;
 	const response = await page.request.post(`${BASE_URL}/e2e/seed-crawled-article`, {
 		data: {
 			url: `https://example.com/${slug}`,
@@ -84,15 +86,28 @@ async function openPublicView(page: Page, stamp: string): Promise<void> {
 			content: SEEDED_BODY,
 			contentFetchedAt: CONTENT_FETCHED_AT,
 			generatedSummary: GENERATED_SUMMARY,
+			publishedOn: params.publishedOn,
 		},
 	});
 	assert.equal(response.status(), 201, "seed endpoint must create the crawled article");
-	await page.goto(`${BASE_URL}/view/example.com/${slug}`, { waitUntil: "domcontentloaded" });
+	await page.goto(`${BASE_URL}/view/example.com/${slug}`, {
+		waitUntil: "domcontentloaded",
+	});
+}
+
+async function openFacts(page: Page): Promise<void> {
+	await page.locator(FACTS_TOGGLE).click();
+	await expect(page.locator(FACTS_DISCLOSURE)).toHaveAttribute("open", "");
 }
 
 async function headerSettled(page: Page): Promise<void> {
-	await page.waitForSelector("[data-test-reader-provenance]");
+	await page.waitForSelector("[data-test-reader-provenance]", {
+		state: "attached",
+	});
 	await waitForBrandFonts(page, ["Inter"]);
+	const viewport = page.viewportSize();
+	assert.ok(viewport, "the reader header checkpoints run with an explicit viewport");
+	if (viewport.width <= PHONE_MAX_WIDTH) await openFacts(page);
 }
 
 async function publicHeaderSettled(page: Page): Promise<void> {
@@ -127,6 +142,28 @@ async function factBoxes(page: Page): Promise<z.infer<typeof FactBox>[]> {
 		}),
 	);
 	return z.array(FactBox).parse(boxes);
+}
+
+async function shownFactKeys(page: Page): Promise<string[]> {
+	return (await factBoxes(page)).filter((fact) => fact.width > 0).map((fact) => fact.key);
+}
+
+async function toggleTargetIsTall(page: Page): Promise<void> {
+	const target = await page.locator(FACTS_TOGGLE).evaluate((toggle) => {
+		const box = toggle.getBoundingClientRect();
+		const slop = window.getComputedStyle(toggle, "::before");
+		return {
+			height: box.height - Number.parseFloat(slop.top) - Number.parseFloat(slop.bottom),
+			reachLeft: -Number.parseFloat(slop.left),
+			reachRight: -Number.parseFloat(slop.right),
+		};
+	});
+	assert.ok(Math.abs(target.height - 44) <= 0.5, `the Details target must be 44px tall, measured ${target.height}`);
+	assert.deepEqual(
+		{ left: target.reachLeft, right: target.reachRight },
+		{ left: 6, right: 6 },
+		"the Details target must reach 6px past each end of its label",
+	);
 }
 
 function factNamed(facts: z.infer<typeof FactBox>[], key: string): z.infer<typeof FactBox> {
@@ -191,6 +228,7 @@ function publicFacts(viewportWidth: number) {
 			facts.map((fact) => fact.key),
 			["site", "read-time", "original"],
 		);
+		await expect(page.locator(FACTS_DISCLOSURE)).toHaveCount(0);
 		const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
 		assert.ok(
 			scrollWidth <= viewportWidth,
@@ -272,7 +310,7 @@ test.describe("Reader save-provenance tag", () => {
 
 	test("the public view names only the article's own facts", async ({ page }) => {
 		await page.emulateMedia({ colorScheme: "light" });
-		await openPublicView(page, `light-${Date.now()}`);
+		await openPublicView(page, { stamp: `light-${Date.now()}` });
 		await captureCheckpoint(page, PUBLIC_LIGHT);
 	});
 });
@@ -291,8 +329,43 @@ test.describe("Reader save-provenance tag on a narrow viewport", () => {
 
 	test("the public view's header fits a phone", async ({ page }) => {
 		await page.emulateMedia({ colorScheme: "light" });
-		await openPublicView(page, `phone-${Date.now()}`);
+		await openPublicView(page, { stamp: `phone-${Date.now()}` });
 		await captureCheckpoint(page, PUBLIC_PHONE);
+	});
+
+	test("the owner's header folds the secondary facts behind Details", async ({ page }) => {
+		await page.emulateMedia({ colorScheme: "light" });
+		await openOwnerReader(page, {
+			stamp: `facts-closed-${Date.now()}`,
+			provenance: { kind: "email", senderEmail: NEWSLETTER_SENDER },
+		});
+		await page.waitForSelector(FACTS_TOGGLE);
+		await waitForBrandFonts(page, ["Inter"]);
+		await expect(page.locator(FACTS_DISCLOSURE)).not.toHaveAttribute("open", "");
+		assert.deepEqual(await shownFactKeys(page), ["site", "read-time"]);
+		await toggleTargetIsTall(page);
+
+		await openFacts(page);
+		assert.deepEqual(await shownFactKeys(page), ["site", "saved", "read-time", "provenance", "original"]);
+		const original = factNamed(await factBoxes(page), "original");
+		assert.ok(
+			Math.abs(original.height - 44) <= 0.5,
+			`the original fact must be 44px tall, measured ${original.height}`,
+		);
+		await phoneHeaderInsideTheViewport(page);
+	});
+
+	test("the public view keeps a publish date inline with no Details toggle", async ({ page }) => {
+		await page.emulateMedia({ colorScheme: "light" });
+		await openPublicView(page, {
+			stamp: `phone-published-${Date.now()}`,
+			publishedOn: "2025-10-08",
+		});
+		await publicHeaderSettled(page);
+		await expect(page.locator(FACTS_DISCLOSURE)).toHaveCount(0);
+		assert.deepEqual(await shownFactKeys(page), ["site", "published", "read-time", "original"]);
+		const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+		assert.ok(scrollWidth <= 375, `the page must not scroll sideways at 375px, measured ${scrollWidth}`);
 	});
 });
 
