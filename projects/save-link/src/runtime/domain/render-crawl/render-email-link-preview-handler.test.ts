@@ -450,6 +450,7 @@ describe("initRenderEmailLinkPreviewHandler", () => {
 				updateFetchTimestamp: jest.fn().mockResolvedValue(undefined),
 				transitionAndPersist: jest.fn().mockResolvedValue(undefined),
 				markCrawlStage: jest.fn().mockResolvedValue(undefined),
+				stagePdf: jest.fn().mockRejectedValue(new Error("this test stages no PDF")),
 				consumeRenderCrawlBudget: deps.consumeRenderCrawlBudget,
 				claimMeteredLeg: deps.ledger.claimMeteredLeg,
 				settleMeteredLeg: deps.ledger.settleMeteredLeg,
