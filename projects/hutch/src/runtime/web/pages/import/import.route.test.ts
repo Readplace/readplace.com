@@ -184,7 +184,7 @@ describe("Import routes", () => {
 			const form = doc.querySelector<HTMLFormElement>('[data-test-form="upload-file"]');
 			assert(form, "upload form must be rendered");
 			expect(form.getAttribute("data-upload-state")).toBe("idle");
-			expect(form.hasAttribute("hx-post")).toBe(false);
+			expect(form.getAttribute("hx-post")).toBe(form.getAttribute("action"));
 			expect(form.getAttribute("enctype")).toBe("multipart/form-data");
 			const idle = form.querySelector(".upload-dropzone__idle");
 			const uploading = form.querySelector("[data-upload-dropzone-uploading]");
@@ -445,6 +445,51 @@ describe("Import routes", () => {
 
 			expect(response.status).toBe(303);
 			assert(response.headers.location.startsWith("/import/"), "expected redirect to /import/:id");
+		});
+	});
+
+	describe("POST /import from the dropzone's htmx request", () => {
+		const HTMX = { "HX-Request": "true" } as const;
+
+		function refusalOf(html: string): string | null | undefined {
+			return new JSDOM(html).window.document.querySelector("[data-upload-dropzone-refusal]")?.textContent;
+		}
+
+		it("sends the reader to the review page with a full-page htmx redirect", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			const { body, contentType } = multipartBody("pocket.html", Buffer.from("https://example.com/post-1"));
+
+			const response = await agent.post("/import").set(HTMX).set("Content-Type", contentType).send(body);
+
+			expect(response.status).toBe(200);
+			const review = response.headers["hx-redirect"];
+			assert(typeof review === "string" && review.startsWith("/import/"), "expected an HX-Redirect to /import/:id");
+			expect((await agent.get(review)).status).toBe(200);
+		});
+
+		it.each([
+			{ code: "import_no_urls", file: () => multipartBody("empty.txt", Buffer.from("just some prose")), message: "We couldn't find any links in that file." },
+			{ code: "import_is_book", file: () => multipartBody("dune.epub", epubFile()), message: "That file is an EPUB book, not a list of links. Upload it from the book upload page." },
+		])("answers $code with a 422 refusal fragment", async ({ file, message }) => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const { body, contentType } = file();
+
+			const response = await request(harness.server).post("/import").set(HTMX).set("Content-Type", contentType).send(body);
+
+			expect(response.status).toBe(422);
+			expect(response.headers["content-type"]).toContain("text/html");
+			expect(refusalOf(response.text)).toBe(message);
+		});
+
+		it("answers an upload over the size cap with a 422 refusal telling the reader to split the export", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const { body, contentType } = multipartBody("big.bin", Buffer.alloc(6 * 1024 * 1024, 0x41));
+
+			const response = await request(harness.server).post("/import").set(HTMX).set("Content-Type", contentType).send(body);
+
+			expect(response.status).toBe(422);
+			expect(refusalOf(response.text)).toContain("split the export into smaller files");
 		});
 	});
 

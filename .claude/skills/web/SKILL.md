@@ -137,6 +137,7 @@ When staged changes include `.css`, `.html`, or `.client.ts` files:
 - [ ] CSS selectors do NOT use `data-test-*` attributes
 - [ ] CSS class names are semantic and use BEM prefixes
 - [ ] Client JS does NOT use `data-test-*` attributes
+- [ ] Client JS never asks this server for Siren or JSON — see [Browser code is an HTML client, never a Siren client](references/server-side-rendering.md#browser-code-is-an-html-client-never-a-siren-client)
 - [ ] Field names are discovered from DOM, not hardcoded
 - [ ] Every same-origin CTA carries `utm_source`/`utm_content` (hidden inputs for a GET form, action query for POST)
 - [ ] URL/query string represents page state

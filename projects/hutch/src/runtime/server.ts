@@ -282,6 +282,7 @@ import { READLIST_PATH } from "./web/pages/readlist/readlist.url";
 import { initImportSessionRoutes } from "./web/pages/import/import.page";
 import { initUploadRouter, UPLOAD_PROTOCOL_HTML } from "./web/pages/upload/upload.page";
 import { UPLOAD_PROTOCOL_SIREN } from "./web/pages/upload/upload.outcome.siren";
+import { UPLOAD_PROTOCOL_HTMX } from "./web/pages/upload/upload.outcome.htmx";
 import { initCommitReceivedUpload } from "./web/pages/upload/commit-received-upload";
 import { initChargeBeforeSettle } from "./web/pages/upload/charge-before-settle";
 import { initMeterBookUploads } from "./web/pages/upload/meter-book-uploads";
@@ -1739,7 +1740,11 @@ export function createApp(dependencies: AppDependencies): Express {
 			GUEST_UPLOAD_KINDS: deps.guestUploadKinds,
 					METERED_ONLY_UPLOAD_KINDS,
 			transcriptAllowanceSeconds: deps.transcriptAllowanceSeconds,
-			pickUploadProtocol: (req) => (wantsSiren(req) ? UPLOAD_PROTOCOL_SIREN : UPLOAD_PROTOCOL_HTML),
+			pickUploadProtocol: (req) => {
+				if (wantsSiren(req)) return UPLOAD_PROTOCOL_SIREN;
+				if (req.get("HX-Request") === "true") return UPLOAD_PROTOCOL_HTMX;
+				return UPLOAD_PROTOCOL_HTML;
+			},
 			logger: deps.uploadLogger,
 			buildBannerState,
 			appOrigin,

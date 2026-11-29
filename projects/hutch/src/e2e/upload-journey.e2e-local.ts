@@ -225,6 +225,35 @@ test("a guest uploads an EPUB, signs up from the review and saves it to the libr
 	);
 });
 
+test("a signed-in reader sends a book from the + Article dialog and lands on the All readlist without a Siren request", async ({
+	page,
+}, testInfo) => {
+	const email = `upload-journey-dialog-${testInfo.workerIndex}-${Date.now()}@example.com`;
+	await createOwner(page, email);
+	await loginAs(page, email);
+	const sirenRequests: string[] = [];
+	const refusals: string[] = [];
+	page.on("request", (request) => {
+		if (request.headers().accept?.includes("application/vnd.siren+json")) sirenRequests.push(request.url());
+	});
+	page.on("response", (response) => {
+		if (response.status() === 401) refusals.push(response.url());
+	});
+
+	await page.click('[data-test-action="add-link"]', { timeout: 15000 });
+	await page.waitForSelector("#add-link:popover-open");
+	await page.locator("#add-article-upload-form [data-test-import-file-input]").setInputFiles(EPUB_FILE);
+	const landed = page.waitForEvent("load", { timeout: 30000 });
+	await page.locator('#add-link [data-test-action="add-article-upload-send"]').click();
+	await landed;
+
+	await page.waitForSelector("body.page-readlist");
+	expect(new URL(page.url()).search).toBe("?queue=default");
+	await expect(page.locator("[data-test-article]")).toHaveCount(1);
+	expect(sirenRequests).toEqual([]);
+	expect(refusals).toEqual([]);
+});
+
 test("a seeded private book withholds sharing and offers its EPUB download", async ({
 	page,
 }) => {
