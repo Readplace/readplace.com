@@ -1024,3 +1024,24 @@ describe("EXCLUDE_PATTERNS — subscription publishers (issue #1497)", () => {
 		});
 	}
 });
+
+describe("EXCLUDE_PATTERNS — Amazon Music (issue #1548)", () => {
+	const cases: ReadonlyArray<{ url: string; excluded: boolean; label: string }> = [
+		{ url: "https://music.amazon.co.uk/albums/B0EXAMPLE1?trackAsin=B0EXAMPLE2", excluded: true, label: "album link on the UK store" },
+		{ url: "https://music.amazon.com/podcasts/0000-1111/episodes/2222", excluded: true, label: "podcast episode on the US store" },
+		{ url: "https://music.amazon.com.au/playlists/B0EXAMPLE3", excluded: true, label: "playlist on the Australian store" },
+		{ url: "https://music.amazon.co.jp/artists/B0EXAMPLE4", excluded: true, label: "artist on the Japanese store" },
+		{ url: "http://music.amazon.de", excluded: true, label: "bare host over http" },
+		{ url: "music.amazon.co.uk/albums/B0EXAMPLE1", excluded: true, label: "schemeless legacy row" },
+		{ url: "https://www.amazon.co.uk/dp/1492043451", excluded: false, label: "a product page on the same store" },
+		{ url: "https://amazon.com/music/unlimited", excluded: false, label: "a music path on the store host" },
+		{ url: "https://music.amazon.co.uk.evil.test/albums/B0EXAMPLE1", excluded: false, label: "suffix trick" },
+		{ url: "https://notmusic.amazon.com/albums/B0EXAMPLE1", excluded: false, label: "prefixed similar host" },
+		{ url: "https://blog.test/?ref=https://music.amazon.com/albums/B0EXAMPLE1", excluded: false, label: "Amazon Music only linked in the query" },
+	];
+	for (const { url, excluded, label } of cases) {
+		it(`${excluded ? "excludes" : "keeps"}: ${label} — ${url}`, () => {
+			assert.equal(isExcluded(url, EXCLUDE_PATTERNS), excluded);
+		});
+	}
+});
