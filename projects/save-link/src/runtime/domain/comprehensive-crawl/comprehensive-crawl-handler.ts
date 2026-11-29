@@ -11,7 +11,7 @@ import { initCrawlArchiveCapture } from "../save-link/crawl-archive-capture";
 import type { CandidateReference } from "../select-content/list-available-tier-sources";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import type { Logger } from "@packages/logger";
-import type { ChargeOcrPages, CrawlArticle } from "@packages/crawl-article";
+import type { ChargeOcrPages, CrawlArticle, PrefetchedPdf } from "@packages/crawl-article";
 import type { MarkOcrPagesHeld } from "@packages/provider-contracts";
 import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
 import type { TransitionAndPersist } from "@packages/domain/article-aggregate";
@@ -36,6 +36,7 @@ import type { ReadTierSnapshot } from "../crawl-article-state/read-tier-snapshot
 import { type CrawlTermination, initCommitDeferredCrawl } from "../crawl-article-state/commit-deferred-crawl";
 import type { FinalizeArticle } from "@packages/finalize-article";
 import type { AdoptCanonicalIdentity } from "../save-link/adopt-canonical-identity";
+import type { DownloadStagedPdf } from "../pdf-page-ocr/pdf-page-ocr-handler.types";
 
 type CrawlArticleWithPermit = (
 	params: Parameters<CrawlArticle>[0] & { permit: PaidLegPermit },
@@ -57,6 +58,7 @@ export function initComprehensiveCrawlHandler(deps: {
 	prepareArticleIdentity: PrepareArticleIdentity;
 	verifyWrapperSource: VerifyWrapperSource;
 	crawlArticleWithPermit: CrawlArticleWithPermit;
+	downloadStagedPdf: DownloadStagedPdf;
 	chargeOcrPagesFor: (params: { userId: UserId; claimId: string }) => ChargeOcrPages;
 	markOcrPagesHeld: MarkOcrPagesHeld;
 	runMeteredLeg: RunMeteredLeg;
@@ -97,6 +99,7 @@ export function initComprehensiveCrawlHandler(deps: {
 		logParseError,
 		logCrawlOutcome,
 		readTierSnapshot,
+		downloadStagedPdf,
 		progressIntervalMs = 1500,
 	} = deps;
 
@@ -245,6 +248,16 @@ export function initComprehensiveCrawlHandler(deps: {
 		}
 	};
 
+	const downloadPrefetchedPdf = async (
+		stagedPdf: NonNullable<z.infer<typeof ComprehensiveCrawlCommand.detailSchema>["stagedPdf"]>,
+		url: string,
+	): Promise<PrefetchedPdf> => {
+		const { key, ...received } = stagedPdf;
+		const buffer = await downloadStagedPdf({ key });
+		logger.info(`${logPrefix} reusing the PDF the render tier fetched`, { url, key, bytes: buffer.byteLength });
+		return { buffer, ...received };
+	};
+
 	return initSqsRecordHandler({
 		definition: ComprehensiveCrawlCommand,
 		logger,
@@ -321,10 +334,12 @@ export function initComprehensiveCrawlHandler(deps: {
 						now: () => Date.now(),
 						logger,
 					});
+					const prefetchedPdf = detail.stagedPdf === undefined ? undefined : await downloadPrefetchedPdf(detail.stagedPdf, url);
 					const crawlResult = await crawlArticleWithPermit({
 						permit,
 						url: identity.originalUrl,
 						previousBodyHash,
+						...(prefetchedPdf !== undefined ? { prefetchedPdf } : {}),
 						chargeOcrPages: userId !== undefined
 							? chargeOcrPagesFor({ userId, claimId: record.messageId })
 							: trigger === "recrawl" ? chargeNoAccountForAnOperatorRecrawl : undefined,

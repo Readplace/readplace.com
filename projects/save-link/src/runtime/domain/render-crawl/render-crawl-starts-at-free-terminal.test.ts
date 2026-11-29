@@ -125,6 +125,9 @@ describe("a tracker link whose publisher blocked the free crawl", () => {
 			updateFetchTimestamp: async () => {},
 			transitionAndPersist: async () => {},
 			markCrawlStage: async () => {},
+			stagePdf: async () => {
+				throw new Error("this test stages no PDF");
+			},
 			consumeRenderCrawlBudget: async () => ({ allowed: true, consumed: true }),
 			...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => new Date("2026-11-03T00:00:00.000Z") }),
 			adoptCanonicalIdentity: async () => {},

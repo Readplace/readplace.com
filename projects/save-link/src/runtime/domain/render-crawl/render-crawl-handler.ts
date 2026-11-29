@@ -4,7 +4,7 @@ import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import type { PrepareArticleIdentity, VerifyWrapperSource } from "@packages/save-article";
 import { initCrawlAndFinalizeArticle, type FinalizeArticle } from "@packages/finalize-article";
 import type { Logger } from "@packages/logger";
-import { type CrawlArticle, type CrawlUnsupportedReason, MAX_HTML_BYTES, parseRedditPostUrl } from "@packages/crawl-article";
+import { type CrawlArticle, type CrawlUnsupportedReason, type DeferredPdf, MAX_HTML_BYTES, parseRedditPostUrl } from "@packages/crawl-article";
 import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
 import {
 	type TransitionAndPersist,
@@ -31,6 +31,7 @@ import { deferJavascriptShells } from "../save-link/javascript-shell";
 import { terminalUnsupportedReason } from "../save-link/terminal-unsupported-reason";
 import type { MarkCrawlStage } from "../../domain/crawl-article-state/crawl-stage.types";
 import type { ConsumePaidCrawlBudget } from "../comprehensive-crawl/paid-crawl-budget.types";
+import type { StagePdfToS3 } from "../article-parser/pdf-page-ocr-invoker.types";
 import type { PutTierSource } from "@packages/tier-source";
 import type { UpdateFetchTimestamp } from "../save-link/update-fetch-timestamp-handler";
 import type { ReadTierSnapshot } from "../crawl-article-state/read-tier-snapshot";
@@ -82,6 +83,7 @@ export function initRenderCrawlHandler(deps: {
 	updateFetchTimestamp: UpdateFetchTimestamp;
 	transitionAndPersist: TransitionAndPersist;
 	markCrawlStage: MarkCrawlStage;
+	stagePdf: StagePdfToS3;
 	consumeRenderCrawlBudget: ConsumePaidCrawlBudget;
 	claimMeteredLeg: ClaimMeteredLeg;
 	settleMeteredLeg: SettleMeteredLeg;
@@ -150,11 +152,28 @@ export function initRenderCrawlHandler(deps: {
 		});
 	};
 
-	const settleProxiedUnsupported = async (reason: CrawlUnsupportedReason | undefined, ctx: DeferredCrawlContext): Promise<ProxiedFetchAttempt> => {
+	const stageDeferredPdf = async (deferred: { pdf: DeferredPdf | undefined; finalUrl: string | undefined }) => {
+		if (deferred.pdf === undefined) return undefined;
+		const { key } = await deps.stagePdf(deferred.pdf.buffer);
+		return {
+			key,
+			httpStatus: deferred.pdf.httpStatus,
+			finalUrl: deferred.finalUrl,
+			etag: deferred.pdf.etag,
+			lastModified: deferred.pdf.lastModified,
+		};
+	};
+
+	const settleProxiedUnsupported = async (
+		unsupported: { reason: CrawlUnsupportedReason | undefined; deferredPdf: DeferredPdf | undefined; finalUrl: string | undefined },
+		ctx: DeferredCrawlContext,
+	): Promise<ProxiedFetchAttempt> => {
 		const { url } = ctx;
+		const { reason } = unsupported;
 		if (reason?.kind === "javascript-required") return { kind: "no-body", outcome: reason.kind };
 		const terminalReason = terminalUnsupportedReason(reason);
 		if (terminalReason === undefined) {
+			const stagedPdf = await stageDeferredPdf({ pdf: unsupported.deferredPdf, finalUrl: unsupported.finalUrl });
 			await deps.markCrawlStage({ url, stage: "comprehensive-fetching" });
 			await deps.publishEvent(ComprehensiveCrawlCommand, {
 				url,
@@ -163,8 +182,13 @@ export function initRenderCrawlHandler(deps: {
 				previousBodyHash: ctx.previousBodyHash,
 				saveAttemptId: ctx.saveAttemptId,
 				candidates: ctx.candidates,
+				...(stagedPdf !== undefined ? { stagedPdf } : {}),
 			});
-			logger.info(`${logPrefix} proxied fetch deferred to comprehensive crawl`, { url, unsupportedReason: reason?.kind });
+			logger.info(`${logPrefix} proxied fetch deferred to comprehensive crawl`, {
+				url,
+				unsupportedReason: reason?.kind,
+				stagedPdfKey: stagedPdf?.key,
+			});
 			return { kind: "settled" };
 		}
 		if (ctx.candidates !== undefined) {
@@ -194,7 +218,12 @@ export function initRenderCrawlHandler(deps: {
 			writeContext: { url, attemptId: ctx.saveAttemptId },
 			retainResponseBody: true,
 		});
-		if (result.status === "unsupported") return settleProxiedUnsupported(result.unsupportedReason, ctx);
+		if (result.status === "unsupported") {
+			return settleProxiedUnsupported(
+				{ reason: result.unsupportedReason, deferredPdf: result.deferredPdf, finalUrl: result.finalUrl ?? target.resumedAt },
+				ctx,
+			);
+		}
 		if (result.status !== "fetched") return { kind: "no-body", outcome: result.status };
 		const httpStatus = result.httpStatus ?? 0;
 		if (result.parseFailure !== undefined || httpStatus < 200 || httpStatus >= 300) return { kind: "no-body", outcome: "unreadable" };

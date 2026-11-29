@@ -67,6 +67,6 @@ it.each(["1", "true"])("preserves GitHub raw=%s PDF downloads through normal med
 		logThumbnailNotDelivered: () => {},
 	});
 
-	expect(await crawl({ chargeOcrPages: undefined, url })).toEqual({ status: "unsupported", reason: "unsupported content type: application/pdf" });
+	expect(await crawl({ chargeOcrPages: undefined, url })).toEqual({ status: "unsupported", reason: "unsupported content type: application/pdf", deferredPdf: expect.objectContaining({ httpStatus: 200 }) });
 	expect(requested).toEqual([url]);
 });

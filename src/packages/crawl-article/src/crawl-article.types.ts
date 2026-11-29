@@ -58,9 +58,19 @@ export type CrawlArticleResult =
 		}
 	| { status: "blocked"; httpStatus: number; finalUrl?: string }
 	| { status: "not-found"; httpStatus: 404 | 410; finalUrl?: string }
-	| { status: "unsupported"; reason: string; unsupportedReason?: CrawlUnsupportedReason; finalUrl?: string }
+	| {
+			status: "unsupported";
+			reason: string;
+			unsupportedReason?: CrawlUnsupportedReason;
+			finalUrl?: string;
+			deferredPdf?: DeferredPdf;
+		}
 	| { status: "over-ocr-quota"; pages: number; pagesLeft: number; retryAt: Date }
 	| { status: "pdf-awaiting-saver" };
+
+export type DeferredPdf = { buffer: Buffer; httpStatus: number; etag?: string; lastModified?: string };
+
+export type PrefetchedPdf = DeferredPdf & { finalUrl?: string };
 
 /**
  * Provider-shaped progress callback the orchestrator passes through to a PDF
@@ -99,4 +109,5 @@ export type CrawlArticle = (params: {
 	retainBlockedResponse?: boolean;
 	skipFetchPin?: boolean;
 	chargeOcrPages: ChargeOcrPages | undefined;
+	prefetchedPdf?: PrefetchedPdf;
 }) => Promise<CrawlArticleResult>;

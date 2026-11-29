@@ -71,6 +71,9 @@ async function comprehensiveCrawl(command: Awaited<ReturnType<typeof recrawlForw
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},
 		})(params),
+		downloadStagedPdf: async () => {
+			throw new Error("this recrawl stages no PDF");
+		},
 		chargeOcrPagesFor: (params) => {
 			charged.push(params);
 			return async () => ({ allowed: true });

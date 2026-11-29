@@ -29,6 +29,8 @@ export { isProvenTrackingImageUrl } from "./is-proven-tracking-image-url";
 export type {
 	CrawlArticle,
 	CrawlArticleResult,
+	DeferredPdf,
+	PrefetchedPdf,
 	ThumbnailCascade,
 	ThumbnailImage,
 } from "./crawl-article.types";

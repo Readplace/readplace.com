@@ -235,6 +235,14 @@ export type SimpleCrawlUnsupportedDetail = z.infer<
 	typeof SimpleCrawlUnsupportedEvent.detailSchema
 >;
 
+const StagedPdfReference = z.object({
+	key: z.string(),
+	httpStatus: z.number().int(),
+	finalUrl: z.string().optional(),
+	etag: z.string().optional(),
+	lastModified: z.string().optional(),
+});
+
 /** Async dispatch of the comprehensive crawl (PDF extraction) path.
  * Dispatched by the `simple-crawl-unsupported-policy` Lambda in reaction
  * to `SimpleCrawlUnsupportedEvent`. The dedicated comprehensive-crawl-command
@@ -247,7 +255,7 @@ export const ComprehensiveCrawlCommand = defineEvent({
 	name: "comprehensive-crawl-command",
 	source: "hutch.save-link",
 	detailType: "ComprehensiveCrawlCommand",
-	detailSchema: DeferredCrawlFields,
+	detailSchema: DeferredCrawlFields.extend({ stagedPdf: StagedPdfReference.optional() }),
 });
 
 export const RenderCrawlCommand = defineEvent({

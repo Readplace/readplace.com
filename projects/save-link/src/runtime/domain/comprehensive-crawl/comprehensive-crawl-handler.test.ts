@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { noopLogger } from "@packages/logger";
-import { initCrawlArticle, rejectDocumentLandingPage, type ChargeOcrPages, type CrawlArticle } from "@packages/crawl-article";
+import { initCrawlArticle, rejectDocumentLandingPage, type ChargeOcrPages, type CrawlArticle, type CrawlFetch, type ExtractPdf } from "@packages/crawl-article";
 import {
 	markCrawlAwaitingReader,
 	markCrawlBlocked,
@@ -39,6 +39,7 @@ function createSqsEvent(
 		userId?: string;
 		trigger?: CrawlTrigger;
 		previousBodyHash?: string;
+		stagedPdf?: { key: string; httpStatus: number; finalUrl?: string };
 	},
 	opts: { receiveCount?: number } = {},
 ): SQSEvent {
@@ -95,6 +96,7 @@ function createHandler({ crawlArticle = successfulComprehensiveCrawl, ...overrid
 		prepareArticleIdentity: async (url) => ({ status: "resolved", url, originalUrl: url }),
 		verifyWrapperSource: async ({ articleUrl, sourceUrl }) => ({ originalUrl: articleUrl, sourceUrl }),
 		crawlArticleWithPermit: ({ permit: _permit, ...params }) => crawlArticle(params),
+		downloadStagedPdf: jest.fn().mockRejectedValue(new Error("this test stages no PDF")),
 		chargeOcrPagesFor: () => async () => ({ allowed: true }),
 		markOcrPagesHeld: jest.fn().mockResolvedValue(undefined),
 		runMeteredLeg: initRunMeteredLegOver({ isMeteredLegsDeferred: () => false }),
@@ -1507,5 +1509,80 @@ describe("OCR page allowance", () => {
 		const response = await handler(createSqsEvent({ url, userId: "user-1" }), buildLambdaContext(), () => {});
 
 		expect(response).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+	});
+});
+
+describe("a comprehensive crawl handed the PDF the render tier fetched", () => {
+	const PDF_URL = "https://example.com/report.pdf";
+	const STAGED_KEY = "pdf-rasterise-staging/11-28/source.pdf";
+	const RENDERED_PDF = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(481_453 - 9, 0x20)]);
+	const stagedPdf = { key: STAGED_KEY, httpStatus: 200, finalUrl: PDF_URL };
+
+	it("extracts the 481,453-byte PDF from the 2026-11-28 run without fetching the article URL", async () => {
+		const downloadStagedPdf = jest.fn().mockResolvedValue(RENDERED_PDF);
+		const crawlFetch = jest.fn<ReturnType<CrawlFetch>, Parameters<CrawlFetch>>();
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({
+			kind: "fetched",
+			title: "Report",
+			html: "<html><body><p>Report body read by OCR.</p></body></html>",
+		}));
+		const crawlArticle = initCrawlArticle({
+			rejectDocumentLandingPage,
+			crawlFetch,
+			siteRules: [],
+			extractPdf,
+			logError: () => {},
+			logInfo: () => {},
+			logThumbnailNotDelivered: () => {},
+		});
+		const putTierSource: PutTierSource = jest.fn().mockResolvedValue(undefined);
+		const { publishEvent, published } = initRecordingPublishEvent();
+		const handler = createHandler({ crawlArticle, downloadStagedPdf, putTierSource, publishEvent });
+
+		const response = await handler(createSqsEvent({ url: PDF_URL, userId: "user-1", stagedPdf }), buildLambdaContext(), () => {});
+
+		expect(response).toEqual({ batchItemFailures: [] });
+		expect(downloadStagedPdf).toHaveBeenCalledWith({ key: STAGED_KEY });
+		expect(crawlFetch).not.toHaveBeenCalled();
+		expect(extractPdf.mock.calls[0][0].buffer).toBe(RENDERED_PDF);
+		expect(putTierSource).toHaveBeenCalledWith(expect.objectContaining({ url: PDF_URL, tier: "tier-1" }));
+		expect(published).toContainEqual({ detailType: TierContentExtractedEvent.detailType, detail: expect.objectContaining({ url: PDF_URL }) });
+	});
+
+	it("fetches as today, downloading nothing, when the command carries no staged PDF", async () => {
+		const downloadStagedPdf = jest.fn();
+		const crawlArticle = jest.fn<ReturnType<CrawlArticle>, Parameters<CrawlArticle>>(successfulComprehensiveCrawl);
+		const handler = createHandler({ crawlArticle, downloadStagedPdf });
+
+		await handler(createSqsEvent({ url: PDF_URL, userId: "user-1" }), buildLambdaContext(), () => {});
+
+		expect(downloadStagedPdf).not.toHaveBeenCalled();
+		expect(crawlArticle).toHaveBeenCalledTimes(1);
+		expect(crawlArticle.mock.calls[0][0]).not.toHaveProperty("prefetchedPdf");
+	});
+
+	it("downloads nothing when the paid-crawl budget is exhausted", async () => {
+		const downloadStagedPdf = jest.fn();
+		const handler = createHandler({
+			downloadStagedPdf,
+			consumePaidCrawlBudget: jest.fn().mockResolvedValue({ allowed: false }),
+		});
+
+		await handler(createSqsEvent({ url: PDF_URL, userId: "user-1", stagedPdf }), buildLambdaContext(), () => {});
+
+		expect(downloadStagedPdf).not.toHaveBeenCalled();
+	});
+
+	it("fails the record without crawling when the staged PDF cannot be read", async () => {
+		const crawlArticle = jest.fn<ReturnType<CrawlArticle>, Parameters<CrawlArticle>>(successfulComprehensiveCrawl);
+		const handler = createHandler({
+			crawlArticle,
+			downloadStagedPdf: jest.fn().mockRejectedValue(new Error("NoSuchKey")),
+		});
+
+		const response = await handler(createSqsEvent({ url: PDF_URL, userId: "user-1", stagedPdf }), buildLambdaContext(), () => {});
+
+		expect(response).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+		expect(crawlArticle).not.toHaveBeenCalled();
 	});
 });

@@ -15,6 +15,7 @@ import { readEnv } from "@packages/require-env";
 import { z } from "zod";
 import { initCanonicalAliasStore, initDynamoDbMeteredLegLedger } from "@packages/article-store";
 import { initRenderCrawlHandler } from "./domain/render-crawl/render-crawl-handler";
+import { initStagePdfToS3 } from "./domain/article-parser/init-stage-pdf-to-s3";
 import { initAdoptCanonicalIdentity } from "./domain/save-link/adopt-canonical-identity";
 import { initDynamoDbPaidCrawlBudget } from "./providers/paid-crawl-budget/dynamodb-paid-crawl-budget";
 import { initPuppeteerRenderPage } from "./providers/render-page/puppeteer-render-page";
@@ -149,6 +150,7 @@ export const handler = initRenderCrawlHandler({
 	consumeRenderCrawlBudget,
 	...meteredLegLedger,
 	adoptCanonicalIdentity,
+	stagePdf: initStagePdfToS3({ client: s3Client, bucketName: contentBucketName, logger: consoleLogger }).stagePdf,
 	renderPage,
 	residentialEgress: initResidentialEgress({
 		proxy: parseRenderProxy(crawlResidentialProxyUrl),
