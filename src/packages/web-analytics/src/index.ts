@@ -107,10 +107,10 @@ export {
 	type ViewOpenedEvent,
 	type EpubImagesOverBudgetEvent,
 	type ViewSaveIntentEvent,
-	type FirstArticleAutosavedEvent,
 } from "./analytics-event.types";
 export {
 	initRecordAudienceEvent,
 	type RecordAudienceEvent,
 	type RecordUngatedEvent,
 } from "./record-audience-event";
+export { emailTrackedUrl } from "./email-tracked-url";
