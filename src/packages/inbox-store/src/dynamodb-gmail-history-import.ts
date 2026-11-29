@@ -36,6 +36,7 @@ import {
 } from "@packages/domain/gmail";
 import { InboxAddressSchema } from "@packages/domain/inbox";
 import { type UserId, UserIdSchema } from "@packages/domain/user";
+import { jobKey, rawCaptureKey } from "./gmail-history-import-keys";
 
 const DAY_MS = 86_400_000;
 const PAGE_LEASE_MS = 60_000;
@@ -67,6 +68,7 @@ const JobRow = z.object({
 	counts: GmailHistoryImportCountsSchema,
 	failureReason: dynamoField(GmailHistoryImportFailureReasonSchema),
 	cancelReason: dynamoField(GmailHistoryImportCancelReasonSchema),
+	tracksRawCapture: z.literal(true).optional(),
 	createdAt: z.string(),
 	updatedAt: z.string(),
 	completedAt: dynamoField(z.string()),
@@ -90,10 +92,6 @@ const RecordKeyRow = z.object({
 
 type JobRef = { userId: UserId; jobId: GmailHistoryImportJobId };
 
-function jobKey(input: JobRef): { userId: UserId; recordKey: string } {
-	return { userId: input.userId, recordKey: `JOB#${input.jobId}` };
-}
-
 function messageKey(input: JobRef & { gmailMessageId: GmailMessageId }): { userId: UserId; recordKey: string } {
 	return { userId: input.userId, recordKey: `MSG#${input.jobId}#${input.gmailMessageId}` };
 }
@@ -114,6 +112,7 @@ function toJob(row: z.infer<typeof JobRow>): GmailHistoryImportJob {
 		counts: row.counts,
 		failureReason: row.failureReason,
 		cancelReason: row.cancelReason,
+		...(row.tracksRawCapture ? { tracksRawCapture: true } : {}),
 		createdAt: row.createdAt,
 		updatedAt: row.updatedAt,
 		completedAt: row.completedAt,
@@ -163,6 +162,7 @@ export function initDynamoDbGmailHistoryImport(deps: {
 }): GmailHistoryImportStore {
 	const jobs = defineDynamoTable({ client: deps.client, tableName: deps.tableName, schema: JobRow });
 	const messages = defineDynamoTable({ client: deps.client, tableName: deps.tableName, schema: MessageRow });
+	const captures = defineDynamoTable({ client: deps.client, tableName: deps.tableName, schema: z.object({ firstCapturedAt: z.number().finite() }) });
 	const records = defineDynamoTable({ client: deps.client, tableName: deps.tableName, schema: RecordKeyRow });
 	const transact = (TransactItems: NonNullable<TransactWriteCommand["input"]["TransactItems"]>) =>
 		deps.client.send(new TransactWriteCommand({ TransactItems }));
@@ -267,6 +267,25 @@ export function initDynamoDbGmailHistoryImport(deps: {
 					},
 				}),
 			)).kind === "written",
+		reserveRawCapture: async ({ userId, jobId, gmailMessageId, generation, initialTimestamp }) => {
+			const key = rawCaptureKey({ userId, jobId, gmailMessageId });
+			// A delayed worker must not recreate a clock while disconnect deletes the partition.
+			const result = await transactIfConditions(() => transact([
+				{ ConditionCheck: {
+					TableName: deps.tableName, Key: jobKey({ userId, jobId }),
+					ConditionExpression: "generation = :generation AND #state = :running",
+					ExpressionAttributeNames: { "#state": "state" },
+					ExpressionAttributeValues: { ":generation": generation, ":running": "running" },
+				} },
+				{ Update: {
+					TableName: deps.tableName, Key: key,
+					UpdateExpression: "SET firstCapturedAt = if_not_exists(firstCapturedAt, :at)",
+					ExpressionAttributeValues: { ":at": initialTimestamp },
+				} },
+			]));
+			if (result.kind !== "written") return undefined;
+			return (await captures.get(key, { consistentRead: true }))?.firstCapturedAt;
+		},
 		recordFetched: async ({ userId, jobId, generation, gmailMessageId, rawS3Key, now }) => {
 			for (;;) {
 				const job = await findJob({ userId, jobId });

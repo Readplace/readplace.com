@@ -7,6 +7,7 @@ import { type GmailHistoryImportCounts, GmailHistoryImportJobIdSchema, GmailMess
 import {
 	canRestartGmailHistoryImport,
 	gmailHistoryImportRawKey,
+	parseGmailHistoryImportRawKey,
 	planFetchedRecording,
 	restartedCounts,
 	settledCount,
@@ -72,6 +73,22 @@ describe("gmailHistoryImportRawKey", () => {
 		});
 
 		assert.equal(key, "gmail-import/user-1/0123456789abcdef0123456789abcdef/18c2f0a1b2c3d4e5.eml");
+	});
+
+	it("parses back to the user, job and message it was built from", () => {
+		const ref = { userId: USER, jobId: JOB_ID, gmailMessageId: MESSAGE_ID };
+
+		assert.deepEqual(parseGmailHistoryImportRawKey(gmailHistoryImportRawKey(ref)), ref);
+	});
+
+	it.each([
+		"gmail-import/orphan",
+		"inbound/user-1/0123456789abcdef0123456789abcdef/18c2f0a1b2c3d4e5.eml",
+		"gmail-import/user-1/not-a-job/18c2f0a1b2c3d4e5.eml",
+		"gmail-import/user-1/0123456789abcdef0123456789abcdef/not_a_message.eml",
+		"gmail-import/user-1/0123456789abcdef0123456789abcdef/18c2f0a1b2c3d4e5.txt",
+	])("does not parse %s", (key) => {
+		assert.equal(parseGmailHistoryImportRawKey(key), undefined);
 	});
 });
 

@@ -21,7 +21,7 @@ export const enUS = {
 		},
 		gmailDisclaimer: {
 			title: "Gmail integration is experimental",
-			body: "Readplace never sends or deletes your email. It adds one filter to forward the senders you choose, replacing any filter that already forwards to a Gmail forwarding address Readplace gave you. To list your senders, it reads only the sender, labels and date of your emails, including new ones while Gmail stays connected. It downloads past emails when you choose Import unread messages. After Readplace finishes saving content from a sender you chose, it labels the original imported-to-readplace and marks it as read if it is still unread. Readplace passes the subject, sender and links of each newsletter it receives from Gmail to an AI provider, to pick out its articles and file them in your readlists. When you save an issue, its text goes to that provider too, to prepare it for reading, summarize it and suggest what to read next.",
+			body: "Readplace never sends or deletes your email. It adds one filter to forward the senders you choose, replacing any filter that already forwards to a Gmail forwarding address Readplace gave you. To list your senders, it reads only the sender, labels and date of your emails, including new ones while Gmail stays connected. It downloads past emails when you choose Import unread messages. After Readplace finishes saving content from a sender you chose, it labels the original imported-to-readplace and marks it as read if it is still unread. DeepSeek receives newsletter subjects, senders, links and link text to identify articles. It can receive saved issue text for summaries. For eligible Smart Readlists, it receives details such as the issue excerpt and a Readplace link containing your reader and message identifiers. Before you open an issue, Readplace may fetch images and article previews. Hosts receive the requested address, which can identify you. A saved article fetch may retry through a proxy. Resend receives your email address, newsletter names and sender-specific links to deliver suggestions.",
 			ok: "OK",
 		},
 		gmailModifyReconnect: {
@@ -65,6 +65,13 @@ export const enUS = {
 				after: ".",
 			},
 		},
+	},
+	mcpConnect: {
+		access: "The MCP tools offer no delete action. The connection also gives the assistant access to saved newsletter issues and lets it open a browser session to read your Readplace inbox. A browser session the assistant opened can stay signed in after you disconnect it.",
+	},
+	developers: {
+		createSessionAccess: "This session can open the Readplace inbox and read imported and forwarded message bodies. The token can read saved newsletter issues and summaries. Disconnecting Gmail preserves these copies and your app grant. Disconnecting through Connected apps can leave an existing browser session signed in. Revoking a self-registered app's token also leaves its session signed in. Clear its cookie from your web view when disconnected.",
+		browserHandoffSignedIn: "A browser that opens the handoff page with that code is signed in as the reader and can open the Readplace inbox.",
 	},
 	exportLimitReached: {
 		title: "Export limit reached",
