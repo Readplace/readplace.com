@@ -132,6 +132,8 @@ export function initComputeRelatedPastReadsHandler(
 						relatedCount: pastReads.length,
 						droppedNoSharedWord: tokens.droppedNoSharedWord,
 						droppedReasonNotAboutPick: tokens.droppedReasonNotAboutPick,
+						trigger,
+						candidateCount: candidates.length,
 					});
 				};
 

@@ -191,14 +191,14 @@ describe("initComputeRelatedPastReadsHandler", () => {
 		expect(storedTokens).toEqual([{ inputTokens: 0, outputTokens: 0 }]);
 		expect(published).toEqual([{ outcome: "ready", relatedCount: 0 }]);
 		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] no earlier read shares the article's words", { url: TARGET_URL, bestScore: 7.98, candidateCount: 2 });
-		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 0, droppedReasonNotAboutPick: 0 });
+		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 0, droppedReasonNotAboutPick: 0, trigger: "reader-request", candidateCount: 2 });
 	});
 
 	it("logs the selector's disjoint drop counts on completion", async () => {
 		const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
 		const { handler } = createHandler({ logger, selectPastReads: async () => ({ kind: "ready", samples: [], related: [], inputTokens: 200, outputTokens: 40, droppedNoSharedWord: 2, droppedReasonNotAboutPick: 1 }) });
-		await handler(command, buildLambdaContext(), () => {});
-		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 2, droppedReasonNotAboutPick: 1 });
+		await handler(sqsEvent({ url: TARGET_URL, userId: USER_ID }, QueueEntryCreatedEvent.detailType), buildLambdaContext(), () => {});
+		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 2, droppedReasonNotAboutPick: 1, trigger: "save", candidateCount: 2 });
 	});
 
 	it.each(["stub", "shared-boilerplate"])("logs zero drops when %s makes no model call", async (kind) => {
@@ -210,7 +210,7 @@ describe("initComputeRelatedPastReadsHandler", () => {
 		});
 		await handler(command, buildLambdaContext(), () => {});
 		expect(storedTokens).toEqual([{ inputTokens: 0, outputTokens: 0 }]);
-		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 0, droppedReasonNotAboutPick: 0 });
+		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] completed", { sampleCount: 0, samples: [], url: TARGET_URL, relatedCount: 0, droppedNoSharedWord: 0, droppedReasonNotAboutPick: 0, trigger: "reader-request", candidateCount: 2 });
 	});
 	it("stores the selected past reads with their reading-list context and announces the outcome", async () => {
 		const { handler, marked, published } = createHandler();
