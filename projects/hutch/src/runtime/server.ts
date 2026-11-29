@@ -25,7 +25,6 @@ import type {
 	CreateAppleUser,
 	CreateGoogleUser,
 	CreateSession,
-	CreateUser,
 	CreateUserWithPasswordHash,
 	DestroyOAuthGrantSessions,
 	DestroySession,
@@ -90,7 +89,6 @@ import type {
 import type {
 	PublishCancelSubscriptionCommand,
 	PublishDeleteAccountCommand,
-	PublishSubscriptionReactivated,
 } from "@packages/provider-contracts/events";
 import type {
 	CreateSubscriptionOnExistingCustomer,
@@ -267,7 +265,7 @@ import { initResolveSignupClient } from "./web/auth/signup-client";
 import { initSlideSession } from "./web/middleware/slide-session.middleware";
 import { stampOfflineOwner } from "./web/middleware/stamp-offline-owner.middleware";
 import type { BotDefenseEvent } from "./web/auth/auth.page";
-import type { ConversionEvent } from "./conversions";
+import type { ConversionEvent } from "@packages/provider-contracts/auth";
 import type { SubscriptionLogEvent } from "./observability/subscription-events";
 import { APPLE_TOUCH_ICON_PATH, CLIENT_DIST_MOUNT_PATH, OFFLINE_READER_WORKER_FILE, isStaticAssetRequestPath } from "./web/static-asset-paths";
 import { canonicalizeViewLandingPath } from "./web/pages/view/view-path";
@@ -302,9 +300,7 @@ import type { ChargeTranscriptQuota, RefundUnstartedCharge } from "@packages/pro
 import type {
 	ClaimMediaUpload,
 	CreateAnyMediaUploadSession,
-	CreateMediaUploadSession,
 	FindMediaUploadByCapability,
-	FindMediaUploadSession,
 	HeadMediaPendingOriginal,
 	MarkMediaUploadCommitted,
 	MarkMediaUploadInspecting,
@@ -447,7 +443,6 @@ export interface AppDependencies {
 	staticBaseUrl: string;
 	hashPassword: (password: string) => Promise<string>;
 	fetchFirefoxDownloadUrl: FetchFirefoxDownloadUrl;
-	createUser: CreateUser;
 	createUserWithPasswordHash: CreateUserWithPasswordHash;
 	createGoogleUser: CreateGoogleUser;
 	createAppleUser: CreateAppleUser;
@@ -646,11 +641,9 @@ export interface AppDependencies {
 	transcriptAllowanceSeconds: number;
 	chargeTranscriptQuota: ChargeTranscriptQuota;
 	refundUnstartedCharge: RefundUnstartedCharge;
-	createMediaUploadSession: CreateMediaUploadSession;
 	storePendingViewHighlights: StorePendingViewHighlights;
 	findPendingViewHighlights: FindPendingViewHighlights;
 	releasePendingViewHighlights: ReleasePendingViewHighlights;
-	findMediaUploadSession: FindMediaUploadSession;
 	markMediaUploadCommitted: MarkMediaUploadCommitted;
 	createAnyMediaUploadSession: CreateAnyMediaUploadSession;
 	findMediaUploadByCapability: FindMediaUploadByCapability;
@@ -679,7 +672,6 @@ export interface AppDependencies {
 	claimPendingSignup: ClaimPendingSignup;
 	storePendingSignup: StorePendingSignup;
 	publishCancelSubscriptionCommand: PublishCancelSubscriptionCommand;
-	publishSubscriptionReactivated: PublishSubscriptionReactivated;
 	subscriptionProviders: {
 		upsertActive: UpsertActiveSubscription;
 		recordFounderNote: RecordFounderNote;
@@ -1195,7 +1187,6 @@ export function createApp(dependencies: AppDependencies): Express {
 	const isAllowedExtensionOrigin = (origin: string | undefined): boolean =>
 		!origin ||
 		origin === appOrigin ||
-		origin === "https://hutch-app.com" ||
 		extensionOriginPattern.test(origin);
 
 	const extensionCors = cors({

@@ -14,33 +14,17 @@ import { EPUB_DOWNLOAD_CONTENT } from "../web/shared/epub/epub-link";
 import { VIEW_CRAWL_LIMIT_SOURCE } from "../web/pages/view/view-crawl-limit.component";
 import {
 	CONVERSION_EVENTS,
+	type DashboardWidget,
 	type ExcludedIdentities,
 	excludeNonAudienceClauses,
 	LIFECYCLE_EMAIL_EVENTS,
-	type LogWidgetSpec,
+	logWidget,
 	SUBSCRIPTION_EVENTS,
 } from "@packages/dashboard-widgets";
-import {
-	ANALYTICS_EVENTS,
-	PAGE_EXIT_KINDS,
-	LOG_GROUPS,
-	METRICS,
-	QUEUE_DIGEST_EVENTS,
-	SAVE_OUTCOMES,
-	SAVE_SURFACES,
-	STREAMS,
-} from "./events";
+import { LOG_GROUPS, METRICS, QUEUE_DIGEST_EVENTS } from "./events";
+import { ANALYTICS_EVENTS, PAGE_EXIT_KINDS, SAVE_OUTCOMES, SAVE_SURFACES, STREAMS } from "@packages/web-analytics";
 import { ANALYTICS_METRIC_FILTERS, ANALYTICS_METRIC_NAMESPACE } from "./metric-filters";
 import { deepseekCostWidget } from "./deepseek-cost-widget";
-
-export interface DashboardWidget {
-	type: string;
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-	properties: Record<string, unknown>;
-}
 
 export interface DashboardBody {
 	widgets: DashboardWidget[];
@@ -59,17 +43,6 @@ export interface BuildAnalyticsDashboardDeps extends ExcludedIdentities {
 	 * anyone remembering to register a project — and what keeps the widget under
 	 * the 50-log-group Logs Insights cap the account has already outgrown. */
 	errorsLogGroupName: string;
-}
-
-/**
- * Dashboard log widgets prepend each log group with its own `SOURCE` keyword
- * and join them with `|`. The `logGroups(namePrefix: [...])` function exists
- * only for the start-query CLI/API and the dashboard renderer rejects it with
- * `Invalid NamePrefix: "namePrefix: ["`.
- */
-function sourceClause(logGroupNames: readonly string[]): string {
-	assert(logGroupNames.length > 0, "sourceClause requires at least one log group name");
-	return logGroupNames.map((n) => `SOURCE '${n}'`).join(" | ");
 }
 
 /**
@@ -141,24 +114,6 @@ function readerSaveSurfaceClause(): string {
 	return `(surface in [${list}] or not ispresent(surface))`;
 }
 
-function logWidget(
-	params: LogWidgetSpec & { x: number; y: number; width: number; height: number; region: string },
-): DashboardWidget {
-	return {
-		type: "log",
-		x: params.x,
-		y: params.y,
-		width: params.width,
-		height: params.height,
-		properties: {
-			region: params.region,
-			title: params.title,
-			query: `${sourceClause(params.logGroupNames)} | ${params.query}`,
-			view: params.view,
-		},
-	};
-}
-
 export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): DashboardBody {
 	const { region, hutchLogGroupName, analyticsLogGroupName, errorsLogGroupName } = deps;
 	const exclude = excludeNonAudienceClauses(deps);
@@ -170,7 +125,6 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 	 * analytics bytes. Widgets that need a single frontend re-scope by origin via
 	 * `originClause` rather than by log group. */
 	const analyticsSource = [analyticsLogGroupName];
-	const pageviewLogGroups = analyticsSource;
 
 	// --- Traffic + Audience ---
 
@@ -178,7 +132,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 		logWidget({
 			region,
 			title: "Pageviews by utm_source (%)",
-			logGroupNames: pageviewLogGroups,
+			logGroupNames: analyticsSource,
 			query: [
 				"fields @timestamp, utm_source",
 				`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.pageview}"`,
@@ -194,7 +148,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 		logWidget({
 			region,
 			title: "Top Referrers",
-			logGroupNames: pageviewLogGroups,
+			logGroupNames: analyticsSource,
 			query: [
 				"fields @timestamp, referrer_host",
 				`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.pageview}"`,
@@ -210,7 +164,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 		logWidget({
 			region,
 			title: "Pageviews by Source / Medium / Content (%)",
-			logGroupNames: pageviewLogGroups,
+			logGroupNames: analyticsSource,
 			query: [
 				"fields @timestamp, utm_source, utm_medium, utm_content, concat(utm_source, \" / \", coalesce(utm_medium, \"-\"), \" / \", coalesce(utm_content, \"-\")) as utm_path",
 				`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.pageview}"`,
@@ -226,7 +180,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 		logWidget({
 			region,
 			title: "Distinct Visitors per Day",
-			logGroupNames: pageviewLogGroups,
+			logGroupNames: analyticsSource,
 			query: [
 				"fields @timestamp, visitor_hash",
 				`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.pageview}"`,
@@ -272,7 +226,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 		logWidget({
 			region,
 			title: "Pageviews — UTM detail (all params)",
-			logGroupNames: pageviewLogGroups,
+			logGroupNames: analyticsSource,
 			query: [
 				"fields coalesce(utm_source, \"(none)\") as source, coalesce(utm_medium, \"(none)\") as medium, coalesce(utm_campaign, \"(none)\") as campaign, coalesce(utm_content, \"(none)\") as content",
 				`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.pageview}"`,
@@ -495,7 +449,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 		logWidget({
 			region,
 			title: "Internal clicks by section / element",
-			logGroupNames: pageviewLogGroups,
+			logGroupNames: analyticsSource,
 			query: [
 				"fields @timestamp, coalesce(utm_source, \"-\") as section, coalesce(utm_content, \"-\") as element",
 				`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.click}"`,
@@ -708,7 +662,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 		logWidget({
 			region,
 			title: "Pageviews by device class / browser (%)",
-			logGroupNames: pageviewLogGroups,
+			logGroupNames: analyticsSource,
 			query: [
 				"fields @timestamp, device_class, browser, concat(device_class, \" / \", coalesce(browser, \"-\")) as device_browser",
 				`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.pageview}"`,
@@ -724,7 +678,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 		logWidget({
 			region,
 			title: "Distinct visitors by device class per day",
-			logGroupNames: pageviewLogGroups,
+			logGroupNames: analyticsSource,
 			query: [
 				"fields @timestamp, visitor_hash, device_class",
 				`| filter stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.pageview}"`,

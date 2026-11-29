@@ -16,6 +16,7 @@ import {
 	AgeLockDeletionDueCommand,
 	RunBulkArticlesCommand, BulkArticlesProgressedEvent,
 	RunSavedLinksJobCommand,
+	PurgeRemovedNewsletterIssuesCommand,
 	DisconnectGmailCommand,
 	GMAIL_FILTER_REWRITE_FAILED_EVENT,
 	GMAIL_EMAIL_UPDATE_FAILED_EVENT,
@@ -57,7 +58,8 @@ import { allowanceSeconds, PRIVATE_ITEM_HOST } from "@packages/media-contracts";
 import { CLIENT_DIST_MOUNT_PATH } from "../runtime/web/static-asset-paths";
 import { EXPORT_DOWNLOAD_TTL_DAYS, EXPORT_S3_KEY_PREFIX } from "../runtime/web/pages/export/export-ttl";
 import { USER_DATA_JOBS_MAX_RECEIVE_COUNT } from "../runtime/saved-links-job/max-receive-count";
-import { ANALYTICS_EVENTS, ERRORS_LOG_GROUP, ERRORS_LOG_GROUP_RETENTION_DAYS, GMAIL_CONNECTIONS_COUNT_EVENT, HIGHLIGHTS_REANCHORED_EVENT, LAMBDA_NAMES, METRICS, READLIST_CAP_APPROACHED_EVENT, STREAMS } from "../runtime/observability/events";
+import { ERRORS_LOG_GROUP, ERRORS_LOG_GROUP_RETENTION_DAYS, GMAIL_CONNECTIONS_COUNT_EVENT, HIGHLIGHTS_REANCHORED_EVENT, LAMBDA_NAMES, METRICS, READLIST_CAP_APPROACHED_EVENT } from "../runtime/observability/events";
+import { ANALYTICS_EVENTS, STREAMS } from "@packages/web-analytics";
 import { ANALYTICS_METRIC_FILTERS, ANALYTICS_METRIC_NAMESPACE, analyticsMetricFilterPattern, DEEPSEEK_COST_METRIC, DEEPSEEK_COST_METRIC_FILTER, deepseekCostMetricFilterPattern, firstPartyRefreshRefusedExceptDisconnectLogoutAllAndNonceRequiredPattern, openAiScanToolsListedPattern } from "../runtime/observability/metric-filters";
 import { buildAnalyticsDashboardBody } from "../runtime/observability/analytics-dashboard";
 import { buildRelatedPastReadsDashboardBody } from "../runtime/observability/related-past-reads-dashboard";
@@ -147,8 +149,6 @@ const inboxAddressDomain = config.require("inboxAddressDomain");
 const alertEmail = config.require("alertEmail");
 const gmailConnectionCapWarnThreshold = config.requireNumber("gmailConnectionCapWarnThreshold");
 const oauthRefreshRefusedDailyThreshold = config.requireNumber("oauthRefreshRefusedDailyThreshold");
-const gmailFilterRewriteFailedThreshold = config.requireNumber("gmailFilterRewriteFailedThreshold");
-const gmailEmailUpdateFailedThreshold = config.requireNumber("gmailEmailUpdateFailedThreshold");
 const readlistCapWarnThreshold = config.getNumber("readlistCapWarnThreshold");
 const mcpScanListingWindowHours = config.getNumber("mcpScanListingWindowHours");
 const analyticsSaltGeneration = config.requireNumber("analyticsSaltGeneration");
@@ -291,11 +291,11 @@ const [legacyPrimaryDomain, ...additionalDomains] = domains;
 const canonicalDomain: string = domains[domains.length - 1];
 
 const legacyDomainRegistration = new DomainRegistration("hutch-domain", {
-	domains: [legacyPrimaryDomain],
+	domain: legacyPrimaryDomain,
 });
 
 const additionalDomainRegistrations = additionalDomains.map((domain) =>
-	new DomainRegistration(`hutch-domain-${domain.replace(/\./g, "-")}`, { domains: [domain] }),
+	new DomainRegistration(`hutch-domain-${domain.replace(/\./g, "-")}`, { domain }),
 );
 
 const allDomainRegistrations = [legacyDomainRegistration, ...additionalDomainRegistrations];
@@ -517,9 +517,15 @@ const heldUploadScheduleReadPolicy = {
 			Resource: `${groupArn.replace(":schedule-group/", ":schedule/")}/held-upload-*` }],
 	})),
 };
+const removedIssuesScheduleReadPolicy = {
+	name: "user-data-jobs-read-removed-issues-schedules",
+	policy: trialSchedulerGroup.arn.apply(groupArn => JSON.stringify({
+		Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "scheduler:GetSchedule",
+			Resource: `${groupArn.replace(":schedule-group/", ":schedule/")}/removed-issues-*` }],
+	})),
+};
 
 const lambda = new Lambda(LAMBDA_NAMES.hutchHandler, {
-	priorLogGroupLogicalName: "hutch-log-analytics",
 	entryPoint: "./src/runtime/lambda.main.ts",
 	outputDir: ".lib/hutch-api",
 	assetDir: "./src/runtime",
@@ -804,20 +810,16 @@ new aws.s3.BucketLifecycleConfigurationV2("user-export-bucket-lifecycle", {
 // --- Outbound email auth for Google Workspace (Gmail) human mail ---
 // Publishes the apex SPF + Workspace DKIM so replies sent from Gmail to Sign in
 // with Apple `@privaterelay.appleid.com` addresses pass Apple's relay checks.
-// Only stacks whose mail runs on Google Workspace set `googleWorkspaceMail`;
-// staging (SES-only) omits it and skips this entirely.
-const googleWorkspaceMail = config.getObject<{
+const googleWorkspaceMail = config.requireObject<{
 	domain: string;
 	apexTxt: string[];
-	dkimRecord?: string;
+	dkimRecord: string;
 }>("googleWorkspaceMail");
-if (googleWorkspaceMail) {
-	new OutboundMailAuth("outbound-mail-auth", {
-		mailDomain: googleWorkspaceMail.domain,
-		apexTxt: googleWorkspaceMail.apexTxt,
-		googleDkimRecord: googleWorkspaceMail.dkimRecord,
-	});
-}
+new OutboundMailAuth("outbound-mail-auth", {
+	mailDomain: googleWorkspaceMail.domain,
+	apexTxt: googleWorkspaceMail.apexTxt,
+	googleDkimRecord: googleWorkspaceMail.dkimRecord,
+});
 
 // --- User data jobs worker Lambda (export + account deletion) ---
 // Durable, DLQ-backed export of a user's data and scrub of every user-owned
@@ -950,7 +952,7 @@ const userDataJobsUserArticlesDynamodb = new DynamoDBAccess("user-data-jobs-user
 
 const userDataJobsEmailIdentitiesDynamodb = new DynamoDBAccess("user-data-jobs-email-identities-dynamodb", {
 	tables: [{ arn: dynamoTableArn(tableNames.emailIdentities), includeIndexes: true }],
-	actions: ["dynamodb:Query", "dynamodb:DeleteItem"],
+	actions: ["dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:DeleteItem"],
 });
 
 const userDataJobsQueue = new Sqs("user-data-jobs", {
@@ -1026,6 +1028,7 @@ const userDataJobsLambda = new Lambda("user-data-jobs", {
 		...userExportBucket.writePolicies("user-data-jobs-bucket-write"),
 		userDataJobsSchedulerManagePolicy,
 		heldUploadScheduleReadPolicy,
+		removedIssuesScheduleReadPolicy,
 	],
 });
 
@@ -1039,7 +1042,7 @@ const userDataJobsWithSQS = new SqsBackedLambda("user-data-jobs", {
 });
 
 eventBus.subscribeAll(
-	[DeleteAccountCommand, ExportUserDataCommand, RunSavedLinksJobCommand, RunBulkArticlesCommand, BulkArticlesProgressedEvent, AgeLockDeletionDueCommand],
+	[DeleteAccountCommand, ExportUserDataCommand, RunSavedLinksJobCommand, PurgeRemovedNewsletterIssuesCommand, RunBulkArticlesCommand, BulkArticlesProgressedEvent, AgeLockDeletionDueCommand],
 	userDataJobsWithSQS,
 	{ name: "user-data-jobs" },
 );
@@ -1209,47 +1212,45 @@ new SqsBackedLambda("digest-scan", {
 	batchSize: 1,
 });
 
+function scheduleQueueMessage(args: {
+	roleName: string;
+	policyName: string;
+	scheduleName: string;
+	queue: Sqs;
+	scheduleExpression: string;
+	input: string;
+}): void {
+	const role = new aws.iam.Role(args.roleName, {
+		assumeRolePolicy: JSON.stringify({
+			Version: "2012-10-17",
+			Statement: [{ Effect: "Allow", Principal: { Service: "scheduler.amazonaws.com" }, Action: "sts:AssumeRole" }],
+		}),
+	});
+	new aws.iam.RolePolicy(args.policyName, {
+		role: role.id,
+		policy: args.queue.queueArn.apply((arn) => JSON.stringify({
+			Version: "2012-10-17",
+			Statement: [{ Effect: "Allow", Action: ["sqs:SendMessage"], Resource: arn }],
+		})),
+	});
+	new aws.scheduler.Schedule(args.scheduleName, {
+		scheduleExpression: args.scheduleExpression,
+		flexibleTimeWindow: { mode: "OFF" },
+		state: "ENABLED",
+		target: { arn: args.queue.queueArn, roleArn: role.arn, input: args.input },
+	});
+}
+
 // Recurring 6h flush: EventBridge Scheduler puts a trigger message on the
 // digest-scan queue. A dedicated execution role lets the scheduler service
 // SendMessage to that one queue.
-const digestSchedulerRole = new aws.iam.Role("hutch-digest-scheduler-role", {
-	assumeRolePolicy: JSON.stringify({
-		Version: "2012-10-17",
-		Statement: [
-			{
-				Effect: "Allow",
-				Principal: { Service: "scheduler.amazonaws.com" },
-				Action: "sts:AssumeRole",
-			},
-		],
-	}),
-});
-
-new aws.iam.RolePolicy("hutch-digest-scheduler-role-policy", {
-	role: digestSchedulerRole.id,
-	policy: digestScanQueue.queueArn.apply((arn) =>
-		JSON.stringify({
-			Version: "2012-10-17",
-			Statement: [
-				{
-					Effect: "Allow",
-					Action: ["sqs:SendMessage"],
-					Resource: arn,
-				},
-			],
-		}),
-	),
-});
-
-new aws.scheduler.Schedule("hutch-digest-flush", {
+scheduleQueueMessage({
+	roleName: "hutch-digest-scheduler-role",
+	policyName: "hutch-digest-scheduler-role-policy",
+	scheduleName: "hutch-digest-flush",
+	queue: digestScanQueue,
 	scheduleExpression: "rate(6 hours)",
-	flexibleTimeWindow: { mode: "OFF" },
-	state: "ENABLED",
-	target: {
-		arn: digestScanQueue.queueArn,
-		roleArn: digestSchedulerRole.arn,
-		input: JSON.stringify({ trigger: "digest-flush" }),
-	},
+	input: JSON.stringify({ trigger: "digest-flush" }),
 });
 
 // Warns before Google's 100-test-user cap: an OAuth client in
@@ -1288,47 +1289,13 @@ new SqsBackedLambda("count-gmail-connections", {
 	batchSize: 1,
 });
 
-const countGmailConnectionsSchedulerRole = new aws.iam.Role(
-	"hutch-count-gmail-connections-scheduler-role",
-	{
-		assumeRolePolicy: JSON.stringify({
-			Version: "2012-10-17",
-			Statement: [
-				{
-					Effect: "Allow",
-					Principal: { Service: "scheduler.amazonaws.com" },
-					Action: "sts:AssumeRole",
-				},
-			],
-		}),
-	},
-);
-
-new aws.iam.RolePolicy("hutch-count-gmail-connections-scheduler-role-policy", {
-	role: countGmailConnectionsSchedulerRole.id,
-	policy: countGmailConnectionsQueue.queueArn.apply((arn) =>
-		JSON.stringify({
-			Version: "2012-10-17",
-			Statement: [
-				{
-					Effect: "Allow",
-					Action: ["sqs:SendMessage"],
-					Resource: arn,
-				},
-			],
-		}),
-	),
-});
-
-new aws.scheduler.Schedule("hutch-count-gmail-connections", {
+scheduleQueueMessage({
+	roleName: "hutch-count-gmail-connections-scheduler-role",
+	policyName: "hutch-count-gmail-connections-scheduler-role-policy",
+	scheduleName: "hutch-count-gmail-connections",
+	queue: countGmailConnectionsQueue,
 	scheduleExpression: "rate(1 hour)",
-	flexibleTimeWindow: { mode: "OFF" },
-	state: "ENABLED",
-	target: {
-		arn: countGmailConnectionsQueue.queueArn,
-		roleArn: countGmailConnectionsSchedulerRole.arn,
-		input: JSON.stringify({ trigger: "count-gmail-connections" }),
-	},
+	input: JSON.stringify({ trigger: "count-gmail-connections" }),
 });
 
 new aws.cloudwatch.LogMetricFilter("gmail-connections-filter", {
@@ -1496,7 +1463,6 @@ const sendTrialFeedbackEmailQueue = new Sqs("send-trial-feedback-email", {
 const sendTrialFeedbackEmailLambda = new Lambda(
 	LAMBDA_NAMES.sendTrialFeedbackEmail,
 	{
-		priorLogGroupLogicalName: "send-trial-feedback-email-log-group",
 		entryPoint: "./src/runtime/send-trial-feedback-email.main.ts",
 		outputDir: ".lib/send-trial-feedback-email",
 		assetDir: "./src/runtime",
@@ -1507,7 +1473,6 @@ const sendTrialFeedbackEmailLambda = new Lambda(
 			ANALYTICS_SALT: analyticsSalt,
 			DYNAMODB_SUBSCRIPTION_PROVIDERS_TABLE: storage.subscriptionProvidersTable.name,
 			DYNAMODB_USERS_TABLE: storage.usersTable.name,
-			DYNAMODB_SESSIONS_TABLE: storage.sessionsTable.name,
 			DYNAMODB_ARTICLES_TABLE: storage.articlesTable.name,
 			DYNAMODB_USER_ARTICLES_TABLE: storage.userArticlesTable.name,
 			RESEND_API_KEY: pulumi.secret(requireEnv("RESEND_API_KEY")),
@@ -1697,10 +1662,8 @@ const sendFirstInboxEmailNoticeLambda = new Lambda("send-first-inbox-email-notic
 	timeout: 60,
 	environmentNames: SEND_FIRST_INBOX_EMAIL_NOTICE_ENV,
 	environment: {
-		ANALYTICS_SALT: analyticsSalt,
 		DYNAMODB_SUBSCRIPTION_PROVIDERS_TABLE: storage.subscriptionProvidersTable.name,
 		DYNAMODB_USERS_TABLE: storage.usersTable.name,
-		DYNAMODB_SESSIONS_TABLE: storage.sessionsTable.name,
 		DYNAMODB_ONBOARDING_TABLE: storage.onboardingTable.name,
 		RESEND_API_KEY: pulumi.secret(requireEnv("RESEND_API_KEY")),
 		STATIC_BASE_URL: staticAssets.baseUrl,
@@ -1937,7 +1900,7 @@ new aws.cloudwatch.MetricAlarm("gmail-filter-rewrite-failed-alarm", {
 	namespace: GMAIL_METRIC_NAMESPACE,
 	period: 3600,
 	statistic: "Sum",
-	threshold: gmailFilterRewriteFailedThreshold,
+	threshold: 1,
 	treatMissingData: "notBreaching",
 	alarmDescription: "Readplace could not write a reader's Gmail forwarding filter",
 	alarmActions: [gmailFilterRewriteFailedTopic.arn],
@@ -1977,14 +1940,12 @@ const gmailNewsletterNoticeLambda = new Lambda("gmail-newsletter-notice", {
 	timeout: 60,
 	environmentNames: GMAIL_NEWSLETTER_NOTICE_ENV,
 	environment: {
-		ANALYTICS_SALT: analyticsSalt,
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		DYNAMODB_GMAIL_MONITORING_TABLE: storage.gmailMonitoringTable.name,
 		DYNAMODB_GMAIL_CONNECTIONS_TABLE: storage.gmailConnectionsTable.name,
 		DYNAMODB_GMAIL_MAPPINGS_TABLE: storage.gmailMappingsTable.name,
 		DYNAMODB_USERS_TABLE: storage.usersTable.name,
 		DYNAMODB_SUBSCRIPTION_PROVIDERS_TABLE: storage.subscriptionProvidersTable.name,
-		DYNAMODB_SESSIONS_TABLE: storage.sessionsTable.name,
 		DYNAMODB_USER_ARTICLES_TABLE: storage.userArticlesTable.name,
 		NEWSLETTER_CATALOG_BUCKET_NAME: newsletterCatalogBucket.bucket,
 		RESEND_API_KEY: pulumi.secret(requireEnv("RESEND_API_KEY")),
@@ -2048,28 +2009,13 @@ eventBus.subscribeAll([
 	GmailNewsletterMonitoringProgressedEvent,
 ], gmailNewsletterMonitorWithSqs, { name: "hutch-gmail-newsletter-monitor" });
 
-const gmailNewsletterSchedulerRole = new aws.iam.Role("hutch-gmail-newsletter-scheduler-role", {
-	assumeRolePolicy: JSON.stringify({
-		Version: "2012-10-17",
-		Statement: [{ Effect: "Allow", Principal: { Service: "scheduler.amazonaws.com" }, Action: "sts:AssumeRole" }],
-	}),
-});
-new aws.iam.RolePolicy("hutch-gmail-newsletter-scheduler-role-policy", {
-	role: gmailNewsletterSchedulerRole.id,
-	policy: gmailNewsletterMonitorQueue.queueArn.apply((arn) => JSON.stringify({
-		Version: "2012-10-17",
-		Statement: [{ Effect: "Allow", Action: ["sqs:SendMessage"], Resource: arn }],
-	})),
-});
-new aws.scheduler.Schedule("hutch-gmail-newsletter-monitor", {
+scheduleQueueMessage({
+	roleName: "hutch-gmail-newsletter-scheduler-role",
+	policyName: "hutch-gmail-newsletter-scheduler-role-policy",
+	scheduleName: "hutch-gmail-newsletter-monitor",
+	queue: gmailNewsletterMonitorQueue,
 	scheduleExpression: "rate(6 hours)",
-	flexibleTimeWindow: { mode: "OFF" },
-	state: "ENABLED",
-	target: {
-		arn: gmailNewsletterMonitorQueue.queueArn,
-		roleArn: gmailNewsletterSchedulerRole.arn,
-		input: JSON.stringify({ "detail-type": CheckGmailNewslettersCommand.detailType, detail: {} }),
-	},
+	input: JSON.stringify({ "detail-type": CheckGmailNewslettersCommand.detailType, detail: {} }),
 });
 
 const gmailDiscoveryAccess = new DynamoDBAccess("hutch-gmail-discovery-tables", {
@@ -2148,7 +2094,7 @@ const newsletterCatalogSuggestionsWithSqs = new SqsBackedLambda("newsletter-cata
 });
 eventBus.subscribe(SubmitNewsletterSenderCommand, newsletterCatalogSuggestionsWithSqs, { name: "hutch-submit-newsletter-sender" });
 
-const gmailHistoryImportFailuresDlq = new SharedDlq("gmail-history-import-failures", { alertEmailDLQEntry: alertEmail, drainedByHandler: true });
+const gmailHistoryImportFailuresDlq = new SharedDlq("gmail-history-import-failures", { alertEmailDLQEntry: alertEmail });
 const gmailHistoryImportAccess = new DynamoDBAccess("hutch-gmail-history-import-tables", {
 	tables: [{ arn: storage.gmailHistoryImportsTable.arn, includeIndexes: false }],
 	actions: [
@@ -2344,7 +2290,7 @@ new aws.cloudwatch.MetricAlarm("gmail-email-update-failed-alarm", {
 	namespace: GMAIL_METRIC_NAMESPACE,
 	period: 3600,
 	statistic: "Sum",
-	threshold: gmailEmailUpdateFailedThreshold,
+	threshold: 1,
 	treatMissingData: "notBreaching",
 	alarmDescription: "Readplace could not label and mark read the Gmail original of a saved email",
 	alarmActions: [gmailEmailUpdateFailedTopic.arn],

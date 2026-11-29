@@ -93,10 +93,8 @@ import type { ImportSessionStore } from "@packages/domain/import-session";
 import type {
 	ClaimMediaUpload,
 	CreateAnyMediaUploadSession,
-	CreateMediaUploadSession,
 	FailMediaUpload,
 	FindMediaUploadByCapability,
-	FindMediaUploadSession,
 	HeadMediaPendingOriginal,
 	MarkMediaUploadCommitted,
 	MarkMediaUploadInspecting,
@@ -279,7 +277,6 @@ import type {
 	PublishSaveLinkRawHtmlCommand,
 	PublishSaveLinkRawPdfCommand,
 	PublishStaleCheckRequested,
-	PublishSubscriptionReactivated,
 	PublishUpdateFetchTimestamp,
 	PutPendingHtml,
 	PutPendingPdf,
@@ -524,7 +521,6 @@ export interface ArticleStoreBundle {
 	seedUncertainSave: (params: { userId: UserId; url: string }) => void;
 	readHandPickedAt: (params: { userId: UserId; url: string }) => Date | undefined;
 	readNewsletterLinkRows: (userId: UserId) => NewsletterLinkRow[];
-	readOpenedInReadlists: (userId: UserId) => ReadonlySet<string>;
 	moveNewsletterLinkToHold: MoveNewsletterLinkToHold;
 	findOriginalUrls: FindOriginalUrls;
 	findUnrestorableArticles: FindUnrestorableArticles;
@@ -683,7 +679,6 @@ export interface EventsBundle {
 	publishExportUserDataCommand: PublishExportUserDataCommand;
 	publishDeleteAccountCommand: PublishDeleteAccountCommand;
 	publishCancelSubscriptionCommand: PublishCancelSubscriptionCommand;
-	publishSubscriptionReactivated: PublishSubscriptionReactivated;
 }
 
 export interface PendingHtmlBundle {
@@ -874,8 +869,6 @@ export interface SharedBundle {
 }
 
 export interface MediaUploadBundle {
-	createMediaUploadSession: CreateMediaUploadSession;
-	findMediaUploadSession: FindMediaUploadSession;
 	markMediaUploadCommitted: MarkMediaUploadCommitted;
 	failMediaUpload: FailMediaUpload;
 	createAnyMediaUploadSession: CreateAnyMediaUploadSession;
