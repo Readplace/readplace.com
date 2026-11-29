@@ -61,6 +61,7 @@ import {
 } from "../../shared/article-body/table-of-contents/table-of-contents.component";
 import { renderDownloadGuideDialog } from "../../shared/download-guide/download-guide.component";
 import type { EpubDownloadGuide } from "../../shared/epub/epub-download-guide";
+import type { SendEpubActions } from "../../shared/epub/send-epub-actions.component";
 import { railLandmarkFor } from "../../shared/reading-layout/rail-landmark";
 import { READER_OPEN_SCRIPT } from "../../shared/reader-open/reader-open-script";
 import { renderLockedNextRead, renderNextRead } from "../../shared/next-read/next-read.component";
@@ -223,6 +224,7 @@ function readerSharingFor(input: {
 	sharing: ArticleSharing;
 	epubDownloadHref: string | undefined;
 	epubDownloadGuide: EpubDownloadGuide | undefined;
+	epubSend: SendEpubActions | undefined;
 }): { reportViewUrl: string | undefined; sharing: ReaderSharing; shareDialogHtml: string } {
 	const sharing = input.sharing;
 	if (sharing.kind !== "quote-only") {
@@ -233,6 +235,7 @@ function readerSharingFor(input: {
 				share: { popoverId: SHARE_DIALOG_POPOVER_ID, fallbackHtml: renderShareFallbacks(share) },
 				epubDownloadHref: input.epubDownloadHref,
 				epubDownloadGuide: input.epubDownloadGuide,
+				epubSend: input.epubSend,
 			},
 			shareDialogHtml: renderShareDialog(share),
 		};
@@ -247,6 +250,7 @@ function readerSharingFor(input: {
 						shareWithheld: off,
 						epubDownloadHref: input.epubDownloadHref,
 						epubDownloadGuide: input.epubDownloadGuide,
+						epubSend: input.epubSend,
 					},
 		shareDialogHtml: renderSharingOffDialog(sharing.reason),
 	};
@@ -290,6 +294,8 @@ export function ReaderPage(
 		readerNotice?: ReaderFailedVariant;
 		epubDownloadHref?: string;
 		epubDownloadGuide?: EpubDownloadGuide;
+		epubSend?: SendEpubActions;
+		sendNoticeHtml?: string;
 		provenance: ReaderProvenance | undefined;
 		issueLinks?: IssueLinksSectionInput;
 		deletion: ArticleDeletion;
@@ -327,6 +333,7 @@ export function ReaderPage(
 		sharing: readerArticleSharing({ article, appOrigin: options.appOrigin, state: shareState }),
 		epubDownloadHref: options.epubDownloadHref,
 		epubDownloadGuide: options.epubDownloadGuide,
+		epubSend: options.epubSend,
 	});
 	const picker = options.readlistFiling.picker;
 	const actions = options.renderActions({
@@ -371,7 +378,7 @@ export function ReaderPage(
 		summaryPollUrl: options.summaryPollUrl,
 		summaryToggleUrl: `/queue/${articleId}/summary-toggle`,
 		appOrigin: options.appOrigin,
-		topActionsHtml: actions.top.to("text/html").body,
+		topActionsHtml: actions.top.to("text/html").body + (options.sendNoticeHtml ?? ""),
 		extensionInstallUrl: options.extensionInstallUrl,
 		readerNotice: options.readerNotice,
 		issueLinksHtml: renderIssueLinksSection(options.issueLinks),

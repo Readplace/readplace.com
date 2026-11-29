@@ -96,6 +96,15 @@ describe("renderReaderSkeleton", () => {
 		expect(content.querySelector(".article-body__downloads-slot")?.hasAttribute("inert")).toBe(true);
 	});
 
+	it("holds a placeholder for Download, Send to Kindle and Email me the EPUB in the downloads slot", () => {
+		const slot = templateContent().querySelector(".article-body__downloads-slot");
+		expect(Array.from(slot?.querySelectorAll(".sr-only") ?? [], (label) => label.textContent)).toEqual([
+			"Download EPUB",
+			"Send to Kindle",
+			"Email me the EPUB",
+		]);
+	});
+
 	it("gives the back link the reader's own back destination", () => {
 		const back = templateContent().querySelector(".article-body__back");
 		assert(back, "the skeleton toolbar must carry a back link");

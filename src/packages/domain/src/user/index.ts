@@ -8,6 +8,8 @@ export { APPEARANCE_PREFERENCES, AppearancePreferenceSchema } from "./appearance
 export type { AppearancePreference } from "./appearance";
 export { DISPLAY_NAME_MAX_LENGTH, DisplayNameSchema, parseDisplayNameInput } from "./display-name";
 export type { DisplayName } from "./display-name";
+export { KindleAddressSchema } from "./kindle-address";
+export type { KindleAddress } from "./kindle-address";
 export {
 	AGE_LOCK_DELETION_DELAY_MS,
 	AGE_RANGES,

@@ -7,7 +7,7 @@ import {
 } from "@packages/storage-client";
 import { HomeReadlistSlugSchema, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { OAuthClientIdSchema, OAuthGrantIdSchema } from "@packages/domain/oauth";
-import { AppearancePreferenceSchema, DisplayNameSchema, UserIdSchema, hashPassword } from "@packages/domain/user";
+import { AppearancePreferenceSchema, DisplayNameSchema, KindleAddressSchema, UserIdSchema, hashPassword } from "@packages/domain/user";
 import { initDynamoDbAuth, initDynamoDbUserContact } from "./dynamodb-auth";
 
 /** Fake that honours the GetCommand projection so a row with fields missing from it round-trips as real DynamoDB would. */
@@ -269,6 +269,19 @@ describe("initDynamoDbAuth", () => {
 			});
 		});
 
+		it("reads the stored Send to Kindle address so the export carries it", async () => {
+			const { client, commands } = createRecipientFakeClient({
+				indexed: { email: "user@example.com", userId: "abc123" },
+				byEmail: { email: "user@example.com", userId: "abc123", kindleAddress: "reader@kindle.com" },
+			});
+
+			const recipient = await initAuth(client).findExportRecipient(USER);
+
+			expect(recipient?.kindleAddress).toBe("reader@kindle.com");
+			const get = commands.find((c) => c.name === "GetCommand");
+			expect(Object.values(z.record(z.string(), z.string()).parse(get?.input.ExpressionAttributeNames))).toContain("kindleAddress");
+		});
+
 		it("returns null when the index has no row", async () => {
 			const { client } = createRecipientFakeClient({});
 
@@ -516,6 +529,55 @@ describe("initDynamoDbAuth", () => {
 		});
 	});
 
+	describe("setKindleAddress", () => {
+		it("stores the address conditionally on the user's row, so a deleted account cannot be resurrected", async () => {
+			const { client, commands } = createQueryFakeClient({
+				row: { email: "user@example.com", userId: "abc123" },
+			});
+
+			await initAuth(client).setKindleAddress({
+				userId: USER,
+				kindleAddress: KindleAddressSchema.parse("reader@kindle.com"),
+			});
+
+			const update = commands.find((c) => c.name === "UpdateCommand");
+			expect(update?.input).toStrictEqual({
+				TableName: "users",
+				Key: { email: "user@example.com" },
+				UpdateExpression: "SET kindleAddress = :kindleAddress",
+				ConditionExpression: "attribute_exists(email)",
+				ExpressionAttributeValues: { ":kindleAddress": "reader@kindle.com" },
+			});
+		});
+
+		it("removes the address when the reader removes it", async () => {
+			const { client, commands } = createQueryFakeClient({
+				row: { email: "user@example.com", userId: "abc123" },
+			});
+
+			await initAuth(client).setKindleAddress({ userId: USER, kindleAddress: undefined });
+
+			const update = commands.find((c) => c.name === "UpdateCommand");
+			expect(update?.input).toStrictEqual({
+				TableName: "users",
+				Key: { email: "user@example.com" },
+				UpdateExpression: "REMOVE kindleAddress",
+				ConditionExpression: "attribute_exists(email)",
+			});
+		});
+
+		it("no-ops when the user row is already gone", async () => {
+			const { client, commands } = createQueryFakeClient({});
+
+			await initAuth(client).setKindleAddress({
+				userId: USER,
+				kindleAddress: KindleAddressSchema.parse("reader@kindle.com"),
+			});
+
+			expect(commands.map((c) => c.name)).toEqual(["QueryCommand"]);
+		});
+	});
+
 	describe("markActivationThresholdReached", () => {
 		it("stores the crossing instant conditionally on the user's row, so a deleted account cannot be resurrected", async () => {
 			const { client, commands } = createQueryFakeClient({
@@ -730,6 +792,16 @@ describe("initDynamoDbAuth", () => {
 				earlyIntentionalSaves: 0,
 			});
 			expect(commands.find((c) => c.name === "QueryCommand")?.input.IndexName).toBe("userId-index");
+		});
+
+		it("carries the Send to Kindle address the row holds", async () => {
+			const { client } = createQueryFakeClient({
+				row: { email: "user@example.com", userId: "abc123", kindleAddress: "reader@free.kindle.com" },
+			});
+
+			const user = await initAuth(client).findUserById(USER);
+
+			expect(user?.kindleAddress).toBe("reader@free.kindle.com");
 		});
 
 		it("carries the keep-offer state the row holds", async () => {

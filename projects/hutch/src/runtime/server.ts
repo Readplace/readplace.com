@@ -51,6 +51,7 @@ import type {
 	FindHomeReadlist,
 	SetHomeReadlist,
 	SetQueueDigestOptOut,
+	SetKindleAddress,
 	SetUserAppearance,
 	SetUserDisplayName,
 	UpdatePassword,
@@ -321,6 +322,9 @@ import type { ExtractLinksFromPageUrl } from "@packages/extract-links-from-page"
 import { initSaveRoutes } from "./web/pages/save/save.page";
 import { type ValidateSaveableUrl, withNewSavePreparation, withPrivateItemRefusal } from "@packages/domain/article";
 import { initViewRoutes } from "./web/pages/view/view.page";
+import { initSendEpubRoutes } from "./web/pages/send-epub/send-epub.page";
+import { initSendArticleEpub } from "./web/shared/epub/send-article-epub";
+import { initBuildArticleEpub } from "./web/shared/epub/article-epub";
 import { initViewHighlightsRoutes } from "./web/pages/view/view-highlights.page";
 import { VIEW_HIGHLIGHTS_MOUNT } from "./web/pages/view/view-highlights-paths";
 import { initClaimViewHighlights } from "./web/pages/view/claim-view-highlights";
@@ -475,6 +479,7 @@ export interface AppDependencies {
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
+	setKindleAddress: SetKindleAddress;
 	setUserDisplayName: SetUserDisplayName;
 	googleAuth?: {
 		exchangeGoogleCode: ExchangeGoogleCode;
@@ -1789,6 +1794,31 @@ export function createApp(dependencies: AppDependencies): Express {
 		claimDailySaves,
 	}));
 	app.use("/view", viewRouter);
+
+	app.use(
+		initSendEpubRoutes({
+			sendArticleEpub: initSendArticleEpub({
+				appOrigin,
+				findUserById: deps.findUserById,
+				findArticleByUrl: deps.findArticleByUrl,
+				readArticleContent: deps.readArticleContent,
+				findGeneratedSummary: deps.findGeneratedSummary,
+				listArticleHighlights: deps.listArticleHighlights,
+				readCanonicalSnapshot: deps.readCanonicalSnapshot,
+				buildArticleEpub: initBuildArticleEpub({
+					readArticleImage: deps.readArticleImage,
+					logError: deps.logError,
+					now: deps.now,
+				}),
+				sendEmail: deps.sendEmail,
+				logError: deps.logError,
+				now: deps.now,
+			}),
+			requireNotLocked,
+			recordAnalyticsEvent,
+			now: deps.now,
+		}),
+	);
 
 	app.use(initAdminRoutes(deps, { appOrigin, buildBannerState, emitLifecycleEmailSent }));
 

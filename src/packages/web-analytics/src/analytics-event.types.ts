@@ -326,6 +326,30 @@ export interface EpubBookDownloadedEvent {
 	is_authenticated: 0 | 1;
 }
 
+type EpubSentDestination = "kindle" | "self";
+
+export type EpubSentOutcome =
+	| "sent"
+	| "rejected"
+	| "failed"
+	| "not-an-article"
+	| "verify-email"
+	| "no-kindle-address"
+	| "signup-required";
+
+export interface EpubSentEvent {
+	stream: typeof STREAMS.analytics;
+	event: typeof ANALYTICS_EVENTS.epubSent;
+	timestamp: string;
+	path: string;
+	destination: EpubSentDestination;
+	outcome: EpubSentOutcome;
+	article_host: string;
+	after_signup: 0 | 1;
+	visitor_id: string;
+	is_authenticated: 0 | 1;
+}
+
 /**
  * Emitted when a user signals intent to save an article to their queue. Born on
  * the public reader's "Save to My Readlist" click — the warmest funnel moment,
@@ -578,6 +602,7 @@ export type AnalyticsEvent =
 	| EpubImagesOverBudgetEvent
 	| EpubBookStartedEvent
 	| EpubBookDownloadedEvent
+	| EpubSentEvent
 	| HighlightCreatedEvent
 	| HighlightDeletedEvent
 	| HighlightNoteSavedEvent

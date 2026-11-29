@@ -173,7 +173,29 @@ describe("GET /privacy", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("What Readplace keeps from a connected Gmail account, and when it deletes each part, is set out under Connected Gmail accounts. Database backups keep a deleted record for up to 35 days.");
+		expect(response.text).toContain("What Readplace keeps from a connected Gmail account, and when it deletes each part, is set out under Connected Gmail accounts. How long your Send to Kindle address is kept is set out under Send to Kindle. Database backups keep a deleted record for up to 35 days.");
+	});
+
+	it("says what Send to Kindle stores, when a file goes to Amazon, and what deletes the address", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		const doc = new JSDOM(response.text).window.document;
+		const section = Array.from(doc.querySelectorAll(".legal-page__section")).find(
+			(candidate) => candidate.querySelector("h2")?.textContent === "Send to Kindle",
+		);
+		assert(section, "the privacy page must carry a Send to Kindle section");
+		expect(section.textContent).toContain("Readplace stores that address so it can email an article's EPUB to your Kindle library.");
+		expect(section.textContent).toContain("Readplace sends a file to Amazon only when you press Send to Kindle");
+		expect(section.textContent).toContain("Amazon then holds the file under its own terms.");
+		expect(section.textContent).toContain(
+			"The address is deleted when you remove it on your Account page or when you delete your account, and your data export includes it.",
+		);
+		expect(response.text).toContain(
+			"used only to email the EPUB of an article you ask Readplace to send to your Kindle.",
+		);
+		expect(response.text).toContain("and Amazon, when you send an article to your Kindle address.");
+		expect(response.text).toContain("How long your Send to Kindle address is kept is set out under Send to Kindle.");
 	});
 
 	it("says how long a file uploaded before signing up is kept", async () => {

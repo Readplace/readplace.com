@@ -1,0 +1,17 @@
+{{#each forms}}
+<form class="send-epub__form send-epub__form--{{../placement}}" method="POST" action="{{action}}" data-test-send-epub-form="{{destination}}">
+  <input type="hidden" name="url" value="{{../articleUrl}}">
+  <input type="hidden" name="destination" value="{{destination}}">
+  <input type="hidden" name="return" value="{{../returnPath}}">
+  {{#if afterSignup}}
+  <input type="hidden" name="after_signup" value="1">
+  {{/if}}
+  {{#if ../menu}}
+  <button type="submit" class="menu__item article-body__menu-link" aria-label="{{ariaLabel}}" data-test-send-epub="{{destination}}">{{icon iconName}}<span>{{label}}</span></button>
+  {{else if ../toolbar}}
+  <button type="submit" class="btn btn--neutral btn--icon" aria-label="{{ariaLabel}}"{{#if autofocus}} autofocus{{/if}} data-test-send-epub="{{destination}}">{{icon iconName}}<span class="sr-only">{{label}}</span></button>
+  {{else}}
+  <button type="submit" class="btn btn--secondary" aria-label="{{ariaLabel}}"{{#if autofocus}} autofocus{{/if}} data-test-send-epub="{{destination}}">{{label}}</button>
+  {{/if}}
+</form>
+{{/each}}

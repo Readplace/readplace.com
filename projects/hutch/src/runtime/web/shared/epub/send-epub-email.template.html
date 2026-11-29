@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{title}}</title>
+    <style>
+      @media (min-width: 768px) {
+        .email-card__body {
+          padding: 40px !important;
+        }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:0;background-color:{{colors.muted}};font-family:{{fontStack}};">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:{{colors.muted}};padding:40px 20px;font-family:{{fontStack}};table-layout:fixed;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:100%;background-color:{{colors.card}};border:1px solid {{colors.border}};border-radius:12px;">
+            <tr>
+              <td class="email-card__body" style="padding:24px;">
+                {{#each paragraphs}}
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:{{@root.colors.mutedForeground}};">{{this}}</p>
+                {{/each}}
+                {{#if kobo}}
+                <p style="margin:24px 0 8px;font-size:16px;line-height:1.6;font-weight:600;color:{{colors.mutedForeground}};">{{kobo.heading}}</p>
+                <ol style="margin:0 0 16px;padding-left:20px;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">
+                  {{#each kobo.steps}}
+                  <li style="margin:0 0 8px;">{{this}}</li>
+                  {{/each}}
+                </ol>
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">{{kobo.guideBefore}} <a href="{{kobo.guideUrl}}" style="color:{{colors.primaryText}};text-decoration:underline;">{{kobo.guideLink}}</a>.</p>
+                {{/if}}
+                <p style="margin:24px 0 0;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">{{signoff}}</p>
+                <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:{{colors.mutedForeground}};">{{postalAddress}}</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

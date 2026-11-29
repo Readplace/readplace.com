@@ -1,4 +1,34 @@
 export const enUS = {
+	accountKindle: {
+		heading: "Send to Kindle",
+		address: {
+			title: "Your Send to Kindle address",
+			description: "Readplace emails an article's EPUB to this address when you press Send to Kindle.",
+			none: "No address added yet.",
+			label: "Send to Kindle address",
+			placeholder: "name@kindle.com",
+			save: "Save address",
+			remove: "Remove address",
+			invalid: "Use your Send to Kindle address, which ends in @kindle.com or @free.kindle.com",
+			saved: "Send to Kindle address saved",
+			removed: "Send to Kindle address removed",
+		},
+		approve: {
+			title: "Approve Readplace on Amazon",
+			intro: "Amazon delivers documents only from addresses on your Approved Personal Document Email List. Add {sender} to it once:",
+			steps: {
+				open: "On Amazon, open Manage Your Content and Devices.",
+				preferences: "Under Preferences, scroll down to Personal Document Settings.",
+				approvedList: "Under Approved Personal Document Email List, choose Add a new e-mail address.",
+				add: "Enter {sender} and choose Add Address.",
+			},
+			helpBefore: "Amazon explains the list on",
+			helpLink: "its help page",
+			helpAfter: ".",
+			cannotSee:
+				"Readplace cannot see whether Amazon accepted a document. If a book does not arrive, the sender is not yet approved or the address is wrong.",
+		},
+	},
 	connectedApps: {
 		summary: {
 			title: { one: "{count} app connected", other: "{count} apps connected" },

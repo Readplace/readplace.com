@@ -299,3 +299,19 @@
 .account-billing__elements-actions .btn:disabled .account__action-loader {
   display: flex;
 }
+
+.account-kindle__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.account-kindle__steps {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}

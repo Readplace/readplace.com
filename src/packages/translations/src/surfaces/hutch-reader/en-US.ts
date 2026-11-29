@@ -1,4 +1,47 @@
 export const enUS = {
+	sendEpub: {
+		kindle: {
+			label: "Send to Kindle",
+			ariaLabel: "Send this article to your Kindle by email",
+		},
+		self: {
+			label: "Email me the EPUB",
+			ariaLabel: "Email this article's EPUB to yourself",
+		},
+		ready: {
+			title: "Ready to send",
+			kindle: "Press Send to Kindle to email this article to your Kindle.",
+			self: "Press Email me the EPUB to email this article to yourself.",
+		},
+		status: {
+			sent: {
+				kindle: {
+					title: "Sent to your Kindle address",
+					before: "The email left Readplace. If the book does not arrive, check that readplace@readplace.com is on Amazon's approved list in",
+					link: "Send to Kindle on your Account page",
+					after: ".",
+				},
+				self: {
+					title: "EPUB sent",
+					body: "Check your inbox for the email with the EPUB attached.",
+				},
+			},
+			rejected: {
+				title: "Couldn't send the EPUB",
+				before: "The email could not be sent. Check the address on",
+				link: "your Account page",
+				after: ".",
+			},
+			failed: {
+				title: "Couldn't send the EPUB",
+				body: "Something went wrong sending the email. Try again in a moment.",
+			},
+			verifyEmail: {
+				title: "Verify your email first",
+				body: "Readplace sends an EPUB by email only once your address is verified. Open the verification link Readplace emailed you, then try again.",
+			},
+		},
+	},
 	readerOffline: {
 		banner: {
 			unavailable: "Readplace couldn't get this article's content, so it can't be read offline.",

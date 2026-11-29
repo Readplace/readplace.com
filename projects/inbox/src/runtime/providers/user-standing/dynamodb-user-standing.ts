@@ -4,7 +4,7 @@ import {
 	dynamoField,
 } from "@packages/storage-client";
 import { z } from "zod";
-import { AppearancePreferenceSchema, DisplayNameSchema, UserIdSchema } from "@packages/domain/user";
+import { AppearancePreferenceSchema, DisplayNameSchema, KindleAddressSchema, UserIdSchema } from "@packages/domain/user";
 import { OAuthClientIdSchema } from "@packages/domain/oauth";
 import { SessionRow } from "@packages/web-session";
 import type {
@@ -27,6 +27,7 @@ const UserStandingRow = z.object({
 	keepOfferDismissedAt: dynamoField(z.string()),
 	ageLockedAt: dynamoField(z.string()),
 	earlyIntentionalSaves: dynamoField(z.number()),
+	kindleAddress: dynamoField(KindleAddressSchema),
 });
 
 /** Read/heal access to the user and session rows hutch owns. */
@@ -50,7 +51,7 @@ export function initDynamoDbUserStanding(deps: {
 			IndexName: "userId-index",
 			KeyConditionExpression: "userId = :userId",
 			ExpressionAttributeValues: { ":userId": userId },
-			ProjectionExpression: "userId, email, emailVerified, registeredAt, appearance, displayName, signupOAuthClientId, activationThresholdReachedAt, keepOfferDismissedAt, ageLockedAt, earlyIntentionalSaves",
+			ProjectionExpression: "userId, email, emailVerified, registeredAt, appearance, displayName, signupOAuthClientId, activationThresholdReachedAt, keepOfferDismissedAt, ageLockedAt, earlyIntentionalSaves, kindleAddress",
 			Limit: 1,
 		});
 		const row = items[0];
@@ -67,6 +68,7 @@ export function initDynamoDbUserStanding(deps: {
 			keepOfferDismissedAt: row.keepOfferDismissedAt,
 			ageLockedAt: row.ageLockedAt,
 			earlyIntentionalSaves: row.earlyIntentionalSaves ?? 0,
+			kindleAddress: row.kindleAddress,
 		};
 	};
 

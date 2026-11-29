@@ -2,7 +2,7 @@ import assert from "node:assert";
 import { randomBytes } from "node:crypto";
 import type { ReadlistFilter } from "@packages/domain/article";
 import type { OAuthClientId, OAuthGrantId } from "@packages/domain/oauth";
-import type { AppearancePreference, DisplayName, UserId } from "@packages/domain/user";
+import type { AppearancePreference, DisplayName, KindleAddress, UserId } from "@packages/domain/user";
 import {
 	UserIdSchema,
 	authenticatedUserIdFrom,
@@ -40,6 +40,7 @@ import type {
 	MarkSessionEmailVerified,
 	SaveAppleRefreshToken,
 	SetQueueDigestOptOut,
+	SetKindleAddress,
 	MarkSessionAdminMfaVerified,
 	SetSessionReadlistFilter,
 	SetUserAppearance,
@@ -71,6 +72,7 @@ interface StoredUser {
 	displayName?: DisplayName;
 	signupOAuthClientId: OAuthClientId | null;
 	queueDigestOptOutAt?: string;
+	kindleAddress?: KindleAddress;
 	activationThresholdReachedAt?: string;
 	keepOfferDismissedAt?: string;
 	exportDeliveredRequestedAt?: string;
@@ -137,6 +139,7 @@ export function initInMemoryAuth(opts: {
 	setHomeReadlist: SetHomeReadlist;
 	setUserDisplayName: SetUserDisplayName;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
+	setKindleAddress: SetKindleAddress;
 	markActivationThresholdReached: MarkActivationThresholdReached;
 	setKeepOfferDismissed: SetKeepOfferDismissed;
 	deleteUser: (email: string) => Promise<void>;
@@ -392,6 +395,7 @@ export function initInMemoryAuth(opts: {
 					email: user.email,
 					deletedAt: user.deletedAt,
 					exportDeliveredRequestedAt: user.exportDeliveredRequestedAt,
+					kindleAddress: user.kindleAddress,
 				};
 			}
 		}
@@ -496,6 +500,7 @@ export function initInMemoryAuth(opts: {
 					activationThresholdReachedAt: user.activationThresholdReachedAt,
 					keepOfferDismissedAt: user.keepOfferDismissedAt,
 					earlyIntentionalSaves: earlyIntentionalSaves.get(user.id) ?? 0,
+					kindleAddress: user.kindleAddress,
 				};
 			}
 		}
@@ -558,6 +563,15 @@ export function initInMemoryAuth(opts: {
 		for (const user of users.values()) {
 			if (user.id === userId) {
 				user.queueDigestOptOutAt = optedOutAt;
+				return;
+			}
+		}
+	};
+
+	const setKindleAddress: SetKindleAddress = async ({ userId, kindleAddress }) => {
+		for (const user of users.values()) {
+			if (user.id === userId) {
+				user.kindleAddress = kindleAddress;
 				return;
 			}
 		}
@@ -648,6 +662,7 @@ export function initInMemoryAuth(opts: {
 		setHomeReadlist,
 		setUserDisplayName,
 		setQueueDigestOptOut,
+		setKindleAddress,
 		markActivationThresholdReached,
 		setKeepOfferDismissed,
 		getAcquisitionAttribution,

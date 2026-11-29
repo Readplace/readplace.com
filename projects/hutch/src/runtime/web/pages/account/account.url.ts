@@ -72,6 +72,10 @@ export function buildConnectedAppDisconnectUrl(params: {
 
 export const ACCOUNT_APPEARANCE_URL = "/account/appearance";
 export const ACCOUNT_PROFILE_URL = "/account/profile";
+export const ACCOUNT_KINDLE_URL = "/account/kindle";
+export const ACCOUNT_KINDLE_REMOVE_URL = "/account/kindle/remove";
+export const ACCOUNT_KINDLE_SECTION_ID = "account-section-kindle";
+export const ACCOUNT_KINDLE_SECTION_HREF = `/account#${ACCOUNT_KINDLE_SECTION_ID}`;
 export const ACCOUNT_CANCEL_URL = "/account/cancel";
 export const ACCOUNT_DELETE_URL = "/account/delete";
 export const ACCOUNT_REACTIVATE_URL = "/account/reactivate";

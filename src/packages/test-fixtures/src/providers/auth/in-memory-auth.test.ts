@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { OAuthClientIdSchema, OAuthGrantIdSchema } from "@packages/domain/oauth";
 import type { UserId } from "@packages/domain/user";
-import { DisplayNameSchema, UserIdSchema, hashPassword, verifyPassword } from "@packages/domain/user";
+import { DisplayNameSchema, KindleAddressSchema, UserIdSchema, hashPassword, verifyPassword } from "@packages/domain/user";
 import { SESSION_TTL_SECONDS } from "@packages/web-session";
 import { initInMemoryAuth } from "./in-memory-auth";
 
@@ -1287,6 +1287,7 @@ describe("initInMemoryAuth", () => {
 				activationThresholdReachedAt: undefined,
 				keepOfferDismissedAt: undefined,
 				ageLockedAt: undefined,
+				kindleAddress: undefined,
 				earlyIntentionalSaves: 0,
 			});
 		});
@@ -1314,8 +1315,40 @@ describe("initInMemoryAuth", () => {
 				activationThresholdReachedAt: undefined,
 				keepOfferDismissedAt: undefined,
 				ageLockedAt: undefined,
+				kindleAddress: undefined,
 				earlyIntentionalSaves: 0,
 			});
+		});
+	});
+
+	describe("setKindleAddress", () => {
+		it("stores the address where both the account page and the data export read it, and removes it", async () => {
+			const auth = makeAuth();
+			const created = await auth.createUser({ email: "reader@example.com", password: "password123" });
+			assert(created.ok, "User creation failed");
+			const kindleAddress = KindleAddressSchema.parse("reader@kindle.com");
+
+			await auth.setKindleAddress({ userId: created.userId, kindleAddress });
+
+			expect((await auth.findUserById(created.userId))?.kindleAddress).toBe("reader@kindle.com");
+			expect((await auth.findExportRecipient(created.userId))?.kindleAddress).toBe("reader@kindle.com");
+
+			await auth.setKindleAddress({ userId: created.userId, kindleAddress: undefined });
+
+			expect((await auth.findUserById(created.userId))?.kindleAddress).toBeUndefined();
+		});
+
+		it("is a no-op for an unknown userId", async () => {
+			const auth = makeAuth();
+			const created = await auth.createUser({ email: "reader@example.com", password: "password123" });
+			assert(created.ok, "User creation failed");
+
+			await auth.setKindleAddress({
+				userId: UserIdSchema.parse("nobody"),
+				kindleAddress: KindleAddressSchema.parse("reader@kindle.com"),
+			});
+
+			expect((await auth.findUserById(created.userId))?.kindleAddress).toBeUndefined();
 		});
 	});
 

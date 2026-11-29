@@ -1,4 +1,6 @@
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
+import type { SendEpubActions } from "../../shared/epub/send-epub-actions.component";
+import type { SendEpubDestination } from "../../shared/epub/send-epub-email";
 import {
 	type ReaderSectionInput,
 	requestedReaderSection,
@@ -118,7 +120,7 @@ import type { AdvertisedClientNameInCategory } from "@packages/supported-clients
 import { type EffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
 import type { ArticleDiscoveryQuery, GeneratedContentAccess, ReadlistFilter, SavedArticle, ShownSummary, Viewer } from "@packages/domain/article";
 import { generatedContentOf } from "../../generated-content-of";
-import { ownedEnclosuresByUrl, resolveArticleDiscovery, viewerFor } from "@packages/domain/article";
+import { offersEpubDownload, ownedEnclosuresByUrl, resolveArticleDiscovery, viewerFor } from "@packages/domain/article";
 import type { IssueLinksOnViewSurface } from "@packages/provider-contracts/events";
 import { overlayResolution } from "../../../domain/resolve-on-view/request-resolution-on-view";
 import { requestCanCapture } from "../../onboarding/capture-capable-request";
@@ -517,6 +519,20 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 
 	const readerReturnPath = (req: Request, articleId: string): string =>
 		readerPathForReadlist(req)(articleId, requestReadlistContext(req).state.readlist === HAND_PICKED_SCOPE ? HAND_PICKED_SCOPE : undefined);
+
+	const epubSendFor = (input: {
+		req: Request;
+		article: SavedArticle;
+		ready: SendEpubDestination | undefined;
+	}): SendEpubActions | undefined =>
+		isNativeSurface(input.req) || parseEmailIssueArticleUrl(input.article.url) !== undefined || !offersEpubDownload(input.article)
+			? undefined
+			: {
+					articleUrl: input.article.url,
+					returnPath: readerReturnPath(input.req, input.article.id.value),
+					ready: input.ready,
+					source: "reader",
+				};
 
 	const epubGuideFor = (req: Request, article: SavedArticle): EpubDownloadGuide | undefined =>
 		isNativeSurface(req) || parseEmailIssueArticleUrl(article.url) !== undefined
@@ -925,6 +941,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		readerPathForReadlist,
 		readerReturnPath,
 		epubGuideFor,
+		epubSendFor,
 		gmailEligibleFor,
 		resolveOnboardingSignals,
 		savesAcrossReadlists,

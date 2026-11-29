@@ -345,7 +345,7 @@ describe("downloads", () => {
 	});
 
 	it("swaps the toolbar's slot out of band with the link a page hands it", () => {
-		const doc = parse(renderReaderDownloadsSlotOob({ downloadHref: "/view/example.com/a?format=epub&utm_source=view-article", guide: undefined, emphasis: "icon", placements: ["toolbar"] }));
+		const doc = parse(renderReaderDownloadsSlotOob({ downloadHref: "/view/example.com/a?format=epub&utm_source=view-article", guide: undefined, emphasis: "icon", send: undefined, placements: ["toolbar"] }));
 
 		const slot = doc.querySelector("[data-test-downloads-slot]");
 		assert(slot, "the out-of-band downloads slot must render");
@@ -360,7 +360,7 @@ describe("downloads", () => {
 	});
 
 	it("links the owner reader's out-of-band download from the reader's own section", () => {
-		const doc = parse(renderReaderDownloadsOob({ articleUrl: "https://example.com/a", appClient: undefined, guide: undefined }));
+		const doc = parse(renderReaderDownloadsOob({ articleUrl: "https://example.com/a", appClient: undefined, guide: undefined, send: undefined }));
 
 		const download = doc.querySelector('#reader-downloads-slot [data-test-download="epub"]');
 		assert(download, "the owner reader's out-of-band slot must carry the EPUB link");
@@ -440,7 +440,7 @@ describe("downloads on a platform with no EPUB reader", () => {
 
 	it("swaps the gated slot in out of band with no id inside it", () => {
 		const doc = parse(
-			renderReaderDownloadsOob({ articleUrl: "https://example.com/a", appClient: undefined, guide: WINDOWS_GUIDE }),
+			renderReaderDownloadsOob({ articleUrl: "https://example.com/a", appClient: undefined, guide: WINDOWS_GUIDE, send: undefined }),
 		);
 
 		const slot = doc.querySelector("#reader-downloads-slot");
@@ -867,7 +867,7 @@ describe("download emphasis", () => {
 	});
 
 	it("draws the guide button and its fallback as a labelled primary when swapped in out of band", () => {
-		const doc = parse(renderReaderDownloadsSlotOob({ downloadHref: DOWNLOAD_HREF, guide: WINDOWS_GUIDE, emphasis: "labelled", placements: ["toolbar"] }));
+		const doc = parse(renderReaderDownloadsSlotOob({ downloadHref: DOWNLOAD_HREF, guide: WINDOWS_GUIDE, emphasis: "labelled", send: undefined, placements: ["toolbar"] }));
 		const slot = doc.querySelector("#reader-downloads-slot");
 		assert(slot, "the out-of-band slot must render");
 

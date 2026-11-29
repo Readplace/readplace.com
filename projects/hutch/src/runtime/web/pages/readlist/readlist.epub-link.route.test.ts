@@ -226,7 +226,7 @@ describe("GET /queue/:id/view Download on a platform with no EPUB reader", () =>
 			...shareOob,
 			"article-body-reader-notice",
 		]);
-		expect(slotShape(document)).toEqual({ children: ["BUTTON", "DETAILS"], opener: "reader-download-guide" });
+		expect(slotShape(document)).toEqual({ children: ["BUTTON", "DETAILS", "FORM", "FORM"], opener: "reader-download-guide" });
 	});
 });
 
@@ -272,7 +272,7 @@ describe("GET /queue/:id/view owner Download", () => {
 			headers: BROWSER_REQUEST_HEADERS,
 		});
 
-		expect(slotShape(document)).toEqual({ children: ["BUTTON", "DETAILS"], opener: "reader-download-guide" });
+		expect(slotShape(document)).toEqual({ children: ["BUTTON", "DETAILS", "FORM", "FORM"], opener: "reader-download-guide" });
 		const dialog = document.querySelector('[data-test-confirm-popover="download-guide"]');
 		assert(dialog, "the reader must carry the download guide");
 		expect(dialog.querySelector(".confirm-popover__title")?.textContent).toBe("Reading an EPUB on Windows");
@@ -288,7 +288,7 @@ describe("GET /queue/:id/view owner Download", () => {
 			headers: MACOS_HEADERS,
 		});
 
-		expect(slotShape(document)).toEqual({ children: ["A"], opener: undefined });
+		expect(slotShape(document)).toEqual({ children: ["A", "FORM", "FORM"], opener: undefined });
 		expect(epubLinks(document)).toEqual([{ inDialog: false, href: ownerEpubHref(articleId) }]);
 	});
 });
@@ -392,5 +392,57 @@ describe("GET /queue/:id/view Download on an uploaded audio or video item", () =
 		expect(response.status).toBe(200);
 		expect(response.headers["content-type"]).toContain("application/epub+zip");
 		expect(response.headers["content-disposition"]).toMatch(/^attachment; filename=/);
+	});
+});
+
+describe("GET /queue/:id/view Send to Kindle and Email me the EPUB", () => {
+	function sendForms(container: Element) {
+		return Array.from(container.querySelectorAll("[data-test-send-epub-form]"), (form) => ({
+			destination: form.getAttribute("data-test-send-epub-form"),
+			action: form.getAttribute("action"),
+			url: form.querySelector('input[name="url"]')?.getAttribute("value"),
+			returnPath: form.querySelector('input[name="return"]')?.getAttribute("value"),
+		}));
+	}
+
+	it("offers both actions beside the toolbar's and the menu's Download, returning to this reader page", async () => {
+		const { document, articleId } = await openReaderHarness({ ready: true, headers: BROWSER_REQUEST_HEADERS });
+
+		const expected = [
+			{
+				destination: "kindle",
+				action: "/send-epub?utm_source=reader&utm_medium=internal&utm_content=send-to-kindle",
+				url: ARTICLE_URL,
+				returnPath: `/queue/${articleId}/view`,
+			},
+			{
+				destination: "self",
+				action: "/send-epub?utm_source=reader&utm_medium=internal&utm_content=email-epub",
+				url: ARTICLE_URL,
+				returnPath: `/queue/${articleId}/view`,
+			},
+		];
+		expect(sendForms(downloadsSlot(document))).toEqual(expected);
+		const menuSlot = document.querySelector("[data-test-menu-downloads-slot]");
+		assert(menuSlot, "the menu downloads slot must render");
+		expect(sendForms(menuSlot)).toEqual(expected);
+	});
+
+	it("shows the outcome of a send the reader just made", async () => {
+		const doc = await openReader({ ready: true, query: "?send-status=sent&send-to=self", headers: BROWSER_REQUEST_HEADERS });
+
+		const notice = doc.querySelector('[data-test-alert="send-epub"]');
+		assert(notice, "the send notice must render");
+		expect([notice.getAttribute("data-test-alert-variant"), notice.querySelector("[data-test-alert-title]")?.textContent]).toEqual([
+			"success",
+			"EPUB sent",
+		]);
+	});
+
+	it("offers neither action while the article has no content to download", async () => {
+		const doc = await openReader({ ready: false, headers: BROWSER_REQUEST_HEADERS });
+
+		const slot = downloadsSlot(doc);
+		expect([slot.classList.contains("article-body__downloads-slot--hidden"), sendForms(slot)]).toEqual([true, []]);
 	});
 });

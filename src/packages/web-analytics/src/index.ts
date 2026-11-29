@@ -110,6 +110,8 @@ export {
 	type EpubImagesOverBudgetEvent,
 	type EpubBookStartedEvent,
 	type EpubBookDownloadedEvent,
+	type EpubSentEvent,
+	type EpubSentOutcome,
 	type ViewSaveIntentEvent,
 } from "./analytics-event.types";
 export {
