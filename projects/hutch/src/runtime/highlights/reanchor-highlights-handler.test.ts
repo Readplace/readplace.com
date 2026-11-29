@@ -117,6 +117,7 @@ function makeHarness(overrides: Overrides = {}) {
 		const stored = await readArticleContent({ url, viewer: viewerFor(READER_ONE) });
 		assert(stored.kind === "article");
 		return prepareReaderContent({
+			presentation: "article",
 			content: stored.body,
 			appOrigin: APP_ORIGIN,
 			url,
@@ -272,6 +273,7 @@ describe("initReanchorHighlightsHandler", () => {
 		})({ url: URL_A, viewer: viewerFor(READER_ONE) });
 		assert(stored.kind === "article");
 		const rendered = prepareReaderContent({
+			presentation: "article",
 			content: stored.body,
 			appOrigin: APP_ORIGIN,
 			url: URL_A,

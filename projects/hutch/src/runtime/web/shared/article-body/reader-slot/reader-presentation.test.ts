@@ -231,4 +231,30 @@ describe("renderReaderReady email-issue presentation", () => {
 		expect(linkLabel(link)).toEqual({ title: "Pay", ariaLabel: null, marked: false });
 		expect(declaredBox(imageBy(content, "img"))).toEqual({ size: null, style: null });
 	});
+
+	it("keeps boosted section navigation and declared sizes on a paged issue's cross-section links", () => {
+		const html = `<p><a href="#section-chapter-2">Jump to chapter 2</a></p>
+<h2>Chapter 1</h2><p>${"word ".repeat(60)}</p><p><img src="${ICON_SRC}" alt="Logo" width="22" height="22"></p>
+<h2>Chapter 2</h2><p>${"word ".repeat(60)}</p>`;
+		const content = parse(
+			renderReaderReady({
+				readerSection: { ...READER_SECTION, thresholdBytes: 600 },
+				url: "https://manager.readplace.test/p/issue",
+				appOrigin: "https://readplace.com",
+				content: articleBody(html),
+				presentation: "email-issue",
+			}).html,
+		).querySelector("[data-test-reader-content]");
+		assert(content, "reader content must be rendered");
+		const jump = content.querySelector('a[href*="section=2"]');
+		assert(jump, "the jump link must point at the second section page");
+
+		expect({
+			boost: jump.getAttribute("hx-boost"),
+			target: jump.getAttribute("hx-target"),
+			select: jump.getAttribute("hx-select"),
+			swap: jump.getAttribute("hx-swap"),
+		}).toEqual({ boost: "true", target: "main", select: "main", swap: "outerHTML show:none" });
+		expect(declaredBox(imageBy(content, `img[src="${ICON_SRC}"]`)).size).toBe("22x22");
+	});
 });

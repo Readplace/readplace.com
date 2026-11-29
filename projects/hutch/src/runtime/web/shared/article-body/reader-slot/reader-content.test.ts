@@ -41,6 +41,7 @@ function prepare(input: {
 	highlights?: readonly Highlight[];
 }) {
 	return prepareReaderContent({
+		presentation: "article",
 		content: articleBody(input.content),
 		appOrigin: APP_ORIGIN,
 		url: TEST_READER_URL,
@@ -240,6 +241,7 @@ describe("prepareReaderContent text", () => {
 		);
 		const pages = [1, 2, 3].map((requested) =>
 			prepareReaderContent({
+				presentation: "article",
 				content,
 				appOrigin: APP_ORIGIN,
 				url: TEST_READER_URL,
@@ -281,6 +283,7 @@ describe("prepareReaderContent at the reader body limit", () => {
 
 		const startedAt = performance.now();
 		const prepared = prepareReaderContent({
+			presentation: "article",
 			content,
 			appOrigin: APP_ORIGIN,
 			url: mintPrivateItemUrl(UploadIdSchema.parse("0123456789abcdef0123456789abcdef")),

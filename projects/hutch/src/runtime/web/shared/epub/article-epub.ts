@@ -40,6 +40,7 @@ function chapterBodyOf(params: {
 		content: params.contentHtml,
 		appOrigin: highlighted.appOrigin,
 		url: params.articleUrl,
+		presentation: "article",
 		section: WHOLE_DOCUMENT_SECTION,
 		highlights: highlighted.highlights,
 	});
