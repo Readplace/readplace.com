@@ -53,7 +53,6 @@ import { batchFromSingular } from "./batch-from-singular";
 import { readplaceUnwrapPreprocessor } from "./web/pages/view/readplace-unwrap-preprocessor";
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "./web/shared/article-body/reader-slot/section-pages";
 import { unwrappedPreProcessors, withUnwrapPreprocessing } from "./web/unwrap-preprocessors";
-import { initFoundingAllocation } from "./web/shared/founding-progress/founding-allocation";
 import { isStaticAssetRequestPath } from "./web/static-asset-paths";
 import { type AnalyticsEvent, createAnalyticsMiddleware } from "@packages/web-analytics";
 import { createViewerIdentityMiddleware } from "@packages/viewer-identity";
@@ -66,38 +65,6 @@ import type {
 import type { ActivationThresholdReachedEvent } from "./domain/engagement/funnel-events";
 import type { LifecycleEmailSentEvent } from "./observability/lifecycle-email-events";
 import type { PasswordResetRefusedEvent } from "./web/auth/request-password-reset";
-
-export type {
-	AdminBundle,
-	ArticleCrawlBundle,
-	ArticleStoreBundle,
-	AuthBundle,
-	BotDefenseBundle,
-	ConversionsBundle,
-	EmailBundle,
-	EmailVerificationBundle,
-	EventsBundle,
-	FoundingAllocationBundle,
-	FreshnessBundle,
-	GoogleAuthBundle,
-	ImportSessionBundle,
-	OAuthBundle,
-	ParserBundle,
-	PasswordResetBundle,
-	BrowserHandoffBundle,
-	PaymentMethodsBundle,
-	PendingHtmlBundle,
-	PendingPdfBundle,
-	PendingSignupBundle,
-	SharedBundle,
-	HostedCheckoutBundle,
-	SubscriptionBillingBundle,
-	SubscriptionProvidersBundle,
-	RelatedArticlesBundle,
-	SummaryBundle,
-	TestAppFixture,
-	TrialSchedulerBundle,
-} from "@packages/web-test-harness";
 
 export const TEST_EDGE_SECRET = "test-edge-secret";
 export const TEST_KEEP_OFFER_COUPON_ID = "coupon_test_keep_offer";
@@ -114,7 +81,6 @@ interface TestAppOverrides {
 	resolveCanonicalIdentity?: (url: string) => Promise<string>;
 	fetchFirefoxDownloadUrl?: FetchFirefoxDownloadUrl;
 	keepOfferEndsAt?: Date;
-	guestUploadKinds?: readonly MediaKindName[];
 	readerSectionThresholdBytes?: number;
 	mediaKinds?: ReadonlyMap<MediaKindName, MediaKindManifest>;
 	readDurationByMeter?: ReadonlyMap<Meter, ReadTimedDuration>;
@@ -228,7 +194,6 @@ function flattenFixtureToAppDependencies(
 		destroyUserSessions: fixture.auth.destroyUserSessions,
 		destroyOAuthGrantSessions: fixture.auth.destroyOAuthGrantSessions,
 		markAccountDeleted: fixture.auth.markAccountDeleted,
-		countUsers: fixture.auth.countUsers,
 		countEarlyIntentionalSave: fixture.auth.countEarlyIntentionalSave,
 		markActivationThresholdReached: fixture.auth.markActivationThresholdReached,
 		setKeepOfferDismissed: fixture.auth.setKeepOfferDismissed,
@@ -512,9 +477,6 @@ function flattenFixtureToAppDependencies(
 		keepOfferCouponId: TEST_KEEP_OFFER_COUPON_ID,
 		keepOfferEndsAt: PLAN_OFFERS.firstYear49.endsAt,
 		guestUploadKinds: GUEST_UPLOAD_KINDS,
-		foundingAllocation: initFoundingAllocation({
-			foundingMemberLimit: fixture.foundingAllocation.foundingMemberLimit,
-		}),
 		fetchFirefoxDownloadUrl: initFetchFirefoxDownloadUrl({
 			fetch: fakeFirefoxPointerFetch(TEST_FIREFOX_XPI_FILENAME),
 		}),

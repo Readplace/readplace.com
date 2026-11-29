@@ -137,7 +137,6 @@ import type {
 	SetKeepOfferDismissed,
 	FindHomeReadlist,
 	SetHomeReadlist,
-	CountUsers,
 	CreateAppleUser,
 	CreateChargeReminderSchedule,
 	CreateAgeLockDeletionSchedule,
@@ -366,7 +365,6 @@ export interface AuthBundle {
 	destroyUserSessions: DestroyUserSessions;
 	destroyOAuthGrantSessions: DestroyOAuthGrantSessions;
 	markAccountDeleted: MarkAccountDeleted;
-	countUsers: CountUsers;
 	countEarlyIntentionalSave: CountEarlyIntentionalSave;
 	markActivationThresholdReached: MarkActivationThresholdReached;
 	setKeepOfferDismissed: SetKeepOfferDismissed;
@@ -526,7 +524,6 @@ export interface ArticleStoreBundle {
 	seedUncertainSave: (params: { userId: UserId; url: string }) => void;
 	readHandPickedAt: (params: { userId: UserId; url: string }) => Date | undefined;
 	readNewsletterLinkRows: (userId: UserId) => NewsletterLinkRow[];
-	readOpenedInReadlists: (userId: UserId) => ReadonlySet<string>;
 	moveNewsletterLinkToHold: MoveNewsletterLinkToHold;
 	findOriginalUrls: FindOriginalUrls;
 	findUnrestorableArticles: FindUnrestorableArticles;
@@ -934,13 +931,6 @@ export interface ConversionsBundle {
 	events: ConversionEvent[];
 }
 
-/** Holds the founding-member cap as a plain number. The application's
- * composition root builds the runtime predicate from this so this package
- * stays free of cross-project imports. */
-export interface FoundingAllocationBundle {
-	foundingMemberLimit: number;
-}
-
 export interface TestAppFixture {
 	engagementStarter: EngagementStarterState & {
 		saveStarterPack: SaveStarterPack;
@@ -1004,5 +994,4 @@ export interface TestAppFixture {
 	stripePublishableKey: string | undefined;
 	botDefense: BotDefenseBundle;
 	conversions: ConversionsBundle;
-	foundingAllocation: FoundingAllocationBundle;
 }

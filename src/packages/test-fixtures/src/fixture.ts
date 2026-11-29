@@ -433,7 +433,6 @@ export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
 			seedUncertainSave: articleStoreMemory.seedUncertainSave,
 			readHandPickedAt: articleStoreMemory.readHandPickedAt,
 			readNewsletterLinkRows: articleStoreMemory.readNewsletterLinkRows,
-			readOpenedInReadlists: articleStoreMemory.readOpenedInReadlists,
 			moveNewsletterLinkToHold: articleStoreMemory.moveNewsletterLinkToHold,
 			findOriginalUrls: articleStoreMemory.findOriginalUrls,
 			findUnrestorableArticles: articleStoreMemory.findUnrestorableArticles,
@@ -696,9 +695,5 @@ export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
 		stripePublishableKey: "pk_test_default",
 		botDefense: { logger: botDefenseLogger, events: botDefenseEvents },
 		conversions: { logger: conversionLogger, events: conversionEvents },
-		/** Small enough that founding-allocation seed loops finish in
-		* milliseconds while still leaving room for "one above the limit" tests
-		* to seed N+1 distinct emails. Production uses a much larger limit. */
-		foundingAllocation: { foundingMemberLimit: 3 },
 	};
 }
