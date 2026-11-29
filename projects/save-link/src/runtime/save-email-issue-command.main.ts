@@ -7,6 +7,7 @@ import {
 	initS3ReadContent,
 } from "@packages/article-store";
 import { EventBridgeClient, initEventBridgePublisher } from "@packages/infra-components/runtime";
+import { projectEmailIssueHtml } from "@packages/domain/inbox";
 import { consoleLogger } from "@packages/logger";
 import { createDynamoDocumentClient } from "@packages/storage-client";
 import { initOnboardingSignals } from "@packages/onboarding-signals";
@@ -50,6 +51,7 @@ export const handler = initSaveEmailIssueCommandHandler({
 		send: (command) => s3Client.send(command),
 		readContentLocation: async (id) => ({ bucket: contentBucketName, key: id.toS3ContentKey() }),
 	}),
+	projectEmailIssueHtml,
 	saveEmailIssue: initSaveEmailIssue({
 		allocateSavedAt: savedArticleStore.allocateSavedAt,
 		saveArticleKeepingPosition: savedArticleStore.saveArticleKeepingPosition,

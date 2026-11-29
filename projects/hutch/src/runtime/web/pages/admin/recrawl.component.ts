@@ -93,6 +93,7 @@ export function AdminRecrawlPage(input: AdminRecrawlPageInput): PageBody {
 		articleId: undefined,
 		saved: undefined,
 		publishedOn: input.metadata.publishedOn,
+		factsDisclosureFor: undefined,
 		content: input.content,
 		crawl: input.crawl,
 		readerPollUrl: input.readerPollUrl,

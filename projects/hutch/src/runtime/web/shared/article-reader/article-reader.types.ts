@@ -169,6 +169,7 @@ export interface HandlePollParams {
 	ocrPagesHold: OcrPagesHold | undefined;
 	highlights?: PollHighlights;
 	saved: LocalTime | undefined;
+	factsDisclosureFor: string | undefined;
 	readerViewFailedOob: ReaderViewFailedOob;
 	renderDownloadsOob: ((articleUrl: string) => string) | undefined;
 	renderShareOob: ((state: { content: ArticleBody | undefined; crawl: ArticleCrawl | undefined }) => string) | undefined;

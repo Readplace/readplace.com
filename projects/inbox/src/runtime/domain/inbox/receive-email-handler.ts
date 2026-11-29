@@ -26,7 +26,7 @@ import type { RouteGmailForwardedEmail } from "../gmail/route-gmail-forwarded-em
 import type { RecordDuplicateGmailOrigin } from "../gmail-import-completion/record-gmail-origin";
 import type {
 	DownloadEmailImages,
-	DownloadedEmailImage,
+	EmailImageDownload,
 } from "./download-email-images";
 import type { IngestParsedEmail } from "./ingest-parsed-email";
 import type { InterceptGmailConfirmation } from "./intercept-gmail-confirmation";
@@ -257,7 +257,7 @@ export function initReceiveEmailHandler(deps: {
 				// both the sender-visible requests and the wall time against the Lambda
 				// timeout. Gated on a deliverable recipient: dictionary-guessed spam to
 				// the public catch-all must not get to trigger outbound fetches.
-				let downloadedImages: Promise<DownloadedEmailImage[]> | undefined;
+				let imageDownload: Promise<EmailImageDownload> | undefined;
 				for (const {
 					recipientAddress,
 					resolved,
@@ -344,7 +344,7 @@ export function initReceiveEmailHandler(deps: {
 						});
 						continue;
 					}
-					downloadedImages ??= downloadEmailImages({ html: parsed.email.html });
+					imageDownload ??= downloadEmailImages({ html: parsed.email.html });
 					await ingest({
 						userId,
 						destination: deliveryAddress,
@@ -352,7 +352,7 @@ export function initReceiveEmailHandler(deps: {
 						receivedAt,
 						rawEmailS3Key: s3Key,
 						receivedAtMessageId: resolution.receivedAtMessageId,
-						downloadedImages: await downloadedImages,
+						imageDownload: await imageDownload,
 						origin: "receive",
 						routing: gmailDelivery === undefined
 							? { kind: "inbox" }

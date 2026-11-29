@@ -3,12 +3,14 @@ import {
 	type HighlightId,
 	sanitizeArticleHtml,
 } from "@packages/domain/article";
+import { parseEmailIssueArticleUrl } from "@packages/domain/inbox";
+import { labelUnsavedImages } from "./label-unsaved-images";
 import {
 	markHighlights,
 	type ReaderHighlightState,
 	type ReaderHighlights,
 } from "./mark-highlights";
-import { describeReaderTables } from "./reader-tables";
+import { describeReaderTables, type ReaderLayout } from "./reader-tables";
 import { rememberLastCall } from "./remember-last-call";
 import { keepSameHostLinksInSamePage } from "./same-host-links";
 import { anchorArticleSections } from "./section-anchors";
@@ -42,24 +44,31 @@ function highlightsToMark(highlights: ReaderHighlights | undefined): ReaderHighl
 	return highlights === undefined || highlights.rows.length === 0 ? NO_HIGHLIGHTS : highlights;
 }
 
+function readerLayoutFor(url: string): ReaderLayout {
+	return parseEmailIssueArticleUrl(url) === undefined ? "article" : "email";
+}
+
 const preparedWholeHtml = rememberLastCall({
 	keyOf: (input: PrepareReaderContentInput) => [
 		input.content,
 		input.appOrigin,
+		readerLayoutFor(input.url),
 		highlightsToMark(input.highlights),
 	],
 	compute: (input: PrepareReaderContentInput) => {
+		const layout = readerLayoutFor(input.url);
 		const retargeted = keepSameHostLinksInSamePage({
 			html: input.content,
 			appHost: new URL(input.appOrigin).host,
 		});
 		const anchored = anchorArticleSections(sanitizeArticleHtml(retargeted));
 		const marked = markHighlights({
-			html: describeReaderTables(anchored),
+			html: describeReaderTables(anchored, { layout }),
 			highlights: highlightsToMark(input.highlights),
 		});
+		const sanitized = sanitizeArticleHtml(marked.html);
 		return {
-			html: sanitizeArticleHtml(marked.html),
+			html: layout === "email" ? labelUnsavedImages(sanitized) : sanitized,
 			text: marked.text,
 			states: marked.states,
 			noteEnds: marked.noteEnds,

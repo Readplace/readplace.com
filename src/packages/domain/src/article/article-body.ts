@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { parseEmailIssueArticleUrl } from "../inbox/email-issue-url";
+import { projectEmailIssueHtml } from "../inbox/project-email-issue";
 import type { UserId } from "../user";
 import { isNonArticleHost } from "./non-article-host";
 import { mayReadItem, type Viewer } from "./private-item-access";
@@ -20,5 +22,6 @@ export function storedArticleBody(stored: {
 	if (isNonArticleHost(stored.url)) return { kind: "not-an-article" };
 	if (!mayReadItem(stored)) return { kind: "not-an-article" };
 	if (!stored.html) return { kind: "missing" };
-	return { kind: "article", body: ArticleBodySchema.parse(stored.html) };
+	const html = parseEmailIssueArticleUrl(stored.url) === undefined ? stored.html : projectEmailIssueHtml(stored.html);
+	return { kind: "article", body: ArticleBodySchema.parse(html) };
 }

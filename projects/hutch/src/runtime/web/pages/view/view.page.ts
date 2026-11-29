@@ -681,6 +681,7 @@ function handleViewPoll(deps: ViewDependencies, poll: ReturnType<typeof initArti
 			readerNotice: undefined,
 			ocrPagesHold: undefined,
 			saved: undefined,
+			factsDisclosureFor: undefined,
 			readerViewFailedOob: viewReaderViewFailedOob({ req, articleUrl, utmParams }),
 			renderDownloadsOob: offersEpubDownload(existing ?? {})
 				? (url) => renderViewDownloadsOob({ articleUrl: url, guide: viewEpubGuideFor(req, url) })

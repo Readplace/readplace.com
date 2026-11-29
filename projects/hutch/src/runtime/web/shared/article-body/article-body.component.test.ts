@@ -23,6 +23,7 @@ const baseInput = {
 	topActionsHtml: "",
 	saved: undefined,
 	publishedOn: undefined,
+	factsDisclosureFor: undefined,
 	now: new Date("2026-11-05T10:00:00.000Z"),
 	readerSection: TEST_READER_SECTION,
 };

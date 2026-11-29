@@ -60,6 +60,7 @@ export interface ArticleBodyInput {
 	provenance?: ReaderProvenance;
 	saved: LocalTime | undefined;
 	publishedOn: string | undefined;
+	factsDisclosureFor: string | undefined;
 	readlistTags?: ReaderReadlistTags;
 	readerNotice?: ReaderFailedVariant;
 	ocrPagesHold?: OcrPagesHold;
@@ -152,6 +153,7 @@ export function renderArticleBody(input: ArticleBodyInput): RenderedArticleBody 
 		readlistTags: input.readlistTags,
 		saved: input.saved,
 		publishedOn: input.publishedOn,
+		factsDisclosureFor: input.factsDisclosureFor,
 	});
 
 	const html = render(ARTICLE_BODY_TEMPLATE, {

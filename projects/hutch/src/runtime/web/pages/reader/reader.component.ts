@@ -337,6 +337,7 @@ export function ReaderPage(
 		provenance: options.provenance,
 		saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: options.now }),
 		publishedOn: article.metadata.publishedOn,
+		factsDisclosureFor: article.url,
 		readlistTags: options.readlistFiling.tags,
 		content: options.content,
 		crawl: options.crawl,

@@ -5,8 +5,15 @@ export const enUS = {
 		},
 	},
 	articleBody: {
+		header: {
+			details: "Details",
+		},
 		provenance: {
 			hnSuggestion: "Added by Readplace from Hacker News",
+		},
+		unsavedImage: {
+			label: "Image not saved",
+			describedLabel: "{description} · Image not saved",
 		},
 		highlightToolbar: {
 			beta: "Beta",

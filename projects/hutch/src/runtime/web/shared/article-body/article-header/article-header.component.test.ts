@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { JSDOM } from "jsdom";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { iconSvg } from "@packages/ui-icons";
@@ -19,7 +20,10 @@ const baseInput = {
 	readlistTags: undefined,
 	saved: undefined,
 	publishedOn: undefined,
+	factsDisclosureFor: undefined,
 };
+
+const SAVED_URL = "https://example.com/saved";
 
 const SIX_HOURS_AGO = { iso: "2026-04-25T06:00:00.000Z", label: "6h ago", mode: "relative" } as const;
 
@@ -50,6 +54,12 @@ function metaRow(doc: Document): string[] {
 	const meta = doc.querySelector(".article-body__meta");
 	assert(meta, "the meta row must render");
 	return Array.from(meta.children, (child) => child.className);
+}
+
+function factsDisclosure(doc: Document): Element {
+	const disclosure = doc.querySelector("[data-test-reader-facts-disclosure]");
+	assert(disclosure, "the facts disclosure must render");
+	return disclosure;
 }
 
 function tagRow(doc: Document): (string | null)[] {
@@ -299,6 +309,7 @@ describe("save provenance tag", () => {
 		const doc = parse(
 			renderArticleHeader({
 				...baseInput,
+				factsDisclosureFor: SAVED_URL,
 				provenance: { kind: "newsletter", name: "TLDR", senderEmail: "dan@tldr.tech" },
 			}),
 		);
@@ -330,6 +341,7 @@ describe("save provenance tag", () => {
 		]);
 		expect(metaRow(doc)).toEqual([
 			"article-body__fact article-body__site",
+			"article-body__facts-disclosure",
 			"article-body__fact article-body__read-time",
 			"article-body__fact article-body__provenance sender-popover__fallback",
 			"article-body__fact article-body__provenance sender-popover__trigger",
@@ -342,6 +354,7 @@ describe("save provenance tag", () => {
 		const doc = parse(
 			renderArticleHeader({
 				...baseInput,
+				factsDisclosureFor: SAVED_URL,
 				provenance: { kind: "email", senderEmail: "news@example.com" },
 			}),
 		);
@@ -353,6 +366,7 @@ describe("save provenance tag", () => {
 		expect(provenanceFallback(doc).isSameNode(tag)).toBe(true);
 		expect(metaRow(doc)).toEqual([
 			"article-body__fact article-body__site",
+			"article-body__facts-disclosure",
 			"article-body__fact article-body__read-time",
 			"article-body__fact article-body__provenance",
 			"article-body__fact article-body__original",
@@ -416,6 +430,125 @@ describe("renderArticleHeaderMetadataOob", () => {
 			["provenance", "via Web"],
 			["original", "Original article"],
 		]);
+	});
+});
+
+describe("facts disclosure", () => {
+	const { readlistTags: _readlistTags, ...metadataInput } = baseInput;
+
+	it("offers Details beside the site once the owner's header holds two collapsible facts", () => {
+		const doc = parse(renderArticleHeader({ ...baseInput, saved: SIX_HOURS_AGO, factsDisclosureFor: SAVED_URL }));
+
+		expect(metaRow(doc)).toEqual([
+			"article-body__fact article-body__site",
+			"article-body__facts-disclosure",
+			"article-body__fact article-body__saved",
+			"article-body__fact article-body__read-time",
+			"article-body__fact article-body__original",
+		]);
+		const disclosure = factsDisclosure(doc);
+		expect(disclosure.tagName.toLowerCase()).toBe("details");
+		expect(disclosure.hasAttribute("open")).toBe(false);
+		expect(disclosure.hasAttribute("hx-preserve")).toBe(true);
+		const toggle = disclosure.querySelector(":scope > summary[data-test-reader-facts-toggle]");
+		assert(toggle, "the disclosure must open from its summary");
+		expect(toggle.className).toBe("article-body__facts-toggle");
+		expect(toggle.textContent).toBe("Details");
+		expect(Array.from(toggle.children, (child) => child.tagName.toLowerCase())).toEqual(["svg"]);
+	});
+
+	it("offers Details for a private upload's publish, save and source facts, which need no Original link", () => {
+		const doc = parse(
+			renderArticleHeader({
+				...baseInput,
+				url: destinationUrl("https://uploads.readplace.invalid/0123456789abcdef0123456789abcdef"),
+				publishedOn: "2025-10-08",
+				saved: SIX_HOURS_AGO,
+				provenance: { kind: "web" },
+				factsDisclosureFor: SAVED_URL,
+			}),
+		);
+
+		expect(metaRow(doc)).toEqual([
+			"article-body__fact article-body__site",
+			"article-body__facts-disclosure",
+			"article-body__fact article-body__published",
+			"article-body__fact article-body__saved",
+			"article-body__fact article-body__read-time",
+			"article-body__fact article-body__provenance",
+		]);
+	});
+
+	it("shows the only collapsible fact in place of Details", () => {
+		const doc = parse(renderArticleHeader({ ...baseInput, factsDisclosureFor: SAVED_URL }));
+
+		expect(metaRow(doc)).toEqual([
+			"article-body__fact article-body__site",
+			"article-body__fact article-body__read-time",
+			"article-body__fact article-body__original",
+		]);
+	});
+
+	it("shows site and read time alone when nothing can collapse", () => {
+		const doc = parse(
+			renderArticleHeader({
+				...baseInput,
+				url: destinationUrl("https://uploads.readplace.invalid/0123456789abcdef0123456789abcdef"),
+				factsDisclosureFor: SAVED_URL,
+			}),
+		);
+
+		expect(metaRow(doc)).toEqual([
+			"article-body__fact article-body__site",
+			"article-body__fact article-body__read-time",
+		]);
+	});
+
+	it("keeps all four facts inline when the header names no article to disclose them for", () => {
+		const doc = parse(
+			renderArticleHeader({
+				...baseInput,
+				publishedOn: "2025-10-08",
+				saved: SIX_HOURS_AGO,
+				provenance: { kind: "web" },
+				factsDisclosureFor: undefined,
+			}),
+		);
+
+		expect(metaRow(doc)).toEqual([
+			"article-body__fact article-body__site",
+			"article-body__fact article-body__published",
+			"article-body__fact article-body__saved",
+			"article-body__fact article-body__read-time",
+			"article-body__fact article-body__provenance",
+			"article-body__fact article-body__original",
+		]);
+	});
+
+	it("gives a saved URL one id on the page and in its poll, so htmx preserves the open disclosure when the destination changes", () => {
+		const owner = { saved: SIX_HOURS_AGO, factsDisclosureFor: SAVED_URL };
+		const page = parse(renderArticleHeader({ ...baseInput, ...owner }));
+		const poll = parse(
+			renderArticleHeaderMetadataOob({
+				...metadataInput,
+				...owner,
+				url: destinationUrl("https://destination.example/article"),
+			}),
+		);
+		const id = `reader-facts-disclosure-${createHash("sha256").update(SAVED_URL).digest("hex").slice(0, 16)}`;
+
+		expect([factsDisclosure(page).id, factsDisclosure(poll).id]).toEqual([id, id]);
+		expect(id).toMatch(/^reader-facts-disclosure-[0-9a-f]{16}$/);
+		expect(factsDisclosure(poll).hasAttribute("hx-preserve")).toBe(true);
+	});
+
+	it("gives another saved URL its own id, so its disclosure starts closed", () => {
+		const other = "https://example.com/another";
+		const doc = parse(renderArticleHeader({ ...baseInput, saved: SIX_HOURS_AGO, factsDisclosureFor: other }));
+		const keys = [SAVED_URL, other].map((url) => createHash("sha256").update(url).digest("hex").slice(0, 16));
+
+		expect(factsDisclosure(doc).id).toBe(`reader-facts-disclosure-${keys[1]}`);
+		expect(new Set(keys).size).toBe(2);
 	});
 });
 

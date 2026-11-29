@@ -453,6 +453,10 @@ describe("Readlist routes", () => {
 			expect(header.querySelector("[data-test-original-link]")?.getAttribute("href")).toBe(
 				"https://destination.example/article",
 			);
+			const page = await agent.get(`/queue/${articleId}/view`);
+			const pageDisclosure = new JSDOM(page.text).window.document.querySelector("[data-test-reader-facts-disclosure]");
+			assert(pageDisclosure, "the owner's page must render the facts disclosure");
+			expect(header.querySelector("[data-test-reader-facts-disclosure]")?.id).toBe(pageDisclosure.id);
 
 			const capped = await agent.get(`/queue/${articleId}/reader?poll=${MAX_POLLS}`);
 			const cappedDoc = new JSDOM(capped.text).window.document;
@@ -460,6 +464,47 @@ describe("Readlist routes", () => {
 			assert(primary, "primary source CTA must be rendered when polling caps out");
 			expect(primary.getAttribute("href")).toBe("https://destination.example/article");
 			expect(primary.textContent?.trim()).toBe("Read original article");
+		});
+
+		it("keeps the facts disclosure's id in both polls after a crawl commits a display URL, so an opened one stays open", async () => {
+			const findArticleCrawlStatus = async () => ({ status: "pending" as const, startedAt: "2026-11-05T10:00:00.000Z" });
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp({
+				...fixture,
+				articleCrawl: { ...fixture.articleCrawl, findArticleCrawlStatus },
+			});
+			const agent = await loginAgent(harness.server, harness.auth);
+			const savedUrl = "https://wrapper.example/link/188518";
+			await agent.post("/queue/save").type("form").send({ url: savedUrl });
+			const readlistResponse = await agent.get("/queue");
+			const articleId = new JSDOM(readlistResponse.text).window.document
+				.querySelector("[data-test-article-list] .readlist-article")
+				?.getAttribute("data-test-article");
+			assert(articleId, "saved article must have an id");
+
+			const page = await agent.get(`/queue/${articleId}/view`);
+			await fixture.articleStore.setDisplayUrl({
+				url: savedUrl,
+				displayUrl: "https://destination.example/article",
+			});
+			const readerPoll = await agent.get(`/queue/${articleId}/reader?poll=1`);
+			const summaryPoll = await agent.get(`/queue/${articleId}/summary?poll=1`);
+
+			const rendered = [page, readerPoll, summaryPoll].map((response) => {
+				const meta = new JSDOM(response.text).window.document.querySelector("#reader-article-meta");
+				assert(meta, "every response must carry the facts row");
+				return [
+					meta.querySelector("[data-test-original-link]")?.getAttribute("href"),
+					meta.querySelector("[data-test-reader-facts-disclosure]")?.id,
+				];
+			});
+			const id = rendered[0][1];
+			assert(id, "the owner's page must render the facts disclosure");
+			expect(rendered).toEqual([
+				[savedUrl, id],
+				["https://destination.example/article", id],
+				["https://destination.example/article", id],
+			]);
 		});
 
 		it("GET /queue/:id/view does NOT re-prime a legacy row from the reader path (auto-heal removed; recovery is operator-driven via /admin/recrawl)", async () => {

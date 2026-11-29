@@ -63,6 +63,13 @@ describe("personal link params in the article key", () => {
 		);
 	});
 
+	it("saves a link carrying a beehiiv link id under the clean URL", () => {
+		assert.equal(
+			toCanonicalArticleUrl("https://www.manager.dev/newsletter/how-to-plan-a-quarter?_bhlid=placeholder-link-id"),
+			"https://www.manager.dev/newsletter/how-to-plan-a-quarter",
+		);
+	});
+
 	it("gives one identity to the same article saved with two different tokens and with none", () => {
 		const post = "https://www.ai-supremacy.com/p/sample-post";
 

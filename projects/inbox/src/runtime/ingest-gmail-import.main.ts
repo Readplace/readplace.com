@@ -1,5 +1,6 @@
 import { initResumeAcceptedGmailEmail } from "./domain/inbox/resume-accepted-gmail-email";
 import { S3Client } from "@aws-sdk/client-s3";
+import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
 import { initS3DeleteContentObjects } from "@packages/article-store";
 import {
 	assertCurlImpersonateAvailable,
@@ -48,6 +49,8 @@ const imagesCdnBaseUrl = env.IMAGES_CDN_BASE_URL;
 const maxEmailBytes = Number.parseInt(env.INBOX_MAX_EMAIL_BYTES, 10);
 
 const s3Client = new S3Client({});
+const sqsClient = new SQSClient({});
+const imageOverflowQueueUrl = env.INBOX_IMAGE_OVERFLOW_QUEUE_URL;
 const dynamoClient = createDynamoDocumentClient();
 const logger = Logger.from(consoleLogger);
 const now = () => new Date();
@@ -124,6 +127,12 @@ export const handler = initIngestGmailImportHandler({
 		now,
 	}),
 	ingest: initIngestParsedEmail({
+		reportImageOverflow: async (overflow) => {
+			await sqsClient.send(new SendMessageCommand({
+				QueueUrl: imageOverflowQueueUrl,
+				MessageBody: JSON.stringify(overflow),
+			}));
+		},
 		storeBody: initStoreEmailBody({
 			putContent: initS3WriteEmailContent({
 				client: s3Client,

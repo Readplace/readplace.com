@@ -10,7 +10,12 @@ import {
 	waitForBrandFonts,
 } from "@packages/e2e-harness";
 import { requireEnv } from "@packages/require-env";
-import { type MeasuredBox, measureBoxes, neutraliseVolatileChrome, pageOverflowsSideways } from "./page-measurements.browser";
+import {
+	type MeasuredBox,
+	measureBoxes,
+	neutraliseVolatileChrome,
+	pageOverflowsSideways,
+} from "./page-measurements.browser";
 import { htmxIsLive, readScrollY } from "./readlist-reader-skeleton.browser";
 
 const BASE_URL = `http://127.0.0.1:${requireEnv("E2E_PORT")}`;
@@ -56,7 +61,7 @@ const DESKTOP_COLUMNS = [
 	{ width: 1280, left: 48, column: 796 },
 	{ width: 1440, left: 120, column: 812 },
 ];
-const PHONE_FRAME: SkeletonFrame = { mainTrack: 350, cardInset: 21 };
+const PHONE_FRAME: SkeletonFrame = { mainTrack: 350, cardInset: 20 };
 
 const CreatedUser = z.object({ ok: z.literal(true), userId: z.string() });
 const SeededArticle = z.object({ articleId: z.string() });
@@ -89,7 +94,12 @@ async function seedAndLogin(page: Page, stamp: string): Promise<void> {
 		data: {
 			userId,
 			sourceUrl: `https://example.com/reader-skeleton-${stamp}`,
-			related: [{ url: `https://example.com/reader-skeleton-related-${stamp}`, reason: "Same topic" }],
+			related: [
+				{
+					url: `https://example.com/reader-skeleton-related-${stamp}`,
+					reason: "Same topic",
+				},
+			],
 			computedAt: RELATED_COMPUTED_AT,
 		},
 	});
@@ -143,7 +153,10 @@ async function openHeldReader(page: Page, stamp: string): Promise<{ release: () 
 
 async function skeletonSettled(page: Page): Promise<void> {
 	await page.waitForSelector(SKELETON);
-	await page.evaluate(neutraliseVolatileChrome, { volatile: VOLATILE_CHROME, times: [] });
+	await page.evaluate(neutraliseVolatileChrome, {
+		volatile: VOLATILE_CHROME,
+		times: [],
+	});
 	await page.locator(TITLE).filter({ hasText: ARTICLE_TITLE }).waitFor();
 	await expect(page.locator(TITLE)).toHaveCSS("font-size", "24px");
 	await waitForBrandFonts(page, ["Inter"]);
@@ -199,7 +212,10 @@ async function skeletonGeometry(page: Page, frame: SkeletonFrame): Promise<void>
 async function twoTrackColumnAtEveryDesktopWidth(page: Page): Promise<MeasuredBox[]> {
 	const columns: MeasuredBox[] = [];
 	for (const desktop of DESKTOP_COLUMNS) {
-		await page.setViewportSize({ width: desktop.width, height: DESKTOP_TALL.height });
+		await page.setViewportSize({
+			width: desktop.width,
+			height: DESKTOP_TALL.height,
+		});
 		const column = await measuredBox(page, COLUMN);
 		assert.ok(
 			Math.abs(column.x - desktop.left) <= FRAME_TOLERANCE_PX,
@@ -221,16 +237,19 @@ function checkpoint(name: string, frame: SkeletonFrame): VisualCheckpoint {
 		geometry: (page) => skeletonGeometry(page, frame),
 		target: COLUMN,
 		capture: "page-from-top",
-		pinnedText: [{ selector: 'main.reader [data-reader-field-text="saved"]', text: "6h ago" }],
+		pinnedText: [
+			{
+				selector: 'main.reader [data-reader-field-text="saved"]',
+				text: "6h ago",
+			},
+		],
 	};
 }
 
 test.describe("Reader skeleton while the reader is held", () => {
 	test.use({ timezoneId: "UTC", viewport: DESKTOP_TALL });
 
-	test("paints the reader's own frame, then fills it in place without a layout jump", async ({
-		page,
-	}, testInfo) => {
+	test("paints the reader's own frame, then fills it in place without a layout jump", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
 		const { release, href } = await openHeldReader(page, `desktop-light-${testInfo.workerIndex}-${Date.now()}`);
 
@@ -241,7 +260,10 @@ test.describe("Reader skeleton while the reader is held", () => {
 		release();
 		await page.waitForSelector(READY_SLOT);
 		await page.locator(READER_CONTENT).waitFor({ state: "visible" });
-		await page.evaluate(neutraliseVolatileChrome, { volatile: VOLATILE_CHROME, times: [] });
+		await page.evaluate(neutraliseVolatileChrome, {
+			volatile: VOLATILE_CHROME,
+			times: [],
+		});
 
 		const after = await stableFrameBoxes(page);
 		for (let index = 0; index < before.length; index++) {
@@ -279,7 +301,9 @@ test.describe("Reader skeleton while the reader is held", () => {
 		await expect(page.locator(CARD_TITLE)).toHaveText(ARTICLE_TITLE);
 	});
 
-	test("paints the landed reader's column beside the rail's track at every desktop width", async ({ page }, testInfo) => {
+	test("paints the landed reader's column beside the rail's track at every desktop width", async ({
+		page,
+	}, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
 		const { release } = await openHeldReader(page, `desktop-widths-${testInfo.workerIndex}-${Date.now()}`);
 		await skeletonSettled(page);

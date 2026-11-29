@@ -147,6 +147,7 @@ function makePipeline({ maxLinks = 200, preferences }: { maxLinks?: number; pref
 		now,
 	});
 	const ingest = initIngestParsedEmail({
+		reportImageOverflow: async () => {},
 		storeBody: async ({ receivedAtMessageId }) =>
 			`content/${receivedAtMessageId}/content.html`,
 		putEmail: emails.putEmail,
@@ -167,7 +168,7 @@ function makePipeline({ maxLinks = 200, preferences }: { maxLinks?: number; pref
 		parseEmail,
 		findByAddress: addresses.findByAddress,
 		findImportJob: imports.findJob,
-		downloadEmailImages: async () => [],
+		downloadEmailImages: async () => ({ images: [], imagesOverCap: 0 }),
 		resolveIdentity,
 		ingest,
 		publishEvent,
@@ -183,7 +184,7 @@ function makePipeline({ maxLinks = 200, preferences }: { maxLinks?: number; pref
 		findByAddress: addresses.findByAddress,
 		putEmail: emails.putEmail,
 		parseEmail,
-		downloadEmailImages: async () => [],
+		downloadEmailImages: async () => ({ images: [], imagesOverCap: 0 }),
 		resolveIdentity,
 		ingest,
 		interceptGmailConfirmation: initInterceptGmailConfirmation({

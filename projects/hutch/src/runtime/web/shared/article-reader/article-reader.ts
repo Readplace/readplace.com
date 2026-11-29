@@ -429,6 +429,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 						provenance: undefined,
 						saved: undefined,
 						publishedOn: undefined,
+						factsDisclosureFor: undefined,
 					}) + renderDocumentTitleOob(deps.formatDocumentTitle(stub.title)),
 				readerViewFailedOob: "",
 				downloadsOob: "",
@@ -454,6 +455,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 		destinationUrl: ArticleDestinationUrl;
 		provenance: ReaderProvenance | undefined;
 		saved: LocalTime | undefined;
+		factsDisclosureFor: string | undefined;
 		enclosure: EnclosureRead;
 	}): string {
 		const { article } = input;
@@ -466,6 +468,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 			provenance: input.provenance,
 			saved: input.saved,
 			publishedOn: article.metadata.publishedOn,
+			factsDisclosureFor: input.factsDisclosureFor,
 		});
 		const titleOob = renderDocumentTitleOob(
 			deps.formatDocumentTitle(article.metadata.title),
@@ -506,6 +509,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 				destinationUrl,
 				provenance: params.provenance,
 				saved: params.saved,
+				factsDisclosureFor: params.factsDisclosureFor,
 				enclosure: params.enclosure,
 			}),
 			downloadsOob: content === undefined || params.renderDownloadsOob === undefined ? "" : params.renderDownloadsOob(articleUrl),
@@ -578,6 +582,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 				destinationUrl,
 				provenance: params.provenance,
 				saved: params.saved,
+				factsDisclosureFor: params.factsDisclosureFor,
 				enclosure: params.enclosure,
 			}),
 			downloadsOob: content === undefined || params.renderDownloadsOob === undefined ? "" : params.renderDownloadsOob(articleUrl),

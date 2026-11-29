@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import Handlebars from "handlebars";
@@ -40,6 +41,7 @@ export interface ArticleHeaderInput {
 	readlistTags: ReaderReadlistTags | undefined;
 	saved: LocalTime | undefined;
 	publishedOn: string | undefined;
+	factsDisclosureFor: string | undefined;
 }
 
 type ArticleHeaderMetadataInput = Omit<ArticleHeaderInput, "readlistTags">;
@@ -52,14 +54,21 @@ function renderTags(input: { readlistTags: ReaderReadlistTags | undefined; oob: 
 	return render(TAGS_TEMPLATE, input);
 }
 
+function factsDisclosureKey(articleUrl: string): string {
+	return createHash("sha256").update(articleUrl).digest("hex").slice(0, 16);
+}
+
 function renderMeta(input: ArticleHeaderMetadataInput, oob: boolean): string {
 	const provenance = input.provenance === undefined ? undefined : provenanceLabel(input.provenance);
+	const published = input.publishedOn === undefined ? undefined : toCalendarDate({ date: input.publishedOn });
+	const hasOrigin = !isPrivateItemUrl(input.url);
+	const collapsibleFacts = [published, input.saved, provenance, hasOrigin].filter(Boolean);
 	return render(META_TEMPLATE, {
 		siteName: input.siteName,
 		readTimeLabel: input.readTime?.label ?? "",
 		readTimeEmptyClass: input.readTime ? "" : " article-body__read-time--empty",
 		url: input.url,
-		hasOrigin: !isPrivateItemUrl(input.url),
+		hasOrigin,
 		provenanceLabel: provenance?.label,
 		provenanceIconSvg: provenance?.iconSvg,
 		provenanceTitle: provenance === undefined ? undefined : provenanceTitle(provenance),
@@ -67,7 +76,10 @@ function renderMeta(input: ArticleHeaderMetadataInput, oob: boolean): string {
 		provenanceFallbackClass: provenance?.sender === undefined ? "" : " sender-popover__fallback",
 		provenancePopoverId: PROVENANCE_SENDER_POPOVER_ID,
 		saved: input.saved,
-		published: input.publishedOn === undefined ? undefined : toCalendarDate({ date: input.publishedOn }),
+		published,
+		hasMoreFacts: input.factsDisclosureFor !== undefined && collapsibleFacts.length >= 2,
+		factsDisclosureKey:
+			input.factsDisclosureFor === undefined ? undefined : factsDisclosureKey(input.factsDisclosureFor),
 		oob,
 	});
 }

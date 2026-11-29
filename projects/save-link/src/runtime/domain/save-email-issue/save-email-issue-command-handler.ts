@@ -16,6 +16,7 @@ const LOG_PREFIX = "[SaveEmailIssueCommand]";
 
 export function initSaveEmailIssueCommandHandler(deps: {
 	readEmailBody: ContentProvider;
+	projectEmailIssueHtml: (html: string) => string;
 	saveEmailIssue: SaveEmailIssue;
 	putTierSource: PutTierSource;
 	recordInboxArticleQueued: RecordInboxArticleQueued;
@@ -35,12 +36,13 @@ export function initSaveEmailIssueCommandHandler(deps: {
 			const { userId, receivedAtMessageId } = detail;
 			const requestedAt = new Date(detail.requestedAt ?? EventEnvelope.parse(JSON.parse(record.body)).time);
 			const url = emailIssueArticleUrl({ userId, receivedAtMessageId });
-			const body = await deps.readEmailBody(ArticleResourceUniqueId.parse(url));
-			if (body === undefined) {
+			const emailBody = await deps.readEmailBody(ArticleResourceUniqueId.parse(url));
+			if (emailBody === undefined) {
 				logger.warn(`${LOG_PREFIX} save skipped: the email's body is gone`, { receivedAtMessageId });
 				await deps.publishEvent(EmailIssueSaveSkippedEvent, { userId, receivedAtMessageId, reason: "body-gone" });
 				return;
 			}
+			const body = deps.projectEmailIssueHtml(emailBody);
 			const { estimatedReadTime, ...metadata } = deriveEmailIssueMetadata({
 				subject: detail.subject,
 				senderEmail: detail.senderEmail,
