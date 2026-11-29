@@ -97,6 +97,18 @@ import {
 	type ViewEndCtaAction,
 } from "./view.component";
 import type { LogError } from "@packages/logger";
+import type { DownloadEmphasis } from "../../shared/article-body/reader-actions/reader-actions.component";
+
+const LEAD_QUERY = "lead";
+const EPUB_LEAD = "epub";
+
+function leadsWithEpubOf(req: Request): boolean {
+	return req.query[LEAD_QUERY] === EPUB_LEAD;
+}
+
+function downloadEmphasisFor(leadsWithEpub: boolean): DownloadEmphasis {
+	return leadsWithEpub ? "labelled" : "icon";
+}
 
 interface ViewDependencies {
 	readerSectionThresholdBytes: number;
@@ -162,14 +174,16 @@ async function captureAlreadyOffered(
 	return { offered: crawl?.status !== "failed" };
 }
 
-function pollUrlBuilderFor(
-	articleUrl: string,
-	utmParams: [string, string][],
-	section: ReaderSectionRequest,
-): PollUrlBuilder {
+function pollUrlBuilderFor(input: {
+	articleUrl: string;
+	utmParams: [string, string][];
+	section: ReaderSectionRequest;
+	leadsWithEpub: boolean;
+}): PollUrlBuilder {
+	const { articleUrl, utmParams, section } = input;
 	const utmSuffix = `${utmParams
 		.map(([key, value]) => `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
-		.join("")}${section === undefined ? "" : `&section=${section}`}`;
+		.join("")}${section === undefined ? "" : `&section=${section}`}${input.leadsWithEpub ? `&${LEAD_QUERY}=${EPUB_LEAD}` : ""}`;
 	return {
 		summary: (n) => `/view/summary?url=${encodeURIComponent(articleUrl)}&poll=${n}${utmSuffix}`,
 		reader: (n) => `/view/reader?url=${encodeURIComponent(articleUrl)}&poll=${n}${utmSuffix}`,
@@ -180,6 +194,7 @@ function saveAction(input: {
 	articleUrl: string;
 	utmParams: [string, string][];
 	saveTipState: SaveTipState | undefined;
+	variant: ViewAction["variant"];
 }): ViewAction {
 	const saveParams = new URLSearchParams([["url", input.articleUrl], ...input.utmParams]);
 	saveParams.set(SAVE_SURFACE_QUERY, SAVE_SURFACES.readerView);
@@ -188,7 +203,7 @@ function saveAction(input: {
 		name: "Save to My Readlist",
 		shortName: "Save",
 		href: `/save?${saveParams.toString()}`,
-		variant: "primary",
+		variant: input.variant,
 		saveTipState: input.saveTipState,
 	};
 }
@@ -201,13 +216,13 @@ function isFounderPost(articleUrl: string): boolean {
 	return FOUNDER_POST_HOSTS.includes(articleHostFrom(articleUrl));
 }
 
-function endCtaSaveAction(articleUrl: string): ViewEndCtaAction {
-	const saveParams = new URLSearchParams([["url", articleUrl], [SAVE_SURFACE_QUERY, SAVE_SURFACES.readerViewEnd]]);
+function endCtaSaveAction(input: { articleUrl: string; variant: "primary" | "secondary" }): ViewEndCtaAction {
+	const saveParams = new URLSearchParams([["url", input.articleUrl], [SAVE_SURFACE_QUERY, SAVE_SURFACES.readerViewEnd]]);
 	return {
 		kind: "form",
 		key: "save",
 		label: t("view.endCta.saveLabel"),
-		variant: "primary",
+		variant: input.variant,
 		...splitTrackedHref(
 			withInternalTracking(`/save?${saveParams.toString()}`, {
 				source: "view-end-cta",
@@ -218,17 +233,38 @@ function endCtaSaveAction(articleUrl: string): ViewEndCtaAction {
 	};
 }
 
-function endCtaEpubAction(input: { articleUrl: string; guide: EpubDownloadGuide | undefined }): ViewEndCtaAction {
+function endCtaEpubAction(input: {
+	articleUrl: string;
+	guide: EpubDownloadGuide | undefined;
+	variant: "primary" | "secondary";
+}): ViewEndCtaAction {
 	if (input.guide !== undefined) {
-		return { kind: "guide", key: "download-epub", label: "Download EPUB", variant: "secondary", popoverId: DOWNLOAD_GUIDE_POPOVER_ID };
+		return { kind: "guide", key: "download-epub", label: "Download EPUB", variant: input.variant, popoverId: DOWNLOAD_GUIDE_POPOVER_ID };
 	}
 	return {
 		kind: "form",
 		key: "download-epub",
 		label: "Download EPUB",
-		variant: "secondary",
+		variant: input.variant,
 		...splitTrackedHref(viewEpubHref({ articleUrl: input.articleUrl, utmSource: "view-end-cta" })),
 	};
+}
+
+function endCtaActionsFor(input: {
+	articleUrl: string;
+	guide: EpubDownloadGuide | undefined;
+	leadsWithEpub: boolean;
+}): ViewEndCtaAction[] {
+	if (input.leadsWithEpub) {
+		return [
+			endCtaEpubAction({ articleUrl: input.articleUrl, guide: input.guide, variant: "primary" }),
+			endCtaSaveAction({ articleUrl: input.articleUrl, variant: "secondary" }),
+		];
+	}
+	return [
+		endCtaSaveAction({ articleUrl: input.articleUrl, variant: "primary" }),
+		endCtaEpubAction({ articleUrl: input.articleUrl, guide: input.guide, variant: "secondary" }),
+	];
 }
 
 const PASTE_ANOTHER_ACTION: ViewAction = {
@@ -269,6 +305,7 @@ function viewReaderViewFailedOob(input: {
 				articleUrl: input.articleUrl,
 				utmParams: input.utmParams,
 				saveTipState: saveTipState(input.req),
+				variant: "primary",
 			}),
 		);
 }
@@ -308,7 +345,8 @@ function handleViewRoot(deps: ViewDependencies) {
 		// Only this route, never the canonical article path: a shared /view link
 		// must not spend the session's one warning on a reader who never saw it.
 		markSaveTipSeen(res, { secureCookies: deps.secureCookies });
-		res.redirect(302, viewPathFor(validation.url));
+		const viewPath = viewPathFor(validation.url);
+		res.redirect(302, leadsWithEpubOf(req) ? `${viewPath}?${LEAD_QUERY}=${EPUB_LEAD}` : viewPath);
 	};
 }
 
@@ -533,7 +571,8 @@ function handleViewArticle(
 			: (articleSnapshot?.destinationUrl ?? existing?.destinationUrl ?? fallbackDestination);
 
 		const utmParams = collectUtmParams(req.query);
-		const pollUrlBuilder = pollUrlBuilderFor(articleUrl, utmParams, requestedReaderSection(req.query.section));
+		const leadsWithEpub = leadsWithEpubOf(req);
+		const pollUrlBuilder = pollUrlBuilderFor({ articleUrl, utmParams, section: requestedReaderSection(req.query.section), leadsWithEpub });
 		const state = await reader.resolveReaderState({
 			viewer: viewerFor(req.userId),
 			generatedContent: generatedContentOf(req),
@@ -559,7 +598,7 @@ function handleViewArticle(
 						heading: "Keep this one",
 						signedByFounder: isFounderPost(articleUrl),
 						lines: [FREE_PLAN_STATEMENT, FIRST_DAYS_STATEMENT],
-						actions: [endCtaSaveAction(articleUrl), endCtaEpubAction({ articleUrl, guide: epubDownloadGuide })],
+						actions: endCtaActionsFor({ articleUrl, guide: epubDownloadGuide, leadsWithEpub }),
 					}
 				: undefined;
 
@@ -603,6 +642,7 @@ function handleViewArticle(
 							articleUrl,
 							utmParams,
 							saveTipState: offersSaveTip(state.readerView) ? saveTip.state : undefined,
+							variant: leadsWithEpub && !readerContentUnavailable(state.readerView) ? "neutral" : "primary",
 						}),
 					]),
 		];
@@ -629,6 +669,7 @@ function handleViewArticle(
 					actions,
 					epubDownloadHref: state.content === undefined || !epubOffered ? undefined : viewEpubHref({ articleUrl, utmSource: "view-article" }),
 					epubDownloadGuide,
+					epubDownloadEmphasis: downloadEmphasisFor(leadsWithEpub),
 					saveTip,
 					extensionInstallUrl: readerPublicInstallUrl(req),
 					crawlVersions: state.crawlVersions,
@@ -665,6 +706,7 @@ function handleViewPoll(deps: ViewDependencies, poll: ReturnType<typeof initArti
 		}
 		const pollCount = Number(req.query.poll ?? "0");
 		const utmParams = collectUtmParams(req.query);
+		const leadsWithEpub = leadsWithEpubOf(req);
 		const component = await poll({
 			articleUrl,
 			viewer: viewerFor(req.userId),
@@ -672,7 +714,7 @@ function handleViewPoll(deps: ViewDependencies, poll: ReturnType<typeof initArti
 			enclosure: ABSENT_ENCLOSURE,
 			articleId: undefined,
 			pollCount,
-			pollUrlBuilder: pollUrlBuilderFor(articleUrl, utmParams, requestedReaderSection(req.query.section)),
+			pollUrlBuilder: pollUrlBuilderFor({ articleUrl, utmParams, section: requestedReaderSection(req.query.section), leadsWithEpub }),
 			readerSection: { requested: requestedReaderSection(req.query.section), readerPath: viewPathFor(articleUrl), thresholdBytes: deps.readerSectionThresholdBytes },
 			capture: NO_CAPTURE_WATCH,
 			extensionInstallUrl: readerPublicInstallUrl(req),
@@ -683,7 +725,7 @@ function handleViewPoll(deps: ViewDependencies, poll: ReturnType<typeof initArti
 			saved: undefined,
 			readerViewFailedOob: viewReaderViewFailedOob({ req, articleUrl, utmParams }),
 			renderDownloadsOob: offersEpubDownload(existing ?? {})
-				? (url) => renderViewDownloadsOob({ articleUrl: url, guide: viewEpubGuideFor(req, url) })
+				? (url) => renderViewDownloadsOob({ articleUrl: url, guide: viewEpubGuideFor(req, url), emphasis: downloadEmphasisFor(leadsWithEpub) })
 				: undefined,
 			renderShareOob: existing === null
 				? undefined

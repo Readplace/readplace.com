@@ -714,3 +714,49 @@ describe("GET /view/<url> Download on an uploaded audio or video item", () => {
 		expect(doc.querySelector('[data-test-download="epub"]')).not.toBeNull();
 	});
 });
+
+describe("GET /view/<url>?lead=epub while the article is pending", () => {
+	it("polls with lead=epub, so the download the poll swaps in is labelled", async () => {
+		const { harness, fixture } = buildDownloadHarness();
+		const initial = await request(harness.server).get(`/view/${CANONICAL_PATH}?lead=epub`);
+		const pollUrl = new JSDOM(initial.text).window.document
+			.querySelector('[hx-get^="/view/reader?"]')
+			?.getAttribute("hx-get");
+		assert(pollUrl, "a pending page must poll the reader");
+		expect(new URL(pollUrl, "http://localhost").searchParams.get("lead")).toBe("epub");
+		await seedReadyArticle(fixture);
+		await fixture.articleCrawl.markCrawlReady({ url: ARTICLE_URL });
+
+		const response = await request(harness.server).get(pollUrl);
+
+		const download = new JSDOM(response.text).window.document.querySelector('#reader-downloads-slot [data-test-download="epub"]');
+		assert(download, "a ready poll must swap in the EPUB download");
+		expect([download.classList.contains("btn--primary"), download.querySelector("span")?.classList.contains("sr-only")]).toEqual([
+			true,
+			false,
+		]);
+	});
+
+	it("labels the guide button and its fallback on a platform with no EPUB reader", async () => {
+		const { harness, fixture } = buildDownloadHarness();
+		await seedReadyArticle(fixture);
+		await fixture.articleCrawl.markCrawlReady({ url: ARTICLE_URL });
+
+		const response = await request(harness.server)
+			.get(`/view/reader?url=${encodeURIComponent(ARTICLE_URL)}&poll=1&lead=epub`)
+			.set(BROWSER_REQUEST_HEADERS);
+
+		const slot = new JSDOM(response.text).window.document.querySelector("#reader-downloads-slot");
+		assert(slot, "a ready poll must swap in the downloads slot");
+		expect(
+			Array.from(slot.querySelectorAll(".article-body__download-open, .article-body__download-fallback > summary"), (control) => [
+				control.classList.contains("btn--primary"),
+				control.querySelector("span")?.textContent,
+				control.querySelector("span")?.classList.contains("sr-only"),
+			]),
+		).toEqual([
+			[true, "Download EPUB", false],
+			[true, "Download EPUB", false],
+		]);
+	});
+});

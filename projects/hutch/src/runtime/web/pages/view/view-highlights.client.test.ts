@@ -36,6 +36,7 @@ const viewInput: ViewPageInput = {
 	endCta: undefined,
 	offersLocalHighlights: true,
 	signedIn: false,
+	epubDownloadEmphasis: "icon",
 };
 
 const PAGE_HTML = Base(ViewPage(viewInput), {

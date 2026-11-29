@@ -345,7 +345,7 @@ describe("downloads", () => {
 	});
 
 	it("swaps the toolbar's slot out of band with the link a page hands it", () => {
-		const doc = parse(renderReaderDownloadsSlotOob({ downloadHref: "/view/example.com/a?format=epub&utm_source=view-article", guide: undefined, placements: ["toolbar"] }));
+		const doc = parse(renderReaderDownloadsSlotOob({ downloadHref: "/view/example.com/a?format=epub&utm_source=view-article", guide: undefined, emphasis: "icon", placements: ["toolbar"] }));
 
 		const slot = doc.querySelector("[data-test-downloads-slot]");
 		assert(slot, "the out-of-band downloads slot must render");
@@ -836,5 +836,44 @@ describe("ChromelessReader", () => {
 		expect(ChromelessReader({ actionBtns: ACTION_BTNS }).bodyClass).toBe(
 			"page-reader page-reader--chromeless",
 		);
+	});
+});
+
+describe("download emphasis", () => {
+	const DOWNLOAD_HREF = "/view/example.com/a?format=epub&utm_source=view-article";
+	const WINDOWS_GUIDE = epubDownloadGuideFor({
+		osFamily: "windows",
+		downloadHref: DOWNLOAD_HREF,
+		learnMoreHref: "/blog/read-your-saved-articles-on-a-kindle-or-kobo?utm_source=view-article",
+	});
+
+	function controlsOf(slot: Element) {
+		return Array.from(slot.querySelectorAll(".article-body__download, .article-body__download-open, .article-body__download-fallback > summary"), (control) => [
+			control.className,
+			control.querySelector("span")?.textContent,
+			control.querySelector("span")?.classList.contains("sr-only"),
+		]);
+	}
+
+	it.each([
+		{ emphasis: "icon" as const, expected: [["btn btn--neutral btn--icon article-body__download", "Download EPUB", true]] },
+		{ emphasis: "labelled" as const, expected: [["btn btn--primary article-body__download--labelled article-body__download", "Download EPUB", false]] },
+	])("draws the toolbar link as $emphasis", ({ emphasis, expected }) => {
+		const { top } = WebReader({ actionBtns: { ...ACTION_BTNS, epubDownloadHref: DOWNLOAD_HREF, epubDownloadEmphasis: emphasis } });
+		const slot = parse(top.to("text/html").body).querySelector("[data-test-downloads-slot]");
+		assert(slot, "the downloads slot must render");
+
+		expect(controlsOf(slot)).toEqual(expected);
+	});
+
+	it("draws the guide button and its fallback as a labelled primary when swapped in out of band", () => {
+		const doc = parse(renderReaderDownloadsSlotOob({ downloadHref: DOWNLOAD_HREF, guide: WINDOWS_GUIDE, emphasis: "labelled", placements: ["toolbar"] }));
+		const slot = doc.querySelector("#reader-downloads-slot");
+		assert(slot, "the out-of-band slot must render");
+
+		expect(controlsOf(slot)).toEqual([
+			["btn btn--primary article-body__download--labelled article-body__download-open", "Download EPUB", false],
+			["btn btn--primary article-body__download--labelled", "Download EPUB", false],
+		]);
 	});
 });
