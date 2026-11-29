@@ -34,6 +34,7 @@ import {
 	storedHighlightsRailRows,
 	renderHighlightsRail,
 } from "../article-body/highlights-rail/highlights-rail.component";
+import type { HighlightShareInput } from "../article-body/highlight-popover/highlight-popover.component";
 import { type ReaderSlotCapture, renderReaderSlot } from "../article-body/reader-slot/reader-slot.component";
 import type { ReaderSectionInput } from "../article-body/reader-slot/section-pages";
 import { renderSummarySlot } from "../article-body/summary-slot/summary-slot.component";
@@ -93,6 +94,7 @@ interface PollResponseBodyInput {
 	now: Date;
 	readerSection: ReaderSectionInput;
 	highlights: PollHighlights | undefined;
+	highlightShare: HighlightShareInput | undefined;
 }
 
 function renderPollResponseBody(input: PollResponseBodyInput): string {
@@ -112,7 +114,7 @@ function renderPollResponseBody(input: PollResponseBodyInput): string {
 		appOrigin: input.appOrigin,
 		now: input.now,
 		readerSection: input.readerSection,
-		highlights: input.highlights,
+		highlights: input.highlights === undefined ? undefined : { ...input.highlights, share: input.highlightShare },
 	});
 	const highlightsRail =
 		input.highlights === undefined
@@ -411,6 +413,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 				url: destinationUrl,
 				articleId: undefined,
 				highlights: undefined,
+				highlightShare: undefined,
 				crawl: undefined,
 				summary: undefined,
 				content: undefined,
@@ -429,6 +432,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 						provenance: undefined,
 						saved: undefined,
 						publishedOn: undefined,
+						factsDisclosureFor: undefined,
 					}) + renderDocumentTitleOob(deps.formatDocumentTitle(stub.title)),
 				readerViewFailedOob: "",
 				downloadsOob: "",
@@ -454,6 +458,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 		destinationUrl: ArticleDestinationUrl;
 		provenance: ReaderProvenance | undefined;
 		saved: LocalTime | undefined;
+		factsDisclosureFor: string | undefined;
 		enclosure: EnclosureRead;
 	}): string {
 		const { article } = input;
@@ -466,6 +471,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 			provenance: input.provenance,
 			saved: input.saved,
 			publishedOn: article.metadata.publishedOn,
+			factsDisclosureFor: input.factsDisclosureFor,
 		});
 		const titleOob = renderDocumentTitleOob(
 			deps.formatDocumentTitle(article.metadata.title),
@@ -506,6 +512,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 				destinationUrl,
 				provenance: params.provenance,
 				saved: params.saved,
+				factsDisclosureFor: params.factsDisclosureFor,
 				enclosure: params.enclosure,
 			}),
 			downloadsOob: content === undefined || params.renderDownloadsOob === undefined ? "" : params.renderDownloadsOob(articleUrl),
@@ -522,6 +529,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 			ocrPagesHold: params.ocrPagesHold,
 			title: article?.metadata.title,
 			highlights: params.highlights,
+			highlightShare: params.highlightShareFor === undefined ? undefined : params.highlightShareFor({ content, crawl }),
 		}));
 	}
 
@@ -578,6 +586,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 				destinationUrl,
 				provenance: params.provenance,
 				saved: params.saved,
+				factsDisclosureFor: params.factsDisclosureFor,
 				enclosure: params.enclosure,
 			}),
 			downloadsOob: content === undefined || params.renderDownloadsOob === undefined ? "" : params.renderDownloadsOob(articleUrl),
@@ -594,6 +603,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 			ocrPagesHold: params.ocrPagesHold,
 			title: article?.metadata.title,
 			highlights: params.highlights,
+			highlightShare: params.highlightShareFor === undefined ? undefined : params.highlightShareFor({ content, crawl }),
 		}));
 	}
 

@@ -123,6 +123,7 @@ export function renderReadlistAddLink(input: {
 					linkFormHtml: form({ value: "", autoSubmit: false, autofocus: false }),
 					dropzoneHtml: renderUploadDropzone({
 						importAction: ADD_ARTICLE_IMPORT_ACTION,
+						uploadStartAction: UPLOAD_ENTRY_HREFS.addArticleStart,
 						bookFallbackHref: UPLOAD_ENTRY_HREFS.addArticleFallback,
 						idPrefix: "add-article",
 						formId: "add-article-upload-form",

@@ -1829,6 +1829,34 @@ describe("View routes", () => {
 				["read-time", `${calculateReadTime(LONG_ARTICLE_WORD_COUNT)} min read`],
 				["original", "Original article"],
 			]);
+			expect(Array.from(header.children, (child) => child.className)).toEqual([
+				"article-body__fact article-body__site",
+				"article-body__fact article-body__published",
+				"article-body__fact article-body__read-time",
+				"article-body__fact article-body__original",
+			]);
+		});
+
+		it("keeps the public facts inline on the page itself, Published and Original included", async () => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			await fixture.articleStore.saveArticleGlobally({
+				url: ARTICLE_URL,
+				metadata: { title: "Hello World", siteName: "example.com", excerpt: "", wordCount: LONG_ARTICLE_WORD_COUNT, publishedOn: "2025-10-08" },
+				estimatedReadTime: calculateReadTime(LONG_ARTICLE_WORD_COUNT),
+				savedAt: new Date("2026-05-03T13:00:00.000Z"),
+			});
+			const harness = useApp(fixture);
+
+			const response = await request(harness.server).get(`/view?url=${ENCODED}`).redirects(1);
+
+			const header = new JSDOM(response.text).window.document.querySelector("#reader-article-meta");
+			assert(header, "the public reader must render its facts row");
+			expect(Array.from(header.children, (child) => child.className)).toEqual([
+				"article-body__fact article-body__site",
+				"article-body__fact article-body__published",
+				"article-body__fact article-body__read-time",
+				"article-body__fact article-body__original",
+			]);
 		});
 
 		it("returns 400 for an invalid url", async () => {

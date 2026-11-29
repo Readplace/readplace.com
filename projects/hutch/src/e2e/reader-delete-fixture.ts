@@ -24,7 +24,7 @@ export const TARGETED_FALLBACK = `${FALLBACK}:target`;
  * enough, because current Chromium still opens native popovers without it. */
 export async function withoutPopoverSupport(page: Page): Promise<void> {
 	await page.route(
-		(url) => url.pathname.startsWith("/queue"),
+		(url) => url.pathname.startsWith("/queue") && url.pathname !== "/queue/counts",
 		async (route) => {
 			if (route.request().resourceType() !== "document" && route.request().headers()["hx-request"] !== "true") {
 				await route.continue();

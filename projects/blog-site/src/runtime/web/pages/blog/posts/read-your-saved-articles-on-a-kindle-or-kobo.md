@@ -5,7 +5,7 @@ excerpt: "A Download EPUB button turns a saved article into an e-reader file, wi
 tldr: "Tap Download EPUB in the reader and a file lands on your device. It carries the article's text, its images, and its TL;DR as the opening page, so an e-reader shows the same thing the web reader does. The button is on a public /view page too, which means a link someone sent you downloads without an account. Readplace used to keep a saved article inside Readplace. The article can leave now."
 slug: "read-your-saved-articles-on-a-kindle-or-kobo"
 date: "2026-09-12"
-lastModified: "2026-10-01"
+lastModified: "2026-11-29"
 author: "Fayner Brack"
 keywords: "download article as epub, read it later epub export, send saved articles to kindle, save articles to kobo, epub download read it later, export saved article epub, e-reader read it later, offline reading epub, readplace"
 tags: ["changelog"]
@@ -53,6 +53,8 @@ The download lives on the article's public `/view` page as well as in your own r
 That is the same page a shared Readplace link opens, so someone you sent an article to can take the EPUB without signing up. It is one button on a page that was already public, and it keeps the property the rest of `/view` has: the thing you can read, you can also keep.
 
 [The article to EPUB page](/article-to-epub?utm_source=blog-read-your-saved-articles-on-a-kindle-or-kobo&utm_medium=internal&utm_content=article-to-epub) takes a pasted link straight to the download.
+
+Other ways to make the file, from browser extensions to Calibre, are compared in [6 ways to turn a web page into an EPUB](/blog/turn-a-web-page-into-an-epub).
 
 ## Start with the longest one in your list
 

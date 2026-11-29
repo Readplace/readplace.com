@@ -58,7 +58,7 @@ it("defers the MercadoLibre open-file PDF to the comprehensive crawl", async () 
 	const requested: string[] = [];
 	const crawl = initCrawl(openFileFetch(requested));
 
-	expect(await crawl({ chargeOcrPages: undefined, url: VIEWER })).toEqual({ status: "unsupported", reason: "unsupported content type: application/pdf" });
+	expect(await crawl({ chargeOcrPages: undefined, url: VIEWER })).toEqual({ status: "unsupported", reason: "unsupported content type: application/pdf", deferredPdf: expect.objectContaining({ httpStatus: 200 }) });
 	expect(requested).toEqual([VIEWER, PDF]);
 });
 

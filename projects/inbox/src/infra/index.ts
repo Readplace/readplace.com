@@ -324,6 +324,36 @@ const receiveEmailByMessageId = new DynamoDBAccess("inbox-receive-email-by-messa
 	actions: ["dynamodb:Query"],
 });
 
+const imageOverflowDlq = new SharedDlq("inbox-email-image-overflow", {
+	alertEmailDLQEntry: alertEmail,
+});
+
+new aws.cloudwatch.MetricAlarm("inbox-email-image-overflow-alarm", {
+	name: "inbox-email-image-overflow-alarm",
+	comparisonOperator: "GreaterThanOrEqualToThreshold",
+	evaluationPeriods: 1,
+	metricName: "ApproximateNumberOfMessagesVisible",
+	namespace: "AWS/SQS",
+	period: 60,
+	statistic: "Maximum",
+	threshold: 1,
+	treatMissingData: "notBreaching",
+	alarmDescription:
+		"An email held more images than ingest saves. Each message names the email; the images past the cap were left unsaved.",
+	dimensions: { QueueName: imageOverflowDlq.name },
+	alarmActions: [imageOverflowDlq.alarmTopicArn],
+});
+
+const imageOverflowSendPolicy = (name: string) => ({
+	name,
+	policy: imageOverflowDlq.arn.apply((arn) =>
+		JSON.stringify({
+			Version: "2012-10-17",
+			Statement: [{ Effect: "Allow", Action: ["sqs:SendMessage"], Resource: [arn] }],
+		}),
+	),
+});
+
 const receiveEmailQueue = new Sqs("inbox-receive-email", {
 	// Worker timeout plus a receive-to-invoke buffer (matching the extract
 	// queue's guard): image rehosting can push a multi-recipient parse near the
@@ -354,8 +384,10 @@ const receiveEmailLambda = new Lambda("inbox-receive-email", {
 		// Rehosted image srcs are rewritten to this CDN origin at ingest.
 		IMAGES_CDN_BASE_URL: imagesCdnBaseUrl,
 		INBOX_MAX_EMAIL_BYTES,
+		INBOX_IMAGE_OVERFLOW_QUEUE_URL: imageOverflowDlq.url,
 	},
 	policies: [
+		imageOverflowSendPolicy("inbox-receive-email-image-overflow-send"),
 		...receiveEmailDynamodb.policies,
 		...receiveEmailGmailMappings.policies,
 		...receiveEmailIdentities.policies,
@@ -643,8 +675,10 @@ const ingestGmailImportLambda = new Lambda("inbox-ingest-gmail-import", {
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		IMAGES_CDN_BASE_URL: imagesCdnBaseUrl,
 		INBOX_MAX_EMAIL_BYTES,
+		INBOX_IMAGE_OVERFLOW_QUEUE_URL: imageOverflowDlq.url,
 	},
 	policies: [
+		imageOverflowSendPolicy("inbox-ingest-gmail-import-image-overflow-send"),
 		...ingestGmailImportDynamodb.policies,
 		...ingestGmailImportIdentities.policies,
 		...ingestGmailImportLookups.policies,

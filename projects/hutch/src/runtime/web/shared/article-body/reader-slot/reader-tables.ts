@@ -1,10 +1,13 @@
-import { parseFragmentRoot } from "../parse-fragment-root";
 import {
 	READER_CELL_LABEL_ATTRIBUTE,
 	READER_HEADER_ROW_ATTRIBUTE,
 	READER_TABLE_FITS_ATTRIBUTE,
 	READER_TABLE_FLOW_ATTRIBUTE,
 } from "@packages/domain/article";
+import { parseFragmentRoot } from "../parse-fragment-root";
+import { MEDIA_SELECTOR, visibleText } from "./visible-text";
+
+export type ReaderLayout = "article" | "email";
 
 const GRID_COLUMN_PX = 600;
 const CELL_PADDING_PX = 32;
@@ -287,7 +290,41 @@ function describeTable(input: { table: Element; budget: Budget }): void {
 	if (estimatedWidthPx({ placed, caption }) <= GRID_COLUMN_PX) input.table.setAttribute(READER_TABLE_FITS_ATTRIBUTE, "");
 }
 
-export function describeReaderTables(html: string): string {
+function elementsHolding(input: { root: Element; selector: string }): ReadonlySet<Element> {
+	const holders = new Set<Element>();
+	for (const held of Array.from(input.root.querySelectorAll(input.selector))) {
+		let holder = held.parentElement;
+		while (holder !== null && !holders.has(holder)) {
+			holders.add(holder);
+			holder = holder.parentElement;
+		}
+	}
+	return holders;
+}
+
+function flowLayoutTables(root: Element): void {
+	const holdingTable = elementsHolding({ root, selector: "table" });
+	const holdingHeader = elementsHolding({ root, selector: "th" });
+	for (const table of Array.from(root.querySelectorAll("table"))) {
+		if (table.hasAttribute(READER_TABLE_FLOW_ATTRIBUTE) || holdingHeader.has(table)) continue;
+		const rows = ownRows(table).map(({ row }) =>
+			cellsOf(row)
+				.filter((cell) => !holdingTable.has(cell))
+				.map((cell) => ({
+					cell,
+					holdsText: visibleText(cell.textContent) !== "",
+				})),
+		);
+		if (rows.filter((cells) => cells.filter(({ holdsText }) => holdsText).length >= 2).length >= 2) continue;
+		table.removeAttribute(READER_TABLE_FITS_ATTRIBUTE);
+		table.setAttribute(READER_TABLE_FLOW_ATTRIBUTE, "");
+		for (const { cell, holdsText } of rows.flat()) {
+			if (!holdsText && cell.querySelector(MEDIA_SELECTOR) === null) cell.remove();
+		}
+	}
+}
+
+export function describeReaderTables(html: string, options: { layout: ReaderLayout }): string {
 	const root = parseFragmentRoot(html);
 	for (const attribute of [
 		READER_CELL_LABEL_ATTRIBUTE,
@@ -302,5 +339,6 @@ export function describeReaderTables(html: string): string {
 		work: WORK_PER_BODY_CHARACTER * html.length,
 	};
 	for (const table of Array.from(root.querySelectorAll("table"))) describeTable({ table, budget });
+	if (options.layout === "email") flowLayoutTables(root);
 	return root.innerHTML;
 }

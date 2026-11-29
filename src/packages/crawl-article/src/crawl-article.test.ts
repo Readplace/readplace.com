@@ -431,7 +431,12 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 
 		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com/doc.pdf" });
 
-		expect(result).toEqual({ status: "unsupported", reason: "unsupported content type: application/pdf", finalUrl: "https://example.com/doc.pdf" });
+		expect(result).toEqual({
+			status: "unsupported",
+			reason: "unsupported content type: application/pdf",
+			finalUrl: "https://example.com/doc.pdf",
+			deferredPdf: { buffer: PDF_MAGIC_BUFFER, httpStatus: 200, etag: undefined, lastModified: undefined },
+		});
 		expect(logInfo).toHaveBeenCalledWith("[CrawlArticle] PDF deferred to comprehensive crawl (no extractPdf in this runtime) for https://example.com/doc.pdf");
 		expect(logError).not.toHaveBeenCalled();
 	});
@@ -1059,8 +1064,9 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 		const logInfo = jest.fn();
 		const crawlArticle = initCrawl({ fetch: redirectingOrigin(pdf), logInfo });
 
-		await crawlArticle({ chargeOcrPages: undefined, url: WRAPPER_URL });
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: WRAPPER_URL });
 
+		expect(result).toMatchObject({ status: "unsupported", finalUrl: DESTINATION_URL, deferredPdf: { buffer: PDF_MAGIC_BUFFER, httpStatus: 200 } });
 		expect(logInfo).toHaveBeenCalledWith(
 			`[CrawlArticle] PDF deferred to comprehensive crawl (no extractPdf in this runtime) for ${WRAPPER_URL} → ${DESTINATION_URL}`,
 		);
@@ -1377,6 +1383,7 @@ describe("initCrawlArticle — split fetch budgets (headers vs body)", () => {
 			status: "unsupported",
 			reason: "unsupported content type: application/pdf",
 			finalUrl: "https://example.com/report.pdf",
+			deferredPdf: { buffer: PDF_MAGIC_BUFFER, httpStatus: 200, etag: undefined, lastModified: undefined },
 		});
 	});
 });
@@ -2504,6 +2511,7 @@ describe("initCrawlArticle — a page that only refreshes to another URL", () =>
 			status: "unsupported",
 			reason: "unsupported content type: application/pdf",
 			finalUrl: "https://blog.example/paper.pdf",
+			deferredPdf: { buffer: PDF_MAGIC_BUFFER, httpStatus: 200, etag: undefined, lastModified: undefined },
 		});
 		expect(logInfo).toHaveBeenCalledWith(
 			`[CrawlArticle] PDF deferred to comprehensive crawl (no extractPdf in this runtime) for ${ALIAS_URL} → ${PDF_URL}`,
@@ -3161,5 +3169,143 @@ describe("initCrawlArticle — OCR page allowance", () => {
 		});
 
 		expect(result).toEqual({ status: "over-ocr-quota", pages: 120, pagesLeft: 98, retryAt });
+	});
+});
+
+describe("a PDF the render tier already fetched", () => {
+	const PDF_URL = "https://example.com/report.pdf";
+	const RENDERED_PDF = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(481_453 - 9, 0x20)]);
+	const extracted = { kind: "fetched" as const, title: "Report", html: "<html><body><p>Report body</p></body></html>" };
+
+	function initPrefetchedCrawl(overrides: { extractPdf?: ExtractPdf; crawlFetch?: CrawlFetch } = {}) {
+		const crawlFetch = overrides.crawlFetch ?? jest.fn<ReturnType<CrawlFetch>, Parameters<CrawlFetch>>();
+		const crawlArticle = initCrawlArticle({
+			rejectDocumentLandingPage,
+			crawlFetch,
+			siteRules: [],
+			extractPdf: overrides.extractPdf,
+			logError: noopLogError,
+			logInfo: noopLogInfo,
+			logThumbnailNotDelivered: () => {},
+		});
+		return { crawlArticle, crawlFetch };
+	}
+
+	it("extracts the 481,453-byte PDF from the 2026-11-28 run without fetching the article URL", async () => {
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => extracted);
+		const { crawlArticle, crawlFetch } = initPrefetchedCrawl({ extractPdf });
+
+		const result = await crawlArticle({
+			chargeOcrPages: allowOcrPages,
+			url: PDF_URL,
+			prefetchedPdf: { buffer: RENDERED_PDF, httpStatus: 200 },
+		});
+
+		expect(crawlFetch).not.toHaveBeenCalled();
+		expect(extractPdf).toHaveBeenCalledTimes(1);
+		expect(extractPdf.mock.calls[0][0].buffer).toBe(RENDERED_PDF);
+		expect(result).toMatchObject({
+			status: "fetched",
+			bodyHash: createHash("sha256").update(RENDERED_PDF).digest("hex"),
+			finalUrl: PDF_URL,
+		});
+	});
+
+	it("returns not-modified for a prefetched PDF whose hash matches the previous body, without extracting or fetching", async () => {
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => extracted);
+		const { crawlArticle, crawlFetch } = initPrefetchedCrawl({ extractPdf });
+
+		const result = await crawlArticle({
+			chargeOcrPages: allowOcrPages,
+			url: PDF_URL,
+			previousBodyHash: createHash("sha256").update(RENDERED_PDF).digest("hex"),
+			prefetchedPdf: { buffer: RENDERED_PDF, httpStatus: 200 },
+		});
+
+		expect(result).toEqual({ status: "not-modified" });
+		expect(extractPdf).not.toHaveBeenCalled();
+		expect(crawlFetch).not.toHaveBeenCalled();
+	});
+
+	it("awaits a saver for a prefetched PDF when no OCR charge is available", async () => {
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => extracted);
+		const { crawlArticle } = initPrefetchedCrawl({ extractPdf });
+
+		const result = await crawlArticle({
+			chargeOcrPages: undefined,
+			url: PDF_URL,
+			prefetchedPdf: { buffer: RENDERED_PDF, httpStatus: 200 },
+		});
+
+		expect(result).toEqual({ status: "pdf-awaiting-saver" });
+		expect(extractPdf).not.toHaveBeenCalled();
+	});
+
+	it("stamps the render tier's final URL, validators and status on the result", async () => {
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => extracted);
+		const { crawlArticle } = initPrefetchedCrawl({ extractPdf });
+
+		const result = await crawlArticle({
+			chargeOcrPages: allowOcrPages,
+			url: PDF_URL,
+			retainResponseBody: true,
+			prefetchedPdf: {
+				buffer: RENDERED_PDF,
+				httpStatus: 200,
+				finalUrl: "https://cdn.example.com/report.pdf",
+				etag: '"report-v1"',
+				lastModified: "Fri, 27 Nov 2026 10:00:00 GMT",
+			},
+		});
+
+		expect(result).toMatchObject({
+			status: "fetched",
+			finalUrl: "https://cdn.example.com/report.pdf",
+			etag: '"report-v1"',
+			lastModified: "Fri, 27 Nov 2026 10:00:00 GMT",
+			httpStatus: 200,
+		});
+	});
+
+	it("leaves the validators unset when the render tier received none", async () => {
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => extracted);
+		const { crawlArticle } = initPrefetchedCrawl({ extractPdf });
+
+		const result = await crawlArticle({
+			chargeOcrPages: allowOcrPages,
+			url: PDF_URL,
+			prefetchedPdf: { buffer: RENDERED_PDF, httpStatus: 200 },
+		});
+
+		assert(result.status === "fetched", "Expected the prefetched PDF to be extracted");
+		expect(result.etag).toBeUndefined();
+		expect(result.lastModified).toBeUndefined();
+	});
+
+	it("carries the received validators on a deferred PDF", async () => {
+		const { crawlArticle } = initPrefetchedCrawl({
+			crawlFetch: async () =>
+				new Response(RENDERED_PDF, {
+					status: 200,
+					headers: { "content-type": "application/pdf", etag: '"report-v1"', "last-modified": "Fri, 27 Nov 2026 10:00:00 GMT" },
+				}),
+		});
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: PDF_URL });
+
+		expect(result).toMatchObject({
+			status: "unsupported",
+			deferredPdf: { buffer: RENDERED_PDF, httpStatus: 200, etag: '"report-v1"', lastModified: "Fri, 27 Nov 2026 10:00:00 GMT" },
+		});
+	});
+
+	it("defers a retained non-2xx PDF-typed body without handing its bytes on", async () => {
+		const { crawlArticle } = initPrefetchedCrawl({
+			crawlFetch: async () => new Response(RENDERED_PDF, { status: 500, headers: { "content-type": "application/pdf" } }),
+		});
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: PDF_URL, retainResponseBody: true });
+
+		expect(result).toEqual({ status: "unsupported", reason: "unsupported content type: application/pdf", finalUrl: undefined });
 	});
 });

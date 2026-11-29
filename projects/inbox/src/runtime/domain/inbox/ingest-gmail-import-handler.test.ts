@@ -109,7 +109,7 @@ function makeHarness(opts?: {
 		findImportJob: imports.findJob,
 		downloadEmailImages: async ({ html }) => {
 			imageDownloads.push(html);
-			return [];
+			return { images: [], imagesOverCap: 0 };
 		},
 		resolveIdentity: initResolveEmailIdentity({
 			identities,
@@ -118,6 +118,7 @@ function makeHarness(opts?: {
 			now,
 		}),
 		ingest: initIngestParsedEmail({
+			reportImageOverflow: async () => {},
 			storeBody: async ({ receivedAtMessageId }) =>
 				`content/${receivedAtMessageId}/content.html`,
 			putEmail: emails.putEmail,
@@ -760,7 +761,7 @@ describe("initIngestGmailImportHandler", () => {
 			parseEmail,
 			findByAddress: async () => undefined,
 			findImportJob: imports.findJob,
-			downloadEmailImages: async () => [],
+			downloadEmailImages: async () => ({ images: [], imagesOverCap: 0 }),
 			resolveIdentity: async () => ({
 				proceed: false,
 				reason: "already-ingested",
@@ -808,7 +809,7 @@ describe("initIngestGmailImportHandler", () => {
 			parseEmail,
 			findByAddress: async () => undefined,
 			findImportJob: imports.findJob,
-			downloadEmailImages: async () => [],
+			downloadEmailImages: async () => ({ images: [], imagesOverCap: 0 }),
 			resolveIdentity: async () => ({
 				proceed: false,
 				reason: "already-ingested",

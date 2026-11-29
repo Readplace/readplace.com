@@ -26,6 +26,7 @@ import { initAdoptCanonicalIdentity } from "./domain/save-link/adopt-canonical-i
 import { initDynamoDbPaidCrawlBudget } from "./providers/paid-crawl-budget/dynamodb-paid-crawl-budget";
 import { initSaveLinkPdfExtract } from "./domain/article-parser/init-save-link-pdf-extract";
 import { initStagePdfToS3 } from "./domain/article-parser/init-stage-pdf-to-s3";
+import { initDownloadStagedPdf } from "./providers/pdf-page-ocr/init-download-staged-pdf";
 import type { FindParsedPdf, KeepParsedPdf } from "./domain/article-parser/parsed-pdf.types";
 import { initInvokePdfPageOcr } from "./domain/article-parser/init-invoke-pdf-page-ocr";
 import { initInvokePdfPageLlmCleanup } from "./domain/article-parser/init-invoke-pdf-page-llm-cleanup";
@@ -174,6 +175,7 @@ const adoptCanonicalIdentity = initAdoptCanonicalIdentity({
 export const handler = initComprehensiveCrawlHandler({
 	...sourceIdentity,
 	crawlArticleWithPermit: ({ permit: _permit, ...params }) => parser.crawlArticle(params),
+	downloadStagedPdf: initDownloadStagedPdf({ client: s3Client, bucketName: contentBucketName }).downloadStagedPdf,
 	chargeOcrPagesFor,
 	markOcrPagesHeld,
 	runMeteredLeg,

@@ -16,8 +16,15 @@ import {
 import type { PublishEvent } from "@packages/infra-components/runtime";
 import type { Logger } from "@packages/logger";
 import { acceptedGmailRouting } from "./accepted-gmail-routing";
-import type { DownloadedEmailImage } from "./download-email-images";
+import type { EmailImageDownload } from "./download-email-images";
 import type { StoreEmailBody } from "./store-email-body";
+
+type ReportImageOverflow = (overflow: {
+	userId: UserId;
+	receivedAtMessageId: string;
+	rawEmailS3Key: string;
+	imagesOverCap: number;
+}) => Promise<void>;
 
 export type IngestParsedEmail = (input: {
 	userId: UserId;
@@ -26,7 +33,7 @@ export type IngestParsedEmail = (input: {
 	receivedAt: string;
 	rawEmailS3Key: string;
 	receivedAtMessageId: string;
-	downloadedImages: DownloadedEmailImage[];
+	imageDownload: EmailImageDownload;
 	origin: EmailReceivedDetail["origin"];
 	routing: EmailReceivedDetail["routing"];
 	gmailOrigin: GmailMessageOrigin | undefined;
@@ -34,13 +41,22 @@ export type IngestParsedEmail = (input: {
 
 export function initIngestParsedEmail(deps: {
 	storeBody: StoreEmailBody;
+	reportImageOverflow: ReportImageOverflow;
 	putEmail: InboxEmailStore["putEmail"];
 	getEmail: InboxEmailStore["getEmail"];
 	addGmailOrigins: EmailImportCompletionStore["addGmailOrigins"];
 	publishEvent: PublishEvent;
 	logger: Logger;
 }): IngestParsedEmail {
-	const { storeBody, putEmail, getEmail, addGmailOrigins, publishEvent, logger } = deps;
+	const {
+		storeBody,
+		reportImageOverflow,
+		putEmail,
+		getEmail,
+		addGmailOrigins,
+		publishEvent,
+		logger,
+	} = deps;
 
 	return async ({
 		userId,
@@ -49,7 +65,7 @@ export function initIngestParsedEmail(deps: {
 		receivedAt,
 		rawEmailS3Key,
 		receivedAtMessageId,
-		downloadedImages,
+		imageDownload,
 		origin,
 		routing,
 		gmailOrigin,
@@ -83,7 +99,7 @@ export function initIngestParsedEmail(deps: {
 			receivedAtMessageId,
 			html: email.html,
 			inlineImages: email.inlineImages,
-			downloadedImages,
+			downloadedImages: imageDownload.images,
 		});
 		if (bodyS3Key === undefined) {
 			await putEmail({ ...row, status: "unparsed", bodyS3Key: undefined });
@@ -91,6 +107,14 @@ export function initIngestParsedEmail(deps: {
 				receivedAtMessageId,
 			});
 			return "unparsed";
+		}
+		if (imageDownload.imagesOverCap > 0) {
+			await reportImageOverflow({
+				userId,
+				receivedAtMessageId,
+				rawEmailS3Key,
+				imagesOverCap: imageDownload.imagesOverCap,
+			});
 		}
 		const outcome = await putEmail({ ...row, status: "received", bodyS3Key });
 		const accepted =

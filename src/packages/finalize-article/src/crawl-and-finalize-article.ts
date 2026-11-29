@@ -1,6 +1,7 @@
 import type {
 	CrawlArticle,
 	CrawlUnsupportedReason,
+	DeferredPdf,
 	FetchFailureClassification,
 	FetchRetryDecision,
 } from "@packages/crawl-article";
@@ -35,7 +36,13 @@ export type CrawlAndFinalizeResult =
 		}
 	| { status: "blocked"; httpStatus: number; finalUrl?: string }
 	| { status: "not-found"; httpStatus: 404 | 410; finalUrl?: string }
-	| { status: "unsupported"; reason: string; unsupportedReason?: CrawlUnsupportedReason; finalUrl?: string };
+	| {
+			status: "unsupported";
+			reason: string;
+			unsupportedReason?: CrawlUnsupportedReason;
+			finalUrl?: string;
+			deferredPdf?: DeferredPdf;
+		};
 
 export type CrawlAndFinalizeArticle = (params: {
 	writeContext?: MediaWriteContext;
@@ -94,6 +101,7 @@ export function initCrawlAndFinalizeArticle(deps: {
 				reason: crawlResult.reason,
 				unsupportedReason: crawlResult.unsupportedReason,
 				finalUrl: crawlResult.finalUrl,
+				deferredPdf: crawlResult.deferredPdf,
 			};
 		}
 		if (crawlResult.status === "not-found") {

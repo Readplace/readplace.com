@@ -325,9 +325,11 @@ function handleSummaryPoll(
 			readerNotice: undefined,
 			ocrPagesHold: undefined,
 			saved: undefined,
+			factsDisclosureFor: undefined,
 			readerViewFailedOob: NO_READER_VIEW_FAILED_OOB,
 			renderDownloadsOob: undefined,
 			renderShareOob: undefined,
+			highlightShareFor: undefined,
 		});
 		const html = component.to("text/html");
 		res.status(html.statusCode).type("html").send(html.body);
@@ -363,9 +365,11 @@ function handleReaderPoll(
 			readerNotice: undefined,
 			ocrPagesHold: undefined,
 			saved: undefined,
+			factsDisclosureFor: undefined,
 			readerViewFailedOob: NO_READER_VIEW_FAILED_OOB,
 			renderDownloadsOob: undefined,
 			renderShareOob: undefined,
+			highlightShareFor: undefined,
 		});
 		const html = component.to("text/html");
 		res.status(html.statusCode).type("html").send(html.body);

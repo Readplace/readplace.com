@@ -23,6 +23,7 @@ const baseInput = {
 	topActionsHtml: "",
 	saved: undefined,
 	publishedOn: undefined,
+	factsDisclosureFor: undefined,
 	now: new Date("2026-11-05T10:00:00.000Z"),
 	readerSection: TEST_READER_SECTION,
 };
@@ -619,7 +620,7 @@ describe("renderArticleBody highlight states", () => {
 			...baseInput,
 			crawl: { status: "ready" },
 			content: articleBody("<p>Body</p>"),
-			highlights: { rows: [highlight], canonicalContentHash: "hash", scope: undefined },
+			highlights: { rows: [highlight], canonicalContentHash: "hash", scope: undefined, share: undefined },
 		});
 
 		expect(rendered.states).toEqual([

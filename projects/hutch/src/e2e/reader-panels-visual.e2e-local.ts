@@ -48,21 +48,18 @@ const PANEL_WIDTH = 746;
 const TRACK_WIDTH = 712;
 const DESCRIPTION_GAP = 6;
 const SUMMARY_LINE_HEIGHT = 24;
-const SHARED_SURFACE = [
-	"background-color",
-	"border-top-color",
-	"border-top-width",
-	"border-top-left-radius",
-] as const;
+const SHARED_SURFACE = ["background-color", "border-top-color", "border-top-width", "border-top-left-radius"] as const;
 
 type SummarySeed =
 	| { generatedSummary: { summary: string; excerpt: string } }
 	| { summaryState: { status: "failed" | "skipped"; reason: string } }
 	| Record<string, never>;
-type CrawlSeed =
-	| { status: "pending"; stage?: "crawl-parsed" }
-	| { status: "failed" | "unsupported"; reason: string };
+type CrawlSeed = { status: "pending"; stage?: "crawl-parsed" } | { status: "failed" | "unsupported"; reason: string };
 type PanelCheck = (page: Page) => Promise<void>;
+
+async function previewHiddenOnThePhone(page: Page): Promise<void> {
+	await expect(page.locator(DISCLOSURE_PREVIEW)).toBeHidden();
+}
 
 interface PanelState {
 	name: string;
@@ -75,7 +72,7 @@ interface PanelState {
 	reveal: (page: Page) => Promise<void>;
 	shown: readonly PanelCheck[];
 	desktop: readonly PanelCheck[];
-	phone: boolean;
+	phone: false | readonly PanelCheck[];
 }
 
 const CreatedUser = z.object({ ok: z.literal(true), userId: z.string() });
@@ -98,7 +95,12 @@ async function seedCrawlStatus(page: Page, input: { url: string } & CrawlSeed): 
 
 async function seedOwnerArticle(
 	page: Page,
-	input: { stamp: string; urlSuffix: string; summary: SummarySeed; crawl: readonly CrawlSeed[] },
+	input: {
+		stamp: string;
+		urlSuffix: string;
+		summary: SummarySeed;
+		crawl: readonly CrawlSeed[];
+	},
 ): Promise<{ email: string; url: string; readerUrl: string }> {
 	const owner = await createOwner(page, input.stamp);
 	const url = `https://example.com/reader-panels-${input.stamp}${input.urlSuffix}`;
@@ -115,7 +117,11 @@ async function seedOwnerArticle(
 	assert.equal(response.status(), 201, "the seed endpoint must create the crawled article");
 	const { articleId } = SeededArticle.parse(await response.json());
 	for (const crawl of input.crawl) await seedCrawlStatus(page, { url, ...crawl });
-	return { email: owner.email, url, readerUrl: `${BASE_URL}/queue/${articleId}/view` };
+	return {
+		email: owner.email,
+		url,
+		readerUrl: `${BASE_URL}/queue/${articleId}/view`,
+	};
 }
 
 async function loginAs(page: Page, email: string): Promise<void> {
@@ -179,7 +185,9 @@ async function summaryPendingShown(page: Page): Promise<void> {
 }
 
 async function summaryExhaustedShown(page: Page): Promise<void> {
-	await expect(page.locator(SUMMARY_DESCRIPTION)).toBeVisible({ timeout: SETTLE_MS });
+	await expect(page.locator(SUMMARY_DESCRIPTION)).toBeVisible({
+		timeout: SETTLE_MS,
+	});
 	await expect(page.locator(SUMMARY_DESCRIPTION)).toHaveText("Taking a while — refresh to check again.");
 	await expect(page.locator(SUMMARY_SLOT)).toHaveAttribute("data-summary-status", "pending");
 	await expect(page.locator(SUMMARY_SLOT)).not.toHaveAttribute("hx-get");
@@ -208,7 +216,9 @@ function summaryAlertShown(key: "reader-summary-failed" | "reader-summary-skippe
 
 async function summaryCollapsedAsSkipped(page: Page): Promise<void> {
 	const slot = page.locator("[data-test-reader-summary]");
-	await expect(slot).toHaveAttribute("data-summary-status", "skipped", { timeout: SETTLE_MS });
+	await expect(slot).toHaveAttribute("data-summary-status", "skipped", {
+		timeout: SETTLE_MS,
+	});
 	await expect(slot).toHaveClass(/article-body__summary-slot--hidden/);
 }
 
@@ -242,7 +252,11 @@ function progressReads(slot: string, percent: number): PanelCheck {
 		const track = await measuredBox(page, `${slot} [role="progressbar"]`);
 		const fill = await measuredBox(page, `${slot} .article-body__progress-fill`);
 		assertNear(
-			{ actual: fill.width / track.width, expected: percent / 100, tolerance: 0.01 },
+			{
+				actual: fill.width / track.width,
+				expected: percent / 100,
+				tolerance: 0.01,
+			},
 			"the fill covers the share of its track that the label reads",
 		);
 	};
@@ -261,7 +275,11 @@ function trackSpansThePanel(slot: string): PanelCheck {
 function rgbOf(colour: string): Rgb {
 	const channels = colour.match(/[\d.]+/g);
 	assert.ok(channels && channels.length >= 3, `expected an rgb() colour, got "${colour}"`);
-	return { red: Number(channels[0]), green: Number(channels[1]), blue: Number(channels[2]) };
+	return {
+		red: Number(channels[0]),
+		green: Number(channels[1]),
+		blue: Number(channels[2]),
+	};
 }
 
 async function fillStandsOutFromItsTrack(page: Page): Promise<void> {
@@ -274,7 +292,10 @@ async function fillStandsOutFromItsTrack(page: Page): Promise<void> {
 		await page.locator(`${READER_SLOT} [role="progressbar"]`).evaluate((el) => getComputedStyle(el).backgroundColor),
 	);
 	for (const [lens, project] of Object.entries(LENSES)) {
-		const ratio = contrastRatio({ ink: project(fill), surface: project(track) });
+		const ratio = contrastRatio({
+			ink: project(fill),
+			surface: project(track),
+		});
 		assert.ok(
 			ratio >= NON_TEXT_MINIMUM,
 			`${lens}: the fill reads ${ratio.toFixed(2)}:1 against its track, below ${NON_TEXT_MINIMUM}:1`,
@@ -287,7 +308,11 @@ async function hintSitsUnderTheDescription(page: Page): Promise<void> {
 	const description = await measuredBox(page, `${READER_DESCRIPTION} >> nth=0`);
 	const hint = await measuredBox(page, `${READER_DESCRIPTION} >> nth=1`);
 	assertNear(
-		{ actual: hint.y - (description.y + description.height), expected: DESCRIPTION_GAP, tolerance: 0.5 },
+		{
+			actual: hint.y - (description.y + description.height),
+			expected: DESCRIPTION_GAP,
+			tolerance: 0.5,
+		},
 		"the PDF hint sits 6px under the description",
 	);
 }
@@ -296,7 +321,11 @@ function previewRuns(lines: number): PanelCheck {
 	return async (page) => {
 		const preview = await measuredBox(page, DISCLOSURE_PREVIEW);
 		assertNear(
-			{ actual: preview.height, expected: lines * SUMMARY_LINE_HEIGHT, tolerance: 1 },
+			{
+				actual: preview.height,
+				expected: lines * SUMMARY_LINE_HEIGHT,
+				tolerance: 1,
+			},
 			`the collapsed preview runs ${lines} lines of 24px`,
 		);
 	};
@@ -306,10 +335,17 @@ function summaryTextRuns(lines: number): PanelCheck {
 	return async (page) => {
 		const padding = await page
 			.locator(DISCLOSURE_TEXT)
-			.evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingTop) + Number.parseFloat(getComputedStyle(el).paddingBottom));
+			.evaluate(
+				(el) =>
+					Number.parseFloat(getComputedStyle(el).paddingTop) + Number.parseFloat(getComputedStyle(el).paddingBottom),
+			);
 		const text = await measuredBox(page, DISCLOSURE_TEXT);
 		assertNear(
-			{ actual: text.height - padding, expected: lines * SUMMARY_LINE_HEIGHT, tolerance: 1 },
+			{
+				actual: text.height - padding,
+				expected: lines * SUMMARY_LINE_HEIGHT,
+				tolerance: 1,
+			},
 			`the open summary runs ${lines} lines of 24px`,
 		);
 	};
@@ -347,7 +383,10 @@ function panelCheckpoint(input: {
 		name: input.name,
 		settled: async (page) => {
 			await input.reveal(page);
-			await page.evaluate(neutraliseVolatileChrome, { volatile: VOLATILE_CHROME, times: [] });
+			await page.evaluate(neutraliseVolatileChrome, {
+				volatile: VOLATILE_CHROME,
+				times: [],
+			});
 		},
 		geometry: async (page) => {
 			for (const check of input.checks) await check(page);
@@ -370,7 +409,7 @@ const PANEL_STATES = [
 		reveal: readerPendingShown,
 		shown: [progressReads(READER_SLOT, 49), fillStandsOutFromItsTrack],
 		desktop: [trackSpansThePanel(READER_SLOT), slotHeight(READER_SLOT, 136)],
-		phone: true,
+		phone: [],
 	},
 	{
 		name: "reader-pending-pdf",
@@ -396,7 +435,7 @@ const PANEL_STATES = [
 		reveal: summaryPendingShown,
 		shown: [progressReads(SUMMARY_SLOT, 29)],
 		desktop: [trackSpansThePanel(SUMMARY_SLOT), slotHeight(SUMMARY_SLOT, 109)],
-		phone: true,
+		phone: [],
 	},
 	{
 		name: "summary-pending-exhausted",
@@ -416,20 +455,30 @@ const PANEL_STATES = [
 		shows: "a ready summary previews two lines while collapsed",
 		slot: SUMMARY_SLOT,
 		urlSuffix: "",
-		summary: { generatedSummary: { summary: NINE_LINE_SUMMARY, excerpt: TWO_LINE_EXCERPT } },
+		summary: {
+			generatedSummary: {
+				summary: NINE_LINE_SUMMARY,
+				excerpt: TWO_LINE_EXCERPT,
+			},
+		},
 		crawl: [],
 		polls: holdPolls,
 		reveal: summaryReadyShown,
 		shown: [],
 		desktop: [previewRuns(2), slotHeight(SUMMARY_SLOT, 118)],
-		phone: true,
+		phone: [previewHiddenOnThePhone],
 	},
 	{
 		name: "summary-ready-expanded",
 		shows: "a ready summary opens to its whole text",
 		slot: SUMMARY_SLOT,
 		urlSuffix: "",
-		summary: { generatedSummary: { summary: NINE_LINE_SUMMARY, excerpt: TWO_LINE_EXCERPT } },
+		summary: {
+			generatedSummary: {
+				summary: NINE_LINE_SUMMARY,
+				excerpt: TWO_LINE_EXCERPT,
+			},
+		},
 		crawl: [],
 		polls: holdPolls,
 		reveal: summaryExpanded,
@@ -448,20 +497,22 @@ const PANEL_STATES = [
 		reveal: summaryAlertShown("reader-summary-failed"),
 		shown: [],
 		desktop: [slotHeight(SUMMARY_SLOT, 77)],
-		phone: true,
+		phone: [],
 	},
 	{
 		name: "summary-skipped",
 		shows: "a skipped summary is an info alert naming the reason",
 		slot: SUMMARY_SLOT,
 		urlSuffix: "",
-		summary: { summaryState: { status: "skipped", reason: "content-too-short" } },
+		summary: {
+			summaryState: { status: "skipped", reason: "content-too-short" },
+		},
 		crawl: [],
 		polls: holdPolls,
 		reveal: summaryAlertShown("reader-summary-skipped"),
 		shown: [],
 		desktop: [slotHeight(SUMMARY_SLOT, 56)],
-		phone: true,
+		phone: [],
 	},
 ] as const satisfies readonly PanelState[];
 
@@ -491,9 +542,7 @@ test.describe("The reader's pipeline panels on a desktop", () => {
 		}
 	}
 
-	test("the app's reader says it is copying the page while its own capture runs", async ({
-		page,
-	}, testInfo) => {
+	test("the app's reader says it is copying the page while its own capture runs", async ({ page }, testInfo) => {
 		await page.addInitScript(stubNativeReaderBridge);
 		await page.emulateMedia({ colorScheme: "light" });
 		const seeded = await seedOwnerArticle(page, {
@@ -510,7 +559,9 @@ test.describe("The reader's pipeline panels on a desktop", () => {
 			reason: JSON.stringify({ kind: "blocked", cause: "edge-block" }),
 		});
 		await holdReaderPollsAfterTheCaptureStarts(page);
-		await page.goto(`${seeded.readerUrl}?platform=ios`, { waitUntil: "domcontentloaded" });
+		await page.goto(`${seeded.readerUrl}?platform=ios`, {
+			waitUntil: "domcontentloaded",
+		});
 		await page.waitForSelector("body.page-reader--chromeless");
 
 		await page.locator('[data-test-reader-action="capture"]').click();
@@ -531,7 +582,12 @@ test.describe("The reader's pipeline panels on a desktop", () => {
 		const seeded = await seedOwnerArticle(page, {
 			stamp: `parity-${testInfo.workerIndex}-${Date.now()}`,
 			urlSuffix: "",
-			summary: { generatedSummary: { summary: NINE_LINE_SUMMARY, excerpt: TWO_LINE_EXCERPT } },
+			summary: {
+				generatedSummary: {
+					summary: NINE_LINE_SUMMARY,
+					excerpt: TWO_LINE_EXCERPT,
+				},
+			},
 			crawl: [{ status: "pending" }],
 		});
 		await loginAs(page, seeded.email);
@@ -544,14 +600,14 @@ test.describe("The reader's pipeline panels on a desktop", () => {
 		await sharesOneSurface(page);
 	});
 
-	test("a summary the crawl's verdict skipped stays collapsed through a recrawl", async ({
-		page,
-	}, testInfo) => {
+	test("a summary the crawl's verdict skipped stays collapsed through a recrawl", async ({ page }, testInfo) => {
 		await page.addInitScript(dismissExtensionSuggestion);
 		const seeded = await seedOwnerArticle(page, {
 			stamp: `crawl-verdict-${testInfo.workerIndex}-${Date.now()}`,
 			urlSuffix: "",
-			summary: { summaryState: { status: "skipped", reason: "crawl-unsupported" } },
+			summary: {
+				summaryState: { status: "skipped", reason: "crawl-unsupported" },
+			},
 			crawl: [{ status: "pending" }],
 		});
 		await loginAs(page, seeded.email);
@@ -578,7 +634,9 @@ test.describe("The reader's pipeline panels on a desktop", () => {
 test.describe("The reader's pipeline panels on a phone", () => {
 	test.use({ timezoneId: "UTC", viewport: PHONE_VIEWPORT });
 
-	for (const state of PANEL_STATES.filter((candidate) => candidate.phone)) {
+	for (const { state, phoneChecks } of PANEL_STATES.flatMap((candidate) =>
+		candidate.phone === false ? [] : [{ state: candidate, phoneChecks: candidate.phone }],
+	)) {
 		test(`${state.shows}, inside the phone's padding`, async ({ page }, testInfo) => {
 			await page.addInitScript(dismissExtensionSuggestion);
 			await page.emulateMedia({ colorScheme: "light" });
@@ -593,7 +651,7 @@ test.describe("The reader's pipeline panels on a phone", () => {
 					name: `${state.name}-phone`,
 					slot: state.slot,
 					reveal: state.reveal,
-					checks: [...state.shown, fitsThePhone(state.slot)],
+					checks: [...state.shown, ...phoneChecks, fitsThePhone(state.slot)],
 				}),
 			);
 		});

@@ -1492,6 +1492,11 @@ server.post('/e2e/s3-media', mediaUploadParts.rawBodyParser, (req, res) => {
 	const file = parsed.parts.find((part) => part.name === 'file' && part.isFile)
 	assert(file, 'the staged media form must carry a file')
 	fixture.mediaUpload.receivePendingOriginal({ uploadId: StagedMediaKey.parse(textPart('key')), bytes: file.content })
+	const successStatus = textPart('success_action_status')
+	if (successStatus !== undefined) {
+		res.status(Number(successStatus)).end()
+		return
+	}
 	res.redirect(303, z.string().parse(textPart('success_action_redirect')))
 })
 

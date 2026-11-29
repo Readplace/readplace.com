@@ -25,6 +25,7 @@ const TRACKERS = [
 	"https://www.google.com/share.google?q=https%3A%2F%2Fpublisher.example%2Farticle",
 	"https://semafor.com/s/a1b2c3d4e5?email=reader%40example.com",
 	"https://link.mail.beehiiv.com/ss/c/u001.TOKEN/4vf/TOKEN/h101/h001.TOKEN",
+	"https://elinkc09.newsletter.manager.dev/ss/c/u001.TOKEN/4vf/TOKEN/h101/h001.TOKEN",
 	"https://tenant.na1.hubspotlinks.com/Ctc/R+113/tenant/TOKEN",
 	"https://tenant.hubspotlinks.com/Ctc/R+113/tenant/TOKEN",
 	"https://tenant.na1.hubspotlinks.com/events/public/v1/encoded/track/tc/R+113/tenant/TOKEN?_ud=TOKEN&_jss=0",
@@ -68,6 +69,8 @@ const NEAR_MISSES = [
 	"https://link.mail.beehiiv.com/ss/c/",
 	"https://link.mail.beehiiv.com/p/a-post",
 	"https://mail.beehiiv.com/ss/c/u001.TOKEN",
+	"https://elinkc09.newsletter.manager.dev/p/a-post",
+	"https://newsletter.manager.dev/ss/c/u001.TOKEN",
 	"https://tenant.hubspotlinks.com.example.org/Ctc/R+113/x",
 	"https://hubspotlinks.com/Ctc/R+113/x",
 	"https://tenant.na1.hubspotlinks.com/Ctc/",
@@ -535,8 +538,11 @@ describe("isStoredWrapperUrl", () => {
 });
 
 describe("isUnlockableTrackerUrl", () => {
-	it("allows the unlocker for a beehiiv tracking link", () => {
-		expect(isUnlockableTrackerUrl("https://link.mail.beehiiv.com/ss/c/u001.TOKEN/4vf/TOKEN/h101/h001.TOKEN")).toBe(true);
+	it.each([
+		"https://link.mail.beehiiv.com/ss/c/u001.TOKEN/4vf/TOKEN/h101/h001.TOKEN",
+		"https://elinkc09.newsletter.manager.dev/ss/c/u001.TOKEN/4vf/TOKEN/h101/h001.TOKEN",
+	])("allows the unlocker for the beehiiv tracking link %s", (url) => {
+		expect(isUnlockableTrackerUrl(url)).toBe(true);
 	});
 
 	it.each([

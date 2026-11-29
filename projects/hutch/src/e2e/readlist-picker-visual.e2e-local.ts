@@ -59,7 +59,9 @@ const CreatedUser = z.object({ ok: z.literal(true), userId: z.string() });
 const SeededArticle = z.object({ articleId: z.string() });
 
 async function loginAs(page: Page, email: string): Promise<void> {
-	await page.goto(`${BASE_URL}/login?return=%2Fqueue`, { waitUntil: "domcontentloaded" });
+	await page.goto(`${BASE_URL}/login?return=%2Fqueue`, {
+		waitUntil: "domcontentloaded",
+	});
 	await page.locator("#email").fill(email);
 	await page.locator("#password").fill(PASSWORD);
 	await page.locator('[data-test-form="login"] button[type="submit"]').click();
@@ -68,7 +70,11 @@ async function loginAs(page: Page, email: string): Promise<void> {
 
 async function openReaderWithReadlists(
 	page: Page,
-	input: { stamp: string; secondReadlist: string; openRail: (page: Page) => Promise<void> },
+	input: {
+		stamp: string;
+		secondReadlist: string;
+		openRail: (page: Page) => Promise<void>;
+	},
 ): Promise<string> {
 	const { stamp, secondReadlist, openRail } = input;
 	const email = `readlist-picker-visual-${stamp}@example.com`;
@@ -105,7 +111,9 @@ async function openReaderWithReadlists(
 	await clickAndWaitForPageReload(page, await nameNewReadlist(page, secondReadlist));
 	await expect(page.locator(READLIST_TAB)).toHaveCount(4);
 
-	await page.goto(`${BASE_URL}/queue/${articleId}/view`, { waitUntil: "domcontentloaded" });
+	await page.goto(`${BASE_URL}/queue/${articleId}/view`, {
+		waitUntil: "domcontentloaded",
+	});
 	await page.waitForSelector("body.page-reader");
 	return articleId;
 }
@@ -114,7 +122,11 @@ async function openReadlistPicker(
 	page: Page,
 	input: { stamp: string; openRail: (page: Page) => Promise<void> },
 ): Promise<void> {
-	await openReaderWithReadlists(page, { stamp: input.stamp, secondReadlist: WEEKEND, openRail: input.openRail });
+	await openReaderWithReadlists(page, {
+		stamp: input.stamp,
+		secondReadlist: WEEKEND,
+		openRail: input.openRail,
+	});
 	await page.click(TRIGGER);
 }
 
@@ -126,7 +138,10 @@ async function assignReadlist(page: Page, label: string): Promise<void> {
 }
 
 async function pickerOpen(page: Page): Promise<void> {
-	await page.evaluate(neutraliseVolatileChrome, { volatile: VOLATILE_CHROME, times: [] });
+	await page.evaluate(neutraliseVolatileChrome, {
+		volatile: VOLATILE_CHROME,
+		times: [],
+	});
 	const viewport = page.viewportSize();
 	assert.ok(viewport, "the picker checkpoints must run with an explicit viewport");
 	await page.mouse.move(0, viewport.height - 1);
@@ -134,10 +149,7 @@ async function pickerOpen(page: Page): Promise<void> {
 	await expect(page.locator(MENU)).toBeVisible();
 	await expect(page.locator(OPTION_ROWS)).toHaveText([DEEP_WORK, WEEKEND]);
 	await expect(page.locator(CREATE_OPEN)).toBeVisible();
-	await expect(page.locator(OPTION_ROWS).first()).toHaveCSS(
-		"background-color",
-		"rgba(0, 0, 0, 0)",
-	);
+	await expect(page.locator(OPTION_ROWS).first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 	await waitForBrandFonts(page, ["Inter"]);
 }
 
@@ -161,10 +173,7 @@ async function bothReadlistsSitAboveTheRowThatNamesANewOne(page: Page): Promise<
 	const trigger = await measuredBox(page, TRIGGER);
 	assert.ok(Math.abs(menu.x - trigger.x) <= 0.5, "the menu must hang from the trigger's left edge");
 	assert.ok(menu.width >= trigger.width - 0.5, "the menu must be at least as wide as the trigger");
-	assert.ok(
-		menu.y >= trigger.y + trigger.height + 3,
-		"the menu must open just below the trigger, never over it",
-	);
+	assert.ok(menu.y >= trigger.y + trigger.height + 3, "the menu must open just below the trigger, never over it");
 
 	const stacked = [
 		["first readlist", await measuredBox(page, ROW_ONE)],
@@ -174,10 +183,7 @@ async function bothReadlistsSitAboveTheRowThatNamesANewOne(page: Page): Promise<
 	for (let i = 1; i < stacked.length; i++) {
 		const [name, row] = stacked[i];
 		const [aboveName, above] = stacked[i - 1];
-		assert.ok(
-			row.y >= above.y + above.height,
-			`the ${name} must sit below the ${aboveName}, not beside it`,
-		);
+		assert.ok(row.y >= above.y + above.height, `the ${name} must sit below the ${aboveName}, not beside it`);
 	}
 	for (const [name, row] of stacked) {
 		assert.ok(
@@ -190,9 +196,9 @@ async function bothReadlistsSitAboveTheRowThatNamesANewOne(page: Page): Promise<
 		);
 	}
 
-	const choices = await page.locator(ROW_CHOICES).evaluateAll((rows) =>
-		rows.map((row) => row.getBoundingClientRect().height),
-	);
+	const choices = await page
+		.locator(ROW_CHOICES)
+		.evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
 	assert.equal(choices.length, 3, "the picker offers two readlists and the create row");
 	for (const height of choices) {
 		assert.ok(Math.abs(height - ROW_HEIGHT_PX) <= 0.5, `every row must be ${ROW_HEIGHT_PX}px tall, measured ${height}`);
@@ -236,11 +242,7 @@ async function theMenuStaysInsideTheColumn(page: Page): Promise<void> {
 	);
 
 	const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-	assert.equal(
-		scrollWidth,
-		viewport.width,
-		`an open picker must not widen the page, measured ${scrollWidth}`,
-	);
+	assert.equal(scrollWidth, viewport.width, `an open picker must not widen the page, measured ${scrollWidth}`);
 	await everyRowPaintsOverTheCard(page);
 }
 
@@ -259,14 +261,8 @@ const READLIST_PICKER_OPEN_LIGHT = checkpoint(
 	"readlist-picker-open-light",
 	bothReadlistsSitAboveTheRowThatNamesANewOne,
 );
-const READLIST_PICKER_OPEN_DARK = checkpoint(
-	"readlist-picker-open-dark",
-	bothReadlistsSitAboveTheRowThatNamesANewOne,
-);
-const READLIST_PICKER_OPEN_PHONE = checkpoint(
-	"readlist-picker-open-phone",
-	theMenuStaysInsideTheColumn,
-);
+const READLIST_PICKER_OPEN_DARK = checkpoint("readlist-picker-open-dark", bothReadlistsSitAboveTheRowThatNamesANewOne);
+const READLIST_PICKER_OPEN_PHONE = checkpoint("readlist-picker-open-phone", theMenuStaysInsideTheColumn);
 
 test.describe("Add-to-readlist picker", () => {
 	test.use({ timezoneId: "UTC", viewport: DESKTOP });
@@ -275,7 +271,10 @@ test.describe("Add-to-readlist picker", () => {
 		page,
 	}, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
-		await openReadlistPicker(page, { stamp: `light-${testInfo.workerIndex}-${Date.now()}`, openRail: railIsOpen });
+		await openReadlistPicker(page, {
+			stamp: `light-${testInfo.workerIndex}-${Date.now()}`,
+			openRail: railIsOpen,
+		});
 		await captureCheckpoint(page, READLIST_PICKER_OPEN_LIGHT);
 	});
 
@@ -283,7 +282,10 @@ test.describe("Add-to-readlist picker", () => {
 		page,
 	}, testInfo) => {
 		await page.emulateMedia({ colorScheme: "dark" });
-		await openReadlistPicker(page, { stamp: `dark-${testInfo.workerIndex}-${Date.now()}`, openRail: railIsOpen });
+		await openReadlistPicker(page, {
+			stamp: `dark-${testInfo.workerIndex}-${Date.now()}`,
+			openRail: railIsOpen,
+		});
 		await captureCheckpoint(page, READLIST_PICKER_OPEN_DARK);
 	});
 });
@@ -291,17 +293,21 @@ test.describe("Add-to-readlist picker", () => {
 test.describe("Add-to-readlist picker on the narrowest phone", () => {
 	test.use({ timezoneId: "UTC", viewport: PHONE });
 
-	test("opens against the column's edge instead of running off the left of the screen", async ({
-		page,
-	}, testInfo) => {
+	test("opens against the column's edge instead of running off the left of the screen", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "dark" });
-		await openReadlistPicker(page, { stamp: `phone-${testInfo.workerIndex}-${Date.now()}`, openRail: openReadlistSwitcher });
+		await openReadlistPicker(page, {
+			stamp: `phone-${testInfo.workerIndex}-${Date.now()}`,
+			openRail: openReadlistSwitcher,
+		});
 		await captureCheckpoint(page, READLIST_PICKER_OPEN_PHONE);
 	});
 });
 
 async function readlistTagSettled(page: Page): Promise<void> {
-	await page.evaluate(neutraliseVolatileChrome, { volatile: VOLATILE_CHROME, times: [] });
+	await page.evaluate(neutraliseVolatileChrome, {
+		volatile: VOLATILE_CHROME,
+		times: [],
+	});
 	await page.mouse.move(0, 0);
 	await expect(page.locator(READLIST_TAG)).toHaveCount(1);
 	await waitForBrandFonts(page, ["Inter"]);
@@ -338,7 +344,10 @@ async function tagIsLargeWithASeparateRemoveTarget(page: Page): Promise<void> {
 			labelRight: label.getBoundingClientRect().right,
 		};
 	});
-	assert.ok(target.width >= 36 && target.height >= 36, `the remove target must be at least 36x36, measured ${target.width}x${target.height}`);
+	assert.ok(
+		target.width >= 36 && target.height >= 36,
+		`the remove target must be at least 36x36, measured ${target.width}x${target.height}`,
+	);
 	assert.ok(target.cornersReachTheButton, "every corner of the remove target must land on the remove button");
 	assert.ok(
 		target.labelRight <= target.left + 0.5,
@@ -346,19 +355,59 @@ async function tagIsLargeWithASeparateRemoveTarget(page: Page): Promise<void> {
 	);
 }
 
-async function tagRowSitsBetweenTitleAndFacts(page: Page): Promise<void> {
+interface TagRowGaps {
+	underTitle: number;
+	underTags: number;
+}
+
+const DESKTOP_TAG_ROW_GAPS: TagRowGaps = { underTitle: 16, underTags: 24 };
+const PHONE_TAG_ROW_GAPS: TagRowGaps = { underTitle: 12, underTags: 12 };
+
+async function tagRowSitsBetweenTitleAndFacts(page: Page, gaps: TagRowGaps): Promise<void> {
 	const title = await measuredBox(page, TITLE);
 	const tagRow = await measuredBox(page, TAG_ROW);
 	const site = await measuredBox(page, SITE_FACT);
 	const underTitle = tagRow.y - (title.y + title.height);
-	assert.ok(Math.abs(underTitle - 16) <= 1, `the tag row must start 16px under the title, measured ${underTitle}px`);
+	assert.ok(
+		Math.abs(underTitle - gaps.underTitle) <= 1,
+		`the tag row must start ${gaps.underTitle}px under the title, measured ${underTitle}px`,
+	);
 	const underTags = site.y - (tagRow.y + tagRow.height);
-	assert.ok(Math.abs(underTags - 24) <= 1, `the site fact must sit 24px under the tag row, measured ${underTags}px`);
+	assert.ok(
+		Math.abs(underTags - gaps.underTags) <= 1,
+		`the site fact must sit ${gaps.underTags}px under the tag row, measured ${underTags}px`,
+	);
 }
 
-async function assignedTag(page: Page): Promise<void> {
+async function assignedTag(page: Page, gaps: TagRowGaps): Promise<void> {
 	await tagIsLargeWithASeparateRemoveTarget(page);
-	await tagRowSitsBetweenTitleAndFacts(page);
+	await tagRowSitsBetweenTitleAndFacts(page, gaps);
+}
+
+async function removeTargetClearsTheDetailsToggle(page: Page): Promise<void> {
+	const targets = await page.evaluate(() => {
+		function hitArea(element: Element | null) {
+			if (!element) throw new Error("the readlist tag's remove button and the Details toggle must both render");
+			const box = element.getBoundingClientRect();
+			const slop = window.getComputedStyle(element, "::before");
+			return {
+				left: box.left + Number.parseFloat(slop.left),
+				top: box.top + Number.parseFloat(slop.top),
+				right: box.right - Number.parseFloat(slop.right),
+				bottom: box.bottom - Number.parseFloat(slop.bottom),
+			};
+		}
+		return {
+			remove: hitArea(document.querySelector("#article-header [data-test-readlist-tag] button")),
+			toggle: hitArea(document.querySelector("#article-header [data-test-reader-facts-toggle]")),
+		};
+	});
+	const overlaps =
+		targets.remove.left < targets.toggle.right &&
+		targets.toggle.left < targets.remove.right &&
+		targets.remove.top < targets.toggle.bottom &&
+		targets.toggle.top < targets.remove.bottom;
+	assert.equal(overlaps, false, "the remove target must not overlap the Details toggle's target");
 }
 
 async function tagWrapsInsideThePhone(page: Page): Promise<void> {
@@ -395,7 +444,9 @@ test.describe("Reader readlist tag", () => {
 		await assignReadlist(page, WEEKEND);
 		await captureCheckpoint(
 			page,
-			readlistTagCheckpoint("reader-readlist-tag-assigned-light", assignedTag),
+			readlistTagCheckpoint("reader-readlist-tag-assigned-light", (current) =>
+				assignedTag(current, DESKTOP_TAG_ROW_GAPS),
+			),
 		);
 
 		await page.click(UNASSIGN);
@@ -412,7 +463,9 @@ test.describe("Reader readlist tag", () => {
 		await assignReadlist(page, WEEKEND);
 		await captureCheckpoint(
 			page,
-			readlistTagCheckpoint("reader-readlist-tag-assigned-dark", assignedTag),
+			readlistTagCheckpoint("reader-readlist-tag-assigned-dark", (current) =>
+				assignedTag(current, DESKTOP_TAG_ROW_GAPS),
+			),
 		);
 	});
 });
@@ -431,8 +484,9 @@ test.describe("Reader readlist tag on a phone", () => {
 		await captureCheckpoint(
 			page,
 			readlistTagCheckpoint("reader-readlist-tag-assigned-phone", async (current) => {
-				await assignedTag(current);
+				await assignedTag(current, PHONE_TAG_ROW_GAPS);
 				await tagWrapsInsideThePhone(current);
+				await removeTargetClearsTheDetailsToggle(current);
 			}),
 		);
 	});
@@ -445,9 +499,14 @@ test.describe("Reader readlist tag on a phone", () => {
 		});
 		await assignReadlist(page, WEEKEND);
 
-		await page.goto(`${BASE_URL}/queue/${articleId}/view?platform=ios`, { waitUntil: "domcontentloaded" });
+		await page.goto(`${BASE_URL}/queue/${articleId}/view?platform=ios`, {
+			waitUntil: "domcontentloaded",
+		});
 		await page.waitForSelector("body.page-reader--chromeless");
 		const tag = await measuredBox(page, READLIST_TAG);
-		assert.ok(Math.abs(tag.height - 34) <= 0.5, `the chromeless readlist tag must be 34px high, measured ${tag.height}px`);
+		assert.ok(
+			Math.abs(tag.height - 34) <= 0.5,
+			`the chromeless readlist tag must be 34px high, measured ${tag.height}px`,
+		);
 	});
 });

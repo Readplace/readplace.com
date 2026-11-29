@@ -197,7 +197,7 @@ export function initIngestGmailImportHandler(deps: {
 			receivedAt: detail.internalDate,
 			rawEmailS3Key: detail.rawEmailS3Key,
 			receivedAtMessageId: resolution.receivedAtMessageId,
-			downloadedImages: await downloadEmailImages({ html: parsed.email.html }),
+			imageDownload: await downloadEmailImages({ html: parsed.email.html }),
 			origin: "gmail-import",
 			routing: {
 				kind: "gmail",

@@ -13,6 +13,7 @@ import {
 } from "../../shared/upload-dropzone/upload-dropzone.component";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { UPLOAD_ENTRY_HREFS } from "../upload/upload-entry-ctas";
 import { IMPORT_LIMITS } from "./import.limits";
 import { IMPORT_STYLES } from "./import.styles";
 import type {
@@ -173,6 +174,7 @@ export function ImportAcquirePage(vm: ImportAcquireViewModel, options: { cspNonc
 		saveTipHtml: options.saveTip.html,
 		dropzoneHtml: renderUploadDropzone({
 			importAction: vm.uploadAction,
+			uploadStartAction: UPLOAD_ENTRY_HREFS.importStart,
 			bookFallbackHref: vm.bookFallbackHref,
 			signInHref: vm.signInHref,
 			idPrefix: "import",

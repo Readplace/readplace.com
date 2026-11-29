@@ -139,10 +139,11 @@ function toHtml(component: { to: (mediaType: "text/html") => { body: string } })
 
 const SIX_HOURS_AGO = { iso: "2026-04-25T06:00:00.000Z", label: "6h ago", mode: "relative" } as const;
 
-function headerOf(doc: Document): { facts: (string | null)[]; saved: string | null | undefined } {
+function headerOf(doc: Document): { rows: string[]; facts: (string | null)[]; saved: string | null | undefined } {
 	const header = doc.querySelector("#reader-article-meta");
 	assert(header, "the header OOB fragment must accompany the slot");
 	return {
+		rows: Array.from(header.children, (child) => child.className),
 		facts: Array.from(header.querySelectorAll("[data-test-reader-fact]"), (fact) =>
 			fact.getAttribute("data-test-reader-fact"),
 		),
@@ -569,9 +570,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const slot = parse(toHtml(component)).querySelector("[data-test-reader-summary]");
@@ -601,9 +604,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const slot = parse(toHtml(component)).querySelector("[data-test-reader-summary]");
@@ -634,9 +639,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -668,9 +675,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -701,9 +710,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const slot = parse(toHtml(component)).querySelector("[data-test-reader-summary]");
@@ -733,9 +744,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 				readerSection: TEST_READER_SECTION,
 			};
 		}
@@ -813,9 +826,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const slot = parse(toHtml(component)).querySelector("[data-test-reader-slot]");
@@ -848,9 +863,11 @@ describe("initArticleReader", () => {
 				readerNotice: status === "no-speech" ? "no-speech" : undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const slot = parse(toHtml(component)).querySelector("[data-test-reader-slot]");
@@ -879,9 +896,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -915,9 +934,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -949,9 +970,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const slot = parse(toHtml(component)).querySelector("[data-test-reader-slot]");
@@ -981,9 +1004,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const slot = parse(toHtml(component)).querySelector("[data-test-reader-slot]");
@@ -1013,9 +1038,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const slot = parse(toHtml(component)).querySelector("[data-test-reader-slot]");
@@ -1045,9 +1072,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const slot = parse(toHtml(component)).querySelector("[data-test-reader-slot]");
@@ -1075,9 +1104,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const slot = parse(toHtml(component)).querySelector("[data-test-reader-slot]");
@@ -1115,9 +1146,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1160,9 +1193,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1197,9 +1232,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1232,12 +1269,22 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: SIX_HOURS_AGO,
+				factsDisclosureFor: ARTICLE_URL,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			expect(headerOf(parse(toHtml(component)))).toEqual({
+				rows: [
+					"article-body__fact article-body__site",
+					"article-body__facts-disclosure",
+					"article-body__fact article-body__saved",
+					"article-body__fact article-body__read-time",
+					"article-body__fact article-body__provenance",
+					"article-body__fact article-body__original",
+				],
 				facts: ["site", "saved", "read-time", "provenance", "original"],
 				saved: "6h ago",
 			});
@@ -1267,9 +1314,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: SIX_HOURS_AGO,
+				factsDisclosureFor: ARTICLE_URL,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1300,9 +1349,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1338,9 +1389,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1372,9 +1425,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1420,9 +1475,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1458,12 +1515,22 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: SIX_HOURS_AGO,
+				factsDisclosureFor: ARTICLE_URL,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			expect(headerOf(parse(toHtml(component)))).toEqual({
+				rows: [
+					"article-body__fact article-body__site",
+					"article-body__facts-disclosure",
+					"article-body__fact article-body__saved",
+					"article-body__fact article-body__read-time",
+					"article-body__fact article-body__provenance",
+					"article-body__fact article-body__original",
+				],
 				facts: ["site", "saved", "read-time", "provenance", "original"],
 				saved: "6h ago",
 			});
@@ -1494,9 +1561,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1537,9 +1606,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1572,9 +1643,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1610,9 +1683,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1645,9 +1720,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1680,9 +1757,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(`<div id="poll-response">${toHtml(component)}</div>`);
@@ -1726,9 +1805,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -1768,9 +1849,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 			return parse(toHtml(component));
 		}
@@ -1989,9 +2072,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const doc = parse(toHtml(component));
@@ -2037,9 +2122,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			const notice = parse(toHtml(component)).body.lastElementChild;
@@ -2072,9 +2159,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: () => "",
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 				readerSection: TEST_READER_SECTION,
 			};
 		}
@@ -2281,9 +2370,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: PROBE,
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			expect(oobIds(component)).toEqual([
@@ -2316,9 +2407,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: PROBE,
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			expect(oobIds(component)).toEqual([
@@ -2353,9 +2446,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: PROBE,
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			expect(oobIds(component)).toEqual([...READER_POLL_BASELINE, "article-body-reader-notice"]);
@@ -2382,9 +2477,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: PROBE,
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			expect(oobIds(component)).toEqual([...SUMMARY_POLL_BASELINE, "article-body-reader-notice"]);
@@ -2411,9 +2508,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: PROBE,
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			expect(oobIds(component)).toEqual([...READER_POLL_BASELINE, "article-body-reader-notice"]);
@@ -2441,9 +2540,11 @@ describe("initArticleReader", () => {
 				readerNotice: undefined,
 				ocrPagesHold: undefined,
 				saved: undefined,
+				factsDisclosureFor: undefined,
 				readerViewFailedOob: PROBE,
 				renderDownloadsOob: undefined,
 				renderShareOob: undefined,
+				highlightShareFor: undefined,
 			});
 
 			expect(oobIds(component)).toEqual([...READER_POLL_BASELINE, "article-body-reader-notice"]);
@@ -2519,9 +2620,11 @@ describe("initArticleReader", () => {
 						readerNotice: undefined,
 						ocrPagesHold: undefined,
 						saved: undefined,
+						factsDisclosureFor: undefined,
 						readerViewFailedOob: FAILURE_PROBE,
 						renderDownloadsOob: undefined,
 						renderShareOob: undefined,
+						highlightShareFor: undefined,
 					}),
 				),
 			);
@@ -2569,9 +2672,11 @@ describe("initArticleReader", () => {
 						readerNotice: undefined,
 						ocrPagesHold: undefined,
 						saved: undefined,
+						factsDisclosureFor: undefined,
 						readerViewFailedOob: FAILURE_PROBE,
 						renderDownloadsOob: undefined,
 						renderShareOob: undefined,
+						highlightShareFor: undefined,
 					}),
 				),
 			);
@@ -2604,9 +2709,11 @@ describe("initArticleReader", () => {
 						readerNotice: undefined,
 						ocrPagesHold: undefined,
 						saved: undefined,
+						factsDisclosureFor: undefined,
 						readerViewFailedOob: FAILURE_PROBE,
 						renderDownloadsOob: undefined,
 						renderShareOob: undefined,
+						highlightShareFor: undefined,
 					}),
 				),
 			);
@@ -2640,9 +2747,11 @@ describe("initArticleReader", () => {
 						readerNotice: undefined,
 						ocrPagesHold: undefined,
 						saved: undefined,
+						factsDisclosureFor: undefined,
 						readerViewFailedOob: FAILURE_PROBE,
 						renderDownloadsOob: undefined,
 						renderShareOob: undefined,
+						highlightShareFor: undefined,
 					}),
 				),
 			);
@@ -2683,14 +2792,21 @@ describe("initArticleReader", () => {
 						readerNotice: undefined,
 						ocrPagesHold: undefined,
 						saved: SIX_HOURS_AGO,
+						factsDisclosureFor: GATED_URL,
 						readerViewFailedOob: FAILURE_PROBE,
 						renderDownloadsOob: undefined,
 						renderShareOob: undefined,
+						highlightShareFor: undefined,
 					}),
 				),
 			);
 
 			assert.deepEqual(headerOf(doc), {
+				rows: [
+					"article-body__fact article-body__site",
+					"article-body__fact article-body__read-time article-body__read-time--empty",
+					"article-body__fact article-body__original",
+				],
 				facts: ["site", "read-time", "original"],
 				saved: undefined,
 			});
@@ -2776,9 +2892,11 @@ describe("the reader's gave-up poll", () => {
 			readerNotice: undefined,
 			ocrPagesHold: undefined,
 			saved: undefined,
+			factsDisclosureFor: undefined,
 			readerViewFailedOob: () => "",
 			renderDownloadsOob: undefined,
 			renderShareOob: undefined,
+			highlightShareFor: undefined,
 		});
 		return parse(toHtml(component));
 	}

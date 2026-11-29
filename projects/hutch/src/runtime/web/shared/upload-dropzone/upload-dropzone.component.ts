@@ -14,7 +14,10 @@ export const UPLOAD_DROPZONE_SCRIPT = `<script src="/client-dist/upload-dropzone
 
 const UPLOAD_DROPZONE_TEMPLATE = readFileSync(join(__dirname, "upload-dropzone.template.html"), "utf-8");
 
-const UPLOAD_START_ACTION = "/upload";
+const STAGED_TEMPLATE = `<form method="POST" action="{{url}}" enctype="multipart/form-data" data-upload-dropzone-storage>{{#each fields}}<input type="hidden" name="{{name}}" value="{{value}}">{{/each}}</form>
+<form hx-post="{{receivedAction}}" hx-trigger="upload-received" hx-target="closest [data-upload-dropzone-staging]" hx-swap="innerHTML" data-upload-dropzone-received></form>`;
+
+const REFUSAL_TEMPLATE = `<p data-upload-dropzone-refusal>{{message}}</p>`;
 
 function messagesOf(kinds: readonly MediaKindManifest[]) {
 	return {
@@ -37,6 +40,7 @@ function offeredKindOf(kind: MediaKindManifest) {
 
 export interface UploadDropzoneInput {
 	readonly importAction: string;
+	readonly uploadStartAction: string;
 	readonly bookFallbackHref: string;
 	readonly signInHref?: string;
 	readonly idPrefix: string;
@@ -49,10 +53,25 @@ export interface UploadDropzoneInput {
 export function renderUploadDropzone(input: UploadDropzoneInput): string {
 	return render(UPLOAD_DROPZONE_TEMPLATE, {
 		...input,
-		uploadStartAction: UPLOAD_START_ACTION,
 		offeredKinds: input.kinds.map(offeredKindOf),
 		importMaxBytes: MAX_IMPORT_FILE_BYTES,
 		limits: IMPORT_LIMITS,
 		messages: messagesOf(input.kinds),
 	});
+}
+
+export function renderUploadDropzoneStaged(staged: {
+	readonly url: string;
+	readonly fields: Readonly<Record<string, string>>;
+	readonly receivedAction: string;
+}): string {
+	return render(STAGED_TEMPLATE, {
+		url: staged.url,
+		fields: Object.entries(staged.fields).map(([name, value]) => ({ name, value })),
+		receivedAction: staged.receivedAction,
+	});
+}
+
+export function renderUploadDropzoneRefusal(message: string): string {
+	return render(REFUSAL_TEMPLATE, { message });
 }

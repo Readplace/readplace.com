@@ -1,6 +1,8 @@
+<div data-upload-dropzone-root>
 <form class="upload-dropzone-form" id="{{formId}}" method="POST" action="{{importAction}}" enctype="multipart/form-data"
+  hx-post="{{importAction}}" hx-trigger="upload-links" hx-target="next [data-upload-dropzone-staging]" hx-swap="innerHTML"
   data-upload-dropzone data-upload-state="idle" data-test-form="upload-file"
-  data-upload-start-action="{{uploadStartAction}}" data-import-max-bytes="{{importMaxBytes}}"
+  data-import-max-bytes="{{importMaxBytes}}"
   data-upload-on-choose="{{uploadOnChoose}}"
   {{#if signInHref}}data-sign-in-href="{{signInHref}}"{{/if}}
   data-message-unsupported="{{messages.unsupported}}"
@@ -31,3 +33,9 @@
   </div>
   <noscript><p class="upload-dropzone__noscript">Reading a book? Use the <a href="{{bookFallbackHref}}" data-test-upload-dropzone-book-fallback>book upload page</a>.</p></noscript>
 </form>
+<form hidden hx-post="{{uploadStartAction}}" hx-trigger="upload-media" hx-target="next [data-upload-dropzone-staging]" hx-swap="innerHTML" data-upload-dropzone-start>
+  <input type="hidden" name="fileName">
+  <input type="hidden" name="byteLength">
+</form>
+<div hidden data-upload-dropzone-staging></div>
+</div>

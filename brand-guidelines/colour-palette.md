@@ -46,7 +46,7 @@ The design kit's amber CTA is `#C8702A`, which carries white at 3.62:1. The prod
 | **Neutral hover / pressed** | `#F7F8FA` / `#EDEFF2` | `#2A2A2A` / `#2E2E2E` | `--neutral-hover`, `--neutral-pressed` | The two fill steps of a `neutral` button |
 | **Footer Background** | `#1A1A1A` | `#0D0D0D` | `--footer-bg` | The guest footer |
 
-A card differs from the `--muted` ground by only ~1.1:1, so a card always carries `1px solid var(--border)`. The border draws the card, not the fill. In dark mode the header (`--background`), the canvas (`--muted`) and a card (`--card`) each step lighter, so elevation reads from lightness rather than a shadow.
+A card differs from the `--muted` ground by only ~1.1:1, so a card always carries `1px solid var(--border)`. The border draws the card, not the fill. The reader's article card below 601px keeps `--card` and its top and bottom borders, and drops only the side borders where it meets the screen edges. In dark mode the header (`--background`), the canvas (`--muted`) and a card (`--card`) each step lighter, so elevation reads from lightness rather than a shadow.
 
 ### Functional Colours
 

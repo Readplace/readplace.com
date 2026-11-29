@@ -1,3 +1,4 @@
+import { emailIssueArticleUrl } from "../inbox/email-issue-url";
 import { UserIdSchema } from "../user/user.schema";
 import { storedArticleBody } from "./article-body";
 import { ANONYMOUS_VIEWER, viewerFor } from "./private-item-access";
@@ -67,5 +68,22 @@ describe("storedArticleBody", () => {
 				ownerUserId: OWNER,
 			}),
 		).toEqual({ kind: "not-an-article" });
+	});
+
+	const PIXEL_AFTER_PROSE = '<p>The quarter closed early.</p><div><img alt="" width="1" height="1"></div>';
+
+	it("holds an email issue's body without the sender's tracking pixel", () => {
+		const url = emailIssueArticleUrl({ userId: OWNER, receivedAtMessageId: "2026-11-01T00:00:00.000Z#message-1" });
+
+		expect(storedArticleBody({ url, html: PIXEL_AFTER_PROSE, viewer: viewerFor(OWNER), ownerUserId: OWNER })).toEqual({
+			kind: "article",
+			body: "<p>The quarter closed early.</p>",
+		});
+	});
+
+	it("holds an article page's body as it was stored, pixel included", () => {
+		expect(
+			storedArticleBody({ url: "https://example.com/post", html: PIXEL_AFTER_PROSE, viewer: ANONYMOUS_VIEWER, ownerUserId: undefined }),
+		).toEqual({ kind: "article", body: PIXEL_AFTER_PROSE });
 	});
 });

@@ -157,7 +157,7 @@ export const UPLOAD_OUTCOME_HTML: UploadOutcomeWriters = {
 	},
 };
 
-function writeStartPage(res: Response, context: UploadWriteContext): void {
+export function writeStartPage(res: Response, context: UploadWriteContext): void {
 	sendPage(
 		context,
 		res,

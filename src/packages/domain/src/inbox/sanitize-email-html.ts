@@ -44,6 +44,8 @@ const COLOUR = [
 	/^[a-z]+$/i,
 ];
 
+const HIDDEN = /display\s*:\s*none/i;
+
 /**
  * Server-side allowlist sanitizer for forwarded-email HTML (Layer 1 of the
  * two-layer defence; the sandboxed iframe is Layer 2). Runs before the body is
@@ -63,6 +65,7 @@ export function sanitizeEmailHtml(input: {
 	html: string;
 	rehostedImages: Record<string, string>;
 }): string {
+	const hidden = new WeakSet<sanitizeHtml.Attributes>();
 	return sanitizeHtml(input.html, {
 		allowedTags: ALLOWED_TAGS,
 		allowedAttributes: {
@@ -83,7 +86,7 @@ export function sanitizeEmailHtml(input: {
 		disallowedTagsMode: "discard",
 		// Remove the CONTENT of these, not just the tags, closing the historical
 		// `<xmp>` raw-text bypass (CVE-2026-44990) and inert-script leakage.
-		nonTextTags: ["style", "script", "iframe", "noscript", "xmp"],
+		nonTextTags: ["style", "script", "iframe", "noscript", "xmp", "title"],
 		allowedStyles: {
 			"*": {
 				color: COLOUR,
@@ -94,6 +97,10 @@ export function sanitizeEmailHtml(input: {
 			},
 		},
 		transformTags: {
+			"*": (tagName, attribs) => {
+				if (HIDDEN.test(attribs.style ?? "")) hidden.add(attribs);
+				return { tagName, attribs };
+			},
 			a: sanitizeHtml.simpleTransform("a", {
 				target: "_blank",
 				rel: "noopener noreferrer",
@@ -107,5 +114,6 @@ export function sanitizeEmailHtml(input: {
 				return { tagName: "img", attribs: withoutSrc };
 			},
 		},
+		exclusiveFilter: (frame) => hidden.has(frame.attribs),
 	});
 }

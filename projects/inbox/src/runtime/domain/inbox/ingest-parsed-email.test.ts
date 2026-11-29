@@ -43,6 +43,7 @@ function makeIngest(storeBody: StoreEmailBody) {
 	const completion = initInMemoryEmailImportCompletion({ getEmail: emails.getEmail, listEmailsByUserId: emails.listEmailsByUserId });
 	const published: { event: unknown; detail: unknown }[] = [];
 	const ingest = initIngestParsedEmail({
+		reportImageOverflow: async () => {},
 		storeBody,
 		putEmail: emails.putEmail,
 		getEmail: emails.getEmail,
@@ -60,7 +61,7 @@ function makeIngest(storeBody: StoreEmailBody) {
 			receivedAt: RECEIVED_AT,
 			rawEmailS3Key: "gmail-import/reader/job/18c2f0a1b2c3d4e5.eml",
 			receivedAtMessageId: ROW_ID,
-			downloadedImages: [],
+			imageDownload: { images: [], imagesOverCap: 0 },
 			origin: "gmail-import",
 			routing: { kind: "inbox" },
 			gmailOrigin: undefined,
@@ -136,6 +137,50 @@ describe("initIngestParsedEmail", () => {
 		assert.equal(row?.bodyS3Key, undefined);
 		assert.deepEqual(published, []);
 	});
+
+	it("reports the images past the cap before it writes the received row", async () => {
+		const emails = initInMemoryInboxEmail();
+		const completion = initInMemoryEmailImportCompletion({ getEmail: emails.getEmail, listEmailsByUserId: emails.listEmailsByUserId });
+		const reports: { overflow: unknown; rowStatus: string | undefined }[] = [];
+		const ingest = initIngestParsedEmail({
+			storeBody: async () => "content/issue-42/content.html",
+			reportImageOverflow: async (overflow) => {
+				const row = await emails.getEmail({ userId: READER, receivedAtMessageId: ROW_ID });
+				reports.push({ overflow, rowStatus: row?.status });
+			},
+			putEmail: emails.putEmail,
+			getEmail: emails.getEmail,
+			addGmailOrigins: completion.addGmailOrigins,
+			publishEvent: (async () => {}) as PublishEvent,
+			logger: Logger.from(noopLogger),
+		});
+
+		const outcome = await ingest({
+			userId: READER,
+			destination: READLIST_ADDRESS,
+			email: tldrIssue,
+			receivedAt: RECEIVED_AT,
+			rawEmailS3Key: "inbound/raw-42",
+			receivedAtMessageId: ROW_ID,
+			imageDownload: { images: [], imagesOverCap: 7 },
+			origin: "receive",
+			routing: { kind: "inbox" },
+			gmailOrigin: undefined,
+		});
+
+		assert.equal(outcome, "stored");
+		assert.deepEqual(reports, [
+			{
+				overflow: {
+					userId: READER,
+					receivedAtMessageId: ROW_ID,
+					rawEmailS3Key: "inbound/raw-42",
+					imagesOverCap: 7,
+				},
+				rowStatus: undefined,
+			},
+		]);
+	});
 });
 
 it("reuses the first accepted Gmail destination and delivery snapshot after a mapping changes", async () => {
@@ -154,7 +199,7 @@ it("reuses the first accepted Gmail destination and delivery snapshot after a ma
 			receivedAt: RECEIVED_AT,
 			rawEmailS3Key: "gmail-import/raw",
 			receivedAtMessageId: ROW_ID,
-			downloadedImages: [],
+			imageDownload: { images: [], imagesOverCap: 0 },
 			origin: "gmail-import",
 			routing: {
 				kind: "gmail",

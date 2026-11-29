@@ -64,13 +64,25 @@ const SCROLL_STAMP = "data-test-scroll-after-swap";
 
 const DESKTOP_MAIN_TRACK = 812;
 const RAIL_TRACK = 340;
-const DESIGN_WIDTH = { width: 1440, besideRailCard: DESKTOP_MAIN_TRACK, centred: DESKTOP_MAIN_TRACK, gap: 48, gutter: 48 };
+const DESIGN_WIDTH = {
+	width: 1440,
+	besideRailCard: DESKTOP_MAIN_TRACK,
+	centred: DESKTOP_MAIN_TRACK,
+	gap: 48,
+	gutter: 48,
+};
 const DESIGN_WIDTH_COLUMN_START = 120;
 const DESIGN_WIDTH_RAIL_START = 980;
 const DESKTOP_WIDTHS = [
 	{ width: 1024, besideRailCard: 612, centred: 704, gap: 24, gutter: 24 },
 	{ width: 1200, besideRailCard: 716, centred: 784, gap: 48, gutter: 48 },
-	{ width: 1280, besideRailCard: 796, centred: DESKTOP_MAIN_TRACK, gap: 48, gutter: 48 },
+	{
+		width: 1280,
+		besideRailCard: 796,
+		centred: DESKTOP_MAIN_TRACK,
+		gap: 48,
+		gutter: 48,
+	},
 	DESIGN_WIDTH,
 ];
 const SINGLE_COLUMN_BOTTOM_PADDING = 64;
@@ -123,7 +135,11 @@ async function quietReader(page: Page): Promise<void> {
 
 async function seedOwnerArticle(
 	page: Page,
-	input: { stamp: string; content: string; crawlVersions?: { crawledAtMinute: string }[] },
+	input: {
+		stamp: string;
+		content: string;
+		crawlVersions?: { crawledAtMinute: string }[];
+	},
 ): Promise<SeededReader> {
 	const email = `reader-layout-${input.stamp}@example.com`;
 	const created = await page.request.post(`${BASE_URL}/e2e/users`, {
@@ -199,7 +215,9 @@ async function openReaderWithNoRailCard(page: Page, stamp: string): Promise<void
 	const href = await page.locator(SAVED_CARD_TITLE).getAttribute("href");
 	assert.ok(href, "the saved card must link into the reader");
 
-	await page.goto(new URL(href, BASE_URL).href, { waitUntil: "domcontentloaded" });
+	await page.goto(new URL(href, BASE_URL).href, {
+		waitUntil: "domcontentloaded",
+	});
 	await page.waitForSelector("body.page-reader");
 	await seedCrawlStatus(page, {
 		url: `${UNFETCHABLE_FIXTURE}${stamp}`,
@@ -222,7 +240,9 @@ async function openSettledPublicView(page: Page, input: { stamp: string; content
 		},
 	});
 	assert.equal(seeded.status(), 201, "the seed endpoint must create the crawled article");
-	await page.goto(`${BASE_URL}/view/example.com/${slug}`, { waitUntil: "domcontentloaded" });
+	await page.goto(`${BASE_URL}/view/example.com/${slug}`, {
+		waitUntil: "domcontentloaded",
+	});
 	await page.waitForSelector(READY_SLOT);
 	await waitForBrandFonts(page, ["Inter"]);
 }
@@ -246,14 +266,22 @@ async function expectCentredColumn(page: Page, desktop: DesktopWidth): Promise<v
 	const [main] = await page.evaluate(measureBoxes, [MAIN]);
 	const pageWidth = await pageWidthOf(page);
 	assertNear(
-		{ actual: main.x, expected: pageWidth - (main.x + main.width), tolerance: 0.5 },
+		{
+			actual: main.x,
+			expected: pageWidth - (main.x + main.width),
+			tolerance: 0.5,
+		},
 		`at ${desktop.width}px the column's left margin matches its right margin`,
 	);
 	assertNear(
 		{ actual: main.width, expected: desktop.centred, tolerance: 1 },
 		`at ${desktop.width}px the column is ${desktop.centred}px wide`,
 	);
-	assert.equal(await page.evaluate(pageOverflowsSideways), false, `at ${desktop.width}px the reader must not scroll sideways`);
+	assert.equal(
+		await page.evaluate(pageOverflowsSideways),
+		false,
+		`at ${desktop.width}px the reader must not scroll sideways`,
+	);
 }
 
 async function expectColumnBesideRailCard(page: Page, desktop: DesktopWidth): Promise<void> {
@@ -272,18 +300,36 @@ async function expectColumnBesideRailCard(page: Page, desktop: DesktopWidth): Pr
 		{ actual: main.width, expected: desktop.besideRailCard, tolerance: 1 },
 		`at ${desktop.width}px the column is ${desktop.besideRailCard}px wide beside the rail's card`,
 	);
-	assertNear({ actual: rail.width, expected: RAIL_TRACK, tolerance: 0.5 }, `at ${desktop.width}px the rail is 340px wide`);
 	assertNear(
-		{ actual: rail.x, expected: main.x + main.width + desktop.gap, tolerance: 0.5 },
+		{ actual: rail.width, expected: RAIL_TRACK, tolerance: 0.5 },
+		`at ${desktop.width}px the rail is 340px wide`,
+	);
+	assertNear(
+		{
+			actual: rail.x,
+			expected: main.x + main.width + desktop.gap,
+			tolerance: 0.5,
+		},
 		`at ${desktop.width}px the rail starts one column gap right of the column`,
 	);
 	assertNear(
-		{ actual: rail.x + rail.width, expected: layout.x + layout.width - desktop.gutter, tolerance: 0.5 },
+		{
+			actual: rail.x + rail.width,
+			expected: layout.x + layout.width - desktop.gutter,
+			tolerance: 0.5,
+		},
 		`at ${desktop.width}px the rail ends at the frame's right edge`,
 	);
-	assertNear({ actual: rail.y, expected: main.y, tolerance: 0.5 }, `at ${desktop.width}px the rail starts on the column's first line`);
+	assertNear(
+		{ actual: rail.y, expected: main.y, tolerance: 0.5 },
+		`at ${desktop.width}px the rail starts on the column's first line`,
+	);
 	assert.deepEqual(
-		{ x: tableOfContents.x, y: tableOfContents.y, width: tableOfContents.width },
+		{
+			x: tableOfContents.x,
+			y: tableOfContents.y,
+			width: tableOfContents.width,
+		},
 		{ x: rail.x, y: rail.y, width: rail.width },
 		`at ${desktop.width}px the table of contents is the rail's first card and fills its track`,
 	);
@@ -293,22 +339,37 @@ async function expectColumnBesideRailCard(page: Page, desktop: DesktopWidth): Pr
 		`at ${desktop.width}px Article history fills the rail's track`,
 	);
 	assertNear(
-		{ actual: history.y, expected: tableOfContents.y + tableOfContents.height + RAIL_CARD_GAP, tolerance: 0.5 },
+		{
+			actual: history.y,
+			expected: tableOfContents.y + tableOfContents.height + RAIL_CARD_GAP,
+			tolerance: 0.5,
+		},
 		`at ${desktop.width}px Article history sits one card gap under the table of contents`,
 	);
-	assert.equal(await page.evaluate(pageOverflowsSideways), false, `at ${desktop.width}px the reader must not scroll sideways`);
+	assert.equal(
+		await page.evaluate(pageOverflowsSideways),
+		false,
+		`at ${desktop.width}px the reader must not scroll sideways`,
+	);
 }
 
 async function expectTopAtTheRailsStart(page: Page, desktop: DesktopWidth): Promise<void> {
 	const [rail, top] = await page.evaluate(measureBoxes, [RAIL, TOP]);
-	assertNear({ actual: top.x, expected: rail.x, tolerance: 0.5 }, `at ${desktop.width}px Top starts at the rail's left edge`);
+	assertNear(
+		{ actual: top.x, expected: rail.x, tolerance: 0.5 },
+		`at ${desktop.width}px Top starts at the rail's left edge`,
+	);
 }
 
 async function expectCtaCentredOnThePage(page: Page, desktop: DesktopWidth): Promise<void> {
 	const [content] = await page.evaluate(measureBoxes, [CTA_CONTENT]);
 	const pageWidth = await pageWidthOf(page);
 	assertNear(
-		{ actual: content.x, expected: pageWidth - (content.x + content.width), tolerance: 0.5 },
+		{
+			actual: content.x,
+			expected: pageWidth - (content.x + content.width),
+			tolerance: 0.5,
+		},
 		`at ${desktop.width}px the CTA bar's content stays centred on the page`,
 	);
 	assertNear(
@@ -320,7 +381,11 @@ async function expectCtaCentredOnThePage(page: Page, desktop: DesktopWidth): Pro
 async function expectTopInTheRightMargin(page: Page, desktop: DesktopWidth): Promise<void> {
 	const [main, top, layout] = await page.evaluate(measureBoxes, [MAIN, TOP, LAYOUT]);
 	assertNear(
-		{ actual: top.x, expected: main.x + main.width + desktop.gap, tolerance: 0.5 },
+		{
+			actual: top.x,
+			expected: main.x + main.width + desktop.gap,
+			tolerance: 0.5,
+		},
 		`at ${desktop.width}px Top starts one column gap right of the column`,
 	);
 	assert.ok(
@@ -329,7 +394,10 @@ async function expectTopInTheRightMargin(page: Page, desktop: DesktopWidth): Pro
 	);
 }
 
-async function expectDesktopColumns(page: Page, check: (page: Page, desktop: DesktopWidth) => Promise<void>): Promise<void> {
+async function expectDesktopColumns(
+	page: Page,
+	check: (page: Page, desktop: DesktopWidth) => Promise<void>,
+): Promise<void> {
 	for (const desktop of DESKTOP_WIDTHS) {
 		await page.setViewportSize({ width: desktop.width, height: 900 });
 		await check(page, desktop);
@@ -358,7 +426,11 @@ async function expectArticleTypography(page: Page): Promise<void> {
 	assert.deepEqual(sizes, ["20px", "18px", "16px"], "h2, h3 and body text follow the article scale");
 	const title = await page.locator(TITLE).evaluate((element) => {
 		const style = getComputedStyle(element);
-		return { family: style.fontFamily, size: style.fontSize, weight: style.fontWeight };
+		return {
+			family: style.fontFamily,
+			size: style.fontSize,
+			weight: style.fontWeight,
+		};
 	});
 	assert.ok(title.family.startsWith("Inter"), `the article title is set in Inter, measured ${title.family}`);
 	assert.deepEqual(
@@ -388,11 +460,30 @@ async function desktopGeometry(page: Page): Promise<void> {
 		{ actual: rail.x, expected: DESIGN_WIDTH_RAIL_START, tolerance: 0.5 },
 		"at the design width the rail starts 980px in",
 	);
-	assertNear({ actual: rail.y, expected: toolbar.y, tolerance: 0.5 }, "the rail's first card starts on the toolbar's line");
-	assertNear({ actual: header.x - card.x, expected: 33, tolerance: 0.5 }, "the card pads its content 32px inside its 1px edge");
-	assertNear({ actual: card.y, expected: toolbar.y + toolbar.height + 32, tolerance: 0.5 }, "the card starts 32px under the toolbar row");
-	assertNear({ actual: body.x, expected: card.x + 1, tolerance: 0.5 }, "the divider starts at the card's inner left edge");
-	assertNear({ actual: body.width, expected: card.width - 2, tolerance: 0.5 }, "the divider spans the card's inner width");
+	assertNear(
+		{ actual: rail.y, expected: toolbar.y, tolerance: 0.5 },
+		"the rail's first card starts on the toolbar's line",
+	);
+	assertNear(
+		{ actual: header.x - card.x, expected: 33, tolerance: 0.5 },
+		"the card pads its content 32px inside its 1px edge",
+	);
+	assertNear(
+		{
+			actual: card.y,
+			expected: toolbar.y + toolbar.height + 32,
+			tolerance: 0.5,
+		},
+		"the card starts 32px under the toolbar row",
+	);
+	assertNear(
+		{ actual: body.x, expected: card.x + 1, tolerance: 0.5 },
+		"the divider starts at the card's inner left edge",
+	);
+	assertNear(
+		{ actual: body.width, expected: card.width - 2, tolerance: 0.5 },
+		"the divider spans the card's inner width",
+	);
 	await expectArticleTypography(page);
 }
 
@@ -402,14 +493,24 @@ async function phoneGeometry(page: Page): Promise<void> {
 	assert.ok(viewport, "the phone checkpoint must run with an explicit viewport");
 	const [main, card, header] = await page.evaluate(measureBoxes, [MAIN, CARD, HEADER]);
 	assertNear({ actual: main.x, expected: 20, tolerance: 0.5 }, "the column starts at the phone gutter");
-	assertNear({ actual: main.width, expected: viewport.width - 40, tolerance: 0.5 }, "the column fills the phone between its gutters");
-	assertNear({ actual: header.x - card.x, expected: 21, tolerance: 0.5 }, "the card pads its content 20px inside its 1px edge on a phone");
+	assertNear(
+		{ actual: main.width, expected: viewport.width - 40, tolerance: 0.5 },
+		"the column fills the phone between its gutters",
+	);
+	assertNear({ actual: card.x, expected: 0, tolerance: 0.5 }, "the card runs full-bleed on a phone");
+	assertNear(
+		{ actual: header.x - card.x, expected: 20, tolerance: 0.5 },
+		"the card pads its content 20px from the screen edge on a phone",
+	);
 	await expectRailFollowsColumn(page, "on a phone");
 }
 
 async function layoutSettled(page: Page): Promise<void> {
 	await page.waitForSelector(READY_SLOT);
-	await page.evaluate(neutraliseVolatileChrome, { volatile: VOLATILE_CHROME, times: [] });
+	await page.evaluate(neutraliseVolatileChrome, {
+		volatile: VOLATILE_CHROME,
+		times: [],
+	});
 }
 
 function layoutCheckpoint(name: string, geometry: (page: Page) => Promise<void>): VisualCheckpoint {
@@ -426,7 +527,11 @@ function layoutCheckpoint(name: string, geometry: (page: Page) => Promise<void>)
 async function expectRailFollowsColumn(page: Page, where: string): Promise<void> {
 	const [layout, main, rail, history] = await page.evaluate(measureBoxes, [LAYOUT, MAIN, RAIL, ARTICLE_HISTORY]);
 	assertNear(
-		{ actual: rail.y, expected: main.y + main.height + SINGLE_COLUMN_STACK_GAP, tolerance: 0.5 },
+		{
+			actual: rail.y,
+			expected: main.y + main.height + SINGLE_COLUMN_STACK_GAP,
+			tolerance: 0.5,
+		},
 		`${where} the rail follows the column one stack gap down`,
 	);
 	assert.deepEqual(
@@ -440,7 +545,11 @@ async function expectRailFollowsColumn(page: Page, where: string): Promise<void>
 		`${where} Article history is the rail's first card and fills it`,
 	);
 	assertNear(
-		{ actual: layout.y + layout.height - SINGLE_COLUMN_BOTTOM_PADDING, expected: rail.y + rail.height, tolerance: 0.5 },
+		{
+			actual: layout.y + layout.height - SINGLE_COLUMN_BOTTOM_PADDING,
+			expected: rail.y + rail.height,
+			tolerance: 0.5,
+		},
 		`${where} the page's bottom padding starts at the rail's end`,
 	);
 }
@@ -448,9 +557,16 @@ async function expectRailFollowsColumn(page: Page, where: string): Promise<void>
 async function expectRailUnderOneColumn(page: Page, width: number): Promise<void> {
 	await page.setViewportSize({ width, height: 900 });
 	const [layout, main] = await page.evaluate(measureBoxes, [LAYOUT, MAIN]);
-	assert.ok(main.width <= DESKTOP_MAIN_TRACK, `at ${width}px the one column stays within 812px, measured ${main.width}`);
+	assert.ok(
+		main.width <= DESKTOP_MAIN_TRACK,
+		`at ${width}px the one column stays within 812px, measured ${main.width}`,
+	);
 	assertNear(
-		{ actual: main.x - layout.x, expected: layout.x + layout.width - (main.x + main.width), tolerance: 0.5 },
+		{
+			actual: main.x - layout.x,
+			expected: layout.x + layout.width - (main.x + main.width),
+			tolerance: 0.5,
+		},
 		`at ${width}px the one column is centred in the frame`,
 	);
 	await expectRailFollowsColumn(page, `at ${width}px`);
@@ -460,16 +576,27 @@ async function expectRailUnderOneColumn(page: Page, width: number): Promise<void
 async function expectSingleColumn(page: Page, width: number): Promise<void> {
 	await page.setViewportSize({ width, height: 900 });
 	const [layout, main] = await page.evaluate(measureBoxes, [LAYOUT, MAIN]);
-	assert.ok(main.width <= DESKTOP_MAIN_TRACK, `at ${width}px the one column stays within 812px, measured ${main.width}`);
+	assert.ok(
+		main.width <= DESKTOP_MAIN_TRACK,
+		`at ${width}px the one column stays within 812px, measured ${main.width}`,
+	);
 	assertNear(
-		{ actual: main.x - layout.x, expected: layout.x + layout.width - (main.x + main.width), tolerance: 0.5 },
+		{
+			actual: main.x - layout.x,
+			expected: layout.x + layout.width - (main.x + main.width),
+			tolerance: 0.5,
+		},
 		`at ${width}px the one column is centred in the frame`,
 	);
 	for (const display of await railDisplays(page)) {
 		assert.equal(display, "none", `at ${width}px the Top-only rail takes no row`);
 	}
 	assertNear(
-		{ actual: layout.y + layout.height - SINGLE_COLUMN_BOTTOM_PADDING, expected: main.y + main.height, tolerance: 0.5 },
+		{
+			actual: layout.y + layout.height - SINGLE_COLUMN_BOTTOM_PADDING,
+			expected: main.y + main.height,
+			tolerance: 0.5,
+		},
 		`at ${width}px the page's bottom padding starts at the column's end`,
 	);
 	assert.equal(await page.evaluate(pageOverflowsSideways), false, `at ${width}px the reader must not scroll sideways`);
@@ -489,19 +616,28 @@ async function expectStripSpansSheet(page: Page): Promise<void> {
 		main.x > 0 && main.x + main.width < viewport.width,
 		"the fixture needs a capped column, so a strip clipped to the column would not reach the sheet's edges",
 	);
-	const edgesHitTheStrip = await page.locator(TOOLBAR).evaluate((bar, xs) => {
-		const box = bar.getBoundingClientRect();
-		return xs.map((x) => bar.contains(document.elementFromPoint(x, box.top + box.height / 2)));
-	}, [1, viewport.width - 2]);
+	const edgesHitTheStrip = await page.locator(TOOLBAR).evaluate(
+		(bar, xs) => {
+			const box = bar.getBoundingClientRect();
+			return xs.map((x) => bar.contains(document.elementFromPoint(x, box.top + box.height / 2)));
+		},
+		[1, viewport.width - 2],
+	);
 	assert.deepEqual(edgesHitTheStrip, [true, true], "the toolbar's strip spans the sheet from edge to edge");
-	assert.equal(await page.evaluate(pageOverflowsSideways), false, "the full-bleed strip must not scroll the sheet sideways");
+	assert.equal(
+		await page.evaluate(pageOverflowsSideways),
+		false,
+		"the full-bleed strip must not scroll the sheet sideways",
+	);
 }
 
 test.describe("Reader layout at 1440", () => {
 	test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 2200 } });
 
 	for (const scheme of ["light", "dark"] as const) {
-		test(`the article card and the rail's card share the frame, with Top at the rail's start (${scheme})`, async ({ page }, testInfo) => {
+		test(`the article card and the rail's card share the frame, with Top at the rail's start (${scheme})`, async ({
+			page,
+		}, testInfo) => {
 			await quietReader(page);
 			await page.emulateMedia({ colorScheme: scheme });
 			await openSettledReader(page, {
@@ -517,7 +653,9 @@ test.describe("Reader layout at 1440", () => {
 test.describe("Reader layout below the design width", () => {
 	test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 
-	test("the column and the rail's card share the frame down to 1024, and the rail follows the column below it", async ({ page }, testInfo) => {
+	test("the column and the rail's card share the frame down to 1024, and the rail follows the column below it", async ({
+		page,
+	}, testInfo) => {
 		await quietReader(page);
 		await openSettledReader(page, {
 			stamp: `widths-${testInfo.workerIndex}-${Date.now()}`,
@@ -537,7 +675,9 @@ test.describe("Reader layout below the design width", () => {
 test.describe("A reader whose rail shows no card", () => {
 	test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 
-	test("keeps the column centred with Top in the right margin, and gives the rail no row below 1024", async ({ page }, testInfo) => {
+	test("keeps the column centred with Top in the right margin, and gives the rail no row below 1024", async ({
+		page,
+	}, testInfo) => {
 		await quietReader(page);
 		await openReaderWithNoRailCard(page, `no-card-${testInfo.workerIndex}-${Date.now()}`);
 		await expect(page.locator(RAIL)).toHaveCount(1);
@@ -554,7 +694,10 @@ test.describe("A reader whose rail shows no card", () => {
 		await page.setViewportSize(shortViewport);
 		assert.deepEqual(await railDisplays(page), ["flex"], "from 1024 the rail keeps its lane for Top");
 		const pageEnd = await page.evaluate(maxScrollY);
-		assert.ok(pageEnd > shortViewport.height, `the page must scroll past one viewport to show Top, it ends at ${pageEnd}`);
+		assert.ok(
+			pageEnd > shortViewport.height,
+			`the page must scroll past one viewport to show Top, it ends at ${pageEnd}`,
+		);
 		await scrollToY(page, pageEnd);
 		await expect(page.locator(TOP)).toHaveCSS("visibility", "visible");
 	});
@@ -563,9 +706,14 @@ test.describe("A reader whose rail shows no card", () => {
 test.describe("Public view layout", () => {
 	test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 
-	test("puts the column beside the rail's card at every desktop width, with the CTA bar still centred on the page", async ({ page }, testInfo) => {
+	test("puts the column beside the rail's card at every desktop width, with the CTA bar still centred on the page", async ({
+		page,
+	}, testInfo) => {
 		await quietReader(page);
-		await openSettledPublicView(page, { stamp: `${testInfo.workerIndex}-${Date.now()}`, content: SHORT_ARTICLE });
+		await openSettledPublicView(page, {
+			stamp: `${testInfo.workerIndex}-${Date.now()}`,
+			content: SHORT_ARTICLE,
+		});
 		await expect(page.locator(RAIL_CARD)).toHaveCount(1);
 		await expectDesktopColumns(page, async (measured, desktop) => {
 			await expectColumnBesideRailCard(measured, desktop);
@@ -575,9 +723,13 @@ test.describe("Public view layout", () => {
 		await expectRailUnderOneColumn(page, 768);
 	});
 
-	test("centres the column at every desktop width, with an empty rail, when the link is not an article", async ({ page }) => {
+	test("centres the column at every desktop width, with an empty rail, when the link is not an article", async ({
+		page,
+	}) => {
 		await quietReader(page);
-		await page.goto(`${BASE_URL}/view/${NOT_AN_ARTICLE_PATH}`, { waitUntil: "domcontentloaded" });
+		await page.goto(`${BASE_URL}/view/${NOT_AN_ARTICLE_PATH}`, {
+			waitUntil: "domcontentloaded",
+		});
 		await page.waitForSelector(NOT_AN_ARTICLE_NOTICE);
 		await waitForBrandFonts(page, ["Inter"]);
 		await expect(page.locator(RAIL)).toHaveCount(1);
@@ -640,14 +792,25 @@ test.describe("The reader's Top button", () => {
 		await scrollToY(page, viewport.height + 200);
 		await expect(page.locator(TOP)).toHaveCSS("visibility", "visible");
 		const [top, icon, card] = await page.evaluate(measureBoxes, [TOP, `${TOP} svg`, CARD]);
-		assertNear({ actual: top.y + top.height, expected: viewport.height - TOP_INSET, tolerance: 1 }, "Top rides 32px above the fold");
+		assertNear(
+			{
+				actual: top.y + top.height,
+				expected: viewport.height - TOP_INSET,
+				tolerance: 1,
+			},
+			"Top rides 32px above the fold",
+		);
 		assert.deepEqual({ width: icon.width, height: icon.height }, { width: 24, height: 24 }, "Top's arrow is 24px");
 		assert.ok(card.y + card.height > viewport.height, "the fixture must leave the card's end below the fold");
 
 		await scrollToY(page, await page.evaluate(maxScrollY));
 		const [restingTop, restingCard] = await page.evaluate(measureBoxes, [TOP, CARD]);
 		assertNear(
-			{ actual: restingTop.y + restingTop.height, expected: restingCard.y + restingCard.height - TOP_INSET, tolerance: 1 },
+			{
+				actual: restingTop.y + restingTop.height,
+				expected: restingCard.y + restingCard.height - TOP_INSET,
+				tolerance: 1,
+			},
 			"at the page's end Top rests 32px above the article card's end",
 		);
 
@@ -660,9 +823,14 @@ test.describe("The reader's Top button", () => {
 test.describe("The public view's Top button", () => {
 	test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 
-	test("appears past one viewport, rides 32px above the sticky CTA bar and returns to the top", async ({ page }, testInfo) => {
+	test("appears past one viewport, rides 32px above the sticky CTA bar and returns to the top", async ({
+		page,
+	}, testInfo) => {
 		await quietReader(page);
-		await openSettledPublicView(page, { stamp: `top-${testInfo.workerIndex}-${Date.now()}`, content: LONG_ARTICLE });
+		await openSettledPublicView(page, {
+			stamp: `top-${testInfo.workerIndex}-${Date.now()}`,
+			content: LONG_ARTICLE,
+		});
 		const viewport = page.viewportSize();
 		assert.ok(viewport, "the Top checks must run with an explicit viewport");
 		await expect(page.locator(TOP)).toHaveCSS("visibility", "hidden");
@@ -670,7 +838,10 @@ test.describe("The public view's Top button", () => {
 		await scrollToY(page, viewport.height + 200);
 		await expect(page.locator(TOP)).toHaveCSS("visibility", "visible");
 		const [top, cta] = await page.evaluate(measureBoxes, [TOP, VIEW_CTA]);
-		assertNear({ actual: top.y + top.height, expected: cta.y - TOP_INSET, tolerance: 1 }, "Top rides 32px above the CTA bar");
+		assertNear(
+			{ actual: top.y + top.height, expected: cta.y - TOP_INSET, tolerance: 1 },
+			"Top rides 32px above the CTA bar",
+		);
 
 		await page.locator(TOP).click();
 		await expect.poll(() => page.evaluate(readScrollY)).toBe(0);
@@ -684,7 +855,10 @@ async function awaitScrollStamp(page: Page): Promise<void> {
 
 async function noticeSettled(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 1440, height: 1200 });
-	await page.evaluate(neutraliseVolatileChrome, { volatile: VOLATILE_CHROME, times: [] });
+	await page.evaluate(neutraliseVolatileChrome, {
+		volatile: VOLATILE_CHROME,
+		times: [],
+	});
 }
 
 async function noticeGeometry(page: Page): Promise<void> {
@@ -738,7 +912,11 @@ test.describe("A reader whose crawl fails while it is open", () => {
 		await awaitScrollStamp(page);
 		await expect(page.locator(PENDING_SLOT)).toHaveCount(1);
 		await page.evaluate((stamp) => document.documentElement.removeAttribute(stamp), SCROLL_STAMP);
-		await seedCrawlStatus(page, { url: reader.url, status: "failed", reason: NOT_FOUND_REASON });
+		await seedCrawlStatus(page, {
+			url: reader.url,
+			status: "failed",
+			reason: NOT_FOUND_REASON,
+		});
 		await page.evaluate(recordScrollAfterSwap, READER_SLOT);
 		await awaitScrollStamp(page);
 
@@ -758,7 +936,10 @@ const CAPTURE = `${BLOCKED_NOTICE} [data-test-reader-action="capture"]`;
 const COPYING_TITLE = "Copying the page from your device";
 const CAPTURE_MISSING_NOTICE = `${VISIBLE_NOTICE}[data-test-reader-notice][data-reader-status="capture-missing"]`;
 const CAPTURE_UNREADABLE_NOTICE = `${VISIBLE_NOTICE}[data-test-reader-notice][data-reader-status="capture-unreadable"]`;
-const CAPTURE_UNREADABLE_REASON = JSON.stringify({ kind: "capture-unreadable", detail: "no readable article candidate: a game" });
+const CAPTURE_UNREADABLE_REASON = JSON.stringify({
+	kind: "capture-unreadable",
+	detail: "no readable article candidate: a game",
+});
 const UNREADABLE_CAPTURE = `${CAPTURE_UNREADABLE_NOTICE} [data-test-reader-action="capture"]`;
 const HISTORY_HOLDING_THE_PAGE_HEIGHT = [
 	"2026-07-10T09:14Z",
@@ -780,10 +961,18 @@ async function openFailedReader(
 		crawlVersions: HISTORY_HOLDING_THE_PAGE_HEIGHT,
 	});
 	await seedCrawlStatus(page, { url: reader.url, status: "pending" });
-	await seedCrawlStatus(page, { url: reader.url, status: "failed", reason: input.reason });
+	await seedCrawlStatus(page, {
+		url: reader.url,
+		status: "failed",
+		reason: input.reason,
+	});
 	await openReader(page, { reader, query: "" });
 	await seedCrawlStatus(page, { url: reader.url, status: "pending" });
-	await seedCrawlStatus(page, { url: reader.url, status: "failed", reason: input.reason });
+	await seedCrawlStatus(page, {
+		url: reader.url,
+		status: "failed",
+		reason: input.reason,
+	});
 	await page.waitForSelector(input.notice);
 	await expect.poll(() => page.evaluate(htmxIsLive)).toBe(true);
 	await waitForBrandFonts(page, ["Inter"]);
@@ -791,11 +980,19 @@ async function openFailedReader(
 }
 
 async function openBlockedReader(page: Page, stamp: string): Promise<SeededReader> {
-	return openFailedReader(page, { stamp, reason: BLOCKED_REASON, notice: BLOCKED_NOTICE });
+	return openFailedReader(page, {
+		stamp,
+		reason: BLOCKED_REASON,
+		notice: BLOCKED_NOTICE,
+	});
 }
 
 async function openCaptureUnreadableReader(page: Page, stamp: string): Promise<SeededReader> {
-	return openFailedReader(page, { stamp, reason: CAPTURE_UNREADABLE_REASON, notice: CAPTURE_UNREADABLE_NOTICE });
+	return openFailedReader(page, {
+		stamp,
+		reason: CAPTURE_UNREADABLE_REASON,
+		notice: CAPTURE_UNREADABLE_NOTICE,
+	});
 }
 
 test.describe("A capture host starting the reader's capture poll", () => {
@@ -847,7 +1044,9 @@ test.describe("A capture host starting the reader's capture poll", () => {
 			/article-body__reader-notice-capture--offered/,
 		);
 		expect(
-			await page.locator(READER_SLOT).evaluate((slot) => [slot.getAttribute("data-reader-status"), slot.hasAttribute("hx-get")]),
+			await page
+				.locator(READER_SLOT)
+				.evaluate((slot) => [slot.getAttribute("data-reader-status"), slot.hasAttribute("hx-get")]),
 		).toEqual(["capture-missing", false]);
 		expect(before).toBeLessThanOrEqual(await page.evaluate(maxScrollY));
 		await expect(page.locator("html")).toHaveAttribute(SCROLL_STAMP, String(before));
@@ -867,7 +1066,9 @@ test.describe("A capture host starting the reader's capture poll", () => {
 		await expect(page.locator(CAPTURE_MISSING_NOTICE)).toHaveCount(0);
 		await expect(page.locator(PENDING_SLOT)).toHaveCount(0);
 		expect(
-			await page.locator(READER_SLOT).evaluate((slot) => [slot.getAttribute("data-reader-status"), slot.hasAttribute("hx-get")]),
+			await page
+				.locator(READER_SLOT)
+				.evaluate((slot) => [slot.getAttribute("data-reader-status"), slot.hasAttribute("hx-get")]),
 		).toEqual(["capture-unreadable", false]);
 	});
 
@@ -879,9 +1080,15 @@ test.describe("A capture host starting the reader's capture poll", () => {
 		await page.locator(CAPTURE).click();
 		await expect(page.locator(PENDING_TITLE)).toHaveText(COPYING_TITLE);
 
-		await seedCrawlStatus(page, { url: reader.url, status: "failed", reason: CAPTURE_UNREADABLE_REASON });
+		await seedCrawlStatus(page, {
+			url: reader.url,
+			status: "failed",
+			reason: CAPTURE_UNREADABLE_REASON,
+		});
 
-		await expect(page.locator(CAPTURE_UNREADABLE_NOTICE)).toHaveCount(1, { timeout: 10_000 });
+		await expect(page.locator(CAPTURE_UNREADABLE_NOTICE)).toHaveCount(1, {
+			timeout: 10_000,
+		});
 		await expect(page.locator(`${CAPTURE_UNREADABLE_NOTICE} [data-test-reader-action="capture"]`)).toHaveClass(
 			/article-body__reader-notice-capture--offered/,
 		);

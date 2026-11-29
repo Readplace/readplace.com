@@ -13,7 +13,7 @@ import {
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
-	lastModified: "2026-11-19",
+	lastModified: "2026-11-29",
 	title: "Readwise Reader Alternative, With the Gaps Listed | Readplace",
 	description:
 		"Readplace next to Readwise Reader, row by row: what it does for less, and the RSS, YouTube, podcast subscription and listening features it doesn't have.",
@@ -61,7 +61,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 	mechanismTitle: "Readplace and Readwise Reader, row by row",
 	mechanismLede: "It's a narrower product, and the narrow part is the point.",
 	mechanismParagraphs: [
-		`Price. Free, with daily limits on new saves; the paid plan is ${PRICING_PLANS.yearly.monthlyDisplay}/month billed yearly, or ${PRICING_PLANS.monthly.totalDisplay} month to month.`,
+		`Price. Free, with daily limits on new saves; the paid plan is ${PRICING_PLANS.yearly.monthlyDisplay}/month billed yearly, or ${PRICING_PLANS.monthly.totalDisplay} month to month. <a href="${bodyLink("readwise-reader-alternative", "/blog/readwise-reader-pricing", "readwise-reader-pricing")}">What each Readwise plan costs</a>.`,
 		`Scanned PDFs. Every page is read from its pixels, and a cleanup pass that changes a number is discarded. <a href="${bodyLink("readwise-reader-alternative", "/pdf-ocr", "pdf-ocr")}">How the checks work</a>.`,
 		`Leaving. If you stop paying, the account moves to the free plan rather than being locked, and export needs only a sign-in. <a href="${bodyLink("readwise-reader-alternative", "/read-it-later-that-wont-die", "free-plan")}">What happens when a subscription ends</a>.`,
 		`AI assistants. ChatGPT, Claude and Gemini can save to and read from a readlist. <a href="${bodyLink("readwise-reader-alternative", "/ai-reading-list", "ai-reading-list")}">How the assistant connection works</a>.`,
