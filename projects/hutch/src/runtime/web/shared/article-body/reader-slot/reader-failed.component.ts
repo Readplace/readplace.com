@@ -85,6 +85,10 @@ const EXPLANATIONS: Record<ReaderFailedVariant, string> = {
 	"transcript-failed": t("articleBody.readerFailed.explanation.transcriptFailed"),
 };
 
+export function readerFailedExplanation(variant: ReaderFailedVariant): string {
+	return EXPLANATIONS[variant];
+}
+
 const CAPTURE_RESCUE_CLASS = {
 	offered: "article-body__reader-notice-capture--offered",
 	withheld: "article-body__reader-notice-capture--withheld",
@@ -185,7 +189,7 @@ export function renderReaderFailed(input: ReaderFailedInput): ReaderRegions {
 			noticeOob: input.noticeOob,
 			illustrationHtml: renderIllustration("book-lightbulb"),
 			title: TITLES[input.variant],
-			explanation: input.explanation ?? EXPLANATIONS[input.variant],
+			explanation: input.explanation ?? readerFailedExplanation(input.variant),
 			ctaLabel: CTA_LABELS[input.variant],
 			captureClass: CAPTURE_RESCUE_CLASS[input.captureRescue],
 			capturePollUrls: input.capturePollUrls,

@@ -182,6 +182,19 @@ export const enUS = {
 			saveLabel: "Save it to my free account",
 		},
 	},
+	articleToEpub: {
+		status: {
+			reading: "Reading the page…",
+			readingDetail: "Readplace is taking the article out of the page. Keep this tab open: the download appears here.",
+			preparing: "Preparing EPUB…",
+			ready: "The EPUB is ready.",
+			download: "Download EPUB",
+			openReader: "Open in reader view",
+			invalid: "That isn't a link to a web page. Paste an address that starts with https://.",
+			noText: "This link has no text to put in an EPUB.",
+			signedInLimit: "Too many new links from your network. Try again in about {wait}.",
+		},
+	},
 	reader: {
 		nextRead: {
 			lock: "Find your next read",

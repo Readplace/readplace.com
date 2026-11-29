@@ -28,6 +28,13 @@ function loadPage(slug: LandingPageSlug) {
 }
 
 describe("landing page SEO", () => {
+	it("keeps the converter page's search title and canonical as the converter became one step", async () => {
+		const doc = await loadPage("article-to-epub");
+
+		expect(doc.title).toBe("Webpage to EPUB: Turn Any Article Into an E-Book File | Readplace");
+		expect(doc.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://readplace.com/article-to-epub");
+	});
+
 	it.each(SLUGS)("marks /%s indexable on its own canonical", async (slug) => {
 		const doc = await loadPage(slug);
 		const page = LANDING_PAGE_CONTENT[slug];

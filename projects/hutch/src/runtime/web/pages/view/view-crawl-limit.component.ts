@@ -13,7 +13,7 @@ const VIEW_CRAWL_LIMIT_TEMPLATE = readFileSync(join(__dirname, "view-crawl-limit
 
 const { t, tPlural } = translator(hutchReader, DEFAULT_LOCALE);
 
-function retryWaitFor(retryAfterSeconds: number): string {
+export function retryWaitFor(retryAfterSeconds: number): string {
 	if (retryAfterSeconds <= 3600) {
 		return tPlural("view.crawlLimit.minutes", { count: Math.max(1, Math.ceil(retryAfterSeconds / 60)) });
 	}

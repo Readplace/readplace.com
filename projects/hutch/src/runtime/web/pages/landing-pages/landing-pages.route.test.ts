@@ -414,6 +414,44 @@ describe("landing pages", () => {
 		expect(leads).toEqual(["epub", "epub"]);
 	});
 
+	it.each([
+		{ section: "lp-hero", form: "hero", buttonClass: "btn btn--on-dark" },
+		{ section: "lp-close", form: "close", buttonClass: "btn btn--primary" },
+	])("converts on the page from the $form form of /article-to-epub, keeping the /view submit without JavaScript", async ({ section, form, buttonClass }) => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const convert = doc.querySelector(`[data-test-section="${section}"] form.lp-action--field`);
+		assert(convert, "the converter form must render");
+		expect(convert.getAttribute("action")).toBe("/view");
+		expect(convert.getAttribute("method")).toBe("GET");
+		expect(convert.getAttribute("hx-get")).toBe("/view/epub-status");
+		expect(convert.getAttribute("hx-target")).toBe(`#lp-epub-status-${form}`);
+		expect(convert.getAttribute("hx-swap")).toBe("outerHTML");
+		const params = Object.fromEntries(
+			Array.from(convert.querySelectorAll("input[type=hidden]"), (input) => [input.getAttribute("name"), input.getAttribute("value")]),
+		);
+		expect(params).toEqual({ utm_source: `lp-article-to-epub-${form}`, utm_medium: "internal", utm_content: "try-epub", lead: "epub", form });
+		const button = convert.querySelector(`#lp-epub-action-${form}`);
+		assert(button, "the converter's button must carry the id its status swaps");
+		expect(button.textContent).toBe("Convert to EPUB");
+		expect(button.getAttribute("class")).toBe(buttonClass);
+		const status = doc.querySelector(`#lp-epub-status-${form}`);
+		assert(status, "the converter must render an empty status region for the fragment to replace");
+		expect(status.getAttribute("role")).toBe("status");
+		expect(status.getAttribute("aria-live")).toBe("polite");
+		expect(status.textContent).toBe("");
+	});
+
+	it("leaves every other landing page's forms as plain submits", async () => {
+		const loadEachPage = pageLoader();
+		const enhanced: Record<string, number> = {};
+		for (const slug of SLUGS.filter((candidate) => candidate !== "article-to-epub")) {
+			const { doc } = await loadEachPage(slug);
+			enhanced[slug] = doc.querySelectorAll("form.lp-action[hx-get]").length + doc.querySelectorAll(".lp-epub-status").length;
+		}
+		expect(Object.values(enhanced)).toEqual(new Array(9).fill(0));
+	});
+
 	it("numbers the how-it-works steps from one", async () => {
 		const { doc } = await loadPage("pocket-alternative");
 

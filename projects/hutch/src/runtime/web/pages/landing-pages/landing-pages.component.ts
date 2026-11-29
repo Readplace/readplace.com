@@ -28,8 +28,16 @@ interface HiddenParam {
 	readonly value: string;
 }
 
+type EnhancedForm = "hero" | "close";
+
+interface RenderedEnhancement {
+	readonly statusPath: string;
+	readonly form: EnhancedForm;
+}
+
 interface RenderedAction {
 	readonly key: string;
+	readonly enhance?: RenderedEnhancement;
 	readonly label: string;
 	readonly action: string;
 	readonly hiddenParams: readonly HiddenParam[];
@@ -52,9 +60,10 @@ interface RenderedStep {
  */
 function renderAction(
 	action: LandingPageAction,
-	source: string,
+	placement: { source: string; form: EnhancedForm },
 	cssClass: ActionStyle,
 ): RenderedAction {
+	const { source } = placement;
 	const tracked = new URL(
 		withInternalTracking(action.href, { source, content: action.key }),
 		PARSE_ORIGIN,
@@ -65,6 +74,7 @@ function renderAction(
 		label: action.label,
 		cssClass,
 		input: action.input,
+		enhance: action.enhance === undefined ? undefined : { statusPath: action.enhance.statusPath, form: placement.form },
 		formClass: action.input ? "lp-action lp-action--field" : "lp-action",
 		action: tracked.pathname,
 		hiddenParams: Array.from(tracked.searchParams, ([name, value]) => ({ name, value })),
@@ -92,8 +102,8 @@ export function LandingPage(params: {
 
 	const heroSource = `lp-${slug}-hero`;
 	const heroActions: readonly RenderedAction[] = [
-		renderAction(page.primaryAction, heroSource, "btn--on-dark"),
-		...page.secondaryActions.map((action) => renderAction(action, heroSource, "btn--on-dark-ghost")),
+		renderAction(page.primaryAction, { source: heroSource, form: "hero" }, "btn--on-dark"),
+		...page.secondaryActions.map((action) => renderAction(action, { source: heroSource, form: "hero" }, "btn--on-dark-ghost")),
 	];
 
 	const steps: readonly RenderedStep[] = page.steps.map((step, index) => ({
@@ -104,9 +114,9 @@ export function LandingPage(params: {
 
 	const closeSource = `lp-${slug}-close`;
 	const closeActions: readonly RenderedAction[] = [
-		renderAction(page.primaryAction, closeSource, "btn--primary"),
+		renderAction(page.primaryAction, { source: closeSource, form: "close" }, "btn--primary"),
 		...(page.closeSecondaryAction
-			? [renderAction(page.closeSecondaryAction, closeSource, "btn--secondary")]
+			? [renderAction(page.closeSecondaryAction, { source: closeSource, form: "close" }, "btn--secondary")]
 			: []),
 	];
 
