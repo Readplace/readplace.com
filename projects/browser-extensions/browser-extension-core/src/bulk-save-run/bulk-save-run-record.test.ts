@@ -9,8 +9,8 @@ const RUN_2 = BulkSaveRunIdSchema.parse("22222222-2222-4222-8222-222222222222");
 const RUN_3 = BulkSaveRunIdSchema.parse("33333333-3333-4333-8333-333333333333");
 const JOINED = BulkSaveRunIdSchema.parse("44444444-4444-4444-8444-444444444444");
 
-function link(url: string, state: "capturing" | "waiting" | "retrying", jobId: string | null = null): RunLink {
-	return { url, state, jobId: jobId === null ? null : BulkSaveJobIdSchema.parse(jobId), tooBigMb: null };
+function link(url: string, state: "waiting" | "retrying", jobId: string | null = null, capture: RunLink["capture"] = "settled"): RunLink {
+	return { url, state, jobId: jobId === null ? null : BulkSaveJobIdSchema.parse(jobId), tooBigMb: null, capture, contentJobId: null };
 }
 
 function run(input: { id: BulkSaveRun["id"]; windowId: number; links?: RunLink[]; joinedIds?: BulkSaveRun["joinedIds"] }): BulkSaveRun {
@@ -115,7 +115,7 @@ describe("initBulkSaveRunRecord", () => {
 	it("coalesces a burst during one write into a single write carrying every run's latest state", async () => {
 		const { record, writes, held, releaseOne } = createRecord();
 		held.hold = true;
-		const first = record.set(run({ id: RUN_1, windowId: 1, links: [link("https://example.com/a", "capturing")] }));
+		const first = record.set(run({ id: RUN_1, windowId: 1, links: [link("https://example.com/a", "waiting", null, "pending")] }));
 		await flush();
 		const burst = [
 			record.set(run({ id: RUN_2, windowId: 2 })),
@@ -152,7 +152,7 @@ describe("initBulkSaveRunRecord", () => {
 		const { record, writes } = createRecord();
 
 		expect(await record.apply({ runId: RUN_1, update: (held) => held })).toBeUndefined();
-		await record.applyEvents([{ kind: "captured", url: "https://example.com/a" }]);
+		await record.applyEvents([{ kind: "captured", url: "https://example.com/a", content: true }]);
 		await record.admitted({ runId: RUN_1, jobs: [] });
 
 		expect(writes).toEqual([]);
@@ -187,6 +187,19 @@ describe("initBulkSaveRunRecord", () => {
 			["waiting", fresh],
 		]);
 		expect(writes).toHaveLength(3);
+	});
+
+	it("has the admitting run's own retrying link adopt the content job that supersedes its link job", async () => {
+		const { record } = createRecord();
+		await record.set(run({ id: RUN_1, windowId: 1, links: [link("https://example.com/a", "retrying", "job-old", "ready")] }));
+		const fresh = BulkSaveJobIdSchema.parse("job-fresh");
+
+		await record.admitted({
+			runId: RUN_1,
+			jobs: [{ url: "https://example.com/a", jobId: fresh, supersededJobIds: [BulkSaveJobIdSchema.parse("job-old")] }],
+		});
+
+		expect(record.all().map((held) => [held.links[0]?.jobId, held.links[0]?.contentJobId])).toEqual([[fresh, fresh]]);
 	});
 
 	it("clears every run with a removal that a held write cannot overtake", async () => {

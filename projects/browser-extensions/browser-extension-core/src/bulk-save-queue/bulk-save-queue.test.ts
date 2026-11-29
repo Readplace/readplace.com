@@ -406,6 +406,39 @@ describe("initBulkSaveQueue savePages", () => {
 	});
 });
 
+describe("initBulkSaveQueue keepPosition", () => {
+	it("retries a flagged job flagged and with its bytes", async () => {
+		let calls = 0;
+		const { queue, session, scheduler } = createQueue({
+			respond: (chunk) => {
+				calls += 1;
+				if (calls === 1) throw new Error("boom");
+				return allCreated(chunk);
+			},
+		});
+		const bytes = new ArrayBuffer(4);
+		await savePages(queue, [{ url: "https://example.com/a", title: "A", content: { bytes, mediaType: "text/html" }, keepPosition: true }]);
+
+		scheduler.time += 60_000;
+		await queue.resume();
+
+		expect(session.chunks[1]).toEqual([
+			{ url: "https://example.com/a", title: "A", content: { bytes, mediaType: "text/html" }, keepPosition: true },
+		]);
+	});
+
+	it("resumes a job the released build stored without the flag", async () => {
+		const { queue, jobs, session } = createQueue();
+		jobs.data = [{ id: "released-job", url: "https://example.com/a", title: "A", attempts: 1, nextAttemptAt: 0, createdAt: 0 }];
+
+		await queue.resume();
+
+		expect(session.chunks).toEqual([[{ url: "https://example.com/a", title: "A" }]]);
+		expect(session.chunks[0]?.[0]?.keepPosition).toBeUndefined();
+		expect(storedJobs(jobs)).toEqual([]);
+	});
+});
+
 describe("initBulkSaveQueue resume", () => {
 	it("does nothing when no job is due", async () => {
 		const { queue, session } = createQueue();

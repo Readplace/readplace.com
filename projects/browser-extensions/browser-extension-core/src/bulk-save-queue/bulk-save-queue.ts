@@ -154,6 +154,7 @@ export function initBulkSaveQueue(deps: {
 				url: page.url,
 				title: page.title,
 				mediaType: page.content?.mediaType,
+				keepPosition: page.keepPosition,
 				attempts: 0,
 				nextAttemptAt: now,
 				createdAt: now,
@@ -180,7 +181,7 @@ export function initBulkSaveQueue(deps: {
 	}
 
 	function rehydrate(job: BulkSaveJob, stored: Map<string, ArrayBuffer>): BulkSavePage {
-		const page: BulkSavePage = { url: job.url, title: job.title };
+		const page: BulkSavePage = { url: job.url, title: job.title, keepPosition: job.keepPosition };
 		if (job.mediaType === undefined) return page;
 		const bytes = stored.get(job.id);
 		if (!bytes) {

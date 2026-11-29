@@ -154,6 +154,61 @@ describe("daily new-save limit on the save routes", () => {
 			assert.equal(response.body.properties.code, "daily_save_limit");
 		});
 
+		function keepPositionSave(harness: TestAppHarness, input: { accessToken: string; url: string }) {
+			return sirenPost(harness, input.accessToken, "/queue/save-articles")
+				.field("manifest", JSON.stringify([{ url: input.url, mediaType: "text/html", keepPosition: true }]))
+				.attach("content-0", VALID_HTML, "content-0");
+		}
+
+		it("keeps a saved link's page and claims nothing once a metered account's allowance is spent", async () => {
+			const harness = useMeteredApp(fixtureWithDailyLimit(1));
+			const { accessToken } = await signedInReader(harness);
+			const [url] = newUrls(1);
+			await bulkSave(harness, { accessToken, urls: [url] }).expect(200);
+
+			const response = await keepPositionSave(harness, { accessToken, url });
+
+			expect(response.status).toBe(200);
+			assert.deepEqual(response.body.properties.results, [{ url, outcome: "merged" }]);
+		});
+
+		it("keeps the page of a tracker or alias URL whose link is stored under another identity, claiming nothing", async () => {
+			const fixture = fixtureWithDailyLimit(1);
+			const harness = useMeteredApp(fixture);
+			const { accessToken } = await signedInReader(harness);
+			const canonicalUrl = "https://example.com/daily-canonical";
+			const aliasUrl = "https://example.com/daily-alias";
+			await bulkSave(harness, { accessToken, urls: [canonicalUrl] }).expect(200);
+			await fixture.articleStore.claimAlias({ aliasUrl, targetOriginalUrl: canonicalUrl, now: new Date() });
+
+			const response = await keepPositionSave(harness, { accessToken, url: aliasUrl });
+
+			expect(response.status).toBe(200);
+			assert.deepEqual(response.body.properties.results, [{ url: aliasUrl, outcome: "merged" }]);
+		});
+
+		it("refuses a keep-position page for a link the metered account does not hold like any new link", async () => {
+			const harness = useMeteredApp(fixtureWithDailyLimit(0));
+			const { accessToken, userId } = await signedInReader(harness);
+			const [url] = newUrls(1);
+
+			const response = await keepPositionSave(harness, { accessToken, url });
+
+			expect(response.status).toBe(429);
+			assert.equal(response.body.properties.code, "daily_save_limit");
+			assert.equal(await isSaved(harness, { userId, url }), false);
+		});
+
+		it("claims a keep-position page whose link is still unresolved behind a tracker like any new link", async () => {
+			const harness = useMeteredApp(fixtureWithDailyLimit(0));
+			const { accessToken } = await signedInReader(harness);
+
+			const response = await keepPositionSave(harness, { accessToken, url: "https://javascriptweekly.com/link/100000/rss" });
+
+			expect(response.status).toBe(429);
+			assert.equal(response.body.properties.code, "daily_save_limit");
+		});
+
 		it("does not count a full-access account's saves", async () => {
 			const harness = useApp(fixtureWithDailyLimit(0));
 			const { accessToken } = await signedInReader(harness);

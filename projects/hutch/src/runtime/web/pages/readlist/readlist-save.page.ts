@@ -139,7 +139,7 @@ const SAVE_ATTEMPT_ID_HEADER = "x-readplace-save-attempt-id";
 export function initReadlistSaveRoutes(
 	deps: Pick<
 		ReadlistDependencies,
-		"saveArticleKeepingPosition" | "saveArticleWithoutActivity" | "recordNativeAppSavedArticle" | "secureCookies" | "recordAnalyticsEvent" | "now" | "salt" | "publishSubmitLink" | "putPendingPdf" | "publishSaveLinkRawPdfCommand" | "readPendingUploadPrefix" | "putPendingHtml" | "publishSaveLinkRawHtmlCommand" | "claimDailySaves" | "hasNoOcrPagesLeft" | "validateNewSaveUrl" | "findArticlesByUser" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "refreshArticleIfStale" | "fileArticleIntoReadlist" | "refreshArticleIfStaleStored" | "findSavedUrls" | "allocateSavedAtSequence" | "recordEngagementActivity" | "allocateSavedAt" | "validateSaveableUrl" | "statPendingUpload" | "resolveSaveIdentity" | "createUploadSlot" | "updateArticleStatus" | "markCrawlPending" | "markSummaryPending" | "pinContentSource" | "publishUpdateFetchTimestamp" | "publishLinkSaved" | "publishLinkQueued" | "publishQueueEntryCreated" | "publishComputeRelatedPasses" | "publishComputeRelatedPastReads" | "readRelatedPassRequestState" | "markRelatedPassesRequested"
+		"saveArticleKeepingPosition" | "saveArticleWithoutActivity" | "saveArticleKeepingPositionWithoutActivity" | "recordNativeAppSavedArticle" | "secureCookies" | "recordAnalyticsEvent" | "now" | "salt" | "publishSubmitLink" | "putPendingPdf" | "publishSaveLinkRawPdfCommand" | "readPendingUploadPrefix" | "putPendingHtml" | "publishSaveLinkRawHtmlCommand" | "claimDailySaves" | "hasNoOcrPagesLeft" | "validateNewSaveUrl" | "findArticlesByUser" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "refreshArticleIfStale" | "fileArticleIntoReadlist" | "refreshArticleIfStaleStored" | "findSavedUrls" | "allocateSavedAtSequence" | "recordEngagementActivity" | "allocateSavedAt" | "validateSaveableUrl" | "statPendingUpload" | "resolveSaveIdentity" | "createUploadSlot" | "updateArticleStatus" | "markCrawlPending" | "markSummaryPending" | "pinContentSource" | "publishUpdateFetchTimestamp" | "publishLinkSaved" | "publishLinkQueued" | "publishQueueEntryCreated" | "publishComputeRelatedPasses" | "publishComputeRelatedPastReads" | "readRelatedPassRequestState" | "markRelatedPassesRequested"
 	>,
 	shared: ReadlistShared,
 ): Router {
@@ -153,6 +153,10 @@ export function initReadlistSaveRoutes(
 	const saveArticleFromUrlWithoutActivity = initSaveArticleFromUrl({
 		...deps,
 		saveArticle: deps.saveArticleWithoutActivity,
+	});
+	const attachArticleContentWithoutActivity = initSaveArticleFromUrl({
+		...deps,
+		saveArticle: deps.saveArticleKeepingPositionWithoutActivity,
 	});
 
 	/** Records that the user saved their first article. From a native app (client
@@ -452,8 +456,8 @@ export function initReadlistSaveRoutes(
 		}
 
 		type PageJob =
-			| { kind: "content"; index: number; url: SaveableUrl; title?: string; mediaType: string; bytes: Buffer }
-			| { kind: "url-only"; index: number; url: SaveableUrl; title?: string };
+			| { kind: "content"; index: number; url: SaveableUrl; title?: string; keepPosition: boolean; mediaType: string; bytes: Buffer }
+			| { kind: "url-only"; index: number; url: SaveableUrl; title?: string; keepPosition: boolean };
 		type PageOutcome = { index: number; outcome: Exclude<BulkSaveOutcome, "skipped">; code?: "queued" };
 		type SkipCode = SaveableUrlErrorCode | typeof SAVE_REFUSAL_CODES.dailySaveLimit | typeof OCR_PAGE_QUOTA_CODE;
 		const manifestJobs: PageJob[] = [];
@@ -468,6 +472,7 @@ export function initReadlistSaveRoutes(
 				return;
 			}
 			const url = validation.url;
+			const keepPosition = entry.keepPosition === true;
 			const mediaType = entry.mediaType;
 			/** Only an entry that declares a mediaType carries a content part; a
 			 * declared-but-missing part (unscriptable/discarded tab) and an entry
@@ -476,11 +481,22 @@ export function initReadlistSaveRoutes(
 				? parsed.parts.find((p) => p.name === `content-${index}` && p.isFile)
 				: undefined;
 			if (mediaType && contentPart) {
-				manifestJobs.push({ kind: "content", index, url, title: entry.title, mediaType, bytes: contentPart.content });
+				manifestJobs.push({ kind: "content", index, url, title: entry.title, keepPosition, mediaType, bytes: contentPart.content });
 			} else {
-				manifestJobs.push({ kind: "url-only", index, url, title: entry.title });
+				manifestJobs.push({ kind: "url-only", index, url, title: entry.title, keepPosition });
 			}
 		});
+
+		const findHeldKeepPositionJobs = async (keepPositionJobs: PageJob[]): Promise<Set<PageJob>> => {
+			if (keepPositionJobs.length === 0) return new Set();
+			const identities = await Promise.all(keepPositionJobs.map((job) => deps.resolveSaveIdentity(job.url)));
+			const identityUrls = identities.map((identity) => (identity.status === "unresolved" ? undefined : identity.url));
+			const held = new Set(await deps.findSavedUrls({ userId, urls: identityUrls.filter((url) => url !== undefined) }));
+			return new Set(keepPositionJobs.filter((_job, index) => {
+				const identityUrl = identityUrls[index];
+				return identityUrl !== undefined && held.has(identityUrl);
+			}));
+		};
 
 		const isPdfJob = (job: PageJob): boolean => job.kind === "content" && isPdfMediaType(job.mediaType);
 		const outOfOcrPages = manifestJobs.some(isPdfJob) && (await deps.hasNoOcrPagesLeft({ userId }));
@@ -490,15 +506,18 @@ export function initReadlistSaveRoutes(
 			skipped.push({ url: manifest.data[job.index].url, code: OCR_PAGE_QUOTA_CODE, message: OCR_PAGE_QUOTA_MESSAGE });
 			entryOutcomes[job.index] = { outcome: "skipped", code: OCR_PAGE_QUOTA_CODE };
 		}
-		const allowance = await deps.claimDailySaves({ userId, urls: ocrAdmittedJobs.map((job) => job.url) });
-		if (ocrAdmittedJobs.length > 0 && allowance.granted.length === 0) {
+		const heldKeepPositionJobs = await findHeldKeepPositionJobs(ocrAdmittedJobs.filter((job) => job.keepPosition));
+		const claimedJobs = ocrAdmittedJobs.filter((job) => !heldKeepPositionJobs.has(job));
+		const allowance = await deps.claimDailySaves({ userId, urls: claimedJobs.map((job) => job.url) });
+		if (claimedJobs.length > 0 && allowance.granted.length === 0 && heldKeepPositionJobs.size === 0) {
 			sendDailySaveLimit(res, allowance);
 			return;
 		}
 		const refusedUrls = new Set<string>(allowance.refused);
-		const jobs = ocrAdmittedJobs.filter((job) => !refusedUrls.has(job.url));
+		const isRefused = (job: PageJob): boolean => !heldKeepPositionJobs.has(job) && refusedUrls.has(job.url);
+		const jobs = ocrAdmittedJobs.filter((job) => !isRefused(job));
 		for (const job of ocrAdmittedJobs) {
-			if (!refusedUrls.has(job.url)) continue;
+			if (!isRefused(job)) continue;
 			skipped.push({ url: manifest.data[job.index].url, code: SAVE_REFUSAL_CODES.dailySaveLimit, message: DAILY_SAVE_LIMIT_MESSAGE });
 			entryOutcomes[job.index] = { outcome: "skipped", code: SAVE_REFUSAL_CODES.dailySaveLimit };
 		}
@@ -547,7 +566,8 @@ export function initReadlistSaveRoutes(
 					const media = mediaFor({ mediaType: job.mediaType, url: freshness.identity.url });
 					if (media) staged = await media.stageInlineBytes({ url: freshness.identity.url, bytes: job.bytes, title: job.title, userId, saveAttemptId: page.saveAttemptId, sourceUrl: job.url, sourceOriginalUrl: freshness.identity.originalUrl, captureTrigger: "manual" });
 				}
-				const { createdUserArticle } = await saveArticleFromUrlWithoutActivity({
+				const save = job.keepPosition ? attachArticleContentWithoutActivity : saveArticleFromUrlWithoutActivity;
+				const { createdUserArticle } = await save({
 					userId,
 					url: job.url,
 					freshness,

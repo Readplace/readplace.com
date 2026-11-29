@@ -1,6 +1,8 @@
 import type { Logger } from "@packages/logger";
+import type { Timers } from "./reader-rescue/hidden-tab";
 
 const MAX_BYTES = 512 * 1024 * 1024;
+const RESPONSE_START_TIMEOUT_MS = 10_000;
 const FETCH_TIMEOUT_MS = 300_000;
 
 export type CapturedContent = { bytes: ArrayBuffer; mediaType: string };
@@ -19,18 +21,26 @@ export type CapturedContent = { bytes: ArrayBuffer; mediaType: string };
 export async function captureActiveTabBytes(deps: {
 	tabUrl: string;
 	fetchFn: typeof fetch;
+	timers: Timers;
 	logger: Logger;
 }): Promise<CapturedContent | undefined> {
-	const { tabUrl, fetchFn, logger } = deps;
+	const { tabUrl, fetchFn, timers, logger } = deps;
 	try {
 		if (!tabUrl.startsWith("http://") && !tabUrl.startsWith("https://")) {
 			logger.debug("Capture skipped: not an http(s) tab");
 			return undefined;
 		}
+		const controller = new AbortController();
+		let responded = false;
+		void timers.after(RESPONSE_START_TIMEOUT_MS).then(() => {
+			if (!responded) controller.abort();
+		});
+		void timers.after(FETCH_TIMEOUT_MS).then(() => controller.abort());
 		const response = await fetchFn(tabUrl, {
 			credentials: "include",
-			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+			signal: controller.signal,
 		});
+		responded = true;
 		if (!response.ok) {
 			logger.warn(`Capture failed: origin answered ${response.status}`);
 			return undefined;

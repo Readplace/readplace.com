@@ -301,6 +301,7 @@ async function initCore() {
 		queue: bulkSaveQueue,
 		whenLoggedIn: auth.whenLoggedIn,
 		capture: (tab) => captureTabContent(tab).catch(() => undefined),
+		timers,
 		notify: showBulkSaveNotification,
 		keepAlive: withServiceWorkerKeepalive,
 		logger,
@@ -422,7 +423,7 @@ async function captureTabHtml(
 async function captureTabContent(tab: { url: string; tabId?: number }): Promise<{ bytes: ArrayBuffer; mediaType: string } | undefined> {
 	const rawHtml = await captureTabHtml(tab.tabId, tab.url);
 	if (rawHtml) return { bytes: new TextEncoder().encode(rawHtml).buffer, mediaType: "text/html" };
-	return captureActiveTabBytes({ tabUrl: tab.url, fetchFn: fetch, logger });
+	return captureActiveTabBytes({ tabUrl: tab.url, fetchFn: fetch, timers, logger });
 }
 
 function hasStringType(value: unknown): value is { type: string } {

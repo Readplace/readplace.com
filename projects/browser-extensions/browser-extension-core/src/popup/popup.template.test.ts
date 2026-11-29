@@ -88,7 +88,7 @@ describe("save all tabs progress", () => {
 			[
 				'      <p id="save-all-count" class="saved-view__subtitle save-all-view__count save-all-view__pending" data-test-save-all-progress-count>',
 				'        <span class="save-all-view__count-line"><span class="saving-view__pulse" aria-hidden="true"></span><span id="save-all-count-text"></span></span>',
-				'        <span class="save-all-view__count-line save-all-view__count-twin" aria-hidden="true"><span class="saving-view__pulse"></span>Sent 999 of 999 &middot; Sending 999</span>',
+				'        <span class="save-all-view__count-line save-all-view__count-twin" aria-hidden="true"><span class="saving-view__pulse"></span>{{countTwin}}</span>',
 				"      </p>",
 			].join("\n"),
 		);

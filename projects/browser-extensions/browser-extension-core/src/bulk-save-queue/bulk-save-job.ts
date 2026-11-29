@@ -10,6 +10,7 @@ const BulkSaveJobSchema = z.object({
 	url: z.string(),
 	title: z.string().optional(),
 	mediaType: z.string().optional(),
+	keepPosition: z.literal(true).optional(),
 	attempts: z.number().int().nonnegative(),
 	nextAttemptAt: z.number().int(),
 	createdAt: z.number().int(),
