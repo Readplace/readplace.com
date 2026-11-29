@@ -53,6 +53,7 @@ import type { ArticleHistoryRemoval } from "../../shared/article-body/article-hi
 import type { ArticleVersion, CapturePollUrls } from "../../shared/article-reader/article-reader.types";
 import { CRAWL_ESTIMATE_SCRIPT } from "../../shared/crawl-estimate/crawl-estimate.component";
 import { CAPTURE_FAILED_RELAY_SCRIPT } from "../../shared/article-body/reader-slot/reader-slot.component";
+import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
 import { SUMMARY_TOGGLE_SCRIPT } from "../../shared/article-body/summary-slot/summary-slot.component";
 import {
 	TABLE_OF_CONTENTS_SCRIPT,
@@ -349,6 +350,7 @@ export function ReaderPage(
 			share: readerHighlightShareFor({ article, appOrigin: options.appOrigin, state: shareState }),
 		},
 		readerSection: options.readerSection,
+		presentation: readerPresentationFor(article.url),
 		now: options.now,
 		title: article.metadata.title,
 		siteName: article.metadata.siteName,

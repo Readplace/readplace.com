@@ -1,4 +1,10 @@
-import { ARTICLE_HIGHLIGHT_ID_PREFIX, chapterSectionId, isChapterSectionId, sanitizeArticleHtml } from "./sanitize-article-html";
+import {
+	ARTICLE_HIGHLIGHT_ID_PREFIX,
+	chapterSectionId,
+	isChapterSectionId,
+	sanitizeArticleHtml,
+	sanitizeNewsletterReaderHtml,
+} from "./sanitize-article-html";
 
 describe("sanitizeArticleHtml", () => {
 	it("keeps the prose, headings, lists and figures an article body is made of", () => {
@@ -417,5 +423,64 @@ describe("sanitizeArticleHtml on a measured image", () => {
 
 	it("keeps an image with no source", () => {
 		expect(sanitizeArticleHtml('<img alt="x">')).toBe('<img alt="x" />');
+	});
+});
+
+describe("sanitizeArticleHtml on newsletter presentation attributes", () => {
+	it("drops a declared size, its box and a minted link label, which only the newsletter reader may carry", () => {
+		expect(
+			sanitizeArticleHtml(
+				'<a href="https://x.test/" title="in" aria-label="in" data-reader-image-link=""><img src="https://cdn.x/a.png" data-reader-declared-size="22x22" style="--reader-declared-width:22px"></a>',
+			),
+		).toBe('<a href="https://x.test/" title="in"><img src="https://cdn.x/a.png" /></a>');
+	});
+});
+
+describe("sanitizeNewsletterReaderHtml", () => {
+	it.each([
+		[
+			'<img src="https://cdn.x/a.png" width="22" height="22" data-reader-declared-size="22x22" style="width:900px">',
+			'<img src="https://cdn.x/a.png" width="22" height="22" data-reader-declared-size="22x22" style="--reader-declared-width:22px;--reader-declared-ratio:22 / 22" />',
+		],
+		[
+			'<img src="https://cdn.x/a.png" data-reader-declared-size="600x">',
+			'<img src="https://cdn.x/a.png" data-reader-declared-size="600x" style="--reader-declared-width:600px" />',
+		],
+		[
+			'<img src="https://cdn.x/a.png" data-reader-declared-size="x40">',
+			'<img src="https://cdn.x/a.png" data-reader-declared-size="x40" style="--reader-declared-height:40px" />',
+		],
+		[
+			'<img src="https://cdn.x/a.png" data-reader-declared-size="1x9999" style="--reader-declared-width:1px">',
+			'<img src="https://cdn.x/a.png" />',
+		],
+		[
+			'<img src="https://cdn.x/a.png" data-reader-image-size="1456x1005">',
+			'<img src="https://cdn.x/a.png" data-reader-image-size="1456x1005" style="--reader-image-width:1456px;--reader-image-ratio:1456 / 1005" />',
+		],
+	])("writes the declared box only from a valid size: %s", (input, expected) => {
+		expect(sanitizeNewsletterReaderHtml(input)).toBe(expected);
+	});
+
+	it("keeps a minted label only where the link marker carries the title's own value", () => {
+		expect(
+			sanitizeNewsletterReaderHtml(
+				'<a href="https://x.test/" title="LinkedIn" aria-label="LinkedIn" data-reader-image-link="">x</a>',
+			),
+		).toBe('<a href="https://x.test/" title="LinkedIn" aria-label="LinkedIn" data-reader-image-link>x</a>');
+	});
+
+	it.each([
+		['<a href="https://x.test/" aria-label="Pay here" data-reader-image-link="">x</a>', '<a href="https://x.test/">x</a>'],
+		['<a href="https://x.test/" title="in" aria-label="Pay here" data-reader-image-link="">x</a>', '<a href="https://x.test/" title="in">x</a>'],
+		['<a href="https://x.test/" title="in" aria-label="in">x</a>', '<a href="https://x.test/" title="in">x</a>'],
+		['<a href="https://x.test/" title="in" data-reader-image-link="">x</a>', '<a href="https://x.test/" title="in">x</a>'],
+		['<a title="in" aria-label="in" data-reader-image-link="">x</a>', "<span>x</span>"],
+	])("drops a label the reader did not mint: %s", (input, expected) => {
+		expect(sanitizeNewsletterReaderHtml(input)).toBe(expected);
+	});
+
+	it("still neutralises an entity-encoded script href", () => {
+		expect(sanitizeNewsletterReaderHtml('<a href="&#106;avascript:alert(1)">x</a>')).toBe("<span>x</span>");
 	});
 });

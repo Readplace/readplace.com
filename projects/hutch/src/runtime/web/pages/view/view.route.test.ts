@@ -3386,3 +3386,123 @@ describe("GET /view for a reader in China mainland", () => {
 		expect([slot.getAttribute("data-summary-status"), slot.hasAttribute("hx-get")]).toEqual(["skipped", false]);
 	});
 });
+
+describe("GET /view for a visitor the EPUB landing page sent", () => {
+	const FORM_QUERY = "utm_source=lp-article-to-epub-hero&utm_medium=internal&utm_content=try-epub";
+
+	it("keeps lead=epub through the paste redirect and drops the form's attribution", async () => {
+		const harness = buildReaderHarness();
+
+		const response = await request(harness.server).get(`/view?url=${ENCODED}&lead=epub&${FORM_QUERY}`);
+
+		expect([response.status, response.headers.location]).toEqual([302, `/view/${CANONICAL_PATH}?lead=epub`]);
+	});
+
+	it("redirects to the bare path when the form did not lead with EPUB", async () => {
+		const harness = buildReaderHarness();
+
+		const response = await request(harness.server).get(`/view?url=${ENCODED}&${FORM_QUERY}`);
+
+		expect([response.status, response.headers.location]).toEqual([302, `/view/${CANONICAL_PATH}`]);
+	});
+
+	it("puts a labelled primary Download EPUB at the top of a ready article", async () => {
+		const harness = buildReaderHarness();
+
+		const response = await request(harness.server).get(`/view/${CANONICAL_PATH}?lead=epub`);
+
+		const download = new JSDOM(response.text).window.document.querySelector('#reader-downloads-slot [data-test-download="epub"]');
+		assert(download, "a ready article must offer the EPUB download in the toolbar");
+		const label = download.querySelector("span");
+		assert(label, "the download must carry its words");
+		expect([
+			["btn--primary", "btn--neutral", "btn--icon"].filter((name) => download.classList.contains(name)),
+			label.textContent,
+			label.classList.contains("sr-only"),
+		]).toEqual([["btn--primary"], "Download EPUB", false]);
+	});
+
+	it("keeps the toolbar download an unlabelled icon for a visitor who came another way", async () => {
+		const harness = buildReaderHarness();
+
+		const response = await request(harness.server).get(`/view/${CANONICAL_PATH}`);
+
+		const download = new JSDOM(response.text).window.document.querySelector('#reader-downloads-slot [data-test-download="epub"]');
+		assert(download, "a ready article must offer the EPUB download in the toolbar");
+		expect([
+			["btn--primary", "btn--neutral", "btn--icon"].filter((name) => download.classList.contains(name)),
+			download.querySelector("span")?.classList.contains("sr-only"),
+		]).toEqual([["btn--neutral", "btn--icon"], true]);
+	});
+
+	it("makes the sticky Save secondary to the download", async () => {
+		const harness = buildReaderHarness();
+
+		const response = await request(harness.server).get(`/view/${CANONICAL_PATH}?lead=epub`);
+
+		const doc = new JSDOM(response.text).window.document;
+		expect(
+			Array.from(doc.querySelectorAll("[data-test-view-cta-action]"), (action) => [
+				action.id,
+				["btn--neutral", "btn--primary"].filter((name) => action.classList.contains(name)),
+			]),
+		).toEqual([
+			["view-cta-paste-another-link", ["btn--neutral"]],
+			["view-cta-save", ["btn--neutral"]],
+		]);
+	});
+
+	it("keeps the sticky Save primary when the crawl failed and there is nothing to download", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp({
+			...fixture,
+			articleCrawl: { ...fixture.articleCrawl, findArticleCrawlStatus: async () => ({ status: "failed", outcomeRevision: 1, reason: "blocked" }) },
+		});
+		await fixture.articleStore.saveArticleGlobally({
+			url: ARTICLE_URL,
+			metadata: { title: "Seeded", siteName: "example.com", excerpt: "", wordCount: 500 },
+			estimatedReadTime: calculateReadTime(500),
+			savedAt: new Date("2026-05-03T13:00:00.000Z"),
+		});
+
+		const response = await request(harness.server).get(`/view/${CANONICAL_PATH}?lead=epub`);
+
+		const save = new JSDOM(response.text).window.document.querySelector("#view-cta-save");
+		assert(save, "the sticky Save must render");
+		expect(["btn--neutral", "btn--primary"].filter((name) => save.classList.contains(name))).toEqual(["btn--primary"]);
+	});
+
+	it.each([
+		{ query: "?lead=epub", expected: [["download-epub", "btn--primary"], ["save", "btn--secondary"]] },
+		{ query: "", expected: [["save", "btn--primary"], ["download-epub", "btn--secondary"]] },
+	])("orders the Keep this one block's actions for '$query'", async ({ query, expected }) => {
+		const harness = buildReaderHarness();
+
+		const response = await request(harness.server).get(`/view/${CANONICAL_PATH}${query}`);
+
+		const section = new JSDOM(response.text).window.document.querySelector("[data-test-view-end-cta]");
+		assert(section, "the Keep this one block must render for a logged-out reader with a body");
+		expect(
+			Array.from(section.querySelectorAll("[data-test-view-end-cta-action]"), (action) => [
+				action.getAttribute("data-test-view-end-cta-action"),
+				["btn--primary", "btn--secondary"].find((name) => action.classList.contains(name)),
+			]),
+		).toEqual(expected);
+	});
+
+	it("orders the guide-opening EPUB control first as primary on a platform with no EPUB reader", async () => {
+		const harness = buildReaderHarness();
+
+		const response = await request(harness.server).get(`/view/${CANONICAL_PATH}?lead=epub`).set(BROWSER_REQUEST_HEADERS);
+
+		const section = new JSDOM(response.text).window.document.querySelector("[data-test-view-end-cta]");
+		assert(section, "the Keep this one block must render for a logged-out reader with a body");
+		const first = section.querySelector("[data-test-view-end-cta-action]");
+		assert(first, "the block must carry its actions");
+		expect([first.tagName, first.getAttribute("data-test-view-end-cta-action"), first.classList.contains("btn--primary")]).toEqual([
+			"BUTTON",
+			"download-epub",
+			true,
+		]);
+	});
+});

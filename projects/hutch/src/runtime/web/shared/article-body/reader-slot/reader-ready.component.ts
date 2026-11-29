@@ -18,6 +18,7 @@ import {
 } from "../highlights-rail/highlights-rail.component";
 import type { ReaderHighlightState, ReaderHighlights } from "./mark-highlights";
 import { prepareReaderContent } from "./reader-content";
+import type { ReaderPresentation } from "./reader-presentation";
 import type { ArticleBody, HighlightId } from "@packages/domain/article";
 import type { ReaderSectionInput, SectionPage } from "./section-pages";
 
@@ -39,6 +40,7 @@ export interface ReaderReadyInput {
 	appOrigin: string;
 	url: string;
 	readerSection: ReaderSectionInput;
+	presentation: ReaderPresentation;
 	highlights?: ScopedReaderHighlights;
 }
 
@@ -88,6 +90,7 @@ export function renderReaderReady(input: ReaderReadyInput): RenderedReaderReady 
 		appOrigin: input.appOrigin,
 		url: input.url,
 		section: input.readerSection,
+		presentation: input.presentation,
 		highlights: input.highlights,
 	});
 	const rows = highlightsRailRowsFromStates(page.states);
@@ -96,6 +99,7 @@ export function renderReaderReady(input: ReaderReadyInput): RenderedReaderReady 
 	return {
 		html: render(TEMPLATE, {
 			content: page.html,
+			emailIssue: input.presentation === "email-issue",
 			pagerHtml: pagerHtmlFor(page),
 			previewsHtml: renderHighlightPreviews(rows),
 			panelsHtml:

@@ -381,6 +381,39 @@ describe("landing pages", () => {
 		expect(form.getAttribute("action")).toBe("/view");
 	});
 
+	it("names EPUB in the /article-to-epub heading and on its convert button", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const buttons = Array.from(doc.querySelectorAll('[data-test-cta="try-epub"]')).map((button) => button.textContent);
+		expect([doc.querySelector("h1")?.textContent, buttons]).toEqual([
+			"Turn any web page into an EPUB.",
+			["Convert to EPUB", "Convert to EPUB"],
+		]);
+	});
+
+	it("asks /article-to-epub for an article address rather than a PDF one", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const fields = Array.from(doc.querySelectorAll("[data-test-lp-input]")).map((input) => {
+			const label = doc.querySelector(`label[for="${input.getAttribute("id")}"]`);
+			assert(label, "an article paste field must have a label");
+			return [input.getAttribute("name"), input.getAttribute("placeholder"), label.textContent];
+		});
+		expect(fields).toEqual([
+			["url", "https://example.com/article", "Link to an article or PDF"],
+			["url", "https://example.com/article", "Link to an article or PDF"],
+		]);
+	});
+
+	it("marks both /article-to-epub forms as leading with the EPUB download", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const leads = Array.from(doc.querySelectorAll("form.lp-action--field")).map(
+			(form) => form.querySelector('input[type="hidden"][name="lead"]')?.getAttribute("value"),
+		);
+		expect(leads).toEqual(["epub", "epub"]);
+	});
+
 	it("numbers the how-it-works steps from one", async () => {
 		const { doc } = await loadPage("pocket-alternative");
 

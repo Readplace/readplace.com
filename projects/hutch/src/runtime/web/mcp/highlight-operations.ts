@@ -14,6 +14,7 @@ import {
 	prepareReaderContent,
 	WHOLE_DOCUMENT_SECTION,
 } from "../shared/article-body/reader-slot/reader-content";
+import { readerPresentationFor } from "../shared/article-body/reader-slot/reader-presentation";
 import type { ResolveOwnedArticle } from "./article-lookup";
 import type { McpHighlight, McpServerDeps } from "./mcp-ports.types";
 
@@ -65,6 +66,7 @@ export function initMcpHighlightOperations(deps: {
 				content: stored.body,
 				appOrigin: deps.appOrigin,
 				url: article.url,
+				presentation: readerPresentationFor(article.url),
 				section: WHOLE_DOCUMENT_SECTION,
 				highlights: { rows, canonicalContentHash: snapshot?.canonicalContentHash },
 			});

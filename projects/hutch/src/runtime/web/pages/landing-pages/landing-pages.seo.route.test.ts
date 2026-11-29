@@ -111,6 +111,14 @@ describe("landing page SEO", () => {
 		expect(jsonLdFaq).toEqual(onPageFaq);
 	});
 
+	it("keeps the /article-to-epub title whole and its description short enough not to be cut in results", async () => {
+		const doc = await loadPage("article-to-epub");
+
+		const description = doc.querySelector('meta[name="description"]')?.getAttribute("content");
+		assert(description, "article-to-epub must carry a meta description");
+		expect([doc.title.length, description.length <= 160]).toEqual([65, true]);
+	});
+
 	it("gives each landing page a distinct title and description", async () => {
 		const titles: string[] = [];
 		const descriptions: string[] = [];

@@ -53,6 +53,7 @@ function servedText(html: string, url = URL_A): string {
 	const stored = storedArticleBody({ url, html, viewer: viewerFor(userId), ownerUserId: undefined });
 	assert(stored.kind === "article");
 	return prepareReaderContent({
+		presentation: "article",
 		content: stored.body,
 		appOrigin: TEST_APP_ORIGIN,
 		url,

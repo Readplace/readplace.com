@@ -17,6 +17,7 @@ import { MarkdownPage, sendComponent, wantsMarkdown } from "@packages/web-shell"
 import type { ResolveOwnedArticle } from "../../mcp/article-lookup";
 import type { ReaderHighlightState } from "../../shared/article-body/reader-slot/mark-highlights";
 import { prepareReaderContent, WHOLE_DOCUMENT_SECTION } from "../../shared/article-body/reader-slot/reader-content";
+import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
 import { articleMarkdown } from "../../shared/article-markdown/article-markdown";
 import { highlightsMarkdown } from "../../shared/article-markdown/highlights-markdown";
 import { isPrefetchRequest } from "../../shared/prefetch-request";
@@ -62,6 +63,7 @@ function markdownHighlightStates(input: {
 		content,
 		appOrigin: input.appOrigin,
 		url: input.url,
+		presentation: readerPresentationFor(input.url),
 		section: WHOLE_DOCUMENT_SECTION,
 		highlights: { rows: input.rows, canonicalContentHash: input.snapshot?.canonicalContentHash },
 	}).states;

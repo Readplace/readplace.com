@@ -181,8 +181,38 @@
   aspect-ratio: auto var(--reader-image-ratio);
 }
 
+.article-body__content--email-issue img[data-reader-declared-size] {
+  width: var(--reader-declared-width, auto);
+  max-height: var(--reader-declared-height, none);
+  aspect-ratio: var(--reader-declared-ratio, auto);
+  overflow: hidden;
+}
+
 .article-body__content a {
   color: var(--primary-text);
+}
+
+.article-body__content--email-issue a[data-reader-image-link] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.75rem 0.25rem 0.375rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--primary-fill);
+  color: var(--primary-foreground);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.article-body__content--email-issue a[data-reader-image-link] img {
+  margin: 0;
+  border-radius: 0;
+}
+
+.article-body__content--email-issue a[data-reader-image-link]::after {
+  content: attr(title) / "";
 }
 
 .article-body__content blockquote {

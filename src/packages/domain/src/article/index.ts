@@ -125,8 +125,15 @@ export {
 	READER_HEADER_ROW_ATTRIBUTE,
 	READER_TABLE_FITS_ATTRIBUTE,
 	READER_TABLE_FLOW_ATTRIBUTE,
+	NEWSLETTER_IMAGE_LINK_ATTRIBUTE,
 	sanitizeArticleHtml,
+	sanitizeNewsletterReaderHtml,
 } from "./sanitize-article-html";
+export {
+	NEWSLETTER_IMAGE_SIZE_ATTRIBUTE,
+	declaredNewsletterImageSize,
+	isCompactNewsletterImage,
+} from "./newsletter-image-size";
 export {
 	READER_IMAGE_SIZE_ATTRIBUTE,
 	formatReaderImageSize,

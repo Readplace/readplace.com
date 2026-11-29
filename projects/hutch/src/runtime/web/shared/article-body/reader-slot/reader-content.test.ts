@@ -12,6 +12,7 @@ import { articleBody } from "@packages/test-fixtures";
 import { JSDOM } from "jsdom";
 import { parseHTML } from "linkedom";
 import { prepareReaderContent } from "./reader-content";
+import { readerPresentationFor } from "./reader-presentation";
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "./section-pages";
 
 const TEST_READER_SECTION = {
@@ -41,6 +42,7 @@ function prepare(input: {
 	highlights?: readonly Highlight[];
 }) {
 	return prepareReaderContent({
+		presentation: "article",
 		content: articleBody(input.content),
 		appOrigin: APP_ORIGIN,
 		url: TEST_READER_URL,
@@ -240,6 +242,7 @@ describe("prepareReaderContent text", () => {
 		);
 		const pages = [1, 2, 3].map((requested) =>
 			prepareReaderContent({
+				presentation: "article",
 				content,
 				appOrigin: APP_ORIGIN,
 				url: TEST_READER_URL,
@@ -281,6 +284,7 @@ describe("prepareReaderContent at the reader body limit", () => {
 
 		const startedAt = performance.now();
 		const prepared = prepareReaderContent({
+			presentation: "article",
 			content,
 			appOrigin: APP_ORIGIN,
 			url: mintPrivateItemUrl(UploadIdSchema.parse("0123456789abcdef0123456789abcdef")),
@@ -309,6 +313,7 @@ function prepareAt(input: { url: string; content: string }) {
 		appOrigin: APP_ORIGIN,
 		url: input.url,
 		section: TEST_READER_SECTION,
+		presentation: readerPresentationFor(input.url),
 	});
 }
 

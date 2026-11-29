@@ -35,8 +35,8 @@ The schema is a zod object in the post loader — the module that scans the post
 
 | Field | Required | Notes |
 |---|---|---|
-| `title` | yes | Rendered as the post `<h1>`. Posts carry no H1 of their own — see [Post Body Format](#post-body-format). |
-| `description` | yes | The field is `description`. There is no `summary` field. |
+| `title` | yes | At most 60 characters. Rendered as the post `<h1>`, and as the `<title>` with " \| Readplace" appended when the whole still fits in 60 (the title alone otherwise). Posts carry no H1 of their own — see [Post Body Format](#post-body-format). |
+| `description` | yes | At most 155 characters, the words a reader searches for first. Also the blog index card text. The field is `description`. There is no `summary` field. |
 | `tldr` | yes | One markdown paragraph (inline code and links are fine). Rendered by the shared disclosure before the body; `excerpt` is its collapsed preview line. |
 | `excerpt` | yes | One line, at most 100 characters (the reader's excerpt budget, enforced at load). The collapsed TL;DR preview, followed on the page by "view more …". A hook sentence written for the post, not a cut-down `description`. |
 | `slug` | yes | Must equal the filename — see [Slug-Filename Invariant](#slug-filename-invariant). |

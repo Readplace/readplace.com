@@ -1,5 +1,5 @@
 ---
-title: "Pocket Shut Down in 2025. Here's How to Recover and Move Your Reading List."
+title: "Pocket Shut Down in 2025: How to Recover Your Reading List"
 description: "Pocket closed on July 8, 2025. If you missed the export, your articles are often still recoverable. Here's how to find them and move to Readplace."
 excerpt: "Pocket went offline on July 8, 2025, and old emails and browser history can still hold the links."
 tldr: "Pocket shut down July 8, 2025. If you missed the export window, check your email for Pocket confirmation messages, browser history for getpocket.com URLs, the Wayback Machine, and linked services like IFTTT. If you have the export file, open the Import Links page and use the \"Upload a file\" tab. Pick the file, untick anything you don't want, then click Import. An account is needed only for that last click. Files over 4.5 MB or above 2,000 links have to be split into smaller files first."

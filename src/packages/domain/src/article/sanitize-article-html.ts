@@ -1,5 +1,6 @@
 import sanitizeHtml from "sanitize-html";
 import { HighlightIdSchema } from "./highlight/highlight";
+import { NEWSLETTER_IMAGE_SIZE_ATTRIBUTE, newsletterImageBox } from "./newsletter-image-size";
 import { READER_IMAGE_SIZE_ATTRIBUTE, readerImageBox } from "./reader-image-size";
 
 const ALLOWED_TAGS = [
@@ -114,6 +115,26 @@ const keepOnlyMeasuredImageBox: sanitizeHtml.Transformer = (tagName, attribs) =>
 	};
 };
 
+export const NEWSLETTER_IMAGE_LINK_ATTRIBUTE = "data-reader-image-link";
+
+const keepLinkOrSpan: sanitizeHtml.Transformer = (tagName, attribs) =>
+	"href" in attribs ? { tagName, attribs } : { tagName: "span", attribs: {} };
+
+const keepOnlyMintedImageLinkLabel: sanitizeHtml.Transformer = (tagName, attribs) => {
+	const { "aria-label": label, [NEWSLETTER_IMAGE_LINK_ATTRIBUTE]: marker, ...rest } = attribs;
+	const minted = marker === "" && label !== undefined && label === rest.title;
+	return keepLinkOrSpan(tagName, minted ? { ...rest, "aria-label": label, [NEWSLETTER_IMAGE_LINK_ATTRIBUTE]: "" } : rest);
+};
+
+const keepDeclaredNewsletterImageBox: sanitizeHtml.Transformer = (tagName, attribs) => {
+	const { [NEWSLETTER_IMAGE_SIZE_ATTRIBUTE]: declared, ...rest } = attribs;
+	const measured = keepOnlyMeasuredImageBox(tagName, rest);
+	const box = newsletterImageBox(declared);
+	return box === undefined
+		? measured
+		: { tagName, attribs: { ...measured.attribs, [NEWSLETTER_IMAGE_SIZE_ATTRIBUTE]: box.attribute, style: box.style } };
+};
+
 const MATHML_TAGS = [
 	"math", "mrow", "mi", "mn", "mo", "mtext", "mspace", "ms", "mfrac", "msqrt", "mroot",
 	"msub", "msup", "msubsup", "munder", "mover", "munderover", "mmultiscripts", "mprescripts",
@@ -125,22 +146,37 @@ const MATHML_ATTRIBUTES: sanitizeHtml.AllowedAttribute[] = [
 	{ name: "displaystyle", values: ["true", "false"] },
 ];
 
+const ARTICLE_ATTRIBUTES: Record<string, sanitizeHtml.AllowedAttribute[]> = {
+	...Object.fromEntries(MATHML_TAGS.map((tag) => [tag, MATHML_ATTRIBUTES])),
+	a: ["href", "target", "rel", "title"],
+	img: ["src", "srcset", "sizes", "alt", "title", "width", "height", "loading", READER_IMAGE_SIZE_ATTRIBUTE, "style"],
+	td: ["colspan", "rowspan", READER_CELL_LABEL_ATTRIBUTE],
+	th: ["colspan", "rowspan", READER_CELL_LABEL_ATTRIBUTE],
+	tr: [READER_HEADER_ROW_ATTRIBUTE],
+	table: [READER_TABLE_FITS_ATTRIBUTE, READER_TABLE_FLOW_ATTRIBUTE],
+	h2: ["id"],
+	h3: ["id"],
+	p: ["class"],
+	hr: ["class"],
+	mark: ["class", "id", "data-highlight-id"],
+};
+
+const MEASURED_IMAGE_STYLES: Record<string, RegExp[]> = {
+	"--reader-image-width": [/^(?:[1-9]\d{0,4}px|100vw|min\(100vw,[1-9]\d{0,4}px\))$/],
+	"--reader-image-ratio": [/^[1-9]\d{0,4} \/ [1-9]\d{0,4}$/],
+};
+
+const ARTICLE_TRANSFORMS: Record<string, sanitizeHtml.Transformer> = {
+	a: keepLinkOrSpan,
+	h2: keepOnlySectionId,
+	h3: keepOnlySectionId,
+	mark: keepOnlyHighlightIds,
+	img: keepOnlyMeasuredImageBox,
+};
+
 const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
 	allowedTags: [...ALLOWED_TAGS, ...MATHML_TAGS],
-	allowedAttributes: {
-		...Object.fromEntries(MATHML_TAGS.map((tag) => [tag, MATHML_ATTRIBUTES])),
-		a: ["href", "target", "rel", "title"],
-		img: ["src", "srcset", "sizes", "alt", "title", "width", "height", "loading", READER_IMAGE_SIZE_ATTRIBUTE, "style"],
-		td: ["colspan", "rowspan", READER_CELL_LABEL_ATTRIBUTE],
-		th: ["colspan", "rowspan", READER_CELL_LABEL_ATTRIBUTE],
-		tr: [READER_HEADER_ROW_ATTRIBUTE],
-		table: [READER_TABLE_FITS_ATTRIBUTE, READER_TABLE_FLOW_ATTRIBUTE],
-		h2: ["id"],
-		h3: ["id"],
-		p: ["class"],
-		hr: ["class"],
-		mark: ["class", "id", "data-highlight-id"],
-	},
+	allowedAttributes: ARTICLE_ATTRIBUTES,
 	allowedClasses: {
 		p: PARAGRAPH_CLASSES,
 		hr: RULE_CLASSES,
@@ -150,28 +186,40 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
 			"article-highlight--note-end",
 		],
 	},
-	allowedStyles: {
-		img: {
-			"--reader-image-width": [/^(?:[1-9]\d{0,4}px|100vw|min\(100vw,[1-9]\d{0,4}px\))$/],
-			"--reader-image-ratio": [/^[1-9]\d{0,4} \/ [1-9]\d{0,4}$/],
-		},
-	},
+	allowedStyles: { img: MEASURED_IMAGE_STYLES },
 	allowedSchemes: ["http", "https", "mailto"],
 	allowedSchemesByTag: { img: ["http", "https", "data"] },
 	disallowedTagsMode: "discard",
 	nonTextTags: ["style", "script", "iframe", "noscript", "xmp", "svg", "annotation", "annotation-xml"],
+	transformTags: ARTICLE_TRANSFORMS,
+};
+
+const SANITIZE_NEWSLETTER_READER_OPTIONS: sanitizeHtml.IOptions = {
+	...SANITIZE_OPTIONS,
+	allowedAttributes: {
+		...ARTICLE_ATTRIBUTES,
+		a: ["href", "target", "rel", "title", "aria-label", NEWSLETTER_IMAGE_LINK_ATTRIBUTE],
+		img: ["src", "srcset", "sizes", "alt", "title", "width", "height", "loading", READER_IMAGE_SIZE_ATTRIBUTE, NEWSLETTER_IMAGE_SIZE_ATTRIBUTE, "style"],
+	},
+	allowedStyles: {
+		img: {
+			...MEASURED_IMAGE_STYLES,
+			"--reader-declared-width": [/^[1-9]\d{0,3}px$/],
+			"--reader-declared-ratio": [/^[1-9]\d{0,3} \/ [1-9]\d{0,3}$/],
+			"--reader-declared-height": [/^[1-9]\d{0,2}px$/],
+		},
+	},
 	transformTags: {
-		a: (tagName, attribs) =>
-			"href" in attribs
-				? { tagName, attribs }
-				: { tagName: "span", attribs: {} },
-		h2: keepOnlySectionId,
-		h3: keepOnlySectionId,
-		mark: keepOnlyHighlightIds,
-		img: keepOnlyMeasuredImageBox,
+		...ARTICLE_TRANSFORMS,
+		a: keepOnlyMintedImageLinkLabel,
+		img: keepDeclaredNewsletterImageBox,
 	},
 };
 
 export function sanitizeArticleHtml(html: string): string {
 	return sanitizeHtml(sanitizeHtml(html, SANITIZE_OPTIONS), SANITIZE_OPTIONS);
+}
+
+export function sanitizeNewsletterReaderHtml(html: string): string {
+	return sanitizeHtml(sanitizeHtml(html, SANITIZE_NEWSLETTER_READER_OPTIONS), SANITIZE_NEWSLETTER_READER_OPTIONS);
 }

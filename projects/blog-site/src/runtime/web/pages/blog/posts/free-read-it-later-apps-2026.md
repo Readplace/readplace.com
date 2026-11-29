@@ -1,6 +1,6 @@
 ---
 title: "Free Read-It-Later Apps: 6 Options and Their Costs"
-description: "Free plans from Readplace, Instapaper and Raindrop, self-hosted Karakeep and Wallabag, and bookmarks, with the catch in each: limits, shutdown risk or a server bill."
+description: "Free read-it-later apps compared: Readplace, Instapaper and Raindrop plans, self-hosted Karakeep and Wallabag, and bookmarks, and what each one costs."
 excerpt: "Readplace, Instapaper and Raindrop run free plans. Pocket and Omnivore were free until they shut."
 tldr: "Free read-it-later options sort into 3 kinds. Instapaper and Raindrop.io run usable free tiers, but Pocket and Omnivore were free too and both shut down, so a free hosted tier carries a shutdown risk you should price in. Karakeep and Wallabag are free software you self-host, which trades money for time and a server bill. Browser bookmarks cost nothing and give you no reader view. Readplace, which I build, has a free plan too: no card, daily limits on new saves, and a paid plan that lifts them, with no ads and no data selling. For most readers I'd start there."
 slug: "free-read-it-later-apps-2026"
