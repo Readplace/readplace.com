@@ -25,7 +25,6 @@ import type {
 	CreateAppleUser,
 	CreateGoogleUser,
 	CreateSession,
-	CreateUser,
 	CreateUserWithPasswordHash,
 	DestroyOAuthGrantSessions,
 	DestroySession,
@@ -90,7 +89,6 @@ import type {
 import type {
 	PublishCancelSubscriptionCommand,
 	PublishDeleteAccountCommand,
-	PublishSubscriptionReactivated,
 } from "@packages/provider-contracts/events";
 import type {
 	CreateSubscriptionOnExistingCustomer,
@@ -305,9 +303,7 @@ import type { ChargeTranscriptQuota, RefundUnstartedCharge } from "@packages/pro
 import type {
 	ClaimMediaUpload,
 	CreateAnyMediaUploadSession,
-	CreateMediaUploadSession,
 	FindMediaUploadByCapability,
-	FindMediaUploadSession,
 	HeadMediaPendingOriginal,
 	MarkMediaUploadCommitted,
 	MarkMediaUploadInspecting,
@@ -452,7 +448,6 @@ export interface AppDependencies {
 	staticBaseUrl: string;
 	hashPassword: (password: string) => Promise<string>;
 	fetchFirefoxDownloadUrl: FetchFirefoxDownloadUrl;
-	createUser: CreateUser;
 	createUserWithPasswordHash: CreateUserWithPasswordHash;
 	createGoogleUser: CreateGoogleUser;
 	createAppleUser: CreateAppleUser;
@@ -651,11 +646,9 @@ export interface AppDependencies {
 	transcriptAllowanceSeconds: number;
 	chargeTranscriptQuota: ChargeTranscriptQuota;
 	refundUnstartedCharge: RefundUnstartedCharge;
-	createMediaUploadSession: CreateMediaUploadSession;
 	storePendingViewHighlights: StorePendingViewHighlights;
 	findPendingViewHighlights: FindPendingViewHighlights;
 	releasePendingViewHighlights: ReleasePendingViewHighlights;
-	findMediaUploadSession: FindMediaUploadSession;
 	markMediaUploadCommitted: MarkMediaUploadCommitted;
 	createAnyMediaUploadSession: CreateAnyMediaUploadSession;
 	findMediaUploadByCapability: FindMediaUploadByCapability;
@@ -684,7 +677,6 @@ export interface AppDependencies {
 	claimPendingSignup: ClaimPendingSignup;
 	storePendingSignup: StorePendingSignup;
 	publishCancelSubscriptionCommand: PublishCancelSubscriptionCommand;
-	publishSubscriptionReactivated: PublishSubscriptionReactivated;
 	subscriptionProviders: {
 		upsertActive: UpsertActiveSubscription;
 		recordFounderNote: RecordFounderNote;
@@ -1200,7 +1192,6 @@ export function createApp(dependencies: AppDependencies): Express {
 	const isAllowedExtensionOrigin = (origin: string | undefined): boolean =>
 		!origin ||
 		origin === appOrigin ||
-		origin === "https://hutch-app.com" ||
 		extensionOriginPattern.test(origin);
 
 	const extensionCors = cors({
