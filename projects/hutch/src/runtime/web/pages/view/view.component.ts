@@ -302,6 +302,7 @@ export function ViewPage(input: ViewPageInput): PageBody {
 		: undefined;
 	const { html: articleBodyHtml } = renderArticleBody({
 		readerSection: input.readerSection,
+		presentation: "article",
 		now: input.now,
 		title: input.metadata.title,
 		siteName: input.metadata.siteName,

@@ -6,6 +6,7 @@ import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import { render } from "@packages/web-shell";
 import { isReaderViewReady } from "../../article-state/is-reader-view-ready";
 import { prepareReaderContent } from "../reader-slot/reader-content";
+import { readerPresentationFor } from "../reader-slot/reader-presentation";
 import type { ArticleBody } from "@packages/domain/article";
 import { type ReaderSectionInput, type SectionPage, sectionHref } from "../reader-slot/section-pages";
 import { buildArticleOutline, type OutlineEntry } from "./article-outline";
@@ -78,6 +79,7 @@ function resolveState(input: {
 		content: input.content,
 		appOrigin: input.appOrigin,
 		url: input.url,
+		presentation: readerPresentationFor(input.url),
 		section: input.readerSection,
 	});
 	const html = page.kind === "paged" ? page.wholeHtml : page.html;

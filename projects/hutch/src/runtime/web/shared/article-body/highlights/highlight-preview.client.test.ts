@@ -60,6 +60,7 @@ function readerHtml(input: { content?: string; highlights: readonly HighlightSpe
 	const content = input.content ?? CONTENT;
 	const text = servedText(content);
 	return renderReaderReady({
+		presentation: "article",
 		readerSection: READER_SECTION,
 		url: READER_URL,
 		content: articleBody(content),

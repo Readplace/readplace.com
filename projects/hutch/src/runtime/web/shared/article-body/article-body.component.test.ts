@@ -26,6 +26,7 @@ const baseInput = {
 	factsDisclosureFor: undefined,
 	now: new Date("2026-11-05T10:00:00.000Z"),
 	readerSection: TEST_READER_SECTION,
+	presentation: "article" as const,
 };
 
 function parse(html: string) {
