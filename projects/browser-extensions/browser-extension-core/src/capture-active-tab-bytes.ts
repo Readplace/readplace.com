@@ -7,6 +7,8 @@ const FETCH_TIMEOUT_MS = 300_000;
 
 export type CapturedContent = { bytes: ArrayBuffer; mediaType: string };
 
+export type ResponseStart = "within-10s" | "within-fetch-timeout";
+
 /**
  * Best-effort byte capture from the user's browser context. Fires only
  * when the HTML content-script capture returned empty (the typical signal
@@ -21,10 +23,11 @@ export type CapturedContent = { bytes: ArrayBuffer; mediaType: string };
 export async function captureActiveTabBytes(deps: {
 	tabUrl: string;
 	fetchFn: typeof fetch;
+	responseStart: ResponseStart;
 	timers: Timers;
 	logger: Logger;
 }): Promise<CapturedContent | undefined> {
-	const { tabUrl, fetchFn, timers, logger } = deps;
+	const { tabUrl, fetchFn, responseStart, timers, logger } = deps;
 	try {
 		if (!tabUrl.startsWith("http://") && !tabUrl.startsWith("https://")) {
 			logger.debug("Capture skipped: not an http(s) tab");
@@ -32,9 +35,11 @@ export async function captureActiveTabBytes(deps: {
 		}
 		const controller = new AbortController();
 		let responded = false;
-		void timers.after(RESPONSE_START_TIMEOUT_MS).then(() => {
-			if (!responded) controller.abort();
-		});
+		if (responseStart === "within-10s") {
+			void timers.after(RESPONSE_START_TIMEOUT_MS).then(() => {
+				if (!responded) controller.abort();
+			});
+		}
 		void timers.after(FETCH_TIMEOUT_MS).then(() => controller.abort());
 		const response = await fetchFn(tabUrl, {
 			credentials: "include",
