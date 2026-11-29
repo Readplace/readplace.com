@@ -4,6 +4,7 @@ config:
     - '572337278115'
   hutch:stage: staging
   hutch:oauthRefreshEnrollmentEnabled: true
+  hutch:bulkArticlesEnabled: true
   hutch:nodeEnv: development
   hutch:platformStack: organization/platform/staging
   hutch:domains:
