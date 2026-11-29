@@ -261,6 +261,7 @@ describe("GET /view/<url>?format=<download>", () => {
 		expect(contentOutline(new Uint8Array(response.body))).toEqual([
 			["h1", "Hello World"],
 			["p", "example.com"],
+			["p", ARTICLE_URL],
 			["p", "x"],
 			["hr", ""],
 			["p", "Body copy."],
@@ -295,6 +296,7 @@ describe("GET /view/<url>?format=<download>", () => {
 		expect(contentOutline(new Uint8Array(beforeSummary.body))).toEqual([
 			["h1", "Hello World"],
 			["p", "example.com"],
+			["p", ARTICLE_URL],
 			["p", "x"],
 			["hr", ""],
 			["p", "Body copy."],
@@ -306,6 +308,7 @@ describe("GET /view/<url>?format=<download>", () => {
 		expect(contentOutline(new Uint8Array(afterSummary.body))).toEqual([
 			["h1", "Hello World"],
 			["p", "example.com"],
+			["p", ARTICLE_URL],
 			["p", "Generated blurb."],
 			["h2", "Summary (TL;DR)"],
 			["p", "First point."],

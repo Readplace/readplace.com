@@ -30,6 +30,14 @@ export interface LandingPageAction {
 	readonly enhance?: LandingPageActionEnhancement;
 }
 
+/** A section of its own below the hero, for a second way in that must not
+ * crowd the form the page's search traffic arrives for. */
+export interface LandingPageFormSection {
+	readonly heading: string;
+	readonly body: string;
+	readonly action: LandingPageAction & { readonly input: LandingPageActionInput };
+}
+
 export interface LandingPageStep {
 	readonly heading: string;
 	readonly body: string;
@@ -116,6 +124,7 @@ export interface LandingPageContent {
 	readonly primaryAction: LandingPageAction;
 	readonly secondaryActions: readonly LandingPageAction[];
 	readonly reassurance: string;
+	readonly formSection?: LandingPageFormSection;
 	readonly stepsTitle: string;
 	readonly stepsLede: string;
 	readonly steps: readonly LandingPageStep[];

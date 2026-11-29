@@ -139,7 +139,8 @@ async function subject(
 			storageProviderQueryOrder: [library.readContent],
 		}),
 		buildQueueDigestBook: initBuildQueueDigestBook({
-			buildBookEpub: initBuildBookEpub({ readArticleImage: library.readArticleImage, maxImageBytes: 1_000_000 }),
+			buildBookEpub: initBuildBookEpub({ readArticleImage: library.readArticleImage, logError: () => {} }),
+			maxImageBytes: 1_000_000,
 		}),
 		renderStarterEmail: (input) => QueueDigestEmail({ kind: "starter", ...input }),
 		previewSummary: buildDigestPreview,

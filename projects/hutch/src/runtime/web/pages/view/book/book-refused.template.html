@@ -1,0 +1,11 @@
+    <main class="view-book" data-test-view-book-refused>
+      <div class="view-book__container">
+        <h1 class="view-book__title">{{t "view.book.title"}}</h1>
+        <p class="view-book__notice" data-test-view-book-refusal="{{reason}}">{{refusal}}</p>
+        <form class="view-book__form" method="GET" action="/view/book">
+          <label class="view-book__form-label" for="view-book-links">{{t "view.book.form.label"}}</label>
+          <textarea class="form-input view-book__form-input" id="view-book-links" name="links" rows="5" placeholder="{{t "view.book.form.placeholder"}}" required data-test-view-book-links>{{links}}</textarea>
+          <button class="btn btn--primary" type="submit" data-test-view-book-action="make">{{t "view.book.form.submit"}}</button>
+        </form>
+      </div>
+    </main>

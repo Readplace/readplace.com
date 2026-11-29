@@ -4,18 +4,20 @@ import type { BuildQueueDigestBook } from "../domain/engagement/digest-email.typ
 
 export type { BuildQueueDigestBook } from "../domain/engagement/digest-email.types";
 
-export function initBuildQueueDigestBook(deps: { buildBookEpub: BuildBookEpub }): BuildQueueDigestBook {
+export function initBuildQueueDigestBook(deps: { buildBookEpub: BuildBookEpub; maxImageBytes: number }): BuildQueueDigestBook {
 	return async ({ subject, sendId, sentAt, chapters }) => {
 		const iso = sentAt.toISOString();
+		const build = await deps.buildBookEpub({
+			title: `${subject} — ${formatLocalInstant({ iso, style: "date", timeZone: "UTC" })}`,
+			identifier: `urn:readplace:queue-digest:${sendId}`,
+			modifiedAt: sentAt,
+			chapters,
+			maxImageBytes: deps.maxImageBytes,
+		});
 		return {
 			filename: `readplace-readlist-${iso.slice(0, 10)}.epub`,
 			contentType: "application/epub+zip",
-			content: await deps.buildBookEpub({
-				title: `${subject} — ${formatLocalInstant({ iso, style: "date", timeZone: "UTC" })}`,
-				identifier: `urn:readplace:queue-digest:${sendId}`,
-				modifiedAt: sentAt,
-				chapters,
-			}),
+			content: build.bytes,
 		};
 	};
 }

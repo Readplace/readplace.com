@@ -24,6 +24,25 @@
     </div>
   </section>
 
+  {{#if formSection}}
+  <section class="lp-band" data-test-section="lp-form-section">
+    <div class="lp-band__inner">
+      <h2 class="lp-section__title">{{formSection.heading}}</h2>
+      <p class="lp-section__lede">{{formSection.body}}</p>
+      <div class="lp-form-section__actions">
+        {{#with formSection.action}}
+        <form class="{{formClass}}" method="GET" action="{{action}}">
+          {{#each hiddenParams}}<input type="hidden" name="{{name}}" value="{{value}}">{{/each}}
+          <label class="sr-only" for="lp-form-field-{{key}}">{{input.label}}</label>
+          <textarea class="form-input form-input--cta-ring lp-action__input lp-action__input--multiline" id="lp-form-field-{{key}}" name="{{input.name}}" rows="5" placeholder="{{input.placeholder}}" required data-test-lp-input="{{key}}"></textarea>
+          <button class="btn {{cssClass}}" type="submit" data-test-cta="{{key}}">{{label}}</button>
+        </form>
+        {{/with}}
+      </div>
+    </div>
+  </section>
+  {{/if}}
+
   <section class="lp-band" data-test-section="lp-how-it-works">
     <div class="lp-band__inner">
       <h2 class="lp-section__title">{{stepsTitle}}</h2>

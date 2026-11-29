@@ -60,7 +60,7 @@ interface RenderedStep {
  */
 function renderAction(
 	action: LandingPageAction,
-	placement: { source: string; form: EnhancedForm },
+	placement: { source: string; form?: EnhancedForm },
 	cssClass: ActionStyle,
 ): RenderedAction {
 	const { source } = placement;
@@ -74,7 +74,10 @@ function renderAction(
 		label: action.label,
 		cssClass,
 		input: action.input,
-		enhance: action.enhance === undefined ? undefined : { statusPath: action.enhance.statusPath, form: placement.form },
+		enhance:
+			action.enhance === undefined || placement.form === undefined
+				? undefined
+				: { statusPath: action.enhance.statusPath, form: placement.form },
 		formClass: action.input ? "lp-action lp-action--field" : "lp-action",
 		action: tracked.pathname,
 		hiddenParams: Array.from(tracked.searchParams, ([name, value]) => ({ name, value })),
@@ -120,8 +123,17 @@ export function LandingPage(params: {
 			: []),
 	];
 
+	const formSection = page.formSection
+		? {
+				heading: page.formSection.heading,
+				body: page.formSection.body,
+				action: renderAction(page.formSection.action, { source: `lp-${slug}-form-section` }, "btn--primary"),
+			}
+		: undefined;
+
 	const content = render(TEMPLATE, {
 		...page,
+		formSection,
 		proof: renderProof(page.proof, staticBaseUrl),
 		heroActions,
 		steps,

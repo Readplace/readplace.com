@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { DOMParser, parseHTML } from "linkedom";
 import { strFromU8, unzipSync } from "fflate";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { type Highlight, HighlightIdSchema, ReaderArticleHashId, SaveAttemptIdSchema } from "@packages/domain/article";
+import { articleDestinationUrl, type Highlight, HighlightIdSchema, ReaderArticleHashId, SaveAttemptIdSchema } from "@packages/domain/article";
 import { describeRange } from "@packages/domain/article/highlight";
 import { UserIdSchema } from "@packages/domain/user";
 import { mediaFilename } from "@packages/finalize-article";
@@ -13,6 +13,8 @@ import { EPUB_DOWNLOAD_RAW_BYTE_LIMIT } from "./epub-image-budget";
 import { articleBody } from "@packages/test-fixtures";
 import { prepareReaderContent } from "../article-body/reader-slot/reader-content";
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "../article-body/reader-slot/section-pages";
+
+const SOURCE_URL = articleDestinationUrl({ url: "https://example.com/source", displayUrl: undefined });
 
 const ARTICLE_URL = "https://example.com/article";
 const ID = ArticleResourceUniqueId.parse(ARTICLE_URL);
@@ -69,7 +71,7 @@ describe("initBuildArticleEpub", () => {
 		const logError = jest.fn();
 		const build = initBuildArticleEpub({ readArticleImage, logError, now: NOW });
 
-		const files = unzipSync((await build({ articleUrl, title: "Article", siteName: "Example", excerpt: "", summary: undefined, contentHtml: articleBody(`<p><img src="${imageUrl}" alt="Photo"></p>`) })).bytes);
+		const files = unzipSync((await build({ articleUrl, title: "Article", siteName: "Example", sourceUrl: SOURCE_URL, excerpt: "", summary: undefined, contentHtml: articleBody(`<p><img src="${imageUrl}" alt="Photo"></p>`) })).bytes);
 
 		expect(readArticleImage).toHaveBeenCalledWith({ url: articleUrl, filename });
 		expect(files[`OEBPS/images/${filename}`]).toEqual(new Uint8Array(body));
@@ -91,6 +93,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl,
 			title: "Book",
 			siteName: "Book",
+			sourceUrl: SOURCE_URL,
 			excerpt: "",
 			summary: undefined,
 			contentHtml: articleBody(`<p><img src="/queue/${ReaderArticleHashId.from(articleUrl).value}/media/${filename}" alt="Plate"></p>`),
@@ -114,6 +117,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "The Article",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "",
 			summary: undefined,
 			contentHtml: articleBody(`<p><img src="${embeddedSrc(filename)}"></p>`),
@@ -143,6 +147,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "The Article",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "",
 			summary: undefined,
 			contentHtml: articleBody(`<img src="${embeddedSrc(webp)}"><img src="${embeddedSrc(avif)}"><img src="${embeddedSrc(svg)}">`),
@@ -172,6 +177,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "t",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "",
 			summary: undefined,
 			contentHtml: articleBody(`<p><img src="${embeddedSrc(fits)}"></p><p><img src="${embeddedSrc(over)}"></p>`),
@@ -204,6 +210,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "t",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "",
 			summary: undefined,
 			contentHtml: articleBody(`<p><img src="${embeddedSrc(fits)}"></p><p><img src="${embeddedSrc(over)}"></p><p><img src="${embeddedSrc(small)}"></p>`),
@@ -226,6 +233,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "t",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "",
 			summary: undefined,
 			contentHtml: articleBody(`<p>${poorlyCompressingText(2_600_000)}</p>${imagesHtml(store)}`),
@@ -244,6 +252,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "t",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "",
 			summary: undefined,
 			contentHtml: articleBody(`<p>${poorlyCompressingText(Math.floor((EPUB_DOWNLOAD_RAW_BYTE_LIMIT - 60_000) / 0.7736))}</p>${imagesHtml(store)}`),
@@ -262,6 +271,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "t",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "",
 			summary: undefined,
 			contentHtml: articleBody(`<p>Short.</p>${imagesHtml(store)}`),
@@ -284,6 +294,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "t",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "",
 			summary: undefined,
 			contentHtml: articleBody(`<p><img src="${embeddedSrc(filename)}"></p>`),
@@ -308,6 +319,7 @@ describe("initBuildArticleEpub", () => {
 				articleUrl: ARTICLE_URL,
 				title: "t",
 				siteName: "example.com",
+				sourceUrl: SOURCE_URL,
 				excerpt: "",
 				summary: undefined,
 				contentHtml: articleBody(`<p><img src="${embeddedSrc("4444444444444444.jpg")}"></p>`),
@@ -326,6 +338,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "The Article",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "Parsed blurb.",
 			summary: {
 				status: "ready",
@@ -338,6 +351,7 @@ describe("initBuildArticleEpub", () => {
 		expect(contentOutline(bytes)).toEqual([
 			["h1", "The Article"],
 			["p", "example.com"],
+			["p", SOURCE_URL],
 			["p", "Generated blurb."],
 			["h2", "Summary (TL;DR)"],
 			["p", "First point."],
@@ -364,6 +378,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "The Article",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "Parsed blurb.",
 			summary: undefined,
 			contentHtml: articleBody("<p>Body copy.</p>"),
@@ -386,6 +401,7 @@ describe("initBuildArticleEpub", () => {
 			articleUrl: ARTICLE_URL,
 			title: "The Article",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "Parsed blurb.",
 			summary: undefined,
 			contentHtml: articleBody("<p>Body copy.</p>"),
@@ -394,6 +410,7 @@ describe("initBuildArticleEpub", () => {
 		const xhtml = strFromU8(unzipSync(bytes)["OEBPS/content.xhtml"]);
 		const links = Array.from(parseHTML(xhtml).document.querySelectorAll("a"));
 		expect(links.map((link) => [link.getAttribute("href"), link.textContent])).toEqual([
+			[SOURCE_URL, SOURCE_URL],
 			["https://readplace.com/article-to-epub?utm_source=epub-colophon&utm_medium=epub&utm_content=made-with", "readplace.com"],
 		]);
 	});
@@ -438,6 +455,7 @@ describe("initBuildArticleEpub with highlights", () => {
 			articleUrl: ARTICLE_URL,
 			title: "The Article",
 			siteName: "example.com",
+			sourceUrl: SOURCE_URL,
 			excerpt: "",
 			summary: undefined,
 			contentHtml: articleBody(params.content),

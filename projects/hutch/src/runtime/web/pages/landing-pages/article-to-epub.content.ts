@@ -8,7 +8,13 @@ import {
 	bodyLink,
 } from "./landing-pages.copy";
 import { EPUB_STATUS_PATH } from "../view/epub-status/epub-status-path";
-import type { LandingPageContent } from "./landing-pages.types";
+import type { LandingPageActionInput, LandingPageContent } from "./landing-pages.types";
+
+const SEVERAL_LINKS: LandingPageActionInput = {
+	name: "links",
+	label: "Links to articles, one per line",
+	placeholder: "https://example.com/first-article\nhttps://example.org/second-article",
+};
 
 export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 	lastModified: "2026-11-29",
@@ -37,6 +43,16 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 	},
 	secondaryActions: [],
 	reassurance: "Keep this page open while Readplace reads the article. The download appears where you pressed the button.",
+	formSection: {
+		heading: "Several links into one EPUB",
+		body: "Paste up to 10 links, one per line, and download one book with a contents page and a chapter for each article. Every chapter starts with the article's title, site and address. No account needed.",
+		action: {
+			key: "try-epub-book",
+			label: "Make one EPUB book",
+			href: "/view/book",
+			input: SEVERAL_LINKS,
+		},
+	},
 	stepsTitle: "From a link to a file",
 	stepsLede: "Three steps, and none of them needs an account.",
 	steps: [
@@ -72,7 +88,7 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 	comparisons: [],
 	limitsTitle: "What this does not do",
 	limits: [
-		"One article per file. There is no digest that bundles a readlist into one book.",
+		"Up to 10 links per book, in the order you paste them. A whole readlist does not go into one book from this page.",
 		"No automatic delivery. The file goes to the device by USB or by email, and nothing syncs back.",
 		"An uploaded book has to be a DRM-free EPUB, up to 200 MB. MOBI and AZW3 aren't supported.",
 		"A download in the first seconds after the text appears can come without the TL;DR, because the summary is written after the article is read.",
@@ -95,8 +111,9 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 				"Yes, written into the file, up to a size budget. An image past the budget is left out rather than making a file too big to email.",
 		},
 		{
-			question: "Can I turn a whole readlist into one book?",
-			answer: "No. Each article is its own file.",
+			question: "Can I put several articles in one book?",
+			answer:
+				"Yes. Paste up to 10 links, one per line, into the second form. The book opens on a contents page, each article is its own chapter, and every chapter starts with the article's title, site and address. No account needed.",
 		},
 		{
 			question: "Can I turn a PDF into an EPUB?",

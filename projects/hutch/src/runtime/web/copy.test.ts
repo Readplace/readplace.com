@@ -3,7 +3,12 @@ import { DEFAULT_LOCALE } from "@packages/translations";
 import { collectTemplates, findCopyViolations, helperKeyOf } from "@packages/translations/copy-checker";
 import { WEB_CATALOG } from "@packages/translations/web-catalog";
 
-const MIGRATED_DIRECTORIES: readonly string[] = ["shared/article-body/highlights-rail", "shared/article-body/highlight-popover", "pages/view/epub-status"];
+const MIGRATED_DIRECTORIES: readonly string[] = [
+	"shared/article-body/highlights-rail",
+	"shared/article-body/highlight-popover",
+	"pages/view/epub-status",
+	"pages/view/book",
+];
 
 const EXEMPT_TOKENS: readonly string[] = ["Readplace"];
 

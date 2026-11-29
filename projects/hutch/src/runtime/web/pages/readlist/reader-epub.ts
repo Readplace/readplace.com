@@ -60,6 +60,7 @@ export function initOwnerArticleEpub(deps: OwnerArticleEpubDeps) {
 			articleUrl: article.url,
 			title,
 			siteName,
+			sourceUrl: article.destinationUrl,
 			excerpt,
 			summary,
 			contentHtml: stored.body,
