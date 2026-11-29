@@ -267,6 +267,7 @@ describe("GET /view/<url>?format=<download>", () => {
 			["p", ""],
 			["hr", ""],
 			["p", "Read the Web, not the Slop."],
+			["p", "Made with Readplace · readplace.com"],
 		]);
 	});
 
@@ -300,6 +301,7 @@ describe("GET /view/<url>?format=<download>", () => {
 			["p", ""],
 			["hr", ""],
 			["p", "Read the Web, not the Slop."],
+			["p", "Made with Readplace · readplace.com"],
 		]);
 		expect(contentOutline(new Uint8Array(afterSummary.body))).toEqual([
 			["h1", "Hello World"],
@@ -313,6 +315,7 @@ describe("GET /view/<url>?format=<download>", () => {
 			["p", ""],
 			["hr", ""],
 			["p", "Read the Web, not the Slop."],
+			["p", "Made with Readplace · readplace.com"],
 		]);
 	});
 
