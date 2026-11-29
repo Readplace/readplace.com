@@ -1,4 +1,4 @@
-Readplace now opens Hand Picked at launch. Every article you save is added to it. To add an older save, use “Add to readlist” on the web. The Hand Picked screen links to it. Open All to see every save, including newsletter links and imports.
+Readplace now opens your home readlist at launch, Hand Picked unless you choose another: open any readlist and set it as home from the readlist menu. Every article you save is added to Hand Picked. The list now starts with the readlist's name and description. Open All to see every save, including newsletter links and imports.
 
 Cards now show where an article came from, such as the newsletter that sent it, and how to get back a link you removed.
 
