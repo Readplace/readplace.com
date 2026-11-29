@@ -424,6 +424,7 @@ describe("initBuildArticleEpub with highlights", () => {
 
 	function servedTextOf(content: string): string {
 		return prepareReaderContent({
+			presentation: "article",
 			content: articleBody(content),
 			appOrigin: APP_ORIGIN,
 			url: ARTICLE_URL,

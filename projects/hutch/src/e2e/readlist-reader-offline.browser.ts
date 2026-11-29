@@ -68,3 +68,24 @@ export function articleHistoryRows(): string[] {
 		String(row.getAttribute("data-test-article-history-version")),
 	);
 }
+
+export async function removeFromOfflineCopy(input: { cacheName: string; key: string; text: string }): Promise<boolean> {
+	const cache = await caches.open(input.cacheName);
+	const copy = await cache.match(input.key);
+	if (copy === undefined) return false;
+	const html = await copy.text();
+	await cache.put(input.key, new Response(html.replaceAll(input.text, ""), { status: copy.status, headers: copy.headers }));
+	return html.includes(input.text);
+}
+
+export async function offlineCopyIncludes(input: { cacheName: string; key: string; text: string }): Promise<boolean> {
+	const copy = await (await caches.open(input.cacheName)).match(input.key);
+	return copy !== undefined && (await copy.text()).includes(input.text);
+}
+
+export function renderedSize(selector: string): { width: number; height: number } {
+	const element = document.querySelector(selector);
+	if (element === null) throw new Error(`${selector} must render`);
+	const rect = element.getBoundingClientRect();
+	return { width: rect.width, height: rect.height };
+}

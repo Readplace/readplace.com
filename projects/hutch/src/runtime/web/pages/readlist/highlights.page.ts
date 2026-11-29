@@ -32,6 +32,7 @@ import {
 } from "../../shared/article-body/highlights/highlight-note-dialog.component";
 import type { HighlightRefusal } from "../../shared/article-body/highlights/highlight-toolbar.component";
 import { prepareReaderContent } from "../../shared/article-body/reader-slot/reader-content";
+import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
 import type { ReaderSectionInput } from "../../shared/article-body/reader-slot/section-pages";
 import { servedContentHash } from "../../shared/article-body/reader-slot/served-content-hash";
 import {
@@ -212,6 +213,7 @@ export function initHighlightRoutes(
 				content: stored.body,
 				appOrigin: deps.appOrigin,
 				url: article.url,
+				presentation: readerPresentationFor(article.url),
 				section: reader.readerSectionFor(req, article.id.value),
 			});
 			const offset = prepared.text.indexOf(servedTextOf(prepared.html));

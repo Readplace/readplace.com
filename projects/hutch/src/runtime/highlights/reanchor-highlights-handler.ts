@@ -28,6 +28,7 @@ import {
 } from "../observability/events";
 import type { ReadCandidateBody } from "../providers/candidate-body/s3-read-candidate-body";
 import { prepareReaderContent } from "../web/shared/article-body/reader-slot/reader-content";
+import { readerPresentationFor } from "../web/shared/article-body/reader-slot/reader-presentation";
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "../web/shared/article-body/reader-slot/section-pages";
 
 export function initReanchorHighlightsHandler(deps: {
@@ -74,6 +75,7 @@ export function initReanchorHighlightsHandler(deps: {
 					content,
 					appOrigin: deps.appOrigin,
 					url,
+					presentation: readerPresentationFor(url),
 					section: {
 						requested: undefined,
 						readerPath: "",

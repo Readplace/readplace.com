@@ -20,6 +20,7 @@ const BETA: Passage = { exact: "beta", start: 6, end: 10 };
 
 function mainHtml(input: { content?: string; refusal?: HighlightRefusal; section?: number; articleId?: string } = {}): string {
 	const reader = renderReaderReady({
+		presentation: "article",
 		readerSection: { requested: undefined, readerPath: "/queue/abc/view", thresholdBytes: READER_SECTION_PAGE_THRESHOLD_BYTES },
 		url: "https://example.com/post",
 		content: articleBody(input.content ?? CONTENT),

@@ -25,6 +25,7 @@ import { renderTableOfContents } from "./table-of-contents/table-of-contents.com
 import type { ReaderHighlightState } from "./reader-slot/mark-highlights";
 import type { ScopedReaderHighlights } from "./reader-slot/reader-ready.component";
 import type { ReaderSectionInput } from "./reader-slot/section-pages";
+import type { ReaderPresentation } from "./reader-slot/reader-presentation";
 
 const ARTICLE_BODY_TEMPLATE = readFileSync(
 	join(__dirname, "article-body.template.html"),
@@ -68,6 +69,7 @@ export interface ArticleBodyInput {
 	previouslyReadHtml?: string;
 	report?: ReportArticleDialogInput;
 	readerSection: ReaderSectionInput;
+	presentation: ReaderPresentation;
 	highlights?: ScopedReaderHighlights;
 }
 
@@ -133,6 +135,7 @@ export function renderArticleBody(input: ArticleBodyInput): RenderedArticleBody 
 		noticeOob: false,
 		now: input.now,
 		readerSection: input.readerSection,
+		presentation: input.presentation,
 		highlights: input.highlights,
 	});
 

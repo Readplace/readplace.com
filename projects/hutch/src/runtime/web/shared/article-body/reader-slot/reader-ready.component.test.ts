@@ -50,7 +50,7 @@ function readerContent(doc: Document): Element {
 
 describe("renderReaderReady", () => {
 	it("renders the article content as document text a reader or extractor can read", () => {
-		const doc = parse(renderReaderReady({ readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>Body copy</p>") }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>Body copy</p>") }).html);
 
 		const slot = doc.querySelector("[data-test-reader-slot]");
 		assert(slot, "reader slot must be rendered");
@@ -60,7 +60,7 @@ describe("renderReaderReady", () => {
 	});
 
 	it("carries the article content on a styled div, not a frame the page has to measure", () => {
-		const doc = parse(renderReaderReady({ readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>x</p>") }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>x</p>") }).html);
 
 		const content = readerContent(doc);
 		expect(content.tagName).toBe("DIV");
@@ -70,6 +70,7 @@ describe("renderReaderReady", () => {
 	it("strips event-handler attributes from captured markup, which the page origin would otherwise execute", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody('<p>safe</p><img src="https://cdn.example.com/x.jpg" onerror="alert(1)">'),
@@ -86,6 +87,7 @@ describe("renderReaderReady", () => {
 	it("strips a captured stylesheet so article CSS cannot repaint the page around it", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody("<style>body { position: fixed; }</style><p>safe</p>"),
@@ -99,6 +101,7 @@ describe("renderReaderReady", () => {
 	it("retargets a same-host link to the reader's own tab", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody('<a href="https://readplace.com/queue" target="_blank">Readlist</a>'),
@@ -114,6 +117,7 @@ describe("renderReaderReady", () => {
 	it("leaves an external link's own target alone", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody('<a href="https://example.com/post" target="_blank">Post</a>'),
@@ -132,7 +136,7 @@ describe("renderReaderReady", () => {
 			'<p><a href="#lispm">#</a>\n<A HREF="ftp://ftp.cs.cmu.edu/user/ai/lang/lisp/code/impdep/explorer/0.html" NAME="lispm">\nLisp Machines</A></p>';
 
 		const doc = parse(
-			renderReaderReady({ readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content: articleBody(captured), appOrigin: APP_ORIGIN }).html,
+			renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content: articleBody(captured), appOrigin: APP_ORIGIN }).html,
 		);
 
 		expect(articleUrlsAnAnchorWalkWouldMint(doc, articleUrl)).toEqual([
@@ -144,6 +148,7 @@ describe("renderReaderReady", () => {
 	it("gives each section heading the id its table-of-contents row links to", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody("<h2>Why it matters</h2><p>One</p><h3>How to start</h3><p>Two</p>"),
@@ -158,6 +163,7 @@ describe("renderReaderReady", () => {
 	it("replaces a publisher id on a heading with the minted id, so captured markup cannot claim a swap target", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody('<h2 id="article-body-reader-slot">Overview</h2><p>Body copy</p>'),
@@ -174,6 +180,7 @@ describe("renderReaderReady", () => {
 	it("never decodes an entity-encoded href into a live javascript: link while it mints the section ids", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				content: articleBody('<h2>Overview</h2><p><a href="&amp;amp;#106;avascript:alert(1)">Click</a></p>'),
@@ -188,7 +195,7 @@ describe("renderReaderReady", () => {
 
 	it("flags the slot with hx-swap-oob when oob is true so HTMX swaps replace the live slot", () => {
 		const doc = parse(
-			renderReaderReady({ readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content: articleBody("<p>x</p>"), oob: true, appOrigin: "https://readplace.com" }).html,
+			renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content: articleBody("<p>x</p>"), oob: true, appOrigin: "https://readplace.com" }).html,
 		);
 
 		const slot = doc.querySelector("[data-test-reader-slot]");
@@ -197,7 +204,7 @@ describe("renderReaderReady", () => {
 	});
 
 	it("omits hx-swap-oob when oob is absent (initial SSR render)", () => {
-		const doc = parse(renderReaderReady({ readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>x</p>") }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>x</p>") }).html);
 
 		const slot = doc.querySelector("[data-test-reader-slot]");
 		assert(slot, "reader slot must be rendered");
@@ -207,6 +214,7 @@ describe("renderReaderReady", () => {
 	it("labels each body cell with its column heading, hides the header row the labels carry, and marks a table that fits the grid", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -228,6 +236,7 @@ describe("renderReaderReady", () => {
 	it("keeps a title row visible and out of the labels, joining the headings below it outer row first", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -253,6 +262,7 @@ describe("renderReaderReady", () => {
 	it("labels a row header in the body with the heading over its column", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -268,6 +278,7 @@ describe("renderReaderReady", () => {
 	it("carries a heading's quotes and markup into its label as text, never as an element", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -285,6 +296,7 @@ describe("renderReaderReady", () => {
 	it("drops reader attributes the captured markup already carried", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -302,6 +314,7 @@ describe("renderReaderReady", () => {
 	it("marks a one-column table to read as the text it holds", () => {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: TEST_READER_SECTION,
 				url: TEST_READER_URL,
 				appOrigin: "https://readplace.com",
@@ -318,7 +331,7 @@ describe("renderReaderReady paged body", () => {
 	const longBody = articleBody([1, 2, 3].map(chapter).join(""));
 
 	it("renders a pager whose next link boosts like the next-read link", () => {
-		const doc = parse(renderReaderReady({ readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: longBody }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: longBody }).html);
 
 		const pager = doc.querySelector("[data-test-section-pager]");
 		assert(pager, "a paged body must render the pager");
@@ -337,7 +350,7 @@ describe("renderReaderReady paged body", () => {
 	});
 
 	it("renders no pager for a body under the threshold", () => {
-		const doc = parse(renderReaderReady({ readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: articleBody(chapter(1).slice(0, 200)) }).html);
+		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: articleBody(chapter(1).slice(0, 200)) }).html);
 
 		expect(doc.querySelector("[data-test-section-pager]")).toBeNull();
 	});
@@ -345,7 +358,7 @@ describe("renderReaderReady paged body", () => {
 	it("pages the same body under a smaller threshold and not under the production threshold", () => {
 		const smallBody = articleBody([1, 2, 3].map((n) => `<h2>Chapter ${n}</h2><p>${"word ".repeat(60)}</p>`).join(""));
 		const render = (thresholdBytes: number) =>
-			parse(renderReaderReady({ readerSection: { ...TEST_READER_SECTION, thresholdBytes }, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: smallBody }).html);
+			parse(renderReaderReady({ presentation: "article", readerSection: { ...TEST_READER_SECTION, thresholdBytes }, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content: smallBody }).html);
 
 		expect(render(600).querySelector("[data-test-section-pager]")).not.toBeNull();
 		expect(render(READER_SECTION_PAGE_THRESHOLD_BYTES).querySelector("[data-test-section-pager]")).toBeNull();
@@ -389,6 +402,7 @@ describe("renderReaderReady highlight share", () => {
 	function shareButton(input: { html: string; highlight: Highlight; thresholdBytes?: number }): Element {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: { ...TEST_READER_SECTION, thresholdBytes: input.thresholdBytes ?? READER_SECTION_PAGE_THRESHOLD_BYTES },
 				url: TEST_READER_URL,
 				appOrigin: APP_ORIGIN,

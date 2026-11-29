@@ -37,6 +37,7 @@ import {
 import type { HighlightShareInput } from "../article-body/highlight-popover/highlight-popover.component";
 import { type ReaderSlotCapture, renderReaderSlot } from "../article-body/reader-slot/reader-slot.component";
 import type { ReaderSectionInput } from "../article-body/reader-slot/section-pages";
+import { type ReaderPresentation, readerPresentationFor } from "../article-body/reader-slot/reader-presentation";
 import { renderSummarySlot } from "../article-body/summary-slot/summary-slot.component";
 import { renderTableOfContents } from "../article-body/table-of-contents/table-of-contents.component";
 import { toAbsoluteDate, toAbsoluteTime, type LocalTime } from "@packages/web-shell/local-time.format";
@@ -93,6 +94,7 @@ interface PollResponseBodyInput {
 	title: string | undefined;
 	now: Date;
 	readerSection: ReaderSectionInput;
+	presentation: ReaderPresentation;
 	highlights: PollHighlights | undefined;
 	highlightShare: HighlightShareInput | undefined;
 }
@@ -114,6 +116,7 @@ function renderPollResponseBody(input: PollResponseBodyInput): string {
 		appOrigin: input.appOrigin,
 		now: input.now,
 		readerSection: input.readerSection,
+		presentation: input.presentation,
 		highlights: input.highlights === undefined ? undefined : { ...input.highlights, share: input.highlightShare },
 	});
 	const highlightsRail =
@@ -409,6 +412,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 			renderPollResponseBody({
 				primary,
 				readerSection,
+				presentation: readerPresentationFor(articleUrl),
 				now: deps.now(),
 				url: destinationUrl,
 				articleId: undefined,
@@ -495,6 +499,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 		return HtmlPage(renderPollResponseBody({
 			primary: "summary",
 			readerSection: params.readerSection,
+			presentation: readerPresentationFor(articleUrl),
 			now: deps.now(),
 			url: destinationUrl,
 			articleId: params.articleId,
@@ -569,6 +574,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 		return HtmlPage(renderPollResponseBody({
 			primary: "reader",
 			readerSection: params.readerSection,
+			presentation: readerPresentationFor(articleUrl),
 			now: deps.now(),
 			url: destinationUrl,
 			articleId: params.articleId,

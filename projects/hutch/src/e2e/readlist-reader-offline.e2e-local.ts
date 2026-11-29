@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import type { BrowserContext, Page, Request, Route } from "@playwright/test";
 import { z } from "zod";
+import { emailIssueArticleUrl } from "@packages/domain/inbox";
+import { UserIdSchema } from "@packages/domain/user";
 import { expect, test, waitForImagePixels } from "@packages/e2e-harness";
 import { requireEnv } from "@packages/require-env";
 import { NEWER_VERSION_BANNER_TEXT, OFFLINE_BANNER_TEXT, SERVER_TIME_ZONE, formatLocalInstant } from "@packages/web-shell";
@@ -21,11 +23,14 @@ import {
 	offlineCacheHolds,
 	offlineCacheNames,
 	offlineCachesNamed,
+	offlineCopyIncludes,
 	offlineCopySavedAt,
 	offlineWorkerCount,
 	pinBrowserOnline,
 	recordBannerTexts,
 	recordHistoryTraversals,
+	removeFromOfflineCopy,
+	renderedSize,
 	workerControlsPage,
 } from "./readlist-reader-offline.browser";
 import { htmxIsLive } from "./readlist-reader-skeleton.browser";
@@ -60,6 +65,8 @@ const READER_CONTENT_BANNERS = '[data-test-offline-content-banner^="reader-"]';
 const LIST_UNAVAILABLE_BANNER = '[data-test-offline-content-banner="list-unavailable"]';
 const READER_UNAVAILABLE_BANNER = '[data-test-offline-content-banner="reader-unavailable"]';
 const CLIENT_SCRIPTS = "**/client-dist/**";
+const EMAIL_ISSUE_LAYOUT = " article-body__content--email-issue";
+const ISSUE_ICON = `${READER_BODY} img[alt="in"]`;
 
 test.use({ serviceWorkers: "allow", timezoneId: READER_TIME_ZONE });
 
@@ -93,6 +100,24 @@ async function seedSettledArticle(
 		},
 	});
 	assert.equal(seeded.status(), 201, "the seed endpoint must create the settled article");
+}
+
+const SeededArticle = z.object({ articleId: z.string() });
+
+async function seedOwnedReader(page: Page, input: { url: string; userId: string; content: string; provenance?: { kind: "email"; senderEmail: string } }): Promise<string> {
+	const seeded = await page.request.post(`${BASE_URL}/e2e/seed-crawled-article`, {
+		data: {
+			url: input.url,
+			title: "Offline Reading Post",
+			content: input.content,
+			contentFetchedAt: CONTENT_FETCHED_AT,
+			savedByUserId: input.userId,
+			provenance: input.provenance,
+			generatedSummary: { summary: "A concise summary.", excerpt: "Lead line." },
+		},
+	});
+	assert.equal(seeded.status(), 201, "the seed endpoint must create the owner's save");
+	return `${BASE_URL}/queue/${SeededArticle.parse(await seeded.json()).articleId}/view`;
 }
 
 async function loginAs(page: Page, email: string): Promise<void> {
@@ -781,5 +806,56 @@ test.describe("Offline reading", () => {
 
 		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
 		expect(await page.locator("html").getAttribute("data-test-banner-texts")).toBe(OFFLINE_BANNER_TEXT);
+	});
+
+	test("replaces a newsletter issue's device copy with the issue's newer layout once it is read online, and keeps the other downloaded article", async ({
+		page,
+		context,
+	}, testInfo) => {
+		const run = `issue-layout-${testInfo.workerIndex}-${Date.now()}`;
+		const email = `offline-${run}@example.com`;
+		const userId = await createOwner(page, email);
+		const other = { imageUrl: `${IMAGE_ORIGIN}${FIXTURE_IMAGE_PATH}${run}-other.png` };
+		const otherReaderUrl = await seedOwnedReader(page, {
+			url: `https://example.com/offline-${run}`,
+			userId,
+			content: `<p>${BODY_TEXT}</p><figure><img src="${other.imageUrl}" alt="Offline fixture"></figure>`,
+		});
+		const iconUrl = `${IMAGE_ORIGIN}${FIXTURE_IMAGE_PATH}${run}-icon.png`;
+		const issueReaderUrl = await seedOwnedReader(page, {
+			url: emailIssueArticleUrl({ userId: UserIdSchema.parse(userId), receivedAtMessageId: `2026-11-24T09:00:00.000Z#<${run}@manager.dev>` }),
+			userId,
+			content: `<p>${BODY_TEXT}</p><table><tbody><tr><td><a href="https://tracking.example.com/opaque"><img src="${iconUrl}" alt="in" width="22" height="22"></a></td></tr></tbody></table>`,
+			provenance: { kind: "email", senderEmail: "editor@example.com" },
+		});
+		await loginAs(page, email);
+		await page.waitForFunction(workerControlsPage);
+		await readOnline(page, { readerUrl: otherReaderUrl, imageUrl: other.imageUrl });
+		await readOnline(page, { readerUrl: issueReaderUrl, imageUrl: iconUrl });
+		const copy = { cacheName: OFFLINE_CACHE_NAME, key: offlineCacheKey(new URL(issueReaderUrl)), text: EMAIL_ISSUE_LAYOUT };
+		expect(await page.evaluate(removeFromOfflineCopy, copy)).toBe(true);
+		const banner = page.locator(".offline-banner");
+
+		const firstCut = await cutNetwork(context);
+		await page.goto(issueReaderUrl, { waitUntil: "domcontentloaded" });
+		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await waitForImagePixels(page, ISSUE_ICON);
+		expect(await page.evaluate(renderedSize, ISSUE_ICON)).toEqual({ width: 1, height: 1 });
+
+		await firstCut.restore();
+		await page.reload({ waitUntil: "domcontentloaded" });
+		await expect(banner).toHaveAttribute("aria-hidden", "true");
+		await waitForImagePixels(page, ISSUE_ICON);
+		expect(await page.evaluate(renderedSize, ISSUE_ICON)).toEqual({ width: 22, height: 22 });
+		await expect.poll(() => page.evaluate(offlineCopyIncludes, copy)).toBe(true);
+
+		await cutNetwork(context);
+		await page.goto(issueReaderUrl, { waitUntil: "domcontentloaded" });
+		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await waitForImagePixels(page, ISSUE_ICON);
+		expect(await page.evaluate(renderedSize, ISSUE_ICON)).toEqual({ width: 22, height: 22 });
+		await page.goto(otherReaderUrl, { waitUntil: "domcontentloaded" });
+		await expect(page.locator(READER_BODY)).toContainText(BODY_TEXT);
+		await waitForImagePixels(page, ARTICLE_IMAGE);
 	});
 });

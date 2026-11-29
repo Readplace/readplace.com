@@ -11,6 +11,7 @@ import {
 	type ReaderHighlightState,
 	type ReaderHighlights,
 } from "./mark-highlights";
+import { presentEmailIssue, type ReaderPresentation } from "./reader-presentation";
 import { describeReaderTables, type ReaderLayout } from "./reader-tables";
 import { rememberLastCall } from "./remember-last-call";
 import { keepSameHostLinksInSamePage } from "./same-host-links";
@@ -27,6 +28,7 @@ interface PrepareReaderContentInput {
 	appOrigin: string;
 	url: string;
 	section: ReaderSectionInput;
+	presentation: ReaderPresentation;
 	highlights?: ReaderHighlights;
 }
 
@@ -55,6 +57,7 @@ const preparedWholeHtml = rememberLastCall({
 		input.content,
 		input.appOrigin,
 		readerLayoutFor(input.url),
+		input.presentation,
 		highlightsToMark(input.highlights),
 	],
 	compute: (input: PrepareReaderContentInput) => {
@@ -69,8 +72,9 @@ const preparedWholeHtml = rememberLastCall({
 			highlights: highlightsToMark(input.highlights),
 		});
 		const sanitized = sanitizeArticleHtml(marked.html);
+		const presented = input.presentation === "email-issue" ? presentEmailIssue(sanitized) : sanitized;
 		return {
-			html: layout === "email" ? labelUnsavedImages(sanitized) : sanitized,
+			html: layout === "email" ? labelUnsavedImages(presented) : presented,
 			text: marked.text,
 			page: marked.page,
 			states: marked.states,
@@ -89,6 +93,7 @@ export const prepareReaderContent = rememberLastCall({
 		input.section.requested,
 		input.section.readerPath,
 		input.section.thresholdBytes,
+		input.presentation,
 		highlightsToMark(input.highlights),
 	],
 	compute: (input: PrepareReaderContentInput): PreparedReaderContent => {

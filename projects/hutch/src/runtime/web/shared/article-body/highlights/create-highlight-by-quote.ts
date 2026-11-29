@@ -6,6 +6,7 @@ import type { ReadArticleContent } from "@packages/provider-contracts/article-st
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import { parseFragmentRoot } from "../parse-fragment-root";
 import { prepareReaderContent, WHOLE_DOCUMENT_SECTION } from "../reader-slot/reader-content";
+import { readerPresentationFor } from "../reader-slot/reader-presentation";
 import { servedContentHash } from "../reader-slot/served-content-hash";
 import type { CreateReaderHighlight, CreateReaderHighlightOutcome } from "./create-reader-highlight";
 
@@ -62,6 +63,7 @@ export function initCreateHighlightByQuote(deps: {
 			content: stored.body,
 			appOrigin: deps.appOrigin,
 			url: articleUrl,
+			presentation: readerPresentationFor(articleUrl),
 			section: WHOLE_DOCUMENT_SECTION,
 		});
 		const located = locateQuoteInText({ text, quote, textBefore });

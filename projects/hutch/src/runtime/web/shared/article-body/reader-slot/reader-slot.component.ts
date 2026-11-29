@@ -22,6 +22,7 @@ import {
 import { type OcrPagesHold, shownOcrPagesHold } from "../../ocr-pages-hold";
 import { READER_PENDING_DESCRIPTION, renderReaderPending } from "./reader-pending.component";
 import { renderReaderReady, type ScopedReaderHighlights } from "./reader-ready.component";
+import type { ReaderPresentation } from "./reader-presentation";
 import type { ReaderSectionInput } from "./section-pages";
 import type { CapturePollUrls } from "../../article-reader/article-reader.types";
 
@@ -53,6 +54,7 @@ export interface ReaderSlotInput {
 	noticeOob: boolean;
 	now: Date;
 	readerSection: ReaderSectionInput;
+	presentation: ReaderPresentation;
 	highlights?: ScopedReaderHighlights;
 }
 
@@ -169,6 +171,7 @@ function ready(input: ReaderSlotInput, content: ArticleBody, oob: boolean): Read
 		appOrigin: input.appOrigin,
 		url: input.url,
 		readerSection: input.readerSection,
+		presentation: input.presentation,
 		highlights: input.highlights,
 	});
 	return { ...withEmptyNotice(rendered.html, input.noticeOob), states: rendered.states };

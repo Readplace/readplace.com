@@ -35,6 +35,7 @@ interface Harness {
 
 function harness(): Harness {
 	const reader = renderReaderReady({
+		presentation: "article",
 		readerSection: READER_SECTION,
 		url: "https://example.com/post",
 		content: articleBody(CONTENT),
