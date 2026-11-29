@@ -66,6 +66,7 @@ export {
 } from "./user-agent";
 export {
 	isCountableBrowserRequest,
+	isInternalClick,
 	suppressClickCount,
 	tagPageviewExperiment,
 	tagPageviewSortOrder,

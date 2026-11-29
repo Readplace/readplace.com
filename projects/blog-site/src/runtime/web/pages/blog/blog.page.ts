@@ -12,6 +12,7 @@ import {
 	sendComponent,
 } from "@packages/web-shell";
 import { readCookie, type ResolveLogin } from "@packages/web-session";
+import { isInternalClick } from "@packages/web-analytics";
 import { BlogIndexPage } from "./blog-index.component";
 import { BlogPostPage } from "./blog-post.component";
 import { NotFoundPage } from "../not-found";
@@ -49,6 +50,17 @@ function hideIfDismissed(
 	if (!banner) return undefined;
 	const dismissed = readCookie(req.headers.cookie, CHANGELOG_DISMISS_COOKIE_NAME);
 	return dismissed === banner.version ? undefined : banner;
+}
+
+function redirectInternalClickToCleanUrl(req: Request, res: Response): boolean {
+	if (!isInternalClick(req)) return false;
+	const url = new URL(req.originalUrl, CANONICAL_ORIGIN);
+	for (const name of [...url.searchParams.keys()]) {
+		if (/^utm_/i.test(name)) url.searchParams.delete(name);
+	}
+	res.set("Cache-Control", "no-store");
+	res.redirect(301, url.pathname + url.search);
+	return true;
 }
 
 const ChangelogBannerQuery = z.object({
@@ -139,6 +151,7 @@ export function initBlogRoutes(deps: {
 		const posts = blogPosts.getAllPosts();
 		const changelogBanner = hideIfDismissed(blogPosts.getLatestChangelogBanner(), req);
 		const state = await bannerStateFor(resolveLogin, req);
+		if (redirectInternalClickToCleanUrl(req, res)) return;
 		sendComponent(req, res, base(BlogIndexPage({ posts }), { ...state, changelogBanner }));
 	});
 
@@ -155,6 +168,7 @@ export function initBlogRoutes(deps: {
 			sendComponent(req, res, base(NotFoundPage(), { ...state, changelogBanner }));
 			return;
 		}
+		if (redirectInternalClickToCleanUrl(req, res)) return;
 		sendComponent(req, res, base(BlogPostPage({ post, staticBaseUrl }), { ...state, changelogBanner }));
 	});
 

@@ -75,7 +75,8 @@ describe("every header nav destination the blog serves records the click its tag
 
 		const response = await request(serve(makeApp(events))).get(`${url.pathname}${url.search}`).set(BROWSER_HEADERS);
 
-		expect(response.status).toBe(200);
+		expect(response.status).toBe(301);
+		expect(response.headers.location).toBe(url.pathname);
 		expect(clicksFor(events, item)).toHaveLength(1);
 	});
 });
