@@ -85,6 +85,7 @@ export function AdminRecrawlPage(input: AdminRecrawlPageInput): PageBody {
 	const actions = WebReader({ actionBtns: { readlistPicker: undefined } });
 	const { html: innerContent } = renderArticleBody({
 		readerSection: input.readerSection,
+		presentation: "article",
 		now: input.now,
 		title: input.metadata.title,
 		siteName: input.metadata.siteName,

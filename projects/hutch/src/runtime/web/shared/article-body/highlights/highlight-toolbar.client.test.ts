@@ -83,6 +83,7 @@ function mainHtml(
 ): string {
 	const content = input.content ?? CONTENT;
 	const reader = renderReaderReady({
+		presentation: "article",
 		readerSection: READER_SECTION,
 		url: READER_URL,
 		content: articleBody(content),

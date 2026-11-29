@@ -120,7 +120,7 @@ function finishedArticle(html: string): string {
 	const content = articleBody(html);
 	return (
 		renderSummarySlot({ crawl: { status: "ready" }, content, summary: { status: "ready", summary: "Key points." } }) +
-		renderReaderSlot({ readerSection: TEST_READER_SECTION, crawl: { status: "ready" }, content, url: ARTICLE_URL, articleId: "0123456789abcdef0123456789abcdef", appOrigin: ORIGIN, noticeOob: false, now: new Date(NOW) }).slot
+		renderReaderSlot({ presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "ready" }, content, url: ARTICLE_URL, articleId: "0123456789abcdef0123456789abcdef", appOrigin: ORIGIN, noticeOob: false, now: new Date(NOW) }).slot
 	);
 }
 
@@ -880,14 +880,14 @@ describe("initOfflineDownload", () => {
 		];
 		const stillReading =
 			renderSummarySlot({ crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, summary: undefined, summaryPollUrl: "/queue/u3/summary?poll=1" }) +
-			renderReaderSlot({ readerSection: TEST_READER_SECTION, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, url: ARTICLE_URL, articleId: "0123456789abcdef0123456789abcdef", readerPollUrl: "/queue/u3/reader?poll=1", appOrigin: ORIGIN, noticeOob: false, now: new Date(NOW) }).slot;
+			renderReaderSlot({ presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, url: ARTICLE_URL, articleId: "0123456789abcdef0123456789abcdef", readerPollUrl: "/queue/u3/reader?poll=1", appOrigin: ORIGIN, noticeOob: false, now: new Date(NOW) }).slot;
 		const stillSummarising =
 			renderSummarySlot({
 				crawl: { status: "ready" },
 				content: "<p>Read</p>",
 				summary: { status: "pending" },
 				summaryPollUrl: "/queue/s4/summary?poll=1",
-			}) + renderReaderSlot({ readerSection: TEST_READER_SECTION, crawl: { status: "ready" }, content: articleBody("<p>Read</p>"), url: ARTICLE_URL, articleId: "0123456789abcdef0123456789abcdef", appOrigin: ORIGIN, noticeOob: false, now: new Date(NOW) }).slot;
+			}) + renderReaderSlot({ presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "ready" }, content: articleBody("<p>Read</p>"), url: ARTICLE_URL, articleId: "0123456789abcdef0123456789abcdef", appOrigin: ORIGIN, noticeOob: false, now: new Date(NOW) }).slot;
 		const page = startDownload({
 			routes: {
 				[`${ORIGIN}${TRACKED_LISTING}`]: { body: listingPage({ cards }) },
