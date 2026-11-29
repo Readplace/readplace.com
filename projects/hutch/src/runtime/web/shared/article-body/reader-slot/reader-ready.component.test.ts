@@ -402,6 +402,7 @@ describe("renderReaderReady highlight share", () => {
 	function shareButton(input: { html: string; highlight: Highlight; thresholdBytes?: number }): Element {
 		const doc = parse(
 			renderReaderReady({
+				presentation: "article",
 				readerSection: { ...TEST_READER_SECTION, thresholdBytes: input.thresholdBytes ?? READER_SECTION_PAGE_THRESHOLD_BYTES },
 				url: TEST_READER_URL,
 				appOrigin: APP_ORIGIN,

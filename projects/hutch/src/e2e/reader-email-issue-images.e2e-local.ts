@@ -329,7 +329,7 @@ test.describe("Saved newsletter issue sender hints", () => {
 		expectBox(issue.shortHeight, { width: 40, height: 40 });
 		expectBox(issue.malformed, { width: 40, height: 30 });
 		expectBox(issue.linked, { width: 600, height: 450 });
-		expectBox(await read(""), { width: 0, height: 0 });
+		await expect(page.locator(`${READER_CONTENT} img[alt=""]`)).toHaveCount(0);
 		expect(column.width).toBeGreaterThan(600);
 		await expect(page.locator(`${READER_CONTENT} a[href="https://manager.readplace.test/essay"]`)).toHaveAccessibleName("linked illustration");
 

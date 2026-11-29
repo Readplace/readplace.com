@@ -12,6 +12,7 @@ import { articleBody } from "@packages/test-fixtures";
 import { JSDOM } from "jsdom";
 import { parseHTML } from "linkedom";
 import { prepareReaderContent } from "./reader-content";
+import { readerPresentationFor } from "./reader-presentation";
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "./section-pages";
 
 const TEST_READER_SECTION = {
@@ -312,6 +313,7 @@ function prepareAt(input: { url: string; content: string }) {
 		appOrigin: APP_ORIGIN,
 		url: input.url,
 		section: TEST_READER_SECTION,
+		presentation: readerPresentationFor(input.url),
 	});
 }
 

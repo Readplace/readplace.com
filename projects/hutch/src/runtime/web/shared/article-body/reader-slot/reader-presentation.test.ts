@@ -199,7 +199,7 @@ describe("renderReaderReady email-issue presentation", () => {
 				appOrigin: "https://readplace.com",
 				content: articleBody(FOOTER),
 				presentation,
-				highlights: { rows: [highlight], canonicalContentHash: "hash", scope: undefined },
+				highlights: { rows: [highlight], canonicalContentHash: "hash", scope: undefined, share: undefined },
 			});
 
 		const article = render("article");
