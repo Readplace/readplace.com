@@ -1,5 +1,5 @@
 ---
-title: "Highlights and notes that stay on their passage when the article changes"
+title: "Highlights and notes that stay on their passage"
 description: "Select text in the reader to highlight it or add a note, on the web and in the iPhone app. A highlight is stored as its quote and the words around it, so a recrawled article moves it only when the passage moved and lists it as not found when the passage is gone. Highlights also appear in the markdown copy, the EPUB download, the account export and 2 MCP tools."
 tldr: "Highlight and Add note, both marked Beta, appear when text is selected in the reader on the web and in the iPhone app. Readplace stores a highlight as its quote with 32 characters of text on each side rather than as a position, so when an article's shared body is fetched again it compares the new copy with the one the highlight was placed on, follows a passage that moved or was edited, and lists one it cannot find as \"Not found in this version\" instead of guessing. Highlights show in a rail beside the article, in the markdown copy, in the EPUB download and in the account export, and a connected assistant gets list_highlights and create_highlight."
 excerpt: "Highlights and notes in the reader, kept on their passage when the article is fetched again."

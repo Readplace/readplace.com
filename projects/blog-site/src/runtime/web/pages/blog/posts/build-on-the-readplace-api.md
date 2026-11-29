@@ -1,5 +1,5 @@
 ---
-title: "The Readplace API opens your reading list to your own scripts"
+title: "The Readplace API opens your reading list to your scripts"
 description: "The API behind the browser extensions and the phone apps is documented at readplace.com/developers. A script registers with 1 POST and no API key, saves links, reads each article back as Markdown with its summary and highlights, and hard-codes one URL, because the rest arrives in each answer."
 excerpt: "A script against this API hard-codes one URL. Every other address arrives inside the answers."
 tldr: "Anything that can send an HTTP request can now build on a Readplace account. The page at readplace.com/developers documents the API the browser extensions and the phone apps already run on: register with 1 POST and no API key, save links, read each article back as a Markdown document with its summary and the reader's highlights, and file articles into readlists. A script hard-codes the entry URL and a few names, reads every other address out of the answers, and a change to the API ships with its description on that page in the same commit."

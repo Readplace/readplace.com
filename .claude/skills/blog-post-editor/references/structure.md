@@ -10,7 +10,7 @@ A post announcing a shipped change must make the problem it solves legible. Thre
 | `title` | The post `<h1>`, the `<title>`, og/twitter titles, the JSON-LD headline |
 | `description` | The blog index card, the meta description, og/twitter descriptions, JSON-LD |
 
-For typical lengths, measure the three fields across the last 8 posts during the lookback.
+`title` and `description` have length limits, set in the [Frontmatter Schema](../SKILL.md#frontmatter-schema) table, because a search result cuts off a longer one.
 
 The banner is the one an existing user sees first, and it is the only one of the three the banner renders. The banner markup carries the `banner:` hook and a literal "Learn more" link — it never renders `title` or `description`. Those two reach a reader who has already landed on the post or seen it in an index or a search result.
 

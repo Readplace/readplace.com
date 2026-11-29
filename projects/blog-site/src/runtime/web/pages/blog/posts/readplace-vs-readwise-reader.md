@@ -1,5 +1,5 @@
 ---
-title: "Readplace vs Readwise Reader: Which Read-It-Later App Is Right for You?"
+title: "Readplace vs Readwise Reader"
 description: "A fair look at two read-it-later apps with AI. Where Readwise wins, where Readplace wins, and how to pick the right one for you."
 excerpt: "Readwise Reader costs $119.88 a year and does more, so the question is which extras get used."
 tldr: "Readwise Reader ($119.88/year) has the deeper feature set: Ghostreader AI, highlight sync to Obsidian/Notion/Logseq, RSS, a newsletter inbox, PDF and EPUB uploads, YouTube transcripts, podcasts, and listening. Readplace is simpler, with AI TL;DR summaries, OCR for scanned PDFs, an address per newsletter, EPUB download and upload, transcripts of uploaded audio and video, Australian hosting, and source-available code. Pick Readwise if you need highlighting that syncs into a note-taking tool, RSS, YouTube, or listening. Pick Readplace if you want AI summaries and privacy at a lower price."
