@@ -364,10 +364,47 @@ describe("old hutch-vs-* slug redirects", () => {
 		expect(response.headers.location).toBe("/blog/readplace-now-reads-scans-in-15-languages");
 	});
 
+	it("answers an internally tagged old slug with one 301 straight to the current slug", async () => {
+		const response = await request(serve(app)).get(
+			"/blog/hutch-vs-instapaper?utm_medium=internal&utm_source=x&utm_content=y",
+		);
+		expect(response.status).toBe(301);
+		expect(response.headers.location).toBe("/blog/readplace-vs-instapaper");
+	});
+
 	it("should 301 redirect the truncated karakeep slug to the full one", async () => {
 		const response = await request(serve(app)).get("/blog/readplace-vs-karakeep-hosted-vs-self-hosted-read-it");
 		expect(response.status).toBe(301);
 		expect(response.headers.location).toBe("/blog/readplace-vs-karakeep-hosted-vs-self-hosted-read-it-later");
+	});
+});
+
+describe("internally tagged blog URLs", () => {
+	it("301s the blog index to its URL without utm_ parameters, keeping the others", async () => {
+		const response = await request(serve(app)).get("/blog?utm_source=x&utm_medium=internal&utm_content=y&ref=z");
+		expect(response.status).toBe(301);
+		expect(response.headers.location).toBe("/blog?ref=z");
+		expect(response.headers["cache-control"]).toBe("no-store");
+	});
+
+	it("301s a post to its clean URL whatever the case of the utm_ parameter names", async () => {
+		const response = await request(serve(app)).get(
+			`/blog/${firstPost.slug}?utm_medium=internal&UTM_Source=x&utm_content=y`,
+		);
+		expect(response.status).toBe(301);
+		expect(response.headers.location).toBe(`/blog/${firstPost.slug}`);
+	});
+
+	it("serves a post tagged by an outside campaign as it is", async () => {
+		const response = await request(serve(app)).get(`/blog/${firstPost.slug}?utm_source=hn`);
+		expect(response.status).toBe(200);
+	});
+
+	it("answers an internally tagged unknown slug with 404", async () => {
+		const response = await request(serve(app)).get(
+			"/blog/no-such-post?utm_source=x&utm_medium=internal&utm_content=y",
+		);
+		expect(response.status).toBe(404);
 	});
 });
 
