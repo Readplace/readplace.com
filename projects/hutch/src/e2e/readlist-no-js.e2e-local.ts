@@ -104,6 +104,7 @@ test.describe("The readlist is whole without client JavaScript", () => {
 			await expect(page).toHaveURL(/#readlist-smart$/);
 			expect(new URL(page.url()).searchParams.get("utm_content")).toBe("set-preferences");
 			const smart = page.locator("#readlist-smart");
+			await expect(smart).toBeInViewport();
 			await smart.locator('[name="purpose"]').fill("Ideas worth reading again");
 			await smart.getByRole("button", { name: "Make this a Smart Readlist" }).press("Enter");
 			await expect(page.locator('[data-test-smart-filing="smart"]')).toBeVisible();

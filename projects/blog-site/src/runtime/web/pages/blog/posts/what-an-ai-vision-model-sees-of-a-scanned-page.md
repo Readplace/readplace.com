@@ -1,6 +1,6 @@
 ---
 title: "What an AI Vision Model Actually Sees of a Scanned Page"
-description: "An AI vendor shipped a vision model, so I checked whether it could read scanned PDFs better than the Tesseract pipeline Readplace runs today. The answer sat in the vendor's own documentation, published as running JavaScript rather than prose, and it also killed the one argument I had been making in favour of the upgrade."
+description: "Can an AI vision model read scanned PDFs better than Readplace's Tesseract OCR? No: the vendor's own code shrinks a US Letter page to 76 dots per inch."
 excerpt: "A JavaScript constructor in an AI vendor's docs shows its vision model sees a Letter page at 76 dpi."
 tldr: "An AI vendor shipped a vision model, and the obvious question was whether it could read scanned PDFs better than the Tesseract pipeline that handles them today. It cannot, for a reason the vendor publishes as running code rather than prose: every image is resized before inference, which puts a US Letter page at 76 dots per inch. Measuring that also killed the one argument I had been making for the upgrade, and pointed at layout data Tesseract had been computing all along and throwing away."
 slug: "what-an-ai-vision-model-sees-of-a-scanned-page"

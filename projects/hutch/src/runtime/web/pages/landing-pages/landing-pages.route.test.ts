@@ -379,6 +379,7 @@ describe("landing pages", () => {
 			required: field.hasAttribute("required"),
 		}));
 		expect(fields).toEqual([
+			{ tag: "input", type: "hidden", name: "lead", value: "epub", required: false },
 			{ tag: "input", type: "hidden", name: "utm_source", value: "lp-article-to-epub-hero", required: false },
 			{ tag: "input", type: "hidden", name: "utm_medium", value: "internal", required: false },
 			{ tag: "input", type: "hidden", name: "utm_content", value: "try-epub", required: false },
@@ -433,6 +434,40 @@ describe("landing pages", () => {
 		assert(form, "pdf-ocr must render a hero form");
 		expect(form.getAttribute("method")?.toUpperCase()).toBe("GET");
 		expect(form.getAttribute("action")).toBe("/view");
+	});
+
+	it("names EPUB in the /article-to-epub heading and on its convert button", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const buttons = Array.from(doc.querySelectorAll('[data-test-cta="try-epub"]')).map((button) => button.textContent);
+		expect([doc.querySelector("h1")?.textContent, buttons]).toEqual([
+			"Turn any web page into an EPUB.",
+			["Convert to EPUB", "Convert to EPUB"],
+		]);
+	});
+
+	it("asks /article-to-epub for an article address rather than a PDF one", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const fields = Array.from(doc.querySelectorAll("[data-test-lp-input]")).map((input) => {
+			const label = doc.querySelector(`label[for="${input.getAttribute("id")}"]`);
+			assert(label, "an article paste field must have a label");
+			return [input.getAttribute("name"), input.getAttribute("placeholder"), label.textContent];
+		});
+		expect(fields).toEqual([
+			["url", "https://example.com/article", "Link to an article or PDF"],
+			["links", "https://example.com/first-article\nhttps://example.org/second-article", "Links to articles, one per line"],
+			["url", "https://example.com/article", "Link to an article or PDF"],
+		]);
+	});
+
+	it("marks both /article-to-epub forms as leading with the EPUB download", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const leads = Array.from(doc.querySelectorAll('form.lp-action--field[action="/view"]')).map(
+			(form) => form.querySelector('input[type="hidden"][name="lead"]')?.getAttribute("value"),
+		);
+		expect(leads).toEqual(["epub", "epub"]);
 	});
 
 	it("numbers the how-it-works steps from one", async () => {

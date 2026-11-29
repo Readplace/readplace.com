@@ -1,5 +1,5 @@
 ---
-title: "Sort your reading into 15 readlists, and pin the 4 you open most"
+title: "Sort your reading into 15 readlists, pin the 4 you open most"
 description: "The readlist limit is now 15, up from 7, and the sidebar stays short while the lists multiply. Pin up to 4 readlists, keep the open one in view, and reach the rest through a More readlists panel that filters as you type. From a card's Move to dialog to the Gmail sender mapping, a readlist picker that offers more than 10 lists grows a filter too."
 excerpt: "The cap moved from 7 to 15, and the sidebar learned to stay short while the lists multiply."
 tldr: "The readlist limit is 15 now, up from 7. Past 7 readlists the sidebar shows All, the open readlist and up to 4 pinned rows, and the rest wait under More readlists, a panel where typing filters the rows and Enter opens the first match. Pin and Unpin sit in each readlist's menu, next to Edit and Delete. From a card's Move to dialog to the Gmail sender mapping, readlist pickers scroll their rows with the buttons held in view, and a picker that offers more than 10 readlists shows a filter that narrows its rows as you type."

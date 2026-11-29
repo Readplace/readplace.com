@@ -25,6 +25,7 @@ import type { PageBody } from "@packages/web-shell";
 
 import { renderArticleBody, renderArticleRail } from "../../shared/article-body/article-body.component";
 import {
+	type DownloadEmphasis,
 	WebReader,
 	renderReaderDownloadsSlotOob,
 } from "../../shared/article-body/reader-actions/reader-actions.component";
@@ -115,7 +116,7 @@ interface ViewEndCtaGuideAction {
 	kind: "guide";
 	key: "download-epub";
 	label: "Download EPUB";
-	variant: "secondary";
+	variant: "primary" | "secondary";
 	popoverId: typeof DOWNLOAD_GUIDE_POPOVER_ID;
 }
 
@@ -191,8 +192,17 @@ export function viewEpubHref(input: { articleUrl: string; utmSource: "view-artic
 	);
 }
 
-export function renderViewDownloadsOob(params: { articleUrl: string; guide: EpubDownloadGuide | undefined }): string {
-	return renderReaderDownloadsSlotOob({ downloadHref: viewEpubHref({ articleUrl: params.articleUrl, utmSource: "view-article" }), guide: params.guide, placements: ["toolbar"] });
+export function renderViewDownloadsOob(params: {
+	articleUrl: string;
+	guide: EpubDownloadGuide | undefined;
+	emphasis: DownloadEmphasis;
+}): string {
+	return renderReaderDownloadsSlotOob({
+		downloadHref: viewEpubHref({ articleUrl: params.articleUrl, utmSource: "view-article" }),
+		guide: params.guide,
+		emphasis: params.emphasis,
+		placements: ["toolbar"],
+	});
 }
 
 function viewShareInput(input: {
@@ -246,6 +256,7 @@ export interface ViewPageInput {
 	actions: ViewAction[];
 	epubDownloadHref?: string;
 	epubDownloadGuide?: EpubDownloadGuide;
+	epubDownloadEmphasis: DownloadEmphasis;
 	saveTip: SaveTip;
 	extensionInstallUrl?: string;
 	crawlVersions?: ArticleVersion[];
@@ -283,6 +294,7 @@ export function ViewPage(input: ViewPageInput): PageBody {
 					: { popoverId: SHARE_DIALOG_POPOVER_ID, fallbackHtml: renderShareFallbacks(share) },
 			epubDownloadHref: input.epubDownloadHref,
 			epubDownloadGuide: input.epubDownloadGuide,
+			epubDownloadEmphasis: input.epubDownloadEmphasis,
 		},
 	});
 	const localHighlights = input.offersLocalHighlights

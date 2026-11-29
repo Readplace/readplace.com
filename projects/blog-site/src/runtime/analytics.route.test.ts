@@ -125,21 +125,45 @@ describe("blog analytics instrumentation", () => {
 		expect(cookieNames(setCookieHeaders(res))).not.toContain("hutch_vid");
 	});
 
-	it("records an internal-medium link as a click and strips its utm_source from the pageview", async () => {
+	it("records an internal-medium link as a click on the uncacheable 301 to the clean URL, with no pageview for the redirect", async () => {
 		const res = await browserGet(
 			guestResolver,
 			`/blog/${firstSlug}?utm_source=changelog-banner&utm_medium=internal&utm_content=read-more`,
 		);
 
-		expect(res.status).toBe(200);
+		expect(res.status).toBe(301);
+		expect(res.headers.location).toBe(`/blog/${firstSlug}`);
+		expect(res.headers["cache-control"]).toBe("no-store");
+		expect(cookieNames(setCookieHeaders(res))).toEqual(expect.arrayContaining(["hutch_click"]));
 		expect(clicks()).toHaveLength(1);
 		expect(clicks()[0]).toMatchObject({
 			utm_source: "changelog-banner",
 			utm_medium: "internal",
 			utm_content: "read-more",
+			is_authenticated: 0,
 		});
-		expect(pageviews()).toHaveLength(1);
-		expect(pageviews()[0].utm_source).toBeUndefined();
+		expect(pageviews()).toHaveLength(0);
+	});
+
+	it("marks the click on an internal-medium redirect as authenticated for a signed-in reader", async () => {
+		const res = await browserGet(
+			authedResolver,
+			`/blog/${firstSlug}?utm_source=changelog-banner&utm_medium=internal&utm_content=read-more`,
+		).set("Cookie", "hutch_sid=valid");
+
+		expect(res.status).toBe(301);
+		expect(clicks()).toHaveLength(1);
+		expect(clicks()[0].is_authenticated).toBe(1);
+	});
+
+	it("redirects a crawler on an internal-medium link to the clean URL and counts no click", async () => {
+		const res = await request(serve(makeApp(guestResolver)))
+			.get(`/blog/${firstSlug}?utm_source=changelog-banner&utm_medium=internal&utm_content=read-more`)
+			.set("User-Agent", "Googlebot/2.1 (+http://www.google.com/bot.html)");
+
+		expect(res.status).toBe(301);
+		expect(res.headers.location).toBe(`/blog/${firstSlug}`);
+		expect(events).toHaveLength(0);
 	});
 
 	it("emits nothing for a crawler user-agent", async () => {

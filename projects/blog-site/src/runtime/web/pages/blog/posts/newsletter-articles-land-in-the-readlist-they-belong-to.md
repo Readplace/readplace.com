@@ -1,5 +1,5 @@
 ---
-title: "Newsletter articles land in the readlist they belong to, without losing the rest"
+title: "Newsletter articles land in the readlist they belong to"
 description: "Articles linked from a newsletter stay saved in All, and the ones that fit a readlist's written purpose are also filed in that readlist. Each call shows on the email page, where 1 tap reverses it."
 excerpt: "The AI leaves a highway teardown out of the Cities readlist, and the article is saved anyway."
 tldr: "Each article link saved from a newsletter routed to a readlist lands in All, and AI also files the links that fit the readlist's written purpose into that readlist. Readplace marks every call on the email page \"Fits\" or \"Not for\" with the readlist's name, plus a short reason unless the AI couldn't tell. 1 tap reverses it. A link the AI misjudges stays in All, and the newest 20 of those taps per readlist go to the AI as examples when it judges later issues."

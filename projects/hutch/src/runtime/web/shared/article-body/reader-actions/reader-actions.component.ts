@@ -45,6 +45,8 @@ export interface ReaderReadlistPicker {
 
 type ReaderControlPlacement = "toolbar" | "menu";
 
+export type DownloadEmphasis = "icon" | "labelled";
+
 interface DialogTrigger {
 	popoverId: string;
 	fallbackHtml: string;
@@ -83,6 +85,7 @@ export type ReaderSharing = OfferedSharing | WithheldSharing | ShareWithheldShar
 
 export type ActionButtons = {
 	backLink?: { topHref: string; label: string };
+	epubDownloadEmphasis?: DownloadEmphasis;
 	markReadActions?: ReadonlyArray<MarkReadAction>;
 	readlistPicker: ReaderReadlistPicker | undefined;
 	menu?: { deleteItemsHtml: string };
@@ -123,11 +126,13 @@ function markReadFields(action: MarkReadAction | undefined) {
 	};
 }
 
-function downloadsSlotView(params: { href: string | undefined; guide: EpubDownloadGuide | undefined }) {
+function downloadsSlotView(params: { href: string | undefined; guide: EpubDownloadGuide | undefined; emphasis: DownloadEmphasis }) {
 	if (params.href === undefined) return { visible: false };
-	if (params.guide === undefined) return { visible: true, link: { href: params.href } };
+	const labelled = params.emphasis === "labelled";
+	if (params.guide === undefined) return { visible: true, labelled, link: { href: params.href } };
 	return {
 		visible: true,
+		labelled,
 		popover: {
 			popoverId: DOWNLOAD_GUIDE_POPOVER_ID,
 			fallbackHtml: renderDownloadGuideFallback(params.guide),
@@ -160,7 +165,11 @@ function downloadsView(actionBtns: ActionButtons) {
 			popover: { ...actionBtns.withheld, testAction: "download-withheld", disabled: true },
 		};
 	}
-	return downloadsSlotView({ href: actionBtns.epubDownloadHref, guide: actionBtns.epubDownloadGuide });
+	return downloadsSlotView({
+		href: actionBtns.epubDownloadHref,
+		guide: actionBtns.epubDownloadGuide,
+		emphasis: actionBtns.epubDownloadEmphasis ?? "icon",
+	});
 }
 
 function renderReaderDownloads(params: {
@@ -180,12 +189,13 @@ function renderReaderShare(params: { actionBtns: ActionButtons; placement: Reade
 export function renderReaderDownloadsSlotOob(params: {
 	downloadHref: string;
 	guide: EpubDownloadGuide | undefined;
+	emphasis: DownloadEmphasis;
 	placements: readonly ReaderControlPlacement[];
 }): string {
 	return params.placements
 		.map((placement) =>
 			renderReaderDownloads({
-				view: downloadsSlotView({ href: params.downloadHref, guide: params.guide }),
+				view: downloadsSlotView({ href: params.downloadHref, guide: params.guide, emphasis: params.emphasis }),
 				placement,
 				oob: true,
 			}),
@@ -201,6 +211,7 @@ export function renderReaderDownloadsOob(params: {
 	return renderReaderDownloadsSlotOob({
 		downloadHref: articleEpubHref({ articleUrl: params.articleUrl, utmSource: "reader", appClient: params.appClient }),
 		guide: params.guide,
+		emphasis: "icon",
 		placements: ["toolbar", "menu"],
 	});
 }
