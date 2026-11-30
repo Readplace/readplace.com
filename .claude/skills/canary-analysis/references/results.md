@@ -313,3 +313,28 @@ Unique verified recoveries: 6 of 85 (7.1%). Four are full: the three Reddit rows
 | FAI PDF demoted on recrawl, row 14 | No | None | Left on the report. The row was ready at merge time, so ignoring it would hide a future regression. | n/a |
 
 Unique verified recoveries: 1 of 20 (5%).
+
+## 30 November 2026, the rows on #1566
+
+[#1566](https://github.com/Readplace/readplace.com/issues/1566) reported 6 eligible failures. The denominator is those 6.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Logged-out `/view` saves reported as unknown history, all rows | Yes | [logged-out /view group](https://github.com/Readplace/readplace.com/commit/9c858058f874187da34fcfb1ddaaaa0c06d79ecc), retained | Report plumbing, not a recovery. A crawl a logged-out `/view` save admits now has its own access group instead of other or unknown. | n/a |
+| HTML-escaped `&amp;` query separator in the stored key, row 1 | Ignored by key | None. The private key list was updated | The escape is written by the link's source (forwarded newsletters, a pasted address, an extension tab URL), not by Readplace. Decoding it would re-key 23 rows. The owner chose to act only if it recurs. | n/a |
+| McKinsey host block, row 2 | No code change | None | The owner saved the page with the browser extension, and the reader's capture now serves it: ready, with a summary. The crawler still cannot reach the origin, so the host block recorded on #1548 stands. | n/a, reader capture |
+| Reading-site single-page app, row 4, and an archive homepage, row 6 | No code change | None | Both are ready since the owner saved them with the extension. Their short bodies are why the summary was skipped. | n/a, reader capture |
+| Source file on a code-hosting site, row 3, and a hostname with no site, row 5 | Ignored by key | None. The private key list was updated | Neither is an article. | n/a |
+
+Unique verified recoveries by a code fix: 0 of 6.
+
+## 30 November 2026, the rows on #1571
+
+[#1571](https://github.com/Readplace/readplace.com/issues/1571) reported 4 eligible failures, all saved in the day before the scan. The denominator is those 4.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Non-article destinations: a newsletter's subscribe page filed by a readlist (row 1), a DRM ebook reader (row 2), a statistics dashboard (row 4) | Ignored by key | None. The private key list was updated | None of them holds an article. | n/a |
+| Code-hosting file address with no file path, row 3 | Ignored by key | None. The private key list was updated | The host answers that address with 302, 429 or 503 between tries, while the same commit's tree address loads. A single row, saved by the owner. | n/a |
+
+Unique verified recoveries: 0 of 4.
