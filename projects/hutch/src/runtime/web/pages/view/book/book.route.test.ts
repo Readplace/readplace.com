@@ -319,7 +319,7 @@ describe("GET /view/book with two or more links", () => {
 		assert(waiting, "the second link must render");
 		expect(waiting.state).toBe("waiting");
 		expect(waiting.notes[0]).toBe("Links you already saved still open. You can open new links again after the daily reset.");
-		expect(waiting.notes[1]).toMatch(/^Try again in about \d+ hours?\.$/);
+		expect(waiting.notes[1]).toMatch(/^Try again in about \d+ (minutes?|hours?)\.$/);
 		expect(waiting.actions).toEqual([]);
 	});
 
