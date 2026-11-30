@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import request from "supertest";
 import { JSDOM } from "jsdom";
+import { withInternalTracking } from "@packages/web-shell";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
@@ -40,7 +41,9 @@ describe("before the new action is admitted", () => {
 		const refused = await agent.post("/queue/manage/preview").type("form").send({ extent: "all", action: "read-everywhere" }).expect(409);
 		const page = view(refused.text);
 		expect(page.querySelector("main [role=alert]")?.textContent).toBe(t("manage.staleForm"));
-		expect(page.querySelector("main a")?.textContent).toBe(t("manage.back"));
+		const back = page.querySelector("main a.bulk-status__back");
+		expect(back?.textContent).toBe(t("manage.back"));
+		expect(back?.getAttribute("href")).toBe(withInternalTracking("/queue", { source: "manage-articles", content: "stale-form" }));
 		expect(refused.headers.location).toBeUndefined();
 		expect(dispatch).not.toHaveBeenCalled();
 	});
