@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { Logger, noopLogger } from "@packages/logger";
-import { EmailLinkOrdinalSchema, type InboxEmailLinkStore } from "@packages/domain/inbox";
+import {
+	EmailLinkOrdinalSchema,
+	type InboxEmailLinkStore,
+	LinkSweepIdSchema,
+	PreviewAttemptGenerationSchema,
+	PreviewAttemptIdSchema,
+} from "@packages/domain/inbox";
 import { UserIdSchema } from "@packages/domain/user";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { initInMemoryInboxEmailLink } from "@packages/test-fixtures/providers/inbox-email";
@@ -89,6 +95,30 @@ describe("initCrawlEmailLinkPreviewDlqHandler", () => {
 		const link = await getLink(store);
 		expect(link.status).toBe("crawled");
 		expect(link.title).toBe("A title");
+	});
+
+	it("leaves a link a demand attempt took untouched", async () => {
+		const store = initInMemoryInboxEmailLink();
+		await seed(store, { status: "crawled", title: "A title" });
+		await store.claimLinkPreviewAttempt({
+			userId: USER,
+			receivedAtMessageId: RAM,
+			ordinal: EmailLinkOrdinalSchema.parse("0000"),
+			expectedGeneration: PreviewAttemptGenerationSchema.parse(0),
+			expectedStatus: "crawled",
+			sweepId: LinkSweepIdSchema.parse("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"),
+			attemptId: PreviewAttemptIdSchema.parse("6f1c2b8e-3a4d-4e5f-9a0b-1c2d3e4f5a6b"),
+			claimedAt: "2026-11-29T00:00:00.000Z",
+			leaseUntil: "2026-11-29T03:00:00.000Z",
+			cooldownCutoff: "2026-11-28T00:00:00.000Z",
+		});
+		const run = makeHandler(store.failPendingLink);
+
+		const result = await run(commandBody());
+
+		assert(result);
+		expect(result.batchItemFailures).toHaveLength(0);
+		expect(await getLink(store)).toMatchObject({ status: "crawled", title: "A title", previewAttempt: { state: "in-flight" } });
 	});
 
 	it("ACKs a command whose envelope does not identify a link", async () => {

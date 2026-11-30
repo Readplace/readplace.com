@@ -5,11 +5,8 @@ import assert from "node:assert";
 import type { Request, Response, Router } from "express";
 import express from "express";
 import {
-	EmailLinkOrdinalSchema,
-	inboxEmailPath,
 	parseEmailIssueArticleUrl,
 } from "@packages/domain/inbox";
-import type { IssueLinksSectionInput } from "../../shared/issue-links/issue-links.component";
 import type {
 	ResolveReaderProvenance,
 } from "../../shared/article-body/article-header/resolve-reader-provenance";
@@ -51,7 +48,7 @@ import type { ReadlistSlug } from "@packages/domain/readlist";
 import type {
 	ReaderReadlistFiling,
 } from "./reader-readlist-filing";
-import { computeArticleContentVersion, withHighlightsVersion } from "../../shared/article-content-version";
+import { computeArticleContentVersion, withHighlightsVersion, withIssueLinksVersion } from "../../shared/article-content-version";
 import { readerCachePolicy } from "./reader-cache-policy";
 import { VIEW_BACK_LINK } from "./reader-skeleton/reader-skeleton.component";
 import type { PageBody } from "@packages/web-shell";
@@ -82,7 +79,7 @@ import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { highlightActionUrl } from "./highlight-surface";
 import { highlightFormScopeFor, initReaderHighlightOptions } from "./reader-highlight-options";
-import { type ReadlistShared, joinedSurfaceQuery, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, readerReadlistFilingFrom, ISSUE_LINK_SAVED_PARAM, ISSUE_LINK_DAILY_LIMIT_PARAM, readerEpubHrefFor } from "./readlist-shared";
+import { type ReadlistShared, joinedSurfaceQuery, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, readerReadlistFilingFrom, readerEpubHrefFor } from "./readlist-shared";
 import { ReadlistSlugsSchema } from "./readlist-slugs";
 
 const pastReadsComputeUrlFor = (params: {
@@ -198,11 +195,11 @@ function withOfflineReading(page: PageBody, cspNonce: CspNonce): PageBody {
 
 export function initReaderPageRoutes(deps: Pick<
 		ReadlistDependencies,
-		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "findArticleCrawlVersions" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readArticleContent" | "requestResolutionOnView" | "listArticleHighlights" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
+		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "findArticleCrawlVersions" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
 	> & { buildArticleEpub: BuildArticleEpub }, shared: ReadlistShared): { router: Router; renderOwnerReader: RenderOwnerReader } {
 	const router = express.Router();
 	const readerHighlightOptions = initReaderHighlightOptions(deps);
-	const { requestReadlistContext, storeFor, reader, pollUrlBuilderFor, ownerReaderSection, readerPathForReadlist, readerReturnPath, epubGuideFor } = shared;
+	const { requestReadlistContext, storeFor, reader, pollUrlBuilderFor, ownerReaderSection, readerPathForReadlist, readerReturnPath, epubGuideFor, issueLinksPanelFor } = shared;
 
 	const resolveReaderPermalinkIn = (readlist: ReadlistSlug) =>
 		initReaderPermalink({
@@ -219,31 +216,6 @@ export function initReaderPageRoutes(deps: Pick<
 		current.searchParams.delete(FILED_READLIST_PARAM);
 		current.searchParams.delete(OPEN_NOTE_PARAM);
 		return `${current.pathname}${current.search}`;
-	};
-
-	const issueLinksFor = async (req: Request, article: SavedArticle): Promise<IssueLinksSectionInput | undefined> => {
-		const issue = parseEmailIssueArticleUrl(article.url);
-		if (issue === undefined) return undefined;
-		const { links, meta } = await deps.listIssueLinks({
-			userId: article.userId,
-			receivedAtMessageId: issue.receivedAtMessageId,
-		});
-		return {
-			links,
-			extraction: meta === undefined ? "pending" : meta.extractionFailed ? "failed" : "finished",
-			saveStates: await deps.findIssueLinkSaveStates({ userId: article.userId, urls: links.map((link) => link.url) }),
-			justSaved: EmailLinkOrdinalSchema.safeParse(req.query[ISSUE_LINK_SAVED_PARAM]).data,
-			dailyLimitReached: EmailLinkOrdinalSchema.safeParse(req.query[ISSUE_LINK_DAILY_LIMIT_PARAM]).success,
-			saveUrl: withInternalTracking(`${READLIST_PATH}/${article.id.value}/issue-links`, {
-				source: "reader",
-				content: "save-issue-link",
-			}),
-			returnTo: readerReturnPath(req, article.id.value),
-			inboxHref: withInternalTracking(`${inboxEmailPath(issue.receivedAtMessageId)}?tab=articles`, {
-				source: "reader",
-				content: "open-issue-in-inbox",
-			}),
-		};
 	};
 
 	const epubHrefFor = (req: Request, article: SavedArticle, content: string | undefined): string | undefined =>
@@ -352,13 +324,16 @@ export function initReaderPageRoutes(deps: Pick<
 			deps.findArticleCrawlStatus(url),
 			deps.findGeneratedSummary({ url, viewer: params.viewer, generatedContent: params.generatedContent }),
 		]);
-		const resolved = await deps.requestResolutionOnView({
-			surface: "reader",
-			viewer: params.viewer,
-			generatedContent: params.generatedContent,
-			viewerCanCapture: requestCanCapture(req),
-			articles: [{ url, crawl, summary }],
-		});
+		const [resolved] = await Promise.all([
+			deps.requestResolutionOnView({
+				surface: "reader",
+				viewer: params.viewer,
+				generatedContent: params.generatedContent,
+				viewerCanCapture: requestCanCapture(req),
+				articles: [{ url, crawl, summary }],
+			}),
+			deps.requestIssueLinksOnView({ surface: "reader", viewer: params.viewer, urls: [url] }),
+		]);
 		return reader.resolveReaderStateFrom(params, resolved.get(url) ?? { crawl, summary });
 	};
 
@@ -550,9 +525,14 @@ export function initReaderPageRoutes(deps: Pick<
 			userId: ownedArticle.userId,
 			url: ArticleResourceUniqueId.parse(ownedArticle.url).value,
 		});
-		const contentVersion = withHighlightsVersion({
-			contentVersion: resolved.contentVersion,
-			highlights: highlightRows,
+		const issuePanel = await issueLinksPanelFor(req, ownedArticle, { returnTo: readerReturnPath(req, ownedArticle.id.value), pollCount: 0 });
+		const issueLinks = issuePanel?.section;
+		const contentVersion = withIssueLinksVersion({
+			contentVersion: withHighlightsVersion({
+				contentVersion: resolved.contentVersion,
+				highlights: highlightRows,
+			}),
+			issueLinksRevision: issuePanel?.activity.revision,
 		});
 		const highlights: ReaderPageHighlights = {
 			...(await readerHighlightOptions(req, {
@@ -593,11 +573,11 @@ export function initReaderPageRoutes(deps: Pick<
 						path: `${READLIST_PATH}/${ownedArticle.id.value}/view`,
 						...highlightFormScopeFor(req, ownedArticle.id.value),
 					});
-		const issueLinks = await issueLinksFor(req, ownedArticle);
 		const readerSettled =
 			state.readerPollUrl === undefined &&
 			state.summaryPollUrl === undefined &&
-			related.status !== "pending";
+			related.status !== "pending" &&
+			(issuePanel === undefined || issuePanel.activity.settled);
 		const readerCacheControl = readerCachePolicy({
 			requestedVersion: req.query.v,
 			currentVersion: contentVersion,

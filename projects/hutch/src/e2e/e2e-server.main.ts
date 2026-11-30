@@ -30,7 +30,20 @@ import {
 	gmailHistoryImportRawKey,
 	settledCount,
 } from '@packages/domain/gmail'
-import { AliasNameSchema, type InboxAddress, InboxAddressSchema, formatEmailLinkOrdinal } from '@packages/domain/inbox'
+import {
+	AliasNameSchema,
+	EmailLinkOrdinalSchema,
+	type InboxAddress,
+	InboxAddressSchema,
+	LinkSweepIdSchema,
+	MessageIdSchema,
+	PREVIEW_ATTEMPT_LEASE_MS,
+	PreviewAttemptGenerationSchema,
+	PreviewAttemptIdSchema,
+	emailIssueArticleUrl,
+	emailIssueReceivedAt,
+	formatEmailLinkOrdinal,
+} from '@packages/domain/inbox'
 import { NewsletterCatalogDocumentSchema, NewsletterCatalogRecordSchema } from '@packages/domain/newsletter-catalog'
 import {
 	DEFAULT_READLIST_SLUG,
@@ -801,6 +814,115 @@ server.post('/e2e/seed-inbox-article-queued', async (req, res) => {
 	}
 	await fixture.onboardingSignals.recordInboxArticleQueued({ userId: parsed.data.userId })
 	res.status(201).json({ ok: true })
+})
+
+const SeedEmailIssueBody = z.object({
+	userId: UserIdSchema,
+	receivedAtMessageId: z.string(),
+	senderEmail: z.email(),
+	subject: z.string(),
+	content: z.string(),
+	links: z
+		.array(
+			z.object({
+				url: z.url(),
+				anchorText: z.string(),
+				status: z.enum(['crawled', 'failed']),
+				failureReason: z.string().optional(),
+			}),
+		)
+		.min(1),
+})
+server.post('/e2e/seed-email-issue', async (req, res) => {
+	const { userId, receivedAtMessageId, senderEmail, subject, content, links } = SeedEmailIssueBody.parse(req.body)
+	const receivedAt = emailIssueReceivedAt(receivedAtMessageId)
+	const url = emailIssueArticleUrl({ userId, receivedAtMessageId })
+	await fixture.inboxEmail.inboxEmailStore.putEmail({
+		userId,
+		senderEmail,
+		receivedAt,
+		messageId: MessageIdSchema.parse(receivedAtMessageId.slice(receivedAt.length + 1)),
+		receivedAtMessageId,
+		recipientAddress: InboxAddressSchema.parse('in-e2e000@read.place'),
+		subject,
+		status: 'received',
+		rawEmailS3Key: 'raw',
+		bodyS3Key: 'body',
+		linkCounts: undefined,
+	})
+	const now = new Date().toISOString()
+	const sweepId = LinkSweepIdSchema.parse(crypto.randomUUID())
+	await fixture.inboxEmail.inboxEmailStore.claimLinkSweep({ userId, receivedAtMessageId, sweepId, now, leaseUntil: now, cooldownCutoff: now })
+	await fixture.inboxEmail.inboxEmailStore.completeLinkSweep({ userId, receivedAtMessageId, sweepId, completedAt: now })
+	const { saved } = await fixture.articleStore.saveArticle({
+		userId,
+		url,
+		metadata: { title: subject, siteName: senderEmail, excerpt: subject, wordCount: 480 },
+		estimatedReadTime: calculateReadTime(480),
+		provenance: { kind: 'email', senderEmail },
+		savedAt: await fixture.articleStore.allocateSavedAt({ userId }),
+		saveTrigger: 'manual',
+	})
+	await fixture.articleStore.writeContent({ url, content })
+	await fixture.articleCrawl.markCrawlReady({ url })
+	for (const [index, link] of links.entries()) {
+		const ordinal = formatEmailLinkOrdinal(index)
+		await fixture.inboxEmail.inboxEmailLinkStore.putLink({
+			userId,
+			receivedAtMessageId,
+			ordinal,
+			url: link.url,
+			resolvedUrl: undefined,
+			status: link.status,
+			title: undefined,
+			excerpt: undefined,
+			siteName: undefined,
+			imageUrl: undefined,
+			failureReason: link.failureReason,
+			skipReason: undefined,
+			anchorText: link.anchorText,
+		})
+		await fixture.inboxEmail.inboxEmailLinkStore.claimLinkPreviewAttempt({
+			userId,
+			receivedAtMessageId,
+			ordinal,
+			expectedGeneration: PreviewAttemptGenerationSchema.parse(0),
+			expectedStatus: link.status,
+			sweepId,
+			attemptId: PreviewAttemptIdSchema.parse(crypto.randomUUID()),
+			claimedAt: now,
+			leaseUntil: new Date(Date.now() + PREVIEW_ATTEMPT_LEASE_MS).toISOString(),
+			cooldownCutoff: now,
+		})
+	}
+	await fixture.inboxEmail.inboxEmailLinkStore.putLinksMeta({ userId, receivedAtMessageId, meta: { truncated: false, extractionFailed: false } })
+	res.status(201).json({ ok: true, articleId: saved.id.value })
+})
+
+const SettleEmailLinkPreviewBody = z.object({
+	userId: UserIdSchema,
+	receivedAtMessageId: z.string(),
+	ordinal: EmailLinkOrdinalSchema,
+	result: z.discriminatedUnion('kind', [
+		z.object({
+			kind: z.literal('resolved'),
+			destination: z.url(),
+			metadata: z.object({ title: z.string(), excerpt: z.string(), siteName: z.string() }),
+		}),
+		z.object({ kind: z.literal('unavailable'), outcome: z.literal('blocked') }),
+	]),
+})
+server.post('/e2e/settle-email-link-preview', async (req, res) => {
+	const { userId, receivedAtMessageId, ordinal, result } = SettleEmailLinkPreviewBody.parse(req.body)
+	const links = fixture.inboxEmail.inboxEmailLinkStore
+	const held = (await links.getLink({ userId, receivedAtMessageId, ordinal }))?.previewAttempt
+	assert(held?.state === 'in-flight', 'the e2e demand worker settles the attempt the seed left in flight')
+	const settled = await links.settleLinkPreviewAttempt({
+		attempt: { userId, receivedAtMessageId, ordinal, generation: held.generation, attemptId: held.attemptId },
+		settledAt: new Date().toISOString(),
+		result: result.kind === 'resolved' ? { ...result, metadata: { ...result.metadata, imageUrl: undefined } } : result,
+	})
+	res.status(200).json({ settled })
 })
 
 server.post('/e2e/seed-smart-readlist-milestone', async (req, res) => {

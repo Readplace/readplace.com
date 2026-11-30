@@ -49,6 +49,7 @@ import { MAX_POLLS } from "@packages/web-shell";
 import { parsePollParam } from "@packages/web-shell";
 import { renderLockedNextRead, renderNextRead } from "../../shared/next-read/next-read.component";
 import { renderPastReadsSection } from "../../shared/past-reads/past-reads.component";
+import { renderIssueLinksSection } from "../../shared/issue-links/issue-links.component";
 import { safeReturnPath } from "../../shared/safe-return-path";
 import {
 	extensionInstallUrlIfMissing,
@@ -62,7 +63,7 @@ import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { initReaderHighlightOptions } from "./reader-highlight-options";
 import { initRequestRelatedPasses } from "./request-related-passes";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
-import { type ReadlistShared, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, ISSUE_LINK_SAVED_PARAM, ISSUE_LINK_DAILY_LIMIT_PARAM, downloadsOwnerEpub, readerEpubHrefFor } from "./readlist-shared";
+import { type ReadlistShared, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, ISSUE_LINK_SAVED_PARAM, ISSUE_LINK_DAILY_LIMIT_PARAM, ISSUE_LINKS_MAX_POLLS, downloadsOwnerEpub, readerEpubHrefFor } from "./readlist-shared";
 
 const HTMX_STOP_POLLING_STATUS = 286;
 
@@ -76,7 +77,7 @@ export function initReaderPanelRoutes(
 	const router = express.Router();
 	const requestRelatedPasses = initRequestRelatedPasses(deps);
 	const readerHighlightOptions = initReaderHighlightOptions(deps);
-	const { saveArticleAtReadlistTop, requestReadlistContext, storeFor, reader, pollUrlBuilderFor, ownerReaderSection, readerPathForReadlist, readerReturnPath, epubGuideFor } = shared;
+	const { saveArticleAtReadlistTop, requestReadlistContext, storeFor, reader, pollUrlBuilderFor, ownerReaderSection, readerPathForReadlist, readerReturnPath, epubGuideFor, issueLinksPanelFor } = shared;
 
 	const ownerReaderViewFailedOob = (req: Request): ReaderViewFailedOob =>
 		isNativeSurface(req)
@@ -329,6 +330,23 @@ export function initReaderPanelRoutes(
 		}
 		returnTo.searchParams.set(ISSUE_LINK_SAVED_PARAM, target.ordinal);
 		res.redirect(303, `${returnTo.pathname}${returnTo.search}#issue-links`);
+	});
+
+	router.get("/:id/issue-links", async (req: Request<{ id: string }>, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const parsedId = ReaderArticleHashIdSchema.safeParse(req.params.id);
+		const article = parsedId.success ? await deps.findArticleById(parsedId.data, req.userId) : null;
+		const panel = article === null
+			? undefined
+			: await issueLinksPanelFor(req, article, {
+					returnTo: safeReturnPath(req.query.returnTo),
+					pollCount: parsePollParam(req.query.poll, ISSUE_LINKS_MAX_POLLS),
+				});
+		if (panel === undefined) {
+			res.status(HTMX_STOP_POLLING_STATUS).type("html").send("");
+			return;
+		}
+		res.set("Cache-Control", "private, no-cache").type("html").send(renderIssueLinksSection(panel.section));
 	});
 
 	// Poll fragment for the "Previously read on this topic" section. A pure read,

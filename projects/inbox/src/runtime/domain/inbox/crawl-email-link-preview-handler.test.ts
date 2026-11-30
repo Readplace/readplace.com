@@ -7,7 +7,13 @@ import {
 	initCrawlAndFinalizeArticle,
 } from "@packages/finalize-article";
 import { Logger, noopLogger } from "@packages/logger";
-import { EmailLinkOrdinalSchema, type InboxEmailLinkStore } from "@packages/domain/inbox";
+import {
+	EmailLinkOrdinalSchema,
+	type InboxEmailLinkStore,
+	LinkSweepIdSchema,
+	PreviewAttemptGenerationSchema,
+	PreviewAttemptIdSchema,
+} from "@packages/domain/inbox";
 import { UserIdSchema } from "@packages/domain/user";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { initInMemoryInboxEmailLink } from "@packages/test-fixtures/providers/inbox-email";
@@ -537,6 +543,72 @@ describe("initCrawlEmailLinkPreviewHandler", () => {
 		expect(result.batchItemFailures).toHaveLength(0);
 		expect(crawls).toBe(0);
 		expect((await getLink(store)).status).toBe("skipped");
+	});
+
+	it("makes no crawl request on a redelivery when a demand attempt holds the row", async () => {
+		const store = initInMemoryInboxEmailLink();
+		await seedPending(store);
+		const pending = await getLink(store);
+		let crawls = 0;
+		const run = makeHandler({
+			crawlAndFinalize: async () => {
+				crawls += 1;
+				return transientReset;
+			},
+			setLinkOutcome: store.setLinkOutcome,
+			getLink: async () => ({
+				...pending,
+				previewAttempt: {
+					generation: PreviewAttemptGenerationSchema.parse(1),
+					attemptId: PreviewAttemptIdSchema.parse("6f1c2b8e-3a4d-4e5f-9a0b-1c2d3e4f5a6b"),
+					sweepId: LinkSweepIdSchema.parse("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"),
+					state: "in-flight",
+					claimedAt: "2026-11-29T00:00:00.000Z",
+					leaseUntil: "2026-11-29T03:00:00.000Z",
+					settledAt: undefined,
+					outcome: undefined,
+				},
+			}),
+		});
+
+		const result = await run(commandBody(), 2);
+
+		assert(result);
+		expect(result.batchItemFailures).toHaveLength(0);
+		expect(crawls).toBe(0);
+	});
+
+	it.each<{ name: string; crawl: CrawlAndFinalizeResult }>([
+		{ name: "crawled", crawl: fetched({ title: "Late", siteName: "Example", excerpt: "Late" }) },
+		{ name: "failed", crawl: { status: "not-found", httpStatus: 404 } },
+	])("acks a $name import outcome that arrives after a demand attempt took the row, leaving the row as the attempt left it", async ({ crawl }) => {
+		const store = initInMemoryInboxEmailLink();
+		await seedPending(store);
+		await store.setLinkOutcome({
+			userId: USER,
+			receivedAtMessageId: RAM,
+			ordinal: EmailLinkOrdinalSchema.parse("0000"),
+			outcome: { status: "failed", failureReason: "blocked", resolvedUrl: undefined },
+		});
+		await store.claimLinkPreviewAttempt({
+			userId: USER,
+			receivedAtMessageId: RAM,
+			ordinal: EmailLinkOrdinalSchema.parse("0000"),
+			expectedGeneration: PreviewAttemptGenerationSchema.parse(0),
+			expectedStatus: "failed",
+			sweepId: LinkSweepIdSchema.parse("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"),
+			attemptId: PreviewAttemptIdSchema.parse("6f1c2b8e-3a4d-4e5f-9a0b-1c2d3e4f5a6b"),
+			claimedAt: "2026-11-29T00:00:00.000Z",
+			leaseUntil: "2026-11-29T03:00:00.000Z",
+			cooldownCutoff: "2026-11-28T00:00:00.000Z",
+		});
+		const run = makeHandler({ crawlAndFinalize: async () => crawl, setLinkOutcome: store.setLinkOutcome });
+
+		const result = await run(commandBody());
+
+		assert(result);
+		expect(result.batchItemFailures).toHaveLength(0);
+		expect(await getLink(store)).toMatchObject({ status: "failed", failureReason: "blocked", title: undefined, previewAttempt: { state: "in-flight" } });
 	});
 
 	it("does not re-read the row on receive 1", async () => {

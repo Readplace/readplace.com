@@ -12,12 +12,15 @@ import {
 	type InboxEmailEntry,
 	InboxEmailStatusSchema,
 	type InboxEmailStore,
+	EmailLinkOrdinalSchema,
+	type LinkSweepId,
+	LinkSweepIdSchema,
 	MessageIdSchema,
 	type RemovableInboxEmail,
 	emailImageS3KeyPrefix,
 	EmailDeliveryModeSchema,
 } from "@packages/domain/inbox";
-import { UserIdSchema } from "@packages/domain/user";
+import { type UserId, UserIdSchema } from "@packages/domain/user";
 
 const InboxEmailRow = z.object({
 	userId: UserIdSchema,
@@ -44,6 +47,16 @@ const InboxEmailRow = z.object({
 });
 
 const NOT_REMOVED = "attribute_not_exists(removedAt)";
+
+const LinkSweepRow = z.object({
+	removedAt: dynamoField(z.string()),
+	linkSweepId: dynamoField(LinkSweepIdSchema),
+	linkSweepLeaseUntil: dynamoField(z.string()),
+	linkSweepCompletedAt: dynamoField(z.string()),
+	linkSweepCursor: dynamoField(EmailLinkOrdinalSchema),
+});
+
+const SWEEP_HELD = "attribute_exists(receivedAtMessageId) AND linkSweepId = :sweepId AND attribute_exists(linkSweepLeaseUntil)";
 
 const MessageIdIndexRow = z.object({
 	receivedAtMessageId: z.string(),
@@ -76,6 +89,26 @@ export function initDynamoDbInboxEmail(deps: {
 		tableName: deps.tableName,
 		schema: InboxEmailRow.pick({ senderEmail: true }),
 	});
+	const sweepRows = defineDynamoTable({
+		client: deps.client,
+		tableName: deps.tableName,
+		schema: LinkSweepRow,
+	});
+	const writeHeldSweep = async (input: {
+		userId: UserId;
+		receivedAtMessageId: string;
+		sweepId: LinkSweepId;
+		UpdateExpression: string;
+		values: Record<string, unknown>;
+	}): Promise<boolean> => {
+		const outcome = await writeIfCondition(() => table.update({
+			Key: { userId: input.userId, receivedAtMessageId: input.receivedAtMessageId },
+			ConditionExpression: SWEEP_HELD,
+			UpdateExpression: input.UpdateExpression,
+			ExpressionAttributeValues: { ":sweepId": input.sweepId, ...input.values },
+		}));
+		return outcome.kind === "written";
+	};
 	const messageIdIndex = defineDynamoTable({
 		client: deps.client,
 		tableName: deps.tableName,
@@ -193,6 +226,46 @@ export function initDynamoDbInboxEmail(deps: {
 		deleteEmail: async ({ userId, receivedAtMessageId }) => {
 			await table.delete({ Key: { userId, receivedAtMessageId } });
 		},
+		findLinkSweep: async ({ userId, receivedAtMessageId }) => {
+			const row = await sweepRows.get({ userId, receivedAtMessageId }, { consistentRead: true });
+			if (row === undefined) return undefined;
+			return {
+				removed: row.removedAt !== undefined,
+				sweep: row.linkSweepId === undefined ? undefined : {
+					sweepId: row.linkSweepId,
+					leaseUntil: row.linkSweepLeaseUntil,
+					completedAt: row.linkSweepCompletedAt,
+					cursor: row.linkSweepCursor,
+				},
+			};
+		},
+		claimLinkSweep: async ({ userId, receivedAtMessageId, sweepId, now, leaseUntil, cooldownCutoff }) => {
+			const outcome = await writeIfCondition(() => table.update({
+				Key: { userId, receivedAtMessageId },
+				ConditionExpression: `attribute_exists(receivedAtMessageId) AND ${NOT_REMOVED} AND (attribute_not_exists(linkSweepLeaseUntil) OR linkSweepLeaseUntil < :now) AND (attribute_not_exists(linkSweepCompletedAt) OR linkSweepCompletedAt < :cooldownCutoff)`,
+				UpdateExpression: "SET linkSweepId = :sweepId, linkSweepLeaseUntil = :leaseUntil REMOVE linkSweepCursor",
+				ExpressionAttributeValues: { ":sweepId": sweepId, ":leaseUntil": leaseUntil, ":now": now, ":cooldownCutoff": cooldownCutoff },
+			}));
+			return outcome.kind === "written" ? "claimed" : "not-claimed";
+		},
+		recordLinkSweepCursor: async ({ cursor, leaseUntil, ...held }) =>
+			(await writeHeldSweep({
+				...held,
+				UpdateExpression: "SET linkSweepCursor = :cursor, linkSweepLeaseUntil = :leaseUntil",
+				values: { ":cursor": cursor, ":leaseUntil": leaseUntil },
+			})) ? "recorded" : "superseded",
+		completeLinkSweep: async ({ completedAt, ...held }) =>
+			(await writeHeldSweep({
+				...held,
+				UpdateExpression: "SET linkSweepCompletedAt = :completedAt REMOVE linkSweepLeaseUntil, linkSweepCursor",
+				values: { ":completedAt": completedAt },
+			})) ? "completed" : "superseded",
+		releaseLinkSweep: async (held) =>
+			(await writeHeldSweep({
+				...held,
+				UpdateExpression: "REMOVE linkSweepLeaseUntil, linkSweepCursor",
+				values: {},
+			})) ? "released" : "superseded",
 		setEmailLinkCounts: async ({ userId, receivedAtMessageId, linkCounts, window }) => {
 			if (window) {
 				const first = window.start === 0;

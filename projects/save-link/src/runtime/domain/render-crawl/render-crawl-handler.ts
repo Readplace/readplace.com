@@ -22,9 +22,6 @@ import type {
 	SettleMeteredLeg,
 } from "@packages/provider-contracts/metered-leg-ledger";
 import { z } from "zod";
-import { legInputHash } from "../metered-leg/leg-input-hash";
-import { logMeteredLeg, REFUSED_CLAIM_ACTION } from "../metered-leg/metered-leg-line";
-import { RENDER_CRAWL_TIMEOUTS } from "./timeouts";
 import { ComprehensiveCrawlCommand, RenderCrawlCommand, type LogCrawlOutcome, type LogParseError } from "@packages/infra-components";
 import { initCrawlArchiveCapture } from "../save-link/crawl-archive-capture";
 import { deferJavascriptShells } from "../save-link/javascript-shell";
@@ -49,11 +46,10 @@ import {
 	type ProxiedFetchAttempt,
 	type RenderCommit,
 	type RenderLadderResult,
-	type RenderLegClaim,
 	type RenderLegReport,
-	type RenderMeteredLeg,
 	runRenderLadder,
 } from "./render-ladder";
+import { initRenderLegLedger } from "./render-leg-ledger";
 import type { ProxiedRenderLeg, ReportProxiedRenderAttempt } from "./report-proxied-render-attempt";
 
 const PROXIED_RENDER_LEG: Record<Exclude<BrowserEgress["kind"], "direct">, ProxiedRenderLeg> = {
@@ -421,30 +417,7 @@ export function initRenderCrawlHandler(deps: {
 					trigger,
 					resumedAtObservedPage: resumedAt === undefined ? 0 : 1,
 				});
-				let budgetConsumed = false;
-				const claimLeg = async (leg: RenderMeteredLeg): Promise<RenderLegClaim> => {
-					const claim = await deps.claimMeteredLeg({
-						url,
-						leg,
-						inputHash: legInputHash({ url, leg, inputs: [fetchUrl, previousBodyHash ?? ""] }),
-						claimId: record.messageId,
-						expiresAt: new Date(deps.now().getTime() + RENDER_CRAWL_TIMEOUTS.sqsVisibilitySeconds * 1000).toISOString(),
-					});
-					if (claim.kind !== "granted") {
-						logMeteredLeg(logger, { url, leg, action: REFUSED_CLAIM_ACTION[claim.kind] });
-						return claim;
-					}
-					if (!budgetConsumed) {
-						const budget = await deps.consumeRenderCrawlBudget({ messageId: record.messageId });
-						if (!budget.allowed) {
-							await deps.releaseMeteredLeg({ url, permit: claim.permit });
-							return { kind: "budget-exhausted" };
-						}
-						budgetConsumed = true;
-					}
-					logMeteredLeg(logger, { url, leg, action: "claimed" });
-					return claim;
-				};
+				const ledger = initRenderLegLedger(deps, { url, inputs: [fetchUrl, previousBodyHash ?? ""], claimId: record.messageId });
 				const rendered = await runRenderLadder({
 					renderPage: async (params) => {
 						const outcome = await deps.renderPage(params);
@@ -459,15 +432,7 @@ export function initRenderCrawlHandler(deps: {
 					unsupportedReason,
 					commitRender: (render, escalation) => commitRender(render, escalation, ctx),
 					fetchThroughWebUnlocker: (permit) => fetchThroughWebUnlocker(ctx, { fetchUrl, resumedAt }, permit),
-					claimLeg,
-					settleLeg: async ({ permit, candidate }) => {
-						await deps.settleMeteredLeg({ url, permit, outcome: JSON.stringify(candidate), settledAt: deps.now().toISOString() });
-						logMeteredLeg(logger, { url, leg: permit.leg, action: "settled" });
-					},
-					releaseLeg: async (permit) => {
-						await deps.releaseMeteredLeg({ url, permit });
-						logMeteredLeg(logger, { url, leg: permit.leg, action: "released" });
-					},
+					...ledger,
 					remainingMilliseconds: () => context.getRemainingTimeInMillis(),
 				});
 				await resolveLadder(rendered, ctx, record.receiveCount);

@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Logger } from "@packages/logger";
 import { initHandleByDetailType, initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
 import {
+	EmailLinkPreviewAttemptClaimedEvent,
 	LinkQueueFailedEvent,
 	ResolveArticleOnViewCommand,
 	SubmitLinkCommand,
@@ -14,6 +15,8 @@ import {
 	markSummaryExhausted,
 } from "@packages/domain/article-aggregate";
 import { UserIdSchema } from "@packages/domain/user";
+import { parsePreviewAttemptKey } from "../email-link-preview/load-preview-attempt";
+import type { SettlePreviewAttempt } from "../email-link-preview/settle-preview-attempt";
 
 const REASON = "accept-retries-exhausted";
 
@@ -110,16 +113,40 @@ function initResolutionDlqHandler(deps: {
 	});
 }
 
+function initPreviewAttemptDlqHandler(deps: {
+	settlePreviewAttempt: SettlePreviewAttempt;
+	logger: Logger;
+}): Handler<SQSEvent, SQSBatchResponse> {
+	const { settlePreviewAttempt, logger } = deps;
+
+	return initSqsRecordHandler({
+		definition: { detailSchema: EmailLinkPreviewAttemptClaimedEvent.detailSchema },
+		logger,
+		failure: { message: "[SubmitLinkDlq] email-link-preview record failed" },
+		malformed: { policy: "retry" },
+		handle: async (ids, { messageId, receiveCount }) => {
+			const attempt = parsePreviewAttemptKey(ids);
+			await settlePreviewAttempt({ attempt, stage: "dead-letter", result: { kind: "unavailable", outcome: "retries-exhausted" } });
+			logger.error(`[SubmitLinkDlq] email-link-preview dead-lettered after ${receiveCount} receives`, {
+				messageId,
+				attemptId: attempt.attemptId,
+			});
+		},
+	});
+}
+
 export function initSubmitLinkDlqHandler(deps: {
 	publishEvent: PublishEvent;
 	loadArticle: LoadArticle;
 	transitionAndPersist: TransitionAndPersist;
+	settlePreviewAttempt: SettlePreviewAttempt;
 	logger: Logger;
 }): Handler<SQSEvent, SQSBatchResponse> {
 	return initHandleByDetailType({
 		routes: {
 			[SubmitLinkCommand.detailType]: [initSubmissionDlqHandler(deps)],
 			[ResolveArticleOnViewCommand.detailType]: [initResolutionDlqHandler(deps)],
+			[EmailLinkPreviewAttemptClaimedEvent.detailType]: [initPreviewAttemptDlqHandler(deps)],
 		},
 		logger: deps.logger,
 	});

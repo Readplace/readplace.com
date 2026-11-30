@@ -16,7 +16,7 @@ import { initEmitTier1FailureOutcome } from "../crawl-article-state/emit-tier-1-
 import type { PutTierSource } from "@packages/tier-source";
 import type { DeferredUnsupportedKind, EmitSimpleCrawlUnsupported } from "../../dep-bundles/events";
 import type { CrawlAndFinalizeArticle } from "@packages/finalize-article";
-import { isProxyWorthyError } from "@packages/crawl-article";
+import { CRAWL_FAILED_REASON, isDeferrableTransportFailure } from "./tier-1-transport-failure";
 import { type AdoptCanonicalIdentity, isGatedTerminal } from "./adopt-canonical-identity";
 import { crawlFailureReasonForFetchFailure } from "./crawl-failure-reason-for-fetch-failure";
 import { terminalUnsupportedReason } from "./terminal-unsupported-reason";
@@ -46,8 +46,6 @@ export type SaveLinkWorkOptions = {
 export function saveCrawlTrigger(recrawl: boolean | undefined): CrawlTrigger {
 	return recrawl ? "recrawl" : "save";
 }
-
-const CRAWL_FAILED_REASON = "crawl-failed";
 
 export class ClassifiedCrawlError extends Error {
 	readonly url: string;
@@ -219,7 +217,7 @@ export function initSaveLinkWork(deps: {
 		}
 
 		if (result.status === "failed") {
-			if (result.reason === CRAWL_FAILED_REASON && isProxyWorthyError(result.cause)) {
+			if (isDeferrableTransportFailure(result)) {
 				await adoptCanonicalIdentity({
 					url,
 					finalUrl: result.finalUrl,

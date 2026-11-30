@@ -1,5 +1,6 @@
 import { READER_HOME_HREF } from "./web/pages/readlist/built-in-readlists";
 import type { RequestResolutionOnView } from "./domain/resolve-on-view/request-resolution-on-view";
+import type { CanRecrawlIssueLinks, RequestIssueLinksOnView } from "./domain/resolve-on-view/request-issue-links-on-view";
 import { initKeepOffer } from "./domain/engagement/keep-offer";
 import { initRecordPersonalSaves } from "./domain/engagement/record-personal-saves";
 import type { ActivationThresholdReachedEvent } from "./domain/engagement/funnel-events";
@@ -570,6 +571,9 @@ export interface AppDependencies {
 	publishComputeRelatedPastReads: PublishComputeRelatedPastReads;
 	publishComputeRelatedPasses: PublishComputeRelatedPasses;
 	requestResolutionOnView: RequestResolutionOnView;
+	requestIssueLinksOnView: RequestIssueLinksOnView;
+	findIssueLinkSweep: InboxEmailStore["findLinkSweep"];
+	canRecrawlIssueLinks: CanRecrawlIssueLinks;
 	readRelatedPassRequestState: ReadRelatedPassRequestState;
 	markRelatedPassesRequested: MarkRelatedPassesRequested;
 	findRelatedArticles: FindRelatedArticles;

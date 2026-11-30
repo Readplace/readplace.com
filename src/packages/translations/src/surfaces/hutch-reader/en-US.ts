@@ -245,6 +245,22 @@ export const enUS = {
 		nextRead: {
 			lock: "Find your next read",
 		},
+		issueLinks: {
+			title: "Links in this issue",
+			openInInbox: "Open this email in your inbox",
+			lede: {
+				extracting: "Still finding the links in this issue. Reload in a moment to see them.",
+				failed: "Couldn't read the links in this issue.",
+				ready: "Save the ones worth reading. The rest stay with the email.",
+				empty: "This issue has no links to articles.",
+				checking: "Checking where these links lead…",
+			},
+			save: {
+				unsaved: { label: "Save", ariaLabel: "Save: {title}" },
+				saved: { label: "Save again", ariaLabel: "Saved, save again: {title}" },
+				failed: { label: "Try again", ariaLabel: "Couldn't save, try again: {title}" },
+			},
+		},
 		dailySaveLimit: {
 			title: "You've reached today's limit for new saves",
 			body: "Links you already saved still open. You can open new links again after the daily reset.",

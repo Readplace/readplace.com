@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { ServedBody } from "@packages/domain/article";
 import { siteLabel } from "../test-helpers/article-fixtures";
 import { HighlightIdSchema } from "@packages/domain/article";
-import { computeArticleContentVersion, withHighlightsVersion, type ArticleContentVersionInput } from "./article-content-version";
+import { computeArticleContentVersion, withHighlightsVersion, withIssueLinksVersion, type ArticleContentVersionInput } from "./article-content-version";
 
 function baseInput(overrides?: Partial<ArticleContentVersionInput>): ArticleContentVersionInput {
 	return {
@@ -223,5 +223,19 @@ describe("withHighlightsVersion", () => {
 			withHighlightsVersion({ contentVersion, highlights }),
 			withHighlightsVersion({ contentVersion, highlights: [row] }),
 		);
+	});
+});
+
+describe("withIssueLinksVersion", () => {
+	it("leaves the version of an article without issue links unchanged", () => {
+		expect(withIssueLinksVersion({ contentVersion: "abc", issueLinksRevision: undefined })).toBe("abc");
+	});
+
+	it("changes the version when the issue-link revision changes", () => {
+		const first = withIssueLinksVersion({ contentVersion: "abc", issueLinksRevision: "r1" });
+		const second = withIssueLinksVersion({ contentVersion: "abc", issueLinksRevision: "r2" });
+		expect(first).not.toBe("abc");
+		expect(first).not.toBe(second);
+		expect(withIssueLinksVersion({ contentVersion: "abc", issueLinksRevision: "r1" })).toBe(first);
 	});
 });

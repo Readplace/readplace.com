@@ -3,6 +3,11 @@ import type { Article } from "@packages/domain/article-aggregate";
 import { markCrawlExhausted, markSummaryExhausted } from "@packages/domain/article-aggregate";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { buildSqsEvent } from "@packages/test-fixtures/sqs";
+import { formatEmailLinkOrdinal, IMPORT_PREVIEW_GENERATION, LinkSweepIdSchema, PreviewAttemptIdSchema } from "@packages/domain/inbox";
+import { UserIdSchema } from "@packages/domain/user";
+import { initInMemoryInboxEmailLink } from "@packages/test-fixtures/providers/inbox-email";
+import type { SettlePreviewAttempt } from "../email-link-preview/settle-preview-attempt";
+import { initSettlePreviewAttempt } from "../email-link-preview/settle-preview-attempt";
 import { initSubmitLinkDlqHandler } from "./submit-link-dlq-handler";
 
 const POST_URL = "https://example.com/post";
@@ -35,6 +40,7 @@ function storedArticle(axes: { crawl: Article["crawl"]; summary: Article["summar
 function createHandler(
 	publishEvent = async () => {},
 	stored?: Article,
+	settlePreviewAttempt: SettlePreviewAttempt = async () => "settled",
 ): {
 	published: Array<{ detailType: string; detail: unknown }>;
 	transitions: Array<{ transition: unknown; params: unknown }>;
@@ -43,6 +49,7 @@ function createHandler(
 	const published: Array<{ detailType: string; detail: unknown }> = [];
 	const transitions: Array<{ transition: unknown; params: unknown }> = [];
 	const handler = initSubmitLinkDlqHandler({
+		settlePreviewAttempt,
 		publishEvent: async (event, detail) => {
 			await publishEvent();
 			published.push({ detailType: event.detailType, detail });
@@ -150,5 +157,95 @@ describe("submitLinkDlqHandler", () => {
 
 		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-0" }] });
 		expect(transitions).toEqual([]);
+	});
+
+	describe("a dead-lettered email link preview attempt", () => {
+		const USER = UserIdSchema.parse("user-1");
+		const MESSAGE = "2026-11-29T10:00:00.000Z#msg-1";
+		const ORDINAL = formatEmailLinkOrdinal(3);
+		const ATTEMPT = "6f1c1b7e-4a52-4c8e-9a51-1f8f0c2b6d11";
+		const attemptBody = (detail: Record<string, unknown>) =>
+			JSON.stringify({ "detail-type": "EmailLinkPreviewAttemptClaimed", detail });
+		const ids = { userId: USER, receivedAtMessageId: MESSAGE, ordinal: ORDINAL, generation: 1, attemptId: ATTEMPT };
+
+		async function claimedStore() {
+			const store = initInMemoryInboxEmailLink();
+			await store.putLink({
+				userId: USER,
+				receivedAtMessageId: MESSAGE,
+				ordinal: ORDINAL,
+				url: "https://link.mail.beehiiv.com/ss/c/tok_SECRET123/abc",
+				resolvedUrl: undefined,
+				status: "pending",
+				title: undefined,
+				excerpt: undefined,
+				siteName: undefined,
+				imageUrl: undefined,
+				failureReason: undefined,
+				skipReason: undefined,
+				anchorText: undefined,
+			});
+			await store.failPendingLink({ userId: USER, receivedAtMessageId: MESSAGE, ordinal: ORDINAL, failureReason: "crawl-failed" });
+			await store.claimLinkPreviewAttempt({
+				userId: USER,
+				receivedAtMessageId: MESSAGE,
+				ordinal: ORDINAL,
+				expectedGeneration: IMPORT_PREVIEW_GENERATION,
+				expectedStatus: "failed",
+				sweepId: LinkSweepIdSchema.parse("3d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a"),
+				attemptId: PreviewAttemptIdSchema.parse(ATTEMPT),
+				claimedAt: "2026-11-29T10:00:00.000Z",
+				leaseUntil: "2026-11-29T13:00:00.000Z",
+				cooldownCutoff: "2026-11-29T09:00:00.000Z",
+			});
+			return store;
+		}
+
+		function handlerOver(store: ReturnType<typeof initInMemoryInboxEmailLink>) {
+			const settledEvents: Array<{ detailType: string; detail: unknown }> = [];
+			const settle = initSettlePreviewAttempt({
+				settleLinkPreviewAttempt: store.settleLinkPreviewAttempt,
+				publishEvent: async (event, detail) => {
+					settledEvents.push({ detailType: event.detailType, detail });
+				},
+				now: () => new Date("2026-11-29T11:00:00.000Z"),
+				logger: noopLogger,
+			});
+			return { settledEvents, ...createHandler(async () => {}, undefined, settle) };
+		}
+
+		it("settles the attempt as retries-exhausted at the dead-letter stage", async () => {
+			const store = await claimedStore();
+			const { settledEvents, run } = handlerOver(store);
+
+			const result = await run([attemptBody(ids)]);
+
+			expect(result).toEqual({ batchItemFailures: [] });
+			expect(settledEvents).toEqual([
+				{ detailType: "EmailLinkPreviewAttemptSettled", detail: { ...ids, stage: "dead-letter", outcome: "retries-exhausted" } },
+			]);
+			const link = await store.getLink({ userId: USER, receivedAtMessageId: MESSAGE, ordinal: ORDINAL });
+			expect(link?.previewAttempt).toEqual(expect.objectContaining({ state: "settled", outcome: "retries-exhausted" }));
+		});
+
+		it("acks without publishing when a newer attempt superseded the dead letter", async () => {
+			const store = await claimedStore();
+			const { settledEvents, run } = handlerOver(store);
+
+			const result = await run([attemptBody({ ...ids, generation: 2 })]);
+
+			expect(result).toEqual({ batchItemFailures: [] });
+			expect(settledEvents).toEqual([]);
+		});
+
+		it("fails a dead letter whose ids cannot be read", async () => {
+			const store = await claimedStore();
+			const { settledEvents, run } = handlerOver(store);
+
+			const result = await run([attemptBody({ ...ids, attemptId: "not-a-uuid" })]);
+
+			expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-0" }] });
+			expect(settledEvents).toEqual([]);
+		});
 	});
 });

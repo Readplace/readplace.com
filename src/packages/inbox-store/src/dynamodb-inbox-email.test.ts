@@ -4,8 +4,10 @@ import {
 	type DynamoDBDocumentClient,
 } from "@packages/storage-client";
 import {
+	EmailLinkOrdinalSchema,
 	InboxAddressSchema,
 	type InboxEmailEntry,
+	LinkSweepIdSchema,
 	MessageIdSchema,
 	emailImageS3KeyPrefix,
 } from "@packages/domain/inbox";
@@ -914,5 +916,130 @@ describe("initDynamoDbInboxEmail", () => {
 			);
 			expect(commands[1]?.input.ExclusiveStartKey).toEqual({ messageId: "<m-1@example.com>", userId: "user-1", receivedAtMessageId: "r1" });
 		});
+	});
+});
+
+describe("issue link sweeps", () => {
+	const RECEIVED_AT_MESSAGE_ID = "2026-06-23T00:00:00.000Z#<m-1@example.com>";
+	const emailKey = { userId: USER, receivedAtMessageId: RECEIVED_AT_MESSAGE_ID };
+	const SWEEP_ID = LinkSweepIdSchema.parse("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+	const HELD = "attribute_exists(receivedAtMessageId) AND linkSweepId = :sweepId AND attribute_exists(linkSweepLeaseUntil)";
+
+	function storeReading(item: Record<string, unknown> | undefined) {
+		const captured: CapturedCommand[] = [];
+		const store = initDynamoDbInboxEmail({
+			client: createFakeClient((cmd) => {
+				captured.push(cmd as CapturedCommand);
+				return { Item: item };
+			}) as DynamoDBDocumentClient,
+			tableName: TABLE,
+		});
+		return { store, captured };
+	}
+
+	const failingStore = () =>
+		initDynamoDbInboxEmail({
+			client: createFakeClient(() => {
+				throw new ConditionalCheckFailedException({ message: "condition", $metadata: {} });
+			}) as DynamoDBDocumentClient,
+			tableName: TABLE,
+		});
+
+	it("reads an email written before sweeps existed as never swept, and its other reads unchanged", async () => {
+		const { store, captured } = storeReading(emailRow());
+
+		expect(await store.findLinkSweep(emailKey)).toEqual({ removed: false, sweep: undefined });
+		expect(captured[0].input).toMatchObject({ Key: emailKey, ConsistentRead: true });
+	});
+
+	it("reads a held sweep with its cursor from a removed email", async () => {
+		const { store } = storeReading(
+			emailRow({
+				removedAt: "2026-12-01T00:00:00.000Z",
+				removedByJobId: "job-1",
+				linkSweepId: SWEEP_ID,
+				linkSweepLeaseUntil: "2026-11-29T00:45:00.000Z",
+				linkSweepCompletedAt: "2026-11-20T00:00:00.000Z",
+				linkSweepCursor: "0024",
+			}),
+		);
+
+		expect(await store.findLinkSweep(emailKey)).toEqual({
+			removed: true,
+			sweep: { sweepId: SWEEP_ID, leaseUntil: "2026-11-29T00:45:00.000Z", completedAt: "2026-11-20T00:00:00.000Z", cursor: "0024" },
+		});
+	});
+
+	it("reads no sweep for a deleted email", async () => {
+		expect(await storeReading(undefined).store.findLinkSweep(emailKey)).toBeUndefined();
+	});
+
+	it("keeps the sweep columns out of the email entry", async () => {
+		const entry = await storeReading(emailRow({ linkSweepId: SWEEP_ID, linkSweepLeaseUntil: "2026-11-29T00:45:00.000Z" })).store.getEmail(emailKey);
+
+		expect(entry && "linkSweepId" in entry).toBe(false);
+	});
+
+	it("claims a sweep only on a present, shown email with no live lease and no recent completion", async () => {
+		const { store, captured } = storeReading(undefined);
+
+		const result = await store.claimLinkSweep({
+			...emailKey,
+			sweepId: SWEEP_ID,
+			now: "2026-11-29T00:00:00.000Z",
+			leaseUntil: "2026-11-29T00:45:00.000Z",
+			cooldownCutoff: "2026-11-28T00:00:00.000Z",
+		});
+
+		expect(result).toBe("claimed");
+		expect(captured[0].input.Key).toEqual(emailKey);
+		expect(captured[0].input.ConditionExpression).toContain("attribute_exists(receivedAtMessageId)");
+		expect(captured[0].input.ConditionExpression).toContain("attribute_not_exists(removedAt)");
+		expect(captured[0].input.ConditionExpression).toContain("(attribute_not_exists(linkSweepLeaseUntil) OR linkSweepLeaseUntil < :now)");
+		expect(captured[0].input.ConditionExpression).toContain("(attribute_not_exists(linkSweepCompletedAt) OR linkSweepCompletedAt < :cooldownCutoff)");
+		expect(captured[0].input.UpdateExpression).toBe("SET linkSweepId = :sweepId, linkSweepLeaseUntil = :leaseUntil REMOVE linkSweepCursor");
+		expect(captured[0].input.ExpressionAttributeValues).toEqual({
+			":sweepId": SWEEP_ID,
+			":leaseUntil": "2026-11-29T00:45:00.000Z",
+			":now": "2026-11-29T00:00:00.000Z",
+			":cooldownCutoff": "2026-11-28T00:00:00.000Z",
+		});
+	});
+
+	it("records the cursor, completes and releases only while this sweep holds the lease", async () => {
+		const { store, captured } = storeReading(undefined);
+
+		expect(await store.recordLinkSweepCursor({ ...emailKey, sweepId: SWEEP_ID, cursor: EmailLinkOrdinalSchema.parse("0024"), leaseUntil: "2026-11-29T01:00:00.000Z" })).toBe("recorded");
+		expect(await store.completeLinkSweep({ ...emailKey, sweepId: SWEEP_ID, completedAt: "2026-11-29T00:10:00.000Z" })).toBe("completed");
+		expect(await store.releaseLinkSweep({ ...emailKey, sweepId: SWEEP_ID })).toBe("released");
+
+		expect(captured.map((command) => command.input.ConditionExpression)).toEqual([HELD, HELD, HELD]);
+		expect(captured.map((command) => command.input.UpdateExpression)).toEqual([
+			"SET linkSweepCursor = :cursor, linkSweepLeaseUntil = :leaseUntil",
+			"SET linkSweepCompletedAt = :completedAt REMOVE linkSweepLeaseUntil, linkSweepCursor",
+			"REMOVE linkSweepLeaseUntil, linkSweepCursor",
+		]);
+		expect(captured.map((command) => command.input.ExpressionAttributeValues)).toEqual([
+			{ ":sweepId": SWEEP_ID, ":cursor": "0024", ":leaseUntil": "2026-11-29T01:00:00.000Z" },
+			{ ":sweepId": SWEEP_ID, ":completedAt": "2026-11-29T00:10:00.000Z" },
+			{ ":sweepId": SWEEP_ID },
+		]);
+	});
+
+	it("reports a lost claim and a superseded sweep when the condition fails", async () => {
+		const store = failingStore();
+
+		expect(
+			await store.claimLinkSweep({
+				...emailKey,
+				sweepId: SWEEP_ID,
+				now: "2026-11-29T00:00:00.000Z",
+				leaseUntil: "2026-11-29T00:45:00.000Z",
+				cooldownCutoff: "2026-11-28T00:00:00.000Z",
+			}),
+		).toBe("not-claimed");
+		expect(await store.recordLinkSweepCursor({ ...emailKey, sweepId: SWEEP_ID, cursor: EmailLinkOrdinalSchema.parse("0024"), leaseUntil: "2026-11-29T01:00:00.000Z" })).toBe("superseded");
+		expect(await store.completeLinkSweep({ ...emailKey, sweepId: SWEEP_ID, completedAt: "2026-11-29T00:10:00.000Z" })).toBe("superseded");
+		expect(await store.releaseLinkSweep({ ...emailKey, sweepId: SWEEP_ID })).toBe("superseded");
 	});
 });

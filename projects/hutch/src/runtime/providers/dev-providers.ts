@@ -82,6 +82,7 @@ import { parseRateLimitRules } from "./rate-limit-rules";
 import { devSummariseInline } from "./article-summary/dev-summarise-inline";
 import { initInMemoryArticleCrawl, initInMemoryClaimResolutionOnView } from "@packages/test-fixtures/providers/article-crawl";
 import { initRequestResolutionOnView } from "../domain/resolve-on-view/request-resolution-on-view";
+import { initHasPreviewAccess, initRequestIssueLinksOnView } from "../domain/resolve-on-view/request-issue-links-on-view";
 import { initRequestStaleCheck } from "../domain/stale-check/request-stale-check";
 import { initGetEffectiveAccess } from "@packages/subscription-access";
 import { initInMemoryGeneratedSummary } from "@packages/test-fixtures/providers/article-summary";
@@ -99,6 +100,7 @@ import {
 import {
 	initInMemoryComputeRelatedPastReads,
 	initInMemoryComputeRelatedPasses,
+	initInMemoryRecrawlEmailIssueLinks,
 	initInMemoryResolveArticleOnView,
 	initInMemoryQueueEntryCreated,
 	initInMemoryLinkDequeued,
@@ -165,7 +167,7 @@ import {
 import { ALL_COVERAGE_RULES_OFF, ARTICLE_REFRESH_DEADLINE_MS, isBlockedIpAddress, validateSaveableUrl } from "@packages/domain/article";
 import { getEnv, requireEnv } from "@packages/require-env";
 import { parseAdminTotpSecrets } from "../web/pages/admin/admin-totp-secrets";
-import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS } from "@packages/domain/inbox";
+import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
 import type { CreateRoutedInboxAddress } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 import { initInMemoryPendingViewHighlights } from "./pending-view-highlights/in-memory-pending-view-highlights";
@@ -706,6 +708,17 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		publishComputeRelatedPastReads,
 		publishComputeRelatedPasses,
 		requestResolutionOnView,
+		requestIssueLinksOnView: initRequestIssueLinksOnView({
+			claimLinkSweep: inboxEmailStore.claimLinkSweep,
+			releaseLinkSweep: inboxEmailStore.releaseLinkSweep,
+			publishRecrawlEmailIssueLinks: initInMemoryRecrawlEmailIssueLinks({ logger: consoleLogger }).publishRecrawlEmailIssueLinks,
+			hasPreviewAccess: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: devSubscriptionProviders.findByUserId, now: () => new Date() })),
+			newSweepId: () => LinkSweepIdSchema.parse(randomUUID()),
+			logger,
+			now: () => new Date(),
+		}),
+		findIssueLinkSweep: inboxEmailStore.findLinkSweep,
+		canRecrawlIssueLinks: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: devSubscriptionProviders.findByUserId, now: () => new Date() })),
 		readRelatedPassRequestState,
 		markRelatedPassesRequested,
 		publishRecrawlLinkInitiated,

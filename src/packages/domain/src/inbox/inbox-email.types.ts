@@ -2,6 +2,8 @@ import type { EmailDeliveryMode } from "../mail-identity/email-delivery-mode";
 import type { UserId } from "../user";
 import type { InboxAddress } from "./inbox-address.schema";
 import type { InboxEmailStatus, MessageId } from "./inbox-email.schema";
+import type { LinkSweepId, LinkSweepState } from "./email-link-preview-attempt";
+import type { EmailLinkOrdinal } from "./inbox-email-link.schema";
 
 /** One received email owned by a user. The body is NEVER inlined here — it
  * always lives in S3 and the row carries pointers: `rawEmailS3Key` to the
@@ -106,6 +108,36 @@ export interface InboxEmailStore {
 	markEmailRemoved: (input: { userId: UserId; receivedAtMessageId: string; jobId: string; at: Date }) => Promise<void>;
 	clearEmailRemoval: (input: { userId: UserId; receivedAtMessageId: string }) => Promise<void>;
 	deleteEmail: (input: { userId: UserId; receivedAtMessageId: string }) => Promise<void>;
+	findLinkSweep: (input: {
+		userId: UserId;
+		receivedAtMessageId: string;
+	}) => Promise<{ removed: boolean; sweep: LinkSweepState | undefined } | undefined>;
+	claimLinkSweep: (input: {
+		userId: UserId;
+		receivedAtMessageId: string;
+		sweepId: LinkSweepId;
+		now: string;
+		leaseUntil: string;
+		cooldownCutoff: string;
+	}) => Promise<"claimed" | "not-claimed">;
+	recordLinkSweepCursor: (input: {
+		userId: UserId;
+		receivedAtMessageId: string;
+		sweepId: LinkSweepId;
+		cursor: EmailLinkOrdinal;
+		leaseUntil: string;
+	}) => Promise<"recorded" | "superseded">;
+	completeLinkSweep: (input: {
+		userId: UserId;
+		receivedAtMessageId: string;
+		sweepId: LinkSweepId;
+		completedAt: string;
+	}) => Promise<"completed" | "superseded">;
+	releaseLinkSweep: (input: {
+		userId: UserId;
+		receivedAtMessageId: string;
+		sweepId: LinkSweepId;
+	}) => Promise<"released" | "superseded">;
 	findReceivedByMessageId: (input: {
 		userId: UserId;
 		messageId: MessageId;

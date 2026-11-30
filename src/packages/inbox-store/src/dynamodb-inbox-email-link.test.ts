@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { EmailLinkOrdinalSchema } from "@packages/domain/inbox";
+import {
+	EmailLinkOrdinalSchema,
+	LinkSweepIdSchema,
+	PreviewAttemptGenerationSchema,
+	PreviewAttemptIdSchema,
+} from "@packages/domain/inbox";
 import { ReadlistPurposeVersionSchema, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import {
@@ -283,7 +288,7 @@ describe("initDynamoDbInboxEmailLink", () => {
 				ordinal: "0003",
 			});
 			expect(captured?.input.ConditionExpression).toBe(
-				"attribute_exists(ordinal)",
+				"attribute_exists(ordinal) AND attribute_not_exists(attemptGeneration)",
 			);
 			expect(captured?.input.UpdateExpression).toContain(
 				"#imageUrl = :imageUrl",
@@ -348,7 +353,7 @@ describe("initDynamoDbInboxEmailLink", () => {
 			});
 
 			expect(captured?.input.ConditionExpression).toBe(
-				"attribute_exists(ordinal)",
+				"attribute_exists(ordinal) AND attribute_not_exists(attemptGeneration)",
 			);
 			expect(captured?.input.UpdateExpression).toBe(
 				"SET #status = :status, #failureReason = :failureReason REMOVE #title, #excerpt, #siteName, #imageUrl, #skipReason, #resolvedUrl",
@@ -376,7 +381,7 @@ describe("initDynamoDbInboxEmailLink", () => {
 			});
 
 			expect(captured?.input.ConditionExpression).toBe(
-				"attribute_exists(ordinal)",
+				"attribute_exists(ordinal) AND attribute_not_exists(attemptGeneration)",
 			);
 			expect(captured?.input.UpdateExpression).toBe(
 				"SET #status = :status, #failureReason = :failureReason, #resolvedUrl = :resolvedUrl REMOVE #title, #excerpt, #siteName, #imageUrl, #skipReason",
@@ -409,7 +414,7 @@ describe("initDynamoDbInboxEmailLink", () => {
 				ordinal: ORDINAL,
 			});
 			expect(captured?.input.ConditionExpression).toBe(
-				"attribute_exists(ordinal) AND #status = :pending",
+				"attribute_exists(ordinal) AND #status = :pending AND attribute_not_exists(attemptGeneration)",
 			);
 			expect(captured?.input.UpdateExpression).toBe(
 				"SET #status = :status, #failureReason = :failureReason REMOVE #title, #excerpt, #siteName, #imageUrl, #resolvedUrl, #skipReason",
@@ -1215,4 +1220,337 @@ it("loads where a Gmail issue went from the extraction barrier", async () => {
 	const issueSave = { readlists: [{ readlist: WORK, label: "Work" }], held: true };
 	const { client } = createPaginatedClient([{ rows: [{ userLinkGroup: GROUP, ordinal: "meta", userId: USER, receivedAtMessageId: RAM, truncated: false, extractionFailed: false, issueSave }] }]);
 	expect((await initDynamoDbInboxEmailLink({ client, tableName: TABLE }).listLinksByEmail({ userId: USER, receivedAtMessageId: RAM })).meta).toEqual({ truncated: false, extractionFailed: false, issueSave });
+});
+
+describe("demand preview attempts", () => {
+	const ATTEMPT_ID = PreviewAttemptIdSchema.parse("6f1c2b8e-3a4d-4e5f-9a0b-1c2d3e4f5a6b");
+	const SWEEP_ID = LinkSweepIdSchema.parse("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+	const generation = (value: number) => PreviewAttemptGenerationSchema.parse(value);
+	const attemptColumns = {
+		attemptGeneration: 1,
+		attemptId: ATTEMPT_ID,
+		attemptSweepId: SWEEP_ID,
+		attemptState: "settled",
+		attemptClaimedAt: "2026-11-29T00:00:00.000Z",
+		attemptLeaseUntil: "2026-11-29T03:00:00.000Z",
+		attemptSettledAt: "2026-11-29T00:05:00.000Z",
+		attemptOutcome: "blocked",
+	};
+
+	function capturing(respond: () => unknown = () => ({})) {
+		const captured: CapturedCommand[] = [];
+		const links = store((cmd) => {
+			captured.push(cmd as CapturedCommand);
+			return respond();
+		});
+		return { links, captured };
+	}
+
+	const failingCondition = () => {
+		throw conditionalCheckFailed();
+	};
+
+	describe("reading the attempt columns", () => {
+		it("reads a row written before demand attempts existed as having no attempt", async () => {
+			const found = await store(() => ({ Item: linkRow({ status: "failed", failureReason: "blocked" }) })).getLink({
+				userId: USER,
+				receivedAtMessageId: RAM,
+				ordinal: ORDINAL,
+			});
+
+			expect(found?.previewAttempt).toBeUndefined();
+			expect(found?.status).toBe("failed");
+		});
+
+		it("reads a settled attempt back from its columns", async () => {
+			const found = await store(() => ({ Item: linkRow({ status: "failed", ...attemptColumns }) })).getLink({
+				userId: USER,
+				receivedAtMessageId: RAM,
+				ordinal: ORDINAL,
+			});
+
+			expect(found?.previewAttempt).toEqual({
+				generation: 1,
+				attemptId: ATTEMPT_ID,
+				sweepId: SWEEP_ID,
+				state: "settled",
+				claimedAt: "2026-11-29T00:00:00.000Z",
+				leaseUntil: "2026-11-29T03:00:00.000Z",
+				settledAt: "2026-11-29T00:05:00.000Z",
+				outcome: "blocked",
+			});
+		});
+
+		it("refuses an attempt generation without the rest of its attempt", async () => {
+			await expect(
+				store(() => ({ Item: linkRow({ attemptGeneration: 1 }) })).getLink({
+					userId: USER,
+					receivedAtMessageId: RAM,
+					ordinal: ORDINAL,
+				}),
+			).rejects.toThrow("preview attempt missing id");
+		});
+	});
+
+	describe("setLinkOutcome fence", () => {
+		it("reports stored when the import generation still holds the row", async () => {
+			const { links } = capturing();
+
+			expect(
+				await links.setLinkOutcome({
+					userId: USER,
+					receivedAtMessageId: RAM,
+					ordinal: ORDINAL,
+					outcome: { status: "crawled", title: "T", excerpt: "E", siteName: "S", imageUrl: undefined, resolvedUrl: undefined },
+				}),
+			).toBe("stored");
+			expect(
+				await links.setLinkOutcome({
+					userId: USER,
+					receivedAtMessageId: RAM,
+					ordinal: ORDINAL,
+					outcome: { status: "failed", failureReason: "blocked", resolvedUrl: undefined },
+				}),
+			).toBe("stored");
+		});
+
+		it("reports superseded when a demand attempt took the row or the row is gone", async () => {
+			const links = store(failingCondition);
+
+			expect(
+				await links.setLinkOutcome({
+					userId: USER,
+					receivedAtMessageId: RAM,
+					ordinal: ORDINAL,
+					outcome: { status: "crawled", title: "T", excerpt: "E", siteName: "S", imageUrl: undefined, resolvedUrl: undefined },
+				}),
+			).toBe("superseded");
+			expect(
+				await links.setLinkOutcome({
+					userId: USER,
+					receivedAtMessageId: RAM,
+					ordinal: ORDINAL,
+					outcome: { status: "failed", failureReason: "blocked", resolvedUrl: undefined },
+				}),
+			).toBe("superseded");
+		});
+	});
+
+	describe("listLinksPage", () => {
+		it("queries the first page of link rows only, probing one row past the limit", async () => {
+			const { client, commands } = createPaginatedClient([{ rows: [linkRow(), linkRow({ ordinal: "0001" })] }]);
+			const links = initDynamoDbInboxEmailLink({ client, tableName: TABLE });
+
+			const page = await links.listLinksPage({ userId: USER, receivedAtMessageId: RAM, after: undefined, limit: 2 });
+
+			expect(page.links.map((link) => link.ordinal)).toEqual(["0000", "0001"]);
+			expect(page.next).toBeUndefined();
+			expect(commands[0].input).toMatchObject({
+				ConsistentRead: true,
+				KeyConditionExpression: "userLinkGroup = :pk AND ordinal < :meta",
+				ExpressionAttributeValues: { ":pk": GROUP, ":meta": "meta" },
+				ScanIndexForward: true,
+				Limit: 3,
+			});
+			expect(commands[0].input.ExclusiveStartKey).toBeUndefined();
+		});
+
+		it("starts after the cursor and names the last returned ordinal when more rows remain", async () => {
+			const { client, commands } = createPaginatedClient([
+				{
+					rows: [linkRow({ ordinal: "0004" }), linkRow({ ordinal: "0005" })],
+					lastEvaluatedKey: { userLinkGroup: GROUP, ordinal: "0005" },
+				},
+			]);
+			const links = initDynamoDbInboxEmailLink({ client, tableName: TABLE });
+
+			const page = await links.listLinksPage({ userId: USER, receivedAtMessageId: RAM, after: ORDINAL, limit: 1 });
+
+			expect(page.links.map((link) => link.ordinal)).toEqual(["0004"]);
+			expect(page.next).toBe("0004");
+			expect(commands[0].input.ExclusiveStartKey).toEqual({ userLinkGroup: GROUP, ordinal: "0003" });
+		});
+
+		it("names the last returned ordinal when DynamoDB stops a page short of the limit", async () => {
+			const { client } = createPaginatedClient([
+				{ rows: [linkRow({ ordinal: "0004" })], lastEvaluatedKey: { userLinkGroup: GROUP, ordinal: "0004" } },
+			]);
+			const links = initDynamoDbInboxEmailLink({ client, tableName: TABLE });
+
+			const page = await links.listLinksPage({ userId: USER, receivedAtMessageId: RAM, after: ORDINAL, limit: 25 });
+
+			expect(page).toMatchObject({ next: "0004" });
+			expect(page.links).toHaveLength(1);
+		});
+	});
+
+	describe("claimLinkPreviewAttempt", () => {
+		const claim = {
+			userId: USER,
+			receivedAtMessageId: RAM,
+			ordinal: ORDINAL,
+			expectedStatus: "failed" as const,
+			sweepId: SWEEP_ID,
+			attemptId: ATTEMPT_ID,
+			claimedAt: "2026-11-29T00:00:00.000Z",
+			leaseUntil: "2026-11-29T03:00:00.000Z",
+			cooldownCutoff: "2026-11-28T00:00:00.000Z",
+		};
+
+		it("claims a row still on the import generation as generation one", async () => {
+			const { links, captured } = capturing();
+
+			const result = await links.claimLinkPreviewAttempt({ ...claim, expectedGeneration: generation(0) });
+
+			expect(result).toEqual({ kind: "claimed", generation: 1 });
+			expect(captured[0].input.Key).toEqual({ userLinkGroup: GROUP, ordinal: ORDINAL });
+			expect(captured[0].input.ConditionExpression).toContain("attribute_exists(ordinal)");
+			expect(captured[0].input.ConditionExpression).toContain("#status = :expectedStatus");
+			expect(captured[0].input.ConditionExpression).toContain("attribute_not_exists(attemptGeneration)");
+			expect(captured[0].input.ConditionExpression).toContain("attemptState = :inFlight AND attemptLeaseUntil < :claimedAt");
+			expect(captured[0].input.ConditionExpression).toContain("attemptState = :settled AND attemptSettledAt < :cooldownCutoff");
+			expect(captured[0].input.UpdateExpression).toContain("SET attemptGeneration = :generation");
+			expect(captured[0].input.UpdateExpression).toContain("attemptState = :inFlight");
+			expect(captured[0].input.UpdateExpression).toContain("REMOVE attemptSettledAt, attemptOutcome");
+			expect(captured[0].input.ExpressionAttributeValues).toMatchObject({
+				":expectedStatus": "failed",
+				":generation": 1,
+				":attemptId": ATTEMPT_ID,
+				":sweepId": SWEEP_ID,
+				":claimedAt": claim.claimedAt,
+				":leaseUntil": claim.leaseUntil,
+				":cooldownCutoff": claim.cooldownCutoff,
+			});
+			expect(captured[0].input.ExpressionAttributeValues).not.toHaveProperty(":expectedGeneration");
+		});
+
+		it("claims the next generation over an earlier demand attempt", async () => {
+			const { links, captured } = capturing();
+
+			const result = await links.claimLinkPreviewAttempt({ ...claim, expectedGeneration: generation(2) });
+
+			expect(result).toEqual({ kind: "claimed", generation: 3 });
+			expect(captured[0].input.ConditionExpression).toContain("attemptGeneration = :expectedGeneration");
+			expect(captured[0].input.ConditionExpression).not.toContain("attribute_not_exists(attemptGeneration)");
+			expect(captured[0].input.ExpressionAttributeValues).toMatchObject({ ":expectedGeneration": 2, ":generation": 3 });
+		});
+
+		it("reports lost when another claim, a live lease, the cooldown or a deleted row fails the condition", async () => {
+			expect(await store(failingCondition).claimLinkPreviewAttempt({ ...claim, expectedGeneration: generation(0) })).toEqual({
+				kind: "lost",
+			});
+		});
+	});
+
+	describe("startLinkPreviewAttempt", () => {
+		const attempt = { userId: USER, receivedAtMessageId: RAM, ordinal: ORDINAL, generation: generation(1), attemptId: ATTEMPT_ID };
+
+		it("starts the in-flight attempt for one message, letting only that message's redelivery start it again", async () => {
+			const { links, captured } = capturing();
+
+			const result = await links.startLinkPreviewAttempt({ attempt, messageId: "msg-1", startedAt: "2026-11-29T00:01:00.000Z" });
+
+			expect(result).toBe("started");
+			expect(captured[0].input.ConditionExpression).toContain("attemptId = :attemptId AND attemptState = :inFlight");
+			expect(captured[0].input.ConditionExpression).toContain("attribute_not_exists(attemptStartedBy) OR attemptStartedBy = :messageId");
+			expect(captured[0].input.ExpressionAttributeValues).toMatchObject({ ":generation": 1, ":messageId": "msg-1" });
+		});
+
+		it("reports taken when another message started it, or the attempt moved on", async () => {
+			expect(await store(failingCondition).startLinkPreviewAttempt({ attempt, messageId: "msg-2", startedAt: "2026-11-29T00:01:00.000Z" })).toBe("taken");
+		});
+	});
+
+	describe("settleLinkPreviewAttempt", () => {
+		const attempt = { userId: USER, receivedAtMessageId: RAM, ordinal: ORDINAL, generation: generation(1), attemptId: ATTEMPT_ID };
+		const settledAt = "2026-11-29T00:05:00.000Z";
+
+		it("stores the preview a resolved attempt fetched, fenced on its own in-flight attempt", async () => {
+			const { links, captured } = capturing();
+
+			const result = await links.settleLinkPreviewAttempt({
+				attempt,
+				settledAt,
+				result: {
+					kind: "resolved",
+					destination: "https://publisher.test/story",
+					metadata: { title: "T", excerpt: "E", siteName: "S", imageUrl: "https://cdn.test/x.jpg" },
+				},
+			});
+
+			expect(result).toBe("settled");
+			expect(captured[0].input.ConditionExpression).toBe(
+				"attribute_exists(ordinal) AND attemptGeneration = :generation AND attemptId = :attemptId AND attemptState = :inFlight",
+			);
+			expect(captured[0].input.UpdateExpression).toContain("attemptState = :settled, attemptSettledAt = :settledAt, attemptOutcome = :outcome");
+			expect(captured[0].input.UpdateExpression).toContain("#resolvedUrl = :resolvedUrl");
+			expect(captured[0].input.UpdateExpression).toContain("#status = :crawled");
+			expect(captured[0].input.UpdateExpression).toContain("#imageUrl = :imageUrl");
+			expect(captured[0].input.UpdateExpression).toContain("REMOVE #failureReason");
+			expect(captured[0].input.ExpressionAttributeNames).toMatchObject({
+				"#resolvedUrl": "resolvedUrl",
+				"#status": "status",
+				"#title": "title",
+				"#imageUrl": "imageUrl",
+				"#failureReason": "failureReason",
+			});
+			expect(captured[0].input.ExpressionAttributeValues).toMatchObject({
+				":generation": 1,
+				":attemptId": ATTEMPT_ID,
+				":settledAt": settledAt,
+				":outcome": "resolved",
+				":resolvedUrl": "https://publisher.test/story",
+				":crawled": "crawled",
+				":title": "T",
+				":imageUrl": "https://cdn.test/x.jpg",
+			});
+		});
+
+		it("removes the image of a resolved preview that has none and keeps the destination unset", async () => {
+			const { links, captured } = capturing();
+
+			await links.settleLinkPreviewAttempt({
+				attempt,
+				settledAt,
+				result: { kind: "resolved", destination: undefined, metadata: { title: "T", excerpt: "E", siteName: "S", imageUrl: undefined } },
+			});
+
+			expect(captured[0].input.UpdateExpression).toContain("REMOVE #failureReason, #imageUrl");
+			expect(captured[0].input.UpdateExpression).not.toContain("#resolvedUrl");
+			expect(captured[0].input.ExpressionAttributeValues).not.toHaveProperty(":imageUrl");
+		});
+
+		it("records only the destination of a resolved attempt with no preview", async () => {
+			const { links, captured } = capturing();
+
+			await links.settleLinkPreviewAttempt({
+				attempt,
+				settledAt,
+				result: { kind: "resolved", destination: "https://publisher.test/story", metadata: undefined },
+			});
+
+			expect(captured[0].input.UpdateExpression).toBe(
+				"SET attemptState = :settled, attemptSettledAt = :settledAt, attemptOutcome = :outcome, #resolvedUrl = :resolvedUrl",
+			);
+			expect(captured[0].input.ExpressionAttributeNames).toEqual({ "#resolvedUrl": "resolvedUrl" });
+		});
+
+		it("records an unavailable outcome without touching the status, preview or destination", async () => {
+			const { links, captured } = capturing();
+
+			await links.settleLinkPreviewAttempt({ attempt, settledAt, result: { kind: "unavailable", outcome: "blocked" } });
+
+			expect(captured[0].input.UpdateExpression).toBe(
+				"SET attemptState = :settled, attemptSettledAt = :settledAt, attemptOutcome = :outcome",
+			);
+			expect(captured[0].input.ExpressionAttributeNames).toBeUndefined();
+			expect(captured[0].input.ExpressionAttributeValues).toMatchObject({ ":outcome": "blocked" });
+		});
+
+		it("reports superseded when a newer attempt or a deleted row fails the fence", async () => {
+			expect(
+				await store(failingCondition).settleLinkPreviewAttempt({ attempt, settledAt, result: { kind: "unavailable", outcome: "blocked" } }),
+			).toBe("superseded");
+		});
+	});
 });

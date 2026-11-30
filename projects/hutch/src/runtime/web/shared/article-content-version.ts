@@ -87,3 +87,8 @@ export function withHighlightsVersion(params: {
 	}
 	return hash.digest("hex").slice(0, 16);
 }
+
+export function withIssueLinksVersion(params: { contentVersion: string; issueLinksRevision: string | undefined }): string {
+	if (params.issueLinksRevision === undefined) return params.contentVersion;
+	return createHash("sha256").update(`${params.contentVersion}|${params.issueLinksRevision}`).digest("hex").slice(0, 16);
+}

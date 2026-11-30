@@ -4,6 +4,7 @@ config:
     - '278728209435'
   hutch:stage: production
   hutch:oauthRefreshEnrollmentEnabled: true
+  hutch:issueLinkRecrawlOnViewEnabled: "false"
   hutch:bulkArticlesEnabled: true
   hutch:nodeEnv: production
   hutch:platformStack: organization/platform/prod

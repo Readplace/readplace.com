@@ -1,12 +1,18 @@
 import assert from "node:assert";
 import { emailImageS3KeyPrefix } from "@packages/domain/inbox";
-import type { InboxEmailEntry, InboxEmailStore } from "@packages/domain/inbox";
+import type { InboxEmailEntry, InboxEmailStore, LinkSweepId, LinkSweepState } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 
 export function initInMemoryInboxEmail(): InboxEmailStore {
 	const countedThrough = new Map<string, number>();
 	const rows = new Map<string, InboxEmailEntry>();
 	const removals = new Map<string, { removedAt: Date; jobId: string }>();
+	const sweeps = new Map<string, LinkSweepState>();
+	const heldSweep = (input: { userId: UserId; receivedAtMessageId: string; sweepId: LinkSweepId }) => {
+		const key = keyOf(input.userId, input.receivedAtMessageId);
+		const sweep = sweeps.get(key);
+		return rows.has(key) && sweep?.sweepId === input.sweepId && sweep.leaseUntil !== undefined ? { key, sweep } : undefined;
+	};
 	const shown = (row: InboxEmailEntry) => !removals.has(keyOf(row.userId, row.receivedAtMessageId));
 	const keyOf = (userId: UserId, receivedAtMessageId: string) =>
 		`${userId}#${receivedAtMessageId}`;
@@ -88,6 +94,39 @@ export function initInMemoryInboxEmail(): InboxEmailStore {
 		deleteEmail: async ({ userId, receivedAtMessageId }) => {
 			rows.delete(keyOf(userId, receivedAtMessageId));
 			removals.delete(keyOf(userId, receivedAtMessageId));
+			sweeps.delete(keyOf(userId, receivedAtMessageId));
+		},
+		findLinkSweep: async ({ userId, receivedAtMessageId }) => {
+			const key = keyOf(userId, receivedAtMessageId);
+			if (!rows.has(key)) return undefined;
+			return { removed: removals.has(key), sweep: sweeps.get(key) };
+		},
+		claimLinkSweep: async ({ userId, receivedAtMessageId, sweepId, now, leaseUntil, cooldownCutoff }) => {
+			const key = keyOf(userId, receivedAtMessageId);
+			const current = sweeps.get(key);
+			if (!rows.has(key) || removals.has(key)) return "not-claimed";
+			if (current?.leaseUntil !== undefined && current.leaseUntil >= now) return "not-claimed";
+			if (current?.completedAt !== undefined && current.completedAt >= cooldownCutoff) return "not-claimed";
+			sweeps.set(key, { sweepId, leaseUntil, completedAt: current?.completedAt, cursor: undefined });
+			return "claimed";
+		},
+		recordLinkSweepCursor: async (input) => {
+			const held = heldSweep(input);
+			if (held === undefined) return "superseded";
+			sweeps.set(held.key, { ...held.sweep, cursor: input.cursor, leaseUntil: input.leaseUntil });
+			return "recorded";
+		},
+		completeLinkSweep: async (input) => {
+			const held = heldSweep(input);
+			if (held === undefined) return "superseded";
+			sweeps.set(held.key, { sweepId: input.sweepId, leaseUntil: undefined, completedAt: input.completedAt, cursor: undefined });
+			return "completed";
+		},
+		releaseLinkSweep: async (input) => {
+			const held = heldSweep(input);
+			if (held === undefined) return "superseded";
+			sweeps.set(held.key, { ...held.sweep, leaseUntil: undefined, cursor: undefined });
+			return "released";
 		},
 		setEmailLinkCounts: async ({ userId, receivedAtMessageId, linkCounts, window }) => {
 			const key = keyOf(userId, receivedAtMessageId);

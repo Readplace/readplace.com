@@ -115,6 +115,28 @@ export {
 	type InboxReadlistOutcome,
 } from "./inbox-email-link.schema";
 export { isExcludedLink } from "./inbox-email-link.excluded";
+export {
+	IMPORT_PREVIEW_GENERATION,
+	LINK_SWEEP_LEASE_MS,
+	PREVIEW_ATTEMPT_LEASE_MS,
+	LinkSweepIdSchema,
+	type LinkSweepId,
+	type LinkSweepState,
+	type LinkPreviewAttempt,
+	PreviewAttemptGenerationSchema,
+	type PreviewAttemptGeneration,
+	PreviewAttemptIdSchema,
+	type PreviewAttemptId,
+	type PreviewAttemptKey,
+	PreviewAttemptOutcomeSchema,
+	type PreviewAttemptOutcome,
+	type PreviewAttemptEligibility,
+	type StoredInboxEmailLink,
+	linkSweepClaimable,
+	previewAttemptEligibility,
+	safeIssueLinkHref,
+	verifiedPublisherDestination,
+} from "./email-link-preview-attempt";
 export { classifyEmailLink } from "./classify-email-link";
 export { classifyForwardedEmailLink } from "./classify-forwarded-email-link";
 export type {
@@ -124,6 +146,8 @@ export type {
 	InboxExtractionWindow,
 	InboxEmailLinkStore,
 	EmailLinkOutcome,
+	PreviewAttemptResult,
+	PreviewMetadata,
 } from "./inbox-email-link.types";
 export {
 	combineInboxLinkSaveStates,

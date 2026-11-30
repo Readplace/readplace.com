@@ -15,8 +15,12 @@ import type { Request, Response, } from "express";
 import { z } from "zod";
 import type { SaveableUrlErrorCode, } from "@packages/domain/article";
 import {
+	EmailLinkOrdinalSchema,
+	inboxEmailPath,
 	parseEmailIssueArticleUrl,
 } from "@packages/domain/inbox";
+import type { IssueLinksSectionInput } from "../../shared/issue-links/issue-links.component";
+import { type IssueLinksActivity, issueLinksActivity } from "../../shared/issue-links/issue-links-activity";
 import type { ReaderProvenance } from "../../shared/article-body/article-header/provenance-label";
 import type { UserId } from "@packages/domain/user";
 import { buildKeepOfferShownEvent, KEEP_OFFER_SURFACES, classifyDeviceClass, classifyOsFamily, type SaveClient, } from "@packages/web-analytics";
@@ -115,7 +119,7 @@ import { type EffectiveAccess, hasPaidFeatures } from "@packages/subscription-ac
 import type { ArticleDiscoveryQuery, GeneratedContentAccess, ReadlistFilter, SavedArticle, ShownSummary, Viewer } from "@packages/domain/article";
 import { generatedContentOf } from "../../generated-content-of";
 import { ownedEnclosuresByUrl, resolveArticleDiscovery, viewerFor } from "@packages/domain/article";
-import type { ResolveOnViewSurface } from "@packages/provider-contracts/events";
+import type { IssueLinksOnViewSurface } from "@packages/provider-contracts/events";
 import { overlayResolution } from "../../../domain/resolve-on-view/request-resolution-on-view";
 import { requestCanCapture } from "../../onboarding/capture-capable-request";
 import { isPrefetchOrBot } from "../../shared/prefetch-request";
@@ -331,6 +335,13 @@ export const ISSUE_LINK_SAVED_PARAM = "issue_link_saved";
 
 export const ISSUE_LINK_DAILY_LIMIT_PARAM = "issue_link_daily_limit";
 
+export const ISSUE_LINKS_MAX_POLLS = 40;
+
+export interface IssueLinksPanel {
+	section: IssueLinksSectionInput;
+	activity: IssueLinksActivity;
+}
+
 export function initReadlistShared(deps: ReadlistDependencies) {
 	const saveArticleFromUrl = initSaveArticleFromUrl(deps);
 	const saveArticleAtReadlistTop = initSaveArticleAtReadlistTop({
@@ -462,6 +473,47 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 				? `${READLIST_PATH}/${articleId}/view`
 				: `${READLIST_PATH}/${articleId}/view?${query}`;
 		};
+
+	const issueLinksPanelFor = async (
+		req: Request,
+		article: SavedArticle,
+		panel: { returnTo: string; pollCount: number },
+	): Promise<IssueLinksPanel | undefined> => {
+		const issue = parseEmailIssueArticleUrl(article.url);
+		if (issue === undefined) return undefined;
+		const key = { userId: article.userId, receivedAtMessageId: issue.receivedAtMessageId };
+		const [{ links, meta }, sweep, sweepAdmissible] = await Promise.all([
+			deps.listIssueLinks(key),
+			deps.findIssueLinkSweep(key),
+			deps.canRecrawlIssueLinks(article.userId),
+		]);
+		const extraction = meta === undefined ? "pending" : meta.extractionFailed ? "failed" : "finished";
+		const activity = issueLinksActivity({ links, extraction, sweep: sweep?.sweep, sweepAdmissible, now: deps.now() });
+		const pollUrl = new URL(`${READLIST_PATH}/${article.id.value}/issue-links`, deps.appOrigin);
+		pollUrl.searchParams.set("poll", String(panel.pollCount + 1));
+		pollUrl.searchParams.set("returnTo", panel.returnTo);
+		return {
+			activity,
+			section: {
+				links,
+				extraction,
+				saveStates: await deps.findIssueLinkSaveStates({ userId: article.userId, urls: links.map((link) => link.url) }),
+				justSaved: EmailLinkOrdinalSchema.safeParse(req.query[ISSUE_LINK_SAVED_PARAM]).data,
+				dailyLimitReached: EmailLinkOrdinalSchema.safeParse(req.query[ISSUE_LINK_DAILY_LIMIT_PARAM]).success,
+				saveUrl: withInternalTracking(`${READLIST_PATH}/${article.id.value}/issue-links`, {
+					source: "reader",
+					content: "save-issue-link",
+				}),
+				returnTo: panel.returnTo,
+				inboxHref: withInternalTracking(`${inboxEmailPath(issue.receivedAtMessageId)}?tab=articles`, {
+					source: "reader",
+					content: "open-issue-in-inbox",
+				}),
+				checking: activity.outstanding,
+				pollUrl: activity.outstanding && panel.pollCount < ISSUE_LINKS_MAX_POLLS ? `${pollUrl.pathname}${pollUrl.search}` : undefined,
+			},
+		};
+	};
 
 	const readerReturnPath = (req: Request, articleId: string): string =>
 		readerPathForReadlist(req)(articleId, requestReadlistContext(req).state.readlist === HAND_PICKED_SCOPE ? HAND_PICKED_SCOPE : undefined);
@@ -717,24 +769,28 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		req: Request,
 		listed: {
 			userId: UserId;
-			surface: ResolveOnViewSurface;
+			surface: Exclude<IssueLinksOnViewSurface, "reader">;
 			articles: readonly SavedArticle[];
 			crawlByUrl: ReadonlyMap<string, ArticleCrawl | undefined>;
 			summaryByUrl: ReadonlyMap<string, ShownSummary | undefined>;
 		},
 	) => {
 		if (isPrefetchOrBot(req)) return { crawlByUrl: listed.crawlByUrl, summaryByUrl: listed.summaryByUrl };
-		const resolved = await deps.requestResolutionOnView({
-			surface: listed.surface,
-			viewer: viewerFor(listed.userId),
-			generatedContent: generatedContentOf(req),
-			viewerCanCapture: requestCanCapture(req),
-			articles: listed.articles.map((article) => ({
-				url: article.url,
-				crawl: listed.crawlByUrl.get(article.url),
-				summary: listed.summaryByUrl.get(article.url),
-			})),
-		});
+		const viewer = viewerFor(listed.userId);
+		const [resolved] = await Promise.all([
+			deps.requestResolutionOnView({
+				surface: listed.surface,
+				viewer,
+				generatedContent: generatedContentOf(req),
+				viewerCanCapture: requestCanCapture(req),
+				articles: listed.articles.map((article) => ({
+					url: article.url,
+					crawl: listed.crawlByUrl.get(article.url),
+					summary: listed.summaryByUrl.get(article.url),
+				})),
+			}),
+			deps.requestIssueLinksOnView({ surface: listed.surface, viewer, urls: listed.articles.map((article) => article.url) }),
+		]);
 		return overlayResolution(listed.crawlByUrl, listed.summaryByUrl, resolved);
 	};
 
@@ -874,6 +930,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		savesAcrossReadlists,
 		markStatusConfirmReadlistsFor,
 		resolveListedOnView,
+		issueLinksPanelFor,
 		renderReadlistListing,
 	};
 }

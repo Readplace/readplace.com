@@ -13,6 +13,7 @@ import {
 import { consoleLogger, Logger } from "@packages/logger";
 import { createDynamoDocumentClient } from "@packages/storage-client";
 import { initDynamoDbArticleStore } from "@packages/article-store";
+import { initDynamoDbInboxEmailLink } from "@packages/inbox-store";
 import { readEnv } from "@packages/require-env";
 import { SAVE_LINK_FAILURES_DLQ_ENV } from "./save-link-failures-dlq.env";
 import { initLambdaEffectDispatcher } from "./domain/article-aggregate/lambda-effect-dispatcher";
@@ -25,6 +26,7 @@ import { initSaveLinkRawHtmlDlqHandler } from "./domain/crawl-article-state/save
 import { initSaveLinkRawPdfDlqHandler } from "./domain/crawl-article-state/save-link-raw-pdf-dlq-handler";
 import { initSimpleCrawlUnsupportedPolicyDlqHandler } from "./domain/simple-crawl-unsupported-policy/simple-crawl-unsupported-policy-dlq-handler";
 import { initSubmitLinkDlqHandler } from "./domain/submit-link/submit-link-dlq-handler";
+import { initSettlePreviewAttempt } from "./domain/email-link-preview/settle-preview-attempt";
 import { initGenerateSummaryDispatch } from "./dep-bundles/generate-summary-dispatch";
 
 const env = readEnv(SAVE_LINK_FAILURES_DLQ_ENV);
@@ -32,6 +34,7 @@ const env = readEnv(SAVE_LINK_FAILURES_DLQ_ENV);
 const articlesTable = env.DYNAMODB_ARTICLES_TABLE;
 const eventBusName = env.EVENT_BUS_NAME;
 const generateSummaryQueueUrl = env.GENERATE_SUMMARY_QUEUE_URL;
+const inboxEmailLinksTable = env.DYNAMODB_INBOX_EMAIL_LINKS_TABLE;
 
 const dynamoClient = createDynamoDocumentClient();
 const sqsClient = new SQSClient({});
@@ -63,6 +66,13 @@ const { transitionAndPersist } = initTransitionAndPersist({
 const logger = consoleLogger;
 const now = () => new Date();
 
+const settlePreviewAttempt = initSettlePreviewAttempt({
+	settleLinkPreviewAttempt: initDynamoDbInboxEmailLink({ client: dynamoClient, tableName: inboxEmailLinksTable }).settleLinkPreviewAttempt,
+	publishEvent,
+	now,
+	logger,
+});
+
 export const handler = initDeadLetterRouter({
 	routes: {
 		[SAVE_LINK_DLQ_SOURCE_QUEUES.saveLinkCommand]: initSaveLinkDlqHandler({
@@ -73,6 +83,7 @@ export const handler = initDeadLetterRouter({
 			publishEvent,
 			loadArticle: store.load,
 			transitionAndPersist,
+			settlePreviewAttempt,
 			logger,
 		}),
 		[SAVE_LINK_DLQ_SOURCE_QUEUES.saveLinkRawHtmlCommand]: initSaveLinkRawHtmlDlqHandler({
@@ -92,6 +103,7 @@ export const handler = initDeadLetterRouter({
 			}),
 		[SAVE_LINK_DLQ_SOURCE_QUEUES.comprehensiveCrawlCommand]: initComprehensiveCrawlDlqHandler({
 			transitionAndPersist,
+			settlePreviewAttempt,
 			publishEvent,
 			logger,
 			now,
@@ -99,6 +111,7 @@ export const handler = initDeadLetterRouter({
 		[SAVE_LINK_DLQ_SOURCE_QUEUES.renderCrawlCommand]: initRenderCrawlDlqHandler({
 			transitionAndPersist,
 			publishEvent,
+			settlePreviewAttempt,
 			logger,
 			now,
 		}),

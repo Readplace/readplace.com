@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import {
 	EmailLinkOrdinalSchema,
 	type InboxEmailLinkEntry,
+	LinkSweepIdSchema,
+	PreviewAttemptGenerationSchema,
+	PreviewAttemptIdSchema,
 } from "@packages/domain/inbox";
 import { ReadlistPurposeVersionSchema, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
@@ -605,5 +608,225 @@ describe("mergeReadlistOutcomeFit", () => {
 		expect(await (await seeded()).mergeReadlistOutcomeFit({ ...key, readlist: WORK, entry: rescued })).toBe("not-filtered");
 		const failed = await seeded({ ...filtered, decision: "failed", fit: [] });
 		expect(await failed.mergeReadlistOutcomeFit({ ...key, readlist: WORK, entry: rescued })).toBe("not-filtered");
+	});
+});
+
+describe("demand preview attempts", () => {
+	const key = { userId: owner, receivedAtMessageId: RAM };
+	const ordinal = EmailLinkOrdinalSchema.parse("0000");
+	const ATTEMPT_ID = PreviewAttemptIdSchema.parse("6f1c2b8e-3a4d-4e5f-9a0b-1c2d3e4f5a6b");
+	const NEXT_ATTEMPT_ID = PreviewAttemptIdSchema.parse("7f1c2b8e-3a4d-4e5f-9a0b-1c2d3e4f5a6b");
+	const SWEEP_ID = LinkSweepIdSchema.parse("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+	const generation = (value: number) => PreviewAttemptGenerationSchema.parse(value);
+	const claim = {
+		...key,
+		ordinal,
+		expectedGeneration: generation(0),
+		expectedStatus: "failed" as const,
+		sweepId: SWEEP_ID,
+		attemptId: ATTEMPT_ID,
+		claimedAt: "2026-11-29T00:00:00.000Z",
+		leaseUntil: "2026-11-29T03:00:00.000Z",
+		cooldownCutoff: "2026-11-28T00:00:00.000Z",
+	};
+	const attemptKey = { ...key, ordinal, generation: generation(1), attemptId: ATTEMPT_ID };
+	const blocked = { kind: "unavailable" as const, outcome: "blocked" as const };
+
+	async function failedLink() {
+		const store = initInMemoryInboxEmailLink();
+		await store.putLink(makeLink({ status: "failed", failureReason: "blocked" }));
+		return store;
+	}
+
+	it("supersedes an import outcome once a demand attempt took the row, and for a missing row", async () => {
+		const store = await failedLink();
+		await store.claimLinkPreviewAttempt(claim);
+
+		expect(await store.setLinkOutcome({ ...key, ordinal, outcome: { status: "failed", failureReason: "late", resolvedUrl: undefined } })).toBe("superseded");
+		expect(await store.failPendingLink({ ...key, ordinal, failureReason: "late" })).toBe("already-terminal");
+		expect((await store.getLink({ ...key, ordinal }))?.failureReason).toBe("blocked");
+		expect(
+			await initInMemoryInboxEmailLink().setLinkOutcome({ ...key, ordinal, outcome: { status: "failed", failureReason: "late", resolvedUrl: undefined } }),
+		).toBe("superseded");
+	});
+
+	it("fails a pending link once, and never a missing or settled one", async () => {
+		const store = initInMemoryInboxEmailLink();
+		await store.putLink(makeLink());
+
+		expect(await store.failPendingLink({ ...key, ordinal, failureReason: "preview-retries-exhausted" })).toBe("failed");
+		expect(await store.failPendingLink({ ...key, ordinal, failureReason: "preview-retries-exhausted" })).toBe("already-terminal");
+		expect(await store.failPendingLink({ ...key, ordinal: EmailLinkOrdinalSchema.parse("0009"), failureReason: "x" })).toBe("already-terminal");
+		expect((await store.getLink({ ...key, ordinal }))?.status).toBe("failed");
+	});
+
+	it("pages one email's links in ordinal order, naming a cursor only while rows remain", async () => {
+		const store = initInMemoryInboxEmailLink();
+		for (const value of ["0002", "0000", "0001"]) await store.putLink(makeLink({ ordinal: EmailLinkOrdinalSchema.parse(value) }));
+		await store.putLink(makeLink({ receivedAtMessageId: "other" }));
+
+		const first = await store.listLinksPage({ ...key, after: undefined, limit: 2 });
+		const second = await store.listLinksPage({ ...key, after: first.next, limit: 2 });
+
+		expect(first.links.map((link) => link.ordinal)).toEqual(["0000", "0001"]);
+		expect(first.next).toBe("0001");
+		expect(second.links.map((link) => link.ordinal)).toEqual(["0002"]);
+		expect(second.next).toBeUndefined();
+		expect((await store.listLinksPage({ ...key, after: undefined, limit: 3 })).next).toBeUndefined();
+	});
+
+	it("claims a settled import row as generation one, in flight", async () => {
+		const store = await failedLink();
+
+		expect(await store.claimLinkPreviewAttempt(claim)).toEqual({ kind: "claimed", generation: 1 });
+		expect((await store.getLink({ ...key, ordinal }))?.previewAttempt).toEqual({
+			generation: 1,
+			attemptId: ATTEMPT_ID,
+			sweepId: SWEEP_ID,
+			state: "in-flight",
+			claimedAt: claim.claimedAt,
+			leaseUntil: claim.leaseUntil,
+			settledAt: undefined,
+			outcome: undefined,
+		});
+	});
+
+	it("starts an attempt for one message, refusing a second message and a moved-on attempt", async () => {
+		const store = await failedLink();
+		await store.claimLinkPreviewAttempt(claim);
+		const startedAt = "2026-11-29T00:01:00.000Z";
+
+		expect(await store.startLinkPreviewAttempt({ attempt: attemptKey, messageId: "msg-1", startedAt })).toBe("started");
+		expect(await store.startLinkPreviewAttempt({ attempt: attemptKey, messageId: "msg-1", startedAt })).toBe("started");
+		expect(await store.startLinkPreviewAttempt({ attempt: attemptKey, messageId: "msg-2", startedAt })).toBe("taken");
+		expect(await store.startLinkPreviewAttempt({ attempt: { ...attemptKey, generation: generation(2) }, messageId: "msg-1", startedAt })).toBe("taken");
+		expect(await store.startLinkPreviewAttempt({ attempt: { ...attemptKey, attemptId: NEXT_ATTEMPT_ID }, messageId: "msg-1", startedAt })).toBe("taken");
+		await store.settleLinkPreviewAttempt({ attempt: attemptKey, settledAt: startedAt, result: blocked });
+		expect(await store.startLinkPreviewAttempt({ attempt: attemptKey, messageId: "msg-1", startedAt })).toBe("taken");
+		expect(await initInMemoryInboxEmailLink().startLinkPreviewAttempt({ attempt: attemptKey, messageId: "msg-1", startedAt })).toBe("taken");
+	});
+
+	it("lets a later claim's first message start the attempt", async () => {
+		const store = await failedLink();
+		await store.claimLinkPreviewAttempt(claim);
+		await store.startLinkPreviewAttempt({ attempt: attemptKey, messageId: "msg-1", startedAt: "2026-11-29T00:01:00.000Z" });
+		await store.settleLinkPreviewAttempt({ attempt: attemptKey, settledAt: "2026-11-29T00:02:00.000Z", result: blocked });
+		const reclaimed = await store.claimLinkPreviewAttempt({ ...claim, expectedGeneration: generation(1), attemptId: NEXT_ATTEMPT_ID, claimedAt: "2026-11-30T12:00:00.000Z", cooldownCutoff: "2026-11-29T12:00:00.000Z" });
+
+		expect(reclaimed).toEqual({ kind: "claimed", generation: 2 });
+		expect(
+			await store.startLinkPreviewAttempt({ attempt: { ...attemptKey, generation: generation(2), attemptId: NEXT_ATTEMPT_ID }, messageId: "msg-9", startedAt: "2026-11-30T12:01:00.000Z" }),
+		).toBe("started");
+	});
+
+	it("loses a claim on a missing row, a changed status or a stale generation", async () => {
+		const store = await failedLink();
+
+		expect(await initInMemoryInboxEmailLink().claimLinkPreviewAttempt(claim)).toEqual({ kind: "lost" });
+		expect(await store.claimLinkPreviewAttempt({ ...claim, expectedStatus: "crawled" })).toEqual({ kind: "lost" });
+		expect(await store.claimLinkPreviewAttempt({ ...claim, expectedGeneration: generation(1) })).toEqual({ kind: "lost" });
+	});
+
+	it("loses a racing claim while the first attempt's lease is live, and wins once it expired", async () => {
+		const store = await failedLink();
+		await store.claimLinkPreviewAttempt(claim);
+		const again = { ...claim, expectedGeneration: generation(1), attemptId: NEXT_ATTEMPT_ID };
+
+		expect(await store.claimLinkPreviewAttempt(claim)).toEqual({ kind: "lost" });
+		expect(await store.claimLinkPreviewAttempt({ ...again, claimedAt: claim.leaseUntil })).toEqual({ kind: "lost" });
+		expect(await store.claimLinkPreviewAttempt({ ...again, claimedAt: "2026-11-29T03:00:00.001Z" })).toEqual({ kind: "claimed", generation: 2 });
+	});
+
+	it("holds a settled attempt through its cooldown and reclaims it after", async () => {
+		const store = await failedLink();
+		await store.claimLinkPreviewAttempt(claim);
+		await store.settleLinkPreviewAttempt({ attempt: attemptKey, settledAt: "2026-11-29T00:05:00.000Z", result: blocked });
+		const again = { ...claim, expectedGeneration: generation(1), attemptId: NEXT_ATTEMPT_ID, claimedAt: "2026-11-30T00:05:00.000Z" };
+
+		expect(await store.claimLinkPreviewAttempt({ ...again, cooldownCutoff: "2026-11-29T00:05:00.000Z" })).toEqual({ kind: "lost" });
+		expect(await store.claimLinkPreviewAttempt({ ...again, cooldownCutoff: "2026-11-29T00:05:00.001Z" })).toEqual({ kind: "claimed", generation: 2 });
+	});
+
+	it("settles a resolved attempt with its preview, crawling a failed row", async () => {
+		const store = await failedLink();
+		await store.claimLinkPreviewAttempt(claim);
+
+		const result = await store.settleLinkPreviewAttempt({
+			attempt: attemptKey,
+			settledAt: "2026-11-29T00:05:00.000Z",
+			result: { kind: "resolved", destination: "https://publisher.test/story", metadata: { title: "T", excerpt: "E", siteName: "S", imageUrl: undefined } },
+		});
+
+		expect(result).toBe("settled");
+		expect(await store.getLink({ ...key, ordinal })).toMatchObject({
+			status: "crawled",
+			title: "T",
+			resolvedUrl: "https://publisher.test/story",
+			failureReason: undefined,
+			previewAttempt: { state: "settled", settledAt: "2026-11-29T00:05:00.000Z", outcome: "resolved" },
+		});
+	});
+
+	it("records only the destination of a resolved attempt without a preview", async () => {
+		const store = await failedLink();
+		await store.claimLinkPreviewAttempt(claim);
+
+		await store.settleLinkPreviewAttempt({
+			attempt: attemptKey,
+			settledAt: "2026-11-29T00:05:00.000Z",
+			result: { kind: "resolved", destination: "https://publisher.test/story", metadata: undefined },
+		});
+
+		expect(await store.getLink({ ...key, ordinal })).toMatchObject({ status: "failed", failureReason: "blocked", resolvedUrl: "https://publisher.test/story" });
+	});
+
+	it("keeps the row as it was when a resolved attempt found nothing new", async () => {
+		const store = await failedLink();
+		await store.claimLinkPreviewAttempt(claim);
+
+		await store.settleLinkPreviewAttempt({
+			attempt: attemptKey,
+			settledAt: "2026-11-29T00:05:00.000Z",
+			result: { kind: "resolved", destination: undefined, metadata: undefined },
+		});
+
+		expect(await store.getLink({ ...key, ordinal })).toMatchObject({ status: "failed", resolvedUrl: undefined, previewAttempt: { outcome: "resolved" } });
+	});
+
+	it("records an unavailable outcome without touching the status, title or destination", async () => {
+		const store = await failedLink();
+		await store.claimLinkPreviewAttempt(claim);
+
+		await store.settleLinkPreviewAttempt({ attempt: attemptKey, settledAt: "2026-11-29T00:05:00.000Z", result: blocked });
+
+		expect(await store.getLink({ ...key, ordinal })).toMatchObject({
+			status: "failed",
+			title: undefined,
+			resolvedUrl: undefined,
+			previewAttempt: { state: "settled", outcome: "blocked" },
+		});
+	});
+
+	it("refuses to settle a missing row, a row with no attempt, a settled attempt, or another attempt's identity", async () => {
+		const store = await failedLink();
+		const settle = (attempt: typeof attemptKey) => store.settleLinkPreviewAttempt({ attempt, settledAt: "2026-11-29T00:05:00.000Z", result: blocked });
+
+		expect(await initInMemoryInboxEmailLink().settleLinkPreviewAttempt({ attempt: attemptKey, settledAt: "x", result: blocked })).toBe("superseded");
+		expect(await settle(attemptKey)).toBe("superseded");
+		await store.claimLinkPreviewAttempt(claim);
+		expect(await settle({ ...attemptKey, generation: generation(2) })).toBe("superseded");
+		expect(await settle({ ...attemptKey, attemptId: NEXT_ATTEMPT_ID })).toBe("superseded");
+		expect(await settle(attemptKey)).toBe("settled");
+		expect(await settle(attemptKey)).toBe("superseded");
+	});
+
+	it("neither claims nor settles a link deleted with its email", async () => {
+		const store = await failedLink();
+		await store.claimLinkPreviewAttempt(claim);
+		await store.deleteAllLinksByUserId(owner, [RAM]);
+
+		expect(await store.settleLinkPreviewAttempt({ attempt: attemptKey, settledAt: "2026-11-29T00:05:00.000Z", result: blocked })).toBe("superseded");
+		expect(await store.claimLinkPreviewAttempt({ ...claim, expectedGeneration: generation(1) })).toEqual({ kind: "lost" });
+		expect(await store.getLink({ ...key, ordinal })).toBeUndefined();
 	});
 });

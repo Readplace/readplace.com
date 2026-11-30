@@ -6,10 +6,15 @@ import {
 	type InboxEmailLinkEntry,
 	type InboxLinkSaveState,
 	isExcludedLink,
+	safeIssueLinkHref,
 } from "@packages/domain/inbox";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 import { render } from "@packages/web-shell";
 
 const ISSUE_LINKS_TEMPLATE = readFileSync(join(__dirname, "issue-links.template.html"), "utf-8");
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
 export interface IssueLinksSectionInput {
 	links: readonly InboxEmailLinkEntry[];
@@ -20,25 +25,25 @@ export interface IssueLinksSectionInput {
 	saveUrl: string;
 	returnTo: string;
 	inboxHref: string;
+	checking: boolean;
+	pollUrl: string | undefined;
 }
 
 type IssueLinksState = "extracting" | "failed" | "ready";
 
 type IssueLinkSaveState = "unsaved" | InboxLinkSaveState;
 
-const SAVE_BUTTON_COPY: Record<IssueLinkSaveState, { label: string; ariaLabelPrefix: string; iconName: string | undefined }> = {
-	unsaved: { label: "Save", ariaLabelPrefix: "Save", iconName: undefined },
-	saved: { label: "Save again", ariaLabelPrefix: "Saved, save again", iconName: "check" },
-	failed: { label: "Try again", ariaLabelPrefix: "Couldn't save, try again", iconName: undefined },
-};
+const LEDE_KEYS = {
+	extracting: "reader.issueLinks.lede.extracting",
+	failed: "reader.issueLinks.lede.failed",
+	ready: "reader.issueLinks.lede.ready",
+} as const satisfies Record<IssueLinksState, string>;
 
-const LEDES: Record<IssueLinksState, string> = {
-	extracting: "Still finding the links in this issue. Reload in a moment to see them.",
-	failed: "Couldn't read the links in this issue.",
-	ready: "Save the ones worth reading. The rest stay with the email.",
-};
-
-const EMPTY_LEDE = "This issue has no links to articles.";
+const SAVE_KEYS = {
+	unsaved: { label: "reader.issueLinks.save.unsaved.label", ariaLabel: "reader.issueLinks.save.unsaved.ariaLabel", iconName: undefined },
+	saved: { label: "reader.issueLinks.save.saved.label", ariaLabel: "reader.issueLinks.save.saved.ariaLabel", iconName: "check" },
+	failed: { label: "reader.issueLinks.save.failed.label", ariaLabel: "reader.issueLinks.save.failed.ariaLabel", iconName: undefined },
+} as const satisfies Record<IssueLinkSaveState, { label: string; ariaLabel: string; iconName: string | undefined }>;
 
 interface IssueLinkRow {
 	ordinal: string;
@@ -51,22 +56,31 @@ interface IssueLinkRow {
 	iconName: string | undefined;
 }
 
+function titleOf(link: InboxEmailLinkEntry, href: string): string {
+	const stored = [link.title, link.anchorText].find((candidate) => candidate !== undefined && candidate !== "");
+	return stored ?? href;
+}
+
 function rowOf(link: InboxEmailLinkEntry, input: IssueLinksSectionInput): IssueLinkRow {
-	const href = link.resolvedUrl ?? link.url;
-	const crawledTitle = link.title ?? "";
-	const title = crawledTitle === "" ? href : crawledTitle;
+	const href = safeIssueLinkHref(link);
+	const title = titleOf(link, href);
 	const saveState = link.ordinal === input.justSaved ? "saved" : (input.saveStates.get(link.url) ?? "unsaved");
-	const copy = SAVE_BUTTON_COPY[saveState];
 	return {
 		ordinal: link.ordinal,
 		href,
 		title,
 		host: new URL(href).hostname,
 		saveState,
-		label: copy.label,
-		ariaLabel: `${copy.ariaLabelPrefix}: ${title}`,
-		iconName: copy.iconName,
+		label: t(SAVE_KEYS[saveState].label),
+		ariaLabel: t(SAVE_KEYS[saveState].ariaLabel, { title }),
+		iconName: SAVE_KEYS[saveState].iconName,
 	};
+}
+
+function ledeOf(params: { state: IssueLinksState; rows: readonly IssueLinkRow[]; checking: boolean }): string {
+	if (params.state !== "ready") return t(LEDE_KEYS[params.state]);
+	if (params.rows.length === 0) return t("reader.issueLinks.lede.empty");
+	return t(params.checking ? "reader.issueLinks.lede.checking" : LEDE_KEYS.ready);
 }
 
 const EXTRACTION_STATES: Record<IssueLinksSectionInput["extraction"], IssueLinksState> = {
@@ -87,7 +101,8 @@ export function renderIssueLinksSection(input: IssueLinksSectionInput | undefine
 		state,
 		stateClass: "issue-links--visible",
 		visible: true,
-		lede: state === "ready" && rows.length === 0 ? EMPTY_LEDE : LEDES[state],
+		lede: ledeOf({ state, rows, checking: input.checking }),
+		pollUrl: input.pollUrl,
 		rows,
 		dailyLimitReached: input.dailyLimitReached,
 		saveUrl: input.saveUrl,

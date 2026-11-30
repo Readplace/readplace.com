@@ -1,14 +1,31 @@
-import assert from "node:assert";
-import type {
-	InboxEmailLinkEntry,
-	InboxEmailLinkStore,
-	InboxEmailLinksMeta,
-	InboxReadlistOutcome,
+import {
+	type InboxEmailLinkStore,
+	type InboxEmailLinksMeta,
+	type InboxReadlistOutcome,
+	type PreviewAttemptResult,
+	PreviewAttemptGenerationSchema,
+	type StoredInboxEmailLink,
 } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 
+function settledPreview(existing: StoredInboxEmailLink, result: PreviewAttemptResult): StoredInboxEmailLink {
+	if (result.kind === "unavailable") return existing;
+	const withDestination = result.destination === undefined ? existing : { ...existing, resolvedUrl: result.destination };
+	if (result.metadata === undefined) return withDestination;
+	return {
+		...withDestination,
+		status: "crawled",
+		title: result.metadata.title,
+		excerpt: result.metadata.excerpt,
+		siteName: result.metadata.siteName,
+		imageUrl: result.metadata.imageUrl,
+		failureReason: undefined,
+	};
+}
+
 export function initInMemoryInboxEmailLink(): InboxEmailLinkStore {
-	const links = new Map<string, InboxEmailLinkEntry>();
+	const links = new Map<string, StoredInboxEmailLink>();
+	const startedBy = new Map<string, string>();
 	const metas = new Map<string, InboxEmailLinksMeta>();
 	const outcomes = new Map<string, Map<string, InboxReadlistOutcome>>();
 	const groupKey = (input: { userId: UserId; receivedAtMessageId: string }) =>
@@ -34,7 +51,7 @@ export function initInMemoryInboxEmailLink(): InboxEmailLinkStore {
 		putLink: async (link) => {
 			const key = linkKey(groupKey(link), link.ordinal);
 			if (links.has(key)) return "duplicate";
-			links.set(key, link);
+			links.set(key, { ...link, previewAttempt: undefined });
 			return "stored";
 		},
 		setLinkOutcome: async ({
@@ -45,7 +62,7 @@ export function initInMemoryInboxEmailLink(): InboxEmailLinkStore {
 		}) => {
 			const key = linkKey(groupKey({ userId, receivedAtMessageId }), ordinal);
 			const existing = links.get(key);
-			assert(existing, "setLinkOutcome on a link that was never stored");
+			if (existing === undefined || existing.previewAttempt !== undefined) return "superseded";
 			links.set(
 				key,
 				outcome.status === "crawled"
@@ -72,6 +89,7 @@ export function initInMemoryInboxEmailLink(): InboxEmailLinkStore {
 							skipReason: undefined,
 						},
 			);
+			return "stored";
 		},
 		failPendingLink: async ({
 			userId,
@@ -81,7 +99,7 @@ export function initInMemoryInboxEmailLink(): InboxEmailLinkStore {
 		}) => {
 			const key = linkKey(groupKey({ userId, receivedAtMessageId }), ordinal);
 			const existing = links.get(key);
-			if (existing === undefined || existing.status !== "pending")
+			if (existing === undefined || existing.status !== "pending" || existing.previewAttempt !== undefined)
 				return "already-terminal";
 			links.set(key, {
 				...existing,
@@ -196,6 +214,73 @@ export function initInMemoryInboxEmailLink(): InboxEmailLinkStore {
 		},
 		getLink: async ({ userId, receivedAtMessageId, ordinal }) =>
 			links.get(linkKey(groupKey({ userId, receivedAtMessageId }), ordinal)),
+		listLinksPage: async ({ userId, receivedAtMessageId, after, limit }) => {
+			const group = groupKey({ userId, receivedAtMessageId });
+			const ordered = [...links.values()]
+				.filter((link) => groupKey(link) === group && (after === undefined || link.ordinal > after))
+				.sort((a, b) => (a.ordinal < b.ordinal ? -1 : 1));
+			const page = ordered.slice(0, limit);
+			return { links: page, next: ordered.length > limit ? page[page.length - 1].ordinal : undefined };
+		},
+		claimLinkPreviewAttempt: async (input) => {
+			const key = linkKey(groupKey(input), input.ordinal);
+			const existing = links.get(key);
+			if (existing === undefined || existing.status !== input.expectedStatus) return { kind: "lost" };
+			const attempt = existing.previewAttempt;
+			if ((attempt?.generation ?? 0) !== input.expectedGeneration) return { kind: "lost" };
+			const reclaimable =
+				attempt === undefined ||
+				(attempt.state === "in-flight" ? attempt.leaseUntil < input.claimedAt : (attempt.settledAt ?? attempt.claimedAt) < input.cooldownCutoff);
+			if (!reclaimable) return { kind: "lost" };
+			const generation = PreviewAttemptGenerationSchema.parse(input.expectedGeneration + 1);
+			startedBy.delete(key);
+			links.set(key, {
+				...existing,
+				previewAttempt: {
+					generation,
+					attemptId: input.attemptId,
+					sweepId: input.sweepId,
+					state: "in-flight",
+					claimedAt: input.claimedAt,
+					leaseUntil: input.leaseUntil,
+					settledAt: undefined,
+					outcome: undefined,
+				},
+			});
+			return { kind: "claimed", generation };
+		},
+		startLinkPreviewAttempt: async ({ attempt, messageId }) => {
+			const key = linkKey(groupKey(attempt), attempt.ordinal);
+			const current = links.get(key)?.previewAttempt;
+			const owner = startedBy.get(key);
+			if (
+				current?.state !== "in-flight" ||
+				current.generation !== attempt.generation ||
+				current.attemptId !== attempt.attemptId ||
+				(owner !== undefined && owner !== messageId)
+			)
+				return "taken";
+			startedBy.set(key, messageId);
+			return "started";
+		},
+		settleLinkPreviewAttempt: async ({ attempt, settledAt, result }) => {
+			const key = linkKey(groupKey(attempt), attempt.ordinal);
+			const existing = links.get(key);
+			const current = existing?.previewAttempt;
+			if (
+				existing === undefined ||
+				current === undefined ||
+				current.state !== "in-flight" ||
+				current.generation !== attempt.generation ||
+				current.attemptId !== attempt.attemptId
+			)
+				return "superseded";
+			links.set(key, {
+				...settledPreview(existing, result),
+				previewAttempt: { ...current, state: "settled", settledAt, outcome: result.kind === "resolved" ? "resolved" : result.outcome },
+			});
+			return "settled";
+		},
 		findLinksMeta: async (input) => metas.get(groupKey(input)),
 		deleteAllLinksByUserId: async (userId, receivedAtMessageIds) => {
 			for (const receivedAtMessageId of receivedAtMessageIds) {

@@ -10,6 +10,7 @@ import { INBOX_WEB_ENV } from "./lambda.env";
 import { RECEIVE_EMAIL_ENV } from "./receive-email.env";
 import { RECORD_EMAIL_LINKS_FILTERED_ENV } from "./record-email-links-filtered.env";
 import { RECORD_LINK_QUEUED_ENV } from "./record-link-queued.env";
+import { RECRAWL_EMAIL_ISSUE_LINKS_ENV } from "./recrawl-email-issue-links.env";
 
 const tuples = {
 	CONFIRM_GMAIL_FORWARDING_ENV,
@@ -23,6 +24,7 @@ const tuples = {
 	RECEIVE_EMAIL_ENV,
 	RECORD_EMAIL_LINKS_FILTERED_ENV,
 	RECORD_LINK_QUEUED_ENV,
+	RECRAWL_EMAIL_ISSUE_LINKS_ENV,
 };
 
 describe("Lambda environment tuples", () => {

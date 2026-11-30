@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { initLocalBulkOperations } from "./bulk-articles/local-operations";
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
@@ -13,6 +14,7 @@ import {
 } from "@packages/test-fixtures/providers/transcript-quota";
 import { GUEST_UPLOAD_KINDS } from "./web/pages/upload/upload-review.page";
 import { initRequestResolutionOnView } from "./domain/resolve-on-view/request-resolution-on-view";
+import { initHasPreviewAccess, initRequestIssueLinksOnView } from "./domain/resolve-on-view/request-issue-links-on-view";
 import { initRequestStaleCheck } from "./domain/stale-check/request-stale-check";
 import { PLAN_OFFERS } from "@packages/web-shell";
 import express, { type Express } from "express";
@@ -56,7 +58,7 @@ import { unwrappedPreProcessors, withUnwrapPreprocessing } from "./web/unwrap-pr
 import { isStaticAssetRequestPath } from "./web/static-asset-paths";
 import { type AnalyticsEvent, createAnalyticsMiddleware } from "@packages/web-analytics";
 import { createViewerIdentityMiddleware } from "@packages/viewer-identity";
-import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS } from "@packages/domain/inbox";
+import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 import type {
 	SubscriptionLogEvent,
@@ -290,6 +292,17 @@ function flattenFixtureToAppDependencies(
 			logger: noopLogger,
 			now: () => new Date(),
 		}),
+		requestIssueLinksOnView: initRequestIssueLinksOnView({
+			claimLinkSweep: fixture.inboxEmail.inboxEmailStore.claimLinkSweep,
+			releaseLinkSweep: fixture.inboxEmail.inboxEmailStore.releaseLinkSweep,
+			publishRecrawlEmailIssueLinks: fixture.recrawlEmailIssueLinks.publishRecrawlEmailIssueLinks,
+			hasPreviewAccess: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: fixture.subscriptionProviders.findByUserId, now: fixture.shared.now })),
+			newSweepId: () => LinkSweepIdSchema.parse(randomUUID()),
+			logger: noopLogger,
+			now: fixture.shared.now,
+		}),
+		findIssueLinkSweep: fixture.inboxEmail.inboxEmailStore.findLinkSweep,
+		canRecrawlIssueLinks: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: fixture.subscriptionProviders.findByUserId, now: fixture.shared.now })),
 		publishRecrawlLinkInitiated: fixture.events.publishRecrawlLinkInitiated,
 		publishRemoveMyContent: fixture.events.publishRemoveMyContent,
 		publishSaveAnonymousLink: fixture.events.publishSaveAnonymousLink,
