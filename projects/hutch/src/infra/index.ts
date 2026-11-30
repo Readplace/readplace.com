@@ -581,7 +581,6 @@ const lambda = new Lambda(LAMBDA_NAMES.hutchHandler, {
 		),
 		INBOX_ADDRESS_DOMAIN: inboxAddressDomain,
 		RATE_LIMITS: formatEnvMap(rateLimitRules),
-		BULK_ARTICLES_ENABLED: String(config.getBoolean("bulkArticlesEnabled") ?? false),
 		OAUTH_REFRESH_ENROLLMENT_ENABLED: String(config.requireBoolean("oauthRefreshEnrollmentEnabled")),
 		ISSUE_LINK_RECRAWL_ON_VIEW_ENABLED: String(config.requireBoolean("issueLinkRecrawlOnViewEnabled")),
 		GOOGLE_LOGIN_CLIENT_ID: requireEnv("GOOGLE_LOGIN_CLIENT_ID"),

@@ -109,7 +109,6 @@ import { REFRESH_ARTICLE_CONTENT_ENV } from "../runtime/refresh-article-content.
 import { REFRESH_CONTENT_EXTRACTED_ENV } from "../runtime/refresh-content-extracted.env";
 import { UPDATE_FETCH_TIMESTAMP_ENV } from "../runtime/update-fetch-timestamp.env";
 import { SELECT_ARTICLE_CONTENT_ENV } from "../runtime/select-article-content.env";
-import { SELECTION_INGRESS_ENV, type SelectionRoute } from "../runtime/selection-ingress.env";
 
 /* Pulumi requires unique resource names per stack. Two Lambdas that attach
  * the same shared queue's send-policy would collide on the policy's name,
@@ -310,8 +309,6 @@ const generateSummaryFifoQueue = new Sqs(`${SAVE_LINK_DLQ_SOURCES.generateSummar
 	fifo: true,
 });
 
-const SUMMARY_FIFO_CONSUMER_ENABLED = true;
-
 const selectArticleContentQueue = new Sqs(SAVE_LINK_LAMBDA_NAMES.selectArticleContent, {
 	visibilityTimeoutSeconds: SELECT_CONTENT_TIMEOUTS.processingSqsVisibilitySeconds,
 	dlqMaxReceiveCount: SELECT_CONTENT_MAX_RECEIVE_COUNT,
@@ -319,8 +316,6 @@ const selectArticleContentQueue = new Sqs(SAVE_LINK_LAMBDA_NAMES.selectArticleCo
 });
 
 const SELECTION_FIFO_PROCESSING_ENABLED = false;
-
-const SELECTION_ROUTE: SelectionRoute = "select";
 
 const linkSavedQueue = new Sqs("link-saved", {
 	visibilityTimeoutSeconds: 60,
@@ -1382,7 +1377,7 @@ const selectMostCompleteContentLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.select
 		// page carrying many MB of inline base64 images OOM'd at 256 MB.
 	memorySize: 3008,
 	timeout: SELECT_CONTENT_TIMEOUTS.lambdaSeconds,
-	environmentNames: [...SELECT_MOST_COMPLETE_CONTENT_ENV, ...SELECTION_INGRESS_ENV],
+	environmentNames: SELECT_MOST_COMPLETE_CONTENT_ENV,
 	environment: {
 		COVERAGE_RULE_MODES: coverageRuleModes,
 		DYNAMODB_ARTICLES_TABLE: articlesTableName,
@@ -1390,8 +1385,6 @@ const selectMostCompleteContentLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.select
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		DEEPSEEK_API_KEY: deepseekApiKey,
 		GENERATE_SUMMARY_QUEUE_URL: generateSummaryFifoQueue.queueUrl,
-		SELECTION_ROUTE: SELECTION_ROUTE,
-		SELECT_ARTICLE_CONTENT_QUEUE_URL: selectArticleContentQueue.queueUrl,
 	},
 	policies: [
 		...selectMostCompleteContentDynamodb.policies,
@@ -1399,7 +1392,6 @@ const selectMostCompleteContentLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.select
 		...contentBucket.writePolicies("select-most-complete-content-content-write"),
 		...renamePolicies(generateSummaryQueue.policies, SAVE_LINK_LAMBDA_NAMES.selectMostCompleteContent),
 		...renamePolicies(generateSummaryFifoQueue.policies, SAVE_LINK_LAMBDA_NAMES.selectMostCompleteContent),
-		...renamePolicies(selectArticleContentQueue.policies, `${SAVE_LINK_LAMBDA_NAMES.selectMostCompleteContent}-selection-ingress`),
 	],
 });
 
@@ -1602,7 +1594,7 @@ const reselectAfterRemovalLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.reselectAft
 	assetDir: "./src",
 	memorySize: 3008,
 	timeout: SELECT_CONTENT_TIMEOUTS.lambdaSeconds,
-	environmentNames: [...RESELECT_AFTER_REMOVAL_ENV, ...SELECTION_INGRESS_ENV],
+	environmentNames: RESELECT_AFTER_REMOVAL_ENV,
 	environment: {
 		COVERAGE_RULE_MODES: coverageRuleModes,
 		DYNAMODB_ARTICLES_TABLE: articlesTableName,
@@ -1610,8 +1602,6 @@ const reselectAfterRemovalLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.reselectAft
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		DEEPSEEK_API_KEY: deepseekApiKey,
 		GENERATE_SUMMARY_QUEUE_URL: generateSummaryFifoQueue.queueUrl,
-		SELECTION_ROUTE: SELECTION_ROUTE,
-		SELECT_ARTICLE_CONTENT_QUEUE_URL: selectArticleContentQueue.queueUrl,
 	},
 	policies: [
 		...reselectAfterRemovalDynamodb.policies,
@@ -1619,7 +1609,6 @@ const reselectAfterRemovalLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.reselectAft
 		...contentBucket.writePolicies("reselect-after-removal-content-write"),
 		...renamePolicies(generateSummaryQueue.policies, "reselect-after-removal"),
 		...renamePolicies(generateSummaryFifoQueue.policies, "reselect-after-removal"),
-		...renamePolicies(selectArticleContentQueue.policies, "reselect-after-removal-selection-ingress"),
 	],
 });
 
@@ -1672,7 +1661,7 @@ const legacyGenerateSummaryConsumer = new SqsBackedLambda("generate-summary", {
 	queue: generateSummaryQueue,
 	alertEmailDLQEntry: alertEmail,
 	batchSize: 1,
-	enabled: !SUMMARY_FIFO_CONSUMER_ENABLED,
+	enabled: false,
 });
 
 new SqsBackedLambda("generate-summary-fifo", {
@@ -1680,7 +1669,7 @@ new SqsBackedLambda("generate-summary-fifo", {
 	queue: generateSummaryFifoQueue,
 	alertEmailDLQEntry: alertEmail,
 	batchSize: 1,
-	enabled: SUMMARY_FIFO_CONSUMER_ENABLED,
+	enabled: true,
 }, { dependsOn: [legacyGenerateSummaryConsumer] });
 
 // --- LinkSaved handler ---
@@ -2109,7 +2098,7 @@ const recrawlContentExtractedLambda = new Lambda("recrawl-content-extracted", {
 		// page carrying many MB of inline base64 images OOM'd at 256 MB.
 	memorySize: 3008,
 	timeout: SELECT_CONTENT_TIMEOUTS.lambdaSeconds,
-	environmentNames: [...RECRAWL_CONTENT_EXTRACTED_ENV, ...SELECTION_INGRESS_ENV],
+	environmentNames: RECRAWL_CONTENT_EXTRACTED_ENV,
 	environment: {
 		COVERAGE_RULE_MODES: coverageRuleModes,
 		DYNAMODB_ARTICLES_TABLE: articlesTableName,
@@ -2117,8 +2106,6 @@ const recrawlContentExtractedLambda = new Lambda("recrawl-content-extracted", {
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		DEEPSEEK_API_KEY: deepseekApiKey,
 		GENERATE_SUMMARY_QUEUE_URL: generateSummaryFifoQueue.queueUrl,
-		SELECTION_ROUTE: SELECTION_ROUTE,
-		SELECT_ARTICLE_CONTENT_QUEUE_URL: selectArticleContentQueue.queueUrl,
 	},
 	policies: [
 		...recrawlContentExtractedDynamodb.policies,
@@ -2126,7 +2113,6 @@ const recrawlContentExtractedLambda = new Lambda("recrawl-content-extracted", {
 		...contentBucket.writePolicies("recrawl-content-extracted-content-write"),
 		...renamePolicies(generateSummaryQueue.policies, "recrawl"),
 		...renamePolicies(generateSummaryFifoQueue.policies, "recrawl"),
-		...renamePolicies(selectArticleContentQueue.policies, "recrawl-selection-ingress"),
 	],
 });
 
@@ -2251,7 +2237,7 @@ const refreshContentExtractedLambda = new Lambda("refresh-content-extracted", {
 		// page carrying many MB of inline base64 images OOM'd at 256 MB.
 	memorySize: 3008,
 	timeout: SELECT_CONTENT_TIMEOUTS.lambdaSeconds,
-	environmentNames: [...REFRESH_CONTENT_EXTRACTED_ENV, ...SELECTION_INGRESS_ENV],
+	environmentNames: REFRESH_CONTENT_EXTRACTED_ENV,
 	environment: {
 		COVERAGE_RULE_MODES: coverageRuleModes,
 		DYNAMODB_ARTICLES_TABLE: articlesTableName,
@@ -2259,8 +2245,6 @@ const refreshContentExtractedLambda = new Lambda("refresh-content-extracted", {
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		DEEPSEEK_API_KEY: deepseekApiKey,
 		GENERATE_SUMMARY_QUEUE_URL: generateSummaryFifoQueue.queueUrl,
-		SELECTION_ROUTE: SELECTION_ROUTE,
-		SELECT_ARTICLE_CONTENT_QUEUE_URL: selectArticleContentQueue.queueUrl,
 	},
 	policies: [
 		...refreshContentExtractedDynamodb.policies,
@@ -2268,7 +2252,6 @@ const refreshContentExtractedLambda = new Lambda("refresh-content-extracted", {
 		...contentBucket.writePolicies("refresh-content-extracted-content-write"),
 		...renamePolicies(generateSummaryQueue.policies, "refresh-content-extracted"),
 		...renamePolicies(generateSummaryFifoQueue.policies, "refresh-content-extracted"),
-		...renamePolicies(selectArticleContentQueue.policies, "refresh-content-extracted-selection-ingress"),
 	],
 });
 

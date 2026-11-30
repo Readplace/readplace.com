@@ -83,7 +83,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 
 	router.use(deps.dualAuth);
 	router.use(deps.resolveVerificationStatus);
-	if (deps.bulkArticles) router.use(bulkArticleRoutes(deps, shared, deps.bulkArticles));
+	router.use(bulkArticleRoutes(deps, shared, deps.bulkArticles));
 	router.use(
 		initHighlightRoutes(
 			{

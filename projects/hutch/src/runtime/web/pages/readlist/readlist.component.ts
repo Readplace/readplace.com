@@ -124,7 +124,6 @@ export interface ReadlistOnboarding {
 
 export interface ReadlistPageOptions {
 	senders?: string[];
-	bulkEnabled?: boolean;
 	bulkReadEverywhere?: boolean;
 	cspNonce: CspNonce;
 	deviceClass: DeviceClass;
@@ -542,7 +541,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 
 	const content = render(TEMPLATE, {
 		addOlderSavesHref: filters.readlist === HAND_PICKED_SCOPE && vm.articles.length > 0 ? withInternalTracking("/queue", { source: "queue-heading", content: "add-older-saves" }) : undefined,
-		manageArticles: options.bulkEnabled && filters.readlist === DEFAULT_READLIST.slug ? {
+		manageArticles: filters.readlist === DEFAULT_READLIST.slug ? {
 			open: filters.managedSource !== undefined,
 			bulkForm: vm.articles.length > 0 ? {
 				href: withInternalTracking(`/queue/manage/preview${readlistReturnQuery(filters)}`, { source: "manage-articles", content: "preview" }),

@@ -212,7 +212,7 @@ export interface ReadlistDependencies {
 	findPastReads: FindPastReads;
 	listReceivedSenders: InboxEmailStore["listReceivedSenders"];
 	resolveCanonicalIdentity: (url: string) => Promise<string>;
-	bulkArticles?: import("./bulk-articles.page").BulkArticleOperations;
+	bulkArticles: import("./bulk-articles.page").BulkArticleOperations;
 	listSenderIssues: InboxEmailStore["listEmailsByUserId"];
 	listIssueLinks: InboxEmailLinkStore["listLinksByEmail"];
 	findIssueLink: InboxEmailLinkStore["getLink"];
