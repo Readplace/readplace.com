@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { strFromU8, unzipSync } from "fflate";
+import { JSDOM } from "jsdom";
 import {
 	GENERATED_CONTENT_OUTSIDE_A_REQUEST,
 	calculateReadTime,
@@ -116,6 +117,10 @@ describe("initSendArticleEpub", () => {
 		expect(message.to).toBe("reader@example.com");
 		expect(message.text).toContain("Getting it onto a Kobo");
 		expect(message.text).toContain(`${TEST_APP_ORIGIN}/blog/read-your-saved-articles-on-a-kindle-or-kobo`);
+		const doc = new JSDOM(message.html).window.document;
+		expect(doc.documentElement.getAttribute("lang")).toBe("en-US");
+		const guide = doc.querySelector(`a[href="${TEST_APP_ORIGIN}/blog/read-your-saved-articles-on-a-kindle-or-kobo"]`)?.parentElement;
+		expect(guide?.textContent).toBe("Other e-readers take the same file: read your saved articles on a Kindle or Kobo.");
 	});
 
 	it("keys the send by reader, article, destination and minute, so a double press within the minute sends once", async () => {

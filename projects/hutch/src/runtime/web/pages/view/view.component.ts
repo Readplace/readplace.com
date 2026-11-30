@@ -130,7 +130,7 @@ interface ViewEndCtaSendAction {
 export type ViewEndCtaAction = ViewEndCtaFormAction | ViewEndCtaGuideAction | ViewEndCtaSendAction;
 
 export interface ViewEndCta {
-	heading: "Keep this one";
+	heading: string;
 	signedByFounder: boolean;
 	lines: readonly string[];
 	actions: readonly ViewEndCtaAction[];

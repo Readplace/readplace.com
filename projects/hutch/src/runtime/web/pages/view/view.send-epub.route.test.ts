@@ -3,14 +3,14 @@ import { JSDOM } from "jsdom";
 import request from "supertest";
 import { calculateReadTime } from "@packages/domain/article";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
-import { BROWSER_REQUEST_HEADERS, useTestServer } from "../../../test-app";
+import { BROWSER_REQUEST_HEADERS, loginAgent, useTestServer } from "../../../test-app";
 
 const ARTICLE_URL = "https://example.com/post";
 const VIEW_PATH = "/view/example.com/post";
 
 const useApp = useTestServer();
 
-async function openView(path: string) {
+async function harnessWithArticle() {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	await fixture.articleStore.saveArticleGlobally({
 		url: ARTICLE_URL,
@@ -19,8 +19,20 @@ async function openView(path: string) {
 		savedAt: new Date("2026-09-02T00:00:00.000Z"),
 	});
 	await fixture.articleStore.writeContent({ url: ARTICLE_URL, content: "<p>Body copy.</p>" });
-	const harness = useApp(fixture);
+	return useApp(fixture);
+}
+
+async function openView(path: string) {
+	const harness = await harnessWithArticle();
 	const response = await request(harness.server).get(path).set(BROWSER_REQUEST_HEADERS);
+	expect(response.status).toBe(200);
+	return new JSDOM(response.text).window.document;
+}
+
+async function openViewSignedIn(path: string) {
+	const harness = await harnessWithArticle();
+	const agent = await loginAgent(harness.server, harness.auth);
+	const response = await agent.get(path).set(BROWSER_REQUEST_HEADERS);
 	expect(response.status).toBe(200);
 	return new JSDOM(response.text).window.document;
 }
@@ -82,6 +94,33 @@ describe("GET /view/<url> Send to Kindle and Email me the EPUB", () => {
 			"info",
 			"Ready to send",
 		]);
+	});
+
+	it("gives a reader back from signup, now signed in, the focused Kindle form marked as sent after signup at the end of the page", async () => {
+		const doc = await openViewSignedIn(`${VIEW_PATH}?send=kindle`);
+
+		const endCta = doc.querySelector("[data-test-view-end-cta]");
+		assert(endCta, "a signed-in reader in the send flow sees the send actions at the end of the page");
+		expect(endCta.querySelector("#view-end-cta-heading")?.textContent).toBe("Send this article");
+		expect(sendForms(endCta).map(({ destination, fields, autofocus }) => ({ destination, afterSignup: fields.after_signup, autofocus }))).toEqual([
+			{ destination: "kindle", afterSignup: "1", autofocus: true },
+			{ destination: "self", afterSignup: undefined, autofocus: false },
+		]);
+		expect(endCta.querySelector('a[href^="/save"], form[action^="/save"]')).toBeNull();
+	});
+
+	it("keeps the send actions at the end of the page for a signed-in reader returning with a send status, so a failed send can be retried", async () => {
+		const doc = await openViewSignedIn(`${VIEW_PATH}?send-status=failed&send-to=kindle`);
+
+		const endCta = doc.querySelector("[data-test-view-end-cta]");
+		assert(endCta, "a signed-in reader returning from a send sees the send actions");
+		expect(sendForms(endCta).map(({ destination }) => destination)).toEqual(["kindle", "self"]);
+	});
+
+	it("offers a signed-in reader who did not arrive from a send no end section", async () => {
+		const doc = await openViewSignedIn(VIEW_PATH);
+
+		expect(doc.querySelector("[data-test-view-end-cta]")).toBeNull();
 	});
 
 	it("tells a reader whose Kindle send left Readplace to check Amazon's approved list, linking to the Account section", async () => {

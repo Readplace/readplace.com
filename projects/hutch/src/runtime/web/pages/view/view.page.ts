@@ -244,6 +244,10 @@ function endCtaSendActions(epubSend: SendEpubActions | undefined): ViewEndCtaAct
 	return [{ kind: "send", key: "send-epub", actions: epubSend }];
 }
 
+function arrivedFromSend(state: ReturnType<typeof sendEpubRequestState>): boolean {
+	return state.ready !== undefined || state.status !== undefined;
+}
+
 function endCtaEpubAction(input: {
 	articleUrl: string;
 	guide: EpubDownloadGuide | undefined;
@@ -669,6 +673,10 @@ function handleViewArticle(
 						actions: endCtaActionsFor({ articleUrl, guide: epubDownloadGuide, leadsWithEpub, epubSend }),
 					}
 				: undefined;
+		const endSend: ViewEndCta | undefined =
+			req.userId !== undefined && epubSend !== undefined && state.content !== undefined && arrivedFromSend(sendState)
+				? { heading: t("view.endCta.sendHeading"), signedByFounder: false, lines: [], actions: endCtaSendActions(epubSend) }
+				: undefined;
 
 		if (isCountableBrowserRequest({ req, ownHost: deps.ownHost })) {
 			assert(req.visitorId, "visitor-id middleware must run before the /view router");
@@ -744,7 +752,7 @@ function handleViewArticle(
 					crawlVersions: state.crawlVersions,
 					readerNotice: readerNoticeOf(state.readerView),
 					backLink: req.userId === undefined ? undefined : PUBLIC_VIEW_BACK_LINK,
-					endCta,
+					endCta: endCta ?? endSend,
 					offersLocalHighlights:
 						req.userId === undefined &&
 						state.content !== undefined &&

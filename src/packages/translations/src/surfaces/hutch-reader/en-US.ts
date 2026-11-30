@@ -17,7 +17,7 @@ export const enUS = {
 			sent: {
 				kindle: {
 					title: "Sent to your Kindle address",
-					before: "The email left Readplace. If the book does not arrive, check that readplace@readplace.com is on Amazon's approved list in",
+					before: "The email left Readplace. If the book does not arrive, check that readplace@readplace.com is on Amazon's approved list in ",
 					link: "Send to Kindle on your Account page",
 					after: ".",
 				},
@@ -28,7 +28,7 @@ export const enUS = {
 			},
 			rejected: {
 				title: "Couldn't send the EPUB",
-				before: "The email could not be sent. Check the address on",
+				before: "The email could not be sent. Check the address on ",
 				link: "your Account page",
 				after: ".",
 			},
@@ -269,6 +269,7 @@ export const enUS = {
 				"You just read one of my posts in Readplace. I built it so the articles I meant to read would still be there when I had time for them.",
 			founderSignOff: "— Fayner Brack, Founder & CEO",
 			saveLabel: "Save it to my free account",
+			sendHeading: "Send this article",
 		},
 	},
 	articleToEpub: {

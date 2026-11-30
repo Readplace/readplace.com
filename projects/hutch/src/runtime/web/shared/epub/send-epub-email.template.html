@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{lang}}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -29,7 +29,7 @@
                   <li style="margin:0 0 8px;">{{this}}</li>
                   {{/each}}
                 </ol>
-                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">{{kobo.guideBefore}} <a href="{{kobo.guideUrl}}" style="color:{{colors.primaryText}};text-decoration:underline;">{{kobo.guideLink}}</a>.</p>
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">{{kobo.guideBefore}}<a href="{{kobo.guideUrl}}" style="color:{{colors.primaryText}};text-decoration:underline;">{{kobo.guideLink}}</a>{{kobo.guideAfter}}</p>
                 {{/if}}
                 <p style="margin:24px 0 0;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">{{signoff}}</p>
                 <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:{{colors.mutedForeground}};">{{postalAddress}}</p>

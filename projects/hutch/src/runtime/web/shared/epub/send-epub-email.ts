@@ -43,6 +43,7 @@ export function SendEpubEmail(params: SendEpubEmailParams): SendEpubEmailCompone
 					steps: KOBO_STEPS,
 					guideBefore: t("sendEpubEmail.guideBefore"),
 					guideLink: t("sendEpubEmail.guideLink"),
+					guideAfter: t("sendEpubEmail.guideAfter"),
 					guideUrl: params.guideUrl,
 				}
 			: undefined;
@@ -51,6 +52,7 @@ export function SendEpubEmail(params: SendEpubEmailParams): SendEpubEmailCompone
 		to(mediaType) {
 			if (mediaType === "text/html") {
 				return render(TEMPLATE, {
+					lang: DEFAULT_LOCALE,
 					title: t("sendEpubEmail.title"),
 					paragraphs,
 					kobo,
