@@ -39,7 +39,7 @@ export function TrialDay7Email(params: {
 	const intro = `In your first week you saved ${savedPhrase}${readPhrase}.`;
 	const signupDate = toAbsoluteDate({ iso: params.registeredAt }).label;
 	const trialEnd = toAbsoluteDate({ iso: params.trialEndsAt }).label;
-	const pricing = `Your trial ends on ${trialEnd}. Choose during your trial: ${RENEWAL_PRICES} Add a card now and nothing is charged until ${trialEnd}; you'll get a reminder before the charge. ${t("trialNudgeEmail.withoutCard")}`;
+	const pricing = `${t("trialNudgeEmail.choice", { trialEnd, prices: RENEWAL_PRICES })} ${t("trialNudgeEmail.withoutCard")}`;
 	const footerReason = `You're getting this because you started a Readplace trial on ${signupDate}.`;
 	const links = trialNudgeLinks({
 		source: "day7-email",

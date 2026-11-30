@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAccount } from "@packages/translations/hutch-account";
 import { iconSvg } from "@packages/ui-icons";
 import {
 	CONFIRM_POPOVER_STYLES,
@@ -256,26 +258,48 @@ function toAccountCardAction(action: AccountAction): AccountCardAction {
 	};
 }
 
+const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+
+const SUPPORT_LINK_TEMPLATE = '{{before}} <a href="mailto:support@readplace.com" data-test-account-support-link>support@readplace.com</a>{{after}}';
+
+function subscriptionAlert(input: { title: string; before: string; after: string }): string {
+	return renderAlert({
+		key: "account-subscription",
+		content: {
+			variant: "error",
+			title: { text: input.title, element: "p" },
+			message: { html: render(SUPPORT_LINK_TEMPLATE, { before: input.before, after: input.after }) },
+		},
+	});
+}
+
+function errorAlertFor(vm: AccountViewModel): string {
+	if (vm.stateIsErrorPaidNotApplied) {
+		return subscriptionAlert({
+			title: t("billing.errors.paidNotApplied.title"),
+			before: t("billing.errors.paidNotApplied.before"),
+			after: t("billing.errors.paidNotApplied.after"),
+		});
+	}
+	if (vm.stateIsErrorReactivateFailed) {
+		return subscriptionAlert({
+			title: t("billing.errors.reactivateFailed.title"),
+			before: t("billing.errors.reactivateFailed.before"),
+			after: t("billing.errors.reactivateFailed.after"),
+		});
+	}
+	if (vm.stateIsErrorSubscribeFailed) {
+		return subscriptionAlert({
+			title: t("billing.errors.subscribeFailed.title"),
+			before: t("billing.errors.subscribeFailed.before"),
+			after: t("billing.errors.subscribeFailed.after"),
+		});
+	}
+	return "";
+}
+
 export function renderAccountCard(vm: AccountViewModel): string {
-	const errorAlertHtml = vm.stateIsErrorPaymentMethod
-		? renderAlert({
-			key: "account-subscription",
-			content: {
-				variant: "error",
-				title: { text: "We couldn't restart your subscription", element: "p" },
-				message: { html: render('The card we have on file is no longer valid. Email <a href="mailto:support@readplace.com" data-test-account-support-link>support@readplace.com</a> and we\'ll get you back up and running.', {}) },
-			},
-		})
-		: vm.stateIsErrorSubscribeFailed
-			? renderAlert({
-				key: "account-subscription",
-				content: {
-					variant: "error",
-					title: { text: "We couldn't start your subscription", element: "p" },
-					message: { html: render('Something went wrong on the way to the checkout and nothing was charged. Try again, and if it keeps happening email <a href="mailto:support@readplace.com" data-test-account-support-link>support@readplace.com</a>.', {}) },
-				},
-			})
-			: "";
+	const errorAlertHtml = errorAlertFor(vm);
 	return render(ACCOUNT_CARD_TEMPLATE, {
 		...vm,
 		errorAlertHtml,

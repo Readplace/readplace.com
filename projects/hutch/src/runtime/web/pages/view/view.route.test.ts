@@ -3089,7 +3089,7 @@ describe("Keep this one block on the public reader", () => {
 		);
 		expect(lines).toEqual([
 			"Free to use, with no card: save new links within daily limits and read everything you save.",
-			"Every new account gets the paid plan for its first 14 days.",
+			"Every new account gets the paid plan for its first 14 days. If you do nothing, it then moves to the free plan.",
 		]);
 	});
 

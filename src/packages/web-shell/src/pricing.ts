@@ -1,4 +1,6 @@
 import assert from "node:assert";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { shell } from "@packages/translations/shell";
 import type { CheckoutOffer } from "@packages/provider-contracts/hosted-checkout";
 import {
 	BILLING_PLANS,
@@ -73,6 +75,8 @@ export const PLAN_OFFERS = {
 	},
 } as const satisfies Record<string, PlanOffer & { endsAt: Date }>;
 
+const { t } = translator(shell, DEFAULT_LOCALE);
+
 const OFFER_CATALOG: readonly PlanOffer[] = Object.values(PLAN_OFFERS);
 
 export interface StatedPrice {
@@ -119,6 +123,14 @@ export function statedPrice(input: {
 	return toStatedPrice({ firstChargeUsd: listUsd, renewalUsd: listUsd });
 }
 
+export function dueTodayLine(input: { plan: BillingPlan; price: StatedPrice }): string {
+	const { plan, price } = input;
+	const params = { amount: price.firstCharge, renewal: price.renewal };
+	return price.renewalUsd === price.firstChargeUsd
+		? t(`pricing.dueToday.${plan}`, params)
+		: t(`pricing.dueTodayFirstPeriod.${plan}`, params);
+}
+
 export interface PricingPlan {
 	readonly name: string;
 	readonly monthlyDisplay: string;
@@ -126,12 +138,13 @@ export interface PricingPlan {
 	readonly totalDisplay: string;
 	readonly periodDisplay: string;
 	readonly billedNote: string;
-	readonly billedLine: string;
 	readonly summaryName: string;
 	readonly cadenceDisplay: string;
+	readonly dueTodayLine: string;
 }
 
-function toPricingPlan(list: ListPrice, price: StatedPrice): PricingPlan {
+function toPricingPlan(plan: BillingPlan, price: StatedPrice): PricingPlan {
+	const list = LIST_PRICES[plan];
 	const monthlyAmount = toAmount(price.firstChargeUsd / list.months);
 	const totalDisplay = price.firstCharge;
 	const thenRenews =
@@ -143,9 +156,9 @@ function toPricingPlan(list: ListPrice, price: StatedPrice): PricingPlan {
 		totalDisplay,
 		periodDisplay: `${totalDisplay}${thenRenews} ${list.per}`,
 		billedNote: `${totalDisplay}${thenRenews} ${list.billedAs}`,
-		billedLine: `Billed ${totalDisplay}${thenRenews} ${list.cadence}`,
 		summaryName: list.summaryName,
 		cadenceDisplay: `${totalDisplay}${thenRenews}${list.cadenceSuffix}`,
+		dueTodayLine: dueTodayLine({ plan, price }),
 	};
 }
 
@@ -154,7 +167,7 @@ export function statedPricingPlans(input: {
 	now: Date;
 }): Record<BillingPlan, PricingPlan> {
 	const stated = (plan: BillingPlan) =>
-		toPricingPlan(LIST_PRICES[plan], statedPrice({ plan, offers: input.offers, now: input.now }));
+		toPricingPlan(plan, statedPrice({ plan, offers: input.offers, now: input.now }));
 	return { monthly: stated("monthly"), yearly: stated("yearly"), triennial: stated("triennial") };
 }
 
@@ -172,7 +185,7 @@ export interface PricingPanel {
 	readonly name: string;
 	readonly monthlyDisplay: string;
 	readonly billedNote: string;
-	readonly billedLine: string;
+	readonly dueTodayLine: string;
 	readonly featured: boolean;
 	readonly badge?: string;
 }
@@ -185,7 +198,7 @@ export const PRICING_PANELS: readonly PricingPanel[] = BILLING_PLANS.map((key) =
 		name: plan.name,
 		monthlyDisplay: plan.monthlyDisplay,
 		billedNote: plan.billedNote,
-		billedLine: plan.billedLine,
+		dueTodayLine: plan.dueTodayLine,
 		featured,
 		...(featured ? { badge: FEATURED_PLAN_BADGE } : {}),
 	};

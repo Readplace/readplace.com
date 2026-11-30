@@ -11,6 +11,8 @@ export const enUS = {
 	trialReminderEmail: {
 		title: "Your Readplace trial ends soon",
 		cta: "Keep using Readplace",
+		upgrade:
+			"If Readplace has earned a place in how you read, you can upgrade from your account page. It takes about a minute, and you pay when you complete the purchase.",
 		trialEnds:
 			"Your trial of Readplace ends in {days} days. I don't ask for a card up front, so nothing gets charged.",
 		freePlan: {
@@ -22,6 +24,7 @@ export const enUS = {
 		},
 	},
 	trialNudgeEmail: {
+		choice: "Your trial ends on {trialEnd}. If you upgrade, you pay when you complete the purchase: {prices}",
 		withoutCard: "Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.",
 	},
 	paymentFailedEmail: {

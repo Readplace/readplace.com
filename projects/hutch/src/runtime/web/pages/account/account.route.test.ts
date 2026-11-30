@@ -1067,8 +1067,8 @@ describe("GET /account?error=subscribe_failed", () => {
 	});
 });
 
-describe("GET /account?error=payment_method", () => {
-	it("renders the payment-method error card with a support email link", async () => {
+describe("GET /account?error=paid_not_applied", () => {
+	it("acknowledges the payment, points to billing history and support, and offers no retry", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const { subscriptionProviders } = harness;
 		const { agent, userId } = await loginUser(harness, "pay-err@example.com");
@@ -1080,13 +1080,13 @@ describe("GET /account?error=payment_method", () => {
 		});
 		await subscriptionProviders.markCancelledByUserId({ userId });
 
-		const response = await agent.get("/account?error=payment_method");
+		const response = await agent.get("/account?error=paid_not_applied");
 
 		expect(response.status).toBe(200);
 		const doc = new JSDOM(response.text).window.document;
 		const card = findCard(doc);
-		expect(card.classList.contains("account-card--error-payment-method")).toBe(true);
-		expect(card.getAttribute("data-test-account-state")).toBe("error-payment-method");
+		expect(card.classList.contains("account-card--error-paid-not-applied")).toBe(true);
+		expect(card.getAttribute("data-test-account-state")).toBe("error-paid-not-applied");
 
 		const heading = doc.querySelector('[data-test-alert="account-subscription"] [data-test-alert-title]');
 		assert(heading, "error heading must render");
@@ -1103,9 +1103,28 @@ describe("GET /account?error=payment_method", () => {
 		assert(supportLink, "support email link must render");
 		expect(supportLink.getAttribute("href")).toBe("mailto:support@readplace.com");
 
-		expect(actionKeys(card)).toEqual([]);
+		expect(actionKeys(card)).toEqual(["view-invoices"]);
 	});
 });
+
+describe("GET /account?error=reactivate_failed", () => {
+	it("says nothing was charged and offers the way back to the account to retry", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { agent } = await loginUser(harness, "reactivate-err@example.com");
+
+		const response = await agent.get("/account?error=reactivate_failed");
+
+		expect(response.status).toBe(200);
+		const doc = new JSDOM(response.text).window.document;
+		const card = findCard(doc);
+		expect(card.getAttribute("data-test-account-state")).toBe("error-reactivate-failed");
+		const alert = doc.querySelector('[data-test-alert="account-subscription"]');
+		assert(alert, "the reactivate error must render an alert");
+		expect(alert.textContent).toContain("Nothing was charged");
+		expect(card.querySelector('[data-test-account-action="done"]')).not.toBeNull();
+	});
+});
+
 
 describe("GET /account (trialing inside trial window)", () => {
 	it("renders the trial card with days-left text and an Upgrade form — no Cancel button while on trial", async () => {
@@ -1613,10 +1632,10 @@ describe("POST /account/subscribe", () => {
 		assert(typeof location === "string" && location.includes("checkout.stripe.test"));
 	});
 
-	it("threads trialEndsAt into the checkout session AND the pending signup when ≥48h of trial remains, so Stripe attaches the card without forfeiting the trial", async () => {
+	it("charges an early-trial checkout at purchase: no trial end is sent to Stripe and the pending signup holds none, so no first-charge reminder is scheduled", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const realCreateCheckoutSession = fixture.hostedCheckout.createCheckoutSession;
-		const checkoutCalls: { trialEndsAt?: string }[] = [];
+		const checkoutCalls: Parameters<typeof realCreateCheckoutSession>[0][] = [];
 		const createdSessionIds: Parameters<
 			typeof fixture.pendingSignup.claimPendingSignup
 		>[0]["checkoutSessionId"][] = [];
@@ -1628,70 +1647,21 @@ describe("POST /account/subscribe", () => {
 		};
 		const harness = useApp(fixture);
 		const { subscriptionProviders, pendingSignup } = harness;
-		const { agent, userId } = await loginUser(harness, "trial-keeps-trial@example.com");
-		const trialEndsAt = new Date(Date.now() + 5 * ONE_DAY_MS).toISOString();
+		const { agent, userId } = await loginUser(harness, "trial-charged-now@example.com");
+		const trialEndsAt = new Date(Date.now() + 12 * ONE_DAY_MS).toISOString();
 		await subscriptionProviders.upsertTrialing({ userId, trialEndsAt });
 
 		const response = await agent.post("/account/subscribe");
 
 		expect(response.status).toBe(303);
 		expect(checkoutCalls).toHaveLength(1);
-		expect(checkoutCalls[0].trialEndsAt).toBe(trialEndsAt);
-		expect(createdSessionIds).toHaveLength(1);
+		expect(Object.keys(checkoutCalls[0])).not.toContain("trialEndsAt");
 		const claim = await pendingSignup.claimPendingSignup({ checkoutSessionId: createdSessionIds[0], activatedBy: "redirect", claimedAt: new Date().toISOString() });
 		assert(claim.outcome === "claimed", "pending signup must be stored for the checkout session");
-		const pending = claim.signup;
-		expect(pending.trialEndsAt).toBe(trialEndsAt);
-	});
-
-	it("omits trialEndsAt when under 48h of trial remains — Stripe rejects a trial_end that close, so the checkout charges immediately", async () => {
-		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-		const realCreateCheckoutSession = fixture.hostedCheckout.createCheckoutSession;
-		const checkoutCalls: { trialEndsAt?: string }[] = [];
-		fixture.hostedCheckout.createCheckoutSession = async (params) => {
-			checkoutCalls.push(params);
-			return realCreateCheckoutSession(params);
-		};
-		const harness = useApp(fixture);
-		const { subscriptionProviders } = harness;
-		const { agent, userId } = await loginUser(harness, "trial-almost-over@example.com");
-		await subscriptionProviders.upsertTrialing({
-			userId,
-			trialEndsAt: new Date(Date.now() + ONE_DAY_MS).toISOString(),
-		});
-
-		const response = await agent.post("/account/subscribe");
-
-		expect(response.status).toBe(303);
-		expect(checkoutCalls).toHaveLength(1);
-		expect(checkoutCalls[0].trialEndsAt).toBeUndefined();
-	});
-
-	it("never threads a trialEndsAt through the cancelled-user checkout fallback, even when the row carries a stale one", async () => {
-		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-		const realCreateCheckoutSession = fixture.hostedCheckout.createCheckoutSession;
-		const checkoutCalls: { trialEndsAt?: string }[] = [];
-		fixture.hostedCheckout.createCheckoutSession = async (params) => {
-			checkoutCalls.push(params);
-			return realCreateCheckoutSession(params);
-		};
-		const harness = useApp(fixture);
-		const { subscriptionProviders } = harness;
-		const { agent, userId } = await loginUser(harness, "cancelled-stale-trial@example.com");
-		subscriptionProviders.seedRow({
-			userId,
-			provider: "stripe",
-			status: "cancelled",
-			trialEndsAt: new Date(Date.now() + 5 * ONE_DAY_MS).toISOString(),
-			createdAt: new Date().toISOString(),
-			updatedAt: new Date().toISOString(),
-		});
-
-		const response = await agent.post("/account/subscribe");
-
-		expect(response.status).toBe(303);
-		expect(checkoutCalls).toHaveLength(1);
-		expect(checkoutCalls[0].trialEndsAt).toBeUndefined();
+		expect(claim.signup.trialEndsAt).toBeUndefined();
+		const row = await subscriptionProviders.findByUserId(userId);
+		expect(row?.status).toBe("trialing");
+		expect(row?.trialEndsAt).toBe(trialEndsAt);
 	});
 
 	it("Phase 3: cancelled user with customerId resubscribes in ONE click via Stripe subscriptions.create (NO checkout UI), charging the card their last subscription held", async () => {
@@ -1858,7 +1828,7 @@ describe("POST /account/subscribe", () => {
 		expect(row.status).toBe("active");
 	});
 
-	it("cancelled user — saved-card charge SUCCEEDS but the active-row upsert throws → 303 /account?error=payment_method, and NOT a card_decline_fallback checkout (the card was already charged, so it is not a decline)", async () => {
+	it("cancelled user — saved-card charge SUCCEEDS but the active-row upsert throws → 303 /account?error=paid_not_applied, and NOT a card_decline_fallback checkout (the card was already charged, so it is not a decline)", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		fixture.subscriptionProviders.upsertActive = async () => {
 			throw new Error("dynamo down");
@@ -1884,7 +1854,7 @@ describe("POST /account/subscribe", () => {
 		const response = await agent.post("/account/subscribe");
 
 		expect(response.status).toBe(303);
-		expect(response.headers.location).toBe("/account?error=payment_method");
+		expect(response.headers.location).toBe("/account?error=paid_not_applied");
 		expect(subscriptionBilling.createdSubscriptions()).toHaveLength(1);
 		expect(
 			harness.subscriptionEvents.events.filter((e) => e.event === "checkout_started"),
@@ -1954,7 +1924,7 @@ describe("POST /account/subscribe", () => {
 		expect(harness.subscriptionEvents.events.filter((e) => e.event === "checkout_started")).toHaveLength(0);
 	});
 
-	it("keeps the card-on-file error for a lapsed subscriber whose saved card is the plausible cause", async () => {
+	it("offers the retry, not a card error, when a lapsed subscriber's card is declined and the checkout fallback also fails, because nothing was charged", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		fixture.subscriptionBilling.createSubscriptionOnExistingCustomer = async () => {
 			throw new Error("card_declined");
@@ -1979,7 +1949,7 @@ describe("POST /account/subscribe", () => {
 		const response = await agent.post("/account/subscribe");
 
 		expect(response.status).toBe(303);
-		expect(response.headers.location).toBe("/account?error=payment_method");
+		expect(response.headers.location).toBe("/account?error=subscribe_failed");
 	});
 
 	it("cancelled user without customerId — checkout fallback throws → the retryable error, since a row with no saved customer has no card to blame", async () => {
@@ -2534,7 +2504,7 @@ describe("GET /account (cancellation-scheduled state)", () => {
 		expect(card.classList.contains("account-card--cancellation-scheduled")).toBe(true);
 		expect(card.getAttribute("data-test-account-state")).toBe("cancellation-scheduled");
 		const status = doc.querySelector("[data-test-account-status]")?.textContent ?? "";
-		expect(status).toContain("Your subscription ends on");
+		expect(status).toContain("Renewal cancelled. You have full access until");
 		expect(planTitle(doc)).toBe("Yearly plan");
 		expect(planChips(doc)).toEqual([["Cancelled", "chip chip--status chip--error"]]);
 		expect(planPrice(doc).getAttribute("data-price-state")).toBe("hidden");
@@ -2752,7 +2722,7 @@ describe("POST /account/reactivate", () => {
 		expect(response.headers.location).toBe("/account");
 	});
 
-	it("Stripe reverseScheduledCancellation failure — 303 /account?error=payment_method, row stays pending_cancellation", async () => {
+	it("Stripe reverseScheduledCancellation failure — 303 /account?error=reactivate_failed, row stays pending_cancellation", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		fixture.subscriptionBilling.reverseScheduledCancellation = async () => {
 			throw new Error("Stripe is down");
@@ -2774,7 +2744,7 @@ describe("POST /account/reactivate", () => {
 		const response = await agent.post("/account/reactivate");
 
 		expect(response.status).toBe(303);
-		expect(response.headers.location).toBe("/account?error=payment_method");
+		expect(response.headers.location).toBe("/account?error=reactivate_failed");
 		// Row stays pending_cancellation so the user can retry.
 		const row = await subscriptionProviders.findByUserId(userId);
 		assert(row, "row must still exist");
@@ -2802,7 +2772,7 @@ describe("POST /account/reactivate", () => {
 		const response = await agent.post("/account/reactivate");
 
 		expect(response.status).toBe(303);
-		expect(response.headers.location).toBe("/account?error=payment_method");
+		expect(response.headers.location).toBe("/account?error=reactivate_failed");
 		const row = await subscriptionProviders.findByUserId(userId);
 		assert(row, "row must still exist");
 		expect(row.status).toBe("pending_cancellation");

@@ -16,7 +16,7 @@ const ARTICLE_ID = ReaderArticleHashIdSchema.parse("0123456789abcdef0123456789ab
 const SECOND_ARTICLE_ID = ReaderArticleHashIdSchema.parse("fedcba9876543210fedcba9876543210");
 const TRIAL_ENDS_AT = "2026-10-05T03:00:00.000Z";
 const PAY_TERMS =
-	"Choose a plan before Oct 3, 2026, 02:55 UTC and nothing is charged until Oct 5, 2026. After that, choosing a plan starts it the same day.";
+	"Your trial ends on Oct 5, 2026. If you upgrade, you pay when you complete the purchase: $60 a year ($5 a month, billed yearly) or $10 a month. Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.";
 const POSTAL_ADDRESS = "Suite 349/585 Little Collins St, Melbourne VIC 3000";
 const REGULAR_FOOTER_REASON =
 	"You're getting this because Readplace sends a one-time reminder for articles that stay unread in your readlist for 30 days.";

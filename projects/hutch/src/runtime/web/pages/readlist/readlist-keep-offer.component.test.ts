@@ -55,26 +55,23 @@ describe("renderReadlistKeepOffer", () => {
 		expect(aside.querySelector("h2")?.textContent).toBe("You've kept 3 articles this week.");
 	});
 
-	it("states the first-year price, the later price, the charge date and the reminder in the offer variant", () => {
+	it("states the amount due today and the renewal in the offer variant, with no charge date or reminder", () => {
 		const aside = shownOffer(CHECKOUT_OFFERS.firstYear49);
 		const body = aside.querySelector("[data-test-keep-offer-body]");
 		assert(body, "the shown aside must render its body");
-		const trialEnd = body.querySelector("time");
-		assert(trialEnd, "the charge date must be a <time> element");
 
-		expect(trialEnd.getAttribute("datetime")).toBe(TRIAL_ENDS_AT);
-		expect(trialEnd.hasAttribute("data-local-time")).toBe(true);
+		expect(body.querySelector("time")).toBeNull();
 		expect(body.textContent).toBe(
-			`Choose during your trial: $49 for your first year, then $60 a year. Add a card now and nothing is charged until ${trialEnd.textContent}. A reminder email arrives a week before. Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.`,
+			"$49 today for your first year. Renews at $60 a year until you cancel. Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.",
 		);
 	});
 
-	it("states only the standing prices in the plain variant", () => {
+	it("states the yearly amount due today and its renewal in the plain variant", () => {
 		const aside = shownOffer(CHECKOUT_OFFERS.none);
 		const body = aside.querySelector("[data-test-keep-offer-body]");
 		assert(body, "the shown aside must render its body");
 
-		expect(body.textContent).toContain("Choose during your trial: $60 a year, or $10 a month. Add a card now");
+		expect(body.textContent).toContain("$60 today. Renews at $60 a year until you cancel.");
 	});
 
 	it("posts Keep Readplace to the subscribe route with the yearly plan and the eligible offer, attributed to the panel", () => {

@@ -63,10 +63,7 @@ import {
 } from "@packages/provider-contracts/payment-methods";
 import type { CreateChargeReminderSchedule } from "@packages/provider-contracts/trial-scheduler";
 import type { StorePendingSignup } from "@packages/provider-contracts/pending-signup";
-import {
-	chargeReminderFiresAt,
-	trialEndToPreserve,
-} from "../../../domain/stripe/stripe-trial-config";
+import { chargeReminderFiresAt } from "../../../domain/stripe/stripe-trial-config";
 import { type TrialSchedulerPort, startTrial } from "../../../domain/trial/start-trial";
 import type { ListConnectedOAuthClients } from "../../../domain/oauth/connected-oauth-clients";
 import { initLoadNextCharge } from "../../../domain/subscription/next-charge";
@@ -134,7 +131,8 @@ import {
 	ACCOUNT_ERROR_CARD_LIMIT_URL,
 	ACCOUNT_ERROR_CARD_SETUP_FAILED_URL,
 	ACCOUNT_ERROR_CARD_SETUP_UNVERIFIED_URL,
-	ACCOUNT_ERROR_PAYMENT_METHOD_URL,
+	ACCOUNT_ERROR_PAID_NOT_APPLIED_URL,
+	ACCOUNT_ERROR_REACTIVATE_FAILED_URL,
 	ACCOUNT_ERROR_SUBSCRIBE_FAILED_URL,
 	buildAccountUrl,
 	ACCOUNT_PLANS_URL,
@@ -354,7 +352,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 		const nextCharge = await loadNextCharge({
 			userId: req.userId,
 			row,
-			suppressed: query.cancelling || query.errorPaymentMethod,
+			suppressed: query.cancelling || query.errorPaidNotApplied || query.errorReactivateFailed,
 		});
 		await renderAccount(req, res, { access, payment, nextCharge, plan, hasCustomer });
 	});
@@ -777,14 +775,13 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 				userId,
 				error: err instanceof Error ? err.message : String(err),
 			});
-			res.redirect(303, ACCOUNT_ERROR_PAYMENT_METHOD_URL);
+			res.redirect(303, ACCOUNT_ERROR_REACTIVATE_FAILED_URL);
 		}
 	});
 
 	async function startCheckout(
 		req: Request,
 		params: {
-			trialEndsAt: string | undefined;
 			variant: CheckoutVariant;
 			plan: BillingPlan;
 			offer: CheckoutOffer;
@@ -801,7 +798,6 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			priceId: await deps.resolvePriceId(params.plan),
 			successUrl: deps.buildCheckoutSuccessUrl("{CHECKOUT_SESSION_ID}"),
 			cancelUrl: `${deps.appOrigin}${buildAccountUrl()}`,
-			trialEndsAt: params.trialEndsAt,
 			coupon: params.coupon,
 		});
 
@@ -814,7 +810,6 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 				email,
 				userId,
 				returnUrl: "/queue",
-				trialEndsAt: params.trialEndsAt,
 				variant: params.variant,
 				plan: params.plan,
 				entrySource,
@@ -857,7 +852,6 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			assert(req.userId, "userId required - route must be protected by requireAuth");
 			assert(row, "trialing branch requires a row");
 			const checkoutTerms = {
-				trialEndsAt: trialEndToPreserve({ row, now: deps.now() }),
 				variant: CHECKOUT_VARIANTS.trialCheckout,
 				plan: chosenPlan ?? DEFAULT_BILLING_PLAN,
 			};
@@ -898,7 +892,6 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 					{ userId },
 				);
 				const checkout = await startCheckout(req, {
-					trialEndsAt: undefined,
 					variant: CHECKOUT_VARIANTS.cancelledResubscribe,
 					plan,
 					offer: CHECKOUT_OFFERS.none,
@@ -935,7 +928,6 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 					}`,
 				);
 				const checkout = await startCheckout(req, {
-					trialEndsAt: undefined,
 					variant: CHECKOUT_VARIANTS.cardDeclineFallback,
 					plan,
 					offer: CHECKOUT_OFFERS.none,
@@ -950,7 +942,6 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 					{ userId },
 				);
 				const checkout = await startCheckout(req, {
-					trialEndsAt: undefined,
 					variant: CHECKOUT_VARIANTS.cancelledResubscribe,
 					plan,
 					offer: CHECKOUT_OFFERS.none,
@@ -960,13 +951,23 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 				return;
 			}
 			const { subscriptionId } = charge;
-			await deps.trialScheduler.deleteDeferredCancellationSchedule({ userId });
-			await deps.upsertActiveSubscription({
-				userId,
-				subscriptionId,
-				customerId: row.customerId,
-				plan,
-			});
+			try {
+				await deps.trialScheduler.deleteDeferredCancellationSchedule({ userId });
+				await deps.upsertActiveSubscription({
+					userId,
+					subscriptionId,
+					customerId: row.customerId,
+					plan,
+				});
+			} catch (err) {
+				deps.logger.error("[subscribe/cancelled] charged but the account update failed", {
+					userId,
+					subscriptionId,
+					error: err instanceof Error ? err.message : String(err),
+				});
+				res.redirect(303, ACCOUNT_ERROR_PAID_NOT_APPLIED_URL);
+				return;
+			}
 			deps.recordSubscriptionEvent(req, buildResubscribeCompletedEvent({ now: deps.now }, { userId, subscriptionId, plan }));
 			res.redirect(303, buildAccountUrl());
 		},
@@ -996,23 +997,11 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 				offer: chosenPlan.data.offer,
 			});
 		} catch (err) {
-			/** Single route-level catch keeps every branch resilient: Stripe
-			 * (checkout create, subscriptions.create), DynamoDB (pending-signup
-			 * write, upsertActive) or any other downstream failure redirects to
-			 * an error page instead of crashing the Lambda. Only a subscriber
-			 * with a saved customer can have a card that went bad; for everyone
-			 * else — a trialing reader has never given one — the failure is ours
-			 * and the page must offer the retry rather than send them to support. */
 			deps.logger.error(`[subscribe/${branch}] failed`, {
 				userId: req.userId,
 				error: err instanceof Error ? err.message : String(err),
 			});
-			res.redirect(
-				303,
-				row?.customerId
-					? ACCOUNT_ERROR_PAYMENT_METHOD_URL
-					: ACCOUNT_ERROR_SUBSCRIBE_FAILED_URL,
-			);
+			res.redirect(303, ACCOUNT_ERROR_SUBSCRIBE_FAILED_URL);
 		}
 	});
 

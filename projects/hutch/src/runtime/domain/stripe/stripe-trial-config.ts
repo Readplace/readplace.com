@@ -11,13 +11,6 @@ export const TRIAL_DAY3_OFFSET_DAYS = 3;
 
 export const TRIAL_DAY7_OFFSET_DAYS = 7;
 
-const STRIPE_TRIAL_END_API_MINIMUM_LEAD_MS = 48 * 60 * 60 * 1000;
-
-const CLOCK_SKEW_AND_LATENCY_MARGIN_MS = 5 * 60 * 1000;
-
-export const STRIPE_CHECKOUT_MIN_TRIAL_END_LEAD_MS =
-	STRIPE_TRIAL_END_API_MINIMUM_LEAD_MS + CLOCK_SKEW_AND_LATENCY_MARGIN_MS;
-
 export function trialReminderFiresAt(trialEndsAt: string): string {
 	return new Date(
 		Date.parse(trialEndsAt) - TRIAL_REMINDER_LEAD_DAYS * 86_400_000,
@@ -27,23 +20,6 @@ export function trialReminderFiresAt(trialEndsAt: string): string {
 export function trialNudgeFiresAt(input: { trialEndsAt: string; offsetDays: number }): string {
 	return new Date(
 		Date.parse(input.trialEndsAt) - (STRIPE_TRIAL_PERIOD_DAYS - input.offsetDays) * 86_400_000,
-	).toISOString();
-}
-
-export function trialEndToPreserve(input: {
-	row: SubscriptionRecord;
-	now: Date;
-}): string | undefined {
-	assert(input.row.trialEndsAt, "trialing row must have trialEndsAt");
-	const trialRemainingMs = Date.parse(input.row.trialEndsAt) - input.now.getTime();
-	return trialRemainingMs >= STRIPE_CHECKOUT_MIN_TRIAL_END_LEAD_MS
-		? input.row.trialEndsAt
-		: undefined;
-}
-
-export function payCutoff(trialEndsAt: string): string {
-	return new Date(
-		Date.parse(trialEndsAt) - STRIPE_CHECKOUT_MIN_TRIAL_END_LEAD_MS,
 	).toISOString();
 }
 

@@ -50,7 +50,9 @@ import { createRateLimitMiddleware, sendRateLimited } from "../middleware/rate-l
 import { initActivateCheckout } from "../../domain/subscription/activate-checkout";
 import { initClaimSignupAllowance, signupAllowanceSpentMessage } from "./signup-allowance";
 import { Base } from "../base.component";
-import { bannerStateFromRequest, sendComponent } from "@packages/web-shell";
+import { bannerStateFromRequest, sendComponent, toAbsoluteDate } from "@packages/web-shell";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 import type { BuildBannerState } from "../banner-state";
 
 import type { ComponentError } from "../shared/component-error.types";
@@ -94,6 +96,8 @@ import { DISPOSABLE_EMAIL_MESSAGE } from "./disposable-email";
 import { requireValidBearer } from "./require-valid-bearer";
 
 const TokenQuerySchema = z.looseObject({ token: z.string().optional() });
+const { t: tAuth } = translator(hutchAuth, DEFAULT_LOCALE);
+
 const CheckoutSuccessQuerySchema = z.looseObject({ session_id: z.string().min(1) });
 const SignupQuerySchema = z.looseObject({ email: z.string().email() });
 
@@ -417,6 +421,15 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 		res.redirect(303, parseReturnUrl({ return: returnUrl }));
 	});
 
+	async function unpaidCheckoutMessage(userId: UserId | undefined): Promise<string> {
+		const row = userId === undefined ? undefined : await deps.findSubscriptionByUserId(userId);
+		const trialEndsAt = row?.status === "trialing" ? row.trialEndsAt : undefined;
+		if (trialEndsAt === undefined || Date.parse(trialEndsAt) <= deps.now().getTime()) {
+			return tAuth("checkoutReturn.notPaid.noTrial");
+		}
+		return tAuth("checkoutReturn.notPaid.trial", { trialEnd: toAbsoluteDate({ iso: trialEndsAt }).label });
+	}
+
 	router.get("/auth/checkout/success", async (req: Request, res: Response) => {
 		const renderFailure = async (params: {
 			statusCode: number;
@@ -467,7 +480,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 		if (!session.paid || session.status !== "complete") {
 			await renderFailure({
 				statusCode: 402,
-				message: "Payment was not completed. Please try again.",
+				message: await unpaidCheckoutMessage(req.userId),
 				reason: CHECKOUT_RETURN_FAILURE_REASONS.notPaid,
 				checkoutSessionId,
 			});
@@ -498,12 +511,18 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 			customerId,
 			amountTotal,
 			activatedBy: "redirect",
+		}).catch((err: unknown) => {
+			deps.logError("[checkout/success] paid checkout could not be applied", err instanceof Error ? err : new Error(String(err)));
+			return { outcome: "failed" } as const;
 		});
-		if (activation.outcome === "not-found") {
+		if (activation.outcome === "failed" || activation.outcome === "not-found") {
 			await renderFailure({
-				statusCode: 409,
-				message: "This checkout link has already been used.",
-				reason: CHECKOUT_RETURN_FAILURE_REASONS.replayed,
+				statusCode: activation.outcome === "failed" ? 500 : 409,
+				message: tAuth("checkoutReturn.paidNotApplied"),
+				reason:
+					activation.outcome === "failed"
+						? CHECKOUT_RETURN_FAILURE_REASONS.activationFailed
+						: CHECKOUT_RETURN_FAILURE_REASONS.replayed,
 				checkoutSessionId,
 			});
 			return;

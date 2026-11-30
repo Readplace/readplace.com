@@ -10,8 +10,38 @@ export const enUS = {
 		statusNote: {
 			trial: "When it ends, your account moves to the free plan: you keep every article you saved and can save up to {limit} new links a day.",
 			cancellationScheduled:
-				"You keep full access until then. After that, your account moves to the free plan: you keep every article you saved and can save up to {limit} new links a day.",
+				"After that, your account moves to the free plan: you keep every article you saved and can save up to {limit} new links a day.",
 			free: "You keep every article you saved and can save up to {limit} new links a day.",
+		},
+		renewalCancelled: {
+			lead: "Renewal cancelled. You have full access until ",
+			tail: ".",
+		},
+		errors: {
+			paidNotApplied: {
+				title: "Your payment went through, but your account didn't update",
+				before:
+					"Your billing history has the receipt. Don't pay again: email",
+				after: " and we'll finish updating your plan.",
+			},
+			reactivateFailed: {
+				title: "We couldn't resume your subscription",
+				before:
+					"Nothing was charged and your access hasn't changed. Try again from your account, and if it keeps happening email",
+				after: ".",
+			},
+			subscribeFailed: {
+				title: "We couldn't start your subscription",
+				before:
+					"Something went wrong on the way to the checkout and nothing was charged. Try again, and if it keeps happening email",
+				after: ".",
+			},
+		},
+	},
+	plans: {
+		termsNote: {
+			chargeToday: "You pay today, when you complete the purchase.",
+			cardOnFile: "Choosing a plan charges your card on file today.",
 		},
 	},
 	ageLock: {

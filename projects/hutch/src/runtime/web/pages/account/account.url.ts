@@ -81,7 +81,9 @@ export const ACCOUNT_IMPORT_URL = "/import";
 export const ACCOUNT_SUBSCRIBE_URL = "/account/subscribe";
 export const ACCOUNT_PLANS_URL = "/account/plans";
 export const ACCOUNT_INVOICES_URL = "/account/invoices";
-export const ACCOUNT_ERROR_PAYMENT_METHOD_URL = "/account?error=payment_method";
+export const ACCOUNT_ERROR_PAID_NOT_APPLIED_URL = "/account?error=paid_not_applied";
+
+export const ACCOUNT_ERROR_REACTIVATE_FAILED_URL = "/account?error=reactivate_failed";
 
 export const ACCOUNT_ERROR_SUBSCRIBE_FAILED_URL = "/account?error=subscribe_failed";
 

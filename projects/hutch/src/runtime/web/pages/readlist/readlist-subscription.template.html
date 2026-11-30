@@ -1,6 +1,6 @@
 <aside class="readlist-subscription {{stateClass}}" aria-live="polite" data-test-subscription-banner>
   {{#if isTrialStatus}}
-  <p class="readlist-subscription__status" data-test-trial-status>Trial · {{trialDaysLeft}} {{trialDaysLeftWord}} left · then {{yearlyPrice}} or {{monthlyPrice}}</p>
+  <p class="readlist-subscription__status" data-test-trial-status>{{trialStatusLine}}</p>
   {{/if}}
   {{#if isTrialCountdown}}
   <h2 class="readlist-subscription__title">Your trial ends in {{trialDaysLeft}} {{trialDaysLeftWord}}</h2>
@@ -23,7 +23,7 @@
   {{#if isCancellationScheduled}}
   <span class="chip chip--status chip--error" data-test-subscription-chip="cancellation-scheduled"><span>Ends <time datetime="{{cancellationEffectiveAt.iso}}" data-local-time="{{cancellationEffectiveAt.mode}}">{{cancellationEffectiveAt.label}}</time></span></span>
   <h2 class="readlist-subscription__title">Your subscription is ending soon</h2>
-  <p class="readlist-subscription__body" data-test-banner-message>Your subscription will end on <time datetime="{{cancellationEffectiveAt.iso}}" data-local-time="{{cancellationEffectiveAt.mode}}">{{cancellationEffectiveAt.label}}</time>. You'll keep full access until then.</p>
+  <p class="readlist-subscription__body" data-test-banner-message>{{t "readlistSubscription.renewalCancelled.before"}} <time datetime="{{cancellationEffectiveAt.iso}}" data-local-time="{{cancellationEffectiveAt.mode}}">{{cancellationEffectiveAt.label}}</time>{{t "readlistSubscription.renewalCancelled.after"}}</p>
   <a class="btn btn--primary btn--m readlist-subscription__cta" href="{{track '/account' source='queue-banner' content='reactivate'}}" data-test-action="reactivate">Reactivate subscription</a>
   {{/if}}
   {{#if isFree}}

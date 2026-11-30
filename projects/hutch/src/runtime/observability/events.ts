@@ -23,6 +23,7 @@ export const CHECKOUT_RETURN_FAILURE_REASONS = {
 	sessionNotFound: "session_not_found",
 	notPaid: "not_paid",
 	replayed: "replayed",
+	activationFailed: "activation_failed",
 } as const;
 
 export type CheckoutReturnFailureReason =

@@ -205,6 +205,14 @@ export const enUS = {
 		formError: "You've reached today's limit for new saves.",
 	},
 	readlistSubscription: {
+		trialStatus: {
+			one: "Trial · {count} day left · then the free plan unless you upgrade",
+			other: "Trial · {count} days left · then the free plan unless you upgrade",
+		},
+		renewalCancelled: {
+			before: "Renewal cancelled. You have full access until",
+			after: ".",
+		},
 		free: {
 			chip: "Free plan",
 			title: "You're on the free plan",

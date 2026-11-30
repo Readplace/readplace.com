@@ -57,7 +57,7 @@ export function TrialDay3Email(params: {
 	const intro = single
 		? `You've saved 1 article since ${signupDate}. Here it is:`
 		: `You've saved ${savedCount} articles since ${signupDate}. Here they are:`;
-	const pricing = `Choose during your trial: ${RENEWAL_PRICES} Add a card now and nothing is charged until ${trialEnd}; you'll get an email a week before. ${t("trialNudgeEmail.withoutCard")}`;
+	const pricing = `${t("trialNudgeEmail.choice", { trialEnd, prices: RENEWAL_PRICES })} ${t("trialNudgeEmail.withoutCard")}`;
 	const rest = savedCount - items.length;
 	const moreLine = rest > 0 ? `and ${rest} more in your readlist.` : undefined;
 	const footerReason = `You're getting this because you started a Readplace trial on ${signupDate}.`;

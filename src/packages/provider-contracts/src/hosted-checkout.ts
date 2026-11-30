@@ -14,7 +14,6 @@ export type CreateCheckoutSession = (params: {
 	priceId: string;
 	successUrl: string;
 	cancelUrl: string;
-	trialEndsAt?: string;
 	coupon: string | null;
 }) => Promise<CheckoutSession>;
 

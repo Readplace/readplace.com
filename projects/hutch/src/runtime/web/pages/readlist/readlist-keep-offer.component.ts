@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHECKOUT_OFFERS, type CheckoutOffer } from "@packages/provider-contracts/hosted-checkout";
-import { type LocalTime, PLAN_OFFERS, PRICING_PLANS, offerPrice, render, toAbsoluteDate } from "@packages/web-shell";
+import { PLAN_OFFERS, PRICING_PLANS, dueTodayLine, offerPrice, render } from "@packages/web-shell";
 import type { KeepOfferEligibility } from "../../../domain/engagement/keep-offer";
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-keep-offer.template.html"), "utf-8");
@@ -12,16 +12,14 @@ type ReadlistKeepOfferDisplayModel =
 			stateClass: "readlist-keep-offer--shown";
 			isShown: true;
 			savesCount: number;
-			priceClause: string;
-			trialEnd: LocalTime;
+			dueToday: string;
 			offer: CheckoutOffer;
 		};
 
-function priceClauseFor(offer: CheckoutOffer): string {
-	const keepOffer = offerPrice(PLAN_OFFERS.firstYear49);
+function dueTodayFor(offer: CheckoutOffer): string {
 	return offer === CHECKOUT_OFFERS.firstYear49
-		? `${keepOffer.firstCharge} for your first year, then ${keepOffer.renewal} a year.`
-		: `${PRICING_PLANS.yearly.periodDisplay}, or ${PRICING_PLANS.monthly.periodDisplay}.`;
+		? dueTodayLine({ plan: "yearly", price: offerPrice(PLAN_OFFERS.firstYear49) })
+		: PRICING_PLANS.yearly.dueTodayLine;
 }
 
 export function toReadlistKeepOfferDisplayModel(eligibility: KeepOfferEligibility): ReadlistKeepOfferDisplayModel {
@@ -30,8 +28,7 @@ export function toReadlistKeepOfferDisplayModel(eligibility: KeepOfferEligibilit
 		stateClass: "readlist-keep-offer--shown",
 		isShown: true,
 		savesCount: eligibility.savesCount,
-		priceClause: priceClauseFor(eligibility.offer),
-		trialEnd: toAbsoluteDate({ iso: eligibility.trialEndsAt }),
+		dueToday: dueTodayFor(eligibility.offer),
 		offer: eligibility.offer,
 	};
 }

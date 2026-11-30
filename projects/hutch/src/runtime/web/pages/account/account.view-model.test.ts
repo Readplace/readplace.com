@@ -31,7 +31,8 @@ const ONE_DAY_MS = 86_400_000;
 const BASE_QUERY: AccountUrlState = {
 	cancelling: false,
 	pollCount: 0,
-	errorPaymentMethod: false,
+	errorPaidNotApplied: false,
+	errorReactivateFailed: false,
 	errorSubscribeFailed: false,
 	deleteConfirmationError: false,
 	passwordChanged: false,
@@ -165,10 +166,10 @@ describe("toAccountViewModel — next charge", () => {
 		}
 	});
 
-	it("hides the next payment in the payment-method error state", () => {
+	it("hides the next payment in the paid-not-applied error state", () => {
 		const vm = accountVm({
 			access: ACTIVE,
-			queryState: { ...BASE_QUERY, errorPaymentMethod: true },
+			queryState: { ...BASE_QUERY, errorPaidNotApplied: true },
 			now,
 			nextCharge: chargeSoon,
 		});
@@ -212,10 +213,10 @@ describe("toAccountViewModel — plan summary", () => {
 		assert.equal(vm.title, title);
 		assert.deepEqual(vm.chips, [{ label: "Cancelled", className: "chip chip--status chip--error" }]);
 		assert.equal(vm.price.state, "hidden");
-		assert.equal(vm.statusLine, "Your subscription ends on ");
+		assert.equal(vm.statusLine, "Renewal cancelled. You have full access until ");
 		assert.equal(
 			vm.statusNote,
-			"You keep full access until then. After that, your account moves to the free plan: you keep every article you saved and can save up to 28 new links a day.",
+			"After that, your account moves to the free plan: you keep every article you saved and can save up to 28 new links a day.",
 		);
 	});
 
@@ -266,8 +267,8 @@ describe("toAccountViewModel — plan summary", () => {
 		assert.equal(vm.statusNote, "");
 	});
 
-	it.each(PLANS)("keeps the %s plan's title in the payment-method error state, with no chip, price or sentence", (plan, title) => {
-		const vm = accountVm({ access: ACTIVE, plan, queryState: { ...BASE_QUERY, errorPaymentMethod: true } });
+	it.each(PLANS)("keeps the %s plan's title in the paid-not-applied error state, with no chip, price or sentence", (plan, title) => {
+		const vm = accountVm({ access: ACTIVE, plan, queryState: { ...BASE_QUERY, errorPaidNotApplied: true } });
 		assert.equal(vm.title, title);
 		assert.deepEqual(vm.chips, []);
 		assert.equal(vm.price.state, "hidden");
@@ -335,7 +336,8 @@ describe("toAccountViewModel — manage panel", () => {
 		["free", FREE, BASE_QUERY, ["subscribe"]],
 		["founding", FOUNDING, BASE_QUERY, []],
 		["cancellation-scheduled", cancellationScheduledAt("2026-09-18T00:00:00.000Z"), BASE_QUERY, ["reactivate-form"]],
-		["error-payment-method", ACTIVE, { ...BASE_QUERY, errorPaymentMethod: true }, []],
+		["error-paid-not-applied", ACTIVE, { ...BASE_QUERY, errorPaidNotApplied: true }, ["view-invoices"]],
+		["error-reactivate-failed", ACTIVE, { ...BASE_QUERY, errorReactivateFailed: true }, ["done"]],
 		["error-subscribe-failed", FREE, { ...BASE_QUERY, errorSubscribeFailed: true }, ["subscribe"]],
 	] as const)("ignores ?manage=subscription in the %s state: the panel stays shut and the state keeps its own action", (_state, access, query, keys) => {
 		const vm = accountVm({ access, plan: "monthly", queryState: { ...query, manage: "subscription" } });
@@ -481,13 +483,13 @@ describe("toAccountViewModel — actions", () => {
 		assert.equal(vm.actions[0].variant, "primary");
 	});
 
-	it("error-payment-method state exposes no actions (support email lives in the body copy)", () => {
+	it("error-paid-not-applied state offers billing history, never a retry, because the payment went through", () => {
 		const vm = accountVm({
 			access: { tier: "free", banner: "free", reason: "subscription-cancelled", plan: undefined },
 			now,
-			queryState: { ...BASE_QUERY, errorPaymentMethod: true },
+			queryState: { ...BASE_QUERY, errorPaidNotApplied: true },
 		});
-		assert.deepEqual(vm.actions, []);
+		assert.deepEqual(vm.actions.map((a) => a.key), ["view-invoices"]);
 	});
 
 	it("paid cancellation-scheduled state — single Reactivate action (no Cancel — the user already cancelled), status line carries the cutoff date", () => {
@@ -495,7 +497,7 @@ describe("toAccountViewModel — actions", () => {
 
 		assert.equal(vm.state, "cancellation-scheduled");
 		assert.equal(vm.stateClass, "account-card account-card--cancellation-scheduled");
-		assert.equal(vm.statusLine, "Your subscription ends on ");
+		assert.equal(vm.statusLine, "Renewal cancelled. You have full access until ");
 		assert.deepEqual(vm.statusDate, {
 			iso: "2026-06-22T10:00:00.000Z",
 			label: "Jun 22, 2026",
@@ -516,7 +518,7 @@ describe("toAccountViewModel — actions", () => {
 		});
 
 		assert.equal(vm.state, "cancellation-scheduled");
-		assert.equal(vm.statusLine, "Your subscription ends on ");
+		assert.equal(vm.statusLine, "Renewal cancelled. You have full access until ");
 		assert.deepEqual(vm.statusDate, {
 			iso: "2026-06-05T00:00:00.000Z",
 			label: "Jun 5, 2026",
@@ -743,7 +745,8 @@ describe("parseAccountQuery", () => {
 		assert.deepEqual(result, {
 			cancelling: false,
 			pollCount: 0,
-			errorPaymentMethod: false,
+			errorPaidNotApplied: false,
+	errorReactivateFailed: false,
 			errorSubscribeFailed: false,
 			deleteConfirmationError: false,
 			passwordChanged: false,

@@ -264,25 +264,14 @@ describe("trial day-7 email", () => {
 		assert.equal(email.getSentEmails().length, 1);
 	});
 
-	it("sends with exactly 48h05m of a shortened trial left", async () => {
-		const subject = buildSubject();
-		await subject.providers.upsertTrialing({ userId: USER_ID, trialEndsAt: "2026-11-15T00:05:00.000Z" });
-		await save(subject, { slug: "one", savedAt: hoursAfterSignup(1) });
-
-		await deliver(subject);
-
-		assert.equal(subject.email.getSentEmails().length, 1);
-	});
-
-	it("sends nothing with a millisecond less of a shortened trial left", async () => {
+	it("sends with under 48h of a shortened trial left, because the email promises no delayed charge", async () => {
 		const subject = buildSubject();
 		await subject.providers.upsertTrialing({ userId: USER_ID, trialEndsAt: "2026-11-15T00:04:59.999Z" });
 		await save(subject, { slug: "one", savedAt: hoursAfterSignup(1) });
 
 		await deliver(subject);
 
-		assert.deepEqual(subject.email.getSentEmails(), []);
-		assert.equal((await subject.providers.findByUserId(USER_ID))?.trialDay7EmailSentAt, undefined);
+		assert.equal(subject.email.getSentEmails().length, 1);
 	});
 
 	it("carries an unsubscribe token the route accepts", async () => {

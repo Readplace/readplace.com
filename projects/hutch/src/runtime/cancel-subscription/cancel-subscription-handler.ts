@@ -111,11 +111,14 @@ function buildBranches(deps: HandlerDeps): Record<SubscriptionStatus, CancelBran
 			});
 		},
 		pending_cancellation: async (row, reason) => {
-			// Final conversion. Reached either by the deferred-cancellation
-			// scheduler firing at cancellationEffectiveAt + 1h, or by an
-			// explicit second user cancel inside the cancellation window.
-			// handle-subscription-cancelled is idempotent so a stray webhook
-			// arriving on top is harmless.
+			assert(row.cancellationEffectiveAt, "pending_cancellation row must have cancellationEffectiveAt");
+			if (deps.now() < new Date(row.cancellationEffectiveAt)) {
+				deps.logger.info("[cancel-subscription] repeated cancel before the paid-through deadline — noop", {
+					userId: row.userId,
+					cancellationEffectiveAt: row.cancellationEffectiveAt,
+				});
+				return;
+			}
 			await deps.publishSubscriptionCancelled({
 				userId: row.userId,
 				subscriptionId: row.subscriptionId,

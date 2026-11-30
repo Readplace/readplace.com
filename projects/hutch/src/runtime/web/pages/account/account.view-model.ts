@@ -76,7 +76,8 @@ export type AccountCardState =
 	| "trial"
 	| "cancellation-scheduled"
 	| "free"
-	| "error-payment-method"
+	| "error-paid-not-applied"
+	| "error-reactivate-failed"
 	| "error-subscribe-failed";
 
 export type AccountActionKey =
@@ -217,7 +218,8 @@ export interface AccountViewModel {
 	managePanel: ManagePanelViewModel;
 	pollState: AccountPollState;
 	pollUrl?: string;
-	stateIsErrorPaymentMethod: boolean;
+	stateIsErrorPaidNotApplied: boolean;
+	stateIsErrorReactivateFailed: boolean;
 	stateIsErrorSubscribeFailed: boolean;
 	actions: AccountAction[];
 	/** The irreversible "delete account" control. Kept out of the state-dependent
@@ -246,7 +248,8 @@ export type AccountManage = "subscription" | "payment" | undefined;
 export interface AccountUrlState {
 	cancelling: boolean;
 	pollCount: number;
-	errorPaymentMethod: boolean;
+	errorPaidNotApplied: boolean;
+	errorReactivateFailed: boolean;
 	errorSubscribeFailed: boolean;
 	deleteConfirmationError: boolean;
 	passwordChanged: boolean;
@@ -273,7 +276,8 @@ export function parseAccountQuery(query: Record<string, unknown> | undefined): A
 	return {
 		cancelling: query?.cancelling === "1",
 		pollCount: parsePollParam(query?.poll, ACCOUNT_CANCEL_MAX_POLLS),
-		errorPaymentMethod: query?.error === "payment_method",
+		errorPaidNotApplied: query?.error === "paid_not_applied",
+		errorReactivateFailed: query?.error === "reactivate_failed",
 		errorSubscribeFailed: query?.error === "subscribe_failed",
 		deleteConfirmationError: query?.error === "delete_confirmation",
 		passwordChanged: query?.password === "changed",
@@ -684,7 +688,8 @@ function baseFor(input: {
 		nextCharge: HIDDEN_NEXT_CHARGE,
 		managePanel: CLOSED_MANAGE_PANEL,
 		pollState: "idle",
-		stateIsErrorPaymentMethod: false,
+		stateIsErrorPaidNotApplied: false,
+		stateIsErrorReactivateFailed: false,
 		stateIsErrorSubscribeFailed: false,
 		actions: input.actions,
 		dangerAction: DELETE_ACCOUNT_ACTION,
@@ -749,13 +754,19 @@ function stateViewModel(input: {
 	dailySaveLimit: number;
 }): Omit<AccountViewModel, "dangerConfirmation" | "payment" | "billingHistory"> {
 	const { access, queryState, now, nextCharge, plan, dailySaveLimit } = input;
-	// Payment-method error takes priority over every underlying state — the user
-	// just bounced off Stripe's create-subscription endpoint.
-	if (queryState.errorPaymentMethod) {
+	if (queryState.errorPaidNotApplied) {
 		return {
-			...baseFor({ state: "error-payment-method", title: planTitle(plan), chips: [], actions: [] }),
+			...baseFor({ state: "error-paid-not-applied", title: planTitle(plan), chips: [], actions: [VIEW_INVOICES_ACTION] }),
 			statusLine: "",
-			stateIsErrorPaymentMethod: true,
+			stateIsErrorPaidNotApplied: true,
+		};
+	}
+
+	if (queryState.errorReactivateFailed) {
+		return {
+			...baseFor({ state: "error-reactivate-failed", title: planTitle(plan), chips: [], actions: [DONE_ACTION] }),
+			statusLine: "",
+			stateIsErrorReactivateFailed: true,
 		};
 	}
 
@@ -814,9 +825,9 @@ function stateViewModel(input: {
 					chips: [CANCELLED_CHIP],
 					actions: [REACTIVATE_FORM_ACTION],
 				}),
-				statusLine: "Your subscription ends on ",
+				statusLine: t("billing.renewalCancelled.lead"),
 				statusDate: toAbsoluteDate({ iso: access.cancellationEffectiveAt }),
-				statusDateTail: ".",
+				statusDateTail: t("billing.renewalCancelled.tail"),
 				statusNote: t("billing.statusNote.cancellationScheduled", { limit: dailySaveLimit }),
 			};
 		case "free":
