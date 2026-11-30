@@ -15,7 +15,7 @@ Every user-facing string Readplace shows, one module per surface and locale. The
 | hutch-readlist | The reading list: the queue, readlists, filters, article cards, their actions and alerts |
 | hutch-reader | Reading an article: the view and reader pages, save page, article-body slots, the offline reader and EPUB front matter |
 | hutch-account | The account pages: profile, plans, billing, sessions and account deletion |
-| hutch-integrations | Getting links in and out: the import review, export, install pages, Gmail newsletters and the MCP connect page |
+| hutch-integrations | Getting links in and out: the import review, export, install pages, Gmail newsletters, the MCP connect page and the developers page |
 | hutch-emails | Every email Readplace sends: subjects, paragraphs and calls to action for transactional, digest, export and notice emails |
 | hutch-api | The Siren API clients render: action and link titles, message bodies and API error messages; a client skips an action with no title, so none may be empty |
 | hutch-stored | Sentences written to storage at the storage locale and read back later: Gmail discovery failure messages, article host stubs and the starter readlist label |
