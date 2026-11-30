@@ -2,7 +2,7 @@
 title: "Save all tabs stops waiting for the slowest tab"
 description: "Save all tabs used to hold every link until the slowest tab answered. The links now land at once, in window order, and each page follows as it captures."
 excerpt: "Every link in the window lands the moment the button is pressed. Slow pages follow on their own."
-tldr: "One unreachable tab used to decide when a whole window reached the readlist: Save all tabs captured every page before sending a single link, and on 2026-11-28 a 72-tab window waited 77 seconds on 3 PDF tabs that would not connect. Readplace now receives every link first, in the window's order, so the readlist holds all of it seconds after the click. Each page follows in the background and lands on its own link without moving it, a tab that hasn't started answering in 10 seconds is left to the server's crawler, and the popup counts both jobs while they run."
+tldr: "One unreachable tab used to decide when a whole window reached the readlist: Save all tabs captured every page before sending a single link, and on 2026-11-28 a 72-tab window waited 77 seconds on 3 PDF tabs that would not connect. Readplace now receives every link first, in the window's order, so the readlist holds all of it seconds after the click. Each page follows in the background and lands on its own link without moving it, a tab that hasn't handed over its page in 10 seconds is left to the server's crawler, and the popup counts both jobs while they run."
 slug: "save-all-tabs-stops-waiting-for-the-slowest-tab"
 date: "2026-12-01"
 author: "Fayner Brack"
@@ -41,7 +41,7 @@ On [the free plan](/blog/readplace-free-plan?utm_source=blog-save-all-tabs-stops
 
 ## 10 seconds per stuck tab
 
-Each tab has 10 seconds to start handing over its page. A tab that hasn't begun inside that budget is dropped from the capture run, and its page becomes the server's job, fetched the way any pasted link is fetched. The 3 PDF tabs behind the measurement would cost 10 seconds of background work today, with nothing in front of the reader, because the links went out first.
+Each tab has 10 seconds to hand over its page. A tab that hasn't finished inside that budget is dropped from the capture run, and its page becomes the server's job, fetched the way any pasted link is fetched. The 3 PDF tabs behind the measurement would cost 10 seconds of background work today, with nothing in front of the reader, because the links went out first.
 
 The popup counts both jobs while they run: "Sent 12 of 72 · Capturing 9". Closing it stops nothing. The run keeps going in the background, retries what failed, and raises a notification when it drains, naming any tabs that would not save.
 
