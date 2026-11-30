@@ -47,9 +47,10 @@ export function issueLinksActivity(params: {
 	links: readonly StoredInboxEmailLink[];
 	extraction: IssueLinksExtraction;
 	sweep: LinkSweepState | undefined;
+	sweepAdmissible: boolean;
 	now: Date;
 }): IssueLinksActivity {
-	const { links, extraction, sweep, now } = params;
+	const { links, extraction, sweep, sweepAdmissible, now } = params;
 	const nowIso = now.toISOString();
 	const needs = links.map((link) => previewAttemptEligibility({ link, now }).kind);
 	const outstanding =
@@ -57,6 +58,6 @@ export function issueLinksActivity(params: {
 		(sweep?.leaseUntil ?? "") > nowIso ||
 		links.some((link) => attemptInFlight(link, nowIso)) ||
 		needs.includes("import-pending");
-	const revalidates = needs.includes("eligible") && linkSweepClaimable({ sweep, now });
+	const revalidates = sweepAdmissible && needs.includes("eligible") && linkSweepClaimable({ sweep, now });
 	return { outstanding, settled: !outstanding && !revalidates, revision: revisionOf({ links, extraction, sweep }) };
 }

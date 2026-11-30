@@ -55,7 +55,7 @@ function sweep(overrides: Partial<LinkSweepState>): LinkSweepState {
 }
 
 describe("issueLinksActivity", () => {
-	it.each<{ name: string; extraction: IssueLinksExtraction; links: StoredInboxEmailLink[]; sweep: LinkSweepState | undefined; outstanding: boolean; settled: boolean }>([
+	it.each<{ name: string; extraction: IssueLinksExtraction; links: StoredInboxEmailLink[]; sweep: LinkSweepState | undefined; sweepAdmissible?: boolean; outstanding: boolean; settled: boolean }>([
 		{ name: "extraction still pending", extraction: "pending", links: [], sweep: undefined, outstanding: true, settled: false },
 		{ name: "a direct link that crawled", extraction: "finished", links: [link({ status: "crawled", title: "Story" })], sweep: undefined, outstanding: false, settled: true },
 		{ name: "the sweep lease is active", extraction: "finished", links: [], sweep: sweep({ leaseUntil: LATER }), outstanding: true, settled: false },
@@ -64,9 +64,11 @@ describe("issueLinksActivity", () => {
 		{ name: "an expired attempt with a claimable sweep revalidates", extraction: "finished", links: [link({ previewAttempt: attempt({ leaseUntil: EARLIER }) })], sweep: undefined, outstanding: false, settled: false },
 		{ name: "an unresolved link whose sweep is cooling down", extraction: "finished", links: [link()], sweep: sweep({ completedAt: EARLIER }), outstanding: false, settled: true },
 		{ name: "an unresolved link whose cooldown expired", extraction: "finished", links: [link()], sweep: sweep({ completedAt: LONG_AGO }), outstanding: false, settled: false },
+		{ name: "an unresolved link no sweep can be admitted for", extraction: "finished", links: [link()], sweep: undefined, sweepAdmissible: false, outstanding: false, settled: true },
+		{ name: "an expired attempt no sweep can be admitted for", extraction: "finished", links: [link({ previewAttempt: attempt({ leaseUntil: EARLIER }) })], sweep: undefined, sweepAdmissible: false, outstanding: false, settled: true },
 		{ name: "a settled terminal attempt", extraction: "failed", links: [link({ previewAttempt: attempt({ state: "settled", settledAt: EARLIER, outcome: "not-found" }) })], sweep: undefined, outstanding: false, settled: true },
-	])("$name", ({ extraction, links, sweep: state, outstanding, settled }) => {
-		const activity = issueLinksActivity({ links, extraction, sweep: state, now: NOW });
+	])("$name", ({ extraction, links, sweep: state, sweepAdmissible = true, outstanding, settled }) => {
+		const activity = issueLinksActivity({ links, extraction, sweep: state, sweepAdmissible, now: NOW });
 
 		expect(activity.outstanding).toBe(outstanding);
 		expect(activity.settled).toBe(settled);
@@ -74,7 +76,7 @@ describe("issueLinksActivity", () => {
 
 	it("changes the revision when a link's destination, title or attempt changes, and keeps it otherwise", () => {
 		const revisionOf = (links: StoredInboxEmailLink[], state?: LinkSweepState) =>
-			issueLinksActivity({ links, extraction: "finished", sweep: state, now: NOW }).revision;
+			issueLinksActivity({ links, extraction: "finished", sweep: state, sweepAdmissible: true, now: NOW }).revision;
 		const base = revisionOf([link()]);
 
 		expect(revisionOf([link()])).toBe(base);

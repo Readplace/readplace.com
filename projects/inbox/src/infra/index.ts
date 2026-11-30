@@ -47,6 +47,7 @@ import { RECEIVE_EMAIL_ENV } from "../runtime/receive-email.env";
 import { RECORD_EMAIL_LINKS_FILTERED_ENV } from "../runtime/record-email-links-filtered.env";
 import { RECORD_LINK_QUEUED_ENV } from "../runtime/record-link-queued.env";
 import { RECRAWL_EMAIL_ISSUE_LINKS_ENV } from "../runtime/recrawl-email-issue-links.env";
+import { RECRAWL_EMAIL_ISSUE_LINKS_MAX_RECEIVES } from "../runtime/domain/inbox/recrawl-email-issue-links-handler";
 
 /**
  * inbox is deployed as its own Lambda behind hutch's existing API Gateway:
@@ -800,6 +801,7 @@ const recrawlEmailIssueLinksSubscriptionProvidersRead = new DynamoDBAccess(
 
 const recrawlEmailIssueLinksQueue = new Sqs(INBOX_DLQ_SOURCES.recrawlEmailIssueLinks, {
 	visibilityTimeoutSeconds: 60,
+	dlqMaxReceiveCount: RECRAWL_EMAIL_ISSUE_LINKS_MAX_RECEIVES,
 	sharedDlq: failuresDlq,
 });
 

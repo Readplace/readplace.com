@@ -5,7 +5,7 @@ import { UserIdSchema } from "@packages/domain/user";
 import type { Logger } from "@packages/logger";
 import { initInMemoryInboxEmail } from "@packages/test-fixtures/providers/inbox-email";
 import type { IssueLinksOnViewSurface, PublishRecrawlEmailIssueLinks } from "@packages/provider-contracts/events";
-import { initRequestIssueLinksOnView, skipIssueLinksOnView } from "./request-issue-links-on-view";
+import { initRequestIssueLinksOnView, neverRecrawlIssueLinks, skipIssueLinksOnView } from "./request-issue-links-on-view";
 
 const NOW = new Date("2026-11-29T12:00:00.000Z");
 const OWNER = UserIdSchema.parse("owner-1");
@@ -144,5 +144,11 @@ describe("initRequestIssueLinksOnView", () => {
 
 	it("the disabled admission does nothing", async () => {
 		await expect(skipIssueLinksOnView({ surface: "reader", viewer: OWNER_VIEWER, urls: [issueUrl(FIRST)] })).resolves.toBeUndefined();
+	});
+});
+
+describe("neverRecrawlIssueLinks", () => {
+	it("admits no sweep for any owner", async () => {
+		await expect(neverRecrawlIssueLinks(OWNER)).resolves.toBe(false);
 	});
 });

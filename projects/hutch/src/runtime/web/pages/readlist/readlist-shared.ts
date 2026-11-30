@@ -482,9 +482,13 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		const issue = parseEmailIssueArticleUrl(article.url);
 		if (issue === undefined) return undefined;
 		const key = { userId: article.userId, receivedAtMessageId: issue.receivedAtMessageId };
-		const [{ links, meta }, sweep] = await Promise.all([deps.listIssueLinks(key), deps.findIssueLinkSweep(key)]);
+		const [{ links, meta }, sweep, sweepAdmissible] = await Promise.all([
+			deps.listIssueLinks(key),
+			deps.findIssueLinkSweep(key),
+			deps.canRecrawlIssueLinks(article.userId),
+		]);
 		const extraction = meta === undefined ? "pending" : meta.extractionFailed ? "failed" : "finished";
-		const activity = issueLinksActivity({ links, extraction, sweep: sweep?.sweep, now: deps.now() });
+		const activity = issueLinksActivity({ links, extraction, sweep: sweep?.sweep, sweepAdmissible, now: deps.now() });
 		const pollUrl = new URL(`${READLIST_PATH}/${article.id.value}/issue-links`, deps.appOrigin);
 		pollUrl.searchParams.set("poll", String(panel.pollCount + 1));
 		pollUrl.searchParams.set("returnTo", panel.returnTo);

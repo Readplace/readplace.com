@@ -28,7 +28,11 @@ function ownedIssuesOf(params: { urls: readonly string[]; viewer: Viewer }): Own
 	return [...byKey.values()];
 }
 
-export function initHasPreviewAccess(getEffectiveAccess: GetEffectiveAccess): (userId: UserId) => Promise<boolean> {
+export type CanRecrawlIssueLinks = (userId: UserId) => Promise<boolean>;
+
+export const neverRecrawlIssueLinks: CanRecrawlIssueLinks = async () => false;
+
+export function initHasPreviewAccess(getEffectiveAccess: GetEffectiveAccess): CanRecrawlIssueLinks {
 	return async (userId) => hasPaidFeatures(await getEffectiveAccess(userId));
 }
 
@@ -38,7 +42,7 @@ export function initRequestIssueLinksOnView(deps: {
 	claimLinkSweep: InboxEmailStore["claimLinkSweep"];
 	releaseLinkSweep: InboxEmailStore["releaseLinkSweep"];
 	publishRecrawlEmailIssueLinks: PublishRecrawlEmailIssueLinks;
-	hasPreviewAccess: (userId: UserId) => Promise<boolean>;
+	hasPreviewAccess: CanRecrawlIssueLinks;
 	newSweepId: () => LinkSweepId;
 	logger: Logger;
 	now: () => Date;

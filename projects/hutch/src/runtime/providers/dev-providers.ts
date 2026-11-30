@@ -724,6 +724,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 			now: () => new Date(),
 		}),
 		findIssueLinkSweep: inboxEmailStore.findLinkSweep,
+		canRecrawlIssueLinks: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: devSubscriptionProviders.findByUserId, now: () => new Date() })),
 		readRelatedPassRequestState,
 		markRelatedPassesRequested,
 		publishRecrawlLinkInitiated,

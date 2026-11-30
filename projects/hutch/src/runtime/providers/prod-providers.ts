@@ -71,7 +71,7 @@ import { initDynamoDbFindItemOwner, initReadArticleContent } from "@packages/art
 import { initCanonicalAliasStore } from "@packages/article-store";
 import { EventBridgeClient, initEventBridgePublisher } from "@packages/infra-components/runtime";
 import { initRequestResolutionOnView } from "../domain/resolve-on-view/request-resolution-on-view";
-import { initHasPreviewAccess, initRequestIssueLinksOnView, skipIssueLinksOnView } from "../domain/resolve-on-view/request-issue-links-on-view";
+import { initHasPreviewAccess, initRequestIssueLinksOnView, neverRecrawlIssueLinks, skipIssueLinksOnView } from "../domain/resolve-on-view/request-issue-links-on-view";
 import { initRequestStaleCheck } from "../domain/stale-check/request-stale-check";
 import { initPutPendingHtml } from "./pending-html/put-pending-html";
 import { initPutPendingPdf } from "./pending-pdf/put-pending-pdf";
@@ -443,12 +443,15 @@ export function initProdProviders(input: { appOrigin: string }) {
 	});
 	const inboxEmailStore = initDynamoDbInboxEmail({ client, tableName: tables.inboxEmails });
 	const inboxEmailLinkStore = initDynamoDbInboxEmailLink({ client, tableName: inboxEmailLinksTable });
-	const requestIssueLinksOnView = requireEnv<"true" | "false">("ISSUE_LINK_RECRAWL_ON_VIEW_ENABLED") === "true"
+	const issueLinkRecrawlOnViewEnabled = requireEnv<"true" | "false">("ISSUE_LINK_RECRAWL_ON_VIEW_ENABLED") === "true";
+	const hasIssueLinkPreviewAccess = initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: subscriptionProviders.findByUserId, now: () => new Date() }));
+	const canRecrawlIssueLinks = issueLinkRecrawlOnViewEnabled ? hasIssueLinkPreviewAccess : neverRecrawlIssueLinks;
+	const requestIssueLinksOnView = issueLinkRecrawlOnViewEnabled
 		? initRequestIssueLinksOnView({
 				claimLinkSweep: inboxEmailStore.claimLinkSweep,
 				releaseLinkSweep: inboxEmailStore.releaseLinkSweep,
 				publishRecrawlEmailIssueLinks: (detail) => publishEvent(RecrawlEmailIssueLinksCommand, detail),
-				hasPreviewAccess: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: subscriptionProviders.findByUserId, now: () => new Date() })),
+				hasPreviewAccess: hasIssueLinkPreviewAccess,
 				newSweepId: () => LinkSweepIdSchema.parse(randomUUID()),
 				logger,
 				now: () => new Date(),
@@ -694,6 +697,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 		requestResolutionOnView,
 		requestIssueLinksOnView,
 		findIssueLinkSweep: inboxEmailStore.findLinkSweep,
+		canRecrawlIssueLinks,
 		readRelatedPassRequestState: relatedPassRequests.readRelatedPassRequestState,
 		markRelatedPassesRequested: relatedPassRequests.markRelatedPassesRequested,
 		publishRecrawlLinkInitiated,

@@ -28,7 +28,7 @@ import type { UserId } from "@packages/domain/user";
 
 const RECRAWL_EMAIL_ISSUE_LINKS_RETRY_SCHEDULE_SECONDS = [60, 120, 300, 600, 900] as const;
 
-const MAX_RECEIVES = RECRAWL_EMAIL_ISSUE_LINKS_RETRY_SCHEDULE_SECONDS.length + 1;
+export const RECRAWL_EMAIL_ISSUE_LINKS_MAX_RECEIVES = RECRAWL_EMAIL_ISSUE_LINKS_RETRY_SCHEDULE_SECONDS.length + 1;
 
 const PAGE_SIZE = 25;
 
@@ -122,7 +122,7 @@ export function initRecrawlEmailIssueLinksHandler(deps: {
 		receiveCount: number;
 	}): Promise<RecordSettlement> => {
 		const { sweep, reason, claimed, receiveCount } = params;
-		if (receiveCount >= MAX_RECEIVES) return release({ sweep, reason: `${reason}-wait-exhausted`, claimed });
+		if (receiveCount >= RECRAWL_EMAIL_ISSUE_LINKS_MAX_RECEIVES) return release({ sweep, reason: `${reason}-wait-exhausted`, claimed });
 		logger.info("[recrawl-email-issue-links] waiting", {
 			receivedAtMessageId: sweep.receivedAtMessageId,
 			sweepId: sweep.sweepId,

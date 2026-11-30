@@ -302,6 +302,7 @@ function flattenFixtureToAppDependencies(
 			now: fixture.shared.now,
 		}),
 		findIssueLinkSweep: fixture.inboxEmail.inboxEmailStore.findLinkSweep,
+		canRecrawlIssueLinks: initHasPreviewAccess(initGetEffectiveAccess({ findSubscriptionByUserId: fixture.subscriptionProviders.findByUserId, now: fixture.shared.now })),
 		publishRecrawlLinkInitiated: fixture.events.publishRecrawlLinkInitiated,
 		publishRemoveMyContent: fixture.events.publishRemoveMyContent,
 		publishSaveAnonymousLink: fixture.events.publishSaveAnonymousLink,
