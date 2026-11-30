@@ -128,14 +128,30 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		});
 	});
 
-	test("previews removal and restores the original page through the shared action menu", async ({ page }, testInfo) => {
+	test("previews removal of a keyboard-chosen scope and restores the original page through the shared action menu", async ({ page }, testInfo) => {
 		await loginAs(page, await seedArticle(page, `bulk-${testInfo.workerIndex}-${Date.now()}`));
 		await page.getByText("Manage articles", { exact: true }).click();
-		const toggle = page.locator("form[action*='/manage/preview'] summary.menu__toggle");
-		await toggle.focus();
+		const sourceToggle = page.locator('[data-test-manage-menu="source"] > summary');
+		await sourceToggle.press("Enter");
+		await page.locator('[data-test-manage-menu="source"] a', { hasText: "Hand Picked" }).press("Enter");
+		await expect(page).toHaveURL((url) => url.searchParams.get("source") === "picked");
+		await expect(page.locator("details.readlist__manage[open] #readlist-manage-source-value")).toHaveText("Hand Picked");
+		await sourceToggle.press("Enter");
+		await page.locator('[data-test-manage-menu="source"] a', { hasText: "All sources" }).press("Enter");
+		await expect(page).toHaveURL((url) => url.searchParams.get("source") === null);
+		await page.getByText("Manage articles", { exact: true }).click();
+		const thisPage = page.getByRole("radio", { name: "This page" });
+		await expect(thisPage).toBeChecked();
+		await thisPage.focus();
+		await page.keyboard.press("ArrowRight");
+		await expect(page.getByRole("radio", { name: "All matching articles" })).toBeChecked();
+		await page.keyboard.press("Tab");
+		const toggle = page.locator('[data-test-manage-menu="preview"] > summary');
+		await expect(toggle).toBeFocused();
 		await toggle.press("Enter");
-		await page.getByRole("button", { name: "Remove from “All”" }).click();
+		await page.getByRole("button", { name: "Remove from “All”" }).press("Enter");
 		await expect(page.getByText("Ready to confirm", { exact: true })).toBeVisible();
+		await expect(page.getByText(/^All matching articles · /)).toBeVisible();
 		await page.getByRole("button", { name: "Confirm", exact: true }).click();
 		await expect(page.getByText("Finished", { exact: true })).toBeVisible();
 		await page.getByRole("button", { name: "Restore removed articles" }).click();

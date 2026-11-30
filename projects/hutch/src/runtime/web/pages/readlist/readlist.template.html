@@ -16,44 +16,57 @@
             {{/if}}
             {{#if addOlderSavesHref}}<p class="readlist__older-saves"><a class="btn btn--neutral" href="{{addOlderSavesHref}}" data-test-action="add-older-saves">{{t "handPicked.addOlder"}}</a></p>{{/if}}
             {{#if manageArticles}}
-            <details class="readlist__manage" {{#if manageArticles.open}}open{{/if}}>
-              <summary>{{t "manage.title"}}</summary>
-              <details class="menu readlist__source-menu">
-                <summary class="menu__toggle btn btn--neutral">{{t "manage.source"}} {{#each manageArticles.options}}{{#if selected}}{{label}}{{/if}}{{/each}} {{icon "chevron-down"}}</summary>
-                <div class="menu__panel" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML">
-                  {{#each manageArticles.options}}
-                  <a class="menu__item" href="{{href}}" {{#if selected}}aria-current="true"{{/if}}>{{label}}</a>
-                  {{/each}}
-                </div>
-              </details>
-              {{#if manageArticles.senderLabel}}
-              <details class="menu readlist__source-menu">
-                <summary class="menu__toggle btn btn--neutral">{{manageArticles.senderLabel}} {{icon "chevron-down"}}</summary>
-                <div class="menu__panel" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML">
-                  {{#each manageArticles.senders}}
-                  <a class="menu__item" href="{{href}}" {{#if selected}}aria-current="true"{{/if}}>{{address}}</a>
-                  {{else}}<span class="menu__item">{{t "manage.noSenders"}}</span>{{/each}}
-                </div>
-              </details>
-              {{/if}}
-              {{#with manageArticles.bulkForm}}
-              <form method="post" action="{{href}}">
-                {{#each visible}}<input type="hidden" name="visible" value="{{this}}">{{/each}}
-                <fieldset><legend>{{t "manage.selection"}}</legend>
-                  <label><input type="radio" name="extent" value="page" checked> {{t "manage.extent.page"}}</label>
-                  <label><input type="radio" name="extent" value="all"> {{t "manage.extent.all"}}</label>
-                </fieldset>
-                <details class="menu readlist__source-menu">
-                  <summary class="menu__toggle btn btn--neutral">{{t "manage.preview"}} {{icon "chevron-down"}}</summary>
-                  <div class="menu__panel">
-                    {{#each destinations}}<button class="menu__item" name="action" value="file/{{slug}}">{{t "manage.action.file"}} {{label}}</button>{{/each}}
-                    {{#if unread}}<button class="menu__item" name="action" value="read">{{t "manage.action.read"}}</button>{{/if}}
-                    {{#if readEverywhere}}<button class="menu__item" name="action" value="read-everywhere">{{t "manage.action.read-everywhere"}}</button>{{/if}}
-                    <button class="menu__item" name="action" value="remove">{{t "manage.action.remove"}}</button>
+            <details class="readlist__manage disclosure-card" data-test-manage-articles {{#if manageArticles.open}}open{{/if}}>
+              <summary class="disclosure-card__header"><span class="disclosure-card__title">{{t "manage.title"}}</span><span class="disclosure-card__chevron">{{icon "chevron-down"}}</span></summary>
+              <div class="disclosure-card__body readlist-manage">
+                <div class="readlist-manage__sources">
+                  <div class="readlist-manage__field">
+                    <span class="form-field__label" id="readlist-manage-source-label">{{t "manage.source"}}</span>
+                    <details class="menu readlist__source-menu" data-test-manage-menu="source">
+                      <summary class="menu__toggle btn btn--neutral readlist-manage__picker" aria-labelledby="readlist-manage-source-label readlist-manage-source-value"><span class="readlist-manage__value" id="readlist-manage-source-value">{{manageArticles.sourceValue}}</span>{{icon "chevron-down"}}</summary>
+                      <div class="menu__panel" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML">
+                        {{#each manageArticles.options}}
+                        <a class="menu__item" href="{{href}}" {{#if selected}}aria-current="true"{{/if}}>{{label}}</a>
+                        {{/each}}
+                      </div>
+                    </details>
                   </div>
-                </details>
-              </form>
-              {{/with}}
+                  {{#if manageArticles.sender}}
+                  <div class="readlist-manage__field readlist-manage__field--sender">
+                    <span class="form-field__label" id="readlist-manage-sender-label">{{t "manage.sender"}}</span>
+                    <details class="menu readlist__source-menu" data-test-manage-menu="sender">
+                      <summary class="menu__toggle btn btn--neutral readlist-manage__picker" aria-labelledby="readlist-manage-sender-label readlist-manage-sender-value"><span class="readlist-manage__value" id="readlist-manage-sender-value">{{manageArticles.sender.value}}</span>{{icon "chevron-down"}}</summary>
+                      <div class="menu__panel" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML">
+                        {{#each manageArticles.sender.options}}
+                        <a class="menu__item" href="{{href}}" {{#if selected}}aria-current="true"{{/if}}>{{address}}</a>
+                        {{else}}<span class="menu__item">{{t "manage.noSenders"}}</span>{{/each}}
+                      </div>
+                    </details>
+                  </div>
+                  {{/if}}
+                </div>
+                {{#with manageArticles.bulkForm}}
+                <form class="readlist-manage__form" method="post" action="{{href}}">
+                  {{#each visible}}<input type="hidden" name="visible" value="{{this}}">{{/each}}
+                  <fieldset class="readlist-manage__selection">
+                    <legend class="form-field__label">{{t "manage.selection"}}</legend>
+                    <div class="readlist-manage__choices">
+                      <label class="readlist-manage__choice"><input class="form-choice" type="radio" name="extent" value="page" checked data-test-manage-extent="page"><span>{{t "manage.extent.page"}}</span></label>
+                      <label class="readlist-manage__choice"><input class="form-choice" type="radio" name="extent" value="all" data-test-manage-extent="all"><span>{{t "manage.extent.all"}}</span></label>
+                    </div>
+                  </fieldset>
+                  <details class="menu readlist__source-menu" data-test-manage-menu="preview">
+                    <summary class="menu__toggle btn btn--neutral readlist-manage__picker"><span class="readlist-manage__value">{{t "manage.preview"}}</span>{{icon "chevron-down"}}</summary>
+                    <div class="menu__panel">
+                      {{#each destinations}}<button class="menu__item" name="action" value="file/{{slug}}">{{t "manage.action.file"}} {{label}}</button>{{/each}}
+                      {{#if unread}}<button class="menu__item" name="action" value="read">{{t "manage.action.read"}}</button>{{/if}}
+                      {{#if readEverywhere}}<button class="menu__item" name="action" value="read-everywhere">{{t "manage.action.read-everywhere"}}</button>{{/if}}
+                      <button class="menu__item" name="action" value="remove">{{t "manage.action.remove"}}</button>
+                    </div>
+                  </details>
+                </form>
+                {{/with}}
+              </div>
             </details>
             {{/if}}
             {{{purposeCardHtml}}}

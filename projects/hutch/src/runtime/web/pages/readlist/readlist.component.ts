@@ -550,8 +550,11 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 				readEverywhere: filters.tab === "queue" && options.bulkReadEverywhere === true,
 				destinations: options.rail.readlists.filter(list => !isBuiltInReadlist(list.slug)),
 			} : undefined,
-			senderLabel: filters.managedSource === "sender" ? managedSource : undefined,
-			senders: options.senders?.map(address => ({ address, selected: address === filters.sender, href: withInternalTracking(buildReadlistUrl({ ...filters, page: 1, sender: address }), { source: "manage-articles", content: "filter-sender" }) })),
+			sender: filters.managedSource === "sender" ? {
+				value: filters.sender ?? t("manage.chooseSender"),
+				options: options.senders?.map(address => ({ address, selected: address === filters.sender, href: withInternalTracking(buildReadlistUrl({ ...filters, page: 1, sender: address }), { source: "manage-articles", content: "filter-sender" }) })),
+			} : undefined,
+			sourceValue: t(`manage.${filters.managedSource ?? "all"}`),
 			options: (["all", "picked", "sender", "bulk", "unknown"] as const).map(source => ({
 				label: t(`manage.${source}`),
 				selected: (filters.managedSource ?? "all") === source,

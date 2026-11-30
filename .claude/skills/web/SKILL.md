@@ -17,6 +17,8 @@ Conventions for building the web adapter layer that connects the application dom
 
 [Client-Side JavaScript Conventions](references/client-side-javascript.md) — read when writing or changing client-side JavaScript.
 
+[UI Design and Visual Evidence](../../../CLAUDE.md#ui-design-and-visual-evidence) — read before changing anything a reader sees: it names the shared components to build from and the screenshots the PR must carry.
+
 ## Structured Parsing Over Regex
 
 Use a proper parser for any structured format (HTML, XML, JSON, etc.). Never use regex to extract data from structured markup — regex cannot handle nesting, attribute ordering, or encoding edge cases reliably.
@@ -148,4 +150,5 @@ When staged changes include `.css`, `.html`, or `.client.ts` files:
 - [ ] A pending state ends on the first poll that sees its outcome; a spent budget or a device give-up renders its own outcome for work the reader started, and the stored state's view for work the page started on its own
 - [ ] Browser JS is bundled and referenced via a same-origin `<script src>`, not inlined via `Function.toString()` or served through the static asset CDN base URL
 - [ ] A panel that opens beside its trigger is in the top layer or `position: fixed`, and a browser test hit-tests its items in every container it opens in
+- [ ] The PR carries screenshots of the changed rendered state (phone and desktop, light and dark) per [UI Design and Visual Evidence](../../../CLAUDE.md#ui-design-and-visual-evidence)
 - [ ] Web app manifest is served same-origin (not the static-asset CDN); icon `src` values are absolute CDN URLs
