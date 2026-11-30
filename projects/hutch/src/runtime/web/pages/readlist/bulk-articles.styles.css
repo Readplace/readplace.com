@@ -20,3 +20,19 @@
 .bulk-status form {
   margin-block: 1rem;
 }
+
+.bulk-status__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.bulk-status__back:hover {
+  color: var(--primary-text);
+}

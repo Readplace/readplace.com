@@ -2,10 +2,14 @@ import { newSelection } from "../../../bulk-articles/selection";
 import { UserIdSchema } from "@packages/domain/user";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
+import { withInternalTracking } from "@packages/web-shell";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { loginAgent, useTestServer } from "../../../test-app";
 import { initInMemoryBulkSelections } from "../../../bulk-articles/selection-store";
 
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 const store = initInMemoryBulkSelections();
 const dispatch = jest.fn(async () => {});
 const useApp = useTestServer({ bulkArticles: { store, dispatch, readEverywhere: true } });
@@ -30,6 +34,9 @@ it("previews the visible owned identities and only requests work after an explic
 	const html = new JSDOM((await agent.get(location).expect(200)).text).window.document;
 	expect(html.querySelector("dd")?.textContent).toBe("1");
 	expect(html.querySelector("main")?.textContent).toContain("Remove from “All”");
+	const back = html.querySelector("main a.bulk-status__back");
+	expect(back?.textContent).toBe(t("manage.back"));
+	expect(back?.getAttribute("href")).toBe(withInternalTracking("/queue", { source: "manage-articles", content: "back" }));
 	expect(dispatch).not.toHaveBeenCalled();
 	await agent.post(`${location}/confirm`).expect(303);
 	expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ id: location.split("/").at(-1), generation: 1, intent: "confirm" }));

@@ -106,6 +106,20 @@ test.describe("Marking selected articles read in every readlist", () => {
 
 		await action.click();
 		await expect(page.locator("main.bulk-status [role=status]")).toHaveText("Ready to confirm");
+		const tokens = await page.evaluate(() => {
+			const probe = document.createElement("span");
+			document.body.append(probe);
+			probe.style.color = "var(--foreground)";
+			const foreground = getComputedStyle(probe).color;
+			probe.style.color = "var(--primary-text)";
+			const primaryText = getComputedStyle(probe).color;
+			probe.remove();
+			return { foreground, primaryText };
+		});
+		const back = page.locator("main.bulk-status a.bulk-status__back");
+		await expect(back).toHaveCSS("color", tokens.foreground);
+		await back.hover();
+		await expect(back).toHaveCSS("color", tokens.primaryText);
 		await expect(page.locator("main.bulk-status p").first()).toHaveText(/^Mark as read in every readlist\s*$/);
 		await expect(count(page, "Selected")).toHaveText("1");
 		await page.locator("main.bulk-status form button").click();
