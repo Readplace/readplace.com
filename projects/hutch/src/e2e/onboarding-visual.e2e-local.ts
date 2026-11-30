@@ -237,7 +237,7 @@ async function smartReadlistIsTheOnlyOpenRow(page: Page): Promise<void> {
 async function autoTickedRowCollapses(page: Page): Promise<void> {
 	await expect(page.locator(EMAIL_STEP)).toHaveAttribute("data-test-onboarding-complete", "true");
 	await smartReadlistIsTheOnlyOpenRow(page);
-	await stepAnatomyHolds(page, 563);
+	await stepAnatomyHolds(page, 581);
 }
 
 async function nextReadRowSettled(page: Page): Promise<void> {
@@ -269,7 +269,7 @@ async function stepAnatomyHolds(page: Page, expectedHeight: number): Promise<voi
 		const stepTitle = await measuredBox(page, `${row} .setup-guide__step-title`);
 		const titleRow = await measuredBox(page, `${row} .setup-guide__summary-label`);
 		const marker = await measuredBox(page, `${row} .setup-guide__marker`);
-		const chevron = await measuredBox(page, `${row} .setup-guide__chevron svg`);
+		const chevron = await measuredBox(page, `${row} .setup-guide__summary .setup-guide__chevron svg`);
 		assert.ok(Math.abs(chevron.width - 24) <= 1 && Math.abs(chevron.height - 24) <= 1, "each step chevron must draw a 24px glyph");
 		assert.ok(Math.abs(stepTitle.x - summary.x - 40) <= 1, "the title must sit 40px after the marker slot's leading edge");
 		assert.ok(Math.abs(marker.x - summary.x - 2) <= 1, "the 20px marker must sit inside its 24px slot");
