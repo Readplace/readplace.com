@@ -227,13 +227,15 @@ export const enUS = {
 		accessibleName: "{name}, Smart Readlist",
 		create: {
 			toggle: "Automatically add matching articles",
-			purposeLabel: "What should this readlist collect?",
+			purposeLabel: "Purpose",
+			purposePlaceholder: "What should this readlist collect?",
 			submit: "Create Smart Readlist",
 		},
 		convert: {
 			title: "Make this a Smart Readlist",
 			body: "Readplace will check new saves from all your sources.",
-			purposeLabel: "What should this readlist collect?",
+			purposeLabel: "Purpose",
+			purposePlaceholder: "What should this readlist collect?",
 			submit: "Make this a Smart Readlist",
 		},
 		rule: {

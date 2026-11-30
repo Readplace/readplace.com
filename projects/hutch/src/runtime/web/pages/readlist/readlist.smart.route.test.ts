@@ -141,6 +141,17 @@ describe("Smart Readlist preferences", () => {
 		expect(doc.querySelector("[data-test-filter-beta]")).not.toBeNull();
 	});
 
+	it("names the convert form's purpose field Purpose, with the question as its placeholder", async () => {
+		const { agent } = await setUp();
+		const slug = await createReadlist(agent, { label: "Reading" });
+		const doc = parse((await agent.get(preferencesPath(slug))).text);
+
+		const purpose = doc.querySelector<HTMLTextAreaElement>('[data-test-form="smart-convert"] [data-test-field="smart-purpose"]');
+		assert(purpose, "the convert form must carry its purpose field");
+		expect(purpose.labels[0]?.textContent).toBe("Purpose");
+		expect(purpose.getAttribute("placeholder")).toBe("What should this readlist collect?");
+	});
+
 	it("converts a readlist to smart with the purpose", async () => {
 		const { harness, agent } = await setUp();
 		const slug = await createReadlist(agent, { label: "Reading" });

@@ -286,6 +286,12 @@ async function auditCreateReadlistDialog(
 	await page.mouse.move(0, 0);
 	assertContrast(await stableMeasurements(page, READLIST_ROOT), { ...where, view: `${where.view}/create-dialog` });
 
+	await dialog.locator('[data-test-field="smart"]').check();
+	await expect(dialog.locator('[data-test-field="smart-purpose"]')).toBeVisible();
+	await page.mouse.move(0, 0);
+	assertContrast(await stableMeasurements(page, READLIST_ROOT), { ...where, view: `${where.view}/create-dialog-smart` });
+	await dialog.locator('[data-test-field="smart"]').uncheck();
+
 	await dialog.locator('input[name="label"]').fill("All");
 	await dialog.locator('[data-test-action="readlist-create-save"]').click();
 	await expect(dialog.locator("[data-test-readlist-create-error]")).not.toBeEmpty({ timeout: SETTLE_MS });

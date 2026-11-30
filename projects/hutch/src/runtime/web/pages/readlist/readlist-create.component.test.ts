@@ -108,6 +108,46 @@ describe("renderReadlistCreate", () => {
 		expect(refusedFields).toEqual([["from", "work"]]);
 	});
 
+	it("labels the smart purpose field Purpose, a form field after the toggle, with the question as its placeholder", () => {
+		const doc = new JSDOM(
+			`<div>${renderReadlistCreate({
+				popoverId: READLIST_CREATE_POPOVER_ID,
+				key: "readlist-create",
+				action: "/queue/queues",
+				hiddenFields: [],
+				smart: { checked: false, purpose: "" },
+			})}</div>`,
+		).window.document;
+
+		const purpose = doc.querySelector<HTMLTextAreaElement>('[data-test-field="smart-purpose"]');
+		assert(purpose, "the dialog must carry the smart purpose field");
+		expect(purpose.labels[0]?.textContent).toBe("Purpose");
+		expect(purpose.getAttribute("placeholder")).toBe("What should this readlist collect?");
+		expect(purpose.classList.contains("form-input--multiline")).toBe(true);
+		const field = purpose.parentElement;
+		assert(field, "the purpose field must sit in its wrapper");
+		expect(field.classList.contains("form-field")).toBe(true);
+		expect(field.previousElementSibling?.querySelector('[data-test-field="smart"]')).not.toBeNull();
+	});
+
+	it("keeps the purpose the reader typed when the route re-renders a refused form", () => {
+		const doc = new JSDOM(
+			`<div>${renderReadlistCreateForm({
+				popoverId: READLIST_CREATE_POPOVER_ID,
+				key: "readlist-create",
+				action: "/queue/queues",
+				value: "All",
+				error: "That name is reserved.",
+				hiddenFields: [],
+				smart: { checked: false, purpose: "Papers on distributed systems." },
+			})}</div>`,
+		).window.document;
+
+		expect(doc.querySelector<HTMLTextAreaElement>('[data-test-field="smart-purpose"]')?.value).toBe(
+			"Papers on distributed systems.",
+		);
+	});
+
 	it("posts to the create route, tagged for funnel attribution, and carries its own failure text", () => {
 		const doc = dialog();
 
