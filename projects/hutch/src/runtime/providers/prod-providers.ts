@@ -131,7 +131,7 @@ import { initDynamoDbSubscriptionRead, initGetEffectiveAccess } from "@packages/
 import { initDynamoDbSubscriptionWrites } from "./subscription-providers/dynamodb-subscription-writes";
 import { Logger, consoleLogger, formatErrorLogLine } from "@packages/logger";
 import { isBlockedIpAddress, validateSaveableUrl } from "@packages/domain/article";
-import { getEnv, requireEnv } from "@packages/require-env";
+import { requireEnv } from "@packages/require-env";
 import { initDynamoDbInboxAddress, initDynamoDbInboxEmail, initDynamoDbInboxEmailLink, initDynamoDbInboxSavedLink } from "@packages/inbox-store";
 import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
 import type { CreateRoutedInboxAddress } from "@packages/domain/inbox";
@@ -639,11 +639,11 @@ export function initProdProviders(input: { appOrigin: string }) {
 			inboxAddressStore.createRoutedAddress({ ...input, domain: inboxAddressDomain, purpose: DEFAULT_INBOX_ADDRESS_PURPOSE }),
 		clearReadlistFromAddresses: inboxAddressStore.clearReadlistFromAddresses,
 		listReceivedSenders: inboxEmailStore.listReceivedSenders,
-		bulkArticles: getEnv("BULK_ARTICLES_ENABLED") === "true" ? {
+		bulkArticles: {
 			store: initDynamoBulkSelections(client, userArticlesTable),
 			readEverywhere: false,
 			dispatch: (detail: import("zod").z.infer<typeof RunBulkArticlesCommand.detailSchema>) => publishEvent(RunBulkArticlesCommand, detail),
-		} : undefined,
+		},
 		listSenderIssues: inboxEmailStore.listEmailsByUserId,
 		listIssueLinks: inboxEmailLinkStore.listLinksByEmail,
 		findIssueLink: inboxEmailLinkStore.getLink,

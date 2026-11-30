@@ -579,7 +579,7 @@ export interface AppDependencies {
 	findRelatedArticles: FindRelatedArticles;
 	findPastReads: FindPastReads;
 	listReceivedSenders: InboxEmailStore["listReceivedSenders"];
-	bulkArticles?: import("./web/pages/readlist/bulk-articles.page").BulkArticleOperations;
+	bulkArticles: import("./web/pages/readlist/bulk-articles.page").BulkArticleOperations;
 	listSenderIssues: InboxEmailStore["listEmailsByUserId"];
 	listIssueLinks: InboxEmailLinkStore["listLinksByEmail"];
 	findIssueLink: InboxEmailLinkStore["getLink"];
