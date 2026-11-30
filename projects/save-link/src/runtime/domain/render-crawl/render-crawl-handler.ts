@@ -4,7 +4,7 @@ import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import type { PrepareArticleIdentity, VerifyWrapperSource } from "@packages/save-article";
 import { initCrawlAndFinalizeArticle, type FinalizeArticle } from "@packages/finalize-article";
 import type { Logger } from "@packages/logger";
-import { type CrawlArticle, type CrawlUnsupportedReason, type DeferredPdf, MAX_HTML_BYTES, parseRedditPostUrl } from "@packages/crawl-article";
+import { type CrawlArticle, type CrawlUnsupportedReason, type DeferredPdf, isPDF, MAX_HTML_BYTES, parseRedditPostUrl } from "@packages/crawl-article";
 import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
 import {
 	type TransitionAndPersist,
@@ -223,6 +223,9 @@ export function initRenderCrawlHandler(deps: {
 				{ reason: result.unsupportedReason, deferredPdf: result.deferredPdf, finalUrl: result.finalUrl ?? target.resumedAt },
 				ctx,
 			);
+		}
+		if (result.status === "failed" && isPDF({ pathname: new URL(target.fetchUrl).pathname })) {
+			return settleProxiedUnsupported({ reason: undefined, deferredPdf: undefined, finalUrl: undefined }, ctx);
 		}
 		if (result.status !== "fetched") return { kind: "no-body", outcome: result.status };
 		const httpStatus = result.httpStatus ?? 0;

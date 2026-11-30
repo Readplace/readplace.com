@@ -916,6 +916,50 @@ describe("initRenderCrawlHandler", () => {
 			});
 		});
 
+		describe("a Web Unlocker fetch that gets no response headers within 100 s", () => {
+			const headersTimeout: CrawlArticle = async () => ({
+				status: "failed",
+				failure: { kind: "fetch-failed" },
+				cause: new DOMException("no response headers within 100000ms", "TimeoutError"),
+				decision: undefined,
+			});
+
+			it("hands the FAI airmanship PDF to the comprehensive crawl, with nothing staged and no Web Unlocker render", async () => {
+				const PDF_URL = "https://www.fai.org/sites/default/files/documents/airmanship.pdf";
+				const { publishEvent, published } = initRecordingPublishEvent();
+				const markCrawlStage = jest.fn().mockResolvedValue(undefined);
+				const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
+				const stagePdf = jest.fn();
+				const renderPage = renderPageAnswering({ direct: blocked(403), webUnlocker: failed(`net::ERR_ABORTED at ${PDF_URL}`, 200) });
+				const handler = createHandler({ publishEvent, markCrawlStage, transitionAndPersist, stagePdf, renderPage, proxiedCrawlArticle: headersTimeout });
+
+				const response = await run(handler, { url: PDF_URL, trigger: "recrawl", unsupportedReason: "blocked" });
+
+				expect(response).toEqual({ batchItemFailures: [] });
+				expect(published).toEqual([{ detailType: ComprehensiveCrawlCommand.detailType, detail: expect.objectContaining({ url: PDF_URL, trigger: "recrawl" }) }]);
+				expect(published[0].detail).not.toHaveProperty("stagedPdf");
+				expect(markCrawlStage).toHaveBeenCalledWith({ url: PDF_URL, stage: "comprehensive-fetching" });
+				expect(stagePdf).not.toHaveBeenCalled();
+				expect(renderPage).toHaveBeenCalledTimes(1);
+				expect(transitionAndPersist).not.toHaveBeenCalled();
+			});
+
+			it("still renders an HTML page through the Web Unlocker", async () => {
+				const { publishEvent, published } = initRecordingPublishEvent();
+				const putTierSource = jest.fn().mockResolvedValue(undefined);
+				const renderPage = renderPageAnswering({ direct: blocked(403), webUnlocker: rendered() });
+				const handler = createHandler({ publishEvent, putTierSource, renderPage, proxiedCrawlArticle: headersTimeout });
+
+				await run(handler, { url: URL, unsupportedReason: "blocked" });
+
+				expect(published).not.toContainEqual(expect.objectContaining({ detailType: ComprehensiveCrawlCommand.detailType }));
+				expect(renderPage).toHaveBeenCalledTimes(2);
+				expect(putTierSource).toHaveBeenCalledWith(expect.objectContaining({
+					metadata: expect.objectContaining({ renderedThrough: "web-unlocker-render" }),
+				}));
+			});
+		});
+
 		it("settles an oversized fetched body as unsupported with no Web Unlocker render", async () => {
 			const reason: CrawlUnsupportedReason = { kind: "content-too-large", bytes: 100_000_000 };
 			const { publishEvent, published } = initRecordingPublishEvent();
