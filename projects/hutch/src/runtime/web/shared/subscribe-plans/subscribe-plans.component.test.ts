@@ -128,7 +128,7 @@ describe("renderSubscribePlansPopover", () => {
 				key,
 				name: PRICING_PLANS[key].name,
 				price: `${PRICING_PLANS[key].monthlyDisplay}/month`,
-				billed: PRICING_PLANS[key].billedLine,
+				billed: PRICING_PLANS[key].dueTodayLine,
 			})),
 		);
 	});

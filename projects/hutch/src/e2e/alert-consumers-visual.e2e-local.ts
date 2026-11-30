@@ -170,7 +170,7 @@ const SCENARIOS: readonly Scenario[] = [
 		name: "account-subscription-error",
 		key: "account-subscription",
 		variant: "error",
-		open: (page, stamp) => openAccount(page, stamp, { error: "payment_method", state: "free" }),
+		open: (page, stamp) => openAccount(page, stamp, { error: "paid_not_applied", state: "free" }),
 		pinnedText: [],
 	},
 	{

@@ -24,7 +24,7 @@ interface SubscribePlanRow {
 	key: BillingPlan;
 	name: string;
 	monthlyDisplay: string;
-	billedLine: string;
+	dueTodayLine: string;
 	planClass: string;
 	badges: readonly { label: string }[];
 }
@@ -40,7 +40,7 @@ const SUBSCRIBE_PLANS_FORM_TEMPLATE = `<form class="confirm-popover__actions sub
 				<input class="form-choice" type="radio" name="plan" value="{{key}}"{{#if checked}} checked{{/if}}>
 				<span class="subscribe-plans__text">
 					<span class="subscribe-plans__name">{{name}}</span>
-					<span class="subscribe-plans__billed">{{billedLine}}</span>
+					<span class="subscribe-plans__billed">{{dueTodayLine}}</span>
 				</span>
 				<span class="subscribe-plans__price">{{monthlyDisplay}}<span class="subscribe-plans__cadence">/month</span></span>
 			</span>
@@ -68,7 +68,7 @@ function toSubscribePlanRow(panel: PricingPanel): SubscribePlanRow {
 		key: panel.key,
 		name: panel.name,
 		monthlyDisplay: panel.monthlyDisplay,
-		billedLine: panel.billedLine,
+		dueTodayLine: panel.dueTodayLine,
 		planClass: panel.featured
 			? "subscribe-plans__plan subscribe-plans__plan--featured"
 			: "subscribe-plans__plan",

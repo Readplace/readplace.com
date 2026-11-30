@@ -36,8 +36,11 @@ interface Subject {
 	}>;
 }
 
-function buildSubject(opts?: { scheduleCancellationAtPeriodEndReturns?: string }): Subject {
-	const providers = initInMemorySubscriptionProviders({ now: () => new Date("2026-05-23T10:00:00.000Z") });
+const HANDLER_NOW = "2026-05-23T10:00:00.000Z";
+
+function buildSubject(opts?: { scheduleCancellationAtPeriodEndReturns?: string; now?: string }): Subject {
+	const now = () => new Date(opts?.now ?? HANDLER_NOW);
+	const providers = initInMemorySubscriptionProviders({ now: () => new Date(HANDLER_NOW) });
 	const stripeSubscriptions = initInMemorySubscriptionBilling({
 		scheduleCancellationAtPeriodEndReturns:
 			opts?.scheduleCancellationAtPeriodEndReturns ?? STRIPE_PERIOD_END,
@@ -62,7 +65,7 @@ function buildSubject(opts?: { scheduleCancellationAtPeriodEndReturns?: string }
 		deleteChargeReminderSchedule: trialScheduler.deleteChargeReminderSchedule,
 		publishSubscriptionCancellationScheduled,
 		publishSubscriptionCancelled,
-		now: () => new Date("2026-05-23T10:00:00.000Z"),
+		now,
 		logger: Logger.from(noopLogger),
 	});
 	return {
@@ -153,7 +156,7 @@ describe("cancel-subscription handler", () => {
 	});
 
 	it("pending_cancellation branch — final conversion. Emits SubscriptionCancelled with reason=user_initiated_paid_confirmed when row has subscriptionId (paid path via deferred scheduler firing post-period-end)", async () => {
-		const subject = buildSubject();
+		const subject = buildSubject({ now: "2026-06-22T01:00:00.000Z" });
 		await subject.providers.upsertActive({
 			userId: USER_ID,
 			subscriptionId: "sub_pending_xyz",
@@ -185,6 +188,59 @@ describe("cancel-subscription handler", () => {
 		assert.equal(subject.cancelledEvents[0].userId, USER_ID);
 		assert.equal(subject.cancelledEvents[0].subscriptionId, "sub_pending_xyz");
 		assert.equal(subject.cancelledEvents[0].reason, "user_initiated_paid_confirmed");
+	});
+
+	it("pending_cancellation branch — a repeated cancel before the paid-through deadline keeps that deadline: no SubscriptionCancelled, no Stripe call, no schedule change", async () => {
+		const subject = buildSubject({ now: "2026-06-21T23:59:59.000Z" });
+		await subject.providers.upsertActive({
+			userId: USER_ID,
+			subscriptionId: "sub_repeat",
+			customerId: "cus_repeat",
+		});
+		await subject.providers.markPendingCancellation({
+			userId: USER_ID,
+			cancellationEffectiveAt: "2026-06-22T00:00:00.000Z",
+		});
+
+		const result = await subject.handler(
+			buildSqsEvent([{ messageId: "msg-repeat", body: buildEventBridgeBody(USER_ID) }]),
+			buildLambdaContext(),
+			() => {},
+		);
+
+		assert(result);
+		assert.equal(result.batchItemFailures.length, 0);
+		assert.equal(subject.cancelledEvents.length, 0);
+		assert.equal(subject.scheduledEvents.length, 0);
+		assert.deepEqual(subject.stripeSubscriptions.scheduledCancellations(), []);
+		assert.deepEqual(subject.trialScheduler.deleteCalls(), []);
+		const row = await subject.providers.findByUserId(USER_ID);
+		assert.equal(row?.status, "pending_cancellation");
+		assert.equal(row?.cancellationEffectiveAt, "2026-06-22T00:00:00.000Z");
+	});
+
+	it("pending_cancellation branch — the command that arrives at the deadline itself converts the row", async () => {
+		const subject = buildSubject({ now: "2026-06-22T00:00:00.000Z" });
+		await subject.providers.upsertActive({
+			userId: USER_ID,
+			subscriptionId: "sub_at_deadline",
+			customerId: "cus_at_deadline",
+		});
+		await subject.providers.markPendingCancellation({
+			userId: USER_ID,
+			cancellationEffectiveAt: "2026-06-22T00:00:00.000Z",
+		});
+
+		const result = await subject.handler(
+			buildSqsEvent([{ messageId: "msg-at-deadline", body: buildEventBridgeBody(USER_ID) }]),
+			buildLambdaContext(),
+			() => {},
+		);
+
+		assert(result);
+		assert.equal(result.batchItemFailures.length, 0);
+		assert.equal(subject.cancelledEvents.length, 1);
+		assert.equal(subject.cancelledEvents[0].subscriptionId, "sub_at_deadline");
 	});
 
 	it("trialing branch — threads the command's trial-expiry reason onto the deferred-cancellation schedule so the final conversion can attribute it", async () => {
@@ -231,7 +287,7 @@ describe("cancel-subscription handler", () => {
 	});
 
 	it("pending_cancellation branch — a command carrying a trial-expiry reason emits SubscriptionCancelled with that reason instead of the user-initiated derivation", async () => {
-		const subject = buildSubject();
+		const subject = buildSubject({ now: "2026-06-05T01:00:00.000Z" });
 		await subject.providers.upsertTrialing({
 			userId: USER_ID,
 			trialEndsAt: "2026-06-05T00:00:00.000Z",
@@ -259,7 +315,7 @@ describe("cancel-subscription handler", () => {
 	});
 
 	it("pending_cancellation branch — reason=user_initiated_trial when row has no subscriptionId (trial path via deferred scheduler firing post-trialEnd)", async () => {
-		const subject = buildSubject();
+		const subject = buildSubject({ now: "2026-06-05T01:00:00.000Z" });
 		const trialEndsAt = "2026-06-05T00:00:00.000Z";
 		await subject.providers.upsertTrialing({ userId: USER_ID, trialEndsAt });
 		await subject.providers.markPendingCancellation({

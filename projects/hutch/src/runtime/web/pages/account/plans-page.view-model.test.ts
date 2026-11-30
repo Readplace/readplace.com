@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { UserIdSchema } from "@packages/domain/user";
 import type { SubscriptionRecord } from "@packages/provider-contracts/subscription-providers";
-import { STRIPE_CHECKOUT_MIN_TRIAL_END_LEAD_MS } from "../../../domain/stripe/stripe-trial-config";
 import { type PlansPageViewModel, toPlansPageOutcome } from "./plans-page.view-model";
 
 const TRIAL_ENDS_AT = "2026-10-05T03:00:00.000Z";
-const CUTOFF = "2026-10-03T02:55:00.000Z";
 
 function row(overrides: Partial<SubscriptionRecord> & Pick<SubscriptionRecord, "status">): SubscriptionRecord {
 	return {
@@ -23,64 +21,23 @@ function rendered(outcome: ReturnType<typeof toPlansPageOutcome>): PlansPageView
 }
 
 function termsText(viewModel: PlansPageViewModel): string {
-	return `${viewModel.termsNote.parts.map((part) => `${part.lead}${part.time.label}`).join("")}${viewModel.termsNote.tail}`;
+	return viewModel.termsNote;
 }
 
 describe("toPlansPageOutcome", () => {
-	describe("a trialing reader with at least the checkout lead left", () => {
-		const trialing = row({ status: "trialing", trialEndsAt: TRIAL_ENDS_AT });
-
-		it("promises no charge until the trial ends, as long as a plan is chosen before the cutoff", () => {
-			const viewModel = rendered(
-				toPlansPageOutcome({ branch: "trialing", row: trialing, now: new Date("2026-10-01T09:00:00.000Z") }),
-			);
-
-			assert.equal(viewModel.terms, "trial_preserved");
-			assert.equal(viewModel.tier, "trial");
-			assert.equal(
-				termsText(viewModel),
-				"Choose before Oct 3, 2026, 02:55 UTC and nothing is charged until Oct 5, 2026, 03:00 UTC. Cancel any time before then.",
-			);
-		});
-
-		it("hands the page the cutoff instant and the trial end as local times the browser can re-render in its own zone", () => {
-			const viewModel = rendered(
-				toPlansPageOutcome({ branch: "trialing", row: trialing, now: new Date("2026-10-01T09:00:00.000Z") }),
-			);
-
-			assert.deepEqual(
-				viewModel.termsNote.parts.map((part) => ({ iso: part.time.iso, mode: part.time.mode })),
-				[
-					{ iso: CUTOFF, mode: "datetime" },
-					{ iso: TRIAL_ENDS_AT, mode: "datetime" },
-				],
-			);
-		});
-
-		it("still keeps the trial at exactly the lead, because the checkout does too", () => {
-			const atTheLead = new Date(Date.parse(TRIAL_ENDS_AT) - STRIPE_CHECKOUT_MIN_TRIAL_END_LEAD_MS);
-
-			const viewModel = rendered(toPlansPageOutcome({ branch: "trialing", row: trialing, now: atTheLead }));
-
-			assert.equal(viewModel.terms, "trial_preserved");
-		});
-	});
-
-	describe("a trialing reader inside the checkout lead", () => {
-		it("says the first charge is today, since the checkout can no longer keep the trial", () => {
-			const insideTheLead = new Date(Date.parse(TRIAL_ENDS_AT) - STRIPE_CHECKOUT_MIN_TRIAL_END_LEAD_MS + 1);
-
+	describe("a trialing reader early in the trial", () => {
+		it("says the plan is paid today, at purchase, with twelve days of trial left", () => {
 			const viewModel = rendered(
 				toPlansPageOutcome({
 					branch: "trialing",
 					row: row({ status: "trialing", trialEndsAt: TRIAL_ENDS_AT }),
-					now: insideTheLead,
+					now: new Date("2026-09-23T03:00:00.000Z"),
 				}),
 			);
 
 			assert.equal(viewModel.terms, "charge_today");
 			assert.equal(viewModel.tier, "trial");
-			assert.equal(termsText(viewModel), "Your first charge is today.");
+			assert.equal(termsText(viewModel), "You pay today, when you complete the purchase.");
 		});
 	});
 
@@ -96,7 +53,7 @@ describe("toPlansPageOutcome", () => {
 
 			assert.equal(viewModel.terms, "charge_today");
 			assert.equal(viewModel.tier, "free");
-			assert.equal(termsText(viewModel), "Your first charge is today.");
+			assert.equal(termsText(viewModel), "You pay today, when you complete the purchase.");
 		});
 	});
 
@@ -125,7 +82,7 @@ describe("toPlansPageOutcome", () => {
 			);
 
 			assert.equal(viewModel.terms, "charge_today");
-			assert.equal(termsText(viewModel), "Your first charge is today.");
+			assert.equal(termsText(viewModel), "You pay today, when you complete the purchase.");
 		});
 
 		it("starts the reader on the plan their cancelled subscription carried, as a subscribe naming none would charge", () => {

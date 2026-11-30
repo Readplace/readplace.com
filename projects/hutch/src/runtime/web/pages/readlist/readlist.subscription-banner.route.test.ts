@@ -90,7 +90,7 @@ describe("Readlist page banner state", () => {
 		assert(banner, "readlist banner aside must be rendered");
 		expect(banner.classList.contains("readlist-subscription--trial-status")).toBe(true);
 		expect(banner.textContent?.trim()).toBe(
-			`Trial · 12 days left · then $60 a year or $10 a month`,
+			`Trial · 12 days left · then the free plan unless you upgrade`,
 		);
 		assert(doc.querySelector("[data-test-trial-status]"), "the status line must carry its test hook");
 		expect(banner.querySelector('[data-test-action="subscribe-plans-open"]')).toBeNull();
@@ -183,7 +183,7 @@ describe("Readlist page banner state", () => {
 		assert(time, "cancellation-scheduled banner must render the end date as a <time> element");
 		expect(time.getAttribute("datetime")).toBe(effectiveAt);
 		expect(message.textContent?.replace(/\s+/g, " ").trim()).toMatch(
-			/^Your subscription will end on [A-Z][a-z]{2} \d{1,2}, \d{4}\. You'll keep full access until then\.$/,
+			/^Renewal cancelled\. You have full access until [A-Z][a-z]{2} \d{1,2}, \d{4}\.$/,
 		);
 		const saveForm = doc.querySelector('[data-test-form="save-article"]');
 		assert(saveForm, "save form must be rendered with full access");

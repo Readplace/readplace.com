@@ -28,7 +28,7 @@ function bodyParagraphs(freePlan: string): string[] {
 	return [
 		`${t("trialReminderEmail.trialEnds", { days: TRIAL_REMINDER_LEAD_DAYS })} ${freePlan}`,
 		"Readplace has no venture capital and runs no ads. A subscription covers the running expenses.",
-		"If Readplace has earned a place in how you read, you can upgrade from your account page — it takes about a minute.",
+		t("trialReminderEmail.upgrade"),
 		"If it hasn't, no action needed. Either way, I'd genuinely like to know what would make it worth keeping: just reply. I respond to all replies personally.",
 	];
 }

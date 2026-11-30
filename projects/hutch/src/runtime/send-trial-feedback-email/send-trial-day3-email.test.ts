@@ -211,24 +211,13 @@ describe("trial day-3 email", () => {
 		});
 	});
 
-	describe("a trial too short for checkout to keep", () => {
-		it("sends with exactly 48h05m left, the last instant checkout keeps the trial", async () => {
-			const subject = buildSubject({ now: new Date("2026-11-17T23:55:00.000Z") });
-			await seedEligible(subject);
+	it("sends with under 48h of trial left, because the email promises no delayed charge", async () => {
+		const subject = buildSubject({ now: new Date("2026-11-17T23:55:00.001Z") });
+		await seedEligible(subject);
 
-			await deliver(subject);
+		await deliver(subject);
 
-			assert.equal(subject.email.getSentEmails().length, 1);
-		});
-
-		it("sends nothing one millisecond later, because checkout would charge at once", async () => {
-			const subject = buildSubject({ now: new Date("2026-11-17T23:55:00.001Z") });
-			await seedEligible(subject);
-
-			await deliver(subject);
-
-			await assertSkipped(subject, "trial-end-not-preserved");
-		});
+		assert.equal(subject.email.getSentEmails().length, 1);
 	});
 
 	describe("once per reader", () => {
@@ -361,13 +350,14 @@ describe("trial day-3 email", () => {
 			assert.deepEqual(subject.lifecycleEvents, []);
 		});
 
-		it("names when the charge can start", async () => {
+		it("names the trial end and says an upgrade is paid at purchase, with no delayed charge", async () => {
 			const subject = buildSubject();
 			await seedEligible(subject);
 
 			await deliver(subject);
 
-			assert.ok(textOf(subject).includes("nothing is charged until Nov 20, 2026"));
+			assert.ok(textOf(subject).includes("Your trial ends on Nov 20, 2026. If you upgrade, you pay when you complete the purchase"));
+			assert.ok(!textOf(subject).includes("nothing is charged until"));
 		});
 
 		it("lists the newest five saves and says how many more wait", async () => {
@@ -506,7 +496,7 @@ describe("trial day-3 email", () => {
 					"You've saved 2 articles since Nov 6, 2026. Here they are:",
 					`- Title phone — example.com\n${articleHref(phoneSave.id)}`,
 					`- Title browser — example.com\n${articleHref(browserSave.id)}`,
-					`Choose during your trial: ${RENEWAL_PRICES} Add a card now and nothing is charged until Nov 20, 2026; you'll get an email a week before. Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.`,
+					`Your trial ends on Nov 20, 2026. If you upgrade, you pay when you complete the purchase: ${RENEWAL_PRICES} Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.`,
 					`Keep Readplace: ${APP_ORIGIN}/account/plans?${TRACKING}&utm_content=keep`,
 					"If something didn't save the way you expected, reply to this email — it comes straight to me.",
 					"— Fayner Brack, Founder & CEO",

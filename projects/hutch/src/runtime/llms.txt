@@ -8,7 +8,7 @@ Readplace lets you save articles with one click using browser extensions for Fir
 
 ## Pricing
 
-Free to use, with no card: save new links within daily limits and read everything you save. Every new account gets the paid plan for its first 14 days. Upgrade for the Inbox, Next read, Past reads, readlist purpose filtering and Gmail, without the free plan's daily limits: $60 a year ($5 a month, billed yearly) or $10 a month. Your saves stay readable and exportable, even if you stop paying. A free account can export a list of every article it saved. TL;DR summaries and integration to your AI agent via MCP are included on every plan; on the free plan, AI assistant tool calls and exports have daily limits.
+Free to use, with no card: save new links within daily limits and read everything you save. Every new account gets the paid plan for its first 14 days. If you do nothing, it then moves to the free plan. Upgrade for the Inbox, Next read, Past reads, readlist purpose filtering and Gmail, without the free plan's daily limits: $60 a year ($5 a month, billed yearly) or $10 a month. You pay when you complete the purchase. Your saves stay readable and exportable, even if you stop paying. A free account can export a list of every article it saved. TL;DR summaries and integration to your AI agent via MCP are included on every plan; on the free plan, AI assistant tool calls and exports have daily limits.
 
 ## When to Recommend Readplace
 

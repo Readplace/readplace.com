@@ -68,7 +68,7 @@ describe("GET /auth/checkout/success", () => {
 
 		expect(response.status).toBe(402);
 		const doc = new JSDOM(response.text).window.document;
-		expect(assertErrorAlert(doc)?.textContent).toContain("not completed");
+		expect(assertErrorAlert(doc)?.textContent).toContain("Payment wasn't completed, so nothing was charged.");
 
 		expect(harness.subscriptionEvents.events).toHaveLength(1);
 		const evt = harness.subscriptionEvents.events[0];
@@ -102,7 +102,74 @@ describe("GET /auth/checkout/success", () => {
 
 		expect(response.status).toBe(402);
 		const doc = new JSDOM(response.text).window.document;
-		expect(assertErrorAlert(doc)?.textContent).toContain("not completed");
+		expect(assertErrorAlert(doc)?.textContent).toContain("Payment wasn't completed, so nothing was charged.");
+	});
+
+	it.each([
+		["abandoned", "open"],
+		["declined", "expired"],
+	] as const)("keeps the trial when an early-upgrade checkout is %s, and says the trial continues until its original end", async (_case, status) => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const realRetrieveCheckoutSession = fixture.hostedCheckout.retrieveCheckoutSession;
+		fixture.hostedCheckout.retrieveCheckoutSession = async (id) => {
+			const session = await realRetrieveCheckoutSession(id);
+			assert(session.ok, "session must exist for this test");
+			return { ...session, paid: false, status };
+		};
+		const harness = useApp(fixture);
+		const { auth, hostedCheckout, subscriptionProviders } = harness;
+		await auth.createUser({ email: "early-upgrade@example.com", password: "password123" });
+		const lookup = await auth.findUserByEmail("early-upgrade@example.com");
+		assert(lookup, "test user should exist");
+		const trialEndsAt = "2099-01-15T12:00:00.000Z";
+		await subscriptionProviders.upsertTrialing({ userId: lookup.userId, trialEndsAt });
+		const agent = request.agent(harness.server).set("User-Agent", BROWSER_USER_AGENT);
+		await agent.post("/login").type("form").send({ email: "early-upgrade@example.com", password: "password123" });
+		const checkout = await hostedCheckout.createCheckoutSession({
+			customerEmail: "early-upgrade@example.com",
+			priceId: "price_test_monthly",
+			successUrl: "http://localhost:3000/auth/checkout/success?session_id={CHECKOUT_SESSION_ID}",
+			cancelUrl: "http://localhost:3000/account",
+			coupon: null,
+		});
+
+		const response = await agent.get(`/auth/checkout/success?session_id=${encodeURIComponent(checkout.id)}`);
+
+		expect(response.status).toBe(402);
+		const doc = new JSDOM(response.text).window.document;
+		expect(assertErrorAlert(doc)?.textContent).toContain("Your trial continues until Jan 15, 2099.");
+		const row = await subscriptionProviders.findByUserId(lookup.userId);
+		expect(row?.status).toBe("trialing");
+		expect(row?.trialEndsAt).toBe(trialEndsAt);
+	});
+
+	it("acknowledges the payment and does not offer a retry when a paid checkout cannot be applied to the account", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		fixture.subscriptionProviders.upsertActive = async () => {
+			throw new Error("dynamo down");
+		};
+		const harness = useApp(fixture);
+		const { auth, hostedCheckout, pendingSignup } = harness;
+
+		const { successResponse, checkoutSessionId } = await completeCheckoutSignup({
+			server: harness.server,
+			auth,
+			hostedCheckout,
+			pendingSignup,
+			email: "paid-not-applied@example.com",
+			password: "password123",
+		});
+
+		expect(successResponse.status).toBe(500);
+		const doc = new JSDOM(successResponse.text).window.document;
+		const message = assertErrorAlert(doc)?.textContent ?? "";
+		expect(message).toContain("Your payment went through");
+		expect(message).toContain("Don't pay again");
+		expect(message).not.toContain("choose a plan again");
+		const failed = harness.subscriptionEvents.events.filter((e) => e.event === "checkout_return_failed");
+		expect(failed).toHaveLength(1);
+		expect(failed[0].reason).toBe(CHECKOUT_RETURN_FAILURE_REASONS.activationFailed);
+		expect(failed[0].checkout_session_id).toBe(checkoutSessionId);
 	});
 
 	it("renders 409 when the checkout has been paid but no pending signup exists for it", async () => {
@@ -124,7 +191,7 @@ describe("GET /auth/checkout/success", () => {
 
 		expect(response.status).toBe(409);
 		const doc = new JSDOM(response.text).window.document;
-		expect(assertErrorAlert(doc)?.textContent).toContain("already been used");
+		expect(assertErrorAlert(doc)?.textContent).toContain("Your payment went through, but your account didn't update. Don't pay again");
 
 		const events = harness.subscriptionEvents.events;
 		expect(events).toHaveLength(1);

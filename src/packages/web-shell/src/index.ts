@@ -5,6 +5,7 @@ export {
 	PRICING_PLANS,
 	STATED_PRICING_PANELS,
 	UPGRADE_CTA_LABEL,
+	dueTodayLine,
 	offerPrice,
 } from "./pricing";
 export type { PricingPanel } from "./pricing";

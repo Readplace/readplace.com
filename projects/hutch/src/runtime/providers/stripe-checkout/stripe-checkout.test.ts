@@ -50,7 +50,7 @@ describe("initStripeCheckout", () => {
 			assert.equal(sent.get("customer_email"), "buyer@example.com");
 			assert.equal(sent.get("allow_promotion_codes"), "true");
 			assert.equal(sent.get("automatic_tax[enabled]"), "true");
-			assert.ok(![...sent.keys()].some((key) => key.startsWith("subscription_data")), "no trial_end without trialEndsAt");
+			assert.ok(![...sent.keys()].some((key) => key.startsWith("subscription_data")), "a checkout charges at purchase, so it never carries a trial end");
 		});
 
 		it.each<[string, string | null, { coupon: string | null; promotionCodes: string | null }]>([
@@ -104,39 +104,6 @@ describe("initStripeCheckout", () => {
 
 			const body = String(receivedInit?.body ?? "");
 			assert.ok(body.includes("line_items%5B0%5D%5Bprice%5D=price_test_triennial"));
-		});
-
-		it("sends subscription_data[trial_end] as epoch seconds when trialEndsAt is provided, so Stripe attaches the card now and charges at trial end", async () => {
-			let receivedInit: RequestInit | undefined;
-			const fakeFetch: typeof globalThis.fetch = async (_input, init) => {
-				receivedInit = init;
-				return jsonResponse(200, {
-					id: "cs_test_trial",
-					url: "https://checkout.stripe.com/c/pay/cs_test_trial",
-				});
-			};
-
-			const stripe = initStripeCheckout({
-				apiKey: "sk_test_abc",
-				fetch: fakeFetch,
-			});
-
-			const trialEndsAt = "2026-07-20T00:00:00.000Z";
-			await stripe.createCheckoutSession({
-				customerEmail: "trialist@example.com",
-				priceId: "price_test_yearly",
-				successUrl: "https://readplace.com/ok",
-				cancelUrl: "https://readplace.com/cancel",
-				trialEndsAt,
-				coupon: null,
-			});
-
-			const body = String(receivedInit?.body ?? "");
-			const trialEndSeconds = Math.floor(Date.parse(trialEndsAt) / 1000);
-			assert.ok(
-				body.includes(`subscription_data%5Btrial_end%5D=${trialEndSeconds}`),
-				`body must carry trial_end in epoch seconds, got: ${body}`,
-			);
 		});
 
 		it("throws with the Stripe error message when the API returns a non-2xx", async () => {

@@ -6,7 +6,6 @@ import type { SubscriptionRecord } from "@packages/provider-contracts/subscripti
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import type { TestAppFixture } from "@packages/web-test-harness";
 import { BROWSER_REQUEST_HEADERS, useTestServer } from "../../../test-app";
-import { payCutoff } from "../../../domain/stripe/stripe-trial-config";
 
 const useApp = useTestServer();
 const ONE_DAY_MS = 86_400_000;
@@ -189,19 +188,25 @@ describe("GET /account/plans (trialing, the trial can still be kept)", () => {
 		);
 	});
 
-	it("promises no charge until the trial ends for a plan chosen before the checkout cutoff", async () => {
+	it("tells an early-trial reader they pay today and shows each plan's amount due today and its renewal", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
-		const { agent, userId } = await signedInReader(harness, "plans-preserved@example.com");
-		const trialEndsAt = new Date(Date.now() + 5 * ONE_DAY_MS).toISOString();
+		const { agent, userId } = await signedInReader(harness, "plans-early-trial@example.com");
+		const trialEndsAt = new Date(Date.now() + 12 * ONE_DAY_MS).toISOString();
 		harness.subscriptionProviders.seedRow(subscriptionRow(userId, { status: "trialing", trialEndsAt }));
 
 		const response = await agent.get(PAY_DIGEST_CLICK);
 
-		const terms = termsOf(new JSDOM(response.text).window.document);
-		expect(terms.getAttribute("data-test-plans-terms")).toBe("trial_preserved");
-		expect(Array.from(terms.querySelectorAll("time[data-local-time]")).map((time) => time.getAttribute("datetime"))).toEqual([
-			payCutoff(trialEndsAt),
-			trialEndsAt,
+		const doc = new JSDOM(response.text).window.document;
+		const terms = termsOf(doc);
+		expect(terms.getAttribute("data-test-plans-terms")).toBe("charge_today");
+		expect(terms.textContent).toBe("You pay today, when you complete the purchase.");
+		expect(terms.querySelectorAll("time")).toHaveLength(0);
+		expect(
+			Array.from(doc.querySelectorAll("[data-test-plans-page] [data-test-plan] .subscribe-plans__billed")).map((line) => line.textContent),
+		).toEqual([
+			"$60 today. Renews at $60 a year until you cancel.",
+			"$10 today. Renews at $10 a month until you cancel.",
+			"$108 today. Renews at $108 every 3 years until you cancel.",
 		]);
 	});
 
@@ -224,7 +229,7 @@ describe("GET /account/plans (trialing, the trial can still be kept)", () => {
 				timestamp: expect.any(String),
 				user_id: userId,
 				tier: "trial",
-				terms: "trial_preserved",
+				terms: "charge_today",
 				utm_source: "queue-digest",
 				utm_campaign: "pay",
 				utm_term: "msg-pay-1",
@@ -251,7 +256,7 @@ describe("GET /account/plans (trialing, the trial can still be kept)", () => {
 				timestamp: expect.any(String),
 				user_id: userId,
 				tier: "trial",
-				terms: "trial_preserved",
+				terms: "charge_today",
 				utm_source: undefined,
 				utm_campaign: undefined,
 				utm_term: undefined,
@@ -314,7 +319,7 @@ describe("GET /account/plans (trialing, the trial can still be kept)", () => {
 
 describe("GET /account/plans (the first charge is today)", () => {
 	it.each([
-		["a trialing reader inside the checkout lead", "trialing-late", { status: "trialing", trialDays: 1 }, "trial"],
+		["a trialing reader on the last day", "trialing-late", { status: "trialing", trialDays: 1 }, "trial"],
 		["a trialing reader whose trial has ended", "trialing-expired", { status: "trialing", trialDays: -1 }, "free"],
 	] as const)("tells %s that choosing a plan charges today", async (_name, local, row, tier) => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
@@ -331,7 +336,7 @@ describe("GET /account/plans (the first charge is today)", () => {
 		expect(response.status).toBe(200);
 		const doc = new JSDOM(response.text).window.document;
 		expect(termsOf(doc).getAttribute("data-test-plans-terms")).toBe("charge_today");
-		expect(termsOf(doc).textContent).toBe("Your first charge is today.");
+		expect(termsOf(doc).textContent).toBe("You pay today, when you complete the purchase.");
 		expect(planKeys(doc)).toEqual(["yearly", "monthly", "triennial"]);
 		expect(plansPageViews(harness)).toEqual([
 			expect.objectContaining({ user_id: userId, tier, terms: "charge_today" }),
@@ -396,7 +401,7 @@ describe("GET /account/plans (the first charge is today)", () => {
 
 		const response = await agent.get(PAY_DIGEST_CLICK);
 
-		expect(termsOf(new JSDOM(response.text).window.document).textContent).toBe("Your first charge is today.");
+		expect(termsOf(new JSDOM(response.text).window.document).textContent).toBe("You pay today, when you complete the purchase.");
 	});
 });
 

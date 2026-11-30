@@ -416,7 +416,7 @@ describe("subscription-events redrive", () => {
 		assert.equal(detailTypes(world.published).includes(SubscriptionCancelledEvent.detailType), false);
 	});
 
-	it("genuine second cancel inside the window still converts", async () => {
+	it("a second cancel inside the window keeps the paid-through deadline and converts nothing", async () => {
 		const world = buildWorld();
 		await world.providers.upsertActive({ userId: USER_ID, subscriptionId: "sub_1", customerId: "cus_1" });
 		world.tick(5);
@@ -426,6 +426,7 @@ describe("subscription-events redrive", () => {
 			time: world.stampNow(),
 		});
 		await world.deliverPublished();
+		const before = await world.providers.findByUserId(USER_ID);
 
 		world.tick(60);
 		await world.deliver({
@@ -434,9 +435,11 @@ describe("subscription-events redrive", () => {
 			time: world.stampNow(),
 		});
 
-		assert.deepEqual(detailTypes(world.pending), [SubscriptionCancelledEvent.detailType]);
-		await world.deliverPublished();
-		assert.equal((await world.providers.findByUserId(USER_ID))?.status, "cancelled");
+		assert.deepEqual(detailTypes(world.pending), []);
+		const row = await world.providers.findByUserId(USER_ID);
+		assert.equal(row?.status, "pending_cancellation");
+		assert.equal(row?.cancellationEffectiveAt, before?.cancellationEffectiveAt);
+		assert.equal(row?.cancellationEffectiveAt, PERIOD_END);
 	});
 
 	it("retry after a failed scheduled publish replaces the deferred schedule and heals", async () => {
@@ -550,7 +553,7 @@ describe("subscription-events redrive", () => {
 		await world.deliverPublished();
 		assert.equal((await world.providers.findByUserId(USER_ID))?.status, "pending_cancellation");
 
-		world.tick(3600);
+		world.tick(31 * 86_400 + 3600);
 		await world.deliver({
 			detailType: CancelSubscriptionCommand.detailType,
 			detail: { userId: USER_ID },
@@ -578,7 +581,7 @@ describe("subscription-events redrive", () => {
 		await world.deliverPublished();
 		assert.equal((await world.providers.findByUserId(USER_ID))?.status, "pending_cancellation");
 
-		world.tick(3600);
+		world.tick(14 * 86_400 + 3600);
 		await world.deliver({
 			detailType: CancelSubscriptionCommand.detailType,
 			detail: { userId: USER_ID },

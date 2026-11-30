@@ -64,7 +64,7 @@ describe("toReadlistSubscriptionDisplayModel / renderReadlistSubscription", () =
 
 		expect(banner(doc).classList.contains("readlist-subscription--trial-status")).toBe(true);
 		expect(banner(doc).textContent?.trim()).toBe(
-			`Trial · 12 days left · then $60 a year or $10 a month`,
+			`Trial · 12 days left · then the free plan unless you upgrade`,
 		);
 	});
 

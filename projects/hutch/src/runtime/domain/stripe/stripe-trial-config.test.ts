@@ -5,14 +5,11 @@ import {
 	CHARGE_REMINDER_LEAD_DAYS,
 	PAY_DIGEST_WINDOW_CLOSES_LEAD_MS,
 	PAY_DIGEST_WINDOW_OPENS_LEAD_MS,
-	STRIPE_CHECKOUT_MIN_TRIAL_END_LEAD_MS,
 	TRIAL_DAY3_OFFSET_DAYS,
 	TRIAL_DAY7_OFFSET_DAYS,
 	TRIAL_REMINDER_LEAD_DAYS,
 	chargeReminderFiresAt,
 	isPayDigestDue,
-	payCutoff,
-	trialEndToPreserve,
 	trialNudgeFiresAt,
 	trialReminderFiresAt,
 } from "./stripe-trial-config";
@@ -126,13 +123,6 @@ describe("pay digest window", () => {
 				Date.parse(trialReminderFiresAt(TRIAL_ENDS_AT)),
 		);
 	});
-
-	it("closes at least one tick before a checkout stops keeping the trial — 11h55m of margin", () => {
-		const marginMs = PAY_DIGEST_WINDOW_CLOSES_LEAD_MS - STRIPE_CHECKOUT_MIN_TRIAL_END_LEAD_MS;
-
-		assert.ok(marginMs >= DIGEST_SCAN_TICK_MS);
-		assert.equal(marginMs, 11 * HOUR_MS + 55 * 60_000);
-	});
 });
 
 describe("isPayDigestDue", () => {
@@ -212,40 +202,5 @@ describe("isPayDigestDue", () => {
 			}),
 			true,
 		);
-	});
-});
-
-describe("trialEndToPreserve", () => {
-	it("keeps the trial end when exactly the Stripe lead remains", () => {
-		assert.equal(
-			trialEndToPreserve({
-				row: trialingRow(),
-				now: beforeTrialEnd(STRIPE_CHECKOUT_MIN_TRIAL_END_LEAD_MS),
-			}),
-			TRIAL_ENDS_AT,
-		);
-	});
-
-	it("drops the trial end 1ms inside the Stripe lead — Stripe would reject a trial_end that close", () => {
-		assert.equal(
-			trialEndToPreserve({
-				row: trialingRow(),
-				now: beforeTrialEnd(STRIPE_CHECKOUT_MIN_TRIAL_END_LEAD_MS - 1),
-			}),
-			undefined,
-		);
-	});
-});
-
-describe("payCutoff", () => {
-	it("is 48h05m before the trial ends", () => {
-		assert.equal(payCutoff(TRIAL_ENDS_AT), "2026-07-17T09:55:00.000Z");
-	});
-
-	it("is the last instant a checkout still keeps the trial, so the email's promise holds whenever it is read", () => {
-		const cutoffMs = Date.parse(payCutoff(TRIAL_ENDS_AT));
-
-		assert.equal(trialEndToPreserve({ row: trialingRow(), now: new Date(cutoffMs) }), TRIAL_ENDS_AT);
-		assert.equal(trialEndToPreserve({ row: trialingRow(), now: new Date(cutoffMs + 1) }), undefined);
 	});
 });

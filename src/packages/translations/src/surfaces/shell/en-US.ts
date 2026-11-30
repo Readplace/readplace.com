@@ -26,8 +26,20 @@ export const enUS = {
 	},
 	pricing: {
 		freePlan: "Free to use, with no card: save new links within daily limits and read everything you save.",
-		firstDays: "Every new account gets the paid plan for its first {days} days.",
+		firstDays: "Every new account gets the paid plan for its first {days} days. If you do nothing, it then moves to the free plan.",
 		upgrade:
-			"Upgrade for the Inbox, Next read, Past reads, readlist purpose filtering and Gmail, without the free plan's daily limits: {prices}",
+			"Upgrade for the Inbox, Next read, Past reads, readlist purpose filtering and Gmail, without the free plan's daily limits: {prices} You pay when you complete the purchase.",
+		trialChoice:
+			"The first {days} days include the paid plan, with no card. Do nothing and your account moves to the free plan. Upgrade and you pay when you complete the purchase: {prices}",
+		dueToday: {
+			monthly: "{amount} today. Renews at {renewal} a month until you cancel.",
+			yearly: "{amount} today. Renews at {renewal} a year until you cancel.",
+			triennial: "{amount} today. Renews at {renewal} every 3 years until you cancel.",
+		},
+		dueTodayFirstPeriod: {
+			monthly: "{amount} today for your first month. Renews at {renewal} a month until you cancel.",
+			yearly: "{amount} today for your first year. Renews at {renewal} a year until you cancel.",
+			triennial: "{amount} today for your first 3 years. Renews at {renewal} every 3 years until you cancel.",
+		},
 	},
 } as const;

@@ -1,10 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type LocalTime, PRICING_PLANS, UPGRADE_CTA_LABEL, render } from "@packages/web-shell";
+import { type LocalTime, UPGRADE_CTA_LABEL, render } from "@packages/web-shell";
 
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { PRICE_STATEMENT, RENEWAL_PRICES, SAVES_STAY_STATEMENT } from "../../price-statement";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import type { SubscriptionBannerState } from "./readlist.viewmodel";
+
+const { tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-subscription.template.html"), "utf-8");
 
@@ -28,13 +32,12 @@ export interface ReadlistSubscriptionDisplayModel {
 	tiles: readonly TrialTile[];
 	trialDaysLeft?: number;
 	trialDaysLeftWord?: string;
+	trialStatusLine?: string;
 	cancellationEffectiveAt?: LocalTime;
 	upgradeCtas: readonly UpgradeCta[];
 	priceStatement: string;
 	renewalPrices: string;
 	savesStayStatement: string;
-	yearlyPrice: string;
-	monthlyPrice: string;
 }
 
 function upgradeCtasOf(offer: UpgradeOffer | undefined): UpgradeCta[] {
@@ -61,8 +64,6 @@ export function toReadlistSubscriptionDisplayModel(
 		priceStatement: PRICE_STATEMENT,
 		renewalPrices: RENEWAL_PRICES,
 		savesStayStatement: SAVES_STAY_STATEMENT,
-		yearlyPrice: PRICING_PLANS.yearly.periodDisplay,
-		monthlyPrice: PRICING_PLANS.monthly.periodDisplay,
 	};
 	switch (banner.state) {
 		case "trial-status":
@@ -72,6 +73,7 @@ export function toReadlistSubscriptionDisplayModel(
 				tiles: [],
 				trialDaysLeft: banner.daysLeft,
 				trialDaysLeftWord: banner.daysLeftWord,
+				trialStatusLine: tPlural("readlistSubscription.trialStatus", { count: banner.daysLeft }),
 			};
 		case "trial-countdown":
 			return {

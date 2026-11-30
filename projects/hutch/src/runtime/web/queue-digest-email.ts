@@ -5,7 +5,6 @@ import { type QueueDigestKind, emailTrackedUrl } from "@packages/web-analytics";
 import { formatLocalInstant, render } from "@packages/web-shell";
 import type { QueueDigestEmailItem } from "../domain/engagement/digest-email.types";
 import { QUEUE_DIGEST_MIN_SAVE_AGE_DAYS } from "../domain/email/queue-digest-cadence";
-import { payCutoff } from "../domain/stripe/stripe-trial-config";
 import { EMAIL_COLORS } from "./email-colors";
 import { EMAIL_POSTAL_ADDRESS, EMAIL_REPLY_INVITATION } from "./email-copy";
 import { KINDLE_GUIDE_PATH } from "./shared/epub/epub-download-guide";
@@ -13,7 +12,12 @@ import { ACCOUNT_PLANS_URL } from "./pages/account/account.url";
 import { buildOwnerReaderPath } from "./pages/readlist/owner-reader-link";
 import { READLIST_PATH } from "./pages/readlist/readlist.url";
 import Handlebars from "handlebars";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchEmails } from "@packages/translations/hutch-emails";
 import { renderEmailCard } from "./email-card";
+import { RENEWAL_PRICES } from "./price-statement";
+
+const { t: tEmails } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const TEMPLATE = readFileSync(
 	join(__dirname, "queue-digest-email.template.html"),
@@ -175,10 +179,7 @@ function readlistButtonsFor(input: { params: QueueDigestEmailParams; readlistUrl
 
 function payParagraphs(trialEndsAt: string): string[] {
 	const trialEnd = formatLocalInstant({ iso: trialEndsAt, style: "date", timeZone: "UTC" });
-	const cutoff = formatLocalInstant({ iso: payCutoff(trialEndsAt), style: "datetime", timeZone: "UTC" });
-	return [
-		`Choose a plan before ${cutoff} and nothing is charged until ${trialEnd}. After that, choosing a plan starts it the same day.`,
-	];
+	return [`${tEmails("trialNudgeEmail.choice", { trialEnd, prices: RENEWAL_PRICES })} ${tEmails("trialNudgeEmail.withoutCard")}`];
 }
 
 export function QueueDigestEmail(params: QueueDigestEmailParams): QueueDigestEmailComponent {

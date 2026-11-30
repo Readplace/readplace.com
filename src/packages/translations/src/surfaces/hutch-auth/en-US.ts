@@ -13,6 +13,14 @@ export const enUS = {
 			other: "Reset links from this network are paused. Try again in about {count} hours.",
 		},
 	},
+	checkoutReturn: {
+		notPaid: {
+			trial: "Payment wasn't completed, so nothing was charged. Your trial continues until {trialEnd}. You can choose a plan again from your account.",
+			noTrial: "Payment wasn't completed, so nothing was charged. You can choose a plan again from your account.",
+		},
+		paidNotApplied:
+			"Your payment went through, but your account didn't update. Don't pay again: your billing history has the receipt, and support@readplace.com will finish updating your plan.",
+	},
 	signup: {
 		allowanceSpent: {
 			one: "This network has reached today's limit of {count} new Readplace account. Sign in to an account you already have, or try again tomorrow.",

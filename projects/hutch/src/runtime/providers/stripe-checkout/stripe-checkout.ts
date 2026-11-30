@@ -33,7 +33,6 @@ export function initStripeCheckout(deps: {
 		priceId,
 		successUrl,
 		cancelUrl,
-		trialEndsAt,
 		coupon,
 	}) => {
 		const body = new URLSearchParams({
@@ -50,12 +49,6 @@ export function initStripeCheckout(deps: {
 			body.set("allow_promotion_codes", "true");
 		} else {
 			body.set("discounts[0][coupon]", coupon);
-		}
-		if (trialEndsAt) {
-			body.set(
-				"subscription_data[trial_end]",
-				String(Math.floor(Date.parse(trialEndsAt) / 1000)),
-			);
 		}
 
 		const response = await deps.fetch(`${STRIPE_API}/checkout/sessions`, {

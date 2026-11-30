@@ -47,6 +47,17 @@ describe("GET /terms", () => {
 		expect(response.text).toContain("You must be at least 13 years old to use Readplace.");
 	});
 
+	it("states that an early upgrade is charged at purchase and ends the trial only once the payment succeeds", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/terms");
+
+		expect(response.text).toContain(
+			"If you upgrade during your free trial, the plan you choose is charged in full when you complete the purchase, and your trial ends once that payment succeeds.",
+		);
+		expect(response.text).toContain("If the payment is not completed, nothing is charged and your trial continues until its original end date.");
+		expect(response.text).toContain("Cancelling again before that date does not bring it forward");
+	});
+
 	it("moves a lapsed account to the free plan within daily limits it does not number, and with its paid-only features", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/terms");

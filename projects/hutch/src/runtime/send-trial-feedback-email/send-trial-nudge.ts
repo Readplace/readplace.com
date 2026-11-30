@@ -12,7 +12,6 @@ import type {
 	ReleaseTrialNudge,
 } from "@packages/provider-contracts/subscription-providers";
 import type { TrialNudgeKind } from "@packages/provider-contracts/trial-scheduler";
-import { trialEndToPreserve } from "../domain/stripe/stripe-trial-config";
 import { trialDayOf } from "../domain/trial/trial-day";
 import type { EmitLifecycleEmailSent } from "../observability/lifecycle-email-events";
 import type { TrialNudgeEmail } from "../web/auth/trial-nudge-email";
@@ -58,7 +57,6 @@ export async function sendTrialNudge(
 	if (row?.status !== "trialing") return skip("not-trialing");
 	assert(row.trialEndsAt, "a trialing row must carry trialEndsAt");
 	if (Date.parse(row.trialEndsAt) <= now.getTime()) return skip("not-trialing");
-	if (trialEndToPreserve({ row, now }) === undefined) return skip("trial-end-not-preserved");
 
 	const contact = await deps.findUserContactByUserId(userId);
 	if (!contact?.emailVerified) return skip("unverified");

@@ -8,6 +8,7 @@ import {
 	type PricingPlan,
 	STATED_PRICING_PANELS,
 	UPGRADE_CTA_LABEL,
+	dueTodayLine,
 	offerPrice,
 	statedPrice,
 	statedPricingPlans,
@@ -115,9 +116,9 @@ describe("statedPricingPlans", () => {
 			totalDisplay: "$49",
 			periodDisplay: "$49 for the first year, then $60 a year",
 			billedNote: "$49 for the first year, then $60 billed once a year",
-			billedLine: "Billed $49 for the first year, then $60 once a year",
 			summaryName: "Yearly plan",
 			cadenceDisplay: "$49 for the first year, then $60/year",
+			dueTodayLine: "$49 today for your first year. Renews at $60 a year until you cancel.",
 		});
 		expect(monthly).toEqual(PRICING_PLANS.monthly);
 	});
@@ -130,7 +131,7 @@ describe("statedPricingPlans", () => {
 
 		expect(yearly.periodDisplay).toBe("$49 a year");
 		expect(yearly.billedNote).toBe("$49 billed once a year");
-		expect(yearly.billedLine).toBe("Billed $49 once a year");
+		expect(yearly.dueTodayLine).toBe("$49 today. Renews at $49 a year until you cancel.");
 		expect(yearly.cadenceDisplay).toBe("$49/year");
 	});
 });
@@ -154,13 +155,16 @@ describe("PRICING_PLANS", () => {
 		expect(PRICING_PLANS.triennial.billedNote).toBe("$108 billed once every 3 years");
 	});
 
-	it("states the charge before its cadence on a plan row", () => {
-		expect(PRICING_PLANS.monthly.billedLine).toBe("Billed $10 every month");
-		expect(PRICING_PLANS.yearly.billedLine).toBe("Billed $60 once a year");
-		expect(PRICING_PLANS.triennial.billedLine).toBe("Billed $108 every 3 years");
-		expect(PRICING_PLANS.monthly.billedLine).toContain(PRICING_PLANS.monthly.totalDisplay);
-		expect(PRICING_PLANS.yearly.billedLine).toContain(PRICING_PLANS.yearly.totalDisplay);
-		expect(PRICING_PLANS.triennial.billedLine).toContain(PRICING_PLANS.triennial.totalDisplay);
+	it("states the amount due today and the renewal cadence on a plan row", () => {
+		expect(PRICING_PLANS.monthly.dueTodayLine).toBe("$10 today. Renews at $10 a month until you cancel.");
+		expect(PRICING_PLANS.yearly.dueTodayLine).toBe("$60 today. Renews at $60 a year until you cancel.");
+		expect(PRICING_PLANS.triennial.dueTodayLine).toBe("$108 today. Renews at $108 every 3 years until you cancel.");
+	});
+
+	it("states the discounted first year and its renewal for the first-year offer", () => {
+		expect(dueTodayLine({ plan: "yearly", price: offerPrice(PLAN_OFFERS.firstYear49) })).toBe(
+			"$49 today for your first year. Renews at $60 a year until you cancel.",
+		);
 	});
 
 	it("names each plan for the account page's plan summary", () => {
@@ -246,10 +250,10 @@ describe("PRICING_PANELS", () => {
 			PRICING_PLANS.yearly.billedNote,
 			PRICING_PLANS.triennial.billedNote,
 		]);
-		expect(PRICING_PANELS.map((panel) => panel.billedLine)).toEqual([
-			PRICING_PLANS.monthly.billedLine,
-			PRICING_PLANS.yearly.billedLine,
-			PRICING_PLANS.triennial.billedLine,
+		expect(PRICING_PANELS.map((panel) => panel.dueTodayLine)).toEqual([
+			PRICING_PLANS.monthly.dueTodayLine,
+			PRICING_PLANS.yearly.dueTodayLine,
+			PRICING_PLANS.triennial.dueTodayLine,
 		]);
 		expect(PRICING_PANELS.map((panel) => panel.name)).toEqual([
 			"Monthly",
