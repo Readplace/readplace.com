@@ -3272,6 +3272,83 @@ for (const [device, viewport] of [["desktop", DESKTOP_TALL], ["phone", PHONE_TAL
 	});
 }
 
+const SENDER_FIELD = `${MANAGE_BODY} .readlist-manage__field--sender`;
+const SOURCE_FIELD = `${MANAGE_BODY} .readlist-manage__field >> nth=0`;
+const SENDERS = ["weekly@newsletter.example.org", "digest@longform.example.com"];
+
+async function senderPanelSettled(page: Page): Promise<void> {
+	await waitForBrandFonts(page, ["Inter"]);
+	await neutralise(page);
+	await expect(page.locator(`${MANAGE_PANEL}[open] ${MANAGE_MENU_TOGGLE("sender")}`)).toBeVisible();
+}
+
+function senderFieldPlacement(placement: "beside" | "below"): (page: Page) => Promise<void> {
+	return async (page) => {
+		assert.equal(await page.evaluate(pageOverflowsSideways), false, "the Newsletter sender field must never scroll the page sideways");
+		const source = await measuredBox(page, SOURCE_FIELD);
+		const sender = await measuredBox(page, SENDER_FIELD);
+		const body = await measuredBox(page, MANAGE_BODY);
+		if (placement === "beside") {
+			assert.equal(Math.round(sender.y), Math.round(source.y), "the sender field sits on the Source row when both fit");
+			assert.ok(sender.x >= source.x + source.width, "the sender field sits right of Source");
+		} else {
+			assert.ok(sender.y >= source.y + source.height, "the sender field wraps below Source when space is tight");
+			assert.equal(Math.round(sender.x), Math.round(body.x + 20), "the wrapped sender field keeps the body's 20px inset");
+		}
+	};
+}
+
+async function senderMenuInsideViewport(page: Page): Promise<void> {
+	assert.equal(await page.evaluate(pageOverflowsSideways), false, "an open sender menu must never scroll the page sideways");
+	const viewport = page.viewportSize();
+	assert(viewport, "the sender menu check needs a fixed viewport");
+	for (const item of await page.locator(MANAGE_MENU_ITEMS("sender")).all()) {
+		const box = await item.boundingBox();
+		assert(box, "every sender option must be laid out");
+		assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, "a sender option runs past the viewport");
+	}
+}
+
+for (const [device, viewport, placement] of [["desktop", DESKTOP_TALL, "beside"], ["phone", PHONE_TALL, "below"]] as const) {
+	test.describe(`Readlist Manage articles Newsletter sender (${device})`, () => {
+		test.use({ timezoneId: "UTC", viewport });
+
+		for (const theme of THEMES) {
+			test(`places the sender picker ${placement} Source and opens its menu (${theme})`, async ({ page }, testInfo) => {
+				await page.emulateMedia({ colorScheme: theme });
+				const email = `readlist-manage-sender-${device}-${theme}-${testInfo.workerIndex}-${Date.now()}@example.com`;
+				const userId = await createVerifiedUser(page, email);
+				const seeded = await page.request.post(`${BASE_URL}/e2e/seed-received-senders`, { data: { userId, senders: SENDERS } });
+				assert.equal(seeded.status(), 201, "the seed endpoint must store the received senders");
+				await loginAs(page, email);
+				await gotoReadlistQueue(page, "?source=sender");
+				await expect(page.locator(`${MANAGE_PANEL}[open]`)).toHaveCount(1);
+				await expect(page.locator("#readlist-manage-sender-value")).toHaveText("Choose a sender");
+				await page.mouse.move(0, 0);
+
+				const checkpoint: VisualCheckpoint = {
+					name: `readlist-manage-articles-sender-${device}-${theme}`,
+					settled: senderPanelSettled,
+					geometry: senderFieldPlacement(placement),
+					target: MAIN,
+					capture: "element",
+					pinnedText: [],
+				};
+				await captureCheckpoint(page, checkpoint);
+
+				await page.locator(MANAGE_MENU_TOGGLE("sender")).click();
+				await expect(page.locator(MANAGE_MENU_ITEMS("sender"))).toHaveCount(SENDERS.length);
+				await page.mouse.move(0, 0);
+				await captureCheckpoint(page, {
+					...checkpoint,
+					name: `readlist-manage-articles-sender-menu-${device}-${theme}`,
+					geometry: senderMenuInsideViewport,
+				});
+			});
+		}
+	});
+}
+
 async function menuStaysReadable(page: Page, menu: string): Promise<void> {
 	const toggle = page.locator(MANAGE_MENU_TOGGLE(menu));
 	await toggle.focus();
