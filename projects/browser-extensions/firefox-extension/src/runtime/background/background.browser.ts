@@ -34,6 +34,7 @@ import {
 	captureActiveTabBytes,
 	type ReaderRescueAnswer,
 	type ReaderRescueEnded,
+	type ResponseStart,
 	type RescueAttemptStore,
 	type Timers,
 	type UploadJobStore,
@@ -290,7 +291,7 @@ async function initCore() {
 		jobs: uploadJobStore,
 		payloads: initIndexedDbPayloadStore({ databaseName: UPLOAD_PAYLOAD_DB }),
 		scheduler: wakeScheduler,
-		capture: (target) => captureTabContent(target),
+		capture: (target) => captureTabContent(target, "within-fetch-timeout"),
 		uploadContent: readingList.uploadContent,
 		logger,
 	});
@@ -310,7 +311,8 @@ async function initCore() {
 		record: bulkSaveRunRecord,
 		queue: bulkSaveQueue,
 		whenLoggedIn: auth.whenLoggedIn,
-		capture: (tab) => captureTabContent(tab).catch(() => undefined),
+		capture: (tab) => captureTabContent(tab, "within-10s").catch(() => undefined),
+		timers,
 		notify: showBulkSaveNotification,
 		keepAlive: (work) => work,
 		logger,
@@ -412,10 +414,13 @@ async function captureTabHtml(
 
 /** Best-effort content capture for one tab: the live DOM via the content script,
  * else a byte fetch in the user's session, else undefined (a URL-only save). */
-async function captureTabContent(tab: { url: string; tabId?: number }): Promise<{ bytes: ArrayBuffer; mediaType: string } | undefined> {
+async function captureTabContent(
+	tab: { url: string; tabId?: number },
+	responseStart: ResponseStart,
+): Promise<{ bytes: ArrayBuffer; mediaType: string } | undefined> {
 	const rawHtml = await captureTabHtml(tab.tabId, tab.url);
 	if (rawHtml) return { bytes: new TextEncoder().encode(rawHtml).buffer, mediaType: "text/html" };
-	return captureActiveTabBytes({ tabUrl: tab.url, fetchFn: fetch, logger });
+	return captureActiveTabBytes({ tabUrl: tab.url, fetchFn: fetch, responseStart, timers, logger });
 }
 
 function hasStringType(value: unknown): value is { type: string } {

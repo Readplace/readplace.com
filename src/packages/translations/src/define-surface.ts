@@ -1,4 +1,3 @@
-import assert from "node:assert";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type SupportedLocale } from "./locale";
 import type {
 	LeafPath,
@@ -12,6 +11,10 @@ import type {
 } from "./message.types";
 
 type MessageNode = string | { readonly [key: string]: MessageNode };
+
+function assert(value: unknown, message: string): asserts value {
+	if (!value) throw new Error(message);
+}
 
 export type Surface<M extends MessageTree> = {
 	readonly purpose: string;

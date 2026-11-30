@@ -4,7 +4,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { isPubliclyWithheld, offersEpubDownload, viewerFor } from "@packages/domain/article";
 import { ANALYTICS_EVENTS, isCountableBrowserRequest, STREAMS } from "@packages/web-analytics";
-import { MAX_POLLS, parsePollParam, sendComponent, withInternalTracking } from "@packages/web-shell";
+import { MAX_POLLS, NotFoundPage, parsePollParam, sendComponent, withInternalTracking } from "@packages/web-shell";
 import { Base } from "../../../base.component";
 import { generatedContentOf } from "../../../generated-content-of";
 import { initResolveStoredArticle } from "../../../shared/resolve-stored-article";
@@ -12,7 +12,6 @@ import { isPrefetchRequest } from "../../../shared/prefetch-request";
 import { markSaveTipSeen } from "../../../shared/save-tip/save-tip";
 import { epubImageBudgetFor, EPUB_DOWNLOAD_RAW_BYTE_LIMIT } from "../../../shared/epub/epub-image-budget";
 import { type BookChapter, type BuildBookEpub, deflatedBookTextBytes } from "../../../shared/epub/book-epub";
-import { NotFoundPage } from "../../not-found";
 import { retryWaitFor } from "../view-crawl-limit.component";
 import { viewPathFor } from "../view-path";
 import type { FirstVisitOutcome, StartFirstVisit, ViewDependencies } from "../view.page";
@@ -154,7 +153,7 @@ export function initBookRoutes(deps: BookDependencies) {
 	const resolveStoredArticle = initResolveStoredArticle(deps);
 
 	async function notFound(req: Request, res: Response): Promise<void> {
-		sendComponent(req, res, Base(NotFoundPage(), await deps.buildBannerState(req)));
+		sendComponent(req, res, Base(NotFoundPage({ trackSource: "not-found" }), await deps.buildBannerState(req)));
 	}
 
 	async function download(input: { req: Request; res: Response; links: readonly string[]; urls: readonly string[]; notLinks: readonly string[] }): Promise<void> {

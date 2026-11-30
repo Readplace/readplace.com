@@ -6,14 +6,18 @@
       <p class="lp-hero__lede">{{lede}}</p>
       <div class="lp-hero__actions">
         {{#each heroActions}}
-        <form class="{{formClass}}" method="GET" action="{{action}}">
+        <form class="{{formClass}}" method="GET" action="{{action}}"{{#if enhance}} hx-get="{{enhance.statusPath}}" hx-target="#lp-epub-status-{{enhance.form}}" hx-swap="outerHTML"{{/if}}>
           {{#each hiddenParams}}<input type="hidden" name="{{name}}" value="{{value}}">{{/each}}
+          {{#if enhance}}<input type="hidden" name="form" value="{{enhance.form}}">{{/if}}
           {{#if input}}
           <label class="sr-only" for="lp-field-{{key}}">{{input.label}}</label>
           <input class="form-input form-input--cta-ring lp-action__input" type="url" id="lp-field-{{key}}" name="{{input.name}}" placeholder="{{input.placeholder}}" required data-test-lp-input="{{key}}">
           {{/if}}
-          <button class="btn {{cssClass}}" type="submit" data-test-cta="{{key}}">{{label}}</button>
+          <button class="btn {{cssClass}}"{{#if enhance}} id="lp-epub-action-{{enhance.form}}"{{/if}} type="submit" data-test-cta="{{key}}">{{label}}</button>
         </form>
+        {{#if enhance}}
+        <div id="lp-epub-status-{{enhance.form}}" class="lp-epub-status" role="status" aria-live="polite" data-test-epub-status="idle"></div>
+        {{/if}}
         {{/each}}
       </div>
       <p class="lp-hero__reassurance">{{reassurance}}</p>
@@ -144,14 +148,18 @@
       <h2 class="lp-close__title">{{closeTitle}}</h2>
       <div class="lp-close__actions">
         {{#each closeActions}}
-        <form class="{{formClass}}" method="GET" action="{{action}}">
+        <form class="{{formClass}}" method="GET" action="{{action}}"{{#if enhance}} hx-get="{{enhance.statusPath}}" hx-target="#lp-epub-status-{{enhance.form}}" hx-swap="outerHTML"{{/if}}>
           {{#each hiddenParams}}<input type="hidden" name="{{name}}" value="{{value}}">{{/each}}
+          {{#if enhance}}<input type="hidden" name="form" value="{{enhance.form}}">{{/if}}
           {{#if input}}
           <label class="sr-only" for="lp-close-field-{{key}}">{{input.label}}</label>
           <input class="form-input form-input--cta-ring lp-action__input" type="url" id="lp-close-field-{{key}}" name="{{input.name}}" placeholder="{{input.placeholder}}" required data-test-lp-input="close-{{key}}">
           {{/if}}
-          <button class="btn {{cssClass}}" type="submit" data-test-cta="{{key}}">{{label}}</button>
+          <button class="btn {{cssClass}}"{{#if enhance}} id="lp-epub-action-{{enhance.form}}"{{/if}} type="submit" data-test-cta="{{key}}">{{label}}</button>
         </form>
+        {{#if enhance}}
+        <div id="lp-epub-status-{{enhance.form}}" class="lp-epub-status" role="status" aria-live="polite" data-test-epub-status="idle"></div>
+        {{/if}}
         {{/each}}
       </div>
       <p class="lp-close__note">{{{closeNote}}}</p>

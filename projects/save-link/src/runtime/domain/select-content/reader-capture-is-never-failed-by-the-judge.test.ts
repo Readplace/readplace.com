@@ -176,3 +176,32 @@ it("never excludes a tapped capture that lost sections beside this save's verifi
 	expect(createChatCompletion).toHaveBeenCalledTimes(1);
 	expect({ result, persisted }).toEqual({ result: { batchItemFailures: [] }, persisted: [{ transition: promoteTier, input: expect.objectContaining({ metadata: expect.objectContaining({ contentHash: capture.metadata.contentHash }) }) }] });
 });
+
+const EARLIER_CRAWL_COPY = candidate({ tier: "tier-1", httpStatus: 200, wordCount: 40, attemptId: EARLIER_ATTEMPT, html: "<p>Subscribe to keep reading.</p>", evaluationHtml: "<html><body><p>Subscribe to keep reading.</p></body></html>" });
+
+it.each([
+	{ crawlEnded: "failed fetching the link", failure: { kind: "origin-unreachable" as const } },
+	{ crawlEnded: "on the judge's none verdict on the link's attempt", failure: { kind: "parse-error" as const, detail: "no readable article candidate: Nothing readable" } },
+])("ends ready with a tapped capture staged under a later attempt than its link's crawl, once that crawl $crawlEnded", async ({ failure }) => {
+	const capture = candidate({ tier: "tier-0", wordCount: 120, html: "<article><p>The page the reader saved.</p></article>", evaluationHtml: "<html><body><article><p>The page the reader saved.</p></article></body></html>" });
+	const persisted: { transition: unknown; input: unknown }[] = [];
+	const handler = initSelectMostCompleteContentHandler({
+		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
+		listAvailableTierSources: async () => [EARLIER_CRAWL_COPY, capture],
+		selectMostCompleteContent: initSelectMostCompleteContent({ logger: noopLogger, deepseekCallFailedLog: noopLogger, createChatCompletion: reply({ kind: "none", reason: "Nothing readable", readability: [0, 1].map((index) => ({ candidate: labelForIndex(index), readable: false })) }) }).selectMostCompleteContent,
+		runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => new Date(NOW) }), logger: noopLogger, now: () => new Date(NOW) }),
+		writeCanonicalContent: async ({ source }) => ({ contentLocation: "s3://content/immutable.html", candidateId: source.metadata.id, tier: source.tier }),
+		recordCrawlVersion: async () => {},
+		readCanonicalContent: async () => undefined,
+		loadArticle: async () => ({ ...FIRST_SAVE, crawl: { kind: "failed", reason: failure }, summary: { kind: "skipped", reason: "crawl-failed" } }),
+		transitionAndPersist: async (transition, params) => { persisted.push({ transition, input: params.input }); },
+		resolveOriginalUrl: async () => URL, verifyWrapperSource: async ({ sourceUrl }) => ({ originalUrl: URL, sourceUrl }),
+		fetchRedditPostCard: async () => undefined,
+		fetchYouTubeVideoCard: async () => undefined, putTierSource: async (params) => params.metadata,
+		now: () => new Date(NOW), logger: noopLogger, deepseekCallFailedLog: noopLogger,
+	});
+
+	const result = await handler(event({ url: URL, saveAttemptId: ATTEMPT, userId: "reader", candidates: [{ id: capture.metadata.id, tier: capture.tier }] }), buildLambdaContext(), () => {});
+
+	expect({ result, persisted }).toEqual({ result: { batchItemFailures: [] }, persisted: [{ transition: promoteTier, input: expect.objectContaining({ metadata: expect.objectContaining({ contentHash: capture.metadata.contentHash }) }) }] });
+});

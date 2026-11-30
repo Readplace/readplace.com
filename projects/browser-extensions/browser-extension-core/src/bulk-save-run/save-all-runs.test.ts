@@ -59,6 +59,7 @@ function createContext(
 	const captured: string[] = [];
 	const heldCaptures: { url: string; resolve: (content: TabContent | undefined) => void }[] = [];
 	const errors: unknown[] = [];
+	const deadlines: { ms: number; fire: () => void }[] = [];
 	const logger = Logger.from({ ...noopLogger, error: (...args: unknown[]) => errors.push(args) });
 	const jobs = {
 		read: async (): Promise<unknown> => world.jobs,
@@ -123,6 +124,12 @@ function createContext(
 			if (!options.holdCaptures) return Promise.resolve(undefined);
 			return new Promise((resolve) => heldCaptures.push({ url: tab.url, resolve }));
 		},
+		timers: {
+			after: (ms) =>
+				new Promise((resolve) => {
+					deadlines.push({ ms, fire: () => resolve("timeout") });
+				}),
+		},
 		notify: (notification) => notifications.push(notification),
 		keepAlive: (work) => {
 			kept.push(work);
@@ -142,7 +149,10 @@ function createContext(
 		heldCaptures.splice(index, 1);
 		held.resolve(content);
 	}
-	return { runs, record, queue, auth, notifications, kept, chunks, captured, errors, jobs, payloads, idle, releaseCapture };
+	function expireCaptures(): void {
+		for (const deadline of deadlines.splice(0)) deadline.fire();
+	}
+	return { runs, record, queue, auth, notifications, kept, chunks, captured, errors, jobs, payloads, idle, releaseCapture, deadlines, expireCaptures };
 }
 
 let requestCount = 0;
@@ -170,6 +180,12 @@ function startedRun(reply: Awaited<ReturnType<ReturnType<typeof createContext>["
 function states(run: BulkSaveRun | undefined): string[] {
 	return (run?.links ?? []).map((link) => link.state);
 }
+
+function sent(chunks: BulkSavePage[][]): [string, string | undefined, boolean][][] {
+	return chunks.map((chunk) => chunk.map((page) => [page.url, page.content?.mediaType, page.keepPosition === true]));
+}
+
+const HTML: TabContent = { bytes: new ArrayBuffer(3), mediaType: "text/html" };
 
 const A = "https://example.com/a";
 const B = "https://example.com/b";
@@ -247,7 +263,10 @@ describe("initSaveAllRuns start", () => {
 		const run = startedRun(await context.runs.answer(request({ urls: [A, B], skipped: [{ tabId: 9, reason: "x" }] })));
 
 		expect(storedRuns(world)).toEqual([run]);
-		expect(states(run)).toEqual(["capturing", "capturing"]);
+		expect(run.links.map((link) => [link.state, link.capture])).toEqual([
+			["waiting", "pending"],
+			["waiting", "pending"],
+		]);
 		context.releaseCapture(A);
 		context.releaseCapture(B);
 		await context.idle();
@@ -256,19 +275,125 @@ describe("initSaveAllRuns start", () => {
 		expect([finished?.phase, finished?.notified, states(finished)]).toEqual(["finished", true, ["saved", "saved"]]);
 	});
 
-	it("sends the bytes each tab's capture produced", async () => {
+	it("sends every tab's link in tab order, link-only, before any capture lands", async () => {
 		const world = createWorld();
 		const context = createContext(world, { holdCaptures: true });
 
-		await context.runs.answer(request({ urls: [A, B] }));
-		context.releaseCapture(A, { bytes: new ArrayBuffer(3), mediaType: "text/html" });
-		context.releaseCapture(B);
+		await context.runs.answer(request({ urls: [A, B, C] }));
 		await context.idle();
 
-		expect(context.chunks[0]?.map((page) => [page.url, page.content?.mediaType])).toEqual([
-			[A, "text/html"],
-			[B, undefined],
+		expect(sent(context.chunks)).toEqual([
+			[
+				[A, undefined, false],
+				[B, undefined, false],
+				[C, undefined, false],
+			],
 		]);
+		expect(context.chunks[0]?.map((page) => page.title)).toEqual([A, B, C]);
+		expect(context.deadlines.map((deadline) => deadline.ms)).toEqual([10_000, 10_000, 10_000]);
+	});
+
+	it("sends a captured page with its media type and keepPosition while another tab still captures", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true });
+		await context.runs.answer(request({ urls: [A, B] }));
+		await context.idle();
+
+		context.releaseCapture(A, HTML);
+		await context.idle();
+
+		expect(sent(context.chunks)).toEqual([
+			[
+				[A, undefined, false],
+				[B, undefined, false],
+			],
+			[[A, "text/html", true]],
+		]);
+		expect(context.notifications).toEqual([]);
+		expect(storedRuns(world)[0]?.phase).toBe("running");
+	});
+
+	it("finishes with one notification once the last capture lands", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true });
+		await context.runs.answer(request({ urls: [A, B] }));
+		context.releaseCapture(A, HTML);
+		await context.idle();
+
+		context.releaseCapture(B, HTML);
+		await context.idle();
+
+		expect(sent(context.chunks).slice(1)).toEqual([[[A, "text/html", true]], [[B, "text/html", true]]]);
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 2 · Skipped 0" }]);
+		expect(storedRuns(world)[0]?.links.map((link) => [link.state, link.capture])).toEqual([
+			["saved", "settled"],
+			["saved", "settled"],
+		]);
+	});
+
+	it("sends the pages captured during a request together in the next one", async () => {
+		const world = createWorld();
+		const linkRound = deferred<void>();
+		let call = 0;
+		const context = createContext(world, {
+			holdCaptures: true,
+			respond: async (chunk) => {
+				call += 1;
+				if (call === 1) await linkRound.promise;
+				return allCreated(chunk);
+			},
+		});
+		await context.runs.answer(request({ urls: [A, B, C] }));
+		await context.idle();
+
+		context.releaseCapture(A, HTML);
+		context.releaseCapture(B, HTML);
+		await context.idle();
+		linkRound.resolve();
+		await context.idle();
+
+		expect(sent(context.chunks).slice(1)).toEqual([
+			[
+				[A, "text/html", true],
+				[B, "text/html", true],
+			],
+		]);
+		expect(context.notifications).toEqual([]);
+	});
+
+	it("sends no content request for a tab with nothing to capture", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true });
+		await context.runs.answer(request({ urls: [A] }));
+
+		context.releaseCapture(A);
+		await context.idle();
+
+		expect(context.chunks).toHaveLength(1);
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 1 · Skipped 0" }]);
+	});
+
+	it("still sends a page whose capture landed before the link round's jobs were admitted", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true });
+		const putAll = context.payloads.putAll;
+		const admission = deferred<void>();
+		let held = true;
+		context.payloads.putAll = async (items) => {
+			if (held) await admission.promise;
+			return putAll(items);
+		};
+		await context.runs.answer(request({ urls: [A] }));
+
+		context.releaseCapture(A, HTML);
+		await context.idle();
+		expect(storedRuns(world)[0]?.links.map((link) => [link.jobId, link.capture])).toEqual([[null, "ready"]]);
+		held = false;
+		admission.resolve();
+		await context.idle();
+
+		expect(sent(context.chunks)).toEqual([[[A, undefined, false]], [[A, "text/html", true]]]);
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 1 · Skipped 0" }]);
 	});
 
 	it("finishes a run with nothing saveable at once", async () => {
@@ -415,32 +540,169 @@ describe("initSaveAllRuns start", () => {
 	});
 });
 
-describe("initSaveAllRuns drive", () => {
-	it("leaves a tab the reader saved on their own during capture out of the request", async () => {
-		const world = createWorld();
-		const context = createContext(world, { holdCaptures: true });
-		await context.runs.answer(request({ urls: [A, B] }));
-
-		await context.runs.savedIndividually(A);
-		context.releaseCapture(A);
-		context.releaseCapture(B);
-		await context.idle();
-
-		expect(context.chunks.map((chunk) => chunk.map((page) => page.url))).toEqual([[B]]);
-		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 2 · Skipped 0" }]);
-	});
-
-	it("fails the run as signed out when the session is gone by the time it sends", async () => {
+describe("initSaveAllRuns capture deadline", () => {
+	it("settles a tab at its deadline with no content request, and the run finishes", async () => {
 		const world = createWorld();
 		const context = createContext(world, { holdCaptures: true });
 		await context.runs.answer(request({ urls: [A] }));
-
-		context.auth.loggedIn = false;
-		context.releaseCapture(A);
 		await context.idle();
 
-		expect(context.chunks).toEqual([]);
-		expect(context.notifications).toEqual([{ title: "Not signed in", message: "Sign in to Readplace to save your tabs." }]);
+		context.expireCaptures();
+		await context.idle();
+
+		expect(context.chunks).toHaveLength(1);
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 1 · Skipped 0" }]);
+	});
+
+	it("sends nothing and notifies nothing for a capture that lands after its deadline", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true });
+		await context.runs.answer(request({ urls: [A] }));
+		context.expireCaptures();
+		await context.idle();
+
+		context.releaseCapture(A, HTML);
+		await context.idle();
+
+		expect(context.chunks).toHaveLength(1);
+		expect(context.notifications).toHaveLength(1);
+	});
+
+	it("keeps the page of a capture that beat its deadline when the timer fires later", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true });
+		await context.runs.answer(request({ urls: [A, B] }));
+		context.releaseCapture(A, HTML);
+		await context.idle();
+
+		context.expireCaptures();
+		await context.idle();
+
+		expect(sent(context.chunks).slice(1)).toEqual([[[A, "text/html", true]]]);
+		expect(storedRuns(world)[0]?.links.map((link) => [link.state, link.capture])).toEqual([
+			["saved", "settled"],
+			["saved", "settled"],
+		]);
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 2 · Skipped 0" }]);
+	});
+});
+
+describe("initSaveAllRuns drive", () => {
+	it("sends a joined tab's link while the original tabs still capture", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true });
+		await context.runs.answer(request({ urls: [A] }));
+		await context.idle();
+
+		await context.runs.answer(request({ urls: [A, B] }));
+		await context.idle();
+
+		expect(sent(context.chunks)).toEqual([[[A, undefined, false]], [[B, undefined, false]]]);
+		expect(storedRuns(world)[0]?.phase).toBe("running");
+	});
+
+	it.each([
+		{ answered: "queued", result: { url: A, outcome: "created" as const, code: "queued" }, skippedUrls: [] },
+		{ answered: "skipped for the daily limit", result: { url: A, outcome: "skipped" as const }, skippedUrls: [{ url: A, code: "daily_save_limit" }] },
+	])("sends no content for a link answered $answered", async ({ result, skippedUrls }) => {
+		const world = createWorld();
+		const context = createContext(world, {
+			holdCaptures: true,
+			respond: () => ({ saved: 0, queued: 0, skipped: 0, failed: 0, tooBig: [], skippedUrls, results: [result] }),
+		});
+		await context.runs.answer(request({ urls: [A] }));
+		await context.idle();
+
+		context.releaseCapture(A, HTML);
+		await context.idle();
+
+		expect(context.chunks).toHaveLength(1);
+		expect(storedRuns(world)[0]?.phase).toBe("finished");
+	});
+
+	it("sends no content for a link the queue gave up on", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true, respond: () => ({ ...allCreated([]), results: [] }) });
+		await context.runs.answer(request({ urls: [A] }));
+		await context.idle();
+		const [job] = parseBulkSaveJobs(world.jobs);
+		assert(job, "the link waits to retry");
+		world.jobs = [{ ...job, attempts: 7 }];
+		world.time += 3_600_000;
+		await context.runs.resumeAll();
+
+		context.releaseCapture(A, HTML);
+		await context.idle();
+
+		expect(context.chunks).toHaveLength(2);
+		expect(sent(context.chunks)[1]).toEqual([[A, undefined, false]]);
+		expect(states(storedRuns(world)[0])).toEqual(["failed"]);
+	});
+
+	it("sends a retrying link's page in a flagged job that supersedes the link job, and settles the link from it", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true, respond: failingOnce() });
+		await context.runs.answer(request({ urls: [A] }));
+		await context.idle();
+		expect(states(storedRuns(world)[0])).toEqual(["retrying"]);
+
+		context.releaseCapture(A, HTML);
+		await context.idle();
+
+		expect(sent(context.chunks)).toEqual([[[A, undefined, false]], [[A, "text/html", true]]]);
+		expect(parseBulkSaveJobs(world.jobs)).toEqual([]);
+		expect(storedRuns(world)[0]?.links.map((link) => [link.state, link.capture])).toEqual([["saved", "settled"]]);
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 1 · Skipped 0" }]);
+	});
+
+	it("sends no page for a tab the reader saved on their own after the start", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true });
+		await context.runs.answer(request({ urls: [A, B] }));
+		await context.idle();
+
+		await context.runs.savedIndividually(A);
+		context.releaseCapture(A, HTML);
+		context.releaseCapture(B, HTML);
+		await context.idle();
+
+		expect(sent(context.chunks)).toEqual([
+			[
+				[A, undefined, false],
+				[B, undefined, false],
+			],
+			[[B, "text/html", true]],
+		]);
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 2 · Skipped 0" }]);
+	});
+
+	it("finishes the run when the tab the reader saved on their own was the last one capturing", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true });
+		await context.runs.answer(request({ urls: [A, B] }));
+		context.releaseCapture(B);
+		await context.idle();
+
+		await context.runs.savedIndividually(A);
+		await context.idle();
+
+		expect(context.chunks).toHaveLength(1);
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 2 · Skipped 0" }]);
+	});
+
+	it("ends the run when the session is gone by the time a page is sent, keeping the saved link", async () => {
+		const world = createWorld();
+		const context = createContext(world, { holdCaptures: true });
+		await context.runs.answer(request({ urls: [A] }));
+		await context.idle();
+
+		context.auth.loggedIn = false;
+		context.releaseCapture(A, HTML);
+		await context.idle();
+
+		expect(context.chunks).toHaveLength(1);
+		expect(storedRuns(world)[0]?.links.map((link) => [link.state, link.capture])).toEqual([["saved", "settled"]]);
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 1 · Skipped 0" }]);
 	});
 
 	it("fails the run as signed out when the server refuses the session", async () => {
@@ -577,23 +839,20 @@ describe("initSaveAllRuns follow and acknowledge", () => {
 });
 
 describe("initSaveAllRuns after a restart", () => {
-	async function orphanedRun(options: { respond?: Respond; urls: string[]; windowId?: number; world?: World }) {
-		const world = options.world ?? createWorld();
-		const dying = createContext(world, { respond: options.respond, holdCaptures: true });
-		const run = startedRun(await dying.runs.answer(request({ urls: options.urls, windowId: options.windowId })));
-		return { world, run, dying };
-	}
-
-	it("fails and announces a run whose captures died with the worker", async () => {
-		const { world, run } = await orphanedRun({ urls: [A] });
+	it("keeps the links of a run whose captures died with the worker saved, announcing it once", async () => {
+		const world = createWorld();
+		const dying = createContext(world, { holdCaptures: true });
+		const run = startedRun(await dying.runs.answer(request({ urls: [A] })));
+		await dying.idle();
 		const context = createContext(world);
 
 		await context.runs.resumeAll();
 
 		expect(storedRuns(world).map((held) => [held.id, held.epoch, held.phase, held.notified, states(held)])).toEqual([
-			[run.id, 1, "finished", true, ["failed"]],
+			[run.id, 1, "finished", true, ["saved"]],
 		]);
-		expect(context.notifications).toEqual([{ title: "Couldn't save tabs", message: "Something went wrong. Please try again." }]);
+		expect(storedRuns(world)[0]?.links[0]?.capture).toBe("settled");
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 1 · Skipped 0" }]);
 	});
 
 	it("announces a run whose retry is due only once the pass that sends it ends", async () => {
@@ -665,20 +924,21 @@ describe("initSaveAllRuns after a restart", () => {
 });
 
 describe("initSaveAllRuns forget", () => {
-	it("stops a drive whose captures settle after sign-out began, answering its follower once", async () => {
+	it("ends a run whose captures are pending at sign-out at once, so a later capture changes nothing", async () => {
 		const world = createWorld();
 		const context = createContext(world, { holdCaptures: true });
 		const run = startedRun(await context.runs.answer(request({ urls: [A] })));
+		await context.idle();
 		const following = context.runs.follow(run.id);
 
-		const forgetting = context.runs.forget();
-		context.releaseCapture(A);
-		await forgetting;
+		await context.runs.forget();
+		context.releaseCapture(A, HTML);
+		context.expireCaptures();
 		await context.idle();
 
-		expect(context.chunks).toEqual([]);
+		expect(sent(context.chunks)).toEqual([[[A, undefined, false]]]);
 		expect(await following).toEqual({ ok: true, run: expect.objectContaining({ phase: "finished" }) });
-		expect(context.notifications).toEqual([{ title: "Not signed in", message: "Sign in to Readplace to save your tabs." }]);
+		expect(context.notifications).toEqual([{ title: "Tabs saved", message: "Saved 1 · Skipped 0" }]);
 		expect(world.session).toEqual({});
 	});
 

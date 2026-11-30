@@ -71,6 +71,14 @@ module.exports = {
     },
     {
       type: 'node-test',
+      name: 'Running Save all tabs window-order E2E (local)',
+      files: ['dist/e2e/save-all-window-order-flow/run.e2e-local.main.js'],
+      timeout: 300000,
+      env: { HEADLESS: 'true', E2E_PORT: port },
+      e2e: true,
+    },
+    {
+      type: 'node-test',
       name: 'Running reader-link E2E (local)',
       files: ['dist/e2e/reader-link-flow/run.e2e-local.main.js'],
       timeout: 300000,

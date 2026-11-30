@@ -367,7 +367,7 @@ describe("initBuildArticleEpub", () => {
 		expect(strFromU8(files["OEBPS/content.opf"])).toContain("<dc:title>The Article</dc:title>");
 	});
 
-	it("closes the article with the colophon after the body copy", async () => {
+	it("closes the article with the tagline and a link back to the converter after the body copy", async () => {
 		const build = initBuildArticleEpub({
 			readArticleImage: readerFor({}),
 			logError: jest.fn(),

@@ -3,12 +3,18 @@ import { type BulkSaveRun, BulkSaveRunIdSchema, type RunLink } from "../bulk-sav
 import { WindowIdSchema } from "../domain/window-id";
 import { buildSaveAllView, routeToolbarOpen } from "./save-all-view";
 
-function link(url: string, state: Exclude<RunLink["state"], "skipped" | "failed">): RunLink {
-	return { url, state, jobId: state === "capturing" ? null : BulkSaveJobIdSchema.parse(`job-${url}`), tooBigMb: null };
+type LiveState = Exclude<RunLink["state"], "skipped" | "failed">;
+
+function link(url: string, state: LiveState, capture: RunLink["capture"] = "settled"): RunLink {
+	return { url, state, jobId: BulkSaveJobIdSchema.parse(`job-${url}`), tooBigMb: null, capture, contentJobId: null };
+}
+
+function capturing(url: string): RunLink {
+	return { url, state: "waiting", jobId: null, tooBigMb: null, capture: "pending", contentJobId: null };
 }
 
 function failed(url: string, unauthorized: boolean): RunLink {
-	return { url, state: "failed", unauthorized, jobId: null, tooBigMb: null };
+	return { url, state: "failed", unauthorized, jobId: null, tooBigMb: null, capture: "settled", contentJobId: null };
 }
 
 function runWith(links: RunLink[], overrides: Partial<BulkSaveRun> = {}): BulkSaveRun {
@@ -27,8 +33,11 @@ function runWith(links: RunLink[], overrides: Partial<BulkSaveRun> = {}): BulkSa
 	};
 }
 
-function many(count: number, state: Exclude<RunLink["state"], "skipped" | "failed">, prefix: string): RunLink[] {
-	return Array.from({ length: count }, (_v, index) => link(`https://example.com/${prefix}-${index}`, state));
+function many(count: number, state: LiveState | "capturing", prefix: string, capture: RunLink["capture"] = "settled"): RunLink[] {
+	return Array.from({ length: count }, (_v, index) => {
+		const url = `https://example.com/${prefix}-${index}`;
+		return state === "capturing" ? capturing(url) : link(url, state, capture);
+	});
 }
 
 describe("buildSaveAllView while saving", () => {
@@ -47,25 +56,33 @@ describe("buildSaveAllView while saving", () => {
 		expect(buildSaveAllView({ provisionalCount: 1, run: null }).title).toBe("Saving 1 tab…");
 	});
 
-	it("counts the captured tabs while any capture is pending, and reveals the hint and Continue", () => {
-		const view = buildSaveAllView({
-			provisionalCount: 28,
-			run: runWith([...many(12, "waiting", "w"), ...many(16, "capturing", "c")]),
-		});
+	it("counts every tab as capturing just after the start, and reveals the hint and Continue", () => {
+		const view = buildSaveAllView({ provisionalCount: 72, run: runWith(many(72, "capturing", "c")) });
 
-		expect(view).toMatchObject({ title: "Saving 28 tabs…", countLine: "Captured 12 of 28", revealPending: true });
+		expect(view).toMatchObject({ title: "Saving 72 tabs…", countLine: "Sent 0 of 72 · Capturing 72", revealPending: true });
 	});
 
-	it("counts the answered tabs between requests and names the request in flight", () => {
-		const between = runWith([...many(11, "saved", "s"), ...many(17, "waiting", "w")]);
-		const inFlight = runWith([...many(11, "saved", "s"), ...many(6, "sending", "x"), ...many(11, "waiting", "w")]);
+	it("counts the tabs sent beside the ones still capturing", () => {
+		const done = runWith([...many(69, "saved", "s"), ...many(3, "capturing", "c")]);
+		const mixed = runWith([
+			...many(40, "saved", "s"),
+			...many(20, "saved", "r", "ready"),
+			...many(9, "sending", "x"),
+			...many(3, "capturing", "c"),
+		]);
 
-		expect(buildSaveAllView({ provisionalCount: 28, run: between }).countLine).toBe("Sent 11 of 28");
-		expect(buildSaveAllView({ provisionalCount: 28, run: inFlight }).countLine).toBe("Sent 11 of 28 · Sending 6");
+		expect(buildSaveAllView({ provisionalCount: 72, run: done }).countLine).toBe("Sent 69 of 72 · Capturing 3");
+		expect(buildSaveAllView({ provisionalCount: 72, run: mixed }).countLine).toBe("Sent 40 of 72 · Capturing 3");
 	});
 
-	it("reads 'Sent 0 of M' with no suffix while a window's send waits behind another's pass", () => {
-		expect(buildSaveAllView({ provisionalCount: 6, run: runWith(many(6, "waiting", "w")) }).countLine).toBe("Sent 0 of 6");
+	it("names what is still sending once nothing is capturing", () => {
+		const run = runWith([...many(47, "saved", "s"), ...many(10, "waiting", "w"), ...many(15, "sending", "x")]);
+
+		expect(buildSaveAllView({ provisionalCount: 72, run }).countLine).toBe("Sent 47 of 72 · Sending 25");
+	});
+
+	it("reads 'Sent M of M' once every tab is answered", () => {
+		expect(buildSaveAllView({ provisionalCount: 72, run: runWith(many(72, "saved", "s")) }).countLine).toBe("Sent 72 of 72");
 	});
 
 	it("takes the count from a joined record over the popup's own", () => {

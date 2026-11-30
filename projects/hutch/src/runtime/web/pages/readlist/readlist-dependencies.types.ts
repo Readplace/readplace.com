@@ -154,6 +154,7 @@ export interface ReadlistDependencies {
 	findArticleUrlById: FindArticleUrlById;
 	saveArticle: SaveArticle;
 	saveArticleWithoutActivity: SaveArticle;
+	saveArticleKeepingPositionWithoutActivity: SaveArticle;
 	saveArticleKeepingPosition: SaveArticle;
 	changePersonalPick: ChangePersonalPick;
 	deleteArticle: DeleteArticle;

@@ -18,6 +18,7 @@ export const BulkSavePageSchema = z.object({
 	url: z.string(),
 	title: z.string().optional(),
 	mediaType: z.string().optional(),
+	keepPosition: z.boolean().optional(),
 });
 
 export const BulkSaveManifestSchema = z.array(BulkSavePageSchema).min(1);

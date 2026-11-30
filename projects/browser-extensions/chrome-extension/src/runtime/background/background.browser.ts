@@ -35,6 +35,7 @@ import {
 	captureActiveTabBytes,
 	type ReaderRescueAnswer,
 	type ReaderRescueEnded,
+	type ResponseStart,
 	type RescueAttemptStore,
 	type Timers,
 	type UploadJobStore,
@@ -280,7 +281,7 @@ async function initCore() {
 		jobs: uploadJobStore,
 		payloads: initIndexedDbPayloadStore({ databaseName: UPLOAD_PAYLOAD_DB }),
 		scheduler: wakeScheduler,
-		capture: (target) => captureTabContent(target),
+		capture: (target) => captureTabContent(target, "within-fetch-timeout"),
 		uploadContent: readingList.uploadContent,
 		logger,
 	});
@@ -300,7 +301,8 @@ async function initCore() {
 		record: bulkSaveRunRecord,
 		queue: bulkSaveQueue,
 		whenLoggedIn: auth.whenLoggedIn,
-		capture: (tab) => captureTabContent(tab).catch(() => undefined),
+		capture: (tab) => captureTabContent(tab, "within-10s").catch(() => undefined),
+		timers,
 		notify: showBulkSaveNotification,
 		keepAlive: withServiceWorkerKeepalive,
 		logger,
@@ -419,10 +421,13 @@ async function captureTabHtml(
  * else a byte fetch in the user's session, else undefined. `captureTabHtml`
  * refuses a tab that has navigated away from `url`, which is what keeps the
  * bytes attached to the article the save actually created. */
-async function captureTabContent(tab: { url: string; tabId?: number }): Promise<{ bytes: ArrayBuffer; mediaType: string } | undefined> {
+async function captureTabContent(
+	tab: { url: string; tabId?: number },
+	responseStart: ResponseStart,
+): Promise<{ bytes: ArrayBuffer; mediaType: string } | undefined> {
 	const rawHtml = await captureTabHtml(tab.tabId, tab.url);
 	if (rawHtml) return { bytes: new TextEncoder().encode(rawHtml).buffer, mediaType: "text/html" };
-	return captureActiveTabBytes({ tabUrl: tab.url, fetchFn: fetch, logger });
+	return captureActiveTabBytes({ tabUrl: tab.url, fetchFn: fetch, responseStart, timers, logger });
 }
 
 function hasStringType(value: unknown): value is { type: string } {

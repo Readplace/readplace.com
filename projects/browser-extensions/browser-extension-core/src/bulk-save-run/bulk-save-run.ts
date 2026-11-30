@@ -18,12 +18,14 @@ const RunLinkFields = {
 	url: z.string(),
 	jobId: BulkSaveJobIdSchema.nullable(),
 	tooBigMb: z.number().nullable(),
+	capture: z.enum(["pending", "ready", "settled"]).default("settled"),
+	contentJobId: BulkSaveJobIdSchema.nullable().default(null),
 };
 
 const RunLinkSchema = z.union([
 	z.object({
 		...RunLinkFields,
-		state: z.enum(["capturing", "waiting", "sending", "saved", "already-saved", "queued", "retrying"]),
+		state: z.enum(["waiting", "sending", "saved", "already-saved", "queued", "retrying"]),
 	}),
 	z.object({ ...RunLinkFields, state: z.literal("skipped"), code: z.string(), message: z.string().nullable() }),
 	z.object({ ...RunLinkFields, state: z.literal("failed"), unauthorized: z.boolean() }),
@@ -61,7 +63,7 @@ export function parseBulkSaveRuns(raw: unknown): BulkSaveRun[] {
 
 export type LinkEvent =
 	| QueueEvent
-	| { kind: "captured"; url: string }
+	| { kind: "captured"; url: string; content: boolean }
 	| { kind: "saved-individually"; url: string }
 	| { kind: "admitted"; url: string; jobId: BulkSaveJobId }
 	| { kind: "adopted"; supersededJobId: BulkSaveJobId; jobId: BulkSaveJobId }
@@ -73,8 +75,35 @@ function isIn(link: RunLink, states: readonly LinkState[]): boolean {
 	return states.includes(link.state);
 }
 
-function base(link: RunLink): Pick<RunLink, "url" | "jobId" | "tooBigMb"> {
-	return { url: link.url, jobId: link.jobId, tooBigMb: link.tooBigMb };
+function base(link: RunLink): Pick<RunLink, "url" | "jobId" | "tooBigMb" | "capture" | "contentJobId"> {
+	return { url: link.url, jobId: link.jobId, tooBigMb: link.tooBigMb, capture: link.capture, contentJobId: link.contentJobId };
+}
+
+function settleCapture(link: RunLink): RunLink {
+	return link.capture === "settled" ? link : { ...link, capture: "settled" };
+}
+
+const ENDS_CAPTURE: readonly LinkState[] = ["queued", "skipped", "failed"];
+
+function moveContent(link: RunLink, event: QueueEvent): RunLink {
+	if (link.contentJobId !== event.jobId) return link;
+	if (event.kind === "sending") return { ...link, tooBigMb: event.tooBigMb ?? link.tooBigMb };
+	const tooBigMb = event.kind === "settled" ? (event.tooBigMb ?? link.tooBigMb) : link.tooBigMb;
+	return { ...settleCapture(link), tooBigMb };
+}
+
+function moveByJob(link: RunLink, event: QueueEvent): RunLink {
+	if (link.jobId !== event.jobId) return link;
+	switch (event.kind) {
+		case "sending":
+			return QUEUE_MOVES.sending(link, event);
+		case "settled":
+			return QUEUE_MOVES.settled(link, event);
+		case "retrying":
+			return QUEUE_MOVES.retrying(link, event);
+		case "failed":
+			return QUEUE_MOVES.failed(link, event);
+	}
 }
 
 const UNANSWERED: readonly LinkState[] = ["waiting", "sending", "retrying"];
@@ -93,39 +122,40 @@ const QUEUE_MOVES: { [K in QueueEvent["kind"]]: (link: RunLink, event: Extract<Q
 		isIn(link, UNANSWERED) ? { ...base(link), state: "failed", unauthorized: event.unauthorized } : link,
 };
 
+function isUnsent(link: RunLink): boolean {
+	return link.state === "waiting" && link.jobId === null;
+}
+
 function moveLink(link: RunLink, event: LinkEvent): RunLink {
 	switch (event.kind) {
 		case "captured":
-			return link.url === event.url && link.state === "capturing" ? { ...base(link), state: "waiting" } : link;
+			return link.url === event.url && link.capture === "pending"
+				? { ...link, capture: event.content ? "ready" : "settled" }
+				: link;
 		case "saved-individually":
-			return link.url === event.url && isIn(link, ["capturing", "waiting", "sending", "retrying", "failed"])
-				? { ...base(link), state: "saved" }
-				: link;
+			if (link.url !== event.url) return link;
+			return settleCapture(isIn(link, ["waiting", "sending", "retrying", "failed"]) ? { ...base(link), state: "saved" } : link);
 		case "admitted":
-			return link.url === event.url && link.state === "waiting" && link.jobId === null
-				? { ...link, jobId: event.jobId }
-				: link;
+			if (link.url !== event.url) return link;
+			if (isUnsent(link)) return { ...link, jobId: event.jobId };
+			return link.capture === "ready" && link.contentJobId === null ? { ...link, contentJobId: event.jobId } : link;
 		case "adopted":
 			return link.state === "retrying" && link.jobId === event.supersededJobId ? { ...link, jobId: event.jobId } : link;
 		case "unauthorized":
-			return link.state === "capturing" || (link.state === "waiting" && link.jobId === null)
-				? { ...base(link), state: "failed", unauthorized: true }
-				: link;
-		case "sending":
-			return link.jobId === event.jobId ? QUEUE_MOVES.sending(link, event) : link;
-		case "settled":
-			return link.jobId === event.jobId ? QUEUE_MOVES.settled(link, event) : link;
-		case "retrying":
-			return link.jobId === event.jobId ? QUEUE_MOVES.retrying(link, event) : link;
-		case "failed":
-			return link.jobId === event.jobId ? QUEUE_MOVES.failed(link, event) : link;
+			return settleCapture(isUnsent(link) ? { ...base(link), state: "failed", unauthorized: true } : link);
+		default:
+			return moveContent(moveByJob(link, event), event);
 	}
+}
+
+function settleAnswered(link: RunLink): RunLink {
+	return isIn(link, ENDS_CAPTURE) ? settleCapture(link) : link;
 }
 
 export function applyLinkEvents(run: BulkSaveRun, events: readonly LinkEvent[]): BulkSaveRun {
 	let changed = false;
 	const links = run.links.map((link) => {
-		const moved = events.reduce(moveLink, link);
+		const moved = events.reduce((held, event) => settleAnswered(moveLink(held, event)), link);
 		if (moved !== link) changed = true;
 		return moved;
 	});
@@ -152,7 +182,7 @@ function dedupeSkips(existing: readonly ClientSkip[], incoming: readonly ClientS
 }
 
 function capturingLink(url: string): RunLink {
-	return { url, jobId: null, tooBigMb: null, state: "capturing" };
+	return { url, jobId: null, tooBigMb: null, capture: "pending", contentJobId: null, state: "waiting" };
 }
 
 export type SaveAllRequest = {
@@ -193,18 +223,35 @@ export function joinRun(run: BulkSaveRun, request: SaveAllRequest): { run: BulkS
 
 export type PendingJob = { url: string; jobId: BulkSaveJobId; dueNow: boolean };
 
-const IN_FLIGHT: readonly LinkState[] = ["capturing", "waiting", "sending"];
+const IN_FLIGHT: readonly LinkState[] = ["waiting", "sending"];
 
 export function settleOrphanedLinks(run: BulkSaveRun, pendingJobs: readonly PendingJob[]): BulkSaveRun {
 	const pending = new Set(pendingJobs.map((job) => job.jobId));
 	return {
 		...run,
 		links: run.links.map((link): RunLink => {
-			if (!isIn(link, IN_FLIGHT)) return link;
-			if (link.jobId !== null && pending.has(link.jobId)) return { ...base(link), state: "retrying" };
-			return { ...base(link), state: "failed", unauthorized: false };
+			const settled = settleCapture(link);
+			if (!isIn(settled, IN_FLIGHT)) return settled;
+			if (settled.jobId !== null && pending.has(settled.jobId)) return { ...base(settled), state: "retrying" };
+			return { ...base(settled), state: "failed", unauthorized: false };
 		}),
 	};
+}
+
+export type LinkToSend = { url: string; withContent: boolean };
+
+const TAKES_CONTENT: readonly LinkState[] = ["saved", "already-saved", "retrying"];
+
+export function linksToSend(run: BulkSaveRun): LinkToSend[] {
+	return run.links.flatMap((link): LinkToSend[] => {
+		if (isUnsent(link)) return [{ url: link.url, withContent: false }];
+		const takesContent = link.capture === "ready" && link.contentJobId === null && isIn(link, TAKES_CONTENT);
+		return takesContent ? [{ url: link.url, withContent: true }] : [];
+	});
+}
+
+export function isCapturing(run: BulkSaveRun): boolean {
+	return run.links.some((link) => link.capture === "pending");
 }
 
 export function reconcileRun(input: { run: BulkSaveRun; pendingJobs: readonly PendingJob[] }): BulkSaveRun {

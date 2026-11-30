@@ -7,6 +7,7 @@ import {
 	SIGNUP_NOTE,
 	bodyLink,
 } from "./landing-pages.copy";
+import { EPUB_STATUS_PATH } from "../view/epub-status/epub-status-path";
 import type { LandingPageActionInput, LandingPageContent } from "./landing-pages.types";
 
 const SEVERAL_LINKS: LandingPageActionInput = {
@@ -27,7 +28,7 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 	titleLead: "Turn any web page into an ",
 	titleHighlight: "EPUB",
 	titleTail: ".",
-	lede: "Paste a link and Readplace opens the article in a clean reader, with a Download EPUB button above it. The file carries the text, the images and an AI TL;DR ahead of the article. No account, no extension.",
+	lede: "Paste a link and press Convert to EPUB. Readplace reads the page, and the same button turns into Download EPUB, right here. The file carries the text, the images and an AI TL;DR ahead of the article. No account, no extension.",
 	ogImageAlt: "Readplace, turning a web article into an EPUB file for an e-reader.",
 	primaryAction: {
 		key: "try-epub",
@@ -38,9 +39,10 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 			label: "Link to an article or PDF",
 			placeholder: "https://example.com/article",
 		},
+		enhance: { statusPath: EPUB_STATUS_PATH },
 	},
 	secondaryActions: [],
-	reassurance: "Paste an article link. Download EPUB sits at the top of the next page once the text is ready.",
+	reassurance: "Keep this page open while Readplace reads the article. The download appears where you pressed the button.",
 	formSection: {
 		heading: "Several links into one EPUB",
 		body: "Paste up to 10 links, one per line, and download one book with a contents page and a chapter for each article. Every chapter starts with the article's title, site and address. No account needed.",
@@ -55,12 +57,12 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 	stepsLede: "Three steps, and none of them needs an account.",
 	steps: [
 		{
-			heading: "Paste the link",
+			heading: "Paste the link and press Convert to EPUB",
 			body: "Readplace fetches the page and pulls out the article, leaving the menus, ads and pop-ups behind.",
 		},
 		{
 			heading: "Press Download EPUB",
-			body: "It sits at the top of the article once the reader text is ready. The file is built from the current copy at that moment, so a page Readplace re-reads later downloads corrected.",
+			body: "The button you pressed becomes Download EPUB when the text is ready. The file is built from the current copy at that moment, so a page Readplace re-reads later downloads corrected.",
 		},
 		{
 			heading: "Move it to the device",
@@ -71,7 +73,7 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 		title: "The text the file is built from",
 		screenshot: {
 			...READER_SHOT,
-			caption: "The reader a pasted link opens into. The EPUB is built from this same text.",
+			caption: "The reader view of the same text. The EPUB is built from it.",
 		},
 		founderLine: founderLine("article-to-epub"),
 	},
@@ -96,7 +98,7 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 		{
 			question: "Do I need an account?",
 			answer:
-				"Not to download. The Download EPUB button is on the public reader page, so any link you paste downloads without signing up. Uploading a book of your own does need one.",
+				"Not to download. Download EPUB appears on this page, so any link you paste downloads without signing up. Uploading a book of your own does need one.",
 		},
 		{
 			question: "Does it work with a Kindle?",
@@ -116,7 +118,7 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 		{
 			question: "Can I turn a PDF into an EPUB?",
 			answer:
-				"Yes, if the PDF has a link. Readplace reads it into text first, and the button builds the EPUB from that text.",
+				"Yes, if the PDF has a link. Readplace reads it into text first, and the EPUB is built from that text.",
 		},
 		{
 			question: "What happens if I stop paying?",
@@ -134,5 +136,5 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 	},
 	closeTitle: "Try it on an article you meant to read",
 	closeSecondaryAction: CREATE_FREE_ACCOUNT,
-	closeNote: "Paste a link, then press Download EPUB above the article. No account required.",
+	closeNote: "Paste a link, press Convert to EPUB, then Download EPUB. No account required.",
 };

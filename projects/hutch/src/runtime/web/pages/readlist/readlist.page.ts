@@ -201,6 +201,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 			{
 				saveArticleKeepingPosition: deps.saveArticleKeepingPosition,
 				saveArticleWithoutActivity: deps.saveArticleWithoutActivity,
+				saveArticleKeepingPositionWithoutActivity: deps.saveArticleKeepingPositionWithoutActivity,
 				recordNativeAppSavedArticle: deps.recordNativeAppSavedArticle,
 				secureCookies: deps.secureCookies,
 				recordAnalyticsEvent: deps.recordAnalyticsEvent,
