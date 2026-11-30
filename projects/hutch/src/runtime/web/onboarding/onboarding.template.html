@@ -67,11 +67,13 @@
             <div class="setup-guide__actions">
               {{#each actions}}
               {{#if createNameLabel}}
-              <details>
-                <summary>{{label}}</summary>
-                <form method="{{method}}" action="{{action}}" hx-boost="false">
-                  <label for="onboarding-create-readlist-name">{{createNameLabel}}</label>
-                  <input class="form-input" id="onboarding-create-readlist-name" name="label" required>
+              <details class="setup-guide__create">
+                <summary class="setup-guide__create-summary">{{label}}<span class="setup-guide__chevron">{{icon "chevron-down"}}</span></summary>
+                <form class="setup-guide__create-form" method="{{method}}" action="{{action}}" hx-boost="false">
+                  <div class="form-field">
+                    <label class="form-field__label" for="onboarding-create-readlist-name">{{createNameLabel}}</label>
+                    <input class="form-input" id="onboarding-create-readlist-name" name="label" required>
+                  </div>
                   <button type="submit" class="{{buttonClass}}" data-test-onboarding-action="{{key}}">{{label}}</button>
                 </form>
               </details>

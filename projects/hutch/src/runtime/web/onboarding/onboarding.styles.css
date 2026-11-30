@@ -316,6 +316,50 @@
   width: 100%;
 }
 
+.setup-guide__actions:has(> .setup-guide__create) {
+  align-self: stretch;
+}
+
+.setup-guide__create-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.21;
+  color: var(--foreground);
+}
+
+.setup-guide__create-summary::-webkit-details-marker {
+  display: none;
+}
+
+.setup-guide__create-summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.setup-guide__create[open] > .setup-guide__create-summary .setup-guide__chevron {
+  transform: rotate(180deg);
+}
+
+.setup-guide__create-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--form-gap);
+  margin-top: 8px;
+}
+
+.setup-guide__create-form > .form-field {
+  align-self: stretch;
+}
+
 .setup-guide__no-client .setup-guide__actions {
   text-align: center;
 }
