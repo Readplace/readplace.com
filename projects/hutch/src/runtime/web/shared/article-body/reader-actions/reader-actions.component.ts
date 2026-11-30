@@ -194,7 +194,7 @@ function renderReaderDownloads(params: {
 		...view,
 		menu: params.placement === "menu",
 		oob: params.oob,
-		sendHtml: send === undefined ? "" : renderSendEpubForms({ actions: send, placement: params.placement }),
+		sendHtml: send === undefined || params.placement !== "menu" ? "" : renderSendEpubForms({ actions: send, placement: "menu" }),
 	});
 }
 

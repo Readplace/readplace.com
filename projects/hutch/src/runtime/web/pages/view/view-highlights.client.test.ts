@@ -37,7 +37,6 @@ const viewInput: ViewPageInput = {
 	offersLocalHighlights: true,
 	signedIn: false,
 	epubDownloadEmphasis: "icon",
-	epubSend: undefined,
 	sendNoticeHtml: "",
 };
 

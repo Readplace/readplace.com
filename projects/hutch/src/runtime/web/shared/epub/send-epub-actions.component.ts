@@ -21,9 +21,9 @@ const NOTICE_LINK_TEMPLATE = readFileSync(join(__dirname, "send-epub-notice-link
 
 const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
-type SendEpubPlacement = "toolbar" | "menu" | "end-cta";
+type SendEpubPlacement = "menu" | "end-cta";
 
-type SendEpubSource = "view-article" | "view-end-cta" | "reader";
+type SendEpubSource = "view-end-cta" | "reader";
 
 export interface SendEpubActions {
 	articleUrl: string;
@@ -78,7 +78,6 @@ export function renderSendEpubForms(input: { actions: SendEpubActions; placement
 	return render(FORMS_TEMPLATE, {
 		placement: input.placement,
 		menu: input.placement === "menu",
-		toolbar: input.placement === "toolbar",
 		articleUrl: input.actions.articleUrl,
 		returnPath: input.actions.returnPath,
 		forms: DESTINATIONS.map((entry) => {

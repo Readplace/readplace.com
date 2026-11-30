@@ -8,8 +8,6 @@
   {{/if}}
   {{#if ../menu}}
   <button type="submit" class="menu__item article-body__menu-link" aria-label="{{ariaLabel}}" data-test-send-epub="{{destination}}">{{icon iconName}}<span>{{label}}</span></button>
-  {{else if ../toolbar}}
-  <button type="submit" class="btn btn--neutral btn--icon" aria-label="{{ariaLabel}}"{{#if autofocus}} autofocus{{/if}} data-test-send-epub="{{destination}}">{{icon iconName}}<span class="sr-only">{{label}}</span></button>
   {{else}}
   <button type="submit" class="btn btn--secondary" aria-label="{{ariaLabel}}"{{#if autofocus}} autofocus{{/if}} data-test-send-epub="{{destination}}">{{label}}</button>
   {{/if}}

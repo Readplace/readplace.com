@@ -24,6 +24,7 @@ const TITLE = ".account__title";
 const SECTION = "[data-test-account-section]";
 const CARDS = `${MAIN} .account-section__card`;
 const DATA_CARD = "[data-test-account-export]";
+const KINDLE_ROW = '[data-test-settings-row^="kindle-"]';
 const THEME_ROW = "[data-test-account-appearance] .account-row";
 const THEME_OPTION = "[data-test-appearance-option]";
 const APPEARANCE_SECTION = '[data-test-account-section="appearance"]';
@@ -149,7 +150,7 @@ async function boxesOf(page: Page, selector: string): Promise<MeasuredBox[]> {
 	);
 }
 
-async function sectionRhythm(page: Page): Promise<void> {
+async function sectionRhythm(page: Page, input: { sections: number }): Promise<void> {
 	const sections = await page.locator(SECTION).evaluateAll((elements) =>
 		elements.map((section) => {
 			const heading = section.querySelector(":scope > .account-section__heading");
@@ -164,7 +165,7 @@ async function sectionRhythm(page: Page): Promise<void> {
 			};
 		}),
 	);
-	assert.equal(sections.length, 7, "the account page renders seven sections");
+	assert.equal(sections.length, input.sections, `the account page renders ${input.sections} sections`);
 	for (const [index, section] of sections.entries()) {
 		assertNear({ actual: section.cardTop - section.headingBottom, expected: 12 }, `section ${index}'s heading sits 12px above its card`);
 		const next = sections[index + 1];
@@ -173,7 +174,7 @@ async function sectionRhythm(page: Page): Promise<void> {
 }
 
 async function rowAnatomy(page: Page, input: { cardRight: number; rows: number }): Promise<void> {
-	const rows = await page.locator(`${MAIN} .account-row`).evaluateAll((elements) =>
+	const rows = await page.locator(`${MAIN} .account-row:not(${KINDLE_ROW})`).evaluateAll((elements) =>
 		elements.map((row) => {
 			const part = (selector: string) => {
 				const element = row.querySelector(selector);
@@ -202,12 +203,12 @@ async function designWidthGeometry(page: Page, input: { rows: number; dataCardHe
 	const [main, title] = await page.evaluate(measureBoxes, [MAIN, TITLE]);
 	assertNear({ actual: title.y - main.y, expected: 32 }, "at 1440 the title's line box starts 32px under the header");
 	const cards = await boxesOf(page, CARDS);
-	assert.equal(cards.length, 7, "the billing card and the six settings cards are measured");
+	assert.equal(cards.length, 8, "the billing card and the seven settings cards are measured");
 	for (const [index, card] of cards.entries()) {
 		assertNear({ actual: card.x, expected: 280 }, `card ${index} starts on the 880px column's left edge`);
 		assertNear({ actual: card.x + card.width, expected: 1160 }, `card ${index} ends on the 880px column's right edge`);
 	}
-	await sectionRhythm(page);
+	await sectionRhythm(page, { sections: 8 });
 	await rowAnatomy(page, { cardRight: 1160, rows: input.rows });
 	const dataCard = await measuredBox(page, DATA_CARD);
 	assertNear({ actual: dataCard.height, expected: input.dataCardHeight }, `the data card is ${input.dataCardHeight}px tall`);
@@ -219,13 +220,13 @@ async function designWidthGeometry(page: Page, input: { rows: number; dataCardHe
 	}
 }
 
-async function phoneGeometry(page: Page): Promise<void> {
+async function phoneGeometry(page: Page, input: { sections: number }): Promise<void> {
 	const cards = await boxesOf(page, CARDS);
 	for (const [index, card] of cards.entries()) {
 		assertNear({ actual: card.x, expected: 20 }, `on a phone card ${index} starts at the 20px gutter`);
 		assertNear({ actual: card.x + card.width, expected: PHONE.width - 20 }, `on a phone card ${index} ends at the 20px gutter`);
 	}
-	await sectionRhythm(page);
+	await sectionRhythm(page, input);
 	const [text, actions] = await page.evaluate(measureBoxes, [`${THEME_ROW} .account-row__text`, `${THEME_ROW} .account-row__actions`]);
 	assertNear({ actual: actions.y - (text.y + text.height), expected: 16 }, "on a phone the Theme options drop 16px under the text");
 	const options = await boxesOf(page, THEME_OPTION);
@@ -240,7 +241,7 @@ async function phoneGeometry(page: Page): Promise<void> {
 }
 
 async function appShellGeometry(page: Page): Promise<void> {
-	await phoneGeometry(page);
+	await phoneGeometry(page, { sections: 7 });
 	const [back, title] = await page.evaluate(measureBoxes, [BACK_LINK, TITLE]);
 	assert.ok(back.y + back.height <= title.y, "the back link sits above the title");
 	assert.ok(back.height >= 44, `the back link keeps a 44px target, measured ${back.height}`);
@@ -516,7 +517,7 @@ test.describe("Account page on a phone", () => {
 			await page.emulateMedia({ colorScheme: theme });
 			await signIn(page, { stamp: `phone-${theme}-${testInfo.workerIndex}-${Date.now()}` });
 			await openAccount(page);
-			await captureCheckpoint(page, mainCheckpoint({ name: `account-phone-${theme}`, geometry: phoneGeometry }));
+			await captureCheckpoint(page, mainCheckpoint({ name: `account-phone-${theme}`, geometry: (settled) => phoneGeometry(settled, { sections: 8 }) }));
 		});
 	}
 

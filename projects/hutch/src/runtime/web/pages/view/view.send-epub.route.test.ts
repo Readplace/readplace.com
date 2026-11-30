@@ -38,37 +38,28 @@ function sendForms(container: Element) {
 }
 
 describe("GET /view/<url> Send to Kindle and Email me the EPUB", () => {
-	it("offers both actions beside the toolbar's Download and in the end call to action, each posting the article and this page", async () => {
+	it("offers both actions in the end call to action, each posting the article and this page, and keeps them off the toolbar", async () => {
 		const doc = await openView(VIEW_PATH);
 
 		const slot = doc.querySelector("[data-test-downloads-slot]");
 		assert(slot, "the downloads slot must render");
-		expect(sendForms(slot)).toEqual([
+		expect(sendForms(slot)).toEqual([]);
+		const endCta = doc.querySelector("[data-test-view-end-cta]");
+		assert(endCta, "a logged-out reader sees the end call to action");
+		expect(sendForms(endCta)).toEqual([
 			{
 				destination: "kindle",
 				method: "POST",
-				action: "/send-epub?utm_source=view-article&utm_medium=internal&utm_content=send-to-kindle&utm_term=reader-public",
+				action: "/send-epub?utm_source=view-end-cta&utm_medium=internal&utm_content=send-to-kindle&utm_term=reader-public",
 				fields: { url: ARTICLE_URL, destination: "kindle", return: VIEW_PATH },
 				autofocus: false,
 			},
 			{
 				destination: "self",
 				method: "POST",
-				action: "/send-epub?utm_source=view-article&utm_medium=internal&utm_content=email-epub&utm_term=reader-public",
+				action: "/send-epub?utm_source=view-end-cta&utm_medium=internal&utm_content=email-epub&utm_term=reader-public",
 				fields: { url: ARTICLE_URL, destination: "self", return: VIEW_PATH },
 				autofocus: false,
-			},
-		]);
-		const endCta = doc.querySelector("[data-test-view-end-cta]");
-		assert(endCta, "a logged-out reader sees the end call to action");
-		expect(sendForms(endCta).map(({ destination, action }) => ({ destination, action }))).toEqual([
-			{
-				destination: "kindle",
-				action: "/send-epub?utm_source=view-end-cta&utm_medium=internal&utm_content=send-to-kindle&utm_term=reader-public",
-			},
-			{
-				destination: "self",
-				action: "/send-epub?utm_source=view-end-cta&utm_medium=internal&utm_content=email-epub&utm_term=reader-public",
 			},
 		]);
 		const notice = doc.querySelector('[data-test-alert="send-epub"]');
@@ -79,9 +70,9 @@ describe("GET /view/<url> Send to Kindle and Email me the EPUB", () => {
 	it("readies the chosen action after signup, focusing it and marking only that form as sent after signup, without sending", async () => {
 		const doc = await openView(`${VIEW_PATH}?send=kindle`);
 
-		const slot = doc.querySelector("[data-test-downloads-slot]");
-		assert(slot, "the downloads slot must render");
-		expect(sendForms(slot).map(({ destination, fields, autofocus }) => ({ destination, afterSignup: fields.after_signup, autofocus }))).toEqual([
+		const endCta = doc.querySelector("[data-test-view-end-cta]");
+		assert(endCta, "a logged-out reader sees the end call to action");
+		expect(sendForms(endCta).map(({ destination, fields, autofocus }) => ({ destination, afterSignup: fields.after_signup, autofocus }))).toEqual([
 			{ destination: "kindle", afterSignup: "1", autofocus: true },
 			{ destination: "self", afterSignup: undefined, autofocus: false },
 		]);

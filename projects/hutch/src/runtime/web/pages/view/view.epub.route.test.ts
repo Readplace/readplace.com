@@ -592,7 +592,7 @@ describe("GET /view/<url> Download on a platform with no EPUB reader", () => {
 		expect(response.headers.vary).toContain("User-Agent");
 		const doc = new JSDOM(response.text).window.document;
 		expect(publicDownloads(doc)).toEqual({
-			children: ["BUTTON", "DETAILS", "FORM", "FORM"],
+			children: ["BUTTON", "DETAILS"],
 			links: [
 				{ format: "epub-fallback", href: PUBLIC_EPUB_HREF },
 				{ format: "epub", href: PUBLIC_EPUB_HREF },
@@ -616,7 +616,7 @@ describe("GET /view/<url> Download on a platform with no EPUB reader", () => {
 		expect(response.status).toBe(200);
 		expect(response.headers.vary).toContain("User-Agent");
 		expect(publicDownloads(new JSDOM(response.text).window.document)).toEqual({
-			children: ["BUTTON", "DETAILS", "FORM", "FORM"],
+			children: ["BUTTON", "DETAILS"],
 			links: [{ format: "epub-fallback", href: PUBLIC_EPUB_HREF }],
 		});
 	});
@@ -640,7 +640,7 @@ describe("GET /view/<url> Download on a platform with no EPUB reader", () => {
 		const response = await request(harness.server).get(`/view/${CANONICAL_PATH}`);
 
 		expect(publicDownloads(new JSDOM(response.text).window.document)).toEqual({
-			children: ["A", "FORM", "FORM"],
+			children: ["A"],
 			links: [{ format: "epub", href: PUBLIC_EPUB_HREF }],
 		});
 	});

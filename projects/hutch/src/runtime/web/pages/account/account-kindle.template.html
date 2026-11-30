@@ -4,7 +4,7 @@
           <div class="account-section__card" data-test-account-kindle>
             <div class="account-row" data-test-settings-row="kindle-address">
               <span class="account-row__icon" aria-hidden="true">{{icon "book"}}</span>
-              <div class="account-row__text">
+              <div class="account-row__text account-kindle__text">
                 <h3 class="account-row__title">{{t "accountKindle.address.title"}}</h3>
                 <p class="account-row__description">{{t "accountKindle.address.description"}}</p>
                 {{#if storedAddress}}
@@ -29,7 +29,7 @@
             </div>
             <div class="account-row" data-test-settings-row="kindle-approve">
               <span class="account-row__icon" aria-hidden="true">{{icon "check-circle"}}</span>
-              <div class="account-row__text">
+              <div class="account-row__text account-kindle__text">
                 <h3 class="account-row__title">{{t "accountKindle.approve.title"}}</h3>
                 <p class="account-row__description" data-test-kindle-sender>{{t "accountKindle.approve.intro" sender=sender}}</p>
                 <ol class="account-kindle__steps">

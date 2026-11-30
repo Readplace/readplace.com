@@ -241,7 +241,7 @@ function endCtaSaveAction(input: { articleUrl: string; variant: "primary" | "sec
 
 function endCtaSendActions(epubSend: SendEpubActions | undefined): ViewEndCtaAction[] {
 	if (epubSend === undefined) return [];
-	return [{ kind: "send", key: "send-epub", actions: { ...epubSend, source: "view-end-cta" } }];
+	return [{ kind: "send", key: "send-epub", actions: epubSend }];
 }
 
 function endCtaEpubAction(input: {
@@ -738,7 +738,6 @@ function handleViewArticle(
 					epubDownloadHref: state.content === undefined || !epubOffered ? undefined : viewEpubHref({ articleUrl, utmSource: "view-article" }),
 					epubDownloadGuide,
 					epubDownloadEmphasis: downloadEmphasisFor(leadsWithEpub),
-					epubSend,
 					sendNoticeHtml: epubSend === undefined ? "" : renderSendEpubNotice(sendState),
 					saveTip,
 					extensionInstallUrl: readerPublicInstallUrl(req),
@@ -796,13 +795,7 @@ function handleViewPoll(deps: ViewDependencies, poll: ReturnType<typeof initArti
 			factsDisclosureFor: undefined,
 			readerViewFailedOob: viewReaderViewFailedOob({ req, articleUrl, utmParams }),
 			renderDownloadsOob: offersEpubDownload(existing ?? {})
-				? (url) =>
-						renderViewDownloadsOob({
-							articleUrl: url,
-							guide: viewEpubGuideFor(req, url),
-							emphasis: downloadEmphasisFor(leadsWithEpub),
-							send: viewEpubSendFor({ req, articleUrl: url, ready: undefined }),
-						})
+				? (url) => renderViewDownloadsOob({ articleUrl: url, guide: viewEpubGuideFor(req, url), emphasis: downloadEmphasisFor(leadsWithEpub) })
 				: undefined,
 			renderShareOob: existing === null
 				? undefined
@@ -824,7 +817,7 @@ function viewEpubSendFor(input: {
 	ready: SendEpubDestination | undefined;
 }): SendEpubActions | undefined {
 	if (isNativeSurface(input.req)) return undefined;
-	return { articleUrl: input.articleUrl, returnPath: viewPathFor(input.articleUrl), ready: input.ready, source: "view-article" };
+	return { articleUrl: input.articleUrl, returnPath: viewPathFor(input.articleUrl), ready: input.ready, source: "view-end-cta" };
 }
 
 function viewEpubGuideFor(req: Request, articleUrl: string): EpubDownloadGuide | undefined {

@@ -359,6 +359,15 @@
   text-decoration: none;
 }
 
+:where(.article-body__toolbar) .article-body__actions--with-menu .article-body__menu-slot--sends.article-body__menu-slot--visible {
+  display: flex;
+  flex-direction: column;
+}
+
+.article-body__menu-download {
+  display: none;
+}
+
 .article-body__menu-slot .menu__item[aria-disabled="true"] {
   cursor: not-allowed;
 }
@@ -442,6 +451,10 @@
   :where(.article-body__toolbar) .article-body__actions--with-menu .article-body__menu-slot--visible {
     display: flex;
     flex-direction: column;
+  }
+
+  .article-body__menu-download {
+    display: contents;
   }
 }
 

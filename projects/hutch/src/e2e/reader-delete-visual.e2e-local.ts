@@ -77,18 +77,26 @@ async function wideMenuGeometry(page: Page): Promise<void> {
 	const items = await menuItems(page);
 	assert.deepEqual(
 		items.map((item) => item.label),
-		["Delete from this readlist"],
-		"a wide toolbar keeps Share and Download on the row, so its menu holds only Delete",
+		["Send to Kindle", "Email me the EPUB", "Delete from this readlist"],
+		"a wide toolbar keeps Share and Download on the row, so its menu holds only the sends and Delete",
 	);
 }
 
 async function compactMenuGeometry(page: Page): Promise<void> {
+	await compactMenuHolds(page, ["Share", "Download EPUB", "Send to Kindle", "Email me the EPUB", "Delete from this readlist"]);
+}
+
+async function chromelessMenuGeometry(page: Page): Promise<void> {
+	await compactMenuHolds(page, ["Share", "Download EPUB", "Delete from this readlist"]);
+}
+
+async function compactMenuHolds(page: Page, labels: string[]): Promise<void> {
 	await panelHangsFromTheToggle(page);
 	const items = await menuItems(page);
 	assert.deepEqual(
 		items.map((item) => item.label),
-		["Share", "Download EPUB", "Delete from this readlist"],
-		"a compact toolbar moves Share and Download into its menu, ahead of Delete",
+		labels,
+		"a compact toolbar moves Share and Download into its menu, ahead of any sends and Delete",
 	);
 	for (const item of items) {
 		assert.ok(item.height >= MENU_ROW_PX, `"${item.label}" must be a ${MENU_ROW_PX}px row, measured ${item.height}`);
@@ -130,7 +138,7 @@ test.describe("Reader menu above the breakpoint", () => {
 	test.use({ timezoneId: "UTC", viewport: DESKTOP, userAgent: MACOS_CHROME_USER_AGENT });
 
 	for (const theme of ["light", "dark"] as const) {
-		test(`holds only Delete and asks before deleting (${theme})`, async ({ page }, testInfo) => {
+		test(`holds the sends and Delete and asks before deleting (${theme})`, async ({ page }, testInfo) => {
 			await page.emulateMedia({ colorScheme: theme });
 			await openReaderMenu(page, { label: `desktop-${theme}`, workerIndex: testInfo.workerIndex });
 			await captureCheckpoint(page, menuCheckpoint(`reader-menu-desktop-${theme}`, wideMenuGeometry));
@@ -143,17 +151,17 @@ test.describe("Reader menu above the breakpoint", () => {
 test.describe("Reader menu on a phone", () => {
 	test.use({ timezoneId: "UTC", viewport: PHONE, userAgent: MACOS_CHROME_USER_AGENT });
 
-	test("holds Share and Download ahead of Delete", async ({ page }, testInfo) => {
+	test("holds Share and Download ahead of the sends and Delete", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
 		await openReaderMenu(page, { label: "phone", workerIndex: testInfo.workerIndex });
 		await captureCheckpoint(page, menuCheckpoint("reader-menu-phone", compactMenuGeometry));
 	});
 
-	test("holds the same items in the chromeless app reader", async ({ page }, testInfo) => {
+	test("holds Share, Download and Delete in the chromeless app reader, which offers no send", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
 		await openReaderMenu(page, { label: "chromeless", workerIndex: testInfo.workerIndex, query: "?shell=app" });
 		await page.waitForSelector("body.page-reader--chromeless");
-		await captureCheckpoint(page, menuCheckpoint("reader-menu-chromeless-phone", compactMenuGeometry));
+		await captureCheckpoint(page, menuCheckpoint("reader-menu-chromeless-phone", chromelessMenuGeometry));
 		await openConfirm(page);
 		await captureCheckpoint(page, confirmCheckpoint("reader-delete-confirm-chromeless-phone"));
 	});

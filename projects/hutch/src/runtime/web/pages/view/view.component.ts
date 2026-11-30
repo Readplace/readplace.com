@@ -205,13 +205,12 @@ export function renderViewDownloadsOob(params: {
 	articleUrl: string;
 	guide: EpubDownloadGuide | undefined;
 	emphasis: DownloadEmphasis;
-	send: SendEpubActions | undefined;
 }): string {
 	return renderReaderDownloadsSlotOob({
 		downloadHref: viewEpubHref({ articleUrl: params.articleUrl, utmSource: "view-article" }),
 		guide: params.guide,
 		emphasis: params.emphasis,
-		send: params.send,
+		send: undefined,
 		placements: ["toolbar"],
 	});
 }
@@ -268,7 +267,6 @@ export interface ViewPageInput {
 	epubDownloadHref?: string;
 	epubDownloadGuide?: EpubDownloadGuide;
 	epubDownloadEmphasis: DownloadEmphasis;
-	epubSend: SendEpubActions | undefined;
 	sendNoticeHtml: string;
 	saveTip: SaveTip;
 	extensionInstallUrl?: string;
@@ -308,7 +306,6 @@ export function ViewPage(input: ViewPageInput): PageBody {
 			epubDownloadHref: input.epubDownloadHref,
 			epubDownloadGuide: input.epubDownloadGuide,
 			epubDownloadEmphasis: input.epubDownloadEmphasis,
-			epubSend: input.epubSend,
 		},
 	});
 	const localHighlights = input.offersLocalHighlights
