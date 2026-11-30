@@ -238,6 +238,21 @@ Readplace is advertised as "the #1 free read-it-later app" (owner decision, 2026
 
 For colours, typography, voice, and UI conventions, see the [brand guidelines](./BRAND_GUIDELINES.md).
 
+### UI Design and Visual Evidence
+
+These are the design instructions every agent, the [web skill](./.claude/skills/web/SKILL.md) and the [automated reviewer](./.github/workflows/claude-PR-code-reviewer.md) follow. Component specifications (cards, menus, radios, spacing) live in the [brand guidelines](./BRAND_GUIDELINES.md) and are not repeated here.
+
+- **Build from the shared components.** A panel, picker, radio or label takes its look from the component the brand guidelines name (the disclosure card, the menu, `.form-choice`, `.form-field__label`). A page stylesheet adds layout only.
+- **Every UI-changing PR shows the rendered state that changed.** A reviewer reads a design change from screenshots, not from CSS. The PR body links committed screenshots at the reviewed revision or attaches captures.
+
+| UI | Evidence |
+|---|---|
+| Responsive, themed web UI | Phone and desktop, each in light and dark |
+| Platform-specific UI (iOS, Android, an extension) | The affected platform |
+
+- **The evidence shows what changed.** A capture of a collapsed panel does not cover its expanded controls; one taken before the last UI commit is stale.
+- **Missing, stale or irrelevant evidence is must fix.** The reviewer opens each image, compares it with the component guidance that applies, and does not approve until it is right.
+
 ### Web Adapter Conventions
 
 For HTML/CSS/SSR conventions, see the [web skill](./.claude/skills/web/SKILL.md).

@@ -17,6 +17,7 @@ export const enUS = {
 		source: "Source",
 		sender: "Newsletter sender",
 		noSenders: "No received newsletters",
+		chooseSender: "Choose a sender",
 		all: "All sources",
 		picked: "Hand Picked",
 		bulk: "Bulk import",

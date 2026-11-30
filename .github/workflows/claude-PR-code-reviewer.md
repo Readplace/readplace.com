@@ -73,6 +73,17 @@ cc @FagnerMartinsBrack - No high or medium priority issues found. This PR is rea
 - Security vulnerabilities
 - Performance considerations
 - Test coverage
+- Visual evidence for UI changes (below)
+
+## Visual Evidence for UI Changes
+
+Apply the "UI Design and Visual Evidence" section of `CLAUDE.md` to every PR that changes rendered UI (templates, styles, client scripts, Swift or Kotlin views, extension markup). Read the PR body, open every linked or attached image, and compare each one with the component guidance in `BRAND_GUIDELINES.md` and `brand-guidelines/` that applies to the change. Report as HIGH PRIORITY (must fix before approval):
+
+- No screenshots of the changed UI.
+- Missing coverage: responsive, themed web UI needs phone and desktop in light and dark; platform-specific UI needs the affected platform.
+- Stale evidence: a committed screenshot not at the reviewed revision, or a capture that predates the last UI commit.
+- Irrelevant evidence: an image that does not show the state that changed (a collapsed panel offered for its expanded controls).
+- A screenshot that contradicts the applicable component guidance.
 
 ## Applicable Skills
 

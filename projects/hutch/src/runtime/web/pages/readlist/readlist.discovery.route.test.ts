@@ -1376,6 +1376,35 @@ describe("Readlist search scope under Manage articles", () => {
 		);
 	});
 
+	it("renders the panel as a disclosure card with labelled pickers and a page-scoped selection", async () => {
+		const harness = useManagedApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seed(harness, SAVED_ATLAS);
+
+		const closed = await page(agent, "/queue");
+		const panel = element(closed, "details.readlist__manage.disclosure-card");
+		expect([panel.hasAttribute("open"), element(closed, ".readlist__manage > summary.disclosure-card__header").textContent?.trim()]).toEqual([false, "Manage articles"]);
+		expect(element(closed, "#readlist-manage-source-label").textContent).toBe("Source");
+		expect(element(closed, "#readlist-manage-source-value").textContent).toBe("All sources");
+		expect(element(closed, '[data-test-manage-menu="source"] > summary').getAttribute("aria-labelledby")).toBe("readlist-manage-source-label readlist-manage-source-value");
+		expect(closed.querySelector('[data-test-manage-menu="sender"]')).toBeNull();
+		const choices = Array.from(closed.querySelectorAll<HTMLInputElement>(".readlist-manage__selection input.form-choice[type=radio]"));
+		expect(choices.map((choice) => [choice.value, choice.hasAttribute("checked"), choice.closest("label")?.textContent])).toEqual([
+			["page", true, "This page"],
+			["all", false, "All matching articles"],
+		]);
+		expect(element(closed, ".readlist-manage__selection > legend").textContent).toBe("Select articles");
+
+		const sender = await page(agent, "/queue?source=sender");
+		expect([sender.querySelector("details.readlist__manage")?.hasAttribute("open"), element(sender, "#readlist-manage-source-value").textContent]).toEqual([true, "Newsletter sender"]);
+		expect(element(sender, "#readlist-manage-sender-label").textContent).toBe("Newsletter sender");
+		expect(element(sender, "#readlist-manage-sender-value").textContent).toBe("Choose a sender");
+		expect(element(sender, '[data-test-manage-menu="sender"] .menu__panel').textContent?.trim()).toBe("No received newsletters");
+
+		const chosen = await page(agent, "/queue?source=sender&sender=news%40example.org");
+		expect(element(chosen, "#readlist-manage-sender-value").textContent).toBe("news@example.org");
+	});
+
 	it("names the source and remembered filters when a filtered source matches nothing", async () => {
 		const harness = useManagedApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);

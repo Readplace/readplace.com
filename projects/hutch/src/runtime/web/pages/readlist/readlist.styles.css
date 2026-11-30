@@ -1624,8 +1624,7 @@
   display: none;
 }
 
-.readlist__heading,
-.readlist__manage > summary {
+.readlist__heading {
   line-height: 1.5;
 }
 
@@ -1637,19 +1636,102 @@
   margin-block: 12px;
 }
 
-.readlist__manage > summary {
+.readlist-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px;
+}
+
+.readlist-manage__sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+}
+
+.readlist-manage__field {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.readlist-manage__field--sender {
+  flex: 1 1 14rem;
+}
+
+.readlist-manage__form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  margin: 0;
+}
+
+.readlist-manage__selection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.readlist-manage__selection > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.readlist-manage__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  clear: both;
+}
+
+.readlist-manage__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--foreground);
   cursor: pointer;
+}
+
+.readlist-manage__picker.menu__toggle {
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 100%;
+  text-align: start;
+}
+
+.readlist-manage__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .readlist__source-menu {
   display: inline-block;
   max-width: 100%;
-  margin-block: 8px;
 }
 
 .readlist__source-menu .menu__panel {
+  max-width: min(20rem, calc(100vw - 80px));
   max-height: 50vh;
   overflow-y: auto;
+}
+
+.readlist__source-menu .menu__item {
+  padding-block: 10px;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .readlist__source-menu:not(.menu--floating) .menu__panel {

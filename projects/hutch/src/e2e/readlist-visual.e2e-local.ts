@@ -3202,3 +3202,125 @@ test.describe("Readlist offline download on a phone", () => {
 		await captureCheckpoint(page, OFFLINE_DOWNLOAD_FINISHED_PHONE);
 	});
 });
+
+const MANAGE_PANEL = "details.readlist__manage";
+const MANAGE_SUMMARY = `${MANAGE_PANEL} > summary`;
+const MANAGE_BODY = `${MANAGE_PANEL} > .readlist-manage`;
+const MANAGE_TITLE = `${MANAGE_SUMMARY} .disclosure-card__title`;
+const MANAGE_MENU_TOGGLE = (menu: string) => `[data-test-manage-menu="${menu}"] > summary`;
+const MANAGE_MENU_ITEMS = (menu: string) => `[data-test-manage-menu="${menu}"] .menu__item`;
+const LONG_SENDER = `newsletter.${UNBROKEN_WORD}@mail.${UNBROKEN_WORD}.example.org`;
+
+async function openManagePanel(page: Page): Promise<void> {
+	await page.locator(MANAGE_SUMMARY).click();
+	await expect(page.locator(`${MANAGE_PANEL}[open]`)).toHaveCount(1);
+	await page.mouse.move(0, 0);
+}
+
+async function managePanelSettled(page: Page): Promise<void> {
+	await waitForBrandFonts(page, ["Inter"]);
+	await neutralise(page);
+	await expect(page.locator(ARTICLE)).toHaveCount(2);
+	await expect(page.locator(`${MANAGE_PANEL}[open] ${MANAGE_MENU_TOGGLE("preview")}`)).toBeVisible();
+}
+
+async function managePanelGeometry(page: Page): Promise<void> {
+	assert.equal(await page.evaluate(pageOverflowsSideways), false, "the open Manage articles panel must never scroll the page sideways");
+	const title = await measuredBox(page, MANAGE_TITLE);
+	const body = await measuredBox(page, MANAGE_BODY);
+	const summary = await measuredBox(page, MANAGE_SUMMARY);
+	assert.equal(Math.round(title.x - summary.x), 20, "the header title sits 20px inside the card");
+	const inset = Math.round(body.x + 20);
+	for (const selector of [".readlist-manage__field .form-field__label", MANAGE_MENU_TOGGLE("source"), ".readlist-manage__selection > legend", ".readlist-manage__choice", MANAGE_MENU_TOGGLE("preview")]) {
+		const box = await measuredBox(page, `${MANAGE_BODY} ${selector} >> nth=0`);
+		assert.equal(Math.round(box.x), inset, `${selector} must align to the body's 20px inset`);
+	}
+	const lastChoice = await measuredBox(page, `${MANAGE_BODY} .readlist-manage__choice >> nth=-1`);
+	const preview = await measuredBox(page, MANAGE_MENU_TOGGLE("preview"));
+	assert.ok(preview.y >= lastChoice.y + lastChoice.height, "Preview an action sits on its own row below the choices");
+}
+
+const MANAGE_PANEL_OPEN: VisualCheckpoint = {
+	name: "readlist-manage-articles-open",
+	settled: managePanelSettled,
+	geometry: managePanelGeometry,
+	target: MAIN,
+	capture: "element",
+	pinnedText: [
+		{ selector: `${FIRST_CARD} ${CARD_TIME}`, text: "3 days ago" },
+		{ selector: `.readlist-list > .readlist-article:nth-of-type(2) ${CARD_TIME}`, text: "2 days ago" },
+	],
+};
+
+for (const [device, viewport] of [["desktop", DESKTOP_TALL], ["phone", PHONE_TALL]] as const) {
+	test.describe(`Readlist Manage articles panel (${device})`, () => {
+		test.use({ timezoneId: "UTC", viewport });
+
+		for (const theme of THEMES) {
+			test(`aligns the expanded controls under the header (${theme})`, async ({ page }, testInfo) => {
+				await page.emulateMedia({ colorScheme: theme });
+				const email = `readlist-manage-${device}-${theme}-${testInfo.workerIndex}-${Date.now()}@example.com`;
+				const userId = await createVerifiedUser(page, email);
+				await seedTwoArticles(page, userId, email);
+				await loginAs(page, email);
+				await gotoReadlistQueue(page, "");
+				await openManagePanel(page);
+
+				await captureCheckpoint(page, { ...MANAGE_PANEL_OPEN, name: `${MANAGE_PANEL_OPEN.name}-${device}-${theme}` });
+			});
+		}
+	});
+}
+
+async function menuStaysReadable(page: Page, menu: string): Promise<void> {
+	const toggle = page.locator(MANAGE_MENU_TOGGLE(menu));
+	await toggle.focus();
+	await toggle.press("Enter");
+	const items = page.locator(MANAGE_MENU_ITEMS(menu));
+	await expect(items.first()).toBeVisible();
+	const viewport = page.viewportSize();
+	assert(viewport, "the reflow check needs a fixed viewport");
+	for (const item of await items.all()) {
+		const box = await item.boundingBox();
+		assert(box, `every ${menu} option must be laid out`);
+		assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, `a ${menu} option runs past the ${viewport.width}px viewport`);
+		const clipped = await item.evaluate((element) => element.scrollWidth > element.clientWidth);
+		assert.equal(clipped, false, `a ${menu} option's label must wrap inside its menu`);
+	}
+	await page.keyboard.press("Tab");
+	const focused = page.locator(`${MANAGE_MENU_ITEMS(menu)}:focus-visible`);
+	await expect(focused).toHaveCount(1);
+	const outline = await focused.evaluate((element) => getComputedStyle(element).outlineStyle);
+	assert.equal(outline, "solid", `the focused ${menu} option must draw its focus ring`);
+	await expect(focused).toBeInViewport();
+	assert.equal(await page.evaluate(pageOverflowsSideways), false, `an open ${menu} menu must never scroll the page sideways`);
+	await page.locator(`[data-test-manage-menu="${menu}"]`).evaluate((details) => details.removeAttribute("open"));
+}
+
+test.describe("Readlist Manage articles menus at the WCAG reflow width", () => {
+	test.use({ timezoneId: "UTC", viewport: WCAG_REFLOW_MINIMUM });
+
+	test("keeps long sender addresses and readlist names readable with focus visible", async ({ page }, testInfo) => {
+		const email = `readlist-manage-reflow-${testInfo.workerIndex}-${Date.now()}@example.com`;
+		const userId = await createVerifiedUser(page, email);
+		await seedTwoArticles(page, userId, email);
+		const seeded = await page.request.post(`${BASE_URL}/e2e/seed-received-senders`, {
+			data: { userId, senders: [LONG_SENDER, "short@example.org"] },
+		});
+		assert.equal(seeded.status(), 201, "the seed endpoint must store the received senders");
+		await loginAs(page, email);
+		const created = await page.request.post(`${BASE_URL}/queue/queues`, { form: { label: LONGEST_READLIST_NAME } });
+		assert.equal(created.ok(), true, "the long-named readlist must be created");
+
+		await gotoReadlistQueue(page, "");
+		await openManagePanel(page);
+		await menuStaysReadable(page, "source");
+		await menuStaysReadable(page, "preview");
+
+		await gotoReadlistQueue(page, `?source=sender&sender=${encodeURIComponent(LONG_SENDER)}`);
+		await expect(page.locator(`${MANAGE_PANEL}[open]`)).toHaveCount(1);
+		await menuStaysReadable(page, "sender");
+		const value = await measuredBox(page, "#readlist-manage-sender-value");
+		assert.ok(value.x + value.width <= WCAG_REFLOW_MINIMUM.width, "the chosen long sender wraps inside its picker");
+	});
+});
