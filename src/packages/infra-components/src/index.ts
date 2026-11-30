@@ -76,8 +76,6 @@ export {
 	SubscriptionChargeSucceededEvent,
 	CheckoutCompletedEvent,
 	SubscriptionChargeFailedEvent,
-	EvaluateOAuthRefreshCommand,
-	OAuthRefreshEvaluatedEvent,
 	SendTrialFeedbackEmailCommand,
 	type SendTrialFeedbackEmailDetail,
 	SendFirstInboxEmailNoticeCommand,

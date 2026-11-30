@@ -40,7 +40,7 @@ import { saveClientOf } from "../../shared/save-client";
 import { viewerOf } from "@packages/viewer-identity";
 import { rateLimitKeyFromRequest, sendRateLimited } from "../../middleware/rate-limit";
 import { ANALYTICS_EVENTS, SAVE_SURFACE_QUERY, SAVE_SURFACES, STREAMS } from "@packages/web-analytics";
-import { CLICK_SURFACES, wantsMarkdown, htmlToMarkdown, buildMarkdownFrontmatter, MarkdownPage, requireCspNonce, sendComponent, withClickSurface, withInternalTracking } from "@packages/web-shell";
+import { CLICK_SURFACES, wantsMarkdown, htmlToMarkdown, buildMarkdownFrontmatter, MarkdownPage, NotFoundPage, requireCspNonce, sendComponent, withClickSurface, withInternalTracking } from "@packages/web-shell";
 import { FreshForComponent } from "../../conditional-get";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReader } from "@packages/translations/hutch-reader";
@@ -71,7 +71,6 @@ import { extensionSuggestionBannerOob } from "../../shared/article-reader/reader
 import { isPrefetchOrBot, isPrefetchRequest } from "../../shared/prefetch-request";
 import { collectUtmParams } from "../../shared/utm";
 import { readerErrorLink, SaveErrorPage } from "../save/save-error.component";
-import { NotFoundPage } from "../not-found";
 import { ViewCrawlLimitPage } from "./view-crawl-limit.component";
 import { ViewDailySaveLimitPage } from "./view-daily-save-limit.component";
 import type { ClaimDailySaves } from "../readlist/daily-save-allowance";
@@ -339,7 +338,7 @@ function handleViewRoot(deps: ViewDependencies) {
 		const submittedUrl =
 			typeof req.query.url === "string" ? req.query.url : undefined;
 		if (submittedUrl === undefined) {
-			sendComponent(req, res, Base(NotFoundPage(), await deps.buildBannerState(req)));
+			sendComponent(req, res, Base(NotFoundPage({ trackSource: "not-found" }), await deps.buildBannerState(req)));
 			return;
 		}
 		const validation = deps.validateSaveableUrl(submittedUrl);
@@ -522,7 +521,7 @@ function handleViewArticle(
 		// (so a visit can't re-stub it) and above the wantsMarkdown branch (so the
 		// markdown surface 404s too). Metadata/OG never render because we return here.
 		if (existing?.purgedAt) {
-			sendComponent(req, res, Base(NotFoundPage(), await deps.buildBannerState(req)));
+			sendComponent(req, res, Base(NotFoundPage({ trackSource: "not-found" }), await deps.buildBannerState(req)));
 			return;
 		}
 		if (req.query.format === "epub") {
@@ -531,12 +530,12 @@ function handleViewArticle(
 				return;
 			}
 			if (!existing) {
-				sendComponent(req, res, Base(NotFoundPage(), await deps.buildBannerState(req)));
+				sendComponent(req, res, Base(NotFoundPage({ trackSource: "not-found" }), await deps.buildBannerState(req)));
 				return;
 			}
 			const stored = await deps.readArticleContent({ url: articleUrl, viewer: viewerFor(req.userId) });
 			if (stored.kind !== "article") {
-				sendComponent(req, res, Base(NotFoundPage(), await deps.buildBannerState(req)));
+				sendComponent(req, res, Base(NotFoundPage({ trackSource: "not-found" }), await deps.buildBannerState(req)));
 				return;
 			}
 			const title = existing.metadata.title;
@@ -581,7 +580,7 @@ function handleViewArticle(
 		const gated = isPubliclyWithheld(articleUrl);
 		const save = await saveOnFirstVisit({ req, res, submittedUrl: validation.url, articleUrl, existing, path: originalPath });
 		if (save.kind === "purged") {
-			sendComponent(req, res, Base(NotFoundPage(), await deps.buildBannerState(req)));
+			sendComponent(req, res, Base(NotFoundPage({ trackSource: "not-found" }), await deps.buildBannerState(req)));
 			return;
 		}
 		if (save.kind === "signed-in-limited") {
