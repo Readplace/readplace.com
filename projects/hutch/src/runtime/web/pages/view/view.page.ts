@@ -100,6 +100,8 @@ import {
 	type ViewEndCtaAction,
 } from "./view.component";
 import type { LogError } from "@packages/logger";
+import type { SaveOnFirstVisit } from "./first-visit-save.types";
+import { initEpubStatusRoute } from "./epub-status/epub-status.page";
 import type { DownloadEmphasis } from "../../shared/article-body/reader-actions/reader-actions.component";
 
 const LEAD_QUERY = "lead";
@@ -447,13 +449,48 @@ export function initStartFirstVisit(deps: ViewDependencies): StartFirstVisit {
 	};
 }
 
+function initSaveOnFirstVisit(deps: ViewDependencies, startFirstVisit: StartFirstVisit): SaveOnFirstVisit {
+	return async ({ req, res, submittedUrl, articleUrl, existing, path }) => {
+		const visit = await startFirstVisit({ req, validatedUrl: submittedUrl, stored: { articleUrl, existing } });
+		if (visit.kind === "purged" || visit.kind === "unresolved") return visit;
+		if (visit.kind === "limited") {
+			if (req.userId !== undefined) return { kind: "signed-in-limited", retryAfterSeconds: visit.retryAfterSeconds };
+			if (isCountableBrowserRequest({ req, ownHost: deps.ownHost })) {
+				assert(req.visitorId, "visitor-id middleware must run before the /view router");
+				deps.recordAnalyticsEvent(req, {
+					stream: STREAMS.analytics,
+					event: ANALYTICS_EVENTS.viewCrawlLimited,
+					timestamp: deps.now().toISOString(),
+					path,
+					article_host: articleHostFrom(visit.articleUrl),
+					visitor_hash: hashIp({ ip: viewerOf(req).ip, salt: deps.salt }),
+					visitor_id: req.visitorId,
+					is_authenticated: 0,
+				});
+			}
+			if (!isPrefetchOrBot(req)) setLastViewUrl({ res, secure: deps.secureCookies }, visit.articleUrl);
+			return { kind: "crawl-limited", retryAfterSeconds: visit.retryAfterSeconds };
+		}
+		if (visit.kind === "daily-limited") {
+			deps.recordUngatedAnalyticsEvent(
+				buildSaveRefusedEvent(
+					{ now: deps.now, salt: deps.salt },
+					{ req, path, status: 429, code: SAVE_REFUSAL_CODES.dailySaveLimit, client: saveClientOf(req) },
+				),
+			);
+			return { kind: "daily-save-limited", retryAfterSeconds: visit.retryAfterSeconds };
+		}
+		return { kind: "proceed", articleUrl: visit.articleUrl, existing: visit.existing };
+	};
+}
+
 function handleViewArticle(
 	deps: ViewDependencies,
 	reader: ReturnType<typeof initArticleReader>,
 	buildArticleEpub: BuildArticleEpub,
+	saveOnFirstVisit: SaveOnFirstVisit,
 ) {
 	const resolveStoredArticle = initResolveStoredArticle(deps);
-	const startFirstVisit = initStartFirstVisit(deps);
 	return async (
 		req: Request<{ splat: string[] }>,
 		res: Response,
@@ -542,51 +579,31 @@ function handleViewArticle(
 		}
 		const stubReadTime = calculateReadTime(0);
 		const gated = isPubliclyWithheld(articleUrl);
-		const visit = await startFirstVisit({ req, validatedUrl: validation.url, stored: { articleUrl, existing } });
-		if (visit.kind === "purged") {
+		const save = await saveOnFirstVisit({ req, res, submittedUrl: validation.url, articleUrl, existing, path: originalPath });
+		if (save.kind === "purged") {
 			sendComponent(req, res, Base(NotFoundPage(), await deps.buildBannerState(req)));
 			return;
 		}
-		if (visit.kind === "unresolved") {
+		if (save.kind === "signed-in-limited") {
+			sendRateLimited(res, save.retryAfterSeconds);
+			return;
+		}
+		if (save.kind === "crawl-limited") {
+			res.set("Retry-After", String(save.retryAfterSeconds));
+			sendComponent(req, res, Base(ViewCrawlLimitPage({ retryAfterSeconds: save.retryAfterSeconds }), await deps.buildBannerState(req)));
+			return;
+		}
+		if (save.kind === "unresolved") {
 			await renderError(deps, req, res, { title: "The original article could not be resolved", statusCode: 422 });
 			return;
 		}
-		if (visit.kind === "limited") {
-			if (req.userId !== undefined) {
-				sendRateLimited(res, visit.retryAfterSeconds);
-				return;
-			}
-			if (isCountableBrowserRequest({ req, ownHost: deps.ownHost })) {
-				assert(req.visitorId, "visitor-id middleware must run before the /view router");
-				deps.recordAnalyticsEvent(req, {
-					stream: STREAMS.analytics,
-					event: ANALYTICS_EVENTS.viewCrawlLimited,
-					timestamp: deps.now().toISOString(),
-					path: originalPath,
-					article_host: articleHostFrom(visit.articleUrl),
-					visitor_hash: hashIp({ ip: viewerOf(req).ip, salt: deps.salt }),
-					visitor_id: req.visitorId,
-					is_authenticated: 0,
-				});
-			}
-			if (!isPrefetchOrBot(req)) setLastViewUrl({ res, secure: deps.secureCookies }, visit.articleUrl);
-			res.set("Retry-After", String(visit.retryAfterSeconds));
-			sendComponent(req, res, Base(ViewCrawlLimitPage({ retryAfterSeconds: visit.retryAfterSeconds }), await deps.buildBannerState(req)));
-			return;
-		}
-		if (visit.kind === "daily-limited") {
-			res.set("Retry-After", String(visit.retryAfterSeconds));
-			deps.recordUngatedAnalyticsEvent(
-				buildSaveRefusedEvent(
-					{ now: deps.now, salt: deps.salt },
-					{ req, path: originalPath, status: 429, code: SAVE_REFUSAL_CODES.dailySaveLimit, client: saveClientOf(req) },
-				),
-			);
+		if (save.kind === "daily-save-limited") {
+			res.set("Retry-After", String(save.retryAfterSeconds));
 			sendComponent(req, res, Base(ViewDailySaveLimitPage(), await deps.buildBannerState(req)));
 			return;
 		}
-		articleUrl = visit.articleUrl;
-		existing = visit.existing;
+		articleUrl = save.articleUrl;
+		existing = save.existing;
 		const fallbackDestination = articleDestinationUrl({ url: articleUrl, displayUrl: undefined });
 		const renderStub: SavedArticle["metadata"] = { ...hostStubMetadata(fallbackDestination), wordCount: 0 };
 
@@ -811,11 +828,13 @@ export function initViewRoutes(deps: ViewDependencies): Router {
 		logError: deps.logError,
 		now: deps.now,
 	});
+	const startFirstVisit = initStartFirstVisit(deps);
+	const saveOnFirstVisit = initSaveOnFirstVisit(deps, startFirstVisit);
 	router.use(redirectMixedCaseMount);
 
 	const book = initBookRoutes({
 		...deps,
-		startFirstVisit: initStartFirstVisit(deps),
+		startFirstVisit,
 		buildBookEpub: initBuildBookEpub({ readArticleImage: deps.readArticleImage, logError: deps.logError }),
 	});
 
@@ -824,7 +843,8 @@ export function initViewRoutes(deps: ViewDependencies): Router {
 	router.get("/book/status", book.status);
 	router.get("/summary", handleViewPoll(deps, reader.handleSummaryPoll));
 	router.get("/reader", handleViewPoll(deps, reader.handleReaderPoll));
-	router.get<string, { splat: string[] }>("/*splat", handleViewArticle(deps, reader, buildArticleEpub));
+	router.get("/epub-status", initEpubStatusRoute({ ...deps, saveOnFirstVisit }));
+	router.get<string, { splat: string[] }>("/*splat", handleViewArticle(deps, reader, buildArticleEpub, saveOnFirstVisit));
 
 	return router;
 }
