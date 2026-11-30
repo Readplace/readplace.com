@@ -60,7 +60,8 @@ function contentOpf(params: {
 		(image, index) =>
 			`<item id="img${index + 1}" href="${image.href}" media-type="${imageMediaType(image.href)}"/>`,
 	);
-	const spine = params.chapters.map((chapter) => `<itemref idref="${escapeXmlAttribute(chapter.id)}"/>`);
+	const contents = params.chapters.length > 1 ? ['<itemref idref="nav"/>'] : [];
+	const spine = [...contents, ...params.chapters.map((chapter) => `<itemref idref="${escapeXmlAttribute(chapter.id)}"/>`)];
 	return `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id" xml:lang="en">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">

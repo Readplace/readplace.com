@@ -552,8 +552,9 @@ describe("starter readlist", () => {
 			buildQueueDigestBook: initBuildQueueDigestBook({
 				buildBookEpub: initBuildBookEpub({
 					readArticleImage: fixture.articleStore.readArticleImage,
-					maxImageBytes: 1_000_000,
+					logError: () => {},
 				}),
+				maxImageBytes: 1_000_000,
 			}),
 			sendEmail: async (message) => {
 				sent.push(message);

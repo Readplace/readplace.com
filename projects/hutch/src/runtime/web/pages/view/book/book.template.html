@@ -1,0 +1,10 @@
+    <main class="view-book" data-test-view-book>
+      <div class="view-book__container">
+        <h1 class="view-book__title">{{t "view.book.title"}}</h1>
+        <p class="view-book__lede" data-test-view-book-lede>{{lede}}</p>
+        {{#each notices}}
+        <p class="view-book__notice" data-test-view-book-notice>{{this}}</p>
+        {{/each}}
+        {{{status}}}
+      </div>
+    </main>

@@ -99,8 +99,17 @@ export function LandingPage(params: {
 			: []),
 	];
 
+	const formSection = page.formSection
+		? {
+				heading: page.formSection.heading,
+				body: page.formSection.body,
+				action: renderAction(page.formSection.action, `lp-${slug}-form-section`, "btn--primary"),
+			}
+		: undefined;
+
 	const content = render(TEMPLATE, {
 		...page,
+		formSection,
 		proof: renderProof(page.proof, staticBaseUrl),
 		heroActions,
 		steps,

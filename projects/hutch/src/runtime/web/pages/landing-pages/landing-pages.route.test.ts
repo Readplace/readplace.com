@@ -175,7 +175,11 @@ describe("landing pages", () => {
 		const rendered = Array.from(doc.querySelectorAll("[data-test-section]")).map((section) =>
 			section.getAttribute("data-test-section"),
 		);
-		expect(rendered).toEqual(SECTIONS);
+		expect(rendered).toEqual(
+			LANDING_PAGE_CONTENT[slug].formSection === undefined
+				? SECTIONS
+				: ["lp-hero", "lp-form-section", ...SECTIONS.slice(1)],
+		);
 	});
 
 	it.each(SLUGS)("states what /%s does not do, because the brand requires it", async (slug) => {
@@ -278,7 +282,7 @@ describe("landing pages", () => {
 				]),
 			);
 			expect(params.get("utm_medium")).toBe("internal");
-			expect(params.get("utm_source")).toMatch(new RegExp(`^lp-${slug}-(hero|close)$`));
+			expect(params.get("utm_source")).toMatch(new RegExp(`^lp-${slug}-(hero|form-section|close)$`));
 			/** A GET submit discards the action's query string, so attribution
 			 * only survives as hidden inputs — the action must stay a bare path. */
 			expect(form.getAttribute("action")).toMatch(/^\/[a-z0-9-]+(\/[a-z0-9-]+)*$/);
@@ -343,7 +347,7 @@ describe("landing pages", () => {
 			"read-it-later-that-wont-die": [],
 			"pdf-reflow": ["try-reflow", "close-try-reflow"],
 			"save-newsletter-links": [],
-			"article-to-epub": ["try-epub", "close-try-epub"],
+			"article-to-epub": ["try-epub", "try-epub-book", "close-try-epub"],
 			"readwise-reader-alternative": ["try-reader", "close-try-reader"],
 			"obsidian-read-it-later": [],
 			"free-read-it-later-app": [],
@@ -359,6 +363,57 @@ describe("landing pages", () => {
 			expect(label.textContent).toBe("Link to a PDF or article");
 			expect(input.getAttribute("name")).toBe("url");
 		}
+	});
+
+	it("keeps the /article-to-epub hero form a one-line link field sent to /view", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const form = doc.querySelector('[data-test-section="lp-hero"] form.lp-action');
+		assert(form, "article-to-epub must render a hero form");
+		expect(form.getAttribute("action")).toBe("/view");
+		const fields = Array.from(form.querySelectorAll("input, textarea"), (field) => ({
+			tag: field.localName,
+			type: field.getAttribute("type"),
+			name: field.getAttribute("name"),
+			value: field.getAttribute("value"),
+			required: field.hasAttribute("required"),
+		}));
+		expect(fields).toEqual([
+			{ tag: "input", type: "hidden", name: "lead", value: "epub", required: false },
+			{ tag: "input", type: "hidden", name: "utm_source", value: "lp-article-to-epub-hero", required: false },
+			{ tag: "input", type: "hidden", name: "utm_medium", value: "internal", required: false },
+			{ tag: "input", type: "hidden", name: "utm_content", value: "try-epub", required: false },
+			{ tag: "input", type: "url", name: "url", value: null, required: true },
+		]);
+	});
+
+	it("adds a second form to /article-to-epub that takes several links, one per line, to /view/book", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const section = doc.querySelector('[data-test-section="lp-form-section"]');
+		assert(section, "article-to-epub must render the several-links section");
+		expect(section.querySelector("h2")?.textContent).toBe("Several links into one EPUB");
+		const form = section.querySelector("form.lp-action");
+		assert(form, "the several-links section must render a form");
+		expect([form.getAttribute("method"), form.getAttribute("action")]).toEqual(["GET", "/view/book"]);
+		const box = form.querySelector("textarea");
+		assert(box, "the several-links form must carry a textarea");
+		expect([box.getAttribute("name"), box.getAttribute("rows"), box.hasAttribute("required")]).toEqual(["links", "5", true]);
+		expect(doc.querySelector(`label[for="${box.getAttribute("id")}"]`)?.textContent).toBe("Links to articles, one per line");
+		expect(form.querySelector("[data-test-cta]")?.textContent).toBe("Make one EPUB book");
+	});
+
+	it("gives the several-links section to /article-to-epub alone", async () => {
+		const loadEachPage = pageLoader();
+		const pagesWithSection: string[] = [];
+		for (const slug of SLUGS) {
+			const { doc } = await loadEachPage(slug);
+			const textareas = doc.querySelectorAll("textarea").length;
+			const sections = doc.querySelectorAll('[data-test-section="lp-form-section"]').length;
+			if (textareas + sections > 0) pagesWithSection.push(`${slug}:${sections}:${textareas}`);
+		}
+
+		expect(pagesWithSection).toEqual(["article-to-epub:1:1"]);
 	});
 
 	it("draws both PDF paste fields with the shared field look and the focus ring of the button beside them", async () => {
@@ -401,6 +456,7 @@ describe("landing pages", () => {
 		});
 		expect(fields).toEqual([
 			["url", "https://example.com/article", "Link to an article or PDF"],
+			["links", "https://example.com/first-article\nhttps://example.org/second-article", "Links to articles, one per line"],
 			["url", "https://example.com/article", "Link to an article or PDF"],
 		]);
 	});
@@ -408,7 +464,7 @@ describe("landing pages", () => {
 	it("marks both /article-to-epub forms as leading with the EPUB download", async () => {
 		const { doc } = await loadPage("article-to-epub");
 
-		const leads = Array.from(doc.querySelectorAll("form.lp-action--field")).map(
+		const leads = Array.from(doc.querySelectorAll('form.lp-action--field[action="/view"]')).map(
 			(form) => form.querySelector('input[type="hidden"][name="lead"]')?.getAttribute("value"),
 		);
 		expect(leads).toEqual(["epub", "epub"]);

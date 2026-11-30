@@ -93,7 +93,8 @@ function createSubject(options: { contact?: UserContact | null; overrides?: Part
 			storageProviderQueryOrder: [articleStore.readContent],
 		}),
 		buildQueueDigestBook: initBuildQueueDigestBook({
-			buildBookEpub: initBuildBookEpub({ readArticleImage: articleStore.readArticleImage, maxImageBytes: 1_000_000 }),
+			buildBookEpub: initBuildBookEpub({ readArticleImage: articleStore.readArticleImage, logError: () => {} }),
+			maxImageBytes: 1_000_000,
 		}),
 		claimReaderReadyEmailSlot: readerReady.claimReaderReadyEmailSlot,
 		releaseReaderReadyEmailSlot: readerReady.releaseReaderReadyEmailSlot,
@@ -1676,18 +1677,17 @@ describe("initSendQueueDigestHandler", () => {
 				await subject.articleStore.writeContent({ url: IMAGE_ARTICLE_URL, content: `<p><img src="${src}" /></p>` });
 			}
 
+			it("sends the book without an image that is missing from the store", async () => {
+				const subject = createSubject();
+				await arrangePicturedSave(subject);
+
+				const result = await subject.run();
+
+				expect(result).toEqual({ batchItemFailures: [] });
+				expect(bookOf(onlySentEmail(subject)).chapterTitles).toEqual(["Pictured"]);
+			});
+
 			it.each([
-				[
-					"an image is missing from the store",
-					() => ({}),
-					(subject: Subject) =>
-						subject.articleStore.writeImage({
-							url: IMAGE_ARTICLE_URL,
-							filename: IMAGE_FILENAME,
-							body: Buffer.from([1]),
-							contentType: "image/png",
-						}),
-				],
 				[
 					"reading an image fails",
 					(state: { readFails: boolean }, store: () => Subject["articleStore"]) => ({
@@ -1697,8 +1697,9 @@ describe("initSendQueueDigestHandler", () => {
 									if (state.readFails) throw new Error("S3 unavailable");
 									return store().readArticleImage(query);
 								},
-								maxImageBytes: 1_000_000,
+								logError: () => {},
 							}),
+							maxImageBytes: 1_000_000,
 						}),
 					}),
 					async (subject: Subject) => {

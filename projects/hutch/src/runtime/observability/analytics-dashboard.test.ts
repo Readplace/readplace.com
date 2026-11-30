@@ -617,12 +617,20 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 					"Counts EPUB downloads whose images the embed budget dropped, read with an ad-hoc Logs Insights query. The reader still gets a complete 200 download, so no widget watches it; these used to be logError rows in /readplace/errors.",
 			},
 			{
+				event: ANALYTICS_EVENTS.epubBookStarted,
+				reason: "Counts books started from several links on /view/book, read with a Logs Insights query 30 days after the several-links EPUB book ships.",
+			},
+			{
+				event: ANALYTICS_EVENTS.epubBookDownloaded,
+				reason: "Counts several-link EPUB book downloads and what each left out, read with the same Logs Insights query as epub_book_started.",
+			},
+			{
 				event: ANALYTICS_EVENTS.viewEndCtaShown,
 				reason: "Counts renders of the public reader's Keep this one block, read with the Logs Insights query in plan 02 Verification 5.",
 			},
 		];
 		const queryOnly = new Set(queryOnlyEvents.map((e) => e.event));
-		expect(queryOnly.size).toBe(2);
+		expect(queryOnly.size).toBe(4);
 		const declared = [
 			...Object.values(ANALYTICS_EVENTS),
 			...Object.values(CONVERSION_EVENTS),

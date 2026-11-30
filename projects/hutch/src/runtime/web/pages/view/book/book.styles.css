@@ -1,0 +1,137 @@
+.view-book {
+  background: var(--muted);
+  flex: 1 1 auto;
+  padding: var(--page-top) var(--page-gutter) 64px;
+}
+
+.view-book__container {
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 32px 24px 36px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.view-book__title {
+  font-family: var(--font-sans);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--foreground);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.view-book__lede,
+.view-book__notice,
+.view-book__text {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+.view-book__notice {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.view-book__status {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.view-book__links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view-book__link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.view-book__link-label {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.view-book__link-anchor {
+  color: inherit;
+}
+
+.view-book__link-state,
+.view-book__link-note {
+  color: var(--muted-foreground);
+}
+
+.view-book__link--ready .view-book__link-state {
+  color: var(--primary);
+}
+
+.view-book__link-action {
+  align-self: flex-start;
+  color: var(--primary);
+}
+
+.view-book__download {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view-book__download--hidden {
+  display: none;
+}
+
+.view-book__download--visible {
+  display: flex;
+}
+
+.view-book__left-out {
+  margin: 0;
+  padding-left: 20px;
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.view-book__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view-book__form-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.view-book__form-input {
+  min-height: 120px;
+  resize: vertical;
+}
+
+@media (min-width: 1024px) {
+  .view-book {
+    padding-bottom: 80px;
+  }
+}
