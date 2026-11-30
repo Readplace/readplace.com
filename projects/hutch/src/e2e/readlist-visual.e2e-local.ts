@@ -20,7 +20,7 @@ import {
 import { requireEnv } from "@packages/require-env";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
-import { PLAN_OFFERS, PRICING_PLANS, offerPrice } from "@packages/web-shell";
+import { PLAN_OFFERS, offerPrice } from "@packages/web-shell";
 import { encodeImportSkippedCookie, IMPORT_SKIPPED_COOKIE_NAME } from "../runtime/web/pages/import/import-skipped-cookie";
 import { SAVE_TIP_COOKIE_NAME, SAVE_TIP_SEEN } from "../runtime/web/shared/save-tip/save-tip-cookie";
 import {
@@ -891,7 +891,7 @@ async function subscriptionTrialGeometry(page: Page): Promise<void> {
 	const cta = await measuredBox(page, `${SUBSCRIPTION_BANNER} [data-test-action="subscribe-plans-open"]`);
 	const note = await measuredBox(page, `${SUBSCRIPTION_BANNER} [data-test-price-statement]`);
 	const savesStay = await measuredBox(page, `${SUBSCRIPTION_BANNER} [data-test-saves-stay]`);
-	assertSubscriptionMeasurement({ description: "the trial card height", actual: card.height, expected: 315 });
+	assertSubscriptionMeasurement({ description: "the trial card height", actual: card.height, expected: 378 });
 	assertSubscriptionMeasurement({ description: "the trial title top inset", actual: title.y - card.y, expected: 21 });
 	assertSubscriptionMeasurement({ description: "the trial title line height", actual: title.height, expected: 20 });
 	assertSubscriptionMeasurement({
@@ -1392,7 +1392,7 @@ async function keepOfferSettled(page: Page): Promise<void> {
 		"You've kept 2 articles this week.",
 	);
 	await expect(page.locator("[data-test-keep-offer-body]")).toContainText(
-		`${offerPrice(PLAN_OFFERS.firstYear49).firstCharge} for your first year`,
+		`${offerPrice(PLAN_OFFERS.firstYear49).firstCharge} today for your first year`,
 	);
 	await page.mouse.move(0, 0);
 }
@@ -1401,9 +1401,7 @@ async function subscriptionTrialStatusSettled(page: Page): Promise<void> {
 	await waitForBrandFonts(page, ["Inter"]);
 	await neutralise(page);
 	await expect(page.locator(SUBSCRIPTION_BANNER)).toHaveClass(/readlist-subscription--trial-status/);
-	await expect(page.locator(TRIAL_STATUS)).toHaveText(
-		`Trial · 10 days left · then ${PRICING_PLANS.yearly.periodDisplay} or ${PRICING_PLANS.monthly.periodDisplay}`,
-	);
+	await expect(page.locator(TRIAL_STATUS)).toHaveText("Trial · 10 days left · then the free plan unless you upgrade");
 	await expect(page.locator(`${SUBSCRIPTION_BANNER} [data-test-action="subscribe-plans-open"]`)).toHaveCount(0);
 	await page.mouse.move(0, 0);
 }
@@ -2668,7 +2666,7 @@ test.describe("Readlist subscription banner", () => {
 test.describe("Readlist subscription banner on the 300px track", () => {
 	test.use({ timezoneId: "UTC", viewport: { width: 1100, height: 900 } });
 
-	test("keeps the trial card at 315px tall", async ({ page }, testInfo) => {
+	test("keeps the trial card at 399px tall", async ({ page }, testInfo) => {
 		const email = `readlist-subscription-trial-narrow-${testInfo.workerIndex}-${Date.now()}@example.com`;
 		const userId = await createVerifiedUser(page, email);
 		await seedSubscriptionState(page, { userId, state: "trialing", at: trialEndShowingTiles() });
@@ -2678,7 +2676,7 @@ test.describe("Readlist subscription banner on the 300px track", () => {
 
 		const card = await measuredBox(page, SUBSCRIPTION_BANNER);
 		assertSubscriptionMeasurement({ description: "the narrow trial card width", actual: card.width, expected: 300 });
-		assertSubscriptionMeasurement({ description: "the narrow trial card height", actual: card.height, expected: 315 });
+		assertSubscriptionMeasurement({ description: "the narrow trial card height", actual: card.height, expected: 399 });
 	});
 
 	test("fits the cancellation body on two lines and its title on one line", async ({ page }, testInfo) => {
