@@ -23,16 +23,19 @@ describe("TrialFeedbackEmail", () => {
 	});
 
 	describe("text/plain body — voice and constraints", () => {
-		it("contains no exclamation marks", () => {
+		it("contains a single exclamation mark — the reassuring 'That's completely fine!'", () => {
 			const text = TrialFeedbackEmail(baseParams).to("text/plain");
-			expect(text).not.toContain("!");
+			const exclamationMarks = text.match(/!/g) ?? [];
+			expect(exclamationMarks.length).toBe(1);
+			expect(text).toContain("That's completely fine!");
 		});
 
-		it("contains exactly one question mark — the single 'what was missing?'", () => {
+		it("asks 'what was missing?' and offers the reasons as a question", () => {
 			const text = TrialFeedbackEmail(baseParams).to("text/plain");
 			const questionMarks = text.match(/\?/g) ?? [];
-			expect(questionMarks.length).toBe(1);
+			expect(questionMarks.length).toBe(2);
 			expect(text).toContain("what was missing?");
+			expect(text).toContain("or just that it didn't fit?");
 		});
 
 		it("is shorter than 120 words", () => {
@@ -149,7 +152,7 @@ describe("TrialFeedbackEmail", () => {
 			const html = TrialFeedbackEmail(baseParams).to("text/html");
 			expect(html).toContain("what was missing?");
 			expect(html).toContain("I'm not trying to change your mind");
-			expect(html).toContain("The honest answer helps more than being nice");
+			expect(html).toContain("Please be honest. One sentence is good enough");
 			expect(html).toContain("— Fayner");
 		});
 	});
@@ -161,9 +164,9 @@ describe("TrialFeedbackEmail", () => {
 			const text = component.to("text/plain");
 
 			const sharedProse = [
-				"You started a trial of Readplace, saved 9 articles, and decided not to continue. Which is completely fine.",
+				"You started a trial of Readplace, saved 9 articles, and decided not to continue. That's completely fine!",
 				"I'm not trying to change your mind",
-				"The honest answer helps more than being nice",
+				"Please be honest. One sentence is good enough",
 				"— Fayner",
 			];
 			for (const fragment of sharedProse) {
