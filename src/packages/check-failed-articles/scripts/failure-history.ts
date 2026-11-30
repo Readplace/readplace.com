@@ -57,5 +57,6 @@ export function classifyFailureHistory(input: {
 		return { ...row, historyGroup: "readlist-admission-no-reader-open" };
 	}
 
-	return reviewedAccess === undefined ? unknown : { ...row, historyGroup: reviewedAccess };
+	if (reviewedAccess !== undefined) return { ...row, historyGroup: reviewedAccess };
+	return surface === "logged-out-view" ? { ...row, historyGroup: "logged-out-view-save" } : unknown;
 }

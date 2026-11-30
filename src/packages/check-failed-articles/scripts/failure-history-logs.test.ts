@@ -141,6 +141,21 @@ test("ambiguous, unrelated, preceding and out-of-window dispatches cannot establ
 	}
 });
 
+test("a logged-out /view save admission is reported as the logged-out-view surface", async () => {
+	const saved = article("logged-out");
+	const { client } = fakeLogs((query) => isOwnerQuery(query) ? complete([]) : complete([
+		resultRow({
+			singleQuotedUrl: saved.originalUrl,
+			dispatchTime: String(DISPATCHED_AT),
+			dispatch: "[SaveAnonymousLinkCommand] processing",
+		}),
+	]));
+	const report = await initFailureHistoryLogs({ client, now: () => CUTOFF.getTime() })({ articles: [saved], cutoff: CUTOFF });
+	assert.deepEqual(report.get(saved.key), {
+		admissionSurface: "logged-out-view", admissionCovered: true, ownerOpenTimes: [], ownerOpensCovered: true,
+	});
+});
+
 test("only recent, in-lifetime admissions with matching claims can be searched", async () => {
 	const old = article("old", {
 		savedAt: "2026-09-01T10:00:00.000Z",

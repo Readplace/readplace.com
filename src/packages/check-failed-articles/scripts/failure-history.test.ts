@@ -125,6 +125,15 @@ describe("failed article history groups", () => {
 		}
 	});
 
+	it("groups a logged-out /view save under its own trigger unless a reader open came first", () => {
+		const loggedOut = { ...listLogs, admissionSurface: "logged-out-view" } as const;
+		const classified = classify({ logs: loggedOut });
+		assert.equal(classified.historyGroup, "logged-out-view-save");
+		assert.deepEqual(toCanaryReportRow(classified).labels, ["crawl-failed", "Logged-out /view save"]);
+		assert.equal(classify({ logs: { ...loggedOut, ownerOpenTimes: [opened] } }).historyGroup, "reader-opened-before-failure");
+		assert.equal(classify({ logs: { ...loggedOut, admissionCovered: false } }).historyGroup, "other-unknown");
+	});
+
 	it("keeps an unverified or mismatched admission unknown", () => {
 		const ambiguous: readonly Partial<HistoryInput>[] = [
 			{ logs: undefined },

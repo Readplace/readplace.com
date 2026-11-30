@@ -19,8 +19,10 @@ export interface FailureHistoryArticle {
 	resolutionOnViewClaimedAt?: string;
 }
 
+type AdmissionSurface = ResolveOnViewSurface | "logged-out-view";
+
 export interface FailureHistoryLogMatch {
-	admissionSurface: ResolveOnViewSurface | undefined;
+	admissionSurface: AdmissionSurface | undefined;
 	admissionCovered: boolean;
 	ownerOpenTimes: readonly number[];
 	ownerOpensCovered: boolean;
@@ -60,6 +62,7 @@ const WORKER_LOG_GROUPS = [
 	"/aws/lambda/save-anonymous-link-command-handler",
 ];
 const RESOLUTION_DISPATCH = "[ResolveOnView] dispatched";
+const LOGGED_OUT_VIEW_DISPATCH = "[SaveAnonymousLinkCommand] processing";
 const ADMISSION_LABELS = String.raw`\[ResolveOnView\] dispatched|\[SaveAnonymousLinkCommand\] processing|\[RecrawlLinkInitiated\] processing|\[SubmitLinkCommand\] saved`;
 const ADMISSION_QUERY = String.raw`filter @message like /\t(${ADMISSION_LABELS}) \{/
 | parse @message /\t(?<dispatch>${ADMISSION_LABELS}) \{\s*url: /
@@ -82,7 +85,7 @@ type ArticleMatch = {
 	article: FailureHistoryArticle;
 	savedAt: number;
 	ownerId: string;
-	admissionSurface: ResolveOnViewSurface | undefined;
+	admissionSurface: AdmissionSurface | undefined;
 	admissionCovered: boolean;
 	ownerOpenTimes: Set<number>;
 	ownerOpensCovered: boolean;
@@ -162,6 +165,11 @@ function admissionBatches(admissions: readonly Admission[]): Admission[][] {
 	return [...byDay.values()];
 }
 
+function dispatchSurface(input: { dispatch: string; surface: ResolveOnViewSurface | undefined }): AdmissionSurface | undefined {
+	if (input.dispatch === LOGGED_OUT_VIEW_DISPATCH) return "logged-out-view";
+	return input.dispatch === RESOLUTION_DISPATCH ? input.surface : undefined;
+}
+
 function parseDispatch(row: QueryRow) {
 	const url = row.get("singleQuotedUrl") ?? row.get("doubleQuotedUrl") ?? row.get("backtickUrl");
 	const time = Number(row.get("dispatchTime"));
@@ -172,7 +180,7 @@ function parseDispatch(row: QueryRow) {
 		url,
 		key: ArticleResourceUniqueId.parse(url).value,
 		time,
-		surface: dispatch === RESOLUTION_DISPATCH && surface.success ? surface.data : undefined,
+		surface: dispatchSurface({ dispatch, surface: surface.data }),
 	};
 }
 

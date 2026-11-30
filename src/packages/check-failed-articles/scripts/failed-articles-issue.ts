@@ -8,6 +8,7 @@ const HISTORY_GROUP_LABELS = {
 	"authenticated-submission": "Authenticated submission",
 	"scheduled-digest-preparation": "Scheduled digest preparation",
 	"operator-recrawl": "Operator recrawl",
+	"logged-out-view-save": "Logged-out /view save",
 	"other-unknown": "Other or unknown history",
 };
 
