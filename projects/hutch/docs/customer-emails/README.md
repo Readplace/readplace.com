@@ -1814,7 +1814,7 @@ Not sent when:
 > - The HTML <title> differs from the subject and has typos: "Hii Fayner here! So you tried Readplace.. what was missing?" `projects/hutch/src/runtime/web/auth/trial-feedback-email.template.html:6`.
 > - There is no unsubscribe link, no List-Unsubscribe header and no opt-out check `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:160`; whether that is intended for a one-time founder email is (unverified).
 > - The status-guard log line says "user reactivated during delay window", but reactivation cannot happen once the row is cancelled; the real causes are a checkout membership or an admin trial extension `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:126`.
-> - Copy defect: the closing paragraph joins two sentences with a comma and sets "ALL" in capitals ("I respond to ALL replies personally, this is my promise 🤝 :D"), although the brand guidelines rule out all-caps in body text `projects/hutch/src/runtime/web/auth/trial-feedback-email.ts:39`.
+> - Copy defect: the closing paragraph sets "ALL" in capitals ("I respond to ALL replies personally, I promise 🤝 :D"), although the brand guidelines rule out all-caps in body text `projects/hutch/src/runtime/web/auth/trial-feedback-email.ts:39`.
 
 ### Message
 
