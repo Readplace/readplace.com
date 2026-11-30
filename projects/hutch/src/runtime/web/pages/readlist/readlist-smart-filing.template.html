@@ -36,7 +36,7 @@
   <div class="readlist-smart__body">
     <form class="readlist-smart__form" method="post" action="{{track ruleAction source='queue-preferences' content='smart-convert'}}" data-test-form="smart-convert">
       <label class="readlist-smart__label" for="readlist-smart-purpose">{{t "readlistSmart.convert.purposeLabel"}}</label>
-      <textarea class="form-input form-input--multiline" id="readlist-smart-purpose" name="purpose" rows="4" required maxlength="{{maxLength}}"{{#if error}} aria-invalid="true" aria-describedby="readlist-smart-purpose-error"{{/if}} data-test-field="smart-purpose"></textarea>
+      <textarea class="form-input form-input--multiline" id="readlist-smart-purpose" name="purpose" rows="4" required maxlength="{{maxLength}}" placeholder="{{t "readlistSmart.convert.purposePlaceholder"}}"{{#if error}} aria-invalid="true" aria-describedby="readlist-smart-purpose-error"{{/if}} data-test-field="smart-purpose"></textarea>
       {{#if error}}
       <p class="form-field__error" id="readlist-smart-purpose-error" role="alert" data-test-smart-purpose-error>{{error}}</p>
       {{/if}}

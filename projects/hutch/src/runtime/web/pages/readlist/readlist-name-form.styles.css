@@ -45,8 +45,9 @@
 
 .readlist-create__smart-purpose {
   display: none;
+  margin-top: 16px;
 }
 
 .readlist-name-form:has(.readlist-create__smart-toggle:checked) .readlist-create__smart-purpose {
-  display: block;
+  display: flex;
 }

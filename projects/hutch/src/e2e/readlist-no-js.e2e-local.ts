@@ -3,10 +3,13 @@ import type { Page } from "@playwright/test";
 import { z } from "zod";
 import { expect, test } from "@packages/e2e-harness";
 import { requireEnv } from "@packages/require-env";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { MACOS_CHROME_USER_AGENT } from "./user-agents";
 import { trialEndShowingTiles } from "./trial-countdown-seed";
 
 const BASE_URL = `http://127.0.0.1:${requireEnv("E2E_PORT")}`;
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 const PASSWORD = "Sup3r-Secret-Pw!";
 const CONTENT_FETCHED_AT = "2026-04-27T08:00:00.000Z";
 const SETTLE_MS = 45000;
@@ -105,7 +108,7 @@ test.describe("The readlist is whole without client JavaScript", () => {
 			expect(new URL(page.url()).searchParams.get("utm_content")).toBe("set-preferences");
 			const smart = page.locator("#readlist-smart");
 			await expect(smart).toBeInViewport();
-			await smart.locator('[name="purpose"]').fill("Ideas worth reading again");
+			await smart.getByRole("textbox", { name: t("readlistSmart.convert.purposeLabel"), exact: true }).fill("Ideas worth reading again");
 			await smart.getByRole("button", { name: "Make this a Smart Readlist" }).press("Enter");
 			await expect(page.locator('[data-test-smart-filing="smart"]')).toBeVisible();
 			await expect(page.locator("[data-test-readlist-purpose-text]")).toHaveText("Ideas worth reading again");
@@ -442,7 +445,7 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		const smart = page.locator("#readlist-smart");
 		await expect(smart).toHaveAttribute("data-test-smart-filing", "manual");
 
-		await smart.locator('[name="purpose"]').fill("Essays on how teams ship software.");
+		await smart.getByRole("textbox", { name: t("readlistSmart.convert.purposeLabel"), exact: true }).fill("Essays on how teams ship software.");
 		await Promise.all([
 			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
 			smart.locator('[data-test-action="smart-convert"]').click(),
