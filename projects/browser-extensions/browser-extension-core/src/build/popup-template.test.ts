@@ -64,6 +64,12 @@ describe("renderPopupTemplate", () => {
 		);
 	});
 
+	it("reserves the save-all count line at the width of its widest line, the capturing one", () => {
+		expect(renderPopupTemplate({ template, utmSource: "chrome-extension" })).toContain(
+			'<span class="save-all-view__count-line save-all-view__count-twin" aria-hidden="true"><span class="saving-view__pulse"></span>Sent 999 of 999 · Capturing 999</span>',
+		);
+	});
+
 	it("leaves no placeholder unfilled", () => {
 		expect(renderPopupTemplate({ template, utmSource: "firefox-extension" })).not.toContain("{{");
 	});

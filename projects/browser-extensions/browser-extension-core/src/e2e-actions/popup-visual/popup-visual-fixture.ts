@@ -158,7 +158,7 @@ export type SaveAllStart = "acknowledge" | "progress" | "covered" | "held" | "lo
 
 export type SaveAllFollow = "finished" | "held" | "null" | "lost";
 
-type EmittedRecord = "capturing" | "progress" | "sent" | "finished" | "retried" | "other-window" | "empty";
+type EmittedRecord = "capturing" | "mixed" | "progress" | "sent" | "finished" | "retried" | "other-window" | "empty";
 
 export type SeededRun = { windowId: number; phase: "running" | "finished"; url: string };
 
@@ -220,12 +220,14 @@ export function popupRuntimeStub(options?: {
 		let __revision = 1;
 		const __changeListeners = [];
 		function __linkOf(url, state) {
-			const base = { url: url, jobId: null, tooBigMb: null };
+			const base = { url: url, jobId: null, tooBigMb: null, capture: "settled", contentJobId: null };
+			if (state === "capturing") return Object.assign(base, { state: "waiting", capture: "pending" });
 			if (state === "failed") return Object.assign(base, { state: state, unauthorized: false });
 			return Object.assign(base, { state: state });
 		}
 		const __statesByKind = {
 			capturing: function () { return "capturing"; },
+			mixed: function (index) { return index < 3 ? "saved" : "capturing"; },
 			progress: function (index) { return index < 3 ? "saved" : "sending"; },
 			sent: function () { return "saved"; },
 			finished: function (index, count) { return index === 0 ? "already-saved" : index === count - 1 ? "failed" : "saved"; },

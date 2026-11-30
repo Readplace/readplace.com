@@ -835,7 +835,9 @@ export function registerPopupVisualSuite(input: { packagedPopup: string }): void
 			await expect(page.locator("#save-all-count")).toHaveClass(/save-all-view__pending/);
 
 			await page.evaluate(() => window.__popupEmitRecord?.("capturing"));
-			await expect(page.locator(SAVE_ALL_COUNT_TEXT)).toHaveText("Captured 0 of 8");
+			await expect(page.locator(SAVE_ALL_COUNT_TEXT)).toHaveText("Sent 0 of 8 · Capturing 8");
+			await page.evaluate(() => window.__popupEmitRecord?.("mixed"));
+			await expect(page.locator(SAVE_ALL_COUNT_TEXT)).toHaveText("Sent 3 of 8 · Capturing 5");
 			await page.evaluate(() => window.__popupEmitRecord?.("progress"));
 			await expect(page.locator(SAVE_ALL_COUNT_TEXT)).toHaveText("Sent 3 of 8 · Sending 5");
 			await page.evaluate(() => window.__popupEmitRecord?.("sent"));
@@ -853,7 +855,7 @@ export function registerPopupVisualSuite(input: { packagedPopup: string }): void
 			const extent = { first: "#save-all-title", last: "#save-all-continue" };
 			const before = await extentOf(page, extent);
 			const boxes = [];
-			for (const kind of ["capturing", "progress", "sent"] as const) {
+			for (const kind of ["capturing", "mixed", "progress", "sent"] as const) {
 				await page.evaluate((emitted) => window.__popupEmitRecord?.(emitted), kind);
 				await expect(page.locator(SAVE_ALL_COUNT_TEXT)).not.toHaveText("");
 				boxes.push(await countLineBox(page));

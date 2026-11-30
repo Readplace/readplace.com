@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { browserExtension } from "@packages/translations/browser-extension";
 import {
 	type BulkSaveRun,
 	type RunViewKind,
@@ -24,15 +26,17 @@ export type SaveAllView = {
 
 const ANSWERED = new Set(["saved", "already-saved", "queued", "skipped", "retrying", "failed"]);
 
+const { t } = translator(browserExtension, DEFAULT_LOCALE);
+
 function countLineOf(run: BulkSaveRun | null): string {
 	if (run === null) return "";
 	const total = run.links.length;
-	const capturing = run.links.filter((link) => link.state === "capturing").length;
-	if (capturing > 0) return `Captured ${total - capturing} of ${total}`;
-	const sent = run.links.filter((link) => ANSWERED.has(link.state)).length;
-	const sending = run.links.filter((link) => link.state === "sending").length;
-	const line = `Sent ${sent} of ${total}`;
-	return sending > 0 ? `${line} · Sending ${sending}` : line;
+	const capturing = run.links.filter((link) => link.capture === "pending").length;
+	const sent = run.links.filter((link) => link.capture === "settled" && ANSWERED.has(link.state)).length;
+	const sending = total - capturing - sent;
+	if (capturing > 0) return t("popup.saveAll.count.capturing", { sent, total, capturing });
+	if (sending > 0) return t("popup.saveAll.count.sending", { sent, total, sending });
+	return t("popup.saveAll.count.sent", { sent, total });
 }
 
 function savingView(input: { provisionalCount: number | null; run: BulkSaveRun | null }): SaveAllView {

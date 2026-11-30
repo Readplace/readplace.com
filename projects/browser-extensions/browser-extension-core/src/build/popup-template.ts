@@ -42,6 +42,7 @@ export function renderPopupTemplate(input: { template: string; utmSource: PopupU
 		searchIcon: iconSvg("search"),
 		searchLabel: escapedText(t("popup.search.label")),
 		noMatchesText: escapedText(t("popup.search.noMatches")),
+		countTwin: escapedText(t("popup.saveAll.count.capturing", { sent: 999, total: 999, capturing: 999 })),
 		emptyArt: renderIllustration("book-lightbulb"),
 		themeTokens: SYSTEM_THEME_VARIABLES,
 	};

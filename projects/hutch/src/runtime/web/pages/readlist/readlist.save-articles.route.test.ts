@@ -14,7 +14,7 @@ import {
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
 import type { CountEarlyIntentionalSave } from "@packages/provider-contracts/auth";
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
-import { MAX_PAGES_PER_BULK_SAVE, MAX_UPLOAD_CONTENT_BYTES, MAX_BULK_PAGE_CONTENT_BYTES, MAX_UPLOAD_REQUEST_BYTES } from "@packages/domain/article";
+import { MAX_PAGES_PER_BULK_SAVE, MAX_UPLOAD_CONTENT_BYTES, MAX_BULK_PAGE_CONTENT_BYTES, MAX_UPLOAD_REQUEST_BYTES, MinutesSchema } from "@packages/domain/article";
 
 const TEST_USER_ID = "test-user-bulk" as UserId;
 
@@ -1265,5 +1265,111 @@ describe("POST /queue/save-articles with an archive.today short id", () => {
 		expect(activity.map((input) => ({ userId: input.userId, kind: input.kind }))).toEqual([
 			{ userId: TEST_USER_ID, kind: "personal-save" },
 		]);
+	});
+});
+
+describe("POST /queue/save-articles with keepPosition", () => {
+	const keepPositionManifest = (entries: { url: string; title?: string; mediaType?: string; keepPosition?: boolean }[]): string =>
+		JSON.stringify(entries);
+
+	const bulkSave = (testApp: TestAppHarness, accessToken: string) =>
+		request(testApp.server)
+			.post("/queue/save-articles")
+			.set("Accept", SIREN_MEDIA_TYPE)
+			.set("Authorization", `Bearer ${accessToken}`);
+
+	it("adds a page to a saved link without moving it, marking it unread or changing where it came from, and stages the page as a tapped capture", async () => {
+		const { testApp, publishedSaveHtml } = setup();
+		const accessToken = await createAccessToken(testApp);
+		const url = "https://example.com/kept-in-place";
+		const savedAt = new Date("2026-01-01T00:00:00.000Z");
+		const seeded = await testApp.articleStore.saveArticle({
+			userId: TEST_USER_ID,
+			url,
+			metadata: { title: url, siteName: "example.com", excerpt: "", wordCount: 0 },
+			estimatedReadTime: MinutesSchema.parse(1),
+			provenance: { kind: "web" },
+			savedAt,
+			saveTrigger: "manual",
+		});
+		await testApp.articleStore.updateArticleStatus(seeded.saved.id, TEST_USER_ID, "read");
+
+		const response = await bulkSave(testApp, accessToken)
+			.field("manifest", keepPositionManifest([{ url, title: "Kept", mediaType: "text/html", keepPosition: true }]))
+			.attach("content-0", VALID_HTML, "content-0");
+
+		expect(response.status).toBe(200);
+		expect(response.body.properties.results).toEqual([{ url, outcome: "merged" }]);
+		const row = await testApp.articleStore.findArticleById(seeded.saved.id, TEST_USER_ID);
+		assert(row, "the saved link must still be in the readlist");
+		expect({ savedAt: row.savedAt, status: row.status, provenance: row.provenance }).toEqual({
+			savedAt,
+			status: "read",
+			provenance: { kind: "web" },
+		});
+		expect(publishedSaveHtml).toEqual([expect.objectContaining({ url, captureTrigger: "manual" })]);
+		expect(testApp.pendingHtml.readPendingHtml(url, { saveAttemptId: publishedSaveHtml[0].saveAttemptId })).toBe(VALID_HTML.toString("utf8"));
+	});
+
+	it("leaves a Save all tabs link's Hand Picked pick time and order alone when its page follows", async () => {
+		const { testApp } = setup();
+		const accessToken = await createAccessToken(testApp);
+		const first = "https://example.com/hand-picked-first";
+		const second = "https://example.com/hand-picked-second";
+		await bulkSave(testApp, accessToken).field("manifest", keepPositionManifest([{ url: first }, { url: second }])).expect(200);
+		const pickedBefore = testApp.articleStore.readHandPickedAt({ userId: TEST_USER_ID, url: first });
+		const listHandPicked = async () => {
+			const listing = await request(testApp.server)
+				.get("/queue")
+				.query({ scope: "hand-picked" })
+				.set("Accept", SIREN_MEDIA_TYPE)
+				.set("Authorization", `Bearer ${accessToken}`)
+				.expect(200);
+			return listing.body.entities.map((entity: { properties: { url: string } }) => entity.properties.url);
+		};
+		const orderBefore = await listHandPicked();
+
+		await bulkSave(testApp, accessToken)
+			.field("manifest", keepPositionManifest([{ url: first, mediaType: "text/html", keepPosition: true }]))
+			.attach("content-0", VALID_HTML, "content-0")
+			.expect(200);
+
+		expect(testApp.articleStore.readHandPickedAt({ userId: TEST_USER_ID, url: first })).toEqual(pickedBefore);
+		expect(await listHandPicked()).toEqual(orderBefore);
+	});
+
+	it("creates the link when a keep-position page arrives for a link with no row yet", async () => {
+		const { testApp, publishedSaveHtml } = setup();
+		const accessToken = await createAccessToken(testApp);
+		const url = "https://example.com/first-landed-as-page";
+
+		const response = await bulkSave(testApp, accessToken)
+			.field("manifest", keepPositionManifest([{ url, mediaType: "text/html", keepPosition: true }]))
+			.attach("content-0", VALID_HTML, "content-0");
+
+		expect(response.body.properties.results).toEqual([{ url, outcome: "created" }]);
+		const { articles } = await testApp.articleStore.findArticlesByUser({ userId: TEST_USER_ID });
+		expect(articles.map((article) => article.url)).toEqual([url]);
+		expect(publishedSaveHtml).toEqual([expect.objectContaining({ url, captureTrigger: "manual" })]);
+	});
+
+	it("ranks a request's new links above the saved ones and leaves its keep-position pages where they were", async () => {
+		const { testApp } = setup();
+		const accessToken = await createAccessToken(testApp);
+		const tabA = "https://example.com/window-a";
+		const tabB = "https://example.com/window-b";
+		const newTab = "https://example.com/window-new";
+		await bulkSave(testApp, accessToken).field("manifest", keepPositionManifest([{ url: tabA }, { url: tabB }])).expect(200);
+
+		await bulkSave(testApp, accessToken)
+			.field("manifest", keepPositionManifest([
+				{ url: tabA, mediaType: "text/html", keepPosition: true },
+				{ url: newTab },
+			]))
+			.attach("content-0", VALID_HTML, "content-0")
+			.expect(200);
+
+		const { articles } = await testApp.articleStore.findArticlesByUser({ userId: TEST_USER_ID });
+		expect(articles.map((article) => article.url)).toEqual([newTab, tabB, tabA]);
 	});
 });

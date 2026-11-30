@@ -11,7 +11,9 @@ import {
 	compareRecords,
 	covers,
 	isActive,
+	isCapturing,
 	joinRun,
+	linksToSend,
 	newRun,
 	notificationOf,
 	parseBulkSaveRuns,
@@ -27,9 +29,27 @@ const WINDOW = WindowIdSchema.parse(1);
 const JOB_A = BulkSaveJobIdSchema.parse("job-a");
 const JOB_B = BulkSaveJobIdSchema.parse("job-b");
 
-function link(url: string, state: Exclude<RunLink["state"], "skipped" | "failed">, jobId: string | null = null): RunLink {
-	return { url, state, jobId: jobId === null ? null : BulkSaveJobIdSchema.parse(jobId), tooBigMb: null };
+function link(
+	url: string,
+	state: Exclude<RunLink["state"], "skipped" | "failed">,
+	jobId: string | null = null,
+	capture: Pick<RunLink, "capture" | "contentJobId"> = { capture: "settled", contentJobId: null },
+): RunLink {
+	return { url, state, jobId: jobId === null ? null : BulkSaveJobIdSchema.parse(jobId), tooBigMb: null, ...capture };
 }
+
+function capturing(url: string, jobId: string | null = null): RunLink {
+	return link(url, "waiting", jobId, { capture: "pending", contentJobId: null });
+}
+
+function ready(url: string, state: Exclude<RunLink["state"], "skipped" | "failed">, jobId: string | null, contentJobId: string | null = null): RunLink {
+	return link(url, state, jobId, {
+		capture: "ready",
+		contentJobId: contentJobId === null ? null : BulkSaveJobIdSchema.parse(contentJobId),
+	});
+}
+
+const JOB_C = BulkSaveJobIdSchema.parse("job-c");
 
 function runWith(links: RunLink[], overrides: Partial<BulkSaveRun> = {}): BulkSaveRun {
 	return {
@@ -49,10 +69,22 @@ function runWith(links: RunLink[], overrides: Partial<BulkSaveRun> = {}): BulkSa
 
 describe("parseBulkSaveRuns", () => {
 	it("keeps the well-formed runs and drops a malformed or windowless entry", () => {
-		const good = runWith([link("https://example.com/a", "capturing")]);
+		const good = runWith([capturing("https://example.com/a")]);
 		const { windowId: _windowId, ...windowless } = good;
 
 		expect(parseBulkSaveRuns([good, { nonsense: true }, windowless])).toEqual([good]);
+	});
+
+	it("reads a link the released build stored, with no capture, as settled with no content job", () => {
+		const { capture: _capture, contentJobId: _contentJobId, ...released } = link("https://example.com/a", "saved", "job-a");
+
+		expect(parseBulkSaveRuns([{ ...runWith([]), links: [released] }])).toEqual([runWith([link("https://example.com/a", "saved", "job-a")])]);
+	});
+
+	it("drops a run the extension update interrupted while a link was still capturing", () => {
+		const interrupted = { ...runWith([]), links: [{ url: "https://example.com/a", jobId: null, tooBigMb: null, state: "capturing" }] };
+
+		expect(parseBulkSaveRuns([interrupted])).toEqual([]);
 	});
 
 	it("reads a stored value that is not a list as no runs", () => {
@@ -61,12 +93,102 @@ describe("parseBulkSaveRuns", () => {
 });
 
 describe("applyLinkEvents", () => {
-	it("moves a captured link to waiting", () => {
-		const run = runWith([link("https://example.com/a", "capturing")]);
+	it("marks a capture ready or settled by whether it produced content, leaving the link's state and job alone", () => {
+		const run = runWith([capturing("https://example.com/a"), capturing("https://example.com/b", "job-b")]);
 
-		expect(applyLinkEvents(run, [{ kind: "captured", url: "https://example.com/a" }]).links).toEqual([
-			link("https://example.com/a", "waiting"),
+		expect(
+			applyLinkEvents(run, [
+				{ kind: "captured", url: "https://example.com/a", content: false },
+				{ kind: "captured", url: "https://example.com/b", content: true },
+			]).links,
+		).toEqual([link("https://example.com/a", "waiting"), ready("https://example.com/b", "waiting", "job-b")]);
+	});
+
+	it("ignores a capture that lands after the link's capture settled", () => {
+		const run = runWith([link("https://example.com/a", "saved", "job-a")]);
+
+		expect(applyLinkEvents(run, [{ kind: "captured", url: "https://example.com/a", content: true }])).toBe(run);
+	});
+
+	it("binds an unsent link's job first, whatever its capture holds, then a ready link's content job", () => {
+		const run = runWith([ready("https://example.com/a", "waiting", null)]);
+
+		const linked = applyLinkEvents(run, [{ kind: "admitted", url: "https://example.com/a", jobId: JOB_A }]);
+		const withContent = applyLinkEvents(
+			applyLinkEvents(linked, [
+				{ kind: "sending", jobId: JOB_A, url: "https://example.com/a", tooBigMb: null },
+				{ kind: "settled", jobId: JOB_A, url: "https://example.com/a", outcome: { state: "saved" }, tooBigMb: null },
+			]),
+			[{ kind: "admitted", url: "https://example.com/a", jobId: JOB_B }],
+		);
+
+		expect(linked.links).toEqual([ready("https://example.com/a", "waiting", "job-a")]);
+		expect(withContent.links).toEqual([ready("https://example.com/a", "saved", "job-a", "job-b")]);
+		expect(applyLinkEvents(withContent, [{ kind: "admitted", url: "https://example.com/a", jobId: JOB_C }])).toBe(withContent);
+		expect(applyLinkEvents(withContent, [{ kind: "admitted", url: "https://example.com/other", jobId: JOB_C }])).toBe(withContent);
+	});
+
+	it("settles the capture from the content job without moving the link's state, carrying its size", () => {
+		const run = runWith([
+			ready("https://example.com/a", "saved", "job-a", "job-b"),
+			ready("https://example.com/b", "saved", "job-x", "job-c"),
 		]);
+
+		const answered = applyLinkEvents(run, [
+			{ kind: "sending", jobId: JOB_B, url: "https://example.com/a", tooBigMb: 9 },
+			{ kind: "settled", jobId: JOB_B, url: "https://example.com/a", outcome: { state: "already-saved" }, tooBigMb: null },
+			{ kind: "sending", jobId: JOB_C, url: "https://example.com/b", tooBigMb: null },
+			{ kind: "retrying", jobId: JOB_C, url: "https://example.com/b" },
+		]);
+
+		expect(answered.links).toEqual([
+			{ ...link("https://example.com/a", "saved", "job-a", { capture: "settled", contentJobId: JOB_B }), tooBigMb: 9 },
+			link("https://example.com/b", "saved", "job-x", { capture: "settled", contentJobId: JOB_C }),
+		]);
+		expect(
+			applyLinkEvents(runWith([ready("https://example.com/a", "saved", "job-a", "job-b")]), [
+				{ kind: "settled", jobId: JOB_B, url: "https://example.com/a", outcome: { state: "saved" }, tooBigMb: 4 },
+				{ kind: "failed", jobId: JOB_B, url: "https://example.com/a", unauthorized: false },
+			]).links,
+		).toEqual([{ ...link("https://example.com/a", "saved", "job-a", { capture: "settled", contentJobId: JOB_B }), tooBigMb: 4 }]);
+	});
+
+	it("settles a link's capture at once when the server answers it queued, skipped or failed", () => {
+		const run = runWith([
+			capturing("https://example.com/q", "job-a"),
+			capturing("https://example.com/s", "job-b"),
+			ready("https://example.com/f", "sending", "job-c"),
+		]);
+
+		const answered = applyLinkEvents(run, [
+			{ kind: "sending", jobId: JOB_A, url: "https://example.com/q", tooBigMb: null },
+			{ kind: "sending", jobId: JOB_B, url: "https://example.com/s", tooBigMb: null },
+			{ kind: "settled", jobId: JOB_A, url: "https://example.com/q", outcome: { state: "queued" }, tooBigMb: null },
+			{ kind: "settled", jobId: JOB_B, url: "https://example.com/s", outcome: { state: "skipped", code: "daily_save_limit", message: null }, tooBigMb: null },
+			{ kind: "failed", jobId: JOB_C, url: "https://example.com/f", unauthorized: false },
+		]);
+
+		expect(answered.links.map((held) => [held.state, held.capture])).toEqual([
+			["queued", "settled"],
+			["skipped", "settled"],
+			["failed", "settled"],
+		]);
+	});
+
+	it("has a retrying link adopt its content job and settle from it", () => {
+		const run = runWith([ready("https://example.com/a", "retrying", "job-a")]);
+
+		const adopted = applyLinkEvents(run, [
+			{ kind: "admitted", url: "https://example.com/a", jobId: JOB_B },
+			{ kind: "adopted", supersededJobId: JOB_A, jobId: JOB_B },
+		]);
+		const settled = applyLinkEvents(adopted, [
+			{ kind: "sending", jobId: JOB_B, url: "https://example.com/a", tooBigMb: null },
+			{ kind: "settled", jobId: JOB_B, url: "https://example.com/a", outcome: { state: "saved" }, tooBigMb: null },
+		]);
+
+		expect(adopted.links).toEqual([ready("https://example.com/a", "retrying", "job-b", "job-b")]);
+		expect(settled.links).toEqual([link("https://example.com/a", "saved", "job-b", { capture: "settled", contentJobId: JOB_B })]);
 	});
 
 	it("binds an admitted job to a waiting link once", () => {
@@ -94,8 +216,8 @@ describe("applyLinkEvents", () => {
 		]);
 
 		expect(settled.links).toEqual([
-			{ url: "https://example.com/a", jobId: JOB_A, tooBigMb: 7, state: "saved" },
-			{ url: "https://example.com/b", jobId: JOB_B, tooBigMb: 3, state: "skipped", code: "blocked", message: null },
+			{ url: "https://example.com/a", jobId: JOB_A, tooBigMb: 7, capture: "settled", contentJobId: null, state: "saved" },
+			{ url: "https://example.com/b", jobId: JOB_B, tooBigMb: 3, capture: "settled", contentJobId: null, state: "skipped", code: "blocked", message: null },
 		]);
 	});
 
@@ -107,7 +229,7 @@ describe("applyLinkEvents", () => {
 
 		expect(retrying.links).toEqual([link("https://example.com/a", "retrying", "job-a")]);
 		expect(failed.links).toEqual([
-			{ url: "https://example.com/a", jobId: JOB_A, tooBigMb: null, state: "failed", unauthorized: false },
+			{ url: "https://example.com/a", jobId: JOB_A, tooBigMb: null, capture: "settled", contentJobId: null, state: "failed", unauthorized: false },
 		]);
 	});
 
@@ -115,7 +237,7 @@ describe("applyLinkEvents", () => {
 		const run = runWith([
 			link("https://example.com/a", "saved", "job-a"),
 			link("https://example.com/b", "waiting"),
-			link("https://example.com/c", "capturing", "job-c"),
+			link("https://example.com/c", "queued", "job-c"),
 			link("https://example.com/d", "retrying", "job-b"),
 		]);
 
@@ -127,7 +249,7 @@ describe("applyLinkEvents", () => {
 				{ kind: "sending", jobId: JOB_A, url: "https://example.com/b", tooBigMb: null },
 				{ kind: "settled", jobId: BulkSaveJobIdSchema.parse("job-c"), url: "https://example.com/c", outcome: { state: "saved" }, tooBigMb: null },
 				{ kind: "sending", jobId: JOB_B, url: "https://example.com/d", tooBigMb: null },
-				{ kind: "captured", url: "https://example.com/d" },
+				{ kind: "captured", url: "https://example.com/d", content: true },
 			]),
 		).toBe(run);
 	});
@@ -145,8 +267,8 @@ describe("applyLinkEvents", () => {
 
 	it("marks every unanswered state saved for an individual save, and leaves a final one alone", () => {
 		const run = runWith([
-			link("https://example.com/a", "capturing"),
-			{ url: "https://example.com/a", jobId: null, tooBigMb: null, state: "failed", unauthorized: false },
+			capturing("https://example.com/a"),
+			{ url: "https://example.com/a", jobId: null, tooBigMb: null, capture: "settled", contentJobId: null, state: "failed", unauthorized: false },
 			link("https://example.com/a", "already-saved", "job-a"),
 		]);
 
@@ -154,6 +276,16 @@ describe("applyLinkEvents", () => {
 			"saved",
 			"saved",
 			"already-saved",
+		]);
+	});
+
+	it("settles the capture of a tab the reader saved on their own, so the run sends no page for it", () => {
+		const run = runWith([ready("https://example.com/a", "saved", "job-a"), capturing("https://example.com/a", "job-a"), capturing("https://example.com/b")]);
+
+		expect(applyLinkEvents(run, [{ kind: "saved-individually", url: "https://example.com/a" }]).links).toEqual([
+			link("https://example.com/a", "saved", "job-a"),
+			link("https://example.com/a", "saved", "job-a"),
+			capturing("https://example.com/b"),
 		]);
 	});
 
@@ -172,18 +304,42 @@ describe("applyLinkEvents", () => {
 		]);
 	});
 
-	it("fails as signed out only the links that hold no job yet", () => {
+	it("fails as signed out only the links that hold no job yet, and settles every capture", () => {
 		const run = runWith([
-			link("https://example.com/a", "capturing"),
+			capturing("https://example.com/a"),
 			link("https://example.com/b", "waiting"),
-			link("https://example.com/c", "waiting", "job-a"),
+			ready("https://example.com/c", "saved", "job-a"),
 		]);
 
-		expect(applyLinkEvents(run, [{ kind: "unauthorized" }]).links.map((held) => held.state)).toEqual([
-			"failed",
-			"failed",
-			"waiting",
+		expect(applyLinkEvents(run, [{ kind: "unauthorized" }]).links.map((held) => [held.state, held.capture])).toEqual([
+			["failed", "settled"],
+			["failed", "settled"],
+			["saved", "settled"],
 		]);
+	});
+});
+
+describe("linksToSend", () => {
+	it("sends every unsent link link-only, and a ready capture with content once the server answered its link", () => {
+		const run = runWith([
+			ready("https://example.com/unsent", "waiting", null),
+			ready("https://example.com/saved", "saved", "job-a"),
+			ready("https://example.com/merged", "already-saved", "job-a"),
+			ready("https://example.com/retrying", "retrying", "job-a"),
+			ready("https://example.com/sending", "sending", "job-a"),
+			ready("https://example.com/sent", "saved", "job-a", "job-b"),
+			capturing("https://example.com/capturing", "job-c"),
+			link("https://example.com/plain", "saved", "job-a"),
+		]);
+
+		expect(linksToSend(run)).toEqual([
+			{ url: "https://example.com/unsent", withContent: false },
+			{ url: "https://example.com/saved", withContent: true },
+			{ url: "https://example.com/merged", withContent: true },
+			{ url: "https://example.com/retrying", withContent: true },
+		]);
+		expect(isCapturing(run)).toBe(true);
+		expect(isCapturing(runWith([link("https://example.com/plain", "saved", "job-a")]))).toBe(false);
 	});
 });
 
@@ -214,10 +370,7 @@ describe("newRun and joinRun", () => {
 		});
 
 		expect(isActive(run)).toBe(true);
-		expect(run.links.map((held) => [held.url, held.state])).toEqual([
-			["https://example.com/a", "capturing"],
-			["https://example.com/b", "capturing"],
-		]);
+		expect(run.links).toEqual([capturing("https://example.com/a"), capturing("https://example.com/b")]);
 		expect(run.clientSkips).toEqual([
 			{ tabId: 9, reason: "Already open in another tab" },
 			{ tabId: null, reason: "Already open in another tab" },
@@ -251,8 +404,8 @@ describe("reconcileRun", () => {
 			[
 				link("https://example.com/a", "sending", "job-a"),
 				link("https://example.com/b", "waiting", "job-b"),
-				link("https://example.com/c", "capturing"),
-				link("https://example.com/d", "saved", "job-d"),
+				capturing("https://example.com/c"),
+				ready("https://example.com/d", "saved", "job-d"),
 			],
 			{ epoch: 2, revision: 7 },
 		);
@@ -265,7 +418,12 @@ describe("reconcileRun", () => {
 			],
 		});
 
-		expect(reconciled.links.map((held) => held.state)).toEqual(["retrying", "failed", "failed", "saved"]);
+		expect(reconciled.links.map((held) => [held.state, held.capture])).toEqual([
+			["retrying", "settled"],
+			["failed", "settled"],
+			["failed", "settled"],
+			["saved", "settled"],
+		]);
 		expect([reconciled.epoch, reconciled.revision, reconciled.phase]).toEqual([3, 0, "finished"]);
 	});
 
@@ -295,7 +453,7 @@ describe("covers", () => {
 			covers(
 				{
 					...finished,
-					links: [{ url: "https://example.com/a", jobId: null, tooBigMb: null, state: "failed", unauthorized: false }],
+					links: [{ url: "https://example.com/a", jobId: null, tooBigMb: null, capture: "settled", contentJobId: null, state: "failed", unauthorized: false }],
 				},
 				["https://example.com/a"],
 			),
@@ -309,7 +467,7 @@ describe("resultOf and the outcome strings", () => {
 			[
 				link("https://example.com/pinned", "already-saved"),
 				...Array.from({ length: 6 }, (_v, index) => link(`https://example.com/open-tab-${index}`, "saved")),
-				{ url: "https://example.com/open-tab-6", jobId: null, tooBigMb: null, state: "failed", unauthorized: false },
+				{ url: "https://example.com/open-tab-6", jobId: null, tooBigMb: null, capture: "settled", contentJobId: null, state: "failed", unauthorized: false },
 			],
 			{
 				phase: "finished",
@@ -327,10 +485,10 @@ describe("resultOf and the outcome strings", () => {
 		const run = runWith(
 			[
 				link("https://example.com/q", "queued"),
-				{ url: "https://example.com/s", jobId: null, tooBigMb: null, state: "skipped", code: "blocked", message: "Blocked" },
-				{ url: "https://example.com/t", jobId: null, tooBigMb: null, state: "skipped", code: "quiet", message: null },
+				{ url: "https://example.com/s", jobId: null, tooBigMb: null, capture: "settled", contentJobId: null, state: "skipped", code: "blocked", message: "Blocked" },
+				{ url: "https://example.com/t", jobId: null, tooBigMb: null, capture: "settled", contentJobId: null, state: "skipped", code: "quiet", message: null },
 				link("https://example.com/r", "retrying"),
-				{ url: "https://example.com/big", jobId: null, tooBigMb: 6, state: "saved" },
+				{ url: "https://example.com/big", jobId: null, tooBigMb: 6, capture: "settled", contentJobId: null, state: "saved" },
 			],
 			{ phase: "finished" },
 		);
@@ -363,8 +521,8 @@ describe("resultOf and the outcome strings", () => {
 });
 
 describe("viewKindOf and notificationOf", () => {
-	const unauthorized: RunLink = { url: "https://example.com/a", jobId: null, tooBigMb: null, state: "failed", unauthorized: true };
-	const failed: RunLink = { url: "https://example.com/b", jobId: null, tooBigMb: null, state: "failed", unauthorized: false };
+	const unauthorized: RunLink = { url: "https://example.com/a", jobId: null, tooBigMb: null, capture: "settled", contentJobId: null, state: "failed", unauthorized: true };
+	const failed: RunLink = { url: "https://example.com/b", jobId: null, tooBigMb: null, capture: "settled", contentJobId: null, state: "failed", unauthorized: false };
 
 	it("is saving while the run runs", () => {
 		expect(viewKindOf(runWith([link("https://example.com/a", "waiting")]))).toBe("saving");

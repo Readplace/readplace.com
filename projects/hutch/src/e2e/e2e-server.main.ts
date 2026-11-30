@@ -1483,6 +1483,27 @@ server.get('/e2e/received-save-content', (req, res) => {
 	res.json(receivedSaveContent.filter((received) => received.url === url))
 })
 
+type ReceivedSaveArticles = { manifest: unknown; status: number }
+const receivedSaveArticles: ReceivedSaveArticles[] = []
+server.post('/queue/save-articles', (req, res, next) => {
+	res.on('finish', () => {
+		const parsed = saveContentParts.parseAllParts(req)
+		const manifest = parsed.ok ? parsed.parts.find((part) => part.name === 'manifest' && !part.isFile)?.content.toString('utf8') : undefined
+		receivedSaveArticles.push({ manifest: manifest === undefined ? null : JSON.parse(manifest), status: res.statusCode })
+	})
+	next()
+})
+server.get('/e2e/received-save-articles', (_req, res) => {
+	res.json(receivedSaveArticles)
+})
+
+server.get('/e2e/saved-urls', async (req, res) => {
+	const user = await fixture.auth.findUserByEmail(z.email().parse(req.query.email))
+	assert(user, 'saved urls belong to a registered reader')
+	const { articles } = await fixture.articleStore.findArticlesByUser({ userId: user.userId })
+	res.json(articles.map((article) => article.url))
+})
+
 const mediaUploadParts = initMultipartUpload({ maxBytes: MAX_UPLOAD_REQUEST_BYTES })
 const StagedMediaKey = z.string().regex(/^pending\/[^/]+\/original$/).transform((key) => UploadIdSchema.parse(key.split('/')[1]))
 server.post('/e2e/s3-media', mediaUploadParts.rawBodyParser, (req, res) => {

@@ -1,5 +1,6 @@
 import { Logger, noopLogger } from "@packages/logger";
 import { captureActiveTabBytes } from "./capture-active-tab-bytes";
+import type { Timers } from "./reader-rescue/hidden-tab";
 
 function fakeFetch(body: ArrayBuffer, headers: Record<string, string> = {}, status = 200): typeof fetch {
 	return async (_url, _init) =>
@@ -22,6 +23,28 @@ function recordingLogger(): { logger: Logger; warnings: string[]; debugs: string
 	return { logger, warnings, debugs };
 }
 
+const idleTimers: Timers = { after: () => new Promise(() => {}) };
+
+function controlledTimers(): { timers: Timers; fire: (ms: number) => void } {
+	const pending: { ms: number; resolve: (value: "timeout") => void }[] = [];
+	return {
+		timers: { after: (ms) => new Promise((resolve) => pending.push({ ms, resolve })) },
+		fire: (ms) => {
+			for (const timer of pending.filter((held) => held.ms === ms)) timer.resolve("timeout");
+		},
+	};
+}
+
+function abortedBy(signal: AbortSignal | null | undefined): Promise<never> {
+	return new Promise((_resolve, reject) => {
+		signal?.addEventListener("abort", () => reject(signal.reason));
+	});
+}
+
+async function settle(): Promise<void> {
+	for (let round = 0; round < 5; round += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 const PDF_HEADER = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
 const logger = Logger.from(noopLogger);
 
@@ -31,6 +54,8 @@ describe("captureActiveTabBytes", () => {
 		const result = await captureActiveTabBytes({
 			tabUrl: "https://example.com/doc.pdf",
 			fetchFn: fakeFetch(body, { "content-type": "application/pdf" }),
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger,
 		});
 		expect(result).toEqual({ bytes: body, mediaType: "application/pdf" });
@@ -41,6 +66,8 @@ describe("captureActiveTabBytes", () => {
 		const result = await captureActiveTabBytes({
 			tabUrl: "https://example.com/file.txt",
 			fetchFn: fakeFetch(body, { "content-type": "text/plain" }),
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger,
 		});
 		expect(result).toEqual({ bytes: body, mediaType: "text/plain" });
@@ -51,6 +78,8 @@ describe("captureActiveTabBytes", () => {
 		const result = await captureActiveTabBytes({
 			tabUrl: "https://example.com/page",
 			fetchFn: fakeFetch(body, { "content-type": "text/html; charset=utf-8" }),
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger,
 		});
 		expect(result?.mediaType).toBe("text/html");
@@ -61,6 +90,8 @@ describe("captureActiveTabBytes", () => {
 		const result = await captureActiveTabBytes({
 			tabUrl: "https://example.com/doc.pdf",
 			fetchFn: fakeFetch(PDF_HEADER.buffer, { "content-type": "application/pdf" }, 403),
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger: recording,
 		});
 		expect(result).toBeUndefined();
@@ -72,6 +103,8 @@ describe("captureActiveTabBytes", () => {
 		const result = await captureActiveTabBytes({
 			tabUrl: "https://example.com/doc.pdf",
 			fetchFn: fakeFetch(new ArrayBuffer(0), { "content-type": "application/pdf" }),
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger: recording,
 		});
 		expect(result).toBeUndefined();
@@ -89,6 +122,8 @@ describe("captureActiveTabBytes", () => {
 					headers: new Headers({ "content-type": "application/pdf" }),
 					arrayBuffer: async () => oversizeBuffer,
 				}) as Response,
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger: recording,
 		});
 		expect(result).toBeUndefined();
@@ -100,6 +135,8 @@ describe("captureActiveTabBytes", () => {
 		const result = await captureActiveTabBytes({
 			tabUrl: "https://example.com/doc",
 			fetchFn: fakeFetch(PDF_HEADER.buffer),
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger: recording,
 		});
 		expect(result).toBeUndefined();
@@ -111,6 +148,8 @@ describe("captureActiveTabBytes", () => {
 		const result = await captureActiveTabBytes({
 			tabUrl: "https://example.com/doc.pdf",
 			fetchFn: async () => { throw new Error("network error"); },
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger: recording,
 		});
 		expect(result).toBeUndefined();
@@ -122,6 +161,8 @@ describe("captureActiveTabBytes", () => {
 		const result = await captureActiveTabBytes({
 			tabUrl: "https://example.com/doc.pdf",
 			fetchFn: async () => { throw "boom"; },
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger: recording,
 		});
 		expect(result).toBeUndefined();
@@ -134,6 +175,8 @@ describe("captureActiveTabBytes", () => {
 		const result = await captureActiveTabBytes({
 			tabUrl: "chrome-extension://abc/popup.html",
 			fetchFn: fakeFetch(body, { "content-type": "text/html" }),
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger: recording,
 		});
 		expect(result).toBeUndefined();
@@ -154,6 +197,8 @@ describe("captureActiveTabBytes", () => {
 					arrayBuffer: async () => body,
 				} as Response;
 			},
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger,
 		});
 		expect(calls[0]?.credentials).toBe("include");
@@ -172,8 +217,134 @@ describe("captureActiveTabBytes", () => {
 					arrayBuffer: async () => body,
 				} as Response;
 			},
+			responseStart: "within-10s",
+			timers: idleTimers,
 			logger,
 		});
 		expect(calls[0]?.signal).toBeDefined();
+	});
+
+	it("gives up when no response has started 10 s in", async () => {
+		const { logger: recording, warnings } = recordingLogger();
+		const { timers, fire } = controlledTimers();
+		const capturing = captureActiveTabBytes({
+			tabUrl: "https://example.com/never-answers.pdf",
+			fetchFn: (_url, init) => abortedBy(init?.signal),
+			responseStart: "within-10s",
+			timers,
+			logger: recording,
+		});
+
+		fire(10_000);
+
+		expect(await capturing).toBeUndefined();
+		expect(warnings).toEqual([expect.stringMatching(/^Capture failed: /)]);
+	});
+
+	it("keeps the bytes of a response that started before 10 s and finished after it", async () => {
+		const { timers, fire } = controlledTimers();
+		const body = PDF_HEADER.buffer;
+		let finishBody: (bytes: ArrayBuffer) => void = () => {};
+		const capturing = captureActiveTabBytes({
+			tabUrl: "https://example.com/slow.pdf",
+			fetchFn: async () =>
+				({
+					ok: true,
+					status: 200,
+					headers: new Headers({ "content-type": "application/pdf" }),
+					arrayBuffer: () => new Promise<ArrayBuffer>((resolve) => {
+						finishBody = resolve;
+					}),
+				}) as Response,
+			responseStart: "within-10s",
+			timers,
+			logger,
+		});
+		await settle();
+
+		fire(10_000);
+		await settle();
+		finishBody(body);
+
+		expect(await capturing).toEqual({ bytes: body, mediaType: "application/pdf" });
+	});
+
+	it("keeps waiting past 10 s for a response when the caller allows the full fetch timeout", async () => {
+		const { timers, fire } = controlledTimers();
+		const body = PDF_HEADER.buffer;
+		let signal: AbortSignal | null | undefined;
+		let respond: (response: Response) => void = () => {};
+		const capturing = captureActiveTabBytes({
+			tabUrl: "https://example.com/slow-origin.pdf",
+			fetchFn: (_url, init) => {
+				signal = init?.signal;
+				return new Promise<Response>((resolve) => {
+					respond = resolve;
+				});
+			},
+			responseStart: "within-fetch-timeout",
+			timers,
+			logger,
+		});
+		await settle();
+
+		fire(10_000);
+		await settle();
+		expect(signal?.aborted).toBe(false);
+		respond({
+			ok: true,
+			status: 200,
+			headers: new Headers({ "content-type": "application/pdf" }),
+			arrayBuffer: async () => body,
+		} as Response);
+
+		expect(await capturing).toEqual({ bytes: body, mediaType: "application/pdf" });
+	});
+
+	it("gives up a response that has not started 300 s in when the caller allows the full fetch timeout", async () => {
+		const { logger: recording, warnings } = recordingLogger();
+		const { timers, fire } = controlledTimers();
+		const capturing = captureActiveTabBytes({
+			tabUrl: "https://example.com/never-answers.pdf",
+			fetchFn: (_url, init) => abortedBy(init?.signal),
+			responseStart: "within-fetch-timeout",
+			timers,
+			logger: recording,
+		});
+
+		fire(300_000);
+
+		expect(await capturing).toBeUndefined();
+		expect(warnings).toEqual([expect.stringMatching(/^Capture failed: /)]);
+	});
+
+	it("gives up a body still arriving 300 s in", async () => {
+		const { logger: recording, warnings } = recordingLogger();
+		const { timers, fire } = controlledTimers();
+		let signal: AbortSignal | null | undefined;
+		const capturing = captureActiveTabBytes({
+			tabUrl: "https://example.com/huge.pdf",
+			fetchFn: async (_url, init) => {
+				signal = init?.signal;
+				return {
+					ok: true,
+					status: 200,
+					headers: new Headers({ "content-type": "application/pdf" }),
+					arrayBuffer: (): Promise<ArrayBuffer> => abortedBy(signal),
+				} as Response;
+			},
+			responseStart: "within-10s",
+			timers,
+			logger: recording,
+		});
+		await settle();
+
+		fire(10_000);
+		await settle();
+		expect(signal?.aborted).toBe(false);
+		fire(300_000);
+
+		expect(await capturing).toBeUndefined();
+		expect(warnings).toEqual([expect.stringMatching(/^Capture failed: /)]);
 	});
 });

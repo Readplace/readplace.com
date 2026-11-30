@@ -117,7 +117,7 @@ export function initBulkSaveRunRecord(deps: { area: BulkSaveRunArea; logger: Log
 			let changed = false;
 			replace(
 				runs.map((run) => {
-					const moved = applyLinkEvents(run, run === admitting ? bindings : adoptions);
+					const moved = applyLinkEvents(run, run === admitting ? [...bindings, ...adoptions] : adoptions);
 					if (moved === run) return run;
 					changed = true;
 					return bumped(moved);

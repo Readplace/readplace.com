@@ -1589,6 +1589,7 @@ export function createApp(dependencies: AppDependencies): Express {
 		appOrigin,
 		secureCookies,
 		saveArticleWithoutActivity: providers.saveArticle,
+		saveArticleKeepingPositionWithoutActivity: providers.saveArticleKeepingPosition,
 		addArticleToReadlist,
 		fileArticleIntoReadlist,
 		upsertReadlist,

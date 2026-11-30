@@ -558,6 +558,8 @@ describe("/developers copy", () => {
 				"Name each page's part content- followed by the page's index in the manifest, counting from 0, such as content-0. The action's content field names that family of parts and gives each part's maxBytes.",
 			"save-articles-link-only":
 				"A page is saved as a link alone, and still counts as created or merged, when its part is missing, its mediaType isn't HTML or PDF, its bytes say PDF without a PDF header, or its URL isn't an article, such as a webmail page.",
+			"save-articles-keep-position":
+				"Set keepPosition to true on an entry whose link you already sent, to add its page without moving the link: a link the reader already holds keeps its place in All, its read status and where it came from, and claims none of the free plan's daily saves. A link the reader doesn't hold yet is saved as a new one, as an entry without keepPosition is.",
 			"save-articles-result":
 				"The 200 answer is an entity of class save-articles-result. saved, queued, skipped and failed count pages, where saved includes the queued ones. skippedUrls lists each skipped page as {url, code, message}, and tooBig is always an empty list. results holds a {url, outcome, code} for each manifest entry, in manifest order. outcome is created, merged, skipped or failed. code is queued on a page Readplace is still resolving behind a wrapper link, or says why a page was skipped: unsupported_scheme, private_network, malformed_url or private_item.",
 			"save-articles":

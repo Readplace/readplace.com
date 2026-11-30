@@ -177,6 +177,7 @@ export type BulkSavePage = {
 	url: string;
 	title?: string;
 	content?: TabContent;
+	keepPosition?: true;
 };
 
 export type SavePages = (params: { pages: BulkSavePage[] }) => Promise<BulkSaveResult>;

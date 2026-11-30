@@ -4,6 +4,7 @@ import type { WhenLoggedIn } from "../auth/auth.types";
 import { UnauthorizedError } from "../auth/unauthorized-error";
 import { bulkSaveNotification } from "../bulk-save-notification";
 import type { BulkSaveQueue, ResumeOutcome } from "../bulk-save-queue/bulk-save-queue";
+import type { Timers } from "../reader-rescue/hidden-tab";
 import type { SaveableTab } from "../popup/save-all-tabs";
 import type { BulkSavePage, SaveUrl, TabContent } from "../reading-list/reading-list.types";
 import {
@@ -13,7 +14,9 @@ import {
 	awaitsDueRetry,
 	covers,
 	isActive,
+	isCapturing,
 	joinRun,
+	linksToSend,
 	newRun,
 	notificationOf,
 	reconcileRun,
@@ -56,13 +59,26 @@ export function settleNotificationOf(outcome: ResumeOutcome): Notification | nul
 	return null;
 }
 
-type Captures = { pending: Set<Promise<void>>; pages: Map<string, BulkSavePage> };
+const CAPTURE_DEADLINE_MS = 10_000;
+
+type Captures = { titles: Map<string, string>; contents: Map<string, TabContent>; sleepers: (() => void)[] };
+
+function wake(pool: Captures): void {
+	for (const resolve of pool.sleepers.splice(0)) resolve();
+}
+
+function nextWake(pool: Captures): Promise<void> {
+	return new Promise((resolve) => {
+		pool.sleepers.push(resolve);
+	});
+}
 
 export function initSaveAllRuns(deps: {
 	record: BulkSaveRunRecord;
 	queue: BulkSaveQueue;
 	whenLoggedIn: WhenLoggedIn;
 	capture: (tab: SaveableTab) => Promise<TabContent | undefined>;
+	timers: Timers;
 	notify: (notification: Notification) => void;
 	keepAlive: <T>(work: Promise<T>) => Promise<T>;
 	logger: Logger;
@@ -103,24 +119,27 @@ export function initSaveAllRuns(deps: {
 		return reconciling;
 	}
 
-	function startCaptures(input: { runId: BulkSaveRunId; pool: Captures; tabs: readonly SaveableTab[] }): void {
-		for (const tab of input.tabs) {
-			const settled: Promise<void> = deps.capture(tab).then(async (content) => {
-				const page: BulkSavePage = { url: tab.url, title: tab.title };
-				if (content) page.content = content;
-				input.pool.pages.set(tab.url, page);
-				input.pool.pending.delete(settled);
-				await record.apply({
-					runId: input.runId,
-					update: (run) => applyLinkEvents(run, [{ kind: "captured", url: tab.url }]),
-				});
-			});
-			input.pool.pending.add(settled);
-		}
+	function wakeAll(): void {
+		for (const pool of captures.values()) wake(pool);
 	}
 
-	async function capturesSettled(pool: Captures): Promise<void> {
-		while (pool.pending.size > 0) await Promise.all(pool.pending);
+	function startCaptures(input: { runId: BulkSaveRunId; pool: Captures; tabs: readonly SaveableTab[] }): void {
+		for (const tab of input.tabs) {
+			input.pool.titles.set(tab.url, tab.title);
+			let landed = false;
+			const land = async (content: TabContent | undefined): Promise<void> => {
+				if (landed) return;
+				landed = true;
+				if (content) input.pool.contents.set(tab.url, content);
+				await record.apply({
+					runId: input.runId,
+					update: (run) => applyLinkEvents(run, [{ kind: "captured", url: tab.url, content: content !== undefined }]),
+				});
+				wake(input.pool);
+			};
+			void deps.capture(tab).then(land);
+			void deps.timers.after(CAPTURE_DEADLINE_MS).then(() => land(undefined));
+		}
 	}
 
 	function stillRunning(runId: BulkSaveRunId): BulkSaveRun | undefined {
@@ -128,8 +147,14 @@ export function initSaveAllRuns(deps: {
 		return run && isActive(run) ? run : undefined;
 	}
 
-	function unsent(run: BulkSaveRun): boolean {
-		return run.links.some((link) => link.state === "capturing" || (link.state === "waiting" && link.jobId === null));
+	function pagesToSend(run: BulkSaveRun, pool: Captures): BulkSavePage[] {
+		return linksToSend(run).map((link): BulkSavePage => {
+			const title = pool.titles.get(link.url);
+			if (!link.withContent) return { url: link.url, title };
+			const content = pool.contents.get(link.url);
+			assert(content, "a link's capture is ready only once its content is in the pool");
+			return { url: link.url, title, content, keepPosition: true };
+		});
 	}
 
 	async function finish(run: BulkSaveRun): Promise<void> {
@@ -142,14 +167,7 @@ export function initSaveAllRuns(deps: {
 		answerWaiters(finished);
 	}
 
-	async function send(runId: BulkSaveRunId, pool: Captures, run: BulkSaveRun): Promise<"sent" | "stopped"> {
-		const pages = run.links
-			.filter((link) => link.state === "waiting" && link.jobId === null)
-			.map((link) => {
-				const page = pool.pages.get(link.url);
-				assert(page, "a link waits only once its capture is in the pool");
-				return page;
-			});
+	async function send(runId: BulkSaveRunId, pages: BulkSavePage[]): Promise<"sent" | "stopped"> {
 		const guarded = deps.whenLoggedIn(() =>
 			queue.savePages({ pages, admitted: (jobs) => record.admitted({ runId, jobs }) }),
 		);
@@ -177,20 +195,26 @@ export function initSaveAllRuns(deps: {
 
 	async function drive(runId: BulkSaveRunId, pool: Captures): Promise<void> {
 		for (;;) {
-			await capturesSettled(pool);
 			const run = stillRunning(runId);
 			if (run === undefined) return;
-			const sent = await send(runId, pool, run);
-			const after = stillRunning(runId);
-			if (after === undefined) return;
-			if (sent === "sent" && unsent(after)) continue;
-			await finish(after);
+			const pages = pagesToSend(run, pool);
+			if (pages.length > 0) {
+				if ((await send(runId, pages)) === "sent") continue;
+				const stopped = stillRunning(runId);
+				if (stopped !== undefined) await finish(stopped);
+				return;
+			}
+			if (isCapturing(run)) {
+				await nextWake(pool);
+				continue;
+			}
+			await finish(run);
 			return;
 		}
 	}
 
 	function startDrive(run: BulkSaveRun, tabs: readonly SaveableTab[]): void {
-		const pool: Captures = { pending: new Set(), pages: new Map() };
+		const pool: Captures = { titles: new Map(), contents: new Map(), sleepers: [] };
 		captures.set(run.id, pool);
 		startCaptures({ runId: run.id, pool, tabs });
 		void deps.keepAlive(
@@ -219,6 +243,7 @@ export function initSaveAllRuns(deps: {
 			assert(pool, "a run still running in this context is being driven by it");
 			const storing = record.set(joined.run);
 			startCaptures({ runId: mine.id, pool, tabs: joined.added });
+			wake(pool);
 			return { ok: true, run: await storing };
 		}
 		if (mine && covers(mine, request.tabs.map((tab) => tab.url))) {
@@ -288,6 +313,7 @@ export function initSaveAllRuns(deps: {
 			}),
 		);
 		await Promise.all(written);
+		wakeAll();
 		await queue.purge();
 		for (const run of record.all().filter((held) => claimed.includes(held.id))) {
 			deps.notify(notificationOf(run));
@@ -299,6 +325,7 @@ export function initSaveAllRuns(deps: {
 	async function savedIndividually(url: string): Promise<void> {
 		await reconcile();
 		await record.applyEvents([{ kind: "saved-individually", url }]);
+		wakeAll();
 		await queue.withdraw(url);
 	}
 

@@ -53,10 +53,13 @@ export function arrayBufferToBase64(buffer: ArrayBuffer): string {
 	return btoa(binaryString);
 }
 
-function manifestEntryFor(page: BulkSavePage): { url: string; title?: string; mediaType?: string } {
-	const entry: { url: string; title?: string; mediaType?: string } = { url: page.url };
+type ManifestEntry = { url: string; title?: string; mediaType?: string; keepPosition?: true };
+
+function manifestEntryFor(page: BulkSavePage): ManifestEntry {
+	const entry: ManifestEntry = { url: page.url };
 	if (page.title !== undefined) entry.title = page.title;
 	if (page.content) entry.mediaType = page.content.mediaType;
+	if (page.keepPosition) entry.keepPosition = true;
 	return entry;
 }
 
@@ -135,7 +138,8 @@ export function degradeOversizedPages(params: {
 			params.logger.warn(
 				`Manifest entry for ${candidate.url} exceeds the ${params.limits.requestBudget}-byte request budget — dropping its title`,
 			);
-			return { url: candidate.url };
+			const { title: _title, ...untitled } = candidate;
+			return untitled;
 		}
 		return candidate;
 	});

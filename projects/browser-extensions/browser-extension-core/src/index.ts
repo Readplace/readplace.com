@@ -102,7 +102,7 @@ export {
 } from "./command-shortcuts";
 export type { CommandShortcut, ContentShortcuts } from "./command-shortcuts";
 export { captureActiveTabBytes } from "./capture-active-tab-bytes";
-export type { CapturedContent } from "./capture-active-tab-bytes";
+export type { CapturedContent, ResponseStart } from "./capture-active-tab-bytes";
 export { isHtmlDocument } from "./is-html-document";
 export type { TabContent } from "./reading-list/reading-list.types";
 export {
