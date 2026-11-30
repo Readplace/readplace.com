@@ -1,0 +1,82 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
+import { render, withInternalTracking } from "@packages/web-shell";
+import { ARTICLE_TO_EPUB_CONTENT } from "../../landing-pages/article-to-epub.content";
+import { articleEpubHref } from "../../../shared/epub/epub-link";
+import { retryWaitFor, VIEW_CRAWL_LIMIT_SOURCE } from "../view-crawl-limit.component";
+import { viewPathFor } from "../view-path";
+
+const TEMPLATE = readFileSync(join(__dirname, "epub-status.template.html"), "utf-8");
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
+
+export const EPUB_STATUS_FORMS = ["hero", "close"] as const;
+
+export type EpubStatusForm = (typeof EPUB_STATUS_FORMS)[number];
+
+const BUTTON_CLASS = {
+	hero: "btn--on-dark",
+	close: "btn--primary",
+} satisfies Record<EpubStatusForm, string>;
+
+export type EpubStatusRefusal = "invalid" | "failed" | "no-text" | "signed-in-limit" | "daily-save-limit";
+
+export type EpubStatus =
+	| { kind: "pending"; pollUrl: string; waitingFor: "text" | "summary" }
+	| { kind: "ready"; articleUrl: string }
+	| { kind: "crawl-limit"; retryAfterSeconds: number }
+	| { kind: "refused"; refusal: EpubStatusRefusal; message: string; detail: string | undefined; readerArticleUrl: string | undefined };
+
+function sourceFor(form: EpubStatusForm): string {
+	return `lp-article-to-epub-${form}`;
+}
+
+function readerHrefFor(input: { form: EpubStatusForm; articleUrl: string | undefined }): string | undefined {
+	if (input.articleUrl === undefined) return undefined;
+	return withInternalTracking(viewPathFor(input.articleUrl), { source: sourceFor(input.form), content: "open-reader" });
+}
+
+function viewModelOf(form: EpubStatusForm, status: EpubStatus): object {
+	switch (status.kind) {
+		case "pending":
+			return status.waitingFor === "text"
+				? { state: "pending", pollUrl: status.pollUrl, preparing: true, message: t("articleToEpub.status.reading"), detail: t("articleToEpub.status.readingDetail") }
+				: { state: "pending", pollUrl: status.pollUrl, preparing: true, message: t("articleToEpub.status.preparing") };
+		case "ready":
+			return {
+				state: "ready",
+				message: t("articleToEpub.status.ready"),
+				readerHref: readerHrefFor({ form, articleUrl: status.articleUrl }),
+				downloadHref: articleEpubHref({ articleUrl: status.articleUrl, utmSource: sourceFor(form), appClient: undefined }),
+			};
+		case "crawl-limit":
+			return {
+				state: "limit",
+				message: t("view.crawlLimit.title"),
+				detail: t("view.crawlLimit.body"),
+				limit: {
+					signupHref: withInternalTracking("/signup", { source: VIEW_CRAWL_LIMIT_SOURCE, content: "signup" }),
+					loginHref: withInternalTracking("/login", { source: VIEW_CRAWL_LIMIT_SOURCE, content: "login" }),
+					wait: retryWaitFor(status.retryAfterSeconds),
+				},
+			};
+		case "refused":
+			return {
+				state: status.refusal,
+				message: status.message,
+				detail: status.detail,
+				readerHref: readerHrefFor({ form, articleUrl: status.readerArticleUrl }),
+			};
+	}
+}
+
+export function renderEpubStatus(input: { form: EpubStatusForm; status: EpubStatus }): string {
+	return render(TEMPLATE, {
+		form: input.form,
+		buttonClass: BUTTON_CLASS[input.form],
+		submitLabel: ARTICLE_TO_EPUB_CONTENT.primaryAction.label,
+		...viewModelOf(input.form, input.status),
+	});
+}

@@ -289,7 +289,7 @@ function bodyOf(stored: StoredArticleBody): ArticleBody | undefined {
  *    object yet. MAX_POLLS
  *    bounds the wait if the canonical write genuinely never lands.
  */
-function shouldKeepPollingReader(
+export function shouldKeepPollingReader(
 	crawl: ArticleCrawl | undefined,
 	content: string | undefined,
 ): boolean {

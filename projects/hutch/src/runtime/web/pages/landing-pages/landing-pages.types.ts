@@ -18,11 +18,16 @@ export interface LandingPageActionInput {
 	readonly placeholder: string;
 }
 
+export interface LandingPageActionEnhancement {
+	readonly statusPath: string;
+}
+
 export interface LandingPageAction {
 	readonly key: string;
 	readonly label: string;
 	readonly href: string;
 	readonly input?: LandingPageActionInput;
+	readonly enhance?: LandingPageActionEnhancement;
 }
 
 /** A section of its own below the hero, for a second way in that must not

@@ -1,0 +1,25 @@
+<div id="lp-epub-status-{{form}}" class="lp-epub-status" role="status" aria-live="polite" data-test-epub-status="{{state}}"{{#if pollUrl}} data-background-request hx-get="{{pollUrl}}" hx-trigger="every 3s [document.visibilityState === 'visible']" hx-swap="outerHTML"{{/if}}>
+  <p class="lp-epub-status__message" data-test-epub-status-message>{{message}}</p>
+  {{#if detail}}
+  <p class="lp-epub-status__detail" data-test-epub-status-detail>{{detail}}</p>
+  {{/if}}
+  {{#if limit}}
+  <p class="lp-epub-status__links">
+    <a class="lp-epub-status__link" href="{{limit.signupHref}}" data-test-epub-status-link="signup">{{t "view.crawlLimit.signup"}}</a>
+    <a class="lp-epub-status__link" href="{{limit.loginHref}}" data-test-epub-status-link="login">{{t "view.crawlLimit.login"}}</a>
+  </p>
+  <p class="lp-epub-status__detail" data-test-epub-status-wait>{{t "view.crawlLimit.wait" wait=limit.wait}}</p>
+  {{/if}}
+  {{#if readerHref}}
+  <p class="lp-epub-status__links">
+    <a class="lp-epub-status__link" href="{{readerHref}}" data-test-epub-status-link="reader">{{t "articleToEpub.status.openReader"}}</a>
+  </p>
+  {{/if}}
+</div>
+{{#if downloadHref}}
+<a class="btn {{buttonClass}}" id="lp-epub-action-{{form}}" href="{{downloadHref}}" autofocus hx-swap-oob="outerHTML" data-test-cta="download-epub">{{t "articleToEpub.status.download"}}</a>
+{{else if preparing}}
+<button class="btn {{buttonClass}}" id="lp-epub-action-{{form}}" type="button" aria-disabled="true" hx-swap-oob="outerHTML" data-test-cta="preparing-epub">{{t "articleToEpub.status.preparing"}}</button>
+{{else}}
+<button class="btn {{buttonClass}}" id="lp-epub-action-{{form}}" type="submit" hx-swap-oob="outerHTML" data-test-cta="try-epub">{{submitLabel}}</button>
+{{/if}}
