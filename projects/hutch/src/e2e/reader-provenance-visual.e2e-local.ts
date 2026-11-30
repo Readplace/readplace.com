@@ -344,8 +344,14 @@ test.describe("Reader save-provenance tag on a narrow viewport", () => {
 		await expect(page.locator(FACTS_DISCLOSURE)).not.toHaveAttribute("open", "");
 		assert.deepEqual(await shownFactKeys(page), ["site", "read-time"]);
 		await toggleTargetIsTall(page);
+		const closedToggle = await page.locator(FACTS_TOGGLE).boundingBox();
 
 		await openFacts(page);
+		assert.deepEqual(
+			await page.locator(FACTS_TOGGLE).boundingBox(),
+			closedToggle,
+			"opening Details must leave the toggle where the reader tapped it",
+		);
 		assert.deepEqual(await shownFactKeys(page), ["site", "saved", "read-time", "provenance", "original"]);
 		const original = factNamed(await factBoxes(page), "original");
 		assert.ok(

@@ -759,9 +759,16 @@
     .article-body__meta:has(> .article-body__facts-disclosure:not([open])) > :is(.article-body__published, .article-body__saved, .article-body__provenance, .article-body__original) {
       display: none;
     }
-    .article-body__facts-disclosure[open] { flex-basis: 100%; }
+    .article-body__meta:has(> .article-body__facts-disclosure[open]) { row-gap: 0; }
+    .article-body__meta:has(> .article-body__facts-disclosure[open])::after {
+      content: "";
+      flex-basis: 100%;
+      order: 1;
+      height: 8px;
+    }
     .article-body__meta:has(> .article-body__facts-disclosure[open]) > :is(.article-body__published, .article-body__saved, .article-body__provenance, .article-body__original) {
       order: 2;
+      margin-block: 8px;
     }
     .article-body__meta > :is(a, button).article-body__fact { min-height: 44px; border-radius: var(--radius); }
   }
