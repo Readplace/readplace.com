@@ -298,7 +298,7 @@ describe("GET /view/book with two or more links", () => {
 
 	it("shows a free reader's link past today's new saves as waiting, with the daily-limit line", async () => {
 		const { harness, startedCrawls } = buildHarness((fixture) => {
-			const limiter = initInMemoryRateLimit({ now: () => new Date() });
+			const limiter = initInMemoryRateLimit({ now: () => new Date(1_700_000_000_000) });
 			fixture.rateLimit = {
 				...fixture.rateLimit,
 				consumeRateLimit: limiter.consumeRateLimit,
@@ -319,7 +319,7 @@ describe("GET /view/book with two or more links", () => {
 		assert(waiting, "the second link must render");
 		expect(waiting.state).toBe("waiting");
 		expect(waiting.notes[0]).toBe("Links you already saved still open. You can open new links again after the daily reset.");
-		expect(waiting.notes[1]).toMatch(/^Try again in about \d+ (minutes?|hours?)\.$/);
+		expect(waiting.notes[1]).toBe("Try again in about 2 hours.");
 		expect(waiting.actions).toEqual([]);
 	});
 
