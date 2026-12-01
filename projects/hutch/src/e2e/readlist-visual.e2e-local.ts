@@ -3030,7 +3030,7 @@ test.describe("Readlist subscription chip at the reflow minimum", () => {
 		test(`keeps the ${state} chip on one line inside its card at 320px`, async ({ page }, testInfo) => {
 			const email = `readlist-subscription-chip-${state}-${testInfo.workerIndex}-${Date.now()}@example.com`;
 			const userId = await createVerifiedUser(page, email);
-			await seedSubscriptionState(page, { userId, state, at: "2027-03-15T00:00:00.000Z" });
+			await seedSubscriptionState(page, { userId, state, at: cancellationEndInsideWarning() });
 			await loginAs(page, email);
 			await gotoReadlistQueue(page, "");
 			await waitForBrandFonts(page, ["Inter"]);
