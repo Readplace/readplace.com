@@ -320,7 +320,7 @@ Unique verified recoveries: 1 of 20 (5%).
 
 | Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
 |---|---|---|---|---|
-| Logged-out `/view` saves reported as unknown history, all rows | Yes | [logged-out /view group](https://github.com/Readplace/readplace.com/commit/9c858058f874187da34fcfb1ddaaaa0c06d79ecc), retained | Report plumbing, not a recovery. A crawl a logged-out `/view` save admits now has its own access group instead of other or unknown. | n/a |
+| Logged-out `/view` saves reported as unknown history, all rows | Yes | [logged-out /view group](https://github.com/Readplace/readplace.com/commit/9c858058f874187da34fcfb1ddaaaa0c06d79ecc), retained | Report plumbing, not a recovery. It worked only in its tests: a logged-out `/view` save records no resolution-on-view claim, and the search and classifier required one, so production still reported these rows as other or unknown. Fixed forward on 1 December; see the #1577 rows. | n/a |
 | HTML-escaped `&amp;` query separator in the stored key, row 1 | Ignored by key | None. The private key list was updated | The escape is written by the link's source (forwarded newsletters, a pasted address, an extension tab URL), not by Readplace. Decoding it would re-key 23 rows. The owner chose to act only if it recurs. | n/a |
 | McKinsey host block, row 2 | No code change | None | The owner saved the page with the browser extension, and the reader's capture now serves it: ready, with a summary. The crawler still cannot reach the origin, so the host block recorded on #1548 stands. | n/a, reader capture |
 | Reading-site single-page app, row 4, and an archive homepage, row 6 | No code change | None | Both are ready since the owner saved them with the extension. Their short bodies are why the summary was skipped. | n/a, reader capture |
@@ -338,3 +338,16 @@ Unique verified recoveries by a code fix: 0 of 6.
 | Code-hosting file address with no file path, row 3 | Ignored by key | None. The private key list was updated | The host answers that address with 302, 429 or 503 between tries, while the same commit's tree address loads. A single row, saved by the owner. | n/a |
 
 Unique verified recoveries: 0 of 4.
+
+## 1 December 2026, the rows on #1577
+
+[#1577](https://github.com/Readplace/readplace.com/issues/1577) reported 2 eligible failures. The denominator is those 2. Three logged-out `/view` saves that arrived during the run are reported on [#1582](https://github.com/Readplace/readplace.com/issues/1582).
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Logged-out `/view` saves still grouped as unknown history, both rows | Yes | [admission search without a claim](https://github.com/Readplace/readplace.com/commit/08954e390b980415fa4d8a9c4777ba9aa9da8d7f), retained; fixes forward [9c85805](https://github.com/Readplace/readplace.com/commit/9c858058f874187da34fcfb1ddaaaa0c06d79ecc) | Report plumbing, not a recovery. The admission search, the classifier and the incomplete-history note now accept an admission with no resolution-on-view claim. The next real scan put all 5 of its rows under "Logged-out /view save" and none under other or unknown. | n/a |
+| Package pages on a registry for names that do not exist, rows 1, 2 | Ignored by key | None. The private key list was updated | The registry answers 404 for both names, behind an edge challenge that the reason records as `blocked (edge-block)`. A real package on the same registry is ready. Revisit only if the reason label for a reachable 404 becomes worth fixing. | n/a |
+
+Unique verified recoveries: 0 of 2.
+
+On #1582, rows 1 and 2 are product homepages, not articles. Row 3 is an article whose origin answers Cloudflare 520 on every page, from production and from outside it. Its revisit condition is a recrawl once the origin answers. No actionable category remained, which met this run's stop rule.
