@@ -7,6 +7,7 @@ export {
 	DEFAULT_CRAWL_HEADERS,
 	CRAWL_PERSONAS,
 	PROXIED_FETCH_TIMEOUTS,
+	TWO_UNLOCKER_ATTEMPTS_FETCH_TIMEOUTS,
 } from "./crawl-article";
 export { isBlockClassStatus } from "./persona-fallback";
 export { extensionFromContentType } from "./extension-from-content-type";

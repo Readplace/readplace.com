@@ -1,5 +1,9 @@
 import assert from "node:assert";
-import { initCrawlFetch, PROXIED_CRAWL_HEADERS_MILLISECONDS } from "./crawl-fetch";
+import {
+	initCrawlFetch,
+	PROXIED_CRAWL_HEADERS_MILLISECONDS,
+	TWO_UNLOCKER_ATTEMPTS_CRAWL_HEADERS_MILLISECONDS,
+} from "./crawl-fetch";
 
 const stubFetch: typeof fetch = async () => new Response("ok");
 
@@ -219,6 +223,76 @@ describe("initCrawlFetch", () => {
 			assert.equal(response.status, 200);
 			assert.equal(await response.text(), "<html>article</html>");
 			assert.equal(primaryCalls, 2);
+		});
+	});
+
+	describe("when the unlocker's first challenge solve never answers", () => {
+		const SLOWEST_MEASURED_UNLOCK_MILLISECONDS = 71_700;
+
+		beforeEach(() => {
+			jest.useFakeTimers();
+		});
+
+		afterEach(() => {
+			jest.useRealTimers();
+		});
+
+		function challengedThenHangsThenUnlocks() {
+			let primaryCalls = 0;
+			const fetchThroughOriginAndUnlocker: typeof fetch = (_input, init) => {
+				primaryCalls += 1;
+				if (primaryCalls === 1) return Promise.resolve(new Response("challenge", { status: 403 }));
+				return new Promise((resolve, reject) => {
+					const signal = init?.signal;
+					assert(signal, "every leg receives a deadline");
+					const unlocked =
+						primaryCalls === 2
+							? undefined
+							: setTimeout(() => resolve(new Response("%PDF-1.7")), SLOWEST_MEASURED_UNLOCK_MILLISECONDS);
+					signal.addEventListener(
+						"abort",
+						() => {
+							clearTimeout(unlocked);
+							reject(signal.reason);
+						},
+						{ once: true },
+					);
+				});
+			};
+			const challenged = async (): Promise<Response> => new Response("challenge", { status: 403 });
+			const crawlFetch = initCrawlFetch({
+				fetch: fetchThroughOriginAndUnlocker,
+				personas: [{ name: "test", headers: { "user-agent": "test" } }],
+				isBlocked: () => false,
+				logInfo: () => {},
+				fetchH2: challenged,
+				fetchCurl: challenged,
+				egress: { kind: "direct-then-proxy", proxyUrl: "http://proxy.example:8080" },
+			});
+			return { crawlFetch, primaryCalls: () => primaryCalls };
+		}
+
+		it("takes the PDF from a second full unlocker attempt within the two-attempt header budget", async () => {
+			const { crawlFetch, primaryCalls } = challengedThenHangsThenUnlocks();
+
+			const pending = crawlFetch("https://example.com/doc.pdf", { budgetMs: TWO_UNLOCKER_ATTEMPTS_CRAWL_HEADERS_MILLISECONDS });
+			await jest.advanceTimersByTimeAsync(TWO_UNLOCKER_ATTEMPTS_CRAWL_HEADERS_MILLISECONDS);
+			const response = await pending;
+
+			assert.equal(response.status, 200);
+			assert.equal(await response.text(), "%PDF-1.7");
+			assert.equal(primaryCalls(), 3);
+		});
+
+		it("runs out of header time under the one-attempt proxied header budget", async () => {
+			const { crawlFetch } = challengedThenHangsThenUnlocks();
+
+			const pending = assert.rejects(
+				crawlFetch("https://example.com/doc.pdf", { budgetMs: PROXIED_CRAWL_HEADERS_MILLISECONDS }),
+				{ name: "TimeoutError" },
+			);
+			await jest.advanceTimersByTimeAsync(PROXIED_CRAWL_HEADERS_MILLISECONDS);
+			await pending;
 		});
 	});
 

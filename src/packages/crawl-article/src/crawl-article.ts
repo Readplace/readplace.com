@@ -13,7 +13,7 @@ import type {
 	PrefetchedPdf,
 } from "./crawl-article.types";
 import { deadlineReason } from "./crawl-budget";
-import { type CrawlFetch, PROXIED_CRAWL_HEADERS_MILLISECONDS } from "./crawl-fetch";
+import { type CrawlFetch, PROXIED_CRAWL_HEADERS_MILLISECONDS, TWO_UNLOCKER_ATTEMPTS_CRAWL_HEADERS_MILLISECONDS } from "./crawl-fetch";
 import { isBufferedFastlyClientChallenge } from "./fastly-client-challenge";
 import { decideFetchFailure, type FetchRetryDecision } from "./fetch-retry-decision";
 import { extractThumbnailCandidates, initFetchThumbnailImage, type LogThumbnailNotDelivered } from "./extract-thumbnail";
@@ -55,6 +55,11 @@ const DEFAULT_FETCH_TIMEOUTS = { headersMs: 30000, bodyMs: 180000 } as const;
  */
 export const PROXIED_FETCH_TIMEOUTS = {
 	headersMs: PROXIED_CRAWL_HEADERS_MILLISECONDS,
+	bodyMs: DEFAULT_FETCH_TIMEOUTS.bodyMs,
+} as const;
+
+export const TWO_UNLOCKER_ATTEMPTS_FETCH_TIMEOUTS = {
+	headersMs: TWO_UNLOCKER_ATTEMPTS_CRAWL_HEADERS_MILLISECONDS,
 	bodyMs: DEFAULT_FETCH_TIMEOUTS.bodyMs,
 } as const;
 

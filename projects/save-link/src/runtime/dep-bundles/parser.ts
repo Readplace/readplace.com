@@ -11,6 +11,7 @@ import {
 	initFetchPinnedCrawl,
 	CRAWL_PERSONAS,
 	PROXIED_FETCH_TIMEOUTS,
+	TWO_UNLOCKER_ATTEMPTS_FETCH_TIMEOUTS,
 } from "@packages/crawl-article";
 import { isBlockedIpAddress } from "@packages/domain/article";
 import type { CoverageRuleModes } from "@packages/domain/article";
@@ -119,7 +120,7 @@ export function initComprehensiveParserDepBundle(deps: {
 			logError: deps.logError,
 			logInfo: deps.logInfo,
 			logThumbnailNotDelivered: deps.logThumbnailNotDelivered,
-			fetchTimeouts: PROXIED_FETCH_TIMEOUTS,
+			fetchTimeouts: TWO_UNLOCKER_ATTEMPTS_FETCH_TIMEOUTS,
 		}),
 		findAdoptedFetchUrl: deps.findAdoptedFetchUrl,
 	});
