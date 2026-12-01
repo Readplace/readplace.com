@@ -20,6 +20,7 @@ import { selectPassage } from "./highlight-a-passage.browser";
 import { CONNECTOR_REDIRECT_URI, gotoConsent, registerConnector } from "./oauth-consent";
 import { seedChromeGrant } from "./oauth-revoke/seed-grant";
 import { type RenderedInk, collectRenderedInk } from "./rendered-ink.browser";
+import { cancellationEndInsideWarning } from "./cancellation-warning-seed";
 import { trialEndShowingTiles } from "./trial-countdown-seed";
 import { MACOS_CHROME_USER_AGENT } from "./user-agents";
 
@@ -770,7 +771,7 @@ test.describe("Chip tones hold their WCAG contrast in both themes", () => {
 			const email = `colour-contrast-chip-${state}-${testInfo.workerIndex}-${Date.now()}@example.com`;
 			const userId = await createChipReader(page, email);
 			const seeded = await page.request.post(`${BASE_URL}/e2e/seed-subscription-state`, {
-				data: { userId, state, at: "2027-03-01T00:00:00.000Z" },
+				data: { userId, state, at: cancellationEndInsideWarning() },
 			});
 			assert.equal(seeded.status(), 201);
 			await loginChipReader(page, email);

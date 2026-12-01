@@ -133,6 +133,41 @@ describe("toSubscriptionBannerState — trial lead", () => {
 	});
 });
 
+describe("toSubscriptionBannerState — cancellation warning window", () => {
+	const ONE_DAY_MS = 86_400_000;
+
+	function bannerWithRemaining(remainingMs: number) {
+		return toSubscriptionBannerState(
+			{
+				tier: "paid",
+				banner: "cancellation-scheduled",
+				cancellationEffectiveAt: new Date(NOW.getTime() + remainingMs).toISOString(),
+			},
+			NOW,
+			{ upgradeOffer: undefined, freePlanBannerDismissed: false },
+		);
+	}
+
+	it("hides the warning at 30 days plus one millisecond", () => {
+		expect(bannerWithRemaining(30 * ONE_DAY_MS + 1)).toEqual({ state: "none" });
+	});
+
+	it("hides the warning for an annual subscription cancelled just after paying", () => {
+		expect(bannerWithRemaining(364 * ONE_DAY_MS)).toEqual({ state: "none" });
+	});
+
+	it("shows the end date at exactly 30 days", () => {
+		const effectiveAt = new Date(NOW.getTime() + 30 * ONE_DAY_MS).toISOString();
+		const banner = bannerWithRemaining(30 * ONE_DAY_MS);
+		assert(banner.state === "cancellation-scheduled", "the warning must show at exactly 30 days");
+		assert.equal(banner.cancellationEffectiveAt.iso, effectiveAt);
+	});
+
+	it("shows the warning five days before the end", () => {
+		expect(bannerWithRemaining(5 * ONE_DAY_MS).state).toBe("cancellation-scheduled");
+	});
+});
+
 describe("toReadlistViewModel", () => {
 	it("passes readlist identities through to the status confirmation", () => {
 		const readlists = [DEFAULT_READLIST, { slug: ReadlistSlugSchema.parse("work"), label: "Work" }];
