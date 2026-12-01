@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { accountKindleUrl, kindleNoticeOf, renderKindleSection } from "./account-kindle.component";
 import type { Request, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
@@ -10,11 +11,13 @@ import type {
 	FindUserPasswordStatus,
 	SetUserAppearance,
 	SetUserDisplayName,
+	SetKindleAddress,
 } from "@packages/provider-contracts/auth";
 import {
 	AppearancePreferenceSchema,
 	DISPLAY_NAME_MAX_LENGTH,
 	parseDisplayNameInput,
+	KindleAddressSchema,
 } from "@packages/domain/user";
 import { OAuthClientIdSchema } from "@packages/domain/oauth";
 import type { RevokeUserOAuthClient } from "@packages/provider-contracts/oauth";
@@ -152,6 +155,7 @@ interface AccountDependencies {
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
 	setUserDisplayName: SetUserDisplayName;
+	setKindleAddress: SetKindleAddress;
 	deleteAccount: DeleteAccount;
 	listConnectedOAuthClients: ListConnectedOAuthClients;
 	revokeUserOAuthClient: RevokeUserOAuthClient;
@@ -275,6 +279,9 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			appShell: isAppShell(req),
 			platform: nativeSurfaceOf(req),
 		});
+		const kindleSectionHtml = isNativeSurface(req)
+			? ""
+			: renderKindleSection({ kindleAddress: user.kindleAddress, notice: kindleNoticeOf(req.query) });
 		const webVm = toAccountViewModel({
 			access: input.access,
 			queryState,
@@ -300,6 +307,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 							security,
 							appearance: appearanceSection,
 							connectedApps,
+							kindleSectionHtml,
 							surface: { backLink: { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label } },
 						},
 					),
@@ -319,7 +327,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 		sendComponent(
 			req,
 			res,
-			Base(AccountPage(vm, { profile, security, appearance: appearanceSection, connectedApps }), bannerState),
+			Base(AccountPage(vm, { profile, security, appearance: appearanceSection, connectedApps, kindleSectionHtml }), bannerState),
 		);
 	}
 
@@ -1015,6 +1023,25 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			303,
 			buildAccountUrl({ appShell: isAppShell(req), surfacePlatform: nativeSurfaceOf(req) }),
 		);
+	});
+
+	router.post("/kindle", async (req: Request, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const accountUrl = buildAccountUrl({ appShell: isAppShell(req), surfacePlatform: nativeSurfaceOf(req) });
+		const parsed = KindleAddressSchema.safeParse(req.body?.kindleAddress);
+		if (!parsed.success) {
+			res.redirect(303, accountKindleUrl({ accountUrl, notice: "invalid" }));
+			return;
+		}
+		await deps.setKindleAddress({ userId: req.userId, kindleAddress: parsed.data });
+		res.redirect(303, accountKindleUrl({ accountUrl, notice: "saved" }));
+	});
+
+	router.post("/kindle/remove", async (req: Request, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		await deps.setKindleAddress({ userId: req.userId, kindleAddress: undefined });
+		const accountUrl = buildAccountUrl({ appShell: isAppShell(req), surfacePlatform: nativeSurfaceOf(req) });
+		res.redirect(303, accountKindleUrl({ accountUrl, notice: "removed" }));
 	});
 
 	router.post("/profile", async (req: Request, res: Response) => {

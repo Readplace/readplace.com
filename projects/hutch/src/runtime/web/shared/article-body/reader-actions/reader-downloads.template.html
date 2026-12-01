@@ -1,15 +1,18 @@
 {{#if menu}}
-<div id="reader-menu-downloads-slot" class="article-body__menu-slot {{#if visible}}article-body__menu-slot--visible{{else}}article-body__menu-slot--hidden{{/if}}" data-test-menu-downloads-slot{{#if oob}} hx-swap-oob="outerHTML"{{/if}}>
-  {{#if link}}
-  <a id="reader-menu-download-epub" class="menu__item article-body__menu-link" href="{{link.href}}" data-test-menu-download="epub">{{icon "download"}}<span>Download EPUB</span></a>
-  {{/if}}
-  {{#if popover}}
-  <button class="menu__item article-body__menu-popover-item" type="button" popovertarget="{{popover.popoverId}}" aria-haspopup="dialog"{{#if popover.disabled}} aria-disabled="true"{{/if}} data-test-action="menu-{{popover.testAction}}">{{icon "download"}}<span>Download EPUB</span></button>
-  <details class="article-body__menu-fallback" data-test-menu-download-fallback>
-    <summary class="menu__item"{{#if popover.disabled}} aria-disabled="true"{{/if}}>{{icon "download"}}<span>Download EPUB</span></summary>
-    <div class="article-body__menu-fallback-panel">{{{popover.fallbackHtml}}}</div>
-  </details>
-  {{/if}}
+<div id="reader-menu-downloads-slot" class="article-body__menu-slot{{#if sendHtml}} article-body__menu-slot--sends{{/if}} {{#if visible}}article-body__menu-slot--visible{{else}}article-body__menu-slot--hidden{{/if}}" data-test-menu-downloads-slot{{#if oob}} hx-swap-oob="outerHTML"{{/if}}>
+  <div class="article-body__menu-download">
+    {{#if link}}
+    <a id="reader-menu-download-epub" class="menu__item article-body__menu-link" href="{{link.href}}" data-test-menu-download="epub">{{icon "download"}}<span>Download EPUB</span></a>
+    {{/if}}
+    {{#if popover}}
+    <button class="menu__item article-body__menu-popover-item" type="button" popovertarget="{{popover.popoverId}}" aria-haspopup="dialog"{{#if popover.disabled}} aria-disabled="true"{{/if}} data-test-action="menu-{{popover.testAction}}">{{icon "download"}}<span>Download EPUB</span></button>
+    <details class="article-body__menu-fallback" data-test-menu-download-fallback>
+      <summary class="menu__item"{{#if popover.disabled}} aria-disabled="true"{{/if}}>{{icon "download"}}<span>Download EPUB</span></summary>
+      <div class="article-body__menu-fallback-panel">{{{popover.fallbackHtml}}}</div>
+    </details>
+    {{/if}}
+  </div>
+  {{{sendHtml}}}
 </div>
 {{else}}
 <div id="reader-downloads-slot" class="article-body__downloads-slot {{#if visible}}article-body__downloads-slot--visible{{else}}article-body__downloads-slot--hidden{{/if}}" data-test-downloads-slot{{#if oob}} hx-swap-oob="outerHTML"{{/if}}>
@@ -23,5 +26,6 @@
     <div class="article-body__download-fallback-panel">{{{popover.fallbackHtml}}}</div>
   </details>
   {{/if}}
+  {{{sendHtml}}}
 </div>
 {{/if}}

@@ -1,0 +1,46 @@
+<section class="account-section" aria-labelledby="{{sectionId}}" data-test-account-section="kindle">
+          <h2 class="account-section__heading" id="{{sectionId}}">{{t "accountKindle.heading"}}</h2>
+          {{{alertHtml}}}
+          <div class="account-section__card" data-test-account-kindle>
+            <div class="account-row" data-test-settings-row="kindle-address">
+              <span class="account-row__icon" aria-hidden="true">{{icon "book"}}</span>
+              <div class="account-row__text account-kindle__text">
+                <h3 class="account-row__title">{{t "accountKindle.address.title"}}</h3>
+                <p class="account-row__description">{{t "accountKindle.address.description"}}</p>
+                {{#if storedAddress}}
+                <p class="account-row__description" data-test-kindle-address>{{storedAddress}}</p>
+                {{else}}
+                <p class="account-row__description" data-test-kindle-address-none>{{t "accountKindle.address.none"}}</p>
+                <form class="account-kindle__form" method="POST" action="{{setAction}}" data-test-kindle-form>
+                  <div class="form-field">
+                    <label class="form-field__label" for="account-kindle-address">{{t "accountKindle.address.label"}}</label>
+                    <input class="form-input" id="account-kindle-address" type="email" name="kindleAddress" placeholder="{{t "accountKindle.address.placeholder"}}" autocomplete="off" required{{#if invalid}} aria-invalid="true" aria-describedby="account-kindle-address-error" autofocus{{/if}}>
+                    {{#if invalid}}<p class="form-field__error" id="account-kindle-address-error" data-test-kindle-address-error>{{t "accountKindle.address.invalid"}}</p>{{/if}}
+                  </div>
+                  <button type="submit" class="btn btn--primary btn--m" data-test-action="kindle-save">{{t "accountKindle.address.save"}}</button>
+                </form>
+                {{/if}}
+              </div>
+              {{#if storedAddress}}
+              <form class="account-row__actions" method="POST" action="{{removeAction}}" data-test-kindle-remove-form>
+                <button type="submit" class="btn btn--neutral btn--m" data-test-action="kindle-remove">{{icon "trash"}}<span>{{t "accountKindle.address.remove"}}</span></button>
+              </form>
+              {{/if}}
+            </div>
+            <div class="account-row" data-test-settings-row="kindle-approve">
+              <span class="account-row__icon" aria-hidden="true">{{icon "check-circle"}}</span>
+              <div class="account-row__text account-kindle__text">
+                <h3 class="account-row__title">{{t "accountKindle.approve.title"}}</h3>
+                <p class="account-row__description" data-test-kindle-sender>{{t "accountKindle.approve.intro" sender=sender}}</p>
+                <ol class="account-kindle__steps">
+                  <li><a href="{{manageContentHref}}" rel="noopener" target="_blank">{{t "accountKindle.approve.steps.open"}}</a></li>
+                  <li>{{t "accountKindle.approve.steps.preferences"}}</li>
+                  <li>{{t "accountKindle.approve.steps.approvedList"}}</li>
+                  <li>{{t "accountKindle.approve.steps.add" sender=sender}}</li>
+                </ol>
+                <p class="account-row__description">{{t "accountKindle.approve.helpBefore"}} <a href="{{helpHref}}" rel="noopener" target="_blank" data-test-kindle-help-link>{{t "accountKindle.approve.helpLink"}}</a>{{t "accountKindle.approve.helpAfter"}}</p>
+                <p class="account-row__description">{{t "accountKindle.approve.cannotSee"}}</p>
+              </div>
+            </div>
+          </div>
+        </section>

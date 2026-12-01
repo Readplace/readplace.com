@@ -625,12 +625,17 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 				reason: "Counts several-link EPUB book downloads and what each left out, read with the same Logs Insights query as epub_book_started.",
 			},
 			{
+				event: ANALYTICS_EVENTS.epubSent,
+				reason:
+					"Counts Send to Kindle and Email me the EPUB presses by destination and outcome, read with an ad-hoc Logs Insights query for the launch measurement 28 days after release.",
+			},
+			{
 				event: ANALYTICS_EVENTS.viewEndCtaShown,
 				reason: "Counts renders of the public reader's Keep this one block, read with the Logs Insights query in plan 02 Verification 5.",
 			},
 		];
 		const queryOnly = new Set(queryOnlyEvents.map((e) => e.event));
-		expect(queryOnly.size).toBe(4);
+		expect(queryOnly.size).toBe(5);
 		const declared = [
 			...Object.values(ANALYTICS_EVENTS),
 			...Object.values(CONVERSION_EVENTS),

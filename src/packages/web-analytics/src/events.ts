@@ -54,6 +54,7 @@ export const ANALYTICS_EVENTS = {
 	epubImagesOverBudget: "epub_images_over_budget",
 	epubBookStarted: "epub_book_started",
 	epubBookDownloaded: "epub_book_downloaded",
+	epubSent: "epub_sent",
 } as const;
 
 export const KEEP_OFFER_SURFACES = {

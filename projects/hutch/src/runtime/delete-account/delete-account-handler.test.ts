@@ -12,7 +12,7 @@ import {
 	normalizeMessageId,
 } from "@packages/domain/inbox";
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
-import { UserIdSchema, type UserId } from "@packages/domain/user";
+import { KindleAddressSchema, UserIdSchema, type UserId } from "@packages/domain/user";
 import { Logger, noopLogger } from "@packages/logger";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
 import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highlights";
@@ -1159,6 +1159,17 @@ describe("delete-account handler", () => {
 
 		assert.deepEqual(s.revokeIdpCalls, [account.userId]);
 		assert.deepEqual(s.appleRevokeCalls, []);
+	});
+
+	it("deletes the stored Send to Kindle address with the users row", async () => {
+		const s = buildSubject();
+		const account = await seedAccount(s, { label: "kindle", email: "kindle@example.com", subscription: "none" });
+		await s.auth.setKindleAddress({ userId: account.userId, kindleAddress: KindleAddressSchema.parse("reader@kindle.com") });
+		assert.equal((await s.auth.findUserById(account.userId))?.kindleAddress, "reader@kindle.com");
+
+		await run(s, [{ messageId: "msg-kindle", body: bodyFor(account.userId) }]);
+
+		assert.equal(await s.auth.findUserById(account.userId), null);
 	});
 
 	it("revokes the Sign in with Apple grant using the refresh token stored on the auth row", async () => {

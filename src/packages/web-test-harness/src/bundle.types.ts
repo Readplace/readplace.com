@@ -303,6 +303,7 @@ import type {
 	ReverseScheduledCancellation,
 	SaveAppleRefreshToken,
 	SetQueueDigestOptOut,
+	SetKindleAddress,
 	SetUserAppearance,
 	SetUserDisplayName,
 	AllocateSavedAt,
@@ -384,6 +385,7 @@ export interface AuthBundle {
 	findUserContactByUserId: FindUserContactByUserId;
 	setUserAppearance: SetUserAppearance;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
+	setKindleAddress: SetKindleAddress;
 	setUserDisplayName: SetUserDisplayName;
 	deleteUser: (email: string) => Promise<void>;
 	backdateRegistration: (params: { userId: UserId; registeredAt: string }) => Promise<void>;

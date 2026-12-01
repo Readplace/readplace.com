@@ -314,8 +314,8 @@ test.describe("Deleting from the reader", () => {
 		await page.route(`**/queue/${articleId}/view`, async (route) => {
 			const response = await route.fetch();
 			const body = (await response.text()).replace(
-				'id="reader-menu-downloads-slot" class="article-body__menu-slot article-body__menu-slot--visible"',
-				'id="reader-menu-downloads-slot" class="article-body__menu-slot article-body__menu-slot--hidden"',
+				/(id="reader-menu-downloads-slot" class="[^"]*)article-body__menu-slot--visible/,
+				"$1article-body__menu-slot--hidden",
 			);
 			await route.fulfill({ response, body });
 		});

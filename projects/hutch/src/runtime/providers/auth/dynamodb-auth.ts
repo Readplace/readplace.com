@@ -15,6 +15,7 @@ import {
 	UserIdSchema,
 	AppearancePreferenceSchema,
 	DisplayNameSchema,
+	KindleAddressSchema,
 	normalizeEmail,
 	canonicalizeEmail,
 	gmailIdentityKey,
@@ -58,6 +59,7 @@ import type {
 	MarkActivationThresholdReached,
 	SetKeepOfferDismissed,
 	SetQueueDigestOptOut,
+	SetKindleAddress,
 	MarkSessionAdminMfaVerified,
 	SetSessionReadlistFilter,
 	SetUserAppearance,
@@ -99,6 +101,7 @@ const UserRow = z.object({
 	displayName: dynamoField(DisplayNameSchema),
 	signupOAuthClientId: dynamoField(OAuthClientIdSchema),
 	queueDigestOptOutAt: dynamoField(z.string()),
+	kindleAddress: dynamoField(KindleAddressSchema),
 	earlyIntentionalSaves: dynamoField(z.number()),
 	activationThresholdReachedAt: dynamoField(z.string()),
 	keepOfferDismissedAt: dynamoField(z.string()),
@@ -213,6 +216,7 @@ export function initDynamoDbAuth(deps: {
 	setHomeReadlist: SetHomeReadlist;
 	setUserDisplayName: SetUserDisplayName;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
+	setKindleAddress: SetKindleAddress;
 	markActivationThresholdReached: MarkActivationThresholdReached;
 	setKeepOfferDismissed: SetKeepOfferDismissed;
 } {
@@ -633,13 +637,14 @@ export function initDynamoDbAuth(deps: {
 		if (email === null) return null;
 		const row = await users.get(
 			{ email },
-			{ projection: ["email", "userId", "deletedAt", "exportDeliveredRequestedAt"], consistentRead: true },
+			{ projection: ["email", "userId", "deletedAt", "exportDeliveredRequestedAt", "kindleAddress"], consistentRead: true },
 		);
 		if (row === undefined || row.userId !== userId) return null;
 		return {
 			email: row.email,
 			deletedAt: row.deletedAt,
 			exportDeliveredRequestedAt: row.exportDeliveredRequestedAt,
+			kindleAddress: row.kindleAddress,
 		};
 	};
 
@@ -671,6 +676,7 @@ export function initDynamoDbAuth(deps: {
 			keepOfferDismissedAt: row.keepOfferDismissedAt,
 			earlyIntentionalSaves: row.earlyIntentionalSaves ?? 0,
 			ageLockedAt: row.ageLockedAt,
+			kindleAddress: row.kindleAddress,
 		};
 	};
 
@@ -802,6 +808,25 @@ export function initDynamoDbAuth(deps: {
 		});
 	};
 
+	const setKindleAddress: SetKindleAddress = async ({ userId, kindleAddress }) => {
+		const email = await findEmailByUserId(userId);
+		if (email === null) return;
+		if (kindleAddress === undefined) {
+			await users.update({
+				Key: { email },
+				UpdateExpression: "REMOVE kindleAddress",
+				ConditionExpression: "attribute_exists(email)",
+			});
+			return;
+		}
+		await users.update({
+			Key: { email },
+			UpdateExpression: "SET kindleAddress = :kindleAddress",
+			ConditionExpression: "attribute_exists(email)",
+			ExpressionAttributeValues: { ":kindleAddress": kindleAddress },
+		});
+	};
+
 	const updatePassword: UpdatePassword = async ({ email, password, updatedAt }) => {
 		const normalizedEmail = normalizeEmail(email);
 		const passwordHash = await hashPassword(password);
@@ -852,6 +877,7 @@ export function initDynamoDbAuth(deps: {
 		setHomeReadlist,
 		setUserDisplayName,
 		setQueueDigestOptOut,
+		setKindleAddress,
 		markActivationThresholdReached,
 		setKeepOfferDismissed,
 	};

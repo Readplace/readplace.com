@@ -78,14 +78,13 @@ async function processCommand(
 	const { userId, requestedAt } = detail;
 	deps.logger.info("[ExportUserData] starting export", { userId: detail.userId });
 
-	const beforeExport = decideExportDelivery({
-		recipient: await deps.findExportRecipient(userId),
-		requestedAt,
-	});
+	const recipient = await deps.findExportRecipient(userId);
+	const beforeExport = decideExportDelivery({ recipient, requestedAt });
 	if (beforeExport.outcome === "refused") {
 		await finishAsRefused({ detail, reason: beforeExport.reason, deps });
 		return;
 	}
+	assert(recipient, "an export that may be delivered has a recipient");
 
 	const highlightsByArticle = groupHighlightsByArticle(await deps.listAllUserHighlights(userId));
 	const articles: ExportEnvelope["articles"] = [];
@@ -136,6 +135,7 @@ async function processCommand(
 
 	const exportedAt = deps.now().toISOString();
 	const envelope: ExportEnvelope = {
+		account: { kindleAddress: recipient.kindleAddress ?? null },
 		engagement: await deps.engagementState.findEngagement(userId),
 		starterPack: await deps.engagementState.findStarterPack(userId),
 		readlists: await deps.listReadlistDefinitions(userId),

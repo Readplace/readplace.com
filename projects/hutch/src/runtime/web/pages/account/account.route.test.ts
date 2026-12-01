@@ -645,6 +645,7 @@ describe("GET /account (headed sections)", () => {
 			"subscription",
 			"connected-apps",
 			"appearance",
+			"kindle",
 			"data",
 			"danger",
 		]);
@@ -654,6 +655,7 @@ describe("GET /account (headed sections)", () => {
 			"Subscription & billing",
 			"Connected apps",
 			"Appearance",
+			"Send to Kindle",
 			"Your data",
 			"Danger zone",
 		]);
@@ -4824,5 +4826,96 @@ describe("POST /account/subscribe from the Keep Readplace panel", () => {
 
 		expect(response.status).toBe(400);
 		expect(harness.hostedCheckout.createdCheckoutSessions()).toEqual([]);
+	});
+});
+
+describe("Account page Send to Kindle section", () => {
+	const SET_PATH = "/account/kindle?utm_source=account-kindle&utm_medium=internal&utm_content=save-address";
+	const REMOVE_PATH = "/account/kindle/remove?utm_source=account-kindle&utm_medium=internal&utm_content=remove-address";
+
+	function kindleSection(doc: Document): Element {
+		const section = doc.querySelector('[data-test-account-section="kindle"]');
+		assert(section, "the Send to Kindle section must render");
+		return section;
+	}
+
+	it("sits between Appearance and Your data, with an add form and Amazon's approved-sender steps naming Readplace's sender", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { agent } = await loginUser(harness, "reader@example.com");
+
+		const doc = new JSDOM((await agent.get("/account")).text).window.document;
+
+		const order = Array.from(doc.querySelectorAll("[data-test-account-section]"), (section) => section.getAttribute("data-test-account-section"));
+		expect(order.slice(order.indexOf("appearance"), order.indexOf("data") + 1)).toEqual(["appearance", "kindle", "data"]);
+		const section = kindleSection(doc);
+		expect(section.querySelector("h2")?.id).toBe("account-section-kindle");
+		expect(section.querySelector("[data-test-kindle-form]")?.getAttribute("action")).toBe(SET_PATH);
+		expect(section.querySelector("[data-test-kindle-sender]")?.textContent).toContain("readplace@readplace.com");
+		expect(section.querySelector("[data-test-kindle-help-link]")?.getAttribute("href")).toBe(
+			"https://www.amazon.com/gp/help/customer/display.html?nodeId=GX9XLEVV8G4DB28H",
+		);
+		expect(describeUntrackedCtas(findUntrackedCtas(section.outerHTML, { skipSelectors: [], ownOrigin: TEST_APP_ORIGIN }))).toEqual([]);
+	});
+
+	it("saves a Send to Kindle address in lower case, shows it with a remove form, and confirms the save", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { agent, userId } = await loginUser(harness, "reader@example.com");
+
+		const post = await agent.post(SET_PATH).type("form").send({ kindleAddress: " Reader@Kindle.com " });
+
+		expect(post.status).toBe(303);
+		expect(post.headers.location).toBe("/account?kindle=saved#account-section-kindle");
+		expect((await harness.auth.findUserById(userId))?.kindleAddress).toBe("reader@kindle.com");
+		const section = kindleSection(new JSDOM((await agent.get(post.headers.location)).text).window.document);
+		expect(section.querySelector("[data-test-kindle-address]")?.textContent).toBe("reader@kindle.com");
+		expect(section.querySelector("[data-test-kindle-remove-form]")?.getAttribute("action")).toBe(REMOVE_PATH);
+		expect(section.querySelector('[data-test-alert="kindle-address"]')?.getAttribute("data-test-alert-variant")).toBe("success");
+	});
+
+	it("refuses an address that is not on a Send to Kindle domain and shows why, storing nothing", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { agent, userId } = await loginUser(harness, "reader@example.com");
+
+		const post = await agent.post(SET_PATH).type("form").send({ kindleAddress: "reader@gmail.com" });
+
+		expect(post.headers.location).toBe("/account?kindle=invalid#account-section-kindle");
+		expect((await harness.auth.findUserById(userId))?.kindleAddress).toBeUndefined();
+		const section = kindleSection(new JSDOM((await agent.get(post.headers.location)).text).window.document);
+		expect(section.querySelector("[data-test-kindle-address-error]")?.textContent).toBe(
+			"Use your Send to Kindle address, which ends in @kindle.com or @free.kindle.com",
+		);
+		expect(section.querySelector("#account-kindle-address")?.getAttribute("aria-invalid")).toBe("true");
+	});
+
+	it("removes the stored address", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { agent, userId } = await loginUser(harness, "reader@example.com");
+		await agent.post(SET_PATH).type("form").send({ kindleAddress: "reader@kindle.com" });
+
+		const post = await agent.post(REMOVE_PATH).type("form").send({});
+
+		expect(post.headers.location).toBe("/account?kindle=removed#account-section-kindle");
+		expect((await harness.auth.findUserById(userId))?.kindleAddress).toBeUndefined();
+		const section = kindleSection(new JSDOM((await agent.get(post.headers.location)).text).window.document);
+		expect(section.querySelector("[data-test-kindle-address-none]")?.textContent).toBe("No address added yet.");
+	});
+
+	it("is left off the app surfaces, which offer no Send to Kindle action", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { agent } = await loginUser(harness, "reader@example.com");
+
+		const doc = new JSDOM((await agent.get("/account?platform=ios")).text).window.document;
+
+		const order = Array.from(doc.querySelectorAll("[data-test-account-section]"), (section) => section.getAttribute("data-test-account-section"));
+		expect(order.slice(order.indexOf("appearance"), order.indexOf("data") + 1)).toEqual(["appearance", "data"]);
+	});
+
+	it("keeps the app shell across the redirect", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { agent } = await loginUser(harness, "reader@example.com");
+
+		const post = await agent.post(`${SET_PATH}&shell=app`).type("form").send({ kindleAddress: "reader@kindle.com" });
+
+		expect(post.headers.location).toBe("/account?shell=app&kindle=saved#account-section-kindle");
 	});
 });

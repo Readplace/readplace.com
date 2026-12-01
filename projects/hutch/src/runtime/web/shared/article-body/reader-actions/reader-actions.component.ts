@@ -13,6 +13,7 @@ import {
 import { DOWNLOAD_GUIDE_POPOVER_ID, renderDownloadGuideFallback } from "../../download-guide/download-guide.component";
 import type { EpubDownloadGuide } from "../../epub/epub-download-guide";
 import { articleEpubHref } from "../../epub/epub-link";
+import { renderSendEpubForms, type SendEpubActions } from "../../epub/send-epub-actions.component";
 
 export const READLIST_PICKER_SCRIPT = `<script src="/client-dist/readlist-picker.client.js" defer></script>`;
 
@@ -61,6 +62,7 @@ interface OfferedSharing {
 	share?: ShareTrigger;
 	epubDownloadHref?: string;
 	epubDownloadGuide?: EpubDownloadGuide;
+	epubSend?: SendEpubActions;
 	withheld?: never;
 	shareWithheld?: never;
 }
@@ -71,6 +73,7 @@ interface WithheldSharing {
 	shareWithheld?: never;
 	epubDownloadHref?: never;
 	epubDownloadGuide?: never;
+	epubSend?: never;
 }
 
 interface ShareWithheldSharing {
@@ -79,6 +82,7 @@ interface ShareWithheldSharing {
 	withheld?: never;
 	epubDownloadHref?: string;
 	epubDownloadGuide?: EpubDownloadGuide;
+	epubSend?: SendEpubActions;
 }
 
 export type ReaderSharing = OfferedSharing | WithheldSharing | ShareWithheldSharing;
@@ -126,13 +130,19 @@ function markReadFields(action: MarkReadAction | undefined) {
 	};
 }
 
-function downloadsSlotView(params: { href: string | undefined; guide: EpubDownloadGuide | undefined; emphasis: DownloadEmphasis }) {
-	if (params.href === undefined) return { visible: false };
+function downloadsSlotView(params: {
+	href: string | undefined;
+	guide: EpubDownloadGuide | undefined;
+	emphasis: DownloadEmphasis;
+	send: SendEpubActions | undefined;
+}) {
+	if (params.href === undefined) return { visible: false, send: undefined };
 	const labelled = params.emphasis === "labelled";
-	if (params.guide === undefined) return { visible: true, labelled, link: { href: params.href } };
+	if (params.guide === undefined) return { visible: true, labelled, link: { href: params.href }, send: params.send };
 	return {
 		visible: true,
 		labelled,
+		send: params.send,
 		popover: {
 			popoverId: DOWNLOAD_GUIDE_POPOVER_ID,
 			fallbackHtml: renderDownloadGuideFallback(params.guide),
@@ -162,6 +172,7 @@ function downloadsView(actionBtns: ActionButtons) {
 	if (actionBtns.withheld !== undefined) {
 		return {
 			visible: true,
+			send: undefined,
 			popover: { ...actionBtns.withheld, testAction: "download-withheld", disabled: true },
 		};
 	}
@@ -169,6 +180,7 @@ function downloadsView(actionBtns: ActionButtons) {
 		href: actionBtns.epubDownloadHref,
 		guide: actionBtns.epubDownloadGuide,
 		emphasis: actionBtns.epubDownloadEmphasis ?? "icon",
+		send: actionBtns.epubSend,
 	});
 }
 
@@ -177,7 +189,13 @@ function renderReaderDownloads(params: {
 	placement: ReaderControlPlacement;
 	oob: boolean;
 }): string {
-	return render(DOWNLOADS_TEMPLATE, { ...params.view, menu: params.placement === "menu", oob: params.oob });
+	const { send, ...view } = params.view;
+	return render(DOWNLOADS_TEMPLATE, {
+		...view,
+		menu: params.placement === "menu",
+		oob: params.oob,
+		sendHtml: send === undefined || params.placement !== "menu" ? "" : renderSendEpubForms({ actions: send, placement: "menu" }),
+	});
 }
 
 function renderReaderShare(params: { actionBtns: ActionButtons; placement: ReaderControlPlacement }): string {
@@ -190,12 +208,13 @@ export function renderReaderDownloadsSlotOob(params: {
 	downloadHref: string;
 	guide: EpubDownloadGuide | undefined;
 	emphasis: DownloadEmphasis;
+	send: SendEpubActions | undefined;
 	placements: readonly ReaderControlPlacement[];
 }): string {
 	return params.placements
 		.map((placement) =>
 			renderReaderDownloads({
-				view: downloadsSlotView({ href: params.downloadHref, guide: params.guide, emphasis: params.emphasis }),
+				view: downloadsSlotView({ href: params.downloadHref, guide: params.guide, emphasis: params.emphasis, send: params.send }),
 				placement,
 				oob: true,
 			}),
@@ -207,11 +226,13 @@ export function renderReaderDownloadsOob(params: {
 	articleUrl: string;
 	appClient: SaveClient | undefined;
 	guide: EpubDownloadGuide | undefined;
+	send: SendEpubActions | undefined;
 }): string {
 	return renderReaderDownloadsSlotOob({
 		downloadHref: articleEpubHref({ articleUrl: params.articleUrl, utmSource: "reader", appClient: params.appClient }),
 		guide: params.guide,
 		emphasis: "icon",
+		send: params.send,
 		placements: ["toolbar", "menu"],
 	});
 }

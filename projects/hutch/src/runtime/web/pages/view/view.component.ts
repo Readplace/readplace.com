@@ -37,6 +37,7 @@ import type { ArticleVersion } from "../../shared/article-reader/article-reader.
 import { type DOWNLOAD_GUIDE_POPOVER_ID, renderDownloadGuideDialog } from "../../shared/download-guide/download-guide.component";
 import type { EpubDownloadGuide } from "../../shared/epub/epub-download-guide";
 import { articleEpubHref } from "../../shared/epub/epub-link";
+import { renderSendEpubForms, type SendEpubActions } from "../../shared/epub/send-epub-actions.component";
 import {
 	SHARE_DIALOG_POPOVER_ID,
 	SHARE_DIALOG_SCRIPT,
@@ -120,10 +121,16 @@ interface ViewEndCtaGuideAction {
 	popoverId: typeof DOWNLOAD_GUIDE_POPOVER_ID;
 }
 
-export type ViewEndCtaAction = ViewEndCtaFormAction | ViewEndCtaGuideAction;
+interface ViewEndCtaSendAction {
+	kind: "send";
+	key: "send-epub";
+	actions: SendEpubActions;
+}
+
+export type ViewEndCtaAction = ViewEndCtaFormAction | ViewEndCtaGuideAction | ViewEndCtaSendAction;
 
 export interface ViewEndCta {
-	heading: "Keep this one";
+	heading: string;
 	signedByFounder: boolean;
 	lines: readonly string[];
 	actions: readonly ViewEndCtaAction[];
@@ -143,6 +150,8 @@ function renderViewEndCtaAction(action: ViewEndCtaAction): string {
 			return render(VIEW_END_CTA_FORM_TEMPLATE, action);
 		case "guide":
 			return render(VIEW_END_CTA_GUIDE_TEMPLATE, action);
+		case "send":
+			return renderSendEpubForms({ actions: action.actions, placement: "end-cta" });
 	}
 }
 
@@ -201,6 +210,7 @@ export function renderViewDownloadsOob(params: {
 		downloadHref: viewEpubHref({ articleUrl: params.articleUrl, utmSource: "view-article" }),
 		guide: params.guide,
 		emphasis: params.emphasis,
+		send: undefined,
 		placements: ["toolbar"],
 	});
 }
@@ -257,6 +267,7 @@ export interface ViewPageInput {
 	epubDownloadHref?: string;
 	epubDownloadGuide?: EpubDownloadGuide;
 	epubDownloadEmphasis: DownloadEmphasis;
+	sendNoticeHtml: string;
 	saveTip: SaveTip;
 	extensionInstallUrl?: string;
 	crawlVersions?: ArticleVersion[];
@@ -321,7 +332,7 @@ export function ViewPage(input: ViewPageInput): PageBody {
 		summaryPollUrl: input.summaryPollUrl,
 		extensionInstallUrl: input.extensionInstallUrl,
 		appOrigin: input.appOrigin,
-		topActionsHtml: actions.top.to("text/html").body,
+		topActionsHtml: actions.top.to("text/html").body + input.sendNoticeHtml,
 		readerNotice: input.readerNotice,
 		report: share === undefined ? undefined : reportFor({ input, viewUrl: shareableViewUrl }),
 	});

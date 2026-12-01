@@ -1,7 +1,7 @@
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { ReadlistFilter } from "@packages/domain/article";
 import type { OAuthClientId, OAuthGrantId } from "@packages/domain/oauth";
-import type { AppearancePreference, AuthenticatedUserId, DisplayName, UserId } from "@packages/domain/user";
+import type { AppearancePreference, AuthenticatedUserId, DisplayName, KindleAddress, UserId } from "@packages/domain/user";
 
 export type CreateUserResult =
 	| { ok: true; userId: UserId }
@@ -132,6 +132,7 @@ export type FindUserByIdResult =
 			keepOfferDismissedAt: string | undefined;
 			earlyIntentionalSaves: number;
 			ageLockedAt: string | undefined;
+			kindleAddress: KindleAddress | undefined;
 		}
 	| null;
 
@@ -166,6 +167,11 @@ export type SetQueueDigestOptOut = (input: {
 	optedOutAt: string | undefined;
 }) => Promise<void>;
 
+export type SetKindleAddress = (input: {
+	userId: UserId;
+	kindleAddress: KindleAddress | undefined;
+}) => Promise<void>;
+
 export type MarkActivationThresholdReached = (input: { userId: UserId; at: Date }) => Promise<void>;
 
 export type SetKeepOfferDismissed = (input: { userId: UserId; dismissedAt: Date }) => Promise<void>;
@@ -196,6 +202,7 @@ export type ExportRecipient = {
 	email: string;
 	deletedAt?: string;
 	exportDeliveredRequestedAt?: string;
+	kindleAddress: KindleAddress | undefined;
 };
 
 export type FindExportRecipient = (userId: UserId) => Promise<ExportRecipient | null>;

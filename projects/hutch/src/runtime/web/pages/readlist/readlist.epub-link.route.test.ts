@@ -394,3 +394,55 @@ describe("GET /queue/:id/view Download on an uploaded audio or video item", () =
 		expect(response.headers["content-disposition"]).toMatch(/^attachment; filename=/);
 	});
 });
+
+describe("GET /queue/:id/view Send to Kindle and Email me the EPUB", () => {
+	function sendForms(container: Element) {
+		return Array.from(container.querySelectorAll("[data-test-send-epub-form]"), (form) => ({
+			destination: form.getAttribute("data-test-send-epub-form"),
+			action: form.getAttribute("action"),
+			url: form.querySelector('input[name="url"]')?.getAttribute("value"),
+			returnPath: form.querySelector('input[name="return"]')?.getAttribute("value"),
+		}));
+	}
+
+	it("offers both actions in the menu beside Download, returning to this reader page, and keeps them off the toolbar", async () => {
+		const { document, articleId } = await openReaderHarness({ ready: true, headers: BROWSER_REQUEST_HEADERS });
+
+		const expected = [
+			{
+				destination: "kindle",
+				action: "/send-epub?utm_source=reader&utm_medium=internal&utm_content=send-to-kindle",
+				url: ARTICLE_URL,
+				returnPath: `/queue/${articleId}/view`,
+			},
+			{
+				destination: "self",
+				action: "/send-epub?utm_source=reader&utm_medium=internal&utm_content=email-epub",
+				url: ARTICLE_URL,
+				returnPath: `/queue/${articleId}/view`,
+			},
+		];
+		expect(sendForms(downloadsSlot(document))).toEqual([]);
+		const menuSlot = document.querySelector("[data-test-menu-downloads-slot]");
+		assert(menuSlot, "the menu downloads slot must render");
+		expect(sendForms(menuSlot)).toEqual(expected);
+	});
+
+	it("shows the outcome of a send the reader just made", async () => {
+		const doc = await openReader({ ready: true, query: "?send-status=sent&send-to=self", headers: BROWSER_REQUEST_HEADERS });
+
+		const notice = doc.querySelector('[data-test-alert="send-epub"]');
+		assert(notice, "the send notice must render");
+		expect([notice.getAttribute("data-test-alert-variant"), notice.querySelector("[data-test-alert-title]")?.textContent]).toEqual([
+			"success",
+			"EPUB sent",
+		]);
+	});
+
+	it("offers neither action while the article has no content to download", async () => {
+		const doc = await openReader({ ready: false, headers: BROWSER_REQUEST_HEADERS });
+
+		const slot = downloadsSlot(doc);
+		expect([slot.classList.contains("article-body__downloads-slot--hidden"), sendForms(slot)]).toEqual([true, []]);
+	});
+});

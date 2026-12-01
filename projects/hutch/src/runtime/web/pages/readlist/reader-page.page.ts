@@ -1,4 +1,5 @@
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
+import { renderSendEpubNotice, sendEpubRequestState } from "../../shared/epub/send-epub-actions.component";
 
 import { generatedContentOf } from "../../generated-content-of";
 import assert from "node:assert";
@@ -199,7 +200,7 @@ export function initReaderPageRoutes(deps: Pick<
 	> & { buildArticleEpub: BuildArticleEpub }, shared: ReadlistShared): { router: Router; renderOwnerReader: RenderOwnerReader } {
 	const router = express.Router();
 	const readerHighlightOptions = initReaderHighlightOptions(deps);
-	const { requestReadlistContext, storeFor, reader, pollUrlBuilderFor, ownerReaderSection, readerPathForReadlist, readerReturnPath, epubGuideFor, issueLinksPanelFor } = shared;
+	const { requestReadlistContext, storeFor, reader, pollUrlBuilderFor, ownerReaderSection, readerPathForReadlist, readerReturnPath, epubGuideFor, issueLinksPanelFor, epubSendFor } = shared;
 
 	const resolveReaderPermalinkIn = (readlist: ReadlistSlug) =>
 		initReaderPermalink({
@@ -670,6 +671,8 @@ export function initReaderPageRoutes(deps: Pick<
 			),
 		};
 
+		const sendState = sendEpubRequestState(req.query);
+		const epubSend = epubSendFor({ req, article: ownedArticle, ready: sendState.ready });
 		sendComponent(
 			req, res,
 			settle(
@@ -706,6 +709,8 @@ export function initReaderPageRoutes(deps: Pick<
 					readerNotice: readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media),
 					epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
 					epubDownloadGuide: epubGuideFor(req, ownedArticle),
+					epubSend,
+					sendNoticeHtml: epubSend === undefined ? "" : renderSendEpubNotice(sendState),
 					issueLinks,
 					deletion,
 					highlights,

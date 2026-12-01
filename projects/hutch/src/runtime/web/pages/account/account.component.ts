@@ -338,6 +338,7 @@ export function AccountPage(
 		security: SecuritySectionViewModel;
 		appearance: AppearanceSectionViewModel;
 		connectedApps: ConnectedAppsSectionViewModel;
+		kindleSectionHtml: string;
 		surface?: AccountSurface;
 	},
 ): PageBody {
@@ -364,6 +365,7 @@ export function AccountPage(
 				profileFallbackFormHtml: page.profile.edits.map(renderAccountProfileFallbackForm).join(""),
 				securitySectionHtml: renderSecuritySection(page.security),
 				connectedAppsHtml: renderConnectedApps(page.connectedApps),
+				kindleSectionHtml: page.kindleSectionHtml,
 				appearance: page.appearance,
 				exportHref: EXPORT_HREF,
 				importHref: IMPORT_HREF,

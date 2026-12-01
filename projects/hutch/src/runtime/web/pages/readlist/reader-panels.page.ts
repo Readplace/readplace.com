@@ -77,7 +77,7 @@ export function initReaderPanelRoutes(
 	const router = express.Router();
 	const requestRelatedPasses = initRequestRelatedPasses(deps);
 	const readerHighlightOptions = initReaderHighlightOptions(deps);
-	const { saveArticleAtReadlistTop, requestReadlistContext, storeFor, reader, pollUrlBuilderFor, ownerReaderSection, readerPathForReadlist, readerReturnPath, epubGuideFor, issueLinksPanelFor } = shared;
+	const { saveArticleAtReadlistTop, requestReadlistContext, storeFor, reader, pollUrlBuilderFor, ownerReaderSection, readerPathForReadlist, readerReturnPath, epubGuideFor, issueLinksPanelFor, epubSendFor } = shared;
 
 	const ownerReaderViewFailedOob = (req: Request): ReaderViewFailedOob =>
 		isNativeSurface(req)
@@ -92,9 +92,15 @@ export function initReaderPanelRoutes(
 								downloadHref: readerEpubHrefFor(req, { article, appClient: appClientOf(req) }),
 								guide: epubGuideFor(req, article),
 								emphasis: "icon",
+								send: epubSendFor({ req, article, ready: undefined }),
 								placements: ["toolbar", "menu"],
 							})
-						: renderReaderDownloadsOob({ articleUrl, appClient: appClientOf(req), guide: epubGuideFor(req, article) })
+						: renderReaderDownloadsOob({
+								articleUrl,
+								appClient: appClientOf(req),
+								guide: epubGuideFor(req, article),
+								send: epubSendFor({ req, article, ready: undefined }),
+							})
 			: undefined;
 
 	const pollHighlightsFor = async (req: Request, article: SavedArticle): Promise<PollHighlights> =>

@@ -213,6 +213,7 @@ function flattenFixtureToAppDependencies(
 		setHomeReadlist: fixture.auth.setHomeReadlist,
 		setUserAppearance: fixture.auth.setUserAppearance,
 		setQueueDigestOptOut: fixture.auth.setQueueDigestOptOut,
+		setKindleAddress: fixture.auth.setKindleAddress,
 		setUserDisplayName: fixture.auth.setUserDisplayName,
 		userExistsByEmail: fixture.auth.userExistsByEmail,
 		updatePassword: fixture.auth.updatePassword,
