@@ -93,9 +93,7 @@ test("Failed articles canary", async () => {
 		historyEvidenceIncomplete: articles.some((article) => {
 			const logs = logMatches.get(article.key);
 			if (!logs?.ownerOpensCovered || !memberships?.has(article.key) || !publicViews.covered.has(article.key)) return true;
-			return article.fullCrawlRequestedAt !== undefined &&
-				article.fullCrawlRequestedAt === article.resolutionOnViewClaimedAt &&
-				!logs.admissionCovered;
+			return article.fullCrawlRequestedAt !== undefined && !logs.admissionCovered;
 		}),
 	});
 	await writeFile(issuePath, `${JSON.stringify(issue)}\n`, "utf8");

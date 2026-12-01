@@ -134,6 +134,14 @@ describe("failed article history groups", () => {
 		assert.equal(classify({ logs: { ...loggedOut, admissionCovered: false } }).historyGroup, "other-unknown");
 	});
 
+	it("groups a logged-out /view save that never claimed a resolution on view", () => {
+		const loggedOut = { ...listLogs, admissionSurface: "logged-out-view" } as const;
+		const unclaimed = { ...row, resolutionOnViewClaimedAt: undefined };
+		assert.equal(classify({ row: unclaimed, logs: loggedOut }).historyGroup, "logged-out-view-save");
+		assert.equal(classify({ row: { ...row, resolutionOnViewClaimedAt: SAVED }, logs: loggedOut }).historyGroup, "logged-out-view-save");
+		assert.equal(classify({ row: unclaimed }).historyGroup, "other-unknown");
+	});
+
 	it("keeps an unverified or mismatched admission unknown", () => {
 		const ambiguous: readonly Partial<HistoryInput>[] = [
 			{ logs: undefined },

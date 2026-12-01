@@ -142,7 +142,7 @@ test("ambiguous, unrelated, preceding and out-of-window dispatches cannot establ
 });
 
 test("a logged-out /view save admission is reported as the logged-out-view surface", async () => {
-	const saved = article("logged-out");
+	const saved = article("logged-out", { resolutionOnViewClaimedAt: undefined });
 	const { client } = fakeLogs((query) => isOwnerQuery(query) ? complete([]) : complete([
 		resultRow({
 			singleQuotedUrl: saved.originalUrl,
@@ -156,19 +156,19 @@ test("a logged-out /view save admission is reported as the logged-out-view surfa
 	});
 });
 
-test("only recent, in-lifetime admissions with matching claims can be searched", async () => {
+test("only recent, in-lifetime admissions can be searched", async () => {
 	const old = article("old", {
 		savedAt: "2026-09-01T10:00:00.000Z",
 		fullCrawlRequestedAt: "2026-10-01T10:00:00.000Z",
 		resolutionOnViewClaimedAt: "2026-10-01T10:00:00.000Z",
 	});
-	const stale = article("stale", { resolutionOnViewClaimedAt: SAVED_AT });
 	const future = article("future", {
 		fullCrawlRequestedAt: "2026-11-24T10:00:00.000Z",
 		resolutionOnViewClaimedAt: "2026-11-24T10:00:00.000Z",
 	});
 	const beforeSave = article("previous-lifetime", { savedAt: "2026-11-20T10:00:00.000Z" });
-	const articles = [old, stale, future, beforeSave];
+	const neverAdmitted = article("never-admitted", { fullCrawlRequestedAt: undefined });
+	const articles = [old, future, beforeSave, neverAdmitted];
 	const { client, queries } = fakeLogs(() => complete([]));
 	const report = await initFailureHistoryLogs({ client, now: () => CUTOFF.getTime() })({ articles, cutoff: CUTOFF });
 	assert.equal(queries.every(isOwnerQuery), true);

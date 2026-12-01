@@ -32,7 +32,8 @@ export function classifyFailureHistory(input: {
 	const reviewedAccess = input.reviewedAccess.get(attemptDigest);
 	const publicOpen = input.publicOpenRecorded || reviewedAccess === "public-reader-opened-before-failure";
 	const ownerOpens = logs?.ownerOpenTimes.filter((time) => time >= saved && time <= cutoff) ?? [];
-	const surface = logs?.admissionCovered && timestamp(row.resolutionOnViewClaimedAt) === admitted
+	const surface = logs?.admissionCovered &&
+		(logs.admissionSurface === "logged-out-view" || timestamp(row.resolutionOnViewClaimedAt) === admitted)
 		? logs.admissionSurface : undefined;
 	if (
 		reviewedAccess === "signed-in-reader-opened-before-failure" ||

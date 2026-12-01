@@ -136,8 +136,8 @@ function parseTime(value: string | undefined): number {
 }
 
 function admissionWindow(match: ArticleMatch, bounds: { retentionStart: number; cutoff: number }): Admission | undefined {
-	const { fullCrawlRequestedAt, resolutionOnViewClaimedAt } = match.article;
-	if (fullCrawlRequestedAt === undefined || fullCrawlRequestedAt !== resolutionOnViewClaimedAt) return undefined;
+	const { fullCrawlRequestedAt } = match.article;
+	if (fullCrawlRequestedAt === undefined) return undefined;
 	const requestedAt = parseTime(fullCrawlRequestedAt);
 	const start = requestedAt - ADMISSION_PRECEDING_MS;
 	const end = requestedAt + ADMISSION_FOLLOWING_MS;
