@@ -17,7 +17,7 @@ export function initRecrawlLinkInitiatedDlqHandler(
 	const { transitionAndPersist, logger } = deps;
 
 	return initSqsRecordHandler({
-		definition: { detailSchema: RecrawlLinkInitiatedEvent.detailSchema.pick({ url: true }) },
+		definition: { detailSchema: RecrawlLinkInitiatedEvent.detailSchema.pick({ url: true, saveAttemptId: true }).partial({ saveAttemptId: true }) },
 		logger,
 		malformed: { policy: "retry" },
 		failure: {
@@ -34,6 +34,7 @@ export function initRecrawlLinkInitiatedDlqHandler(
 				input: {
 					reason: { kind: "exhausted-retries", receiveCount } as const,
 					receiveCount,
+					saveAttemptId: detail.saveAttemptId,
 				},
 			});
 			logger.error(

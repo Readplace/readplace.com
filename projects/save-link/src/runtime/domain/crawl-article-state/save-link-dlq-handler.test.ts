@@ -56,6 +56,7 @@ describe("initSaveLinkDlqHandler", () => {
 			input: {
 				reason: { kind: "exhausted-retries", receiveCount: 4 },
 				receiveCount: 4,
+				saveAttemptId: "attempt-1",
 			},
 		});
 	});
@@ -118,6 +119,7 @@ describe("initSaveLinkDlqHandler", () => {
 			input: {
 				reason: { kind: "exhausted-retries", receiveCount: 3 },
 				receiveCount: 3,
+				saveAttemptId: "attempt-1",
 			},
 		});
 		expect(result).toEqual({ batchItemFailures: [] });

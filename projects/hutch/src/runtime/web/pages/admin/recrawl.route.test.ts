@@ -46,6 +46,7 @@ interface RecrawlHarness {
 	wrapperTarget: TestAppHarness["wrapperTarget"];
 	summary: ReturnType<typeof createFakeSummaryProvider>;
 	recrawlPublishedCalls: { url: string }[];
+	recrawlAttemptIds: string[];
 	publishedQueueEntryCreated: { url: string; userId: UserId }[];
 	signInAsAdmin: () => ReturnType<typeof signInPassingAdminChallenge>;
 }
@@ -66,14 +67,11 @@ function buildHarness(
 	// `markSummaryReady` helper alongside the production-shaped bundle.
 	const summary = createFakeSummaryProvider({ findItemOwner: async () => undefined });
 
-	// The admin route is supposed to force `crawlStatus = pending` and then
-	// publish. We want to assert the page renders in pending state, so the
-	// publisher here is a pure recorder — it does NOT synchronously run
-	// applyParseResult. The eventual worker run is out of scope for these
-	// route tests (it's covered by save-link's own tests).
 	const recrawlPublishedCalls: { url: string }[] = [];
-	const publishRecrawlLinkInitiated = async (params: { url: string }) => {
+	const recrawlAttemptIds: string[] = [];
+	const publishRecrawlLinkInitiated = async (params: { url: string; saveAttemptId: string }) => {
 		recrawlPublishedCalls.push({ url: params.url });
+		recrawlAttemptIds.push(params.saveAttemptId);
 	};
 
 	const harness = mountApp({
@@ -116,6 +114,7 @@ function buildHarness(
 		wrapperTarget: harness.wrapperTarget,
 		summary,
 		recrawlPublishedCalls,
+		recrawlAttemptIds,
 		publishedQueueEntryCreated: fixture.publishedQueueEntryCreated,
 		signInAsAdmin: () =>
 			signInPassingAdminChallenge({
@@ -647,7 +646,7 @@ describe("Admin recrawl routes", () => {
 			).toEqual([true]);
 		});
 
-		it("triggers a fresh recrawl on POST and redirects (303) to the started result view rendered in pending state", async () => {
+		it("triggers a fresh recrawl on POST and redirects (303) to the started result view, which still serves the ready article", async () => {
 			const harness = buildHarness({ adminEmails: [ADMIN_EMAIL] });
 			await harness.auth.createUser({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
 			// Seed an article so the admin path has something to recrawl.
@@ -662,8 +661,7 @@ describe("Admin recrawl routes", () => {
 				estimatedReadTime: MinutesSchema.parse(1),
 				savedAt: new Date(),
 			});
-			// Previous crawl left the row in a terminal `ready` state. Admin
-			// recrawl must flip it back to `pending` via forceMarkCrawlPending.
+			await harness.articleStore.writeContent({ url: ARTICLE_URL, content: "<p>The saved body.</p>" });
 			await harness.articleCrawl.markCrawlReady({ url: ARTICLE_URL });
 
 			const agent = await harness.signInAsAdmin();
@@ -671,19 +669,21 @@ describe("Admin recrawl routes", () => {
 			const postResponse = await agent.post(`/admin/recrawl?url=${ENCODED}`);
 
 			expect(postResponse.status).toBe(303);
+			expect(harness.recrawlAttemptIds).toHaveLength(1);
 			expect(postResponse.headers.location).toBe(
-				`/admin/recrawl?url=${ENCODED}&started=1`,
+				`/admin/recrawl?url=${ENCODED}&started=1&attempt=${harness.recrawlAttemptIds[0]}`,
 			);
 			expect(harness.recrawlPublishedCalls).toEqual([{ url: ARTICLE_URL }]);
 			expect(harness.publishedQueueEntryCreated).toEqual([]);
 
-			const response = await agent.get(`/admin/recrawl?url=${ENCODED}&started=1`);
+			const response = await agent.get(postResponse.headers.location);
 
 			expect(response.status).toBe(200);
 			expect(response.headers["cache-control"]).toBe("no-store");
 			const doc = new JSDOM(response.text).window.document;
 			const readerSlot = doc.querySelector("[data-test-reader-slot]");
-			expect(readerSlot?.getAttribute("data-reader-status")).toBe("pending");
+			expect(readerSlot?.getAttribute("data-reader-status")).toBe("ready");
+			expect(doc.querySelector("[data-test-recrawl-attempt]")?.getAttribute("data-recrawl-attempt-status")).toBe("pending");
 			// The result view must not re-emit the auto-submit form.
 			expect(doc.querySelector("[data-test-admin-recrawl-trigger]")).toBeNull();
 		});
@@ -770,7 +770,7 @@ describe("Admin recrawl routes", () => {
 			const response = await agent.post(`/admin/recrawl?url=${TERMINAL_ENCODED}`);
 
 			expect(response.status).toBe(303);
-			expect(response.headers.location).toBe(`/admin/recrawl?url=${ENCODED}&started=1`);
+			expect(response.headers.location).toBe(`/admin/recrawl?url=${ENCODED}&started=1&attempt=${harness.recrawlAttemptIds[0]}`);
 			expect(harness.recrawlPublishedCalls).toEqual([{ url: ARTICLE_URL }]);
 		});
 
@@ -1061,7 +1061,7 @@ describe("Admin recrawl routes", () => {
 			const response = await agent.post(`/admin/recrawl?url=${TRACKER_ENCODED}`);
 
 			expect(response.status).toBe(303);
-			expect(response.headers.location).toBe(`/admin/recrawl?url=${encodeURIComponent(PUBLISHER)}&started=1`);
+			expect(response.headers.location).toBe(`/admin/recrawl?url=${encodeURIComponent(PUBLISHER)}&started=1&attempt=${harness.recrawlAttemptIds[0]}`);
 			expect(harness.wrapperTarget.calls).toEqual([TRACKER]);
 			expect(harness.recrawlPublishedCalls).toEqual([{ url: PUBLISHER }]);
 		});

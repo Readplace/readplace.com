@@ -83,7 +83,7 @@ function initSubmissionDlqHandler(deps: {
 	});
 }
 
-const DeadLetteredResolution = ResolveArticleOnViewCommand.detailSchema.pick({ url: true });
+const DeadLetteredResolution = ResolveArticleOnViewCommand.detailSchema.pick({ url: true, saveAttemptId: true }).partial({ saveAttemptId: true });
 
 function initResolutionDlqHandler(deps: {
 	loadArticle: LoadArticle;
@@ -97,11 +97,11 @@ function initResolutionDlqHandler(deps: {
 		logger,
 		failure: { message: "[SubmitLinkDlq] resolve-on-view record failed" },
 		malformed: { policy: "retry" },
-		handle: async ({ url }, { messageId, receiveCount }) => {
+		handle: async ({ url, saveAttemptId }, { messageId, receiveCount }) => {
 			const reason = { kind: "exhausted-retries", receiveCount } as const;
 			const article = await loadArticle(url);
 			if (article?.crawl.kind === "pending") {
-				await transitionAndPersist(markCrawlExhausted, { url, input: { reason, receiveCount } });
+				await transitionAndPersist(markCrawlExhausted, { url, input: { reason, receiveCount, saveAttemptId } });
 			} else if (article?.summary.kind === "pending") {
 				await transitionAndPersist(markSummaryExhausted, { url, input: { reason, receiveCount } });
 			}

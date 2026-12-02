@@ -45,7 +45,7 @@ const POLL_TIMEOUT_MS = 2_400_000;
 
 type TerminalReaderStatus = Exclude<ReaderStatus, "pending" | "slow">;
 
-async function forceRecrawl(url: string): Promise<void> {
+async function forceRecrawl(url: string): Promise<string> {
 	const res = await fetch(`${ORIGIN}/admin/recrawl?url=${encodeURIComponent(url)}`, {
 		method: "POST",
 		headers: { "x-service-token": SERVICE_TOKEN },
@@ -56,6 +56,35 @@ async function forceRecrawl(url: string): Promise<void> {
 		`force-recrawl ${url}: expected 200, got ${res.status} — URL may not be in the articles DB, or the service token was rejected; 502 means the wrapper no longer resolves to an article, 409 that it now resolves to a different article than it was saved as.`,
 	);
 	await res.text();
+	const attemptId = new URL(res.url).searchParams.get("attempt");
+	assert(attemptId, `force-recrawl ${url}: the redirect to ${res.url} carried no attempt id, so this recrawl's own outcome cannot be read`);
+	return attemptId;
+}
+
+const SETTLED_WITH_A_FETCHED_BODY = new Set(["replaced", "kept"]);
+const STILL_RUNNING = new Set(["pending", "slow"]);
+
+async function awaitRecrawlAttempt(params: { source: HealthSource; attemptId: string }): Promise<void> {
+	const { source, attemptId } = params;
+	const deadline = Date.now() + POLL_TIMEOUT_MS;
+	let lastStatus = "unknown";
+	while (Date.now() < deadline) {
+		const res = await fetch(
+			`${ORIGIN}/admin/recrawl/attempt?url=${encodeURIComponent(source.url)}&attempt=${encodeURIComponent(attemptId)}&poll=0`,
+			{ headers: { "x-service-token": SERVICE_TOKEN } },
+		);
+		assert.equal(res.status, 200, `recrawl attempt ${attemptId} for ${source.url}: expected 200, got ${res.status}`);
+		const attempt = parseHTML(await res.text()).document.querySelector("[data-recrawl-attempt-status]");
+		assert(attempt, `recrawl attempt ${attemptId} for ${source.url}: the response carried no data-recrawl-attempt-status`);
+		lastStatus = attempt.getAttribute("data-recrawl-attempt-status") ?? "unknown";
+		if (SETTLED_WITH_A_FETCHED_BODY.has(lastStatus)) return;
+		assert(
+			STILL_RUNNING.has(lastStatus),
+			`${source.label}: recrawl attempt ${attemptId} ended '${lastStatus}' (${attempt.getAttribute("data-recrawl-attempt-reason") ?? "no reason recorded"}) for ${source.url} — this attempt's own crawl did not produce a body, even if the article still shows an earlier copy.`,
+		);
+		await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+	}
+	throw new Error(`recrawl attempt ${attemptId} timed out for ${source.url} after ${POLL_TIMEOUT_MS}ms; last status was '${lastStatus}'`);
 }
 
 function extractReaderStatus(html: string): ReaderStatus | undefined {
@@ -184,7 +213,7 @@ describe("Tier 1+ crawl pipeline health", () => {
 		for (const source of HEALTH_SOURCES) {
 			try {
 				if ("save" in source) await archiveHealth(source);
-				else await forceRecrawl(source.url);
+				else await awaitRecrawlAttempt({ source, attemptId: await forceRecrawl(source.url) });
 				await checkReader(source);
 			} catch (error) {
 				reports.push({ label: source.label, outcome: "failed", error: String(error) });

@@ -181,9 +181,11 @@ import type { FindIdentityRow, PinContentSource, SavePrivateItem, ReadArticleCon
 import type { RefreshIdentifiedArticleIfStale } from "@packages/provider-contracts/article-freshness";
 import type {
 	FindArticleCrawlStatus,
+	FailOperatorRecrawlDispatch,
 	FindArticleCrawlStatuses,
-	ForceMarkCrawlPending,
+	FindOperatorRecrawl,
 	MarkCrawlPending,
+	StartOperatorRecrawl,
 } from "@packages/provider-contracts/article-crawl";
 import type {
 	FindGeneratedSummaries,
@@ -610,7 +612,9 @@ export interface AppDependencies {
 	findArticleCrawlStatus: FindArticleCrawlStatus;
 	findArticleCrawlStatuses: FindArticleCrawlStatuses;
 	markCrawlPending: MarkCrawlPending;
-	forceMarkCrawlPending: ForceMarkCrawlPending;
+	startOperatorRecrawl: StartOperatorRecrawl;
+	findOperatorRecrawl: FindOperatorRecrawl;
+	failOperatorRecrawlDispatch: FailOperatorRecrawlDispatch;
 	refreshArticleIfStale: RefreshIdentifiedArticleIfStale;
 	refreshArticleIfStaleStored: RefreshIdentifiedArticleIfStale;
 	allocateSavedAt: AllocateSavedAt;

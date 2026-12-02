@@ -1,29 +1,27 @@
-import type { DeferredMeteredLeg } from "@packages/article-state-types";
+import type { CrawlUnsupportedReason, DeferredMeteredLeg, SaveAttemptId } from "@packages/article-state-types";
 import type { Article } from "../article.types";
-import type { Effect } from "../effects.types";
-import type { AggregateField } from "../storage.types";
+import type { AttemptEndingResult } from "../settle-crawl-attempt";
 
 export interface MarkCrawlAwaitingReaderInput {
 	deferredLeg: DeferredMeteredLeg;
+	saveAttemptId: SaveAttemptId | undefined;
+	withdrawal: "unless-published" | "verified-unpublished";
 }
 
 export function markCrawlAwaitingReader(
 	article: Article,
 	input: MarkCrawlAwaitingReaderInput,
-): {
-	article: Article;
-	effects: readonly Effect[];
-	writes: readonly AggregateField[];
-} {
+): AttemptEndingResult {
+	const reason: CrawlUnsupportedReason = { kind: "awaiting-reader", deferredLeg: input.deferredLeg };
 	const next: Article = {
 		...article,
-		crawl: {
-			kind: "unsupported",
-			reason: { kind: "awaiting-reader", deferredLeg: input.deferredLeg },
-		},
+		crawl: { kind: "unsupported", reason },
 		summary: { kind: "skipped", reason: "awaiting-reader" },
 	};
-	const effects: readonly Effect[] = [];
-	const writes: readonly AggregateField[] = ["crawl", "summary"];
-	return { article: next, effects, writes };
+	return {
+		article: next,
+		effects: [],
+		writes: ["crawl", "summary"],
+		attempt: { saveAttemptId: input.saveAttemptId, outcome: { kind: "unsupported", reason }, withdrawal: input.withdrawal },
+	};
 }

@@ -52,6 +52,7 @@ function setup(params: { sources: VerifiedTierSource[]; article: Article; pick: 
 			};
 		});
 	const prepare = initPrepareContentSelection({
+		readServedBody: async () => undefined,
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
 		loadArticle: async () => params.article, readCanonicalContent: async () => undefined,
 		listAvailableTierSources: async () => params.sources,

@@ -191,7 +191,7 @@ export function initRenderCrawlHandler(deps: {
 			await publishArchiveComparison({ ...ctx, recrawl: ctx.trigger === "recrawl", candidates: ctx.candidates });
 		} else {
 			await emitTier1FailureOutcome({ url });
-			await transitionAndPersist(markCrawlUnsupported, { url, input: { reason: terminalReason } });
+			await transitionAndPersist(markCrawlUnsupported, { url, input: { reason: terminalReason, saveAttemptId: ctx.saveAttemptId } });
 		}
 		await backOffRefresh(ctx);
 		return { kind: "settled" };
@@ -261,7 +261,7 @@ export function initRenderCrawlHandler(deps: {
 			reason: `crawl-unsupported: content body too large after render (${render.renderedThrough}): ${bytes} bytes (cap ${MAX_HTML_BYTES.bytes} bytes)`,
 		});
 		await emitTier1FailureOutcome({ url });
-		await transitionAndPersist(markCrawlUnsupported, { url, input: { reason: { kind: "content-too-large", bytes } } });
+		await transitionAndPersist(markCrawlUnsupported, { url, input: { reason: { kind: "content-too-large", bytes }, saveAttemptId: ctx.saveAttemptId } });
 	};
 
 	const commitRender = async (render: LadderRender, escalation: Escalation, ctx: DeferredCrawlContext): Promise<RenderCommit> => {
@@ -290,7 +290,7 @@ export function initRenderCrawlHandler(deps: {
 		if (committed.via !== "unreadable") return { kind: "committed", candidate: committed.candidate };
 		const detail = `no readable article after render (${renderedThrough}): ${committed.reason}`;
 		if (escalation === "available") return { kind: "unreadable", detail };
-		await resolveUnreadable({ url, detail });
+		await resolveUnreadable({ url, detail, saveAttemptId: ctx.saveAttemptId });
 		await backOffRefresh(ctx);
 		return { kind: "settled" };
 	};
@@ -307,13 +307,13 @@ export function initRenderCrawlHandler(deps: {
 		if (!paidLegDeferred && ctx.trigger === "recrawl" && parseRedditPostUrl(url) !== undefined && blockedLeg?.kind === "blocked") {
 			return publishArchiveComparison({ ...ctx, recrawl: true, candidates: [], failureReason: { kind: "blocked", cause: blockedCauseForStatus(blockedLeg.httpStatus) } });
 		}
-		if (webUnlockerRender.kind === "blocked") return resolveBlocked({ url, httpStatus: webUnlockerRender.httpStatus });
-		if (residential.kind === "blocked") return resolveBlocked({ url, httpStatus: residential.httpStatus });
-		if (direct.kind === "blocked") return resolveBlocked({ url, httpStatus: direct.httpStatus });
+		if (webUnlockerRender.kind === "blocked") return resolveBlocked({ url, httpStatus: webUnlockerRender.httpStatus, saveAttemptId: ctx.saveAttemptId });
+		if (residential.kind === "blocked") return resolveBlocked({ url, httpStatus: residential.httpStatus, saveAttemptId: ctx.saveAttemptId });
+		if (direct.kind === "blocked") return resolveBlocked({ url, httpStatus: direct.httpStatus, saveAttemptId: ctx.saveAttemptId });
 		if (webUnlockerRender.kind === "skipped" && webUnlockerRender.reason === "deferred") {
 			logParseError({ url, reason: "crawl-blocked: paid render legs deferred" });
 			await emitTier1FailureOutcome({ url });
-			await transitionAndPersist(markCrawlBlocked, { url, input: { reason: { kind: "blocked", cause: "edge-block" } } });
+			await transitionAndPersist(markCrawlBlocked, { url, input: { reason: { kind: "blocked", cause: "edge-block" }, saveAttemptId: ctx.saveAttemptId } });
 			return { via: "committed-in-process" };
 		}
 		const renderLegs = [webUnlockerRender, residential, direct];
@@ -328,7 +328,7 @@ export function initRenderCrawlHandler(deps: {
 		await emitTier1FailureOutcome({ url });
 		await transitionAndPersist(markCrawlExhausted, {
 			url,
-			input: { reason: { kind: "fetch-failed", detail, httpStatus: httpStatus?.kind === "failed" ? httpStatus.httpStatus : undefined }, receiveCount },
+			input: { reason: { kind: "fetch-failed", detail, httpStatus: httpStatus?.kind === "failed" ? httpStatus.httpStatus : undefined }, receiveCount, saveAttemptId: ctx.saveAttemptId },
 		});
 		return { via: "committed-in-process" };
 	};
@@ -355,7 +355,10 @@ export function initRenderCrawlHandler(deps: {
 				await publishArchiveComparison({ ...ctx, recrawl: ctx.trigger === "recrawl", candidates: ctx.candidates });
 				return;
 			}
-			await transitionAndPersist(markCrawlAwaitingReader, { url, input: { deferredLeg: rendered.awaiting } });
+			await transitionAndPersist(markCrawlAwaitingReader, {
+				url,
+				input: { deferredLeg: rendered.awaiting, saveAttemptId: ctx.saveAttemptId, withdrawal: "unless-published" },
+			});
 			return;
 		}
 		if (rendered.kind === "budget-exhausted") {

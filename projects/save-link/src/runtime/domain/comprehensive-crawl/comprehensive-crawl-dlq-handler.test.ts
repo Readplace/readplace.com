@@ -66,6 +66,7 @@ describe("initComprehensiveCrawlDlqHandler", () => {
 			input: {
 				reason: { kind: "exhausted-retries", receiveCount: 4 },
 				receiveCount: 4,
+				saveAttemptId: "attempt-1",
 			},
 		});
 	});
@@ -223,7 +224,7 @@ describe("initComprehensiveCrawlDlqHandler with stored candidates", () => {
 		expect(published).toEqual([]);
 		expect(transitionAndPersist.mock.calls).toEqual([[markCrawlExhausted, {
 			url: "https://example.com/scan.pdf",
-			input: { reason: { kind: "exhausted-retries", receiveCount: 2 }, receiveCount: 2 },
+			input: { reason: { kind: "exhausted-retries", receiveCount: 2 }, receiveCount: 2, saveAttemptId: "attempt-1" },
 		}]]);
 	});
 

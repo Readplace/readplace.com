@@ -1,14 +1,19 @@
+import type { SaveAttemptId } from "@packages/article-state-types";
 import type { Article } from "../article.types";
 import { type MetadataDisplay, displayedMetadata } from "./displayed-metadata";
 import type { CanonicalPublishedOn } from "../canonical-published-on";
 import type { Effect } from "../effects.types";
+import type { CrawlAttemptOutcome } from "../operator-recrawl.types";
 import { stampReaderAvailability } from "../reader-availability";
+import type { AttemptEndingResult } from "../settle-crawl-attempt";
 import type { AggregateField } from "../storage.types";
 
 export interface RecrawlTieKeptCanonicalInput {
 	now: string;
 	publishedOn: CanonicalPublishedOn;
 	display: Extract<MetadataDisplay, { kind: "fresh" | "row" }>;
+	saveAttemptId: SaveAttemptId;
+	attemptOutcome: Extract<CrawlAttemptOutcome, { kind: "kept" | "failed" }>;
 }
 
 /* Tie kept canonical: the selector returned a tie and a canonical already
@@ -20,11 +25,7 @@ export interface RecrawlTieKeptCanonicalInput {
 export function recrawlTieKeptCanonical(
 	article: Article,
 	input: RecrawlTieKeptCanonicalInput,
-): {
-	article: Article;
-	effects: readonly Effect[];
-	writes: readonly AggregateField[];
-} {
+): AttemptEndingResult {
 	const staleCrawlFailedSummary =
 		article.summary.kind === "failed" &&
 		article.summary.reason.kind === "crawl-failed";
@@ -67,5 +68,5 @@ export function recrawlTieKeptCanonical(
 		crawl: { kind: "ready" },
 		summary: nextSummary,
 	};
-	return { article: next, effects, writes };
+	return { article: next, effects, writes, attempt: { saveAttemptId: input.saveAttemptId, outcome: input.attemptOutcome } };
 }

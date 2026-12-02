@@ -3,6 +3,7 @@ import {
 	type AggregateField,
 	type Article,
 	type ArticleStore,
+	ArticleChangedSinceLoadError,
 	SelectionSnapshotChangedError,
 	isCanonicalCandidateRevoked,
 } from "@packages/domain/article-aggregate";
@@ -35,11 +36,17 @@ export function initInMemoryArticleStore(): ArticleStore & {
 			if (!stored) return undefined;
 			return { ...stored, url };
 		},
-		save: async ({ article, writes, canonicalCommit, selectionExpected }) => {
+		save: async ({ article, writes, canonicalCommit, selectionExpected, unpublishedExpected, operatorRecrawlExpected }) => {
 			const current = rows.get(key(article.url));
 			const expected = canonicalCommit === undefined ? selectionExpected : { snapshot: canonicalCommit.expected };
-			if (expected !== undefined && current?.purgedAt !== undefined) return;
+			const guarded = unpublishedExpected !== undefined || operatorRecrawlExpected !== undefined;
+			if ((expected !== undefined || guarded) && current?.purgedAt !== undefined) return;
 			const selection = current?.contentSelection;
+			if (unpublishedExpected !== undefined) {
+				const sameCanonical = selection?.candidateId === unpublishedExpected.snapshot?.candidateId && selection?.contentLocation === unpublishedExpected.snapshot?.contentLocation;
+				if (current?.crawl.kind === "ready" || !sameCanonical) throw new ArticleChangedSinceLoadError();
+			}
+			if (operatorRecrawlExpected !== undefined && current?.operatorRecrawl?.attemptId !== operatorRecrawlExpected) throw new ArticleChangedSinceLoadError();
 			if (expected?.scope === "canonical-content") {
 				if (isCanonicalCandidateRevoked(selection)) throw new SelectionSnapshotChangedError("candidate-revoked");
 				const sameCanonical = selection?.candidateId === expected.snapshot?.candidateId && selection?.contentLocation === expected.snapshot?.contentLocation;

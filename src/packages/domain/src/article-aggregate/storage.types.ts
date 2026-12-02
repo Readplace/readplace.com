@@ -1,5 +1,6 @@
+import type { SaveAttemptId } from "@packages/article-state-types";
 import type { Article } from "./article.types";
-import type { CanonicalCommit, SelectionExpected } from "./content-selection.types";
+import type { CanonicalCommit, ContentSelectionSnapshot, SelectionExpected } from "./content-selection.types";
 
 /* Scopes the aggregate save so concurrent inline writers on untouched axes are not clobbered. */
 export type AggregateField =
@@ -8,7 +9,8 @@ export type AggregateField =
 	| "summary"
 	| "crawl"
 	| "summaryAutoHeal"
-	| "readerAvailability";
+	| "readerAvailability"
+	| "operatorRecrawl";
 
 export type LoadArticle = (url: string) => Promise<Article | undefined>;
 export type SaveArticle = (params: {
@@ -16,6 +18,8 @@ export type SaveArticle = (params: {
 	writes: readonly AggregateField[];
 	canonicalCommit?: CanonicalCommit;
 	selectionExpected?: SelectionExpected;
+	unpublishedExpected?: { snapshot: ContentSelectionSnapshot | undefined };
+	operatorRecrawlExpected?: SaveAttemptId;
 }) => Promise<void>;
 
 export interface ArticleStore {

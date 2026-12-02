@@ -42,6 +42,7 @@ export function initSimpleCrawlUnsupportedPolicyDlqHandler(
 				input: {
 					reason: { kind: "exhausted-retries", receiveCount } as const,
 					receiveCount,
+					saveAttemptId: detail.saveAttemptId,
 				},
 			});
 			logger.error(`[SimpleCrawlUnsupportedPolicyDlq] dead-lettered after ${receiveCount} receives (messageId ${messageId}); marking crawl exhausted`, { url: detail.url });

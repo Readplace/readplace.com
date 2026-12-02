@@ -125,7 +125,7 @@ describe("submitLinkDlqHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitions).toEqual([{
 			transition: markCrawlExhausted,
-			params: { url: POST_URL, input: { reason: { kind: "exhausted-retries", receiveCount: 1 }, receiveCount: 1 } },
+			params: { url: POST_URL, input: { reason: { kind: "exhausted-retries", receiveCount: 1 }, receiveCount: 1, saveAttemptId: "attempt-1" } },
 		}]);
 	});
 

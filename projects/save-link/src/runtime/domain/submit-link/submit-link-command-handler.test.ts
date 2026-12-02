@@ -531,7 +531,7 @@ describe("initSubmitLinkCommandHandler", () => {
 			expect(response.batchItemFailures).toEqual([]);
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlExhausted, {
 				url: exampleUrl,
-				input: { reason: { kind: "exhausted-retries", receiveCount: SUBMIT_LINK_MAX_RECEIVE_COUNT }, receiveCount: SUBMIT_LINK_MAX_RECEIVE_COUNT },
+				input: { reason: { kind: "exhausted-retries", receiveCount: SUBMIT_LINK_MAX_RECEIVE_COUNT }, receiveCount: SUBMIT_LINK_MAX_RECEIVE_COUNT, saveAttemptId: "attempt-1" },
 			});
 		});
 	});
@@ -961,7 +961,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		expect(response.batchItemFailures).toEqual([]);
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlExhausted, {
 			url: exampleUrl,
-			input: { reason: { kind: "fetch-failed" }, receiveCount: 1 },
+			input: { reason: { kind: "fetch-failed" }, receiveCount: 1, saveAttemptId: "attempt-1" },
 		});
 	});
 
@@ -983,6 +983,7 @@ describe("initSubmitLinkCommandHandler", () => {
 			input: {
 				reason: { kind: "parse-error", detail: "Readability returned null" },
 				receiveCount: 1,
+				saveAttemptId: "attempt-1",
 			},
 		});
 	});

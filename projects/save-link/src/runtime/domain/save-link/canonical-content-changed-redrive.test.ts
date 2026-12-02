@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { noopLogger } from "@packages/logger";
-import { CandidateIdSchema } from "@packages/domain/article";
+import { CandidateIdSchema, SaveAttemptIdSchema } from "@packages/domain/article";
 import {
 	type Article,
 	type DispatchEffect,
@@ -25,6 +25,7 @@ import { initCanonicalContentChangedHandler } from "./canonical-content-changed-
 
 const URL = "https://example.com/article";
 const FIXED_NOW = new Date("2026-05-31T10:00:00.000Z");
+const SAVE_ATTEMPT_ID = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001");
 const BODY_A = "<article><p>The first canonical body of the article.</p></article>";
 const BODY_B = "<article><p>The second, newer canonical body of the article.</p></article>";
 const HASH_A = computeCanonicalContentHash(BODY_A);
@@ -107,7 +108,7 @@ function setup(seed: Article) {
 			await generateSummaryHandler(sqsEvent({ url: effect.url }), buildLambdaContext(), () => {});
 		}
 	};
-	const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect, logCrawlSettled: () => {} });
+	const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect, logCrawlSettled: () => {}, now: () => FIXED_NOW });
 	generateSummaryHandler = initGenerateSummaryHandler({
 		summarizeArticle,
 		runMeteredLeg: initRunMeteredLeg({
@@ -279,7 +280,7 @@ describe("canonical-content-changed redrive", () => {
 		const { store, summarizeArticle, transitionAndPersist, redrive } = setup(revivedRow);
 
 		const first = await redrive();
-		await transitionAndPersist(markCrawlFailed, { url: URL, input: { reason: { kind: "not-found", httpStatus: 404 } } });
+		await transitionAndPersist(markCrawlFailed, { url: URL, input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: SAVE_ATTEMPT_ID } });
 
 		assert.deepEqual(first, { batchItemFailures: [{ itemIdentifier: "msg-1" }] });
 		assert.equal((await store.load(URL))?.summary.kind, "pending");
@@ -314,6 +315,7 @@ describe("canonical-content-changed redrive", () => {
 				contentFetchedAt: "2026-06-03T00:00:00.000Z",
 				now: "2026-06-03T00:00:00.000Z",
 				canonicalContentHash: HASH_A,
+				saveAttemptId: SAVE_ATTEMPT_ID,
 			},
 		});
 

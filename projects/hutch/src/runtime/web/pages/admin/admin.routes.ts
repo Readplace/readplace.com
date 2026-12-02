@@ -40,7 +40,9 @@ export function initAdminRoutes(
 		| "readArticleContent"
 		| "findGeneratedSummary"
 		| "findArticleCrawlStatus"
-		| "forceMarkCrawlPending"
+		| "startOperatorRecrawl"
+		| "findOperatorRecrawl"
+		| "failOperatorRecrawlDispatch"
 		| "publishRecrawlLinkInitiated"
 		| "findUserByEmail"
 		| "subscriptionProviders"
@@ -119,7 +121,9 @@ export function initAdminRoutes(
 		readArticleContent: deps.readArticleContent,
 		findGeneratedSummary: deps.findGeneratedSummary,
 		findArticleCrawlStatus: deps.findArticleCrawlStatus,
-		forceMarkCrawlPending: deps.forceMarkCrawlPending,
+		startOperatorRecrawl: deps.startOperatorRecrawl,
+		findOperatorRecrawl: deps.findOperatorRecrawl,
+		failOperatorRecrawlDispatch: deps.failOperatorRecrawlDispatch,
 		publishRecrawlLinkInitiated: deps.publishRecrawlLinkInitiated,
 		buildBannerState,
 		now: deps.now,

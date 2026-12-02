@@ -56,6 +56,7 @@ describe("initSaveLinkRawPdfDlqHandler", () => {
 			input: {
 				reason: { kind: "exhausted-retries", receiveCount: 4 },
 				receiveCount: 4,
+				saveAttemptId: "attempt-1",
 			},
 		});
 	});

@@ -1,4 +1,5 @@
-import type { CrawlStage } from "@packages/domain/article";
+import type { CrawlStage, SaveAttemptId } from "@packages/domain/article";
+import type { CrawlAttemptOutcome, OperatorRecrawlAttempt } from "@packages/domain/article-aggregate";
 
 export interface CrawlParts {
 	current: number;
@@ -32,20 +33,19 @@ export type CrawlPendingMark =
 
 export type MarkCrawlPending = (params: { url: string; measured: boolean; meteredLegs: MeteredLegsMode }) => Promise<CrawlPendingMark>;
 
-/**
- * Unconditionally moves a row to crawlStatus=pending, even if it is already
- * `ready` or terminal (`failed`/`unsupported`). Used only by the operator
- * recrawl endpoint where we explicitly want to discard the previous state so
- * the reader slot shows "recrawl in progress" while the worker re-runs. Clears
- * any prior crawlFailureReason / crawlUnsupportedReason.
- */
-export type ForceMarkCrawlPending = (params: { url: string }) => Promise<void>;
+export type StartOperatorRecrawl = (params: { url: string; attemptId: SaveAttemptId }) => Promise<void>;
+
+export type FindOperatorRecrawl = (url: string) => Promise<OperatorRecrawlAttempt | undefined>;
+
+export type FailOperatorRecrawlDispatch = (params: { url: string; attemptId: SaveAttemptId }) => Promise<void>;
 
 /** Crawl-state write operations that production routes never call — in
  * production the save-link worker owns these transitions. The in-memory
  * fixture exposes them so tests (via hutch's test-app) can drive a row into
  * any crawl state directly. */
 export type InMemoryMarkCrawlReady = (params: { url: string }) => Promise<void>;
+export type InMemoryForceMarkCrawlPending = (params: { url: string }) => Promise<void>;
+export type InMemorySettleOperatorRecrawl = (params: { url: string; attemptId: SaveAttemptId; outcome: CrawlAttemptOutcome }) => void;
 export type InMemoryMarkCrawlFailed = (params: {
 	url: string;
 	reason: string;

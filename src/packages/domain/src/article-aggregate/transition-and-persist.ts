@@ -1,18 +1,15 @@
 import assert from "node:assert";
 import type { Article, CrawlState } from "./article.types";
+import { ArticleChangedSinceLoadError } from "./article-changed-since-load";
 import type { DispatchEffect } from "./effect-dispatcher.types";
-import type { Effect } from "./effects.types";
-import type { AggregateField, ArticleStore } from "./storage.types";
+import type { ArticleStore } from "./storage.types";
 import type { CanonicalCommit, SelectionExpected } from "./content-selection.types";
+import { type TransitionResult, settleCrawlAttempt } from "./settle-crawl-attempt";
 
 export type Transition<TInput> = (
 	article: Article,
 	input: TInput,
-) => {
-	article: Article;
-	effects: readonly Effect[];
-	writes: readonly AggregateField[];
-};
+) => TransitionResult;
 
 export type TransitionAndPersist = <TInput>(
 	transition: Transition<TInput>,
@@ -24,6 +21,8 @@ export type LogCrawlSettled = (params: {
 	outcome: "ready" | "failed" | "unsupported";
 }) => void;
 
+const MAX_DECISIONS = 3;
+
 /**
  * Load → transition → save → dispatch orchestrator for the Article aggregate.
  */
@@ -31,6 +30,7 @@ export function initTransitionAndPersist(deps: {
 	store: ArticleStore;
 	dispatchEffect: DispatchEffect;
 	logCrawlSettled: LogCrawlSettled;
+	now: () => Date;
 }): {
 	transitionAndPersist: TransitionAndPersist;
 } {
@@ -38,22 +38,23 @@ export function initTransitionAndPersist(deps: {
 
 	async function persistAndDispatch(params: {
 		previousCrawl: CrawlState;
-		article: Article;
-		effects: readonly Effect[];
-		writes: readonly AggregateField[];
+		settled: ReturnType<typeof settleCrawlAttempt>;
 		canonicalCommit?: CanonicalCommit;
 		selectionExpected?: SelectionExpected;
 	}): Promise<void> {
-		if (params.writes.length > 0) {
+		const { article, effects, writes, unpublishedExpected, operatorRecrawlExpected } = params.settled;
+		if (writes.length > 0) {
 			await store.save({
-				article: params.article,
-				writes: params.writes,
+				article,
+				writes,
 				canonicalCommit: params.canonicalCommit,
 				selectionExpected: params.selectionExpected,
+				unpublishedExpected,
+				operatorRecrawlExpected,
 			});
-			const settled = params.article.crawl;
+			const settled = article.crawl;
 			if (
-				params.writes.includes("crawl") &&
+				writes.includes("crawl") &&
 				params.previousCrawl.kind === "pending" &&
 				params.previousCrawl.startedAt !== undefined &&
 				settled.kind !== "pending"
@@ -61,8 +62,18 @@ export function initTransitionAndPersist(deps: {
 				logCrawlSettled({ startedAt: params.previousCrawl.startedAt, outcome: settled.kind });
 			}
 		}
-		for (const effect of params.effects) {
+		for (const effect of effects) {
 			await dispatchEffect(effect);
+		}
+	}
+
+	async function persistUnlessChanged(params: Parameters<typeof persistAndDispatch>[0]): Promise<"persisted" | "changed"> {
+		try {
+			await persistAndDispatch(params);
+			return "persisted";
+		} catch (error) {
+			if (error instanceof ArticleChangedSinceLoadError) return "changed";
+			throw error;
 		}
 	}
 
@@ -70,17 +81,23 @@ export function initTransitionAndPersist(deps: {
 		transition,
 		params,
 	) => {
-		const existing = await store.load(params.url);
-		assert(existing, `Article aggregate not found for url: ${params.url}`);
-		const { article, effects, writes } = transition(existing, params.input);
-		await persistAndDispatch({
-			previousCrawl: existing.crawl,
-			article,
-			effects,
-			writes,
-			canonicalCommit: params.canonicalCommit,
-			selectionExpected: params.selectionExpected,
-		});
+		for (let decision = 1; decision <= MAX_DECISIONS; decision += 1) {
+			const existing = await store.load(params.url);
+			assert(existing, `Article aggregate not found for url: ${params.url}`);
+			const settled = settleCrawlAttempt({
+				existing,
+				proposed: transition(existing, params.input),
+				now: deps.now().toISOString(),
+			});
+			const outcome = await persistUnlessChanged({
+				previousCrawl: existing.crawl,
+				settled,
+				canonicalCommit: params.canonicalCommit,
+				selectionExpected: params.selectionExpected,
+			});
+			if (outcome === "persisted") return;
+		}
+		throw new ArticleChangedSinceLoadError();
 	};
 
 	return { transitionAndPersist };

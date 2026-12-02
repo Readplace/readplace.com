@@ -54,6 +54,7 @@ export function initRecrawlLinkInitiatedHandler(deps: RunCrawlFromTier1Deps & {
 					input: {
 						reason: error.crawlFailureReason,
 						receiveCount: record.receiveCount,
+						saveAttemptId,
 					},
 				});
 			}

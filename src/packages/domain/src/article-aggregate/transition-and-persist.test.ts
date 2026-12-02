@@ -89,6 +89,7 @@ describe("initTransitionAndPersist", () => {
 			store,
 			dispatchEffect,
 			logCrawlSettled: () => {},
+			now: () => new Date("2026-12-01T00:00:00.000Z"),
 		});
 
 		await transitionAndPersist(exampleTransition, { url: URL, input: undefined });
@@ -122,6 +123,7 @@ describe("initTransitionAndPersist", () => {
 			store,
 			dispatchEffect,
 			logCrawlSettled: () => {},
+			now: () => new Date("2026-12-01T00:00:00.000Z"),
 		});
 
 		await transitionAndPersist(exampleTransition, { url: URL, input: undefined });
@@ -150,6 +152,7 @@ describe("initTransitionAndPersist", () => {
 			store,
 			dispatchEffect,
 			logCrawlSettled: () => {},
+			now: () => new Date("2026-12-01T00:00:00.000Z"),
 		});
 
 		await assert.rejects(
@@ -182,6 +185,7 @@ describe("initTransitionAndPersist", () => {
 			store,
 			dispatchEffect,
 			logCrawlSettled: () => {},
+			now: () => new Date("2026-12-01T00:00:00.000Z"),
 		});
 
 		await assert.rejects(
@@ -206,6 +210,7 @@ describe("initTransitionAndPersist", () => {
 			store,
 			dispatchEffect,
 			logCrawlSettled: () => {},
+			now: () => new Date("2026-12-01T00:00:00.000Z"),
 		});
 
 		await assert.rejects(
@@ -235,6 +240,7 @@ describe("initTransitionAndPersist", () => {
 			store,
 			dispatchEffect,
 			logCrawlSettled: () => {},
+			now: () => new Date("2026-12-01T00:00:00.000Z"),
 		});
 
 		await assert.rejects(
@@ -272,6 +278,7 @@ describe("initTransitionAndPersist", () => {
 			store,
 			dispatchEffect,
 			logCrawlSettled: () => {},
+			now: () => new Date("2026-12-01T00:00:00.000Z"),
 		});
 
 		await transitionAndPersist(transition, { url: URL, input: undefined });
@@ -298,6 +305,7 @@ describe("initTransitionAndPersist", () => {
 			store,
 			dispatchEffect,
 			logCrawlSettled: () => {},
+			now: () => new Date("2026-12-01T00:00:00.000Z"),
 		});
 
 		await transitionAndPersist(transition, {
@@ -325,6 +333,7 @@ describe("initTransitionAndPersist", () => {
 			store,
 			dispatchEffect,
 			logCrawlSettled: () => {},
+			now: () => new Date("2026-12-01T00:00:00.000Z"),
 		});
 
 		await transitionAndPersist(transition, { url: URL, input: undefined });
@@ -340,7 +349,7 @@ describe("conditional selection persistence", () => {
 		let saveParams: Parameters<SaveArticle>[0] | undefined;
 		const store: ArticleStore = { load: async () => seededArticle(url), save: async (params) => { saveParams = params; } };
 		const dispatched: Effect[] = [];
-		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async (effect) => { dispatched.push(effect); }, logCrawlSettled: () => {} });
+		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async (effect) => { dispatched.push(effect); }, logCrawlSettled: () => {}, now: () => new Date("2026-12-01T00:00:00.000Z") });
 		const canonicalCommit = { expected: undefined, contentLocation: "s3://content/immutable.html", candidateId: CandidateIdSchema.parse("winner"), originalUrl: url, tier: "tier-1" as const };
 		await transitionAndPersist((article) => ({ article, writes: ["metadata", "crawl"], effects: [{ kind: "generate-summary", url }] }), { url, input: undefined, canonicalCommit });
 		assert.deepEqual(saveParams?.canonicalCommit, canonicalCommit);
@@ -351,7 +360,7 @@ describe("conditional selection persistence", () => {
 		let saveParams: Parameters<SaveArticle>[0] | undefined;
 		const store: ArticleStore = { load: async () => seededArticle(url), save: async (params) => { saveParams = params; throw new Error("selection revision changed"); } };
 		const dispatched: Effect[] = [];
-		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async (effect) => { dispatched.push(effect); }, logCrawlSettled: () => {} });
+		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async (effect) => { dispatched.push(effect); }, logCrawlSettled: () => {}, now: () => new Date("2026-12-01T00:00:00.000Z") });
 		await assert.rejects(transitionAndPersist((article) => ({ article, writes: ["crawl"], effects: [{ kind: "generate-summary", url }] }), { url, input: undefined, selectionExpected: { snapshot: undefined } }), /selection revision changed/);
 		assert.deepEqual(saveParams?.selectionExpected, { snapshot: undefined });
 		assert.deepEqual(dispatched, []);
@@ -385,7 +394,7 @@ describe("crawl settled emission", () => {
 	it.each(outcomes)("emits once with the start and the outcome when a pending crawl settles to $kind", async (settled) => {
 		const { store } = createFakeStore([articleWithCrawl(PENDING_WITH_START)]);
 		const { logCrawlSettled, emitted } = createCapturingLog();
-		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async () => {}, logCrawlSettled });
+		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async () => {}, logCrawlSettled, now: () => new Date("2026-12-01T00:00:00.000Z") });
 
 		await transitionAndPersist(settleTo(settled, ["crawl"]), { url: URL, input: undefined });
 
@@ -403,7 +412,7 @@ describe("crawl settled emission", () => {
 	it.each(silent)("does not emit for $name", async ({ before, after, writes }) => {
 		const { store } = createFakeStore([articleWithCrawl(before)]);
 		const { logCrawlSettled, emitted } = createCapturingLog();
-		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async () => {}, logCrawlSettled });
+		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async () => {}, logCrawlSettled, now: () => new Date("2026-12-01T00:00:00.000Z") });
 
 		await transitionAndPersist(settleTo(after, writes), { url: URL, input: undefined });
 
@@ -417,7 +426,7 @@ describe("crawl settled emission", () => {
 			save: async () => { throw new Error("conditional check failed"); },
 		};
 		const { logCrawlSettled, emitted } = createCapturingLog();
-		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async () => {}, logCrawlSettled });
+		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async () => {}, logCrawlSettled, now: () => new Date("2026-12-01T00:00:00.000Z") });
 
 		await assert.rejects(transitionAndPersist(settleTo({ kind: "ready" }, ["crawl"]), { url: URL, input: undefined }), /conditional check failed/);
 
@@ -434,7 +443,7 @@ describe("crawl settled emission", () => {
 			},
 		};
 		const { logCrawlSettled, emitted } = createCapturingLog();
-		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async () => {}, logCrawlSettled });
+		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async () => {}, logCrawlSettled, now: () => new Date("2026-12-01T00:00:00.000Z") });
 
 		await assert.rejects(transitionAndPersist(settleTo({ kind: "ready" }, ["crawl"]), { url: URL, input: undefined }), /conditional check failed/);
 		await transitionAndPersist(settleTo({ kind: "ready" }, ["crawl"]), { url: URL, input: undefined });
@@ -450,7 +459,7 @@ describe("crawl settled emission", () => {
 			if (dispatchAttempts === 1) throw new Error("dispatch failed");
 		};
 		const { logCrawlSettled, emitted } = createCapturingLog();
-		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect, logCrawlSettled });
+		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect, logCrawlSettled, now: () => new Date("2026-12-01T00:00:00.000Z") });
 		const settle: Transition<undefined> = (article) => ({
 			article: { ...article, crawl: { kind: "ready" } },
 			effects: [{ kind: "generate-summary", url: article.url }],

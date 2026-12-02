@@ -8,7 +8,8 @@ import type {
 	BotDefenseEvent,
 	ConversionEvent,
 } from "@packages/provider-contracts/auth";
-import type { ParseHtml } from "@packages/article-parser";
+import type { ParseArticleResult, ParseHtml } from "@packages/article-parser";
+import type { InMemorySettleOperatorRecrawl } from "@packages/provider-contracts/article-crawl";
 import type { ParseArticle } from "@packages/web-test-harness";
 import { activateCoverageRules, initArticleCoverageRules, initReadabilityParser, readabilityAdditions } from "@packages/article-parser";
 import { initInMemoryArticleCrawl } from "./providers/article-crawl/in-memory-article-crawl";
@@ -209,7 +210,7 @@ export function createFakeApplyParseResult(deps: {
 	articleStore: Omit<ReturnType<typeof initInMemoryArticleStore>, "onDefaultRowDeleted">;
 	articleCrawl: Pick<ReturnType<typeof initInMemoryArticleCrawl>, "markCrawlFailed" | "markCrawlReady">;
 	parseArticle: ParseArticle;
-}): (url: string) => Promise<void> {
+}): (url: string) => Promise<ParseArticleResult> {
 	// Test-only fixture for the async crawl worker: parses (using the injected
 	// parseArticle so test cases can simulate parse failures or specific
 	// metadata), writes parsed metadata + content, then flips crawlStatus
@@ -219,7 +220,7 @@ export function createFakeApplyParseResult(deps: {
 		const result = await deps.parseArticle(url);
 		if (!result.ok) {
 			await deps.articleCrawl.markCrawlFailed({ url, reason: result.reason });
-			return;
+			return result;
 		}
 		const estimatedReadTime = calculateReadTime(result.article.wordCount);
 		await deps.articleStore.writeMetadata({
@@ -236,11 +237,12 @@ export function createFakeApplyParseResult(deps: {
 		});
 		await deps.articleStore.writeContent({ url, content: result.article.content });
 		await deps.articleCrawl.markCrawlReady({ url });
+		return result;
 	};
 }
 
 export function createFakePublishLinkSaved(
-	applyParseResult: (url: string) => Promise<void>,
+	applyParseResult: (url: string) => Promise<unknown>,
 ): PublishLinkSaved {
 	const { publishLinkSaved: log } = initInMemoryLinkSaved({ logger: noopLogger });
 	return async (params) => {
@@ -250,7 +252,7 @@ export function createFakePublishLinkSaved(
 }
 
 export function createFakePublishSaveAnonymousLink(
-	applyParseResult: (url: string) => Promise<void>,
+	applyParseResult: (url: string) => Promise<unknown>,
 ): PublishSaveAnonymousLink {
 	const { publishSaveAnonymousLink: log } = initInMemorySaveAnonymousLink({ logger: noopLogger });
 	return async (params) => {
@@ -260,12 +262,28 @@ export function createFakePublishSaveAnonymousLink(
 }
 
 export function createFakePublishRecrawlLinkInitiated(
-	applyParseResult: (url: string) => Promise<void>,
+	applyParseResult: (url: string) => Promise<unknown>,
 ): PublishRecrawlLinkInitiated {
 	const { publishRecrawlLinkInitiated: log } = initInMemoryRecrawlLinkInitiated({ logger: noopLogger });
 	return async (params) => {
 		await log(params);
 		await applyParseResult(params.url);
+	};
+}
+
+export function createFakeOperatorRecrawlWorker(deps: {
+	applyParseResult: (url: string) => Promise<ParseArticleResult>;
+	settleOperatorRecrawl: InMemorySettleOperatorRecrawl;
+}): PublishRecrawlLinkInitiated {
+	const { publishRecrawlLinkInitiated: log } = initInMemoryRecrawlLinkInitiated({ logger: noopLogger });
+	return async (params) => {
+		await log(params);
+		const result = await deps.applyParseResult(params.url);
+		deps.settleOperatorRecrawl({
+			url: params.url,
+			attemptId: params.saveAttemptId,
+			outcome: result.ok ? { kind: "replaced" } : { kind: "failed", reason: { kind: "parse-error", detail: result.reason } },
+		});
 	};
 }
 
@@ -553,6 +571,10 @@ export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
 			findArticleCrawlStatus: articleCrawl.findArticleCrawlStatus,
 			markCrawlPending: articleCrawl.markCrawlPending,
 			forceMarkCrawlPending: articleCrawl.forceMarkCrawlPending,
+			startOperatorRecrawl: articleCrawl.startOperatorRecrawl,
+			findOperatorRecrawl: articleCrawl.findOperatorRecrawl,
+			failOperatorRecrawlDispatch: articleCrawl.failOperatorRecrawlDispatch,
+			settleOperatorRecrawl: articleCrawl.settleOperatorRecrawl,
 			markCrawlReady: articleCrawl.markCrawlReady,
 			markCrawlFailed: articleCrawl.markCrawlFailed,
 			markCrawlUnsupported: articleCrawl.markCrawlUnsupported,
@@ -571,7 +593,7 @@ export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
 			publishQueueEntryCreated: queueEntryCreated.publishQueueEntryCreated,
 			publishComputeRelatedPastReads: computeRelatedPastReads.publishComputeRelatedPastReads,
 			publishComputeRelatedPasses: computeRelatedPasses.publishComputeRelatedPasses,
-			publishRecrawlLinkInitiated: createFakePublishRecrawlLinkInitiated(applyParseResult),
+			publishRecrawlLinkInitiated: createFakeOperatorRecrawlWorker({ applyParseResult, settleOperatorRecrawl: articleCrawl.settleOperatorRecrawl }),
 			publishSaveAnonymousLink: createFakePublishSaveAnonymousLink(applyParseResult),
 			publishSaveLinkRawHtmlCommand,
 			publishSaveLinkRawPdfCommand,

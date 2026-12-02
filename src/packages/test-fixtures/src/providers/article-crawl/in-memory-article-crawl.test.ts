@@ -1,3 +1,4 @@
+import { SaveAttemptIdSchema } from "@packages/domain/article";
 import { initInMemoryArticleCrawl } from "./in-memory-article-crawl";
 
 const URL = "https://example.com/article";
@@ -245,6 +246,74 @@ describe("initInMemoryArticleCrawl", () => {
 			await crawl.forceMarkCrawlPending({ url: URL });
 
 			expect(crawl.isMeteredLegsDeferred(URL)).toBe(false);
+		});
+	});
+
+	describe("an operator recrawl", () => {
+		const FIRST = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001");
+		const SECOND = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000002");
+		const requestedAt = SAVED_AT.toISOString();
+
+		it("leaves a ready article ready and records the attempt as pending", async () => {
+			const crawl = initInMemoryArticleCrawl({ now: () => SAVED_AT });
+			await crawl.markCrawlReady({ url: URL });
+
+			await crawl.startOperatorRecrawl({ url: URL, attemptId: FIRST });
+
+			expect(await crawl.findArticleCrawlStatus(URL)).toEqual({ status: "ready" });
+			expect(await crawl.findOperatorRecrawl(URL)).toEqual({ attemptId: FIRST, requestedAt, outcome: { kind: "pending" } });
+			expect(crawl.fullCrawlRequestedAt(URL)).toBe(requestedAt);
+		});
+
+		it("moves an article that is awaiting its first readable body back to pending", async () => {
+			const crawl = initInMemoryArticleCrawl({ now: () => SAVED_AT });
+			await crawl.markCrawlFailed({ url: URL, reason: "parse-error" });
+
+			await crawl.startOperatorRecrawl({ url: URL, attemptId: FIRST });
+
+			expect(await crawl.findArticleCrawlStatus(URL)).toEqual({ status: "pending", startedAt: requestedAt });
+		});
+
+		it("records the outcome the worker settled the attempt with", async () => {
+			const crawl = initInMemoryArticleCrawl({ now: () => SAVED_AT });
+			await crawl.startOperatorRecrawl({ url: URL, attemptId: FIRST });
+
+			crawl.settleOperatorRecrawl({ url: URL, attemptId: FIRST, outcome: { kind: "failed", reason: { kind: "not-found", httpStatus: 404 } } });
+
+			expect(await crawl.findOperatorRecrawl(URL)).toEqual({
+				attemptId: FIRST,
+				requestedAt,
+				outcome: { kind: "failed", reason: { kind: "not-found", httpStatus: 404 }, settledAt: requestedAt },
+			});
+		});
+
+		it("records a dispatch that never reached the worker", async () => {
+			const crawl = initInMemoryArticleCrawl({ now: () => SAVED_AT });
+			await crawl.startOperatorRecrawl({ url: URL, attemptId: FIRST });
+
+			await crawl.failOperatorRecrawlDispatch({ url: URL, attemptId: FIRST });
+
+			expect((await crawl.findOperatorRecrawl(URL))?.outcome).toEqual({ kind: "dispatch-failed", settledAt: requestedAt });
+		});
+
+		it("keeps the newer request when an older attempt settles after it was superseded", async () => {
+			const crawl = initInMemoryArticleCrawl({ now: () => SAVED_AT });
+			await crawl.startOperatorRecrawl({ url: URL, attemptId: FIRST });
+			await crawl.startOperatorRecrawl({ url: URL, attemptId: SECOND });
+
+			crawl.settleOperatorRecrawl({ url: URL, attemptId: FIRST, outcome: { kind: "replaced" } });
+
+			expect(await crawl.findOperatorRecrawl(URL)).toEqual({ attemptId: SECOND, requestedAt, outcome: { kind: "pending" } });
+		});
+
+		it("keeps the first outcome when the same attempt settles twice", async () => {
+			const crawl = initInMemoryArticleCrawl({ now: () => SAVED_AT });
+			await crawl.startOperatorRecrawl({ url: URL, attemptId: FIRST });
+			crawl.settleOperatorRecrawl({ url: URL, attemptId: FIRST, outcome: { kind: "replaced" } });
+
+			crawl.settleOperatorRecrawl({ url: URL, attemptId: FIRST, outcome: { kind: "kept", comparison: "compared" } });
+
+			expect((await crawl.findOperatorRecrawl(URL))?.outcome).toEqual({ kind: "replaced", settledAt: requestedAt });
 		});
 	});
 });

@@ -87,6 +87,7 @@ export function initSaveLinkRawHtmlCommandHandler(deps: {
 					url: detail.url,
 					input: {
 						reason: { kind: detail.captureTrigger === "automatic" ? "parse-error" : "capture-unreadable", detail: finalized.reason },
+						saveAttemptId: detail.saveAttemptId,
 					},
 				});
 				throw new Error(`save-link-raw-html parse failed for ${detail.url}: ${finalized.reason}`);

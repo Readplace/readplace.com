@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { SaveAttemptIdSchema } from "@packages/article-state-types";
 import type { Article } from "../article.types";
 import { CanonicalPublishedOnSchema } from "../canonical-published-on";
 import {
@@ -7,6 +8,8 @@ import {
 } from "./recrawl-tie-kept-canonical";
 
 const NOW = "2026-05-13T12:00:00.000Z";
+
+const saveAttemptId = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001");
 
 function buildArticle(overrides: Partial<Article> = {}): Article {
 	return {
@@ -27,7 +30,7 @@ function buildArticle(overrides: Partial<Article> = {}): Article {
 }
 
 function buildInput(overrides: Partial<RecrawlTieKeptCanonicalInput> = {}): RecrawlTieKeptCanonicalInput {
-	return { now: NOW, publishedOn: undefined, display: { kind: "row" }, ...overrides };
+	return { now: NOW, publishedOn: undefined, display: { kind: "row" }, saveAttemptId, attemptOutcome: { kind: "kept", comparison: "compared" }, ...overrides };
 }
 
 describe("recrawlTieKeptCanonical", () => {
@@ -241,5 +244,15 @@ describe("recrawlTieKeptCanonical", () => {
 		recrawlTieKeptCanonical(before, buildInput());
 
 		assert.deepEqual(before, snapshot);
+	});
+
+	it.each([
+		{ kind: "kept", comparison: "compared" },
+		{ kind: "kept", comparison: "uncomparable" },
+		{ kind: "failed", reason: { kind: "exhausted-retries", receiveCount: 3 } },
+	] satisfies RecrawlTieKeptCanonicalInput["attemptOutcome"][])("ends the save attempt with the outcome it was given (%o)", (attemptOutcome) => {
+		const { attempt } = recrawlTieKeptCanonical(buildArticle(), buildInput({ attemptOutcome }));
+
+		assert.deepEqual(attempt, { saveAttemptId, outcome: attemptOutcome });
 	});
 });

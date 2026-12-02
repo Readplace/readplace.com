@@ -95,6 +95,7 @@ const articleAggregate = initArticleAggregateDepBundle({
 	articlesTable,
 	events,
 	logCrawlSettled: observability.logCrawlSettled,
+	now,
 });
 const articleCrawl = initArticleCrawlDepBundle({ dynamoClient, articlesTable });
 const { consumePaidCrawlBudget: consumeRenderCrawlBudget } = initDynamoDbPaidCrawlBudget({

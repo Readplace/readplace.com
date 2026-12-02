@@ -54,6 +54,7 @@ function setup(overrides: Partial<TestDependencies> = {}) {
 	const transitionAndPersist: TransitionAndPersist = jest.fn(async () => { events.push("commit"); });
 	const deps: TestDependencies = {
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
+		readServedBody: async () => undefined,
 		listAvailableTierSources: async () => [source()],
 		selectMostCompleteContent: async () => ({ kind: "winner", candidateId: cid("tier-1"), reason: "Most complete" }),
 		runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => new Date(NOW) }), logger: noopLogger, now: () => new Date(NOW) }),
@@ -168,6 +169,7 @@ describe("initSelectContentWork", () => {
 			store: { load: async (url) => rows.get(url), save: async ({ article: next }) => { rows.set(next.url, next); } },
 			dispatchEffect: async () => {},
 			logCrawlSettled: () => {},
+			now: () => new Date(NOW),
 		});
 		await transitionAndPersist(requestRecrawl, { url: blobUrl, input: { now: NOW } });
 		const { work } = setup({
@@ -229,6 +231,7 @@ describe("initSelectContentWork", () => {
 			store: { load: async (url) => rows.get(url), save: async ({ article: next }) => { rows.set(next.url, next); } },
 			dispatchEffect: async (effect) => { dispatched.push(effect); },
 			logCrawlSettled: () => {},
+			now: () => new Date(NOW),
 		});
 		const { work } = setup({ loadArticle: async (url) => rows.get(url), transitionAndPersist });
 
@@ -257,6 +260,7 @@ describe("initSelectContentWork", () => {
 			store: { load: async (url) => rows.get(url), save: async ({ article: next }) => { rows.set(next.url, next); } },
 			dispatchEffect: async (effect) => { dispatched.push(effect); },
 			logCrawlSettled: () => {},
+			now: () => new Date(NOW),
 		});
 		const selectMostCompleteContent = jest.fn<ReturnType<TestDependencies["selectMostCompleteContent"]>, Parameters<TestDependencies["selectMostCompleteContent"]>>();
 		const { work } = setup({ loadArticle: async (url) => rows.get(url), listAvailableTierSources: async () => [canonical, fresh], selectMostCompleteContent, transitionAndPersist });
@@ -275,7 +279,7 @@ describe("initSelectContentWork", () => {
 			selectMostCompleteContent: async () => ({ kind: "winner", candidateId: cid("tier-1"), reason: "Identical prose" }),
 		});
 		await work({ ...laterRequest, mode: "recrawl", candidates: [{ id: cid("tier-0"), tier: "tier-0" }] });
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(recrawlTieKeptCanonical, { url: URL, input: { now: NOW, publishedOn: undefined, display: { kind: "row" } }, canonicalCommit: { ...commit, expected: existing.contentSelection } });
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(recrawlTieKeptCanonical, { url: URL, input: { now: NOW, publishedOn: undefined, display: { kind: "row" }, saveAttemptId: laterRequest.saveAttemptId, attemptOutcome: { kind: "kept", comparison: "compared" } }, canonicalCommit: { ...commit, expected: existing.contentSelection } });
 		expect(deps.recordCrawlVersion).not.toHaveBeenCalled();
 	});
 
@@ -320,7 +324,7 @@ describe("initSelectContentWork", () => {
 		await work({ ...laterRequest, mode: "recrawl", candidates: [{ id: cid("tier-0"), tier: "tier-0" }] });
 
 		expect(deps.transitionAndPersist).toHaveBeenCalledWith(recrawlTieKeptCanonical, expect.objectContaining({
-			input: { now: NOW, publishedOn: "2025-10-08", display: { kind: "row" } },
+			input: { now: NOW, publishedOn: "2025-10-08", display: { kind: "row" }, saveAttemptId: laterRequest.saveAttemptId, attemptOutcome: { kind: "kept", comparison: "compared" } },
 		}));
 	});
 
@@ -366,7 +370,7 @@ describe("initSelectContentWork", () => {
 		const expected = { revision: 2 };
 		const { work, deps, events } = setup({ loadArticle: async () => article({ contentSelection: expected }), listAvailableTierSources: async () => [judgedSource()], selectMostCompleteContent: async () => ({ kind: "none", reason: "CAPTCHA" }) });
 		await work(request);
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: URL, input: { reason: { kind: "parse-error", detail: "no readable article candidate: CAPTCHA" } }, selectionExpected: { snapshot: expected } });
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: URL, input: { reason: { kind: "parse-error", detail: "no readable article candidate: CAPTCHA" }, saveAttemptId: request.saveAttemptId }, selectionExpected: { snapshot: expected } });
 		expect(deps.writeCanonicalContent).not.toHaveBeenCalled();
 		expect(deps.recordCrawlVersion).not.toHaveBeenCalled();
 		expect(events).toEqual(["commit", "completion"]);
@@ -396,7 +400,7 @@ describe("initSelectContentWork", () => {
 		refused.metadata.httpStatus = httpStatus;
 		const { work, deps } = setup({ listAvailableTierSources: async () => [refused], selectMostCompleteContent: async () => ({ kind: "none", reason: "Error page" }) });
 		await work(request);
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: URL, input: { reason }, selectionExpected: { snapshot: undefined } });
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: URL, input: { reason, saveAttemptId: request.saveAttemptId }, selectionExpected: { snapshot: undefined } });
 	});
 
 	it.each([
@@ -411,7 +415,7 @@ describe("initSelectContentWork", () => {
 		rendered.metadata.renderedThrough = renderedThrough;
 		const { work, deps } = setup({ listAvailableTierSources: async () => [rendered], selectMostCompleteContent: async () => ({ kind: "none", reason: "App shell" }) });
 		await work(request);
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "parse-error", detail: `no readable article candidate after render (${renderedThrough}): App shell` } } }));
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "parse-error", detail: `no readable article candidate after render (${renderedThrough}): App shell` }, saveAttemptId: request.saveAttemptId } }));
 	});
 
 	it("does not say an earlier attempt's rendered page was rendered for this save", async () => {
@@ -419,7 +423,7 @@ describe("initSelectContentWork", () => {
 		earlier.metadata.renderedThrough = "direct-egress";
 		const { work, deps } = setup({ listAvailableTierSources: async () => [earlier], selectMostCompleteContent: async () => ({ kind: "none", reason: "App shell" }) });
 		await work(laterRequest);
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "parse-error", detail: "no readable article candidate: App shell" } } }));
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "parse-error", detail: "no readable article candidate: App shell" }, saveAttemptId: laterRequest.saveAttemptId } }));
 	});
 
 	it("does not blame an earlier attempt's refused live response for this save finding nothing readable", async () => {
@@ -427,7 +431,7 @@ describe("initSelectContentWork", () => {
 		earlier.metadata.httpStatus = 403;
 		const { work, deps } = setup({ listAvailableTierSources: async () => [earlier], selectMostCompleteContent: async () => ({ kind: "none", reason: "Error page" }) });
 		await work(laterRequest);
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "parse-error", detail: "no readable article candidate: the only candidate answered HTTP 403" } } }));
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "parse-error", detail: "no readable article candidate: the only candidate answered HTTP 403" }, saveAttemptId: laterRequest.saveAttemptId } }));
 	});
 
 	it.each([
@@ -440,7 +444,7 @@ describe("initSelectContentWork", () => {
 		live.metadata.httpStatus = liveStatus;
 		const { work, deps } = setup({ listAvailableTierSources: async () => [capture, live], selectMostCompleteContent: async () => ({ kind: "none", reason: "Nothing readable" }) });
 		await work(request);
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "capture-unreadable", detail: "no readable article candidate: Nothing readable" } } }));
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "capture-unreadable", detail: "no readable article candidate: Nothing readable" }, saveAttemptId: request.saveAttemptId } }));
 	});
 
 	it("lets a refused live response explain an automatic capture that nothing could read", async () => {
@@ -450,25 +454,25 @@ describe("initSelectContentWork", () => {
 		live.metadata.httpStatus = 404;
 		const { work, deps } = setup({ listAvailableTierSources: async () => [capture, live], selectMostCompleteContent: async () => ({ kind: "none", reason: "Nothing readable" }) });
 		await work(request);
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "not-found", httpStatus: 404 } } }));
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: request.saveAttemptId } }));
 	});
 
 	it("does not call a capture from an earlier attempt this save's capture when nothing is readable", async () => {
 		const { work, deps } = setup({ listAvailableTierSources: async () => [source("tier-0"), source()], selectMostCompleteContent: async () => ({ kind: "none", reason: "Nothing readable" }) });
 		await work(laterRequest);
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "parse-error", detail: "no readable article candidate: Nothing readable" } } }));
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "parse-error", detail: "no readable article candidate: Nothing readable" }, saveAttemptId: laterRequest.saveAttemptId } }));
 	});
 
 	it("records why this save's live crawl failed when it stored no live response and nothing else is readable", async () => {
 		const { work, deps } = setup({ listAvailableTierSources: async () => [], selectMostCompleteContent: async () => ({ kind: "none", reason: "No candidates" }) });
 		await work({ ...request, liveAttempt: { outcome: "no-body", failureReason: { kind: "origin-unreachable", code: "ENOTFOUND" } } });
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "origin-unreachable", code: "ENOTFOUND" } } }));
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "origin-unreachable", code: "ENOTFOUND" }, saveAttemptId: request.saveAttemptId } }));
 	});
 
 	it("keeps the exhausted-retries reason when a dead-lettered deferred crawl selects over an unreadable stored capture", async () => {
 		const { work, deps } = setup({ listAvailableTierSources: async () => [source("tier-2")], selectMostCompleteContent: async () => ({ kind: "none", reason: "Nothing readable" }) });
 		await work({ ...request, liveAttempt: { outcome: "no-body", failureReason: { kind: "exhausted-retries", receiveCount: 1 } } });
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "exhausted-retries", receiveCount: 1 } } }));
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "exhausted-retries", receiveCount: 1 }, saveAttemptId: request.saveAttemptId } }));
 	});
 
 	it("leaves the row for the deferred comprehensive crawl when nothing readable has arrived yet", async () => {
@@ -560,6 +564,7 @@ describe("initSelectContentWork", () => {
 				store: { load: async (url) => rows.get(url), save: async ({ article: next }) => { rows.set(next.url, next); } },
 				dispatchEffect: async () => {},
 				logCrawlSettled: () => {},
+				now: () => new Date(NOW),
 			});
 			const { work } = setup({
 				loadArticle: async (url) => rows.get(url), transitionAndPersist,
@@ -737,7 +742,7 @@ describe("the video card fallback", () => {
 
 		await work(videoRequest);
 
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: VIDEO_URL, input: { reason: { kind: "parse-error", detail: "no readable article candidate: Empty shell" } }, selectionExpected: { snapshot: undefined } });
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: VIDEO_URL, input: { reason: { kind: "parse-error", detail: "no readable article candidate: Empty shell" }, saveAttemptId: videoRequest.saveAttemptId }, selectionExpected: { snapshot: undefined } });
 		expect(deps.putTierSource).not.toHaveBeenCalled();
 		expect(deps.writeCanonicalContent).not.toHaveBeenCalled();
 		expect(comparisonLine(deps.logger)).toMatchObject({ outcome: "no-readable", selectionRule: "judge" });
@@ -893,7 +898,7 @@ describe("the post card fallback", () => {
 
 		await work(postRequest);
 
-		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: POST_URL, input: { reason: { kind: "parse-error", detail: "no readable article candidate: Challenge page" } }, selectionExpected: { snapshot: undefined } });
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: POST_URL, input: { reason: { kind: "parse-error", detail: "no readable article candidate: Challenge page" }, saveAttemptId: postRequest.saveAttemptId }, selectionExpected: { snapshot: undefined } });
 		expect(deps.putTierSource).not.toHaveBeenCalled();
 		expect(deps.writeCanonicalContent).not.toHaveBeenCalled();
 		expect(comparisonLine(deps.logger)).toMatchObject({ outcome: "no-readable", selectionRule: "judge" });
@@ -1018,6 +1023,7 @@ describe("a redriven direct resource on the row it finds", () => {
 			},
 			dispatchEffect: async (effect) => { effects.push(effect); },
 			logCrawlSettled: () => {},
+			now: () => new Date(NOW),
 		});
 		const { work } = setup({
 			loadArticle: async (url) => {

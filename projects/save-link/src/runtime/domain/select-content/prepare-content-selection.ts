@@ -29,20 +29,26 @@ export interface PreparedContentSelection {
 	selected: VerifiedTierSource | undefined;
 	outcome: "selected" | "retained" | "no-readable" | "refused";
 	reason: string;
-	selectionRule: "first-capture" | "superseded-by-canonical" | "direct-resource" | "unchanged-content" | "judge" | "provider-rejected-fallback" | "own-capture-over-verdict" | "lone-body" | "lone-error-status" | "near-identical-refresh" | "judge-deferred" | "video-card-fallback" | "post-card-fallback" | "refresh-refused" | "coverage-loss-retained";
+	selectionRule: "first-capture" | "superseded-by-canonical" | "direct-resource" | "unchanged-content" | "judge" | "provider-rejected-fallback" | "own-capture-over-verdict" | "lone-body" | "lone-error-status" | "near-identical-refresh" | "judge-deferred" | "video-card-fallback" | "post-card-fallback" | "refresh-refused" | "coverage-loss-retained" | "live-error-retained" | "uncomparable-canonical-retained";
 	ownCaptureFailed: boolean;
 	readableIds: ReadonlySet<CandidateId>;
 	audit?: SelectionAudit;
 	legacyCanonicalWithheld: boolean;
 	judgedBodies: number;
 	coverage: SelectionCoverage;
+	liveErrorExcludedIds: readonly CandidateId[];
+	committedBody: "comparable" | "uncomparable" | "absent";
 }
 
 const EMPTY_TEXT_HASH = computeCanonicalContentHash("");
 const LONE_BODY_MIN_WORDS = 100;
 
+function bodyIsReadable(body: { html: string; wordCount: number }): boolean {
+	return body.html.trim().length > 0 && (body.wordCount > 0 || /<(?:img|video|audio|iframe)\b/i.test(body.html));
+}
+
 function candidateIsReadable(source: VerifiedTierSource): boolean {
-	return source.html.trim().length > 0 && (source.metadata.wordCount > 0 || /<(?:img|video|audio|iframe)\b/i.test(source.html));
+	return bodyIsReadable({ html: source.html, wordCount: source.metadata.wordCount });
 }
 
 function isSuccessStatus(httpStatus: number | undefined): boolean {
@@ -149,6 +155,7 @@ export async function judgeCandidates(params: { sources: readonly VerifiedTierSo
 export function initPrepareContentSelection(deps: {
 	loadArticle: LoadArticle;
 	readCanonicalContent: FindArticleContent;
+	readServedBody: (url: string) => Promise<string | undefined>;
 	listAvailableTierSources: ListAvailableTierSources;
 	judge: JudgeCandidates;
 	resolveOriginalUrl: (url: string) => Promise<string>;
@@ -167,12 +174,12 @@ export function initPrepareContentSelection(deps: {
 		const article = await deps.loadArticle(url);
 		assert(article, `Article aggregate not found for url: ${url}`);
 		const refusal = refresh === undefined ? undefined : refreshRefusalFor({ article, messageFetchedAt: refresh.contentFetchedAt });
-		if (refusal !== undefined) return { article, originalUrl: url, sources: [], selected: undefined, outcome: "refused", reason: refusal, selectionRule: "refresh-refused", ownCaptureFailed: false, readableIds: new Set(), legacyCanonicalWithheld: false, judgedBodies: 0, coverage: NO_SELECTION_COVERAGE };
+		if (refusal !== undefined) return { article, originalUrl: url, sources: [], selected: undefined, outcome: "refused", reason: refusal, selectionRule: "refresh-refused", ownCaptureFailed: false, readableIds: new Set(), legacyCanonicalWithheld: false, judgedBodies: 0, coverage: NO_SELECTION_COVERAGE, liveErrorExcludedIds: [], committedBody: "absent" };
 		const expected = article.contentSelection;
 		const originalUrl = await deps.resolveOriginalUrl(url);
 		const canonical = expected?.candidateId && expected.tier ? { id: expected.candidateId, tier: expected.tier } : undefined;
 		const loaded = await deps.listAvailableTierSources(url, { candidates, canonical });
-		const sources: VerifiedTierSource[] = [];
+		const verified: VerifiedTierSource[] = [];
 		const directContentUnpinned = expected?.contentSourceUrl === undefined || expected.directContentBeforePin === true;
 		const legacyDirectTier = !isWrapperUrl(originalUrl) && expected?.candidateId === undefined && directContentUnpinned && expected?.tier !== "tier-2" &&
 			article.freshness.canonicalContentHash !== undefined &&
@@ -198,7 +205,7 @@ export function initPrepareContentSelection(deps: {
 				const verified = await deps.verifyWrapperSource({ articleUrl: url, sourceUrl: metadata.sourceUrl, claimedOriginalUrl: metadata.originalUrl });
 				if (verified === undefined) continue;
 			}
-			sources.push({ ...source, metadata });
+			verified.push({ ...source, metadata });
 		}
 		const unverifiedLegacySource = loaded.some((source) => source.tier === expected?.tier && source.metadata.id === undefined && source.metadata.sourceUrl !== undefined && isWrapperUrl(source.metadata.sourceUrl));
 		const legacyDirectSource = loaded.find((source) => source.tier === legacyDirectTier && source.metadata.id === undefined);
@@ -209,12 +216,26 @@ export function initPrepareContentSelection(deps: {
 				legacyCanonicalWithheld = legacyDirectTier === "tier-0" && legacyDirectSource === undefined;
 				if (!legacyCanonicalWithheld) {
 					const metadata = candidateProvenance({ metadata: { ...article.metadata, estimatedReadTime: article.estimatedReadTime, authorUserId: legacyDirectSource?.metadata.authorUserId }, html: persisted.content, evaluationHtml: persisted.content, attemptId: LEGACY_DIRECT_CANONICAL_ATTEMPT_ID, originalUrl, sourceUrl: originalUrl, kind: KIND_BY_TIER[legacyDirectTier], fetchedAt: article.freshness.contentFetchedAt });
-					sources.push({ tier: legacyDirectTier, html: persisted.content, metadata });
+					verified.push({ tier: legacyDirectTier, html: persisted.content, metadata });
 					legacyCanonicalId = metadata.id;
 				}
 			}
 		}
-		const previous = sources.find((source) => source.metadata.id === (canonical?.id ?? legacyCanonicalId) && candidateIsReadable(source));
+		const previous = verified.find((source) => source.metadata.id === (canonical?.id ?? legacyCanonicalId) && candidateIsReadable(source));
+		const mayHoldCommittedBody = article.crawl.kind === "ready" || article.freshness.canonicalContentHash !== undefined || expected?.contentLocation !== undefined;
+		const servedBody = previous === undefined && !legacyCanonicalWithheld && mayHoldCommittedBody ? await deps.readServedBody(url) : undefined;
+		if (servedBody !== undefined && bodyIsReadable({ html: servedBody, wordCount: article.metadata.wordCount })) {
+			return {
+				article, originalUrl, sources: verified, selected: undefined, outcome: "retained", selectionRule: "uncomparable-canonical-retained",
+				reason: "the committed body is served, but its candidate could not be loaded for comparison",
+				ownCaptureFailed: false, readableIds: new Set(), legacyCanonicalWithheld, judgedBodies: 0, coverage: NO_SELECTION_COVERAGE, liveErrorExcludedIds: [], committedBody: "uncomparable",
+			};
+		}
+		const liveErrorExcludedIds = previous === undefined ? [] : verified
+			.filter((source) => source !== previous && source.metadata.kind === "live" && source.metadata.attemptId === saveAttemptId && answeredWithError(source.metadata.httpStatus))
+			.map((source) => source.metadata.id);
+		const sources = liveErrorExcludedIds.length === 0 ? verified : verified.filter((source) => !liveErrorExcludedIds.includes(source.metadata.id));
+		const liveErrorRetained = liveErrorExcludedIds.length > 0 && sources.length === 1 ? previous : undefined;
 		const coverage = coverageLossesOf({ sources, modes: deps.coverageRuleModes, isReadable: candidateIsReadable, isWitness: (source) => isSuccessStatus(source.metadata.httpStatus), isTapCapture: (source) => isTapCapture(source.metadata) });
 		const excluded = new Set(coverage.excludedIds);
 		const eligible = excluded.size === 0 ? sources : sources.filter((source) => !excluded.has(source.metadata.id));
@@ -242,6 +263,8 @@ export function initPrepareContentSelection(deps: {
 			candidateIsReadable(refreshed) && bodiesAreNearIdentical({ fresh: refreshed.html, canonical: previous.html });
 		const decision = firstCapture !== undefined
 			? { kind: "winner", candidateId: firstCapture.metadata.id, reason: "the reader's capture is the article's first content", readability: [{ candidateId: firstCapture.metadata.id, readable: true }], judgedBodies: 0 } as const
+			: liveErrorRetained !== undefined
+			? { kind: "tie", candidateIds: [liveErrorRetained.metadata.id], reason: "the only fresh candidate answered an HTTP error and the committed body is readable", readability: [{ candidateId: liveErrorRetained.metadata.id, readable: true }], judgedBodies: 0 } as const
 			: superseded !== undefined
 			? { kind: "tie", candidateIds: [superseded.metadata.id], reason: "every considered candidate was fetched before the committed canonical", readability: [{ candidateId: superseded.metadata.id, readable: true }], judgedBodies: 0 } as const
 			: directResources.length > 0
@@ -265,7 +288,7 @@ export function initPrepareContentSelection(deps: {
 			canonicalNeedsRetry: article.summary.kind === "skipped" && article.summary.reason === "content-too-short",
 		});
 		let selected: VerifiedTierSource | undefined;
-		let selectionRule: PreparedContentSelection["selectionRule"] = firstCapture !== undefined ? "first-capture" : superseded !== undefined ? "superseded-by-canonical" : directResources.length > 0 ? "direct-resource" : coverageRetained !== undefined ? "coverage-loss-retained" : proseUnchanged ? "unchanged-content" : loneErrorStatus ? "lone-error-status" : loneAccepted ? "lone-body" : nearIdenticalRefresh ? "near-identical-refresh" : decision.kind === "deferred" ? "judge-deferred" : "judge";
+		let selectionRule: PreparedContentSelection["selectionRule"] = firstCapture !== undefined ? "first-capture" : liveErrorRetained !== undefined ? "live-error-retained" : superseded !== undefined ? "superseded-by-canonical" : directResources.length > 0 ? "direct-resource" : coverageRetained !== undefined ? "coverage-loss-retained" : proseUnchanged ? "unchanged-content" : loneErrorStatus ? "lone-error-status" : loneAccepted ? "lone-body" : nearIdenticalRefresh ? "near-identical-refresh" : decision.kind === "deferred" ? "judge-deferred" : "judge";
 		if (decision.kind === "winner") selected = sources.find((source) => source.metadata.id === decision.candidateId);
 		if (decision.kind === "tie") selected = chooseAmong(eligible.filter((source) => decision.candidateIds.includes(source.metadata.id)));
 		if (audit?.responseStatus === "rejected") {
@@ -283,8 +306,9 @@ export function initPrepareContentSelection(deps: {
 			: selected.metadata.id === previous?.metadata.id ? "retained" : "selected";
 		const readableIds = new Set(decision.readability.filter((assessment) => assessment.readable).map((assessment) => assessment.candidateId));
 		return {
-			article, originalUrl, sources, selected: selected ?? previous, outcome, reason: decision.reason, selectionRule,
+			article, originalUrl, sources: verified, selected: selected ?? previous, outcome, reason: decision.reason, selectionRule,
 			ownCaptureFailed: outcome === "no-readable" && decision.kind !== "deferred" && ownCaptures.length > 0, readableIds, audit, legacyCanonicalWithheld, judgedBodies: decision.judgedBodies, coverage,
+			liveErrorExcludedIds, committedBody: previous === undefined ? "absent" : "comparable",
 		};
 	};
 }
@@ -323,6 +347,7 @@ export function initLogContentSelection(deps: { logger: Logger }): (params: {
 			ownCaptureFailed: selection.ownCaptureFailed,
 			coverageExcludedIds: selection.coverage.excludedIds.length > 0 ? selection.coverage.excludedIds : undefined,
 			coverageWouldExcludeIds: selection.coverage.wouldExcludeIds.length > 0 ? selection.coverage.wouldExcludeIds : undefined,
+			liveErrorExcludedIds: selection.liveErrorExcludedIds.length > 0 ? selection.liveErrorExcludedIds : undefined,
 			liveAttempt: params.liveAttempt,
 			audit: selection.audit,
 		})}`);

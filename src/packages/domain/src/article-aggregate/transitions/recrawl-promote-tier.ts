@@ -1,8 +1,9 @@
-import type { ContentTier } from "@packages/article-state-types";
+import type { ContentTier, SaveAttemptId } from "@packages/article-state-types";
 import type { Article } from "../article.types";
 import type { CanonicalMetadata } from "../canonical-metadata.types";
 import type { Effect } from "../effects.types";
 import { stampReaderAvailability } from "../reader-availability";
+import type { AttemptEndingResult } from "../settle-crawl-attempt";
 import type { AggregateField } from "../storage.types";
 import { pendingSummary } from "./mark-summary-pending";
 
@@ -16,16 +17,13 @@ export interface RecrawlPromoteTierInput {
 	 * non-operator paths (refresh) can compare against it. It does not gate
 	 * regeneration here — an operator recrawl regenerates unconditionally. */
 	canonicalContentHash: string;
+	saveAttemptId: SaveAttemptId;
 }
 
 export function recrawlPromoteTier(
 	article: Article,
 	input: RecrawlPromoteTierInput,
-): {
-	article: Article;
-	effects: readonly Effect[];
-	writes: readonly AggregateField[];
-} {
+): AttemptEndingResult {
 	const nextFreshness: Article["freshness"] = {
 		...article.freshness,
 		contentFetchedAt: input.contentFetchedAt,
@@ -59,5 +57,5 @@ export function recrawlPromoteTier(
 		summary: pendingSummary(article, input.now),
 	};
 
-	return { article: next, effects, writes };
+	return { article: next, effects, writes, attempt: { saveAttemptId: input.saveAttemptId, outcome: { kind: "replaced" } } };
 }

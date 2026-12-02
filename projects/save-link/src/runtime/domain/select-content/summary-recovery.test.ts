@@ -124,12 +124,13 @@ describe("summary recovery on canonical content change", () => {
 				await summaryHandler(sqsEvent({ url: effect.url }), buildLambdaContext(), () => {});
 			}
 		};
-		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect, logCrawlSettled: () => {} });
+		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect, logCrawlSettled: () => {}, now: () => FIXED_NOW });
 		summaryHandler = initGenerateSummaryHandler({ summarizeArticle, runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => FIXED_NOW }), logger: noopLogger, now: () => FIXED_NOW }), findArticleContent, loadArticle: store.load, transitionAndPersist, now: () => FIXED_NOW, logger: noopLogger, deepseekCallFailedLog: noopLogger });
 		canonicalChangedHandler = initCanonicalContentChangedHandler({ findArticleContent, loadArticle: store.load, dispatchGenerateSummary: async (command) => { await summaryHandler(sqsEvent(command), buildLambdaContext(), () => {}); }, logger: noopLogger });
 		const judge = jest.fn<ReturnType<SelectMostCompleteContent>, Parameters<SelectMostCompleteContent>>();
 		const recordCrawlVersion = jest.fn(async () => {});
 		const work = initSelectContentWork({
+			readServedBody: async () => undefined,
 			coverageRuleModes: ALL_COVERAGE_RULES_OFF,
 			listAvailableTierSources: async () => [historical, resource], selectMostCompleteContent: judge, runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => FIXED_NOW }), logger: noopLogger, now: () => FIXED_NOW }),
 			writeCanonicalContent: async ({ source }) => {
@@ -198,7 +199,7 @@ describe("summary recovery on canonical content change", () => {
 			}
 		};
 
-		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect, logCrawlSettled: () => {} });
+		const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect, logCrawlSettled: () => {}, now: () => FIXED_NOW });
 
 		generateSummaryHandler = initGenerateSummaryHandler({
 			summarizeArticle,
@@ -224,6 +225,7 @@ describe("summary recovery on canonical content change", () => {
 		});
 
 		const selectHandler = initSelectMostCompleteContentHandler({
+			readServedBody: async () => undefined,
 			coverageRuleModes: ALL_COVERAGE_RULES_OFF,
 			readCanonicalContent: async () => undefined,
 			listAvailableTierSources: jest.fn().mockResolvedValue([tier1]),

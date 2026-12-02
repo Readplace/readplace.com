@@ -70,6 +70,7 @@ async function selectContent(params: { article: Article; capture: VerifiedTierSo
 	const transitionAndPersist: TransitionAndPersist = async (transition, { input }) => { persisted.push({ transition, input }); };
 	const info = jest.fn();
 	const handler = initSelectMostCompleteContentHandler({
+		readServedBody: async () => undefined,
 		coverageRuleModes: params.coverageRuleModes ?? ALL_COVERAGE_RULES_OFF,
 		listAvailableTierSources: async () => [params.capture, ...params.others],
 		selectMostCompleteContent: initSelectMostCompleteContent({ logger: noopLogger, deepseekCallFailedLog: noopLogger, createChatCompletion: params.createChatCompletion }).selectMostCompleteContent,
@@ -117,11 +118,11 @@ it.each(ROWS)("an automatic capture $companions, when the judge $verdict, is $ex
 
 	const compared = [{ selectionRule: rule, ownCaptureFailed: false, captureTrigger: "automatic" }];
 	const outcomes: Record<Outcome, unknown> = {
-		"marked unreadable": { result: { batchItemFailures: [] }, persisted: [{ transition: markNoReadableArticle, input: { reason: { kind: "parse-error", detail: "no readable article candidate: Nothing readable" } } }], comparisons: compared },
+		"marked unreadable": { result: { batchItemFailures: [] }, persisted: [{ transition: markNoReadableArticle, input: { reason: { kind: "parse-error", detail: "no readable article candidate: Nothing readable" }, saveAttemptId: RESCUE } }], comparisons: compared },
 		promoted: { result: { batchItemFailures: [] }, persisted: [{ transition: promoteTier, input: expect.objectContaining({ tier: "tier-0", metadata: expect.objectContaining({ id: capture.metadata.id }) }) }], comparisons: compared },
 		"passed over for the canonical": { result: { batchItemFailures: [] }, persisted: [{ transition: promoteTier, input: expect.objectContaining({ tier: "tier-1", metadata: expect.objectContaining({ id: committedCanonical().metadata.id }) }) }], comparisons: compared },
 		retried: { result: { batchItemFailures: [{ itemIdentifier: "message-0" }] }, persisted: [], comparisons: [] },
-		"left awaiting a reader": { result: { batchItemFailures: [] }, persisted: [{ transition: markCrawlAwaitingReader, input: { deferredLeg: "content-judge" } }], comparisons: compared },
+		"left awaiting a reader": { result: { batchItemFailures: [] }, persisted: [{ transition: markCrawlAwaitingReader, input: { deferredLeg: "content-judge", saveAttemptId: RESCUE, withdrawal: "verified-unpublished" } }], comparisons: compared },
 	};
 	expect(selection).toEqual(outcomes[expected]);
 });

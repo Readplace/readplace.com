@@ -11,12 +11,15 @@ import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import type {
 	ArticleCrawl,
 	FindArticleCrawlStatus,
+	FailOperatorRecrawlDispatch,
 	FindArticleCrawlStatuses,
-	ForceMarkCrawlPending,
+	FindOperatorRecrawl,
 	CrawlPendingMark,
 	MarkCrawlPending,
+	StartOperatorRecrawl,
 } from "@packages/provider-contracts/article-crawl";
 import { LEGACY_PENDING_SINCE } from "./dynamodb-article-store";
+import { OperatorRecrawlFields, operatorRecrawlOf, settledOperatorRecrawlColumns } from "./operator-recrawl-columns";
 import { decodeCrawlColumns } from "./status-columns";
 
 export const ArticleCrawlRow = z.object({
@@ -46,6 +49,16 @@ export const ArticleCrawlRow = z.object({
 });
 
 type ArticleCrawlRowShape = z.infer<typeof ArticleCrawlRow>;
+
+const OperatorRecrawlRow = z.object({ url: z.string(), ...OperatorRecrawlFields });
+
+const METERED_LEDGERS = {
+	"#ledgerResidential": "ledger_render-residential-per-gb",
+	"#ledgerUnlockerFetch": "ledger_render-web-unlocker-fetch",
+	"#ledgerUnlockerRender": "ledger_render-web-unlocker-render",
+	"#ledgerComprehensive": "ledger_comprehensive",
+	"#ledgerContentJudge": "ledger_content-judge",
+};
 
 function crawlOf(row: ArticleCrawlRowShape | undefined): ArticleCrawl | undefined {
 	if (!row) return undefined;
@@ -112,12 +125,19 @@ export function initDynamoDbArticleCrawl(deps: {
 	findArticleCrawlStatus: FindArticleCrawlStatus;
 	findArticleCrawlStatuses: FindArticleCrawlStatuses;
 	markCrawlPending: MarkCrawlPending;
-	forceMarkCrawlPending: ForceMarkCrawlPending;
+	startOperatorRecrawl: StartOperatorRecrawl;
+	findOperatorRecrawl: FindOperatorRecrawl;
+	failOperatorRecrawlDispatch: FailOperatorRecrawlDispatch;
 } {
 	const table = defineDynamoTable({
 		client: deps.client,
 		tableName: deps.tableName,
 		schema: ArticleCrawlRow,
+	});
+	const operatorRecrawlTable = defineDynamoTable({
+		client: deps.client,
+		tableName: deps.tableName,
+		schema: OperatorRecrawlRow,
 	});
 
 	const findArticleCrawlStatus: FindArticleCrawlStatus = async (url) => {
@@ -217,30 +237,57 @@ export function initDynamoDbArticleCrawl(deps: {
 		return refusedCrawlPendingMark(outcome.oldItem);
 	};
 
-	const forceMarkCrawlPending: ForceMarkCrawlPending = async ({ url }) => {
-		const articleResourceUniqueId = ArticleResourceUniqueId.parse(url);
-		await table.update({
-			Key: { url: articleResourceUniqueId.value },
-			UpdateExpression:
-				"SET crawlStatus = :pending, crawlPendingSince = :pendingSince, fullCrawlRequestedAt = :pendingSince REMOVE crawlFailureReason, crawlUnsupportedReason, crawlStartedAt, #ledgerResidential, #ledgerUnlockerFetch, #ledgerUnlockerRender, #ledgerComprehensive, #ledgerContentJudge, meteredLegsDeferredSince",
-			ExpressionAttributeNames: {
-				"#ledgerResidential": "ledger_render-residential-per-gb",
-				"#ledgerUnlockerFetch": "ledger_render-web-unlocker-fetch",
-				"#ledgerUnlockerRender": "ledger_render-web-unlocker-render",
-				"#ledgerComprehensive": "ledger_comprehensive",
-				"#ledgerContentJudge": "ledger_content-judge",
-			},
-			ExpressionAttributeValues: {
-				":pending": "pending",
-				":pendingSince": deps.now().toISOString(),
-			},
+	const startOperatorRecrawl: StartOperatorRecrawl = async ({ url, attemptId }) => {
+		const key = { url: ArticleResourceUniqueId.parse(url).value };
+		const requestedAt = deps.now().toISOString();
+		const startAttempt = "operatorRecrawlAttemptId = :attemptId, operatorRecrawlRequestedAt = :requestedAt, operatorRecrawlOutcome = :pending, fullCrawlRequestedAt = :requestedAt";
+		const clearAttempt = "operatorRecrawlComparison, operatorRecrawlFailureReason, operatorRecrawlSettledAt, #ledgerResidential, #ledgerUnlockerFetch, #ledgerUnlockerRender, #ledgerComprehensive, #ledgerContentJudge, meteredLegsDeferredSince";
+		const attemptValues = { ":attemptId": attemptId, ":requestedAt": requestedAt, ":pending": "pending", ":ready": "ready" };
+		const keepPublished = () => table.update({
+			Key: key,
+			UpdateExpression: `SET ${startAttempt} REMOVE ${clearAttempt}`,
+			ConditionExpression: "crawlStatus = :ready",
+			ExpressionAttributeNames: METERED_LEDGERS,
+			ExpressionAttributeValues: attemptValues,
 		});
+		const awaitFirstBody = () => table.update({
+			Key: key,
+			UpdateExpression: `SET crawlStatus = :pending, crawlPendingSince = :requestedAt, ${startAttempt} REMOVE crawlFailureReason, crawlUnsupportedReason, crawlStartedAt, ${clearAttempt}`,
+			ConditionExpression: "attribute_not_exists(crawlStatus) OR crawlStatus <> :ready",
+			ExpressionAttributeNames: METERED_LEDGERS,
+			ExpressionAttributeValues: attemptValues,
+		});
+		for (const write of [keepPublished, awaitFirstBody, keepPublished]) {
+			const outcome = await writeIfCondition(write);
+			if (outcome.kind === "written") return;
+		}
+		throw new Error(`the crawl status of ${key.url} changed under every attempt to start an operator recrawl`);
+	};
+
+	const findOperatorRecrawl: FindOperatorRecrawl = async (url) => {
+		const row = await operatorRecrawlTable.get(
+			{ url: ArticleResourceUniqueId.parse(url).value },
+			{ consistentRead: true, projection: OperatorRecrawlRow.keyof().options },
+		);
+		return row === undefined ? undefined : operatorRecrawlOf(row);
+	};
+
+	const failOperatorRecrawlDispatch: FailOperatorRecrawlDispatch = async ({ url, attemptId }) => {
+		const { set } = settledOperatorRecrawlColumns({ kind: "dispatch-failed", settledAt: deps.now().toISOString() });
+		await writeIfCondition(() => table.update({
+			Key: { url: ArticleResourceUniqueId.parse(url).value },
+			UpdateExpression: "SET operatorRecrawlOutcome = :outcome, operatorRecrawlSettledAt = :settledAt",
+			ConditionExpression: "operatorRecrawlAttemptId = :attemptId AND operatorRecrawlOutcome = :pending",
+			ExpressionAttributeValues: { ":outcome": set.operatorRecrawlOutcome, ":settledAt": set.operatorRecrawlSettledAt, ":attemptId": attemptId, ":pending": "pending" },
+		}));
 	};
 
 	return {
 		findArticleCrawlStatus,
 		findArticleCrawlStatuses,
 		markCrawlPending,
-		forceMarkCrawlPending,
+		startOperatorRecrawl,
+		findOperatorRecrawl,
+		failOperatorRecrawlDispatch,
 	};
 }

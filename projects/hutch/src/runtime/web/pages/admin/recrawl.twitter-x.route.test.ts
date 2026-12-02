@@ -21,18 +21,21 @@ async function harnessWith(storedUrls: string[]) {
 		});
 	}
 	const recrawled: string[] = [];
+	const attemptIds: string[] = [];
 	const harness = useApp({
 		...fixture,
 		events: {
 			...fixture.events,
 			publishRecrawlLinkInitiated: async (params) => {
 				recrawled.push(params.url);
+				attemptIds.push(params.saveAttemptId);
 			},
 		},
 	});
 	const serviceToken = fixture.admin.recrawlServiceToken;
 	return {
 		recrawled,
+		attemptIds,
 		trigger: (url: string) =>
 			request(harness.server)
 				.post(`/admin/recrawl?url=${encodeURIComponent(url)}`)
@@ -59,12 +62,12 @@ function readerPollHref(html: string): string | null {
 
 describe("admin recrawl of a tweet by its twitter.com link", () => {
 	it("recrawls the x.com article when no twitter.com article exists", async () => {
-		const { trigger, recrawled } = await harnessWith([TWEET_ON_X]);
+		const { trigger, recrawled, attemptIds } = await harnessWith([TWEET_ON_X]);
 
 		const response = await trigger(TWEET_ON_TWITTER);
 
 		expect(response.status).toBe(303);
-		expect(response.headers.location).toBe(`/admin/recrawl?url=${encodeURIComponent(TWEET_ON_X)}&started=1`);
+		expect(response.headers.location).toBe(`/admin/recrawl?url=${encodeURIComponent(TWEET_ON_X)}&started=1&attempt=${attemptIds[0]}`);
 		expect(recrawled).toEqual([TWEET_ON_X]);
 	});
 

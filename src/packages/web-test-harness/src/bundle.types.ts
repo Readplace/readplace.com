@@ -218,7 +218,10 @@ import type {
 	FindUserByEmail,
 	FindUserById,
 	FindUserPasswordStatus,
-	ForceMarkCrawlPending,
+	FailOperatorRecrawlDispatch,
+	FindOperatorRecrawl,
+	InMemoryForceMarkCrawlPending,
+	StartOperatorRecrawl,
 	GetOnboardingSignals,
 	GetSessionUserId,
 	RenewSession,
@@ -226,6 +229,7 @@ import type {
 	InMemoryMarkCrawlReady,
 	InMemoryMarkCrawlStage,
 	InMemoryMarkCrawlUnsupported,
+	InMemorySettleOperatorRecrawl,
 	ListUserArticleUrls,
 	MarkAccountDeleted,
 	MarkArticleViewed,
@@ -650,7 +654,11 @@ export interface ArticleStoreBundle {
 export interface ArticleCrawlBundle {
 	findArticleCrawlStatus: FindArticleCrawlStatus;
 	markCrawlPending: MarkCrawlPending;
-	forceMarkCrawlPending: ForceMarkCrawlPending;
+	forceMarkCrawlPending: InMemoryForceMarkCrawlPending;
+	startOperatorRecrawl: StartOperatorRecrawl;
+	findOperatorRecrawl: FindOperatorRecrawl;
+	failOperatorRecrawlDispatch: FailOperatorRecrawlDispatch;
+	settleOperatorRecrawl: InMemorySettleOperatorRecrawl;
 	markCrawlReady: InMemoryMarkCrawlReady;
 	markCrawlFailed: InMemoryMarkCrawlFailed;
 	markCrawlUnsupported: InMemoryMarkCrawlUnsupported;

@@ -21,6 +21,7 @@ export function initArticleAggregateDepBundle(deps: {
 	articlesTable: string;
 	events: EventsDepBundle;
 	logCrawlSettled: LogCrawlSettled;
+	now: () => Date;
 }): ArticleAggregateDepBundle {
 	const { store } = initDynamoDbArticleStore({
 		client: deps.dynamoClient,
@@ -34,6 +35,7 @@ export function initArticleAggregateDepBundle(deps: {
 		store,
 		dispatchEffect,
 		logCrawlSettled: deps.logCrawlSettled,
+		now: deps.now,
 	});
 	return { store, dispatchEffect, transitionAndPersist };
 }

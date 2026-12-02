@@ -148,6 +148,7 @@ export function initSaveAnonymousLinkCommandHandler(deps: {
 					input: {
 						reason: error.crawlFailureReason,
 						receiveCount: record.receiveCount,
+						saveAttemptId,
 					},
 				});
 			}

@@ -63,7 +63,9 @@ For the crawl pipeline, `crawlStatus='ready'` has one writer: the article store'
 
 When the codebase has both a conditional and an unconditional variant of the same transition, they expose different bug surfaces. A bug that reproduces only on the unconditional path is usually in code that the conditional path silently skips — because the conditional mutator is a no-op when the row is already in its terminal state.
 
-Crawl pipeline example: `/view` marks the crawl pending conditionally — the crawl-state store's update guarded by `crawlStatus <> :ready`, grep for that condition; `/admin/recrawl` marks it pending unconditionally — the sibling update in the same store with no condition. A bug that reproduces on the latter but not the former lives in a code path only the unconditional mutator exposes.
+Crawl pipeline example: `/view` marks the crawl pending only on a row that is not `ready` — the crawl-state store's update guarded by `crawlStatus <> :ready`, grep for that condition. `/admin/recrawl` used to mark it pending with no condition, and on 2026-11-30 that exposed a path `/view` never reaches: the recrawl's fetch answered 404, the failure write found the row `pending` instead of `ready`, and a readable article became "not found". The operator recrawl now starts with a conditional write of its own in that store (grep the article store for `operatorRecrawlRequestedAt = :requestedAt`): a `ready` row keeps its status and only records the attempt, and any other row also goes back to `pending`. CLAUDE.md's "A failed crawl never hides an article readers can read" has the rule.
+
+An operator recrawl is a second state machine on the same row. Its attempt ends at the first transition that names its attempt id, and a path that ends without one leaves `/admin/recrawl` and the Tier 1+ canary polling `pending` until their budget — the stuck-row failure of rule 2, on the `operatorRecrawlOutcome` attribute instead of `crawlStatus`.
 
 ### 4. Retry-Chain Wall Clock = Visibility × maxReceiveCount
 

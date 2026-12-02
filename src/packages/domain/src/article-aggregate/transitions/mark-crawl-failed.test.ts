@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { SaveAttemptIdSchema } from "@packages/article-state-types";
 import type { Article } from "../article.types";
 import { markCrawlFailed } from "./mark-crawl-failed";
+
+const saveAttemptId = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001");
 
 function buildArticle(overrides: Partial<Article> = {}): Article {
 	return {
@@ -23,6 +26,7 @@ function buildArticle(overrides: Partial<Article> = {}): Article {
 describe("markCrawlFailed", () => {
 	it("flips crawl to failed with the supplied reason", () => {
 		const { article } = markCrawlFailed(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "fetch-failed", httpStatus: 500 },
 		});
 
@@ -34,6 +38,7 @@ describe("markCrawlFailed", () => {
 
 	it("emits no effects (terminal status write only)", () => {
 		const { effects } = markCrawlFailed(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "fetch-failed", httpStatus: 500 },
 		});
 
@@ -42,6 +47,7 @@ describe("markCrawlFailed", () => {
 
 	it("declares writes for crawl only so a concurrent inline summary writer is not clobbered", () => {
 		const { writes } = markCrawlFailed(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "fetch-failed", httpStatus: 500 },
 		});
 
@@ -57,7 +63,7 @@ describe("markCrawlFailed", () => {
 			},
 		});
 
-		const { article } = markCrawlFailed(before, { reason: { kind: "fetch-failed", httpStatus: 500 } });
+		const { article } = markCrawlFailed(before, { saveAttemptId, reason: { kind: "fetch-failed", httpStatus: 500 } });
 
 		assert.deepEqual(article.summary, {
 			kind: "ready",
@@ -81,7 +87,7 @@ describe("markCrawlFailed", () => {
 			estimatedReadTime: 3,
 		});
 
-		const { article } = markCrawlFailed(before, { reason: { kind: "fetch-failed", httpStatus: 500 } });
+		const { article } = markCrawlFailed(before, { saveAttemptId, reason: { kind: "fetch-failed", httpStatus: 500 } });
 
 		assert.equal(article.metadata.title, "kept title");
 		assert.equal(article.freshness.etag, '"kept-etag"');
@@ -92,20 +98,34 @@ describe("markCrawlFailed", () => {
 		const before = buildArticle();
 		const snapshot = JSON.parse(JSON.stringify(before));
 
-		markCrawlFailed(before, { reason: { kind: "fetch-failed", httpStatus: 500 } });
+		markCrawlFailed(before, { saveAttemptId, reason: { kind: "fetch-failed", httpStatus: 500 } });
 
 		assert.deepEqual(before, snapshot);
 	});
 
-	it("no-ops on a crawl=ready row so a slower failing path cannot clobber content another tier already promoted", () => {
+	it("proposes the failure even over a ready article and declares it a withdrawal the orchestrator may refuse", () => {
 		const before = buildArticle({ crawl: { kind: "ready" } });
 
-		const { article, effects, writes } = markCrawlFailed(before, {
+		const { article, writes, attempt } = markCrawlFailed(before, {
+			saveAttemptId,
 			reason: { kind: "parse-error", detail: "bot challenge" },
 		});
 
-		assert.deepEqual(article.crawl, { kind: "ready" });
-		assert.deepEqual(effects, []);
-		assert.deepEqual(writes, []);
+		assert.deepEqual(article.crawl, { kind: "failed", reason: { kind: "parse-error", detail: "bot challenge" } });
+		assert.deepEqual(writes, ["crawl"]);
+		assert.equal(attempt.withdrawal, "unless-published");
+	});
+
+	it("ends the save attempt as failed with the supplied reason", () => {
+		const { attempt } = markCrawlFailed(buildArticle(), {
+			saveAttemptId,
+			reason: { kind: "fetch-failed", httpStatus: 500 },
+		});
+
+		assert.deepEqual(attempt, {
+			saveAttemptId,
+			outcome: { kind: "failed", reason: { kind: "fetch-failed", httpStatus: 500 } },
+			withdrawal: "unless-published",
+		});
 	});
 });

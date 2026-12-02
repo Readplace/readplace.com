@@ -158,7 +158,7 @@ describe("initResolveArticleOnViewHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitions).toEqual([{
 			transition: markCrawlExhausted,
-			params: { url: URL, input: { reason: { kind: "fetch-failed", httpStatus: 403 }, receiveCount: 1 } },
+			params: { url: URL, input: { reason: { kind: "fetch-failed", httpStatus: 403 }, receiveCount: 1, saveAttemptId: ATTEMPT } },
 		}]);
 	});
 

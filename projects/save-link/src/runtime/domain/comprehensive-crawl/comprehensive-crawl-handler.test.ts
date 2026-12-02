@@ -327,7 +327,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlUnsupported, {
 			url: "https://example.com/scan.pdf",
-			input: { reason: { kind: "non-html-content", contentType: "pdf extraction failed: text-layer empty and OCR returned no text" } },
+			input: { reason: { kind: "non-html-content", contentType: "pdf extraction failed: text-layer empty and OCR returned no text" }, saveAttemptId: "attempt-1" },
 		});
 		expect(published).toEqual([]);
 		expect(putTierSource).not.toHaveBeenCalled();
@@ -352,7 +352,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlUnsupported, {
 			url: "https://example.com/huge",
-			input: { reason: { kind: "content-too-large", bytes: 54090542 } },
+			input: { reason: { kind: "content-too-large", bytes: 54090542 }, saveAttemptId: "attempt-1" },
 		});
 	});
 
@@ -409,7 +409,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlExhausted, {
 			url: "https://example.com/doc.pdf",
-			input: { reason: { kind: "origin-unreachable", code: "ETIMEDOUT" }, receiveCount: 1 },
+			input: { reason: { kind: "origin-unreachable", code: "ETIMEDOUT" }, receiveCount: 1, saveAttemptId: "attempt-1" },
 		});
 		expect(logParseError).toHaveBeenCalledWith({ url: "https://example.com/doc.pdf", reason: "crawl-failed" });
 		expect(logCrawlOutcome).toHaveBeenCalledWith(expect.objectContaining({ thisTier: "tier-1", thisTierStatus: "failed", pickedTier: "none" }));
@@ -453,7 +453,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlNotFound, {
 			url: "https://example.com/gone.pdf",
-			input: { reason: { kind: "not-found", httpStatus: 404 } },
+			input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: "attempt-1" },
 		});
 		expect(transitionAndPersist).toHaveBeenCalledTimes(1);
 		expect(published).toEqual([]);
@@ -482,7 +482,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, {
 			url: "https://example.com/walled.pdf",
-			input: { reason: { kind: "blocked", cause: "edge-block" } },
+			input: { reason: { kind: "blocked", cause: "edge-block" }, saveAttemptId: "attempt-1" },
 		});
 		expect(transitionAndPersist).toHaveBeenCalledTimes(1);
 		expect(published).toEqual([]);
@@ -514,7 +514,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, {
 			url: "https://example.com/walled.pdf",
-			input: { reason: { kind: "blocked", cause: "rate-limited" } },
+			input: { reason: { kind: "blocked", cause: "rate-limited" }, saveAttemptId: "attempt-1" },
 		});
 		expect(logCrawlOutcome).toHaveBeenCalledWith({
 			url: "https://example.com/walled.pdf",
@@ -545,7 +545,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlNotFound, {
 			url: "https://example.com/gone.pdf",
-			input: { reason: { kind: "not-found", httpStatus: 404 } },
+			input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: "attempt-1" },
 		});
 		expect(published).toEqual([]);
 	});
@@ -572,7 +572,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlNotFound, {
 			url: "https://example.com/gone.pdf",
-			input: { reason: { kind: "not-found", httpStatus: 404 } },
+			input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: "attempt-1" },
 		});
 		expect(logCrawlOutcome).toHaveBeenCalledWith({
 			url: "https://example.com/gone.pdf",
@@ -612,7 +612,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		});
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlExhausted, {
 			url: "https://example.com/doc.pdf",
-			input: { reason: { kind: "fetch-failed" }, receiveCount: 1 },
+			input: { reason: { kind: "fetch-failed" }, receiveCount: 1, saveAttemptId: "attempt-1" },
 		});
 	});
 
@@ -685,7 +685,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlFailed, {
 			url: "https://example.com/bad.pdf",
-			input: { reason: { kind: "parse-error", detail: "Readability crashed on this DOM" } },
+			input: { reason: { kind: "parse-error", detail: "Readability crashed on this DOM" }, saveAttemptId: "attempt-1" },
 		});
 	});
 
@@ -864,7 +864,7 @@ describe("initComprehensiveCrawlHandler", () => {
 			// stuck-articles canary would page over a transient cap.
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, {
 				url: "https://example.com/doc.pdf",
-				input: { reason: { kind: "blocked", cause: "spend-capped" } },
+				input: { reason: { kind: "blocked", cause: "spend-capped" }, saveAttemptId: "attempt-1" },
 			});
 			expect(transitionAndPersist).toHaveBeenCalledTimes(1);
 			expect(published).toEqual([]);
@@ -1144,7 +1144,7 @@ it("defers a wrapper save to the reader without fetching the capture while paid 
 
 	expect(response).toEqual({ batchItemFailures: [] });
 	expect(crawlArticle).not.toHaveBeenCalled();
-	expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive" } });
+	expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive", saveAttemptId: "attempt-1", withdrawal: "unless-published" } });
 	expect(published).toEqual([]);
 });
 
@@ -1252,7 +1252,7 @@ describe("comprehensive crawl under the metered-leg ledger", () => {
 		const result = await handler(createSqsEvent({ url }), buildLambdaContext(), () => {});
 
 		expect(result).toEqual({ batchItemFailures: [] });
-		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive" } });
+		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive", saveAttemptId: "attempt-1", withdrawal: "unless-published" } });
 		expect(consumePaidCrawlBudget).not.toHaveBeenCalled();
 		expect(crawlArticle).not.toHaveBeenCalled();
 	});
@@ -1417,7 +1417,7 @@ describe("OCR page allowance", () => {
 
 		expect(response).toEqual({ batchItemFailures: [] });
 		expect(markOcrPagesHeld).toHaveBeenCalledWith({ userId: "user-1", url, hold: { pages: 40, pagesLeft: 12, retryAt } });
-		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive" } });
+		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive", saveAttemptId: "attempt-9", withdrawal: "unless-published" } });
 		expect(published).toEqual([]);
 		expect(refundPaidCrawlBudget).toHaveBeenCalledTimes(1);
 		expect(infos).toContainEqual({
@@ -1455,7 +1455,7 @@ describe("OCR page allowance", () => {
 
 		await handler(createSqsEvent({ url, trigger: "save" }), buildLambdaContext(), () => {});
 
-		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive" } });
+		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive", saveAttemptId: "attempt-1", withdrawal: "unless-published" } });
 		expect(refundPaidCrawlBudget).toHaveBeenCalledTimes(1);
 	});
 

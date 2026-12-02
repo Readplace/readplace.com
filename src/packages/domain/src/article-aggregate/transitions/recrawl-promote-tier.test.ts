@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { SaveAttemptIdSchema } from "@packages/article-state-types";
 import type { Article } from "../article.types";
 import { CanonicalImageUrlSchema } from "../canonical-image-url";
 import { CanonicalPublishedOnSchema } from "../canonical-published-on";
@@ -11,6 +12,8 @@ const FIXED_PENDING = "2026-01-01T00:00:00.000Z";
 const NOW = "2026-05-13T12:00:00.000Z";
 const HASH_A = "a".repeat(64);
 const HASH_B = "b".repeat(64);
+
+const saveAttemptId = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001");
 
 function buildArticle(overrides: Partial<Article> = {}): Article {
 	return {
@@ -49,6 +52,7 @@ function buildInput(overrides: Partial<RecrawlPromoteTierInput> = {}): RecrawlPr
 		contentFetchedAt: "2026-05-10T12:00:00.000Z",
 		now: NOW,
 		canonicalContentHash: HASH_A,
+		saveAttemptId,
 		...overrides,
 	};
 }
@@ -204,5 +208,11 @@ describe("recrawlPromoteTier", () => {
 		recrawlPromoteTier(before, buildInput());
 
 		assert.deepEqual(before, snapshot);
+	});
+
+	it("ends the save attempt as replaced", () => {
+		const { attempt } = recrawlPromoteTier(buildArticle(), buildInput());
+
+		assert.deepEqual(attempt, { saveAttemptId, outcome: { kind: "replaced" } });
 	});
 });

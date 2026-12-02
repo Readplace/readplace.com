@@ -17,7 +17,7 @@ import type {
 	CrawlState,
 	SummaryState,
 } from "@packages/domain/article-aggregate";
-import { SelectionSnapshotChangedError } from "@packages/domain/article-aggregate";
+import { ArticleChangedSinceLoadError, SelectionSnapshotChangedError } from "@packages/domain/article-aggregate";
 import {
 	type DynamoDBDocumentClient,
 	assembleRowUpdate,
@@ -27,6 +27,8 @@ import {
 } from "@packages/storage-client";
 import { z } from "zod";
 import { classifyRefusedSelection, prepareCanonicalCommit, prepareExpectedSelection } from "./canonical-commit";
+import { changedSinceLoad, prepareGuards } from "./guarded-save";
+import { OperatorRecrawlFields, operatorRecrawlOf, settledOperatorRecrawlColumns } from "./operator-recrawl-columns";
 import { SummaryStageColumn, decodeCrawlColumns, decodeSummaryColumns } from "./status-columns";
 import { VerificationFields } from "./verified-content";
 
@@ -73,6 +75,7 @@ const ArticleAggregateRow = z.object({
 	...VerificationFields,
 	sourceOriginalUrl: dynamoField(z.string()),
 	meteredLegsDeferredSince: dynamoField(z.string()),
+	...OperatorRecrawlFields,
 });
 
 type RowShape = z.infer<typeof ArticleAggregateRow>;
@@ -202,6 +205,7 @@ function rowToArticle(url: string, row: RowShape): Article {
 		savedAt: row.savedAt,
 		purgedAt: row.purgedAt,
 		contentSelection: contentSelectionFromRow(row),
+		operatorRecrawl: operatorRecrawlOf(row),
 	};
 }
 
@@ -330,6 +334,14 @@ function appendSummaryAutoHealClauses(article: Article, write: RowWrite): void {
 	}
 }
 
+function appendOperatorRecrawlClauses(article: Article, write: RowWrite): void {
+	const outcome = article.operatorRecrawl?.outcome;
+	assert(outcome !== undefined && outcome.kind !== "pending", "operatorRecrawl write requires a settled attempt");
+	const columns = settledOperatorRecrawlColumns(outcome);
+	Object.assign(write.set, columns.set);
+	write.remove.push(...columns.remove);
+}
+
 /* `if_not_exists` is the concurrency backstop for the domain's read-modify-write:
  * two writers that both read an unstamped row still agree on the first instant.
  * Deliberately not a ConditionExpression — a losing race must not turn the whole
@@ -351,6 +363,8 @@ function buildSaveCommand(params: {
 	writes: readonly AggregateField[];
 	canonicalCommit?: CanonicalCommit;
 	selectionExpected?: SelectionExpected;
+	unpublishedExpected?: Parameters<ArticleStore["save"]>[0]["unpublishedExpected"];
+	operatorRecrawlExpected?: Parameters<ArticleStore["save"]>[0]["operatorRecrawlExpected"];
 }): {
 	UpdateExpression: string;
 	ExpressionAttributeValues: Record<string, unknown>;
@@ -367,6 +381,7 @@ function buildSaveCommand(params: {
 		crawl: () => appendCrawlClauses(params.article, write, handWritten),
 		summaryAutoHeal: () => appendSummaryAutoHealClauses(params.article, write),
 		readerAvailability: () => appendReaderAvailabilityClauses(params.article, handWritten),
+		operatorRecrawl: () => appendOperatorRecrawlClauses(params.article, write),
 	};
 	for (const field of new Set(params.writes)) {
 		appendClauses[field]();
@@ -385,6 +400,9 @@ function buildSaveCommand(params: {
 		conditions.push(...expected.conditions);
 		Object.assign(conditionValues, expected.values);
 	}
+	const guards = prepareGuards(params);
+	conditions.push(...guards.conditions);
+	Object.assign(conditionValues, guards.values);
 	return assembleRowUpdate({
 		schema: ArticleAggregateWriteRow,
 		set: write.set,
@@ -414,13 +432,15 @@ export function initDynamoDbArticleStore(deps: {
 			if (!row) return undefined;
 			return rowToArticle(url, row);
 		},
-		save: async ({ article, writes, canonicalCommit, selectionExpected }) => {
+		save: async ({ article, writes, canonicalCommit, selectionExpected, unpublishedExpected, operatorRecrawlExpected }) => {
 			const articleResourceUniqueId = ArticleResourceUniqueId.parse(article.url);
 			const { UpdateExpression, ExpressionAttributeValues, ConditionExpression } = buildSaveCommand({
 				article,
 				writes,
 				canonicalCommit,
 				selectionExpected,
+				unpublishedExpected,
+				operatorRecrawlExpected,
 			});
 			/* A purged (tombstoned) row must never be resurrected by an in-flight or
 			 * DLQ-redriven transition; a fresh save clears purgedAt first, so
@@ -434,8 +454,11 @@ export function initDynamoDbArticleStore(deps: {
 					ReturnValuesOnConditionCheckFailure: "ALL_OLD",
 				}),
 			);
-			if (outcome.kind === "written" || outcome.oldItem?.purgedAt !== undefined || (canonicalCommit === undefined && selectionExpected === undefined)) return;
+			if (outcome.kind === "written" || outcome.oldItem?.purgedAt !== undefined) return;
+			const guarded = unpublishedExpected !== undefined || operatorRecrawlExpected !== undefined;
+			if (!guarded && canonicalCommit === undefined && selectionExpected === undefined) return;
 			if (outcome.oldItem === undefined) throw outcome.error;
+			if (changedSinceLoad({ oldItem: outcome.oldItem, unpublishedExpected, operatorRecrawlExpected })) throw new ArticleChangedSinceLoadError();
 			throw new SelectionSnapshotChangedError(classifyRefusedSelection({ oldItem: outcome.oldItem, canonicalCommit, selectionExpected }));
 		},
 	};

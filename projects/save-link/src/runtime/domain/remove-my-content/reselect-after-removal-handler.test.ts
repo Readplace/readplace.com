@@ -29,6 +29,7 @@ function setup(overrides: Partial<Parameters<typeof initReselectAfterRemovalHand
 	};
 	const handler = initReselectAfterRemovalHandler({
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
+		readServedBody: async () => undefined,
 		listAvailableTierSources: async () => [source], selectMostCompleteContent: initSelectMostCompleteContent({ logger: noopLogger, deepseekCallFailedLog: noopLogger, createChatCompletion: async () => ({ choices: [{ message: { content: JSON.stringify({ kind: "winner", candidate: "A", reason: "surviving original", readability: [{ candidate: "A", readable: true }] }) } }] }) }).selectMostCompleteContent,
 		runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => NOW }), logger: noopLogger, now: () => NOW }),
 		writeCanonicalContent: async () => ({ contentLocation: "s3://content/survivor.html", candidateId: source.metadata.id, tier: source.tier }),
@@ -79,7 +80,7 @@ describe("content reselection after erasure", () => {
 		const error = jest.fn();
 		const { handler, exhaustedMarks } = setup({ selectMostCompleteContent: async () => { throw new Error("S3 unavailable"); }, logger: { ...noopLogger, error } });
 		expect(await handler(event({ url: URL }, SELECT_CONTENT_MAX_RECEIVE_COUNT), buildLambdaContext(), () => {})).toEqual({ batchItemFailures: [{ itemIdentifier: "message" }] });
-		expect(exhaustedMarks).toEqual([{ url: URL, input: { reason: { kind: "exhausted-retries", receiveCount: 3 }, receiveCount: 3 } }]);
+		expect(exhaustedMarks).toEqual([{ url: URL, input: { reason: { kind: "exhausted-retries", receiveCount: 3 }, receiveCount: 3, saveAttemptId: "message" } }]);
 		const lines = error.mock.calls.map(([line]) => line).filter((line): line is string => typeof line === "string" && line.startsWith("{")).map((line) => JSON.parse(line));
 		expect(lines).toEqual([expect.objectContaining({ message: "[ReselectAfterRemoval] dead-lettered after 3 receives (messageId message); marking crawl exhausted", url: URL })]);
 	});

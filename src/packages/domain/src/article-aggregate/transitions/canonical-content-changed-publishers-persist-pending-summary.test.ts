@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { SaveAttemptIdSchema } from "@packages/article-state-types";
 import type { Article } from "../article.types";
 import { CanonicalImageUrlSchema } from "../canonical-image-url";
 import { CanonicalPublishedOnSchema } from "../canonical-published-on";
@@ -83,6 +84,7 @@ const PUBLISHERS: { name: string; run: (article: Article, canonicalContentHash: 
 				contentFetchedAt: NOW,
 				now: NOW,
 				canonicalContentHash,
+				saveAttemptId: SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001"),
 			}),
 		],
 	},

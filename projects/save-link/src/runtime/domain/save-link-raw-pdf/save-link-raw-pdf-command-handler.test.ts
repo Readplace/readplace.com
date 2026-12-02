@@ -198,6 +198,7 @@ describe("initSaveLinkRawPdfCommandHandler", () => {
 					kind: "non-html-content",
 					contentType: "pdf extraction failed: ocr returned empty",
 				},
+				saveAttemptId: "attempt-1",
 			},
 		});
 		expect(putTierSource).not.toHaveBeenCalled();
@@ -234,6 +235,7 @@ describe("initSaveLinkRawPdfCommandHandler", () => {
 			url: "https://example.com/bad.pdf",
 			input: {
 				reason: { kind: "parse-error", detail: "Readability returned null" },
+				saveAttemptId: "attempt-1",
 			},
 		});
 		expect(putTierSource).not.toHaveBeenCalled();
@@ -354,7 +356,7 @@ describe("initSaveLinkRawPdfCommandHandler — OCR page allowance", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(markOcrPagesHeld).toHaveBeenCalledWith({ userId: "user-1", url, hold: { pages: 40, pagesLeft: 12, retryAt } });
 		expect(transitionAndPersist).toHaveBeenCalledTimes(1);
-		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive" } });
+		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive", saveAttemptId: "attempt-1", withdrawal: "unless-published" } });
 		expect(published).toEqual([]);
 	});
 

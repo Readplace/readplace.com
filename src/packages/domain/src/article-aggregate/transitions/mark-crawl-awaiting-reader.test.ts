@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { SaveAttemptIdSchema } from "@packages/article-state-types";
 import type { Article } from "../article.types";
 import { markCrawlAwaitingReader } from "./mark-crawl-awaiting-reader";
+
+const saveAttemptId = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001");
 
 function buildArticle(overrides: Partial<Article> = {}): Article {
 	return {
@@ -23,6 +26,7 @@ function buildArticle(overrides: Partial<Article> = {}): Article {
 describe("markCrawlAwaitingReader", () => {
 	it("flips crawl to unsupported with the awaiting-reader reason naming the deferred leg", () => {
 		const { article } = markCrawlAwaitingReader(buildArticle(), {
+			saveAttemptId, withdrawal: "unless-published",
 			deferredLeg: "render-residential-per-gb",
 		});
 
@@ -34,6 +38,7 @@ describe("markCrawlAwaitingReader", () => {
 
 	it("flips summary to skipped with reason 'awaiting-reader'", () => {
 		const { article } = markCrawlAwaitingReader(buildArticle(), {
+			saveAttemptId, withdrawal: "unless-published",
 			deferredLeg: "comprehensive",
 		});
 
@@ -45,6 +50,7 @@ describe("markCrawlAwaitingReader", () => {
 
 	it("emits no effects", () => {
 		const { effects } = markCrawlAwaitingReader(buildArticle(), {
+			saveAttemptId, withdrawal: "unless-published",
 			deferredLeg: "content-judge",
 		});
 
@@ -53,6 +59,7 @@ describe("markCrawlAwaitingReader", () => {
 
 	it("declares writes for crawl and summary so both axes park in one atomic save", () => {
 		const { writes } = markCrawlAwaitingReader(buildArticle(), {
+			saveAttemptId, withdrawal: "unless-published",
 			deferredLeg: "comprehensive",
 		});
 
@@ -75,6 +82,7 @@ describe("markCrawlAwaitingReader", () => {
 		});
 
 		const { article } = markCrawlAwaitingReader(before, {
+			saveAttemptId, withdrawal: "unless-published",
 			deferredLeg: "comprehensive",
 		});
 
@@ -87,8 +95,25 @@ describe("markCrawlAwaitingReader", () => {
 		const before = buildArticle();
 		const snapshot = JSON.parse(JSON.stringify(before));
 
-		markCrawlAwaitingReader(before, { deferredLeg: "comprehensive" });
+		markCrawlAwaitingReader(before, { saveAttemptId, withdrawal: "unless-published", deferredLeg: "comprehensive" });
 
 		assert.deepEqual(before, snapshot);
 	});
+
+	it.each(["unless-published", "verified-unpublished"] as const)(
+		"ends the save attempt as unsupported awaiting the reader, carrying the %s withdrawal it was given",
+		(withdrawal) => {
+			const { attempt } = markCrawlAwaitingReader(buildArticle(), {
+				saveAttemptId,
+				withdrawal,
+				deferredLeg: "comprehensive",
+			});
+
+			assert.deepEqual(attempt, {
+				saveAttemptId,
+				outcome: { kind: "unsupported", reason: { kind: "awaiting-reader", deferredLeg: "comprehensive" } },
+				withdrawal,
+			});
+		},
+	);
 });

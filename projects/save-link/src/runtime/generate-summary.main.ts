@@ -105,6 +105,7 @@ const { transitionAndPersist } = initTransitionAndPersist({
 	store,
 	dispatchEffect,
 	logCrawlSettled,
+	now: () => new Date(),
 });
 
 export const handler = initGenerateSummaryHandler({

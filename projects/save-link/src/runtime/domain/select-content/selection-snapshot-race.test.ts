@@ -95,9 +95,11 @@ function setup(params: {
 		store,
 		dispatchEffect: async (effect) => { await params.dispatchEffect?.(effect); effects.push(effect); },
 		logCrawlSettled: () => {},
+		now: () => NOW,
 	});
 	const ledger = initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => NOW });
 	const work = initSelectContentWorkUnderLease({
+		readServedBody: async () => undefined,
 		coverageRuleModes: params.coverageRuleModes ?? ALL_COVERAGE_RULES_OFF,
 		...initListAvailableTierSources({ readTierSource }), selectMostCompleteContent: newestReadsBest,
 		runMeteredLeg: initRunMeteredLeg({

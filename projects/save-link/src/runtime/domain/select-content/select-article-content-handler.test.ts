@@ -32,6 +32,7 @@ function selectionDeps(overrides: Partial<Parameters<typeof initSelectArticleCon
 	const info = jest.fn();
 	const deps = {
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
+		readServedBody: async () => undefined,
 		listAvailableTierSources: async () => [source],
 		selectMostCompleteContent: initSelectMostCompleteContent({ logger: noopLogger, deepseekCallFailedLog: noopLogger, createChatCompletion: judgeCalls }).selectMostCompleteContent,
 		runMeteredLeg: spiedMeteredLeg,

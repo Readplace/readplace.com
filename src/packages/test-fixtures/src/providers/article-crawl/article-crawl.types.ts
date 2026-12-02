@@ -1,7 +1,9 @@
 export type {
 	ArticleCrawl,
 	CrawlParts,
+	FailOperatorRecrawlDispatch,
 	FindArticleCrawlStatus,
-	ForceMarkCrawlPending,
+	FindOperatorRecrawl,
 	MarkCrawlPending,
+	StartOperatorRecrawl,
 } from "@packages/provider-contracts/article-crawl";

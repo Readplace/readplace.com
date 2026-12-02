@@ -25,6 +25,13 @@ export type {
 	SaveArticle,
 } from "./storage.types";
 export { SelectionSnapshotChangedError, type SelectionConflict } from "./selection-snapshot-changed";
+export { ArticleChangedSinceLoadError } from "./article-changed-since-load";
+export { crawlFailureReasonText } from "./crawl-failure-reason-text";
+export type {
+	CrawlAttemptOutcome,
+	OperatorRecrawlAttempt,
+} from "./operator-recrawl.types";
+export type { AttemptEndingResult } from "./settle-crawl-attempt";
 export type { DispatchEffect } from "./effect-dispatcher.types";
 export {
 	refreshContent,

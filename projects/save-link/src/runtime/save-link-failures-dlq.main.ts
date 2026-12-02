@@ -61,6 +61,7 @@ const { transitionAndPersist } = initTransitionAndPersist({
 	store,
 	dispatchEffect,
 	logCrawlSettled,
+	now: () => new Date(),
 });
 
 const logger = consoleLogger;

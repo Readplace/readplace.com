@@ -59,7 +59,7 @@ export function initResolveArticleOnViewHandler(deps: {
 				const receiveCount = record.receiveCount;
 				await deps.transitionAndPersist(markCrawlExhausted, {
 					url,
-					input: { reason: error.crawlFailureReason, receiveCount },
+					input: { reason: error.crawlFailureReason, receiveCount, saveAttemptId },
 				});
 			}
 		},

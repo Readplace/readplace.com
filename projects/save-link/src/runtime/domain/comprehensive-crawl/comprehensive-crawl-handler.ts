@@ -175,14 +175,20 @@ export function initComprehensiveCrawlHandler(deps: {
 			});
 			if (ctx.candidates !== undefined) return compareCandidates(ctx.candidates);
 			if (ctx.trigger !== "refresh") {
-				await transitionAndPersist(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive" } });
+				await transitionAndPersist(markCrawlAwaitingReader, {
+					url,
+					input: { deferredLeg: "comprehensive", saveAttemptId: ctx.saveAttemptId, withdrawal: "unless-published" },
+				});
 			}
 			return { via: "committed-in-process" };
 		}
 		if (crawlResult.status === "pdf-awaiting-saver") {
 			if (ctx.candidates !== undefined) return compareCandidates(ctx.candidates);
 			if (ctx.trigger !== "refresh") {
-				await transitionAndPersist(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive" } });
+				await transitionAndPersist(markCrawlAwaitingReader, {
+					url,
+					input: { deferredLeg: "comprehensive", saveAttemptId: ctx.saveAttemptId, withdrawal: "unless-published" },
+				});
 			}
 			logger.info(`${logPrefix} PDF awaits a saver before OCR`, { url });
 			return { via: "committed-in-process" };
@@ -201,6 +207,7 @@ export function initComprehensiveCrawlHandler(deps: {
 					url,
 					input: {
 						reason: crawlResult.unsupportedReason ?? { kind: "non-html-content", contentType: crawlResult.reason },
+						saveAttemptId: ctx.saveAttemptId,
 					},
 				});
 				logger.info(`${logPrefix} crawl unsupported — terminal`, { url });
@@ -230,24 +237,25 @@ export function initComprehensiveCrawlHandler(deps: {
 					input: {
 						reason: crawlFailureReasonForFetchFailure(crawlResult.failure),
 						receiveCount: ctx.receiveCount,
+						saveAttemptId: ctx.saveAttemptId,
 					},
 				});
 				return { via: "committed-in-process" };
 			}
 			case "blocked":
-				return resolveBlocked({ url, httpStatus: crawlResult.httpStatus });
+				return resolveBlocked({ url, httpStatus: crawlResult.httpStatus, saveAttemptId: ctx.saveAttemptId });
 			case "not-found": {
 				await emitTier1FailureOutcome({ url });
 				await transitionAndPersist(markCrawlNotFound, {
 					url,
-					input: { reason: { kind: "not-found", httpStatus: crawlResult.httpStatus } },
+					input: { reason: { kind: "not-found", httpStatus: crawlResult.httpStatus }, saveAttemptId: ctx.saveAttemptId },
 				});
 				return { via: "committed-in-process" };
 			}
 			case "fetched": {
 				const committed = await commitFetchedBody(crawlResult, ctx);
 				if (committed.via === "unreadable") {
-					await resolveUnreadable({ url, detail: committed.reason });
+					await resolveUnreadable({ url, detail: committed.reason, saveAttemptId: ctx.saveAttemptId });
 					throw new Error(`crawl failed for ${url}: ${committed.reason}`);
 				}
 				return committed;
@@ -392,7 +400,11 @@ export function initComprehensiveCrawlHandler(deps: {
 			if (leg.kind === "in-flight") logger.info(`${logPrefix} leg in flight under another message`, { url, leg: "comprehensive" });
 			if (leg.kind === "deferred") {
 				if (candidates !== undefined) await publishArchiveComparison({ ...ctx, recrawl: trigger === "recrawl", candidates });
-				else if (trigger !== "refresh") await transitionAndPersist(markCrawlAwaitingReader, { url, input: { deferredLeg: "comprehensive" } });
+				else if (trigger !== "refresh")
+					await transitionAndPersist(markCrawlAwaitingReader, {
+						url,
+						input: { deferredLeg: "comprehensive", saveAttemptId, withdrawal: "unless-published" },
+					});
 				logger.info(`${logPrefix} comprehensive leg deferred until a reader opens the article`, { url });
 			}
 			if (leg.kind === "settled" && trigger !== "refresh") {
