@@ -369,6 +369,29 @@ describe("initLinkSummariser", () => {
 		expect(system).toContain(`Do not exceed ${MAX_EXCERPT_LENGTH} characters under any circumstances.`);
 	});
 
+	it("asks for the summary and the excerpt in the article's own language, with English as the fallback", async () => {
+		const createMessage = jest.fn(createStubCreateMessage({ summary: "S.", excerpt: "E." }));
+
+		const { summarizeArticle } = initLinkSummariser({
+			createMessage,
+			markSummaryStage: noopMarkStage,
+			logger: noopLogger,
+			cleanContent: identity,
+			fitSummaryInput: ({ html }) => html,
+			isTooShortToSummarize: () => false,
+		});
+
+		await summarizeArticle({ permit, url: "https://example.com/x", textContent: "Long content." });
+
+		const { system } = createMessage.mock.calls[0][0];
+		expect(system).toContain(
+			"Write the summary and the excerpt in the same language: the language of the article's main content.",
+		);
+		expect(system).toContain(
+			"If the main content has no clear primary language, or you cannot write well in it, write both in English.",
+		);
+	});
+
 	it("names the summary feature on the DeepSeek request", async () => {
 		const createMessage = jest.fn(createStubCreateMessage({ summary: "S.", excerpt: "E." }));
 
