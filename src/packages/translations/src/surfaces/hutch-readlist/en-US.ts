@@ -111,6 +111,7 @@ export const enUS = {
 	},
 	readlistSearch: {
 		label: "Search this readlist tab by title or site",
+		placeholder: "Search by title or site",
 		allSources: "Submit to search all sources in this tab by title or site",
 		shownFrom: "Results shown from {source}.",
 		sourceEmpty: {

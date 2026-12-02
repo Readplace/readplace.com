@@ -809,6 +809,7 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 
 			expect(element(searched, "[data-test-empty-title]").textContent).toBe("No matching articles");
 			expect(element(bare, "[data-test-discovery-search]").getAttribute("value")).toBe("");
+			expect(element(bare, "[data-test-discovery-search]").getAttribute("placeholder")).toBe("Search by title or site");
 			expect(listedUrls(bare)).toEqual([MEDIUM.url]);
 		});
 

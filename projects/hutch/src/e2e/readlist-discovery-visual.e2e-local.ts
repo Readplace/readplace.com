@@ -34,7 +34,6 @@ const MAIN = "main.readlist";
 const BROWSE = ".readlist__browse";
 const FILTER_TABS = "[data-test-filters]";
 const DISCOVERY = "[data-test-discovery]";
-const DISCOVERY_LABEL = "[data-test-discovery-label]";
 const DISCOVERY_CONTROLS = `${DISCOVERY} .readlist-discovery__controls`;
 const LISTING = "[data-test-listing]";
 const LISTING_COUNT = "#readlist-count";
@@ -152,16 +151,13 @@ async function discoveryRowGeometry(page: Page): Promise<void> {
 	await neverScrollsSideways(page);
 	const tabs = await measuredBox(page, FILTER_TABS);
 	const region = await measuredBox(page, DISCOVERY);
-	const label = await measuredBox(page, DISCOVERY_LABEL);
 	const row = await measuredBox(page, DISCOVERY_CONTROLS);
 	const field = await measuredBox(page, SEARCH_INPUT);
 	const trigger = await measuredBox(page, FILTER_TRIGGER);
 	const listing = await measuredBox(page, LISTING);
 	const searchGlyph = await measuredBox(page, SEARCH_GLYPH);
 	const filterGlyph = await measuredBox(page, FILTER_GLYPH);
-	assert.ok(near({ actual: label.y, expected: region.y }), "the search label must open the search region");
-	assert.ok(label.x >= region.x - 1 && label.x + label.width <= region.x + region.width + 1, `the search label must stay inside the region, measured label=${label.x}+${label.width}px region=${region.x}+${region.width}px`);
-	assert.ok(near({ actual: row.y - (label.y + label.height), expected: 8 }), "the controls must sit 8px below the search label");
+	assert.ok(near({ actual: row.y, expected: region.y }), "the controls must open the search region");
 	assert.ok(near({ actual: row.y + row.height, expected: region.y + region.height }), "the controls must close the search region");
 	assert.ok(near({ actual: row.height, expected: 48 }), `the search row must be 48px high, measured ${row.height}px`);
 	assert.ok(near({ actual: field.height, expected: 48 }), `the search field must be 48px high, measured ${field.height}px`);
@@ -402,7 +398,7 @@ test.describe("Readlist search results (phone)", () => {
 test.describe("Readlist search results (320px reflow)", () => {
 	test.use({ timezoneId: "UTC", viewport: WCAG_REFLOW_MINIMUM });
 
-	test("wraps the search label above the controls without clipping or sideways scrolling", async ({ page }, testInfo) => {
+	test("keeps the search controls on one line without clipping or sideways scrolling", async ({ page }, testInfo) => {
 		await seedReader(page, `results-reflow-${testInfo.workerIndex}-${Date.now()}`);
 		await gotoReadlistQueue(page, `?q=${SEARCH_WORD}`);
 		await searchResultsSettled(page);

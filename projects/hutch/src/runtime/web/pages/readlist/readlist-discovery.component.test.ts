@@ -84,7 +84,7 @@ describe("buildReadlistDiscovery", () => {
 		]).toEqual(["GET", "/queue", "search", "true", "main", "main", "outerHTML show:none", ".readlist-listing"]);
 	});
 
-	it("names the search field with a visible label for what it searches and shows the query being searched", () => {
+	it("hints the search in a placeholder, names the field with a visually hidden label and shows the query being searched", () => {
 		const doc = discoveryDoc({
 			filters: { ...UNFILTERED, discovery: { q: "São Paulo", time: [], saved: [] } },
 		});
@@ -99,19 +99,19 @@ describe("buildReadlistDiscovery", () => {
 			input.getAttribute("aria-describedby"),
 			input.getAttribute("enterkeyhint"),
 			input.getAttribute("autocomplete"),
-		]).toEqual(["readlist-search-input", "search", "q", "São Paulo", null, null, "search", "off"]);
+		]).toEqual(["readlist-search-input", "search", "q", "São Paulo", "Search by title or site", null, "search", "off"]);
 		const label = element(doc, 'label[for="readlist-search-input"]');
 		expect(label.textContent).toBe("Search this readlist tab by title or site");
-		expect(label.classList.contains("sr-only")).toBe(false);
+		expect(label.classList.contains("sr-only")).toBe(true);
 		expect(doc.querySelectorAll('label[for="readlist-search-input"]').length).toBe(1);
 		expect(doc.querySelector("[data-test-discovery-scope]")).toBeNull();
 	});
 
-	it("places the label above the row of search and filter controls", () => {
+	it("opens the region with the row of search and filter controls, the label hidden", () => {
 		const row = element(discoveryDoc(), "[data-test-discovery]");
 
 		expect(Array.from(row.children, (child) => child.className)).toEqual([
-			"form-field__label readlist-discovery__label",
+			"sr-only",
 			"readlist-discovery__controls",
 		]);
 	});

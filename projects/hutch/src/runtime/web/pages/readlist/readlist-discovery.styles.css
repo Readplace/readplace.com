@@ -4,15 +4,6 @@
   min-width: 0;
 }
 
-.readlist-discovery__label {
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-
-.readlist-discovery__label {
-  line-height: 20px;
-}
-
 .readlist-discovery__controls {
   display: flex;
   align-items: stretch;
