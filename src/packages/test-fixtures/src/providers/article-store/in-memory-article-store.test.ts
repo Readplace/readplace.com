@@ -6,6 +6,7 @@ import { toEventInstant } from "@packages/domain/event-envelope";
 import { formatEmailLinkOrdinal } from "@packages/domain/inbox";
 import {
 	DEFAULT_READLIST_SLUG,
+	HAND_PICKED_SCOPE,
 	READLIST_MAX_PER_USER,
 	ReadlistLimitReachedError,
 	type ReadlistSlug,
@@ -126,6 +127,24 @@ describe("initInMemoryArticleStore", () => {
 			const fourth = store.holdBulkArticle(USER_A, URL, new Date());
 			await store.deleteAllUserArticles(USER_A);
 			expect(fourth?.()).toBe(false);
+		});
+
+		it("unpick and restore affect only the captured personal choice", async () => {
+			const store = initInMemoryArticleStore();
+			const { saved } = await store.saveArticle(makeArticleParams());
+			const at = new Date("2026-11-26T10:00:00.000Z");
+			expect(store.holdBulkArticle(USER_A, URL, at, HAND_PICKED_SCOPE)).toBeUndefined();
+			const request = { requestedAt: at.toISOString(), attemptId: SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001") };
+			await store.changePersonalPick({ userId: USER_A, url: URL, picked: true, request });
+			const restore = store.holdBulkArticle(USER_A, URL, at, HAND_PICKED_SCOPE);
+			assert(restore);
+			expect((await store.findArticleById(saved.id, USER_A))?.personalPickedAt).toBeUndefined();
+			expect(restore()).toBe(true);
+			expect(restore()).toBe(false);
+			expect((await store.findArticleById(saved.id, USER_A))?.personalPickedAt).toEqual(at);
+			const older = store.holdBulkArticle(USER_A, URL, at, HAND_PICKED_SCOPE);
+			await store.changePersonalPick({ userId: USER_A, url: URL, picked: true, request: { ...request, requestedAt: new Date(at.getTime() + 1000).toISOString() } });
+			expect(older?.()).toBe(false);
 		});
 
 		it("marks every live unread holding of a selected save read once, keeping an earlier read time", async () => {

@@ -76,8 +76,13 @@ test.describe("Marking selected articles read in every readlist", () => {
 		await page.request.post(`${BASE_URL}/e2e/hold-next-bulk-run`, { data: { email } });
 
 		await page.goto(`${BASE_URL}/queue?q=Shared`);
-		await page.locator("details.readlist__manage > summary").click();
-		await page.locator("form[action*='/manage/preview'] summary.menu__toggle").click();
+		await page.locator("#readlist-filter-button").press("Enter");
+		const drawer = page.locator("[data-test-discovery-drawer]");
+		await drawer.locator('input[value="month"]').press("Space");
+		await drawer.locator('[data-test-action="apply-discovery-filters"]').press("Enter");
+		await expect(page.locator("#readlist-applied")).toBeFocused();
+		await page.locator("details.readlist__manage > summary").press("Enter");
+		await page.locator("form[action*='/manage/preview'] summary.menu__toggle").press("Enter");
 		const action = page.locator("button[value=read-everywhere]");
 		await expect(action).toBeVisible();
 		await expect(action).toHaveAccessibleName("Mark as read in every readlist");
@@ -104,7 +109,7 @@ test.describe("Marking selected articles read in every readlist", () => {
 		}
 		expect(geometry.tail.length).toBeGreaterThan(0);
 
-		await action.click();
+		await action.press("Enter");
 		await expect(page.locator("main.bulk-status [role=status]")).toHaveText("Ready to confirm");
 		const tokens = await page.evaluate(() => {
 			const probe = document.createElement("span");
@@ -122,12 +127,17 @@ test.describe("Marking selected articles read in every readlist", () => {
 		await expect(back).toHaveCSS("color", tokens.primaryText);
 		await expect(page.locator("main.bulk-status p").first()).toHaveText(/^Mark as read in every readlist\s*$/);
 		await expect(count(page, "Selected")).toHaveText("1");
-		await page.locator("main.bulk-status form button").click();
+		await page.locator("main.bulk-status form button").press("Enter");
 		await expect(page.locator("main.bulk-status [role=status]")).toHaveText("Applying changes");
 		const released = await page.request.post(`${BASE_URL}/e2e/release-bulk-run`, { data: { email } });
 		assert.equal(released.status(), 204, "the held run must be released");
 		await expect(page.locator("main.bulk-status [role=status]")).toHaveText("Finished", { timeout: POLL_SETTLE_MS });
 		await expect(count(page, "Completed")).toHaveText("1");
+		await back.press("Enter");
+		await expect(page.locator("#readlist-applied")).toContainText("This month");
+		await page.locator('[data-test-action="clear-discovery-filters"]').press("Enter");
+		await expect(page.locator("#readlist-filter-button")).toBeFocused();
+		await expect(page.locator('[data-test-discovery-search]')).toHaveValue("Shared");
 
 		expect(await titlesOn(page, "/queue?tab=done")).toEqual(["Shared reading"]);
 		expect(await titlesOn(page, "/queue")).toEqual(["Unrelated reading"]);
@@ -148,7 +158,7 @@ test.describe("Marking articles read in every readlist without client JavaScript
 		await fileInto(page, await articleIdTitled(page, "Keyboard reading"), slug);
 		await page.request.post(`${BASE_URL}/e2e/hold-next-bulk-run`, { data: { email } });
 
-		await page.goto(`${BASE_URL}/queue`);
+		await page.goto(`${BASE_URL}/queue?saved=month`);
 		const manage = page.locator("details.readlist__manage > summary");
 		await manage.focus();
 		await manage.press("Enter");

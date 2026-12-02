@@ -6,7 +6,7 @@ import type { ReadlistSlug } from "@packages/domain/readlist";
 
 import { isBuiltInReadlist } from "./built-in-readlists";
 import { READLIST_TABS, type TabId } from "./readlist.tabs";
-import { buildReadlistUrl, type ReadlistDiscovery, readlistPreferencesPath } from "./readlist.url";
+import { buildReadlistUrl, type ManagedArticleSource, type ReadlistDiscovery, readlistPreferencesPath } from "./readlist.url";
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-tabs.template.html"), "utf-8");
 
@@ -56,6 +56,8 @@ export function buildReadlistTabs(input: {
 	activeTab: ReadlistTabSelection;
 	readlist: ReadlistSlug;
 	order?: SortOrder;
+	managedSource?: ManagedArticleSource;
+	sender?: string;
 	discovery?: ReadlistDiscovery;
 }): ReadlistTabsDisplayModel {
 	return {
@@ -63,7 +65,7 @@ export function buildReadlistTabs(input: {
 			...READLIST_TABS.map((tab) => ({
 				href: withInternalTracking(
 					buildReadlistUrl(
-						{ readlist: input.readlist, tab: tab.id, order: input.order, discovery: input.discovery },
+						{ ...input, tab: tab.id },
 					),
 					{ source: TABS_SOURCE, content: tab.trackingContent },
 				),

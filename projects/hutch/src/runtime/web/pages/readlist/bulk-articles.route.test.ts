@@ -19,7 +19,7 @@ it("previews the visible owned identities and only requests work after an explic
 	const { server, auth } = useApp(fixture);
 	const agent = await loginAgent(server, auth);
 	await agent.post("/queue/save").type("form").send({ url: "https://example.org/first" });
-	const listing = new JSDOM((await agent.get("/queue").expect(200)).text).window.document;
+	const listing = new JSDOM((await agent.get("/queue?saved=month").expect(200)).text).window.document;
 	const form = listing.querySelector<HTMLFormElement>("form[action*='/manage/preview']");
 	assert(form);
 	expect(form.querySelector("select")).toBeNull();
@@ -36,7 +36,7 @@ it("previews the visible owned identities and only requests work after an explic
 	expect(html.querySelector("main")?.textContent).toContain("Remove from “All”");
 	const back = html.querySelector("main a.bulk-status__back");
 	expect(back?.textContent).toBe(t("manage.back"));
-	expect(back?.getAttribute("href")).toBe(withInternalTracking("/queue", { source: "manage-articles", content: "back" }));
+	expect(back?.getAttribute("href")).toBe(withInternalTracking("/queue?saved=month", { source: "manage-articles", content: "back" }));
 	expect(dispatch).not.toHaveBeenCalled();
 	await agent.post(`${location}/confirm`).expect(303);
 	expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ id: location.split("/").at(-1), generation: 1, intent: "confirm" }));
@@ -60,7 +60,7 @@ it("previews all matching articles across pages, retains later arrivals and rest
 	const agent = await loginAgent(server, auth);
 	const urls = Array.from({ length: 23 }, (_, i) => `https://example.org/bulk-source-${i}`);
 	for (const url of urls) await agent.post("/queue/save").type("form").send({ url });
-	const prepare = await agent.post("/queue/manage/preview").type("form").send({ extent: "all", action: "remove" }).expect(303);
+	const prepare = await agent.post("/queue/manage/preview?saved=month").type("form").send({ extent: "all", action: "remove" }).expect(303);
 	const status = async () => new JSDOM((await agent.get(prepare.headers.location).expect(200)).text).window.document;
 	const count = (doc: Document, label: string) => [...doc.querySelectorAll("main dt")].find(dt => dt.textContent === label)?.nextElementSibling?.textContent;
 	expect(count(await status(), "Selected")).toBe("23");
@@ -94,12 +94,12 @@ it("names the filing destination in the preview and keeps its copy unread when A
 	assert(user);
 	const [destination] = await fixture.articleStore.listReadlistDefinitions(user.userId);
 	assert(destination);
-	const filing = await agent.post("/queue/manage/preview").type("form")
+	const filing = await agent.post("/queue/manage/preview?saved=month").type("form")
 		.send({ extent: "all", action: `file/${destination.slug}` }).expect(303);
 	const preview = new JSDOM((await agent.get(filing.headers.location).expect(200)).text).window.document;
 	expect(preview.querySelector(".bulk-status p")?.textContent).toBe("Add to readlist Weekend");
 	await agent.post(`${filing.headers.location}/confirm`).expect(303);
-	const reading = await agent.post("/queue/manage/preview").type("form").send({ extent: "all", action: "read" }).expect(303);
+	const reading = await agent.post("/queue/manage/preview?saved=month").type("form").send({ extent: "all", action: "read" }).expect(303);
 	await agent.post(`${reading.headers.location}/confirm`).expect(303);
 	const saved = await fixture.articleStore.findArticleByUrl(url);
 	assert(saved);

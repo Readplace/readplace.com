@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
+import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, HomeReadlistSlugSchema, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema, type UserId } from "@packages/domain/user";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import type { SavedArticle } from "@packages/domain/article";
@@ -18,6 +18,7 @@ export type BulkAction = z.infer<typeof BulkAction>;
 const PREVIEW_RENEWAL_SECONDS = 3600;
 const CONFIRMATION_WINDOW_SECONDS = 24 * 60 * 60;
 export const SelectionSpec = z.object({
+	origin: z.object({ slug: HomeReadlistSlugSchema, label: z.string(), createdAt: z.iso.datetime().optional() }).optional(),
 	discovery: z.object({ q: z.string().max(200).optional(), time: z.array(z.string()), saved: z.array(z.string()) }).optional(),
 	source: z.enum(["all", "picked", "sender", "bulk", "unknown"]),
 	sender: z.string().max(320).optional(),
@@ -29,6 +30,11 @@ export const SelectionSpec = z.object({
 }).refine(spec => spec.source !== "sender" || Boolean(spec.sender));
 
 export type SelectionSpec = z.infer<typeof SelectionSpec>;
+export function namedOrigin(spec: SelectionSpec) {
+	const origin = spec.origin;
+	return origin && origin.slug !== DEFAULT_READLIST_SLUG && origin.slug !== HAND_PICKED_SCOPE ? origin : undefined;
+}
+
 export const BulkSelection = z.object({
 	userId: UserIdSchema,
 	id: z.uuid(),
@@ -40,6 +46,7 @@ export const BulkSelection = z.object({
 	state: z.enum(["preparing", "preview", "running", "completed", "restoring", "restored", "failed"]),
 	cursor: z.string().optional(),
 	selected: z.number().int().nonnegative(),
+	picked: z.number().int().nonnegative().optional(),
 	completed: z.number().int().nonnegative(),
 	skipped: z.number().int().nonnegative(),
 	failed: z.number().int().nonnegative(),
@@ -51,6 +58,7 @@ export const SelectionTarget = z.object({
 	key: z.string(),
 	url: z.string(),
 	version: z.string(),
+	picked: z.boolean().optional(),
 });
 export type SelectionTarget = z.infer<typeof SelectionTarget>;
 
@@ -71,7 +79,7 @@ export function selectionTarget(article: SavedArticle): SelectionTarget {
 	const key = ArticleResourceUniqueId.parse(article.url).value;
 	const version = articleVersion({ ...article, savedAt: article.savedAt.toISOString(), readAt: article.readAt?.toISOString(),
 		personalPickedAt: article.personalPickedAt?.toISOString(), viewedAt: article.viewedAt?.toISOString() });
-	return { key, url: article.url, version };
+	return { key, url: article.url, version, ...(article.personalPickedAt ? { picked: true } : {}) };
 }
 
 function confirmationDeadline(selection: Pick<BulkSelection, "spec" | "createdAt">): number | undefined {

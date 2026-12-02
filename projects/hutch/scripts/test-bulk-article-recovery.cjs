@@ -79,8 +79,8 @@ async function main(endpoint) {
 			await put(articles, { url: key, originalUrl: url });
 			return { row, target: { url, key, version: articleVersion(row) } };
 		};
-		const snapshot = async (action, targets) => {
-			const job = newSelection(user.userId, { source: "all", sender: undefined, discovery: undefined, order: "desc", page: 1, status: "unread", extent: "all", action }, now());
+		const snapshot = async (action, targets, origin) => {
+			const job = newSelection(user.userId, { origin, source: "all", sender: undefined, discovery: undefined, order: "desc", page: 1, status: "unread", extent: "all", action }, now());
 			await store.create(job);
 			for (let offset = 0; offset < targets.length; offset += 32) {
 				const end = offset + 32;
@@ -113,7 +113,7 @@ async function main(endpoint) {
 		await put(emails, { userId: user.userId, receivedAtMessageId: issue, senderEmail: sender, status: "received" });
 		const occurrences = [...originals, originals[0]];
 		await Promise.all(occurrences.map(({ target }, i) => put(links, { userLinkGroup: user.userId + "#" + issue, ordinal: String(i).padStart(4, "0"), url: target.url })));
-		const rows = new Map(originals.map(({ row, target }) => [ReaderArticleHashId.from(target.url).value, { ...row, url: target.url, savedAt: new Date(row.savedAt), personalPickedAt: row.personalPickedAt && new Date(row.personalPickedAt) }]));
+		const rows = new Map(originals.map(({ row, target }) => [ReaderArticleHashId.from(target.url).value, { ...row, metadata: { title: "Newsletter", siteName: "Newsletter" }, destinationUrl: target.url, url: target.url, savedAt: new Date(row.savedAt), personalPickedAt: row.personalPickedAt && new Date(row.personalPickedAt) }]));
 		const prepare = initBulkPreparation({ client, saves, emails, links, resolveCanonicalIdentity: async url => url,
 			findArticleById: async (id, owner) => owner === user.userId ? rows.get(id.value) : null });
 		async function materialize(source, expected = originals.length) {
@@ -132,6 +132,13 @@ async function main(endpoint) {
 			assert.equal(job.selected, expected);
 			return job;
 		}
+		const beforeMidnight = new Date("2026-11-24T23:59:59.999Z");
+		const datePreview = newSelection(user.userId, { source: "all", status: "unread", order: "desc", page: 1,
+			extent: "all", action: { kind: "read" }, discovery: { time: [], saved: ["today"] } }, beforeMidnight);
+		const nextDay = new Date("2026-11-25T00:00:59.999Z");
+		const afterMidnight = { ...datePreview, createdAt: nextDay.toISOString() };
+		assert((await prepare(datePreview, () => 100_000)).targets.length > 0);
+		assert.equal((await prepare(afterMidnight, () => 100_000)).targets.length, 0);
 		await materialize("sender");
 		await materialize("picked", 18);
 		const removal = await materialize("all");
@@ -186,6 +193,29 @@ async function main(endpoint) {
 		assert.equal((await finish(read)).header.completed, 1);
 		assert.equal((await get(saves, { userId: user.userId, url: article.target.key })).status, "read");
 		assert.equal((await get(saves, { userId: user.userId + "#queue/weekend", url: article.target.key })).status, "unread");
+		const origin = { slug: "weekend", label: "Weekend", createdAt: destination.createdAt };
+		const namedKey = { userId: user.userId + "#queue/weekend", url: article.target.key };
+		const namedTarget = { ...article.target, version: articleVersion(await get(saves, namedKey)) };
+		const namedJob = await snapshot({ kind: "remove" }, [namedTarget], origin);
+		const namedRemoved = (await finish(namedJob)).header;
+		assert.equal(namedRemoved.restorable, 1);
+		assert.equal(await get(saves, namedKey), undefined);
+		assert.equal((await get(saves, { userId: user.userId, url: article.target.key })).status, "read");
+		assert(await store.restore(namedRemoved, now()));
+		assert.equal((await finish(namedJob)).header.restoredCount, 1);
+		const copied = await get(saves, namedKey);
+		assert.equal(copied.status, "unread");
+		const stale = await snapshot({ kind: "read" }, [{ ...namedTarget, version: articleVersion(copied) }], origin);
+		await put(saves, { ...definition, queueSlug: origin.slug, createdAt: now().toISOString() });
+		assert.equal((await finish(stale)).header.skipped, 1);
+		const picked = await seed(12);
+		const pickedJob = await snapshot({ kind: "remove" }, [picked.target], { slug: "~hand-picked", label: "Hand Picked" });
+		const unpicked = (await finish(pickedJob)).header;
+		assert.equal(unpicked.restorable, 1);
+		assert.equal((await get(saves, { userId: user.userId, url: picked.target.key })).personalPickedAt, undefined);
+		assert(await store.restore(unpicked, now()));
+		assert.equal((await finish(pickedJob)).header.restoredCount, 1);
+		assert.equal((await get(saves, { userId: user.userId, url: picked.target.key })).personalPickedAt, picked.row.personalPickedAt);
 		const older = await seed("earlier-expiry");
 		const laterRemoval = await seed("later-expiry");
 		const mixedExpiry = await snapshot({ kind: "remove" }, [older.target, laterRemoval.target]);
@@ -470,6 +500,26 @@ async function readEverywhereScenarios({ client, saves, users, articles, store, 
 	assert.equal((await finish(reusedJob)).completed, 1);
 	assert.equal(await revisionOf(recreator), 3);
 	assert.equal((await row(recreator, reused.key, "work")).status, "read");
+
+	const namedReader = await owner("everywhere-named-origin");
+	await list(namedReader, "research");
+	const [research] = await defs.listReadlistDefinitions(namedReader);
+	const origin = { slug: research.slug, label: research.label, createdAt: research.createdAt.toISOString() };
+	const story = await article(namedReader, "named-selection");
+	await holding(namedReader, origin.slug, story.key);
+	const selected = { ...story.target, version: articleVersion(await row(namedReader, story.key, origin.slug)) };
+	const namedJob = await confirmed(namedReader, [selected], { origin });
+	assert.equal((await finish(namedJob)).completed, 1);
+	assert.equal((await row(namedReader, story.key)).status, "read");
+	assert.equal((await row(namedReader, story.key, origin.slug)).status, "read");
+	const staleStory = await article(namedReader, "replacement-holding");
+	await holding(namedReader, origin.slug, staleStory.key);
+	const staleTarget = { ...staleStory.target, version: articleVersion(await row(namedReader, staleStory.key, origin.slug)) };
+	const staleJob = await confirmed(namedReader, [staleTarget], { origin });
+	assert((await defs.deleteReadlistDefinition({ userId: namedReader, slug: origin.slug })).deleted);
+	await list(namedReader, origin.slug);
+	assert.equal((await finish(staleJob)).skipped, 1);
+	assert.equal((await row(namedReader, staleStory.key)).status, "unread");
 
 	// Contention that makes the source ineligible skips it once and leaves its named holdings unread.
 	const ineligible = async (name, change, cancelled = 1) => {

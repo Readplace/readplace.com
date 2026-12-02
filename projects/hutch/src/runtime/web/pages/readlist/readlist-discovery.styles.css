@@ -4,18 +4,13 @@
   min-width: 0;
 }
 
-.readlist-discovery__label,
-.readlist-discovery__scope {
+.readlist-discovery__label {
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 
 .readlist-discovery__label {
   line-height: 20px;
-}
-
-.readlist-discovery__scope {
-  line-height: 16px;
 }
 
 .readlist-discovery__controls {
@@ -83,15 +78,12 @@
   box-shadow: inset 0 0 0 2px var(--foreground);
 }
 
-.readlist-discovery__filter--active::after {
-  content: "";
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--foreground);
+.readlist__applied {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
 }
 
 .readlist-discovery__popover-trigger {
@@ -275,4 +267,29 @@
   .readlist-filters__close {
     transition: none;
   }
+}
+
+.readlist-filters__option .chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.readlist-filters[open],
+.readlist-filters--sender-choices {
+  display: block;
+  z-index: 20;
+}
+
+.readlist-filters__scrim {
+  display: none;
+}
+
+.readlist-filters[open] + .readlist-filters__scrim {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: rgb(0 0 0 / 0.5);
+  backdrop-filter: blur(2px);
 }

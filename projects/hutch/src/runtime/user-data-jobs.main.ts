@@ -347,7 +347,7 @@ const bulkWorker = initBulkWorker({
 	store: initDynamoBulkSelections(dynamoClient, env.DYNAMODB_USER_ARTICLES_TABLE), publishEvent, logger, now,
 	work: {
 		prepare: initBulkPreparation({ client: dynamoClient, saves: env.DYNAMODB_USER_ARTICLES_TABLE, emails: env.DYNAMODB_INBOX_EMAILS_TABLE,
-			links: env.DYNAMODB_INBOX_EMAIL_LINKS_TABLE, findArticleById: articleStore.findArticleById,
+			links: env.DYNAMODB_INBOX_EMAIL_LINKS_TABLE, findReadlistArticleById: articleStore.findReadlistArticleById, findArticleById: articleStore.findArticleById,
 			resolveCanonicalIdentity: initResolveCanonicalIdentity(initCanonicalAliasStore({ client: dynamoClient, tableName: env.DYNAMODB_ARTICLES_TABLE })),
 		}),
 		execute: initBulkExecution({ client: dynamoClient, userArticlesTable: env.DYNAMODB_USER_ARTICLES_TABLE, articlesTable: env.DYNAMODB_ARTICLES_TABLE,

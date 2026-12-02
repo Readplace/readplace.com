@@ -117,7 +117,7 @@ describe("Readlist nav", () => {
 			const browse = body.querySelector(".readlist__main.readlist__main--interleaved > .readlist__browse");
 			assert(browse, "the tabs and results must share the phone browsing block");
 			expect(Array.from(browse.children, (child) => child.className.split(" ")[0])).toEqual([
-				"readlist__heading", "readlist__manage", "readlist__tabs-bar", "readlist__results",
+				"readlist__heading", "readlist__tabs-bar", "readlist__results",
 			]);
 			const bar = browse.querySelector(".readlist__tabs-bar");
 			assert(bar, "the tabs must sit in their bar");

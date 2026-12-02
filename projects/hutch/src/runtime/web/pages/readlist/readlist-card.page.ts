@@ -24,6 +24,7 @@ import { wantsSiren } from "../../content-negotiation";
 import { buildQueryString } from "../../api/collection-query";
 import { readlistsAtHrefs } from "../../api/readlist-href";
 import {
+	hasDiscoveryFilters,
 	parseReadlistUrl,
 	buildReadlistUrl,
 	readlistReturnQuery,
@@ -183,7 +184,9 @@ export function initReadlistCardRoutes(
 		 * "Page X of Y" label, never the Previous/Next links. */
 		const paginationWouldDrift = rows === pageSize && !result.hasMore;
 
-		if (statusFlash && rows > 0 && !paginationWouldDrift) {
+		const bulkControlsMayChange = urlState.readlist !== DEFAULT_READLIST_SLUG ||
+			urlState.managedSource || urlState.discovery && hasDiscoveryFilters(urlState.discovery);
+		if (statusFlash && rows > 0 && !paginationWouldDrift && !bulkControlsMayChange) {
 			res
 				.status(200)
 				.type("html")
@@ -207,6 +210,7 @@ export function initReadlistCardRoutes(
 			userId,
 			context: { ...(await resolveFullContext()), state: renderState },
 			result: renderResult,
+			store,
 			statusFlash,
 		});
 	};
@@ -217,7 +221,7 @@ export function initReadlistCardRoutes(
 		const parsedId = ReaderArticleHashIdSchema.safeParse(req.params.id);
 		const { readlist: addressed } = requestReadlistContext(req).state;
 		const article = parsedId.success
-			? await storeFor(addressed === HAND_PICKED_SCOPE ? addressed : DEFAULT_READLIST_SLUG).findArticleById(parsedId.data, userId)
+			? await storeFor(wantsSiren(req) && addressed !== HAND_PICKED_SCOPE ? DEFAULT_READLIST_SLUG : addressed).findArticleById(parsedId.data, userId)
 			: null;
 
 		if (!article) {

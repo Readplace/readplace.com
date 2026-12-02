@@ -135,10 +135,85 @@ it("filters All by source within the current tab and counts shared newsletter li
 	for (const source of ["bulk", "unknown"]) {
 		const listing = parse((await agent.get("/queue").query({ source }).expect(200)).text);
 		expect(listing.querySelectorAll("[data-test-article]")).toHaveLength(1);
-		expect(listing.querySelector("details.readlist__manage[open] details.menu")).toBeTruthy();
+		expect(listing.querySelector("details.readlist__manage:not([open]) details.menu")).toBeTruthy();
 		const stalePage = await agent.get("/queue").query({ source, page: 2 }).expect(302);
 		expect(new URL(stalePage.headers.location, TEST_APP_ORIGIN).searchParams.get("source")).toBe(source);
 	}
+});
+
+it.each(["page", "all"])("captures the sender’s saved issue and shared link once for %s removal from Research", async extent => {
+	const { fixture, agent, userId, putLink } = await buildHarness({ thirdUrl: "https://a.test/first" });
+	const store = fixture.articleStore;
+	await agent.post("/queue/queues").type("form").send({ label: "Research" }).expect(303);
+	const [research] = await store.listReadlistDefinitions(userId);
+	const sender = "daily@example.org";
+	const receivedAt = RECEIVED_AT_MESSAGE_ID.split("#")[0];
+	const issue = { userId, receivedAt, receivedAtMessageId: RECEIVED_AT_MESSAGE_ID, senderEmail: sender,
+		messageId: MessageIdSchema.parse("<issue-42@tldr.tech>"), recipientAddress: InboxAddressSchema.parse("in-3f9a2c@read.place"),
+		subject: "Daily", status: "received" as const, rawEmailS3Key: "raw", bodyS3Key: "body", linkCounts: undefined };
+	await fixture.inboxEmail.inboxEmailStore.putEmail(issue);
+	await fixture.inboxEmail.inboxEmailStore.putEmail({ ...issue, senderEmail: "second@example.org", messageId: MessageIdSchema.parse("<other>"), receivedAtMessageId: `${receivedAt}#<other>` });
+	const shared = "https://a.test/first";
+	const save = { userId, readlist: research.slug, savedAt: new Date(receivedAt), metadata: { title: "Research", excerpt: "", siteName: "Daily", wordCount: 400 },
+		estimatedReadTime: MinutesSchema.parse(2), provenance: { kind: "email" as const, senderEmail: sender } };
+	const { saved } = await store.saveArticle({ ...save, url: shared, saveTrigger: "manual" });
+	await agent.post(`/queue/${saved.id.value}/move`).type("form").send({ from: "default", to: "~hand-picked" }).expect(303);
+	for (const url of [shared, issueUrlFor(userId), ...Array.from({ length: 99 }, (_, i) => `https://example.org/research/${i}`)]) {
+		await store.saveReadlistArticle({ ...save, url });
+	}
+	const chooser = await agent.post("/queue/filters").query({ queue: research.slug }).type("form").send({ chooseSenders: "1", time: "under-5", saved: "week" }).expect(303);
+	const choices = parse((await agent.get(chooser.headers.location).expect(200)).text);
+	expect(choices.querySelector("#readlist-applied")).toBeNull();
+	const panel = choices.querySelector("#readlist-sender-choices");
+	expect(panel?.querySelector('input[value="week"]:checked')).toBeTruthy();
+	expect(panel?.querySelector('input[value="under-5"]:checked')).toBeTruthy();
+	expect(panel?.querySelector('input[value="sender/second@example.org"]')).toBeTruthy();
+	expect(panel?.querySelector('input[value="sender/daily@example.org"]')).toBeTruthy();
+	const path = `/queue?${new URLSearchParams({ queue: research.slug, source: "sender", sender })}`;
+	const doc = parse((await agent.get(path).expect(200)).text);
+	const form = doc.querySelector("form[action*='/manage/preview']");
+	assert(form);
+	const visible = [...form.querySelectorAll<HTMLInputElement>('input[name="visible"]')].map(field => field.value);
+	expect(visible).toHaveLength(2);
+	const action = form.getAttribute("action");
+	assert(action);
+	const pickedPath = `/queue?queue=${research.slug}&source=picked&time=under-5`;
+	const picked = parse((await agent.get(pickedPath).expect(200)).text);
+	expect([...picked.querySelectorAll("[data-test-article]")].map(card => card.getAttribute("data-test-article"))).toEqual([saved.id.value]);
+	await agent.get(`${pickedPath}&page=2`).expect(302);
+	const pickedForm = picked.querySelector("form[action*='/manage/preview']")?.getAttribute("action");
+	assert(pickedForm);
+	const pickedPreview = await agent.post(pickedForm).type("form").send({ extent, visible, action: "read", originCreatedAt: research.createdAt.toISOString() }).expect(303);
+	const readPreview = parse((await agent.get(pickedPreview.headers.location).expect(200)).text);
+	expect(readPreview.querySelector("dd")?.textContent).toBe("1");
+	expect(readPreview.querySelector("main")?.textContent).toContain("Under 5 min");
+	const body = { extent, visible, action: "remove", originCreatedAt: research.createdAt.toISOString() };
+	await agent.post("/queue/filters").type("form").send({ source: "bulk" }).expect(303);
+	const { headers } = await agent.post(action).type("form").send(body).expect(303);
+	const preview = parse((await agent.get(headers.location).expect(200)).text);
+	expect(preview.querySelector("dd")?.textContent).toBe("2");
+	expect(preview.querySelector("main")?.textContent).toContain("Also hand-picked: 1");
+	expect(preview.querySelector("main form button")?.textContent).toBe("Remove from “Research”");
+	const later = "https://a.test/later";
+	await putLink({ ordinal: "0003", url: later });
+	await store.saveReadlistArticle({ ...save, url: later });
+	await agent.post(`${headers.location}/confirm`).expect(303);
+	const after = parse((await agent.get(path).expect(200)).text);
+	expect(after.querySelectorAll("[data-test-article]")).toHaveLength(1);
+	expect(after.querySelector(".readlist__manage")).toBeNull();
+	expect(after.querySelector("#readlist-applied")?.textContent).toContain(sender);
+	await agent.post(action).type("form").send(body).expect(409);
+	expect(await fixture.inboxEmail.inboxEmailStore.getEmail({ userId, receivedAtMessageId: RECEIVED_AT_MESSAGE_ID })).toEqual(issue);
+	expect(await store.countArticlesByUser({ userId })).toBe(2);
+	await agent.post(`${headers.location}/restore`).expect(303);
+	expect(parse((await agent.get(path).expect(200)).text).querySelectorAll("[data-test-article]")).toHaveLength(3);
+	const pending = await agent.post(action).type("form").send(body).expect(303);
+	await store.deleteReadlistDefinition({ userId, slug: research.slug });
+	await agent.post(action).type("form").send(body).expect(409);
+	await store.createReadlistDefinition({ ...research, userId, createdAt: new Date(research.createdAt.getTime() + 1000) });
+	await agent.post(action).type("form").send(body).expect(409);
+	await agent.post(`${pending.headers.location}/confirm`).expect(303);
+	expect(parse((await agent.get(path).expect(200)).text).querySelectorAll("[data-test-article]")).toHaveLength(3);
 });
 
 it("preserves a nine-link issue and a read article through pick, redelivery and unpick", async () => {

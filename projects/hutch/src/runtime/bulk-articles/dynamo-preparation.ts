@@ -1,9 +1,11 @@
+import { HAND_PICKED_SCOPE } from "@packages/domain/readlist";
+import { emailIssueArticleUrl } from "@packages/domain/inbox";
 import { z } from "zod";
 import { defineDynamoTable, type DynamoDBDocumentClient } from "@packages/storage-client";
-import { UNKNOWN_ORIGIN_FILTER } from "@packages/article-store";
+import { UNKNOWN_ORIGIN_FILTER, readlistPartitionValue } from "@packages/article-store";
 import { discoveryCandidateOf, matchesArticleDiscovery, personalReadlistPartition, ReaderArticleHashId, readlistFilterOf, resolveArticleDiscovery } from "@packages/domain/article";
-import type { FindArticleById, ResolveCanonicalIdentity } from "@packages/provider-contracts/article-store";
-import { BULK_CHUNK_SIZE, selectionTarget, type BulkSelection, type SelectionTarget } from "./selection";
+import type { FindArticleById, FindReadlistArticleById, ResolveCanonicalIdentity } from "@packages/provider-contracts/article-store";
+import { BULK_CHUNK_SIZE, namedOrigin, selectionTarget, type BulkSelection, type SelectionTarget } from "./selection";
 
 const Cursor = z.object({
 	key: z.record(z.string(), z.string()).optional(),
@@ -13,33 +15,36 @@ const Cursor = z.object({
 
 export function initBulkPreparation(deps: {
 	client: DynamoDBDocumentClient; saves: string; emails: string; links: string;
-	findArticleById: FindArticleById; resolveCanonicalIdentity: ResolveCanonicalIdentity;
+	findReadlistArticleById: FindReadlistArticleById; findArticleById: FindArticleById; resolveCanonicalIdentity: ResolveCanonicalIdentity;
 }) {
 	const table = (tableName: string) => defineDynamoTable({ client: deps.client, tableName, schema: z.object({
 		url: z.string().optional(), savedAt: z.string().optional(), resolvedUrl: z.string().optional(), receivedAtMessageId: z.string().optional(),
-		personalOrder: z.string().optional(), unknownOrigin: z.boolean().optional(), ordinal: z.string().optional(),
+		personalOrder: z.string().optional(), ordinal: z.string().optional(),
 	}) });
 	const saves = table(deps.saves);
 	const emails = table(deps.emails);
 	const links = table(deps.links);
 	return async (job: BulkSelection, remainingMs: () => number) => {
 		const { userId, spec } = job;
+		const named = namedOrigin(spec);
+		const personal = spec.origin?.slug === HAND_PICKED_SCOPE;
+		const partition = named ? readlistPartitionValue({ userId, readlist: named.slug }) : userId;
 		const cursor = Cursor.parse(job.cursor ? JSON.parse(job.cursor) : {});
 		const discovery = spec.discovery && resolveArticleDiscovery({ ...readlistFilterOf(spec.discovery), q: spec.discovery.q, now: new Date(job.createdAt) });
 		const targets: SelectionTarget[] = [];
-		async function collect(id: ReaderArticleHashId, unknownOrigin = false) {
-			const article = await deps.findArticleById(id, userId);
+		async function collect(id: ReaderArticleHashId) {
+			const article = named ? await deps.findReadlistArticleById({ userId, readlist: named.slug, id }) : await deps.findArticleById(id, userId);
 			if (!article) return false;
+			const pick = named && (spec.source === "picked" || spec.source === "sender") ? (await deps.findArticleById(id, userId))?.personalPickedAt : article.personalPickedAt;
 			if (article.savedAt.toISOString() <= job.createdAt && article.status === spec.status
-				&& (spec.source !== "picked" || article.personalPickedAt && article.personalPickedAt.toISOString() <= job.createdAt)
+				&& ((!personal && spec.source !== "picked") || pick && pick.toISOString() <= job.createdAt)
 				&& (spec.source !== "bulk" || article.bulkSave || article.provenance?.kind === "import")
-				&& (spec.source !== "unknown" || unknownOrigin || !article.provenance)
-				&& (!discovery || matchesArticleDiscovery(discoveryCandidateOf(article), discovery))) targets.push(selectionTarget(article));
+				&& (!discovery || matchesArticleDiscovery(discoveryCandidateOf(article), discovery))) targets.push({ ...selectionTarget(article), ...(pick ? { picked: true } : {}) });
 			return true;
 		}
 		if (spec.source !== "sender") {
-			const pickedScope = spec.source === "picked" ? personalReadlistPartition(userId, "picked", spec.status) : undefined;
-			const rawUnknownOrigin = spec.source === "unknown" && spec.action.kind === "read-everywhere";
+			const pickedScope = (personal && spec.source === "all" || spec.source === "picked" && !named) ? personalReadlistPartition(userId, "picked", spec.status) : undefined;
+			const rawUnknownOrigin = spec.source === "unknown";
 			const index = pickedScope ? {
 				IndexName: "personalScope-personalOrder-index",
 				KeyConditionExpression: "personalScope = :scope AND personalOrder <= :cutoff",
@@ -48,7 +53,7 @@ export function initBulkPreparation(deps: {
 				IndexName: "userId-savedAt-index",
 				KeyConditionExpression: "userId = :user AND savedAt <= :cutoff",
 				...(rawUnknownOrigin ? { FilterExpression: UNKNOWN_ORIGIN_FILTER } : {}),
-				ExpressionAttributeValues: { ":user": userId, ":cutoff": job.createdAt, ...(rawUnknownOrigin ? { ":flag": true } : {}) },
+				ExpressionAttributeValues: { ":user": partition, ":cutoff": job.createdAt, ...(rawUnknownOrigin ? { ":flag": true } : {}) },
 			};
 			const page = await saves.query({ ...index, Limit: BULK_CHUNK_SIZE, ExclusiveStartKey: cursor.key });
 			let last: Record<string, string> | undefined;
@@ -58,20 +63,21 @@ export function initBulkPreparation(deps: {
 					return { targets, next: JSON.stringify({ key: last }) };
 				}
 				if (!row.url || !row.savedAt) throw new Error("save index returned an incomplete key");
-				await collect(ReaderArticleHashId.fromResourceUniqueId(row.url), rawUnknownOrigin || row.unknownOrigin);
+				await collect(ReaderArticleHashId.fromResourceUniqueId(row.url));
 				if (pickedScope && !row.personalOrder) throw new Error("personal index returned an incomplete key");
 				last = pickedScope && row.personalOrder
 					? { userId, url: row.url, personalScope: pickedScope, personalOrder: row.personalOrder }
-					: { userId, url: row.url, savedAt: row.savedAt };
+					: { userId: partition, url: row.url, savedAt: row.savedAt };
 			}
 			return { targets, next: page.lastEvaluatedKey && JSON.stringify({ key: page.lastEvaluatedKey }) };
 		}
 		if (!cursor.issue) {
 			const page = await emails.query({ KeyConditionExpression: "userId = :user AND receivedAtMessageId <= :cutoff",
-				FilterExpression: "senderEmail = :sender AND #status = :received", ExpressionAttributeNames: { "#status": "status" },
+				FilterExpression: "senderEmail = :sender AND #status = :received AND attribute_not_exists(removedAt)", ExpressionAttributeNames: { "#status": "status" },
 				ExpressionAttributeValues: { ":user": userId, ":cutoff": `${job.createdAt}#\uffff`, ":sender": spec.sender, ":received": "received" },
 				Limit: 1, ExclusiveStartKey: cursor.key, ConsistentRead: true });
 			const issue = page.items[0]?.receivedAtMessageId;
+			if (issue) await collect(ReaderArticleHashId.from(emailIssueArticleUrl({ userId, receivedAtMessageId: issue })));
 			return { targets, next: issue || page.lastEvaluatedKey ? JSON.stringify({ key: page.lastEvaluatedKey, issue }) : undefined };
 		}
 		const group = `${userId}#${cursor.issue}`;

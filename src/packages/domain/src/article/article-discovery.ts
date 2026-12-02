@@ -24,6 +24,8 @@ export const SAVED_WINDOWS = [
 export type SavedWindowId = (typeof SAVED_WINDOWS)[number]["id"];
 
 export interface ReadlistFilter {
+	managedSource?: "picked" | "bulk" | "unknown" | "sender";
+	sender?: string;
 	time: ReadTimeBucketId[];
 	saved: SavedWindowId[];
 }
@@ -36,8 +38,8 @@ export function readlistFilterOf(input: { time: readonly string[]; saved: readon
 }
 
 export const ReadlistFilterSchema = z
-	.object({ time: z.array(z.string()), saved: z.array(z.string()) })
-	.transform(readlistFilterOf);
+	.object({ time: z.array(z.string()), saved: z.array(z.string()), managedSource: z.enum(["picked", "bulk", "unknown", "sender"]).optional(), sender: z.string().max(320).optional() })
+	.transform(({ time, saved, ...source }) => ({ ...readlistFilterOf({ time, saved }), ...source }));
 
 interface MinutesRange {
 	minMinutes?: number;

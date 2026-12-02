@@ -74,8 +74,12 @@ export interface ReadlistDiscoveryDisplayModel {
 	stateClass: string;
 	action: string;
 	searchFields: HiddenField[];
-	searchesAllSources: boolean;
-	shownFrom: string | undefined;
+	drawerFields: HiddenField[];
+	openDrawer: boolean;
+	summary: string;
+	sourceOptions?: DiscoveryOption[];
+	loadedSenders: boolean;
+	cancelHref: string;
 	query: string | undefined;
 	filterLabel: string;
 	filterStateClass: string;
@@ -101,19 +105,39 @@ function hiddenFieldsOf(href: string): HiddenField[] {
 export function buildReadlistDiscovery(input: {
 	filters: ReadlistUrlState;
 	tabHoldsRows: boolean;
+	sourcesEligible?: boolean;
+	openDrawer?: boolean;
+	senders?: string[];
+	pending?: ReadlistDiscovery;
 }): ReadlistDiscoveryDisplayModel {
 	const discovery = input.filters.discovery ?? NO_DISCOVERY;
 	const place = { readlist: input.filters.readlist, tab: input.filters.tab, order: input.filters.order };
-	const searchUrl = buildReadlistUrl({ ...place, discovery: { ...discovery, q: undefined } });
+	const searchUrl = buildReadlistUrl({ ...place, managedSource: input.filters.managedSource, sender: input.filters.sender, discovery: { ...discovery, q: undefined } });
 	const filtersUrl = buildReadlistFiltersUrl({ ...place, discovery: { ...NO_DISCOVERY, q: discovery.q } });
-	const ticked = tickedFacetCount(discovery);
+	const ticked = tickedFacetCount(discovery) + Number(Boolean(input.filters.managedSource));
+	const pending = input.pending ?? discovery;
 	const managedSource = managedSourceLabel(input.filters);
 	return {
-		stateClass: input.tabHoldsRows || managedSource !== undefined ? ROW_STATE_CLASSES.visible : ROW_STATE_CLASSES.hidden,
+		stateClass: input.tabHoldsRows || ticked > 0 || input.sourcesEligible ? ROW_STATE_CLASSES.visible : ROW_STATE_CLASSES.hidden,
 		action: READLIST_PATH,
+		drawerFields: hiddenFieldsOf(withInternalTracking(buildReadlistUrl(input.filters, [["openFilters", "1"]]), { source: "queue-filter-drawer", content: "open" })),
+		openDrawer: Boolean(input.openDrawer),
 		searchFields: hiddenFieldsOf(withInternalTracking(searchUrl, { source: "queue-search", content: "search" })),
-		searchesAllSources: managedSource !== undefined,
-		shownFrom: discovery.q === undefined ? undefined : managedSource,
+		summary: [
+			...READ_TIME_BUCKETS.filter(bucket => discovery.time.includes(bucket.id)).map(bucket => bucket.label),
+			...SAVED_WINDOWS.filter(window => discovery.saved.includes(window.id)).map(window => window.label),
+			input.filters.sender ? t("manage.newsletterFrom", { sender: input.filters.sender }) : managedSource,
+		].filter(Boolean).join(" · "),
+		sourceOptions: input.sourcesEligible ? [
+			...(["all", "picked", "bulk", "unknown"] as const).map(value => ({
+				value, label: t(`manage.${value}`), checked: value === (input.filters.managedSource ?? "all"),
+			})),
+			...[...new Set([...(input.senders ?? []), ...(input.filters.sender ? [input.filters.sender] : [])])].map(sender => ({
+				value: `sender/${sender}`, label: sender, checked: sender === input.filters.sender,
+			})),
+		] : undefined,
+		loadedSenders: input.senders !== undefined,
+		cancelHref: withInternalTracking(`${buildReadlistUrl(input.filters)}#readlist-filter-button`, { source: "queue-filter-drawer", content: "close" }),
 		query: discovery.q,
 		filterLabel: ticked === 0 ? "Filters" : `Filters (${ticked})`,
 		filterStateClass: ticked === 0 ? FILTER_STATE_CLASSES.idle : FILTER_STATE_CLASSES.active,
@@ -124,7 +148,7 @@ export function buildReadlistDiscovery(input: {
 				options: READ_TIME_BUCKETS.map((bucket) => ({
 					value: bucket.id,
 					label: bucket.label,
-					checked: discovery.time.includes(bucket.id),
+					checked: pending.time.includes(bucket.id),
 				})),
 			},
 			{
@@ -133,11 +157,11 @@ export function buildReadlistDiscovery(input: {
 				options: SAVED_WINDOWS.map((window) => ({
 					value: window.id,
 					label: window.label,
-					checked: discovery.saved.includes(window.id),
+					checked: pending.saved.includes(window.id),
 				})),
 			},
 		],
-		applyAction: withInternalTracking(filtersUrl, { source: "queue-filter-drawer", content: "apply" }),
+		applyAction: withInternalTracking(buildReadlistFiltersUrl({ ...input.filters, page: 1 }), { source: "queue-filter-drawer", content: "apply" }),
 		clearAllAction: withInternalTracking(filtersUrl, { source: "queue-filter-drawer", content: "clear-all" }),
 	};
 }
@@ -170,6 +194,8 @@ export function renderReadlistDiscovery(model: ReadlistDiscoveryDisplayModel): s
 export function renderReadlistFiltersDrawer(model: ReadlistDiscoveryDisplayModel): string {
 	return render(DRAWER_TEMPLATE, {
 		popoverId: FILTERS_POPOVER_ID,
+		openDrawer: model.openDrawer,
+		cancelHref: model.cancelHref,
 		formHtml: renderReadlistFilters(model, "popover"),
 	});
 }

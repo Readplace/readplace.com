@@ -4,8 +4,6 @@
 
 A card that collapses is a `<details class="disclosure-card">`: its `<summary>` is the header and the element after it is the body, so it opens and closes with no script. The reader uses it for the table of contents, Article history and past reads. On desktop all three sit in the rail. On phones past reads sits inside the article card, right under the summary, so it comes before the article; its rail placement is desktop-only. The import page uses it for How it works and What you can import, and its FAQ takes the static header.
 
-The "All" readlist uses it for **Manage articles**. Its body lays every control on one 20px inset: the labelled Source picker, with the Newsletter sender picker beside it when both fit and below it otherwise, then the Select articles fieldset (a form-label legend over `.form-choice` radios that wrap), then Preview an action on its own row. It starts closed, and the server renders it open while the URL names a source, so a source link lands with the panel open and no script. Its pickers' menus cap at 20rem and wrap long sender addresses and readlist names.
-
 - **Card.** `--card` on a 1px `--border`, `--radius-lg` corners and no shadow. It never sets `overflow: hidden`, so a focus ring inside it is not clipped.
 - **Header.** 64px tall for a one-line title, with a 20px inset: the title (16px/600 on a 24px line, `--foreground`, wrapping) and a 24px `chevron-down` in `--foreground` that rotates 180° when the card is open. The header hovers to `--muted`, and its focus ring sits 2px outside it.
 - **Heading only on a phone.** Below 601px, a closed past-reads card in the article card shows its header alone, with no preview, and so does the summary disclosure above it.

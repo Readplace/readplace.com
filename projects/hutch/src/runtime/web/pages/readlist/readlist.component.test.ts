@@ -613,16 +613,16 @@ describe("ReadlistPage", () => {
 			discovery: { time: ["5-10" as const], saved: ["month" as const] },
 			text: "Nothing in To Read matches your filters: 5–10 min, This month. Your filters stay on as you browse until you clear them.",
 			named: ["5–10 min", "This month"],
-			label: "Clear filters",
+			label: "Clear all",
 		},
 		{
 			active: "a search and filters",
 			discovery: { q: "focus", time: ["5-10" as const], saved: [] },
 			text: "Nothing in To Read matches your search and filters: 5–10 min. Your filters stay on as you browse until you clear them.",
 			named: ["5–10 min"],
-			label: "Clear search and filters",
+			label: "Clear all",
 		},
-	])("tells a reader whose tab holds rows that nothing matches $active, naming the filters, with one action that clears it", ({ discovery, text, named, label }) => {
+	])("tells a reader whose tab holds rows that nothing matches $active, naming the filters and offering one clear action", ({ discovery, text, named, label }) => {
 		const doc = pageDoc(
 			{ filters: { ...DEFAULT_FILTERS, discovery } },
 			{ readlistHoldsArticles: true, tabHoldsRows: true },
@@ -631,8 +631,8 @@ describe("ReadlistPage", () => {
 		expect(doc.querySelector(".readlist-empty__title")?.textContent).toBe("No matching articles");
 		expect(doc.querySelector(".readlist-empty__text")?.textContent).toBe(text);
 		expect(Array.from(doc.querySelectorAll(".readlist-empty__filter"), (name) => name.textContent)).toEqual(named);
-		expect(emptyActionKeys(doc)).toEqual(["clear-discovery"]);
-		const action = doc.querySelector('[data-test-empty-action="clear-discovery"]');
+		expect(emptyActionKeys(doc)).toEqual(named.length ? [] : ["clear-discovery"]);
+		const action = doc.querySelector(named.length ? '#readlist-applied button' : '[data-test-empty-action="clear-discovery"]');
 		assert(action, "the clear action must be offered");
 		expect(action.textContent).toBe(label);
 	});
@@ -646,7 +646,7 @@ describe("ReadlistPage", () => {
 		expect(doc.querySelector(".readlist-empty__text")?.textContent).toBe("Nothing in Read matches your search.");
 	});
 
-	it("posts the clear action to the filters route for the same readlist, tab and order with no search or filters", () => {
+	it("posts the clear action to the filters route for the same readlist, tab and order while retaining the search", () => {
 		const doc = pageDoc(
 			{
 				filters: {
@@ -660,7 +660,7 @@ describe("ReadlistPage", () => {
 			{ readlistHoldsArticles: true, tabHoldsRows: true },
 		);
 
-		const action = doc.querySelector('[data-test-empty-action="clear-discovery"]');
+		const action = doc.querySelector('#readlist-applied button');
 		assert(action, "the clear action must be offered");
 		const { method, url } = emptyActionSubmission(action);
 		expect([method, url.pathname]).toEqual(["POST", "/queue/filters"]);
@@ -668,9 +668,10 @@ describe("ReadlistPage", () => {
 			["queue", WORK.slug],
 			["tab", "done"],
 			["order", "asc"],
-			["utm_source", "queue-empty"],
+			["q", "focus"],
+			["utm_source", "queue-filter-drawer"],
 			["utm_medium", "internal"],
-			["utm_content", "clear-discovery"],
+			["utm_content", "clear-all"],
 		]);
 	});
 

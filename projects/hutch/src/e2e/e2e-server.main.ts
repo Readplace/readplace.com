@@ -931,26 +931,6 @@ server.post('/e2e/seed-smart-readlist-milestone', async (req, res) => {
 	res.status(201).json({ ok: true })
 })
 
-const SeedReceivedSendersBody = z.object({ userId: UserIdSchema, senders: z.array(z.string().min(1)).min(1) })
-server.post('/e2e/seed-received-senders', async (req, res) => {
-	const parsed = SeedReceivedSendersBody.safeParse(req.body)
-	if (!parsed.success) {
-		res.status(400).json({ error: parsed.error.flatten() })
-		return
-	}
-	const { userId, senders } = parsed.data
-	const receivedAt = '2026-07-01T09:00:00.000Z'
-	for (const senderEmail of senders) {
-		const messageId = MessageIdSchema.parse(`<e2e-${senderEmail}>`)
-		await fixture.inboxEmail.inboxEmailStore.putEmail({
-			userId, senderEmail, receivedAt, messageId, receivedAtMessageId: `${receivedAt}#${messageId}`,
-			recipientAddress: InboxAddressSchema.parse('in-e2e000@read.place'), subject: 'Weekly', status: 'received',
-			rawEmailS3Key: 'raw', bodyS3Key: 'body', linkCounts: undefined,
-		})
-	}
-	res.status(201).json({ ok: true })
-})
-
 const SeedInboxAddressesBody = z.object({
 	userId: UserIdSchema,
 	inboxes: z.array(z.object({ name: AliasNameSchema, readlist: ReadlistSlugSchema.optional() })).min(1),

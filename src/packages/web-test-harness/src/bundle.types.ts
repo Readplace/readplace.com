@@ -507,8 +507,8 @@ export interface SubscriptionBillingBundle {
 }
 
 export interface ArticleStoreBundle {
-	holdBulkArticle(userId: UserId, url: string, now: Date): (() => boolean) | undefined;
-	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; isSelected: (article: SavedArticle) => boolean }): boolean;
+	holdBulkArticle(userId: UserId, url: string, now: Date, scope?: ReadlistSlug): (() => boolean) | undefined;
+	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
 	changePersonalPick: ChangePersonalPick;
 	findPersonalLibrary: FindPersonalLibrary;
 	saveStarterPack: SaveStarterPack;

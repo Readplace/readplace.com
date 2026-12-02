@@ -170,6 +170,11 @@ describe("discoveryCandidateOf", () => {
 	});
 });
 
+it("retains the session's chosen newsletter sender", () => {
+	const filter = { time: [], saved: [], managedSource: "sender", sender: "daily@example.com" };
+	expect(ReadlistFilterSchema.parse(filter)).toEqual(filter);
+});
+
 describe("ReadlistFilterSchema", () => {
 	it("keeps only known chip ids, in the order the drawer lists them", () => {
 		const filter = ReadlistFilterSchema.parse({

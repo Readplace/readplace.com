@@ -61,6 +61,7 @@ import {
 	type ReadlistDiscovery,
 	type ReadlistUrlState,
 	buildReadlistFiltersUrl,
+	parseReadlistUrl,
 	buildReadlistUrl,
 	readlistDeletePath,
 	READLIST_SMART_SECTION_ID,
@@ -124,6 +125,8 @@ export interface ReadlistOnboarding {
 
 export interface ReadlistPageOptions {
 	senders?: string[];
+	originCreatedAt?: string;
+	bulkEnabled?: boolean;
 	bulkReadEverywhere?: boolean;
 	cspNonce: CspNonce;
 	deviceClass: DeviceClass;
@@ -255,15 +258,16 @@ function noMatchesScopeOf(discovery: ReadlistDiscovery): NoMatchesScope {
 function noMatches(input: { tab: TabId; discovery: ReadlistDiscovery; clearDiscoveryUrl: string }): EmptyState {
 	const scopeKey = noMatchesScopeOf(input.discovery);
 	const scope = NO_MATCHES_SCOPES[scopeKey];
-	const clear: EmptyAction = {
-		key: "clear-discovery",
-		method: "POST",
-		action: input.clearDiscoveryUrl,
-		fields: [],
-		label: scope.label,
-		beta: false,
-	};
+
 	if (scopeKey === "search") {
+		const clear: EmptyAction = {
+			key: "clear-discovery",
+			method: "POST",
+			action: input.clearDiscoveryUrl,
+			fields: [],
+			label: scope.label,
+			beta: false,
+		};
 		return {
 			title: NO_MATCHES_TITLE,
 			text: `Nothing in ${tabLabel(input.tab)} matches ${scope.phrase}.`,
@@ -277,7 +281,7 @@ function noMatches(input: { tab: TabId; discovery: ReadlistDiscovery; clearDisco
 		text: `Nothing in ${tabLabel(input.tab)} matches ${scope.phrase}: `,
 		filterNames: labels.map((label, index) => ({ label, separator: index < labels.length - 1 ? ", " : "" })),
 		tail: REMEMBERED_FILTERS_TAIL,
-		actions: [clear],
+		actions: [],
 	};
 }
 
@@ -302,27 +306,23 @@ function nothingSaved(client: DeviceClient): EmptyState {
 interface ManagedScope {
 	source: string;
 	senderUnset: boolean;
-	allSourcesUrl: string;
 }
 
 function managedScopeEmpty(input: {
 	tab: TabId;
 	discovery: ReadlistDiscovery | undefined;
-	clearDiscoveryUrl: string;
 	scope: ManagedScope;
 }): EmptyState {
 	const tab = tabLabel(input.tab);
 	const { source } = input.scope;
-	if (input.discovery !== undefined) {
+	if (input.discovery && (input.discovery.q || tickedFacetCount(input.discovery))) {
 		const scopeKey = noMatchesScopeOf(input.discovery);
-		const { label } = NO_MATCHES_SCOPES[scopeKey];
-		const clear: EmptyAction = { key: "clear-discovery", method: "POST", action: input.clearDiscoveryUrl, fields: [], label, beta: false };
 		if (scopeKey === "search") {
 			return {
 				title: NO_MATCHES_TITLE,
-				text: t("readlistSearch.sourceNoMatches.search", { source, tab, action: label }),
+				text: t("readlistSearch.sourceNoMatches.search", { source, tab }),
 				...PLAIN_COPY,
-				actions: [clear],
+				actions: [],
 			};
 		}
 		const labels = tickedFilterLabels(input.discovery);
@@ -330,14 +330,13 @@ function managedScopeEmpty(input: {
 			title: NO_MATCHES_TITLE,
 			text: t(scopeKey === "filters" ? "readlistSearch.sourceNoMatches.filters" : "readlistSearch.sourceNoMatches.searchAndFilters", { source, tab }),
 			filterNames: labels.map((filterName, index) => ({ label: filterName, separator: index < labels.length - 1 ? ", " : "" })),
-			tail: t("readlistSearch.sourceNoMatches.tail", { action: label }),
-			actions: [clear],
+			tail: t("readlistSearch.sourceNoMatches.tail"),
+			actions: [],
 		};
 	}
-	const allSources = navigateAction({ key: "all-sources", href: input.scope.allSourcesUrl, label: t("manage.all") });
 	return input.scope.senderUnset
-		? { title: t("readlistSearch.sourceEmpty.noSender"), text: t("readlistSearch.sourceEmpty.noSenderText", { tab }), ...PLAIN_COPY, actions: [allSources] }
-		: { title: t("readlistSearch.sourceEmpty.title", { source, tab }), text: t("readlistSearch.sourceEmpty.text"), ...PLAIN_COPY, actions: [allSources] };
+		? { title: t("readlistSearch.sourceEmpty.noSender"), text: t("readlistSearch.sourceEmpty.noSenderText", { tab }), ...PLAIN_COPY, actions: [] }
+		: { title: t("readlistSearch.sourceEmpty.title", { source, tab }), text: t("readlistSearch.sourceEmpty.text"), ...PLAIN_COPY, actions: [] };
 }
 
 function emptyState(input: {
@@ -352,7 +351,7 @@ function emptyState(input: {
 	managedScope: ManagedScope | undefined;
 }): EmptyState {
 	if (input.managedScope !== undefined) {
-		return managedScopeEmpty({ tab: input.tab, discovery: input.discovery, clearDiscoveryUrl: input.clearDiscoveryUrl, scope: input.managedScope });
+		return managedScopeEmpty({ tab: input.tab, discovery: input.discovery, scope: input.managedScope });
 	}
 	if (!input.readlistHoldsArticles) {
 		return input.isDefaultReadlist
@@ -482,6 +481,10 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 	const discovery = buildReadlistDiscovery({
 		filters,
 		tabHoldsRows: options.tabHoldsRows,
+		sourcesEligible: options.bulkEnabled,
+		openDrawer: options.query?.openFilters === "1",
+		senders: options.senders,
+		pending: options.senders !== undefined ? parseReadlistUrl({ time: options.query?.pendingTime, saved: options.query?.pendingSaved }).discovery ?? { time: [], saved: [] } : undefined,
 	});
 	const panels = readlistPanels(options.rail);
 	const side = readlistSideColumn({
@@ -491,7 +494,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 	});
 	const client = installClientOf(options.onboarding.context);
 	const managedSource = managedSourceLabel(filters);
-	const handPickedEmpty = filters.readlist === HAND_PICKED_SCOPE && !filters.discovery && !options.readlistHoldsArticles;
+	const handPickedEmpty = filters.readlist === HAND_PICKED_SCOPE && !managedSource && !filters.discovery && !options.readlistHoldsArticles;
 	const empty = handPickedEmpty && !options.libraryHoldsArticles ? nothingSaved(client) : handPickedEmpty ? {
 		title: t("handPicked.empty"), text: t("handPicked.emptyText"), ...PLAIN_COPY,
 		actions: [navigateAction({ key: "browse-all", href: withInternalTracking("/queue", { source: "queue-empty", content: "browse-all" }), label: t("handPicked.browse") })],
@@ -517,10 +520,6 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 		managedScope: managedSource === undefined ? undefined : {
 			source: managedSource,
 			senderUnset: filters.managedSource === "sender" && filters.sender === undefined,
-			allSourcesUrl: withInternalTracking(
-				buildReadlistUrl({ readlist: filters.readlist, tab: filters.tab, order: filters.order, discovery: filters.discovery }),
-				{ source: "queue-empty", content: "all-sources" },
-			),
 		},
 	});
 
@@ -541,25 +540,16 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 
 	const content = render(TEMPLATE, {
 		addOlderSavesHref: filters.readlist === HAND_PICKED_SCOPE && vm.articles.length > 0 ? withInternalTracking("/queue", { source: "queue-heading", content: "add-older-saves" }) : undefined,
-		manageArticles: filters.readlist === DEFAULT_READLIST.slug ? {
-			open: filters.managedSource !== undefined,
-			bulkForm: vm.articles.length > 0 ? {
-				href: withInternalTracking(`/queue/manage/preview${readlistReturnQuery(filters)}`, { source: "manage-articles", content: "preview" }),
-				visible: vm.articles.map(article => article.id),
-				unread: filters.tab === "queue",
-				readEverywhere: filters.tab === "queue" && options.bulkReadEverywhere === true,
-				destinations: options.rail.readlists.filter(list => !isBuiltInReadlist(list.slug)),
-			} : undefined,
-			sender: filters.managedSource === "sender" ? {
-				value: filters.sender ?? t("manage.chooseSender"),
-				options: options.senders?.map(address => ({ address, selected: address === filters.sender, href: withInternalTracking(buildReadlistUrl({ ...filters, page: 1, sender: address }), { source: "manage-articles", content: "filter-sender" }) })),
-			} : undefined,
-			sourceValue: t(`manage.${filters.managedSource ?? "all"}`),
-			options: (["all", "picked", "sender", "bulk", "unknown"] as const).map(source => ({
-				label: t(`manage.${source}`),
-				selected: (filters.managedSource ?? "all") === source,
-				href: withInternalTracking(buildReadlistUrl({ ...filters, page: 1, sender: undefined, managedSource: source === "all" ? undefined : source }), { source: "manage-articles", content: `filter-${source}` }),
-			})),
+		summary: discovery.summary,
+		clearAllAction: discovery.clearAllAction,
+		bulkForm: options.bulkEnabled && discovery.summary && vm.articles.length > 0 ? {
+			href: withInternalTracking(`/queue/manage/preview${readlistReturnQuery(filters)}`, { source: "manage-articles", content: "preview" }),
+			originCreatedAt: options.originCreatedAt,
+			label: options.rail.activeReadlist.label,
+			visible: vm.articles.map(article => article.id),
+			unread: filters.tab === "queue" && filters.readlist !== HAND_PICKED_SCOPE,
+			readEverywhere: filters.tab === "queue" && options.bulkReadEverywhere === true,
+			destinations: options.rail.readlists.filter(list => !isBuiltInReadlist(list.slug) && list.slug !== filters.readlist),
 		} : undefined,
 		builtInTitle: options.rail.activeReadlist.label,
 		builtInCaption: builtInCaption(filters.readlist),
@@ -602,17 +592,15 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 		purposeWizardHtml: purpose.wizardPopoverHtml,
 		tabsHtml: renderReadlistTabs(
 			buildReadlistTabs({
+				...filters,
 				activeTab: filters.tab,
-				readlist: filters.readlist,
-				order: filters.order,
-				discovery: filters.discovery,
 			}),
 		),
 		discoveryHtml: renderReadlistDiscovery(discovery),
 		countsSpanHtml: renderReadlistCountsTrigger({ countsUrl: vm.countsUrl }),
 		countHtml: renderReadlistTabTotal({ total: firstByteTotal(vm) }),
 		sortUrl: withInternalTracking(
-			buildReadlistUrl({ readlist: filters.readlist, tab: filters.tab, order: nextOrder, discovery: filters.discovery }),
+			buildReadlistUrl({ ...filters, page: 1, order: nextOrder }),
 			{ source: "queue-sort", content: "sort", term: nextOrder },
 		),
 		sortLabel: sort.label,

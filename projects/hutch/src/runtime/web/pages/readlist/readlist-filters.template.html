@@ -1,9 +1,13 @@
-<form class="readlist-filters__form" method="POST" action="{{applyAction}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" hx-indicator="closest form, .readlist-listing" hx-disabled-elt="find .readlist-filters__apply" data-test-form="readlist-filters" data-test-discovery-form="{{scope}}">
+<form class="readlist-filters__form" method="POST" action="{{applyAction}}" hx-boost="true" hx-push-url="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" hx-indicator="closest form, .readlist-listing" hx-disabled-elt="find .readlist-filters__apply" data-test-form="readlist-filters" data-test-discovery-form="{{scope}}">
   <header class="readlist-filters__header">
     <h2 class="readlist-filters__title" id="{{idPrefix}}-title">Filters</h2>
+    {{#if openDrawer}}
+    <a class="readlist-filters__close" href="{{cancelHref}}" data-test-action="close-discovery-filters">{{icon "x"}}<span class="sr-only">Close</span></a>
+    {{else}}
     {{#each closeControls}}
     <button class="readlist-filters__close" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="close-discovery-filters">{{icon "x"}}<span class="sr-only">Close</span></button>
     {{/each}}
+    {{/if}}
   </header>
   <div class="readlist-filters__body">
     {{#each groups}}
@@ -19,10 +23,23 @@
       </div>
     </fieldset>
     {{/each}}
+    {{#if sourceOptions}}
+    <fieldset class="readlist-filters__group">
+      <legend class="readlist-filters__legend">{{t "manage.source"}}</legend>
+      <div class="readlist-filters__chips">
+        {{#each sourceOptions}}
+        <label class="readlist-filters__option">
+          <input class="chip__input sr-only" type="radio" name="source" value="{{value}}"{{#if checked}} checked{{/if}}>
+          <span class="chip chip--filter">{{label}}</span>
+        </label>
+        {{/each}}
+        {{#unless loadedSenders}}<button class="btn btn--neutral" name="chooseSenders" value="1">{{t "manage.sender"}}</button>{{/unless}}
+      </div>
+    </fieldset>
+    {{/if}}
   </div>
   <footer class="readlist-filters__footer">
-    <button class="btn btn--neutral" type="submit" form="{{idPrefix}}-clear" data-test-action="clear-discovery-filters">Clear all</button>
+    {{#if loadedSenders}}<a href="{{cancelHref}}">{{t "popover.close"}}</a>{{/if}}
     <button class="btn btn--primary readlist-filters__apply" type="submit" data-test-action="apply-discovery-filters"><span class="readlist-filters__apply-label">Apply filters</span>{{{applyLoaderHtml}}}</button>
   </footer>
 </form>
-<form class="readlist-filters__clear" id="{{idPrefix}}-clear" method="POST" action="{{clearAllAction}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" hx-indicator=".readlist-listing" data-test-form="readlist-filters-clear"></form>

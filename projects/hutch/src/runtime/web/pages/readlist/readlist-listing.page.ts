@@ -15,6 +15,7 @@ import type { ImportSkippedViewModel } from "./readlist.viewmodel";
 import { articlesSavedAt, savedArticleUrlPage } from "./articles-saved-at";
 import { FREE_PLAN_BANNER_DISMISS_COOKIE_NAME } from "./free-plan-banner-dismiss";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
+import { redirectFullPage } from "../../hx-redirect-page";
 import { wantsSiren } from "../../content-negotiation";
 import { SIREN_MEDIA_TYPE, } from "../../api/siren";
 import { toArticleCollectionEntity } from "../../api/collection-siren";
@@ -237,6 +238,7 @@ export function initReadlistListingRoutes(deps: Pick<
 		await renderReadlistListing(req, res, {
 			userId,
 			context,
+			store,
 			result,
 			saveError,
 			saveErrorCode,
@@ -290,14 +292,24 @@ export function initReadlistListingRoutes(deps: Pick<
 	router.post("/filters", async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const place = parseReadlistUrl(req.query);
-		const filter = parseReadlistUrl(req.body ?? {}).discovery ?? NO_READLIST_FILTER;
-		await rememberReadlistFilter(req, { time: filter.time, saved: filter.saved });
-		res.redirect(
-			303,
-			buildReadlistUrl(
-				{ ...place, discovery: { q: place.discovery?.q, time: filter.time, saved: filter.saved }, page: 1 },
-			),
-		);
+		const body = req.body ?? {};
+		const filter = parseReadlistUrl(body).discovery ?? NO_READLIST_FILTER;
+		if (body.chooseSenders === "1") {
+			redirectFullPage(req, res, `${buildReadlistUrl(place, [
+				["chooseSenders", "1"],
+				...filter.time.map(value => ["pendingTime", value] as const),
+				...filter.saved.map(value => ["pendingSaved", value] as const),
+			])}#readlist-sender-choices`);
+			return;
+		}
+		const value = typeof body.source === "string" ? body.source : "";
+		const { managedSource, sender } = parseReadlistUrl(value.startsWith("sender/") ? { source: "sender", sender: value.slice(7) } : { source: value });
+		if (managedSource && !await shared.sourcesEligible(req.userId, place.readlist)) { res.sendStatus(409); return; }
+		await rememberReadlistFilter(req, { time: filter.time, saved: filter.saved, ...(managedSource ? { managedSource } : {}), ...(sender ? { sender } : {}) });
+		const applied = Boolean(managedSource || filter.time.length || filter.saved.length);
+		res.redirect(303, buildReadlistUrl({
+			...place, managedSource, sender, discovery: { q: place.discovery?.q, time: filter.time, saved: filter.saved }, page: 1,
+		}) + (wantsSiren(req) ? "" : applied ? "#readlist-applied" : "#readlist-filter-button"));
 	});
 
 	router.post("/dismiss-onboarding", async (req: Request, res: Response) => {

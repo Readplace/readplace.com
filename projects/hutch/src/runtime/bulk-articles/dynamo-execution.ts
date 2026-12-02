@@ -2,14 +2,15 @@ import assert from "node:assert";
 import { z } from "zod";
 import { batchGetFromTable, defineDynamoTable, transactIfConditions, TransactWriteCommand, type DynamoDBDocumentClient } from "@packages/storage-client";
 import { canonicalRemovalKey, READLIST_DEFINITIONS_REVISION_ATTRIBUTE, readlistDefinitionsRevisionKey, readlistRemovedAtAttribute, readlistDefinitionKey, readlistPartitionValue } from "@packages/article-store";
-import { isPrivateItemUrl, ReaderArticleHashId, personalReadlistOrder, personalReadlistPartition } from "@packages/domain/article";
+import { isPrivateItemUrl, ReaderArticleHashId, SaveAttemptIdSchema, personalDecisionKey, personalReadlistOrder, personalReadlistPartition } from "@packages/domain/article";
+import { HAND_PICKED_SCOPE } from "@packages/domain/readlist";
 import { toEventInstant } from "@packages/domain/event-envelope";
 import { computeVerificationStatus } from "@packages/domain/user";
 import type { FindUserById } from "@packages/provider-contracts/auth";
 import type { ListReadlistDefinitions, ListUserSavesForUrl } from "@packages/provider-contracts/article-store";
 import { LinkDequeuedEvent, LinkQueuedEvent } from "@packages/infra-components";
 import type { PublishEvent } from "@packages/infra-components/runtime";
-import { articleVersion, type BulkAction, BULK_CHUNK_SIZE, BULK_RETENTION_SECONDS, BulkSelection, SelectionTarget, selectionKey, targetKey } from "./selection";
+import { namedOrigin, articleVersion, type BulkAction, BULK_CHUNK_SIZE, BULK_RETENTION_SECONDS, BulkSelection, SelectionTarget, selectionKey, targetKey } from "./selection";
 
 type Write = NonNullable<ConstructorParameters<typeof TransactWriteCommand>[0]["TransactItems"]>[number];
 const Row = z.looseObject({
@@ -103,7 +104,7 @@ export function initBulkExecution(deps: {
 		if (!item.notice) return;
 		const { userId } = job;
 		const url = item.target.url;
-		if (item.notice === "dequeued" && isPrivateItemUrl(url)) {
+		if (!namedOrigin(job.spec) && item.notice === "dequeued" && isPrivateItemUrl(url)) {
 			await deps.schedulePrivateRelease(job.id, canonicalRemovalKey(userId, item.target.key).url, item.expiresAt);
 		}
 		if (item.notice === "queued") await deps.publishEvent(LinkQueuedEvent, { userId, url });
@@ -115,9 +116,13 @@ export function initBulkExecution(deps: {
 	}
 	async function advance(job: BulkSelection, item: Ledger, restoring: boolean, action: Exclude<BulkAction, { kind: "read-everywhere" }>) {
 		const target = item.target;
-		const key = { userId: job.userId, url: target.key };
+		const origin = namedOrigin(job.spec);
+		const personal = job.spec.origin?.slug === HAND_PICKED_SCOPE;
+		const key = { userId: origin ? readlistPartitionValue({ userId: job.userId, readlist: origin.slug }) : job.userId, url: target.key };
+		const removalKey = canonicalRemovalKey(key.userId, target.key);
 		const now = deps.now();
 		const at = now.toISOString();
+		const decisionAt = (requestedAt: string) => personalDecisionKey({ requestedAt, attemptId: SaveAttemptIdSchema.parse(job.id) });
 		const deadline = Math.floor(now.getTime() / 1000) + BULK_RETENTION_SECONDS;
 		const existing = await raw.get(key, { consistentRead: true });
 		const user = await deps.findUserById(job.userId);
@@ -128,7 +133,7 @@ export function initBulkExecution(deps: {
 		const marker = action.kind === "file" ? readlistRemovedAtAttribute(action.destination) : undefined;
 		const removedFromDestination = existing && marker && existing[marker];
 		const changedDestination = typeof removedFromDestination === "string" && removedFromDestination >= toEventInstant(new Date(job.createdAt));
-		const eligible = writable && !changedDestination && (restoring ? !existing && item.recovery && item.expiresAt > Math.floor(now.getTime() / 1000) : existing && currentVersion === target.version);
+		const eligible = writable && !changedDestination && (restoring ? (personal ? existing && item.removedAt && existing.personalDecision === decisionAt(item.removedAt) && !existing.personalPickedAt : !existing) && item.recovery && item.expiresAt > Math.floor(now.getTime() / 1000) : existing && currentVersion === target.version);
 		const mutate: Write[] = [];
 		let notice: Ledger["notice"];
 		if (eligible && user) {
@@ -140,18 +145,28 @@ export function initBulkExecution(deps: {
 			mutate.push({ ConditionCheck: { TableName: deps.articlesTable, Key: { url: target.key },
 				ConditionExpression: `attribute_exists(#url) AND attribute_not_exists(purgedAt)${restoring ? " AND (attribute_not_exists(lastPurgedAt) OR lastPurgedAt < :removed)" : ""}`,
 				...(restoring ? { ExpressionAttributeValues: { ":removed": item.removedAt } } : {}), ExpressionAttributeNames: { "#url": "url" } } });
-			if (restoring) {
+			if (personal && restoring && existing && item.recovery) {
+				const recovered = item.recovery;
+				mutate.push({ Put: { TableName: table, Item: { ...existing, personalDecision: decisionAt(at), personalPickedAt: recovered.personalPickedAt,
+					personalScope: personalReadlistPartition(job.userId, "picked", existing.status),
+					personalOrder: personalReadlistOrder(existing.readAt ?? existing.savedAt, ReaderArticleHashId.fromResourceUniqueId(key.url)) }, ...expectedRow(existing, []) } });
+			} else if (restoring) {
 				mutate.push({ Put: { TableName: table, Item: { ...item.recovery, ...key, restoredAt: at }, ConditionExpression: "attribute_not_exists(userId)" } },
-					{ Update: { TableName: table, Key: canonicalRemovalKey(job.userId, target.key), UpdateExpression: "REMOVE bulkRemoval, privateReleaseAt, privateReleaseUrl",
+					{ Update: { TableName: table, Key: removalKey, UpdateExpression: "REMOVE bulkRemoval, privateReleaseAt, privateReleaseUrl",
 						ConditionExpression: "removedAt = :removed AND bulkRemoval = :job", ExpressionAttributeValues: { ":removed": item.removedAt, ":job": job.id } } });
 				notice = "queued";
 			} else if (existing) {
 				const expected = expectedRow(existing, marker ? [marker] : []);
 				switch (action.kind) {
 				case "remove": {
-					const privateHold = isPrivateItemUrl(target.url);
+					if (personal) {
+						const { personalPickedAt, personalScope, personalOrder, ...unpicked } = existing;
+						mutate.push({ Put: { TableName: table, Item: { ...unpicked, personalDecision: decisionAt(at) }, ...expected } });
+						break;
+					}
+					const privateHold = !origin && isPrivateItemUrl(target.url);
 					mutate.push({ Delete: { TableName: table, Key: key, ...expected } },
-						{ Update: { TableName: table, Key: canonicalRemovalKey(job.userId, target.key),
+						{ Update: { TableName: table, Key: removalKey,
 							UpdateExpression: `SET removedAt = :at, bulkRemoval = :job${privateHold ? ", privateReleaseAt = :deadline, privateReleaseUrl = :url" : ""}`,
 							ConditionExpression: "attribute_not_exists(removedAt) OR removedAt < :at",
 							ExpressionAttributeValues: { ":at": at, ":job": job.id, ...(privateHold ? { ":deadline": deadline, ":url": target.url } : {}) } } });
@@ -159,6 +174,11 @@ export function initBulkExecution(deps: {
 					break;
 				}
 				case "file":
+					if (origin && marker) {
+						mutate.push({ ConditionCheck: { TableName: table, Key: { userId: job.userId, url: target.key },
+							ConditionExpression: "attribute_not_exists(#removedAt) OR #removedAt < :preview",
+							ExpressionAttributeNames: { "#removedAt": marker }, ExpressionAttributeValues: { ":preview": toEventInstant(new Date(job.createdAt)) } } });
+					}
 					mutate.push({ ConditionCheck: { TableName: table, Key: key, ...expected } },
 						{ ConditionCheck: { TableName: table, Key: { userId: job.userId, url: readlistDefinitionKey(action.destination) },
 							ConditionExpression: "createdAt = :created", ExpressionAttributeValues: { ":created": action.createdAt } } },
@@ -200,7 +220,9 @@ export function initBulkExecution(deps: {
 				} },
 			];
 		};
-		const applied = mutate.length > 2 && await transact([...mutate, ...record(true)]);
+		const identity: Write[] = origin ? [{ ConditionCheck: { TableName: table, Key: { userId: job.userId, url: readlistDefinitionKey(origin.slug) },
+			ConditionExpression: "createdAt = :created", ExpressionAttributeValues: { ":created": origin.createdAt } } }] : [];
+		const applied = mutate.length > 2 && await transact([...identity, ...mutate, ...record(true)]);
 		if (!applied) await transact(record(false));
 		const current = await ledger.get(targetKey(job, target.key), { consistentRead: true });
 		if (current) await flush(job, current);
@@ -253,9 +275,11 @@ export function initBulkExecution(deps: {
 			const rows = await batchGetFromTable({ client: deps.client, tableName: table, schema: Row, consistentRead: true, projection: HOLDING_PROJECTION,
 				keys: partitions.map(partition => ({ userId: partition, url: target.key })) });
 			const holdings = new Map(rows.map(row => [row.userId, row]));
-			const source = holdings.get(job.userId);
+			const origin = namedOrigin(job.spec);
+			const currentOrigin = !origin || lists.some(list => list.slug === origin.slug && list.createdAt.toISOString() === origin.createdAt);
+			const source = holdings.get(origin ? readlistPartitionValue({ userId: job.userId, readlist: origin.slug }) : job.userId);
 			const article = await articles.get({ url: target.key }, { consistentRead: true, projection: ["url", "purgedAt"] });
-			const eligible = user && !user.deletedAt && !user.ageLockedAt && article && !article.purgedAt && source && versionOf(source) === target.version;
+			const eligible = currentOrigin && user && !user.deletedAt && !user.ageLockedAt && article && !article.purgedAt && source && versionOf(source) === target.version;
 			const writes: Write[] = eligible ? [
 				{ ConditionCheck: { TableName: deps.usersTable, Key: { email: user.email },
 					ConditionExpression: "userId = :id AND attribute_not_exists(deletedAt) AND attribute_not_exists(ageLockedAt)", ExpressionAttributeValues: { ":id": job.userId } } },

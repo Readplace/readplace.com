@@ -116,46 +116,24 @@ describe("buildReadlistDiscovery", () => {
 		]);
 	});
 
-	it("tells a reader in a managed source that the next search covers all sources in the tab", () => {
+	it("keeps the search accessible on an empty source", () => {
 		const doc = discoveryDoc({
 			filters: { ...UNFILTERED, managedSource: "bulk" },
 			tabHoldsRows: false,
 		});
 
 		expect(element(doc, 'label[for="readlist-search-input"]').textContent).toBe(
-			"Submit to search all sources in this tab by title or site",
+			"Search this readlist tab by title or site",
 		);
 		expect(doc.querySelector("[data-test-discovery-scope]")).toBeNull();
 		expect(element(doc, "[data-test-discovery]").classList.contains("readlist-discovery--visible")).toBe(true);
 	});
 
-	it("describes which source the shown results come from when a managed source holds a query", () => {
-		const doc = discoveryDoc({
-			filters: { ...UNFILTERED, managedSource: "bulk", discovery: { q: "Atlas", time: [], saved: [] } },
-		});
-
-		const scope = element(doc, "[data-test-discovery-scope]");
-		expect([scope.getAttribute("id"), scope.textContent]).toEqual(["readlist-search-scope", "Results shown from Bulk import."]);
-		const input = element(doc, "[data-test-discovery-search]");
-		expect([input.getAttribute("value"), input.getAttribute("aria-describedby")]).toEqual(["Atlas", "readlist-search-scope"]);
-		expect(hiddenFields(element(doc, '[data-test-form="readlist-search"]')).map(([name]) => name)).not.toContain("source");
-	});
-
-	it("names the selected newsletter sender as escaped text in the source description", () => {
-		const doc = discoveryDoc({
-			filters: { ...UNFILTERED, managedSource: "sender", sender: "<news@example.com>", discovery: { q: "Atlas", time: [], saved: [] } },
-		});
-
-		expect(element(doc, "[data-test-discovery-scope]").textContent).toBe("Results shown from <news@example.com>.");
-		expect(element(doc, "[data-test-discovery-scope]").children.length).toBe(0);
-	});
-
-	it("names the newsletter source by its management name when no sender is selected", () => {
-		const doc = discoveryDoc({
-			filters: { ...UNFILTERED, managedSource: "sender", discovery: { q: "Atlas", time: [], saved: [] } },
-		});
-
-		expect(element(doc, "[data-test-discovery-scope]").textContent).toBe("Results shown from Newsletter sender.");
+	it("names the newsletter sender in the summary and carries it into search", () => {
+		const filters = { ...UNFILTERED, managedSource: "sender" as const, sender: "news@example.com" };
+		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true });
+		expect(model.summary).toBe("Newsletter from news@example.com");
+		expect(model.searchFields).toContainEqual({ name: "sender", value: "news@example.com" });
 	});
 
 	it("carries the rest of the page state into a search, starting again at the first page", () => {
@@ -219,8 +197,9 @@ describe("buildReadlistDiscovery", () => {
 		const doc = discoveryDoc();
 
 		const trigger = element(doc, '[data-test-action="open-discovery-filters"]');
-		expect([trigger.getAttribute("type"), trigger.getAttribute("popovertarget"), trigger.getAttribute("aria-haspopup")]).toEqual([
-			"button",
+		expect([trigger.getAttribute("type"), trigger.getAttribute("form"), trigger.getAttribute("popovertarget"), trigger.getAttribute("aria-haspopup")]).toEqual([
+			"submit",
+			"readlist-open-filters",
 			"readlist-filters",
 			"dialog",
 		]);
@@ -318,6 +297,7 @@ describe("buildReadlistDiscovery", () => {
 				["tab", "done"],
 				["order", "asc"],
 				["q", "focus"],
+				["time", "5-10"],
 				["utm_source", "queue-filter-drawer"],
 				["utm_medium", "internal"],
 				["utm_content", "apply"],
@@ -325,36 +305,6 @@ describe("buildReadlistDiscovery", () => {
 		];
 		expect(hrefParts(element(doc, '[data-test-discovery-form="popover"]').getAttribute("action"))).toEqual(action);
 		expect(hrefParts(element(doc, '[data-test-discovery-form="fallback"]').getAttribute("action"))).toEqual(action);
-	});
-
-	it("clears through a form of its own that posts no option but keeps the search and the place", () => {
-		const doc = discoveryDoc({
-			filters: {
-				readlist: WORK,
-				tab: "done",
-				order: "asc",
-				page: 2,
-				discovery: { q: "focus", time: ["5-10"], saved: ["week"] },
-			},
-		});
-
-		for (const scope of ["popover", "fallback"]) {
-			const clearAll = element(doc, `[data-test-discovery-form="${scope}"] [data-test-action="clear-discovery-filters"]`);
-			const clearForm = element(doc, `form[id="${clearAll.getAttribute("form")}"]`);
-			expect([clearForm.getAttribute("method"), clearForm.querySelectorAll("input").length]).toEqual(["POST", 0]);
-			expect(hrefParts(clearForm.getAttribute("action"))).toEqual([
-				"/queue/filters",
-				[
-					["queue", "work"],
-					["tab", "done"],
-					["order", "asc"],
-					["q", "focus"],
-					["utm_source", "queue-filter-drawer"],
-					["utm_medium", "internal"],
-					["utm_content", "clear-all"],
-				],
-			]);
-		}
 	});
 
 	it("offers Close only inside the popover copy, which hides that popover", () => {
@@ -383,23 +333,6 @@ describe("buildReadlistDiscovery", () => {
 		expect(forms).toEqual([
 			["fallback", "POST", "true", "outerHTML show:none", "closest form, .readlist-listing", "apply-discovery-filters"],
 			["popover", "POST", "true", "outerHTML show:none", "closest form, .readlist-listing", "apply-discovery-filters"],
-		]);
-	});
-
-	it("boosts each Clear all form into the page's main region without moving the page", () => {
-		const doc = discoveryDoc();
-
-		const forms = Array.from(doc.querySelectorAll('[data-test-form="readlist-filters-clear"]'), (form) => [
-			form.getAttribute("id"),
-			form.getAttribute("hx-boost"),
-			form.getAttribute("hx-target"),
-			form.getAttribute("hx-select"),
-			form.getAttribute("hx-swap"),
-			form.getAttribute("hx-indicator"),
-		]);
-		expect(forms).toEqual([
-			["readlist-filters-fallback-clear", "true", "main", "main", "outerHTML show:none", ".readlist-listing"],
-			["readlist-filters-clear", "true", "main", "main", "outerHTML show:none", ".readlist-listing"],
 		]);
 	});
 

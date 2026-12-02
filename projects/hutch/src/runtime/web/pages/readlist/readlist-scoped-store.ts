@@ -46,14 +46,46 @@ export function readlistScopedStore(
 		deleteArticle: deps.deleteArticle,
 		markArticleViewed: deps.markArticleViewed,
 	};
-	if (readlist === DEFAULT_READLIST_SLUG && managedSource === "sender") return { ...mainline, ...newsletterSourceStore(deps, sender) };
-	if (readlist === DEFAULT_READLIST_SLUG && (managedSource === "bulk" || managedSource === "unknown")) return {
-		...mainline,
-		findArticlesByUser: query => deps.findArticlesByUser({ ...query, managedOrigin: managedSource }),
-		countArticlesByUser: query => deps.countArticlesByUser({ ...query, managedOrigin: managedSource }),
-	};
-	if (readlist === DEFAULT_READLIST_SLUG && !managedSource) return mainline;
-	if (readlist === HAND_PICKED_SCOPE || managedSource === "picked") return {
+	if (managedSource) {
+		const holdings = readlistScopedStore(deps, readlist);
+		if (managedSource === "sender") return { ...holdings, ...newsletterSourceStore({ ...deps, findArticleById: holdings.findArticleById }, sender) };
+		if (managedSource === "picked" && readlist === DEFAULT_READLIST_SLUG) return readlistScopedStore(deps, HAND_PICKED_SCOPE);
+		if (managedSource === "picked" && readlist === HAND_PICKED_SCOPE) return holdings;
+		if (managedSource === "picked" || readlist === HAND_PICKED_SCOPE) {
+			const matching = async (query: Parameters<FindArticlesByUser>[0]) => {
+				const rows = [];
+				const list = readlist === HAND_PICKED_SCOPE ? deps.findArticlesByUser : holdings.findArticlesByUser;
+				const managedOrigin = managedSource === "picked" ? undefined : managedSource;
+				let page = 1;
+				for (;;) {
+					const batch = await list({ ...query, managedOrigin, page, pageSize: 32 });
+					const picks = await Promise.all(batch.articles.map(article => readlist === HAND_PICKED_SCOPE
+						? article : deps.findArticleById(article.id, query.userId)));
+					rows.push(...batch.articles.filter((_, index) => picks[index]?.personalPickedAt));
+					if (!batch.hasMore) return rows;
+					page++;
+				}
+			};
+			return {
+				...holdings,
+				countArticlesByUser: async query => Math.min((await matching(query)).length, query.countLimit ?? Infinity),
+				findArticlesByUser: async query => {
+					const rows = await matching(query);
+					const page = query.page ?? 1;
+					const pageSize = query.pageSize ?? 20;
+					return { articles: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length, hasMore: page * pageSize < rows.length, page, pageSize };
+				},
+			};
+		}
+		const source = { managedOrigin: managedSource };
+		return {
+			...holdings,
+			findArticlesByUser: query => holdings.findArticlesByUser({ ...query, ...source }),
+			countArticlesByUser: query => holdings.countArticlesByUser({ ...query, ...source }),
+		};
+	}
+	if (readlist === DEFAULT_READLIST_SLUG) return mainline;
+	if (readlist === HAND_PICKED_SCOPE) return {
 		...mainline,
 		findArticlesByUser: query => deps.findArticlesByUser({ ...query, personalScope: "picked" }),
 		countArticlesByUser: async query => {

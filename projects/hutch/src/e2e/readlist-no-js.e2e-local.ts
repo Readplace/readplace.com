@@ -128,36 +128,32 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		});
 	});
 
-	test("previews removal of a keyboard-chosen scope and restores the original page through the shared action menu", async ({ page }, testInfo) => {
+	test("previews removal and restores the original page through the shared action menu", async ({ page }, testInfo) => {
 		await loginAs(page, await seedArticle(page, `bulk-${testInfo.workerIndex}-${Date.now()}`));
-		await page.getByText("Manage articles", { exact: true }).click();
-		const sourceToggle = page.locator('[data-test-manage-menu="source"] > summary');
-		await sourceToggle.press("Enter");
-		await page.locator('[data-test-manage-menu="source"] a', { hasText: "Hand Picked" }).press("Enter");
-		await expect(page).toHaveURL((url) => url.searchParams.get("source") === "picked");
-		await expect(page.locator("details.readlist__manage[open] #readlist-manage-source-value")).toHaveText("Hand Picked");
-		await sourceToggle.press("Enter");
-		await page.locator('[data-test-manage-menu="source"] a', { hasText: "All sources" }).press("Enter");
-		await expect(page).toHaveURL((url) => url.searchParams.get("source") === null);
-		await page.getByText("Manage articles", { exact: true }).click();
-		const thisPage = page.getByRole("radio", { name: "This page" });
-		await expect(thisPage).toBeChecked();
-		await thisPage.focus();
-		await page.keyboard.press("ArrowRight");
-		await expect(page.getByRole("radio", { name: "All matching articles" })).toBeChecked();
-		await page.keyboard.press("Tab");
-		const toggle = page.locator('[data-test-manage-menu="preview"] > summary');
-		await expect(toggle).toBeFocused();
+		await page.locator('[data-test-action="open-discovery-filters"]').press("Enter");
+		const filters = page.locator("[data-test-discovery-drawer]");
+		await filters.locator('input[value="week"]').press("Space");
+		await filters.locator('[data-test-action="close-discovery-filters"]').press("Enter");
+		await expect(page.locator("#readlist-filter-button")).toBeFocused();
+		await page.locator("#readlist-filter-button").press("Enter");
+		await expect(filters.locator('input[value="week"]')).not.toBeChecked();
+		await filters.locator('input[value="month"]').press("Space");
+		await filters.locator('[data-test-action="apply-discovery-filters"]').press("Enter");
+		await expect(page.locator("#readlist-applied")).toBeFocused();
+		await page.getByText("Bulk Action", { exact: true }).press("Enter");
+		const toggle = page.locator("form[action*='/manage/preview'] summary.menu__toggle");
+		await toggle.focus();
 		await toggle.press("Enter");
 		await page.getByRole("button", { name: "Remove from “All”" }).press("Enter");
 		await expect(page.getByText("Ready to confirm", { exact: true })).toBeVisible();
-		await expect(page.getByText(/^All matching articles · /)).toBeVisible();
-		await page.getByRole("button", { name: "Confirm", exact: true }).click();
+		await page.getByRole("button", { name: "Remove from “All”", exact: true }).press("Enter");
 		await expect(page.getByText("Finished", { exact: true })).toBeVisible();
-		await page.getByRole("button", { name: "Restore removed articles" }).click();
+		await page.getByRole("button", { name: "Restore removed articles" }).press("Enter");
 		await expect(page.getByText("Restore finished", { exact: true })).toBeVisible();
-		await page.getByRole("link", { name: "Back to All" }).click();
+		await page.getByRole("link", { name: "Back to All" }).press("Enter");
 		await expect(page.locator("[data-test-article-title]")).toHaveText("A saved article");
+		await page.locator('[data-test-action="clear-discovery-filters"]').press("Enter");
+		await expect(page.locator("#readlist-filter-button")).toBeFocused();
 	});
 
 	test("reading an article and marking it read work as plain form submits", async ({
@@ -578,11 +574,9 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		);
 		expect(await listedUrls()).toEqual([articles.longerRead.url, articles.unrelated.url].sort());
 
-		await page.locator('[data-test-action="open-discovery-filters"]').click();
-		await expect(drawer).toBeVisible();
 		await Promise.all([
 			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
-			drawer.locator('[data-test-action="clear-discovery-filters"]').click(),
+			page.locator('[data-test-action="clear-discovery-filters"]').click(),
 		]);
 		await expect(page.locator("body.page-readlist")).toBeVisible({ timeout: SETTLE_MS });
 		expect(new URL(page.url()).searchParams.getAll("time")).toEqual([]);

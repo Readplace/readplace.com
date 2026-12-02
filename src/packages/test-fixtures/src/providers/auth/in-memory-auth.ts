@@ -427,7 +427,7 @@ export function initInMemoryAuth(opts: {
 		const session = liveSession(sessionId);
 		if (session) {
 			session.readlistFilter =
-				filter.time.length === 0 && filter.saved.length === 0 ? undefined : filter;
+				filter.time.length === 0 && filter.saved.length === 0 && !filter.managedSource ? undefined : filter;
 		}
 	};
 

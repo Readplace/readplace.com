@@ -1,22 +1,27 @@
 <div class="readlist-discovery {{stateClass}}" data-test-discovery>
-  <label class="form-field__label readlist-discovery__label" for="readlist-search-input" data-test-discovery-label>{{#if searchesAllSources}}{{t "readlistSearch.allSources"}}{{else}}{{t "readlistSearch.label"}}{{/if}}</label>
-  {{#if shownFrom}}
-  <p class="form-field__message readlist-discovery__scope" id="readlist-search-scope" data-test-discovery-scope>{{t "readlistSearch.shownFrom" source=shownFrom}}</p>
-  {{/if}}
+  <label class="form-field__label readlist-discovery__label" for="readlist-search-input" data-test-discovery-label>{{t "readlistSearch.label"}}</label>
   <div class="readlist-discovery__controls">
     <form class="readlist-search" method="GET" action="{{action}}" role="search" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" hx-indicator=".readlist-listing" data-test-form="readlist-search">
       {{#each searchFields}}
       <input type="hidden" name="{{name}}" value="{{value}}">
       {{/each}}
       <span class="readlist-search__icon" aria-hidden="true">{{icon "search"}}</span>
-      <input class="form-input form-input--leading-icon readlist-search__input" id="readlist-search-input" type="search" name="q" value="{{query}}"{{#if shownFrom}} aria-describedby="readlist-search-scope"{{/if}} enterkeyhint="search" autocomplete="off" data-test-discovery-search>
+      <input class="form-input form-input--leading-icon readlist-search__input" id="readlist-search-input" type="search" name="q" value="{{query}}" enterkeyhint="search" autocomplete="off" data-test-discovery-search>
     </form>
-    <button class="btn btn--neutral btn--icon readlist-discovery__filter readlist-discovery__popover-trigger {{filterStateClass}}" type="button" popovertarget="{{popoverId}}" aria-haspopup="dialog" data-test-action="open-discovery-filters">{{icon "filter-horizontal"}}<span class="sr-only">{{filterLabel}}</span></button>
-    <details class="readlist-discovery__fallback" data-test-discovery-fallback>
+    {{#unless openDrawer}}<noscript>{{/unless}}
+    <form id="readlist-open-filters" method="GET" action="{{action}}" hidden>
+      {{#each drawerFields}}<input type="hidden" name="{{name}}" value="{{value}}">{{/each}}
+    </form>
+    {{#unless openDrawer}}</noscript>{{/unless}}
+    <button class="btn btn--neutral btn--icon readlist-discovery__filter readlist-discovery__popover-trigger {{filterStateClass}}" id="readlist-filter-button" type="submit" form="readlist-open-filters" popovertarget="{{popoverId}}" aria-haspopup="dialog" data-test-action="open-discovery-filters">{{icon "filter-horizontal"}}<span class="sr-only">{{filterLabel}}</span></button>
+    {{#unless loadedSenders}}<details class="readlist-discovery__fallback" data-test-discovery-fallback>
       <summary class="btn btn--neutral btn--icon readlist-discovery__filter {{filterStateClass}}">{{icon "filter-horizontal"}}<span class="sr-only">{{filterLabel}}</span></summary>
       <div class="readlist-discovery__fallback-panel">
         {{{fallbackFormHtml}}}
       </div>
-    </details>
+    </details>{{/unless}}
   </div>
+  {{#if loadedSenders}}
+  <div class="readlist-filters readlist-filters--sender-choices" id="readlist-sender-choices" aria-labelledby="readlist-filters-fallback-title" tabindex="-1">{{{fallbackFormHtml}}}</div>
+  {{/if}}
 </div>

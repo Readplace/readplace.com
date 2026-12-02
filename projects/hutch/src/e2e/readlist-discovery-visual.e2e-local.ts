@@ -52,7 +52,7 @@ const OPEN_DRAWER = `${DRAWER}:popover-open`;
 const DRAWER_HEADER = `${DRAWER} .readlist-filters__header`;
 const DRAWER_FOOTER = `${DRAWER} .readlist-filters__footer`;
 const DRAWER_CHIP = `${DRAWER} .chip--filter`;
-const DRAWER_CLEAR = `${DRAWER} [data-test-action="clear-discovery-filters"]`;
+const CLEAR_ALL = '[data-test-action="clear-discovery-filters"]';
 const DRAWER_APPLY = `${DRAWER} [data-test-action="apply-discovery-filters"]`;
 const CLEAR_DISCOVERY = '[data-test-empty-readlist] [data-test-empty-action="clear-discovery"]';
 const PAGE_READLIST = "body.page-readlist";
@@ -220,7 +220,6 @@ async function drawerGeometry(page: Page): Promise<void> {
 	const drawer = await measuredBox(page, OPEN_DRAWER);
 	const header = await measuredBox(page, DRAWER_HEADER);
 	const footer = await measuredBox(page, DRAWER_FOOTER);
-	const clear = await measuredBox(page, DRAWER_CLEAR);
 	const apply = await measuredBox(page, DRAWER_APPLY);
 	const width = Math.min(600, viewport.width);
 	assert.ok(near({ actual: drawer.width, expected: width }), `the drawer must be ${width}px wide at ${viewport.width}px, measured ${drawer.width}px`);
@@ -235,11 +234,7 @@ async function drawerGeometry(page: Page): Promise<void> {
 		near({ actual: apply.x + apply.width, expected: drawer.x + drawer.width - 24 }),
 		"Apply filters must sit 24px inside the drawer's trailing edge",
 	);
-	assert.ok(clear.x >= drawer.x + 23, `Clear all must stay inside the footer's padding, measured x=${clear.x}px`);
-	assert.ok(
-		near({ actual: clear.height, expected: 48 }) && near({ actual: apply.height, expected: 48 }),
-		`Clear all and Apply filters must each keep a one-line 48px label, measured ${clear.height}px and ${apply.height}px`,
-	);
+	assert.ok(near({ actual: apply.height, expected: 48 }));
 	const chips = await page.locator(DRAWER_CHIP).all();
 	assert.ok(chips.length > 0, "the open drawer must offer filter chips");
 	for (const chip of chips) {
@@ -248,36 +243,6 @@ async function drawerGeometry(page: Page): Promise<void> {
 		assert.ok(near({ actual: box.height, expected: 50 }), `a filter chip must be 50px high, measured ${box.height}px`);
 	}
 }
-
-async function footerKeepsOneRow(page: Page): Promise<void> {
-	const footer = await measuredBox(page, DRAWER_FOOTER);
-	const clear = await measuredBox(page, DRAWER_CLEAR);
-	const apply = await measuredBox(page, DRAWER_APPLY);
-	assert.ok(near({ actual: footer.height, expected: 81 }), `the drawer footer must be 81px high, measured ${footer.height}px`);
-	assert.ok(near({ actual: clear.y, expected: apply.y }), "Clear all and Apply filters must share one row");
-	assert.ok(near({ actual: apply.x - (clear.x + clear.width), expected: 16 }), "Clear all must sit 16px before Apply filters");
-}
-
-async function footerStacksItsButtons(page: Page): Promise<void> {
-	const clear = await measuredBox(page, DRAWER_CLEAR);
-	const apply = await measuredBox(page, DRAWER_APPLY);
-	assert.ok(
-		near({ actual: clear.y - (apply.y + apply.height), expected: 16 }),
-		"a footer too narrow for one row must stack Apply filters 16px above Clear all",
-	);
-}
-
-async function openDrawerGeometry(page: Page): Promise<void> {
-	await drawerGeometry(page);
-	await footerKeepsOneRow(page);
-}
-
-const DRAWER_WIDTHS = [
-	{ viewport: WCAG_REFLOW_MINIMUM, footer: footerStacksItsButtons },
-	{ viewport: PHONE, footer: footerKeepsOneRow },
-	{ viewport: TABLET, footer: footerKeepsOneRow },
-	{ viewport: DESKTOP, footer: footerKeepsOneRow },
-];
 
 async function searchResultsSettled(page: Page): Promise<void> {
 	await waitForBrandFonts(page, ["Inter"]);
@@ -307,7 +272,9 @@ async function activeFilterSettled(page: Page): Promise<void> {
 }
 
 async function filteredNoResultsSettled(page: Page): Promise<void> {
-	await noResultsSettled(page);
+	await waitForBrandFonts(page, ["Inter"]);
+	await neutralise(page);
+	await expect(page.locator(CLEAR_ALL)).toBeVisible();
 	await expect(page.locator(NAMED_FILTER)).toHaveText(["10–20 min", "This month"]);
 }
 
@@ -317,7 +284,7 @@ async function drawerOpenSettled(page: Page): Promise<void> {
 	await expect(page.locator(ARTICLE)).toHaveCount(1);
 	await expect(page.locator(LISTING_COUNT)).toHaveText("1 Saved Article");
 	await openDrawer(page);
-	await expect(page.locator(`${OPEN_DRAWER} input:checked`)).toHaveCount(2);
+	await expect(page.locator(`${OPEN_DRAWER} input[type=checkbox]:checked`)).toHaveCount(2);
 	await page.mouse.move(0, 0);
 }
 
@@ -365,12 +332,13 @@ const FILTER_NO_RESULTS: VisualCheckpoint = {
 	...SEARCH_NO_RESULTS,
 	name: "readlist-filter-no-results",
 	settled: filteredNoResultsSettled,
+	geometry: discoveryRowGeometry,
 };
 
 const FILTER_DRAWER: VisualCheckpoint = {
 	name: "readlist-filter-drawer",
 	settled: drawerOpenSettled,
-	geometry: openDrawerGeometry,
+	geometry: drawerGeometry,
 	target: DRAWER,
 	capture: "page-from-top",
 	pinnedText: [],
@@ -388,13 +356,11 @@ function withTheme(checkpoint: VisualCheckpoint, theme: (typeof THEMES)[number])
 test("the source dropdown keeps the reading tab and search during HTMX navigation", async ({ page }, testInfo) => {
 	await seedReader(page, `source-${testInfo.workerIndex}-${Date.now()}`);
 	await gotoReadlistQueue(page, "?tab=done&q=deep");
-	await page.locator(".readlist__manage > summary").click();
-	const source = page.locator(".readlist__source-menu").first();
-	await source.locator("summary").press("Enter");
-	const request = page.waitForRequest(req => req.headers()["hx-request"] === "true" && new URL(req.url()).searchParams.get("source") === "bulk");
-	await source.getByRole("link", { name: "Bulk import" }).press("Enter");
-	await request;
-	await expect(page.locator(".readlist__source-menu").first().locator("summary")).toContainText("Bulk import");
+	await openDrawer(page);
+	await page.locator(OPEN_DRAWER).getByText("Bulk import", { exact: true }).click();
+	await page.locator(DRAWER_APPLY).press("Enter");
+	await expect(page.locator("#readlist-applied")).toContainText("Bulk import");
+	await expect(page.locator("#readlist-applied")).toBeFocused();
 	const query = new URL(page.url()).searchParams;
 	expect(query.get("tab")).toBe("done");
 	expect(query.get("q")).toBe("deep");
@@ -459,7 +425,7 @@ test.describe("Readlist filter drawer", () => {
 	}
 
 	for (const theme of THEMES) {
-		test(`draws the filter button with a heavy edge and a dot while a filter is on (${theme})`, async ({ page }, testInfo) => {
+		test(`draws the filter button with a neutral outline while a filter is on (${theme})`, async ({ page }, testInfo) => {
 			await page.emulateMedia({ colorScheme: theme });
 			await seedReader(page, `active-${theme}-${testInfo.workerIndex}-${Date.now()}`);
 			await gotoReadlistQueue(page, FILTERED_QUERY);
@@ -492,8 +458,7 @@ test.describe("Readlist filter drawer", () => {
 		await expect(page.locator(ACTIVE_FILTER_TRIGGER)).toBeVisible();
 		await expect(page.locator(ARTICLE)).toHaveCount(1);
 
-		await openDrawer(page);
-		await page.locator(DRAWER_CLEAR).click();
+		await page.locator(CLEAR_ALL).click();
 		await expect(page.locator(ARTICLE)).toHaveCount(SEEDED_ARTICLES.length);
 		await expect(page.locator(IDLE_FILTER_TRIGGER)).toBeVisible();
 
@@ -508,11 +473,10 @@ test.describe("Readlist filter drawer", () => {
 		await waitForBrandFonts(page, ["Inter"]);
 		await openDrawer(page);
 
-		for (const { viewport, footer } of DRAWER_WIDTHS) {
+		for (const viewport of [WCAG_REFLOW_MINIMUM, PHONE, TABLET, DESKTOP]) {
 			await page.setViewportSize(viewport);
 			await expect(page.locator(OPEN_DRAWER)).toBeVisible();
 			await drawerGeometry(page);
-			await footer(page);
 		}
 	});
 
@@ -538,7 +502,7 @@ test.describe("Blurred readlist popups", () => {
 	test.use({ timezoneId: "UTC", viewport: DESKTOP_TALL, hasTouch: true, javaScriptEnabled: false });
 
 	for (const { name, trigger, panel } of [
-		{ name: "Filters", trigger: FILTER_TRIGGER, panel: OPEN_DRAWER },
+		{ name: "Filters", trigger: FILTER_TRIGGER, panel: "dialog[data-test-discovery-drawer][open]" },
 		{ name: "Add article", trigger: '[data-test-action="add-link"]', panel: "#add-link:popover-open" },
 	]) {
 		test(`a click over a link behind ${name} only dismisses the popup`, async ({ page }, testInfo) => {
@@ -572,16 +536,36 @@ test.describe("Readlist filter drawer (phone)", () => {
 		await seedReader(page, `drawer-phone-${testInfo.workerIndex}-${Date.now()}`);
 		await gotoReadlistQueue(page, FILTERED_QUERY);
 
+		await page.emulateMedia({ colorScheme: "dark" });
 		await captureCheckpoint(page, FILTER_DRAWER_PHONE);
 	});
 
-	test("keeps the active filter button's edge and dot inside the one-line search row", async ({ page }, testInfo) => {
+	test("keeps the active filter button's outline inside the one-line search row", async ({ page }, testInfo) => {
 		await seedReader(page, `active-phone-${testInfo.workerIndex}-${Date.now()}`);
 		await gotoReadlistQueue(page, FILTERED_QUERY);
 
 		await captureCheckpoint(page, FILTER_ACTIVE_PHONE);
 	});
 });
+
+for (const [theme, viewport] of [["light", DESKTOP], ["dark", PHONE]] as const) {
+	test(`applied newsletter summary and expanded bulk action (${theme})`, async ({ page }, testInfo) => {
+		await page.setViewportSize(viewport);
+		await page.emulateMedia({ colorScheme: theme });
+		await seedReader(page, `sources-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+		const sender = "daily-editorial-newsletter-and-research-roundup@long-newsletter-address.example.org";
+		await gotoReadlistQueue(page, `?source=sender&sender=${encodeURIComponent(sender)}`);
+		const summary = page.locator("#readlist-applied");
+		await expect(summary).toContainText(sender);
+		await waitForBrandFonts(page, ["Inter"]);
+		await neverScrollsSideways(page);
+		if (theme === "dark") expect((await measuredBox(page, "#readlist-applied span")).height).toBeGreaterThan(30);
+		await expect(summary).toHaveScreenshot(`applied-newsletter-${theme}.png`);
+		await gotoReadlistQueue(page, FILTERED_QUERY);
+		await page.locator(".readlist__manage > summary").press("Enter");
+		await expect(page.locator(".readlist__manage")).toHaveScreenshot(`bulk-action-${theme}.png`);
+	});
+}
 
 test.describe("Readlist search history", () => {
 	test.use({ timezoneId: "UTC", viewport: DESKTOP });

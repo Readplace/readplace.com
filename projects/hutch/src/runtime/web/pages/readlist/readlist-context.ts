@@ -57,31 +57,39 @@ export function sessionIdOf(req: ReadlistRequest): string | undefined {
 function withRememberedFilter(state: ReadlistUrlState, remembered: ReadlistFilter | undefined): ReadlistUrlState {
 	if (remembered === undefined) return state;
 	const urlTicksChips = state.discovery !== undefined && state.discovery.time.length + state.discovery.saved.length > 0;
-	if (urlTicksChips) return state;
-	return { ...state, discovery: { q: state.discovery?.q, ...remembered } };
+	if (urlTicksChips || state.managedSource) return state;
+	const { managedSource, sender, time, saved } = remembered;
+	return { ...state, managedSource, sender, discovery: { q: state.discovery?.q, time, saved } };
 }
 
 export function initResolveReadlistContext(deps: {
+	sourcesEligible?: (userId: UserId, slug: ReadlistSlug) => Promise<boolean>;
 	listReadlistDefinitions: ListReadlistDefinitions;
 	findSessionReadlistFilter: FindSessionReadlistFilter;
 }): (req: ReadlistRequest, userId: UserId, home?: {
 	preference: HomeReadlistPreference | undefined;
 	open: boolean;
-}) => Promise<ReadlistContext> {
+}, siren?: boolean) => Promise<ReadlistContext> {
 	const rememberedFilterOf = async (req: ReadlistRequest): Promise<ReadlistFilter | undefined> => {
 		const sessionId = sessionIdOf(req);
 		return sessionId === undefined ? undefined : deps.findSessionReadlistFilter(sessionId);
 	};
-	return async (req, userId, home) => {
+	return async (req, userId, home, siren) => {
 		const [definitions, remembered] = await Promise.all([
 			deps.listReadlistDefinitions(userId),
 			rememberedFilterOf(req),
 		]);
 		const readlists = readerReadlists(definitions);
 		const homeSlug = homeReadlistOf(home?.preference, definitions);
-		const parsed = parseReadlistUrl(req.query);
-		const requested = withRememberedFilter({ ...parsed, readlist: (req.query.scope === "home" && req.query.readlist === undefined && req.query.queue === undefined) || (home?.open && homeSlug === home.preference?.slug) ? homeSlug : parsed.readlist }, remembered);
+		const { source: _source, sender: _sender, ...plainQuery } = req.query;
+		const namedSirenScope = siren && (req.query.scope || req.query.readlist || req.query.queue);
+		const parsed = parseReadlistUrl(namedSirenScope ? plainQuery : req.query);
+		const requested = withRememberedFilter({ ...parsed, readlist: (req.query.scope === "home" && req.query.readlist === undefined && req.query.queue === undefined) || (home?.open && homeSlug === home.preference?.slug) ? homeSlug : parsed.readlist }, req.query.source === "all" ? undefined : remembered);
 		const activeReadlist = requested.readlist === HAND_PICKED_SCOPE ? HAND_PICKED : readlists.find((readlist) => readlist.slug === requested.readlist) ?? DEFAULT_READLIST;
+		if (requested.managedSource && !parsed.managedSource && (siren || deps.sourcesEligible && !await deps.sourcesEligible(userId, activeReadlist.slug))) {
+			delete requested.managedSource;
+			delete requested.sender;
+		}
 		return {
 			definitions,
 			state: { ...requested, readlist: activeReadlist.slug },

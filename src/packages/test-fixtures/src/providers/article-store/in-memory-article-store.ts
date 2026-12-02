@@ -1,3 +1,4 @@
+import { HAND_PICKED_SCOPE } from "@packages/domain/readlist";
 import type { MarkRelatedPassesRequestedOutcome } from "@packages/provider-contracts/related-articles";
 import assert from "node:assert";
 import { createHash } from "node:crypto";
@@ -265,8 +266,8 @@ function toSavedArticle(article: GlobalArticle, userArticle: UserArticle): Saved
 }
 
 export function initInMemoryArticleStore(): {
-	holdBulkArticle(userId: UserId, url: string, now: Date): (() => boolean) | undefined;
-	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; isSelected: (article: SavedArticle) => boolean }): boolean;
+	holdBulkArticle(userId: UserId, url: string, now: Date, scope?: ReadlistSlug): (() => boolean) | undefined;
+	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
 	moveNewsletterLinkToHold: MoveNewsletterLinkToHold;
 	findOriginalUrls: FindOriginalUrls;
 	findUnrestorableArticles: FindUnrestorableArticles;
@@ -991,12 +992,26 @@ export function initInMemoryArticleStore(): {
 		return true;
 	};
 
-	function holdBulkArticle(userId: UserId, url: string, now: Date) {
+	function holdBulkArticle(userId: UserId, url: string, now: Date, scope?: ReadlistSlug) {
 		const article = articles.get(ArticleResourceUniqueId.parse(url).value);
 		if (!article || article.purgedAt) return undefined;
-		const key = userArticleKey(userId, article.url);
+		const personal = scope === HAND_PICKED_SCOPE;
+		const named = personal || scope === DEFAULT_READLIST_SLUG ? undefined : scope;
+		const key = userArticleKey(userId, article.url, named);
 		const original = userArticles.get(key);
-		if (!original || !deleteFrom(undefined, article.routeId, userId)) return undefined;
+		if (!original) return undefined;
+		if (personal) {
+			if (!original.personalPickedAt) return undefined;
+			const decision = now.toISOString();
+			const unpicked = { ...original, personalPickedAt: undefined, personalScope: undefined, personalDecision: decision };
+			userArticles.set(key, unpicked);
+			return () => {
+				if (userArticles.get(key) !== unpicked || unpicked.personalDecision !== decision) return false;
+				userArticles.set(key, { ...unpicked, personalPickedAt: original.personalPickedAt, personalScope: original.personalScope, personalDecision: original.personalDecision });
+				return true;
+			};
+		}
+		assert(deleteFrom(named, article.routeId, userId));
 		const removal = { userId, at: now };
 		removalTimes.set(key, removal);
 		return () => {
@@ -1389,9 +1404,9 @@ export function initInMemoryArticleStore(): {
 		return toSavedArticle(article, ua);
 	};
 
-	function markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; isSelected: (article: SavedArticle) => boolean }): boolean {
+	function markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean {
 		const article = articles.get(ArticleResourceUniqueId.parse(params.url).value);
-		const source = article && userArticles.get(userArticleKey(params.userId, article.url));
+		const source = article && userArticles.get(userArticleKey(params.userId, article.url, params.readlist));
 		if (!article || article.purgedAt || !source || !params.isSelected(toSavedArticle(article, source))) return false;
 		const unread = [...userArticles.values()].filter((row) => row.userId === params.userId && row.url === article.url && row.status === "unread"
 			&& (row.readlist === undefined || readlistDefinitions.has(readlistDefinitionKey(params.userId, row.readlist))));

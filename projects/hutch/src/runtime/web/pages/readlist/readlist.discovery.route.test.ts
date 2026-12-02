@@ -165,8 +165,7 @@ async function applyFilters(agent: TestAgent, doc: Document, tick: string[]): Pr
 }
 
 async function clearAllFilters(agent: TestAgent, doc: Document): Promise<string> {
-	const clearAll = element(doc, '[data-test-discovery-form="popover"] [data-test-action="clear-discovery-filters"]');
-	const response = await agent.post(actionOf(element(doc, `form[id="${clearAll.getAttribute("form")}"]`))).type("form").send("");
+	const response = await agent.post(actionOf(element(doc, '[data-test-form="readlist-filters-clear"]'))).type("form").send("");
 	expect(response.status).toBe(303);
 	return response.headers.location;
 }
@@ -378,7 +377,7 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 
 			const landed = await applyFilters(agent, await page(agent, "/queue?q=focus&saved=month"), ["time:5-10"]);
 
-			expect(landed).toBe("/queue?q=focus&time=5-10");
+			expect(landed).toBe("/queue?q=focus&time=5-10#readlist-applied");
 			expect(await listedOn(agent, landed)).toEqual(["https://example.com/medium"]);
 		});
 	});
@@ -666,19 +665,19 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 			}
 		});
 
-		it("hides the row whenever the open tab holds nothing, whatever the search", async () => {
+		it("keeps Sources reachable on empty eligible tabs", async () => {
 			const harness = useApp(pinnedFixture());
 			const agent = await loginAgent(harness.server, harness.auth);
 			const work = await createReadlist(agent, "Work");
 			const emptyStates = [];
 			for (const path of ["/queue", "/queue?q=focus", `/queue?queue=${work}&q=focus`]) {
 				const doc = await page(agent, path);
-				expect(element(doc, "[data-test-discovery]").classList.contains("readlist-discovery--hidden")).toBe(true);
+				expect(element(doc, "[data-test-discovery]").classList.contains("readlist-discovery--hidden")).toBe(path.includes(work));
 				emptyStates.push(element(doc, "[data-test-empty-title]").textContent);
 			}
 			await seed(harness, { url: "https://example.com/focus", title: "Focus" });
 			const readTab = await page(agent, "/queue?tab=done&q=focus");
-			expect(element(readTab, "[data-test-discovery]").classList.contains("readlist-discovery--hidden")).toBe(true);
+			expect(element(readTab, "[data-test-discovery]").classList.contains("readlist-discovery--visible")).toBe(true);
 			emptyStates.push(element(readTab, "[data-test-empty-title]").textContent);
 
 			expect(emptyStates).toEqual([
@@ -700,16 +699,10 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 			expect(element(doc, ".readlist-empty__text").textContent).toBe(
 				"Nothing in To Read matches your search and filters: 5–10 min. Your filters stay on as you browse until you clear them.",
 			);
-			const action = element(doc, '[data-test-empty-action="clear-discovery"]');
-			const form = element(doc, ".readlist-empty__cta");
-			expect([action.textContent, form.getAttribute("method"), form.getAttribute("action")]).toEqual([
-				"Clear search and filters",
-				"POST",
-				"/queue/filters?utm_source=queue-empty&utm_medium=internal&utm_content=clear-discovery",
-			]);
-			const cleared = await agent.post(actionOf(form)).type("form").send("");
-			expect([cleared.status, cleared.headers.location]).toEqual([303, "/queue?queue=default"]);
-			expect(await listedOn(agent, "/queue")).toEqual(["https://example.com/focus"]);
+			expect(doc.querySelector("[data-test-empty-action=clear-discovery]")).toBeNull();
+			const cleared = await clearAllFilters(agent, doc);
+			expect(params(cleared).get("q")).toBe("no-such-words-anywhere");
+			expect(params(cleared).has("time")).toBe(false);
 		});
 
 		it("reflects the URL in both copies of the drawer", async () => {
@@ -728,12 +721,13 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 					["tab", "done"],
 					["order", "asc"],
 					["q", "focus"],
+					["time", "5-10"],
+					["saved", "month"],
 					["utm_source", "queue-filter-drawer"],
 					["utm_medium", "internal"],
 					["utm_content", "apply"],
 				]);
-				const clearAll = element(doc, `[data-test-discovery-form="${scope}"] [data-test-action="clear-discovery-filters"]`);
-				expect(discoveryParamsOf(actionOf(element(doc, `form[id="${clearAll.getAttribute("form")}"]`)))).toEqual([["q", "focus"]]);
+				expect(doc.querySelector(`[data-test-discovery-form="${scope}"] [data-test-action="clear-discovery-filters"]`)).toBeNull();
 			}
 			const closes = Array.from(doc.querySelectorAll('[data-test-action="close-discovery-filters"]'), (close) =>
 				close.closest("[data-test-discovery-form]")?.getAttribute("data-test-discovery-form"),
@@ -840,7 +834,7 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 			const landed = await clearAllFilters(agent, await page(agent, "/queue?tab=done&order=asc&q=medium"));
 			const bare = await page(agent, "/queue");
 
-			expect(landed).toBe("/queue?tab=done&order=asc&q=medium");
+			expect(landed).toBe("/queue?tab=done&order=asc&q=medium#readlist-filter-button");
 			expect(listedUrls(bare)).toEqual([SHORT.url, MEDIUM.url]);
 			expect(filterButton(bare)).toEqual(["Filters", false]);
 		});
@@ -853,7 +847,7 @@ describe("Readlist discovery (GET /queue with a search or filters)", () => {
 
 			const response = await agent.post("/queue/filters");
 
-			expect([response.status, response.headers.location]).toEqual([303, "/queue?queue=default"]);
+			expect([response.status, response.headers.location]).toEqual([303, "/queue?queue=default#readlist-filter-button"]);
 			expect(await listedOn(agent, "/queue")).toEqual([SHORT.url, MEDIUM.url]);
 		});
 
@@ -1247,172 +1241,45 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 
 const useManagedApp = useTestServer({ bulkArticles: { store: initInMemoryBulkSelections(), dispatch: async () => {}, readEverywhere: true } });
 
-describe("Readlist search scope under Manage articles", () => {
-	const IMPORTED_ATLAS: SeededArticle = { url: "https://maps.example.org/atlas", title: "Atlas of rivers", imported: true };
-	const SAVED_ATLAS: SeededArticle = { url: "https://notes.example.org/atlas", title: "Atlas of cities" };
-
-	function label(doc: Document): string | null | undefined {
-		return doc.querySelector('label[for="readlist-search-input"]')?.textContent;
-	}
-
-	function scopeDescription(doc: Document): string | null | undefined {
-		return doc.querySelector("[data-test-discovery-scope]")?.textContent;
-	}
-
-	function emptyCopy(doc: Document): [string | null | undefined, string | null | undefined] {
-		return [doc.querySelector("[data-test-empty-title]")?.textContent, doc.querySelector(".readlist-empty__text")?.textContent];
-	}
-
-	function sourceLink(doc: Document, name: string): string {
-		const link = Array.from(doc.querySelectorAll(".readlist__source-menu a")).find((anchor) => anchor.textContent === name);
-		const href = link?.getAttribute("href");
-		assert(href, `the ${name} source link must render`);
-		return href;
-	}
-
-	async function followEmptyAction(agent: TestAgent, doc: Document, key: string): Promise<Document> {
-		const form = element(doc, `[data-test-empty-action="${key}"]`).closest("form");
-		assert(form, "the empty-state action must be a form");
-		const fields = new URLSearchParams(hiddenFields(form).map(([name, value]) => [name ?? "", value ?? ""]));
-		if (form.getAttribute("method") === "GET") return page(agent, `${actionOf(form)}?${fields}`);
-		const response = await agent.post(actionOf(form)).type("form").send(fields.toString());
-		expect(response.status).toBe(303);
-		return page(agent, response.headers.location);
-	}
-
-	it("labels the next submission as searching all sources and shows which source the current results come from", async () => {
+describe("Applied source filters", () => {
+	it("keeps an applied source through a search and offers bulk actions only for matches", async () => {
 		const harness = useManagedApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);
-		await seedAll(harness, [IMPORTED_ATLAS, SAVED_ATLAS]);
-
-		const bulk = await page(agent, "/queue?source=bulk");
-		expect([label(bulk), scopeDescription(bulk), element(bulk, "[data-test-discovery-search]").getAttribute("value")]).toEqual([
-			"Submit to search all sources in this tab by title or site",
-			undefined,
-			"",
-		]);
-
-		const filled = await page(agent, "/queue?source=bulk&q=Atlas");
-		const input = element(filled, "[data-test-discovery-search]");
-		expect([label(filled), scopeDescription(filled), input.getAttribute("value"), input.getAttribute("aria-describedby")]).toEqual([
-			"Submit to search all sources in this tab by title or site",
-			"Results shown from Bulk import.",
-			"Atlas",
-			"readlist-search-scope",
-		]);
-		expect(listedUrls(filled)).toEqual([IMPORTED_ATLAS.url]);
-
-		const resubmitted = await page(agent, searchSubmission(filled, "Atlas"));
-		expect([label(resubmitted), scopeDescription(resubmitted), element(resubmitted, "[data-test-discovery-search]").getAttribute("value")]).toEqual([
-			"Search this readlist tab by title or site",
-			undefined,
-			"Atlas",
-		]);
-		expect([...listedUrls(resubmitted)].sort()).toEqual([IMPORTED_ATLAS.url, SAVED_ATLAS.url].sort());
-	});
-
-	it("keeps the search usable on an empty source and clears back to all sources", async () => {
-		const harness = useManagedApp(pinnedFixture());
-		const agent = await loginAgent(harness.server, harness.auth);
-		await seed(harness, SAVED_ATLAS);
-
+		await seed(harness, { url: "https://example.org/atlas", title: "Atlas", imported: true });
 		const searched = await page(agent, "/queue?q=Atlas");
-		const bulkHref = new URL(sourceLink(searched, "Bulk import"), TEST_APP_ORIGIN);
-		expect([bulkHref.searchParams.get("source"), bulkHref.searchParams.get("q")]).toEqual(["bulk", "Atlas"]);
-
-		const empty = await page(agent, `${bulkHref.pathname}${bulkHref.search}`);
-		expect(listedUrls(empty)).toEqual([]);
-		expect(element(empty, "[data-test-discovery]").classList.contains("readlist-discovery--visible")).toBe(true);
-		expect(scopeDescription(empty)).toBe("Results shown from Bulk import.");
-		expect(emptyCopy(empty)).toEqual([
-			"No matching articles",
-			"Nothing from Bulk import in To Read matches your search. Clear search also returns to all sources.",
-		]);
-		expect(element(empty, '[data-test-empty-action="clear-discovery"]').textContent).toBe("Clear search");
-
-		expect(listedUrls(await page(agent, searchSubmission(empty, "Atlas")))).toEqual([SAVED_ATLAS.url]);
-
-		const cleared = await followEmptyAction(agent, empty, "clear-discovery");
-		expect([element(cleared, "[data-test-discovery-search]").getAttribute("value"), label(cleared)]).toEqual([
-			"",
-			"Search this readlist tab by title or site",
-		]);
-		expect(listedUrls(cleared)).toEqual([SAVED_ATLAS.url]);
+		expect(searched.querySelector(".readlist__manage")).toBeNull();
+		const filtered = await page(agent, "/queue?source=bulk");
+		expect(element(filtered, "[data-test-applied-filters]").textContent).toContain("Bulk import");
+		expect(new URL(searchSubmission(filtered, "Atlas"), TEST_APP_ORIGIN).searchParams.get("source")).toBe("bulk");
+		expect(element(filtered, ".readlist__manage summary").textContent?.trim()).toBe("Bulk Action");
+		const empty = await page(agent, searchSubmission(filtered, "missing"));
+		expect(empty.querySelector(".readlist__manage")).toBeNull();
+		expect(element(empty, "[data-test-action=clear-discovery-filters]").textContent).toBe("Clear all");
 	});
+});
 
-	it("names the empty source and tab when nothing is searched, offering all sources", async () => {
+describe("Readlist source eligibility", () => {
+	it("offers Sources at 101 unread holdings even on a read tab with no matches", async () => {
 		const harness = useManagedApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);
-		await seed(harness, SAVED_ATLAS);
-
-		const empty = await page(agent, "/queue?source=bulk");
-		expect(element(empty, "[data-test-discovery]").classList.contains("readlist-discovery--visible")).toBe(true);
-		expect(emptyCopy(empty)).toEqual(["No articles from Bulk import in To Read", "A search looks in all sources in this tab."]);
-		expect(listedUrls(await followEmptyAction(agent, empty, "all-sources"))).toEqual([SAVED_ATLAS.url]);
+		const work = await createReadlist(agent, "Research");
+		const path = `/queue?queue=${work}&tab=done&q=missing`;
+		for (let i = 0; i < 100; i++) await seed(harness, { readlist: work, url: `https://example.org/${i}`, title: String(i) });
+		expect((await page(agent, path)).querySelector('input[name="source"]')).toBeNull();
+		await seed(harness, { readlist: work, url: "https://example.org/101", title: "Last", imported: true });
+		const eligible = await page(agent, path);
+		expect(eligible.querySelector('input[name="source"]')).toBeTruthy();
+		expect(eligible.querySelector(".readlist__manage")).toBeNull();
+		expect(await listedOn(agent, `/queue?queue=${work}&source=bulk`)).toEqual(["https://example.org/101"]);
 	});
 
-	it("shows the source search on a new account instead of the first-save onboarding", async () => {
+	it("remembers a sender and keeps explicit filters in another tab independent", async () => {
 		const harness = useManagedApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);
-
-		const empty = await page(agent, "/queue?source=bulk");
-		expect(element(empty, "[data-test-discovery]").classList.contains("readlist-discovery--visible")).toBe(true);
-		expect(emptyCopy(empty)[0]).toBe("No articles from Bulk import in To Read");
-
-		expect(emptyCopy(await page(agent, "/queue"))[0]).toBe("Nothing saved yet");
-	});
-
-	it("says no sender is selected rather than inventing one", async () => {
-		const harness = useManagedApp(pinnedFixture());
-		const agent = await loginAgent(harness.server, harness.auth);
-		await seed(harness, SAVED_ATLAS);
-
-		expect(emptyCopy(await page(agent, "/queue?source=sender"))).toEqual([
-			"No sender selected",
-			"Choose a newsletter sender to see its articles in To Read.",
-		]);
-		expect(emptyCopy(await page(agent, "/queue?source=sender&sender=news%40example.org"))[0]).toBe(
-			"No articles from news@example.org in To Read",
-		);
-	});
-
-	it("renders the panel as a disclosure card with labelled pickers and a page-scoped selection", async () => {
-		const harness = useManagedApp(pinnedFixture());
-		const agent = await loginAgent(harness.server, harness.auth);
-		await seed(harness, SAVED_ATLAS);
-
-		const closed = await page(agent, "/queue");
-		const panel = element(closed, "details.readlist__manage.disclosure-card");
-		expect([panel.hasAttribute("open"), element(closed, ".readlist__manage > summary.disclosure-card__header").textContent?.trim()]).toEqual([false, "Manage articles"]);
-		expect(element(closed, "#readlist-manage-source-label").textContent).toBe("Source");
-		expect(element(closed, "#readlist-manage-source-value").textContent).toBe("All sources");
-		expect(element(closed, '[data-test-manage-menu="source"] > summary').getAttribute("aria-labelledby")).toBe("readlist-manage-source-label readlist-manage-source-value");
-		expect(closed.querySelector('[data-test-manage-menu="sender"]')).toBeNull();
-		const choices = Array.from(closed.querySelectorAll<HTMLInputElement>(".readlist-manage__selection input.form-choice[type=radio]"));
-		expect(choices.map((choice) => [choice.value, choice.hasAttribute("checked"), choice.closest("label")?.textContent])).toEqual([
-			["page", true, "This page"],
-			["all", false, "All matching articles"],
-		]);
-		expect(element(closed, ".readlist-manage__selection > legend").textContent).toBe("Select articles");
-
-		const sender = await page(agent, "/queue?source=sender");
-		expect([sender.querySelector("details.readlist__manage")?.hasAttribute("open"), element(sender, "#readlist-manage-source-value").textContent]).toEqual([true, "Newsletter sender"]);
-		expect(element(sender, "#readlist-manage-sender-label").textContent).toBe("Newsletter sender");
-		expect(element(sender, "#readlist-manage-sender-value").textContent).toBe("Choose a sender");
-		expect(element(sender, '[data-test-manage-menu="sender"] .menu__panel').textContent?.trim()).toBe("No received newsletters");
-
-		const chosen = await page(agent, "/queue?source=sender&sender=news%40example.org");
-		expect(element(chosen, "#readlist-manage-sender-value").textContent).toBe("news@example.org");
-	});
-
-	it("names the source and remembered filters when a filtered source matches nothing", async () => {
-		const harness = useManagedApp(pinnedFixture());
-		const agent = await loginAgent(harness.server, harness.auth);
-		await seed(harness, SAVED_ATLAS);
-
-		const empty = await page(agent, "/queue?source=bulk&time=under-5");
-		const [title, text] = emptyCopy(empty);
-		expect(title).toBe("No matching articles");
-		expect(text).toMatch(/^Nothing from Bulk import in To Read matches your filters: .+\. Your filters stay on as you browse until you clear them\. Clear filters also returns to all sources\.$/);
+		await agent.post("/queue/filters").type("form").send({ source: "sender/daily@example.com" }).expect(303);
+		expect(element(await page(agent, "/queue?queue=default"), "[data-test-applied-filters]").textContent).toContain("Newsletter from daily@example.com");
+		expect(element(await page(agent, "/queue?time=under-5"), "[data-test-applied-filters]").textContent).not.toContain("daily@example.com");
+		const work = await createReadlist(agent, "Small");
+		expect((await page(agent, `/queue?queue=${work}`)).querySelector("[data-test-applied-filters]")).toBeNull();
 	});
 });

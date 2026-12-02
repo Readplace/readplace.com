@@ -252,9 +252,7 @@ describe("Readlist routes", () => {
 					},
 					{ surface: "readlist-search", targets: ".readlist-listing" },
 					{ surface: "readlist-filters", targets: "closest form, .readlist-listing" },
-					{ surface: "readlist-filters-clear", targets: ".readlist-listing" },
 					{ surface: "readlist-filters", targets: "closest form, .readlist-listing" },
-					{ surface: "readlist-filters-clear", targets: ".readlist-listing" },
 					{ surface: "save-article", targets: "closest form, .readlist-save-skeleton, #add-link-save" },
 				]);
 			}

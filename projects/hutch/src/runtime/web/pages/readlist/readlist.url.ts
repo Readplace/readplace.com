@@ -85,7 +85,7 @@ export function parseReadlistUrl(query: Record<string, unknown>): ReadlistUrlSta
 	return {
 		readlist: parsed.readlist ?? parsed.queue ?? (query.scope === "hand-picked" ? HAND_PICKED_SCOPE : DEFAULT_READLIST_SLUG),
 		tab,
-		...(source.success && !query.scope && !(parsed.readlist ?? parsed.queue) ? { managedSource: source.data, ...(source.data === "sender" && typeof query.sender === "string" && query.sender.length <= 320 ? { sender: query.sender } : {}) } : {}),
+		...(source.success ? { managedSource: source.data, ...(source.data === "sender" && typeof query.sender === "string" && query.sender.length <= 320 ? { sender: query.sender } : {}) } : {}),
 		order: parsed.order,
 		discovery: discoveryOf(parsed),
 		page: parsed.page ?? 1,
@@ -106,8 +106,8 @@ function readlistQueryString(state: Partial<ReadlistUrlState>, extraParams: Link
 	const tab = state.tab ?? "queue";
 	const { defaultOrder } = tabQuery(tab);
 
-	if (state.managedSource && state.readlist === DEFAULT_READLIST_SLUG) params.set("source", state.managedSource);
-	if (state.readlist === DEFAULT_READLIST_SLUG && state.managedSource === "sender" && state.sender) params.set("sender", state.sender);
+	if (state.managedSource) params.set("source", state.managedSource);
+	if (state.managedSource === "sender" && state.sender) params.set("sender", state.sender);
 	if (state.readlist === HAND_PICKED_SCOPE) {
 		params.set("scope", "hand-picked");
 	} else if (state.readlist && state.readlist !== DEFAULT_READLIST_SLUG) {

@@ -1242,7 +1242,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			const { count, lastEvaluatedKey } = await userArticles.query({
 				...index,
 				Select: "COUNT",
-				...(query.personalScope && query.countLimit ? { Limit: Math.max(1, query.countLimit - total) } : {}),
+				...((query.personalScope || query.countLimit === 101) && query.countLimit ? { Limit: Math.max(1, query.countLimit - total) } : {}),
 				ExclusiveStartKey: startKey,
 			});
 			total += count;

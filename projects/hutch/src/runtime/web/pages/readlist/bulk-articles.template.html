@@ -1,7 +1,8 @@
 <main class="bulk-status" {{#if active}}hx-get="{{href}}" hx-trigger="every 5s" hx-select="main.bulk-status" hx-swap="outerHTML"{{/if}}>
   <h1>{{title}}</h1>
   <p>{{action}} {{destination}}</p>
-  <p>{{extent}} · {{source}} · {{tab}}</p>
+  <p>{{list}} · {{extent}} · {{source}} · {{tab}}{{#if filters}} · {{filters}}{{/if}}</p>
+  {{#if overlap}}<p>{{overlap}}</p>{{/if}}
   <p role="status">{{state}}</p>
   <dl>
     {{#each counts}}

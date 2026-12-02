@@ -1,4 +1,11 @@
+{{#if openDrawer}}
+<dialog class="readlist-filters" id="{{popoverId}}" open closedby="closerequest" aria-labelledby="{{popoverId}}-title" data-test-discovery-drawer>
+  {{{formHtml}}}
+</dialog>
+<a class="readlist-filters__scrim" href="{{cancelHref}}" tabindex="-1" aria-label="{{t "popover.close"}}"></a>
+{{else}}
 <div class="readlist-filters popover--scrimmed" id="{{popoverId}}" popover="auto" role="dialog" tabindex="-1" aria-labelledby="{{popoverId}}-title" data-test-discovery-drawer>
   <button class="popover__backdrop-dismiss" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" tabindex="-1" aria-label="{{t "popover.close"}}"></button>
   {{{formHtml}}}
 </div>
+{{/if}}

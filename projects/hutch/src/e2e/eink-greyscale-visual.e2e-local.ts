@@ -454,7 +454,7 @@ test.describe("Readplace holds its ink when the screen has only greys", () => {
 			await page.locator('[data-test-action="open-discovery-filters"]').click();
 			const drawer = page.locator(OPEN_FILTER_DRAWER);
 			await expect(drawer).toBeVisible();
-			await expect(drawer.locator("input:checked")).toHaveCount(2);
+			await expect(drawer.locator("input[type=checkbox]:checked")).toHaveCount(2);
 			await settle(page, OPEN_FILTER_DRAWER);
 
 			const box = await measuredBox(page, OPEN_FILTER_DRAWER);

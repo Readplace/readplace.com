@@ -350,10 +350,15 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		allocateSavedAt: deps.allocateSavedAt,
 		saveArticleFromUrl,
 	});
-	const resolveReadlistContext = initResolveReadlistContext({
+	const sourcesEligible = async (userId: UserId, slug: ReadlistSlug) => slug === DEFAULT_READLIST_SLUG || await storeFor(slug).countArticlesByUser({ userId, status: "unread", countLimit: 101 }) >= 101;
+	const resolveContext = initResolveReadlistContext({
+		sourcesEligible,
 		listReadlistDefinitions: deps.listReadlistDefinitions,
 		findSessionReadlistFilter: deps.findSessionReadlistFilter,
 	});
+
+	const resolveReadlistContext = (req: Request, userId: UserId, home?: Parameters<typeof resolveContext>[2]) =>
+		resolveContext(req, userId, home, wantsSiren(req));
 
 	/** Mutation and redirect handlers read the addressed readlist from the URL alone.
 	 * A shape-valid readlist the reader does not own binds to a partition holding no
@@ -386,8 +391,8 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		await deps.setSessionReadlistFilter({ sessionId, filter });
 	};
 
-	const storeDiscoveryOf = (state: ReadlistUrlState): ArticleDiscoveryQuery | undefined =>
-		state.discovery === undefined ? undefined : resolveArticleDiscovery({ ...state.discovery, now: deps.now() });
+	const storeDiscoveryOf = (state: ReadlistUrlState, now = deps.now()): ArticleDiscoveryQuery | undefined =>
+		state.discovery === undefined ? undefined : resolveArticleDiscovery({ ...state.discovery, now });
 
 	const findNonEmptyReadlists = initFindNonEmptyReadlists({ countReadlistArticles: deps.countReadlistArticles });
 
@@ -762,13 +767,15 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	};
 
 	const openTabHoldsRows = async (params: {
+		store?: ReturnType<typeof storeFor>;
 		userId: UserId;
 		state: ReadlistUrlState;
 		result: FindArticlesResult;
 	}): Promise<boolean> => {
 		if (params.result.articles.length > 0) return true;
 		if (params.state.discovery === undefined) return false;
-		const held = await storeFor(params.state.readlist, params.state.managedSource, params.state.sender).countArticlesByUser({
+		const store = params.store ?? storeFor(params.state.readlist, params.state.managedSource, params.state.sender);
+		const held = await store.countArticlesByUser({
 			userId: params.userId,
 			status: tabQuery(params.state.tab).status,
 			countLimit: 1,
@@ -815,6 +822,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		input: {
 			userId: UserId;
 			context: ReadlistContext;
+			store?: ReturnType<typeof storeFor>;
 			result: FindArticlesResult;
 			saveError?: string;
 			saveErrorCode?: SaveableUrlErrorCode;
@@ -844,6 +852,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 					result: input.result,
 				}),
 				openTabHoldsRows({
+					store: input.store,
 					userId: input.userId,
 					state: input.context.state,
 					result: input.result,
@@ -899,8 +908,9 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		const pageOptions = { onboarding, cspNonce, readlistHoldsArticles, tabHoldsRows, saveUrl: input.saveUrl, deviceClass: classifyDeviceClass(req.get("user-agent")), rail: buildReadlistRail({ context: input.context, offer: upgradeOffer, nonEmptyReadlists, originalUrl: req.originalUrl }), saveTip: buildSaveTip(req, { kind: "article", mode: "advisory" }), purpose: input.context.activePurpose };
 		const libraryHoldsArticles = input.context.state.readlist !== HAND_PICKED_SCOPE || readlistHoldsArticles
 			|| await storeFor(DEFAULT_READLIST_SLUG).countArticlesByUser({ userId: input.userId, countLimit: 1 }) > 0;
-		const senders = input.context.state.managedSource === "sender" ? await deps.listReceivedSenders(input.userId) : [];
-		const page = ReadlistPage(vm, { ...pageOptions, bulkReadEverywhere: deps.bulkArticles.readEverywhere, senders, libraryHoldsArticles, keepOffer, query: req.query });
+		const eligible = await sourcesEligible(input.userId, input.context.state.readlist);
+		const senders = eligible && req.query.chooseSenders === "1" ? await deps.listReceivedSenders(input.userId) : undefined;
+		const page = ReadlistPage(vm, { ...pageOptions, originCreatedAt: input.context.definitions.find(list => list.slug === input.context.state.readlist)?.createdAt.toISOString(), bulkEnabled: eligible, bulkReadEverywhere: deps.bulkArticles.readEverywhere, senders, libraryHoldsArticles, keepOffer, query: req.query });
 		if (keepOffer.shown) {
 			deps.recordAnalyticsEvent(
 				req,
@@ -927,6 +937,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		saveArticleAtReadlistTop,
 		resolveReadlistContext,
 		requestReadlistContext,
+		sourcesEligible,
 		storeFor,
 		rememberReadlistFilter,
 		storeDiscoveryOf,

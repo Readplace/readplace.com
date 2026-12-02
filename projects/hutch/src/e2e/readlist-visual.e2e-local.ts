@@ -421,20 +421,18 @@ async function columnTopsAlign(page: Page): Promise<void> {
 	assert.ok(near({ actual: heading.y, expected: side.y }), `the readlist heading and side column must start together, measured ${heading.y}px and ${side.y}px`);
 }
 
-async function emptyColumnGeometry(page: Page): Promise<void> {
-	await columnTopsAlign(page);
-	const tabs = await measuredBox(page, FILTER_TABS);
-	const listing = await measuredBox(page, LISTING);
-	assert.ok(near({ actual: listing.y - (tabs.y + tabs.height), expected: 32 }), "the listing must sit 32px below the tabs");
-}
-
-async function articlesPageGeometry(page: Page): Promise<void> {
+async function listingColumnGeometry(page: Page): Promise<void> {
 	await columnTopsAlign(page);
 	const tabs = await measuredBox(page, FILTER_TABS);
 	const discovery = await measuredBox(page, DISCOVERY);
 	const listing = await measuredBox(page, LISTING);
 	assert.ok(near({ actual: discovery.y - (tabs.y + tabs.height), expected: 32 }), "the search row must sit 32px below the tabs");
 	assert.ok(near({ actual: listing.y - (discovery.y + discovery.height), expected: 16 }), "the listing must sit 16px below the search row");
+}
+
+async function articlesPageGeometry(page: Page): Promise<void> {
+	await listingColumnGeometry(page);
+	const listing = await measuredBox(page, LISTING);
 	const pagination = await measuredBox(page, "[data-test-pagination]");
 	assert.ok(near({ actual: pagination.y - (listing.y + listing.height), expected: 16 }), "pagination must sit 16px below the listing");
 }
@@ -1036,7 +1034,7 @@ async function emptyPageSettled(page: Page): Promise<void> {
 	await neutralise(page);
 	await expect(page.locator(EMPTY)).toBeVisible();
 	await expect(page.locator(LISTING_COUNT)).toHaveText("0 Saved Articles");
-	await expect(page.locator(DISCOVERY)).toHaveClass(/\breadlist-discovery--hidden\b/);
+	await expect(page.locator(DISCOVERY)).toHaveClass(/\breadlist-discovery--visible\b/);
 	await listingHeaderHidden(page);
 	await emptyArtAtDrawnSize(page);
 	await settledSetupGuide(page);
@@ -1454,7 +1452,7 @@ async function setupGuideNextReadSettled(page: Page): Promise<void> {
 const PAGE_EMPTY: VisualCheckpoint = {
 	name: "readlist-page-empty",
 	settled: emptyPageSettled,
-	geometry: emptyColumnGeometry,
+	geometry: listingColumnGeometry,
 	target: MAIN,
 	capture: "page-from-top",
 	pinnedText: [],
@@ -1975,7 +1973,7 @@ test.describe("Readlist page (empty)", () => {
 
 			await captureCheckpoint(page, withTheme(PAGE_EMPTY, theme));
 			await page.setViewportSize({ width: 1440, height: DESKTOP_TALL.height });
-			await emptyColumnGeometry(page);
+			await listingColumnGeometry(page);
 		});
 	}
 });
@@ -3202,204 +3200,5 @@ test.describe("Readlist offline download on a phone", () => {
 		await page.locator(OFFLINE_DOWNLOAD_START).click();
 
 		await captureCheckpoint(page, OFFLINE_DOWNLOAD_FINISHED_PHONE);
-	});
-});
-
-const MANAGE_PANEL = "details.readlist__manage";
-const MANAGE_SUMMARY = `${MANAGE_PANEL} > summary`;
-const MANAGE_BODY = `${MANAGE_PANEL} > .readlist-manage`;
-const MANAGE_TITLE = `${MANAGE_SUMMARY} .disclosure-card__title`;
-const MANAGE_MENU_TOGGLE = (menu: string) => `[data-test-manage-menu="${menu}"] > summary`;
-const MANAGE_MENU_ITEMS = (menu: string) => `[data-test-manage-menu="${menu}"] .menu__item`;
-const LONG_SENDER = `newsletter.${UNBROKEN_WORD}@mail.${UNBROKEN_WORD}.example.org`;
-
-async function openManagePanel(page: Page): Promise<void> {
-	await page.locator(MANAGE_SUMMARY).click();
-	await expect(page.locator(`${MANAGE_PANEL}[open]`)).toHaveCount(1);
-	await page.mouse.move(0, 0);
-}
-
-async function managePanelSettled(page: Page): Promise<void> {
-	await waitForBrandFonts(page, ["Inter"]);
-	await neutralise(page);
-	await expect(page.locator(ARTICLE)).toHaveCount(2);
-	await expect(page.locator(`${MANAGE_PANEL}[open] ${MANAGE_MENU_TOGGLE("preview")}`)).toBeVisible();
-}
-
-async function managePanelGeometry(page: Page): Promise<void> {
-	assert.equal(await page.evaluate(pageOverflowsSideways), false, "the open Manage articles panel must never scroll the page sideways");
-	const title = await measuredBox(page, MANAGE_TITLE);
-	const body = await measuredBox(page, MANAGE_BODY);
-	const summary = await measuredBox(page, MANAGE_SUMMARY);
-	assert.equal(Math.round(title.x - summary.x), 20, "the header title sits 20px inside the card");
-	const inset = Math.round(body.x + 20);
-	for (const selector of [".readlist-manage__field .form-field__label", MANAGE_MENU_TOGGLE("source"), ".readlist-manage__selection > legend", ".readlist-manage__choice", MANAGE_MENU_TOGGLE("preview")]) {
-		const box = await measuredBox(page, `${MANAGE_BODY} ${selector} >> nth=0`);
-		assert.equal(Math.round(box.x), inset, `${selector} must align to the body's 20px inset`);
-	}
-	const lastChoice = await measuredBox(page, `${MANAGE_BODY} .readlist-manage__choice >> nth=-1`);
-	const preview = await measuredBox(page, MANAGE_MENU_TOGGLE("preview"));
-	assert.ok(preview.y >= lastChoice.y + lastChoice.height, "Preview an action sits on its own row below the choices");
-}
-
-const MANAGE_PANEL_OPEN: VisualCheckpoint = {
-	name: "readlist-manage-articles-open",
-	settled: managePanelSettled,
-	geometry: managePanelGeometry,
-	target: MAIN,
-	capture: "element",
-	pinnedText: [
-		{ selector: `${FIRST_CARD} ${CARD_TIME}`, text: "3 days ago" },
-		{ selector: `.readlist-list > .readlist-article:nth-of-type(2) ${CARD_TIME}`, text: "2 days ago" },
-	],
-};
-
-for (const [device, viewport] of [["desktop", DESKTOP_TALL], ["phone", PHONE_TALL]] as const) {
-	test.describe(`Readlist Manage articles panel (${device})`, () => {
-		test.use({ timezoneId: "UTC", viewport });
-
-		for (const theme of THEMES) {
-			test(`aligns the expanded controls under the header (${theme})`, async ({ page }, testInfo) => {
-				await page.emulateMedia({ colorScheme: theme });
-				const email = `readlist-manage-${device}-${theme}-${testInfo.workerIndex}-${Date.now()}@example.com`;
-				const userId = await createVerifiedUser(page, email);
-				await seedTwoArticles(page, userId, email);
-				await loginAs(page, email);
-				await gotoReadlistQueue(page, "");
-				await openManagePanel(page);
-
-				await captureCheckpoint(page, { ...MANAGE_PANEL_OPEN, name: `${MANAGE_PANEL_OPEN.name}-${device}-${theme}` });
-			});
-		}
-	});
-}
-
-const SENDER_FIELD = `${MANAGE_BODY} .readlist-manage__field--sender`;
-const SOURCE_FIELD = `${MANAGE_BODY} .readlist-manage__field >> nth=0`;
-const SENDERS = ["weekly@newsletter.example.org", "digest@longform.example.com"];
-
-async function senderPanelSettled(page: Page): Promise<void> {
-	await waitForBrandFonts(page, ["Inter"]);
-	await neutralise(page);
-	await expect(page.locator(`${MANAGE_PANEL}[open] ${MANAGE_MENU_TOGGLE("sender")}`)).toBeVisible();
-}
-
-function senderFieldPlacement(placement: "beside" | "below"): (page: Page) => Promise<void> {
-	return async (page) => {
-		assert.equal(await page.evaluate(pageOverflowsSideways), false, "the Newsletter sender field must never scroll the page sideways");
-		const source = await measuredBox(page, SOURCE_FIELD);
-		const sender = await measuredBox(page, SENDER_FIELD);
-		const body = await measuredBox(page, MANAGE_BODY);
-		if (placement === "beside") {
-			assert.equal(Math.round(sender.y), Math.round(source.y), "the sender field sits on the Source row when both fit");
-			assert.ok(sender.x >= source.x + source.width, "the sender field sits right of Source");
-		} else {
-			assert.ok(sender.y >= source.y + source.height, "the sender field wraps below Source when space is tight");
-			assert.equal(Math.round(sender.x), Math.round(body.x + 20), "the wrapped sender field keeps the body's 20px inset");
-		}
-	};
-}
-
-async function senderMenuInsideViewport(page: Page): Promise<void> {
-	assert.equal(await page.evaluate(pageOverflowsSideways), false, "an open sender menu must never scroll the page sideways");
-	const viewport = page.viewportSize();
-	assert(viewport, "the sender menu check needs a fixed viewport");
-	for (const item of await page.locator(MANAGE_MENU_ITEMS("sender")).all()) {
-		const box = await item.boundingBox();
-		assert(box, "every sender option must be laid out");
-		assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, "a sender option runs past the viewport");
-	}
-}
-
-for (const [device, viewport, placement] of [["desktop", DESKTOP_TALL, "beside"], ["phone", PHONE_TALL, "below"]] as const) {
-	test.describe(`Readlist Manage articles Newsletter sender (${device})`, () => {
-		test.use({ timezoneId: "UTC", viewport });
-
-		for (const theme of THEMES) {
-			test(`places the sender picker ${placement} Source and opens its menu (${theme})`, async ({ page }, testInfo) => {
-				await page.emulateMedia({ colorScheme: theme });
-				const email = `readlist-manage-sender-${device}-${theme}-${testInfo.workerIndex}-${Date.now()}@example.com`;
-				const userId = await createVerifiedUser(page, email);
-				const seeded = await page.request.post(`${BASE_URL}/e2e/seed-received-senders`, { data: { userId, senders: SENDERS } });
-				assert.equal(seeded.status(), 201, "the seed endpoint must store the received senders");
-				await loginAs(page, email);
-				await gotoReadlistQueue(page, "?source=sender");
-				await expect(page.locator(`${MANAGE_PANEL}[open]`)).toHaveCount(1);
-				await expect(page.locator("#readlist-manage-sender-value")).toHaveText("Choose a sender");
-				await page.mouse.move(0, 0);
-
-				const checkpoint: VisualCheckpoint = {
-					name: `readlist-manage-articles-sender-${device}-${theme}`,
-					settled: senderPanelSettled,
-					geometry: senderFieldPlacement(placement),
-					target: MAIN,
-					capture: "element",
-					pinnedText: [],
-				};
-				await captureCheckpoint(page, checkpoint);
-
-				await page.locator(MANAGE_MENU_TOGGLE("sender")).click();
-				await expect(page.locator(MANAGE_MENU_ITEMS("sender"))).toHaveCount(SENDERS.length);
-				await page.mouse.move(0, 0);
-				await captureCheckpoint(page, {
-					...checkpoint,
-					name: `readlist-manage-articles-sender-menu-${device}-${theme}`,
-					geometry: senderMenuInsideViewport,
-				});
-			});
-		}
-	});
-}
-
-async function menuStaysReadable(page: Page, menu: string): Promise<void> {
-	const toggle = page.locator(MANAGE_MENU_TOGGLE(menu));
-	await toggle.focus();
-	await toggle.press("Enter");
-	const items = page.locator(MANAGE_MENU_ITEMS(menu));
-	await expect(items.first()).toBeVisible();
-	const viewport = page.viewportSize();
-	assert(viewport, "the reflow check needs a fixed viewport");
-	for (const item of await items.all()) {
-		const box = await item.boundingBox();
-		assert(box, `every ${menu} option must be laid out`);
-		assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, `a ${menu} option runs past the ${viewport.width}px viewport`);
-		const clipped = await item.evaluate((element) => element.scrollWidth > element.clientWidth);
-		assert.equal(clipped, false, `a ${menu} option's label must wrap inside its menu`);
-	}
-	await page.keyboard.press("Tab");
-	const focused = page.locator(`${MANAGE_MENU_ITEMS(menu)}:focus-visible`);
-	await expect(focused).toHaveCount(1);
-	const outline = await focused.evaluate((element) => getComputedStyle(element).outlineStyle);
-	assert.equal(outline, "solid", `the focused ${menu} option must draw its focus ring`);
-	await expect(focused).toBeInViewport();
-	assert.equal(await page.evaluate(pageOverflowsSideways), false, `an open ${menu} menu must never scroll the page sideways`);
-	await page.locator(`[data-test-manage-menu="${menu}"]`).evaluate((details) => details.removeAttribute("open"));
-}
-
-test.describe("Readlist Manage articles menus at the WCAG reflow width", () => {
-	test.use({ timezoneId: "UTC", viewport: WCAG_REFLOW_MINIMUM });
-
-	test("keeps long sender addresses and readlist names readable with focus visible", async ({ page }, testInfo) => {
-		const email = `readlist-manage-reflow-${testInfo.workerIndex}-${Date.now()}@example.com`;
-		const userId = await createVerifiedUser(page, email);
-		await seedTwoArticles(page, userId, email);
-		const seeded = await page.request.post(`${BASE_URL}/e2e/seed-received-senders`, {
-			data: { userId, senders: [LONG_SENDER, "short@example.org"] },
-		});
-		assert.equal(seeded.status(), 201, "the seed endpoint must store the received senders");
-		await loginAs(page, email);
-		const created = await page.request.post(`${BASE_URL}/queue/queues`, { form: { label: LONGEST_READLIST_NAME } });
-		assert.equal(created.ok(), true, "the long-named readlist must be created");
-
-		await gotoReadlistQueue(page, "");
-		await openManagePanel(page);
-		await menuStaysReadable(page, "source");
-		await menuStaysReadable(page, "preview");
-
-		await gotoReadlistQueue(page, `?source=sender&sender=${encodeURIComponent(LONG_SENDER)}`);
-		await expect(page.locator(`${MANAGE_PANEL}[open]`)).toHaveCount(1);
-		await menuStaysReadable(page, "sender");
-		const value = await measuredBox(page, "#readlist-manage-sender-value");
-		assert.ok(value.x + value.width <= WCAG_REFLOW_MINIMUM.width, "the chosen long sender wraps inside its picker");
 	});
 });

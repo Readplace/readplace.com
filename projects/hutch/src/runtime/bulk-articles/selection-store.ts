@@ -10,9 +10,9 @@ function uniqueTargets(targets: readonly SelectionTarget[]) {
 	return [...new Map(targets.map(target => [target.key, target])).values()];
 }
 
-function afterAppend(selection: BulkSelection, added: number, cursor: string | undefined, now: Date): BulkSelection {
+function afterAppend(selection: BulkSelection, added: number, picked: number, cursor: string | undefined, now: Date): BulkSelection {
 	const { cursor: _previous, ...header } = selection;
-	return { ...header, expiresAt: previewExpiry(selection, now), ...(cursor === undefined ? {} : { cursor }), state: cursor === undefined ? "preview" : "preparing", generation: selection.generation + 1, selected: selection.selected + added };
+	return { ...header, expiresAt: previewExpiry(selection, now), ...(cursor === undefined ? {} : { cursor }), state: cursor === undefined ? "preview" : "preparing", generation: selection.generation + 1, picked: (selection.picked ?? 0) + picked, selected: selection.selected + added };
 }
 
 function canAdvance(current: BulkSelection | undefined, expected: BulkSelection, state: BulkSelection["state"], now: Date) {
@@ -69,13 +69,15 @@ export function initInMemoryBulkSelections(): LocalBulkSelections {
 			const id = key(selection.userId, selection.id);
 			if (!canAdvance(jobs.get(id), selection, "preparing", now)) return false;
 			let added = 0;
+			let picked = 0;
 			for (const target of uniqueTargets(batch)) {
 				const address = key(selection.userId, targetKey(selection, target.key).url);
 				if (targets.has(address)) continue;
 				targets.set(address, target);
 				added++;
+				picked += Number(Boolean(target.picked));
 			}
-			jobs.set(id, afterAppend(selection, added, cursor, now));
+			jobs.set(id, afterAppend(selection, added, picked, cursor, now));
 			return true;
 		},
 		async restore(selection, now) {
@@ -121,7 +123,7 @@ export function initDynamoBulkSelections(client: DynamoDBDocumentClient, tableNa
 			const candidates = uniqueTargets(batch);
 			const existing = await Promise.all(candidates.map(target => rows.get(targetKey(selection, target.key), { consistentRead: true })));
 			const fresh = candidates.filter((_, index) => !existing[index]);
-			const next = afterAppend(selection, fresh.length, cursor, now);
+			const next = afterAppend(selection, fresh.length, fresh.filter(target => target.picked).length, cursor, now);
 			const result = await transactIfConditions(() => client.send(new TransactWriteCommand({ TransactItems: [
 				{ Put: { TableName: tableName, Item: header(next), ...compare(selection, "preparing", now) } },
 				...fresh.map(target => ({ Put: {

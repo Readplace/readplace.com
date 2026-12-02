@@ -516,7 +516,7 @@ export function initDynamoDbAuth(deps: {
 	};
 
 	const setSessionReadlistFilter: SetSessionReadlistFilter = async ({ sessionId, filter }) => {
-		const empty = filter.time.length === 0 && filter.saved.length === 0;
+		const empty = filter.time.length === 0 && filter.saved.length === 0 && !filter.managedSource;
 		await writeIfCondition(() =>
 			sessions.update({
 				Key: { sessionId },

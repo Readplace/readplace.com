@@ -99,7 +99,15 @@ function announce(document: Document, message: string): void {
 export function initReadlist(deps: ReadlistDeps): void {
 	initReadlistFilter({ document: deps.document });
 	initReadlistMore({ document: deps.document });
-	deps.document.addEventListener("htmx:afterSettle", () => syncMirroredText(deps.document));
+	deps.document.addEventListener("htmx:afterSettle", (event) => {
+		syncMirroredText(deps.document);
+		const request = Reflect.get(Object(Reflect.get(event, "detail")), "requestConfig");
+		const form = Reflect.get(Object(request), "elt");
+		if (isElement(form) && form.matches("form.readlist-filters__form")) {
+			const focus = deps.document.getElementById("readlist-applied") ?? deps.document.getElementById("readlist-filter-button");
+			focus?.focus({ preventScroll: true });
+		}
+	});
 
 	const openers = new Map<string, HTMLElement>();
 
@@ -125,7 +133,10 @@ export function initReadlist(deps: ReadlistDeps): void {
 	});
 
 	deps.document.addEventListener("keydown", (event) => {
-		if (event.key === "Escape") closeOpenMenus(deps.document, null);
+		if (event.key !== "Escape") return;
+		closeOpenMenus(deps.document, null);
+		const close = deps.document.querySelector<HTMLAnchorElement>("#readlist-sender-choices a");
+		close?.click();
 	});
 
 	deps.document.addEventListener(
@@ -133,6 +144,7 @@ export function initReadlist(deps: ReadlistDeps): void {
 		(event) => {
 			const dialog = event.target;
 			if (event.newState !== "closed" || !isElement(dialog)) return;
+			if (dialog.matches("#readlist-filters, .readlist-discovery__fallback")) dialog.querySelector("form")?.reset();
 			const focused = deps.document.activeElement;
 			if (focused !== deps.document.body && !dialog.contains(focused)) return;
 			const hostField = hostDialogFieldOf(dialog);
