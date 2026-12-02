@@ -350,4 +350,4 @@ Unique verified recoveries: 0 of 4.
 
 Unique verified recoveries: 0 of 2.
 
-On #1582, rows 1 and 2 are product homepages, not articles. Row 3 is an article whose origin answers Cloudflare 520 on every page, from production and from outside it. Its revisit condition is a recrawl once the origin answers. No actionable category remained, which met this run's stop rule.
+On #1582, rows 1 and 2 are product homepages, not articles. Row 3 is an article whose origin answers Cloudflare 520 on every page, from production and from outside it. The owner chose to ignore all three by key, and the next real scan ([#1584](https://github.com/Readplace/readplace.com/issues/1584)) no longer reported them. No actionable category remained, which met this run's stop rule.
