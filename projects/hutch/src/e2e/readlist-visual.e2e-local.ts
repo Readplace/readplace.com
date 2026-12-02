@@ -3202,3 +3202,82 @@ test.describe("Readlist offline download on a phone", () => {
 		await captureCheckpoint(page, OFFLINE_DOWNLOAD_FINISHED_PHONE);
 	});
 });
+
+const LONG_SENDER = `newsletter.${UNBROKEN_WORD}@mail.${UNBROKEN_WORD}.example.org`;
+const APPLIED_FILTERS = "#readlist-applied";
+const FILTER_DRAWER_TRIGGER = '[data-test-action="open-discovery-filters"]';
+const OPEN_FILTER_DRAWER = "[data-test-discovery-drawer]:popover-open";
+const BULK_ACTION_TOGGLE = ".readlist__manage > summary";
+const BULK_PREVIEW_MENU = ".readlist__manage .readlist__source-menu";
+
+async function optionsStayReadable(page: Page, { name, options }: { name: string; options: string }): Promise<void> {
+	const viewport = page.viewportSize();
+	assert(viewport, "the reflow check needs a fixed viewport");
+	await expect(page.locator(options).first()).toBeVisible();
+	for (const option of await page.locator(options).all()) {
+		const box = await option.boundingBox();
+		assert(box, `every ${name} option must be laid out`);
+		assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, `a ${name} option runs past the ${viewport.width}px viewport`);
+		const clipped = await option.evaluate((element) => element.scrollWidth > element.clientWidth);
+		assert.equal(clipped, false, `a ${name} option's label must wrap inside its menu`);
+	}
+	assert.equal(await page.evaluate(pageOverflowsSideways), false, `an open ${name} menu must never scroll the page sideways`);
+}
+
+async function focusRingVisible(page: Page, { name, ring }: { name: string; ring: string }): Promise<void> {
+	const focused = page.locator(ring);
+	await expect(focused).toHaveCount(1);
+	const outline = await focused.evaluate((element) => getComputedStyle(element).outlineStyle);
+	assert.equal(outline, "solid", `the focused ${name} option must draw its focus ring`);
+	await expect(focused).toBeInViewport();
+}
+
+async function tabUntilFocused(page: Page, target: string): Promise<void> {
+	await expect
+		.poll(async () => {
+			await page.keyboard.press("Tab");
+			return page.locator(`${target}:focus-visible`).count();
+		})
+		.toBe(1);
+}
+
+test.describe("Readlist Filters and Bulk Action menus at the WCAG reflow width", () => {
+	test.use({ timezoneId: "UTC", viewport: WCAG_REFLOW_MINIMUM });
+
+	test("keeps long sender addresses and readlist names readable with focus visible", async ({ page }, testInfo) => {
+		const email = `readlist-filters-reflow-${testInfo.workerIndex}-${Date.now()}@example.com`;
+		const userId = await createVerifiedUser(page, email);
+		await seedTwoArticles(page, userId, email);
+		await loginAs(page, email);
+		await createReadlist(page, LONGEST_READLIST_NAME);
+
+		await gotoReadlistQueue(page, `?source=sender&sender=${encodeURIComponent(LONG_SENDER)}`);
+		await expect(page.locator(APPLIED_FILTERS)).toContainText(LONG_SENDER);
+		const applied = await measuredBox(page, `${APPLIED_FILTERS} span`);
+		assert.ok(applied.x >= 0 && applied.x + applied.width <= WCAG_REFLOW_MINIMUM.width, "the chosen long sender wraps inside the applied filters");
+		await page.locator(FILTER_DRAWER_TRIGGER).click();
+		await expect(page.locator(OPEN_FILTER_DRAWER)).toBeVisible();
+		await optionsStayReadable(page, { name: "source", options: `${OPEN_FILTER_DRAWER} .readlist-filters__option .chip` });
+		const senderInput = `${OPEN_FILTER_DRAWER} input[name="source"][value="sender/${LONG_SENDER}"]`;
+		await expect(page.locator(senderInput)).toBeChecked();
+		const chosen = await measuredBox(page, `${senderInput} + .chip`);
+		assert.ok(chosen.x >= 0 && chosen.x + chosen.width <= WCAG_REFLOW_MINIMUM.width, "the chosen long sender wraps inside its picker");
+		await tabUntilFocused(page, senderInput);
+		await focusRingVisible(page, { name: "sender", ring: `${senderInput}:focus-visible + .chip` });
+		await page.keyboard.press("Escape");
+		await expect(page.locator(OPEN_FILTER_DRAWER)).toHaveCount(0);
+
+		await gotoReadlistQueue(page, "?saved=month");
+		await page.locator(BULK_ACTION_TOGGLE).focus();
+		await page.locator(BULK_ACTION_TOGGLE).press("Enter");
+		const previewToggle = page.locator(`${BULK_PREVIEW_MENU} > summary`);
+		await previewToggle.focus();
+		await previewToggle.press("Enter");
+		const previewItems = `${BULK_PREVIEW_MENU} .menu__item`;
+		await expect(page.locator(previewItems).filter({ hasText: LONGEST_READLIST_NAME })).toHaveCount(1);
+		await optionsStayReadable(page, { name: "Bulk Action", options: previewItems });
+		await page.keyboard.press("Tab");
+		await focusRingVisible(page, { name: "Bulk Action", ring: `${previewItems}:focus-visible` });
+		assert.equal(await page.evaluate(pageOverflowsSideways), false, "a focused Bulk Action option must never scroll the page sideways");
+	});
+});

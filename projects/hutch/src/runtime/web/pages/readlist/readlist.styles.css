@@ -1674,8 +1674,16 @@
 }
 
 .readlist__source-menu .menu__panel {
+  max-width: min(20rem, calc(100vw - 80px));
   max-height: 50vh;
   overflow-y: auto;
+}
+
+.readlist__source-menu .menu__item {
+  padding-block: 10px;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .readlist__source-menu:not(.menu--floating) .menu__panel {
