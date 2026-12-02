@@ -315,6 +315,7 @@ export function initSubmitLinkCommandHandler(deps: {
 						input: {
 							reason: classified ? error.crawlFailureReason : { kind: "exhausted-retries", receiveCount },
 							receiveCount,
+							saveAttemptId: link.saveAttemptId,
 						},
 					});
 				}

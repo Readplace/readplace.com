@@ -1,3 +1,4 @@
+import type { InMemorySettleOperatorRecrawl } from "@packages/provider-contracts/article-crawl";
 import { ANONYMOUS_VIEWER, GENERATED_CONTENT_OUTSIDE_A_REQUEST, SaveAttemptIdSchema, calculateReadTime } from "@packages/domain/article";
 import { UserIdSchema } from "@packages/domain/user";
 import {
@@ -11,6 +12,7 @@ import {
 	initCrawlThenParse,
 	createFakePublishLinkSaved,
 	createFakePublishSaveAnonymousLink,
+	createFakeOperatorRecrawlWorker,
 	createFakePublishRecrawlLinkInitiated,
 	TEST_APP_ORIGIN,
 } from "./fixture";
@@ -443,5 +445,33 @@ describe("createFakePublishRecrawlLinkInitiated", () => {
 		await publish({ url: "https://example.com/x", saveAttemptId: SaveAttemptIdSchema.parse("attempt-1"), requester: { kind: "operator" } });
 
 		expect(calls).toEqual(["https://example.com/x"]);
+	});
+});
+
+describe("createFakeOperatorRecrawlWorker", () => {
+	const attemptId = SaveAttemptIdSchema.parse("attempt-1");
+
+	it("settles the operator's attempt as replaced when the fake worker parsed the page", async () => {
+		const settled: Parameters<InMemorySettleOperatorRecrawl>[0][] = [];
+		const publish = createFakeOperatorRecrawlWorker({
+			applyParseResult: async () => ({ ok: true, coverage: [], article: { title: "T", siteName: "S", excerpt: "E", wordCount: 1, content: "<p>x</p>" } }),
+			settleOperatorRecrawl: (params) => { settled.push(params); },
+		});
+
+		await publish({ url: "https://example.com/x", saveAttemptId: attemptId, requester: { kind: "operator" } });
+
+		expect(settled).toEqual([{ url: "https://example.com/x", attemptId, outcome: { kind: "replaced" } }]);
+	});
+
+	it("settles the operator's attempt as failed with the parse reason when the fake worker could not parse the page", async () => {
+		const settled: Parameters<InMemorySettleOperatorRecrawl>[0][] = [];
+		const publish = createFakeOperatorRecrawlWorker({
+			applyParseResult: async () => ({ ok: false, reason: "no article" }),
+			settleOperatorRecrawl: (params) => { settled.push(params); },
+		});
+
+		await publish({ url: "https://example.com/x", saveAttemptId: attemptId, requester: { kind: "operator" } });
+
+		expect(settled).toEqual([{ url: "https://example.com/x", attemptId, outcome: { kind: "failed", reason: { kind: "parse-error", detail: "no article" } } }]);
 	});
 });

@@ -63,6 +63,7 @@ export interface AdminRecrawlPageInput {
 	extensionInstallUrl?: string;
 	appOrigin: string;
 	recrawlFormAction?: string;
+	attemptHtml: string;
 	cspNonce: CspNonce;
 	crawlVersions?: ArticleVersion[];
 	now: Date;
@@ -117,7 +118,7 @@ export function AdminRecrawlPage(input: AdminRecrawlPageInput): PageBody {
 
 	const tierBadge = renderTierBadge(input.contentSourceTier);
 	const recrawlForm = renderRecrawlForm(input.recrawlFormAction);
-	const content = `<main class="admin-recrawl" data-test-admin-recrawl>${tierBadge}${recrawlForm}<div class="admin-recrawl__body" data-article-body>${innerContent}</div><div class="admin-recrawl__rail">${railHtml}</div></main>`;
+	const content = `<main class="admin-recrawl" data-test-admin-recrawl>${tierBadge}${input.attemptHtml}${recrawlForm}<div class="admin-recrawl__body" data-article-body>${innerContent}</div><div class="admin-recrawl__rail">${railHtml}</div></main>`;
 	const triggerScript =
 		input.recrawlFormAction === undefined ? "" : autoSubmitScript(input.cspNonce);
 

@@ -93,8 +93,9 @@ function setup(params: { seed: Article; loadable: readonly VerifiedTierSource[];
 		if (canonicalWrites === 1) params.onCanonicalWrite?.(store);
 		return { contentLocation: locationOf(source.metadata.id), candidateId: source.metadata.id, tier: source.tier };
 	};
-	const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async (effect) => { effects.push(effect); }, logCrawlSettled: () => {} });
+	const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async (effect) => { effects.push(effect); }, logCrawlSettled: () => {}, now: () => NOW });
 	const work = initSelectContentWork({
+		readServedBody: async () => undefined,
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
 		...initListAvailableTierSources({ readTierSource }), selectMostCompleteContent: newestReadsBest,
 		runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => NOW }), logger: noopLogger, now: () => NOW }),

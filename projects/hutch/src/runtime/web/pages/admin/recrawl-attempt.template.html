@@ -1,0 +1,3 @@
+<div id="admin-recrawl-attempt" class="admin-recrawl__attempt" data-test-recrawl-attempt data-recrawl-attempt-id="{{attemptId}}" data-recrawl-attempt-status="{{status}}"{{#if reason}} data-recrawl-attempt-reason="{{reason}}"{{/if}}{{#if pollUrl}} data-background-request hx-get="{{pollUrl}}" hx-trigger="every 3s [document.visibilityState === 'visible']" hx-swap="outerHTML"{{/if}}>
+  {{{alertHtml}}}
+</div>

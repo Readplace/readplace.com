@@ -63,6 +63,30 @@ Do not remove either rule to "let the judge decide", and do not extend either ru
 
 **YouTube video card:** when selection ends with nothing readable and the save's original URL parses as a YouTube video, selection fetches the video's oEmbed and commits a card (title, poster, channel) under `selectionRule: "video-card-fallback"` instead of marking the crawl failed. In the 45 days to 2026-11-02, 77 of 163 prod selections for a YouTube URL ended `no-readable` on a `none` verdict, mostly on an empty shell or the "Sign in to confirm you're not a bot" wall. The card applies only where the save would otherwise fail for having nothing readable: not while the live crawl is deferred to the render tier, not while an older stored capture is withheld from selection, and never over a readable candidate or a retained canonical. When oEmbed refuses or times out, the save fails as before. Do not remove this rule to "let the judge decide" either. A watch page whose `ytInitialData` parses is built by the YouTube site rule (grep the article-parser package for `ytInitialData`), so the card covers only pages without it.
 
+### A failed crawl never hides an article readers can read
+
+On 2026-11-30 an operator recrawl turned a readable 1,236-word article into "not found". The admin route moved the row from `ready` to `pending` before it dispatched, the fetch answered 404, and the failure write, which spared only a `ready` row, marked the crawl failed and the summary skipped. The stored body and its summary were intact throughout.
+
+| Rule | Where to find it |
+|---|---|
+| An operator recrawl leaves a `ready` row `ready`. It records its own attempt on the row (an id, a pending or settled outcome, a failure reason), and only a row that is not `ready` goes back to `pending`. The full crawl request and the metering-ledger reset happen either way | The crawl-state store's start write: grep the article store for `operatorRecrawlRequestedAt = :requestedAt` |
+| A transition that takes an article away from readers declares it, and the aggregate orchestrator drops it over a `ready` row: no crawl or summary write, no effect | Grep the domain package for `unless-published` |
+| The same write is conditional in DynamoDB on the row still being not `ready` under the canonical its decision read. A write that loses to a commit is decided again from the row as it is now | Grep the article store for `publishedCrawlStatus` |
+| Selection may withdraw a `ready` row only after it read the served body and found none readable: capture removal, a withheld wrapper body, a body with no words and no media | Grep the save-link select-content module for `verified-unpublished` |
+| Beside a readable committed body, a fresh live candidate that answered HTTP 400 or more does not compete. An archive or a capture still does | `selectionRule: "live-error-retained"` when nothing else was fresh |
+| A committed body that is served but whose candidate cannot be loaded is kept without a comparison. It is never treated as a first save | `selectionRule: "uncomparable-canonical-retained"` |
+
+The admin page and the Tier 1+ canary read the attempt they started, by its id, so a recrawl whose fetch failed reports that failure while the article stays readable. A newer request replaces the stored attempt, and a poll for the older id answers `superseded`. The first terminal outcome of an attempt stands. A deferred handoff settles nothing; the worker it hands to does.
+
+Purge, capture removal and the canonical-identity rules still withhold content. Each makes the body unserved first, so none of them is refused here.
+
+**Guards:**
+- The domain package's invariant test, named for this rule, runs every withdrawing transition against a published article, races a failure against a commit, and settles attempts.
+- Two save-link tests named for it drive the recrawl handler, its dead-letter handler and recrawl selection over the real orchestrator.
+- An admin route test named for it drives the real `POST /admin/recrawl` and compares the reader's HTML and Markdown before, during and after a 404.
+
+Do not restore an unconditional pending write on the admin route, add a crawl-failure transition that does not declare its withdrawal, or read an attempt's outcome from the row's crawl status.
+
 ### Gmail sender discovery is a deliberate Lambda self-loop
 
 The Gmail discovery worker pages through a mailbox by re-entering its own queue: each page publishes a progress event that routes back to the same queue, and the progress branch dispatches the next page command to that queue directly (the discovery Lambda's composition root — grep the main app's runtime for `GMAIL_DISCOVERY_QUEUE_URL`). Lambda's recursive-loop detection follows that chain and cut it after roughly 16 invocations in production on 2026-09-12, which meant a mailbox of more than about eight pages could never finish loading. The Lambda is therefore provisioned with recursive-loop detection set to **Allow** (the shared Lambda component's opt-in input that creates the `FunctionRecursionConfig` resource — grep the infra-components package for it). Do not remove it, and do not "fix" a stalled discovery by restructuring the continuation into a longer chain of hops: termination is guaranteed by the page token running out, the generation fence on every page claim, and the DLQ consumer that marks an exhausted run failed.

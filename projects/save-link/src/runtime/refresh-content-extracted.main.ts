@@ -41,7 +41,7 @@ const deepseekClient = initDeepseekClient({
 
 const events = initEventsDepBundle({ eventBridgeClient, eventBusName, sqsClient, generateSummaryQueueUrl });
 const { logCrawlSettled } = initLogCrawlSettled({ logger: Logger.fromJSON<CrawlSettledEvent>(), now: () => new Date() });
-const articleAggregate = initArticleAggregateDepBundle({ dynamoClient, articlesTable, events, logCrawlSettled });
+const articleAggregate = initArticleAggregateDepBundle({ dynamoClient, articlesTable, events, logCrawlSettled, now: () => new Date() });
 const selectContent = initSelectContentDepBundle({
 	coverageRuleModes,
 	s3Client,

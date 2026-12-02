@@ -79,6 +79,7 @@ const articleAggregate = initArticleAggregateDepBundle({
 	articlesTable,
 	events,
 	logCrawlSettled: observability.logCrawlSettled,
+	now,
 });
 const emitSimpleCrawlUnsupported = initEmitSimpleCrawlUnsupported({
 	publishEvent: events.publishEvent,

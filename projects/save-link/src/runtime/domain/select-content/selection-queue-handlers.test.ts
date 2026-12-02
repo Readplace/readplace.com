@@ -26,7 +26,7 @@ function eventOnReceive(receiveCount: number, ...details: unknown[]): SQSEvent {
 const candidateDetail = { url: URL, saveAttemptId: "save-attempt", candidates: [{ id: source.metadata.id, tier: source.tier }] };
 
 it("terminalizes an article with no readable candidate as a failed crawl with a skipped summary", () => {
-	const terminal = markNoReadableArticle(article, { reason: { kind: "parse-error", detail: "all received pages are unreadable" } });
+	const terminal = markNoReadableArticle(article, { reason: { kind: "parse-error", detail: "all received pages are unreadable" }, saveAttemptId: SaveAttemptIdSchema.parse("save-attempt") });
 	expect(terminal.article.crawl).toEqual({ kind: "failed", reason: { kind: "parse-error", detail: "all received pages are unreadable" } });
 	expect(terminal.article.summary).toEqual({ kind: "skipped", reason: "crawl-failed" });
 	expect(terminal.writes).toEqual(["crawl", "summary"]);
@@ -39,6 +39,7 @@ function setupHandler(init: typeof initSelectMostCompleteContentHandler, overrid
 	const transitionAndPersist: TransitionAndPersist = async (transition, params) => { order.push("commit"); persisted.push({ transition, params }); };
 	const handler = init({
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
+		readServedBody: async () => undefined,
 		listAvailableTierSources: async () => [source],
 		selectMostCompleteContent: initSelectMostCompleteContent({ logger: noopLogger, deepseekCallFailedLog: noopLogger, createChatCompletion: async () => ({ choices: [{ message: { content: JSON.stringify({ kind: "winner", candidate: "A", reason: "readable article", readability: [{ candidate: "A", readable: true }] }) } }] }) }).selectMostCompleteContent,
 		runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => NOW }), logger: noopLogger, now: () => NOW }),
@@ -153,7 +154,7 @@ describe("final-receive mark", () => {
 			const deepseekCallFailed = jest.fn();
 			const { handler, persisted } = setupHandler(init, { selectMostCompleteContent: providerError, logger: { ...noopLogger, error }, deepseekCallFailedLog: { ...noopLogger, error: deepseekCallFailed } });
 			expect(await handler(eventOnReceive(SELECT_CONTENT_MAX_RECEIVE_COUNT, detail), buildLambdaContext(), () => {})).toEqual({ batchItemFailures: [{ itemIdentifier: "message-0" }] });
-			expect(persisted).toEqual([{ transition: markCrawlExhausted, params: { url: URL, input: { reason: { kind: "exhausted-retries", receiveCount: 3 }, receiveCount: 3 } } }]);
+			expect(persisted).toEqual([{ transition: markCrawlExhausted, params: { url: URL, input: { reason: { kind: "exhausted-retries", receiveCount: 3 }, receiveCount: 3, saveAttemptId: SaveAttemptIdSchema.parse(detail.saveAttemptId) } } }]);
 			expect(structuredErrorLines(error)).toEqual([expect.objectContaining({ level: "ERROR", message: `[${tag}] dead-lettered after 3 receives (messageId message-0); marking crawl exhausted`, url: URL })]);
 			expect(deepseekCallFailed).toHaveBeenCalledTimes(1);
 			expect(deepseekCallFailed.mock.calls[0][0]).toMatchObject({ feature, status: 402, receiveCount: 3, messageId: "message-0" });

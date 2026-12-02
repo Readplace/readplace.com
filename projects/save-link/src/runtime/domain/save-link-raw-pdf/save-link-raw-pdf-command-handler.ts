@@ -110,7 +110,7 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 				if (snapshot.pickedTier === "none") {
 					await transitionAndPersist(markCrawlAwaitingReader, {
 						url: detail.url,
-						input: { deferredLeg: "comprehensive" },
+						input: { deferredLeg: "comprehensive", saveAttemptId, withdrawal: "unless-published" },
 					});
 				}
 				return;
@@ -122,6 +122,7 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 					url: detail.url,
 					input: {
 						reason: { kind: "non-html-content", contentType: crawlResult.reason },
+						saveAttemptId,
 					},
 				});
 				const snapshot = await readTierSnapshot({ url: detail.url });
@@ -165,6 +166,7 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 					url: detail.url,
 					input: {
 						reason: { kind: "parse-error", detail: parseResult.reason },
+						saveAttemptId,
 					},
 				});
 				throw new Error(

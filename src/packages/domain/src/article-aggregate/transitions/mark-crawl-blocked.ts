@@ -1,11 +1,11 @@
-import type { CrawlFailureReason } from "@packages/article-state-types";
+import type { CrawlFailureReason, SaveAttemptId } from "@packages/article-state-types";
 import type { Article } from "../article.types";
-import type { Effect } from "../effects.types";
-import type { AggregateField } from "../storage.types";
+import type { AttemptEndingResult } from "../settle-crawl-attempt";
 import { failCrawlAndSkipSummary } from "./fail-crawl-and-skip-summary";
 
 export interface MarkCrawlBlockedInput {
 	reason: Extract<CrawlFailureReason, { kind: "blocked" }>;
+	saveAttemptId: SaveAttemptId | undefined;
 }
 
 /* Cross-axis: pairs the blocked crawl with summary=skipped in one atomic save so
@@ -17,15 +17,6 @@ export interface MarkCrawlBlockedInput {
 export function markCrawlBlocked(
 	article: Article,
 	input: MarkCrawlBlockedInput,
-): {
-	article: Article;
-	effects: readonly Effect[];
-	writes: readonly AggregateField[];
-} {
-	/* A re-crawl of an already-served article can be refused by the origin's edge
-	 * long after a first crawl succeeded. Single writer per terminal state, as in
-	 * markCrawlNotFound: a block never overwrites content a reader can already
-	 * read — otherwise one 403 on a refresh turns a readable article into the
-	 * "we couldn't fetch this" notice and drops its summary. */
-	return failCrawlAndSkipSummary(article, input.reason);
+): AttemptEndingResult {
+	return failCrawlAndSkipSummary(article, input);
 }

@@ -6,6 +6,7 @@ import type {
 import type { ArticleMetadata } from "../article/article.types";
 import type { CrawlStage, SummaryStage } from "../article/progress-mapping";
 import type { ContentSelectionSnapshot } from "./content-selection.types";
+import type { OperatorRecrawlAttempt } from "./operator-recrawl.types";
 
 export type { ArticleMetadata };
 
@@ -72,4 +73,5 @@ export interface Article {
 	savedAt?: string;
 	purgedAt?: string;
 	contentSelection?: ContentSelectionSnapshot;
+	operatorRecrawl?: OperatorRecrawlAttempt;
 }

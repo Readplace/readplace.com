@@ -170,7 +170,7 @@ export function initSaveLinkWork(deps: {
 				// Terminalise in-process rather than defer: the comprehensive Lambda
 				// would re-fetch the same oversized body and OOM again.
 				await emitTier1FailureOutcome({ url });
-				if (!options.deferUnsupported) await transitionAndPersist(markCrawlUnsupported, { url, input: { reason: terminalReason } });
+				if (!options.deferUnsupported) await transitionAndPersist(markCrawlUnsupported, { url, input: { reason: terminalReason, saveAttemptId: options.saveAttemptId } });
 				logger.info(`${logPrefix} tier-1 unsupported terminal`, { url, reason: result.reason });
 				return "tier-1-terminal";
 			}
@@ -195,7 +195,7 @@ export function initSaveLinkWork(deps: {
 			await emitTier1FailureOutcome({ url });
 			await transitionAndPersist(markCrawlNotFound, {
 				url,
-				input: { reason: { kind: "not-found", httpStatus: result.httpStatus } },
+				input: { reason: { kind: "not-found", httpStatus: result.httpStatus }, saveAttemptId: options.saveAttemptId },
 			});
 			await adoptCanonicalIdentity({
 				url,
@@ -240,13 +240,13 @@ export function initSaveLinkWork(deps: {
 				const crawlFailureReason = crawlFailureReasonForFetchFailure(result.failure);
 				if (!options.deferUnsupported) await transitionAndPersist(markCrawlFailed, {
 					url,
-					input: { reason: crawlFailureReason },
+					input: { reason: crawlFailureReason, saveAttemptId: options.saveAttemptId },
 				});
 				throw new CrawlFailedError({ url, crawlFailureReason });
 			}
 			if (!options.deferUnsupported) await transitionAndPersist(markCrawlFailed, {
 				url,
-				input: { reason: { kind: "parse-error", detail: result.reason } },
+				input: { reason: { kind: "parse-error", detail: result.reason }, saveAttemptId: options.saveAttemptId },
 			});
 			throw new CrawlParseFailedError({ url, detail: result.reason });
 		}

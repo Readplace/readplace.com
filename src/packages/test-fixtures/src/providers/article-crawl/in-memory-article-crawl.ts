@@ -1,13 +1,19 @@
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
+import type { OperatorRecrawlAttempt } from "@packages/domain/article-aggregate";
+import type { SaveAttemptId } from "@packages/domain/article";
 import type {
 	ArticleCrawl,
+	FailOperatorRecrawlDispatch,
 	FindArticleCrawlStatus,
-	ForceMarkCrawlPending,
+	FindOperatorRecrawl,
+	InMemoryForceMarkCrawlPending,
 	InMemoryMarkCrawlFailed,
 	InMemoryMarkCrawlReady,
 	InMemoryMarkCrawlStage,
 	InMemoryMarkCrawlUnsupported,
+	InMemorySettleOperatorRecrawl,
 	MarkCrawlPending,
+	StartOperatorRecrawl,
 } from "@packages/provider-contracts/article-crawl";
 
 export type {
@@ -20,7 +26,11 @@ export type {
 export function initInMemoryArticleCrawl(deps: { now: () => Date }): {
 	findArticleCrawlStatus: FindArticleCrawlStatus;
 	markCrawlPending: MarkCrawlPending;
-	forceMarkCrawlPending: ForceMarkCrawlPending;
+	forceMarkCrawlPending: InMemoryForceMarkCrawlPending;
+	startOperatorRecrawl: StartOperatorRecrawl;
+	findOperatorRecrawl: FindOperatorRecrawl;
+	failOperatorRecrawlDispatch: FailOperatorRecrawlDispatch;
+	settleOperatorRecrawl: InMemorySettleOperatorRecrawl;
 	markCrawlReady: InMemoryMarkCrawlReady;
 	markCrawlFailed: InMemoryMarkCrawlFailed;
 	markCrawlUnsupported: InMemoryMarkCrawlUnsupported;
@@ -36,6 +46,7 @@ export function initInMemoryArticleCrawl(deps: { now: () => Date }): {
 	const meteredLegsDeferred = new Set<string>();
 	const outcomeRevisions = new Map<string, number>();
 	const resolutionOnViewClaims = new Map<string, string>();
+	const operatorRecrawls = new Map<string, OperatorRecrawlAttempt>();
 
 	const withClaimStamp = (key: string, crawl: ArticleCrawl | undefined): ArticleCrawl | undefined => {
 		const claimedAt = resolutionOnViewClaims.get(key);
@@ -87,12 +98,37 @@ export function initInMemoryArticleCrawl(deps: { now: () => Date }): {
 		return { kind: "marked" };
 	};
 
-	const forceMarkCrawlPending: ForceMarkCrawlPending = async ({ url }) => {
+	const forceMarkCrawlPending: InMemoryForceMarkCrawlPending = async ({ url }) => {
 		const id = ArticleResourceUniqueId.parse(url);
 		meteredLegsDeferred.delete(id.value);
 		fullCrawlRequests.set(id.value, deps.now().toISOString());
 		states.set(id.value, { status: "pending", startedAt: deps.now().toISOString() });
 	};
+
+	const startOperatorRecrawl: StartOperatorRecrawl = async ({ url, attemptId }) => {
+		const id = ArticleResourceUniqueId.parse(url);
+		const requestedAt = deps.now().toISOString();
+		meteredLegsDeferred.delete(id.value);
+		fullCrawlRequests.set(id.value, requestedAt);
+		operatorRecrawls.set(id.value, { attemptId, requestedAt, outcome: { kind: "pending" } });
+		if (states.get(id.value)?.status !== "ready") states.set(id.value, { status: "pending", startedAt: requestedAt });
+	};
+
+	const findOperatorRecrawl: FindOperatorRecrawl = async (url) =>
+		operatorRecrawls.get(ArticleResourceUniqueId.parse(url).value);
+
+	const settlePendingOperatorRecrawl = (params: { url: string; attemptId: SaveAttemptId; outcome: Exclude<OperatorRecrawlAttempt["outcome"], { kind: "pending" }> }): void => {
+		const id = ArticleResourceUniqueId.parse(params.url);
+		const latest = operatorRecrawls.get(id.value);
+		if (latest?.attemptId !== params.attemptId || latest.outcome.kind !== "pending") return;
+		operatorRecrawls.set(id.value, { ...latest, outcome: params.outcome });
+	};
+
+	const failOperatorRecrawlDispatch: FailOperatorRecrawlDispatch = async ({ url, attemptId }) =>
+		settlePendingOperatorRecrawl({ url, attemptId, outcome: { kind: "dispatch-failed", settledAt: deps.now().toISOString() } });
+
+	const settleOperatorRecrawl: InMemorySettleOperatorRecrawl = (params) =>
+		settlePendingOperatorRecrawl({ ...params, outcome: { ...params.outcome, settledAt: deps.now().toISOString() } });
 
 	const markCrawlReady: InMemoryMarkCrawlReady = async ({ url }) => {
 		const id = ArticleResourceUniqueId.parse(url);
@@ -156,6 +192,10 @@ export function initInMemoryArticleCrawl(deps: { now: () => Date }): {
 		findArticleCrawlStatus,
 		markCrawlPending,
 		forceMarkCrawlPending,
+		startOperatorRecrawl,
+		findOperatorRecrawl,
+		failOperatorRecrawlDispatch,
+		settleOperatorRecrawl,
 		markCrawlReady,
 		markCrawlFailed,
 		markCrawlUnsupported,

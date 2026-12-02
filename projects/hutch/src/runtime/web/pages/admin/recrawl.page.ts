@@ -7,8 +7,10 @@ import { requireCspNonce, sendComponent } from "@packages/web-shell";
 import express from "express";
 import { z } from "zod";
 import type {
+	FailOperatorRecrawlDispatch,
 	FindArticleCrawlStatus,
-	ForceMarkCrawlPending,
+	FindOperatorRecrawl,
+	StartOperatorRecrawl,
 } from "@packages/provider-contracts/article-crawl";
 import type { FindArticleByUrl, FindArticleCrawlVersions, FindArticleFreshness, FindItemOwner } from "@packages/provider-contracts/article-store";
 import type { ReadArticleContent } from "@packages/provider-contracts/article-store";
@@ -25,11 +27,12 @@ import type { PollUrlBuilder } from "../../shared/article-reader/article-reader.
 import { NO_READER_VIEW_FAILED_OOB } from "../../shared/article-reader/reader-view-failed-oob";
 import { initResolveStoredArticle, type ResolveStoredArticle } from "../../shared/resolve-stored-article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { ABSENT_ENCLOSURE, ANONYMOUS_VIEWER, isPrivateItemUrl, newSaveAttemptId, wrapperFamilyOf } from "@packages/domain/article";
+import { ABSENT_ENCLOSURE, ANONYMOUS_VIEWER, SaveAttemptIdSchema, type SaveAttemptId, isPrivateItemUrl, newSaveAttemptId, wrapperFamilyOf } from "@packages/domain/article";
 import { cleanWrapperTarget, type ResolveWrapperTarget } from "@packages/save-article";
 import { SaveErrorPage } from "../save/save-error.component";
 import { AdminRecrawlLandingPage } from "./recrawl-landing.component";
 import { AdminRecrawlPage, formatRecrawlDocumentTitle, recrawlPathFor } from "./recrawl.component";
+import { renderRecrawlAttempt } from "./recrawl-attempt.component";
 import { ADMIN_INDEX_STYLES } from "./admin-index.styles";
 
 // Shared article keys omit the scheme. The reserved inbox prefix belongs to saved messages.
@@ -52,7 +55,9 @@ export interface AdminRecrawlDependencies {
 	readArticleContent: ReadArticleContent;
 	findGeneratedSummary: FindGeneratedSummary;
 	findArticleCrawlStatus: FindArticleCrawlStatus;
-	forceMarkCrawlPending: ForceMarkCrawlPending;
+	startOperatorRecrawl: StartOperatorRecrawl;
+	findOperatorRecrawl: FindOperatorRecrawl;
+	failOperatorRecrawlDispatch: FailOperatorRecrawlDispatch;
 	publishRecrawlLinkInitiated: PublishRecrawlLinkInitiated;
 	buildBannerState: BuildBannerState;
 }
@@ -65,6 +70,24 @@ function pollUrlBuilderFor(articleUrl: string, section: ReaderSectionRequest): P
 		reader: (n) =>
 			`/admin/recrawl/reader?url=${encodeURIComponent(articleUrl)}&poll=${n}${sectionSuffix}`,
 	};
+}
+
+function startedPathFor(params: { articleUrl: string; attemptId: SaveAttemptId }): string {
+	return `${recrawlPathFor(params.articleUrl)}&started=1&attempt=${params.attemptId}`;
+}
+
+async function renderAttempt(deps: AdminRecrawlDependencies, params: { articleUrl: string; attempt: unknown; pollCount: number }): Promise<string> {
+	const requested = SaveAttemptIdSchema.safeParse(params.attempt);
+	if (!requested.success) return "";
+	const { articleUrl } = params;
+	const attemptId = requested.data;
+	return renderRecrawlAttempt({
+		requested: attemptId,
+		latest: await deps.findOperatorRecrawl(articleUrl),
+		pollCount: params.pollCount,
+		pageUrl: startedPathFor({ articleUrl, attemptId }),
+		pollUrl: (nextPoll) => `/admin/recrawl/attempt?url=${encodeURIComponent(articleUrl)}&attempt=${attemptId}&poll=${nextPoll}`,
+	});
 }
 
 async function renderNotFound(
@@ -211,6 +234,7 @@ async function renderRecrawlPage(
 		contentSourceTier: existing.contentSourceTier,
 		extensionInstallUrl: extensionInstallUrlIfMissing(req),
 		recrawlFormAction,
+		attemptHtml: await renderAttempt(deps, { articleUrl, attempt: req.query.attempt, pollCount: 0 }),
 		crawlVersions: state.crawlVersions,
 		cspNonce: requireCspNonce(req),
 	}), await deps.buildBannerState(req)).to("text/html");
@@ -252,15 +276,29 @@ function handleTriggerRecrawl(deps: AdminRecrawlDependencies, resolveStoredArtic
 			}
 		}
 
-		// Always recrawl. No cache, no TTL. Force crawl back to pending (even if
-		// already `ready`) so the reader slot shows the "recrawl in progress"
-		// skeleton. Summary state is owned by the recrawl pipeline: a promotion
-		// publishes CanonicalContentChanged, whose subscriber re-primes and
-		// regenerates the summary, so wiping it here would be redundant.
-		await deps.forceMarkCrawlPending({ url: articleUrl });
-		await deps.publishRecrawlLinkInitiated({ url: articleUrl, saveAttemptId: newSaveAttemptId(), requester: { kind: "operator" } });
+		const attemptId = newSaveAttemptId();
+		await deps.startOperatorRecrawl({ url: articleUrl, attemptId });
+		try {
+			await deps.publishRecrawlLinkInitiated({ url: articleUrl, saveAttemptId: attemptId, requester: { kind: "operator" } });
+		} catch (error) {
+			await deps.failOperatorRecrawlDispatch({ url: articleUrl, attemptId });
+			throw error;
+		}
 
-		res.redirect(303, `${recrawlPathFor(articleUrl)}&started=1`);
+		res.redirect(303, startedPathFor({ articleUrl, attemptId }));
+	};
+}
+
+function handleAttemptPoll(deps: AdminRecrawlDependencies, resolveStoredArticle: ResolveStoredArticle) {
+	return async (req: Request, res: Response): Promise<void> => {
+		const parsed = RecrawlUrlSchema.safeParse(req.query.url);
+		if (!parsed.success) {
+			res.status(400).type("html").send("");
+			return;
+		}
+		const { articleUrl } = await resolveStoredArticle(new URL(parsed.data).toString(), ANONYMOUS_VIEWER);
+		const html = await renderAttempt(deps, { articleUrl, attempt: req.query.attempt, pollCount: Number(req.query.poll ?? "0") });
+		res.status(html === "" ? 400 : 200).type("html").send(html);
 	};
 }
 
@@ -370,6 +408,7 @@ export function initAdminRecrawlRoutes(deps: AdminRecrawlDependencies): Router {
 	router.get("/", refusePrivateItem, handleLanding(deps, reader, resolveStoredArticle));
 	router.get("/summary", refusePrivateItem, handleSummaryPoll(reader, resolveStoredArticle, deps.readerSectionThresholdBytes));
 	router.get("/reader", refusePrivateItem, handleReaderPoll(reader, resolveStoredArticle, deps.readerSectionThresholdBytes));
+	router.get("/attempt", refusePrivateItem, handleAttemptPoll(deps, resolveStoredArticle));
 	router.post("/", refusePrivateItem, handleTriggerRecrawl(deps, resolveStoredArticle));
 
 	return router;

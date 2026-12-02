@@ -73,6 +73,7 @@ const articleAggregate = initArticleAggregateDepBundle({
 	articlesTable,
 	events,
 	logCrawlSettled: observability.logCrawlSettled,
+	now,
 });
 
 const { readPendingHtml } = initReadPendingHtml({ client: s3Client, bucketName: pendingHtmlBucketName });

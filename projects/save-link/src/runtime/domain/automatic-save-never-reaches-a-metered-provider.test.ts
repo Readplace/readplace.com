@@ -99,6 +99,7 @@ function initPipeline(tier1: CrawlAndFinalizeResult) {
 		store: aggregates,
 		dispatchEffect: async (effect) => { effects.push(effect); },
 		logCrawlSettled: () => {},
+		now: () => NOW,
 	});
 
 	const createChatCompletion: CreateDeepseekChatCompletion = async () => {
@@ -107,6 +108,7 @@ function initPipeline(tier1: CrawlAndFinalizeResult) {
 	};
 	const sources: VerifiedTierSource[] = [];
 	const select = initSelectMostCompleteContentHandler({
+		readServedBody: async () => undefined,
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
 		listAvailableTierSources: async () => sources,
 		selectMostCompleteContent: initSelectMostCompleteContent({ logger: noopLogger, deepseekCallFailedLog: noopLogger, createChatCompletion }).selectMostCompleteContent,
@@ -134,7 +136,7 @@ function initPipeline(tier1: CrawlAndFinalizeResult) {
 		deepseekCallFailedLog: noopLogger,
 	});
 
-	const paidCrawl = async (params: { unsupportedReason: DeferredUnsupportedKind; claimId: string }) => {
+	const paidCrawl = async (params: { unsupportedReason: DeferredUnsupportedKind; saveAttemptId: SaveAttemptId; claimId: string }) => {
 		const blockEvidence = params.unsupportedReason === "blocked";
 		const leg: DeferredMeteredLeg = params.unsupportedReason === "non-html-content" || params.unsupportedReason === "paywall" ? "comprehensive" : "render-residential-per-gb";
 		const ran = await runMeteredLeg({
@@ -146,11 +148,11 @@ function initPipeline(tier1: CrawlAndFinalizeResult) {
 			},
 		});
 		if (ran.kind !== "deferred") return;
-		if (blockEvidence) await transitionAndPersist(markCrawlBlocked, { url: URL, input: { reason: { kind: "blocked", cause: "edge-block" } } });
-		else await transitionAndPersist(markCrawlAwaitingReader, { url: URL, input: { deferredLeg: leg } });
+		if (blockEvidence) await transitionAndPersist(markCrawlBlocked, { url: URL, input: { reason: { kind: "blocked", cause: "edge-block" }, saveAttemptId: params.saveAttemptId } });
+		else await transitionAndPersist(markCrawlAwaitingReader, { url: URL, input: { deferredLeg: leg, saveAttemptId: params.saveAttemptId, withdrawal: "unless-published" } });
 	};
 
-	const deferredReasons: DeferredUnsupportedKind[] = [];
+	const deferredReasons: { unsupportedReason: DeferredUnsupportedKind; saveAttemptId: SaveAttemptId }[] = [];
 	const publishEvent: PublishEvent = async (event, detail) => {
 		if (event.detailType !== TierContentExtractedEvent.detailType) return;
 		const parsed = TierContentExtractedEvent.detailSchema.parse(detail);
@@ -184,7 +186,7 @@ function initPipeline(tier1: CrawlAndFinalizeResult) {
 		pinContentSource: async () => {},
 		delay: async () => {},
 		crawlAndFinalizeArticle: async () => tier1,
-		emitSimpleCrawlUnsupported: async ({ unsupportedReason }) => { deferredReasons.push(unsupportedReason); },
+		emitSimpleCrawlUnsupported: async ({ unsupportedReason, saveAttemptId }) => { deferredReasons.push({ unsupportedReason, saveAttemptId }); },
 		putTierSource: async (params) => params.metadata,
 		updateFetchTimestamp: async () => {},
 		transitionAndPersist,
@@ -201,7 +203,7 @@ function initPipeline(tier1: CrawlAndFinalizeResult) {
 
 	async function drain(claimIds: readonly string[]): Promise<void> {
 		while (pending.length > 0) await Promise.all(pending.splice(0));
-		await Promise.all(deferredReasons.flatMap((unsupportedReason) => claimIds.map((claimId) => paidCrawl({ unsupportedReason, claimId }))));
+		await Promise.all(deferredReasons.flatMap((deferred) => claimIds.map((claimId) => paidCrawl({ ...deferred, claimId }))));
 		const summaries = effects.splice(0).filter((effect) => effect.kind === "generate-summary" || effect.kind === "publish-canonical-content-changed");
 		await Promise.all(summaries.flatMap(({ url }) => claimIds.map((claimId) => summarize(sqs({ url }, claimId), buildLambdaContext(), () => {}))));
 	}

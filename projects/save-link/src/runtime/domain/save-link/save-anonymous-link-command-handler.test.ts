@@ -122,7 +122,7 @@ describe("initSaveAnonymousLinkCommandHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlExhausted, {
 			url: "https://example.com/unreachable",
-			input: { reason: { kind: "fetch-failed" }, receiveCount: 1 },
+			input: { reason: { kind: "fetch-failed" }, receiveCount: 1, saveAttemptId: "attempt-1" },
 		});
 		expect(putTierSource).not.toHaveBeenCalled();
 		expect(published).toEqual([]);
@@ -164,7 +164,7 @@ describe("initSaveAnonymousLinkCommandHandler", () => {
 
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlFailed, {
 			url: "https://example.com/bad",
-			input: { reason: { kind: "parse-error", detail: "Readability crashed on this DOM" } },
+			input: { reason: { kind: "parse-error", detail: "Readability crashed on this DOM" }, saveAttemptId: "attempt-1" },
 		});
 	});
 
@@ -185,7 +185,7 @@ describe("initSaveAnonymousLinkCommandHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlNotFound, {
 			url: "https://example.com/gone",
-			input: { reason: { kind: "not-found", httpStatus: 410 } },
+			input: { reason: { kind: "not-found", httpStatus: 410 }, saveAttemptId: "attempt-1" },
 		});
 		expect(published).toEqual([]);
 		expect(putTierSource).not.toHaveBeenCalled();

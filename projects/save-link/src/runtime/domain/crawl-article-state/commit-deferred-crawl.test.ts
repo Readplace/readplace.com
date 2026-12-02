@@ -393,14 +393,14 @@ describe("initCommitDeferredCrawl", () => {
 		it("marks the crawl failed with a parse-error carrying the given detail", async () => {
 			const { deps, resolveUnreadable } = createCommit();
 
-			const outcome = await resolveUnreadable({ url, detail: "no readable content" });
+			const outcome = await resolveUnreadable({ url, detail: "no readable content", saveAttemptId });
 
 			expect(outcome).toEqual({ via: "committed-in-process" });
 			expect(deps.logParseError).toHaveBeenCalledWith({ url, reason: "no readable content" });
 			expect(deps.logCrawlOutcome).toHaveBeenCalledWith(expect.objectContaining({ thisTierStatus: "failed" }));
 			expect(deps.transitionAndPersist).toHaveBeenCalledWith(markCrawlFailed, {
 				url,
-				input: { reason: { kind: "parse-error", detail: "no readable content" } },
+				input: { reason: { kind: "parse-error", detail: "no readable content" }, saveAttemptId },
 			});
 		});
 	});
@@ -409,13 +409,13 @@ describe("initCommitDeferredCrawl", () => {
 		it("marks the crawl blocked with the cause for the status", async () => {
 			const { deps, resolveBlocked } = createCommit();
 
-			const outcome = await resolveBlocked({ url, httpStatus: 403 });
+			const outcome = await resolveBlocked({ url, httpStatus: 403, saveAttemptId });
 
 			expect(outcome).toEqual({ via: "committed-in-process" });
 			expect(deps.logParseError).toHaveBeenCalledWith({ url, reason: "crawl-blocked: HTTP 403" });
 			expect(deps.transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, {
 				url,
-				input: { reason: { kind: "blocked", cause: "edge-block" } },
+				input: { reason: { kind: "blocked", cause: "edge-block" }, saveAttemptId },
 			});
 		});
 	});
@@ -430,7 +430,7 @@ describe("initCommitDeferredCrawl", () => {
 			expect(deps.logParseError).toHaveBeenCalledWith({ url, reason: "paid-crawl-budget-exhausted" });
 			expect(deps.transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, {
 				url,
-				input: { reason: { kind: "blocked", cause: "spend-capped" } },
+				input: { reason: { kind: "blocked", cause: "spend-capped" }, saveAttemptId },
 			});
 		});
 

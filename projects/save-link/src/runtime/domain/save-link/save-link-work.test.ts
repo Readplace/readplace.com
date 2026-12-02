@@ -92,7 +92,7 @@ describe("initSaveLinkWork", () => {
 
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlNotFound, {
 			url: "https://example.com/gone",
-			input: { reason: { kind: "not-found", httpStatus: 404 } },
+			input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId },
 		});
 	});
 
@@ -110,7 +110,7 @@ describe("initSaveLinkWork", () => {
 
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlNotFound, {
 			url: "https://example.com/gone",
-			input: { reason: { kind: "not-found", httpStatus: 404 } },
+			input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId },
 		});
 		expect(logParseError).toHaveBeenCalledTimes(0);
 	});
@@ -171,7 +171,7 @@ describe("initSaveLinkWork", () => {
 		});
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlFailed, {
 			url: "https://example.com/article",
-			input: { reason: { kind: "origin-unreachable", httpStatus: 522 } },
+			input: { reason: { kind: "origin-unreachable", httpStatus: 522 }, saveAttemptId },
 		});
 	});
 
@@ -256,7 +256,7 @@ describe("initSaveLinkWork", () => {
 		await expect(saveLinkWork("https://example.com/huge", { saveAttemptId })).resolves.toBe("tier-1-terminal");
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlUnsupported, {
 			url: "https://example.com/huge",
-			input: { reason: { kind: "content-too-large", bytes: 54090542 } },
+			input: { reason: { kind: "content-too-large", bytes: 54090542 }, saveAttemptId },
 		});
 		expect(emitSimpleCrawlUnsupported).not.toHaveBeenCalled();
 		expect(markCrawlStage).not.toHaveBeenCalledWith({
@@ -888,7 +888,7 @@ describe("initSaveLinkWork — the page the free crawl reached", () => {
 		const { saveLinkWork } = createWork({ crawlAndFinalizeArticle: goneAtPublisher, transitionAndPersist });
 
 		await expect(saveLinkWork(TRACKER, { saveAttemptId })).resolves.toBe("tier-1-terminal");
-		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlNotFound, { url: TRACKER, input: { reason: { kind: "not-found", httpStatus: 404 } } });
+		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlNotFound, { url: TRACKER, input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId } });
 	});
 
 	it("hands the render crawl the publisher of a redirected javascript shell without adopting the zero-word page as the article's identity", async () => {

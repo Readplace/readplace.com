@@ -228,7 +228,7 @@ describe("initSaveLinkCommandHandler", () => {
 
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlFailed, {
 			url: "https://example.com/article",
-			input: { reason: { kind: "parse-error", detail: "Readability returned null" } },
+			input: { reason: { kind: "parse-error", detail: "Readability returned null" }, saveAttemptId: "attempt-1" },
 		});
 	});
 
@@ -249,7 +249,7 @@ describe("initSaveLinkCommandHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlNotFound, {
 			url: "https://example.com/gone",
-			input: { reason: { kind: "not-found", httpStatus: 404 } },
+			input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: "attempt-1" },
 		});
 		expect(published).toEqual([]);
 		expect(putTierSource).not.toHaveBeenCalled();
@@ -287,7 +287,7 @@ describe("initSaveLinkCommandHandler", () => {
 
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlFailed, {
 			url: "https://example.com/article",
-			input: { reason: { kind: "fetch-failed" } },
+			input: { reason: { kind: "fetch-failed" }, saveAttemptId: "attempt-1" },
 		});
 		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
 	});
@@ -306,7 +306,7 @@ describe("initSaveLinkCommandHandler", () => {
 
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlFailed, {
 			url: "https://example.com/article",
-			input: { reason: { kind: "origin-unreachable", httpStatus: 522 } },
+			input: { reason: { kind: "origin-unreachable", httpStatus: 522 }, saveAttemptId: "attempt-1" },
 		});
 	});
 

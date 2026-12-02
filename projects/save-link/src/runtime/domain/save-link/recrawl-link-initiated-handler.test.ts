@@ -118,7 +118,7 @@ describe("initRecrawlLinkInitiatedHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlExhausted, {
 			url: "https://example.com/unreachable",
-			input: { reason: { kind: "fetch-failed" }, receiveCount: 1 },
+			input: { reason: { kind: "fetch-failed" }, receiveCount: 1, saveAttemptId: "attempt-1" },
 		});
 		expect(published).toEqual([]);
 	});
@@ -154,7 +154,7 @@ describe("initRecrawlLinkInitiatedHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlNotFound, {
 			url: "https://example.com/gone",
-			input: { reason: { kind: "not-found", httpStatus: 404 } },
+			input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: "attempt-1" },
 		});
 		expect(published).toEqual([]);
 	});

@@ -105,6 +105,7 @@ const articleAggregate = initArticleAggregateDepBundle({
 	articlesTable,
 	events,
 	logCrawlSettled: observability.logCrawlSettled,
+	now,
 });
 
 const { readPendingPdf } = initReadPendingPdf({ client: s3Client, bucketName: pendingPdfBucketName });

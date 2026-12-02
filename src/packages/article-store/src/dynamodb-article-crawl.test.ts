@@ -3,6 +3,7 @@ import {
 	ConditionalCheckFailedException,
 	type DynamoDBDocumentClient,
 } from "@packages/storage-client";
+import { SaveAttemptIdSchema } from "@packages/article-state-types";
 import { initDynamoDbArticleCrawl } from "./dynamodb-article-crawl";
 
 type SendFn = DynamoDBDocumentClient["send"];
@@ -647,61 +648,129 @@ describe("initDynamoDbArticleCrawl", () => {
 		});
 	});
 
-	describe("forceMarkCrawlPending", () => {
-		it("issues an unconditional UpdateItem that sets crawlStatus=pending, stamps crawlPendingSince so a force-recrawled row is not misread as stuck by the canary's age gate, and clears the terminal-failure reason columns", async () => {
-			let received: unknown;
+	describe("an operator recrawl", () => {
+		const ATTEMPT = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001");
+		type Update = { input: { UpdateExpression: string; ConditionExpression: string; ExpressionAttributeNames?: Record<string, string>; ExpressionAttributeValues: Record<string, unknown> } };
+		const refuse = (): never => {
+			throw new ConditionalCheckFailedException({ message: "The conditional request failed", $metadata: {} });
+		};
+
+		function crawlStoreOver(respond: (update: Update, call: number) => unknown) {
+			const updates: Update[] = [];
 			const client = createFakeClient((input) => {
-				received = input;
-				return {};
+				const update = input as Update;
+				updates.push(update);
+				return respond(update, updates.length);
 			});
-			const { forceMarkCrawlPending } = initDynamoDbArticleCrawl({
-				client: client as DynamoDBDocumentClient,
-				tableName: TABLE,
-				now,
-			});
+			return { updates, ...initDynamoDbArticleCrawl({ client: client as DynamoDBDocumentClient, tableName: TABLE, now }) };
+		}
 
-			await forceMarkCrawlPending({ url: URL });
+		it("records the attempt, requests a full crawl and resets the metering ledger without touching a ready row's crawl status", async () => {
+			const { updates, startOperatorRecrawl } = crawlStoreOver(() => ({}));
 
-			const command = received as {
-				input: {
-					UpdateExpression?: string;
-					ConditionExpression?: string;
-					ExpressionAttributeNames?: Record<string, string>;
-					ExpressionAttributeValues?: Record<string, unknown>;
-				};
-			};
-			expect(command.input.UpdateExpression).toBe(
-				"SET crawlStatus = :pending, crawlPendingSince = :pendingSince, fullCrawlRequestedAt = :pendingSince REMOVE crawlFailureReason, crawlUnsupportedReason, crawlStartedAt, #ledgerResidential, #ledgerUnlockerFetch, #ledgerUnlockerRender, #ledgerComprehensive, #ledgerContentJudge, meteredLegsDeferredSince",
+			await startOperatorRecrawl({ url: URL, attemptId: ATTEMPT });
+
+			expect(updates).toHaveLength(1);
+			expect(updates[0]?.input.ConditionExpression).toBe("crawlStatus = :ready");
+			expect(updates[0]?.input.UpdateExpression).toBe(
+				"SET operatorRecrawlAttemptId = :attemptId, operatorRecrawlRequestedAt = :requestedAt, operatorRecrawlOutcome = :pending, fullCrawlRequestedAt = :requestedAt REMOVE operatorRecrawlComparison, operatorRecrawlFailureReason, operatorRecrawlSettledAt, #ledgerResidential, #ledgerUnlockerFetch, #ledgerUnlockerRender, #ledgerComprehensive, #ledgerContentJudge, meteredLegsDeferredSince",
 			);
-			expect(command.input.ExpressionAttributeNames).toEqual({
+			expect(updates[0]?.input.ExpressionAttributeNames).toEqual({
 				"#ledgerResidential": "ledger_render-residential-per-gb",
 				"#ledgerUnlockerFetch": "ledger_render-web-unlocker-fetch",
 				"#ledgerUnlockerRender": "ledger_render-web-unlocker-render",
 				"#ledgerComprehensive": "ledger_comprehensive",
 				"#ledgerContentJudge": "ledger_content-judge",
 			});
-			expect(command.input.ConditionExpression).toBeUndefined();
-			expect(command.input.ExpressionAttributeValues?.[":pending"]).toBe(
-				"pending",
-			);
-			expect(command.input.ExpressionAttributeValues?.[":pendingSince"]).toBe(
-				FROZEN_NOW.toISOString(),
+			expect(updates[0]?.input.ExpressionAttributeValues).toEqual({
+				":attemptId": ATTEMPT,
+				":requestedAt": FROZEN_NOW.toISOString(),
+				":pending": "pending",
+				":ready": "ready",
+			});
+		});
+
+		it("moves a row that is not ready back to pending, stamps crawlPendingSince and clears its failure reason", async () => {
+			const { updates, startOperatorRecrawl } = crawlStoreOver((_update, call) => (call === 1 ? refuse() : {}));
+
+			await startOperatorRecrawl({ url: URL, attemptId: ATTEMPT });
+
+			expect(updates).toHaveLength(2);
+			expect(updates[1]?.input.ConditionExpression).toBe("attribute_not_exists(crawlStatus) OR crawlStatus <> :ready");
+			expect(updates[1]?.input.UpdateExpression).toBe(
+				"SET crawlStatus = :pending, crawlPendingSince = :requestedAt, operatorRecrawlAttemptId = :attemptId, operatorRecrawlRequestedAt = :requestedAt, operatorRecrawlOutcome = :pending, fullCrawlRequestedAt = :requestedAt REMOVE crawlFailureReason, crawlUnsupportedReason, crawlStartedAt, operatorRecrawlComparison, operatorRecrawlFailureReason, operatorRecrawlSettledAt, #ledgerResidential, #ledgerUnlockerFetch, #ledgerUnlockerRender, #ledgerComprehensive, #ledgerContentJudge, meteredLegsDeferredSince",
 			);
 		});
 
-		it("propagates any DynamoDB error (no condition-failed swallow)", async () => {
-			const client = createFakeClient(() => {
+		it("keeps the row ready when a commit lands between the two writes", async () => {
+			const { updates, startOperatorRecrawl } = crawlStoreOver((_update, call) => (call < 3 ? refuse() : {}));
+
+			await startOperatorRecrawl({ url: URL, attemptId: ATTEMPT });
+
+			expect(updates.map((update) => update.input.ConditionExpression)).toEqual([
+				"crawlStatus = :ready",
+				"attribute_not_exists(crawlStatus) OR crawlStatus <> :ready",
+				"crawlStatus = :ready",
+			]);
+		});
+
+		it("fails loudly when the crawl status changed under every write", async () => {
+			const { startOperatorRecrawl } = crawlStoreOver(refuse);
+
+			await expect(startOperatorRecrawl({ url: URL, attemptId: ATTEMPT })).rejects.toThrow("changed under every attempt to start an operator recrawl");
+		});
+
+		it("propagates a DynamoDB error that is not a refused condition", async () => {
+			const { startOperatorRecrawl } = crawlStoreOver(() => {
 				throw new Error("throttled");
 			});
-			const { forceMarkCrawlPending } = initDynamoDbArticleCrawl({
-				client: client as DynamoDBDocumentClient,
-				tableName: TABLE,
-				now,
-			});
 
-			await expect(forceMarkCrawlPending({ url: URL })).rejects.toThrow(
-				"throttled",
-			);
+			await expect(startOperatorRecrawl({ url: URL, attemptId: ATTEMPT })).rejects.toThrow("throttled");
+		});
+
+		it("reads the latest attempt with a consistent read", async () => {
+			let received: unknown;
+			const client = createFakeClient((input) => {
+				received = input;
+				return { Item: { url: "example.com/article", operatorRecrawlAttemptId: ATTEMPT, operatorRecrawlRequestedAt: "2026-07-17T09:00:00.000Z", operatorRecrawlOutcome: "failed", operatorRecrawlFailureReason: JSON.stringify({ kind: "not-found", httpStatus: 404 }), operatorRecrawlSettledAt: "2026-07-17T09:01:00.000Z" } };
+			});
+			const { findOperatorRecrawl } = initDynamoDbArticleCrawl({ client: client as DynamoDBDocumentClient, tableName: TABLE, now });
+
+			expect(await findOperatorRecrawl(URL)).toEqual({
+				attemptId: ATTEMPT,
+				requestedAt: "2026-07-17T09:00:00.000Z",
+				outcome: { kind: "failed", reason: { kind: "not-found", httpStatus: 404 }, settledAt: "2026-07-17T09:01:00.000Z" },
+			});
+			expect((received as { input: { ConsistentRead?: boolean } }).input.ConsistentRead).toBe(true);
+		});
+
+		it("finds no attempt on a row no operator has recrawled, or on a missing row", async () => {
+			const recrawled = initDynamoDbArticleCrawl({ client: clientReturning({ url: "example.com/article" }), tableName: TABLE, now });
+			const missing = initDynamoDbArticleCrawl({ client: clientReturning(undefined), tableName: TABLE, now });
+
+			expect(await recrawled.findOperatorRecrawl(URL)).toBeUndefined();
+			expect(await missing.findOperatorRecrawl(URL)).toBeUndefined();
+		});
+
+		it("settles a dispatch failure only on the attempt that is still pending", async () => {
+			const { updates, failOperatorRecrawlDispatch } = crawlStoreOver(() => ({}));
+
+			await failOperatorRecrawlDispatch({ url: URL, attemptId: ATTEMPT });
+
+			expect(updates[0]?.input.UpdateExpression).toBe("SET operatorRecrawlOutcome = :outcome, operatorRecrawlSettledAt = :settledAt");
+			expect(updates[0]?.input.ConditionExpression).toBe("operatorRecrawlAttemptId = :attemptId AND operatorRecrawlOutcome = :pending");
+			expect(updates[0]?.input.ExpressionAttributeValues).toEqual({
+				":outcome": "dispatch-failed",
+				":settledAt": FROZEN_NOW.toISOString(),
+				":attemptId": ATTEMPT,
+				":pending": "pending",
+			});
+		});
+
+		it("leaves a superseded or already settled attempt as it is when its dispatch failure arrives", async () => {
+			const { failOperatorRecrawlDispatch } = crawlStoreOver(refuse);
+
+			await expect(failOperatorRecrawlDispatch({ url: URL, attemptId: ATTEMPT })).resolves.toBeUndefined();
 		});
 	});
 });

@@ -117,6 +117,7 @@ it.each(ROWS)("a capture from $producer, $companions, on $state, when the judge 
 	const persisted: { transition: unknown; input: unknown }[] = [];
 	const transitionAndPersist: TransitionAndPersist = async (transition, params) => { persisted.push({ transition, input: params.input }); };
 	const handler = initSelectMostCompleteContentHandler({
+		readServedBody: async () => undefined,
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
 		listAvailableTierSources: async () => sources,
 		selectMostCompleteContent: initSelectMostCompleteContent({ logger: noopLogger, deepseekCallFailedLog: noopLogger, createChatCompletion: createChatCompletion(Array.from({ length: judgedBesideFresh + new Set(fresh.map((source) => computeCanonicalContentHash(source.html))).size }, (_candidate, index) => labelForIndex(index))) }).selectMostCompleteContent,
@@ -136,7 +137,7 @@ it.each(ROWS)("a capture from $producer, $companions, on $state, when the judge 
 	expect({ result, persisted }).toEqual(expected === "promoted"
 		? { result: { batchItemFailures: [] }, persisted: [{ transition: promoteTier, input: expect.objectContaining({ metadata: expect.objectContaining({ contentHash: capture.metadata.contentHash }) }) }] }
 		: expected === "awaiting-reader"
-		? { result: { batchItemFailures: [] }, persisted: [{ transition: markCrawlAwaitingReader, input: { deferredLeg: "content-judge" } }] }
+		? { result: { batchItemFailures: [] }, persisted: [{ transition: markCrawlAwaitingReader, input: { deferredLeg: "content-judge", saveAttemptId: ATTEMPT, withdrawal: "verified-unpublished" } }] }
 		: { result: { batchItemFailures: [{ itemIdentifier: "message-0" }] }, persisted: [] });
 });
 
@@ -158,6 +159,7 @@ it("never excludes a tapped capture that lost sections beside this save's verifi
 	const persisted: { transition: unknown; input: unknown }[] = [];
 	const createChatCompletion = jest.fn(reply({ kind: "none", reason: "Nothing readable", readability: [0, 1].map((index) => ({ candidate: labelForIndex(index), readable: false })) }));
 	const handler = initSelectMostCompleteContentHandler({
+		readServedBody: async () => undefined,
 		coverageRuleModes: ENFORCE_SECTIONS,
 		listAvailableTierSources: async () => [capture, live],
 		selectMostCompleteContent: initSelectMostCompleteContent({ logger: noopLogger, deepseekCallFailedLog: noopLogger, createChatCompletion }).selectMostCompleteContent,
@@ -186,6 +188,7 @@ it.each([
 	const capture = candidate({ tier: "tier-0", wordCount: 120, html: "<article><p>The page the reader saved.</p></article>", evaluationHtml: "<html><body><article><p>The page the reader saved.</p></article></body></html>" });
 	const persisted: { transition: unknown; input: unknown }[] = [];
 	const handler = initSelectMostCompleteContentHandler({
+		readServedBody: async () => undefined,
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
 		listAvailableTierSources: async () => [EARLIER_CRAWL_COPY, capture],
 		selectMostCompleteContent: initSelectMostCompleteContent({ logger: noopLogger, deepseekCallFailedLog: noopLogger, createChatCompletion: reply({ kind: "none", reason: "Nothing readable", readability: [0, 1].map((index) => ({ candidate: labelForIndex(index), readable: false })) }) }).selectMostCompleteContent,

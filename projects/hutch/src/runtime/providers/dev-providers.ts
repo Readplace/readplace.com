@@ -1,4 +1,5 @@
 /* c8 ignore start -- composition root, no logic to test */
+import type { CrawlAttemptOutcome } from "@packages/domain/article-aggregate";
 import { initLocalBulkOperations } from "../bulk-articles/local-operations";
 import assert from "node:assert";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
@@ -441,37 +442,33 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		}
 		await summaryStore.markSummarySkipped({ url: params.url, reason: summary.reason });
 	};
-	const runCrawlAndSummariseInline = async (url: string) => {
+	const runCrawlAndSummariseInline = async (url: string): Promise<CrawlAttemptOutcome> => {
 		const result = await crawlAndFinalizeArticle({ url });
 		if (result.status === "unsupported") {
 			await crawlStore.markCrawlUnsupported({ url, reason: result.reason });
-			return;
+			return { kind: "failed", reason: { kind: "parse-error", detail: `unsupported: ${result.reason}` } };
 		}
 		if (result.status === "failed") {
 			await crawlStore.markCrawlFailed({ url, reason: result.reason });
-			return;
+			return { kind: "failed", reason: { kind: "parse-error", detail: result.reason } };
 		}
 		if (result.status === "not-found") {
 			await crawlStore.markCrawlFailed({ url, reason: `not-found: HTTP ${result.httpStatus}` });
-			return;
+			return { kind: "failed", reason: { kind: "not-found", httpStatus: result.httpStatus } };
 		}
 		if (result.status === "blocked") {
-			await crawlStore.markCrawlFailed({
-				url,
-				reason: JSON.stringify({
-					kind: "blocked",
-					cause: blockedCauseForStatus(result.httpStatus),
-				}),
-			});
-			return;
+			const reason = { kind: "blocked", cause: blockedCauseForStatus(result.httpStatus) } as const;
+			await crawlStore.markCrawlFailed({ url, reason: JSON.stringify(reason) });
+			return { kind: "failed", reason };
 		}
-		if (result.status === "not-modified") return;
+		if (result.status === "not-modified") return { kind: "kept", comparison: "compared" };
 		await articleStore.writeContent({ url, content: result.article.html });
 		// Prod records the crawl instant via the RefreshArticleContent Lambda; dev's
 		// inline crawl must stamp it too, otherwise contentFetchedAt stays unset.
 		await articleStore.setContentFetchedAt({ url, at: new Date().toISOString() });
 		await crawlStore.markCrawlReady({ url });
 		await finaliseSummaryFromContent({ url, html: result.article.html });
+		return { kind: "replaced" };
 	};
 	const { publishLinkQueued } = initInMemoryLinkQueued({ logger: consoleLogger });
 	const { publishLinkDequeued } = initInMemoryLinkDequeued({ logger: consoleLogger });
@@ -533,7 +530,8 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 	const { publishRecrawlLinkInitiated: logOnlyPublishRecrawlLinkInitiated } = initInMemoryRecrawlLinkInitiated({ logger: consoleLogger });
 	const publishRecrawlLinkInitiated: typeof logOnlyPublishRecrawlLinkInitiated = async (params) => {
 		await logOnlyPublishRecrawlLinkInitiated(params);
-		await runCrawlAndSummariseInline(params.url);
+		const outcome = await runCrawlAndSummariseInline(params.url);
+		crawlStore.settleOperatorRecrawl({ url: params.url, attemptId: params.saveAttemptId, outcome });
 	};
 	const { publishRefreshArticleContent } = initInMemoryRefreshArticleContent({ logger: consoleLogger });
 	const { publishRemoveMyContent } = initInMemoryRemoveMyContent({ logger: consoleLogger });
@@ -746,7 +744,9 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		findArticleCrawlStatus: crawlStore.findArticleCrawlStatus,
 		findArticleCrawlStatuses: batchFromSingular(crawlStore.findArticleCrawlStatus),
 		markCrawlPending: crawlStore.markCrawlPending,
-		forceMarkCrawlPending: crawlStore.forceMarkCrawlPending,
+		startOperatorRecrawl: crawlStore.startOperatorRecrawl,
+		findOperatorRecrawl: crawlStore.findOperatorRecrawl,
+		failOperatorRecrawlDispatch: crawlStore.failOperatorRecrawlDispatch,
 		refreshArticleIfStale,
 		refreshArticleIfStaleStored,
 		resolveCanonicalIdentity,

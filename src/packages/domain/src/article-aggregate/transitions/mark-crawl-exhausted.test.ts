@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { SaveAttemptIdSchema } from "@packages/article-state-types";
 import type { Article } from "../article.types";
 import { markCrawlExhausted } from "./mark-crawl-exhausted";
+
+const saveAttemptId = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001");
 
 function buildArticle(overrides: Partial<Article> = {}): Article {
 	return {
@@ -23,6 +26,7 @@ function buildArticle(overrides: Partial<Article> = {}): Article {
 describe("markCrawlExhausted", () => {
 	it("flips crawl to failed with the supplied tagged-union reason", () => {
 		const { article } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 4 },
 			receiveCount: 4,
 		});
@@ -35,6 +39,7 @@ describe("markCrawlExhausted", () => {
 
 	it("flips summary to failed with kind=crawl-failed (the cross-axis pairing the four DLQ handlers used to inline)", () => {
 		const { article } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 4 },
 			receiveCount: 4,
 		});
@@ -48,7 +53,7 @@ describe("markCrawlExhausted", () => {
 	it("stringifies exhausted-retries as a bare label, keeping receiveCount only in the structured effect field so a future crawl parse-error sink could not double it (mirrors the summary axis)", () => {
 		const { effects } = markCrawlExhausted(
 			buildArticle({ url: "https://example.com/post" }),
-			{ reason: { kind: "exhausted-retries", receiveCount: 7 }, receiveCount: 7 },
+			{ reason: { kind: "exhausted-retries", receiveCount: 7 }, receiveCount: 7, saveAttemptId },
 		);
 
 		assert.deepEqual(effects, [
@@ -63,6 +68,7 @@ describe("markCrawlExhausted", () => {
 
 	it("declares writes for crawl and summary so the aggregate save scopes to the two axes the transition mutated", () => {
 		const { writes } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 1 },
 			receiveCount: 1,
 		});
@@ -86,6 +92,7 @@ describe("markCrawlExhausted", () => {
 		});
 
 		const { article } = markCrawlExhausted(before, {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 1 },
 			receiveCount: 1,
 		});
@@ -100,6 +107,7 @@ describe("markCrawlExhausted", () => {
 		const snapshot = JSON.parse(JSON.stringify(before));
 
 		markCrawlExhausted(before, {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 1 },
 			receiveCount: 1,
 		});
@@ -109,6 +117,7 @@ describe("markCrawlExhausted", () => {
 
 	it("stringifies parse-error reasons for the publish-crawl-article-failed effect", () => {
 		const { effects } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "parse-error", detail: "missing <article>" },
 			receiveCount: 1,
 		});
@@ -120,6 +129,7 @@ describe("markCrawlExhausted", () => {
 
 	it("stringifies capture-unreadable reasons for the publish-crawl-article-failed effect", () => {
 		const { effects } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "capture-unreadable", detail: "no readable article candidate: none" },
 			receiveCount: 1,
 		});
@@ -131,6 +141,7 @@ describe("markCrawlExhausted", () => {
 
 	it("stringifies fetch-failed reasons with and without httpStatus", () => {
 		const { effects: withStatus } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "fetch-failed", httpStatus: 503 },
 			receiveCount: 1,
 		});
@@ -142,6 +153,7 @@ describe("markCrawlExhausted", () => {
 		assert.equal(withStatusEffect.reason, "fetch-failed: HTTP 503");
 
 		const { effects: withoutStatus } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "fetch-failed" },
 			receiveCount: 1,
 		});
@@ -155,6 +167,7 @@ describe("markCrawlExhausted", () => {
 
 	it("stringifies blocked reasons with cause", () => {
 		const { effects } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "blocked", cause: "edge-block" },
 			receiveCount: 1,
 		});
@@ -165,6 +178,7 @@ describe("markCrawlExhausted", () => {
 
 	it("stringifies not-found reasons with the httpStatus", () => {
 		const { effects } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "not-found", httpStatus: 404 },
 			receiveCount: 1,
 		});
@@ -175,6 +189,7 @@ describe("markCrawlExhausted", () => {
 
 	it("stringifies processing-failed reasons with the notice", () => {
 		const { effects } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "processing-failed", notice: "This book is protected by DRM." },
 			receiveCount: 1,
 		});
@@ -185,6 +200,7 @@ describe("markCrawlExhausted", () => {
 
 	it("stringifies origin-unreachable with httpStatus, with code, and bare", () => {
 		const { effects: withStatus } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "origin-unreachable", httpStatus: 522 },
 			receiveCount: 1,
 		});
@@ -196,6 +212,7 @@ describe("markCrawlExhausted", () => {
 		assert.equal(withStatusEffect.reason, "origin-unreachable: HTTP 522");
 
 		const { effects: withCode } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "origin-unreachable", code: "ENOTFOUND" },
 			receiveCount: 1,
 		});
@@ -206,6 +223,7 @@ describe("markCrawlExhausted", () => {
 		assert.equal(withCodeEffect.reason, "origin-unreachable: ENOTFOUND");
 
 		const { effects: bare } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
 			reason: { kind: "origin-unreachable" },
 			receiveCount: 1,
 		});
@@ -223,6 +241,7 @@ describe("markCrawlExhausted", () => {
 		});
 
 		const { article } = markCrawlExhausted(alreadyFailed, {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 2 },
 			receiveCount: 2,
 		});
@@ -242,6 +261,7 @@ describe("markCrawlExhausted", () => {
 		});
 
 		const { writes, article } = markCrawlExhausted(alreadyFailed, {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 2 },
 			receiveCount: 2,
 		});
@@ -262,6 +282,7 @@ describe("markCrawlExhausted", () => {
 		});
 
 		const { effects } = markCrawlExhausted(alreadyFailed, {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 2 },
 			receiveCount: 2,
 		});
@@ -278,6 +299,7 @@ describe("markCrawlExhausted", () => {
 		});
 
 		const { writes, effects } = markCrawlExhausted(bothTerminal, {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 3 },
 			receiveCount: 3,
 		});
@@ -292,6 +314,7 @@ describe("markCrawlExhausted", () => {
 		});
 
 		const { writes, article } = markCrawlExhausted(skippedSummary, {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 1 },
 			receiveCount: 1,
 		});
@@ -309,6 +332,7 @@ describe("markCrawlExhausted", () => {
 		});
 
 		const { writes, article } = markCrawlExhausted(unsupported, {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 1 },
 			receiveCount: 1,
 		});
@@ -324,23 +348,60 @@ describe("markCrawlExhausted", () => {
 		});
 	});
 
-	it("no-ops (empty writes and effects) when crawl is already ready, so a stale dead-lettered retry cannot clobber a row another path healed", () => {
+	it("proposes the exhaustion over a ready article without writing its axes, and declares it a withdrawal the orchestrator may refuse", () => {
 		const healed = buildArticle({
 			crawl: { kind: "ready" },
 			summary: { kind: "ready", summary: "already generated" },
 		});
 
-		const { article, effects, writes } = markCrawlExhausted(healed, {
+		const { article, effects, writes, attempt } = markCrawlExhausted(healed, {
+			saveAttemptId,
 			reason: { kind: "exhausted-retries", receiveCount: 4 },
 			receiveCount: 4,
 		});
 
 		assert.deepEqual(writes, []);
-		assert.deepEqual(effects, []);
+		assert.deepEqual(effects, [
+			{
+				kind: "publish-crawl-article-failed",
+				url: "https://example.com/article",
+				reason: "exhausted-retries",
+				receiveCount: 4,
+			},
+		]);
 		assert.deepEqual(article.crawl, { kind: "ready" });
-		assert.deepEqual(article.summary, {
-			kind: "ready",
-			summary: "already generated",
+		assert.equal(attempt.withdrawal, "unless-published");
+	});
+
+	it("ends the save attempt as failed with the supplied reason when the crawl was pending", () => {
+		const { attempt } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
+			reason: { kind: "exhausted-retries", receiveCount: 4 },
+			receiveCount: 4,
+		});
+
+		assert.deepEqual(attempt, {
+			saveAttemptId,
+			outcome: { kind: "failed", reason: { kind: "exhausted-retries", receiveCount: 4 } },
+			withdrawal: "unless-published",
+		});
+	});
+
+	it("ends the save attempt as failed with the row's own failure reason when the crawl axis was already failed", () => {
+		const alreadyFailed = buildArticle({
+			crawl: { kind: "failed", reason: { kind: "origin-unreachable", httpStatus: 522 } },
+		});
+
+		const { attempt } = markCrawlExhausted(alreadyFailed, {
+			saveAttemptId,
+			reason: { kind: "exhausted-retries", receiveCount: 2 },
+			receiveCount: 2,
+		});
+
+		assert.deepEqual(attempt, {
+			saveAttemptId,
+			outcome: { kind: "failed", reason: { kind: "origin-unreachable", httpStatus: 522 } },
+			withdrawal: "unless-published",
 		});
 	});
 });

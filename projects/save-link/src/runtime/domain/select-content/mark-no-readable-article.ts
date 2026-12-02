@@ -1,11 +1,8 @@
 import type { CrawlFailureReason } from "@packages/article-state-types";
-import type { Article, AggregateField, Effect } from "@packages/domain/article-aggregate";
+import type { SaveAttemptId } from "@packages/domain/article";
+import type { Article, AttemptEndingResult } from "@packages/domain/article-aggregate";
 
-export function markNoReadableArticle(article: Article, input: { reason: CrawlFailureReason }): {
-	article: Article;
-	writes: readonly AggregateField[];
-	effects: readonly Effect[];
-} {
+export function markNoReadableArticle(article: Article, input: { reason: CrawlFailureReason; saveAttemptId: SaveAttemptId }): AttemptEndingResult {
 	return {
 		article: {
 			...article,
@@ -14,5 +11,6 @@ export function markNoReadableArticle(article: Article, input: { reason: CrawlFa
 		},
 		writes: ["crawl", "summary"],
 		effects: [{ kind: "publish-crawl-article-completed", url: article.url }],
+		attempt: { saveAttemptId: input.saveAttemptId, outcome: { kind: "failed", reason: input.reason }, withdrawal: "verified-unpublished" },
 	};
 }

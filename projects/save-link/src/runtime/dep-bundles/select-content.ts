@@ -1,4 +1,5 @@
 import { initCanonicalAliasStore, initDynamoDbMeteredLegLedger } from "@packages/article-store";
+import { initReadServedBody, type ReadServedBody } from "../providers/article-store/read-served-body";
 import { initRunMeteredLeg, type RunMeteredLeg } from "../domain/metered-leg/run-metered-leg";
 import { initFetchRedditPostCard, initFetchYouTubeVideoCard, type FetchRedditPostCard, type FetchYouTubeVideoCard } from "@packages/crawl-article";
 import { initSelectionSourceIdentity } from "./source-identity";
@@ -42,6 +43,7 @@ export type SelectContentDepBundle = {
 	writeCanonicalContent: WriteCanonicalContent;
 	recordCrawlVersion: RecordCrawlVersion;
 	readCanonicalContent: FindArticleContent;
+	readServedBody: ReadServedBody;
 	deepseekCallFailedLog: Logger.Typed<DeepseekCallFailedLogLine>;
 	fetchYouTubeVideoCard: FetchYouTubeVideoCard;
 	fetchRedditPostCard: FetchRedditPostCard;
@@ -85,6 +87,7 @@ export function initSelectContentDepBundle(deps: {
 	const sourceIdentity = initSelectionSourceIdentity({ findIdentityRow: identities.findIdentityRow });
 	return {
 		...sourceIdentity,
+		readServedBody: initReadServedBody({ dynamoClient: deps.dynamoClient, s3Client: deps.s3Client, tableName: deps.articlesTable, bucketName: deps.contentBucketName }),
 		readCanonicalContent: initFindArticleContent({ dynamoClient: deps.dynamoClient, s3Client: deps.s3Client, tableName: deps.articlesTable }).findArticleContent,
 		readTierSource,
 		listAvailableTierSources,

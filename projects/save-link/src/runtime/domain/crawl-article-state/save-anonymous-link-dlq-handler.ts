@@ -27,6 +27,7 @@ export function initSaveAnonymousLinkDlqHandler(
 				input: {
 					reason: { kind: "exhausted-retries", receiveCount } as const,
 					receiveCount,
+					saveAttemptId: command.saveAttemptId,
 				},
 			});
 			logger.error(`[SaveAnonymousLinkDlq] dead-lettered after ${receiveCount} receives (messageId ${messageId}); marking crawl exhausted`, { url: command.url });

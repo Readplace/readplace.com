@@ -117,13 +117,13 @@ export function initCommitDeferredCrawl(deps: {
 		}
 		await transitionAndPersist(markCrawlBlocked, {
 			url: ctx.url,
-			input: { reason: { kind: "blocked", cause: "spend-capped" } },
+			input: { reason: { kind: "blocked", cause: "spend-capped" }, saveAttemptId: ctx.saveAttemptId },
 		});
 		return { via: "committed-in-process" };
 	};
 
-	const resolveBlocked = async (ctx: { url: string; httpStatus: number }): Promise<CrawlTermination> => {
-		const { url, httpStatus } = ctx;
+	const resolveBlocked = async (ctx: { url: string; httpStatus: number; saveAttemptId: SaveAttemptId }): Promise<CrawlTermination> => {
+		const { url, httpStatus, saveAttemptId } = ctx;
 		logParseError({ url, reason: `crawl-blocked: HTTP ${httpStatus}` });
 		await emitTier1FailureOutcome({ url });
 		/* The origin's edge refuses this egress IP, which no retry from this
@@ -137,19 +137,21 @@ export function initCommitDeferredCrawl(deps: {
 					kind: "blocked",
 					cause: blockedCauseForStatus(httpStatus),
 				},
+				saveAttemptId,
 			},
 		});
 		return { via: "committed-in-process" };
 	};
 
-	const resolveUnreadable = async (ctx: { url: string; detail: string }): Promise<CrawlTermination> => {
-		const { url, detail } = ctx;
+	const resolveUnreadable = async (ctx: { url: string; detail: string; saveAttemptId: SaveAttemptId }): Promise<CrawlTermination> => {
+		const { url, detail, saveAttemptId } = ctx;
 		logParseError({ url, reason: detail });
 		await emitTier1FailureOutcome({ url });
 		await transitionAndPersist(markCrawlFailed, {
 			url,
 			input: {
 				reason: { kind: "parse-error", detail },
+				saveAttemptId,
 			},
 		});
 		return { via: "committed-in-process" };

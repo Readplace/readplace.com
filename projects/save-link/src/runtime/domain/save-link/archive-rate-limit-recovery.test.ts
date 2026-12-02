@@ -91,6 +91,7 @@ it("judges the retained archive 429 after the retry and proxy fail, and keeps th
 			readability: [{ candidate: "A", readable: false }, { candidate: "B", readable: true }],
 		}) } }] });
 	const selection = await initPrepareContentSelection({
+		readServedBody: async () => undefined,
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
 		loadArticle: async () => ({
 			url: ORIGINAL,

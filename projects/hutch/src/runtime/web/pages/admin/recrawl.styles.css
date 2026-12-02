@@ -41,6 +41,10 @@
   color: var(--muted-foreground);
 }
 
+.admin-recrawl__attempt {
+  margin: 0 0 1rem;
+}
+
 .admin-recrawl-landing {
   background: var(--muted);
   flex: 1 1 auto;

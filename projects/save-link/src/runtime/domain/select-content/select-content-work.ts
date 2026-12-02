@@ -31,6 +31,7 @@ import { resolveCanonicalImageUrl } from "./resolve-canonical-image-url";
 import { resolveCanonicalPublishedOn } from "./resolve-canonical-published-on";
 import { type LiveAttempt, type PreparedContentSelection, type SelectionMode, initLogContentSelection, initPrepareContentSelection } from "./prepare-content-selection";
 import { markNoReadableArticle } from "./mark-no-readable-article";
+import { keepUncomparableCanonical } from "./keep-uncomparable-canonical";
 import { SELECT_CONTENT_MAX_RECEIVE_COUNT } from "./max-receive-count";
 import { SELECT_CONTENT_TIMEOUTS } from "./timeouts";
 import { ContentJudgeClaimHeldError, ContentJudgeInFlightError, initJudgeUnderLedger } from "./judge-under-ledger";
@@ -46,6 +47,7 @@ export interface SelectContentDependencies {
 	recordCrawlVersion: RecordCrawlVersion;
 	loadArticle: LoadArticle;
 	readCanonicalContent: FindArticleContent;
+	readServedBody: (url: string) => Promise<string | undefined>;
 	transitionAndPersist: TransitionAndPersist;
 	resolveOriginalUrl: (url: string) => Promise<string>;
 	verifyWrapperSource: VerifyWrapperSource;
@@ -107,6 +109,23 @@ function noReadableReason(params: { selection: PreparedContentSelection; saveAtt
 	return { kind: "parse-error", detail };
 }
 
+function liveErrorReason(httpStatus: number | undefined): CrawlFailureReason {
+	if (httpStatus === 404 || httpStatus === 410) return { kind: "not-found", httpStatus };
+	if (httpStatus !== undefined && (httpStatus === 429 || isBlockClassStatus(httpStatus))) return { kind: "blocked", cause: blockedCauseForStatus(httpStatus) };
+	return { kind: "fetch-failed", httpStatus };
+}
+
+function keptCopyOutcome(params: { selection: PreparedContentSelection; saveAttemptId: SaveAttemptId; liveAttempt?: LiveAttempt }) {
+	const { selection, liveAttempt } = params;
+	const live = selection.sources.filter((source) => source.metadata.kind === "live" && source.metadata.attemptId === params.saveAttemptId);
+	const errored = live.find((source) => selection.liveErrorExcludedIds.includes(source.metadata.id));
+	if (errored !== undefined) return { kind: "failed", reason: liveErrorReason(errored.metadata.httpStatus) } as const;
+	if (liveAttempt?.outcome === "no-body" && live.length === 0) {
+		return { kind: "failed", reason: liveAttempt.failureReason ?? { kind: "fetch-failed", detail: "the live crawl returned no body" } } as const;
+	}
+	return { kind: "kept", comparison: "compared" } as const;
+}
+
 type OEmbedCard = { selectionRule: "video-card-fallback" | "post-card-fallback"; served: string; siteName: string; title: string; excerpt: string; wordCount: number; sourceUrl: string; imageUrl: string | undefined; html: string };
 
 async function fetchOEmbedCard(deps: SelectContentDependencies, originalUrl: string, mode: SelectionMode): Promise<OEmbedCard | undefined> {
@@ -144,7 +163,8 @@ export function initSelectContentWorkUnderLease(deps: SelectContentDependencies,
 			return { kind: "refused" };
 		}
 		const keepRow = params.liveAttempt?.outcome === "deferred" || prepared.legacyCanonicalWithheld;
-		const nothingReadable = prepared.selected === undefined && !keepRow && prepared.selectionRule !== "judge-deferred";
+		const uncomparable = prepared.committedBody === "uncomparable";
+		const nothingReadable = prepared.selected === undefined && !keepRow && !uncomparable && prepared.selectionRule !== "judge-deferred";
 		const recovered = nothingReadable ? await recoverOEmbedCard(deps, { url: params.url, saveAttemptId: params.saveAttemptId, originalUrl: prepared.originalUrl, mode: params.mode }) : undefined;
 		const selection: PreparedContentSelection = recovered === undefined ? prepared : {
 			...prepared, selected: recovered.source, outcome: "selected", selectionRule: recovered.card.selectionRule, sources: [...prepared.sources, recovered.source],
@@ -153,10 +173,13 @@ export function initSelectContentWorkUnderLease(deps: SelectContentDependencies,
 		const expected = selection.article.contentSelection;
 		const source = selection.selected;
 		if (source === undefined) {
-			if (!keepRow && selection.selectionRule === "judge-deferred") {
-				await deps.transitionAndPersist(markCrawlAwaitingReader, { url: params.url, input: { deferredLeg: "content-judge" }, selectionExpected: { snapshot: expected } });
+			if (!keepRow && uncomparable) {
+				const kept = params.mode === "refresh" ? { mode: params.mode, refreshed: params.refresh } : { mode: params.mode };
+				await deps.transitionAndPersist(keepUncomparableCanonical, { url: params.url, input: { saveAttemptId: params.saveAttemptId, ...kept }, selectionExpected: { snapshot: expected } });
+			} else if (!keepRow && selection.selectionRule === "judge-deferred") {
+				await deps.transitionAndPersist(markCrawlAwaitingReader, { url: params.url, input: { deferredLeg: "content-judge", saveAttemptId: params.saveAttemptId, withdrawal: "verified-unpublished" }, selectionExpected: { snapshot: expected } });
 			} else if (nothingReadable) {
-				await deps.transitionAndPersist(markNoReadableArticle, { url: params.url, input: { reason: noReadableReason({ selection, saveAttemptId: params.saveAttemptId, liveAttempt: params.liveAttempt }) }, selectionExpected: { snapshot: expected } });
+				await deps.transitionAndPersist(markNoReadableArticle, { url: params.url, input: { reason: noReadableReason({ selection, saveAttemptId: params.saveAttemptId, liveAttempt: params.liveAttempt }), saveAttemptId: params.saveAttemptId }, selectionExpected: { snapshot: expected } });
 			}
 			return { kind: "settled", selection };
 		}
@@ -166,11 +189,11 @@ export function initSelectContentWorkUnderLease(deps: SelectContentDependencies,
 		const display = selection.outcome === "retained" ? { kind: "row" } as const : { kind: "candidate" } as const;
 		const canonicalCommit = { ...(await deps.writeCanonicalContent({ url: params.url, source })), originalUrl: selection.originalUrl, expected };
 		if (params.mode === "recrawl" && selection.outcome === "retained") {
-			await deps.transitionAndPersist(recrawlTieKeptCanonical, { url: params.url, input: { now: crawledAt, publishedOn: metadata.publishedOn, display: freshTierOneDisplay({ selection, candidates: params.candidates }) }, canonicalCommit });
+			await deps.transitionAndPersist(recrawlTieKeptCanonical, { url: params.url, input: { now: crawledAt, publishedOn: metadata.publishedOn, display: freshTierOneDisplay({ selection, candidates: params.candidates }), saveAttemptId: params.saveAttemptId, attemptOutcome: keptCopyOutcome({ selection, saveAttemptId: params.saveAttemptId, liveAttempt: params.liveAttempt }) }, canonicalCommit });
 		} else if (params.mode === "recrawl") {
 			await deps.transitionAndPersist(recrawlPromoteTier, {
 				url: params.url,
-				input: { winnerTier: source.tier, metadata, estimatedReadTime: source.metadata.estimatedReadTime, contentFetchedAt: crawledAt, now: crawledAt, canonicalContentHash },
+				input: { winnerTier: source.tier, metadata, estimatedReadTime: source.metadata.estimatedReadTime, contentFetchedAt: crawledAt, now: crawledAt, canonicalContentHash, saveAttemptId: params.saveAttemptId },
 				canonicalCommit,
 			});
 		} else if (params.mode === "refresh") {
@@ -254,10 +277,10 @@ export async function selectRecord(params: {
 	logFields: Record<string, unknown>;
 }): Promise<SQSBatchItemFailure | undefined> {
 	const { deps, policy, record } = params;
-	let recordUrl: string | undefined;
+	let failedRequest: Pick<SelectContentRequest, "url" | "saveAttemptId"> | undefined;
 	try {
 		const request = params.toRequest();
-		recordUrl = request.url;
+		failedRequest = request;
 		await params.selectContent({ ...request, claimId: record.messageId, remainingTimeMs: params.remainingTimeMs });
 		return undefined;
 	} catch (error) {
@@ -281,11 +304,12 @@ export async function selectRecord(params: {
 				ids: {},
 			}));
 		}
-		if (policy.onExhaustion === "mark-crawl-exhausted" && recordUrl !== undefined && receiveCount >= SELECT_CONTENT_MAX_RECEIVE_COUNT) {
+		if (policy.onExhaustion === "mark-crawl-exhausted" && failedRequest !== undefined && receiveCount >= SELECT_CONTENT_MAX_RECEIVE_COUNT) {
+			const recordUrl = failedRequest.url;
 			try {
 				await deps.transitionAndPersist(markCrawlExhausted, {
 					url: recordUrl,
-					input: { reason: { kind: "exhausted-retries", receiveCount } as const, receiveCount },
+					input: { reason: { kind: "exhausted-retries", receiveCount } as const, receiveCount, saveAttemptId: failedRequest.saveAttemptId },
 				});
 				deps.logger.error(formatErrorLogLine({
 					message: `[${policy.tag}] dead-lettered after ${receiveCount} receives (messageId ${record.messageId}); marking crawl exhausted`,

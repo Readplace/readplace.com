@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { CandidateIdSchema } from "@packages/domain/article";
-import { type Article, type SelectionConflict, SelectionSnapshotChangedError } from "@packages/domain/article-aggregate";
+import { CandidateIdSchema, SaveAttemptIdSchema } from "@packages/domain/article";
+import { type Article, ArticleChangedSinceLoadError, type SelectionConflict, SelectionSnapshotChangedError } from "@packages/domain/article-aggregate";
 import { initInMemoryArticleStore } from "./in-memory-article-store";
 
 const refusedAs = (conflict: SelectionConflict) => (error: unknown) => error instanceof SelectionSnapshotChangedError && error.conflict === conflict;
@@ -168,6 +168,69 @@ describe("initInMemoryArticleStore", () => {
 			await committing(store);
 
 			assert.deepEqual(await store.load(url), tombstoned);
+		});
+	});
+
+	describe("a save that withdraws the article", () => {
+		const url = "https://example.com/withdrawn";
+		const failed: Article = { ...buildArticle(url), crawl: { kind: "failed", reason: { kind: "not-found", httpStatus: 404 } } };
+		const committed = { candidateId: CandidateIdSchema.parse("committed"), contentLocation: "s3://content/committed.html" };
+
+		it("is refused once the row is ready", async () => {
+			const store = initInMemoryArticleStore();
+			store.seed(buildArticle(url));
+
+			await assert.rejects(store.save({ article: failed, writes: ["crawl"], unpublishedExpected: { snapshot: undefined } }), ArticleChangedSinceLoadError);
+			assert.deepEqual((await store.load(url))?.crawl, { kind: "ready" });
+		});
+
+		it("is refused once the canonical moved from the one the decision read", async () => {
+			const store = initInMemoryArticleStore();
+			store.seed({ ...buildArticle(url), crawl: { kind: "pending", pendingSince: "2026-01-01T00:00:00.000Z" }, contentSelection: committed });
+
+			await assert.rejects(store.save({ article: failed, writes: ["crawl"], unpublishedExpected: { snapshot: undefined } }), ArticleChangedSinceLoadError);
+		});
+
+		it("lands on a row that is still unpublished under the same canonical", async () => {
+			const store = initInMemoryArticleStore();
+			store.seed({ ...buildArticle(url), crawl: { kind: "pending", pendingSince: "2026-01-01T00:00:00.000Z" }, contentSelection: committed });
+
+			await store.save({ article: { ...failed, contentSelection: committed }, writes: ["crawl"], unpublishedExpected: { snapshot: committed } });
+
+			assert.deepEqual((await store.load(url))?.crawl, failed.crawl);
+		});
+
+		it("leaves a purged row alone", async () => {
+			const store = initInMemoryArticleStore();
+			const purged = { ...buildArticle(url), purgedAt: "2026-01-02T00:00:00.000Z" };
+			store.seed(purged);
+
+			await store.save({ article: failed, writes: ["crawl"], unpublishedExpected: { snapshot: undefined } });
+
+			assert.deepEqual(await store.load(url), purged);
+		});
+	});
+
+	describe("a save that settles an operator recrawl", () => {
+		const url = "https://example.com/recrawled";
+		const attemptId = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001");
+		const newerAttemptId = SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000002");
+		const settled: Article = { ...buildArticle(url), operatorRecrawl: { attemptId, requestedAt: "2026-01-01T00:00:00.000Z", outcome: { kind: "replaced", settledAt: "2026-01-01T00:01:00.000Z" } } };
+
+		it("is refused when a newer request replaced the attempt", async () => {
+			const store = initInMemoryArticleStore();
+			store.seed({ ...buildArticle(url), operatorRecrawl: { attemptId: newerAttemptId, requestedAt: "2026-01-01T00:00:30.000Z", outcome: { kind: "pending" } } });
+
+			await assert.rejects(store.save({ article: settled, writes: ["operatorRecrawl"], operatorRecrawlExpected: attemptId }), ArticleChangedSinceLoadError);
+		});
+
+		it("lands while the row still holds that attempt", async () => {
+			const store = initInMemoryArticleStore();
+			store.seed({ ...buildArticle(url), operatorRecrawl: { attemptId, requestedAt: "2026-01-01T00:00:00.000Z", outcome: { kind: "pending" } } });
+
+			await store.save({ article: settled, writes: ["operatorRecrawl"], operatorRecrawlExpected: attemptId });
+
+			assert.deepEqual((await store.load(url))?.operatorRecrawl, settled.operatorRecrawl);
 		});
 	});
 });

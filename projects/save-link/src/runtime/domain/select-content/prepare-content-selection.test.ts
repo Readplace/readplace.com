@@ -95,6 +95,7 @@ type Dependencies = Omit<Parameters<typeof initPrepareContentSelection>[0], "jud
 function setup(overrides: Partial<Dependencies> = {}) {
 	const deps: Dependencies = {
 		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
+		readServedBody: async () => undefined,
 		readCanonicalContent: async () => undefined, loadArticle: async () => article(), listAvailableTierSources: async () => [],
 		selectMostCompleteContent: async () => ({ kind: "none", reason: "No readable article" }),
 		resolveOriginalUrl: async () => URL, verifyWrapperSource: async () => ({ originalUrl: URL, sourceUrl: ARCHIVE }),
@@ -751,6 +752,7 @@ describe("initPrepareContentSelection", () => {
 		live.metadata.httpStatus = 200;
 		const rejectingJudge = initSelectMostCompleteContent({ createChatCompletion: async () => { throw Object.assign(new Error("bad request"), { status: 400 }); }, logger: noopLogger, deepseekCallFailedLog: noopLogger }).selectMostCompleteContent;
 		const prepare = initPrepareContentSelection({
+			readServedBody: async () => undefined,
 			coverageRuleModes: ALL_COVERAGE_RULES_OFF,
 			readCanonicalContent: async () => undefined, loadArticle: async () => article(), listAvailableTierSources: async () => [live],
 			judge: initJudgeUnderLedger({ selectMostCompleteContent: rejectingJudge, runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => new Date(NOW) }), logger: noopLogger, now: () => new Date(NOW) }), claimTtlMs: 60_000, heldClaim: "wait-for-holder" }), resolveOriginalUrl: async () => URL, verifyWrapperSource: async () => undefined,
@@ -768,6 +770,7 @@ describe("initPrepareContentSelection", () => {
 		blank.metadata.httpStatus = 200;
 		const rejectingJudge = initSelectMostCompleteContent({ createChatCompletion: async () => { throw Object.assign(new Error("bad request"), { status: 400 }); }, logger: noopLogger, deepseekCallFailedLog: noopLogger }).selectMostCompleteContent;
 		const prepare = initPrepareContentSelection({
+			readServedBody: async () => undefined,
 			coverageRuleModes: ALL_COVERAGE_RULES_OFF,
 			readCanonicalContent: async () => undefined, loadArticle: async () => article(), listAvailableTierSources: async () => [blank],
 			judge: initJudgeUnderLedger({ selectMostCompleteContent: rejectingJudge, runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => new Date(NOW) }), logger: noopLogger, now: () => new Date(NOW) }), claimTtlMs: 60_000, heldClaim: "wait-for-holder" }), resolveOriginalUrl: async () => URL, verifyWrapperSource: async () => undefined,
@@ -1664,6 +1667,7 @@ describe("coverage losses in content selection", () => {
 		archived.metadata.httpStatus = 200;
 		const rejectingJudge = initSelectMostCompleteContent({ createChatCompletion: async () => { throw Object.assign(new Error("bad request"), { status: 400 }); }, logger: noopLogger, deepseekCallFailedLog: noopLogger }).selectMostCompleteContent;
 		const prepare = initPrepareContentSelection({
+			readServedBody: async () => undefined,
 			coverageRuleModes: ENFORCE,
 			readCanonicalContent: async () => undefined, loadArticle: async () => article(), listAvailableTierSources: async () => [lossy, archived],
 			judge: initJudgeUnderLedger({ selectMostCompleteContent: rejectingJudge, runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => new Date(NOW) }), logger: noopLogger, now: () => new Date(NOW) }), claimTtlMs: 60_000, heldClaim: "wait-for-holder" }), resolveOriginalUrl: async () => URL, verifyWrapperSource: async () => ({ originalUrl: URL, sourceUrl: ARCHIVE }),

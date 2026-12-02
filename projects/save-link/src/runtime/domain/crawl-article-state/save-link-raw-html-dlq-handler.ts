@@ -17,7 +17,7 @@ export function initSaveLinkRawHtmlDlqHandler(
 	const { transitionAndPersist, logger } = deps;
 
 	return initSqsRecordHandler({
-		definition: { detailSchema: SaveLinkRawHtmlCommand.detailSchema.pick({ url: true }) },
+		definition: { detailSchema: SaveLinkRawHtmlCommand.detailSchema.pick({ url: true, saveAttemptId: true }).partial({ saveAttemptId: true }) },
 		logger,
 		failure: { message: "[SaveLinkRawHtmlDlq] record failed" },
 		malformed: { policy: "retry" },
@@ -27,6 +27,7 @@ export function initSaveLinkRawHtmlDlqHandler(
 				input: {
 					reason: { kind: "exhausted-retries", receiveCount } as const,
 					receiveCount,
+					saveAttemptId: command.saveAttemptId,
 				},
 			});
 			logger.error(`[SaveLinkRawHtmlDlq] dead-lettered after ${receiveCount} receives (messageId ${messageId}); marking crawl exhausted`, { url: command.url });
