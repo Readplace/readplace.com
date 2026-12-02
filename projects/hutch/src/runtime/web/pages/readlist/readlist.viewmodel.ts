@@ -166,6 +166,8 @@ export interface ReadlistViewModel {
 	paidFeaturesLocked: boolean;
 }
 
+const CANCELLATION_WARNING_LEAD_MS = 30 * 86_400_000;
+
 function formatTrialDaysLeft(trialEndsAt: string, now: Date): { daysLeft: number; daysLeftWord: "day" | "days" } {
 	const remaining = new Date(trialEndsAt).getTime() - now.getTime();
 	const daysLeft = Math.max(1, Math.ceil(remaining / 86_400_000));
@@ -195,6 +197,9 @@ export function toSubscriptionBannerState(
 			};
 		}
 		case "cancellation-scheduled":
+			if (Date.parse(access.cancellationEffectiveAt) - now.getTime() > CANCELLATION_WARNING_LEAD_MS) {
+				return { state: "none" };
+			}
 			return {
 				state: "cancellation-scheduled",
 				cancellationEffectiveAt: toAbsoluteDate({ iso: access.cancellationEffectiveAt }),

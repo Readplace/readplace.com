@@ -24,6 +24,7 @@ import {
 	renameableSlugs,
 } from "./page-interactions";
 import { neutraliseVolatileChrome } from "./page-measurements.browser";
+import { cancellationEndInsideWarning, pinCancellationEndDate } from "./cancellation-warning-seed";
 import { trialEndShowingTiles } from "./trial-countdown-seed";
 
 const BASE_URL = `http://127.0.0.1:${requireEnv("E2E_PORT")}`;
@@ -753,12 +754,13 @@ test.describe("Readplace holds its ink when the screen has only greys", () => {
 			assert.equal(created.status(), 201, "the e2e user fixture must create the owner");
 			const { userId } = CreatedUser.parse(await created.json());
 			const seeded = await page.request.post(`${BASE_URL}/e2e/seed-subscription-state`, {
-				data: { userId, state: "cancellation-scheduled", at: "2027-03-01T00:00:00.000Z" },
+				data: { userId, state: "cancellation-scheduled", at: cancellationEndInsideWarning() },
 			});
 			assert.equal(seeded.status(), 201, "the subscription-state seed endpoint must answer 201");
 			await loginAs(page, email);
 			await expect(page.locator("[data-test-subscription-chip]")).toBeVisible();
 			await settle(page, "[data-test-subscription-banner]");
+			await pinCancellationEndDate(page);
 
 			await expect(page.locator("[data-test-subscription-banner]")).toHaveScreenshot(
 				`eink-subscription-chip-${theme}.png`,

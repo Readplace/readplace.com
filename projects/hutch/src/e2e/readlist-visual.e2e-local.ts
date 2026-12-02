@@ -35,6 +35,7 @@ import {
 import { growRailToFitOpenFlyout } from "./readlist.browser";
 import { neutraliseVolatileChrome, pageOverflowsSideways } from "./page-measurements.browser";
 import { disableLocalTimeTick } from "./reader-failed-notice-visual.browser";
+import { CANCELLATION_DATE_PINS, cancellationEndInsideWarning, pinCancellationEndDate } from "./cancellation-warning-seed";
 import { trialEndShowingTiles } from "./trial-countdown-seed";
 
 const BASE_URL = `http://127.0.0.1:${requireEnv("E2E_PORT")}`;
@@ -1780,7 +1781,7 @@ const SUBSCRIPTION_CANCELLATION: VisualCheckpoint = {
 	},
 	target: SUBSCRIPTION_BANNER,
 	capture: "element",
-	pinnedText: [],
+	pinnedText: CANCELLATION_DATE_PINS,
 };
 
 const SUBSCRIPTION_INACTIVE: VisualCheckpoint = {
@@ -2653,7 +2654,7 @@ test.describe("Readlist subscription banner", () => {
 			await seedSubscriptionState(page, {
 				userId,
 				state: "cancellation-scheduled",
-				at: "2027-03-01T00:00:00.000Z",
+				at: cancellationEndInsideWarning(),
 			});
 			await loginAs(page, email);
 			await gotoReadlistQueue(page, "");
@@ -2685,11 +2686,12 @@ test.describe("Readlist subscription banner on the 300px track", () => {
 		await seedSubscriptionState(page, {
 			userId,
 			state: "cancellation-scheduled",
-			at: "2027-03-01T00:00:00.000Z",
+			at: cancellationEndInsideWarning(),
 		});
 		await loginAs(page, email);
 		await gotoReadlistQueue(page, "");
 		await subscriptionCancellationSettled(page);
+		await pinCancellationEndDate(page);
 
 		const card = await measuredBox(page, SUBSCRIPTION_BANNER);
 		const title = await measuredBox(page, `${SUBSCRIPTION_BANNER} .readlist-subscription__title`);
@@ -3028,7 +3030,7 @@ test.describe("Readlist subscription chip at the reflow minimum", () => {
 		test(`keeps the ${state} chip on one line inside its card at 320px`, async ({ page }, testInfo) => {
 			const email = `readlist-subscription-chip-${state}-${testInfo.workerIndex}-${Date.now()}@example.com`;
 			const userId = await createVerifiedUser(page, email);
-			await seedSubscriptionState(page, { userId, state, at: "2027-03-15T00:00:00.000Z" });
+			await seedSubscriptionState(page, { userId, state, at: cancellationEndInsideWarning() });
 			await loginAs(page, email);
 			await gotoReadlistQueue(page, "");
 			await waitForBrandFonts(page, ["Inter"]);

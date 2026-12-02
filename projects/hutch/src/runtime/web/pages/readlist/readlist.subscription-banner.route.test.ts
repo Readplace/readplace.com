@@ -196,6 +196,34 @@ describe("Readlist page banner state", () => {
 		expect(confirmPopoverKeys(doc)).toEqual(["readlist-create", "add-link", "save-tip"]);
 	});
 
+	it("keeps an annual subscription cancelled just after paying silent on both readlist surfaces, with paid access", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { subscriptionProviders } = harness;
+		const { agent, userId } = await loginUser(harness, "annual-early-cancel@example.com");
+		await subscriptionProviders.upsertActive({
+			userId,
+			subscriptionId: "sub_annual",
+			customerId: "cus_annual",
+			plan: "yearly",
+		});
+		await subscriptionProviders.markPendingCancellation({
+			userId,
+			cancellationEffectiveAt: new Date(Date.now() + 364 * ONE_DAY_MS).toISOString(),
+		});
+		const created = await agent.post("/queue/queues").type("form").send({ label: "Work" });
+		const slug = new URL(created.headers.location, TEST_APP_ORIGIN).searchParams.get("queue");
+		assert(slug, "creating a readlist must land the reader on it");
+
+		for (const path of ["/queue", `/queue/queues/${slug}/preferences`]) {
+			const doc = new JSDOM((await agent.get(path)).text).window.document;
+			const banner = doc.querySelector("[data-test-subscription-banner]");
+			assert(banner, `${path} must render the banner aside`);
+			expect(banner.classList.contains("readlist-subscription--none")).toBe(true);
+			expect(banner.querySelector("[data-test-subscription-chip]")).toBeNull();
+			expect(doc.querySelectorAll("[data-test-needs-upgrade]")).toHaveLength(0);
+		}
+	});
+
 	it("flips banner to the free plan after the cancellation window elapses", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const { subscriptionProviders } = harness;
