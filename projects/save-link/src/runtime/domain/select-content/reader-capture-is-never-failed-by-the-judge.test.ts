@@ -12,6 +12,7 @@ import { initSelectMostCompleteContentHandler } from "./select-most-complete-con
 import { candidateProvenance, type VerifiedTierSource } from "@packages/tier-source";
 import { labelForIndex } from "./select-content-prompt";
 import { markNoReadableArticle } from "./mark-no-readable-article";
+import { keepUncomparableCanonical } from "./keep-uncomparable-canonical";
 import { computeCanonicalContentHash } from "../generate-summary/compute-canonical-content-hash";
 
 const URL = "https://example.com/article";
@@ -207,4 +208,49 @@ it.each([
 	const result = await handler(event({ url: URL, saveAttemptId: ATTEMPT, userId: "reader", candidates: [{ id: capture.metadata.id, tier: capture.tier }] }), buildLambdaContext(), () => {});
 
 	expect({ result, persisted }).toEqual({ result: { batchItemFailures: [] }, persisted: [{ transition: promoteTier, input: expect.objectContaining({ metadata: expect.objectContaining({ contentHash: capture.metadata.contentHash }) }) }] });
+});
+
+const SERVED_BODY = "<article><p>The body readers are served today.</p></article>";
+const SERVED_ROW: Article = { ...FIRST_SAVE, metadata: { ...FIRST_SAVE.metadata, wordCount: 300 }, crawl: { kind: "ready" }, summary: { kind: "skipped", reason: "content-too-short" } };
+
+it.each([
+	{
+		row: "a ready legacy row whose served body has no canonical hash",
+		article: { ...SERVED_ROW, contentSelection: { contentLocation: "s3://content/legacy.html" } },
+		withLive: false,
+		expected: "promoted",
+	},
+	{
+		row: "a ready row whose committed candidate cannot be loaded, when the judge finds nothing readable",
+		article: { ...SERVED_ROW, freshness: { contentFetchedAt: NOW, canonicalContentHash: computeCanonicalContentHash(SERVED_BODY) }, contentSelection: { revision: 2, tier: "tier-1" as const, candidateId: EARLIER_CRAWL_COPY.metadata.id, contentLocation: "s3://content/served.html" } },
+		withLive: true,
+		expected: "kept",
+	},
+])("takes a tapped capture into selection on $row, and keeps the served body rather than failing it", async ({ article, withLive, expected }) => {
+	const capture = candidate({ tier: "tier-0", wordCount: 120, html: "<article><p>The page the reader saved.</p></article>", evaluationHtml: "<html><body><article><p>The page the reader saved.</p></article></body></html>" });
+	const live = candidate({ tier: "tier-1", httpStatus: 200, wordCount: 40, html: "<p>Subscribe to keep reading.</p>", evaluationHtml: "<html><body><p>Subscribe to keep reading.</p></body></html>" });
+	const fresh = withLive ? [capture, live] : [capture];
+	const persisted: { transition: unknown; input: unknown }[] = [];
+	const createChatCompletion = jest.fn(reply({ kind: "none", reason: "Nothing readable", readability: fresh.map((_source, index) => ({ candidate: labelForIndex(index), readable: false })) }));
+	const handler = initSelectMostCompleteContentHandler({
+		readServedBody: async () => SERVED_BODY,
+		coverageRuleModes: ALL_COVERAGE_RULES_OFF,
+		listAvailableTierSources: async () => fresh,
+		selectMostCompleteContent: initSelectMostCompleteContent({ logger: noopLogger, deepseekCallFailedLog: noopLogger, createChatCompletion }).selectMostCompleteContent,
+		runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => new Date(NOW) }), logger: noopLogger, now: () => new Date(NOW) }),
+		writeCanonicalContent: async ({ source }) => ({ contentLocation: "s3://content/immutable.html", candidateId: source.metadata.id, tier: source.tier }),
+		recordCrawlVersion: async () => {},
+		readCanonicalContent: async () => undefined, loadArticle: async () => article,
+		transitionAndPersist: async (transition, params) => { persisted.push({ transition, input: params.input }); },
+		resolveOriginalUrl: async () => URL, verifyWrapperSource: async ({ sourceUrl }) => ({ originalUrl: URL, sourceUrl }),
+		fetchRedditPostCard: async () => undefined,
+		fetchYouTubeVideoCard: async () => undefined, putTierSource: async (params) => params.metadata,
+		now: () => new Date(NOW), logger: noopLogger, deepseekCallFailedLog: noopLogger,
+	});
+
+	const result = await handler(event({ url: URL, saveAttemptId: ATTEMPT, userId: "reader", candidates: fresh.map((source) => ({ id: source.metadata.id, tier: source.tier })) }), buildLambdaContext(), () => {});
+
+	expect({ result, persisted, judged: createChatCompletion.mock.calls.length }).toEqual(expected === "promoted"
+		? { result: { batchItemFailures: [] }, persisted: [{ transition: promoteTier, input: expect.objectContaining({ metadata: expect.objectContaining({ contentHash: capture.metadata.contentHash }) }) }], judged: 0 }
+		: { result: { batchItemFailures: [] }, persisted: [{ transition: keepUncomparableCanonical, input: { saveAttemptId: ATTEMPT, mode: "save" } }], judged: 1 });
 });

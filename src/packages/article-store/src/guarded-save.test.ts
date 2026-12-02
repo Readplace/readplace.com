@@ -36,10 +36,13 @@ describe("prepareGuards", () => {
 		});
 	});
 
-	it("lets an attempt be settled only while the row still holds it", () => {
+	it("lets an attempt be settled only while the row still holds it unsettled", () => {
 		expect(prepareGuards({ operatorRecrawlExpected: ATTEMPT })).toEqual({
-			conditions: ["operatorRecrawlAttemptId = :expectedOperatorRecrawlAttemptId"],
-			values: { ":expectedOperatorRecrawlAttemptId": ATTEMPT },
+			conditions: [
+				"operatorRecrawlAttemptId = :expectedOperatorRecrawlAttemptId",
+				"operatorRecrawlOutcome = :expectedOperatorRecrawlOutcome",
+			],
+			values: { ":expectedOperatorRecrawlAttemptId": ATTEMPT, ":expectedOperatorRecrawlOutcome": "pending" },
 		});
 	});
 });
@@ -58,13 +61,17 @@ describe("changedSinceLoad", () => {
 		expect(changedSinceLoad({ oldItem: { operatorRecrawlAttemptId: { S: "00000000-0000-4000-8000-000000000002" } }, operatorRecrawlExpected: ATTEMPT })).toBe(true);
 	});
 
+	it("reports an attempt another writer settled first, so its first outcome stands", () => {
+		expect(changedSinceLoad({ oldItem: { operatorRecrawlAttemptId: { S: ATTEMPT }, operatorRecrawlOutcome: { S: "failed" } }, operatorRecrawlExpected: ATTEMPT })).toBe(true);
+	});
+
 	it("reports an attempt overtaken when the row holds none", () => {
 		expect(changedSinceLoad({ oldItem: {}, operatorRecrawlExpected: ATTEMPT })).toBe(true);
 	});
 
 	it("reports no change when the refused row still satisfies both guards, so another condition explains the refusal", () => {
 		expect(changedSinceLoad({
-			oldItem: { crawlStatus: { S: "pending" }, canonicalCandidateId: { S: "committed" }, contentLocation: { S: "s3://content/committed.html" }, operatorRecrawlAttemptId: { S: ATTEMPT } },
+			oldItem: { crawlStatus: { S: "pending" }, canonicalCandidateId: { S: "committed" }, contentLocation: { S: "s3://content/committed.html" }, operatorRecrawlAttemptId: { S: ATTEMPT }, operatorRecrawlOutcome: { S: "pending" } },
 			unpublishedExpected: { snapshot: COMMITTED },
 			operatorRecrawlExpected: ATTEMPT,
 		})).toBe(false);

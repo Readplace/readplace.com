@@ -27,7 +27,11 @@ export function prepareGuards(guards: Guards): { conditions: string[]; values: R
 	}
 	if (guards.operatorRecrawlExpected !== undefined) {
 		values[":expectedOperatorRecrawlAttemptId"] = guards.operatorRecrawlExpected;
-		conditions.push("operatorRecrawlAttemptId = :expectedOperatorRecrawlAttemptId");
+		values[":expectedOperatorRecrawlOutcome"] = "pending";
+		conditions.push(
+			"operatorRecrawlAttemptId = :expectedOperatorRecrawlAttemptId",
+			"operatorRecrawlOutcome = :expectedOperatorRecrawlOutcome",
+		);
 	}
 	return { conditions, values };
 }
@@ -38,6 +42,7 @@ const RefusedGuardRow = z.object({
 	canonicalCandidateId: StringAttribute,
 	contentLocation: StringAttribute,
 	operatorRecrawlAttemptId: StringAttribute,
+	operatorRecrawlOutcome: StringAttribute,
 });
 
 export function changedSinceLoad(params: Guards & { oldItem: Record<string, unknown> }): boolean {
@@ -48,6 +53,9 @@ export function changedSinceLoad(params: Guards & { oldItem: Record<string, unkn
 		row.canonicalCandidateId?.S !== unpublishedExpected.snapshot?.candidateId ||
 		row.contentLocation?.S !== unpublishedExpected.snapshot?.contentLocation
 	);
-	const overtaken = operatorRecrawlExpected !== undefined && row.operatorRecrawlAttemptId?.S !== operatorRecrawlExpected;
+	const overtaken = operatorRecrawlExpected !== undefined && (
+		row.operatorRecrawlAttemptId?.S !== operatorRecrawlExpected ||
+		row.operatorRecrawlOutcome?.S !== "pending"
+	);
 	return published || overtaken;
 }

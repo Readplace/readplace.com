@@ -46,7 +46,8 @@ export function initInMemoryArticleStore(): ArticleStore & {
 				const sameCanonical = selection?.candidateId === unpublishedExpected.snapshot?.candidateId && selection?.contentLocation === unpublishedExpected.snapshot?.contentLocation;
 				if (current?.crawl.kind === "ready" || !sameCanonical) throw new ArticleChangedSinceLoadError();
 			}
-			if (operatorRecrawlExpected !== undefined && current?.operatorRecrawl?.attemptId !== operatorRecrawlExpected) throw new ArticleChangedSinceLoadError();
+			const attemptOvertaken = current?.operatorRecrawl?.attemptId !== operatorRecrawlExpected || current?.operatorRecrawl?.outcome.kind !== "pending";
+			if (operatorRecrawlExpected !== undefined && attemptOvertaken) throw new ArticleChangedSinceLoadError();
 			if (expected?.scope === "canonical-content") {
 				if (isCanonicalCandidateRevoked(selection)) throw new SelectionSnapshotChangedError("candidate-revoked");
 				const sameCanonical = selection?.candidateId === expected.snapshot?.candidateId && selection?.contentLocation === expected.snapshot?.contentLocation;

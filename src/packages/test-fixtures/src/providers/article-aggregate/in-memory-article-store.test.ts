@@ -224,6 +224,13 @@ describe("initInMemoryArticleStore", () => {
 			await assert.rejects(store.save({ article: settled, writes: ["operatorRecrawl"], operatorRecrawlExpected: attemptId }), ArticleChangedSinceLoadError);
 		});
 
+		it("is refused when another settle of the same attempt landed first", async () => {
+			const store = initInMemoryArticleStore();
+			store.seed({ ...buildArticle(url), operatorRecrawl: { attemptId, requestedAt: "2026-01-01T00:00:00.000Z", outcome: { kind: "dispatch-failed", settledAt: "2026-01-01T00:00:30.000Z" } } });
+
+			await assert.rejects(store.save({ article: settled, writes: ["operatorRecrawl"], operatorRecrawlExpected: attemptId }), ArticleChangedSinceLoadError);
+		});
+
 		it("lands while the row still holds that attempt", async () => {
 			const store = initInMemoryArticleStore();
 			store.seed({ ...buildArticle(url), operatorRecrawl: { attemptId, requestedAt: "2026-01-01T00:00:00.000Z", outcome: { kind: "pending" } } });

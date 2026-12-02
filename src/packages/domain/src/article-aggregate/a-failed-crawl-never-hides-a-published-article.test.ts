@@ -69,7 +69,8 @@ function conditionalStore(initial: Article) {
 			const canonicalMoved = row.contentSelection?.candidateId !== unpublishedExpected?.snapshot?.candidateId ||
 				row.contentSelection?.contentLocation !== unpublishedExpected?.snapshot?.contentLocation;
 			if (unpublishedExpected !== undefined && (published || canonicalMoved)) throw new ArticleChangedSinceLoadError();
-			if (operatorRecrawlExpected !== undefined && row.operatorRecrawl?.attemptId !== operatorRecrawlExpected) throw new ArticleChangedSinceLoadError();
+			const attemptOvertaken = row.operatorRecrawl?.attemptId !== operatorRecrawlExpected || row.operatorRecrawl?.outcome.kind !== "pending";
+			if (operatorRecrawlExpected !== undefined && attemptOvertaken) throw new ArticleChangedSinceLoadError();
 			saves.push(params);
 			row = params.article;
 		},
@@ -282,6 +283,20 @@ describe("an operator recrawl attempt is settled by the work it started", () => 
 		});
 
 		assert.deepEqual(row().operatorRecrawl, failed);
+	});
+
+	it("keeps the outcome of a settle that lands between its load and its save for the same attempt", async () => {
+		const kept: OperatorRecrawlAttempt = { ...pendingAttempt(), outcome: { kind: "kept", comparison: "compared", settledAt: "2026-11-30T00:05:00.000Z" } };
+		const published = publishedArticle({ operatorRecrawl: pendingAttempt() });
+		const { transitionAndPersist, row, concurrently, loads, saves } = orchestratorOver(published);
+		concurrently((current) => ({ ...current, operatorRecrawl: kept }));
+
+		await transitionAndPersist(markCrawlNotFound, { url: URL, input: { reason: NOT_FOUND, saveAttemptId: THIS_ATTEMPT } });
+
+		assert.equal(loads(), 2);
+		assert.deepEqual(row().operatorRecrawl, kept);
+		assert.deepEqual(row().crawl, published.crawl);
+		assert.deepEqual(saves, []);
 	});
 
 	it("keeps a recorded success when a stale failure for the same attempt arrives", async () => {

@@ -224,11 +224,16 @@ export function initPrepareContentSelection(deps: {
 		const previous = verified.find((source) => source.metadata.id === (canonical?.id ?? legacyCanonicalId) && candidateIsReadable(source));
 		const mayHoldCommittedBody = article.crawl.kind === "ready" || article.freshness.canonicalContentHash !== undefined || expected?.contentLocation !== undefined;
 		const servedBody = previous === undefined && !legacyCanonicalWithheld && mayHoldCommittedBody ? await deps.readServedBody(url) : undefined;
-		if (servedBody !== undefined && bodyIsReadable({ html: servedBody, wordCount: article.metadata.wordCount })) {
+		const servedReadable = servedBody !== undefined && bodyIsReadable({ html: servedBody, wordCount: article.metadata.wordCount });
+		const uncomparableRetained = {
+			outcome: "retained", selectionRule: "uncomparable-canonical-retained",
+			reason: "the committed body is served, but its candidate could not be loaded for comparison",
+			ownCaptureFailed: false, committedBody: "uncomparable",
+		} as const;
+		if (servedReadable && !verified.some((source) => isOwnFreshCapture({ source, saveAttemptId }))) {
 			return {
-				article, originalUrl, sources: verified, selected: undefined, outcome: "retained", selectionRule: "uncomparable-canonical-retained",
-				reason: "the committed body is served, but its candidate could not be loaded for comparison",
-				ownCaptureFailed: false, readableIds: new Set(), legacyCanonicalWithheld, judgedBodies: 0, coverage: NO_SELECTION_COVERAGE, liveErrorExcludedIds: [], committedBody: "uncomparable",
+				...uncomparableRetained, article, originalUrl, sources: verified, selected: undefined,
+				readableIds: new Set(), legacyCanonicalWithheld, judgedBodies: 0, coverage: NO_SELECTION_COVERAGE, liveErrorExcludedIds: [],
 			};
 		}
 		const liveErrorExcludedIds = previous === undefined ? [] : verified
@@ -305,6 +310,12 @@ export function initPrepareContentSelection(deps: {
 			? previous === undefined ? "no-readable" : "retained"
 			: selected.metadata.id === previous?.metadata.id ? "retained" : "selected";
 		const readableIds = new Set(decision.readability.filter((assessment) => assessment.readable).map((assessment) => assessment.candidateId));
+		if (servedReadable && selected === undefined) {
+			return {
+				...uncomparableRetained, article, originalUrl, sources: verified, selected: undefined,
+				readableIds, audit, legacyCanonicalWithheld, judgedBodies: decision.judgedBodies, coverage, liveErrorExcludedIds,
+			};
+		}
 		return {
 			article, originalUrl, sources: verified, selected: selected ?? previous, outcome, reason: decision.reason, selectionRule,
 			ownCaptureFailed: outcome === "no-readable" && decision.kind !== "deferred" && ownCaptures.length > 0, readableIds, audit, legacyCanonicalWithheld, judgedBodies: decision.judgedBodies, coverage,

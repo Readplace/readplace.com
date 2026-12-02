@@ -82,9 +82,10 @@ describe("the article store and an operator recrawl attempt", () => {
 			":operatorRecrawlFailureReason": '{"kind":"not-found","httpStatus":404}',
 			":publishedCrawlStatus": "ready",
 			":expectedOperatorRecrawlAttemptId": ATTEMPT,
+			":expectedOperatorRecrawlOutcome": "pending",
 		});
 		expect(input.ConditionExpression).toBe(
-			"attribute_not_exists(purgedAt) AND (attribute_not_exists(crawlStatus) OR crawlStatus <> :publishedCrawlStatus) AND attribute_not_exists(canonicalCandidateId) AND attribute_not_exists(contentLocation) AND operatorRecrawlAttemptId = :expectedOperatorRecrawlAttemptId",
+			"attribute_not_exists(purgedAt) AND (attribute_not_exists(crawlStatus) OR crawlStatus <> :publishedCrawlStatus) AND attribute_not_exists(canonicalCandidateId) AND attribute_not_exists(contentLocation) AND operatorRecrawlAttemptId = :expectedOperatorRecrawlAttemptId AND operatorRecrawlOutcome = :expectedOperatorRecrawlOutcome",
 		);
 	});
 
@@ -107,6 +108,12 @@ describe("the article store and an operator recrawl attempt", () => {
 		await expect(store.save({ article: failedArticle(), writes: ["operatorRecrawl"], operatorRecrawlExpected: ATTEMPT })).rejects.toBeInstanceOf(ArticleChangedSinceLoadError);
 	});
 
+	it("reports a settlement that lost to another settle of the same attempt, so the first outcome stands", async () => {
+		const { store } = initDynamoDbArticleStore({ client: refusedWith({ operatorRecrawlAttemptId: { S: ATTEMPT }, operatorRecrawlOutcome: { S: "kept" } }), tableName: TABLE });
+
+		await expect(store.save({ article: failedArticle(), writes: ["operatorRecrawl"], operatorRecrawlExpected: ATTEMPT })).rejects.toBeInstanceOf(ArticleChangedSinceLoadError);
+	});
+
 	it("still leaves a tombstoned row alone when a guarded failure write reaches it", async () => {
 		const { store } = initDynamoDbArticleStore({ client: refusedWith({ purgedAt: { S: "2026-11-30T00:00:00.000Z" }, crawlStatus: { S: "ready" } }), tableName: TABLE });
 
@@ -121,7 +128,7 @@ describe("the article store and an operator recrawl attempt", () => {
 
 	it("reports the selection snapshot, not the guards, when the refused row still satisfies both guards", async () => {
 		const { store } = initDynamoDbArticleStore({
-			client: refusedWith({ crawlStatus: { S: "ready" }, canonicalCandidateId: { S: "committed" }, contentLocation: { S: "s3://content/committed.html" }, operatorRecrawlAttemptId: { S: ATTEMPT } }),
+			client: refusedWith({ crawlStatus: { S: "ready" }, canonicalCandidateId: { S: "committed" }, contentLocation: { S: "s3://content/committed.html" }, operatorRecrawlAttemptId: { S: ATTEMPT }, operatorRecrawlOutcome: { S: "pending" } }),
 			tableName: TABLE,
 		});
 
