@@ -413,6 +413,7 @@ describe("initRenderCrawlHandler", () => {
 		it("fails the fetch with every leg's detail when no leg could load the page", async () => {
 			const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
 			const logParseError = jest.fn();
+			const warn = jest.fn();
 			const logCrawlOutcome = jest.fn();
 			const handler = createHandler({
 				renderPage: renderPageAnswering({
@@ -421,6 +422,7 @@ describe("initRenderCrawlHandler", () => {
 					webUnlocker: failed("net::ERR_TIMED_OUT"),
 				}),
 				transitionAndPersist,
+				logger: { ...noopLogger, warn },
 				logParseError,
 				logCrawlOutcome,
 			});
@@ -433,7 +435,10 @@ describe("initRenderCrawlHandler", () => {
 				url: URL,
 				input: { reason: { kind: "fetch-failed", detail, httpStatus: 500 }, receiveCount: 1, saveAttemptId: "attempt-1" },
 			});
-			expect(logParseError).toHaveBeenCalledWith({ url: URL, reason: detail });
+			expect(structuredEvents(warn, "render-crawl-exhausted")).toEqual([{
+				level: "WARN", event: "render-crawl-exhausted", url: URL, saveAttemptId: "attempt-1", detail, httpStatus: 500,
+			}]);
+			expect(logParseError).not.toHaveBeenCalled();
 			expect(logCrawlOutcome).toHaveBeenCalledWith(expect.objectContaining({ thisTier: "tier-1", thisTierStatus: "failed" }));
 		});
 
@@ -1851,7 +1856,7 @@ describe("initRenderCrawlHandler", () => {
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url: URL, input: { reason: { kind: "blocked", cause: "rate-limited" }, saveAttemptId: "attempt-1" } });
 		});
 
-		it("reports a deferred fetch and preserves the terminal error when the last render runs out of time", async () => {
+		it("reports a deferred fetch and warns about terminal exhaustion when the last render runs out of time", async () => {
 			const info = jest.fn();
 			const warn = jest.fn();
 			const logParseError = jest.fn();
@@ -1870,7 +1875,8 @@ describe("initRenderCrawlHandler", () => {
 			}]);
 			expect(structuredEvents(info, "paid-render-deferred")).toEqual([]);
 			expect(warn).toHaveBeenCalledWith("[RenderCrawlCommand] render ladder ran out of time", { url: URL, skippedLegs: ["webUnlockerRender"] });
-			expect(logParseError).toHaveBeenCalledWith({ url: URL, reason: expect.stringMatching(/^render-failed:/) });
+			expect(structuredEvents(warn, "render-crawl-exhausted")).toMatchObject([{ detail: expect.stringMatching(/^render-failed:/) }]);
+			expect(logParseError).not.toHaveBeenCalled();
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlExhausted, expect.anything());
 		});
 

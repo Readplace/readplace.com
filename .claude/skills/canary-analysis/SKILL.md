@@ -9,6 +9,18 @@ Follow [CLAUDE.md](../../../CLAUDE.md) and the [failed-articles investigation co
 
 This invocation's explicit close/rescan policy replaces **only** the investigation contract's manual-close instruction. Never edit issue bodies or comments, or send messages. Keep all other privacy and product constraints.
 
+## Find terminal render failures outside the canary
+
+A reader open or the admission triggered by loading an article on a readlist page can bring a failed attempt into the canary. When asked which other crawls exhausted rendering, including articles with no recorded load, query the production render worker’s source log group `/aws/lambda/render-crawl-command-handler` in `ap-southeast-2`. Select the investigation window in CloudWatch Logs Insights.
+
+```sql
+fields @timestamp, url, saveAttemptId, httpStatus, detail
+| filter level = "WARN" and event = "render-crawl-exhausted"
+| sort @timestamp desc
+```
+
+For historical attempts before the warning was introduced, filter the same group by `stream = "parse-errors" and reason like /^render-failed:/` and display `reason`. Each warning identifies an exhausted render attempt. To identify the articles still affected, check the current article state and latest attempt. To find attempts without recorded reader or readlist demand, compare the same saved lifetime and attempt with the canary’s access and admission evidence. Mark incomplete history as unknown. Keep article URLs in the private investigation.
+
 ## Establish a bounded run
 
 Before work on startup or resume, read [runtime controls](references/runtime.md) and use the native Ask facility to establish the ending trigger unless the user's instruction is already unambiguous. Finite criteria include a quota threshold, deadline/duration, N completed categories, or no actionable categories. Multiple selected limits apply with **OR** semantics. Only for a quota-based trigger, confirm actual quota bucket(s) and remaining versus used semantics: **25% remaining means 75% used**.

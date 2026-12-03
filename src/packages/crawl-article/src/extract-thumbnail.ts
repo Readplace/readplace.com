@@ -74,6 +74,12 @@ export type ThumbnailNotDeliveredEvent = {
 	url: string;
 	name: string;
 	reason: string;
+} | {
+	level: "WARN";
+	event: "thumbnail-fallback-used";
+	httpStatus: 502;
+	url: string;
+	fallbackUrl: string;
 };
 export type LogThumbnailNotDelivered = (event: ThumbnailNotDeliveredEvent) => void;
 
@@ -100,6 +106,8 @@ export function initFetchThumbnailImage(deps: {
 	return async ({ candidates, referer }) => {
 		const provenUnusable: string[] = [];
 		const fetched: string[] = [];
+		const badGatewayUrls: string[] = [];
+		let image: ThumbnailImage | undefined;
 		for (const candidateUrl of candidates) {
 			if (isProvenTrackingImageUrl(candidateUrl)) {
 				provenUnusable.push(candidateUrl);
@@ -118,15 +126,27 @@ export function initFetchThumbnailImage(deps: {
 				url: candidateUrl,
 				referer,
 			});
-			if (outcome.verdict === "image") return { image: outcome.image, provenUnusable, fetched };
+			if (outcome.verdict === "image") {
+				image = outcome.image;
+				break;
+			}
+			if (outcome.verdict === "bad-gateway") badGatewayUrls.push(candidateUrl);
 			if (outcome.verdict === "proven-unusable") provenUnusable.push(candidateUrl);
 		}
-		return { image: undefined, provenUnusable, fetched };
+		for (const url of badGatewayUrls) {
+			if (image && image.url !== url) {
+				logThumbnailNotDelivered({ level: "WARN", event: "thumbnail-fallback-used", httpStatus: 502, url, fallbackUrl: image.url });
+			} else {
+				logError(`[CrawlArticle] Thumbnail HTTP 502 for ${url}`);
+			}
+		}
+		return { image, provenUnusable, fetched };
 	};
 }
 
 type CandidateOutcome =
 	| { verdict: "image"; image: ThumbnailImage }
+	| { verdict: "bad-gateway" }
 	| { verdict: "proven-unusable" }
 	| { verdict: "unproven" };
 
@@ -160,6 +180,7 @@ async function tryFetchImage(args: {
 			referer,
 		});
 		if (!response.ok) {
+			if (response.status === 502) return { verdict: "bad-gateway" };
 			/* c8 ignore next 4 -- V8 block-coverage phantom: the tail of this block's `return` gets a spurious zero-count sub-range that spills onto the closing brace even though the non-ok-response tests exercise it; the status branch itself stays enforced inside `outcomeForAbsentStatus`. See bcoe/c8#319 and https://v8.dev/blog/javascript-code-coverage */
 			const message = `[CrawlArticle] Thumbnail HTTP ${response.status} for ${url}`;
 			logFetchFailure({ status: response.status, message });

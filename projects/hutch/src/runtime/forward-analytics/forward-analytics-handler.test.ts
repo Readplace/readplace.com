@@ -114,6 +114,8 @@ describe("classifyForwardedLine", () => {
 		["WARN", { event: "publisher-crawl-denied", stage: "fetch", url: "https://wrapper.test/ERROR", finalUrl: "https://www.linkedin.com/posts/123", httpStatus: 999 }],
 		["WARN", { event: "crawl-fetch-failed", stage: "fetch", url: "https://publisher.test/article", reason: "ERR_HTTP2_PROTOCOL_ERROR" }],
 		["INFO", { event: "thumbnail-unsupported-content-type", url: "https://publisher.test/ERROR.png", contentType: "text/html" }],
+		["WARN", { event: "thumbnail-fallback-used", httpStatus: 502, url: "https://publisher.test/ERROR.png", fallbackUrl: "https://publisher.test/cover.png" }],
+		["WARN", { event: "render-crawl-exhausted", url: "https://publisher.test/article", saveAttemptId: "a-1", detail: "render-failed: direct-egress: net::ERR_HTTP2_PROTOCOL_ERROR" }],
 		["WARN", { event: "render-leg-report", direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR" } }],
 		["INFO", { event: "paid-render-deferred", awaiting: "render-residential-per-gb", direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR" } }],
 		["INFO", { event: "paid-render-deferred-leg-report", direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR" } }],

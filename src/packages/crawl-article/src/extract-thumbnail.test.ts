@@ -185,6 +185,63 @@ describe("initFetchThumbnailImage", () => {
 		expect(errorLogs).toContain("[CrawlArticle] Thumbnail HTTP 500 for https://example.com/broken.png");
 		expect(infoLogs).toEqual([]);
 	});
+	it("warns for each thumbnail 502 when a different candidate delivers an image", async () => {
+		const first = "https://example.com/first.png";
+		const second = "https://example.com/second.png";
+		const unavailable = "https://example.com/unavailable.png";
+		const winner = "https://example.com/winner.png";
+		const logError = jest.fn();
+		const logThumbnailNotDelivered = jest.fn();
+		const fetchThumbnail = initFetchThumbnailImage({
+			crawlFetch: async (url) => {
+				if (url === winner) return new Response("png-bytes", { headers: { "content-type": "image/png" } });
+				return new Response(null, { status: url === unavailable ? 503 : 502 });
+			},
+			logInfo: () => {},
+			logError,
+			logThumbnailNotDelivered,
+		});
+
+		const result = await fetchThumbnail({ candidates: [first, unavailable, second, winner], referer: "https://example.com/article" });
+
+		expect(result.image?.url).toBe(winner);
+		expect(result.provenUnusable).toEqual([]);
+		expect(logThumbnailNotDelivered.mock.calls).toEqual([first, second].map(url => [{
+			level: "WARN", event: "thumbnail-fallback-used", httpStatus: 502, url, fallbackUrl: winner,
+		}]));
+		expect(logError.mock.calls).toEqual([[`[CrawlArticle] Thumbnail HTTP 503 for ${unavailable}`]]);
+	});
+
+	it("keeps the 502 at error when the remaining 200 response cannot supply an image", async () => {
+		const url = "https://example.com/failed.png";
+		const logError = jest.fn();
+		const fetchThumbnail = initFetchThumbnailImage({
+			crawlFetch: async (candidate) => candidate === url
+				? new Response(null, { status: 502 })
+				: new Response("<html/>", { headers: { "content-type": "text/html" } }),
+			logInfo: () => {}, logError, logThumbnailNotDelivered: () => {},
+		});
+
+		const result = await fetchThumbnail({ candidates: [url, "https://example.com/not-an-image"], referer: "https://example.com/article" });
+
+		expect(result.image).toBeUndefined();
+		expect(logError.mock.calls).toEqual([[`[CrawlArticle] Thumbnail HTTP 502 for ${url}`]]);
+	});
+
+	it("keeps the 502 at error if the caller retries the same candidate successfully", async () => {
+		const url = "https://example.com/retry.png";
+		const crawlFetch = jest.fn()
+			.mockResolvedValueOnce(new Response(null, { status: 502 }))
+			.mockResolvedValueOnce(new Response("image", { headers: { "content-type": "image/png" } }));
+		const logError = jest.fn();
+		const fetchThumbnail = initFetchThumbnailImage({ crawlFetch, logInfo: () => {}, logError, logThumbnailNotDelivered: () => {} });
+
+		const result = await fetchThumbnail({ candidates: [url, url], referer: "https://example.com/article" });
+
+		expect(result.image?.url).toBe(url);
+		expect(logError.mock.calls).toEqual([[`[CrawlArticle] Thumbnail HTTP 502 for ${url}`]]);
+	});
+
 	it.each([403, 500])(
 		"leaves a candidate that answered %i unproven, because the origin may still serve the image to a reader's own browser",
 		async (status) => {

@@ -322,12 +322,15 @@ export function initRenderCrawlHandler(deps: {
 			`web-unlocker-fetch: ${legDetail(webUnlockerFetch)}`,
 			`web-unlocker-render: ${legDetail(webUnlockerRender)}`,
 		].join("; ");
-		const httpStatus = renderLegs.find((leg) => leg.kind === "failed" && leg.httpStatus !== undefined);
-		logParseError({ url, reason: detail });
+		const latestStatus = renderLegs.find((leg) => leg.kind === "failed" && leg.httpStatus !== undefined);
+		const httpStatus = latestStatus?.kind === "failed" ? latestStatus.httpStatus : undefined;
+		logger.warn(JSON.stringify({
+			level: "WARN", event: "render-crawl-exhausted", url, saveAttemptId: ctx.saveAttemptId, detail, httpStatus,
+		}));
 		await emitTier1FailureOutcome({ url });
 		await transitionAndPersist(markCrawlExhausted, {
 			url,
-			input: { reason: { kind: "fetch-failed", detail, httpStatus: httpStatus?.kind === "failed" ? httpStatus.httpStatus : undefined }, receiveCount, saveAttemptId: ctx.saveAttemptId },
+			input: { reason: { kind: "fetch-failed", detail, httpStatus }, receiveCount, saveAttemptId: ctx.saveAttemptId },
 		});
 		return { via: "committed-in-process" };
 	};
