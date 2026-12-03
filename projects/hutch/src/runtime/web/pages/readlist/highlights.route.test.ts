@@ -1165,25 +1165,6 @@ describe("Highlights in the reader (GET /queue/:id/view)", () => {
 		expect(page.querySelector("[data-test-highlight-toolbar]")).not.toBeNull();
 	});
 
-	it("tags the Highlight and Add note actions with one Beta chip in their toolbar", async () => {
-		const harness = useApp(parsedFixture());
-		const { agent, articleId } = await saveArticle(
-			harness,
-			"https://example.com/highlight-view-beta",
-		);
-
-		const page = doc((await agent.get(viewPath(articleId))).text);
-
-		const toolbar = page.querySelector("[data-test-highlight-toolbar]");
-		assert(toolbar, "the reader must render the highlight toolbar");
-		expect(toolbar.querySelector('[data-test-action="highlight"]')).not.toBeNull();
-		expect(toolbar.querySelector('[data-test-action="add-note"]')).not.toBeNull();
-		const chips = page.querySelectorAll("[data-test-highlight-toolbar-beta]");
-		expect(chips).toHaveLength(1);
-		expect(toolbar.contains(chips[0])).toBe(true);
-		expect(chips[0].textContent).toBe("Beta");
-	});
-
 	it("lists rows in orderKey order", async () => {
 		const harness = useApp(parsedFixture());
 		const { agent, articleId } = await saveArticle(

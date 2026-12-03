@@ -58,9 +58,6 @@ export const enUS = {
 			label: "Image not saved",
 			describedLabel: "{description} · Image not saved",
 		},
-		highlightToolbar: {
-			beta: "Beta",
-		},
 		highlightStatus: {
 			saving: "Saving highlight",
 			stalled: "Still saving this highlight",
