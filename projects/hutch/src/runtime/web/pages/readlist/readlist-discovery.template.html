@@ -1,12 +1,12 @@
 <div class="readlist-discovery {{stateClass}}" data-test-discovery>
-  <label class="form-field__label readlist-discovery__label" for="readlist-search-input" data-test-discovery-label>{{t "readlistSearch.label"}}</label>
+  <label class="sr-only" for="readlist-search-input" data-test-discovery-label>{{t "readlistSearch.label"}}</label>
   <div class="readlist-discovery__controls">
     <form class="readlist-search" method="GET" action="{{action}}" role="search" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" hx-indicator=".readlist-listing" data-test-form="readlist-search">
       {{#each searchFields}}
       <input type="hidden" name="{{name}}" value="{{value}}">
       {{/each}}
       <span class="readlist-search__icon" aria-hidden="true">{{icon "search"}}</span>
-      <input class="form-input form-input--leading-icon readlist-search__input" id="readlist-search-input" type="search" name="q" value="{{query}}" enterkeyhint="search" autocomplete="off" data-test-discovery-search>
+      <input class="form-input form-input--leading-icon readlist-search__input" id="readlist-search-input" type="search" name="q" value="{{query}}" placeholder="{{t "readlistSearch.placeholder"}}" enterkeyhint="search" autocomplete="off" data-test-discovery-search>
     </form>
     {{#unless openDrawer}}<noscript>{{/unless}}
     <form id="readlist-open-filters" method="GET" action="{{action}}" hidden>
