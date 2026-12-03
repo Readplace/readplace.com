@@ -3233,12 +3233,11 @@ async function focusRingVisible(page: Page, { name, ring }: { name: string; ring
 }
 
 async function tabUntilFocused(page: Page, target: string): Promise<void> {
-	await expect
-		.poll(async () => {
-			await page.keyboard.press("Tab");
-			return page.locator(`${target}:focus-visible`).count();
-		})
-		.toBe(1);
+	const focused = page.locator(`${target}:focus-visible`);
+	for (let presses = 0; presses < 60 && (await focused.count()) === 0; presses++) {
+		await page.keyboard.press("Tab");
+	}
+	await expect(focused).toHaveCount(1);
 }
 
 test.describe("Readlist Filters and Bulk Action menus at the WCAG reflow width", () => {
