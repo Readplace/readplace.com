@@ -9,6 +9,7 @@ import {
 describe("initParserDepBundle", () => {
 	it("returns a bundle with crawlFetch, crawlArticle, and parseHtml fields", () => {
 		const bundle = initParserDepBundle({
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},
@@ -24,6 +25,7 @@ describe("initParserDepBundle", () => {
 
 	it("scopes isSiteRuleUrl to crawl-claiming rules so ordinary terminals still adopt", () => {
 		const bundle = initParserDepBundle({
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},
@@ -44,6 +46,7 @@ describe("initParserDepBundle", () => {
 describe("initComprehensiveParserDepBundle", () => {
 	it("returns a bundle with crawlFetch, crawlArticle, and parseHtml fields", () => {
 		const bundle = initComprehensiveParserDepBundle({
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},
@@ -61,6 +64,7 @@ describe("initComprehensiveParserDepBundle", () => {
 
 	it("scopes isSiteRuleUrl to crawl-claiming rules so ordinary terminals still adopt", () => {
 		const bundle = initComprehensiveParserDepBundle({
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},
@@ -97,6 +101,7 @@ describe("coverage rule modes", () => {
 
 	it("runs no coverage rule while every rule is off", () => {
 		const bundle = initParserDepBundle({
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},
@@ -109,6 +114,7 @@ describe("coverage rule modes", () => {
 
 	it("inspects with the section rule in the mode the simple bundle is given", () => {
 		const bundle = initParserDepBundle({
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},
@@ -121,6 +127,7 @@ describe("coverage rule modes", () => {
 
 	it("inspects with the section rule in the mode the comprehensive bundle is given", () => {
 		const bundle = initComprehensiveParserDepBundle({
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},

@@ -275,6 +275,14 @@ describe("approved Gmail newsletter notices", () => {
 			idempotencyKey: "gmail-newsletter/original-key",
 		};
 		await h.monitoring.claimNotice({ notice, message: original });
+		const info = jest.fn();
+		const error = jest.fn();
+		h.deps.logger = Logger.from({ ...noopLogger, info, error });
+		assert.deepEqual(await h.run(), { batchItemFailures: [{ itemIdentifier: "notice" }] });
+		assert.deepEqual(JSON.parse(info.mock.calls[0][0]), {
+			level: "INFO", message: "Gmail newsletter notice already claimed; retry after the lease", messageId: "notice", receiveCount: 1,
+		});
+		expect(error).not.toHaveBeenCalled();
 		h.advance();
 
 		assert.deepEqual(await h.run(), { batchItemFailures: [] });

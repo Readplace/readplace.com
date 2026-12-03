@@ -30,6 +30,7 @@ export type ObservabilityDepBundle = {
 	logCrawlSettled: LogCrawlSettled;
 	logError: LogError;
 	logInfo: LogInfo;
+	logWarn: LogInfo;
 	logThumbnailNotDelivered: LogThumbnailNotDelivered;
 	logImageLeftAtOrigin: LogImageLeftAtOrigin;
 };
@@ -62,6 +63,7 @@ export function initObservabilityDepBundle(deps: {
 		logCrawlSettled,
 		logError,
 		logInfo,
+		logWarn: deps.logger.warn,
 		logThumbnailNotDelivered: Logger.fromJSON<ThumbnailNotDeliveredEvent>().warn,
 		logImageLeftAtOrigin: Logger.fromJSON<ImageLeftAtOriginEvent>().warn,
 	};

@@ -298,11 +298,10 @@ export function initRenderCrawlHandler(deps: {
 	const legDetail = (report: Exclude<RenderLegReport | FetchLegReport, { kind: "blocked" }>): string =>
 		report.kind === "skipped" ? `skipped (${report.reason})` : report.kind === "no-body" ? report.outcome : report.detail;
 
-	const settleWithoutBody = async (rendered: Unrendered, ctx: DeferredCrawlContext, receiveCount: number): Promise<CrawlTermination> => {
+	const settleWithoutBody = async (rendered: Unrendered, ctx: DeferredCrawlContext, receiveCount: number, paidLegDeferred: boolean): Promise<CrawlTermination> => {
 		const { url } = ctx;
 		if (ctx.candidates !== undefined) return publishArchiveComparison({ ...ctx, recrawl: ctx.trigger === "recrawl", candidates: ctx.candidates });
 		const { direct, residential, webUnlockerFetch, webUnlockerRender } = rendered;
-		const paidLegDeferred = [residential, webUnlockerFetch, webUnlockerRender].some((leg) => leg.kind === "skipped" && leg.reason === "deferred");
 		const blockedLeg = [webUnlockerRender, residential, direct].find((leg) => leg.kind === "blocked");
 		if (!paidLegDeferred && ctx.trigger === "recrawl" && parseRedditPostUrl(url) !== undefined && blockedLeg?.kind === "blocked") {
 			return publishArchiveComparison({ ...ctx, recrawl: true, candidates: [], failureReason: { kind: "blocked", cause: blockedCauseForStatus(blockedLeg.httpStatus) } });
@@ -311,7 +310,7 @@ export function initRenderCrawlHandler(deps: {
 		if (residential.kind === "blocked") return resolveBlocked({ url, httpStatus: residential.httpStatus, saveAttemptId: ctx.saveAttemptId });
 		if (direct.kind === "blocked") return resolveBlocked({ url, httpStatus: direct.httpStatus, saveAttemptId: ctx.saveAttemptId });
 		if (webUnlockerRender.kind === "skipped" && webUnlockerRender.reason === "deferred") {
-			logParseError({ url, reason: "crawl-blocked: paid render legs deferred" });
+			logger.info(JSON.stringify({ level: "INFO", event: "paid-render-deferred", url, saveAttemptId: ctx.saveAttemptId, awaiting: "render-web-unlocker-render" }));
 			await emitTier1FailureOutcome({ url });
 			await transitionAndPersist(markCrawlBlocked, { url, input: { reason: { kind: "blocked", cause: "edge-block" }, saveAttemptId: ctx.saveAttemptId } });
 			return { via: "committed-in-process" };
@@ -350,7 +349,7 @@ export function initRenderCrawlHandler(deps: {
 			return;
 		}
 		if (rendered.kind === "deferred") {
-			logger.info(`${logPrefix} paid render legs deferred until a reader asks`, { url, awaiting: rendered.awaiting, direct: rendered.direct });
+			logger.info(JSON.stringify({ level: "INFO", event: "paid-render-deferred", url, saveAttemptId: ctx.saveAttemptId, awaiting: rendered.awaiting, direct: rendered.direct }));
 			if (ctx.candidates !== undefined) {
 				await publishArchiveComparison({ ...ctx, recrawl: ctx.trigger === "recrawl", candidates: ctx.candidates });
 				return;
@@ -362,24 +361,29 @@ export function initRenderCrawlHandler(deps: {
 			return;
 		}
 		if (rendered.kind === "budget-exhausted") {
-			logger.warn(`${logPrefix} render-crawl budget exhausted — failing crawl gracefully`, { url, gate: rendered.gate, direct: withoutResourceHosts(rendered.direct) });
+			logger.warn(JSON.stringify({ level: "WARN", event: "render-crawl-budget-exhausted", url, saveAttemptId: ctx.saveAttemptId, gate: rendered.gate, direct: withoutResourceHosts(rendered.direct) }));
 			await resolveBudgetExhausted(ctx);
 			await backOffRefresh(ctx);
 			return;
 		}
 		const { direct, residential, webUnlockerFetch, webUnlockerRender } = rendered;
-		logger.info(`${logPrefix} not rendered on any leg`, {
+		const paidLegDeferred = [residential, webUnlockerFetch, webUnlockerRender].some((leg) => leg.kind === "skipped" && leg.reason === "deferred");
+		const legReport = {
+			message: `${logPrefix} not rendered on any leg`,
+			saveAttemptId: ctx.saveAttemptId,
 			url,
 			direct: withoutResourceHosts(direct),
 			residential: loggedLeg(residential),
 			webUnlockerFetch,
 			webUnlockerRender: loggedLeg(webUnlockerRender),
-		});
+		};
+		if (paidLegDeferred) logger.info(JSON.stringify({ level: "INFO", event: "paid-render-deferred-leg-report", ...legReport }));
+		else logger.warn(JSON.stringify({ level: "WARN", event: "render-leg-report", ...legReport }));
 		const outOfTime = Object.entries({ residential, webUnlockerFetch, webUnlockerRender })
 			.filter(([, report]) => report.kind === "skipped" && report.reason === "time-exhausted")
 			.map(([leg]) => leg);
 		if (outOfTime.length > 0) logger.warn(`${logPrefix} render ladder ran out of time`, { url, skippedLegs: outOfTime });
-		await settleWithoutBody(rendered, ctx, receiveCount);
+		await settleWithoutBody(rendered, ctx, receiveCount, paidLegDeferred);
 		await backOffRefresh(ctx);
 	};
 

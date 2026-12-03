@@ -39,10 +39,11 @@ function publishedPost(popup = NEWSLETTER_POPUP): string {
 const unexpectedIo = () => {
 	throw new Error("The publisher rule only uses the supplied HTML");
 };
-const siteRules = initArticleSiteRules({ crawlFetch: unexpectedIo, logError: unexpectedIo }).siteRules;
+const siteRules = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch: unexpectedIo, logError: unexpectedIo }).siteRules;
 
 function parsePage(params: { html: string; url: string; defaultParser?: boolean }) {
 	const { parseHtml } = initReadabilityParser({
+		logWarn: jest.fn(),
 		coverageRules: { inspect: () => [] },
 		logError: unexpectedIo,
 		readabilityAdditions,

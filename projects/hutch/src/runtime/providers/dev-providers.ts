@@ -193,7 +193,7 @@ function createPdfDeferralStub(publishStaleCheckRequested: PublishStaleCheckRequ
 export function initDevProviders(input: { appOrigin: string; putImageObject: PutImageObject }) {
 	const logger = Logger.from(consoleLogger);
 	const logError = (message: string, error?: Error) => logger.error(formatErrorLogLine({ message, error, now: () => new Date() }));
-	const logInfo = (message: string) => logger.info(JSON.stringify({ level: "INFO", timestamp: new Date().toISOString(), message }));
+	const logInfo = (message: string) => logger.info(message.startsWith('{"level":"INFO",') ? message : JSON.stringify({ level: "INFO", timestamp: new Date().toISOString(), message }));
 
 	const crawlFetch = initCrawlFetch({ fetch: globalThis.fetch, personas: CRAWL_PERSONAS, isBlocked: isBlockedIpAddress, logInfo, egress: { kind: "direct" } });
 	const staleTtlMs = ARTICLE_REFRESH_DEADLINE_MS;
@@ -408,14 +408,15 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 	const summaryStore = initInMemoryGeneratedSummary({ findItemOwner: articleStore.findItemOwner });
 	const { publishStaleCheckRequested } = initInMemoryStaleCheckRequested({ logger: consoleLogger });
 	const extractPdf = createPdfDeferralStub(publishStaleCheckRequested);
-	const { siteRules } = initArticleSiteRules({ crawlFetch, logError });
+	const { siteRules } = initArticleSiteRules({ logInfo: logger.info, crawlFetch, logError });
 	const logThumbnailNotDelivered = Logger.fromJSON<ThumbnailNotDeliveredEvent>().warn;
 	const crawlArticle = initFetchPinnedCrawl({
-		crawlArticle: initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, extractPdf, logError, logInfo, logThumbnailNotDelivered }),
+		crawlArticle: initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, extractPdf, logWarn: logger.warn, logError, logInfo, logThumbnailNotDelivered }),
 		findAdoptedFetchUrl: articleStore.findAdoptedFetchUrl,
 	});
 	const extractLinksFromPageUrl = initExtractLinksFromPageUrl({ crawlFetch, validateUrl: validateSaveableUrl });
 	const { parseHtml } = initReadabilityParser({
+		logWarn: logger.warn,
 		siteRules,
 		readabilityAdditions,
 		logError,		coverageRules: activateCoverageRules({ rules: initArticleCoverageRules(), modes: ALL_COVERAGE_RULES_OFF }),

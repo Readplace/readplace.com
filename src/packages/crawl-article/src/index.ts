@@ -1,3 +1,4 @@
+export { logUnsupportedCrawl } from "./crawl-diagnostics";
 export type { CrawlUnsupportedReason } from "@packages/article-state-types";
 export { isHtmlContentType, rejectDocumentLandingPage } from "./document-landing-page";
 export type { FetchFailureClassification } from "./classify-fetch-failure";

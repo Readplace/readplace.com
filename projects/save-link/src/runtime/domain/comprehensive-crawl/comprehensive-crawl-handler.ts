@@ -1,3 +1,4 @@
+import { initCrawlFailureLogs } from "../crawl-article-state/log-crawl-failure";
 import { CandidateIdSchema, type SaveAttemptId } from "@packages/domain/article";
 import { z } from "zod";
 import type { PaidLegPermit } from "@packages/provider-contracts/metered-leg-ledger";
@@ -109,6 +110,7 @@ export function initComprehensiveCrawlHandler(deps: {
 		downloadStagedPdf,
 		progressIntervalMs = 1500,
 	} = deps;
+	const { logTerminalUnsupported } = initCrawlFailureLogs(deps);
 
 	const logPrefix = "[ComprehensiveCrawlCommand]";
 	const crawlArchiveCapture = (permit: PaidLegPermit) => initCrawlArchiveCapture({
@@ -201,7 +203,7 @@ export function initComprehensiveCrawlHandler(deps: {
 				// Comprehensive saw the body and confirmed it cannot be extracted
 				// (non-PDF body, PDF too large, OCR returned nothing, …). Flip the
 				// row terminal here — no further dispatch.
-				logParseError({ url, reason: `crawl-unsupported: ${crawlResult.reason}` });
+				logTerminalUnsupported({ url, reason: crawlResult.reason, saveAttemptId: ctx.saveAttemptId }, "crawl-unsupported");
 				await emitTier1FailureOutcome({ url });
 				await transitionAndPersist(markCrawlUnsupported, {
 					url,
@@ -229,8 +231,7 @@ export function initComprehensiveCrawlHandler(deps: {
 				return { via: "already-terminal" };
 			}
 			case "failed": {
-				const reason = `crawl-${crawlResult.status}`;
-				logParseError({ url, reason });
+				logParseError({ url, reason: "crawl-failed" });
 				await emitTier1FailureOutcome({ url });
 				await transitionAndPersist(markCrawlExhausted, {
 					url,

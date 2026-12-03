@@ -18,6 +18,7 @@ function source(endTag: string): string {
 }
 
 const { parseHtml } = initReadabilityParser({
+	logWarn: jest.fn(),
 	coverageRules: { inspect: () => [] },
 	siteRules: [],
 	readabilityAdditions,

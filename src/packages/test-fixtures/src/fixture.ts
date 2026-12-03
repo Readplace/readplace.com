@@ -322,6 +322,7 @@ export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
 	articleStoreMemory.onDefaultRowDeleted(pastReadsMemory.forgetRow);
 	const crawlArticle = stubCrawlArticle;
 	const { parseHtml } = initReadabilityParser({
+		logWarn: noopLogger.warn,
 		siteRules: [],
 		readabilityAdditions,
 		coverageRules: activateCoverageRules({ rules: initArticleCoverageRules(), modes: ALL_COVERAGE_RULES_OFF }),

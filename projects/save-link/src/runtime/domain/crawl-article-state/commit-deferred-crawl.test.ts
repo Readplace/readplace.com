@@ -406,28 +406,47 @@ describe("initCommitDeferredCrawl", () => {
 	});
 
 	describe("resolveBlocked", () => {
-		it("marks the crawl blocked with the cause for the status", async () => {
-			const { deps, resolveBlocked } = createCommit();
+		it("preserves the terminal error for a different blocked response", async () => {
+			const warn = jest.fn();
+			const { deps, resolveBlocked } = createCommit({ logger: { ...noopLogger, warn } });
 
-			const outcome = await resolveBlocked({ url, httpStatus: 403, saveAttemptId });
+			await resolveBlocked({ url, httpStatus: 451, saveAttemptId });
+
+			expect(warn).not.toHaveBeenCalled();
+			expect(deps.logParseError).toHaveBeenCalledWith({ url, reason: "crawl-blocked: HTTP 451" });
+			expect(deps.transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url, input: { reason: { kind: "blocked", cause: "edge-block" }, saveAttemptId } });
+		});
+
+		it.each([
+			[200, "edge-block"], [401, "edge-block"], [403, "edge-block"], [429, "rate-limited"],
+		] as const)("warns for a classified HTTP %d block and persists the %s cause", async (httpStatus, cause) => {
+			const warn = jest.fn();
+			const { deps, resolveBlocked } = createCommit({ logger: { ...noopLogger, warn } });
+
+			const outcome = await resolveBlocked({ url, httpStatus, saveAttemptId });
 
 			expect(outcome).toEqual({ via: "committed-in-process" });
-			expect(deps.logParseError).toHaveBeenCalledWith({ url, reason: "crawl-blocked: HTTP 403" });
+			expect(deps.logParseError).not.toHaveBeenCalled();
+			expect(warn).toHaveBeenCalledTimes(1);
+			expect(JSON.parse(warn.mock.calls[0][0])).toEqual({ level: "WARN", event: "publisher-crawl-denied", stage: "terminal", url, httpStatus, saveAttemptId });
+			expect(deps.logCrawlOutcome).toHaveBeenCalledWith(expect.objectContaining({ thisTierStatus: "failed" }));
 			expect(deps.transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, {
 				url,
-				input: { reason: { kind: "blocked", cause: "edge-block" }, saveAttemptId },
+				input: { reason: { kind: "blocked", cause }, saveAttemptId },
 			});
 		});
 	});
 
 	describe("resolveBudgetExhausted", () => {
 		it("marks the crawl blocked as spend-capped", async () => {
-			const { deps, resolveBudgetExhausted } = createCommit();
+			const warn = jest.fn();
+			const { deps, resolveBudgetExhausted } = createCommit({ logger: { ...noopLogger, warn } });
 
 			const outcome = await resolveBudgetExhausted({ url, saveAttemptId, trigger: "save" });
 
 			expect(outcome).toEqual({ via: "committed-in-process" });
-			expect(deps.logParseError).toHaveBeenCalledWith({ url, reason: "paid-crawl-budget-exhausted" });
+			expect(deps.logParseError).not.toHaveBeenCalled();
+			expect(JSON.parse(warn.mock.calls[0][0])).toEqual({ level: "WARN", event: "paid-crawl-budget-exhausted", url, saveAttemptId });
 			expect(deps.transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, {
 				url,
 				input: { reason: { kind: "blocked", cause: "spend-capped" }, saveAttemptId },

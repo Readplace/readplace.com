@@ -109,6 +109,19 @@ describe("classifyForwardedLine", () => {
 		expect(classify('{"stream":"crawl-outcomes","outcome":"ok"}')).toBeUndefined();
 	});
 
+	it.each([
+		["WARN", { event: "publisher-crawl-denied", stage: "terminal", url: "https://publisher.test/ERROR", httpStatus: 403, saveAttemptId: "a-1" }],
+		["WARN", { event: "publisher-crawl-denied", stage: "fetch", url: "https://wrapper.test/ERROR", finalUrl: "https://www.linkedin.com/posts/123", httpStatus: 999 }],
+		["WARN", { event: "crawl-fetch-failed", stage: "fetch", url: "https://publisher.test/article", reason: "ERR_HTTP2_PROTOCOL_ERROR" }],
+		["INFO", { event: "thumbnail-unsupported-content-type", url: "https://publisher.test/ERROR.png", contentType: "text/html" }],
+		["WARN", { event: "render-leg-report", direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR" } }],
+		["INFO", { event: "paid-render-deferred", awaiting: "render-residential-per-gb", direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR" } }],
+		["INFO", { event: "paid-render-deferred-leg-report", direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR" } }],
+	] as const)("keeps source-local %s crawl diagnostics outside the fleet widget", (level, fields) => {
+		const payload = JSON.stringify({ level, ...fields });
+		expect(classify(`2026-12-01T10:11:12.000Z\treq-1\t${level}\t${payload}`)).toBeUndefined();
+	});
+
 	it("claims nothing for an info-level crawl-legs attempt whose error text contains an uppercase ERROR code", () => {
 		expect(
 			classify(

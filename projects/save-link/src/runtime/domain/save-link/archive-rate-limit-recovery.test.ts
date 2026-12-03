@@ -40,8 +40,8 @@ it("judges the retained archive 429 after the retry and proxy fail, and keeps th
 		isBlocked: () => false,
 		logInfo: () => {},
 	});
-	const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules: [], logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
-	const { parseHtml } = initReadabilityParser({ coverageRules: { inspect: () => [] }, siteRules: [], readabilityAdditions, logError: () => {} });
+	const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules: [], logWarn: () => {}, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
+	const { parseHtml } = initReadabilityParser({ logWarn: jest.fn(), coverageRules: { inspect: () => [] }, siteRules: [], readabilityAdditions, logError: () => {} });
 	const finalizeArticle = initFinalizeArticle({
 		parseHtml,
 		downloadMedia: async () => [],

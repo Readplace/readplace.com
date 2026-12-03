@@ -4,9 +4,9 @@ import type { Logger } from "@packages/logger";
 import type {
 	DownloadStagedPdf,
 	PdfPageOcrInput,
-	PdfPageOcrOutput,
 	RunPageOcr,
 } from "./pdf-page-ocr-handler.types";
+import { OcrImageTooLarge, type PdfPageOcrOutput } from "./pdf-page-ocr-output";
 
 const InputSchema = z.object({
 	pdfS3Key: z.string().min(1),
@@ -44,7 +44,15 @@ export function initPdfPageOcrHandler(deps: {
 		}
 
 		const tOcr = Date.now();
-		const html = await runPageOcr({ images: pngBuffers.map((pngBuffer) => ({ pngBuffer })) });
+		let html: string;
+		try {
+			html = await runPageOcr({ images: pngBuffers.map((pngBuffer) => ({ pngBuffer })) });
+		} catch (error) {
+			if (!(error instanceof OcrImageTooLarge)) throw error;
+			const { width, height } = error.dimensions;
+			logger.warn(JSON.stringify({ level: "WARN", message: "[pdf-page-ocr] Tesseract image too large", pageIndices: input.pageIndices, width, height }));
+			return { imageTooLarge: { width, height } };
+		}
 		logger.info(`[pdf-page-ocr] ocr done pages=${input.pageIndices.length} chars=${html.length} dt=${Date.now() - tOcr}ms total=${Date.now() - t0}ms`);
 		return { html };
 	};

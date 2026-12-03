@@ -47,6 +47,7 @@ export type ParserDepBundle = {
 export function initParserDepBundle(deps: {
 	logError: LogError;
 	logInfo: LogInfo;
+	logWarn: LogInfo;
 	logThumbnailNotDelivered: LogThumbnailNotDelivered;
 	findAdoptedFetchUrl: (url: string) => Promise<string | undefined>;
 	coverageRuleModes: CoverageRuleModes;
@@ -58,12 +59,13 @@ export function initParserDepBundle(deps: {
 		logInfo: deps.logInfo,
 		egress: { kind: "direct" },
 	});
-	const { siteRules, crawlClaimingSiteRules } = initArticleSiteRules({ crawlFetch, logError: deps.logError });
+	const { siteRules, crawlClaimingSiteRules } = initArticleSiteRules({ logInfo: deps.logInfo, crawlFetch, logError: deps.logError });
 	const crawlArticle = initFetchPinnedCrawl({
 		crawlArticle: initCrawlArticle({
 			rejectDocumentLandingPage,
 			crawlFetch,
 			siteRules,
+			logWarn: deps.logWarn,
 			logError: deps.logError,
 			logInfo: deps.logInfo,
 			logThumbnailNotDelivered: deps.logThumbnailNotDelivered,
@@ -72,6 +74,7 @@ export function initParserDepBundle(deps: {
 		findAdoptedFetchUrl: deps.findAdoptedFetchUrl,
 	});
 	const { parseHtml } = initReadabilityParser({
+		logWarn: deps.logWarn,
 		siteRules,
 		readabilityAdditions,
 		logError: deps.logError,
@@ -97,6 +100,7 @@ export type ComprehensiveParserDepBundle = {
 export function initComprehensiveParserDepBundle(deps: {
 	logError: LogError;
 	logInfo: LogInfo;
+	logWarn: LogInfo;
 	logThumbnailNotDelivered: LogThumbnailNotDelivered;
 	extractPdf: ExtractPdf;
 	findAdoptedFetchUrl: (url: string) => Promise<string | undefined>;
@@ -110,13 +114,14 @@ export function initComprehensiveParserDepBundle(deps: {
 		logInfo: deps.logInfo,
 		egress: deps.egress,
 	});
-	const { siteRules, crawlClaimingSiteRules } = initArticleSiteRules({ crawlFetch, logError: deps.logError });
+	const { siteRules, crawlClaimingSiteRules } = initArticleSiteRules({ logInfo: deps.logInfo, crawlFetch, logError: deps.logError });
 	const crawlArticle = initFetchPinnedCrawl({
 		crawlArticle: initCrawlArticle({
 			rejectDocumentLandingPage,
 			crawlFetch,
 			siteRules,
 			extractPdf: deps.extractPdf,
+			logWarn: deps.logWarn,
 			logError: deps.logError,
 			logInfo: deps.logInfo,
 			logThumbnailNotDelivered: deps.logThumbnailNotDelivered,
@@ -125,6 +130,7 @@ export function initComprehensiveParserDepBundle(deps: {
 		findAdoptedFetchUrl: deps.findAdoptedFetchUrl,
 	});
 	const { parseHtml } = initReadabilityParser({
+		logWarn: deps.logWarn,
 		siteRules,
 		readabilityAdditions,
 		logError: deps.logError,

@@ -123,6 +123,7 @@ function parsedHeadings(input: {
 	paragraphs: string[];
 } {
 	const { parseHtml } = initReadabilityParser({
+		logWarn: jest.fn(),
 		coverageRules: { inspect: () => [] },
 		siteRules: input.siteRules,
 		readabilityAdditions,

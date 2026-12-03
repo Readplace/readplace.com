@@ -30,6 +30,7 @@ function recordingCrawlFetch(requested: string[]): CrawlFetch {
 describe("initArticleSiteRules", () => {
 	it("registers the parse-time rules ahead of the crawl-claiming ones, in a fixed order", () => {
 		const { siteRules, crawlClaimingSiteRules } = initArticleSiteRules({
+			logInfo: jest.fn(),
 			crawlFetch: recordingCrawlFetch([]),
 			logError: () => {},
 		});
@@ -60,7 +61,7 @@ describe("initArticleSiteRules", () => {
 	});
 
 	it("claims X, Apple News, GitHub PDF, OJS galley and Stack Overflow URLs among the crawl-claiming rules", () => {
-		const { crawlClaimingSiteRules } = initArticleSiteRules({ crawlFetch: recordingCrawlFetch([]), logError: () => {} });
+		const { crawlClaimingSiteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch: recordingCrawlFetch([]), logError: () => {} });
 
 		const claimed = (url: string) =>
 			crawlClaimingSiteRules.filter((site) => matchingSiteRuleUrl({ site, url }) !== undefined).length;
@@ -85,6 +86,7 @@ describe("initArticleSiteRules", () => {
 	it("gives the crawl-claiming rules the crawl fetch it was built with", async () => {
 		const requested: string[] = [];
 		const { crawlClaimingSiteRules } = initArticleSiteRules({
+			logInfo: jest.fn(),
 			crawlFetch: recordingCrawlFetch(requested),
 			logError: () => {},
 		});

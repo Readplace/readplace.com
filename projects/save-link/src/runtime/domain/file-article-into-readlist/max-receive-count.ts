@@ -1,0 +1,1 @@
+export const FILE_ARTICLE_MAX_RECEIVES = 5;

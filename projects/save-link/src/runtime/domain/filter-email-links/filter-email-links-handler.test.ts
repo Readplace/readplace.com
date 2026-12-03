@@ -24,7 +24,7 @@ import type { SubscriptionRecord } from "@packages/provider-contracts/subscripti
 import { initFilingsLeftToFile } from "./filings-left-to-file";
 import { initAdmitTriagedMessage } from "./triaged-message-admission";
 import { initFilterEmailLinksHandler } from "./filter-email-links-handler";
-import type { ReadlistFitDecidedLine, ReadlistFitUnsureLine } from "./readlist-fit-log-lines.types";
+import type { ReadlistFitDecidedLine } from "./readlist-fit-log-lines.types";
 
 const USER = "00000000000000000000000000000001";
 const RAM = "2026-09-23T09:00:00.000Z#<m-1@example.com>";
@@ -138,14 +138,15 @@ function makeHarness(opts: {
 	const capture = (...args: unknown[]) => {
 		logLines.push(args);
 	};
-	const logger: Logger = { info: capture, error: capture, warn: capture, debug: capture };
+	const errors = jest.fn(capture);
+	const logger: Logger = { info: capture, error: errors, warn: capture, debug: capture };
 	const published: { detailType: string; detail: unknown }[] = [];
 	const decisions: Parameters<DecideReadlistFit>[0][] = [];
 	const definitionReads: UserId[] = [];
 	const overrideReads: { userId: UserId; readlist: ReadlistSlug }[] = [];
 	const decide = opts.decideReadlistFit ?? oneOfEachVerdict;
 	const fitDecided = captureLines<ReadlistFitDecidedLine>();
-	const fitUnsure = captureLines<ReadlistFitUnsureLine>();
+	const decidedErrors = jest.fn();
 	const callFailed = captureLines<DeepseekCallFailedLogLine>();
 	let clockMs = Date.parse("2026-09-23T09:00:00.000Z");
 	const handler = initFilterEmailLinksHandler({
@@ -211,8 +212,7 @@ function makeHarness(opts: {
 				}
 			}),
 		logger,
-		fitDecidedLog: fitDecided.log,
-		fitUnsureLog: fitUnsure.log,
+		fitDecidedLog: { ...fitDecided.log, error: decidedErrors },
 		deepseekCallFailedLog: callFailed.log,
 		now: () => {
 			clockMs += 250;
@@ -268,7 +268,8 @@ function makeHarness(opts: {
 		run,
 		runBody,
 		decidedLines: fitDecided.lines,
-		unsureLines: fitUnsure.lines,
+		errors,
+		decidedErrors,
 		callFailedLines: callFailed.lines,
 	};
 }
@@ -397,7 +398,7 @@ describe("initFilterEmailLinksHandler", () => {
 			});
 		});
 
-		it("writes one decided line per call and one unsure line per unsure link, neither with a URL or anchor text", async () => {
+		it("reports uncertainty in the INFO decision summary without logging a link error, URL or anchor text", async () => {
 			const harness = makeHarness({
 				decideReadlistFit: async () => ({
 					...(await oneOfEachVerdict({
@@ -439,20 +440,9 @@ describe("initFilterEmailLinksHandler", () => {
 					latencyMs: 250,
 				},
 			]);
-			expect(harness.unsureLines).toEqual([
-				{
-					level: "ERROR",
-					event: "readlist-fit-unsure",
-					userId: USER,
-					readlist: "a1b2c3d4",
-					receivedAtMessageId: RAM,
-					ordinal: "0005",
-					reason: "Could be about testing or a vendor pitch.",
-					engine: "deepseek-flash",
-					purposeVersion: PURPOSE_VERSION,
-				},
-			]);
-			const written = JSON.stringify([harness.decidedLines, harness.unsureLines]);
+			expect(harness.errors.mock.calls).toEqual([]);
+			expect(harness.decidedErrors.mock.calls).toEqual([]);
+			const written = JSON.stringify(harness.decidedLines);
 			for (const link of TRIAGED.links) {
 				expect(written).not.toContain(link.url);
 				expect(written).not.toContain(link.anchorText);
@@ -505,7 +495,6 @@ describe("initFilterEmailLinksHandler", () => {
 			expect(result.batchItemFailures).toEqual([{ itemIdentifier: "rec-1" }]);
 			expect(harness.published).toEqual([]);
 			expect(harness.decidedLines).toEqual([]);
-			expect(harness.unsureLines).toEqual([]);
 			expect(harness.callFailedLines).toEqual([]);
 		});
 
@@ -588,7 +577,6 @@ describe("initFilterEmailLinksHandler", () => {
 			reasoningTokens: 0,
 		});
 		expect(harness.decidedLines).toEqual([]);
-		expect(harness.unsureLines).toEqual([]);
 	});
 
 	it("preserves the original filing time and records the continuation's decision separately", async () => {
@@ -654,7 +642,6 @@ describe("initFilterEmailLinksHandler", () => {
 			},
 		]);
 		expect(harness.decidedLines).toEqual([]);
-		expect(harness.unsureLines).toEqual([]);
 	});
 
 	it("files every link of a manual readlist in the no-purpose form", async () => {

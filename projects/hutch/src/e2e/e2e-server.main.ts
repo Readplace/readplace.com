@@ -155,12 +155,13 @@ const extractPdf: ExtractPdf = async () => ({
 	title: E2E_PDF_TITLE,
 	html: `<!DOCTYPE html><html><head><title>${E2E_PDF_TITLE}</title></head><body><article><h1>${E2E_PDF_TITLE}</h1>${E2E_PDF_BODY_PARAGRAPHS}</article></body></html>`,
 })
-const { siteRules } = initArticleSiteRules({ crawlFetch, logError })
+const { siteRules } = initArticleSiteRules({ logInfo: logger.info, crawlFetch, logError })
 const logThumbnailNotDelivered = Logger.fromJSON<ThumbnailNotDeliveredEvent>().warn
-const crawlWithoutSaver = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, extractPdf, logError, logInfo, logThumbnailNotDelivered })
+const crawlWithoutSaver = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, extractPdf, logWarn: logger.warn, logError, logInfo, logThumbnailNotDelivered })
 const chargeSaverOcrPages: ChargeOcrPages = async () => ({ allowed: true })
 const crawlArticle: CrawlArticle = (params) => crawlWithoutSaver({ ...params, chargeOcrPages: chargeSaverOcrPages })
 const { parseHtml } = initReadabilityParser({
+	logWarn: logger.warn,
 	siteRules,
 	readabilityAdditions,
 	logError,

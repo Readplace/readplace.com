@@ -18,7 +18,9 @@ import type {
 	ListReadlistDefinitions,
 } from "@packages/provider-contracts/article-store";
 import type { FileRequestedArticleIntoReadlist } from "@packages/save-article";
+import { isTransactionConflict } from "@packages/storage-client";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
+import { FILE_ARTICLE_MAX_RECEIVES } from "./max-receive-count";
 
 export class ArticleNotYetSavedError extends Error {
 	readonly userId: UserId;
@@ -62,6 +64,13 @@ export function initFileArticleIntoReadlistCommandHandler(deps: {
 							? { receivedAtMessageId: error.source.receivedAtMessageId, ordinal: error.source.ordinal }
 							: {}),
 					});
+				} else if (record.receiveCount < FILE_ARTICLE_MAX_RECEIVES && isTransactionConflict(error)) {
+					deps.logger.warn(JSON.stringify({
+						level: "WARN",
+						message: "[file-article-into-readlist] concurrent write",
+						messageId: record.messageId,
+						receiveCount: record.receiveCount,
+					}));
 				} else {
 					deps.logger.error(
 						`[file-article-into-readlist] record failed on receive ${record.receiveCount} (messageId ${record.messageId})`,

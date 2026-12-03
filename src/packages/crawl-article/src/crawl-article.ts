@@ -1,3 +1,4 @@
+import { logUnsupportedCrawl, originTransportDiagnostic, publisherDeniesFetch } from "./crawl-diagnostics";
 import { documentLandingPageFailure, type RejectDocumentLandingPage } from "./document-landing-page";
 import { createHash } from "node:crypto";
 import { isAwsWafChallenge } from "./aws-waf-challenge";
@@ -224,9 +225,10 @@ function initConditionalGet(deps: {
 	rejectDocumentLandingPage: RejectDocumentLandingPage;
 	logError: (message: string, error?: Error) => void;
 	logInfo: (message: string) => void;
+	logWarn: (message: string) => void;
 	fetchTimeouts: FetchTimeouts;
 }): (params: ConditionalGetParams) => Promise<FetchOutcome | ScriptRedirect> {
-	const { crawlFetch, logError, logInfo, fetchTimeouts, rejectDocumentLandingPage } = deps;
+	const { crawlFetch, logError, logInfo, logWarn, fetchTimeouts, rejectDocumentLandingPage } = deps;
 	const logFetchFailure = initLogFetchFailure({ logError, logInfo });
 	return async (params) => {
 		/* One AbortController spans both phases because undici ties the request
@@ -254,22 +256,28 @@ function initConditionalGet(deps: {
 			}
 			const finalUrl = terminalUrl(response);
 			const suffix = redirectSuffix({ requestedUrl: params.url, responseUrl: finalUrl });
+			const logHttpFailure = () => {
+				const httpStatus = response.status;
+				const url = params.url;
+				const message = `[CrawlArticle] HTTP ${httpStatus} for ${url}${suffix}${describeEdgeHeaders(response.headers)}`;
+				const denied = publisherDeniesFetch(resolveDocumentUrl({ requestedUrl: url, finalUrl }), httpStatus);
+				if (denied || httpStatus === 400 || httpStatus === 401 || httpStatus === 429 || (httpStatus >= 500 && httpStatus < 600)) {
+					const event = denied ? "publisher-crawl-denied" : "crawl-fetch-failed";
+					logWarn(JSON.stringify({ level: "WARN", event, stage: "fetch", url, finalUrl, httpStatus, message }));
+				} else {
+					logFetchFailure({ status: httpStatus, message });
+				}
+			};
 			if (isAwsWafChallenge(response)) {
 				logInfo(`[CrawlArticle] HTTP ${response.status} for ${params.url}${suffix}${describeEdgeHeaders(response.headers)}`);
 				return { status: "blocked", httpStatus: response.status, finalUrl };
 			}
 			if (!params.retainResponseBody && (response.status === 404 || response.status === 410)) {
-				logFetchFailure({
-					status: response.status,
-					message: `[CrawlArticle] HTTP ${response.status} for ${params.url}${suffix}${describeEdgeHeaders(response.headers)}`,
-				});
+				logHttpFailure();
 				return { status: "not-found", httpStatus: response.status, finalUrl };
 			}
 			if (isProxyWorthyResponse(response) && !params.retainBlockedResponse) {
-				logFetchFailure({
-					status: response.status,
-					message: `[CrawlArticle] HTTP ${response.status} for ${params.url}${suffix}${describeEdgeHeaders(response.headers)}`,
-				});
+				logHttpFailure();
 				return { status: "blocked", httpStatus: response.status, finalUrl };
 			}
 			if (!response.ok && !params.retainResponseBody) {
@@ -283,10 +291,7 @@ function initConditionalGet(deps: {
 					const target = buffer && scriptRedirectTarget({ response, buffer, documentUrl });
 					if (target) return { status: "script-redirect", httpStatus: response.status, documentUrl, target };
 				}
-				logFetchFailure({
-					status: response.status,
-					message: `[CrawlArticle] HTTP ${response.status} for ${params.url}${suffix}${describeEdgeHeaders(response.headers)}`,
-				});
+				logHttpFailure();
 				return { status: "failed", finalUrl, failure: classifyFailedResponse({ httpStatus: response.status }), decision: undefined };
 			}
 			budgetTimer = setTimeout(() => {
@@ -310,7 +315,13 @@ function initConditionalGet(deps: {
 			}
 			const suffix = redirectSuffix({ requestedUrl: params.url, responseUrl: lastRedirectHop });
 			const description = mismatch === undefined ? "Network error" : "Document response mismatch";
-			logError(`[CrawlArticle] ${description} for ${params.url}${suffix}`, error instanceof Error ? error : undefined);
+			const message = `[CrawlArticle] ${description} for ${params.url}${suffix}`;
+			const diagnostic = mismatch === undefined ? originTransportDiagnostic(error) : undefined;
+			if (diagnostic) {
+				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, ...diagnostic }));
+			} else {
+				logError(message, error instanceof Error ? error : undefined);
+			}
 			return {
 				status: "failed",
 				finalUrl: failureUrl,
@@ -416,6 +427,8 @@ export async function parsePdfFromBuffer(input: {
 	chargeOcrPages: ChargeOcrPages;
 	onProgress?: ComprehensiveCrawlProgress;
 	logError: (message: string, error?: Error) => void;
+	logWarn: (message: string) => void;
+	logInfo: (message: string) => void;
 }): Promise<CrawlArticleResult> {
 	const suffix = redirectSuffix({ requestedUrl: input.url, responseUrl: input.response?.url });
 	if (input.buffer.length > input.maxPdfBytes) {
@@ -430,8 +443,9 @@ export async function parsePdfFromBuffer(input: {
 		onProgress: input.onProgress,
 	});
 	if (extracted.kind === "failed") {
-		input.logError(`[CrawlArticle] PDF extraction failed for ${input.url}${suffix}: ${extracted.reason}`);
-		return { status: "unsupported", reason: `pdf extraction failed: ${extracted.reason}` };
+		const reason = `pdf extraction failed: ${extracted.reason}`;
+		logUnsupportedCrawl(input, { url: input.url, reason, message: `[CrawlArticle] PDF extraction failed for ${input.url}${suffix}: ${extracted.reason}` });
+		return { status: "unsupported", reason };
 	}
 	if (extracted.kind === "over-ocr-quota") {
 		return {
@@ -481,6 +495,7 @@ export function initCrawlArticle(deps: {
 	extractPdf?: ExtractPdf;
 	logError: (message: string, error?: Error) => void;
 	logInfo: (message: string) => void;
+	logWarn: (message: string) => void;
 	logThumbnailNotDelivered: LogThumbnailNotDelivered;
 	/** Omitted, an unproxied crawler's budget applies. A composition root that
 	 * configures an egress proxy passes PROXIED_FETCH_TIMEOUTS, whose header
@@ -488,10 +503,10 @@ export function initCrawlArticle(deps: {
 	 * budgets so the timer-abort paths run for real. */
 	fetchTimeouts?: FetchTimeouts;
 }): CrawlArticle {
-	const { crawlFetch, siteRules, extractPdf, logError, logInfo, logThumbnailNotDelivered, rejectDocumentLandingPage } = deps;
+	const { crawlFetch, siteRules, extractPdf, logError, logInfo, logWarn, logThumbnailNotDelivered, rejectDocumentLandingPage } = deps;
 	const fetchTimeouts = deps.fetchTimeouts ?? DEFAULT_FETCH_TIMEOUTS;
 	const conditionalGet = withRedirectStubHop({
-		conditionalGet: initConditionalGet({ crawlFetch, logError, logInfo, fetchTimeouts, rejectDocumentLandingPage }),
+		conditionalGet: initConditionalGet({ crawlFetch, logError, logInfo, logWarn, fetchTimeouts, rejectDocumentLandingPage }),
 		logInfo,
 	});
 	const crawlBySiteRule = async (url: string): Promise<SiteRuleCrawl> => {
@@ -585,8 +600,9 @@ export function initCrawlArticle(deps: {
 		const effectiveMediaType = mediaType ?? (params.retainResponseBody ? "html" : undefined);
 		if (effectiveMediaType === undefined) {
 			const suffix = redirectSuffix({ requestedUrl: currentUrl, responseUrl: terminalUrl(response) });
-			logError(`[CrawlArticle] Unsupported content-type "${contentType}" for ${currentUrl}${suffix}`);
-			return { status: "unsupported", reason: `unsupported content type: ${contentType}`, finalUrl: terminalUrl(response) };
+			const reason = `unsupported content type: ${contentType}`;
+			logUnsupportedCrawl(deps, { url: currentUrl, reason, message: `[CrawlArticle] Unsupported content-type "${contentType}" for ${currentUrl}${suffix}` });
+			return { status: "unsupported", reason, finalUrl: terminalUrl(response) };
 		}
 		if (buffer.byteLength > HTML_PARSE_BYTE_CAP[effectiveMediaType]) {
 			const suffix = redirectSuffix({ requestedUrl: currentUrl, responseUrl: terminalUrl(response) });
@@ -615,6 +631,7 @@ export function initCrawlArticle(deps: {
 			crawlFetch,
 			logError,
 			logInfo,
+			logWarn,
 			logThumbnailNotDelivered,
 		});
 		/* One dispatch point rather than one per parser, so a 3xx resolves the
@@ -666,9 +683,10 @@ async function dispatchSupportedMedia(input: {
 	crawlFetch: CrawlFetch;
 	logError: (message: string, error?: Error) => void;
 	logInfo: (message: string) => void;
+	logWarn: (message: string) => void;
 	logThumbnailNotDelivered: LogThumbnailNotDelivered;
 }): Promise<CrawlArticleResult> {
-	const { mediaType, buffer, bodyHash, response, contentType, url, documentUrl, crawlFetch, logError, logInfo, logThumbnailNotDelivered } = input;
+	const { mediaType, buffer, bodyHash, response, contentType, url, documentUrl, crawlFetch, logError, logInfo, logWarn, logThumbnailNotDelivered } = input;
 	switch (mediaType) {
 		case "html":
 			return parseHtmlFromBuffer({
@@ -714,6 +732,8 @@ async function dispatchSupportedMedia(input: {
 				chargeOcrPages: input.chargeOcrPages,
 				onProgress: input.onProgress,
 				logError,
+				logInfo,
+				logWarn,
 			});
 		case "plain-text":
 			return parsePlainTextFromBuffer({ buffer, bodyHash, response, documentUrl });

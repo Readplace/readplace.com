@@ -56,6 +56,13 @@ export async function transactIfConditions(
 	}
 }
 
+export function isTransactionConflict(error: unknown): boolean {
+	if (!(error instanceof TransactionCanceledException)) return false;
+	const reasons = error.CancellationReasons ?? [];
+	return reasons.some(({ Code }) => Code === "TransactionConflict") &&
+		reasons.every(({ Code }) => Code === "TransactionConflict" || Code === "None");
+}
+
 const CONFLICT_RETRY_BASE_DELAY_MS = 50;
 
 export type CancellationDecision<T> = { handled: true; value: T } | { handled: false };

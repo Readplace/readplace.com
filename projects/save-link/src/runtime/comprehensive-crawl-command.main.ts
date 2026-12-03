@@ -105,6 +105,7 @@ const observability = initObservabilityDepBundle({ logger: consoleLogger, source
 const canonicalAliasStore = initCanonicalAliasStore({ client: dynamoClient, tableName: articlesTable });
 const parser = initComprehensiveParserDepBundle({
 	egress: { kind: "direct-then-proxy", proxyUrl: env.CRAWL_EGRESS_PROXY_URL },
+	logWarn: observability.logWarn,
 	logError: observability.logError,
 	logInfo: observability.logInfo,
 	logThumbnailNotDelivered: observability.logThumbnailNotDelivered,

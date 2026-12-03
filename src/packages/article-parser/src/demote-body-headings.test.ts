@@ -51,6 +51,7 @@ describe("demoteBodyHeadings", () => {
 
 describe("demoteBodyHeadings end-to-end through parseHtml", () => {
 	const { parseHtml } = initReadabilityParser({
+		logWarn: jest.fn(),
 		coverageRules: { inspect: () => [] },
 		siteRules: [],
 		readabilityAdditions,

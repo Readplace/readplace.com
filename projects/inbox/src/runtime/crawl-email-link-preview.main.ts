@@ -43,7 +43,7 @@ const logError = (message: string, error?: Error) =>
 	logger.error(formatErrorLogLine({ message, error, now: () => new Date() }));
 const logInfo = (message: string) =>
 	logger.info(
-		JSON.stringify({
+		message.startsWith('{"level":"INFO",') ? message : JSON.stringify({
 			level: "INFO",
 			timestamp: new Date().toISOString(),
 			message,
@@ -67,10 +67,11 @@ const crawlFetch = initCrawlFetch({
 if (getEnv("AWS_LAMBDA_FUNCTION_NAME")) {
 	assertCurlImpersonateAvailable({ probe: defaultCurlImpersonateProbe });
 }
-const { siteRules } = initArticleSiteRules({ crawlFetch, logError });
+const { siteRules } = initArticleSiteRules({ logInfo: logger.info, crawlFetch, logError });
 const logThumbnailNotDelivered = Logger.fromJSON<ThumbnailNotDeliveredEvent>().warn;
-const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, logError, logInfo, logThumbnailNotDelivered });
+const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, logWarn: logger.warn, logError, logInfo, logThumbnailNotDelivered });
 const { parseHtml } = initReadabilityParser({
+	logWarn: logger.warn,
 	siteRules,
 	readabilityAdditions,
 	logError,

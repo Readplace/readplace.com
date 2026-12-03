@@ -1,3 +1,4 @@
+import { initCrawlFailureLogs } from "../crawl-article-state/log-crawl-failure";
 import type { PutTierSource } from "@packages/tier-source";
 import { initCommitTierCandidate } from "../crawl-leg/commit-tier-candidate";
 import { initResolveSubmittedSource } from "../select-content/resolve-submitted-source";
@@ -61,10 +62,10 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 		transitionAndPersist,
 		now,
 		logger,
-		logParseError,
 		logCrawlOutcome,
 		readTierSnapshot,
 	} = deps;
+	const { logArticleParseFailure, logTerminalUnsupported } = initCrawlFailureLogs(deps);
 
 	const logPrefix = "[SaveLinkRawPdfCommand]";
 
@@ -93,6 +94,8 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 				extractPdf,
 				scope: { kind: "account", userId: detail.userId, fileHash: bodyHash },
 				chargeOcrPages: chargeOcrPagesFor({ userId: detail.userId, claimId: saveAttemptId }),
+				logWarn: logger.warn,
+				logInfo: logger.info,
 				logError: (message, error) => logger.error(message, { url: detail.url, error }),
 			});
 
@@ -117,7 +120,7 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 			}
 
 			if (crawlResult.status === "unsupported") {
-				logParseError({ url: detail.url, reason: `pdf-unsupported: ${crawlResult.reason}` });
+				logTerminalUnsupported({ url: detail.url, reason: crawlResult.reason, saveAttemptId }, "pdf-unsupported");
 				await transitionAndPersist(markCrawlUnsupported, {
 					url: detail.url,
 					input: {
@@ -153,7 +156,7 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 				thumbnailUrl: null,
 			});
 			if (!parseResult.ok) {
-				logParseError({ url: detail.url, reason: parseResult.reason });
+				logArticleParseFailure({ url: detail.url, reason: parseResult.reason, saveAttemptId });
 				const snapshot = await readTierSnapshot({ url: detail.url });
 				logCrawlOutcome({
 					url: detail.url,

@@ -106,15 +106,13 @@ export function initFetchThumbnailImage(deps: {
 				continue;
 			}
 			if (fetched.length === MAX_THUMBNAIL_CANDIDATE_FETCHES) {
-				logError(
-					`[CrawlArticle] Thumbnail candidate cap reached: fetched ${fetched.length} of ${candidates.length} candidates for ${referer}`,
-				);
+				logInfo(JSON.stringify({ level: "INFO", event: "thumbnail-candidate-cap", referer, fetched: fetched.length, candidates: candidates.length }));
 				break;
 			}
 			fetched.push(candidateUrl);
 			const outcome = await tryFetchImage({
 				crawlFetch,
-				logError,
+				logInfo,
 				logFetchFailure,
 				logThumbnailNotDelivered,
 				url: candidateUrl,
@@ -148,13 +146,13 @@ function resolveThumbnailContentType(params: { headerContentType: string; body: 
 
 async function tryFetchImage(args: {
 	crawlFetch: CrawlFetch;
-	logError: (message: string, error?: Error) => void;
+	logInfo: (message: string) => void;
 	logFetchFailure: LogFetchFailure;
 	logThumbnailNotDelivered: LogThumbnailNotDelivered;
 	url: string;
 	referer: string;
 }): Promise<CandidateOutcome> {
-	const { crawlFetch, logError, logFetchFailure, logThumbnailNotDelivered, url, referer } = args;
+	const { crawlFetch, logInfo, logFetchFailure, logThumbnailNotDelivered, url, referer } = args;
 	try {
 		const response = await crawlFetch(url, {
 			budgetMs: THUMBNAIL_FETCH_TIMEOUT_MS,
@@ -169,14 +167,14 @@ async function tryFetchImage(args: {
 		}
 		const contentLength = response.headers.get("content-length");
 		if (contentLength && Number.parseInt(contentLength, 10) > MAX_THUMBNAIL_BYTES) {
-			logError(`[CrawlArticle] Thumbnail too large (${contentLength} bytes) for ${url}`);
+			logInfo(JSON.stringify({ level: "INFO", event: "thumbnail-too-large", url, contentLength }));
 			return PROVEN_UNUSABLE;
 		}
 		const body = await readBodyWithCap(response, MAX_THUMBNAIL_BYTES);
 		const headerContentType = response.headers.get("content-type") ?? "";
 		const contentType = resolveThumbnailContentType({ headerContentType, body });
 		if (contentType === undefined) {
-			logError(`[CrawlArticle] Thumbnail unexpected Content-Type "${headerContentType}" for ${url}`);
+			logInfo(JSON.stringify({ level: "INFO", event: "thumbnail-unsupported-content-type", url, contentType: headerContentType }));
 			return PROVEN_UNUSABLE;
 		}
 		return {
@@ -185,7 +183,7 @@ async function tryFetchImage(args: {
 		};
 	} catch (error) {
 		if (error instanceof BodyTooLargeError) {
-			logError(`[CrawlArticle] Thumbnail too large for ${url}`);
+			logInfo(JSON.stringify({ level: "INFO", event: "thumbnail-too-large", url }));
 			return PROVEN_UNUSABLE;
 		}
 		logThumbnailNotDelivered({ message: "[CrawlArticle] thumbnail candidate not delivered", url, ...describeRejection(error) });

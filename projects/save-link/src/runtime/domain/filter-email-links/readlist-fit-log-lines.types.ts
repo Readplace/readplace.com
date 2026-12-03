@@ -20,15 +20,3 @@ export type ReadlistFitDecidedLine = {
 	cacheMissInputTokens?: number;
 	latencyMs: number;
 };
-
-export type ReadlistFitUnsureLine = {
-	level: "ERROR";
-	event: "readlist-fit-unsure";
-	userId: string;
-	readlist: string;
-	receivedAtMessageId: string;
-	ordinal: string;
-	reason: string;
-	engine: ReadlistFitEngine;
-	purposeVersion: string;
-};

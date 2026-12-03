@@ -73,6 +73,13 @@ function createSqsEvent(detail: {
 	};
 }
 
+function structuredEvents(logger: jest.Mock, event: string) {
+	return logger.mock.calls
+		.filter((args) => args.length === 1 && typeof args[0] === "string" && args[0].startsWith("{"))
+		.map(([line]) => JSON.parse(line))
+		.filter((line) => line.event === event);
+}
+
 const oneRequest = {
 	proxiedRequestLimit: 40,
 	continued: 1,
@@ -505,14 +512,15 @@ describe("initRenderCrawlHandler", () => {
 
 			await run(handler, { url: URL });
 
-			expect(info).toHaveBeenCalledWith("[RenderCrawlCommand] not rendered on any leg", {
+			expect(structuredEvents(warn, "render-leg-report")).toEqual([{
+				level: "WARN", event: "render-leg-report", message: "[RenderCrawlCommand] not rendered on any leg", saveAttemptId: "attempt-1",
 				url: URL,
 				direct: { kind: "blocked", httpStatus: 403, requests: oneRequest },
 				residential: { kind: "skipped", reason: "block-evidence" },
 				webUnlockerFetch: { kind: "no-body", outcome: "blocked" },
-				webUnlockerRender: { kind: "failed", detail: "unlocker timeout", httpStatus: undefined, requests: oneRequest },
-			});
-			expect(warn).not.toHaveBeenCalled();
+				webUnlockerRender: { kind: "failed", detail: "unlocker timeout", requests: oneRequest },
+			}]);
+			expect(structuredEvents(warn, "publisher-crawl-denied")).toHaveLength(1);
 		});
 	});
 
@@ -1230,7 +1238,7 @@ describe("initRenderCrawlHandler", () => {
 			expect(consumeRenderCrawlBudget).toHaveBeenCalledWith({ messageId: "msg-1" });
 			expect(renderPage).toHaveBeenCalledTimes(1);
 			expect(proxiedCrawlArticle).not.toHaveBeenCalled();
-			expect(warn).toHaveBeenCalledWith("[RenderCrawlCommand] render-crawl budget exhausted — failing crawl gracefully", { url: URL, gate: "residential-per-gb", direct: { kind: "failed", detail: "net::ERR_TIMED_OUT", httpStatus: undefined, requests: oneRequest } });
+			expect(structuredEvents(warn, "render-crawl-budget-exhausted")).toEqual([{ level: "WARN", event: "render-crawl-budget-exhausted", url: URL, saveAttemptId: "attempt-1", gate: "residential-per-gb", direct: { kind: "failed", detail: "net::ERR_TIMED_OUT", requests: oneRequest } }]);
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url: URL, input: { reason: { kind: "blocked", cause: "spend-capped" }, saveAttemptId: "attempt-1" } });
 		});
 
@@ -1333,11 +1341,12 @@ describe("initRenderCrawlHandler", () => {
 			expect(proxiedCrawlArticle).not.toHaveBeenCalled();
 			expect(consumeRenderCrawlBudget).toHaveBeenCalledTimes(1);
 			expect(renderPage).toHaveBeenCalledTimes(1);
-			expect(warn).toHaveBeenCalledWith("[RenderCrawlCommand] render-crawl budget exhausted — failing crawl gracefully", {
+			expect(structuredEvents(warn, "render-crawl-budget-exhausted")).toEqual([{
+				level: "WARN", event: "render-crawl-budget-exhausted", saveAttemptId: "attempt-1",
 				url: URL,
 				gate: "web-unlocker-fetch",
-				direct: { kind: "failed", detail: "net::ERR_TIMED_OUT", httpStatus: undefined, requests: oneRequest },
-			});
+				direct: { kind: "failed", detail: "net::ERR_TIMED_OUT", requests: oneRequest },
+			}]);
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url: URL, input: { reason: { kind: "blocked", cause: "spend-capped" }, saveAttemptId: "attempt-1" } });
 		});
 
@@ -1355,11 +1364,12 @@ describe("initRenderCrawlHandler", () => {
 			expect(proxiedCrawlArticle).not.toHaveBeenCalled();
 			expect(consumeRenderCrawlBudget).toHaveBeenCalledTimes(1);
 			expect(renderPage).toHaveBeenCalledTimes(1);
-			expect(warn).toHaveBeenCalledWith("[RenderCrawlCommand] render-crawl budget exhausted — failing crawl gracefully", {
+			expect(structuredEvents(warn, "render-crawl-budget-exhausted")).toEqual([{
+				level: "WARN", event: "render-crawl-budget-exhausted", saveAttemptId: "attempt-1",
 				url: URL,
 				gate: "web-unlocker-render",
-				direct: { kind: "failed", detail: "net::ERR_TIMED_OUT", httpStatus: undefined, requests: oneRequest },
-			});
+				direct: { kind: "failed", detail: "net::ERR_TIMED_OUT", requests: oneRequest },
+			}]);
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url: URL, input: { reason: { kind: "blocked", cause: "spend-capped" }, saveAttemptId: "attempt-1" } });
 		});
 
@@ -1507,7 +1517,7 @@ describe("initRenderCrawlHandler", () => {
 			const putTierSource = jest.fn().mockResolvedValue(undefined);
 			const article = `<p>${"A readable publisher paragraph with plenty of words in it. ".repeat(20)}<a href="/next">Next</a></p><img src="/photo.jpg">`;
 			const html = `<html><head><title>Story</title></head><body><article>${article}</article></body></html>`;
-			const { parseHtml } = initReadabilityParser({ coverageRules: { inspect: () => [] }, siteRules: [], readabilityAdditions, logError: () => {} });
+			const { parseHtml } = initReadabilityParser({ logWarn: jest.fn(), coverageRules: { inspect: () => [] }, siteRules: [], readabilityAdditions, logError: () => {} });
 			const finalizeArticle = initFinalizeArticle({
 				parseHtml,
 				downloadMedia: async () => [],
@@ -1782,20 +1792,27 @@ describe("initRenderCrawlHandler", () => {
 			await run(handler, { url: URL });
 
 			expect(meteredLegLines(info)).toEqual([]);
-			expect(warn).toHaveBeenCalledWith("[RenderCrawlCommand] render-crawl budget exhausted — failing crawl gracefully", expect.objectContaining({ url: URL, gate: "residential-per-gb" }));
+			expect(structuredEvents(warn, "render-crawl-budget-exhausted")).toMatchObject([{ url: URL, gate: "residential-per-gb" }]);
 		});
 
 		it("parks the crawl awaiting a reader, before any residential render or budget, when the free legs saw no block evidence", async () => {
 			const renderPage = renderPageAnswering({ direct: failed("net::ERR_TIMED_OUT") });
 			const consumeRenderCrawlBudget = jest.fn().mockResolvedValue({ allowed: true });
 			const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
-			const handler = createHandler({ ...deferringLedger(), renderPage, consumeRenderCrawlBudget, transitionAndPersist });
+			const info = jest.fn();
+			const logParseError = jest.fn();
+			const handler = createHandler({ ...deferringLedger(), renderPage, consumeRenderCrawlBudget, transitionAndPersist, logger: { ...noopLogger, info }, logParseError });
 
 			const response = await run(handler, { url: URL });
 
 			expect(response).toEqual({ batchItemFailures: [] });
 			expect(renderPage).toHaveBeenCalledTimes(1);
 			expect(consumeRenderCrawlBudget).not.toHaveBeenCalled();
+			expect(structuredEvents(info, "paid-render-deferred")).toEqual([{
+				level: "INFO", event: "paid-render-deferred", url: URL, saveAttemptId: "attempt-1", awaiting: "render-residential-per-gb",
+				direct: { kind: "failed", detail: "net::ERR_TIMED_OUT", requests: oneRequest, resourceHosts: oneDocumentHost },
+			}]);
+			expect(logParseError).not.toHaveBeenCalled();
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url: URL, input: { deferredLeg: "render-residential-per-gb", saveAttemptId: "attempt-1", withdrawal: "unless-published" } });
 		});
 
@@ -1816,22 +1833,66 @@ describe("initRenderCrawlHandler", () => {
 		it("commits today's blocked failure from the direct render's status when the paid legs are deferred on block evidence", async () => {
 			const proxiedCrawlArticle = jest.fn(refusedProxiedCrawl);
 			const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
-			const handler = createHandler({ ...deferringLedger(), proxiedCrawlArticle, transitionAndPersist, renderPage: renderPageAnswering({ direct: blocked(429) }) });
+			const info = jest.fn();
+			const warn = jest.fn();
+			const logParseError = jest.fn();
+			const handler = createHandler({
+				...deferringLedger(), proxiedCrawlArticle, transitionAndPersist, renderPage: renderPageAnswering({ direct: blocked(429) }),
+				logger: { ...noopLogger, info, warn }, logParseError,
+			});
 
 			await run(handler, { url: URL });
 
+			expect(structuredEvents(info, "paid-render-deferred")).toEqual([]);
+			expect(structuredEvents(info, "paid-render-deferred-leg-report")).toHaveLength(1);
+			expect(structuredEvents(warn, "publisher-crawl-denied")).toMatchObject([{ httpStatus: 429 }]);
+			expect(logParseError).not.toHaveBeenCalled();
 			expect(proxiedCrawlArticle).not.toHaveBeenCalled();
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url: URL, input: { reason: { kind: "blocked", cause: "rate-limited" }, saveAttemptId: "attempt-1" } });
+		});
+
+		it("reports a deferred fetch and preserves the terminal error when the last render runs out of time", async () => {
+			const info = jest.fn();
+			const warn = jest.fn();
+			const logParseError = jest.fn();
+			const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
+			const handler = createHandler({
+				...deferringLedger(), logger: { ...noopLogger, info, warn }, logParseError, transitionAndPersist,
+				renderPage: renderPageAnswering({ direct: failed("net::ERR_HTTP2_PROTOCOL_ERROR") }),
+			});
+			const remaining = jest.fn().mockReturnValueOnce(AMPLE_MILLISECONDS).mockReturnValue(0);
+
+			await handler(createSqsEvent({ url: URL, unsupportedReason: "blocked" }), { ...buildLambdaContext(), getRemainingTimeInMillis: remaining }, () => {});
+
+			expect(structuredEvents(info, "paid-render-deferred-leg-report")).toMatchObject([{
+				webUnlockerFetch: { kind: "skipped", reason: "deferred" },
+				webUnlockerRender: { kind: "skipped", reason: "time-exhausted" },
+			}]);
+			expect(structuredEvents(info, "paid-render-deferred")).toEqual([]);
+			expect(warn).toHaveBeenCalledWith("[RenderCrawlCommand] render ladder ran out of time", { url: URL, skippedLegs: ["webUnlockerRender"] });
+			expect(logParseError).toHaveBeenCalledWith({ url: URL, reason: expect.stringMatching(/^render-failed:/) });
+			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlExhausted, expect.anything());
 		});
 
 		it("commits an edge-block failure when tier-1 saw the block and the direct render failed without one, with the paid legs deferred", async () => {
 			const logParseError = jest.fn();
 			const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
-			const handler = createHandler({ ...deferringLedger(), logParseError, transitionAndPersist, renderPage: renderPageAnswering({ direct: failed("net::ERR_TIMED_OUT") }) });
+			const info = jest.fn();
+			const handler = createHandler({ ...deferringLedger(), logger: { ...noopLogger, info }, logParseError, transitionAndPersist, renderPage: renderPageAnswering({ direct: failed("net::ERR_HTTP2_PROTOCOL_ERROR") }) });
 
 			await run(handler, { url: URL, unsupportedReason: "blocked" });
 
-			expect(logParseError).toHaveBeenCalledWith({ url: URL, reason: "crawl-blocked: paid render legs deferred" });
+			expect(logParseError).not.toHaveBeenCalled();
+			expect(structuredEvents(info, "paid-render-deferred")).toEqual([{
+				level: "INFO", event: "paid-render-deferred", url: URL, saveAttemptId: "attempt-1", awaiting: "render-web-unlocker-render",
+			}]);
+			expect(structuredEvents(info, "paid-render-deferred-leg-report")).toEqual([{
+				level: "INFO", event: "paid-render-deferred-leg-report", url: URL, saveAttemptId: "attempt-1", message: "[RenderCrawlCommand] not rendered on any leg",
+				direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR", requests: oneRequest },
+				residential: { kind: "skipped", reason: "block-evidence" },
+				webUnlockerFetch: { kind: "skipped", reason: "deferred" },
+				webUnlockerRender: { kind: "skipped", reason: "deferred" },
+			}]);
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url: URL, input: { reason: { kind: "blocked", cause: "edge-block" }, saveAttemptId: "attempt-1" } });
 		});
 	});

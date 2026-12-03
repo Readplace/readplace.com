@@ -36,6 +36,7 @@ export type ArticleSiteRules = {
 
 export function initArticleSiteRules(deps: {
 	crawlFetch: CrawlFetch;
+	logInfo: (message: string) => void;
 	logError: (message: string, error?: Error) => void;
 }): ArticleSiteRules {
 	const crawlClaimingSiteRules = [

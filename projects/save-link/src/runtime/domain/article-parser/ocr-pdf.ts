@@ -3,6 +3,7 @@ import type { ExtractPdf, ExtractPdfMetadata, ParsedPdfScope, PdfExtractResult }
 import { deriveTitleFromUrl, escapeHtmlText, MAX_PDF_BYTES, MAX_PDF_PAGES } from "@packages/crawl-article";
 import type { Logger } from "@packages/logger";
 import { retriable } from "@packages/retriable";
+import { OcrImageTooLarge } from "../pdf-page-ocr/pdf-page-ocr-output";
 import { normalizeUnknownError } from "./normalize-error";
 import { sanitizeFragment } from "./sanitize-fragment";
 import type { FindParsedPdf, KeepParsedPdf } from "./parsed-pdf.types";
@@ -219,8 +220,14 @@ export function initOcrPdf(deps: {
 				const successRatio = successCount / partCount;
 				if (successRatio < partialSuccessThreshold) {
 					const failedPages = collectFailedPages(outcomes);
-					logger.error(`[ocr-pdf] succeeded ${successCount}/${partCount} chunks ratio=${successRatio.toFixed(2)} threshold=${partialSuccessThreshold} — below threshold; failed pages=[${failedPages.join(",")}]`);
-					return { kind: "failed", reason: `OCR succeeded for ${successCount} of ${partCount} chunks — below ${Math.round(partialSuccessThreshold * 100)}% threshold` };
+					const message = `[ocr-pdf] succeeded ${successCount}/${partCount} chunks ratio=${successRatio.toFixed(2)} threshold=${partialSuccessThreshold} — below threshold; failed pages=[${failedPages.join(",")}]`;
+					const reason = `OCR succeeded for ${successCount} of ${partCount} chunks — below ${Math.round(partialSuccessThreshold * 100)}% threshold`;
+					if (successCount > 0 && outcomes.every((outcome) => outcome.ok || outcome.error instanceof OcrImageTooLarge)) {
+						logger.warn(JSON.stringify({ level: "WARN", message, cause: "Tesseract image too large" }));
+						return { kind: "failed", reason: `${reason} (Tesseract image too large)` };
+					}
+					logger.error(message);
+					return { kind: "failed", reason };
 				}
 
 				const degradation = new Set<string>();

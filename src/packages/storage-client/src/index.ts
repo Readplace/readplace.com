@@ -18,6 +18,7 @@ export {
 	writeIfCondition,
 	transactIfConditions,
 	transactWithConflictRetry,
+	isTransactionConflict,
 	type CancellationDecision,
 	type ConditionalWriteOutcome,
 	type ConflictRetryOutcome,

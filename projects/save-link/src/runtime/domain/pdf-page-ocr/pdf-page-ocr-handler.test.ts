@@ -1,6 +1,7 @@
 import { noopLogger } from "@packages/logger";
 import type { RenderPdfPageToPng } from "@packages/crawl-article";
 import type { DownloadStagedPdf, RunPageOcr } from "./pdf-page-ocr-handler.types";
+import { OcrImageTooLarge, PdfPageOcrOutputSchema } from "./pdf-page-ocr-output";
 import { initPdfPageOcrHandler } from "./pdf-page-ocr-handler";
 
 const stubDownload = (pdfBuffer: Buffer): DownloadStagedPdf => async () => pdfBuffer;
@@ -108,6 +109,24 @@ describe("initPdfPageOcrHandler", () => {
 		});
 
 		await expect(handler({ pdfS3Key: "x", pageIndices: [0], dpi: 150 })).rejects.toThrow("pdftoppm failed");
+	});
+
+	it("returns a dimension rejection to the orchestrator and warns without failing the Lambda invocation", async () => {
+		const dimensions = { width: 3508, height: 42875 };
+		const warn = jest.fn();
+		const handler = initPdfPageOcrHandler({
+			downloadStagedPdf: stubDownload(Buffer.from("%PDF")),
+			renderPdfPageToPng: stubRender(Buffer.alloc(1)),
+			runPageOcr: async () => { throw new OcrImageTooLarge(dimensions); },
+			logger: { ...noopLogger, warn },
+		});
+
+		const output = await handler({ pdfS3Key: "x", pageIndices: [0], dpi: 150 });
+
+		expect(PdfPageOcrOutputSchema.parse(output)).toEqual({ imageTooLarge: dimensions });
+		expect(JSON.parse(warn.mock.calls[0][0])).toEqual({
+			level: "WARN", message: "[pdf-page-ocr] Tesseract image too large", pageIndices: [0], ...dimensions,
+		});
 	});
 
 	it("propagates errors from the OCR engine", async () => {

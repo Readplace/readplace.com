@@ -1,3 +1,4 @@
+import { initCrawlFailureLogs } from "../crawl-article-state/log-crawl-failure";
 import type { PutTierSource } from "@packages/tier-source";
 import { wrapperFamilyOf } from "@packages/domain/article";
 import { initCommitTierCandidate } from "../crawl-leg/commit-tier-candidate";
@@ -42,10 +43,10 @@ export function initSaveLinkRawHtmlCommandHandler(deps: {
 		transitionAndPersist,
 		now,
 		logger,
-		logParseError,
 		logCrawlOutcome,
 		readTierSnapshot,
 	} = deps;
+	const { logArticleParseFailure } = initCrawlFailureLogs(deps);
 
 	const resolveSubmittedSource = initResolveSubmittedSource(deps);
 	const commitTierCandidate = initCommitTierCandidate(deps);
@@ -66,7 +67,7 @@ export function initSaveLinkRawHtmlCommandHandler(deps: {
 				html: rawHtml,
 			});
 			if (!finalized.ok && wrapperFamilyOf(detail.sourceUrl) === undefined) {
-				logParseError({ url: detail.url, reason: finalized.reason });
+				logArticleParseFailure({ url: detail.url, reason: finalized.reason, saveAttemptId });
 				const snapshot = await readTierSnapshot({ url: detail.url });
 				logCrawlOutcome({
 					url: detail.url,

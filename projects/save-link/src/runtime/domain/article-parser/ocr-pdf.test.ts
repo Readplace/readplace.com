@@ -5,6 +5,7 @@ import type { InvokePdfPageLlmCleanup } from "./pdf-page-llm-cleanup-invoker.typ
 import type { InvokePdfDocumentDiffReview } from "./pdf-document-diff-review-invoker.types";
 import type { InvokePdfPageHtmlConvert } from "./pdf-page-html-convert-invoker.types";
 import type { FindParsedPdf, KeepParsedPdf } from "./parsed-pdf.types";
+import { OcrImageTooLarge } from "../pdf-page-ocr/pdf-page-ocr-output";
 import { initOcrPdf } from "./ocr-pdf";
 import { UserIdSchema } from "@packages/article-state-types";
 
@@ -307,6 +308,54 @@ describe("initOcrPdf — fan-out per page Lambda", () => {
 		// 2 successes out of 3 chunks = 67%, below the default 80% threshold.
 		expect(result).toEqual({ kind: "failed", reason: "OCR succeeded for 2 of 3 chunks — below 80% threshold" });
 		expect(callsForFailingChunk).toEqual([1]);
+	});
+
+	it("warns below the success threshold when all failed chunks exceed the Tesseract dimension limit", async () => {
+		const warn = jest.fn();
+		const error = jest.fn();
+		const ocr = makeOcr({
+			logger: { ...noopLogger, warn, error },
+			extractPdfMetadata: stubMetadata({ numPages: 3 }),
+			invokePageOcr: async ({ pageIndices }) => pageIndices[0] === 1
+				? { ok: false, error: new OcrImageTooLarge({ width: 3508, height: 42875 }) }
+				: { ok: true, html: tesseractParagraph("page") },
+		});
+
+		const result = await ocr({ buffer: Buffer.from("%PDF"), url: "https://example.com/x.pdf", scope: NO_SCOPE, chargeOcrPages: allowOcrPages });
+
+		expect(result).toEqual({ kind: "failed", reason: "OCR succeeded for 2 of 3 chunks — below 80% threshold (Tesseract image too large)" });
+		expect(JSON.parse(warn.mock.calls[0][0])).toMatchObject({ level: "WARN", message: expect.stringContaining("failed pages=[1]") });
+		expect(error).not.toHaveBeenCalled();
+	});
+
+	it("keeps a mixed dimension rejection and independent chunk failure at ERROR", async () => {
+		const error = jest.fn();
+		const ocr = makeOcr({
+			logger: { ...noopLogger, error },
+			extractPdfMetadata: stubMetadata({ numPages: 3 }),
+			invokePageOcr: async ({ pageIndices }) => {
+				if (pageIndices[0] === 0) return { ok: true, html: tesseractParagraph("page") };
+				return { ok: false, error: pageIndices[0] === 1 ? new OcrImageTooLarge({ width: 3508, height: 42875 }) : new Error("Lambda timeout") };
+			},
+		});
+
+		const result = await ocr({ buffer: Buffer.from("%PDF"), url: "https://example.com/x.pdf", scope: NO_SCOPE, chargeOcrPages: allowOcrPages });
+
+		expect(result).toEqual({ kind: "failed", reason: "OCR succeeded for 1 of 3 chunks — below 80% threshold" });
+		expect(error).toHaveBeenCalledWith(expect.stringContaining("below threshold"));
+	});
+
+	it("keeps the whole-document failure at ERROR when no chunk could be read", async () => {
+		const error = jest.fn();
+		const ocr = makeOcr({
+			logger: { ...noopLogger, error },
+			invokePageOcr: async () => ({ ok: false, error: new OcrImageTooLarge({ width: 3508, height: 42875 }) }),
+		});
+
+		const result = await ocr({ buffer: Buffer.from("%PDF"), url: "https://example.com/x.pdf", scope: NO_SCOPE, chargeOcrPages: allowOcrPages });
+
+		expect(result).toEqual({ kind: "failed", reason: "OCR succeeded for 0 of 1 chunks — below 80% threshold" });
+		expect(error).toHaveBeenCalledWith(expect.stringContaining("below threshold"));
 	});
 
 	it("keeps dispatching sibling chunks after one chunk fails", async () => {

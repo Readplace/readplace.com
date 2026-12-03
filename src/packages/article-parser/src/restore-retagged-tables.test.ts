@@ -187,6 +187,7 @@ describe("restoreRetaggedTables keeps every text node in order and leaves no tab
 
 describe("restoreRetaggedTables end-to-end through parseHtml", () => {
 	const { parseHtml } = initReadabilityParser({
+		logWarn: jest.fn(),
 		coverageRules: { inspect: () => [] },
 		siteRules: [],
 		readabilityAdditions,

@@ -24,7 +24,7 @@ import { initDynamoDbSubscriptionRead } from "@packages/subscription-access";
 import { FILTER_EMAIL_LINKS_ENV } from "./filter-email-links.env";
 import { initFilingsLeftToFile } from "./domain/filter-email-links/filings-left-to-file";
 import { initFilterEmailLinksHandler } from "./domain/filter-email-links/filter-email-links-handler";
-import type { ReadlistFitDecidedLine, ReadlistFitUnsureLine } from "./domain/filter-email-links/readlist-fit-log-lines.types";
+import type { ReadlistFitDecidedLine } from "./domain/filter-email-links/readlist-fit-log-lines.types";
 import { FILTER_EMAIL_LINKS_TIMEOUTS } from "./domain/filter-email-links/timeouts";
 import { initAdmitTriagedMessage } from "./domain/filter-email-links/triaged-message-admission";
 
@@ -111,7 +111,6 @@ export const handler = initFilterEmailLinksHandler({
 	publishEvent,
 	logger,
 	fitDecidedLog: Logger.fromJSON<ReadlistFitDecidedLine>(),
-	fitUnsureLog: Logger.fromJSON<ReadlistFitUnsureLine>(),
 	deepseekCallFailedLog: Logger.fromJSON<DeepseekCallFailedLogLine>(),
 	now,
 });

@@ -14,6 +14,7 @@ import { buildSqsEvent } from "@packages/test-fixtures/sqs";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { initFindLinkQueueRowKeys } from "./find-link-queue-row-keys";
 import { initRecordFailedLink } from "./record-failed-link";
+import { TransactionCanceledException } from "@packages/storage-client";
 import { initRecordLinkQueuedHandler } from "./record-link-queued-handler";
 import { initRecordQueuedLink } from "./record-queued-link";
 
@@ -160,6 +161,30 @@ describe("recordLinkQueuedHandler", () => {
 		const result = await run(["not json at all"]);
 
 		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-0" }] });
+	});
+
+	it("warns on contention until the queued-link record exhausts its deliveries", async () => {
+		const conflict = new TransactionCanceledException({
+			message: "Transaction cancelled",
+			$metadata: {},
+			CancellationReasons: [{ Code: "TransactionConflict" }],
+		});
+		const warn = jest.fn();
+		const error = jest.fn();
+		const handler = initRecordLinkQueuedHandler({
+			recordQueuedLink: async () => { throw conflict; },
+			recordFailedLink: async () => "save failed",
+			retractLinkSaved: async () => {},
+			findQueueRowKeys: async () => [],
+			logger: Logger.from({ ...noopLogger, warn, error }),
+		});
+		const event = buildSqsEvent([{ messageId: "m-0", body: queuedBody({ url: POST_URL, userId: UserIdSchema.parse("user-1") }) }]);
+		for (const receiveCount of ["1", "3"]) {
+			event.Records[0].attributes.ApproximateReceiveCount = receiveCount;
+			expect(await handler(event, buildLambdaContext(), () => {})).toEqual({ batchItemFailures: [{ itemIdentifier: "m-0" }] });
+		}
+		expect(warn.mock.calls).toEqual([[JSON.stringify({ level: "WARN", message: "[record-link-queued] concurrent write", messageId: "m-0", receiveCount: 1 })]]);
+		expect(error.mock.calls).toEqual([["[record-link-queued] record failed", { messageId: "m-0", error: conflict }]]);
 	});
 
 	it("fails the record when the store write throws", async () => {

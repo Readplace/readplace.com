@@ -5,6 +5,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { OCR_SCRIPT_PACKS, type OcrScriptPack, escapeHtmlText } from "@packages/crawl-article";
+import { OcrImageTooLarge } from "../../domain/pdf-page-ocr/pdf-page-ocr-output";
 import type { RunPageOcr } from "../../domain/pdf-page-ocr/pdf-page-ocr-handler.types";
 
 /** Narrow view of the child returned by `node:child_process` `spawn` — just
@@ -147,10 +148,11 @@ async function runTesseract(params: {
 			],
 			spawnTesseractProcess,
 		});
-		assert(
-			recognise.exitCode === 0,
-			`tesseract exited ${recognise.exitCode}: ${recognise.stderr}`,
-		);
+		if (recognise.exitCode !== 0) {
+			const size = /^Image too large: \((\d+),\s*(\d+)\)$/m.exec(recognise.stderr);
+			if (size) throw new OcrImageTooLarge({ width: Number(size[1]), height: Number(size[2]) });
+		}
+		assert(recognise.exitCode === 0, `tesseract exited ${recognise.exitCode}: ${recognise.stderr}`);
 		return recognise.stdout;
 	} finally {
 		await rm(scratchDir, { recursive: true, force: true });

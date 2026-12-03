@@ -14,11 +14,12 @@ it.each([
 		requested.push(target);
 		return new Response(html, { headers: { "content-type": "text/html" } });
 	};
-	const { siteRules } = initArticleSiteRules({ crawlFetch, logError: () => {} });
+	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	const crawl = initCrawlArticle({
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,
+		logWarn: () => {},
 		logError: () => {},
 		logInfo: () => {},
 		logThumbnailNotDelivered: () => {},
@@ -35,11 +36,12 @@ it("fails the registered viewer crawl when GitHub only serves its PDF loading sh
 		requested.push(target);
 		return new Response("<html><head><title>paper.pdf</title></head><body>Loading document…</body></html>");
 	};
-	const { siteRules } = initArticleSiteRules({ crawlFetch, logError: () => {} });
+	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	const crawl = initCrawlArticle({
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,
+		logWarn: () => {},
 		logError: () => {},
 		logInfo: () => {},
 		logThumbnailNotDelivered: () => {},
@@ -57,11 +59,12 @@ it.each(["1", "true"])("preserves GitHub raw=%s PDF downloads through normal med
 		requested.push(target);
 		return new Response("%PDF-1.4\nDirect PDF download", { headers: { "content-type": "application/pdf" } });
 	};
-	const { siteRules } = initArticleSiteRules({ crawlFetch, logError: () => {} });
+	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	const crawl = initCrawlArticle({
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,
+		logWarn: () => {},
 		logError: () => {},
 		logInfo: () => {},
 		logThumbnailNotDelivered: () => {},

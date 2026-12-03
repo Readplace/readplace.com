@@ -34,11 +34,12 @@ it.each([
 		requested.push(target);
 		return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
 	};
-	const { siteRules } = initArticleSiteRules({ crawlFetch, logError: () => {} });
+	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	const crawl = initCrawlArticle({
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,
+		logWarn: () => {},
 		logError: () => {},
 		logInfo: () => {},
 		logThumbnailNotDelivered: () => {},
@@ -56,11 +57,12 @@ it("defers the OJS PDF galley to the comprehensive crawl", async () => {
 			? new Response("%PDF-1.4\nGalley PDF bytes", { status: 200, headers: { "content-type": "application/pdf" } })
 			: new Response(OJS_PDF_VIEWER, { status: 200, headers: { "content-type": "text/html" } });
 	};
-	const { siteRules } = initArticleSiteRules({ crawlFetch, logError: () => {} });
+	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	const crawl = initCrawlArticle({
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,
+		logWarn: () => {},
 		logError: () => {},
 		logInfo: () => {},
 		logThumbnailNotDelivered: () => {},

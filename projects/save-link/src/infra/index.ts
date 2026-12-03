@@ -60,6 +60,7 @@ import { GENERATE_SUMMARY_TIMEOUTS } from "../runtime/domain/generate-summary/ti
 import { RENDER_CRAWL_TIMEOUTS } from "../runtime/domain/render-crawl/timeouts";
 import { COMPREHENSIVE_CRAWL_TIMEOUTS } from "../runtime/domain/comprehensive-crawl/timeouts";
 import { OWN_CAPTURE_FAILED_METRIC } from "../runtime/domain/select-content/comparison-log";
+import { FILE_ARTICLE_MAX_RECEIVES } from "../runtime/domain/file-article-into-readlist/max-receive-count";
 import { GENERATE_SUMMARY_MAX_RECEIVE_COUNT } from "../runtime/domain/generate-summary/max-receive-count";
 import { SELECT_CONTENT_MAX_RECEIVE_COUNT } from "../runtime/domain/select-content/max-receive-count";
 import { SUBMIT_LINK_MAX_RECEIVE_COUNT } from "../runtime/domain/submit-link/max-receive-count";
@@ -1992,7 +1993,7 @@ eventBus.subscribe(MatchSmartReadlistsCommand, matchSmartReadlistsLambdaWithSQS)
 
 const fileArticleIntoReadlistQueue = new Sqs("file-article-into-readlist", {
 	visibilityTimeoutSeconds: 300,
-	dlqMaxReceiveCount: 5,
+	dlqMaxReceiveCount: FILE_ARTICLE_MAX_RECEIVES,
 });
 
 const fileArticleIntoReadlistArticlesDynamodb = new DynamoDBAccess("file-article-into-readlist-articles-dynamodb", {

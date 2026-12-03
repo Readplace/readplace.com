@@ -96,7 +96,7 @@ export function initSelectContentDepBundle(deps: {
 		writeCanonicalContent,
 		recordCrawlVersion,
 		deepseekCallFailedLog: deps.deepseekCallFailedLog,
-		fetchYouTubeVideoCard: initFetchYouTubeVideoCard({ fetch: globalThis.fetch, logError: deps.logger.error.bind(deps.logger) }),
+		fetchYouTubeVideoCard: initFetchYouTubeVideoCard({ fetch: globalThis.fetch, logInfo: deps.logger.info, logError: deps.logger.error.bind(deps.logger) }),
 		fetchRedditPostCard: initFetchRedditPostCard({ fetch: globalThis.fetch, logError: deps.logger.error.bind(deps.logger) }),
 		putTierSource: initPutTierSource({ client: deps.s3Client, bucketName: deps.contentBucketName }).putTierSource,
 		coverageRuleModes: deps.coverageRuleModes,

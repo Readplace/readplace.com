@@ -105,6 +105,7 @@ function mediaWikiArticle(): string {
 describe("mediaWikiSiteRules end-to-end through parseHtml", () => {
 	const parser = (siteRules: Parameters<typeof initReadabilityParser>[0]["siteRules"]) =>
 		initReadabilityParser({
+			logWarn: jest.fn(),
 			coverageRules: { inspect: () => [] },
 			siteRules,
 			readabilityAdditions,

@@ -62,7 +62,12 @@ const YtInitialData = z.object({
 });
 type YtInitialData = z.infer<typeof YtInitialData>;
 
-export function initYouTubeSiteRules(deps: { logError: (message: string, error?: Error) => void }) {
+const MISSING_INITIAL_DATA = "no ytInitialData";
+
+export function initYouTubeSiteRules(deps: {
+	logInfo: (message: string) => void;
+	logError: (message: string, error?: Error) => void;
+}) {
 	return {
 		matches: ({ url }) => parseYouTubeEmbed(url)?.kind === "video",
 		onCrawl: skipCrawl,
@@ -71,7 +76,9 @@ export function initYouTubeSiteRules(deps: { logError: (message: string, error?:
 			const { document } = parseHTML(html);
 			const read = readYtInitialData(document);
 			if (!read.ok) {
-				deps.logError(`[YouTubeSiteRule] declined ${savedUrl}: ${read.reason}`);
+				const message = `[YouTubeSiteRule] declined ${savedUrl}: ${read.reason}`;
+				if (read.reason === MISSING_INITIAL_DATA) deps.logInfo(JSON.stringify({ level: "INFO", message }));
+				else deps.logError(message);
 				return undefined;
 			}
 			return buildWatchPage({ document, data: read.data });
@@ -86,7 +93,7 @@ function readYtInitialData(document: Document): { ok: true; data: YtInitialData 
 			.map((script) => String(script.textContent).trim())
 			.find((scriptText) => scriptText.startsWith(SCRIPT_PREFIX)) ??
 		document.querySelector("script#yt-initial-data")?.textContent;
-	if (!text) return { ok: false, reason: "no ytInitialData" };
+	if (!text) return { ok: false, reason: MISSING_INITIAL_DATA };
 
 	let raw: unknown;
 	try {

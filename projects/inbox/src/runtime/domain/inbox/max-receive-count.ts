@@ -1,0 +1,1 @@
+export const RECORD_LINK_MAX_RECEIVES = 3;

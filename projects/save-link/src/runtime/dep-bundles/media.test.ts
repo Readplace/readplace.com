@@ -7,6 +7,7 @@ import { initParserDepBundle } from "./parser";
 
 function makeBundle() {
 	const parser = initParserDepBundle({
+		logWarn: () => {},
 		logError: () => {},
 		logInfo: () => {},
 		logThumbnailNotDelivered: () => {},

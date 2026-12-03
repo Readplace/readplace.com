@@ -1,13 +1,9 @@
 /* c8 ignore start -- thin AWS SDK wrapper, tested via integration */
 import { InvokeCommand, type LambdaClient } from "@aws-sdk/client-lambda";
-import { z } from "zod";
+import { OcrImageTooLarge, PdfPageOcrOutputSchema } from "../pdf-page-ocr/pdf-page-ocr-output";
 import type { Logger } from "@packages/logger";
 import { normalizeUnknownError } from "./normalize-error";
 import type { InvokePdfPageOcr, InvokePdfPageOcrResult } from "./pdf-page-ocr-invoker.types";
-
-const OutputSchema = z.object({
-	html: z.string(),
-});
 
 /**
  * Sync-invokes the per-page OCR Lambda. Returns a tagged union so the
@@ -42,7 +38,11 @@ export function initInvokePdfPageOcr(deps: {
 			}
 			const responseText = Buffer.from(response.Payload).toString("utf-8");
 			logger.info(`[invoke-page-ocr] pages=[${input.pageIndices.join(",")}] bytes=${responseText.length}`);
-			return { ok: true, html: OutputSchema.parse(JSON.parse(responseText)).html };
+			const output = PdfPageOcrOutputSchema.parse(JSON.parse(responseText));
+			if ("imageTooLarge" in output) {
+				return { ok: false, error: new OcrImageTooLarge(output.imageTooLarge) };
+			}
+			return { ok: true, html: output.html };
 		} catch (error) {
 			return { ok: false, error: normalizeUnknownError(error) };
 		}

@@ -1,3 +1,4 @@
+import { initCrawlFailureLogs } from "./log-crawl-failure";
 import type { SaveAttemptId } from "@packages/domain/article";
 import type { CandidateReference } from "../select-content/list-available-tier-sources";
 import { type CandidateAnnouncement, initCommitTierCandidate } from "../crawl-leg/commit-tier-candidate";
@@ -16,6 +17,8 @@ import type { ReadTierSnapshot } from "./read-tier-snapshot";
 import { initEmitTier1FailureOutcome } from "./emit-tier-1-failure-outcome";
 import { type FinalizeArticle, finalizeInputOfFetchedPage, UNREADABLE_ARTICLE } from "@packages/finalize-article";
 import type { AdoptCanonicalIdentity } from "../save-link/adopt-canonical-identity";
+
+const PUBLISHER_DENIAL_STATUSES = new Set([200, 401, 403, 429]);
 
 /* Returning this disposition forces each branch to declare which;
  * a branch that does none fails to type-check. */
@@ -73,11 +76,11 @@ export function initCommitDeferredCrawl(deps: {
 		publishEvent,
 		now,
 		logger,
-		logParseError,
 		logCrawlOutcome,
 		readTierSnapshot,
 		logPrefix,
 	} = deps;
+	const { logArticleParseFailure } = initCrawlFailureLogs(deps);
 
 	const commitTierCandidate = initCommitTierCandidate({ putTierSource: deps.putTierSource, publishEvent });
 
@@ -108,7 +111,7 @@ export function initCommitDeferredCrawl(deps: {
 		candidates?: CandidateReference[];
 	}): Promise<CrawlTermination> => {
 		if (ctx.candidates !== undefined) return publishArchiveComparison({ ...ctx, recrawl: ctx.trigger === "recrawl", candidates: ctx.candidates });
-		logParseError({ url: ctx.url, reason: "paid-crawl-budget-exhausted" });
+		logger.warn(JSON.stringify({ level: "WARN", event: "paid-crawl-budget-exhausted", url: ctx.url, saveAttemptId: ctx.saveAttemptId }));
 		await emitTier1FailureOutcome({ url: ctx.url });
 		if (ctx.trigger === "refresh") {
 			// A refresh re-checks an article that already has served content; the
@@ -124,7 +127,11 @@ export function initCommitDeferredCrawl(deps: {
 
 	const resolveBlocked = async (ctx: { url: string; httpStatus: number; saveAttemptId: SaveAttemptId }): Promise<CrawlTermination> => {
 		const { url, httpStatus, saveAttemptId } = ctx;
-		logParseError({ url, reason: `crawl-blocked: HTTP ${httpStatus}` });
+		if (PUBLISHER_DENIAL_STATUSES.has(httpStatus)) {
+			logger.warn(JSON.stringify({ level: "WARN", event: "publisher-crawl-denied", stage: "terminal", url, httpStatus, saveAttemptId }));
+		} else {
+			deps.logParseError({ url, reason: `crawl-blocked: HTTP ${httpStatus}` });
+		}
 		await emitTier1FailureOutcome({ url });
 		/* The origin's edge refuses this egress IP, which no retry from this
 		 * Lambda can change. Settle the row so the reader can ask for a
@@ -145,7 +152,7 @@ export function initCommitDeferredCrawl(deps: {
 
 	const resolveUnreadable = async (ctx: { url: string; detail: string; saveAttemptId: SaveAttemptId }): Promise<CrawlTermination> => {
 		const { url, detail, saveAttemptId } = ctx;
-		logParseError({ url, reason: detail });
+		logArticleParseFailure({ url, reason: detail, saveAttemptId });
 		await emitTier1FailureOutcome({ url });
 		await transitionAndPersist(markCrawlFailed, {
 			url,

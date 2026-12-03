@@ -11,10 +11,11 @@ const noNetwork = () => {
 	throw new Error("PR extraction uses the fetched page");
 };
 
-const siteRules = initArticleSiteRules({ crawlFetch: noNetwork, logError: noNetwork }).siteRules;
+const siteRules = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch: noNetwork, logError: noNetwork }).siteRules;
 
 function parsePage(params: { html: string; url: string; useSiteRules?: boolean }) {
 	const { parseHtml } = initReadabilityParser({
+		logWarn: jest.fn(),
 		coverageRules: { inspect: () => [] },
 		logError: noNetwork,
 		siteRules: params.useSiteRules === false ? [] : siteRules,

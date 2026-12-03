@@ -184,6 +184,23 @@ describe("initSaveLinkWork", () => {
 		await expect(saveLinkWork("https://example.com/article", { saveAttemptId })).rejects.toThrow("conditional check failed");
 	});
 
+
+	it("warns when the fetched document has no HTML root and persists the parser's reason", async () => {
+		const url = "https://example.com/article";
+		const reason = "no <html> element in response body";
+		const warn = jest.fn();
+		const logParseError = jest.fn();
+		const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
+		const { saveLinkWork } = createWork({
+			crawlAndFinalizeArticle: async () => ({ status: "failed", decision: undefined, reason }),
+			logger: { ...noopLogger, warn }, logParseError, transitionAndPersist,
+		});
+		await expect(saveLinkWork(url, { saveAttemptId })).rejects.toThrow(reason);
+		expect(JSON.parse(warn.mock.calls[0][0])).toEqual({ level: "WARN", event: "article-parse-failed", url, reason, saveAttemptId });
+		expect(logParseError).not.toHaveBeenCalled();
+		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlFailed, { url, input: { reason: { kind: "parse-error", detail: reason }, saveAttemptId } });
+	});
+
 	it("reports a parse-class failure to both telemetry sinks even when the terminal-state write fails, and still surfaces the persistence error", async () => {
 		const logParseError = jest.fn();
 		const logCrawlOutcome = jest.fn();
@@ -411,6 +428,7 @@ describe("initSaveLinkWork", () => {
 			rejectDocumentLandingPage,
 			crawlFetch: async () => new Response("<html><body>Access denied</body></html>", { status: 403, headers: { "content-type": "text/html" } }),
 			siteRules: [],
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},
@@ -771,6 +789,7 @@ describe("initSaveLinkWork — the page the free crawl reached", () => {
 			rejectDocumentLandingPage,
 			crawlFetch: async (url) => crawlFetch(url),
 			siteRules: [],
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},

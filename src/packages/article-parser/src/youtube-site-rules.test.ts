@@ -11,12 +11,14 @@ const WATCH_URL = "https://www.youtube.com/watch?v=J3PGI4yqta4";
 const FIXTURE = readFileSync(join(__dirname, "fixtures", "youtube-watch-J3PGI4yqta4.html"), "utf-8");
 
 const { siteRules } = initArticleSiteRules({
+	logInfo: jest.fn(),
 	crawlFetch: async () => new Response("", { status: 404 }),
 	logError: () => {},
 });
 
 function parserWith(rules: typeof siteRules) {
 	return initReadabilityParser({
+		logWarn: jest.fn(),
 		coverageRules: { inspect: () => [] },
 		siteRules: rules,
 		readabilityAdditions,
@@ -36,8 +38,9 @@ function parseWith(rules: typeof siteRules, html: string) {
 
 function declineOf(html: string) {
 	const logged: string[] = [];
-	const withRule = parseWith([initYouTubeSiteRules({ logError: (message) => logged.push(message) })], html);
-	return { withRule, withoutRule: parseWith([], html), logged };
+	const info = jest.fn();
+	const withRule = parseWith([initYouTubeSiteRules({ logInfo: info, logError: (message) => logged.push(message) })], html);
+	return { withRule, withoutRule: parseWith([], html), info, logged };
 }
 
 function blocksOf(content: string): Element[] {
@@ -310,10 +313,11 @@ describe("youtubeSiteRules", () => {
 	});
 
 	it("falls back to the default parse and logs why when the page has no ytInitialData", () => {
-		const { withRule, withoutRule, logged } = declineOf(replaceScript(""));
+		const { withRule, withoutRule, info, logged } = declineOf(replaceScript(""));
 
 		assert.deepEqual(withRule, withoutRule);
-		assert.deepEqual(logged, [`[YouTubeSiteRule] declined ${WATCH_URL}: no ytInitialData`]);
+		expect(info.mock.calls).toEqual([[JSON.stringify({ level: "INFO", message: `[YouTubeSiteRule] declined ${WATCH_URL}: no ytInitialData` })]]);
+		assert.deepEqual(logged, []);
 	});
 
 	it("falls back to the default parse and logs why when ytInitialData is not JSON", () => {
@@ -333,7 +337,7 @@ describe("youtubeSiteRules", () => {
 	});
 
 	it("claims YouTube video URLs only", () => {
-		const youtubeSiteRules = initYouTubeSiteRules({ logError: () => {} });
+		const youtubeSiteRules = initYouTubeSiteRules({ logInfo: jest.fn(), logError: () => {} });
 		const matches = (url: string) => youtubeSiteRules.matches({ url, hostname: new URL(url).hostname });
 
 		assert.equal(matches(WATCH_URL), true);

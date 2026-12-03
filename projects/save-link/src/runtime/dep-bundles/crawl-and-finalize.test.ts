@@ -8,7 +8,7 @@ import { initParserDepBundle } from "./parser";
 
 describe("initCrawlAndFinalizeDepBundle", () => {
 	it("returns a bundle with finalizeArticle and crawlAndFinalizeArticle fields", () => {
-		const parser = initParserDepBundle({ logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {}, findAdoptedFetchUrl: async () => undefined, coverageRuleModes: ALL_COVERAGE_RULES_OFF });
+		const parser = initParserDepBundle({ logWarn: () => {}, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {}, findAdoptedFetchUrl: async () => undefined, coverageRuleModes: ALL_COVERAGE_RULES_OFF });
 		const articleStore = initArticleStoreDepBundle({
 			s3Client: new S3Client({ region: "us-east-1" }),
 			dynamoClient: createDynamoDocumentClient({ region: "us-east-1" }),

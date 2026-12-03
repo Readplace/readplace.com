@@ -154,6 +154,7 @@ describe("GET /queue/:id/view — extension suggestion banner", () => {
 		} });
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const parseArticle = initCrawlThenParse({ crawlArticle, parseHtml: initReadabilityParser({
+			logWarn: jest.fn(),
 			coverageRules: { inspect: () => [] },
 			siteRules: [],
 			readabilityAdditions,
@@ -203,6 +204,7 @@ describe("GET /queue/:id/view — extension suggestion banner", () => {
 		} });
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const parseArticle = initCrawlThenParse({ crawlArticle, parseHtml: initReadabilityParser({
+			logWarn: jest.fn(),
 			coverageRules: { inspect: () => [] },
 			siteRules: [],
 			readabilityAdditions,

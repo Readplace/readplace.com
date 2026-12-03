@@ -306,6 +306,7 @@ describe("SSRF guard — meta refresh hop", () => {
 		rejectDocumentLandingPage,
 			crawlFetch,
 			siteRules: [],
+			logWarn: () => {},
 			logError,
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},

@@ -7,8 +7,9 @@ function answering(params: { status: number; body?: unknown }) {
 }
 
 function setup(fetchStub: typeof fetch) {
+	const logInfo = jest.fn();
 	const logError = jest.fn();
-	return { fetchVideoCard: initFetchYouTubeVideoCard({ fetch: fetchStub, logError }), logError };
+	return { fetchVideoCard: initFetchYouTubeVideoCard({ fetch: fetchStub, logInfo, logError }), logInfo, logError };
 }
 
 describe("initFetchYouTubeVideoCard", () => {
@@ -48,11 +49,18 @@ describe("initFetchYouTubeVideoCard", () => {
 		});
 	});
 
-	it.each([400, 401, 403, 404, 500])("declines an oEmbed HTTP %i", async (status) => {
+	it.each([400, 401, 403, 500])("declines an oEmbed HTTP %i", async (status) => {
 		const { fetchVideoCard, logError } = setup(answering({ status, body: {} }));
 
 		expect(await fetchVideoCard({ url: WATCH_URL })).toBeUndefined();
 		expect(logError.mock.calls).toEqual([[`[CrawlArticle] youtube oembed HTTP ${status} for ${WATCH_URL}`]]);
+	});
+
+	it("records a missing oEmbed video at info", async () => {
+		const { fetchVideoCard, logInfo, logError } = setup(answering({ status: 404 }));
+		expect(await fetchVideoCard({ url: WATCH_URL })).toBeUndefined();
+		expect(JSON.parse(logInfo.mock.calls[0][0])).toEqual({ level: "INFO", event: "youtube-oembed-not-found", url: WATCH_URL, httpStatus: 404 });
+		expect(logError).not.toHaveBeenCalled();
 	});
 
 	it("declines a 200 reply without a title or an author", async () => {

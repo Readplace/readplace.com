@@ -16,11 +16,12 @@ const OPEN_FILE_VIEWER = `<!DOCTYPE html>
 </html>`;
 
 function initCrawl(crawlFetch: CrawlFetch) {
-	const { siteRules } = initArticleSiteRules({ crawlFetch, logError: () => {} });
+	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	return initCrawlArticle({
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,
+		logWarn: () => {},
 		logError: () => {},
 		logInfo: () => {},
 		logThumbnailNotDelivered: () => {},

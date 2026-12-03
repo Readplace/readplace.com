@@ -40,7 +40,7 @@ import {
 	type ReadlistFitVerdict,
 } from "@packages/readlist-fit";
 import { FILTER_EMAIL_LINKS_MAX_RECEIVE_COUNT } from "./max-receive-count";
-import type { ReadlistFitDecidedLine, ReadlistFitUnsureLine } from "./readlist-fit-log-lines.types";
+import type { ReadlistFitDecidedLine } from "./readlist-fit-log-lines.types";
 import type { initFilingsLeftToFile } from "./filings-left-to-file";
 import type { initAdmitTriagedMessage } from "./triaged-message-admission";
 
@@ -94,7 +94,6 @@ export function initFilterEmailLinksHandler(deps: {
 	publishEvent: PublishEvent;
 	logger: Logger;
 	fitDecidedLog: Logger.Typed<ReadlistFitDecidedLine>;
-	fitUnsureLog: Logger.Typed<ReadlistFitUnsureLine>;
 	deepseekCallFailedLog: Logger.Typed<DeepseekCallFailedLogLine>;
 	now: () => Date;
 }): Handler<SQSEvent, SQSBatchResponse> {
@@ -107,7 +106,6 @@ export function initFilterEmailLinksHandler(deps: {
 		publishEvent,
 		logger,
 		fitDecidedLog,
-		fitUnsureLog,
 		deepseekCallFailedLog,
 		now,
 	} = deps;
@@ -207,19 +205,6 @@ export function initFilterEmailLinksHandler(deps: {
 			...usage,
 			latencyMs,
 		});
-		for (const entry of fit.filter(({ verdict }) => verdict === "unsure")) {
-			fitUnsureLog.error({
-				level: "ERROR",
-				event: "readlist-fit-unsure",
-				userId,
-				readlist,
-				receivedAtMessageId,
-				ordinal: entry.ordinal,
-				reason: entry.reason,
-				engine,
-				purposeVersion,
-			});
-		}
 
 		return {
 			readlistLabel: definition.label,

@@ -9,7 +9,7 @@ type YouTubeVideoCard = { title: string; excerpt: string; watchUrl: string; post
 
 export type FetchYouTubeVideoCard = (params: { url: string }) => Promise<YouTubeVideoCard | undefined>;
 
-export function initFetchYouTubeVideoCard(deps: { fetch: typeof fetch; logError: (message: string, details?: { readonly error?: unknown }) => void }): FetchYouTubeVideoCard {
+export function initFetchYouTubeVideoCard(deps: { fetch: typeof fetch; logInfo: (message: string) => void; logError: (message: string, details?: { readonly error?: unknown }) => void }): FetchYouTubeVideoCard {
 	return async (params) => {
 		const embed = parseYouTubeEmbed(params.url);
 		if (embed?.kind !== "video") return undefined;
@@ -17,7 +17,11 @@ export function initFetchYouTubeVideoCard(deps: { fetch: typeof fetch; logError:
 		try {
 			const response = await deps.fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watchUrl)}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 			if (!response.ok) {
-				deps.logError(`[CrawlArticle] youtube oembed HTTP ${response.status} for ${params.url}`);
+				if (response.status === 404) {
+					deps.logInfo(JSON.stringify({ level: "INFO", event: "youtube-oembed-not-found", url: params.url, httpStatus: response.status }));
+				} else {
+					deps.logError(`[CrawlArticle] youtube oembed HTTP ${response.status} for ${params.url}`);
+				}
 				return undefined;
 			}
 			const video = OembedVideoSchema.safeParse(await response.json());

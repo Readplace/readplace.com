@@ -320,8 +320,9 @@ describe("initFetchThumbnailImage", () => {
 	const candidatesNumbered = (count: number) =>
 		Array.from({ length: count }, (_, index) => `https://example.com/candidate-${index + 1}.png`);
 
-	it("fetches at most five candidates whatever their outcomes and logs one error naming how many were left unfetched", async () => {
+	it("fetches at most five candidates whatever their outcomes and records naming how many were left unfetched", async () => {
 		const fetchedUrls: string[] = [];
+		const infoLogs: string[] = [];
 		const errorLogs: string[] = [];
 		const candidates = candidatesNumbered(7);
 		const crawlFetch: CrawlFetch = async (url) => {
@@ -333,7 +334,7 @@ describe("initFetchThumbnailImage", () => {
 		const fetchThumbnail = initFetchThumbnailImage({
 			crawlFetch,
 			logError: (message) => errorLogs.push(message),
-			logInfo: () => {},
+			logInfo: message => infoLogs.push(message),
 			logThumbnailNotDelivered: () => {},
 		});
 
@@ -343,15 +344,16 @@ describe("initFetchThumbnailImage", () => {
 		expect(fetchedUrls).toEqual(candidatesNumbered(5));
 		expect(result.fetched).toEqual(candidatesNumbered(5));
 		expect(result.provenUnusable).toEqual([candidates[2], candidates[4]]);
+		expect(infoLogs).toContain(JSON.stringify({ level: "INFO", event: "thumbnail-candidate-cap", referer: "https://example.com/article", fetched: 5, candidates: 7 }));
 		expect(errorLogs).toEqual([
 			"[CrawlArticle] Thumbnail HTTP 500 for https://example.com/candidate-1.png",
 			"[CrawlArticle] Thumbnail HTTP 500 for https://example.com/candidate-4.png",
-			"[CrawlArticle] Thumbnail candidate cap reached: fetched 5 of 7 candidates for https://example.com/article",
 		]);
 	});
 
-	it("logs the cap error when a sixth candidate is left unfetched", async () => {
+	it("records the cap when a sixth candidate is left unfetched", async () => {
 		const fetchedUrls: string[] = [];
+		const infoLogs: string[] = [];
 		const errorLogs: string[] = [];
 		const crawlFetch: CrawlFetch = async (url) => {
 			fetchedUrls.push(url);
@@ -360,7 +362,7 @@ describe("initFetchThumbnailImage", () => {
 		const fetchThumbnail = initFetchThumbnailImage({
 			crawlFetch,
 			logError: (message) => errorLogs.push(message),
-			logInfo: () => {},
+			logInfo: message => infoLogs.push(message),
 			logThumbnailNotDelivered: () => {},
 		});
 
@@ -372,13 +374,13 @@ describe("initFetchThumbnailImage", () => {
 		expect(result.image).toBeUndefined();
 		expect(fetchedUrls).toEqual(candidatesNumbered(5));
 		expect(result.fetched).toEqual(candidatesNumbered(5));
-		expect(errorLogs).toEqual([
-			"[CrawlArticle] Thumbnail candidate cap reached: fetched 5 of 6 candidates for https://example.com/article",
-		]);
+		expect(infoLogs).toContain(JSON.stringify({ level: "INFO", event: "thumbnail-candidate-cap", referer: "https://example.com/article", fetched: 5, candidates: 6 }));
+		expect(errorLogs).toEqual([]);
 	});
 
-	it("fetches all five candidates without a cap error when there are no more than five", async () => {
+	it("fetches all five candidates without a cap event when there are no more than five", async () => {
 		const fetchedUrls: string[] = [];
+		const infoLogs: string[] = [];
 		const errorLogs: string[] = [];
 		const crawlFetch: CrawlFetch = async (url) => {
 			fetchedUrls.push(url);
@@ -387,7 +389,7 @@ describe("initFetchThumbnailImage", () => {
 		const fetchThumbnail = initFetchThumbnailImage({
 			crawlFetch,
 			logError: (message) => errorLogs.push(message),
-			logInfo: () => {},
+			logInfo: message => infoLogs.push(message),
 			logThumbnailNotDelivered: () => {},
 		});
 
@@ -399,13 +401,14 @@ describe("initFetchThumbnailImage", () => {
 		expect(result.image).toBeUndefined();
 		expect(fetchedUrls).toEqual(candidatesNumbered(5));
 		expect(result.fetched).toEqual(candidatesNumbered(5));
+		expect(infoLogs.some(line => line.includes("thumbnail-candidate-cap"))).toBe(false);
 		expect(errorLogs).toEqual([]);
 	});
 
 	it.each([
 		{ imageAt: 3, expectedFetched: candidatesNumbered(3) },
 		{ imageAt: 5, expectedFetched: candidatesNumbered(5) },
-	])("stops at the image at position $imageAt of seven without a cap error", async ({ imageAt, expectedFetched }) => {
+	])("stops at the image at position $imageAt of seven without a cap event", async ({ imageAt, expectedFetched }) => {
 		const fetchedUrls: string[] = [];
 		const errorLogs: string[] = [];
 		const imageUrl = `https://example.com/candidate-${imageAt}.png`;
@@ -528,13 +531,14 @@ describe("initFetchThumbnailImage", () => {
 	});
 
 	it("proves a candidate unusable and logs the declared Content-Type when a non-image body carries no image signature", async () => {
+		const infoLogs: string[] = [];
 		const errorLogs: string[] = [];
 		const crawlFetch: CrawlFetch = async () =>
 			new Response(Buffer.from("%PDF-1.4"), { status: 200, headers: { "content-type": "application/octet-stream" } });
 		const fetchThumbnail = initFetchThumbnailImage({
 			crawlFetch,
 			logError: (message) => errorLogs.push(message),
-			logInfo: () => {},
+			logInfo: (line) => infoLogs.push(line),
 			logThumbnailNotDelivered: () => {},
 		});
 
@@ -545,12 +549,12 @@ describe("initFetchThumbnailImage", () => {
 
 		expect(result.image).toBeUndefined();
 		expect(result.provenUnusable).toEqual(["https://cdn.example.com/report"]);
-		expect(errorLogs).toEqual([
-			'[CrawlArticle] Thumbnail unexpected Content-Type "application/octet-stream" for https://cdn.example.com/report',
-		]);
+		expect(errorLogs).toEqual([]);
+		expect(JSON.parse(infoLogs[0])).toEqual({ level: "INFO", event: "thumbnail-unsupported-content-type", url: "https://cdn.example.com/report", contentType: "application/octet-stream" });
 	});
 
 	it("rejects an oversized declared body before reading it, whatever the Content-Type", async () => {
+		const infoLogs: string[] = [];
 		const errorLogs: string[] = [];
 		const crawlFetch: CrawlFetch = async () =>
 			new Response(PNG_BYTES, {
@@ -560,7 +564,7 @@ describe("initFetchThumbnailImage", () => {
 		const fetchThumbnail = initFetchThumbnailImage({
 			crawlFetch,
 			logError: (message) => errorLogs.push(message),
-			logInfo: () => {},
+			logInfo: (line) => infoLogs.push(line),
 			logThumbnailNotDelivered: () => {},
 		});
 
@@ -570,8 +574,7 @@ describe("initFetchThumbnailImage", () => {
 		});
 
 		expect(result.provenUnusable).toEqual(["https://cdn.example.com/huge"]);
-		expect(errorLogs).toEqual([
-			`[CrawlArticle] Thumbnail too large (${MAX_THUMBNAIL_BYTES + 1} bytes) for https://cdn.example.com/huge`,
-		]);
+		expect(errorLogs).toEqual([]);
+		expect(JSON.parse(infoLogs[0])).toEqual({ level: "INFO", event: "thumbnail-too-large", url: "https://cdn.example.com/huge", contentLength: String(MAX_THUMBNAIL_BYTES + 1) });
 	});
 });

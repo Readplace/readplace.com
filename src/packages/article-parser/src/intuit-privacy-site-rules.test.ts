@@ -70,13 +70,14 @@ function policyPage(extra = "") {
 }
 
 const noIo = () => { throw new Error("The policy parser only reads supplied HTML"); };
-const { siteRules } = initArticleSiteRules({ crawlFetch: noIo, logError: noIo });
+const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch: noIo, logError: noIo });
 const stock = initReadabilityParser({
+	logWarn: jest.fn(),
 	coverageRules: { inspect: () => [] },
 	logError: noIo, readabilityAdditions,
 	siteRules: siteRules.filter((rule) => rule !== intuitPrivacySiteRules),
 });
-const parser = initReadabilityParser({ coverageRules: { inspect: () => [] }, logError: noIo, readabilityAdditions, siteRules });
+const parser = initReadabilityParser({ logWarn: jest.fn(), coverageRules: { inspect: () => [] }, logError: noIo, readabilityAdditions, siteRules });
 
 function parseInput(html = policyPage(), documentUrl = DOCUMENT) {
 	return { html, url: "https://redirect.example/saved-policy", documentUrl, thumbnailUrl: null, fetchedDocument: true as const };

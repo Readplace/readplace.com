@@ -47,6 +47,7 @@ import { RECEIVE_EMAIL_ENV } from "../runtime/receive-email.env";
 import { RECORD_EMAIL_LINKS_FILTERED_ENV } from "../runtime/record-email-links-filtered.env";
 import { RECORD_LINK_QUEUED_ENV } from "../runtime/record-link-queued.env";
 import { RECRAWL_EMAIL_ISSUE_LINKS_ENV } from "../runtime/recrawl-email-issue-links.env";
+import { RECORD_LINK_MAX_RECEIVES } from "../runtime/domain/inbox/max-receive-count";
 import { RECRAWL_EMAIL_ISSUE_LINKS_MAX_RECEIVES } from "../runtime/domain/inbox/recrawl-email-issue-links-handler";
 
 /**
@@ -963,6 +964,7 @@ const recordLinkQueuedLambda = new Lambda("inbox-record-link-queued", {
 // two rules pointing at one queue would fight over that single physical policy.
 // Each fact therefore gets its own queue, all feeding this Lambda.
 const recordLinkQueuedQueue = new Sqs("inbox-record-link-queued", {
+	dlqMaxReceiveCount: RECORD_LINK_MAX_RECEIVES,
 	visibilityTimeoutSeconds:
 		RECORD_LINK_QUEUED_TIMEOUT_SECONDS + RECEIVE_TO_INVOKE_GUARD_SECONDS,
 });
@@ -982,6 +984,7 @@ eventBus.subscribe(LinkQueuedEvent, recordLinkQueuedWithSQS, {
 });
 
 const recordLinkQueueFailedQueue = new Sqs("inbox-record-link-queue-failed", {
+	dlqMaxReceiveCount: RECORD_LINK_MAX_RECEIVES,
 	visibilityTimeoutSeconds:
 		RECORD_LINK_QUEUED_TIMEOUT_SECONDS + RECEIVE_TO_INVOKE_GUARD_SECONDS,
 });
@@ -998,6 +1001,7 @@ eventBus.subscribe(LinkQueueFailedEvent, recordLinkQueueFailedWithSQS, {
 });
 
 const recordLinkDequeuedQueue = new Sqs("inbox-record-link-dequeued", {
+	dlqMaxReceiveCount: RECORD_LINK_MAX_RECEIVES,
 	visibilityTimeoutSeconds:
 		RECORD_LINK_QUEUED_TIMEOUT_SECONDS + RECEIVE_TO_INVOKE_GUARD_SECONDS,
 });

@@ -416,6 +416,44 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(published).toEqual([]);
 	});
 
+	it("warns for the remote fetch deadline and emits one terminal error when the comprehensive crawl is exhausted", async () => {
+		const url = "https://example.com/doc.pdf";
+		const timeout = Object.assign(new Error("no response headers within 145000ms"), { name: "TimeoutError" });
+		const logWarn = jest.fn();
+		const logError = jest.fn();
+		const logParseError = jest.fn();
+		const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
+		const crawlArticle = initCrawlArticle({
+			crawlFetch: async () => { throw timeout; },
+			rejectDocumentLandingPage, siteRules: [], logInfo: noopLogger.info, logWarn, logError,
+			logThumbnailNotDelivered: noopLogger.warn,
+		});
+		const handler = createHandler({ crawlArticle, logParseError, transitionAndPersist });
+
+		expect(await handler(createSqsEvent({ url }), buildLambdaContext(), () => {})).toEqual({ batchItemFailures: [] });
+		expect(logWarn).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ level: "WARN", url, name: "TimeoutError" });
+		expect(logError).not.toHaveBeenCalled();
+		expect(logParseError).toHaveBeenCalledTimes(1);
+		expect(logParseError).toHaveBeenCalledWith({ url, reason: "crawl-failed" });
+		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlExhausted, expect.anything());
+	});
+
+	it.each([
+		["unsupported content type: application/msword", "INFO"],
+		["unsupported content type: application/octet-stream", "WARN"],
+	])("records terminal %s at %s without a parse-error copy", async (reason, level) => {
+		const info = jest.fn();
+		const warn = jest.fn();
+		const logParseError = jest.fn();
+		const url = "https://example.com/document";
+		const handler = createHandler({ crawlArticle: async () => ({ status: "unsupported", reason }), logger: { ...noopLogger, info, warn }, logParseError });
+		await handler(createSqsEvent({ url }), buildLambdaContext(), () => {});
+		const writer = level === "INFO" ? info : warn;
+		expect(writer).toHaveBeenCalledWith(expect.stringContaining('"event":"unsupported-crawl"'));
+		expect(logParseError).not.toHaveBeenCalled();
+	});
+
 	it("reports the record as a batch failure when the terminal write for a failed crawl throws", async () => {
 		const handler = createHandler({
 			crawlArticle: async () => ({ status: "failed", decision: undefined }),
@@ -460,8 +498,8 @@ describe("initComprehensiveCrawlHandler", () => {
 		expect(logParseError).toHaveBeenCalledTimes(0);
 	});
 
-	it("consumes the message (empty batchItemFailures, no SQS retry) and terminalises via markCrawlBlocked with cause edge-block when the origin's edge refuses this egress IP", async () => {
-		const blockedComprehensiveCrawl: CrawlArticle = async () => ({ status: "blocked", httpStatus: 403 });
+	it.each([200, 403])("acknowledges a classified HTTP %d denial and persists the edge block", async (httpStatus) => {
+		const blockedComprehensiveCrawl: CrawlArticle = async () => ({ status: "blocked", httpStatus });
 		const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const logParseError = jest.fn();
@@ -486,10 +524,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		});
 		expect(transitionAndPersist).toHaveBeenCalledTimes(1);
 		expect(published).toEqual([]);
-		expect(logParseError).toHaveBeenCalledWith({
-			url: "https://example.com/walled.pdf",
-			reason: "crawl-blocked: HTTP 403",
-		});
+		expect(logParseError).not.toHaveBeenCalled();
 	});
 
 	it("still consumes an edge-blocked message when the tier-1 failure outcome log fails — a telemetry hiccup must not dead-letter a row that is already terminal", async () => {
@@ -868,10 +903,7 @@ describe("initComprehensiveCrawlHandler", () => {
 			});
 			expect(transitionAndPersist).toHaveBeenCalledTimes(1);
 			expect(published).toEqual([]);
-			expect(logParseError).toHaveBeenCalledWith({
-				url: "https://example.com/doc.pdf",
-				reason: "paid-crawl-budget-exhausted",
-			});
+			expect(logParseError).not.toHaveBeenCalled();
 		});
 
 		it("emits a tier-1 failure crawl-outcome when the budget blocks the crawl", async () => {
@@ -1056,7 +1088,7 @@ describe("deferred archive attempt completion", () => {
 	it("completes real PDF dispatch with the original wrapper references and fresh extracted live candidate", async () => {
 		const pdf = Buffer.from(`%PDF-1.4\n${" ".repeat(64)}`);
 		const extractPdf = jest.fn(async () => ({ kind: "fetched" as const, title: "PDF report", html: "<html><body><p>Complete PDF article</p></body></html>" }));
-		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response(pdf, { status: 200, headers: { "content-type": "application/pdf" } }), siteRules: [], extractPdf, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
+		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response(pdf, { status: 200, headers: { "content-type": "application/pdf" } }), siteRules: [], extractPdf, logWarn: () => {}, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
 		const putTierSource = jest.fn().mockResolvedValue(undefined);
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const handler = createHandler({ crawlArticle, putTierSource, publishEvent });
@@ -1190,7 +1222,7 @@ describe("deferred refresh of a source-bound article", () => {
 		const response = await handler(createSqsEvent({ url, trigger: "refresh" }), buildLambdaContext(), () => {});
 
 		expect(response).toEqual({ batchItemFailures: [] });
-		expect(logParseError).toHaveBeenCalledWith({ url, reason: "paid-crawl-budget-exhausted" });
+		expect(logParseError).not.toHaveBeenCalled();
 		expect(published).toEqual([]);
 		expect(transitionAndPersist).toHaveBeenCalledTimes(0);
 	});
@@ -1211,7 +1243,7 @@ it.each<{ contentType: string; kind: "image" | "plain-text" }>([
 	const crawlArticle = initCrawlArticle({
 		rejectDocumentLandingPage,
 		crawlFetch: async () => new Response("resource bytes", { headers: { "content-type": contentType } }),
-		siteRules: [], logError: jest.fn(), logInfo: jest.fn(), logThumbnailNotDelivered: () => {},
+		siteRules: [], logWarn: () => {}, logError: jest.fn(), logInfo: jest.fn(), logThumbnailNotDelivered: () => {},
 	});
 	const handler = createHandler({ crawlArticle, finalizeArticle, putTierSource, publishEvent });
 	await expect(handler(createSqsEvent({ url, trigger: "refresh" }), buildLambdaContext(), () => {})).resolves.toEqual({ batchItemFailures: [] });
@@ -1531,6 +1563,7 @@ describe("a comprehensive crawl handed the PDF the render tier fetched", () => {
 			crawlFetch,
 			siteRules: [],
 			extractPdf,
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},

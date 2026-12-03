@@ -3,7 +3,7 @@ import {
 	ConditionalCheckFailedException,
 	TransactionCanceledException,
 } from "./index";
-import { transactIfConditions, transactWithConflictRetry, writeIfCondition } from "./conditional-write";
+import { isTransactionConflict, transactIfConditions, transactWithConflictRetry, writeIfCondition } from "./conditional-write";
 import type { DynamoDBDocumentClient } from "./define-table";
 
 describe("writeIfCondition", () => {
@@ -149,6 +149,16 @@ function cancelled(codes: readonly string[] | undefined): TransactionCanceledExc
 		...(codes ? { CancellationReasons: codes.map((Code) => ({ Code })) } : {}),
 	});
 }
+
+describe("isTransactionConflict", () => {
+	it("recognizes a transaction cancelled solely by competing writes", () => {
+		assert.equal(isTransactionConflict(cancelled(["None", "TransactionConflict"])), true);
+		assert.equal(isTransactionConflict(cancelled(["TransactionConflict", "ValidationError"])), false);
+		assert.equal(isTransactionConflict(cancelled(["ConditionalCheckFailed"])), false);
+		assert.equal(isTransactionConflict(cancelled(undefined)), false);
+		assert.equal(isTransactionConflict(new Error("unrelated")), false);
+	});
+});
 
 const INPUT = { TransactItems: [{ ConditionCheck: { TableName: "t", Key: { pk: "a" }, ConditionExpression: "attribute_exists(pk)" } }] };
 

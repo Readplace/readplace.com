@@ -1,3 +1,4 @@
+import { initCrawlFailureLogs } from "../crawl-article-state/log-crawl-failure";
 import assert from "node:assert";
 import type { CandidateId, SaveAttemptId } from "@packages/domain/article";
 import type { CrawlFailureReason, CrawlUnsupportedReason, UserId } from "@packages/article-state-types";
@@ -127,11 +128,11 @@ export function initSaveLinkWork(deps: {
 		adoptCanonicalIdentity,
 		now,
 		logger,
-		logParseError,
 		logCrawlOutcome,
 		readTierSnapshot,
 		logPrefix,
 	} = deps;
+	const { logArticleParseFailure } = initCrawlFailureLogs(deps);
 
 	const commitTierCandidate = initCommitTierCandidate({ putTierSource: deps.putTierSource, publishEvent: deps.publishEvent });
 
@@ -227,7 +228,7 @@ export function initSaveLinkWork(deps: {
 				return deferBlocked({ url, finalUrl: observedFetchTarget({ requestedUrl: originalUrl, finalUrl: result.finalUrl, options }), options, reason: "transport failure" });
 			}
 			if (result.reason !== CRAWL_FAILED_REASON) {
-				logParseError({ url, reason: result.reason });
+				logArticleParseFailure({ url, reason: result.reason, saveAttemptId: options.saveAttemptId });
 			}
 			await emitTier1FailureOutcome({ url });
 			await adoptCanonicalIdentity({

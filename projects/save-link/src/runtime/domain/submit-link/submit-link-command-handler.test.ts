@@ -397,7 +397,6 @@ describe("initSubmitLinkCommandHandler", () => {
 			publishEvent,
 			logger: noopLogger,
 			fitDecidedLog: discardLines,
-			fitUnsureLog: discardLines,
 			deepseekCallFailedLog: discardLines,
 			now: fixedNow,
 		});

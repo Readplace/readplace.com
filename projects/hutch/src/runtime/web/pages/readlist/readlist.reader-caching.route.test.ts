@@ -43,6 +43,7 @@ function buildFixture(opts?: { summaryReady?: boolean }): TestAppFixture {
 	});
 	const base = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	const parseArticle = initCrawlThenParse({ crawlArticle, parseHtml: initReadabilityParser({
+		logWarn: jest.fn(),
 		coverageRules: { inspect: () => [] },
 		siteRules: [],
 		readabilityAdditions,

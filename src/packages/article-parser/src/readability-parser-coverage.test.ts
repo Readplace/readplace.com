@@ -32,9 +32,11 @@ function initParser(deps: {
 	coverageRules: ActiveCoverageRules;
 	siteRules?: readonly Partial<SiteRules>[];
 	readabilityAdditions?: Partial<ReadabilityAdditions>;
+	logWarn?: (message: string) => void;
 	logError?: (message: string, error?: Error) => void;
 }) {
 	return initReadabilityParser({
+		logWarn: deps.logWarn ?? jest.fn(),
 		siteRules: (deps.siteRules ?? []).map((site) => ({
 			matches: () => false,
 			onCrawl: skipCrawl,
@@ -105,22 +107,25 @@ describe("initReadabilityParser coverage inspection", () => {
 		expect(inspect).not.toHaveBeenCalled();
 	});
 
-	it("logs an inspection that throws and returns no coverage", () => {
-		const logError = jest.fn();
+	it("warns when inspection throws and continues parsing without coverage", () => {
+		const logWarn = jest.fn();
 		const parser = initParser({
 			coverageRules: {
 				inspect: () => {
 					throw new Error("inspect broke");
 				},
 			},
-			logError,
+			logWarn,
 		});
 
 		expect(parseCoverage({ parser, html: ARTICLE_HTML })).toEqual([]);
-		expect(logError).toHaveBeenCalledWith(
-			"[ReadabilityParser] Coverage inspection threw for https://example.com/guide",
-			new Error("inspect broke"),
-		);
+		expect(JSON.parse(logWarn.mock.calls[0][0])).toEqual({
+			level: "WARN",
+			message: "[ReadabilityParser] Coverage inspection threw for https://example.com/guide",
+			name: "Error",
+			errorMessage: "inspect broke",
+			stack: expect.stringContaining("Error: inspect broke"),
+		});
 	});
 
 	it("carries coverage when Readability finds no article", () => {

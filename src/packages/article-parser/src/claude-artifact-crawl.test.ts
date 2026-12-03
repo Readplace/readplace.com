@@ -9,11 +9,12 @@ const SHELL = `<!DOCTYPE html><html><head><title>Claude Artifact</title></head><
 const FRAME = "<!DOCTYPE html><html><head><title>Invented artifact</title></head><body><article><h1>Invented artifact</h1><p>The invented artifact body the frame host serves.</p></article></body></html>";
 
 function initCrawl(crawlFetch: CrawlFetch) {
-	const { siteRules } = initArticleSiteRules({ crawlFetch, logError: () => {} });
+	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	return initCrawlArticle({
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,
+		logWarn: () => {},
 		logError: () => {},
 		logInfo: () => {},
 		logThumbnailNotDelivered: () => {},

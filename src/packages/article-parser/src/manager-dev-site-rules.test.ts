@@ -29,8 +29,8 @@ const markup = [
 describe("manager.dev newsletter posts", () => {
 	it("keeps the post body with its intro and drops the sponsor blocks", () => {
 		const unavailable = () => { throw new Error("Already fetched"); };
-		const { siteRules } = initArticleSiteRules({ crawlFetch: unavailable, logError: unavailable });
-		const { parseHtml } = initReadabilityParser({ coverageRules: { inspect: () => [] }, siteRules, readabilityAdditions, logError: unavailable });
+		const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch: unavailable, logError: unavailable });
+		const { parseHtml } = initReadabilityParser({ logWarn: jest.fn(), coverageRules: { inspect: () => [] }, siteRules, readabilityAdditions, logError: unavailable });
 
 		const result = parseHtml({ url: documentUrl, documentUrl, html: markup, thumbnailUrl: null });
 

@@ -289,6 +289,21 @@ describe("initTesseractOcr", () => {
 		).resolves.toBe('<p class="ocr-tesseract">page 1</p><p class="ocr-tesseract">page 2</p>');
 	});
 
+	it("recognises the Tesseract dimension rejection among the subprocess diagnostics", async () => {
+		dir = makeFakeTessdataDir(ALL_SUPPORTED);
+		const ocr = initTesseractOcr({
+			tessdataDir: dir,
+			spawnTesseractProcess: makeFakeSpawn({
+				detect: { stdout: OSD_LATIN },
+				recognise: { exitCode: 1, stderr: "Image too large: (3508, 42875)\nError during processing.\n" },
+			}),
+		});
+
+		await expect(ocr({ images: [{ pngBuffer: Buffer.alloc(1) }] })).rejects.toMatchObject({
+			name: "OcrImageTooLarge", dimensions: { width: 3508, height: 42875 },
+		});
+	});
+
 	it("rejects with the captured stderr when the recognition pass exits non-zero", async () => {
 		dir = makeFakeTessdataDir(ALL_SUPPORTED);
 		const ocr = initTesseractOcr({

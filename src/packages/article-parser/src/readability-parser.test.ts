@@ -49,6 +49,7 @@ function initParser(overrides: {
 	logError?: (message: string, error?: Error) => void;
 } = {}) {
 	return initReadabilityParser({
+		logWarn: jest.fn(),
 		coverageRules: { inspect: () => [] },
 		siteRules: (overrides.siteRules ?? []).map(toSiteRules),
 		readabilityAdditions: { ...readabilityAdditions, ...overrides.readabilityAdditions },
@@ -1488,6 +1489,7 @@ describe("a Quora shared post, through the registered site rules", () => {
 
 	function parseWith(params: { html: string; siteRules: readonly SiteRules[] }) {
 		const { parseHtml } = initReadabilityParser({
+			logWarn: jest.fn(),
 			coverageRules: { inspect: () => [] },
 			siteRules: params.siteRules,
 			readabilityAdditions,
@@ -1498,7 +1500,7 @@ describe("a Quora shared post, through the registered site rules", () => {
 		return result.article;
 	}
 
-	const { siteRules } = initArticleSiteRules({ crawlFetch: async () => new Response(null, { status: 404 }), logError: () => {} });
+	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch: async () => new Response(null, { status: 404 }), logError: () => {} });
 
 	it("gives the question as the title, its first text as the excerpt, and the same word count", () => {
 		const html = postDocument({ title: `${SHARED_ANSWER} `, description: `${SHARED_ANSWER} ` });

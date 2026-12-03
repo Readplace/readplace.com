@@ -13,6 +13,7 @@ import {
 import type { PublishEvent } from "@packages/infra-components/runtime";
 import { Logger, noopLogger } from "@packages/logger";
 import { initFileRequestedArticleIntoReadlist, initResolveCanonicalIdentity } from "@packages/save-article";
+import { TransactionCanceledException } from "@packages/storage-client";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
 import { buildSqsEvent } from "@packages/test-fixtures/sqs";
@@ -55,6 +56,7 @@ async function harness(
 	const published: { detailType: string; detail: unknown }[] = [];
 	const infos: unknown[][] = [];
 	const errors: unknown[][] = [];
+	const warnings: unknown[][] = [];
 	const publishEvent: PublishEvent = async (event, detail) => {
 		if (opts.publishEvent) await opts.publishEvent(event, detail);
 		published.push({ detailType: event.detailType, detail });
@@ -75,11 +77,13 @@ async function harness(
 			...noopLogger,
 			info: (...args) => infos.push(args),
 			error: (...args) => errors.push(args),
+			warn: (...args) => warnings.push(args),
 		}),
 	});
-	const run = async (detail: unknown, at: { requestedAt?: Date } = {}) => {
+	const run = async (detail: unknown, at: { requestedAt?: Date; receiveCount?: number } = {}) => {
 		const time = (at.requestedAt ?? new Date()).toISOString();
 		const event = buildSqsEvent([{ messageId: "m-1", body: JSON.stringify({ detail, time }) }]);
+		event.Records[0].attributes.ApproximateReceiveCount = String(at.receiveCount ?? 1);
 		const response = await handler(event, buildLambdaContext(), () => {});
 		assert(response);
 		return response;
@@ -99,7 +103,7 @@ async function harness(
 	const workRow = (url: string) =>
 		store.findReadlistArticleById({ id: ReaderArticleHashId.from(url), userId: USER, readlist: WORK });
 	const skipped = () => infos.filter(([message]) => message === "[file-article-into-readlist] filing skipped");
-	return { store, published, infos, errors, run, saveToAll, readlistsHolding, workRow, skipped };
+	return { store, published, infos, errors, warnings, run, saveToAll, readlistsHolding, workRow, skipped };
 }
 
 describe("initFileArticleIntoReadlistCommandHandler", () => {
@@ -206,6 +210,21 @@ describe("initFileArticleIntoReadlistCommandHandler", () => {
 			batchItemFailures: [{ itemIdentifier: "m-1" }],
 		});
 		expect(h.published).toEqual([]);
+	});
+
+	it("warns on write contention and reports a final delivery as an error", async () => {
+		const conflict = new TransactionCanceledException({
+			message: "Transaction cancelled",
+			$metadata: {},
+			CancellationReasons: [{ Code: "TransactionConflict" }],
+		});
+		const h = await harness({ fileRequestedArticleIntoReadlist: async () => { throw conflict; } });
+		await h.saveToAll("https://example.com/post");
+		for (const receiveCount of [1, 5]) {
+			expect(await h.run(command(), { receiveCount })).toEqual({ batchItemFailures: [{ itemIdentifier: "m-1" }] });
+		}
+		expect(h.warnings).toEqual([[JSON.stringify({ level: "WARN", message: "[file-article-into-readlist] concurrent write", messageId: "m-1", receiveCount: 1 })]]);
+		expect(h.errors).toEqual([["[file-article-into-readlist] record failed on receive 5 (messageId m-1)", { error: conflict }]]);
 	});
 
 	it("logs one error naming no URL when the filing fails", async () => {

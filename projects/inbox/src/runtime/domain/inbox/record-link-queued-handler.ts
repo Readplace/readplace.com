@@ -9,6 +9,8 @@ import {
 	LinkQueueFailedEvent,
 	LinkQueuedEvent,
 } from "@packages/infra-components";
+import { RECORD_LINK_MAX_RECEIVES } from "./max-receive-count";
+import { isTransactionConflict } from "@packages/storage-client";
 import type { Logger } from "@packages/logger";
 import type { InboxSavedLinkStore } from "@packages/domain/inbox";
 import type { FindQueueRowKeys } from "@packages/provider-contracts/article-store";
@@ -80,10 +82,17 @@ export function initRecordLinkQueuedHandler(deps: {
 					messageId: record.messageId,
 				});
 			} catch (error) {
-				logger.error("[record-link-queued] record failed", {
-					messageId: record.messageId,
-					error,
-				});
+				const receiveCount = Number(record.attributes.ApproximateReceiveCount);
+				if (receiveCount < RECORD_LINK_MAX_RECEIVES && isTransactionConflict(error)) {
+					logger.warn(JSON.stringify({
+						level: "WARN",
+						message: "[record-link-queued] concurrent write",
+						messageId: record.messageId,
+						receiveCount,
+					}));
+				} else {
+					logger.error("[record-link-queued] record failed", { messageId: record.messageId, error });
+				}
 				batchItemFailures.push({ itemIdentifier: record.messageId });
 			}
 		}

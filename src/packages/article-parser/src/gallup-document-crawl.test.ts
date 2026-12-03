@@ -11,8 +11,8 @@ it("defers the registered document landing's declared PDF to comprehensive extra
 			? new Response("%PDF-1.4\nSynthetic report bytes", { status: 200, headers: { "content-type": "application/pdf" } })
 			: new Response(`<html><body><nav>Publisher navigation</nav><main class="sa-document"><article class="o-article"><div class="article-content"><p><a class="gel-icon-document-pdf-solid" href="${download}">Download report</a></p></div></article></main></body></html>`, { status: 200, headers: { "content-type": "text/html" } });
 	};
-	const { siteRules } = initArticleSiteRules({ crawlFetch, logError: () => {} });
-	const crawl = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
+	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
+	const crawl = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, logWarn: () => {}, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
 
 	expect(await crawl({ chargeOcrPages: undefined, url })).toEqual({ status: "unsupported", reason: "unsupported content type: application/pdf", deferredPdf: expect.objectContaining({ httpStatus: 200 }) });
 	expect(requested).toEqual([url, download]);

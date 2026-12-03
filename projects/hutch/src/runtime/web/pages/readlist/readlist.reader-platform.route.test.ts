@@ -42,7 +42,7 @@ function buildHarness(useServer: typeof useApp = useApp): ReturnType<typeof useA
 		summary: "Key points distilled into a brief summary.",
 	} });
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-	const parseArticle = initCrawlThenParse({ crawlArticle, parseHtml: initReadabilityParser({ coverageRules: { inspect: () => [] }, siteRules: [], readabilityAdditions, logError: createNoopLogError() }).parseHtml });
+	const parseArticle = initCrawlThenParse({ crawlArticle, parseHtml: initReadabilityParser({ logWarn: jest.fn(), coverageRules: { inspect: () => [] }, siteRules: [], readabilityAdditions, logError: createNoopLogError() }).parseHtml });
 	const applyParseResult = createFakeApplyParseResult({
 		articleStore: fixture.articleStore,
 		articleCrawl: fixture.articleCrawl,

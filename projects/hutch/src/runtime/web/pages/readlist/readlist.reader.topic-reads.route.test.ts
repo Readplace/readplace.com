@@ -45,6 +45,7 @@ async function buildHarness(options: { findPastReads?: FindPastReads } = {}) {
 	};
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	const parseArticle = initCrawlThenParse({ crawlArticle, parseHtml: initReadabilityParser({
+		logWarn: jest.fn(),
 		coverageRules: { inspect: () => [] },
 		siteRules: [],
 		readabilityAdditions,

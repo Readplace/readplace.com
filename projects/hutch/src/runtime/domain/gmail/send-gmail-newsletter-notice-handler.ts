@@ -17,6 +17,8 @@ import { GMAIL_NEWSLETTER_NOTICE_INTERVAL_DAYS } from "./gmail-newsletter-notice
 import { selectGmailNewsletterNotices } from "./gmail-newsletter-notice-selection";
 import { emailTrackedUrl } from "@packages/web-analytics";
 
+class NoticeLeaseHeld extends Error {}
+
 const RETRY_WINDOW_MS = 24 * 60 * 60 * 1_000 - 5 * 60 * 1_000;
 const NOTICE_INTERVAL_MS = GMAIL_NEWSLETTER_NOTICE_INTERVAL_DAYS * 24 * 60 * 60 * 1_000;
 
@@ -88,7 +90,7 @@ export function initSendGmailNewsletterNoticeHandler(deps: {
 
 	async function claimAndDeliver(input: { userId: UserId; senders: ForwardableSender[]; message: EmailMessage }): Promise<void> {
 		const batch = await deps.monitoring.claimNoticeBatch({ ...input, lastSentBefore: deps.now().getTime() - NOTICE_INTERVAL_MS });
-		assert(batch, "Gmail newsletter notice batch already claimed; retry after the lease");
+		if (!batch) throw new NoticeLeaseHeld("Gmail newsletter notice batch already claimed; retry after the lease");
 		await deps.sendEmail(batch.message);
 		await recordDelivered({ userId: input.userId, senders: batch.senders });
 	}
@@ -154,7 +156,8 @@ export function initSendGmailNewsletterNoticeHandler(deps: {
 					await claimAndDeliver({ userId, senders: batch.senders, message: batch.message });
 					return;
 				}
-				assert(await deps.monitoring.abandonNoticeBatch({ userId, firstAttemptAt: batch.firstAttemptAt }), "Gmail newsletter notice batch already claimed; retry after the lease");
+				const abandoned = await deps.monitoring.abandonNoticeBatch({ userId, firstAttemptAt: batch.firstAttemptAt });
+				if (!abandoned) throw new NoticeLeaseHeld("Gmail newsletter notice batch already claimed; retry after the lease");
 				deps.logger.info("[gmail-newsletter-notice] abandoned a stored email that can no longer be sent", { userId, firstAttemptAt: batch.firstAttemptAt, listed: batch.senders.length });
 				return notifyPending(userId, notices, { userId, status: "idle", lastSentAt: batch.firstAttemptAt });
 			}
@@ -183,7 +186,8 @@ export function initSendGmailNewsletterNoticeHandler(deps: {
 		assert(notice.firstAttemptAt !== undefined, "A claimed Gmail newsletter notice records its first attempt");
 		assertWithinRetryWindow(notice.firstAttemptAt);
 		const claim = await deps.monitoring.claimNotice({ notice, message: notice.message });
-		assert(claim?.message, "Gmail newsletter notice already claimed; retry after the lease");
+		if (!claim) throw new NoticeLeaseHeld("Gmail newsletter notice already claimed; retry after the lease");
+		assert(claim.message, "A claimed Gmail newsletter notice carries its email");
 		await deps.sendEmail(claim.message);
 		await deps.monitoring.markNoticeSent({ userId, senderEmail: notice.senderEmail });
 		await publish({ userId, senderEmail: notice.senderEmail, outcome: "sent" });
@@ -192,7 +196,15 @@ export function initSendGmailNewsletterNoticeHandler(deps: {
 	return initSqsRecordHandler({
 		definition: SendGmailNewsletterNoticeCommand,
 		logger: deps.logger,
-		failure: { message: "[gmail-newsletter-notice] record failed" },
+		failure: {
+			report: ({ record, error }) => {
+				if (error instanceof NoticeLeaseHeld) {
+					deps.logger.info(JSON.stringify({ level: "INFO", message: error.message, messageId: record.messageId, receiveCount: record.receiveCount }));
+				} else {
+					deps.logger.error("[gmail-newsletter-notice] record failed", { messageId: record.messageId, error });
+				}
+			},
+		},
 		malformed: { policy: "retry" },
 		handle: async ({ userId }) => {
 			const notices = await listAllNotices(userId);

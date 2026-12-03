@@ -67,6 +67,7 @@ async function comprehensiveCrawl(command: Awaited<ReturnType<typeof recrawlForw
 			crawlFetch: async () => new Response(pdf, { status: 200, headers: { "content-type": "application/pdf" } }),
 			siteRules: [],
 			extractPdf,
+			logWarn: () => {},
 			logError: () => {},
 			logInfo: () => {},
 			logThumbnailNotDelivered: () => {},

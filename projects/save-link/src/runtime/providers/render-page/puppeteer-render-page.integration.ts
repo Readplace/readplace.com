@@ -117,6 +117,7 @@ function recordingProxy(proxied: string[]) {
 }
 
 const parser = initReadabilityParser({
+	logWarn: () => undefined,
 	siteRules: [],
 	readabilityAdditions,
 	logError: () => undefined,

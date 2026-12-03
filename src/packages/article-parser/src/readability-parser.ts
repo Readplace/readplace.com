@@ -12,10 +12,13 @@ import type {
 	SourceInspection,
 } from "./coverage-rules/coverage-rule.types";
 
+export const MISSING_HTML_ROOT_REASON = "no <html> element in response body";
+
 export function initReadabilityParser(deps: {
 	siteRules: readonly SiteRules[];
 	readabilityAdditions: ReadabilityAdditions;
 	coverageRules: ActiveCoverageRules;
+	logWarn: (message: string) => void;
 	logError: (message: string, error?: Error) => void;
 }): { parseHtml: ParseHtml } {
 	const parseHtml: ParseHtml = (params) => {
@@ -47,7 +50,7 @@ export function initReadabilityParser(deps: {
 			extracted ? buildSyntheticHtml(extracted) : html,
 		);
 		if (!document.documentElement) {
-			return { ok: false, reason: "no <html> element in response body" };
+			return { ok: false, reason: MISSING_HTML_ROOT_REASON };
 		}
 		// Any throw from normalization, Readability construction, or
 		// Readability.parse() becomes a terminal parse failure so
@@ -137,7 +140,14 @@ export function initReadabilityParser(deps: {
 		try {
 			return deps.coverageRules.inspect(source);
 		} catch (error) {
-			deps.logError(`[ReadabilityParser] Coverage inspection threw for ${source.documentUrl}`, toError(error));
+			const failure = toError(error);
+			deps.logWarn(JSON.stringify({
+				level: "WARN",
+				message: `[ReadabilityParser] Coverage inspection threw for ${source.documentUrl}`,
+				name: failure.name,
+				errorMessage: failure.message,
+				stack: failure.stack,
+			}));
 			return [];
 		}
 	}

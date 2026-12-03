@@ -50,8 +50,9 @@ function noIo(): never {
 }
 
 const { parseHtml } = initReadabilityParser({
+	logWarn: jest.fn(),
 	coverageRules: { inspect: () => [] },
-	siteRules: initArticleSiteRules({ crawlFetch: noIo, logError: noIo }).siteRules,
+	siteRules: initArticleSiteRules({ logInfo: jest.fn(), crawlFetch: noIo, logError: noIo }).siteRules,
 	readabilityAdditions,
 	logError: noIo,
 });

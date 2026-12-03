@@ -27,8 +27,8 @@ const html = '<!doctype html><html><head><title>Photo Library</title>' +
 describe("government photo detail", () => {
 	it("projects the credited chart and two published original links from an aliased original", () => {
 		const unavailable = () => { throw new Error("Already fetched"); };
-		const { siteRules } = initArticleSiteRules({ crawlFetch: unavailable, logError: unavailable });
-		const { parseHtml } = initReadabilityParser({ coverageRules: { inspect: () => [] }, siteRules, readabilityAdditions, logError: unavailable });
+		const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch: unavailable, logError: unavailable });
+		const { parseHtml } = initReadabilityParser({ logWarn: jest.fn(), coverageRules: { inspect: () => [] }, siteRules, readabilityAdditions, logError: unavailable });
 
 		const result = parseHtml({ url: savedUrl, documentUrl, html, thumbnailUrl: null });
 

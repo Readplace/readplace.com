@@ -89,6 +89,7 @@ function initCrawl(overrides: {
 	fetch: typeof fetch;
 	extractPdf?: ExtractPdf;
 	logError?: (message: string, error?: Error) => void;
+	logWarn?: (message: string) => void;
 	logInfo?: (message: string) => void;
 	fetchCurl?: CurlFetch;
 	fetchH2?: FetchH2;
@@ -105,6 +106,7 @@ function initCrawl(overrides: {
 		crawlFetch,
 		siteRules: overrides.siteRules ?? [initXTwitterSiteRules({ crawlFetch, logError })],
 		extractPdf: overrides.extractPdf,
+		logWarn: overrides.logWarn ?? noopLogInfo,
 		logError,
 		logInfo: overrides.logInfo ?? noopLogInfo,
 		logThumbnailNotDelivered: () => {},
@@ -445,14 +447,14 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>();
 		const fakeFetch: typeof fetch = async () =>
 			new Response(Buffer.from([0, 1, 2, 3]), { status: 200, headers: { "content-type": "video/mp4" } });
-		const logError = jest.fn();
-		const crawlArticle = initCrawl({ fetch: fakeFetch, extractPdf, logError });
+		const logInfo = jest.fn();
+		const crawlArticle = initCrawl({ fetch: fakeFetch, extractPdf, logInfo });
 
 		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com/clip.mp4" });
 
 		expect(result).toEqual({ status: "unsupported", reason: "unsupported content type: video/mp4", finalUrl: "https://example.com/clip.mp4" });
 		expect(extractPdf).not.toHaveBeenCalled();
-		expect(logError).toHaveBeenCalledWith('[CrawlArticle] Unsupported content-type "video/mp4" for https://example.com/clip.mp4');
+		expect(JSON.parse(logInfo.mock.calls[0][0])).toMatchObject({ level: "INFO", reason: "unsupported content type: video/mp4", message: expect.stringContaining("https://example.com/clip.mp4") });
 	});
 
 	it("dispatches text/plain to the plain-text path, wrapping the body as article HTML without the extractor", async () => {
@@ -505,8 +507,8 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 
 	it("returns failed and logs the HTTP status on a non-ok, non-304 response", async () => {
 		const fakeFetch: typeof fetch = async () => new Response(null, { status: 500 });
-		const logError = jest.fn();
-		const crawlArticle = initCrawl({ fetch: fakeFetch, logError });
+		const logWarn = jest.fn();
+		const crawlArticle = initCrawl({ fetch: fakeFetch, logWarn });
 
 		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com" });
 
@@ -515,7 +517,7 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 			finalUrl: "https://example.com",
 			failure: { kind: "fetch-failed", httpStatus: 500 },
 		});
-		expect(logError).toHaveBeenCalledWith("[CrawlArticle] HTTP 500 for https://example.com");
+		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ level: "WARN", httpStatus: 500, message: "[CrawlArticle] HTTP 500 for https://example.com" });
 	});
 
 	it("logs edge-diagnostic headers when the failing response carries them", async () => {
@@ -528,8 +530,8 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 					"cf-ray": "9560a1b2c3d4e5f6-SYD",
 				},
 			});
-		const logError = jest.fn();
-		const crawlArticle = initCrawl({ fetch: fakeFetch, logError });
+		const logWarn = jest.fn();
+		const crawlArticle = initCrawl({ fetch: fakeFetch, logWarn });
 
 		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com" });
 
@@ -538,9 +540,7 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 			finalUrl: "https://example.com",
 			failure: { kind: "origin-unreachable", httpStatus: 503 },
 		});
-		expect(logError).toHaveBeenCalledWith(
-			"[CrawlArticle] HTTP 503 for https://example.com (server=cloudflare, cf-mitigated=challenge, cf-ray=9560a1b2c3d4e5f6-SYD)",
-		);
+		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ level: "WARN", httpStatus: 503, message: "[CrawlArticle] HTTP 503 for https://example.com (server=cloudflare, cf-mitigated=challenge, cf-ray=9560a1b2c3d4e5f6-SYD)" });
 	});
 
 	it("returns not-found on an HTTP 404 and logs at info because the miss is non-recoverable", async () => {
@@ -643,7 +643,7 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 		expect(logError).not.toHaveBeenCalled();
 	});
 
-	it("returns blocked and logs at info when every persona's primary answer stays 401", async () => {
+	it("returns blocked and warns when every persona's primary answer stays 401", async () => {
 		const blockedFetch = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>(async () =>
 			new Response(null, { status: 401 }),
 		);
@@ -654,7 +654,7 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 			new Response(null, { status: 401 }),
 		);
 		const logError = jest.fn();
-		const logInfo = jest.fn();
+		const logWarn = jest.fn();
 		const crawlArticle = initCrawl({
 			fetch: blockedFetch,
 			fetchH2: blockedH2,
@@ -664,36 +664,36 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 				{ name: "test-honest-bot", headers: { "user-agent": "TestBot/1.0", accept: "*/*" } },
 			],
 			logError,
-			logInfo,
+			logWarn,
 		});
 
 		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com" });
 
 		expect(result).toEqual({ status: "blocked", httpStatus: 401, finalUrl: "https://example.com" });
-		expect(logInfo).toHaveBeenCalledWith("[CrawlArticle] HTTP 401 for https://example.com");
+		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ level: "WARN", httpStatus: 401 });
 		expect(logError).not.toHaveBeenCalled();
 		expect(blockedFetch).toHaveBeenCalledTimes(2);
 		expect(blockedH2).not.toHaveBeenCalled();
 		expect(blockedCurl).not.toHaveBeenCalled();
 	});
 
-	it("returns blocked and logs at info when the origin keeps rate-limiting with 429", async () => {
+	it("returns blocked and warns when the origin keeps rate-limiting with 429", async () => {
 		const rateLimited = async () => new Response(null, { status: 429 });
 		const logError = jest.fn();
-		const logInfo = jest.fn();
+		const logWarn = jest.fn();
 		const crawlArticle = initCrawl({
 			fetch: rateLimited,
 			fetchH2: rateLimited,
 			fetchCurl: rateLimited,
 			rateLimitRetryDelaysMs: [],
 			logError,
-			logInfo,
+			logWarn,
 		});
 
 		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com" });
 
 		expect(result).toEqual({ status: "blocked", httpStatus: 429 });
-		expect(logInfo).toHaveBeenCalledWith("[CrawlArticle] HTTP 429 for https://example.com");
+		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ level: "WARN", httpStatus: 429 });
 		expect(logError).not.toHaveBeenCalled();
 	});
 
@@ -807,11 +807,11 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 		expect(logError).toHaveBeenCalledWith("[CrawlArticle] HTTP 410 for https://example.com/delisted");
 	});
 
-	it("returns failed and logs the Error when the fetch throws a network error", async () => {
+	it("returns failed and warns when the fetch throws a network error", async () => {
 		const networkError = Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
 		const fakeFetch: typeof fetch = async () => { throw networkError; };
-		const logError = jest.fn();
-		const crawlArticle = initCrawl({ fetch: fakeFetch, logError });
+		const logWarn = jest.fn();
+		const crawlArticle = initCrawl({ fetch: fakeFetch, logWarn });
 
 		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com" });
 
@@ -819,7 +819,7 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 			status: "failed",
 			failure: { kind: "origin-unreachable", code: "ECONNREFUSED" },
 		});
-		expect(logError).toHaveBeenCalledWith("[CrawlArticle] Network error for https://example.com", networkError);
+		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ level: "WARN", reason: "connect ECONNREFUSED", code: "ECONNREFUSED" });
 	});
 
 	it("returns not-modified without invoking the extractor when previousBodyHash matches the materialised bytes (PDF path)", async () => {
@@ -1018,12 +1018,12 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 				signal.addEventListener("abort", () => reject(signal.reason), { once: true });
 			});
 		};
-		const logError = jest.fn();
+		const logWarn = jest.fn();
 		const crawlArticle = initCrawl({
 			fetch: stallsAfterRedirecting,
 			fetchH2: async (_url, init) => stallUntilAborted(init?.signal),
 			fetchCurl: async (_url, init) => stallUntilAborted(init.signal),
-			logError,
+			logWarn,
 			fetchTimeouts: { headersMs: 15, bodyMs: 5000 },
 		});
 
@@ -1034,29 +1034,21 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 			finalUrl: DESTINATION_URL,
 			failure: { kind: "fetch-failed" },
 		});
-		expect(logError).toHaveBeenCalledTimes(1);
-		const [loggedMessage, loggedError] = logError.mock.calls[0];
-		expect(loggedMessage).toBe(`[CrawlArticle] Network error for ${WRAPPER_URL} → ${DESTINATION_URL}`);
-		assert(loggedError instanceof Error, "Expected the stalled chain to be logged as an Error");
-		const deadline = loggedError instanceof TransportLadderFailure ? loggedError.cause : loggedError;
-		assert(
-			deadline instanceof Error,
-			"Expected the ladder failure to carry the leg deadline that ran out before the caller's headers timer",
-		);
-		expect(deadline.name).toBe("TimeoutError");
+		expect(logWarn).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({
+			level: "WARN", name: "TimeoutError", finalUrl: DESTINATION_URL, message: `[CrawlArticle] Network error for ${WRAPPER_URL} → ${DESTINATION_URL}`,
+		});
 	});
 
 	it("attributes an unsupported body to the destination that served it, not to the tracker", async () => {
 		const video = () =>
 			new Response(Buffer.from([0, 1, 2, 3]), { status: 200, headers: { "content-type": "video/mp4" } });
-		const logError = jest.fn();
-		const crawlArticle = initCrawl({ fetch: redirectingOrigin(video), logError });
+		const logInfo = jest.fn();
+		const crawlArticle = initCrawl({ fetch: redirectingOrigin(video), logInfo });
 
 		await crawlArticle({ chargeOcrPages: undefined, url: WRAPPER_URL });
 
-		expect(logError).toHaveBeenCalledWith(
-			`[CrawlArticle] Unsupported content-type "video/mp4" for ${WRAPPER_URL} → ${DESTINATION_URL}`,
-		);
+		expect(JSON.parse(logInfo.mock.calls[0][0])).toMatchObject({ level: "INFO", reason: "unsupported content type: video/mp4", message: expect.stringContaining(DESTINATION_URL) });
 	});
 
 	it("attributes a deferred PDF to the destination that served it, not to the tracker", async () => {
@@ -1335,21 +1327,18 @@ describe("initCrawlArticle — split fetch budgets (headers vs body)", () => {
 			});
 			return new Response(body, { status: 200, headers: { "content-type": "text/html" } });
 		};
-		const logError = jest.fn();
+		const logWarn = jest.fn();
 		const crawlArticle = initCrawl({
 			fetch: fakeFetch,
-			logError,
+			logWarn,
 			fetchTimeouts: { headersMs: 5000, bodyMs: 15 },
 		});
 
 		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com" });
 
 		expect(result).toMatchObject({ status: "failed", failure: { kind: "fetch-failed" } });
-		expect(logError).toHaveBeenCalledTimes(1);
-		const loggedError = logError.mock.calls[0][1];
-		assert(loggedError instanceof Error, "Expected the body timeout to be logged as an Error");
-		expect(loggedError.name).toBe("TimeoutError");
-		expect(loggedError.message).toBe("body not fully read within 15ms");
+		expect(logWarn).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ level: "WARN", name: "TimeoutError", reason: "body not fully read within 15ms" });
 	});
 
 	it("materialises a body that takes longer than the headers budget (slow large PDF) and defers it as unsupported", async () => {
@@ -1628,12 +1617,12 @@ describe("parseHtmlFromBuffer — thumbnail prefetch (fetchThumbnail opt-in)", (
 
 	it("logs and returns undefined when the thumbnail content-type is not an image", async () => {
 		const crawlFetch = imageCrawlFetch(() => new Response("not-an-image", { status: 200, headers: { "content-type": "text/html" } }));
-		const logError = jest.fn();
-		const result = await parseWithImage({ crawlFetch, logError });
+		const logInfo = jest.fn();
+		const result = await parseWithImage({ crawlFetch, logInfo });
 
 		assertFetched(result);
 		expect(result.thumbnail?.image).toBeUndefined();
-		expect(logError).toHaveBeenCalledWith('[CrawlArticle] Thumbnail unexpected Content-Type "text/html" for https://cdn.example.com/thumb.jpg');
+		expect(JSON.parse(logInfo.mock.calls[0][0])).toMatchObject({ level: "INFO", event: "thumbnail-unsupported-content-type", url: "https://cdn.example.com/thumb.jpg", contentType: "text/html" });
 	});
 
 	it("logs and returns undefined when content-length exceeds the cap", async () => {
@@ -1642,23 +1631,23 @@ describe("parseHtmlFromBuffer — thumbnail prefetch (fetchThumbnail opt-in)", (
 			status: 200,
 			headers: { "content-type": "image/jpeg", "content-length": oversizedLength },
 		}));
-		const logError = jest.fn();
-		const result = await parseWithImage({ crawlFetch, logError });
+		const logInfo = jest.fn();
+		const result = await parseWithImage({ crawlFetch, logInfo });
 
 		assertFetched(result);
 		expect(result.thumbnail?.image).toBeUndefined();
-		expect(logError).toHaveBeenCalledWith(`[CrawlArticle] Thumbnail too large (${oversizedLength} bytes) for https://cdn.example.com/thumb.jpg`);
+		expect(JSON.parse(logInfo.mock.calls[0][0])).toMatchObject({ level: "INFO", event: "thumbnail-too-large", url: "https://cdn.example.com/thumb.jpg", contentLength: oversizedLength });
 	});
 
 	it("logs and returns undefined when the downloaded body exceeds the cap", async () => {
 		const oversizedBody = Buffer.alloc(6 * 1024 * 1024, 0);
 		const crawlFetch = imageCrawlFetch(() => new Response(oversizedBody, { status: 200, headers: { "content-type": "image/jpeg" } }));
-		const logError = jest.fn();
-		const result = await parseWithImage({ crawlFetch, logError });
+		const logInfo = jest.fn();
+		const result = await parseWithImage({ crawlFetch, logInfo });
 
 		assertFetched(result);
 		expect(result.thumbnail?.image).toBeUndefined();
-		expect(logError).toHaveBeenCalledWith("[CrawlArticle] Thumbnail too large for https://cdn.example.com/thumb.jpg");
+		expect(JSON.parse(logInfo.mock.calls[0][0])).toMatchObject({ level: "INFO", event: "thumbnail-too-large", url: "https://cdn.example.com/thumb.jpg" });
 	});
 
 	it("logs the not-delivered event naming the error when the thumbnail fetch throws a network error", async () => {
@@ -1740,6 +1729,8 @@ describe("parsePdfFromBuffer", () => {
 			maxPdfBytes: PDF_BYTES_CAP,
 			extractPdf,
 			scope: { kind: "none" },
+			logWarn: () => {},
+			logInfo: () => {},
 			logError,
 		});
 
@@ -1763,6 +1754,8 @@ describe("parsePdfFromBuffer", () => {
 			maxPdfBytes: PDF_BYTES_CAP,
 			extractPdf,
 			scope: { kind: "none" },
+			logWarn: () => {},
+			logInfo: () => {},
 			logError: noopLogError,
 		});
 
@@ -1791,6 +1784,8 @@ describe("parsePdfFromBuffer", () => {
 			maxPdfBytes: PDF_BYTES_CAP,
 			extractPdf,
 			scope,
+			logWarn: () => {},
+			logInfo: () => {},
 			logError: noopLogError,
 		});
 
@@ -1812,6 +1807,8 @@ describe("parsePdfFromBuffer", () => {
 			extractPdf,
 			scope: { kind: "none" },
 			onProgress,
+			logWarn: () => {},
+			logInfo: () => {},
 			logError: noopLogError,
 		});
 
@@ -1829,6 +1826,8 @@ describe("parsePdfFromBuffer", () => {
 			maxPdfBytes: PDF_BYTES_CAP,
 			extractPdf,
 			scope: { kind: "none" },
+			logWarn: () => {},
+			logInfo: () => {},
 			logError,
 		});
 
@@ -1853,6 +1852,8 @@ describe("parsePdfFromBuffer", () => {
 			maxPdfBytes: PDF_BYTES_CAP,
 			extractPdf,
 			scope: { kind: "none" },
+			logWarn: () => {},
+			logInfo: () => {},
 			logError: noopLogError,
 		});
 
@@ -1877,6 +1878,8 @@ describe("parsePdfFromBuffer", () => {
 			maxPdfBytes: PDF_BYTES_CAP,
 			extractPdf,
 			scope: { kind: "none" },
+			logWarn: () => {},
+			logInfo: () => {},
 			logError,
 		});
 
@@ -2148,33 +2151,33 @@ describe("bounded wrapper response candidates", () => {
 	it("returns a fresh received body for comparison even when it matches the previous body hash", async () => {
 		const html = "<html><body><article>Unchanged readable article.</article></body></html>";
 		const bodyHash = createHash("sha256").update(html).digest("hex");
-		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response(html, { status: 200, headers: { "content-type": "text/html", etag: '"capture-v1"' } }), siteRules: [], logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
+		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response(html, { status: 200, headers: { "content-type": "text/html", etag: '"capture-v1"' } }), siteRules: [], logWarn: () => {}, logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 		expect(await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com/article", previousBodyHash: bodyHash, retainResponseBody: true })).toEqual({ status: "fetched", html, bodyHash, httpStatus: 200, finalUrl: undefined, etag: '"capture-v1"' });
 	});
 	it.each([403, 429, 451])("reports a retained %i as blocked rather than a body for the judge", async (status) => {
-		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response("<html><body>Access denied</body></html>", { status, headers: { "content-type": "text/html" } }), siteRules: [], logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
+		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response("<html><body>Access denied</body></html>", { status, headers: { "content-type": "text/html" } }), siteRules: [], logWarn: () => {}, logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 		expect(await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com/article", retainResponseBody: true })).toEqual({ status: "blocked", httpStatus: status, finalUrl: undefined });
 	});
 	it("retains an error response without Content-Type for the article judge", async () => {
 		const html = "<html><body><article>Article returned without a media declaration.</article></body></html>";
-		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response(Buffer.from(html), { status: 503 }), siteRules: [], logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
+		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response(Buffer.from(html), { status: 503 }), siteRules: [], logWarn: () => {}, logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 		expect(await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com/article", retainResponseBody: true })).toEqual({ status: "fetched", html, bodyHash: createHash("sha256").update(html).digest("hex"), httpStatus: 503, finalUrl: undefined });
 	});
 	it("defers a retained PDF response without an extractor and extracts it when comprehensive work resumes", async () => {
 		const shared = { crawlFetch: async () => new Response(PDF_MAGIC_BUFFER, { status: 200, headers: { "content-type": "application/octet-stream" } }), siteRules: [], logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} };
-		expect(await initCrawlArticle({ rejectDocumentLandingPage, ...shared })({ chargeOcrPages: undefined, url: "https://example.com/report.pdf", retainResponseBody: true })).toMatchObject({ status: "unsupported" });
+		expect(await initCrawlArticle({ logWarn: () => {}, rejectDocumentLandingPage, ...shared })({ chargeOcrPages: undefined, url: "https://example.com/report.pdf", retainResponseBody: true })).toMatchObject({ status: "unsupported" });
 		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "fetched", title: "PDF article", html: "<html><body>Extracted PDF article</body></html>" }));
-		const result = await initCrawlArticle({ rejectDocumentLandingPage, ...shared, extractPdf })({ chargeOcrPages: allowOcrPages, url: "https://example.com/report.pdf", retainResponseBody: true });
+		const result = await initCrawlArticle({ logWarn: () => {}, rejectDocumentLandingPage, ...shared, extractPdf })({ chargeOcrPages: allowOcrPages, url: "https://example.com/report.pdf", retainResponseBody: true });
 		expect(result).toMatchObject({ status: "fetched", html: "<html><body>Extracted PDF article</body></html>", httpStatus: 200 });
 		expect(extractPdf).toHaveBeenCalledTimes(1);
 	});
 	it("bounds an unknown retained body before parsing it as HTML", async () => {
-		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response("x".repeat(MAX_HTML_BYTES.bytes + 1), { status: 200, headers: { "content-type": "application/octet-stream" } }), siteRules: [], logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
+		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response("x".repeat(MAX_HTML_BYTES.bytes + 1), { status: 200, headers: { "content-type": "application/octet-stream" } }), siteRules: [], logWarn: () => {}, logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 		expect(await crawlArticle({ chargeOcrPages: undefined, url: "https://example.com/unknown", retainResponseBody: true })).toMatchObject({ status: "unsupported", unsupportedReason: { kind: "content-too-large" } });
 	});
 	it.each([200, 403, 404, 410, 429, 500])("retains HTTP %i body for the article judge", async (status) => {
 		const html = "<html><body><h1>Verify you are human</h1></body></html>";
-		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response(html, { status, headers: { "content-type": "text/html" } }), siteRules: [], logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
+		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response(html, { status, headers: { "content-type": "text/html" } }), siteRules: [], logWarn: () => {}, logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 		const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://archive.ph/abcde", retainResponseBody: true, retainBlockedResponse: true });
 		expect(result).toEqual({ status: "fetched", html, bodyHash: createHash("sha256").update(html).digest("hex"), httpStatus: status, finalUrl: undefined });
 	});
@@ -2203,6 +2206,7 @@ describe.each([false, true])("AWS WAF classification with retainResponseBody=%s"
 			crawlFetch: async () => response,
 			siteRules: [],
 			logInfo,
+			logWarn: () => {},
 			logError,
 			logThumbnailNotDelivered: () => {},
 		});
@@ -2723,6 +2727,7 @@ it("applies injected document validation before accepting or hashing the buffere
 		crawlFetch: async () => response,
 		rejectDocumentLandingPage: validateDocument,
 		siteRules: [],
+		logWarn: () => {},
 		logError,
 		logInfo: noopLogInfo,
 		logThumbnailNotDelivered: () => {},
@@ -2739,6 +2744,7 @@ it("reports a crawl failure when the transport rejects with a non-Error value", 
 		crawlFetch: async () => { throw "connection closed"; },
 		rejectDocumentLandingPage,
 		siteRules: [],
+		logWarn: () => {},
 		logError,
 		logInfo: noopLogInfo,
 		logThumbnailNotDelivered: () => {},
@@ -2751,7 +2757,7 @@ it("reports a crawl failure when the transport rejects with a non-Error value", 
 
 it.each([{}, { retainResponseBody: true }, { retainBlockedResponse: true }, { previousBodyHash: createHash("sha256").update("homepage").digest("hex") }])("rejects the CIA homepage at the crawl boundary with options %j", async (options) => {
 	const url = "https://www.cia.gov/readingroom/docs/report.pdf";
-	const crawl = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => withResolvedUrl(new Response("homepage", { headers: { "content-type": "text/html" } }), "https://www.cia.gov/readingroom/"), siteRules: [], logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
+	const crawl = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => withResolvedUrl(new Response("homepage", { headers: { "content-type": "text/html" } }), "https://www.cia.gov/readingroom/"), siteRules: [], logWarn: () => {}, logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 	expect(await crawl({ chargeOcrPages: undefined, url, fetchThumbnail: true, ...options })).toMatchObject({ status: "failed", finalUrl: url, failure: { kind: "fetch-failed" } });
 });
 it("retains CIA PDF identity after a rejected redirect and later timeout", async () => {
@@ -2760,7 +2766,7 @@ it("retains CIA PDF identity after a rejected redirect and later timeout", async
 	const crawl = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async (_url, init) => {
 		init.onRedirect?.({ fromUrl: url, toUrl: home });
 		throw new TransportLadderFailure({ escalatedStatuses: [], previousErrors: [new DocumentLandingPageError({ requestedUrl: url, landingPageUrl: home })], error: new Error("timeout"), retryDisposition: "recoverable" });
-	}, siteRules: [], logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
+	}, siteRules: [], logWarn: () => {}, logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 	expect(await crawl({ chargeOcrPages: undefined, url })).toMatchObject({ status: "failed", finalUrl: url });
 });
 
@@ -2775,7 +2781,7 @@ it("reports one document mismatch after different rejected landing pages and a t
 			error: new Error("timeout"),
 			retryDisposition: "recoverable",
 		});
-	}, siteRules: [], logError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
+	}, siteRules: [], logWarn: () => {}, logError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 	expect(await crawl({ chargeOcrPages: undefined, url })).toMatchObject({ status: "failed", finalUrl: url });
 	expect(logError).toHaveBeenCalledTimes(1);
 	expect(logError).toHaveBeenCalledWith(expect.stringContaining("Document response mismatch"), expect.any(TransportLadderFailure));
@@ -2788,7 +2794,7 @@ it("does not replace an unrelated later redirect with the rejected CIA document"
 	const crawl = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async (_url, init) => {
 		init.onRedirect?.({ fromUrl: home, toUrl: later });
 		throw new TransportLadderFailure({ escalatedStatuses: [], previousErrors: [new DocumentLandingPageError({ requestedUrl: url, landingPageUrl: home })], error: new Error("timeout"), retryDisposition: "recoverable" });
-	}, siteRules: [], logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
+	}, siteRules: [], logWarn: () => {}, logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 	expect(await crawl({ chargeOcrPages: undefined, url })).toMatchObject({ status: "failed", finalUrl: later });
 });
 it("extracts the recovered CIA PDF without attempting homepage thumbnails", async () => {
@@ -3165,6 +3171,8 @@ describe("initCrawlArticle — OCR page allowance", () => {
 			extractPdf: async () => ({ kind: "over-ocr-quota", pages: 120, pagesLeft: 98, retryAt }),
 			scope: { kind: "none" },
 			chargeOcrPages: allowOcrPages,
+			logWarn: () => {},
+			logInfo: () => {},
 			logError: noopLogError,
 		});
 
@@ -3184,6 +3192,7 @@ describe("a PDF the render tier already fetched", () => {
 			crawlFetch,
 			siteRules: [],
 			extractPdf: overrides.extractPdf,
+			logWarn: () => {},
 			logError: noopLogError,
 			logInfo: noopLogInfo,
 			logThumbnailNotDelivered: () => {},
@@ -3307,5 +3316,74 @@ describe("a PDF the render tier already fetched", () => {
 		const result = await crawlArticle({ chargeOcrPages: undefined, url: PDF_URL, retainResponseBody: true });
 
 		expect(result).toEqual({ status: "unsupported", reason: "unsupported content type: application/pdf", finalUrl: undefined });
+	});
+});
+
+describe("main-document fetch diagnostics", () => {
+	it.each([
+		{ url: "https://archiveofourown.org/works/123", finalUrl: undefined, httpStatus: 418, denied: true },
+		{ url: WRAPPER_URL, finalUrl: "https://www.linkedin.com/posts/123", httpStatus: 999, denied: true },
+		{ url: "https://www.linkedin.com/posts/123", finalUrl: "https://www.linkedin.com.example/posts/123", httpStatus: 999, denied: false },
+		{ url: "https://archiveofourown.org.example/works/123", finalUrl: undefined, httpStatus: 418, denied: false },
+		{ url: "https://archiveofourown.org/works/123", finalUrl: undefined, httpStatus: 999, denied: false },
+	])("keeps HTTP $httpStatus for $url and uses the effective publisher identity", async ({ url, finalUrl, httpStatus, denied }) => {
+		const response = new Response(null, { status: 418, headers: { server: "edge" } });
+		Object.defineProperty(response, "status", { value: httpStatus });
+		if (finalUrl) Object.defineProperty(response, "url", { value: finalUrl });
+		const logError = jest.fn();
+		const logWarn = jest.fn();
+		const crawl = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => response, siteRules: [], logError, logWarn, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
+		expect(await crawl({ url, chargeOcrPages: undefined })).toMatchObject({ status: "failed", finalUrl, failure: { httpStatus } });
+		if (denied) {
+			expect(logError).not.toHaveBeenCalled();
+			expect(logWarn).toHaveBeenCalledTimes(1);
+			expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ level: "WARN", event: "publisher-crawl-denied", stage: "fetch", url, httpStatus, message: expect.stringContaining("server=edge") });
+			expect(JSON.parse(logWarn.mock.calls[0][0]).finalUrl).toBe(finalUrl);
+		} else {
+			expect(logWarn).not.toHaveBeenCalled();
+			expect(logError).toHaveBeenCalledTimes(1);
+		}
+	});
+
+	it.each([
+		{ contentType: "", level: "WARN" },
+		{ contentType: "unknown", level: "WARN" },
+		{ contentType: "text/", level: "WARN" },
+		{ contentType: "*/*", level: "WARN" },
+		{ contentType: "Application/Octet-Stream; charset=binary", level: "WARN" },
+		{ contentType: "text/javascript; charset=UTF-8", level: "INFO" },
+	])("records unsupported content type '$contentType' as $level", async ({ contentType, level }) => {
+		const logWarn = jest.fn();
+		const logInfo = jest.fn();
+		const logError = jest.fn();
+		const crawl = initCrawl({ fetch: async () => new Response(Buffer.from([1, 2, 3]), { status: 200, headers: { "content-type": contentType } }), logError, logInfo, logWarn });
+		const result = await crawl({ url: DESTINATION_URL, chargeOcrPages: undefined });
+		expect(result).toMatchObject({ status: "unsupported", reason: `unsupported content type: ${contentType}` });
+		const sink = level === "INFO" ? logInfo : logWarn;
+		expect(JSON.parse(sink.mock.calls[0][0])).toMatchObject({ level, event: "unsupported-crawl", reason: `unsupported content type: ${contentType}` });
+		expect(logError).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		{ reason: "401 pages exceeds the 300-page cap", level: "INFO" },
+		{ reason: "OCR succeeded for 2 of 3 chunks — below 80% threshold (Tesseract image too large)", level: "WARN" },
+		{ reason: "OCR succeeded for 2 of 3 chunks — below 80% threshold", level: "ERROR" },
+	])("records the PDF outcome '$reason' as $level", async ({ reason, level }) => {
+		const logInfo = jest.fn();
+		const logWarn = jest.fn();
+		const logError = jest.fn();
+		const result = await parsePdfFromBuffer({
+			buffer: PDF_MAGIC_BUFFER, bodyHash: "hash", response: undefined, url: DESTINATION_URL, maxPdfBytes: PDF_BYTES_CAP,
+			extractPdf: async () => ({ kind: "failed", reason }), scope: { kind: "none" }, chargeOcrPages: allowOcrPages,
+			logError, logInfo, logWarn,
+		});
+		expect(result).toEqual({ status: "unsupported", reason: `pdf extraction failed: ${reason}` });
+		if (level === "ERROR") {
+			expect(logError).toHaveBeenCalledTimes(1);
+		} else {
+			const sink = level === "INFO" ? logInfo : logWarn;
+			expect(JSON.parse(sink.mock.calls[0][0])).toMatchObject({ level, reason: `pdf extraction failed: ${reason}` });
+			expect(logError).not.toHaveBeenCalled();
+		}
 	});
 });
