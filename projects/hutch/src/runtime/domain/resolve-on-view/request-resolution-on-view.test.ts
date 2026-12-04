@@ -313,6 +313,113 @@ describe("initRequestResolutionOnView", () => {
 		});
 	});
 
+	describe("a private destination", () => {
+		const PRIVATE_URLS = ["http://localhost:3000/queue", "http://localhost:3500/", "https://cd.home.arpa/"];
+
+		it("ignores every private crawl before the claim, warns once with the distinct count, and still dispatches the public article", async () => {
+			const t = setup();
+			const publicUrl = "https://example.com/public-failed";
+			for (const url of [...PRIVATE_URLS, publicUrl]) {
+				await t.crawl.markCrawlFailed({ url, reason: PARSE_ERROR });
+			}
+			const privateRows = await Promise.all(PRIVATE_URLS.map(t.rowOf));
+
+			const resolved = await t.requestResolutionOnView({
+				generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+				surface: "readlist-html",
+				viewer: ANONYMOUS_VIEWER,
+				viewerCanCapture: false,
+				articles: [...privateRows, privateRows[0], await t.rowOf(publicUrl)],
+			});
+
+			expect([...resolved.keys()]).toEqual([publicUrl]);
+			expect(t.publisher.publishedResolveArticleOnView).toEqual([
+				{ url: publicUrl, axes: "crawl-and-summary", surface: "readlist-html", saveAttemptId: expect.any(String), userId: undefined },
+			]);
+			expect(await Promise.all(PRIVATE_URLS.map(t.rowOf))).toEqual(privateRows);
+			expect(t.logger.warn).toHaveBeenCalledTimes(1);
+			expect(JSON.parse(String(jest.mocked(t.logger.warn).mock.calls[0]?.[0]))).toEqual({
+				level: "WARN",
+				message: "[ResolveOnView] private crawl ignored",
+				event: "private-crawl-ignored",
+				reason: "private_network",
+				stage: "before-claim",
+				surface: "readlist-html",
+				count: 3,
+			});
+		});
+
+		it("warns for a reader open of one private article and returns nothing to overlay", async () => {
+			const t = setup();
+			const url = "https://cd.home.arpa/";
+			await t.crawl.markCrawlUnsupported({ url, reason: AWAITING });
+			await t.summary.markSummarySkipped({ url, reason: "awaiting-reader" });
+
+			const resolved = await t.requestResolutionOnView({
+				generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+				surface: "reader",
+				viewer: ANONYMOUS_VIEWER,
+				viewerCanCapture: false,
+				articles: [await t.rowOf(url)],
+			});
+
+			expect(resolved.size).toBe(0);
+			expect(t.publisher.publishedResolveArticleOnView).toEqual([]);
+			expect(JSON.parse(String(jest.mocked(t.logger.warn).mock.calls[0]?.[0]))).toMatchObject({ stage: "before-claim", surface: "reader", count: 1 });
+		});
+
+		it("adds no warning when the display would have scheduled nothing: settled, device-first or cooling down", async () => {
+			const t = setup();
+			const [settled, blocked, cooling] = PRIVATE_URLS;
+			await t.crawl.markCrawlReady({ url: settled });
+			await t.summary.markSummaryReady({ url: settled, summary: "s" });
+			await t.crawl.markCrawlFailed({ url: blocked, reason: EDGE_BLOCK });
+			await t.crawl.markCrawlFailed({ url: cooling, reason: PARSE_ERROR });
+			t.crawl.stampResolutionOnViewClaim({ url: cooling, claimedAt: ONE_HOUR_AGO });
+
+			const resolved = await t.requestResolutionOnView({
+				generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+				surface: "readlist-siren",
+				viewer: ANONYMOUS_VIEWER,
+				viewerCanCapture: true,
+				articles: await Promise.all(PRIVATE_URLS.map(t.rowOf)),
+			});
+
+			expect(resolved.size).toBe(0);
+			expect(t.logger.warn).not.toHaveBeenCalled();
+			expect(t.logger.info).toHaveBeenCalledWith("[ResolveOnView] requested", {
+				surface: "readlist-siren",
+				viewerCanCapture: true,
+				seen: 3,
+				eligible: 0,
+				deviceFirst: 1,
+				coolingDown: 1,
+				claimed: 0,
+				lostRace: 0,
+			});
+		});
+
+		it("still claims the summary of a captured private article, because that needs no fetch", async () => {
+			const t = setup();
+			const url = "http://localhost:3500/";
+			await t.crawl.markCrawlReady({ url });
+			await t.summary.markSummaryFailed({ url, reason: "boom" });
+
+			await t.requestResolutionOnView({
+				generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+				surface: "reader",
+				viewer: ANONYMOUS_VIEWER,
+				viewerCanCapture: false,
+				articles: [await t.rowOf(url)],
+			});
+
+			expect(t.publisher.publishedResolveArticleOnView).toEqual([
+				{ url, axes: "summary", surface: "reader", saveAttemptId: expect.any(String), userId: undefined },
+			]);
+			expect(t.logger.warn).not.toHaveBeenCalled();
+		});
+	});
+
 	it("claims nothing for a legacy row with no crawl record", async () => {
 		const t = setup();
 		const url = "https://example.com/legacy";

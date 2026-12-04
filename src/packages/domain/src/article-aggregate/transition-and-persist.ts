@@ -42,7 +42,7 @@ export function initTransitionAndPersist(deps: {
 		canonicalCommit?: CanonicalCommit;
 		selectionExpected?: SelectionExpected;
 	}): Promise<void> {
-		const { article, effects, writes, unpublishedExpected, operatorRecrawlExpected } = params.settled;
+		const { article, effects, writes, unpublishedExpected, operatorRecrawlExpected, resolutionClaimExpected } = params.settled;
 		if (writes.length > 0) {
 			await store.save({
 				article,
@@ -51,6 +51,7 @@ export function initTransitionAndPersist(deps: {
 				selectionExpected: params.selectionExpected,
 				unpublishedExpected,
 				operatorRecrawlExpected,
+				resolutionClaimExpected,
 			});
 			const settled = article.crawl;
 			if (

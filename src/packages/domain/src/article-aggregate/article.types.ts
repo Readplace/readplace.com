@@ -74,4 +74,5 @@ export interface Article {
 	purgedAt?: string;
 	contentSelection?: ContentSelectionSnapshot;
 	operatorRecrawl?: OperatorRecrawlAttempt;
+	resolutionOnViewClaimedAt?: string;
 }

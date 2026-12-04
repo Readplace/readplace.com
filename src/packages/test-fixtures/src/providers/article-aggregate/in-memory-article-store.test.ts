@@ -233,4 +233,38 @@ describe("initInMemoryArticleStore", () => {
 			assert.deepEqual((await store.load(url))?.operatorRecrawl, settled.operatorRecrawl);
 		});
 	});
+
+	describe("a save that settles an ignored private claim", () => {
+		const url = "http://localhost:3000/queue";
+		const claimedAt = "2026-11-09T22:00:00.000Z";
+		const claimed: Article = {
+			...buildArticle(url, { kind: "pending", pendingSince: claimedAt }),
+			crawl: { kind: "pending", pendingSince: claimedAt },
+			resolutionOnViewClaimedAt: claimedAt,
+		};
+		const settled: Article = { ...claimed, crawl: { kind: "failed", reason: { kind: "fetch-failed", detail: "private-destination" } }, summary: { kind: "failed", reason: { kind: "crawl-failed" } } };
+
+		it("lands while the row still holds that claim", async () => {
+			const store = initInMemoryArticleStore();
+			store.seed(claimed);
+
+			await store.save({ article: settled, writes: ["crawl", "summary"], resolutionClaimExpected: claimedAt });
+
+			assert.deepEqual(await store.load(url), settled);
+		});
+
+		it("is refused when a newer claim replaced it", async () => {
+			const store = initInMemoryArticleStore();
+			const newer = "2026-11-10T00:00:00.000Z";
+			store.seed({ ...claimed, crawl: { kind: "pending", pendingSince: newer }, summary: { kind: "pending", pendingSince: newer }, resolutionOnViewClaimedAt: newer });
+
+			await assert.rejects(store.save({ article: settled, writes: ["crawl", "summary"], resolutionClaimExpected: claimedAt }), ArticleChangedSinceLoadError);
+		});
+
+		it("is refused when the row is gone", async () => {
+			const store = initInMemoryArticleStore();
+
+			await assert.rejects(store.save({ article: settled, writes: ["crawl", "summary"], resolutionClaimExpected: claimedAt }), ArticleChangedSinceLoadError);
+		});
+	});
 });

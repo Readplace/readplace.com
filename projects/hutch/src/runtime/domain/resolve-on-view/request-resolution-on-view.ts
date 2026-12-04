@@ -4,6 +4,7 @@ import {
 	resolutionOnViewCoolDownCutoff,
 	type ShownSummary,
 	type Viewer,
+	validateSaveableUrl,
 } from "@packages/domain/article";
 import type { Logger } from "@packages/logger";
 import type { ArticleCrawl, FindArticleCrawlStatus } from "@packages/provider-contracts/article-crawl";
@@ -25,7 +26,7 @@ export type RequestResolutionOnView = (params: {
 	articles: readonly { url: string; crawl: ArticleCrawl | undefined; summary: ShownSummary | undefined }[];
 }) => Promise<ReadonlyMap<string, ResolvedOnView>>;
 
-type ResolutionOnViewDecision = ResolutionOnViewNeed | "cooling-down";
+type ResolutionOnViewDecision = ResolutionOnViewNeed | "cooling-down" | "private-ignored";
 
 const COOLS_DOWN: ReadonlySet<ResolutionOnViewNeed> = new Set(["crawl-and-summary", "summary"]);
 
@@ -37,6 +38,12 @@ function coolDownNeed(params: {
 	const claimedAt = params.crawl?.resolutionOnViewClaimedAt;
 	if (claimedAt === undefined || claimedAt < params.coolDownCutoff || !COOLS_DOWN.has(params.need)) return params.need;
 	return "cooling-down";
+}
+
+function privateDestinationNeed(params: { url: string; need: ResolutionOnViewDecision }): ResolutionOnViewDecision {
+	if (params.need !== "crawl-and-summary") return params.need;
+	const verdict = validateSaveableUrl(params.url);
+	return verdict.status === "ERROR" && verdict.error.code === "private_network" ? "private-ignored" : params.need;
 }
 
 function axesOf(need: ResolutionOnViewDecision): ResolutionAxes[] {
@@ -64,8 +71,23 @@ export function initRequestResolutionOnView(deps: {
 		const coolDownCutoff = resolutionOnViewCoolDownCutoff(deps.now());
 		const needs = articles.map((article) => ({
 			url: article.url,
-			need: coolDownNeed({ need: needsResolutionOnView({ ...article, viewerCanCapture }), crawl: article.crawl, coolDownCutoff }),
+			need: privateDestinationNeed({
+				url: article.url,
+				need: coolDownNeed({ need: needsResolutionOnView({ ...article, viewerCanCapture }), crawl: article.crawl, coolDownCutoff }),
+			}),
 		}));
+		const privateIgnored = new Set(needs.filter(({ need }) => need === "private-ignored").map(({ url }) => url)).size;
+		if (privateIgnored > 0) {
+			deps.logger.warn(JSON.stringify({
+				level: "WARN",
+				message: "[ResolveOnView] private crawl ignored",
+				event: "private-crawl-ignored",
+				reason: "private_network",
+				stage: "before-claim",
+				surface,
+				count: privateIgnored,
+			}));
+		}
 		const eligible = needs.flatMap(({ url, need }) => axesOf(need).map((axes) => ({ url, axes })));
 		const outcomes = await Promise.all(
 			eligible.map(async ({ url, axes }) => {

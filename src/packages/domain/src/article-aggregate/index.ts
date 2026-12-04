@@ -38,6 +38,11 @@ export {
 	type RefreshContentInput,
 } from "./transitions/refresh-content";
 export {
+	ownedResolutionOnViewClaim,
+	settleIgnoredPrivateClaim,
+	type SettleIgnoredPrivateClaimInput,
+} from "./transitions/settle-ignored-private-claim";
+export {
 	markCrawlExhausted,
 	type MarkCrawlExhaustedInput,
 } from "./transitions/mark-crawl-exhausted";

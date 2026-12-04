@@ -75,6 +75,7 @@ const ArticleAggregateRow = z.object({
 	...VerificationFields,
 	sourceOriginalUrl: dynamoField(z.string()),
 	meteredLegsDeferredSince: dynamoField(z.string()),
+	resolutionOnViewClaimedAt: dynamoField(z.string()),
 	...OperatorRecrawlFields,
 });
 
@@ -206,6 +207,7 @@ function rowToArticle(url: string, row: RowShape): Article {
 		purgedAt: row.purgedAt,
 		contentSelection: contentSelectionFromRow(row),
 		operatorRecrawl: operatorRecrawlOf(row),
+		resolutionOnViewClaimedAt: row.resolutionOnViewClaimedAt,
 	};
 }
 
@@ -365,6 +367,7 @@ function buildSaveCommand(params: {
 	selectionExpected?: SelectionExpected;
 	unpublishedExpected?: Parameters<ArticleStore["save"]>[0]["unpublishedExpected"];
 	operatorRecrawlExpected?: Parameters<ArticleStore["save"]>[0]["operatorRecrawlExpected"];
+	resolutionClaimExpected?: Parameters<ArticleStore["save"]>[0]["resolutionClaimExpected"];
 }): {
 	UpdateExpression: string;
 	ExpressionAttributeValues: Record<string, unknown>;
@@ -432,7 +435,7 @@ export function initDynamoDbArticleStore(deps: {
 			if (!row) return undefined;
 			return rowToArticle(url, row);
 		},
-		save: async ({ article, writes, canonicalCommit, selectionExpected, unpublishedExpected, operatorRecrawlExpected }) => {
+		save: async ({ article, writes, canonicalCommit, selectionExpected, unpublishedExpected, operatorRecrawlExpected, resolutionClaimExpected }) => {
 			const articleResourceUniqueId = ArticleResourceUniqueId.parse(article.url);
 			const { UpdateExpression, ExpressionAttributeValues, ConditionExpression } = buildSaveCommand({
 				article,
@@ -441,6 +444,7 @@ export function initDynamoDbArticleStore(deps: {
 				selectionExpected,
 				unpublishedExpected,
 				operatorRecrawlExpected,
+				resolutionClaimExpected,
 			});
 			/* A purged (tombstoned) row must never be resurrected by an in-flight or
 			 * DLQ-redriven transition; a fresh save clears purgedAt first, so
@@ -455,10 +459,10 @@ export function initDynamoDbArticleStore(deps: {
 				}),
 			);
 			if (outcome.kind === "written" || outcome.oldItem?.purgedAt !== undefined) return;
-			const guarded = unpublishedExpected !== undefined || operatorRecrawlExpected !== undefined;
+			const guarded = unpublishedExpected !== undefined || operatorRecrawlExpected !== undefined || resolutionClaimExpected !== undefined;
 			if (!guarded && canonicalCommit === undefined && selectionExpected === undefined) return;
 			if (outcome.oldItem === undefined) throw outcome.error;
-			if (changedSinceLoad({ oldItem: outcome.oldItem, unpublishedExpected, operatorRecrawlExpected })) throw new ArticleChangedSinceLoadError();
+			if (changedSinceLoad({ oldItem: outcome.oldItem, unpublishedExpected, operatorRecrawlExpected, resolutionClaimExpected })) throw new ArticleChangedSinceLoadError();
 			throw new SelectionSnapshotChangedError(classifyRefusedSelection({ oldItem: outcome.oldItem, canonicalCommit, selectionExpected }));
 		},
 	};

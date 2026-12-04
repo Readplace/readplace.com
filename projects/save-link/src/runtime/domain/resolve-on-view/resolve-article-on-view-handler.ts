@@ -2,16 +2,32 @@ import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import type { Logger } from "@packages/logger";
 import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
 import {
+	type Article,
 	type LoadArticle,
 	type TransitionAndPersist,
 	markCrawlExhausted,
 	markSummaryPending,
+	ownedResolutionOnViewClaim,
+	settleIgnoredPrivateClaim,
 } from "@packages/domain/article-aggregate";
+import { validateSaveableUrl } from "@packages/domain/article";
 import { ResolveArticleOnViewCommand, TierContentExtractedEvent } from "@packages/infra-components";
 import { ClassifiedCrawlError, logRecordFailure } from "../save-link/save-link-work";
 import type { RunCrawlFromTier1 } from "../save-link/run-crawl-from-tier1";
 
 const logPrefix = "[ResolveOnView]";
+
+export class PrivateClaimUnresolvedError extends Error {
+	constructor(params: { url: string; reason: "ownership-uncertain" | "still-pending" }) {
+		super(`${logPrefix} private crawl claim left unresolved (${params.reason}) for ${params.url}`);
+		this.name = "PrivateClaimUnresolvedError";
+	}
+}
+
+function isPrivateDestination(url: string): boolean {
+	const verdict = validateSaveableUrl(url);
+	return verdict.status === "ERROR" && verdict.error.code === "private_network";
+}
 
 export function initResolveArticleOnViewHandler(deps: {
 	loadArticle: LoadArticle;
@@ -23,6 +39,18 @@ export function initResolveArticleOnViewHandler(deps: {
 }): Handler<SQSEvent, SQSBatchResponse> {
 	const { logger } = deps;
 
+	const ignorePrivateCrawl = async (params: { url: string; article: Article | undefined }): Promise<"absent" | "settled" | "claim-settled"> => {
+		const { url, article } = params;
+		if (article === undefined) return "absent";
+		if (article.crawl.kind !== "pending") return "settled";
+		const claimedAt = ownedResolutionOnViewClaim(article);
+		if (claimedAt === undefined) throw new PrivateClaimUnresolvedError({ url, reason: "ownership-uncertain" });
+		await deps.transitionAndPersist(settleIgnoredPrivateClaim, { url, input: { claimedAt } });
+		const after = await deps.loadArticle(url);
+		if (after?.crawl.kind === "pending") throw new PrivateClaimUnresolvedError({ url, reason: "still-pending" });
+		return "claim-settled";
+	};
+
 	return initSqsRecordHandler({
 		definition: ResolveArticleOnViewCommand,
 		logger,
@@ -32,6 +60,20 @@ export function initResolveArticleOnViewHandler(deps: {
 			logger.info(`${logPrefix} dispatched`, { url, surface, axes });
 
 			const article = await deps.loadArticle(url);
+			if (axes === "crawl-and-summary" && isPrivateDestination(url)) {
+				const row = await ignorePrivateCrawl({ url, article });
+				logger.warn(JSON.stringify({
+					level: "WARN",
+					message: `${logPrefix} private crawl ignored`,
+					event: "private-crawl-ignored",
+					reason: "private_network",
+					stage: "queued-command",
+					surface,
+					messageId: record.messageId,
+					row,
+				}));
+				return;
+			}
 			const pendingAxis = axes === "summary" ? article?.summary.kind : article?.crawl.kind;
 			if (pendingAxis !== "pending") {
 				logger.info(`${logPrefix} row moved on — nothing to resolve`, { url, axes });

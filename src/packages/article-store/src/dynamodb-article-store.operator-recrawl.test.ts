@@ -130,3 +130,51 @@ describe("the article store and an operator recrawl attempt", () => {
 		).rejects.toBeInstanceOf(SelectionSnapshotChangedError);
 	});
 });
+
+describe("the article store and an ignored private resolution-on-view claim", () => {
+	const PRIVATE_URL = "http://localhost:3000/queue";
+	const CLAIMED_AT = "2026-11-09T22:00:00.000Z";
+	const PRIVATE_DESTINATION = { kind: "fetch-failed", detail: "private-destination" } as const;
+	const settled = failedArticle({ url: PRIVATE_URL, crawl: { kind: "failed", reason: PRIVATE_DESTINATION }, summary: { kind: "failed", reason: { kind: "crawl-failed" } }, operatorRecrawl: undefined });
+
+	it("loads the claim instant with the aggregate", async () => {
+		const client = createFakeClient(() => ({
+			Item: { crawlStatus: "pending", crawlPendingSince: CLAIMED_AT, summaryStatus: "pending", summaryPendingSince: CLAIMED_AT, resolutionOnViewClaimedAt: CLAIMED_AT },
+		}));
+		const { store } = initDynamoDbArticleStore({ client, tableName: TABLE });
+
+		expect((await store.load(PRIVATE_URL))?.resolutionOnViewClaimedAt).toBe(CLAIMED_AT);
+	});
+
+	it("settles both axes in one update conditioned on the exact claim and the absent canonical", async () => {
+		let received: unknown;
+		const client = createFakeClient((input) => {
+			received = input;
+			return {};
+		});
+		const { store } = initDynamoDbArticleStore({ client, tableName: TABLE });
+
+		await store.save({ article: settled, writes: ["crawl", "summary"], unpublishedExpected: { snapshot: undefined }, resolutionClaimExpected: CLAIMED_AT });
+
+		const { input } = Update.parse(received);
+		expect(input.UpdateExpression).toContain("crawlPendingSince");
+		expect(input.UpdateExpression).toContain("summaryPendingSince");
+		expect(input.ExpressionAttributeValues).toMatchObject({
+			":crawlFailureReason": '{"kind":"fetch-failed","detail":"private-destination"}',
+			":expectedResolutionClaimedAt": CLAIMED_AT,
+			":claimPendingStatus": "pending",
+		});
+		expect(input.ConditionExpression).toBe(
+			"attribute_not_exists(purgedAt) AND (attribute_not_exists(crawlStatus) OR crawlStatus <> :publishedCrawlStatus) AND attribute_not_exists(canonicalCandidateId) AND attribute_not_exists(contentLocation) AND crawlStatus = :claimPendingStatus AND summaryStatus = :claimPendingStatus AND resolutionOnViewClaimedAt = :expectedResolutionClaimedAt AND crawlPendingSince = :expectedResolutionClaimedAt AND summaryPendingSince = :expectedResolutionClaimedAt",
+		);
+	});
+
+	it("reports a repair that lost to a newer claim, so the caller decides again", async () => {
+		const { store } = initDynamoDbArticleStore({
+			client: refusedWith({ crawlStatus: { S: "pending" }, summaryStatus: { S: "pending" }, resolutionOnViewClaimedAt: { S: "2026-11-10T00:00:00.000Z" }, crawlPendingSince: { S: "2026-11-10T00:00:00.000Z" }, summaryPendingSince: { S: "2026-11-10T00:00:00.000Z" } }),
+			tableName: TABLE,
+		});
+
+		await expect(store.save({ article: settled, writes: ["crawl", "summary"], resolutionClaimExpected: CLAIMED_AT })).rejects.toBeInstanceOf(ArticleChangedSinceLoadError);
+	});
+});

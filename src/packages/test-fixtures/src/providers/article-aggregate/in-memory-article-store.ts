@@ -6,6 +6,7 @@ import {
 	ArticleChangedSinceLoadError,
 	SelectionSnapshotChangedError,
 	isCanonicalCandidateRevoked,
+	ownedResolutionOnViewClaim,
 } from "@packages/domain/article-aggregate";
 
 interface SavedCall {
@@ -36,10 +37,10 @@ export function initInMemoryArticleStore(): ArticleStore & {
 			if (!stored) return undefined;
 			return { ...stored, url };
 		},
-		save: async ({ article, writes, canonicalCommit, selectionExpected, unpublishedExpected, operatorRecrawlExpected }) => {
+		save: async ({ article, writes, canonicalCommit, selectionExpected, unpublishedExpected, operatorRecrawlExpected, resolutionClaimExpected }) => {
 			const current = rows.get(key(article.url));
 			const expected = canonicalCommit === undefined ? selectionExpected : { snapshot: canonicalCommit.expected };
-			const guarded = unpublishedExpected !== undefined || operatorRecrawlExpected !== undefined;
+			const guarded = unpublishedExpected !== undefined || operatorRecrawlExpected !== undefined || resolutionClaimExpected !== undefined;
 			if ((expected !== undefined || guarded) && current?.purgedAt !== undefined) return;
 			const selection = current?.contentSelection;
 			if (unpublishedExpected !== undefined) {
@@ -47,6 +48,7 @@ export function initInMemoryArticleStore(): ArticleStore & {
 				if (current?.crawl.kind === "ready" || !sameCanonical) throw new ArticleChangedSinceLoadError();
 			}
 			if (operatorRecrawlExpected !== undefined && current?.operatorRecrawl?.attemptId !== operatorRecrawlExpected) throw new ArticleChangedSinceLoadError();
+			if (resolutionClaimExpected !== undefined && (current === undefined || ownedResolutionOnViewClaim(current) !== resolutionClaimExpected)) throw new ArticleChangedSinceLoadError();
 			if (expected?.scope === "canonical-content") {
 				if (isCanonicalCandidateRevoked(selection)) throw new SelectionSnapshotChangedError("candidate-revoked");
 				const sameCanonical = selection?.candidateId === expected.snapshot?.candidateId && selection?.contentLocation === expected.snapshot?.contentLocation;

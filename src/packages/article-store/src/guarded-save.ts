@@ -5,6 +5,7 @@ import type { ContentSelectionSnapshot } from "@packages/domain/article-aggregat
 type Guards = {
 	unpublishedExpected?: { snapshot: ContentSelectionSnapshot | undefined };
 	operatorRecrawlExpected?: SaveAttemptId;
+	resolutionClaimExpected?: string;
 };
 
 function expectCanonical(name: "canonicalCandidateId" | "contentLocation", expected: string | undefined, values: Record<string, unknown>): string {
@@ -29,6 +30,17 @@ export function prepareGuards(guards: Guards): { conditions: string[]; values: R
 		values[":expectedOperatorRecrawlAttemptId"] = guards.operatorRecrawlExpected;
 		conditions.push("operatorRecrawlAttemptId = :expectedOperatorRecrawlAttemptId");
 	}
+	if (guards.resolutionClaimExpected !== undefined) {
+		values[":claimPendingStatus"] = "pending";
+		values[":expectedResolutionClaimedAt"] = guards.resolutionClaimExpected;
+		conditions.push(
+			"crawlStatus = :claimPendingStatus",
+			"summaryStatus = :claimPendingStatus",
+			"resolutionOnViewClaimedAt = :expectedResolutionClaimedAt",
+			"crawlPendingSince = :expectedResolutionClaimedAt",
+			"summaryPendingSince = :expectedResolutionClaimedAt",
+		);
+	}
 	return { conditions, values };
 }
 
@@ -38,16 +50,29 @@ const RefusedGuardRow = z.object({
 	canonicalCandidateId: StringAttribute,
 	contentLocation: StringAttribute,
 	operatorRecrawlAttemptId: StringAttribute,
+	summaryStatus: StringAttribute,
+	resolutionOnViewClaimedAt: StringAttribute,
+	crawlPendingSince: StringAttribute,
+	summaryPendingSince: StringAttribute,
 });
+
+function stillHoldsClaim(row: z.infer<typeof RefusedGuardRow>, claimedAt: string): boolean {
+	return row.crawlStatus?.S === "pending" &&
+		row.summaryStatus?.S === "pending" &&
+		row.resolutionOnViewClaimedAt?.S === claimedAt &&
+		row.crawlPendingSince?.S === claimedAt &&
+		row.summaryPendingSince?.S === claimedAt;
+}
 
 export function changedSinceLoad(params: Guards & { oldItem: Record<string, unknown> }): boolean {
 	const row = RefusedGuardRow.parse(params.oldItem);
-	const { unpublishedExpected, operatorRecrawlExpected } = params;
+	const { unpublishedExpected, operatorRecrawlExpected, resolutionClaimExpected } = params;
 	const published = unpublishedExpected !== undefined && (
 		row.crawlStatus?.S === "ready" ||
 		row.canonicalCandidateId?.S !== unpublishedExpected.snapshot?.candidateId ||
 		row.contentLocation?.S !== unpublishedExpected.snapshot?.contentLocation
 	);
 	const overtaken = operatorRecrawlExpected !== undefined && row.operatorRecrawlAttemptId?.S !== operatorRecrawlExpected;
-	return published || overtaken;
+	const claimReleased = resolutionClaimExpected !== undefined && !stillHoldsClaim(row, resolutionClaimExpected);
+	return published || overtaken || claimReleased;
 }

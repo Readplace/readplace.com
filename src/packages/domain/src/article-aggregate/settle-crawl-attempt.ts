@@ -10,6 +10,7 @@ export type TransitionResult = {
 	effects: readonly Effect[];
 	writes: readonly AggregateField[];
 	attempt?: CrawlAttemptEnd;
+	resolutionClaimExpected?: string;
 };
 
 export type AttemptEndingResult = TransitionResult & { attempt: CrawlAttemptEnd };
@@ -20,6 +21,7 @@ type SettledSave = {
 	writes: readonly AggregateField[];
 	unpublishedExpected?: { snapshot: ContentSelectionSnapshot | undefined };
 	operatorRecrawlExpected?: SaveAttemptId;
+	resolutionClaimExpected?: string;
 };
 
 export function settleCrawlAttempt(params: { existing: Article; proposed: TransitionResult; now: string }): SettledSave {

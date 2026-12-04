@@ -20,6 +20,7 @@ export type SaveArticle = (params: {
 	selectionExpected?: SelectionExpected;
 	unpublishedExpected?: { snapshot: ContentSelectionSnapshot | undefined };
 	operatorRecrawlExpected?: SaveAttemptId;
+	resolutionClaimExpected?: string;
 }) => Promise<void>;
 
 export interface ArticleStore {
