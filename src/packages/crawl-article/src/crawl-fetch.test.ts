@@ -545,6 +545,32 @@ describe("initCrawlFetch", () => {
 		);
 	});
 
+	it("records each ladder's aggregate disposition in the crawl-legs stream when every leg fails", async () => {
+		const lines: string[] = [];
+		const protocolError = async (): Promise<Response> => {
+			throw Object.assign(new Error("Protocol error"), { code: "ERR_HTTP2_ERROR" });
+		};
+		const crawlFetch = initCrawlFetch({
+			fetch: protocolError,
+			personas: [{ name: "test", headers: { "user-agent": "test" } }],
+			isBlocked: () => false,
+			logInfo: (message) => lines.push(message),
+			fetchH2: protocolError,
+			fetchCurl: protocolError,
+			egress: { kind: "direct-then-proxy", proxyUrl: "http://proxy.example:8080" },
+		});
+
+		await assert.rejects(() => crawlFetch("https://example.com", { budgetMs: 30_000 }), { message: "Protocol error" });
+
+		assert.deepEqual(
+			lines.map((line) => JSON.parse(line)).filter((entry) => entry.outcome === "exhausted").map((entry) => [entry.stream, entry.via, entry.disposition, entry.legsTried]),
+			[
+				["crawl-legs", undefined, "recoverable-block", 3],
+				["crawl-legs", "proxy", "recoverable-block", 1],
+			],
+		);
+	});
+
 	it("carries the unlocker's error codes into the crawl-legs stream for all four burnt proxied attempts", async () => {
 		const lines: string[] = [];
 		let primaryCalls = 0;

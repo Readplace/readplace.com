@@ -21,6 +21,7 @@ function composedFetch(deps: { primary: LegFetch; h2: LegFetch; curl: LegFetch }
 			{ name: "curl", maxRunMs: 10_000, fetch: deps.curl },
 		],
 		logAttempt: ({ leg }) => { attempts.push(leg); },
+		logDisposition: () => {},
 		now,
 	});
 	const fetch = withProxiedLadderFallback({
@@ -133,6 +134,7 @@ it("returns curl's 403 from the ladder when the primary times out and the HTTP/2
 			{ name: "curl", maxRunMs: 10_000, fetch: async () => new Response("denied", { status: 403 }) },
 		],
 		logAttempt: () => {},
+		logDisposition: () => {},
 		now,
 	});
 

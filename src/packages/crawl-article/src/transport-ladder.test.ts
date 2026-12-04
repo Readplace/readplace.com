@@ -1,7 +1,8 @@
 import { documentLandingPageFailure, rejectDocumentLandingPage } from "./document-landing-page";
 import { withResolvedUrl } from "./follow-redirects";
 import { createCrawlBudget } from "./crawl-budget";
-import { type Leg, type LegAttempt, type LegFetch, runTransportLadder } from "./transport-ladder";
+import { CurlFetchFailure } from "./curl-fetch";
+import { type LadderDisposition, type Leg, type LegAttempt, type LegFetch, runTransportLadder } from "./transport-ladder";
 import { TransportLadderFailure } from "./transport-ladder-failure";
 
 function tarpit(): LegFetch {
@@ -20,7 +21,7 @@ function budgetOf(totalMs: number, now: () => number = () => Date.now()) {
 }
 
 function ladderOf(legs: readonly Leg[], attempts: LegAttempt[]) {
-	return runTransportLadder({ rejectDocumentLandingPage, legs, logAttempt: (attempt) => attempts.push(attempt), now: () => Date.now() });
+	return runTransportLadder({ rejectDocumentLandingPage, legs, logAttempt: (attempt) => attempts.push(attempt), logDisposition: () => {}, now: () => Date.now() });
 }
 
 it("applies the injected document validation before accepting a transport response", async () => {
@@ -31,6 +32,7 @@ it("applies the injected document validation before accepting a transport respon
 		legs: [{ name: "primary", maxRunMs: 100, fetch: async () => response }],
 		rejectDocumentLandingPage: validateDocument,
 		logAttempt: () => {},
+		logDisposition: () => {},
 		now: Date.now,
 	});
 	const url = "https://publisher.example/article";
@@ -588,4 +590,143 @@ it("accepts the CIA reading-room homepage when it was the page requested", async
 	], attempts);
 	expect(await (await fetchIt("https://www.cia.gov/readingroom/", { headers: {}, budget: budgetOf(1000) })).text()).toBe("<html>homepage</html>");
 	expect(attempts.map((a) => [a.leg, a.outcome])).toEqual([["primary", "answered"]]);
+});
+
+describe("leg failure diagnostics", () => {
+	function ladderWithDispositions(legs: readonly Leg[]) {
+		const attempts: LegAttempt[] = [];
+		const dispositions: LadderDisposition[] = [];
+		const ladder = runTransportLadder({
+			rejectDocumentLandingPage,
+			legs,
+			logAttempt: (attempt) => attempts.push(attempt),
+			logDisposition: (disposition) => dispositions.push(disposition),
+			now: () => 0,
+		});
+		return { attempts, dispositions, fetch: () => ladder("https://publisher.example/secret-article/", { headers: {}, budget: budgetOf(500) }) };
+	}
+
+	it("records the nested cause of an unknown primary failure that vetoes a later HTTP/2 and curl exit 92 failure", async () => {
+		const harness = ladderWithDispositions([
+			{
+				name: "primary",
+				maxRunMs: 50,
+				fetch: async () => {
+					throw new TypeError("fetch failed", { cause: Object.assign(new Error("other side closed"), { name: "SocketError", code: "UND_ERR_SOCKET" }) });
+				},
+			},
+			{ name: "h2", maxRunMs: 20, fetch: async () => { throw Object.assign(new Error("Protocol error"), { code: "ERR_HTTP2_ERROR" }); } },
+			{
+				name: "curl",
+				maxRunMs: 30,
+				fetch: async (url) => {
+					throw new CurlFetchFailure({
+						url,
+						error: Object.assign(new Error("curl: (92) HTTP/2 stream 1 was not closed cleanly: PROTOCOL_ERROR (err 1)"), { code: 92 }),
+					});
+				},
+			},
+		]);
+
+		await expect(harness.fetch()).rejects.toMatchObject({ retryDisposition: "unclassified" });
+
+		expect(harness.attempts.map(({ leg, outcome, failure }) => ({ leg, outcome, failure }))).toEqual([
+			{
+				leg: "primary",
+				outcome: "escalated",
+				failure: { classification: "unknown", errorName: "TypeError", errorCode: undefined, transportName: "SocketError", transportCode: "UND_ERR_SOCKET", curlExitCode: undefined },
+			},
+			{
+				leg: "h2",
+				outcome: "escalated",
+				failure: { classification: "block-signal", errorName: "Error", errorCode: "ERR_HTTP2_ERROR", transportName: undefined, transportCode: undefined, curlExitCode: undefined },
+			},
+			{
+				leg: "curl",
+				outcome: "escalated",
+				failure: { classification: "block-signal", errorName: "Error", errorCode: undefined, transportName: "Error", transportCode: undefined, curlExitCode: 92 },
+			},
+		]);
+		expect(harness.dispositions).toEqual([{ outcome: "exhausted", disposition: "unclassified", elapsedMs: 0, legsTried: 3 }]);
+	});
+
+	it("reports a recoverable-block disposition when every leg fails recoverably and one carries a block signal", async () => {
+		const harness = ladderWithDispositions([
+			{ name: "primary", maxRunMs: 50, fetch: async () => { throw Object.assign(new Error("leg deadline"), { name: "TimeoutError" }); } },
+			{ name: "h2", maxRunMs: 20, fetch: async () => { throw Object.assign(new Error("Protocol error"), { code: "ERR_HTTP2_ERROR" }); } },
+		]);
+
+		await expect(harness.fetch()).rejects.toMatchObject({ retryDisposition: "recoverable" });
+
+		expect(harness.attempts.map(({ failure }) => failure?.classification)).toEqual(["recoverable", "block-signal"]);
+		expect(harness.dispositions).toEqual([{ outcome: "exhausted", disposition: "recoverable-block", elapsedMs: 0, legsTried: 2 }]);
+	});
+
+	it("reports a recoverable disposition when every leg fails recoverably without a block signal", async () => {
+		const harness = ladderWithDispositions([
+			{ name: "primary", maxRunMs: 50, fetch: async () => { throw Object.assign(new Error("leg deadline"), { name: "TimeoutError" }); } },
+		]);
+
+		await expect(harness.fetch()).rejects.toMatchObject({ retryDisposition: "recoverable" });
+
+		expect(harness.dispositions).toEqual([{ outcome: "exhausted", disposition: "recoverable", elapsedMs: 0, legsTried: 1 }]);
+	});
+
+	it("keeps the outermost nested code when a deeper cause carries none", async () => {
+		const harness = ladderWithDispositions([
+			{
+				name: "primary",
+				maxRunMs: 50,
+				fetch: async () => {
+					throw new TypeError("fetch failed", { cause: Object.assign(new Error("reset", { cause: new Error("read failed") }), { code: "ECONNRESET" }) });
+				},
+			},
+		]);
+
+		await expect(harness.fetch()).rejects.toBeInstanceOf(TransportLadderFailure);
+
+		expect(harness.attempts[0]?.failure).toMatchObject({ transportName: "Error", transportCode: "ECONNRESET" });
+	});
+
+	it("bounds a name to a short token", async () => {
+		const harness = ladderWithDispositions([
+			{ name: "primary", maxRunMs: 50, fetch: async () => { throw Object.assign(new Error("odd"), { name: `Odd name ${"x".repeat(100)}` }); } },
+		]);
+
+		await expect(harness.fetch()).rejects.toBeInstanceOf(TransportLadderFailure);
+
+		expect(harness.attempts[0]?.failure?.errorName).toBe(`Odd_name_${"x".repeat(55)}`);
+	});
+
+	it("names a non-Error rejection without its text", async () => {
+		const harness = ladderWithDispositions([{ name: "primary", maxRunMs: 50, fetch: async () => { throw "broken transport"; } }]);
+
+		await expect(harness.fetch()).rejects.toBeInstanceOf(TransportLadderFailure);
+
+		expect(harness.attempts[0]?.failure).toEqual({ classification: "unknown", errorName: "non-error" });
+	});
+
+	it("records a terminal network failure that ends the ladder early", async () => {
+		const harness = ladderWithDispositions([
+			{ name: "primary", maxRunMs: 50, fetch: async () => { throw Object.assign(new Error("refused"), { code: "ECONNREFUSED" }); } },
+			{ name: "curl", maxRunMs: 30, fetch: answers(200) },
+		]);
+
+		await expect(harness.fetch()).rejects.toMatchObject({ retryDisposition: "recoverable" });
+
+		expect(harness.attempts.map(({ outcome, failure }) => [outcome, failure?.classification, failure?.errorCode])).toEqual([["abandoned", "recoverable", "ECONNREFUSED"]]);
+		expect(harness.dispositions).toEqual([{ outcome: "exhausted", disposition: "recoverable", elapsedMs: 0, legsTried: 1 }]);
+	});
+
+	it("records a hard stop without an aggregate disposition", async () => {
+		const forbidden = Object.assign(new Error("private destination"), { code: "EBLOCKEDADDRESS" });
+		const harness = ladderWithDispositions([{ name: "primary", maxRunMs: 50, fetch: async () => { throw forbidden; } }]);
+
+		await expect(harness.fetch()).rejects.toBe(forbidden);
+
+		expect(harness.attempts[0]?.failure).toEqual({
+			classification: "hard-stop", errorName: "Error", errorCode: "EBLOCKEDADDRESS", transportName: undefined, transportCode: undefined, curlExitCode: undefined,
+		});
+		expect(harness.dispositions).toEqual([]);
+	});
 });

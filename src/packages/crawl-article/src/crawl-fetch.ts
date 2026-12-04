@@ -11,7 +11,7 @@ import { type FetchH2, initFetchH2 } from "./h2-fetch";
 import { type Persona, withPersonaFallback } from "./persona-fallback";
 import { withProxiedLadderFallback, withProxyOnlyLadder } from "./proxied-ladder-fallback";
 import { RATE_LIMIT_RETRY_DELAYS_MS, withRateLimitRetry } from "./rate-limit-retry";
-import { type LadderFetch, type Leg, type LegAttempt, runTransportLadder } from "./transport-ladder";
+import { type LadderDisposition, type LadderFetch, type Leg, type LegAttempt, runTransportLadder } from "./transport-ladder";
 
 const PRIMARY_LEG_MAX_MS = 25_000;
 const H2_LEG_MAX_MS = 2000;
@@ -117,8 +117,9 @@ export function initCrawlFetch(deps: {
 		curlLeg(fetchCurl, CURL_LEG_MAX_MS),
 	];
 	const logAttempt = (attempt: LegAttempt) => logInfo(JSON.stringify({ stream: "crawl-legs", ...attempt }));
+	const logDisposition = (disposition: LadderDisposition) => logInfo(JSON.stringify({ stream: "crawl-legs", ...disposition }));
 	const directPipeline = withRateLimitRetry(
-		withPersonaFallback(runTransportLadder({ legs: directLegs, logAttempt, now: Date.now, rejectDocumentLandingPage }), deps.personas),
+		withPersonaFallback(runTransportLadder({ legs: directLegs, logAttempt, logDisposition, now: Date.now, rejectDocumentLandingPage }), deps.personas),
 		{ delaysMs: deps.rateLimitRetryDelaysMs ?? RATE_LIMIT_RETRY_DELAYS_MS },
 	);
 	/* Node's http2 has no proxy path, so the proxied pass omits the h2 leg. */
@@ -129,8 +130,10 @@ export function initCrawlFetch(deps: {
 		];
 		const proxyLogAttempt = (attempt: LegAttempt) =>
 			logInfo(JSON.stringify({ stream: "crawl-legs", via: "proxy", ...attempt }));
+		const proxyLogDisposition = (disposition: LadderDisposition) =>
+			logInfo(JSON.stringify({ stream: "crawl-legs", via: "proxy", ...disposition }));
 		return withPersonaFallback(
-			runTransportLadder({ legs: proxyLegs, logAttempt: proxyLogAttempt, now: Date.now, rejectDocumentLandingPage }),
+			runTransportLadder({ legs: proxyLegs, logAttempt: proxyLogAttempt, logDisposition: proxyLogDisposition, now: Date.now, rejectDocumentLandingPage }),
 			deps.personas,
 		);
 	}

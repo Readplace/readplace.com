@@ -5,6 +5,7 @@ import { callerHasGivenUp, type CrawlBudget, type LegDeadline } from "./crawl-bu
 import { type OnRedirect, withResolvedUrl } from "./follow-redirects";
 import { CurlFetchFailure } from "./curl-fetch";
 import { isBlockClassError } from "./persona-fallback";
+import { describeLegFailure, type LegFailureDiagnostic } from "./leg-failure-diagnostic";
 import { isHardCrawlFailure, TransportLadderFailure } from "./transport-ladder-failure";
 
 /**
@@ -44,6 +45,14 @@ export type LegAttempt = {
 	readonly status?: number;
 	readonly error?: string;
 	readonly unlockerError?: Readonly<Record<string, string>>;
+	readonly failure?: LegFailureDiagnostic;
+};
+
+export type LadderDisposition = {
+	readonly outcome: "exhausted";
+	readonly disposition: "recoverable-block" | "recoverable" | "unclassified";
+	readonly elapsedMs: number;
+	readonly legsTried: number;
 };
 
 export type LadderFetch = (
@@ -90,9 +99,10 @@ export function runTransportLadder(deps: {
 	legs: readonly Leg[];
 	rejectDocumentLandingPage: RejectDocumentLandingPage;
 	logAttempt: (attempt: LegAttempt) => void;
+	logDisposition: (disposition: LadderDisposition) => void;
 	now: () => number;
 }): LadderFetch {
-	const { legs, logAttempt, now, rejectDocumentLandingPage } = deps;
+	const { legs, logAttempt, logDisposition, now, rejectDocumentLandingPage } = deps;
 	assert(legs.length > 0, "runTransportLadder requires at least one leg");
 	assert(
 		legs.every((leg) => leg.maxRunMs > 0),
@@ -104,16 +114,28 @@ export function runTransportLadder(deps: {
 		let allFailuresRecoverable = true;
 		const escalatedStatuses: number[] = [];
 		let lastResponse: Response | undefined;
-		const failure = () => new TransportLadderFailure({
-			error: errors.at(-1), previousErrors: errors.slice(0, -1), escalatedStatuses,
-			retryDisposition: allFailuresRecoverable ? "recoverable" : "unclassified",
-		});
+		const ladderStartedAt = now();
+		let legsTried = 0;
+		const failure = () => {
+			const ladderFailure = new TransportLadderFailure({
+				error: errors.at(-1), previousErrors: errors.slice(0, -1), escalatedStatuses,
+				retryDisposition: allFailuresRecoverable ? "recoverable" : "unclassified",
+			});
+			logDisposition({
+				outcome: "exhausted",
+				disposition: !allFailuresRecoverable ? "unclassified" : isBlockClassError(ladderFailure) ? "recoverable-block" : "recoverable",
+				elapsedMs: now() - ladderStartedAt,
+				legsTried,
+			});
+			return ladderFailure;
+		};
 		for (const [index, leg] of legs.entries()) {
 			budget.deadline.signal.throwIfAborted();
 			const shareOfWeight = legs.slice(index).reduce((total, remaining) => total + remaining.maxRunMs, 0);
 			const shareMs = Math.floor((budget.remainingMs() * leg.maxRunMs) / shareOfWeight);
 			const lease = budget.leaseLeg(Math.min(leg.maxRunMs, shareMs));
 			const startedAt = now();
+			legsTried += 1;
 			try {
 				const response = await leg.fetch(url, { headers, deadline: lease.deadline, onRedirect });
 				budget.deadline.signal.throwIfAborted();
@@ -143,17 +165,25 @@ export function runTransportLadder(deps: {
 				const elapsedMs = now() - startedAt;
 				const message = error instanceof Error ? error.message : String(error);
 				if (callerHasGivenUp(budget.deadline) || isHardCrawlFailure(error)) {
-					logAttempt({ leg: leg.name, outcome: "abandoned", elapsedMs, error: message });
+					logAttempt({
+						leg: leg.name, outcome: "abandoned", elapsedMs, error: message,
+						failure: describeLegFailure({ error, classification: "hard-stop" }),
+					});
 					budget.deadline.signal.throwIfAborted();
 					throw error;
 				}
-				allFailuresRecoverable = isRecoverableTransportError(error) && allFailuresRecoverable;
+				const recoverable = isRecoverableTransportError(error);
+				allFailuresRecoverable = recoverable && allFailuresRecoverable;
 				errors.push(error);
+				const legFailure = describeLegFailure({
+					error,
+					classification: isBlockClassError(error) ? "block-signal" : recoverable ? "recoverable" : "unknown",
+				});
 				if (isTerminalNetworkError(error) && !(lastResponse?.status === 429 && allFailuresRecoverable)) {
-					logAttempt({ leg: leg.name, outcome: "abandoned", elapsedMs, error: message });
+					logAttempt({ leg: leg.name, outcome: "abandoned", elapsedMs, error: message, failure: legFailure });
 					throw failure();
 				}
-				logAttempt({ leg: leg.name, outcome: "escalated", elapsedMs, error: message });
+				logAttempt({ leg: leg.name, outcome: "escalated", elapsedMs, error: message, failure: legFailure });
 			} finally {
 				lease.release();
 			}
