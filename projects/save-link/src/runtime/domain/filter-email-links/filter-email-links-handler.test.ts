@@ -147,6 +147,8 @@ function makeHarness(opts: {
 	const decide = opts.decideReadlistFit ?? oneOfEachVerdict;
 	const fitDecided = captureLines<ReadlistFitDecidedLine>();
 	const decidedErrors = jest.fn();
+	const decidedWarnings = jest.fn();
+	const decidedDebugs = jest.fn();
 	const callFailed = captureLines<DeepseekCallFailedLogLine>();
 	let clockMs = Date.parse("2026-09-23T09:00:00.000Z");
 	const handler = initFilterEmailLinksHandler({
@@ -212,7 +214,7 @@ function makeHarness(opts: {
 				}
 			}),
 		logger,
-		fitDecidedLog: { ...fitDecided.log, error: decidedErrors },
+		fitDecidedLog: { ...fitDecided.log, error: decidedErrors, warn: decidedWarnings, debug: decidedDebugs },
 		deepseekCallFailedLog: callFailed.log,
 		now: () => {
 			clockMs += 250;
@@ -270,6 +272,8 @@ function makeHarness(opts: {
 		decidedLines: fitDecided.lines,
 		errors,
 		decidedErrors,
+		decidedWarnings,
+		decidedDebugs,
 		callFailedLines: callFailed.lines,
 	};
 }
@@ -442,6 +446,8 @@ describe("initFilterEmailLinksHandler", () => {
 			]);
 			expect(harness.errors.mock.calls).toEqual([]);
 			expect(harness.decidedErrors.mock.calls).toEqual([]);
+			expect(harness.decidedWarnings.mock.calls).toEqual([]);
+			expect(harness.decidedDebugs.mock.calls).toEqual([]);
 			const written = JSON.stringify(harness.decidedLines);
 			for (const link of TRIAGED.links) {
 				expect(written).not.toContain(link.url);
