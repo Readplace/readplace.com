@@ -8,7 +8,7 @@ import type {
 	MarkRelatedArticlesReady,
 	MarkRelatedArticlesSkipped,
 } from "@packages/provider-contracts/related-articles";
-import { GENERATED_CONTENT_OUTSIDE_A_REQUEST } from "@packages/domain";
+import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, isPrivateItemUrl } from "@packages/domain";
 import { ComputeRelatedPassesCommand } from "./index";
 import { COMPUTE_RELATED_ARTICLES_MAX_RECEIVE_COUNT } from "./max-receive-count";
 import type { FindPlanAccess } from "./find-plan-access.types";
@@ -119,10 +119,10 @@ export function initComputeRelatedArticlesHandler(
 				return;
 			}
 			if (lookup.state === "absent") {
-				if (receiveCount < COMPUTE_RELATED_ARTICLES_MAX_RECEIVE_COUNT) {
+				if (receiveCount < COMPUTE_RELATED_ARTICLES_MAX_RECEIVE_COUNT || !isPrivateItemUrl(entry.url)) {
 					throw new MetadataNotReadyError({ url: entry.url, crawlStatus: undefined });
 				}
-				await skipNextRead({ save, reason: "article row gone after the wait" });
+				await skipNextRead({ save, reason: "private upload row gone after the wait" });
 				return;
 			}
 			const target = lookup.article;

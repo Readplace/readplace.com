@@ -53,6 +53,11 @@ function createSqsEvent(body: string, receiveCount = 1): SQSEvent {
 const queueEntryBody = JSON.stringify({ detail: { url: TARGET_URL, userId: USER_ID } });
 const queueEntryEvent = createSqsEvent(queueEntryBody);
 const finalReceiveEvent = createSqsEvent(queueEntryBody, COMPUTE_RELATED_ARTICLES_MAX_RECEIVE_COUNT);
+const PRIVATE_UPLOAD_URL = "https://uploads.readplace.invalid/0123456789abcdef0123456789abcdef";
+const privateUploadFinalReceiveEvent = createSqsEvent(
+	JSON.stringify({ detail: { url: PRIVATE_UPLOAD_URL, userId: USER_ID } }),
+	COMPUTE_RELATED_ARTICLES_MAX_RECEIVE_COUNT,
+);
 
 function crawledTarget(overrides: Partial<RelatedTargetArticle> = {}): RelatedTargetArticle {
 	return {
@@ -443,26 +448,35 @@ describe("initComputeRelatedArticlesHandler", () => {
 		]);
 	});
 
-	it("skips on the final receive when the article row is gone", async () => {
+	it("dead-letters on the final receive when the article row of a link that is not a private upload is gone", async () => {
+		const { handler, skipped, published } = createHandler({ targetLookup: { state: "absent" } });
+
+		const result = await handler(finalReceiveEvent, buildLambdaContext(), () => {});
+
+		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+		expect({ skipped, published }).toEqual({ skipped: [], published: [] });
+	});
+
+	it("skips on the final receive when a deleted private upload's article row is gone", async () => {
 		const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
 		const { handler, skipped, published } = createHandler({
 			targetLookup: { state: "absent" },
 			logger,
 		});
 
-		const result = await handler(finalReceiveEvent, buildLambdaContext(), () => {});
+		const result = await handler(privateUploadFinalReceiveEvent, buildLambdaContext(), () => {});
 
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedArticles] skipped", {
 			trigger: "reader-request",
-			url: TARGET_URL,
-			reason: "article row gone after the wait",
+			url: PRIVATE_UPLOAD_URL,
+			reason: "private upload row gone after the wait",
 			receiveCount: 3,
 		});
-		expect(skipped).toEqual([{ url: TARGET_URL, at: NOW }]);
+		expect(skipped).toEqual([{ url: PRIVATE_UPLOAD_URL, at: NOW }]);
 		expect(published).toEqual([
 			{
-				url: TARGET_URL,
+				url: PRIVATE_UPLOAD_URL,
 				userId: USER_ID,
 				outcome: "skipped",
 				relatedCount: 0,
