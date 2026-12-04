@@ -83,6 +83,9 @@ import type {
 	DeleteArticle,
 	DeleteReadlistArticle,
 	FileIntoLiveReadlist,
+	FileIntoSmartReadlist,
+	CompleteSmartFiling,
+	SmartFilingIntent,
 	FindReadlistFiling,
 	FindReadlistRemoval,
 	PurgeReadlistArticle,
@@ -336,6 +339,8 @@ export function initInMemoryArticleStore(): {
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	fileIntoSmartReadlist: FileIntoSmartReadlist;
+	completeSmartFiling: CompleteSmartFiling;
 	markReadlistArticleViewed: MarkReadlistArticleViewed;
 	listUserSavesForUrl: ListUserSavesForUrl;
 	findQueueRowKeys: FindQueueRowKeys;
@@ -448,7 +453,13 @@ export function initInMemoryArticleStore(): {
 		readlistRemovals.set(readlistRemovalKey(removal), { userId: removal.userId, removedAt: toEventInstant(new Date()) });
 	};
 	const smartMatchRevisions = new Map<string, { userId: UserId; readlist: ReadlistSlug; revision: number }>();
+	const smartFilings = new Map<string, SmartFilingIntent & { userId: UserId }>();
+	const smartFilingKey = (params: { allKey: string; readlist: ReadlistSlug; revision: number }) =>
+		`${params.allKey}|${params.readlist}#${params.revision}`;
 	const forgetAllRowMarkers = (allKey: string) => {
+		for (const key of smartFilings.keys()) {
+			if (key.startsWith(`${allKey}|`)) smartFilings.delete(key);
+		}
 		for (const key of readlistRemovals.keys()) {
 			if (key.startsWith(`${allKey}|`)) readlistRemovals.delete(key);
 		}
@@ -1063,26 +1074,103 @@ export function initInMemoryArticleStore(): {
 		for (const [key, marker] of smartMatchRevisions) {
 			if (key.startsWith(`${allKey}|`)) revisions.set(marker.readlist, marker.revision);
 		}
-		return { kind: "in-all", savedAt: row.savedAt, revisions };
+		const filings = [...smartFilings]
+			.filter(([key]) => key.startsWith(`${allKey}|`))
+			.map(([, { userId: _userId, ...intent }]) => intent);
+		return { kind: "in-all", savedAt: row.savedAt, revisions, filings };
 	};
 
-	const recordSmartMatchRevision: RecordSmartMatchRevision = async ({ userId, storedKey, readlist, revision }) => {
+	const recordSmartMatchRevision: RecordSmartMatchRevision = async ({ userId, storedKey, readlist, revision, resolvedFiling }) => {
 		const allKey = userArticleKey(userId, storedKey);
 		if (!userArticles.has(allKey)) return { recorded: false };
 		const key = `${allKey}|${readlist}`;
 		const existing = smartMatchRevisions.get(key);
 		if (existing !== undefined && existing.revision >= revision) return { recorded: false };
+		const filingKey = smartFilingKey({ allKey, readlist, revision });
+		const pending = smartFilings.get(filingKey);
+		const resolvesPending =
+			pending === undefined || pending.requestedAt.getTime() === resolvedFiling?.requestedAt.getTime();
+		if (!resolvesPending) return { recorded: false };
 		smartMatchRevisions.set(key, { userId, readlist, revision });
+		smartFilings.delete(filingKey);
 		return { recorded: true };
+	};
+
+	const smartRuleHolds = (params: { userId: UserId; intent: SmartFilingIntent }) => {
+		const definition = readlistDefinitions.get(readlistDefinitionKey(params.userId, params.intent.readlist));
+		return definition?.filingMode === "smart" && definition.filingRuleRevision === params.intent.revision;
+	};
+
+	const removedAfter = (params: { userId: UserId; url: string; intent: SmartFilingIntent }) => {
+		const removal = readlistRemovals.get(
+			readlistRemovalKey({ userId: params.userId, readlist: params.intent.readlist, url: params.url }),
+		);
+		return removal !== undefined && removal.removedAt > toEventInstant(params.intent.requestedAt);
+	};
+
+	const fileIntoSmartReadlist: FileIntoSmartReadlist = async ({ userId, url, provenance, landsAs, intent }) => {
+		if (!smartRuleHolds({ userId, intent })) return { outcome: "smart-rule-changed" };
+		const allKey = userArticleKey(userId, ArticleResourceUniqueId.parse(url).value);
+		if (!userArticles.has(allKey)) return { outcome: "not-in-all" };
+		if (removedAfter({ userId, url, intent })) return { outcome: "removed-after-request" };
+		const filingKey = smartFilingKey({ allKey, readlist: intent.readlist, revision: intent.revision });
+		const stored = smartFilings.get(filingKey);
+		if (stored !== undefined && stored.requestedAt.getTime() === intent.requestedAt.getTime()) {
+			const { userId: _userId, ...storedIntent } = stored;
+			return { outcome: "filed", intent: storedIntent };
+		}
+		const readlistKey = userArticleKey(userId, ArticleResourceUniqueId.parse(url).value, intent.readlist);
+		if (landsAs.status === "read") {
+			if (userArticles.has(readlistKey)) return { outcome: "newer-row-won" };
+			smartFilings.set(filingKey, { ...intent, userId });
+			userArticles.set(readlistKey, {
+				userId,
+				readlist: intent.readlist,
+				url: ArticleResourceUniqueId.parse(url).value,
+				status: "read",
+				readAt: landsAs.readAt,
+				savedAt: intent.membershipSavedAt,
+				provenance,
+			});
+		} else {
+			const existing = userArticles.get(readlistKey);
+			if (existing !== undefined && existing.savedAt.getTime() >= intent.membershipSavedAt.getTime()) {
+				return { outcome: "newer-row-won" };
+			}
+			smartFilings.set(filingKey, { ...intent, userId });
+			await writeUserRowUnless({
+				readlist: intent.readlist,
+				params: { userId, url, savedAt: intent.membershipSavedAt, provenance },
+				saveTrigger: undefined,
+				overtakes: () => false,
+			});
+		}
+		return { outcome: "filed", intent };
+	};
+
+	const completeSmartFiling: CompleteSmartFiling = async ({ userId, url, intent }) => {
+		if (!smartRuleHolds({ userId, intent })) return { outcome: "smart-rule-changed" };
+		const key = ArticleResourceUniqueId.parse(url).value;
+		const allKey = userArticleKey(userId, key);
+		if (!userArticles.has(allKey)) return { outcome: "not-in-all" };
+		if (removedAfter({ userId, url, intent })) return { outcome: "removed-after-request" };
+		const stored = smartFilings.get(smartFilingKey({ allKey, readlist: intent.readlist, revision: intent.revision }));
+		if (stored === undefined) return { outcome: "filed" };
+		const sameFiling =
+			stored.requestedAt.getTime() === intent.requestedAt.getTime() &&
+			stored.sharedSavedAt.getTime() === intent.sharedSavedAt.getTime();
+		const membership = userArticles.get(userArticleKey(userId, key, intent.readlist));
+		if (!sameFiling || membership?.savedAt.getTime() !== intent.membershipSavedAt.getTime()) {
+			return { outcome: "newer-row-won" };
+		}
+		const article = articles.get(key);
+		assert(article, "an article saved to All keeps its shared row in this store");
+		if (article.savedAt.getTime() < intent.sharedSavedAt.getTime()) article.savedAt = intent.sharedSavedAt;
+		return { outcome: "filed" };
 	};
 
 	const fileIntoLiveReadlist: FileIntoLiveReadlist = async (params) => {
 		const definition = readlistDefinitions.get(readlistDefinitionKey(params.userId, params.readlist));
-		if (params.smartRule !== undefined) {
-			const ruleHolds =
-				definition?.filingMode === "smart" && definition.filingRuleRevision === params.smartRule.revision;
-			if (!ruleHolds) return { outcome: "smart-rule-changed" };
-		}
 		if (definition === undefined) {
 			return { outcome: "readlist-gone" };
 		}
@@ -1138,6 +1226,9 @@ export function initInMemoryArticleStore(): {
 		}
 		for (const [key, marker] of smartMatchRevisions) {
 			if (marker.userId === userId) smartMatchRevisions.delete(key);
+		}
+		for (const [key, filing] of smartFilings) {
+			if (filing.userId === userId) smartFilings.delete(key);
 		}
 		saveCursors.delete(userId);
 		for (const [key, held] of heldLinks) {
@@ -2009,6 +2100,8 @@ export function initInMemoryArticleStore(): {
 		findSmartMatchRevisions,
 		recordSmartMatchRevision,
 		fileIntoLiveReadlist,
+		fileIntoSmartReadlist,
+		completeSmartFiling,
 		markReadlistArticleViewed,
 		listUserSavesForUrl,
 		findQueueRowKeys,

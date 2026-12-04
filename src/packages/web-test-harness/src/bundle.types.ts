@@ -192,6 +192,8 @@ import type {
 	DeleteReadlistArticle,
 	PurgeReadlistArticle,
 	FileIntoLiveReadlist,
+	FileIntoSmartReadlist,
+	CompleteSmartFiling,
 	FindReadlistFiling,
 	FindReadlistRemoval,
 	MarkReadlistArticleViewed,
@@ -574,6 +576,8 @@ export interface ArticleStoreBundle {
 	deleteReadlistArticle: DeleteReadlistArticle;
 	purgeReadlistArticle: PurgeReadlistArticle;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	fileIntoSmartReadlist: FileIntoSmartReadlist;
+	completeSmartFiling: CompleteSmartFiling;
 	findReadlistFiling: FindReadlistFiling;
 	findReadlistRemoval: FindReadlistRemoval;
 	markReadlistArticleViewed: MarkReadlistArticleViewed;

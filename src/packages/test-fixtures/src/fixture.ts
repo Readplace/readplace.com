@@ -498,6 +498,8 @@ export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
 			deleteReadlistArticle: articleStoreMemory.deleteReadlistArticle,
 			purgeReadlistArticle: articleStoreMemory.purgeReadlistArticle,
 			fileIntoLiveReadlist: articleStoreMemory.fileIntoLiveReadlist,
+			fileIntoSmartReadlist: articleStoreMemory.fileIntoSmartReadlist,
+			completeSmartFiling: articleStoreMemory.completeSmartFiling,
 			findReadlistFiling: articleStoreMemory.findReadlistFiling,
 			findReadlistRemoval: articleStoreMemory.findReadlistRemoval,
 			markReadlistArticleViewed: articleStoreMemory.markReadlistArticleViewed,

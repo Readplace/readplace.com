@@ -17,6 +17,7 @@ import {
 import { toEventInstant } from "@packages/domain/event-envelope";
 import { initFindReadlistRemoval, initRecordReadlistRemoval, readlistRemovedAtAttribute } from "./readlist-removal-marker";
 import { initFindSmartMatchRevisions, initRecordSmartMatchRevision } from "./smart-match-revision-marker";
+import { initSmartReadlistFiling } from "./smart-readlist-filing";
 import { EnclosureSchema, PRIVATE_ITEM_HOST } from "@packages/media-contracts";
 import { z } from "zod";
 import { VerificationFields, isUnverifiedWrapperContent } from "./verified-content";
@@ -63,6 +64,8 @@ import type {
 	DeleteArticle,
 	DeleteReadlistArticle,
 	FileIntoLiveReadlist,
+	FileIntoSmartReadlist,
+	CompleteSmartFiling,
 	FindReadlistFiling,
 	FindReadlistRemoval,
 	FindSmartMatchRevisions,
@@ -335,6 +338,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	fileIntoSmartReadlist: FileIntoSmartReadlist;
+	completeSmartFiling: CompleteSmartFiling;
 	markReadlistArticleViewed: MarkReadlistArticleViewed;
 	listUserSavesForUrl: ListUserSavesForUrl;
 	countSmartReadlistArticles: CountSmartReadlistArticles;
@@ -1350,17 +1355,6 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const isNeitherPassedNorConditionFailed = (code: string | undefined) =>
 		code !== "None" && code !== "ConditionalCheckFailed";
 
-	const definitionCondition = (smartRule: Parameters<FileIntoLiveReadlist>[0]["smartRule"]) => {
-		if (smartRule === undefined) {
-			return { ConditionExpression: "attribute_exists(#url)", ExpressionAttributeNames: { "#url": "url" } };
-		}
-		return {
-			ConditionExpression: "attribute_exists(#url) AND filingMode = :smart AND filingRuleRevision = :revision",
-			ExpressionAttributeNames: { "#url": "url" },
-			ExpressionAttributeValues: { ":smart": "smart", ":revision": smartRule.revision },
-		};
-	};
-
 	const fileIntoLiveReadlist: FileIntoLiveReadlist = async (params) => {
 		const { userId, readlist } = params;
 		const key = ArticleResourceUniqueId.parse(params.url).value;
@@ -1372,7 +1366,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 							ConditionCheck: {
 								TableName: userArticlesTableName,
 								Key: { userId, url: readlistDefinitionKey(readlist) },
-								...definitionCondition(params.smartRule),
+								ConditionExpression: "attribute_exists(#url)",
+								ExpressionAttributeNames: { "#url": "url" },
 							},
 						},
 						{
@@ -1401,7 +1396,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			const codes = (error.CancellationReasons ?? []).map((reason) => reason.Code);
 			const decisive = codes.indexOf("ConditionalCheckFailed");
 			if (decisive === -1 || codes.some(isNeitherPassedNorConditionFailed)) throw error;
-			if (decisive === 0) return { outcome: params.smartRule === undefined ? "readlist-gone" : "smart-rule-changed" };
+			if (decisive === 0) return { outcome: "readlist-gone" };
 			if (decisive === 1) {
 				const allRow = await userArticles.get({ userId, url: key }, { consistentRead: true });
 				return { outcome: allRow === undefined ? "not-in-all" : "removed-after-request" };
@@ -2031,6 +2026,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		findSmartMatchRevisions: initFindSmartMatchRevisions({ client, userArticlesTableName }),
 		recordSmartMatchRevision: initRecordSmartMatchRevision({ client, userArticlesTableName }),
 		fileIntoLiveReadlist,
+		...initSmartReadlistFiling({ client, tableName, userArticlesTableName }),
 		markReadlistArticleViewed,
 		listUserSavesForUrl,
 		countSmartReadlistArticles,

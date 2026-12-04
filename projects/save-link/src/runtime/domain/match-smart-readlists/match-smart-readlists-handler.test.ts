@@ -79,6 +79,9 @@ function makeHarness(opts: {
 	extraDefinitions?: ReadlistDefinitionData[];
 	mapArticle?: (article: SavedArticle) => SavedArticle;
 	onDecide?: () => Promise<void>;
+	now?: () => Date;
+	sharedWriteDenials?: number;
+	revisionRecordFailures?: number;
 }) {
 	const store = initInMemoryArticleStore();
 	const logLines: unknown[][] = [];
@@ -89,12 +92,18 @@ function makeHarness(opts: {
 	const published: { detailType: string; detail: unknown }[] = [];
 	const decisions: Parameters<DecideReadlistFit>[0][] = [];
 	const recorded: { readlist: ReadlistSlug; revision: number }[] = [];
+	let sharedWriteDenials = opts.sharedWriteDenials ?? 0;
+	let revisionRecordFailures = opts.revisionRecordFailures ?? 0;
 	const decided = captureLines<SmartReadlistMatchDecidedLine>();
 	const callFailed = captureLines<DeepseekCallFailedLogLine>();
 	const handler = initMatchSmartReadlistsHandler({
 		findSubscriptionByUserId: async () => opts.subscription,
 		findSmartMatchRevisions: store.findSmartMatchRevisions,
 		recordSmartMatchRevision: async (params) => {
+			if (revisionRecordFailures > 0) {
+				revisionRecordFailures -= 1;
+				throw new Error("the Lambda timed out before the revision was recorded");
+			}
 			recorded.push({ readlist: params.readlist, revision: params.revision });
 			return store.recordSmartMatchRevision(params);
 		},
@@ -109,7 +118,14 @@ function makeHarness(opts: {
 			return opts.mapArticle ? opts.mapArticle(article) : article;
 		},
 		findArticleCrawlStatus: async () => opts.crawl,
-		fileIntoLiveReadlist: store.fileIntoLiveReadlist,
+		fileIntoSmartReadlist: store.fileIntoSmartReadlist,
+		completeSmartFiling: async (params) => {
+			if (sharedWriteDenials > 0) {
+				sharedWriteDenials -= 1;
+				throw new Error("AccessDeniedException: not authorized to perform dynamodb:UpdateItem");
+			}
+			return store.completeSmartFiling(params);
+		},
 		decideReadlistFit: async (input) => {
 			decisions.push(input);
 			await opts.onDecide?.();
@@ -121,7 +137,7 @@ function makeHarness(opts: {
 		logger,
 		decisionLog: decided.log,
 		deepseekCallFailedLog: callFailed.log,
-		now: () => SAVED_AT,
+		now: opts.now ?? (() => SAVED_AT),
 	});
 	const save = (params: { url?: string; provenance?: SaveProvenance } = {}) =>
 		store.saveArticle({
@@ -157,6 +173,7 @@ function makeHarness(opts: {
 		return result.batchItemFailures;
 	};
 	const filed = (readlist: ReadlistSlug) => store.findReadlistFiling({ userId: USER, readlist, url: URL });
+	const sharedSavedAt = async () => (await store.findArticleByUrl(URL))?.savedAt;
 	const facts = () => published.map(({ detail }) => SmartReadlistsMatchedEvent.detailSchema.parse(detail));
 	return {
 		store,
@@ -164,6 +181,7 @@ function makeHarness(opts: {
 		smartList,
 		run,
 		filed,
+		sharedSavedAt,
 		facts,
 		published,
 		decisions,
@@ -446,5 +464,166 @@ describe("initMatchSmartReadlistsHandler", () => {
 
 		assert.deepEqual(harness.callFailedLines, []);
 		assert.equal(harness.logLines.some(([message]) => message === "[match-smart-readlists] record failed"), true);
+	});
+});
+
+describe("initMatchSmartReadlistsHandler after an interrupted filing", () => {
+	const FILED_AT = new Date("2099-01-01T00:00:00.000Z");
+	const LATER_DELIVERY_AT = new Date("2099-01-02T00:00:00.000Z");
+	const drops: DecideReadlistFit = async () => fitResult([{ id: "0000", verdict: "drop", reason: "Off topic now." }]);
+	const clock = (start: Date) => {
+		let current = start;
+		return { now: () => current, set: (at: Date) => { current = at; } };
+	};
+	const failedRecords = (logLines: unknown[][]) =>
+		logLines.filter(([message]) => message === "[match-smart-readlists] record failed").length;
+
+	const interruptedKeep = async (opts: { sharedWriteDenials?: number; revisionRecordFailures?: number; now?: Date }) => {
+		const time = clock(opts.now ?? FILED_AT);
+		let calls = 0;
+		const harness = makeHarness({
+			now: time.now,
+			sharedWriteDenials: opts.sharedWriteDenials,
+			revisionRecordFailures: opts.revisionRecordFailures,
+			decide: async (input) => (calls++ === 0 ? keeps(input) : drops(input)),
+		});
+		await harness.save();
+		const revision = await harness.smartList({ slug: WORK, purpose: WORK_PURPOSE });
+		const savedBefore = await harness.sharedSavedAt();
+		assert.deepEqual(await harness.run(), [{ itemIdentifier: "rec-1" }]);
+		time.set(LATER_DELIVERY_AT);
+		return { harness, revision, savedBefore };
+	};
+
+	it("resumes a keep whose shared write was denied without calling the model again, writing the instant chosen at filing", async () => {
+		const { harness, revision, savedBefore } = await interruptedKeep({ sharedWriteDenials: 1 });
+		assert.deepEqual(await harness.sharedSavedAt(), savedBefore);
+		assert.deepEqual(harness.recorded, []);
+		assert.equal(failedRecords(harness.logLines), 1);
+
+		assert.deepEqual(await harness.run(), []);
+
+		assert.equal(harness.decisions.length, 1);
+		assert.deepEqual(await harness.filed(WORK), { savedAt: SAVED_AT, status: "unread", readAt: undefined });
+		assert.deepEqual(await harness.sharedSavedAt(), FILED_AT);
+		assert.deepEqual(harness.recorded, [{ readlist: WORK, revision }]);
+		assert.deepEqual(harness.facts(), [
+			{ userId: USER, storedKey: STORED_KEY, outcome: "matched", readlists: [{ readlist: WORK, revision, verdict: "keep", filing: "filed" }] },
+		]);
+		assert.equal(harness.logLines.some(([message]) => message === "[match-smart-readlists] resumed an accepted filing"), true);
+
+		assert.deepEqual(await harness.run(), []);
+		assert.equal(harness.decisions.length, 1);
+		assert.deepEqual(await harness.sharedSavedAt(), FILED_AT);
+		assert.deepEqual(harness.recorded, [{ readlist: WORK, revision }]);
+		assert.equal(harness.facts()[1]?.outcome, "nothing-to-match");
+	});
+
+	it("keeps failing at ERROR while the shared write stays denied, and completes once it succeeds", async () => {
+		const { harness, revision } = await interruptedKeep({ sharedWriteDenials: 2 });
+
+		assert.deepEqual(await harness.run(), [{ itemIdentifier: "rec-1" }]);
+		assert.equal(failedRecords(harness.logLines), 2);
+		assert.deepEqual(harness.recorded, []);
+
+		assert.deepEqual(await harness.run(), []);
+		assert.equal(harness.decisions.length, 1);
+		assert.deepEqual(await harness.sharedSavedAt(), FILED_AT);
+		assert.deepEqual(harness.recorded, [{ readlist: WORK, revision }]);
+	});
+
+	it("resumes a filing interrupted after its shared write, leaving the timestamp as written and recording the revision once", async () => {
+		const { harness, revision } = await interruptedKeep({ revisionRecordFailures: 1 });
+		assert.deepEqual(await harness.sharedSavedAt(), FILED_AT);
+
+		assert.deepEqual(await harness.run(), []);
+
+		assert.equal(harness.decisions.length, 1);
+		assert.deepEqual(await harness.sharedSavedAt(), FILED_AT);
+		assert.deepEqual(harness.recorded, [{ readlist: WORK, revision }]);
+		assert.equal(harness.facts()[0]?.readlists[0]?.filing, "filed");
+	});
+
+	it("leaves a later shared timestamp in place", async () => {
+		const earlier = new Date(SAVED_AT.getTime() + 60_000);
+		const { harness, revision, savedBefore } = await interruptedKeep({ sharedWriteDenials: 1, now: earlier });
+
+		assert.deepEqual(await harness.run(), []);
+
+		assert.deepEqual(await harness.sharedSavedAt(), savedBefore);
+		assert.deepEqual(harness.recorded, [{ readlist: WORK, revision }]);
+		assert.equal(harness.facts()[0]?.readlists[0]?.filing, "filed");
+	});
+
+	it("does not complete a filing the reader removed from that readlist since, and records the revision", async () => {
+		const { harness, revision, savedBefore } = await interruptedKeep({ sharedWriteDenials: 1 });
+		await harness.store.deleteReadlistArticleByUrl({ userId: USER, readlist: WORK, url: URL });
+
+		assert.deepEqual(await harness.run(), []);
+
+		assert.equal(harness.decisions.length, 1);
+		assert.equal(await harness.filed(WORK), undefined);
+		assert.deepEqual(await harness.sharedSavedAt(), savedBefore);
+		assert.deepEqual(harness.recorded, [{ readlist: WORK, revision }]);
+		assert.equal(harness.facts()[0]?.readlists[0]?.filing, "removed-after-request");
+	});
+
+	it("does not complete a filing under a newer membership the reader made", async () => {
+		const { harness, revision } = await interruptedKeep({ sharedWriteDenials: 1 });
+		const newer = new Date(SAVED_AT.getTime() + 60_000);
+		await harness.store.saveReadlistArticle({
+			userId: USER,
+			readlist: WORK,
+			url: URL,
+			metadata: { title: "Ship small PRs", siteName: "Blog", excerpt: "Why small changes win.", wordCount: 900 },
+			estimatedReadTime: MinutesSchema.parse(4),
+			provenance: { kind: "web" },
+			savedAt: newer,
+		});
+		const afterReaderSave = await harness.sharedSavedAt();
+
+		assert.deepEqual(await harness.run(), []);
+
+		assert.equal(harness.decisions.length, 1);
+		assert.deepEqual((await harness.filed(WORK))?.savedAt, newer);
+		assert.deepEqual(await harness.sharedSavedAt(), afterReaderSave);
+		assert.deepEqual(harness.recorded, [{ readlist: WORK, revision }]);
+		assert.equal(harness.facts()[0]?.readlists[0]?.filing, "newer-row-won");
+	});
+
+	it("decides afresh under a rule edited since the filing, without completing the old one", async () => {
+		const { harness, savedBefore } = await interruptedKeep({ sharedWriteDenials: 1 });
+		const edited = await harness.store.setSmartReadlistRule({ userId: USER, slug: WORK, purpose: "Edited.", effectiveAt: SAVED_AT });
+		assert(edited.kind === "set");
+
+		assert.deepEqual(await harness.run(), []);
+
+		assert.equal(harness.decisions.length, 2);
+		assert.deepEqual(await harness.sharedSavedAt(), savedBefore);
+		assert.deepEqual(harness.recorded, [{ readlist: WORK, revision: edited.revision }]);
+		assert.deepEqual(harness.facts()[0]?.readlists, [{ readlist: WORK, revision: edited.revision, verdict: "drop" }]);
+	});
+
+	it("two simultaneous deliveries file once, write one shared timestamp and record one revision", async () => {
+		let tick = 0;
+		const harness = makeHarness({ now: () => new Date(FILED_AT.getTime() + 1_000 * tick++) });
+		await harness.save();
+		const revision = await harness.smartList({ slug: WORK, purpose: WORK_PURPOSE });
+
+		assert.deepEqual(await Promise.all([harness.run(), harness.run()]), [[], []]);
+
+		assert.deepEqual(await harness.filed(WORK), { savedAt: SAVED_AT, status: "unread", readAt: undefined });
+		assert.deepEqual(
+			harness.facts().map(({ readlists }) => readlists[0]?.filing),
+			["filed", "filed"],
+		);
+		const matched = await harness.store.findSmartMatchRevisions({ userId: USER, storedKey: STORED_KEY });
+		assert(matched.kind === "in-all");
+		assert.deepEqual(matched.revisions, new Map([[WORK, revision]]));
+		assert.deepEqual(matched.filings, []);
+		const firstFilingChose = new Date(FILED_AT.getTime() + 2_000);
+		assert.deepEqual(await harness.sharedSavedAt(), firstFilingChose);
+		assert.deepEqual(await harness.run(), []);
+		assert.deepEqual(await harness.sharedSavedAt(), firstFilingChose);
 	});
 });

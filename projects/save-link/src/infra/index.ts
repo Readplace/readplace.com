@@ -100,7 +100,7 @@ import { ANONYMOUS_LINK_SAVED_ENV } from "../runtime/anonymous-link-saved.env";
 import { CANONICAL_CONTENT_CHANGED_ENV } from "../runtime/canonical-content-changed.env";
 import { COMPUTE_RELATED_ARTICLES_ENV } from "../runtime/compute-related-articles.env";
 import { FILTER_EMAIL_LINKS_ENV } from "../runtime/filter-email-links.env";
-import { MATCH_SMART_READLISTS_ENV } from "../runtime/match-smart-readlists.env";
+import { createMatchSmartReadlistsLambda } from "./match-smart-readlists-lambda";
 import { FILE_ARTICLE_INTO_READLIST_ENV } from "../runtime/file-article-into-readlist.env";
 import { RECRAWL_LINK_INITIATED_ENV } from "../runtime/recrawl-link-initiated.env";
 import { RECRAWL_CONTENT_EXTRACTED_ENV } from "../runtime/recrawl-content-extracted.env";
@@ -1940,31 +1940,10 @@ const matchSmartReadlistsQueue = new Sqs(SAVE_LINK_DLQ_SOURCES.matchSmartReadlis
 	dlqMaxReceiveCount: MATCH_SMART_READLISTS_MAX_RECEIVE_COUNT,
 });
 
-const matchSmartReadlistsUserArticlesDynamodb = new DynamoDBAccess("match-smart-readlists-user-articles-dynamodb", {
-	tables: [{ arn: userArticlesTableArn, includeIndexes: false }],
-	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:ConditionCheckItem"],
-});
-
-const matchSmartReadlistsSubscriptionProvidersDynamodb = new DynamoDBAccess(
-	"match-smart-readlists-subscription-providers-dynamodb",
-	{
-		tables: [{ arn: subscriptionProvidersTableArn, includeIndexes: false }],
-		actions: ["dynamodb:GetItem"],
-	},
-);
-
-const matchSmartReadlistsArticlesDynamodb = new DynamoDBAccess("match-smart-readlists-articles-dynamodb", {
-	tables: [{ arn: articlesTableArn, includeIndexes: true }],
-	actions: ["dynamodb:GetItem", "dynamodb:Query"],
-});
-
-const matchSmartReadlistsLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.matchSmartReadlists, {
-	entryPoint: "./src/runtime/match-smart-readlists.main.ts",
-	outputDir: ".lib/match-smart-readlists",
-	assetDir: "./src",
-	memorySize: 256,
-	timeout: MATCH_SMART_READLISTS_TIMEOUTS.lambdaSeconds,
-	environmentNames: MATCH_SMART_READLISTS_ENV,
+const matchSmartReadlistsLambda = createMatchSmartReadlistsLambda({
+	articlesTableArn,
+	userArticlesTableArn,
+	subscriptionProvidersTableArn,
 	environment: {
 		DYNAMODB_USER_ARTICLES_TABLE: userArticlesTableName,
 		DYNAMODB_ARTICLES_TABLE: articlesTableName,
@@ -1973,11 +1952,6 @@ const matchSmartReadlistsLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.matchSmartRe
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		READLIST_FIT_ENGINE: readlistFitEngine,
 	},
-	policies: [
-		...matchSmartReadlistsUserArticlesDynamodb.policies,
-		...matchSmartReadlistsSubscriptionProvidersDynamodb.policies,
-		...matchSmartReadlistsArticlesDynamodb.policies,
-	],
 });
 
 eventBus.grantPublish(matchSmartReadlistsLambda);

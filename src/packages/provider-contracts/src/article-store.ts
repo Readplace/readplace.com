@@ -415,13 +415,30 @@ export type TurnOffSmartReadlistMatching = (params: {
 export type FindSmartMatchRevisions = (params: {
 	userId: UserId;
 	storedKey: string;
-}) => Promise<{ kind: "not-in-all" } | { kind: "in-all"; savedAt: Date; revisions: ReadonlyMap<ReadlistSlug, number> }>;
+}) => Promise<
+	| { kind: "not-in-all" }
+	| {
+			kind: "in-all";
+			savedAt: Date;
+			revisions: ReadonlyMap<ReadlistSlug, number>;
+			filings: readonly SmartFilingIntent[];
+		}
+>;
+
+export interface SmartFilingIntent {
+	readlist: ReadlistSlug;
+	revision: number;
+	requestedAt: Date;
+	membershipSavedAt: Date;
+	sharedSavedAt: Date;
+}
 
 export type RecordSmartMatchRevision = (params: {
 	userId: UserId;
 	storedKey: string;
 	readlist: ReadlistSlug;
 	revision: number;
+	resolvedFiling?: SmartFilingIntent;
 }) => Promise<{ recorded: boolean }>;
 
 export type CreateReadlistDefinition = (params: {
@@ -531,8 +548,23 @@ export type FileIntoLiveReadlist = (params: {
 	suggestionAttribution?: SuggestionAttribution;
 	requestedAt: Date;
 	landsAs: ReadlistFilingLandsAs;
-	smartRule?: { revision: number };
 }) => Promise<{ outcome: FileIntoLiveReadlistOutcome }>;
+
+export type SmartFilingRefusal = "newer-row-won" | "removed-after-request" | "not-in-all" | "smart-rule-changed";
+
+export type FileIntoSmartReadlist = (params: {
+	userId: UserId;
+	url: string;
+	provenance: SaveProvenance;
+	landsAs: ReadlistFilingLandsAs;
+	intent: SmartFilingIntent;
+}) => Promise<{ outcome: "filed"; intent: SmartFilingIntent } | { outcome: SmartFilingRefusal }>;
+
+export type CompleteSmartFiling = (params: {
+	userId: UserId;
+	url: string;
+	intent: SmartFilingIntent;
+}) => Promise<{ outcome: "filed" | SmartFilingRefusal }>;
 
 export type MarkReadlistArticleViewed = (params: {
 	userId: UserId;
