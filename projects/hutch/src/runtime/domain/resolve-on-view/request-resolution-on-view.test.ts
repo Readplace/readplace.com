@@ -339,6 +339,117 @@ describe("initRequestResolutionOnView", () => {
 	});
 });
 
+const PRIVATE_URLS = ["http://localhost:3000/queue", "http://localhost:3500/", "https://cd.home.arpa/"];
+
+function privateCrawlIgnoredWarnings(logger: Logger): unknown[] {
+	return jest.mocked(logger.warn).mock.calls
+		.map(([line]) => JSON.parse(String(line)))
+		.filter((fields) => fields.event === "private-crawl-ignored");
+}
+
+describe("initRequestResolutionOnView for a private destination", () => {
+	it("claims and publishes nothing for private rows in a mixed readlist, warns once with their distinct count, and still dispatches the public row", async () => {
+		const t = setup();
+		const publicUrl = "https://example.com/public-failed";
+		for (const url of [...PRIVATE_URLS, publicUrl]) {
+			await t.crawl.markCrawlFailed({ url, reason: PARSE_ERROR });
+		}
+		const forceMarkCrawlPending = jest.spyOn(t.crawl, "forceMarkCrawlPending");
+		const privateRows = await Promise.all(PRIVATE_URLS.map((url) => t.rowOf(url)));
+		const storedBefore = await Promise.all(PRIVATE_URLS.map((url) => t.crawl.findArticleCrawlStatus(url)));
+
+		const resolved = await t.requestResolutionOnView({
+			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+			surface: "readlist-html",
+			viewer: ANONYMOUS_VIEWER,
+			viewerCanCapture: false,
+			articles: [...privateRows, privateRows[0], await t.rowOf(publicUrl)],
+		});
+
+		expect([...resolved.keys()]).toEqual([publicUrl]);
+		expect(t.publisher.publishedResolveArticleOnView).toEqual([
+			{ url: publicUrl, axes: "crawl-and-summary", surface: "readlist-html", saveAttemptId: expect.any(String), userId: undefined },
+		]);
+		expect(forceMarkCrawlPending.mock.calls.map(([params]) => params.url)).toEqual([publicUrl]);
+		expect(await Promise.all(PRIVATE_URLS.map((url) => t.crawl.findArticleCrawlStatus(url)))).toEqual(storedBefore);
+		expect(storedBefore.map((crawl) => crawl?.status)).toEqual(["failed", "failed", "failed"]);
+		expect(privateCrawlIgnoredWarnings(t.logger)).toEqual([
+			{ level: "WARN", event: "private-crawl-ignored", reason: "private_network", stage: "before-claim", surface: "readlist-html", count: 3 },
+		]);
+	});
+
+	it("warns once for a reader open of a private row and leaves its state as loaded", async () => {
+		const t = setup();
+		const url = "http://localhost:3500/";
+		await t.crawl.markCrawlUnsupported({ url, reason: AWAITING });
+		await t.summary.markSummarySkipped({ url, reason: "awaiting-reader" });
+
+		const resolved = await t.requestResolutionOnView({
+			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+			surface: "reader",
+			viewer: ANONYMOUS_VIEWER,
+			viewerCanCapture: false,
+			articles: [await t.rowOf(url)],
+		});
+
+		expect(resolved.size).toBe(0);
+		expect(t.publisher.publishedResolveArticleOnView).toEqual([]);
+		expect(privateCrawlIgnoredWarnings(t.logger)).toEqual([
+			{ level: "WARN", event: "private-crawl-ignored", reason: "private_network", stage: "before-claim", surface: "reader", count: 1 },
+		]);
+	});
+
+	it.each([
+		["a display with nothing to schedule", async (t: ReturnType<typeof setup>, url: string) => {
+			await t.crawl.markCrawlReady({ url });
+			await t.summary.markSummaryReady({ url, summary: "s" });
+		}],
+		["a row within the cool-down", async (t: ReturnType<typeof setup>, url: string) => {
+			await t.crawl.markCrawlFailed({ url, reason: PARSE_ERROR });
+			t.crawl.stampResolutionOnViewClaim({ url, claimedAt: ONE_HOUR_AGO });
+		}],
+		["a device-first row", async (t: ReturnType<typeof setup>, url: string) => {
+			await t.crawl.markCrawlFailed({ url, reason: EDGE_BLOCK });
+		}],
+	])("does not warn for %s, which would have scheduled no crawl", async (_label, seed) => {
+		const t = setup();
+		const url = "https://cd.home.arpa/";
+		await seed(t, url);
+
+		await t.requestResolutionOnView({
+			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+			surface: "readlist-siren",
+			viewer: ANONYMOUS_VIEWER,
+			viewerCanCapture: true,
+			articles: [await t.rowOf(url)],
+		});
+
+		expect(t.publisher.publishedResolveArticleOnView).toEqual([]);
+		expect(privateCrawlIgnoredWarnings(t.logger)).toEqual([]);
+	});
+
+	it("still claims only the summary of a captured private article", async () => {
+		const t = setup();
+		const url = "http://localhost:3000/queue";
+		await t.crawl.markCrawlReady({ url });
+		await t.summary.markSummaryFailed({ url, reason: "boom" });
+
+		const resolved = await t.requestResolutionOnView({
+			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+			surface: "reader",
+			viewer: ANONYMOUS_VIEWER,
+			viewerCanCapture: true,
+			articles: [await t.rowOf(url)],
+		});
+
+		expect(resolved.get(url)).toEqual({ crawl: { status: "ready", resolutionOnViewClaimedAt: NOW_ISO }, summary: { status: "pending" } });
+		expect(t.publisher.publishedResolveArticleOnView).toEqual([
+			{ url, axes: "summary", surface: "reader", saveAttemptId: expect.any(String), userId: undefined },
+		]);
+		expect(privateCrawlIgnoredWarnings(t.logger)).toEqual([]);
+	});
+});
+
 describe("overlayResolution", () => {
 	it("replaces the resolved urls' crawl and summary and keeps every other url as loaded", () => {
 		const pending: ArticleCrawl = { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" };

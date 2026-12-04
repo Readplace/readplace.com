@@ -44,6 +44,7 @@ export {
 	type SaveTrigger,
 } from "./article.schema";
 export {
+	isPrivateNetworkDestination,
 	MAX_SAVEABLE_URL_LENGTH,
 	prepareNewSaveUrl,
 	SaveableUrlErrorCodeSchema,
