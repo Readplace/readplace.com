@@ -41,20 +41,22 @@ export function toExportArticle(article: SavedArticle): ExportArticle {
 	};
 }
 
-export interface ExportRemovedArticle {
-	url: string;
-	senderEmail: string;
-	removedAt: string;
-	expiresAt: string;
-}
+export type ExportRemovedArticle =
+	| { url: string; senderEmail: string; removedAt: string; expiresAt: string }
+	| { url: string; storedKey: string; urlSource: "canonical-alias"; senderEmail: string; removedAt: string; expiresAt: string };
 
-export function toExportRemovedArticle(params: { link: HeldLink; originalUrl: string }): ExportRemovedArticle {
-	return {
-		url: params.originalUrl,
-		senderEmail: params.link.senderEmail,
-		removedAt: params.link.removedAt.toISOString(),
-		expiresAt: params.link.expiresAt.toISOString(),
+export function toExportRemovedArticle(params: {
+	link: HeldLink;
+	identity: { kind: "recorded" | "canonical-alias"; originalUrl: string };
+}): ExportRemovedArticle {
+	const { link, identity } = params;
+	const held = {
+		senderEmail: link.senderEmail,
+		removedAt: link.removedAt.toISOString(),
+		expiresAt: link.expiresAt.toISOString(),
 	};
+	if (identity.kind === "recorded") return { url: identity.originalUrl, ...held };
+	return { url: identity.originalUrl, storedKey: link.storedKey, urlSource: "canonical-alias", ...held };
 }
 
 export interface ExportEnvelope {

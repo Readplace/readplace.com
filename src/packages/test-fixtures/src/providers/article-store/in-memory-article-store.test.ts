@@ -3427,6 +3427,26 @@ describe("findOriginalUrls", () => {
 	});
 });
 
+describe("findHeldLinkIdentities", () => {
+	it("records each stored key's original URL and reports a key with no article as unresolved", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticleGlobally({
+			url: "https://Example.com/Post?ref=1",
+			metadata: makeArticleParams().metadata,
+			estimatedReadTime: makeArticleParams().estimatedReadTime,
+			savedAt: new Date("2026-07-17T10:00:00.000Z"),
+		});
+		const storedKey = ArticleResourceUniqueId.parse("https://Example.com/Post?ref=1").value;
+
+		const found = await store.findHeldLinkIdentities({ storedKeys: [storedKey, "missing.com/x"] });
+
+		expect([...found.entries()]).toEqual([
+			[storedKey, { kind: "recorded", originalUrl: "https://Example.com/Post?ref=1" }],
+			["missing.com/x", { kind: "unresolved", reason: "missing-row" }],
+		]);
+	});
+});
+
 describe("initInMemoryArticleStore smart readlists", () => {
 	const KEY = ArticleResourceUniqueId.parse(URL).value;
 	const HOME = ReadlistSlugSchema.parse("home");

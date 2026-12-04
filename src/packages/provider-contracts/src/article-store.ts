@@ -653,6 +653,13 @@ export type ForEachRemovalCandidatePage = (params: {
 
 export type FindOriginalUrls = (params: { storedKeys: readonly string[] }) => Promise<Map<string, string>>;
 
+export type HeldLinkIdentity =
+	| { kind: "recorded"; originalUrl: string }
+	| { kind: "canonical-alias"; originalUrl: string }
+	| { kind: "unresolved"; reason: "missing-row" | "missing-original" | "missing-target" | "unverified-target" | "alias-cycle" | "alias-chain-too-long" };
+
+export type FindHeldLinkIdentities = (params: { storedKeys: readonly string[] }) => Promise<ReadonlyMap<string, HeldLinkIdentity>>;
+
 export type FindUnrestorableArticles = (params: { storedKeys: readonly string[] }) => Promise<ReadonlySet<string>>;
 
 export type FindKeysInAll = (params: { userId: UserId; storedKeys: readonly string[] }) => Promise<ReadonlySet<string>>;

@@ -17,6 +17,7 @@ import type {
 	SetArticleEnclosure,
 	SavePrivateItem,
 	MoveNewsletterLinkToHold,
+	FindHeldLinkIdentities,
 	FindOriginalUrls,
 	FindKeysInAll,
 	FindUnrestorableArticles,
@@ -529,6 +530,7 @@ export interface ArticleStoreBundle {
 	readNewsletterLinkRows: (userId: UserId) => NewsletterLinkRow[];
 	moveNewsletterLinkToHold: MoveNewsletterLinkToHold;
 	findOriginalUrls: FindOriginalUrls;
+	findHeldLinkIdentities: FindHeldLinkIdentities;
 	findUnrestorableArticles: FindUnrestorableArticles;
 	findKeysInAll: FindKeysInAll;
 	restoreHeldLink: RestoreHeldLink;

@@ -1,5 +1,4 @@
 import assert from "node:assert";
-import { createHash } from "node:crypto";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { stubMetadataFor } from "@packages/domain/article";
 import {
@@ -17,6 +16,7 @@ import type {
 	RepairWrapperIdentity,
 } from "@packages/provider-contracts/article-store";
 import { z } from "zod";
+import { identityRowKey } from "./identity-row-key";
 
 /**
  * The columns are namespaced (`rowKind`/`aliasTargetUrl`/`aliasCreatedAt`) so
@@ -61,10 +61,8 @@ export type FindContentSourceUrl = (url: string) => Promise<string | undefined>;
 export type AdoptArticleDestination = (params: { articleUrl: string; destinationUrl: string; now: Date }) => Promise<"adopted" | "declined">;
 
 function aliasIdentity(url: string) {
-	const normalized = ArticleResourceUniqueId.parse(url).value;
-	return Buffer.byteLength(normalized, "utf8") <= 2048
-		? { key: normalized, originalUrl: undefined }
-		: { key: `#alias-sha256-v1:${createHash("sha256").update(normalized).digest("hex")}`, originalUrl: url };
+	const { key, hashed } = identityRowKey(url);
+	return { key, originalUrl: hashed ? url : undefined };
 }
 
 export function initCanonicalAliasStore(deps: {

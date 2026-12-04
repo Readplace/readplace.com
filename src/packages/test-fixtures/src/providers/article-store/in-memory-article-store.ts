@@ -28,6 +28,8 @@ import type {
 	CountArticlesQuery,
 	FindHeldLink,
 	FindSavedLinksJob,
+	FindHeldLinkIdentities,
+	HeldLinkIdentity,
 	FindOriginalUrls,
 	FindKeysInAll,
 	FindUnrestorableArticles,
@@ -270,6 +272,7 @@ export function initInMemoryArticleStore(): {
 	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
 	moveNewsletterLinkToHold: MoveNewsletterLinkToHold;
 	findOriginalUrls: FindOriginalUrls;
+	findHeldLinkIdentities: FindHeldLinkIdentities;
 	findUnrestorableArticles: FindUnrestorableArticles;
 	findKeysInAll: FindKeysInAll;
 	restoreHeldLink: RestoreHeldLink;
@@ -1176,6 +1179,20 @@ export function initInMemoryArticleStore(): {
 		return found;
 	};
 
+	const findHeldLinkIdentities: FindHeldLinkIdentities = async ({ storedKeys }) => {
+		const found = new Map<string, HeldLinkIdentity>();
+		for (const storedKey of storedKeys) {
+			const article = articles.get(storedKey);
+			found.set(
+				storedKey,
+				article === undefined
+					? { kind: "unresolved", reason: "missing-row" }
+					: { kind: "recorded", originalUrl: article.originalUrl },
+			);
+		}
+		return found;
+	};
+
 	const moveNewsletterLinkToHold: MoveNewsletterLinkToHold = async ({ userId, jobId, storedKey, cutoff, senders, readlists, kind, now }) => {
 		const allKey = userArticleKey(userId, storedKey);
 		const row = userArticles.get(allKey);
@@ -1975,6 +1992,7 @@ export function initInMemoryArticleStore(): {
 		deleteAllUserArticles,
 		listUserArticleUrls,
 		findOriginalUrls,
+		findHeldLinkIdentities,
 		findUnrestorableArticles,
 		findKeysInAll,
 		moveNewsletterLinkToHold,

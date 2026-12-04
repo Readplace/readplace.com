@@ -122,7 +122,7 @@ async function createHarness(hooks: HarnessHooks = {}): Promise<HandlerHarness> 
 		listAllUserHighlights: highlights.listAllUserHighlights,
 		readCanonicalSnapshot: store.readCanonicalSnapshot,
 		forEachHeldLinkPage: store.forEachHeldLinkPage,
-		findOriginalUrls: store.findOriginalUrls,
+		findHeldLinkIdentities: store.findHeldLinkIdentities,
 		uploadUserDataExport,
 		deleteUserExports: async (deletedUserId) => {
 			objects.delete(deletedUserId);
@@ -646,7 +646,7 @@ describe("initExportUserDataHandler", () => {
 			listAllUserHighlights: async () => [],
 			readCanonicalSnapshot: async () => undefined,
 			forEachHeldLinkPage: async () => {},
-			findOriginalUrls: async () => new Map(),
+			findHeldLinkIdentities: async () => new Map(),
 			uploadUserDataExport: async ({ userId: uid, body }) => {
 				uploadCalls.push({ parsedBody: JSON.parse(body) });
 				return { s3Key: `exports/${uid}/x.json`, downloadUrl: "https://example.com/d" };

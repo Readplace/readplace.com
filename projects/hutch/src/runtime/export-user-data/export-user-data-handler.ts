@@ -16,7 +16,7 @@ import {
 } from "@packages/infra-components/runtime";
 import type {
 	FindArticlesAcrossReadlists,
-	FindOriginalUrls,
+	FindHeldLinkIdentities,
 	ForEachHeldLinkPage,
 } from "@packages/provider-contracts/article-store";
 import type { ListReadlistDefinitions } from "@packages/provider-contracts/article-store";
@@ -48,7 +48,7 @@ export interface ExportUserDataDependencies {
 	listAllUserHighlights: ListAllUserHighlights;
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	forEachHeldLinkPage: ForEachHeldLinkPage;
-	findOriginalUrls: FindOriginalUrls;
+	findHeldLinkIdentities: FindHeldLinkIdentities;
 	uploadUserDataExport: UploadUserDataExport;
 	deleteUserExports: DeleteUserExports;
 	findExportRecipient: FindExportRecipient;
@@ -124,12 +124,19 @@ async function processCommand(
 		userId,
 		now: deps.now(),
 		onPage: async (links) => {
-			const originals = await deps.findOriginalUrls({ storedKeys: links.map((link) => link.storedKey) });
+			const identities = await deps.findHeldLinkIdentities({ storedKeys: links.map((link) => link.storedKey) });
+			const unresolved = new Map<string, number>();
 			for (const link of links) {
-				const originalUrl = originals.get(link.storedKey);
-				assert(originalUrl, "a held link's article row carries its original URL");
-				removedArticles.push(toExportRemovedArticle({ link, originalUrl }));
+				const identity = identities.get(link.storedKey);
+				assert(identity, "every held key is answered by the identity lookup");
+				if (identity.kind === "unresolved") {
+					unresolved.set(identity.reason, (unresolved.get(identity.reason) ?? 0) + 1);
+					continue;
+				}
+				removedArticles.push(toExportRemovedArticle({ link, identity }));
 			}
+			if (unresolved.size === 0) return;
+			throw new Error(`held link identities unresolved: ${JSON.stringify(Object.fromEntries(unresolved))}`);
 		},
 	});
 
