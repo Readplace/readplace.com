@@ -1,7 +1,8 @@
 import { documentLandingPageFailure, rejectDocumentLandingPage } from "./document-landing-page";
 import { withResolvedUrl } from "./follow-redirects";
 import { createCrawlBudget } from "./crawl-budget";
-import { type Leg, type LegAttempt, type LegFetch, runTransportLadder } from "./transport-ladder";
+import { CurlFetchFailure } from "./curl-fetch";
+import { type LadderFailureDisposition, type Leg, type LegAttempt, type LegFetch, runTransportLadder } from "./transport-ladder";
 import { TransportLadderFailure } from "./transport-ladder-failure";
 
 function tarpit(): LegFetch {
@@ -20,7 +21,7 @@ function budgetOf(totalMs: number, now: () => number = () => Date.now()) {
 }
 
 function ladderOf(legs: readonly Leg[], attempts: LegAttempt[]) {
-	return runTransportLadder({ rejectDocumentLandingPage, legs, logAttempt: (attempt) => attempts.push(attempt), now: () => Date.now() });
+	return runTransportLadder({ rejectDocumentLandingPage, legs, logAttempt: (attempt) => attempts.push(attempt), logLadderFailure: () => {}, now: () => Date.now() });
 }
 
 it("applies the injected document validation before accepting a transport response", async () => {
@@ -31,6 +32,7 @@ it("applies the injected document validation before accepting a transport respon
 		legs: [{ name: "primary", maxRunMs: 100, fetch: async () => response }],
 		rejectDocumentLandingPage: validateDocument,
 		logAttempt: () => {},
+		logLadderFailure: () => {},
 		now: Date.now,
 	});
 	const url = "https://publisher.example/article";
@@ -588,4 +590,134 @@ it("accepts the CIA reading-room homepage when it was the page requested", async
 	], attempts);
 	expect(await (await fetchIt("https://www.cia.gov/readingroom/", { headers: {}, budget: budgetOf(1000) })).text()).toBe("<html>homepage</html>");
 	expect(attempts.map((a) => [a.leg, a.outcome])).toEqual([["primary", "answered"]]);
+});
+
+describe("runTransportLadder failure diagnostics", () => {
+	function diagnosedLadderOf(legs: readonly Leg[]) {
+		const attempts: LegAttempt[] = [];
+		const dispositions: LadderFailureDisposition[] = [];
+		const ladder = runTransportLadder({
+			rejectDocumentLandingPage,
+			legs,
+			logAttempt: (attempt) => attempts.push(attempt),
+			logLadderFailure: (disposition) => dispositions.push(disposition),
+			now: () => Date.now(),
+		});
+		return { ladder, attempts, dispositions };
+	}
+
+	function throws(error: unknown): LegFetch {
+		return async () => {
+			throw error;
+		};
+	}
+
+	const http2ProtocolError = () => Object.assign(new Error("Protocol error"), { code: "ERR_HTTP2_ERROR" });
+	const curlStreamNotClosed = () =>
+		new CurlFetchFailure({
+			url: "https://publisher.example/article",
+			error: Object.assign(new Error("curl: (92) HTTP/2 stream 1 was not closed cleanly: PROTOCOL_ERROR (err 1)"), { code: 92 }),
+		});
+
+	it("shows which leg vetoed the block handoff when an unknown primary failure precedes curl exit 92", async () => {
+		const fetchFailed = new TypeError("fetch failed", {
+			cause: Object.assign(new Error("other side closed"), { name: "SocketError", code: "UND_ERR_SOCKET" }),
+		});
+		const { ladder, attempts, dispositions } = diagnosedLadderOf([
+			{ name: "primary", maxRunMs: 50, fetch: throws(fetchFailed) },
+			{ name: "h2", maxRunMs: 30, fetch: throws(http2ProtocolError()) },
+			{ name: "curl", maxRunMs: 30, fetch: throws(curlStreamNotClosed()) },
+		]);
+
+		await expect(ladder("https://publisher.example/article", { headers: {}, budget: budgetOf(500) })).rejects.toMatchObject({
+			retryDisposition: "unclassified",
+		});
+
+		expect(attempts.map(({ leg, outcome, failure }) => ({ leg, outcome, failure }))).toEqual([
+			{
+				leg: "primary",
+				outcome: "escalated",
+				failure: { name: "TypeError", causes: [{ name: "SocketError", code: "UND_ERR_SOCKET" }], classification: "unclassified" },
+			},
+			{
+				leg: "h2",
+				outcome: "escalated",
+				failure: { name: "Error", code: "ERR_HTTP2_ERROR", causes: [], classification: "block-class" },
+			},
+			{
+				leg: "curl",
+				outcome: "escalated",
+				failure: { name: "Error", causes: [{ name: "Error" }], curlExitCode: 92, classification: "block-class" },
+			},
+		]);
+		expect(dispositions).toEqual([
+			{ retryDisposition: "unclassified", blockClass: false, failedLegs: 3, escalatedStatuses: [] },
+		]);
+	});
+
+	it("reports a block-class aggregate when every leg failed recoverably and one carried a block signal", async () => {
+		const { ladder, attempts, dispositions } = diagnosedLadderOf([
+			{ name: "primary", maxRunMs: 50, fetch: throws(Object.assign(new Error("leg deadline"), { name: "TimeoutError" })) },
+			{ name: "curl", maxRunMs: 30, fetch: throws(curlStreamNotClosed()) },
+		]);
+
+		await expect(ladder("https://publisher.example/article", { headers: {}, budget: budgetOf(500) })).rejects.toBeInstanceOf(
+			TransportLadderFailure,
+		);
+
+		expect(attempts.map((attempt) => attempt.failure?.classification)).toEqual(["recoverable", "block-class"]);
+		expect(dispositions).toEqual([
+			{ retryDisposition: "recoverable", blockClass: true, failedLegs: 2, escalatedStatuses: [] },
+		]);
+	});
+
+	it("reports the disposition when a terminal network error abandons the ladder", async () => {
+		const { ladder, attempts, dispositions } = diagnosedLadderOf([
+			{ name: "primary", maxRunMs: 50, fetch: throws(Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" })) },
+		]);
+
+		await expect(ladder("https://publisher.example/article", { headers: {}, budget: budgetOf(500) })).rejects.toThrow("ENOTFOUND");
+
+		expect(attempts.map(({ outcome, failure }) => ({ outcome, failure }))).toEqual([
+			{ outcome: "abandoned", failure: { name: "Error", code: "ENOTFOUND", causes: [], classification: "recoverable" } },
+		]);
+		expect(dispositions).toEqual([
+			{ retryDisposition: "recoverable", blockClass: false, failedLegs: 1, escalatedStatuses: [] },
+		]);
+	});
+
+	it("marks a forbidden destination as a hard stop and reports no aggregate", async () => {
+		const forbidden = Object.assign(new Error("blocked address"), { code: "EBLOCKEDADDRESS" });
+		const { ladder, attempts, dispositions } = diagnosedLadderOf([
+			{ name: "primary", maxRunMs: 50, fetch: throws(forbidden) },
+			{ name: "curl", maxRunMs: 30, fetch: answers(200) },
+		]);
+
+		await expect(ladder("https://publisher.example/article", { headers: {}, budget: budgetOf(500) })).rejects.toBe(forbidden);
+
+		expect(attempts.map(({ outcome, failure }) => ({ outcome, failure }))).toEqual([
+			{ outcome: "abandoned", failure: { name: "Error", code: "EBLOCKEDADDRESS", causes: [], classification: "hard-stop" } },
+		]);
+		expect(dispositions).toEqual([]);
+	});
+
+	it("marks a leg that failed after the caller gave up", async () => {
+		const controller = new AbortController();
+		const budget = createCrawlBudget({ signal: controller.signal, totalMs: 500, now: () => Date.now() });
+		const { ladder, attempts, dispositions } = diagnosedLadderOf([
+			{
+				name: "primary",
+				maxRunMs: 50,
+				fetch: async () => {
+					controller.abort(new Error("caller gave up"));
+					throw new Error("socket torn down");
+				},
+			},
+		]);
+
+		await expect(ladder("https://publisher.example/article", { headers: {}, budget })).rejects.toThrow("caller gave up");
+
+		expect(attempts.map((attempt) => attempt.failure?.classification)).toEqual(["caller-gave-up"]);
+		expect(dispositions).toEqual([]);
+	});
 });
