@@ -244,4 +244,18 @@ describe("markSummaryReady", () => {
 
 		assert.deepEqual(before, snapshot);
 	});
+
+	it.each([
+		{ summary: "", excerpt: "AI-generated excerpt", field: "an empty summary" },
+		{ summary: " \n\t ", excerpt: "AI-generated excerpt", field: "a whitespace summary" },
+		{ summary: " AI-generated summary ", excerpt: "AI-generated excerpt", field: "an untrimmed summary" },
+		{ summary: "AI-generated summary", excerpt: "", field: "an empty excerpt" },
+		{ summary: "AI-generated summary", excerpt: "  ", field: "a whitespace excerpt" },
+		{ summary: "AI-generated summary", excerpt: "AI-generated excerpt\n", field: "an untrimmed excerpt" },
+	])("refuses $field before producing any effect or write", ({ summary, excerpt }) => {
+		assert.throws(
+			() => markSummaryReady(buildArticle(), { summary, excerpt, inputTokens: 607914, outputTokens: 10, now: NOW }),
+			/trimmed, nonempty/,
+		);
+	});
 });

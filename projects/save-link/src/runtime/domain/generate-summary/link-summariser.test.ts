@@ -179,6 +179,38 @@ describe("initLinkSummariser", () => {
 		});
 	});
 
+	it.each([
+		{ answer: { summary: "" }, shape: "an empty summary" },
+		{ answer: { summary: " \n\t " }, shape: "a whitespace summary" },
+		{ answer: { summary: "  ", excerpt: "A valid teaser." }, shape: "a blank summary beside a valid excerpt" },
+	])("returns kind 'unusable-answer' for $shape, logging the outcome and token usage without the reply", async ({ answer }) => {
+		const usage = { input_tokens: 607914, output_tokens: 10, cache_hit_input_tokens: 0, cache_miss_input_tokens: 607914 };
+		const createMessage: CreateAiMessage = async () => ({
+			content: [{ type: "text", text: JSON.stringify(answer) }],
+			usage,
+		});
+		const warn = jest.fn();
+		const url = "https://example.com/blank-summary";
+
+		const { summarizeArticle } = initLinkSummariser({
+			createMessage,
+			markSummaryStage: noopMarkStage,
+			logger: { ...noopLogger, warn },
+			cleanContent: identity,
+			fitSummaryInput: ({ html }) => html,
+			isTooShortToSummarize: () => false,
+		});
+
+		const result = await summarizeArticle({ permit, url, textContent: "A readable article with plenty of prose." });
+
+		expect(result).toEqual({ kind: "unusable-answer" });
+		expect(warn).toHaveBeenCalledWith("[summarize] model returned a blank summary", {
+			url,
+			outcome: "unusable-answer",
+			usage,
+		});
+	});
+
 	it("returns kind 'no-text-block' when the response has no text block", async () => {
 		const createMessage: CreateAiMessage = async () => ({
 			content: [{ type: "tool_use" }],

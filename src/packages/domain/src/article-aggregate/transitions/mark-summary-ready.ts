@@ -1,3 +1,4 @@
+import assert from "node:assert";
 import { deriveReaderViewStatus, enteredReaderViewSucceeded } from "@packages/article-state-types";
 import type { Article } from "../article.types";
 import type { Effect } from "../effects.types";
@@ -27,6 +28,8 @@ export function markSummaryReady(
 	effects: readonly Effect[];
 	writes: readonly AggregateField[];
 } {
+	assert(isTrimmedNonempty(input.summary), "a ready summary must be trimmed, nonempty text");
+	assert(isTrimmedNonempty(input.excerpt), "a ready summary's excerpt must be trimmed, nonempty text");
 	const summary: Extract<Article["summary"], { kind: "ready" }> = {
 		kind: "ready",
 		summary: input.summary,
@@ -62,4 +65,8 @@ export function markSummaryReady(
 	}
 	const writes: readonly AggregateField[] = ["summary", "summaryAutoHeal"];
 	return { article: next, effects, writes };
+}
+
+function isTrimmedNonempty(text: string): boolean {
+	return text !== "" && text === text.trim();
 }

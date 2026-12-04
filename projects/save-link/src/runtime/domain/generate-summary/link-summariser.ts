@@ -105,6 +105,14 @@ export function initLinkSummariser(deps: {
 		}
 		const parsed = answer.value;
 		const summary = parsed.summary.trim();
+		if (summary === "") {
+			deps.logger.warn("[summarize] model returned a blank summary", {
+				url: params.url,
+				outcome: "unusable-answer",
+				usage: response.usage,
+			});
+			return { kind: "unusable-answer" };
+		}
 		if (summary === "Summary not available.") {
 			deps.logger.info("[summarize] model returned the refusal sentinel", {
 				url: params.url,

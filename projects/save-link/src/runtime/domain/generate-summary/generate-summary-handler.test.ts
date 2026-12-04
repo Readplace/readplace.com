@@ -11,7 +11,8 @@ import { noopLogger } from "@packages/logger";
 import type { SQSEvent, SQSRecordAttributes } from "aws-lambda";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { initGenerateSummaryHandler } from "./generate-summary-handler";
-import type { SummarizeArticle } from "./link-summariser";
+import { initLinkSummariser, type SummarizeArticle } from "./link-summariser";
+import type { CreateAiMessage } from "@packages/ai-message";
 import type { FindArticleContent } from "../save-link/article-content.types";
 import { computeCanonicalContentHash } from "./compute-canonical-content-hash";
 import { GENERATE_SUMMARY_MAX_RECEIVE_COUNT } from "./max-receive-count";
@@ -732,6 +733,112 @@ describe("initGenerateSummaryHandler", () => {
 		const { handler } = createHandler({ loadArticle: async () => ({ ...pendingArticle(url), summary: { kind: "ready", summary: "Private stale summary" }, freshness: { contentFetchedAt: NOW.toISOString(), canonicalContentHash: "current-hash" }, contentSelection }), findArticleContent });
 		expect(await handler(createSqsEvent({ url }), buildLambdaContext(), () => {})).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
 		expect(findArticleContent).toHaveBeenCalled();
+	});
+
+	describe("a blank model summary on a readable article", () => {
+		const url = "https://example.com/readable";
+		const content = "<p>A readable article whose canonical body has plenty of prose.</p>";
+		const usage = { input_tokens: 607914, output_tokens: 10, cache_hit_input_tokens: 0, cache_miss_input_tokens: 607914 };
+
+		function modelAnswering(answers: readonly { summary: string; excerpt?: string }[]): CreateAiMessage {
+			let call = 0;
+			return async () => {
+				const answer = answers[Math.min(call, answers.length - 1)];
+				call += 1;
+				return { content: [{ type: "text", text: JSON.stringify(answer) }], usage };
+			};
+		}
+
+		function pipeline(answers: readonly { summary: string; excerpt?: string }[]) {
+			const store = initInMemoryArticleStore();
+			store.seed({ ...pendingArticle(url), freshness: { contentFetchedAt: NOW.toISOString(), canonicalContentHash: computeCanonicalContentHash(content) } });
+			const effects: { kind: string }[] = [];
+			const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async (effect) => { effects.push(effect); }, logCrawlSettled: () => {}, now: () => NOW });
+			const ledger = initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => NOW });
+			const settledOutcomes: string[] = [];
+			const runMeteredLeg = initRunMeteredLeg({
+				...ledger,
+				settleMeteredLeg: async (params) => {
+					settledOutcomes.push(params.outcome);
+					await ledger.settleMeteredLeg(params);
+				},
+				logger: noopLogger,
+				now: () => NOW,
+			});
+			const { summarizeArticle } = initLinkSummariser({
+				createMessage: modelAnswering(answers),
+				markSummaryStage: async () => {},
+				logger: noopLogger,
+				cleanContent: (html) => html,
+				isTooShortToSummarize: () => false,
+				fitSummaryInput: ({ html }) => html,
+			});
+			const { handler } = createHandler({ summarizeArticle, runMeteredLeg, loadArticle: store.load, transitionAndPersist, findArticleContent: async () => ({ content }) });
+			return { store, effects, settledOutcomes, handler };
+		}
+
+		it.each([
+			{ answer: { summary: "" }, shape: "empty" },
+			{ answer: { summary: " \n " }, shape: "whitespace" },
+			{ answer: { summary: " ", excerpt: "A valid teaser." }, shape: "blank beside a valid excerpt" },
+		])("returns the record for redelivery on receives one and two, leaving the summary pending and the meter unsettled ($shape)", async ({ answer }) => {
+			const { store, effects, settledOutcomes, handler } = pipeline([answer]);
+
+			for (const receive of [1, 2]) {
+				expect(await handler(createSqsEventOnReceive({ url }, receive), buildLambdaContext(), () => {})).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+			}
+
+			expect((await store.load(url))?.summary).toEqual({ kind: "pending", pendingSince: "2026-01-01T00:00:00.000Z" });
+			expect(effects).toEqual([]);
+			expect(settledOutcomes).toEqual([]);
+		});
+
+		it("takes the error path on the final receive, marking the summary exhausted, never ready, and the meter unsettled", async () => {
+			const { store, effects, settledOutcomes, handler } = pipeline([{ summary: "  " }]);
+
+			const result = await handler(createSqsEventOnReceive({ url }, GENERATE_SUMMARY_MAX_RECEIVE_COUNT), buildLambdaContext(), () => {});
+
+			expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+			expect((await store.load(url))?.summary.kind).toBe("failed");
+			expect(effects.filter((effect) => effect.kind === "publish-summary-generated")).toEqual([]);
+			expect(settledOutcomes).toEqual([]);
+		});
+
+		it("reaches a readable ready summary, settled once, when a later receive gets a valid answer for the same canonical", async () => {
+			const { store, effects, settledOutcomes, handler } = pipeline([{ summary: "" }, { summary: "  A valid summary.  " }]);
+
+			await handler(createSqsEventOnReceive({ url }, 1), buildLambdaContext(), () => {});
+			const second = await handler(createSqsEventOnReceive({ url }, 2), buildLambdaContext(), () => {});
+
+			expect(second).toEqual({ batchItemFailures: [] });
+			expect((await store.load(url))?.summary).toEqual({
+				kind: "ready",
+				summary: "A valid summary.",
+				excerpt: "A valid summary.",
+				inputTokens: 607914,
+				outputTokens: 10,
+				sourceContentHash: computeCanonicalContentHash(content),
+			});
+			expect(effects.filter((effect) => effect.kind === "publish-summary-generated")).toHaveLength(1);
+			expect(settledOutcomes).toEqual([computeCanonicalContentHash(content)]);
+		});
+
+		it("refuses a blank ready result at the writer, releasing the meter so the next receive summarises again", async () => {
+			const store = initInMemoryArticleStore();
+			store.seed({ ...pendingArticle(url), freshness: { contentFetchedAt: NOW.toISOString(), canonicalContentHash: computeCanonicalContentHash(content) } });
+			const effects: unknown[] = [];
+			const { transitionAndPersist } = initTransitionAndPersist({ store, dispatchEffect: async (effect) => { effects.push(effect); }, logCrawlSettled: () => {}, now: () => NOW });
+			const summarizeArticle = jest.fn<ReturnType<SummarizeArticle>, Parameters<SummarizeArticle>>().mockResolvedValue({ kind: "ready", summary: " ", excerpt: "", inputTokens: 607914, outputTokens: 10 });
+			const { handler } = createHandler({ summarizeArticle, loadArticle: store.load, transitionAndPersist, findArticleContent: async () => ({ content }) });
+
+			const first = await handler(createSqsEventOnReceive({ url }, 1), buildLambdaContext(), () => {});
+			await handler(createSqsEventOnReceive({ url }, 2), buildLambdaContext(), () => {});
+
+			expect(first).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+			expect(summarizeArticle).toHaveBeenCalledTimes(2);
+			expect((await store.load(url))?.summary.kind).toBe("pending");
+			expect(effects).toEqual([]);
+		});
 	});
 
 	describe("under the metered-leg ledger", () => {
