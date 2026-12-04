@@ -92,6 +92,57 @@ describe("initLinkSummariser", () => {
 		expect(result).toEqual({ kind: "declined" });
 	});
 
+	it.each([
+		{ answer: "an empty summary", payload: { summary: "" } },
+		{ answer: "a whitespace summary", payload: { summary: " \n\t " } },
+		{ answer: "a blank summary beside a valid excerpt", payload: { summary: "   ", excerpt: "A readable teaser." } },
+	])("returns kind 'unusable-answer' for $answer, so nothing blank is ever marked ready", async ({ payload }) => {
+		const { summarizeArticle } = initLinkSummariser({
+			createMessage: createStubCreateMessage(payload),
+			markSummaryStage: noopMarkStage,
+			logger: noopLogger,
+			cleanContent: identity,
+			fitSummaryInput: ({ html }) => html,
+			isTooShortToSummarize: () => false,
+		});
+
+		const result = await summarizeArticle({ permit,
+			url: "https://example.com/blank",
+			textContent: "A readable article.",
+		});
+
+		expect(result).toEqual({ kind: "unusable-answer" });
+	});
+
+	it("warns about a blank summary with the outcome and token usage, without the reply", async () => {
+		const usage = { input_tokens: 607914, output_tokens: 10, cache_hit_input_tokens: 0, cache_miss_input_tokens: 607914 };
+		const createMessage: CreateAiMessage = async () => ({
+			content: [{ type: "text", text: '{"summary": "  ", "excerpt": "A readable teaser."}' }],
+			usage,
+		});
+		const warn = jest.fn();
+
+		const { summarizeArticle } = initLinkSummariser({
+			createMessage,
+			markSummaryStage: noopMarkStage,
+			logger: { ...noopLogger, warn },
+			cleanContent: identity,
+			fitSummaryInput: ({ html }) => html,
+			isTooShortToSummarize: () => false,
+		});
+
+		await summarizeArticle({ permit,
+			url: "https://example.com/blank",
+			textContent: "A readable article.",
+		});
+
+		expect(warn).toHaveBeenCalledWith("[summarize] model answered a blank summary", {
+			url: "https://example.com/blank",
+			outcome: "unusable-answer",
+			usage,
+		});
+	});
+
 	it("logs token usage with the refusal sentinel without the reply", async () => {
 		const raw = '{"summary": "Summary not available.", "excerpt": "Summary not available.", "note": "kept"}';
 		const usage = { input_tokens: 44000, output_tokens: 20, cache_hit_input_tokens: 43000, cache_miss_input_tokens: 1000 };
