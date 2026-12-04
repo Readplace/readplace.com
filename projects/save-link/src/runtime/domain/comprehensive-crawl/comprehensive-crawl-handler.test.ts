@@ -424,6 +424,7 @@ describe("initComprehensiveCrawlHandler", () => {
 		const logParseError = jest.fn();
 		const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
 		const crawlArticle = initCrawlArticle({
+			now: Date.now,
 			crawlFetch: async () => { throw timeout; },
 			rejectDocumentLandingPage, siteRules: [], logInfo: noopLogger.info, logWarn, logError,
 			logThumbnailNotDelivered: noopLogger.warn,
@@ -1088,7 +1089,7 @@ describe("deferred archive attempt completion", () => {
 	it("completes real PDF dispatch with the original wrapper references and fresh extracted live candidate", async () => {
 		const pdf = Buffer.from(`%PDF-1.4\n${" ".repeat(64)}`);
 		const extractPdf = jest.fn(async () => ({ kind: "fetched" as const, title: "PDF report", html: "<html><body><p>Complete PDF article</p></body></html>" }));
-		const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch: async () => new Response(pdf, { status: 200, headers: { "content-type": "application/pdf" } }), siteRules: [], extractPdf, logWarn: () => {}, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
+		const crawlArticle = initCrawlArticle({ now: Date.now, rejectDocumentLandingPage, crawlFetch: async () => new Response(pdf, { status: 200, headers: { "content-type": "application/pdf" } }), siteRules: [], extractPdf, logWarn: () => {}, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
 		const putTierSource = jest.fn().mockResolvedValue(undefined);
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const handler = createHandler({ crawlArticle, putTierSource, publishEvent });
@@ -1241,6 +1242,7 @@ it.each<{ contentType: string; kind: "image" | "plain-text" }>([
 		putImageObject: jest.fn(), imagesCdnBaseUrl: "https://cdn.example.com",
 	});
 	const crawlArticle = initCrawlArticle({
+		now: Date.now,
 		rejectDocumentLandingPage,
 		crawlFetch: async () => new Response("resource bytes", { headers: { "content-type": contentType } }),
 		siteRules: [], logWarn: () => {}, logError: jest.fn(), logInfo: jest.fn(), logThumbnailNotDelivered: () => {},
@@ -1559,6 +1561,7 @@ describe("a comprehensive crawl handed the PDF the render tier fetched", () => {
 			html: "<html><body><p>Report body read by OCR.</p></body></html>",
 		}));
 		const crawlArticle = initCrawlArticle({
+			now: Date.now,
 			rejectDocumentLandingPage,
 			crawlFetch,
 			siteRules: [],

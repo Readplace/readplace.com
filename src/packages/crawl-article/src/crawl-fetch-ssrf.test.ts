@@ -303,6 +303,7 @@ describe("SSRF guard — meta refresh hop", () => {
 			fetchCurl,
 		});
 		const crawlArticle = initCrawlArticle({
+		now: Date.now,
 		rejectDocumentLandingPage,
 			crawlFetch,
 			siteRules: [],

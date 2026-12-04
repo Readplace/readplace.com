@@ -62,6 +62,7 @@ export function initParserDepBundle(deps: {
 	const { siteRules, crawlClaimingSiteRules } = initArticleSiteRules({ logInfo: deps.logInfo, crawlFetch, logError: deps.logError });
 	const crawlArticle = initFetchPinnedCrawl({
 		crawlArticle: initCrawlArticle({
+			now: Date.now,
 			rejectDocumentLandingPage,
 			crawlFetch,
 			siteRules,
@@ -117,6 +118,7 @@ export function initComprehensiveParserDepBundle(deps: {
 	const { siteRules, crawlClaimingSiteRules } = initArticleSiteRules({ logInfo: deps.logInfo, crawlFetch, logError: deps.logError });
 	const crawlArticle = initFetchPinnedCrawl({
 		crawlArticle: initCrawlArticle({
+			now: Date.now,
 			rejectDocumentLandingPage,
 			crawlFetch,
 			siteRules,

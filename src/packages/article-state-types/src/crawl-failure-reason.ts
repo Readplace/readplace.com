@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const TransferPhaseSchema = z.enum(["awaiting-headers", "reading-body"]);
+
 export const CrawlFailureReasonSchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("parse-error"), detail: z.string() }),
 	z.object({ kind: z.literal("capture-unreadable"), detail: z.string() }),
@@ -7,11 +9,13 @@ export const CrawlFailureReasonSchema = z.discriminatedUnion("kind", [
 		kind: z.literal("fetch-failed"),
 		httpStatus: z.number().optional(),
 		detail: z.string().optional(),
+		phase: TransferPhaseSchema.optional(),
 	}),
 	z.object({
 		kind: z.literal("origin-unreachable"),
 		httpStatus: z.number().optional(),
 		code: z.string().optional(),
+		phase: TransferPhaseSchema.optional(),
 	}),
 	z.object({
 		kind: z.literal("exhausted-retries"),
