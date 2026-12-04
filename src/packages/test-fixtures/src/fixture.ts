@@ -452,6 +452,7 @@ export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
 			readNewsletterLinkRows: articleStoreMemory.readNewsletterLinkRows,
 			moveNewsletterLinkToHold: articleStoreMemory.moveNewsletterLinkToHold,
 			findOriginalUrls: articleStoreMemory.findOriginalUrls,
+			findHeldLinkIdentities: articleStoreMemory.findHeldLinkIdentities,
 			findUnrestorableArticles: articleStoreMemory.findUnrestorableArticles,
 			findKeysInAll: articleStoreMemory.findKeysInAll,
 			restoreHeldLink: articleStoreMemory.restoreHeldLink,
