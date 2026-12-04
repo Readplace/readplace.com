@@ -1,0 +1,231 @@
+<!doctype html>
+<html class="no-js" lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="index" title="Index" href="genindex.html">
+<link rel="next" title="Installation" href="installation.html">
+<title>fieldkit 2.1.0</title>
+<script src="_static/documentation_options.js?v=11aa22bb"></script>
+<script src="_static/doctools.js?v=33cc44dd"></script>
+<script src="_static/scripts/furo.js?v=55ee66ff"></script>
+</head>
+<body>
+<div class="page">
+<header class="mobile-header"><div class="header-center"><a href="#"><div class="brand">fieldkit 2.1.0</div></a></div></header>
+<aside class="sidebar-drawer"><div class="sidebar-container"><div class="sidebar-sticky">
+<a class="sidebar-brand" href="#"><span class="sidebar-brand-text">fieldkit 2.1.0</span></a>
+<form class="sidebar-search-container" method="get" action="search.html" role="search"><input class="sidebar-search" placeholder="Search" name="q" aria-label="Search"></form>
+<div class="sidebar-scroll"><div class="sidebar-tree"><ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fieldkit-command-line-tool.html">fieldkit command-line tool</a></li>
+<li class="toctree-l1"><a class="reference internal" href="recording-observations.html">Recording observations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="importing-survey-sheets.html">Importing survey sheets</a></li>
+<li class="toctree-l1"><a class="reference internal" href="exporting-to-csv.html">Exporting to CSV</a></li>
+<li class="toctree-l1"><a class="reference internal" href="working-with-sites.html">Working with sites</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tagging-species.html">Tagging species</a></li>
+<li class="toctree-l1"><a class="reference internal" href="merging-notebooks.html">Merging notebooks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="python-api-reference.html">Python API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="plugins.html">Plugins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul></div></div>
+</div></div></aside>
+<div class="main">
+<div class="content">
+<div class="article-container">
+<a href="#" class="back-to-top muted-link">Back to top</a>
+<article role="main" id="furo-main-content">
+<section id="fieldkit">
+<h1>fieldkit<a class="headerlink" href="#fieldkit" title="Link to this heading">¶</a></h1>
+<p>Command-line tool and Python library for keeping field-survey notes in one searchable notebook.</p>
+<p>This library and command-line utility turns scattered survey sheets into a single notebook you can query, tag and share.</p>
+<p>It reads the spreadsheets most survey teams already keep and records each observation with its site, date and observer.</p>
+<p>Observations can be filtered by species, merged across notebooks and exported back to CSV for colleagues who prefer spreadsheets.</p>
+<p>fieldkit is not intended to replace a full database server; it aims to make small survey archives easy to keep tidy.</p>
+<p>Read the installation guide to get started, then follow the command-line tutorial for a tour of the everyday commands.</p>
+<p>Questions and ideas are welcome on the project discussion board, where maintainers answer most posts within a week.</p>
+<section id="contents">
+<h2>Contents<a class="headerlink" href="#contents" title="Link to this heading">¶</a></h2>
+<div class="toctree-wrapper compound">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#overview">Overview for installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#quick-start">Quick start for installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#options">Options for installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#examples">Examples for installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#filtering-rows">Filtering rows for installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#sorting-results">Sorting results for installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#handling-dates">Handling dates for installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#units-and-conversions">Units and conversions for installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#validating-input">Validating input for installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#troubleshooting">Troubleshooting for installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#advanced-usage">Advanced usage for installation</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="fieldkit-command-line-tool.html">fieldkit command-line tool</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#overview">Overview for fieldkit command-line tool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#quick-start">Quick start for fieldkit command-line tool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#options">Options for fieldkit command-line tool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#examples">Examples for fieldkit command-line tool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#filtering-rows">Filtering rows for fieldkit command-line tool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#sorting-results">Sorting results for fieldkit command-line tool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#handling-dates">Handling dates for fieldkit command-line tool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#units-and-conversions">Units and conversions for fieldkit command-line tool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#validating-input">Validating input for fieldkit command-line tool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#troubleshooting">Troubleshooting for fieldkit command-line tool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fieldkit-command-line-tool.html#advanced-usage">Advanced usage for fieldkit command-line tool</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="recording-observations.html">Recording observations</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#overview">Overview for recording observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#quick-start">Quick start for recording observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#options">Options for recording observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#examples">Examples for recording observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#filtering-rows">Filtering rows for recording observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#sorting-results">Sorting results for recording observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#handling-dates">Handling dates for recording observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#units-and-conversions">Units and conversions for recording observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#validating-input">Validating input for recording observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#troubleshooting">Troubleshooting for recording observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="recording-observations.html#advanced-usage">Advanced usage for recording observations</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="importing-survey-sheets.html">Importing survey sheets</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#overview">Overview for importing survey sheets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#quick-start">Quick start for importing survey sheets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#options">Options for importing survey sheets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#examples">Examples for importing survey sheets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#filtering-rows">Filtering rows for importing survey sheets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#sorting-results">Sorting results for importing survey sheets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#handling-dates">Handling dates for importing survey sheets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#units-and-conversions">Units and conversions for importing survey sheets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#validating-input">Validating input for importing survey sheets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#troubleshooting">Troubleshooting for importing survey sheets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="importing-survey-sheets.html#advanced-usage">Advanced usage for importing survey sheets</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="exporting-to-csv.html">Exporting to CSV</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#overview">Overview for exporting to csv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#quick-start">Quick start for exporting to csv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#options">Options for exporting to csv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#examples">Examples for exporting to csv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#filtering-rows">Filtering rows for exporting to csv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#sorting-results">Sorting results for exporting to csv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#handling-dates">Handling dates for exporting to csv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#units-and-conversions">Units and conversions for exporting to csv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#validating-input">Validating input for exporting to csv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#troubleshooting">Troubleshooting for exporting to csv</a></li>
+<li class="toctree-l2"><a class="reference internal" href="exporting-to-csv.html#advanced-usage">Advanced usage for exporting to csv</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="working-with-sites.html">Working with sites</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#overview">Overview for working with sites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#quick-start">Quick start for working with sites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#options">Options for working with sites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#examples">Examples for working with sites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#filtering-rows">Filtering rows for working with sites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#sorting-results">Sorting results for working with sites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#handling-dates">Handling dates for working with sites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#units-and-conversions">Units and conversions for working with sites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#validating-input">Validating input for working with sites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#troubleshooting">Troubleshooting for working with sites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="working-with-sites.html#advanced-usage">Advanced usage for working with sites</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="tagging-species.html">Tagging species</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#overview">Overview for tagging species</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#quick-start">Quick start for tagging species</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#options">Options for tagging species</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#examples">Examples for tagging species</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#filtering-rows">Filtering rows for tagging species</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#sorting-results">Sorting results for tagging species</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#handling-dates">Handling dates for tagging species</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#units-and-conversions">Units and conversions for tagging species</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#validating-input">Validating input for tagging species</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#troubleshooting">Troubleshooting for tagging species</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tagging-species.html#advanced-usage">Advanced usage for tagging species</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="merging-notebooks.html">Merging notebooks</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#overview">Overview for merging notebooks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#quick-start">Quick start for merging notebooks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#options">Options for merging notebooks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#examples">Examples for merging notebooks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#filtering-rows">Filtering rows for merging notebooks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#sorting-results">Sorting results for merging notebooks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#handling-dates">Handling dates for merging notebooks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#units-and-conversions">Units and conversions for merging notebooks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#validating-input">Validating input for merging notebooks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#troubleshooting">Troubleshooting for merging notebooks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="merging-notebooks.html#advanced-usage">Advanced usage for merging notebooks</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="python-api-reference.html">Python API reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#overview">Overview for python api reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#quick-start">Quick start for python api reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#options">Options for python api reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#examples">Examples for python api reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#filtering-rows">Filtering rows for python api reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#sorting-results">Sorting results for python api reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#handling-dates">Handling dates for python api reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#units-and-conversions">Units and conversions for python api reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#validating-input">Validating input for python api reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#troubleshooting">Troubleshooting for python api reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api-reference.html#advanced-usage">Advanced usage for python api reference</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#overview">Overview for configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#quick-start">Quick start for configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#options">Options for configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#examples">Examples for configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#filtering-rows">Filtering rows for configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#sorting-results">Sorting results for configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#handling-dates">Handling dates for configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#units-and-conversions">Units and conversions for configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#validating-input">Validating input for configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#troubleshooting">Troubleshooting for configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#advanced-usage">Advanced usage for configuration</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="plugins.html">Plugins</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#overview">Overview for plugins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#quick-start">Quick start for plugins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#options">Options for plugins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#examples">Examples for plugins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#filtering-rows">Filtering rows for plugins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#sorting-results">Sorting results for plugins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#handling-dates">Handling dates for plugins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#units-and-conversions">Units and conversions for plugins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#validating-input">Validating input for plugins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#troubleshooting">Troubleshooting for plugins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="plugins.html#advanced-usage">Advanced usage for plugins</a></li>
+</ul></li>
+<li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#overview">Overview for changelog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#quick-start">Quick start for changelog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#options">Options for changelog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#examples">Examples for changelog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#filtering-rows">Filtering rows for changelog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#sorting-results">Sorting results for changelog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#handling-dates">Handling dates for changelog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#units-and-conversions">Units and conversions for changelog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#validating-input">Validating input for changelog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#troubleshooting">Troubleshooting for changelog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html#advanced-usage">Advanced usage for changelog</a></li>
+</ul></li>
+</ul>
+</div>
+</section>
+</section>
+</article>
+</div>
+<footer>
+<div class="related-pages">
+<a class="next-page" href="installation.html"><div class="page-info"><div class="context"><span>Next</span></div><div class="title">Installation</div></div></a>
+</div>
+<div class="bottom-of-page">
+<div class="left-details">
+<div class="copyright">Copyright &#169; 2021-2026, Example Field Team</div>
+Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s <a href="https://github.com/pradyunsg/furo">Furo</a>
+</div>
+<div class="right-details"></div>
+</div>
+</footer>
+</div>
+<aside class="toc-drawer no-toc"></aside>
+</div>
+</div>
+</body>
+</html>
