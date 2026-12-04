@@ -26,7 +26,7 @@ function killedCurl(signal: string): CurlFetchFailure {
 }
 
 function ladderFailure(legs: readonly unknown[]): TransportLadderFailure {
-	return new TransportLadderFailure({ escalatedStatuses: [], error: legs.at(-1), previousErrors: legs.slice(0, -1), retryDisposition: "unclassified" });
+	return new TransportLadderFailure({ legs: [], escalatedStatuses: [], error: legs.at(-1), previousErrors: legs.slice(0, -1), retryDisposition: "unclassified" });
 }
 
 const liveSignal = () => new AbortController().signal;

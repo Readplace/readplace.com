@@ -122,7 +122,7 @@ export function initSubmitLinkCommandHandler(deps: {
 			verifyWrapperSource: identity.verifyWrapperSource,
 		});
 
-		const crawlSaveCandidates = initCrawlSaveCandidates({ crawlArchiveCapture, saveLinkWork, emitSimpleCrawlUnsupported: deps.emitSimpleCrawlUnsupported });
+		const crawlSaveCandidates = initCrawlSaveCandidates({ crawlArchiveCapture, saveLinkWork, emitSimpleCrawlUnsupported: deps.emitSimpleCrawlUnsupported, logger, logPrefix });
 
 		async function crawlCapture(link: { url: string; userId: UserId; captureUrl: string; sourceOriginalUrl?: string; saveAttemptId: SaveAttemptId }): Promise<void> {
 			const result = await crawlSaveCandidates(link);

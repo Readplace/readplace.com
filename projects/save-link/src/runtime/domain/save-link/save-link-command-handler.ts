@@ -74,7 +74,7 @@ export function initSaveLinkCommandHandler(deps: {
 		verifyWrapperSource: deps.verifyWrapperSource,
 	});
 
-	const crawlSaveCandidates = initCrawlSaveCandidates({ crawlArchiveCapture, saveLinkWork, emitSimpleCrawlUnsupported: deps.emitSimpleCrawlUnsupported });
+	const crawlSaveCandidates = initCrawlSaveCandidates({ crawlArchiveCapture, saveLinkWork, emitSimpleCrawlUnsupported: deps.emitSimpleCrawlUnsupported, logger, logPrefix });
 
 	return initSqsRecordHandler({
 		definition: SaveLinkCommand,

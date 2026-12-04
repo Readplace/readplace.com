@@ -22,7 +22,6 @@ export function initSimpleCrawlUnsupportedPolicyHandler(deps: {
 		malformed: { policy: "retry" },
 		handle: async (detail) => {
 			const { unsupportedReason } = detail;
-			const needsRender = unsupportedReason === "javascript-required" || unsupportedReason === "blocked";
 			const forwarded = {
 				url: detail.url,
 				userId: detail.userId,
@@ -31,6 +30,7 @@ export function initSimpleCrawlUnsupportedPolicyHandler(deps: {
 				saveAttemptId: detail.saveAttemptId,
 				candidates: detail.candidates,
 			};
+			const needsRender = unsupportedReason === "javascript-required" || unsupportedReason === "blocked" || unsupportedReason === "http2-stream-reset";
 			if (needsRender) await publishEvent(RenderCrawlCommand, { ...forwarded, unsupportedReason, finalUrl: detail.finalUrl });
 			else await publishEvent(ComprehensiveCrawlCommand, forwarded);
 			const command = needsRender ? RenderCrawlCommand : ComprehensiveCrawlCommand;
