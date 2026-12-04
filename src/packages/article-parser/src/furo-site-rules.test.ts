@@ -11,11 +11,12 @@ const noNetwork = () => {
 	throw new Error("Furo pages are parsed from the fetched page");
 };
 
-const siteRules = initArticleSiteRules({ crawlFetch: noNetwork, logError: noNetwork }).siteRules;
+const siteRules = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch: noNetwork, logError: noNetwork }).siteRules;
 
 function parsePage(params: { html: string; useSiteRules?: boolean }) {
 	const { parseHtml } = initReadabilityParser({
 		coverageRules: { inspect: () => [] },
+		logWarn: jest.fn(),
 		logError: noNetwork,
 		siteRules: params.useSiteRules === false ? [] : siteRules,
 		readabilityAdditions,
