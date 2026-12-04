@@ -22,7 +22,13 @@ export class BodyTooLargeError extends Error {
  * stream and throws {@link BodyTooLargeError} the moment the running total
  * exceeds `maxBytes`, so at most `maxBytes` (plus one chunk) is ever held.
  */
-export async function readBodyWithCap(response: Response, maxBytes: number): Promise<Buffer> {
+export type BodyProgress = { bytesReceived: number };
+
+export async function readBodyWithCap(
+	response: Response,
+	maxBytes: number,
+	progress: BodyProgress = { bytesReceived: 0 },
+): Promise<Buffer> {
 	assert(response.body, "response passed to readBodyWithCap must have a readable body");
 	const reader = response.body.getReader();
 	const chunks: Buffer[] = [];
@@ -36,6 +42,7 @@ export async function readBodyWithCap(response: Response, maxBytes: number): Pro
 			throw new BodyTooLargeError({ bytes: total, maxBytes });
 		}
 		chunks.push(Buffer.from(value));
+		progress.bytesReceived = total;
 	}
 	return Buffer.concat(chunks);
 }

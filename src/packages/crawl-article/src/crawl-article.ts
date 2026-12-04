@@ -30,6 +30,7 @@ import { parsePlainTextFromBuffer } from "./parse-plain-text";
 import { MAX_PDF_BYTES } from "./pdf-page-limits";
 import { isProxyWorthyResponse } from "./proxied-ladder-fallback";
 import { readBodyWithCap } from "./read-capped-body";
+import { type BodyTransfer, describeBodyTransfer, startBodyTransfer, transferPhase } from "./body-transfer";
 import { resolveDocumentUrl } from "./resolve-document-url";
 import type { ChargeOcrPages, ExtractPdf, ParsedPdfScope } from "./pdf-extract.types";
 import { matchingSiteRuleUrl, type SiteCrawlOutcome, type SiteRules } from "@packages/site-rules";
@@ -238,6 +239,7 @@ function initConditionalGet(deps: {
 		 * the fetch is in, which is exactly the coupling being removed. */
 		const controller = new AbortController();
 		let lastRedirectHop: string | undefined;
+		let bodyTransfer: BodyTransfer | undefined;
 		let budgetTimer: ReturnType<typeof setTimeout> | undefined;
 		try {
 			const headers: Record<string, string> = {};
@@ -297,7 +299,8 @@ function initConditionalGet(deps: {
 			budgetTimer = setTimeout(() => {
 				controller.abort(deadlineReason(`body not fully read within ${fetchTimeouts.bodyMs}ms`));
 			}, fetchTimeouts.bodyMs);
-			const buffer = await readBodyWithCap(response, MAX_PDF_BYTES.bytes);
+			bodyTransfer = startBodyTransfer(response.headers);
+			const buffer = await readBodyWithCap(response, MAX_PDF_BYTES.bytes, bodyTransfer.progress);
 			await rejectDocumentLandingPage(params.url, response, buffer);
 			/* c8 ignore next -- V8 async continuation phantom on the await above, see bcoe/c8#319 */
 			clearTimeout(budgetTimer);
@@ -318,9 +321,9 @@ function initConditionalGet(deps: {
 			const message = `[CrawlArticle] ${description} for ${params.url}${suffix}`;
 			const diagnostic = mismatch === undefined ? originTransportDiagnostic(error) : undefined;
 			if (diagnostic) {
-				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, ...diagnostic }));
+				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, ...diagnostic, ...transferPhase(bodyTransfer) }));
 			} else {
-				logError(message, error instanceof Error ? error : undefined);
+				logError(`${message}${describeBodyTransfer(bodyTransfer)}`, error instanceof Error ? error : undefined);
 			}
 			return {
 				status: "failed",

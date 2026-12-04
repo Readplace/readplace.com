@@ -1036,7 +1036,7 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 		});
 		expect(logWarn).toHaveBeenCalledTimes(1);
 		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({
-			level: "WARN", name: "TimeoutError", finalUrl: DESTINATION_URL, message: `[CrawlArticle] Network error for ${WRAPPER_URL} → ${DESTINATION_URL}`,
+			level: "WARN", name: "TimeoutError", finalUrl: DESTINATION_URL, message: `[CrawlArticle] Network error for ${WRAPPER_URL} → ${DESTINATION_URL}`, phase: "headers",
 		});
 	});
 
@@ -1339,6 +1339,127 @@ describe("initCrawlArticle — split fetch budgets (headers vs body)", () => {
 		expect(result).toMatchObject({ status: "failed", failure: { kind: "fetch-failed" } });
 		expect(logWarn).toHaveBeenCalledTimes(1);
 		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ level: "WARN", name: "TimeoutError", reason: "body not fully read within 15ms" });
+	});
+
+	describe("records how far a PDF body got when its transfer fails", () => {
+		const PDF_URL = "https://archive.example/download/sociology.pdf";
+		const stallingPdf = (params: { received: Buffer; headers: Record<string, string> }): typeof fetch =>
+			async (_input, init) => {
+				const signal = requireSignal(init);
+				const body = new ReadableStream<Uint8Array>({
+					start(streamController) {
+						streamController.enqueue(new Uint8Array(params.received));
+						signal.addEventListener("abort", () => streamController.error(signal.reason), { once: true });
+					},
+				});
+				return new Response(body, { status: 200, headers: { "content-type": "application/pdf", ...params.headers } });
+			};
+
+		it("logs the body phase with the bytes received and the declared length when the body deadline fires", async () => {
+			const logWarn = jest.fn();
+			const crawlArticle = initCrawl({
+				fetch: stallingPdf({ received: PDF_MAGIC_BUFFER, headers: { "content-length": "32903132" } }),
+				logWarn,
+				fetchTimeouts: { headersMs: 5000, bodyMs: 15 },
+			});
+
+			const result = await crawlArticle({ chargeOcrPages: undefined, url: PDF_URL });
+
+			expect(result).toMatchObject({ status: "failed", failure: { kind: "fetch-failed" } });
+			expect(logWarn).toHaveBeenCalledTimes(1);
+			expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({
+				event: "crawl-fetch-failed",
+				url: PDF_URL,
+				reason: "body not fully read within 15ms",
+				phase: "body",
+				bytesReceived: PDF_MAGIC_BUFFER.length,
+				expectedBytes: 32903132,
+			});
+		});
+
+		it.each<{ name: string; headers: Record<string, string> }>([
+			{ name: "a compressed body, whose declared length counts encoded bytes", headers: { "content-encoding": "gzip", "content-length": "4096" } },
+			{ name: "an undeclared length", headers: {} },
+			{ name: "a malformed length", headers: { "content-length": "32903132, 32903132" } },
+		])("leaves the expected length out for $name", async ({ headers }) => {
+			const logWarn = jest.fn();
+			const crawlArticle = initCrawl({
+				fetch: stallingPdf({ received: PDF_MAGIC_BUFFER, headers }),
+				logWarn,
+				fetchTimeouts: { headersMs: 5000, bodyMs: 15 },
+			});
+
+			await crawlArticle({ chargeOcrPages: undefined, url: PDF_URL });
+
+			const line = JSON.parse(logWarn.mock.calls[0][0]);
+			expect(line).toMatchObject({ phase: "body", bytesReceived: PDF_MAGIC_BUFFER.length });
+			expect(Object.hasOwn(line, "expectedBytes")).toBe(false);
+		});
+
+		it("counts an identity-encoded body against its declared length", async () => {
+			const logWarn = jest.fn();
+			const crawlArticle = initCrawl({
+				fetch: stallingPdf({ received: PDF_MAGIC_BUFFER, headers: { "content-encoding": "identity", "content-length": "4096" } }),
+				logWarn,
+				fetchTimeouts: { headersMs: 5000, bodyMs: 15 },
+			});
+
+			await crawlArticle({ chargeOcrPages: undefined, url: PDF_URL });
+
+			expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ phase: "body", bytesReceived: PDF_MAGIC_BUFFER.length, expectedBytes: 4096 });
+		});
+
+		it("names the bytes received in the error line when the connection drops mid-body", async () => {
+			const connectionDropped = new Error("terminated");
+			const logError = jest.fn();
+			const crawlArticle = initCrawl({
+				fetch: async () => {
+					const body = new ReadableStream<Uint8Array>({
+						start(streamController) {
+							streamController.enqueue(new Uint8Array(PDF_MAGIC_BUFFER));
+						},
+						pull(streamController) {
+							streamController.error(connectionDropped);
+						},
+					});
+					return new Response(body, { status: 200, headers: { "content-type": "application/pdf", "content-length": "32903132" } });
+				},
+				logError,
+				fetchTimeouts: { headersMs: 5000, bodyMs: 5000 },
+			});
+
+			const result = await crawlArticle({ chargeOcrPages: undefined, url: PDF_URL });
+
+			expect(result).toMatchObject({ status: "failed", failure: { kind: "fetch-failed" } });
+			expect(logError).toHaveBeenCalledWith(
+				`[CrawlArticle] Network error for ${PDF_URL} after ${PDF_MAGIC_BUFFER.length} of 32903132 body bytes`,
+				connectionDropped,
+			);
+		});
+
+		it("says the length was undeclared when the connection drops mid-body without one", async () => {
+			const connectionDropped = new Error("terminated");
+			const logError = jest.fn();
+			const crawlArticle = initCrawl({
+				fetch: async () => {
+					const body = new ReadableStream<Uint8Array>({
+						pull(streamController) {
+							streamController.error(connectionDropped);
+						},
+					});
+					return new Response(body, { status: 200, headers: { "content-type": "application/pdf" } });
+				},
+				logError,
+				fetchTimeouts: { headersMs: 5000, bodyMs: 5000 },
+			});
+
+			await crawlArticle({ chargeOcrPages: undefined, url: PDF_URL });
+
+			expect(logError).toHaveBeenCalledWith(
+				`[CrawlArticle] Network error for ${PDF_URL} after 0 of an undeclared number of body bytes`,
+				connectionDropped,
+			);
+		});
 	});
 
 	it("materialises a body that takes longer than the headers budget (slow large PDF) and defers it as unsupported", async () => {
