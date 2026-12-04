@@ -4,6 +4,7 @@ import { initArticleSiteRules } from "./article-site-rules";
 import { bugzillaSiteRules } from "./bugzilla-site-rules";
 import { danaMcNeilSiteRules } from "./dana-mcneil-site-rules";
 import { defensePhotoSiteRules } from "./defense-photo-site-rules";
+import { githubGistSiteRules } from "./github-gist-site-rules";
 import { githubPullRequestSiteRules } from "./github-pull-request-site-rules";
 import { granolaSiteRules } from "./granola-site-rules";
 import { intuitPrivacySiteRules } from "./intuit-privacy-site-rules";
@@ -51,6 +52,7 @@ describe("initArticleSiteRules", () => {
 			granolaSiteRules,
 			youtubeSlot,
 			githubPullRequestSiteRules,
+			githubGistSiteRules,
 			danaMcNeilSiteRules,
 			bugzillaSiteRules,
 			intuitPrivacySiteRules,
