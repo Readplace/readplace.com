@@ -1850,8 +1850,8 @@ describe("initRenderCrawlHandler", () => {
 
 			expect(structuredEvents(info, "paid-render-deferred")).toEqual([]);
 			expect(structuredEvents(info, "paid-render-deferred-leg-report")).toHaveLength(1);
-			expect(structuredEvents(warn, "publisher-crawl-denied")).toMatchObject([{ httpStatus: 429 }]);
-			expect(logParseError).not.toHaveBeenCalled();
+			expect(structuredEvents(warn, "publisher-crawl-denied")).toEqual([]);
+			expect(logParseError).toHaveBeenCalledWith({ url: URL, reason: "crawl-blocked: HTTP 429" });
 			expect(proxiedCrawlArticle).not.toHaveBeenCalled();
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url: URL, input: { reason: { kind: "blocked", cause: "rate-limited" }, saveAttemptId: "attempt-1" } });
 		});

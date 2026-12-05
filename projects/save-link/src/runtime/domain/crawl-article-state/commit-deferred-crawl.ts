@@ -18,7 +18,7 @@ import { initEmitTier1FailureOutcome } from "./emit-tier-1-failure-outcome";
 import { type FinalizeArticle, finalizeInputOfFetchedPage, UNREADABLE_ARTICLE } from "@packages/finalize-article";
 import type { AdoptCanonicalIdentity } from "../save-link/adopt-canonical-identity";
 
-const PUBLISHER_DENIAL_STATUSES = new Set([200, 401, 403, 429]);
+const PUBLISHER_DENIAL_STATUSES = new Set([200, 403]);
 
 /* Returning this disposition forces each branch to declare which;
  * a branch that does none fails to type-check. */
