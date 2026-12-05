@@ -235,6 +235,26 @@ describe("findOriginalUrls", () => {
 		assert.deepEqual(Object(sent[0].RequestItems).articles.Keys, [{ url: "a.com/1" }, { url: "a.com/3" }]);
 	});
 
+	it("reads held alias URLs alongside regular articles, keeping an original URL when present", async () => {
+		const alias = { rowKind: "alias", aliasTargetUrl: "https://destination.example.com/post" };
+		const { removedLinks, sent } = createFakeTable([], [
+			{ url: "a.com/tracker", ...alias },
+			{ url: "a.com/long", ...alias, aliasOriginalUrl: "https://a.com/long?query=kept" },
+			{ url: "a.com/backfilled", ...alias, originalUrl: "https://a.com/original" },
+			{ url: "a.com/normal", originalUrl: "https://a.com/normal" },
+		]);
+
+		const originals = await removedLinks.findOriginalUrls({ storedKeys: ["a.com/tracker", "a.com/long", "a.com/backfilled", "a.com/normal"] });
+
+		assert.deepEqual(Object.fromEntries(originals), {
+			"a.com/tracker": "https://destination.example.com/post",
+			"a.com/long": "https://a.com/long?query=kept",
+			"a.com/backfilled": "https://a.com/original",
+			"a.com/normal": "https://a.com/normal",
+		});
+		assert.equal(Object(sent[0].RequestItems).articles.ProjectionExpression, "#url, #rowKind, #originalUrl, #aliasOriginalUrl, #aliasTargetUrl");
+	});
+
 	it("reads nothing when there are no keys", async () => {
 		const { removedLinks, sent } = createFakeTable([]);
 

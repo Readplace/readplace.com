@@ -322,6 +322,7 @@ function flattenFixtureToAppDependencies(
 		publishSaveLinkRawPdfCommand: fixture.events.publishSaveLinkRawPdfCommand,
 		publishUpdateFetchTimestamp: fixture.events.publishUpdateFetchTimestamp,
 		publishExportUserDataCommand: fixture.events.publishExportUserDataCommand,
+		findExportRecipient: fixture.auth.findExportRecipient,
 		publishDeleteAccountCommand: fixture.events.publishDeleteAccountCommand,
 		publishCancelSubscriptionCommand: fixture.events.publishCancelSubscriptionCommand,
 		putPendingHtml: fixture.pendingHtml.putPendingHtml,

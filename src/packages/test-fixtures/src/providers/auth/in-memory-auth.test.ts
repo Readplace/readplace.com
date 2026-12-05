@@ -372,6 +372,24 @@ describe("initInMemoryAuth", () => {
 		});
 	});
 
+
+	it("records only the latest export failure on a live account", async () => {
+		const auth = makeAuth();
+		const gone = await auth.createUser({ email: "gone@example.com", password: "password123" });
+		const reader = await auth.createUser({ email: "reader@example.com", password: "password123" });
+		assert(gone.ok && reader.ok, "User creation failed");
+		const latest = "2026-09-04T00:00:00.000Z";
+		await auth.markAccountDeleted({ userId: gone.userId, at: "2026-08-29T00:00:00.000Z" });
+		await auth.markExportFailed({ userId: gone.userId, requestedAt: latest });
+		await auth.markExportDelivered({ userId: reader.userId, email: "reader@example.com", requestedAt: "2026-08-31T00:00:00.000Z" });
+		await auth.markExportFailed({ userId: reader.userId, requestedAt: "2026-08-30T00:00:00.000Z" });
+		expect((await auth.findExportRecipient(reader.userId))?.exportFailedRequestedAt).toBeUndefined();
+		await auth.markExportFailed({ userId: reader.userId, requestedAt: latest });
+		await auth.markExportFailed({ userId: reader.userId, requestedAt: "2026-09-02T00:00:00.000Z" });
+		expect((await auth.findExportRecipient(reader.userId))?.exportFailedRequestedAt).toBe(latest);
+		expect((await auth.findExportRecipient(gone.userId))?.exportFailedRequestedAt).toBeUndefined();
+	});
+
 	describe("verifyCredentials", () => {
 		it("should verify correct password", async () => {
 			const auth = makeAuth();

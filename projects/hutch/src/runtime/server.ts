@@ -31,6 +31,7 @@ import type {
 	DestroySession,
 	DestroyUserSessions,
 	FindEmailByUserId,
+	FindExportRecipient,
 	FindUserById,
 	FindUserPasswordStatus,
 	FindUserByEmail,
@@ -601,6 +602,7 @@ export interface AppDependencies {
 	publishSaveLinkRawHtmlCommand: PublishSaveLinkRawHtmlCommand;
 	publishSaveLinkRawPdfCommand: PublishSaveLinkRawPdfCommand;
 	publishExportUserDataCommand: PublishExportUserDataCommand;
+	findExportRecipient: FindExportRecipient;
 	publishDeleteAccountCommand: PublishDeleteAccountCommand;
 	findEmailByUserId: FindEmailByUserId;
 	putPendingHtml: PutPendingHtml;
@@ -1830,6 +1832,7 @@ export function createApp(dependencies: AppDependencies): Express {
 
 	const exportRouter = initExportRoutes({
 		publishExportUserDataCommand: deps.publishExportUserDataCommand,
+		findExportRecipient: deps.findExportRecipient,
 		getEffectiveAccess,
 		consumeRateLimit: deps.consumeRateLimit,
 		exportRule: deps.rateLimitRules.export,

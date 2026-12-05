@@ -61,7 +61,7 @@ export function initRestoreSavedLinks(deps: {
 			);
 			const restored: string[] = [];
 			for (const { link, restore } of restores) {
-				if (restore.outcome === "restored") restored.push(link.storedKey);
+				if (restore.outcome === "restored") restored.push(restore.storedKey);
 				if (isNewsletterIssueKey({ storedKey: link.storedKey, userId })) continue;
 				if (restore.outcome !== "gone") counts = addSavedLinksJobCount({ counts, code: restore.outcome, by: 1 });
 			}

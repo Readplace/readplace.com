@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { HighlightIdSchema, type Highlight, MinutesSchema, SavedLinksJobIdSchema } from "@packages/domain/article";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
@@ -526,6 +527,30 @@ describe("saved-links job: remove", () => {
 });
 
 describe("saved-links job: restore", () => {
+	it("publishes the restored destination with the other links in its batch", async () => {
+		const aliasUrl = "https://a.com/alias";
+		const destinationUrl = "https://b.com/destination";
+		const destinationKey = ArticleResourceUniqueId.parse(destinationUrl).value;
+		const { store, published, run, claim } = setup({
+			restoreHeldLink: (restore) => async (params) => {
+				const result = await restore(params);
+				if (result.outcome !== "restored" || result.storedKey !== "a.com/alias") return result;
+				await store.saveArticle(emailSave({ url: destinationUrl }));
+				return { outcome: "restored", storedKey: destinationKey };
+			},
+		});
+		await hold(store, { url: aliasUrl });
+		await hold(store, { url: "https://a.com/ordinary" });
+		await claim("restore");
+
+		assert.equal(await run({ detail: restoreDetail({ kind: "all" }) }), 0);
+		assert.deepEqual(
+			published.filter((event) => event.detailType === "LinkQueued").map((event) => event.detail),
+			[{ url: destinationUrl, userId: READER }, { url: "https://a.com/ordinary", userId: READER }],
+		);
+		assert.equal((await store.findSavedLinksJob({ userId: READER }))?.state, "completed");
+	});
+
 	it("writes back each chosen held link and counts every restore outcome", async () => {
 		const { store, published, run, claim } = setup({
 			restoreHeldLink: (restore) => async (params) =>

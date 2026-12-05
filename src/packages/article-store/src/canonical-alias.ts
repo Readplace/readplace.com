@@ -24,7 +24,7 @@ import { z } from "zod";
  * field optional (`dynamoField`) so a plain article row parses cleanly with
  * `rowKind` simply absent — that absence is how a reader tells the two apart.
  */
-const CanonicalAliasRow = z.object({
+export const CanonicalAliasRow = z.object({
 	rowKind: dynamoField(z.literal("alias")),
 	aliasTargetUrl: dynamoField(z.string()),
 	aliasCreatedAt: dynamoField(z.string()),

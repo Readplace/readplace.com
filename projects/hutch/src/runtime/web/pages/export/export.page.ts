@@ -2,6 +2,7 @@ import assert from "node:assert";
 import type { Request, Response, Router } from "express";
 import express from "express";
 import type { RateLimitRule } from "@packages/domain/rate-limit";
+import type { FindExportRecipient } from "@packages/provider-contracts/auth";
 import type { PublishExportUserDataCommand } from "@packages/provider-contracts/events";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
 import { type GetEffectiveAccess, isDailyLimited } from "@packages/subscription-access";
@@ -12,6 +13,7 @@ import { ExportPage } from "./export.component";
 
 interface ExportDependencies {
 	publishExportUserDataCommand: PublishExportUserDataCommand;
+	findExportRecipient: FindExportRecipient;
 	getEffectiveAccess: GetEffectiveAccess;
 	consumeRateLimit: ConsumeRateLimit;
 	exportRule: RateLimitRule;
@@ -23,7 +25,16 @@ export function initExportRoutes(deps: ExportDependencies): Router {
 	const router = express.Router();
 
 	router.get("/", async (req: Request, res: Response) => {
-		const status = req.query.status === "preparing" ? "preparing" : "idle";
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const recipient = await deps.findExportRecipient(req.userId);
+		const requestedAt = typeof req.query.requestedAt === "string" ? req.query.requestedAt : "";
+		const failedAt = recipient?.exportFailedRequestedAt ?? "";
+		const deliveredAt = recipient?.exportDeliveredRequestedAt ?? "";
+		let status: "idle" | "preparing" | "delivered" | "failed" = "idle";
+		if (failedAt > deliveredAt && failedAt >= requestedAt) status = "failed";
+		else if (req.query.status === "preparing") {
+			status = deliveredAt !== "" && deliveredAt >= requestedAt ? "delivered" : "preparing";
+		}
 		sendComponent(req, res, Base(ExportPage({ status }), await deps.buildBannerState(req)));
 	});
 
@@ -47,12 +58,13 @@ export function initExportRoutes(deps: ExportDependencies): Router {
 				return;
 			}
 		}
+		const requestedAt = deps.now().toISOString();
 		await deps.publishExportUserDataCommand({
 			userId: req.userId,
-			requestedAt: deps.now().toISOString(),
+			requestedAt,
 		});
 
-		res.redirect(303, "/export?status=preparing");
+		res.redirect(303, `/export?${new URLSearchParams({ status: "preparing", requestedAt })}`);
 	});
 
 	return router;

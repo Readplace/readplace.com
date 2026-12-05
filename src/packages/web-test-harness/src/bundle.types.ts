@@ -176,6 +176,7 @@ import type {
 	FindArticlesAcrossReadlists,
 	FindArticlesByUser,
 	FindEmailByUserId,
+	FindExportRecipient,
 	FindUserContactByUserId,
 	FindGeneratedSummary,
 	FindSubscriptionBySubscriptionId,
@@ -236,6 +237,8 @@ import type {
 	MarkArticleViewed,
 	MarkCrawlPending,
 	MarkEmailVerified,
+	MarkExportDelivered,
+	MarkExportFailed,
 	MarkAgeLocked,
 	ClearAgeLock,
 	MarkReaderReadyEmailSent,
@@ -385,6 +388,9 @@ export interface AuthBundle {
 	userExistsByEmail: UserExistsByEmail;
 	updatePassword: UpdatePassword;
 	findEmailByUserId: FindEmailByUserId;
+	findExportRecipient: FindExportRecipient;
+	markExportDelivered: MarkExportDelivered;
+	markExportFailed: MarkExportFailed;
 	findUserById: FindUserById;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	findUserContactByUserId: FindUserContactByUserId;

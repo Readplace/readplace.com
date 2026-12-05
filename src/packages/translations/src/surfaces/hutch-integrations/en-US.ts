@@ -83,4 +83,8 @@ export const enUS = {
 		linkStillWorks: "The download link in your latest export email stays valid for {ttlDays} days.",
 		backToReadlist: "Back to Readlist",
 	},
+	exportResult: {
+		failed: "Your last export failed. You can request a new one below.",
+		delivered: "Your export email was sent. Check your inbox for the download link.",
+	},
 } as const;

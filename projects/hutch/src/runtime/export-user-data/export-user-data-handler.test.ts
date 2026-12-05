@@ -14,6 +14,7 @@ import { UserDataExportedEvent, UserDataExportSkippedEvent } from "@packages/inf
 import { initInMemoryAuth } from "@packages/test-fixtures/providers/auth";
 import type { UploadUserDataExport } from "../providers/user-data-export/user-data-export.types";
 import { initExportUserDataHandler } from "./export-user-data-handler";
+import { USER_DATA_JOBS_MAX_RECEIVE_COUNT } from "../saved-links-job/max-receive-count";
 
 const stubAttributes: SQSRecordAttributes = {
 	ApproximateReceiveCount: "1",
@@ -37,12 +38,12 @@ type ExportMessage = {
 	email?: string;
 };
 
-function createSqsEvent(detail: ExportMessage): SQSEvent {
+function createSqsEvent(detail: ExportMessage, receiveCount = 1): SQSEvent {
 	const record: SQSRecord = {
 		messageId: "msg-1",
 		receiptHandle: "receipt-1",
 		body: JSON.stringify({ detail }),
-		attributes: stubAttributes,
+		attributes: { ...stubAttributes, ApproximateReceiveCount: String(receiveCount) },
 		messageAttributes: {},
 		md5OfBody: "",
 		eventSource: "aws:sqs",
@@ -64,6 +65,7 @@ type Auth = ReturnType<typeof initInMemoryAuth>;
 interface HarnessHooks {
 	onUpload?: (input: { auth: Auth; userId: UserId }) => Promise<void>;
 	onSend?: (input: { auth: Auth; userId: UserId }) => Promise<void>;
+	markExportFailed?: Auth["markExportFailed"];
 	failSends?: number;
 	failExportedPublishes?: number;
 }
@@ -129,6 +131,7 @@ async function createHarness(hooks: HarnessHooks = {}): Promise<HandlerHarness> 
 		},
 		findExportRecipient: auth.findExportRecipient,
 		markExportDelivered: auth.markExportDelivered,
+		markExportFailed: hooks.markExportFailed ?? auth.markExportFailed,
 		sendEmail: async (msg) => {
 			if (sendsToFail > 0) {
 				sendsToFail--;
@@ -158,8 +161,9 @@ async function createHarness(hooks: HarnessHooks = {}): Promise<HandlerHarness> 
 async function invokeHandler(
 	harness: HandlerHarness,
 	detail: ExportMessage,
+	receiveCount?: number,
 ): Promise<SQSBatchResponse> {
-	const result = harness.handler(createSqsEvent(detail), buildLambdaContext(), () => {});
+	const result = harness.handler(createSqsEvent(detail, receiveCount), buildLambdaContext(), () => {});
 	const awaited = result instanceof Promise ? await result : result;
 	if (!awaited) throw new Error("handler returned void; expected SQSBatchResponse");
 	return awaited;
@@ -654,6 +658,7 @@ describe("initExportUserDataHandler", () => {
 			deleteUserExports: async () => {},
 			findExportRecipient: auth.findExportRecipient,
 			markExportDelivered: auth.markExportDelivered,
+			markExportFailed: auth.markExportFailed,
 			sendEmail: async (msg) => {
 				emailCalls.push({ to: msg.to });
 			},
@@ -856,6 +861,39 @@ describe("initExportUserDataHandler", () => {
 				deletedAt: undefined,
 				exportDeliveredRequestedAt: REQUESTED_AT,
 			});
+		});
+
+		it("records a terminal failure, leaves the message replayable, and delivers after redrive", async () => {
+			const harness = await createHarness({ failSends: 2 });
+			const { userId } = harness;
+			const command = { userId, requestedAt: REQUESTED_AT };
+			await invokeHandler(harness, command, USER_DATA_JOBS_MAX_RECEIVE_COUNT - 1);
+			expect((await harness.auth.findExportRecipient(userId))?.exportFailedRequestedAt).toBeUndefined();
+
+			const terminal = await invokeHandler(harness, command, USER_DATA_JOBS_MAX_RECEIVE_COUNT);
+			expect(terminal).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+			expect((await harness.auth.findExportRecipient(userId))?.exportFailedRequestedAt).toBe(REQUESTED_AT);
+
+			const redrive = await invokeHandler(harness, command);
+			expect(redrive).toEqual({ batchItemFailures: [] });
+			expect(harness.emailCalls.map((email) => email.to)).toEqual([READER_EMAIL]);
+			expect((await harness.auth.findExportRecipient(userId))?.exportDeliveredRequestedAt).toBe(REQUESTED_AT);
+		});
+
+		it("does not record a failed export when the file was emailed before the analytics publish failed", async () => {
+			const harness = await createHarness({ failExportedPublishes: 1 });
+			const { userId } = harness;
+			const result = await invokeHandler(harness, { userId, requestedAt: REQUESTED_AT }, USER_DATA_JOBS_MAX_RECEIVE_COUNT);
+			expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+			const recipient = await harness.auth.findExportRecipient(userId);
+			expect(recipient?.exportDeliveredRequestedAt).toBe(REQUESTED_AT);
+			expect(recipient?.exportFailedRequestedAt).toBeUndefined();
+		});
+
+		it("reports the original record failure when the status write also fails", async () => {
+			const harness = await createHarness({ failSends: 1, markExportFailed: async () => { throw new Error("status storage unavailable"); } });
+			const result = await invokeHandler(harness, { userId: harness.userId, requestedAt: REQUESTED_AT }, USER_DATA_JOBS_MAX_RECEIVE_COUNT);
+			expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
 		});
 
 		it("delete overtaking between the gates: the uploaded object is removed, no email, fact account-deleting", async () => {

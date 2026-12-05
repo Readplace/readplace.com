@@ -3225,7 +3225,7 @@ describe("initInMemoryArticleStore held newsletter links", () => {
 		await store.forEachHeldLinkPage({ userId: USER_A, now: NOW, onPage: async (links) => void pages.push(links) });
 		expect(pages).toEqual([[link]]);
 
-		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "restored" });
+		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "restored", storedKey: link.storedKey });
 		expect(await store.findArticleByUrl(URL, viewerFor(USER_A))).toEqual(before);
 		expect(await store.moveNewsletterLinkToHold(hold)).toEqual({ outcome: "skipped", reason: "changed" });
 		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "gone" });
@@ -3266,7 +3266,7 @@ describe("initInMemoryArticleStore held newsletter links", () => {
 		await store.deleteReadlistDefinition({ userId: USER_A, slug: deleted });
 		const link = await store.findHeldLink({ userId: USER_A, storedKey: KEY, now: NOW });
 		assert(link);
-		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "restored" });
+		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "restored", storedKey: link.storedKey });
 		expect(await inReadlist(kept)).toBe(1);
 		expect(await inReadlist(deleted)).toBe(0);
 	});

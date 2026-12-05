@@ -277,6 +277,8 @@ describe("moveNewsletterLinkToHold", () => {
 
 describe("restoreHeldLink", () => {
 	const restoreParams = { userId: READER, heldKey: HELD_KEY, now: NOW };
+	const destination = "destination.example.com/article";
+	const alias = { rowKind: "alias", aliasTargetUrl: `https://${destination}` };
 
 	it("is gone when the held row no longer exists", async () => {
 		const { removedLinks } = createScriptedClient({ GetCommand: [found(undefined)] });
@@ -302,11 +304,50 @@ describe("restoreHeldLink", () => {
 			TransactWriteCommand: [written],
 		});
 
-		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored" });
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored", storedKey: STORED_KEY });
 		const [put, remove] = transactItems(sent);
 		assert.deepEqual(Object(put).Put.Item, { ...emailLink(), restoredAt: NOW.toISOString() });
 		assert.equal(Object(put).Put.ConditionExpression, "attribute_not_exists(#url)");
 		assert.deepEqual(Object(remove).Delete.Key, { userId: HOLD, url: HELD_KEY });
+	});
+
+	it("restores an alias and its readlist copies under the destination key, preserving existing destination copies", async () => {
+		const copies = [readlistCopy("work"), readlistCopy("later")];
+		const { removedLinks, sent } = createScriptedClient({
+			GetCommand: [found(heldRow({ heldReadlistRows: copies })), found(alias), found({})],
+			TransactWriteCommand: [cancelled("None", "None", "None", "None", "ConditionalCheckFailed"), written],
+		});
+
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored", storedKey: destination });
+		assert.deepEqual(sent[2].input.Key, { url: destination });
+		const items = transactItems(sent);
+		assert.deepEqual(Object(items[0]).Put.Item, { ...emailLink(), url: destination, restoredAt: NOW.toISOString() });
+		assert.match(Object(items[2]).ConditionCheck.ConditionExpression, /removedAt <= :at/);
+		assert.match(Object(items[3]).ConditionCheck.ConditionExpression, /removedAt = :at/);
+		assert.notDeepEqual(Object(items[2]).ConditionCheck.Key, Object(items[3]).ConditionCheck.Key);
+		assert.deepEqual(Object(items[4]).Put.Item, { ...copies[0], url: destination });
+		assert.equal(Object(items[4]).Put.ConditionExpression, "attribute_not_exists(#url)");
+		const retry = Object(sent.filter((command) => command.name === "TransactWriteCommand")[1].input).TransactItems;
+		assert.deepEqual(retry[4].Put.Item, { ...copies[1], url: destination });
+	});
+
+	it.each([undefined, { purgedAt: CUTOFF.toISOString() }, alias])("leaves an alias held when its destination has no restorable article (%j)", async (target) => {
+		const { removedLinks, sent } = createScriptedClient({
+			GetCommand: [found(heldRow()), found(alias), found(target)],
+		});
+
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "unrestorable" });
+		assert.equal(sent.some((command) => command.name === "TransactWriteCommand"), false);
+	});
+
+	it("leaves an alias held when the destination removal fence or existing save prevents restore", async () => {
+		const { removedLinks } = createScriptedClient({
+			GetCommand: [found(heldRow()), found(alias), found({}), found(heldRow()), found(alias), found({})],
+			TransactWriteCommand: [cancelled("None", "None", "ConditionalCheckFailed"), cancelled("ConditionalCheckFailed")],
+		});
+
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "unrestorable" });
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "already-in-all" });
 	});
 
 	it("retries a restore against the retired revision when the rollout changes during the transaction", async () => {
@@ -316,7 +357,7 @@ describe("restoreHeldLink", () => {
 			rollout: [found({ revision: "pilot", audience: READER }), found(undefined)],
 			TransactWriteCommand: [cancelled("None", "None", "None", "ConditionalCheckFailed"), written],
 		});
-		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored" });
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored", storedKey: STORED_KEY });
 		const writes = sent.filter(command => command.name === "TransactWriteCommand");
 		assert.equal(Object(writes[0].input).TransactItems[0].Put.Item.personalInferenceRevision, "pilot");
 		assert.deepEqual(Object(writes[1].input).TransactItems[0].Put.Item, { ...emailLink(), restoredAt: NOW.toISOString() });
@@ -329,7 +370,7 @@ describe("restoreHeldLink", () => {
 			TransactWriteCommand: [written],
 		});
 
-		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored" });
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored", storedKey: STORED_KEY });
 		const items = transactItems(sent);
 		assert.equal(Object(items[0]).Put.Item.heldReadlistRows, undefined);
 		assert.deepEqual(Object(items[3]).Put.Item, copies[0]);
@@ -346,7 +387,7 @@ describe("restoreHeldLink", () => {
 			TransactWriteCommand: [cancelled("None", "None", "None", "None", "ConditionalCheckFailed", "None", "None"), written],
 		});
 
-		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored" });
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored", storedKey: STORED_KEY });
 		const retried = Object(sent.filter((s) => s.name === "TransactWriteCommand")[1].input).TransactItems;
 		assert.equal(retried.length, 5);
 		assert.deepEqual(retried[3].Put.Item, copies[1]);
@@ -355,7 +396,7 @@ describe("restoreHeldLink", () => {
 	it("restores only to All a link held before readlist copies were held", async () => {
 		const { removedLinks, sent } = createScriptedClient({ GetCommand: [found(heldRow()), found({})], TransactWriteCommand: [written] });
 
-		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored" });
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored", storedKey: STORED_KEY });
 		assert.equal(transactItems(sent).length, 3);
 	});
 
@@ -366,7 +407,7 @@ describe("restoreHeldLink", () => {
 			GetCommand: [found(heldRow({ heldPersonalScope: scope, heldPersonalOrder: order })), found({})],
 			TransactWriteCommand: [written],
 		});
-		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored" });
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored", storedKey: STORED_KEY });
 		assert.deepEqual(Object(transactItems(sent)[0]).Put.Item, { ...emailLink(), personalScope: scope, personalOrder: order, restoredAt: NOW.toISOString() });
 	});
 

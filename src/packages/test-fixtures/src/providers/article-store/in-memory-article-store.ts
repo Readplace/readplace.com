@@ -1286,7 +1286,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 			}
 		}
 		heldLinks.delete(heldLinkMapKey({ userId, heldKey }));
-		return { outcome: "restored" };
+		return { outcome: "restored", storedKey: held.link.storedKey };
 	};
 
 	const liveHeldLinks = (params: { userId: UserId; now: Date }): HeldLink[] =>

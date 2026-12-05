@@ -133,7 +133,7 @@ export type HoldOutcome =
 	| { outcome: "not-selected" };
 
 export type RestoreOutcome =
-	| { outcome: "restored" }
+	| { outcome: "restored"; storedKey: string }
 	| { outcome: "already-in-all" }
 	| { outcome: "unrestorable" }
 	| { outcome: "gone" };
