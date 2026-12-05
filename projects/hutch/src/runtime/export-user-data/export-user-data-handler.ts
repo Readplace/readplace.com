@@ -16,8 +16,9 @@ import {
 } from "@packages/infra-components/runtime";
 import type {
 	FindArticlesAcrossReadlists,
-	FindOriginalUrls,
+	FindHeldLinkIdentities,
 	ForEachHeldLinkPage,
+	HeldLinkIdentityGap,
 } from "@packages/provider-contracts/article-store";
 import type { ListReadlistDefinitions } from "@packages/provider-contracts/article-store";
 import type { EngagementStarterState } from "@packages/provider-contracts/engagement-starter";
@@ -49,7 +50,7 @@ export interface ExportUserDataDependencies {
 	listAllUserHighlights: ListAllUserHighlights;
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	forEachHeldLinkPage: ForEachHeldLinkPage;
-	findOriginalUrls: FindOriginalUrls;
+	findHeldLinkIdentities: FindHeldLinkIdentities;
 	uploadUserDataExport: UploadUserDataExport;
 	deleteUserExports: DeleteUserExports;
 	findExportRecipient: FindExportRecipient;
@@ -133,18 +134,34 @@ async function processCommand(
 	}
 
 	const removedArticles: ExportEnvelope["removedArticles"] = [];
+	const unresolved: Array<{ gap: HeldLinkIdentityGap; jobId: string; removedAt: string }> = [];
 	await deps.forEachHeldLinkPage({
 		userId,
 		now: deps.now(),
 		onPage: async (links) => {
-			const originals = await deps.findOriginalUrls({ storedKeys: links.map((link) => link.storedKey) });
+			const identities = await deps.findHeldLinkIdentities({
+				userId,
+				storedKeys: links.map((link) => link.storedKey),
+			});
 			for (const link of links) {
-				const originalUrl = originals.get(link.storedKey);
-				assert(originalUrl, "a held link's article row carries its original URL");
-				removedArticles.push(toExportRemovedArticle({ link, originalUrl }));
+				const identity = identities.get(link.storedKey);
+				assert(identity, "the identity lookup answers every held key it was given");
+				if (identity.kind === "unresolved") {
+					unresolved.push({ gap: identity.gap, jobId: link.jobId, removedAt: link.removedAt.toISOString() });
+					continue;
+				}
+				removedArticles.push(toExportRemovedArticle({ link, identity }));
 			}
 		},
 	});
+	if (unresolved.length > 0) {
+		deps.logger.error("[ExportUserData] held link identity unresolved", {
+			userId: detail.userId,
+			unresolvedCount: unresolved.length,
+			heldLinks: unresolved,
+		});
+		throw new Error(`${unresolved.length} held link(s) have no exportable identity`);
+	}
 
 	const exportedAt = deps.now().toISOString();
 	const envelope: ExportEnvelope = {

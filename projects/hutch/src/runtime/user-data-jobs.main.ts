@@ -68,6 +68,7 @@ import {
 	initDeleteUserArticleLinks,
 	initDynamoDbFindItemOwner,
 	initDynamoDbHighlights,
+	initDynamoDbHeldLinkIdentities,
 	initDynamoDbRemovedLinks,
 	initDynamoDbSavedLinksJob,
 	initPurgeArticleContent,
@@ -112,6 +113,10 @@ const highlights = initDynamoDbHighlights({
 const removedLinks = initDynamoDbRemovedLinks({
 	client: dynamoClient,
 	userArticlesTableName: env.DYNAMODB_USER_ARTICLES_TABLE,
+	articlesTableName: env.DYNAMODB_ARTICLES_TABLE,
+});
+const heldLinkIdentities = initDynamoDbHeldLinkIdentities({
+	client: dynamoClient,
 	articlesTableName: env.DYNAMODB_ARTICLES_TABLE,
 });
 const savedLinksJob = initDynamoDbSavedLinksJob({
@@ -439,7 +444,7 @@ export const handler = initHandleByDetailType({
 				listAllUserHighlights: highlights.listAllUserHighlights,
 				readCanonicalSnapshot: initReadCanonicalSnapshot({ client: dynamoClient, tableName: env.DYNAMODB_ARTICLES_TABLE }),
 				forEachHeldLinkPage: removedLinks.forEachHeldLinkPage,
-				findOriginalUrls: removedLinks.findOriginalUrls,
+				findHeldLinkIdentities: heldLinkIdentities.findHeldLinkIdentities,
 				uploadUserDataExport,
 				deleteUserExports,
 				findExportRecipient: auth.findExportRecipient,
