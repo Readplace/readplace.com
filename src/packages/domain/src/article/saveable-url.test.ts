@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+	isPrivateNetworkDestination,
 	MAX_SAVEABLE_URL_LENGTH,
 	prepareNewSaveUrl,
 	saveableUrlErrorMessage,
@@ -204,6 +205,24 @@ describe("validateSaveableUrl", () => {
 				assertErrorCode(url, code);
 			});
 		}
+	});
+});
+
+describe("isPrivateNetworkDestination", () => {
+	it.each([
+		"http://localhost:3000/queue",
+		"http://localhost:3500/",
+		"https://cd.home.arpa/",
+	])("names %s a private destination", (url) => {
+		assert.equal(isPrivateNetworkDestination(url), true);
+	});
+
+	it.each([
+		["a public hostname", "https://example.com/post"],
+		["a malformed URL", "not a url"],
+		["an unsupported scheme", "ftp://localhost/file"],
+	])("does not name %s a private destination", (_label, url) => {
+		assert.equal(isPrivateNetworkDestination(url), false);
 	});
 });
 

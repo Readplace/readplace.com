@@ -114,6 +114,11 @@ export function validateSaveableUrl(value: unknown): SaveableUrlResult {
 	return { status: "SUCCESS", url: SaveableUrlBrand.parse(parsed.toString()) };
 }
 
+export function isPrivateNetworkDestination(url: string): boolean {
+	const result = validateSaveableUrl(url);
+	return result.status === "ERROR" && result.error.code === "private_network";
+}
+
 export function prepareNewSaveUrl(url: SaveableUrl): SaveableUrl {
 	return SaveableUrlBrand.parse(toCanonicalArticleUrl(url));
 }
