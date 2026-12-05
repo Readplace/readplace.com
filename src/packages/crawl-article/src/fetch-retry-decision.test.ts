@@ -26,7 +26,7 @@ function killedCurl(signal: string): CurlFetchFailure {
 }
 
 function ladderFailure(legs: readonly unknown[]): TransportLadderFailure {
-	return new TransportLadderFailure({ escalatedStatuses: [], error: legs.at(-1), previousErrors: legs.slice(0, -1), retryDisposition: "unclassified" });
+	return new TransportLadderFailure({ legs: [], escalatedStatuses: [], error: legs.at(-1), previousErrors: legs.slice(0, -1), retryDisposition: "unclassified" });
 }
 
 const liveSignal = () => new AbortController().signal;
@@ -38,7 +38,7 @@ const rejectsWith =
 	};
 
 async function ladderRejection(legs: readonly Leg[]): Promise<unknown> {
-	const ladder = runTransportLadder({ rejectDocumentLandingPage, legs, logAttempt: () => {}, now: Date.now });
+	const ladder = runTransportLadder({ rejectDocumentLandingPage, legs, logAttempt: () => {}, logLadderFailure: () => {}, now: Date.now });
 	const budget = createCrawlBudget({ signal: new AbortController().signal, totalMs: 1_000, now: Date.now });
 	return ladder("https://example.com/", { headers: {}, budget }).then(
 		() => assert.fail("the ladder should have rejected"),

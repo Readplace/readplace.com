@@ -35,7 +35,7 @@ export type ProxiedFetchAttempt =
 
 export type SkippedLeg = {
 	kind: "skipped";
-	reason: "time-exhausted" | "no-block-evidence" | "block-evidence" | "deferred";
+	reason: "time-exhausted" | "no-block-evidence" | "block-evidence" | "deferred" | "direct-only";
 };
 export type RenderLegReport = TerminalRenderOutcome | SkippedLeg;
 export type FetchLegReport =
@@ -145,6 +145,10 @@ const DEFERRED: SkippedLeg = {
 	kind: "skipped",
 	reason: "deferred",
 };
+const DIRECT_ONLY: SkippedLeg = {
+	kind: "skipped",
+	reason: "direct-only",
+};
 
 const renderAllowance = (navigationTimeoutMilliseconds: number) =>
 	navigationTimeoutMilliseconds + RENDER_CRAWL_TIMEOUTS.renderOverheadMs;
@@ -228,13 +232,21 @@ export async function runRenderLadder(
 		navigationTimeoutMilliseconds: RENDER_CRAWL_TIMEOUTS.directNavigationMs,
 		renderedThrough: "direct-egress",
 		escalation:
-			legs.unsupportedReason === "blocked" ? "available" : "exhausted",
+			legs.unsupportedReason === "javascript-required" ? "exhausted" : "available",
 	});
 	if (direct.kind !== "continue")
 		return {
 			kind: "settled",
 			settledThrough: "direct-egress",
 			residentialSkipped: false,
+		};
+	if (legs.unsupportedReason === "http2-stream-reset")
+		return {
+			kind: "unrendered",
+			direct: direct.report,
+			residential: DIRECT_ONLY,
+			webUnlockerFetch: DIRECT_ONLY,
+			webUnlockerRender: DIRECT_ONLY,
 		};
 
 	const blockedBeforeResidential =

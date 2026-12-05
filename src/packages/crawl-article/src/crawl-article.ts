@@ -17,6 +17,7 @@ import { deadlineReason } from "./crawl-budget";
 import { type CrawlFetch, PROXIED_CRAWL_HEADERS_MILLISECONDS, TWO_UNLOCKER_ATTEMPTS_CRAWL_HEADERS_MILLISECONDS } from "./crawl-fetch";
 import { isBufferedFastlyClientChallenge } from "./fastly-client-challenge";
 import { decideFetchFailure, type FetchRetryDecision } from "./fetch-retry-decision";
+import { http2StreamResetOf } from "./http2-stream-reset-handoff";
 import { extractThumbnailCandidates, initFetchThumbnailImage, type LogThumbnailNotDelivered } from "./extract-thumbnail";
 import { withResolvedUrl } from "./follow-redirects";
 import { headerOrUndefined } from "./header-utils";
@@ -316,8 +317,11 @@ function initConditionalGet(deps: {
 			const suffix = redirectSuffix({ requestedUrl: params.url, responseUrl: lastRedirectHop });
 			const description = mismatch === undefined ? "Network error" : "Document response mismatch";
 			const message = `[CrawlArticle] ${description} for ${params.url}${suffix}`;
+			const streamReset = http2StreamResetOf(error);
 			const diagnostic = mismatch === undefined ? originTransportDiagnostic(error) : undefined;
-			if (diagnostic) {
+			if (streamReset) {
+				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, reason: "http2-stream-reset", legs: streamReset.legs }));
+			} else if (diagnostic) {
 				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, ...diagnostic }));
 			} else {
 				logError(message, error instanceof Error ? error : undefined);
@@ -567,7 +571,7 @@ export function initCrawlArticle(deps: {
 				? prefetchedPdfOutcome({ prefetchedPdf: params.prefetchedPdf, currentUrl })
 				: await conditionalGet({ ...params, url: currentUrl });
 			if (fetched.status !== "ok") return recoverRefusedTerminal({ fetched, redirectingSite, logInfo });
-			/* c8 ignore next -- V8 block-coverage phantom: the early-return continuation gets a spurious zero-count sub-range even though the ok and non-ok statuses both have tests; restructuring only relocates it. See bcoe/c8#319 and https://v8.dev/blog/javascript-code-coverage */
+			/* c8 ignore next 2 -- V8 block-coverage phantom: the early-return continuation gets a spurious zero-count sub-range even though the ok and non-ok statuses both have tests; restructuring only relocates it. See bcoe/c8#319 and https://v8.dev/blog/javascript-code-coverage */
 			const terminalClaim = await claimRedirectTerminal({ requestedUrl: currentUrl, response: fetched.response });
 			if (terminalClaim.kind === "content") return siteRuleContent(terminalClaim.html);
 			if (terminalClaim.kind === "redirect") {

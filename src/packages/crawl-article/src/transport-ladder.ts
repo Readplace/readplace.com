@@ -4,8 +4,9 @@ import { isAwsWafChallenge } from "./aws-waf-challenge";
 import { callerHasGivenUp, type CrawlBudget, type LegDeadline } from "./crawl-budget";
 import { type OnRedirect, withResolvedUrl } from "./follow-redirects";
 import { CurlFetchFailure } from "./curl-fetch";
+import { type LegFailureClassification, type LegFailureDiagnostic, legFailureDiagnostic } from "./leg-failure-diagnostic";
 import { isBlockClassError } from "./persona-fallback";
-import { isHardCrawlFailure, TransportLadderFailure } from "./transport-ladder-failure";
+import { isHardCrawlFailure, type LegName, TransportLadderFailure, type TransportLegFailure } from "./transport-ladder-failure";
 
 /**
  * Edge vendors spell the same bot-deny verdict: Cloudflare as a 403 managed
@@ -23,8 +24,6 @@ export const TERMINAL_NETWORK_CODES = new Set([
 ]);
 
 const UNLOCKER_ERROR_HEADERS = ["x-brd-err-code", "x-brd-error-code"];
-
-type LegName = "primary" | "h2" | "curl";
 
 export type LegFetch = (
 	url: string,
@@ -44,6 +43,14 @@ export type LegAttempt = {
 	readonly status?: number;
 	readonly error?: string;
 	readonly unlockerError?: Readonly<Record<string, string>>;
+	readonly failure?: LegFailureDiagnostic;
+};
+
+export type LadderFailureDisposition = {
+	readonly retryDisposition: TransportLadderFailure["retryDisposition"];
+	readonly blockClass: boolean;
+	readonly failedLegs: number;
+	readonly escalatedStatuses: readonly number[];
 };
 
 export type LadderFetch = (
@@ -68,6 +75,18 @@ function isRecoverableTransportError(error: unknown): boolean {
 	return false;
 }
 
+function transportLegFailure(params: { leg: LegName; elapsedMs: number; diagnostic: LegFailureDiagnostic }): TransportLegFailure {
+	const { code, causes, curlExitCode } = params.diagnostic;
+	const causeCode = causes.find((cause) => cause.code !== undefined)?.code;
+	return {
+		leg: params.leg,
+		elapsedMs: params.elapsedMs,
+		...(code === undefined ? {} : { code }),
+		...(causeCode === undefined ? {} : { causeCode }),
+		...(curlExitCode === undefined ? {} : { curlExitCode }),
+	};
+}
+
 function unlockerErrorOf(headers: Headers): Record<string, string> | undefined {
 	const captured: Record<string, string> = {};
 	for (const name of UNLOCKER_ERROR_HEADERS) {
@@ -90,9 +109,10 @@ export function runTransportLadder(deps: {
 	legs: readonly Leg[];
 	rejectDocumentLandingPage: RejectDocumentLandingPage;
 	logAttempt: (attempt: LegAttempt) => void;
+	logLadderFailure: (disposition: LadderFailureDisposition) => void;
 	now: () => number;
 }): LadderFetch {
-	const { legs, logAttempt, now, rejectDocumentLandingPage } = deps;
+	const { legs, logAttempt, logLadderFailure, now, rejectDocumentLandingPage } = deps;
 	assert(legs.length > 0, "runTransportLadder requires at least one leg");
 	assert(
 		legs.every((leg) => leg.maxRunMs > 0),
@@ -101,13 +121,24 @@ export function runTransportLadder(deps: {
 	return async (url, init) => {
 		const { headers, budget, onRedirect } = init;
 		const errors: unknown[] = [];
+		const failedLegs: TransportLegFailure[] = [];
 		let allFailuresRecoverable = true;
 		const escalatedStatuses: number[] = [];
 		let lastResponse: Response | undefined;
-		const failure = () => new TransportLadderFailure({
-			error: errors.at(-1), previousErrors: errors.slice(0, -1), escalatedStatuses,
-			retryDisposition: allFailuresRecoverable ? "recoverable" : "unclassified",
-		});
+		const failure = () => {
+			const ladderFailure = new TransportLadderFailure({
+				error: errors.at(-1), previousErrors: errors.slice(0, -1), escalatedStatuses,
+				retryDisposition: allFailuresRecoverable ? "recoverable" : "unclassified",
+				legs: failedLegs,
+			});
+			logLadderFailure({
+				retryDisposition: ladderFailure.retryDisposition,
+				blockClass: isBlockClassError(ladderFailure),
+				failedLegs: errors.length,
+				escalatedStatuses,
+			});
+			return ladderFailure;
+		};
 		for (const [index, leg] of legs.entries()) {
 			budget.deadline.signal.throwIfAborted();
 			const shareOfWeight = legs.slice(index).reduce((total, remaining) => total + remaining.maxRunMs, 0);
@@ -142,18 +173,27 @@ export function runTransportLadder(deps: {
 			} catch (error) {
 				const elapsedMs = now() - startedAt;
 				const message = error instanceof Error ? error.message : String(error);
-				if (callerHasGivenUp(budget.deadline) || isHardCrawlFailure(error)) {
-					logAttempt({ leg: leg.name, outcome: "abandoned", elapsedMs, error: message });
+				const stop: LegFailureClassification | undefined = callerHasGivenUp(budget.deadline)
+					? "caller-gave-up"
+					: isHardCrawlFailure(error) ? "hard-stop" : undefined;
+				if (stop !== undefined) {
+					logAttempt({ leg: leg.name, outcome: "abandoned", elapsedMs, error: message, failure: legFailureDiagnostic(error, stop) });
 					budget.deadline.signal.throwIfAborted();
 					throw error;
 				}
-				allFailuresRecoverable = isRecoverableTransportError(error) && allFailuresRecoverable;
+				const recoverable = isRecoverableTransportError(error);
+				allFailuresRecoverable = recoverable && allFailuresRecoverable;
 				errors.push(error);
+				const diagnostic = legFailureDiagnostic(
+					error,
+					isBlockClassError(error) ? "block-class" : recoverable ? "recoverable" : "unclassified",
+				);
+				failedLegs.push(transportLegFailure({ leg: leg.name, elapsedMs, diagnostic }));
 				if (isTerminalNetworkError(error) && !(lastResponse?.status === 429 && allFailuresRecoverable)) {
-					logAttempt({ leg: leg.name, outcome: "abandoned", elapsedMs, error: message });
+					logAttempt({ leg: leg.name, outcome: "abandoned", elapsedMs, error: message, failure: diagnostic });
 					throw failure();
 				}
-				logAttempt({ leg: leg.name, outcome: "escalated", elapsedMs, error: message });
+				logAttempt({ leg: leg.name, outcome: "escalated", elapsedMs, error: message, failure: diagnostic });
 			} finally {
 				lease.release();
 			}

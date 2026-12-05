@@ -75,7 +75,7 @@ export function initRunCrawlFromTier1(deps: RunCrawlFromTier1Deps & { logPrefix:
 		verifyWrapperSource: deps.verifyWrapperSource,
 	});
 
-	const crawlSaveCandidates = initCrawlSaveCandidates({ crawlArchiveCapture, saveLinkWork, emitSimpleCrawlUnsupported: deps.emitSimpleCrawlUnsupported });
+	const crawlSaveCandidates = initCrawlSaveCandidates({ crawlArchiveCapture, saveLinkWork, emitSimpleCrawlUnsupported: deps.emitSimpleCrawlUnsupported, logger: deps.logger, logPrefix: deps.logPrefix });
 
 	return async ({ url, saveAttemptId, recrawl, sourceOriginalUrl, userId }) => {
 		const captureUrl = await deps.findContentSourceUrl(url);
