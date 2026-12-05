@@ -538,6 +538,7 @@ test.describe("GMail Newsletters mapping", () => {
 
 		await openReadlistPicker(page);
 		await page.locator('[data-test-gmail-readlist-option]:not([data-test-gmail-readlist-option="default"])').uncheck();
+		await page.getByRole("button", { name: "Apply readlists" }).click();
 		await expect(page.locator('[data-test-gmail-readlist-option="default"]')).toBeChecked();
 		await expect(page.locator(READLIST_PICKER)).not.toHaveAttribute("open");
 		await page.locator(SAVE).click();
@@ -582,6 +583,36 @@ test.describe("GMail Newsletters mapping", () => {
 				await expect(settling.locator('[data-test-gmail-readlist-option="default"]')).toBeDisabled();
 			},
 			geometry: readlistMenuOpensInFlowInsidePanel,
+		});
+	});
+
+	test("shows multiple readlists checked before applying an edit", async ({ page }, testInfo) => {
+		await openGmail(page, {
+			stamp: `pending-readlists-${testInfo.workerIndex}-${Date.now()}`,
+			seed: {
+				readlists: ["Tech", "Science", "News"],
+				mappings: [{ destination: "readlist", email: TLDR.email, readlist: "Tech" }],
+			},
+		});
+		await openEditPopup(page, { email: TLDR.email, title: TLDR.name });
+		await openReadlistPicker(page);
+		const picker = page.locator(READLIST_PICKER);
+		await picker.getByRole("checkbox", { name: "Science" }).click();
+		await picker.getByRole("checkbox", { name: "News" }).click();
+		await picker.getByRole("checkbox", { name: "Tech" }).click();
+
+		await captureMatrix(page, {
+			state: "edit-readlists-before-apply",
+			surface: "popup",
+			reveal: "#gmail-dialog-title",
+			settled: async (settling) => {
+				await readlistPickerOpen(settling, { options: 4 });
+				await expect(settling.locator(`${READLIST_OPTION}:checked`)).toHaveCount(3);
+			},
+			geometry: async (settling) => {
+				await readlistMenuOpensInFlowInsidePanel(settling);
+				await expect(settling.getByRole("button", { name: "Apply readlists" })).toBeInViewport();
+			},
 		});
 	});
 

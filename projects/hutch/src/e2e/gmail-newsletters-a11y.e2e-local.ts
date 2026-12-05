@@ -243,6 +243,10 @@ test.describe("GMail Newsletters with the keyboard alone", () => {
 		const techOption = page.locator('[data-test-gmail-readlist-option]:not([data-test-gmail-readlist-option="default"])');
 		await expect(techOption).toBeFocused();
 		await page.keyboard.press("Space");
+		await expect(techOption).toBeChecked();
+		await expect(page.locator(READLIST_PICKER)).toHaveJSProperty("open", true);
+		await tabTo(page, page.getByRole("button", { name: "Apply readlists" }));
+		await page.keyboard.press("Enter");
 		await expect(page.locator("#gmail-readlist-choice")).toHaveText("All, Tech");
 
 		await tabTo(page, page.locator(`${READLIST_PICKER} summary`));
@@ -475,6 +479,7 @@ test.describe("GMail Newsletters polling keeps the reader's choices", () => {
 		const techSlug = await techOption.getAttribute("data-test-gmail-readlist-option");
 		assert(techSlug, "the Tech readlist option must name its slug");
 		await techOption.click();
+		await page.getByRole("button", { name: "Apply readlists" }).click();
 		await expect(page.locator("#gmail-readlist-choice")).toHaveText("All, Tech");
 		const chosenUrl = page.url();
 

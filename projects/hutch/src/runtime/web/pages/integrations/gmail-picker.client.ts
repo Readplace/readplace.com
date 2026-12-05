@@ -70,13 +70,6 @@ export function initGmailPicker({ document }: GmailPickerDeps): void {
 		[...document.querySelectorAll<HTMLButtonElement>("[data-gmail-autosave]")].find((button) => button.form === form)?.click();
 	});
 	document.addEventListener("change", (event) => {
-		const target = [...document.querySelectorAll<HTMLInputElement>("[data-gmail-readlist-checkbox]")].find((checkbox) => checkbox === event.target);
-		if (target === undefined || target.disabled) return;
-		const form = target.closest<HTMLFormElement>("[data-gmail-readlist-selection]");
-		const confirm = form?.querySelector<HTMLButtonElement>("[data-gmail-confirm-readlists]");
-		confirm?.click();
-	});
-	document.addEventListener("change", (event) => {
 		const target = [...document.querySelectorAll<HTMLInputElement>("[data-gmail-delivery-option]")].find((radio) => radio === event.target);
 		target?.closest<HTMLFormElement>("[data-gmail-readlist-selection]")?.requestSubmit();
 	});
