@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { HAND_PICKED_SCOPE } from "@packages/domain/readlist";
 import type { MarkRelatedPassesRequestedOutcome } from "@packages/provider-contracts/related-articles";
 import assert from "node:assert";
@@ -85,6 +86,10 @@ import type {
 	DeleteArticle,
 	DeleteReadlistArticle,
 	FileIntoLiveReadlist,
+	FileSmartReadlistMatch,
+	CompleteSmartReadlistFiling,
+	AcceptedSmartFiling,
+	SmartReadlistFilingRefusal,
 	FindReadlistFiling,
 	FindReadlistRemoval,
 	PurgeReadlistArticle,
@@ -269,6 +274,13 @@ function toSavedArticle(article: GlobalArticle, userArticle: UserArticle): Saved
 	};
 }
 
+function acceptedFilingIsSameMembership(
+	accepted: AcceptedSmartFiling | undefined,
+	filing: AcceptedSmartFiling,
+): accepted is AcceptedSmartFiling {
+	return isDeepStrictEqual({ ...accepted, sharedSavedAt: undefined }, { ...filing, sharedSavedAt: undefined });
+}
+
 export function initInMemoryArticleStore(options: { handPickedRevision?: (userId: UserId) => string | undefined; now?: () => Date } = {}): {
 	holdBulkArticle(userId: UserId, url: string, now: Date, scope?: ReadlistSlug): (() => boolean) | undefined;
 	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
@@ -341,6 +353,9 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	fileSmartReadlistMatch: FileSmartReadlistMatch;
+	completeSmartReadlistFiling: CompleteSmartReadlistFiling;
+	deleteArticleRow: (url: string) => Promise<void>;
 	markReadlistArticleViewed: MarkReadlistArticleViewed;
 	listUserSavesForUrl: ListUserSavesForUrl;
 	findQueueRowKeys: FindQueueRowKeys;
@@ -453,12 +468,16 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		readlistRemovals.set(readlistRemovalKey(removal), { userId: removal.userId, removedAt: toEventInstant(new Date()) });
 	};
 	const smartMatchRevisions = new Map<string, { userId: UserId; readlist: ReadlistSlug; revision: number }>();
+	const smartFilings = new Map<string, { userId: UserId; readlist: ReadlistSlug; filing: AcceptedSmartFiling }>();
 	const forgetAllRowMarkers = (allKey: string) => {
 		for (const key of readlistRemovals.keys()) {
 			if (key.startsWith(`${allKey}|`)) readlistRemovals.delete(key);
 		}
 		for (const key of smartMatchRevisions.keys()) {
 			if (key.startsWith(`${allKey}|`)) smartMatchRevisions.delete(key);
+		}
+		for (const key of smartFilings.keys()) {
+			if (key.startsWith(`${allKey}|`)) smartFilings.delete(key);
 		}
 	};
 	const findPersonalLibrary: FindPersonalLibrary = async (userId) => {
@@ -1122,7 +1141,11 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		for (const [key, marker] of smartMatchRevisions) {
 			if (key.startsWith(`${allKey}|`)) revisions.set(marker.readlist, marker.revision);
 		}
-		return { kind: "in-all", savedAt: row.savedAt, revisions };
+		const filings = new Map<ReadlistSlug, AcceptedSmartFiling>();
+		for (const [key, entry] of smartFilings) {
+			if (key.startsWith(`${allKey}|`)) filings.set(entry.readlist, entry.filing);
+		}
+		return { kind: "in-all", savedAt: row.savedAt, revisions, filings };
 	};
 
 	const recordSmartMatchRevision: RecordSmartMatchRevision = async ({ userId, storedKey, readlist, revision }) => {
@@ -1135,27 +1158,13 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		return { recorded: true };
 	};
 
-	const fileIntoLiveReadlist: FileIntoLiveReadlist = async (params) => {
-		const definition = readlistDefinitions.get(readlistDefinitionKey(params.userId, params.readlist));
-		if (params.smartRule !== undefined) {
-			const ruleHolds =
-				definition?.filingMode === "smart" && definition.filingRuleRevision === params.smartRule.revision;
-			if (!ruleHolds) return { outcome: "smart-rule-changed" };
-		}
-		if (definition === undefined) {
-			return { outcome: "readlist-gone" };
-		}
-		if (!userArticles.has(userArticleKey(params.userId, ArticleResourceUniqueId.parse(params.url).value))) {
-			return { outcome: "not-in-all" };
-		}
-		const removal = readlistRemovals.get(readlistRemovalKey(params));
-		if (removal !== undefined && removal.removedAt > toEventInstant(params.requestedAt)) {
-			return { outcome: "removed-after-request" };
-		}
+	const landReadlistRow = async (
+		params: Pick<Parameters<FileIntoLiveReadlist>[0], "userId" | "readlist" | "url" | "savedAt" | "provenance" | "suggestionAttribution" | "landsAs">,
+	): Promise<boolean> => {
 		const landsAs = params.landsAs;
 		if (landsAs.status === "read") {
 			const key = userArticleKey(params.userId, ArticleResourceUniqueId.parse(params.url).value, params.readlist);
-			if (userArticles.has(key)) return { outcome: "newer-row-won" };
+			if (userArticles.has(key)) return false;
 			userArticles.set(key, {
 				userId: params.userId,
 				readlist: params.readlist,
@@ -1166,17 +1175,88 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 				provenance: params.provenance,
 				suggestionAttribution: params.suggestionAttribution,
 			});
-		} else {
-			const { wroteUserArticle } = await writeUserRowUnless({
-				readlist: params.readlist,
-				params,
-				saveTrigger: undefined,
-				overtakes: (existing) => existing.savedAt.getTime() >= params.savedAt.getTime(),
-			});
-			if (!wroteUserArticle) return { outcome: "newer-row-won" };
+			return true;
 		}
+		const { wroteUserArticle } = await writeUserRowUnless({
+			readlist: params.readlist,
+			params,
+			saveTrigger: undefined,
+			overtakes: (existing) => existing.savedAt.getTime() >= params.savedAt.getTime(),
+		});
+		return wroteUserArticle;
+	};
+
+	const removedAfter = (params: { userId: UserId; readlist: ReadlistSlug; url: string; requestedAt: Date }) => {
+		const removal = readlistRemovals.get(readlistRemovalKey(params));
+		return removal !== undefined && removal.removedAt > toEventInstant(params.requestedAt);
+	};
+
+	const fileIntoLiveReadlist: FileIntoLiveReadlist = async (params) => {
+		if (!readlistDefinitions.has(readlistDefinitionKey(params.userId, params.readlist))) {
+			return { outcome: "readlist-gone" };
+		}
+		if (!userArticles.has(userArticleKey(params.userId, ArticleResourceUniqueId.parse(params.url).value))) {
+			return { outcome: "not-in-all" };
+		}
+		if (removedAfter(params)) return { outcome: "removed-after-request" };
+		if (!(await landReadlistRow(params))) return { outcome: "newer-row-won" };
 		await bumpArticleSavedAt({ url: params.url, savedAt: new Date() });
 		return { outcome: "filed" };
+	};
+
+	const smartFilingKey = (params: { userId: UserId; readlist: ReadlistSlug; url: string }) =>
+		`${userArticleKey(params.userId, ArticleResourceUniqueId.parse(params.url).value)}|${params.readlist}`;
+
+	const smartRefusal = (params: {
+		userId: UserId;
+		readlist: ReadlistSlug;
+		url: string;
+		filing: AcceptedSmartFiling;
+	}): SmartReadlistFilingRefusal | undefined => {
+		const definition = readlistDefinitions.get(readlistDefinitionKey(params.userId, params.readlist));
+		if (definition?.filingMode !== "smart" || definition.filingRuleRevision !== params.filing.revision) {
+			return "smart-rule-changed";
+		}
+		if (!userArticles.has(userArticleKey(params.userId, ArticleResourceUniqueId.parse(params.url).value))) {
+			return "not-in-all";
+		}
+		if (removedAfter({ ...params, requestedAt: params.filing.requestedAt })) return "removed-after-request";
+		return undefined;
+	};
+
+	const fileSmartReadlistMatch: FileSmartReadlistMatch = async (params) => {
+		const refusal = smartRefusal(params);
+		if (refusal !== undefined) return { outcome: refusal };
+		const { filing } = params;
+		if (!(await landReadlistRow({ ...params, savedAt: filing.rowSavedAt }))) {
+			const accepted = smartFilings.get(smartFilingKey(params))?.filing;
+			return acceptedFilingIsSameMembership(accepted, filing)
+				? { outcome: "filed", filing: accepted }
+				: { outcome: "newer-row-won" };
+		}
+		smartFilings.set(smartFilingKey(params), { userId: params.userId, readlist: params.readlist, filing });
+		return { outcome: "filed", filing };
+	};
+
+	const deleteArticleRow = async (url: string): Promise<void> => {
+		articles.delete(ArticleResourceUniqueId.parse(url).value);
+	};
+
+	const completeSmartReadlistFiling: CompleteSmartReadlistFiling = async (params) => {
+		const refusal = smartRefusal(params);
+		if (refusal !== undefined) return { outcome: refusal };
+		if (!isDeepStrictEqual(smartFilings.get(smartFilingKey(params))?.filing, params.filing)) {
+			return { outcome: "newer-row-won" };
+		}
+		const row = userArticles.get(
+			userArticleKey(params.userId, ArticleResourceUniqueId.parse(params.url).value, params.readlist),
+		);
+		if (row?.savedAt.getTime() !== params.filing.rowSavedAt.getTime()) return { outcome: "newer-row-won" };
+		const article = articles.get(ArticleResourceUniqueId.parse(params.url).value);
+		if (article === undefined) return { outcome: "filed", shared: "article-missing" };
+		if (article.savedAt.getTime() >= params.filing.sharedSavedAt.getTime()) return { outcome: "filed", shared: "already-later" };
+		article.savedAt = params.filing.sharedSavedAt;
+		return { outcome: "filed", shared: "updated" };
 	};
 
 	const deleteAllUserArticles: DeleteAllUserArticles = async (userId) => {
@@ -1198,6 +1278,9 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		}
 		for (const [key, marker] of smartMatchRevisions) {
 			if (marker.userId === userId) smartMatchRevisions.delete(key);
+		}
+		for (const [key, entry] of smartFilings) {
+			if (entry.userId === userId) smartFilings.delete(key);
 		}
 		saveCursors.delete(userId);
 		for (const [key, held] of heldLinks) {
@@ -2079,6 +2162,9 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		findSmartMatchRevisions,
 		recordSmartMatchRevision,
 		fileIntoLiveReadlist,
+		fileSmartReadlistMatch,
+		completeSmartReadlistFiling,
+		deleteArticleRow,
 		markReadlistArticleViewed,
 		listUserSavesForUrl,
 		findQueueRowKeys,

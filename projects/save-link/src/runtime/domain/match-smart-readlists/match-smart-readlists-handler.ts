@@ -16,7 +16,9 @@ import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-compone
 import type { Logger } from "@packages/logger";
 import type { FindArticleCrawlStatus } from "@packages/provider-contracts/article-crawl";
 import type {
-	FileIntoLiveReadlist,
+	AcceptedSmartFiling,
+	CompleteSmartReadlistFiling,
+	FileSmartReadlistMatch,
 	FindArticleById,
 	FindSmartMatchRevisions,
 	ListReadlistDefinitions,
@@ -46,6 +48,18 @@ function isSmart(definition: ReadlistDefinitionData): definition is SmartDefinit
 	return definition.filing?.mode === "smart";
 }
 
+function acceptedFilingFor(params: {
+	filings: ReadonlyMap<ReadlistSlug, AcceptedSmartFiling>;
+	readlist: ReadlistSlug;
+	revision: number;
+	requestedAt: Date;
+}): AcceptedSmartFiling | undefined {
+	const filing = params.filings.get(params.readlist);
+	if (filing?.revision !== params.revision) return undefined;
+	if (filing.requestedAt.getTime() !== params.requestedAt.getTime()) return undefined;
+	return filing;
+}
+
 export function initMatchSmartReadlistsHandler(deps: {
 	findSubscriptionByUserId: FindSubscriptionByUserId;
 	findSmartMatchRevisions: FindSmartMatchRevisions;
@@ -54,7 +68,8 @@ export function initMatchSmartReadlistsHandler(deps: {
 	listReadlistFitOverrides: ListReadlistFitOverrides;
 	findArticleById: FindArticleById;
 	findArticleCrawlStatus: FindArticleCrawlStatus;
-	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	fileSmartReadlistMatch: FileSmartReadlistMatch;
+	completeSmartReadlistFiling: CompleteSmartReadlistFiling;
 	decideReadlistFit: DecideReadlistFit;
 	publishEvent: PublishEvent;
 	logger: Logger;
@@ -64,15 +79,78 @@ export function initMatchSmartReadlistsHandler(deps: {
 }): Handler<SQSEvent, SQSBatchResponse> {
 	const { logger, publishEvent } = deps;
 
+	const completeFiling = async (params: {
+		userId: UserId;
+		storedKey: string;
+		readlist: ReadlistSlug;
+		url: string;
+		filing: AcceptedSmartFiling;
+	}): Promise<NonNullable<MatchedReadlist["filing"]>> => {
+		const { userId, storedKey, readlist, url, filing } = params;
+		const completed = await deps.completeSmartReadlistFiling({ userId, readlist, url, filing });
+		logger.info("[match-smart-readlists] accepted filing completed", {
+			userId,
+			storedKey,
+			readlist,
+			revision: filing.revision,
+			...completed,
+		});
+		return completed.outcome;
+	};
+
+	const resumeOne = async (params: {
+		userId: UserId;
+		storedKey: string;
+		readlist: ReadlistSlug;
+		article: SavedArticle;
+		filing: AcceptedSmartFiling;
+	}): Promise<MatchedReadlist> => {
+		const { userId, storedKey, readlist, article, filing } = params;
+		logger.info("[match-smart-readlists] resuming an accepted filing without a new decision", {
+			userId,
+			storedKey,
+			readlist,
+			revision: filing.revision,
+		});
+		const outcome = await completeFiling({ userId, storedKey, readlist, url: article.url, filing });
+		await deps.recordSmartMatchRevision({ userId, storedKey, readlist, revision: filing.revision });
+		return { readlist, revision: filing.revision, verdict: "keep", filing: outcome };
+	};
+
+	const fileKept = async (params: {
+		userId: UserId;
+		storedKey: string;
+		readlist: ReadlistSlug;
+		article: SavedArticle;
+		savedAt: Date;
+		provenance: NonNullable<SavedArticle["provenance"]>;
+		revision: number;
+	}): Promise<NonNullable<MatchedReadlist["filing"]>> => {
+		const { userId, storedKey, readlist, article, savedAt, provenance, revision } = params;
+		const readAt = article.readAt;
+		const landsAs = readAt !== undefined && readAt >= savedAt ? { status: "read" as const, readAt } : { status: "unread" as const };
+		const filing: AcceptedSmartFiling = {
+			revision,
+			requestedAt: savedAt,
+			rowSavedAt: article.savedAt,
+			sharedSavedAt: deps.now(),
+		};
+		const filed = await deps.fileSmartReadlistMatch({ userId, readlist, url: article.url, provenance, landsAs, filing });
+		if (filed.outcome !== "filed") return filed.outcome;
+		return completeFiling({ userId, storedKey, readlist, url: article.url, filing: filed.filing });
+	};
+
 	const matchOne = async (params: {
 		userId: UserId;
 		storedKey: string;
 		definition: SmartDefinition;
 		article: SavedArticle;
 		savedAt: Date;
+		accepted: AcceptedSmartFiling | undefined;
 	}): Promise<MatchedReadlist> => {
-		const { userId, storedKey, definition, article, savedAt } = params;
+		const { userId, storedKey, definition, article, savedAt, accepted } = params;
 		const readlist: ReadlistSlug = definition.slug;
+		if (accepted !== undefined) return resumeOne({ userId, storedKey, readlist, article, filing: accepted });
 		const purpose = definition.filing.purpose;
 		const purposeVersion = readlistPurposeVersion(purpose);
 		const overrides = await deps.listReadlistFitOverrides({ userId, readlist });
@@ -91,22 +169,10 @@ export function initMatchSmartReadlistsHandler(deps: {
 		});
 		const decision = result.decisions.find(({ id }) => id === "0000");
 		const verdict = decision?.verdict ?? "unsure";
-		let filing: MatchedReadlist["filing"];
-		if (verdict === "keep") {
-			const readAt = article.readAt;
-			const landsAs = readAt !== undefined && readAt >= savedAt ? { status: "read" as const, readAt } : { status: "unread" as const };
-			const filed = await deps.fileIntoLiveReadlist({
-				userId,
-				readlist,
-				url: article.url,
-				savedAt: article.savedAt,
-				provenance,
-				requestedAt: savedAt,
-				landsAs,
-				smartRule: { revision: definition.filing.revision },
-			});
-			filing = filed.outcome;
-		}
+		const filing =
+			verdict === "keep"
+				? await fileKept({ userId, storedKey, readlist, article, savedAt, provenance, revision: definition.filing.revision })
+				: undefined;
 		await deps.recordSmartMatchRevision({ userId, storedKey, readlist, revision: definition.filing.revision });
 		deps.decisionLog.info({
 			level: "INFO",
@@ -199,7 +265,21 @@ export function initMatchSmartReadlistsHandler(deps: {
 			const crawl = await deps.findArticleCrawlStatus(article.url);
 			if (crawl?.status === "pending") throw new SmartMatchMetadataPendingError(storedKey);
 			const settled = await Promise.allSettled(
-				eligible.map((definition) => matchOne({ userId, storedKey, definition, article, savedAt })),
+				eligible.map((definition) =>
+					matchOne({
+						userId,
+						storedKey,
+						definition,
+						article,
+						savedAt,
+						accepted: acceptedFilingFor({
+							filings: matched.filings,
+							readlist: definition.slug,
+							revision: definition.filing.revision,
+							requestedAt: savedAt,
+						}),
+					}),
+				),
 			);
 			const readlists = settled.map((outcome) => {
 				if (outcome.status === "rejected") throw outcome.reason;

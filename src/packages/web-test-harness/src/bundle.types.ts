@@ -193,6 +193,8 @@ import type {
 	DeleteReadlistArticle,
 	PurgeReadlistArticle,
 	FileIntoLiveReadlist,
+	FileSmartReadlistMatch,
+	CompleteSmartReadlistFiling,
 	FindReadlistFiling,
 	FindReadlistRemoval,
 	MarkReadlistArticleViewed,
@@ -576,6 +578,9 @@ export interface ArticleStoreBundle {
 	deleteReadlistArticle: DeleteReadlistArticle;
 	purgeReadlistArticle: PurgeReadlistArticle;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	fileSmartReadlistMatch: FileSmartReadlistMatch;
+	completeSmartReadlistFiling: CompleteSmartReadlistFiling;
+	deleteArticleRow: (url: string) => Promise<void>;
 	findReadlistFiling: FindReadlistFiling;
 	findReadlistRemoval: FindReadlistRemoval;
 	markReadlistArticleViewed: MarkReadlistArticleViewed;
