@@ -20,6 +20,9 @@ const IdentityItem = z.object({
 type IdentityRow = z.infer<typeof IdentityItem>;
 
 const IDENTITY_ATTRIBUTES = ["url", "rowKind", "originalUrl", "aliasTargetUrl", "aliasOriginalUrl", "ownerUserId"] as const;
+const MAX_ALIAS_HOPS = 3;
+
+type AliasLookup = { storedKey: string; targetKey: string; visited: Set<string> };
 
 function identityOfStoredRow(row: IdentityRow | undefined): HeldLinkIdentity | { kind: "follow"; targetUrl: string } {
 	if (row === undefined) return { kind: "unresolved", gap: "missing" };
@@ -66,28 +69,47 @@ export function initDynamoDbHeldLinkIdentities(deps: {
 	const findHeldLinkIdentities: FindHeldLinkIdentities = async ({ userId, storedKeys }) => {
 		const identities = new Map<string, HeldLinkIdentity>();
 		const stored = await readRows(storedKeys);
-		const follows: { storedKey: string; targetKey: string }[] = [];
+		let follows: AliasLookup[] = [];
 		for (const storedKey of new Set(storedKeys)) {
 			const identity = identityOfStoredRow(stored.get(storedKey));
 			if (identity.kind === "follow") {
-				follows.push({ storedKey, targetKey: identityRowKey(identity.targetUrl) });
+				follows.push({ storedKey, targetKey: identityRowKey(identity.targetUrl), visited: new Set([storedKey]) });
 				continue;
 			}
 			identities.set(storedKey, identity);
 		}
-		if (follows.length === 0) return identities;
 
-		const targets = await readRows(follows.map((follow) => follow.targetKey));
-		for (const { storedKey, targetKey } of follows) {
-			const row = targets.get(targetKey);
-			if (row === undefined) {
-				identities.set(storedKey, { kind: "unresolved", gap: "missing-target" });
-				continue;
+		for (let hop = 1; follows.length > 0; hop++) {
+			const lookups = follows.filter(({ storedKey, targetKey, visited }) => {
+				if (!visited.has(targetKey)) return true;
+				identities.set(storedKey, { kind: "unresolved", gap: "alias-cycle" });
+				return false;
+			});
+			const targets = await readRows(lookups.map(({ targetKey }) => targetKey));
+			follows = [];
+
+			for (const { storedKey, targetKey, visited } of lookups) {
+				const row = targets.get(targetKey);
+				if (row === undefined) {
+					identities.set(storedKey, { kind: "unresolved", gap: "missing-target" });
+					continue;
+				}
+				if (row.rowKind !== "alias") {
+					identities.set(storedKey, identityOfTarget({ row, targetKey, userId }));
+					continue;
+				}
+				if (row.aliasTargetUrl === undefined) {
+					identities.set(storedKey, { kind: "unresolved", gap: "missing-target" });
+					continue;
+				}
+				if (hop === MAX_ALIAS_HOPS) {
+					identities.set(storedKey, { kind: "unresolved", gap: "alias-depth-exceeded" });
+					continue;
+				}
+
+				visited.add(targetKey);
+				follows.push({ storedKey, targetKey: identityRowKey(row.aliasTargetUrl), visited });
 			}
-			identities.set(
-				storedKey,
-				row.rowKind === "alias" ? { kind: "unresolved", gap: "chained-alias" } : identityOfTarget({ row, targetKey, userId }),
-			);
 		}
 		return identities;
 	};

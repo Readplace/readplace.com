@@ -82,18 +82,42 @@ describe("findHeldLinkIdentities", () => {
 		assert.deepEqual(reads, [["news.a.com/story", "a.com/story"], ["b.com/story"]]);
 	});
 
-	it("normalizes a long target to its hashed alias key and refuses the alias it holds", async () => {
+	it("resolves converging three-hop chains through a hashed intermediate alias", async () => {
 		const longTarget = `https://long.example/${"a".repeat(2100)}`;
 		const hashedKey = `#alias-sha256-v1:${createHash("sha256").update(`long.example/${"a".repeat(2100)}`).digest("hex")}`;
 		const { findHeldLinkIdentities, reads } = createFakeArticles([
 			legacyAlias("a.com/short", longTarget),
-			{ ...legacyAlias(hashedKey, "https://b.com/post"), aliasOriginalUrl: longTarget },
+			legacyAlias("news.a.com/short", longTarget),
+			{ ...legacyAlias(hashedKey, "https://b.com/hop"), aliasOriginalUrl: longTarget },
+			legacyAlias("b.com/hop", "https://b.com/post"),
+			article("b.com/post", "https://b.com/post"),
 		]);
 
-		const found = await findHeldLinkIdentities({ userId: READER, storedKeys: ["a.com/short"] });
+		const found = await findHeldLinkIdentities({
+			userId: READER,
+			storedKeys: ["a.com/short", "news.a.com/short"],
+		});
 
-		assert.deepEqual([...found], [["a.com/short", { kind: "unresolved", gap: "chained-alias" }]]);
-		assert.deepEqual(reads, [["a.com/short"], [hashedKey]]);
+		assert.deepEqual(Object.fromEntries(found), {
+			"a.com/short": { kind: "canonical-alias", canonicalUrl: "https://b.com/post" },
+			"news.a.com/short": { kind: "canonical-alias", canonicalUrl: "https://b.com/post" },
+		});
+		assert.deepEqual(reads, [["a.com/short", "news.a.com/short"], [hashedKey], ["b.com/hop"], ["b.com/post"]]);
+	});
+
+	it("reports a chain that needs a fourth hop before fetching that hop", async () => {
+		const { findHeldLinkIdentities, reads } = createFakeArticles([
+			legacyAlias("a.com/start", "https://b.com/one"),
+			legacyAlias("b.com/one", "https://b.com/two"),
+			legacyAlias("b.com/two", "https://b.com/three"),
+			legacyAlias("b.com/three", "https://b.com/post"),
+			article("b.com/post", "https://b.com/post"),
+		]);
+
+		const found = await findHeldLinkIdentities({ userId: READER, storedKeys: ["a.com/start"] });
+
+		assert.deepEqual([...found], [["a.com/start", { kind: "unresolved", gap: "alias-depth-exceeded" }]]);
+		assert.deepEqual(reads, [["a.com/start"], ["b.com/one"], ["b.com/two"], ["b.com/three"]]);
 	});
 
 	it("retries unprocessed keys and reassembles the answer against the held keys", async () => {
@@ -119,8 +143,10 @@ describe("findHeldLinkIdentities", () => {
 			{ url: "a.com/no-original" },
 			{ url: "a.com/no-target", rowKind: "alias" },
 			legacyAlias("a.com/gone-target", "https://gone.com/x"),
-			legacyAlias("a.com/chained", "https://hop.com/x"),
-			legacyAlias("hop.com/x", "https://b.com/m"),
+			legacyAlias("a.com/missing-intermediate-pointer", "https://hop.com/x"),
+			{ url: "hop.com/x", rowKind: "alias" },
+			legacyAlias("a.com/cycle", "https://hop.com/loop"),
+			legacyAlias("hop.com/loop", "https://a.com/cycle"),
 			legacyAlias("a.com/mismatch", "https://b.com/m"),
 			article("b.com/m", "https://elsewhere.com/m"),
 			legacyAlias("a.com/no-canonical-original", "https://b.com/n"),
@@ -134,7 +160,8 @@ describe("findHeldLinkIdentities", () => {
 				"a.com/no-original",
 				"a.com/no-target",
 				"a.com/gone-target",
-				"a.com/chained",
+				"a.com/missing-intermediate-pointer",
+				"a.com/cycle",
 				"a.com/mismatch",
 				"a.com/no-canonical-original",
 			],
@@ -145,7 +172,8 @@ describe("findHeldLinkIdentities", () => {
 			"a.com/no-original": { kind: "unresolved", gap: "no-original-url" },
 			"a.com/no-target": { kind: "unresolved", gap: "missing-target" },
 			"a.com/gone-target": { kind: "unresolved", gap: "missing-target" },
-			"a.com/chained": { kind: "unresolved", gap: "chained-alias" },
+			"a.com/missing-intermediate-pointer": { kind: "unresolved", gap: "missing-target" },
+			"a.com/cycle": { kind: "unresolved", gap: "alias-cycle" },
 			"a.com/mismatch": { kind: "unresolved", gap: "unverified-target" },
 			"a.com/no-canonical-original": { kind: "unresolved", gap: "unverified-target" },
 		});
@@ -153,9 +181,11 @@ describe("findHeldLinkIdentities", () => {
 
 	it("resolves a private upload only for the reader who owns it", async () => {
 		const { findHeldLinkIdentities } = createFakeArticles([
-			legacyAlias("a.com/mine", "https://uploads.readplace.invalid/mine"),
+			legacyAlias("a.com/mine", "https://b.com/mine"),
+			legacyAlias("b.com/mine", "https://uploads.readplace.invalid/mine"),
 			article("uploads.readplace.invalid/mine", "https://uploads.readplace.invalid/mine", { ownerUserId: READER }),
-			legacyAlias("a.com/theirs", "https://uploads.readplace.invalid/theirs"),
+			legacyAlias("a.com/theirs", "https://b.com/theirs"),
+			legacyAlias("b.com/theirs", "https://uploads.readplace.invalid/theirs"),
 			article("uploads.readplace.invalid/theirs", "https://uploads.readplace.invalid/theirs", { ownerUserId: OTHER_READER }),
 		]);
 

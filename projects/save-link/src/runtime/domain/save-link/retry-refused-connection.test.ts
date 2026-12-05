@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { Logger } from "@packages/logger";
 import { SaveAttemptIdSchema } from "@packages/domain/article";
 import type { CrawlAndFinalizeArticle, CrawlAndFinalizeResult } from "@packages/finalize-article";
-import { REFUSED_CONNECTION_RETRY_DELAY_MS, withRefusedConnectionRetry } from "./retry-refused-connection";
+import { REFUSED_CONNECTION_RETRY_DELAYS_MS, withRefusedConnectionRetry } from "./retry-refused-connection";
 
 const ORIGINAL = "https://www.example.com/article";
 const CAPTURE = "https://web.archive.org/web/https://www.example.com/article";
@@ -59,18 +59,28 @@ describe("withRefusedConnectionRetry", () => {
 
 		assert.equal(result, fetched);
 		assert.deepEqual(crawls, [params, params]);
-		assert.deepEqual(delays, [REFUSED_CONNECTION_RETRY_DELAY_MS]);
-		assert.deepEqual(warns, [["[ArchiveCapture] connection refused, retrying once", { url: ORIGINAL, fetchUrl: CAPTURE }]]);
+		assert.deepEqual(delays, [5_000]);
+		assert.deepEqual(warns, [["[ArchiveCapture] connection refused, retrying", { url: ORIGINAL, fetchUrl: CAPTURE, retry: 1, delayMs: 5_000 }]]);
 	});
 
-	it("retries only once when the origin refuses the connection again", async () => {
-		const { crawl, crawls, delays, params } = createCrawl([refused, refused]);
+	it("keeps retrying with longer pauses while the origin goes on refusing, and returns the first result that is not a refusal", async () => {
+		const { crawl, crawls, delays, params } = createCrawl([refused, refused, refused, fetched]);
+
+		const result = await crawl(params);
+
+		assert.equal(result, fetched);
+		assert.equal(crawls.length, 4);
+		assert.deepEqual(delays, [5_000, 10_000, 20_000]);
+	});
+
+	it("returns the last refusal once every retry was refused", async () => {
+		const { crawl, crawls, delays, params } = createCrawl([refused, refused, refused, refused, refused]);
 
 		const result = await crawl(params);
 
 		assert.equal(result, refused);
-		assert.equal(crawls.length, 2);
-		assert.deepEqual(delays, [REFUSED_CONNECTION_RETRY_DELAY_MS]);
+		assert.equal(crawls.length, 5);
+		assert.deepEqual(delays, REFUSED_CONNECTION_RETRY_DELAYS_MS);
 	});
 
 	it("does not retry a failure that is not a refused connection", async () => {

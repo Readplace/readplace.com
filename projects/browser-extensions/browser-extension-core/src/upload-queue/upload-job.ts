@@ -5,6 +5,7 @@ const UploadJobBaseSchema = z.object({
 	id: z.string(),
 	url: z.string(),
 	title: z.string().optional(),
+	pickGesture: z.string().optional(),
 	attempts: z.number().int().nonnegative(),
 	nextAttemptAt: z.number().int(),
 	createdAt: z.number().int(),

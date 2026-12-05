@@ -89,6 +89,7 @@ export function toArticleCollectionEntity(
 	result: FindArticlesResult,
 	queryParams: CollectionQueryParams,
 	options: {
+		pickGesture?: string;
 		tabs: readonly StatusTab[];
 		readlists: readonly ReadlistOption[];
 		pinnedReadlists: readonly ReadlistSlug[];
@@ -248,6 +249,7 @@ export function toArticleCollectionEntity(
 				fields: [
 					{ name: "url", type: "url" },
 					{ name: "readlists", type: "text", maxItems: READLIST_MAX_PER_USER },
+					{ name: "pickGesture", type: "hidden", value: options.pickGesture },
 				],
 			},
 			{
@@ -278,6 +280,7 @@ export function toArticleCollectionEntity(
 					{ name: "title", type: "text" },
 					{ name: "size", type: "number" },
 					{ name: "captureTrigger", type: "text" },
+					{ name: "pickGesture", type: "hidden", value: options.pickGesture },
 				],
 			},
 			{
@@ -301,7 +304,7 @@ export function toArticleCollectionEntity(
 				name: "lookup-article",
 				href: "/queue?lookup=1",
 				method: "GET",
-				fields: [{ name: "url", type: "url" }],
+				fields: [{ name: "url", type: "url" }, { name: "preparePick", type: "text" }],
 			},
 			findArticlesAction(queryParams),
 			// Mints a browser session cookie from the bearer token so a client's

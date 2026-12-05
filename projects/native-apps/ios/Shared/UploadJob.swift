@@ -13,6 +13,7 @@ struct UploadJob: Codable, Equatable {
 	var attempts: Int
 	var nextAttemptAt: Date
 	let createdAt: Date
+	var pickGesture: String? = nil
 
 	static let retryDelays: [TimeInterval] = [60, 300, 900, 3600, 10800, 21600]
 	static let maxAttempts = 8

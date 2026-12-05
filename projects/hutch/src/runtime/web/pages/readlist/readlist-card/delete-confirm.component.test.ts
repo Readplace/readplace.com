@@ -211,10 +211,10 @@ describe("renderDeleteMenuItems", () => {
 		return parseHTML(`<div>${renderDeleteMenuItems(input)}</div>`).document;
 	}
 
-	it("only shows the scoped removal control in the reader, with no account-wide delete confirmation", () => {
+	it("shows the scoped removal control on the card and in the reader, with no account-wide delete confirmation", () => {
 		const deletion = buildArticleDeletion({ articleId: "abc123", query: "?scope=hand-picked", acknowledged: false, removePick: true });
 		expect(deletion.confirm).toBeUndefined();
-		expect(renderDeleteMenuItems({ deletion, surface: "queue-card" })).toBe("");
+		expect(renderDeleteMenuItems({ deletion, surface: "queue-card" })).toContain("Remove from Hand Picked");
 		expect(renderDeleteMenuItems({ deletion, surface: "reader" })).toContain("Remove from Hand Picked");
 	});
 

@@ -18,6 +18,7 @@ interface ArticleMoveDestination {
 
 export interface ArticleMoveViewModel {
 	articleId: string;
+	pickFields?: readonly { name: string; value: string }[];
 	popoverId: string;
 	mode: "move" | "add";
 	from: ReadlistSlug;
@@ -78,6 +79,7 @@ function picksInOneClick(move: ArticleMoveViewModel): boolean {
 
 const MOVE_DIALOG_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions readlist-move" method="POST" action="{{action}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-readlist-filter-scope data-test-form="readlist-move">
 	<input type="hidden" name="from" value="{{from}}">
+	{{#each pickFields}}<input type="hidden" name="{{name}}" value="{{value}}">{{/each}}
 	{{{filterHtml}}}
 	<div class="readlist-move__list">
 		<fieldset class="readlist-move__options">
@@ -104,6 +106,7 @@ const MOVE_DIALOG_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions read
 
 const MOVE_FALLBACK_TEMPLATE = `<form class="readlist-article__menu-form readlist-article__fallback readlist-article__move-fallback" method="POST" action="{{action}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none">
 	<input type="hidden" name="from" value="{{from}}">
+	{{#each pickFields}}<input type="hidden" name="{{name}}" value="{{value}}">{{/each}}
 	<div class="form-field">
 		<label class="form-field__label" for="{{selectId}}">{{fallbackLabel}}</label>
 		<div class="form-input form-input--within form-input--select">
@@ -138,6 +141,7 @@ function renderMoveDialog(move: ArticleMoveViewModel, title: string): string {
 		actionsHtml: render(MOVE_DIALOG_ACTIONS_TEMPLATE, {
 			action: moveAction(move),
 			from: move.from,
+			pickFields: move.pickFields,
 			popoverId: move.popoverId,
 			commitLabel: copy.commitLabel,
 			choice: MOVE_CHOICE[move.mode],
@@ -199,6 +203,7 @@ export function renderMoveMenuItems(input: { move: ArticleMoveViewModel }): stri
 			: render(MOVE_FALLBACK_TEMPLATE, {
 					action: moveAction(move),
 					from: move.from,
+					pickFields: move.pickFields,
 					selectId: `readlist-move-select-${move.articleId}`,
 					fallbackLabel: copy.fallbackLabel,
 					commitLabel: copy.commitLabel,

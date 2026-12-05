@@ -62,7 +62,7 @@ export function initSaveArticleUnderstanding(): Map<string, ActionHandler> {
 						 * the response (RFC 7240). */
 						Prefer: "return=representation",
 					},
-					body: JSON.stringify({ url: fields.url }),
+					body: JSON.stringify({ url: fields.url, pickGesture: fields.pickGesture }),
 				},
 			);
 			if (!response.ok) {
@@ -206,6 +206,7 @@ export function initSaveContentUnderstanding(deps: {
 			const formData = new FormData();
 			formData.append("url", input.url);
 			formData.append("mediaType", input.mediaType);
+			if (input.pickGesture) formData.append("pickGesture", input.pickGesture);
 			if (input.title) formData.append("title", input.title);
 			formData.append("content", blob, filename);
 			const actionUrl = resolveHref({ base: context.serverUrl, href: sirenAction.href });
@@ -219,6 +220,7 @@ export function initSaveContentUnderstanding(deps: {
 			);
 			if (!response.ok) {
 				const fallbackFields: Record<string, string> = { url: input.url };
+				if (input.pickGesture) fallbackFields.pickGesture = input.pickGesture;
 				if (input.title) fallbackFields.title = input.title;
 				return followSaveFallback({
 					response,
@@ -314,6 +316,7 @@ export function initListArticlesUnderstanding(): Map<string, ActionHandler> {
 					messages: [],
 				};
 			const body = SirenCollectionResponseSchema.parse(await readSirenBody(response));
+			if (fields?.preparePick) return context.parseCollection(body);
 			const items = body.entities.map((entity) => context.resolveItem(entity));
 			return {
 				items,

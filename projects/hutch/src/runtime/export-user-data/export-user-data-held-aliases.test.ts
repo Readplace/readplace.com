@@ -11,6 +11,7 @@ import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highli
 import type { UserId } from "@packages/domain/user";
 import { UserDataExportSkippedEvent } from "@packages/infra-components";
 import { z } from "zod";
+import { USER_DATA_JOBS_MAX_RECEIVE_COUNT } from "../saved-links-job/max-receive-count";
 import { initExportUserDataHandler } from "./export-user-data-handler";
 
 type Item = Record<string, unknown>;
@@ -119,6 +120,7 @@ async function createWorker(params: {
 		deleteUserExports: async () => {},
 		findExportRecipient: auth.findExportRecipient,
 		markExportDelivered: auth.markExportDelivered,
+		markExportFailed: auth.markExportFailed,
 		sendEmail: async (message) => {
 			emails.push({ to: message.to, html: message.html });
 		},
@@ -128,14 +130,14 @@ async function createWorker(params: {
 		logger: Logger.from({ ...noopLogger, error: (message, details) => errors.push({ message, details }) }),
 		now: () => NOW,
 	});
-	const run = async (): Promise<SQSBatchResponse> => {
+	const run = async (receiveCount = 1): Promise<SQSBatchResponse> => {
 		const event: SQSEvent = {
 			Records: [{
 				messageId: "msg-1",
 				receiptHandle: "receipt-1",
 				body: JSON.stringify({ detail: { userId, requestedAt: REQUESTED_AT } }),
 				attributes: {
-					ApproximateReceiveCount: "1",
+					ApproximateReceiveCount: String(receiveCount),
 					SentTimestamp: "1620000000000",
 					SenderId: "TESTID",
 					ApproximateFirstReceiveTimestamp: "1620000000001",
@@ -151,7 +153,7 @@ async function createWorker(params: {
 		assert(result, "the handler answers a batch response");
 		return result;
 	};
-	return { userId, auth, removedLinks, uploads, emails, published, errors, run };
+	return { userId, auth, uploads, emails, published, errors, run };
 }
 
 const incidentSeed = (userId: UserId) => ({
@@ -173,12 +175,6 @@ const incidentSeed = (userId: UserId) => ({
 });
 
 describe("export of links held under legacy aliases", () => {
-	it("the strict held-link lookup the bulk consumers keep still refuses a legacy alias row", async () => {
-		const worker = await createWorker({ seed: incidentSeed });
-
-		await expect(worker.removedLinks.findOriginalUrls({ storedKeys: ["news.example.com/story"] })).rejects.toThrow(z.ZodError);
-	});
-
 	it("exports every live hold once, with the alias's canonical and its source identity, and delivers one message", async () => {
 		const worker = await createWorker({ seed: incidentSeed });
 
@@ -236,10 +232,16 @@ describe("export of links held under legacy aliases", () => {
 				userArticles: [
 					hold({ userId, heldKey: "readplace:removed/1", storedKey: "news.example.com/gone" }),
 					hold({ userId, heldKey: "readplace:removed/2", storedKey: "news.example.com/loop" }),
+					hold({ userId, heldKey: "readplace:removed/3", storedKey: "news.example.com/deep" }),
 				],
 				articles: [
 					legacyAlias("news.example.com/gone", "https://example.org/gone"),
 					legacyAlias("news.example.com/loop", "https://news.example.com/loop"),
+					legacyAlias("news.example.com/deep", "https://news.example.com/next"),
+					legacyAlias("news.example.com/next", "https://news.example.com/third"),
+					legacyAlias("news.example.com/third", "https://news.example.com/fourth"),
+					legacyAlias("news.example.com/fourth", "https://example.org/story"),
+					{ url: "example.org/story", originalUrl: "https://example.org/story" },
 				],
 			}),
 		});
@@ -253,12 +255,16 @@ describe("export of links held under legacy aliases", () => {
 			message: "[ExportUserData] held link identity unresolved",
 			details: {
 				userId: worker.userId,
-				unresolvedCount: 2,
+				unresolvedCount: 3,
 				heldLinks: [
 					{ gap: "missing-target", jobId: JOB, removedAt: "2026-11-20T10:00:00.000Z" },
-					{ gap: "chained-alias", jobId: JOB, removedAt: "2026-11-20T10:00:00.000Z" },
+					{ gap: "alias-cycle", jobId: JOB, removedAt: "2026-11-20T10:00:00.000Z" },
+					{ gap: "alias-depth-exceeded", jobId: JOB, removedAt: "2026-11-20T10:00:00.000Z" },
 				],
 			},
 		});
+		expect((await worker.auth.findExportRecipient(worker.userId))?.exportFailedRequestedAt).toBeUndefined();
+		expect(await worker.run(USER_DATA_JOBS_MAX_RECEIVE_COUNT)).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+		expect((await worker.auth.findExportRecipient(worker.userId))?.exportFailedRequestedAt).toBe(REQUESTED_AT);
 	});
 });

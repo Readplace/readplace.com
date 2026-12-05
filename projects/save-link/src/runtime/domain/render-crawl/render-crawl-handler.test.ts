@@ -1801,7 +1801,7 @@ describe("initRenderCrawlHandler", () => {
 		});
 
 		it("parks the crawl awaiting a reader, before any residential render or budget, when the free legs saw no block evidence", async () => {
-			const renderPage = renderPageAnswering({ direct: failed("net::ERR_TIMED_OUT") });
+			const renderPage = renderPageAnswering({ direct: failed("net::ERR_HTTP2_PROTOCOL_ERROR") });
 			const consumeRenderCrawlBudget = jest.fn().mockResolvedValue({ allowed: true });
 			const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
 			const info = jest.fn();
@@ -1815,7 +1815,7 @@ describe("initRenderCrawlHandler", () => {
 			expect(consumeRenderCrawlBudget).not.toHaveBeenCalled();
 			expect(structuredEvents(info, "paid-render-deferred")).toEqual([{
 				level: "INFO", event: "paid-render-deferred", url: URL, saveAttemptId: "attempt-1", awaiting: "render-residential-per-gb",
-				direct: { kind: "failed", detail: "net::ERR_TIMED_OUT", requests: oneRequest, resourceHosts: oneDocumentHost },
+				direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR", requests: oneRequest, resourceHosts: oneDocumentHost },
 			}]);
 			expect(logParseError).not.toHaveBeenCalled();
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlAwaitingReader, { url: URL, input: { deferredLeg: "render-residential-per-gb", saveAttemptId: "attempt-1", withdrawal: "unless-published" } });
@@ -1850,8 +1850,8 @@ describe("initRenderCrawlHandler", () => {
 
 			expect(structuredEvents(info, "paid-render-deferred")).toEqual([]);
 			expect(structuredEvents(info, "paid-render-deferred-leg-report")).toHaveLength(1);
-			expect(structuredEvents(warn, "publisher-crawl-denied")).toMatchObject([{ httpStatus: 429 }]);
-			expect(logParseError).not.toHaveBeenCalled();
+			expect(structuredEvents(warn, "publisher-crawl-denied")).toEqual([]);
+			expect(logParseError).toHaveBeenCalledWith({ url: URL, reason: "crawl-blocked: HTTP 429" });
 			expect(proxiedCrawlArticle).not.toHaveBeenCalled();
 			expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url: URL, input: { reason: { kind: "blocked", cause: "rate-limited" }, saveAttemptId: "attempt-1" } });
 		});
@@ -1884,11 +1884,13 @@ describe("initRenderCrawlHandler", () => {
 			const logParseError = jest.fn();
 			const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
 			const info = jest.fn();
-			const handler = createHandler({ ...deferringLedger(), logger: { ...noopLogger, info }, logParseError, transitionAndPersist, renderPage: renderPageAnswering({ direct: failed("net::ERR_HTTP2_PROTOCOL_ERROR") }) });
+			const logCrawlOutcome = jest.fn();
+			const handler = createHandler({ ...deferringLedger(), logger: { ...noopLogger, info }, logParseError, logCrawlOutcome, transitionAndPersist, renderPage: renderPageAnswering({ direct: failed("net::ERR_HTTP2_PROTOCOL_ERROR") }) });
 
 			await run(handler, { url: URL, unsupportedReason: "blocked" });
 
 			expect(logParseError).not.toHaveBeenCalled();
+			expect(logCrawlOutcome).toHaveBeenCalledWith(expect.objectContaining({ url: URL, thisTier: "tier-1", thisTierStatus: "failed" }));
 			expect(structuredEvents(info, "paid-render-deferred")).toEqual([{
 				level: "INFO", event: "paid-render-deferred", url: URL, saveAttemptId: "attempt-1", awaiting: "render-web-unlocker-render",
 			}]);

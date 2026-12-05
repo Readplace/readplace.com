@@ -40,6 +40,7 @@ import type {
 	FindEmailByUserId,
 	FindExportRecipient,
 	MarkExportDelivered,
+	MarkExportFailed,
 	FindSessionAdminMfaVerifiedAt,
 	FindSessionOAuthGrant,
 	FindSessionReadlistFilter,
@@ -106,6 +107,7 @@ const UserRow = z.object({
 	activationThresholdReachedAt: dynamoField(z.string()),
 	keepOfferDismissedAt: dynamoField(z.string()),
 	exportDeliveredRequestedAt: dynamoField(z.string()),
+	exportFailedRequestedAt: dynamoField(z.string()),
 	ageLockedAt: dynamoField(z.string()),
 });
 
@@ -197,6 +199,7 @@ export function initDynamoDbAuth(deps: {
 	clearAgeLock: ClearAgeLock;
 	findExportRecipient: FindExportRecipient;
 	markExportDelivered: MarkExportDelivered;
+	markExportFailed: MarkExportFailed;
 	countEarlyIntentionalSave: CountEarlyIntentionalSave;
 	markEmailVerified: MarkEmailVerified;
 	markSessionEmailVerified: MarkSessionEmailVerified;
@@ -637,13 +640,14 @@ export function initDynamoDbAuth(deps: {
 		if (email === null) return null;
 		const row = await users.get(
 			{ email },
-			{ projection: ["email", "userId", "deletedAt", "exportDeliveredRequestedAt", "kindleAddress"], consistentRead: true },
+			{ projection: ["email", "userId", "deletedAt", "exportDeliveredRequestedAt", "exportFailedRequestedAt", "kindleAddress"], consistentRead: true },
 		);
 		if (row === undefined || row.userId !== userId) return null;
 		return {
 			email: row.email,
 			deletedAt: row.deletedAt,
 			exportDeliveredRequestedAt: row.exportDeliveredRequestedAt,
+			exportFailedRequestedAt: row.exportFailedRequestedAt,
 			kindleAddress: row.kindleAddress,
 		};
 	};
@@ -655,6 +659,20 @@ export function initDynamoDbAuth(deps: {
 				UpdateExpression: "SET exportDeliveredRequestedAt = :requestedAt",
 				ConditionExpression:
 					"attribute_exists(email) AND userId = :userId AND (attribute_not_exists(exportDeliveredRequestedAt) OR exportDeliveredRequestedAt < :requestedAt)",
+				ExpressionAttributeValues: { ":requestedAt": requestedAt, ":userId": userId },
+			}),
+		);
+	};
+
+	const markExportFailed: MarkExportFailed = async ({ userId, requestedAt }) => {
+		const email = await findEmailByUserId(userId);
+		if (email === null) return;
+		await writeIfCondition(() =>
+			users.update({
+				Key: { email },
+				UpdateExpression: "SET exportFailedRequestedAt = :requestedAt",
+				ConditionExpression:
+					"userId = :userId AND attribute_not_exists(deletedAt) AND (attribute_not_exists(exportFailedRequestedAt) OR exportFailedRequestedAt < :requestedAt) AND (attribute_not_exists(exportDeliveredRequestedAt) OR exportDeliveredRequestedAt < :requestedAt)",
 				ExpressionAttributeValues: { ":requestedAt": requestedAt, ":userId": userId },
 			}),
 		);
@@ -858,6 +876,7 @@ export function initDynamoDbAuth(deps: {
 		clearAgeLock,
 		findExportRecipient,
 		markExportDelivered,
+		markExportFailed,
 		countEarlyIntentionalSave,
 		markEmailVerified,
 		markSessionEmailVerified,

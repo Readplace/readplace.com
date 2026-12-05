@@ -37,7 +37,7 @@ export function initBulkPreparation(deps: {
 			if (!article) return false;
 			const pick = named && (spec.source === "picked" || spec.source === "sender") ? (await deps.findArticleById(id, userId))?.personalPickedAt : article.personalPickedAt;
 			if (article.savedAt.toISOString() <= job.createdAt && article.status === spec.status
-				&& ((!personal && spec.source !== "picked") || pick && pick.toISOString() <= job.createdAt)
+				&& ((!personal && spec.source !== "picked") || pick && pick.toISOString() < job.createdAt)
 				&& (spec.source !== "bulk" || article.bulkSave || article.provenance?.kind === "import")
 				&& (!discovery || matchesArticleDiscovery(discoveryCandidateOf(article), discovery))) targets.push({ ...selectionTarget(article), ...(pick ? { picked: true } : {}) });
 			return true;

@@ -46,6 +46,7 @@ class HealBlockedArticle(
 				title = captured.title,
 				captureTrigger = trigger,
 			),
+			attachment = true,
 		)
 		return HealBlockedOutcome.HEALED
 	}

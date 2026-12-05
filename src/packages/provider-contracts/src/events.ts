@@ -1,4 +1,4 @@
-import type { CaptureTrigger, SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
+import type { PersonalPickRequest, CaptureTrigger, SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
 import type { LinkSweepId } from "@packages/domain/inbox";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
@@ -100,6 +100,7 @@ export type PublishRefreshArticleContent = (params: {
 export type PublishSubmitLink = (params: {
 	requestedAt?: string;
 	personalPickAt?: string;
+	personalPickGesture?: PersonalPickRequest;
 	bulkSave?: true;
 	url: string;
 	saveAttemptId: SaveAttemptId;

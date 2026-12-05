@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import request from "supertest";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { useTestServer } from "../../test-app";
+import { newSaveAttemptId } from "@packages/domain/article";
 import { UserIdSchema } from "@packages/domain/user";
 import { createAccessToken, saveAccessTokenForUser } from "../test-helpers/oauth-token";
 import { SIREN_MEDIA_TYPE } from "./siren";
@@ -211,6 +212,45 @@ describe("the public API's documented contract", () => {
 		expect(urlsOf((await sirenGet(harness, { path, token: other })).body)).toEqual([]);
 		expect(urlsOf((await sirenGet(harness, { path: `${lookup.href}&url=invalid`, token })).body)).toEqual([]);
 		expect(urlsOf((await sirenGet(harness, { path: lookup.href, token })).body)).toEqual([]);
+	});
+
+	it("keeps a removal across save retries and attachments, and accepts a newly observed save", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const userId = UserIdSchema.parse("gesture-reader");
+		const token = await saveAccessTokenForUser(harness, userId);
+		const url = "https://example.com/synthetic-gesture";
+		const root = await sirenGet(harness, { path: "/", token });
+		const lookup = actionNamed(root.body, "lookup-article");
+		const prepare = async () => {
+			const observed = await sirenGet(harness, { token, path: `${lookup.href}&${new URLSearchParams({ url, preparePick: "1" })}` });
+			expect(observed.headers["cache-control"]).toContain("no-store");
+			const value = actionNamed(observed.body, "save-article").fields?.find(field => field.name === "pickGesture")?.value;
+			assert(value);
+			return value;
+		};
+		const submit = (pickGesture?: string) => request(harness.server)
+			.post(actionNamed(root.body, "save-article").href).set("Accept", SIREN_MEDIA_TYPE)
+			.set("Authorization", `Bearer ${token}`).send({ url, pickGesture }).expect(201);
+
+		const first = await prepare();
+		await submit(first);
+		const removed = await fixture.articleStore.changePersonalPick({
+			userId, url, picked: false, request: { requestedAt: new Date().toISOString(), attemptId: newSaveAttemptId() },
+		});
+		expect(removed).toBe("updated");
+		const afterRemoval = await fixture.articleStore.readPersonalDecision({ userId, url });
+		await submit(first);
+		await submit();
+		await request(harness.server).post(actionNamed(root.body, "save-content").href)
+			.set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`)
+			.set("X-Readplace-Attachment", "1").field("url", url).field("pickGesture", first).field("mediaType", "text/html")
+			.attach("content", Buffer.from("<p>Synthetic body</p>"), "page.html").expect(201);
+		expect(await fixture.articleStore.readPersonalDecision({ userId, url })).toBe(afterRemoval);
+
+		const fresh = await prepare();
+		await submit(fresh);
+		expect(await fixture.articleStore.readPersonalDecision({ userId, url })).not.toBe(afterRemoval);
 	});
 
 	it("marks only the next link that leads past the pages an offline download resolves with the offline-prefetch class", async () => {

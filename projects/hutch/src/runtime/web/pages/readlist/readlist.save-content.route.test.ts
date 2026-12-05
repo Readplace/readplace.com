@@ -543,7 +543,7 @@ describe("Collection-Siren advertises save-content action", () => {
 			type: "multipart/form-data",
 		}));
 		const fieldNames: string[] = saveContentAction.fields.map((f: { name: string }) => f.name);
-		expect(fieldNames).toEqual(["url", "content", "mediaType", "title", "size", "captureTrigger"]);
+		expect(fieldNames).toEqual(["url", "content", "mediaType", "title", "size", "captureTrigger", "pickGesture"]);
 	});
 
 	it("declares the byte ceiling on save-content's content field", async () => {

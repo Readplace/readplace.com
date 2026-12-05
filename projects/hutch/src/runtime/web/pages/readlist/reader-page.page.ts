@@ -44,6 +44,7 @@ import {
 	READLIST_PATH,
 	readlistReturnQuery,
 } from "./readlist.url";
+import { pickGestureFields } from "./pick-gesture";
 import { type ArticleDeletion, buildArticleDeletion } from "./readlist-card/delete-confirm.component";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type {
@@ -267,15 +268,17 @@ export function initReaderPageRoutes(deps: Pick<
 		};
 	};
 
-	const readerDeletionFor = (req: Request, input: { articleId: string; acknowledged: boolean }): ArticleDeletion => {
+	const readerDeletionFor = (req: Request, input: { article: SavedArticle; acknowledged: boolean }): ArticleDeletion => {
 		const query = [readlistReturnQuery(parseReadlistUrl(req.query)).slice(1), nativeSurfaceQuery(req)]
 			.filter((part) => part !== "")
 			.join("&");
+		const removePick = requestReadlistContext(req).state.readlist === HAND_PICKED_SCOPE;
 		return buildArticleDeletion({
-			articleId: input.articleId,
+			articleId: input.article.id.value,
+			pickFields: removePick ? pickGestureFields(deps.now(), input.article.personalDecision) : undefined,
 			query: query === "" ? "" : `?${query}`,
 			acknowledged: input.acknowledged,
-			removePick: requestReadlistContext(req).state.readlist === HAND_PICKED_SCOPE,
+			removePick,
 		});
 	};
 
@@ -406,7 +409,7 @@ export function initReaderPageRoutes(deps: Pick<
 			crawl: state.crawl,
 			summary: state.summary,
 		});
-		const deletion = readerDeletionFor(req, { articleId: ownedArticle.id.value, acknowledged: deleteAcknowledged });
+		const deletion = readerDeletionFor(req, { article: ownedArticle, acknowledged: deleteAcknowledged });
 
 		if (state.readerView.kind === "not-an-article") {
 			return {

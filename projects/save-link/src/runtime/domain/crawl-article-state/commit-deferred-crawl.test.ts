@@ -406,19 +406,23 @@ describe("initCommitDeferredCrawl", () => {
 	});
 
 	describe("resolveBlocked", () => {
-		it("preserves the terminal error for a different blocked response", async () => {
+		it.each([
+			[401, "edge-block"], [429, "rate-limited"], [451, "edge-block"],
+		] as const)("preserves the terminal error for a blocked HTTP %d and persists the %s cause", async (httpStatus, cause) => {
 			const warn = jest.fn();
 			const { deps, resolveBlocked } = createCommit({ logger: { ...noopLogger, warn } });
 
-			await resolveBlocked({ url, httpStatus: 451, saveAttemptId });
+			const outcome = await resolveBlocked({ url, httpStatus, saveAttemptId });
 
+			expect(outcome).toEqual({ via: "committed-in-process" });
 			expect(warn).not.toHaveBeenCalled();
-			expect(deps.logParseError).toHaveBeenCalledWith({ url, reason: "crawl-blocked: HTTP 451" });
-			expect(deps.transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url, input: { reason: { kind: "blocked", cause: "edge-block" }, saveAttemptId } });
+			expect(deps.logParseError).toHaveBeenCalledWith({ url, reason: `crawl-blocked: HTTP ${httpStatus}` });
+			expect(deps.logCrawlOutcome).toHaveBeenCalledWith(expect.objectContaining({ thisTierStatus: "failed" }));
+			expect(deps.transitionAndPersist).toHaveBeenCalledWith(markCrawlBlocked, { url, input: { reason: { kind: "blocked", cause }, saveAttemptId } });
 		});
 
 		it.each([
-			[200, "edge-block"], [401, "edge-block"], [403, "edge-block"], [429, "rate-limited"],
+			[200, "edge-block"], [403, "edge-block"],
 		] as const)("warns for a classified HTTP %d block and persists the %s cause", async (httpStatus, cause) => {
 			const warn = jest.fn();
 			const { deps, resolveBlocked } = createCommit({ logger: { ...noopLogger, warn } });

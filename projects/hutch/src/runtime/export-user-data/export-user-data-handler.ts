@@ -24,7 +24,7 @@ import type { ListReadlistDefinitions } from "@packages/provider-contracts/artic
 import type { EngagementStarterState } from "@packages/provider-contracts/engagement-starter";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import type { ListAllUserHighlights } from "@packages/provider-contracts/highlights";
-import type { FindExportRecipient, MarkExportDelivered } from "@packages/provider-contracts/auth";
+import type { FindExportRecipient, MarkExportDelivered, MarkExportFailed } from "@packages/provider-contracts/auth";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import type {
 	DeleteUserExports,
@@ -38,6 +38,7 @@ import {
 } from "../web/pages/export/build-export-record";
 import { groupHighlightsByArticle, toExportHighlights } from "../web/pages/export/build-export-highlight";
 import { buildUserDataExportEmailHtml } from "../web/pages/export/user-data-export-email";
+import { USER_DATA_JOBS_MAX_RECEIVE_COUNT } from "../saved-links-job/max-receive-count";
 
 const PAGE_SIZE = 500;
 
@@ -54,6 +55,7 @@ export interface ExportUserDataDependencies {
 	deleteUserExports: DeleteUserExports;
 	findExportRecipient: FindExportRecipient;
 	markExportDelivered: MarkExportDelivered;
+	markExportFailed: MarkExportFailed;
 	sendEmail: SendEmail;
 	publishEvent: PublishEvent;
 	logger: Logger;
@@ -66,7 +68,18 @@ export function initExportUserDataHandler(
 	return initSqsRecordHandler({
 		definition: ExportUserDataCommand,
 		logger: deps.logger,
-		failure: { message: "[ExportUserData] record failed" },
+		failure: {
+			report: async ({ record, error, detail }) => {
+				deps.logger.error("[ExportUserData] record failed", { messageId: record.messageId, error });
+				if (detail !== undefined && record.receiveCount >= USER_DATA_JOBS_MAX_RECEIVE_COUNT) {
+					try {
+						await deps.markExportFailed(detail);
+					} catch (markerError) {
+						deps.logger.error("[ExportUserData] failure status write failed", { messageId: record.messageId, error: markerError });
+					}
+				}
+			},
+		},
 		malformed: { policy: "retry" },
 		handle: (detail) => processCommand(detail, deps),
 	});

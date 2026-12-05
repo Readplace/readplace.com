@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
-import { render } from "@packages/web-shell";
+import { render, renderAlert } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 
 import { EXPORT_DOWNLOAD_TTL_DAYS } from "./export-ttl";
@@ -23,14 +23,25 @@ const EXPORT_LIMIT_REACHED_TEMPLATE = readFileSync(
 const ONE_HOUR_SECONDS = 3600;
 
 type ExportPageParams =
-	| { status: "idle" | "preparing" }
+	| { status: "idle" | "preparing" | "failed" | "delivered" }
 	| { status: "limit-reached"; retryAfterSeconds: number };
 
 function contentOf(params: ExportPageParams): Pick<PageBody, "content" | "statusCode"> {
 	const ttlDays = String(EXPORT_DOWNLOAD_TTL_DAYS);
 	switch (params.status) {
 		case "idle":
-			return { content: { html: render(EXPORT_TEMPLATE, { ttlDays }) } };
+		case "failed":
+		case "delivered": {
+			const status = params.status;
+			const exportAlert = renderAlert({
+				key: "export-result",
+				content: status === "idle" ? undefined : {
+					variant: status === "failed" ? "error" : "success",
+					message: { text: t(`exportResult.${status}`) },
+				},
+			});
+			return { content: { html: render(EXPORT_TEMPLATE, { ttlDays, exportAlert }) } };
+		}
 		case "preparing":
 			return { content: { html: render(EXPORT_PREPARING_TEMPLATE, { ttlDays }) } };
 		case "limit-reached":

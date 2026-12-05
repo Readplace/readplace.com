@@ -5,6 +5,7 @@ import { ALIVE_COOKIE_NAME, ALIVE_COOKIE_VALUE } from "@packages/onboarding-exte
 import type { BuiltInOAuthClientId } from "@packages/supported-clients";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture, createFakeSummaryProvider } from "@packages/test-fixtures";
 import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
+import { MinutesSchema } from "@packages/domain/article";
 import { useTestServer } from "../../../test-app";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
 import { saveAccessTokenForClient } from "../../test-helpers/oauth-token";
@@ -45,7 +46,7 @@ async function readerWithSaves(urls: readonly string[], summary = createFakeSumm
 			.set("Authorization", `Bearer ${token}`)
 			.set("User-Agent", userAgent);
 	};
-	return { fixture, summary, harness, agent, park, fail, commandsFor, sirenAs };
+	return { fixture, summary, harness, agent, park, fail, commandsFor, sirenAs, userId: created.userId };
 }
 
 function cardFor(html: string, url: string): Element {
@@ -262,5 +263,54 @@ describe("a capture-capable viewer leaves a blocked row to the device", () => {
 
 		expect(card.getAttribute("data-card-status")).toBe("pending");
 		expect(commandsFor(url)).toEqual([expect.objectContaining({ surface: "readlist-html" })]);
+	});
+});
+
+describe("the queue list and the reader leave a legacy private destination as it is", () => {
+	const PRIVATE_URLS = ["http://localhost:3000/queue", "http://localhost:3500/", "https://cd.home.arpa/"];
+	const PARSE_ERROR = JSON.stringify({ kind: "parse-error" });
+
+	async function withLegacyPrivateSaves(publicUrl: string) {
+		const reader = await readerWithSaves([publicUrl]);
+		const articleIds = new Map<string, string>();
+		for (const url of PRIVATE_URLS) {
+			const { saved } = await reader.fixture.articleStore.saveArticle({
+				userId: reader.userId,
+				url,
+				metadata: { title: "Legacy local page", siteName: "localhost", excerpt: "", wordCount: 0 },
+				estimatedReadTime: MinutesSchema.parse(1),
+				provenance: { kind: "web" },
+				savedAt: new Date("2026-11-09T09:00:00.000Z"),
+				saveTrigger: "manual",
+			});
+			articleIds.set(url, saved.id.value);
+			await reader.fail(url, PARSE_ERROR);
+		}
+		return { ...reader, articleIds };
+	}
+
+	it("dispatches the public row of a mixed readlist and claims nothing for the private rows", async () => {
+		const publicUrl = "https://example.com/public-failed";
+		const { agent, fail, commandsFor, fixture } = await withLegacyPrivateSaves(publicUrl);
+		await fail(publicUrl, PARSE_ERROR);
+
+		const html = (await agent.get("/queue")).text;
+
+		expect(commandsFor(publicUrl)).toEqual([expect.objectContaining({ url: publicUrl, axes: "crawl-and-summary", surface: "readlist-html" })]);
+		expect(PRIVATE_URLS.map((url) => commandsFor(url).length)).toEqual([0, 0, 0]);
+		expect(PRIVATE_URLS.map((url) => cardFor(html, url).getAttribute("data-card-status"))).toEqual(["terminal", "terminal", "terminal"]);
+		const stored = await Promise.all(PRIVATE_URLS.map((url) => fixture.articleCrawl.findArticleCrawlStatus(url)));
+		expect(stored.map((crawl) => crawl?.status)).toEqual(["failed", "failed", "failed"]);
+	});
+
+	it("opens a private article in the reader without claiming or publishing its crawl", async () => {
+		const { agent, commandsFor, fixture, articleIds } = await withLegacyPrivateSaves("https://example.com/unrelated");
+		const url = "https://cd.home.arpa/";
+
+		const response = await agent.get(`/queue/${articleIds.get(url)}/view`);
+
+		expect(response.status).toBe(200);
+		expect(commandsFor(url)).toEqual([]);
+		expect((await fixture.articleCrawl.findArticleCrawlStatus(url))?.status).toBe("failed");
 	});
 });

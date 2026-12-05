@@ -59,7 +59,7 @@ class DrainUploadJobs(
 			current = readied.job
 			val body = jobs.bytesFile(readied.job).readBytes()
 			try {
-				api.saveContent(through, readied.contentType, body)
+				api.saveContent(through, readied.contentType, body, attachment = true, pickGesture = job.pickGesture)
 			} catch (_: OAuthError) {
 				return false
 			}

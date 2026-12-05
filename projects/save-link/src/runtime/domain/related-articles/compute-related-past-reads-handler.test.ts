@@ -25,6 +25,7 @@ import type { PlanAccess } from "@packages/subscription-access";
 const USER_ID = UserIdSchema.parse("00000000000000000000000000000001");
 const WORK = ReadlistSlugSchema.parse("work");
 const TARGET_URL = "https://example.com/target";
+const PRIVATE_UPLOAD_URL = "https://uploads.readplace.invalid/0123456789abcdef0123456789abcdef";
 const NOW = new Date("2026-09-12T10:00:00.000Z");
 
 const stubAttributes: SQSRecordAttributes = {
@@ -361,13 +362,35 @@ describe("initComputeRelatedPastReadsHandler", () => {
 		expect(deepseekCallFailed).not.toHaveBeenCalled();
 	});
 
-	it("gives up without a retry when the article row is gone on the final receive", async () => {
+	it("dead-letters on the final receive when the article row of a link that is not a private upload is gone", async () => {
+		const { handler, marked, published } = createHandler({ targetLookup: { state: "absent" } });
+		const [record] = command.Records;
+		assert(record, "the command holds one record");
+		const finalReceive: SQSEvent = {
+			Records: [
+				{
+					...record,
+					attributes: {
+						...stubAttributes,
+						ApproximateReceiveCount: String(COMPUTE_RELATED_ARTICLES_MAX_RECEIVE_COUNT),
+					},
+				},
+			],
+		};
+
+		const result = await handler(finalReceive, buildLambdaContext(), () => {});
+
+		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+		expect({ marked, published }).toEqual({ marked: [], published: [] });
+	});
+
+	it("gives up without a retry when a deleted private upload's article row is gone on the final receive", async () => {
 		const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
 		const { handler, marked, published } = createHandler({
 			targetLookup: { state: "absent" },
 			logger,
 		});
-		const [record] = command.Records;
+		const [record] = sqsEvent({ url: PRIVATE_UPLOAD_URL, userId: USER_ID, readlist: "work" }).Records;
 		assert(record, "the command holds one record");
 		const finalReceive: SQSEvent = {
 			Records: [
@@ -386,8 +409,8 @@ describe("initComputeRelatedPastReadsHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(marked).toEqual([]);
 		expect(published).toEqual([]);
-		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] skipped; article row gone after the wait", {
-			url: TARGET_URL,
+		expect(logger.info).toHaveBeenCalledWith("[ComputeRelatedPastReads] skipped; private upload row gone after the wait", {
+			url: PRIVATE_UPLOAD_URL,
 		});
 	});
 

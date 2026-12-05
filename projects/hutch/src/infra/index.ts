@@ -1047,6 +1047,30 @@ const userDataJobsWithSQS = new SqsBackedLambda("user-data-jobs", {
 	batchSize: 1,
 });
 
+assert(userDataJobsWithSQS.ownDlq, "User data jobs require a dead-letter alert topic");
+const exportAliasDepthMetric = { name: "AliasDepthExceeded", namespace: "Readplace/Exports" };
+
+new aws.cloudwatch.LogMetricFilter("export-alias-depth-exceeded-filter", {
+	name: "export-alias-depth-exceeded",
+	logGroupName: userDataJobsLambda.logGroupName,
+	pattern: '{ $.heldLinks[*].gap = "alias-depth-exceeded" }',
+	metricTransformation: { ...exportAliasDepthMetric, value: "1", unit: "Count" },
+});
+
+new aws.cloudwatch.MetricAlarm("export-alias-depth-exceeded-alarm", {
+	name: "export-alias-depth-exceeded-alarm",
+	comparisonOperator: "GreaterThanOrEqualToThreshold",
+	evaluationPeriods: 1,
+	metricName: exportAliasDepthMetric.name,
+	namespace: exportAliasDepthMetric.namespace,
+	period: 300,
+	statistic: "Sum",
+	threshold: 1,
+	treatMissingData: "notBreaching",
+	alarmDescription: "A data export needs more than three alias hops. Search /readplace/errors for alias-depth-exceeded.",
+	alarmActions: [userDataJobsWithSQS.ownDlq.alarmTopicArn],
+});
+
 eventBus.subscribeAll(
 	[DeleteAccountCommand, ExportUserDataCommand, RunSavedLinksJobCommand, PurgeRemovedNewsletterIssuesCommand, RunBulkArticlesCommand, BulkArticlesProgressedEvent, AgeLockDeletionDueCommand],
 	userDataJobsWithSQS,

@@ -46,3 +46,11 @@ export const PROVENANCE_KINDS_KEPT_AGAINST_AUTOMATIC_SAVE: readonly SaveProvenan
 
 export const keepsProvenanceAgainstAutomaticSave = (kind: SaveProvenanceKind | undefined): boolean =>
 	kind === undefined || KEPT_AGAINST_AUTOMATIC_SAVE[kind];
+
+const HAND_PICKED_CLIENTS = new Set([
+	"chrome", "firefox", "iphone", "android",
+]);
+
+export function qualifiesForHandPicked(provenance: SaveProvenance | undefined): boolean {
+	return provenance?.kind === "web" || (provenance?.kind === "client" && HAND_PICKED_CLIENTS.has(provenance.clientName));
+}

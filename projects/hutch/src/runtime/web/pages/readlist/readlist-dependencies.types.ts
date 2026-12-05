@@ -27,6 +27,7 @@ import type {
 	ListReadlistFitOverrides,
 	DeleteReadlistFitOverride,
 	ChangePersonalPick,
+	ReadPersonalDecision,
 	DeleteArticle,
 	DeleteReadlistArticle,
 	PurgeReadlistArticle,
@@ -157,6 +158,7 @@ export interface ReadlistDependencies {
 	saveArticleKeepingPositionWithoutActivity: SaveArticle;
 	saveArticleKeepingPosition: SaveArticle;
 	changePersonalPick: ChangePersonalPick;
+	readPersonalDecision: ReadPersonalDecision;
 	deleteArticle: DeleteArticle;
 	updateArticleStatus: UpdateArticleStatus;
 	markArticleViewed: MarkArticleViewed;

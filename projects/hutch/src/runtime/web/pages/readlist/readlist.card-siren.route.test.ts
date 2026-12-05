@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import request from "supertest";
-import { ReaderArticleHashId } from "@packages/domain/article";
+import { MinutesSchema, ReaderArticleHashId } from "@packages/domain/article";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
@@ -79,6 +79,42 @@ describe("GET /queue/:id/card over Siren", () => {
 		expect(response.headers["cache-control"]).toBe("private, no-cache");
 		expect(response.headers.vary).toContain("Accept");
 		expect(response.headers.vary).toContain("Authorization");
+	});
+
+	it.each(["ios", "android"])("refreshes the %s collection after removing an inferred pick and keeps the canonical save", async (platform) => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN, { handPickedRevision: () => "via-v1" });
+		const harness = useApp(fixture);
+		const token = await createAccessToken(harness);
+		const api = (call: request.Test) => call.set("Accept", SIREN_MEDIA_TYPE)
+			.set("Authorization", `Bearer ${token}`).set("X-Readplace-Client", platform);
+		const picked = "/queue?scope=hand-picked";
+		const empty = await api(request(harness.server).get(picked)).expect(200);
+		expect(empty.body.entities).toEqual([]);
+		await harness.articleStore.saveArticle({
+			userId: USER_ID, url: SAVED_URL, savedAt: new Date(),
+			metadata: { title: "Observatory notes", siteName: "Example", wordCount: 1, excerpt: "" },
+			estimatedReadTime: MinutesSchema.parse(1),
+			provenance: { kind: "client", clientName: "chrome" },
+			saveTrigger: "automatic",
+		});
+		const refreshed = await api(request(harness.server).get(picked)).set("If-None-Match", empty.headers.etag).expect(200);
+		const Item = z.object({
+			properties: z.object({ id: z.string() }),
+			links: z.array(z.object({ rel: z.array(z.string()), href: z.string() })),
+			actions: z.array(z.object({ name: z.string(), href: z.string(), fields: z.array(z.object({ name: z.string(), value: z.string().optional() })).optional() })),
+		});
+		const [item] = z.array(Item).length(1).parse(refreshed.body.entities);
+		expect(item.properties.id).toBe(SAVED_ID);
+		const open = item.links.find((link) => link.rel.includes("read"));
+		const remove = item.actions.find((action) => action.name === "remove-from-hand-picked");
+		assert(open && remove?.fields);
+		expect(new URL(open.href, TEST_APP_ORIGIN).searchParams.get("scope")).toBe("hand-picked");
+		const removed = await api(request(harness.server).post(remove.href)).type("form")
+			.send(Object.fromEntries(remove.fields.map((field) => [field.name, field.value]))).expect(303);
+		const after = await api(request(harness.server).get(removed.headers.location)).set("If-None-Match", refreshed.headers.etag).expect(200);
+		expect(after.body.entities).toEqual([]);
+		const all = await api(request(harness.server).get("/queue")).expect(200);
+		expect(z.array(Item).parse(all.body.entities).map((entry) => entry.properties.id)).toEqual([SAVED_ID]);
 	});
 
 	it("keeps the addressed readlist, status and order in the refresh and in the item's actions", async () => {
