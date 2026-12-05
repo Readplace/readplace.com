@@ -127,6 +127,7 @@ import type {
 	FindSavedUrls,
 	CountArticlesByUser,
 	ChangePersonalPick,
+	ReadPersonalDecision,
 	DeleteArticle,
 	FindArticleById,
 	FindArticleByUrl,
@@ -514,6 +515,7 @@ export interface AppDependencies {
 	saveArticle: SaveArticle;
 	saveArticleGlobally: SaveArticleGlobally;
 	changePersonalPick: ChangePersonalPick;
+	readPersonalDecision: ReadPersonalDecision;
 	deleteArticle: DeleteArticle;
 	updateArticleStatus: UpdateArticleStatus;
 	markArticleViewed: MarkArticleViewed;

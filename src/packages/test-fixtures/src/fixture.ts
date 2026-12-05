@@ -298,12 +298,12 @@ export const stubExtractLinksFromPageUrl: ExtractLinksFromPageUrl = async () => 
 
 export const TEST_APP_ORIGIN = "http://localhost:3000";
 
-export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
+export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptions?: Parameters<typeof initInMemoryArticleStore>[0]): TestAppFixture {
 
 	const fastHashPassword = async (p: string) => `plain:${p}`;
 	const fastVerifyPassword = async (p: string, stored: string | undefined) => stored === `plain:${p}`;
 	const auth = initInMemoryAuth({ hashPassword: fastHashPassword, verifyPassword: fastVerifyPassword, now: () => new Date() });
-	const articleStoreMemory = initInMemoryArticleStore();
+	const articleStoreMemory = initInMemoryArticleStore(articleStoreOptions);
 	const articleCrawl = initInMemoryArticleCrawl({ now: () => new Date() });
 	const queueEntryCreated = initInMemoryQueueEntryCreated({ logger: noopLogger });
 	const computeRelatedPastReads = initInMemoryComputeRelatedPastReads({ logger: noopLogger });
@@ -444,6 +444,7 @@ export function createDefaultTestAppFixture(appOrigin: string): TestAppFixture {
 			allocateSavedAtSequence: articleStoreMemory.allocateSavedAtSequence,
 			findSavedUrls: articleStoreMemory.findSavedUrls,
 			saveArticleKeepingPosition: articleStoreMemory.saveArticleKeepingPosition,
+			readPersonalDecision: articleStoreMemory.readPersonalDecision,
 			changePersonalPick: articleStoreMemory.changePersonalPick,
 			holdBulkArticle: articleStoreMemory.holdBulkArticle,
 			markReadEverywhereForBulk: articleStoreMemory.markReadEverywhereForBulk,

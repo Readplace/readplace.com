@@ -30,8 +30,11 @@ import type { ContentState } from "../pages/readlist/readlist-card/content-state
 import { staleNoticeHtml } from "../pages/readlist/readlist-card/stale-notice";
 import { shownOcrPagesHold } from "../shared/ocr-pages-hold";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { pickGestureFields } from "../pages/readlist/pick-gesture";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { hutchApi } from "@packages/translations/hutch-api";
 
+const { t: readlistText } = translator(hutchReadlist, DEFAULT_LOCALE);
 const { t } = translator(hutchApi, DEFAULT_LOCALE);
 
 export type ArticleEntityProperties = {
@@ -157,9 +160,11 @@ export function toArticleSubEntity(
 	},
 ): SirenSubEntity {
 	const id = article.id.value;
+	const handPicked = options.collectionQuery?.readlist === HAND_PICKED_SCOPE;
+	const hrefQuery = options.collectionQuery ? buildQueryString(options.collectionQuery) : "";
 	const links: SirenLink[] = [
 		{ rel: ["read"], title: "Read", href: `/queue/${id}/view${options.collectionQuery ? buildQueryString({ readlistKey: options.collectionQuery.readlistKey, readlist: options.collectionQuery.readlist }) : ""}` },
-		{ rel: ["self"], href: articleSelfHref(id) },
+		{ rel: ["self"], href: handPicked ? articleSelfHref(id) + hrefQuery : articleSelfHref(id) },
 		...cardRecoveryLinks(article),
 	];
 
@@ -167,7 +172,6 @@ export function toArticleSubEntity(
 	const targetStatus = isRead ? "unread" : "read";
 	const enclosure = options.enclosure ?? ABSENT_ENCLOSURE;
 	const readTime = displayableTime({ article, enclosure });
-	const hrefQuery = options.collectionQuery ? buildQueryString(options.collectionQuery) : "";
 	const ownReadlist = (options.collectionQuery?.readlist === DEFAULT_READLIST_SLUG || options.collectionQuery?.readlist === HAND_PICKED_SCOPE) ? undefined : options.collectionQuery?.readlist;
 	const { label, phase, contentState } = cardProcessingOf({
 		article,
@@ -247,6 +251,14 @@ export function toArticleSubEntity(
 							fields: [{ name: "readlists", type: "text", maxItems: READLIST_MAX_PER_USER }],
 						},
 					]),
+			...(handPicked ? [{
+				name: "remove-from-hand-picked",
+				title: readlistText("handPicked.remove"),
+				href: `/queue/${id}/delete${hrefQuery}`,
+				method: "POST",
+				type: "application/x-www-form-urlencoded",
+				fields: pickGestureFields(options.now, article.personalDecision),
+			}] : []),
 			...(ownReadlist === undefined
 				? []
 				: [

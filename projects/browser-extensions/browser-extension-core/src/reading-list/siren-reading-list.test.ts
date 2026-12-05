@@ -233,6 +233,35 @@ describe("initSirenReadingList capability negotiation", () => {
 		});
 	}
 
+	it("carries the original gesture through a captured save, its URL fallback, and its deferred attachment", async () => {
+		const url = "https://example.com/article";
+		const gesture = "opaque-observation";
+		const lookup = { name: "lookup-article", href: "/lookup", method: "GET", type: "application/json", fields: [{ name: "url", type: "url" }, { name: "preparePick", type: "text" }] };
+		const upload = { name: "save-content", href: "/upload", method: "POST", type: "multipart/form-data", fields: [] };
+		const observed = { ...COLLECTION_ACTIONS[0], fields: [{ name: "pickGesture", type: "hidden", value: gesture }] };
+		const { fetchFn, calls } = createRoutingFetch({
+			"GET http://localhost:3000/queue": { status: 200, body: collectionResponse([], [...COLLECTION_ACTIONS, lookup, upload]) },
+			[`GET http://localhost:3000/lookup?${new URLSearchParams({ url, preparePick: "1" })}`]: { status: 200, body: collectionResponse([], [observed]) },
+			"POST http://localhost:3000/upload": (init) => {
+				assert(init?.body instanceof FormData);
+				expect(init.body.get("pickGesture")).toBe(gesture);
+				if (new Headers(init.headers).has("X-Readplace-Attachment")) return { status: 201 };
+				return { status: 422, body: JSON.stringify({ properties: { code: "fallback", message: "Save link" }, actions: [COLLECTION_ACTIONS[0]] }) };
+			},
+			"POST http://localhost:3000/queue": (init) => {
+				expect(JSON.parse(String(init?.body))).toMatchObject({ url, pickGesture: gesture });
+				return { status: 201, body: articleResponseFor("/queue/article-1") };
+			},
+		});
+		const list = initSirenReadingList(createAdapterDeps(fetchFn));
+		const content = { bytes: new ArrayBuffer(8), mediaType: "text/html" };
+		const saved = await list.saveUrl({ url, title: "", content });
+		assert(saved.ok);
+		expect(saved.pickGesture).toBe(gesture);
+		await list.uploadContent({ url, content, trigger: "manual", pickGesture: saved.pickGesture });
+		expect(calls.filter(call => call.includes("/lookup?"))).toHaveLength(1);
+	});
+
 	it("falls back to save-article when the server advertises no save-content", async () => {
 		const { fetchFn, calls } = createRoutingFetch(
 			{
@@ -4122,7 +4151,12 @@ describe("initSirenReadingList deferred content upload", () => {
 				},
 				"POST http://localhost:3000/queue/save-content": (init) => {
 					const body = init?.body;
-					if (body instanceof FormData && body.has("uploaded")) return { status: 201 };
+					assert(body instanceof FormData);
+					if (body.has("uploaded")) {
+						expect(new Headers(init?.headers).get("X-Readplace-Attachment")).toBe("1");
+						return { status: 201 };
+					}
+					expect(body.get("pickGesture")).toBe("original");
 					return { status: 200, body: uploadSlotResponse() };
 				},
 				[`PUT ${SLOT_UPLOAD_URL}`]: (init) => {
@@ -4136,6 +4170,7 @@ describe("initSirenReadingList deferred content upload", () => {
 		const result = await uploadContent({
 			url: "https://example.com/a",
 			trigger: "manual",
+			pickGesture: "original",
 			content: { bytes: new ArrayBuffer(2048), mediaType: "text/html" },
 		});
 

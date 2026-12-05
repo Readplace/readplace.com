@@ -47,7 +47,8 @@ struct HealBlockedArticle {
 		guard let action = page.action(named: "save-content") else { return .noSaveContentAction }
 		try await api.saveContent(
 			action: action,
-			form: saveContentForm(url: url, bytes: Data(html.utf8), mediaType: "text/html", title: captured.title, captureTrigger: trigger)
+			form: saveContentForm(url: url, bytes: Data(html.utf8), mediaType: "text/html", title: captured.title, captureTrigger: trigger),
+			attachment: true
 		)
 		return .healed
 	}

@@ -425,8 +425,16 @@ final class ReadplaceAPI {
 		let messages: [ServerMessage]
 	}
 
-	func saveArticle(action: SirenAction, url: String, readlists: Set<String>) async throws -> SaveConfirmation {
+	func preparePick(on page: ReadlistPage, url: String) async throws -> String? {
+		guard let lookup = page.action(named: "lookup-article"),
+			lookup.fields?.contains(where: { $0.name == "preparePick" }) == true else { return nil }
+		let observation = try await invoke(action: lookup, values: ["url": url, "preparePick": "1"])
+		return observation?.action(named: "save-article")?.fields?.first(where: { $0.name == "pickGesture" })?.value
+	}
+
+	func saveArticle(action: SirenAction, url: String, readlists: Set<String>, pickGesture: String? = nil) async throws -> SaveConfirmation {
 		var body: [String: Any] = ["url": url]
+		body["pickGesture"] = pickGesture
 		if !readlists.isEmpty, let field = action.fields?.first(where: { $0.name == "readlists" }) {
 			body[field.name] = readlists.sorted()
 		}
@@ -455,14 +463,18 @@ final class ReadplaceAPI {
 		return article
 	}
 
-	func saveContent(action: SirenAction, form: MultipartForm) async throws {
-		try await saveContent(action: action, contentType: form.contentType, body: form.body)
+	func saveContent(action: SirenAction, form: MultipartForm, attachment: Bool = false) async throws {
+		try await saveContent(action: action, contentType: form.contentType, body: form.body, attachment: attachment)
 	}
 
-	func saveContent(action: SirenAction, contentType: String, body: Data) async throws {
+	func saveContent(action: SirenAction, contentType: String, body: Data, attachment: Bool = false, pickGesture: String? = nil) async throws {
 		var request = URLRequest(url: try absoluteURL(action.href))
 		request.httpMethod = action.method
 		request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+		if attachment {
+			request.setValue("1", forHTTPHeaderField: "X-Readplace-Attachment")
+			request.setValue(pickGesture, forHTTPHeaderField: "X-Readplace-Pick-Gesture")
+		}
 		request.httpBody = body
 		let (data, http, _) = try await send(request)
 		guard (200...299).contains(http.statusCode) else {

@@ -1318,6 +1318,7 @@ describe("POST /queue/save-articles with keepPosition", () => {
 		const second = "https://example.com/hand-picked-second";
 		await bulkSave(testApp, accessToken).field("manifest", keepPositionManifest([{ url: first }, { url: second }])).expect(200);
 		const pickedBefore = testApp.articleStore.readHandPickedAt({ userId: TEST_USER_ID, url: first });
+		const decision = await testApp.articleStore.readPersonalDecision({ userId: TEST_USER_ID, url: first });
 		const listHandPicked = async () => {
 			const listing = await request(testApp.server)
 				.get("/queue")
@@ -1336,6 +1337,9 @@ describe("POST /queue/save-articles with keepPosition", () => {
 
 		expect(testApp.articleStore.readHandPickedAt({ userId: TEST_USER_ID, url: first })).toEqual(pickedBefore);
 		expect(await listHandPicked()).toEqual(orderBefore);
+		expect(await testApp.articleStore.readPersonalDecision({ userId: TEST_USER_ID, url: first })).toBe(decision);
+		await bulkSave(testApp, accessToken).field("manifest", keepPositionManifest([{ url: first }])).expect(200);
+		expect(await testApp.articleStore.readPersonalDecision({ userId: TEST_USER_ID, url: first })).toBe(decision);
 	});
 
 	it("creates the link when a keep-position page arrives for a link with no row yet", async () => {

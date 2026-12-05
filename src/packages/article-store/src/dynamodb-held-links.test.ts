@@ -24,6 +24,10 @@ function createScriptedClient(script: Record<string, Reply[]>) {
 	const send = async (command: { constructor: { name: string }; input: Item }) => {
 		const name = command.constructor.name;
 		sent.push({ name, input: command.input });
+		if (name === "GetCommand" && Object(command.input.Key).userId === "readplace:hand-picked-rollout") {
+			return script.rollout?.shift()?.(command.input) ?? {};
+		}
+		if (name === "GetCommand" && String(Object(command.input.Key).url).startsWith("readplace:removed-article/")) return {};
 		const reply = script[name]?.shift();
 		assert(reply, `no scripted reply left for ${name}`);
 		return reply(command.input);
@@ -303,6 +307,19 @@ describe("restoreHeldLink", () => {
 		assert.deepEqual(Object(put).Put.Item, { ...emailLink(), restoredAt: NOW.toISOString() });
 		assert.equal(Object(put).Put.ConditionExpression, "attribute_not_exists(#url)");
 		assert.deepEqual(Object(remove).Delete.Key, { userId: HOLD, url: HELD_KEY });
+	});
+
+	it("retries a restore against the retired revision when the rollout changes during the transaction", async () => {
+		const held = heldRow({ personalInferenceRevision: "pilot", personalPickedAt: CUTOFF.toISOString() });
+		const { removedLinks, sent } = createScriptedClient({
+			GetCommand: [found(held), found({}), found(held), found({})],
+			rollout: [found({ revision: "pilot", audience: READER }), found(undefined)],
+			TransactWriteCommand: [cancelled("None", "None", "None", "ConditionalCheckFailed"), written],
+		});
+		assert.deepEqual(await removedLinks.restoreHeldLink(restoreParams), { outcome: "restored" });
+		const writes = sent.filter(command => command.name === "TransactWriteCommand");
+		assert.equal(Object(writes[0].input).TransactItems[0].Put.Item.personalInferenceRevision, "pilot");
+		assert.deepEqual(Object(writes[1].input).TransactItems[0].Put.Item, { ...emailLink(), restoredAt: NOW.toISOString() });
 	});
 
 	it("puts each held readlist copy back behind a check that its readlist still exists", async () => {

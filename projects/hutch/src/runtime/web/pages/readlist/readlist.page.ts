@@ -178,6 +178,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				findHomeReadlist: deps.findHomeReadlist,
 				setHomeReadlist: deps.setHomeReadlist,
 				listReadlistDefinitions: deps.listReadlistDefinitions,
+				readPersonalDecision: deps.readPersonalDecision,
 				resolveCanonicalIdentity: deps.resolveCanonicalIdentity,
 				now: deps.now,
 				setKeepOfferDismissed: deps.setKeepOfferDismissed,

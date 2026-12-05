@@ -232,6 +232,7 @@ function flattenFixtureToAppDependencies(
 		allocateSavedAtSequence: fixture.articleStore.allocateSavedAtSequence,
 		findSavedUrls: fixture.articleStore.findSavedUrls,
 		saveArticleGlobally: fixture.articleStore.saveArticleGlobally,
+		readPersonalDecision: fixture.articleStore.readPersonalDecision,
 		changePersonalPick: fixture.articleStore.changePersonalPick,
 		deleteArticle: fixture.articleStore.deleteArticle,
 		updateArticleStatus: fixture.articleStore.updateArticleStatus,

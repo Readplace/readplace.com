@@ -1,3 +1,4 @@
+import { prepareCanonicalRestore } from "./personal-membership";
 import assert from "node:assert";
 import {
 	ArticleStatusSchema,
@@ -402,9 +403,9 @@ export function initDynamoDbRemovedLinks(deps: {
 				{ Update: {
 					TableName: deps.userArticlesTableName,
 					Key: canonicalRemovalKey(userId, storedKey),
-					UpdateExpression: "SET removedAt = :at",
+					UpdateExpression: `SET removedAt = :at${current.personalDecision ? ", personalDecision = if_not_exists(personalDecision, :choice), personalDecisionPicked = if_not_exists(personalDecisionPicked, :on)" : ""}`,
 					ConditionExpression: "attribute_not_exists(removedAt) OR removedAt <= :at",
-					ExpressionAttributeValues: { ":at": now.toISOString() },
+					ExpressionAttributeValues: { ":at": now.toISOString(), ...(current.personalDecision ? { ":choice": current.personalDecision, ":on": Boolean(current.personalPickedAt) } : {}) },
 				} },
 				...readlistCopies.map((copy) => ({
 					Delete: {
@@ -431,6 +432,7 @@ export function initDynamoDbRemovedLinks(deps: {
 		const { heldPersonalScope, heldPersonalOrder, heldReadlistRows: _copies, ...heldState } = held;
 		const restored: Record<string, unknown> = { ...heldState, ...(heldPersonalScope ? { personalScope: heldPersonalScope, personalOrder: heldPersonalOrder } : {}), userId, url: removedUrl, restoredAt: now.toISOString() };
 		for (const attribute of HOLD_ATTRIBUTES) delete restored[attribute];
+		const prepared = await prepareCanonicalRestore({ client: deps.client, tableName: deps.userArticlesTableName, userId, item: restored, at: now.toISOString() });
 		let copies = heldReadlistRows;
 		for (;;) {
 			const result = await transactWithRetry({
@@ -439,7 +441,7 @@ export function initDynamoDbRemovedLinks(deps: {
 					{
 						Put: {
 							TableName: deps.userArticlesTableName,
-							Item: restored,
+							Item: prepared.item,
 							ConditionExpression: "attribute_not_exists(#url)",
 							ExpressionAttributeNames: { "#url": "url" },
 						},
@@ -455,13 +457,15 @@ export function initDynamoDbRemovedLinks(deps: {
 					{ ConditionCheck: {
 						TableName: deps.userArticlesTableName,
 						Key: canonicalRemovalKey(userId, removedUrl),
-						ConditionExpression: "attribute_not_exists(removedAt) OR removedAt = :at",
-						ExpressionAttributeValues: { ":at": removedAt },
+						ConditionExpression: `(attribute_not_exists(removedAt) OR removedAt = :at) AND ${prepared.markerFence.ConditionExpression}`,
+						ExpressionAttributeValues: { ":at": removedAt, ...prepared.markerFence.ExpressionAttributeValues },
 					} },
 					...copies.flatMap((copy) => readlistCopyRestore({ userId, copy })),
+					...prepared.rolloutChecks,
 				],
 			});
 			if (result.kind === "written") return { outcome: "restored" };
+			if (result.failedAt >= READLIST_COPY_FIRST_INDEX + copies.length * 2) return restoreHeldLink({ userId, heldKey, now });
 			if (result.failedAt < READLIST_COPY_FIRST_INDEX) {
 				if (result.failedAt === 2) return { outcome: "unrestorable" };
 				return result.failedAt === 0 ? { outcome: "already-in-all" } : { outcome: "gone" };

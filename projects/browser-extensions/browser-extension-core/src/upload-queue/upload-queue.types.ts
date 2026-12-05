@@ -40,7 +40,7 @@ export type CaptureForJob = (target: {
 }) => Promise<CapturedContent | undefined>;
 
 export interface UploadQueue {
-	enqueue: (target: { url: string; title?: string; tabId?: number }) => Promise<void>;
+	enqueue: (target: { url: string; title?: string; tabId?: number; pickGesture?: string }) => Promise<void>;
 	enqueueCaptured: (captured: {
 		url: string;
 		title?: string;

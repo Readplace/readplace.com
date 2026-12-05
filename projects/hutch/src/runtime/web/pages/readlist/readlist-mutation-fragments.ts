@@ -36,6 +36,7 @@ export function renderHomeToast(message: string): string {
 export type MoveUndoFields = { from: string; to: string } | { queue: readonly string[]; returnTo: string };
 
 interface MoveToastModel {
+	pickFields?: readonly { name: string; value: string }[];
 	message: string;
 	undoUrl: string;
 	undoFields: MoveUndoFields;
@@ -63,7 +64,7 @@ export function renderMoveToast(toast: MoveToastModel): string {
 				method: "POST",
 				url: withInternalTracking(toast.undoUrl, { source: "queue-toast", content: "undo-move" }),
 				label: "Undo",
-				fields: moveUndoFields(toast.undoFields),
+				fields: [...moveUndoFields(toast.undoFields), ...(toast.pickFields ?? [])],
 			},
 		],
 	});

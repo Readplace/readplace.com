@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { z } from "zod";
 import { batchGetFromTable, defineDynamoTable, transactIfConditions, TransactWriteCommand, type DynamoDBDocumentClient } from "@packages/storage-client";
-import { canonicalRemovalKey, READLIST_DEFINITIONS_REVISION_ATTRIBUTE, readlistDefinitionsRevisionKey, readlistRemovedAtAttribute, readlistDefinitionKey, readlistPartitionValue } from "@packages/article-store";
+import { prepareCanonicalRestore, handPickedRolloutCheck, canonicalRemovalKey, READLIST_DEFINITIONS_REVISION_ATTRIBUTE, readlistDefinitionsRevisionKey, readlistRemovedAtAttribute, readlistDefinitionKey, readlistPartitionValue } from "@packages/article-store";
 import { isPrivateItemUrl, ReaderArticleHashId, SaveAttemptIdSchema, personalDecisionKey, personalReadlistOrder, personalReadlistPartition } from "@packages/domain/article";
 import { HAND_PICKED_SCOPE } from "@packages/domain/readlist";
 import { toEventInstant } from "@packages/domain/event-envelope";
@@ -15,7 +15,7 @@ import { namedOrigin, articleVersion, type BulkAction, BULK_CHUNK_SIZE, BULK_RET
 type Write = NonNullable<ConstructorParameters<typeof TransactWriteCommand>[0]["TransactItems"]>[number];
 const Row = z.looseObject({
 	userId: z.string(), url: z.string(), savedAt: z.string(), status: z.enum(["read", "unread"]), statusRevision: z.number().int().nullish(), readAt: z.string().nullish(),
-	personalPickedAt: z.string().nullish(), personalDecision: z.string().nullish(), personalScope: z.string().nullish(),
+	personalInferenceRevision: z.string().nullish(), personalUnreadOrderAt: z.string().nullish(), personalPickedAt: z.string().nullish(), personalDecision: z.string().nullish(), personalScope: z.string().nullish(),
 	viewedAt: z.string().nullish(), bulkSave: z.boolean().nullish(),
 });
 type Row = z.infer<typeof Row>;
@@ -147,29 +147,45 @@ export function initBulkExecution(deps: {
 				...(restoring ? { ExpressionAttributeValues: { ":removed": item.removedAt } } : {}), ExpressionAttributeNames: { "#url": "url" } } });
 			if (personal && restoring && existing && item.recovery) {
 				const recovered = item.recovery;
-				mutate.push({ Put: { TableName: table, Item: { ...existing, personalDecision: decisionAt(at), personalPickedAt: recovered.personalPickedAt,
+				assert(item.removedAt);
+				const wasRemoved = decisionAt(item.removedAt);
+				const unreadOrder = recovered.personalUnreadOrderAt ?? recovered.personalPickedAt ?? existing.savedAt;
+				mutate.push({ Update: { TableName: table, Key: removalKey,
+					UpdateExpression: "SET personalDecision = :decision, personalDecisionPicked = :on",
+					ConditionExpression: "(attribute_not_exists(personalDecision) OR personalDecision = :removed)",
+					ExpressionAttributeValues: { ":decision": decisionAt(at), ":on": true, ":removed": wasRemoved } } });
+				if (recovered.personalInferenceRevision) mutate.push(handPickedRolloutCheck(table, job.userId, recovered.personalInferenceRevision));
+				mutate.push({ Put: { TableName: table, Item: { ...existing, personalDecision: decisionAt(at), personalPickedAt: at, personalUnreadOrderAt: unreadOrder,
 					personalScope: personalReadlistPartition(job.userId, "picked", existing.status),
-					personalOrder: personalReadlistOrder(existing.readAt ?? existing.savedAt, ReaderArticleHashId.fromResourceUniqueId(key.url)) }, ...expectedRow(existing, []) } });
-			} else if (restoring) {
-				mutate.push({ Put: { TableName: table, Item: { ...item.recovery, ...key, restoredAt: at }, ConditionExpression: "attribute_not_exists(userId)" } },
+					personalOrder: personalReadlistOrder(existing.status === "read" ? existing.readAt ?? existing.savedAt : unreadOrder, ReaderArticleHashId.fromResourceUniqueId(key.url)) }, ...expectedRow(existing, []) } });
+			} else if (restoring && item.recovery) {
+				const prepared = !origin ? await prepareCanonicalRestore({ client: deps.client, tableName: table, userId: job.userId,
+					item: item.recovery, at }) : undefined;
+				if (prepared) mutate.push(...prepared.rolloutChecks);
+				mutate.push({ Put: { TableName: table, Item: { ...(prepared?.item ?? item.recovery), ...key, restoredAt: at }, ConditionExpression: "attribute_not_exists(userId)" } },
 					{ Update: { TableName: table, Key: removalKey, UpdateExpression: "REMOVE bulkRemoval, privateReleaseAt, privateReleaseUrl",
-						ConditionExpression: "removedAt = :removed AND bulkRemoval = :job", ExpressionAttributeValues: { ":removed": item.removedAt, ":job": job.id } } });
+						ConditionExpression: `removedAt = :removed AND bulkRemoval = :job${prepared ? ` AND ${prepared.markerFence.ConditionExpression}` : ""}`, ExpressionAttributeValues: { ":removed": item.removedAt, ":job": job.id, ...prepared?.markerFence.ExpressionAttributeValues } } });
 				notice = "queued";
 			} else if (existing) {
 				const expected = expectedRow(existing, marker ? [marker] : []);
 				switch (action.kind) {
 				case "remove": {
 					if (personal) {
-						const { personalPickedAt, personalScope, personalOrder, ...unpicked } = existing;
+						const { personalPickedAt, personalScope, personalOrder, personalInferenceRevision, personalUnreadOrderAt, personalPreviouslyUncertain, ...unpicked } = existing;
+						mutate.push({ Update: { TableName: table, Key: removalKey,
+							UpdateExpression: "SET personalDecision = :choice, personalDecisionPicked = :off",
+							ConditionExpression: "attribute_not_exists(personalDecision) OR personalDecision = :seen",
+							ExpressionAttributeValues: { ":seen": existing.personalDecision ?? null, ":choice": decisionAt(at), ":off": false } } });
 						mutate.push({ Put: { TableName: table, Item: { ...unpicked, personalDecision: decisionAt(at) }, ...expected } });
 						break;
 					}
 					const privateHold = !origin && isPrivateItemUrl(target.url);
+					const choice = !origin && existing.personalDecision;
 					mutate.push({ Delete: { TableName: table, Key: key, ...expected } },
 						{ Update: { TableName: table, Key: removalKey,
-							UpdateExpression: `SET removedAt = :at, bulkRemoval = :job${privateHold ? ", privateReleaseAt = :deadline, privateReleaseUrl = :url" : ""}`,
+							UpdateExpression: `SET removedAt = :at, bulkRemoval = :job${choice ? ", personalDecision = if_not_exists(personalDecision, :choice), personalDecisionPicked = if_not_exists(personalDecisionPicked, :on)" : ""}${privateHold ? ", privateReleaseAt = :deadline, privateReleaseUrl = :url" : ""}`,
 							ConditionExpression: "attribute_not_exists(removedAt) OR removedAt < :at",
-							ExpressionAttributeValues: { ":at": at, ":job": job.id, ...(privateHold ? { ":deadline": deadline, ":url": target.url } : {}) } } });
+							ExpressionAttributeValues: { ":at": at, ":job": job.id, ...(choice ? { ":choice": choice, ":on": Boolean(existing.personalPickedAt) } : {}), ...(privateHold ? { ":deadline": deadline, ":url": target.url } : {}) } } });
 					notice = "dequeued";
 					break;
 				}

@@ -23,6 +23,7 @@ data class UploadJob(
 	val attempts: Int,
 	@Serializable(with = RecordInstant::class) val nextAttemptAt: Instant,
 	@Serializable(with = RecordInstant::class) val createdAt: Instant,
+	val pickGesture: String? = null,
 ) {
 	@Serializable
 	sealed interface State {

@@ -501,12 +501,12 @@ describe("ReadlistPage", () => {
 		expect(olderSavesActionKeys(doc)).toEqual([]);
 	});
 
-	it("tells a reader whose Hand Picked is empty that older saves stay in All, with Browse All as the only control", () => {
+	it("tells a reader whose Hand Picked is empty how articles get added, with Browse All as the only control", () => {
 		const doc = pageDoc({ filters: { ...DEFAULT_FILTERS, readlist: HAND_PICKED_SCOPE } }, { readlistHoldsArticles: false, libraryHoldsArticles: true });
 
 		expect(doc.querySelector(".readlist-empty__title")?.textContent).toBe("No hand-picked articles here yet");
 		expect(doc.querySelector(".readlist-empty__text")?.textContent).toBe(
-			"Articles you save from now on appear here. Older saves stay in All.",
+			"Saves from the web, browser extensions and mobile apps appear here. You can also add articles from All.",
 		);
 		expect(emptyActionKeys(doc)).toEqual(["browse-all"]);
 		expect(olderSavesActionKeys(doc)).toEqual([]);

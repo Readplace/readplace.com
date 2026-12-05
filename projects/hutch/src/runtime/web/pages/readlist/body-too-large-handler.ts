@@ -13,7 +13,7 @@ export const SAVE_LINK_FALLBACK_ACTION: SirenAction = {
 	href: READLIST_PATH,
 	method: "POST",
 	type: "application/json",
-	fields: [{ name: "url", type: "url" }],
+	fields: [{ name: "url", type: "url" }, { name: "pickGesture", type: "hidden" }],
 };
 
 interface BodyTooLargeRoute {

@@ -58,6 +58,7 @@ final class HealBlockedArticleTests: XCTestCase {
 		let uploads = StubURLProtocol.records(path: "/queue/save-content")
 		XCTAssertEqual(uploads.count, 1, "one explicit user action uploads exactly once")
 		let upload = try XCTUnwrap(uploads.first)
+		XCTAssertEqual(upload.request.value(forHTTPHeaderField: "X-Readplace-Attachment"), "1")
 		XCTAssertEqual(upload.request.httpMethod, "POST", "the upload follows the server-declared method")
 		XCTAssertEqual(
 			upload.request.value(forHTTPHeaderField: "Authorization"), "Bearer access-1",

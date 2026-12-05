@@ -3352,6 +3352,47 @@ final class ReadingListViewModelTests: XCTestCase {
 		XCTAssertEqual(mint, .offline, "so the reader opens on the copy WebKit stored for that article")
 	}
 
+	func testRecoveredHandPickedArticleOpensAndCanBeRemovedAfterAnOfflineRefresh() async throws {
+		let scope = "/queue?scope=hand-picked"
+		let readHref = "/queue/recovered/view?scope=hand-picked"
+		let action = """
+		{"name":"remove-from-hand-picked","title":"Remove from Hand Picked","href":"/picks/remove?scope=hand-picked","method":"POST","type":"application/x-www-form-urlencoded","fields":[{"name":"pickGesture","type":"hidden","value":"the original choice"}]}
+		"""
+		let article = Fixtures.article(id: "recovered")
+			.replacingOccurrences(of: "\"/queue/recovered/view\"", with: "\"\(readHref)\"")
+			.replacingOccurrences(of: "\"actions\": [", with: "\"actions\": [\(action),")
+		var online = false
+		var removed = false
+		StubURLProtocol.setHandler { request, _ in
+			guard online else { throw URLError(.notConnectedToInternet) }
+			if request.url?.path == "/" { return .redirect(to: scope) }
+			guard request.url?.query == "scope=hand-picked" else { return .json(404, "{}") }
+			if request.url?.path == "/picks/remove" {
+				removed = true
+				return .redirect(to: scope)
+			}
+			let json = Fixtures.collection(entitiesJSON: removed ? [] : [article])
+			return .json(200, json.replacingOccurrences(of: "/queue?page=1", with: scope))
+		}
+		let (model, _) = try launchRemembering(scope, storedArticleIds: ["old"])
+		await model.loadIfNeeded()
+		XCTAssertTrue(model.isOffline)
+		XCTAssertEqual(model.articles.map(\.id), ["old"])
+
+		online = true
+		await model.refresh()
+		XCTAssertFalse(model.isOffline)
+		XCTAssertEqual(model.articles.map(\.id), ["recovered"])
+		let row = try XCTUnwrap(model.articles.first)
+		model.openReader(for: row)
+		XCTAssertEqual(model.readerPresentation?.readerURL, ReaderRequest.url(readHref: readHref, baseURL: AppConfig.serverBaseURL))
+		let remove = try XCTUnwrap(row.rowControls.first { $0.token == "remove-from-hand-picked" }?.action)
+		await model.invoke(remove)
+		let post = try XCTUnwrap(StubURLProtocol.records(path: "/picks/remove").first)
+		XCTAssertEqual(TestSupport.formFields(post.body)["pickGesture"], "the original choice")
+		XCTAssertTrue(model.articles.isEmpty)
+	}
+
 	func testTheListReadOnlineIsWhatAnOfflineRefreshShows() async {
 		var online = true
 		StubURLProtocol.setHandler { _, _ in

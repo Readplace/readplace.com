@@ -121,7 +121,7 @@ class DrainUploadJobsTest {
 	@Test
 	fun `uploads a staged job then forgets its record and its bytes`() = runTest {
 		val jobs = makeStore()
-		val admitted = job()
+		val admitted = job().copy(pickGesture = "original-observation")
 		jobs.admit(admitted)
 		val form = multipartForm(content = "<html>staged by the share sheet</html>".toByteArray(Charsets.UTF_8))
 		val ready = jobs.stageReady(admitted, form)
@@ -133,6 +133,8 @@ class DrainUploadJobsTest {
 		assertEquals(1, uploads.size)
 		val upload = uploads.first()
 		assertEquals("the upload follows the server-declared method", "POST", upload.method)
+		assertEquals("1", upload.header("X-Readplace-Attachment"))
+		assertEquals("original-observation", upload.header("X-Readplace-Pick-Gesture"))
 		assertEquals(
 			"the staged bytes go up under the boundary they were written with",
 			form.contentType,

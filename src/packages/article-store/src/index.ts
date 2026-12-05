@@ -1,3 +1,4 @@
+export { prepareCanonicalRestore } from "./personal-membership";
 export { initDynamoDbArticleStore } from "./dynamodb-article-store";
 export { initDynamoDbSavedArticleStore } from "./dynamodb-saved-article-store";
 export { initDynamoDbReadlistDefinitions } from "./dynamodb-readlist-definitions";
@@ -67,3 +68,4 @@ export { BULK_ARTICLE_JOB_PREFIX, canonicalRemovalKey, READLIST_DEFINITIONS_REVI
 export { UNKNOWN_ORIGIN_FILTER } from "./unknown-origin-filter";
 
 export { readlistRemovedAtAttribute } from "./readlist-removal-marker";
+export { activeHandPickedRevision, handPickedRolloutCheck, handPickedRolloutKey } from "./hand-picked-rollout";

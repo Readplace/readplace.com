@@ -129,6 +129,7 @@ import type {
 	ContentProvider,
 	ConversionEvent,
 	ChangePersonalPick,
+	ReadPersonalDecision,
 	CountArticlesByUser,
 	CountEarlyIntentionalSave,
 	MarkActivationThresholdReached,
@@ -510,6 +511,7 @@ export interface ArticleStoreBundle {
 	holdBulkArticle(userId: UserId, url: string, now: Date, scope?: ReadlistSlug): (() => boolean) | undefined;
 	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
 	changePersonalPick: ChangePersonalPick;
+	readPersonalDecision: ReadPersonalDecision;
 	findPersonalLibrary: FindPersonalLibrary;
 	saveStarterPack: SaveStarterPack;
 	deleteAllUserArticles: DeleteAllUserArticles;

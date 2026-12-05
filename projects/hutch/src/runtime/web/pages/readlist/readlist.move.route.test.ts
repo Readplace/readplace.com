@@ -53,6 +53,14 @@ async function saveUnpicked(agent: TestAgent, url: string): Promise<string> {
 	return articleId;
 }
 
+async function addToHandPicked(agent: TestAgent, input: { articleId: string; query?: string; from: string; to: readonly string[] }) {
+	const query = input.query ?? "";
+	const doc = await listing(agent, `/queue${query}`);
+	const gesture = doc.getElementById(`readlist-move-${input.articleId}`)?.querySelector('input[name="pickGesture"]')?.getAttribute("value");
+	assert(gesture, "a Hand Picked destination carries the decision the reader saw");
+	return agent.post(`/queue/${input.articleId}/move${query}`).type("form").send({ from: input.from, to: input.to, pickGesture: gesture });
+}
+
 function moveArticle(
 	agent: TestAgent,
 	input: { articleId: string; query?: string; from: string; to: string },
@@ -986,7 +994,7 @@ describe("POST /queue/:id/move", () => {
 			const trigger = moveTrigger(doc, articleId);
 			expect(trigger.getAttribute("popovertarget")).toBe(`readlist-move-${articleId}`);
 			expect(destinationsOf(doc, `readlist-move-${articleId}`)).toEqual(["~hand-picked"]);
-			const added = await moveArticle(agent, { articleId, from: "default", to: "~hand-picked" });
+			const added = await addToHandPicked(agent, { articleId, from: "default", to: ["~hand-picked"] });
 			expect(toastMessage(await listing(agent, added.headers.location))).toBe("Added to Hand Picked");
 		});
 
@@ -1007,7 +1015,7 @@ describe("POST /queue/:id/move", () => {
 			const agent = await loginAgent(harness.server, harness.auth);
 			const articleId = await saveUnpicked(agent, "https://example.com/pick-add");
 
-			const added = await moveArticle(agent, { articleId, from: "default", to: "~hand-picked" });
+			const added = await addToHandPicked(agent, { articleId, from: "default", to: ["~hand-picked"] });
 
 			expect(added.status).toBe(303);
 			expect(new URL(added.headers.location, TEST_APP_ORIGIN).searchParams.getAll("moved_to")).toEqual(["~hand-picked"]);
@@ -1021,14 +1029,31 @@ describe("POST /queue/:id/move", () => {
 			expect(undoFieldPairs(doc)).toEqual([
 				["queue", "~hand-picked"],
 				["returnTo", "/queue?queue=default"],
+				["pickGesture", expect.any(String)],
 			]);
+		});
+
+		it("an older Undo cannot remove a later explicit Add", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			const articleId = await saveUnpicked(agent, "https://example.com/pick-again");
+			const add = () => addToHandPicked(agent, { articleId, from: "default", to: ["~hand-picked"] });
+			const first = await add();
+			const firstUndo = toastUndo(await listing(agent, first.headers.location));
+			await agent.post(firstUndo.action).type("form").send(firstUndo.fields).expect(303);
+			await add();
+
+			await agent.post(firstUndo.action).type("form").send(firstUndo.fields).expect(303);
+			await agent.post(firstUndo.action).type("form").send({ queue: "~hand-picked" }).expect(303);
+
+			expect(await listedOn(agent, "/queue?scope=hand-picked")).toEqual([articleId]);
 		});
 
 		it("Undo takes the article back out of Hand Picked and leaves it in All", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const agent = await loginAgent(harness.server, harness.auth);
 			const articleId = await saveUnpicked(agent, "https://example.com/pick-undo");
-			const added = await moveArticle(agent, { articleId, from: "default", to: "~hand-picked" });
+			const added = await addToHandPicked(agent, { articleId, from: "default", to: ["~hand-picked"] });
 
 			const undone = await undo(agent, added.headers.location);
 
@@ -1043,7 +1068,7 @@ describe("POST /queue/:id/move", () => {
 			const finance = await createReadlist(agent, "Finance");
 			const articleId = await saveUnpicked(agent, "https://example.com/pick-several");
 
-			const added = await addToSeveral(agent, { articleId, from: "default", to: ["~hand-picked", finance] });
+			const added = await addToHandPicked(agent, { articleId, from: "default", to: ["~hand-picked", finance] });
 
 			expect(new URL(added.headers.location, TEST_APP_ORIGIN).searchParams.getAll("moved_to")).toEqual(["~hand-picked", finance]);
 			expect(await listedOn(agent, "/queue?scope=hand-picked")).toEqual([articleId]);
@@ -1054,6 +1079,7 @@ describe("POST /queue/:id/move", () => {
 				["queue", finance],
 				["queue", "~hand-picked"],
 				["returnTo", "/queue?queue=default"],
+				["pickGesture", expect.any(String)],
 			]);
 
 			const undone = await agent
@@ -1090,11 +1116,11 @@ describe("POST /queue/:id/move", () => {
 			const articleId = await saveUnpicked(agent, "https://example.com/pick-from-named");
 			await fileInto(agent, { articleId, readlist: weekend });
 
-			const moved = await moveArticle(agent, {
+			const moved = await addToHandPicked(agent, {
 				articleId,
 				query: `?queue=${weekend}`,
 				from: weekend,
-				to: "~hand-picked",
+				to: ["~hand-picked"],
 			});
 
 			expect(moved.status).toBe(303);

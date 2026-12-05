@@ -95,8 +95,10 @@ describe("initDynamoDbPrivateItem savePrivateItem", () => {
 					},
 				},
 			},
-			{ ConditionCheck: { TableName: "user-articles", Key: canonicalRemovalKey(OWNER, KEY),
-				ConditionExpression: "attribute_not_exists(privateReleaseClaim)" } },
+			{ Update: { TableName: "user-articles", Key: canonicalRemovalKey(OWNER, KEY),
+				UpdateExpression: "SET personalDecision = :decision, personalDecisionPicked = :picked",
+				ConditionExpression: "attribute_not_exists(privateReleaseClaim) AND attribute_not_exists(removedAt) AND attribute_not_exists(personalDecision)",
+				ExpressionAttributeValues: { ":decision": `${SAVED_AT.toISOString()}#${routeId}`, ":picked": true } } },
 		]);
 	});
 

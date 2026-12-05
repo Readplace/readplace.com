@@ -1,3 +1,5 @@
+import { activeHandPickedRevision, handPickedRolloutCheck } from "./hand-picked-rollout";
+import { decisionFence, pickedFields, readDecisionMarker, prepareCanonicalRestore } from "./personal-membership";
 import { UNKNOWN_ORIGIN_FILTER } from "./unknown-origin-filter";
 import {
 	type DynamoDBDocumentClient,
@@ -23,7 +25,8 @@ import { VerificationFields, isUnverifiedWrapperContent } from "./verified-conte
 import { ServedBodyFields, servedBodyOf } from "./served-body";
 import type { ArticleDiscoveryQuery, ArticleStatus, SaveTrigger, SavedArticle } from "@packages/domain/article";
 import {
-	personalDecisionKey,
+	qualifiesForHandPicked,
+	nextPersonalDecision,
 	personalReadlistPartition,
 	personalReadlistOrder,
 	MinutesSchema,
@@ -56,6 +59,7 @@ import type {
 	BumpArticleSavedAt,
 	FindSavedUrls,
 	ChangePersonalPick,
+	ReadPersonalDecision,
 	CountArticlesQuery,
 	CountArticlesByUser,
 	CountReadlistArticles,
@@ -185,6 +189,8 @@ const UserArticleRow = z.object({
 	bulkSave: dynamoField(z.literal(true)),
 	personalPickedAt: dynamoField(z.string()),
 	personalScope: dynamoField(z.string()),
+	personalUnreadOrderAt: dynamoField(z.string()),
+	personalInferenceRevision: dynamoField(z.string()),
 	personalDecision: dynamoField(z.string()),
 	userId: UserIdSchema,
 	url: z.string(),
@@ -294,6 +300,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	logger: Logger;
 	now: () => Date;
 }): {
+	readPersonalDecision: ReadPersonalDecision;
 	changePersonalPick: ChangePersonalPick;
 	saveArticle: SaveArticle;
 	saveArticleKeepingPosition: SaveArticle;
@@ -513,7 +520,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	};
 
 	type UserRowSaveParams = Omit<SaveArticleParams, "saveTrigger">;
-	type UserRowWritten = { createdUserArticle: boolean; wroteUserArticle: boolean };
+	type UserRowWritten = { createdUserArticle: boolean; wroteUserArticle: boolean; inferenceEnabled?: boolean; priorInferred?: boolean };
 	type UserRowWrite = {
 		partition: string;
 		params: UserRowSaveParams;
@@ -563,6 +570,69 @@ export function initDynamoDbSavedArticleStore(deps: {
 		const requestedAt = params.personalPick ? new Date(params.personalPick.requestedAt).toISOString() : params.requestedAt?.toISOString();
 		const privateUpload = articleResourceUniqueId.value.startsWith(`${PRIVATE_ITEM_HOST}/`);
 		const canonicalOrigin = partition === params.userId ? requestedAt : undefined;
+		if (partition === params.userId) {
+			const userId = params.userId;
+			const key = update.Key.url;
+			for (let attempt = 0; ; attempt++) {
+				if (attempt === 8) throw new Error("The canonical membership changed during each save attempt");
+				const [revision, marker] = await Promise.all([
+					activeHandPickedRevision(client, userArticlesTableName, userId),
+					readDecisionMarker(client, userArticlesTableName, userId, key),
+				]);
+				if (!revision && !marker?.personalDecision) break;
+				const prior = await userArticles.get(update.Key, { consistentRead: true });
+				const source = provenance === "keep" ? prior?.provenance : params.provenance;
+				const choice = marker?.personalDecision ?? prior?.personalDecision;
+				const infer = !prior?.personalPickedAt && !choice && revision !== undefined &&
+					(qualifiesForHandPicked(prior?.provenance) || qualifiesForHandPicked(source));
+				const recreatePick = !prior && marker?.personalDecisionPicked;
+				const fields = {
+					...(!prior && choice ? { personalDecision: choice } : {}),
+					...(infer || recreatePick ? pickedFields({ userId, url: key, status: prior?.status ?? "unread",
+						readAt: prior?.readAt, savedAt: prior?.savedAt ?? params.savedAt.toISOString(),
+						admittedAt: now().toISOString(), unreadOrderAt: prior?.savedAt ?? params.savedAt.toISOString() }) : {}),
+					...(infer ? { personalInferenceRevision: revision, ...(prior?.personalScope ? { personalPreviouslyUncertain: true } : {}) } : {}),
+				};
+				const set = Object.entries(fields).map(([name]) => `${name} = :${name}`);
+				const fence = decisionFence(marker?.personalDecision);
+				const compare = ["savedAt", "provenance", "status", "readAt", "personalPickedAt", "personalDecision", "personalScope"] as const;
+				const checks = compare.map(field => prior?.[field] === undefined
+					? `(attribute_not_exists(#prior${field}) OR attribute_type(#prior${field}, :nullType))` : `#prior${field} = :prior${field}`);
+				const priorValues = Object.fromEntries(compare.filter(field => prior?.[field] !== undefined).map(field => [`:prior${field}`, prior?.[field]]));
+				try {
+					await client.send(new TransactWriteCommand({ TransactItems: [
+						{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(userId, key),
+							ConditionExpression: [fence.ConditionExpression, ...(canonicalOrigin ? ["(attribute_not_exists(removedAt) OR removedAt < :origin)"] : []),
+								...(privateUpload ? ["attribute_not_exists(privateReleaseClaim)"] : [])].join(" AND "),
+							ExpressionAttributeValues: { ...fence.ExpressionAttributeValues, ...(canonicalOrigin ? { ":origin": canonicalOrigin } : {}) },
+							ReturnValuesOnConditionCheckFailure: "ALL_OLD" } },
+						{ Update: { ...update, TableName: userArticlesTableName,
+							UpdateExpression: [update.UpdateExpression, ...set].join(", "),
+							ConditionExpression: [`(${condition})`, ...checks].join(" AND "),
+							ExpressionAttributeNames: { ...update.ExpressionAttributeNames, ...Object.fromEntries(compare.map(field => [`#prior${field}`, field])) },
+							ExpressionAttributeValues: { ...update.ExpressionAttributeValues, ...priorValues,
+								...(compare.some(field => prior?.[field] === undefined) ? { ":nullType": "NULL" } : {}),
+								...Object.fromEntries(Object.entries(fields).map(([name,value]) => [`:${name}`, value])) },
+							ReturnValuesOnConditionCheckFailure: "ALL_OLD" } },
+						...(infer ? [handPickedRolloutCheck(userArticlesTableName, userId, revision)] : []),
+					] }));
+					return { createdUserArticle: !prior, wroteUserArticle: true, inferenceEnabled: Boolean(revision), priorInferred: Boolean(prior?.personalInferenceRevision) };
+				} catch (error) {
+					if (!(error instanceof TransactionCanceledException)) throw error;
+					const reasons = error.CancellationReasons;
+					if (reasons?.[0]?.Code === "ConditionalCheckFailed") {
+						const found = z.object({ removedAt: z.object({ S: z.string() }).optional(), privateReleaseClaim: z.unknown().optional() }).parse(reasons[0].Item ?? {});
+						if ((canonicalOrigin && found.removedAt && found.removedAt.S >= canonicalOrigin) || (privateUpload && found.privateReleaseClaim)) throw new ArticlePurgedAfterRequest(params.url);
+						continue;
+					}
+					if (reasons?.[2]?.Code === "ConditionalCheckFailed" || reasons?.some(reason => reason.Code === "TransactionConflict")) continue;
+					if (reasons?.[1]?.Code !== "ConditionalCheckFailed") throw error;
+					const current = await userArticles.get(update.Key, { consistentRead: true });
+					if (compare.some(field => JSON.stringify(current?.[field]) !== JSON.stringify(prior?.[field]))) continue;
+					return { createdUserArticle: false, wroteUserArticle: false, inferenceEnabled: Boolean(revision), oldItem: reasons[1].Item };
+				}
+			}
+		}
 		if (canonicalOrigin || privateUpload) {
 			const newerThanRemoval = "attribute_not_exists(removedAt) OR removedAt < :origin";
 			const releaseUnclaimed = "attribute_not_exists(privateReleaseClaim)";
@@ -650,7 +720,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 				provenance: "keep",
 				stampHandPicked: false,
 			});
-			return { createdUserArticle: false, wroteUserArticle: kept.wroteUserArticle };
+			return { createdUserArticle: false, wroteUserArticle: kept.wroteUserArticle, inferenceEnabled: kept.inferenceEnabled, priorInferred: kept.priorInferred };
 		},
 	};
 
@@ -662,32 +732,49 @@ export function initDynamoDbSavedArticleStore(deps: {
 			? updateUserRow({ ...write, provenance: "set", stampHandPicked: false })
 			: writeUserRowBySaveTrigger[saveTrigger](write);
 
-	const changePersonalPick: ChangePersonalPick = async ({ userId, url, picked, request }) => {
+	const readPersonalDecision: ReadPersonalDecision = async ({ userId, url }) => {
+		const key = ArticleResourceUniqueId.parse(url).value;
+		const marker = await readDecisionMarker(client, userArticlesTableName, userId, key);
+		if (marker?.personalDecision) return marker.personalDecision;
+		return (await userArticles.get({ userId, url: key }, { consistentRead: true }))?.personalDecision ?? null;
+	};
+
+	const changePersonalPick = async ({ userId, url, picked, request, keepPosition, lostSave }: Parameters<ChangePersonalPick>[0] & { keepPosition?: boolean; lostSave?: boolean }): ReturnType<ChangePersonalPick> => {
 		const key = { userId, url: ArticleResourceUniqueId.parse(url).value };
-		const decision = personalDecisionKey(request);
 		const requestedAt = new Date(request.requestedAt).toISOString();
 		for (let attempt = 0; attempt < 8; attempt++) {
 			const row = await userArticles.get(key, { consistentRead: true });
 			if (row === undefined) return "missing";
-			if (row.personalDecision !== undefined && row.personalDecision >= decision) return "superseded";
-			const pickedAt = row.personalPickedAt ?? requestedAt;
-			const orderAt = row.status === "read" ? row.readAt ?? row.savedAt : pickedAt;
+			if (lostSave && (row.savedAt >= requestedAt || !qualifiesForHandPicked(row.provenance) || (row.personalInferenceRevision && request.observedDecision === undefined))) return "superseded";
+			if (keepPosition && (row.savedAt > requestedAt || (row.readAt !== undefined && row.readAt > requestedAt))) return "superseded";
+			const marker = await readDecisionMarker(client, userArticlesTableName, userId, key.url);
+			const latest = marker?.personalDecision ?? row.personalDecision;
+			const decision = nextPersonalDecision({ latest, picked, request, currentlyPicked: Boolean(marker?.personalDecisionPicked ?? row.personalPickedAt) });
+			if (!decision) return "superseded";
+			const fence = decisionFence(marker?.personalDecision);
+			const pickedAt = row.personalPickedAt ?? now().toISOString();
+			const orderAt = row.status === "read" ? row.readAt ?? row.savedAt : row.personalUnreadOrderAt ?? pickedAt;
 			const update = {
 				Key: key,
 				ConditionExpression: [
 					"savedAt = :saved AND #status = :status",
-					row.personalDecision === undefined ? "attribute_not_exists(personalDecision)" : "personalDecision = :previous",
-					row.readAt === undefined ? "attribute_not_exists(readAt)" : "readAt = :read",
+					decisionFence(row.personalDecision).ConditionExpression,
+					...(lostSave ? ["provenance = :storedSource"] : []),
+					row.personalPickedAt === undefined ? "(attribute_not_exists(personalPickedAt) OR attribute_type(personalPickedAt, :nullField))" : "personalPickedAt = :wasPicked",
+					row.readAt === undefined ? "(attribute_not_exists(readAt) OR attribute_type(readAt, :nullField))" : "readAt = :read",
 				].join(" AND "),
 				UpdateExpression: picked
-					? "SET personalDecision = :decision, personalPickedAt = :picked, personalScope = :scope, personalOrder = :order"
-					: "SET personalDecision = :decision REMOVE personalPickedAt, personalScope, personalOrder",
+					? "SET personalDecision = :decision, personalPickedAt = :picked, personalScope = :scope, personalOrder = :order REMOVE personalInferenceRevision, personalPreviouslyUncertain"
+					: "SET personalDecision = :decision REMOVE personalPickedAt, personalScope, personalOrder, personalInferenceRevision, personalPreviouslyUncertain, personalUnreadOrderAt",
 				ExpressionAttributeNames: { "#status": "status" },
 				ExpressionAttributeValues: {
 					":decision": decision,
 					":saved": row.savedAt,
+					...(row.personalPickedAt ? { ":wasPicked": row.personalPickedAt } : {}),
+					...(lostSave ? { ":storedSource": row.provenance } : {}),
 					":status": row.status,
-					...(row.personalDecision === undefined ? {} : { ":previous": row.personalDecision }),
+					...decisionFence(row.personalDecision).ExpressionAttributeValues,
+					...(row.personalPickedAt === undefined || row.readAt === undefined ? { ":nullField": "NULL" } : {}),
 					...(row.readAt === undefined ? {} : { ":read": row.readAt }),
 					...(picked ? {
 						":picked": pickedAt,
@@ -698,17 +785,19 @@ export function initDynamoDbSavedArticleStore(deps: {
 			};
 			try {
 				await client.send(new TransactWriteCommand({ TransactItems: [
-					{ ConditionCheck: {
+					{ Update: {
 						TableName: userArticlesTableName,
 						Key: canonicalRemovalKey(userId, key.url),
-						ConditionExpression: "attribute_not_exists(removedAt) OR removedAt < :origin",
-						ExpressionAttributeValues: { ":origin": requestedAt },
+						UpdateExpression: "SET personalDecision = :choice, personalDecisionPicked = :on",
+						ConditionExpression: `(attribute_not_exists(removedAt) OR removedAt < :origin) AND ${fence.ConditionExpression}`,
+						ExpressionAttributeValues: { ":origin": requestedAt, ":choice": decision, ":on": picked, ...fence.ExpressionAttributeValues },
 					} },
 					{ Update: { TableName: userArticlesTableName, ...update } },
 				] }));
 				return "updated";
 			} catch (error) {
 				if (!(error instanceof TransactionCanceledException)) throw error;
+				if (error.CancellationReasons?.some(reason => reason.Code === "TransactionConflict")) continue;
 				if (error.CancellationReasons?.[0]?.Code === "ConditionalCheckFailed") return "superseded";
 				if (error.CancellationReasons?.[1]?.Code !== "ConditionalCheckFailed") throw error;
 			}
@@ -720,13 +809,18 @@ export function initDynamoDbSavedArticleStore(deps: {
 		partition,
 		params,
 		written,
+		keepPosition,
 	}: {
 		partition: string;
 		params: UserRowSaveParams;
 		written: UserRowWritten;
+		keepPosition?: boolean;
 	}): ReturnType<SaveArticle> => {
-		if (params.personalPick && partition === params.userId) {
-			await changePersonalPick({ userId: params.userId, url: params.url, picked: true, request: params.personalPick });
+		const pick = params.personalPick && (params.bulkSave
+			? written.inferenceEnabled ? undefined : { ...params.personalPick, observedDecision: null }
+			: params.personalPick);
+		if (pick && partition === params.userId && (!written.priorInferred || pick.observedDecision !== undefined) && (written.wroteUserArticle || (!params.bulkSave && (!keepPosition || pick.observedDecision !== undefined)))) {
+			await changePersonalPick({ userId: params.userId, url: params.url, picked: true, request: pick, keepPosition: !written.wroteUserArticle && keepPosition, lostSave: !written.wroteUserArticle && !keepPosition });
 		}
 		const articleResourceUniqueId = ArticleResourceUniqueId.parse(params.url);
 		// Strongly-consistent read-your-writes: a default eventually-consistent read
@@ -741,7 +835,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 
 		return {
 			saved: toSavedArticle(article, { ...userArticle, userId: params.userId }),
-			...written,
+			createdUserArticle: written.createdUserArticle, wroteUserArticle: written.wroteUserArticle,
 		};
 	};
 
@@ -818,7 +912,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			conditionNames: {},
 			saveTrigger,
 		});
-		return readBackSave({ partition, params, written });
+		return readBackSave({ partition, params, written, keepPosition });
 	};
 
 	const writeSave = initSaveWrite("attribute_not_exists(savedAt) OR savedAt < :savedAt");
@@ -1281,26 +1375,34 @@ export function initDynamoDbSavedArticleStore(deps: {
 		const article = await findArticleByRouteId(routeId);
 		if (!article) return false;
 		const removedAt = now().toISOString();
-		try {
-			await client.send(new TransactWriteCommand({ TransactItems: [
-				{ Delete: {
-					TableName: userArticlesTableName,
-					Key: { userId, url: article.url },
-					ConditionExpression: "attribute_exists(savedAt)",
-				} },
-				{ Update: {
-					TableName: userArticlesTableName,
-					Key: canonicalRemovalKey(userId, article.url),
-					UpdateExpression: "SET removedAt = :at",
-					ConditionExpression: "attribute_not_exists(removedAt) OR removedAt <= :at",
-					ExpressionAttributeValues: { ":at": removedAt },
-				} },
-			] }));
-			return true;
-		} catch (error) {
-			if (error instanceof TransactionCanceledException && error.CancellationReasons?.some(reason => reason.Code === "ConditionalCheckFailed")) return false;
-			throw error;
+		for (let attempt = 0; attempt < 8; attempt++) {
+			const prior = await userArticles.get({ userId, url: article.url }, { consistentRead: true });
+			if (!prior) return false;
+			const choice = prior.personalDecision;
+			try {
+				await client.send(new TransactWriteCommand({ TransactItems: [
+					{ Delete: {
+						TableName: userArticlesTableName,
+						Key: { userId, url: article.url },
+						ConditionExpression: `savedAt = :saved AND ${decisionFence(choice).ConditionExpression}`,
+						ExpressionAttributeValues: { ":saved": prior.savedAt, ...decisionFence(choice).ExpressionAttributeValues },
+					} },
+					{ Update: {
+						TableName: userArticlesTableName,
+						Key: canonicalRemovalKey(userId, article.url),
+						UpdateExpression: `SET removedAt = :at${choice ? ", personalDecision = if_not_exists(personalDecision, :choice), personalDecisionPicked = if_not_exists(personalDecisionPicked, :on)" : ""}`,
+						ConditionExpression: "attribute_not_exists(removedAt) OR removedAt <= :at",
+						ExpressionAttributeValues: { ":at": removedAt, ...(choice ? { ":choice": choice, ":on": Boolean(prior.personalPickedAt) } : {}) },
+					} },
+				] }));
+				return true;
+			} catch (error) {
+				if (error instanceof TransactionCanceledException && error.CancellationReasons?.[0]?.Code === "ConditionalCheckFailed") continue;
+				if (error instanceof TransactionCanceledException && error.CancellationReasons?.[1]?.Code === "ConditionalCheckFailed") return false;
+				throw error;
+			}
 		}
+		throw new Error("The saved article changed during each delete attempt");
 	};
 
 	const recordReadlistRemoval = initRecordReadlistRemoval({ client, userArticlesTableName, now });
@@ -1579,22 +1681,21 @@ export function initDynamoDbSavedArticleStore(deps: {
 				|| row.statusRevision !== expected.statusRevision)) return toSavedArticle(article, { ...row, userId });
 			if (!row.personalScope) return updateStatusInPartition(partition, userId, routeId, status, attempt + 1, expected);
 			if (row.status === status) return toSavedArticle(article, { ...row, userId });
-			const at = status === "read" ? now().toISOString() : row.personalPickedAt ?? row.savedAt;
+			const at = status === "read" ? now().toISOString() : row.personalUnreadOrderAt ?? row.personalPickedAt ?? row.savedAt;
 			const scope = row.personalPickedAt ? "picked" : "uncertain";
 			const changed = await writeIfCondition(() => userArticles.update({
 				Key: key,
 				UpdateExpression: status === "read"
 					? "SET #status = :status, personalScope = :scope, personalOrder = :order, readAt = :at ADD statusRevision :one"
 					: "SET #status = :status, personalScope = :scope, personalOrder = :order REMOVE readAt ADD statusRevision :one",
-				ConditionExpression: "personalScope = :previous AND savedAt = :saved AND " +
-					(row.personalDecision === undefined ? "attribute_not_exists(personalDecision)" : "personalDecision = :decision") + expectedCondition,
+				ConditionExpression: `personalScope = :previous AND savedAt = :saved AND ${decisionFence(row.personalDecision).ConditionExpression}${expectedCondition}`,
 				ExpressionAttributeNames: { "#status": "status" },
 				ExpressionAttributeValues: {
 					...expectedValues,
 					":one": 1, ":status": status, ":scope": personalReadlistPartition(userId, scope, status),
 					":order": personalReadlistOrder(at, routeId), ":saved": row.savedAt, ":previous": row.personalScope,
 					...(status === "read" ? { ":at": at } : {}),
-					...(row.personalDecision === undefined ? {} : { ":decision": row.personalDecision }),
+					...decisionFence(row.personalDecision).ExpressionAttributeValues,
 				},
 				ReturnValues: "ALL_NEW",
 			}));
@@ -1734,7 +1835,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		const rows = await batchGetFromTable({
 			client,
 			tableName: userArticlesTableName,
-			schema: z.object({ userId: z.string() }),
+			schema: z.object({ userId: z.string(), personalDecision: z.string().optional() }),
 			keys: [
 				{ userId, url: articleResourceUniqueId.value },
 				...slugs.map((slug) => ({
@@ -1742,12 +1843,12 @@ export function initDynamoDbSavedArticleStore(deps: {
 					url: articleResourceUniqueId.value,
 				})),
 			],
-			projection: ["userId"],
+			projection: ["userId", "personalDecision"],
 			consistentRead: true,
 		});
 		return rows.map((row) => {
 			const { readlist } = decodeUserArticlePartition(row.userId);
-			return readlist === undefined ? {} : { readlist };
+			return readlist === undefined ? (row.personalDecision ? { personalDecision: row.personalDecision } : {}) : { readlist };
 		});
 	};
 
@@ -1805,20 +1906,21 @@ export function initDynamoDbSavedArticleStore(deps: {
 		const rows = await batchGetFromTable({
 			client,
 			tableName: userArticlesTableName,
-			schema: z.object({ userId: z.string(), url: z.string(), personalPickedAt: z.string().optional() }),
+			schema: z.object({ userId: z.string(), url: z.string(), personalPickedAt: z.string().optional(), personalDecision: z.string().optional() }),
 			keys: normalizedUrls.flatMap((url) =>
 				partitions.map((partition) => ({ userId: partition, url })),
 			),
-			projection: ["userId", "url", "personalPickedAt"],
+			projection: ["userId", "url", "personalPickedAt", "personalDecision"],
 			consistentRead: true,
 		});
-		const byNormalizedUrl = new Map<string, { readlist?: ReadlistSlug; picked?: true }[]>();
+		const byNormalizedUrl = new Map<string, { readlist?: ReadlistSlug; picked?: true; personalDecision?: string }[]>();
 		for (const row of rows) {
 			const { readlist } = decodeUserArticlePartition(row.userId);
 			const saves = byNormalizedUrl.get(row.url) ?? [];
 			saves.push({
 				...(readlist === undefined ? {} : { readlist }),
 				...(row.personalPickedAt === undefined ? {} : { picked: true as const }),
+				...(readlist === undefined && row.personalDecision ? { personalDecision: row.personalDecision } : {}),
 			});
 			byNormalizedUrl.set(row.url, saves);
 		}
@@ -1831,6 +1933,22 @@ export function initDynamoDbSavedArticleStore(deps: {
 	};
 
 	const writeReadlistCopy = async (owner: UserId, source: string, item: Record<string, unknown> & { userId: string; url: string }) => {
+		if (item.userId === owner && source !== owner) {
+			for (let attempt = 0; attempt < 8; attempt++) {
+				const prepared = await prepareCanonicalRestore({ client, tableName: userArticlesTableName, userId: owner, item, at: now().toISOString() });
+				const changed = await transactIfConditions(() => client.send(new TransactWriteCommand({ TransactItems: [
+					{ Put: { TableName: userArticlesTableName, Item: prepared.item, ConditionExpression: "attribute_not_exists(savedAt)" } },
+					{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(owner, item.url),
+						...prepared.markerFence, ConditionExpression: `${prepared.markerFence.ConditionExpression} AND attribute_not_exists(privateReleaseClaim)` } },
+					{ ConditionCheck: { TableName: userArticlesTableName, Key: { userId: source, url: item.url }, ConditionExpression: "attribute_exists(savedAt)" } },
+					...prepared.rolloutChecks,
+				] })));
+				if (changed.kind === "written") return true;
+				if (await userArticles.get({ userId: owner, url: item.url }, { consistentRead: true }) ||
+					!await userArticles.get({ userId: source, url: item.url }, { consistentRead: true })) return false;
+			}
+			throw new Error("The canonical save changed during the move");
+		}
 		const put = { Item: item, ConditionExpression: "attribute_not_exists(#url)", ExpressionAttributeNames: { "#url": "url" } };
 		if (!item.url.startsWith(`${PRIVATE_ITEM_HOST}/`)) return (await writeIfCondition(() => userArticles.put(put))).kind === "written";
 		if (source === item.userId) return false;
@@ -1870,12 +1988,13 @@ export function initDynamoDbSavedArticleStore(deps: {
 		partition: string,
 		row: z.infer<typeof UserArticleRow>,
 	): Promise<boolean> => {
-		return writeReadlistCopy(userId, row.userId, { ...withoutUndefinedAttributes(row), userId: partition, url: row.url });
+		const { personalDecision, personalPickedAt, personalScope, personalInferenceRevision, personalUnreadOrderAt, ...copy } = row;
+		return writeReadlistCopy(userId, row.userId, { ...withoutUndefinedAttributes(copy), userId: partition, url: row.url });
 	};
 
 	const moveReadlistArticles: MoveReadlistArticles = async ({ userId, from, to }) => {
 		const source = readlistPartitionValue({ userId, readlist: from });
-		const destination = readlistPartitionValue({ userId, readlist: to });
+		const destination = partitionFor({ userId, readlist: to });
 		let moved = 0;
 		await forEachPartitionRow(source, async (rows) => {
 			const copied = await Promise.all(
@@ -1990,6 +2109,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	};
 
 	return {
+		readPersonalDecision,
 		changePersonalPick,
 		saveArticle,
 		saveArticleKeepingPosition,

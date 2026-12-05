@@ -372,16 +372,16 @@ describe("toArticleSubEntity", () => {
 		});
 
 		it.each([
-			{ where: "All", readlist: DEFAULT_READLIST_SLUG },
-			{ where: "Hand Picked", readlist: HAND_PICKED_SCOPE },
-		])("offers update-status as an article's only titled action in $where", ({ readlist }) => {
+			{ where: "All", readlist: DEFAULT_READLIST_SLUG, names: ["update-status"] },
+			{ where: "Hand Picked", readlist: HAND_PICKED_SCOPE, names: ["update-status", "remove-from-hand-picked"] },
+		])("offers the scoped titled actions in $where", ({ readlist, names }) => {
 			const actions = toArticleSubEntity(makeArticle(), {
 				addToReadlist: "advertised",
 				now: NOW,
 				collectionQuery: { readlistKey: "readlist", readlist, status: "unread" },
 			}).actions ?? [];
 
-			expect(actions.filter((action) => action.title !== undefined).map((action) => action.name)).toEqual(["update-status"]);
+			expect(actions.filter((action) => action.title !== undefined).map((action) => action.name)).toEqual(names);
 		});
 	});
 

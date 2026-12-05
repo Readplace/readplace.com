@@ -61,6 +61,7 @@ import type { ReadlistUrlState } from "./readlist.url";
 import { ALL_READLIST_PATH, READLIST_PATH, buildReadlistCountsUrl, buildReadlistUrl, readlistReturnQuery } from "./readlist.url";
 import { computeArticleContentVersion } from "../../shared/article-content-version";
 import type { MoveFlash, StatusFlash } from "./readlist.error";
+import { pickGestureFields } from "./pick-gesture";
 import type { MoveUndoFields } from "./readlist-mutation-fragments";
 import { type EffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
 
@@ -158,6 +159,7 @@ export interface ReadlistViewModel {
 		undoStatus: "read" | "unread";
 	};
 	moveFlash?: {
+		pickFields?: ReturnType<typeof pickGestureFields>;
 		message: string;
 		undoUrl: string;
 		undoFields: MoveUndoFields;
@@ -254,7 +256,7 @@ function toStatusActions(
 
 interface ArticleFiling {
 	readlists: readonly ReadlistRef[];
-	saves: readonly { readlist?: ReadlistSlug; picked?: true }[] | undefined;
+	saves: readonly { readlist?: ReadlistSlug; picked?: true; personalDecision?: string }[] | undefined;
 }
 
 function articleMoveOf(input: {
@@ -263,6 +265,8 @@ function articleMoveOf(input: {
 	returnQuery: string;
 	filing: ArticleFiling;
 	personallyPicked: boolean;
+	now: Date;
+	personalDecision?: string;
 }): ArticleMoveViewModel | undefined {
 	const { filing } = input;
 	const saves = filing.saves ?? [];
@@ -290,6 +294,7 @@ function articleMoveOf(input: {
 		from: input.from,
 		url: `/queue/${input.articleId}/move${input.returnQuery}`,
 		destinations,
+		...(destinations.some((dest) => dest.slug === HAND_PICKED_SCOPE) ? { pickFields: pickGestureFields(input.now, input.personalDecision ?? saves.find((save) => !save.readlist)?.personalDecision) } : {}),
 		...(create === undefined ? {} : { create }),
 		opens,
 	};
@@ -324,8 +329,17 @@ export function toReadlistArticleViewModel(params: {
 	const processing = cardProcessingOf({ article, crawl, summary, now, pollCount, maxPolls: MAX_POLLS });
 	const { phase } = processing;
 	const isProcessing = phase.kind === "processing";
-	const moveInput = { articleId: id, from: filters.readlist === HAND_PICKED_SCOPE ? DEFAULT_READLIST_SLUG : filters.readlist, returnQuery, filing: params.filing, personallyPicked: article.personalPickedAt !== undefined };
-	const deletion = buildArticleDeletion({ articleId: id, query: returnQuery, acknowledged: params.deleteAcknowledged, removePick: filters.readlist === HAND_PICKED_SCOPE });
+	const removePick = filters.readlist === HAND_PICKED_SCOPE;
+	const moveInput = {
+		articleId: id, now, returnQuery, filing: params.filing,
+		from: removePick ? DEFAULT_READLIST_SLUG : filters.readlist,
+		personallyPicked: article.personalPickedAt !== undefined,
+		personalDecision: article.personalDecision,
+	};
+	const deletion = buildArticleDeletion({
+		articleId: id, query: returnQuery, acknowledged: params.deleteAcknowledged, removePick,
+		pickFields: removePick ? pickGestureFields(now, article.personalDecision) : undefined,
+	});
 	const excerpt = pickExcerpt(summary, article.metadata.excerpt);
 	const cardKind = cardKindOf(article);
 	const readTime = displayableTime({ article, enclosure: params.enclosure });
@@ -381,15 +395,18 @@ export function toReadlistArticleViewModel(params: {
 	};
 }
 
-function moveToastFor(flash: MoveFlash, returnQuery: string): NonNullable<ReadlistViewModel["moveFlash"]> {
+function moveToastFor(flash: MoveFlash, returnQuery: string, now: Date): NonNullable<ReadlistViewModel["moveFlash"]> {
+	const guard = flash.pickedDecision ? { pickFields: pickGestureFields(now, flash.pickedDecision) } : {};
 	if ("undoQueues" in flash) {
 		return {
+			...guard,
 			message: flash.message,
 			undoUrl: `${READLIST_PATH}/${flash.articleId}/unassign`,
 			undoFields: { queue: flash.undoQueues, returnTo: returnQuery ? `${READLIST_PATH}${returnQuery}` : ALL_READLIST_PATH },
 		};
 	}
 	return {
+		...guard,
 		message: flash.message,
 		undoUrl: `/queue/${flash.articleId}/move${returnQuery}`,
 		undoFields: { from: flash.undoFrom, to: flash.undoTo },
@@ -468,7 +485,7 @@ export function toReadlistViewModel(
 				undoStatus: options.statusFlash.undoStatus,
 			}
 			: undefined,
-		moveFlash: options.moveFlash ? moveToastFor(options.moveFlash, returnQuery) : undefined,
+		moveFlash: options.moveFlash ? moveToastFor(options.moveFlash, returnQuery, now) : undefined,
 		subscriptionBanner: toSubscriptionBannerState(access, now, {
 			upgradeOffer: options.upgradeOffer,
 			freePlanBannerDismissed: options.freePlanBannerDismissed === true,

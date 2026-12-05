@@ -38,7 +38,7 @@ export type SaveUrlResult =
 	/** `messages` is what the server wants the reader told about this save, and
 	 * the item's links carry where it may send them next — so the confirmation
 	 * renders from this response without fetching the collection. */
-	| { ok: true; item: ReadingListItem; messages: Message[] }
+	| { ok: true; item: ReadingListItem; messages: Message[]; pickGesture?: string }
 	| { ok: false; reason: "already-saved" }
 	| {
 			ok: false;
@@ -83,6 +83,7 @@ export type UploadContentResult =
  * be byte-identical to the one the link save used — it is the identity the
  * server reconciles the content onto. */
 export type UploadContent = (params: {
+	pickGesture?: string;
 	url: string;
 	title?: string;
 	content: TabContent;

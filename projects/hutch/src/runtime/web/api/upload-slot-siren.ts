@@ -3,6 +3,7 @@ import type { SirenEntity } from "./siren";
 
 export function toUploadSlotEntity(params: {
 	saveAttemptId: SaveAttemptId;
+	pickGesture?: string;
 	uploadUrl: string;
 	expiresAt: Date;
 	url: string;
@@ -15,6 +16,7 @@ export function toUploadSlotEntity(params: {
 		{ name: "mediaType", type: "text", value: params.mediaType },
 		{ name: "saveAttemptId", type: "hidden", value: params.saveAttemptId },
 	];
+	if (params.pickGesture !== undefined) fields.push({ name: "pickGesture", type: "hidden", value: params.pickGesture });
 	if (params.title !== undefined) fields.push({ name: "title", type: "text", value: params.title });
 	fields.push({ name: "uploaded", type: "hidden", value: "true" });
 

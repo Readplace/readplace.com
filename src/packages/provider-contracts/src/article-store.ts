@@ -42,6 +42,8 @@ import type {
 import type { UserId } from "@packages/domain/user";
 import { z } from "zod";
 
+export type ReadPersonalDecision = (input: { userId: UserId; url: string }) => Promise<string | null>;
+
 export type ChangePersonalPick = (input: {
 	userId: UserId;
 	url: string;
@@ -558,7 +560,7 @@ export type MoveReadlistArticles = (params: {
 export type ListUserSavesForUrl = (params: {
 	userId: UserId;
 	url: string;
-}) => Promise<{ readlist?: ReadlistSlug }[]>;
+}) => Promise<{ readlist?: ReadlistSlug; personalDecision?: string }[]>;
 
 export type QueueRowKey = { userId: string; url: string };
 
@@ -574,7 +576,7 @@ export type ListUserSavesForUrls = (params: {
 	userId: UserId;
 	urls: readonly string[];
 	readlists?: readonly ReadlistSlug[];
-}) => Promise<Map<string, { readlist?: ReadlistSlug; picked?: true }[]>>;
+}) => Promise<Map<string, { readlist?: ReadlistSlug; picked?: true; personalDecision?: string }[]>>;
 
 export type WrapperSourceBinding = { contentSourceUrl: string; sourceOriginalUrl: string };
 

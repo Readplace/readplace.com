@@ -38,6 +38,32 @@ describe("Readlist routes", () => {
 			expect(list.querySelectorAll(".readlist-article").length).toBe(1);
 		});
 
+		it("a browser using its session can deliberately save again after removing an article from Hand Picked", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			const url = "https://example.com/save-again";
+			const listing = new JSDOM((await agent.get("/queue")).text).window.document;
+			const lookup = listing.querySelector<HTMLElement>("[data-prepare-pick]")?.dataset.preparePick;
+			assert(lookup);
+			await request(harness.server).get(lookup).query({ url }).set("Accept", "text/plain").expect(303);
+			await agent.get(lookup).query({ url: "incomplete" }).set("Accept", "text/plain").expect(400);
+			const prepare = () => agent.get(lookup).query({ url }).set("Accept", "text/plain").expect(204).expect("Cache-Control", "private, no-store");
+			const first = (await prepare()).headers["x-readplace-pick-gesture"];
+			expect(JSON.parse(first).observedDecision).toBeNull();
+			const save = (pickGesture: string) => agent.post("/queue/save").type("form").send({ url, pickGesture }).expect(303);
+			const list = async () => new JSDOM((await agent.get("/queue?scope=hand-picked")).text).window.document;
+			await save(first);
+			const id = (await list()).querySelector<HTMLElement>("[data-test-article]")?.dataset.testArticle;
+			assert(id);
+			await agent.post(`/queue/${id}/delete?scope=hand-picked`).expect(303);
+			await save(first);
+			expect((await list()).querySelector("[data-test-article]")).toBeNull();
+			const second = (await prepare()).headers["x-readplace-pick-gesture"];
+			expect(JSON.parse(second).observedDecision).toEqual(expect.any(String));
+			await save(second);
+			expect((await list()).querySelector<HTMLElement>("[data-test-article]")?.dataset.testArticle).toBe(id);
+		});
+
 		it("stamps the saved row with the allocator's instant, not the wall clock", async () => {
 			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 			const allocatedSavedAt = new Date("2031-04-05T06:07:08.090Z");
@@ -138,12 +164,12 @@ describe("Readlist routes", () => {
 		});
 
 		describe("from the Add link dialog", () => {
-			function dialogPost(agent: Awaited<ReturnType<typeof loginAgent>>, url: string) {
+			function dialogPost(agent: Awaited<ReturnType<typeof loginAgent>>, url: string, pickGesture?: string) {
 				return agent
 					.post("/queue/save?utm_source=queue&utm_content=save")
 					.set("HX-Request", "true")
 					.type("form")
-					.send({ url });
+					.send({ url, pickGesture });
 			}
 
 			function refusedForm(html: string): HTMLFormElement {
@@ -203,10 +229,15 @@ describe("Readlist routes", () => {
 				});
 				const agent = await loginAgent(harness.server, harness.auth);
 
-				const response = await dialogPost(agent, "https://example.com/boom");
+				const gesture = JSON.stringify({ requestedAt: "2026-01-01T00:00:00.000Z", attemptId: "36848f7d-13d4-490c-a8e6-7e62dcde5fd2", observedDecision: null });
+				const response = await dialogPost(agent, "https://example.com/boom", gesture);
 
 				expect(response.status).toBe(422);
 				const form = refusedForm(response.text);
+				const retry = form.querySelector<HTMLInputElement>('input[name="pickGesture"]');
+				assert(retry);
+				expect(retry.dataset.pickRetryUrl).toBe("https://example.com/boom");
+				expect(JSON.parse(retry.value)).toEqual(JSON.parse(gesture));
 				expect(form.querySelector<HTMLInputElement>('input[name="url"]')?.value).toBe("https://example.com/boom");
 				const error = form.querySelector("[data-test-save-error]");
 				assert(error, "the failed save names its failure");

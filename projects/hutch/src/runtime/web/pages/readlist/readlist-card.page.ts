@@ -1,3 +1,4 @@
+import { submittedPickRequest } from "./pick-gesture";
 import { HAND_PICKED_SCOPE, withHandPicked, withHandPickedHolding } from "./built-in-readlists";
 import { generatedContentOf } from "../../generated-content-of";
 import { toArticleSubEntity } from "../../api/article-siren";
@@ -9,7 +10,7 @@ import type { Request, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
 import type { UserId } from "@packages/domain/user";
-import { ArticleStatusSchema, newSaveAttemptId } from "@packages/domain/article";
+import { ArticleStatusSchema, nextPersonalDecision } from "@packages/domain/article";
 import { classifyDeviceClass, hashIp, } from "@packages/web-analytics";
 import { viewerOf } from "@packages/viewer-identity";
 import { ANALYTICS_EVENTS, STREAMS } from "@packages/web-analytics";
@@ -106,13 +107,14 @@ export function initReadlistCardRoutes(
 	shared: ReadlistShared,
 ): Router {
 	const router = express.Router();
-	const pickRequest = () => ({ requestedAt: deps.now().toISOString(), attemptId: newSaveAttemptId() });
 	const unpick = async (target: {
+		pickGesture: unknown;
+		undo?: true;
 		articleId: Parameters<typeof deps.findArticleById>[0];
 		userId: Parameters<typeof deps.findArticleById>[1];
 	}): Promise<void> => {
 		const article = await deps.findArticleById(target.articleId, target.userId);
-		if (article) await deps.changePersonalPick({ userId: target.userId, url: article.url, picked: false, request: pickRequest() });
+		if (article) await deps.changePersonalPick({ userId: target.userId, url: article.url, picked: false, request: submittedPickRequest(target.pickGesture, deps.now(), { undo: target.undo }) });
 	};
 	const { resolveReadlistContext, requestReadlistContext, storeFor, storeDiscoveryOf, deleteArticleFromReadlistFor, savesAcrossReadlists, markStatusConfirmReadlistsFor, renderReadlistListing } = shared;
 
@@ -402,12 +404,12 @@ export function initReadlistCardRoutes(
 
 		const context = requestReadlistContext(req);
 		if (parsedId.success && context.state.readlist === HAND_PICKED_SCOPE) {
-			await unpick({ articleId: parsedId.data, userId });
+			await unpick({ articleId: parsedId.data, userId, pickGesture: req.body?.pickGesture });
 		} else if (parsedId.success) {
 			await deleteArticleFromReadlistFor(context.state.readlist)({ articleId: parsedId.data, userId });
 		}
 
-		if (isNativeSurface(req)) {
+		if (isNativeSurface(req) && !(wantsSiren(req) && context.state.readlist === HAND_PICKED_SCOPE)) {
 			closeAppReader(req, res);
 			return;
 		}
@@ -612,7 +614,7 @@ export function initReadlistCardRoutes(
 		const parsedReadlists = ReadlistDestinationsSchema.safeParse(req.body?.queue);
 		if (parsedId.success && parsedReadlists.success) {
 			for (const slug of new Set(parsedReadlists.data)) {
-				if (slug === HAND_PICKED_SCOPE) await unpick({ articleId: parsedId.data, userId });
+				if (slug === HAND_PICKED_SCOPE) await unpick({ undo: true, articleId: parsedId.data, userId, pickGesture: req.body?.pickGesture });
 				else if (slug !== DEFAULT_READLIST_SLUG) await deleteArticleFromReadlistFor(slug)({ articleId: parsedId.data, userId });
 			}
 		}
@@ -676,15 +678,24 @@ export function initReadlistCardRoutes(
 					}
 					accepted.push(decision);
 				}
+				const pickChange = accepted.find((decision) => decision.copyInto === HAND_PICKED_SCOPE || decision.removeFrom === HAND_PICKED_SCOPE);
+				let pickedDecision: string | undefined;
+				if (pickChange) {
+					const request = submittedPickRequest(req.body?.pickGesture, deps.now(), { undo: from === HAND_PICKED_SCOPE });
+					const outcome = await deps.changePersonalPick({ userId, url, picked: pickChange.copyInto === HAND_PICKED_SCOPE, request });
+					if (outcome !== "updated") {
+						land(quietLanding);
+						return;
+					}
+					pickedDecision = nextPersonalDecision({
+						request, latest: request.observedDecision ?? undefined, currentlyPicked: picked, picked: pickChange.copyInto === HAND_PICKED_SCOPE,
+					});
+				}
 				for (const decision of accepted) {
-					if (decision.copyInto === HAND_PICKED_SCOPE) {
-						await deps.changePersonalPick({ userId, url, picked: true, request: pickRequest() });
-					} else if (decision.copyInto !== undefined) {
+					if (decision.copyInto !== undefined && decision.copyInto !== HAND_PICKED_SCOPE) {
 						await deps.addArticleToReadlist({ userId, readlist: decision.copyInto, from: from === HAND_PICKED_SCOPE ? DEFAULT_READLIST_SLUG : from, url });
 					}
-					if (decision.removeFrom === HAND_PICKED_SCOPE) {
-						await deps.changePersonalPick({ userId, url, picked: false, request: pickRequest() });
-					} else if (decision.removeFrom !== undefined) {
+					if (decision.removeFrom !== undefined && decision.removeFrom !== HAND_PICKED_SCOPE) {
 						await deleteArticleFromReadlistFor(decision.removeFrom)({ articleId, userId });
 					}
 				}
@@ -693,6 +704,7 @@ export function initReadlistCardRoutes(
 						...collectUtmParams(req.query),
 						["moved_article", articleId.value],
 						["moved_from", from],
+						...(pickedDecision ? [["picked_decision", pickedDecision] as const] : []),
 						...accepted.map((decision): [string, string] => ["moved_to", decision.to]),
 					]),
 					scroll: "stay-put",

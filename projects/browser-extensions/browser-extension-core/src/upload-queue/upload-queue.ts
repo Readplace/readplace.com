@@ -30,7 +30,7 @@ type SendOutcome =
  * logged-out page and write its bytes into the store the purge just emptied. */
 type PassOutcome = "continue" | "purged";
 
-type UploadTarget = { url: string; title?: string; tabId?: number };
+type UploadTarget = { url: string; title?: string; tabId?: number; pickGesture?: string };
 
 type CapturedUpload = Parameters<UploadQueue["enqueueCaptured"]>[0];
 
@@ -80,6 +80,7 @@ export function initUploadQueue(deps: {
 	 * stale — retrying or refreshing again would only spend a second refresh
 	 * token against a session that no longer exists. */
 	async function send(payload: {
+		pickGesture?: string;
 		url: string;
 		title?: string;
 		content: TabContent;
@@ -120,6 +121,7 @@ export function initUploadQueue(deps: {
 			url: params.job.url,
 			title: params.job.title,
 			content: params.content,
+			pickGesture: params.job.pickGesture,
 			trigger: params.job.trigger ?? "manual",
 		});
 		if (outcome.state === "purged") return "purged";
@@ -151,6 +153,7 @@ export function initUploadQueue(deps: {
 			id: job.id,
 			url: job.url,
 			title: job.title,
+			pickGesture: job.pickGesture,
 			attempts: job.attempts,
 			nextAttemptAt: job.nextAttemptAt,
 			createdAt: job.createdAt,
@@ -223,6 +226,7 @@ export function initUploadQueue(deps: {
 				id: crypto.randomUUID(),
 				url: target.url,
 				title: target.title,
+				pickGesture: target.pickGesture,
 				state: "capturing",
 				tabId: target.tabId,
 				attempts: 0,

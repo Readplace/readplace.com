@@ -3,6 +3,8 @@ const assert = require("node:assert/strict");
 const { execFileSync, spawn } = require("node:child_process");
 const { setTimeout: delay } = require("node:timers/promises");
 const { randomUUID } = require("node:crypto");
+const exerciseHandPickedWriters = require("./hand-picked-writers.test.cjs");
+const exerciseHandPicked = require("./hand-picked-reconciliation.test.cjs");
 const { createRequire } = require("node:module");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
@@ -116,9 +118,9 @@ async function main(endpoint) {
 		const rows = new Map(originals.map(({ row, target }) => [ReaderArticleHashId.from(target.url).value, { ...row, metadata: { title: "Newsletter", siteName: "Newsletter" }, destinationUrl: target.url, url: target.url, savedAt: new Date(row.savedAt), personalPickedAt: row.personalPickedAt && new Date(row.personalPickedAt) }]));
 		const prepare = initBulkPreparation({ client, saves, emails, links, resolveCanonicalIdentity: async url => url,
 			findArticleById: async (id, owner) => owner === user.userId ? rows.get(id.value) : null });
-		async function materialize(source, expected = originals.length) {
+		async function materialize(source, expected = originals.length, previewAt = now()) {
 			const spec = { source, sender: source === "sender" ? sender : undefined, status: "unread", order: "desc", page: 1, extent: "all", action: { kind: "remove" } };
-			let job = newSelection(user.userId, spec, now());
+			let job = newSelection(user.userId, spec, previewAt);
 			await store.create(job);
 			let chunks = 0;
 			while (job.state === "preparing") {
@@ -140,7 +142,17 @@ async function main(endpoint) {
 		assert((await prepare(datePreview, () => 100_000)).targets.length > 0);
 		assert.equal((await prepare(afterMidnight, () => 100_000)).targets.length, 0);
 		await materialize("sender");
+		const beforeAdmission = now();
+		const historical = originals[0];
+		const historicalId = ReaderArticleHashId.from(historical.target.url).value;
+		const originalArticle = rows.get(historicalId);
+		const admittedAt = now();
+		await put(saves, { ...historical.row, personalPickedAt: admittedAt.toISOString() });
+		rows.set(historicalId, { ...originalArticle, personalPickedAt: admittedAt });
+		await materialize("picked", 17, beforeAdmission);
 		await materialize("picked", 18);
+		await put(saves, historical.row);
+		rows.set(historicalId, originalArticle);
 		const removal = await materialize("all");
 		assert(await store.confirm(removal, now()));
 		const running = await current(removal);
@@ -215,7 +227,9 @@ async function main(endpoint) {
 		assert.equal((await get(saves, { userId: user.userId, url: picked.target.key })).personalPickedAt, undefined);
 		assert(await store.restore(unpicked, now()));
 		assert.equal((await finish(pickedJob)).header.restoredCount, 1);
-		assert.equal((await get(saves, { userId: user.userId, url: picked.target.key })).personalPickedAt, picked.row.personalPickedAt);
+		const rejoined = await get(saves, { userId: user.userId, url: picked.target.key });
+		assert(rejoined.personalPickedAt > picked.row.personalPickedAt);
+		assert.equal(rejoined.personalUnreadOrderAt, picked.row.personalPickedAt);
 		const older = await seed("earlier-expiry");
 		const laterRemoval = await seed("later-expiry");
 		const mixedExpiry = await snapshot({ kind: "remove" }, [older.target, laterRemoval.target]);
@@ -311,6 +325,8 @@ async function main(endpoint) {
 		await retention.releaseExpired(marker);
 		assert.deepEqual(released, [privateItem], "an expired schedule cannot rediscover an erased owner");
 		await readEverywhereScenarios({ client, saves, users, articles, store, put, get, setInstant: at => { instant = at; }, now });
+		await exerciseHandPickedWriters({ client, saves, articles, put, get, now, remove: (TableName, Key) => client.send(new DeleteCommand({ TableName, Key })) });
+		await exerciseHandPicked({ client, saves, users, articles, put, get, now });
 		console.log("Bulk recovery passed with " + steps + " execution checkpoints.");
 	} finally {
 		await Promise.all(tables.map(TableName => dynamo.send(new DeleteTableCommand({ TableName }))));

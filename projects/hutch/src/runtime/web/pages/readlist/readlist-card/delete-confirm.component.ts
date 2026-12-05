@@ -1,3 +1,4 @@
+import type { pickGestureFields } from "../pick-gesture";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
@@ -13,6 +14,7 @@ interface DeleteConfirmViewModel {
 
 export interface ArticleDeletion {
 	removePick?: true;
+	pickFields?: ReturnType<typeof pickGestureFields>;
 	articleId: string;
 	url: string;
 	confirm: DeleteConfirmViewModel | undefined;
@@ -71,12 +73,13 @@ export function buildArticleDeletion(input: {
 	query: string;
 	acknowledged: boolean | undefined;
 	removePick?: boolean;
+	pickFields?: ReturnType<typeof pickGestureFields>;
 }): ArticleDeletion {
 	const url = `/queue/${input.articleId}/delete${input.query}`;
 	return {
 		articleId: input.articleId,
 		url,
-		...(input.removePick ? { removePick: true as const } : {}),
+		...(input.removePick ? { removePick: true as const, pickFields: input.pickFields } : {}),
 		confirm: input.removePick || input.acknowledged
 			? undefined
 			: {
@@ -93,12 +96,12 @@ function trackedDeletionUrl(input: { url: string; surface: DeletionSurface }): s
 }
 
 export function renderDeleteMenuItems(input: { deletion: ArticleDeletion; surface: DeletionSurface }): string {
-	if (input.surface === "queue-card" && input.deletion.removePick) return "";
 	return render(DELETE_MENU_ITEMS_TEMPLATE, {
 		label: input.deletion.removePick ? t("handPicked.remove") : t("readlistDelete.label"),
 		url: trackedDeletionUrl({ url: input.deletion.url, surface: input.surface }),
 		swap: DELETION_SWAP[input.surface],
 		confirm: input.deletion.confirm,
+		pickFields: input.deletion.pickFields,
 	});
 }
 

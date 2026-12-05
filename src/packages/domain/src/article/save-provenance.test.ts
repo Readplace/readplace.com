@@ -3,6 +3,7 @@ import {
 	PROVENANCE_KINDS_KEPT_AGAINST_AUTOMATIC_SAVE,
 	SaveProvenanceSchema,
 	keepsProvenanceAgainstAutomaticSave,
+	qualifiesForHandPicked,
 	type SaveProvenance,
 } from "./save-provenance";
 
@@ -39,5 +40,19 @@ describe("keepsProvenanceAgainstAutomaticSave", () => {
 		assert.equal(keepsProvenanceAgainstAutomaticSave("email"), false);
 		assert.equal(keepsProvenanceAgainstAutomaticSave("founder-seed"), false);
 		assert.equal(keepsProvenanceAgainstAutomaticSave("hn-suggestion"), false);
+	});
+});
+
+describe("Hand Picked sources", () => {
+	it("includes the five recorded sources", () => {
+		expect(qualifiesForHandPicked({ kind: "web" })).toBe(true);
+		for (const clientName of ["chrome", "firefox", "iphone", "android"]) {
+			expect(qualifiesForHandPicked({ kind: "client", clientName })).toBe(true);
+		}
+	});
+	it("leaves other sources for explicit decisions", () => {
+		expect(qualifiesForHandPicked(undefined)).toBe(false);
+		expect(qualifiesForHandPicked({ kind: "import" })).toBe(false);
+		expect(qualifiesForHandPicked({ kind: "client", clientName: "Chrome" })).toBe(false);
 	});
 });

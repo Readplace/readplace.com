@@ -135,18 +135,19 @@ class SaveSharedPage(
 		val readlists = tickedReadlists(page)
 		onNotice(page.noticeMessages)
 		val action = page.action(named = "save-article") ?: return SaveSharedOutcome.NoSaveAction
+		val pickGesture = api.preparePick(page, url)
 		val confirmation = try {
-			api.saveArticle(action, url, readlists)
+			api.saveArticle(action, url, readlists, pickGesture)
 		} catch (cancelled: CancellationException) {
 			throw cancelled
 		} catch (error: Exception) {
 			if (ApiError.isRefusalOrAuthFailure(error)) throw error
 			page = api.rediscoverReadlist()
 			val moved = page.action(named = "save-article") ?: return SaveSharedOutcome.NoSaveAction
-			api.saveArticle(moved, url, readlists)
+			api.saveArticle(moved, url, readlists, pickGesture)
 		}
 		unseenSave?.record()
-		val admitted = admit(page = page, url = url, title = fallbackTitle)
+		val admitted = admit(page = page, url = url, title = fallbackTitle, pickGesture = pickGesture)
 		onSaved(confirmation.messages)
 		if (jobs == null || admitted == null) return SaveSharedOutcome.Saved(confirmation.messages)
 
@@ -181,7 +182,7 @@ class SaveSharedPage(
 		return shareTarget.hrefs - setOfNotNull(page.rootHref)
 	}
 
-	private suspend fun admit(page: ReadlistPage, url: String, title: String?): UploadJob? {
+	private suspend fun admit(page: ReadlistPage, url: String, title: String?, pickGesture: String?): UploadJob? {
 		if (jobs == null || page.action(named = "save-content") == null) return null
 		val now = clock.instant()
 		val job = UploadJob(
@@ -192,6 +193,7 @@ class SaveSharedPage(
 			attempts = 0,
 			nextAttemptAt = now,
 			createdAt = now,
+			pickGesture = pickGesture,
 		)
 		try {
 			jobs.admit(job)
