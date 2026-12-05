@@ -658,8 +658,7 @@ export type HeldLinkIdentityGap =
 	| "no-original-url"
 	| "missing-target"
 	| "unverified-target"
-	| "cycle"
-	| "too-deep"
+	| "chained-alias"
 	| "not-owned";
 
 export type HeldLinkIdentity =

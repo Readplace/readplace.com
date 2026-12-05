@@ -82,19 +82,18 @@ describe("findHeldLinkIdentities", () => {
 		assert.deepEqual(reads, [["news.a.com/story", "a.com/story"], ["b.com/story"]]);
 	});
 
-	it("normalizes a long target to its hashed alias key and follows it to the canonical", async () => {
+	it("normalizes a long target to its hashed alias key and refuses the alias it holds", async () => {
 		const longTarget = `https://long.example/${"a".repeat(2100)}`;
 		const hashedKey = `#alias-sha256-v1:${createHash("sha256").update(`long.example/${"a".repeat(2100)}`).digest("hex")}`;
 		const { findHeldLinkIdentities, reads } = createFakeArticles([
 			legacyAlias("a.com/short", longTarget),
 			{ ...legacyAlias(hashedKey, "https://b.com/post"), aliasOriginalUrl: longTarget },
-			article("b.com/post", "https://b.com/post"),
 		]);
 
 		const found = await findHeldLinkIdentities({ userId: READER, storedKeys: ["a.com/short"] });
 
-		assert.deepEqual([...found], [["a.com/short", { kind: "canonical-alias", canonicalUrl: "https://b.com/post" }]]);
-		assert.deepEqual(reads, [["a.com/short"], [hashedKey], ["b.com/post"]]);
+		assert.deepEqual([...found], [["a.com/short", { kind: "unresolved", gap: "chained-alias" }]]);
+		assert.deepEqual(reads, [["a.com/short"], [hashedKey]]);
 	});
 
 	it("retries unprocessed keys and reassembles the answer against the held keys", async () => {
@@ -120,8 +119,8 @@ describe("findHeldLinkIdentities", () => {
 			{ url: "a.com/no-original" },
 			{ url: "a.com/no-target", rowKind: "alias" },
 			legacyAlias("a.com/gone-target", "https://gone.com/x"),
-			legacyAlias("a.com/hop-no-target", "https://hop.com/x"),
-			{ url: "hop.com/x", rowKind: "alias" },
+			legacyAlias("a.com/chained", "https://hop.com/x"),
+			legacyAlias("hop.com/x", "https://b.com/m"),
 			legacyAlias("a.com/mismatch", "https://b.com/m"),
 			article("b.com/m", "https://elsewhere.com/m"),
 			legacyAlias("a.com/no-canonical-original", "https://b.com/n"),
@@ -135,7 +134,7 @@ describe("findHeldLinkIdentities", () => {
 				"a.com/no-original",
 				"a.com/no-target",
 				"a.com/gone-target",
-				"a.com/hop-no-target",
+				"a.com/chained",
 				"a.com/mismatch",
 				"a.com/no-canonical-original",
 			],
@@ -146,36 +145,10 @@ describe("findHeldLinkIdentities", () => {
 			"a.com/no-original": { kind: "unresolved", gap: "no-original-url" },
 			"a.com/no-target": { kind: "unresolved", gap: "missing-target" },
 			"a.com/gone-target": { kind: "unresolved", gap: "missing-target" },
-			"a.com/hop-no-target": { kind: "unresolved", gap: "missing-target" },
+			"a.com/chained": { kind: "unresolved", gap: "chained-alias" },
 			"a.com/mismatch": { kind: "unresolved", gap: "unverified-target" },
 			"a.com/no-canonical-original": { kind: "unresolved", gap: "unverified-target" },
 		});
-	});
-
-	it("stops at a cycle without reading a key twice", async () => {
-		const { findHeldLinkIdentities, reads } = createFakeArticles([
-			legacyAlias("a.com/loop", "https://b.com/loop"),
-			legacyAlias("b.com/loop", "https://a.com/loop"),
-			legacyAlias("a.com/self", "https://a.com/self"),
-		]);
-
-		const found = await findHeldLinkIdentities({ userId: READER, storedKeys: ["a.com/loop", "a.com/self"] });
-
-		assert.deepEqual(Object.fromEntries(found), {
-			"a.com/loop": { kind: "unresolved", gap: "cycle" },
-			"a.com/self": { kind: "unresolved", gap: "cycle" },
-		});
-		assert.deepEqual(reads, [["a.com/loop", "a.com/self"], ["b.com/loop"]]);
-	});
-
-	it("gives up on a chain longer than its hop bound", async () => {
-		const chain = Array.from({ length: 10 }, (_, index) => legacyAlias(`hop.com/${index}`, `https://hop.com/${index + 1}`));
-		const { findHeldLinkIdentities, reads } = createFakeArticles([...chain, article("hop.com/10", "https://hop.com/10")]);
-
-		const found = await findHeldLinkIdentities({ userId: READER, storedKeys: ["hop.com/0"] });
-
-		assert.deepEqual([...found], [["hop.com/0", { kind: "unresolved", gap: "too-deep" }]]);
-		assert.equal(reads.length, 9);
 	});
 
 	it("resolves a private upload only for the reader who owns it", async () => {

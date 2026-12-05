@@ -256,7 +256,7 @@ describe("export of links held under legacy aliases", () => {
 				unresolvedCount: 2,
 				heldLinks: [
 					{ gap: "missing-target", jobId: JOB, removedAt: "2026-11-20T10:00:00.000Z" },
-					{ gap: "cycle", jobId: JOB, removedAt: "2026-11-20T10:00:00.000Z" },
+					{ gap: "chained-alias", jobId: JOB, removedAt: "2026-11-20T10:00:00.000Z" },
 				],
 			},
 		});
