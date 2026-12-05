@@ -11,6 +11,7 @@ const FRAME = "<!DOCTYPE html><html><head><title>Invented artifact</title></head
 function initCrawl(crawlFetch: CrawlFetch) {
 	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	return initCrawlArticle({
+		now: Date.now,
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,

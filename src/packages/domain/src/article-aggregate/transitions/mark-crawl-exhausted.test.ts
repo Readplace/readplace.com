@@ -165,6 +165,20 @@ describe("markCrawlExhausted", () => {
 		assert.equal(withoutStatusEffect.reason, "fetch-failed");
 	});
 
+	it("names the transfer phase a fetch failed in, so a stalled body reads apart from an unanswered connection", () => {
+		const reasonFor = (reason: Parameters<typeof markCrawlExhausted>[1]["reason"]) => {
+			const failed = markCrawlExhausted(buildArticle(), { saveAttemptId, reason, receiveCount: 1 }).effects[0];
+			assert.ok(failed && failed.kind === "publish-crawl-article-failed");
+			return failed.reason;
+		};
+
+		assert.equal(reasonFor({ kind: "fetch-failed", phase: "reading-body" }), "fetch-failed while reading the body");
+		assert.equal(reasonFor({ kind: "fetch-failed", httpStatus: 502, phase: "awaiting-headers" }), "fetch-failed: HTTP 502 before response headers");
+		assert.equal(reasonFor({ kind: "origin-unreachable", httpStatus: 522, phase: "awaiting-headers" }), "origin-unreachable: HTTP 522 before response headers");
+		assert.equal(reasonFor({ kind: "origin-unreachable", code: "UND_ERR_CONNECT_TIMEOUT", phase: "awaiting-headers" }), "origin-unreachable: UND_ERR_CONNECT_TIMEOUT before response headers");
+		assert.equal(reasonFor({ kind: "origin-unreachable", phase: "reading-body" }), "origin-unreachable while reading the body");
+	});
+
 	it("stringifies blocked reasons with cause", () => {
 		const { effects } = markCrawlExhausted(buildArticle(), {
 			saveAttemptId,

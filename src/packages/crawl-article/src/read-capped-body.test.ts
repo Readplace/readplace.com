@@ -25,4 +25,23 @@ describe("readBodyWithCap", () => {
 		expect(error).toBeInstanceOf(BodyTooLargeError);
 		expect(error).toMatchObject({ bytes: 100, maxBytes: 10 });
 	});
+
+	it("reports the running byte total after each chunk, so an interrupted read says how far it got", async () => {
+		const reported: number[] = [];
+		const chunks = [new Uint8Array(3), new Uint8Array(4)];
+		const response = new Response(
+			new ReadableStream<Uint8Array>({
+				pull(controller) {
+					const chunk = chunks.shift();
+					if (chunk === undefined) controller.error(new Error("connection reset"));
+					else controller.enqueue(chunk);
+				},
+			}),
+		);
+
+		const error = await readBodyWithCap(response, 1024, (bytesReceived) => reported.push(bytesReceived)).catch((thrown) => thrown);
+
+		expect(error).toMatchObject({ message: "connection reset" });
+		expect(reported).toEqual([3, 7]);
+	});
 });

@@ -18,6 +18,7 @@ const OPEN_FILE_VIEWER = `<!DOCTYPE html>
 function initCrawl(crawlFetch: CrawlFetch) {
 	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	return initCrawlArticle({
+		now: Date.now,
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,

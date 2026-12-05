@@ -129,6 +129,7 @@ const renderPage = initPuppeteerRenderPage({
 });
 
 const proxiedCrawlArticle = initCrawlArticle({
+	now: Date.now,
 	rejectDocumentLandingPage,
 	crawlFetch: initCrawlFetch({
 		fetch: globalThis.fetch,
