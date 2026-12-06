@@ -112,6 +112,14 @@ export function initLinkSummariser(deps: {
 			});
 			return { kind: "declined" };
 		}
+		if (summary === "") {
+			deps.logger.warn("[summarize] model answered a blank summary", {
+				url: params.url,
+				outcome: "unusable-answer",
+				usage: response.usage,
+			});
+			return { kind: "unusable-answer" };
+		}
 
 		const written = parsed.excerpt?.trim();
 		if (!written) {

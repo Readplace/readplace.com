@@ -1,3 +1,4 @@
+import assert from "node:assert";
 import { deriveReaderViewStatus, enteredReaderViewSucceeded } from "@packages/article-state-types";
 import type { Article } from "../article.types";
 import type { Effect } from "../effects.types";
@@ -27,6 +28,8 @@ export function markSummaryReady(
 	effects: readonly Effect[];
 	writes: readonly AggregateField[];
 } {
+	assert(input.summary.trim() !== "", "a ready summary must not be blank");
+	assert(input.excerpt.trim() !== "", "a ready summary's excerpt must not be blank");
 	const summary: Extract<Article["summary"], { kind: "ready" }> = {
 		kind: "ready",
 		summary: input.summary,

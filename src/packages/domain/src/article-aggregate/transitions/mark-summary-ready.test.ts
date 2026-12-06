@@ -41,6 +41,18 @@ describe("markSummaryReady", () => {
 		});
 	});
 
+	it.each([
+		{ field: "an empty summary", summary: "", excerpt: "A readable teaser." },
+		{ field: "a whitespace summary", summary: " \n\t ", excerpt: "A readable teaser." },
+		{ field: "an empty excerpt", summary: "A readable summary.", excerpt: "" },
+		{ field: "a whitespace excerpt", summary: "A readable summary.", excerpt: "   " },
+	])("refuses $field before producing any effect or write, so a blank summary is never advertised ready", ({ summary, excerpt }) => {
+		assert.throws(
+			() => markSummaryReady(buildArticle(), { summary, excerpt, inputTokens: 607914, outputTokens: 10, now: NOW }),
+			/must not be blank/,
+		);
+	});
+
 	it("records the supplied sourceContentHash on the ready summary so subsequent runs can compare against the canonical hash and skip regeneration", () => {
 		const hash = "a".repeat(64);
 
