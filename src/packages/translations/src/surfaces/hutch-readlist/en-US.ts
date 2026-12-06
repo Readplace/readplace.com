@@ -242,7 +242,8 @@ export const enUS = {
 		typeLabel: "Smart Readlist",
 		accessibleName: "{name}, Smart Readlist",
 		create: {
-			toggle: "Automatically add matching articles",
+			toggle: "Make this a Smart Readlist",
+			help: "Readplace automatically adds new saves that match this readlist’s purpose.",
 			purposeLabel: "Purpose",
 			purposePlaceholder: "What should this readlist collect?",
 			submit: "Create Smart Readlist",
