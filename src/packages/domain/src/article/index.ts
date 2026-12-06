@@ -44,6 +44,7 @@ export {
 	type SaveTrigger,
 } from "./article.schema";
 export {
+	isPrivateNetworkDestination,
 	MAX_SAVEABLE_URL_LENGTH,
 	prepareNewSaveUrl,
 	SaveableUrlErrorCodeSchema,
@@ -61,11 +62,12 @@ export {
 	PROVENANCE_KINDS_KEPT_AGAINST_AUTOMATIC_SAVE,
 	SaveProvenanceSchema,
 	SuggestionAttributionSchema,
+	qualifiesForHandPicked,
 	keepsProvenanceAgainstAutomaticSave,
 	type SuggestionAttribution,
 	type SaveProvenance,
 } from "./save-provenance";
-export { personalDecisionKey, personalReadlistPartition, personalReadlistOrder, type PersonalPickRequest, type PersonalReadlist } from "./personal-readlist";
+export { nextPersonalDecision, personalDecisionKey, personalReadlistPartition, personalReadlistOrder, type PersonalPickRequest, type PersonalReadlist } from "./personal-readlist";
 export {
 	REMOVAL_SKIP_REASONS,
 	classifyForRemoval,

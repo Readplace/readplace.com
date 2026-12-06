@@ -248,6 +248,7 @@ test.describe("GMail Newsletters import states", () => {
 		await readlistPicker.locator("summary").click();
 		await expect(readlistPicker).toHaveAttribute("open", "");
 		await page.locator('[data-test-gmail-readlist-option]:not([data-test-gmail-readlist-option="default"])').click();
+		await page.getByRole("button", { name: "Apply readlists" }).click();
 		await expect(page.locator("#gmail-readlist-choice")).toHaveText("All, Tech");
 		await expect(tldrTick).toBeChecked();
 		await expect(page.locator(IMPORT_CHECKBOX)).not.toBeChecked();

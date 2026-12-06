@@ -946,7 +946,7 @@ describe("toArticleCollectionEntity", () => {
 			);
 
 			expect(entity.properties?.hint).toEqual({
-				text: "Older saves stay in All. To add one to Hand Picked, use “Add to readlist” on the web.",
+				text: "Saves from the web, browser extensions and mobile apps appear here. To add another article, use “Add to readlist” on the web.",
 				link: { label: "Open All on the web", href: "/queue" },
 			});
 		});

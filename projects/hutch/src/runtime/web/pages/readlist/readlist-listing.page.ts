@@ -57,6 +57,7 @@ import {
 } from "../../onboarding/native-client";
 import { setSirenCanonicalRedirectCaching, setSirenCollectionCaching } from "../../siren-discovery-cache";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
+import { serializedPickGesture } from "./pick-gesture";
 import { ownedEnclosuresByUrl, viewerFor } from "@packages/domain/article";
 import { type ReadlistShared, dismissTokenFor, loadSummaries, loadCrawls, NO_READLIST_FILTER, } from "./readlist-shared";
 
@@ -82,10 +83,35 @@ function readImportSkippedFlash(
 
 export function initReadlistListingRoutes(deps: Pick<
 		ReadlistDependencies,
-		"resolveCanonicalIdentity" | "now" | "recordNativeAppAnyActivity" | "resolveReaderProvenances" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "findUserById" | "findGmailConnectionByUserId" | "getEffectiveAccess" | "recordEmailStepMarkedDone" | "recordGmailStepDismissed" | "secureCookies" | "setKeepOfferDismissed" | "findHomeReadlist" | "setHomeReadlist" | "listReadlistDefinitions"
+		"resolveCanonicalIdentity" | "readPersonalDecision" | "now" | "recordNativeAppAnyActivity" | "resolveReaderProvenances" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "findUserById" | "findGmailConnectionByUserId" | "getEffectiveAccess" | "recordEmailStepMarkedDone" | "recordGmailStepDismissed" | "secureCookies" | "setKeepOfferDismissed" | "findHomeReadlist" | "setHomeReadlist" | "listReadlistDefinitions"
 	>, shared: ReadlistShared): Router {
 	const router = express.Router();
 	const { resolveListedOnView, resolveReadlistContext, requestReadlistContext, storeFor, rememberReadlistFilter, storeDiscoveryOf, recordOnboardingSignalBestEffort, gmailEligibleFor, renderReadlistListing } = shared;
+
+	const setPickGesture = async (res: Response, userId: NonNullable<Request["userId"]>, submittedUrl: string, savedUrl?: string): Promise<string> => {
+		const url = savedUrl ?? await deps.resolveCanonicalIdentity(submittedUrl);
+		const requestedAt = deps.now();
+		const observedDecision = await deps.readPersonalDecision({ userId, url });
+		const gesture = serializedPickGesture(requestedAt, observedDecision);
+		res.set("Cache-Control", "private, no-store");
+		res.set("X-Readplace-Pick-Gesture", gesture);
+		return gesture;
+	};
+
+	router.get("/prepare-pick", async (req: Request, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const url = req.query.url;
+		if (typeof url !== "string" || !URL.canParse(url)) {
+			res.status(400).end();
+			return;
+		}
+		const found = await savedArticleUrlPage({
+			userId: req.userId, url, page: 1, pageSize: 1, resolveCanonicalIdentity: deps.resolveCanonicalIdentity,
+			findArticleById: storeFor(DEFAULT_READLIST_SLUG).findArticleById,
+		});
+		await setPickGesture(res, req.userId, url, found.articles[0]?.url);
+		res.status(204).end();
+	});
 
 	router.get("/", async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
@@ -176,12 +202,17 @@ export function initReadlistListingRoutes(deps: Pick<
 			const appearance = (await deps.findUserById(userId))?.appearance ?? "system";
 			const setHomeTarget = nativeClient !== undefined && homeRequested ? context.home?.targets.get(urlState.readlist) : undefined;
 			setSirenCollectionCaching(req, res);
+			let pickGesture: string | undefined;
+			if (lookup && req.query.preparePick === "1" && filterUrl && URL.canParse(filterUrl)) {
+				pickGesture = await setPickGesture(res, userId, filterUrl, result.articles[0]?.url);
+			}
 			if (req.query[HOME_READLIST_SAVED] !== undefined) res.set("Cache-Control", "private, no-cache");
 			res.type(SIREN_MEDIA_TYPE).json(
 				toArticleCollectionEntity(
 					filtered,
 					canonicalQuery,
 					{
+						pickGesture,
 						tabs: READLIST_TAB_STATUSES,
 						readlists: context.readlists,
 						pinnedReadlists: context.pinnedReadlists,

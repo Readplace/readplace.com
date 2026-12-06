@@ -15,6 +15,8 @@ import type { SiteRules } from "@packages/site-rules";
 import { bugzillaSiteRules } from "./bugzilla-site-rules";
 import { danaMcNeilSiteRules } from "./dana-mcneil-site-rules";
 import { defensePhotoSiteRules } from "./defense-photo-site-rules";
+import { furoSiteRules } from "./furo-site-rules";
+import { githubGistSiteRules } from "./github-gist-site-rules";
 import { githubPullRequestSiteRules } from "./github-pull-request-site-rules";
 import { granolaSiteRules } from "./granola-site-rules";
 import { intuitPrivacySiteRules } from "./intuit-privacy-site-rules";
@@ -52,7 +54,7 @@ export function initArticleSiteRules(deps: {
 		initHnSearchSiteRules(deps),
 	];
 	return {
-		siteRules: [xkcdSiteRules, lavcaSiteRules, defensePhotoSiteRules, theInformationSiteRules, mediumSiteRules, linkedinSiteRules, mediaWikiSiteRules, quoraSiteRules, substackSiteRules, granolaSiteRules, initYouTubeSiteRules(deps), githubPullRequestSiteRules, danaMcNeilSiteRules, bugzillaSiteRules, intuitPrivacySiteRules, managerDevSiteRules, ...crawlClaimingSiteRules],
+		siteRules: [xkcdSiteRules, lavcaSiteRules, defensePhotoSiteRules, theInformationSiteRules, mediumSiteRules, linkedinSiteRules, mediaWikiSiteRules, quoraSiteRules, substackSiteRules, granolaSiteRules, initYouTubeSiteRules(deps), githubPullRequestSiteRules, githubGistSiteRules, danaMcNeilSiteRules, bugzillaSiteRules, intuitPrivacySiteRules, managerDevSiteRules, furoSiteRules, ...crawlClaimingSiteRules],
 		crawlClaimingSiteRules,
 	};
 }

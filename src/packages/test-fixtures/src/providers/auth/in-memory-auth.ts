@@ -14,6 +14,7 @@ import type {
 	CloseUserAccount,
 	FindExportRecipient,
 	MarkExportDelivered,
+	MarkExportFailed,
 	CountEarlyIntentionalSave,
 	CreateAppleUser,
 	CreateGoogleUser,
@@ -76,6 +77,7 @@ interface StoredUser {
 	activationThresholdReachedAt?: string;
 	keepOfferDismissedAt?: string;
 	exportDeliveredRequestedAt?: string;
+	exportFailedRequestedAt?: string;
 	ageLockedAt?: string;
 }
 
@@ -118,6 +120,7 @@ export function initInMemoryAuth(opts: {
 	markAccountDeleted: MarkAccountDeleted;
 	findExportRecipient: FindExportRecipient;
 	markExportDelivered: MarkExportDelivered;
+	markExportFailed: MarkExportFailed;
 	countEarlyIntentionalSave: CountEarlyIntentionalSave;
 	markEmailVerified: MarkEmailVerified;
 	markAgeLocked: MarkAgeLocked;
@@ -395,6 +398,7 @@ export function initInMemoryAuth(opts: {
 					email: user.email,
 					deletedAt: user.deletedAt,
 					exportDeliveredRequestedAt: user.exportDeliveredRequestedAt,
+					exportFailedRequestedAt: user.exportFailedRequestedAt,
 					kindleAddress: user.kindleAddress,
 				};
 			}
@@ -407,6 +411,16 @@ export function initInMemoryAuth(opts: {
 		if (user === undefined || user.id !== userId) return;
 		if (user.exportDeliveredRequestedAt !== undefined && user.exportDeliveredRequestedAt >= requestedAt) return;
 		user.exportDeliveredRequestedAt = requestedAt;
+	};
+
+	const markExportFailed: MarkExportFailed = async ({ userId, requestedAt }) => {
+		for (const user of users.values()) {
+			if (user.id !== userId || user.deletedAt !== undefined) continue;
+			if (user.exportFailedRequestedAt !== undefined && user.exportFailedRequestedAt >= requestedAt) return;
+			if (user.exportDeliveredRequestedAt !== undefined && user.exportDeliveredRequestedAt >= requestedAt) return;
+			user.exportFailedRequestedAt = requestedAt;
+			return;
+		}
 	};
 
 	const markEmailVerified: MarkEmailVerified = async (email) => {
@@ -643,6 +657,7 @@ export function initInMemoryAuth(opts: {
 		clearAgeLock,
 		findExportRecipient,
 		markExportDelivered,
+		markExportFailed,
 		countEarlyIntentionalSave,
 		markEmailVerified,
 		markSessionEmailVerified,

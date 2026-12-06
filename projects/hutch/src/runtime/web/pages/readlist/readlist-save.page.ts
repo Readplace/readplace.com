@@ -1,3 +1,4 @@
+import { readPickGesture } from "./pick-gesture";
 
 import { safeJsonParse } from "../../../safe-json-parse";
 import { generatedContentOf } from "../../generated-content-of";
@@ -10,7 +11,7 @@ import {
 import type { Request, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
-import type { BulkSaveOutcome, SaveAttemptId, SaveTrigger, SaveableUrl, SaveableUrlErrorCode, ValidateSaveableUrl } from "@packages/domain/article";
+import type { PersonalPickRequest, BulkSaveOutcome, SaveAttemptId, SaveTrigger, SaveableUrl, SaveableUrlErrorCode, ValidateSaveableUrl } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import { SaveAttemptIdSchema, newSaveAttemptId, BulkSaveManifestSchema, MAX_PAGES_PER_BULK_SAVE, MAX_UPLOAD_REQUEST_BYTES, } from "@packages/domain/article";
 import { buildSaveIntentEvent, } from "@packages/web-analytics";
@@ -192,6 +193,7 @@ export function initReadlistSaveRoutes(
 		saveTrigger: SaveTrigger;
 		requestedAt?: string;
 		personalPickAt?: string;
+		personalPickGesture?: PersonalPickRequest;
 		saveAttemptId: SaveAttemptId;
 		path: string;
 	}): Promise<void> => {
@@ -203,6 +205,7 @@ export function initReadlistSaveRoutes(
 				readlist,
 				saveTrigger: params.saveTrigger,
 				personalPickAt: params.personalPickAt,
+				personalPickGesture: params.personalPickGesture,
 				requestedAt: params.requestedAt,
 				saveAttemptId: params.saveAttemptId,
 			});
@@ -256,7 +259,9 @@ export function initReadlistSaveRoutes(
 
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const userId = req.userId;
-		const personalPickAt = deps.now().toISOString();
+		const now = deps.now().toISOString();
+		const personalPickGesture = readPickGesture(req.body?.pickGesture, now);
+		const personalPickAt = personalPickGesture?.requestedAt ?? now;
 		const context = await resolveReadlistContext(req, userId);
 		const submittedUrl = typeof req.body?.url === "string" ? req.body.url : "";
 		const validation = deps.validateNewSaveUrl(submittedUrl);
@@ -337,7 +342,8 @@ export function initReadlistSaveRoutes(
 					url: validation.url,
 					readlists: new Set([DEFAULT_READLIST_SLUG, ...destinations.map((destination) => destination.slug)]),
 					personalPickAt,
-				saveTrigger: "manual",
+					personalPickGesture,
+					saveTrigger: "manual",
 					saveAttemptId,
 					path: SAVE_INTENT_PATH.saveArticle,
 				});
@@ -349,6 +355,7 @@ export function initReadlistSaveRoutes(
 				freshness,
 				provenance: resolveSaveProvenance(req.oauthClientId),
 				personalPickAt,
+				personalPickGesture,
 				saveTrigger: "manual",
 				saveAttemptId,
 			});
@@ -535,7 +542,7 @@ export function initReadlistSaveRoutes(
 						readlist: DEFAULT_READLIST_SLUG,
 						bulkSave: true,
 						requestedAt,
-						personalPickAt: requestedAt,
+						personalPickAt: job.keepPosition ? undefined : requestedAt,
 						saveTrigger: "manual",
 						saveAttemptId,
 					});
@@ -567,7 +574,7 @@ export function initReadlistSaveRoutes(
 					provenance: resolveSaveProvenance(req.oauthClientId),
 					bulkSave: true,
 					requestedAt,
-					personalPickAt: requestedAt,
+					personalPickAt: job.keepPosition ? undefined : requestedAt,
 					saveTrigger: "manual",
 					savedAt,
 					saveAttemptId: page.saveAttemptId,
@@ -665,7 +672,7 @@ export function initReadlistSaveRoutes(
 			assert(req.userId, "userId required - route must be protected by requireAuth");
 			const userId = req.userId;
 
-			const requestedAt = deps.now().toISOString();
+			const receivedAt = deps.now().toISOString();
 			const parsed = contentUpload.parseAllParts(req);
 			if (!parsed.ok) {
 				res.status(422).type(SIREN_MEDIA_TYPE).json(
@@ -682,6 +689,10 @@ export function initReadlistSaveRoutes(
 				const part = parsed.parts.find((p) => p.name === name && !p.isFile);
 				return part ? part.content.toString("utf8") : undefined;
 			};
+			const rawGesture = textPart("pickGesture") ?? req.get("X-Readplace-Pick-Gesture");
+			const personalPickGesture = readPickGesture(rawGesture, receivedAt);
+			const requestedAt = personalPickGesture?.requestedAt ?? receivedAt;
+			const attachment = req.get("X-Readplace-Attachment") === "1";
 			const contentBytes = parsed.parts.find((p) => p.name === "content" && p.isFile)?.content;
 			const submittedUrl = textPart("url") ?? "";
 			const mediaType = textPart("mediaType") ?? "";
@@ -754,7 +765,8 @@ export function initReadlistSaveRoutes(
 					url: articleUrl,
 					freshness,
 					provenance: resolveSaveProvenance(req.oauthClientId),
-					personalPickAt: captureTrigger.data === "manual" ? requestedAt : undefined,
+					personalPickAt: captureTrigger.data === "manual" && !attachment ? requestedAt : undefined,
+					personalPickGesture,
 					requestedAt,
 					saveTrigger: captureTrigger.data,
 					savedAt: await deps.allocateSavedAt({ userId }),
@@ -798,7 +810,8 @@ export function initReadlistSaveRoutes(
 							userId,
 							url: validation.url,
 							readlists: [DEFAULT_READLIST_SLUG],
-							personalPickAt: captureTrigger.data === "manual" ? requestedAt : undefined,
+							personalPickAt: captureTrigger.data === "manual" && !attachment ? requestedAt : undefined,
+							personalPickGesture,
 							requestedAt,
 							saveTrigger: captureTrigger.data,
 							saveAttemptId,
@@ -878,6 +891,7 @@ export function initReadlistSaveRoutes(
 					res.status(200).type(SIREN_MEDIA_TYPE).json(
 						toUploadSlotEntity({
 							saveAttemptId,
+							pickGesture: personalPickGesture && JSON.stringify(personalPickGesture),
 							uploadUrl: slot.uploadUrl,
 							expiresAt: slot.expiresAt,
 							url: target.articleUrl,
@@ -906,7 +920,9 @@ export function initReadlistSaveRoutes(
 	router.post(SAVE_ROUTE.save, requireNotLocked, async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const userId = req.userId;
-		const personalPickAt = deps.now().toISOString();
+		const now = deps.now().toISOString();
+		const personalPickGesture = readPickGesture(req.body?.pickGesture, now);
+		const personalPickAt = personalPickGesture?.requestedAt ?? now;
 		markSaveTipSeen(res, { secureCookies: deps.secureCookies });
 		const submittedUrl = typeof req.body?.url === "string" ? req.body.url : "";
 		const validation = deps.validateNewSaveUrl(submittedUrl);
@@ -929,6 +945,7 @@ export function initReadlistSaveRoutes(
 				renderAddLinkForm({
 					action: req.originalUrl,
 					value: submittedUrl,
+					pickGesture: personalPickGesture && JSON.stringify(personalPickGesture),
 					error,
 					saveTipState: "seen",
 					autoSubmit: false,
@@ -956,7 +973,7 @@ export function initReadlistSaveRoutes(
 			const freshness = await deps.refreshArticleIfStale({ url: validation.url, requester: { account: userId } });
 			const saveAttemptId = newSaveAttemptId();
 			if (freshness.action === "unresolved") {
-				await deps.publishSubmitLink({ url: validation.url, userId, provenance: resolveSaveProvenance(req.oauthClientId), readlist: DEFAULT_READLIST_SLUG, personalPickAt, saveTrigger: "manual", saveAttemptId });
+				await deps.publishSubmitLink({ url: validation.url, userId, provenance: resolveSaveProvenance(req.oauthClientId), readlist: DEFAULT_READLIST_SLUG, personalPickAt, personalPickGesture, saveTrigger: "manual", saveAttemptId });
 				await rememberReadlistFilter(req, NO_READLIST_FILTER);
 				emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.save, surface: SAVE_SURFACES.readlistSaveBar, outcome: SAVE_OUTCOMES.saved });
 				res.set(SAVE_ATTEMPT_ID_HEADER, saveAttemptId);
@@ -969,6 +986,7 @@ export function initReadlistSaveRoutes(
 				freshness,
 				provenance: resolveSaveProvenance(req.oauthClientId),
 				personalPickAt,
+				personalPickGesture,
 				saveTrigger: "manual",
 				saveAttemptId,
 			});

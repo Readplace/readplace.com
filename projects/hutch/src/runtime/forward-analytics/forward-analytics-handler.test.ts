@@ -116,6 +116,8 @@ describe("classifyForwardedLine", () => {
 		["INFO", { event: "thumbnail-unsupported-content-type", url: "https://publisher.test/ERROR.png", contentType: "text/html" }],
 		["WARN", { event: "thumbnail-fallback-used", httpStatus: 502, url: "https://publisher.test/ERROR.png", fallbackUrl: "https://publisher.test/cover.png" }],
 		["WARN", { event: "render-crawl-exhausted", url: "https://publisher.test/article", saveAttemptId: "a-1", detail: "render-failed: direct-egress: net::ERR_HTTP2_PROTOCOL_ERROR" }],
+		["WARN", { event: "private-crawl-ignored", reason: "private_network", stage: "before-claim", surface: "readlist-html", count: 3 }],
+		["WARN", { event: "private-crawl-ignored", reason: "private_network", stage: "queued-command", surface: "reader", messageId: "ERROR-m-1" }],
 		["WARN", { event: "render-leg-report", direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR" } }],
 		["INFO", { event: "paid-render-deferred", awaiting: "render-residential-per-gb", direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR" } }],
 		["INFO", { event: "paid-render-deferred-leg-report", direct: { kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR" } }],

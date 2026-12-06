@@ -1134,6 +1134,31 @@ class SaveSharedPageTest {
 	}
 
 	@Test
+	fun `a save retry and its staged upload retain one observed decision`() = runTest {
+		val container = temporaryFolder.newFolder("files")
+		val lookup = """{"name":"lookup-article","href":"/lookup","method":"GET","fields":[{"name":"url","type":"url"},{"name":"preparePick","type":"text"}]}"""
+		val content = """{"name":"save-content","href":"/upload","method":"POST"}"""
+		val observed = """{"name":"save-article","href":"/save","method":"POST","fields":[{"name":"pickGesture","type":"hidden","value":"original-observation"}]}"""
+		val saves = AtomicInteger()
+		server.handle { record ->
+			when (record.path) {
+				"/" -> Stub.json(200, Fixtures.collection(emptyList(), actionsJson = listOf(saveArticleActionJson("/save"), lookup, content).joinToString(",")))
+				"/lookup" -> Stub.json(200, Fixtures.collection(emptyList(), actionsJson = observed))
+				"/save" -> if (saves.incrementAndGet() == 1) Stub.json(410, "{}") else Stub.json(201, Fixtures.article("saved"))
+				else -> Stub.json(404, "{}")
+			}
+		}
+
+		val saver = makeSaver(loggedInStore(), FakeHtmlCaptor(page = html()), container)
+		assertEquals(SaveSharedOutcome.SavedAwaitingUpload(emptyList()), saver.run("https://example.com/post", null, null))
+		assertEquals("1", server.records("/lookup").single().request.url.queryParameter("preparePick"))
+		assertEquals(listOf("original-observation", "original-observation"), server.records("/save").map {
+			Json.parseToJsonElement(String(it.body, Charsets.UTF_8)).jsonObject["pickGesture"]?.jsonPrimitive?.content
+		})
+		assertEquals("original-observation", queuedJobs(container).single().pickGesture)
+	}
+
+	@Test
 	fun `retries the save only once`() = runTest {
 		val store = loggedInStore()
 		val container = temporaryFolder.newFolder("files")

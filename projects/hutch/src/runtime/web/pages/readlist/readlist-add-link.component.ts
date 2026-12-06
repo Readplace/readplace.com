@@ -66,6 +66,7 @@ export function renderAddLinkForm(input: {
 	action: string;
 	value: string;
 	error?: AddLinkFormError;
+	pickGesture?: string;
 	saveTipState: SaveTipState;
 	autoSubmit: boolean;
 	autofocus: boolean;

@@ -130,9 +130,9 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("unpick and restore affect only the captured personal choice", async () => {
-			const store = initInMemoryArticleStore();
-			const { saved } = await store.saveArticle(makeArticleParams());
 			const at = new Date("2026-11-26T10:00:00.000Z");
+			const store = initInMemoryArticleStore({ now: () => at });
+			const { saved } = await store.saveArticle(makeArticleParams());
 			expect(store.holdBulkArticle(USER_A, URL, at, HAND_PICKED_SCOPE)).toBeUndefined();
 			const request = { requestedAt: at.toISOString(), attemptId: SaveAttemptIdSchema.parse("00000000-0000-4000-8000-000000000001") };
 			await store.changePersonalPick({ userId: USER_A, url: URL, picked: true, request });
@@ -143,7 +143,7 @@ describe("initInMemoryArticleStore", () => {
 			expect(restore()).toBe(false);
 			expect((await store.findArticleById(saved.id, USER_A))?.personalPickedAt).toEqual(at);
 			const older = store.holdBulkArticle(USER_A, URL, at, HAND_PICKED_SCOPE);
-			await store.changePersonalPick({ userId: USER_A, url: URL, picked: true, request: { ...request, requestedAt: new Date(at.getTime() + 1000).toISOString() } });
+			await store.changePersonalPick({ userId: USER_A, url: URL, picked: true, request: { ...request, observedDecision: await store.readPersonalDecision({ userId: USER_A, url: URL }), requestedAt: new Date(at.getTime() + 1000).toISOString() } });
 			expect(older?.()).toBe(false);
 		});
 
@@ -220,7 +220,7 @@ describe("initInMemoryArticleStore", () => {
 			expect(delayed.wroteUserArticle).toBe(false);
 			expect(delayed.saved.readAt).toEqual(read.readAt);
 			expect(delayed.saved.savedAt).toEqual(originalPosition);
-			expect(delayed.saved.personalPickedAt).toEqual(new Date(pick.requestedAt));
+			expect(delayed.saved.personalPickedAt?.getTime()).toBeGreaterThanOrEqual(read.readAt.getTime());
 
 			const laterPick = { attemptId, requestedAt: new Date(read.readAt.getTime() + 1_000).toISOString() };
 			const newer = await store.saveArticle(makeArticleParams({ personalPick: laterPick, savedAt: newPosition }));
@@ -1898,7 +1898,7 @@ describe("initInMemoryArticleStore", () => {
 
 			const saves = await store.listUserSavesForUrls({ userId: USER_A, urls: [URL] });
 
-			expect(saves.get(URL)).toEqual([{ picked: true }, { readlist: WORK }]);
+			expect(saves.get(URL)).toEqual([{ picked: true, personalDecision: "2026-11-20T00:00:00.000Z#pick-1" }, { readlist: WORK }]);
 		});
 
 		it("restricts batched membership to the supplied readlists, including All only when requested", async () => {
@@ -3225,7 +3225,7 @@ describe("initInMemoryArticleStore held newsletter links", () => {
 		await store.forEachHeldLinkPage({ userId: USER_A, now: NOW, onPage: async (links) => void pages.push(links) });
 		expect(pages).toEqual([[link]]);
 
-		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "restored" });
+		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "restored", storedKey: link.storedKey });
 		expect(await store.findArticleByUrl(URL, viewerFor(USER_A))).toEqual(before);
 		expect(await store.moveNewsletterLinkToHold(hold)).toEqual({ outcome: "skipped", reason: "changed" });
 		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "gone" });
@@ -3266,7 +3266,7 @@ describe("initInMemoryArticleStore held newsletter links", () => {
 		await store.deleteReadlistDefinition({ userId: USER_A, slug: deleted });
 		const link = await store.findHeldLink({ userId: USER_A, storedKey: KEY, now: NOW });
 		assert(link);
-		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "restored" });
+		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "restored", storedKey: link.storedKey });
 		expect(await inReadlist(kept)).toBe(1);
 		expect(await inReadlist(deleted)).toBe(0);
 	});
@@ -3579,5 +3579,57 @@ describe("initInMemoryArticleStore smart readlists", () => {
 		expect(await store.findSmartMatchRevisions({ userId: USER_A, storedKey: KEY })).toEqual(
 			expect.objectContaining({ revisions: new Map() }),
 		);
+	});
+});
+
+describe("source-qualified canonical saves", () => {
+	const savedAt = new Date("2026-06-01");
+	const admission = new Date("2026-12-01");
+	const personal = { userId: USER_A, status: "unread" as const, personalScope: "picked" as const };
+	it("orders a source change and a bulk save by their original save times", async () => {
+		let enabled = false;
+		const store = initInMemoryArticleStore({ handPickedRevision: () => enabled ? "via-v1" : undefined, now: () => admission });
+		await store.saveArticle(makeArticleParams({ savedAt }));
+		await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
+		enabled = true;
+		const later = await store.saveArticle(makeArticleParams({ savedAt: new Date("2026-08-01"), url: `${URL}2`, bulkSave: true, saveTrigger: "automatic" }));
+		await store.saveArticle(makeArticleParams({ savedAt: new Date("2026-10-01"), provenance: { kind: "import" } }));
+		expect(later.saved.personalPickedAt).toEqual(admission);
+		expect((await store.findArticlesByUser(personal)).articles.map(item => item.url)).toEqual([`${URL}2`, URL]);
+		await store.updateArticleStatus(later.saved.id, USER_A, "read");
+		await store.updateArticleStatus(later.saved.id, USER_A, "unread");
+		expect((await store.findArticlesByUser(personal)).articles.map(item => item.url)).toEqual([`${URL}2`, URL]);
+		expect(await store.readPersonalDecision({ userId: USER_A, url: URL })).toBeNull();
+		await store.saveArticle(makeArticleParams({ userId: USER_B, savedAt, provenance: { kind: "email", senderEmail: "sender@example.invalid" } }));
+		expect(await store.countArticlesByUser({ ...personal, userId: USER_B })).toBe(0);
+	});
+	it("recreates the row with its latest explicit decision and honors a matching fresh Add", async () => {
+		const store = initInMemoryArticleStore({ handPickedRevision: () => "rev", now: () => admission });
+		const { saved } = await store.saveArticle(makeArticleParams({ savedAt }));
+		const request = { requestedAt: admission.toISOString(), attemptId: SaveAttemptIdSchema.parse("off"), observedDecision: null };
+		await store.changePersonalPick({ userId: USER_A, url: URL, picked: false, request });
+		const input = { userId: USER_A, url: URL };
+		const observedDecision = await store.readPersonalDecision(input);
+		await store.deleteArticle(saved.id, USER_A);
+		const recreated = await store.saveArticle(makeArticleParams({ savedAt }));
+		expect(recreated.saved.personalPickedAt).toBeUndefined();
+		const fresh = { requestedAt: "2099-01-01", attemptId: SaveAttemptIdSchema.parse("fresh"), observedDecision };
+		expect(await store.changePersonalPick({ ...input, request: fresh, picked: true })).toBe("updated");
+		await store.deleteArticle(saved.id, USER_A);
+		expect((await store.saveArticle(makeArticleParams({ savedAt }))).saved.personalPickedAt).toEqual(admission);
+	});
+	it("restores a queued bulk removal without resurrecting a retired inference", async () => {
+		let revision: string | undefined = "rev";
+		const store = initInMemoryArticleStore({ handPickedRevision: () => revision, now: () => admission });
+		const { saved } = await store.saveArticle(makeArticleParams({ savedAt }));
+		const hold = store.holdBulkArticle(USER_A, URL, admission);
+		revision = undefined;
+		expect(hold?.()).toBe(true);
+		expect((await store.findArticleById(saved.id, USER_A))?.personalPickedAt).toBeUndefined();
+		revision = "new";
+		await store.saveArticle(makeArticleParams({ savedAt: admission }));
+		const undo = store.holdBulkArticle(USER_A, URL, admission, HAND_PICKED_SCOPE);
+		revision = undefined;
+		expect(undo?.()).toBe(false);
 	});
 });

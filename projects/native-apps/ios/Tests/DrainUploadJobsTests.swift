@@ -86,7 +86,8 @@ final class DrainUploadJobsTests: XCTestCase {
 
 	func testUploadsAStagedJobThenForgetsItsRecordAndItsBytes() async throws {
 		let jobs = makeStore()
-		let admitted = job()
+		var admitted = job()
+		admitted.pickGesture = "original-observation"
 		try await jobs.admit(admitted)
 		let form = TestSupport.multipartForm(content: Data("<html>staged by the share sheet</html>".utf8))
 		let ready = try await jobs.stageReady(admitted, form: form)
@@ -98,6 +99,8 @@ final class DrainUploadJobsTests: XCTestCase {
 		XCTAssertEqual(uploads.count, 1)
 		let upload = try XCTUnwrap(uploads.first)
 		XCTAssertEqual(upload.request.httpMethod, "POST", "the upload follows the server-declared method")
+		XCTAssertEqual(upload.request.value(forHTTPHeaderField: "X-Readplace-Attachment"), "1")
+		XCTAssertEqual(upload.request.value(forHTTPHeaderField: "X-Readplace-Pick-Gesture"), "original-observation")
 		XCTAssertEqual(
 			upload.request.value(forHTTPHeaderField: "Content-Type"), form.contentType,
 			"the staged bytes go up under the boundary they were written with"

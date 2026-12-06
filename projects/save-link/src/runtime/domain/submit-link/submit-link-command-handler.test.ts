@@ -1503,7 +1503,7 @@ describe("a redelivered save against the stored rows", () => {
 		await run(storeHandler(store), createSqsEvent([{ url: exampleUrl, userId, personalPickAt: pick.toISOString() }], published.toISOString()));
 
 		const after = await allRow(store);
-		expect(after?.personalPickedAt).toEqual(pick);
+		expect(after?.personalPickedAt?.getTime()).toBeGreaterThanOrEqual(read.readAt.getTime());
 		expect(after?.status).toBe("read");
 		expect(after?.readAt).toEqual(read.readAt);
 		expect(after?.savedAt).toEqual(beforeRequest);

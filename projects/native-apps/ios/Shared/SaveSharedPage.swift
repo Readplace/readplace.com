@@ -85,16 +85,17 @@ struct SaveSharedPage {
 			let readlists = await tickedReadlists(on: page)
 			onNotice(page.noticeMessages)
 			guard let action = page.action(named: "save-article") else { return .noSaveAction }
+			let pickGesture = try await api.preparePick(on: page, url: url.absoluteString)
 			let confirmation: ReadplaceAPI.SaveConfirmation
 			do {
-				confirmation = try await api.saveArticle(action: action, url: url.absoluteString, readlists: readlists)
+				confirmation = try await api.saveArticle(action: action, url: url.absoluteString, readlists: readlists, pickGesture: pickGesture)
 			} catch let error where !APIError.isRefusalOrAuthFailure(error) {
 				page = try await api.rediscoverReadlist()
 				guard let rediscovered = page.action(named: "save-article") else { return .noSaveAction }
-				confirmation = try await api.saveArticle(action: rediscovered, url: url.absoluteString, readlists: readlists)
+				confirmation = try await api.saveArticle(action: rediscovered, url: url.absoluteString, readlists: readlists, pickGesture: pickGesture)
 			}
 			unseenSave?.record()
-			let admitted = await admit(page: page, url: url, title: fallbackTitle)
+			let admitted = await admit(page: page, url: url, title: fallbackTitle, pickGesture: pickGesture)
 			onSaved(confirmation.messages)
 			guard let jobs, let admitted else { return .saved(confirmation.messages) }
 
@@ -124,7 +125,7 @@ struct SaveSharedPage {
 
 	private static let pdfMagic = Data("%PDF-".utf8)
 
-	private func admit(page: ReadlistPage, url: URL, title: String?) async -> UploadJob? {
+	private func admit(page: ReadlistPage, url: URL, title: String?, pickGesture: String?) async -> UploadJob? {
 		guard let jobs, page.action(named: "save-content") != nil else { return nil }
 		let now = Date()
 		let job = UploadJob(
@@ -134,7 +135,8 @@ struct SaveSharedPage {
 			state: .capturePending(detectedMediaType: nil),
 			attempts: 0,
 			nextAttemptAt: now,
-			createdAt: now
+			createdAt: now,
+			pickGesture: pickGesture
 		)
 		try? await jobs.admit(job)
 		return job

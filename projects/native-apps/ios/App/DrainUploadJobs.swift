@@ -33,7 +33,7 @@ struct DrainUploadJobs {
 			}
 			current = ready
 			let body = try Data(contentsOf: jobs.bytesURL(for: ready))
-			try await api.saveContent(action: action, contentType: contentType, body: body)
+			try await api.saveContent(action: action, contentType: contentType, body: body, attachment: true, pickGesture: job.pickGesture)
 			jobs.remove(ready)
 		} catch is OAuthError {
 			return false

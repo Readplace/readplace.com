@@ -202,6 +202,7 @@ export type ExportRecipient = {
 	email: string;
 	deletedAt?: string;
 	exportDeliveredRequestedAt?: string;
+	exportFailedRequestedAt?: string;
 	kindleAddress: KindleAddress | undefined;
 };
 
@@ -212,6 +213,8 @@ export type MarkExportDelivered = (input: {
 	email: string;
 	requestedAt: string;
 }) => Promise<void>;
+
+export type MarkExportFailed = (input: { userId: UserId; requestedAt: string }) => Promise<void>;
 
 export type CreateGoogleUser = (user: {
 	email: string;

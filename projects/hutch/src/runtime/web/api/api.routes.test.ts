@@ -337,6 +337,7 @@ describe("GET /queue (Siren content negotiation)", () => {
 		expect(saveAction.fields).toEqual([
 			{ name: "url", type: "url" },
 			{ name: "readlists", type: "text", maxItems: READLIST_MAX_PER_USER },
+			{ name: "pickGesture", type: "hidden" },
 		]);
 	});
 

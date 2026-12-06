@@ -110,7 +110,7 @@ export function initLocalBulkOperations(deps: NewsletterSourceDependencies & {
 					for (const article of rows.articles) {
 						if (article.savedAt.toISOString() > job.createdAt) continue;
 						const pick = origin && (spec.source === "picked" || spec.source === "sender") ? (await deps.findArticleById(article.id, userId))?.personalPickedAt : article.personalPickedAt;
-						if ((spec.source === "picked" || spec.origin?.slug === HAND_PICKED_SCOPE) && !pick) continue;
+						if ((spec.source === "picked" || spec.origin?.slug === HAND_PICKED_SCOPE) && (!pick || pick.toISOString() >= job.createdAt)) continue;
 						targets.push({ ...selectionTarget(article), ...(pick ? { picked: true } : {}) });
 					}
 					const accepted = await store.append(current, targets, rows.hasMore ? String(++page) : undefined, deps.now());

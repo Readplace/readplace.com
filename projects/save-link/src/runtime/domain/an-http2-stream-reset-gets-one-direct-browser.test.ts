@@ -31,6 +31,7 @@ const SAVE_ATTEMPT = SaveAttemptIdSchema.parse("attempt-http2-stream-reset");
 const READER = UserIdSchema.parse("reader-1");
 const NOW = () => new Date("2026-12-04T00:00:00.000Z");
 const ARTICLE_HTML = `<html><head><title>How to be a better listener</title></head><body><article>${"<p>Listening well means giving the other person your whole attention.</p>".repeat(20)}</article></body></html>`;
+const UNREADABLE_HTML = "<html><body>Empty article</body></html>";
 const NO_REQUESTS = {
 	proxiedRequestLimit: 40,
 	continued: 1,
@@ -102,6 +103,8 @@ function pipeline(options: {
 	captureHtml?: string;
 	primaryError?: Error;
 	failPublishOf?: string;
+	http2StreamResetHandoffEnabled?: boolean;
+	paidFetchSucceeds?: boolean;
 }) {
 	const published: Published[] = [];
 	const logs: LogLine[] = [];
@@ -133,13 +136,17 @@ function pipeline(options: {
 		logInfo: (message) => { logs.push({ level: "info", message, fields: undefined }); },
 		logThumbnailNotDelivered: () => {},
 	});
-	const finalizeArticle: FinalizeArticle = async () => ({
-		ok: true,
-		article: { html: ARTICLE_HTML, metadata: { title: "How to be a better listener", siteName: "publisher.example", excerpt: "Listening well", wordCount: 200, estimatedReadTime: 1 } },
-	});
+	const finalizeArticle: FinalizeArticle = async ({ html }) =>
+		html === UNREADABLE_HTML
+			? { ok: false, reason: "empty document" }
+			: {
+				ok: true,
+				article: { html: ARTICLE_HTML, metadata: { title: "How to be a better listener", siteName: "publisher.example", excerpt: "Listening well", wordCount: 200, estimatedReadTime: 1 } },
+			};
 	const stored: string[] = [];
 	const shared = {
 		crawlAndFinalizeArticle: initCrawlAndFinalizeArticle({ crawlArticle, finalizeArticle }),
+		http2StreamResetHandoffEnabled: options.http2StreamResetHandoffEnabled ?? true,
 		emitSimpleCrawlUnsupported: initEmitSimpleCrawlUnsupported({ publishEvent }),
 		putTierSource: (async (source) => { stored.push(source.url); return source.metadata; }) satisfies PutTierSource,
 		updateFetchTimestamp: async () => {},
@@ -166,7 +173,8 @@ function pipeline(options: {
 		findAdoptedFetchUrl: async () => undefined,
 		crawlArticle,
 		proxiedCrawlArticle: async () => {
-			throw new Error("the stream-reset route never fetches through a proxy");
+			assert(options.paidFetchSucceeds, "this route should not fetch through a paid leg");
+			return { status: "fetched", html: ARTICLE_HTML, bodyHash: "paid-crawl-body", finalUrl: ARTICLE, httpStatus: 200, thumbnailUrl: undefined };
 		},
 		finalizeArticle,
 		stagePdf: async () => {
@@ -194,7 +202,8 @@ function pipeline(options: {
 	return { published, logs, transitions, stages, navigations, meteredClaims, stored, save, recrawl, policy, render, deliver, all, detailOf };
 }
 
-const readable = (): RenderOutcome => ({ kind: "rendered", html: ARTICLE_HTML, finalUrl: ARTICLE, httpStatus: 200, requests: NO_REQUESTS, resourceHosts: PUBLISHER_HOSTS });
+const rendered = (html: string): RenderOutcome => ({ kind: "rendered", html, finalUrl: ARTICLE, httpStatus: 200, requests: NO_REQUESTS, resourceHosts: PUBLISHER_HOSTS });
+const readable = (): RenderOutcome => rendered(ARTICLE_HTML);
 const navigationFailed = (): RenderOutcome => ({ kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR", requests: NO_REQUESTS, resourceHosts: PUBLISHER_HOSTS });
 
 const saveMessage = (captureUrl?: string) => messageOf(SaveLinkCommand, { url: ARTICLE, saveAttemptId: SAVE_ATTEMPT, userId: READER, ...(captureUrl ? { captureUrl } : {}) });
@@ -266,6 +275,49 @@ describe.each([
 		]);
 	});
 
+	it("keeps the original failure during deployment of the consumers", async () => {
+		const run = pipeline({ render: readable, http2StreamResetHandoffEnabled: false });
+
+		await run.deliver(run[handler], message());
+
+		assert.deepEqual(run.all(SimpleCrawlUnsupportedEvent.detailType), []);
+		assert.deepEqual(run.transitions.map(({ transition }) => transition), failedTransitions);
+	});
+
+	it.each([true, false])("keeps the existing blocked fallback when direct rendering succeeds=%s", async (directSucceeds) => {
+		const run = pipeline({
+			render: directSucceeds ? readable : navigationFailed,
+			primaryError: Object.assign(new Error("primary transport timed out"), { name: "TimeoutError" }),
+			paidFetchSucceeds: !directSucceeds,
+		});
+		await run.deliver(run[handler], message());
+		const [handoff] = run.all(SimpleCrawlUnsupportedEvent.detailType);
+		assert.equal(run.detailOf(handoff).unsupportedReason, "blocked");
+
+		await run.deliver(run.policy, handoff);
+		const [command] = run.all(RenderCrawlCommand.detailType);
+		assert.equal(run.detailOf(command).unsupportedReason, "blocked");
+		const response = await run.deliver(run.render, command);
+
+		assert.deepEqual(response, { batchItemFailures: [] });
+		assert.deepEqual(run.navigations, ["direct"]);
+		assert.deepEqual(run.meteredClaims, directSucceeds ? [] : ["render-web-unlocker-fetch"]);
+		assert.deepEqual(run.all(extracted).map(run.detailOf).map(({ saveAttemptId }) => saveAttemptId), [SAVE_ATTEMPT]);
+		assert.deepEqual(run.transitions, []);
+	});
+
+	it("records a parse failure when the direct-only browser returns unreadable HTML", async () => {
+		const run = pipeline({ render: () => rendered(UNREADABLE_HTML) });
+		await run.deliver(run[handler], message());
+		await run.deliver(run.policy, run.all(SimpleCrawlUnsupportedEvent.detailType)[0]);
+
+		await run.deliver(run.render, run.all(RenderCrawlCommand.detailType)[0]);
+
+		assert.deepEqual(run.meteredClaims, []);
+		assert.deepEqual(run.transitions.map(({ transition }) => transition), [markCrawlFailed]);
+		expect(run.transitions[0].input).toEqual(expect.objectContaining({ saveAttemptId: SAVE_ATTEMPT, reason: expect.objectContaining({ kind: "parse-error" }) }));
+	});
+
 	it("keeps the same attempt and opens no paid leg when the handoff is delivered twice", async () => {
 		const run = pipeline({ render: readable });
 		await run.deliver(run[handler], message());
@@ -307,6 +359,20 @@ describe.each([
 });
 
 describe("a save with a stored capture whose live fetch ends in curl exit 92", () => {
+	it("offers the stored capture to selection alongside an unreadable direct render", async () => {
+		const run = pipeline({ render: () => rendered(UNREADABLE_HTML), captureHtml: ARTICLE_HTML });
+		await run.deliver(run.save, saveMessage(CAPTURE));
+		await run.deliver(run.policy, run.all(SimpleCrawlUnsupportedEvent.detailType)[0]);
+
+		await run.deliver(run.render, run.all(RenderCrawlCommand.detailType)[0]);
+
+		assert.deepEqual(run.meteredClaims, []);
+		assert.deepEqual(run.transitions, []);
+		const [event] = run.all(TierContentExtractedEvent.detailType).map(run.detailOf);
+		assert.equal(event.saveAttemptId, SAVE_ATTEMPT);
+		assert.deepEqual(event.candidates.map(({ tier }: { tier: string }) => tier).sort(), ["tier-1", "tier-2"]);
+	});
+
 	it("carries the stored candidate to the direct browser and keeps it when the browser fails", async () => {
 		const run = pipeline({ render: navigationFailed, captureHtml: ARTICLE_HTML });
 		await run.deliver(run.save, saveMessage(CAPTURE));

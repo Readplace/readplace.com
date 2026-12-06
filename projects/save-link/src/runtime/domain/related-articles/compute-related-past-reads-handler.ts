@@ -6,6 +6,7 @@ import type {
 	SQSBatchResponse,
 	SQSEvent,
 } from "aws-lambda";
+import { isPrivateItemUrl } from "@packages/domain";
 import type { Logger } from "@packages/logger";
 import { type DeepseekCallFailedLogLine, describeAiProviderError, deepseekCallFailedLogLine } from "@packages/ai-message";
 import type { PublishEvent } from "@packages/infra-components/runtime";
@@ -162,10 +163,10 @@ export function initComputeRelatedPastReadsHandler(
 					continue;
 				}
 				if (lookup.state === "absent") {
-					if (receiveCount < COMPUTE_RELATED_ARTICLES_MAX_RECEIVE_COUNT) {
+					if (receiveCount < COMPUTE_RELATED_ARTICLES_MAX_RECEIVE_COUNT || !isPrivateItemUrl(entry.url)) {
 						throw new MetadataNotReadyError(entry.url);
 					}
-					logger.info("[ComputeRelatedPastReads] skipped; article row gone after the wait", {
+					logger.info("[ComputeRelatedPastReads] skipped; private upload row gone after the wait", {
 						url: entry.url,
 					});
 					continue;

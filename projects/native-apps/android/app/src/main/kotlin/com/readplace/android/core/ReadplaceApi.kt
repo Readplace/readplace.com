@@ -484,10 +484,18 @@ class ReadplaceApi(
 	 * body it always did. The server filters the array to readlists the account
 	 * owns, so a stale href the client still holds is harmless.
 	 */
-	suspend fun saveArticle(action: SirenAction, url: String, readlists: Set<String> = emptySet()): SaveConfirmation {
+	suspend fun preparePick(page: ReadlistPage, url: String): String? {
+		val lookup = page.action(named = "lookup-article") ?: return null
+		if (lookup.fields.orEmpty().none { it.name == "preparePick" }) return null
+		val observation = invoke(lookup, mapOf("url" to url, "preparePick" to "1"))
+		return observation?.action(named = "save-article")?.fields?.firstOrNull { it.name == "pickGesture" }?.value
+	}
+
+	suspend fun saveArticle(action: SirenAction, url: String, readlists: Set<String> = emptySet(), pickGesture: String? = null): SaveConfirmation {
 		val readlistField = action.fields.orEmpty().firstOrNull { it.name == READLISTS_FIELD }
 		val body = buildMap<String, JsonElement> {
 			put("url", JsonPrimitive(url))
+			pickGesture?.let { put("pickGesture", JsonPrimitive(it)) }
 			if (readlistField != null && readlists.isNotEmpty()) {
 				put(readlistField.name, JsonArray(readlists.sorted().map { JsonPrimitive(it) }))
 			}
@@ -506,21 +514,27 @@ class ReadplaceApi(
 		return SaveConfirmation(article, messages)
 	}
 
-	suspend fun saveContent(action: SirenAction, form: MultipartForm): Unit =
-		saveContent(action, form.contentType, form.body())
+	suspend fun saveContent(action: SirenAction, form: MultipartForm, attachment: Boolean = false): Unit =
+		saveContent(action, form.contentType, form.body(), attachment = attachment)
 
-	suspend fun saveContent(action: SirenAction, contentType: String, body: ByteArray): Unit =
-		upload(action, contentType, body.toRequestBody(contentType.toMediaTypeOrNull()))
+	suspend fun saveContent(action: SirenAction, contentType: String, body: ByteArray, attachment: Boolean = false, pickGesture: String? = null): Unit =
+		upload(action, contentType, body.toRequestBody(contentType.toMediaTypeOrNull()), attachment, pickGesture)
 
 	/** Streams a body the share target staged on disk, so the upload never holds a
 	 * second copy of the content in memory. */
 	suspend fun saveContent(action: SirenAction, contentType: String, body: File): Unit =
 		upload(action, contentType, body.asRequestBody(contentType.toMediaTypeOrNull()))
 
-	private suspend fun upload(action: SirenAction, contentType: String, body: RequestBody) {
+	private suspend fun upload(action: SirenAction, contentType: String, body: RequestBody, attachment: Boolean = false, pickGesture: String? = null) {
 		val request = Request.Builder()
 			.url(absoluteUrl(action.href))
 			.method(action.method, body)
+			.apply {
+				if (attachment) {
+					header("X-Readplace-Attachment", "1")
+					pickGesture?.let { header("X-Readplace-Pick-Gesture", it) }
+				}
+			}
 			.header("Content-Type", contentType)
 			.build()
 		val answer = send(request)

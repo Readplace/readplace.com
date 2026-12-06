@@ -27,7 +27,7 @@ const provenance: SaveProvenance = { kind: "client", clientName: "chrome" };
 interface CapturedCommand {
 	name: string;
 	input: {
-		TransactItems?: { Update?: CapturedCommand["input"]; ConditionCheck?: CapturedCommand["input"] }[];
+		TransactItems?: { Put?: CapturedCommand["input"]; Update?: CapturedCommand["input"]; ConditionCheck?: CapturedCommand["input"] }[];
 		ConditionExpression?: string;
 		ConsistentRead?: boolean;
 		ExclusiveStartKey?: Record<string, unknown>;
@@ -71,9 +71,12 @@ function createFakeClient(
 		send: (async (command: { constructor: { name: string }; input: CapturedCommand["input"] }) => {
 			const name = command.constructor.name;
 			commands.push({ name, input: command.input });
-			const readlist = readlists.get(name);
+			const key = command.input.Key;
+			const responseKey = name !== "GetCommand" ? name : key?.userId === "readplace:hand-picked-rollout" ? "Rollout" :
+				String(key?.url).startsWith("readplace:removed-article/") ? "DecisionMarker" : name;
+			const readlist = readlists.get(responseKey);
 			if (readlist && readlist.length > 0) return resolve(readlist.shift() as CommandResponse, command.input);
-			const fallback = responses[name]?.default;
+			const fallback = responses[responseKey]?.default;
 			return fallback ? resolve(fallback, command.input) : {};
 		}) as DynamoDBDocumentClient["send"],
 	};
@@ -525,7 +528,7 @@ describe("initDynamoDbSavedArticleStore global writes", () => {
 		// Read-back-after-write must be strongly consistent, otherwise an
 		// eventually-consistent miss trips the "must exist immediately after save"
 		// asserts and 500s a healthy save (the readplace save-failure RCA).
-		const reads = commands.filter((c) => c.name === "GetCommand");
+		const reads = commands.filter((c) => c.name === "GetCommand" && c.input.Key?.url === RESOURCE_ID);
 		expect(reads).toHaveLength(2);
 		expect(reads.every((c) => c.input.ConsistentRead === true)).toBe(true);
 		expect(saved.id).toBeInstanceOf(ReaderArticleHashId);
@@ -656,7 +659,7 @@ describe("initDynamoDbSavedArticleStore global writes", () => {
 		expect(bump?.input.TableName).toBe("articles");
 		expect(bump?.input.ConditionExpression).toBe("attribute_exists(#url)");
 		expect(bump?.input.ExpressionAttributeValues?.[":savedAt"]).toBe(STORE_NOW.toISOString());
-		const reads = commands.filter((c) => c.name === "GetCommand");
+		const reads = commands.filter((c) => c.name === "GetCommand" && c.input.Key?.url === RESOURCE_ID);
 		expect(reads).toHaveLength(2);
 		expect(reads.every((c) => c.input.ConsistentRead === true)).toBe(true);
 		expect(saved.readAt).toBeUndefined();
@@ -2051,16 +2054,17 @@ describe("initDynamoDbSavedArticleStore deleteArticle", () => {
 	it("deletes the user row and reports success", async () => {
 		const { client, commands } = createFakeClient({
 			QueryCommand: { default: { Items: [articleItem()], Count: 1 } },
+			GetCommand: { default: { Item: userArticleItem() } },
 		});
 
 		const deleted = await initStore(client).deleteArticle(ReaderArticleHashId.fromHash(ROUTE_ID), USER);
 
 		const transaction = commands.find(c => c.name === "TransactWriteCommand");
 		expect(transaction?.input.TransactItems).toMatchObject([
-			{ Delete: { ConditionExpression: "attribute_exists(savedAt)" } },
+			{ Delete: { ConditionExpression: expect.stringContaining("savedAt = :saved") } },
 			{ Update: { UpdateExpression: "SET removedAt = :at" } },
 		]);
-		expect(commands.some((c) => c.name === "GetCommand")).toBe(false);
+		expect(commands.some((c) => c.name === "GetCommand" && c.input.ConsistentRead)).toBe(true);
 		expect(deleted).toBe(true);
 	});
 
@@ -2090,6 +2094,7 @@ describe("initDynamoDbSavedArticleStore deleteArticle", () => {
 	it("rethrows non-conditional errors", async () => {
 		const { client } = createFakeClient({
 			QueryCommand: { default: { Items: [articleItem()], Count: 1 } },
+			GetCommand: { default: { Item: userArticleItem() } },
 			TransactWriteCommand: {
 				default: () => {
 					throw new Error("throttled");
@@ -3261,9 +3266,9 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 		const get = commands.find((c) => c.name === "GetCommand");
 		assert(get, "the source row must be read with a Get");
 		expect(get.input.Key).toEqual({ userId: WORK_PARTITION, url: RESOURCE_ID });
-		const put = commands.find((c) => c.name === "PutCommand");
+		const put = commands.find((c) => c.name === "TransactWriteCommand")?.input.TransactItems?.[0]?.Put;
 		assert(put, "the copy must be written with a Put");
-		expect(put.input.Item).toEqual({
+		expect(put.Item).toEqual({
 			userId: USER,
 			url: RESOURCE_ID,
 			status: "unread",
@@ -4631,7 +4636,7 @@ describe("canonical personal membership", () => {
 		const store = initStore(client);
 		expect(await store.changePersonalPick(input)).toBe("updated");
 		const items = commands.at(-1)?.input.TransactItems;
-		expect(items?.[0]?.ConditionCheck?.Key).toEqual(canonicalRemovalKey(USER, RESOURCE_ID));
+		expect(items?.[0]?.Update?.Key).toEqual(canonicalRemovalKey(USER, RESOURCE_ID));
 		expect(items?.[1]?.Update?.ExpressionAttributeValues).toMatchObject({
 			":scope": `${USER}#picked#${status}`,
 			":order": `${status === "read" ? readAt : request.requestedAt}#${ReaderArticleHashId.from(URL).value}`,
@@ -4648,7 +4653,7 @@ describe("canonical personal membership", () => {
 			}); }] },
 		});
 		expect(await initStore(client).changePersonalPick({ ...input, picked: false })).toBe("updated");
-		expect(commands.filter(command => command.name === "GetCommand")).toHaveLength(2);
+		expect(commands.filter(command => command.name === "GetCommand" && command.input.Key?.url === RESOURCE_ID)).toHaveLength(2);
 		expect(commands.at(-1)?.input.TransactItems?.[1]?.Update?.UpdateExpression).toContain("REMOVE personalPickedAt, personalScope, personalOrder");
 	});
 	it("treats a later removal as superseding the pick after a row has been re-created", async () => {
@@ -4660,4 +4665,192 @@ describe("canonical personal membership", () => {
 		});
 		expect(await initStore(client).changePersonalPick(input)).toBe("superseded");
 	});
+});
+
+describe("canonical source membership", () => {
+	const pilot = { Item: { audience: USER, revision: "via-v1" } };
+	const save = { userId: USER, url: URL, provenance, saveTrigger: "manual" as const, savedAt: OPERATION_SAVED_AT,
+		metadata: { title: "", siteName: "", excerpt: "", wordCount: 1 }, estimatedReadTime: TWO_MINUTES };
+	const request = { requestedAt: STORE_NOW.toISOString(), attemptId: SaveAttemptIdSchema.parse("tap") };
+	const pickedRow = userArticleItem({ personalPickedAt: STORE_NOW.toISOString(), personalScope: `${USER}#picked#read`,
+		status: "read", readAt: STORE_NOW.toISOString(), personalUnreadOrderAt: OPERATION_SAVED_AT.toISOString() });
+	const cancelled = (index: number, Code = "ConditionalCheckFailed", Item?: Record<string, { S: string }>) => () => {
+		throw new TransactionCanceledException({ $metadata: {}, message: "concurrent", CancellationReasons:
+			Array.from({ length: 3 }, (_, i) => i === index ? { Code, Item } : { Code: "None" }) });
+	};
+	function setup(input: { prior?: Record<string, unknown>; marker?: Record<string, unknown>; rollout?: CommandResponse;
+		writes?: { readlist?: CommandResponse[]; default?: CommandResponse }; reads?: CommandResponse[] } = {}) {
+		const f = createFakeClient({
+			Rollout: { default: input.rollout ?? pilot }, DecisionMarker: { default: { Item: input.marker } },
+			GetCommand: { readlist: input.reads, default: query => ({ Item: query.TableName === "articles" ? articleItem() : input.prior ?? userArticleItem() }) },
+			TransactWriteCommand: input.writes,
+		});
+		return { ...f, store: initStore(f.client) };
+	}
+	it.each([
+		{ old: {}, source: provenance, expectedOrder: OPERATION_SAVED_AT.toISOString(), created: true },
+		{ old: { Item: userArticleItem({ provenance, personalScope: `${USER}#uncertain#unread` }) }, source: { kind: "import" as const },
+			expectedOrder: String(userArticleItem().savedAt), created: false },
+		{ old: { Item: userArticleItem({ status: "read", readAt: STORE_NOW.toISOString(), provenance }) }, source: provenance,
+			expectedOrder: STORE_NOW.toISOString(), created: false },
+	])("writes the resulting membership and previous source fence together", async ({ old, source, expectedOrder, created }) => {
+		const { store, commands } = setup({ reads: [old] });
+		const result = await store.saveArticle({ ...save, provenance: source });
+		const tx = commands.find(c => c.name === "TransactWriteCommand")?.input.TransactItems;
+		expect(result.createdUserArticle).toBe(created);
+		expect(tx?.[1]?.Update?.ExpressionAttributeValues).toMatchObject({ ":personalInferenceRevision": "via-v1", ":personalOrder": `${expectedOrder}#${ROUTE_ID}` });
+		expect(tx?.[1]?.Update?.ConditionExpression).toContain("#priorprovenance");
+		expect(tx?.[2]?.ConditionCheck?.Key?.userId).toBe("readplace:hand-picked-rollout");
+	});
+	it.each([true, false])("retains a durable explicit decision when the canonical row is recreated", async picked => {
+		const { store, commands } = setup({ rollout: {}, marker: { personalDecision: "choice", personalDecisionPicked: picked }, reads: [{}] });
+		await store.saveArticle(save);
+		const values = commands.find(c => c.name === "TransactWriteCommand")?.input.TransactItems?.[1]?.Update?.ExpressionAttributeValues;
+		expect(values?.[":personalDecision"]).toBe("choice");
+		expect(values?.[":personalPickedAt"]).toBe(picked ? STORE_NOW.toISOString() : undefined);
+		expect(values?.[":personalInferenceRevision"]).toBeUndefined();
+	});
+	it("keeps a protected source and uses that source on the second automatic write", async () => {
+		const prior = userArticleItem({ provenance });
+		const { store, commands } = setup({ prior, writes: { readlist: [() => {
+			throw new TransactionCanceledException({ $metadata: {}, message: "protected", CancellationReasons: [{ Code: "None" },
+				{ Code: "ConditionalCheckFailed", Item: { provenance: { M: { kind: { S: "client" } } } } }] });
+		}] } });
+		await store.saveArticle({ ...save, provenance: { kind: "import" }, saveTrigger: "automatic" });
+		const tx = commands.filter(c => c.name === "TransactWriteCommand").at(-1)?.input.TransactItems;
+		expect(tx?.[1]?.Update?.UpdateExpression).not.toContain("provenance = :provenance");
+		expect(tx?.[1]?.Update?.ExpressionAttributeValues?.[":personalInferenceRevision"]).toBe("via-v1");
+	});
+	it.each([cancelled(0), cancelled(2), cancelled(1, "TransactionConflict")])("decides again on a racing marker, rollout or transaction", async fail => {
+		const { store, commands } = setup({ writes: { readlist: [fail] } });
+		await store.saveArticle(save);
+		expect(commands.filter(c => c.name === "TransactWriteCommand")).toHaveLength(2);
+	});
+	it("retries only a changed row after losing the canonical condition", async () => {
+		const { store, commands } = setup({ reads: [{}, { Item: userArticleItem() }], writes: { readlist: [cancelled(1)] } });
+		await store.saveArticle(save);
+		expect(commands.filter(c => c.name === "TransactWriteCommand")).toHaveLength(2);
+	});
+	it("stops after repeated changes", async () => {
+		await expect(setup({ writes: { default: cancelled(2) } }).store.saveArticle(save)).rejects.toThrow("during each save");
+	});
+	it.each([new Error("offline"), new TransactionCanceledException({ $metadata: {}, message: "capacity" })])("propagates unrelated storage failures", async error => {
+		await expect(setup({ writes: { default: () => { throw error; } } }).store.saveArticle(save)).rejects.toBe(error);
+	});
+	it.each([
+		{ url: URL, item: { removedAt: { S: STORE_NOW.toISOString() } } },
+		{ url: "https://uploads.readplace.invalid/abc", item: { privateReleaseClaim: { S: "deleting" } } },
+	])("refuses a queued request after deletion or private release", async ({ url, item }) => {
+		await expect(setup({ writes: { default: cancelled(0, "ConditionalCheckFailed", item.removedAt ? { removedAt: item.removedAt } : { privateReleaseClaim: item.privateReleaseClaim }) } }).store.saveArticle({ ...save, url, requestedAt: STORE_NOW })).rejects.toBeInstanceOf(ArticlePurgedAfterRequest);
+	});
+	it("reads the latest marker, including when the row has gone, and falls back to a legacy row", async () => {
+		for (const [marker, prior, expected] of [
+			[{ personalDecision: "removed", personalDecisionPicked: false }, {}, "removed"],
+			[{}, { personalDecision: "legacy" }, "legacy"], [{}, {}, null],
+		] as const) {
+			const { store } = setup({ marker, prior: userArticleItem(prior) });
+			expect(await store.readPersonalDecision({ userId: USER, url: URL })).toBe(expected);
+		}
+	});
+	it("adopts an inferred pick without moving the unread position", async () => {
+		const { store, commands } = setup({ prior: { ...pickedRow, status: "unread" } });
+		expect(await store.changePersonalPick({ userId: USER, url: URL, picked: true, request })).toBe("updated");
+		const update = commands.at(-1)?.input.TransactItems?.[1]?.Update;
+		expect(update?.UpdateExpression).toContain("REMOVE personalInferenceRevision");
+		expect(update?.ExpressionAttributeValues?.[":order"]).toBe(`${OPERATION_SAVED_AT.toISOString()}#${ROUTE_ID}`);
+	});
+	it.each([
+		{ rollout: pilot, explicit: false },
+		{ rollout: {}, explicit: true },
+	])("assigns bulk saves to the active revision while preserving legacy first picks", async ({ rollout, explicit }) => {
+		const { store, commands } = setup({ rollout });
+		await store.saveArticle({ ...save, bulkSave: true, personalPick: request });
+		const updates = commands.flatMap(c => c.input.TransactItems ?? []);
+		expect(updates.some(item => item.Update?.UpdateExpression?.includes("personalDecisionPicked = :on"))).toBe(explicit);
+	});
+	it.each([
+		{ prior: userArticleItem(), current: true },
+		{ prior: userArticleItem({ savedAt: "2099" }), current: false },
+		{ prior: userArticleItem({ readAt: "2099" }), current: false },
+		{ prior: userArticleItem({ readAt: "2020" }), current: true },
+	])("applies an observed keep-position gesture only while its save and read are current", async ({ prior, current }) => {
+		const { store, commands } = setup({ rollout: {}, prior, writes: { readlist: [cancelled(1, "ConditionalCheckFailed", { savedAt: { S: String(prior.savedAt) } })] } });
+		await store.saveArticleKeepingPosition({ ...save, personalPick: { ...request, observedDecision: null } });
+		const txs = commands.filter(c => c.name === "TransactWriteCommand");
+		expect(txs.length).toBe(current ? 2 : 1);
+	});
+	it("preserves a newer marker while applying the accepted content write", async () => {
+		const prior = { ...pickedRow, provenance, personalDecision: "newer" };
+		const marker = { personalDecision: "newer", personalDecisionPicked: true };
+		const { store, commands } = setup({ prior, marker });
+		await store.saveArticle(save);
+		const values = commands.find(c => c.name === "TransactWriteCommand")?.input.TransactItems?.[1]?.Update?.ExpressionAttributeValues;
+		expect(values?.[":nullType"]).toBeUndefined();
+		expect(await store.changePersonalPick({ userId: USER, url: URL, picked: false,
+			request: { ...request, observedDecision: "newer" } })).toBe("updated");
+	});
+	it("retries a transient conflict on an explicit gesture", async () => {
+		expect(await setup({ writes: { readlist: [cancelled(0, "TransactionConflict")] } }).store.changePersonalPick({
+			userId: USER, url: URL, picked: true, request })).toBe("updated");
+	});
+	it.each([
+		{ index: 0, expected: true },
+		{ index: 1, expected: false },
+	])("keeps a legacy decision across deletion and re-evaluates concurrent writes", async ({ index, expected }) => {
+		const { client, commands } = createFakeClient({ GetCommand: { default: { Item: userArticleItem({ personalDecision: "choice" }) } },
+			QueryCommand: { default: { Items: [articleItem()] } }, TransactWriteCommand: { readlist: [cancelled(index)] } });
+		expect(await initStore(client).deleteArticle(ReaderArticleHashId.from(URL), USER)).toBe(expected);
+		const values = commands.find(c => c.name === "TransactWriteCommand")?.input.TransactItems?.[1]?.Update?.ExpressionAttributeValues;
+		expect(values).toMatchObject({ ":choice": "choice", ":on": false });
+	});
+	it("bounds retries on concurrent deletions", async () => {
+		const { client } = createFakeClient({ GetCommand: { default: { Item: userArticleItem() } }, QueryCommand: { default: { Items: [articleItem()] } },
+			TransactWriteCommand: { default: cancelled(0) } });
+		await expect(initStore(client).deleteArticle(ReaderArticleHashId.from(URL), USER)).rejects.toThrow("each delete attempt");
+	});
+	it.each([
+		{ destination: userArticleItem(), source: userArticleItem(), writes: 1, result: "skipped" },
+		{ destination: undefined, source: undefined, writes: 1, result: "skipped" },
+		{ destination: undefined, source: userArticleItem(), writes: 8, result: "unstable" },
+	])("does not overwrite a concurrently recreated article during a move", async ({ destination, source, writes, result }) => {
+		let first = true;
+		const { client, commands } = createFakeClient({ TransactWriteCommand: { default: cancelled(0) },
+			GetCommand: { default: query => {
+				if (first) { first = false; return { Item: userArticleItem() }; }
+				return { Item: query.Key?.userId === USER ? destination : source };
+			} } });
+		const moved = initStore(client).assignSavedArticleToReadlist({ from: ReadlistSlugSchema.parse("work"), readlist: DEFAULT_READLIST_SLUG, url: URL, userId: USER, savedAt: STORE_NOW });
+		if (result === "unstable") await expect(moved).rejects.toThrow("changed during the move");
+		else expect(await moved).toEqual({ assigned: false });
+		expect(commands.filter(c => c.name === "TransactWriteCommand")).toHaveLength(writes);
+	});
+	it("includes the canonical decision in both filing lookup forms", async () => {
+		const { client } = createFakeClient({ BatchGetCommand: { default: { Responses: { "user-articles": [userArticleItem({ personalDecision: "removed" })] } } } });
+		const store = initStore(client);
+		expect(await store.listUserSavesForUrl({ userId: USER, url: URL })).toEqual([{ personalDecision: "removed" }]);
+		expect((await store.listUserSavesForUrls({ userId: USER, urls: [URL], readlists: [DEFAULT_READLIST_SLUG] })).get(URL)).toEqual([{ personalDecision: "removed" }]);
+	});
+
+	it.each([undefined, null])("preserves rollout ownership unless a later save observed the current decision", async observedDecision => {
+		const prior = { ...pickedRow, personalInferenceRevision: "via-v1" };
+		const { store, commands } = setup({ prior });
+		await store.saveArticle({ ...save, personalPick: { ...request, observedDecision } });
+		const claimed = commands.some(c => c.input.TransactItems?.some(write => write.Update?.UpdateExpression?.includes("REMOVE personalInferenceRevision")));
+		expect(claimed).toBe(observedDecision === null);
+	});
+
+	it.each([
+		{ source: provenance, savedAt: "2001", personalInferenceRevision: undefined, applies: true },
+		{ source: { kind: "import" }, savedAt: "2001", personalInferenceRevision: undefined, applies: false },
+		{ source: provenance, savedAt: "2099", personalInferenceRevision: undefined, applies: false },
+		{ source: provenance, savedAt: "2001", personalInferenceRevision: "v1", applies: false },
+	])("a later read preserves an earlier explicit tap only against its qualifying stored save", async ({ source, savedAt, personalInferenceRevision, applies }) => {
+		const prior = userArticleItem({ savedAt, provenance: source, personalInferenceRevision, status: "read", readAt: "2099-01-01T00:00:00.000Z" });
+		const { store, commands } = setup({ rollout: {}, prior, writes: { readlist: [cancelled(1, "ConditionalCheckFailed", { savedAt: { S: savedAt } })] } });
+		await store.saveArticle({ ...save, personalPick: request });
+		const txs = commands.filter(c => c.name === "TransactWriteCommand");
+		expect(txs).toHaveLength(applies ? 2 : 1);
+		if (applies) expect(txs[1]?.input.TransactItems?.[1]?.Update?.ConditionExpression).toContain("provenance = :storedSource");
+	});
+
 });

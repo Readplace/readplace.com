@@ -87,6 +87,7 @@ class HealBlockedArticleTest {
 		val uploads = server.records("/queue/save-content")
 		assertEquals("one explicit user action uploads exactly once", 1, uploads.size)
 		val upload = uploads.first()
+		assertEquals("1", upload.header("X-Readplace-Attachment"))
 		assertEquals("the upload follows the server-declared method", "POST", upload.method)
 		assertEquals(
 			"the foreground upload carries the bearer send() attaches, so an expired token is refreshed rather than dropped",

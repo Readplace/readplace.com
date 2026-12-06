@@ -5092,6 +5092,46 @@ class ReadingListViewModelTest {
 	}
 
 	@Test
+	fun `Hand Picked updates after an offline refresh and its advertised removal returns the scoped collection`() = runTest {
+		val scope = "/queue?scope=hand-picked"
+		val readHref = "/queue/recovered/view?scope=hand-picked"
+		val action = """{"name":"remove-from-hand-picked","title":"Remove from Hand Picked","href":"/picks/remove?scope=hand-picked","method":"POST","type":"application/x-www-form-urlencoded","fields":[{"name":"pickGesture","type":"hidden","value":"the original choice"}]}"""
+		val recovered = Fixtures.article("recovered")
+			.replace("/queue/recovered/view", readHref)
+			.replace(""""actions": [""", """"actions": [$action,""")
+		var rows = listOf(Fixtures.article("old"))
+		server.handle { record ->
+			when {
+				record.path == "/" -> Stub.redirect(to = scope)
+				record.request.url.query != "scope=hand-picked" -> Stub.json(404, "{}")
+				record.path == "/picks/remove" -> {
+					rows = emptyList()
+					Stub.redirect(to = scope)
+				}
+				else -> Stub.json(200, Fixtures.collection(rows).replace("/queue?page=1", scope))
+			}
+		}
+		val network = OfflineSwitch()
+		val model = viewModel(network = network)
+		model.refresh()
+		network.down = true
+		rows = listOf(recovered)
+		model.refresh()
+		assertEquals(listOf("old"), model.articleIds)
+		assertEquals(OfflineReading.BANNER_TEXT to true, model.offlineState)
+
+		network.down = false
+		model.refresh()
+		assertEquals(listOf("recovered"), model.articleIds)
+		val row = model.state.value.articles.single()
+		model.openReader(row)
+		assertEquals("${server.baseUrl}$readHref&platform=android", model.state.value.readerPresentation?.readerUrl)
+		model.invoke(checkNotNull(row.rowControls.first { it.token == "remove-from-hand-picked" }.action))
+		assertEquals("the original choice", formFields(server.records("/picks/remove").single().body)["pickGesture"])
+		assertEquals(emptyList<String>(), model.articleIds)
+	}
+
+	@Test
 	fun `a kept copy does not bring back the warning it was saved with`() = runTest {
 		val warnedReadlist = """
 			{

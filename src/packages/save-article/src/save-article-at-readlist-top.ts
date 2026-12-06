@@ -1,7 +1,7 @@
 import type { MeteredLegsMode } from "@packages/provider-contracts/article-crawl";
 import type { AllocateSavedAt } from "@packages/provider-contracts/article-store";
 import type { ResolvedFreshnessResult } from "@packages/provider-contracts/article-freshness";
-import type { SaveAttemptId, SaveProvenance, SaveTrigger, SaveableUrl, SavedArticle } from "@packages/domain/article";
+import type { PersonalPickRequest, SaveAttemptId, SaveProvenance, SaveTrigger, SaveableUrl, SavedArticle } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import type { SaveArticleFromUrl, SaveCrawlPending } from "./save-article-from-url";
 
@@ -18,6 +18,7 @@ export type SaveArticleAtReadlistTop = (params: {
 	saveTrigger: SaveTrigger;
 	requestedAt?: string;
 	personalPickAt?: string;
+	personalPickGesture?: PersonalPickRequest;
 	bulkSave?: true;
 	saveAttemptId: SaveAttemptId;
 }) => Promise<{

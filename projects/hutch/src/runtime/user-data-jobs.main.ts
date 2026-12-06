@@ -444,6 +444,7 @@ export const handler = initHandleByDetailType({
 				deleteUserExports,
 				findExportRecipient: auth.findExportRecipient,
 				markExportDelivered: auth.markExportDelivered,
+				markExportFailed: auth.markExportFailed,
 				sendEmail,
 				publishEvent,
 				logger,

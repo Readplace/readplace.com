@@ -25,6 +25,7 @@ import {
 } from "@packages/domain/article";
 import type {
 	ChangePersonalPick,
+	ReadPersonalDecision,
 	CountArticlesQuery,
 	FindHeldLink,
 	FindSavedLinksJob,
@@ -43,7 +44,8 @@ import type {
 } from "@packages/provider-contracts/article-store";
 import { type EventInstant, toEventInstant } from "@packages/domain/event-envelope";
 import {
-	personalDecisionKey,
+	qualifiesForHandPicked,
+	nextPersonalDecision,
 	ReaderArticleHashId,
 	articleDestinationUrl,
 	ANONYMOUS_VIEWER,
@@ -183,6 +185,8 @@ interface GlobalArticle {
 
 interface UserArticle {
 	statusRevision?: number;
+	personalInferenceRevision?: string;
+	personalUnreadOrderAt?: Date;
 	personalDecision?: string;
 	personalPickedAt?: Date;
 	bulkSave?: true;
@@ -265,7 +269,7 @@ function toSavedArticle(article: GlobalArticle, userArticle: UserArticle): Saved
 	};
 }
 
-export function initInMemoryArticleStore(): {
+export function initInMemoryArticleStore(options: { handPickedRevision?: (userId: UserId) => string | undefined; now?: () => Date } = {}): {
 	holdBulkArticle(userId: UserId, url: string, now: Date, scope?: ReadlistSlug): (() => boolean) | undefined;
 	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
 	moveNewsletterLinkToHold: MoveNewsletterLinkToHold;
@@ -284,6 +288,7 @@ export function initInMemoryArticleStore(): {
 	withdrawSavedLinksJob: WithdrawSavedLinksJob;
 	findPersonalLibrary: FindPersonalLibrary;
 	saveStarterPack: SaveStarterPack;
+	readPersonalDecision: ReadPersonalDecision;
 	changePersonalPick: ChangePersonalPick;
 	saveArticle: SaveArticle;
 	saveArticleKeepingPosition: SaveArticle;
@@ -576,16 +581,49 @@ export function initInMemoryArticleStore(): {
 		article.savedAt = params.savedAt;
 	};
 
+	const decisions = new Map<string, { userId: UserId; decision: string; picked: boolean }>();
+	const clock = options.now ?? (() => new Date());
+	const readPersonalDecision: ReadPersonalDecision = async ({ userId, url }) => {
+		const key = userArticleKey(userId, ArticleResourceUniqueId.parse(url).value);
+		return decisions.get(key)?.decision ?? userArticles.get(key)?.personalDecision ?? null;
+	};
+	function applyCanonicalMembership(row: UserArticle, priorSource: SaveProvenance | undefined, at: Date, restoring = false) {
+		if (row.readlist !== undefined) return;
+		const marker = decisions.get(userArticleKey(row.userId, row.url));
+		const revision = options.handPickedRevision?.(row.userId);
+		if (marker) {
+			row.personalDecision = marker.decision;
+			row.personalInferenceRevision = undefined;
+			row.personalPickedAt = marker.picked ? row.personalPickedAt ?? at : undefined;
+			row.personalScope = marker.picked ? "picked" : undefined;
+		} else if (restoring && row.personalInferenceRevision && row.personalInferenceRevision !== revision) {
+			row.personalPickedAt = undefined;
+			row.personalScope = undefined;
+			row.personalUnreadOrderAt = undefined;
+			row.personalInferenceRevision = undefined;
+		} else if (revision && !row.personalPickedAt && !row.personalDecision && (qualifiesForHandPicked(priorSource) || qualifiesForHandPicked(row.provenance))) {
+			row.personalInferenceRevision = revision;
+			row.personalPickedAt = at;
+			row.personalUnreadOrderAt ??= row.savedAt;
+			row.personalScope = "picked";
+		}
+	}
+
 	const changePersonalPick: ChangePersonalPick = async ({ userId, url, picked, request }) => {
 		const key = userArticleKey(userId, ArticleResourceUniqueId.parse(url).value);
 		const row = userArticles.get(key);
 		if (!row) return "missing";
-		const decision = personalDecisionKey(request);
 		const removed = removalTimes.get(key);
 		if (removed && removed.at.getTime() >= new Date(request.requestedAt).getTime()) return "superseded";
-		if (row.personalDecision !== undefined && row.personalDecision >= decision) return "superseded";
+		const marker = decisions.get(key);
+		const latest = marker?.decision ?? row.personalDecision;
+		const decision = nextPersonalDecision({ latest, picked, request, currentlyPicked: Boolean(marker?.picked ?? row.personalPickedAt) });
+		if (!decision) return "superseded";
+		decisions.set(key, { userId, decision, picked });
+		row.personalInferenceRevision = undefined;
+		if (!picked) row.personalUnreadOrderAt = undefined;
 		row.personalDecision = decision;
-		row.personalPickedAt = picked ? row.personalPickedAt ?? new Date(request.requestedAt) : undefined;
+		row.personalPickedAt = picked ? row.personalPickedAt ?? clock() : undefined;
 		row.personalScope = picked ? "picked" : undefined;
 		return "updated";
 	};
@@ -655,14 +693,21 @@ export function initInMemoryArticleStore(): {
 					suggestionAttribution: params.suggestionAttribution,
 					...(saveTrigger === "manual" ? { handPickedAt: params.savedAt } : {}),
 				});
+			const row = userArticles.get(uaKey);
+			assert(row);
+			applyCanonicalMembership(row, existing?.provenance, clock());
+			if (row.personalInferenceRevision && !existing?.personalPickedAt && existing) row.personalUnreadOrderAt = existing.savedAt;
 		} else if (saveTrigger === "manual") {
 			userArticles.set(uaKey, { ...existing, handPickedAt: existing.handPickedAt ?? params.savedAt });
 		}
 
 		const article = articles.get(articleResourceUniqueId.value);
 		assert(article, "Article must exist after set");
-		if (params.personalPick && readlist === undefined) {
-			await changePersonalPick({ userId: params.userId, url: params.url, picked: true, request: params.personalPick });
+		const pick = params.personalPick && (params.bulkSave ? options.handPickedRevision?.(params.userId) ? undefined :
+			{ ...params.personalPick, observedDecision: null } : params.personalPick);
+		const observedExistingSource = existing && pick && !params.bulkSave && existing.savedAt < new Date(pick.requestedAt) && qualifiesForHandPicked(existing.provenance);
+		if ((!newerSaveWon || observedExistingSource) && pick && readlist === undefined && (!existing?.personalInferenceRevision || pick.observedDecision !== undefined)) {
+			await changePersonalPick({ userId: params.userId, url: params.url, picked: true, request: pick });
 		}
 		const ua = userArticles.get(uaKey);
 		assert(ua, "User article must exist after set");
@@ -740,7 +785,8 @@ export function initInMemoryArticleStore(): {
 			});
 		}
 
-		if (params.personalPick) {
+		if (!params.bulkSave && params.personalPick?.observedDecision !== undefined && existing.savedAt <= new Date(params.personalPick.requestedAt) &&
+			(existing.readAt === undefined || existing.readAt <= new Date(params.personalPick.requestedAt))) {
 			await changePersonalPick({ userId: params.userId, url: params.url, picked: true, request: params.personalPick });
 		}
 		const globallySavedAt = new Date();
@@ -851,8 +897,11 @@ export function initInMemoryArticleStore(): {
 		}
 
 		userArts.sort((a, b) => {
-			const aValue = sort === "readAt" || (query.personalScope && query.status === "read") ? a.readAt : (query.personalScope && a.personalPickedAt) || a.savedAt;
-			const bValue = sort === "readAt" || (query.personalScope && query.status === "read") ? b.readAt : (query.personalScope && b.personalPickedAt) || b.savedAt;
+			const orderAt = (row: UserArticle) => query.personalScope ?
+				(query.status === "read" ? row.readAt ?? row.savedAt : row.personalUnreadOrderAt ?? row.personalPickedAt ?? row.savedAt) :
+				(sort === "readAt" ? row.readAt : row.savedAt);
+			const aValue = orderAt(a);
+			const bValue = orderAt(b);
 			assert(aValue, "sort field must be set on every row matching this query");
 			assert(bValue, "sort field must be set on every row matching this query");
 			const diff = aValue.getTime() - bValue.getTime() || (query.personalScope ? ReaderArticleHashId.fromResourceUniqueId(a.url).value.localeCompare(ReaderArticleHashId.fromResourceUniqueId(b.url).value) : 0);
@@ -1003,11 +1052,16 @@ export function initInMemoryArticleStore(): {
 		if (personal) {
 			if (!original.personalPickedAt) return undefined;
 			const decision = now.toISOString();
-			const unpicked = { ...original, personalPickedAt: undefined, personalScope: undefined, personalDecision: decision };
+			decisions.set(key, { userId, decision, picked: false });
+			const unpicked = { ...original, personalInferenceRevision: undefined, personalUnreadOrderAt: undefined, personalPickedAt: undefined, personalScope: undefined, personalDecision: decision };
 			userArticles.set(key, unpicked);
 			return () => {
 				if (userArticles.get(key) !== unpicked || unpicked.personalDecision !== decision) return false;
-				userArticles.set(key, { ...unpicked, personalPickedAt: original.personalPickedAt, personalScope: original.personalScope, personalDecision: original.personalDecision });
+				if (original.personalInferenceRevision && options.handPickedRevision?.(userId) !== original.personalInferenceRevision) return false;
+				const at = clock();
+				const newer = `${at.toISOString()}#undo`;
+				decisions.set(key, { userId, decision: newer, picked: true });
+				userArticles.set(key, { ...unpicked, personalPickedAt: at, personalUnreadOrderAt: original.personalUnreadOrderAt ?? original.personalPickedAt, personalScope: original.personalScope, personalDecision: newer });
 				return true;
 			};
 		}
@@ -1016,7 +1070,12 @@ export function initInMemoryArticleStore(): {
 		removalTimes.set(key, removal);
 		return () => {
 			if (removalTimes.get(key) !== removal || userArticles.has(key) || articles.get(article.url) !== article || article.purgedAt) return false;
-			userArticles.set(key, { ...original, restoredAt: new Date() });
+			const row = { ...original, restoredAt: clock() };
+			if (!named) {
+				if (row.personalPickedAt) row.personalPickedAt = row.restoredAt;
+				applyCanonicalMembership(row, undefined, row.restoredAt, true);
+			}
+			userArticles.set(key, row);
 			return true;
 		};
 	}
@@ -1130,6 +1189,7 @@ export function initInMemoryArticleStore(): {
 		for (const [key, entry] of readlistFitOverrides) {
 			if (entry.userId === userId) readlistFitOverrides.delete(key);
 		}
+		for (const [key, marker] of decisions) if (marker.userId === userId) decisions.delete(key);
 		for (const [key, removal] of removalTimes) {
 			if (removal.userId === userId) removalTimes.delete(key);
 		}
@@ -1216,14 +1276,17 @@ export function initInMemoryArticleStore(): {
 		if (held.link.expiresAt <= now) return { outcome: "gone" };
 		const removal = removalTimes.get(allKey);
 		if (removal && removal.at.getTime() !== held.link.removedAt.getTime()) return { outcome: "unrestorable" };
-		userArticles.set(allKey, { ...held.row, restoredAt: now });
+		const restored = { ...held.row, restoredAt: now };
+		if (restored.personalPickedAt) restored.personalPickedAt = now;
+		applyCanonicalMembership(restored, undefined, now, true);
+		userArticles.set(allKey, restored);
 		for (const { readlist, row } of held.readlistRows) {
 			if (readlistDefinitions.has(readlistDefinitionKey(userId, readlist))) {
 				userArticles.set(userArticleKey(userId, held.link.storedKey, readlist), row);
 			}
 		}
 		heldLinks.delete(heldLinkMapKey({ userId, heldKey }));
-		return { outcome: "restored" };
+		return { outcome: "restored", storedKey: held.link.storedKey };
 	};
 
 	const liveHeldLinks = (params: { userId: UserId; now: Date }): HeldLink[] =>
@@ -1302,8 +1365,10 @@ export function initInMemoryArticleStore(): {
 		const targetKey = partitionKey(readlist);
 		if (userArticles.has(targetKey)) return { assigned: false };
 		const targetReadlist = readlist === DEFAULT_READLIST_SLUG ? undefined : readlist;
-		const { relatedPassesRequestedAt: _assignedAcknowledgement, personalDecision: _decision, personalPickedAt: _picked, personalScope: _scope, ...assigned } = source;
-		userArticles.set(targetKey, { ...assigned, readlist: targetReadlist, savedAt });
+		const { relatedPassesRequestedAt: _assignedAcknowledgement, personalDecision: _decision, personalInferenceRevision: _revision, personalUnreadOrderAt: _order, personalPickedAt: _picked, personalScope: _scope, ...assigned } = source;
+		const copy = { ...assigned, readlist: targetReadlist, savedAt };
+		applyCanonicalMembership(copy, undefined, clock());
+		userArticles.set(targetKey, copy);
 		return { assigned: true };
 	};
 
@@ -1311,10 +1376,13 @@ export function initInMemoryArticleStore(): {
 		let moved = 0;
 		for (const source of [...userArticles.values()]) {
 			if (source.userId !== userId || source.readlist !== from) continue;
-			const targetKey = userArticleKey(userId, source.url, to);
+			const destination = to === DEFAULT_READLIST_SLUG ? undefined : to;
+			const targetKey = userArticleKey(userId, source.url, destination);
 			if (!userArticles.has(targetKey)) {
 				const { relatedPassesRequestedAt: _movedAcknowledgement, ...moving } = source;
-				userArticles.set(targetKey, { ...moving, readlist: to });
+				const copy = { ...moving, readlist: destination };
+				applyCanonicalMembership(copy, undefined, clock());
+				userArticles.set(targetKey, copy);
 				moved += 1;
 			}
 			userArticles.delete(userArticleKey(userId, source.url, from));
@@ -1324,10 +1392,10 @@ export function initInMemoryArticleStore(): {
 
 	const listUserSavesForUrl: ListUserSavesForUrl = async ({ userId, url }) => {
 		const articleResourceUniqueId = ArticleResourceUniqueId.parse(url);
-		const saves: { readlist?: ReadlistSlug }[] = [];
+		const saves: { readlist?: ReadlistSlug; personalDecision?: string }[] = [];
 		for (const ua of userArticles.values()) {
 			if (ua.userId !== userId || ua.url !== articleResourceUniqueId.value) continue;
-			saves.push(ua.readlist === undefined ? {} : { readlist: ua.readlist });
+			saves.push(ua.readlist === undefined ? (ua.personalDecision ? { personalDecision: ua.personalDecision } : {}) : { readlist: ua.readlist });
 		}
 		return saves;
 	};
@@ -1744,6 +1812,7 @@ export function initInMemoryArticleStore(): {
 			ownerUserId: params.ownerUserId,
 			media: { kind: params.media.kind, fileName: params.media.fileName, routeId },
 		});
+		decisions.set(userArticleKey(params.ownerUserId, key), { userId: params.ownerUserId, decision: `${params.savedAt.toISOString()}#${routeId.value}`, picked: true });
 		userArticles.set(userArticleKey(params.ownerUserId, key), {
 			userId: params.ownerUserId,
 			url: key,
@@ -1941,6 +2010,7 @@ export function initInMemoryArticleStore(): {
 	return {
 		findPersonalLibrary,
 		saveStarterPack,
+		readPersonalDecision,
 		changePersonalPick,
 		saveArticle,
 		saveArticleKeepingPosition,

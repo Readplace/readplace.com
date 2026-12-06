@@ -667,6 +667,35 @@ final class SaveSharedPageTests: XCTestCase {
 		XCTAssertTrue(UnseenSave(containerURL: container).exists, "the retried save landed, so the app owes the list a refresh")
 	}
 
+	func testOneObservationSurvivesSaveRediscoveryAndTheQueuedAttachment() async throws {
+		let store = TestSupport.loggedInStore()
+		let container = TestSupport.temporaryContainer()
+		let lookup = #"{"name":"lookup-article","href":"/lookup","method":"GET","fields":[{"name":"url","type":"url"},{"name":"preparePick","type":"text"}]}"#
+		let upload = #"{"name":"save-content","href":"/upload","method":"POST"}"#
+		let observed = #"{"name":"save-article","href":"/save","method":"POST","fields":[{"name":"pickGesture","type":"hidden","value":"original-observation"}]}"#
+		var saves = 0
+		StubURLProtocol.setHandler { request, _ in
+			switch request.url?.path {
+			case "/":
+				let actions = [Self.saveArticleActionJSON(href: "/save"), lookup, upload].joined(separator: ",")
+				return .json(200, Fixtures.collection(entitiesJSON: [], actionsJSON: actions))
+			case "/lookup":
+				return .json(200, Fixtures.collection(entitiesJSON: [], actionsJSON: observed))
+			case "/save":
+				saves += 1
+				return saves == 1 ? .json(410, "{}") : .json(201, Fixtures.article(id: "saved"))
+			default:
+				return .json(404, "{}")
+			}
+		}
+		let saver = makeSaver(store: store, captor: FakeHTMLCaptor(page: CapturedPage(rawHtml: "<p>saved</p>", title: nil, mediaType: nil, mainFrameStatus: 200)), container: container)
+		let outcome = await saver.run(url: URL(string: "https://example.com/post")!, fallbackTitle: nil, sharedPdf: nil)
+		XCTAssertEqual(outcome, .savedAwaitingUpload([]))
+		XCTAssertEqual(StubURLProtocol.records(path: "/lookup").count, 1)
+		XCTAssertEqual(saveBodies().compactMap { $0["pickGesture"] as? String }, ["original-observation", "original-observation"])
+		XCTAssertEqual(queuedJobs(in: container).first?.pickGesture, "original-observation")
+	}
+
 	func testTheShareSheetReadsTheListThroughItsDiscoveryCache() async {
 		serveReadlistAndSave()
 		let saver = makeSaver(

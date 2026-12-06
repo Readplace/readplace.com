@@ -1,4 +1,5 @@
 import { initReadlistFilter } from "../../shared/readlist-filter/readlist-filter.client";
+import { initPreparePick } from "./prepare-pick.client";
 import { initReadlistMore } from "./readlist-more.client";
 
 export interface ReadlistDeps {
@@ -97,6 +98,7 @@ function announce(document: Document, message: string): void {
 }
 
 export function initReadlist(deps: ReadlistDeps): void {
+	initPreparePick(deps.document);
 	initReadlistFilter({ document: deps.document });
 	initReadlistMore({ document: deps.document });
 	deps.document.addEventListener("htmx:afterSettle", (event) => {

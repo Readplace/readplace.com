@@ -75,7 +75,7 @@ export const enUS = {
 		addOlder: "Add older saves from All",
 		added: "Added to Hand Picked",
 		empty: "No hand-picked articles here yet",
-		emptyText: "Articles you save from now on appear here. Older saves stay in All.",
+		emptyText: "Saves from the web, browser extensions and mobile apps appear here. You can also add articles from All.",
 		remove: "Remove from Hand Picked",
 	},
 	readlistPicker: {

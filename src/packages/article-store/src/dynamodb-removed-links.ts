@@ -1,4 +1,6 @@
+import { prepareCanonicalRestore } from "./personal-membership";
 import assert from "node:assert";
+import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
 	ArticleStatusSchema,
 	type HeldLink,
@@ -43,6 +45,7 @@ import {
 	forEachQueryPage,
 } from "@packages/storage-client";
 import { z } from "zod";
+import { CanonicalAliasRow } from "./canonical-alias";
 import {
 	canonicalRemovalKey,
 	decodeUserArticlePartition,
@@ -72,12 +75,17 @@ const HeldLinkItem = z.object({
 	provenance: z.object({ senderEmail: z.string() }),
 });
 
-const SharedArticleItem = z.object({ purgedAt: dynamoField(z.string()) });
+const SharedArticleItem = CanonicalAliasRow.pick({ rowKind: true, aliasTargetUrl: true, purgedAt: true });
 
 const AllKeyItem = z.object({ url: z.string() });
 const PurgedArticleItem = z.object({ url: z.string(), purgedAt: dynamoField(z.string()) });
 
-const OriginalUrlItem = z.object({ url: z.string(), originalUrl: z.string() });
+const OriginalUrlItem = CanonicalAliasRow.pick({
+	rowKind: true,
+	originalUrl: true,
+	aliasOriginalUrl: true,
+	aliasTargetUrl: true,
+}).extend({ url: z.string() });
 
 const NEWSLETTER_LINK_PAGE_ROWS = 300;
 
@@ -100,7 +108,7 @@ const ReadlistCopyItem = z.looseObject({ userId: z.string(), url: z.string() });
 
 const HeldReadlistRowsItem = z.object({ heldReadlistRows: dynamoField(z.array(ReadlistCopyItem)) });
 
-const READLIST_COPY_FIRST_INDEX = 3;
+const RESTORE_REMOVAL_FIRST_INDEX = 2;
 
 const RESERVED_KEY_PREFIX = "readplace:";
 
@@ -313,9 +321,13 @@ export function initDynamoDbRemovedLinks(deps: {
 			tableName: deps.articlesTableName,
 			schema: OriginalUrlItem,
 			keys: storedKeys.map((url) => ({ url })),
-			projection: ["url", "originalUrl"],
+			projection: ["url", "rowKind", "originalUrl", "aliasOriginalUrl", "aliasTargetUrl"],
 		});
-		return new Map(rows.map((row) => [row.url, row.originalUrl]));
+		return new Map(rows.map((row) => {
+			const originalUrl = row.rowKind === "alias" ? row.originalUrl ?? row.aliasOriginalUrl ?? row.aliasTargetUrl : row.originalUrl;
+			assert(originalUrl !== undefined, `article row "${row.url}" has no original URL`);
+			return [row.url, originalUrl];
+		}));
 	};
 
 	const findUnrestorableArticles: FindUnrestorableArticles = async ({ storedKeys }) => {
@@ -402,9 +414,9 @@ export function initDynamoDbRemovedLinks(deps: {
 				{ Update: {
 					TableName: deps.userArticlesTableName,
 					Key: canonicalRemovalKey(userId, storedKey),
-					UpdateExpression: "SET removedAt = :at",
+					UpdateExpression: `SET removedAt = :at${current.personalDecision ? ", personalDecision = if_not_exists(personalDecision, :choice), personalDecisionPicked = if_not_exists(personalDecisionPicked, :on)" : ""}`,
 					ConditionExpression: "attribute_not_exists(removedAt) OR removedAt <= :at",
-					ExpressionAttributeValues: { ":at": now.toISOString() },
+					ExpressionAttributeValues: { ":at": now.toISOString(), ...(current.personalDecision ? { ":choice": current.personalDecision, ":on": Boolean(current.personalPickedAt) } : {}) },
 				} },
 				...readlistCopies.map((copy) => ({
 					Delete: {
@@ -425,12 +437,24 @@ export function initDynamoDbRemovedLinks(deps: {
 		if (held === undefined) return { outcome: "gone" };
 		const { removedUrl, removedAt, expiresAt } = HeldLinkItem.parse(held);
 		if (expiresAt <= Math.floor(now.getTime() / 1000)) return { outcome: "gone" };
-		const shared = await sharedArticles.get({ url: removedUrl }, { projection: ["purgedAt"] });
-		if (shared === undefined || shared.purgedAt !== undefined) return { outcome: "unrestorable" };
+		const storedKey = await findRestorableKey(removedUrl);
+		if (storedKey === undefined) return { outcome: "unrestorable" };
 		const { heldReadlistRows = [] } = HeldReadlistRowsItem.parse(held);
 		const { heldPersonalScope, heldPersonalOrder, heldReadlistRows: _copies, ...heldState } = held;
-		const restored: Record<string, unknown> = { ...heldState, ...(heldPersonalScope ? { personalScope: heldPersonalScope, personalOrder: heldPersonalOrder } : {}), userId, url: removedUrl, restoredAt: now.toISOString() };
+		const restored: Record<string, unknown> = { ...heldState, ...(heldPersonalScope ? { personalScope: heldPersonalScope, personalOrder: heldPersonalOrder } : {}), userId, url: storedKey, restoredAt: now.toISOString() };
 		for (const attribute of HOLD_ATTRIBUTES) delete restored[attribute];
+		const prepared = await prepareCanonicalRestore({ client: deps.client, tableName: deps.userArticlesTableName, userId, item: restored, at: now.toISOString() });
+		const moved = storedKey !== removedUrl;
+		const targetRemoval = checkRemoval({ userId, storedKey, removedAt, comparison: moved ? "<=" : "=" });
+		const removalChecks = [
+			{ ConditionCheck: {
+				...targetRemoval.ConditionCheck,
+				ConditionExpression: `(${targetRemoval.ConditionCheck.ConditionExpression}) AND ${prepared.markerFence.ConditionExpression}`,
+				ExpressionAttributeValues: { ...targetRemoval.ConditionCheck.ExpressionAttributeValues, ...prepared.markerFence.ExpressionAttributeValues },
+			} },
+			...(moved ? [checkRemoval({ userId, storedKey: removedUrl, removedAt, comparison: "=" })] : []),
+		];
+		const firstReadlistIndex = RESTORE_REMOVAL_FIRST_INDEX + removalChecks.length;
 		let copies = heldReadlistRows;
 		for (;;) {
 			const result = await transactWithRetry({
@@ -439,7 +463,7 @@ export function initDynamoDbRemovedLinks(deps: {
 					{
 						Put: {
 							TableName: deps.userArticlesTableName,
-							Item: restored,
+							Item: prepared.item,
 							ConditionExpression: "attribute_not_exists(#url)",
 							ExpressionAttributeNames: { "#url": "url" },
 						},
@@ -452,30 +476,59 @@ export function initDynamoDbRemovedLinks(deps: {
 							ExpressionAttributeNames: { "#url": "url" },
 						},
 					},
-					{ ConditionCheck: {
-						TableName: deps.userArticlesTableName,
-						Key: canonicalRemovalKey(userId, removedUrl),
-						ConditionExpression: "attribute_not_exists(removedAt) OR removedAt = :at",
-						ExpressionAttributeValues: { ":at": removedAt },
-					} },
-					...copies.flatMap((copy) => readlistCopyRestore({ userId, copy })),
+					...removalChecks,
+					...copies.flatMap((copy) => readlistCopyRestore({ userId, copy, storedKey })),
+					...prepared.rolloutChecks,
 				],
 			});
-			if (result.kind === "written") return { outcome: "restored" };
-			if (result.failedAt < READLIST_COPY_FIRST_INDEX) {
-				if (result.failedAt === 2) return { outcome: "unrestorable" };
+			if (result.kind === "written") return { outcome: "restored", storedKey };
+			if (result.failedAt >= firstReadlistIndex + copies.length * 2) return restoreHeldLink({ userId, heldKey, now });
+			if (result.failedAt < firstReadlistIndex) {
+				if (result.failedAt >= RESTORE_REMOVAL_FIRST_INDEX) return { outcome: "unrestorable" };
 				return result.failedAt === 0 ? { outcome: "already-in-all" } : { outcome: "gone" };
 			}
-			const deletedReadlist = Math.floor((result.failedAt - READLIST_COPY_FIRST_INDEX) / 2);
-			copies = copies.filter((_copy, index) => index !== deletedReadlist);
+			const unavailableCopy = Math.floor((result.failedAt - firstReadlistIndex) / 2);
+			copies = copies.filter((_copy, index) => index !== unavailableCopy);
 		}
 	};
 
-	const readlistCopyRestore = (params: { userId: UserId; copy: z.infer<typeof ReadlistCopyItem> }) => {
+	async function findRestorableKey(storedKey: string) {
+		const readArticle = (url: string) => sharedArticles.get(
+			{ url },
+			{ projection: ["rowKind", "aliasTargetUrl", "purgedAt"], consistentRead: true },
+		);
+		const row = await readArticle(storedKey);
+		if (row === undefined) return undefined;
+		if (row.rowKind !== "alias") return row.purgedAt === undefined ? storedKey : undefined;
+
+		assert(row.aliasTargetUrl !== undefined, `alias row "${storedKey}" has no target URL`);
+		const targetKey = ArticleResourceUniqueId.parse(row.aliasTargetUrl).value;
+		const target = await readArticle(targetKey);
+		return target !== undefined && target.rowKind !== "alias" && target.purgedAt === undefined ? targetKey : undefined;
+	}
+
+	function checkRemoval(params: { userId: UserId; storedKey: string; removedAt: string; comparison: "=" | "<=" }) {
+		return { ConditionCheck: {
+			TableName: deps.userArticlesTableName,
+			Key: canonicalRemovalKey(params.userId, params.storedKey),
+			ConditionExpression: `attribute_not_exists(removedAt) OR removedAt ${params.comparison} :at`,
+			ExpressionAttributeValues: { ":at": params.removedAt },
+		} };
+	}
+
+	const readlistCopyRestore = (params: { userId: UserId; copy: z.infer<typeof ReadlistCopyItem>; storedKey: string }) => {
 		const { readlist } = decodeUserArticlePartition(params.copy.userId);
 		assert(readlist, "a held readlist copy names its readlist");
+		const moved = params.copy.url !== params.storedKey;
 		return [
-			{ Put: { TableName: deps.userArticlesTableName, Item: params.copy } },
+			{ Put: {
+				TableName: deps.userArticlesTableName,
+				Item: { ...params.copy, url: params.storedKey },
+				...(moved ? {
+					ConditionExpression: "attribute_not_exists(#url)",
+					ExpressionAttributeNames: { "#url": "url" },
+				} : {}),
+			} },
 			{
 				ConditionCheck: {
 					TableName: deps.userArticlesTableName,

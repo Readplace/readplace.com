@@ -183,3 +183,108 @@ describe("initResolveArticleOnViewHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-0" }] });
 	});
 });
+
+describe("initResolveArticleOnViewHandler for a private destination", () => {
+	const PRIVATE_URL = "http://localhost:3000/queue";
+	const PUBLIC_URL = "https://example.com/public";
+
+	function body(params: { url: string; axes: "crawl-and-summary" | "summary" }): string {
+		return JSON.stringify({
+			"detail-type": "ResolveArticleOnViewCommand",
+			detail: { url: params.url, saveAttemptId: ATTEMPT, axes: params.axes, surface: "readlist-html" },
+		});
+	}
+
+	function setup(params: { rows: Record<string, Article>; runCrawlFromTier1?: RunCrawlFromTier1 }) {
+		const crawls: string[] = [];
+		const transitions: unknown[] = [];
+		const warn = jest.fn();
+		const error = jest.fn();
+		const handler = initResolveArticleOnViewHandler({
+			loadArticle: async (url) => params.rows[url],
+			transitionAndPersist: async (transition, transitionParams) => {
+				transitions.push({ transition, params: transitionParams });
+			},
+			runCrawlFromTier1: async (crawl) => {
+				crawls.push(crawl.url);
+				return params.runCrawlFromTier1 === undefined ? undefined : params.runCrawlFromTier1(crawl);
+			},
+			publishEvent: async () => {},
+			now: () => NOW,
+			logger: { ...noopLogger, warn, error },
+		});
+		const run = (bodies: string[]) =>
+			handler(buildSqsEvent(bodies.map((messageBody, index) => ({ messageId: `m-${index}`, body: messageBody }))), buildLambdaContext(), () => {});
+		const ignoredWarnings = () =>
+			warn.mock.calls.map(([line]) => JSON.parse(String(line))).filter((fields) => fields.event === "private-crawl-ignored");
+		return { run, crawls, transitions, error, ignoredWarnings };
+	}
+
+	function privateRow(axes: { crawl: Article["crawl"]; summary: Article["summary"] }): Article {
+		return { ...article(axes), url: PRIVATE_URL };
+	}
+
+	it("acknowledges each delivery of an old command for a settled row without fetching it, warning once per delivery", async () => {
+		const t = setup({ rows: { [PRIVATE_URL]: privateRow({ crawl: { kind: "failed", reason: { kind: "fetch-failed" } }, summary: SKIPPED }) } });
+
+		const result = await t.run([body({ url: PRIVATE_URL, axes: "crawl-and-summary" }), body({ url: PRIVATE_URL, axes: "crawl-and-summary" })]);
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(t.crawls).toEqual([]);
+		expect(t.transitions).toEqual([]);
+		expect(t.ignoredWarnings()).toEqual([
+			{ level: "WARN", event: "private-crawl-ignored", reason: "private_network", stage: "queued-command", surface: "readlist-html", messageId: "m-0" },
+			{ level: "WARN", event: "private-crawl-ignored", reason: "private_network", stage: "queued-command", surface: "readlist-html", messageId: "m-1" },
+		]);
+	});
+
+	it("acknowledges a command for a readable row or a row that no longer exists without fetching it", async () => {
+		const t = setup({ rows: { [PRIVATE_URL]: privateRow({ crawl: { kind: "ready" }, summary: SKIPPED }) } });
+
+		const result = await t.run([body({ url: PRIVATE_URL, axes: "crawl-and-summary" }), body({ url: "https://cd.home.arpa/", axes: "crawl-and-summary" })]);
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(t.crawls).toEqual([]);
+		expect(t.ignoredWarnings().map((fields) => fields.messageId)).toEqual(["m-0", "m-1"]);
+	});
+
+	it("fails a command whose row still holds a pending crawl, leaving the row for the dead-letter handler and fetching nothing", async () => {
+		const t = setup({ rows: { [PRIVATE_URL]: privateRow({ crawl: PENDING, summary: PENDING }) } });
+
+		const result = await t.run([body({ url: PRIVATE_URL, axes: "crawl-and-summary" })]);
+
+		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-0" }] });
+		expect(t.crawls).toEqual([]);
+		expect(t.transitions).toEqual([]);
+		expect(t.ignoredWarnings()).toEqual([]);
+		expect(t.error).toHaveBeenCalled();
+	});
+
+	it("fails only the public record of a mixed batch whose crawl hit an unexpected error", async () => {
+		const t = setup({
+			rows: {
+				[PRIVATE_URL]: privateRow({ crawl: { kind: "failed", reason: { kind: "fetch-failed" } }, summary: SKIPPED }),
+				[PUBLIC_URL]: { ...article({ crawl: PENDING, summary: PENDING }), url: PUBLIC_URL },
+			},
+			runCrawlFromTier1: async () => {
+				throw new Error("identity lookup failed");
+			},
+		});
+
+		const result = await t.run([body({ url: PRIVATE_URL, axes: "crawl-and-summary" }), body({ url: PUBLIC_URL, axes: "crawl-and-summary" })]);
+
+		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-1" }] });
+		expect(t.crawls).toEqual([PUBLIC_URL]);
+		expect(t.ignoredWarnings().map((fields) => fields.messageId)).toEqual(["m-0"]);
+	});
+
+	it("re-primes the pending summary of a private article as usual", async () => {
+		const t = setup({ rows: { [PRIVATE_URL]: privateRow({ crawl: { kind: "ready" }, summary: PENDING }) } });
+
+		const result = await t.run([body({ url: PRIVATE_URL, axes: "summary" })]);
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(t.transitions).toEqual([{ transition: markSummaryPending, params: { url: PRIVATE_URL, input: { now: NOW.toISOString() } } }]);
+		expect(t.ignoredWarnings()).toEqual([]);
+	});
+});

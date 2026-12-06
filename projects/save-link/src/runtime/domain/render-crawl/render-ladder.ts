@@ -232,7 +232,7 @@ export async function runRenderLadder(
 		navigationTimeoutMilliseconds: RENDER_CRAWL_TIMEOUTS.directNavigationMs,
 		renderedThrough: "direct-egress",
 		escalation:
-			legs.unsupportedReason === "javascript-required" ? "exhausted" : "available",
+			legs.unsupportedReason === "blocked" ? "available" : "exhausted",
 	});
 	if (direct.kind !== "continue")
 		return {

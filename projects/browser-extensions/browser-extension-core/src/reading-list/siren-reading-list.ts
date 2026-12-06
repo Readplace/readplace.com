@@ -253,6 +253,8 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 		title?: string;
 		content: TabContent;
 		trigger: CaptureTrigger;
+		pickGesture?: string;
+		attachment?: boolean;
 	}): Promise<UploadAttempt> {
 		const authFetch = createAuthorizedFetch(deps);
 
@@ -260,6 +262,7 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 		assert(slotHref, "save-content action href is not actionable");
 		const slotForm = new FormData();
 		slotForm.append("url", params.url);
+		if (params.pickGesture) slotForm.append("pickGesture", params.pickGesture);
 		slotForm.append("mediaType", params.content.mediaType);
 		slotForm.append("size", String(params.content.bytes.byteLength));
 		if (params.title) slotForm.append("title", params.title);
@@ -289,7 +292,7 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 		appendCaptureTrigger(completeForm, params.trigger);
 		return {
 			leg: "save-uploaded-content",
-			response: await authFetch(completeHref, { method: completeAction.method, body: completeForm }),
+			response: await authFetch(completeHref, { method: completeAction.method, body: completeForm, headers: params.attachment ? { "X-Readplace-Attachment": "1" } : {} }),
 		};
 	}
 
@@ -298,6 +301,7 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 		url: string;
 		title?: string;
 		content: TabContent;
+		pickGesture?: string;
 	}): Promise<ReadingListItem> {
 		const attempt = await uploadThroughSlot({ ...params, trigger: "manual" });
 		assert(attempt.response.ok, await describeUpload(attempt));
@@ -308,6 +312,14 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 		const collection = await start();
 		trackItems(collection.items);
 		try {
+			let pickGesture: string | undefined;
+			if (collection.descriptors["lookup-article"]?.fields?.some((field) => field.name === "preparePick")) {
+				const observed = await collection.actions["lookup-article"]({ url, preparePick: "1" });
+				const value = observed.descriptors["save-article"]?.fields?.find((field) => field.name === "pickGesture")?.value;
+				if (typeof value === "string") pickGesture = value;
+			}
+			const gestureFields: Record<string, string> = {};
+			if (pickGesture) gestureFields.pickGesture = pickGesture;
 			const saveContentAction = collection.actions["save-content"];
 			const descriptor = collection.descriptors["save-content"];
 			const maxBytes = advertisedLimit(descriptor, "content", "maxBytes");
@@ -316,9 +328,9 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 				const slotSupported = descriptor.fields.some((f) => f.name === "size");
 				if (slotSupported) {
 					try {
-						const item = await saveViaUploadSlot({ descriptor, url, title, content });
+						const item = await saveViaUploadSlot({ descriptor, url, title, content, pickGesture });
 						trackItems([{ ...item, boundActions: {} }]);
-						return { ok: true, item, messages: [] };
+						return { ok: true, item, messages: [], ...gestureFields };
 					} catch (slotError) {
 						deps.logger.warn(`Upload-slot save failed (${String(slotError)}) — saving URL-only`);
 					}
@@ -329,6 +341,7 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 				}
 			} else if (saveContentAction && content) {
 				const fields: Record<string, string> = {
+					...gestureFields,
 					url,
 					mediaType: content.mediaType,
 					contentBase64: arrayBufferToBase64(content.bytes),
@@ -336,16 +349,16 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 				if (title) fields.title = title;
 				const result = await saveContentAction(fields);
 				trackItems(result.items);
-				return { ok: true, item: result.items[0], messages: result.messages };
+				return { ok: true, item: result.items[0], messages: result.messages, ...gestureFields };
 			}
 			const saveAction = collection.actions["save-article"];
 			assert(
 				saveAction,
 				'Expected Siren action "save-article" not found in response',
 			);
-			const result = await saveAction({ url });
+			const result = await saveAction({ url, ...gestureFields });
 			trackItems(result.items);
-			return { ok: true, item: result.items[0], messages: result.messages };
+			return { ok: true, item: result.items[0], messages: result.messages, ...gestureFields };
 		} catch (err) {
 			/** A save the server refused with messages (e.g. a locked account):
 			 * surface them so the popup renders the warning and drops the user
@@ -384,7 +397,7 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 	/** The entry point is walked fresh on every run: a job outlives the worker
 	 * that queued it, and every href and presigned slot URL it could have
 	 * carried would have expired by the time it wakes. */
-	const uploadContent: UploadContent = async ({ url, title, content, trigger }) => {
+	const uploadContent: UploadContent = async ({ url, title, content, trigger, pickGesture }) => {
 		const collection = await start();
 		const descriptor = collection.descriptors["save-content"];
 		if (!descriptor) {
@@ -400,12 +413,13 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 				);
 				return { ok: false, reason: "unsupported" };
 			}
-			return classifyUpload(await uploadThroughSlot({ descriptor, url, title, content, trigger }));
+			return classifyUpload(await uploadThroughSlot({ descriptor, url, title, content, trigger, pickGesture, attachment: true }));
 		}
 		const actionUrl = resolveHref({ base: deps.serverUrl, href: descriptor.href });
 		assert(actionUrl, "save-content action href is not actionable");
 		const form = new FormData();
 		form.append("url", url);
+		if (pickGesture) form.append("pickGesture", pickGesture);
 		form.append("mediaType", content.mediaType);
 		if (title) form.append("title", title);
 		appendCaptureTrigger(form, trigger);
@@ -413,7 +427,7 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 		const authFetch = createAuthorizedFetch(deps);
 		return classifyUpload({
 			leg: "save-content",
-			response: await authFetch(actionUrl, { method: descriptor.method, body: form }),
+			response: await authFetch(actionUrl, { method: descriptor.method, body: form, headers: { "X-Readplace-Attachment": "1" } }),
 		});
 	};
 

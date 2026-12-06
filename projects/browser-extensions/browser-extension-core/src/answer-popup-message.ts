@@ -32,7 +32,7 @@ export function initAnswerPopupMessage(deps: {
 			const target = { url: message.url, title: message.title, tabId: message.tabId };
 			return deps.keepAlive(
 				deps.core.save("current-tab", target).then((reply) => {
-					if (reply.ok && reply.value.ok) void deps.keepAlive(deps.uploadQueue.enqueue(target));
+					if (reply.ok && reply.value.ok) void deps.keepAlive(deps.uploadQueue.enqueue({ ...target, pickGesture: reply.value.pickGesture }));
 					return reply;
 				}),
 			);

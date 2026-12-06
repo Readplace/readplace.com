@@ -199,7 +199,10 @@ const e2eValidateSaveableUrl: ValidateSaveableUrl = (value) => {
 // default (stays pending) for deterministic HTML assertions.
 const summary = createFakeSummaryProvider({ findItemOwner: (url) => fixture.articleStore.findItemOwner(url), readyAfterReads: 3 })
 
-const fixture = createDefaultTestAppFixture(origin)
+const handPickedPilot = new Set<UserId>()
+const fixture = createDefaultTestAppFixture(origin, {
+	handPickedRevision: (userId) => handPickedPilot.has(userId) ? 'via-v1' : undefined,
+})
 
 let lastGmailInstant = 0
 const gmailNow = () => {
@@ -542,6 +545,7 @@ const CreateUserBody = z.object({
 	email: z.email(),
 	password: z.string().min(8),
 	verified: z.boolean().default(false),
+	handPickedPilotEnabled: z.boolean().optional(),
 })
 
 // Test fixture: create a user out-of-band so extension e2e tests can spawn this
@@ -554,9 +558,10 @@ server.post('/e2e/users', async (req, res) => {
 		res.status(400).json({ error: parsed.error.flatten() })
 		return
 	}
-	const { verified, ...credentials } = parsed.data
+	const { verified, handPickedPilotEnabled, ...credentials } = parsed.data
 	const created = await auth.createUser(credentials)
 	if (verified && created.ok) await auth.markEmailVerified(credentials.email)
+	if (handPickedPilotEnabled && created.ok) handPickedPilot.add(created.userId)
 	res.status(201).json(created)
 })
 

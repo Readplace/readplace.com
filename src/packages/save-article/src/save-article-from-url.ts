@@ -10,7 +10,7 @@ import type {
 } from "@packages/provider-contracts/events";
 import type { PublishUpdateFetchTimestamp } from "@packages/provider-contracts/events";
 import type { UserId } from "@packages/domain/user";
-import type { SaveAttemptId, SaveProvenance, SaveTrigger, SaveableUrl, SavedArticle } from "@packages/domain/article";
+import type { PersonalPickRequest, SaveAttemptId, SaveProvenance, SaveTrigger, SaveableUrl, SavedArticle } from "@packages/domain/article";
 
 export interface SaveArticleFromUrlDependencies {
 	saveArticle: SaveArticle;
@@ -60,6 +60,7 @@ export type SaveArticleFromUrl = (params: {
 	saveTrigger: SaveTrigger;
 	requestedAt?: string;
 	personalPickAt?: string;
+	personalPickGesture?: PersonalPickRequest;
 	bulkSave?: true;
 	savedAt: Date;
 	saveAttemptId: SaveAttemptId;
@@ -149,7 +150,7 @@ export function initSaveArticleFromUrl(
 			saveTrigger: storedSaveTrigger(params),
 			...(params.requestedAt ? { requestedAt: new Date(params.requestedAt) } : {}),
 			...(bulkSave ? { bulkSave: true as const } : {}),
-			...(params.personalPickAt === undefined ? {} : { personalPick: { requestedAt: params.personalPickAt, attemptId: params.saveAttemptId } }),
+			...(params.personalPickAt === undefined ? {} : { personalPick: params.personalPickGesture ?? { requestedAt: params.personalPickAt, attemptId: params.saveAttemptId } }),
 		});
 		const resurfacesEarlierSaves = written.createdUserArticle && params.saveTrigger === "manual";
 		const meteredLegs: MeteredLegsMode =

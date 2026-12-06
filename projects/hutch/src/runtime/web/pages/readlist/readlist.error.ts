@@ -167,7 +167,7 @@ const FlashParamValuesSchema = z.union([z.string().transform((value) => [value])
  * redirect — e.g. the out-of-bounds page clamp in GET /queue — carries the Undo
  * toast across the extra hop. statusFlashMapping renders them. */
 export function collectStatusFlashParams(query: Request["query"]): [string, string][] {
-	return (["status_changed", "status_article", "moved_article", "moved_from", "moved_to"] as const).flatMap(
+	return (["status_changed", "status_article", "moved_article", "moved_from", "moved_to", "picked_decision"] as const).flatMap(
 		(key): [string, string][] => {
 			const values = FlashParamValuesSchema.safeParse(query[key]);
 			return values.success ? values.data.map((value): [string, string] => [key, value]) : [];
@@ -188,11 +188,12 @@ interface SeveralAddedFlash {
 	undoQueues: readonly ReadlistSlug[];
 }
 
-export type MoveFlash = SingleMoveFlash | SeveralAddedFlash;
+export type MoveFlash = (SingleMoveFlash | SeveralAddedFlash) & { pickedDecision?: string };
 
 const { tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 const MoveFlashQuerySchema = z.object({
+	picked_decision: z.string().optional(),
 	moved_article: ReaderArticleHashIdSchema,
 	moved_from: ReadlistDestinationSchema,
 	moved_to: ReadlistDestinationsSchema,
@@ -234,12 +235,13 @@ export function moveFlashMapping(
 ): MoveFlash | undefined {
 	const parsed = MoveFlashQuerySchema.safeParse(query);
 	if (!parsed.success) return undefined;
-	return moveFlashFor({
+	const flash = moveFlashFor({
 		articleId: parsed.data.moved_article.value,
 		from: parsed.data.moved_from,
 		to: parsed.data.moved_to,
 		readlists,
 	});
+	return flash && parsed.data.picked_decision ? { ...flash, pickedDecision: parsed.data.picked_decision } : flash;
 }
 
 export type ImportFlashMapping = (query: Record<string, unknown>) => string | undefined;

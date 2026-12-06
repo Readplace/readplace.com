@@ -136,6 +136,7 @@ export const SubmitLinkCommand = defineEvent({
 			saveTrigger: z.enum(["automatic", "manual"]),
 			requestedAt: z.iso.datetime().optional(),
 			personalPickAt: z.iso.datetime().optional(),
+			personalPickGesture: z.object({ requestedAt: z.iso.datetime(), attemptId: SaveAttemptIdSchema, observedDecision: z.string().nullable().optional() }).optional(),
 			bulkSave: z.literal(true).optional(),
 			rawHtml: z.string().optional(),
 			emailOutput: z.object({ receivedAtMessageId: z.string(), outputKey: z.string() }).optional(),

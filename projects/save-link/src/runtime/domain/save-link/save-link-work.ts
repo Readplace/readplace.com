@@ -26,6 +26,8 @@ import { initCommitTierCandidate } from "../crawl-leg/commit-tier-candidate";
 import { changedFetchTarget } from "./changed-fetch-target";
 import { http2StreamResetOf, type TransportLegFailure } from "@packages/crawl-article";
 
+const HTTP2_STREAM_RESET_HANDOFF_ENABLED = false;
+
 export type SaveLinkWorkResult =
 	| { candidate: { id: CandidateId; tier: "tier-1" } }
 	| { deferred: DeferredUnsupportedKind; finalUrl?: string; legs?: readonly TransportLegFailure[] }
@@ -116,6 +118,7 @@ export function logRecordFailure(deps: {
 /* c8 ignore next -- V8 block coverage phantom on typed-parameter destructuring, see bcoe/c8#319 */
 export function initSaveLinkWork(deps: {
 	crawlAndFinalizeArticle: CrawlAndFinalizeArticle;
+	http2StreamResetHandoffEnabled?: boolean;
 	emitSimpleCrawlUnsupported: EmitSimpleCrawlUnsupported;
 	putTierSource: PutTierSource;
 	publishEvent: PublishEvent;
@@ -145,6 +148,7 @@ export function initSaveLinkWork(deps: {
 		readTierSnapshot,
 		logPrefix,
 	} = deps;
+	const http2StreamResetHandoffEnabled = deps.http2StreamResetHandoffEnabled ?? HTTP2_STREAM_RESET_HANDOFF_ENABLED;
 	const { logArticleParseFailure } = initCrawlFailureLogs(deps);
 
 	const commitTierCandidate = initCommitTierCandidate({ putTierSource: deps.putTierSource, publishEvent: deps.publishEvent });
@@ -241,16 +245,6 @@ export function initSaveLinkWork(deps: {
 		}
 
 		if (result.status === "failed") {
-			const streamReset = result.reason === CRAWL_FAILED_REASON ? http2StreamResetOf(result.cause) : undefined;
-			if (streamReset !== undefined) {
-				await adoptCanonicalIdentity({
-					url,
-					finalUrl: result.finalUrl,
-					outcome: { kind: "crawl-failed" },
-					recrawl: options.recrawl,
-				});
-				return deferStreamReset({ url, finalUrl: observedFetchTarget({ requestedUrl: originalUrl, finalUrl: result.finalUrl, options }), options, legs: streamReset.legs });
-			}
 			if (isDeferrableTransportFailure(result)) {
 				await adoptCanonicalIdentity({
 					url,
@@ -259,6 +253,16 @@ export function initSaveLinkWork(deps: {
 					recrawl: options.recrawl,
 				});
 				return deferBlocked({ url, finalUrl: observedFetchTarget({ requestedUrl: originalUrl, finalUrl: result.finalUrl, options }), options, reason: "transport failure" });
+			}
+			const streamReset = http2StreamResetHandoffEnabled && result.reason === CRAWL_FAILED_REASON ? http2StreamResetOf(result.cause) : undefined;
+			if (streamReset !== undefined) {
+				await adoptCanonicalIdentity({
+					url,
+					finalUrl: result.finalUrl,
+					outcome: { kind: "crawl-failed" },
+					recrawl: options.recrawl,
+				});
+				return deferStreamReset({ url, finalUrl: observedFetchTarget({ requestedUrl: originalUrl, finalUrl: result.finalUrl, options }), options, legs: streamReset.legs });
 			}
 			if (result.reason !== CRAWL_FAILED_REASON) {
 				logArticleParseFailure({ url, reason: result.reason, saveAttemptId: options.saveAttemptId });

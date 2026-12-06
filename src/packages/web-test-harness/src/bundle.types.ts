@@ -129,6 +129,7 @@ import type {
 	ContentProvider,
 	ConversionEvent,
 	ChangePersonalPick,
+	ReadPersonalDecision,
 	CountArticlesByUser,
 	CountEarlyIntentionalSave,
 	MarkActivationThresholdReached,
@@ -175,6 +176,7 @@ import type {
 	FindArticlesAcrossReadlists,
 	FindArticlesByUser,
 	FindEmailByUserId,
+	FindExportRecipient,
 	FindUserContactByUserId,
 	FindGeneratedSummary,
 	FindSubscriptionBySubscriptionId,
@@ -235,6 +237,8 @@ import type {
 	MarkArticleViewed,
 	MarkCrawlPending,
 	MarkEmailVerified,
+	MarkExportDelivered,
+	MarkExportFailed,
 	MarkAgeLocked,
 	ClearAgeLock,
 	MarkReaderReadyEmailSent,
@@ -384,6 +388,9 @@ export interface AuthBundle {
 	userExistsByEmail: UserExistsByEmail;
 	updatePassword: UpdatePassword;
 	findEmailByUserId: FindEmailByUserId;
+	findExportRecipient: FindExportRecipient;
+	markExportDelivered: MarkExportDelivered;
+	markExportFailed: MarkExportFailed;
 	findUserById: FindUserById;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	findUserContactByUserId: FindUserContactByUserId;
@@ -510,6 +517,7 @@ export interface ArticleStoreBundle {
 	holdBulkArticle(userId: UserId, url: string, now: Date, scope?: ReadlistSlug): (() => boolean) | undefined;
 	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
 	changePersonalPick: ChangePersonalPick;
+	readPersonalDecision: ReadPersonalDecision;
 	findPersonalLibrary: FindPersonalLibrary;
 	saveStarterPack: SaveStarterPack;
 	deleteAllUserArticles: DeleteAllUserArticles;

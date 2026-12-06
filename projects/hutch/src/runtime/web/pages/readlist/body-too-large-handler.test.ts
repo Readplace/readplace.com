@@ -108,7 +108,7 @@ describe("initBodyTooLargeHandler", () => {
 					href: "/queue",
 					method: "POST",
 					type: "application/json",
-					fields: [{ name: "url", type: "url" }],
+					fields: [{ name: "url", type: "url" }, { name: "pickGesture", type: "hidden" }],
 				},
 			],
 		});

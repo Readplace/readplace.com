@@ -1,3 +1,4 @@
+import assert from "node:assert";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import type { Logger } from "@packages/logger";
 import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
@@ -8,6 +9,7 @@ import {
 	markSummaryPending,
 } from "@packages/domain/article-aggregate";
 import { ResolveArticleOnViewCommand, TierContentExtractedEvent } from "@packages/infra-components";
+import { isPrivateNetworkDestination } from "@packages/domain/article";
 import { ClassifiedCrawlError, logRecordFailure } from "../save-link/save-link-work";
 import type { RunCrawlFromTier1 } from "../save-link/run-crawl-from-tier1";
 
@@ -33,6 +35,13 @@ export function initResolveArticleOnViewHandler(deps: {
 
 			const article = await deps.loadArticle(url);
 			const pendingAxis = axes === "summary" ? article?.summary.kind : article?.crawl.kind;
+			if (axes === "crawl-and-summary" && isPrivateNetworkDestination(url)) {
+				assert(pendingAxis !== "pending", `${logPrefix} private destination still has a pending crawl — left for the dead-letter handler to settle`);
+				logger.warn(JSON.stringify({
+					level: "WARN", event: "private-crawl-ignored", reason: "private_network", stage: "queued-command", surface, messageId: record.messageId,
+				}));
+				return;
+			}
 			if (pendingAxis !== "pending") {
 				logger.info(`${logPrefix} row moved on — nothing to resolve`, { url, axes });
 				return;

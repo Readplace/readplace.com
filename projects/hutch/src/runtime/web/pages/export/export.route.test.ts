@@ -114,6 +114,43 @@ describe("Export routes", () => {
 			expect(doc.querySelector("[data-test-export-preparing]")).not.toBeNull();
 			expect(doc.querySelector("h1")?.textContent).toBe("Preparing your export");
 		});
+
+		it("shows a failed export, then confirms delivery when that request succeeds on replay", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const email = "export-failed@example.com";
+			const { agent, userId } = await signedInReader(harness, email);
+			const requestedAt = "2026-12-02T14:34:31.000Z";
+			await harness.auth.markExportFailed({ userId, requestedAt });
+
+			for (const location of ["/export", "/export?status=preparing", `/export?status=preparing&requestedAt=${encodeURIComponent(requestedAt)}`]) {
+				const failed = await agent.get(location);
+				const doc = new JSDOM(failed.text).window.document;
+				const alert = doc.querySelector('[data-test-alert="export-result"]');
+				assert(alert, "the export result must render");
+				expect(failed.status).toBe(200);
+				expect(alert.getAttribute("role")).toBe("alert");
+				expect(alert.textContent).toBe("Your last export failed. You can request a new one below.");
+				expect(doc.querySelector("[data-test-export-start]")?.textContent).toBe("Email me my data");
+			}
+
+			await harness.auth.markExportDelivered({ userId, email, requestedAt });
+			const delivered = await agent.get("/export?status=preparing").query({ requestedAt });
+			const alert = new JSDOM(delivered.text).window.document.querySelector('[data-test-alert="export-result"]');
+			assert(alert, "the export result must render");
+			expect(alert.getAttribute("role")).toBe("status");
+			expect(alert.textContent).toBe("Your export email was sent. Check your inbox for the download link.");
+		});
+
+		it("keeps a newer request preparing when an earlier request has a result", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const email = "export-newer@example.com";
+			const { agent, userId } = await signedInReader(harness, email);
+			await harness.auth.markExportFailed({ userId, requestedAt: "2026-12-01T14:30:00.000Z" });
+			await harness.auth.markExportDelivered({ userId, email, requestedAt: "2026-11-30T14:30:00.000Z" });
+
+			const newer = await agent.get("/export?status=preparing").query({ requestedAt: "2026-12-02T14:34:31.000Z" });
+			expect(new JSDOM(newer.text).window.document.querySelector("h1")?.textContent).toBe("Preparing your export");
+		});
 	});
 
 	describe("POST /export/start (unauthenticated)", () => {
@@ -142,11 +179,11 @@ describe("Export routes", () => {
 			const response = await agent.post("/export/start");
 
 			expect(response.status).toBe(303);
-			expect(response.headers.location).toBe("/export?status=preparing");
 			const user = await harness.auth.findUserByEmail("test@example.com");
 			assert(user, "the logged-in user must exist");
 			expect(published).toEqual([{ userId: user.userId, requestedAt: expect.any(String) }]);
 			expect(Number.isFinite(new Date(published[0].requestedAt).getTime())).toBe(true);
+			expect(response.headers.location).toBe(`/export?status=preparing&requestedAt=${encodeURIComponent(published[0].requestedAt)}`);
 		});
 
 		it("lets a metered account request 3 exports a day and answers the 4th with the limit page", async () => {
@@ -157,11 +194,8 @@ describe("Export routes", () => {
 
 			const responses = await startExports(agent, 4);
 
-			expect(responses.slice(0, 3).map((r) => [r.status, r.headers.location])).toEqual([
-				[303, "/export?status=preparing"],
-				[303, "/export?status=preparing"],
-				[303, "/export?status=preparing"],
-			]);
+			const preparing = "/export?status=preparing&requestedAt=2026-11-13T21%3A30%3A00.000Z";
+			expect(responses.slice(0, 3).map((r) => [r.status, r.headers.location])).toEqual([[303, preparing], [303, preparing], [303, preparing]]);
 			const refused = responses[3];
 			expect(refused.status).toBe(429);
 			expect(refused.headers["retry-after"]).toBe("9000");

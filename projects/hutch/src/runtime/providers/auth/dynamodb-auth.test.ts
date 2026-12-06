@@ -251,6 +251,7 @@ describe("initDynamoDbAuth", () => {
 					userId: "abc123",
 					deletedAt: "2026-08-31T00:00:00.000Z",
 					exportDeliveredRequestedAt: "2026-08-30T00:00:00.000Z",
+					exportFailedRequestedAt: "2026-08-31T00:00:00.000Z",
 				},
 			});
 
@@ -260,6 +261,7 @@ describe("initDynamoDbAuth", () => {
 				email: "user@example.com",
 				deletedAt: "2026-08-31T00:00:00.000Z",
 				exportDeliveredRequestedAt: "2026-08-30T00:00:00.000Z",
+				exportFailedRequestedAt: "2026-08-31T00:00:00.000Z",
 			});
 			const get = commands.find((c) => c.name === "GetCommand");
 			expect(get?.input).toMatchObject({
@@ -351,6 +353,29 @@ describe("initDynamoDbAuth", () => {
 					requestedAt: "2026-08-31T00:00:00.000Z",
 				}),
 			).rejects.toThrow("throttled");
+		});
+	});
+
+	describe("markExportFailed", () => {
+		it("fences an older failure against the account and both export markers", async () => {
+			const { client, commands } = createQueryFakeClient({ row: { email: "user@example.com", userId: "abc123" } });
+			const requestedAt = "2026-08-31T00:00:00.000Z";
+			await initAuth(client).markExportFailed({ userId: USER, requestedAt });
+			const update = commands.find((command) => command.name === "UpdateCommand");
+			expect(update?.input).toMatchObject({
+				Key: { email: "user@example.com" },
+				UpdateExpression: "SET exportFailedRequestedAt = :requestedAt",
+				ExpressionAttributeValues: { ":requestedAt": requestedAt, ":userId": USER },
+			});
+			expect(update?.input.ConditionExpression).toContain("userId = :userId AND attribute_not_exists(deletedAt)");
+			expect(update?.input.ConditionExpression).toContain("exportFailedRequestedAt < :requestedAt");
+			expect(update?.input.ConditionExpression).toContain("exportDeliveredRequestedAt < :requestedAt");
+		});
+
+		it("only queries for the user when the account has gone", async () => {
+			const { client, commands } = createQueryFakeClient({});
+			await initAuth(client).markExportFailed({ userId: USER, requestedAt: "2026-08-31T00:00:00.000Z" });
+			expect(commands.map((command) => command.name)).toEqual(["QueryCommand"]);
 		});
 	});
 

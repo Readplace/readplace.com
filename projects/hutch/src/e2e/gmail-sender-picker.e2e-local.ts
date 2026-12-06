@@ -215,6 +215,12 @@ test.describe("Gmail sender picker", () => {
 			await expect(page.locator(CUSTOM_READLIST_OPTION)).toBeFocused();
 			await expect(page.locator('[data-test-gmail-readlist-option="default"]')).toBeDisabled();
 			await page.keyboard.press("Space");
+			await expect(page.locator(CUSTOM_READLIST_OPTION)).toBeChecked();
+			await expect(page.locator(READLIST_PICKER)).toHaveJSProperty("open", true);
+			await expect(save).toBeDisabled();
+			await page.getByRole("button", { name: "Confirm readlists" }).press("Enter");
+			await expect(page.locator(READLIST_PICKER)).toHaveJSProperty("open", false);
+			await expect(page.locator(OPEN_DIALOG)).toBeVisible();
 			await expect(page.locator("#gmail-readlist-choice")).toHaveText("All, Tech");
 			await expect(page.locator("[data-gmail-notification-highlight]")).toHaveCount(0);
 			await expect(save).toBeEnabled();
@@ -223,6 +229,42 @@ test.describe("Gmail sender picker", () => {
 			await expect(mappingRow(page, TLDR)).toBeVisible();
 		});
 	}
+
+	test("applies several readlist changes together when editing a sender", async ({ page }, testInfo) => {
+		await openGmail(page, `edit-readlists-${testInfo.workerIndex}-${Date.now()}`, {
+			closed: true,
+			readlists: ["Tech", "Science", "News"],
+			mappings: [{ destination: "readlist", email: TLDR, readlist: "Tech" }],
+		});
+		const edit = mappingRow(page, TLDR).locator('[data-test-gmail-mapping-action="edit"]');
+		await edit.click();
+		await expect(page.locator(OPEN_DIALOG)).toBeVisible();
+		await openReadlistPicker(page);
+		const picker = page.locator(READLIST_PICKER);
+		const all = picker.getByRole("checkbox", { name: /^All\b/ });
+		const tech = picker.getByRole("checkbox", { name: "Tech" });
+		await expect(all).toBeChecked();
+		await expect(all).toBeDisabled();
+		await expect(tech).toBeChecked();
+		for (const name of ["News", "Science", "Tech"]) {
+			const option = picker.getByRole("checkbox", { name });
+			await option.click();
+			await expect(option).toBeChecked({ checked: name !== "Tech" });
+			await expect(picker).toHaveJSProperty("open", true);
+		}
+		await picker.getByRole("button", { name: "Apply readlists" }).click();
+		await expect(picker).toHaveJSProperty("open", false);
+		await expect(page.locator(OPEN_DIALOG)).toBeVisible();
+		await expect(page.locator("#gmail-readlist-choice")).toHaveText(/^All, (?:News, Science|Science, News)$/);
+		await page.locator("[data-test-gmail-save]").click();
+		await expect(page.locator(DIALOG)).toHaveCount(0);
+		await edit.click();
+		await expect(page.locator("#gmail-readlist-choice")).toHaveText(/^All, (?:News, Science|Science, News)$/);
+		await openReadlistPicker(page);
+		await expect(tech).not.toBeChecked();
+		await expect(picker.getByRole("checkbox", { name: "News" })).toBeChecked();
+		await expect(picker.getByRole("checkbox", { name: "Science" })).toBeChecked();
+	});
 
 	test("maps a searched sender, moves a legacy inbox mapping to All, then removes every mapping", async ({
 		page,
@@ -249,6 +291,7 @@ test.describe("Gmail sender picker", () => {
 		await openReadlistPicker(page);
 		await expect(page.locator("[data-test-gmail-readlist-option]")).toHaveCount(2);
 		await page.locator(CUSTOM_READLIST_OPTION).click();
+		await page.getByRole("button", { name: "Apply readlists" }).click();
 		await saveMapping(page, KALE);
 		const kale = mappingRow(page, KALE).locator("[data-test-gmail-mapping-destination]");
 		await expect(kale).toHaveAttribute("data-destination-kind", "readlist");
@@ -259,6 +302,7 @@ test.describe("Gmail sender picker", () => {
 		await expect(page.locator(READLIST_PICKER)).toHaveJSProperty("open", false);
 		await openReadlistPicker(page);
 		await page.locator(CUSTOM_READLIST_OPTION).uncheck();
+		await page.getByRole("button", { name: "Apply readlists" }).click();
 		await expect(page.locator("#gmail-readlist-choice")).toHaveText("All");
 		await page.locator("[data-test-gmail-save]").click();
 		await expect(page.locator('[data-test-alert="sender_remapped"]')).toBeVisible();
@@ -439,6 +483,7 @@ test.describe("Gmail sender picker", () => {
 		const shelfName = await shelf.locator("..").locator("span").first().textContent();
 		assert.ok(shelfName, "a readlist option must name its readlist");
 		await shelf.click();
+		await page.getByRole("button", { name: "Apply readlists" }).click();
 		await saveMapping(page, KALE);
 		await expect(mappingRow(page, KALE).locator("[data-test-gmail-mapping-destination]")).toContainText(shelfName);
 	});
@@ -479,6 +524,7 @@ test.describe("Gmail sender picker", () => {
 			await pickSender(page, { email: other, search: "news@letters" });
 			await openReadlistPicker(page);
 			await page.locator(CUSTOM_READLIST_OPTION).check();
+			await page.getByRole("button", { name: "Apply readlists" }).click();
 			await expect(page.locator("#gmail-readlist-choice")).toHaveText("All, Tech");
 			await page.locator('input[type="checkbox"][name="import"]').check();
 
@@ -852,6 +898,7 @@ test.describe("Gmail newsletters popup", () => {
 			await route.continue();
 		});
 		await page.locator(CUSTOM_READLIST_OPTION).check();
+		await page.getByRole("button", { name: "Apply readlists" }).click();
 		await intercepted;
 		await page.mouse.click(20, 450);
 		await expect(page.locator(OPEN_DIALOG)).toBeVisible();

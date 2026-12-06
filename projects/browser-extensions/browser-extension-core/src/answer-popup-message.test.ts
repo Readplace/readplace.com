@@ -24,6 +24,7 @@ const savedReply: GuardedResult<SaveUrlResult> = {
 			needsBrowserCapture: false,
 		},
 		messages: [],
+		pickGesture: "gesture-from-link-save",
 	},
 };
 
@@ -119,7 +120,7 @@ describe("initAnswerPopupMessage", () => {
 
 			assert.deepStrictEqual(reply, savedReply);
 			assert.deepStrictEqual(popup.saves, [target]);
-			assert.deepStrictEqual(popup.enqueues, [target]);
+			assert.deepStrictEqual(popup.enqueues, [{ ...target, pickGesture: "gesture-from-link-save" }]);
 			assert.equal(popup.kept.length, 2);
 			assert.equal(popup.kept[0], answered);
 			assert.equal(popup.kept[1], upload.promise);

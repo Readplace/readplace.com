@@ -257,6 +257,7 @@ export function initSubmitLinkCommandHandler(deps: {
 					provenance,
 					saveTrigger: detail.saveTrigger,
 					personalPickAt: detail.personalPickAt,
+					personalPickGesture: detail.personalPickGesture,
 					bulkSave: detail.bulkSave,
 					saveAttemptId,
 				});
