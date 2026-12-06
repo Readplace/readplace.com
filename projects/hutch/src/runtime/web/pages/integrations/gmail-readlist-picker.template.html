@@ -1,6 +1,6 @@
 <span class="form-field__label gmail__add-label" id="gmail-readlist-label" data-test-gmail-readlist-label>Readlists</span>
               <details class="gmail__picker gmail__readlist-picker" data-gmail-picker data-test-gmail-readlist-picker{{#if open}} open{{/if}}>
-                <summary class="gmail__picker-trigger" aria-labelledby="gmail-readlist-label gmail-readlist-choice" data-gmail-picker-trigger>
+                <summary class="gmail__picker-trigger" aria-labelledby="gmail-readlist-label gmail-readlist-choice"{{#if showSmartMatchingHint}} aria-describedby="gmail-smart-matching-hint"{{/if}} data-gmail-picker-trigger>
                   <span id="gmail-readlist-choice">{{choiceLabel}}</span>{{icon "chevron-down"}}
                 </summary>
                 <ul class="gmail__picker-menu gmail__options" data-readlist-filter-scope>
@@ -30,3 +30,6 @@
                   </li>
                 </ul>
               </details>
+              {{#if showSmartMatchingHint}}
+              <p id="gmail-smart-matching-hint" class="gmail__step-copy gmail__readlist-hint">{{t "gmailReadlistPicker.smartMatchingHint"}}</p>
+              {{/if}}

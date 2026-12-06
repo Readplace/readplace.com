@@ -1661,6 +1661,49 @@ describe("Save a newsletter to a readlist", () => {
 		]);
 	});
 
+	it("describes automatic matching without adding the Smart Readlist to the saved mapping", async () => {
+		const { agent, articleStore, createReadlist, gmail, mapSender, userId } = await connectedAgent();
+		const allAddress = await mapSender(TLDR, DEFAULT_READLIST_SLUG);
+		const editUrl = `${GMAIL}?sender=${encodeURIComponent(TLDR)}&edit=1`;
+		await createReadlist({ slug: TECH, label: "Tech" });
+		const regular = load((await agent.get(editUrl).expect(200)).text);
+		expect(regular.querySelector("#gmail-smart-matching-hint")).toBeNull();
+		expect(regular.querySelector("[data-test-gmail-readlist-picker] summary")?.hasAttribute("aria-describedby")).toBe(false);
+
+		await articleStore.setSmartReadlistRule({ userId, slug: TECH, purpose: "Articles about software.", effectiveAt: new Date(AT) });
+		const addUrl = `${GMAIL}?sender=${encodeURIComponent(MORNING)}&add=1`;
+		for (const url of [addUrl, editUrl]) {
+			for (const delivery of ["links", "issue", "both"]) {
+				const doc = load((await agent.get(`${url}&delivery=${delivery}`).expect(200)).text);
+				const picker = doc.querySelector("[data-test-gmail-readlist-picker]");
+				assert(picker);
+				expect(doc.querySelector<HTMLInputElement>('input[name="delivery"]:checked')?.value).toBe(delivery);
+				expect(picker.hasAttribute("open")).toBe(false);
+				const hint = picker.nextElementSibling;
+				expect(hint?.id).toBe("gmail-smart-matching-hint");
+				expect(hint?.textContent).toBe("Each Smart Readlist automatically adds linked articles that match its preferences, even if you leave it unchecked here.");
+				expect(picker.querySelector("summary")?.getAttribute("aria-describedby")).toBe(hint?.id);
+				expect(hint?.nextElementSibling?.hasAttribute("data-test-gmail-delivery")).toBe(true);
+			}
+		}
+
+		const { window } = new JSDOM((await agent.get(editUrl).expect(200)).text);
+		const form = window.document.querySelector<HTMLFormElement>("#gmail-readlist-selection");
+		const save = window.document.querySelector<HTMLButtonElement>("#gmail-save");
+		assert(form && save);
+		expect(form.querySelector<HTMLInputElement>("#gmail-readlist-tech")?.checked).toBe(false);
+		const fields = new window.FormData(form);
+		expect(fields.getAll("readlist")).toEqual([DEFAULT_READLIST_SLUG]);
+		const action = save.getAttribute("formaction");
+		assert(action);
+		const body = new URLSearchParams();
+		fields.forEach((value, name) => { body.append(name, String(value)); });
+		const saved = await agent.post(action).type("form").send(body.toString()).expect(303);
+		expect(locationParams(saved.headers.location).notice).toBe("sender_remapped");
+		const mapping = await gmail.bundle.gmailMappingStore.findMapping({ userId, accountEmail: EMAIL, senderEmail: TLDR });
+		expect(mapping?.mappedAddresses).toEqual([allAddress]);
+	});
+
 	it("treats choosing a readlist for a legacy newsletter as an edit, without the import option", async () => {
 		const { agent, gmail, userId } = await connectedAgent({ discovered: false, scope: READONLY_SCOPES });
 		await gmail.bundle.gmailMappingStore.addSenderToFilter({ userId, accountEmail: EMAIL, senderEmail: TLDR });

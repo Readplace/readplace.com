@@ -88,6 +88,20 @@ describe("GMail Newsletters forwarding confirmation step", () => {
 });
 
 describe("GMail Newsletters discovery fragments", () => {
+	it.each([
+		{ paidFeaturesLocked: false, descriptionId: "gmail-smart-matching-hint" },
+		{ paidFeaturesLocked: true, descriptionId: null },
+	])("renders the picker update with description $descriptionId", ({ paidFeaturesLocked, descriptionId }) => {
+		const vm = toGmailPageViewModel(input({
+			paidFeaturesLocked,
+			readlists: [DEFAULT_READLIST, { slug: ReadlistSlugSchema.parse("tech"), label: "Tech", smart: true }],
+			state: { add: "1" },
+		}));
+		const fragment = fragmentDocument(renderGmailSenderResults(vm, { outOfBandState: true }));
+		assert.equal(fragment.querySelector("#gmail-smart-matching-hint")?.id ?? null, descriptionId);
+		assert.equal(fragment.querySelector("[data-test-gmail-readlist-picker] summary")?.getAttribute("aria-describedby"), descriptionId);
+	});
+
 	it("keeps one page button and sends a matching out-of-band replacement ahead of the status", () => {
 		const vm = toGmailPageViewModel(input({ discoveryStarted: true, discovery: { state: "running", mode: "full", checkedMessageCount: 200 }, state: { add: "1" } }));
 		const page = parseHTML(GmailPage(vm).content.html).document;
