@@ -31,6 +31,7 @@ import { parsePlainTextFromBuffer } from "./parse-plain-text";
 import { MAX_PDF_BYTES } from "./pdf-page-limits";
 import { isProxyWorthyResponse } from "./proxied-ladder-fallback";
 import { readBodyWithCap } from "./read-capped-body";
+import { type BodyTransfer, describeTransfer, startBodyTransfer, transferSummary } from "./transfer-progress";
 import { resolveDocumentUrl } from "./resolve-document-url";
 import type { ChargeOcrPages, ExtractPdf, ParsedPdfScope } from "./pdf-extract.types";
 import { matchingSiteRuleUrl, type SiteCrawlOutcome, type SiteRules } from "@packages/site-rules";
@@ -228,8 +229,9 @@ function initConditionalGet(deps: {
 	logInfo: (message: string) => void;
 	logWarn: (message: string) => void;
 	fetchTimeouts: FetchTimeouts;
+	now: () => number;
 }): (params: ConditionalGetParams) => Promise<FetchOutcome | ScriptRedirect> {
-	const { crawlFetch, logError, logInfo, logWarn, fetchTimeouts, rejectDocumentLandingPage } = deps;
+	const { crawlFetch, logError, logInfo, logWarn, fetchTimeouts, rejectDocumentLandingPage, now } = deps;
 	const logFetchFailure = initLogFetchFailure({ logError, logInfo });
 	return async (params) => {
 		/* One AbortController spans both phases because undici ties the request
@@ -240,6 +242,7 @@ function initConditionalGet(deps: {
 		const controller = new AbortController();
 		let lastRedirectHop: string | undefined;
 		let budgetTimer: ReturnType<typeof setTimeout> | undefined;
+		let bodyTransfer: BodyTransfer | undefined;
 		try {
 			const headers: Record<string, string> = {};
 			if (params.etag) headers["if-none-match"] = params.etag;
@@ -298,7 +301,11 @@ function initConditionalGet(deps: {
 			budgetTimer = setTimeout(() => {
 				controller.abort(deadlineReason(`body not fully read within ${fetchTimeouts.bodyMs}ms`));
 			}, fetchTimeouts.bodyMs);
-			const buffer = await readBodyWithCap(response, MAX_PDF_BYTES.bytes);
+			const transfer = startBodyTransfer({ response, now });
+			bodyTransfer = transfer;
+			const buffer = await readBodyWithCap(response, MAX_PDF_BYTES.bytes, (bytesReceived) => {
+				transfer.bytesReceived = bytesReceived;
+			});
 			await rejectDocumentLandingPage(params.url, response, buffer);
 			/* c8 ignore next -- V8 async continuation phantom on the await above, see bcoe/c8#319 */
 			clearTimeout(budgetTimer);
@@ -315,21 +322,22 @@ function initConditionalGet(deps: {
 				failureUrl = mismatch.requestedUrl;
 			}
 			const suffix = redirectSuffix({ requestedUrl: params.url, responseUrl: lastRedirectHop });
-			const description = mismatch === undefined ? "Network error" : "Document response mismatch";
-			const message = `[CrawlArticle] ${description} for ${params.url}${suffix}`;
+			const transfer = mismatch === undefined ? describeTransfer({ body: bodyTransfer, now }) : undefined;
+			const description = transfer === undefined ? "Document response mismatch" : "Network error";
+			const message = `[CrawlArticle] ${description} for ${params.url}${suffix}${transfer === undefined ? "" : transferSummary(transfer)}`;
 			const streamReset = http2StreamResetOf(error);
-			const diagnostic = mismatch === undefined ? originTransportDiagnostic(error) : undefined;
+			const diagnostic = transfer === undefined ? undefined : originTransportDiagnostic(error);
 			if (streamReset) {
-				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, reason: "http2-stream-reset", legs: streamReset.legs }));
+				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, reason: "http2-stream-reset", legs: streamReset.legs, ...transfer }));
 			} else if (diagnostic) {
-				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, ...diagnostic }));
+				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, ...diagnostic, ...transfer }));
 			} else {
 				logError(message, error instanceof Error ? error : undefined);
 			}
 			return {
 				status: "failed",
 				finalUrl: failureUrl,
-				failure: classifyFetchError(error),
+				failure: { ...classifyFetchError(error), phase: transfer?.phase },
 				cause: error,
 				decision: decideFetchFailure({ error, parentSignal: controller.signal }),
 			};
@@ -506,11 +514,12 @@ export function initCrawlArticle(deps: {
 	 * budget seats the proxied second pass; tests inject millisecond-scale
 	 * budgets so the timer-abort paths run for real. */
 	fetchTimeouts?: FetchTimeouts;
+	now: () => number;
 }): CrawlArticle {
-	const { crawlFetch, siteRules, extractPdf, logError, logInfo, logWarn, logThumbnailNotDelivered, rejectDocumentLandingPage } = deps;
+	const { crawlFetch, siteRules, extractPdf, logError, logInfo, logWarn, logThumbnailNotDelivered, rejectDocumentLandingPage, now } = deps;
 	const fetchTimeouts = deps.fetchTimeouts ?? DEFAULT_FETCH_TIMEOUTS;
 	const conditionalGet = withRedirectStubHop({
-		conditionalGet: initConditionalGet({ crawlFetch, logError, logInfo, logWarn, fetchTimeouts, rejectDocumentLandingPage }),
+		conditionalGet: initConditionalGet({ crawlFetch, logError, logInfo, logWarn, fetchTimeouts, rejectDocumentLandingPage, now }),
 		logInfo,
 	});
 	const crawlBySiteRule = async (url: string): Promise<SiteRuleCrawl> => {
@@ -544,13 +553,7 @@ export function initCrawlArticle(deps: {
 	return async (params) => {
 		let currentUrl = params.url;
 		let redirectingSite: { site: SiteRules; url: string } | undefined;
-		for (let siteRedirects = 0; ; siteRedirects++) {
-			if (siteRedirects > MAX_SITE_RULE_REDIRECTS) {
-				logError(
-					`[CrawlArticle] Too many site-rule redirects (>${MAX_SITE_RULE_REDIRECTS}) for ${params.url}`,
-				);
-				return { status: "failed", decision: undefined };
-			}
+		for (let siteRedirects = 0; siteRedirects <= MAX_SITE_RULE_REDIRECTS; siteRedirects++) {
 			if (!URL.canParse(currentUrl)) {
 				logError(`[CrawlArticle] Invalid URL ${currentUrl}`);
 				return { status: "failed", decision: undefined };
@@ -581,6 +584,8 @@ export function initCrawlArticle(deps: {
 			}
 			return parseFetched({ params, currentUrl, fetched });
 		}
+		logError(`[CrawlArticle] Too many site-rule redirects (>${MAX_SITE_RULE_REDIRECTS}) for ${params.url}`);
+		return { status: "failed", decision: undefined };
 	};
 	async function parseFetched(input: {
 		params: Parameters<CrawlArticle>[0];

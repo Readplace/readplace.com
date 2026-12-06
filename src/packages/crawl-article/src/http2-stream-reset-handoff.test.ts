@@ -60,6 +60,7 @@ describe("the crawl's log line for curl exit 92", () => {
 	function crawlWith(primary: typeof fetch) {
 		const lines: Array<{ level: string; message: string }> = [];
 		const crawlArticle = initCrawlArticle({
+			now: () => 0,
 			rejectDocumentLandingPage,
 			crawlFetch: initCrawlFetch({
 				fetch: primary,

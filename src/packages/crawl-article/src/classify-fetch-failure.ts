@@ -1,9 +1,10 @@
 import { TERMINAL_NETWORK_CODES } from "./transport-ladder";
 import { TransportLadderFailure } from "./transport-ladder-failure";
+import type { TransferPhase } from "./transfer-progress";
 
 export type FetchFailureClassification =
-	| { kind: "origin-unreachable"; httpStatus?: number; code?: string }
-	| { kind: "fetch-failed"; httpStatus?: number };
+	| { kind: "origin-unreachable"; httpStatus?: number; code?: string; phase?: TransferPhase }
+	| { kind: "fetch-failed"; httpStatus?: number; phase?: TransferPhase };
 
 const ORIGIN_UNREACHABLE_STATUSES = new Set([503, 522, 530]);
 

@@ -411,7 +411,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 	const { siteRules } = initArticleSiteRules({ logInfo: logger.info, crawlFetch, logError });
 	const logThumbnailNotDelivered = Logger.fromJSON<ThumbnailNotDeliveredEvent>().warn;
 	const crawlArticle = initFetchPinnedCrawl({
-		crawlArticle: initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, extractPdf, logWarn: logger.warn, logError, logInfo, logThumbnailNotDelivered }),
+		crawlArticle: initCrawlArticle({ now: Date.now, rejectDocumentLandingPage, crawlFetch, siteRules, extractPdf, logWarn: logger.warn, logError, logInfo, logThumbnailNotDelivered }),
 		findAdoptedFetchUrl: articleStore.findAdoptedFetchUrl,
 	});
 	const extractLinksFromPageUrl = initExtractLinksFromPageUrl({ crawlFetch, validateUrl: validateSaveableUrl });

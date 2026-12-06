@@ -425,6 +425,7 @@ describe("initSaveLinkWork", () => {
 			throw new Error("a block page must not reach finalize");
 		};
 		const crawlArticle = initCrawlArticle({
+			now: Date.now,
 			rejectDocumentLandingPage,
 			crawlFetch: async () => new Response("<html><body>Access denied</body></html>", { status: 403, headers: { "content-type": "text/html" } }),
 			siteRules: [],
@@ -786,6 +787,7 @@ describe("initSaveLinkWork — the page the free crawl reached", () => {
 
 	function realCrawl(crawlFetch: (url: string) => Promise<Response>, finalizeArticle: FinalizeArticle): CrawlAndFinalizeArticle {
 		const crawlArticle = initCrawlArticle({
+			now: Date.now,
 			rejectDocumentLandingPage,
 			crawlFetch: async (url) => crawlFetch(url),
 			siteRules: [],

@@ -69,7 +69,7 @@ if (getEnv("AWS_LAMBDA_FUNCTION_NAME")) {
 }
 const { siteRules } = initArticleSiteRules({ logInfo: logger.info, crawlFetch, logError });
 const logThumbnailNotDelivered = Logger.fromJSON<ThumbnailNotDeliveredEvent>().warn;
-const crawlArticle = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, logWarn: logger.warn, logError, logInfo, logThumbnailNotDelivered });
+const crawlArticle = initCrawlArticle({ now: Date.now, rejectDocumentLandingPage, crawlFetch, siteRules, logWarn: logger.warn, logError, logInfo, logThumbnailNotDelivered });
 const { parseHtml } = initReadabilityParser({
 	logWarn: logger.warn,
 	siteRules,

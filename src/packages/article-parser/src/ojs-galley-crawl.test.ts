@@ -36,6 +36,7 @@ it.each([
 	};
 	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	const crawl = initCrawlArticle({
+		now: Date.now,
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,
@@ -59,6 +60,7 @@ it("defers the OJS PDF galley to the comprehensive crawl", async () => {
 	};
 	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	const crawl = initCrawlArticle({
+		now: Date.now,
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,

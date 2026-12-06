@@ -50,7 +50,7 @@ function setup(target: string) {
 		return new Response(ARTICLE, { headers: { "content-type": "text/html" } });
 	};
 	const crawlFetch = initCrawlFetch({ fetch: fetchOrigin, personas: [{ name: "synthetic", headers: { ...DEFAULT_CRAWL_HEADERS } }], isBlocked: () => false, logInfo: () => {}, egress: { kind: "direct" }, fetchCurl: async () => { throw new Error("unexpected curl fallback"); }, fetchH2: async () => { throw new Error("unexpected h2 fallback"); } });
-	const cheap = initCrawlArticle({ crawlFetch, rejectDocumentLandingPage, siteRules: [], logInfo: () => {}, logWarn: () => {}, logError: () => {}, logThumbnailNotDelivered: () => {} });
+	const cheap = initCrawlArticle({ now: Date.now, crawlFetch, rejectDocumentLandingPage, siteRules: [], logInfo: () => {}, logWarn: () => {}, logError: () => {}, logThumbnailNotDelivered: () => {} });
 	const { parseHtml } = initReadabilityParser({ logWarn: jest.fn(), coverageRules: { inspect: () => [] }, siteRules: [], readabilityAdditions, logError: () => {} });
 	const finalizeArticle = initFinalizeArticle({ parseHtml, downloadMedia: async () => [], processContent: async ({ html }) => html, fetchThumbnailImage: async ({ candidates }) => ({ image: undefined, fetched: candidates, provenUnusable: [] }), putImageObject: async () => {}, imagesCdnBaseUrl: "https://images.example.test" });
 	const prepareArticleIdentity = initPrepareArticleIdentity({ findIdentityRow: async () => ({ kind: "article", originalUrl: pinned ?? SOURCE }), resolveWrapperTarget: async () => undefined, repairWrapperIdentity: async () => false });

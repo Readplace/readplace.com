@@ -121,6 +121,7 @@ function pipeline(options: {
 		transitions.push({ transition, input: params.input });
 	};
 	const crawlArticle = initCrawlArticle({
+		now: () => 0,
 		rejectDocumentLandingPage,
 		crawlFetch: initCrawlFetch({
 			...streamResetFetches({ captureHtml: options.captureHtml, primaryError: options.primaryError }),

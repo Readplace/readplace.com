@@ -10,7 +10,7 @@ function crawlWith(responses: Record<string, () => Response>) {
 		return response;
 	};
 	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
-	const crawl = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, logWarn: () => {}, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
+	const crawl = initCrawlArticle({ now: Date.now, rejectDocumentLandingPage, crawlFetch, siteRules, logWarn: () => {}, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
 	return { crawl, requested };
 }
 

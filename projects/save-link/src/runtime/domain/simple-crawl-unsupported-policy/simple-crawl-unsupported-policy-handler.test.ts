@@ -353,7 +353,7 @@ describe("GitHub PDF viewer simple-to-comprehensive routing", () => {
 			return response;
 		};
 		const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
-		const shared = { logWarn: () => {}, rejectDocumentLandingPage, crawlFetch, siteRules, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} };
+		const shared = { now: Date.now, logWarn: () => {}, rejectDocumentLandingPage, crawlFetch, siteRules, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} };
 		const simple = initCrawlArticle(shared);
 		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "fetched", title: "Research handbook", html }));
 		const comprehensive = initCrawlArticle({ ...shared, extractPdf });
@@ -400,7 +400,7 @@ describe("OJS galley viewer simple-to-comprehensive routing", () => {
 			return response;
 		};
 		const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
-		const shared = { logWarn: () => {}, rejectDocumentLandingPage, crawlFetch, siteRules, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} };
+		const shared = { now: Date.now, logWarn: () => {}, rejectDocumentLandingPage, crawlFetch, siteRules, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} };
 		const simple = initCrawlArticle(shared);
 		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "fetched", title: "A sample study", html }));
 		const comprehensive = initCrawlArticle({ ...shared, extractPdf });
@@ -446,7 +446,7 @@ describe("MercadoLibre investor file viewer simple-to-comprehensive routing", ()
 			return response;
 		};
 		const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
-		const shared = { logWarn: () => {}, rejectDocumentLandingPage, crawlFetch, siteRules, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} };
+		const shared = { now: Date.now, logWarn: () => {}, rejectDocumentLandingPage, crawlFetch, siteRules, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} };
 		const simple = initCrawlArticle(shared);
 		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "fetched", title: "Annual report", html }));
 		const comprehensive = initCrawlArticle({ ...shared, extractPdf });
@@ -487,7 +487,7 @@ describe("Claude artifact simple crawl routing", () => {
 			return new Response(frame, { status: 200, headers: { "content-type": "text/html" } });
 		};
 		const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
-		const simple = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, logWarn: () => {}, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
+		const simple = initCrawlArticle({ now: Date.now, rejectDocumentLandingPage, crawlFetch, siteRules, logWarn: () => {}, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} });
 		const result = await simple({ chargeOcrPages: undefined, url });
 		assert(result.status === "fetched");
 		expect(result.html).toBe(frame);
@@ -512,7 +512,7 @@ describe("Gallup document simple-to-comprehensive routing", () => {
 			return response;
 		};
 		const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
-		const shared = { logWarn: () => {}, rejectDocumentLandingPage, crawlFetch, siteRules, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} };
+		const shared = { now: Date.now, logWarn: () => {}, rejectDocumentLandingPage, crawlFetch, siteRules, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} };
 		const simple = initCrawlArticle(shared);
 		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "fetched", title: "Sample research report", html }));
 		const comprehensive = initCrawlArticle({ ...shared, extractPdf });

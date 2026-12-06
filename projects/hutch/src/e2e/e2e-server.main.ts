@@ -157,7 +157,7 @@ const extractPdf: ExtractPdf = async () => ({
 })
 const { siteRules } = initArticleSiteRules({ logInfo: logger.info, crawlFetch, logError })
 const logThumbnailNotDelivered = Logger.fromJSON<ThumbnailNotDeliveredEvent>().warn
-const crawlWithoutSaver = initCrawlArticle({ rejectDocumentLandingPage, crawlFetch, siteRules, extractPdf, logWarn: logger.warn, logError, logInfo, logThumbnailNotDelivered })
+const crawlWithoutSaver = initCrawlArticle({ now: Date.now, rejectDocumentLandingPage, crawlFetch, siteRules, extractPdf, logWarn: logger.warn, logError, logInfo, logThumbnailNotDelivered })
 const chargeSaverOcrPages: ChargeOcrPages = async () => ({ allowed: true })
 const crawlArticle: CrawlArticle = (params) => crawlWithoutSaver({ ...params, chargeOcrPages: chargeSaverOcrPages })
 const { parseHtml } = initReadabilityParser({
