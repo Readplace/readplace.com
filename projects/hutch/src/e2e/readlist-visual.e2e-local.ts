@@ -82,6 +82,7 @@ const READLIST_CREATE_ERROR = "[data-test-readlist-create-error]";
 const READLIST_CREATE_NAME = `${READLIST_CREATE_POPOVER} input[name="label"]`;
 const READLIST_CREATE_SMART_TOGGLE = `${READLIST_CREATE_POPOVER} [data-test-field="smart"]`;
 const READLIST_CREATE_SMART_OPTION = `${READLIST_CREATE_POPOVER} label:has([data-test-field="smart"])`;
+const READLIST_CREATE_SMART_HELP = `${READLIST_CREATE_POPOVER} .readlist-create__smart-help`;
 const READLIST_CREATE_PURPOSE = `${READLIST_CREATE_POPOVER} [data-test-field="smart-purpose"]`;
 const READLIST_CREATE_PURPOSE_LABEL = `${READLIST_CREATE_POPOVER} label[for="readlist-create-purpose"]`;
 const ADD_LINK = '[data-test-action="add-link"]';
@@ -611,11 +612,16 @@ async function createDialogGeometry(page: Page): Promise<void> {
 async function smartPurposeUnderItsLabel(page: Page): Promise<void> {
 	const name = await measuredBox(page, READLIST_CREATE_NAME);
 	const option = await measuredBox(page, READLIST_CREATE_SMART_OPTION);
+	const help = await measuredBox(page, READLIST_CREATE_SMART_HELP);
 	const label = await measuredBox(page, READLIST_CREATE_PURPOSE_LABEL);
 	const purpose = await measuredBox(page, READLIST_CREATE_PURPOSE);
 	assert.ok(
-		near({ actual: label.y, expected: option.y + option.height + 16 }),
-		`Purpose must start 16px below the checkbox row, measured ${label.y - option.y - option.height}px`,
+		near({ actual: help.y, expected: option.y + option.height + 4 }),
+		"the helper must sit directly below the checkbox row",
+	);
+	assert.ok(
+		near({ actual: label.y, expected: help.y + help.height + 16 }),
+		"Purpose must start 16px below the helper",
 	);
 	assert.ok(
 		near({ actual: purpose.y, expected: label.y + label.height + 8 }),
@@ -2273,21 +2279,34 @@ test.describe("Readlist create dialog", () => {
 		});
 	}
 
-	test("keeps the typed purpose when the smart option is turned off and on again", async ({ page }, testInfo) => {
+	test("describes the smart option in both states and keeps the typed purpose when toggled", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
 		const email = `readlist-create-dialog-smart-toggle-${testInfo.workerIndex}-${Date.now()}@example.com`;
 		await createVerifiedUser(page, email);
 		await loginAs(page, email);
 		await gotoReadlistQueue(page, "");
-		await createDialogSmartSettled(page);
-		const purpose = page
-			.locator(READLIST_CREATE_POPOVER)
-			.getByRole("textbox", { name: t("readlistSmart.create.purposeLabel"), exact: true });
+		await createDialogSettled(page);
+		const checkbox = page.locator(READLIST_CREATE_SMART_TOGGLE);
+		const description = "Readplace automatically adds new saves that match this readlist’s purpose.";
+		const help = page.locator(READLIST_CREATE_SMART_HELP);
+		const purpose = page.locator(READLIST_CREATE_PURPOSE);
 
-		await purpose.fill("Papers on distributed systems.");
-		await page.locator(READLIST_CREATE_SMART_TOGGLE).uncheck();
+		await expect(checkbox).toHaveAccessibleName("Make this a Smart Readlist");
+		await expect(checkbox).toHaveAccessibleDescription(description);
+		await expect(checkbox).not.toBeChecked();
+		await expect(help).toBeVisible();
+		await help.click();
+		await expect(checkbox).not.toBeChecked();
 		await expect(purpose).toBeHidden();
-		await page.locator(READLIST_CREATE_SMART_TOGGLE).check();
+
+		await checkbox.check();
+		await expect(checkbox).toHaveAccessibleDescription(description);
+		await expect(help).toBeVisible();
+		await purpose.fill("Papers on distributed systems.");
+		await checkbox.uncheck();
+		await expect(help).toBeVisible();
+		await expect(purpose).toBeHidden();
+		await checkbox.check();
 
 		await expect(purpose).toBeVisible();
 		await expect(purpose).toHaveValue("Papers on distributed systems.");
@@ -2393,23 +2412,25 @@ test.describe("Readlist dialogs on a phone", () => {
 		await captureCheckpoint(page, RENAME_DIALOG_PHONE);
 	});
 
-	test("stacks Create readlist above Cancel in the create dialog", async ({ page }, testInfo) => {
-		await page.emulateMedia({ colorScheme: "light" });
-		const email = `readlist-create-dialog-phone-${testInfo.workerIndex}-${Date.now()}@example.com`;
-		await createVerifiedUser(page, email);
-		await loginAs(page, email);
-		await gotoReadlistQueue(page, "");
-		await captureCheckpoint(page, CREATE_DIALOG_PHONE);
-	});
+	for (const theme of THEMES) {
+		test(`stacks Create readlist above Cancel in the create dialog (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			const email = `readlist-create-dialog-phone-${theme}-${testInfo.workerIndex}-${Date.now()}@example.com`;
+			await createVerifiedUser(page, email);
+			await loginAs(page, email);
+			await gotoReadlistQueue(page, "");
+			await captureCheckpoint(page, withTheme(CREATE_DIALOG_PHONE, theme));
+		});
 
-	test("reveals Purpose above a textarea as wide as the name input in the create dialog", async ({ page }, testInfo) => {
-		await page.emulateMedia({ colorScheme: "light" });
-		const email = `readlist-create-dialog-smart-phone-${testInfo.workerIndex}-${Date.now()}@example.com`;
-		await createVerifiedUser(page, email);
-		await loginAs(page, email);
-		await gotoReadlistQueue(page, "");
-		await captureCheckpoint(page, CREATE_DIALOG_SMART_PHONE);
-	});
+		test(`reveals Purpose above a textarea as wide as the name input in the create dialog (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			const email = `readlist-create-dialog-smart-phone-${theme}-${testInfo.workerIndex}-${Date.now()}@example.com`;
+			await createVerifiedUser(page, email);
+			await loginAs(page, email);
+			await gotoReadlistQueue(page, "");
+			await captureCheckpoint(page, withTheme(CREATE_DIALOG_SMART_PHONE, theme));
+		});
+	}
 
 	test("stacks Delete article above its quiet choice", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });

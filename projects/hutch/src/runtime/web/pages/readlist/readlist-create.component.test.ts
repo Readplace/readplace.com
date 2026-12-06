@@ -127,7 +127,11 @@ describe("renderReadlistCreate", () => {
 		const field = purpose.parentElement;
 		assert(field, "the purpose field must sit in its wrapper");
 		expect(field.classList.contains("form-field")).toBe(true);
-		expect(field.previousElementSibling?.querySelector('[data-test-field="smart"]')).not.toBeNull();
+		const helper = field.previousElementSibling;
+		assert(helper, "the smart option must describe what it does");
+		expect(helper.tagName).toBe("P");
+		const checkbox = helper.previousElementSibling?.querySelector('[data-test-field="smart"]');
+		expect(checkbox?.getAttribute("aria-describedby")).toBe(helper.id);
 	});
 
 	it("keeps the purpose the reader typed when the route re-renders a refused form", () => {

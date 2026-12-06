@@ -43,6 +43,12 @@
   gap: 8px;
 }
 
+.readlist-create__smart-help {
+  margin: 4px 0 0;
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+}
+
 .readlist-create__smart-purpose {
   display: none;
   margin-top: 16px;
