@@ -19,6 +19,8 @@ import {
 import { toEventInstant } from "@packages/domain/event-envelope";
 import { initFindReadlistRemoval, initRecordReadlistRemoval, readlistRemovedAtAttribute } from "./readlist-removal-marker";
 import { initFindSmartMatchRevisions, initRecordSmartMatchRevision } from "./smart-match-revision-marker";
+import { readlistRowWrite } from "./readlist-row-write";
+import { initCompleteSmartReadlistFiling, initFileSmartReadlistMatch } from "./smart-readlist-filing";
 import { EnclosureSchema, PRIVATE_ITEM_HOST } from "@packages/media-contracts";
 import { z } from "zod";
 import { VerificationFields, isUnverifiedWrapperContent } from "./verified-content";
@@ -67,6 +69,8 @@ import type {
 	DeleteArticle,
 	DeleteReadlistArticle,
 	FileIntoLiveReadlist,
+	FileSmartReadlistMatch,
+	CompleteSmartReadlistFiling,
 	FindReadlistFiling,
 	FindReadlistRemoval,
 	FindSmartMatchRevisions,
@@ -342,6 +346,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	fileSmartReadlistMatch: FileSmartReadlistMatch;
+	completeSmartReadlistFiling: CompleteSmartReadlistFiling;
 	markReadlistArticleViewed: MarkReadlistArticleViewed;
 	listUserSavesForUrl: ListUserSavesForUrl;
 	countSmartReadlistArticles: CountSmartReadlistArticles;
@@ -1426,42 +1432,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 		return { savedAt: new Date(row.savedAt), status: row.status, readAt: toOptionalDate(row.readAt) };
 	};
 
-	const readlistRowWrite = (params: Parameters<FileIntoLiveReadlist>[0]) => {
-		const attribution =
-			params.suggestionAttribution === undefined
-				? { set: "", values: {} }
-				: {
-					set: ", suggestionAttribution = if_not_exists(suggestionAttribution, :attribution)",
-					values: { ":attribution": params.suggestionAttribution },
-				};
-		const shared = { ":savedAt": params.savedAt.toISOString(), ":provenance": params.provenance, ...attribution.values };
-		if (params.landsAs.status === "read") {
-			return {
-				UpdateExpression: `SET savedAt = :savedAt, provenance = :provenance, #status = :read, readAt = :readAt${attribution.set}`,
-				ConditionExpression: "attribute_not_exists(savedAt)",
-				ExpressionAttributeValues: { ...shared, ":read": "read", ":readAt": params.landsAs.readAt.toISOString() },
-			};
-		}
-		return {
-			UpdateExpression: `SET savedAt = :savedAt, provenance = :provenance, #status = if_not_exists(#status, :unread)${attribution.set}`,
-			ConditionExpression: "attribute_not_exists(savedAt) OR savedAt < :savedAt",
-			ExpressionAttributeValues: { ...shared, ":unread": "unread" },
-		};
-	};
-
 	const isNeitherPassedNorConditionFailed = (code: string | undefined) =>
 		code !== "None" && code !== "ConditionalCheckFailed";
-
-	const definitionCondition = (smartRule: Parameters<FileIntoLiveReadlist>[0]["smartRule"]) => {
-		if (smartRule === undefined) {
-			return { ConditionExpression: "attribute_exists(#url)", ExpressionAttributeNames: { "#url": "url" } };
-		}
-		return {
-			ConditionExpression: "attribute_exists(#url) AND filingMode = :smart AND filingRuleRevision = :revision",
-			ExpressionAttributeNames: { "#url": "url" },
-			ExpressionAttributeValues: { ":smart": "smart", ":revision": smartRule.revision },
-		};
-	};
 
 	const fileIntoLiveReadlist: FileIntoLiveReadlist = async (params) => {
 		const { userId, readlist } = params;
@@ -1474,7 +1446,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 							ConditionCheck: {
 								TableName: userArticlesTableName,
 								Key: { userId, url: readlistDefinitionKey(readlist) },
-								...definitionCondition(params.smartRule),
+								ConditionExpression: "attribute_exists(#url)",
+								ExpressionAttributeNames: { "#url": "url" },
 							},
 						},
 						{
@@ -1503,7 +1476,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			const codes = (error.CancellationReasons ?? []).map((reason) => reason.Code);
 			const decisive = codes.indexOf("ConditionalCheckFailed");
 			if (decisive === -1 || codes.some(isNeitherPassedNorConditionFailed)) throw error;
-			if (decisive === 0) return { outcome: params.smartRule === undefined ? "readlist-gone" : "smart-rule-changed" };
+			if (decisive === 0) return { outcome: "readlist-gone" };
 			if (decisive === 1) {
 				const allRow = await userArticles.get({ userId, url: key }, { consistentRead: true });
 				return { outcome: allRow === undefined ? "not-in-all" : "removed-after-request" };
@@ -2151,6 +2124,12 @@ export function initDynamoDbSavedArticleStore(deps: {
 		findSmartMatchRevisions: initFindSmartMatchRevisions({ client, userArticlesTableName }),
 		recordSmartMatchRevision: initRecordSmartMatchRevision({ client, userArticlesTableName }),
 		fileIntoLiveReadlist,
+		fileSmartReadlistMatch: initFileSmartReadlistMatch({ client, userArticlesTableName }),
+		completeSmartReadlistFiling: initCompleteSmartReadlistFiling({
+			client,
+			articlesTableName: tableName,
+			userArticlesTableName,
+		}),
 		markReadlistArticleViewed,
 		listUserSavesForUrl,
 		countSmartReadlistArticles,
