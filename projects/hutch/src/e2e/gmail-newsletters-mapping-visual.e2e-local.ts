@@ -249,6 +249,56 @@ async function captureMatrix(
 test.describe("GMail Newsletters mapping", () => {
 	test.use({ timezoneId: "UTC", viewport: DESKTOP });
 
+	test("explains Smart Readlist matching in Add and Edit while keeping the explicit destination", async ({ page }, testInfo) => {
+		await openGmail(page, {
+			stamp: `smart-matching-${testInfo.workerIndex}-${Date.now()}`,
+			seed: { readlists: [], mappings: [{ destination: "readlist", email: TLDR.email, readlist: "All" }] },
+		});
+		const created = await page.request.post(`${BASE_URL}/queue/queues`, {
+			form: { label: "Tech", smart: "1", purpose: "Articles about software." },
+			maxRedirects: 0,
+		});
+		assert.equal(created.status(), 303);
+		const location = created.headers().location;
+		assert(location);
+		const smartSlug = new URL(location, BASE_URL).searchParams.get("queue");
+		assert(smartSlug);
+		const smartOption = page.locator(`#gmail-readlist-${smartSlug}`);
+		await gotoGmail(page);
+
+		const hint = "#gmail-smart-matching-hint";
+		const matchingHintVisible = async (settling: Page) => {
+			await expect(settling.locator(READLIST_PICKER)).not.toHaveAttribute("open");
+			await expect(settling.locator(hint)).toBeVisible();
+			await expect(settling.locator(`${READLIST_PICKER} summary`)).toHaveAccessibleDescription(
+				"Each Smart Readlist automatically adds linked articles that match its preferences, even if you leave it unchecked here.",
+			);
+		};
+
+		await openAddPopup(page);
+		await tickSender(page, BREW.email);
+		await captureMatrix(page, {
+			state: "smart-matching-add", surface: "popup", reveal: hint,
+			settled: matchingHintVisible, geometry: panelScrollsAsOneBox,
+		});
+		await gotoGmail(page);
+		await openEditPopup(page, { email: TLDR.email, title: TLDR.name });
+		await captureMatrix(page, {
+			state: "smart-matching-edit", surface: "popup", reveal: hint,
+			settled: matchingHintVisible, geometry: panelScrollsAsOneBox,
+		});
+		await openReadlistPicker(page);
+		await expect(page.locator("#gmail-readlist-default")).toBeChecked();
+		await expect(smartOption).not.toBeChecked();
+		await page.locator(SAVE).click();
+		await expect(page.locator('[data-test-alert="sender_remapped"]')).toBeVisible();
+		await expect(page.locator(OPEN_DIALOG)).toHaveCount(0);
+		await expect(mappingRow(page, TLDR.email).locator("[data-test-gmail-mapping-destination] a")).toHaveText(["All"]);
+		await openEditPopup(page, { email: TLDR.email, title: TLDR.name });
+		await openReadlistPicker(page);
+		await expect(smartOption).not.toBeChecked();
+	});
+
 	test("sizes the selected destination independently of when confirmation arrives", async ({
 		page,
 	}, testInfo) => {

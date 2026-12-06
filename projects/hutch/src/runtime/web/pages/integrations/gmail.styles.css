@@ -430,6 +430,10 @@ form.htmx-request .gmail__submit-loader {
   margin-bottom: 20px;
 }
 
+.gmail__readlist-picker:has(+ .gmail__readlist-hint) {
+  margin-bottom: 6px;
+}
+
 .gmail__picker-trigger {
   display: flex;
   justify-content: space-between;

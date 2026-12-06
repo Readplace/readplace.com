@@ -1,4 +1,7 @@
 export const enUS = {
+	gmailReadlistPicker: {
+		smartMatchingHint: "Each Smart Readlist automatically adds linked articles that match its preferences, even if you leave it unchecked here.",
+	},
 	gmailDelivery: {
 		issue: "Each issue is saved as one article to All and the destinations you choose. Links that match saved readlist preferences are saved separately.",
 		links: "Each linked article is saved to All and checked against your saved readlist preferences. The issue stays in Inbox.",
