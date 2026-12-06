@@ -58,6 +58,8 @@ const INLINE_CANCEL = `${INLINE} [data-test-action="readlist-preferences-cancel-
 const SMART_SECTION = "#readlist-smart";
 const SMART_FILING = "[data-test-smart-filing]";
 const SMART_CONVERT = '[data-test-action="smart-convert"]';
+const SMART_TOGGLE = '[data-test-field="smart-toggle"]';
+const SMART_OFF = '[data-test-action="smart-off"]';
 const PREFERENCES_TAB = '[data-test-filter="preferences"]';
 const PURPOSE_CARD = "[data-test-readlist-purpose]";
 const EDIT_TRIGGER = '[data-test-action="readlist-purpose-edit"]';
@@ -183,8 +185,41 @@ async function wizardOpen(page: Page): Promise<void> {
 }
 
 async function unsetShown(page: Page): Promise<void> {
-	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "manual");
+	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "regular");
+	await expect(page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`)).not.toBeChecked();
+	await waitForBrandFonts(page, ["Inter"]);
+	await page.mouse.move(0, 0);
+}
+
+async function tickSmartToggle(page: Page): Promise<void> {
+	await page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`).check();
+	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "draft");
+	await expect(page).toHaveURL(/[?&]smart_toggle=1&smart=1$/);
+}
+
+async function untickSmartToggle(page: Page): Promise<void> {
+	await page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`).uncheck();
+	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "confirm-off");
+	await expect(page).toHaveURL(/[?&]smart_toggle=1$/);
+}
+
+async function draftShown(page: Page): Promise<void> {
+	await expect(page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`)).toBeChecked();
 	await expect(page.locator(`${SMART_SECTION} ${SMART_CONVERT}`)).toBeVisible();
+	await waitForBrandFonts(page, ["Inter"]);
+	await page.mouse.move(0, 0);
+}
+
+async function smartToggleShown(page: Page): Promise<void> {
+	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "smart");
+	await expect(page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`)).toBeChecked();
+	await waitForBrandFonts(page, ["Inter"]);
+	await page.mouse.move(0, 0);
+}
+
+async function confirmOffShown(page: Page): Promise<void> {
+	await expect(page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`)).not.toBeChecked();
+	await expect(page.locator(`${SMART_SECTION} ${SMART_OFF}`)).toBeVisible();
 	await waitForBrandFonts(page, ["Inter"]);
 	await page.mouse.move(0, 0);
 }
@@ -344,19 +379,23 @@ async function refusalSitsBetweenTheFieldAndTheChoiceRow(page: Page): Promise<vo
 	await choiceRowEndsAtTheField(page, { cancel: PANEL_CANCEL, save: PANEL_SAVE, field: PANEL_FIELD });
 }
 
-async function smartSectionClosesTheColumn(page: Page): Promise<void> {
-	const [bar, inboxes, gmail, smart] = [
+async function smartSectionLeadsTheColumn(page: Page): Promise<void> {
+	const [bar, smart, inboxes, gmail] = [
 		await measuredBox(page, TABS),
+		await measuredBox(page, SMART_SECTION),
 		await measuredBox(page, INBOXES),
 		await measuredBox(page, GMAIL_SENDERS),
-		await measuredBox(page, SMART_SECTION),
 	];
 	stackedInOrder([
 		["tabs", bar],
+		["Smart section", smart],
 		["inboxes section", inboxes],
 		["Gmail newsletters", gmail],
-		["Smart section", smart],
 	]);
+	assert.ok(
+		near({ actual: smart.y - (bar.y + bar.height), expected: 32, within: 1 }),
+		`the Smart section must sit 32px under the tabs, measured ${smart.y - (bar.y + bar.height)}px`,
+	);
 	assert.equal(smart.x, inboxes.x, "the Smart section must share the inboxes section's column");
 	assert.equal(smart.width, inboxes.width, "the Smart section must span the inboxes section's width");
 }
@@ -480,9 +519,19 @@ async function phoneGuideSitsBetweenRailAndTabs(page: Page): Promise<void> {
 	assert.ok(card.y + card.height <= tabs.y, "the Purpose card must lead the tabs on a phone");
 }
 
-async function smartSectionClosesThePhoneColumn(page: Page): Promise<void> {
+async function smartSectionLeadsThePhoneColumn(page: Page): Promise<void> {
 	await neverScrollsSideways(page);
-	await smartSectionClosesTheColumn(page);
+	await smartSectionLeadsTheColumn(page);
+}
+
+async function smartSectionStandsAloneUnderTheTabs(page: Page): Promise<void> {
+	await neverScrollsSideways(page);
+	const [bar, smart] = [await measuredBox(page, TABS), await measuredBox(page, SMART_SECTION)];
+	assert.ok(
+		near({ actual: smart.y - (bar.y + bar.height), expected: 32, within: 1 }),
+		`the Smart section must sit 32px under the tabs, measured ${smart.y - (bar.y + bar.height)}px`,
+	);
+	await expect(page.locator(`${INBOXES}, ${GMAIL_SENDERS}, ${CHOICES}`)).toHaveCount(0);
 }
 
 function themed(input: Omit<VisualCheckpoint, "name">, name: string): VisualCheckpoint {
@@ -491,7 +540,31 @@ function themed(input: Omit<VisualCheckpoint, "name">, name: string): VisualChec
 
 const UNSET: Omit<VisualCheckpoint, "name"> = {
 	settled: unsetShown,
-	geometry: smartSectionClosesTheColumn,
+	geometry: smartSectionLeadsTheColumn,
+	target: SMART_SECTION,
+	capture: "element",
+	pinnedText: [],
+};
+
+const DRAFT: Omit<VisualCheckpoint, "name"> = {
+	settled: draftShown,
+	geometry: smartSectionStandsAloneUnderTheTabs,
+	target: SMART_SECTION,
+	capture: "element",
+	pinnedText: [],
+};
+
+const SMART_VIEW: Omit<VisualCheckpoint, "name"> = {
+	settled: smartToggleShown,
+	geometry: smartSectionStandsAloneUnderTheTabs,
+	target: SMART_SECTION,
+	capture: "element",
+	pinnedText: [],
+};
+
+const CONFIRM_OFF: Omit<VisualCheckpoint, "name"> = {
+	settled: confirmOffShown,
+	geometry: smartSectionStandsAloneUnderTheTabs,
 	target: SMART_SECTION,
 	capture: "element",
 	pinnedText: [],
@@ -541,8 +614,10 @@ const ERROR_INLINE_LIGHT: VisualCheckpoint = {
 const UNSET_PHONE: VisualCheckpoint = {
 	...UNSET,
 	name: "readlist-preferences-unset-phone",
-	geometry: smartSectionClosesThePhoneColumn,
+	geometry: smartSectionLeadsThePhoneColumn,
 };
+
+const PHONE_SUFFIX: Record<(typeof THEMES)[number], string> = { light: "", dark: "-dark" };
 
 const SET_PHONE: VisualCheckpoint = {
 	...SET,
@@ -806,6 +881,26 @@ test.describe("Readlist preferences panel", () => {
 			await captureCheckpoint(page, themed(UNSET, `readlist-preferences-unset-${theme}`));
 		});
 
+		test(`previews the purpose form alone once the Smart Readlist toggle is ticked (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await openPreferences(page, `draft-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await tickSmartToggle(page);
+			await captureCheckpoint(page, themed(DRAFT, `readlist-preferences-draft-${theme}`));
+		});
+
+		test(`shows a Smart Readlist its ticked toggle and Sources, and no Remove purpose (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await openSetPreferences(page, `smart-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await captureCheckpoint(page, themed(SMART_VIEW, `readlist-preferences-smart-${theme}`));
+		});
+
+		test(`asks to confirm removing the purpose once the Smart Readlist toggle is unticked (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await openSetPreferences(page, `confirm-off-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await untickSmartToggle(page);
+			await captureCheckpoint(page, themed(CONFIRM_OFF, `readlist-preferences-confirm-off-${theme}`));
+		});
+
 		test(`shows the saved purpose with a pencil to edit it (${theme})`, async ({ page }, testInfo) => {
 			await page.emulateMedia({ colorScheme: theme });
 			await openSetPreferences(page, `set-${theme}-${testInfo.workerIndex}-${Date.now()}`);
@@ -987,6 +1082,36 @@ test.describe("Readlist preferences on a phone", () => {
 		await captureCheckpoint(page, UNSET_PHONE);
 	});
 
+	test("offers to make the readlist smart on a phone (dark)", async ({ page }, testInfo) => {
+		await page.emulateMedia({ colorScheme: "dark" });
+		await openPreferencesByRequest(page, `unset-phone-dark-${testInfo.workerIndex}-${Date.now()}`);
+		await captureCheckpoint(page, { ...UNSET_PHONE, name: "readlist-preferences-unset-phone-dark" });
+	});
+
+	for (const theme of THEMES) {
+		test(`previews the purpose form alone on a phone once the toggle is ticked (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await openPreferencesByRequest(page, `draft-phone-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await tickSmartToggle(page);
+			await captureCheckpoint(page, themed(DRAFT, `readlist-preferences-draft-phone${PHONE_SUFFIX[theme]}`));
+		});
+
+		test(`shows a Smart Readlist its ticked toggle on a phone (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			const slug = await openPreferencesByRequest(page, `smart-phone-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await seedPurpose(page, slug);
+			await captureCheckpoint(page, themed(SMART_VIEW, `readlist-preferences-smart-phone${PHONE_SUFFIX[theme]}`));
+		});
+
+		test(`asks to confirm removing the purpose on a phone once the toggle is unticked (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			const slug = await openPreferencesByRequest(page, `confirm-off-phone-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await seedPurpose(page, slug);
+			await untickSmartToggle(page);
+			await captureCheckpoint(page, themed(CONFIRM_OFF, `readlist-preferences-confirm-off-phone${PHONE_SUFFIX[theme]}`));
+		});
+	}
+
 	test("puts the setup guide between the readlist rail and the tabs on a phone (light)", async ({
 		page,
 	}, testInfo) => {
@@ -1054,7 +1179,7 @@ test.describe("Readlist preferences at the reflow minimum", () => {
 
 	test("never scrolls sideways at 320px, with or without a purpose", async ({ page }, testInfo) => {
 		const slug = await openPreferencesByRequest(page, `reflow-${testInfo.workerIndex}-${Date.now()}`);
-		await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "manual");
+		await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "regular");
 		await neverScrollsSideways(page);
 		await seedPurpose(page, slug);
 		await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "smart");

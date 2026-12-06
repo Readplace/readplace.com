@@ -1442,8 +1442,11 @@ test.describe("Readlist preferences colour roles hold their WCAG contrast in bot
 		for (const theme of ["light", "dark"] as const) {
 			await page.emulateMedia({ colorScheme: theme });
 			await page.goto(preferencesUrl, { waitUntil: "domcontentloaded" });
-			await expect(page.locator('[data-test-smart-filing="manual"]')).toBeVisible();
+			await expect(page.locator('[data-test-smart-filing="regular"]')).toBeVisible();
 			await auditRoot(page, { root: smart, theme, view: "preferences/unset" });
+			await page.goto(`${preferencesUrl}?smart_toggle=1&smart=1`, { waitUntil: "domcontentloaded" });
+			await expect(page.locator('[data-test-smart-filing="draft"]')).toBeVisible();
+			await auditRoot(page, { root: smart, theme, view: "preferences/draft" });
 		}
 
 		const saved = await page.request.post(preferencesUrl, {
@@ -1456,6 +1459,9 @@ test.describe("Readlist preferences colour roles hold their WCAG contrast in bot
 			await expect(page.locator('[data-test-smart-filing="smart"]')).toBeVisible();
 			await auditRoot(page, { root: "[data-test-readlist-purpose]", theme, view: "preferences/set" });
 			await auditRoot(page, { root: smart, theme, view: "preferences/smart" });
+			await page.goto(`${preferencesUrl}?smart_toggle=1`, { waitUntil: "domcontentloaded" });
+			await expect(page.locator('[data-test-smart-filing="confirm-off"]')).toBeVisible();
+			await auditRoot(page, { root: smart, theme, view: "preferences/confirm-off" });
 		}
 	});
 });

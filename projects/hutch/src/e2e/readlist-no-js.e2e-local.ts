@@ -108,6 +108,12 @@ test.describe("The readlist is whole without client JavaScript", () => {
 			expect(new URL(page.url()).searchParams.get("utm_content")).toBe("set-preferences");
 			const smart = page.locator("#readlist-smart");
 			await expect(smart).toBeInViewport();
+			await smart.getByRole("checkbox", { name: t("readlistSmart.convert.title"), exact: true }).check();
+			await Promise.all([
+				page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+				smart.getByRole("button", { name: t("readlistSmart.toggle.apply"), exact: true }).press("Enter"),
+			]);
+			await expect(smart).toHaveAttribute("data-test-smart-filing", "draft", { timeout: SETTLE_MS });
 			await smart.getByRole("textbox", { name: t("readlistSmart.convert.purposeLabel"), exact: true }).fill("Ideas worth reading again");
 			await smart.getByRole("button", { name: "Make this a Smart Readlist" }).press("Enter");
 			await expect(page.locator('[data-test-smart-filing="smart"]')).toBeVisible();
@@ -446,7 +452,7 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		}
 	});
 
-	test("a purpose is added with the form, edited from the card, and removed with Remove purpose, as plain form submits", async ({ page }, testInfo) => {
+	test("a purpose is added by ticking the toggle, edited from the card, and removed by unticking it, as plain form submits", async ({ page }, testInfo) => {
 		const email = await seedArticle(page, `${testInfo.workerIndex}-${Date.now()}-purpose`);
 		await loginAs(page, email);
 		const created = await page.request.post(`${BASE_URL}/queue/queues`, { form: { label: "Weekend" } });
@@ -455,8 +461,15 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		assert(slug, "creating a readlist must land the reader on it");
 		await page.goto(`${BASE_URL}/queue/queues/${slug}/preferences`, { waitUntil: "domcontentloaded" });
 		const smart = page.locator("#readlist-smart");
-		await expect(smart).toHaveAttribute("data-test-smart-filing", "manual");
+		await expect(smart).toHaveAttribute("data-test-smart-filing", "regular");
 
+		await smart.locator('[data-test-field="smart-toggle"]').check();
+		await Promise.all([
+			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+			smart.locator('[data-test-action="smart-toggle-apply"]').click(),
+		]);
+		await expect(smart).toHaveAttribute("data-test-smart-filing", "draft", { timeout: SETTLE_MS });
+		await expect(page.locator("[data-test-readlist-inboxes]")).toHaveCount(0);
 		await smart.getByRole("textbox", { name: t("readlistSmart.convert.purposeLabel"), exact: true }).fill("Essays on how teams ship software.");
 		await Promise.all([
 			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
@@ -479,12 +492,18 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		await expect(purposeText).toHaveText("Essays on how small teams ship software.", { timeout: SETTLE_MS });
 		await expect(smart).toHaveAttribute("data-test-smart-filing", "smart");
 
+		await smart.locator('[data-test-field="smart-toggle"]').uncheck();
+		await Promise.all([
+			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+			smart.locator('[data-test-action="smart-toggle-apply"]').click(),
+		]);
+		await expect(smart).toHaveAttribute("data-test-smart-filing", "confirm-off", { timeout: SETTLE_MS });
 		await Promise.all([
 			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
 			smart.locator('[data-test-action="smart-off"]').click(),
 		]);
-		await expect(smart).toHaveAttribute("data-test-smart-filing", "manual", { timeout: SETTLE_MS });
-		await expect(smart.locator('[name="purpose"]')).toBeVisible();
+		await expect(smart).toHaveAttribute("data-test-smart-filing", "regular", { timeout: SETTLE_MS });
+		await expect(smart.locator('[data-test-field="smart-toggle"]')).not.toBeChecked();
 		await expect(page.locator("[data-test-readlist-purpose]")).toHaveCount(0);
 	});
 

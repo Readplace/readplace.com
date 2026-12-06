@@ -21,7 +21,7 @@ import { readlistRenamePopoverId } from "./readlist-rename.component";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { ReadlistPreferencesPage } from "./readlist-preferences.component";
 import type { SubscriptionBannerState } from "./readlist.viewmodel";
-import type { ReadlistFilingMode } from "./readlist-smart-filing.component";
+import type { ReadlistSmartView } from "./readlist-smart-filing.component";
 import type { ReadlistGmailSendersViewModel } from "./readlist-gmail-senders.viewmodel";
 
 const WORK: ReadlistSlug = ReadlistSlugSchema.parse("a1b2c3d4");
@@ -41,7 +41,7 @@ function page(overrides: {
 	offer?: UpgradeOffer;
 	subscriptionBanner?: SubscriptionBannerState;
 	query?: Record<string, unknown>;
-	filing?: ReadlistFilingMode;
+	smartView?: ReadlistSmartView;
 	gmailSenders?: ReadlistGmailSendersViewModel;
 }) {
 	return ReadlistPreferencesPage({
@@ -59,7 +59,7 @@ function page(overrides: {
 		values: { purpose: overrides.purpose },
 		wizardOpen: overrides.wizardOpen ?? false,
 		purposeError: overrides.purposeError,
-		filing: overrides.filing ?? "legacy",
+		smartView: overrides.smartView ?? "regular",
 		smartError: undefined,
 		inboxes: "inboxes" in overrides ? overrides.inboxes : [],
 		choices: overrides.choices ?? [],
@@ -375,21 +375,21 @@ describe("ReadlistPreferencesPage", () => {
 	});
 
 	it.each([
-		["a regular readlist", undefined, "legacy"],
+		["a regular readlist", undefined, "regular"],
 		["a Smart Readlist", "Shipping essays.", "smart"],
-	] as const)("shows no lock on %s when the reader can write, even with an offer", (_case, purpose, filing) => {
+	] as const)("shows no lock on %s when the reader can write, even with an offer", (_case, purpose, smartView) => {
 		const doc = documentOf(
-			page({ purpose, filing, inboxes: filing === "smart" ? undefined : [], offer: OFFER }).content.html,
+			page({ purpose, smartView, inboxes: smartView === "smart" ? undefined : [], offer: OFFER }).content.html,
 		);
 
 		expect(doc.querySelectorAll("[data-test-needs-upgrade]")).toHaveLength(0);
 	});
 
 	it.each([
-		["a regular readlist", undefined, "legacy", [], ["filters", "inboxes", "smart"]],
+		["a regular readlist", undefined, "regular", [], ["filters", "smart", "inboxes"]],
 		["a Smart Readlist", "Shipping essays.", "smart", undefined, ["filters", "preferences", "smart"]],
-	] as const)("stacks the sections of %s under its tabs", (_case, purpose, filing, inboxes, order) => {
-		const browse = documentOf(page({ purpose, filing, inboxes }).content.html).querySelector(".readlist__browse");
+	] as const)("stacks the sections of %s under its tabs, the Smart section first", (_case, purpose, smartView, inboxes, order) => {
+		const browse = documentOf(page({ purpose, smartView, inboxes }).content.html).querySelector(".readlist__browse");
 		assert(browse, "the preferences page must render its browse column");
 		const sections = Array.from(browse.children, (child) =>
 			[
@@ -405,7 +405,7 @@ describe("ReadlistPreferencesPage", () => {
 
 	it("shows a Smart Readlist its Purpose card and wizard, and no inboxes or Gmail senders", () => {
 		const doc = documentOf(
-			page({ purpose: "Shipping essays.", filing: "smart", inboxes: undefined, gmailSenders: undefined }).content.html,
+			page({ purpose: "Shipping essays.", smartView: "smart", inboxes: undefined, gmailSenders: undefined }).content.html,
 		);
 
 		expect(doc.querySelector("[data-test-readlist-purpose-text]")?.textContent).toBe("Shipping essays.");
@@ -462,7 +462,7 @@ describe("ReadlistPreferencesPage", () => {
 			createdAt: new Date("2026-10-12T09:00:00.000Z"),
 		};
 		const doc = documentOf(
-			page({ purpose: "Woodworking", filing: "smart", inboxes: undefined, choices: [dovetail] }).content.html,
+			page({ purpose: "Woodworking", smartView: "smart", inboxes: undefined, choices: [dovetail] }).content.html,
 		);
 		const smart = doc.querySelector("[data-test-smart-filing]");
 		assert(smart, "the Smart matching section renders in every state");
