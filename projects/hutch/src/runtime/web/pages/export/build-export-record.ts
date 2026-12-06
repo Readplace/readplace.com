@@ -5,7 +5,7 @@ import {
 	type SavedArticle,
 } from "@packages/domain/article";
 import type { EngagementState, StarterPack } from "@packages/provider-contracts/engagement-starter";
-import type { ReadlistDefinitionData } from "@packages/provider-contracts/article-store";
+import type { HeldLinkIdentity, ReadlistDefinitionData } from "@packages/provider-contracts/article-store";
 import type { ExportHighlight } from "./build-export-highlight";
 
 export interface ExportArticle {
@@ -41,20 +41,26 @@ export function toExportArticle(article: SavedArticle): ExportArticle {
 	};
 }
 
-export interface ExportRemovedArticle {
-	url: string;
-	senderEmail: string;
-	removedAt: string;
-	expiresAt: string;
-}
+type HeldExportFields = { url: string; senderEmail: string; removedAt: string; expiresAt: string };
 
-export function toExportRemovedArticle(params: { link: HeldLink; originalUrl: string }): ExportRemovedArticle {
-	return {
-		url: params.originalUrl,
-		senderEmail: params.link.senderEmail,
-		removedAt: params.link.removedAt.toISOString(),
-		expiresAt: params.link.expiresAt.toISOString(),
+export type ExportRemovedArticle =
+	| HeldExportFields
+	| (HeldExportFields & { storedKey: string; urlSource: "canonical-alias" });
+
+type ExportedHeldLinkIdentity = Exclude<HeldLinkIdentity, { kind: "unresolved" }>;
+
+export function toExportRemovedArticle(params: {
+	link: HeldLink;
+	identity: ExportedHeldLinkIdentity;
+}): ExportRemovedArticle {
+	const { link, identity } = params;
+	const held = {
+		senderEmail: link.senderEmail,
+		removedAt: link.removedAt.toISOString(),
+		expiresAt: link.expiresAt.toISOString(),
 	};
+	if (identity.kind === "recorded") return { url: identity.originalUrl, ...held };
+	return { url: identity.canonicalUrl, ...held, storedKey: link.storedKey, urlSource: "canonical-alias" };
 }
 
 export interface ExportEnvelope {

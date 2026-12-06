@@ -67,6 +67,10 @@ function aliasIdentity(url: string) {
 		: { key: `#alias-sha256-v1:${createHash("sha256").update(normalized).digest("hex")}`, originalUrl: url };
 }
 
+export function identityRowKey(url: string): string {
+	return aliasIdentity(url).key;
+}
+
 export function initCanonicalAliasStore(deps: {
 	client: DynamoDBDocumentClient;
 	tableName: string;
