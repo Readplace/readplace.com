@@ -1,5 +1,14 @@
 import type { CrawlFailureReason } from "@packages/article-state-types";
 
+const PHASE_TEXT = {
+	"awaiting-headers": " before response headers",
+	"reading-body": " while reading the body",
+} as const;
+
+function phaseText(reason: { phase?: keyof typeof PHASE_TEXT }): string {
+	return reason.phase === undefined ? "" : PHASE_TEXT[reason.phase];
+}
+
 export function crawlFailureReasonText(reason: CrawlFailureReason): string {
 	switch (reason.kind) {
 		case "parse-error":
@@ -8,14 +17,14 @@ export function crawlFailureReasonText(reason: CrawlFailureReason): string {
 			return `capture-unreadable: ${reason.detail}`;
 		case "fetch-failed":
 			return reason.httpStatus !== undefined
-				? `fetch-failed: HTTP ${reason.httpStatus}`
-				: "fetch-failed";
+				? `fetch-failed: HTTP ${reason.httpStatus}${phaseText(reason)}`
+				: `fetch-failed${phaseText(reason)}`;
 		case "origin-unreachable":
 			if (reason.httpStatus !== undefined)
-				return `origin-unreachable: HTTP ${reason.httpStatus}`;
+				return `origin-unreachable: HTTP ${reason.httpStatus}${phaseText(reason)}`;
 			if (reason.code !== undefined)
-				return `origin-unreachable: ${reason.code}`;
-			return "origin-unreachable";
+				return `origin-unreachable: ${reason.code}${phaseText(reason)}`;
+			return `origin-unreachable${phaseText(reason)}`;
 		case "exhausted-retries":
 			return "exhausted-retries";
 		case "blocked":

@@ -16,6 +16,7 @@ it.each([
 	};
 	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	const crawl = initCrawlArticle({
+		now: Date.now,
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,
@@ -38,6 +39,7 @@ it("fails the registered viewer crawl when GitHub only serves its PDF loading sh
 	};
 	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	const crawl = initCrawlArticle({
+		now: Date.now,
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,
@@ -61,6 +63,7 @@ it.each(["1", "true"])("preserves GitHub raw=%s PDF downloads through normal med
 	};
 	const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
 	const crawl = initCrawlArticle({
+		now: Date.now,
 		rejectDocumentLandingPage,
 		crawlFetch,
 		siteRules,

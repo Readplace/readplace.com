@@ -30,4 +30,16 @@ describe("crawlFailureReasonForFetchFailure", () => {
 			crawlFailureReasonForFetchFailure({ kind: "fetch-failed", httpStatus: 500 }),
 		).toEqual({ kind: "fetch-failed", httpStatus: 500 });
 	});
+
+	it("carries the phase a body read was interrupted in", () => {
+		expect(
+			crawlFailureReasonForFetchFailure({ kind: "fetch-failed", phase: "reading-body" }),
+		).toEqual({ kind: "fetch-failed", phase: "reading-body" });
+	});
+
+	it("carries the phase an unanswered connection failed in", () => {
+		expect(
+			crawlFailureReasonForFetchFailure({ kind: "origin-unreachable", code: "UND_ERR_CONNECT_TIMEOUT", phase: "awaiting-headers" }),
+		).toEqual({ kind: "origin-unreachable", code: "UND_ERR_CONNECT_TIMEOUT", phase: "awaiting-headers" });
+	});
 });

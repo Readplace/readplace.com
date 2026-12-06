@@ -63,6 +63,7 @@ async function comprehensiveCrawl(command: Awaited<ReturnType<typeof recrawlForw
 		prepareArticleIdentity: async (url) => ({ status: "resolved", url, originalUrl: url }),
 		verifyWrapperSource: async ({ articleUrl, sourceUrl }) => ({ originalUrl: articleUrl, sourceUrl }),
 		crawlArticleWithPermit: ({ permit: _permit, ...params }) => initCrawlArticle({
+			now: Date.now,
 			rejectDocumentLandingPage,
 			crawlFetch: async () => new Response(pdf, { status: 200, headers: { "content-type": "application/pdf" } }),
 			siteRules: [],

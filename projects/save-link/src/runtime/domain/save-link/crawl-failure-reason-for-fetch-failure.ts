@@ -10,7 +10,8 @@ export function crawlFailureReasonForFetchFailure(
 			kind: "origin-unreachable",
 			httpStatus: failure.httpStatus,
 			code: failure.code,
+			phase: failure.phase,
 		};
 	}
-	return { kind: "fetch-failed", httpStatus: failure.httpStatus };
+	return { kind: "fetch-failed", httpStatus: failure.httpStatus, phase: failure.phase };
 }
