@@ -15,10 +15,7 @@ export type SiteArticleContent = {
 	excerpt?: string;
 	siteName?: string;
 	bodyHtml: string;
-} & (
-	| { mediaOnly?: never }
-	| { mediaOnly: true; title: string; excerpt?: never; siteName?: never }
-);
+};
 
 /* Outcome of a site's crawl-time hook:
  *   - `content` REPLACES the network fetch with site-supplied HTML (e.g. an
