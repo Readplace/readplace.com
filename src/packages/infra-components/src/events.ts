@@ -228,7 +228,7 @@ export const SimpleCrawlUnsupportedEvent = defineEvent({
 		userId: UserIdSchema.optional(),
 		trigger: CrawlTriggerSchema,
 		previousBodyHash: z.string().optional(),
-		unsupportedReason: z.enum(["non-html-content", "paywall", "javascript-required", "blocked"]).optional(),
+		unsupportedReason: z.enum(["non-html-content", "paywall", "javascript-required", "blocked", "http2-stream-reset"]).optional(),
 		finalUrl: ObservedFetchTarget.optional(),
 	}),
 });
@@ -264,7 +264,7 @@ export const RenderCrawlCommand = defineEvent({
 	source: "hutch.save-link",
 	detailType: "RenderCrawlCommand",
 	detailSchema: DeferredCrawlFields.extend({
-		unsupportedReason: z.enum(["javascript-required", "blocked"]),
+		unsupportedReason: z.enum(["javascript-required", "blocked", "http2-stream-reset"]),
 		finalUrl: ObservedFetchTarget.optional(),
 	}),
 });

@@ -38,7 +38,7 @@ describe("archive attempt orchestration", () => {
 		const { saveLinkWork } = initSaveLinkWork({ ...shared, emitSimpleCrawlUnsupported, publishEvent: async () => {}, resolveOriginalUrl: async () => url, updateFetchTimestamp: async () => {}, transitionAndPersist, markCrawlStage: async () => {}, adoptCanonicalIdentity: async () => {}, isSiteRuleUrl: () => false, logParseError: () => {}, logPrefix: "test" });
 		const verifyWrapperSource = async () => ({ originalUrl: url, sourceUrl: captureUrl });
 		const crawlArchiveCapture = initCrawlArchiveCapture({ ...shared, verifyWrapperSource, publishEvent: async () => {} });
-		const attempt = await initCrawlSaveCandidates({ saveLinkWork, crawlArchiveCapture, emitSimpleCrawlUnsupported })(params);
+		const attempt = await initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", saveLinkWork, crawlArchiveCapture, emitSimpleCrawlUnsupported })(params);
 		expect(attempt).toEqual({ deferredTo: "simple-crawl-unsupported", carriedCandidates: 1 });
 		expect(emitSimpleCrawlUnsupported).toHaveBeenCalledWith(expect.objectContaining({ unsupportedReason: "blocked", candidates: [{ id: expect.any(String), tier: "tier-2" }] }));
 		expect(transitionAndPersist).not.toHaveBeenCalled();
@@ -47,7 +47,7 @@ describe("archive attempt orchestration", () => {
 	it.each([true, false])("waits for both arrivals with wrapper first=%s", async (wrapperFirst) => {
 		let finishLive: (() => void) | undefined;
 		let finishWrapper: (() => void) | undefined;
-		const save = initCrawlSaveCandidates({
+		const save = initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test",
 			saveLinkWork: async () => { await new Promise<void>((resolve) => { finishLive = resolve; }); return live; },
 			crawlArchiveCapture: async () => { await new Promise<void>((resolve) => { finishWrapper = resolve; }); return wrapper; },
 			emitSimpleCrawlUnsupported: async () => {},
@@ -61,33 +61,33 @@ describe("archive attempt orchestration", () => {
 		expect(await pending).toEqual({ candidates: [live.candidate, wrapper], liveAttempt: { outcome: "body" } });
 	});
 	it("keeps archive selection eligible when live returns classified parse failure", async () => {
-		const save = initCrawlSaveCandidates({ crawlArchiveCapture: async () => wrapper, saveLinkWork: async () => { throw new ClassifiedCrawlError({ url, message: "empty live body", crawlFailureReason: { kind: "parse-error", detail: "empty" } }); }, emitSimpleCrawlUnsupported: async () => {} });
+		const save = initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", crawlArchiveCapture: async () => wrapper, saveLinkWork: async () => { throw new ClassifiedCrawlError({ url, message: "empty live body", crawlFailureReason: { kind: "parse-error", detail: "empty" } }); }, emitSimpleCrawlUnsupported: async () => {} });
 		expect(await save(params)).toEqual({ candidates: [wrapper], liveAttempt: { outcome: "no-body", failureReason: { kind: "parse-error", detail: "empty" } } });
 	});
 	it.each(["storage", "wrapper-storage"])("retries unexpected %s errors", async (location) => {
 		const failure = new Error(location);
-		const save = initCrawlSaveCandidates({ crawlArchiveCapture: async () => { if (location === "wrapper-storage") throw failure; return wrapper; }, saveLinkWork: async () => { if (location === "storage") throw failure; return live; }, emitSimpleCrawlUnsupported: async () => {} });
+		const save = initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", crawlArchiveCapture: async () => { if (location === "wrapper-storage") throw failure; return wrapper; }, saveLinkWork: async () => { if (location === "storage") throw failure; return live; }, emitSimpleCrawlUnsupported: async () => {} });
 		await expect(save(params)).rejects.toThrow(failure);
 	});
 	it("reports terminal no-body without inventing candidates", async () => {
-		const save = initCrawlSaveCandidates({ crawlArchiveCapture: async () => undefined, saveLinkWork: async () => "tier-1-terminal", emitSimpleCrawlUnsupported: async () => {} });
+		const save = initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", crawlArchiveCapture: async () => undefined, saveLinkWork: async () => "tier-1-terminal", emitSimpleCrawlUnsupported: async () => {} });
 		expect(await save(params)).toEqual({ candidates: [], liveAttempt: { outcome: "no-body" } });
 	});
 	it("dispatches deferred live work with immutable wrapper references after capture finishes", async () => {
 		const emit = jest.fn().mockResolvedValue(undefined);
-		const save = initCrawlSaveCandidates({ crawlArchiveCapture: async () => wrapper, saveLinkWork: async () => ({ deferred: "javascript-required" }), emitSimpleCrawlUnsupported: emit });
+		const save = initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", crawlArchiveCapture: async () => wrapper, saveLinkWork: async () => ({ deferred: "javascript-required" }), emitSimpleCrawlUnsupported: emit });
 		expect(await save(params)).toEqual({ deferredTo: "simple-crawl-unsupported", carriedCandidates: 1 });
 		expect(emit).toHaveBeenCalledWith(expect.objectContaining({ url, unsupportedReason: "javascript-required", saveAttemptId: params.saveAttemptId, candidates: [wrapper] }));
 	});
 	it("dispatches deferred live work with no candidates when the capture yields no wrapper", async () => {
 		const emit = jest.fn().mockResolvedValue(undefined);
-		const save = initCrawlSaveCandidates({ crawlArchiveCapture: async () => undefined, saveLinkWork: async () => ({ deferred: "blocked" }), emitSimpleCrawlUnsupported: emit });
+		const save = initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", crawlArchiveCapture: async () => undefined, saveLinkWork: async () => ({ deferred: "blocked" }), emitSimpleCrawlUnsupported: emit });
 		expect(await save(params)).toEqual({ deferredTo: "simple-crawl-unsupported", carriedCandidates: 0 });
 		expect(emit).toHaveBeenCalledWith(expect.objectContaining({ url, unsupportedReason: "blocked", candidates: [] }));
 	});
 	it("keeps the page the live crawl reached on the deferral it emits once the archive capture finishes", async () => {
 		const emit = jest.fn().mockResolvedValue(undefined);
-		const save = initCrawlSaveCandidates({ crawlArchiveCapture: async () => wrapper, saveLinkWork: async () => ({ deferred: "blocked", finalUrl: "https://publisher.example/story" }), emitSimpleCrawlUnsupported: emit });
+		const save = initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", crawlArchiveCapture: async () => wrapper, saveLinkWork: async () => ({ deferred: "blocked", finalUrl: "https://publisher.example/story" }), emitSimpleCrawlUnsupported: emit });
 		await save({ ...params, userId: UserIdSchema.parse("user-1") });
 		expect(emit).toHaveBeenCalledWith({ url, unsupportedReason: "blocked", userId: "user-1", trigger: "save", saveAttemptId: params.saveAttemptId, candidates: [wrapper], finalUrl: "https://publisher.example/story" });
 	});
@@ -102,7 +102,7 @@ describe("archive attempt orchestration", () => {
 		const shared = { crawlAndFinalizeArticle, putTierSource, readTierSnapshot, logCrawlOutcome: () => {}, logger: noopLogger, now: () => new Date("2026-10-01T00:00:00Z") };
 		const { saveLinkWork } = initSaveLinkWork({ ...shared, emitSimpleCrawlUnsupported, publishEvent: async () => {}, resolveOriginalUrl: async (input) => input, updateFetchTimestamp: async () => {}, transitionAndPersist: async () => {}, markCrawlStage: async () => {}, adoptCanonicalIdentity: async () => {}, isSiteRuleUrl: () => false, logParseError: () => {}, logPrefix: "test" });
 		const crawlArchiveCapture = initCrawlArchiveCapture({ ...shared, verifyWrapperSource: async ({ articleUrl, sourceUrl }) => ({ originalUrl: articleUrl, sourceUrl }), publishEvent: async () => {} });
-		const result = await initCrawlSaveCandidates({ saveLinkWork, crawlArchiveCapture, emitSimpleCrawlUnsupported })(params);
+		const result = await initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", saveLinkWork, crawlArchiveCapture, emitSimpleCrawlUnsupported })(params);
 		expect(result).toEqual({ candidates: [{ id: expect.any(String), tier: "tier-2" }], liveAttempt: { outcome: "no-body", failureReason: { kind: "parse-error", detail: "no <html> element in response body" } } });
 		expect(putTierSource.mock.calls.map(([source]) => source.tier)).toEqual(["tier-2"]);
 		expect(putTierSource.mock.calls[0]?.[0].html).toContain("important facts");

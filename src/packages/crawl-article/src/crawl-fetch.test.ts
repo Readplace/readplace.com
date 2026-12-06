@@ -4,6 +4,7 @@ import {
 	PROXIED_CRAWL_HEADERS_MILLISECONDS,
 	TWO_UNLOCKER_ATTEMPTS_CRAWL_HEADERS_MILLISECONDS,
 } from "./crawl-fetch";
+import { CurlFetchFailure } from "./curl-fetch";
 
 const stubFetch: typeof fetch = async () => new Response("ok");
 
@@ -741,6 +742,85 @@ describe("initCrawlFetch direct egress", () => {
 		assert.deepEqual(
 			lines.map((line) => JSON.parse(line)).filter((attempt) => attempt.via === "proxy"),
 			[],
+		);
+	});
+});
+
+describe("initCrawlFetch failure diagnostics", () => {
+	it("logs each leg's error identity and the ladder's disposition for the primary, HTTP/2 and curl exit 92 failure", async () => {
+		const lines: string[] = [];
+		const crawlFetch = initCrawlFetch({
+			fetch: async () => {
+				throw new TypeError("fetch failed", {
+					cause: Object.assign(new Error("other side closed"), { name: "SocketError", code: "UND_ERR_SOCKET" }),
+				});
+			},
+			personas: [{ name: "test", headers: { "user-agent": "test" } }],
+			isBlocked: () => false,
+			logInfo: (line) => lines.push(line),
+			fetchH2: async () => {
+				throw Object.assign(new Error("Protocol error"), { code: "ERR_HTTP2_ERROR" });
+			},
+			fetchCurl: async (url) => {
+				throw new CurlFetchFailure({
+					url,
+					error: Object.assign(new Error("curl: (92) HTTP/2 stream 1 was not closed cleanly: PROTOCOL_ERROR (err 1)"), { code: 92 }),
+				});
+			},
+			egress: { kind: "direct" },
+		});
+
+		await assert.rejects(() => crawlFetch("https://publisher.example/article", { budgetMs: 30_000 }), {
+			retryDisposition: "unclassified",
+		});
+
+		assert.deepEqual(
+			lines.map((line) => JSON.parse(line)).map(({ stream, leg, outcome, failure, retryDisposition, blockClass, failedLegs }) =>
+				({ stream, leg, outcome, failure, retryDisposition, blockClass, failedLegs })),
+			[
+				{
+					stream: "crawl-legs", leg: "primary", outcome: "escalated",
+					failure: { name: "TypeError", causes: [{ name: "SocketError", code: "UND_ERR_SOCKET" }], classification: "unclassified" },
+					retryDisposition: undefined, blockClass: undefined, failedLegs: undefined,
+				},
+				{
+					stream: "crawl-legs", leg: "h2", outcome: "escalated",
+					failure: { name: "Error", code: "ERR_HTTP2_ERROR", causes: [], classification: "block-class" },
+					retryDisposition: undefined, blockClass: undefined, failedLegs: undefined,
+				},
+				{
+					stream: "crawl-legs", leg: "curl", outcome: "escalated",
+					failure: { name: "Error", causes: [{ name: "Error" }], curlExitCode: 92, classification: "block-class" },
+					retryDisposition: undefined, blockClass: undefined, failedLegs: undefined,
+				},
+				{
+					stream: "crawl-ladder", leg: undefined, outcome: "failed", failure: undefined,
+					retryDisposition: "unclassified", blockClass: false, failedLegs: 3,
+				},
+			],
+		);
+	});
+
+	it("logs the proxied ladder's disposition under the proxy", async () => {
+		const lines: string[] = [];
+		const crawlFetch = initCrawlFetch({
+			fetch: async () => {
+				throw Object.assign(new Error("unlocker timed out"), { name: "TimeoutError" });
+			},
+			personas: [{ name: "test", headers: { "user-agent": "test" } }],
+			isBlocked: () => false,
+			logInfo: (line) => lines.push(line),
+			egress: { kind: "proxy-only", proxyUrl: "http://proxy.example:8080" },
+		});
+
+		await assert.rejects(() => crawlFetch("https://publisher.example/article", { budgetMs: 100_000 }), { message: "unlocker timed out" });
+
+		assert.deepEqual(
+			lines.map((line) => JSON.parse(line)).filter((line) => line.stream === "crawl-ladder"),
+			[
+				{ stream: "crawl-ladder", via: "proxy", outcome: "failed", retryDisposition: "recoverable", blockClass: false, failedLegs: 1, escalatedStatuses: [] },
+				{ stream: "crawl-ladder", via: "proxy", outcome: "failed", retryDisposition: "recoverable", blockClass: false, failedLegs: 1, escalatedStatuses: [] },
+			],
 		);
 	});
 });

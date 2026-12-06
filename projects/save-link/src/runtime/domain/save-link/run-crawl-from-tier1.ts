@@ -18,6 +18,7 @@ import { initCrawlSaveCandidates, type SaveCandidates } from "./crawl-save-candi
 
 export type RunCrawlFromTier1Deps = {
 	crawlAndFinalizeArticle: CrawlAndFinalizeArticle;
+	http2StreamResetHandoffEnabled?: boolean;
 	emitSimpleCrawlUnsupported: EmitSimpleCrawlUnsupported;
 	putTierSource: PutTierSource;
 	updateFetchTimestamp: UpdateFetchTimestamp;
@@ -47,6 +48,7 @@ export type RunCrawlFromTier1 = (params: {
 export function initRunCrawlFromTier1(deps: RunCrawlFromTier1Deps & { logPrefix: string }): RunCrawlFromTier1 {
 	const { saveLinkWork } = initSaveLinkWork({
 		crawlAndFinalizeArticle: deps.crawlAndFinalizeArticle,
+		http2StreamResetHandoffEnabled: deps.http2StreamResetHandoffEnabled,
 		emitSimpleCrawlUnsupported: deps.emitSimpleCrawlUnsupported,
 		putTierSource: deps.putTierSource,
 		publishEvent: deps.publishEvent,
@@ -75,7 +77,7 @@ export function initRunCrawlFromTier1(deps: RunCrawlFromTier1Deps & { logPrefix:
 		verifyWrapperSource: deps.verifyWrapperSource,
 	});
 
-	const crawlSaveCandidates = initCrawlSaveCandidates({ crawlArchiveCapture, saveLinkWork, emitSimpleCrawlUnsupported: deps.emitSimpleCrawlUnsupported });
+	const crawlSaveCandidates = initCrawlSaveCandidates({ crawlArchiveCapture, saveLinkWork, emitSimpleCrawlUnsupported: deps.emitSimpleCrawlUnsupported, logger: deps.logger, logPrefix: deps.logPrefix });
 
 	return async ({ url, saveAttemptId, recrawl, sourceOriginalUrl, userId }) => {
 		const captureUrl = await deps.findContentSourceUrl(url);

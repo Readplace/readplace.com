@@ -17,6 +17,7 @@ import { deadlineReason } from "./crawl-budget";
 import { type CrawlFetch, PROXIED_CRAWL_HEADERS_MILLISECONDS, TWO_UNLOCKER_ATTEMPTS_CRAWL_HEADERS_MILLISECONDS } from "./crawl-fetch";
 import { isBufferedFastlyClientChallenge } from "./fastly-client-challenge";
 import { decideFetchFailure, type FetchRetryDecision } from "./fetch-retry-decision";
+import { http2StreamResetOf } from "./http2-stream-reset-handoff";
 import { extractThumbnailCandidates, initFetchThumbnailImage, type LogThumbnailNotDelivered } from "./extract-thumbnail";
 import { withResolvedUrl } from "./follow-redirects";
 import { headerOrUndefined } from "./header-utils";
@@ -324,8 +325,11 @@ function initConditionalGet(deps: {
 			const transfer = mismatch === undefined ? describeTransfer({ body: bodyTransfer, now }) : undefined;
 			const description = transfer === undefined ? "Document response mismatch" : "Network error";
 			const message = `[CrawlArticle] ${description} for ${params.url}${suffix}${transfer === undefined ? "" : transferSummary(transfer)}`;
+			const streamReset = http2StreamResetOf(error);
 			const diagnostic = transfer === undefined ? undefined : originTransportDiagnostic(error);
-			if (diagnostic) {
+			if (streamReset) {
+				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, reason: "http2-stream-reset", legs: streamReset.legs, ...transfer }));
+			} else if (diagnostic) {
 				logWarn(JSON.stringify({ level: "WARN", event: "crawl-fetch-failed", stage: "fetch", url: params.url, finalUrl: lastRedirectHop, message, ...diagnostic, ...transfer }));
 			} else {
 				logError(message, error instanceof Error ? error : undefined);
@@ -549,13 +553,7 @@ export function initCrawlArticle(deps: {
 	return async (params) => {
 		let currentUrl = params.url;
 		let redirectingSite: { site: SiteRules; url: string } | undefined;
-		for (let siteRedirects = 0; ; siteRedirects++) {
-			if (siteRedirects > MAX_SITE_RULE_REDIRECTS) {
-				logError(
-					`[CrawlArticle] Too many site-rule redirects (>${MAX_SITE_RULE_REDIRECTS}) for ${params.url}`,
-				);
-				return { status: "failed", decision: undefined };
-			}
+		for (let siteRedirects = 0; siteRedirects <= MAX_SITE_RULE_REDIRECTS; siteRedirects++) {
 			if (!URL.canParse(currentUrl)) {
 				logError(`[CrawlArticle] Invalid URL ${currentUrl}`);
 				return { status: "failed", decision: undefined };
@@ -586,6 +584,8 @@ export function initCrawlArticle(deps: {
 			}
 			return parseFetched({ params, currentUrl, fetched });
 		}
+		logError(`[CrawlArticle] Too many site-rule redirects (>${MAX_SITE_RULE_REDIRECTS}) for ${params.url}`);
+		return { status: "failed", decision: undefined };
 	};
 	async function parseFetched(input: {
 		params: Parameters<CrawlArticle>[0];

@@ -2833,7 +2833,7 @@ it("retains CIA PDF identity after a rejected redirect and later timeout", async
 	const home = "https://www.cia.gov/readingroom/";
 	const crawl = initCrawlArticle({ now: Date.now, rejectDocumentLandingPage, crawlFetch: async (_url, init) => {
 		init.onRedirect?.({ fromUrl: url, toUrl: home });
-		throw new TransportLadderFailure({ escalatedStatuses: [], previousErrors: [new DocumentLandingPageError({ requestedUrl: url, landingPageUrl: home })], error: new Error("timeout"), retryDisposition: "recoverable" });
+		throw new TransportLadderFailure({ legs: [], escalatedStatuses: [], previousErrors: [new DocumentLandingPageError({ requestedUrl: url, landingPageUrl: home })], error: new Error("timeout"), retryDisposition: "recoverable" });
 	}, siteRules: [], logWarn: () => {}, logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 	expect(await crawl({ chargeOcrPages: undefined, url })).toMatchObject({ status: "failed", finalUrl: url });
 });
@@ -2844,7 +2844,7 @@ it("reports one document mismatch after different rejected landing pages and a t
 	const logError = jest.fn();
 	const crawl = initCrawlArticle({ now: Date.now, rejectDocumentLandingPage, crawlFetch: async (_url, init) => {
 		for (const landingPageUrl of landingPages) init.onRedirect?.({ fromUrl: url, toUrl: landingPageUrl });
-		throw new TransportLadderFailure({ escalatedStatuses: [],
+		throw new TransportLadderFailure({ legs: [], escalatedStatuses: [],
 			previousErrors: landingPages.map(landingPageUrl => new DocumentLandingPageError({ requestedUrl: url, landingPageUrl })),
 			error: new Error("timeout"),
 			retryDisposition: "recoverable",
@@ -2861,7 +2861,7 @@ it("does not replace an unrelated later redirect with the rejected CIA document"
 	const later = "https://www.cia.gov/different-document";
 	const crawl = initCrawlArticle({ now: Date.now, rejectDocumentLandingPage, crawlFetch: async (_url, init) => {
 		init.onRedirect?.({ fromUrl: home, toUrl: later });
-		throw new TransportLadderFailure({ escalatedStatuses: [], previousErrors: [new DocumentLandingPageError({ requestedUrl: url, landingPageUrl: home })], error: new Error("timeout"), retryDisposition: "recoverable" });
+		throw new TransportLadderFailure({ legs: [], escalatedStatuses: [], previousErrors: [new DocumentLandingPageError({ requestedUrl: url, landingPageUrl: home })], error: new Error("timeout"), retryDisposition: "recoverable" });
 	}, siteRules: [], logWarn: () => {}, logError: noopLogError, logInfo: noopLogInfo, logThumbnailNotDelivered: () => {} });
 	expect(await crawl({ chargeOcrPages: undefined, url })).toMatchObject({ status: "failed", finalUrl: later });
 });
