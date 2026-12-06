@@ -163,6 +163,8 @@ export type LambdaPolicy = {
 
 type ZipPackage = { entryPoint: string; outputDir: string; assetDir: string; containerImage?: never };
 
+export type LambdaPackage = ZipPackage | ImagePackage;
+
 type ImagePackage = {
 	/**
 	 * When set, the Lambda is provisioned as a container image instead of
@@ -188,7 +190,7 @@ export class Lambda<const N extends readonly string[] = readonly string[]> exten
 
 	constructor(
 		name: string,
-		args: (ZipPackage | ImagePackage) & {
+		args: LambdaPackage & {
 			environmentNames: N;
 			environment: { [K in NoInfer<N>[number]]: pulumi.Input<string> };
 			memorySize: number;

@@ -16,6 +16,7 @@ import {
 	S3ReadWrite,
 	S3ContentMediaCDN,
 	type LambdaPolicy,
+	createSmartReadlistMatcherLambda,
 } from "@packages/infra-components/infra";
 import {
 	SaveLinkCommand,
@@ -1940,30 +1941,13 @@ const matchSmartReadlistsQueue = new Sqs(SAVE_LINK_DLQ_SOURCES.matchSmartReadlis
 	dlqMaxReceiveCount: MATCH_SMART_READLISTS_MAX_RECEIVE_COUNT,
 });
 
-const matchSmartReadlistsUserArticlesDynamodb = new DynamoDBAccess("match-smart-readlists-user-articles-dynamodb", {
-	tables: [{ arn: userArticlesTableArn, includeIndexes: false }],
-	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:ConditionCheckItem"],
-});
-
-const matchSmartReadlistsSubscriptionProvidersDynamodb = new DynamoDBAccess(
-	"match-smart-readlists-subscription-providers-dynamodb",
-	{
-		tables: [{ arn: subscriptionProvidersTableArn, includeIndexes: false }],
-		actions: ["dynamodb:GetItem"],
+const matchSmartReadlistsLambda = createSmartReadlistMatcherLambda({
+	lambdaPackage: {
+		entryPoint: "./src/runtime/match-smart-readlists.main.ts",
+		outputDir: ".lib/match-smart-readlists",
+		assetDir: "./src",
 	},
-);
-
-const matchSmartReadlistsArticlesDynamodb = new DynamoDBAccess("match-smart-readlists-articles-dynamodb", {
-	tables: [{ arn: articlesTableArn, includeIndexes: true }],
-	actions: ["dynamodb:GetItem", "dynamodb:Query"],
-});
-
-const matchSmartReadlistsLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.matchSmartReadlists, {
-	entryPoint: "./src/runtime/match-smart-readlists.main.ts",
-	outputDir: ".lib/match-smart-readlists",
-	assetDir: "./src",
-	memorySize: 256,
-	timeout: MATCH_SMART_READLISTS_TIMEOUTS.lambdaSeconds,
+	timeoutSeconds: MATCH_SMART_READLISTS_TIMEOUTS.lambdaSeconds,
 	environmentNames: MATCH_SMART_READLISTS_ENV,
 	environment: {
 		DYNAMODB_USER_ARTICLES_TABLE: userArticlesTableName,
@@ -1973,11 +1957,7 @@ const matchSmartReadlistsLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.matchSmartRe
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		READLIST_FIT_ENGINE: readlistFitEngine,
 	},
-	policies: [
-		...matchSmartReadlistsUserArticlesDynamodb.policies,
-		...matchSmartReadlistsSubscriptionProvidersDynamodb.policies,
-		...matchSmartReadlistsArticlesDynamodb.policies,
-	],
+	tables: { userArticlesTableArn, subscriptionProvidersTableArn, articlesTableArn },
 });
 
 eventBus.grantPublish(matchSmartReadlistsLambda);

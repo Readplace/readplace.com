@@ -414,10 +414,24 @@ export type TurnOffSmartReadlistMatching = (params: {
 	slug: ReadlistSlug;
 }) => Promise<{ turnedOff: boolean }>;
 
+export type AcceptedSmartFiling = {
+	revision: number;
+	requestedAt: Date;
+	rowSavedAt: Date;
+	sharedSavedAt: Date;
+};
+
+export type SmartMatchMarkers = {
+	kind: "in-all";
+	savedAt: Date;
+	revisions: ReadonlyMap<ReadlistSlug, number>;
+	filings: ReadonlyMap<ReadlistSlug, AcceptedSmartFiling>;
+};
+
 export type FindSmartMatchRevisions = (params: {
 	userId: UserId;
 	storedKey: string;
-}) => Promise<{ kind: "not-in-all" } | { kind: "in-all"; savedAt: Date; revisions: ReadonlyMap<ReadlistSlug, number> }>;
+}) => Promise<{ kind: "not-in-all" } | SmartMatchMarkers>;
 
 export type RecordSmartMatchRevision = (params: {
 	userId: UserId;
@@ -521,8 +535,7 @@ export type FileIntoLiveReadlistOutcome =
 	| "newer-row-won"
 	| "readlist-gone"
 	| "removed-after-request"
-	| "not-in-all"
-	| "smart-rule-changed";
+	| "not-in-all";
 
 export type FileIntoLiveReadlist = (params: {
 	userId: UserId;
@@ -533,8 +546,27 @@ export type FileIntoLiveReadlist = (params: {
 	suggestionAttribution?: SuggestionAttribution;
 	requestedAt: Date;
 	landsAs: ReadlistFilingLandsAs;
-	smartRule?: { revision: number };
 }) => Promise<{ outcome: FileIntoLiveReadlistOutcome }>;
+
+export type SmartReadlistFilingRefusal = "newer-row-won" | "removed-after-request" | "not-in-all" | "smart-rule-changed";
+
+export type FileSmartReadlistMatch = (params: {
+	userId: UserId;
+	readlist: ReadlistSlug;
+	url: string;
+	provenance: SaveProvenance;
+	landsAs: ReadlistFilingLandsAs;
+	filing: AcceptedSmartFiling;
+}) => Promise<{ outcome: "filed"; filing: AcceptedSmartFiling } | { outcome: SmartReadlistFilingRefusal }>;
+
+export type SharedSavedAtOutcome = "updated" | "already-later" | "article-missing";
+
+export type CompleteSmartReadlistFiling = (params: {
+	userId: UserId;
+	readlist: ReadlistSlug;
+	url: string;
+	filing: AcceptedSmartFiling;
+}) => Promise<{ outcome: "filed"; shared: SharedSavedAtOutcome } | { outcome: SmartReadlistFilingRefusal }>;
 
 export type MarkReadlistArticleViewed = (params: {
 	userId: UserId;

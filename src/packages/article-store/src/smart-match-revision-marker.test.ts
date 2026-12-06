@@ -5,6 +5,7 @@ import { ConditionalCheckFailedException, type DynamoDBDocumentClient } from "@p
 import {
 	initFindSmartMatchRevisions,
 	initRecordSmartMatchRevision,
+	smartFilingAttribute,
 	smartMatchRevisionAttribute,
 } from "./smart-match-revision-marker";
 
@@ -48,6 +49,12 @@ describe("smartMatchRevisionAttribute", () => {
 	});
 });
 
+describe("smartFilingAttribute", () => {
+	it("names one accepted filing per readlist on the All row", () => {
+		assert.equal(smartFilingAttribute(WORK), "smartFiling#work");
+	});
+});
+
 describe("initFindSmartMatchRevisions", () => {
 	it("reads the All row consistently by its stored key", async () => {
 		const commands: Captured[] = [];
@@ -78,6 +85,12 @@ describe("initFindSmartMatchRevisions", () => {
 				"readlistRemovedAt#work": "2026-11-21T08:00:00Z",
 				"smartMatchRevision#work": 2,
 				"smartMatchRevision#home": 5,
+				"smartFiling#work": {
+					revision: 3,
+					requestedAt: "2026-11-20T08:00:00.000Z",
+					rowSavedAt: "2026-11-20T08:00:01.000Z",
+					sharedSavedAt: "2026-11-20T08:05:00.000Z",
+				},
 			},
 		}));
 
@@ -87,6 +100,17 @@ describe("initFindSmartMatchRevisions", () => {
 			revisions: new Map([
 				[WORK, 2],
 				[HOME, 5],
+			]),
+			filings: new Map([
+				[
+					WORK,
+					{
+						revision: 3,
+						requestedAt: new Date("2026-11-20T08:00:00.000Z"),
+						rowSavedAt: new Date("2026-11-20T08:00:01.000Z"),
+						sharedSavedAt: new Date("2026-11-20T08:05:00.000Z"),
+					},
+				],
 			]),
 		});
 	});

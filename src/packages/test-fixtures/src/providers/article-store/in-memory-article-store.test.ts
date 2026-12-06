@@ -13,7 +13,7 @@ import {
 	ReadlistSlugSchema,
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
-import { ArticlePurgedAfterRequest } from "@packages/provider-contracts/article-store";
+import { type AcceptedSmartFiling, ArticlePurgedAfterRequest } from "@packages/provider-contracts/article-store";
 import { EnclosureSchema } from "@packages/media-contracts";
 import type { SaveArticleParams } from "./article-store.types";
 import { initInMemoryArticleStore } from "./in-memory-article-store";
@@ -3452,15 +3452,21 @@ describe("initInMemoryArticleStore smart readlists", () => {
 	const HOME = ReadlistSlugSchema.parse("home");
 	const EFFECTIVE_AT = new Date("2026-11-20T08:00:00.000Z");
 	const rule = { userId: USER_A, slug: WORK, purpose: "Essays on shipping.", effectiveAt: EFFECTIVE_AT };
-	const filing = (smartRule: { revision: number }) => ({
+	const ROW_SAVED_AT = new Date("2026-11-20T09:00:00.000Z");
+	const accepted = (overrides: Partial<AcceptedSmartFiling> = {}): AcceptedSmartFiling => ({
+		revision: 1,
+		requestedAt: new Date(Date.now() + 60_000),
+		rowSavedAt: ROW_SAVED_AT,
+		sharedSavedAt: new Date("2100-01-01T00:00:00.000Z"),
+		...overrides,
+	});
+	const filing = (overrides: Partial<AcceptedSmartFiling> = {}) => ({
 		userId: USER_A,
 		readlist: WORK,
 		url: URL,
-		savedAt: new Date(),
 		provenance: { kind: "web" as const },
-		requestedAt: new Date(Date.now() + 60_000),
 		landsAs: { status: "unread" as const },
-		smartRule,
+		filing: accepted(overrides),
 	});
 	const storeWithWork = async () => {
 		const store = initInMemoryArticleStore();
@@ -3513,18 +3519,103 @@ describe("initInMemoryArticleStore smart readlists", () => {
 		expect(definition?.filing).toEqual({ mode: "smart", purpose: "Essays on teams.", revision: 3, effectiveAt: EFFECTIVE_AT });
 	});
 
-	it("files a smart match only under the readlist's current rule revision", async () => {
+	it("files a smart match only under the readlist's current rule revision, recording the accepted filing", async () => {
 		const store = await storeWithWork();
 		await store.saveArticle(makeArticleParams());
 
-		expect(await store.fileIntoLiveReadlist(filing({ revision: 1 }))).toEqual({ outcome: "smart-rule-changed" });
+		expect(await store.fileSmartReadlistMatch(filing({ revision: 1 }))).toEqual({ outcome: "smart-rule-changed" });
 		await store.setSmartReadlistRule(rule);
 		await store.setSmartReadlistRule(rule);
-		expect(await store.fileIntoLiveReadlist(filing({ revision: 1 }))).toEqual({ outcome: "smart-rule-changed" });
-		expect(await store.fileIntoLiveReadlist(filing({ revision: 2 }))).toEqual({ outcome: "filed" });
-		expect(await initInMemoryArticleStore().fileIntoLiveReadlist(filing({ revision: 2 }))).toEqual({
-			outcome: "smart-rule-changed",
+		expect(await store.fileSmartReadlistMatch(filing({ revision: 1 }))).toEqual({ outcome: "smart-rule-changed" });
+		const kept = filing({ revision: 2 });
+		expect(await store.fileSmartReadlistMatch(kept)).toEqual({ outcome: "filed", filing: kept.filing });
+		expect(await initInMemoryArticleStore().fileSmartReadlistMatch(kept)).toEqual({ outcome: "smart-rule-changed" });
+
+		expect(await store.findReadlistFiling({ userId: USER_A, readlist: WORK, url: URL })).toEqual(
+			expect.objectContaining({ savedAt: ROW_SAVED_AT, status: "unread" }),
+		);
+		expect(await store.findSmartMatchRevisions({ userId: USER_A, storedKey: KEY })).toEqual(
+			expect.objectContaining({ filings: new Map([[WORK, kept.filing]]) }),
+		);
+	});
+
+	it("answers not-in-all and removed-after-request for a smart filing", async () => {
+		const store = await storeWithWork();
+		await store.setSmartReadlistRule(rule);
+
+		expect(await store.fileSmartReadlistMatch(filing())).toEqual({ outcome: "not-in-all" });
+		await store.saveArticle(makeArticleParams());
+		await store.deleteReadlistArticleByUrl({ userId: USER_A, readlist: WORK, url: URL });
+		expect(await store.fileSmartReadlistMatch(filing({ requestedAt: new Date(Date.now() - 60_000) }))).toEqual({
+			outcome: "removed-after-request",
 		});
+	});
+
+	it("answers a lost readlist-row race with the accepted filing of the same membership, and newer-row-won otherwise", async () => {
+		const store = await storeWithWork();
+		await store.setSmartReadlistRule(rule);
+		await store.saveArticle(makeArticleParams());
+		const first = filing();
+		await store.fileSmartReadlistMatch(first);
+
+		expect(await store.fileSmartReadlistMatch(filing({ sharedSavedAt: new Date("2100-02-01T00:00:00.000Z") }))).toEqual({
+			outcome: "filed",
+			filing: first.filing,
+		});
+		expect(await store.fileSmartReadlistMatch(filing({ requestedAt: new Date(Date.now() + 120_000) }))).toEqual({
+			outcome: "newer-row-won",
+		});
+	});
+
+	it("completes an accepted filing's shared timestamp once, keeping a later one and a missing row", async () => {
+		const store = await storeWithWork();
+		await store.setSmartReadlistRule(rule);
+		await store.saveArticle(makeArticleParams());
+		const kept = filing();
+		await store.fileSmartReadlistMatch(kept);
+		const completion = { userId: USER_A, readlist: WORK, url: URL, filing: kept.filing };
+
+		expect(await store.completeSmartReadlistFiling(completion)).toEqual({ outcome: "filed", shared: "updated" });
+		expect((await store.findArticleByUrl(URL))?.savedAt).toEqual(kept.filing.sharedSavedAt);
+		expect(await store.completeSmartReadlistFiling(completion)).toEqual({ outcome: "filed", shared: "already-later" });
+		await store.deleteArticleRow(URL);
+		expect(await store.completeSmartReadlistFiling(completion)).toEqual({ outcome: "filed", shared: "article-missing" });
+	});
+
+	it("refuses to complete a filing whose rule, save, removal, accepted filing or membership changed", async () => {
+		const store = await storeWithWork();
+		await store.setSmartReadlistRule(rule);
+		await store.saveArticle(makeArticleParams());
+		const kept = filing();
+		await store.fileSmartReadlistMatch(kept);
+		const completion = { userId: USER_A, readlist: WORK, url: URL, filing: kept.filing };
+
+		expect(await store.completeSmartReadlistFiling({ ...completion, filing: accepted({ rowSavedAt: new Date(0) }) })).toEqual({
+			outcome: "newer-row-won",
+		});
+		await store.fileIntoLiveReadlist({
+			userId: USER_A,
+			readlist: WORK,
+			url: URL,
+			savedAt: new Date(ROW_SAVED_AT.getTime() + 1),
+			provenance: { kind: "web" },
+			requestedAt: new Date(),
+			landsAs: { status: "unread" },
+		});
+		expect(await store.completeSmartReadlistFiling(completion)).toEqual({ outcome: "newer-row-won" });
+		await store.deleteReadlistArticleByUrl({ userId: USER_A, readlist: WORK, url: URL });
+		expect(
+			await store.completeSmartReadlistFiling({ ...completion, filing: accepted({ requestedAt: new Date(Date.now() - 60_000) }) }),
+		).toEqual({ outcome: "removed-after-request" });
+		await store.deleteAllUserArticles(USER_A);
+		await store.createReadlistDefinition({ userId: USER_A, slug: WORK, label: "Work", createdAt: new Date() });
+		expect(await store.setSmartReadlistRule(rule)).toEqual({ kind: "set", revision: 1 });
+		expect(await store.completeSmartReadlistFiling(completion)).toEqual({ outcome: "not-in-all" });
+		expect(
+			await store.completeSmartReadlistFiling({ ...completion, filing: accepted({ revision: 2 }) }),
+		).toEqual({ outcome: "smart-rule-changed" });
+		await store.saveArticle(makeArticleParams());
+		expect(await store.completeSmartReadlistFiling(completion)).toEqual({ outcome: "newer-row-won" });
 	});
 
 	it("records a readlist's match revision only upward, and only on a row in All", async () => {
@@ -3547,6 +3638,7 @@ describe("initInMemoryArticleStore smart readlists", () => {
 				[WORK, 2],
 				[HOME, 1],
 			]),
+			filings: new Map(),
 		});
 	});
 
