@@ -103,7 +103,6 @@ function pipeline(options: {
 	captureHtml?: string;
 	primaryError?: Error;
 	failPublishOf?: string;
-	http2StreamResetHandoffEnabled?: boolean;
 	paidFetchSucceeds?: boolean;
 }) {
 	const published: Published[] = [];
@@ -147,7 +146,6 @@ function pipeline(options: {
 	const stored: string[] = [];
 	const shared = {
 		crawlAndFinalizeArticle: initCrawlAndFinalizeArticle({ crawlArticle, finalizeArticle }),
-		http2StreamResetHandoffEnabled: options.http2StreamResetHandoffEnabled ?? true,
 		emitSimpleCrawlUnsupported: initEmitSimpleCrawlUnsupported({ publishEvent }),
 		putTierSource: (async (source) => { stored.push(source.url); return source.metadata; }) satisfies PutTierSource,
 		updateFetchTimestamp: async () => {},
@@ -274,15 +272,6 @@ describe.each([
 		expect(run.transitions.map(({ transition, input }) => ({ exhausted: transition === markCrawlExhausted, input }))).toEqual([
 			{ exhausted: true, input: expect.objectContaining({ saveAttemptId: SAVE_ATTEMPT }) },
 		]);
-	});
-
-	it("keeps the original failure during deployment of the consumers", async () => {
-		const run = pipeline({ render: readable, http2StreamResetHandoffEnabled: false });
-
-		await run.deliver(run[handler], message());
-
-		assert.deepEqual(run.all(SimpleCrawlUnsupportedEvent.detailType), []);
-		assert.deepEqual(run.transitions.map(({ transition }) => transition), failedTransitions);
 	});
 
 	it.each([true, false])("keeps the existing blocked fallback when direct rendering succeeds=%s", async (directSucceeds) => {
