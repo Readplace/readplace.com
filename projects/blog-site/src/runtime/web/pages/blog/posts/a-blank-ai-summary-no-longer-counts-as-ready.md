@@ -1,6 +1,6 @@
 ---
 title: "A blank AI summary no longer counts as ready"
-description: "A summary model read 607,914 tokens and answered 10 of whitespace. Readplace stored it as a finished TL;DR. A blank answer now retries until words arrive."
+description: "A summary model read 607,914 tokens and returned an empty summary. Readplace stored it as a finished TL;DR. A blank answer is now retried, then failed."
 excerpt: "607,914 tokens went in, 10 came out, and the 10 held no words. The pipeline filed that as done."
 tldr: "A blank answer from the summary model used to be filed as a finished TL;DR. On 2026-11-11 one call read 607,914 tokens and answered 10 that trimmed to an empty string, and because the answer was valid JSON in the right shape, it passed every check written for broken answers and refusals: Readplace wrote the article as ready with an empty summary and an empty excerpt. A summary that is blank once trimmed now counts as an unusable answer. The job retries like any other model failure, is marked failed when the blanks keep coming, and is repaired by the same pass that heals summaries after a model outage. A second guard sits on the write itself, which refuses to mark any summary ready unless the summary and its excerpt both hold text, so an empty one can't be stored as finished again."
 slug: "a-blank-ai-summary-no-longer-counts-as-ready"
