@@ -106,25 +106,30 @@ describe("a free-plan reader's queue page", () => {
 		expect(lockKeys(polled)).toEqual([]);
 	});
 
-	it("locks the readlist purpose behind the plan chooser on the preferences page", async () => {
+	it.each([
+		["with no toggle in the URL", ""],
+		["with a ticked toggle in the URL", "?smart_toggle=1&smart=1"],
+	])("locks the readlist purpose behind the plan chooser on the preferences page %s", async (_case, query) => {
 		const agent = await freePlanReader();
 
-		const doc = page((await agent.get(`/queue/queues/${WORK}/preferences`)).text);
+		const doc = page((await agent.get(`/queue/queues/${WORK}/preferences${query}`)).text);
+
+		expect(doc.querySelector("#readlist-smart")?.getAttribute("data-test-smart-filing")).toBe("regular");
 
 		const lock = doc.querySelector('#readlist-smart button[data-test-needs-upgrade="make-smart-readlist"]');
 		assert(lock, "the Smart section must carry the needs-upgrade lock");
 		expect(lock.getAttribute("popovertarget")).toBe("subscribe-plans");
-		expect(doc.querySelectorAll('[data-test-form="smart-convert"]')).toHaveLength(0);
+		expect(doc.querySelectorAll('[data-test-form="smart-toggle"], [data-test-form="smart-convert"]')).toHaveLength(0);
 		expect(doc.querySelectorAll('[data-test-action="new-readlist"]')).toHaveLength(1);
 	});
 
-	it("shows an active trial reader the purpose set-up and no lock", async () => {
+	it("shows an active trial reader the Smart Readlist toggle and no lock", async () => {
 		const agent = await readerWithArticleAndReadlist(new Date(Date.now() + ONE_DAY_MS));
 
 		const doc = page((await agent.get(`/queue/queues/${WORK}/preferences`)).text);
 
 		expect(lockKeys(doc)).toEqual([]);
-		expect(doc.querySelectorAll('[data-test-form="smart-convert"]')).toHaveLength(1);
+		expect(doc.querySelectorAll('[data-test-form="smart-toggle"]')).toHaveLength(1);
 	});
 
 	it("offers a regular readlist's Smart section no form and no lock on the iOS surface", async () => {
@@ -132,7 +137,7 @@ describe("a free-plan reader's queue page", () => {
 
 		const doc = page((await agent.get(`/queue/queues/${WORK}/preferences?platform=ios`)).text);
 
-		const smart = doc.querySelector('#readlist-smart[data-test-smart-filing="manual"]');
+		const smart = doc.querySelector('#readlist-smart[data-test-smart-filing="regular"]');
 		assert(smart, "the regular readlist must still render its Smart section");
 		expect(smart.querySelectorAll("form")).toHaveLength(0);
 		expect(smart.querySelectorAll("[data-test-needs-upgrade]")).toHaveLength(0);

@@ -46,7 +46,7 @@ import {
 } from "./readlist-purpose-card.component";
 import { READLIST_PREFERENCES_STYLES } from "./readlist-preferences.styles";
 import type { ReadlistRailViewModel } from "./readlist-rail";
-import { type ReadlistFilingMode, renderReadlistSmartFiling } from "./readlist-smart-filing.component";
+import { type ReadlistSmartView, renderReadlistSmartFiling } from "./readlist-smart-filing.component";
 import { readlistReturnQuery } from "./readlist.url";
 import type { SubscriptionBannerState } from "./readlist.viewmodel";
 
@@ -60,7 +60,7 @@ export interface ReadlistPreferencesViewModel {
 	values: Partial<ReadlistPreferencesWizardViewModel>;
 	wizardOpen: boolean;
 	purposeError?: string;
-	filing: ReadlistFilingMode;
+	smartView: ReadlistSmartView;
 	smartError: string | undefined;
 	inboxes: readonly InboxAddressEntry[] | undefined;
 	inboxCreate: { submittedName: string | undefined; error: InboxNameError | undefined };
@@ -132,7 +132,7 @@ export function ReadlistPreferencesPage(vm: ReadlistPreferencesViewModel): PageB
 		wizardInlineHtml: wizard.inlineHtml,
 		smartFilingHtml: renderReadlistSmartFiling({
 			slug: vm.readlist.slug,
-			mode: vm.filing,
+			view: vm.smartView,
 			standing,
 			offer: vm.rail.offer,
 			error: vm.smartError,

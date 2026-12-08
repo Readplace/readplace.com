@@ -270,15 +270,15 @@ describe("GET /queue/queues/:slug/preferences", () => {
 		assert(browse, "the column must browse the tabs, the panel and the inboxes");
 		const BROWSE_PARTS = [
 			"[data-test-filters]",
-			"[data-test-readlist-inboxes]",
 			"[data-test-smart-filing]",
+			"[data-test-readlist-inboxes]",
 		];
 		expect(Array.from(browse.children, (child) => BROWSE_PARTS.find((part) => child.matches(part)))).toEqual(
 			BROWSE_PARTS,
 		);
 	});
 
-	it("follows the inboxes with the Gmail newsletters section when Gmail is wired", async () => {
+	it("leads with the Smart section and follows the inboxes with the Gmail newsletters section when Gmail is wired", async () => {
 		const gmail = initInMemoryGmailIntegration({
 			grant: { ok: true, grant: { refreshToken: "refresh", accessToken: "access", grantedScope: GMAIL_SCOPES } },
 			addresses: initInMemoryInboxAddress({ now: () => new Date() }),
@@ -291,9 +291,9 @@ describe("GET /queue/queues/:slug/preferences", () => {
 		assert(browse, "the column must browse the tabs, the panel, the inboxes and the Gmail newsletters");
 		const BROWSE_PARTS = [
 			"[data-test-filters]",
+			"[data-test-smart-filing]",
 			"[data-test-readlist-inboxes]",
 			"[data-test-readlist-gmail-senders]",
-			"[data-test-smart-filing]",
 		];
 		expect(Array.from(browse.children, (child) => BROWSE_PARTS.find((part) => child.matches(part)))).toEqual(
 			BROWSE_PARTS,
@@ -495,7 +495,7 @@ describe("GET /queue/queues/:slug/preferences", () => {
 		expect(doc.querySelectorAll("#subscribe-plans")).toHaveLength(1);
 	});
 
-	it("shows an active trial reader today's purpose controls, with no lock on them", async () => {
+	it("shows an active trial reader the Smart Readlist toggle and, once ticked, the purpose form, with no lock on either", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const agent = await loginAgent(harness.server, harness.auth);
 		const slug = await createReadlist(agent, "New Readlist");
@@ -506,12 +506,21 @@ describe("GET /queue/queues/:slug/preferences", () => {
 			trialEndsAt: new Date(Date.now() + 86_400_000).toISOString(),
 		});
 
-		const doc = parse((await agent.get(preferencesPath(slug))).text);
+		const regular = parse((await agent.get(preferencesPath(slug))).text);
+		const draft = parse((await agent.get(`${preferencesPath(slug)}?smart_toggle=1&smart=1`)).text);
 
-		const smart = doc.querySelector("#readlist-smart");
-		assert(smart, "the preferences tab must render its Smart section");
-		expect(smart.querySelectorAll('[data-test-form="smart-convert"]')).toHaveLength(1);
-		expect(smart.querySelectorAll("[data-test-needs-upgrade]")).toHaveLength(0);
+		expect([regular, draft].map((doc) => {
+			const smart = doc.querySelector("#readlist-smart");
+			assert(smart, "the preferences tab must render its Smart section");
+			return {
+				toggle: smart.querySelectorAll('[data-test-form="smart-toggle"]').length,
+				convert: smart.querySelectorAll('[data-test-form="smart-convert"]').length,
+				locks: smart.querySelectorAll("[data-test-needs-upgrade]").length,
+			};
+		})).toEqual([
+			{ toggle: 1, convert: 0, locks: 0 },
+			{ toggle: 1, convert: 1, locks: 0 },
+		]);
 	});
 
 	it("offers the move-or-delete choice from the preferences page too", async () => {
@@ -600,7 +609,7 @@ describe("POST /queue/queues/:slug/preferences", () => {
 
 		const doc = parse((await agent.get(`${preferencesPath(slug)}${query}`)).text);
 
-		expect(purposeSurfaces(doc)).toEqual({ filing: "manual", card: false, popover: false, panel: false });
+		expect(purposeSurfaces(doc)).toEqual({ filing: "regular", card: false, popover: false, panel: false });
 	});
 
 	it("keeps an article filed in the readlist listed after its purpose is edited", async () => {
@@ -626,7 +635,7 @@ describe("POST /queue/queues/:slug/preferences", () => {
 
 		const doc = parse((await agent.get(preferencesPath(untouched))).text);
 
-		expect(purposeSurfaces(doc)).toEqual({ filing: "manual", card: false, popover: false, panel: false });
+		expect(purposeSurfaces(doc)).toEqual({ filing: "regular", card: false, popover: false, panel: false });
 	});
 
 	it("sends an empty purpose back to the tab with the wizard open and the reason shown", async () => {
@@ -1300,7 +1309,7 @@ describe("GET /queue/queues/:slug/preferences inboxes", () => {
 			(await agent.get(`${preferencesPath(slug)}?preferences_error=unknown-inbox`)).text,
 		);
 
-		expect(purposeSurfaces(doc)).toEqual({ filing: "manual", card: false, popover: false, panel: false });
+		expect(purposeSurfaces(doc)).toEqual({ filing: "regular", card: false, popover: false, panel: false });
 		expect(alertOf(doc).visible).toBe(true);
 	});
 });

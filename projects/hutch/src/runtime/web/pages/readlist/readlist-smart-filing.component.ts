@@ -13,7 +13,7 @@ const TEMPLATE = readFileSync(join(__dirname, "readlist-smart-filing.template.ht
 
 const NEWSLETTERS_PATH = "/inbox";
 
-export type ReadlistFilingMode = "legacy" | "manual" | "smart";
+export type ReadlistSmartView = "regular" | "draft" | "smart" | "confirm-off";
 
 export function readlistSmartRulePath(slug: ReadlistSlug): string {
 	return `${readlistPreferencesPath(slug)}/smart`;
@@ -21,6 +21,22 @@ export function readlistSmartRulePath(slug: ReadlistSlug): string {
 
 export function readlistSmartOffPath(slug: ReadlistSlug): string {
 	return `${readlistPreferencesPath(slug)}/smart/off`;
+}
+
+const TOGGLED_VIEWS: Record<"smart" | "regular", Record<"ticked" | "unticked", ReadlistSmartView>> = {
+	smart: { ticked: "smart", unticked: "confirm-off" },
+	regular: { ticked: "draft", unticked: "regular" },
+};
+
+export function readlistSmartViewOf(input: {
+	smart: boolean;
+	standing: UpgradeStanding;
+	toggle: { submitted: boolean; ticked: boolean };
+}): ReadlistSmartView {
+	const kind = input.smart ? "smart" : "regular";
+	if (!input.toggle.submitted) return kind;
+	if (!input.smart && input.standing !== "open") return "regular";
+	return TOGGLED_VIEWS[kind][input.toggle.ticked ? "ticked" : "unticked"];
 }
 
 const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
@@ -41,21 +57,26 @@ const CONVERT_LOCKS: Record<UpgradeStanding, (offer: UpgradeOffer | undefined) =
 
 export function renderReadlistSmartFiling(vm: {
 	slug: ReadlistSlug;
-	mode: ReadlistFilingMode;
+	view: ReadlistSmartView;
 	standing: UpgradeStanding;
 	offer: UpgradeOffer | undefined;
 	error: string | undefined;
 }): string {
-	const smart = vm.mode === "smart";
+	const smart = vm.view === "smart" || vm.view === "confirm-off";
+	const toggle = smart || vm.standing === "open";
 	return render(TEMPLATE, {
 		sectionId: READLIST_SMART_SECTION_ID,
-		mode: vm.mode,
-		smart,
-		paused: smart && vm.standing !== "open",
-		convertForm: vm.standing === "open",
-		convertLocks: CONVERT_LOCKS[vm.standing](vm.offer),
+		view: vm.view,
+		toggle,
+		ticked: vm.view === "smart" || vm.view === "draft",
+		rule: vm.view === "smart",
+		draft: vm.view === "draft",
+		confirmOff: vm.view === "confirm-off",
+		paused: vm.view === "smart" && vm.standing !== "open",
+		convertLocks: smart ? [] : CONVERT_LOCKS[vm.standing](vm.offer),
 		error: vm.error,
 		maxLength: READLIST_PURPOSE_MAX_LENGTH,
+		toggleAction: readlistPreferencesPath(vm.slug),
 		ruleAction: readlistSmartRulePath(vm.slug),
 		turnOffAction: readlistSmartOffPath(vm.slug),
 		newslettersHref: NEWSLETTERS_PATH,

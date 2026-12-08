@@ -371,8 +371,8 @@ describe("empty states", () => {
 		expect(action.hash).toBe("#readlist-smart");
 		const preferences = await agent.get(action.pathname);
 		expect(preferences.status).toBe(200);
-		const addPurpose = parse(preferences.text).querySelector('#readlist-smart [data-test-form="smart-convert"]');
-		assert(addPurpose, "the empty state's preferences link must land on the Smart section's add-purpose form");
+		const addPurpose = parse(preferences.text).querySelector('#readlist-smart [data-test-form="smart-toggle"]');
+		assert(addPurpose, "the empty state's preferences link must land on the Smart section's Smart Readlist toggle");
 	});
 });
 

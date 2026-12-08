@@ -56,9 +56,10 @@ import { type InboxNameError, READLIST_INBOXES_SECTION_ID } from "./readlist-inb
 import { ReadlistPreferencesPage } from "./readlist-preferences.component";
 import { renderReadlistPurposeWizard } from "./readlist-purpose-card.component";
 import { buildReadlistRail } from "./readlist-rail";
+import { readlistSmartViewOf } from "./readlist-smart-filing.component";
 import { READLIST_ERROR_UNKNOWN_READLIST, READLIST_PURPOSE_INVALID_MESSAGE } from "./readlist.error";
 import { PURPOSE_ORIGINS, buildReadlistUrl, readlistPreferencesPath, readlistPurposeLandingPath } from "./readlist.url";
-import { upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
+import { standingOf, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { toSubscriptionBannerState } from "./readlist.viewmodel";
 import { isFreePlanBannerDismissed } from "./free-plan-banner-dismiss";
 
@@ -101,6 +102,8 @@ const PreferencesQuerySchema = z.object({
 	preferences_saved: z.literal("1").optional().catch(undefined),
 	inbox_name: z.string().optional().catch(undefined),
 	inbox_created: AliasNameSchema.optional().catch(undefined),
+	smart_toggle: z.literal("1").optional().catch(undefined),
+	smart: z.literal("1").optional().catch(undefined),
 });
 
 const PurposeOriginQuerySchema = z.object({
@@ -167,25 +170,34 @@ export function initReadlistPreferencesRoutes(deps: {
 		const purpose = readlistPurposeOf(definition);
 		const readlists = readerReadlists(definitions);
 		const accessPromise = deps.getEffectiveAccess(userId);
-		const smart = definition.filing?.mode === "smart";
+		const smartViewPromise = accessPromise.then((resolved) =>
+			readlistSmartViewOf({
+				smart: definition.filing?.mode === "smart",
+				standing: standingOf({ gated: !hasPaidFeatures(resolved), offer: upgradeOfferFor({ req, access: resolved }) }),
+				toggle: { submitted: parsed.smart_toggle !== undefined, ticked: parsed.smart !== undefined },
+			}),
+		);
 		const { loadGmailSenders } = deps;
-		const [access, onboarding, inboxes, nonEmptyReadlists, choices, gmailSenders] = await Promise.all([
+		const [access, smartView, onboarding, inboxes, nonEmptyReadlists, choices, gmailSenders] = await Promise.all([
 			accessPromise,
+			smartViewPromise,
 			accessPromise.then((resolved) => deps.resolveOnboarding(req, userId, resolved, definitions, definition.slug)),
-			smart ? undefined : deps.listInboxAddresses(userId),
+			smartViewPromise.then((view) => (view === "regular" ? deps.listInboxAddresses(userId) : undefined)),
 			deps.findNonEmptyReadlists({ userId, readlists }),
-			deps.listReadlistFitOverrides({ userId, readlist: definition.slug }),
-			smart || loadGmailSenders === undefined
-				? undefined
-				: accessPromise.then((resolved) =>
-					loadGmailSenders({
+			smartViewPromise.then((view) =>
+				view === "draft" ? [] : deps.listReadlistFitOverrides({ userId, readlist: definition.slug }),
+			),
+			Promise.all([accessPromise, smartViewPromise]).then(([resolved, view]) =>
+				view !== "regular" || loadGmailSenders === undefined
+					? undefined
+					: loadGmailSenders({
 						userId,
 						readlist: { slug: definition.slug, label: definition.label },
 						readlists,
 						query: req.query,
 						offer: upgradeOfferFor({ req, access: resolved }),
 					}),
-				),
+			),
 		]);
 		const saved = parsed.preferences_saved !== undefined;
 		const inboxCreated = parsed.inbox_created;
@@ -239,7 +251,7 @@ export function initReadlistPreferencesRoutes(deps: {
 					onboarding,
 					query: req.query,
 					purposeError: error.purposeError,
-					filing: definition.filing?.mode ?? "legacy",
+					smartView,
 					smartError: error.smartPurposeError,
 					cspNonce: requireCspNonce(req),
 				}),
@@ -370,7 +382,7 @@ export function initReadlistPreferencesRoutes(deps: {
 	> = {
 		"unknown-readlist": ({ res }) => unknownReadlist(res),
 		"invalid-purpose": ({ res, slug }) => {
-			res.redirect(303, `${readlistPreferencesPath(slug)}?preferences_error=invalid-smart-purpose`);
+			res.redirect(303, `${readlistPreferencesPath(slug)}?smart_toggle=1&smart=1&preferences_error=invalid-smart-purpose`);
 		},
 	};
 

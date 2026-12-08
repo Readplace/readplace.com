@@ -25,6 +25,18 @@ function purposeSurfaces(doc: Document) {
 	return { filing: smart.getAttribute("data-test-smart-filing"), card: doc.querySelector("[data-test-readlist-purpose]") !== null };
 }
 
+function toggleOf(doc: Document) {
+	const form = doc.querySelector('[data-test-form="smart-toggle"]');
+	assert(form, "the Smart section must lead with its toggle");
+	const checkbox = form.querySelector<HTMLInputElement>('[data-test-field="smart-toggle"]');
+	assert(checkbox, "the toggle must carry its checkbox");
+	return {
+		ticked: checkbox.checked,
+		action: form.getAttribute("action"),
+		label: checkbox.closest("label")?.textContent?.trim(),
+	};
+}
+
 function preferencesPath(slug: string): string {
 	return `/queue/queues/${slug}/preferences`;
 }
@@ -130,21 +142,80 @@ describe("creating a Smart Readlist", () => {
 });
 
 describe("Smart Readlist preferences", () => {
-	it("offers a legacy readlist its destination controls and the convert section", async () => {
+	it("offers a regular readlist its destination controls under an unticked Smart Readlist toggle, first after the tabs", async () => {
 		const { agent } = await setUp();
 		const slug = await createReadlist(agent, { label: "Reading" });
 		const doc = parse((await agent.get(preferencesPath(slug))).text);
 
+		const tabs = doc.querySelector("[data-test-filters]");
+		expect(tabs?.nextElementSibling?.getAttribute("data-test-smart-filing")).toBe("regular");
+		expect(toggleOf(doc)).toEqual({ ticked: false, action: preferencesPath(slug), label: "Make this a Smart Readlist" });
 		expect(doc.querySelector("[data-test-readlist-inboxes]")).not.toBeNull();
-		expect(doc.querySelector('[data-test-smart-filing="manual"] [data-test-form="smart-convert"]')).not.toBeNull();
+		expect(doc.querySelector('[data-test-form="smart-convert"]')).toBeNull();
 		expect(doc.querySelector('[data-test-form="smart-off"]')).toBeNull();
 		expect(doc.querySelector("[data-test-filter-beta]")).not.toBeNull();
+	});
+
+	it("previews a ticked toggle as the purpose form alone, loading no inboxes, Gmail newsletters or choices, and storing nothing", async () => {
+		const gmail = initInMemoryGmailIntegration({
+			grant: { ok: true, grant: { refreshToken: "refresh", accessToken: "access", grantedScope: GMAIL_SCOPES } },
+			addresses: initInMemoryInboxAddress({ now: () => new Date() }),
+		});
+		const fixture = { ...createDefaultTestAppFixture(TEST_APP_ORIGIN), gmailIntegration: gmail.bundle };
+		const listAddresses = fixture.inboxAddress.inboxAddressStore.listAddressesByUserId;
+		const listed: string[] = [];
+		fixture.inboxAddress.inboxAddressStore.listAddressesByUserId = async (userId) => {
+			listed.push(userId);
+			return listAddresses(userId);
+		};
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const slug = await createReadlist(agent, { label: "Reading" });
+		const before = await definitionOf(harness, slug);
+		listed.length = 0;
+
+		const doc = parse((await agent.get(`${preferencesPath(slug)}?smart_toggle=1&smart=1`)).text);
+
+		const section = doc.querySelector('[data-test-smart-filing="draft"]');
+		assert(section, "a ticked toggle must preview the purpose form");
+		expect(toggleOf(doc).ticked).toBe(true);
+		expect(Array.from(section.querySelectorAll("form"), (form) => form.getAttribute("data-test-form"))).toEqual(["smart-toggle", "smart-convert"]);
+		expect(doc.querySelectorAll("[data-test-readlist-inboxes], [data-test-readlist-gmail-senders], [data-test-readlist-choices]")).toHaveLength(0);
+		expect(listed).toEqual([]);
+		expect(await definitionOf(harness, slug)).toEqual(before);
+	});
+
+	it("shows a regular readlist its regular tab when the toggle is submitted unticked", async () => {
+		const { agent } = await setUp();
+		const slug = await createReadlist(agent, { label: "Reading" });
+		const doc = parse((await agent.get(`${preferencesPath(slug)}?smart_toggle=1`)).text);
+
+		expect(doc.querySelector("[data-test-smart-filing]")?.getAttribute("data-test-smart-filing")).toBe("regular");
+		expect(toggleOf(doc).ticked).toBe(false);
+		expect(doc.querySelector("[data-test-readlist-inboxes]")).not.toBeNull();
+	});
+
+	it("asks a Smart Readlist to confirm removing its purpose when the toggle is unticked, and cancels when it is ticked again", async () => {
+		const { agent } = await setUp();
+		const slug = await createReadlist(agent, { label: "Systems", smart: "1", purpose: PURPOSE });
+
+		const unticked = parse((await agent.get(`${preferencesPath(slug)}?smart_toggle=1`)).text);
+		const reticked = parse((await agent.get(`${preferencesPath(slug)}?smart_toggle=1&smart=1`)).text);
+
+		const confirm = unticked.querySelector('[data-test-smart-filing="confirm-off"]');
+		assert(confirm, "an unticked Smart Readlist must ask to confirm");
+		expect(toggleOf(unticked).ticked).toBe(false);
+		expect(confirm.querySelector('[data-test-form="smart-off"]')?.getAttribute("action")).toMatch(new RegExp(`^${preferencesPath(slug)}/smart/off`));
+		expect(confirm.querySelector("[data-test-smart-source]")).toBeNull();
+		expect(reticked.querySelector("[data-test-smart-filing]")?.getAttribute("data-test-smart-filing")).toBe("smart");
+		expect(toggleOf(reticked).ticked).toBe(true);
+		expect(reticked.querySelector('[data-test-form="smart-off"]')).toBeNull();
 	});
 
 	it("names the convert form's purpose field Purpose, with the question as its placeholder", async () => {
 		const { agent } = await setUp();
 		const slug = await createReadlist(agent, { label: "Reading" });
-		const doc = parse((await agent.get(preferencesPath(slug))).text);
+		const doc = parse((await agent.get(`${preferencesPath(slug)}?smart_toggle=1&smart=1`)).text);
 
 		const purpose = doc.querySelector<HTMLTextAreaElement>('[data-test-form="smart-convert"] [data-test-field="smart-purpose"]');
 		assert(purpose, "the convert form must carry its purpose field");
@@ -164,7 +235,7 @@ describe("Smart Readlist preferences", () => {
 		expect(definition?.filing).toMatchObject({ mode: "smart", purpose: PURPOSE });
 	});
 
-	it("shows a Smart Readlist its Purpose card, edit dialog, Sources and Remove purpose under its tabs, and no inboxes, Gmail senders or instructions box", async () => {
+	it("shows a Smart Readlist its Purpose card, edit dialog, a ticked toggle and Sources under its tabs, and no Remove purpose, inboxes, Gmail senders or instructions box", async () => {
 		const gmail = initInMemoryGmailIntegration({
 			grant: { ok: true, grant: { refreshToken: "refresh", accessToken: "access", grantedScope: GMAIL_SCOPES } },
 			addresses: initInMemoryInboxAddress({ now: () => new Date() }),
@@ -191,9 +262,10 @@ describe("Smart Readlist preferences", () => {
 		const afterHeader = header.nextElementSibling;
 		assert(afterHeader, "the Smart section must render a body after its header");
 		expect(afterHeader.classList.contains("readlist-smart__body--divided")).toBe(false);
+		expect(toggleOf(doc).ticked).toBe(true);
 		expect(new URL(section.querySelector('[data-test-smart-source="newsletters"]')?.getAttribute("href") ?? "", TEST_APP_ORIGIN).pathname).toBe("/inbox");
 		expect(new URL(section.querySelector('[data-test-smart-source="gmail"]')?.getAttribute("href") ?? "", TEST_APP_ORIGIN).pathname).toBe("/newsletters/gmail");
-		expect(Array.from(section.querySelectorAll("form"), (form) => form.getAttribute("data-test-form"))).toEqual(["smart-off"]);
+		expect(Array.from(section.querySelectorAll("form"), (form) => form.getAttribute("data-test-form"))).toEqual(["smart-toggle"]);
 	});
 
 	it("edits a Smart Readlist's purpose from the Purpose card's form", async () => {
@@ -224,14 +296,16 @@ describe("Smart Readlist preferences", () => {
 		expect(after.filing).toMatchObject({ mode: "smart", purpose: "Only consensus papers." });
 	});
 
-	it("refuses empty instructions and shows the error", async () => {
+	it("refuses empty instructions and shows the error beside the purpose box, with the toggle still ticked", async () => {
 		const { agent } = await setUp();
 		const slug = await createReadlist(agent, { label: "Systems" });
 		const response = await agent.post(`${preferencesPath(slug)}/smart`).type("form").send({ purpose: " " });
 
-		expect(response.headers.location).toBe(`${preferencesPath(slug)}?preferences_error=invalid-smart-purpose`);
+		expect(response.headers.location).toBe(`${preferencesPath(slug)}?smart_toggle=1&smart=1&preferences_error=invalid-smart-purpose`);
 		const doc = parse((await agent.get(response.headers.location)).text);
-		expect(doc.querySelector("[data-test-smart-purpose-error]")?.textContent).toMatch(/Say what this readlist is for/);
+		expect(doc.querySelector("[data-test-smart-filing]")?.getAttribute("data-test-smart-filing")).toBe("draft");
+		expect(toggleOf(doc).ticked).toBe(true);
+		expect(doc.querySelector('[data-test-form="smart-convert"] [data-test-smart-purpose-error]')?.textContent).toMatch(/Say what this readlist is for/);
 	});
 
 	it("sends a rule change for a readlist the reader does not own back to the readlists", async () => {
@@ -260,7 +334,7 @@ describe("Smart Readlist preferences", () => {
 		const removed = parse((await agent.get(preferencesPath(slug))).text);
 		expect([purposeSurfaces(paused), purposeSurfaces(removed)]).toEqual([
 			{ filing: "smart", card: true },
-			{ filing: "manual", card: false },
+			{ filing: "regular", card: false },
 		]);
 	});
 

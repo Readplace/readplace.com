@@ -125,7 +125,7 @@ describe("Smart Readlist guide", () => {
 		expect(row?.querySelector('[data-test-onboarding-action="set-preferences"]')?.closest("form")?.getAttribute("action")).toBe(`${prefs}#readlist-smart`);
 		expect(count).not.toHaveBeenCalled();
 		const target = await view(`${prefs}#readlist-smart`);
-		expect(target.getElementById("readlist-smart")?.querySelector('[data-test-form="smart-convert"]')).toBeTruthy();
+		expect(target.getElementById("readlist-smart")?.querySelector('[data-test-form="smart-toggle"]')).toBeTruthy();
 	});
 
 	it("skips membership reads for Siren, matching turned off and free access, and resumes on re-upgrade", async () => {

@@ -255,8 +255,10 @@ export const enUS = {
 			purposePlaceholder: "What should this readlist collect?",
 			submit: "Make this a Smart Readlist",
 		},
+		toggle: {
+			apply: "Update",
+		},
 		rule: {
-			title: "Smart matching",
 			body: "Readplace checks each new save from all your sources against this readlist’s purpose.",
 		},
 		sources: {
