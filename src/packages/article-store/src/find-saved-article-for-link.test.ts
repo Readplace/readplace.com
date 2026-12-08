@@ -38,7 +38,7 @@ function savedArticleAt(url: string): SavedArticle {
 	};
 }
 
-function lookup(input: { aliases?: Record<string, string>; saved: string[] }) {
+function lookup(input: { aliases?: Record<string, string>; saved: string[]; recordedDestination?: string }) {
 	const resolved: string[] = [];
 	const rows = new Map(input.saved.map((url) => [ReaderArticleHashId.from(url).value, savedArticleAt(url)]));
 	const find = initFindSavedArticleForLink({
@@ -47,11 +47,28 @@ function lookup(input: { aliases?: Record<string, string>; saved: string[] }) {
 			return input.aliases?.[url] ?? url;
 		},
 		findArticleById: async (id, userId) => (userId === USER ? (rows.get(id.value) ?? null) : null),
+		replaySaveIdentity: async () => input.recordedDestination === undefined
+			? { status: "unresolved" }
+			: { status: "resolved", url: input.recordedDestination, originalUrl: input.recordedDestination },
 	});
 	return { find, resolved };
 }
 
 describe("initFindSavedArticleForLink", () => {
+	const tracker = "https://substack.com/redirect/2/synthetic-redirect";
+	const destination = "https://newsletter.pragmaticengineer.com/p/example?token=synthetic-subscriber";
+
+	it.each([
+		{ saved: [tracker, destination], recordedDestination: destination, kind: "saved", resolvedUrl: destination },
+		{ saved: [tracker], recordedDestination: destination, kind: "saved", resolvedUrl: tracker },
+		{ saved: [], recordedDestination: destination, kind: "not-saved", resolvedUrl: destination },
+		{ saved: [], recordedDestination: undefined, kind: "not-saved", resolvedUrl: tracker },
+	])("looks up the stored versioned tracker destination before the historical key", async ({ saved, recordedDestination, kind, resolvedUrl }) => {
+		const { find } = lookup({ saved, recordedDestination });
+		const result = await find({ userId: USER, url: tracker });
+		expect(result).toMatchObject({ kind, resolvedUrl });
+	});
+
 	it("hands the resolver the URL prepared as a save prepares it", async () => {
 		const { find, resolved } = lookup({ saved: [] });
 

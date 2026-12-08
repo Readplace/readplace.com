@@ -18,6 +18,7 @@ export {
 export { initResolveCanonicalIdentity } from "./resolve-canonical-identity";
 export {
 	cleanWrapperTarget,
+	initReplaySaveIdentity,
 	initResolveSaveIdentity,
 	type ResolveSaveIdentity,
 } from "./resolve-save-identity";

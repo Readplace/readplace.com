@@ -7,7 +7,7 @@ import { Logger, noopLogger } from "@packages/logger";
 import { initFindSavedArticleForLink } from "@packages/article-store";
 import type { ReadlistFitOverriddenLogLine } from "@packages/domain/readlist";
 import type { FileArticleIntoReadlistDetail, RunSavedLinksJobDetail } from "@packages/infra-components";
-import { initResolveCanonicalIdentity } from "@packages/save-article";
+import { initReplaySaveIdentity, initResolveCanonicalIdentity } from "@packages/save-article";
 import type { AnalyticsEvent } from "@packages/web-analytics";
 import type {
 	AuthBundle,
@@ -129,7 +129,9 @@ export function createInboxTestApp(
 				savedDestinationLookups.push(url);
 				return findSavedTrackerDestination(url);
 			},
+			findQueueRowKeys: fixture.articleStore.findQueueRowKeys,
 			findSavedArticleForLink: initFindSavedArticleForLink({
+				replaySaveIdentity: initReplaySaveIdentity({ findIdentityRow: fixture.articleStore.findIdentityRow }),
 				resolveCanonicalIdentity: initResolveCanonicalIdentity({
 					findIdentityRow: fixture.articleStore.findIdentityRow,
 				}),

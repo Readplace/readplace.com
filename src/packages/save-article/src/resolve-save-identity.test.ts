@@ -1,6 +1,7 @@
-import { validateSaveableUrl } from "@packages/domain/article";
+import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
+import { isStoredWrapperUrl, validateSaveableUrl } from "@packages/domain/article";
 import type { IdentityRow } from "@packages/provider-contracts/article-store";
-import { cleanWrapperTarget, initResolveSaveIdentity } from "./resolve-save-identity";
+import { cleanWrapperTarget, initReplaySaveIdentity, initResolveSaveIdentity } from "./resolve-save-identity";
 import type { ResolveWrapperTarget, ResolvedWrapperTarget } from "./resolve-wrapper-target";
 
 const ORIGINAL = "https://publisher.example/article";
@@ -8,6 +9,10 @@ const TRACKER = "https://javascriptweekly.com/link/100000/rss";
 const ARCHIVE = "https://archive.ph/Ab1cD";
 const PRIVATE_ITEM = "https://uploads.readplace.invalid/0123456789abcdef0123456789abcdef";
 const WAYBACK = `https://web.archive.org/web/20260000000000*/${ORIGINAL}`;
+const POST = "https://newsletter.pragmaticengineer.com/p/an-article";
+const HEADLINE = `${POST}?token=synthetic-subscriber`;
+const AUDIO = `${HEADLINE}&play_audio=true`;
+const VERSIONED = "https://substack.com/redirect/2/synthetic-redirect-token";
 
 function harness(options: {
 	rows?: Record<string, IdentityRow | undefined>;
@@ -39,6 +44,61 @@ function resolved({ url, source }: { url: string; source?: string }) {
 }
 
 describe("save identity", () => {
+	it.each([[HEADLINE, VERSIONED, AUDIO], [VERSIONED, AUDIO, HEADLINE]])(
+		"resolves the Substack headline and tracker to the same key in either arrival order",
+		async (...urls) => {
+			const h = harness({ targets: { [VERSIONED]: { url: `${HEADLINE}&r=reader&utm_medium=email` } } });
+			const keys = new Set<string>();
+			for (const url of [...urls, VERSIONED]) {
+				const identity = await h.resolve(url);
+				expect(identity.status).toBe("resolved");
+				if (identity.status === "resolved") keys.add(ArticleResourceUniqueId.parse(identity.url).value);
+			}
+			expect(keys).toEqual(new Set([HEADLINE, AUDIO].map((url) => ArticleResourceUniqueId.parse(url).value)));
+			expect(h.requests).toEqual([VERSIONED]);
+		},
+	);
+
+	it.each([
+		[`${POST}?token=other-subscriber&r=reader`, `${POST}?token=other-subscriber`],
+		[`${AUDIO}&r=reader`, AUDIO],
+		[`${POST}-two?r=reader&token=synthetic-subscriber`, `${POST}-two?token=synthetic-subscriber`],
+		["https://publisher.example/p/other?r=edition", "https://publisher.example/p/other?r=edition"],
+		["https://newsletter.pragmaticengineer.com/archive?r=edition", "https://newsletter.pragmaticengineer.com/archive?r=edition"],
+	])("keeps the destination's meaningful parameters in %s", async (redirected, expected) => {
+		const h = harness({ targets: { [VERSIONED]: { url: redirected } } });
+		expect(await h.resolve(VERSIONED)).toEqual(resolved({ url: expected, source: VERSIONED }));
+	});
+
+	it("uses the recorded destination of an occupied tracker article without claiming a content source", async () => {
+		const occupied = { kind: "article", originalUrl: `${HEADLINE}&r=reader` } as const;
+		const h = harness({ rows: { [VERSIONED]: occupied }, occupied });
+		expect(await h.resolve(VERSIONED)).toEqual(resolved({ url: HEADLINE }));
+		expect(await h.resolve(VERSIONED)).toEqual(resolved({ url: HEADLINE }));
+		expect(h.requests).toEqual([]);
+		expect(isStoredWrapperUrl(VERSIONED)).toBe(false);
+	});
+
+	it("validates the destination of a recorded source binding before using it", async () => {
+		const replay = initReplaySaveIdentity({ findIdentityRow: async (url) => url === VERSIONED
+			? { kind: "article", sourceBinding: { contentSourceUrl: VERSIONED, sourceOriginalUrl: `${HEADLINE}&r=reader` } }
+			: { kind: "absent" },
+		});
+		expect(await replay(VERSIONED)).toEqual(resolved({ url: HEADLINE }));
+		expect(await replay("https://substack.com/redirect/2/unresolved")).toEqual({ status: "unresolved" });
+	});
+
+	it.each([undefined, VERSIONED, "http://localhost/admin", PRIVATE_ITEM])(
+		"rejects an unverified versioned redirect even if its token names a destination (%s)",
+		async (originalUrl) => {
+			const encoded = Buffer.from(JSON.stringify({ url: HEADLINE })).toString("base64url");
+			const tracker = `https://substack.com/redirect/2/${encoded}`;
+			const h = harness({ rows: { [tracker]: { kind: "article", originalUrl } } });
+			expect(await h.resolve(tracker)).toEqual({ status: "unresolved" });
+			expect(h.claims).toEqual([]);
+		},
+	);
+
 	it("refuses to save a private item identity without claiming an alias", async () => {
 		const h = harness({ rows: { [PRIVATE_ITEM]: { kind: "article" } } });
 		expect(await h.resolve(PRIVATE_ITEM)).toEqual({ status: "unresolved" });

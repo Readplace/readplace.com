@@ -173,6 +173,7 @@ export {
 	isWrapperUrl,
 	pageHostUrl,
 	stripRedirectAddedParams,
+	isSubstackVersionedRedirect,
 	unwrapWrapperUrl,
 	wrapperFamilyOf,
 	type UnwrappedUrl,

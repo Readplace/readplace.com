@@ -9,7 +9,7 @@ import {
 import type { InboxEmailEntry } from "@packages/domain/inbox";
 import { type ReadlistFitOverriddenLogLine, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { initFindSavedArticleForLink } from "@packages/article-store";
-import { initResolveCanonicalIdentity } from "@packages/save-article";
+import { initReplaySaveIdentity, initResolveCanonicalIdentity } from "@packages/save-article";
 import type { UserId } from "@packages/domain/user";
 import { Logger, consoleLogger, formatErrorLogLine } from "@packages/logger";
 import { SESSION_COOKIE_NAME, initResolveLogin } from "@packages/web-session";
@@ -222,7 +222,9 @@ async function main(): Promise<void> {
 			findSavedTrackerDestination: initFindSavedTrackerDestination({
 				findIdentityRow: fixture.articleStore.findIdentityRow,
 			}),
+			findQueueRowKeys: fixture.articleStore.findQueueRowKeys,
 			findSavedArticleForLink: initFindSavedArticleForLink({
+				replaySaveIdentity: initReplaySaveIdentity({ findIdentityRow: fixture.articleStore.findIdentityRow }),
 				resolveCanonicalIdentity: initResolveCanonicalIdentity({
 					findIdentityRow: fixture.articleStore.findIdentityRow,
 				}),

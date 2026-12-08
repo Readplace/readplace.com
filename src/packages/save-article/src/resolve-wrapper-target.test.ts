@@ -104,6 +104,16 @@ describe("initResolveWrapperTarget", () => {
 	});
 
 	describe("newsletter trackers", () => {
+		it("requires a redirect response for the versioned Substack tracker", async () => {
+			const versioned = "https://substack.com/redirect/2/synthetic-token";
+			const first = scriptedTrackerHops({ [versioned]: () => redirect(PUBLISHER) });
+			const refused = scriptedTrackerHops({ [versioned]: () => new Response("Unavailable", { status: 404 }) });
+			expect(await createResolver({ fetchTrackerHop: first.fetchTrackerHop }).resolve(versioned)).toEqual({ url: PUBLISHER });
+			expect(await createResolver({ fetchTrackerHop: refused.fetchTrackerHop }).resolve(versioned)).toBeUndefined();
+			expect(first.requests.map(({ url }) => url)).toEqual([versioned]);
+			expect(refused.requests.map(({ url }) => url)).toEqual([versioned]);
+		});
+
 		it("returns the first hop that leaves the tracker family without fetching it", async () => {
 			const { fetchTrackerHop, requests } = scriptedTrackerHops({ [TRACKER]: () => redirect(PUBLISHER, 301) });
 			const { resolve, lines } = createResolver({ fetchTrackerHop });

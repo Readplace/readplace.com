@@ -5,6 +5,7 @@ const { setTimeout: delay } = require("node:timers/promises");
 const { randomUUID } = require("node:crypto");
 const exerciseHandPickedWriters = require("./hand-picked-writers.test.cjs");
 const exerciseHandPicked = require("./hand-picked-reconciliation.test.cjs");
+const exerciseSubstackRepair = require("./repair-substack-redirect-memberships.test.cjs");
 const { createRequire } = require("node:module");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
@@ -327,6 +328,7 @@ async function main(endpoint) {
 		await readEverywhereScenarios({ client, saves, users, articles, store, put, get, setInstant: at => { instant = at; }, now });
 		await exerciseHandPickedWriters({ client, saves, articles, put, get, now, remove: (TableName, Key) => client.send(new DeleteCommand({ TableName, Key })) });
 		await exerciseHandPicked({ client, saves, users, articles, put, get, now });
+		await exerciseSubstackRepair({ client, saves, articles, put, get, remove: (TableName, Key) => client.send(new DeleteCommand({ TableName, Key })) });
 		console.log("Bulk recovery passed with " + steps + " execution checkpoints.");
 	} finally {
 		await Promise.all(tables.map(TableName => dynamo.send(new DeleteTableCommand({ TableName }))));

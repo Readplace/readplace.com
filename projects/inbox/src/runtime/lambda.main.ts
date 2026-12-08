@@ -19,6 +19,7 @@ import {
 	initCanonicalAliasStore,
 	initDynamoDbEngagementActivity,
 	initDynamoDbReadlistFitOverrides,
+	initDynamoDbFindQueueRowKeys,
 	initDynamoDbSavedArticleStore,
 	initFindSavedArticleForLink,
 	initS3ReadContent,
@@ -34,7 +35,7 @@ import {
 	RunSavedLinksJobCommand,
 } from "@packages/infra-components";
 import type { ReadlistFitOverriddenLogLine } from "@packages/domain/readlist";
-import { initResolveCanonicalIdentity } from "@packages/save-article";
+import { initReplaySaveIdentity, initResolveCanonicalIdentity } from "@packages/save-article";
 import { EventBridgeClient, initEventBridgePublisher } from "@packages/infra-components/runtime";
 import { initDynamoDbSubscriptionRead } from "@packages/subscription-access";
 import { type AnalyticsEvent, isHttpsOrigin } from "@packages/web-analytics";
@@ -101,6 +102,7 @@ const removedLinks = initDynamoDbRemovedLinks({
 });
 const findSavedArticleForLink = initFindSavedArticleForLink({
 	resolveCanonicalIdentity: initResolveCanonicalIdentity({ findIdentityRow }),
+	replaySaveIdentity: initReplaySaveIdentity({ findIdentityRow }),
 	findArticleById: savedArticleStore.findArticleById,
 });
 
@@ -150,6 +152,7 @@ const application = express()
 				}),
 				readEmailContent,
 				findSavedTrackerDestination: initFindSavedTrackerDestination({ findIdentityRow }),
+				findQueueRowKeys: initDynamoDbFindQueueRowKeys({ client, userArticlesTableName }),
 				publishSubmitLink: (input) => publishEvent(SubmitLinkCommand, input),
 				publishCrawlPreview: (input) => publishEvent(CrawlEmailLinkPreview, input),
 				publishSavedLinkTriaged: (input) => publishEvent(EmailLinksTriagedEvent, input),

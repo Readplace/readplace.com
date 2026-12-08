@@ -11,6 +11,8 @@ const NOW = new Date("2026-11-03T10:00:00.000Z");
 const ORIGINAL = "https://publisher.example/article";
 const ALIAS_TARGET = "https://publisher.example/canonical";
 const TRACKER = "https://javascriptweekly.com/link/100000/rss";
+const VERSIONED_TRACKER = "https://substack.com/redirect/2/synthetic-token";
+const SUBSCRIBER_POST = "https://newsletter.pragmaticengineer.com/p/article?token=synthetic-subscriber";
 const OVERSIZED_TRACKER = `https://link.mail.beehiiv.com/ss/c/u001.${"a".repeat(2800)}`;
 const ARCHIVE = "https://archive.ph/Ab1cD";
 const LINKEDIN_EMAIL_LINK = "https://www.linkedin.com/comm/feed/update/urn:li:activity:7000000000000000001";
@@ -57,6 +59,10 @@ const branches: Branch[] = [
 	} },
 	{ name: "an archive capture whose embedded host is normalised", raw: "https://web.archive.org/web/2026/https://twitter.com/person/status/1" },
 	{ name: "a tracker followed over the network", raw: TRACKER, targets: { [TRACKER]: { url: ORIGINAL, contentSourceUrl: TRACKER } } },
+	{ name: "an occupied versioned Substack tracker with a recorded destination", raw: VERSIONED_TRACKER, rows: async (store) => {
+		await store.saveArticleGlobally(articleRow(VERSIONED_TRACKER));
+		await store.setDisplayUrl({ url: VERSIONED_TRACKER, displayUrl: `${SUBSCRIBER_POST}&r=reader` });
+	} },
 	{ name: "an oversized tracker followed over the network", raw: OVERSIZED_TRACKER, targets: { [OVERSIZED_TRACKER]: { url: ORIGINAL, contentSourceUrl: OVERSIZED_TRACKER } } },
 	{ name: "a tracker followed through an archive", raw: TRACKER, targets: {
 		[TRACKER]: { url: ARCHIVE, contentSourceUrl: TRACKER },

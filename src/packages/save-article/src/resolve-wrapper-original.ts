@@ -1,5 +1,7 @@
 import {
 	isArchiveHost,
+	isSubstackVersionedRedirect,
+	isWrapperUrl,
 	stripRedirectAddedParams,
 	unwrapWrapperUrl,
 	type ValidateSaveableUrl,
@@ -49,7 +51,15 @@ export function initResolveWrapperOriginal(deps: {
 			if (family === "archive-outbound") return { status: "unresolved" };
 			if (params.useStoredBinding) {
 				const row = await deps.findIdentityRow(current);
-				if (row.kind !== "absent" && row.sourceBinding !== undefined) {
+				if (row.kind === "article" && isSubstackVersionedRedirect(current)) {
+					const recorded = row.sourceBinding?.sourceOriginalUrl ?? row.originalUrl;
+					const destination = withNewSavePreparation(deps.validateUrl)(
+						stripRedirectAddedParams({ wrapperUrl: current, targetUrl: recorded ?? current }),
+					);
+					if (destination.status === "SUCCESS" && !isWrapperUrl(destination.url)) {
+						return { status: "resolved", originalUrl: destination.url };
+					}
+				} else if (row.kind !== "absent" && row.sourceBinding !== undefined) {
 					contentSourceUrl ??= row.sourceBinding.contentSourceUrl;
 					current = row.sourceBinding.sourceOriginalUrl;
 					continue;

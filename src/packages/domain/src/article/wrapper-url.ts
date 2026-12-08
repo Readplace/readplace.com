@@ -36,6 +36,8 @@ const WEEKLYFILET_LINK_PATH = /^\/r\/[0-9a-f]+$/i;
 const SUBSTACK_SHARE_PATH = /^\/pub\/[^/]+\/p\/[^/]+$/;
 const SUBSTACK_APP_LINK_PATH = /^\/app-link\/post$/;
 const SUBSTACK_REDIRECT_PATH = /^\/redirect\/[^/]+$/;
+const SUBSTACK_VERSIONED_REDIRECT_PATH = /^\/redirect\/2\/[^/]+$/;
+const PRAGMATIC_ENGINEER_POST_PATH = /^\/p\/[^/]+\/?$/;
 const OPAQUE_TOKEN_PATH = /^\/[A-Za-z0-9_-]+$/;
 const GOOGLE_SHARE_HOP_PATH = /^\/share\.google$/;
 const TWEET_INTENT_PATH = /^\/intent\/(?:tweet|post)$/;
@@ -80,6 +82,11 @@ type TrackerRule = {
 };
 
 const SUBSTACK_APP_LINK: TrackerRule = { host: "substack.com", path: SUBSTACK_APP_LINK_PATH };
+const SUBSTACK_VERSIONED_REDIRECT: TrackerRule = {
+	host: "substack.com",
+	path: SUBSTACK_VERSIONED_REDIRECT_PATH,
+	newSavesOnly: true,
+};
 
 const NEWSLETTER_TRACKERS: readonly TrackerRule[] = [
 	{ host: "leadershipintech.com", path: BONOBO_LINK_PATH },
@@ -91,6 +98,7 @@ const NEWSLETTER_TRACKERS: readonly TrackerRule[] = [
 	{ host: "open.substack.com", path: SUBSTACK_SHARE_PATH },
 	SUBSTACK_APP_LINK,
 	{ host: "substack.com", path: SUBSTACK_REDIRECT_PATH },
+	SUBSTACK_VERSIONED_REDIRECT,
 	{ host: "share.google", path: OPAQUE_TOKEN_PATH },
 	{ host: "www.google.com", path: GOOGLE_SHARE_HOP_PATH, requiresParam: "q" },
 	{ host: "semafor.com", path: SEMAFOR_SHORT_LINK_PATH },
@@ -282,6 +290,10 @@ export function isUnlockableTrackerUrl(url: string): boolean {
 	return trackerRuleOf(url)?.unlockOnChallenge === true;
 }
 
+export function isSubstackVersionedRedirect(url: string): boolean {
+	return trackerRuleOf(url) === SUBSTACK_VERSIONED_REDIRECT;
+}
+
 function unwrapTweetIntent(url: string, parsed: URL): UnwrappedUrl {
 	const shared = parsed.searchParams.get("url");
 	if (shared === null) return { url };
@@ -312,6 +324,13 @@ export function stripRedirectAddedParams(params: { wrapperUrl: string; targetUrl
 	if (wrapper === undefined || !SUBSTACK_HOSTS.has(hostnameOf(wrapper))) return params.targetUrl;
 	const target = parseHttpUrl(params.targetUrl);
 	if (target === undefined) return params.targetUrl;
+	if (matchesTracker(SUBSTACK_VERSIONED_REDIRECT, hostnameOf(wrapper), wrapper)) {
+		if (hostnameOf(target) !== "newsletter.pragmaticengineer.com" || !PRAGMATIC_ENGINEER_POST_PATH.test(target.pathname)) {
+			return params.targetUrl;
+		}
+		target.searchParams.delete("r");
+		return target.href;
+	}
 	for (const name of SUBSTACK_REDIRECT_PARAMS) target.searchParams.delete(name);
 	if (matchesTracker(SUBSTACK_APP_LINK, hostnameOf(wrapper), wrapper)) {
 		for (const name of SUBSTACK_COMMENT_VIEW_PARAMS) target.searchParams.delete(name);

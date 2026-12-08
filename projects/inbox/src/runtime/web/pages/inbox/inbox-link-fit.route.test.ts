@@ -25,6 +25,7 @@ const WORK = ReadlistSlugSchema.parse("work");
 const PURPOSE_VERSION = ReadlistPurposeVersionSchema.parse("0123456789ab");
 const KEPT_URL = "https://example.com/refactoring";
 const DROPPED_URL = "https://example.com/launch";
+const VERSIONED_TRACKER = "https://substack.com/redirect/2/synthetic-redirect";
 const ONE_DAY_MS = 86_400_000;
 const detailPath = `/inbox/${encodeURIComponent(SK)}`;
 
@@ -159,6 +160,26 @@ const countWork = (fixture: Fixture, userId: UserId) =>
 
 const fitPath = (ordinal: string, query = "") =>
 	`/inbox/${encodeURIComponent(SK)}/links/${ordinal}/fit${query}`;
+
+it.each([true, false])("uses the historical tracker destination when it is saved (%s)", async (destinationSaved) => {
+	const { fixture, harness, userId, choose } = await setUp({ links: [
+		{ ordinal: EmailLinkOrdinalSchema.parse("0001"), url: VERSIONED_TRACKER },
+	] });
+	await fixture.articleStore.saveArticleGlobally({
+		url: VERSIONED_TRACKER,
+		metadata: { title: "Tracker", siteName: "Substack", excerpt: "", wordCount: 0 },
+		estimatedReadTime: MinutesSchema.parse(0),
+		savedAt: new Date("2026-06-24T09:01:00.000Z"),
+	});
+	await fixture.articleStore.setDisplayUrl({ url: VERSIONED_TRACKER, displayUrl: DROPPED_URL });
+	if (destinationSaved) await saveInto(fixture, { userId, url: DROPPED_URL });
+
+	const response = await choose("0001", "keep").set("HX-Request", "true");
+
+	expect(response.status).toBe(200);
+	expect(harness.submittedLinks.map(({ url }) => url)).toEqual(destinationSaved ? [] : [VERSIONED_TRACKER]);
+	expect(harness.filedArticles.map(({ url }) => url)).toEqual([VERSIONED_TRACKER]);
+});
 
 async function setUp(input: Parameters<typeof seed>[1] = {}, now = new Date("2026-06-25T10:00:00.000Z")) {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);

@@ -13,7 +13,7 @@ import {
 } from "@packages/domain/article";
 import type { ClaimCanonicalAlias, FindIdentityRow } from "@packages/provider-contracts/article-store";
 import type { SaveIdentityResult } from "@packages/provider-contracts/article-freshness";
-import type { ResolveWrapperTarget } from "./resolve-wrapper-target";
+import { neverResolveWrapperTarget, type ResolveWrapperTarget } from "./resolve-wrapper-target";
 import { initResolveWrapperOriginal } from "./resolve-wrapper-original";
 
 export type ResolveSaveIdentity = (url: string) => Promise<SaveIdentityResult>;
@@ -30,6 +30,16 @@ interface ResolveSaveIdentityDependencies {
 	claimAlias: ClaimCanonicalAlias;
 	resolveWrapperTarget: ResolveWrapperTarget;
 	now: () => Date;
+}
+
+export function initReplaySaveIdentity(deps: { findIdentityRow: FindIdentityRow }): ResolveSaveIdentity {
+	return initResolveSaveIdentity({
+		findIdentityRow: deps.findIdentityRow,
+		validateUrl: validateSaveableUrl,
+		resolveWrapperTarget: neverResolveWrapperTarget,
+		claimAlias: async () => {},
+		now: () => new Date(),
+	});
 }
 
 export function initResolveSaveIdentity(deps: ResolveSaveIdentityDependencies): ResolveSaveIdentity {

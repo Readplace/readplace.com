@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import request from "supertest";
 import { ImportSessionIdSchema } from "@packages/domain/import-session";
+import { MinutesSchema } from "@packages/domain/article";
 import { useTestServer, loginAgent } from "../../../test-app";
 import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import { iconSvg } from "@packages/ui-icons";
@@ -1135,6 +1136,31 @@ describe("Import routes", () => {
 			assert(userId, "user must exist");
 			const result = await harness.articleStore.findArticlesByUser({ userId });
 			expect(result.articles.map((article) => article.url)).toEqual(["https://www.amazon.com.au/dp/1492043451"]);
+		});
+
+		it("imports a recorded Substack redirect into its destination membership and keeps audio separate", async () => {
+			const tracker = "https://substack.com/redirect/2/synthetic-redirect";
+			const headline = "https://newsletter.pragmaticengineer.com/p/example?token=synthetic-subscriber";
+			const audio = `${headline}&play_audio=true`;
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			await fixture.articleStore.saveArticleGlobally({
+				url: tracker,
+				metadata: { title: "Tracker", siteName: "Substack", excerpt: "", wordCount: 0 },
+				estimatedReadTime: MinutesSchema.parse(0),
+				savedAt: new Date("2026-11-18T10:00:00.000Z"),
+			});
+			await fixture.articleStore.setDisplayUrl({ url: tracker, displayUrl: `${headline}&r=reader` });
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			const { body, contentType } = multipartBody("urls.txt", Buffer.from([tracker, headline, audio].join("\n")));
+			const create = await agent.post("/import?utm_source=import-acquire&utm_medium=internal&utm_content=upload-file")
+				.set("Content-Type", contentType).send(body);
+			expect((await agent.post(`${create.headers.location}/commit`)).status).toBe(303);
+			const user = await harness.auth.findUserByEmail("test@example.com");
+			assert(user);
+			expect((await fixture.articleStore.findArticlesByUser({ userId: user.userId })).articles.map(({ url }) => url).sort())
+				.toEqual([headline, audio].sort());
+			expect(fixture.wrapperTarget.calls).toEqual([]);
 		});
 
 		it("asks to resurface nothing, so a thousands-of-links commit costs no per-link selection", async () => {

@@ -218,6 +218,39 @@ async function run(handler: ReturnType<typeof createHandler>, event: SQSEvent) {
 }
 
 describe("initSubmitLinkCommandHandler", () => {
+	it.each([true, false])("deduplicates newsletter Substack saves while keeping the audio link (tracker first: %s)", async (trackerFirst) => {
+		const tracker = "https://substack.com/redirect/2/synthetic-redirect";
+		const headline = "https://newsletter.pragmaticengineer.com/p/example?token=synthetic-subscriber";
+		const audio = `${headline}&play_audio=true`;
+		const store = initInMemoryArticleStore();
+		const requests: string[] = [];
+		const { refreshArticleIfStale } = initSubmitFreshness({
+			resolveSaveIdentity: initResolveSaveIdentity({
+				validateUrl: validateSaveableUrl,
+				findIdentityRow: store.findIdentityRow,
+				claimAlias: store.claimAlias,
+				resolveWrapperTarget: async (url) => {
+					requests.push(url);
+					return { url: `${headline}&r=reader` };
+				},
+				now: fixedNow,
+			}),
+			findArticleByUrl: store.findArticleByUrl,
+			findArticleCrawlStatus: async () => ({ status: "ready" }),
+			requestStaleCheck: async () => {},
+		});
+		const submit = createHandler({ refreshArticleIfStale, saveArticleAsRequested: store.saveArticleAsRequested, allocateSavedAt: store.allocateSavedAt });
+		const order = trackerFirst ? [tracker, audio, headline] : [headline, audio, tracker];
+		for (const url of [...order, tracker]) {
+			const event = createSqsEvent([{ url, userId, provenance: { kind: "email", senderEmail: "letter@example.com" }, saveTrigger: "automatic" }]);
+			expect((await run(submit, event)).batchItemFailures).toEqual([]);
+		}
+		const urls = [tracker, headline, audio];
+		expect((await store.findQueueRowKeys({ userId, urls })).map(({ url }) => url).sort())
+			.toEqual([headline, audio].map((url) => ArticleResourceUniqueId.parse(url).value).sort());
+		expect(requests).toEqual([tracker]);
+	});
+
 	it("saves an oversized newsletter tracker at its destination and reuses the bounded alias on a repeated submission", async () => {
 		const tracker = `https://link.mail.beehiiv.com/ss/c/u001.${"a".repeat(2800)}`;
 		const destination = "https://publisher.example/article";

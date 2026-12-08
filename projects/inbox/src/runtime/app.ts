@@ -14,7 +14,7 @@ import type {
 	InboxEmailStore,
 	InboxSavedLinkStore,
 } from "@packages/domain/inbox";
-import type { ContentProvider, HasHeldLinks, HasNewsletterLink } from "@packages/provider-contracts/article-store";
+import type { ContentProvider, FindQueueRowKeys, HasHeldLinks, HasNewsletterLink } from "@packages/provider-contracts/article-store";
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
 import type {
 	FindUserById,
@@ -72,6 +72,7 @@ export function createInboxApp(
 		inboxSavedLinkStore: InboxSavedLinkStore;
 		readEmailContent: ContentProvider;
 		findSavedTrackerDestination: FindSavedTrackerDestination;
+		findQueueRowKeys: FindQueueRowKeys;
 		publishSubmitLink: (input: {
 			userId: UserId;
 			url: string;
@@ -186,6 +187,7 @@ export function createInboxApp(
 		inboxSavedLinkStore: deps.inboxSavedLinkStore,
 		readEmailContent: deps.readEmailContent,
 		findSavedTrackerDestination: deps.findSavedTrackerDestination,
+		findQueueRowKeys: deps.findQueueRowKeys,
 		publishSubmitLink: deps.publishSubmitLink,
 		publishCrawlPreview: deps.publishCrawlPreview,
 		publishSavedLinkTriaged: deps.publishSavedLinkTriaged,

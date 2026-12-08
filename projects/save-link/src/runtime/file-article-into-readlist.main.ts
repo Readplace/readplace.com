@@ -14,7 +14,7 @@ import { consoleLogger, Logger } from "@packages/logger";
 import { createDynamoDocumentClient } from "@packages/storage-client";
 import { readEnv } from "@packages/require-env";
 import { FILE_ARTICLE_INTO_READLIST_ENV } from "./file-article-into-readlist.env";
-import { initFileRequestedArticleIntoReadlist, initResolveCanonicalIdentity } from "@packages/save-article";
+import { initFileRequestedArticleIntoReadlist, initReplaySaveIdentity, initResolveCanonicalIdentity } from "@packages/save-article";
 import { initFileArticleIntoReadlistCommandHandler } from "./domain/file-article-into-readlist/file-article-into-readlist-command-handler";
 
 const env = readEnv(FILE_ARTICLE_INTO_READLIST_ENV);
@@ -59,6 +59,7 @@ const { publishEvent } = initEventBridgePublisher({
 
 export const handler = initFileArticleIntoReadlistCommandHandler({
 	findSavedArticleForLink: initFindSavedArticleForLink({
+		replaySaveIdentity: initReplaySaveIdentity({ findIdentityRow: canonicalAlias.findIdentityRow }),
 		resolveCanonicalIdentity,
 		findArticleById: savedArticleStore.findArticleById,
 	}),

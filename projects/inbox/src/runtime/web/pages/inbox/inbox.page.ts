@@ -11,7 +11,7 @@ import {
 	isExcludedLink,
 	parseInboxHighlight,
 } from "@packages/domain/inbox";
-import { newSaveAttemptId, wrapperFamilyOf, newsletterLinksLineOf } from "@packages/domain/article";
+import { isSubstackVersionedRedirect, newSaveAttemptId, wrapperFamilyOf, newsletterLinksLineOf } from "@packages/domain/article";
 import type { SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
 import {
 	DEFAULT_READLIST_SLUG,
@@ -36,6 +36,7 @@ import type {
 	DeleteReadlistArticleByUrl,
 	DeleteReadlistFitOverride,
 	FindSavedArticleForLink,
+	FindQueueRowKeys,
 	ListReadlistFitOverrides,
 	ListUserSavesForUrl,
 	RecordReadlistFitOverride,
@@ -130,6 +131,7 @@ interface InboxDependencies extends InboxReadlistFitDependencies {
 	inboxSavedLinkStore: InboxSavedLinkStore;
 	readEmailContent: ContentProvider;
 	findSavedTrackerDestination: FindSavedTrackerDestination;
+	findQueueRowKeys: FindQueueRowKeys;
 	imagesCdnBaseUrl: string;
 	logError: LogError;
 	buildBannerState: BuildBannerState;
@@ -263,11 +265,23 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 	const findLinkSaveStates = async (input: {
 		userId: UserId;
 		links: readonly InboxEmailLinkEntry[];
-	}): Promise<ReadonlyMap<string, InboxLinkSaveState>> =>
-		deps.inboxSavedLinkStore.findSavedLinks({
+	}): Promise<ReadonlyMap<string, InboxLinkSaveState>> => {
+		const states = new Map(await deps.inboxSavedLinkStore.findSavedLinks({
 			userId: input.userId,
 			urls: input.links.map((link) => link.url),
-		});
+		}));
+		await Promise.all(input.links.filter((link) => isSubstackVersionedRedirect(link.url)).map(async ({ url }) => {
+			const destination = await deps.findSavedTrackerDestination(url);
+			if (destination === undefined) return;
+			const memberships = await deps.findQueueRowKeys({ userId: input.userId, urls: [url, destination] });
+			if (memberships.length > 0) {
+				states.set(url, "saved");
+			} else if (states.get(url) === "saved") {
+				states.delete(url);
+			}
+		}));
+		return states;
+	};
 
 	const findSavedDestinations = async (input: {
 		links: readonly InboxEmailLinkEntry[];

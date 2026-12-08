@@ -19,7 +19,7 @@ import {
 	ReadlistFitEngineSchema,
 } from "@packages/readlist-fit";
 import { readEnv } from "@packages/require-env";
-import { initResolveCanonicalIdentity } from "@packages/save-article";
+import { initReplaySaveIdentity, initResolveCanonicalIdentity } from "@packages/save-article";
 import { initDynamoDbSubscriptionRead } from "@packages/subscription-access";
 import { FILTER_EMAIL_LINKS_ENV } from "./filter-email-links.env";
 import { initFilingsLeftToFile } from "./domain/filter-email-links/filings-left-to-file";
@@ -79,6 +79,7 @@ const savedArticleStore = initDynamoDbSavedArticleStore({
 });
 const canonicalAlias = initCanonicalAliasStore({ client: dynamoClient, tableName: articlesTable });
 const findSavedArticleForLink = initFindSavedArticleForLink({
+	replaySaveIdentity: initReplaySaveIdentity({ findIdentityRow: canonicalAlias.findIdentityRow }),
 	resolveCanonicalIdentity: initResolveCanonicalIdentity({ findIdentityRow: canonicalAlias.findIdentityRow }),
 	findArticleById: savedArticleStore.findArticleById,
 });

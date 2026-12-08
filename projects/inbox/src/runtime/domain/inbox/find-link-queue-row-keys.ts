@@ -1,11 +1,10 @@
 import { equivalentArticleUrls } from "@packages/article-resource-unique-id";
-import { unwrapWrapperUrl, validateSaveableUrl } from "@packages/domain/article";
+import { unwrapWrapperUrl } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import type { FindIdentityRow, FindQueueRowKeys, QueueRowKey } from "@packages/provider-contracts/article-store";
 import {
 	initResolveCanonicalIdentity,
-	initResolveSaveIdentity,
-	neverResolveWrapperTarget,
+	initReplaySaveIdentity,
 } from "@packages/save-article";
 
 export type FindLinkQueueRowKeys = (input: { userId: UserId; url: string }) => Promise<QueueRowKey[]>;
@@ -15,13 +14,7 @@ export function initFindLinkQueueRowKeys(deps: {
 	findQueueRowKeys: FindQueueRowKeys;
 }): FindLinkQueueRowKeys {
 	const resolveCanonicalIdentity = initResolveCanonicalIdentity({ findIdentityRow: deps.findIdentityRow });
-	const replaySaveIdentity = initResolveSaveIdentity({
-		validateUrl: validateSaveableUrl,
-		findIdentityRow: deps.findIdentityRow,
-		claimAlias: async () => {},
-		resolveWrapperTarget: neverResolveWrapperTarget,
-		now: () => new Date(),
-	});
+	const replaySaveIdentity = initReplaySaveIdentity(deps);
 
 	return async ({ userId, url }) => {
 		const replayed = await replaySaveIdentity(url);

@@ -2641,6 +2641,27 @@ describe("View routes", () => {
 		const TRACKER_PATH = "javascriptweekly.com/link/100000/rss";
 		const PUBLISHER = "https://sqlite.org/lang_with.html";
 
+		it("keeps serving a previously stored versioned Substack reader URL", async () => {
+			const tracker = "https://substack.com/redirect/2/synthetic-redirect";
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			await fixture.articleStore.saveArticleGlobally({
+				url: tracker,
+				metadata: { title: "Stored Substack article", siteName: "Substack", excerpt: "Article", wordCount: 5 },
+				estimatedReadTime: calculateReadTime(5),
+				savedAt: new Date(),
+			});
+			await fixture.articleStore.writeContent({ url: tracker, content: "<p>The original stored article body.</p>" });
+			await fixture.articleCrawl.markCrawlReady({ url: tracker });
+			const harness = useApp(fixture);
+
+			const response = await request(harness.server).get("/view/substack.com/redirect/2/synthetic-redirect");
+
+			expect(response.status).toBe(200);
+			const doc = new JSDOM(response.text).window.document;
+			expect(doc.querySelector("[data-test-reader-content]")?.textContent).toContain("The original stored article body.");
+			expect(harness.wrapperTarget.calls).toEqual([]);
+		});
+
 		it("keys the first-visit row on the publisher, aliases the tracker and renders the publisher as the article", async () => {
 			const harness = buildReaderHarness(useApp, (fixture) => {
 				fixture.wrapperTarget.targets.set(TRACKER, PUBLISHER);

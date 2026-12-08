@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { MinutesSchema } from "@packages/domain/article";
 import { initResolveSaveIdentity, initSubmitFreshness } from "@packages/save-article";
 import type { PublishLinkQueued, PublishLinkSaved, RequestStaleCheck } from "@packages/provider-contracts/events";
@@ -46,6 +47,24 @@ function createHarness() {
 
 
 describe("Saving a newsletter click-tracker", () => {
+	it.each([true, false])("keeps two memberships after manual Substack saves (tracker first: %s)", async (trackerFirst) => {
+		const { fixture, harness } = createHarness();
+		const tracker = "https://substack.com/redirect/2/synthetic-redirect";
+		const headline = "https://newsletter.pragmaticengineer.com/p/example?token=synthetic-subscriber";
+		const audio = `${headline}&play_audio=true`;
+		fixture.wrapperTarget.targets.set(tracker, `${headline}&r=reader`);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const order = trackerFirst ? [tracker, audio, headline] : [headline, audio, tracker];
+		for (const url of [...order, tracker]) {
+			expect((await agent.post("/queue/save").type("form").send({ url })).status).toBe(303);
+		}
+		const user = await harness.auth.findUserByEmail("test@example.com");
+		assert(user);
+		expect((await fixture.articleStore.findArticlesByUser({ userId: user.userId })).articles.map(({ url }) => url).sort())
+			.toEqual([headline, audio].sort());
+		expect(fixture.wrapperTarget.calls).toEqual([tracker]);
+	});
+
 	it("resolves the tracker in the request and keys the save on the publisher", async () => {
 		const { fixture, harness, linkSaves, linkQueued } = createHarness();
 		fixture.wrapperTarget.targets.set(TRACKER, PUBLISHER);

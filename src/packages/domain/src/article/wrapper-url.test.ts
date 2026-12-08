@@ -2,6 +2,7 @@ import {
 	hasWrapperShape,
 	isArchiveHost,
 	isStoredWrapperUrl,
+	isSubstackVersionedRedirect,
 	isUnlockableTrackerUrl,
 	isWrapperUrl,
 	pageHostUrl,
@@ -31,6 +32,27 @@ const TRACKERS = [
 	"https://tenant.na1.hubspotlinks.com/events/public/v1/encoded/track/tc/R+113/tenant/TOKEN?_ud=TOKEN&_jss=0",
 	"https://www.quora.com/qemail/track_click?id=TOKEN&src=1",
 ];
+
+describe("versioned Substack redirects", () => {
+	const wrapperUrl = "https://substack.com/redirect/2/synthetic-token";
+	const post = "https://newsletter.pragmaticengineer.com/p/example";
+
+	it("recognizes an opaque versioned redirect for new saves", () => {
+		expect(isSubstackVersionedRedirect(wrapperUrl)).toBe(true);
+		expect(isSubstackVersionedRedirect("https://substack.com/redirect/old-token")).toBe(false);
+		expect(wrapperFamilyOf(wrapperUrl)).toBe("newsletter-tracker");
+		expect(isStoredWrapperUrl(wrapperUrl)).toBe(false);
+		expect(unwrapWrapperUrl(wrapperUrl)).toEqual({ url: wrapperUrl });
+	});
+
+	it.each([
+		[`${post}?token=synthetic&r=reader&play_audio=true`, `${post}?token=synthetic&play_audio=true`],
+		["https://newsletter.pragmaticengineer.com/archive?r=edition", "https://newsletter.pragmaticengineer.com/archive?r=edition"],
+		["https://elsewhere.example/p/article?r=edition", "https://elsewhere.example/p/article?r=edition"],
+	])("cleans the validated redirect target %s", (targetUrl, expected) => {
+		expect(stripRedirectAddedParams({ wrapperUrl, targetUrl })).toBe(expected);
+	});
+});
 
 const NEAR_MISSES = [
 	"https://leadershipintech.com/issues/412",

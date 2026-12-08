@@ -11,6 +11,7 @@ describe("isUnverifiedWrapperContent", () => {
 		{ originalUrl: "https://archive.ph/abc12" },
 		{ originalUrl: "https://archive.today/unknown/path" },
 		{ originalUrl: "https://javascriptweekly.com/link/100000/rss" },
+		{ originalUrl: `https://substack.com/redirect/2/${"a".repeat(1024)}` },
 		{ originalUrl: "https://javascriptweekly.com/link/100000/rss", displayUrl: "https://archive.ph/abc12" },
 		{ originalUrl: "https://archive.ph/abc12", displayUrl: "https://example.com/post" },
 		{ originalUrl: "https://web.archive.org/web/20080101000000/https://example.com/article", displayUrl: "https://example.com/article" },
@@ -27,6 +28,7 @@ describe("isUnverifiedWrapperContent", () => {
 	it.each([
 		{},
 		{ originalUrl: "https://example.com/post" },
+		{ originalUrl: "https://substack.com/redirect/2/synthetic-redirect" },
 		{ originalUrl: "https://javascriptweekly.com/link/100000/rss", displayUrl: "https://example.com/post" },
 		{ originalUrl: "https://apple.news/AbCdEfGhIjKlMnOpQrStUv", displayUrl: "https://example.com/post" },
 		{ originalUrl: "https://example.com/post", contentSourceTier: "tier-1", contentSourceUrl: "https://archive.today/short", directContentBeforePin: true },

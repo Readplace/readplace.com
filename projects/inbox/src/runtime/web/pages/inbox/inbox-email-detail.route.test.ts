@@ -13,7 +13,7 @@ import {
 	parseEmail,
 	sanitizeEmailHtml,
 } from "@packages/domain/inbox";
-import { validateSaveableUrl } from "@packages/domain/article";
+import { MinutesSchema, ReaderArticleHashId, validateSaveableUrl } from "@packages/domain/article";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { initResolveSaveIdentity } from "@packages/save-article";
 import type { UserId } from "@packages/domain/user";
@@ -797,6 +797,46 @@ describe("Inbox email detail Articles tab", () => {
 		const card = doc.querySelector('[data-test-inbox-article-card="0000"]');
 		assert(card, "the failed tracker card must render");
 		expect(card.querySelector("[data-test-inbox-article-url]")?.textContent).toBe(destination);
+	});
+
+	it("shows a historical Substack link as saved only while one of its memberships exists", async () => {
+		const tracker = "https://substack.com/redirect/2/synthetic-redirect";
+		const destination = "https://newsletter.pragmaticengineer.com/p/example?token=synthetic-subscriber";
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seed(fixture, "received");
+		await seedLinks(fixture, [
+			{ ordinal: EmailLinkOrdinalSchema.parse("0000"), url: tracker, status: "failed", failureReason: "blocked" },
+			{ ordinal: EmailLinkOrdinalSchema.parse("0001"), url: "https://substack.com/redirect/2/unresolved", status: "failed", failureReason: "blocked" },
+		]);
+		const user = await fixture.auth.findUserByEmail("test@example.com");
+		assert(user);
+		const article = (url: string) => ({
+			url,
+			metadata: { title: "Example", siteName: "Example", excerpt: "", wordCount: 0 },
+			estimatedReadTime: MinutesSchema.parse(0),
+			savedAt: new Date("2026-11-18T10:00:00.000Z"),
+		});
+		await fixture.articleStore.saveArticleGlobally(article(tracker));
+		await fixture.articleStore.setDisplayUrl({ url: tracker, displayUrl: `${destination}&r=reader` });
+		const saveDestination = () => fixture.articleStore.saveArticle({
+			...article(destination), userId: user.userId, provenance: { kind: "web" }, saveTrigger: "manual",
+		});
+		await saveDestination();
+		await fixture.inboxEmail.inboxSavedLinkStore.markLinkSaved({ userId: user.userId, url: tracker });
+		const card = async () => parseDoc((await agent.get(articlesTabPath)).text).querySelector('[data-test-inbox-article-card="0000"]');
+		expect((await card())?.querySelector("[data-test-inbox-article-url]")?.textContent).toBe(destination);
+		expect((await card())?.querySelector('[data-test-save-state="saved"]')).not.toBeNull();
+
+		await fixture.articleStore.deleteArticle(ReaderArticleHashId.from(destination), user.userId);
+		expect((await card())?.querySelector('[data-test-save-state="saved"]')).toBeNull();
+
+		await saveDestination();
+		expect((await card())?.querySelector('[data-test-save-state="saved"]')).not.toBeNull();
+		expect(await fixture.articleStore.listUserSavesForUrl({ userId: user.userId, url: tracker })).toEqual([]);
+		const unresolved = parseDoc((await agent.get(articlesTabPath)).text).querySelector('[data-test-inbox-article-card="0001"]');
+		expect(unresolved?.querySelector('[data-test-save-state="saved"]')).toBeNull();
 	});
 });
 
