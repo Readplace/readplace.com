@@ -382,3 +382,15 @@ The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/4
 | Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
 |---|---|---|---|---|
 | HTTP/2 stream reset on every transport leg, 23 rows on three hosts | Yes | [Enable the HTTP/2 stream reset browser handoff](https://github.com/Readplace/readplace.com/commit/5269cd202), retained; it turns on the route [#1602](https://github.com/Readplace/readplace.com/pull/1602) shipped switched off | Before the change, production recrawls of all 23 failed without a handoff. After the deploy, all 23 settled `replaced` and `ready` through the direct browser leg, with 293 to 2,687 words each. Every stored body is the article its URL names, from the opening paragraph to the site's own sign-off, with no block page. The origins refuse local fetches on every transport, so the comparison rests on title, topic and structure, not a side-by-side diff. Second axis, not fixed: 36 of the 60 images still link to the origin, because rehosting them hits the same reset. | 23 of 69 (33.3%) crawl recovered |
+
+## 8 December 2026, the rows on #1619
+
+[#1619](https://github.com/Readplace/readplace.com/issues/1619) reported 10 eligible failures. All but one were not articles, behind a wall the origin enforces, or blocked on an owner decision. The one repairable row was an origin that refuses HTTP/2 negotiation outright.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Origin refuses HTTP/2 negotiation, so the save ends before the header-persona retry, one row | Yes | [Try the next leg when an origin refuses HTTP/2](https://github.com/Readplace/readplace.com/commit/e3176d020), retained | Before the change, the HTTP/2 leg's handshake refusal ended the transport ladder as an unclassified failure, so the persona retry never ran. After the deploy, a production recrawl ran through the ladder, the persona retry answered 200 directly, and the article was replaced and summarised: 3,244 words, 45 of its 46 paragraphs identical to the live page and the last differing only in inline markup, 10 section headings, and all 23 images hosted. Only comments and the footer were left out. | 1 of 10 (10%) fully recovered |
+
+Unique verified recoveries: 1 of 10.
+
+The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/48089695406) opened [#1620](https://github.com/Readplace/readplace.com/issues/1620) with 11 rows: 9 carried and 2 new. No repair was started on them. One new row is a Next.js page whose static HTML is a four-word shell. Its logo and icon images stop it from being detected as a shell, so it never goes to the browser crawl. That is one article, and changing shell detection would change browser-crawl routing for every host, so it is deferred until more rows show the same cause. The other new row is a table of contents, not an article.
