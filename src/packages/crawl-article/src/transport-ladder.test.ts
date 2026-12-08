@@ -475,6 +475,28 @@ it("continues beyond a connection refusal after receiving a 429", async () => {
 	expect(attempts.map(({ leg, outcome }) => [leg, outcome])).toEqual([["primary", "escalated"], ["h2", "escalated"], ["curl", "answered"]]);
 });
 
+it("returns the block answer when the origin refuses to negotiate HTTP/2, so the save reaches the render crawl", async () => {
+	const alpnRefused = Object.assign(new Error("The pending stream has been canceled (caused by: SSL routines:tls_parse_stoc_alpn:bad extension)"), {
+		code: "ERR_HTTP2_STREAM_CANCEL",
+		cause: Object.assign(new Error("SSL routines:tls_parse_stoc_alpn:bad extension"), { code: "ERR_SSL_BAD_EXTENSION", library: "SSL routines", reason: "bad extension" }),
+	});
+	const attempts: LegAttempt[] = [];
+	const ladder = ladderOf([
+		{ name: "primary", maxRunMs: 50, fetch: answers(403, "forbidden") },
+		{ name: "h2", maxRunMs: 20, fetch: async () => { throw alpnRefused; } },
+		{ name: "curl", maxRunMs: 30, fetch: answers(403, "forbidden") },
+	], attempts);
+
+	const response = await ladder("https://example.com", { headers: {}, budget: budgetOf(500) });
+
+	expect(response.status).toBe(403);
+	expect(attempts.map((attempt) => [attempt.leg, attempt.outcome, attempt.failure?.classification])).toEqual([
+		["primary", "escalated", undefined],
+		["h2", "escalated", "recoverable"],
+		["curl", "escalated", undefined],
+	]);
+});
+
 it.each([
 	Object.assign(new Error("connection refused"), { code: "ECONNREFUSED" }),
 	Object.assign(new Error("connection timed out"), { code: "UND_ERR_CONNECT_TIMEOUT" }),

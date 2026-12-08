@@ -58,6 +58,11 @@ export type LadderFetch = (
 	init: { headers: Record<string, string>; budget: CrawlBudget; onRedirect?: OnRedirect },
 ) => Promise<Response>;
 
+const LEG_ONLY_HANDSHAKE_CODES = new Set([
+	"UND_ERR_CONNECT_TIMEOUT",
+	"ERR_SSL_BAD_EXTENSION",
+]);
+
 function isTerminalNetworkError(error: unknown): boolean {
 	if (!(error instanceof Error)) return false;
 	return "code" in error && typeof error.code === "string" && TERMINAL_NETWORK_CODES.has(error.code);
@@ -69,7 +74,7 @@ function isRecoverableTransportError(error: unknown): boolean {
 	while (current instanceof Error) {
 		if (current.name === "TimeoutError") return true;
 		if (current instanceof CurlFetchFailure && current.exitCode === 7) return true;
-		if ("code" in current && typeof current.code === "string" && (TERMINAL_NETWORK_CODES.has(current.code) || current.code === "UND_ERR_CONNECT_TIMEOUT")) return true;
+		if ("code" in current && typeof current.code === "string" && (TERMINAL_NETWORK_CODES.has(current.code) || LEG_ONLY_HANDSHAKE_CODES.has(current.code))) return true;
 		current = current.cause;
 	}
 	return false;
