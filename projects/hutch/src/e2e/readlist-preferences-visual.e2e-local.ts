@@ -12,6 +12,7 @@ import { requireEnv } from "@packages/require-env";
 import { z } from "zod";
 import { clickAndWaitForPageReload, nameNewReadlist } from "./page-interactions";
 import { neutraliseVolatileChrome, pageOverflowsSideways } from "./page-measurements.browser";
+import { htmxIsLive } from "./readlist-reader-skeleton.browser";
 
 const BASE_URL = `http://127.0.0.1:${requireEnv("E2E_PORT")}`;
 const PASSWORD = "password123";
@@ -192,15 +193,33 @@ async function unsetShown(page: Page): Promise<void> {
 }
 
 async function tickSmartToggle(page: Page): Promise<void> {
-	await page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`).check();
+	await toggleSmartWithKeyboard(page);
 	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "draft");
 	await expect(page).toHaveURL(/[?&]smart_toggle=1&smart=1$/);
+	await keepsToggleFocused(page);
 }
 
 async function untickSmartToggle(page: Page): Promise<void> {
-	await page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`).uncheck();
+	await toggleSmartWithKeyboard(page);
 	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "confirm-off");
 	await expect(page).toHaveURL(/[?&]smart_toggle=1$/);
+	await keepsToggleFocused(page);
+}
+
+async function toggleSmartWithKeyboard(page: Page): Promise<void> {
+	const toggle = page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`);
+	await expect.poll(() => page.evaluate(htmxIsLive)).toBe(true);
+	await expect(page.locator(".htmx-settling")).toHaveCount(0);
+	await toggle.focus();
+	await toggle.press("Space");
+}
+
+async function keepsToggleFocused(page: Page): Promise<void> {
+	const toggle = page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`);
+	await expect(page.locator(".htmx-settling")).toHaveCount(0);
+	await expect(toggle).toBeFocused();
+	await toggle.blur();
+	await expect(toggle).not.toBeFocused();
 }
 
 async function draftShown(page: Page): Promise<void> {
