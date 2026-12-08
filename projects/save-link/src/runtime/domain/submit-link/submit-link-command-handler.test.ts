@@ -872,6 +872,34 @@ describe("initSubmitLinkCommandHandler", () => {
 		expect(published).toEqual([]);
 	});
 
+	it("logs a retry for an unresolved wrapper original at info, and its final receive at warn, never at error", async () => {
+		const lines: { level: string; message: unknown }[] = [];
+		const record = (level: string) => (...args: unknown[]) => {
+			lines.push({ level, message: args[0] });
+		};
+		const logger: Logger = { ...noopLogger, info: record("info"), warn: record("warn"), error: record("error") };
+		const handler = createHandler({
+			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved" } }),
+			logger,
+		});
+		const receives = Array.from({ length: SUBMIT_LINK_MAX_RECEIVE_COUNT }, (_, index) => {
+			const event = createSqsEvent([{ url: "https://archive.ph/abc", userId }]);
+			event.Records[0].attributes = { ...stubAttributes, ApproximateReceiveCount: String(index + 1) };
+			return event;
+		});
+
+		for (const event of receives) await run(handler, event);
+
+		expect(lines.filter(({ message }) => String(message).includes("wrapper original unresolved"))).toEqual([
+			...Array.from({ length: SUBMIT_LINK_MAX_RECEIVE_COUNT - 1 }, () => ({
+				level: "info",
+				message: "[SubmitLinkCommand] wrapper original unresolved — retrying",
+			})),
+			{ level: "warn", message: "[SubmitLinkCommand] wrapper original unresolved on the final receive — giving up the save" },
+		]);
+		expect(lines.filter(({ level }) => level === "error")).toEqual([]);
+	});
+
 	it("fails the record for an unsaveable URL instead of stub-saving garbage", async () => {
 		const saveArticle = jest.fn();
 		const handler = createHandler({ saveArticleAsRequested: saveArticle });

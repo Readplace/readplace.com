@@ -50,6 +50,16 @@ import { initCrawlSaveCandidates } from "../save-link/crawl-save-candidates";
 import { SUBMIT_LINK_MAX_RECEIVE_COUNT } from "./max-receive-count";
 import type { ResolveSubmitterStanding } from "./resolve-submitter-standing";
 
+class WrapperOriginalUnresolvedError extends Error {
+	readonly url: string;
+
+	constructor(url: string) {
+		super("The wrapper original could not be resolved");
+		this.name = "WrapperOriginalUnresolvedError";
+		this.url = url;
+	}
+}
+
 export type SubmitSourceIdentity = {
 	refreshArticleIfStale: RefreshIdentifiedArticleIfStale;
 	resolveOriginalUrl: (url: string) => Promise<string>;
@@ -170,7 +180,19 @@ export function initSubmitLinkCommandHandler(deps: {
 	return initSqsRecordHandler({
 		definition: SubmitLinkCommand,
 		logger,
-		failure: { report: ({ record, error }) => logRecordFailure({ logger, logPrefix, record, error }) },
+		failure: {
+			report: ({ record, error }) => {
+				if (error instanceof WrapperOriginalUnresolvedError) {
+					logger.info(`${logPrefix} wrapper original unresolved — retrying`, {
+						url: error.url,
+						messageId: record.messageId,
+						receiveCount: record.receiveCount,
+					});
+					return;
+				}
+				logRecordFailure({ logger, logPrefix, record, error });
+			},
+		},
 		malformed: { policy: "retry" },
 		handle: async (detail, record) => {
 			const { saveAttemptId } = detail;
@@ -239,7 +261,7 @@ export function initSubmitLinkCommandHandler(deps: {
 			});
 			const freshness = await identity.refreshArticleIfStale({ url, requester: { account: userId } });
 			if (freshness.action === "unresolved") {
-				assert(receiveCount >= SUBMIT_LINK_MAX_RECEIVE_COUNT, "The wrapper original could not be resolved");
+				if (receiveCount < SUBMIT_LINK_MAX_RECEIVE_COUNT) throw new WrapperOriginalUnresolvedError(url);
 				logger.warn(`${logPrefix} wrapper original unresolved on the final receive — giving up the save`, { url });
 				await publishEvent(LinkQueueFailedEvent, {
 					url: detail.url,
