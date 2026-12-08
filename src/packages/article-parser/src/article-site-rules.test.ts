@@ -9,7 +9,6 @@ import { githubGistSiteRules } from "./github-gist-site-rules";
 import { githubPullRequestSiteRules } from "./github-pull-request-site-rules";
 import { granolaSiteRules } from "./granola-site-rules";
 import { intuitPrivacySiteRules } from "./intuit-privacy-site-rules";
-import { jwzPhotoSiteRules } from "./jwz-photo-site-rules";
 import { managerDevSiteRules } from "./manager-dev-site-rules";
 import { lavcaSiteRules } from "./lavca-site-rules";
 import { linkedinSiteRules } from "./linkedin-site-rules";
@@ -60,7 +59,6 @@ describe("initArticleSiteRules", () => {
 			intuitPrivacySiteRules,
 			managerDevSiteRules,
 			furoSiteRules,
-			jwzPhotoSiteRules,
 			...crawlClaimingSiteRules,
 		]);
 		expect(crawlClaimingSiteRules).toHaveLength(10);

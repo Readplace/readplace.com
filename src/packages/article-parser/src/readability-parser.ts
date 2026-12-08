@@ -44,19 +44,6 @@ export function initReadabilityParser(deps: {
 			fetchedDocument: params.fetchedDocument,
 			logError: deps.logError,
 		});
-		if (extracted?.mediaOnly) {
-			return {
-				ok: true,
-				article: {
-					...fallback,
-					title: extracted.title,
-					wordCount: 0,
-					content: extracted.bodyHtml,
-					imageUrl: params.thumbnailUrl ?? undefined,
-				},
-				coverage: [],
-			};
-		}
 		const inspected = extracted === undefined ? inspectCoverage({ html, documentUrl: params.documentUrl }) : [];
 
 		const { document } = parseHTML(

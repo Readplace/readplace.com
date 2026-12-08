@@ -23,7 +23,6 @@ import type { EmitSimpleCrawlUnsupported } from "../../dep-bundles/events";
 
 export function initSaveLinkCommandHandler(deps: {
 	crawlAndFinalizeArticle: CrawlAndFinalizeArticle;
-	http2StreamResetHandoffEnabled?: boolean;
 	delay: (milliseconds: number) => Promise<unknown>;
 	emitSimpleCrawlUnsupported: EmitSimpleCrawlUnsupported;
 	putTierSource: PutTierSource;
@@ -47,7 +46,6 @@ export function initSaveLinkCommandHandler(deps: {
 
 	const { saveLinkWork } = initSaveLinkWork({
 		crawlAndFinalizeArticle: deps.crawlAndFinalizeArticle,
-		http2StreamResetHandoffEnabled: deps.http2StreamResetHandoffEnabled,
 		emitSimpleCrawlUnsupported: deps.emitSimpleCrawlUnsupported,
 		putTierSource: deps.putTierSource,
 		publishEvent,

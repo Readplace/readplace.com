@@ -351,3 +351,34 @@ Unique verified recoveries: 0 of 4.
 Unique verified recoveries: 0 of 2.
 
 On #1582, rows 1 and 2 are product homepages, not articles. Row 3 is an article whose origin answers Cloudflare 520 on every page, from production and from outside it. The owner chose to ignore all three by key, and the next real scan ([#1584](https://github.com/Readplace/readplace.com/issues/1584)) no longer reported them. No actionable category remained, which met this run's stop rule.
+
+## 4 December 2026, the rows on #1590
+
+[#1590](https://github.com/Readplace/readplace.com/issues/1590) reported 15 eligible failures. Two recovered after the parser fixes. The owner approved ignoring the other 13 by key.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Furo docs index reduced to its footer, row 8 | Yes | [Furo parser rule](https://github.com/Readplace/readplace.com/commit/5a7b5a520) and [test fix](https://github.com/Readplace/readplace.com/commit/7e76bc7a1), both retained | A production recrawl restored 1,264 words and the table of contents, removed the footer, and produced a summary. The stored content and hosted reader both passed. | 1 of 2 (50%) |
+| Gist reduced to page controls, row 9 | Yes | [Gist parser rule](https://github.com/Readplace/readplace.com/commit/2875762c9) and [test fix](https://github.com/Readplace/readplace.com/commit/7e76bc7a1), both retained | A production recrawl restored the title, filename and preformatted code. Both original ready-row samples also now store and render their expected code. The row 9 summary was skipped. | 1 of 2 (50%) |
+
+Unique verified recoveries in the report were 2 of 15. The two ready-row samples are outside that cohort.
+
+The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/47482473485) opened [#1609](https://github.com/Readplace/readplace.com/issues/1609) with 52 crawl failures. None of the 15 #1590 articles appeared in the new report.
+
+## 5 December 2026, the rows on #1609
+
+[#1609](https://github.com/Readplace/readplace.com/issues/1609) reported 52 eligible crawl failures. The eight numbered photo pages were the largest group with a reproduced repair.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Numbered photo pages parsed as an empty body, eight rows | No | [Photo parser rule](https://github.com/Readplace/readplace.com/commit/38574c347a649314e11719e0506888d585da36d1), reverted by [88e25ad](https://github.com/Readplace/readplace.com/commit/88e25ad2e) | Production recrawls of all eight after the deploy recovered none. The parser now kept the photo, but content selection judged the lone image-only body, because `lone-body` admits a single body only at 100 words or more, and the judge answered none every time. Recovery needs a selection-rule decision, not a parser change. The owner declined a new rule and ignored the eight rows by key as image-only pages. | n/a |
+
+Unique verified recoveries: 0 of 52. The eight photo rows are ignored by key and leave the worklist as out of scope, not recovered.
+
+## 7 December 2026, the rows on #1616
+
+The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/47731674223) opened [#1616](https://github.com/Readplace/readplace.com/issues/1616) with 69 eligible failures: 59 carried from #1609 and 10 new. The largest group was 23 fetch failures on three hosts whose origins reset every HTTP/2 stream from our egress.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| HTTP/2 stream reset on every transport leg, 23 rows on three hosts | Yes | [Enable the HTTP/2 stream reset browser handoff](https://github.com/Readplace/readplace.com/commit/5269cd202), retained; it turns on the route [#1602](https://github.com/Readplace/readplace.com/pull/1602) shipped switched off | Before the change, production recrawls of all 23 failed without a handoff. After the deploy, all 23 settled `replaced` and `ready` through the direct browser leg, with 293 to 2,687 words each. Every stored body is the article its URL names, from the opening paragraph to the site's own sign-off, with no block page. The origins refuse local fetches on every transport, so the comparison rests on title, topic and structure, not a side-by-side diff. Second axis, not fixed: 36 of the 60 images still link to the origin, because rehosting them hits the same reset. | 23 of 69 (33.3%) crawl recovered |
