@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { emailIssueStoredKey } from "@packages/domain/inbox";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import { MatchSmartReadlistsCommand } from "@packages/infra-components";
@@ -74,7 +75,7 @@ function makeHarness(opts: { definitions?: ReadlistDefinitionData[]; listFails?:
 }
 
 describe("initSmartReadlistIntakeHandler", () => {
-	it("leaves an email save to the email path", async () => {
+	it("leaves an email link save to the email path", async () => {
 		const h = makeHarness({});
 
 		const result = await h.run([
@@ -90,6 +91,29 @@ describe("initSmartReadlistIntakeHandler", () => {
 
 		expect(result.batchItemFailures).toEqual([]);
 		expect(h.published).toEqual([]);
+	});
+
+	it("matches an email issue saved to All", async () => {
+		const h = makeHarness({});
+		const issueKey = emailIssueStoredKey({ userId: UserIdSchema.parse(USER), receivedAtMessageId: "2026-11-20T09:00:00.000Z#<issue-42@news.example.com>" });
+
+		await h.run([
+			streamRecord({
+				image: {
+					userId: { S: USER },
+					url: { S: issueKey },
+					savedAt: { S: SAVED_AT },
+					provenance: { M: { kind: { S: "email" }, senderEmail: { S: "news@example.com" } } },
+				},
+			}),
+		]);
+
+		expect(h.published).toEqual([
+			{
+				detailType: MatchSmartReadlistsCommand.detailType,
+				detail: { userId: UserIdSchema.parse(USER), storedKey: issueKey, savedAt: SAVED_AT },
+			},
+		]);
 	});
 
 	it("matches a save whose provenance is not email", async () => {

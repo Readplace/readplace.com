@@ -94,7 +94,7 @@ export const enUS = {
 		},
 	},
 	inboxDelivery: {
-		emails: "Newsletters sent to your Readplace inboxes or forwarded from enabled Gmail senders appear here. Readplace checks their article links against your saved readlist preferences. Your Gmail delivery choice controls whether it also saves the issue itself or every article link.",
+		emails: "Newsletters sent to your Readplace inboxes or forwarded from enabled Gmail senders appear here. For Gmail senders, your delivery choice controls whether Readplace saves the issue itself, every article link or both. It checks what it saves against your saved readlist preferences.",
 		addresses: "Subscribe with one of these custom emails or forward an issue to it. The issue stays in Inbox. Readplace saves its article links to All and checks them against your saved readlist preferences.",
 	},
 	customEmails: {

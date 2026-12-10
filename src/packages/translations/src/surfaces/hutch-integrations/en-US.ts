@@ -1,6 +1,6 @@
 export const enUS = {
 	gmailReadlistPicker: {
-		smartMatchingHint: "Each Smart Readlist automatically adds linked articles that match its preferences, even if you leave it unchecked here.",
+		smartMatchingHint: "Each Smart Readlist automatically adds what matches its preferences, even if you leave it unchecked here. Your choice under What to save decides whether it checks the issue, its linked articles or both.",
 		label: "Readlists",
 		alwaysIncluded: "Always included",
 		newReadlistPlaceholder: "New readlist",
@@ -214,9 +214,9 @@ export const enUS = {
 		upgrade: "Upgrade",
 	},
 	gmailDelivery: {
-		issue: "Each issue is saved as one article to All and the destinations you choose. Links that match saved readlist preferences are saved separately.",
+		issue: "Each issue is saved as one article to All and the destinations you choose, and checked against your saved readlist preferences. Its links are not checked.",
 		links: "Each linked article is saved to All and checked against your saved readlist preferences. The issue stays in Inbox.",
-		both: "The issue is saved to All and the destinations you choose. Each linked article is also saved to All and checked against your saved readlist preferences.",
+		both: "The issue is saved to All and the destinations you choose. Each linked article is also saved to All. Both are checked against your saved readlist preferences.",
 	},
 	gmailDeliveryOption: {
 		issue: "The issue itself",

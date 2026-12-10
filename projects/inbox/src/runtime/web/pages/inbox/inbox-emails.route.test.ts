@@ -304,7 +304,7 @@ describe("Inbox emails list route", () => {
 		const lede = doc.querySelector("[data-test-inbox-emails-lede]");
 		assert(lede, "the Inbox lede must render");
 		expect(lede.textContent).toBe(
-			"Newsletters sent to your Readplace inboxes or forwarded from enabled Gmail senders appear here. Readplace checks their article links against your saved readlist preferences. Your Gmail delivery choice controls whether it also saves the issue itself or every article link.",
+			"Newsletters sent to your Readplace inboxes or forwarded from enabled Gmail senders appear here. For Gmail senders, your delivery choice controls whether Readplace saves the issue itself, every article link or both. It checks what it saves against your saved readlist preferences.",
 		);
 	});
 
