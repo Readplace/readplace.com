@@ -16,6 +16,7 @@ import { type LadderFailureDisposition, type LadderFetch, type Leg, type LegAtte
 const PRIMARY_LEG_MAX_MS = 25_000;
 const H2_LEG_MAX_MS = 2000;
 const CURL_LEG_MAX_MS = 3000;
+const WAYBACK_URL_PREFIX = "https://web.archive.org/";
 /* An unlocker proxy solves the challenge before answering, so it is far slower
  * than a direct fetch: across the blocked-row set successes ran a 12.6s median
  * and a 37.2s 90th percentile, and a 1.4MB Stack Overflow answer page measured
@@ -119,13 +120,18 @@ export function initCrawlFetch(deps: {
 	const logAttempt = (attempt: LegAttempt) => logInfo(JSON.stringify({ stream: "crawl-legs", ...attempt }));
 	const logLadderFailure = (disposition: LadderFailureDisposition) =>
 		logInfo(JSON.stringify({ stream: "crawl-ladder", outcome: "failed", ...disposition }));
-	const directPipeline = withRateLimitRetry(
-		withPersonaFallback(
-			runTransportLadder({ legs: directLegs, logAttempt, logLadderFailure, now: Date.now, rejectDocumentLandingPage }),
-			deps.personas,
-		),
-		{ delaysMs: deps.rateLimitRetryDelaysMs ?? RATE_LIMIT_RETRY_DELAYS_MS },
-	);
+	const buildDirectPipeline = (legs: readonly Leg[]): LadderFetch =>
+		withRateLimitRetry(
+			withPersonaFallback(
+				runTransportLadder({ legs, logAttempt, logLadderFailure, now: Date.now, rejectDocumentLandingPage }),
+				deps.personas,
+			),
+			{ delaysMs: deps.rateLimitRetryDelaysMs ?? RATE_LIMIT_RETRY_DELAYS_MS },
+		);
+	const everyLegPipeline = buildDirectPipeline(directLegs);
+	const waybackPipeline = buildDirectPipeline([curlLeg(fetchCurl, PRIMARY_LEG_MAX_MS)]);
+	const directPipeline: LadderFetch = (url, init) =>
+		(url.startsWith(WAYBACK_URL_PREFIX) ? waybackPipeline : everyLegPipeline)(url, init);
 	/* Node's http2 has no proxy path, so the proxied pass omits the h2 leg. */
 	function buildProxyPipeline(proxyUrl: string): LadderFetch {
 		const proxyDispatcher = new ProxyAgent({ uri: proxyUrl, requestTls: { rejectUnauthorized: false } });

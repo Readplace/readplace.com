@@ -24,15 +24,20 @@ const NOW = "2026-10-24T00:00:00.000Z";
 
 it("judges the retained archive 429 after the retry and proxy fail, and keeps the existing readable article", async () => {
 	const rateLimitedHtml = "<html><head><title>Too Many Requests</title></head><body><p>Archive request limit exceeded. Please try again later.</p></body></html>";
-	let primaryCalls = 0;
+	let proxiedCalls = 0;
+	let curlCalls = 0;
 	const crawlFetch = initCrawlFetch({
 		fetch: async () => {
-			primaryCalls += 1;
-			if (primaryCalls === 1) return new Response(rateLimitedHtml, { status: 429, headers: { "content-type": "text/html" } });
+			proxiedCalls += 1;
 			throw Object.assign(new Error("connect ECONNREFUSED 207.241.237.3:443"), { code: "ECONNREFUSED" });
 		},
-		fetchH2: async () => new Response(rateLimitedHtml, { status: 429, headers: { "content-type": "text/html" } }),
-		fetchCurl: async () => new Response(rateLimitedHtml, { status: 429, headers: { "content-type": "text/html" } }),
+		fetchH2: async () => {
+			throw new Error("the h2 leg must not run for a Wayback URL");
+		},
+		fetchCurl: async () => {
+			curlCalls += 1;
+			return new Response(rateLimitedHtml, { status: 429, headers: { "content-type": "text/html" } });
+		},
 		personas: [{ name: "test", headers: { "user-agent": "test" } }],
 		egress: { kind: "direct-then-proxy", proxyUrl: "http://proxy.example:8080" },
 		rateLimitRetryDelaysMs: [0],
@@ -110,7 +115,8 @@ it("judges the retained archive 429 after the retry and proxy fail, and keeps th
 		judge: initJudgeUnderLedger({ ...initSelectMostCompleteContent({ createChatCompletion, logger: noopLogger, deepseekCallFailedLog: noopLogger }), runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => new Date(NOW) }), logger: noopLogger, now: () => new Date(NOW) }), claimTtlMs: 60_000, heldClaim: "wait-for-holder" }),
 	})({ url: ORIGINAL, saveAttemptId: ATTEMPT, claimId: "message-1", mode: "save", candidates: [capture] });
 
-	expect(primaryCalls).toBe(3);
+	expect(curlCalls).toBe(2);
+	expect(proxiedCalls).toBe(1);
 	expect(fresh).toMatchObject({
 		evaluationHtml: rateLimitedHtml,
 		metadata: { attemptId: ATTEMPT, originalUrl: ORIGINAL, sourceUrl: CAPTURE, kind: "wrapper", httpStatus: 429, contentHash: createHash("sha256").update(rateLimitedHtml).digest("hex") },

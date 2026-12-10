@@ -78,10 +78,7 @@ function messageOf(event: { detailType: string; detailSchema: { parse: (detail: 
 }
 
 function streamResetFetches(options: { captureHtml?: string; primaryError?: Error }) {
-	const fetch: typeof globalThis.fetch = async (input) => {
-		if (String(input) === CAPTURE && options.captureHtml !== undefined) {
-			return new Response(options.captureHtml, { status: 200, headers: { "content-type": "text/html" } });
-		}
+	const fetch: typeof globalThis.fetch = async () => {
 		throw options.primaryError ?? new TypeError("fetch failed", { cause: Object.assign(new Error("other side closed"), { name: "SocketError", code: "UND_ERR_SOCKET" }) });
 	};
 	return {
@@ -90,6 +87,9 @@ function streamResetFetches(options: { captureHtml?: string; primaryError?: Erro
 			throw Object.assign(new Error("Protocol error"), { code: "ERR_HTTP2_ERROR" });
 		},
 		fetchCurl: async (url: string) => {
+			if (url === CAPTURE && options.captureHtml !== undefined) {
+				return new Response(options.captureHtml, { status: 200, headers: { "content-type": "text/html" } });
+			}
 			throw new CurlFetchFailure({
 				url,
 				error: Object.assign(new Error("curl: (92) HTTP/2 stream 1 was not closed cleanly: PROTOCOL_ERROR (err 1)"), { code: 92 }),

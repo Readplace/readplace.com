@@ -1,3 +1,4 @@
+import { CurlFetchFailure } from "./curl-fetch";
 import { TERMINAL_NETWORK_CODES } from "./transport-ladder";
 import { TransportLadderFailure } from "./transport-ladder-failure";
 import type { TransferPhase } from "./transfer-progress";
@@ -33,6 +34,7 @@ export function classifyFetchError(error: unknown): FetchFailureClassification {
 	}
 	let link: unknown = error;
 	while (link instanceof Error) {
+		if (link instanceof CurlFetchFailure && link.exitCode === 7) return { kind: "origin-unreachable", code: "ECONNREFUSED" };
 		if (
 			"code" in link &&
 			typeof link.code === "string" &&

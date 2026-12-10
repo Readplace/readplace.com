@@ -2,7 +2,7 @@ import { initCrawlFetch, PROXIED_CRAWL_HEADERS_MILLISECONDS } from "./crawl-fetc
 import { createCurlFetch } from "./curl-fetch";
 import { classifyFetchError } from "./classify-fetch-failure";
 
-const URL = "https://web.archive.org/web/https://publisher.example/article";
+const URL = "https://publisher.example/article";
 
 function refused(): Error {
 	return new TypeError("fetch failed", { cause: Object.assign(new Error("connection refused"), { code: "ECONNREFUSED" }) });

@@ -4,6 +4,7 @@ import {
 	PROXIED_CRAWL_HEADERS_MILLISECONDS,
 	TWO_UNLOCKER_ATTEMPTS_CRAWL_HEADERS_MILLISECONDS,
 } from "./crawl-fetch";
+import { classifyFetchError } from "./classify-fetch-failure";
 import { CurlFetchFailure } from "./curl-fetch";
 
 const stubFetch: typeof fetch = async () => new Response("ok");
@@ -822,5 +823,105 @@ describe("initCrawlFetch failure diagnostics", () => {
 				{ stream: "crawl-ladder", via: "proxy", outcome: "failed", retryDisposition: "recoverable", blockClass: false, failedLegs: 1, escalatedStatuses: [] },
 			],
 		);
+	});
+});
+
+describe("initCrawlFetch on a Wayback Machine URL", () => {
+	const neverCalled = async (): Promise<Response> => {
+		throw new Error("a Node leg must not run for a Wayback URL");
+	};
+
+	it.each([
+		"https://web.archive.org/web/20111026063134/http://www.onscreenasia.com/article-106.html",
+		"https://web.archive.org/web/http://www.onscreenasia.com/article-106.html",
+		"https://web.archive.org/web/20111026063134im_/http://www.onscreenasia.com/image.jpg",
+	])("fetches %s through the curl leg alone", async (url) => {
+		const lines: string[] = [];
+		const curlUrls: string[] = [];
+		const crawlFetch = initCrawlFetch({
+			fetch: neverCalled,
+			personas: [{ name: "test", headers: { "user-agent": "test" } }],
+			isBlocked: () => false,
+			logInfo: (line) => lines.push(line),
+			egress: { kind: "direct" },
+			fetchH2: neverCalled,
+			fetchCurl: async (curlUrl) => {
+				curlUrls.push(curlUrl);
+				return new Response("capture");
+			},
+		});
+
+		const response = await crawlFetch(url, { budgetMs: 30_000 });
+
+		assert.equal(response.status, 200);
+		assert.deepEqual(curlUrls, [url]);
+		assert.deepEqual(
+			lines.map((line) => JSON.parse(line)).map(({ stream, leg, outcome, status }) => ({ stream, leg, outcome, status })),
+			[{ stream: "crawl-legs", leg: "curl", outcome: "answered", status: 200 }],
+		);
+	});
+
+	describe("when a capture takes longer than the three-leg ladder's curl lease", () => {
+		beforeEach(() => {
+			jest.useFakeTimers();
+		});
+
+		afterEach(() => {
+			jest.useRealTimers();
+		});
+
+		it("keeps the lone curl leg running until the capture answers", async () => {
+			let curlSignal: AbortSignal | undefined;
+			const crawlFetch = initCrawlFetch({
+				fetch: neverCalled,
+				personas: [{ name: "test", headers: { "user-agent": "test" } }],
+				isBlocked: () => false,
+				logInfo: () => {},
+				egress: { kind: "direct" },
+				fetchH2: neverCalled,
+				fetchCurl: (_url, init) => {
+					curlSignal = init.signal;
+					return new Promise((resolve) => {
+						setTimeout(() => resolve(new Response("cold capture")), 4_000);
+					});
+				},
+			});
+
+			const pending = crawlFetch("https://web.archive.org/web/20111026063134/http://www.onscreenasia.com/article-106.html", {
+				budgetMs: 5_000,
+			});
+			await jest.advanceTimersByTimeAsync(3_001);
+			assert(curlSignal, "the curl leg receives a deadline");
+			assert.equal(curlSignal.aborted, false);
+			await jest.advanceTimersByTimeAsync(1_000);
+			const response = await pending;
+
+			assert.equal(await response.text(), "cold capture");
+		});
+	});
+
+	it("rejects a refused connection as origin-unreachable without a Node leg or a proxied attempt", async () => {
+		const url = "https://web.archive.org/web/http://www.onscreenasia.com/article-106.html";
+		let curlCalls = 0;
+		const crawlFetch = initCrawlFetch({
+			fetch: neverCalled,
+			personas: [{ name: "test", headers: { "user-agent": "test" } }],
+			isBlocked: () => false,
+			logInfo: () => {},
+			egress: { kind: "direct-then-proxy", proxyUrl: "http://proxy.example:8080" },
+			fetchH2: neverCalled,
+			fetchCurl: async (curlUrl) => {
+				curlCalls += 1;
+				throw new CurlFetchFailure({ url: curlUrl, error: Object.assign(new Error("could not connect"), { code: 7 }) });
+			},
+		});
+
+		const error = await crawlFetch(url, { budgetMs: 100_000 }).then(
+			() => assert.fail("a refused connection must reject"),
+			(rejection: unknown) => rejection,
+		);
+
+		assert.deepEqual(classifyFetchError(error), { kind: "origin-unreachable", code: "ECONNREFUSED" });
+		assert.equal(curlCalls, 1);
 	});
 });

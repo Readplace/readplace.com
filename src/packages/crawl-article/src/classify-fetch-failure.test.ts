@@ -31,6 +31,16 @@ describe("classifyFetchError", () => {
 		expect(classifyFetchError(new TransportLadderFailure({ legs: [], escalatedStatuses: [], error: curl, previousErrors: [refused], retryDisposition: "recoverable" }))).toEqual({ kind: "origin-unreachable", code: "ECONNREFUSED" });
 	});
 
+	it("classifies a ladder whose only failure is curl exit 7 as a refused connection", () => {
+		const curl = new CurlFetchFailure({ url: "https://web.archive.org/web/2011/http://example.com/", error: Object.assign(new Error("could not connect"), { code: 7 }) });
+		expect(classifyFetchError(new TransportLadderFailure({ legs: [], escalatedStatuses: [], error: curl, previousErrors: [], retryDisposition: "recoverable" }))).toEqual({ kind: "origin-unreachable", code: "ECONNREFUSED" });
+	});
+
+	it("keeps a ladder whose only failure is a curl exit other than 7 classified as fetch-failed", () => {
+		const curl = new CurlFetchFailure({ url: "https://web.archive.org/web/2011/http://example.com/", error: Object.assign(new Error("stream error"), { code: 92 }) });
+		expect(classifyFetchError(new TransportLadderFailure({ legs: [], escalatedStatuses: [], error: curl, previousErrors: [], retryDisposition: "recoverable" }))).toEqual({ kind: "fetch-failed" });
+	});
+
 	it("does not classify unrelated earlier network errors as the cause of an unknown failure", () => {
 		const previousErrors = [Object.assign(new Error("refused"), { code: "ECONNREFUSED" })];
 		const error = new TransportLadderFailure({ legs: [], escalatedStatuses: [], error: new Error("programming failure"), previousErrors, retryDisposition: "unclassified" });
