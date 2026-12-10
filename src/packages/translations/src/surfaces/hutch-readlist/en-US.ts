@@ -235,7 +235,7 @@ export const enUS = {
 			elsewhere: "In other readlists",
 			known: "Known newsletters",
 		},
-		enabled: "Enable senders here to receive new issues in Inbox. Your delivery choice controls what is saved to All and {readlist}. Readplace checks linked articles from every enabled sender against all your saved readlist preferences.",
+		enabled: "Enable senders here to receive new issues in Inbox. Your delivery choice controls what is saved to All and {readlist}, and what Readplace checks against your saved readlist preferences: the issue, its linked articles or both.",
 	},
 	readlistInboxes: {
 		title: "Readlist inbox emails",
@@ -400,7 +400,7 @@ export const enUS = {
 		},
 		sources: {
 			title: "Sources",
-			body: "This readlist checks every new save, including newsletters and Gmail. Manage those sources on their own pages.",
+			body: "This readlist checks every new save, including newsletters and Gmail. For each Gmail sender, your What to save choice decides whether it checks the issue, its linked articles or both. Manage those sources on their own pages.",
 			newsletters: "Newsletters",
 			gmail: "Gmail",
 		},

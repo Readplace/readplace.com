@@ -382,7 +382,7 @@ describe("initExtractEmailLinksHandler", () => {
 		]);
 	});
 
-	it("matches an article from an enabled Gmail sender delivering the issue itself", async () => {
+	it("saves the issue from a Gmail sender delivering the issue itself without reading its links for a Smart Readlist", async () => {
 		const harness = makeHarness({
 			derivedHtml: '<a href="https://a.test/compiler">Building a compiler</a>',
 			readlistDefinitions: [preferred],
@@ -390,9 +390,25 @@ describe("initExtractEmailLinksHandler", () => {
 		expect(await harness.run(eventBody({
 			routing: { kind: "gmail", destinationAddresses: ["in-3f9a2c@read.place"], deliveryMode: "issue" },
 		}))).toEqual({ batchItemFailures: [] });
-		expect(harness.triaged).toMatchObject([{ readlist: WORK, links: [compiler] }]);
+		expect(harness.triaged).toEqual([]);
 		expect(harness.issues).toMatchObject([{ readlists: [] }]);
 		expect(harness.submitted).toEqual([]);
+		expect((await harness.linkStore.findLinksMeta({ userId: USER, receivedAtMessageId: RAM }))?.selectedReadlists).toBeUndefined();
+	});
+
+	it("reads the links of a Gmail sender delivering both for a Smart Readlist", async () => {
+		const harness = makeHarness({
+			derivedHtml: '<a href="https://a.test/compiler">Building a compiler</a>',
+			readlistDefinitions: [preferred],
+		});
+		expect(await harness.run(eventBody({
+			routing: { kind: "gmail", destinationAddresses: ["in-3f9a2c@read.place"], deliveryMode: "both" },
+		}))).toEqual({ batchItemFailures: [] });
+		expect(harness.triaged).toMatchObject([{ readlist: WORK, links: [compiler] }]);
+		expect(harness.issues).toHaveLength(1);
+		expect((await harness.linkStore.findLinksMeta({ userId: USER, receivedAtMessageId: RAM }))?.selectedReadlists).toEqual([
+			{ readlist: WORK, label: "Work", qualification: "preferences" },
+		]);
 	});
 
 	it("deduplicates explicit routes and sends only eligible Gmail-import articles to every preferred readlist", async () => {
@@ -433,6 +449,10 @@ describe("initExtractEmailLinksHandler", () => {
 		});
 		const routing: EmailReceivedDetail["routing"] = { kind: "gmail", destinationAddresses: ["in-3f9a2c@read.place"], deliveryMode: "issue" };
 		const key = { userId: USER, receivedAtMessageId: RAM };
+		await harness.linkStore.putLinksMeta({
+			...key,
+			meta: { truncated: false, extractionFailed: false, selectedReadlists: [{ readlist: WORK, label: "Work", qualification: "preferences" }] },
+		});
 		expect(await harness.run(eventBody({ routing }))).toEqual({ batchItemFailures: [] });
 		expect(harness.published).toHaveLength(300);
 		expect(harness.selection()?.truncated).toBe(true);

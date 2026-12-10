@@ -271,7 +271,7 @@ test.describe("GMail Newsletters mapping", () => {
 			await expect(settling.locator(READLIST_PICKER)).not.toHaveAttribute("open");
 			await expect(settling.locator(hint)).toBeVisible();
 			await expect(settling.locator(`${READLIST_PICKER} summary`)).toHaveAccessibleDescription(
-				"Each Smart Readlist automatically adds linked articles that match its preferences, even if you leave it unchecked here.",
+				"Each Smart Readlist automatically adds what matches its preferences, even if you leave it unchecked here. Your choice under What to save decides whether it checks the issue, its linked articles or both.",
 			);
 		};
 

@@ -1681,7 +1681,7 @@ describe("Save a newsletter to a readlist", () => {
 				expect(picker.hasAttribute("open")).toBe(false);
 				const hint = picker.nextElementSibling;
 				expect(hint?.id).toBe("gmail-smart-matching-hint");
-				expect(hint?.textContent).toBe("Each Smart Readlist automatically adds linked articles that match its preferences, even if you leave it unchecked here.");
+				expect(hint?.textContent).toBe("Each Smart Readlist automatically adds what matches its preferences, even if you leave it unchecked here. Your choice under What to save decides whether it checks the issue, its linked articles or both.");
 				expect(picker.querySelector("summary")?.getAttribute("aria-describedby")).toBe(hint?.id);
 				expect(hint?.nextElementSibling?.hasAttribute("data-test-gmail-delivery")).toBe(true);
 			}

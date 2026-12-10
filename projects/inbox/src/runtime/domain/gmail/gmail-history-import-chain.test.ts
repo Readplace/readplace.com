@@ -492,6 +492,18 @@ function makePipeline({ maxLinks = 200, preferences }: { maxLinks?: number; pref
 	return {
 		links,
 		emails,
+		snapshotUnderLinkReadingForIssues: async (receivedAtMessageId: string) => {
+			await links.putLinksMeta({
+				userId: READER,
+				receivedAtMessageId,
+				meta: {
+					truncated: false,
+					extractionFailed: false,
+					selectedReadlists: [{ readlist: LATER, label: "Later", qualification: "preferences" }],
+					issueSave: { readlists: [{ readlist: WORK, label: "Work" }], held: false },
+				},
+			});
+		},
 		completion,
 		failNextSupplementalDispatch: () => { failSupplementalDispatch = true; },
 		expireRawCopy: (key: string) => rawObjects.delete(key),
@@ -985,11 +997,12 @@ describe("gmail history import chain (inbox half)", () => {
 		);
 	});
 
-	it("waits for the preference match on a newly imported issue and saves its matched article once", async () => {
+	it("waits for the preference match on an issue-only email snapshotted while Smart Readlists read its links, and saves its matched article once", async () => {
 		const pipeline = makePipeline({ preferences: "News about building software" });
 		const destinationAddress = await pipeline.readlistAddress(WORK);
 		await pipeline.startImport({ jobId: JOB, destinationAddress });
 		await pipeline.deliverFetched({ destinationAddress, messageId: "<issue-42@tldr.tech>", deliveryMode: "issue" });
+		await pipeline.snapshotUnderLinkReadingForIssues(`${INTERNAL_DATE}#<issue-42@tldr.tech>`);
 		await pipeline.extractEach(pipeline.publishedOf(EmailReceivedEvent));
 
 		expect(pipeline.publishedOf(EmailLinksTriagedEvent).map(({ detail }) =>
@@ -1008,11 +1021,12 @@ describe("gmail history import chain (inbox half)", () => {
 		});
 	});
 
-	it("finishes a newly imported issue when its preference match fails, and still saves a redriven match", async () => {
+	it("finishes an issue-only email snapshotted while Smart Readlists read its links when its match fails, and still saves a redriven match", async () => {
 		const pipeline = makePipeline({ preferences: "News about building software" });
 		const destinationAddress = await pipeline.readlistAddress(WORK);
 		await pipeline.startImport({ jobId: JOB, destinationAddress });
 		await pipeline.deliverFetched({ destinationAddress, messageId: "<issue-42@tldr.tech>", deliveryMode: "issue" });
+		await pipeline.snapshotUnderLinkReadingForIssues(`${INTERNAL_DATE}#<issue-42@tldr.tech>`);
 		await pipeline.extractEach(pipeline.publishedOf(EmailReceivedEvent));
 		await pipeline.confirmSavedToAll();
 		const [row] = await pipeline.rows();
@@ -1026,6 +1040,21 @@ describe("gmail history import chain (inbox half)", () => {
 
 		await pipeline.recordMatch(row.receivedAtMessageId);
 		expect(pipeline.publishedOf(SubmitLinkCommand)).toHaveLength(1);
+	});
+
+	it("finishes an issue-only import without waiting for a preference match", async () => {
+		const pipeline = makePipeline({ preferences: "News about building software" });
+		const destinationAddress = await pipeline.readlistAddress(WORK);
+		await pipeline.startImport({ jobId: JOB, destinationAddress });
+		await pipeline.deliverFetched({ destinationAddress, messageId: "<issue-42@tldr.tech>", deliveryMode: "issue" });
+		await pipeline.extractEach(pipeline.publishedOf(EmailReceivedEvent));
+
+		expect(pipeline.publishedOf(EmailLinksTriagedEvent)).toEqual([]);
+		await pipeline.confirmSavedToAll();
+		expect(pipeline.publishedOf(SubmitLinkCommand)).toHaveLength(0);
+		expect(pipeline.publishedOf(MarkGmailEmailImportedCommand).map(({ detail }) => detail)).toEqual([{
+			userId: READER, receivedAtMessageId: `${INTERNAL_DATE}#<issue-42@tldr.tech>`, origin: HISTORY_ORIGIN,
+		}]);
 	});
 
 	it("marks an issue-mode import once the whole issue is confirmed in All", async () => {

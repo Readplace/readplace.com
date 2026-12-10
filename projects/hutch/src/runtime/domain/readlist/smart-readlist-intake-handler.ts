@@ -1,3 +1,4 @@
+import { emailIssueKeyPrefix } from "@packages/domain/inbox";
 import { UserIdSchema } from "@packages/domain/user";
 import { MatchSmartReadlistsCommand } from "@packages/infra-components";
 import type { PublishEvent } from "@packages/infra-components/runtime";
@@ -29,10 +30,11 @@ function newSaveInAll(record: DynamoDBRecord) {
 	const image = parsed.data.dynamodb.NewImage;
 	if (image.userId.S.includes("#")) return undefined;
 	if (image.url.S.startsWith(DEFINITION_ROW_PREFIX)) return undefined;
-	if (image.provenance?.M.kind.S === "email") return undefined;
+	const userId = UserIdSchema.parse(image.userId.S);
+	if (image.provenance?.M.kind.S === "email" && !image.url.S.startsWith(emailIssueKeyPrefix(userId))) return undefined;
 	return {
 		sequenceNumber: parsed.data.dynamodb.SequenceNumber,
-		userId: UserIdSchema.parse(image.userId.S),
+		userId,
 		storedKey: image.url.S,
 		savedAt: new Date(image.savedAt.S),
 	};

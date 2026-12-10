@@ -232,7 +232,7 @@ export function initExtractEmailLinksHandler(deps: {
 		const articles: Map<ReadlistSlug, InboxArticleDestination> = new Map(
 			(fanOut.links ? explicit : []).map((destination) => [destination.readlist, destination]),
 		);
-		if (paid) {
+		if (paid && fanOut.links) {
 			for (const { slug, label, filing } of definitions) {
 				if (slug === DEFAULT_READLIST_SLUG || filing?.mode !== "smart") continue;
 				articles.set(slug, { readlist: slug, label, qualification: articles.has(slug) ? "route-and-preferences" : "preferences" });
