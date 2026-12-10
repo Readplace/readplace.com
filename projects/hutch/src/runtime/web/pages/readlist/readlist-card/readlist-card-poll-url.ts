@@ -1,6 +1,6 @@
 import { HAND_PICKED_SCOPE } from "../built-in-readlists";
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
-import { discoveryParams, type ReadlistUrlState } from "../readlist.url";
+import { discoveryParams, senderParams, type ReadlistUrlState } from "../readlist.url";
 import { tabQuery } from "../readlist.tabs";
 
 /**
@@ -25,7 +25,9 @@ export function buildCardPollUrl(params: {
 		search.set("queue", params.filters.readlist);
 	}
 	if (params.filters.managedSource) search.set("source", params.filters.managedSource);
-	if (params.filters.sender) search.set("sender", params.filters.sender);
+	if (params.filters.managedSource === "sender") {
+		for (const [key, value] of senderParams(params.filters.senders)) search.append(key, value);
+	}
 	const tab = params.filters.tab ?? "queue";
 	if (tab !== "queue") search.set("tab", tab);
 	const { defaultOrder } = tabQuery(tab);

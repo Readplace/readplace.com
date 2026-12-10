@@ -1277,10 +1277,30 @@ describe("Readlist source eligibility", () => {
 	it("remembers a sender and keeps explicit filters in another tab independent", async () => {
 		const harness = useManagedApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);
-		await agent.post("/queue/filters").type("form").send({ source: "sender/daily@example.com" }).expect(303);
+		await agent.post("/queue/filters").type("form").send({ source: "sender", sender: "daily@example.com" }).expect(303);
 		expect(element(await page(agent, "/queue?queue=default"), "[data-test-applied-filters]").textContent).toContain("Newsletter from daily@example.com");
 		expect(element(await page(agent, "/queue?time=under-5"), "[data-test-applied-filters]").textContent).not.toContain("daily@example.com");
 		const work = await createReadlist(agent, "Small");
 		expect((await page(agent, `/queue?queue=${work}`)).querySelector("[data-test-applied-filters]")).toBeNull();
+	});
+
+	it("applies several ticked senders, and Select all over any ticks", async () => {
+		const harness = useManagedApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		const several = await agent.post("/queue/filters").type("form").send("source=sender&sender=a%40example.com&sender=b%40example.com").expect(303);
+		const severalUrl = new URL(several.headers.location, "https://internal.invalid");
+		expect([severalUrl.searchParams.get("source"), severalUrl.searchParams.getAll("sender")]).toEqual(["sender", ["a@example.com", "b@example.com"]]);
+		expect(element(await page(agent, "/queue?queue=default"), "[data-test-applied-filters]").textContent).toContain("Newsletters from 2 senders");
+		const all = await agent.post("/queue/filters").type("form").send("source=sender&senders=all&sender=a%40example.com").expect(303);
+		const allUrl = new URL(all.headers.location, "https://internal.invalid");
+		expect([allUrl.searchParams.get("senders"), allUrl.searchParams.getAll("sender")]).toEqual(["all", []]);
+		expect(element(await page(agent, "/queue?queue=default"), "[data-test-applied-filters]").textContent).toContain("All newsletter senders");
+	});
+
+	it("shows the no-sender state when Newsletters is applied with nothing ticked", async () => {
+		const harness = useManagedApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await agent.post("/queue/filters").type("form").send({ source: "sender" }).expect(303);
+		expect(element(await page(agent, "/queue?queue=default"), "[data-test-empty-readlist]").textContent).toContain("No senders selected");
 	});
 });

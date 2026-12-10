@@ -114,13 +114,18 @@ async function main(endpoint) {
 		const sender = "newsletter@example.org";
 		const issue = now().toISOString() + "#issue";
 		await put(emails, { userId: user.userId, receivedAtMessageId: issue, senderEmail: sender, status: "received" });
+		const otherIssue = now().toISOString() + "#other";
+		const otherSendersArticle = "https://example.org/other-sender";
+		await put(emails, { userId: user.userId, receivedAtMessageId: otherIssue, senderEmail: "other@example.org", status: "received" });
+		await put(links, { userLinkGroup: user.userId + "#" + otherIssue, ordinal: "0000", url: otherSendersArticle });
 		const occurrences = [...originals, originals[0]];
 		await Promise.all(occurrences.map(({ target }, i) => put(links, { userLinkGroup: user.userId + "#" + issue, ordinal: String(i).padStart(4, "0"), url: target.url })));
 		const rows = new Map(originals.map(({ row, target }) => [ReaderArticleHashId.from(target.url).value, { ...row, metadata: { title: "Newsletter", siteName: "Newsletter" }, destinationUrl: target.url, url: target.url, savedAt: new Date(row.savedAt), personalPickedAt: row.personalPickedAt && new Date(row.personalPickedAt) }]));
+		rows.set(ReaderArticleHashId.from(otherSendersArticle).value, { ...rows.get(ReaderArticleHashId.from(originals[0].target.url).value), destinationUrl: otherSendersArticle, url: otherSendersArticle });
 		const prepare = initBulkPreparation({ client, saves, emails, links, resolveCanonicalIdentity: async url => url,
 			findArticleById: async (id, owner) => owner === user.userId ? rows.get(id.value) : null });
-		async function materialize(source, expected = originals.length, previewAt = now()) {
-			const spec = { source, sender: source === "sender" ? sender : undefined, status: "unread", order: "desc", page: 1, extent: "all", action: { kind: "remove" } };
+		async function materialize(source, expected = originals.length, previewAt = now(), senders = { sender }) {
+			const spec = { source, ...(source === "sender" ? senders : {}), status: "unread", order: "desc", page: 1, extent: "all", action: { kind: "remove" } };
 			let job = newSelection(user.userId, spec, previewAt);
 			await store.create(job);
 			let chunks = 0;
@@ -143,6 +148,8 @@ async function main(endpoint) {
 		assert((await prepare(datePreview, () => 100_000)).targets.length > 0);
 		assert.equal((await prepare(afterMidnight, () => 100_000)).targets.length, 0);
 		await materialize("sender");
+		await materialize("sender", originals.length, now(), { senders: [sender] });
+		await materialize("sender", originals.length + 1, now(), { senders: "all" });
 		const beforeAdmission = now();
 		const historical = originals[0];
 		const historicalId = ReaderArticleHashId.from(historical.target.url).value;

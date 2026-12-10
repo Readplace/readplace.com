@@ -383,7 +383,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	 * The default readlist answers with the untouched mainline dependencies, so every
 	 * handler below runs today's code path byte for byte unless a reader addressed
 	 * one of their own readlists. */
-	const storeFor = (readlist: ReadlistSlug, source?: ReadlistUrlState["managedSource"], sender?: string) => readlistScopedStore(deps, readlist, source, sender);
+	const storeFor = (readlist: ReadlistSlug, source?: ReadlistUrlState["managedSource"], senders?: ReadlistUrlState["senders"]) => readlistScopedStore(deps, readlist, source, senders);
 
 	const rememberReadlistFilter = async (req: Request, filter: ReadlistFilter): Promise<void> => {
 		const sessionId = sessionIdOf(req);
@@ -774,7 +774,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	}): Promise<boolean> => {
 		if (params.result.articles.length > 0) return true;
 		if (params.state.discovery === undefined) return false;
-		const store = params.store ?? storeFor(params.state.readlist, params.state.managedSource, params.state.sender);
+		const store = params.store ?? storeFor(params.state.readlist, params.state.managedSource, params.state.senders);
 		const held = await store.countArticlesByUser({
 			userId: params.userId,
 			status: tabQuery(params.state.tab).status,

@@ -9,7 +9,7 @@ import type { SavedArticle } from "@packages/domain/article";
 import type { ChangePersonalPick, FindArticleById, FindReadlistArticleById, FindReadlistArticles, AssignSavedArticleToReadlist, FindArticlesByUser, FindReadlistRemoval, ListReadlistDefinitions, ListUserSavesForUrl, UpdateArticleStatus } from "@packages/provider-contracts/article-store";
 import type { BulkArticleOperations } from "../web/pages/readlist/bulk-articles.page";
 import { newsletterSourceStore, type NewsletterSourceDependencies } from "../web/pages/readlist/newsletter-source";
-import { BULK_CHUNK_SIZE, BULK_RETENTION_SECONDS, namedOrigin, selectionTarget, type BulkSelection, type SelectionTarget } from "./selection";
+import { BULK_CHUNK_SIZE, BULK_RETENTION_SECONDS, namedOrigin, selectedSenders, selectionTarget, type BulkSelection, type SelectionTarget } from "./selection";
 import { initInMemoryBulkSelections } from "./selection-store";
 
 export function initLocalBulkOperations(deps: NewsletterSourceDependencies & {
@@ -105,7 +105,7 @@ export function initLocalBulkOperations(deps: NewsletterSourceDependencies & {
 				const spec = current.spec;
 				const origin = namedOrigin(spec);
 				const findArticleById: FindArticleById = origin ? (id, userId) => deps.articles.findReadlistArticleById({ userId, id, readlist: origin.slug }) : deps.findArticleById;
-				const list: FindArticlesByUser = spec.source === "sender" ? newsletterSourceStore({ ...deps, findArticleById }, spec.sender).findArticlesByUser
+				const list: FindArticlesByUser = spec.source === "sender" ? newsletterSourceStore({ ...deps, findArticleById }, selectedSenders(spec)).findArticlesByUser
 					: origin ? query => deps.articles.findReadlistArticles({ ...query, readlist: origin.slug }) : deps.articles.findArticlesByUser;
 				const discovery = spec.discovery && resolveArticleDiscovery({ ...readlistFilterOf(spec.discovery), q: spec.discovery.q, now: new Date(current.createdAt) });
 				let page = current.cursor ? Number(current.cursor) : 1;

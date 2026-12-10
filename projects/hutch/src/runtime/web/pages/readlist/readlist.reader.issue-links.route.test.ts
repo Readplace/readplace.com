@@ -141,6 +141,47 @@ it("filters All by source within the current tab and counts shared newsletter li
 	}
 });
 
+it("lists the union of the ticked senders, or every sender, and runs a Bulk Action over it", async () => {
+	const { fixture, agent, userId } = await buildHarness();
+	const store = fixture.articleStore;
+	const senders = ["a@example.org", "b@example.org", "c@example.org"];
+	const saved = new Map<string, string>();
+	for (const [index, sender] of senders.entries()) {
+		const messageId = MessageIdSchema.parse(`<union-${index}>`);
+		const receivedAt = `2026-04-0${index + 5}T00:00:00.000Z`;
+		const receivedAtMessageId = `${receivedAt}#${messageId}`;
+		await fixture.inboxEmail.inboxEmailStore.putEmail({ userId, senderEmail: sender, receivedAt, messageId, receivedAtMessageId,
+			recipientAddress: InboxAddressSchema.parse("in-3f9a2c@read.place"), subject: "Weekly", status: "received", rawEmailS3Key: "raw", bodyS3Key: "body", linkCounts: undefined });
+		const url = `https://union.test/${index}`;
+		await fixture.inboxEmail.inboxEmailLinkStore.putLink({ userId, receivedAtMessageId, ordinal: EmailLinkOrdinalSchema.parse("0000"),
+			url, resolvedUrl: undefined, status: "pending", title: undefined, excerpt: undefined, siteName: undefined, imageUrl: undefined, failureReason: undefined, skipReason: undefined, anchorText: undefined });
+		const { saved: article } = await store.saveArticle({ userId, url, savedAt: new Date(receivedAt), provenance: { kind: "web" },
+			metadata: { title: `Story ${index}`, siteName: "News", excerpt: "", wordCount: 80 }, estimatedReadTime: MinutesSchema.parse(1), saveTrigger: "manual" });
+		saved.set(sender, article.id.value);
+	}
+	const unrejected = MessageIdSchema.parse("<rejected>");
+	await fixture.inboxEmail.inboxEmailStore.putEmail({ userId, senderEmail: "a@example.org", receivedAt: "2026-04-09T00:00:00.000Z", messageId: unrejected,
+		receivedAtMessageId: `2026-04-09T00:00:00.000Z#${unrejected}`, recipientAddress: InboxAddressSchema.parse("in-3f9a2c@read.place"), subject: "Spam",
+		status: "rejected", rawEmailS3Key: "raw", bodyS3Key: undefined, linkCounts: undefined });
+	const listed = async (query: string) => [...parse((await agent.get(`/queue?${query}`).expect(200)).text).querySelectorAll("[data-test-article]")]
+		.map(card => card.getAttribute("data-test-article")).sort();
+	expect(await listed("source=sender&sender=a%40example.org&sender=b%40example.org"))
+		.toEqual([saved.get("a@example.org"), saved.get("b@example.org")].sort());
+	expect(await listed("source=sender&senders=all")).toEqual([...saved.values()].sort());
+	const doc = parse((await agent.get("/queue?source=sender&senders=all").expect(200)).text);
+	const form = doc.querySelector("form[action*='/manage/preview']");
+	assert(form);
+	const action = form.getAttribute("action");
+	assert(action);
+	const visible = [...form.querySelectorAll<HTMLInputElement>('input[name="visible"]')].map(field => field.value);
+	const preview = await agent.post(action).type("form").send({ extent: "all", visible, action: "read" }).expect(303);
+	const job = parse((await agent.get(preview.headers.location).expect(200)).text);
+	expect(job.querySelector("dd")?.textContent).toBe("3");
+	expect(job.querySelector("main")?.textContent).toContain("All newsletter senders");
+	await agent.post(`${preview.headers.location}/confirm`).expect(303);
+	expect(await listed("source=sender&senders=all&tab=done")).toEqual([...saved.values()].sort());
+});
+
 it.each(["page", "all"])("captures the sender’s saved issue and shared link once for %s removal from Research", async extent => {
 	const { fixture, agent, userId, putLink } = await buildHarness({ thirdUrl: "https://a.test/first" });
 	const store = fixture.articleStore;
@@ -167,8 +208,8 @@ it.each(["page", "all"])("captures the sender’s saved issue and shared link on
 	const panel = choices.querySelector("#readlist-sender-choices");
 	expect(panel?.querySelector('input[value="week"]:checked')).toBeTruthy();
 	expect(panel?.querySelector('input[value="under-5"]:checked')).toBeTruthy();
-	expect(panel?.querySelector('input[value="sender/second@example.org"]')).toBeTruthy();
-	expect(panel?.querySelector('input[value="sender/daily@example.org"]')).toBeTruthy();
+	expect(Array.from(panel?.querySelectorAll<HTMLInputElement>('input[name="sender"]') ?? [], input => input.value)).toEqual(["daily@example.org", "second@example.org"]);
+	expect(panel?.querySelector<HTMLInputElement>('input[name="source"][value="sender"]')?.checked).toBe(true);
 	const path = `/queue?${new URLSearchParams({ queue: research.slug, source: "sender", sender })}`;
 	const doc = parse((await agent.get(path).expect(200)).text);
 	const form = doc.querySelector("form[action*='/manage/preview']");

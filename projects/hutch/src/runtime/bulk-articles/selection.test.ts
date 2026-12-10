@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { UserIdSchema } from "@packages/domain/user";
-import { BULK_CHUNK_SIZE, BULK_RETENTION_SECONDS, headerExpiry, newSelection, type SelectionSpec, targetExpiry } from "./selection";
+import { BULK_CHUNK_SIZE, BULK_RETENTION_SECONDS, BulkSelection, headerExpiry, newSelection, selectedSenders, SelectionSpec, targetExpiry } from "./selection";
 import { initInMemoryBulkSelections } from "./selection-store";
 
 describe("account-owned bulk article selections", () => {
@@ -31,6 +31,22 @@ describe("account-owned bulk article selections", () => {
 		expect(preview).toMatchObject({ selected: 20_000, state: "preview" });
 		const results = await Promise.all([store.confirm(preview, now), store.confirm(preview, now)]);
 		expect(results.sort()).toEqual([false, true]);
+	});
+	it("keeps a job stored with one sender working beside jobs that store several or all", async () => {
+		const store = initInMemoryBulkSelections();
+		const stored = newSelection(user, { ...spec, source: "sender", sender: "daily@example.org" }, now);
+		const row = JSON.parse(JSON.stringify(stored));
+		const parsed = BulkSelection.parse(row);
+		expect(JSON.parse(JSON.stringify(parsed))).toEqual(row);
+		await store.create(parsed);
+		expect(await store.append(parsed, [], undefined, now)).toBe(true);
+		const restored = await store.get(user, parsed.id);
+		assert(restored);
+		expect([restored.spec.sender, restored.spec.senders, selectedSenders(restored.spec)]).toEqual(["daily@example.org", undefined, ["daily@example.org"]]);
+		expect(selectedSenders(SelectionSpec.parse({ ...spec, source: "sender", senders: ["a@example.org", "b@example.org"] }))).toEqual(["a@example.org", "b@example.org"]);
+		expect(selectedSenders(SelectionSpec.parse({ ...spec, source: "sender", senders: "all" }))).toBe("all");
+		expect(selectedSenders(spec)).toBeUndefined();
+		expect(SelectionSpec.safeParse({ ...spec, source: "sender" }).success).toBe(false);
 	});
 	it("refuses expired and unfinished selections", async () => {
 		const store = initInMemoryBulkSelections();

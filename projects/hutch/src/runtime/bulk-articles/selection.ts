@@ -3,7 +3,7 @@ import { z } from "zod";
 import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, HomeReadlistSlugSchema, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema, type UserId } from "@packages/domain/user";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import type { SavedArticle } from "@packages/domain/article";
+import { SenderSelectionSchema, type SavedArticle, type SenderSelection } from "@packages/domain/article";
 
 import { BULK_ARTICLE_JOB_PREFIX as BULK_PREFIX } from "@packages/article-store";
 export const BULK_CHUNK_SIZE = 32;
@@ -23,14 +23,20 @@ export const SelectionSpec = z.object({
 	discovery: z.object({ q: z.string().max(200).optional(), time: z.array(z.string()), saved: z.array(z.string()) }).optional(),
 	source: z.enum(["all", "picked", "sender", "bulk", "unknown"]),
 	sender: z.string().max(320).optional(),
+	senders: SenderSelectionSchema.optional(),
 	status: z.enum(["unread", "read"]),
 	extent: z.enum(["page", "all"]),
 	page: z.number().int().positive(),
 	order: z.enum(["asc", "desc"]),
 	action: BulkAction,
-}).refine(spec => spec.source !== "sender" || Boolean(spec.sender));
+}).refine(spec => spec.source !== "sender" || Boolean(spec.sender) || spec.senders !== undefined);
 
 export type SelectionSpec = z.infer<typeof SelectionSpec>;
+
+export function selectedSenders(spec: Pick<SelectionSpec, "sender" | "senders">): SenderSelection | undefined {
+	if (spec.senders !== undefined) return spec.senders;
+	return spec.sender ? [spec.sender] : undefined;
+}
 export function namedOrigin(spec: SelectionSpec) {
 	const origin = spec.origin;
 	return origin && origin.slug !== DEFAULT_READLIST_SLUG && origin.slug !== HAND_PICKED_SCOPE ? origin : undefined;

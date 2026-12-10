@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { READ_TIME_BUCKETS, SAVED_WINDOWS } from "@packages/domain/article";
+import { READ_TIME_BUCKETS, SAVED_WINDOWS, type SenderSelection } from "@packages/domain/article";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderInFlightDots, withInternalTracking } from "@packages/web-shell";
@@ -64,6 +64,17 @@ interface DiscoveryOption {
 	checked: boolean;
 }
 
+interface SourceOption extends DiscoveryOption {
+	newsletters: boolean;
+}
+
+interface SenderChoices {
+	all: boolean;
+	options: { value: string; checked: boolean }[];
+	loaded: boolean;
+	total: number;
+}
+
 interface DiscoveryGroup {
 	legend: string;
 	name: string;
@@ -77,7 +88,8 @@ export interface ReadlistDiscoveryDisplayModel {
 	drawerFields: HiddenField[];
 	openDrawer: boolean;
 	summary: string;
-	sourceOptions?: DiscoveryOption[];
+	sourceOptions?: SourceOption[];
+	senderChoices?: SenderChoices;
 	loadedSenders: boolean;
 	cancelHref: string;
 	query: string | undefined;
@@ -92,10 +104,30 @@ export function tickedFacetCount(discovery: ReadlistDiscovery): number {
 	return discovery.time.length + discovery.saved.length;
 }
 
-export function managedSourceLabel(filters: Pick<ReadlistUrlState, "managedSource" | "sender">): string | undefined {
+function senderSelectionLabel(input: { senders: SenderSelection; single: (sender: string) => string }): string {
+	if (input.senders === "all") return t("manage.allSenders");
+	return input.senders.length === 1 ? input.single(input.senders[0]) : t("manage.newslettersFrom", { count: input.senders.length });
+}
+
+export function senderSourceLabel(senders: SenderSelection | undefined): string | undefined {
+	return senders === undefined ? undefined : senderSelectionLabel({ senders, single: sender => sender });
+}
+
+export function managedSourceLabel(filters: Pick<ReadlistUrlState, "managedSource" | "senders">): string | undefined {
 	if (filters.managedSource === undefined) return undefined;
-	if (filters.managedSource === "sender") return filters.sender ?? t("manage.sender");
+	if (filters.managedSource === "sender") return senderSourceLabel(filters.senders) ?? t("manage.sender");
 	return t(`manage.${filters.managedSource}`);
+}
+
+function senderChoicesOf(input: { applied: SenderSelection | undefined; loaded: string[] | undefined }): SenderChoices {
+	const { applied } = input;
+	const addresses = [...new Set([...(input.loaded ?? []), ...(applied === undefined || applied === "all" ? [] : applied)])];
+	return {
+		all: applied === "all",
+		options: addresses.map(value => ({ value, checked: applied === "all" || Boolean(applied?.includes(value)) })),
+		loaded: input.loaded !== undefined,
+		total: addresses.length,
+	};
 }
 
 function hiddenFieldsOf(href: string): HiddenField[] {
@@ -112,11 +144,13 @@ export function buildReadlistDiscovery(input: {
 }): ReadlistDiscoveryDisplayModel {
 	const discovery = input.filters.discovery ?? NO_DISCOVERY;
 	const place = { readlist: input.filters.readlist, tab: input.filters.tab, order: input.filters.order };
-	const searchUrl = buildReadlistUrl({ ...place, managedSource: input.filters.managedSource, sender: input.filters.sender, discovery: { ...discovery, q: undefined } });
+	const searchUrl = buildReadlistUrl({ ...place, managedSource: input.filters.managedSource, senders: input.filters.senders, discovery: { ...discovery, q: undefined } });
 	const filtersUrl = buildReadlistFiltersUrl({ ...place, discovery: { ...NO_DISCOVERY, q: discovery.q } });
 	const ticked = tickedFacetCount(discovery) + Number(Boolean(input.filters.managedSource));
 	const pending = input.pending ?? discovery;
 	const managedSource = managedSourceLabel(input.filters);
+	const newsletters = input.senders !== undefined || input.filters.managedSource === "sender";
+	const chosenSource = input.senders !== undefined ? "sender" : input.filters.managedSource ?? "all";
 	return {
 		stateClass: input.tabHoldsRows || ticked > 0 || input.sourcesEligible ? ROW_STATE_CLASSES.visible : ROW_STATE_CLASSES.hidden,
 		action: READLIST_PATH,
@@ -126,16 +160,15 @@ export function buildReadlistDiscovery(input: {
 		summary: [
 			...READ_TIME_BUCKETS.filter(bucket => discovery.time.includes(bucket.id)).map(bucket => bucket.label),
 			...SAVED_WINDOWS.filter(window => discovery.saved.includes(window.id)).map(window => window.label),
-			input.filters.sender ? t("manage.newsletterFrom", { sender: input.filters.sender }) : managedSource,
+			input.filters.senders ? senderSelectionLabel({ senders: input.filters.senders, single: sender => t("manage.newsletterFrom", { sender }) }) : managedSource,
 		].filter(Boolean).join(" · "),
 		sourceOptions: input.sourcesEligible ? [
 			...(["all", "picked", "bulk", "unknown"] as const).map(value => ({
-				value, label: t(`manage.${value}`), checked: value === (input.filters.managedSource ?? "all"),
+				value, label: t(`manage.${value}`), checked: value === chosenSource, newsletters: false,
 			})),
-			...[...new Set([...(input.senders ?? []), ...(input.filters.sender ? [input.filters.sender] : [])])].map(sender => ({
-				value: `sender/${sender}`, label: sender, checked: sender === input.filters.sender,
-			})),
+			...(newsletters ? [{ value: "sender", label: t("manage.newsletters"), checked: chosenSource === "sender", newsletters: true }] : []),
 		] : undefined,
+		senderChoices: input.sourcesEligible && newsletters ? senderChoicesOf({ applied: input.filters.senders, loaded: input.senders }) : undefined,
 		loadedSenders: input.senders !== undefined,
 		cancelHref: withInternalTracking(`${buildReadlistUrl(input.filters)}#readlist-filter-button`, { source: "queue-filter-drawer", content: "close" }),
 		query: discovery.q,

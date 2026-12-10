@@ -1,11 +1,12 @@
+import assert from "node:assert";
 import { HAND_PICKED_SCOPE } from "@packages/domain/readlist";
 import { emailIssueArticleUrl } from "@packages/domain/inbox";
 import { z } from "zod";
 import { defineDynamoTable, type DynamoDBDocumentClient } from "@packages/storage-client";
 import { UNKNOWN_ORIGIN_FILTER, readlistPartitionValue } from "@packages/article-store";
-import { discoveryCandidateOf, matchesArticleDiscovery, personalReadlistPartition, ReaderArticleHashId, readlistFilterOf, resolveArticleDiscovery } from "@packages/domain/article";
+import { discoveryCandidateOf, isSenderSelected, matchesArticleDiscovery, personalReadlistPartition, ReaderArticleHashId, readlistFilterOf, resolveArticleDiscovery } from "@packages/domain/article";
 import type { FindArticleById, FindReadlistArticleById, ResolveCanonicalIdentity } from "@packages/provider-contracts/article-store";
-import { BULK_CHUNK_SIZE, namedOrigin, selectionTarget, type BulkSelection, type SelectionTarget } from "./selection";
+import { BULK_CHUNK_SIZE, namedOrigin, selectedSenders, selectionTarget, type BulkSelection, type SelectionTarget } from "./selection";
 
 const Cursor = z.object({
 	key: z.record(z.string(), z.string()).optional(),
@@ -19,7 +20,7 @@ export function initBulkPreparation(deps: {
 }) {
 	const table = (tableName: string) => defineDynamoTable({ client: deps.client, tableName, schema: z.object({
 		url: z.string().optional(), savedAt: z.string().optional(), resolvedUrl: z.string().optional(), receivedAtMessageId: z.string().optional(),
-		personalOrder: z.string().optional(), ordinal: z.string().optional(),
+		personalOrder: z.string().optional(), ordinal: z.string().optional(), senderEmail: z.string().optional(),
 	}) });
 	const saves = table(deps.saves);
 	const emails = table(deps.emails);
@@ -73,10 +74,13 @@ export function initBulkPreparation(deps: {
 		}
 		if (!cursor.issue) {
 			const page = await emails.query({ KeyConditionExpression: "userId = :user AND receivedAtMessageId <= :cutoff",
-				FilterExpression: "senderEmail = :sender AND #status = :received AND attribute_not_exists(removedAt)", ExpressionAttributeNames: { "#status": "status" },
-				ExpressionAttributeValues: { ":user": userId, ":cutoff": `${job.createdAt}#\uffff`, ":sender": spec.sender, ":received": "received" },
+				FilterExpression: "#status = :received AND attribute_not_exists(removedAt)", ExpressionAttributeNames: { "#status": "status" },
+				ExpressionAttributeValues: { ":user": userId, ":cutoff": `${job.createdAt}#\uffff`, ":received": "received" },
 				Limit: 1, ExclusiveStartKey: cursor.key, ConsistentRead: true });
-			const issue = page.items[0]?.receivedAtMessageId;
+			const senders = selectedSenders(spec);
+			assert(senders, "a sender job always names its senders");
+			const row = page.items[0];
+			const issue = row?.receivedAtMessageId && isSenderSelected({ senders, sender: row.senderEmail ?? "" }) ? row.receivedAtMessageId : undefined;
 			if (issue) await collect(ReaderArticleHashId.from(emailIssueArticleUrl({ userId, receivedAtMessageId: issue })));
 			return { targets, next: issue || page.lastEvaluatedKey ? JSON.stringify({ key: page.lastEvaluatedKey, issue }) : undefined };
 		}

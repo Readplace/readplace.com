@@ -29,11 +29,31 @@
       <div class="readlist-filters__chips">
         {{#each sourceOptions}}
         <label class="readlist-filters__option">
-          <input class="chip__input sr-only" type="radio" name="source" value="{{value}}"{{#if checked}} checked{{/if}}>
+          <input class="chip__input sr-only{{#if newsletters}} readlist-filters__newsletters{{/if}}" type="radio" name="source" value="{{value}}"{{#if checked}} checked{{/if}}>
           <span class="chip chip--filter">{{label}}</span>
         </label>
         {{/each}}
         {{#unless loadedSenders}}<button class="btn btn--neutral" name="chooseSenders" value="1">{{t "manage.sender"}}</button>{{/unless}}
+      </div>
+    </fieldset>
+    {{/if}}
+    {{#if senderChoices}}
+    <fieldset class="readlist-filters__group readlist-filters__senders" data-test-sender-checklist>
+      <legend class="readlist-filters__legend">{{t "manage.senders"}}</legend>
+      <div class="readlist-filters__sender-list">
+        <label class="readlist-filters__sender readlist-filters__sender--all">
+          <input class="form-choice readlist-filters__sender-all" type="checkbox" name="senders" value="all"{{#if senderChoices.all}} checked{{/if}}{{#if senderChoices.autofocus}} autofocus{{/if}} data-sender-all data-test-sender-all>
+          <span>{{t "manage.selectAllSenders"}}</span>
+        </label>
+        {{#each senderChoices.options}}
+        <label class="readlist-filters__sender" data-test-sender-choice="{{value}}">
+          <input class="form-choice readlist-filters__sender-choice" type="checkbox" name="sender" value="{{value}}"{{#if checked}} checked{{/if}} data-sender-choice>
+          <span class="readlist-filters__sender-address">{{value}}</span>
+        </label>
+        {{/each}}
+        {{#if senderChoices.loaded}}
+        <p class="readlist-filters__sender-count" aria-live="polite" data-test-sender-count><span class="readlist-filters__sender-tally"></span> {{t "manage.sendersSelected" total=senderChoices.total}}</p>
+        {{/if}}
       </div>
     </fieldset>
     {{/if}}

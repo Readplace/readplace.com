@@ -135,7 +135,7 @@ export function initReadlistListingRoutes(deps: Pick<
 		} : undefined;
 		const context = await resolveReadlistContext(req, userId, home);
 		const urlState = context.state;
-		const store = storeFor(urlState.readlist, urlState.managedSource, urlState.sender);
+		const store = storeFor(urlState.readlist, urlState.managedSource, urlState.senders);
 		const tab = tabQuery(urlState.tab);
 		const filterUrl = typeof req.query.url === "string" ? req.query.url : undefined;
 		const readlistKey = readlistQueryKeyOf(req);
@@ -309,7 +309,7 @@ export function initReadlistListingRoutes(deps: Pick<
 		const userId = req.userId;
 		const context = await resolveReadlistContext(req, userId);
 		const urlState = context.state;
-		const store = storeFor(urlState.readlist, urlState.managedSource, urlState.sender);
+		const store = storeFor(urlState.readlist, urlState.managedSource, urlState.senders);
 		const tab = tabQuery(urlState.tab);
 		const tabTotal = await store.countArticlesByUser({
 			userId,
@@ -333,13 +333,12 @@ export function initReadlistListingRoutes(deps: Pick<
 			])}#readlist-sender-choices`);
 			return;
 		}
-		const value = typeof body.source === "string" ? body.source : "";
-		const { managedSource, sender } = parseReadlistUrl(value.startsWith("sender/") ? { source: "sender", sender: value.slice(7) } : { source: value });
+		const { managedSource, senders } = parseReadlistUrl({ source: body.source, sender: body.sender, senders: body.senders });
 		if (managedSource && !await shared.sourcesEligible(req.userId, place.readlist)) { res.sendStatus(409); return; }
-		await rememberReadlistFilter(req, { time: filter.time, saved: filter.saved, ...(managedSource ? { managedSource } : {}), ...(sender ? { sender } : {}) });
+		await rememberReadlistFilter(req, { time: filter.time, saved: filter.saved, ...(managedSource ? { managedSource } : {}), ...(senders ? { senders } : {}) });
 		const applied = Boolean(managedSource || filter.time.length || filter.saved.length);
 		res.redirect(303, buildReadlistUrl({
-			...place, managedSource, sender, discovery: { q: place.discovery?.q, time: filter.time, saved: filter.saved }, page: 1,
+			...place, managedSource, senders, discovery: { q: place.discovery?.q, time: filter.time, saved: filter.saved }, page: 1,
 		}) + (wantsSiren(req) ? "" : applied ? "#readlist-applied" : "#readlist-filter-button"));
 	});
 

@@ -22,7 +22,7 @@ function discoveryDoc(input: Partial<Parameters<typeof buildReadlistDiscovery>[0
 		.document;
 }
 
-function element(doc: Document, selector: string): Element {
+function element(doc: ParentNode, selector: string): Element {
 	const found = doc.querySelector(selector);
 	assert(found, `${selector} must be rendered`);
 	return found;
@@ -130,10 +130,74 @@ describe("buildReadlistDiscovery", () => {
 	});
 
 	it("names the newsletter sender in the summary and carries it into search", () => {
-		const filters = { ...UNFILTERED, managedSource: "sender" as const, sender: "news@example.com" };
+		const filters = { ...UNFILTERED, managedSource: "sender" as const, senders: ["news@example.com"] };
 		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true });
 		expect(model.summary).toBe("Newsletter from news@example.com");
 		expect(model.searchFields).toContainEqual({ name: "sender", value: "news@example.com" });
+	});
+
+	it("counts several senders in the summary and carries each into search", () => {
+		const filters = { ...UNFILTERED, managedSource: "sender" as const, senders: ["a@example.com", "b@example.com", "c@example.com"] };
+		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true });
+		expect(model.summary).toBe("Newsletters from 3 senders");
+		expect(model.searchFields.filter(field => field.name === "sender").map(field => field.value)).toEqual(["a@example.com", "b@example.com", "c@example.com"]);
+	});
+
+	it("names every sender in the summary when all are selected and carries that into search", () => {
+		const filters = { ...UNFILTERED, managedSource: "sender" as const, senders: "all" as const };
+		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true });
+		expect(model.summary).toBe("All newsletter senders");
+		expect(model.searchFields).toContainEqual({ name: "senders", value: "all" });
+	});
+
+	it("offers Newsletters with a checklist of the loaded senders, chosen once the reader loads them", () => {
+		const doc = discoveryDoc({
+			filters: { ...UNFILTERED, managedSource: "sender", senders: ["b@example.com", "gone@example.com"] },
+			sourcesEligible: true,
+			senders: ["a@example.com", "b@example.com", "c@example.com"],
+		});
+		const drawer = element(doc, '[data-test-discovery-form="popover"]');
+		expect(element(drawer, 'input[name="source"]:checked').getAttribute("value")).toBe("sender");
+		expect(element(drawer, "input.readlist-filters__newsletters").getAttribute("value")).toBe("sender");
+		const checklist = element(drawer, "[data-test-sender-checklist]");
+		expect(Array.from(checklist.querySelectorAll("[data-test-sender-choice]"), row => [
+			row.getAttribute("data-test-sender-choice"),
+			row.querySelector<HTMLInputElement>('input[name="sender"]')?.checked,
+		])).toEqual([["a@example.com", false], ["b@example.com", true], ["c@example.com", false], ["gone@example.com", true]]);
+		expect(element(checklist, "[data-test-sender-all]").hasAttribute("checked")).toBe(false);
+		expect(element(checklist, "[data-test-sender-count]").textContent?.trim()).toBe("of 4 selected");
+		expect(checklist.querySelectorAll("input[id]")).toHaveLength(0);
+	});
+
+	it("ticks Select all and every loaded sender when all senders are applied", () => {
+		const doc = discoveryDoc({
+			filters: { ...UNFILTERED, managedSource: "sender", senders: "all" },
+			sourcesEligible: true,
+			senders: ["a@example.com", "b@example.com"],
+		});
+		const checklist = element(doc, '[data-test-discovery-form="popover"] [data-test-sender-checklist]');
+		expect(element(checklist, "[data-test-sender-all]").hasAttribute("checked")).toBe(true);
+		expect(Array.from(checklist.querySelectorAll<HTMLInputElement>('input[name="sender"]'), input => input.checked)).toEqual([true, true]);
+	});
+
+	it("lists only the applied senders, ticked and without a count, until the reader loads the rest", () => {
+		const doc = discoveryDoc({
+			filters: { ...UNFILTERED, managedSource: "sender", senders: ["b@example.com"] },
+			sourcesEligible: true,
+		});
+		const drawer = element(doc, '[data-test-discovery-form="popover"]');
+		expect(element(drawer, 'input[name="source"]:checked').getAttribute("value")).toBe("sender");
+		expect(element(drawer, 'button[name="chooseSenders"]').getAttribute("value")).toBe("1");
+		const checklist = element(drawer, "[data-test-sender-checklist]");
+		expect(Array.from(checklist.querySelectorAll<HTMLInputElement>('input[name="sender"]'), input => [input.value, input.checked])).toEqual([["b@example.com", true]]);
+		expect(checklist.querySelectorAll("[data-test-sender-count]")).toHaveLength(0);
+	});
+
+	it("leaves Newsletters out until senders are loaded or applied", () => {
+		const doc = discoveryDoc({ filters: { ...UNFILTERED, managedSource: "picked" }, sourcesEligible: true });
+		const drawer = element(doc, '[data-test-discovery-form="popover"]');
+		expect(Array.from(drawer.querySelectorAll<HTMLInputElement>('input[name="source"]'), input => input.value)).toEqual(["all", "picked", "bulk", "unknown"]);
+		expect(drawer.querySelectorAll("[data-test-sender-checklist]")).toHaveLength(0);
 	});
 
 	it("carries the rest of the page state into a search, starting again at the first page", () => {

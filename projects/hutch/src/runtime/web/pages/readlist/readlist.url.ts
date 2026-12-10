@@ -2,7 +2,9 @@ import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import { z } from "zod";
 import {
 	readlistFilterOf,
+	SenderSelectionSchema,
 	type ReadlistFilter,
+	type SenderSelection,
 } from "@packages/domain/article";
 import {
 	DEFAULT_READLIST_SLUG,
@@ -30,7 +32,7 @@ export type ManagedArticleSource = "picked" | "bulk" | "unknown" | "sender";
 
 export interface ReadlistUrlState {
 	managedSource?: ManagedArticleSource;
-	sender?: string;
+	senders?: SenderSelection;
 	readlist: ReadlistSlug;
 	tab: TabId;
 	order?: SortOrder;
@@ -78,14 +80,28 @@ function discoveryOf(parsed: z.infer<typeof ReadlistQuerySchema>): ReadlistDisco
 	return active ? discovery : undefined;
 }
 
+function senderSelectionOf(query: Record<string, unknown>): SenderSelection | undefined {
+	if (query.senders === "all") return "all";
+	const addresses = listOf(RepeatableParam.parse(query.sender)).filter(address => address !== "" && address.length <= 320);
+	const selection = SenderSelectionSchema.safeParse([...new Set(addresses)]);
+	return selection.success ? selection.data : undefined;
+}
+
+export function senderParams(senders: SenderSelection | undefined): LinkParams {
+	if (senders === undefined) return [];
+	if (senders === "all") return [["senders", "all"]];
+	return senders.map(address => ["sender", address] as const);
+}
+
 export function parseReadlistUrl(query: Record<string, unknown>): ReadlistUrlState {
 	const parsed = ReadlistQuerySchema.parse(query);
 	const source = z.enum(["picked", "bulk", "unknown", "sender"]).safeParse(query.source);
 	const tab = parsed.tab ?? (parsed.status === "read" ? "done" : "queue");
+	const senders = source.success && source.data === "sender" ? senderSelectionOf(query) : undefined;
 	return {
 		readlist: parsed.readlist ?? parsed.queue ?? (query.scope === "hand-picked" ? HAND_PICKED_SCOPE : DEFAULT_READLIST_SLUG),
 		tab,
-		...(source.success ? { managedSource: source.data, ...(source.data === "sender" && typeof query.sender === "string" && query.sender.length <= 320 ? { sender: query.sender } : {}) } : {}),
+		...(source.success ? { managedSource: source.data, ...(senders ? { senders } : {}) } : {}),
 		order: parsed.order,
 		discovery: discoveryOf(parsed),
 		page: parsed.page ?? 1,
@@ -107,7 +123,9 @@ function readlistQueryString(state: Partial<ReadlistUrlState>, extraParams: Link
 	const { defaultOrder } = tabQuery(tab);
 
 	if (state.managedSource) params.set("source", state.managedSource);
-	if (state.managedSource === "sender" && state.sender) params.set("sender", state.sender);
+	if (state.managedSource === "sender") {
+		for (const [key, value] of senderParams(state.senders)) params.append(key, value);
+	}
 	if (state.readlist === HAND_PICKED_SCOPE) {
 		params.set("scope", "hand-picked");
 	} else if (state.readlist && state.readlist !== DEFAULT_READLIST_SLUG) {

@@ -1,5 +1,6 @@
 import { newsletterSourceStore, type NewsletterSourceDependencies } from "./newsletter-source";
 import type { ManagedArticleSource } from "./readlist.url";
+import type { SenderSelection } from "@packages/domain/article";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import { DEFAULT_READLIST_SLUG, type ReadlistSlug } from "@packages/domain/readlist";
 import type {
@@ -37,7 +38,7 @@ export function readlistScopedStore(
 	deps: ReadlistScopedStoreDependencies,
 	readlist: ReadlistSlug,
 	managedSource?: ManagedArticleSource,
-	sender?: string,
+	senders?: SenderSelection,
 ): ReadlistScopedStore {
 	const mainline: ReadlistScopedStore = {
 		findArticlesByUser: deps.findArticlesByUser,
@@ -48,7 +49,7 @@ export function readlistScopedStore(
 	};
 	if (managedSource) {
 		const holdings = readlistScopedStore(deps, readlist);
-		if (managedSource === "sender") return { ...holdings, ...newsletterSourceStore({ ...deps, findArticleById: holdings.findArticleById }, sender) };
+		if (managedSource === "sender") return { ...holdings, ...newsletterSourceStore({ ...deps, findArticleById: holdings.findArticleById }, senders) };
 		if (managedSource === "picked" && readlist === DEFAULT_READLIST_SLUG) return readlistScopedStore(deps, HAND_PICKED_SCOPE);
 		if (managedSource === "picked" && readlist === HAND_PICKED_SCOPE) return holdings;
 		if (managedSource === "picked" || readlist === HAND_PICKED_SCOPE) {

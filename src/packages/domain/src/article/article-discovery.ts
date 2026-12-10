@@ -23,9 +23,17 @@ export const SAVED_WINDOWS = [
 
 export type SavedWindowId = (typeof SAVED_WINDOWS)[number]["id"];
 
+export const SenderSelectionSchema = z.union([z.literal("all"), z.array(z.string().min(1).max(320)).min(1)]);
+
+export type SenderSelection = z.infer<typeof SenderSelectionSchema>;
+
+export function isSenderSelected(input: { senders: SenderSelection; sender: string }): boolean {
+	return input.sender !== "" && (input.senders === "all" || input.senders.includes(input.sender));
+}
+
 export interface ReadlistFilter {
 	managedSource?: "picked" | "bulk" | "unknown" | "sender";
-	sender?: string;
+	senders?: SenderSelection;
 	time: ReadTimeBucketId[];
 	saved: SavedWindowId[];
 }
@@ -38,7 +46,7 @@ export function readlistFilterOf(input: { time: readonly string[]; saved: readon
 }
 
 export const ReadlistFilterSchema = z
-	.object({ time: z.array(z.string()), saved: z.array(z.string()), managedSource: z.enum(["picked", "bulk", "unknown", "sender"]).optional(), sender: z.string().max(320).optional() })
+	.object({ time: z.array(z.string()), saved: z.array(z.string()), managedSource: z.enum(["picked", "bulk", "unknown", "sender"]).optional(), senders: SenderSelectionSchema.optional() })
 	.transform(({ time, saved, ...source }) => ({ ...readlistFilterOf({ time, saved }), ...source }));
 
 interface MinutesRange {
