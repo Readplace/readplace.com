@@ -3278,12 +3278,12 @@ test.describe("Readlist Filters and Bulk Action menus at the WCAG reflow width",
 		await page.locator(FILTER_DRAWER_TRIGGER).click();
 		await expect(page.locator(OPEN_FILTER_DRAWER)).toBeVisible();
 		await optionsStayReadable(page, { name: "source", options: `${OPEN_FILTER_DRAWER} .readlist-filters__option .chip` });
-		const senderInput = `${OPEN_FILTER_DRAWER} input[name="source"][value="sender/${LONG_SENDER}"]`;
+		const senderInput = `${OPEN_FILTER_DRAWER} input[name="sender"][value="${LONG_SENDER}"]`;
 		await expect(page.locator(senderInput)).toBeChecked();
-		const chosen = await measuredBox(page, `${senderInput} + .chip`);
+		const chosen = await measuredBox(page, `${senderInput} + .readlist-filters__sender-address`);
 		assert.ok(chosen.x >= 0 && chosen.x + chosen.width <= WCAG_REFLOW_MINIMUM.width, "the chosen long sender wraps inside its picker");
 		await tabUntilFocused(page, senderInput);
-		await focusRingVisible(page, { name: "sender", ring: `${senderInput}:focus-visible + .chip` });
+		await focusRingVisible(page, { name: "sender", ring: `${senderInput}:focus-visible` });
 		await page.keyboard.press("Escape");
 		await expect(page.locator(OPEN_FILTER_DRAWER)).toHaveCount(0);
 

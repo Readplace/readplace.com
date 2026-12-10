@@ -639,11 +639,10 @@ for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as con
 			for (const sender of NEWSLETTER_SENDERS) {
 				const row = checklist.locator(`[data-test-sender-choice="${sender}"]`);
 				await row.scrollIntoViewIfNeeded();
-				const box = await measuredBox(page, `${OPEN_DRAWER} [data-test-sender-choice="${sender}"]`);
-				const hit = await page.evaluate(
-					({ x, y, value }) => document.elementFromPoint(x, y)?.closest("[data-test-sender-choice]")?.getAttribute("data-test-sender-choice") === value,
-					{ x: box.x + box.width / 2, y: box.y + box.height / 2, value: sender },
-				);
+				const hit = await row.evaluate((element) => {
+					const box = element.getBoundingClientRect();
+					return element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+				});
 				assert.ok(hit, `a tap on ${sender} must land on its own row inside the open drawer`);
 			}
 
