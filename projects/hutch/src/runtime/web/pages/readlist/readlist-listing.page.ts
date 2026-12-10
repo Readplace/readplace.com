@@ -59,6 +59,7 @@ import { setSirenCanonicalRedirectCaching, setSirenCollectionCaching } from "../
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { serializedPickGesture } from "./pick-gesture";
 import { ownedEnclosuresByUrl, viewerFor } from "@packages/domain/article";
+import { buildReadlistDiscovery, renderReadlistFilters } from "./readlist-discovery.component";
 import { type ReadlistShared, dismissTokenFor, loadSummaries, loadCrawls, NO_READLIST_FILTER, } from "./readlist-shared";
 
 function readImportSkippedFlash(
@@ -83,7 +84,7 @@ function readImportSkippedFlash(
 
 export function initReadlistListingRoutes(deps: Pick<
 		ReadlistDependencies,
-		"resolveCanonicalIdentity" | "readPersonalDecision" | "now" | "recordNativeAppAnyActivity" | "resolveReaderProvenances" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "findUserById" | "findGmailConnectionByUserId" | "getEffectiveAccess" | "recordEmailStepMarkedDone" | "recordGmailStepDismissed" | "secureCookies" | "setKeepOfferDismissed" | "findHomeReadlist" | "setHomeReadlist" | "listReadlistDefinitions"
+		"resolveCanonicalIdentity" | "readPersonalDecision" | "now" | "recordNativeAppAnyActivity" | "resolveReaderProvenances" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "findUserById" | "findGmailConnectionByUserId" | "getEffectiveAccess" | "recordEmailStepMarkedDone" | "recordGmailStepDismissed" | "secureCookies" | "setKeepOfferDismissed" | "findHomeReadlist" | "setHomeReadlist" | "listReadlistDefinitions" | "listReceivedSenders"
 	>, shared: ReadlistShared): Router {
 	const router = express.Router();
 	const { resolveListedOnView, resolveReadlistContext, requestReadlistContext, storeFor, rememberReadlistFilter, storeDiscoveryOf, recordOnboardingSignalBestEffort, gmailEligibleFor, renderReadlistListing } = shared;
@@ -325,6 +326,17 @@ export function initReadlistListingRoutes(deps: Pick<
 		const place = parseReadlistUrl(req.query);
 		const body = req.body ?? {};
 		const filter = parseReadlistUrl(body).discovery ?? NO_READLIST_FILTER;
+		if (body.chooseSenders === "1" && req.get("HX-Trigger-Name") === "chooseSenders") {
+			const model = buildReadlistDiscovery({
+				filters: place,
+				tabHoldsRows: true,
+				sourcesEligible: await shared.sourcesEligible(req.userId, place.readlist),
+				senders: await deps.listReceivedSenders(req.userId),
+				pending: filter,
+			});
+			res.type("html").send(renderReadlistFilters(model, "popoverSenders"));
+			return;
+		}
 		if (body.chooseSenders === "1") {
 			redirectFullPage(req, res, `${buildReadlistUrl(place, [
 				["chooseSenders", "1"],

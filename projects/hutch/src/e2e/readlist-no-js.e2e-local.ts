@@ -601,4 +601,53 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		expect(new URL(page.url()).searchParams.getAll("time")).toEqual([]);
 		expect(await listedUrls()).toEqual(Object.values(articles).map((article) => article.url).sort());
 	});
+
+	test("newsletter senders load as a page, tick and apply as plain forms with no script", async ({ page }, testInfo) => {
+		const stamp = `${testInfo.workerIndex}-${Date.now()}-senders`;
+		const email = `readlist-no-js-${stamp}@example.com`;
+		const created = await page.request.post(`${BASE_URL}/e2e/users`, {
+			data: { email, password: PASSWORD, verified: true },
+		});
+		assert.equal(created.status(), 201, "the e2e user fixture must create the owner");
+		const { userId } = CreatedUser.parse(await created.json());
+		const senders = ["briefing@morning-ledger.example", "digest@field-journal.example"];
+		for (const [index, senderEmail] of senders.entries()) {
+			const seeded = await page.request.post(`${BASE_URL}/e2e/seed-email-issue`, {
+				data: {
+					userId,
+					receivedAtMessageId: `2026-07-0${index + 1}T09:00:00.000Z#<no-js-${index}-${stamp}@senders.test>`,
+					senderEmail,
+					subject: `Issue ${index + 1}`,
+					content: "<p>Seeded so the reader has a newsletter sender.</p>",
+					links: [{ url: `https://example.com/no-js-sender-${index}-${stamp}`, anchorText: "A story", status: "crawled" }],
+				},
+			});
+			assert.equal(seeded.status(), 201, "the seed endpoint must save the email issue");
+		}
+		await loginAs(page, email);
+
+		await page.locator('[data-test-action="open-discovery-filters"]').click();
+		const drawer = page.locator("[data-test-discovery-drawer]");
+		await expect(drawer).toBeVisible();
+		await drawer.locator('[data-test-discovery-option="time:5-10"]').click();
+		await Promise.all([
+			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+			drawer.locator('[data-test-action="load-senders"]').click(),
+		]);
+		await expect(page.locator("body.page-readlist")).toBeVisible({ timeout: SETTLE_MS });
+		const panel = page.locator("#readlist-sender-choices");
+		const listed = await panel.locator('input[name="sender"]').evaluateAll((inputs) => inputs.map((input) => input.getAttribute("value")));
+		await expect(panel.locator('input[name="time"][value="5-10"]')).toBeChecked();
+		await panel.locator(`[data-test-sender-choice="${senders[1]}"]`).click();
+		await Promise.all([
+			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+			panel.locator('[data-test-action="apply-discovery-filters"]').click(),
+		]);
+
+		await expect(page.locator("body.page-readlist")).toBeVisible({ timeout: SETTLE_MS });
+		const applied = new URL(page.url()).searchParams;
+		expect(listed).toEqual(senders);
+		expect([applied.get("source"), applied.getAll("sender"), applied.getAll("time")]).toEqual(["sender", [senders[1]], ["5-10"]]);
+		await expect(page.locator("#readlist-applied")).toContainText(senders[1]);
+	});
 });

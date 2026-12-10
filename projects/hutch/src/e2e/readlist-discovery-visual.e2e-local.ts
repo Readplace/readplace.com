@@ -618,6 +618,51 @@ for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as con
 			await expect(panel).toHaveScreenshot(`sender-checklist-${device}-${theme}.png`);
 		});
 
+		test(`newsletter senders load inside the open drawer (${device}, ${theme})`, async ({ page }, testInfo) => {
+			await page.setViewportSize(viewport);
+			await page.emulateMedia({ colorScheme: theme });
+			const userId = await seedReader(page, `drawer-senders-${device}-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await seedNewsletterSenders(page, userId);
+			await gotoReadlistQueue(page, "");
+			await waitForBrandFonts(page, ["Inter"]);
+			await openDrawer(page);
+			const before = { url: page.url(), scrollY: await page.evaluate(() => window.scrollY) };
+			await page.locator(`${OPEN_DRAWER} [data-test-discovery-option="time:5-10"]`).click();
+			await page.locator(`${OPEN_DRAWER} [data-test-action="load-senders"]`).click();
+			const checklist = page.locator(`${OPEN_DRAWER} [data-test-sender-checklist]`);
+			await expect(checklist.locator('input[name="sender"]')).toHaveCount(NEWSLETTER_SENDERS.length);
+			const selectAll = checklist.locator("[data-test-sender-all]");
+			await expect(selectAll).toBeFocused();
+			await expect(page.locator(`${OPEN_DRAWER} input[name="time"][value="5-10"]`)).toBeChecked();
+			expect({ url: page.url(), scrollY: await page.evaluate(() => window.scrollY) }).toEqual(before);
+
+			for (const sender of NEWSLETTER_SENDERS) {
+				const row = checklist.locator(`[data-test-sender-choice="${sender}"]`);
+				await row.scrollIntoViewIfNeeded();
+				const box = await measuredBox(page, `${OPEN_DRAWER} [data-test-sender-choice="${sender}"]`);
+				const hit = await page.evaluate(
+					({ x, y, value }) => document.elementFromPoint(x, y)?.closest("[data-test-sender-choice]")?.getAttribute("data-test-sender-choice") === value,
+					{ x: box.x + box.width / 2, y: box.y + box.height / 2, value: sender },
+				);
+				assert.ok(hit, `a tap on ${sender} must land on its own row inside the open drawer`);
+			}
+
+			await selectAll.check();
+			await expect(checklist.locator('input[name="sender"]:checked')).toHaveCount(NEWSLETTER_SENDERS.length);
+			await checklist.locator(`[data-test-sender-choice="${NEWSLETTER_SENDERS[0]}"]`).click();
+			expect(await selectAll.evaluate((input: HTMLInputElement) => [input.checked, input.indeterminate])).toEqual([false, true]);
+			await selectAll.check();
+			await selectAll.uncheck();
+			await expect(checklist.locator('input[name="sender"]:checked')).toHaveCount(0);
+			for (const sender of NEWSLETTER_SENDERS.slice(0, 3)) {
+				await checklist.locator(`[data-test-sender-choice="${sender}"]`).click();
+			}
+			await selectAll.scrollIntoViewIfNeeded();
+			await neutralise(page);
+			await page.mouse.move(0, 0);
+			await expect(page.locator(OPEN_DRAWER)).toHaveScreenshot(`sender-drawer-${device}-${theme}.png`);
+		});
+
 		test(`bulk action preview menu offers Hand Picked first (${device}, ${theme})`, async ({ page }, testInfo) => {
 			await page.setViewportSize(viewport);
 			await page.emulateMedia({ colorScheme: theme });

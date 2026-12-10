@@ -33,7 +33,7 @@
           <span class="chip chip--filter">{{label}}</span>
         </label>
         {{/each}}
-        {{#unless loadedSenders}}<button class="btn btn--neutral" name="chooseSenders" value="1">{{t "manage.sender"}}</button>{{/unless}}
+        {{#unless loadedSenders}}<button class="btn btn--neutral" name="chooseSenders" value="1"{{#if loadsSendersInPlace}} hx-post="{{applyAction}}" hx-target="closest form" hx-swap="outerHTML show:none" hx-select="unset" hx-push-url="false"{{/if}} data-test-action="load-senders">{{t "manage.sender"}}</button>{{/unless}}
       </div>
     </fieldset>
     {{/if}}
@@ -59,7 +59,7 @@
     {{/if}}
   </div>
   <footer class="readlist-filters__footer">
-    {{#if loadedSenders}}<a href="{{cancelHref}}">{{t "popover.close"}}</a>{{/if}}
+    {{#if footerClose}}<a href="{{cancelHref}}">{{t "popover.close"}}</a>{{/if}}
     <button class="btn btn--primary readlist-filters__apply" type="submit" data-test-action="apply-discovery-filters"><span class="readlist-filters__apply-label">Apply filters</span>{{{applyLoaderHtml}}}</button>
   </footer>
 </form>

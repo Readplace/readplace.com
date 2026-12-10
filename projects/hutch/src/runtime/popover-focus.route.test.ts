@@ -5,7 +5,7 @@ import request from "supertest";
 import { ForwardableSenderSchema, GmailAccountEmailSchema } from "@packages/domain/gmail";
 import { MinutesSchema } from "@packages/domain/article";
 import { collectTextChunks, normaliseText } from "@packages/domain/article/highlight";
-import { AliasNameSchema, emailIssueArticleUrl } from "@packages/domain/inbox";
+import { AliasNameSchema, InboxAddressSchema, MessageIdSchema, emailIssueArticleUrl } from "@packages/domain/inbox";
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
 import { GMAIL_SCOPES } from "@packages/provider-contracts/gmail-oauth";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
@@ -414,6 +414,25 @@ describe("every popup opens on its first decision", () => {
 		expect(dialogKeys(response.text)).toContain("subscribe-plans");
 		expect(parse(response.text).querySelectorAll("#subscribe-plans").length).toBe(1);
 		expect(lockKeys(response.text)).toEqual(["connect-gmail"]);
+	});
+
+	it("holds on the Filters drawer that loads newsletter senders, in place or as a page", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const reader = await harness.auth.findUserByEmail("test@example.com");
+		assert(reader, "the logged-in reader must exist");
+		const receivedAt = "2026-06-24T09:00:00.000Z";
+		const messageId = MessageIdSchema.parse("<issue-42@tldr.tech>");
+		await fixture.inboxEmail.inboxEmailStore.putEmail({ userId: reader.userId, senderEmail: "dan@tldr.tech", receivedAt, messageId,
+			receivedAtMessageId: `${receivedAt}#${messageId}`, recipientAddress: InboxAddressSchema.parse("in-3f9a2c@read.place"),
+			subject: "TLDR", status: "received", rawEmailS3Key: "raw", bodyS3Key: "body", linkCounts: undefined });
+		const path = "/queue?chooseSenders=1";
+		const chooser = (await agent.get(path).set(BROWSER_REQUEST_HEADERS)).text;
+		const loaded = await agent.post("/queue/filters").set({ "HX-Request": "true", "HX-Trigger-Name": "chooseSenders" }).type("form").send({ chooseSenders: "1" });
+
+		expect(gapsOn({ path, html: chooser })).toEqual([]);
+		expect(Array.from(parse(loaded.text).querySelectorAll("[autofocus]"), (target) => target.hasAttribute("data-test-sender-all"))).toEqual([true]);
 	});
 
 	it("keeps autofocus off every inline copy and on the refused field of a 422", async () => {

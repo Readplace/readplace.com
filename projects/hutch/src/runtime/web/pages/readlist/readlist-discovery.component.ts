@@ -44,14 +44,32 @@ interface FilterChipPosition {
 
 const FILTERS_SCOPES = {
 	popover: {
+		surface: "popover",
 		idPrefix: FILTERS_POPOVER_ID,
 		closeControls: [{ popoverId: FILTERS_POPOVER_ID }],
 		opensFocused: (at: FilterChipPosition) => at.group === 0 && at.option === 0,
+		sendersFocused: false,
+		loadsSendersInPlace: true,
 	},
-	fallback: { idPrefix: `${FILTERS_POPOVER_ID}-fallback`, closeControls: [], opensFocused: () => false },
+	popoverSenders: {
+		surface: "popover",
+		idPrefix: FILTERS_POPOVER_ID,
+		closeControls: [{ popoverId: FILTERS_POPOVER_ID }],
+		opensFocused: () => false,
+		sendersFocused: true,
+		loadsSendersInPlace: true,
+	},
+	fallback: {
+		surface: "fallback",
+		idPrefix: `${FILTERS_POPOVER_ID}-fallback`,
+		closeControls: [],
+		opensFocused: () => false,
+		sendersFocused: false,
+		loadsSendersInPlace: false,
+	},
 } as const;
 
-type FiltersScope = keyof typeof FILTERS_SCOPES;
+export type FiltersScope = keyof typeof FILTERS_SCOPES;
 
 interface HiddenField {
 	name: string;
@@ -199,12 +217,14 @@ export function buildReadlistDiscovery(input: {
 	};
 }
 
-function renderReadlistFilters(model: ReadlistDiscoveryDisplayModel, scope: FiltersScope): string {
-	const { opensFocused, ...controls } = FILTERS_SCOPES[scope];
+export function renderReadlistFilters(model: ReadlistDiscoveryDisplayModel, scope: FiltersScope): string {
+	const { opensFocused, sendersFocused, surface, ...controls } = FILTERS_SCOPES[scope];
 	return render(FILTERS_TEMPLATE, {
 		...model,
 		...controls,
-		scope,
+		scope: surface,
+		senderChoices: model.senderChoices && { ...model.senderChoices, autofocus: sendersFocused },
+		footerClose: model.loadedSenders && controls.closeControls.length === 0,
 		groups: model.groups.map((group, groupIndex) => ({
 			...group,
 			options: group.options.map((option, optionIndex) => ({

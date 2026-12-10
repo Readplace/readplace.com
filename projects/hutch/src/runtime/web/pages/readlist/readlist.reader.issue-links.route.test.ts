@@ -182,6 +182,43 @@ it("lists the union of the ticked senders, or every sender, and runs a Bulk Acti
 	expect(await listed("source=sender&senders=all&tab=done")).toEqual([...saved.values()].sort());
 });
 
+it("loads the senders inside the open Filters drawer, keeping the ticks and focusing Select all", async () => {
+	const { fixture, agent, userId } = await buildHarness();
+	for (const [index, sender] of ["first@example.org", "second@example.org"].entries()) {
+		const messageId = MessageIdSchema.parse(`<drawer-${index}>`);
+		const receivedAt = `2026-04-0${index + 5}T00:00:00.000Z`;
+		await fixture.inboxEmail.inboxEmailStore.putEmail({ userId, senderEmail: sender, receivedAt, messageId, receivedAtMessageId: `${receivedAt}#${messageId}`,
+			recipientAddress: InboxAddressSchema.parse("in-3f9a2c@read.place"), subject: "Weekly", status: "received", rawEmailS3Key: "raw", bodyS3Key: "body", linkCounts: undefined });
+	}
+	const listing = parse((await agent.get("/queue").expect(200)).text);
+	const loaders = ["#readlist-filters", ".readlist-discovery__fallback"].map(scope => {
+		const button = listing.querySelector(`${scope} button[name="chooseSenders"]`);
+		assert(button, `${scope} must offer the sender load`);
+		return [button.getAttribute("hx-post") === button.closest("form")?.getAttribute("action"), button.getAttribute("hx-target")];
+	});
+	const loaded = await agent.post("/queue/filters").set({ "HX-Request": "true", "HX-Trigger-Name": "chooseSenders" }).type("form")
+		.send({ chooseSenders: "1", time: "under-5", source: "bulk" }).expect(200);
+	const doc = parse(loaded.text);
+	const form = doc.body.firstElementChild;
+	assert(form, "the answer must hold the Filters form");
+	expect(loaders).toEqual([[true, "closest form"], [false, null]]);
+	expect({
+		root: form.getAttribute("data-test-discovery-form"),
+		senders: [...form.querySelectorAll<HTMLInputElement>('input[name="sender"]')].map(input => input.value),
+		ticked: [...form.querySelectorAll<HTMLInputElement>("input:checked")].map(input => `${input.name}:${input.value}`),
+		focused: [...form.querySelectorAll("[autofocus]")].map(target => target.hasAttribute("data-test-sender-all")),
+		loaders: form.querySelectorAll('button[name="chooseSenders"]').length,
+		closes: [...form.querySelectorAll("[data-test-action=close-discovery-filters], footer a")].map(close => close.tagName),
+	}).toEqual({
+		root: "popover",
+		senders: ["first@example.org", "second@example.org"],
+		ticked: ["time:under-5", "source:sender"],
+		focused: [true],
+		loaders: 0,
+		closes: ["BUTTON"],
+	});
+});
+
 it.each(["page", "all"])("captures the sender’s saved issue and shared link once for %s removal from Research", async extent => {
 	const { fixture, agent, userId, putLink } = await buildHarness({ thirdUrl: "https://a.test/first" });
 	const store = fixture.articleStore;
