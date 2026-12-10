@@ -1,8 +1,8 @@
-<nav class="readlist-nav" aria-label="Readlists" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-test-readlist-nav>
-  <h2 class="readlist-nav__title">Readlists</h2>
+<nav class="readlist-nav" aria-label="{{t "readlistNav.title"}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-test-readlist-nav>
+  <h2 class="readlist-nav__title">{{t "readlistNav.title"}}</h2>
   <details class="readlist-nav__switcher" data-test-readlist-switcher>
     <summary class="readlist-row readlist-row--selected readlist-nav__switcher-toggle" data-test-action="readlist-switcher">
-      <span class="readlist-row__main">{{#if current.smart}}<span class="readlist-nav__icon" data-test-readlist-smart-marker>{{icon current.iconName}}<span class="readlist-nav__smart">{{icon "sparkles"}}</span></span>{{else}}{{icon current.iconName}}{{/if}}<span class="readlist-row__label"><span class="sr-only">Current readlist: </span>{{current.title}}</span>{{#if current.smart}}<span class="sr-only">{{t "readlistSmart.typeLabel"}}</span>{{/if}}</span>
+      <span class="readlist-row__main">{{#if current.smart}}<span class="readlist-nav__icon" data-test-readlist-smart-marker>{{icon current.iconName}}<span class="readlist-nav__smart">{{icon "sparkles"}}</span></span>{{else}}{{icon current.iconName}}{{/if}}<span class="readlist-row__label"><span class="sr-only">{{t "readlistNav.currentLabel"}} </span>{{current.title}}</span>{{#if current.smart}}<span class="sr-only">{{t "readlistSmart.typeLabel"}}</span>{{/if}}</span>
       <span class="readlist-row__trailing readlist-nav__switcher-chevron">{{icon "chevron-down"}}</span>
     </summary>
     <ul class="readlist-nav__list">
@@ -15,13 +15,13 @@
     </ul>
     {{#each createForms}}
     <div class="readlist-row readlist-nav__new-row">
-      <button class="readlist-row__main readlist-nav__new readlist-nav__confirm-trigger" type="button" popovertarget="{{popoverId}}" aria-haspopup="dialog" data-test-action="new-readlist">{{icon "plus"}}<span class="readlist-row__label">Create a readlist</span></button>
+      <button class="readlist-row__main readlist-nav__new readlist-nav__confirm-trigger" type="button" popovertarget="{{popoverId}}" aria-haspopup="dialog" data-test-action="new-readlist">{{icon "plus"}}<span class="readlist-row__label">{{t "readlistNav.create.label"}}</span></button>
       <details class="readlist-nav__create-fallback">
-        <summary class="readlist-row__main readlist-nav__new">{{icon "plus"}}<span class="readlist-row__label">Create a readlist</span></summary>
+        <summary class="readlist-row__main readlist-nav__new">{{icon "plus"}}<span class="readlist-row__label">{{t "readlistNav.create.label"}}</span></summary>
         <form class="readlist-nav__create-form" method="POST" action="{{action}}" hx-boost="false" data-test-form="readlist-create-fallback">
           <label class="form-field__label" for="readlist-create-fallback-name">{{nameLabel}}</label>
           <input class="form-input" id="readlist-create-fallback-name" type="text" name="{{nameField}}" placeholder="{{namePlaceholder}}" maxlength="{{nameMaxLength}}" required autocomplete="off">
-          <button class="btn btn--primary" type="submit" data-test-action="readlist-create-fallback">Create readlist</button>
+          <button class="btn btn--primary" type="submit" data-test-action="readlist-create-fallback">{{t "readlistNav.create.submit"}}</button>
         </form>
       </details>
     </div>
@@ -32,7 +32,7 @@
         {{#each fields}}
         <input type="hidden" name="{{name}}" value="{{value}}">
         {{/each}}
-        <button class="readlist-row__main readlist-nav__new" type="submit" data-test-action="readlist-limit">{{icon "plus"}}<span class="readlist-row__label">Create a readlist</span></button>
+        <button class="readlist-row__main readlist-nav__new" type="submit" data-test-action="readlist-limit">{{icon "plus"}}<span class="readlist-row__label">{{t "readlistNav.create.label"}}</span></button>
       </form>
     </div>
     {{/each}}

@@ -5,18 +5,16 @@ import { hutchEmails } from "@packages/translations/hutch-emails";
 
 const { t } = translator(hutchEmails, DEFAULT_LOCALE);
 
-export const INBOX_FIRST_ARRIVAL_EMAIL_SUBJECT =
-	"Your first email landed in your Readplace Inbox";
+export const INBOX_FIRST_ARRIVAL_EMAIL_SUBJECT = t("inboxFirstArrivalEmail.subject");
 
-const SIGNOFF = "— Fayner Brack, Founder & CEO";
+const SIGNOFF = t("emailCopy.founderSignoff");
 
-const CTA_LABEL = "See it in your Inbox";
+const CTA_LABEL = t("inboxFirstArrivalEmail.cta");
 
-const OPENING_BEFORE = "The first email to your custom email ";
-const OPENING_AFTER = " just came through.";
+const OPENING_BEFORE = t("inboxFirstArrivalEmail.opening.before");
+const OPENING_AFTER = t("inboxFirstArrivalEmail.opening.after");
 
-const PARAGRAPH =
-	"From here on, every email sent to that custom email shows up in your Inbox, and Readplace saves the articles it links to into All, your main readlist, so you can read them later.";
+const PARAGRAPH = t("inboxFirstArrivalEmail.paragraph");
 
 interface InboxFirstArrivalEmailParams {
 	founderAvatarUrl: string;

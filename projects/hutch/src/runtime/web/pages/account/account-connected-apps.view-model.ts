@@ -71,22 +71,19 @@ export type ConnectedAppsSectionViewModel =
 	| { state: "empty"; rows: ConnectedAppRow[]; dialogs: ConnectedAppDialog[] };
 
 const BUILT_IN_APP_COPY = {
-	firefox: { title: "Firefox extension", description: "Save any page to Readplace with one click." },
-	chrome: { title: "Chrome extension", description: "Save any page to Readplace with one click." },
-	iphone: { title: "iPhone app", description: "Save from any iPhone browser through the share sheet." },
-	android: { title: "Android app", description: "Save from any Android browser through the share sheet." },
-	obsidian: { title: "Obsidian plugin", description: "Syncs the articles you save into your Obsidian vault as notes." },
+	firefox: { title: t("connectedApps.builtIn.firefox.title"), description: t("connectedApps.builtIn.firefox.description") },
+	chrome: { title: t("connectedApps.builtIn.chrome.title"), description: t("connectedApps.builtIn.chrome.description") },
+	iphone: { title: t("connectedApps.builtIn.iphone.title"), description: t("connectedApps.builtIn.iphone.description") },
+	android: { title: t("connectedApps.builtIn.android.title"), description: t("connectedApps.builtIn.android.description") },
+	obsidian: { title: t("connectedApps.builtIn.obsidian.title"), description: t("connectedApps.builtIn.obsidian.description") },
 } satisfies Record<BuiltInClientName, { title: string; description: string }>;
 
-const ASSISTANT_DISCONNECT_BODY =
-	"Its Readplace connection stops working until you connect it again. Readplace pages opened inside the app may stay signed in. Change your Readplace password to sign them out. Your saved articles stay in your library.";
+const ASSISTANT_DISCONNECT_BODY = t("connectedApps.disconnectBody.assistant");
 
 const BUILT_IN_DISCONNECT_BODY = {
-	contentCapture:
-		"It can't save to Readplace until you sign in to it again. Your saved articles stay in your library.",
+	contentCapture: t("connectedApps.disconnectBody.contentCapture"),
 	urlOnly: ASSISTANT_DISCONNECT_BODY,
-	notesSync:
-		"It stops syncing your articles into Obsidian until you sign in to it again. Your saved articles stay in your library, and the notes already in your vault stay where they are.",
+	notesSync: t("connectedApps.disconnectBody.notesSync"),
 } satisfies Record<ClientCategory, string>;
 
 const BROWSER_LABEL = {
@@ -119,14 +116,14 @@ const EMPTY_ROW: ConnectedAppRow = {
 	key: "empty",
 	clientId: "",
 	logo: "plug",
-	title: "No apps connected yet",
-	description: `Install ${FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE}, or connect an AI assistant, and it shows up here.`,
+	title: t("connectedApps.empty.title"),
+	description: t("connectedApps.empty.description", { alternatives: FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE }),
 	signIn: undefined,
 	disconnects: [],
 	links: [
 		{
 			key: "see-ways-to-save",
-			label: "See ways to save",
+			label: t("connectedApps.empty.seeWaysToSave"),
 			href: withInternalTracking("/install", { source: ACCOUNT_SOURCE, content: "see-ways-to-save" }),
 		},
 	],
@@ -171,12 +168,12 @@ function assistantApp(client: OAuthClient): AppIdentity {
 	assert(redirectUri, "a registered client always carries at least one redirect URI");
 	const redirect = new URL(redirectUri);
 	const description = LOOPBACK_HOSTNAMES.has(redirect.hostname)
-		? "Connected from an app on your computer."
-		: `Connected from ${redirect.host}.`;
+		? t("connectedApps.connectedFromComputer")
+		: t("connectedApps.connectedFromHost", { host: redirect.host });
 	const assistant = findRosterAssistant(client.name);
 	const identity = assistant
 		? { rank: rosterRank(assistant.name), key: assistant.name, logo: assistant.name, title: assistant.displayName }
-		: { rank: UNRECOGNISED_RANK, key: "assistant" as const, logo: "plug" as const, title: "AI assistant" };
+		: { rank: UNRECOGNISED_RANK, key: "assistant" as const, logo: "plug" as const, title: t("connectedApps.unknownAssistant") };
 	return { client, host: redirect.host, description, body: ASSISTANT_DISCONNECT_BODY, ...identity };
 }
 
@@ -250,7 +247,7 @@ export function buildConnectedAppsSection(input: {
 			id,
 			clientId: app.client.id,
 			href,
-			title: `Disconnect ${app.title}?`,
+			title: t("connectedApps.disconnectTitle", { app: app.title }),
 			lead: app.description,
 			body: app.body,
 		};

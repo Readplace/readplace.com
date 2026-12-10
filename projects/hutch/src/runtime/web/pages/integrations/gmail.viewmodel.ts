@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import type { EmailDeliveryMode } from "@packages/domain/inbox";
 import type { AlertVariant } from "@packages/web-shell";
 import type {
@@ -54,6 +56,8 @@ import {
 	type GmailPickerState,
 	type GmailPollState,
 } from "./gmail.url";
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export interface GmailBannerViewModel { key: string; message: string }
 export interface GmailNoticeViewModel extends GmailBannerViewModel { variant: AlertVariant }
@@ -196,10 +200,10 @@ export interface GmailPageViewModel {
 export interface GmailPollViewModel { pollUrl: string | undefined; message: string }
 
 const STATUS_LABELS: Record<GmailConnectionState, string> = {
-	disconnected: "Not connected", disconnecting: "Disconnecting…", revoked: "Reconnect needed",
-	"filter-failed": "Needs attention", "confirm-failed": "Needs attention",
-	"awaiting-confirmation": "Step 2 of 2",
-	"ready-to-filter": "Not forwarding yet", filtering: "Forwarding",
+	disconnected: t("gmailPage.status.notConnected"), disconnecting: t("gmailPage.status.disconnecting"), revoked: t("gmailPage.status.reconnectNeeded"),
+	"filter-failed": t("gmailPage.status.needsAttention"), "confirm-failed": t("gmailPage.status.needsAttention"),
+	"awaiting-confirmation": t("gmailPage.status.stepTwoOfTwo"),
+	"ready-to-filter": t("gmailPage.status.notForwardingYet"), filtering: t("gmailPage.status.forwarding"),
 };
 
 const GMAIL_POLL_STATE_BY_STATE: Record<GmailConnectionState, GmailPollState | undefined> = {
@@ -214,43 +218,43 @@ export function gmailPollState(state: GmailConnectionState): GmailPollState | un
 }
 
 export const GMAIL_PAGE_ERRORS: Record<GmailPageError, string> = {
-	sender_invalid: "Tick at least one newsletter to save.",
-	sender_unknown: "I couldn't find one of those senders. Load your Gmail senders and try again.",
-	metadata_required: "Reconnect Gmail to choose senders from your mailbox.",
-	readlist_invalid: "Choose your readlists. All is always included.",
-	readlist_choice_required: "Confirm the readlists for this newsletter before saving.",
-	readlist_name_invalid: `Give the readlist a name of up to ${READLIST_LABEL_MAX_LENGTH} characters.`,
-	readlist_limit: `You can keep up to ${READLIST_MAX_PER_USER} readlists. Choose an existing readlist.`,
-	import_in_progress: "An import for this newsletter is already underway. Wait for it to finish, or cancel it first.",
-	import_unavailable: "Unread messages can't be imported for this newsletter yet. Choose a readlist for it, then try again.",
-	import_reconnect_required: "Readplace doesn't know which Gmail account this connection belongs to, so it can't import unread messages. Disconnect Gmail below and connect it again to import them.",
-	import_revoked: "Google ended the connection, so Readplace can't import unread messages. Reconnect Gmail to import them.",
+	sender_invalid: t("gmailPage.errors.senderInvalid"),
+	sender_unknown: t("gmailPage.errors.senderUnknown"),
+	metadata_required: t("gmailPage.errors.metadataRequired"),
+	readlist_invalid: t("gmailPage.errors.readlistInvalid"),
+	readlist_choice_required: t("gmailPage.errors.readlistChoiceRequired"),
+	readlist_name_invalid: t("gmailPage.errors.readlistNameInvalid", { max: READLIST_LABEL_MAX_LENGTH }),
+	readlist_limit: t("gmailPage.errors.readlistLimit", { max: READLIST_MAX_PER_USER }),
+	import_in_progress: t("gmailPage.errors.importInProgress"),
+	import_unavailable: t("gmailPage.errors.importUnavailable"),
+	import_reconnect_required: t("gmailPage.errors.importReconnectRequired"),
+	import_revoked: t("gmailPage.errors.importRevoked"),
 };
 
 export const GMAIL_GATEWAY_DISABLED_MESSAGE =
-	"This forwarding address has been switched off, so Gmail can't deliver to it. Disconnect Gmail below, then connect again to get a working one.";
+	t("gmailPage.gatewayDisabled");
 
 export const GMAIL_CONFIRM_FAILED_MESSAGES: Record<GmailConfirmFailureReason, string> = {
 	"token-rejected":
-		"Google's confirmation link had already been used or had expired by the time I opened it. In Gmail, remove the forwarding address and add it again, and Google will send a fresh one. I'll confirm it as soon as it arrives.",
+		t("gmailPage.confirmFailed.tokenRejected"),
 	"not-confirmed":
-		"I opened Google's confirmation link, but Google didn't finish confirming the address. In Gmail, remove the forwarding address and add it again so Google sends a new link.",
+		t("gmailPage.confirmFailed.notConfirmed"),
 	"invalid-url":
-		"Google's confirmation email arrived without a link I could use. In Gmail, remove the forwarding address and add it again. If that doesn't help, disconnect Gmail below and connect again.",
+		t("gmailPage.confirmFailed.invalidUrl"),
 };
 
 export const GMAIL_PAGE_NOTICES: Record<GmailPageNotice, { message: string; awaitingConfirmation?: string; variant: AlertVariant }> = {
-	connected: { message: "Gmail is connected.", variant: "success" },
-	confirmed: { message: "Forwarding confirmed.", variant: "success" },
-	sender_removed: { message: "Newsletter removed. Articles you already saved stay in your readlists.", variant: "success" },
+	connected: { message: t("gmailPage.notices.connected"), variant: "success" },
+	confirmed: { message: t("gmailPage.notices.confirmed"), variant: "success" },
+	sender_removed: { message: t("gmailPage.notices.senderRemoved"), variant: "success" },
 	sender_mapped: {
-		message: "Newsletter added. Gmail will forward its new issues, and what you chose to save goes to All and any readlists you picked.",
-		awaitingConfirmation: "Newsletter added. Its new issues will be forwarded once Gmail confirms the forwarding address.",
+		message: t("gmailPage.notices.senderMapped.message"),
+		awaitingConfirmation: t("gmailPage.notices.senderMapped.awaitingConfirmation"),
 		variant: "success",
 	},
 	sender_remapped: {
-		message: "Newsletter updated. From its next issue, what you chose to save goes to All and any readlists you picked.",
-		awaitingConfirmation: "Newsletter updated. Its new issues will be forwarded once Gmail confirms the forwarding address.",
+		message: t("gmailPage.notices.senderRemapped.message"),
+		awaitingConfirmation: t("gmailPage.notices.senderRemapped.awaitingConfirmation"),
 		variant: "success",
 	},
 	senders_saved: {
@@ -258,15 +262,15 @@ export const GMAIL_PAGE_NOTICES: Record<GmailPageNotice, { message: string; awai
 		awaitingConfirmation: "{count} newsletters saved. Their new issues will be forwarded once Gmail confirms the forwarding address.",
 		variant: "success",
 	},
-	readlist_created: { message: "Readlist created. Save the newsletter to use it.", variant: "success" },
-	readlist_reused: { message: "You already have a readlist with that name, so I chose it.", variant: "info" },
-	import_started: { message: "Importing unread messages from the last 30 days.", variant: "success" },
-	import_permission_needed: { message: "To import unread messages, give Readplace permission to read them in Gmail.", variant: "info" },
-	import_permission_refused: { message: "Google didn't grant permission to read your messages, so the import is waiting. New mail still forwards.", variant: "warning" },
-	import_permission_granted: { message: "Readplace can now read your Gmail messages. Start the import from the newsletter below.", variant: "success" },
-	mark_permission_refused: { message: "Google didn't grant permission to change your Gmail messages, so imported emails stay unread. Newsletters still save to Readplace.", variant: "warning" },
-	import_cancelled: { message: "Import cancelled. Messages already imported stay in your readlists.", variant: "success" },
-	filter_retry_requested: { message: "Updating Gmail. Refresh in a moment.", variant: "info" },
+	readlist_created: { message: t("gmailPage.notices.readlistCreated"), variant: "success" },
+	readlist_reused: { message: t("gmailPage.notices.readlistReused"), variant: "info" },
+	import_started: { message: t("gmailPage.notices.importStarted"), variant: "success" },
+	import_permission_needed: { message: t("gmailPage.notices.importPermissionNeeded"), variant: "info" },
+	import_permission_refused: { message: t("gmailPage.notices.importPermissionRefused"), variant: "warning" },
+	import_permission_granted: { message: t("gmailPage.notices.importPermissionGranted"), variant: "success" },
+	mark_permission_refused: { message: t("gmailPage.notices.markPermissionRefused"), variant: "warning" },
+	import_cancelled: { message: t("gmailPage.notices.importCancelled"), variant: "success" },
+	filter_retry_requested: { message: t("gmailPage.notices.filterRetryRequested"), variant: "info" },
 };
 
 const READLIST_PICKER_ERRORS: ReadonlySet<string> = new Set(["readlist_invalid", "readlist_name_invalid", "readlist_limit"]);
@@ -348,13 +352,12 @@ function noticeBanners(input: { key: string | undefined; awaitingConfirmation: b
 
 const GMAIL_POLL_COPY: Record<GmailPollState, { watching: string; exhausted: string }> = {
 	"awaiting-confirmation": {
-		watching: "Watching for Gmail to confirm the forwarding address.",
-		exhausted:
-			"Still waiting. If you haven't added the address in Gmail yet, add it and refresh this page. If you added it more than a few minutes ago, remove it in Gmail and add it again so Google sends a new confirmation.",
+		watching: t("gmailPage.poll.awaitingConfirmation.watching"),
+		exhausted: t("gmailPage.poll.awaitingConfirmation.exhausted"),
 	},
 	"confirm-failed": {
-		watching: "Watching for Gmail to send a new confirmation.",
-		exhausted: "Still waiting. Once you've added the address again in Gmail, refresh this page.",
+		watching: t("gmailPage.poll.confirmFailed.watching"),
+		exhausted: t("gmailPage.poll.confirmFailed.exhausted"),
 	},
 };
 
@@ -388,7 +391,7 @@ function readlistPicker(input: {
 		canCreate: !input.page.readlistLimitReached,
 		createAction: trackGmail(GMAIL_READLIST_CREATE_PATH, "create-readlist"),
 		fields: gmailGetFields(fieldsState, "choose-readlists"),
-		confirmLabel: input.pending ? "Confirm readlists" : "Apply readlists",
+		confirmLabel: input.pending ? t("gmailPage.confirmReadlists") : t("gmailPage.applyReadlists"),
 		readlistName: input.page.state.readlist_name ?? "",
 		nameMaxLength: READLIST_LABEL_MAX_LENGTH,
 		limitMessage: GMAIL_PAGE_ERRORS.readlist_limit,
@@ -456,7 +459,7 @@ function dialogFor(input: {
 	return {
 		mode: input.mode,
 		key: edited === undefined ? "gmail-add" : "gmail-edit",
-		title: edited === undefined ? "Add newsletters" : `Edit ${(editedCandidate === undefined ? undefined : gmailSenderName(editedCandidate)) ?? edited}`,
+		title: edited === undefined ? t("gmailPage.dialogTitle.add") : t("gmailPage.dialogTitle.edit", { sender: (editedCandidate === undefined ? undefined : gmailSenderName(editedCandidate)) ?? edited }),
 		opener: edited ?? "add",
 		closeHref: trackGmail(closed, "close-dialog"),
 		cancelHref: trackGmail(closed, "cancel-dialog"),
@@ -553,14 +556,14 @@ export function toGmailPageViewModel(input: GmailPageInput): GmailPageViewModel 
 		disconnectAction: trackGmail(GMAIL_DISCONNECT_PATH, "disconnect"),
 		reconnect: gmailConnectionPrompt({
 			canConnectGmail: input.canConnectGmail,
-			message: "Google ended the connection. Reconnect to keep forwarding newsletters.",
-			content: "reconnect", label: "Reconnect Gmail", variant: "primary", fields: [],
+			message: t("gmailPage.reconnect.revoked"),
+			content: "reconnect", label: t("gmailPage.reconnect.action"), variant: "primary", fields: [],
 			lock: { offer: input.offer, controlClass: "btn btn--primary" },
 		}),
 		metadataReconnect: gmailConnectionPrompt({
 			canConnectGmail: input.canConnectGmail,
-			message: "Reconnect Gmail to choose senders from your mailbox. The newsletters you set up stay in place.",
-			content: "grant-sender-access", label: "Reconnect Gmail", variant: commitVariant, fields: [],
+			message: t("gmailPage.reconnect.senderAccess"),
+			content: "grant-sender-access", label: t("gmailPage.reconnect.action"), variant: commitVariant, fields: [],
 			lock: { offer: input.offer, controlClass: `btn btn--${commitVariant}` },
 		}),
 		modifyReconnect: gmailConnectionPrompt({
@@ -572,7 +575,7 @@ export function toGmailPageViewModel(input: GmailPageInput): GmailPageViewModel 
 		upgrade: gmailConnectionPrompt({
 			canConnectGmail: false,
 			message: GMAIL_UPGRADE_MESSAGE,
-			content: "add-newsletters", label: "Add newsletters", variant: "primary", fields: [],
+			content: "add-newsletters", label: t("gmailPage.addNewsletters"), variant: "primary", fields: [],
 			lock: { offer: input.offer, controlClass: "btn btn--primary" },
 		}),
 		showStep,

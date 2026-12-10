@@ -1,14 +1,14 @@
 <main class="upload" data-test-upload-page{{#if start}} data-upload-viewer="{{start.viewer}}"{{/if}}>
   <div class="upload__layout">
-    <h1 class="upload__title" data-test-upload-heading>{{#if heading}}{{heading}}{{else}}Upload{{/if}}</h1>
+    <h1 class="upload__title" data-test-upload-heading>{{#if heading}}{{heading}}{{else}}{{t "uploadPage.heading"}}{{/if}}</h1>
     {{#if errorAlertHtml}}<div data-test-upload-error="{{errorCode}}">{{{errorAlertHtml}}}</div>{{/if}}
-    {{#if start.showsGuestNotice}}<p class="upload__description" data-test-upload-guest-notice>You can upload now and sign up when you save it.</p>{{/if}}
+    {{#if start.showsGuestNotice}}<p class="upload__description" data-test-upload-guest-notice>{{t "uploadPage.guestNotice"}}</p>{{/if}}
     {{#if start}}
     {{{refusalAlertHtml}}}
     <form class="upload__panel" method="post" action="{{track start.startPath source='upload-start' content='start'}}" data-test-upload-start>
       {{#each start.descriptions}}<p class="upload__description" data-test-upload-description>{{this}}</p>{{/each}}
       {{#if start.transcriptAllowance}}<p class="upload__description" data-test-upload-transcript-allowance>{{start.transcriptAllowance}}</p>{{/if}}
-      <button class="btn btn--primary upload__submit" type="submit">Choose a file</button>
+      <button class="btn btn--primary upload__submit" type="submit">{{t "uploadPage.chooseFile"}}</button>
     </form>
     {{/if}}
     {{#if staged}}
@@ -16,13 +16,13 @@
       {{#each staged.fields}}<input type="hidden" name="{{name}}" value="{{value}}">{{/each}}
       {{#each staged.descriptions}}<p class="upload__description" data-test-upload-staged-description>{{this}}</p>{{/each}}
       <input class="upload__file-input" type="file" name="file" accept="{{staged.accept}}" required data-test-upload-file>
-      <button class="btn btn--primary upload__submit" type="submit">Upload</button>
+      <button class="btn btn--primary upload__submit" type="submit">{{t "uploadPage.upload"}}</button>
     </form>
     {{/if}}
     {{#if continueUploadId}}
     <form class="upload__panel" method="post" action="/upload/{{continueUploadId}}/received" data-test-upload-continue>
-      <p class="upload__description">Your file is uploaded.</p>
-      <button class="btn btn--primary upload__submit" type="submit">Continue</button>
+      <p class="upload__description">{{t "uploadPage.uploaded"}}</p>
+      <button class="btn btn--primary upload__submit" type="submit">{{t "uploadPage.continue"}}</button>
     </form>
     {{/if}}
     {{#if failedAlertHtml}}<div data-test-upload-failed>{{{failedAlertHtml}}}</div>{{/if}}

@@ -8,8 +8,6 @@ import { hutchEmails } from "@packages/translations/hutch-emails";
 export const AUTOMATION_SAVES_HELD_EMAIL_SUBJECT =
 	"links sent to your Readplace Inbox are waiting";
 
-const SIGNOFF = "— Fayner Brack, Founder & CEO";
-
 interface AutomationSavesHeldEmailParams {
 	founderAvatarUrl: string;
 	inboxAddress: string | undefined;
@@ -23,6 +21,8 @@ interface AutomationSavesHeldEmailComponent {
 }
 
 const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+
+const SIGNOFF = t("emailCopy.founderSignoff");
 
 const CTA_LABEL = t("automationSavesHeldEmail.ctaLabel");
 

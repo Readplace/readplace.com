@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "@packages/web-shell";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
+
+const { tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-tab-total.template.html"), "utf-8");
 
@@ -11,7 +15,7 @@ function formatTabTotal(total: number): string {
 }
 
 function totalNoun(total: number | undefined): string {
-	return `Saved Article${total === 1 ? "" : "s"}`;
+	return tPlural("readlistTabTotal.noun", { count: total ?? 0 });
 }
 
 export function readlistTotalLabel({ total }: { total: number }): string {

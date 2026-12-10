@@ -39,6 +39,10 @@ import {
 import { groupHighlightsByArticle, toExportHighlights } from "../web/pages/export/build-export-highlight";
 import { buildUserDataExportEmailHtml } from "../web/pages/export/user-data-export-email";
 import { USER_DATA_JOBS_MAX_RECEIVE_COUNT } from "../saved-links-job/max-receive-count";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchEmails } from "@packages/translations/hutch-emails";
+
+const { t: tEmails } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const PAGE_SIZE = 500;
 
@@ -200,7 +204,7 @@ async function processCommand(
 		from: READPLACE_SENDER,
 		replyTo: REPLY_TO,
 		to: beforeSend.email,
-		subject: "Your Readplace export is ready",
+		subject: tEmails("userDataExportEmail.title"),
 		html: buildUserDataExportEmailHtml({
 			downloadUrl,
 			articleCount: articles.length,

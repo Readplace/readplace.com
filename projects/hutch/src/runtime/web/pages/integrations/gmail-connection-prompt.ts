@@ -3,6 +3,10 @@ import { ACCOUNT_PLANS_URL } from "../account/account.url";
 import { GMAIL_CONNECT_PATH } from "./gmail-connect.url";
 import { GMAIL_UPGRADE_MESSAGE } from "./gmail-connection-access";
 import { type FormField, type GmailFormAction, trackGmail } from "./gmail-form-fields";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export interface GmailConnectionPrompt {
 	message: string;
@@ -67,7 +71,7 @@ function buildGmailConnectionPrompt(
 			key: "upgrade-gmail",
 			method: "GET",
 			action,
-			label: "Upgrade",
+			label: t("gmailConnectionAccess.upgrade"),
 			variant: input.variant,
 			fields: Array.from(new URL(action, "https://readplace.com").searchParams, ([name, value]) => ({ name, value })),
 		}],

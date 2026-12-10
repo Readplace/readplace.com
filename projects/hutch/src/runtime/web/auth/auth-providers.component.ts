@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, withInternalTracking } from "@packages/web-shell";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 import type { LastAuthProvider } from "../last-auth-provider";
 
 const AUTH_PROVIDERS_TEMPLATE = readFileSync(
@@ -42,12 +44,14 @@ const AUTH_PROVIDERS: readonly AuthProviderSpec[] = [
 	},
 ];
 
-const INTENT_VERB: Record<AuthIntent, string> = {
-	"sign-in": "Sign in with",
-	"sign-up": "Sign up with",
+const { t } = translator(hutchAuth, DEFAULT_LOCALE);
+
+const INTENT_LABEL: Record<AuthIntent, (provider: string) => string> = {
+	"sign-in": (provider) => t("authProviders.signInWith", { provider }),
+	"sign-up": (provider) => t("authProviders.signUpWith", { provider }),
 };
 
-const LAST_USED_BADGE = { text: "Last used" };
+const LAST_USED_BADGE = { text: t("authProviders.lastUsed") };
 
 const AUTH_PAGE_SOURCE = "auth-page";
 
@@ -80,7 +84,7 @@ export function renderAuthProviders(input: {
 		const isLastUsed = spec.key === input.lastUsedProvider;
 		return {
 			key: spec.key,
-			label: `${INTENT_VERB[input.intent]} ${spec.name}`,
+			label: INTENT_LABEL[input.intent](spec.name),
 			href: providerHref({
 				spec,
 				intent: input.intent,

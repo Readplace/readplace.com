@@ -4,7 +4,7 @@ import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 
 const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
-export const GMAIL_UPGRADE_MESSAGE = "Gmail integration is only available with an active paid subscription.";
+export const GMAIL_UPGRADE_MESSAGE = t("gmailConnectionAccess.upgradeMessage");
 
 export function canConnectGmail(access: EffectiveAccess): boolean {
 	return access.tier === "founding" || access.tier === "paid";

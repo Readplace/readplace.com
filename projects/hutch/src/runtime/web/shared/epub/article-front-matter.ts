@@ -6,7 +6,7 @@ import { escapeXmlAttribute, escapeXmlText, paragraphXhtml } from "./epub-xhtml"
 
 const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
-const SUMMARY_HEADING = "Summary (TL;DR)";
+const SUMMARY_HEADING = t("articleBody.epubFrontMatter.summaryHeading");
 const PARAGRAPH_BREAK = "\n\n";
 
 const colophonLink = new URL("https://readplace.com/article-to-epub");

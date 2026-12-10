@@ -2,17 +2,17 @@
       <div class="export__layout">
         <div class="export__card">
           <div class="export__header">
-            <h1 class="export__title">Preparing your export</h1>
-            <p class="export__subtitle">Check your inbox shortly.</p>
+            <h1 class="export__title">{{t "exportPreparing.title"}}</h1>
+            <p class="export__subtitle">{{t "exportPreparing.subtitle"}}</p>
           </div>
 
           <section class="export__section">
-            <p class="export__text">Building your archive can take a few minutes if you have a lot of saved articles. Readplace emails you a link as soon as it's ready.</p>
-            <p class="export__text">The download link will be valid for <strong>{{ttlDays}} days</strong>.</p>
+            <p class="export__text">{{t "exportPreparing.building"}}</p>
+            <p class="export__text">{{t "exportPreparing.validity.before"}} <strong>{{t "exportPreparing.validity.strong" ttlDays=ttlDays}}</strong>{{t "exportPreparing.validity.after"}}</p>
           </section>
 
           <div class="export__action">
-            <a href="{{track '/queue' source='export-preparing' content='back-to-queue'}}" class="btn btn--primary">Back to Readlist</a>
+            <a href="{{track '/queue' source='export-preparing' content='back-to-queue'}}" class="btn btn--primary">{{t "exportPreparing.backToReadlist"}}</a>
           </div>
         </div>
       </div>

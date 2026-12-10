@@ -1,6 +1,6 @@
 <form method="{{method}}" action="{{href}}" class="{{formClass}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-test-danger-action="delete-account" data-test-danger-form="{{placement}}">
               <div class="form-field">
-                <label class="form-field__label" for="{{inputId}}">Type "{{phrase}}" to confirm</label>
+                <label class="form-field__label" for="{{inputId}}">{{t "accountDanger.confirmLabel" phrase=phrase}}</label>
                 <input type="text" id="{{inputId}}" class="form-input"
                   name="{{field}}" required pattern="{{pattern}}"
                   title="{{title}}" autocomplete="off" autocapitalize="off" spellcheck="false"{{#if hasNotice}} aria-invalid="true" aria-describedby="{{inputId}}-error"{{/if}}{{#if autofocus}} autofocus{{/if}}

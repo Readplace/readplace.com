@@ -85,8 +85,8 @@ export interface InboxEmailsViewModel {
 const EMPTY_STATES: Record<InboxEmptyStateKey, InboxEmailsEmptyViewModel> = {
 	"no-address": {
 		key: "no-address",
-		title: "No emails yet",
-		body: "Create a custom email and subscribe to a newsletter with it. Each issue appears here, and Readplace saves the articles it links to into All.",
+		title: t("inboxEmails.empty.title"),
+		body: t("inboxEmails.empty.noAddress.body"),
 		actions: [
 			{
 				key: "create-first-address",
@@ -94,15 +94,15 @@ const EMPTY_STATES: Record<InboxEmptyStateKey, InboxEmailsEmptyViewModel> = {
 					source: INBOX_EMPTY_SOURCE,
 					content: "create-first-address",
 				}),
-				label: "Create my first custom email",
+				label: t("inboxEmails.empty.noAddress.create"),
 			},
 		],
 		addresses: [],
 	},
 	"no-mail": {
 		key: "no-mail",
-		title: "No emails yet",
-		body: "Subscribe to a newsletter with one of these custom emails, or forward an issue to it. Each issue appears here, and Readplace saves the articles it links to into All.",
+		title: t("inboxEmails.empty.title"),
+		body: t("inboxEmails.empty.noMail.body"),
 		actions: [],
 		addresses: [],
 	},
@@ -122,9 +122,9 @@ const EMPTY_STATES: Record<InboxEmptyStateKey, InboxEmailsEmptyViewModel> = {
 };
 
 const STATUS_LABEL: Record<InboxEmailStatus, string> = {
-	received: "Received",
-	rejected: "Rejected",
-	unparsed: "Couldn't render",
+	received: t("inboxEmails.status.received"),
+	rejected: t("inboxEmails.status.rejected"),
+	unparsed: t("inboxEmails.status.unparsed"),
 };
 
 /** Empty rather than absent for a row with nothing to count — the element always
@@ -154,7 +154,7 @@ function buildPaginationLinks(
 	return [
 		{
 			key: "newer",
-			label: "Newer",
+			label: t("inboxEmails.pager.newer"),
 			iconName: "chevron-left",
 			href: result.hasNewer
 				? paginationHref({
@@ -165,7 +165,7 @@ function buildPaginationLinks(
 		},
 		{
 			key: "older",
-			label: "Older",
+			label: t("inboxEmails.pager.older"),
 			iconName: "chevron-right",
 			href: result.hasOlder
 				? paginationHref({

@@ -15,6 +15,8 @@ import {
 	normaliseText,
 } from "@packages/domain/article/highlight";
 import { DEFAULT_LOCALE } from "@packages/translations/locale";
+import { translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { viewerOf } from "@packages/viewer-identity";
 import { hashIp } from "@packages/web-analytics";
 import type { Request, Response, Router } from "express";
@@ -81,11 +83,15 @@ const HighlightSharedQuerySchema = z.object({
 	fragment: z.enum(["true", "false"]).transform((fragment) => fragment === "true"),
 });
 
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+
 const DIALOG_ERRORS: Record<HighlightRefusal, string> = {
-	"passage-changed": "That passage changed; select it again",
-	"too-long": "Select a shorter passage",
-	"notes-too-long": `Joined with the highlights it overlaps, the notes are over ${HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(DEFAULT_LOCALE)} characters.`,
-	cancelled: "That highlight just changed; try again.",
+	"passage-changed": t("readlistHighlights.passageChanged"),
+	"too-long": t("readlistHighlights.tooLong"),
+	"notes-too-long": t("readlistHighlights.notesTooLong", {
+		max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(DEFAULT_LOCALE),
+	}),
+	cancelled: t("readlistHighlights.cancelled"),
 };
 
 const NEEDS_NEW_SELECTION: Record<HighlightRefusal, boolean> = {

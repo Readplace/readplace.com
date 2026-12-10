@@ -3,7 +3,7 @@
   <p class="readlist-subscription__status" data-test-trial-status>{{trialStatusLine}}</p>
   {{/if}}
   {{#if isTrialCountdown}}
-  <h2 class="readlist-subscription__title">Your trial ends in {{trialDaysLeft}} {{trialDaysLeftWord}}</h2>
+  <h2 class="readlist-subscription__title">{{trialEndsIn}}</h2>
   <dl class="readlist-subscription__tiles" data-test-trial-tiles>
     {{#each tiles}}
     <div class="readlist-subscription__tile">
@@ -12,19 +12,19 @@
     </div>
     {{/each}}
   </dl>
-  <span class="sr-only" data-test-trial-days-left>{{trialDaysLeft}} {{trialDaysLeftWord}} left</span>
+  <span class="sr-only" data-test-trial-days-left>{{trialDaysLeftLabel}}</span>
   {{#each upgradeCtas}}
   <button class="btn btn--primary btn--m readlist-subscription__cta subscribe-plans__trigger" type="button" popovertarget="{{popoverId}}" aria-haspopup="dialog" data-test-action="subscribe-plans-open">{{label}}</button>
   <a class="btn btn--primary btn--m readlist-subscription__cta subscribe-plans__fallback" href="{{track '/account' source='queue-banner' content='subscribe'}}" data-test-action="subscribe">{{label}}</a>
   {{/each}}
-  <p class="readlist-subscription__note" data-test-price-statement>{{priceStatement}} Cancel anytime.</p>
+  <p class="readlist-subscription__note" data-test-price-statement>{{priceStatement}} {{t "readlistSubscription.cancelAnytime"}}</p>
   <p class="readlist-subscription__note" data-test-saves-stay>{{savesStayStatement}}</p>
   {{/if}}
   {{#if isCancellationScheduled}}
-  <span class="chip chip--status chip--error" data-test-subscription-chip="cancellation-scheduled"><span>Ends <time datetime="{{cancellationEffectiveAt.iso}}" data-local-time="{{cancellationEffectiveAt.mode}}">{{cancellationEffectiveAt.label}}</time></span></span>
-  <h2 class="readlist-subscription__title">Your subscription is ending soon</h2>
+  <span class="chip chip--status chip--error" data-test-subscription-chip="cancellation-scheduled"><span>{{t "readlistSubscription.ends"}} <time datetime="{{cancellationEffectiveAt.iso}}" data-local-time="{{cancellationEffectiveAt.mode}}">{{cancellationEffectiveAt.label}}</time></span></span>
+  <h2 class="readlist-subscription__title">{{t "readlistSubscription.endingSoon"}}</h2>
   <p class="readlist-subscription__body" data-test-banner-message>{{t "readlistSubscription.renewalCancelled.before"}} <time datetime="{{cancellationEffectiveAt.iso}}" data-local-time="{{cancellationEffectiveAt.mode}}">{{cancellationEffectiveAt.label}}</time>{{t "readlistSubscription.renewalCancelled.after"}}</p>
-  <a class="btn btn--primary btn--m readlist-subscription__cta" href="{{track '/account' source='queue-banner' content='reactivate'}}" data-test-action="reactivate">Reactivate subscription</a>
+  <a class="btn btn--primary btn--m readlist-subscription__cta" href="{{track '/account' source='queue-banner' content='reactivate'}}" data-test-action="reactivate">{{t "readlistSubscription.reactivate"}}</a>
   {{/if}}
   {{#if isFree}}
   <form method="POST" action="{{track '/queue/free-plan-banner/dismiss' source='queue-banner' content='dismiss-free-plan'}}" class="readlist-subscription__dismiss-form">

@@ -190,11 +190,11 @@ export function buildReadlistDiscovery(input: {
 		loadedSenders: input.senders !== undefined,
 		cancelHref: withInternalTracking(`${buildReadlistUrl(input.filters)}#readlist-filter-button`, { source: "queue-filter-drawer", content: "close" }),
 		query: discovery.q,
-		filterLabel: ticked === 0 ? "Filters" : `Filters (${ticked})`,
+		filterLabel: ticked === 0 ? t("readlistSearch.filters") : t("readlistSearch.filtersTicked", { count: ticked }),
 		filterStateClass: ticked === 0 ? FILTER_STATE_CLASSES.idle : FILTER_STATE_CLASSES.active,
 		groups: [
 			{
-				legend: "Reading time",
+				legend: t("readlistSearch.readingTime"),
 				name: "time",
 				options: READ_TIME_BUCKETS.map((bucket) => ({
 					value: bucket.id,
@@ -203,7 +203,7 @@ export function buildReadlistDiscovery(input: {
 				})),
 			},
 			{
-				legend: "Saved date",
+				legend: t("readlistSearch.savedDate"),
 				name: "saved",
 				options: SAVED_WINDOWS.map((window) => ({
 					value: window.id,

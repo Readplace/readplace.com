@@ -1,6 +1,10 @@
 import type { DiscoveredGmailSender, ForwardableSender, GmailMapping } from "@packages/domain/gmail";
 import type { NewsletterDetection, NewsletterRecognition } from "@packages/domain/newsletter-catalog";
 import { GMAIL_SENDER_OPTION_LIMIT, type GmailPickerState } from "./gmail.url";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export type GmailSenderResultsState =
 	| "no-discovered-senders"
@@ -71,11 +75,11 @@ export function gmailSenderName(candidate: GmailSenderCandidate): string | undef
 function resultsMessage(input: { resultsState: GmailSenderResultsState; search: string; total: number }): string {
 	switch (input.resultsState) {
 		case "no-discovered-senders":
-			return "No senders discovered yet.";
+			return t("gmailSenderPicker.noDiscoveredSenders");
 		case "no-matches":
-			return `No discovered senders match “${input.search.trim()}”.`;
+			return t("gmailSenderPicker.noMatches", { search: input.search.trim() });
 		case "limited":
-			return `Showing ${GMAIL_SENDER_OPTION_LIMIT} of ${input.total} senders. Refine your search to find another sender.`;
+			return t("gmailSenderPicker.limited", { limit: GMAIL_SENDER_OPTION_LIMIT, total: input.total });
 		case "listed":
 			return "";
 	}

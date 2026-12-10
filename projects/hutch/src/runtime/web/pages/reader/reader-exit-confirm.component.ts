@@ -1,4 +1,8 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderConfirmPopover, renderIllustration } from "@packages/web-shell";
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
 export const READER_EXIT_CONFIRM_SCRIPT = `<script src="/client-dist/reader-exit-confirm.client.js" defer></script>`;
 
@@ -16,8 +20,8 @@ export type ExitConfirmScopes = readonly [ExitConfirmScope, ...ExitConfirmScope[
 
 const EXIT_CONFIRM_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions confirm-popover__buttons" method="POST" action="{{postUrl}}" data-exit-confirm-form data-exit-confirm-scopes="{{scopes}}">
 	<input type="hidden" name="status" value="read">
-	<button class="btn btn--neutral" type="button" data-exit-confirm-decline data-test-action="exit-confirm-no">No, keep unread</button>
-	<button class="btn btn--primary" type="submit" data-test-action="exit-confirm-yes" autofocus>Yes, mark as read</button>
+	<button class="btn btn--neutral" type="button" data-exit-confirm-decline data-test-action="exit-confirm-no">{{t "reader.exitConfirm.decline"}}</button>
+	<button class="btn btn--primary" type="submit" data-test-action="exit-confirm-yes" autofocus>{{t "reader.exitConfirm.confirm"}}</button>
 </form>`;
 
 export function renderExitConfirm(input: {
@@ -28,9 +32,9 @@ export function renderExitConfirm(input: {
 	return renderConfirmPopover({
 		id: READER_EXIT_CONFIRM_ID,
 		key: "exit-confirm",
-		title: "Before you leave",
+		title: t("reader.exitConfirm.title"),
 		lead: input.title,
-		body: "Did you finish reading it? You can mark it as read now, or keep it unread and come back to it later.",
+		body: t("reader.exitConfirm.body"),
 		illustrationHtml: renderIllustration("book-lightbulb"),
 		actionsHtml: render(EXIT_CONFIRM_ACTIONS_TEMPLATE, {
 			postUrl: input.postUrl,

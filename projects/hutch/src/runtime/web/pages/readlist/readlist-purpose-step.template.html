@@ -1,2 +1,2 @@
-<label class="form-field__label" for="{{fieldId}}">Readlist purpose</label>
-<textarea class="form-input form-input--multiline" id="{{fieldId}}" name="purpose" rows="4"{{#if required}} required{{/if}} maxlength="{{maxLength}}" placeholder="This readlist purpose is…" aria-describedby="{{errorId}}"{{#if invalid}} aria-invalid="true"{{/if}}{{#if autofocus}} autofocus{{/if}} data-test-field="purpose">{{purpose}}</textarea>
+<label class="form-field__label" for="{{fieldId}}">{{t "readlistPurpose.fieldLabel"}}</label>
+<textarea class="form-input form-input--multiline" id="{{fieldId}}" name="purpose" rows="4"{{#if required}} required{{/if}} maxlength="{{maxLength}}" placeholder="{{t "readlistPurpose.placeholder"}}" aria-describedby="{{errorId}}"{{#if invalid}} aria-invalid="true"{{/if}}{{#if autofocus}} autofocus{{/if}} data-test-field="purpose">{{purpose}}</textarea>

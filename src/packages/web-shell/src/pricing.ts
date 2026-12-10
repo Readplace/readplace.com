@@ -178,7 +178,7 @@ export const PRICING_PLANS: Record<BillingPlan, PricingPlan> = statedPricingPlan
 
 export const FEATURED_PLAN: BillingPlan = "yearly";
 
-const FEATURED_PLAN_BADGE = "Most popular";
+const FEATURED_PLAN_BADGE = t("pricing.featuredBadge");
 
 export interface PricingPanel {
 	readonly key: BillingPlan;
@@ -208,4 +208,4 @@ export const STATED_PRICING_PANELS: readonly PricingPanel[] = PRICING_PANELS.fil
 	(panel) => panel.key !== "triennial",
 );
 
-export const UPGRADE_CTA_LABEL = "Upgrade";
+export const UPGRADE_CTA_LABEL = t("pricing.upgradeCta");

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, withInternalTracking } from "@packages/web-shell";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { CspNonce } from "@packages/web-shell";
 import { ARTICLE_FRAME_STYLES } from "../../../shared/article-body/article-frame.styles";
 import { CRAWL_ESTIMATE_SCRIPT } from "../../../shared/crawl-estimate/crawl-estimate.component";
@@ -22,6 +24,8 @@ import { READER_EXIT_CONFIRM_SCRIPT } from "../../reader/reader-exit-confirm.com
 import { READER_TOP_SCRIPT } from "../../reader/reader-top-script";
 import { READER_ONLY_STYLES } from "../../reader/reader.styles";
 
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+
 const TEMPLATE = readFileSync(join(__dirname, "reader-skeleton.template.html"), "utf-8");
 const SKELETON_ONLY_STYLES = readFileSync(join(__dirname, "reader-skeleton.styles.css"), "utf-8");
 
@@ -29,7 +33,7 @@ const SKELETON_STYLES = ARTICLE_FRAME_STYLES + READING_LAYOUT_STYLES + READER_ON
 
 export const VIEW_BACK_LINK = {
 	topHref: withInternalTracking("/queue", { source: "reader", content: "back-top" }),
-	label: "Back to readlist",
+	label: t("readlistReaderSkeleton.back"),
 } as const;
 
 export const READER_PAGE_SCRIPTS =

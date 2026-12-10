@@ -16,13 +16,13 @@ function sharingOffCopy(reason: SharingOffReason): { title: string; body: string
 		};
 	}
 	return {
-		title: "Sharing and EPUB download are off",
-		body: "This issue is an email sent to you, so only you can open it. It has no public link to share or download.",
+		title: t("reader.sharingOff.emailIssue.title"),
+		body: t("reader.sharingOff.emailIssue.body"),
 	};
 }
 
 const SHARING_OFF_ACTIONS_TEMPLATE = `<div class="confirm-popover__actions confirm-popover__buttons">
-	<button class="btn btn--neutral" type="button" popovertarget="{{id}}" popovertargetaction="hide" data-test-action="sharing-off-close" autofocus>Close</button>
+	<button class="btn btn--neutral" type="button" popovertarget="{{id}}" popovertargetaction="hide" data-test-action="sharing-off-close" autofocus>{{t "reader.sharingOff.close"}}</button>
 </div>`;
 
 const SHARING_OFF_NOTE_TEMPLATE = `<div class="article-body__sharing-off-note">

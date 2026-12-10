@@ -3,7 +3,11 @@ import type { ComponentError } from "../../shared/component-error.types";
 import { withInternalTracking } from "@packages/web-shell";
 import { UPLOAD_ENTRY_HREFS } from "../upload/upload-entry-ctas";
 import { UPLOAD_SIGN_IN_HREF } from "../upload/redirect-anonymous-to-upload-signup";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { buildImportToggleAllUrl, buildImportToggleUrl, buildImportUrl } from "./import.url";
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export type ImportMode = "upload" | "from-url";
 
@@ -29,9 +33,8 @@ const IMPORT_TABS_SOURCE = "import-tabs";
 const IMPORT_ACQUIRE_SOURCE = "import-acquire";
 const IMPORT_REVIEW_SOURCE = "import-review";
 
-const IMPORT_INTRO =
-	"Paste a page link or upload a bookmarks file. Readplace finds the links and lets you review them before saving.";
-const GUEST_IMPORT_INTRO = `${IMPORT_INTRO} No account needed until you save.`;
+const IMPORT_INTRO = t("importAcquire.intro");
+const GUEST_IMPORT_INTRO = t("importAcquire.guestIntro");
 
 export function toImportAcquireViewModel(input: {
 	mode?: string;
@@ -42,13 +45,13 @@ export function toImportAcquireViewModel(input: {
 	const tabs: readonly ImportTabViewModel[] = [
 		{
 			key: "from-url",
-			label: "Paste a link",
+			label: t("importTabs.fromUrl"),
 			href: withInternalTracking("/import", { source: IMPORT_TABS_SOURCE, content: "from-url" }),
 			isActive: mode === "from-url",
 		},
 		{
 			key: "upload",
-			label: "Upload a file",
+			label: t("importTabs.upload"),
 			href: withInternalTracking("/import?mode=upload", {
 				source: IMPORT_TABS_SOURCE,
 				content: "upload",

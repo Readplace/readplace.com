@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 import { render, renderAlert } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 import { AUTH_STYLES } from "../auth/auth.styles";
 import { CONSENT_DISCLOSURE_VERSION, consentCopyFor } from "./consent-copy";
 import { OAUTH_AUTHORIZE_STYLES } from "./oauth-authorize.styles";
 import { obsidianHandoffHref, type ObsidianHandoff } from "./obsidian-handoff";
+
+const { t } = translator(hutchAuth, DEFAULT_LOCALE);
 
 const OAUTH_AUTHORIZE_TEMPLATE = readFileSync(join(__dirname, "oauth-authorize.template.html"), "utf-8");
 const OAUTH_CALLBACK_TEMPLATE = readFileSync(join(__dirname, "oauth-callback.template.html"), "utf-8");
@@ -53,23 +57,23 @@ interface ObsidianHandoffView {
 function obsidianHandoffView(handoff: ObsidianHandoff): ObsidianHandoffView {
 	if (handoff.kind === "invalid") {
 		return {
-			heading: "This link is incomplete",
-			body: "Start the sign-in again from the Readplace settings in Obsidian.",
+			heading: t("oauthObsidian.invalid.heading"),
+			body: t("oauthObsidian.invalid.body"),
 			returnLinks: [],
 			statusCode: 400,
 		};
 	}
 	if (handoff.kind === "error") {
 		return {
-			heading: "Sign-in cancelled",
-			body: "Nothing was connected. You can return to Obsidian or close this window.",
+			heading: t("oauthObsidian.cancelled.heading"),
+			body: t("oauthObsidian.cancelled.body"),
 			returnLinks: [{ href: obsidianHandoffHref(handoff), variantClass: "btn--secondary" }],
 			statusCode: 200,
 		};
 	}
 	return {
-		heading: "Sign-in approved",
-		body: "Return to Obsidian to finish signing in.",
+		heading: t("oauthObsidian.approved.heading"),
+		body: t("oauthObsidian.approved.body"),
 		returnLinks: [{ href: obsidianHandoffHref(handoff), variantClass: "btn--primary" }],
 		statusCode: 200,
 	};
@@ -88,8 +92,8 @@ export function OAuthAuthorizePage(params: AuthorizePageParams): PageBody {
 
 	return {
 		seo: {
-			title: `${copy.heading} — Readplace`,
-			description: `${params.clientName} is requesting access to your Readplace account.`,
+			title: t("oauthConsent.seo.title", { heading: copy.heading }),
+			description: t("oauthConsent.seo.description", { clientName: params.clientName }),
 			canonicalUrl: "/oauth/authorize",
 			robots: "noindex, nofollow",
 		},
@@ -102,8 +106,8 @@ export function OAuthAuthorizePage(params: AuthorizePageParams): PageBody {
 export function OAuthCallbackPage(): PageBody {
 	return {
 		seo: {
-			title: "Authorization Complete — Readplace",
-			description: "OAuth authorization is complete.",
+			title: t("oauthComplete.seo.title"),
+			description: t("oauthComplete.seo.description"),
 			canonicalUrl: "/oauth/callback",
 			robots: "noindex, nofollow",
 		},
@@ -117,8 +121,8 @@ export function OAuthObsidianHandoffPage(handoff: ObsidianHandoff): PageBody {
 	const { statusCode, ...view } = obsidianHandoffView(handoff);
 	return {
 		seo: {
-			title: "Return to Obsidian — Readplace",
-			description: "Return to Obsidian to finish signing in to Readplace.",
+			title: t("oauthObsidian.seo.title"),
+			description: t("oauthObsidian.seo.description"),
 			canonicalUrl: "/oauth/obsidian",
 			robots: "noindex, nofollow",
 		},

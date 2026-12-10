@@ -7,18 +7,18 @@ const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export const GMAIL_DELIVERY_COPY: Record<EmailDeliveryMode, { option: string; description: string; row: string }> = {
 	issue: {
-		option: "The issue itself",
+		option: t("gmailDeliveryOption.issue"),
 		description: t("gmailDelivery.issue"),
-		row: "Saves each issue",
+		row: t("gmailDeliveryRow.issue"),
 	},
 	links: {
-		option: "The articles it links to",
+		option: t("gmailDeliveryOption.links"),
 		description: t("gmailDelivery.links"),
-		row: "Saves the linked articles",
+		row: t("gmailDeliveryRow.links"),
 	},
 	both: {
-		option: "Both",
+		option: t("gmailDeliveryOption.both"),
 		description: t("gmailDelivery.both"),
-		row: "Saves each issue and its linked articles",
+		row: t("gmailDeliveryRow.both"),
 	},
 };

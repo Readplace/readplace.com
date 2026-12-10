@@ -4,6 +4,8 @@ import {
 	DEFAULT_BILLING_PLAN,
 } from "@packages/provider-contracts/subscription-providers";
 import type { EffectiveAccess } from "@packages/subscription-access";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAccount } from "@packages/translations/hutch-account";
 import {
 	PRICING_PANELS,
 	type PricingPanel,
@@ -19,6 +21,8 @@ import { SAVES_STAY_STATEMENT } from "../../price-statement";
 export { SUBSCRIBE_PLANS_STYLES } from "./subscribe-plans.styles";
 
 export const SUBSCRIBE_PLANS_POPOVER_ID = "subscribe-plans";
+
+const { t } = translator(hutchAccount, DEFAULT_LOCALE);
 
 interface SubscribePlanRow {
 	key: BillingPlan;
@@ -42,16 +46,16 @@ const SUBSCRIBE_PLANS_FORM_TEMPLATE = `<form class="confirm-popover__actions sub
 					<span class="subscribe-plans__name">{{name}}</span>
 					<span class="subscribe-plans__billed">{{dueTodayLine}}</span>
 				</span>
-				<span class="subscribe-plans__price">{{monthlyDisplay}}<span class="subscribe-plans__cadence">/month</span></span>
+				<span class="subscribe-plans__price">{{monthlyDisplay}}<span class="subscribe-plans__cadence">{{t "subscribePlans.cadence"}}</span></span>
 			</span>
 		</label>
 		{{/each}}
 	</fieldset>
 	<div class="confirm-popover__buttons subscribe-plans__buttons">
 		{{#each dismissControls}}
-		<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="subscribe-plans-dismiss">Cancel</button>
+		<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="subscribe-plans-dismiss">{{t "subscribePlans.cancel"}}</button>
 		{{/each}}
-		<button class="btn btn--primary" type="submit"{{#if commitAutofocus}} autofocus{{/if}} data-test-action="subscribe-plans-submit">Upgrade now</button>
+		<button class="btn btn--primary" type="submit"{{#if commitAutofocus}} autofocus{{/if}} data-test-action="subscribe-plans-submit">{{t "subscribePlans.submit"}}</button>
 	</div>
 </form>`;
 
@@ -127,8 +131,8 @@ export function renderSubscribePlansPopover({
 	return renderConfirmPopover({
 		id: SUBSCRIBE_PLANS_POPOVER_ID,
 		key: "subscribe-plans",
-		title: "Choose your plan",
-		body: `Get full access to Readplace. Cancel anytime. ${SAVES_STAY_STATEMENT}`,
+		title: t("subscribePlans.title"),
+		body: t("subscribePlans.body", { savesStay: SAVES_STAY_STATEMENT }),
 		actionsHtml: renderSubscribePlansForm({
 			source,
 			labelledBy: `${SUBSCRIBE_PLANS_POPOVER_ID}-title`,

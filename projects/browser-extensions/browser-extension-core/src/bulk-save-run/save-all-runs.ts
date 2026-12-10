@@ -1,5 +1,7 @@
 import { assert } from "../invariant";
 import type { Logger } from "@packages/logger";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { browserExtension } from "@packages/translations/browser-extension";
 import type { WhenLoggedIn } from "../auth/auth.types";
 import { UnauthorizedError } from "../auth/unauthorized-error";
 import { bulkSaveNotification } from "../bulk-save-notification";
@@ -34,9 +36,11 @@ import type {
 
 type Notification = { title: string; message: string };
 
+const { t } = translator(browserExtension, DEFAULT_LOCALE);
+
 const SIGNED_OUT_SETTLE: Notification = {
-	title: "Not signed in",
-	message: "Sign in to Readplace and run Save all tabs again.",
+	title: t("notification.settle.signedOutTitle"),
+	message: t("notification.settle.signedOutMessage"),
 };
 
 export function settleNotificationOf(outcome: ResumeOutcome): Notification | null {
@@ -47,14 +51,14 @@ export function settleNotificationOf(outcome: ResumeOutcome): Notification | nul
 	if (report.terminalUrls.length > 0) {
 		const listed = report.terminalUrls.slice(0, 3).join("\n");
 		return {
-			title: "Couldn't save some tabs",
-			message: `${report.terminalUrls.length} tabs couldn't be saved after retrying.\n${listed}`,
+			title: t("notification.settle.someFailedTitle"),
+			message: `${t("notification.settle.someFailedMessage", { count: report.terminalUrls.length })}\n${listed}`,
 		};
 	}
 	if (report.saved > 0) {
 		let message = `Saved ${report.saved} after retrying`;
 		if (report.pendingRetry > 0) message += ` · Retrying ${report.pendingRetry}`;
-		return { title: "Tabs saved", message };
+		return { title: t("notification.settle.savedTitle"), message };
 	}
 	return null;
 }

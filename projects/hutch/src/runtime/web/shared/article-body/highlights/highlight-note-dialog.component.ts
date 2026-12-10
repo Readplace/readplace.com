@@ -1,4 +1,6 @@
 import type { HighlightId } from "@packages/domain/article";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 import {
 	render,
 	renderConfirmPopover,
@@ -18,9 +20,11 @@ import {
 
 export const HIGHLIGHT_NOTE_DIALOG_ID = "note-highlight-dialog";
 
-const ADD_TITLE = "Add a note";
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
-const EDIT_TITLE = "Edit note";
+const ADD_TITLE = t("articleBody.highlightNote.addTitle");
+
+const EDIT_TITLE = t("articleBody.highlightNote.editTitle");
 
 const DELETE_FORM_TEMPLATE = `<form class="highlight-note__delete-form" id="{{id}}" method="POST" action="{{action}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none"{{#unless pushesHistory}} hx-push-url="false"{{/unless}} hx-disabled-elt="find button, [form='{{id}}']">
 	<input type="hidden" name="{{field}}" value="">

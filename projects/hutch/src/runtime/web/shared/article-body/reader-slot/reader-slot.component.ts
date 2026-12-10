@@ -11,6 +11,8 @@ import {
 } from "@packages/domain/article";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import { isPDF } from "@packages/crawl-article";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 import { render } from "@packages/web-shell";
 import { type FailedCrawlNotice, failedCrawlNotice, privateItemFailedNotice } from "./failed-crawl-notice";
 import {
@@ -25,6 +27,8 @@ import { renderReaderReady, type ScopedReaderHighlights } from "./reader-ready.c
 import type { ReaderPresentation } from "./reader-presentation";
 import type { ReaderSectionInput } from "./section-pages";
 import type { CapturePollUrls } from "../../article-reader/article-reader.types";
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
 export const CAPTURE_FAILED_RELAY_SCRIPT = `<script src="/client-dist/capture-failed-relay.client.js" defer></script>`;
 export const READER_IMAGE_BOXES_SCRIPT = '<script src="/client-dist/reader-image-boxes.client.js" defer></script>';
@@ -87,8 +91,7 @@ const CAPTURE_MISSING_NOTICE: FailedCrawlNotice = { variant: "capture-missing", 
  * confidently-wrong rewrites. Pre-fetch we only have the URL, so we pass the
  * pathname signal alone; a false negative just shows the standard pending
  * message. */
-const PDF_LOADING_HINT =
-	"Readplace optimises for accuracy over slop — low-quality PDFs may produce some optical scan gibberish.";
+const PDF_LOADING_HINT = t("articleBody.readerPending.pdfHint");
 
 function resolveLoadingHint(url: string): string | undefined {
 	let pathname: string;

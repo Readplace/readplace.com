@@ -24,7 +24,77 @@ export const enUS = {
 		close: "Close",
 		cancel: "Cancel",
 	},
+	nav: {
+		main: "Main",
+		toggle: "Toggle navigation",
+		groups: {
+			library: "Library",
+			account: "Account",
+		},
+		items: {
+			readlist: "Readlist",
+			import: "Import Links",
+			inbox: "Newsletters",
+			integrations: "Connectors",
+			account: "Account",
+			blog: "Blog",
+			privacy: "Privacy",
+			terms: "Terms",
+			logout: "Sign out",
+			install: "Install",
+			features: "Features",
+			login: "Log in",
+		},
+		userMenu: {
+			anonymousName: "Account",
+			anonymousAriaLabel: "Account menu",
+			ariaLabelForEmail: "Account menu for {email}",
+			ariaLabelForNamedUser: "Account menu for {name} ({email})",
+		},
+	},
+	footer: {
+		blog: "Blog",
+		upload: "Upload a book",
+		privacy: "Privacy",
+		terms: "Terms",
+		copyright: "© {year} Readplace. Made in Australia.",
+	},
+	offlineBanner: {
+		message: "Your internet is not working, your reading is offline. Readplace is read-only until you're back online.",
+	},
+	newerVersionBanner: {
+		message: "There's a newer version of this article reader, want to refresh?",
+		refresh: "Refresh",
+	},
+	changelogBanner: {
+		learnMore: "Learn more",
+		dismiss: "Dismiss changelog banner",
+	},
+	verifyBanner: {
+		locked: {
+			before: "Your account is locked. Email",
+			after: "to restore access.",
+		},
+		countingDown: {
+			one: "Please verify your email within {count} day to keep your account active. Check your inbox or spam folder.",
+			other: "Please verify your email within {count} days to keep your account active. Check your inbox or spam folder.",
+		},
+		pending: "Please verify your email. Check your inbox or spam folder.",
+	},
+	extensionSuggestionBanner: {
+		dismiss: "Dismiss extension suggestion",
+		installed:
+			"Some sites don’t allow Readplace to save the full article. Open the page and save it again with the Readplace extension to capture the whole page.",
+		notInstalled: "Some sites don’t allow Readplace to save the full article. Use {clients} to save the complete page.",
+		cta: "See ways to save",
+	},
+	tldrDisclosure: {
+		heading: "Summary",
+		more: "view more …",
+	},
 	pricing: {
+		featuredBadge: "Most popular",
+		upgradeCta: "Upgrade",
 		freePlan: "Free to use, with no card: save new links within daily limits and read everything you save.",
 		firstDays: "Every new account gets the paid plan for its first {days} days. If you do nothing, it then moves to the free plan.",
 		upgrade:

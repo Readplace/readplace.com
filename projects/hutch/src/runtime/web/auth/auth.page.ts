@@ -242,7 +242,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 						pendingSaveHost,
 						lastUsedProvider: readLastAuthProvider(req),
 						email,
-						errors: [{ message: "Invalid email or password" }],
+						errors: [{ message: tAuth("login.invalidCredentials") }],
 					},
 					{ statusCode: 422 },
 				), bannerStateFromRequest(req)),
@@ -313,7 +313,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 				logSignupAttempt(SIGNUP_OUTCOMES.duplicateEmail);
 				await renderFailure({
 					email: credentials.email,
-					errors: [{ message: "This email is already registered. Check the password, or sign in the way you signed up." }],
+					errors: [{ message: tAuth("signup.emailTaken") }],
 				});
 				return;
 			}
@@ -339,7 +339,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 						logSignupAttempt(SIGNUP_OUTCOMES.tooFast);
 						await renderFailure({
 							email: typeof body.email === "string" ? body.email : undefined,
-							errors: [{ message: "Please try again" }],
+							errors: [{ message: tAuth("signup.tooFast") }],
 						});
 						break;
 					}
@@ -458,7 +458,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 		if (!parsedQuery.success) {
 			await renderFailure({
 				statusCode: 400,
-				message: "Missing checkout session — please start again.",
+				message: tAuth("checkoutReturn.missingSession"),
 				reason: CHECKOUT_RETURN_FAILURE_REASONS.invalidQuery,
 			});
 			return;
@@ -470,7 +470,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 		if (!session.ok) {
 			await renderFailure({
 				statusCode: 404,
-				message: "Checkout session not found — please start again.",
+				message: tAuth("checkoutReturn.sessionNotFound"),
 				reason: CHECKOUT_RETURN_FAILURE_REASONS.sessionNotFound,
 				checkoutSessionId,
 			});
@@ -539,7 +539,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 				req, res,
 				Base(VerifyEmailPage({
 					success: false,
-					error: "No verification token provided.",
+					error: tAuth("verifyEmail.failed.noToken"),
 				}), await deps.buildBannerState(req)),
 			);
 			return;
@@ -552,7 +552,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 				req, res,
 				Base(VerifyEmailPage({
 					success: false,
-					error: "This verification link is invalid or has already been used.",
+					error: tAuth("verifyEmail.failed.invalidLink"),
 				}), await deps.buildBannerState(req)),
 			);
 			return;

@@ -14,15 +14,18 @@ import {
 	renderLiveSnippet,
 } from "./snippet.component";
 import { DEFAULT_LOCALE } from "@packages/translations/locale";
+import { translator } from "@packages/translations";
+import { webEmbed } from "@packages/translations/web-embed";
+
+const { t } = translator(webEmbed, DEFAULT_LOCALE);
 
 const EMBED_TEMPLATE = readFileSync(join(__dirname, "embed.template.html"), "utf-8");
 
 const CANONICAL_EMBED_ORIGIN = "https://readplace.com/embed";
 
-const PRIVACY_STATEMENT =
-	"The Readplace save button is a plain HTML link with a small icon image. It sets no cookies on this site and runs no JavaScript. The icon image is fetched from readplace.com as a static asset, the same way any third-party image from any domain would be. When a reader clicks the button, they navigate to readplace.com, where Readplace's privacy policy applies.";
+const PRIVACY_STATEMENT = t("embed.privacy.statement");
 
-const INVALID_PAGE_URL_MESSAGE = "Enter a full link, including https://.";
+const INVALID_PAGE_URL_MESSAGE = t("embed.variants.invalidUrl");
 
 const SNIPPET_SIZE_LIMIT = `${SNIPPET_MAX_BYTES / 1024} KB`;
 
@@ -35,18 +38,18 @@ interface EmbedVariant {
 const EMBED_VARIANTS: readonly EmbedVariant[] = [
 	{
 		id: "a",
-		name: "Variant A — icon only",
-		note: "Inline next to article titles in link lists, sidebars, comment footers.",
+		name: t("embed.variants.a.name"),
+		note: t("embed.variants.a.note"),
 	},
 	{
 		id: "b",
-		name: "Variant B — icon and label",
-		note: "Top or bottom of an individual article, or inside a navigation bar.",
+		name: t("embed.variants.b.name"),
+		note: t("embed.variants.b.note"),
 	},
 	{
 		id: "c",
-		name: "Variant C — end-of-post card",
-		note: "After the last paragraph of a long post, so readers can save it and come back to it later.",
+		name: t("embed.variants.c.name"),
+		note: t("embed.variants.c.note"),
 	},
 ];
 
@@ -145,9 +148,8 @@ export function EmbedPage(input: EmbedPageInput): PageBody {
 
 	return {
 		seo: {
-			title: "Readplace embed kit — a save button for your readers",
-			description:
-				`A copy-paste save button for bloggers and newsletter operators. Under ${SNIPPET_SIZE_LIMIT} before your link goes in, no JavaScript, no tracking.`,
+			title: t("embed.seo.title"),
+			description: t("embed.seo.description", { sizeLimit: SNIPPET_SIZE_LIMIT }),
 			canonicalUrl: `${CANONICAL_EMBED_ORIGIN}/`,
 		},
 		styles: EMBED_PAGE_STYLES,

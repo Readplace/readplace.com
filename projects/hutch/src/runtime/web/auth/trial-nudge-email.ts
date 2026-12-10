@@ -3,10 +3,14 @@ import { emailTrackedUrl } from "@packages/web-analytics";
 import { ACCOUNT_PLANS_URL } from "../pages/account/account.url";
 import { buildTrialNudgeReaderPath, type TrialNudgeMarker } from "../pages/readlist/owner-reader-link";
 import { listUnsubscribeHeaders, unsubscribeUrlFor } from "../queue-digest-email";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchEmails } from "@packages/translations/hutch-emails";
+
+const { t } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const TRIAL_NUDGE_CAMPAIGN = "trial-keep";
 
-export const TRIAL_NUDGE_SIGNOFF = "— Fayner Brack, Founder & CEO";
+export const TRIAL_NUDGE_SIGNOFF = t("emailCopy.founderSignoff");
 
 export interface TrialNudgeEmailItem {
 	articleId: ReaderArticleHashId;

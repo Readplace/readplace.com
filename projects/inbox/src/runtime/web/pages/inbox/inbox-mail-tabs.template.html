@@ -1,4 +1,4 @@
-<nav class="underline-tabs" id="inbox-email-detail-tabs" aria-label="Email views" data-test-inbox-tabs{{#if oob}} hx-swap-oob="outerHTML"{{/if}}>
+<nav class="underline-tabs" id="inbox-email-detail-tabs" aria-label="{{t "emailDetail.tabs.ariaLabel"}}" data-test-inbox-tabs{{#if oob}} hx-swap-oob="outerHTML"{{/if}}>
       {{#each tabs}}
       <a class="underline-tabs__tab" href="{{href}}" data-test-inbox-tab="{{key}}"{{#if ariaCurrent}} aria-current="{{ariaCurrent}}"{{/if}}><span class="underline-tabs__label" data-widest="{{widestLabel}}"><span>{{label}}</span></span></a>
       {{/each}}

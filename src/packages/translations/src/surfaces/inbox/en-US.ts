@@ -9,11 +9,80 @@ export const enUS = {
 		paidPlanLocked: "Saving links from the Inbox is part of a paid plan.",
 		readlistLine: {
 			failed: "Couldn't choose articles for {label}. Its links were saved to All. Use Keep in {label} on any article you want there.",
+			choosing: "Choosing articles for {label}…",
+			stillChoosing: "Still choosing articles for {label}. Reload later to see the result.",
+			savedDropped: {
+				one: "{count} article saved to {label}; {dropped} didn't fit.",
+				other: "{count} articles saved to {label}; {dropped} didn't fit.",
+			},
+			noneFit: "Nothing in this issue fit {label}.",
+			allFit: "All {total} also fit {label}.",
+			someFit: "{fit} of {total} also fit {label}.",
+			showFit: "Show the {count} that fit",
+			showRest: "Show the {count} that didn't",
+		},
+		back: "Inbox",
+		recipient: {
+			title: "Sent to {recipient}",
+			label: "to {recipient}",
+		},
+		tabs: {
+			ariaLabel: "Email views",
+			view: "View",
+			articles: "Extracted Articles",
+			excluded: "Skipped",
+		},
+		seo: {
+			title: "Email — Readplace",
+			description: "A newsletter forwarded to your Readplace inbox.",
+		},
+		viewPanel: { iframeTitle: "Email content" },
+		articles: { showMore: "Show {count} more" },
+		emptyStates: {
+			noLinks: "No links found in this email",
+			allSkipped: {
+				title: "Every link in this email was skipped",
+				body: "See the Skipped tab.",
+			},
+			nothingSkipped: "Nothing was skipped in this email",
+		},
+		extracting: "Looking for links…",
+		staleAlert: {
+			title: "Couldn't scan this email for links",
+			body: "The original message is still on the View tab.",
+		},
+		skippedNote: "These looked like unsubscribe, ad, or menu links — not articles — so they weren't fetched or added.",
+		savedToAll: "Saved to All.",
+		unavailable: {
+			title: "Couldn't display this email",
+			body: "The original email is preserved.",
+		},
+		toast: {
+			saved: "Adding to All…",
+			feedback: "Thanks — your report was logged",
+			fitKeep: "Adding to {label}…",
+			fitDrop: "Removed from {label}",
+			undo: "Undo",
+		},
+		truncated: "Showing the first {count} links found in this email.",
+		countLabel: {
+			articles: {
+				one: "{count} Extracted Article",
+				other: "{count} Extracted Articles",
+			},
+			excluded: "{count} Skipped",
 		},
 	},
 	excludedLink: {
 		reason: {
 			paidPlan: "Not checked: email triage is part of a paid plan.",
+			listUnsubscribe: "Unsubscribe link",
+			actionLink: "Unsubscribe or account link",
+			notAnArticle: "Not an article",
+			ad: "Advertisement",
+			menu: "Site navigation",
+			subscription: "Subscription management",
+			socialHost: "Social link — not saved automatically",
 		},
 		save: {
 			label: "Save as article",
@@ -34,9 +103,132 @@ export const enUS = {
 			body: "Emails already sent to your custom emails stay in your Inbox, but their links aren't saved to All on the free plan.",
 			link: "See plans",
 		},
+		page: {
+			seo: {
+				title: "From My Custom Emails — Readplace",
+				description: "Your custom emails for forwarding newsletters to Readplace.",
+			},
+			title: "From My Custom Emails",
+			back: {
+				inbox: "Inbox",
+				newsletters: "Connectors",
+			},
+			steps: {
+				title: "How it works",
+				create: "Create a custom email and copy it.",
+				forward: "In your email app, forward a newsletter (or set up forwarding) to it.",
+				confirm: "If a newsletter sends a confirmation email, open it in Inbox and click its confirm link on the View tab.",
+				showUp: {
+					before: "New issues show up in your",
+					link: "Inbox",
+					after: "automatically.",
+				},
+			},
+			create: {
+				label: "Name this custom email",
+				placeholder: "e.g. my-newsletter",
+				submit: "Create custom email",
+			},
+			empty: {
+				title: "You don't have a custom email yet",
+				body: "Create one to get started.",
+			},
+			status: {
+				active: "Active",
+				disabled: "Disabled",
+			},
+			disable: "Disable",
+			enable: "Enable",
+			disabledGroup: "Disabled custom emails ({count})",
+			copy: "Copy",
+			addressAriaLabel: "Custom email: {name}",
+			copyAriaLabel: "Copy custom email: {name}",
+			disableAriaLabel: "Disable custom email: {name}",
+			createdToast: "Created the custom email \"{name}\" — it's live in the list below",
+			alerts: {
+				createFailed: {
+					title: "Couldn't create a custom email",
+					body: "Try again in a moment.",
+				},
+				limit: {
+					title: "Custom email limit reached",
+					body: "You've reached the maximum of {max} custom emails. Disable any you no longer need before enabling or creating more.",
+				},
+			},
+			nameErrors: {
+				invalid: "Give the custom email a name using letters, numbers, and hyphens — for example, my-newsletter.",
+				taken: "You already have an active custom email with that name. Pick a different one.",
+			},
+		},
+	},
+	inboxEmails: {
+		seo: {
+			title: "Inbox — Readplace",
+			description: "Newsletters forwarded to your Readplace inbox.",
+		},
+		title: "Inbox",
+		manageAddresses: "My Custom Emails",
+		pagination: "Pagination",
+		pager: {
+			newer: "Newer",
+			older: "Older",
+		},
+		empty: {
+			title: "No emails yet",
+			noAddress: {
+				body: "Create a custom email and subscribe to a newsletter with it. Each issue appears here, and Readplace saves the articles it links to into All.",
+				create: "Create my first custom email",
+			},
+			noMail: {
+				body: "Subscribe to a newsletter with one of these custom emails, or forward an issue to it. Each issue appears here, and Readplace saves the articles it links to into All.",
+			},
+		},
+		status: {
+			received: "Received",
+			rejected: "Rejected",
+			unparsed: "Couldn't render",
+		},
+	},
+	inboxArticleCard: {
+		menuLabel: "More options for {subject}",
+		chosenOn: {
+			before: "You chose this on",
+			after: ".",
+		},
+	},
+	inboxSaveButton: {
+		saved: "Save again",
+		saving: "Saving…",
+		unsaved: "Save to All",
+	},
+	inboxLinkCard: {
+		status: {
+			working: "Fetching preview…",
+			stalled: "Preview didn't arrive",
+			failed: "No preview available",
+		},
+		fit: {
+			fits: "Fits {label}",
+			notFor: "Not for {label}",
+			keep: "Keep in {label}",
+			doesntFit: "Doesn't fit {label}",
+		},
+		menu: {
+			report: "Not an article (report)",
+			reportAriaLabel: "Not an article (report): {url}",
+		},
 	},
 	liveStatus: {
 		savedAsArticle: "Saved as article: {url}",
+		preview: {
+			failed: "No preview available for {url}",
+			readyUrl: "Preview ready for {url}",
+			readyTitle: "Preview ready: {title}",
+		},
+		saveSettled: {
+			saved: "Saved to All: {url}",
+			failed: "Couldn't save {url}",
+		},
 	},
 	newsletterLinks: {
 		line: {

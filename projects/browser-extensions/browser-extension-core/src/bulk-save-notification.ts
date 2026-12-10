@@ -1,9 +1,13 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { browserExtension } from "@packages/translations/browser-extension";
 import type { GuardedResult } from "./auth/auth.types";
 import { summarizeBulkSave } from "./popup/save-all-tabs";
 import type { BulkSaveResult } from "./reading-list/reading-list.types";
 
-export const BULK_SAVE_FAILED_TITLE = "Couldn't save tabs";
-const BULK_SAVE_FAILED_MESSAGE = "Something went wrong. Please try again.";
+const { t } = translator(browserExtension, DEFAULT_LOCALE);
+
+export const BULK_SAVE_FAILED_TITLE = t("notification.bulkSave.failedTitle");
+const BULK_SAVE_FAILED_MESSAGE = t("notification.bulkSave.failedMessage");
 
 export function bulkSaveNotification(params: {
 	outcome: GuardedResult<BulkSaveResult>;
@@ -13,8 +17,8 @@ export function bulkSaveNotification(params: {
 	if (!params.outcome.ok) {
 		if (params.outcome.reason === "not-logged-in") {
 			return {
-				title: "Not signed in",
-				message: "Sign in to Readplace to save your tabs.",
+				title: t("notification.bulkSave.signedOutTitle"),
+				message: t("notification.bulkSave.signedOutMessage"),
 			};
 		}
 		return { title: BULK_SAVE_FAILED_TITLE, message: BULK_SAVE_FAILED_MESSAGE };
@@ -26,6 +30,6 @@ export function bulkSaveNotification(params: {
 	});
 	const lines = [summary];
 	if (tooBig !== null) lines.push(tooBig);
-	if (params.outcome.value.unauthorized) lines.push("Sign in to Readplace to save the rest.");
+	if (params.outcome.value.unauthorized) lines.push(t("notification.bulkSave.signInForRest"));
 	return { title, message: lines.join("\n") };
 }

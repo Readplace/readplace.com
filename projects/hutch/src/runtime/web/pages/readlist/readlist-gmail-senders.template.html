@@ -1,6 +1,6 @@
 <section class="readlist-listing readlist-gmail {{sectionClass}}" id="{{sectionId}}" aria-labelledby="readlist-gmail-senders-title" data-test-readlist-gmail-senders data-test-gmail-senders-state="{{state}}">
   <header class="readlist-gmail__header">
-    <h2 class="readlist-gmail__title" id="readlist-gmail-senders-title">Gmail newsletters</h2>
+    <h2 class="readlist-gmail__title" id="readlist-gmail-senders-title">{{t "readlistGmail.title"}}</h2>
     <p class="readlist-gmail__lede" data-test-gmail-senders-lede>{{lede}}</p>
   </header>
   <div class="readlist-gmail__body">
@@ -39,7 +39,7 @@
     </div>
     <div class="readlist-gmail__save">
       <button form="gmail-readlist-selection" type="submit" formmethod="post" formaction="{{saveAction}}" hidden tabindex="-1" data-gmail-autosave></button>
-      <noscript><button class="btn btn--primary gmail__submit" form="gmail-readlist-selection" type="submit" formmethod="post" formaction="{{saveAction}}" data-test-action="save-gmail-newsletters"><span class="gmail__submit-label">Save</span></button></noscript>
+      <noscript><button class="btn btn--primary gmail__submit" form="gmail-readlist-selection" type="submit" formmethod="post" formaction="{{saveAction}}" data-test-action="save-gmail-newsletters"><span class="gmail__submit-label">{{t "readlistPreferences.save"}}</span></button></noscript>
     </div>
     <script src="/client-dist/gmail-picker.client.js" defer></script>
     {{/each}}

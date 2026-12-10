@@ -4,10 +4,29 @@ import { collectTemplates, findCopyViolations, helperKeyOf } from "@packages/tra
 import { WEB_CATALOG } from "@packages/translations/web-catalog";
 
 const MIGRATED_DIRECTORIES: readonly string[] = [
-	"shared/article-body/highlights-rail",
-	"shared/article-body/highlight-popover",
-	"pages/view/epub-status",
+	"onboarding",
+	"pages/account",
+	"pages/age-lock",
+	"pages/export",
+	"pages/install",
+	"pages/mcp",
+	"pages/queue-digest-unsubscribe",
+	"pages/readlist/reader-skeleton",
+	"pages/readlist/readlist-card",
+	"pages/save",
 	"pages/view/book",
+	"pages/view/epub-status",
+	"shared/article-body",
+	"shared/crawl-estimate",
+	"shared/download-guide",
+	"shared/epub",
+	"shared/issue-links",
+	"shared/next-read",
+	"shared/past-reads",
+	"shared/player",
+	"shared/report-article",
+	"shared/share-dialog",
+	"shared/wizard",
 ];
 
 const EXEMPT_TOKENS: readonly string[] = ["Readplace"];

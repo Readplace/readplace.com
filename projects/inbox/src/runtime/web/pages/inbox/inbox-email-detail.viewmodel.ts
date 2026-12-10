@@ -55,7 +55,7 @@ import { inbox } from "@packages/translations/inbox";
  * requests `?poll=1` and the poll route increments from there. */
 const INITIAL_POLL_COUNT = 1;
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t, tPlural } = translator(inbox, DEFAULT_LOCALE);
 
 export interface AlertCopy {
 	title: string;
@@ -83,15 +83,15 @@ export interface PanelListing {
 }
 
 const NO_LINKS_EMPTY_STATE: PanelEmptyState = {
-	title: "No links found in this email",
+	title: t("emailDetail.emptyStates.noLinks"),
 	body: undefined,
 };
 const ALL_SKIPPED_EMPTY_STATE: PanelEmptyState = {
-	title: "Every link in this email was skipped",
-	body: "See the Skipped tab.",
+	title: t("emailDetail.emptyStates.allSkipped.title"),
+	body: t("emailDetail.emptyStates.allSkipped.body"),
 };
 const NOTHING_SKIPPED_EMPTY_STATE: PanelEmptyState = {
-	title: "Nothing was skipped in this email",
+	title: t("emailDetail.emptyStates.nothingSkipped"),
 	body: undefined,
 };
 
@@ -100,17 +100,17 @@ const NOTHING_SKIPPED_EMPTY_STATE: PanelEmptyState = {
 // than about the panel showing it.
 const EXTRACTING_NOTICE: PanelNotice = {
 	key: "extracting",
-	text: "Looking for links…",
+	text: t("emailDetail.extracting"),
 	iconName: "loader",
 };
 const STALE_ALERT: AlertCopy = {
-	title: "Couldn't scan this email for links",
-	body: "The original message is still on the View tab.",
+	title: t("emailDetail.staleAlert.title"),
+	body: t("emailDetail.staleAlert.body"),
 };
 
 const SKIPPED_NOTE_NOTICE: PanelNotice = {
 	key: "skipped-note",
-	text: "These looked like unsubscribe, ad, or menu links — not articles — so they weren't fetched or added.",
+	text: t("emailDetail.skippedNote"),
 	iconName: undefined,
 };
 
@@ -136,7 +136,7 @@ function readlistSaveNotices(input: {
 }): PanelNotice[] {
 	const notices: PanelNotice[] =
 		input.articles > 0 && !input.savesHeld && !input.issueOnly
-			? [{ key: "decided", text: "Saved to All.", iconName: undefined }]
+			? [{ key: "decided", text: t("emailDetail.savedToAll"), iconName: undefined }]
 			: [];
 	for (const { readlist, label, qualification } of input.selectedReadlists) {
 		if (input.savesHeld) {
@@ -152,8 +152,8 @@ function readlistSaveNotices(input: {
 			notices.push({
 				key: "deciding",
 				text: input.withinPollBudget
-					? `Choosing articles for ${label}…`
-					: `Still choosing articles for ${label}. Reload later to see the result.`,
+					? t("emailDetail.readlistLine.choosing", { label })
+					: t("emailDetail.readlistLine.stillChoosing", { label }),
 				iconName: input.withinPollBudget ? "loader" : undefined,
 			});
 		} else if (outcome.decision === "no-purpose" && qualification !== "preferences") {
@@ -163,7 +163,7 @@ function readlistSaveNotices(input: {
 			const saved = Math.max(0, input.articles - dropped);
 			notices.push({
 				key: "decided",
-				text: `${saved} ${saved === 1 ? "article" : "articles"} saved to ${outcome.readlistLabel}; ${dropped} didn't fit.`,
+				text: tPlural("emailDetail.readlistLine.savedDropped", { count: saved, label: outcome.readlistLabel, dropped }),
 				iconName: undefined,
 			});
 		}
@@ -316,30 +316,30 @@ function readlistLines(input: {
 			if (fit === 0) {
 				lines.push({
 					...line,
-					text: `Nothing in this issue fit ${label}.`,
+					text: t("emailDetail.readlistLine.noneFit", { label }),
 					filters: [],
 				});
 			} else if (fit === total) {
 				lines.push({
 					...line,
-					text: `All ${total} also fit ${label}.`,
+					text: t("emailDetail.readlistLine.allFit", { total, label }),
 					filters: [],
 				});
 			} else {
 				lines.push({
 					...line,
-					text: `${fit} of ${total} also fit ${label}.`,
+					text: t("emailDetail.readlistLine.someFit", { fit, total, label }),
 					filters: [
 						readlistFilterLink({
 							emailId: input.context.emailId,
 							filter: { readlist, show: "fit" },
-							text: `Show the ${fit} that fit`,
+							text: t("emailDetail.readlistLine.showFit", { count: fit }),
 							activeFilter: input.activeFilter,
 						}),
 						readlistFilterLink({
 							emailId: input.context.emailId,
 							filter: { readlist, show: "rest" },
-							text: `Show the ${total - fit} that didn't`,
+							text: t("emailDetail.readlistLine.showRest", { count: total - fit }),
 							activeFilter: input.activeFilter,
 						}),
 					],
@@ -368,15 +368,15 @@ function issueSaveNotice(
 }
 
 const UNAVAILABLE_ALERT: AlertCopy = {
-	title: "Couldn't display this email",
-	body: "The original email is preserved.",
+	title: t("emailDetail.unavailable.title"),
+	body: t("emailDetail.unavailable.body"),
 };
 
 // Present tense on purpose: the save route only publishes SubmitLinkCommand, and
 // the queue write happens in a downstream subscriber. Claiming "Saved" would
 // promise a row a reader jumping straight to /queue might not find yet.
-const SAVED_TOAST_MESSAGE = "Adding to All…";
-const FEEDBACK_TOAST_MESSAGE = "Thanks — your report was logged";
+const SAVED_TOAST_MESSAGE = t("emailDetail.toast.saved");
+const FEEDBACK_TOAST_MESSAGE = t("emailDetail.toast.feedback");
 
 export interface InboxStatusToastUndo {
 	url: string;
@@ -404,8 +404,8 @@ export function fitStatusToast(input: {
 	return {
 		message:
 			confirmation.verdict === "keep"
-				? `Adding to ${label}…`
-				: `Removed from ${label}`,
+				? t("emailDetail.toast.fitKeep", { label })
+				: t("emailDetail.toast.fitDrop", { label }),
 		undo: {
 			url: withInternalTracking(
 				buildInboxLinkFitUrl({
@@ -835,7 +835,7 @@ export function toInboxEmailDetailViewModel(input: {
 		? [
 				{
 					key: "truncated",
-					text: `Showing the first ${links.length} links found in this email.`,
+					text: t("emailDetail.truncated", { count: links.length }),
 					iconName: undefined,
 				},
 			]
@@ -920,7 +920,7 @@ export function toInboxEmailDetailViewModel(input: {
 					...(decisionNotices.length === 0 ? heldLinksNotices : []),
 					...lockedNotices,
 				],
-				countLabel: `${totalCards} Extracted ${totalCards === 1 ? "Article" : "Articles"}`,
+				countLabel: tPlural("emailDetail.countLabel.articles", { count: totalCards }),
 				emptyStates:
 					totalCards > 0
 						? []
@@ -946,7 +946,7 @@ export function toInboxEmailDetailViewModel(input: {
 				status: panelStatus,
 				terminalAlerts: [],
 				terminalNotices: [...truncatedNotices, ...skippedNotices, ...heldLinksNotices, ...lockedNotices],
-				countLabel: `${excludedLinks.length} Skipped`,
+				countLabel: t("emailDetail.countLabel.excluded", { count: excludedLinks.length }),
 				emptyStates:
 					excludedLinks.length > 0
 						? []

@@ -8,6 +8,10 @@ import type { SignupClient } from "./signup-client";
 import { buildWelcomeConnectorEmailHtml, buildWelcomeEmailHtml } from "./welcome-email";
 import type { LogError } from "@packages/logger";
 import { emailTrackedUrl } from "@packages/web-analytics";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchEmails } from "@packages/translations/hutch-emails";
+
+const { t } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const WELCOME_EMAIL_UTM_SOURCE = "welcome-email";
 
@@ -74,7 +78,7 @@ export function initSendWelcomeEmail(deps: SendWelcomeEmailDeps): SendWelcomeEma
 			to: recipient.email,
 			bcc: "readplace+welcome@readplace.com",
 			replyTo: REPLY_TO,
-			subject: "Welcome to Readplace",
+			subject: t("welcomeEmail.heading"),
 			...message,
 		}).then(() => {
 			if (recipient.tier !== "trial") return;

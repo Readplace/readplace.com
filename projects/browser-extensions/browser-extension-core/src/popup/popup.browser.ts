@@ -1,5 +1,7 @@
 /// <reference lib="dom" />
 import type { Logger } from "@packages/logger";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { browserExtension } from "@packages/translations/browser-extension";
 import { type IconName, iconSvg } from "@packages/ui-icons";
 import type { ZodType } from "zod";
 import { advertisesBulkSave } from "../advertised-capabilities";
@@ -82,6 +84,8 @@ interface PopupBrowser {
 	};
 	commands: { getAll: () => Promise<readonly { name?: string; shortcut?: string }[]> };
 }
+
+const { t } = translator(browserExtension, DEFAULT_LOCALE);
 
 /** The client's own presentation map: an action variant -> the popup's CSS
  * class. The server never sends a class; the variant comes from mapping the
@@ -275,7 +279,7 @@ export function initPopup(deps: {
 			stepControl({
 				className: "pagination__step--previous",
 				icon: "chevron-left",
-				label: "Previous page",
+				label: t("popup.pagination.previous"),
 				target: view.previous,
 			}),
 		);
@@ -312,7 +316,7 @@ export function initPopup(deps: {
 			stepControl({
 				className: "pagination__step--next",
 				icon: "chevron-right",
-				label: "Next page",
+				label: t("popup.pagination.next"),
 				target: view.next,
 			}),
 		);
@@ -420,7 +424,7 @@ export function initPopup(deps: {
 							 * apply and the row is unchanged, so surface an error. */
 							setListError({
 								title: `Couldn't ${lowerFirst(label)}`,
-								body: "Nothing changed. Try again.",
+								body: t("popup.listError.actionFailedBody"),
 							});
 						}
 					});
@@ -595,8 +599,8 @@ export function initPopup(deps: {
 
 	function listLoadFailed(): ListError {
 		return {
-			title: "Couldn't load your articles",
-			body: "Your saved articles are still there.",
+			title: t("popup.listError.loadFailedTitle"),
+			body: t("popup.listError.loadFailedBody"),
 			retry: () => {
 				void showListView().catch(showListLoadFailure);
 			},
@@ -1032,15 +1036,15 @@ export function initPopup(deps: {
 
 		paintShortcutHint({
 			id: "save-shortcut-hint",
-			lead: "Save any page with ",
+			lead: t("popup.shortcutHint.save.before"),
 			segments: shortcutHintSegments({ stored: bindings.save, fallback: DEFAULT_SAVE_SHORTCUT, mac }),
-			trail: ".",
+			trail: t("popup.shortcutHint.save.after"),
 		});
 		paintShortcutHint({
 			id: "save-all-shortcut-hint",
-			lead: "Save all tabs with ",
+			lead: t("popup.shortcutHint.saveAll.before"),
 			segments: shortcutHintSegments({ stored: bindings.saveAll, fallback: DEFAULT_SAVE_ALL_SHORTCUT, mac }),
-			trail: ".",
+			trail: t("popup.shortcutHint.saveAll.after"),
 		});
 
 		suppressed.save = resolveShortcut({ stored: bindings.save, fallback: DEFAULT_SAVE_SHORTCUT });

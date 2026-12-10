@@ -2,10 +2,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, renderAlert } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { renderGmailConnectDisclaimer } from "./gmail-connect-disclaimer.component";
 import { INTEGRATIONS_PATH } from "./gmail-connect.url";
 import { INTEGRATIONS_INDEX_STYLES } from "./integrations-index.styles";
 import type { IntegrationActionViewModel, IntegrationRowViewModel, IntegrationsIndexViewModel } from "./integrations-index.viewmodel";
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 const INTEGRATIONS_INDEX_TEMPLATE = readFileSync(
 	join(__dirname, "integrations-index.template.html"),
@@ -33,8 +37,8 @@ const INTEGRATIONS_COPY_SCRIPT = `<script src="/client-dist/clipboard-copy.clien
 export function IntegrationsIndexPage(vm: IntegrationsIndexViewModel): PageBody {
 	return {
 		seo: {
-			title: "Connectors — Readplace",
-			description: "Choose where your articles come from.",
+			title: t("integrationsIndex.meta.title"),
+			description: t("integrationsIndex.meta.description"),
 			canonicalUrl: INTEGRATIONS_PATH,
 			robots: "noindex, nofollow",
 		},

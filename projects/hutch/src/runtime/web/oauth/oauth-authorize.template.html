@@ -7,8 +7,8 @@
           {{{noticeHtml}}}
         </div>
         <section class="oauth-authorize__account {{accountStateClass}}" aria-labelledby="oauth-authorize-account" data-test-consent-account>
-          <h2 class="oauth-authorize__heading" id="oauth-authorize-account">Account</h2>
-          <p class="oauth-authorize__signed-in">You're signed in as <strong class="oauth-authorize__email">{{userEmail}}</strong></p>
+          <h2 class="oauth-authorize__heading" id="oauth-authorize-account">{{t "oauthConsent.account"}}</h2>
+          <p class="oauth-authorize__signed-in">{{t "oauthConsent.signedInAs"}} <strong class="oauth-authorize__email">{{userEmail}}</strong></p>
         </section>
         <form method="POST" action="{{track '/oauth/authorize' source='oauth-authorize' content='approve'}}">
           <input type="hidden" name="disclosure_version" value="{{disclosureVersion}}">
@@ -20,10 +20,10 @@
           {{#if state}}<input type="hidden" name="state" value="{{state}}">{{/if}}
           {{#if screenHint}}<input type="hidden" name="screen_hint" value="{{screenHint}}">{{/if}}
           <div class="oauth-authorize__buttons">
-            <button type="submit" name="action" value="deny" formaction="{{track '/oauth/authorize' source='oauth-authorize' content='deny'}}" class="btn btn--neutral">Cancel</button>
-            <button type="submit" name="action" value="approve" formaction="{{track '/oauth/authorize' source='oauth-authorize' content='approve'}}" class="btn btn--primary">Allow access</button>
+            <button type="submit" name="action" value="deny" formaction="{{track '/oauth/authorize' source='oauth-authorize' content='deny'}}" class="btn btn--neutral">{{t "oauthConsent.cancel"}}</button>
+            <button type="submit" name="action" value="approve" formaction="{{track '/oauth/authorize' source='oauth-authorize' content='approve'}}" class="btn btn--primary">{{t "oauthConsent.allow"}}</button>
           </div>
-          <button type="submit" name="action" value="switch" formaction="{{track '/oauth/authorize' source='oauth-authorize' content='switch-account'}}" class="oauth-authorize__switch">Use a different account</button>
+          <button type="submit" name="action" value="switch" formaction="{{track '/oauth/authorize' source='oauth-authorize' content='switch-account'}}" class="oauth-authorize__switch">{{t "oauthConsent.switchAccount"}}</button>
         </form>
       </div>
     </main>

@@ -28,22 +28,22 @@ const AUDIENCE_BY_OAUTH_ID = {
 
 const COPY_BY_AUDIENCE = {
 	browserExtension: ({ clientName }) => ({
-		heading: `Connect the ${clientName}`,
-		body: `Allow the ${clientName} to access your readlists so you can save, manage, and remove articles directly from your browser.`,
+		heading: t("oauthConsent.connectThe", { clientName }),
+		body: t("oauthConsent.browserExtensionBody", { clientName }),
 		notice: undefined,
 	}),
 	nativeApp: ({ clientName }) => ({
-		heading: `Connect the ${clientName}`,
-		body: `Allow the ${clientName} to access your readlists so you can save, manage, and remove articles from your phone.`,
+		heading: t("oauthConsent.connectThe", { clientName }),
+		body: t("oauthConsent.nativeAppBody", { clientName }),
 		notice: undefined,
 	}),
 	notesApp: ({ clientName }) => ({
-		heading: `Connect ${clientName}`,
-		body: `Allow ${clientName} to read your readlists so it can copy the articles you save into your vault as notes. It receives the same access as every Readplace app.`,
+		heading: t("oauthConsent.connect", { clientName }),
+		body: t("oauthConsent.notesAppBody", { clientName }),
 		notice: undefined,
 	}),
 	selfRegistered: ({ clientName, redirectHost }) => ({
-		heading: `Connect ${clientName}`,
+		heading: t("oauthConsent.connect", { clientName }),
 		body: t("oauthConsent.selfRegisteredBody", { clientName }),
 		notice: { variant: "warning", message: { html: render(NOTICE_TEMPLATE, { clientName, redirectHost }) } },
 	}),

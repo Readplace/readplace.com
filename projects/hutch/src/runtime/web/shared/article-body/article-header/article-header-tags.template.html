@@ -3,7 +3,7 @@
   <li class="article-body__tag"><span class="chip chip--large chip--accent" data-test-readlist-tag="{{slug}}">{{label}}<form class="chip__remove-form" method="POST" action="{{../readlistTags.unassignUrl}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none">
     <input type="hidden" name="queue" value="{{slug}}">
     <input type="hidden" name="returnTo" value="{{../readlistTags.returnTo}}">
-    <button class="chip__remove" type="submit" data-test-unassign-readlist="{{slug}}">{{icon "x"}}<span class="sr-only">Remove from {{label}}</span></button>
+    <button class="chip__remove" type="submit" data-test-unassign-readlist="{{slug}}">{{icon "x"}}<span class="sr-only">{{t "articleBody.header.removeFromReadlist" readlist=label}}</span></button>
   </form></span></li>
   {{/each}}
 </ul>

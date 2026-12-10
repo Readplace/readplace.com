@@ -8,6 +8,8 @@ import {
 	withInternalTracking,
 } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 
 import { FIRST_DAYS_STATEMENT, FREE_PLAN_STATEMENT, UPGRADE_STATEMENT } from "../price-statement";
 import type { ComponentError } from "../shared/component-error.types";
@@ -27,7 +29,9 @@ const CHANGE_PASSWORD_FORM_TEMPLATE = readFileSync(join(__dirname, "change-passw
 
 const CHANGE_PASSWORD_LOADER_HTML = renderInFlightDots("auth-form__loader in-flight-dots");
 
-const CHANGE_PASSWORD_FAILURE_MESSAGE = "Couldn't change your password.";
+const { t } = translator(hutchAuth, DEFAULT_LOCALE);
+
+const CHANGE_PASSWORD_FAILURE_MESSAGE = t("changePassword.failure");
 
 export const CHANGE_PASSWORD_CLIENT_SCRIPT = '<script src="/client-dist/change-password.client.js" defer></script>';
 
@@ -101,8 +105,8 @@ export function LoginPage(data: AuthFormData, options?: { statusCode?: number })
 		}),
 		pendingSaveHost: data.pendingSaveHost,
 		subtitle: data.pendingSaveHost
-			? "Sign in and this article is saved to your readlist"
-			: "Sign in to your Readplace account",
+			? t("login.subtitlePendingSave")
+			: t("login.subtitle"),
 		emailField: toFieldViewModel(errors, "email"),
 		passwordField: toFieldViewModel(errors, "password"),
 		hints: authHints({ show: signInClientGroupFrom(data.returnUrl) === "selfRegistered" }),
@@ -110,8 +114,8 @@ export function LoginPage(data: AuthFormData, options?: { statusCode?: number })
 
 	return {
 		seo: {
-			title: "Sign in — Readplace",
-			description: "Sign in to your Readplace read-it-later account.",
+			title: t("login.seo.title"),
+			description: t("login.seo.description"),
 			canonicalUrl: "/login",
 		},
 		styles: AUTH_STYLES,
@@ -126,8 +130,8 @@ export function VerifyEmailPage(data: { success: boolean; error?: string }): Pag
 
 	return {
 		seo: {
-			title: "Verify email — Readplace",
-			description: "Email verification for your Readplace account.",
+			title: t("verifyEmail.seo.title"),
+			description: t("verifyEmail.seo.description"),
 			canonicalUrl: "/verify-email",
 			robots: "noindex, nofollow",
 		},
@@ -148,12 +152,12 @@ export function SignupPage(data: SignupFormData, options?: { statusCode?: number
 		signInHref: authPageHref({ path: "/login", content: "sign-in-link", returnUrl: data.returnUrl }),
 		pendingSaveHost: data.pendingSaveHost,
 		subtitle: data.pendingSaveHost
-			? "Sign up and this article is saved to your readlist"
-			: "Start saving articles to read later",
+			? t("signup.subtitlePendingSave")
+			: t("signup.subtitle"),
 		loadedAt: data.loadedAt,
 		emailField: toFieldViewModel(errors, "email"),
 		passwordField: toFieldViewModel(errors, "password"),
-		submitLabel: `Join Readplace`,
+		submitLabel: t("signup.submit"),
 		authProvidersHtml: renderAuthProviders({
 			intent: "sign-up",
 			returnUrl: data.returnUrl,
@@ -164,9 +168,8 @@ export function SignupPage(data: SignupFormData, options?: { statusCode?: number
 
 	return {
 		seo: {
-			title: "Sign up — Readplace",
-			description:
-				"Create a Readplace account and start saving articles to read later.",
+			title: t("signup.seo.title"),
+			description: t("signup.seo.description"),
 			canonicalUrl: "/signup",
 			robots: "noindex, nofollow",
 		},
@@ -193,8 +196,8 @@ export function ForgotPasswordPage(
 
 	return {
 		seo: {
-			title: "Forgot password — Readplace",
-			description: "Reset your Readplace account password.",
+			title: t("forgotPassword.seo.title"),
+			description: t("forgotPassword.seo.description"),
 			canonicalUrl: "/forgot-password",
 			robots: "noindex, nofollow",
 		},
@@ -229,8 +232,8 @@ export function ResetPasswordPage(
 
 	return {
 		seo: {
-			title: "Reset password — Readplace",
-			description: "Set a new password for your Readplace account.",
+			title: t("resetPassword.seo.title"),
+			description: t("resetPassword.seo.description"),
 			canonicalUrl: "/reset-password",
 			robots: "noindex, nofollow",
 		},
@@ -275,8 +278,8 @@ export function ChangePasswordPage(
 
 	return {
 		seo: {
-			title: "Change password — Readplace",
-			description: "Change the password you sign in with.",
+			title: t("changePassword.seo.title"),
+			description: t("changePassword.seo.description"),
 			canonicalUrl: "/account/password",
 			robots: "noindex, nofollow",
 		},

@@ -1,6 +1,9 @@
 import { type ReadlistSlug, DEFAULT_READLIST } from "@packages/domain/readlist";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
 
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 export function readlistDeleteConfirmPopoverId(readlist: ReadlistSlug): string {
 	return `readlist-remove-confirm-${readlist}`;
@@ -18,38 +21,38 @@ interface ReadlistDeleteQuestion {
 }
 
 const PLAIN_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions confirm-popover__buttons" method="POST" action="{{url}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none">
-	<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="readlist-delete-cancel">Cancel</button>
-	<button class="btn btn--primary" type="submit" data-test-action="readlist-delete-confirm" autofocus>Delete readlist</button>
+	<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="readlist-delete-cancel">{{t "popover.cancel"}}</button>
+	<button class="btn btn--primary" type="submit" data-test-action="readlist-delete-confirm" autofocus>{{t "readlistDeleteConfirm.submit"}}</button>
 </form>`;
 
 const MOVE_OR_DELETE_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions readlist-migrate" method="POST" action="{{url}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none">
 	<div class="form-field">
-		<label class="form-field__label" for="{{selectId}}">Move articles to</label>
+		<label class="form-field__label" for="{{selectId}}">{{t "readlistDeleteConfirm.moveTo"}}</label>
 		<div class="form-input form-input--within form-input--select">
 			<select class="form-input__control" id="{{selectId}}" name="migrate_to" data-test-migrate-select>
 				{{#each destinations}}
 				<option value="{{slug}}" data-test-migrate-target="{{slug}}">{{label}}</option>
 				{{/each}}
-				<option value="">Nowhere, delete them too</option>
+				<option value="">{{t "readlistDeleteConfirm.nowhere"}}</option>
 			</select>
 			<span class="form-input__chevron">{{icon "chevron-down"}}</span>
 		</div>
 	</div>
 	<div class="confirm-popover__buttons">
-		<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="readlist-delete-cancel">Cancel</button>
-		<button class="btn btn--primary" type="submit" data-test-action="readlist-delete-confirm" autofocus>Delete readlist</button>
+		<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="readlist-delete-cancel">{{t "popover.cancel"}}</button>
+		<button class="btn btn--primary" type="submit" data-test-action="readlist-delete-confirm" autofocus>{{t "readlistDeleteConfirm.submit"}}</button>
 	</div>
 </form>`;
 
 const PLAIN_QUESTION: ReadlistDeleteQuestion = {
-	title: "Delete this readlist?",
-	body: `This readlist will be permanently deleted. Articles saved in ${DEFAULT_READLIST.label} will remain in your library.`,
+	title: t("readlistDeleteConfirm.plain.title"),
+	body: t("readlistDeleteConfirm.plain.body", { all: DEFAULT_READLIST.label }),
 	actionsTemplate: PLAIN_ACTIONS_TEMPLATE,
 };
 
 const MOVE_OR_DELETE_QUESTION: ReadlistDeleteQuestion = {
-	title: "Move or delete articles",
-	body: "Before deleting this readlist, choose whether to move its articles to another readlist or delete them.",
+	title: t("readlistDeleteConfirm.moveOrDelete.title"),
+	body: t("readlistDeleteConfirm.moveOrDelete.body"),
 	actionsTemplate: MOVE_OR_DELETE_ACTIONS_TEMPLATE,
 };
 
@@ -70,7 +73,7 @@ export function renderReadlistDeleteConfirm(input: {
 		subject: input.slug,
 		title: question.title,
 		body: question.body,
-		lead: `Readlist: ${input.label}`,
+		lead: t("readlistDeleteConfirm.lead", { label: input.label }),
 		illustrationHtml: input.illustrationHtml,
 		actionsHtml: render(question.actionsTemplate, {
 			url: withInternalTracking(input.url, {

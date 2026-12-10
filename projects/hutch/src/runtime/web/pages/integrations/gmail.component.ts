@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, renderAlert, renderInFlightDots } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { requireEnv } from "@packages/require-env";
 import { GMAIL_PAGE_STYLES } from "./gmail.styles";
 import { GMAIL_PATH } from "./gmail.url";
@@ -13,6 +15,8 @@ import {
 	renderGmailSenderResultsHtml,
 	renderGmailSenderSelectionHtml,
 } from "./gmail-sender-widget.component";
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 function template(name: string): string {
 	return readFileSync(join(__dirname, name), "utf-8");
@@ -40,14 +44,14 @@ const STATIC_BASE_URL = requireEnv("STATIC_BASE_URL");
 
 const SETTINGS_SHOT = {
 	src: `${STATIC_BASE_URL}/screenshots/gmail-see-all-settings.webp`,
-	alt: "Gmail's toolbar with the gear icon circled, and the Quick settings panel below it with See all settings circled",
+	alt: t("gmailPage.shots.seeAllSettings"),
 	width: 1440,
 	height: 308,
 } as const;
 
 const FORWARDING_SHOT = {
 	src: `${STATIC_BASE_URL}/screenshots/gmail-add-forwarding-address.webp`,
-	alt: "Gmail's settings tabs with Forwarding and POP/IMAP circled, and the Add a forwarding address button circled",
+	alt: t("gmailPage.shots.addForwardingAddress"),
 	width: 1440,
 	height: 282,
 } as const;
@@ -159,8 +163,8 @@ export function GmailPage(vm: GmailPageViewModel): PageBody {
 	const accountState = vm.accountEmail === undefined ? "hidden" : "shown";
 	return {
 		seo: {
-			title: "From Gmail — Readplace",
-			description: "Send newsletters from Gmail to your Readplace readlists.",
+			title: t("gmailPage.meta.title"),
+			description: t("gmailPage.meta.description"),
 			canonicalUrl: GMAIL_PATH,
 			robots: "noindex, nofollow",
 		},

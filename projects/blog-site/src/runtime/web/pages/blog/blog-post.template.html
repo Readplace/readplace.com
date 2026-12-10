@@ -5,7 +5,7 @@
         <h1 class="blog-post__title">{{title}}</h1>
         <div class="blog-post__meta">
           <time class="blog-post__date" datetime="{{date}}">{{formattedDate}}</time>
-          <span class="blog-post__author">by {{author}}</span>
+          <span class="blog-post__author">{{t "blogPost.byline" author=author}}</span>
         </div>
       </header>
       {{{tldrHtml}}}

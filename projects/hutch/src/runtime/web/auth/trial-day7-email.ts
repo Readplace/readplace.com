@@ -16,13 +16,13 @@ import {
 import Handlebars from "handlebars";
 import { renderEmailCard } from "../email-card";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t, tPlural } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const TEMPLATE = readFileSync(join(__dirname, "trial-day7-email.template.html"), "utf-8");
 
-const SUBJECT = "Your readlist, a week in";
-const WAITING_LINE = "Still waiting for you:";
-const CONTINUE_LABEL = "Continue reading";
+const SUBJECT = t("trialDay7Email.subject");
+const WAITING_LINE = t("trialDay7Email.waitingLine");
+const CONTINUE_LABEL = t("trialDay7Email.continueReading");
 
 export function TrialDay7Email(params: {
 	items: TrialNudgeEmailItem[];
@@ -34,13 +34,15 @@ export function TrialDay7Email(params: {
 	unsubscribeToken: string;
 }): TrialNudgeEmail {
 	const { savedCount, readCount } = params;
-	const savedPhrase = savedCount === 1 ? "1 article" : `${savedCount} articles`;
-	const readPhrase = readCount > 0 ? ` and read ${readCount}` : "";
-	const intro = `In your first week you saved ${savedPhrase}${readPhrase}.`;
+	const savedPhrase = tPlural("trialDay7Email.savedArticles", { count: savedCount });
+	const intro =
+		readCount > 0
+			? t("trialDay7Email.introSavedAndRead", { saved: savedPhrase, read: readCount })
+			: t("trialDay7Email.introSaved", { saved: savedPhrase });
 	const signupDate = toAbsoluteDate({ iso: params.registeredAt }).label;
 	const trialEnd = toAbsoluteDate({ iso: params.trialEndsAt }).label;
 	const pricing = `${t("trialNudgeEmail.choice", { trialEnd, prices: RENEWAL_PRICES })} ${t("trialNudgeEmail.withoutCard")}`;
-	const footerReason = `You're getting this because you started a Readplace trial on ${signupDate}.`;
+	const footerReason = t("trialNudgeEmail.footerReason", { date: signupDate });
 	const links = trialNudgeLinks({
 		source: "day7-email",
 		unsubscribeKind: "trial-day7",

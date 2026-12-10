@@ -234,7 +234,7 @@ function routedNote(input: { routing: GmailSenderRouting | undefined; readlists:
 }
 
 function checklistIntro(label: string): string {
-	return `Tick the newsletters to save to ${label}. A newsletter in other readlists stays there too. Looking for a sender that isn't listed? Search all your senders below.`;
+	return t("readlistGmail.intro", { readlist: label });
 }
 
 function toReadlistGmailChecklist(input: {
@@ -266,9 +266,9 @@ function toReadlistGmailChecklist(input: {
 		};
 	};
 	const groups = [
-		{ key: "here", title: `In ${input.readlist.label}`, rows: here.map(row((candidate) => ({ fields: [{ name: "routed", value: candidate.email }], notes: [] }))), actions: [] },
-		{ key: "elsewhere", title: "In other readlists", rows: elsewhere.map(row((candidate) => ({ fields: [], notes: [routedNote({ routing: routingFor(candidate), readlists: input.readlists })] }))), actions: [] },
-		{ key: "known", title: "Known newsletters", rows: known.map(row(() => ({ fields: [], notes: [] }))), actions: [] },
+		{ key: "here", title: t("readlistGmail.groups.here", { readlist: input.readlist.label }), rows: here.map(row((candidate) => ({ fields: [{ name: "routed", value: candidate.email }], notes: [] }))), actions: [] },
+		{ key: "elsewhere", title: t("readlistGmail.groups.elsewhere"), rows: elsewhere.map(row((candidate) => ({ fields: [], notes: [routedNote({ routing: routingFor(candidate), readlists: input.readlists })] }))), actions: [] },
+		{ key: "known", title: t("readlistGmail.groups.known"), rows: known.map(row(() => ({ fields: [], notes: [] }))), actions: [] },
 	];
 	return assembleGmailChecklist({
 		candidates,
@@ -350,7 +350,7 @@ function toPicker(input: ReadlistGmailSendersInput): ReadlistGmailPickerViewMode
 
 const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
-const GMAIL_DISCONNECTING_MESSAGE = "Gmail is disconnecting. Connect it again once it finishes.";
+const GMAIL_DISCONNECTING_MESSAGE = t("readlistGmail.disconnecting");
 
 function gmailLink(input: { key: string; label: string }): ReadlistGmailLink {
 	return { ...input, href: track({ href: GMAIL_PATH, content: input.key }) };
@@ -378,12 +378,12 @@ const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSende
 	upgrade: (input) => ({
 		...NO_VIEW,
 		prompt: buildLockableGmailConnectionPrompt({ canConnectGmail: false, message: "", content: "connect-gmail", label: GMAIL_LOCK_LABELS[gmailConnectionState(input.connection)], variant: "primary", fields: [], track, lock: promptLock(input) }),
-		links: input.connection === undefined ? [] : [gmailLink({ key: "manage-gmail-newsletters", label: "Manage Gmail newsletters" })],
+		links: input.connection === undefined ? [] : [gmailLink({ key: "manage-gmail-newsletters", label: t("readlistGmail.manage") })],
 	}),
 	connect: () => ({
 		...NO_VIEW,
 		connect: {
-			label: "Connect Gmail",
+			label: t("readlistGmail.connect"),
 			disclaimer: { confirmPopoverId: GMAIL_CONNECT_DISCLAIMER_ID, href: track({ href: GMAIL_CONNECT_PATH, content: "connect-gmail" }) },
 		},
 	}),
@@ -393,13 +393,13 @@ const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSende
 		prompt: connectedOf(input).revokedAt === undefined
 			? buildLockableGmailConnectionPrompt({
 				canConnectGmail: input.canConnectGmail,
-				message: "Reconnect Gmail to choose senders from your mailbox. The newsletters you set up stay in place.",
-				content: "grant-sender-access", label: "Reconnect Gmail", variant: "primary", fields: [], track, lock: promptLock(input),
+				message: t("readlistGmail.reconnectForSenders"),
+				content: "grant-sender-access", label: t("readlistGmail.reconnect"), variant: "primary", fields: [], track, lock: promptLock(input),
 			})
 			: buildLockableGmailConnectionPrompt({
 				canConnectGmail: input.canConnectGmail,
-				message: "Google ended the connection. Reconnect to keep forwarding newsletters.",
-				content: "reconnect", label: "Reconnect Gmail", variant: "primary", fields: [], track, lock: promptLock(input),
+				message: t("readlistGmail.revoked"),
+				content: "reconnect", label: t("readlistGmail.reconnect"), variant: "primary", fields: [], track, lock: promptLock(input),
 			}),
 	}),
 	awaiting: (input) => {
@@ -407,7 +407,7 @@ const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSende
 		return {
 			...NO_VIEW,
 			notes: [confirmError === undefined ? GMAIL_WAITING_CONFIRMATION_MESSAGE : GMAIL_CONFIRM_FAILED_MESSAGES[confirmError.reason]],
-			links: [gmailLink({ key: "finish-gmail-setup", label: "Finish setup" })],
+			links: [gmailLink({ key: "finish-gmail-setup", label: t("readlistGmail.finishSetup") })],
 		};
 	},
 	"filter-failed": (input) => {
@@ -417,10 +417,10 @@ const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSende
 		return {
 			...NO_VIEW,
 			notes: [gmailFilterErrorMessage({ error, connection, destinations: input.destinations, readlists: input.readlists })],
-			links: [gmailLink({ key: "open-gmail-newsletters", label: "Open Gmail newsletters" })],
+			links: [gmailLink({ key: "open-gmail-newsletters", label: t("readlistGmail.open") })],
 		};
 	},
-	picker: () => ({ ...NO_VIEW, links: [gmailLink({ key: "manage-gmail-newsletters", label: "Manage Gmail newsletters" })] }),
+	picker: () => ({ ...NO_VIEW, links: [gmailLink({ key: "manage-gmail-newsletters", label: t("readlistGmail.manage") })] }),
 };
 
 export function toReadlistGmailSenders(input: ReadlistGmailSendersInput): ReadlistGmailSendersViewModel {

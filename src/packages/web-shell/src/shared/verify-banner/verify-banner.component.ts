@@ -1,6 +1,10 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { shell } from "@packages/translations/shell";
 import { render } from "../../render";
 import type { BannerState } from "../../banner-state";
 import { VERIFY_BANNER_TEMPLATE } from "./verify-banner.template";
+
+const { tPlural } = translator(shell, DEFAULT_LOCALE);
 
 /** Concierge inbox that restores access once an account has locked. */
 export const VERIFICATION_CONTACT_EMAIL = "readplace+verification@readplace.com";
@@ -19,15 +23,15 @@ export function renderVerifyBanner(
 	const visible = state.isAuthenticated && state.emailVerified === false;
 	const status = visible ? state.verification : undefined;
 	const stateName = !visible ? "verified" : (status?.state ?? "pending");
-	const daysLeft = status?.state === "counting-down" ? status.daysLeft : undefined;
+	const countdownMessage =
+		status?.state === "counting-down" ? tPlural("verifyBanner.countingDown", { count: status.daysLeft }) : undefined;
 
 	return render(VERIFY_BANNER_TEMPLATE, {
 		visible,
 		isLocked: stateName === "locked",
 		isCountingDown: stateName === "counting-down",
 		stateName,
-		daysLeft,
-		dayWord: daysLeft === 1 ? "day" : "days",
+		countdownMessage,
 		contactEmail: VERIFICATION_CONTACT_EMAIL,
 	});
 }

@@ -5,9 +5,9 @@ export const NAV_TEMPLATE = `  <header class="header{{#if transparent}} header--
 			<div class="header__start">
 				<a href="{{track '/' source='header' content='brand' term=clickSurface}}" class="header__brand">${brandMarkSvg({ className: "header__brand-icon" })}<span class="header__brand-text">Read<span class="header__brand-mark">place</span></span></a>
 			</div>
-			<nav class="nav" aria-label="Main">
+			<nav class="nav" aria-label="{{t "nav.main"}}">
 				<details class="nav__disclosure">
-				<summary class="nav__toggle" aria-label="Toggle navigation">
+				<summary class="nav__toggle" aria-label="{{t "nav.toggle"}}">
 					<span class="nav__toggle-icon nav__toggle-icon--open">{{icon "menu"}}</span>
 					<span class="nav__toggle-icon nav__toggle-icon--close">{{icon "x"}}</span>
 				</summary>

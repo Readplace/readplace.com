@@ -1,4 +1,8 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 import type { OsFamily } from "@packages/web-analytics";
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
 export const EPUB_GUIDE_CONTENT = "epub-guide-kindle-kobo";
 
@@ -25,29 +29,29 @@ const GUIDED_OS: Partial<Record<OsFamily, EpubGuidePlatform>> = {
 
 const GUIDE_COPY: Record<EpubGuidePlatform, EpubGuideCopy> = {
 	windows: {
-		title: "Reading an EPUB on Windows",
-		body: "Windows doesn't include an app that opens EPUB files, so the download needs a reader app to open.",
+		title: t("articleBody.epubGuide.windows.title"),
+		body: t("articleBody.epubGuide.windows.body"),
 		readerApp: {
-			sentence: "Thorium Reader is free on the Microsoft Store and opens EPUB files on Windows.",
-			label: "Get Thorium Reader",
+			sentence: t("articleBody.epubGuide.windows.readerApp.sentence"),
+			label: t("articleBody.epubGuide.windows.readerApp.label"),
 			href: "https://apps.microsoft.com/detail/9NFZP1G7M2SC",
 		},
 	},
 	linux: {
-		title: "Reading an EPUB on Linux",
-		body: "Most Linux desktops don't include an app that opens EPUB files, so the download needs a reader app to open.",
+		title: t("articleBody.epubGuide.linux.title"),
+		body: t("articleBody.epubGuide.linux.body"),
 		readerApp: {
-			sentence: "Foliate is free on Flathub and opens EPUB files on Linux.",
-			label: "Get Foliate",
+			sentence: t("articleBody.epubGuide.linux.readerApp.sentence"),
+			label: t("articleBody.epubGuide.linux.readerApp.label"),
 			href: "https://flathub.org/apps/com.github.johnfactotum.Foliate",
 		},
 	},
 	chromeos: {
-		title: "Reading an EPUB on a Chromebook",
-		body: "ChromeOS doesn't include an app that opens EPUB files, so the download needs a reader app to open.",
+		title: t("articleBody.epubGuide.chromeos.title"),
+		body: t("articleBody.epubGuide.chromeos.body"),
 		readerApp: {
-			sentence: "Google Play Books is free and reads an EPUB uploaded under Your books.",
-			label: "Open Google Play Books",
+			sentence: t("articleBody.epubGuide.chromeos.readerApp.sentence"),
+			label: t("articleBody.epubGuide.chromeos.readerApp.label"),
 			href: "https://play.google.com/books",
 		},
 	},

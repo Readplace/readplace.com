@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "@packages/web-shell";
 import type { InboxEmailLinkEntry, InboxLinkSaveState } from "@packages/domain/inbox";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { inbox } from "@packages/translations/inbox";
+
+const { t } = translator(inbox, DEFAULT_LOCALE);
 
 const INBOX_LIVE_STATUS_TEMPLATE = readFileSync(
 	join(__dirname, "inbox-live-status.template.html"),
@@ -33,15 +37,15 @@ export function buildCardResolvedAnnouncement(input: {
 	title: string;
 	url: string;
 }): string {
-	if (input.status === "failed") return `No preview available for ${input.url}`;
+	if (input.status === "failed") return t("liveStatus.preview.failed", { url: input.url });
 	if (input.status !== "crawled") return "";
-	return input.title === "" ? `Preview ready for ${input.url}` : `Preview ready: ${input.title}`;
+	return input.title === "" ? t("liveStatus.preview.readyUrl", { url: input.url }) : t("liveStatus.preview.readyTitle", { title: input.title });
 }
 
-const SAVE_SETTLED_PREFIXES: Record<InboxLinkSaveState, string> = {
-	saved: "Saved to All: ",
-	failed: "Couldn't save ",
-};
+const SAVE_SETTLED_KEYS = {
+	saved: "liveStatus.saveSettled.saved",
+	failed: "liveStatus.saveSettled.failed",
+} as const satisfies Record<InboxLinkSaveState, string>;
 
 export function buildSaveSettledAnnouncement(input: {
 	saveState: InboxLinkSaveState | undefined;
@@ -49,5 +53,5 @@ export function buildSaveSettledAnnouncement(input: {
 }): string {
 	return input.saveState === undefined
 		? ""
-		: `${SAVE_SETTLED_PREFIXES[input.saveState]}${input.url}`;
+		: t(SAVE_SETTLED_KEYS[input.saveState], { url: input.url });
 }

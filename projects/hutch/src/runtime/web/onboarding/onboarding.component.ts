@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +20,7 @@ import type {
 export { ONBOARDING_STYLES } from "./onboarding.styles";
 
 const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t: tAuth } = translator(hutchAuth, DEFAULT_LOCALE);
 
 const ONBOARDING_TEMPLATE = readFileSync(
 	join(__dirname, "onboarding.template.html"),
@@ -146,7 +148,7 @@ function dismissDisplayModel(
 			key,
 			method: "POST",
 			href: READLIST_DISMISS_ONBOARDING_PATH,
-			label: "Dismiss",
+			label: tAuth("onboarding.dismiss"),
 			variant: "text",
 		},
 		options.returnQuery,
@@ -157,7 +159,7 @@ const SEE_INSTALL_OPTIONS_ACTION: OnboardingAction = {
 	key: "see-install-options",
 	method: "GET",
 	href: "/install",
-	label: "See install options",
+	label: tAuth("onboarding.seeInstallOptions"),
 	variant: "primary-full-width",
 };
 

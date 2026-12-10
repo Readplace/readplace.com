@@ -22,9 +22,9 @@ const SUBMIT_ATTRIBUTES: Record<WizardSurface, string> = {
 
 const CANCEL_TEMPLATE: Record<WizardSurface, string> = {
 	popover:
-		'<button class="btn btn--neutral" type="button" popovertarget="{{id}}" popovertargetaction="hide" data-test-action="{{cancelTestAction}}">Cancel</button>',
+		'<button class="btn btn--neutral" type="button" popovertarget="{{id}}" popovertargetaction="hide" data-test-action="{{cancelTestAction}}">{{t "popover.cancel"}}</button>',
 	inline:
-		'<a class="btn btn--neutral" href="{{cancelHref}}" data-test-action="{{cancelTestAction}}">Cancel</a>',
+		'<a class="btn btn--neutral" href="{{cancelHref}}" data-test-action="{{cancelTestAction}}">{{t "popover.cancel"}}</a>',
 };
 
 const BUTTONS_CLASS: Record<WizardSurface, string> = {

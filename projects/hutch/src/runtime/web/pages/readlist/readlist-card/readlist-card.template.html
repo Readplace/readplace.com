@@ -2,7 +2,7 @@
   <div class="readlist-article__head">
     <a class="readlist-article__title" id="{{titleId}}" href="{{titleLinkUrl}}" data-test-article-title hx-boost="true" hx-push-url="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-opens-reader data-reader-field="title">{{title}}</a>
     <details class="menu readlist-article__menu" data-test-article-menu>
-      <summary class="menu__toggle" id="{{menuToggleId}}" data-test-action="article-menu">{{icon "ellipsis"}}<span class="sr-only">More options for {{title}}</span></summary>
+      <summary class="menu__toggle" id="{{menuToggleId}}" data-test-action="article-menu">{{icon "ellipsis"}}<span class="sr-only">{{t "readlistCard.moreOptions" title=title}}</span></summary>
       <div class="menu__panel">
         {{{moveMenuHtml}}}
         {{{deleteMenuHtml}}}
@@ -11,7 +11,7 @@
   </div>
   {{#if excerpt}}<a class="readlist-article__excerpt{{excerptClampClass}}" href="{{excerptLinkUrl}}" tabindex="-1" data-test-article-excerpt hx-boost="true" hx-push-url="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-opens-reader>{{excerpt}}</a>{{/if}}
   {{#if isStalePending}}<p class="readlist-article__stale" data-test-stale-pending>{{{staleNoticeHtml}}}</p>{{/if}}
-  {{#if processingNotice}}<p class="readlist-article__stale" data-test-card-processing-notice>{{processingNotice}} <a href="{{uploadAgainUrl}}" data-test-card-upload-again>Upload again</a></p>{{/if}}
+  {{#if processingNotice}}<p class="readlist-article__stale" data-test-card-processing-notice>{{processingNotice}} <a href="{{uploadAgainUrl}}" data-test-card-upload-again>{{t "readlistCard.uploadAgain"}}</a></p>{{/if}}
   <p class="readlist-article__suggestion{{suggestionHiddenClass}}" data-test-suggestion-label>{{suggestionLabel}}</p>
   <div class="readlist-article__foot">
     {{#if kind}}<span class="readlist-article__kind" data-test-article-kind="{{kind.name}}">{{icon kind.icon}}<span>{{kind.label}}</span></span>{{/if}}

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SubscribePlansSource } from "@packages/provider-contracts/hosted-checkout";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAccount } from "@packages/translations/hutch-account";
 import { render } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 
@@ -15,15 +17,17 @@ import type { PlansPageViewModel } from "./plans-page.view-model";
 
 const PLANS_PAGE_TEMPLATE = readFileSync(join(__dirname, "plans-page.template.html"), "utf-8");
 
-const PLANS_PAGE_HEADING = "Choose a plan";
+const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+
+const PLANS_PAGE_HEADING = t("plans.heading");
 
 const PLANS_PAGE_TITLE_ID = "plans-page-title";
 
 export function PlansPage(vm: PlansPageViewModel, input: { entrySource: SubscribePlansSource }): PageBody {
 	return {
 		seo: {
-			title: `${PLANS_PAGE_HEADING} — Readplace`,
-			description: "Choose a Readplace plan.",
+			title: t("plans.seoTitle"),
+			description: t("plans.seoDescription"),
 			canonicalUrl: ACCOUNT_PLANS_URL,
 			robots: "noindex, nofollow",
 		},

@@ -9,7 +9,7 @@
                 <input type="hidden" name="readlist" value="default">
                 {{{readlistPickerHtml}}}
                 <fieldset class="gmail__delivery" data-test-gmail-delivery>
-                  <legend class="form-field__label gmail__delivery-legend">What to save</legend>
+                  <legend class="form-field__label gmail__delivery-legend">{{t "gmailMappingChoice.whatToSave"}}</legend>
                   {{#each delivery.options}}
                   <label class="gmail__delivery-option">
                     <input id="gmail-delivery-{{value}}" class="gmail__delivery-radio" type="radio" name="delivery" value="{{value}}"{{#if checked}} checked{{/if}} data-gmail-delivery-option data-test-gmail-delivery-option="{{value}}">
@@ -20,12 +20,12 @@
                 {{#if save.offerImport}}
                 <label class="gmail__import-option">
                   <input class="gmail__import-checkbox" type="checkbox" name="import" value="1"{{#if save.importChecked}} checked{{/if}}>
-                  <span>Import unread messages from the last 30 days</span>
+                  <span>{{t "gmailMappingChoice.importUnread"}}</span>
                 </label>
                 {{/if}}
                 <div class="confirm-popover__buttons gmail__save" data-test-gmail-dialog-footer>
-                  <a class="btn btn--neutral" href="{{dialog.cancelHref}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-gmail-dialog-cancel data-test-action="{{dialog.key}}-cancel">Cancel</a>
-                  <button id="gmail-save" class="btn btn--primary gmail__submit" type="submit" formmethod="post" formaction="{{save.action}}" formnovalidate{{#if save.disabled}} disabled{{/if}}{{#if save.autofocus}} autofocus{{/if}} data-gmail-dialog-save data-test-gmail-save><span class="gmail__submit-label">Save</span>{{{submitLoader}}}</button>
+                  <a class="btn btn--neutral" href="{{dialog.cancelHref}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-gmail-dialog-cancel data-test-action="{{dialog.key}}-cancel">{{t "gmailMappingChoice.cancel"}}</a>
+                  <button id="gmail-save" class="btn btn--primary gmail__submit" type="submit" formmethod="post" formaction="{{save.action}}" formnovalidate{{#if save.disabled}} disabled{{/if}}{{#if save.autofocus}} autofocus{{/if}} data-gmail-dialog-save data-test-gmail-save><span class="gmail__submit-label">{{t "gmailMappingChoice.save"}}</span>{{{submitLoader}}}</button>
                 </div>
               </form>
             </div>

@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { browserExtension } from "@packages/translations/browser-extension";
 import { type WindowId, WindowIdSchema } from "../domain/window-id";
 import { isAppUrl } from "./is-app-url";
 import type { BulkSaveResult } from "../reading-list/reading-list.types";
@@ -6,6 +8,8 @@ import type { BulkSaveResult } from "../reading-list/reading-list.types";
  * http(s) page that isn't Readplace's own. `tabId` lets the background message
  * the tab's content script to capture its DOM; `title` seeds the page entry. */
 export type SaveableTab = { url: string; title: string; tabId?: number };
+
+const { t, tPlural } = translator(browserExtension, DEFAULT_LOCALE);
 
 const SKIP_REASON_APP_PAGE = "Readplace's own pages aren't saved";
 const SKIP_REASON_DUPLICATE = "Already open in another tab";
@@ -45,12 +49,12 @@ export function windowIdOf(tabs: readonly { windowId: number }[]): WindowId {
 }
 
 export function savingTabsTitle(count: number): string {
-	if (count === 0) return "Saving tabs…";
-	return `Saving ${count} ${count === 1 ? "tab" : "tabs"}…`;
+	if (count === 0) return t("popup.saveAll.title.saving");
+	return tPlural("popup.saveAll.title.savingCount", { count });
 }
 
 export function saveAllTabsLabel(tabCount: number): string {
-	return `Save ${tabCount} ${tabCount === 1 ? "tab" : "tabs"}`;
+	return tPlural("popup.saveAll.button", { count: tabCount });
 }
 
 /** Folds the server's bulk-save summary into the popup's title, summary line and
@@ -79,7 +83,7 @@ export function summarizeBulkSave(params: {
 					.join(", ")}`
 			: null;
 	return {
-		title: params.result.unauthorized ? "Not signed in" : "Tabs saved",
+		title: params.result.unauthorized ? t("popup.saveAll.title.signedOut") : t("popup.saveAll.title.saved"),
 		summary,
 		tooBig,
 	};
@@ -98,17 +102,17 @@ export function buildSaveAllDetailLines(result: {
 	skippedUrls: readonly { url: string; code: string; message?: string }[];
 	clientSkipReasons: readonly string[];
 }): SaveAllDetailLine[] {
-	const failedLines = result.failedUrls.map((entry): SaveAllDetailLine => ({ kind: "failed", text: `Couldn't save ${entry.url}` }));
+	const failedLines = result.failedUrls.map((entry): SaveAllDetailLine => ({ kind: "failed", text: t("popup.saveAll.detail.failedUrl", { url: entry.url }) }));
 	const lines = failedLines.slice(0, MAX_LISTED_FAILED_URLS);
 	const moreFailed = failedLines.length - lines.length;
-	if (moreFailed > 0) lines.push({ kind: "more", text: `And ${moreFailed} more failed.` });
+	if (moreFailed > 0) lines.push({ kind: "more", text: t("popup.saveAll.detail.moreFailed", { count: moreFailed }) });
 
 	const reasons = new Set<string>(result.clientSkipReasons);
 	for (const entry of result.skippedUrls) {
 		if (entry.message !== undefined) reasons.add(entry.message);
 	}
 	lines.push(...[...reasons].slice(0, MAX_LISTED_SKIP_REASONS).map((reason): SaveAllDetailLine => ({ kind: "skipped", text: reason })));
-	if (reasons.size > MAX_LISTED_SKIP_REASONS) lines.push({ kind: "more", text: "… and others" });
+	if (reasons.size > MAX_LISTED_SKIP_REASONS) lines.push({ kind: "more", text: t("popup.saveAll.detail.moreReasons") });
 	return lines;
 }
 

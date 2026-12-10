@@ -1,12 +1,12 @@
 <main class="inbox-emails" data-test-inbox-emails>
   <div class="inbox-emails__layout">
     <header class="inbox-emails__header">
-      <h1 class="inbox-emails__title">Inbox</h1>
+      <h1 class="inbox-emails__title">{{t "inboxEmails.title"}}</h1>
       <a
         class="btn btn--neutral"
         href="{{track '/newsletters/custom-emails' source='inbox-emails' content='manage-addresses'}}"
         data-test-inbox-manage-addresses
-        >My Custom Emails</a
+        >{{t "inboxEmails.manageAddresses"}}</a
       >
       <p class="inbox-emails__lede" data-test-inbox-emails-lede>{{t "inboxDelivery.emails"}}</p>
     </header>
@@ -71,7 +71,7 @@
               >{{statusLabel}}</span
             >
             <span class="inbox-emails__sender" title="{{sender}}" data-test-inbox-email-sender>{{icon "mail"}}<span class="inbox-emails__sender-name">{{sender}}</span></span>
-            <span class="inbox-emails__recipient" title="Sent to {{recipient}}" data-test-inbox-email-recipient>{{icon "inbox"}}<span class="inbox-emails__recipient-name">{{recipient}}</span></span>
+            <span class="inbox-emails__recipient" title="{{t "emailDetail.recipient.title" recipient=recipient}}" data-test-inbox-email-recipient>{{icon "inbox"}}<span class="inbox-emails__recipient-name">{{recipient}}</span></span>
             <span class="inbox-emails__received">{{icon "clock"}}<time class="inbox-emails__time" data-test-inbox-email-time datetime="{{received.iso}}" data-local-time="{{received.mode}}">{{received.label}}</time></span>
             <span
               class="inbox-emails__link-count{{#unless linkCountLabel}} inbox-emails__link-count--empty{{/unless}}"
@@ -86,7 +86,7 @@
     </section>
 
     {{#if showPagination}}
-    <nav class="pagination pagination--visible" aria-label="Pagination" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-test-pagination>
+    <nav class="pagination pagination--visible" aria-label="{{t "inboxEmails.pagination"}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-test-pagination>
       <div class="pagination__controls">
         {{#each paginationLinks}}
         {{#if href}}

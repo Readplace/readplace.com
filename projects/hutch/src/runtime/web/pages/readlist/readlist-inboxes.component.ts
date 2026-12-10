@@ -122,8 +122,8 @@ export function buildReadlistInboxes(input: {
 				address: inbox.address,
 				destinationText:
 					routedTo === undefined
-						? `Saves to ${DEFAULT_READLIST_LABEL}`
-						: `Saves to ${DEFAULT_READLIST_LABEL} and ${routedTo.label}`,
+						? t("readlistInboxes.savesTo", { all: DEFAULT_READLIST_LABEL })
+						: t("readlistInboxes.savesToBoth", { all: DEFAULT_READLIST_LABEL, readlist: routedTo.label }),
 				routing,
 				routedHere: routing === "here",
 				action: withInternalTracking(action, {
@@ -139,9 +139,9 @@ export function buildReadlistInboxes(input: {
 		sectionClass: SECTION_CLASS[state],
 		state,
 		descriptionLines: [
-			`Send a custom email here and every article each email links to is saved to '${DEFAULT_READLIST_LABEL}' and '${input.readlist.label}'.`,
+			t("readlistInboxes.description", { all: DEFAULT_READLIST_LABEL, readlist: input.readlist.label }),
 		],
-		deliveryLabel: "The articles it links to",
+		deliveryLabel: t("readlistInboxes.deliveryLabel"),
 		rows,
 		createAction: withInternalTracking(readlistPreferencesInboxesCreatePath(input.readlist.slug), {
 			source: INBOXES_SOURCE,

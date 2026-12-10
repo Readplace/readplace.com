@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import type { Request, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 import { type UserId, UserIdSchema } from "@packages/domain/user";
 import type {
 	CreateGoogleUser,
@@ -36,6 +38,8 @@ import type { Logger, LogError } from "@packages/logger";
 import type { RateLimitRule } from "@packages/domain/rate-limit";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
 import { initClaimSignupAllowance } from "./signup-allowance";
+
+const { t } = translator(hutchAuth, DEFAULT_LOCALE);
 
 const CallbackQuerySchema = z.object({
 	code: z.string().min(1),
@@ -127,20 +131,20 @@ export const initGoogleAuthRoutes = (deps: GoogleAuthDependencies): Router => {
 		const { renderError, renderAllowanceSpent, signIn } = oauthCallbackResponses({ req, res, provider: "google", deps });
 
 		if (!parsedQuery.success || !stateCookie || parsedQuery.data.state !== stateCookie) {
-			renderError({ message: "Google sign-in failed. Please try again.", reason: "callback_invalid" });
+			renderError({ message: t("oauthCallback.signInFailed", { provider: "Google" }), reason: "callback_invalid" });
 			return;
 		}
 		const { code, state: stateParam } = parsedQuery.data;
 
 		const payload = verifyState({ signed: stateParam, secret: deps.googleClientSecret });
 		if (!payload) {
-			renderError({ message: "Google sign-in failed. Please try again.", reason: "callback_invalid" });
+			renderError({ message: t("oauthCallback.signInFailed", { provider: "Google" }), reason: "callback_invalid" });
 			return;
 		}
 
 		const stateData = StatePayloadSchema.parse(JSON.parse(payload));
 		if (Date.now() - stateData.createdAt > STATE_TTL_MS) {
-			renderError({ message: "Google sign-in expired. Please try again.", reason: "expired" });
+			renderError({ message: t("oauthCallback.signInExpired", { provider: "Google" }), reason: "expired" });
 			return;
 		}
 
@@ -149,12 +153,12 @@ export const initGoogleAuthRoutes = (deps: GoogleAuthDependencies): Router => {
 			tokenResult = await deps.exchangeGoogleCode(code);
 		} catch (error) {
 			deps.logError("[Google Auth] Token exchange failed", error instanceof Error ? error : new Error(String(error)));
-			renderError({ message: "Google sign-in failed. Please try again." });
+			renderError({ message: t("oauthCallback.signInFailed", { provider: "Google" }) });
 			return;
 		}
 
 		if (!tokenResult.emailVerified) {
-			renderError({ message: "Your Google account email is not verified." });
+			renderError({ message: t("oauthCallback.emailNotVerified", { provider: "Google" }) });
 			return;
 		}
 
@@ -204,7 +208,7 @@ export const initGoogleAuthRoutes = (deps: GoogleAuthDependencies): Router => {
 				res.redirect(303, parseReturnUrl({ return: safeReturnUrl }));
 				return;
 			}
-			renderError({ message: "Account creation failed. Please try again." });
+			renderError({ message: t("oauthCallback.accountCreationFailed") });
 			return;
 		}
 

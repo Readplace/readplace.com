@@ -8,7 +8,7 @@
           <p class="account__lede">{{lede}}</p>
         </div>
         <section class="account-section" aria-labelledby="account-section-profile" data-test-account-section="profile">
-          <h2 class="account-section__heading" id="account-section-profile">Profile</h2>
+          <h2 class="account-section__heading" id="account-section-profile">{{t "account.profile.heading"}}</h2>
           <div class="account-section__card account-profile" data-test-account-profile>
             <div class="account-row">
               <span class="account-row__icon account-profile__avatar" aria-hidden="true" data-test-account-profile-initials>{{profile.initials}}</span>
@@ -19,7 +19,7 @@
               </div>
               {{#each profile.edits}}
               <div class="account-row__actions">
-                <button type="button" class="btn btn--neutral btn--m" popovertarget="{{popoverId}}" aria-haspopup="dialog" data-test-action="account-profile-edit">{{icon "pencil"}}<span>Edit</span><span class="sr-only"> profile</span></button>
+                <button type="button" class="btn btn--neutral btn--m" popovertarget="{{popoverId}}" aria-haspopup="dialog" data-test-action="account-profile-edit">{{icon "pencil"}}<span>{{t "account.profile.edit"}}</span><span class="sr-only"> {{t "account.profile.editTarget"}}</span></button>
               </div>
               {{/each}}
             </div>
@@ -37,13 +37,13 @@
         </section>
         {{{connectedAppsHtml}}}
         <section class="account-section" aria-labelledby="account-section-appearance" data-test-account-section="appearance">
-          <h2 class="account-section__heading" id="account-section-appearance">Appearance</h2>
+          <h2 class="account-section__heading" id="account-section-appearance">{{t "account.appearance.heading"}}</h2>
           <div class="account-section__card" data-test-account-appearance>
             <div class="account-row">
               <span class="account-row__icon" aria-hidden="true">{{icon "palette"}}</span>
               <div class="account-row__text">
-                <h3 class="account-row__title" id="account-theme-title">Theme</h3>
-                <p class="account-row__description">Choose how Readplace looks. Auto follows your device's light or dark setting.</p>
+                <h3 class="account-row__title" id="account-theme-title">{{t "account.appearance.theme.title"}}</h3>
+                <p class="account-row__description">{{t "account.appearance.theme.description"}}</p>
               </div>
               <form class="account-row__actions account-theme" method="POST" action="{{appearance.formAction}}" role="group" aria-labelledby="account-theme-title">
                 {{#each appearance.options}}
@@ -55,38 +55,38 @@
         </section>
         {{{kindleSectionHtml}}}
         <section class="account-section" aria-labelledby="account-section-data" data-test-account-section="data">
-          <h2 class="account-section__heading" id="account-section-data">Your data</h2>
+          <h2 class="account-section__heading" id="account-section-data">{{t "account.data.heading"}}</h2>
           <div class="account-section__card" data-test-account-export>
             <div class="account-row">
               <span class="account-row__icon" aria-hidden="true">{{icon "download"}}</span>
               <div class="account-row__text">
-                <h3 class="account-row__title">Export your data</h3>
-                <p class="account-row__description">Download a list of your saved articles and reading history.</p>
+                <h3 class="account-row__title">{{t "account.data.export.title"}}</h3>
+                <p class="account-row__description">{{t "account.data.export.description"}}</p>
               </div>
               <div class="account-row__actions">
-                <a class="btn btn--neutral btn--m" href="{{exportHref}}" data-test-account-export-link>{{icon "download"}}Export data</a>
+                <a class="btn btn--neutral btn--m" href="{{exportHref}}" data-test-account-export-link>{{icon "download"}}{{t "account.data.export.action"}}</a>
               </div>
             </div>
             <div class="account-row">
               <span class="account-row__icon" aria-hidden="true">{{icon "file-down"}}</span>
               <div class="account-row__text">
-                <h3 class="account-row__title">Import your links</h3>
-                <p class="account-row__description">Paste a page link or upload a bookmarks file.</p>
+                <h3 class="account-row__title">{{t "account.data.import.title"}}</h3>
+                <p class="account-row__description">{{t "account.data.import.description"}}</p>
               </div>
               <div class="account-row__actions">
-                <a class="btn btn--neutral btn--m" href="{{importHref}}" data-test-account-import-link>{{icon "file-down"}}Import links</a>
+                <a class="btn btn--neutral btn--m" href="{{importHref}}" data-test-account-import-link>{{icon "file-down"}}{{t "account.data.import.action"}}</a>
               </div>
             </div>
           </div>
         </section>
         <section class="account-section" aria-labelledby="account-section-danger" data-test-account-section="danger">
-          <h2 class="account-section__heading" id="account-section-danger">Danger zone</h2>
+          <h2 class="account-section__heading" id="account-section-danger">{{t "account.danger.heading"}}</h2>
           <div class="{{danger.cardClass}}" data-test-account-danger data-test-danger-presentation="{{danger.presentation}}">
             <div class="account-row">
               <span class="account-row__icon" aria-hidden="true">{{icon "trash"}}</span>
               <div class="account-row__text">
-                <h3 class="account-row__title">Delete your account</h3>
-                <p class="account-row__description">Permanently delete your account, every saved article, and your reading history. This can't be undone — you will lose all your data.</p>
+                <h3 class="account-row__title">{{t "account.danger.title"}}</h3>
+                <p class="account-row__description">{{t "account.danger.description"}}</p>
               </div>
               <div class="account-row__actions">
                 <button type="button" class="btn btn--destructive btn--m" popovertarget="{{danger.popoverId}}" aria-haspopup="dialog" data-test-danger-open>{{danger.triggerLabel}}</button>

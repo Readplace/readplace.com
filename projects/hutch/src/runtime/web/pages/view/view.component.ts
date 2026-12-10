@@ -61,13 +61,17 @@ import {
 	type ReportArticleDialogInput,
 } from "../../shared/report-article/report-article-dialog.component";
 import { isReaderViewReady } from "../../shared/article-state/is-reader-view-ready";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 
 const STATIC_BASE_URL = requireEnv("STATIC_BASE_URL");
 
 const DEFAULT_OG_IMAGE = `${STATIC_BASE_URL}/og-image-1200x630.png`;
 const FOUNDER_PORTRAIT_URL = `${STATIC_BASE_URL}/fayner-brack.jpg`;
 const DEFAULT_TWITTER_IMAGE = `${STATIC_BASE_URL}/twitter-card-1200x600.png`;
-const DEFAULT_OG_ALT = "Readplace — A read-it-later app";
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
+
+const DEFAULT_OG_ALT = t("view.seo.defaultImageAlt");
 
 /**
  * Both the initial SSR <title> and the OOB <title> swap emitted by view
@@ -382,7 +386,7 @@ export function ViewPage(input: ViewPageInput): PageBody {
 		? input.metadata.title
 		: DEFAULT_OG_ALT;
 	const description = truncateForSeo(
-		pickExcerpt(input.summary, input.metadata.excerpt).text || "View on Readplace.",
+		pickExcerpt(input.summary, input.metadata.excerpt).text || t("view.seo.descriptionFallback"),
 	);
 
 	const structuredData: Record<string, unknown> = {

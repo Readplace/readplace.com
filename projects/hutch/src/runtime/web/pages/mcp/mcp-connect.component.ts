@@ -10,8 +10,12 @@ import { NEWSLETTERS_PATH } from "@packages/domain/inbox";
 import { MCP_CONNECT_STYLES } from "./mcp-connect.styles";
 import { MCP_SERVER_URL } from "../../shared/assistant-roster";
 import { GEMINI_MCP_ADD_COMMAND } from "../../shared/mcp-connect-commands";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 
 const MCP_CONNECT_TEMPLATE = readFileSync(join(__dirname, "mcp-connect.template.html"), "utf-8");
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 type McpTool = {
 	readonly name: string;
@@ -26,54 +30,54 @@ type McpTool = {
 const MCP_SETUP = {
 	chatgpt: {
 		requirement:
-			"Readplace is an official ChatGPT plugin, so there is no custom connector to configure and no Developer Mode to turn on.",
+			t("mcpConnect.setup.chatgpt.requirement"),
 		steps: [
-			"Open the Readplace plugin in ChatGPT and choose Add.",
-			"Complete the OAuth sign-in to authorize ChatGPT.",
-			"Ask ChatGPT to save a link, or to list what you have saved.",
+			t("mcpConnect.setup.chatgpt.steps.s0"),
+			t("mcpConnect.setup.chatgpt.steps.s1"),
+			t("mcpConnect.setup.chatgpt.steps.s2"),
 		],
 	},
 	gemini: {
 		requirement:
-			"No paid plan required — the Gemini CLI connects for free. The Gemini app only takes custom connectors inside Gemini Spark, which needs a Google AI Ultra subscription.",
+			t("mcpConnect.setup.gemini.requirement"),
 		steps: [
-			"Install the Gemini CLI and sign in with your Google account.",
-			`Run “${GEMINI_MCP_ADD_COMMAND}”.`,
-			"Start Gemini and run “/mcp auth readplace”. The CLI discovers the OAuth login and registers itself, so there is no client ID or secret to configure.",
-			"Complete the browser sign-in to authorize Gemini, then run “/mcp list” to confirm Readplace is connected.",
+			t("mcpConnect.setup.gemini.steps.s0"),
+			t("mcpConnect.setup.gemini.steps.s1", { command: GEMINI_MCP_ADD_COMMAND }),
+			t("mcpConnect.setup.gemini.steps.s2"),
+			t("mcpConnect.setup.gemini.steps.s3"),
 		],
 	},
 	claude: {
 		requirement:
-			"Readplace is listed in Claude's connector directory, so there is no custom connector to configure.",
+			t("mcpConnect.setup.claude.requirement"),
 		steps: [
-			"Open the Readplace listing in Claude's connector directory and choose Connect.",
-			"Complete the one-time OAuth sign-in to authorize Claude.",
-			"Ask Claude to save a link, or to list what you have saved.",
+			t("mcpConnect.setup.claude.steps.s0"),
+			t("mcpConnect.setup.claude.steps.s1"),
+			t("mcpConnect.setup.claude.steps.s2"),
 		],
 	},
 } satisfies Record<AdvertisedClientNameInGroup<"aiAssistant">, Omit<McpTool, "name">>;
 
 const PERPLEXITY_CARD: McpTool = {
 	name: "Perplexity",
-	requirement: "Needs a Pro, Max, or Enterprise plan.",
+	requirement: t("mcpConnect.setup.perplexity.requirement"),
 	steps: [
-		"On Perplexity for web, open Settings → Connectors.",
-		"Choose “+ Custom connector”, then “Remote”.",
-		"Enter the Readplace server URL and select OAuth.",
-		"Authorize Readplace when you are redirected to the sign-in screen.",
+		t("mcpConnect.setup.perplexity.steps.s0"),
+		t("mcpConnect.setup.perplexity.steps.s1"),
+		t("mcpConnect.setup.perplexity.steps.s2"),
+		t("mcpConnect.setup.perplexity.steps.s3"),
 	],
 };
 
 const OTHER_CLIENTS_CARD: McpTool = {
-	name: "Claude Code, Cursor, VS Code, and other MCP clients",
+	name: t("mcpConnect.setup.otherClients.name"),
 	requirement:
-		"No paid plan required. Point the client at the URL over the HTTP (Streamable HTTP) transport — it discovers the OAuth login and registers itself automatically. The same recipe covers any assistant that takes custom MCP connectors, even one not listed on this page.",
+		t("mcpConnect.setup.otherClients.requirement"),
 	steps: [
-		"Claude Code: run “claude mcp add --transport http readplace https://readplace.com/mcp”, then “/mcp” to sign in.",
-		"Cursor or VS Code: add a server with the Readplace URL and transport type “http” to your MCP config; the editor runs the OAuth flow.",
-		"Any other assistant: open its connector or MCP settings, add the Readplace server URL as a custom connector, and complete the OAuth sign-in in your browser.",
-		"Then say “Save this research to my readplace.” — the assistant maps it onto the tools for you.",
+		t("mcpConnect.setup.otherClients.steps.s0"),
+		t("mcpConnect.setup.otherClients.steps.s1"),
+		t("mcpConnect.setup.otherClients.steps.s2"),
+		t("mcpConnect.setup.otherClients.steps.s3"),
 	],
 };
 
@@ -90,8 +94,8 @@ const GETTING_STARTED_PROMPT = "Connect my reading list to readplace.com/mcp.";
 export const SAVE_INTENT_PROMPT = "Save this research to my readplace.";
 
 const GETTING_STARTED = [
-	{ label: "Ask your assistant once", prompt: GETTING_STARTED_PROMPT },
-	{ label: "Then, in any conversation", prompt: SAVE_INTENT_PROMPT },
+	{ label: t("mcpConnect.gettingStarted.once"), prompt: GETTING_STARTED_PROMPT },
+	{ label: t("mcpConnect.gettingStarted.afterwards"), prompt: SAVE_INTENT_PROMPT },
 ] as const;
 
 const EXAMPLE_PROMPTS = [

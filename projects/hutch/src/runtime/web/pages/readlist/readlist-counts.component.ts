@@ -1,6 +1,8 @@
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, withInternalTracking } from "@packages/web-shell";
 
 import { renderReadlistTabTotal } from "./readlist-tab-total.component";
@@ -9,6 +11,8 @@ import { type ReadlistUrlState, buildReadlistUrl } from "./readlist.url";
 const TEMPLATE = readFileSync(join(__dirname, "readlist-counts.template.html"), "utf-8");
 
 const PAGE_WINDOW = 1;
+
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 interface ReadlistPageLink {
 	number: number;
@@ -27,8 +31,8 @@ export interface ReadlistCountsDisplayModel {
 
 export function showingLabel(input: { rowsOnPage: number; total?: number }): string {
 	return input.total === undefined
-		? `Showing ${input.rowsOnPage}`
-		: `Showing ${input.rowsOnPage} of ${input.total}`;
+		? t("readlistCounts.showing", { count: input.rowsOnPage })
+		: t("readlistCounts.showingOf", { count: input.rowsOnPage, total: input.total });
 }
 
 function pageNumbersToShow(current: number, totalPages: number): number[] {

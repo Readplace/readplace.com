@@ -1,6 +1,6 @@
 <section id="gmail-mappings" class="gmail__mappings"{{#if outOfBand}} hx-swap-oob="outerHTML"{{/if}} data-test-gmail-mappings data-imports-polling="{{#if polling}}true{{else}}false{{/if}}"{{#if pollUrl}} data-background-request hx-get="{{pollUrl}}" hx-trigger="every 3s" hx-select="#gmail-mappings" hx-swap="outerHTML"{{/if}}>
           <div class="gmail__mappings-header">
-            <h2 class="gmail__section-title">Your newsletters</h2>
+            <h2 class="gmail__section-title">{{t "gmailMappings.title"}}</h2>
             {{{headerActionsHtml}}}
           </div>
           <div class="gmail__filter" data-test-gmail-filter-state="{{filter.state}}">
@@ -13,7 +13,7 @@
               {{/each}}
             </div>
           </div>
-          {{#if exhausted}}<p class="gmail__step-copy" role="status" data-test-gmail-imports-exhausted>Still importing. Refresh to check again.</p>{{/if}}
+          {{#if exhausted}}<p class="gmail__step-copy" role="status" data-test-gmail-imports-exhausted>{{t "gmailMappings.stillImporting"}}</p>{{/if}}
           <ul class="gmail-mappings__list">
             {{#each rowsHtml}}
             {{{this}}}
@@ -21,7 +21,7 @@
           </ul>
           {{#unless hasRows}}
           <div class="gmail__empty" data-test-gmail-mappings-empty>
-            <p class="gmail__empty-copy">No newsletters yet.</p>
+            <p class="gmail__empty-copy">{{t "gmailMappings.empty"}}</p>
             {{{emptyActionsHtml}}}
           </div>
           {{/unless}}

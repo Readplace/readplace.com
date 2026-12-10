@@ -1,11 +1,11 @@
     <main class="gmail">
       <div class="gmail__container">
         <div class="gmail__head">
-          <a class="gmail__back" href="{{integrationsPath}}" data-test-gmail-back>{{icon "arrow-left"}}Connectors</a>
-          <h1 class="gmail__title">From Gmail</h1>
+          <a class="gmail__back" href="{{integrationsPath}}" data-test-gmail-back>{{icon "arrow-left"}}{{t "gmailPage.back"}}</a>
+          <h1 class="gmail__title">{{t "gmailPage.title"}}</h1>
           <span class="gmail__status {{stateModifier}}" data-test-gmail-state="{{state}}">{{statusLabel}}</span>
           <p class="{{accountClass}}" data-test-gmail-account data-gmail-account-state="{{accountState}}">{{accountEmail}}</p>
-          <p class="gmail__lede" data-test-gmail-lede>Readplace sets Gmail to forward copies of the newsletters you add, and nothing else. Each issue appears in your <a class="gmail__lede-link" href="{{track '/inbox' source='integrations-gmail' content='inbox'}}">Inbox</a>, and what you choose to save — the issue itself, the articles it links to, or both — goes to All and any readlists you pick.</p>
+          <p class="gmail__lede" data-test-gmail-lede>{{t "gmailPage.lede.before"}} <a class="gmail__lede-link" href="{{track '/inbox' source='integrations-gmail' content='inbox'}}">{{t "gmailPage.lede.link"}}</a>{{t "gmailPage.lede.after"}}</p>
         </div>
 
         {{{noticesHtml}}}
@@ -13,24 +13,24 @@
 
         {{#if showStep}}
         <section class="gmail__step" data-test-gmail-step>
-          <h2 class="gmail__step-title">Add the forwarding address</h2>
+          <h2 class="gmail__step-title">{{t "gmailPage.step.title"}}</h2>
           <ol class="gmail__step-list" data-test-gmail-steps>
-            <li>Open Gmail and click the gear icon</li>
-            <li>Choose <strong>See all settings</strong>
+            <li>{{t "gmailPage.step.openGear"}}</li>
+            <li>{{t "gmailPage.step.choose"}} <strong>{{t "gmailPage.step.seeAllSettings"}}</strong>
               <img class="gmail__step-shot" src="{{settingsShot.src}}" alt="{{settingsShot.alt}}" width="{{settingsShot.width}}" height="{{settingsShot.height}}" loading="lazy" decoding="async" data-test-gmail-shot="see-all-settings">
             </li>
-            <li>Open <strong>Forwarding and POP/IMAP</strong></li>
-            <li>Click <strong>Add a forwarding address</strong>, paste the address below, then Next and Proceed
+            <li>{{t "gmailPage.step.open"}} <strong>{{t "gmailPage.step.forwardingAndPop"}}</strong></li>
+            <li>{{t "gmailPage.step.click"}} <strong>{{t "gmailPage.step.addForwardingAddress"}}</strong>{{t "gmailPage.step.pasteAddress"}}
               <img class="gmail__step-shot" src="{{forwardingShot.src}}" alt="{{forwardingShot.alt}}" width="{{forwardingShot.width}}" height="{{forwardingShot.height}}" loading="lazy" decoding="async" data-test-gmail-shot="add-forwarding-address">
             </li>
           </ol>
-          <p class="gmail__step-copy">Readplace confirms it for you — you never need the code Gmail mentions.</p>
+          <p class="gmail__step-copy">{{t "gmailPage.step.confirmsForYou"}}</p>
           <div class="gmail__copy-field">
             <code class="gmail__copy-value" data-test-gmail-address>{{gatewayAddress}}</code>
-            <button type="button" class="btn btn--secondary btn--s gmail__copy-button" data-clipboard-copy data-clipboard-text="{{gatewayAddress}}" aria-label="Copy the forwarding address" data-test-gmail-copy hidden>Copy</button>
+            <button type="button" class="btn btn--secondary btn--s gmail__copy-button" data-clipboard-copy data-clipboard-text="{{gatewayAddress}}" aria-label="{{t "gmailPage.step.copyAddress"}}" data-test-gmail-copy hidden>{{t "gmailPage.step.copy"}}</button>
           </div>
           <div class="gmail__step-actions">
-            <a class="btn btn--primary" href="{{mailboxUrl}}" target="_blank" rel="noopener" data-test-gmail-open>Open Gmail</a>
+            <a class="btn btn--primary" href="{{mailboxUrl}}" target="_blank" rel="noopener" data-test-gmail-open>{{t "gmailPage.step.openGmail"}}</a>
           </div>
           {{{pollLine}}}
         </section>
@@ -109,7 +109,7 @@
         {{{mappingsHtml}}}
 
         <form class="gmail__disconnect" method="POST" action="{{disconnectAction}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none">
-          <button type="submit" class="btn btn--destructive" data-test-gmail-disconnect>Disconnect Gmail</button>
+          <button type="submit" class="btn btn--destructive" data-test-gmail-disconnect>{{t "gmailPage.disconnect"}}</button>
         </form>
       </div>
       <script src="/client-dist/gmail-picker.client.js" defer></script>

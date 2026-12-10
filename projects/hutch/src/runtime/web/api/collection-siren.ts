@@ -128,7 +128,7 @@ export function toArticleCollectionEntity(
 		{ rel: ["self"], href: `/queue${buildQueryString(queryParams)}` },
 		{ rel: homeHref === "/queue" ? ["root", "home"] : ["root"], href: "/queue" },
 		...(homeHref === "/queue" ? [] : [{ rel: ["home"], href: homeHref }]),
-		{ rel: ["account"], title: "Account", href: accountHref },
+		{ rel: ["account"], title: t("collection.account"), href: accountHref },
 	];
 
 	// Older iOS builds resolve the Share-help URL from this rel; the current client
@@ -137,7 +137,7 @@ export function toArticleCollectionEntity(
 	// The href is server-internal, so the help page can move without a client release.
 	links.push({
 		rel: ["add-links-help"],
-		title: "How to add links",
+		title: t("collection.howToAddLinks"),
 		href: "/help/add-links",
 	});
 	links.push({ rel: ["upload"], href: "/upload" });
@@ -242,7 +242,7 @@ export function toArticleCollectionEntity(
 			...setHomeActions,
 			{
 				name: "save-article",
-				title: "Save a link",
+				title: t("collection.saveLink"),
 				href: `/queue${buildQueryString({ readlistKey: queryParams.readlistKey, readlist: queryParams.readlist })}`,
 				method: "POST",
 				type: "application/json",
@@ -269,7 +269,7 @@ export function toArticleCollectionEntity(
 			},
 			{
 				name: "save-content",
-				title: "Save a file",
+				title: t("collection.saveFile"),
 				href: "/queue/save-content",
 				method: "POST",
 				type: "multipart/form-data",
@@ -295,7 +295,7 @@ export function toArticleCollectionEntity(
 			},
 			{
 				name: "search",
-				title: "Search",
+				title: t("collection.search"),
 				href: "/queue",
 				method: "GET",
 				fields: [...SEARCH_FIELDS],

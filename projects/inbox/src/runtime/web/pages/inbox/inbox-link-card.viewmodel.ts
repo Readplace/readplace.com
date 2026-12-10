@@ -10,12 +10,16 @@ import {
 import { decodeTrackerDestination } from "../../../domain/inbox/decode-tracker-destination";
 import { stripUtmParams } from "../../../domain/inbox/strip-utm-params";
 import { type InboxEmailFilter, writeInboxEmailFilter } from "./inbox-email-filter";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { inbox } from "@packages/translations/inbox";
 import { buildInboxLinkFeedbackUrl } from "./inbox-link-feedback-url";
 import { buildInboxLinkFitUrl } from "./inbox-link-fit-url";
 import { buildInboxLinkPollUrl } from "./inbox-link-poll-url";
 import { buildInboxLinkSaveUrl } from "./inbox-link-save-url";
 import type { InboxLinkCardReadlistFit } from "./inbox-readlist-fit";
 import { type SaveButtonState, toInboxSaveButtonViewModel } from "./inbox-save-button.viewmodel";
+
+const { t } = translator(inbox, DEFAULT_LOCALE);
 
 const INBOX_LINK_CARD_SOURCE = "inbox-link-card";
 
@@ -79,9 +83,9 @@ export interface InboxLinkCardViewModel {
 export type CardStatusState = "working" | "stalled" | "failed" | "none";
 
 const CARD_STATUS_LABELS: Record<CardStatusState, string> = {
-	working: "Fetching preview…",
-	stalled: "Preview didn't arrive",
-	failed: "No preview available",
+	working: t("inboxLinkCard.status.working"),
+	stalled: t("inboxLinkCard.status.stalled"),
+	failed: t("inboxLinkCard.status.failed"),
 	none: "",
 };
 
@@ -162,13 +166,13 @@ function readlistFitView(input: {
 	if (entry === undefined) return NO_READLIST_FIT_VIEW;
 	if (entry.verdict === "keep") {
 		return {
-			marker: { text: `Fits ${label}`, accent: true, reason: entry.reason, chosenOn: undefined },
+			marker: { text: t("inboxLinkCard.fit.fits", { label }), accent: true, reason: entry.reason, chosenOn: undefined },
 			offer: "drop",
 		};
 	}
 	return {
 		marker: {
-			text: `Not for ${label}`,
+			text: t("inboxLinkCard.fit.notFor", { label }),
 			accent: false,
 			reason: entry.verdict === "drop" ? entry.reason : undefined,
 			chosenOn: undefined,
@@ -178,7 +182,7 @@ function readlistFitView(input: {
 }
 
 function fitActionText(input: { verdict: ReadlistFitReaderVerdict; label: string }): string {
-	return input.verdict === "keep" ? `Keep in ${input.label}` : `Doesn't fit ${input.label}`;
+	return input.verdict === "keep" ? t("inboxLinkCard.fit.keep", { label: input.label }) : t("inboxLinkCard.fit.doesntFit", { label: input.label });
 }
 
 function buildCardActions(input: {
@@ -257,8 +261,8 @@ function buildCardActions(input: {
 		menuActions: [
 			{
 				key: "feedback-exclude",
-				label: "Not an article (report)",
-				ariaLabel: `Not an article (report): ${displayUrl}`,
+				label: t("inboxLinkCard.menu.report"),
+				ariaLabel: t("inboxLinkCard.menu.reportAriaLabel", { url: displayUrl }),
 				buttonId: buttonId("feedback-exclude"),
 				href: withInternalTracking(buildInboxLinkFeedbackUrl({ emailId, ordinal: link.ordinal }), {
 					source: INBOX_LINK_CARD_SOURCE,

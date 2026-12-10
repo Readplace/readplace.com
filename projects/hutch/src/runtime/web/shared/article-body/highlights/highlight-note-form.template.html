@@ -8,7 +8,7 @@
   <div class="confirm-popover__buttons">
     {{{deleteTriggerHtml}}}
     {{#if popoverId}}
-    <button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="{{key}}-cancel">Cancel</button>
+    <button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="{{key}}-cancel">{{t "articleBody.highlightNote.cancel"}}</button>
     {{/if}}
     <button class="btn btn--primary readlist-name-form__commit" type="submit" data-test-action="{{key}}-save"><span class="readlist-name-form__commit-label">{{commitLabel}}</span>{{{loaderHtml}}}</button>
   </div>

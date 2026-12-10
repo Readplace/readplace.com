@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderConfirmPopover } from "@packages/web-shell";
 import type { LocalTime } from "@packages/web-shell/local-time.format";
 import type { ArticleVersion } from "../../article-reader/article-reader.types";
@@ -8,6 +10,8 @@ const ARTICLE_HISTORY_TEMPLATE = readFileSync(
 	join(__dirname, "article-history.template.html"),
 	"utf-8",
 );
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
 /** Owner-only removal controls. Present only on the
  * authenticated owner reader (never the public `/view` or the iOS WKWebView),
@@ -19,8 +23,8 @@ export interface ArticleHistoryRemoval {
 }
 
 type ArticleHistoryBadge =
-	| { key: "state"; label: "Current"; className: "chip chip--badge chip--accent" }
-	| { key: "offline"; label: "Offline"; className: "chip chip--badge chip--accent" };
+	| { key: "state"; label: string; className: "chip chip--badge chip--accent" }
+	| { key: "offline"; label: string; className: "chip chip--badge chip--accent" };
 
 interface ArticleHistoryRemoveForm {
 	url: string;
@@ -44,20 +48,20 @@ interface ArticleHistoryRow {
 
 const CURRENT_BADGE: ArticleHistoryBadge = {
 	key: "state",
-	label: "Current",
+	label: t("articleBody.history.current"),
 	className: "chip chip--badge chip--accent",
 };
 
 const OFFLINE_BADGE: ArticleHistoryBadge = {
 	key: "offline",
-	label: "Offline",
+	label: t("articleBody.history.offline"),
 	className: "chip chip--badge chip--accent",
 };
 
 const DELETE_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions confirm-popover__buttons" method="POST" action="{{url}}">
 	<input type="hidden" name="versionMinuteId" value="{{minuteId}}">
-	<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="article-version-delete-cancel">Cancel</button>
-	<button class="btn btn--primary" type="submit" data-test-action="article-version-delete-confirm" autofocus>Delete version</button>
+	<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="article-version-delete-cancel">{{t "articleBody.history.deleteConfirm.cancel"}}</button>
+	<button class="btn btn--primary" type="submit" data-test-action="article-version-delete-confirm" autofocus>{{t "articleBody.history.deleteConfirm.confirm"}}</button>
 </form>`;
 
 function removeFormFor(input: {
@@ -77,8 +81,8 @@ function removeFormFor(input: {
 			id: popoverId,
 			key: "article-version-delete",
 			subject: minuteId,
-			title: "Delete this version?",
-			body: "This version will be permanently deleted. The article stays in your readlist.",
+			title: t("articleBody.history.deleteConfirm.title"),
+			body: t("articleBody.history.deleteConfirm.body"),
 			actionsHtml: render(DELETE_ACTIONS_TEMPLATE, { url, minuteId, popoverId }),
 		}),
 	};

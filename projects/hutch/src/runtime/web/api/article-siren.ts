@@ -163,7 +163,7 @@ export function toArticleSubEntity(
 	const handPicked = options.collectionQuery?.readlist === HAND_PICKED_SCOPE;
 	const hrefQuery = options.collectionQuery ? buildQueryString(options.collectionQuery) : "";
 	const links: SirenLink[] = [
-		{ rel: ["read"], title: "Read", href: `/queue/${id}/view${options.collectionQuery ? buildQueryString({ readlistKey: options.collectionQuery.readlistKey, readlist: options.collectionQuery.readlist }) : ""}` },
+		{ rel: ["read"], title: t("article.read"), href: `/queue/${id}/view${options.collectionQuery ? buildQueryString({ readlistKey: options.collectionQuery.readlistKey, readlist: options.collectionQuery.readlist }) : ""}` },
 		{ rel: ["self"], href: handPicked ? articleSelfHref(id) + hrefQuery : articleSelfHref(id) },
 		...cardRecoveryLinks(article),
 	];
@@ -234,7 +234,7 @@ export function toArticleSubEntity(
 		actions: [
 			{
 				name: "update-status",
-				title: isRead ? "Mark as unread" : "Mark as read",
+				title: isRead ? t("article.markUnread") : t("article.markRead"),
 				href: `/queue/${id}/status${hrefQuery}`,
 				method: "POST",
 				type: "application/x-www-form-urlencoded",
@@ -294,8 +294,8 @@ function quotedLabels(readlists: readonly ReadlistOption[]): string {
 
 function savedIntoBody(destination: SaveDestination): string {
 	return destination.readlists.length > 1
-		? `Saved to ${quotedLabels(destination.filedInto)}`
-		: "Saved to your reading list";
+		? t("saveResult.savedTo", { readlists: quotedLabels(destination.filedInto) })
+		: t("saveResult.savedToReadingList");
 }
 
 /** The article a save just accepted, carrying what the client should tell the
@@ -318,17 +318,17 @@ export function toSavedArticleEntity(params: {
 	const savedAfresh = params.createdUserArticle || params.resurfacedFromRead;
 	const messages: SirenMessage[] = savedAfresh
 		? [
-				{ type: "success", content: { type: "text/html", body: "Article saved" } },
+				{ type: "success", content: { type: "text/html", body: t("saveResult.saved") } },
 				{
 					type: "success",
 					content: { type: "text/html", body: savedIntoBody(params.destination) },
 				},
 			]
-		: [{ type: "success", content: { type: "text/html", body: "Already saved" } }];
+		: [{ type: "success", content: { type: "text/html", body: t("saveResult.alreadySaved") } }];
 	if (!savedAfresh && params.wroteUserArticle) {
 		messages.push({
 			type: "success",
-			content: { type: "text/html", body: "Bumped to the top of the list" },
+			content: { type: "text/html", body: t("saveResult.bumped") },
 		});
 	}
 	return {
@@ -338,7 +338,7 @@ export function toSavedArticleEntity(params: {
 			...(entity.links ?? []),
 			{
 				rel: ["collection"],
-				title: "View Readlist",
+				title: t("saveResult.viewReadlist"),
 				href: readlistHref({ readlist: collectionReadlist.slug, readlistKey: params.readlistKey }),
 			},
 		],

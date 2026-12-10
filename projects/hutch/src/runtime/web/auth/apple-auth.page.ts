@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import type { Request, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 import { type UserId, UserIdSchema } from "@packages/domain/user";
 import type {
 	CreateAppleUser,
@@ -37,6 +39,8 @@ import type { Logger, LogError } from "@packages/logger";
 import type { RateLimitRule } from "@packages/domain/rate-limit";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
 import { initClaimSignupAllowance } from "./signup-allowance";
+
+const { t } = translator(hutchAuth, DEFAULT_LOCALE);
 
 const CallbackBodySchema = z.object({
 	code: z.string().min(1),
@@ -164,20 +168,20 @@ export const initAppleAuthRoutes = (deps: AppleAuthDependencies): Router => {
 		const { renderError, renderAllowanceSpent, signIn } = oauthCallbackResponses({ req, res, provider: "apple", deps });
 
 		if (!parsedBody.success || !stateCookie || parsedBody.data.state !== stateCookie) {
-			renderError({ message: "Apple sign-in failed. Please try again.", reason: "callback_invalid" });
+			renderError({ message: t("oauthCallback.signInFailed", { provider: "Apple" }), reason: "callback_invalid" });
 			return;
 		}
 		const { code, state: stateParam } = parsedBody.data;
 
 		const payload = verifyState({ signed: stateParam, secret: deps.stateSigningSecret });
 		if (!payload) {
-			renderError({ message: "Apple sign-in failed. Please try again.", reason: "callback_invalid" });
+			renderError({ message: t("oauthCallback.signInFailed", { provider: "Apple" }), reason: "callback_invalid" });
 			return;
 		}
 
 		const stateData = StatePayloadSchema.parse(JSON.parse(payload));
 		if (Date.now() - stateData.createdAt > STATE_TTL_MS) {
-			renderError({ message: "Apple sign-in expired. Please try again.", reason: "expired" });
+			renderError({ message: t("oauthCallback.signInExpired", { provider: "Apple" }), reason: "expired" });
 			return;
 		}
 
@@ -186,12 +190,12 @@ export const initAppleAuthRoutes = (deps: AppleAuthDependencies): Router => {
 			tokenResult = await deps.exchangeAppleCode(code);
 		} catch (error) {
 			deps.logError("[Apple Auth] Token exchange failed", error instanceof Error ? error : new Error(String(error)));
-			renderError({ message: "Apple sign-in failed. Please try again." });
+			renderError({ message: t("oauthCallback.signInFailed", { provider: "Apple" }) });
 			return;
 		}
 
 		if (!tokenResult.emailVerified) {
-			renderError({ message: "Your Apple account email is not verified." });
+			renderError({ message: t("oauthCallback.emailNotVerified", { provider: "Apple" }) });
 			return;
 		}
 
@@ -266,7 +270,7 @@ export const initAppleAuthRoutes = (deps: AppleAuthDependencies): Router => {
 				res.redirect(303, parseReturnUrl({ return: safeReturnUrl }));
 				return;
 			}
-			renderError({ message: "Account creation failed. Please try again." });
+			renderError({ message: t("oauthCallback.accountCreationFailed") });
 			return;
 		}
 

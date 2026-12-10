@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SaveableUrlErrorCode } from "@packages/domain/article";
 import { AUDIO, BOOK, VIDEO } from "@packages/media-contracts";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import {
 	type AlertContent,
 	render,
@@ -27,14 +29,16 @@ const SKIPPED_TEMPLATE = readFileSync(join(__dirname, "readlist-save-feedback-sk
 
 export const ADD_LINK_POPOVER_ID = "add-link";
 
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+
 const ADD_ARTICLE_MODES = [
-	{ value: "file", label: "File", checked: true },
-	{ value: "link", label: "Link", checked: false },
+	{ value: "file", label: t("readlistAddArticle.modes.file"), checked: true },
+	{ value: "link", label: t("readlistAddArticle.modes.link"), checked: false },
 ];
 
-const ADD_LINK_TITLE = "Add article";
+const ADD_LINK_TITLE = t("readlistAddArticle.title");
 
-const ADD_LINK_FAILURE = "Couldn't save the link.";
+const ADD_LINK_FAILURE = t("readlistAddArticle.failure");
 
 interface Attribute {
 	name: string;
@@ -154,7 +158,7 @@ function saveErrorItem(error: ComponentError | undefined, code: SaveableUrlError
 				key: "save-link-error",
 				content: {
 					variant: "error",
-					title: { text: "Couldn't save the link", element: "p" },
+					title: { text: t("readlistAddArticle.saveError"), element: "p" },
 					message: { text: error.message },
 				},
 			}),
@@ -177,7 +181,7 @@ function importSkippedItem(skipped: ImportSkippedViewModel | undefined): Feedbac
 				key: "import-skipped",
 				content: {
 					variant: "error",
-					title: { text: "Some links couldn't be imported", element: "p" },
+					title: { text: t("readlistSaveFeedback.importSkipped"), element: "p" },
 					message: { html: render(SKIPPED_TEMPLATE, skipped) },
 				},
 			}),

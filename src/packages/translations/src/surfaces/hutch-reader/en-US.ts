@@ -50,9 +50,46 @@ export const enUS = {
 	articleBody: {
 		header: {
 			details: "Details",
+			published: "Published",
+			saved: "Saved",
+			original: "Original",
+			originalSuffix: "article",
+			removeFromReadlist: "Remove from {readlist}",
 		},
 		provenance: {
 			hnSuggestion: "Added by Readplace from Hacker News",
+			founderSeed: "Added by Readplace",
+			web: "via Web",
+			import: "via Import",
+			upload: "via Upload",
+			email: "via Email",
+			connectedApp: "via a connected app",
+			via: "via {name}",
+		},
+		history: {
+			title: "Article history",
+			deleteVersion: "Delete this version",
+			current: "Current",
+			offline: "Offline",
+			deleteConfirm: {
+				title: "Delete this version?",
+				body: "This version will be permanently deleted. The article stays in your readlist.",
+				cancel: "Cancel",
+				confirm: "Delete version",
+			},
+		},
+		highlightToolbar: {
+			label: "Highlight selection",
+			highlight: "Highlight",
+			addNote: "Add note",
+		},
+		actions: {
+			moreOptions: "More options",
+			downloadEpub: "Download EPUB",
+			share: "Share",
+			addToReadlist: "Add to readlist",
+			createReadlist: "Create a readlist",
+			createReadlistAndAdd: "Create readlist and add",
 		},
 		unsavedImage: {
 			label: "Image not saved",
@@ -79,6 +116,12 @@ export const enUS = {
 		},
 		highlightNote: {
 			delete: "Delete note",
+			cancel: "Cancel",
+			label: "Note",
+			failure: "Couldn't save the note. Try again.",
+			save: "Save note",
+			addTitle: "Add a note",
+			editTitle: "Edit note",
 		},
 		highlightPopover: {
 			title: "Highlight actions",
@@ -115,6 +158,69 @@ export const enUS = {
 		},
 		epubColophon: {
 			madeWith: "Made with Readplace",
+		},
+		epubFrontMatter: {
+			summaryHeading: "Summary (TL;DR)",
+		},
+		epubGuide: {
+			windows: {
+				title: "Reading an EPUB on Windows",
+				body: "Windows doesn't include an app that opens EPUB files, so the download needs a reader app to open.",
+				readerApp: {
+					sentence: "Thorium Reader is free on the Microsoft Store and opens EPUB files on Windows.",
+					label: "Get Thorium Reader",
+				},
+			},
+			linux: {
+				title: "Reading an EPUB on Linux",
+				body: "Most Linux desktops don't include an app that opens EPUB files, so the download needs a reader app to open.",
+				readerApp: {
+					sentence: "Foliate is free on Flathub and opens EPUB files on Linux.",
+					label: "Get Foliate",
+				},
+			},
+			chromeos: {
+				title: "Reading an EPUB on a Chromebook",
+				body: "ChromeOS doesn't include an app that opens EPUB files, so the download needs a reader app to open.",
+				readerApp: {
+					sentence: "Google Play Books is free and reads an EPUB uploaded under Your books.",
+					label: "Open Google Play Books",
+				},
+			},
+		},
+		railLandmark: {
+			label: "Article details",
+		},
+		readerPending: {
+			title: "Preparing your reader view",
+			description: "Readplace is cleaning up this article for a focused, distraction-free reading experience.",
+			capturingTitle: "Copying the page from your device",
+			pdfHint: "Readplace optimises for accuracy over slop — low-quality PDFs may produce some optical scan gibberish.",
+		},
+		sectionPager: {
+			label: "Pages",
+			previous: "Previous page",
+			position: "Page {current} of {total}",
+			next: "Next page",
+		},
+		summaryPending: {
+			title: "Generating summary",
+			slow: "Taking a while — refresh to check again.",
+		},
+		summaryFailed: {
+			title: "Summary unavailable",
+			message: "Readplace couldn't generate a summary for this article.",
+		},
+		summarySkipped: {
+			contentTooShort: "This article is too short to generate a summary.",
+			notUseful: "Readplace couldn't generate a useful summary for this article.",
+			awaitingReader: "Fetching this article…",
+			fallback: "No summary was generated for this article.",
+		},
+		tableOfContents: {
+			title: "Table of contents",
+			emptyTitle: "No section links",
+			emptyText: "A table of contents isn’t available for this article.",
 		},
 		readerFailed: {
 			title: {
@@ -267,6 +373,30 @@ export const enUS = {
 			founderSignOff: "— Fayner Brack, Founder & CEO",
 			saveLabel: "Save it to my free account",
 			sendHeading: "Send this article",
+			heading: "Keep this one",
+		},
+		actions: {
+			save: { name: "Save to My Readlist", shortName: "Save" },
+			pasteAnother: { name: "Paste another link", shortName: "Paste" },
+			backToReadlist: "Back to readlist",
+		},
+		error: {
+			unresolved: "The original article could not be resolved",
+		},
+		seo: {
+			defaultImageAlt: "Readplace — A read-it-later app",
+			descriptionFallback: "View on Readplace.",
+		},
+	},
+	saveError: {
+		noArticleUrl: "No article URL provided",
+		toReadlist: "Go to your readlist",
+		toHomepage: "Go to homepage",
+		seoTitle: "No URL provided — Readplace",
+		seoDescription: "The save link is missing a URL parameter.",
+		redirecting: {
+			before: "Redirecting in",
+			after: "seconds...",
 		},
 	},
 	articleToEpub: {
@@ -308,6 +438,12 @@ export const enUS = {
 			backToReadlist: "Back to Readlist",
 		},
 		share: {
+			title: "Share",
+			founder: {
+				greeting: "Hi, I'm Fayner Brack.",
+				subLine: "Thanks for using Readplace.",
+			},
+			cancel: "Cancel",
 			lead: "Copy a link to this article or send it to an app.",
 			link: {
 				readerView: "Reader view",
@@ -329,6 +465,22 @@ export const enUS = {
 				title: "Sharing is off",
 				body: "This is your private upload, so only you can open it. It has no public link to share.",
 			},
+			emailIssue: {
+				title: "Sharing and EPUB download are off",
+				body: "This issue is an email sent to you, so only you can open it. It has no public link to share or download.",
+			},
+			close: "Close",
 		},
+		exitConfirm: {
+			title: "Before you leave",
+			body: "Did you finish reading it? You can mark it as read now, or keep it unread and come back to it later.",
+			decline: "No, keep unread",
+			confirm: "Yes, mark as read",
+		},
+		markRead: {
+			read: "Mark as read",
+			unread: "Mark as unread",
+		},
+		top: "Top",
 	},
 } as const;

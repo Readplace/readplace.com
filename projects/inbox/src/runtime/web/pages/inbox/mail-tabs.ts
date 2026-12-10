@@ -1,14 +1,18 @@
 import { formatTabCountLabel, withInternalTracking } from "@packages/web-shell";
 import { type MailTabKey, buildInboxEmailDetailUrl } from "./inbox-email-detail.url";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { inbox } from "@packages/translations/inbox";
+
+const { t } = translator(inbox, DEFAULT_LOCALE);
 
 const MAIL_TAB_DEFINITIONS: readonly {
 	readonly key: MailTabKey;
 	readonly label: string;
 	readonly counted: boolean;
 }[] = [
-	{ key: "view", label: "View", counted: false },
-	{ key: "articles", label: "Extracted Articles", counted: true },
-	{ key: "excluded", label: "Skipped", counted: true },
+	{ key: "view", label: t("emailDetail.tabs.view"), counted: false },
+	{ key: "articles", label: t("emailDetail.tabs.articles"), counted: true },
+	{ key: "excluded", label: t("emailDetail.tabs.excluded"), counted: true },
 ];
 
 /** How many items each list tab holds, for the `(N)` suffix. A key is absent

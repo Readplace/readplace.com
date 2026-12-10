@@ -1,15 +1,15 @@
 <aside class="readlist-keep-offer {{stateClass}}" data-test-keep-offer>
   {{#if isShown}}
-  <h2 class="readlist-keep-offer__title">You've kept {{savesCount}} articles this week.</h2>
+  <h2 class="readlist-keep-offer__title">{{t "readlistKeepOffer.title" count=savesCount}}</h2>
   <p class="readlist-keep-offer__body" data-test-keep-offer-body>{{dueToday}} {{t "readlistKeepOffer.withoutCard"}}</p>
   <div class="readlist-keep-offer__actions">
     <form method="POST" action="{{track '/account/subscribe' source='keep-panel' content='keep'}}">
       <input type="hidden" name="plan" value="yearly">
       <input type="hidden" name="offer" value="{{offer}}">
-      <button type="submit" class="btn btn--primary btn--m">Keep Readplace</button>
+      <button type="submit" class="btn btn--primary btn--m">{{t "readlistKeepOffer.keep"}}</button>
     </form>
     <form method="POST" action="{{track dismissPath source='keep-panel' content='not-now'}}">
-      <button type="submit" class="btn btn--secondary btn--m">Not now</button>
+      <button type="submit" class="btn btn--secondary btn--m">{{t "readlistKeepOffer.notNow"}}</button>
     </form>
   </div>
   {{/if}}

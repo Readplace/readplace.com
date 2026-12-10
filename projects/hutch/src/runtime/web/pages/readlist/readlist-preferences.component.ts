@@ -80,7 +80,7 @@ const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 function statusToastHtml(vm: Pick<ReadlistPreferencesViewModel, "saved" | "inboxCreated" | "rail">): string {
 	if (vm.rail.home?.status) return renderHomeToast(vm.rail.home.status);
-	if (vm.saved) return renderToast({ message: "Preferences saved", dismissMs: STATUS_TOAST_DISMISS_MS, actions: [] });
+	if (vm.saved) return renderToast({ message: t("readlistPreferences.saved"), dismissMs: STATUS_TOAST_DISMISS_MS, actions: [] });
 	if (vm.inboxCreated === undefined) return "";
 	return renderToast({
 		message: t("readlistInboxes.create.created", { name: vm.inboxCreated }),
@@ -167,7 +167,7 @@ export function ReadlistPreferencesPage(vm: ReadlistPreferencesViewModel): PageB
 	return {
 		seo: {
 			title: `${vm.readlist.label} — Readplace`,
-			description: "Your saved articles readlist.",
+			description: t("readlistPreferences.seoDescription"),
 			canonicalUrl: "/queue",
 			robots: "noindex, nofollow",
 		},

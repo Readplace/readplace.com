@@ -10,17 +10,17 @@ import { buildInboxLinkSaveUrl } from "./inbox-link-save-url";
 const { t } = translator(inbox, DEFAULT_LOCALE);
 
 const SKIP_REASON_LABELS: Record<EmailLinkSkipReason, string> = {
-	"list-unsubscribe": "Unsubscribe link",
-	"action-link-pattern": "Unsubscribe or account link",
-	"llm-noise": "Not an article",
-	"llm-ad": "Advertisement",
-	"llm-menu": "Site navigation",
-	"llm-subscription": "Subscription management",
-	"social-host": "Social link — not saved automatically",
+	"list-unsubscribe": t("excludedLink.reason.listUnsubscribe"),
+	"action-link-pattern": t("excludedLink.reason.actionLink"),
+	"llm-noise": t("excludedLink.reason.notAnArticle"),
+	"llm-ad": t("excludedLink.reason.ad"),
+	"llm-menu": t("excludedLink.reason.menu"),
+	"llm-subscription": t("excludedLink.reason.subscription"),
+	"social-host": t("excludedLink.reason.socialHost"),
 	"paid-plan": t("excludedLink.reason.paidPlan"),
 };
 
-const GENERIC_EXCLUDED_LABEL = "Not an article";
+const GENERIC_EXCLUDED_LABEL = t("excludedLink.reason.notAnArticle");
 
 function reasonLabelFor(link: InboxEmailLinkEntry): string {
 	return link.skipReason === undefined ? GENERIC_EXCLUDED_LABEL : SKIP_REASON_LABELS[link.skipReason];

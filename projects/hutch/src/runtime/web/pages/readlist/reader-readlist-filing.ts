@@ -107,7 +107,7 @@ export function buildReaderReadlistFiling(input: {
 				: {
 						message:
 							filed.length === 1
-								? `Added to ${filed[0].label}`
+								? t("readlistFlash.addedTo", { label: filed[0].label })
 								: tPlural("readlistPicker.added", { count: filed.length }),
 						undoUrl: `${READLIST_PATH}/${input.articleId}/unassign`,
 						undoFields: { queue: filed.map(({ slug }) => slug), returnTo: input.returnTo },

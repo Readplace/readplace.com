@@ -1,30 +1,35 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 import { z } from "zod";
 import { DISPOSABLE_EMAIL_MESSAGE, isDisposableEmailDomain } from "./disposable-email";
 
+const { t } = translator(hutchAuth, DEFAULT_LOCALE);
+const INVALID_EMAIL_MESSAGE = t("authValidation.invalidEmail");
+
 const signupEmail = z
-	.email({ message: "Enter a valid email address" })
+	.email({ message: INVALID_EMAIL_MESSAGE })
 	.refine((email) => !isDisposableEmailDomain(email), {
 		message: DISPOSABLE_EMAIL_MESSAGE,
 	});
 
 export const LoginSchema = z.object({
-	email: z.email({ message: "Enter a valid email address" }),
-	password: z.string().min(1, "Password is required"),
+	email: z.email({ message: INVALID_EMAIL_MESSAGE }),
+	password: z.string().min(1, t("authValidation.passwordMissing")),
 });
 
 export const SignupSchema = z.object({
 	email: signupEmail,
-	password: z.string().min(8, "Password must be at least 8 characters"),
+	password: z.string().min(8, t("authValidation.passwordTooShort")),
 });
 
 export const ForgotPasswordSchema = z.object({
-	email: z.email({ message: "Enter a valid email address" }),
+	email: z.email({ message: INVALID_EMAIL_MESSAGE }),
 });
 
-export const CURRENT_PASSWORD_MISSING_MESSAGE = "Enter your current password";
-export const PASSWORD_TOO_SHORT_MESSAGE = "Password must be at least 8 characters";
-export const CONFIRM_PASSWORD_MISSING_MESSAGE = "Confirm your password";
-export const PASSWORDS_MISMATCH_MESSAGE = "Passwords do not match";
+export const CURRENT_PASSWORD_MISSING_MESSAGE = t("authValidation.currentPasswordMissing");
+export const PASSWORD_TOO_SHORT_MESSAGE = t("authValidation.passwordTooShort");
+export const CONFIRM_PASSWORD_MISSING_MESSAGE = t("authValidation.confirmPasswordMissing");
+export const PASSWORDS_MISMATCH_MESSAGE = t("authValidation.passwordsMismatch");
 
 const newPasswordFields = {
 	password: z.string().min(8, PASSWORD_TOO_SHORT_MESSAGE),

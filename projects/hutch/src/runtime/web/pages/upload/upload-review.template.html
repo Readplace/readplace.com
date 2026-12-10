@@ -3,15 +3,15 @@
     <h1 class="upload__title">{{heading}}</h1>
     {{#if inspecting}}
     <section id="upload-status" data-upload-status="inspecting" data-test-upload-inspecting data-background-request hx-get="{{inspecting.pollUrl}}" hx-trigger="every 3s" hx-target="this" hx-select="#upload-status" hx-swap="outerHTML">
-      <p class="upload__description">Still checking your book…</p>
-      <a href="{{inspecting.checkAgainUrl}}" data-test-upload-check-again>Check again</a>
+      <p class="upload__description">{{t "uploadPage.review.stillChecking"}}</p>
+      <a href="{{inspecting.checkAgainUrl}}" data-test-upload-check-again>{{t "uploadPage.review.checkAgain"}}</a>
     </section>
     {{/if}}
     {{#if overrun}}
     <section id="upload-status" data-upload-status="overrun">
       <div class="upload__panel" data-test-upload-inspection-overrun>
-        <p class="upload__description">Readplace couldn't finish checking this book. Upload it again.</p>
-        <a href="{{overrun.uploadAgainUrl}}" data-test-upload-again>Upload again</a>
+        <p class="upload__description">{{t "uploadPage.review.overrun"}}</p>
+        <a href="{{overrun.uploadAgainUrl}}" data-test-upload-again>{{t "uploadPage.review.uploadAgain"}}</a>
       </div>
     </section>
     {{/if}}
@@ -24,7 +24,7 @@
           {{#each review.sectionTitles}}<li data-test-upload-section>{{this}}</li>{{/each}}
         </ol>
         <form method="post" action="{{review.commitUrl}}" data-test-upload-commit-form>
-          <button class="btn btn--primary upload__submit" type="submit">Save to my library</button>
+          <button class="btn btn--primary upload__submit" type="submit">{{t "uploadPage.review.save"}}</button>
         </form>
       </div>
     </section>
@@ -34,9 +34,9 @@
       <div class="upload__panel" data-test-upload-timed-review>
         <h2 data-test-upload-heading>{{timed_review.heading}}</h2>
         <p class="upload__description" data-test-upload-duration>{{timed_review.transcriptMinutes}} min</p>
-        <p class="upload__description" data-test-transcript-minutes>Uses {{timed_review.transcriptMinutes}} of your {{timed_review.allowanceMinutes}} transcript minutes today</p>
+        <p class="upload__description" data-test-transcript-minutes>{{t "uploadPage.review.transcriptMinutes" used=timed_review.transcriptMinutes allowance=timed_review.allowanceMinutes}}</p>
         <form method="post" action="{{timed_review.commitUrl}}" data-test-upload-commit-form>
-          <button class="btn btn--primary upload__submit" type="submit">Save to my library</button>
+          <button class="btn btn--primary upload__submit" type="submit">{{t "uploadPage.review.save"}}</button>
         </form>
       </div>
     </section>
@@ -45,7 +45,7 @@
     <section id="upload-status" data-upload-status="too-long">
       <div class="upload__panel">
         <p class="upload__description" data-test-upload-notice>{{too_long.notice}}</p>
-        <a href="{{too_long.uploadAgainUrl}}" data-test-upload-again>Upload again</a>
+        <a href="{{too_long.uploadAgainUrl}}" data-test-upload-again>{{t "uploadPage.review.uploadAgain"}}</a>
       </div>
     </section>
     {{/if}}
@@ -53,7 +53,7 @@
     <section id="upload-status" data-upload-status="rejected">
       <div class="upload__panel">
         <p class="upload__description" data-test-upload-notice>{{rejected.notice}}</p>
-        <a href="{{rejected.uploadAgainUrl}}" data-test-upload-again>Upload again</a>
+        <a href="{{rejected.uploadAgainUrl}}" data-test-upload-again>{{t "uploadPage.review.uploadAgain"}}</a>
       </div>
     </section>
     {{/if}}

@@ -24,8 +24,8 @@ const INBOX_ADDRESSES_SOURCE = "inbox-addresses";
 const STATUS_TOAST_DISMISS_MS = 6000;
 
 const BACK_LINKS: Record<CustomEmailsOrigin, { href: string; label: string; content: string }> = {
-	inbox: { href: INBOX_PATH, label: "Inbox", content: "back-to-inbox" },
-	newsletters: { href: NEWSLETTERS_PATH, label: "Connectors", content: "back-to-newsletters" },
+	inbox: { href: INBOX_PATH, label: t("customEmails.page.back.inbox"), content: "back-to-inbox" },
+	newsletters: { href: NEWSLETTERS_PATH, label: t("customEmails.page.back.newsletters"), content: "back-to-newsletters" },
 };
 
 function trackAddresses(href: string, content: string): string {
@@ -58,7 +58,7 @@ export function InboxPage(params: {
 		params.createdName === undefined
 			? ""
 			: renderToast({
-					message: `Created the custom email "${params.createdName}" — it's live in the list below`,
+					message: t("customEmails.page.createdToast", { name: params.createdName }),
 					dismissMs: STATUS_TOAST_DISMISS_MS,
 					actions: [],
 				});
@@ -115,8 +115,8 @@ export function InboxPage(params: {
 
 	return {
 		seo: {
-			title: "From My Custom Emails — Readplace",
-			description: "Your custom emails for forwarding newsletters to Readplace.",
+			title: t("customEmails.page.seo.title"),
+			description: t("customEmails.page.seo.description"),
 			canonicalUrl: CUSTOM_EMAILS_PATH,
 			robots: "noindex, nofollow",
 		},

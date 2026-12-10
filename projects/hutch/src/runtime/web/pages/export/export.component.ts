@@ -63,8 +63,8 @@ function contentOf(params: ExportPageParams): Pick<PageBody, "content" | "status
 export function ExportPage(params: ExportPageParams): PageBody {
 	return {
 		seo: {
-			title: "Export your data — Readplace",
-			description: "Download a list of the articles you saved on Readplace.",
+			title: t("exportPage.meta.title"),
+			description: t("exportPage.meta.description"),
 			canonicalUrl: "/export",
 			robots: "noindex, nofollow",
 		},

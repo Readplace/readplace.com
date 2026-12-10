@@ -7,7 +7,7 @@ import { renderEmailCard } from "../../email-card";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t, tPlural } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const TEMPLATE = readFileSync(
 	join(__dirname, "user-data-export-email.template.html"),
@@ -23,7 +23,7 @@ export function buildUserDataExportEmailHtml(params: {
 		titleHtml: t("userDataExportEmail.title"),
 		body: render(TEMPLATE, {
 			downloadUrl,
-			articleCountLabel: `${articleCount} article${articleCount === 1 ? "" : "s"}`,
+			articleCountLabel: tPlural("userDataExportEmail.articleCount", { count: articleCount }),
 			ttlDays: EXPORT_DOWNLOAD_TTL_DAYS,
 			colors: EMAIL_COLORS,
 		}),

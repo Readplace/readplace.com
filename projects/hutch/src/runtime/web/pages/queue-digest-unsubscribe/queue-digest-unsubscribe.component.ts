@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { render, withInternalTracking } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 import type { UnsubscribeSource } from "@packages/web-analytics";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchEmails } from "@packages/translations/hutch-emails";
 
 import {
 	QUEUE_DIGEST_EMAIL_SUBJECT,
@@ -10,6 +12,8 @@ import {
 	UNSUBSCRIBE_LABEL,
 } from "../../queue-digest-email";
 import { QUEUE_DIGEST_UNSUBSCRIBE_STYLES } from "./queue-digest-unsubscribe.styles";
+
+const { t } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const QUEUE_DIGEST_UNSUBSCRIBE_TEMPLATE = readFileSync(
 	join(__dirname, "queue-digest-unsubscribe.template.html"),
@@ -25,25 +29,25 @@ export type QueueDigestUnsubscribeState =
 
 type QueueDigestUnsubscribeKind = QueueDigestUnsubscribeState["kind"];
 
-const OTHER_EMAILS_CONTINUE = "Emails about your account and billing still arrive.";
+const OTHER_EMAILS_CONTINUE = t("queueDigestUnsubscribe.otherEmailsContinue");
 
 const QUEUE_DIGEST_UNSUBSCRIBE_CONTENT: Record<
 	QueueDigestUnsubscribeKind,
 	{ title: string; body: string; statusCode: number }
 > = {
 	confirm: {
-		title: `${UNSUBSCRIBE_LABEL}?`,
-		body: `You'll stop getting "${QUEUE_DIGEST_EMAIL_SUBJECT}" and Readplace's other check-in emails. ${OTHER_EMAILS_CONTINUE}`,
+		title: t("queueDigestUnsubscribe.confirm.title", { label: UNSUBSCRIBE_LABEL }),
+		body: `${t("queueDigestUnsubscribe.confirm.body", { subject: QUEUE_DIGEST_EMAIL_SUBJECT })} ${OTHER_EMAILS_CONTINUE}`,
 		statusCode: 200,
 	},
 	done: {
-		title: "You've stopped these emails",
-		body: `Readplace won't send you "${QUEUE_DIGEST_EMAIL_SUBJECT}" or other check-in emails again. ${OTHER_EMAILS_CONTINUE}`,
+		title: t("queueDigestUnsubscribe.done.title"),
+		body: `${t("queueDigestUnsubscribe.done.body", { subject: QUEUE_DIGEST_EMAIL_SUBJECT })} ${OTHER_EMAILS_CONTINUE}`,
 		statusCode: 200,
 	},
 	invalid: {
-		title: "Couldn't read this unsubscribe link",
-		body: `The link is incomplete or has been changed. Use the "${UNSUBSCRIBE_LABEL}" link at the bottom of your latest email from Readplace.`,
+		title: t("queueDigestUnsubscribe.invalid.title"),
+		body: t("queueDigestUnsubscribe.invalid.body", { label: UNSUBSCRIBE_LABEL }),
 		statusCode: 400,
 	},
 };

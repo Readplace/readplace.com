@@ -3,7 +3,7 @@
         <h1 class="auth-card__title">{{heading}}</h1>
         <p class="oauth-callback__text">{{body}}</p>
         {{#each returnLinks}}
-        <a class="btn {{variantClass}} oauth-obsidian__return" href="{{href}}" data-test-return>Return to Obsidian</a>
+        <a class="btn {{variantClass}} oauth-obsidian__return" href="{{href}}" data-test-return>{{t "oauthObsidian.returnLink"}}</a>
         {{/each}}
       </div>
     </main>

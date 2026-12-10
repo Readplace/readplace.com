@@ -32,6 +32,10 @@ import {
 } from "../../onboarding/native-client";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import type { ReadlistShared, } from "./readlist-shared";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
+
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 const READLIST_PURGE_PAGE_SIZE = 25;
 
@@ -189,7 +193,7 @@ export function initReadlistQueueRoutes(
 			answer({
 				landing: buildReadlistUrl({ readlist: decision.slug }),
 				scroll: "top",
-				announcement: `Readlist renamed to ${decision.label}.`,
+				announcement: t("readlistRename.announcement", { label: decision.label }),
 				siren: { location: readlistHref({ readlist: decision.slug, readlistKey: readlistQueryKeyOf(req) }) },
 			});
 		},

@@ -1,4 +1,6 @@
 import assert from "node:assert";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { shell } from "@packages/translations/shell";
 import {
 	BANNER_AREA_STYLES,
 	BANNER_BAR_STYLES,
@@ -105,10 +107,11 @@ const TOAST_SCRIPT = `<script src="/client-dist/toast.client.js" defer></script>
 
 const MENU_SCRIPT = `<script src="/client-dist/menu.client.js" defer></script>`;
 
-export const OFFLINE_BANNER_TEXT =
-	"Your internet is not working, your reading is offline. Readplace is read-only until you're back online.";
+const { t } = translator(shell, DEFAULT_LOCALE);
 
-export const NEWER_VERSION_BANNER_TEXT = "There's a newer version of this article reader, want to refresh?";
+export const OFFLINE_BANNER_TEXT = t("offlineBanner.message");
+
+export const NEWER_VERSION_BANNER_TEXT = t("newerVersionBanner.message");
 
 const offlineIndicatorScript = (cspNonce: CspNonce) => `
 <script nonce="${cspNonce}">

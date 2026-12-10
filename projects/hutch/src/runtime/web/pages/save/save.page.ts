@@ -11,6 +11,10 @@ import { SAVE_OUTCOMES } from "@packages/web-analytics";
 import { saveClientOf } from "../../shared/save-client";
 import { setPendingSaveId } from "../../pending-save";
 import { readerErrorLink, SaveErrorPage } from "./save-error.component";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
 const SaveUrlSchema = z.url();
 
@@ -36,7 +40,7 @@ export function initSaveRoutes(deps: {
 
 		if (!url) {
 			const link = readerErrorLink({ signedIn: req.userId !== undefined, source: "save-error" });
-			sendComponent(req, res, Base(SaveErrorPage({ ...link, title: "No article URL provided" }), await deps.buildBannerState(req)));
+			sendComponent(req, res, Base(SaveErrorPage({ ...link, title: t("saveError.noArticleUrl") }), await deps.buildBannerState(req)));
 			return;
 		}
 

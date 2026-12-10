@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { shell } from "@packages/translations/shell";
 import { findIconSvg, type IconName, type IconVariant } from "@packages/ui-icons";
 import { render } from "./render";
 import {
@@ -50,7 +52,13 @@ type NavGroupDisplayModel = Omit<NavGroup, "items"> & {
 	userMenu?: NavUserMenu;
 };
 
-const ANONYMOUS_USER_MENU: NavUserMenu = { initials: "", name: "Account", ariaLabel: "Account menu" };
+const { t } = translator(shell, DEFAULT_LOCALE);
+
+const ANONYMOUS_USER_MENU: NavUserMenu = {
+	initials: "",
+	name: t("nav.userMenu.anonymousName"),
+	ariaLabel: t("nav.userMenu.anonymousAriaLabel"),
+};
 
 function userMenuFrom(user: SignedInUser | undefined): NavUserMenu {
 	if (user === undefined) return ANONYMOUS_USER_MENU;
@@ -59,8 +67,8 @@ function userMenuFrom(user: SignedInUser | undefined): NavUserMenu {
 		name: user.displayName ?? user.email,
 		ariaLabel:
 			user.displayName === undefined
-				? `Account menu for ${user.email}`
-				: `Account menu for ${user.displayName} (${user.email})`,
+				? t("nav.userMenu.ariaLabelForEmail", { email: user.email })
+				: t("nav.userMenu.ariaLabelForNamedUser", { name: user.displayName, email: user.email }),
 	};
 }
 

@@ -15,6 +15,8 @@ import type {
 } from "@packages/provider-contracts/auth";
 import type { RevokeOtherUserOAuthGrants } from "@packages/provider-contracts/oauth";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAccount } from "@packages/translations/hutch-account";
 import { SESSION_COOKIE_NAME } from "@packages/web-session";
 import { requireCspNonce, sendComponent, withInternalTracking } from "@packages/web-shell";
 import { ChangePasswordPage, renderChangePasswordForm } from "../../auth/auth.component";
@@ -42,6 +44,8 @@ import {
 } from "./account.url";
 import { accountPageScripts } from "./account.component";
 
+const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+
 const ACCOUNT_PASSWORD_SOURCE = "account-password";
 const CHANGE_PASSWORD_CARD_SELECTOR = "#change-password-card";
 const LOGIN_URL = "/login";
@@ -50,8 +54,8 @@ const ChangePasswordRefusalSchema = z.enum(CHANGE_PASSWORD_REFUSALS);
 
 const REFUSAL_ERRORS: Record<ChangePasswordRefusal, ComponentError> = {
 	"current-missing": { fieldName: "currentPassword", message: CURRENT_PASSWORD_MISSING_MESSAGE },
-	"current-incorrect": { fieldName: "currentPassword", message: "Current password is incorrect" },
-	"too-many-attempts": { fieldName: "currentPassword", message: "Too many attempts — try again later" },
+	"current-incorrect": { fieldName: "currentPassword", message: t("accountPassword.currentIncorrect") },
+	"too-many-attempts": { fieldName: "currentPassword", message: t("accountPassword.tooManyAttempts") },
 	"password-short": { fieldName: "password", message: PASSWORD_TOO_SHORT_MESSAGE },
 	"confirm-missing": { fieldName: "confirmPassword", message: CONFIRM_PASSWORD_MISSING_MESSAGE },
 	mismatch: { fieldName: "confirmPassword", message: PASSWORDS_MISMATCH_MESSAGE },

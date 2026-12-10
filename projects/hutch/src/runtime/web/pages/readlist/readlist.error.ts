@@ -24,9 +24,9 @@ import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import { SAVE_REFUSAL_CODES } from "@packages/web-analytics";
 import type { AddLinkFormError } from "./readlist-add-link.component";
 
-export const SAVE_FAILED_MESSAGE = "Couldn't save this article. Try again.";
+const { t, tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+export const SAVE_FAILED_MESSAGE = t("readlistErrors.saveFailed");
 
 export const DAILY_SAVE_LIMIT_FORM_ERROR: AddLinkFormError = { message: t("readlistSaveLimit.formError") };
 
@@ -40,20 +40,20 @@ const SAVEABLE_URL_REJECTION_COPY: Record<
 	{ fieldMessage: string; skippedLabel: string }
 > = {
 	malformed_url: {
-		fieldMessage: "Enter a valid article link.",
-		skippedLabel: "Invalid link",
+		fieldMessage: t("readlistErrors.rejection.malformedUrl.field"),
+		skippedLabel: t("readlistErrors.rejection.malformedUrl.skipped"),
 	},
 	unsupported_scheme: {
-		fieldMessage: "Only http:// and https:// links are supported.",
-		skippedLabel: "Unsupported link",
+		fieldMessage: t("readlistErrors.rejection.unsupportedScheme.field"),
+		skippedLabel: t("readlistErrors.rejection.unsupportedScheme.skipped"),
 	},
 	private_network: {
-		fieldMessage: "Private or local network links can't be saved.",
-		skippedLabel: "Private or local network link",
+		fieldMessage: t("readlistErrors.rejection.privateNetwork.field"),
+		skippedLabel: t("readlistErrors.rejection.privateNetwork.skipped"),
 	},
 	private_item: {
-		fieldMessage: "Private upload links can't be saved.",
-		skippedLabel: "Private upload link",
+		fieldMessage: t("readlistErrors.rejection.privateItem.field"),
+		skippedLabel: t("readlistErrors.rejection.privateItem.skipped"),
 	},
 };
 
@@ -75,11 +75,13 @@ export const READLIST_PIN_LIMIT_MESSAGE = t("readlistNav.pin.alerts.limit.body",
 
 export const READLIST_NOTICE_SAVE_QUEUED = "save_queued";
 
-const READLIST_NAME_LENGTH_MESSAGE = `Give the readlist a name of ${READLIST_LABEL_MAX_LENGTH} characters or fewer.`;
+const READLIST_NAME_LENGTH_MESSAGE = t("readlistErrors.nameLength", { max: READLIST_LABEL_MAX_LENGTH });
 
-export const READLIST_LIMIT_MESSAGE = `You can create up to ${READLIST_MAX_PER_USER} readlists. Delete an existing readlist before creating a new one.`;
+export const READLIST_LIMIT_MESSAGE = t("readlistErrors.limit", { max: READLIST_MAX_PER_USER });
 
-export const READLIST_PURPOSE_INVALID_MESSAGE = `Say what this readlist is for, in up to ${new Intl.NumberFormat(DEFAULT_LOCALE).format(READLIST_PURPOSE_MAX_LENGTH)} characters.`;
+export const READLIST_PURPOSE_INVALID_MESSAGE = t("readlistErrors.purposeInvalid", {
+	max: new Intl.NumberFormat(DEFAULT_LOCALE).format(READLIST_PURPOSE_MAX_LENGTH),
+});
 
 export type ReadlistCreateDialogRejection = ReadlistCreateRejection | "name-taken" | "invalid-purpose";
 
@@ -88,10 +90,10 @@ export const READLIST_CREATE_REJECTIONS: Record<ReadlistCreateDialogRejection, {
 		message: READLIST_NAME_LENGTH_MESSAGE,
 	},
 	"reserved-name": {
-		message: "Pick a name other than All, the readlist that holds every save.",
+		message: t("readlistErrors.reservedName"),
 	},
 	"name-taken": {
-		message: "You already have a readlist with that name, so pick another one.",
+		message: t("readlistErrors.nameTaken"),
 	},
 	"invalid-purpose": {
 		message: READLIST_PURPOSE_INVALID_MESSAGE,
@@ -100,18 +102,17 @@ export const READLIST_CREATE_REJECTIONS: Record<ReadlistCreateDialogRejection, {
 
 export const READLIST_RENAME_REJECTIONS: Record<ReadlistRenameRejection, { message: string }> = {
 	"unknown-readlist": {
-		message: "That readlist no longer exists.",
+		message: t("readlistErrors.unknownReadlist"),
 	},
 	"invalid-name": {
 		message: READLIST_NAME_LENGTH_MESSAGE,
 	},
 	"name-taken": {
-		message:
-			"You already have a readlist with that name, and it's too long to number. Try a shorter one.",
+		message: t("readlistErrors.nameTakenTooLong"),
 	},
 };
 
-export const READLIST_UNKNOWN_ARTICLE_MESSAGE = "That article isn't in this readlist.";
+export const READLIST_UNKNOWN_ARTICLE_MESSAGE = t("readlistErrors.unknownArticle");
 
 type HttpErrorMessageMapping = (query: Record<string, unknown>) => string | undefined;
 
@@ -142,7 +143,7 @@ export function statusFlashFor(input: {
 	changed: "read" | "unread";
 }): StatusFlash {
 	return {
-		message: input.changed === "read" ? "Marked as read" : "Marked as unread",
+		message: input.changed === "read" ? t("readlistFlash.markedRead") : t("readlistFlash.markedUnread"),
 		undoArticleId: input.articleId,
 		undoStatus: input.changed === "read" ? "unread" : "read",
 	};
@@ -190,8 +191,6 @@ interface SeveralAddedFlash {
 
 export type MoveFlash = (SingleMoveFlash | SeveralAddedFlash) & { pickedDecision?: string };
 
-const { tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
-
 const MoveFlashQuerySchema = z.object({
 	picked_decision: z.string().optional(),
 	moved_article: ReaderArticleHashIdSchema,
@@ -201,12 +200,12 @@ const MoveFlashQuerySchema = z.object({
 
 function moveFlashCopy(move: { from: ReadlistRef; to: ReadlistRef }): Omit<SingleMoveFlash, "articleId"> {
 	if (move.from.slug === DEFAULT_READLIST_SLUG) {
-		return { message: `Added to ${move.to.label}`, undoFrom: move.to.slug, undoTo: DEFAULT_READLIST_SLUG };
+		return { message: t("readlistFlash.addedTo", { label: move.to.label }), undoFrom: move.to.slug, undoTo: DEFAULT_READLIST_SLUG };
 	}
 	if (move.to.slug === DEFAULT_READLIST_SLUG) {
-		return { message: `Removed from ${move.from.label}`, undoFrom: DEFAULT_READLIST_SLUG, undoTo: move.from.slug };
+		return { message: t("readlistFlash.removedFrom", { label: move.from.label }), undoFrom: DEFAULT_READLIST_SLUG, undoTo: move.from.slug };
 	}
-	return { message: `Moved to ${move.to.label}`, undoFrom: move.to.slug, undoTo: move.from.slug };
+	return { message: t("readlistFlash.movedTo", { label: move.to.label }), undoFrom: move.to.slug, undoTo: move.from.slug };
 }
 
 function moveFlashFor(input: {

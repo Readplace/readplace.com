@@ -118,7 +118,7 @@ export function initForgotPasswordRoutes(deps: ForgotPasswordDependencies): Rout
 		if (!token) {
 			sendComponent(
 				req, res,
-				Base(ResetPasswordPage({ error: "No reset token provided." }, { statusCode: 400 }), bannerStateFromRequest(req)),
+				Base(ResetPasswordPage({ error: t("resetPassword.failed.noToken") }, { statusCode: 400 }), bannerStateFromRequest(req)),
 			);
 			return;
 		}
@@ -133,7 +133,7 @@ export function initForgotPasswordRoutes(deps: ForgotPasswordDependencies): Rout
 		if (!token) {
 			sendComponent(
 				req, res,
-				Base(ResetPasswordPage({ error: "No reset token provided." }, { statusCode: 400 }), bannerStateFromRequest(req)),
+				Base(ResetPasswordPage({ error: t("resetPassword.failed.noToken") }, { statusCode: 400 }), bannerStateFromRequest(req)),
 			);
 			return;
 		}
@@ -161,7 +161,7 @@ export function initForgotPasswordRoutes(deps: ForgotPasswordDependencies): Rout
 			sendComponent(
 				req, res,
 				Base(ResetPasswordPage(
-					{ error: "This reset link is invalid or has already been used." },
+					{ error: t("resetPassword.failed.invalidLink") },
 					{ statusCode: 400 },
 				), bannerStateFromRequest(req)),
 			);

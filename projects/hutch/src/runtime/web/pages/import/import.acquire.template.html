@@ -1,7 +1,7 @@
     <main class="import import--acquire">
       <div class="import__layout">
         <header class="import__header">
-          <h1 class="import__title">Import links to your readlist</h1>
+          <h1 class="import__title">{{t "importAcquire.title"}}</h1>
           <p class="import__intro" data-test-import-intro>{{intro}}</p>
         </header>
         {{{tabsHtml}}}
@@ -11,21 +11,21 @@
         <aside class="import__rail" data-test-section="import-how-it-works">
           <details class="disclosure-card" open>
             <summary class="disclosure-card__header">
-              <h2 class="disclosure-card__title">How it works</h2>
+              <h2 class="disclosure-card__title">{{t "importAcquire.howItWorks.title"}}</h2>
               <span class="disclosure-card__chevron">{{icon "chevron-down"}}</span>
             </summary>
             <ol class="disclosure-card__body import__steps" role="list">
               <li class="import__step">
-                <strong class="import__step-title">Paste a link or upload a file</strong>
-                <span class="import__step-text">Any page URL works &mdash; a newsletter issue, a blogroll, a link roundup &mdash; as does any text-shaped file: HTML, JSON, CSV, or plain text.</span>
+                <strong class="import__step-title">{{t "importAcquire.howItWorks.paste.title"}}</strong>
+                <span class="import__step-text">{{t "importAcquire.howItWorks.paste.text"}}</span>
               </li>
               <li class="import__step">
-                <strong class="import__step-title">Review the extracted links</strong>
-                <span class="import__step-text">Readplace lists every URL it found; untick the ones you don't want.</span>
+                <strong class="import__step-title">{{t "importAcquire.howItWorks.review.title"}}</strong>
+                <span class="import__step-text">{{t "importAcquire.howItWorks.review.text"}}</span>
               </li>
               <li class="import__step">
-                <strong class="import__step-title">Sign in to save</strong>
-                <span class="import__step-text">Saving the selection to your reading readlist is the only step that asks for an account.</span>
+                <strong class="import__step-title">{{t "importAcquire.howItWorks.signIn.title"}}</strong>
+                <span class="import__step-text">{{t "importAcquire.howItWorks.signIn.text"}}</span>
               </li>
             </ol>
           </details>
@@ -33,25 +33,25 @@
         <section class="import__sources" data-test-section="import-sources">
           <details class="disclosure-card" open>
             <summary class="disclosure-card__header">
-              <h2 class="disclosure-card__title">What you can import</h2>
+              <h2 class="disclosure-card__title">{{t "importAcquire.sources.title"}}</h2>
               <span class="disclosure-card__chevron">{{icon "chevron-down"}}</span>
             </summary>
             <ul class="disclosure-card__body import__source-list" role="list">
               <li class="import__source">
-                <strong class="import__source-title">Newsletters and blogrolls</strong>
-                <span class="import__source-text">Paste the page URL and Readplace collects every link it points to.</span>
+                <strong class="import__source-title">{{t "importAcquire.sources.newsletters.title"}}</strong>
+                <span class="import__source-text">{{t "importAcquire.sources.newsletters.text"}}</span>
               </li>
               <li class="import__source">
-                <strong class="import__source-title">Browser bookmarks</strong>
-                <span class="import__source-text">Upload the HTML file Chrome, Firefox, Safari, or Edge exports.</span>
+                <strong class="import__source-title">{{t "importAcquire.sources.bookmarks.title"}}</strong>
+                <span class="import__source-text">{{t "importAcquire.sources.bookmarks.text"}}</span>
               </li>
               <li class="import__source">
-                <strong class="import__source-title">Pocket exports</strong>
-                <span class="import__source-text">Upload the CSV file Pocket produced. Lost it? The <a href="{{track '/blog/pocket-migration' source='import-acquire' content='pocket-guide'}}">Pocket recovery guide</a> covers getting your list back.</span>
+                <strong class="import__source-title">{{t "importAcquire.sources.pocket.title"}}</strong>
+                <span class="import__source-text">{{t "importAcquire.sources.pocket.before"}} <a href="{{track '/blog/pocket-migration' source='import-acquire' content='pocket-guide'}}">{{t "importAcquire.sources.pocket.link"}}</a> {{t "importAcquire.sources.pocket.after"}}</span>
               </li>
               <li class="import__source">
-                <strong class="import__source-title">Anything text-shaped</strong>
-                <span class="import__source-text">OPML, CSV, Markdown, notes; any file with http(s):// URLs in it.</span>
+                <strong class="import__source-title">{{t "importAcquire.sources.text.title"}}</strong>
+                <span class="import__source-text">{{t "importAcquire.sources.text.text"}}</span>
               </li>
             </ul>
           </details>

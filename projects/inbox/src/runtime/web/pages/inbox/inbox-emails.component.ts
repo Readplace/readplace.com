@@ -1,4 +1,6 @@
 import { INBOX_PATH } from "@packages/domain/inbox";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { inbox } from "@packages/translations/inbox";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, renderIllustration } from "@packages/web-shell";
@@ -16,6 +18,8 @@ import type {
 import { renderNewsletterLinksLine } from "../newsletter-links/newsletter-links-line.component";
 import { NEWSLETTER_LINKS_STYLES } from "../newsletter-links/newsletter-links.styles";
 import type { NewsletterLinksLine } from "@packages/domain/article";
+
+const { t } = translator(inbox, DEFAULT_LOCALE);
 
 const INBOX_EMAILS_TEMPLATE = readFileSync(
 	join(__dirname, "inbox-emails.template.html"),
@@ -79,8 +83,8 @@ export function InboxEmailsPage(
 ): PageBody {
 	return {
 		seo: {
-			title: "Inbox — Readplace",
-			description: "Newsletters forwarded to your Readplace inbox.",
+			title: t("inboxEmails.seo.title"),
+			description: t("inboxEmails.seo.description"),
 			canonicalUrl: INBOX_PATH,
 			// Personal data: never index a user's received mail.
 			robots: "noindex, nofollow",

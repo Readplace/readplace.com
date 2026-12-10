@@ -176,7 +176,7 @@ function buildDangerZone(vm: AccountViewModel) {
 			popoverTargetAttrs: render(' popovertarget="{{id}}" popovertargetaction="hide"', {
 				id: DELETE_ACCOUNT_POPOVER_ID,
 			}),
-			labelHtml: render("{{label}}", { label: "Cancel" }),
+			labelHtml: render("{{label}}", { label: t("account.danger.dialog.cancel") }),
 		},
 		{
 			type: "submit",
@@ -204,8 +204,8 @@ function buildDangerZone(vm: AccountViewModel) {
 		dialogHtml: renderConfirmPopover({
 			id: DELETE_ACCOUNT_POPOVER_ID,
 			key: "delete-account",
-			title: "Delete your account?",
-			body: "This deletes your account, every saved article, and your reading history. It can't be undone.",
+			title: t("account.danger.dialog.title"),
+			body: t("account.danger.dialog.body"),
 			actionsHtml: render(ACCOUNT_DANGER_FORM_TEMPLATE, {
 				...sharedFormFields,
 				placement: "dialog",
@@ -345,8 +345,8 @@ export function AccountPage(
 	const surface = page.surface;
 	return {
 		seo: {
-			title: "Account — Readplace",
-			description: "Manage your account, billing and preferences.",
+			title: t("account.seoTitle"),
+			description: t("account.seoDescription"),
 			canonicalUrl: "/account",
 			robots: "noindex, nofollow",
 		},

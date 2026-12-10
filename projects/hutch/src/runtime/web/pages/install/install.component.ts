@@ -20,6 +20,8 @@ import type {
 } from "@packages/supported-clients";
 
 import { switchHelpers } from "../../handlebars-switch";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { BROWSER_EXTENSIONS_OR } from "../../shared/client-enumerations";
 import { MCP_GUIDE_PATH, MCP_SERVER_URL } from "../../shared/assistant-roster";
 import { SAVE_INTENT_PROMPT } from "../mcp";
@@ -35,6 +37,8 @@ import { GEMINI_MCP_ADD_COMMAND } from "../../shared/mcp-connect-commands";
 import { firefoxS3Config } from "browser-extension-core/s3-config";
 
 const INSTALL_TEMPLATE = readFileSync(join(__dirname, "install.template.html"), "utf-8");
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 /** The install page's per-phone-app SEO material — the sentence fragments and
  * the store-listing structured data — one entry per ADVERTISED phone app, so
@@ -106,9 +110,9 @@ const INSTALL_COPY_SCRIPT = `<script src="/client-dist/clipboard-copy.client.js"
  * ClientCategory, so a new category is a compile error here until it is given a
  * tab section — which is what makes /install the place a category is "added". */
 const CATEGORY_TAB_GROUPS = {
-	contentCapture: { slug: "browsers", label: "Browsers & Devices" },
-	urlOnly: { slug: "ai", label: "AI Assistants" },
-	notesSync: { slug: "notes", label: "Notes Apps" },
+	contentCapture: { slug: "browsers", label: t("installPage.groups.browsers") },
+	urlOnly: { slug: "ai", label: t("installPage.groups.ai") },
+	notesSync: { slug: "notes", label: t("installPage.groups.notes") },
 } as const satisfies Record<ClientCategory, { slug: string; label: string }>;
 
 type BucketKey = (typeof CATEGORY_TAB_GROUPS)[keyof typeof CATEGORY_TAB_GROUPS]["slug"];
@@ -197,10 +201,10 @@ function buildTabGroups(active: ClientName): InstallTabGroup[] {
 }
 
 const BROWSER_SETUP_OUTRO =
-	"You sign in once and your readlist syncs across every browser and device. Right-click to save all your open tabs, or a link you haven't opened yet.";
+	t("installPage.browser.outro");
 
 const APP_SETUP_OUTRO =
-	"Save what you want to read while you're out, then read it in the app or at readplace.com when you have the time. Any feedback is welcome in-app.";
+	t("installPage.nativeApp.outro");
 
 interface NativeAppDemoCopy {
 	platform: NativeClientPlatform;
@@ -215,15 +219,15 @@ interface NativeAppDemoCopy {
 const IPHONE_DEMO = {
 	platform: "ios",
 	ariaLabel:
-		"Saving a page to Readplace from the iOS share sheet, and the article arriving at the top of the reading list",
-	caption: "Tap Share in any browser, choose Readplace, and the page is in your readlist.",
+		t("installPage.nativeApp.iphone.demoAriaLabel"),
+	caption: t("installPage.nativeApp.demoCaption"),
 } satisfies NativeAppDemoCopy;
 
 const ANDROID_DEMO = {
 	platform: "android",
 	ariaLabel:
-		"Saving a page to Readplace from the Android share sheet, and the article arriving at the top of the reading list",
-	caption: "Tap Share in any browser, choose Readplace, and the page is in your readlist.",
+		t("installPage.nativeApp.android.demoAriaLabel"),
+	caption: t("installPage.nativeApp.demoCaption"),
 } satisfies NativeAppDemoCopy;
 
 /** The panel copy each client GROUP needs. Indexed by the group a client
@@ -264,38 +268,38 @@ const PANEL_DATA = {
 	firefox: {
 		group: "browserExtension",
 		intro:
-			"The extension saves the full page you're reading — the rendered article, not just what a link-only fetch would see.",
-		ctaLabel: "Install Readplace for Firefox",
+			t("installPage.browser.firefox.intro"),
+		ctaLabel: t("installPage.browser.firefox.cta"),
 		ctaTestId: "download-firefox",
 		demoBrowser: "firefox",
 		demoAriaLabel:
-			"Pinning Readplace to the Firefox toolbar from the extensions menu, then saving the page in one click",
-		demoCaption: "Pin Readplace once, then one click saves whatever you're reading.",
+			t("installPage.browser.firefox.demoAriaLabel"),
+		demoCaption: t("installPage.browser.demoCaption"),
 	},
 	chrome: {
 		group: "browserExtension",
-		intro: "Works in Chrome, Edge, Brave, and other Chromium browsers.",
-		ctaLabel: "Install Readplace for Chrome",
+		intro: t("installPage.browser.chrome.intro"),
+		ctaLabel: t("installPage.browser.chrome.cta"),
 		ctaTestId: "download-chrome",
 		demoBrowser: "chrome",
 		demoAriaLabel:
-			"Pinning Readplace to the Chrome toolbar from the extensions menu, then saving the page in one click",
-		demoCaption: "Pin Readplace once, then one click saves whatever you're reading.",
+			t("installPage.browser.chrome.demoAriaLabel"),
+		demoCaption: t("installPage.browser.demoCaption"),
 	},
 	iphone: {
 		group: "nativeApp",
-		title: "Readplace on iPhone",
-		lead: "Save links from any browser on your iPhone — no copy-paste, and no need to open the app to save. The same app runs on your Mac.",
-		cta: { href: IPHONE_APP_STORE_URL, label: "Install Readplace for iPhone", testId: "download-iphone" },
+		title: t("installPage.nativeApp.iphone.title"),
+		lead: t("installPage.nativeApp.iphone.lead"),
+		cta: { href: IPHONE_APP_STORE_URL, label: t("installPage.nativeApp.iphone.cta"), testId: "download-iphone" },
 		demo: IPHONE_DEMO,
 		outro: APP_SETUP_OUTRO,
 		outroTestId: "ios-setup-outro",
 	},
 	android: {
 		group: "nativeApp",
-		title: "Readplace on Android",
-		lead: "Save links from any browser on your Android phone — no copy-paste, and no need to open the app to save.",
-		cta: { href: ANDROID_PLAY_STORE_URL, label: "Install Readplace for Android", testId: "download-android" },
+		title: t("installPage.nativeApp.android.title"),
+		lead: t("installPage.nativeApp.android.lead"),
+		cta: { href: ANDROID_PLAY_STORE_URL, label: t("installPage.nativeApp.android.cta"), testId: "download-android" },
 		demo: ANDROID_DEMO,
 		outro: APP_SETUP_OUTRO,
 		outroTestId: "android-setup-outro",
@@ -303,36 +307,36 @@ const PANEL_DATA = {
 	chatgpt: {
 		group: "aiAssistant",
 		intro:
-			"Readplace is an official ChatGPT plugin. Add it in one click and ChatGPT can read your list and save links for you — the same MCP server, with no connector to configure.",
-		promptLabel: "Or just ask ChatGPT",
+			t("installPage.ai.chatgpt.intro"),
+		promptLabel: t("installPage.ai.chatgpt.promptLabel"),
 		prompt: "Connect to readplace.com so you can save pages to and read my reading list.",
 		requirement:
-			"You sign in to Readplace once when you add the plugin. The server URL above still works if you would rather add it as a custom connector yourself.",
+			t("installPage.ai.chatgpt.requirement"),
 	},
 	gemini: {
 		group: "aiAssistant",
 		intro:
-			"The same MCP server connects from the Gemini CLI. Add it once and Gemini can save pages to your readlist and read your list back, right inside the conversation.",
-		promptLabel: "Run this once",
+			t("installPage.ai.gemini.intro"),
+		promptLabel: t("installPage.ai.gemini.promptLabel"),
 		prompt: GEMINI_MCP_ADD_COMMAND,
 		requirement:
-			"Free from the Gemini CLI — no paid plan. Connecting inside the Gemini app instead needs Google AI Ultra, where custom connectors live in Gemini Spark.",
+			t("installPage.ai.gemini.requirement"),
 	},
 	claude: {
 		group: "aiAssistant",
 		intro:
-			"Readplace is listed in Claude's connector directory. Add it in one click and Claude can save pages to your readlist and read your list back — the same MCP server, with no connector to configure.",
-		promptLabel: "Or just ask Claude",
+			t("installPage.ai.claude.intro"),
+		promptLabel: t("installPage.ai.claude.promptLabel"),
 		prompt: "Connect to readplace.com so you can save pages to and read my reading list.",
 		requirement:
-			"You sign in to Readplace once when you add the connector. The server URL above still works if you would rather add it as a custom connector yourself.",
+			t("installPage.ai.claude.requirement"),
 	},
 	obsidian: {
 		group: "notesApp",
-		title: "Readplace in Obsidian",
-		ctaLabel: "Add Readplace to Obsidian",
+		title: t("installPage.obsidian.title"),
+		ctaLabel: t("installPage.obsidian.cta"),
 		ctaTestId: "obsidian-install",
-		setup: "On desktop, install and enable Readplace from Community plugins. In Settings → Readplace, sign in, approve the connection in your browser, then choose Return to Obsidian and run Sync now.",
+		setup: t("installPage.obsidian.setup"),
 	},
 } satisfies { [N in ClientName]: PanelCopy[ClientGroupOf<N>] };
 
@@ -434,7 +438,7 @@ function buildPanel(
 					prompt: data.prompt,
 					requirement: data.requirement,
 					directInstallUrl: client.install.directInstallUrl,
-					directInstallLabel: `Add Readplace to ${client.displayName}`,
+					directInstallLabel: t("installPage.ai.directInstall", { name: client.displayName }),
 				},
 			};
 		case "notesApp":
@@ -463,12 +467,12 @@ export function InstallPage(params: {
 	const panel = buildPanel(params.client, params.firefox, params.staticBaseUrl);
 	return {
 		seo: {
-			title: "Install Readplace — Browser, Phone, AI & Obsidian",
+			title: t("installPage.meta.title"),
 			description: `Install the Readplace browser extension for ${BROWSER_EXTENSIONS_OR}, ${Object.values(NATIVE_APP_SEO).map((app) => app.pitch).join(", ")}, connect your AI assistant, or sync saved articles into Obsidian.`,
 			canonicalUrl: "https://readplace.com/install",
 			appleItunesApp: APPLE_ITUNES_APP_META,
 			ogImage: `${params.staticBaseUrl}/screenshots/og-install-1200x630.png`,
-			ogImageAlt: "The Readplace readlist listing saved articles with thumbnails and short previews",
+			ogImageAlt: t("installPage.meta.ogImageAlt"),
 			structuredData: [
 				{
 					"@context": "https://schema.org",

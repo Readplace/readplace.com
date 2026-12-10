@@ -79,21 +79,21 @@ export interface IntegrationsIndexViewModel {
 }
 
 const STATUS_LABELS: Record<GmailConnectionState, string> = {
-	disconnected: "Not set up",
-	disconnecting: "Disconnecting…",
-	revoked: "Reconnect needed",
-	"filter-failed": "Needs attention",
-	"confirm-failed": "Needs attention",
-	"awaiting-confirmation": "Step 2 of 2",
-	"ready-to-filter": "Not forwarding yet",
-	filtering: "Connected",
+	disconnected: t("integrationsIndex.status.notSetUp"),
+	disconnecting: t("integrationsIndex.status.disconnecting"),
+	revoked: t("integrationsIndex.status.reconnectNeeded"),
+	"filter-failed": t("integrationsIndex.status.needsAttention"),
+	"confirm-failed": t("integrationsIndex.status.needsAttention"),
+	"awaiting-confirmation": t("integrationsIndex.status.stepTwoOfTwo"),
+	"ready-to-filter": t("integrationsIndex.status.notForwardingYet"),
+	filtering: t("integrationsIndex.status.connected"),
 };
 
 const FINISH_SETUP_ACTION: Omit<IntegrationActionViewModel, "trackSource" | "trackContent"> = {
 	key: "finish-setup",
 	method: "GET",
 	href: GMAIL_PATH,
-	label: "Finish setup",
+	label: t("integrationsIndex.actions.finishSetup"),
 	variant: "primary",
 	fields: [],
 	boost: true,
@@ -103,7 +103,7 @@ const MANAGE_ACTION: Omit<IntegrationActionViewModel, "trackSource" | "trackCont
 	key: "manage",
 	method: "GET",
 	href: GMAIL_PATH,
-	label: "Manage",
+	label: t("integrationsIndex.actions.manage"),
 	variant: "neutral",
 	fields: [],
 	boost: true,
@@ -117,7 +117,7 @@ const GMAIL_ACTIONS: Record<
 		key: "connect",
 		method: "POST",
 		href: GMAIL_CONNECT_PATH,
-		label: "Connect Gmail",
+		label: t("integrationsIndex.actions.connectGmail"),
 		variant: "primary",
 		fields: [],
 		boost: true,
@@ -133,7 +133,7 @@ const GMAIL_ACTIONS: Record<
 		key: "reconnect",
 		method: "POST",
 		href: GMAIL_CONNECT_PATH,
-		label: "Reconnect Gmail",
+		label: t("integrationsIndex.actions.reconnectGmail"),
 		variant: "primary",
 		fields: [],
 		boost: true,
@@ -141,23 +141,18 @@ const GMAIL_ACTIONS: Record<
 };
 
 export const GMAIL_CONNECT_ERRORS: Record<string, string> = {
-	oauth_denied: "You cancelled the Gmail connection, so nothing changed.",
-	oauth_state: "That Gmail connection link expired. Start again.",
-	oauth_scope:
-		"Readplace needs permission to manage forwarding rules. Connect again and leave that permission ticked.",
-	oauth_metadata_scope:
-		"Reconnect Gmail and allow Readplace to read message headers so you can choose senders from your mailbox. The newsletters you set up stay in place.",
-	oauth_metadata_scope_first_connect:
-		"Readplace needs permission to read message headers so you can choose senders from your mailbox. Connect again and leave that permission ticked.",
-	oauth_account_changed: "Disconnect your current Gmail account before connecting a different one.",
-	oauth_exchange: "Google couldn't complete the connection. Try again in a moment.",
-	oauth_signed_out:
-		"You were signed out before Google sent you back, so nothing was connected. Connect Gmail again.",
+	oauth_denied: t("integrationsIndex.connectErrors.denied"),
+	oauth_state: t("integrationsIndex.connectErrors.state"),
+	oauth_scope: t("integrationsIndex.connectErrors.scope"),
+	oauth_metadata_scope: t("integrationsIndex.connectErrors.metadataScope"),
+	oauth_metadata_scope_first_connect: t("integrationsIndex.connectErrors.metadataScopeFirstConnect"),
+	oauth_account_changed: t("integrationsIndex.connectErrors.accountChanged"),
+	oauth_exchange: t("integrationsIndex.connectErrors.exchange"),
+	oauth_signed_out: t("integrationsIndex.connectErrors.signedOut"),
 };
 
 export const GMAIL_NOTICES: Record<string, string> = {
-	gmail_disconnected:
-		"Gmail is disconnecting. I'm removing the Readplace filter and Readplace's access to your Google account. I can't remove the forwarding address, so in Gmail open Settings, See all settings, then Forwarding and POP/IMAP, and remove the address that starts with gmail-. If a filter forwarding to that address is still listed under Filters and Blocked Addresses, delete it too. Readplace keeps the newsletters you set up for this Gmail account, so they come back when you connect it again.",
+	gmail_disconnected: t("integrationsIndex.gmailDisconnectedNotice"),
 };
 
 function messagesFor(table: Record<string, string>, code: string | undefined): IntegrationsMessageViewModel[] {
@@ -171,8 +166,8 @@ function gmailRow(connection: GmailConnection | undefined): IntegrationRowViewMo
 	const state = gmailConnectionState(connection);
 	return {
 		key: "gmail",
-		name: "Newsletters from Gmail",
-		description: "Choose which newsletters Gmail forwards to Readplace and the readlists each one goes to.",
+		name: t("integrationsIndex.rows.gmail.name"),
+		description: t("integrationsIndex.rows.gmail.description"),
 		iconName: "mail",
 		beta: true,
 		accountEmail: connection?.accountEmail,
@@ -191,7 +186,7 @@ const GMAIL_UPGRADE_ACTIONS: Record<UpgradeStanding, IntegrationActionViewModel[
 		key: "upgrade-gmail",
 		method: "GET",
 		href: ACCOUNT_PLANS_URL,
-		label: "Upgrade",
+		label: t("integrationsIndex.actions.upgrade"),
 		variant: "primary",
 		fields: [],
 		boost: true,
@@ -199,14 +194,14 @@ const GMAIL_UPGRADE_ACTIONS: Record<UpgradeStanding, IntegrationActionViewModel[
 };
 
 export const GMAIL_LOCK_LABELS: Record<GmailConnectionState, string> = {
-	disconnected: "Connect Gmail",
-	disconnecting: "Connect Gmail",
-	revoked: "Connect Gmail",
-	"awaiting-confirmation": "Keep Gmail connected",
-	"confirm-failed": "Keep Gmail connected",
-	"ready-to-filter": "Keep Gmail connected",
-	"filter-failed": "Keep Gmail connected",
-	filtering: "Keep Gmail connected",
+	disconnected: t("integrationsIndex.actions.connectGmail"),
+	disconnecting: t("integrationsIndex.actions.connectGmail"),
+	revoked: t("integrationsIndex.actions.connectGmail"),
+	"awaiting-confirmation": t("integrationsIndex.actions.keepGmailConnected"),
+	"confirm-failed": t("integrationsIndex.actions.keepGmailConnected"),
+	"ready-to-filter": t("integrationsIndex.actions.keepGmailConnected"),
+	"filter-failed": t("integrationsIndex.actions.keepGmailConnected"),
+	filtering: t("integrationsIndex.actions.keepGmailConnected"),
 };
 
 function gmailUpgradeRow(input: { connection: GmailConnection | undefined; offer: UpgradeOffer | undefined }): IntegrationRowViewModel {
@@ -237,20 +232,20 @@ function customEmailsRow(activeCount: number): IntegrationRowViewModel {
 	const state: SetupState = activeCount > 0 ? "active" : "not-set-up";
 	return {
 		key: "custom-emails",
-		name: "My Custom Emails",
-		description: "Sign up for newsletters with your own Readplace emails.",
+		name: t("integrationsIndex.rows.customEmails.name"),
+		description: t("integrationsIndex.rows.customEmails.description"),
 		iconName: "inbox",
 		beta: false,
 		accountEmail: undefined,
 		statusKey: state,
-		statusLabel: state === "active" ? `${activeCount} active` : "Not set up",
+		statusLabel: state === "active" ? t("integrationsIndex.status.activeCount", { count: activeCount }) : t("integrationsIndex.status.notSetUp"),
 		statusModifier: `integrations__status--${state}`,
 		locks: [],
 		actions: [trackedAction({
 			key: "custom-emails",
 			method: "GET",
 			href: CUSTOM_EMAILS_PATH,
-			label: "Manage",
+			label: t("integrationsIndex.actions.manage"),
 			variant: "neutral",
 			fields: [{ name: CUSTOM_EMAILS_ORIGIN_PARAM, value: "newsletters" satisfies CustomEmailsOrigin }],
 			boost: false,
@@ -299,7 +294,7 @@ const AI_ASSISTANT_ACTIONS: Record<SetupState, Omit<IntegrationActionViewModel, 
 		key: "ai-assistant-setup",
 		method: "GET",
 		href: MCP_GUIDE_PATH,
-		label: "Set up",
+		label: t("integrationsIndex.actions.setUp"),
 		variant: "primary",
 		fields: [MCP_GUIDE_FROM_CONNECTORS],
 		boost: false,
@@ -308,7 +303,7 @@ const AI_ASSISTANT_ACTIONS: Record<SetupState, Omit<IntegrationActionViewModel, 
 		key: "ai-assistant-guide",
 		method: "GET",
 		href: MCP_GUIDE_PATH,
-		label: "See guide",
+		label: t("integrationsIndex.actions.seeGuide"),
 		variant: "neutral",
 		fields: [MCP_GUIDE_FROM_CONNECTORS],
 		boost: false,
@@ -320,13 +315,13 @@ function aiAssistantRow(connectedClientIds: readonly OAuthClientId[]): Integrati
 	const state: SetupState = connectedCount > 0 ? "active" : "not-set-up";
 	return {
 		key: "ai-assistant",
-		name: "AI assistant",
-		description: `Let ${AI_ASSISTANTS_OR} save links, mark articles read, and file them into readlists for you.`,
+		name: t("integrationsIndex.rows.aiAssistant.name"),
+		description: t("integrationsIndex.rows.aiAssistant.description", { assistants: AI_ASSISTANTS_OR }),
 		iconName: "sparkles",
 		beta: false,
 		accountEmail: undefined,
 		statusKey: state,
-		statusLabel: state === "active" ? `${connectedCount} connected` : "Not set up",
+		statusLabel: state === "active" ? t("integrationsIndex.status.connectedCount", { count: connectedCount }) : t("integrationsIndex.status.notSetUp"),
 		statusModifier: `integrations__status--${state}`,
 		locks: [],
 		actions: [trackedAction(AI_ASSISTANT_ACTIONS[state])],

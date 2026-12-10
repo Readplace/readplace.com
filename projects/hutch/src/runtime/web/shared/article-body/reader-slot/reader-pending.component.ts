@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CrawlRemainingEstimate } from "@packages/domain/article";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 import { render } from "@packages/web-shell";
 import { renderCrawlEstimate } from "../../crawl-estimate/crawl-estimate.component";
 import { renderHiddenProgressBar, renderProgressBar } from "../progress-bar.component";
@@ -10,10 +12,11 @@ const TEMPLATE = readFileSync(
 	"utf-8",
 );
 
-const READER_PENDING_TITLE = "Preparing your reader view";
-export const READER_PENDING_DESCRIPTION =
-	"Readplace is cleaning up this article for a focused, distraction-free reading experience.";
-const READER_CAPTURING_TITLE = "Copying the page from your device";
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
+
+const READER_PENDING_TITLE = t("articleBody.readerPending.title");
+export const READER_PENDING_DESCRIPTION = t("articleBody.readerPending.description");
+const READER_CAPTURING_TITLE = t("articleBody.readerPending.capturingTitle");
 const TITLE_ID = "article-body-reader-pending-title";
 const ESTIMATE_KEY = "reader";
 

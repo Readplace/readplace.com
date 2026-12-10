@@ -206,8 +206,8 @@ function saveAction(input: {
 	saveParams.set(SAVE_SURFACE_QUERY, SAVE_SURFACES.readerView);
 	return {
 		key: "save",
-		name: "Save to My Readlist",
-		shortName: "Save",
+		name: t("view.actions.save.name"),
+		shortName: t("view.actions.save.shortName"),
 		href: `/save?${saveParams.toString()}`,
 		variant: input.variant,
 		saveTipState: input.saveTipState,
@@ -287,8 +287,8 @@ function endCtaActionsFor(input: {
 
 const PASTE_ANOTHER_ACTION: ViewAction = {
 	key: "paste-another-link",
-	name: "Paste another link",
-	shortName: "Paste",
+	name: t("view.actions.pasteAnother.name"),
+	shortName: t("view.actions.pasteAnother.shortName"),
 	href: withInternalTracking("/", {
 		source: "view-article",
 		content: "paste-another-link",
@@ -303,7 +303,7 @@ const PUBLIC_VIEW_BACK_LINK = {
 		content: "back-to-queue",
 		term: CLICK_SURFACES.readerPublic,
 	}),
-	label: "Back to readlist",
+	label: t("view.actions.backToReadlist"),
 } as const;
 
 function readerPublicInstallUrl(req: Request): string | undefined {
@@ -357,7 +357,7 @@ function handleViewRoot(deps: ViewDependencies) {
 		}
 		const validation = deps.validateSaveableUrl(submittedUrl);
 		if (validation.status === "ERROR") {
-			await renderError(deps, req, res, { title: "No article URL provided" });
+			await renderError(deps, req, res, { title: t("saveError.noArticleUrl") });
 			return;
 		}
 		// Only this route, never the canonical article path: a shared /view link
@@ -519,7 +519,7 @@ function handleViewArticle(
 		}
 		const validation = deps.validateSaveableUrl(parsed.articleUrl);
 		if (validation.status === "ERROR") {
-			await renderError(deps, req, res, { title: "No article URL provided" });
+			await renderError(deps, req, res, { title: t("saveError.noArticleUrl") });
 			return;
 		}
 		// Collapse an adopted terminal URL onto the article it aliases before any
@@ -607,7 +607,7 @@ function handleViewArticle(
 			return;
 		}
 		if (save.kind === "unresolved") {
-			await renderError(deps, req, res, { title: "The original article could not be resolved", statusCode: 422 });
+			await renderError(deps, req, res, { title: t("view.error.unresolved"), statusCode: 422 });
 			return;
 		}
 		if (save.kind === "daily-save-limited") {
@@ -667,7 +667,7 @@ function handleViewArticle(
 		const endCta: ViewEndCta | undefined =
 			req.userId === undefined && state.content !== undefined
 				? {
-						heading: "Keep this one",
+						heading: t("view.endCta.heading"),
 						signedByFounder: isFounderPost(articleUrl),
 						lines: [FREE_PLAN_STATEMENT, FIRST_DAYS_STATEMENT],
 						actions: endCtaActionsFor({ articleUrl, guide: epubDownloadGuide, leadsWithEpub, epubSend }),

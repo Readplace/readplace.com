@@ -1,5 +1,5 @@
 <section class="account-section connected-apps" id="connected-apps" aria-labelledby="account-section-connected-apps" data-test-account-section="connected-apps" data-test-connected-apps data-test-connected-apps-state="{{state}}">
-          <h2 class="account-section__heading" id="account-section-connected-apps">Connected apps</h2>
+          <h2 class="account-section__heading" id="account-section-connected-apps">{{t "connectedApps.heading"}}</h2>
           {{#if summary}}
           <details class="account-section__card connected-apps__card" data-test-connected-apps-disclosure>
             <summary class="account-row connected-apps__summary" data-test-action="connected-apps-toggle">
@@ -24,12 +24,12 @@
                 </div>
                 <div class="account-row__actions">
                   {{#each disconnects}}
-                  <button type="button" class="btn btn--destructive btn--m connected-apps__trigger" popovertarget="{{popoverTarget}}" aria-haspopup="dialog" data-test-action="disconnect-app-open">Disconnect<span class="sr-only"> {{title}}, {{description}}</span></button>
+                  <button type="button" class="btn btn--destructive btn--m connected-apps__trigger" popovertarget="{{popoverTarget}}" aria-haspopup="dialog" data-test-action="disconnect-app-open">{{t "connectedApps.disconnect"}}<span class="sr-only"> {{title}}, {{description}}</span></button>
                   <details class="connected-apps__fallback" data-test-connected-app-fallback>
-                    <summary class="btn btn--destructive btn--m" data-test-action="disconnect-app-fallback-open">Disconnect<span class="sr-only"> {{title}}, {{description}}</span></summary>
+                    <summary class="btn btn--destructive btn--m" data-test-action="disconnect-app-fallback-open">{{t "connectedApps.disconnect"}}<span class="sr-only"> {{title}}, {{description}}</span></summary>
                     <p class="connected-apps__fallback-body">{{body}}</p>
                     <form method="POST" action="{{href}}" class="connected-apps__fallback-form" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-test-connected-app-action="disconnect">
-                      <button type="submit" class="btn btn--destructive btn--m" data-test-action="disconnect-app-fallback-confirm"><span class="account__action-label">Disconnect<span class="sr-only"> {{title}}, {{description}}</span></span>{{{loaderHtml}}}</button>
+                      <button type="submit" class="btn btn--destructive btn--m" data-test-action="disconnect-app-fallback-confirm"><span class="account__action-label">{{t "connectedApps.disconnect"}}<span class="sr-only"> {{title}}, {{description}}</span></span>{{{loaderHtml}}}</button>
                     </form>
                   </details>
                   {{/each}}

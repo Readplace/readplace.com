@@ -24,7 +24,7 @@
                 <p class="account-billing__panel-body">{{managePanel.body}}</p>
                 {{#if managePanel.showCancellingNotice}}
                 <p class="account-card__notice" data-test-cancelling-notice>{{#if pollUrl}}{{icon "loader"}}{{/if}}{{managePanel.cancellingNotice}}</p>
-                <noscript><p class="account-card__notice">Refresh the page to see the update.</p></noscript>
+                <noscript><p class="account-card__notice">{{t "billing.refreshNotice"}}</p></noscript>
                 {{/if}}
                 <div class="account-billing__panel-actions">
                   {{#each panelActions}}

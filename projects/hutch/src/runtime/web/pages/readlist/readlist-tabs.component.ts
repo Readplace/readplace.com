@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, withInternalTracking } from "@packages/web-shell";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { SortOrder } from "@packages/provider-contracts/article-store";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { SenderSelection } from "@packages/domain/article";
@@ -10,6 +12,8 @@ import { READLIST_TABS, type TabId } from "./readlist.tabs";
 import { buildReadlistUrl, type ManagedArticleSource, type ReadlistDiscovery, readlistPreferencesPath } from "./readlist.url";
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-tabs.template.html"), "utf-8");
+
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 const TABS_SOURCE = "queue-filters";
 
@@ -28,7 +32,7 @@ export interface ReadlistTabsDisplayModel {
 }
 
 const PREFERENCES_TAB = {
-	label: "Preferences",
+	label: t("readlistTabs.preferences"),
 	testFilter: "preferences",
 	trackingContent: "filter-preferences",
 };

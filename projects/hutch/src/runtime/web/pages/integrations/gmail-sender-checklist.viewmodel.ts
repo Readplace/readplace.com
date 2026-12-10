@@ -2,6 +2,10 @@ import type { ForwardableSender } from "@packages/domain/gmail";
 import type { FormField } from "./gmail-form-fields";
 import { byRecognitionThenName, type GmailSenderCandidate, gmailSenderName } from "./gmail-sender-picker.viewmodel";
 import type { GmailPickerState } from "./gmail.url";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export type GmailChecklistState = "listed" | "catalog-unavailable" | "no-discovered-senders" | "no-known-newsletters" | "all-known-mapped";
 
@@ -49,29 +53,28 @@ export interface GmailSenderChecklist {
 	added: ForwardableSender[];
 }
 
-const GMAIL_CHECKLIST_INTRO =
-	"These are the known newsletters in your Gmail. Tick the ones to send to your readlists. Looking for a sender that isn't listed? Search all your senders below and it joins this list.";
+const GMAIL_CHECKLIST_INTRO = t("gmailSenderChecklist.intro");
 
 const GMAIL_CHECKLIST_MESSAGES: Record<GmailChecklistState, string> = {
 	listed: "",
-	"catalog-unavailable": "Newsletter suggestions are unavailable right now. Try again, or search all your senders below.",
-	"no-discovered-senders": "No senders discovered yet.",
-	"no-known-newsletters": "None of your senders is a known newsletter yet. Search all your senders below to add one.",
-	"all-known-mapped": "Every known newsletter in your Gmail is already in your newsletters. Search all your senders below to add another.",
+	"catalog-unavailable": t("gmailSenderChecklist.messages.catalogUnavailable"),
+	"no-discovered-senders": t("gmailSenderChecklist.messages.noDiscoveredSenders"),
+	"no-known-newsletters": t("gmailSenderChecklist.messages.noKnownNewsletters"),
+	"all-known-mapped": t("gmailSenderChecklist.messages.allKnownMapped"),
 };
 
 const GMAIL_CHECKLIST_TITLES: Record<GmailChecklistGroup["key"], string> = {
-	editing: "Editing",
-	known: "Known newsletters",
-	added: "Senders you added",
+	editing: t("gmailSenderChecklist.titles.editing"),
+	known: t("gmailSenderChecklist.titles.known"),
+	added: t("gmailSenderChecklist.titles.added"),
 };
 
 const SELECT_TOGGLE: Record<GmailChecklistSelect, GmailChecklistAction> = {
-	all: { key: "select", name: "select", value: "all", label: "Select all" },
-	none: { key: "select", name: "select", value: "none", label: "Clear selection" },
+	all: { key: "select", name: "select", value: "all", label: t("gmailSenderChecklist.selectAll") },
+	none: { key: "select", name: "select", value: "none", label: t("gmailSenderChecklist.clearSelection") },
 };
 
-const RETRY_ACTION: GmailChecklistAction = { key: "retry", name: undefined, value: "", label: "Try again" };
+const RETRY_ACTION: GmailChecklistAction = { key: "retry", name: undefined, value: "", label: t("gmailSenderChecklist.tryAgain") };
 
 function chooseState(input: { candidates: readonly GmailSenderCandidate[]; catalogAvailable: boolean; known: readonly GmailSenderCandidate[] }): GmailChecklistState {
 	if (input.candidates.length === 0) return "no-discovered-senders";
@@ -152,7 +155,7 @@ export function toGmailSenderChecklist(input: {
 			key: "added",
 			title: GMAIL_CHECKLIST_TITLES.added,
 			rows: added.map(row((candidate) => [{ name: "added", value: candidate.email }])),
-			actions: [{ name: "dismiss", label: "Remove" }],
+			actions: [{ name: "dismiss", label: t("gmailSenderChecklist.remove") }],
 		},
 	];
 	return {

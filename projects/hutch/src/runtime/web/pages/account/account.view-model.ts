@@ -62,11 +62,13 @@ export const ACCOUNT_CANCEL_MAX_POLLS = 20;
  * add/remove/promote re-reads the live card set and re-checks these rules. */
 export const MAX_CARDS = 3;
 
+const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+
 export const DELETE_ACCOUNT_CONFIRMATION_PHRASE = "delete my account permanently";
 export const DELETE_ACCOUNT_CONFIRMATION_FIELD = "confirmation";
 
-const DELETE_CONFIRMATION_NOTICE = `Your account was not deleted. Type "${DELETE_ACCOUNT_CONFIRMATION_PHRASE}" exactly to confirm.`;
-const DELETE_CONFIRMATION_TITLE = `Type the phrase exactly: ${DELETE_ACCOUNT_CONFIRMATION_PHRASE}`;
+const DELETE_CONFIRMATION_NOTICE = t("account.danger.confirmNotice", { phrase: DELETE_ACCOUNT_CONFIRMATION_PHRASE });
+const DELETE_CONFIRMATION_TITLE = t("account.danger.confirmTitle", { phrase: DELETE_ACCOUNT_CONFIRMATION_PHRASE });
 
 const DELETE_CONFIRMATION_PATTERN = escapeRegExp(DELETE_ACCOUNT_CONFIRMATION_PHRASE);
 
@@ -335,7 +337,7 @@ const SUBSCRIBE_ACTION = postAction({
 
 const CANCEL_FORM_ACTION = postAction({
 	key: "cancel-form",
-	name: "Cancel subscription",
+	name: t("billing.actions.cancel"),
 	variant: "destructive",
 	href: ACCOUNT_CANCEL_URL,
 	leadingIcon: undefined,
@@ -344,13 +346,13 @@ const CANCEL_FORM_ACTION = postAction({
 
 const CANCEL_PENDING_ACTION: AccountAction = {
 	...CANCEL_FORM_ACTION,
-	name: "Cancelling…",
+	name: t("billing.actions.cancelling"),
 	isPending: true,
 };
 
 const REACTIVATE_FORM_ACTION = postAction({
 	key: "reactivate-form",
-	name: "Reactivate subscription",
+	name: t("billing.actions.reactivate"),
 	variant: "primary",
 	href: ACCOUNT_REACTIVATE_URL,
 	leadingIcon: undefined,
@@ -359,7 +361,7 @@ const REACTIVATE_FORM_ACTION = postAction({
 
 const DELETE_ACCOUNT_ACTION = postAction({
 	key: "delete-account",
-	name: "Delete account",
+	name: t("account.danger.action"),
 	variant: "destructive",
 	href: ACCOUNT_DELETE_URL,
 	leadingIcon: undefined,
@@ -368,7 +370,7 @@ const DELETE_ACCOUNT_ACTION = postAction({
 
 const MANAGE_SUBSCRIPTION_ACTION = getAction({
 	key: "manage-subscription",
-	name: "Manage subscription",
+	name: t("billing.actions.manage"),
 	variant: "primary",
 	href: buildAccountUrl(),
 	fields: [{ name: "manage", value: "subscription" }],
@@ -378,7 +380,7 @@ const MANAGE_SUBSCRIPTION_ACTION = getAction({
 
 const UPDATE_PAYMENT_ACTION = getAction({
 	key: "update-payment",
-	name: "Update payment method",
+	name: t("billing.actions.updatePayment"),
 	variant: "neutral",
 	href: buildAccountUrl(),
 	fields: [{ name: "manage", value: "payment" }],
@@ -388,7 +390,7 @@ const UPDATE_PAYMENT_ACTION = getAction({
 
 const VIEW_INVOICES_ACTION = getAction({
 	key: "view-invoices",
-	name: "View invoices",
+	name: t("billing.actions.viewInvoices"),
 	variant: "neutral",
 	href: ACCOUNT_INVOICES_URL,
 	fields: [],
@@ -398,7 +400,7 @@ const VIEW_INVOICES_ACTION = getAction({
 
 const DONE_ACTION = getAction({
 	key: "done",
-	name: "Done",
+	name: t("billing.actions.done"),
 	variant: "neutral",
 	href: buildAccountUrl(),
 	fields: [],
@@ -406,17 +408,14 @@ const DONE_ACTION = getAction({
 	trailingIcon: undefined,
 });
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
-
-const ACTIVE_CHIP: AccountChip = { label: "Active", className: "chip chip--status chip--success" };
-const CANCELLED_CHIP: AccountChip = { label: "Cancelled", className: "chip chip--status chip--error" };
+const ACTIVE_CHIP: AccountChip = { label: t("billing.chips.active"), className: "chip chip--status chip--success" };
+const CANCELLED_CHIP: AccountChip = { label: t("billing.chips.cancelled"), className: "chip chip--status chip--error" };
 const FREE_CHIP: AccountChip = { label: t("billing.freeChip"), className: "chip chip--status chip--error" };
-const PRIMARY_CARD_CHIP: AccountChip = { label: "Primary", className: "chip chip--badge chip--accent" };
+const PRIMARY_CARD_CHIP: AccountChip = { label: t("billing.chips.primaryCard"), className: "chip chip--badge chip--accent" };
 
 const HIDDEN_PRICE: PriceViewModel = { state: "hidden", text: "" };
 
-const MANAGE_SUBSCRIPTION_BODY =
-	"Cancelling stops your next payment. You keep full access until the end of the period you've paid for.";
+const MANAGE_SUBSCRIPTION_BODY = t("billing.manageBody");
 
 const CLOSED_MANAGE_PANEL: ManagePanelViewModel = {
 	state: "closed",
@@ -446,26 +445,21 @@ export type PaymentSectionInput =
 		};
 
 const CARD_NOTICES: Record<CardError, string> = {
-	card_limit: "You can save up to 3 cards. Remove a backup before adding another.",
-	cannot_remove_primary:
-		"Your primary card can't be removed. Promote a backup to primary first, then remove it.",
-	add_card_failed: "We couldn't start adding a card just now. Please try again.",
-	card_setup_failed:
-		"We couldn't verify your new card, so it wasn't saved. Please try adding it again.",
-	card_setup_unverified:
-		"We couldn't verify your new card just now. Refresh to check your saved cards, then try again.",
+	card_limit: t("billing.cardNotices.cardLimit"),
+	cannot_remove_primary: t("billing.cardNotices.cannotRemovePrimary"),
+	add_card_failed: t("billing.cardNotices.addCardFailed"),
+	card_setup_failed: t("billing.cardNotices.cardSetupFailed"),
+	card_setup_unverified: t("billing.cardNotices.cardSetupUnverified"),
 };
 
-const PROVIDER_ERROR_MESSAGE =
-	"Couldn't load your saved cards. Refresh the page to try again.";
-const LIMIT_HINT = "You've reached the 3-card limit. Remove a backup to add a different card.";
-const BACKUP_CARD_HINT =
-	"A new card is added as a backup. Make it primary to pay with it from your next payment.";
+const PROVIDER_ERROR_MESSAGE = t("billing.cardsLoadFailed");
+const LIMIT_HINT = t("billing.cardLimitHint");
+const BACKUP_CARD_HINT = t("billing.backupCardHint");
 
-const NO_CARD_ROW = { title: "No card on file", line: "Add a card to keep your plan running." };
+const NO_CARD_ROW = { title: t("billing.noCard.title"), line: t("billing.noCard.line") };
 const NO_PRIMARY_CARD_ROW = {
-	title: "No primary card",
-	line: "Make one of your saved cards primary to keep your plan running.",
+	title: t("billing.noPrimaryCard.title"),
+	line: t("billing.noPrimaryCard.line"),
 };
 
 const CARD_BRAND_LABELS: Record<string, { tile: string; name: string }> = {
@@ -507,8 +501,8 @@ function cardAction(input: Omit<CardActionView, "buttonClass">): CardActionView 
 function cardActions(card: SavedCard): CardActionView[] {
 	if (card.isPrimary) return [];
 	return [
-		cardAction({ key: "promote", name: "Make primary", variant: "toggle", href: buildCardPrimaryUrl(card.id) }),
-		cardAction({ key: "remove", name: "Remove", variant: "destructive", href: buildCardRemoveUrl(card.id) }),
+		cardAction({ key: "promote", name: t("billing.cardActions.makePrimary"), variant: "toggle", href: buildCardPrimaryUrl(card.id) }),
+		cardAction({ key: "remove", name: t("billing.cardActions.remove"), variant: "destructive", href: buildCardRemoveUrl(card.id) }),
 	];
 }
 
@@ -532,7 +526,7 @@ function toCardViewItem(card: SavedCard): CardViewItem {
 	return {
 		tileLabel: brand.tile,
 		title: `${brand.name} •••• ${card.last4}`,
-		expiry: `Expires ${formatExpiry(card)}`,
+		expiry: t("billing.cardExpiry", { expiry: formatExpiry(card) }),
 		actions: cardActions(card),
 	};
 }
@@ -650,7 +644,7 @@ const VISIBLE_BILLING_HISTORY: BillingHistoryViewModel = {
 };
 
 function planTitle(plan: BillingPlan | undefined): string {
-	return plan === undefined ? "Subscription" : PRICING_PLANS[plan].summaryName;
+	return plan === undefined ? t("billing.planFallbackTitle") : PRICING_PLANS[plan].summaryName;
 }
 
 function planPrice(plan: BillingPlan | undefined): PriceViewModel {
@@ -678,9 +672,9 @@ function baseFor(input: {
 	return {
 		state: input.state,
 		stateClass: `account-card account-card--${input.state}`,
-		heading: "Account",
-		lede: "Manage your account, billing and preferences.",
-		subscriptionHeading: "Subscription & billing",
+		heading: t("account.heading"),
+		lede: t("account.lede"),
+		subscriptionHeading: t("billing.sectionHeading"),
 		title: input.title,
 		chips: input.chips,
 		price: HIDDEN_PRICE,
@@ -721,8 +715,8 @@ export function toAccountViewModel(input: {
 	};
 }
 
-const CANCELLING_NOTICE = "Cancellation in progress.";
-const CANCELLING_STALLED_NOTICE = "Cancellation is taking longer than usual. Refresh to check.";
+const CANCELLING_NOTICE = t("billing.cancellingNotice");
+const CANCELLING_STALLED_NOTICE = t("billing.cancellingStalledNotice");
 
 function cancellingViewModel(
 	queryState: AccountUrlState,
@@ -774,7 +768,7 @@ function stateViewModel(input: {
 		return {
 			...baseFor({
 				state: "error-subscribe-failed",
-				title: "Subscription",
+				title: t("billing.planFallbackTitle"),
 				chips: [],
 				actions: TIER_CAN_UPGRADE[access.tier] ? [SUBSCRIBE_ACTION] : [],
 			}),
@@ -787,8 +781,8 @@ function stateViewModel(input: {
 		case "none": {
 			if (access.tier === "founding") {
 				return {
-					...baseFor({ state: "founding", title: "Founding member", chips: [], actions: [] }),
-					statusLine: "Free for life.",
+					...baseFor({ state: "founding", title: t("billing.founding.title"), chips: [], actions: [] }),
+					statusLine: t("billing.founding.status"),
 				};
 			}
 			if (queryState.cancelling) return cancellingViewModel(queryState, plan);
@@ -810,7 +804,7 @@ function stateViewModel(input: {
 			const trialEndsAt = access.trialEndsAt;
 			const { daysLeft, daysLeftWord } = formatTrialDaysLeft(trialEndsAt, now);
 			return {
-				...baseFor({ state: "trial", title: "Free trial", chips: [], actions: [SUBSCRIBE_ACTION] }),
+				...baseFor({ state: "trial", title: t("billing.trialTitle"), chips: [], actions: [SUBSCRIBE_ACTION] }),
 				statusLine: "Your free trial ends on ",
 				statusDate: toAbsoluteDate({ iso: trialEndsAt }),
 				statusDateTail: ` — ${daysLeft} ${daysLeftWord} left.`,
@@ -834,7 +828,7 @@ function stateViewModel(input: {
 			return {
 				...baseFor({
 					state: "free",
-					title: "Subscription",
+					title: t("billing.planFallbackTitle"),
 					chips: [FREE_CHIP],
 					actions: [SUBSCRIBE_ACTION],
 				}),
@@ -897,9 +891,9 @@ export interface AppearanceSectionViewModel {
 }
 
 const APPEARANCE_LABELS: Record<AppearancePreference, string> = {
-	system: "Auto",
-	light: "Light",
-	dark: "Dark",
+	system: t("account.appearance.options.system"),
+	light: t("account.appearance.options.light"),
+	dark: t("account.appearance.options.dark"),
 };
 
 const APPEARANCE_OPTION_POSITION: Record<AppearancePreference, number> = {
@@ -1037,7 +1031,7 @@ export function withoutCommerce(
 		price: HIDDEN_PRICE,
 		payment: buildPaymentSectionViewModel({ kind: "no-customer" }, undefined),
 		billingHistory: HIDDEN_BILLING_HISTORY,
-		lede: "Manage your account and preferences.",
-		subscriptionHeading: "Subscription",
+		lede: t("account.ledeWithoutBilling"),
+		subscriptionHeading: t("billing.sectionHeadingWithoutBilling"),
 	};
 }

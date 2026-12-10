@@ -15,10 +15,6 @@ import {
 	READLIST_RENAME_REJECTIONS,
 } from "./readlist.error";
 
-const RENAME_ALERT_TITLE = "Couldn't rename the readlist";
-
-const CREATE_ALERT_TITLE = "Couldn't create the readlist";
-
 function errorAlert(alert: { title: string; body: string }): AlertContent {
 	return {
 		variant: "error",
@@ -29,14 +25,18 @@ function errorAlert(alert: { title: string; body: string }): AlertContent {
 
 const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
+const RENAME_ALERT_TITLE = t("readlistAlerts.renameTitle");
+
+const CREATE_ALERT_TITLE = t("readlistAlerts.createTitle");
+
 const ALERTS: Record<string, AlertContent> = {
 	[READLIST_ERROR_LIMIT]: errorAlert({
-		title: "Readlist limit reached",
+		title: t("readlistAlerts.limitTitle"),
 		body: READLIST_LIMIT_MESSAGE,
 	}),
 	[READLIST_ERROR_UNKNOWN_READLIST]: errorAlert({
-		title: "Readlist not found",
-		body: "This readlist no longer exists. Select another readlist to continue.",
+		title: t("readlistAlerts.notFound.title"),
+		body: t("readlistAlerts.notFound.body"),
 	}),
 	[READLIST_ERROR_PIN_LIMIT]: errorAlert({
 		title: t("readlistNav.pin.alerts.limit.title"),
@@ -59,8 +59,8 @@ const ALERTS: Record<string, AlertContent> = {
 
 export const INBOX_UNAVAILABLE_ALERT: AlertContent = {
 	variant: "error",
-	title: { text: "That custom email isn't available", element: "p" },
-	message: { text: "It may have been disabled. Pick another custom email." },
+	title: { text: t("readlistAlerts.inboxUnavailable.title"), element: "p" },
+	message: { text: t("readlistAlerts.inboxUnavailable.body") },
 };
 
 export const INBOX_LIMIT_ALERT: AlertContent = errorAlert({
@@ -73,16 +73,16 @@ export const INBOX_CREATE_FAILED_ALERT: AlertContent = errorAlert({
 	body: t("readlistInboxes.create.alerts.failed.body"),
 });
 
-const GMAIL_SAVE_ALERT_TITLE = "Couldn't save the Gmail newsletters";
+const GMAIL_SAVE_ALERT_TITLE = t("readlistAlerts.gmail.title");
 
 export const GMAIL_SELECTION_ALERT: AlertContent = errorAlert({
 	title: GMAIL_SAVE_ALERT_TITLE,
-	body: "One of those senders can't be saved here. Check it on the Gmail newsletters page, then try again.",
+	body: t("readlistAlerts.gmail.selection"),
 });
 
 export const GMAIL_UNAVAILABLE_ALERT: AlertContent = errorAlert({
 	title: GMAIL_SAVE_ALERT_TITLE,
-	body: "Gmail isn't ready to save newsletters right now. Nothing was changed.",
+	body: t("readlistAlerts.gmail.unavailable"),
 });
 
 export function readlistAlertFor(query: Record<string, unknown>): AlertContent | undefined {

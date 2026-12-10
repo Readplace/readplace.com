@@ -1,15 +1,19 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READLIST_LABEL_MAX_LENGTH } from "@packages/domain/readlist";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderInFlightDots } from "@packages/web-shell";
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-name-form.template.html"), "utf-8");
 
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+
 export const READLIST_NAME_FIELD = "label";
 
-export const READLIST_NAME_LABEL = "Readlist name";
+export const READLIST_NAME_LABEL = t("readlistName.label");
 
-export const READLIST_NAME_PLACEHOLDER = "Enter readlist name";
+export const READLIST_NAME_PLACEHOLDER = t("readlistName.placeholder");
 
 export const READLIST_CLIENT_SCRIPT =
 	'<script src="/client-dist/readlist.client.js" defer></script>';

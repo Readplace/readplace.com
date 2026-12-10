@@ -8,7 +8,7 @@ import { PRICE_STATEMENT, RENEWAL_PRICES, SAVES_STAY_STATEMENT } from "../../pri
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import type { SubscriptionBannerState } from "./readlist.viewmodel";
 
-const { tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t, tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-subscription.template.html"), "utf-8");
 
@@ -32,6 +32,8 @@ export interface ReadlistSubscriptionDisplayModel {
 	tiles: readonly TrialTile[];
 	trialDaysLeft?: number;
 	trialDaysLeftWord?: string;
+	trialEndsIn?: string;
+	trialDaysLeftLabel?: string;
 	trialStatusLine?: string;
 	cancellationEffectiveAt?: LocalTime;
 	upgradeCtas: readonly UpgradeCta[];
@@ -46,9 +48,9 @@ function upgradeCtasOf(offer: UpgradeOffer | undefined): UpgradeCta[] {
 
 function trialTiles(remaining: { days: number; hours: number; minutes: number }): TrialTile[] {
 	return [
-		{ unit: "days", label: "Days", value: String(remaining.days) },
-		{ unit: "hours", label: "Hours", value: String(remaining.hours) },
-		{ unit: "minutes", label: "Minutes", value: String(remaining.minutes) },
+		{ unit: "days", label: t("readlistSubscription.tiles.days"), value: String(remaining.days) },
+		{ unit: "hours", label: t("readlistSubscription.tiles.hours"), value: String(remaining.hours) },
+		{ unit: "minutes", label: t("readlistSubscription.tiles.minutes"), value: String(remaining.minutes) },
 	];
 }
 
@@ -82,6 +84,8 @@ export function toReadlistSubscriptionDisplayModel(
 				tiles: trialTiles(banner.remaining),
 				trialDaysLeft: banner.daysLeft,
 				trialDaysLeftWord: banner.daysLeftWord,
+				trialEndsIn: tPlural("readlistSubscription.trialEndsIn", { count: banner.daysLeft }),
+				trialDaysLeftLabel: tPlural("readlistSubscription.trialDaysLeft", { count: banner.daysLeft }),
 			};
 		case "cancellation-scheduled":
 			return { ...shared, upgradeCtas: [], tiles: [], cancellationEffectiveAt: banner.cancellationEffectiveAt };

@@ -105,9 +105,69 @@ export const enUS = {
 		fallback: {
 			upload: "Upload a file",
 		},
+		title: "Add article",
+		urlLabel: "Article link",
+		modesLabel: "Add from",
+		modes: {
+			file: "File",
+			link: "Link",
+		},
+		failure: "Couldn't save the link.",
+		saveError: "Couldn't save the link",
+		cancel: "Cancel",
+		save: "Save",
+		saving: "Saving…",
+		send: "Send",
+		sending: "Sending…",
+	},
+	readlistCreate: {
+		title: "Create a new readlist",
+		submit: "Create readlist",
+		failure: "Couldn't create the readlist.",
+	},
+	readlistCounts: {
+		showing: "Showing {count}",
+		showingOf: "Showing {count} of {total}",
 	},
 	readlistEmpty: {
+		caughtUp: {
+			title: "You're all caught up",
+			text: "There are no articles left in your To Read list. Save something new to keep your reading list going.",
+		},
+		nothingRead: {
+			title: "No finished articles yet",
+			text: "Once you finish an article and mark it as read, you'll find it here.",
+		},
+		customReadlist: {
+			title: "No articles in this readlist yet",
+			text: "Choose an article from {all} and add it here to start organising this readlist. Set its preferences so links from the emails and newsletters you choose come here automatically when you import them in bulk.",
+		},
+		setPreferences: "Set readlist preferences",
+		noMatches: {
+			title: "No matching articles",
+			search: "Nothing in {tab} matches your search.",
+			filters: "Nothing in {tab} matches your filters: ",
+			searchAndFilters: "Nothing in {tab} matches your search and filters: ",
+			tail: ". Your filters stay on as you browse until you clear them.",
+			clear: {
+				search: "Clear search",
+				filters: "Clear filters",
+				searchAndFilters: "Clear search and filters",
+			},
+		},
+		starterPicks: {
+			title: "Your Hacker News picks",
+			text: "Readplace added these ten picks once to All and this readlist. Read, file, or delete them as you like. New links you save go to All.",
+		},
 		nothingSaved: {
+			title: "Nothing saved yet",
+			install: {
+				chrome: "Install Chrome extension",
+				firefox: "Install Firefox extension",
+				iphone: "Install iPhone app",
+				android: "Install Android app",
+				other: "Set up one-tap saving",
+			},
 			invite: {
 				extension: "Save your first article with the {button} button, or use the Readplace browser extension to save it in one click.",
 				iphone: "Save your first article with the {button} button, or use the Readplace iPhone app to save it from the share sheet.",
@@ -118,6 +178,10 @@ export const enUS = {
 	},
 	readlistSearch: {
 		label: "Search this readlist tab by title or site",
+		filters: "Filters",
+		filtersTicked: "Filters ({count})",
+		readingTime: "Reading time",
+		savedDate: "Saved date",
 		placeholder: "Search by title or site",
 		allSources: "Submit to search all sources in this tab by title or site",
 		shownFrom: "Results shown from {source}.",
@@ -135,6 +199,7 @@ export const enUS = {
 		},
 	},
 	readlistOffline: {
+		download: "Download unread for offline",
 		banner: {
 			processing: "Some of these articles weren't downloaded with their content. Open them when you're back online to read them.",
 			unavailable: "Readplace couldn't get the content of some of these articles, so they can't be read offline.",
@@ -142,11 +207,45 @@ export const enUS = {
 	},
 	readlistPreferences: {
 		save: "Save",
+		title: "Preferences for {readlist}",
+		saved: "Preferences saved",
+		seoDescription: "Your saved articles readlist.",
+	},
+	readlistFilters: {
+		apply: "Apply filters",
+	},
+	readlistName: {
+		label: "Readlist name",
+		placeholder: "Enter readlist name",
+		cancel: "Cancel",
 	},
 	readlistGmail: {
+		title: "Gmail newsletters",
+		disconnecting: "Gmail is disconnecting. Connect it again once it finishes.",
+		manage: "Manage Gmail newsletters",
+		connect: "Connect Gmail",
+		reconnect: "Reconnect Gmail",
+		reconnectForSenders: "Reconnect Gmail to choose senders from your mailbox. The newsletters you set up stay in place.",
+		revoked: "Google ended the connection. Reconnect to keep forwarding newsletters.",
+		finishSetup: "Finish setup",
+		open: "Open Gmail newsletters",
+		intro: "Tick the newsletters to save to {readlist}. A newsletter in other readlists stays there too. Looking for a sender that isn't listed? Search all your senders below.",
+		groups: {
+			here: "In {readlist}",
+			elsewhere: "In other readlists",
+			known: "Known newsletters",
+		},
 		enabled: "Enable senders here to receive new issues in Inbox. Your delivery choice controls what is saved to All and {readlist}. Readplace checks linked articles from every enabled sender against all your saved readlist preferences.",
 	},
 	readlistInboxes: {
+		title: "Readlist inbox emails",
+		empty: "No readlist inbox emails yet",
+		sendHere: "Send to this readlist",
+		manage: "Manage readlist inbox emails",
+		description: "Send a custom email here and every article each email links to is saved to '{all}' and '{readlist}'.",
+		deliveryLabel: "The articles it links to",
+		savesTo: "Saves to {all}",
+		savesToBoth: "Saves to {all} and {readlist}",
 		delivery: "Each email stays in your Inbox. Readplace saves its article links to All and checks them against all your saved readlist preferences.",
 		locked: {
 			note: "Readlist inbox emails are part of a paid plan.",
@@ -175,6 +274,14 @@ export const enUS = {
 	readlistNav: {
 		title: "Readlists",
 		currentLabel: "Current readlist:",
+		options: "Options for {title}",
+		edit: "Edit",
+		save: "Save",
+		delete: "Delete",
+		create: {
+			label: "Create a readlist",
+			submit: "Create readlist",
+		},
 		more: {
 			label: "More readlists",
 			count: "({count})",
@@ -234,8 +341,28 @@ export const enUS = {
 			body: "Your saved articles are all here, and you can keep saving new links within a daily limit. Upgrade for the Inbox, Next read, Past reads, Gmail and no daily limits.",
 			dismiss: "Dismiss the free plan banner",
 		},
+		trialEndsIn: {
+			one: "Your trial ends in {count} day",
+			other: "Your trial ends in {count} days",
+		},
+		trialDaysLeft: {
+			one: "{count} day left",
+			other: "{count} days left",
+		},
+		tiles: {
+			days: "Days",
+			hours: "Hours",
+			minutes: "Minutes",
+		},
+		cancelAnytime: "Cancel anytime.",
+		ends: "Ends",
+		endingSoon: "Your subscription is ending soon",
+		reactivate: "Reactivate subscription",
 	},
 	readlistChoices: {
+		title: "Your choices",
+		remove: "Remove",
+		removeLabel: "Remove {choice}: {item}",
 		info: {
 			button: "What are your choices?",
 			title: "About your choices",
@@ -243,6 +370,9 @@ export const enUS = {
 		},
 	},
 	readlistKeepOffer: {
+		title: "You've kept {count} articles this week.",
+		keep: "Keep Readplace",
+		notNow: "Not now",
 		withoutCard: "Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.",
 	},
 	readlistSmart: {
@@ -282,6 +412,190 @@ export const enUS = {
 		paused: {
 			title: "Smart matching is paused",
 			body: "Smart Readlists are part of a paid plan. Upgrade to match new saves again, or remove the purpose.",
+		},
+	},
+	readlistPage: {
+		seoDescription: "Your saved articles readlist.",
+	},
+	readlistPagination: {
+		label: "Pagination",
+		previous: "Previous",
+		next: "Next",
+	},
+	readlistPurpose: {
+		heading: "Purpose",
+		viewMore: "view more …",
+		edit: "Edit purpose",
+		editTitle: "Edit readlist purpose",
+		editLock: "Edit",
+		failure: "Couldn't save the purpose.",
+		fieldLabel: "Readlist purpose",
+		placeholder: "This readlist purpose is…",
+		step: {
+			title: "What's this readlist for?",
+			description: "Describe what you want to save here. This helps keep your readlist focused.",
+		},
+	},
+	readlistSaveFeedback: {
+		andMore: "And {count} more.",
+		importSkipped: "Some links couldn't be imported",
+	},
+	readlistSaveSkeleton: {
+		saving: "Saving…",
+		markRead: "Mark as read",
+	},
+	readlistTabs: {
+		label: "Article filters",
+		beta: "Beta",
+		preferences: "Preferences",
+		toRead: "To Read",
+		read: "Read",
+	},
+	readlistTabTotal: {
+		noun: {
+			one: "Saved Article",
+			other: "Saved Articles",
+		},
+	},
+	readlistCard: {
+		moreOptions: "More options for {title}",
+		processing: "Processing",
+		uploadAgain: "Upload again",
+	},
+	readlistMove: {
+		move: {
+			itemLabel: "Move to readlist",
+			title: "Move to another readlist",
+			body: "Choose where you'd like to move this article. It will be removed from its current readlist and added to the selected one.",
+			commitLabel: "Move",
+			fallbackLabel: "Move to",
+		},
+		add: {
+			itemLabel: "Add to readlist",
+			title: "Add to a readlist",
+			body: "Choose a readlist for this article. It also stays in {all}, which keeps everything you save.",
+			commitLabel: "Add",
+			fallbackLabel: "Add to",
+		},
+		create: "Create a readlist",
+	},
+	readlistReaderSkeleton: {
+		back: "Back to readlist",
+		addToReadlist: "Add to readlist",
+		markRead: "Mark as read",
+		share: "Share",
+		downloadEpub: "Download EPUB",
+		moreOptions: "More options",
+	},
+	readlistSort: {
+		desc: "Newest first",
+		asc: "Oldest first",
+	},
+	readlistRename: {
+		title: "Edit readlist",
+		save: "Save",
+		failure: "Couldn't rename the readlist.",
+		announcement: "Readlist renamed to {label}.",
+	},
+	readlistAlerts: {
+		renameTitle: "Couldn't rename the readlist",
+		createTitle: "Couldn't create the readlist",
+		limitTitle: "Readlist limit reached",
+		notFound: {
+			title: "Readlist not found",
+			body: "This readlist no longer exists. Select another readlist to continue.",
+		},
+		inboxUnavailable: {
+			title: "That custom email isn't available",
+			body: "It may have been disabled. Pick another custom email.",
+		},
+		gmail: {
+			title: "Couldn't save the Gmail newsletters",
+			selection: "One of those senders can't be saved here. Check it on the Gmail newsletters page, then try again.",
+			unavailable: "Gmail isn't ready to save newsletters right now. Nothing was changed.",
+		},
+	},
+	readlistDeleteConfirm: {
+		submit: "Delete readlist",
+		moveTo: "Move articles to",
+		nowhere: "Nowhere, delete them too",
+		lead: "Readlist: {label}",
+		plain: {
+			title: "Delete this readlist?",
+			body: "This readlist will be permanently deleted. Articles saved in {all} will remain in your library.",
+		},
+		moveOrDelete: {
+			title: "Move or delete articles",
+			body: "Before deleting this readlist, choose whether to move its articles to another readlist or delete them.",
+		},
+	},
+	readlistErrors: {
+		saveFailed: "Couldn't save this article. Try again.",
+		rejection: {
+			malformedUrl: {
+				field: "Enter a valid article link.",
+				skipped: "Invalid link",
+			},
+			unsupportedScheme: {
+				field: "Only http:// and https:// links are supported.",
+				skipped: "Unsupported link",
+			},
+			privateNetwork: {
+				field: "Private or local network links can't be saved.",
+				skipped: "Private or local network link",
+			},
+			privateItem: {
+				field: "Private upload links can't be saved.",
+				skipped: "Private upload link",
+			},
+		},
+		nameLength: "Give the readlist a name of {max} characters or fewer.",
+		limit: "You can create up to {max} readlists. Delete an existing readlist before creating a new one.",
+		purposeInvalid: "Say what this readlist is for, in up to {max} characters.",
+		reservedName: "Pick a name other than All, the readlist that holds every save.",
+		nameTaken: "You already have a readlist with that name, so pick another one.",
+		unknownReadlist: "That readlist no longer exists.",
+		nameTakenTooLong: "You already have a readlist with that name, and it's too long to number. Try a shorter one.",
+		unknownArticle: "That article isn't in this readlist.",
+	},
+	readlistFlash: {
+		markedRead: "Marked as read",
+		markedUnread: "Marked as unread",
+		addedTo: "Added to {label}",
+		removedFrom: "Removed from {label}",
+		movedTo: "Moved to {label}",
+		undo: "Undo",
+	},
+	readlistActions: {
+		markRead: "Mark as read",
+		markUnread: "Mark as unread",
+	},
+	readlistHighlights: {
+		passageChanged: "That passage changed; select it again",
+		tooLong: "Select a shorter passage",
+		notesTooLong: "Joined with the highlights it overlaps, the notes are over {max} characters.",
+		cancelled: "That highlight just changed; try again.",
+	},
+	readlistNextRead: {
+		unread: {
+			heading: "Next Read",
+			statusLabel: "Unread",
+			startLabel: "Start reading",
+		},
+		read: {
+			heading: "Similar past reads",
+			statusLabel: "Read",
+			startLabel: "Read again",
+		},
+		dismiss: "Dismiss suggestion",
+	},
+	readlistPastReads: {
+		title: "You've already seen this before",
+		refresh: "Refresh previously read",
+		find: "Find previously read on this topic",
+		others: {
+			one: "… and {count} other",
+			other: "… and {count} others",
 		},
 	},
 } as const;

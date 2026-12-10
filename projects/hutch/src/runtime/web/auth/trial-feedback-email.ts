@@ -7,7 +7,7 @@ const { t } = translator(hutchEmails, DEFAULT_LOCALE);
 export const TRIAL_FEEDBACK_EMAIL_SUBJECT =
 	"you tried Readplace — what was missing?";
 
-const SIGNOFF = "— Fayner Brack, Founder & CEO";
+const SIGNOFF = t("emailCopy.founderSignoff");
 
 interface TrialFeedbackEmailParams {
 	founderAvatarUrl: string;
@@ -31,8 +31,8 @@ function usageClause(count: number): string {
 function bodyParagraphs(clause: string): string[] {
 	return [
 		`You started a trial of Readplace${clause} and decided not to continue. That's completely fine! Your decision is the most useful thing I can learn from you right now, so I'm asking directly: what was missing?`,
-		"I'm not trying to change your mind or sell you anything. I'd rather know the real reason it didn't earn a place in how you read — a missing feature, the price, something that didn't work, or just that it didn't fit?",
-		"Please be honest. One sentence is good enough, and there's nothing to click. I respond to ALL replies personally, I promise 🤝 :D",
+		t("trialFeedbackEmail.notSelling"),
+		t("trialFeedbackEmail.beHonest"),
 	];
 }
 

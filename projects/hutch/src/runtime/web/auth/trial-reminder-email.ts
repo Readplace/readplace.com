@@ -3,11 +3,11 @@ import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 import { TRIAL_REMINDER_LEAD_DAYS } from "../../domain/stripe/stripe-trial-config";
 
-export const TRIAL_REMINDER_EMAIL_SUBJECT = `your Readplace trial ends in ${TRIAL_REMINDER_LEAD_DAYS} days`;
-
 const { t, tPlural } = translator(hutchEmails, DEFAULT_LOCALE);
 
-const SIGNOFF = "— Fayner Brack, Founder & CEO";
+export const TRIAL_REMINDER_EMAIL_SUBJECT = t("trialReminderEmail.subject", { days: TRIAL_REMINDER_LEAD_DAYS });
+
+const SIGNOFF = t("emailCopy.founderSignoff");
 
 interface TrialReminderEmailParams {
 	founderAvatarUrl: string;
@@ -27,9 +27,9 @@ function freePlanSentence(count: number): string {
 function bodyParagraphs(freePlan: string): string[] {
 	return [
 		`${t("trialReminderEmail.trialEnds", { days: TRIAL_REMINDER_LEAD_DAYS })} ${freePlan}`,
-		"Readplace has no venture capital and runs no ads. A subscription covers the running expenses.",
+		t("trialReminderEmail.noAds"),
 		t("trialReminderEmail.upgrade"),
-		"If it hasn't, no action needed. Either way, I'd genuinely like to know what would make it worth keeping: just reply. I respond to all replies personally.",
+		t("trialReminderEmail.ifNot"),
 	];
 }
 

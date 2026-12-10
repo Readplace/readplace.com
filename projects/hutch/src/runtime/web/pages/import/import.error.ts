@@ -1,15 +1,19 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { IMPORT_LIMITS } from "./import.limits";
 
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+
 const IMPORT_ERROR_MESSAGES = {
-	import_too_large: `That file is too large. The limit is ${IMPORT_LIMITS.maxFileSize} — split the export into smaller files and import them one at a time.`,
-	import_no_urls: "We couldn't find any links in that file.",
-	import_is_book: "That file is an EPUB book, not a list of links. Upload it from the book upload page.",
-	import_session_not_found: "That import session has expired. Please upload the file again.",
-	import_url_invalid: "That URL can't be crawled — Readplace blocks private-network and non-http(s) addresses.",
-	import_url_fetch_failed: "We couldn't fetch that page. It might be down, blocking automated requests, or returned an error. If the page is slow, try saving its HTML and using the upload tab.",
-	import_url_unsupported: "That URL doesn't point at an HTML page. Paste a link to an article index or newsletter web view.",
-	import_url_too_large: "That page is too large to scan for links.",
-	import_url_no_links: "We couldn't find any outbound links on that page.",
+	import_too_large: t("importErrors.tooLarge", { limit: IMPORT_LIMITS.maxFileSize }),
+	import_no_urls: t("importErrors.noUrls"),
+	import_is_book: t("importErrors.isBook"),
+	import_session_not_found: t("importErrors.sessionNotFound"),
+	import_url_invalid: t("importErrors.urlInvalid"),
+	import_url_fetch_failed: t("importErrors.urlFetchFailed"),
+	import_url_unsupported: t("importErrors.urlUnsupported"),
+	import_url_too_large: t("importErrors.urlTooLarge"),
+	import_url_no_links: t("importErrors.urlNoLinks"),
 } as const;
 
 export type ImportRefusalCode = keyof Pick<typeof IMPORT_ERROR_MESSAGES, "import_too_large" | "import_no_urls" | "import_is_book">;

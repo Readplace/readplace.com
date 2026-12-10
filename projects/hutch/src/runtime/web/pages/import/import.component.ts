@@ -39,7 +39,7 @@ function renderTab(tab: ImportTabViewModel): RenderedTab {
 	};
 }
 
-const { tPlural } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t, tPlural } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 const IMPORT_TEMPLATE = readFileSync(join(__dirname, "import.template.html"), "utf-8");
 const IMPORT_ACQUIRE_TEMPLATE = readFileSync(join(__dirname, "import.acquire.template.html"), "utf-8");
@@ -74,7 +74,7 @@ export function ImportPage(vm: ImportViewModel, notice: { dailyLimitSavedCount: 
 					key: "import-truncated",
 					content: {
 						variant: "warning",
-						message: { text: `We found ${vm.totalFound} links. The first ${vm.totalUrls} were imported.` },
+						message: { text: t("importReview.truncated", { found: vm.totalFound, imported: vm.totalUrls }) },
 					},
 				})
 			: "",
@@ -85,8 +85,8 @@ export function ImportPage(vm: ImportViewModel, notice: { dailyLimitSavedCount: 
 
 	return {
 		seo: {
-			title: "Review imported links — Readplace",
-			description: "Review and confirm imported links.",
+			title: t("importReview.meta.title"),
+			description: t("importReview.meta.description"),
 			canonicalUrl: `/import/${vm.sessionId}`,
 			robots: "noindex, nofollow",
 		},

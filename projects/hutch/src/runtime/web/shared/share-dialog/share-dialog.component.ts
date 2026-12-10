@@ -208,7 +208,7 @@ export function renderShareDialog(input: ShareInput): string {
 	return renderConfirmPopover({
 		id: SHARE_DIALOG_POPOVER_ID,
 		key: "share",
-		title: "Share",
+		title: t("reader.share.title"),
 		lead: t("reader.share.lead"),
 		body: "",
 		actionsHtml: render(DIALOG_TEMPLATE, {

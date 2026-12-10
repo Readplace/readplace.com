@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAccount } from "@packages/translations/hutch-account";
 import { type AlertContent, type LocalTime, render, renderAlert } from "@packages/web-shell";
 import type { SecuritySectionViewModel } from "./account.view-model";
+
+const { t } = translator(hutchAccount, DEFAULT_LOCALE);
 
 const ACCOUNT_SECURITY_TEMPLATE = readFileSync(join(__dirname, "account-security.template.html"), "utf-8");
 
@@ -10,8 +14,8 @@ const HIDDEN_SECURITY_SECTION =
 
 const PASSWORD_CHANGED_ALERT: AlertContent = {
 	variant: "success",
-	title: { text: "Password changed", element: "p" },
-	message: { text: "Other browsers were signed out and your other connected apps were disconnected." },
+	title: { text: t("accountSecurity.changed.title"), element: "p" },
+	message: { text: t("accountSecurity.changed.message") },
 };
 
 const UPDATED_LINE_CLASS = {
@@ -24,7 +28,7 @@ function updatedLine(updated: LocalTime | undefined): { updatedClass: string; up
 	return {
 		updatedClass: UPDATED_LINE_CLASS.visible,
 		updatedHtml: render(
-			'Last updated <time datetime="{{iso}}" data-local-time="{{mode}}" data-test-password-updated>{{label}}</time>.',
+			'{{t "accountSecurity.password.updatedBefore"}} <time datetime="{{iso}}" data-local-time="{{mode}}" data-test-password-updated>{{label}}</time>{{t "accountSecurity.password.updatedAfter"}}',
 			updated,
 		),
 	};

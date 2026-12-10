@@ -8,10 +8,14 @@ import { EMAIL_COLORS } from "../email-colors";
 import { EMAIL_REPLY_INVITATION } from "../email-copy";
 import Handlebars from "handlebars";
 import { renderEmailCard } from "../email-card";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchEmails } from "@packages/translations/hutch-emails";
+
+const { t, tPlural } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const TEMPLATE = readFileSync(join(__dirname, "gmail-newsletter-notice-email.template.html"), "utf-8");
-const CTA_LABEL = "Choose readlists";
-const SIGNOFF = "— Fayner Brack, Founder & CEO";
+const CTA_LABEL = t("gmailNewsletterNoticeEmail.cta");
+const SIGNOFF = t("emailCopy.founderSignoff");
 const NAME_LINE_STYLE = `font-size:16px;font-weight:600;line-height:1.4;color:${EMAIL_COLORS.primaryText};text-decoration:underline;`;
 const ADDRESS_LINE_STYLE = `font-size:14px;line-height:1.6;color:${EMAIL_COLORS.mutedForeground};text-decoration:none;`;
 
@@ -24,31 +28,30 @@ export interface GmailNewsletterNoticeItem {
 function singleCopy(newsletter: GmailNewsletterNoticeItem) {
 	const label = newsletter.newsletterName ?? newsletter.senderEmail;
 	return {
-		subject: `Choose readlists for ${label}`,
+		subject: t("gmailNewsletterNoticeEmail.single.subject", { label }),
 		opening: {
-			before: newsletter.newsletterName === undefined ? "Readplace recognizes this newsletter in your Gmail: " : `Readplace recognizes ${newsletter.newsletterName} in your Gmail: `,
+			before: newsletter.newsletterName === undefined ? t("gmailNewsletterNoticeEmail.single.opening.beforeUnnamed") : t("gmailNewsletterNoticeEmail.single.opening.beforeNamed", { name: newsletter.newsletterName }),
 			address: newsletter.senderEmail,
-			after: ". It is ready to connect to your readlists.",
+			after: t("gmailNewsletterNoticeEmail.single.opening.after"),
 		},
-		paragraph: `Choose readlists and Save to send its future emails to Readplace. What you choose to save — the issue itself, the articles it links to, or both — goes to All and any readlists you pick. You can also choose to import earlier unread messages from the last ${GMAIL_HISTORY_IMPORT_WINDOW_DAYS} days.`,
-		footer: `You are receiving this email because you haven't chosen readlists for this newsletter. This is a one-time notification for ${label}.`,
+		paragraph: t("gmailNewsletterNoticeEmail.single.paragraph", { days: GMAIL_HISTORY_IMPORT_WINDOW_DAYS }),
+		footer: t("gmailNewsletterNoticeEmail.single.footer", { label }),
 	};
 }
 
 function groupCopy(count: number) {
 	return {
-		subject: `Choose readlists for ${count} newsletters`,
-		introLine: `Readplace recognizes ${count} newsletters in your Gmail that are ready to connect to your readlists:`,
-		paragraph: `Choose readlists for a newsletter and Save to send its future emails to Readplace. What you choose to save — the issue itself, the articles it links to, or both — goes to All and any readlists you pick. You can also choose to import earlier unread messages from the last ${GMAIL_HISTORY_IMPORT_WINDOW_DAYS} days.`,
-		footer: "You are receiving this email because you haven't chosen readlists for these newsletters. This is a one-time notification for each of them.",
+		subject: t("gmailNewsletterNoticeEmail.group.subject", { count }),
+		introLine: t("gmailNewsletterNoticeEmail.group.introLine", { count }),
+		paragraph: t("gmailNewsletterNoticeEmail.group.paragraph", { days: GMAIL_HISTORY_IMPORT_WINDOW_DAYS }),
+		footer: t("gmailNewsletterNoticeEmail.group.footer"),
 	};
 }
 
 function waitingCopy(waiting: number): { text: string }[] {
 	if (waiting === 0) return [];
-	if (waiting === 1) return [{ text: `1 more newsletter is waiting and will be in your next email in about ${GMAIL_NEWSLETTER_NOTICE_INTERVAL_DAYS} days.` }];
-	if (waiting > GMAIL_NEWSLETTER_NOTICE_MAX_NEWSLETTERS) return [{ text: `${waiting} more newsletters are waiting; up to ${GMAIL_NEWSLETTER_NOTICE_MAX_NEWSLETTERS} of them will be in your next email in about ${GMAIL_NEWSLETTER_NOTICE_INTERVAL_DAYS} days.` }];
-	return [{ text: `${waiting} more newsletters are waiting and will be in your next email in about ${GMAIL_NEWSLETTER_NOTICE_INTERVAL_DAYS} days.` }];
+	if (waiting > GMAIL_NEWSLETTER_NOTICE_MAX_NEWSLETTERS) return [{ text: t("gmailNewsletterNoticeEmail.waitingOverMax", { count: waiting, max: GMAIL_NEWSLETTER_NOTICE_MAX_NEWSLETTERS, days: GMAIL_NEWSLETTER_NOTICE_INTERVAL_DAYS }) }];
+	return [{ text: tPlural("gmailNewsletterNoticeEmail.waiting", { count: waiting, days: GMAIL_NEWSLETTER_NOTICE_INTERVAL_DAYS }) }];
 }
 
 export function GmailNewsletterNoticeEmail(input: { founderAvatarUrl: string; newsletters: readonly GmailNewsletterNoticeItem[]; gmailUrl: string; waiting: number }) {

@@ -46,4 +46,28 @@ export const enUS = {
 		clearFilters: "Clear filters",
 		clearAll: "Clear search and filters",
 	},
+	article: {
+		read: "Read",
+		markRead: "Mark as read",
+		markUnread: "Mark as unread",
+	},
+	saveResult: {
+		saved: "Article saved",
+		savedToReadingList: "Saved to your reading list",
+		savedTo: "Saved to {readlists}",
+		alreadySaved: "Already saved",
+		bumped: "Bumped to the top of the list",
+		viewReadlist: "View Readlist",
+	},
+	saveNotice: {
+		inProgress: "Don't close this — it's still saving.",
+		queued: "This link is queued while Readplace finds the original article.",
+	},
+	collection: {
+		account: "Account",
+		howToAddLinks: "How to add links",
+		saveLink: "Save a link",
+		saveFile: "Save a file",
+		search: "Search",
+	},
 } as const;

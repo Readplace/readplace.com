@@ -1,4 +1,6 @@
 import { INBOX_PATH } from "@packages/domain/inbox";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { inbox } from "@packages/translations/inbox";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, renderAlert, renderToast } from "@packages/web-shell";
@@ -14,6 +16,8 @@ import type {
 	InboxEmailDetailViewModel,
 	InboxStatusToast,
 } from "./inbox-email-detail.viewmodel";
+
+const { t } = translator(inbox, DEFAULT_LOCALE);
 
 const INBOX_EMAIL_DETAIL_TEMPLATE = readFileSync(
 	join(__dirname, "inbox-email-detail.template.html"),
@@ -62,7 +66,7 @@ export function renderInboxStatusToast(toast: InboxStatusToast): string {
 		actions:
 			toast.undo === undefined
 				? []
-				: [{ method: "POST", url: toast.undo.url, label: "Undo", fields: toast.undo.fields }],
+				: [{ method: "POST", url: toast.undo.url, label: t("emailDetail.toast.undo"), fields: toast.undo.fields }],
 	});
 }
 
@@ -75,8 +79,8 @@ export function InboxEmailDetailPage(vm: InboxEmailDetailViewModel): PageBody {
 		vm.statusToast === undefined ? "" : renderInboxStatusToast(vm.statusToast);
 	return {
 		seo: {
-			title: "Email — Readplace",
-			description: "A newsletter forwarded to your Readplace inbox.",
+			title: t("emailDetail.seo.title"),
+			description: t("emailDetail.seo.description"),
 			canonicalUrl: INBOX_PATH,
 			// Personal data: never index a user's received mail.
 			robots: "noindex, nofollow",

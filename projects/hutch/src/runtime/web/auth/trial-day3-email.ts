@@ -16,24 +16,24 @@ import {
 import Handlebars from "handlebars";
 import { renderEmailCard } from "../email-card";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t, tPlural } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const TEMPLATE = readFileSync(join(__dirname, "trial-day3-email.template.html"), "utf-8");
 
-const REPLY_INVITATION = "If something didn't save the way you expected, reply to this email — it comes straight to me.";
+const REPLY_INVITATION = t("trialDay3Email.replyInvitation");
 
 export type TrialDay3Install = "extension" | "iphone";
 
 const INSTALL_COPY: Record<TrialDay3Install, { paragraph: string; label: string; path: string; content: string }> = {
 	extension: {
-		paragraph: "On your computer, the browser extension saves the page you're on in one click, so the next one doesn't wait for you to come back here.",
-		label: "Add the extension",
+		paragraph: t("trialDay3Email.install.extension.paragraph"),
+		label: t("trialDay3Email.install.extension.label"),
 		path: "/install",
 		content: "install-extension",
 	},
 	iphone: {
-		paragraph: "On your iPhone, the Readplace app adds Readplace to the share sheet, so an article in Safari, Mail or a newsletter app is one tap from your readlist.",
-		label: "Get the iPhone app",
+		paragraph: t("trialDay3Email.install.iphone.paragraph"),
+		label: t("trialDay3Email.install.iphone.label"),
 		path: "/install?client=iphone",
 		content: "install-iphone",
 	},
@@ -49,18 +49,15 @@ export function TrialDay3Email(params: {
 	unsubscribeToken: string;
 }): TrialNudgeEmail {
 	const { items, savedCount } = params;
-	const single = savedCount === 1;
-	const subject = single ? "the article you saved in Readplace" : `the ${savedCount} articles you've saved in Readplace`;
-	const heading = single ? "Your first save" : `Your first ${savedCount} saves`;
+	const subject = tPlural("trialDay3Email.subject", { count: savedCount });
+	const heading = tPlural("trialDay3Email.heading", { count: savedCount });
 	const signupDate = toAbsoluteDate({ iso: params.registeredAt }).label;
 	const trialEnd = toAbsoluteDate({ iso: params.trialEndsAt }).label;
-	const intro = single
-		? `You've saved 1 article since ${signupDate}. Here it is:`
-		: `You've saved ${savedCount} articles since ${signupDate}. Here they are:`;
+	const intro = tPlural("trialDay3Email.intro", { count: savedCount, date: signupDate });
 	const pricing = `${t("trialNudgeEmail.choice", { trialEnd, prices: RENEWAL_PRICES })} ${t("trialNudgeEmail.withoutCard")}`;
 	const rest = savedCount - items.length;
-	const moreLine = rest > 0 ? `and ${rest} more in your readlist.` : undefined;
-	const footerReason = `You're getting this because you started a Readplace trial on ${signupDate}.`;
+	const moreLine = rest > 0 ? t("trialDay3Email.moreLine", { count: rest }) : undefined;
+	const footerReason = t("trialNudgeEmail.footerReason", { date: signupDate });
 	const links = trialNudgeLinks({
 		source: "day3-email",
 		unsubscribeKind: "trial-day3",

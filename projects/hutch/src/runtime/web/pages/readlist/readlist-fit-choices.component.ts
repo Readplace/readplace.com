@@ -42,7 +42,7 @@ export function renderReadlistFitChoices(input: {
 				readlistFitOverrideDeletePath(input.readlist.slug, choice.id),
 				{ source: CHOICES_SOURCE, content: "remove-choice" },
 			),
-			removeLabel: `Remove ${label}: ${choice.anchorText === "" ? choice.host : choice.anchorText}`,
+			removeLabel: t("readlistChoices.removeLabel", { choice: label, item: choice.anchorText === "" ? choice.host : choice.anchorText }),
 		};
 	});
 	const infoPopoverHtml = renderConfirmPopover({

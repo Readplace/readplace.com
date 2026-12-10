@@ -73,8 +73,8 @@
                   <div class="form-input form-input--within"><div class="form-input__control" data-card-element></div></div>
                   <p class="form-field__error" data-card-error role="alert"></p>
                   <div class="account-billing__elements-actions">
-                    <button type="button" class="btn btn--primary" data-card-submit data-card-confirm-url="{{payment.confirmUrl}}"><span class="account__action-label">Save card</span>{{{actionLoaderHtml}}}</button>
-                    <a class="btn btn--secondary" href="{{payment.cancelAddUrl}}" data-card-cancel>Cancel</a>
+                    <button type="button" class="btn btn--primary" data-card-submit data-card-confirm-url="{{payment.confirmUrl}}"><span class="account__action-label">{{t "billing.saveCard"}}</span>{{{actionLoaderHtml}}}</button>
+                    <a class="btn btn--secondary" href="{{payment.cancelAddUrl}}" data-card-cancel>{{t "billing.cancelAddCard"}}</a>
                   </div>
                 </div>
                 {{/if}}
@@ -86,8 +86,8 @@
               <div class="account-row">
                 <span class="account-row__icon" aria-hidden="true">{{icon "receipt"}}</span>
                 <div class="account-row__text">
-                  <h3 class="account-row__title">Billing history</h3>
-                  <p class="account-row__description">View and download your past invoices.</p>
+                  <h3 class="account-row__title">{{t "billing.history.title"}}</h3>
+                  <p class="account-row__description">{{t "billing.history.description"}}</p>
                 </div>
                 <div class="account-row__actions">
                   {{#each historyActions}}

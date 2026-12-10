@@ -3,6 +3,8 @@ import { join } from "node:path";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import { MAX_EXCERPT_LENGTH } from "@packages/provider-contracts/article-summary";
 import { render, truncateAtWordBoundary, withInternalTracking } from "@packages/web-shell";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 
 import { type UpgradeOffer, type UpgradeStanding, renderedLockFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { type WizardRender, renderWizard } from "../../shared/wizard/wizard.component";
@@ -20,7 +22,9 @@ const TEMPLATE = readFileSync(join(__dirname, "readlist-purpose-card.template.ht
 
 const PREFERENCES_SOURCE = "queue-preferences";
 
-const PURPOSE_FAILURE_MESSAGE = "Couldn't save the purpose.";
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+
+const PURPOSE_FAILURE_MESSAGE = t("readlistPurpose.failure");
 
 export function renderReadlistPurposeWizard(input: {
 	readlist: { slug: ReadlistSlug };
@@ -36,7 +40,7 @@ export function renderReadlistPurposeWizard(input: {
 		values: input.values,
 		action: withInternalTracking(readlistPurposeActionPath(target), { source: PREFERENCES_SOURCE, content: "save-purpose" }),
 		cancelHref: withInternalTracking(readlistPurposeLandingPath(target), { source: PREFERENCES_SOURCE, content: "cancel" }),
-		heading: { kind: "task", title: "Edit readlist purpose" },
+		heading: { kind: "task", title: t("readlistPurpose.editTitle") },
 		failureMessage: PURPOSE_FAILURE_MESSAGE,
 		error: input.error,
 	});
@@ -55,7 +59,7 @@ const LOCKS: Record<UpgradeStanding, (offer: UpgradeOffer | undefined) => readon
 			offer,
 			gated: true,
 			key: "edit-purpose",
-			label: "Edit",
+			label: t("readlistPurpose.editLock"),
 			controlClass: "btn btn--neutral btn--s",
 			source: PREFERENCES_SOURCE,
 		}),

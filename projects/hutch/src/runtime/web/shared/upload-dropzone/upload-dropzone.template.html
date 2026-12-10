@@ -16,22 +16,22 @@
       <input type="file" name="file" required class="upload-dropzone__file-input" id="{{idPrefix}}-file" data-test-import-file-input>
       <span class="upload-dropzone__icon" aria-hidden="true">{{icon "upload"}}</span>
       <span class="upload-dropzone__text">
-        <span class="upload-dropzone__primary" data-upload-dropzone-primary>Choose a file or drag it here</span>
+        <span class="upload-dropzone__primary" data-upload-dropzone-primary>{{t "uploadDropzone.primary"}}</span>
         <span class="upload-dropzone__meta" data-upload-dropzone-meta>HTML, JSON, or plain text &middot; Max <span class="upload-dropzone__size">{{limits.maxFileSize}}</span> &middot; Up to {{limits.maxLinks}} links{{#each offeredKinds}} &middot; or {{format}} up to <span class="upload-dropzone__size">{{ceilingLabel}}</span>{{/each}}</span>
       </span>
     </label>
     <p class="upload-dropzone__error" role="alert" data-upload-dropzone-error hidden></p>
     {{#if showSubmit}}
-    <button class="btn btn--primary upload-dropzone__submit" type="submit" data-test-action="upload-file">Upload</button>
+    <button class="btn btn--primary upload-dropzone__submit" type="submit" data-test-action="upload-file">{{t "uploadDropzone.upload"}}</button>
     {{/if}}
   </div>
   <div class="upload-dropzone__uploading" data-upload-dropzone-uploading aria-live="polite">
     <div class="upload-dropzone__progress-bar" data-upload-dropzone-progress-bar>
       <div class="upload-dropzone__progress-fill" data-upload-dropzone-progress-fill style="width: 0%"></div>
     </div>
-    <p class="upload-dropzone__progress-label" data-upload-dropzone-progress-label>Preparing upload&hellip;</p>
+    <p class="upload-dropzone__progress-label" data-upload-dropzone-progress-label>{{t "uploadDropzone.preparing"}}</p>
   </div>
-  <noscript><p class="upload-dropzone__noscript">Reading a book? Use the <a href="{{bookFallbackHref}}" data-test-upload-dropzone-book-fallback>book upload page</a>.</p></noscript>
+  <noscript><p class="upload-dropzone__noscript">{{t "uploadDropzone.bookFallback.before"}} <a href="{{bookFallbackHref}}" data-test-upload-dropzone-book-fallback>{{t "uploadDropzone.bookFallback.link"}}</a>{{t "uploadDropzone.bookFallback.after"}}</p></noscript>
 </form>
 <form hidden hx-post="{{uploadStartAction}}" hx-trigger="upload-media" hx-target="next [data-upload-dropzone-staging]" hx-swap="innerHTML" data-upload-dropzone-start>
   <input type="hidden" name="fileName">

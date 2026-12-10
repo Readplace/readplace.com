@@ -1,11 +1,11 @@
 <form class="readlist-filters__form" method="POST" action="{{applyAction}}" hx-boost="true" hx-push-url="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" hx-indicator="closest form, .readlist-listing" hx-disabled-elt="find .readlist-filters__apply" data-test-form="readlist-filters" data-test-discovery-form="{{scope}}">
   <header class="readlist-filters__header">
-    <h2 class="readlist-filters__title" id="{{idPrefix}}-title">Filters</h2>
+    <h2 class="readlist-filters__title" id="{{idPrefix}}-title">{{t "readlistSearch.filters"}}</h2>
     {{#if openDrawer}}
-    <a class="readlist-filters__close" href="{{cancelHref}}" data-test-action="close-discovery-filters">{{icon "x"}}<span class="sr-only">Close</span></a>
+    <a class="readlist-filters__close" href="{{cancelHref}}" data-test-action="close-discovery-filters">{{icon "x"}}<span class="sr-only">{{t "popover.close"}}</span></a>
     {{else}}
     {{#each closeControls}}
-    <button class="readlist-filters__close" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="close-discovery-filters">{{icon "x"}}<span class="sr-only">Close</span></button>
+    <button class="readlist-filters__close" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="close-discovery-filters">{{icon "x"}}<span class="sr-only">{{t "popover.close"}}</span></button>
     {{/each}}
     {{/if}}
   </header>
@@ -60,6 +60,6 @@
   </div>
   <footer class="readlist-filters__footer">
     {{#if footerClose}}<a href="{{cancelHref}}">{{t "popover.close"}}</a>{{/if}}
-    <button class="btn btn--primary readlist-filters__apply" type="submit" data-test-action="apply-discovery-filters"><span class="readlist-filters__apply-label">Apply filters</span>{{{applyLoaderHtml}}}</button>
+    <button class="btn btn--primary readlist-filters__apply" type="submit" data-test-action="apply-discovery-filters"><span class="readlist-filters__apply-label">{{t "readlistFilters.apply"}}</span>{{{applyLoaderHtml}}}</button>
   </footer>
 </form>

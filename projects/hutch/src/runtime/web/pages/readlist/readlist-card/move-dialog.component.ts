@@ -48,18 +48,18 @@ interface MoveCopy {
 
 const MOVE_COPY: Record<ArticleMoveViewModel["mode"], MoveCopy> = {
 	move: {
-		itemLabel: "Move to readlist",
-		title: "Move to another readlist",
-		body: "Choose where you'd like to move this article. It will be removed from its current readlist and added to the selected one.",
-		commitLabel: "Move",
-		fallbackLabel: "Move to",
+		itemLabel: t("readlistMove.move.itemLabel"),
+		title: t("readlistMove.move.title"),
+		body: t("readlistMove.move.body"),
+		commitLabel: t("readlistMove.move.commitLabel"),
+		fallbackLabel: t("readlistMove.move.fallbackLabel"),
 	},
 	add: {
-		itemLabel: "Add to readlist",
-		title: "Add to a readlist",
-		body: `Choose a readlist for this article. It also stays in ${DEFAULT_READLIST.label}, which keeps everything you save.`,
-		commitLabel: "Add",
-		fallbackLabel: "Add to",
+		itemLabel: t("readlistMove.add.itemLabel"),
+		title: t("readlistMove.add.title"),
+		body: t("readlistMove.add.body", { all: DEFAULT_READLIST.label }),
+		commitLabel: t("readlistMove.add.commitLabel"),
+		fallbackLabel: t("readlistMove.add.fallbackLabel"),
 	},
 };
 
@@ -93,11 +93,11 @@ const MOVE_DIALOG_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions read
 			{{/each}}
 		</fieldset>
 		{{#each createRows}}
-		<div class="readlist-row readlist-move__create-row"><button class="readlist-row__main readlist-move__create" type="button" popovertarget="{{popoverId}}" aria-haspopup="dialog" data-test-action="move-create">{{icon "plus"}}<span class="readlist-row__label">Create a readlist</span></button></div>
+		<div class="readlist-row readlist-move__create-row"><button class="readlist-row__main readlist-move__create" type="button" popovertarget="{{popoverId}}" aria-haspopup="dialog" data-test-action="move-create">{{icon "plus"}}<span class="readlist-row__label">{{t "readlistMove.create"}}</span></button></div>
 		{{/each}}
 	</div>
 	<div class="confirm-popover__buttons">
-		<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="move-cancel">Cancel</button>
+		<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="move-cancel">{{t "popover.cancel"}}</button>
 		{{#unless oneClick}}
 		<button class="btn btn--primary" type="submit" data-test-action="move-confirm">{{commitLabel}}</button>
 		{{/unless}}

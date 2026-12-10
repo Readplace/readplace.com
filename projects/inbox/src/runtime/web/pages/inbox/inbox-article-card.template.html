@@ -6,7 +6,7 @@
               <a class="inbox-article-card__title inbox-article-card__title--bare" href="{{url}}" target="_blank" rel="noopener noreferrer" data-test-inbox-article-url>{{url}}</a>
               {{/if}}
               <details class="menu inbox-article-card__menu" data-test-inbox-article-menu>
-                <summary class="menu__toggle">{{icon "ellipsis"}}<span class="sr-only" data-test-inbox-article-menu-label>More options for {{menuSubject}}</span></summary>
+                <summary class="menu__toggle">{{icon "ellipsis"}}<span class="sr-only" data-test-inbox-article-menu-label>{{t "inboxArticleCard.menuLabel" subject=menuSubject}}</span></summary>
                 <div class="menu__panel">
                   {{#each menuActions}}
                   <form class="inbox-article-card__menu-form" method="{{method}}" action="{{href}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" hx-disabled-elt="find button">
@@ -26,7 +26,7 @@
             <div class="inbox-article-card__fit" data-test-fit-marker="{{readlist}}">
               <span class="chip{{#if accent}} chip--accent{{/if}}" data-test-fit-marker-label>{{text}}</span>
               {{#if reason}}<p class="inbox-article-card__fit-detail" data-test-fit-marker-reason>{{reason}}</p>{{/if}}
-              {{#if chosenOn}}<p class="inbox-article-card__fit-detail" data-test-fit-marker-chosen>You chose this on <time datetime="{{chosenOn.iso}}" data-local-time="{{chosenOn.mode}}">{{chosenOn.label}}</time>.</p>{{/if}}
+              {{#if chosenOn}}<p class="inbox-article-card__fit-detail" data-test-fit-marker-chosen>{{t "inboxArticleCard.chosenOn.before"}} <time datetime="{{chosenOn.iso}}" data-local-time="{{chosenOn.mode}}">{{chosenOn.label}}</time>{{t "inboxArticleCard.chosenOn.after"}}</p>{{/if}}
             </div>
             {{/each}}
             <span class="{{statusClass}}" data-test-card-status="{{statusState}}">{{#if statusIconName}}{{icon statusIconName}}{{/if}}<span>{{statusLabel}}</span></span>

@@ -1,6 +1,6 @@
 <details class="disclosure-card article-history" open data-test-article-history>
             <summary class="disclosure-card__header">
-              <span class="disclosure-card__title">Article history</span>
+              <span class="disclosure-card__title">{{t "articleBody.history.title"}}</span>
               <span class="disclosure-card__chevron">{{icon "chevron-down"}}</span>
             </summary>
             <ol class="disclosure-card__body article-history__versions" role="list" data-article-history-versions>
@@ -19,9 +19,9 @@
                 {{#each removeForms}}
                 <form class="article-history__remove" method="POST" action="{{url}}" data-test-article-history-remove>
                   <input type="hidden" name="versionMinuteId" value="{{minuteId}}">
-                  <button type="submit" class="article-history__remove-btn" aria-describedby="{{describedBy}}">{{icon "trash"}}<span class="sr-only">Delete this version</span></button>
+                  <button type="submit" class="article-history__remove-btn" aria-describedby="{{describedBy}}">{{icon "trash"}}<span class="sr-only">{{t "articleBody.history.deleteVersion"}}</span></button>
                 </form>
-                <button type="button" class="article-history__remove-btn article-history__remove-trigger" popovertarget="{{popoverId}}" aria-haspopup="dialog" aria-describedby="{{describedBy}}" data-test-action="article-version-delete-open">{{icon "trash"}}<span class="sr-only">Delete this version</span></button>
+                <button type="button" class="article-history__remove-btn article-history__remove-trigger" popovertarget="{{popoverId}}" aria-haspopup="dialog" aria-describedby="{{describedBy}}" data-test-action="article-version-delete-open">{{icon "trash"}}<span class="sr-only">{{t "articleBody.history.deleteVersion"}}</span></button>
                 {{{panelHtml}}}
                 {{/each}}
               </li>

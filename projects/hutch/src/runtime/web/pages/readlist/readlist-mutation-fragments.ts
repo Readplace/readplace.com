@@ -1,8 +1,12 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderToast, withInternalTracking } from "@packages/web-shell";
 import { renderRetiredDeletionDecisionsOob } from "./readlist-card/delete-confirm.component";
 import type { StatusFlash } from "./readlist.error";
 import type { ReadlistUrlState } from "./readlist.url";
 import { buildReadlistCountsUrl, readlistReturnQuery } from "./readlist.url";
+
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 /** Long enough to read the message and reach for Undo, short enough not to
  * linger; the global toast.client script removes it after this delay. */
@@ -22,7 +26,7 @@ export function renderStatusToast(toast: StatusToastModel): string {
 			{
 				method: "POST",
 				url: withInternalTracking(toast.undoUrl, { source: "queue-toast", content: "undo" }),
-				label: "Undo",
+				label: t("readlistFlash.undo"),
 				fields: [{ name: "status", value: toast.undoStatus }],
 			},
 		],
@@ -63,7 +67,7 @@ export function renderMoveToast(toast: MoveToastModel): string {
 			{
 				method: "POST",
 				url: withInternalTracking(toast.undoUrl, { source: "queue-toast", content: "undo-move" }),
-				label: "Undo",
+				label: t("readlistFlash.undo"),
 				fields: [...moveUndoFields(toast.undoFields), ...(toast.pickFields ?? [])],
 			},
 		],
@@ -84,7 +88,7 @@ export function renderFilingToast(toast: FilingToast): string {
 			{
 				method: "POST",
 				url: withInternalTracking(toast.undoUrl, { source: "reader-toast", content: "undo-filing" }),
-				label: "Undo",
+				label: t("readlistFlash.undo"),
 				fields: moveUndoFields(toast.undoFields),
 			},
 		],

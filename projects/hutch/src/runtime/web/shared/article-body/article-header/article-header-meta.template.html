@@ -4,10 +4,10 @@
   <details id="reader-facts-disclosure-{{factsDisclosureKey}}" class="article-body__facts-disclosure" hx-preserve data-test-reader-facts-disclosure><summary class="article-body__facts-toggle" data-test-reader-facts-toggle>{{t "articleBody.header.details"}}{{icon "chevron-down"}}</summary></details>
   {{/if}}
   {{#if published}}
-  <span class="article-body__fact article-body__published" data-test-reader-fact="published">{{icon "clock"}}<span>Published <time datetime="{{published.date}}" data-test-reader-published>{{published.label}}</time></span></span>
+  <span class="article-body__fact article-body__published" data-test-reader-fact="published">{{icon "clock"}}<span>{{t "articleBody.header.published"}} <time datetime="{{published.date}}" data-test-reader-published>{{published.label}}</time></span></span>
   {{/if}}
   {{#if saved}}
-  <span class="article-body__fact article-body__saved" data-test-reader-fact="saved">{{icon "clock"}}<span>Saved <time datetime="{{saved.iso}}" data-local-time="{{saved.mode}}" data-test-reader-saved>{{saved.label}}</time></span></span>
+  <span class="article-body__fact article-body__saved" data-test-reader-fact="saved">{{icon "clock"}}<span>{{t "articleBody.header.saved"}} <time datetime="{{saved.iso}}" data-local-time="{{saved.mode}}" data-test-reader-saved>{{saved.label}}</time></span></span>
   {{/if}}
   <span class="article-body__fact article-body__read-time{{readTimeEmptyClass}}" data-test-reader-read-time data-test-reader-fact="read-time">{{icon "eye"}}<span>{{readTimeLabel}}</span></span>
   {{#if provenanceLabel}}
@@ -18,6 +18,6 @@
   {{/if}}
   {{/if}}
   {{#if hasOrigin}}
-  <a class="article-body__fact article-body__original" href="{{url}}" target="_blank" rel="noopener" data-test-original-link data-test-reader-fact="original">{{icon "external-link"}}<span>Original</span><span class="sr-only"> article</span></a>
+  <a class="article-body__fact article-body__original" href="{{url}}" target="_blank" rel="noopener" data-test-original-link data-test-reader-fact="original">{{icon "external-link"}}<span>{{t "articleBody.header.original"}}</span><span class="sr-only"> {{t "articleBody.header.originalSuffix"}}</span></a>
   {{/if}}
 </div>

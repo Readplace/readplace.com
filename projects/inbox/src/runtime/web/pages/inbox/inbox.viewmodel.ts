@@ -4,6 +4,10 @@ import {
 	isLiveAddress,
 	isCappedAddress,
 } from "@packages/domain/inbox";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { inbox } from "@packages/translations/inbox";
+
+const { t } = translator(inbox, DEFAULT_LOCALE);
 
 export interface InboxAddressRowViewModel {
 	address: string;
@@ -42,19 +46,18 @@ export interface InboxAddressesViewModel {
 
 const ALERTS: Record<InboxAlertKey, Omit<InboxAlertViewModel, "key">> = {
 	"create-failed": {
-		title: "Couldn't create a custom email",
-		body: "Try again in a moment.",
+		title: t("customEmails.page.alerts.createFailed.title"),
+		body: t("customEmails.page.alerts.createFailed.body"),
 	},
 	limit: {
-		title: "Custom email limit reached",
-		body: `You've reached the maximum of ${INBOX_ADDRESS_MAX_PER_USER} custom emails. Disable any you no longer need before enabling or creating more.`,
+		title: t("customEmails.page.alerts.limit.title"),
+		body: t("customEmails.page.alerts.limit.body", { max: INBOX_ADDRESS_MAX_PER_USER }),
 	},
 };
 
 const NAME_ERROR_MESSAGES: Record<InboxNameErrorKey, string> = {
-	"name-invalid":
-		"Give the custom email a name using letters, numbers, and hyphens — for example, my-newsletter.",
-	"name-taken": "You already have an active custom email with that name. Pick a different one.",
+	"name-invalid": t("customEmails.page.nameErrors.invalid"),
+	"name-taken": t("customEmails.page.nameErrors.taken"),
 };
 
 /** The alerts the page is showing, in the order they render. Built here rather
@@ -85,8 +88,8 @@ export function toInboxAddressAriaLabels(name: string): {
 	copyAriaLabel: string;
 } {
 	return {
-		addressAriaLabel: `Custom email: ${name}`,
-		copyAriaLabel: `Copy custom email: ${name}`,
+		addressAriaLabel: t("customEmails.page.addressAriaLabel", { name }),
+		copyAriaLabel: t("customEmails.page.copyAriaLabel", { name }),
 	};
 }
 
@@ -95,7 +98,7 @@ function toRow(entry: InboxAddressEntry): InboxAddressRowViewModel {
 		address: entry.address,
 		name: entry.name,
 		...toInboxAddressAriaLabels(entry.name),
-		disableAriaLabel: `Disable custom email: ${entry.name}`,
+		disableAriaLabel: t("customEmails.page.disableAriaLabel", { name: entry.name }),
 	};
 }
 

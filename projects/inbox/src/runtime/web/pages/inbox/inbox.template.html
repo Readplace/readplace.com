@@ -2,7 +2,7 @@
   <div class="inbox__layout">
     <div class="inbox__header">
       <a class="inbox__back" href="{{backHref}}" data-test-inbox-back>{{icon "arrow-left"}} {{backLabel}}</a>
-      <h1 class="inbox__title">From My Custom Emails</h1>
+      <h1 class="inbox__title">{{t "customEmails.page.title"}}</h1>
       {{#unless paidFeaturesLocked}}<p class="inbox__subtitle">{{t "inboxDelivery.addresses"}}</p>{{/unless}}
     </div>
 
@@ -14,21 +14,21 @@
 
     <section class="inbox__create-section" data-test-inbox-section="create">
       <section class="inbox__instructions">
-        <h2 class="inbox__instructions-title">How it works</h2>
+        <h2 class="inbox__instructions-title">{{t "customEmails.page.steps.title"}}</h2>
         <ol class="inbox__steps">
-          <li>Create a custom email and copy it.</li>
-          <li>In your email app, forward a newsletter (or set up forwarding) to it.</li>
-          <li>If a newsletter sends a confirmation email, open it in Inbox and click its confirm link on the View tab.</li>
-          <li>New issues show up in your <a class="inbox__steps-link" href="{{track '/inbox' source='inbox-addresses' content='steps-inbox'}}">Inbox</a> automatically.</li>
+          <li>{{t "customEmails.page.steps.create"}}</li>
+          <li>{{t "customEmails.page.steps.forward"}}</li>
+          <li>{{t "customEmails.page.steps.confirm"}}</li>
+          <li>{{t "customEmails.page.steps.showUp.before"}} <a class="inbox__steps-link" href="{{track '/inbox' source='inbox-addresses' content='steps-inbox'}}">{{t "customEmails.page.steps.showUp.link"}}</a> {{t "customEmails.page.steps.showUp.after"}}</li>
         </ol>
       </section>
 
       {{#unless paidFeaturesLocked}}
       <form action="{{createAction}}" method="POST" class="inbox__create">
-        <label class="form-field__label inbox__create-label" for="inbox-name">Name this custom email</label>
+        <label class="form-field__label inbox__create-label" for="inbox-name">{{t "customEmails.page.create.label"}}</label>
         <div class="inbox__create-row">
-          <input class="form-input inbox__name-input" id="inbox-name" name="name" type="text" value="{{submittedName}}" required maxlength="24" pattern="[A-Za-z0-9 -]+" placeholder="e.g. my-newsletter" autocomplete="off" aria-invalid="{{#if nameError}}true{{else}}false{{/if}}" {{#if nameError}}aria-describedby="inbox-name-error" autofocus {{/if}}data-test-inbox-name-input />
-          <button type="submit" class="btn btn--primary" data-test-inbox-create>Create custom email</button>
+          <input class="form-input inbox__name-input" id="inbox-name" name="name" type="text" value="{{submittedName}}" required maxlength="24" pattern="[A-Za-z0-9 -]+" placeholder="{{t "customEmails.page.create.placeholder"}}" autocomplete="off" aria-invalid="{{#if nameError}}true{{else}}false{{/if}}" {{#if nameError}}aria-describedby="inbox-name-error" autofocus {{/if}}data-test-inbox-name-input />
+          <button type="submit" class="btn btn--primary" data-test-inbox-create>{{t "customEmails.page.create.submit"}}</button>
         </div>
         {{#each nameErrors}}
         <p class="form-field__error inbox__field-error" id="inbox-name-error" role="alert" data-test-inbox-field-error="{{key}}">{{message}}</p>
@@ -41,39 +41,39 @@
       <div class="inbox__listing {{#if showsListing}}inbox__listing--visible{{else}}inbox__listing--hidden{{/if}}">
         <div class="inbox__empty {{#if hasAddresses}}inbox__empty--hidden{{else}}inbox__empty--visible{{/if}}" data-test-inbox-empty>
           <div class="inbox__empty-illustration">{{{emptyIllustrationHtml}}}</div>
-          <h2 class="inbox__empty-title">You don't have a custom email yet</h2>
-          <p class="inbox__empty-text">Create one to get started.</p>
+          <h2 class="inbox__empty-title">{{t "customEmails.page.empty.title"}}</h2>
+          <p class="inbox__empty-text">{{t "customEmails.page.empty.body"}}</p>
         </div>
         <ul class="inbox__list" data-test-inbox-section="active">
           {{#each activeAddresses}}
           <li class="inbox__item" data-test-inbox-item>
             <div class="inbox__item-head">
               <span class="inbox__name" data-test-inbox-name>{{this.name}}</span>
-              <span class="inbox__status inbox__status--enabled" data-test-inbox-status="enabled">Active</span>
+              <span class="inbox__status inbox__status--enabled" data-test-inbox-status="enabled">{{t "customEmails.page.status.active"}}</span>
             </div>
             {{{this.copyableHtml}}}
             <form action="{{../disableAction}}" method="POST" class="inbox__disable">
               <input type="hidden" name="address" value="{{this.address}}" />
-              <button type="submit" class="btn btn--secondary btn--m" data-test-inbox-disable aria-label="{{this.disableAriaLabel}}">Disable</button>
+              <button type="submit" class="btn btn--secondary btn--m" data-test-inbox-disable aria-label="{{this.disableAriaLabel}}">{{t "customEmails.page.disable"}}</button>
             </form>
           </li>
           {{/each}}
         </ul>
       </div>
       <details class="inbox__disabled-group {{#if hasDisabled}}inbox__disabled-group--visible{{else}}inbox__disabled-group--hidden{{/if}}" data-test-inbox-section="disabled" data-test-inbox-disabled-group>
-        <summary class="inbox__disabled-summary">Disabled custom emails ({{disabledCount}})<span class="inbox__disabled-caret">{{icon "chevron-down"}}</span></summary>
+        <summary class="inbox__disabled-summary">{{t "customEmails.page.disabledGroup" count=disabledCount}}<span class="inbox__disabled-caret">{{icon "chevron-down"}}</span></summary>
         <ul class="inbox__list inbox__list--nested">
           {{#each disabledAddresses}}
           <li class="inbox__item" data-test-inbox-item>
             <div class="inbox__item-head">
               <span class="inbox__name" data-test-inbox-name>{{this.name}}</span>
-              <span class="inbox__status inbox__status--disabled" data-test-inbox-status="disabled">Disabled</span>
+              <span class="inbox__status inbox__status--disabled" data-test-inbox-status="disabled">{{t "customEmails.page.status.disabled"}}</span>
             </div>
             <input class="form-input inbox__address-field" type="text" value="{{this.address}}" disabled aria-label="{{this.addressAriaLabel}}" />
             {{#unless ../paidFeaturesLocked}}
             <form action="{{../enableAction}}" method="POST" class="inbox__enable">
               <input type="hidden" name="address" value="{{this.address}}" />
-              <button type="submit" class="btn btn--secondary btn--m" data-test-inbox-enable>Enable</button>
+              <button type="submit" class="btn btn--secondary btn--m" data-test-inbox-enable>{{t "customEmails.page.enable"}}</button>
             </form>
             {{/unless}}
           </li>

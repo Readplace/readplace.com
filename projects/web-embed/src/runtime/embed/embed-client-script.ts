@@ -1,5 +1,9 @@
 import { PAGE_URL_PLACEHOLDER } from "./snippet.component";
 import { DEFAULT_LOCALE } from "@packages/translations/locale";
+import { translator } from "@packages/translations";
+import { webEmbed } from "@packages/translations/web-embed";
+
+const { t } = translator(webEmbed, DEFAULT_LOCALE);
 
 /** Copy-to-clipboard + live PAGE_URL substitution for the embed builder page.
  * Referenced with `<script src>` rather than inlined because inline scripts
@@ -42,8 +46,8 @@ export const EMBED_CLIENT_JS = `(function() {
 			btn.hidden = false;
 			btn.addEventListener('click', function() {
 				clipboard.writeText(target.textContent).then(
-					function() { flash('Copied'); },
-					function() { flash('Press Ctrl+C'); }
+					function() { flash('${t("embed.copy.copied")}'); },
+					function() { flash('${t("embed.copy.pressCtrlC")}'); }
 				);
 			});
 		})(buttons[j]);

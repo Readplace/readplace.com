@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { createHash } from "node:crypto";
 import {
@@ -17,6 +18,7 @@ import { buildReadlistUrl, readlistPreferencesPath, READLIST_CREATE_PATH, READLI
 import { INTEGRATIONS_PATH } from "../pages/integrations/gmail-connect.url";
 
 const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t: tAuth } = translator(hutchAuth, DEFAULT_LOCALE);
 
 type AdvertisedPlatform = AdvertisedClientNameInCategory<"contentCapture">;
 
@@ -31,7 +33,7 @@ function installAction(platform: AdvertisedPlatform): OnboardingAction {
 		key: "install",
 		method: "GET",
 		href: buildExtensionInstallUrl(platform),
-		label: "Install",
+		label: tAuth("onboarding.install"),
 		variant: "primary",
 	};
 }
@@ -41,93 +43,87 @@ function saveArticleAction(platform: AdvertisedPlatform): OnboardingAction {
 		key: "save-article",
 		method: "GET",
 		href: buildExtensionInstallUrl(platform),
-		label: "Save an article",
+		label: tAuth("onboarding.saveArticle"),
 		variant: "primary",
 	};
 }
 
-const INSTALL_BROWSER_DESCRIPTION =
-	"Add Readplace to your browser and log-in so you can save any page with one click.";
+const INSTALL_BROWSER_DESCRIPTION = tAuth("onboarding.installBrowserDescription");
 
-const SAVE_BROWSER_DESCRIPTION = "Use the browser extension to save your first article for later.";
+const SAVE_BROWSER_DESCRIPTION = tAuth("onboarding.saveBrowserDescription");
 
 const INSTALL_COPY: Record<AdvertisedPlatform, StepCopy> = {
 	firefox: {
-		title: "Install the Firefox browser extension",
+		title: tAuth("onboarding.installFirefoxTitle"),
 		description: INSTALL_BROWSER_DESCRIPTION,
 		actions: [installAction("firefox")],
 	},
 	chrome: {
-		title: "Install the Chrome browser extension",
+		title: tAuth("onboarding.installChromeTitle"),
 		description: INSTALL_BROWSER_DESCRIPTION,
 		actions: [installAction("chrome")],
 	},
 	iphone: {
-		title: "Install the Readplace iPhone app",
-		description:
-			"Add the Readplace iPhone app and sign in so you can save any page from the iOS share sheet.",
+		title: tAuth("onboarding.installIphoneTitle"),
+		description: tAuth("onboarding.installIphoneDescription"),
 		actions: [installAction("iphone")],
 	},
 	android: {
-		title: "Install the Readplace Android app",
-		description:
-			"Add the Readplace Android app and sign in so you can save any page from the Android share sheet.",
+		title: tAuth("onboarding.installAndroidTitle"),
+		description: tAuth("onboarding.installAndroidDescription"),
 		actions: [installAction("android")],
 	},
 };
 
 const SAVE_COPY: Record<AdvertisedPlatform, StepCopy> = {
 	firefox: {
-		title: "Save your first article using the browser extension",
+		title: tAuth("onboarding.saveBrowserTitle"),
 		description: SAVE_BROWSER_DESCRIPTION,
 		actions: [saveArticleAction("firefox")],
 	},
 	chrome: {
-		title: "Save your first article using the browser extension",
+		title: tAuth("onboarding.saveBrowserTitle"),
 		description: SAVE_BROWSER_DESCRIPTION,
 		actions: [saveArticleAction("chrome")],
 	},
 	iphone: {
-		title: "Save your first article using the iPhone app",
-		description:
-			"Open any page in Safari, tap Share, and choose Readplace to save it for later.",
+		title: tAuth("onboarding.saveIphoneTitle"),
+		description: tAuth("onboarding.saveIphoneDescription"),
 		actions: [saveArticleAction("iphone")],
 	},
 	android: {
-		title: "Save your first article using the Android app",
-		description:
-			"Open any page in your browser, tap Share, and choose Readplace to save it for later.",
+		title: tAuth("onboarding.saveAndroidTitle"),
+		description: tAuth("onboarding.saveAndroidDescription"),
 		actions: [saveArticleAction("android")],
 	},
 };
 
-const EMAIL_STEP_TITLE = "Get articles from email";
-const EMAIL_STEP_DESCRIPTION =
-	"Your account has its own custom email. Subscribe to a newsletter with it, or forward any email with links in it, and the links are saved here for you to read.";
+const EMAIL_STEP_TITLE = tAuth("onboarding.emailTitle");
+const EMAIL_STEP_DESCRIPTION = tAuth("onboarding.emailDescription");
 const EMAIL_STEP_ACTIONS: OnboardingAction[] = [
 	{
 		key: "see-inbox-address",
 		method: "GET",
 		href: CUSTOM_EMAILS_PATH,
-		label: "See your custom email",
+		label: tAuth("onboarding.seeCustomEmail"),
 		variant: "primary",
 	},
 	{
 		key: "email-mark-done",
 		method: "POST",
 		href: READLIST_EMAIL_STEP_DONE_PATH,
-		label: "I've done this already",
+		label: tAuth("onboarding.emailDone"),
 		variant: "text",
 	},
 ];
 
-const NEXT_READ_TITLE = `Save ${NEXT_READ_MINIMUM_SAVES} articles so Next Read can start`;
+const NEXT_READ_TITLE = tAuth("onboarding.nextReadTitle", { count: NEXT_READ_MINIMUM_SAVES });
 
 const VIEW_READLIST_ACTION: OnboardingAction = {
 	key: "view-readlist",
 	method: "GET",
 	href: READLIST_PATH,
-	label: "View readlist",
+	label: tAuth("onboarding.viewReadlist"),
 	variant: "primary",
 };
 
@@ -136,8 +132,8 @@ const VIEW_READLIST_ACTION: OnboardingAction = {
  * uncrawled rows), so reaching the minimum makes Next Read possible, not certain. */
 function nextReadDescription(savedCount: number): string {
 	return hasEnoughSavesForNextRead(savedCount)
-		? "Next Read can analyse now. It only shows when something you've saved relates to what you just read."
-		: `Next Read starts analysing at ${NEXT_READ_MINIMUM_SAVES} saves, and only shows when something you've saved relates.`;
+		? tAuth("onboarding.nextReadReady")
+		: tAuth("onboarding.nextReadPending", { count: NEXT_READ_MINIMUM_SAVES });
 }
 
 export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
@@ -172,13 +168,13 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
 		id: "connect-gmail",
 		isApplicable: (ctx) => ctx.gmail !== undefined,
 		isHidden: (ctx) => ctx.gmail?.dismissed === true,
-		title: () => "Connect your Gmail",
-		description: () => "Connect Gmail to choose which newsletters arrive in Readplace.",
+		title: () => tAuth("onboarding.gmailTitle"),
+		description: () => tAuth("onboarding.gmailDescription"),
 		isComplete: (ctx) => ctx.gmail?.connected === true || ctx.gmail?.dismissed === true,
 		partialProgress: () => 0,
 		actions: () => [
-			{ key: "connect-gmail", method: "GET", href: INTEGRATIONS_PATH, label: "Connect your Gmail", variant: "primary" },
-			{ key: "gmail-dismiss", method: "POST", href: READLIST_GMAIL_STEP_DISMISS_PATH, label: "I don't want to do this", variant: "text" },
+			{ key: "connect-gmail", method: "GET", href: INTEGRATIONS_PATH, label: tAuth("onboarding.gmailTitle"), variant: "primary" },
+			{ key: "gmail-dismiss", method: "POST", href: READLIST_GMAIL_STEP_DISMISS_PATH, label: tAuth("onboarding.gmailDismiss"), variant: "text" },
 		],
 	},
 	{

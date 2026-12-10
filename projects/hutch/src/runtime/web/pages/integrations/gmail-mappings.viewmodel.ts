@@ -18,6 +18,8 @@ import {
 import { type InboxAddressEntry, isLiveAddress, type EmailDeliveryMode } from "@packages/domain/inbox";
 import { DEFAULT_READLIST, DEFAULT_READLIST_SLUG, type ReadlistRef } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
+import { translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { buildReadlistUrl } from "../readlist/readlist.url";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { type GmailConnectionPrompt, gmailConnectionPrompt } from "./gmail-connection-prompt";
@@ -37,6 +39,8 @@ import {
 	type GmailPickerState,
 } from "./gmail.url";
 import { DEFAULT_LOCALE } from "@packages/translations/locale";
+
+const { t, tPlural } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export type GmailMappingDestination =
 	| { kind: "readlist"; readlists: readonly ReadlistRef[] }
@@ -117,50 +121,50 @@ export interface GmailMappingsInput {
 }
 
 const FORWARDING_LABELS: Record<GmailForwardingState, string> = {
-	pending: "Waiting for Gmail",
-	live: "Forwarding",
-	failed: "Not forwarding",
-	"confirmation-required": "Waiting for forwarding confirmation",
+	pending: t("gmailMappings.forwarding.pending"),
+	live: t("gmailMappings.forwarding.live"),
+	failed: t("gmailMappings.forwarding.failed"),
+	"confirmation-required": t("gmailMappings.forwarding.confirmationRequired"),
 };
 
 type UnresolvedReason = Extract<GmailMappingDestination, { kind: "unresolved" }>["reason"];
 
 const UNRESOLVED_REASONS: Record<UnresolvedReason, string> = {
-	legacy: "No readlist yet.",
-	missing: "Its destination no longer exists.",
-	disabled: "Its destination was switched off.",
+	legacy: t("gmailMappings.unresolved.legacy"),
+	missing: t("gmailMappings.unresolved.missing"),
+	disabled: t("gmailMappings.unresolved.disabled"),
 };
 
 function unresolvedNote(input: { reason: UnresolvedReason; readlistChoiceShown: boolean }): string {
-	const remedy = input.readlistChoiceShown ? "Edit it to choose a readlist." : "Reconnect Gmail to choose one.";
+	const remedy = input.readlistChoiceShown ? t("gmailMappings.unresolved.editToChoose") : t("gmailMappings.unresolved.reconnectToChoose");
 	return `${UNRESOLVED_REASONS[input.reason]} ${remedy}`;
 }
 
 const FAILURE_MESSAGES: Record<GmailHistoryImportFailureReason, string> = {
-	"gmail-rejected": "Gmail refused the import.",
-	"permission-revoked": "Readplace lost permission to read your Gmail messages.",
-	"dead-lettered": "The import stopped after repeated errors.",
+	"gmail-rejected": t("gmailMappings.importFailure.gmailRejected"),
+	"permission-revoked": t("gmailMappings.importFailure.permissionRevoked"),
+	"dead-lettered": t("gmailMappings.importFailure.deadLettered"),
 };
 
 function inboxNote(counts: GmailHistoryImportCounts): string {
 	return counts.imported + counts.alreadyImported > 0
-		? " The imported emails are in your Inbox; their article links may still be processing."
+		? ` ${t("gmailMappings.importStatus.inboxNote")}`
 		: "";
 }
 
 function importMessage(summary: GmailHistoryImportSummary | undefined): string {
 	if (summary === undefined) return "";
 	switch (summary.status) {
-		case "awaiting-permission": return "Waiting for permission to read your Gmail messages.";
-		case "queued": return "Import queued.";
-		case "running": return "Importing unread messages from the last 30 days…";
-		case "no-unread": return "No unread messages from the last 30 days.";
-		case "complete": return `Import complete.${inboxNote(summary.counts)}`;
-		case "partial-failure": return `Import finished, but some messages failed.${inboxNote(summary.counts)}`;
+		case "awaiting-permission": return t("gmailMappings.importStatus.awaitingPermission");
+		case "queued": return t("gmailMappings.importStatus.queued");
+		case "running": return t("gmailMappings.importStatus.running");
+		case "no-unread": return t("gmailMappings.importStatus.noUnread");
+		case "complete": return `${t("gmailMappings.importStatus.complete")}${inboxNote(summary.counts)}`;
+		case "partial-failure": return `${t("gmailMappings.importStatus.partialFailure")}${inboxNote(summary.counts)}`;
 		case "failed": return FAILURE_MESSAGES[summary.reason];
 		case "cancelled":
 			assert(summary.reason === "user-cancelled", "only the reader's own cancel leaves a stopped import on its current mapping");
-			return "Import cancelled.";
+			return t("gmailMappings.importStatus.cancelled");
 	}
 }
 
@@ -267,22 +271,22 @@ function rowActions(input: {
 			key: "edit",
 			method: "GET",
 			action: buildGmailUrl(),
-			label: "Edit",
+			label: t("gmailMappings.actions.edit"),
 			variant: "neutral",
 			fields: gmailGetFields(editState, "edit-mapping"),
 			opener: input.sender.senderEmail,
 		});
 	}
 	if (!input.paidFeaturesLocked && input.importable && STARTABLE.has(input.importState)) {
-		actions.push(postAction({ key: "start-import", content: "start-import", path: GMAIL_IMPORT_START_PATH, label: "Import unread messages", variant: "neutral", fields: senderFields }));
+		actions.push(postAction({ key: "start-import", content: "start-import", path: GMAIL_IMPORT_START_PATH, label: t("gmailMappings.actions.startImport"), variant: "neutral", fields: senderFields }));
 	}
 	if (!input.paidFeaturesLocked && input.importable && input.readScopeGranted && input.job !== undefined && RESTARTABLE.has(input.importState)) {
-		actions.push(postAction({ key: "retry-import", content: "retry-import", path: GMAIL_IMPORT_RETRY_PATH, label: "Retry import", variant: "neutral", fields: jobFields(input.job) }));
+		actions.push(postAction({ key: "retry-import", content: "retry-import", path: GMAIL_IMPORT_RETRY_PATH, label: t("gmailMappings.actions.retryImport"), variant: "neutral", fields: jobFields(input.job) }));
 	}
 	if (input.job !== undefined && UNFINISHED.has(input.importState)) {
-		actions.push(postAction({ key: "cancel-import", content: "cancel-import", path: GMAIL_IMPORT_CANCEL_PATH, label: "Cancel import", variant: "neutral", fields: jobFields(input.job) }));
+		actions.push(postAction({ key: "cancel-import", content: "cancel-import", path: GMAIL_IMPORT_CANCEL_PATH, label: t("gmailMappings.actions.cancelImport"), variant: "neutral", fields: jobFields(input.job) }));
 	}
-	actions.push(postAction({ key: "remove", content: "remove-mapping", path: GMAIL_SENDER_REMOVE_PATH, label: "Remove", variant: "secondary", fields: senderFields }));
+	actions.push(postAction({ key: "remove", content: "remove-mapping", path: GMAIL_SENDER_REMOVE_PATH, label: t("gmailMappings.actions.remove"), variant: "secondary", fields: senderFields }));
 	return actions;
 }
 
@@ -299,9 +303,9 @@ function consentFor(input: {
 	const { sender: _picked, ...listState } = closeGmailDialog(input.state);
 	return gmailConnectionPrompt({
 		canConnectGmail: input.canConnectGmail,
-		message: `To import unread messages, Readplace needs permission to read Gmail. It downloads unread mail from this sender from the past 30 days. With permission to change Gmail messages, Readplace labels originals ${GMAIL_IMPORTED_LABEL_NAME} and marks them as read after saving, if they are still unread.`,
+		message: t("gmailMappings.importConsent", { label: GMAIL_IMPORTED_LABEL_NAME }),
 		content: "grant-import-permission",
-		label: "Grant permission",
+		label: t("gmailMappings.actions.grantPermission"),
 		variant: "neutral",
 		fields: [...gmailBodyFields(listState), { name: "intent", value: "import" }, { name: "sender", value: input.sender }],
 		lock: { offer: input.offer, controlClass: "btn btn--neutral btn--s" },
@@ -320,7 +324,7 @@ function toRow(input: GmailMappingsInput & { sender: GmailMapping; job: GmailHis
 		sender: input.sender.senderEmail,
 		newsletterName: input.candidates.get(input.sender.senderEmail)?.newsletterName,
 		destinationKind: destination.kind,
-		destinationLabel: destination.kind === "readlist" ? undefined : "Choose a readlist",
+		destinationLabel: destination.kind === "readlist" ? undefined : t("gmailMappings.chooseReadlist"),
 		destinationLinks: destination.kind === "readlist" ? destination.readlists.map((readlist) => ({ label: readlist.label, href: trackGmail(buildReadlistUrl({ readlist: readlist.slug }), "open-readlist") })) : [],
 		destinationNote: destination.kind === "readlist" ? undefined : unresolvedNote({ reason: destination.reason, readlistChoiceShown: input.readlistChoiceShown }),
 		deliveryMode,
@@ -357,7 +361,7 @@ const RETRY_FILTER_ACTION: GmailFormAction = {
 	key: "retry",
 	method: "POST",
 	action: trackGmail(GMAIL_FILTER_RETRY_PATH, "retry-filter"),
-	label: "Try again",
+	label: t("gmailMappings.actions.tryAgain"),
 	variant: "neutral",
 	fields: [],
 };
@@ -371,13 +375,13 @@ const FILTER_ACTIONS_BY_STATE: Record<GmailFilterState, GmailFormAction[]> = {
 	none: [],
 };
 
-export const GMAIL_WAITING_CONFIRMATION_MESSAGE = "Forwarding starts once Gmail confirms the forwarding address.";
+export const GMAIL_WAITING_CONFIRMATION_MESSAGE = t("gmailMappings.filter.waitingConfirmation");
 
 const FILTER_MESSAGES: Record<Exclude<GmailFilterState, "failed" | "live">, string> = {
-	reconnect: "Reconnect Gmail to update the forwarding rule.",
+	reconnect: t("gmailMappings.filter.reconnect"),
 	"waiting-confirmation": GMAIL_WAITING_CONFIRMATION_MESSAGE,
-	updating: "Gmail hasn't accepted the latest change yet. Refresh in a moment, or try again.",
-	none: "No forwarding rule in Gmail yet.",
+	updating: t("gmailMappings.filter.updating"),
+	none: t("gmailMappings.filter.none"),
 };
 
 function filterTargetLabel(input: {
@@ -386,7 +390,7 @@ function filterTargetLabel(input: {
 	destinations: ReadonlyMap<string, InboxAddressEntry>;
 	readlists: readonly ReadlistRef[];
 }): string {
-	if (input.error.forwardTo === input.connection.gatewayAddress) return "senders without a readlist";
+	if (input.error.forwardTo === input.connection.gatewayAddress) return t("gmailMappings.filter.sendersWithoutReadlist");
 	const entry = input.destinations.get(input.error.forwardTo);
 	assert(entry, "a readlist filter error must target a known address");
 	return resolveEntry(entry, input.readlists).label;
@@ -399,9 +403,9 @@ export function gmailFilterErrorMessage(input: {
 	readlists: readonly ReadlistRef[];
 }): string {
 	const { error } = input;
-	if (error.code === "rejected") return `Gmail didn't accept the forwarding rule (${error.message}). Try again.`;
+	if (error.code === "rejected") return t("gmailMappings.filter.rejected", { message: error.message });
 	const label = filterTargetLabel({ ...input, error });
-	return `Gmail's forwarding rule for ${label} ran out of room at ${error.senderCapacity} of its ${error.senderCount} senders. Remove some newsletters, or move some to another readlist, then try again.`;
+	return t("gmailMappings.filter.outOfRoom", { label, capacity: error.senderCapacity, count: error.senderCount });
 }
 
 function filterMessage(input: GmailMappingsInput, state: GmailFilterState): string {
@@ -413,7 +417,7 @@ function filterMessage(input: GmailMappingsInput, state: GmailFilterState): stri
 	if (state === "live") {
 		const senderCount = input.connection.filterSenderCount;
 		assert(senderCount !== undefined && senderCount > 0, "the live filter state requires senders");
-		return `Gmail is forwarding ${senderCount} ${senderCount === 1 ? "sender" : "senders"}.`;
+		return tPlural("gmailMappings.filter.live", { count: senderCount });
 	}
 	return FILTER_MESSAGES[state];
 }
@@ -437,7 +441,7 @@ function addNewslettersActions(input: GmailMappingsInput): GmailAddNewslettersAc
 	return [{
 		method: "GET",
 		action: GMAIL_PATH,
-		label: "Add newsletters",
+		label: t("gmailMappings.actions.addNewsletters"),
 		variant: input.addVariant,
 		fields: gmailLinkFields({
 			state: { search: input.state.search, discovery_after: input.state.discovery_after, add: "1" },

@@ -26,7 +26,7 @@ export function provenanceTitle(label: ProvenanceLabel): string {
 function labelForClient(clientName: string): ProvenanceLabel | undefined {
 	const client = SUPPORTED_CLIENTS.find((candidate) => candidate.name === clientName);
 	if (!client) return undefined;
-	return { label: `via ${client.displayName}`, iconSvg: CLIENT_ICON_SVG[client.name] };
+	return { label: t("articleBody.provenance.via", { name: client.displayName }), iconSvg: CLIENT_ICON_SVG[client.name] };
 }
 
 /** The registered name is supplied by the client itself, so it is matched against
@@ -34,30 +34,30 @@ function labelForClient(clientName: string): ProvenanceLabel | undefined {
  * generic label. */
 function labelForAssistant(registeredName: string): ProvenanceLabel {
 	const assistant = findRosterAssistant(registeredName);
-	if (!assistant) return { label: "via a connected app" };
-	return { label: `via ${assistant.displayName}`, iconSvg: CLIENT_ICON_SVG[assistant.name] };
+	if (!assistant) return { label: t("articleBody.provenance.connectedApp") };
+	return { label: t("articleBody.provenance.via", { name: assistant.displayName }), iconSvg: CLIENT_ICON_SVG[assistant.name] };
 }
 
 export function provenanceLabel(provenance: ReaderProvenance): ProvenanceLabel | undefined {
 	switch (provenance.kind) {
 		case "web":
-			return { label: "via Web" };
+			return { label: t("articleBody.provenance.web") };
 		case "import":
-			return { label: "via Import" };
+			return { label: t("articleBody.provenance.import") };
 		case "upload":
-			return { label: "via Upload" };
+			return { label: t("articleBody.provenance.upload") };
 		case "hn-suggestion":
 			return { label: t("articleBody.provenance.hnSuggestion") };
 		case "founder-seed":
-			return { label: "Added by Readplace" };
+			return { label: t("articleBody.provenance.founderSeed") };
 		case "client":
 			return labelForClient(provenance.clientName);
 		case "email": {
 			const sender = provenance.senderEmail.trim();
-			return { label: `via ${sender === "" ? "Email" : sender}`, iconSvg: iconSvg("envelope") };
+			return { label: sender === "" ? t("articleBody.provenance.email") : t("articleBody.provenance.via", { name: sender }), iconSvg: iconSvg("envelope") };
 		}
 		case "newsletter":
-			return { label: `via ${provenance.name}`, iconSvg: iconSvg("envelope"), sender: { name: provenance.name, address: provenance.senderEmail } };
+			return { label: t("articleBody.provenance.via", { name: provenance.name }), iconSvg: iconSvg("envelope"), sender: { name: provenance.name, address: provenance.senderEmail } };
 		default:
 			return labelForAssistant(provenance.registeredName);
 	}

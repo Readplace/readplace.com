@@ -2,7 +2,7 @@
   {{#if noClient}}
   <div class="setup-guide__no-client {{noClientStateClass}}" data-test-onboarding-no-client>
     <header class="setup-guide__header">
-      <h2 class="setup-guide__title">Readplace doesn't have an app for this device yet</h2>
+      <h2 class="setup-guide__title">{{t "onboarding.noClientTitle"}}</h2>
       <p class="setup-guide__lede">{{noClientLede}}</p>
     </header>
     <div class="setup-guide__actions">
@@ -21,15 +21,15 @@
   {{#if allComplete}}
   <div class="setup-guide__success" data-test-onboarding-success>
     <form method="{{dismiss.method}}" action="{{dismiss.action}}" class="setup-guide__dismiss-form">
-      <button type="submit" class="setup-guide__dismiss" data-test-onboarding-dismiss>{{icon "x"}}<span class="sr-only">Dismiss</span></button>
+      <button type="submit" class="setup-guide__dismiss" data-test-onboarding-dismiss>{{icon "x"}}<span class="sr-only">{{t "onboarding.dismiss"}}</span></button>
     </form>
-    <h2 class="setup-guide__success-title">You did it! {{icon "check-circle"}}</h2>
-    <p class="{{successMessageClass}}">You're officially one of us. Welcome to Readplace.</p>
+    <h2 class="setup-guide__success-title">{{t "onboarding.successTitle"}} {{icon "check-circle"}}</h2>
+    <p class="{{successMessageClass}}">{{t "onboarding.successMessage"}}</p>
   </div>
   {{else}}
   <header class="setup-guide__header">
-    <h2 class="setup-guide__title">Your quick setup guide</h2>
-    <p class="setup-guide__lede">A few quick steps to get the most out of Readplace.</p>
+    <h2 class="setup-guide__title">{{t "onboarding.guideTitle"}}</h2>
+    <p class="setup-guide__lede">{{t "onboarding.guideLede"}}</p>
   </header>
   {{/if}}
   {{/if}}
@@ -37,7 +37,7 @@
   <details class="setup-guide__fold"{{#if foldOpen}} open{{/if}}>
     <summary class="setup-guide__progress">
       <span class="setup-guide__progress-row">
-        <span class="setup-guide__progress-label" data-test-onboarding-progress="{{percent}}">{{percent}}% complete</span>
+        <span class="setup-guide__progress-label" data-test-onboarding-progress="{{percent}}">{{t "onboarding.percentComplete" percent=percent}}</span>
         <span class="setup-guide__chevron">{{icon "chevron-down"}}</span>
       </span>
       <span class="setup-guide__progress-track"><span class="{{progressBarClass}}"></span></span>

@@ -8,9 +8,13 @@ import {
 } from "@packages/domain/article";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import type { GeneratedSummary } from "@packages/provider-contracts/article-summary";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { cardKindOf } from "./card-kind-label";
 import { type ContentState, contentStateOf } from "./content-state";
 import { isCardTerminal } from "./is-card-terminal";
+
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 export type CardPhase =
 	| { kind: "processing"; pollCursor: number; estimate?: CrawlRemainingEstimate }
@@ -60,7 +64,7 @@ export function cardProcessingOf(params: {
 }): CardProcessing {
 	const cardKind = cardKindOf(params.article);
 	return {
-		label: cardKind === undefined ? "Processing" : `Preparing your ${cardKind.kind.noun}…`,
+		label: cardKind === undefined ? t("readlistCard.processing") : `Preparing your ${cardKind.kind.noun}…`,
 		phase: cardPhaseOf(params),
 		contentState: contentStateOf({ url: params.article.url, crawl: params.crawl, summary: params.summary }),
 	};

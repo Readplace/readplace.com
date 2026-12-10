@@ -11,20 +11,20 @@ export const EXTENSION_SUGGESTION_BANNER_TEMPLATE = `<div
 		class="banner-bar__close"
 		data-extension-suggestion-close
 		data-test-extension-suggestion-close
-		aria-label="Dismiss extension suggestion"
+		aria-label="{{t "extensionSuggestionBanner.dismiss"}}"
 	>
 		{{icon "x"}}
 	</button>
 	<div class="extension-suggestion-banner__content">
 		{{#if extensionInstalled}}
 			<p class="extension-suggestion-banner__message" data-test-extension-suggestion-variant="installed">
-				Some sites don&rsquo;t allow Readplace to save the full article. Open the page and save it again with the Readplace extension to capture the whole page.
+				{{t "extensionSuggestionBanner.installed"}}
 			</p>
 		{{else}}
 			<p class="extension-suggestion-banner__message" data-test-extension-suggestion-variant="not-installed">
-				Some sites don&rsquo;t allow Readplace to save the full article. Use {{clientsPhrase}} to save the complete page.
+				{{t "extensionSuggestionBanner.notInstalled" clients=clientsPhrase}}
 			</p>
-			<a class="btn btn--secondary btn--s extension-suggestion-banner__cta" href="{{track '/install' source='extension-suggestion-banner' content='see-ways-to-save' term=clickSurface}}" data-test-extension-suggestion-cta>See ways to save</a>
+			<a class="btn btn--secondary btn--s extension-suggestion-banner__cta" href="{{track '/install' source='extension-suggestion-banner' content='see-ways-to-save' term=clickSurface}}" data-test-extension-suggestion-cta>{{t "extensionSuggestionBanner.cta"}}</a>
 		{{/if}}
 	</div>
 </div>

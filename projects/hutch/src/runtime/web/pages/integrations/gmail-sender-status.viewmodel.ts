@@ -5,6 +5,10 @@ import { buildLockableGmailConnectionPrompt } from "./gmail-connection-prompt";
 import type { GmailFormAction } from "./gmail-form-fields";
 import { GMAIL_DISCOVERY_FAST_POLLS, GMAIL_DISCOVERY_MAX_POLLS } from "./gmail.url";
 import { DEFAULT_LOCALE } from "@packages/translations/locale";
+import { translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export interface GmailSenderStatusViewModel {
 	discoveryState: string;
@@ -52,18 +56,18 @@ function checkingForNewMessages(input: GmailSenderStatusInput): boolean {
 function discoveryStatus(input: GmailSenderStatusInput, discovering: boolean): { lead: string; checked: string | undefined } {
 	const count = input.discovery.checkedMessageCount;
 	if (input.discovery.requiresReconnect) {
-		return { lead: input.canConnectGmail ? "Reconnect Gmail to continue loading senders. The newsletters you set up stay in place." : GMAIL_UPGRADE_MESSAGE, checked: undefined };
+		return { lead: input.canConnectGmail ? t("gmailSenderStatus.reconnectToContinue") : GMAIL_UPGRADE_MESSAGE, checked: undefined };
 	}
 	if (discovering && input.pollCount >= GMAIL_DISCOVERY_MAX_POLLS) {
-		return { lead: "Still checking. ", checked: checkedLabel(count, " so far…") };
+		return { lead: `${t("gmailSenderStatus.stillChecking")} `, checked: checkedLabel(count, " so far…") };
 	}
 	if (discovering) {
-		return { lead: checkingForNewMessages(input) ? "Checking for new messages · " : "Checking… ", checked: checkedLabel(count, "") };
+		return { lead: checkingForNewMessages(input) ? `${t("gmailSenderStatus.checkingForNewMessages")} · ` : `${t("gmailSenderStatus.checking")} `, checked: checkedLabel(count, "") };
 	}
-	if (input.discovery.state === "idle") return { lead: "Load senders from your Gmail account to choose one.", checked: undefined };
+	if (input.discovery.state === "idle") return { lead: t("gmailSenderStatus.idle"), checked: undefined };
 	if (input.discovery.state === "failed") {
 		return {
-			lead: "I couldn't finish loading your Gmail senders. Your saved choices are still available. Try Load senders again.",
+			lead: t("gmailSenderStatus.failed"),
 			checked: undefined,
 		};
 	}
@@ -88,7 +92,7 @@ export function toGmailSenderStatus(input: GmailSenderStatusInput): GmailSenderS
 	const reconnect = input.discovery.requiresReconnect ? buildLockableGmailConnectionPrompt({
 		canConnectGmail: input.canConnectGmail,
 		message: status.lead,
-		content: "reconnect-sender-access", label: "Reconnect Gmail", variant: "neutral", fields: [],
+		content: "reconnect-sender-access", label: t("gmailSenderStatus.reconnect"), variant: "neutral", fields: [],
 		track: input.track,
 		lock: { offer: input.offer, controlClass: "btn btn--neutral" },
 	}) : { actions: [], locks: [] };
@@ -97,7 +101,7 @@ export function toGmailSenderStatus(input: GmailSenderStatusInput): GmailSenderS
 		discoveryAfter: input.discoveryAfter,
 		statusLead: status.lead,
 		checkedLabel: status.checked,
-		loadButtonLabel: polling ? (checkingForNewMessages(input) ? "Checking for new messages…" : "Checking…") : "Load senders",
+		loadButtonLabel: polling ? (checkingForNewMessages(input) ? t("gmailSenderStatus.checkingForNewMessagesEllipsis") : t("gmailSenderStatus.checking")) : t("gmailSenderStatus.loadSenders"),
 		reconnectActions: reconnect.actions,
 		reconnectLocks: reconnect.locks,
 		refreshActions: refreshActions({ listed: input.listed, knownCount: input.knownCount }),

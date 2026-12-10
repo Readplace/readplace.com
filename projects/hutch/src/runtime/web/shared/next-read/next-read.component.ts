@@ -6,6 +6,8 @@ import type {
 	RelatedArticleDisplay,
 	RelatedArticles,
 } from "@packages/provider-contracts/related-articles";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, toRelativeOrDate, toRelativePhrase, withInternalTracking } from "@packages/web-shell";
 import type { LocalTime } from "@packages/web-shell/local-time.format";
 import { NEXT_READ_TRACKING } from "./next-read.tracking";
@@ -15,19 +17,21 @@ const NEXT_READ_TEMPLATE = readFileSync(
 	"utf-8",
 );
 
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+
 const READY_CLASS = "next-read--ready";
 const HIDDEN_CLASS = "next-read--hidden";
 
 const STATUS_COPY = {
 	unread: {
-		heading: "Next Read",
-		statusLabel: "Unread",
-		startLabel: "Start reading",
+		heading: t("readlistNextRead.unread.heading"),
+		statusLabel: t("readlistNextRead.unread.statusLabel"),
+		startLabel: t("readlistNextRead.unread.startLabel"),
 	},
 	read: {
-		heading: "Similar past reads",
-		statusLabel: "Read",
-		startLabel: "Read again",
+		heading: t("readlistNextRead.read.heading"),
+		statusLabel: t("readlistNextRead.read.statusLabel"),
+		startLabel: t("readlistNextRead.read.startLabel"),
 	},
 } satisfies Record<
 	ArticleStatus,

@@ -1,26 +1,26 @@
 <main class="embed-page" data-test-page="embed">
   <section class="embed-band">
     <div class="embed-page__container">
-      <h1 class="embed-page__title">A save button for your readers</h1>
-      <p class="embed-page__lede">Under {{sizeLimit}} before your link goes in, no JavaScript, no tracking. Paste the snippet, replace <code>PAGE_URL</code> with your article link, and readers can save it to Readplace in one click.</p>
+      <h1 class="embed-page__title">{{t "embed.hero.title"}}</h1>
+      <p class="embed-page__lede">{{t "embed.hero.lede.before" sizeLimit=sizeLimit}} <code>PAGE_URL</code> {{t "embed.hero.lede.after"}}</p>
       <div class="embed-page__demo" data-test="hero-demo">
         {{{heroDemo}}}
-        <p class="embed-page__demo-hint">Try it — the button saves this page to Readplace.</p>
+        <p class="embed-page__demo-hint">{{t "embed.hero.demoHint"}}</p>
       </div>
     </div>
   </section>
 
   <section class="embed-band embed-band--muted" id="variants">
     <div class="embed-page__container">
-      <h2 class="embed-page__section-title">The 3 variants</h2>
+      <h2 class="embed-page__section-title">{{t "embed.variants.title"}}</h2>
       <form class="form-field embed-url-input" method="GET" action="/embed#variants">
         {{#each customiseInputs}}
         <input type="hidden" name="{{name}}" value="{{value}}">
         {{/each}}
-        <label class="form-field__label" for="article-url">Your article link</label>
+        <label class="form-field__label" for="article-url">{{t "embed.variants.urlLabel"}}</label>
         <div class="embed-url-input__row">
           <input class="form-input form-input--cta-ring embed-url-input__field" id="article-url" name="url" type="url" value="{{field.value}}" placeholder="https://example.com/my-article" aria-invalid="{{field.ariaInvalid}}" aria-describedby="article-url-error">
-          <button type="submit" class="btn btn--primary embed-url-input__submit">Update snippets</button>
+          <button type="submit" class="btn btn--primary embed-url-input__submit">{{t "embed.variants.updateSnippets"}}</button>
         </div>
         <p class="form-field__error" id="article-url-error" data-test="url-error">{{field.error}}</p>
       </form>
@@ -45,17 +45,17 @@
 
   <section class="embed-band" id="privacy">
     <div class="embed-page__container">
-      <h2 class="embed-page__section-title">Privacy — quote this in your policy</h2>
+      <h2 class="embed-page__section-title">{{t "embed.privacy.title"}}</h2>
       <div class="embed-card">
         {{{privacyCopyable}}}
       </div>
 
       <footer class="embed-footer">
-        <ul class="embed-footer__links" aria-label="Related">
+        <ul class="embed-footer__links" aria-label="{{t "embed.footer.ariaLabel"}}">
           <li><a class="embed-footer__link" href="{{track '/' source='embed-footer' content='home'}}" data-test="link-app">readplace.com</a></li>
-          <li><a class="embed-footer__link" href="mailto:readplace+embed@readplace.com">Contact</a></li>
-          <li><a class="embed-footer__link" href="{{track '/privacy' source='embed-footer' content='privacy'}}">Privacy policy</a></li>
-          <li><a class="embed-footer__link" href="{{track '/embed/preview' source='embed-footer' content='developer-preview'}}" data-test="link-preview">Developer preview</a></li>
+          <li><a class="embed-footer__link" href="mailto:readplace+embed@readplace.com">{{t "embed.footer.contact"}}</a></li>
+          <li><a class="embed-footer__link" href="{{track '/privacy' source='embed-footer' content='privacy'}}">{{t "embed.footer.privacyPolicy"}}</a></li>
+          <li><a class="embed-footer__link" href="{{track '/embed/preview' source='embed-footer' content='developer-preview'}}" data-test="link-preview">{{t "embed.footer.developerPreview"}}</a></li>
         </ul>
       </footer>
     </div>

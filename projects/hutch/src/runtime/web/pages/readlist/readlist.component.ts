@@ -191,56 +191,65 @@ interface DeviceClient {
 	installed: boolean;
 }
 
-const NOTHING_SAVED_TITLE = "Nothing saved yet";
-
 const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+
+const NOTHING_SAVED_TITLE = t("readlistEmpty.nothingSaved.title");
 const ADD_BUTTON = t("readlistAddArticle.trigger");
 
 const EXTENSION_INVITE_TEXT = t("readlistEmpty.nothingSaved.invite.extension", { button: ADD_BUTTON });
 
 const NOTHING_SAVED_INVITES: Record<PitchablePlatform, { text: string; label: string }> = {
-	chrome: { text: EXTENSION_INVITE_TEXT, label: "Install Chrome extension" },
-	firefox: { text: EXTENSION_INVITE_TEXT, label: "Install Firefox extension" },
+	chrome: { text: EXTENSION_INVITE_TEXT, label: t("readlistEmpty.nothingSaved.install.chrome") },
+	firefox: { text: EXTENSION_INVITE_TEXT, label: t("readlistEmpty.nothingSaved.install.firefox") },
 	iphone: {
 		text: t("readlistEmpty.nothingSaved.invite.iphone", { button: ADD_BUTTON }),
-		label: "Install iPhone app",
+		label: t("readlistEmpty.nothingSaved.install.iphone"),
 	},
 	android: {
 		text: t("readlistEmpty.nothingSaved.invite.android", { button: ADD_BUTTON }),
-		label: "Install Android app",
+		label: t("readlistEmpty.nothingSaved.install.android"),
 	},
 	other: {
 		text: t("readlistEmpty.nothingSaved.invite.other", { button: ADD_BUTTON, surfaces: SAVE_SURFACES_SHORT_PHRASE }),
-		label: "Set up one-tap saving",
+		label: t("readlistEmpty.nothingSaved.install.other"),
 	},
 };
 
 const CAUGHT_UP: EmptyCopy = {
-	title: "You're all caught up",
-	text: "There are no articles left in your To Read list. Save something new to keep your reading list going.",
+	title: t("readlistEmpty.caughtUp.title"),
+	text: t("readlistEmpty.caughtUp.text"),
 };
 
 const NOTHING_READ: EmptyCopy = {
-	title: "No finished articles yet",
-	text: "Once you finish an article and mark it as read, you'll find it here.",
+	title: t("readlistEmpty.nothingRead.title"),
+	text: t("readlistEmpty.nothingRead.text"),
 };
 
 const CUSTOM_READLIST_EMPTY: EmptyCopy = {
-	title: "No articles in this readlist yet",
-	text: `Choose an article from ${DEFAULT_READLIST.label} and add it here to start organising this readlist. Set its preferences so links from the emails and newsletters you choose come here automatically when you import them in bulk.`,
+	title: t("readlistEmpty.customReadlist.title"),
+	text: t("readlistEmpty.customReadlist.text", { all: DEFAULT_READLIST.label }),
 };
 
-const NO_MATCHES_TITLE = "No matching articles";
+const NO_MATCHES_TITLE = t("readlistEmpty.noMatches.title");
 
 type NoMatchesScope = "search" | "filters" | "search-and-filters";
 
-const NO_MATCHES_SCOPES: Record<NoMatchesScope, { phrase: string; label: string }> = {
-	search: { phrase: "your search", label: "Clear search" },
-	filters: { phrase: "your filters", label: "Clear filters" },
-	"search-and-filters": { phrase: "your search and filters", label: "Clear search and filters" },
+const NO_MATCHES_SCOPES: Record<NoMatchesScope, { text: (tab: string) => string; label: string }> = {
+	search: {
+		text: (tab) => t("readlistEmpty.noMatches.search", { tab }),
+		label: t("readlistEmpty.noMatches.clear.search"),
+	},
+	filters: {
+		text: (tab) => t("readlistEmpty.noMatches.filters", { tab }),
+		label: t("readlistEmpty.noMatches.clear.filters"),
+	},
+	"search-and-filters": {
+		text: (tab) => t("readlistEmpty.noMatches.searchAndFilters", { tab }),
+		label: t("readlistEmpty.noMatches.clear.searchAndFilters"),
+	},
 };
 
-const REMEMBERED_FILTERS_TAIL = ". Your filters stay on as you browse until you clear them.";
+const REMEMBERED_FILTERS_TAIL = t("readlistEmpty.noMatches.tail");
 
 function tickedFilterLabels(discovery: ReadlistDiscovery): string[] {
 	return [
@@ -269,7 +278,7 @@ function noMatches(input: { tab: TabId; discovery: ReadlistDiscovery; clearDisco
 		};
 		return {
 			title: NO_MATCHES_TITLE,
-			text: `Nothing in ${tabLabel(input.tab)} matches ${scope.phrase}.`,
+			text: scope.text(tabLabel(input.tab)),
 			...PLAIN_COPY,
 			actions: [clear],
 		};
@@ -277,7 +286,7 @@ function noMatches(input: { tab: TabId; discovery: ReadlistDiscovery; clearDisco
 	const labels = tickedFilterLabels(input.discovery);
 	return {
 		title: NO_MATCHES_TITLE,
-		text: `Nothing in ${tabLabel(input.tab)} matches ${scope.phrase}: `,
+		text: scope.text(tabLabel(input.tab)),
 		filterNames: labels.map((label, index) => ({ label, separator: index < labels.length - 1 ? ", " : "" })),
 		tail: REMEMBERED_FILTERS_TAIL,
 		actions: [],
@@ -362,7 +371,7 @@ function emptyState(input: {
 						navigateAction({
 							key: "preferences",
 							href: input.preferencesUrl,
-							label: "Set readlist preferences",
+							label: t("readlistEmpty.setPreferences"),
 							beta: true,
 						}),
 					],
@@ -572,9 +581,9 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 					? undefined
 					: {
 							variant: "info",
-							title: { text: "Your Hacker News picks", element: "p" },
+							title: { text: t("readlistEmpty.starterPicks.title"), element: "p" },
 							message: {
-								text: "Readplace added these ten picks once to All and this readlist. Read, file, or delete them as you like. New links you save go to All.",
+								text: t("readlistEmpty.starterPicks.text"),
 							},
 						},
 		}),
@@ -687,7 +696,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 	return {
 		seo: {
 			title: `${options.rail.activeReadlist.label} — Readplace`,
-			description: "Your saved articles readlist.",
+			description: t("readlistPage.seoDescription"),
 			canonicalUrl: "/queue",
 			robots: "noindex, nofollow",
 		},

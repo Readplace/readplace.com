@@ -1,4 +1,8 @@
 import type { InboxLinkSaveState } from "@packages/domain/inbox";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { inbox } from "@packages/translations/inbox";
+
+const { t } = translator(inbox, DEFAULT_LOCALE);
 
 export type SaveButtonState = "saved" | "saving" | "unsaved";
 
@@ -14,17 +18,17 @@ const SAVE_BUTTON_COPY: Record<
 	{ label: string; ariaLabelPrefix: string; iconName: string | undefined }
 > = {
 	saved: {
-		label: "Save again",
+		label: t("inboxSaveButton.saved"),
 		ariaLabelPrefix: "Saved to All — save again",
 		iconName: "check",
 	},
 	saving: {
-		label: "Saving…",
+		label: t("inboxSaveButton.saving"),
 		ariaLabelPrefix: "Saving to All",
 		iconName: undefined,
 	},
 	unsaved: {
-		label: "Save to All",
+		label: t("inboxSaveButton.unsaved"),
 		ariaLabelPrefix: "Save to All",
 		iconName: undefined,
 	},

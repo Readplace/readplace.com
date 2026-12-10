@@ -17,23 +17,23 @@ import { hutchEmails } from "@packages/translations/hutch-emails";
 import { renderEmailCard } from "./email-card";
 import { RENEWAL_PRICES } from "./price-statement";
 
-const { t: tEmails } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t: tEmails, tPlural: tEmailsPlural } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const TEMPLATE = readFileSync(
 	join(__dirname, "queue-digest-email.template.html"),
 	"utf-8",
 );
 
-export const QUEUE_DIGEST_EMAIL_SUBJECT = "Waiting in your readlist";
-const CONTINUE_READING_LABEL = "Continue reading";
-const STARTER_CONTINUE_LABEL = "Read your Hacker News picks";
-export const KEEP_READPLACE_LABEL = "Keep Readplace";
-export const UNSUBSCRIBE_LABEL = "Stop these emails";
-const KINDLE_GUIDE_LABEL = "How Send to Kindle works";
+export const QUEUE_DIGEST_EMAIL_SUBJECT = tEmails("queueDigestEmail.subject");
+const CONTINUE_READING_LABEL = tEmails("queueDigestEmail.continueReading");
+const STARTER_CONTINUE_LABEL = tEmails("queueDigestEmail.starterContinue");
+export const KEEP_READPLACE_LABEL = tEmails("queueDigestEmail.keepReadplace");
+export const UNSUBSCRIBE_LABEL = tEmails("queueDigestEmail.unsubscribe");
+const KINDLE_GUIDE_LABEL = tEmails("queueDigestEmail.kindleGuide");
 const FOOTER_REASON: Record<QueueDigestKind, string> = {
-	regular: `You're getting this because Readplace sends a one-time reminder for articles that stay unread in your readlist for ${QUEUE_DIGEST_MIN_SAVE_AGE_DAYS} days.`,
-	pay: "You're getting this because you save articles to Readplace.",
-	starter: "You're getting this because you save articles to Readplace.",
+	regular: tEmails("queueDigestEmail.footerReason.regular", { days: QUEUE_DIGEST_MIN_SAVE_AGE_DAYS }),
+	pay: tEmails("queueDigestEmail.footerReason.saves"),
+	starter: tEmails("queueDigestEmail.footerReason.saves"),
 };
 
 const UTM_SOURCE: Record<QueueDigestKind, string> = {
@@ -150,19 +150,13 @@ function tokenUrl(input: { path: string; token: string; appOrigin: string }): UR
 }
 
 const INTRO_PARAGRAPH: Record<QueueDigestKind, (count: number) => string> = {
-	regular: (count) =>
-		count === 1
-			? "This article is ready and has been in your readlist for some time but is still unread. This is a one-time reminder about it."
-			: `These ${count} articles are ready and have been in your readlist for some time but are still unread. This is a one-time reminder about them.`,
-	pay: (count) => `${count} ${count === 1 ? "article you saved is" : "articles you saved are"} ready to read.`,
-	starter: (count) =>
-		`Readplace selected ten articles from Hacker News for you once. ${count} ${count === 1 ? "pick is" : "picks are"} still unread. They're in All and Hacker News picks; you can read, file, or delete them.`,
+	regular: (count) => tEmailsPlural("queueDigestEmail.intro.regular", { count }),
+	pay: (count) => tEmailsPlural("queueDigestEmail.intro.pay", { count }),
+	starter: (count) => tEmailsPlural("queueDigestEmail.intro.starter", { count }),
 };
 
 function attachmentLine(count: number): string {
-	return count === 1
-		? "The article above is attached as an EPUB. To read it on a Kindle, forward this email to your Send to Kindle address."
-		: `The ${count} articles above are attached as one EPUB book. To read them on a Kindle, forward this email to your Send to Kindle address.`;
+	return tEmailsPlural("queueDigestEmail.attachment", { count });
 }
 
 function readlistButtonsFor(input: { params: QueueDigestEmailParams; readlistUrl: URL }): ReadlistButton[] {
@@ -186,7 +180,7 @@ export function QueueDigestEmail(params: QueueDigestEmailParams): QueueDigestEma
 	const { links, kind } = params;
 	const starter = params.kind === "starter" ? params.starter : undefined;
 	const subject =
-		starter === undefined ? QUEUE_DIGEST_EMAIL_SUBJECT : "Your Hacker News picks are ready";
+		starter === undefined ? QUEUE_DIGEST_EMAIL_SUBJECT : tEmails("queueDigestEmail.starterSubject");
 	const link = (url: URL, content: QueueDigestLinkContent) =>
 		trackedLink({
 			url,

@@ -38,8 +38,8 @@ export function renderReadlistCreateForm(input: {
 		action: input.action,
 		inputId: `${input.popoverId}-name`,
 		value: input.value,
-		commitLabel: "Create readlist",
-		failureMessage: "Couldn't create the readlist.",
+		commitLabel: t("readlistCreate.submit"),
+		failureMessage: t("readlistCreate.failure"),
 		error: input.error,
 		hiddenFields: input.hiddenFields,
 		smart:
@@ -66,7 +66,7 @@ export function renderReadlistCreate(input: {
 	return renderConfirmPopover({
 		id: input.popoverId,
 		key: input.key,
-		title: "Create a new readlist",
+		title: t("readlistCreate.title"),
 		body: "",
 		actionsHtml: renderReadlistCreateForm({ ...input, value: "" }),
 	});

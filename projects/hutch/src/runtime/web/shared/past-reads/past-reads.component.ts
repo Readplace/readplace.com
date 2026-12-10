@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { PastReads } from "@packages/provider-contracts/related-articles";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, toRelativePhrase, withInternalTracking } from "@packages/web-shell";
 import type { LocalTime } from "@packages/web-shell/local-time.format";
 
@@ -9,6 +11,8 @@ const PAST_READS_TEMPLATE = readFileSync(
 	join(__dirname, "past-reads.template.html"),
 	"utf-8",
 );
+
+const { tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 const READY_CLASS = "past-reads--ready";
 const HIDDEN_CLASS = "past-reads--hidden";
@@ -98,7 +102,7 @@ interface PastReadsPreview {
 
 function othersLabelOf(othersCount: number): string | undefined {
 	if (othersCount === 0) return undefined;
-	return `… and ${othersCount} ${othersCount === 1 ? "other" : "others"}`;
+	return tPlural("readlistPastReads.others", { count: othersCount });
 }
 
 function previewOf(rows: PastReadRow[]): PastReadsPreview | undefined {

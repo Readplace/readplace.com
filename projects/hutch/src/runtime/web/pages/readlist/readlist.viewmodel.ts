@@ -64,6 +64,10 @@ import type { MoveFlash, StatusFlash } from "./readlist.error";
 import { pickGestureFields } from "./pick-gesture";
 import type { MoveUndoFields } from "./readlist-mutation-fragments";
 import { type EffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReadlist } from "@packages/translations/hutch-readlist";
+
+const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 export type SubscriptionBannerState =
 	| { state: "none" }
@@ -231,8 +235,8 @@ function toStatusActions(
 		actions.push({
 			method: "POST",
 			url: `/queue/${article.id}/status${cardQuery}`,
-			text: "Mark as read",
-			title: "Mark as read",
+			text: t("readlistActions.markRead"),
+			title: t("readlistActions.markRead"),
 			testAction: "mark-read",
 			fields: [{ name: "status", value: "read" }],
 			...confirm,
@@ -243,8 +247,8 @@ function toStatusActions(
 		actions.push({
 			method: "POST",
 			url: `/queue/${article.id}/status${cardQuery}`,
-			text: "Mark as unread",
-			title: "Mark as unread",
+			text: t("readlistActions.markUnread"),
+			title: t("readlistActions.markUnread"),
 			testAction: "mark-unread",
 			fields: [{ name: "status", value: "unread" }],
 			...confirm,

@@ -14,6 +14,8 @@ import type {
 	RelatedArticles,
 } from "@packages/provider-contracts/related-articles";
 import type { ReadlistRef, ReadlistSlug } from "@packages/domain/readlist";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderIllustration, toRelativeOrDate, withInternalTracking } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 
@@ -105,6 +107,8 @@ import {
 	REPORT_ARTICLE_SCRIPT,
 } from "../../shared/report-article/report-article-dialog.component";
 import { isReaderViewReady } from "../../shared/article-state/is-reader-view-ready";
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
 const READER_SHARE_CAMPAIGN: ShareCampaign = "reader-internal";
 
@@ -304,7 +308,7 @@ export function ReaderPage(
 ): PageBody {
 	const articleId = article.id.value;
 	const isRead = article.status === "read";
-	const markReadLabel = isRead ? "Mark as unread" : "Mark as read";
+	const markReadLabel = isRead ? t("reader.markRead.unread") : t("reader.markRead.read");
 	const markReadIcon = isRead ? "inbox" : "check";
 	const markReadStatus: ArticleStatus = isRead ? "unread" : "read";
 	const markStatusConfirm =
