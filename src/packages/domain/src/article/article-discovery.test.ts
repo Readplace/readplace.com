@@ -3,6 +3,7 @@ import { ANONYMOUS_VIEWER } from "./private-item-access";
 import {
 	ReadlistFilterSchema,
 	discoveryCandidateOf,
+	isSenderSelected,
 	matchesArticleDiscovery,
 	resolveArticleDiscovery,
 } from "./article-discovery";
@@ -170,9 +171,25 @@ describe("discoveryCandidateOf", () => {
 	});
 });
 
-it("retains the session's chosen newsletter sender", () => {
-	const filter = { time: [], saved: [], managedSource: "sender", sender: "daily@example.com" };
-	expect(ReadlistFilterSchema.parse(filter)).toEqual(filter);
+it("retains the session's chosen newsletter senders", () => {
+	for (const senders of [["daily@example.com", "weekly@example.com"], "all"]) {
+		const filter = { time: [], saved: [], managedSource: "sender", senders };
+		expect(ReadlistFilterSchema.parse(filter)).toEqual(filter);
+	}
+});
+
+it("drops a single sender remembered before senders could be several, leaving no sender selected", () => {
+	expect(ReadlistFilterSchema.parse({ time: [], saved: [], managedSource: "sender", sender: "daily@example.com" }))
+		.toEqual({ time: [], saved: [], managedSource: "sender" });
+});
+
+it("selects a sender only when it is listed, or every sender with an address when all are", () => {
+	expect([
+		isSenderSelected({ senders: ["a@example.com"], sender: "a@example.com" }),
+		isSenderSelected({ senders: ["a@example.com"], sender: "b@example.com" }),
+		isSenderSelected({ senders: "all", sender: "b@example.com" }),
+		isSenderSelected({ senders: "all", sender: "" }),
+	]).toEqual([true, false, true, false]);
 });
 
 describe("ReadlistFilterSchema", () => {

@@ -1,6 +1,7 @@
 import { initReadlistFilter } from "../../shared/readlist-filter/readlist-filter.client";
 import { initPreparePick } from "./prepare-pick.client";
 import { initReadlistMore } from "./readlist-more.client";
+import { initSenderSelectAll } from "./sender-select-all.client";
 
 export interface ReadlistDeps {
 	document: Document;
@@ -101,6 +102,7 @@ export function initReadlist(deps: ReadlistDeps): void {
 	initPreparePick(deps.document);
 	initReadlistFilter({ document: deps.document });
 	initReadlistMore({ document: deps.document });
+	initSenderSelectAll({ document: deps.document });
 	deps.document.addEventListener("htmx:afterSettle", (event) => {
 		syncMirroredText(deps.document);
 		const request = Reflect.get(Object(Reflect.get(event, "detail")), "requestConfig");

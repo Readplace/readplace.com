@@ -86,7 +86,7 @@ const SEEDED_ARTICLES = [
 
 const CreatedUser = z.object({ ok: z.literal(true), userId: z.string() });
 
-async function seedReader(page: Page, stamp: string): Promise<void> {
+async function seedReader(page: Page, stamp: string): Promise<string> {
 	const email = `readlist-discovery-${stamp}@example.com`;
 	const created = await page.request.post(`${BASE_URL}/e2e/users`, {
 		data: { email, password: PASSWORD, verified: true },
@@ -119,6 +119,35 @@ async function seedReader(page: Page, stamp: string): Promise<void> {
 	await page.locator("#password").fill(PASSWORD);
 	await page.locator('[data-test-form="login"] button[type="submit"]').click();
 	await page.waitForSelector(PAGE_READLIST);
+	return userId;
+}
+
+const NEWSLETTER_SENDERS = [
+	"briefing@morning-ledger.example",
+	"daily-editorial-newsletter-and-research-roundup@long-newsletter-address.example.org",
+	"digest@field-journal.example",
+	"letters@calm-notes.example",
+	"markets@money-weekly.example",
+	"notes@slow-travel.example",
+	"picks@weekend-reads.example",
+	"roundup@design-dispatch.example",
+	"updates@science-desk.example",
+];
+
+async function seedNewsletterSenders(page: Page, userId: string): Promise<void> {
+	for (const [index, senderEmail] of NEWSLETTER_SENDERS.entries()) {
+		const seeded = await page.request.post(`${BASE_URL}/e2e/seed-email-issue`, {
+			data: {
+				userId,
+				receivedAtMessageId: `2026-07-0${index + 1}T09:00:00.000Z#<issue-${index}@senders.test>`,
+				senderEmail,
+				subject: `Issue ${index + 1}`,
+				content: "<p>Seeded issue for the sender checklist baseline.</p>",
+				links: [{ url: `https://example.com/sender-link-${index}`, anchorText: "A story", status: "crawled" }],
+			},
+		});
+		assert.equal(seeded.status(), 201, "the seed endpoint must save the email issue");
+	}
 }
 
 async function gotoReadlistQueue(page: Page, query: string): Promise<void> {
@@ -565,6 +594,74 @@ for (const [theme, viewport] of [["light", DESKTOP], ["dark", PHONE]] as const) 
 
 for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
 	for (const theme of THEMES) {
+		test(`loaded newsletter senders tick into a counted checklist (${device}, ${theme})`, async ({ page }, testInfo) => {
+			await page.setViewportSize(viewport);
+			await page.emulateMedia({ colorScheme: theme });
+			const userId = await seedReader(page, `senders-${device}-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await seedNewsletterSenders(page, userId);
+			await gotoReadlistQueue(page, "?chooseSenders=1");
+			const panel = page.locator("#readlist-sender-choices");
+			const checklist = panel.locator("[data-test-sender-checklist]");
+			await expect(checklist).toBeVisible();
+			await expect(checklist.locator('input[name="sender"]')).toHaveCount(NEWSLETTER_SENDERS.length);
+			for (const sender of NEWSLETTER_SENDERS.slice(0, 3)) {
+				await checklist.locator(`[data-test-sender-choice="${sender}"]`).click();
+			}
+			const selectAll = await measuredBox(page, "#readlist-sender-choices .readlist-filters__sender--all");
+			const count = await measuredBox(page, "#readlist-sender-choices [data-test-sender-count]");
+			assert.ok(near({ actual: count.y + count.height / 2, expected: selectAll.y + selectAll.height / 2 }), "the selected count must share the Select all row");
+			assert.ok(count.x >= selectAll.x + selectAll.width - 1, "the selected count must sit after Select all");
+			await waitForBrandFonts(page, ["Inter"]);
+			await neutralise(page);
+			await neverScrollsSideways(page);
+			await page.mouse.move(0, 0);
+			await expect(panel).toHaveScreenshot(`sender-checklist-${device}-${theme}.png`);
+		});
+
+		test(`newsletter senders load inside the open drawer (${device}, ${theme})`, async ({ page }, testInfo) => {
+			await page.setViewportSize(viewport);
+			await page.emulateMedia({ colorScheme: theme });
+			const userId = await seedReader(page, `drawer-senders-${device}-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await seedNewsletterSenders(page, userId);
+			await gotoReadlistQueue(page, "");
+			await waitForBrandFonts(page, ["Inter"]);
+			await openDrawer(page);
+			const before = { url: page.url(), scrollY: await page.evaluate(() => window.scrollY) };
+			await page.locator(`${OPEN_DRAWER} [data-test-discovery-option="time:5-10"]`).click();
+			await page.locator(`${OPEN_DRAWER} [data-test-action="load-senders"]`).click();
+			const checklist = page.locator(`${OPEN_DRAWER} [data-test-sender-checklist]`);
+			await expect(checklist.locator('input[name="sender"]')).toHaveCount(NEWSLETTER_SENDERS.length);
+			const selectAll = checklist.locator("[data-test-sender-all]");
+			await expect(selectAll).toBeFocused();
+			await expect(page.locator(`${OPEN_DRAWER} input[name="time"][value="5-10"]`)).toBeChecked();
+			expect({ url: page.url(), scrollY: await page.evaluate(() => window.scrollY) }).toEqual(before);
+
+			for (const sender of NEWSLETTER_SENDERS) {
+				const row = checklist.locator(`[data-test-sender-choice="${sender}"]`);
+				await row.scrollIntoViewIfNeeded();
+				const hit = await row.evaluate((element) => {
+					const box = element.getBoundingClientRect();
+					return element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+				});
+				assert.ok(hit, `a tap on ${sender} must land on its own row inside the open drawer`);
+			}
+
+			await selectAll.check();
+			await expect(checklist.locator('input[name="sender"]:checked')).toHaveCount(NEWSLETTER_SENDERS.length);
+			await checklist.locator(`[data-test-sender-choice="${NEWSLETTER_SENDERS[0]}"]`).click();
+			expect(await selectAll.evaluate((input: HTMLInputElement) => [input.checked, input.indeterminate])).toEqual([false, true]);
+			await selectAll.check();
+			await selectAll.uncheck();
+			await expect(checklist.locator('input[name="sender"]:checked')).toHaveCount(0);
+			for (const sender of NEWSLETTER_SENDERS.slice(0, 3)) {
+				await checklist.locator(`[data-test-sender-choice="${sender}"]`).click();
+			}
+			await selectAll.scrollIntoViewIfNeeded();
+			await neutralise(page);
+			await page.mouse.move(0, 0);
+			await expect(page.locator(OPEN_DRAWER)).toHaveScreenshot(`sender-drawer-${device}-${theme}.png`);
+		});
+
 		test(`bulk action preview menu offers Hand Picked first (${device}, ${theme})`, async ({ page }, testInfo) => {
 			await page.setViewportSize(viewport);
 			await page.emulateMedia({ colorScheme: theme });

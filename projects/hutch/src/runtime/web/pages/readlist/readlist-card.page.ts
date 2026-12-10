@@ -156,7 +156,7 @@ export function initReadlistCardRoutes(
 		},
 	): Promise<void> => {
 		const urlState = context.state;
-		const store = storeFor(urlState.readlist, urlState.managedSource, urlState.sender);
+		const store = storeFor(urlState.readlist, urlState.managedSource, urlState.senders);
 		const tab = tabQuery(urlState.tab);
 		const order = urlState.order ?? tab.defaultOrder;
 		const pageSize = readlistPageSizeForClient(req.oauthClientId);

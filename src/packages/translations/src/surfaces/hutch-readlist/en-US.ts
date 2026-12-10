@@ -17,6 +17,12 @@ export const enUS = {
 		source: "Sources",
 		clear: "Clear all",
 		newsletterFrom: "Newsletter from {sender}",
+		newslettersFrom: "Newsletters from {count} senders",
+		allSenders: "All newsletter senders",
+		newsletters: "Newsletters",
+		senders: "Newsletter senders",
+		selectAllSenders: "Select all",
+		sendersSelected: "of {total} selected",
 		sender: "Newsletter sender",
 		noSenders: "No received newsletters",
 		chooseSender: "Choose a sender",
@@ -118,8 +124,8 @@ export const enUS = {
 		sourceEmpty: {
 			title: "No articles from {source} in {tab}",
 			text: "Choose another source in Filters.",
-			noSender: "No sender selected",
-			noSenderText: "Choose a newsletter sender to see its articles in {tab}.",
+			noSender: "No senders selected",
+			noSenderText: "Choose newsletter senders in Filters to see their articles in {tab}.",
 		},
 		sourceNoMatches: {
 			search: "Nothing from {source} in {tab} matches your search.",

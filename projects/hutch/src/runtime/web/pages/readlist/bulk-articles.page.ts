@@ -8,7 +8,7 @@ import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, sendComponent, toAbsoluteDateTime, withInternalTracking } from "@packages/web-shell";
 import { Base } from "../../base.component";
-import { newSelection, namedOrigin, selectionTarget, SelectionSpec, type BulkSelectionStore, type BulkSelection } from "../../../bulk-articles/selection";
+import { newSelection, namedOrigin, selectedSenders, selectionTarget, SelectionSpec, type BulkSelectionStore, type BulkSelection } from "../../../bulk-articles/selection";
 import type { UserId } from "@packages/domain/user";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import type { ReadlistShared } from "./readlist-shared";
@@ -18,6 +18,7 @@ import { READ_TIME_BUCKETS, SAVED_WINDOWS, readlistFilterOf } from "@packages/do
 import { tabLabel, tabQuery } from "./readlist.tabs";
 import { isAccountLocked } from "../../middleware/require-not-locked.middleware";
 import { bulkPickOffered } from "./built-in-readlists";
+import { senderSourceLabel } from "./readlist-discovery.component";
 
 export interface BulkArticleOperations {
 	store: BulkSelectionStore;
@@ -63,7 +64,7 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 					backHref: withInternalTracking("/queue", { source: "manage-articles", content: "stale-form" }) }) } }, await deps.buildBannerState(req)));
 			return;
 		}
-		const spec = SelectionSpec.safeParse({ origin: { slug: filters.readlist, label: context.activeReadlist.label, createdAt: origin?.createdAt.toISOString() }, source: filters.managedSource ?? "all", sender: filters.sender, extent, page: filters.page,
+		const spec = SelectionSpec.safeParse({ origin: { slug: filters.readlist, label: context.activeReadlist.label, createdAt: origin?.createdAt.toISOString() }, source: filters.managedSource ?? "all", senders: filters.senders, extent, page: filters.page,
 			discovery: filters.discovery, status: tab.status, order: filters.order ?? tab.defaultOrder,
 			action: destination ? { kind: "file", destination: destination.slug, label: destination.label, createdAt: destination.createdAt.toISOString() } : { kind: action } });
 		if (!spec.success) { res.sendStatus(400); return; }
@@ -71,7 +72,7 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 		await ops.store.create(job);
 		if (extent === "page") {
 			const listed = new Set(typeof visible === "string" ? [visible] : visible);
-			const store = shared.storeFor(filters.readlist, filters.managedSource, filters.sender);
+			const store = shared.storeFor(filters.readlist, filters.managedSource, filters.senders);
 			const page = await store.findArticlesByUser({ userId: req.userId, status: tab.status, sort: tab.sort, order: spec.data.order,
 				page: filters.page, pageSize: READLIST_PAGE_SIZE, discovery: shared.storeDiscoveryOf(filters, new Date(job.createdAt)) });
 			const selected = page.articles.filter(article => listed.has(article.id.value) && article.savedAt <= new Date(job.createdAt));
@@ -99,14 +100,14 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 		const list = job.spec.origin?.label ?? "All";
 		const discovery = job.spec.discovery && { ...readlistFilterOf(job.spec.discovery), q: job.spec.discovery.q };
 		const back = buildReadlistUrl({ readlist: job.spec.origin?.slug ?? DEFAULT_READLIST_SLUG, discovery, tab,
-			order: job.spec.order, page: job.spec.page, managedSource: job.spec.source === "all" ? undefined : job.spec.source, sender: job.spec.sender });
+			order: job.spec.order, page: job.spec.page, managedSource: job.spec.source === "all" ? undefined : job.spec.source, senders: selectedSenders(job.spec) });
 		const action = job.spec.action.kind === "remove" ? t("manage.removeFrom", { list }) : job.spec.action.kind === "read" ? t("manage.readIn", { list }) : t(`manage.action.${job.spec.action.kind}`);
 		const html = render(statusTemplate, {
 			list, filters: [discovery?.q, ...READ_TIME_BUCKETS.filter(bucket => discovery?.time.includes(bucket.id)).map(bucket => bucket.label),
 				...SAVED_WINDOWS.filter(window => discovery?.saved.includes(window.id)).map(window => window.label)].filter(Boolean).join(" · "),
 			overlap: job.spec.source === "sender" && job.spec.action.kind === "remove" ? t("manage.overlap", { count: job.picked ?? 0 }) : undefined,
 			title: t("manage.title"), action, destination: job.spec.action.kind === "file" ? job.spec.action.label : undefined,
-			extent: t(`manage.extent.${job.spec.extent}`), source: job.spec.sender ?? t(`manage.${job.spec.source}`),
+			extent: t(`manage.extent.${job.spec.extent}`), source: senderSourceLabel(selectedSenders(job.spec)) ?? t(`manage.${job.spec.source}`),
 			tab: job.spec.status === "unread" ? tabLabel("queue") : tabLabel("done"),
 			deadline: operation === "confirm" ? t("manage.confirmBy") : operation === "restore" ? t("manage.restoreBy") : undefined,
 			expiresAt: toAbsoluteDateTime({ iso: new Date(job.expiresAt * 1000).toISOString() }), state: t(`manage.state.${job.state}`), href: href(job), operation,

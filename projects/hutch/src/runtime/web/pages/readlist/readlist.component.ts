@@ -518,7 +518,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 		client,
 		managedScope: managedSource === undefined ? undefined : {
 			source: managedSource,
-			senderUnset: filters.managedSource === "sender" && filters.sender === undefined,
+			senderUnset: filters.managedSource === "sender" && filters.senders === undefined,
 		},
 	});
 

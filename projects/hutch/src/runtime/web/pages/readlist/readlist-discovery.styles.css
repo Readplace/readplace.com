@@ -269,7 +269,7 @@
 .readlist-filters[open],
 .readlist-filters--sender-choices {
   display: block;
-  z-index: 20;
+  z-index: 150;
 }
 
 .readlist-filters__scrim {
@@ -280,7 +280,73 @@
   display: block;
   position: fixed;
   inset: 0;
-  z-index: 19;
+  z-index: 149;
   background: rgb(0 0 0 / 0.5);
   backdrop-filter: blur(2px);
+}
+
+.readlist-filters__form:not(:has(.readlist-filters__newsletters:checked)) .readlist-filters__senders {
+  display: none;
+}
+
+.readlist-filters__sender-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  counter-reset: readlist-senders;
+}
+
+.readlist-filters__sender {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.readlist-filters__sender--all {
+  grid-row: 1;
+  grid-column: 1;
+  border-top: none;
+  font-weight: 600;
+}
+
+.readlist-filters__sender-address {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.readlist-filters__sender-choice:checked,
+.readlist-filters__sender-list:has(.readlist-filters__sender-all:checked) .readlist-filters__sender-choice {
+  counter-increment: readlist-senders;
+}
+
+.readlist-filters__sender-count {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+  padding: 12px 16px 12px 8px;
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.readlist-filters__sender-tally {
+  font-weight: 600;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.readlist-filters__sender-tally::before {
+  content: counter(readlist-senders);
 }

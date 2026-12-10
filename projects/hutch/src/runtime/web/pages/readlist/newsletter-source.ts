@@ -1,4 +1,4 @@
-import { discoveryCandidateOf, matchesArticleDiscovery, ReaderArticleHashId, type SavedArticle } from "@packages/domain/article";
+import { discoveryCandidateOf, isSenderSelected, matchesArticleDiscovery, ReaderArticleHashId, type SavedArticle, type SenderSelection } from "@packages/domain/article";
 import { emailIssueArticleUrl } from "@packages/domain/inbox";
 import type { InboxEmailStore, InboxEmailLinkStore, InboxEmailsCursor } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
@@ -11,7 +11,10 @@ export interface NewsletterSourceDependencies {
 	findArticleById: FindArticleById;
 }
 
-async function senderArticles(deps: NewsletterSourceDependencies, userId: UserId, sender: string) {
+const EMAILS_PER_PAGE = 100;
+const EMAILS_PER_GROUP = 10;
+
+async function senderArticles(deps: NewsletterSourceDependencies, userId: UserId, senders: SenderSelection) {
 	const articles = new Map<string, SavedArticle>();
 	const canonical = new Map<string, Promise<ReaderArticleHashId>>();
 	const owned = new Map<string, Promise<SavedArticle | null>>();
@@ -29,14 +32,12 @@ async function senderArticles(deps: NewsletterSourceDependencies, userId: UserId
 		}
 		return saved;
 	}
-	let cursor: InboxEmailsCursor | undefined;
-	do {
-		const page = await deps.listSenderIssues({ userId, sender, cursor, pageSize: 10 });
-		await Promise.all(page.emails.map(async issue => {
+	async function collectIssues(emails: readonly { receivedAtMessageId: string }[]) {
+		await Promise.all(emails.map(async issue => {
 			const article = await find(emailIssueArticleUrl({ userId, receivedAtMessageId: issue.receivedAtMessageId }));
 			if (article) articles.set(article.id.value, article);
 		}));
-		const issues = await Promise.all(page.emails.map(issue => deps.listIssueLinks({ userId, receivedAtMessageId: issue.receivedAtMessageId })));
+		const issues = await Promise.all(emails.map(issue => deps.listIssueLinks({ userId, receivedAtMessageId: issue.receivedAtMessageId })));
 		const occurrences = issues.flatMap(issue => issue.links);
 		for (let start = 0; start < occurrences.length; start += 8) {
 			await Promise.all(occurrences.slice(start, start + 8).map(async link => {
@@ -50,22 +51,30 @@ async function senderArticles(deps: NewsletterSourceDependencies, userId: UserId
 				}
 			}));
 		}
+	}
+	let cursor: InboxEmailsCursor | undefined;
+	do {
+		const page = await deps.listSenderIssues({ userId, cursor, pageSize: EMAILS_PER_PAGE });
+		const selected = page.emails.filter(email => email.status === "received" && isSenderSelected({ senders, sender: email.senderEmail }));
+		for (let start = 0; start < selected.length; start += EMAILS_PER_GROUP) {
+			await collectIssues(selected.slice(start, start + EMAILS_PER_GROUP));
+		}
 		const last = page.emails.at(-1);
 		cursor = page.hasOlder && last ? { direction: "older", receivedAtMessageId: last.receivedAtMessageId } : undefined;
 	} while (cursor);
 	return [...articles.values()];
 }
 
-export function newsletterSourceStore(deps: NewsletterSourceDependencies, sender: string | undefined): {
+export function newsletterSourceStore(deps: NewsletterSourceDependencies, senders: SenderSelection | undefined): {
 	findArticlesByUser: FindArticlesByUser;
 	countArticlesByUser: CountArticlesByUser;
 } {
 	const byUser = new Map<UserId, Promise<SavedArticle[]>>();
 	const matching = async (query: Parameters<CountArticlesByUser>[0]) => {
-		if (!sender) return [];
+		if (!senders) return [];
 		let rows = byUser.get(query.userId);
 		if (!rows) {
-			rows = senderArticles(deps, query.userId, sender);
+			rows = senderArticles(deps, query.userId, senders);
 			byUser.set(query.userId, rows);
 		}
 		return (await rows).filter(article => (!query.status || article.status === query.status)

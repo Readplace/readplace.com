@@ -222,7 +222,9 @@ export {
 	READ_TIME_BUCKETS,
 	ReadlistFilterSchema,
 	SAVED_WINDOWS,
+	SenderSelectionSchema,
 	discoveryCandidateOf,
+	isSenderSelected,
 	matchesArticleDiscovery,
 	readlistFilterOf,
 	resolveArticleDiscovery,
@@ -230,6 +232,7 @@ export {
 	type ReadlistFilter,
 	type ReadTimeBucketId,
 	type SavedWindowId,
+	type SenderSelection,
 } from "./article-discovery";
 export { ARTICLE_REFRESH_DEADLINE_MS } from "./article-refresh-deadline";
 export { resolutionOnViewCoolDownCutoff } from "./resolution-on-view-cool-down";

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { render, withInternalTracking } from "@packages/web-shell";
 import type { SortOrder } from "@packages/provider-contracts/article-store";
 import type { ReadlistSlug } from "@packages/domain/readlist";
+import type { SenderSelection } from "@packages/domain/article";
 
 import { isBuiltInReadlist } from "./built-in-readlists";
 import { READLIST_TABS, type TabId } from "./readlist.tabs";
@@ -57,7 +58,7 @@ export function buildReadlistTabs(input: {
 	readlist: ReadlistSlug;
 	order?: SortOrder;
 	managedSource?: ManagedArticleSource;
-	sender?: string;
+	senders?: SenderSelection;
 	discovery?: ReadlistDiscovery;
 }): ReadlistTabsDisplayModel {
 	return {
