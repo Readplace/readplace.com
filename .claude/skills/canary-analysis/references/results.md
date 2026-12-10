@@ -394,3 +394,9 @@ The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/4
 Unique verified recoveries: 1 of 10.
 
 The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/48089695406) opened [#1620](https://github.com/Readplace/readplace.com/issues/1620) with 11 rows: 9 carried and 2 new. No repair was started on them. One new row is a Next.js page whose static HTML is a four-word shell. Its logo and icon images stop it from being detected as a shell, so it never goes to the browser crawl. That is one article, and changing shell detection would change browser-crawl routing for every host, so it is deferred until more rows show the same cause. The other new row is a table of contents, not an article.
+
+## 10 December 2026, the rows on #1620 through #1627
+
+The owner ignored by key all 11 rows on #1620, and then every row the next four scans reported: 6 on [#1625](https://github.com/Readplace/readplace.com/issues/1625), 1 on [#1626](https://github.com/Readplace/readplace.com/issues/1626) and 1 on [#1627](https://github.com/Readplace/readplace.com/issues/1627). Every new row was a site homepage, a section index, a subscriber-only or DRM reader page, or a page that refuses our egress. None was an article with a crawler cause to repair. Four of them were site homepages saved minutes before a scan. New saves keep producing these, so ignoring them one row at a time will not keep the report empty. Whether homepage saves should be filed at all is the owner's decision. No repair was attempted. The [last scan](https://github.com/Readplace/readplace.com/actions/runs/48467268689) ran and reported zero failed rows.
+
+Unique verified recoveries: 0. The 19 ignored rows left the worklist as out of scope, not recovered.
