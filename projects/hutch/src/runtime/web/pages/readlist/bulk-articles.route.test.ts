@@ -12,7 +12,7 @@ import { initInMemoryBulkSelections } from "../../../bulk-articles/selection-sto
 const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 const store = initInMemoryBulkSelections();
 const dispatch = jest.fn(async () => {});
-const useApp = useTestServer({ bulkArticles: { store, dispatch, readEverywhere: true } });
+const useApp = useTestServer({ bulkArticles: { store, dispatch } });
 
 it("previews the visible owned identities and only requests work after an explicit confirmation", async () => {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);

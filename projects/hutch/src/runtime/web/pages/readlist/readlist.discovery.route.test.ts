@@ -1240,7 +1240,7 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 	});
 });
 
-const useManagedApp = useTestServer({ bulkArticles: { store: initInMemoryBulkSelections(), dispatch: async () => {}, readEverywhere: true } });
+const useManagedApp = useTestServer({ bulkArticles: { store: initInMemoryBulkSelections(), dispatch: async () => {} } });
 
 describe("Applied source filters", () => {
 	it("keeps an applied source through a search and offers bulk actions only for matches", async () => {

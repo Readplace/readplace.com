@@ -641,7 +641,6 @@ export function initProdProviders(input: { appOrigin: string }) {
 		listReceivedSenders: inboxEmailStore.listReceivedSenders,
 		bulkArticles: {
 			store: initDynamoBulkSelections(client, userArticlesTable),
-			readEverywhere: false,
 			dispatch: (detail: import("zod").z.infer<typeof RunBulkArticlesCommand.detailSchema>) => publishEvent(RunBulkArticlesCommand, detail),
 		},
 		listSenderIssues: inboxEmailStore.listEmailsByUserId,

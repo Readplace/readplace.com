@@ -21,7 +21,6 @@ import { bulkPickOffered } from "./built-in-readlists";
 
 export interface BulkArticleOperations {
 	store: BulkSelectionStore;
-	readEverywhere: boolean;
 	dispatch(detail: { userId: UserId; id: string; generation: number; intent?: "confirm" | "restore" | "retry" }): Promise<void>;
 }
 
@@ -58,7 +57,7 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 		const destination = action.startsWith("file/") && context.definitions.find(list => list.slug === action.slice(5));
 		const tab = tabQuery(filters.tab);
 		if (destination && destination.slug === filters.readlist || action === "read" && (filters.readlist === HAND_PICKED_SCOPE || tab.status !== "unread")) { res.sendStatus(400); return; }
-		if (action === "read-everywhere" && (!ops.readEverywhere || tab.status !== "unread")) {
+		if (action === "read-everywhere" && tab.status !== "unread") {
 			sendComponent(req, res, Base({ seo: { title: t("manage.title"), description: t("manage.title"), canonicalUrl: "/queue", robots: "noindex, nofollow" },
 				statusCode: 409, styles: statusStyles, content: { html: render(staleFormTemplate, { title: t("manage.title"), message: t("manage.staleForm"), back: t("manage.back"),
 					backHref: withInternalTracking("/queue", { source: "manage-articles", content: "stale-form" }) }) } }, await deps.buildBannerState(req)));

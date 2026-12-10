@@ -91,7 +91,7 @@ export function initLocalBulkOperations(deps: NewsletterSourceDependencies & {
 		}
 		job.completed++;
 	}
-	return { store, readEverywhere: true, async dispatch({ userId, id, generation, intent }) {
+	return { store, async dispatch({ userId, id, generation, intent }) {
 		const job = await store.get(userId, id);
 		if (!job || busy.has(id) || generation !== job.generation || job.expiresAt <= Math.floor(deps.now().getTime() / 1000)) return;
 		busy.add(id);

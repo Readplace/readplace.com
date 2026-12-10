@@ -127,7 +127,6 @@ export interface ReadlistPageOptions {
 	senders?: string[];
 	originCreatedAt?: string;
 	bulkEnabled?: boolean;
-	bulkReadEverywhere?: boolean;
 	cspNonce: CspNonce;
 	deviceClass: DeviceClass;
 	readlistHoldsArticles: boolean;
@@ -549,7 +548,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 			visible: vm.articles.map(article => article.id),
 			pick: bulkPickOffered(filters),
 			unread: filters.tab === "queue" && filters.readlist !== HAND_PICKED_SCOPE,
-			readEverywhere: filters.tab === "queue" && options.bulkReadEverywhere === true,
+			readEverywhere: filters.tab === "queue",
 			destinations: options.rail.readlists.filter(list => !isBuiltInReadlist(list.slug) && list.slug !== filters.readlist),
 		} : undefined,
 		builtInTitle: options.rail.activeReadlist.label,

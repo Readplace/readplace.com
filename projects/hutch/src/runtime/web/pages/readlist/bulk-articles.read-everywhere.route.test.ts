@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import request from "supertest";
 import { JSDOM } from "jsdom";
-import { withInternalTracking } from "@packages/web-shell";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
@@ -23,31 +22,6 @@ async function loginSecondReader(server: Server, auth: { createUser: (input: { e
 	await agent.post("/login").type("form").send({ email: "second@example.com", password: "password123" });
 	return agent;
 }
-
-describe("before the new action is admitted", () => {
-	const store = initInMemoryBulkSelections();
-	const dispatch = jest.fn(async () => {});
-	const useApp = useTestServer({ bulkArticles: { store, dispatch, readEverywhere: false } });
-
-	it("offers only the narrower action and asks a reader holding an older form to refresh instead of creating a job", async () => {
-		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-		const { server, auth } = useApp(fixture);
-		const agent = await loginAgent(server, auth);
-		await agent.post("/queue/save").type("form").send({ url: "https://example.org/held" });
-		const form = view((await agent.get("/queue?saved=month").expect(200)).text).querySelector("form[action*='/manage/preview']");
-		assert(form);
-		expect(form.querySelector("button[value=read]")?.textContent).toBe(t("manage.action.read"));
-		expect(form.querySelector("button[value=read-everywhere]")).toBeNull();
-		const refused = await agent.post("/queue/manage/preview?saved=month").type("form").send({ extent: "all", action: "read-everywhere" }).expect(409);
-		const page = view(refused.text);
-		expect(page.querySelector("main [role=alert]")?.textContent).toBe(t("manage.staleForm"));
-		const back = page.querySelector("main a.bulk-status__back");
-		expect(back?.textContent).toBe(t("manage.back"));
-		expect(back?.getAttribute("href")).toBe(withInternalTracking("/queue", { source: "manage-articles", content: "stale-form" }));
-		expect(refused.headers.location).toBeUndefined();
-		expect(dispatch).not.toHaveBeenCalled();
-	});
-});
 
 describe("marking selected articles read in every readlist", () => {
 	const useLocalApp = useTestServer();
@@ -151,7 +125,7 @@ describe("marking selected articles read in every readlist", () => {
 describe("unfinished work of the new action", () => {
 	const store = initInMemoryBulkSelections();
 	const dispatch = jest.fn(async () => {});
-	const useApp = useTestServer({ bulkArticles: { store, dispatch, readEverywhere: true } });
+	const useApp = useTestServer({ bulkArticles: { store, dispatch } });
 
 	it("names the remainder of a failed run as unfinished articles and offers to retry it", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
