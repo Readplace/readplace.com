@@ -9,7 +9,7 @@ import type { CrawlFetch } from "@packages/crawl-article";
 import type { Logger } from "@packages/logger";
 import { parseHTML } from "linkedom";
 
-const MAX_IMAGES = 40;
+const MAX_IMAGES = 100;
 const DOWNLOAD_TIMEOUT_MS = 5_000;
 const CONCURRENCY = 5;
 /** An `<img>` declaring itself at most this many pixels wide AND tall is a
