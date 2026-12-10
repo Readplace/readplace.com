@@ -66,7 +66,7 @@ describe("a book card on the readlist", () => {
 
 		const card = bookCardIn((await agent.get("/queue").set(BROWSER_REQUEST_HEADERS)).text);
 
-		expect(card.querySelector("[data-test-read-time]")?.textContent?.trim()).toBe("Book · 23 chapters · 9 h 40 min read");
+		expect(card.querySelector("[data-test-read-time]")?.textContent?.trim()).toBe("Book · 23 chapters · 9h 40m read");
 	});
 
 	it("names the book as its site without linking to an origin it does not have", async () => {

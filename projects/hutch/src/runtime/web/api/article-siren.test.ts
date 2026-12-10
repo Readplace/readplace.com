@@ -579,7 +579,7 @@ describe("card display and source links", () => {
 			{ addToReadlist: "advertised", now: NOW },
 		);
 
-		expect(entity.properties?.kindLabel).toBe("Book · 12 chapters · 3 h 5 min read");
+		expect(entity.properties?.kindLabel).toBe("Book · 12 chapters · 3h 5m read");
 	});
 
 	it("carries no kind label, suggestion or via for an ordinary link with no provenance", () => {

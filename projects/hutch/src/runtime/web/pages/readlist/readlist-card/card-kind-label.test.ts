@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { MinutesSchema, ReaderArticleHashId } from "@packages/domain/article";
-import { type CardKind, cardKindLabel, cardKindOf, hoursAndMinutesRead } from "./card-kind-label";
+import { type CardKind, cardKindLabel, cardKindOf } from "./card-kind-label";
 
 const minutes = (value: number) => MinutesSchema.parse(value);
 
@@ -16,16 +16,6 @@ function book(input: { wordCount: number; estimatedReadTime: number; sectionCoun
 		estimatedReadTime: minutes(input.estimatedReadTime),
 	};
 }
-
-describe("hoursAndMinutesRead", () => {
-	it.each([
-		[45, "45 min read"],
-		[120, "2 h read"],
-		[580, "9 h 40 min read"],
-	])("reads %i minutes as %s", (value, expected) => {
-		expect(hoursAndMinutesRead(minutes(value))).toBe(expected);
-	});
-});
 
 function bookLabel(input: { wordCount: number; estimatedReadTime: number; sectionCount: number | undefined }) {
 	const article = book(input);
@@ -46,13 +36,13 @@ const VIDEO_KIND: CardKind = { name: "video", label: "Video", noun: "video", ico
 describe("cardKindLabel", () => {
 	it("labels a book with its chapters and its read time", () => {
 		expect(bookLabel({ wordCount: 139_200, estimatedReadTime: 580, sectionCount: 23 })).toBe(
-			"Book · 23 chapters · 9 h 40 min read",
+			"Book · 23 chapters · 9h 40m read",
 		);
 	});
 
 	it("leaves the chapters out before they are counted", () => {
 		expect(bookLabel({ wordCount: 139_200, estimatedReadTime: 580, sectionCount: undefined })).toBe(
-			"Book · 9 h 40 min read",
+			"Book · 9h 40m read",
 		);
 	});
 

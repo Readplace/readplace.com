@@ -182,6 +182,7 @@ export {
 export { calculateReadTime } from "./estimated-read-time";
 export {
 	displayableReadTime,
+	readTimeLabel,
 	type DisplayableReadTime,
 } from "./displayable-read-time";
 export { stubMetadataFor } from "./stub-metadata";

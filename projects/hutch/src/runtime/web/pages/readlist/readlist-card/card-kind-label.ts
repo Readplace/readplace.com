@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import type { DisplayableReadTime, ItemMedia, Minutes } from "@packages/domain/article";
+import { type DisplayableReadTime, type ItemMedia, type Minutes, readTimeLabel } from "@packages/domain/article";
 import { MEDIA_KINDS, type MediaKindName } from "@packages/media-contracts";
 import type { IconName } from "@packages/ui-icons";
 
@@ -22,20 +22,12 @@ type KindLabel = (input: KindLabelInput) => string;
 
 const KIND_BADGE_ICON: Record<MediaKindName, IconName> = { book: "book", audio: "headphones", video: "video" };
 
-export function hoursAndMinutesRead(minutes: Minutes): string {
-	const hours = Math.floor(minutes / 60);
-	const rest = minutes % 60;
-	if (hours === 0) return `${rest} min read`;
-	if (rest === 0) return `${hours} h read`;
-	return `${hours} h ${rest} min read`;
-}
-
 const timedKindLabel: KindLabel = ({ label, readTime }) =>
 	[label, readTime?.label].filter((part) => part !== undefined).join(" · ");
 
 const CARD_KIND_LABEL: Record<MediaKindName, KindLabel> = {
 	book: ({ label, estimatedReadTime, wordCount, sectionCount }) =>
-		[label, sectionCount === undefined ? undefined : `${sectionCount} ${sectionCount === 1 ? "chapter" : "chapters"}`, wordCount > 0 ? hoursAndMinutesRead(estimatedReadTime) : undefined]
+		[label, sectionCount === undefined ? undefined : `${sectionCount} ${sectionCount === 1 ? "chapter" : "chapters"}`, wordCount > 0 ? readTimeLabel(estimatedReadTime) : undefined]
 			.filter((part) => part !== undefined)
 			.join(" · "),
 	audio: timedKindLabel,
