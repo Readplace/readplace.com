@@ -71,33 +71,33 @@ describe("initDownloadEmailImages", () => {
 		expect(images).toHaveLength(1);
 	});
 
-	it("caps downloads at 40 images and counts the distinct images past the cap", async () => {
+	it("caps downloads at 100 images and counts the distinct images past the cap", async () => {
 		const { crawlFetch, requested } = fakeImageFetch({});
 		const download = initSubject(crawlFetch);
 		const imgs = Array.from(
-			{ length: 45 },
+			{ length: 105 },
 			(_, i) => `<img src="https://newsletter.test/${i}.png" width="100">`,
 		).join("");
-		const repeats = '<img src="https://newsletter.test/0.png"><img src="https://newsletter.test/44.png">';
+		const repeats = '<img src="https://newsletter.test/0.png"><img src="https://newsletter.test/104.png">';
 
 		const { images, imagesOverCap } = await download({ html: imgs + repeats });
 
-		expect(requested).toHaveLength(40);
-		expect(images).toHaveLength(40);
+		expect(requested).toHaveLength(100);
+		expect(images).toHaveLength(100);
 		expect(imagesOverCap).toBe(5);
 	});
 
-	it("counts no images past the cap when an email holds exactly 40", async () => {
+	it("counts no images past the cap when an email holds exactly 100", async () => {
 		const { crawlFetch } = fakeImageFetch({});
 		const download = initSubject(crawlFetch);
 		const imgs = Array.from(
-			{ length: 40 },
+			{ length: 100 },
 			(_, i) => `<img src="https://newsletter.test/${i}.png" width="100">`,
 		).join("");
 
 		const { images, imagesOverCap } = await download({ html: imgs });
 
-		expect(images).toHaveLength(40);
+		expect(images).toHaveLength(100);
 		expect(imagesOverCap).toBe(0);
 	});
 
