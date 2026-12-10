@@ -687,7 +687,7 @@ When a workflow is warranted:
 
 ### A limit pauses a workflow; it never restarts one
 
-In the week to 2026-10-31, 39 workflow sessions on one machine accounted for 99% of what it spent, and 87% of that went to the agents they spawned. 639 of those 2,193 agents — 42% of the agents' spend — were started by "rerun everything that did not complete, the limit is reset" prompts. In the week to 2026-11-20, 24 of the 29 launches that followed a limit with agents unfinished passed a run id, but 5 of those were refused because the run was still running, and one launch without a run id started 340 agents beside such a run.
+In the week to 2026-10-31, 39 workflow sessions on one machine accounted for 99% of what it spent, and 87% of that went to the agents they spawned. 639 of those 2,193 agents — 42% of the agents' spend — were started by "rerun everything that did not complete, the limit is reset" prompts. In the week to 2026-11-20, 24 of the 29 launches that followed a limit with agents unfinished passed a run id, but 5 of those were refused because the run was still running, and one launch without a run id started 188 agents beside such a run.
 
 - A run that a limit or a kill left with unfinished agents is relaunched with its run id (`resumeFromRunId`) and the same script and `args`, before anything else changes. A run that hit a limit can still be running, and a resume of it is refused: stop it (`TaskStop`) first. Only a resume returns every finished agent from the cache: an edit re-runs the first changed `agent()` call and every call after it, so a change that cannot wait goes below the last finished call.
 - Read the run's journal first; a finished agent's result is already there. A run whose every agent returned has nothing to resume.
