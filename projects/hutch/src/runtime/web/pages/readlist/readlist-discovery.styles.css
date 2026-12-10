@@ -269,7 +269,7 @@
 .readlist-filters[open],
 .readlist-filters--sender-choices {
   display: block;
-  z-index: 20;
+  z-index: 150;
 }
 
 .readlist-filters__scrim {
@@ -280,7 +280,7 @@
   display: block;
   position: fixed;
   inset: 0;
-  z-index: 19;
+  z-index: 149;
   background: rgb(0 0 0 / 0.5);
   backdrop-filter: blur(2px);
 }
