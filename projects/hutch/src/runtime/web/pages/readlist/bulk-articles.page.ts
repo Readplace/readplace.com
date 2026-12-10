@@ -17,6 +17,7 @@ import { buildReadlistUrl, hasDiscoveryFilters, parseReadlistUrl } from "./readl
 import { READ_TIME_BUCKETS, SAVED_WINDOWS, readlistFilterOf } from "@packages/domain/article";
 import { tabLabel, tabQuery } from "./readlist.tabs";
 import { isAccountLocked } from "../../middleware/require-not-locked.middleware";
+import { bulkPickOffered } from "./built-in-readlists";
 
 export interface BulkArticleOperations {
 	store: BulkSelectionStore;
@@ -53,6 +54,7 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 		if (!input.success || (!filters.managedSource && !(filters.discovery && hasDiscoveryFilters(filters.discovery)))) { res.sendStatus(400); return; }
 		const { action, extent, visible } = input.data;
 		if (action.startsWith("file/") && isAccountLocked(req)) { res.sendStatus(403); return; }
+		if (action === "pick" && !bulkPickOffered(filters)) { res.sendStatus(400); return; }
 		const destination = action.startsWith("file/") && context.definitions.find(list => list.slug === action.slice(5));
 		const tab = tabQuery(filters.tab);
 		if (destination && destination.slug === filters.readlist || action === "read" && (filters.readlist === HAND_PICKED_SCOPE || tab.status !== "unread")) { res.sendStatus(400); return; }

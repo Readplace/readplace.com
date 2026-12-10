@@ -1,4 +1,4 @@
-import { HAND_PICKED_SCOPE, isBuiltInReadlist, builtInCaption } from "./built-in-readlists";
+import { HAND_PICKED_SCOPE, isBuiltInReadlist, builtInCaption, bulkPickOffered } from "./built-in-readlists";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READ_TIME_BUCKETS, SAVED_WINDOWS } from "@packages/domain/article";
@@ -547,6 +547,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 			originCreatedAt: options.originCreatedAt,
 			label: options.rail.activeReadlist.label,
 			visible: vm.articles.map(article => article.id),
+			pick: bulkPickOffered(filters),
 			unread: filters.tab === "queue" && filters.readlist !== HAND_PICKED_SCOPE,
 			readEverywhere: filters.tab === "queue" && options.bulkReadEverywhere === true,
 			destinations: options.rail.readlists.filter(list => !isBuiltInReadlist(list.slug) && list.slug !== filters.readlist),

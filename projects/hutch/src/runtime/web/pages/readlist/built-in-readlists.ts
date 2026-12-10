@@ -1,6 +1,7 @@
 import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, type ReadlistRef, type ReadlistSlug } from "@packages/domain/readlist";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
+import type { ReadlistUrlState } from "./readlist.url";
 
 const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 
@@ -15,6 +16,9 @@ export const isBuiltInReadlist = (slug: ReadlistSlug) => BUILT_IN_READLIST_SLUGS
 
 export const builtInCaption = (slug: ReadlistSlug) =>
 	slug === HAND_PICKED_SCOPE ? t("handPicked.caption") : slug === DEFAULT_READLIST_SLUG ? t("handPicked.allCaption") : undefined;
+
+export const bulkPickOffered = (place: Pick<ReadlistUrlState, "readlist" | "managedSource">) =>
+	place.readlist === DEFAULT_READLIST_SLUG && place.managedSource !== "picked";
 
 export const withHandPicked = (readlists: readonly ReadlistRef[]): readonly ReadlistRef[] => [...readlists, HAND_PICKED];
 

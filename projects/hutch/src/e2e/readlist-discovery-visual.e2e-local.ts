@@ -563,6 +563,25 @@ for (const [theme, viewport] of [["light", DESKTOP], ["dark", PHONE]] as const) 
 	});
 }
 
+for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
+	for (const theme of THEMES) {
+		test(`bulk action preview menu offers Hand Picked first (${device}, ${theme})`, async ({ page }, testInfo) => {
+			await page.setViewportSize(viewport);
+			await page.emulateMedia({ colorScheme: theme });
+			await seedReader(page, `bulk-pick-${device}-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await gotoReadlistQueue(page, FILTERED_QUERY);
+			await waitForBrandFonts(page, ["Inter"]);
+			await page.locator(".readlist__manage > summary").press("Enter");
+			await page.locator(".readlist__manage .readlist__source-menu > summary").press("Enter");
+			const options = page.locator('.readlist__manage .menu__item[name="action"]');
+			await expect(options.first()).toBeVisible();
+			expect(await options.first().getAttribute("value")).toBe("pick");
+			await neverScrollsSideways(page);
+			await expect(page.locator(".readlist__manage .menu__panel")).toHaveScreenshot(`bulk-action-preview-menu-${device}-${theme}.png`);
+		});
+	}
+}
+
 test.describe("Readlist search history", () => {
 	test.use({ timezoneId: "UTC", viewport: DESKTOP });
 

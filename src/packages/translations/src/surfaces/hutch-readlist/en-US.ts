@@ -31,6 +31,7 @@ export const enUS = {
 		},
 		action: {
 			file: "Add to readlist",
+			pick: "Add to Hand Picked",
 			read: "Mark as read in “All”",
 			"read-everywhere": "Mark as read in every readlist",
 			remove: "Remove from “All”",

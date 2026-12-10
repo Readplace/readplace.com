@@ -36,6 +36,7 @@
                 <details class="menu readlist__source-menu">
                   <summary class="menu__toggle btn btn--neutral">{{t "manage.preview"}} {{icon "chevron-down"}}</summary>
                   <div class="menu__panel">
+                    {{#if pick}}<button class="menu__item" name="action" value="pick">{{t "manage.action.pick"}}</button>{{/if}}
                     {{#each destinations}}<button class="menu__item" name="action" value="file/{{slug}}">{{t "manage.action.file"}} {{label}}</button>{{/each}}
                     {{#if unread}}<button class="menu__item" name="action" value="read">{{t "manage.readIn" list=label}}</button>{{/if}}
                     {{#if readEverywhere}}<button class="menu__item" name="action" value="read-everywhere">{{t "manage.action.read-everywhere"}}</button>{{/if}}

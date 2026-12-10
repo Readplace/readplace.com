@@ -204,6 +204,18 @@ export function initBulkExecution(deps: {
 							...(existing.suggestionAttribution ? { suggestionAttribution: existing.suggestionAttribution } : {}),
 						}, ConditionExpression: "attribute_not_exists(userId)" } });
 					break;
+				case "pick":
+					if (!existing.personalPickedAt) {
+						const { personalInferenceRevision, personalPreviouslyUncertain, ...unpicked } = existing;
+						mutate.push({ Update: { TableName: table, Key: removalKey,
+							UpdateExpression: "SET personalDecision = :choice, personalDecisionPicked = :on",
+							ConditionExpression: "attribute_not_exists(personalDecision) OR personalDecision = :seen",
+							ExpressionAttributeValues: { ":seen": existing.personalDecision ?? null, ":choice": decisionAt(at), ":on": true } } });
+						mutate.push({ Put: { TableName: table, Item: { ...unpicked, personalDecision: decisionAt(at), personalPickedAt: at,
+							personalScope: personalReadlistPartition(job.userId, "picked", existing.status),
+							personalOrder: personalReadlistOrder(existing.status === "read" ? existing.readAt ?? existing.savedAt : existing.personalUnreadOrderAt ?? at, ReaderArticleHashId.fromResourceUniqueId(target.key)) }, ...expected } });
+					}
+					break;
 				case "read":
 					if (existing.status === "unread") {
 						const indexed = existing.personalScope ? {

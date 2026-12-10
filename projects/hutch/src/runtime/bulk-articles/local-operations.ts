@@ -1,12 +1,12 @@
 import { toEventInstant } from "@packages/domain/event-envelope";
-import { ReaderArticleHashId, readlistFilterOf, resolveArticleDiscovery } from "@packages/domain/article";
+import { ReaderArticleHashId, SaveAttemptIdSchema, readlistFilterOf, resolveArticleDiscovery } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, type ReadlistSlug } from "@packages/domain/readlist";
 import { computeVerificationStatus } from "@packages/domain/user";
 import type { FindUserById } from "@packages/provider-contracts/auth";
 import type { PublishLinkDequeued, PublishLinkQueued } from "@packages/provider-contracts/events";
 import type { UserId } from "@packages/domain/user";
 import type { SavedArticle } from "@packages/domain/article";
-import type { FindArticleById, FindReadlistArticleById, FindReadlistArticles, AssignSavedArticleToReadlist, FindArticlesByUser, FindReadlistRemoval, ListReadlistDefinitions, ListUserSavesForUrl, UpdateArticleStatus } from "@packages/provider-contracts/article-store";
+import type { ChangePersonalPick, FindArticleById, FindReadlistArticleById, FindReadlistArticles, AssignSavedArticleToReadlist, FindArticlesByUser, FindReadlistRemoval, ListReadlistDefinitions, ListUserSavesForUrl, UpdateArticleStatus } from "@packages/provider-contracts/article-store";
 import type { BulkArticleOperations } from "../web/pages/readlist/bulk-articles.page";
 import { newsletterSourceStore, type NewsletterSourceDependencies } from "../web/pages/readlist/newsletter-source";
 import { BULK_CHUNK_SIZE, BULK_RETENTION_SECONDS, namedOrigin, selectionTarget, type BulkSelection, type SelectionTarget } from "./selection";
@@ -22,6 +22,7 @@ export function initLocalBulkOperations(deps: NewsletterSourceDependencies & {
 		listReadlistDefinitions: ListReadlistDefinitions;
 		assignSavedArticleToReadlist: AssignSavedArticleToReadlist;
 		updateArticleStatus: UpdateArticleStatus;
+		changePersonalPick: ChangePersonalPick;
 		listUserSavesForUrl: ListUserSavesForUrl;
 		holdBulkArticle(userId: UserId, url: string, now: Date, readlist?: ReadlistSlug): (() => boolean) | undefined;
 		markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
@@ -62,6 +63,11 @@ export function initLocalBulkOperations(deps: NewsletterSourceDependencies & {
 			if (removedAt && removedAt >= toEventInstant(new Date(job.createdAt))) { job.skipped++; return; }
 			const exists = (await deps.articles.listReadlistDefinitions(userId)).some(list => list.slug === action.destination && list.createdAt.toISOString() === action.createdAt);
 			if (!exists || !(await deps.articles.assignSavedArticleToReadlist({ userId, readlist: action.destination, from: origin?.slug ?? DEFAULT_READLIST_SLUG, url: target.url, savedAt: now })).assigned) { job.skipped++; return; }
+			break;
+		}
+		case "pick": {
+			const request = { requestedAt: now.toISOString(), attemptId: SaveAttemptIdSchema.parse(job.id), observedDecision: article.personalDecision ?? null };
+			if (article.personalPickedAt || await deps.articles.changePersonalPick({ userId, url: target.url, picked: true, request }) !== "updated") { job.skipped++; return; }
 			break;
 		}
 		case "read":

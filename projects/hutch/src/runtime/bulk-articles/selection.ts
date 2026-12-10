@@ -10,6 +10,7 @@ export const BULK_CHUNK_SIZE = 32;
 export const BULK_RETENTION_SECONDS = 30 * 24 * 60 * 60;
 export const BulkAction = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("file"), destination: ReadlistSlugSchema.refine(slug => slug !== DEFAULT_READLIST_SLUG), label: z.string().min(1), createdAt: z.iso.datetime() }),
+	z.object({ kind: z.literal("pick") }),
 	z.object({ kind: z.literal("read") }),
 	z.object({ kind: z.literal("read-everywhere") }),
 	z.object({ kind: z.literal("remove") }),
