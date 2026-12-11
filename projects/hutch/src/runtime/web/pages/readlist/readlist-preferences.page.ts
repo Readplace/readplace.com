@@ -47,7 +47,7 @@ import {
 	INBOX_UNAVAILABLE_ALERT,
 } from "./readlist-alerts";
 import type { ReadlistOnboarding } from "./readlist.component";
-import { readlistPurposeOf } from "./readlist-context";
+import { readlistKeptPurposeOf, readlistPurposeOf } from "./readlist-context";
 import type { LoadReadlistGmailSenders } from "./readlist-gmail-senders.page";
 import type { FindNonEmptyReadlists } from "./readlist-holdings";
 import { answerReadlistNaming, type ReadlistNaming } from "./readlist-naming-answer";
@@ -118,6 +118,10 @@ const InboxRoutingBodySchema = z
 	.catch({ address: "", send_here: undefined });
 
 const InboxCreateBodySchema = z.object({ name: z.string().catch("") }).catch({ name: "" });
+
+const SmartToggleBodySchema = z
+	.object({ smart: z.literal("1").optional().catch(undefined) })
+	.catch({ smart: undefined });
 
 export function initReadlistPreferencesRoutes(deps: {
 	findHomeReadlist: FindHomeReadlist;
@@ -252,6 +256,7 @@ export function initReadlistPreferencesRoutes(deps: {
 					query: req.query,
 					purposeError: error.purposeError,
 					smartView,
+					smartRestorable: readlistKeptPurposeOf(definition) !== undefined,
 					smartError: error.smartPurposeError,
 					cspNonce: requireCspNonce(req),
 				}),
@@ -367,12 +372,53 @@ export function initReadlistPreferencesRoutes(deps: {
 				unknownReadlist(res);
 				return;
 			}
+			if (SmartToggleBodySchema.parse(req.body).smart !== undefined) {
+				res.redirect(303, readlistPreferencesPath(requested.data));
+				return;
+			}
 			const { turnedOff } = await deps.turnOffSmartReadlistMatching({ userId, slug: requested.data });
 			if (!turnedOff) {
 				unknownReadlist(res);
 				return;
 			}
 			res.redirect(303, `${readlistPreferencesPath(requested.data)}?preferences_saved=1`);
+		},
+	);
+
+	router.post(
+		"/queues/:slug/preferences/smart/on",
+		requireNotLocked,
+		deps.requirePaidFeatures,
+		async (req: Request, res: Response) => {
+			assert(req.userId, "userId required - route must be protected by requireAuth");
+			const userId = req.userId;
+			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
+			if (!requested.success) {
+				unknownReadlist(res);
+				return;
+			}
+			const slug = requested.data;
+			if (SmartToggleBodySchema.parse(req.body).smart === undefined) {
+				res.redirect(303, readlistPreferencesPath(slug));
+				return;
+			}
+			const definitions = await deps.listReadlistDefinitions(userId);
+			const definition = definitions.find((owned) => owned.slug === slug);
+			if (!definition) {
+				unknownReadlist(res);
+				return;
+			}
+			const keptPurpose = readlistKeptPurposeOf(definition);
+			if (keptPurpose === undefined) {
+				res.redirect(303, `${readlistPreferencesPath(slug)}?smart_toggle=1&smart=1`);
+				return;
+			}
+			const outcome = await deps.setSmartReadlistRule({ userId, slug, purpose: keptPurpose, effectiveAt: deps.now() });
+			if (outcome.kind === "readlist-gone") {
+				unknownReadlist(res);
+				return;
+			}
+			res.redirect(303, `${readlistPreferencesPath(slug)}?preferences_saved=1`);
 		},
 	);
 

@@ -105,3 +105,7 @@ export function initResolveReadlistContext(deps: {
 export function readlistPurposeOf(definition: Pick<ReadlistDefinitionData, "filing"> | undefined): string | undefined {
 	return definition?.filing?.mode === "smart" ? definition.filing.purpose : undefined;
 }
+
+export function readlistKeptPurposeOf(definition: Pick<ReadlistDefinitionData, "filing">): string | undefined {
+	return definition.filing?.mode === "manual" ? definition.filing.keptPurpose : undefined;
+}

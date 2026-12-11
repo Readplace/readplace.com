@@ -61,6 +61,7 @@ export interface ReadlistPreferencesViewModel {
 	wizardOpen: boolean;
 	purposeError?: string;
 	smartView: ReadlistSmartView;
+	smartRestorable: boolean;
 	smartError: string | undefined;
 	inboxes: readonly InboxAddressEntry[] | undefined;
 	inboxCreate: { submittedName: string | undefined; error: InboxNameError | undefined };
@@ -133,6 +134,7 @@ export function ReadlistPreferencesPage(vm: ReadlistPreferencesViewModel): PageB
 		smartFilingHtml: renderReadlistSmartFiling({
 			slug: vm.readlist.slug,
 			view: vm.smartView,
+			restorable: vm.smartRestorable,
 			standing,
 			offer: vm.rail.offer,
 			error: vm.smartError,

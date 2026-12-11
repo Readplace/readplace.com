@@ -404,14 +404,9 @@ export const enUS = {
 			newsletters: "Newsletters",
 			gmail: "Gmail",
 		},
-		turnOff: {
-			title: "Remove purpose",
-			body: "This becomes a regular readlist. The articles already in it and their read status stay. Readplace stops checking new saves and emails against it.",
-			submit: "Remove purpose",
-		},
 		paused: {
 			title: "Smart matching is paused",
-			body: "Smart Readlists are part of a paid plan. Upgrade to match new saves again, or remove the purpose.",
+			body: "Smart Readlists are part of a paid plan. Upgrade to match new saves again, or untick the box above to make this a regular readlist.",
 		},
 	},
 	readlistPage: {

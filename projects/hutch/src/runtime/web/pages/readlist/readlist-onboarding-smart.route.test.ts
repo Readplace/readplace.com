@@ -114,10 +114,10 @@ describe("Smart Readlist guide", () => {
 		expect((await view(prefs, cookie, "unrecognised")).querySelector(".setup-guide--visible")?.querySelector(step)).toBeTruthy();
 	});
 
-	it("sends a reader whose purpose was removed to make it a Smart Readlist, without counting it", async () => {
+	it("sends a reader who turned their Smart Readlist off to make it a Smart Readlist, without counting it", async () => {
 		const { fixture, userId, view, count } = await setup();
 		await fixture.articleStore.turnOffSmartReadlistMatching({ userId, slug });
-		expect((await fixture.articleStore.listReadlistDefinitions(userId)).find((list) => list.slug === slug)?.filing).toEqual({ mode: "manual" });
+		expect((await fixture.articleStore.listReadlistDefinitions(userId)).find((list) => list.slug === slug)?.filing).toMatchObject({ mode: "manual" });
 		const doc = await view("/queue");
 		const row = doc.querySelector(step);
 		expect(row?.textContent).toContain("0/10");

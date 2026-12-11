@@ -452,7 +452,7 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		}
 	});
 
-	test("a purpose is added by ticking the toggle, edited from the card, and removed by unticking it, as plain form submits", async ({ page }, testInfo) => {
+	test("a purpose is added by ticking the toggle, edited from the card, put aside by unticking it and brought back by ticking it again, as plain form submits", async ({ page }, testInfo) => {
 		const email = await seedArticle(page, `${testInfo.workerIndex}-${Date.now()}-purpose`);
 		await loginAs(page, email);
 		const created = await page.request.post(`${BASE_URL}/queue/queues`, { form: { label: "Weekend" } });
@@ -497,14 +497,18 @@ test.describe("The readlist is whole without client JavaScript", () => {
 			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
 			smart.locator('[data-test-action="smart-toggle-apply"]').click(),
 		]);
-		await expect(smart).toHaveAttribute("data-test-smart-filing", "confirm-off", { timeout: SETTLE_MS });
-		await Promise.all([
-			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
-			smart.locator('[data-test-action="smart-off"]').click(),
-		]);
 		await expect(smart).toHaveAttribute("data-test-smart-filing", "regular", { timeout: SETTLE_MS });
 		await expect(smart.locator('[data-test-field="smart-toggle"]')).not.toBeChecked();
 		await expect(page.locator("[data-test-readlist-purpose]")).toHaveCount(0);
+
+		await smart.locator('[data-test-field="smart-toggle"]').check();
+		await Promise.all([
+			page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+			smart.locator('[data-test-action="smart-toggle-apply"]').click(),
+		]);
+		await expect(smart).toHaveAttribute("data-test-smart-filing", "smart", { timeout: SETTLE_MS });
+		await expect(smart.locator('[data-test-field="smart-toggle"]')).toBeChecked();
+		await expect(purposeText).toHaveText("Essays on how small teams ship software.");
 	});
 
 	test("the readlist switcher opens, creates a readlist from the dialog as a plain form submit, and switches readlist with no script", async ({ page }, testInfo) => {

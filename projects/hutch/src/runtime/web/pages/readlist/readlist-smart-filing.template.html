@@ -1,11 +1,13 @@
 <section class="readlist-listing readlist-smart" id="{{sectionId}}" aria-labelledby="readlist-smart-title" data-test-smart-filing="{{view}}">
   <header class="readlist-smart__header">
     {{#if toggle}}
-    <form class="readlist-smart__toggle" method="get" action="{{toggleAction}}" hx-get="{{toggleAction}}" hx-trigger="change" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" hx-push-url="true" data-test-form="smart-toggle">
+    <form class="readlist-smart__toggle" method="{{toggleMethod}}" action="{{toggleAction}}"{{#if toggleWrites}} hx-post="{{toggleAction}}"{{else}} hx-get="{{toggleAction}}" hx-push-url="true"{{/if}} hx-trigger="change" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-test-form="smart-toggle">
+      {{#unless toggleWrites}}
       <input type="hidden" name="utm_source" value="queue-preferences">
       <input type="hidden" name="utm_medium" value="internal">
       <input type="hidden" name="utm_content" value="smart-toggle">
       <input type="hidden" name="smart_toggle" value="1">
+      {{/unless}}
       <h2 class="readlist-smart__title" id="readlist-smart-title">
         <label class="readlist-smart__toggle-option"><input class="form-choice" type="checkbox" id="readlist-smart-toggle" name="smart" value="1"{{#if ticked}} checked{{/if}} data-test-field="smart-toggle"><span>{{t "readlistSmart.convert.title"}}</span></label>
       </h2>
@@ -38,15 +40,6 @@
       <li><a class="readlist-smart__source-link" href="{{track newslettersHref source='queue-preferences' content='smart-source-newsletters'}}" data-test-smart-source="newsletters">{{t "readlistSmart.sources.newsletters"}}</a></li>
       <li><a class="readlist-smart__source-link" href="{{track gmailHref source='queue-preferences' content='smart-source-gmail'}}" data-test-smart-source="gmail">{{t "readlistSmart.sources.gmail"}}</a></li>
     </ul>
-  </div>
-  {{/if}}
-  {{#if confirmOff}}
-  <div class="readlist-smart__body">
-    <h3 class="readlist-smart__heading">{{t "readlistSmart.turnOff.title"}}</h3>
-    <p class="readlist-smart__note">{{t "readlistSmart.turnOff.body"}}</p>
-    <form class="readlist-smart__actions" method="post" action="{{track turnOffAction source='queue-preferences' content='smart-off'}}" data-test-form="smart-off">
-      <button class="btn btn--neutral btn--m" type="submit" data-test-action="smart-off">{{t "readlistSmart.turnOff.submit"}}</button>
-    </form>
   </div>
   {{/if}}
   {{#if draft}}

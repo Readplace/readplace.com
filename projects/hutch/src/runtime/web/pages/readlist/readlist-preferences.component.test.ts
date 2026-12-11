@@ -60,6 +60,7 @@ function page(overrides: {
 		wizardOpen: overrides.wizardOpen ?? false,
 		purposeError: overrides.purposeError,
 		smartView: overrides.smartView ?? "regular",
+		smartRestorable: false,
 		smartError: undefined,
 		inboxes: "inboxes" in overrides ? overrides.inboxes : [],
 		choices: overrides.choices ?? [],

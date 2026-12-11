@@ -390,7 +390,7 @@ export type DeleteReadlistArticleByUrl = (params: {
 export type ListUserArticleUrls = (userId: UserId) => Promise<string[]>;
 
 export type ReadlistFiling =
-	| { mode: "manual" }
+	| { mode: "manual"; keptPurpose?: string }
 	| { mode: "smart"; purpose: string; revision: number; effectiveAt: Date };
 
 export interface ReadlistDefinitionData {

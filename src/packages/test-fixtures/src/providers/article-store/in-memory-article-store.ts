@@ -451,6 +451,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 			slug: ReadlistSlug;
 			label: string;
 			purpose?: string;
+			keptPurpose?: string;
 			createdAt: Date;
 			starterCampaignId?: string;
 			pinnedAt?: Date;
@@ -1656,6 +1657,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		const revision = (definition.filingRuleRevision ?? 0) + 1;
 		definition.filingMode = "smart";
 		definition.purpose = params.purpose;
+		definition.keptPurpose = undefined;
 		definition.filingRuleRevision = revision;
 		definition.filingRuleEffectiveAt = params.effectiveAt;
 		return { kind: "set", revision };
@@ -1669,6 +1671,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		definition.filingMode = "manual";
 		definition.filingRuleRevision += 1;
 		definition.filingRuleEffectiveAt = undefined;
+		definition.keptPurpose = definition.purpose;
 		definition.purpose = undefined;
 		return { turnedOff: true };
 	};
@@ -1720,12 +1723,16 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 
 	const filingOf = (definition: {
 		purpose?: string;
+		keptPurpose?: string;
 		filingMode?: "manual" | "smart";
 		filingRuleRevision?: number;
 		filingRuleEffectiveAt?: Date;
 	}): { filing?: ReadlistFiling } => {
 		if (definition.filingMode === undefined) return {};
-		if (definition.filingMode === "manual") return { filing: { mode: "manual" } };
+		if (definition.filingMode === "manual") {
+			if (definition.keptPurpose === undefined) return { filing: { mode: "manual" } };
+			return { filing: { mode: "manual", keptPurpose: definition.keptPurpose } };
+		}
 		assert(definition.filingRuleRevision !== undefined, "a smart readlist carries its rule revision");
 		assert(definition.filingRuleEffectiveAt !== undefined, "a smart readlist carries its rule's effective instant");
 		assert(definition.purpose !== undefined, "a smart readlist carries its purpose");
