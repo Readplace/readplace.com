@@ -1,6 +1,6 @@
 import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, ReadlistSlugSchema } from "@packages/domain/readlist";
 import type { ReadlistDefinitionData } from "@packages/provider-contracts/article-store";
-import { homeEntryReadlistOf, homeReadlistOf, homeReadlistTarget, homeReadlistTargets, setHomeReadlistPath } from "./readlist-home";
+import { homeEntryReadlistOf, homeReadlistOf, homeReadlistTarget, homeReadlistTargets, setHomeReadlistPath, showsReadlist } from "./readlist-home";
 
 const weekend = ReadlistSlugSchema.parse("weekend");
 const createdAt = new Date("2026-11-01T01:00:00Z");
@@ -55,6 +55,27 @@ describe("homeReadlistTargets", () => {
 	it("targets every built-in and custom readlist except the current Home", () => {
 		expect([...homeReadlistTargets(weekend, definitions).keys()]).toEqual([HAND_PICKED_SCOPE, DEFAULT_READLIST_SLUG]);
 		expect([...homeReadlistTargets(HAND_PICKED_SCOPE, definitions).keys()]).toEqual([DEFAULT_READLIST_SLUG, weekend]);
+	});
+});
+
+describe("showsReadlist", () => {
+	const landing = (path: string) => new URL(path, "https://readlist.invalid");
+
+	it.each([
+		["its listing in any tab or search", "/queue?queue=weekend&tab=done&q=tea", weekend],
+		["the \"All\" listing", "/queue?queue=default", DEFAULT_READLIST_SLUG],
+		["the Hand Picked listing", "/queue?scope=hand-picked", HAND_PICKED_SCOPE],
+		["its Preferences page", "/queue/queues/weekend/preferences", weekend],
+	])("recognises a readlist on %s", (_place, path, slug) => {
+		expect(showsReadlist(landing(path), slug)).toBe(true);
+	});
+
+	it.each([
+		["another readlist's listing", "/queue?queue=default", weekend],
+		["another readlist's Preferences page", "/queue/queues/weekend/preferences", HAND_PICKED_SCOPE],
+		["a page that is not a readlist", "/account?queue=weekend", weekend],
+	])("does not take %s for the readlist", (_place, path, slug) => {
+		expect(showsReadlist(landing(path), slug)).toBe(false);
 	});
 });
 

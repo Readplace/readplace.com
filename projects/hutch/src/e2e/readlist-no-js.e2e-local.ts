@@ -221,7 +221,7 @@ test.describe("The readlist is whole without client JavaScript", () => {
 			options.getByRole("button", { name: "Set as home readlist" }).press("Enter"),
 		]);
 
-		await expect(page.locator('[data-test-readlist="default"]')).toHaveAttribute("aria-current", "page");
+		await expect(page.locator(`[data-test-readlist="${slug}"]`)).toHaveAttribute("aria-current", "page");
 		await expect(page.locator("#status-toast [data-test-toast-message]")).toHaveText("Weekend is now your home readlist.");
 
 		await page.goto(`${BASE_URL}/queue`, { waitUntil: "domcontentloaded" });

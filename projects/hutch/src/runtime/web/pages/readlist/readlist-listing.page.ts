@@ -22,7 +22,7 @@ import { toArticleCollectionEntity } from "../../api/collection-siren";
 import { DEFAULT_READLIST_SLUG, HomeReadlistSlugSchema } from "@packages/domain/readlist";
 import { readlistHref } from "../../api/readlist-href";
 import { safeReturnPath } from "../../shared/safe-return-path";
-import { HOME_READLIST_SAVED, homeReadlistTarget } from "./readlist-home";
+import { HOME_READLIST_SAVED, homeReadlistTarget, showsReadlist } from "./readlist-home";
 import { UNKNOWN_READLIST_REFUSAL, refuseOverSiren } from "./readlist-siren-refusal";
 import { FIND_ARTICLES_PARAM, buildQueryString } from "../../api/collection-query";
 import {
@@ -299,10 +299,12 @@ export function initReadlistListingRoutes(deps: Pick<
 				return;
 			}
 			landing.searchParams.set("queue_error", READLIST_ERROR_UNKNOWN_READLIST);
-		} else {
-			landing.searchParams.set(HOME_READLIST_SAVED, target.slug);
+			res.redirect(303, landing.pathname + landing.search);
+			return;
 		}
-		res.redirect(303, landing.pathname + landing.search);
+		const destination = siren || showsReadlist(landing, target.slug) ? landing : new URL(buildReadlistUrl({ readlist: target.slug }), landing);
+		destination.searchParams.set(HOME_READLIST_SAVED, target.slug);
+		res.redirect(303, destination.pathname + destination.search);
 	});
 
 	router.get("/counts", async (req: Request, res: Response) => {
