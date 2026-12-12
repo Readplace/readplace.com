@@ -3558,7 +3558,11 @@ describe("initInMemoryArticleStore smart readlists", () => {
 		const first = filing();
 		await store.fileSmartReadlistMatch(first);
 
-		expect(await store.fileSmartReadlistMatch(filing({ sharedSavedAt: new Date("2100-02-01T00:00:00.000Z") }))).toEqual({
+		expect(
+			await store.fileSmartReadlistMatch(
+				filing({ requestedAt: first.filing.requestedAt, sharedSavedAt: new Date("2100-02-01T00:00:00.000Z") }),
+			),
+		).toEqual({
 			outcome: "filed",
 			filing: first.filing,
 		});
