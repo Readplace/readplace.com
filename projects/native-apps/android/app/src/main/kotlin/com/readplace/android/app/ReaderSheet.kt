@@ -49,13 +49,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.res.stringResource
+import com.readplace.android.R
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.readplace.android.core.OfflineReading
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
 import okhttp3.Cookie
@@ -82,6 +85,7 @@ fun ReaderSheet(
 	onClose: () -> Unit,
 	onLogout: () -> Unit,
 	onOpenExternally: (String) -> Unit,
+	translations: Translations,
 ) {
 	var bootstrap by remember { mutableStateOf<ReaderBootstrap>(ReaderBootstrap.Loading) }
 	var loadPhase by remember { mutableStateOf<ReaderLoadPhase>(ReaderLoadPhase.Loading) }
@@ -106,7 +110,7 @@ fun ReaderSheet(
 		Box(modifier = Modifier.fillMaxSize()) {
 			when (val current = ReaderBootstrap.shown(bootstrap, offlineSource = storedSource)) {
 				is ReaderBootstrap.Opens -> Column(modifier = Modifier.fillMaxSize()) {
-					if (current.showsOfflineBanner) ReaderOfflineBanner()
+					if (current.showsOfflineBanner) ReaderOfflineBanner(translations)
 					Reader(
 						url = readerUrl,
 						cookies = current.cookies,
@@ -130,12 +134,13 @@ fun ReaderSheet(
 						onClose = leaving(onClose),
 						onLogout = leaving(onLogout),
 						onOpenExternally = onOpenExternally,
+						translations = translations,
 						modifier = Modifier.weight(1f).fillMaxWidth(),
 					)
 				}
 				ReaderBootstrap.Unavailable -> ReaderUnavailable(onClose = leaving(onClose))
 				ReaderBootstrap.OfflineUnavailable -> Column(modifier = Modifier.fillMaxSize()) {
-					ReaderOfflineBanner()
+					ReaderOfflineBanner(translations)
 					ReaderUnavailable(onClose = leaving(onClose))
 				}
 				ReaderBootstrap.Loading -> ReaderSkeleton(reduceMotion = reduceMotion)
@@ -167,6 +172,7 @@ private fun Reader(
 	onCaptureAvailable: () -> Deferred<CaptureEnding>,
 	onClose: () -> Unit,
 	onLogout: () -> Unit,
+	translations: Translations,
 	onOpenExternally: (String) -> Unit,
 	modifier: Modifier,
 ) {
@@ -185,6 +191,7 @@ private fun Reader(
 				onCaptureAvailable = onCaptureAvailable,
 				onClose = onClose,
 				onLogout = onLogout,
+				translations = translations,
 				onOpenExternally = onOpenExternally,
 				onLoadPhaseChange = onLoadPhaseChange,
 				onReopenFromStoredCopy = onReopenFromStoredCopy,
@@ -262,12 +269,13 @@ private fun ReaderSkeleton(reduceMotion: Boolean) {
 			label = "reader-skeleton-sweep",
 		)
 	}
+	val openingReader = stringResource(R.string.reader_opening)
 	Column(
 		modifier = Modifier
 			.fillMaxSize()
 			.background(MaterialTheme.colorScheme.surface)
 			.padding(24.dp)
-			.semantics(mergeDescendants = true) { contentDescription = "Opening reader" },
+			.semantics(mergeDescendants = true) { contentDescription = openingReader },
 		verticalArrangement = Arrangement.spacedBy(14.dp),
 	) {
 		SkeletonBar(width = null, height = 30.dp, sweep = sweep)
@@ -330,9 +338,9 @@ private fun ReaderUnavailable(onClose: () -> Unit) {
 			modifier = Modifier.size(40.dp),
 			tint = MaterialTheme.colorScheme.onSurfaceVariant,
 		)
-		Text(text = "Couldn't open the reader", style = MaterialTheme.typography.titleMedium)
+		Text(text = stringResource(R.string.reader_open_failed_title), style = MaterialTheme.typography.titleMedium)
 		Text(
-			text = "Check your connection and try again.",
+			text = stringResource(R.string.reader_open_failed_body),
 			style = MaterialTheme.typography.bodyMedium,
 			color = MaterialTheme.colorScheme.onSurfaceVariant,
 			textAlign = TextAlign.Center,
@@ -342,7 +350,7 @@ private fun ReaderUnavailable(onClose: () -> Unit) {
 			colors = ButtonDefaults.buttonColors(containerColor = LocalBrandColors.current.primaryFill),
 			modifier = Modifier.padding(top = 4.dp),
 		) {
-			Text(text = "Close")
+			Text(text = stringResource(R.string.reader_close))
 		}
 	}
 }
@@ -371,10 +379,10 @@ private fun materialGlyph(name: String, pathData: String): ImageVector =
 	).build()
 
 @Composable
-private fun ReaderOfflineBanner() {
+private fun ReaderOfflineBanner(translations: Translations) {
 	val colors = LocalBrandColors.current
 	Text(
-		text = OfflineReading.BANNER_TEXT,
+		text = translations.text(TranslationKey.OFFLINE_BANNER),
 		style = MaterialTheme.typography.bodySmall,
 		color = BannerTone.OFFLINE.ink(colors),
 		modifier = Modifier

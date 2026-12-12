@@ -34,16 +34,19 @@ describe("sign in", () => {
 	});
 
 	it("names a failed sign-in without guessing its cause", () => {
-		expect(template).toContain(
-			[
-				'      <div id="login-error" class="alert alert--error alert--visible" role="alert" hidden>',
-				'        <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>',
-				'        <div class="alert__content">',
-				'          <p class="alert__title">Couldn&rsquo;t sign in</p>',
-				'          <p class="alert__message">You&rsquo;re still signed out. Try again.</p>',
-				"        </div>",
-				"      </div>",
-			].join("\n"),
+		expect(built).toContain(
+			renderPopupTemplate({
+				template: [
+					'      <div id="login-error" class="alert alert--error alert--visible" role="alert" hidden>',
+					'        <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>',
+					'        <div class="alert__content">',
+					'          <p class="alert__title">Couldn’t sign in</p>',
+					'          <p class="alert__message">You’re still signed out. Try again.</p>',
+					"        </div>",
+					"      </div>",
+				].join("\n"),
+				utmSource: "chrome-extension",
+			}),
 		);
 	});
 
@@ -66,8 +69,8 @@ describe("sign in", () => {
 
 describe("save all tabs progress", () => {
 	it("save-all view tells the reader the save survives closing the popup", () => {
-		expect(template).toContain(
-			'<p id="save-all-hint" class="saved-view__subtitle save-all-view__pending" data-test-save-all-hint>Saving continues if you close this popup. You&rsquo;ll get a notification when it&rsquo;s done.</p>',
+		expect(built).toContain(
+			'<p id="save-all-hint" class="saved-view__subtitle save-all-view__pending" data-test-save-all-hint>Saving continues if you close this popup. You’ll get a notification when it’s done.</p>',
 		);
 	});
 
@@ -211,7 +214,7 @@ describe("shortcut hints", () => {
 
 describe("saving view", () => {
 	it("opens on a placeholder of the saved card, announcing the save outside the hidden placeholder", () => {
-		expect(template).toContain(
+		expect(built).toContain(
 			[
 				'    <div id="saving-progress" class="saving-view__skeleton" aria-hidden="true">',
 				'      <span class="saving-view__icon"></span>',
@@ -223,7 +226,7 @@ describe("saving view", () => {
 				'        <span class="saving-view__action"><span class="saving-view__bar saving-view__bar--action"></span></span>',
 				"      </div>",
 				"    </div>",
-				'    <p id="saving-status" class="shortcut-hint" role="status"><span class="saving-view__pulse" aria-hidden="true"></span>Saving&hellip;</p>',
+				'    <p id="saving-status" class="shortcut-hint" role="status"><span class="saving-view__pulse" aria-hidden="true"></span>Saving…</p>',
 			].join("\n"),
 		);
 	});
@@ -236,7 +239,7 @@ describe("saving view", () => {
 					'      <div class="alert alert--error alert--visible" role="alert">',
 					'        <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>',
 					'        <div class="alert__content">',
-					'          <p class="alert__title">Couldn&rsquo;t save this page</p>',
+					'          <p class="alert__title">Couldn’t save this page</p>',
 					'          <p class="alert__message">Nothing was saved.</p>',
 					"        </div>",
 					"      </div>",
@@ -261,7 +264,7 @@ describe("list states", () => {
 					'        <div id="empty-list" class="list-empty" hidden>',
 					'          <span class="list-view__empty-art" aria-hidden="true">{{emptyArt}}</span>',
 					'          <p class="list-empty__title">No unread articles</p>',
-					'          <p class="list-empty__body">You&rsquo;re all caught up. Save a new article or open some tabs to add them to your readlist.</p>',
+					'          <p class="list-empty__body">You’re all caught up. Save a new article or open some tabs to add them to your readlist.</p>',
 					"        </div>",
 				].join("\n"),
 				utmSource: "chrome-extension",

@@ -27,38 +27,38 @@ struct ShareStatusPresentation: Equatable {
 	init(outcome: SaveSharedOutcome) {
 		switch outcome {
 		case .saved(let messages):
-			message = "Saved"
+			message = CatalogText.shareSheetSaved.text
 			subtitle = ShareStatusPresentation.footnote(messages: messages)
 			symbol = "checkmark.circle.fill"
 			tone = .success
 		case .savedAwaitingUpload(let messages):
-			message = "Saved"
+			message = CatalogText.shareSheetSaved.text
 			subtitle = ShareStatusPresentation.footnote(messages: messages)
 			symbol = "checkmark.circle.fill"
 			tone = .success
 		case .notLoggedIn:
-			message = "Open Readplace and sign in first."
+			message = CatalogText.shareSheetNotSignedIn.text
 			subtitle = nil
 			symbol = "person.crop.circle.badge.exclamationmark"
 			tone = .warning
 		case .storageUnavailable(let status):
-			message = "Couldn't read your saved sign-in (Keychain error \(status)). Reopen Readplace, then try sharing again."
+			message = CatalogFormat.shareSheetStorageUnavailable(status: status)
 			subtitle = nil
 			symbol = "exclamationmark.triangle.fill"
 			tone = .error
 		case .noLink:
-			message = "No link found to save."
+			message = CatalogText.shareSheetNoLink.text
 			subtitle = nil
 			symbol = "link"
 			tone = .warning
 		case .noSaveAction:
-			message = "The server offered no save action."
+			message = CatalogText.shareSheetNoSaveAction.text
 			subtitle = nil
 			symbol = "exclamationmark.triangle.fill"
 			tone = .error
 		case .refused(let messages):
 			let serverCopy = messages.map(\.plainText).joined(separator: "\n")
-			message = serverCopy.isEmpty ? "Couldn't save this link." : serverCopy
+			message = serverCopy.isEmpty ? CatalogText.shareSheetRefusedFallback.text : serverCopy
 			subtitle = nil
 			symbol = "lock.fill"
 			tone = messages.contains { $0.kind == .error } ? .error : .warning

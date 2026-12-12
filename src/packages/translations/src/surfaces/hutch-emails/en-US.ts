@@ -186,6 +186,7 @@ export const enUS = {
 		heading: "Welcome to Readplace",
 		cta: "See the ways to save",
 		title: "Welcome to Readplace",
+		thanks: "Thanks for joining — really glad you're here.",
 		why: "I started Readplace because I wanted a quiet place to keep the things I want to read later, without the noise of a feed or the rot of bookmarks.",
 		saveAnywhere: "Save from wherever you read — {surfaces}.",
 		feedback: "Your feedback shapes what Readplace builds next.",
@@ -261,6 +262,7 @@ export const enUS = {
 	emailCopy: {
 		replyBreaks: "If anything breaks or feels off, just reply to this email — it comes straight to me, and I read everything.",
 		founderSignoff: "— Fayner Brack, Founder & CEO",
+		founderSenderName: "Fayner from Readplace",
 		replyInvitation: "If you have any questions, please reply to this email",
 	},
 	queueDigestEmail: {

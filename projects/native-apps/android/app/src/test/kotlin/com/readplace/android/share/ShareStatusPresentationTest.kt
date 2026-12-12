@@ -1,5 +1,6 @@
 package com.readplace.android.share
 
+import com.readplace.android.core.EnUsTranslations
 import com.readplace.android.core.ServerMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -7,7 +8,7 @@ import org.junit.Test
 
 class ShareStatusPresentationTest {
 	private fun present(outcome: SaveSharedOutcome): ShareStatusPresentation =
-		ShareStatusPresentation.of(outcome)
+		ShareStatusPresentation.of(outcome, EnUsTranslations)
 
 	private fun message(type: String, body: String = "x"): ServerMessage =
 		ServerMessage(type = type, content = ServerMessage.Content(type = "text/html", body = body))

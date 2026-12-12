@@ -50,9 +50,9 @@ enum AgeRefusal: Equatable {
 
 	var fallbackText: String {
 		switch self {
-		case .under13: return "Readplace is for people 13 and over."
+		case .under13: return CatalogText.ageGateUnder13.text
 		case .parentalApprovalMissing:
-			return "A parent or guardian needs to approve Readplace in the app store before you can use it."
+			return CatalogText.ageGateParentalApprovalMissing.text
 		}
 	}
 }

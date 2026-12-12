@@ -1,6 +1,6 @@
 ---
 name: ios-programming
-description: Swift, UIKit and SwiftUI conventions for the iOS app and its share extension. Use when writing or changing a .swift file, when choosing between UIKit and SwiftUI for a screen, when a view test cannot reach the iOS coverage floor, when a captured snapshot of a view does not show what the simulator shows, or when preparing a TestFlight build or an App Store version — writing its "What to Test" note, its App Store release notes or its App Review notes, or dispatching the `whats_new`, `release` or `resubmit` fastlane lanes.
+description: Swift, UIKit and SwiftUI conventions for the iOS app and its share extension. Use when writing or changing a .swift file, when adding or changing text a reader sees or VoiceOver reads in the app or share extension, when choosing between UIKit and SwiftUI for a screen, when a view test cannot reach the iOS coverage floor, when a captured snapshot of a view does not show what the simulator shows, or when preparing a TestFlight build or an App Store version — writing its "What to Test" note, its App Store release notes or its App Review notes, or dispatching the `whats_new`, `release` or `resubmit` fastlane lanes.
 ---
 
 # iOS Programming
@@ -12,6 +12,22 @@ Language- and framework-specific rules only. Every design rule that is not iOS-s
 Whenever the app provides background music, it MUST let other apps' audio continue playing instead of taking exclusive control of the audio session. Configure a mixing category or `.mixWithOthers` before any operation that activates the session, including `AVAudioPlayer.prepareToPlay()`. Constructing a launch model or a player must not activate audio when playback is not needed. Muting the player does not prevent session activation or interruptions.
 
 Verify cold launches and foreground returns with external audio already playing, including signed-in and muted states. Simulator callback tests alone do not establish that another app's audio remains uninterrupted; report physical-device verification separately.
+
+## Copy a reader sees comes from the String Catalog
+
+Text the app or the share extension shows, and text VoiceOver reads, lives in the String Catalog that both targets bundle: the one `.xcstrings` file in the iOS sources (`find` it). The reason is the one [CLAUDE.md](../../../CLAUDE.md) gives under "User-facing copy comes from the translation files": a literal in Swift is a string no locale can translate.
+
+Swift reads the catalog through two enums whose raw values are the catalog keys (grep the iOS Swift sources for `localizedString(forKey:`):
+
+| Copy | How it is read |
+|---|---|
+| A plain sentence or label | A case of the plain-text enum, read through its text accessor, and passed to SwiftUI as a `String` |
+| A sentence with a value in it | A case of the format enum, read through the labelled static function of the same name; the catalog value holds `%1$@`, `%2$@` |
+
+- Numbers go into a slot as `String(n)`. `String(localized:)` interpolation, `Text("…\(n)…")` and `localizedStringWithFormat` print 1296 as "1,296".
+- Keys are dotted role names (`screen.element.role`), never the English text. Two sites share a key only when they label the same action.
+- The catalog test, the one that opens the share extension's bundle under `builtInPlugInsURL`, fails when the enums and the bundled catalog disagree. Every new slotted sentence gets an assertion of its rendered text there.
+- Not copy: text the server supplies, the wordmark, log lines and diagnostic codes.
 
 ## UIKit for the skeleton, SwiftUI for the leaves
 

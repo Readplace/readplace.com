@@ -738,6 +738,12 @@ export const enUS = {
 		},
 		meta: {
 			title: "Install Readplace — Browser, Phone, AI & Obsidian",
+			description:
+				"Install the Readplace browser extension for {browsers}, {appPitches}, connect your AI assistant, or sync saved articles into Obsidian.",
+			appPitches: {
+				iphone: "get the iPhone app on the App Store",
+				android: "get the Android app on Google Play",
+			},
 			ogImageAlt: "The Readplace readlist listing saved articles with thumbnails and short previews",
 		},
 		title: "Install Readplace",

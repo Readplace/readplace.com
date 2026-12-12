@@ -109,7 +109,7 @@ struct SaveSharedPage {
 		} catch let APIError.refused(messages) {
 			return .refused(messages)
 		} catch {
-			let message = (error as? LocalizedError)?.errorDescription ?? "Save failed."
+			let message = (error as? LocalizedError)?.errorDescription ?? CatalogText.shareSheetSaveFailed.text
 			return (error as? APIError)?.isDailySaveLimit == true ? .dailySaveLimitReached(message) : .failed(message)
 		}
 	}

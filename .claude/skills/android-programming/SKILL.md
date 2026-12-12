@@ -76,3 +76,4 @@ Read the same two scopes as an iOS release ([ios-programming](../ios-programming
 | Errors as types | A sealed exception hierarchy per boundary, and a sealed interface (with `data object` for payload-free cases) per decision |
 | Named parameters when types repeat | Named arguments at the call site |
 | Required dependencies, no default fakes | Constructor injection from the composition root. No `= null` or in-memory default on a production parameter |
+| User-facing copy comes from the translation files | The default `res/values/strings.xml` resource. A layout or Activity reads a string with `stringResource` / `getString`; decision and state code takes the app's translations port (the interface that maps a key to a string resource) as a parameter. Numbers go in as `toString()` under `%1$s`, and a `count == 1` choice stays in code: `%d` and `<plurals>` follow the device locale, not the string's |

@@ -2,10 +2,16 @@ package com.readplace.android.app
 
 import com.readplace.android.core.OfflineDownloadRun
 import com.readplace.android.core.SirenAction
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
 
 data class OfflineDownloadProgress(val completed: Int, val total: Int) {
-	val label: String
-		get() = if (total == 0) "Finding unread articles…" else "Downloading $completed of $total for offline reading"
+	fun label(translations: Translations): String =
+		if (total == 0) {
+			translations.text(TranslationKey.OFFLINE_DOWNLOAD_FINDING)
+		} else {
+			translations.text(TranslationKey.OFFLINE_DOWNLOAD_PROGRESS, completed.toString(), total.toString())
+		}
 
 	val fraction: Float
 		get() = if (total == 0) 0f else completed.toFloat() / total
@@ -13,31 +19,24 @@ data class OfflineDownloadProgress(val completed: Int, val total: Int) {
 
 data class OfflineDownloadRequest(val startHref: String, val sessionAction: SirenAction?)
 
-const val OFFLINE_DOWNLOAD_BUTTON_LABEL = "Download unread for offline reading"
-
-const val OFFLINE_DOWNLOAD_CANCEL_LABEL = "Cancel download"
-
-const val OFFLINE_DOWNLOAD_CONTINUE_LABEL = "Continue"
-
-const val OFFLINE_DOWNLOAD_DISMISS_LABEL = "Dismiss download"
-
 sealed interface OfflineDownloadStatus {
-	val label: String
+	fun label(translations: Translations): String
 	val fraction: Float
-	val dismissLabel: String
+	fun dismissLabel(translations: Translations): String
 	val offersContinue: Boolean
 
 	data class Running(val progress: OfflineDownloadProgress) : OfflineDownloadStatus {
-		override val label: String get() = progress.label
+		override fun label(translations: Translations): String = progress.label(translations)
 		override val fraction: Float get() = progress.fraction
-		override val dismissLabel: String get() = OFFLINE_DOWNLOAD_CANCEL_LABEL
+		override fun dismissLabel(translations: Translations): String = translations.text(TranslationKey.OFFLINE_DOWNLOAD_CANCEL)
 		override val offersContinue: Boolean get() = false
 	}
 
 	data class Resumable(val run: OfflineDownloadRun) : OfflineDownloadStatus {
-		override val label: String get() = "${run.completed} of ${run.total} downloaded for offline reading"
+		override fun label(translations: Translations): String =
+			translations.text(TranslationKey.OFFLINE_DOWNLOAD_RESUMABLE, run.completed.toString(), run.total.toString())
 		override val fraction: Float get() = OfflineDownloadProgress(completed = run.completed, total = run.total).fraction
-		override val dismissLabel: String get() = OFFLINE_DOWNLOAD_DISMISS_LABEL
+		override fun dismissLabel(translations: Translations): String = translations.text(TranslationKey.OFFLINE_DOWNLOAD_DISMISS)
 		override val offersContinue: Boolean get() = true
 	}
 }
@@ -47,24 +46,24 @@ sealed interface OfflineDownloadOutcome {
 
 	data class PartiallyDownloaded(val failed: Int, val notReady: Int, val total: Int) : OfflineDownloadOutcome
 
-	val failureText: String?
-		get() = when (this) {
-			Downloaded -> null
-			is PartiallyDownloaded -> listOfNotNull(
-				"$failed of $total articles couldn't be downloaded for offline reading".takeIf { failed > 0 },
-				notReadyText(notReady).takeIf { notReady > 0 },
-			).joinToString(". ")
-		}
-
 	companion object {
 		fun of(failed: Int, notReady: Int, total: Int): OfflineDownloadOutcome =
 			if (failed == 0 && notReady == 0) Downloaded else PartiallyDownloaded(failed = failed, notReady = notReady, total = total)
-
-		private fun notReadyText(count: Int): String =
-			if (count == 1) {
-				"1 article isn't ready to read yet, so it wasn't downloaded"
-			} else {
-				"$count articles aren't ready to read yet, so they weren't downloaded"
-			}
 	}
 }
+
+fun OfflineDownloadOutcome.failureText(translations: Translations): String? =
+	when (this) {
+		OfflineDownloadOutcome.Downloaded -> null
+		is OfflineDownloadOutcome.PartiallyDownloaded -> listOfNotNull(
+			translations.text(TranslationKey.OFFLINE_DOWNLOAD_FAILED_COUNT, failed.toString(), total.toString()).takeIf { failed > 0 },
+			notReadyText(notReady, translations).takeIf { notReady > 0 },
+		).joinToString(". ")
+	}
+
+private fun notReadyText(count: Int, translations: Translations): String =
+	if (count == 1) {
+		translations.text(TranslationKey.OFFLINE_DOWNLOAD_NOT_READY_ONE)
+	} else {
+		translations.text(TranslationKey.OFFLINE_DOWNLOAD_NOT_READY_OTHER, count.toString())
+	}

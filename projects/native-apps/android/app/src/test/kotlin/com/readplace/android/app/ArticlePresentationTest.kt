@@ -6,6 +6,7 @@ import com.readplace.android.core.ArticleSender
 import com.readplace.android.core.ArticleVia
 import com.readplace.android.core.SirenLink
 import com.readplace.android.core.CrawlEstimate
+import com.readplace.android.core.EnUsTranslations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,7 +26,7 @@ class ArticlePresentationTest {
 				savedAt = Instant.parse("2026-08-25T07:00:00Z"),
 			),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertEquals("~5 min read · 3h ago", row.metaText)
 	}
@@ -39,7 +40,7 @@ class ArticlePresentationTest {
 				savedAt = Instant.parse("2026-08-25T07:00:00Z"),
 			),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertEquals("~5 min read · 3h ago", row.metaText)
 	}
@@ -49,7 +50,7 @@ class ArticlePresentationTest {
 		val row = ArticlePresentation.of(
 			article(siteName = "example.com", readTimeLabel = null, savedAt = null),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertNull(row.metaText)
 	}
@@ -59,7 +60,7 @@ class ArticlePresentationTest {
 		val row = ArticlePresentation.of(
 			article(readTimeLabel = null, savedAt = null),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertNull(row.metaText)
 	}
@@ -69,7 +70,7 @@ class ArticlePresentationTest {
 		val row = ArticlePresentation.of(
 			article(readTimeLabel = "~5 min read", savedAt = null),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertEquals("~5 min read", row.metaText)
 	}
@@ -79,12 +80,12 @@ class ArticlePresentationTest {
 		val missing = ArticlePresentation.of(
 			article(readTimeLabel = null, savedAt = Instant.parse("2026-08-24T10:00:00Z")),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		val blank = ArticlePresentation.of(
 			article(readTimeLabel = "   ", savedAt = Instant.parse("2026-08-24T10:00:00Z")),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertEquals("1d ago", missing.metaText)
 		assertEquals("1d ago", blank.metaText)
@@ -93,11 +94,11 @@ class ArticlePresentationTest {
 	@Test
 	fun `title, read state and status label pass through`() {
 		val clock = clockAt("2026-08-25T10:00:00Z")
-		val read = ArticlePresentation.of(article(title = "A read article", isRead = true), clock, isAvailableOffline = false)
+		val read = ArticlePresentation.of(article(title = "A read article", isRead = true), clock, isAvailableOffline = false, translations = EnUsTranslations)
 		assertEquals("A read article", read.title)
 		assertTrue(read.isRead)
 		assertEquals("Read", read.statusLabel)
-		val unread = ArticlePresentation.of(article(title = "An unread article", isRead = false), clock, isAvailableOffline = false)
+		val unread = ArticlePresentation.of(article(title = "An unread article", isRead = false), clock, isAvailableOffline = false, translations = EnUsTranslations)
 		assertEquals("An unread article", unread.title)
 		assertFalse(unread.isRead)
 		assertEquals("Unread", unread.statusLabel)
@@ -109,33 +110,33 @@ class ArticlePresentationTest {
 
 		assertEquals(
 			listOf("Saved offline", null),
-			listOf(true, false).map { ArticlePresentation.of(article(), clock, isAvailableOffline = it).offlineBadgeLabel },
+			listOf(true, false).map { ArticlePresentation.of(article(), clock, isAvailableOffline = it, translations = EnUsTranslations).offlineBadgeLabel },
 		)
 	}
 
 	@Test
 	fun `excerpt is shown only when the server sent a non-empty one`() {
 		val clock = clockAt("2026-08-25T10:00:00Z")
-		assertNull(ArticlePresentation.of(article(excerpt = null), clock, isAvailableOffline = false).excerpt)
-		assertNull(ArticlePresentation.of(article(excerpt = ""), clock, isAvailableOffline = false).excerpt)
-		assertEquals("A summary.", ArticlePresentation.of(article(excerpt = "A summary."), clock, isAvailableOffline = false).excerpt)
+		assertNull(ArticlePresentation.of(article(excerpt = null), clock, isAvailableOffline = false, translations = EnUsTranslations).excerpt)
+		assertNull(ArticlePresentation.of(article(excerpt = ""), clock, isAvailableOffline = false, translations = EnUsTranslations).excerpt)
+		assertEquals("A summary.", ArticlePresentation.of(article(excerpt = "A summary."), clock, isAvailableOffline = false, translations = EnUsTranslations).excerpt)
 	}
 
 	@Test
 	fun `thumbnail url is the image url only when it is a loadable url`() {
 		val clock = clockAt("2026-08-25T10:00:00Z")
-		assertNull(ArticlePresentation.of(article(imageUrl = null), clock, isAvailableOffline = false).thumbnailUrl)
-		assertNull(ArticlePresentation.of(article(imageUrl = ""), clock, isAvailableOffline = false).thumbnailUrl)
-		assertNull(ArticlePresentation.of(article(imageUrl = "file:///sdcard/a.jpg"), clock, isAvailableOffline = false).thumbnailUrl)
+		assertNull(ArticlePresentation.of(article(imageUrl = null), clock, isAvailableOffline = false, translations = EnUsTranslations).thumbnailUrl)
+		assertNull(ArticlePresentation.of(article(imageUrl = ""), clock, isAvailableOffline = false, translations = EnUsTranslations).thumbnailUrl)
+		assertNull(ArticlePresentation.of(article(imageUrl = "file:///sdcard/a.jpg"), clock, isAvailableOffline = false, translations = EnUsTranslations).thumbnailUrl)
 		assertEquals(
 			"an odd-but-reachable URL is handed to the loader as sent, as Foundation's URL " +
 				"percent-encodes it on iOS, rather than being refused",
 			"https://cdn.example.com/a b.jpg",
-			ArticlePresentation.of(article(imageUrl = "https://cdn.example.com/a b.jpg"), clock, isAvailableOffline = false).thumbnailUrl,
+			ArticlePresentation.of(article(imageUrl = "https://cdn.example.com/a b.jpg"), clock, isAvailableOffline = false, translations = EnUsTranslations).thumbnailUrl,
 		)
 		assertEquals(
 			"https://cdn.example.com/a.jpg",
-			ArticlePresentation.of(article(imageUrl = "https://cdn.example.com/a.jpg"), clock, isAvailableOffline = false).thumbnailUrl,
+			ArticlePresentation.of(article(imageUrl = "https://cdn.example.com/a.jpg"), clock, isAvailableOffline = false, translations = EnUsTranslations).thumbnailUrl,
 		)
 	}
 
@@ -214,7 +215,7 @@ class ArticlePresentationTest {
 		val row = ArticlePresentation.of(
 			article(kindLabel = "Book · 12 chapters · 3 h read", readTimeLabel = "3 h read", savedAt = Instant.parse("2026-08-25T07:00:00Z")),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertEquals("Book · 12 chapters · 3 h read · 3h ago", row.metaText)
 	}
@@ -222,17 +223,17 @@ class ArticlePresentationTest {
 	@Test
 	fun `a public source opens its original, and a private one is text alone`() {
 		val clock = clockAt("2026-08-25T10:00:00Z")
-		val public = ArticlePresentation.of(article(siteName = "Example", originalUrl = "https://example.com/a"), clock, isAvailableOffline = false)
-		val private = ArticlePresentation.of(article(siteName = "Dune"), clock, isAvailableOffline = false)
-		assertEquals(ArticlePresentation.Source(label = "Example", originalUrl = "https://example.com/a"), public.source)
+		val public = ArticlePresentation.of(article(siteName = "Example", originalUrl = "https://example.com/a"), clock, isAvailableOffline = false, translations = EnUsTranslations)
+		val private = ArticlePresentation.of(article(siteName = "Dune"), clock, isAvailableOffline = false, translations = EnUsTranslations)
+		assertEquals(ArticlePresentation.Source(label = "Example", originalUrl = "https://example.com/a", translations = EnUsTranslations), public.source)
 		assertEquals("Open Example in browser", public.source?.actionLabel)
-		assertEquals(ArticlePresentation.Source(label = "Dune", originalUrl = null), private.source)
+		assertEquals(ArticlePresentation.Source(label = "Dune", originalUrl = null, translations = EnUsTranslations), private.source)
 		assertNull(private.source?.actionLabel)
 	}
 
 	@Test
 	fun `a row with no site name has no source line`() {
-		val row = ArticlePresentation.of(article(siteName = " ", originalUrl = "https://example.com/a"), clockAt("2026-08-25T10:00:00Z"), isAvailableOffline = false)
+		val row = ArticlePresentation.of(article(siteName = " ", originalUrl = "https://example.com/a"), clockAt("2026-08-25T10:00:00Z"), isAvailableOffline = false, translations = EnUsTranslations)
 		assertNull(row.source)
 	}
 
@@ -242,9 +243,9 @@ class ArticlePresentationTest {
 		val named = ArticlePresentation.of(
 			article(via = ArticleVia(label = "via TLDR", sender = ArticleSender(name = "TLDR", address = "dan@tldr.tech"))),
 			clock,
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
-		val plain = ArticlePresentation.of(article(via = ArticleVia(label = "via someone@example.com", sender = null)), clock, isAvailableOffline = false)
+		val plain = ArticlePresentation.of(article(via = ArticleVia(label = "via someone@example.com", sender = null)), clock, isAvailableOffline = false, translations = EnUsTranslations)
 		assertEquals("Sender details for via TLDR", named.via?.disclosureLabel)
 		assertEquals(ArticleSender(name = "TLDR", address = "dan@tldr.tech"), named.via?.sender)
 		assertEquals("via someone@example.com", plain.via?.label)
@@ -261,7 +262,7 @@ class ArticlePresentationTest {
 				processing = processing(estimate = null),
 			),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertNull(row.source)
 		assertNull(row.via)
@@ -273,9 +274,9 @@ class ArticlePresentationTest {
 		val failed = ArticlePresentation.of(
 			article(uploadAgainLink = SirenLink(rel = listOf("upload-again"), href = "/upload", title = null), suggestion = "Added by Readplace"),
 			clock,
-			isAvailableOffline = true,
+			isAvailableOffline = true, translations = EnUsTranslations,
 		)
-		val settled = ArticlePresentation.of(article(), clock, isAvailableOffline = false)
+		val settled = ArticlePresentation.of(article(), clock, isAvailableOffline = false, translations = EnUsTranslations)
 		assertEquals("Upload again", failed.recoveryLabel)
 		assertEquals("Saved offline", failed.offlineBadgeLabel)
 		assertEquals("Added by Readplace", failed.suggestion)
@@ -285,7 +286,7 @@ class ArticlePresentationTest {
 	// endregion
 
 	private fun savedAtWording(savedAt: String, now: String, zone: ZoneId = ZoneOffset.UTC): String? =
-		ArticlePresentation.of(article(savedAt = Instant.parse(savedAt)), clockAt(now, zone), isAvailableOffline = false).metaText
+		ArticlePresentation.of(article(savedAt = Instant.parse(savedAt)), clockAt(now, zone), isAvailableOffline = false, translations = EnUsTranslations).metaText
 
 	private fun clockAt(iso: String, zone: ZoneId = ZoneOffset.UTC): Clock = Clock.fixed(Instant.parse(iso), zone)
 
@@ -334,7 +335,7 @@ class ArticlePresentationTest {
 	private val receivedAt = Instant.parse("2026-08-25T10:00:00Z")
 
 	private fun estimateText(estimate: CrawlEstimate?, elapsedSeconds: Long): String? =
-		ArticlePresentation.of(article(processing = processing(estimate)), clockAt("2026-08-25T10:00:00Z"), isAvailableOffline = false)
+		ArticlePresentation.of(article(processing = processing(estimate)), clockAt("2026-08-25T10:00:00Z"), isAvailableOffline = false, translations = EnUsTranslations)
 			.estimateText(receivedAt, receivedAt.plusSeconds(elapsedSeconds))
 
 	@Test
@@ -346,14 +347,14 @@ class ArticlePresentationTest {
 				processing = processing(estimate = null),
 			),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertNull(row.metaText)
 	}
 
 	@Test
 	fun `a row with no processing has no processing label`() {
-		val row = ArticlePresentation.of(article(), clockAt("2026-08-25T10:00:00Z"), isAvailableOffline = false)
+		val row = ArticlePresentation.of(article(), clockAt("2026-08-25T10:00:00Z"), isAvailableOffline = false, translations = EnUsTranslations)
 		assertNull(row.processingLabel)
 		assertNull(row.estimateText(receivedAt, receivedAt))
 	}
@@ -363,7 +364,7 @@ class ArticlePresentationTest {
 		val row = ArticlePresentation.of(
 			article(processing = processing(estimate = null, label = "Preparing your book…")),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertEquals("Preparing your book…", row.processingLabel)
 	}
@@ -386,7 +387,7 @@ class ArticlePresentationTest {
 		val row = ArticlePresentation.of(
 			article(processing = processing(CrawlEstimate.Counting(seconds = 10))),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertEquals("~9 s left", row.estimateText(receivedAt, receivedAt.plusMillis(1_999)))
 		assertEquals("~10 s left", row.estimateText(receivedAt, receivedAt.minusSeconds(30)))
@@ -413,15 +414,15 @@ class ArticlePresentationTest {
 		val row = ArticlePresentation.of(
 			article(processing = processing(CrawlEstimate.Counting(seconds = 10))),
 			clockAt("2026-08-25T10:00:00Z"),
-			isAvailableOffline = false,
+			isAvailableOffline = false, translations = EnUsTranslations,
 		)
 		assertNull(row.estimateText(receivedAt = null, now = receivedAt))
 	}
 
 	@Test
 	fun `the notice is the article's notice text`() {
-		val row = ArticlePresentation.of(article(notice = "Taking a while."), clockAt("2026-08-25T10:00:00Z"), isAvailableOffline = false)
+		val row = ArticlePresentation.of(article(notice = "Taking a while."), clockAt("2026-08-25T10:00:00Z"), isAvailableOffline = false, translations = EnUsTranslations)
 		assertEquals("Taking a while.", row.notice)
-		assertNull(ArticlePresentation.of(article(), clockAt("2026-08-25T10:00:00Z"), isAvailableOffline = false).notice)
+		assertNull(ArticlePresentation.of(article(), clockAt("2026-08-25T10:00:00Z"), isAvailableOffline = false, translations = EnUsTranslations).notice)
 	}
 }

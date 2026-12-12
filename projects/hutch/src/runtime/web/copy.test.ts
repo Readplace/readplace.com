@@ -4,6 +4,7 @@ import { collectTemplates, findCopyViolations, helperKeyOf } from "@packages/tra
 import { WEB_CATALOG } from "@packages/translations/web-catalog";
 
 const MIGRATED_DIRECTORIES: readonly string[] = [
+	"auth",
 	"oauth",
 	"onboarding",
 	"pages/account",
@@ -13,12 +14,11 @@ const MIGRATED_DIRECTORIES: readonly string[] = [
 	"pages/integrations",
 	"pages/mcp",
 	"pages/queue-digest-unsubscribe",
-	"pages/readlist/reader-skeleton",
-	"pages/readlist/readlist-card",
+	"pages/reader",
+	"pages/readlist",
 	"pages/save",
 	"pages/upload",
-	"pages/view/book",
-	"pages/view/epub-status",
+	"pages/view",
 	"shared/article-body",
 	"shared/crawl-estimate",
 	"shared/download-guide",
@@ -33,7 +33,7 @@ const MIGRATED_DIRECTORIES: readonly string[] = [
 	"shared/wizard",
 ];
 
-const EXEMPT_TOKENS: readonly string[] = ["Readplace"];
+const EXEMPT_TOKENS: readonly string[] = ["Readplace", "https://", "Fayner Brack", "Proficient Pty Ltd"];
 
 describe("user-facing copy", () => {
 	it("comes from the translation files in every migrated directory", async () => {

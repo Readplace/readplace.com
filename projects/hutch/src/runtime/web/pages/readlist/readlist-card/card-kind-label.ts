@@ -1,6 +1,5 @@
-import assert from "node:assert";
 import type { DisplayableReadTime, ItemMedia, Minutes } from "@packages/domain/article";
-import { MEDIA_KINDS, type MediaKindName } from "@packages/media-contracts";
+import type { MediaKindName } from "@packages/media-contracts";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { IconName } from "@packages/ui-icons";
@@ -9,7 +8,6 @@ import { readTimeLabel } from "../../../shared/displayable-read-time";
 export interface CardKind {
 	name: MediaKindName;
 	label: string;
-	noun: string;
 	icon: IconName;
 }
 
@@ -48,9 +46,7 @@ const CARD_KIND_LABEL: Record<MediaKindName, KindLabel> = {
 export function cardKindOf(article: { media?: ItemMedia }): { kind: CardKind } | undefined {
 	if (article.media === undefined) return undefined;
 	const name = article.media.kind;
-	const manifest = MEDIA_KINDS.get(name);
-	assert(manifest, `no media kind manifest for ${name}`);
-	return { kind: { name, label: KIND_LABEL[name], noun: manifest.label.toLowerCase(), icon: KIND_BADGE_ICON[name] } };
+	return { kind: { name, label: KIND_LABEL[name], icon: KIND_BADGE_ICON[name] } };
 }
 
 export function cardKindLabel(input: Omit<KindLabelInput, "label"> & { kind: CardKind }): string {

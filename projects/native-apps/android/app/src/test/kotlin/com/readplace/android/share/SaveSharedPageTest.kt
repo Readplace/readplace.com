@@ -8,6 +8,7 @@ import com.readplace.android.core.AuthEvent
 import com.readplace.android.core.AuthReason
 import com.readplace.android.core.AuthSurface
 import com.readplace.android.core.CapturedPage
+import com.readplace.android.core.EnUsTranslations
 import com.readplace.android.core.HtmlCapturing
 import com.readplace.android.core.InMemoryAuthRecordStorage
 import com.readplace.android.core.InMemoryReaderChoiceStorage
@@ -221,6 +222,7 @@ class SaveSharedPageTest {
 			shareTarget = shareTarget,
 			readlistChooser = readlistChooser,
 			clock = Clock.fixed(NOW, ZoneOffset.UTC),
+			translations = EnUsTranslations,
 			stillSavingAfter = stillSavingAfter,
 		)
 
@@ -1005,6 +1007,7 @@ class SaveSharedPageTest {
 			shareTarget = ShareTarget(InMemoryReaderChoiceStorage()),
 			readlistChooser = ReadlistChooser { emptySet() },
 			clock = Clock.fixed(NOW, ZoneOffset.UTC),
+			translations = EnUsTranslations,
 		)
 		val outcome = saver.run(url = "https://example.com/post", fallbackTitle = null, sharedPdf = null)
 

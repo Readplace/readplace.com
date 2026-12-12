@@ -9,8 +9,8 @@
       <div id="login-error" class="alert alert--error alert--visible" role="alert" hidden>
         <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>
         <div class="alert__content">
-          <p class="alert__title">Couldn&rsquo;t sign in</p>
-          <p class="alert__message">You&rsquo;re still signed out. Try again.</p>
+          <p class="alert__title">{{loginFailedTitle}}</p>
+          <p class="alert__message">{{loginFailedBody}}</p>
         </div>
       </div>
     </div>
@@ -30,7 +30,7 @@
         <span class="save-all-view__count-line"><span class="saving-view__pulse" aria-hidden="true"></span><span id="save-all-count-text"></span></span>
         <span class="save-all-view__count-line save-all-view__count-twin" aria-hidden="true"><span class="saving-view__pulse"></span>{{countTwin}}</span>
       </p>
-      <p id="save-all-hint" class="saved-view__subtitle save-all-view__pending" data-test-save-all-hint>Saving continues if you close this popup. You&rsquo;ll get a notification when it&rsquo;s done.</p>
+      <p id="save-all-hint" class="saved-view__subtitle save-all-view__pending" data-test-save-all-hint>{{saveAllBackgroundHint}}</p>
       <p id="save-all-summary" class="saved-view__subtitle" data-test-save-all-summary></p>
       <p id="save-all-too-big" class="saved-view__subtitle" data-test-save-all-too-big hidden></p>
     </div>
@@ -100,7 +100,7 @@
         <div id="empty-list" class="list-empty" hidden>
           <span class="list-view__empty-art" aria-hidden="true">{{emptyArt}}</span>
           <p class="list-empty__title">{{emptyTitle}}</p>
-          <p class="list-empty__body">You&rsquo;re all caught up. Save a new article or open some tabs to add them to your readlist.</p>
+          <p class="list-empty__body">{{emptyBody}}</p>
         </div>
         <p id="no-matches" class="list-empty__title list-view__no-matches" role="status" data-message="{{noMatchesText}}"></p>
       </div>
@@ -181,12 +181,12 @@
         <span class="saving-view__action"><span class="saving-view__bar saving-view__bar--action"></span></span>
       </div>
     </div>
-    <p id="saving-status" class="shortcut-hint" role="status"><span class="saving-view__pulse" aria-hidden="true"></span>Saving&hellip;</p>
+    <p id="saving-status" class="shortcut-hint" role="status"><span class="saving-view__pulse" aria-hidden="true"></span>{{savingStatus}}</p>
     <div id="save-failure" class="saving-view__failure" hidden>
       <div class="alert alert--error alert--visible" role="alert">
         <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>
         <div class="alert__content">
-          <p class="alert__title">Couldn&rsquo;t save this page</p>
+          <p class="alert__title">{{saveFailedTitle}}</p>
           <p class="alert__message">{{saveFailedBody}}</p>
         </div>
       </div>

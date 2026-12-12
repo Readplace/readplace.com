@@ -52,15 +52,19 @@ sealed interface SharedArticlesDrop {
  * view's own presentation, derived there from [SharedArticlesDrop.showsTick] and
  * [SharedArticlesDrop.choice]. */
 object SharedArticlesDropPresentation {
-	fun title(drop: SharedArticlesDrop): String =
-		if (drop.showsTick) "Shared articles drop here" else "Want shared article to drop here?"
+	fun title(drop: SharedArticlesDrop, translations: Translations): String =
+		if (drop.showsTick) {
+			translations.text(TranslationKey.SHARE_DROP_TITLE_TICKED)
+		} else {
+			translations.text(TranslationKey.SHARE_DROP_TITLE_UNTICKED)
+		}
 
 	/** The explanation shown for locked mainline (and only mainline): articles
 	 * always land there and reading one marks it read across every readlist. Null
 	 * for a toggleable extra, which needs none. */
-	fun explanation(drop: SharedArticlesDrop): String? =
+	fun explanation(drop: SharedArticlesDrop, translations: Translations): String? =
 		if (drop.choice == null) {
-			"Articles always drop on ${drop.label}. Reading one marks as read in all readlists."
+			translations.text(TranslationKey.SHARE_DROP_EXPLANATION_LOCKED, drop.label)
 		} else {
 			null
 		}

@@ -62,7 +62,7 @@ struct LoginView: View {
 							Button {
 								Task { await startLogin() }
 							} label: {
-								Label("Login", systemImage: "rectangle.portrait.and.arrow.right")
+								Label(CatalogText.loginLogIn.text, systemImage: "rectangle.portrait.and.arrow.right")
 									.font(.headline)
 									.frame(maxWidth: .infinity)
 									.padding(.vertical, 14)
@@ -73,7 +73,7 @@ struct LoginView: View {
 							Button {
 								Task { await startSignup() }
 							} label: {
-								Label("Sign up", systemImage: "person.badge.plus")
+								Label(CatalogText.loginSignUp.text, systemImage: "person.badge.plus")
 									.font(.headline)
 									.foregroundStyle(Color(uiColor: LoginInk.signUpLabel))
 									.frame(maxWidth: .infinity)
@@ -179,17 +179,17 @@ struct LoginView: View {
 						y: BrandMarkGeometry.dot.y - BrandMarkGeometry.tapDiameter / 2
 					)
 					.onTapGesture { replayIntro() }
-					.accessibilityLabel("Replay intro")
+					.accessibilityLabel(CatalogText.loginReplayIntro.text)
 					.accessibilityAddTraits(.isButton)
 			}
 	}
 
 	private var footer: some View {
 		HStack(spacing: 8) {
-			Link("Privacy Policy", destination: AppConfig.privacyPolicyURL)
+			Link(CatalogText.loginPrivacyPolicy.text, destination: AppConfig.privacyPolicyURL)
 				.foregroundStyle(Color(uiColor: LoginInk.supportingCopy))
 			Text("·").allowsHitTesting(false)
-			Button("Replay intro") { replayIntro() }
+			Button(CatalogText.loginReplayIntro.text) { replayIntro() }
 				.buttonStyle(.plain)
 		}
 		.font(.footnote)
@@ -207,7 +207,7 @@ struct LoginView: View {
 				.background(Circle().fill(Color(uiColor: LoginInk.muteDisc)))
 		}
 		.buttonStyle(.plain)
-		.accessibilityLabel(intro.isMuted ? "Unmute music" : "Mute music")
+		.accessibilityLabel(intro.isMuted ? CatalogText.loginMusicUnmute.text : CatalogText.loginMusicMute.text)
 	}
 
 	@MainActor

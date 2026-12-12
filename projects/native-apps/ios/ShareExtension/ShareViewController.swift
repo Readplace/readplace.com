@@ -29,7 +29,7 @@ final class ShareViewController: UIViewController {
 	private func run() async {
 		await Self.oauth.recordAuthEvent(.contextStarted)
 		if !store.isLoggedIn { await Self.oauth.recordAuthEvent(.loginPromptShown, reason: .noCredentials) }
-		setStatus("Saving…")
+		setStatus(CatalogText.shareSheetSaving.text)
 		haptics.prepare()
 		let shared = await ShareURLExtractor.extract(from: extensionContext)
 
@@ -71,7 +71,7 @@ final class ShareViewController: UIViewController {
 				},
 				onStillSaving: { [weak self] in
 					guard let self, !self.spinner.isHidden else { return }
-					self.setStatus("Still saving…")
+					self.setStatus(CatalogText.shareSheetStillSaving.text)
 				}
 			)
 			self?.paint(outcome)
@@ -109,7 +109,7 @@ final class ShareViewController: UIViewController {
 		spinner.color = .brandTextSecondary
 
 		statusLabel.translatesAutoresizingMaskIntoConstraints = false
-		statusLabel.text = "Preparing…"
+		statusLabel.text = CatalogText.shareSheetPreparing.text
 		statusLabel.font = .preferredFont(forTextStyle: .headline)
 		statusLabel.textColor = .brandTextPrimary
 		statusLabel.numberOfLines = 0
@@ -206,7 +206,7 @@ extension ShareViewController: ReadlistChoosing {
 		chooser?.view.removeFromSuperview()
 		chooser = nil
 		card.isHidden = false
-		setStatus("Saving…")
+		setStatus(CatalogText.shareSheetSaving.text)
 	}
 }
 

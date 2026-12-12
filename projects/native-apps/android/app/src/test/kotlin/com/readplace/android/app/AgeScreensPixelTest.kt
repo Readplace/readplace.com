@@ -13,6 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -26,7 +27,7 @@ class AgeScreensPixelTest {
 
 	private fun assertRefusal(appearance: Appearance) {
 		val capture = compose.captureLeaf(appearance = appearance) {
-			AgeRefusedScreen(text = ageRefusalText(AgeRefusal.PARENTAL_APPROVAL_MISSING, serverMessage = null))
+			AgeRefusedScreen(text = ageRefusalText(AgeRefusal.PARENTAL_APPROVAL_MISSING, serverMessage = null, translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources)))
 		}
 		assertMatchesBaseline(
 			checkpoint = PixelCheckpoint(suite = "AgeScreensPixelTest", name = "age-refused", appearance = appearance),

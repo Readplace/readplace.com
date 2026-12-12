@@ -1,6 +1,10 @@
 package com.readplace.android.app
 
-fun signInErrorText(outcome: Result<Unit>?): String? =
-	outcome?.exceptionOrNull()?.let { failure -> failure.message ?: COULD_NOT_SIGN_IN }
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
+import com.readplace.android.core.messageOf
 
-private const val COULD_NOT_SIGN_IN = "Couldn't sign in. Try again."
+fun signInErrorText(outcome: Result<Unit>?, translations: Translations): String? =
+	outcome?.exceptionOrNull()?.let { failure ->
+		messageOf(failure, translations) ?: translations.text(TranslationKey.ERROR_SIGN_IN_FALLBACK)
+	}

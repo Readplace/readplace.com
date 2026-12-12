@@ -3,6 +3,8 @@ export const enUS = {
 		login: {
 			visitHome: "Visit Readplace",
 			signIn: "Sign in to Readplace",
+			failedTitle: "Couldn’t sign in",
+			failedBody: "You’re still signed out. Try again.",
 		},
 		search: {
 			label: "Filter this readlist page by title or web address",
@@ -12,6 +14,7 @@ export const enUS = {
 			loading: "Loading your articles…",
 			signOut: "Sign out",
 			emptyTitle: "No unread articles",
+			emptyBody: "You’re all caught up. Save a new article or open some tabs to add them to your readlist.",
 		},
 		pagination: {
 			label: "Pagination",
@@ -36,11 +39,14 @@ export const enUS = {
 			},
 		},
 		save: {
+			saving: "Saving…",
+			failedTitle: "Couldn’t save this page",
 			failedBody: "Nothing was saved.",
 			retry: "Try again",
 		},
 		saveAll: {
 			failureBody: "Some tabs may have saved. Check your readlist before trying again.",
+			backgroundHint: "Saving continues if you close this popup. You’ll get a notification when it’s done.",
 			continueInBackground: "Continue in background",
 			viewAll: "View All",
 			buttonTitle: "Save all tabs in this window",

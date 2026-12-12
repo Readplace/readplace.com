@@ -1,5 +1,8 @@
 package com.readplace.android.app
 
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
+
 /**
  * The native dialog a page's JS dialog call maps to. WebView suppresses
  * `window.confirm()`/`window.alert()` unless the host implements
@@ -41,21 +44,21 @@ data class WebDialog(
 		 * reaches for a confirm to gate something it can't take back: over-warning a
 		 * benign confirm is safer than under-warning a destructive one, and the
 		 * message itself is the page's to write. */
-		fun confirm(message: String): WebDialog =
+		fun confirm(message: String, translations: Translations): WebDialog =
 			WebDialog(
 				message = message,
 				choices = listOf(
-					Choice(title = "Cancel", style = Choice.Style.CANCEL, answer = false),
-					Choice(title = "OK", style = Choice.Style.DESTRUCTIVE, answer = true),
+					Choice(title = translations.text(TranslationKey.WEB_DIALOG_CANCEL), style = Choice.Style.CANCEL, answer = false),
+					Choice(title = translations.text(TranslationKey.WEB_DIALOG_OK), style = Choice.Style.DESTRUCTIVE, answer = true),
 				),
 				unpresentedAnswer = false,
 			)
 
 		/** `window.alert()`: a single OK that only acknowledges. */
-		fun alert(message: String): WebDialog =
+		fun alert(message: String, translations: Translations): WebDialog =
 			WebDialog(
 				message = message,
-				choices = listOf(Choice(title = "OK", style = Choice.Style.DEFAULT, answer = true)),
+				choices = listOf(Choice(title = translations.text(TranslationKey.WEB_DIALOG_OK), style = Choice.Style.DEFAULT, answer = true)),
 				unpresentedAnswer = true,
 			)
 	}

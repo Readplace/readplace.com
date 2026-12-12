@@ -13,7 +13,7 @@ interface FakeWatch {
 const PAGE_HTML = DevelopersPage({ language: "http" }).content.html;
 
 function setUp(options: { html?: string; clipboard?: boolean; narrow?: boolean; headerOffset?: number } = {}) {
-	const document = new JSDOM(`<!doctype html><html><body>${options.html ?? PAGE_HTML}</body></html>`).window.document;
+	const document = new JSDOM(`<!doctype html><html><body data-clipboard-copied-label="Copied" data-clipboard-failed-label="Press Ctrl+C">${options.html ?? PAGE_HTML}</body></html>`).window.document;
 	const watches: FakeWatch[] = [];
 	const settleListeners: (() => void)[] = [];
 	const written: string[] = [];

@@ -74,6 +74,8 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import com.readplace.android.R
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -89,7 +91,8 @@ import androidx.compose.ui.unit.dp
 import com.readplace.android.core.Affordance
 import com.readplace.android.core.AppConfig
 import com.readplace.android.core.Article
-import com.readplace.android.core.OfflineReading
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
 import com.readplace.android.core.Readlist
 import com.readplace.android.core.ReadlistTab
 import com.readplace.android.core.ServerMessage
@@ -165,6 +168,7 @@ fun ReadingListScreen(
 	onForcedLogout: () -> Unit,
 	onOpenExternally: (String) -> Unit,
 	isForeground: Boolean,
+	translations: Translations,
 ) {
 	val state by viewModel.state.collectAsState()
 	val scope = rememberCoroutineScope()
@@ -262,7 +266,7 @@ fun ReadingListScreen(
 			TopAppBar(
 				title = {},
 				navigationIcon = {
-					TextButton(onClick = onSignOut, colors = brandTextButtonColors()) { Text(text = "Sign out") }
+					TextButton(onClick = onSignOut, colors = brandTextButtonColors()) { Text(text = stringResource(R.string.readlist_sign_out)) }
 				},
 				actions = {
 					if (state.offersReadlistSwitching) {
@@ -275,7 +279,7 @@ fun ReadingListScreen(
 					}
 					if (state.offlineDownloadHref != null) {
 						IconButton(onClick = viewModel::downloadUnreadOffline, enabled = state.offlineDownload == null) {
-							Icon(imageVector = Glyph.DOWNLOAD_CIRCLE, contentDescription = OFFLINE_DOWNLOAD_BUTTON_LABEL)
+							Icon(imageVector = Glyph.DOWNLOAD_CIRCLE, contentDescription = stringResource(R.string.offline_download_button))
 						}
 					}
 					for (affordance in state.collectionAffordances) {
@@ -310,15 +314,17 @@ fun ReadingListScreen(
 				state.sharedArticlesDrop?.let { drop ->
 					SharedArticlesDropRow(
 						drop = drop,
+						translations = translations,
 						onToggle = viewModel::toggleSharedArticlesDrop,
 						onExplain = { explained ->
-							SharedArticlesDropPresentation.explanation(explained)?.let { dropExplanation = it }
+							SharedArticlesDropPresentation.explanation(explained, translations)?.let { dropExplanation = it }
 						},
 					)
 				}
 				state.offlineDownloadStatus?.let { status ->
 					OfflineDownloadRow(
 						status = status,
+						translations = translations,
 						onDismiss = viewModel::closeOfflineDownload,
 						onContinue = viewModel::downloadUnreadOffline,
 					)
@@ -342,7 +348,7 @@ fun ReadingListScreen(
 					when {
 						state.isLoading && state.articles.isEmpty() ->
 							CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-						state.articles.isEmpty() -> EmptyState(isOffline = state.isOffline, modifier = Modifier.align(Alignment.Center))
+						state.articles.isEmpty() -> EmptyState(isOffline = state.isOffline, translations = translations, modifier = Modifier.align(Alignment.Center))
 						else -> ArticleList(
 							state = state,
 							clock = clock,
@@ -351,6 +357,7 @@ fun ReadingListScreen(
 							onRecover = viewModel::open,
 							onActivate = ::activate,
 							onLoadMore = viewModel::loadMore,
+							translations = translations,
 						)
 					}
 				}
@@ -374,14 +381,14 @@ fun ReadingListScreen(
 			} else if (errorText != null) {
 				Banner(
 					text = errorText,
-					tone = BannerTone.ofError(errorText),
+					tone = BannerTone.ofError(errorText, translations),
 					onDismiss = viewModel::dismissError,
 					modifier = bottom,
 				)
 			} else if (offlineDownloadFailureText != null) {
 				Banner(
 					text = offlineDownloadFailureText,
-					tone = BannerTone.ofError(offlineDownloadFailureText),
+					tone = BannerTone.ofError(offlineDownloadFailureText, translations),
 					onDismiss = viewModel::dismissOfflineDownloadFailure,
 					modifier = bottom,
 				)
@@ -400,6 +407,7 @@ fun ReadingListScreen(
 		key(presentation.id) {
 			ReaderSheet(
 				readerUrl = presentation.readerUrl,
+				translations = translations,
 				mintSession = viewModel::mintReaderSession,
 				offlineSource = { viewModel.offlineSource(presentation.readerUrl) },
 				onLoadChanged = { phase, cacheMode -> viewModel.readerLoadChanged(presentation.readerUrl, phase, cacheMode) },
@@ -448,7 +456,7 @@ fun ReadingListScreen(
 		AlertDialog(
 			onDismissRequest = { pendingDestructive = null },
 			title = { Text(text = pending.label) },
-			text = { Text(text = "This can't be undone.") },
+			text = { Text(text = stringResource(R.string.readlist_pending_irreversible)) },
 			confirmButton = {
 				TextButton(
 					onClick = { confirmDestructive(pending) },
@@ -459,7 +467,7 @@ fun ReadingListScreen(
 			},
 			dismissButton = {
 				TextButton(onClick = { pendingDestructive = null }, colors = brandTextButtonColors()) {
-					Text(text = "Cancel")
+					Text(text = stringResource(R.string.readlist_pending_cancel))
 				}
 			},
 		)
@@ -470,7 +478,7 @@ fun ReadingListScreen(
 			onDismissRequest = { dropExplanation = null },
 			text = { Text(text = explanation) },
 			confirmButton = {
-				TextButton(onClick = { dropExplanation = null }, colors = brandTextButtonColors()) { Text(text = "OK") }
+				TextButton(onClick = { dropExplanation = null }, colors = brandTextButtonColors()) { Text(text = stringResource(R.string.readlist_notice_ok)) }
 			},
 		)
 	}
@@ -485,6 +493,7 @@ fun ReadingListScreen(
 @Composable
 private fun SharedArticlesDropRow(
 	drop: SharedArticlesDrop,
+	translations: Translations,
 	onToggle: (Readlist) -> Unit,
 	onExplain: (SharedArticlesDrop) -> Unit,
 ) {
@@ -515,7 +524,7 @@ private fun SharedArticlesDropRow(
 			modifier = Modifier.size(18.dp),
 		)
 		Text(
-			text = SharedArticlesDropPresentation.title(drop),
+			text = SharedArticlesDropPresentation.title(drop, translations),
 			style = MaterialTheme.typography.bodySmall,
 			color = titleTint,
 			modifier = Modifier.weight(1f),
@@ -532,7 +541,7 @@ private fun SharedArticlesDropRow(
 }
 
 @Composable
-private fun OfflineDownloadRow(status: OfflineDownloadStatus, onDismiss: () -> Unit, onContinue: () -> Unit) {
+private fun OfflineDownloadRow(status: OfflineDownloadStatus, translations: Translations, onDismiss: () -> Unit, onContinue: () -> Unit) {
 	val brand = LocalBrandColors.current
 	Row(
 		modifier = Modifier
@@ -553,15 +562,15 @@ private fun OfflineDownloadRow(status: OfflineDownloadStatus, onDismiss: () -> U
 				gapSize = 0.dp,
 				drawStopIndicator = {},
 			)
-			Text(text = status.label, style = MaterialTheme.typography.bodySmall, color = brand.textSecondary)
+			Text(text = status.label(translations), style = MaterialTheme.typography.bodySmall, color = brand.textSecondary)
 		}
 		if (status.offersContinue) {
 			TextButton(onClick = onContinue, modifier = Modifier.heightIn(min = 48.dp), colors = brandTextButtonColors()) {
-				Text(OFFLINE_DOWNLOAD_CONTINUE_LABEL)
+				Text(stringResource(R.string.offline_download_continue))
 			}
 		}
 		IconButton(onClick = onDismiss) {
-			Icon(imageVector = Glyph.CLOSE_CIRCLE, contentDescription = status.dismissLabel, tint = brand.textSecondary)
+			Icon(imageVector = Glyph.CLOSE_CIRCLE, contentDescription = status.dismissLabel(translations), tint = brand.textSecondary)
 		}
 	}
 }
@@ -580,7 +589,7 @@ private fun ReadlistSwitcher(
 ) {
 	var open by remember { mutableStateOf(false) }
 	IconButton(onClick = { open = true }) {
-		Icon(imageVector = Glyph.LIST, contentDescription = "Readlists")
+		Icon(imageVector = Glyph.LIST, contentDescription = stringResource(R.string.readlist_readlists_title))
 	}
 	DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
 		for (item in menu) {
@@ -679,11 +688,12 @@ private fun TabStrip(
 	selectedHref: String?,
 	onSelect: (String) -> Unit,
 ) {
+	val filterLabel = stringResource(R.string.readlist_filter)
 	SingleChoiceSegmentedButtonRow(
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(horizontal = 16.dp, vertical = 8.dp)
-			.semantics { contentDescription = "Filter" },
+			.semantics { contentDescription = filterLabel },
 	) {
 		tabs.forEachIndexed { index, tab ->
 			SegmentedButton(
@@ -706,6 +716,7 @@ private fun ArticleList(
 	onRecover: (SirenLink) -> Unit,
 	onActivate: (Affordance) -> Unit,
 	onLoadMore: suspend () -> Unit,
+	translations: Translations,
 ) {
 	LazyColumn(modifier = Modifier.fillMaxSize()) {
 		itemsIndexed(state.articles, key = { _, article -> article.id }) { index, article ->
@@ -715,6 +726,7 @@ private fun ArticleList(
 				clock = clock,
 				processingReceivedAt = state.processingReceivedAt[article.id],
 				isAvailableOffline = state.isAvailableOffline(article, now = clock.instant()),
+				translations = translations,
 				onOpen = { onOpen(article) },
 				onOpenOriginal = onOpenOriginal,
 				onRecover = { article.uploadAgainLink?.let(onRecover) },
@@ -757,6 +769,7 @@ private fun ArticleItem(
 	onOpenOriginal: (String) -> Unit,
 	onRecover: () -> Unit,
 	onActivate: (Affordance) -> Unit,
+	translations: Translations,
 ) {
 	val scope = rememberCoroutineScope()
 	val swipe = rememberSwipeToDismissBoxState()
@@ -784,6 +797,7 @@ private fun ArticleItem(
 					clock = clock,
 					processingReceivedAt = processingReceivedAt,
 					isAvailableOffline = isAvailableOffline,
+					translations = translations,
 					onOpen = onOpen,
 					onOpenOriginal = onOpenOriginal,
 					onRecover = onRecover,
@@ -830,6 +844,7 @@ private fun ArticleItem(
 					clock = clock,
 					processingReceivedAt = processingReceivedAt,
 					isAvailableOffline = isAvailableOffline,
+					translations = translations,
 					onOpen = onOpen,
 					onOpenOriginal = onOpenOriginal,
 					onRecover = onRecover,
@@ -967,7 +982,7 @@ private fun Modifier.longPressAheadOfTap(onLongPress: () -> Unit): Modifier =
 	}
 
 @Composable
-private fun EmptyState(isOffline: Boolean, modifier: Modifier = Modifier) {
+private fun EmptyState(isOffline: Boolean, translations: Translations, modifier: Modifier = Modifier) {
 	Column(
 		modifier = modifier.padding(40.dp),
 		verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -981,14 +996,14 @@ private fun EmptyState(isOffline: Boolean, modifier: Modifier = Modifier) {
 		)
 		if (isOffline) {
 			Text(
-				text = OfflineReading.EMPTY_LIST_TEXT,
+				text = translations.text(TranslationKey.OFFLINE_EMPTY_LIST),
 				style = MaterialTheme.typography.titleMedium,
 				textAlign = TextAlign.Center,
 			)
 		} else {
-			Text(text = "Nothing saved yet", style = MaterialTheme.typography.titleMedium)
+			Text(text = stringResource(R.string.readlist_empty_title), style = MaterialTheme.typography.titleMedium)
 			Text(
-				text = "Open a link in any app, tap Share, and choose Readplace. Tap + for help.",
+				text = stringResource(R.string.readlist_empty_body),
 				style = MaterialTheme.typography.bodyMedium,
 				color = MaterialTheme.colorScheme.onSurfaceVariant,
 				textAlign = TextAlign.Center,
@@ -1019,7 +1034,7 @@ private fun Banner(text: String, tone: BannerTone, onDismiss: () -> Unit, modifi
 			modifier = Modifier.weight(1f),
 		)
 		IconButton(onClick = onDismiss) {
-			Icon(imageVector = Glyph.CLOSE_CIRCLE, contentDescription = "Dismiss", tint = ink)
+			Icon(imageVector = Glyph.CLOSE_CIRCLE, contentDescription = stringResource(R.string.readlist_dismiss), tint = ink)
 		}
 	}
 }

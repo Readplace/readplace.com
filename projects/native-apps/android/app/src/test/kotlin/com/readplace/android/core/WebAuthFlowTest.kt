@@ -150,7 +150,7 @@ class WebAuthFlowTest {
 	@Test
 	fun `a failed presentation surfaces the presenter's account and exchanges no code`() = runTest {
 		val presentation = WebAuthPresentation.Failure(
-			AuthFlowError.PresentationFailed.SIGN_IN_PAGE_DID_NOT_OPEN,
+			EnUsTranslations.text(TranslationKey.ERROR_AUTH_SIGN_IN_PAGE_DID_NOT_OPEN),
 		)
 
 		val error = failureOf(flow { presentation }.start(request()))

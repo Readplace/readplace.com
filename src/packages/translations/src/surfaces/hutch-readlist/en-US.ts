@@ -494,6 +494,11 @@ export const enUS = {
 				site: "open on {site}",
 				source: "open on the source",
 			},
+			preparing: {
+				book: "Taking a while — we're still preparing this book.",
+				audio: "Taking a while — we're still preparing this audio.",
+				video: "Taking a while — we're still preparing this video.",
+			},
 		},
 	},
 	readlistMove: {

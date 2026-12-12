@@ -69,7 +69,7 @@ struct ReadingListView: View {
 					) { hint in Task { await openHint(hint) } }
 				}
 				if !viewModel.tabs.isEmpty {
-					Picker("Filter", selection: tabSelection) {
+					Picker(CatalogText.readingListFilter.text, selection: tabSelection) {
 						ForEach(viewModel.tabs) { tab in
 							Text(tab.label).tag(Optional(tab.id))
 						}
@@ -103,12 +103,12 @@ struct ReadingListView: View {
 				}
 				.toolbar {
 					ToolbarItem(placement: .navigationBarLeading) {
-						Button("Sign out") { Task { await signOut() } }
+						Button(CatalogText.readingListSignOut.text) { Task { await signOut() } }
 					}
 					ToolbarItemGroup(placement: .navigationBarTrailing) {
 						if viewModel.offersReadlistSwitching {
 							Menu {
-								Picker("Readlist", selection: readlistSelection) {
+								Picker(CatalogText.readingListReadlistPicker.text, selection: readlistSelection) {
 									ForEach(viewModel.readlistMenu) { item in
 										Label(item.displayedLabel, systemImage: item.badgeSystemImage)
 											.tag(Optional(item.href))
@@ -121,7 +121,7 @@ struct ReadingListView: View {
 							} label: {
 								Image(systemName: "line.3.horizontal")
 							}
-							.accessibilityLabel("Readlists")
+							.accessibilityLabel(CatalogText.readingListReadlistsMenu.text)
 						}
 						if viewModel.offlineDownloadHref != nil {
 							Button {
@@ -131,7 +131,7 @@ struct ReadingListView: View {
 							}
 							.disabled(viewModel.offlineDownload != nil)
 							.tint(OfflineReading.downloadControlTint)
-							.accessibilityLabel("Download unread for offline reading")
+							.accessibilityLabel(CatalogText.readingListDownloadUnread.text)
 						}
 						ForEach(viewModel.collectionAffordances) { affordance in
 							Button {
@@ -213,7 +213,7 @@ struct ReadingListView: View {
 					.ignoresSafeArea()
 				}
 				.confirmationDialog(
-					pendingDestructive?.affordance.label ?? "Are you sure?",
+					pendingDestructive?.affordance.label ?? CatalogText.readingListDestructiveConfirmFallbackTitle.text,
 					isPresented: Binding(
 						get: { pendingDestructive != nil },
 						set: { if !$0 { pendingDestructive = nil } }
@@ -224,16 +224,16 @@ struct ReadingListView: View {
 					Button(pending.affordance.label, role: .destructive) {
 						confirmDestructive(pending)
 					}
-					Button("Cancel", role: .cancel) { pendingDestructive = nil }
+					Button(CatalogText.readingListDestructiveConfirmCancel.text, role: .cancel) { pendingDestructive = nil }
 				} message: { _ in
-					Text("This can't be undone.")
+					Text(CatalogText.readingListDestructiveConfirmMessage.text)
 				}
 				.alert(
 					"",
 					isPresented: $showingDropExplanation,
 					presenting: viewModel.sharedArticlesDrop.flatMap(SharedArticlesDropPresentation.explanation(for:))
 				) { _ in
-					Button("OK") {}
+					Button(CatalogText.readingListDropExplanationOk.text) {}
 				} message: { explanation in
 					Text(explanation)
 				}
@@ -479,10 +479,10 @@ struct ReadingListEmptyState: View {
 					.foregroundStyle(Color.brandTextPrimary)
 					.multilineTextAlignment(.center)
 			} else {
-				Text("Nothing saved yet")
+				Text(CatalogText.readingListEmptyTitle.text)
 					.font(.headline)
 					.foregroundStyle(Color.brandTextPrimary)
-				Text("Open a link in any app, tap Share, and choose Readplace. Tap + for help.")
+				Text(CatalogText.readingListEmptyBody.text)
 					.font(.subheadline)
 					.foregroundStyle(Color.brandTextSecondary)
 					.multilineTextAlignment(.center)
@@ -529,7 +529,7 @@ struct OfflineDownloadRow: View {
 			}
 			.progressViewStyle(.linear)
 			if case .resumable = state {
-				Button("Continue", action: onContinue)
+				Button(CatalogText.offlineDownloadContinue.text, action: onContinue)
 					.font(.footnote.weight(.semibold))
 					.buttonStyle(.borderless)
 					.frame(minHeight: 44)
@@ -562,8 +562,8 @@ struct OfflineDownloadRow: View {
 
 	private var dismissLabel: String {
 		switch state {
-		case .running: return "Cancel download"
-		case .resumable: return "Dismiss download"
+		case .running: return CatalogText.offlineDownloadCancel.text
+		case .resumable: return CatalogText.offlineDownloadDismiss.text
 		}
 	}
 }

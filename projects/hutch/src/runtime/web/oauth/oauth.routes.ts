@@ -20,6 +20,8 @@ import type {
 import assert from "node:assert";
 import { viewerOf } from "@packages/viewer-identity";
 import { SESSION_COOKIE_NAME } from "@packages/web-session";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAuth } from "@packages/translations/hutch-auth";
 import { Base } from "../base.component";
 import type { BuildBannerState } from "../banner-state";
 import { createRateLimitMiddleware } from "../middleware/rate-limit";
@@ -33,6 +35,8 @@ import { captureOAuthBody } from "../../oauth-refresh/request-body";
 import { initTokenRevocation } from "./token-revocation";
 import { CONSENT_DISCLOSURE_VERSION } from "./consent-copy";
 import { describeSignInDevice } from "./sign-in-device";
+
+const { t } = translator(hutchAuth, DEFAULT_LOCALE);
 
 const authorizeRequestSchema = z.object({
 	client_id: z.string(),
@@ -340,7 +344,7 @@ export function initOAuthRoutes(deps: OAuthRouteDeps): Router {
 			}
 
 			if (req.body.action !== "approve" || req.body.disclosure_version !== CONSENT_DISCLOSURE_VERSION) {
-				res.status(400).json({ error: "invalid_request", error_description: "Reopen the authorization page and choose Allow access to connect this app." });
+				res.status(400).json({ error: "invalid_request", error_description: t("oauthConsent.consentRequired") });
 				return;
 			}
 			next();

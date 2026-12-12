@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.readplace.android.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -40,13 +41,13 @@ fun AgeVerificationPrompt(onOpenPlay: () -> Unit, onDismiss: () -> Unit, modifie
 		shadowElevation = 6.dp,
 	) {
 		Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-			Text(text = "Google Play needs to confirm your age", style = MaterialTheme.typography.titleMedium)
+			Text(text = stringResource(R.string.age_verification_title), style = MaterialTheme.typography.titleMedium)
 			Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
 				TextButton(onClick = onDismiss, colors = brandTextButtonColors()) {
 					Text(text = stringResource(android.R.string.cancel))
 				}
 				TextButton(onClick = onOpenPlay, colors = brandTextButtonColors()) {
-					Text(text = "Open Google Play")
+					Text(text = stringResource(R.string.age_verification_open_play))
 				}
 			}
 		}

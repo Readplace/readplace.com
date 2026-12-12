@@ -36,7 +36,7 @@ class OfflineReadingTest {
 	fun `the banner sentence is the iOS sentence`() {
 		assertEquals(
 			"Your internet is not working, your reading is offline. Readplace is read-only until you're back online.",
-			OfflineReading.BANNER_TEXT,
+			EnUsTranslations.text(TranslationKey.OFFLINE_BANNER),
 		)
 	}
 
@@ -44,7 +44,7 @@ class OfflineReadingTest {
 	fun `the empty-list sentence is the iOS sentence`() {
 		assertEquals(
 			"You're offline. Your reading list will appear once you're back online.",
-			OfflineReading.EMPTY_LIST_TEXT,
+			EnUsTranslations.text(TranslationKey.OFFLINE_EMPTY_LIST),
 		)
 	}
 }

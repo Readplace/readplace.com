@@ -45,7 +45,7 @@ const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
  * the page cannot keep describing an app whose store listing does not exist. */
 const NATIVE_APP_SEO = {
 	iphone: {
-		pitch: "get the iPhone app on the App Store",
+		pitch: t("installPage.meta.appPitches.iphone"),
 		shareSheet: t("installPage.structuredData.shareSheets.iphone"),
 		structuredData: {
 			"@context": "https://schema.org",
@@ -70,7 +70,7 @@ const NATIVE_APP_SEO = {
 		},
 	},
 	android: {
-		pitch: "get the Android app on Google Play",
+		pitch: t("installPage.meta.appPitches.android"),
 		shareSheet: t("installPage.structuredData.shareSheets.android"),
 		structuredData: {
 			"@context": "https://schema.org",
@@ -466,7 +466,10 @@ export function InstallPage(params: {
 	return {
 		seo: {
 			title: t("installPage.meta.title"),
-			description: `Install the Readplace browser extension for ${BROWSER_EXTENSIONS_OR}, ${Object.values(NATIVE_APP_SEO).map((app) => app.pitch).join(", ")}, connect your AI assistant, or sync saved articles into Obsidian.`,
+			description: t("installPage.meta.description", {
+				browsers: BROWSER_EXTENSIONS_OR,
+				appPitches: Object.values(NATIVE_APP_SEO).map((app) => app.pitch).join(", "),
+			}),
 			canonicalUrl: "https://readplace.com/install",
 			appleItunesApp: APPLE_ITUNES_APP_META,
 			ogImage: `${params.staticBaseUrl}/screenshots/og-install-1200x630.png`,

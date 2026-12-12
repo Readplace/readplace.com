@@ -1,3 +1,8 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchApi } from "@packages/translations/hutch-api";
+
+const { t } = translator(hutchApi, DEFAULT_LOCALE);
+
 /**
  * The slogans every human-visible surface rotates through, served at
  * `/slogans` so a client can pick up an edit without shipping a new build.
@@ -12,12 +17,12 @@
  * and a client whose fetch failed all show.
  */
 export const SLOGANS = [
-	"A warm, dependable place for your reading list.",
-	"Paste a link. Read it clean.",
-	"Your reading list, without the noise.",
-	"Your reading universe. Here.",
-	"Read what matters",
-	"It just works. - Matthew Motz",
+	t("slogans.dependablePlace"),
+	t("slogans.pasteALink"),
+	t("slogans.withoutTheNoise"),
+	t("slogans.readingUniverse"),
+	t("slogans.readWhatMatters"),
+	t("slogans.itJustWorksQuote"),
 ] as const satisfies readonly string[];
 
 export const CANONICAL_SLOGAN = SLOGANS[0];

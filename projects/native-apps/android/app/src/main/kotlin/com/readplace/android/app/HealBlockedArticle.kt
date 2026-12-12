@@ -4,6 +4,8 @@ import com.readplace.android.core.CaptureTrigger
 import com.readplace.android.core.CapturedPage
 import com.readplace.android.core.HtmlCapturing
 import com.readplace.android.core.ReadplaceApi
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
 import com.readplace.android.share.saveContentForm
 
 enum class CaptureEnding { Copied, NotCopied }
@@ -15,12 +17,12 @@ enum class HealBlockedOutcome {
 	PAGE_NOT_SERVED,
 	;
 
-	val failureText: String?
-		get() = when (this) {
+	fun failureText(translations: Translations): String? =
+		when (this) {
 			HEALED -> null
-			CAPTURE_WAS_EMPTY -> "This device couldn't capture that page either — the site returned nothing to save."
-			NO_SAVE_CONTENT_ACTION -> "The server offered no way to save the captured page."
-			PAGE_NOT_SERVED -> "This device couldn't load the article either — the site answered with an error page instead of it."
+			CAPTURE_WAS_EMPTY -> translations.text(TranslationKey.HEAL_CAPTURE_WAS_EMPTY)
+			NO_SAVE_CONTENT_ACTION -> translations.text(TranslationKey.HEAL_NO_SAVE_CONTENT_ACTION)
+			PAGE_NOT_SERVED -> translations.text(TranslationKey.HEAL_PAGE_NOT_SERVED)
 		}
 
 	val ending: CaptureEnding

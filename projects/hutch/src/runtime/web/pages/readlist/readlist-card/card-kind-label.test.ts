@@ -30,8 +30,8 @@ function bookLabel(input: { wordCount: number; estimatedReadTime: number; sectio
 	});
 }
 
-const AUDIO_KIND: CardKind = { name: "audio", label: "Audio", noun: "audio", icon: "headphones" };
-const VIDEO_KIND: CardKind = { name: "video", label: "Video", noun: "video", icon: "video" };
+const AUDIO_KIND: CardKind = { name: "audio", label: "Audio", icon: "headphones" };
+const VIDEO_KIND: CardKind = { name: "video", label: "Video", icon: "video" };
 
 describe("cardKindLabel", () => {
 	it("labels a book with its chapters and its read time", () => {
@@ -90,7 +90,6 @@ describe("cardKindOf", () => {
 		expect(cardKindOf(book({ wordCount: 0, estimatedReadTime: 0, sectionCount: undefined }))?.kind).toEqual({
 			name: "book",
 			label: "Book",
-			noun: "book",
 			icon: "book",
 		});
 	});
@@ -105,7 +104,6 @@ describe("cardKindOf", () => {
 		).toEqual({
 			name: "audio",
 			label: "Audio",
-			noun: "audio",
 			icon: "headphones",
 		});
 	});

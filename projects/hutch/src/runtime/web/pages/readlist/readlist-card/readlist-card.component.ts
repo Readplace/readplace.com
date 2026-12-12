@@ -160,7 +160,7 @@ export function toReadlistCardDisplayModel(
 					url: article.url,
 					siteName: article.siteName,
 					hasOrigin: article.hasOrigin,
-					kindNoun: article.kind?.noun,
+					kind: article.kind?.name,
 				})
 			: "",
 	};

@@ -46,18 +46,21 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.readplace.android.BuildConfig
+import com.readplace.android.R
 import com.readplace.android.app.HtmlCaptor
 import com.readplace.android.app.LocalBrandColors
 import com.readplace.android.app.LocalIsDarkTheme
 import com.readplace.android.app.PreferenceReaderChoiceStorage
 import com.readplace.android.app.ProcessCredentials
 import com.readplace.android.app.ReadplaceTheme
+import com.readplace.android.app.ResourceTranslations
 import com.readplace.android.core.AppConfig
 import com.readplace.android.core.DiscoveryHttpCache
 import com.readplace.android.core.EphemeralCookieJar
@@ -67,6 +70,7 @@ import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.ServerMessage
 import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.SharedArticlesDrop
+import com.readplace.android.core.Translations
 import com.readplace.android.core.UnseenSave
 import com.readplace.android.core.UploadJobStore
 import kotlinx.coroutines.CompletableDeferred
@@ -80,7 +84,8 @@ import kotlin.time.Duration.Companion.seconds
  * The share target's composition root.
  */
 class ShareActivity : ComponentActivity() {
-	private val sheet = ShareSheetState()
+	private val sheet by lazy { ShareSheetState(getString(R.string.share_progress_preparing)) }
+	private val translations by lazy { ResourceTranslations(resources) }
 	private val hold = ShareSheetHold(holdDuration = 3.seconds)
 
 	override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,6 +95,7 @@ class ShareActivity : ComponentActivity() {
 			ReadplaceTheme {
 				ShareSheet(
 					sheet = sheet,
+					translations = translations,
 					onDismiss = hold::end,
 					onEnded = ::finish,
 				)
@@ -127,6 +133,7 @@ class ShareActivity : ComponentActivity() {
 			shareTarget = shareTarget,
 			readlistChooser = ReadlistChooser { drops -> chooseReadlists(drops) },
 			clock = Clock.systemUTC(),
+			translations = translations,
 		)
 	}
 
@@ -147,7 +154,7 @@ class ShareActivity : ComponentActivity() {
 	}
 
 	private suspend fun runJourney(saver: SaveSharedPage) {
-		sheet.status = "Saving…"
+		sheet.status = getString(R.string.share_progress_saving)
 		val shared = ShareExtractor.extract(ShareIntentReader(contentResolver).read(intent))
 
 		val sharedPdf = shared?.pdf?.let { pdf ->
@@ -164,7 +171,7 @@ class ShareActivity : ComponentActivity() {
 					// costs nothing the reader was promised.
 					sheet.canDismiss = true
 				},
-				onStillSaving = { sheet.status = "Still saving…" },
+				onStillSaving = { sheet.status = getString(R.string.share_progress_still_saving) },
 			)
 			sheet.outcome = outcome
 			sheet.canDismiss = true
@@ -174,8 +181,8 @@ class ShareActivity : ComponentActivity() {
 	}
 }
 
-internal class ShareSheetState {
-	var status by mutableStateOf("Preparing…")
+internal class ShareSheetState(initialStatus: String) {
+	var status by mutableStateOf(initialStatus)
 	var notice by mutableStateOf<List<ServerMessage>>(emptyList())
 	var outcome by mutableStateOf<SaveSharedOutcome?>(null)
 
@@ -192,12 +199,13 @@ internal class ShareSheetState {
 @Composable
 internal fun ShareSheet(
 	sheet: ShareSheetState,
+	translations: Translations,
 	onDismiss: () -> Unit,
 	onEnded: () -> Unit,
 ) {
 	val brand = LocalBrandColors.current
 	val haptics = LocalHapticFeedback.current
-	val status = sheet.outcome?.let { ShareStatusPresentation.of(it) }
+	val status = sheet.outcome?.let { ShareStatusPresentation.of(it, translations) }
 
 	BackHandler { if (sheet.canDismiss) onDismiss() }
 
@@ -315,12 +323,12 @@ private fun ReadlistChooserCard(
 				verticalArrangement = Arrangement.spacedBy(4.dp),
 			) {
 				Text(
-					text = "Where do shared articles drop?",
+					text = stringResource(R.string.share_chooser_title),
 					style = MaterialTheme.typography.titleMedium,
 					textAlign = TextAlign.Center,
 				)
 				Text(
-					text = "Tick none and I'll drop them in your main readlist.",
+					text = stringResource(R.string.share_chooser_caption),
 					style = MaterialTheme.typography.bodySmall,
 					color = MaterialTheme.colorScheme.onSurfaceVariant,
 					textAlign = TextAlign.Center,
@@ -347,7 +355,7 @@ private fun ReadlistChooserCard(
 				}
 			}
 			Button(onClick = { onDone(ticked.toSet()) }) {
-				Text(text = "Done")
+				Text(text = stringResource(R.string.share_done))
 			}
 		}
 	}

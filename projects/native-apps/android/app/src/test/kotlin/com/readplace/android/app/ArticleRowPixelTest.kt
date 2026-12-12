@@ -15,6 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Clock
@@ -62,6 +63,7 @@ class ArticleRowPixelTest {
 				clock = Clock.fixed(Instant.parse("2026-11-12T00:00:00Z"), ZoneOffset.UTC),
 				processingReceivedAt = null,
 				isAvailableOffline = false,
+				translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
 				onOpen = {},
 				onOpenOriginal = {},
 				onRecover = {},

@@ -35,8 +35,8 @@ struct WebDialog: Equatable {
 		WebDialog(
 			message: message,
 			choices: [
-				Choice(title: "Cancel", style: .cancel, answer: false),
-				Choice(title: "OK", style: .destructive, answer: true),
+				Choice(title: CatalogText.webDialogCancel.text, style: .cancel, answer: false),
+				Choice(title: CatalogText.webDialogOk.text, style: .destructive, answer: true),
 			],
 			unpresentedAnswer: false
 		)
@@ -46,7 +46,7 @@ struct WebDialog: Equatable {
 	static func alert(message: String) -> WebDialog {
 		WebDialog(
 			message: message,
-			choices: [Choice(title: "OK", style: .default, answer: true)],
+			choices: [Choice(title: CatalogText.webDialogOk.text, style: .default, answer: true)],
 			unpresentedAnswer: true
 		)
 	}

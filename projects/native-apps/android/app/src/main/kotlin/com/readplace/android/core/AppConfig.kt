@@ -83,11 +83,6 @@ object AppConfig {
 	 * before there is a session to walk the Siren entry point with. */
 	const val SLOGANS_PATH = "/slogans"
 
-	/** Shown until the fetched list arrives, and kept if it never does. Sign-in is
-	 * the app's first screen and often its first network call, so the slogan cannot
-	 * depend on that call succeeding. */
-	const val FALLBACK_SLOGAN = "Your #1 AI-Powered Reading List."
-
 	/** A stock Chrome-on-Android user agent for the WebViews. Android's own WebView
 	 * UA carries a `; wv` token that some sites degrade or refuse, and the capture
 	 * WebView needs sites to serve their normal page. This is the one place the

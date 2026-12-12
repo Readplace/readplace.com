@@ -16,9 +16,12 @@ import com.readplace.android.core.ServerMessage
 import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.TokenStore
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
 import com.readplace.android.core.UnseenSave
 import com.readplace.android.core.UploadJob
 import com.readplace.android.core.UploadJobStore
+import com.readplace.android.core.messageOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -63,6 +66,7 @@ class SaveSharedPage(
 	private val shareTarget: ShareTarget,
 	private val readlistChooser: ReadlistChooser,
 	private val clock: Clock,
+	private val translations: Translations,
 	private val stillSavingAfter: Duration = 4.seconds,
 ) {
 	/**
@@ -108,7 +112,8 @@ class SaveSharedPage(
 			} catch (cancelled: CancellationException) {
 				throw cancelled
 			} catch (error: Exception) {
-				val message = error.message ?: "Save failed."
+				val message = messageOf(error, translations)
+					?: translations.text(TranslationKey.SHARE_STATUS_FAILED_FALLBACK)
 				if (error is ApiError.Server && error.isDailySaveLimit) {
 					SaveSharedOutcome.DailySaveLimitReached(message)
 				} else {

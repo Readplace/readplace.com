@@ -166,7 +166,7 @@ private struct ReaderSkeletonView: View {
 		.background(Color.brandSurface)
 		.onAppear { sweep = true }
 		.accessibilityElement()
-		.accessibilityLabel("Opening reader")
+		.accessibilityLabel(CatalogText.readerOpening.text)
 	}
 
 	private func bar(_ width: CGFloat?, _ height: CGFloat) -> some View {
@@ -209,14 +209,14 @@ private struct ReaderUnavailableView: View {
 			Image(systemName: "wifi.slash")
 				.font(.system(size: 40))
 				.foregroundStyle(Color.brandTextSecondary)
-			Text("Couldn't open the reader")
+			Text(CatalogText.readerOpenFailedTitle.text)
 				.font(.headline)
 				.foregroundStyle(Color.brandTextPrimary)
-			Text("Check your connection and try again.")
+			Text(CatalogText.readerOpenFailedBody.text)
 				.font(.subheadline)
 				.foregroundStyle(Color.brandTextSecondary)
 				.multilineTextAlignment(.center)
-			Button("Close", action: onClose)
+			Button(CatalogText.readerOpenFailedClose.text, action: onClose)
 				.buttonStyle(.borderedProminent)
 				.tint(.brandPrimaryFill)
 				.padding(.top, 4)

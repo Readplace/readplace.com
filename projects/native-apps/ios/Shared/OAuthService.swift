@@ -10,11 +10,11 @@ enum OAuthError: LocalizedError {
 
 	var errorDescription: String? {
 		switch self {
-		case .tokenExchangeFailed(let status): return "Token exchange failed (HTTP \(status))."
-		case .refreshFailed, .refreshUnreachable: return "Could not refresh the session. Please try again."
-		case .malformedResponse: return "The server returned an unexpected token response."
-		case .sessionChanged: return "The session changed. Please try again."
-		case .noRefreshToken: return "No refresh token is stored. Please sign in again."
+		case .tokenExchangeFailed(let status): return CatalogFormat.errorsOauthTokenExchangeFailed(status: status)
+		case .refreshFailed, .refreshUnreachable: return CatalogText.errorsOauthRefreshFailed.text
+		case .malformedResponse: return CatalogText.errorsOauthMalformedResponse.text
+		case .sessionChanged: return CatalogText.errorsOauthSessionChanged.text
+		case .noRefreshToken: return CatalogText.errorsOauthNoRefreshToken.text
 		}
 	}
 }

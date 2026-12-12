@@ -20,6 +20,7 @@ export const enUS = {
 		},
 		selfRegisteredBody: "Allow {clientName} to read and change your readlists. Its tools can save and open articles, change their read status and organize them into readlists.",
 		access: "This app can read your saved newsletter issues, including their text and summaries. It can open a signed-in browser session and use your Readplace inbox to read imported and forwarded messages. Disconnecting Gmail leaves that access in place. Disconnecting the app revokes its tokens, but a browser session it already opened can stay signed in.",
+		consentRequired: "Reopen the authorization page and choose Allow access to connect this app.",
 	},
 	authForm: {
 		pendingSave: "Saving:",

@@ -156,4 +156,8 @@ export const enUS = {
 			year: { one: "{count} year ago", other: "{count} years ago" },
 		},
 	},
+	clipboardCopy: {
+		copied: "Copied",
+		failed: "Press Ctrl+C",
+	},
 } as const;

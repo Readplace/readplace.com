@@ -95,4 +95,12 @@ export const enUS = {
 		privateNetwork: "Private-network and loopback addresses can't be saved",
 		privateItem: "Private upload links can't be saved",
 	},
+	slogans: {
+		dependablePlace: "A warm, dependable place for your reading list.",
+		pasteALink: "Paste a link. Read it clean.",
+		withoutTheNoise: "Your reading list, without the noise.",
+		readingUniverse: "Your reading universe. Here.",
+		readWhatMatters: "Read what matters",
+		itJustWorksQuote: "It just works. - Matthew Motz",
+	},
 } as const;

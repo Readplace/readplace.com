@@ -49,6 +49,29 @@ describe("findCopyViolations", () => {
 		);
 	});
 
+	it("reads a mustache in tag-name position as the element's tag and still checks that element", () => {
+		assert.deepEqual(
+			check('<{{rail.tag}} class="rail"{{#each rail.attributes}} {{name}}="{{value}}"{{/each}} data-test-rail>{{t "page.heading"}}</{{rail.tag}}>'),
+			[],
+		);
+		assert.deepEqual(check('<{{rail.tag}} class="rail" aria-label="Notes"><p>Shown</p></{{rail.tag}}><p>After</p>'), [
+			'aria-label="Notes"',
+			"Shown",
+			"After",
+		]);
+	});
+
+	it("ignores key names in kbd, but not the copy around them or in their attributes", () => {
+		assert.deepEqual(check("<p>{{before}}<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>{{after}}</p>"), []);
+		assert.deepEqual(check('<p>Press <kbd title="Control">Ctrl</kbd></p>'), ["Press", 'title="Control"']);
+	});
+
+	it("ignores an exempt token split across inline elements, but not its attributes or a longer phrase", () => {
+		assert.deepEqual(check('<span class="brand">Read<span class="brand__tail">place</span></span>'), []);
+		assert.deepEqual(check('<a title="Home"><span>Read<span>place</span></span></a>'), ['title="Home"']);
+		assert.deepEqual(check("<p>Read<span>place</span> later</p>"), ["Read", "later", "place"]);
+	});
+
 	it("reports copy in the attributes a reader or assistive tech meets", () => {
 		assert.deepEqual(
 			check(

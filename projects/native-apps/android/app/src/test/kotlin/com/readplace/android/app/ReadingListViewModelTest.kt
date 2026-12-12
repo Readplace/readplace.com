@@ -10,6 +10,7 @@ import com.readplace.android.core.AppConfig
 import com.readplace.android.core.Article
 import com.readplace.android.core.ContentState
 import com.readplace.android.core.CrawlEstimate
+import com.readplace.android.core.EnUsTranslations
 import com.readplace.android.core.EphemeralCookieJar
 import com.readplace.android.core.InMemoryReaderChoiceStorage
 import com.readplace.android.core.LastViewedReadlist
@@ -21,7 +22,6 @@ import com.readplace.android.core.OfflineDownloadRun
 import com.readplace.android.core.OfflineReaderCopy
 import com.readplace.android.core.OfflineReaderPages
 import com.readplace.android.core.ReaderPageResponse
-import com.readplace.android.core.OfflineReading
 import com.readplace.android.core.OfflineReadlistSnapshot
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.RefreshToken
@@ -32,6 +32,7 @@ import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.SirenAction
 import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenKey
+import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.TokenStorage
 import com.readplace.android.core.TokenStore
 import com.readplace.android.core.UnseenSave
@@ -178,6 +179,7 @@ class ReadingListViewModelTest {
 			reportProcessingRefreshFailure = reportProcessingRefreshFailure,
 			readerCopy = readerCopy,
 			readerPages = readerPages,
+			translations = EnUsTranslations,
 			scope = backgroundScope,
 		)
 
@@ -1975,7 +1977,7 @@ class ReadingListViewModelTest {
 
 		assertEquals("a capture that uploaded nothing tells the page no copy is coming", CaptureEnding.NotCopied, ending)
 
-		assertEquals(OfflineReading.BANNER_TEXT, viewModel.state.value.errorText)
+		assertEquals(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER), viewModel.state.value.errorText)
 	}
 
 	@Test
@@ -2101,7 +2103,7 @@ class ReadingListViewModelTest {
 		job.join()
 
 		assertEquals("the capture that failed was still A's, not the reader open at completion", listOf("https://example.com/post"), healed)
-		assertEquals("A's failure surfaces on the list banner", OfflineReading.BANNER_TEXT, viewModel.state.value.errorText)
+		assertEquals("A's failure surfaces on the list banner", EnUsTranslations.text(TranslationKey.OFFLINE_BANNER), viewModel.state.value.errorText)
 		assertEquals("B stays open through A's failure — the outcome never touches the open reader", "b1", viewModel.state.value.readerPresentation?.articleId)
 		ownerScope.cancel()
 	}
@@ -5088,7 +5090,7 @@ class ReadingListViewModelTest {
 		viewModel.refresh()
 
 		assertEquals(listOf("a1", "a2"), viewModel.articleIds)
-		assertEquals(OfflineReading.BANNER_TEXT to true, viewModel.offlineState)
+		assertEquals(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER) to true, viewModel.offlineState)
 	}
 
 	@Test
@@ -5118,7 +5120,7 @@ class ReadingListViewModelTest {
 		rows = listOf(recovered)
 		model.refresh()
 		assertEquals(listOf("old"), model.articleIds)
-		assertEquals(OfflineReading.BANNER_TEXT to true, model.offlineState)
+		assertEquals(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER) to true, model.offlineState)
 
 		network.down = false
 		model.refresh()
@@ -5260,7 +5262,7 @@ class ReadingListViewModelTest {
 
 		assertEquals(listOf("/"), network.refused)
 		assertEquals(emptyList<String>(), viewModel.articleIds)
-		assertEquals(OfflineReading.BANNER_TEXT to true, viewModel.offlineState)
+		assertEquals(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER) to true, viewModel.offlineState)
 	}
 
 	@Test
@@ -5327,7 +5329,7 @@ class ReadingListViewModelTest {
 		network.down = false
 		viewModel.loadMore()
 
-		assertEquals(OfflineReading.BANNER_TEXT to true, whileOffline)
+		assertEquals(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER) to true, whileOffline)
 		assertEquals(listOf("a1", "a2", "a3", "a4"), viewModel.articleIds)
 		assertEquals(null to false, viewModel.offlineState)
 	}
@@ -5345,7 +5347,7 @@ class ReadingListViewModelTest {
 		network.down = false
 		viewModel.loadMore()
 
-		assertEquals(OfflineReading.BANNER_TEXT to true, whileOffline)
+		assertEquals(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER) to true, whileOffline)
 		assertEquals(null to false, viewModel.offlineState)
 	}
 
@@ -5420,7 +5422,7 @@ class ReadingListViewModelTest {
 		network.down = true
 		viewModel.invoke(advertisedAction(target, "update-status"))
 
-		assertEquals(OfflineReading.BANNER_TEXT, viewModel.state.value.errorText)
+		assertEquals(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER), viewModel.state.value.errorText)
 		assertEquals(listOf("a1", "a2"), viewModel.articleIds)
 	}
 
@@ -5442,7 +5444,7 @@ class ReadingListViewModelTest {
 		viewModel.refresh()
 
 		assertEquals(listOf("a2"), viewModel.articleIds)
-		assertEquals(OfflineReading.BANNER_TEXT to true, viewModel.offlineState)
+		assertEquals(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER) to true, viewModel.offlineState)
 	}
 
 	@Test
@@ -5458,7 +5460,7 @@ class ReadingListViewModelTest {
 		viewModel.loadMore()
 
 		assertEquals(listOf("a1", "a2", "a3", "a4"), viewModel.articleIds)
-		assertEquals(OfflineReading.BANNER_TEXT to true, viewModel.offlineState)
+		assertEquals(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER) to true, viewModel.offlineState)
 	}
 
 	@Test
@@ -5472,7 +5474,7 @@ class ReadingListViewModelTest {
 		viewModel.loadMore()
 
 		assertEquals(listOf("a1", "a2"), viewModel.articleIds)
-		assertEquals(OfflineReading.BANNER_TEXT, viewModel.state.value.errorText)
+		assertEquals(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER), viewModel.state.value.errorText)
 	}
 
 	@Test
@@ -5715,7 +5717,7 @@ class ReadingListViewModelTest {
 		runCurrent()
 
 		assertEquals(
-			listOf(OfflineReading.BANNER_TEXT, null),
+			listOf(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER), null),
 			listOf(viewModel.state.value.errorText, viewModel.state.value.offlineDownload),
 		)
 	}
@@ -5967,7 +5969,7 @@ class ReadingListViewModelTest {
 		runCurrent()
 
 		assertEquals(
-			listOf(OfflineReading.BANNER_TEXT, OfflineDownloadStatus.Resumable(OfflineDownloadRun(total = 2, completed = 1))),
+			listOf(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER), OfflineDownloadStatus.Resumable(OfflineDownloadRun(total = 2, completed = 1))),
 			listOf(viewModel.state.value.errorText, viewModel.state.value.offlineDownloadStatus),
 		)
 	}

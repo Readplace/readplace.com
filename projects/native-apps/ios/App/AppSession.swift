@@ -11,10 +11,10 @@ enum AuthFlowError: LocalizedError {
 
 	var errorDescription: String? {
 		switch self {
-		case .denied(let reason): return "Authorization was denied (\(reason))."
-		case .missingCode: return "No authorization code was returned."
-		case .stateMismatch: return "Security check failed (state mismatch)."
-		case .presentationFailed: return "Could not open the sign-in page. Please try again."
+		case .denied(let reason): return CatalogFormat.errorsAuthDenied(reason: reason)
+		case .missingCode: return CatalogText.errorsAuthMissingCode.text
+		case .stateMismatch: return CatalogText.errorsAuthStateMismatch.text
+		case .presentationFailed: return CatalogText.errorsAuthPresentationFailed.text
 		}
 	}
 }

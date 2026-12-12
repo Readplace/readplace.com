@@ -8,7 +8,7 @@ struct ArticleRowPresentation: Equatable {
 
 	static let thumbnailSize = CGSize(width: 72, height: 54)
 	static let thumbnailCornerRadius: CGFloat = 8
-	static let offlineBadgeLabel = "Saved offline"
+	static let offlineBadgeLabel = CatalogText.articleRowSavedOffline.text
 
 	let marker: Marker
 	let markerColor: Color
@@ -35,7 +35,7 @@ struct ArticleRowPresentation: Equatable {
 	) {
 		marker = isRead ? .readCheck : .unreadDot
 		markerColor = isRead ? .brandSuccessText : .brandPrimaryText
-		statusLabel = isRead ? "Read" : "Unread"
+		statusLabel = isRead ? CatalogText.articleRowStatusRead.text : CatalogText.articleRowStatusUnread.text
 		titleColor = isRead ? .brandTextSecondary : .brandTextPrimary
 		fill = isRead ? .brandCard : .brandSecondary
 		let savedLabel = savedAt.map { Self.savedLabel(savedAt: $0, now: now, locale: locale) }
@@ -61,7 +61,7 @@ struct ArticleRowPresentation: Equatable {
 		}
 	}
 
-	private static let almostThereLabel = "Almost there…"
+	private static let almostThereLabel = CatalogText.articleRowEstimateAlmostThere.text
 
 	private static func savedLabel(savedAt: Date, now: Date, locale: Locale) -> String {
 		let formatter = RelativeDateTimeFormatter()
@@ -71,6 +71,6 @@ struct ArticleRowPresentation: Equatable {
 	}
 
 	private static func remainingLabel(_ seconds: Int) -> String {
-		seconds > 0 ? "~\(seconds) s left" : almostThereLabel
+		seconds > 0 ? CatalogFormat.articleRowEstimateRemaining(seconds: seconds) : almostThereLabel
 	}
 }

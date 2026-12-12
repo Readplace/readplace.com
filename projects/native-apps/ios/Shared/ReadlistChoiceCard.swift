@@ -3,9 +3,9 @@ import UIKit
 
 @MainActor
 final class ReadlistChoiceCard {
-	private static let title = "Where do shared articles drop?"
-	private static let caption = "Tick none and I'll drop them in your main readlist."
-	private static let doneTitle = "Done"
+	private static let title = CatalogText.shareDropCardTitle.text
+	private static let caption = CatalogText.shareDropCardCaption.text
+	private static let doneTitle = CatalogText.shareDropCardDone.text
 	private static let touchTargetFloor = 44.0
 
 	let view = UIView()

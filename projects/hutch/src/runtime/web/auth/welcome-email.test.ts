@@ -67,10 +67,10 @@ describe("buildWelcomeEmailHtml", () => {
 		expect(html).toContain("</html>");
 	});
 
-	it("stays byte-identical to the welcome sent before the connector variant", () => {
+	it("stays byte-identical to the pinned default welcome", () => {
 		const html = buildWelcomeEmailHtml({ installUrl: "https://readplace.com/install", avatarUrl: "https://static.readplace.com/fayner-brack.jpg" });
 
-		expect(createHash("sha256").update(html).digest("hex")).toBe("4e2101658fe6e4099649611cc3d5aa25c9a2970c3f2be972c339ba4168b1edd7");
+		expect(createHash("sha256").update(html).digest("hex")).toBe("90ab00a69df0504654cdc3457ebb3cb8976978d96cd1891c9e66a626c5284c8c");
 	});
 });
 

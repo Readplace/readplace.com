@@ -13,6 +13,11 @@ import {
 	REVALIDATE_READER_MESSAGE_TYPE,
 } from "./offline-reader-protocol";
 import { DISTRACTION_FREE_BODY_CLASS } from "./base.styles";
+import {
+	CLIPBOARD_COPY_SELECTOR,
+	CLIPBOARD_TEXT_ATTR,
+	initClipboardCopy,
+} from "./shared/clipboard-copy/clipboard-copy.client";
 import { NEEDS_UPGRADE_STYLES } from "./shared/needs-upgrade/needs-upgrade.component";
 import { type HtmxDelivery, HtmxLoaded, HtmxOmitted } from "./htmx-script";
 import { GlobalNav } from "./nav.component";
@@ -214,6 +219,34 @@ describe("Base component", () => {
 		expect(doc.querySelector('meta[property="og:locale"]')?.getAttribute("content")).toBe(
 			DEFAULT_LOCALE.replace("-", "_"),
 		);
+	});
+
+	it("gives the clipboard-copy bundle the labels its copy buttons flash", () => {
+		const page = createTestPageBody({
+			content: {
+				html: '<main><button type="button" data-clipboard-copy data-clipboard-text="https://readplace.com/mcp" hidden>Copy</button></main>',
+			},
+		});
+		const doc = new JSDOM(Base(page, GUEST_STATE).to("text/html").body).window.document;
+
+		initClipboardCopy({
+			document: doc,
+			navigator: { clipboard: { writeText: () => Promise.resolve() } },
+			setTimeoutFn: setTimeout,
+			clearTimeoutFn: clearTimeout,
+			copySelector: CLIPBOARD_COPY_SELECTOR,
+			textAttr: CLIPBOARD_TEXT_ATTR,
+		}).attach();
+
+		const button = doc.querySelector<HTMLButtonElement>(CLIPBOARD_COPY_SELECTOR);
+		assert(button, "the page content must hold the copy button");
+		expect(button.hidden).toBe(false);
+		const stack = button.firstElementChild;
+		assert(stack, "the copy button must hold its label stack");
+		expect([stack.getAttribute("data-reserve-1"), stack.getAttribute("data-reserve-2")]).toEqual([
+			"Copied",
+			"Press Ctrl+C",
+		]);
 	});
 
 	it("should render a complete HTML page with the provided title", () => {

@@ -3,6 +3,8 @@ package com.readplace.android.app
 import com.readplace.android.core.Article
 import com.readplace.android.core.ArticleSender
 import com.readplace.android.core.CrawlEstimate
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -36,13 +38,14 @@ data class ArticlePresentation(
 	val suggestion: String?,
 	val recoveryLabel: String?,
 	private val estimate: CrawlEstimate?,
+	private val translations: Translations,
 ) {
-	data class Source(val label: String, val originalUrl: String?) {
-		val actionLabel: String? get() = originalUrl?.let { "Open $label in browser" }
+	data class Source(val label: String, val originalUrl: String?, private val translations: Translations) {
+		val actionLabel: String? get() = originalUrl?.let { translations.text(TranslationKey.ARTICLE_SOURCE_OPEN_IN_BROWSER, label) }
 	}
 
-	data class Via(val label: String, val sender: ArticleSender?) {
-		val disclosureLabel: String? get() = sender?.let { "Sender details for $label" }
+	data class Via(val label: String, val sender: ArticleSender?, private val translations: Translations) {
+		val disclosureLabel: String? get() = sender?.let { translations.text(TranslationKey.ARTICLE_VIA_SENDER_DETAILS, label) }
 	}
 
 	fun estimateText(receivedAt: Instant?, now: Instant): String? {
@@ -53,43 +56,51 @@ data class ArticlePresentation(
 			is CrawlEstimate.Quiet ->
 				if (elapsed < estimate.revealInSeconds) null else remainingWording(estimate.seconds - elapsed)
 			is CrawlEstimate.Counting -> remainingWording(estimate.seconds - elapsed)
-			CrawlEstimate.AlmostThere -> ALMOST_THERE
+			CrawlEstimate.AlmostThere -> translations.text(TranslationKey.ARTICLE_ESTIMATE_ALMOST_THERE)
 		}
 	}
 
+	private fun remainingWording(seconds: Long): String =
+		if (seconds > 0) {
+			translations.text(TranslationKey.ARTICLE_ESTIMATE_SECONDS_LEFT, seconds.toString())
+		} else {
+			translations.text(TranslationKey.ARTICLE_ESTIMATE_ALMOST_THERE)
+		}
+
 	companion object {
-		private const val ALMOST_THERE = "Almost there…"
-		private const val SAVED_OFFLINE = "Saved offline"
-		private const val UPLOAD_AGAIN = "Upload again"
-
-		private fun remainingWording(seconds: Long): String = if (seconds > 0) "~$seconds s left" else ALMOST_THERE
-
-		fun of(article: Article, clock: Clock, isAvailableOffline: Boolean): ArticlePresentation = ArticlePresentation(
+		fun of(article: Article, clock: Clock, isAvailableOffline: Boolean, translations: Translations): ArticlePresentation = ArticlePresentation(
 			title = article.title,
-			metaText = if (article.processing != null) null else metaText(article, clock),
+			metaText = if (article.processing != null) null else metaText(article, clock, translations),
 			excerpt = article.excerpt?.takeIf { it.isNotEmpty() },
 			isRead = article.isRead,
-			statusLabel = if (article.isRead) "Read" else "Unread",
+			statusLabel = translations.text(
+				if (article.isRead) TranslationKey.ARTICLE_STATUS_READ else TranslationKey.ARTICLE_STATUS_UNREAD,
+			),
 			thumbnailUrl = article.imageUrl?.takeIf { isWebUrl(it) },
 			processingLabel = article.processing?.label,
 			notice = article.notice,
-			offlineBadgeLabel = if (isAvailableOffline) SAVED_OFFLINE else null,
-			source = if (article.processing != null) null else source(article),
-			via = if (article.processing != null) null else article.via?.let { Via(label = it.label, sender = it.sender) },
+			offlineBadgeLabel = if (isAvailableOffline) translations.text(TranslationKey.ARTICLE_SAVED_OFFLINE) else null,
+			source = if (article.processing != null) null else source(article, translations),
+			via = if (article.processing != null) {
+				null
+			} else {
+				article.via?.let { Via(label = it.label, sender = it.sender, translations = translations) }
+			},
 			suggestion = article.suggestion,
-			recoveryLabel = if (article.uploadAgainLink != null) UPLOAD_AGAIN else null,
+			recoveryLabel = if (article.uploadAgainLink != null) translations.text(TranslationKey.ARTICLE_UPLOAD_AGAIN) else null,
 			estimate = article.processing?.estimate,
+			translations = translations,
 		)
 
-		private fun source(article: Article): Source? {
+		private fun source(article: Article, translations: Translations): Source? {
 			val label = article.siteName?.takeIf { it.isNotBlank() } ?: return null
-			return Source(label = label, originalUrl = article.originalUrl)
+			return Source(label = label, originalUrl = article.originalUrl, translations = translations)
 		}
 
-		private fun metaText(article: Article, clock: Clock): String? {
+		private fun metaText(article: Article, clock: Clock, translations: Translations): String? {
 			val parts = mutableListOf<String>()
 			(article.kindLabel ?: article.readTimeLabel)?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
-			article.savedAt?.let { parts.add(RelativeTime.wording(it, clock)) }
+			article.savedAt?.let { parts.add(RelativeTime.wording(it, clock, translations)) }
 			return if (parts.isEmpty()) null else parts.joinToString(" · ")
 		}
 
@@ -111,29 +122,29 @@ data class ArticlePresentation(
  * reads as the future form.
  */
 private object RelativeTime {
-	fun wording(date: Instant, clock: Clock): String {
+	fun wording(date: Instant, clock: Clock, translations: Translations): String {
 		val from = clock.instant().atZone(clock.zone)
 		val to = date.atZone(clock.zone)
 		for (unit in RelativeUnit.entries) {
 			val count = unit.chrono.between(from, to)
-			if (count != 0L) return phrase(count, unit)
+			if (count != 0L) return phrase(count, unit, translations)
 		}
-		return phrase(0L, RelativeUnit.SECONDS)
+		return phrase(0L, RelativeUnit.SECONDS, translations)
 	}
 
-	private fun phrase(count: Long, unit: RelativeUnit): String {
-		val magnitude = abs(count)
-		return if (count < 0L) "$magnitude${unit.label} ago" else "in $magnitude${unit.label}"
+	private fun phrase(count: Long, unit: RelativeUnit, translations: Translations): String {
+		val magnitude = abs(count).toString()
+		return translations.text(if (count < 0L) unit.past else unit.future, magnitude)
 	}
 }
 
 /** Largest first: the wording picks the first unit with a whole count. */
-private enum class RelativeUnit(val chrono: ChronoUnit, val label: String) {
-	YEARS(ChronoUnit.YEARS, "y"),
-	MONTHS(ChronoUnit.MONTHS, "mo"),
-	WEEKS(ChronoUnit.WEEKS, "w"),
-	DAYS(ChronoUnit.DAYS, "d"),
-	HOURS(ChronoUnit.HOURS, "h"),
-	MINUTES(ChronoUnit.MINUTES, "m"),
-	SECONDS(ChronoUnit.SECONDS, "s"),
+private enum class RelativeUnit(val chrono: ChronoUnit, val past: TranslationKey, val future: TranslationKey) {
+	YEARS(ChronoUnit.YEARS, TranslationKey.RELATIVE_TIME_PAST_YEARS, TranslationKey.RELATIVE_TIME_FUTURE_YEARS),
+	MONTHS(ChronoUnit.MONTHS, TranslationKey.RELATIVE_TIME_PAST_MONTHS, TranslationKey.RELATIVE_TIME_FUTURE_MONTHS),
+	WEEKS(ChronoUnit.WEEKS, TranslationKey.RELATIVE_TIME_PAST_WEEKS, TranslationKey.RELATIVE_TIME_FUTURE_WEEKS),
+	DAYS(ChronoUnit.DAYS, TranslationKey.RELATIVE_TIME_PAST_DAYS, TranslationKey.RELATIVE_TIME_FUTURE_DAYS),
+	HOURS(ChronoUnit.HOURS, TranslationKey.RELATIVE_TIME_PAST_HOURS, TranslationKey.RELATIVE_TIME_FUTURE_HOURS),
+	MINUTES(ChronoUnit.MINUTES, TranslationKey.RELATIVE_TIME_PAST_MINUTES, TranslationKey.RELATIVE_TIME_FUTURE_MINUTES),
+	SECONDS(ChronoUnit.SECONDS, TranslationKey.RELATIVE_TIME_PAST_SECONDS, TranslationKey.RELATIVE_TIME_FUTURE_SECONDS),
 }

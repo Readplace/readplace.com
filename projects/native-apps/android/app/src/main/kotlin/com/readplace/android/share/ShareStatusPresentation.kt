@@ -1,6 +1,8 @@
 package com.readplace.android.share
 
 import com.readplace.android.core.ServerMessage
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
 
 /**
  * The result of attempting to save a shared page. Decoupled from any UI so the
@@ -70,52 +72,52 @@ data class ShareStatusPresentation(
 	val tone: ShareStatusTone,
 ) {
 	companion object {
-		fun of(outcome: SaveSharedOutcome): ShareStatusPresentation = when (outcome) {
+		fun of(outcome: SaveSharedOutcome, translations: Translations): ShareStatusPresentation = when (outcome) {
 			is SaveSharedOutcome.Saved -> ShareStatusPresentation(
-				message = "Saved",
+				message = translations.text(TranslationKey.SHARE_STATUS_SAVED),
 				subtitle = footnote(outcome.messages),
 				icon = ShareStatusIcon.CHECKMARK,
 				tone = ShareStatusTone.SUCCESS,
 			)
 
 			is SaveSharedOutcome.SavedAwaitingUpload -> ShareStatusPresentation(
-				message = "Saved",
+				message = translations.text(TranslationKey.SHARE_STATUS_SAVED),
 				subtitle = footnote(outcome.messages),
 				icon = ShareStatusIcon.CHECKMARK,
 				tone = ShareStatusTone.SUCCESS,
 			)
 
 			SaveSharedOutcome.NotLoggedIn -> ShareStatusPresentation(
-				message = "Open Readplace and sign in first.",
+				message = translations.text(TranslationKey.SHARE_STATUS_NOT_LOGGED_IN),
 				subtitle = null,
 				icon = ShareStatusIcon.PERSON_ALERT,
 				tone = ShareStatusTone.WARNING,
 			)
 
 			is SaveSharedOutcome.StorageUnavailable -> ShareStatusPresentation(
-				message = "Couldn't read your saved sign-in (Keystore error ${outcome.reason}). " +
-					"Reopen Readplace, then try sharing again.",
+				message = translations.text(TranslationKey.SHARE_STATUS_STORAGE_UNAVAILABLE, outcome.reason),
 				subtitle = null,
 				icon = ShareStatusIcon.WARNING_TRIANGLE,
 				tone = ShareStatusTone.ERROR,
 			)
 
 			SaveSharedOutcome.NoLink -> ShareStatusPresentation(
-				message = "No link found to save.",
+				message = translations.text(TranslationKey.SHARE_STATUS_NO_LINK),
 				subtitle = null,
 				icon = ShareStatusIcon.LINK,
 				tone = ShareStatusTone.WARNING,
 			)
 
 			SaveSharedOutcome.NoSaveAction -> ShareStatusPresentation(
-				message = "The server offered no save action.",
+				message = translations.text(TranslationKey.SHARE_STATUS_NO_SAVE_ACTION),
 				subtitle = null,
 				icon = ShareStatusIcon.WARNING_TRIANGLE,
 				tone = ShareStatusTone.ERROR,
 			)
 
 			is SaveSharedOutcome.Refused -> ShareStatusPresentation(
-				message = serverCopy(outcome.messages).ifEmpty { "Couldn't save this link." },
+				message = serverCopy(outcome.messages)
+					.ifEmpty { translations.text(TranslationKey.SHARE_STATUS_REFUSED_FALLBACK) },
 				subtitle = null,
 				icon = ShareStatusIcon.LOCK,
 				tone = if (outcome.messages.any { it.kind == ServerMessage.Kind.ERROR }) {

@@ -98,7 +98,7 @@ final class ReadingListViewModel: ObservableObject {
 	/// as canonical, so the toolbar's add control is owned entirely by the client.
 	/// Built from constant inputs, so it always constructs.
 	private static let addLinksHelp: Affordance = {
-		let link = SirenLink(rel: ["add-links-help"], href: AppConfig.addLinksHelpPath, title: "How to add links")
+		let link = SirenLink(rel: ["add-links-help"], href: AppConfig.addLinksHelpPath, title: CatalogText.addLinksToolbarLabel.text)
 		guard let affordance = Affordance(link: link) else {
 			preconditionFailure("the client add-links-help affordance is built from constant inputs and must construct")
 		}
@@ -399,7 +399,7 @@ final class ReadingListViewModel: ObservableObject {
 			if action.name == "set-home-readlist", let page {
 				snapshot.save(page, href: page.currentTabHref, savedAt: Date())
 				if let label = page.browseReadlists.first(where: { $0.isCurrent && $0.href == page.homeHref })?.label {
-					homeStatus = "\(label) is now your home readlist."
+					homeStatus = CatalogFormat.readingListHomeReadlistSet(label: label)
 				}
 			}
 			await adopt(page, read: read)

@@ -1,7 +1,7 @@
 import { staleNoticeHtml } from "./stale-notice";
 
 describe("staleNoticeHtml", () => {
-	const base = { url: "https://example.com/a", siteName: "Example", hasOrigin: true, kindNoun: undefined };
+	const base = { url: "https://example.com/a", siteName: "Example", hasOrigin: true, kind: undefined };
 
 	it("links to the source by its site name", () => {
 		expect(staleNoticeHtml(base)).toBe(
@@ -20,8 +20,17 @@ describe("staleNoticeHtml", () => {
 	});
 
 	it("names the work instead of a link for an item with no origin", () => {
-		expect(staleNoticeHtml({ ...base, hasOrigin: false, kindNoun: "book" })).toBe(
-			"Taking a while — we're still preparing this book.",
+		expect(staleNoticeHtml({ ...base, hasOrigin: false, kind: "book" })).toBe(
+			"Taking a while — we&#x27;re still preparing this book.",
+		);
+	});
+
+	it("names audio and video in their own sentences", () => {
+		expect(staleNoticeHtml({ ...base, hasOrigin: false, kind: "audio" })).toBe(
+			"Taking a while — we&#x27;re still preparing this audio.",
+		);
+		expect(staleNoticeHtml({ ...base, hasOrigin: false, kind: "video" })).toBe(
+			"Taking a while — we&#x27;re still preparing this video.",
 		);
 	});
 

@@ -91,7 +91,7 @@ export const BASE_TEMPLATE = `<!DOCTYPE html>
 		{{{distractionFreeStyles}}}
 	</style>
 </head>
-<body{{#if bodyClass}} class="{{bodyClass}}"{{/if}}>
+<body{{#if bodyClass}} class="{{bodyClass}}"{{/if}} data-clipboard-copied-label="{{t "clipboardCopy.copied"}}" data-clipboard-failed-label="{{t "clipboardCopy.failed"}}">
 	<div class="banner-area">
 		{{{changelogBanner}}}
 		<div class="banner-bar offline-banner" role="alert" aria-live="polite" aria-hidden="true">

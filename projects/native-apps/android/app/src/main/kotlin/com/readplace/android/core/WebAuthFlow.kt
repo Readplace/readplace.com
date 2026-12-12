@@ -27,13 +27,7 @@ sealed class AuthFlowError(message: String) : Exception(message) {
 	class StateMismatch : AuthFlowError("Security check failed (state mismatch).")
 
 	/** Carries the presenter's own account of why the sign-in page never opened. */
-	class PresentationFailed(message: String) : AuthFlowError(message) {
-		companion object {
-			/** The account a presenter gives when it has none more specific. */
-			const val SIGN_IN_PAGE_DID_NOT_OPEN =
-				"Could not open the sign-in page. Please try again."
-		}
-	}
+	class PresentationFailed(message: String) : AuthFlowError(message)
 }
 
 /**

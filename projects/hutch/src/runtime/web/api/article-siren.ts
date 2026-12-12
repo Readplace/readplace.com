@@ -84,7 +84,7 @@ function itemMessages(params: { article: SavedArticle; phase: CardPhase; crawl: 
 							url: article.destinationUrl,
 							siteName: article.metadata.siteName,
 							hasOrigin: !isPrivateItemUrl(article.url),
-							kindNoun: cardKindOf(article)?.kind.noun,
+							kind: cardKindOf(article)?.kind.name,
 						}),
 					),
 				]

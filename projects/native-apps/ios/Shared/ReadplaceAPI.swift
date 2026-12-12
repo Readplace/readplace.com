@@ -18,15 +18,15 @@ enum APIError: LocalizedError {
 
 	var errorDescription: String? {
 		switch self {
-		case .noToken: return "Not signed in. Open Readplace and sign in first."
-		case .unauthorized: return "Your session expired. Please sign in again."
+		case .noToken: return CatalogText.errorsApiNoToken.text
+		case .unauthorized: return CatalogText.errorsApiUnauthorized.text
 		case .server(let status, let code, let message):
-			return message ?? "Server error \(status)\(code.map { " (\($0))" } ?? "")."
+			return message ?? code.map { CatalogFormat.errorsApiServerWithCode(status: status, code: $0) } ?? CatalogFormat.errorsApiServerPlain(status: status)
 		case .refused(let messages):
 			let serverCopy = messages.map(\.plainText).joined(separator: "\n")
-			return serverCopy.isEmpty ? "Couldn't complete that." : serverCopy
-		case .unsupportedMediaType: return "The server replied in a format this app doesn't understand."
-		case .decoding: return "Could not read the server response."
+			return serverCopy.isEmpty ? CatalogText.errorsApiRefusedFallback.text : serverCopy
+		case .unsupportedMediaType: return CatalogText.errorsApiUnsupportedMediaType.text
+		case .decoding: return CatalogText.errorsApiDecoding.text
 		}
 	}
 }

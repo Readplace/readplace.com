@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogProperties
 import com.readplace.android.core.AppConfig
+import com.readplace.android.core.Translations
 import com.readplace.android.core.articleDownloadHeaders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -78,6 +79,7 @@ fun ReaderWebView(
 	 * and redirected here rather than to the logged-out home — the sheet dismisses
 	 * and the app signs itself out instead of rendering marketing chrome in-sheet. */
 	onLogout: () -> Unit,
+	translations: Translations,
 	/** Injected so the composition point wires the live browser and tests inject
 	 * their own; there is deliberately no internal default. */
 	onOpenExternally: (String) -> Unit,
@@ -162,6 +164,7 @@ fun ReaderWebView(
 				// sheet's bar tracks it from zero.
 				webChromeClient = ReaderChromeClient(
 					load = load,
+					translations = translations,
 					present = { pendingDialog = it },
 					chooseFile = { pageUrl, acceptTypes, callback ->
 						if (!UploadFileChooser.accepts(pageUrl, AppConfig.serverBaseUrl, isChoosing = pendingFile != null)) {
@@ -399,6 +402,7 @@ private class ReaderNavigationClient(
  */
 private class ReaderChromeClient(
 	private val load: ReaderLoadReporter,
+	private val translations: Translations,
 	private val present: (PendingWebDialog) -> Unit,
 	private val chooseFile: (pageUrl: String?, acceptTypes: Array<String>?, callback: ValueCallback<Array<Uri>>) -> Boolean,
 ) : WebChromeClient() {
@@ -413,14 +417,14 @@ private class ReaderChromeClient(
 	}
 
 	override fun onJsConfirm(view: WebView, url: String?, message: String, result: JsResult): Boolean {
-		presentWebDialog(WebDialog.confirm(message), over = view, present = present) { answer ->
+		presentWebDialog(WebDialog.confirm(message, translations), over = view, present = present) { answer ->
 			if (answer) result.confirm() else result.cancel()
 		}
 		return true
 	}
 
 	override fun onJsAlert(view: WebView, url: String?, message: String, result: JsResult): Boolean {
-		presentWebDialog(WebDialog.alert(message), over = view, present = present) { result.confirm() }
+		presentWebDialog(WebDialog.alert(message, translations), over = view, present = present) { result.confirm() }
 		return true
 	}
 }

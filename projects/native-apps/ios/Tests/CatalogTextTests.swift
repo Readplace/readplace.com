@@ -1,0 +1,40 @@
+import XCTest
+@testable import Readplace
+
+final class CatalogTextTests: XCTestCase {
+	func testEveryTextCaseResolvesToItsCatalogValue() {
+		for entry in CatalogText.allCases {
+			XCTAssertNotEqual(entry.text, entry.rawValue)
+			XCTAssertFalse(entry.text.contains("$@"), entry.rawValue)
+		}
+	}
+
+	func testTheBundledCatalogHoldsExactlyTheEnumKeys() throws {
+		let url = try XCTUnwrap(Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "en"))
+		let table = try XCTUnwrap(NSDictionary(contentsOf: url))
+		let bundled = Set(table.allKeys.compactMap { $0 as? String })
+		let declared = Set(CatalogText.allCases.map(\.rawValue) + CatalogFormat.allCases.map(\.rawValue))
+		XCTAssertEqual(bundled, declared)
+	}
+
+	func testTheShareExtensionBundlesTheCatalog() throws {
+		let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
+		let extensionBundle = try XCTUnwrap(Bundle(url: plugIns.appendingPathComponent("ShareExtension.appex")))
+		XCTAssertEqual(extensionBundle.localizedString(forKey: "shareSheet.saving", value: nil, table: nil), "Saving…")
+	}
+
+	func testEachSlottedSentenceFillsItsSlots() {
+		XCTAssertEqual(CatalogFormat.articleRowEstimateRemaining(seconds: 145), "~145 s left")
+		XCTAssertEqual(CatalogFormat.offlineDownloadProgress(completed: 312, total: 1296), "Downloading 312 of 1296 for offline reading")
+		XCTAssertEqual(CatalogFormat.offlineDownloadResumable(completed: 312, total: 1296), "312 of 1296 downloaded for offline reading")
+		XCTAssertEqual(CatalogFormat.offlineDownloadPartialFailure(failed: 3, total: 1296), "3 of 1296 articles couldn't be downloaded for offline reading")
+		XCTAssertEqual(CatalogFormat.readingListHomeReadlistSet(label: "Hand Picked"), "Hand Picked is now your home readlist.")
+		XCTAssertEqual(CatalogFormat.errorsAuthDenied(reason: "access_denied"), "Authorization was denied (access_denied).")
+		XCTAssertEqual(CatalogFormat.shareDropExplanation(label: "All"), "Articles always drop on All. Reading one marks as read in all readlists.")
+		XCTAssertEqual(CatalogFormat.shareDropExplanation(label: "100% reads"), "Articles always drop on 100% reads. Reading one marks as read in all readlists.")
+		XCTAssertEqual(CatalogFormat.shareSheetStorageUnavailable(status: -25308), "Couldn't read your saved sign-in (Keychain error -25308). Reopen Readplace, then try sharing again.")
+		XCTAssertEqual(CatalogFormat.errorsApiServerPlain(status: 500), "Server error 500.")
+		XCTAssertEqual(CatalogFormat.errorsApiServerWithCode(status: 500, code: "rate_limited"), "Server error 500 (rate_limited).")
+		XCTAssertEqual(CatalogFormat.errorsOauthTokenExchangeFailed(status: 503), "Token exchange failed (HTTP 503).")
+	}
+}

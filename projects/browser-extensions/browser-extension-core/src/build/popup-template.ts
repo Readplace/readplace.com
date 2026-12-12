@@ -64,6 +64,12 @@ export function renderPopupTemplate(input: { template: string; utmSource: PopupU
 		emptyTitle: escapedText(t("popup.list.emptyTitle")),
 		saveFailedBody: escapedText(t("popup.save.failedBody")),
 		saveRetryLabel: escapedText(t("popup.save.retry")),
+		loginFailedTitle: escapedText(t("popup.login.failedTitle")),
+		loginFailedBody: escapedText(t("popup.login.failedBody")),
+		saveAllBackgroundHint: escapedText(t("popup.saveAll.backgroundHint")),
+		emptyBody: escapedText(t("popup.list.emptyBody")),
+		savingStatus: escapedText(t("popup.save.saving")),
+		saveFailedTitle: escapedText(t("popup.save.failedTitle")),
 		themeTokens: SYSTEM_THEME_VARIABLES,
 	};
 	const rendered = Object.entries(values).reduce(

@@ -314,6 +314,10 @@ describe("OAuth routes", () => {
 				const refused = await agent.post(approve.formaction).type("form").send(fields);
 				expect(refused.status).toBe(400);
 				expect(refused.headers.location).toBeUndefined();
+				expect(refused.body).toEqual({
+					error: "invalid_request",
+					error_description: "Reopen the authorization page and choose Allow access to connect this app.",
+				});
 			}
 			const approved = await submit(approve);
 			expect(approved.status).toBe(302);

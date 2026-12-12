@@ -19,8 +19,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.readplace.android.R
 import com.readplace.android.core.AppConfig
 import com.readplace.android.core.Href
 
@@ -97,11 +99,11 @@ private fun AddLinkFallback(onClose: () -> Unit) {
 			tint = MaterialTheme.colorScheme.onSurfaceVariant,
 		)
 		Text(
-			text = "Add links with Share",
+			text = stringResource(R.string.add_links_title),
 			style = MaterialTheme.typography.titleMedium,
 		)
 		Text(
-			text = "Open a link in any app, tap Share, then choose Readplace.",
+			text = stringResource(R.string.add_links_body),
 			style = MaterialTheme.typography.bodyMedium,
 			color = MaterialTheme.colorScheme.onSurfaceVariant,
 			textAlign = TextAlign.Center,
@@ -111,7 +113,7 @@ private fun AddLinkFallback(onClose: () -> Unit) {
 			modifier = Modifier.padding(top = 4.dp),
 			colors = brandTextButtonColors(),
 		) {
-			Text(text = "← Back to readlist")
+			Text(text = stringResource(R.string.add_links_back))
 		}
 	}
 }

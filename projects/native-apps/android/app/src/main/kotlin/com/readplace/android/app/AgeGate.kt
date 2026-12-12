@@ -6,6 +6,8 @@ import com.readplace.android.core.AgeRefusal
 import com.readplace.android.core.AgeReport
 import com.readplace.android.core.AgeSignalSource
 import com.readplace.android.core.ParentalApproval
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -81,9 +83,8 @@ class AgeGate(
 	}
 }
 
-fun ageRefusalText(refusal: AgeRefusal, serverMessage: String?): String =
+fun ageRefusalText(refusal: AgeRefusal, serverMessage: String?, translations: Translations): String =
 	serverMessage ?: when (refusal) {
-		AgeRefusal.UNDER_13 -> "Readplace is for people 13 and over."
-		AgeRefusal.PARENTAL_APPROVAL_MISSING ->
-			"A parent or guardian needs to approve Readplace in the app store before you can use it."
+		AgeRefusal.UNDER_13 -> translations.text(TranslationKey.AGE_REFUSED_UNDER_13)
+		AgeRefusal.PARENTAL_APPROVAL_MISSING -> translations.text(TranslationKey.AGE_REFUSED_PARENTAL_APPROVAL)
 	}

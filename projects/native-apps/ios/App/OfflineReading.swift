@@ -3,20 +3,20 @@ import SwiftUI
 import WebKit
 
 enum OfflineReading {
-	static let bannerText = "Your internet is not working, your reading is offline. Readplace is read-only until you're back online."
+	static let bannerText = CatalogText.offlineBanner.text
 
-	static let emptyListText = "You're offline. Your reading list will appear once you're back online."
+	static let emptyListText = CatalogText.offlineEmptyList.text
 
 	static let listProcessingText =
-		"Some of these articles weren't downloaded with their content. Open them when you're back online to read them."
+		CatalogText.offlineListProcessing.text
 
 	static let listUnavailableText =
-		"Readplace couldn't get the content of some of these articles, so they can't be read offline."
+		CatalogText.offlineListUnavailable.text
 
 	static let readerProcessingText =
-		"This article wasn't downloaded with its content. Open it when you're back online to read it."
+		CatalogText.offlineReaderProcessing.text
 
-	static let readerUnavailableText = "Readplace couldn't get this article's content, so it can't be read offline."
+	static let readerUnavailableText = CatalogText.offlineReaderUnavailable.text
 
 	static func listContentBannerText(states: Set<ContentState>) -> String? {
 		let texts = [

@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -237,7 +238,7 @@ fun LoginScreen(
 						shape = MaterialTheme.shapes.small,
 						contentPadding = ACTION_PADDING,
 					) {
-						ActionLabel(glyph = LoginGlyph.LOGIN, text = "Login")
+						ActionLabel(glyph = LoginGlyph.LOGIN, text = stringResource(R.string.login_log_in))
 					}
 					FilledTonalButton(
 						onClick = onSignup,
@@ -246,7 +247,7 @@ fun LoginScreen(
 						shape = MaterialTheme.shapes.small,
 						contentPadding = ACTION_PADDING,
 					) {
-						ActionLabel(glyph = LoginGlyph.SIGN_UP, text = "Sign up")
+						ActionLabel(glyph = LoginGlyph.SIGN_UP, text = stringResource(R.string.login_sign_up))
 					}
 				}
 
@@ -370,6 +371,7 @@ private fun AlwaysLight(content: @Composable () -> Unit) {
 
 @Composable
 private fun BrandMark(onReplay: () -> Unit) {
+	val replayIntro = stringResource(R.string.login_replay_intro)
 	Box(modifier = Modifier.size(BrandMarkGeometry.SIDE.dp)) {
 		Image(
 			painter = painterResource(R.drawable.brand_mark),
@@ -391,7 +393,7 @@ private fun BrandMark(onReplay: () -> Unit) {
 					role = Role.Button,
 					onClick = onReplay,
 				)
-				.semantics { contentDescription = "Replay intro" },
+				.semantics { contentDescription = replayIntro },
 		)
 	}
 }
@@ -412,14 +414,14 @@ private fun Footer(onOpenPrivacyPolicy: () -> Unit, onReplay: () -> Unit) {
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		Text(
-			text = "Privacy Policy",
+			text = stringResource(R.string.login_privacy_policy),
 			style = style,
 			color = colour,
 			modifier = Modifier.clickable(role = Role.Button, onClick = onOpenPrivacyPolicy),
 		)
 		Text(text = "·", style = style, color = colour)
 		Text(
-			text = "Replay intro",
+			text = stringResource(R.string.login_replay_intro),
 			style = style,
 			color = colour,
 			modifier = Modifier.clickable(role = Role.Button, onClick = onReplay),
@@ -441,6 +443,7 @@ internal fun LoginWordmark() {
 
 @Composable
 internal fun MuteButton(isMuted: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+	val muteLabel = stringResource(if (isMuted) R.string.login_unmute_music else R.string.login_mute_music)
 	Box(
 		modifier = modifier
 			.size(44.dp)
@@ -452,7 +455,7 @@ internal fun MuteButton(isMuted: Boolean, onToggle: () -> Unit, modifier: Modifi
 				role = Role.Button,
 				onClick = onToggle,
 			)
-			.semantics { contentDescription = if (isMuted) "Unmute music" else "Mute music" },
+			.semantics { contentDescription = muteLabel },
 		contentAlignment = Alignment.Center,
 	) {
 		Icon(

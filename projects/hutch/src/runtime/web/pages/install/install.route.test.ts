@@ -776,6 +776,9 @@ describe("GET /install", () => {
 		expect(description?.getAttribute("content")).toContain("AI assistant");
 		expect(description?.getAttribute("content")).toContain("sync saved articles into Obsidian");
 		expect(description?.getAttribute("content")?.startsWith("Install the Readplace browser extension for")).toBe(true);
+		expect(description?.getAttribute("content")).toBe(
+			"Install the Readplace browser extension for Firefox or Chrome, get the iPhone app on the App Store, get the Android app on Google Play, connect your AI assistant, or sync saved articles into Obsidian.",
+		);
 	});
 
 	it("should have SoftwareApplication and BreadcrumbList structured data", async () => {

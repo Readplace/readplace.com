@@ -25,11 +25,11 @@ enum HealBlockedOutcome: Equatable {
 		case .healed:
 			return nil
 		case .captureWasEmpty:
-			return "This device couldn't capture that page either — the site returned nothing to save."
+			return CatalogText.healCaptureWasEmpty.text
 		case .noSaveContentAction:
-			return "The server offered no way to save the captured page."
+			return CatalogText.healNoSaveContentAction.text
 		case .pageNotServed:
-			return "This device couldn't load the article either — the site answered with an error page instead of it."
+			return CatalogText.healPageNotServed.text
 		}
 	}
 }

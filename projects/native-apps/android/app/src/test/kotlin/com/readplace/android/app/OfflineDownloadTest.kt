@@ -1,5 +1,6 @@
 package com.readplace.android.app
 
+import com.readplace.android.core.EnUsTranslations
 import com.readplace.android.core.OfflineDownloadRun
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -9,14 +10,14 @@ class OfflineDownloadTest {
 	fun `a run that has found nothing yet says it is finding unread articles`() {
 		val progress = OfflineDownloadProgress(completed = 0, total = 0)
 
-		assertEquals("Finding unread articles…" to 0f, progress.label to progress.fraction)
+		assertEquals("Finding unread articles…" to 0f, progress.label(EnUsTranslations) to progress.fraction)
 	}
 
 	@Test
 	fun `a run with articles queued counts them for offline reading`() {
 		val progress = OfflineDownloadProgress(completed = 3, total = 20)
 
-		assertEquals("Downloading 3 of 20 for offline reading" to 0.15f, progress.label to progress.fraction)
+		assertEquals("Downloading 3 of 20 for offline reading" to 0.15f, progress.label(EnUsTranslations) to progress.fraction)
 	}
 
 	@Test
@@ -25,7 +26,7 @@ class OfflineDownloadTest {
 
 		assertEquals(
 			listOf("Downloading 3 of 20 for offline reading", 0.15f, "Cancel download", false),
-			listOf(status.label, status.fraction, status.dismissLabel, status.offersContinue),
+			listOf(status.label(EnUsTranslations), status.fraction, status.dismissLabel(EnUsTranslations), status.offersContinue),
 		)
 	}
 
@@ -36,7 +37,7 @@ class OfflineDownloadTest {
 
 		assertEquals(
 			listOf("312 of 1296 downloaded for offline reading", 312f / 1296f, "Dismiss download", true, true),
-			listOf(status.label, status.fraction, status.dismissLabel, status.offersContinue, run.isIncomplete),
+			listOf(status.label(EnUsTranslations), status.fraction, status.dismissLabel(EnUsTranslations), status.offersContinue, run.isIncomplete),
 		)
 	}
 
@@ -57,7 +58,7 @@ class OfflineDownloadTest {
 		)
 		assertEquals(
 			listOf(null, "1 of 3 articles couldn't be downloaded for offline reading"),
-			outcomes.map { it.failureText },
+			outcomes.map { it.failureText(EnUsTranslations) },
 		)
 	}
 
@@ -67,7 +68,7 @@ class OfflineDownloadTest {
 			OfflineDownloadOutcome.of(failed = 0, notReady = 1, total = 3),
 			OfflineDownloadOutcome.of(failed = 0, notReady = 2, total = 3),
 			OfflineDownloadOutcome.of(failed = 1, notReady = 2, total = 3),
-		).map { it.failureText }
+		).map { it.failureText(EnUsTranslations) }
 
 		assertEquals(
 			listOf(

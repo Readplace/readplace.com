@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import com.readplace.android.R
 import com.readplace.android.app.ReadplaceTheme
+import com.readplace.android.app.ResourceTranslations
 import com.readplace.android.core.Readlist
 import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.testing.ComposeHostActivityRule
@@ -36,6 +38,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -53,10 +56,17 @@ class ReadlistChooserCardLayoutTest {
 	@Config(qualifiers = PORTRAIT)
 	fun `the harness applies the window and font scale to real text`() {
 		var scale by mutableFloatStateOf(1f)
-		val sheet = ShareSheetState().apply { chooserDrops = fullList() }
+		val sheet = ShareSheetState(RuntimeEnvironment.getApplication().getString(R.string.share_progress_preparing)).apply { chooserDrops = fullList() }
 		compose.setContent {
 			DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(scale)) {
-				ReadplaceTheme { ShareSheet(sheet = sheet, onDismiss = {}, onEnded = {}) }
+				ReadplaceTheme {
+					ShareSheet(
+						sheet = sheet,
+						translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
+						onDismiss = {},
+						onEnded = {},
+					)
+				}
 			}
 		}
 
@@ -136,10 +146,17 @@ class ReadlistChooserCardLayoutTest {
 	}
 
 	private fun render(drops: List<SharedArticlesDrop>, fontScale: Float) {
-		val sheet = ShareSheetState().apply { chooserDrops = drops }
+		val sheet = ShareSheetState(RuntimeEnvironment.getApplication().getString(R.string.share_progress_preparing)).apply { chooserDrops = drops }
 		compose.setContent {
 			DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(fontScale)) {
-				ReadplaceTheme { ShareSheet(sheet = sheet, onDismiss = {}, onEnded = {}) }
+				ReadplaceTheme {
+					ShareSheet(
+						sheet = sheet,
+						translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
+						onDismiss = {},
+						onEnded = {},
+					)
+				}
 			}
 		}
 	}

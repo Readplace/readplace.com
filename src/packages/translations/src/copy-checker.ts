@@ -15,6 +15,8 @@ export type CopyKeyOf = (mustache: hbs.AST.MustacheStatement | hbs.AST.SubExpres
 const MUSTACHE_MARK = "";
 const COPY_ATTRIBUTES = ["alt", "aria-label", "aria-description", "placeholder", "title"];
 const COPY_META = /(^|:)(description|title)$/;
+const DYNAMIC_TAG_NAME = new RegExp(`<(/?)${MUSTACHE_MARK}`, "g");
+const NOT_COPY_ELEMENTS = ["script", "style", "kbd"];
 
 function isPath(node: hbs.AST.Node): node is hbs.AST.PathExpression {
 	return node.type === "PathExpression";
@@ -77,12 +79,19 @@ function collapse(text: string): string {
 }
 
 function literalCopy(html: string, exemptTokens: readonly string[]): string[] {
-	const { document } = parseHTML(`<!doctype html><html><head></head><body>${html}</body></html>`);
+	const { document } = parseHTML(
+		`<!doctype html><html><head></head><body>${html.replace(DYNAMIC_TAG_NAME, "<$1dynamic-tag")}</body></html>`,
+	);
 	document.documentElement.normalize();
+	const exemptElements = new Set(
+		[...document.querySelectorAll("*")]
+			.filter((element) => exemptTokens.includes(String(element.textContent).trim()))
+			.flatMap((element) => [element, ...element.querySelectorAll("*")]),
+	);
 	const found: string[] = [];
 	for (const element of document.querySelectorAll("*")) {
-		const holdsCode = element.localName === "script" || element.localName === "style";
-		const texts = holdsCode ? [] : [...element.childNodes].filter((child) => child.nodeType === 3).map((child) => String(child.textContent));
+		const holdsNoCopy = NOT_COPY_ELEMENTS.includes(element.localName) || exemptElements.has(element);
+		const texts = holdsNoCopy ? [] : [...element.childNodes].filter((child) => child.nodeType === 3).map((child) => String(child.textContent));
 		found.push(...texts.filter((text) => hasCopy(text, exemptTokens)).map(collapse));
 		const isCopyMeta = element.localName === "meta" && COPY_META.test(element.getAttribute("name") ?? element.getAttribute("property") ?? "");
 		const attributes = isCopyMeta ? [...COPY_ATTRIBUTES, "content"] : COPY_ATTRIBUTES;

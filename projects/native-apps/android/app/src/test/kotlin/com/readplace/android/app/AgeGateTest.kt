@@ -4,6 +4,7 @@ import com.readplace.android.core.AgeRange
 import com.readplace.android.core.AgeRefusal
 import com.readplace.android.core.AgeReport
 import com.readplace.android.core.AgeSignal
+import com.readplace.android.core.EnUsTranslations
 import com.readplace.android.core.ParentalApproval
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -180,11 +181,11 @@ class AgeGateTest {
 
 	@Test
 	fun `the refusal shows the server's sentence, or the app's own for each refusal`() {
-		assertEquals("Ask a parent.", ageRefusalText(AgeRefusal.UNDER_13, "Ask a parent."))
-		assertEquals("Readplace is for people 13 and over.", ageRefusalText(AgeRefusal.UNDER_13, null))
+		assertEquals("Ask a parent.", ageRefusalText(AgeRefusal.UNDER_13, "Ask a parent.", EnUsTranslations))
+		assertEquals("Readplace is for people 13 and over.", ageRefusalText(AgeRefusal.UNDER_13, null, EnUsTranslations))
 		assertEquals(
 			"A parent or guardian needs to approve Readplace in the app store before you can use it.",
-			ageRefusalText(AgeRefusal.PARENTAL_APPROVAL_MISSING, null),
+			ageRefusalText(AgeRefusal.PARENTAL_APPROVAL_MISSING, null, EnUsTranslations),
 		)
 	}
 }

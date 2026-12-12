@@ -73,11 +73,11 @@ class SharedArticlesDropTest {
 	fun `the title reflects whether the row is ticked`() {
 		assertEquals(
 			"Shared articles drop here",
-			SharedArticlesDropPresentation.title(SharedArticlesDrop.Always("All")),
+			SharedArticlesDropPresentation.title(SharedArticlesDrop.Always("All"), EnUsTranslations),
 		)
 		assertEquals(
 			"Want shared article to drop here?",
-			SharedArticlesDropPresentation.title(SharedArticlesDrop.Unticked(readlist("Work", "/queue?queue=work"))),
+			SharedArticlesDropPresentation.title(SharedArticlesDrop.Unticked(readlist("Work", "/queue?queue=work")), EnUsTranslations),
 		)
 	}
 
@@ -85,11 +85,11 @@ class SharedArticlesDropTest {
 	fun `only mainline carries the always-drops explanation`() {
 		assertEquals(
 			"Articles always drop on All. Reading one marks as read in all readlists.",
-			SharedArticlesDropPresentation.explanation(SharedArticlesDrop.Always("All")),
+			SharedArticlesDropPresentation.explanation(SharedArticlesDrop.Always("All"), EnUsTranslations),
 		)
 		assertNull(
 			"a toggleable extra needs no explanation",
-			SharedArticlesDropPresentation.explanation(SharedArticlesDrop.Unticked(readlist("Work", "/queue?queue=work"))),
+			SharedArticlesDropPresentation.explanation(SharedArticlesDrop.Unticked(readlist("Work", "/queue?queue=work")), EnUsTranslations),
 		)
 	}
 }

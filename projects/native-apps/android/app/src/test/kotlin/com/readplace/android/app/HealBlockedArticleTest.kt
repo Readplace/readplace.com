@@ -13,6 +13,7 @@ import com.readplace.android.core.ApiError
 import com.readplace.android.core.AppConfig
 import com.readplace.android.core.CaptureTrigger
 import com.readplace.android.core.CapturedPage
+import com.readplace.android.core.EnUsTranslations
 import com.readplace.android.core.HtmlCapturing
 import com.readplace.android.core.TokenStore
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -77,7 +78,7 @@ class HealBlockedArticleTest {
 
 		assertEquals(HealBlockedOutcome.HEALED, outcome)
 		assertEquals(CaptureEnding.Copied, outcome.ending)
-		assertNull("a landed heal leaves nothing to tell the user about", outcome.failureText)
+		assertNull("a landed heal leaves nothing to tell the user about", outcome.failureText(EnUsTranslations))
 		assertEquals(
 			"the heal renders the blocked origin itself, on the user's own connection",
 			listOf(blockedUrl),
@@ -137,7 +138,7 @@ class HealBlockedArticleTest {
 		assertEquals(CaptureEnding.NotCopied, outcome.ending)
 		assertEquals(
 			"This device couldn't capture that page either — the site returned nothing to save.",
-			outcome.failureText,
+			outcome.failureText(EnUsTranslations),
 		)
 		assertTrue("a capture with nothing in it must not reach the network at all", server.records.isEmpty())
 	}
@@ -162,7 +163,7 @@ class HealBlockedArticleTest {
 		assertEquals(
 			"a heal the server offers no home for is reported, not swallowed",
 			"The server offered no way to save the captured page.",
-			outcome.failureText,
+			outcome.failureText(EnUsTranslations),
 		)
 		assertTrue(
 			"the client never constructs an href the server did not advertise",
@@ -210,7 +211,7 @@ class HealBlockedArticleTest {
 		assertEquals(CaptureEnding.NotCopied, outcome.ending)
 		assertEquals(
 			"This device couldn't load the article either — the site answered with an error page instead of it.",
-			outcome.failureText,
+			outcome.failureText(EnUsTranslations),
 		)
 		assertTrue("an error page the origin answered with must never be uploaded as the article", server.records.isEmpty())
 	}

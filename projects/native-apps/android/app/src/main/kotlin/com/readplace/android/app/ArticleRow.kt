@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +47,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
+import com.readplace.android.R
+import com.readplace.android.core.Translations
 import com.readplace.android.core.Article
 import kotlinx.coroutines.delay
 import java.time.Clock
@@ -60,9 +63,10 @@ fun ArticleRow(
 	onOpen: () -> Unit,
 	onOpenOriginal: (String) -> Unit,
 	onRecover: () -> Unit,
+	translations: Translations,
 	modifier: Modifier = Modifier,
 ) {
-	val presentation = ArticlePresentation.of(article, clock, isAvailableOffline = isAvailableOffline)
+	val presentation = ArticlePresentation.of(article, clock, isAvailableOffline = isAvailableOffline, translations = translations)
 	val brand = LocalBrandColors.current
 
 	Column(
@@ -173,13 +177,14 @@ private fun SourceLine(
 			source?.let { SourceLabel(source = it, onOpenOriginal = onOpenOriginal) }
 			via?.let { shown ->
 				val disclosure = shown.disclosureLabel
+				val disclosureState = stringResource(if (senderShown) R.string.article_row_expanded else R.string.article_row_collapsed)
 				val viaModifier = if (disclosure == null) {
 					Modifier
 				} else {
 					Modifier
 						.minimumInteractiveComponentSize()
 						.clickable(onClickLabel = disclosure, role = Role.Button) { senderShown = !senderShown }
-						.semantics { stateDescription = if (senderShown) "Expanded" else "Collapsed" }
+						.semantics { stateDescription = disclosureState }
 				}
 				Text(
 					text = shown.label,

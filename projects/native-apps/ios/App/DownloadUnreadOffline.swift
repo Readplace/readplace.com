@@ -6,7 +6,7 @@ struct OfflineDownloadProgress: Equatable {
 	let failed: Int
 
 	var label: String {
-		total == 0 ? "Finding unread articles…" : "Downloading \(completed) of \(total) for offline reading"
+		total == 0 ? CatalogText.offlineDownloadFinding.text : CatalogFormat.offlineDownloadProgress(completed: completed, total: total)
 	}
 
 	var fraction: Double {
@@ -16,7 +16,7 @@ struct OfflineDownloadProgress: Equatable {
 
 extension OfflineDownloadRun {
 	var resumeLabel: String {
-		"\(completed) of \(total) downloaded for offline reading"
+		CatalogFormat.offlineDownloadResumable(completed: completed, total: total)
 	}
 
 	var fraction: Double {
@@ -32,7 +32,7 @@ enum OfflineDownloadOutcome: Equatable {
 
 	var failureText: String? {
 		guard case .partiallyDownloaded(let failed, let total) = self else { return nil }
-		return "\(failed) of \(total) articles couldn't be downloaded for offline reading"
+		return CatalogFormat.offlineDownloadPartialFailure(failed: failed, total: total)
 	}
 }
 

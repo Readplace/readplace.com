@@ -51,6 +51,8 @@ import com.readplace.android.core.OfflineReaderCopy
 import com.readplace.android.core.OfflineReaderPages
 import com.readplace.android.core.OfflineReadingDiagnostics
 import com.readplace.android.core.OfflineReadlistSnapshot
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
 import com.readplace.android.core.ShareArtifacts
 import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.SloganDiagnostics
@@ -108,7 +110,8 @@ class MainActivity : ComponentActivity() {
 			diagnostics = OfflineReadingDiagnostics { failure -> Log.w("OfflineReading", "offline copy failed: $failure") },
 		)
 		val readerPages = OfflineReaderPages(offlineFiles, Dispatchers.IO, now = { Instant.now() }, currentGeneration = { snapshot.generation })
-		val customTabAuth = CustomTabAuth(this, relays)
+		val translations = ResourceTranslations(resources)
+		val customTabAuth = CustomTabAuth(this, relays, translations)
 		val readerChoices = PreferenceReaderChoiceStorage(
 			getSharedPreferences(PreferenceReaderChoiceStorage.PREFERENCES_NAME, Context.MODE_PRIVATE),
 		)
@@ -172,6 +175,7 @@ class MainActivity : ComponentActivity() {
 				reportProcessingRefreshFailure = { failure -> Log.i("ProcessingRefresh", "row refresh failed: $failure") },
 				readerCopy = readerCopy,
 				readerPages = readerPages,
+				translations = translations,
 				scope = lifecycleScope,
 			)
 		}
@@ -211,7 +215,7 @@ class MainActivity : ComponentActivity() {
 							seed = Random.nextULong(),
 							intervalMillis = SLOGAN_INTERVAL_MILLIS,
 							startedAt = Instant.now(),
-							fallback = AppConfig.FALLBACK_SLOGAN,
+							fallback = translations.text(TranslationKey.LOGIN_FALLBACK_SLOGAN),
 						),
 					)
 				}
@@ -236,6 +240,7 @@ class MainActivity : ComponentActivity() {
 						onOpenExternally = ::openExternally,
 						onOpenPlay = { openExternally("market://details?id=$packageName") },
 						applySystemBarIcons = ::applySystemBarIcons,
+						translations = translations,
 					)
 				}
 			}
@@ -335,6 +340,7 @@ private fun Root(
 	onOpenExternally: (String) -> Unit,
 	onOpenPlay: () -> Unit,
 	applySystemBarIcons: (needLightIcons: Boolean) -> Unit,
+	translations: Translations,
 ) {
 	val isLoggedIn by session.isLoggedIn.collectAsState()
 	val ageState by ageGate.state.collectAsState()
@@ -357,7 +363,7 @@ private fun Root(
 		scope.launch {
 			try {
 				if (!ageGate.awaitAllowsSignIn()) return@launch
-				authErrorText = signInErrorText(start())
+				authErrorText = signInErrorText(start(), translations)
 			} finally {
 				authBusy = false
 			}
@@ -367,7 +373,7 @@ private fun Root(
 	Box(modifier = Modifier.fillMaxSize()) {
 		val refused = ageState as? AgeGateState.Refused
 		if (refused != null) {
-			AgeRefusedScreen(text = ageRefusalText(refused.refusal, refused.serverMessage))
+			AgeRefusedScreen(text = ageRefusalText(refused.refusal, refused.serverMessage, translations))
 		} else if (isLoggedIn) {
 			val listViewModel = remember { createReadingList() }
 			val appearance = listViewModel.state.collectAsState().value.appearance
@@ -384,6 +390,7 @@ private fun Root(
 						viewModel = listViewModel,
 						now = Instant.now(),
 						isForeground = isForeground,
+						translations = translations,
 						onSignOut = {
 							scope.launch {
 								listViewModel.stopOfflineDownload()

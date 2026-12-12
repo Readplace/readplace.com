@@ -12,11 +12,14 @@ interface NavigatorStub {
 	clipboard?: { writeText(text: string): Promise<void> };
 }
 
-function buildDom(options: { malformed?: boolean } = {}): Document {
+const DEFAULT_LABELS = 'data-clipboard-copied-label="Copied" data-clipboard-failed-label="Press Ctrl+C"';
+
+function buildDom(options: { malformed?: boolean; labels?: string } = {}): Document {
 	const malformed = options.malformed
 		? `<button type="button" data-copy hidden>Copy</button>`
 		: "";
-	const dom = new JSDOM(`<!DOCTYPE html><html><body>
+	const labels = options.labels ?? DEFAULT_LABELS;
+	const dom = new JSDOM(`<!DOCTYPE html><html><body ${labels}>
 		<code>${TEXT}</code>
 		<button type="button" data-copy data-copy-text="${TEXT}" hidden>Copy</button>
 		${malformed}
@@ -24,8 +27,8 @@ function buildDom(options: { malformed?: boolean } = {}): Document {
 	return dom.window.document;
 }
 
-function setup(options: { navigator?: NavigatorStub; malformed?: boolean } = {}) {
-	const document = buildDom({ malformed: options.malformed });
+function setup(options: { navigator?: NavigatorStub; malformed?: boolean; labels?: string } = {}) {
+	const document = buildDom({ malformed: options.malformed, labels: options.labels });
 	const navigator: NavigatorStub = options.navigator ?? {
 		clipboard: { writeText: jest.fn(() => Promise.resolve()) },
 	};
@@ -147,6 +150,24 @@ describe("initClipboardCopy", () => {
 		// Only the second flash's timer restores the original, a full window later.
 		jest.advanceTimersByTime(1000);
 		expect(btn.textContent).toBe("Copy");
+	});
+
+	it("leaves the copy button hidden when the page carries no labels to flash", () => {
+		const { document, ctrl } = setup({ labels: "" });
+
+		ctrl.attach();
+
+		expect(copyButton(document).hidden).toBe(true);
+		expect(copyButton(document).innerHTML).toBe("Copy");
+	});
+
+	it("leaves the copy button hidden when the page carries no failed label", () => {
+		const { document, ctrl } = setup({ labels: 'data-clipboard-copied-label="Copied"' });
+
+		ctrl.attach();
+
+		expect(copyButton(document).hidden).toBe(true);
+		expect(copyButton(document).innerHTML).toBe("Copy");
 	});
 
 	it("skips a malformed copy button that carries no text attribute", () => {

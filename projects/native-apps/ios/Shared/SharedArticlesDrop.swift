@@ -43,7 +43,7 @@ enum SharedArticlesDrop: Hashable {
 
 enum SharedArticlesDropPresentation {
 	static func title(for drop: SharedArticlesDrop) -> String {
-		drop.showsTick ? "Shared articles drop here" : "Want shared article to drop here?"
+		drop.showsTick ? CatalogText.shareDropRowChosen.text : CatalogText.shareDropRowOffer.text
 	}
 
 	static func boxSystemImage(for drop: SharedArticlesDrop) -> String {
@@ -72,6 +72,6 @@ enum SharedArticlesDropPresentation {
 
 	static func explanation(for drop: SharedArticlesDrop) -> String? {
 		guard drop.choice == nil else { return nil }
-		return "Articles always drop on \(drop.label). Reading one marks as read in all readlists."
+		return CatalogFormat.shareDropExplanation(label: drop.label)
 	}
 }

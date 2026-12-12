@@ -23,7 +23,10 @@ import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.SirenAction
 import com.readplace.android.core.SirenLink
+import com.readplace.android.core.TranslationKey
+import com.readplace.android.core.Translations
 import com.readplace.android.core.UnseenSave
+import com.readplace.android.core.messageOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -182,9 +185,15 @@ class ReadingListViewModel(
 	private val reportProcessingRefreshFailure: (String) -> Unit,
 	private val readerCopy: OfflineReaderCopy,
 	private val readerPages: OfflineReaderPages,
+	private val translations: Translations,
 	private val scope: CoroutineScope,
 ) {
-	private val states = MutableStateFlow(ReadingListState(collectionAffordances = listOf(ADD_LINKS_HELP), readerBaseUrl = api.baseUrl))
+	private val addLinksHelp: Affordance = checkNotNull(
+		Affordance.of(
+			SirenLink(rel = listOf("add-links-help"), href = AppConfig.ADD_LINKS_HELP_PATH, title = translations.text(TranslationKey.READLIST_ADD_LINKS_HELP)),
+		),
+	)
+	private val states = MutableStateFlow(ReadingListState(collectionAffordances = listOf(addLinksHelp), readerBaseUrl = api.baseUrl))
 	val state: StateFlow<ReadingListState> = states.asStateFlow()
 
 	init {
@@ -482,7 +491,7 @@ class ReadingListViewModel(
 			if (tabUnchanged(generation)) {
 				if (action.name == "set-home-readlist" && page != null) {
 					val label = page.browseReadlists.find { it.isCurrent && it.href == page.homeHref }?.label
-					if (label != null) mutate { it.copy(homeStatus = "$label is now your home readlist.") }
+					if (label != null) mutate { it.copy(homeStatus = translations.text(TranslationKey.READLIST_HOME_STATUS, label)) }
 				}
 				adopt(page, read)
 			}
@@ -833,7 +842,7 @@ class ReadingListViewModel(
 		val article = states.value.articles.firstOrNull { it.id == articleId } ?: return CaptureEnding.NotCopied
 		try {
 			val outcome = healBlockedArticle(article.url)
-			val failureText = outcome.failureText
+			val failureText = outcome.failureText(translations)
 			if (failureText != null) {
 				mutate { it.copy(errorText = failureText) }
 			} else {
@@ -857,7 +866,7 @@ class ReadingListViewModel(
 		val article = openArticle() ?: return CaptureEnding.NotCopied
 		try {
 			val outcome = healArticleAutomatically(article.url)
-			val failureText = outcome.failureText
+			val failureText = outcome.failureText(translations)
 			if (failureText != null) {
 				reportAutomaticCaptureFailure(failureText)
 			} else {
@@ -905,7 +914,7 @@ class ReadingListViewModel(
 				val outcome = downloadUnreadOffline(OfflineDownloadRequest(startHref = href, sessionAction = sessionAction)) { progress ->
 					mutate { it.copy(offlineDownload = progress) }
 				}
-				outcome.failureText?.let { text -> mutate { it.copy(offlineDownloadFailureText = text) } }
+				outcome.failureText(translations)?.let { text -> mutate { it.copy(offlineDownloadFailureText = text) } }
 			} catch (error: Exception) {
 				if (currentCoroutineContext().isActive) handle(error)
 			} finally {
@@ -1047,8 +1056,8 @@ class ReadingListViewModel(
 			warningText = if (page.isStoredCopy) null else page.warning?.message,
 			isOffline = page.isStoredCopy,
 			errorText = when {
-				page.isStoredCopy -> OfflineReading.BANNER_TEXT
-				reconciled.errorText == OfflineReading.BANNER_TEXT -> null
+				page.isStoredCopy -> translations.text(TranslationKey.OFFLINE_BANNER)
+				reconciled.errorText == translations.text(TranslationKey.OFFLINE_BANNER) -> null
 				else -> reconciled.errorText
 			},
 		)
@@ -1071,7 +1080,7 @@ class ReadingListViewModel(
 		val serverControls = page.affordances.filter {
 			it.isToolbarControl && !Affordance.isAddLinksHelp(it.token)
 		}
-		return serverControls + ADD_LINKS_HELP
+		return serverControls + addLinksHelp
 	}
 
 	/** Allocates the next read ticket and marks a replacing read in flight, which
@@ -1105,16 +1114,16 @@ class ReadingListViewModel(
 			}
 			is ApiError.Refused ->
 				if (error.messages.isEmpty()) {
-					mutate { it.copy(errorText = error.message) }
+					mutate { it.copy(errorText = messageOf(error, translations)) }
 				} else {
 					mutate { it.copy(messages = error.messages) }
 				}
 			else ->
 				if (OfflineReading.isTransportFailure(error)) {
 					processingRefresh?.cancel()
-					mutate { it.copy(isOffline = true, errorText = OfflineReading.BANNER_TEXT) }
+					mutate { it.copy(isOffline = true, errorText = translations.text(TranslationKey.OFFLINE_BANNER)) }
 				} else {
-					mutate { it.copy(errorText = error.message ?: error.toString()) }
+					mutate { it.copy(errorText = messageOf(error, translations) ?: error.toString()) }
 				}
 		}
 	}
@@ -1134,20 +1143,6 @@ class ReadingListViewModel(
 
 	private companion object {
 		const val MILLIS_PER_SECOND = 1_000L
-
-		/**
-		 * The reading list's client-side add (+) control: a navigable `add-links-help`
-		 * affordance the client injects itself rather than discovering from the server.
-		 * Tapping it opens the native Share-help sheet (`ToolbarRoute.PresentAddLinksHelp`);
-		 * the client ignores any add-links-help the server advertises and treats this one
-		 * as canonical, so the toolbar's add control is owned entirely by the client.
-		 * Built from constant inputs, so it always constructs.
-		 */
-		val ADD_LINKS_HELP: Affordance = checkNotNull(
-			Affordance.of(
-				SirenLink(rel = listOf("add-links-help"), href = AppConfig.ADD_LINKS_HELP_PATH, title = "How to add links"),
-			),
-		)
 	}
 }
 

@@ -1,5 +1,6 @@
 package com.readplace.android.app
 
+import com.readplace.android.core.EnUsTranslations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,7 +18,7 @@ class WebDialogTest {
 		// window.confirm() keeps the browser's two-button semantics; the affirmative
 		// choice is destructive-styled because a page only reaches for a confirm to
 		// gate something it can't take back.
-		val dialog = WebDialog.confirm(message = "Delete your account? This cannot be undone.")
+		val dialog = WebDialog.confirm(message = "Delete your account? This cannot be undone.", translations = EnUsTranslations)
 		assertEquals("Delete your account? This cannot be undone.", dialog.message)
 		assertEquals(
 			listOf(
@@ -32,13 +33,13 @@ class WebDialogTest {
 	fun `an unpresentable confirm refuses the action it gates`() {
 		assertFalse(
 			"a confirm that cannot be shown must refuse — never affirm — the destructive action it gates",
-			WebDialog.confirm(message = "Delete?").unpresentedAnswer,
+			WebDialog.confirm(message = "Delete?", translations = EnUsTranslations).unpresentedAnswer,
 		)
 	}
 
 	@Test
 	fun `alert maps to a single acknowledging OK`() {
-		val dialog = WebDialog.alert(message = "Saved.")
+		val dialog = WebDialog.alert(message = "Saved.", translations = EnUsTranslations)
 		assertEquals("Saved.", dialog.message)
 		assertEquals(
 			listOf(WebDialog.Choice(title = "OK", style = WebDialog.Choice.Style.DEFAULT, answer = true)),

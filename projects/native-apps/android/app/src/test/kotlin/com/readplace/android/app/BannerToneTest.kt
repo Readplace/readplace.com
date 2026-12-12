@@ -1,7 +1,8 @@
 package com.readplace.android.app
 
 import androidx.compose.ui.graphics.Color
-import com.readplace.android.core.OfflineReading
+import com.readplace.android.core.EnUsTranslations
+import com.readplace.android.core.TranslationKey
 import com.readplace.android.testing.assertClears
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -11,7 +12,7 @@ class BannerToneTest {
 	fun `only the offline sentence takes the offline tone`() {
 		assertEquals(
 			listOf(BannerTone.OFFLINE, BannerTone.ERROR),
-			listOf(BannerTone.ofError(OfflineReading.BANNER_TEXT), BannerTone.ofError("Server error")),
+			listOf(BannerTone.ofError(EnUsTranslations.text(TranslationKey.OFFLINE_BANNER), EnUsTranslations), BannerTone.ofError("Server error", EnUsTranslations)),
 		)
 	}
 
