@@ -65,6 +65,7 @@ import { renderDownloadGuideDialog } from "../../shared/download-guide/download-
 import type { EpubDownloadGuide } from "../../shared/epub/epub-download-guide";
 import type { SendEpubActions } from "../../shared/epub/send-epub-actions.component";
 import { railLandmarkFor } from "../../shared/reading-layout/rail-landmark";
+import { RAIL_SCROLL_SCRIPT } from "../../shared/reading-layout/rail-scroll-script";
 import { READER_OPEN_SCRIPT } from "../../shared/reader-open/reader-open-script";
 import { renderLockedNextRead, renderNextRead } from "../../shared/next-read/next-read.component";
 import {
@@ -530,6 +531,7 @@ export function ReaderPage(
 			READER_EXIT_CONFIRM_SCRIPT +
 			(options.enclosure.kind === "absent" ? "" : PLAYER_SCRIPT) +
 			READER_OPEN_SCRIPT +
+			RAIL_SCROLL_SCRIPT +
 			READER_TOP_SCRIPT +
 			TABLE_OF_CONTENTS_SCRIPT +
 			HIGHLIGHT_TOOLBAR_SCRIPT,

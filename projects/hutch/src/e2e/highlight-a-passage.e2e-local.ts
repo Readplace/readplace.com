@@ -11,6 +11,7 @@ const BASE_URL = `http://127.0.0.1:${requireEnv("E2E_PORT")}`;
 const PASSWORD = "password123";
 const CONTENT_FETCHED_AT = "2026-07-10T09:14:00.000Z";
 const DESKTOP = { width: 1280, height: 900 };
+const SHORT_DESKTOP = { width: 1280, height: 500 };
 const SETTLE_MS = 45000;
 
 const CONTENT = "[data-test-reader-content]";
@@ -19,7 +20,9 @@ const TOOLBAR = "[data-test-highlight-toolbar]";
 const HIGHLIGHT_BUTTON = '[data-test-action="highlight"]';
 const CREATE_FORM = "[data-test-highlight-create-form]";
 const MARK = `${CONTENT} mark.article-highlight`;
+const RAIL = "[data-test-reader-rail]";
 const RAIL_ROW = "[data-test-highlight-row]";
+const JUMP = '[data-test-action="highlight-jump"]';
 const HIGHLIGHT_STATUS = "[data-test-highlight-status]";
 const SCROLL_STAMP = "data-test-scroll-after-swap";
 const CARD_TITLE = "[data-test-article-title]";
@@ -36,12 +39,14 @@ const FIRST_PASSAGE =
 	"The first passage worth keeping explains why a reader marks a sentence.";
 const SECOND_PASSAGE =
 	"The second passage worth keeping says the mark should outlast a reload.";
+const AFTER_FIRST_PASSAGE = "It sits in a paragraph of its own.";
+const AFTER_SECOND_PASSAGE = "It sits further down the page.";
 const ARTICLE = [
 	...Array.from({ length: 12 }, () => FILLER),
-	`<p>${FIRST_PASSAGE} It sits in a paragraph of its own.</p>`,
+	`<p>${FIRST_PASSAGE} ${AFTER_FIRST_PASSAGE}</p>`,
 	...Array.from({ length: 3 }, () => FILLER),
-	`<p>${SECOND_PASSAGE} It sits further down the page.</p>`,
-	...Array.from({ length: 4 }, () => FILLER),
+	`<p>${SECOND_PASSAGE} ${AFTER_SECOND_PASSAGE}</p>`,
+	...Array.from({ length: 14 }, () => FILLER),
 ].join("");
 
 const CreatedUser = z.object({ ok: z.literal(true), userId: z.string() });
@@ -201,6 +206,86 @@ test.describe("Highlighting a passage in the reader", () => {
 		await expect(markHolding(page, FIRST_PASSAGE)).toHaveCount(1);
 	});
 
+	test("Jump keeps the row under the pointer", async ({ page }, testInfo) => {
+		const readerUrl = await openHighlightableReader(
+			page,
+			`jump-${testInfo.workerIndex}-${Date.now()}`,
+		);
+		await highlight(page, FIRST_PASSAGE);
+		await expect(markHolding(page, FIRST_PASSAGE)).toHaveCount(1);
+		await page.goto(readerUrl, { waitUntil: "domcontentloaded" });
+		await page.waitForSelector(READY_SLOT);
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+		const jump = page.locator(RAIL_ROW).locator(JUMP);
+		await expect(jump).toBeInViewport({ ratio: 1 });
+		await expect(markHolding(page, FIRST_PASSAGE)).not.toBeInViewport();
+		const before = await jump.boundingBox();
+		assert(before, "the Jump link must be laid out before the click");
+		const point = {
+			x: before.x + before.width / 2,
+			y: before.y + before.height / 2,
+		};
+
+		await page.mouse.click(point.x, point.y);
+
+		await expect(markHolding(page, FIRST_PASSAGE)).toBeInViewport({
+			timeout: SETTLE_MS,
+		});
+		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+		expect(await jump.boundingBox()).toEqual(before);
+		expect(
+			await jump.evaluate(
+				(link, { x, y }) => link.contains(document.elementFromPoint(x, y)),
+				point,
+			),
+		).toBe(true);
+	});
+
+	test("A rail scrolled inside itself keeps its place after a rail Delete", async ({ page }, testInfo) => {
+		const readerUrl = await openHighlightableReader(
+			page,
+			`rail-delete-${testInfo.workerIndex}-${Date.now()}`,
+		);
+		const passages = [FIRST_PASSAGE, AFTER_FIRST_PASSAGE, SECOND_PASSAGE, AFTER_SECOND_PASSAGE];
+		for (const [index, passage] of passages.entries()) {
+			await highlight(page, passage);
+			await expect(page.locator(RAIL_ROW)).toHaveCount(index + 1);
+		}
+		await page.setViewportSize(SHORT_DESKTOP);
+		await page.goto(readerUrl, { waitUntil: "domcontentloaded" });
+		await page.waitForSelector(READY_SLOT);
+		await page.waitForFunction(htmxIsLive);
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+
+		const rail = page.locator(RAIL);
+		const keptRow = page.locator(RAIL_ROW).filter({ hasText: AFTER_FIRST_PASSAGE });
+		const deletedRow = page.locator(RAIL_ROW).filter({ hasText: SECOND_PASSAGE });
+		await rail.evaluate((element) => element.scrollTo({ top: 100, behavior: "instant" }));
+		await deletedRow.locator('[data-test-action="highlight-delete"]').click();
+		const confirm = page
+			.locator('[id^="delete-highlight-"]:popover-open')
+			.locator('[data-test-action="highlight-delete-confirm"]');
+		await expect(confirm).toBeVisible({ timeout: SETTLE_MS });
+		const before = await rail.evaluate((element) => ({
+			scrollTop: element.scrollTop,
+			clientHeight: element.clientHeight,
+			scrollHeight: element.scrollHeight,
+		}));
+		const keptBox = await keptRow.boundingBox();
+		const deletedBox = await deletedRow.boundingBox();
+		assert(keptBox && deletedBox, "both rows must be laid out before the delete");
+		expect(before.scrollHeight).toBeGreaterThan(before.clientHeight);
+		expect(before.scrollTop).toBeGreaterThan(0);
+		expect(before.scrollHeight - deletedBox.height - before.clientHeight).toBeGreaterThan(before.scrollTop);
+		await expect(keptRow).toBeInViewport();
+
+		await confirm.click();
+
+		await expect(page.locator(RAIL_ROW)).toHaveCount(3, { timeout: SETTLE_MS });
+		expect(await rail.evaluate((element) => element.scrollTop)).toBe(before.scrollTop);
+		expect(await keptRow.boundingBox()).toEqual(keptBox);
+	});
+
 	test("marks passages in a reader opened from a readlist card, and again after going back to the list", async ({
 		page,
 	}, testInfo) => {
@@ -248,7 +333,6 @@ test.describe("Highlighting a passage in the reader", () => {
 		await expect(mark).toHaveCount(1);
 		await mark.scrollIntoViewIfNeeded();
 		await expect(mark).toBeInViewport();
-		await expect(page.locator(RAIL_ROW)).not.toBeInViewport();
 		const before = await page.evaluate(() => window.scrollY);
 
 		const opened = page.waitForRequest((request) => {
@@ -259,7 +343,6 @@ test.describe("Highlighting a passage in the reader", () => {
 		await opened;
 
 		expect(await page.evaluate(() => window.scrollY)).toBe(before);
-		await expect(page.locator(RAIL_ROW)).not.toBeInViewport();
 	});
 
 	test("a passage the server no longer finds at its offsets answers in the highlight status", async ({

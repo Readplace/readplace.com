@@ -10,7 +10,7 @@ import {
 	waitForBrandFonts,
 } from "@packages/e2e-harness";
 import { requireEnv } from "@packages/require-env";
-import { measureBoxes } from "./page-measurements.browser";
+import { measureBoxes, measureContentBox } from "./page-measurements.browser";
 
 const BASE_URL = `http://127.0.0.1:${requireEnv("E2E_PORT")}`;
 const CONTENT_FETCHED_AT = "2026-07-10T09:14:00.000Z";
@@ -82,7 +82,8 @@ async function emptySettled(page: Page): Promise<void> {
 }
 
 async function cardOpensTheRail(page: Page): Promise<{ height: number }> {
-	const [rail, card, header] = await page.evaluate(measureBoxes, [RAIL, CARD, HEADER]);
+	const [card, header] = await page.evaluate(measureBoxes, [CARD, HEADER]);
+	const rail = await page.evaluate(measureContentBox, RAIL);
 	assert.deepEqual(
 		{ x: card.x, y: card.y, width: card.width },
 		{ x: rail.x, y: rail.y, width: RAIL_TRACK },

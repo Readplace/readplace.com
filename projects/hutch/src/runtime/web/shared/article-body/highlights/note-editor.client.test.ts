@@ -310,6 +310,43 @@ describe("initNoteEditors", () => {
 			);
 		});
 
+		it("keeps clear of the marks alone when the quote is off screen", () => {
+			const h = harness();
+			h.rects.set(markOf(h, FIRST), [ON_SCREEN_MARK]);
+			h.rects.set(quoteOf(h, FIRST), [
+				{ top: -900, bottom: -840, left: 1020, width: 300 },
+			]);
+
+			openEdit(h, { id: FIRST, from: "rail" });
+
+			expect(placed(panelOf(h, FIRST))).toEqual(
+				styleOf(
+					expected(h, {
+						rects: [ON_SCREEN_MARK],
+						trigger: { reason: "open" },
+					}),
+				),
+			);
+		});
+
+		it("opened from the passage with the quote on screen, keeps clear of the marks only", () => {
+			const h = harness();
+			const markRect = { top: 2400, bottom: 2420, left: 340, width: 60 };
+			h.rects.set(markOf(h, FIRST), [markRect]);
+			h.rects.set(quoteOf(h, FIRST), [ON_SCREEN_QUOTE]);
+
+			openEdit(h, { id: FIRST, from: "panel" });
+
+			const placement = expected(h, {
+				rects: [markRect],
+				trigger: { reason: "open" },
+			});
+			expect({ style: placed(panelOf(h, FIRST)), scrolls: h.scrolls }).toEqual({
+				style: styleOf(placement),
+				scrolls: [placement.scrollBy],
+			});
+		});
+
 		it.each([
 			{ from: "rail" as const, passage: "quote" },
 			{ from: "panel" as const, passage: "marks" },

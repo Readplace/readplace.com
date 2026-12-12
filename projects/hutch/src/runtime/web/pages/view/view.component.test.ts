@@ -603,6 +603,14 @@ describe("ViewPage", () => {
 		]).toEqual(["DIV", null, [["table-of-contents", "hidden"], ["", null]]]);
 	});
 
+	it("loads the script that keeps the rail's own scroll when the page swaps", () => {
+		const doc = render();
+
+		const script = doc.querySelector('script[src="/client-dist/rail-scroll.client.js"]');
+		assert(script, "every view must load the rail scroll script");
+		expect(script.hasAttribute("defer")).toBe(true);
+	});
+
 	it("loads the table of contents script right after the save tip's, then the Top button's", () => {
 		const doc = render();
 

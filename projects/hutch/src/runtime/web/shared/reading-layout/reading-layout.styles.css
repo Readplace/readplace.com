@@ -28,6 +28,7 @@
   position: sticky;
   bottom: 32px;
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   align-self: flex-start;
@@ -122,6 +123,17 @@
 
   .reading-layout:has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, .highlights-rail[hidden], noscript, template)) > .reading-layout__rail {
     grid-column: 2;
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  .page-distraction-free main:not(:has(> .reader-player)) .reading-layout__rail {
+    position: sticky;
+    top: calc(var(--banner-area-height, 52px) + var(--page-top) - 4px);
+    max-height: calc(0% + 100vh - var(--banner-area-height, 52px) - var(--page-top) + 4px - var(--reading-rail-floor, 0px));
+    margin: -4px -16px 0;
+    padding: 4px 16px 0;
+    overflow-y: auto;
   }
 }
 

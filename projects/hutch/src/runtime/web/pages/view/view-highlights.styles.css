@@ -55,7 +55,7 @@
     display: inline-flex;
   }
 
-  .view-highlights__keep-form--inline {
+  .confirm-popover__actions.view-highlights__keep-form--inline {
     display: none;
   }
 }

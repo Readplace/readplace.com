@@ -120,6 +120,15 @@ const BUNDLES = [
   {
     entry: path.join(
       PROJECT_ROOT,
+      "src/runtime/web/shared/reading-layout/rail-scroll.client.ts",
+    ),
+    outfile: path.join(OUT_DIR, "rail-scroll.client.js"),
+    globalName: "RailScroll",
+    footer: "RailScroll.initRailScroll({ document: window.document, location: window.location });",
+  },
+  {
+    entry: path.join(
+      PROJECT_ROOT,
       "src/runtime/web/shared/article-body/table-of-contents/table-of-contents.client.ts",
     ),
     outfile: path.join(OUT_DIR, "table-of-contents.client.js"),

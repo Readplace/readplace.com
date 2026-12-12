@@ -6,6 +6,7 @@
 .page-view {
   --view-cta-padding-block: 24px;
   --view-cta-height: calc(2 * var(--view-cta-padding-block) + 56px + 1px + env(safe-area-inset-bottom, 0px));
+  --reading-rail-floor: var(--view-cta-height);
 }
 
 .view__cta {
@@ -35,10 +36,6 @@
 
 .view__cta-label-short {
   display: none;
-}
-
-.view .reading-layout__top {
-  bottom: calc(var(--view-cta-height) + 32px);
 }
 
 .view .article-body__actions--top {

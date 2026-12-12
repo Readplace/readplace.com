@@ -14,6 +14,7 @@ import {
 	validateSaveableUrl,
 	type ValidateSaveableUrl,
 } from '@packages/domain/article'
+import { EnclosureSchema } from '@packages/media-contracts'
 import { type UserId, UserIdSchema, VERIFICATION_WINDOW_MS } from '@packages/domain/user'
 import { MediaFailureReasonSchema, MediaInspectionFactsSchema, PrivateItemUrlSchema, UploadIdSchema } from '@packages/media-contracts'
 import {
@@ -638,6 +639,7 @@ const SeedCrawledArticleBody = z.object({
 		])
 		.optional(),
 	media: ItemMediaSchema.pick({ kind: true, fileName: true, transcript: true }).optional(),
+	enclosure: EnclosureSchema.optional(),
 })
 server.post('/e2e/seed-crawled-article', async (req, res) => {
 	const parsed = SeedCrawledArticleBody.safeParse(req.body)
@@ -661,6 +663,7 @@ server.post('/e2e/seed-crawled-article', async (req, res) => {
 		generatedSummary,
 		summaryState,
 		media,
+		enclosure,
 	} = parsed.data
 	const seedSummary = (seededUrl: string) => {
 		if (generatedSummary) summary.markSummaryReady({ url: seededUrl, ...generatedSummary })
@@ -677,6 +680,7 @@ server.post('/e2e/seed-crawled-article', async (req, res) => {
 			media: { kind: media.kind, fileName: media.fileName },
 			savedAt: new Date(savedAt ?? contentFetchedAt),
 		})
+		if (enclosure) await fixture.articleStore.setArticleEnclosure({ url: privateUrl, enclosure })
 		await fixture.articleStore.writeContent({ url: privateUrl, content })
 		await fixture.articleCrawl.markCrawlReady({ url: privateUrl })
 		if (media.transcript) {

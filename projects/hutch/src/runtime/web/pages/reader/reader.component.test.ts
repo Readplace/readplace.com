@@ -1059,6 +1059,14 @@ describe("ReaderPage", () => {
 		expect(script.hasAttribute("defer")).toBe(true);
 	});
 
+	it("loads the script that keeps the rail's own scroll when the page swaps", () => {
+		const doc = renderReaderDocument(WebReader);
+
+		const script = doc.querySelector('script[src="/client-dist/rail-scroll.client.js"]');
+		assert(script, "the reader must load the rail scroll script");
+		expect(script.hasAttribute("defer")).toBe(true);
+	});
+
 	it("loads the table of contents script right after the Top script", () => {
 		const doc = renderReaderDocument(WebReader);
 

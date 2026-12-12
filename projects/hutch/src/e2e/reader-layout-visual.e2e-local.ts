@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { z } from "zod";
 import {
@@ -11,8 +12,9 @@ import {
 } from "@packages/e2e-harness";
 import { requireEnv } from "@packages/require-env";
 import { SAVE_TIP_COOKIE_NAME, SAVE_TIP_SEEN } from "../runtime/web/shared/save-tip/save-tip-cookie";
+import { selectPassage } from "./highlight-a-passage.browser";
 import { openAddLink } from "./page-interactions";
-import { measureBoxes, neutraliseVolatileChrome, pageOverflowsSideways } from "./page-measurements.browser";
+import { measureBoxes, measureContentBox, neutraliseVolatileChrome, pageOverflowsSideways } from "./page-measurements.browser";
 import { htmxIsLive, readScrollY } from "./readlist-reader-skeleton.browser";
 import { maxScrollY, recordScrollAfterSwap } from "./readlist-scroll-stability.browser";
 
@@ -62,6 +64,13 @@ const SUMMARY_READY = '[data-test-reader-summary][data-summary-status="ready"]';
 const TOP = "[data-test-reader-top]";
 const SCROLL_STAMP = "data-test-scroll-after-swap";
 
+const HIGHLIGHT_TOOLBAR = "[data-test-highlight-toolbar]";
+const HIGHLIGHT_BUTTON = '[data-test-action="highlight"]';
+const MARK = `${CONTENT} mark.article-highlight`;
+const JUMP = `${RAIL} [data-test-action="highlight-jump"]`;
+const VIEW_JUMP = `${RAIL} [data-test-action="view-highlight-jump"]`;
+const SETTLE_MS = 45000;
+
 const DESKTOP_MAIN_TRACK = 812;
 const RAIL_TRACK = 340;
 const DESIGN_WIDTH = {
@@ -88,6 +97,7 @@ const DESKTOP_WIDTHS = [
 const SINGLE_COLUMN_BOTTOM_PADDING = 64;
 const SINGLE_COLUMN_STACK_GAP = 24;
 const TOP_INSET = 32;
+const TOP_HEIGHT = 56;
 
 const VOLATILE_CHROME = [
 	".offline-banner",
@@ -109,6 +119,17 @@ const SHORT_ARTICLE = [
 const LONG_PARAGRAPH =
 	"<p>Every paragraph of this seeded article repeats the same reading-surface sentence so the page runs several viewports tall. The reader keeps its card and its rail in place while the page scrolls underneath the fold.</p>";
 const LONG_ARTICLE = Array.from({ length: 30 }, () => LONG_PARAGRAPH).join("");
+const MANY_SECTIONS_ARTICLE = Array.from(
+	{ length: 20 },
+	(_, index) => `<h2>Section ${index + 1} of the seeded article</h2>${LONG_PARAGRAPH}`,
+).join("");
+const JUMPED_TO_PASSAGE = "The highlighted passage waits halfway down the article.";
+const HIGHLIGHTED_ARTICLE = [
+	"<h2>The article's only section</h2>",
+	...Array.from({ length: 15 }, () => LONG_PARAGRAPH),
+	`<p>${JUMPED_TO_PASSAGE} The list that led here stays beside it.</p>`,
+	...Array.from({ length: 15 }, () => LONG_PARAGRAPH),
+].join("");
 
 const CreatedUser = z.object({ ok: z.literal(true), userId: z.string() });
 const SeededArticle = z.object({ articleId: z.string() });
@@ -139,6 +160,11 @@ async function seedOwnerArticle(
 		stamp: string;
 		content: string;
 		crawlVersions?: { crawledAtMinute: string }[];
+		upload?: {
+			url: string;
+			media: { kind: "audio"; fileName: string };
+			enclosure: { object: string; mediaType: string; durationSeconds: number };
+		};
 	},
 ): Promise<SeededReader> {
 	const email = `reader-layout-${input.stamp}@example.com`;
@@ -148,10 +174,10 @@ async function seedOwnerArticle(
 	assert.equal(created.status(), 201, "the e2e user fixture must answer the create request");
 	const { userId } = CreatedUser.parse(await created.json());
 
-	const url = `https://example.com/reader-layout-${input.stamp}`;
+	const item = { url: `https://example.com/reader-layout-${input.stamp}`, ...input.upload };
 	const seeded = await page.request.post(`${BASE_URL}/e2e/seed-crawled-article`, {
 		data: {
-			url,
+			...item,
 			title: ARTICLE_TITLE,
 			content: input.content,
 			contentFetchedAt: CONTENT_FETCHED_AT,
@@ -163,7 +189,7 @@ async function seedOwnerArticle(
 	});
 	assert.equal(seeded.status(), 201, "the seed endpoint must create the crawled article");
 	const { articleId } = SeededArticle.parse(await seeded.json());
-	return { email, articleId, url };
+	return { email, articleId, url: item.url };
 }
 
 async function seedCrawlStatus(
@@ -285,13 +311,13 @@ async function expectCentredColumn(page: Page, desktop: DesktopWidth): Promise<v
 }
 
 async function expectColumnBesideRailCard(page: Page, desktop: DesktopWidth): Promise<void> {
-	const [layout, main, rail, tableOfContents, history] = await page.evaluate(measureBoxes, [
+	const [layout, main, tableOfContents, history] = await page.evaluate(measureBoxes, [
 		LAYOUT,
 		MAIN,
-		RAIL,
 		TOC_CARD,
 		ARTICLE_HISTORY,
 	]);
+	const rail = await page.evaluate(measureContentBox, RAIL);
 	assertNear(
 		{ actual: main.x, expected: layout.x + desktop.gutter, tolerance: 0.5 },
 		`at ${desktop.width}px the column starts at the frame's left edge`,
@@ -354,7 +380,8 @@ async function expectColumnBesideRailCard(page: Page, desktop: DesktopWidth): Pr
 }
 
 async function expectTopAtTheRailsStart(page: Page, desktop: DesktopWidth): Promise<void> {
-	const [rail, top] = await page.evaluate(measureBoxes, [RAIL, TOP]);
+	const [top] = await page.evaluate(measureBoxes, [TOP]);
+	const rail = await page.evaluate(measureContentBox, RAIL);
 	assertNear(
 		{ actual: top.x, expected: rail.x, tolerance: 0.5 },
 		`at ${desktop.width}px Top starts at the rail's left edge`,
@@ -444,14 +471,14 @@ async function desktopGeometry(page: Page): Promise<void> {
 	await expectLayoutFitsViewport(page);
 	await expectColumnBesideRailCard(page, DESIGN_WIDTH);
 	await expectTopAtTheRailsStart(page, DESIGN_WIDTH);
-	const [main, rail, toolbar, card, header, body] = await page.evaluate(measureBoxes, [
+	const [main, toolbar, card, header, body] = await page.evaluate(measureBoxes, [
 		MAIN,
-		RAIL,
 		TOOLBAR,
 		CARD,
 		HEADER,
 		READY_SLOT,
 	]);
+	const rail = await page.evaluate(measureContentBox, RAIL);
 	assertNear(
 		{ actual: main.x, expected: DESIGN_WIDTH_COLUMN_START, tolerance: 0.5 },
 		"at the design width the column starts 120px in",
@@ -631,6 +658,63 @@ async function expectStripSpansSheet(page: Page): Promise<void> {
 	);
 }
 
+async function expectNoSidewaysRailScroll(page: Page, where: string): Promise<void> {
+	const widths = await page
+		.locator(RAIL)
+		.evaluate((rail) => ({ needed: rail.scrollWidth, painted: rail.clientWidth }));
+	assert.equal(widths.needed, widths.painted, `${where} the rail never scrolls sideways`);
+}
+
+async function highlightPassage(page: Page): Promise<void> {
+	await page.locator(CONTENT).getByText(JUMPED_TO_PASSAGE, { exact: false }).scrollIntoViewIfNeeded();
+	await page.evaluate(selectPassage, { root: CONTENT, exact: JUMPED_TO_PASSAGE });
+	await expect(page.locator(HIGHLIGHT_TOOLBAR)).toBeVisible({ timeout: SETTLE_MS });
+	await page.locator(HIGHLIGHT_BUTTON).click();
+	await expect(page.locator(MARK)).toHaveCount(1, { timeout: SETTLE_MS });
+	await page.reload({ waitUntil: "domcontentloaded" });
+	await layoutSettled(page);
+	await expect(page.locator(MARK)).toHaveCount(1, { timeout: SETTLE_MS });
+	await waitForBrandFonts(page, ["Inter"]);
+}
+
+async function jumpFromTheTop(page: Page, jump: string): Promise<{ railStart: number }> {
+	await scrollToY(page, 0);
+	const rail = await page.evaluate(measureContentBox, RAIL);
+	await page.locator(jump).click();
+	await expect(page.locator(MARK)).toBeInViewport();
+	await page.mouse.move(0, 0);
+	return { railStart: rail.y };
+}
+
+function jumpedCheckpoint(input: {
+	name: string;
+	target: string;
+	railStart: number;
+	floor: (page: Page) => Promise<number>;
+	pinnedText: VisualCheckpoint["pinnedText"];
+}): VisualCheckpoint {
+	return {
+		name: input.name,
+		settled: layoutSettled,
+		geometry: async (page) => {
+			const [rail] = await page.evaluate(measureBoxes, [RAIL]);
+			const content = await page.evaluate(measureContentBox, RAIL);
+			assert.ok((await page.evaluate(readScrollY)) > 0, "Jump must scroll the article");
+			assertNear(
+				{ actual: content.y, expected: input.railStart, tolerance: 0.5 },
+				"the rail's first card stays where it was before the jump",
+			);
+			assertNear(
+				{ actual: rail.y + rail.height, expected: await input.floor(page), tolerance: 0.5 },
+				"the rail ends at the bottom edge the page gives it",
+			);
+		},
+		target: input.target,
+		capture: "page-from-top",
+		pinnedText: input.pinnedText,
+	};
+}
+
 test.describe("Reader layout at 1440", () => {
 	test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 2200 } });
 
@@ -700,7 +784,146 @@ test.describe("A reader whose rail shows no card", () => {
 		);
 		await scrollToY(page, pageEnd);
 		await expect(page.locator(TOP)).toHaveCSS("visibility", "visible");
+		for (const desktop of DESKTOP_WIDTHS) {
+			await page.setViewportSize({ width: desktop.width, height: shortViewport.height });
+			await expectNoSidewaysRailScroll(page, `with no card at ${desktop.width}px`);
+		}
 	});
+});
+
+test.describe("A reader whose rail is taller than the window", () => {
+	test.use({ timezoneId: "UTC", viewport: { width: 1280, height: 600 } });
+
+	test("the last card clears Top at the rail's scroll end, and the rail never scrolls sideways", async ({
+		page,
+	}, testInfo) => {
+		await quietReader(page);
+		await openSettledReader(page, {
+			stamp: `tall-rail-${testInfo.workerIndex}-${Date.now()}`,
+			content: MANY_SECTIONS_ARTICLE,
+			query: "",
+		});
+		await scrollToY(page, 900);
+		await expect(page.locator(TOP)).toHaveCSS("visibility", "visible");
+		const heights = await page.locator(RAIL).evaluate((rail) => {
+			rail.scrollTo({ top: rail.scrollHeight, behavior: "instant" });
+			return { needed: rail.scrollHeight, painted: rail.clientHeight, scrolled: rail.scrollTop };
+		});
+		assert.ok(
+			heights.needed > heights.painted,
+			`the fixture's rail must be taller than its box, measured ${heights.needed} in ${heights.painted}`,
+		);
+		assertNear(
+			{ actual: heights.scrolled, expected: heights.needed - heights.painted, tolerance: 1 },
+			"the rail reaches its own scroll end",
+		);
+		const [lastCard, top] = await page.evaluate(measureBoxes, [RAIL_CARD, TOP]);
+		assert.ok(
+			lastCard.y + lastCard.height <= top.y,
+			`the last card must end above Top, measured ${lastCard.y + lastCard.height} against ${top.y}`,
+		);
+		assert.equal(top.height, TOP_HEIGHT, "a rail taller than its box must not squash Top");
+		await expect(page.locator(RAIL_CARD)).toBeInViewport({ ratio: 1 });
+		for (const desktop of DESKTOP_WIDTHS) {
+			await page.setViewportSize({ width: desktop.width, height: 600 });
+			await expectNoSidewaysRailScroll(page, `with cards at ${desktop.width}px`);
+		}
+	});
+
+	test("prints every card, not just the part the window showed", async ({ page }, testInfo) => {
+		await quietReader(page);
+		await openSettledReader(page, {
+			stamp: `printed-rail-${testInfo.workerIndex}-${Date.now()}`,
+			content: MANY_SECTIONS_ARTICLE,
+			query: "",
+		});
+		await page.emulateMedia({ media: "print" });
+		const [rail, lastCard] = await page.evaluate(measureBoxes, [RAIL, RAIL_CARD]);
+		assert.ok(rail.height > 600, `the fixture's rail must print taller than the window, measured ${rail.height}`);
+		assert.ok(
+			lastCard.y + lastCard.height <= rail.y + rail.height,
+			`the last card must print inside the rail, measured ${lastCard.y + lastCard.height} against ${rail.y + rail.height}`,
+		);
+	});
+});
+
+test.describe("An uploaded audio item beside its rail", () => {
+	test.use({ timezoneId: "UTC", viewport: { width: 1280, height: 900 } });
+
+	test("the rail scrolls with the page", async ({ page }, testInfo) => {
+		await quietReader(page);
+		const stamp = `audio-rail-${testInfo.workerIndex}-${Date.now()}`;
+		const reader = await seedOwnerArticle(page, {
+			stamp,
+			content: LONG_ARTICLE,
+			upload: {
+				url: `https://uploads.readplace.invalid/${randomBytes(16).toString("hex")}`,
+				media: { kind: "audio", fileName: `${stamp}.mp3` },
+				enclosure: {
+					object: `objects/sha256/${randomBytes(32).toString("hex")}/1`,
+					mediaType: "audio/mpeg",
+					durationSeconds: 2820,
+				},
+			},
+		});
+		await openReader(page, { reader, query: "" });
+		await page.waitForSelector(READY_SLOT);
+		await expect(page.locator('[data-test-reader-player="audio"]')).toHaveCount(1);
+		await waitForBrandFonts(page, ["Inter"]);
+		const [before] = await page.evaluate(measureBoxes, [RAIL]);
+		await scrollToY(page, 600);
+		const [after] = await page.evaluate(measureBoxes, [RAIL]);
+		assertNear({ actual: after.y, expected: before.y - 600, tolerance: 0.5 }, "the rail moves with the article");
+	});
+});
+
+test.describe("The article after a Jump from the rail", () => {
+	test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
+
+	for (const scheme of ["light", "dark"] as const) {
+		test(`the reader's rail stays in place beside the passage (${scheme})`, async ({ page }, testInfo) => {
+			await quietReader(page);
+			await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+			await openSettledReader(page, {
+				stamp: `jumped-${scheme}-${testInfo.workerIndex}-${Date.now()}`,
+				content: HIGHLIGHTED_ARTICLE,
+				query: "",
+			});
+			await highlightPassage(page);
+			const { railStart } = await jumpFromTheTop(page, JUMP);
+			await captureCheckpoint(
+				page,
+				jumpedCheckpoint({
+					name: `reader-rail-after-jump-desktop-${scheme}`,
+					target: RAIL,
+					railStart,
+					floor: async () => 900,
+					pinnedText: [SAVED_PIN],
+				}),
+			);
+		});
+
+		test(`the public view's rail stays in place and ends at the CTA bar (${scheme})`, async ({ page }, testInfo) => {
+			await quietReader(page);
+			await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+			await openSettledPublicView(page, {
+				stamp: `jumped-${scheme}-${testInfo.workerIndex}-${Date.now()}`,
+				content: HIGHLIGHTED_ARTICLE,
+			});
+			await highlightPassage(page);
+			const { railStart } = await jumpFromTheTop(page, VIEW_JUMP);
+			await captureCheckpoint(
+				page,
+				jumpedCheckpoint({
+					name: `view-rail-after-jump-desktop-${scheme}`,
+					target: VIEW_CTA,
+					railStart,
+					floor: async (measured) => (await measuredBox(measured, VIEW_CTA)).y,
+					pinnedText: [],
+				}),
+			);
+		});
+	}
 });
 
 test.describe("Public view layout", () => {
@@ -756,21 +979,38 @@ test.describe("Chromeless reader beside a capped column", () => {
 		await scrollToY(page, 600);
 		await expectStripSpansSheet(page);
 	});
+
+	test("the rail beside the article still scrolls with the page", async ({ page }, testInfo) => {
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await quietReader(page);
+		await openSettledReader(page, {
+			stamp: `chromeless-rail-${testInfo.workerIndex}-${Date.now()}`,
+			content: LONG_ARTICLE,
+			query: "?shell=app",
+		});
+		await page.waitForSelector("body.page-reader--chromeless");
+		const [before] = await page.evaluate(measureBoxes, [RAIL]);
+		await scrollToY(page, 600);
+		const [after] = await page.evaluate(measureBoxes, [RAIL]);
+		assertNear({ actual: after.y, expected: before.y - 600, tolerance: 0.5 }, "the rail moves with the article");
+	});
 });
 
 test.describe("Reader layout on a phone", () => {
 	test.use({ timezoneId: "UTC", viewport: { width: 390, height: 1800 } });
 
-	test("one column, the card padded 20px, and the rail's card under it", async ({ page }, testInfo) => {
-		await quietReader(page);
-		await page.emulateMedia({ colorScheme: "light" });
-		await openSettledReader(page, {
-			stamp: `phone-${testInfo.workerIndex}-${Date.now()}`,
-			content: SHORT_ARTICLE,
-			query: "",
+	for (const scheme of ["light", "dark"] as const) {
+		test(`one column, the card padded 20px, and the rail's card under it (${scheme})`, async ({ page }, testInfo) => {
+			await quietReader(page);
+			await page.emulateMedia({ colorScheme: scheme });
+			await openSettledReader(page, {
+				stamp: `phone-${scheme}-${testInfo.workerIndex}-${Date.now()}`,
+				content: SHORT_ARTICLE,
+				query: "",
+			});
+			await captureCheckpoint(page, layoutCheckpoint(`reader-layout-phone-${scheme}`, phoneGeometry));
 		});
-		await captureCheckpoint(page, layoutCheckpoint("reader-layout-phone-light", phoneGeometry));
-	});
+	}
 });
 
 test.describe("The reader's Top button", () => {

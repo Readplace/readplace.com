@@ -1037,9 +1037,6 @@ test.describe("The note editor leaves the highlighted passage visible", () => {
 		);
 		const highlightId = await addNotedHighlight(page, FIRST_NOTE);
 		const mark = page.locator(`#highlight-${highlightId}`);
-		const quote = page.locator(
-			`[data-test-highlight-row="${highlightId}"] blockquote`,
-		);
 		await mark.click();
 		const actions = page.locator(
 			`#manage-highlight-${highlightId}:popover-open`,
@@ -1052,7 +1049,6 @@ test.describe("The note editor leaves the highlighted passage visible", () => {
 			}),
 		);
 		await expect(mark).not.toBeInViewport();
-		await expect(quote).not.toBeInViewport();
 		await expect(actions).toHaveCount(1);
 		const before = await page.evaluate(() => window.scrollY);
 
@@ -1074,7 +1070,6 @@ test.describe("The note editor leaves the highlighted passage visible", () => {
 			measured.visibleBottom,
 		);
 		expect(await page.evaluate(() => window.scrollY)).toBeLessThan(before);
-		await expect(quote).not.toBeInViewport();
 	});
 
 	test("beside the rail's column, a centred passage too tall for above or below gets the sheet, and the page scrolls it clear", async ({

@@ -48,6 +48,7 @@ import {
 } from "../../shared/share-dialog/share-dialog.component";
 import { SHARE_DIALOG_STYLES } from "../../shared/share-dialog/share-dialog.styles";
 import { railLandmarkFor } from "../../shared/reading-layout/rail-landmark";
+import { RAIL_SCROLL_SCRIPT } from "../../shared/reading-layout/rail-scroll-script";
 import { READER_TOP_SCRIPT } from "../reader/reader-top-script";
 import { viewPathFor } from "./view-path";
 import { SAVE_TIP_SCRIPT, type SaveTip } from "../../shared/save-tip/save-tip.component";
@@ -426,6 +427,7 @@ export function ViewPage(input: ViewPageInput): PageBody {
 			SAVE_TIP_SCRIPT +
 			TABLE_OF_CONTENTS_SCRIPT +
 			READER_TOP_SCRIPT +
+			RAIL_SCROLL_SCRIPT +
 			(localHighlights === undefined ? "" : VIEW_HIGHLIGHTS_SCRIPTS),
 		),
 	};

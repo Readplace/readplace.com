@@ -157,14 +157,12 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 	const editPassage = (row: Element): (() => PassageRect[]) => {
 		const id = row.getAttribute("data-highlight-row");
 		const marks = (): PassageRect[] => rectsOfContents(marksOf(id));
+		if (!openedFromRail) return marks;
 		const quote = (): PassageRect[] =>
 			rectsOfContents(row.querySelectorAll(QUOTE_SELECTOR));
-		const marksShown = onScreen(marks());
-		const quoteShown = onScreen(quote());
-		if (marksShown && quoteShown) return () => [...marks(), ...quote()];
-		if (marksShown) return marks;
-		if (quoteShown) return quote;
-		return openedFromRail ? quote : marks;
+		if (!onScreen(marks())) return quote;
+		if (!onScreen(quote())) return marks;
+		return () => [...marks(), ...quote()];
 	};
 
 	document.addEventListener(

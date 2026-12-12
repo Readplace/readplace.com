@@ -14,6 +14,22 @@ export function measureBoxes(selectors: readonly string[]): MeasuredBox[] {
 	});
 }
 
+export function measureContentBox(selector: string): MeasuredBox {
+	const element = document.querySelector(selector);
+	if (!element) throw new Error(`"${selector}" must be laid out to be measured`);
+	const box = element.getBoundingClientRect();
+	const style = getComputedStyle(element);
+	const inset = (side: "top" | "right" | "bottom" | "left") =>
+		Number.parseFloat(style.getPropertyValue(`border-${side}-width`)) +
+		Number.parseFloat(style.getPropertyValue(`padding-${side}`));
+	return {
+		x: box.x + inset("left"),
+		y: box.y + inset("top"),
+		width: box.width - inset("left") - inset("right"),
+		height: box.height - inset("top") - inset("bottom"),
+	};
+}
+
 export interface TextFit {
 	needed: number;
 	painted: number;

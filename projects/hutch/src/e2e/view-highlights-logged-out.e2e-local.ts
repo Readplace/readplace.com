@@ -24,7 +24,11 @@ const VIEW_CTA = "[data-test-view-cta]";
 const HIGHLIGHT_BUTTON = '[data-test-action="highlight"]';
 const MARK = `${CONTENT} mark.article-highlight`;
 const CARD_ROW = "[data-test-view-highlight-row]";
+const JUMP = '[data-test-action="view-highlight-jump"]';
+const RAIL = ".reading-layout__rail";
 const KEEP_POPUP = "#view-highlights-keep";
+const KEEP_TRIGGER = '[data-test-action="view-highlights-keep"]';
+const KEEP_FORM_INLINE = '[data-test-form="view-highlights-keep-inline"]';
 const RAIL_ROW = "[data-test-highlight-row]";
 const SAVE_CTA = `${VIEW_CTA} [data-test-view-cta-action][href^="/save"]`;
 const CARD_TITLE = "[data-test-article-title]";
@@ -263,6 +267,49 @@ test.describe("Copying a kept highlight on /view", () => {
 		await expect(page.locator(COPY_STATUS)).toHaveText("Highlight copied");
 		await expect(page.locator(COPY_STATUS)).toBeVisible();
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(KEPT_PASSAGES[2]);
+	});
+});
+
+test.describe("The sign-up button in the Highlights card on /view", () => {
+	test.use({ timezoneId: "UTC", viewport: DESKTOP });
+
+	test("a browser with popovers shows the button that opens the popup, and not the inline form as well", async ({
+		page,
+	}, testInfo) => {
+		await openReadableView(page, `${BASE_URL}/e2e/article/view-highlights-keep-${testInfo.workerIndex}-${Date.now()}`);
+		await keptHighlightId(page, KEPT_PASSAGES[0]);
+
+		await expect(page.locator(KEEP_TRIGGER)).toBeVisible();
+		await expect(page.locator(KEEP_FORM_INLINE)).toHaveCount(1);
+		await expect(page.locator(KEEP_FORM_INLINE)).toBeHidden();
+	});
+});
+
+test.describe("Jumping to a kept highlight on /view", () => {
+	test.use({ timezoneId: "UTC", viewport: DESKTOP });
+
+	test("Jump keeps the row in place and the rail ends at the CTA bar", async ({ page }, testInfo) => {
+		await openReadableView(page, `${BASE_URL}/e2e/article/view-highlights-jump-${testInfo.workerIndex}-${Date.now()}`);
+		const highlightId = await keptHighlightId(page, KEPT_PASSAGES[3]);
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+		const jump = rowOf(page, KEPT_PASSAGES[3]).locator(JUMP);
+		await expect(jump).toBeInViewport({ ratio: 1 });
+		const before = await jump.boundingBox();
+		assert(before, "the Jump link must be laid out before the click");
+		const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+
+		await page.mouse.click(point.x, point.y);
+
+		await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: SETTLE_MS }).toBeGreaterThan(0);
+		await expect(markOf(page, highlightId)).toBeInViewport();
+		expect(await jump.boundingBox()).toEqual(before);
+		expect(
+			await jump.evaluate((link, { x, y }) => link.contains(document.elementFromPoint(x, y)), point),
+		).toBe(true);
+		const rail = await page.locator(RAIL).boundingBox();
+		const cta = await page.locator(VIEW_CTA).boundingBox();
+		assert(rail && cta, "the rail and the CTA bar must be laid out");
+		expect(rail.y + rail.height).toBeLessThanOrEqual(cta.y);
 	});
 });
 

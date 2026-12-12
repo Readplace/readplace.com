@@ -11,7 +11,7 @@ import {
 } from "@packages/e2e-harness";
 import { requireEnv } from "@packages/require-env";
 import { clickAndWaitForPageReload } from "./page-interactions";
-import { measureBoxes } from "./page-measurements.browser";
+import { measureBoxes, measureContentBox } from "./page-measurements.browser";
 
 const BASE_URL = `http://127.0.0.1:${requireEnv("E2E_PORT")}`;
 
@@ -133,7 +133,8 @@ async function boxesOf(page: Page, selector: string): Promise<{ x: number; y: nu
 }
 
 async function cardFillsItsTrack(page: Page, track: number): Promise<void> {
-	const [card, rail] = await page.evaluate(measureBoxes, [CARD, RAIL]);
+	const [card] = await page.evaluate(measureBoxes, [CARD]);
+	const rail = await page.evaluate(measureContentBox, RAIL);
 	assertNear({ actual: rail.width, expected: track }, `the rail's track is ${track}px wide`);
 	assertNear({ actual: card.width, expected: rail.width }, "the card is as wide as its rail track");
 	assertNear({ actual: card.x, expected: rail.x }, "the card starts at its rail track's left edge");

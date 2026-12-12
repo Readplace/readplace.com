@@ -72,6 +72,7 @@ describe("GET /queue reader skeleton", () => {
 				"/client-dist/player.client.js",
 				"/client-dist/highlight-toolbar.client.js",
 				"/client-dist/reader-exit-confirm.client.js",
+				"/client-dist/rail-scroll.client.js",
 			]),
 		);
 		const missing = readerScripts.filter((script) => !queueScripts.includes(script));

@@ -7,7 +7,7 @@ import { SAVE_TIP_COOKIE_NAME, SAVE_TIP_SEEN } from "../runtime/web/shared/save-
 import { passAdminChallenge } from "./admin-extend-trial/admin-challenge";
 import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from "./admin-extend-trial/admin-e2e-user";
 import { openAddLink } from "./page-interactions";
-import { measureBoxes } from "./page-measurements.browser";
+import { measureBoxes, measureContentBox } from "./page-measurements.browser";
 import { htmxIsLive, readScrollY } from "./readlist-reader-skeleton.browser";
 import { maxScrollY, recordScrollAfterSwap } from "./readlist-scroll-stability.browser";
 
@@ -229,7 +229,8 @@ test.describe("Table of contents in the reader's rail", () => {
 			"a repeated heading still gets an anchor of its own",
 		);
 
-		const [rail, card, header] = await page.evaluate(measureBoxes, [RAIL, CARD, HEADER]);
+		const [card, header] = await page.evaluate(measureBoxes, [CARD, HEADER]);
+		const rail = await page.evaluate(measureContentBox, RAIL);
 		assert.deepEqual(
 			{ x: card.x, y: card.y, width: card.width },
 			{ x: rail.x, y: rail.y, width: RAIL_TRACK },
@@ -326,7 +327,8 @@ test.describe("Table of contents in the reader's rail", () => {
 			query: "",
 		});
 		await expect(page.locator(EMPTY)).toHaveCount(1);
-		const [rail, card, header, body] = await page.evaluate(measureBoxes, [RAIL, CARD, HEADER, EMPTY_BODY]);
+		const [card, header, body] = await page.evaluate(measureBoxes, [CARD, HEADER, EMPTY_BODY]);
+		const rail = await page.evaluate(measureContentBox, RAIL);
 		assert.deepEqual({ x: card.x, width: card.width }, { x: rail.x, width: RAIL_TRACK }, "the empty card fills the rail's track");
 		assert.equal(body.y - header.y, HEADER_HEIGHT, "the empty body starts under the 64px header");
 		assert.ok(
