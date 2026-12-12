@@ -1,6 +1,7 @@
 import { CurlFetchFailure } from "./curl-fetch";
 import { TransportLadderFailure } from "./transport-ladder-failure";
 import { TERMINAL_NETWORK_CODES } from "./transport-ladder";
+import { proxyTunnelRefusalStatus } from "./proxy-tunnel-refusal";
 
 const ORIGIN_ERROR_CODES = new Set([
 	...TERMINAL_NETWORK_CODES,
@@ -8,7 +9,7 @@ const ORIGIN_ERROR_CODES = new Set([
 	"ERR_TLS_CERT_ALTNAME_INVALID", "CERT_HAS_EXPIRED", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
 ]);
 
-export function originTransportDiagnostic(error: unknown): { name: string; reason: string; code?: string | number } | undefined {
+export function originTransportDiagnostic(error: unknown): { name: string; reason: string; code?: string | number; proxyStatus?: number } | undefined {
 	let link = error;
 	while (link instanceof Error) {
 		if (link instanceof TransportLadderFailure) {
@@ -24,6 +25,7 @@ export function originTransportDiagnostic(error: unknown): { name: string; reaso
 			return undefined;
 		}
 		const code = "code" in link && typeof link.code === "string" ? link.code : undefined;
+		if (proxyTunnelRefusalStatus(link) === 403) return { name: link.name, reason: link.message, code, proxyStatus: 403 };
 		if (link.name === "TimeoutError" || (code && ORIGIN_ERROR_CODES.has(code)) ||
 			/\b(?:getaddrinfo EBUSY|SSL routines:|Hostname\/IP does not match certificate's altnames|RST_STREAM|ERR_HTTP2_PROTOCOL_ERROR|stream closed with error code NGHTTP2_INTERNAL_ERROR)\b/i.test(link.message)) {
 			return { name: link.name, reason: link.message, code };

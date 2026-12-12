@@ -1,3 +1,5 @@
+import http from "node:http";
+import { ProxyAgent, fetch as undiciFetch } from "undici";
 import { DocumentLandingPageError, documentLandingPageFailure, rejectDocumentLandingPage } from "./document-landing-page";
 import { withResolvedUrl } from "./follow-redirects";
 import assert from "node:assert";
@@ -83,6 +85,21 @@ function buildCrawlFetch(overrides: {
 		fetchH2: overrides.fetchH2 ?? stubFetchH2,
 		rateLimitRetryDelaysMs: overrides.rateLimitRetryDelaysMs,
 	});
+}
+
+async function proxyTunnelRefusal(statusLine: string): Promise<unknown> {
+	const proxy = http.createServer();
+	proxy.on("connect", (_request, socket) => socket.end(`HTTP/1.1 ${statusLine}\r\n\r\n`));
+	await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+	const address = proxy.address();
+	assert(address !== null && typeof address === "object");
+	const dispatcher = new ProxyAgent({ uri: `http://127.0.0.1:${address.port}` });
+	try {
+		return await undiciFetch("https://www.nytimes.com/2026/12/06/opinion/article.html", { dispatcher }).catch((error: unknown) => error);
+	} finally {
+		await dispatcher.close();
+		await new Promise<void>((resolve) => proxy.close(() => resolve()));
+	}
 }
 
 function initCrawl(overrides: {
@@ -822,6 +839,39 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 			failure: { kind: "origin-unreachable", code: "ECONNREFUSED" },
 		});
 		expect(JSON.parse(logWarn.mock.calls[0][0])).toMatchObject({ level: "WARN", reason: "connect ECONNREFUSED", code: "ECONNREFUSED" });
+	});
+
+	describe("when the crawl proxy refuses the tunnel", () => {
+		const outerRealmDomExceptionPrototype = Object.getPrototypeOf(DOMException.prototype);
+		beforeAll(() => Object.setPrototypeOf(DOMException.prototype, Error.prototype));
+		afterAll(() => Object.setPrototypeOf(DOMException.prototype, outerRealmDomExceptionPrototype));
+
+		it("returns failed and warns when the crawl proxy refuses the tunnel with a 403", async () => {
+			const refusal = await proxyTunnelRefusal("403 Forbidden");
+			const fakeFetch: typeof fetch = async () => { throw refusal; };
+			const logWarn = jest.fn();
+			const logError = jest.fn();
+			const crawlArticle = initCrawl({ fetch: fakeFetch, logWarn, logError });
+
+			const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://www.nytimes.com/2026/12/06/opinion/article.html" });
+
+			expect(result).toMatchObject({ status: "failed" });
+			const failures = logWarn.mock.calls.map(([line]) => JSON.parse(line)).filter((line) => line.event === "crawl-fetch-failed");
+			expect(failures).toEqual([expect.objectContaining({ level: "WARN", code: "UND_ERR_ABORTED", proxyStatus: 403 })]);
+			expect(logError).not.toHaveBeenCalled();
+		});
+
+		it("logs an error when the crawl proxy refuses the tunnel with a 407", async () => {
+			const refusal = await proxyTunnelRefusal("407 Proxy Authentication Required");
+			const fakeFetch: typeof fetch = async () => { throw refusal; };
+			const logError = jest.fn();
+			const crawlArticle = initCrawl({ fetch: fakeFetch, logError });
+
+			const result = await crawlArticle({ chargeOcrPages: undefined, url: "https://www.nytimes.com/2026/12/06/opinion/article.html" });
+
+			expect(result).toMatchObject({ status: "failed" });
+			expect(logError).toHaveBeenCalledWith(expect.stringContaining("[CrawlArticle] Network error for"), refusal);
+		});
 	});
 
 	it("returns not-modified without invoking the extractor when previousBodyHash matches the materialised bytes (PDF path)", async () => {

@@ -1,4 +1,5 @@
 import { CurlFetchFailure } from "./curl-fetch";
+import { proxyTunnelRefusalStatus } from "./proxy-tunnel-refusal";
 
 export type LegFailureClassification = "caller-gave-up" | "hard-stop" | "block-class" | "recoverable" | "unclassified";
 
@@ -7,6 +8,7 @@ type ErrorIdentity = { readonly name: string; readonly code?: string };
 export type LegFailureDiagnostic = ErrorIdentity & {
 	readonly causes: readonly ErrorIdentity[];
 	readonly curlExitCode?: number;
+	readonly proxyStatus?: number;
 	readonly classification: LegFailureClassification;
 };
 
@@ -37,10 +39,12 @@ function causeChainOf(error: unknown): unknown[] {
 export function legFailureDiagnostic(error: unknown, classification: LegFailureClassification): LegFailureDiagnostic {
 	const chain = causeChainOf(error);
 	const curlExitCode = chain.find((link): link is CurlFetchFailure => link instanceof CurlFetchFailure)?.exitCode;
+	const proxyStatus = chain.map(proxyTunnelRefusalStatus).find((status) => status !== undefined);
 	return {
 		...identityOf(error),
 		causes: chain.slice(1).map(identityOf),
 		...(curlExitCode === undefined ? {} : { curlExitCode }),
+		...(proxyStatus === undefined ? {} : { proxyStatus }),
 		classification,
 	};
 }
