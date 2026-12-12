@@ -1,7 +1,8 @@
 import assert from "node:assert";
-import { type DisplayableReadTime, type ItemMedia, type Minutes, readTimeLabel } from "@packages/domain/article";
+import type { DisplayableReadTime, ItemMedia, Minutes } from "@packages/domain/article";
 import { MEDIA_KINDS, type MediaKindName } from "@packages/media-contracts";
 import type { IconName } from "@packages/ui-icons";
+import { readTimeLabel } from "../../../shared/displayable-read-time";
 
 export interface CardKind {
 	name: MediaKindName;

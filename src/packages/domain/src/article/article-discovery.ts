@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { articleDestinationHost } from "./article-site";
 import type { SavedArticle } from "./article.types";
-import { displayableReadTime } from "./displayable-read-time";
+import { readTimeMinutes } from "./displayable-read-time";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -145,7 +145,7 @@ export function discoveryCandidateOf(article: SavedArticle): ArticleDiscoveryCan
 		title: article.metadata.title,
 		siteLabel: article.metadata.siteName,
 		destinationHost: articleDestinationHost(article.destinationUrl),
-		readTimeMinutes: displayableReadTime(article) === undefined ? undefined : article.estimatedReadTime,
+		readTimeMinutes: readTimeMinutes(article),
 		savedAt: article.savedAt,
 	};
 }

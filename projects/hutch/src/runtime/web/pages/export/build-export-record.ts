@@ -1,11 +1,11 @@
-import {
-	displayableReadTime,
-	type DisplayableReadTime,
-	type HeldLink,
-	type SavedArticle,
+import type {
+	DisplayableReadTime,
+	HeldLink,
+	SavedArticle,
 } from "@packages/domain/article";
 import type { EngagementState, StarterPack } from "@packages/provider-contracts/engagement-starter";
 import type { HeldLinkIdentity, ReadlistDefinitionData } from "@packages/provider-contracts/article-store";
+import { displayableReadTime } from "../../shared/displayable-read-time";
 import type { ExportHighlight } from "./build-export-highlight";
 
 export interface ExportArticle {

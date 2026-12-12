@@ -461,6 +461,11 @@ export const enUS = {
 		moreOptions: "More options for {title}",
 		processing: "Processing",
 		uploadAgain: "Upload again",
+		readTime: {
+			minutes: "{minutes} min read",
+			hours: "{hours}h read",
+			hoursAndMinutes: "{hours}h {minutes}m read",
+		},
 	},
 	readlistMove: {
 		move: {

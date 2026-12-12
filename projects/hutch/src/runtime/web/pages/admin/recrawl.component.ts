@@ -16,7 +16,7 @@ import { TABLE_OF_CONTENTS_SCRIPT } from "../../shared/article-body/table-of-con
 import type { ArticleVersion } from "../../shared/article-reader/article-reader.types";
 import { RECRAWL_STYLES } from "./recrawl.styles";
 import { autoSubmitScript } from "../../shared/auto-submit-script";
-import { displayableReadTime } from "@packages/domain/article";
+import { displayableReadTime } from "../../shared/displayable-read-time";
 
 /**
  * The page's own address for an article, and the form tooling should emit.

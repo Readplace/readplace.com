@@ -181,8 +181,7 @@ export {
 } from "./wrapper-url";
 export { calculateReadTime } from "./estimated-read-time";
 export {
-	displayableReadTime,
-	readTimeLabel,
+	readTimeMinutes,
 	type DisplayableReadTime,
 } from "./displayable-read-time";
 export { stubMetadataFor } from "./stub-metadata";

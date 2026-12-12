@@ -1,10 +1,10 @@
 import matter from "gray-matter";
 import {
 	type SavedArticle,
-	displayableReadTime,
 	hostStubMetadata,
 	isNonArticleHost,
 	type ArticleBody,
+	readTimeMinutes,
 } from "@packages/domain/article";
 import type { ReadlistRef, ReadlistSlug } from "@packages/domain/readlist";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
@@ -77,7 +77,7 @@ export function articleMarkdown(input: ArticleMarkdownInput): string {
 	const { article, readlist, readlists, appOrigin } = input;
 	const parts = documentParts(input);
 	const { metadata, summary } = parts;
-	const readTime = displayableReadTime({
+	const readTime = readTimeMinutes({
 		metadata,
 		estimatedReadTime: article.estimatedReadTime,
 	});

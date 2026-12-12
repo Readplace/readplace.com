@@ -1,7 +1,8 @@
 import assert from "node:assert";
 import { parseYouTubeEmbed } from "@packages/crawl-article";
-import { type DisplayableReadTime, type EnclosureRead, displayableReadTime } from "@packages/domain/article";
+import type { DisplayableReadTime, EnclosureRead } from "@packages/domain/article";
 import { MEDIA_KINDS } from "@packages/media-contracts";
+import { displayableReadTime } from "./displayable-read-time";
 
 function listenTimeOf(mediaType: string): (seconds: number) => number {
 	const manifest = [...MEDIA_KINDS.values()].find((kind) => mediaType in kind.accepts);
