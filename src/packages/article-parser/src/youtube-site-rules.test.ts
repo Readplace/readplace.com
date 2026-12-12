@@ -9,6 +9,8 @@ import { initYouTubeSiteRules } from "./youtube-site-rules";
 
 const WATCH_URL = "https://www.youtube.com/watch?v=J3PGI4yqta4";
 const FIXTURE = readFileSync(join(__dirname, "fixtures", "youtube-watch-J3PGI4yqta4.html"), "utf-8");
+const SHORT_URL = "https://www.youtube.com/shorts/V_uq3v6xK-4";
+const SHORT_FIXTURE = readFileSync(join(__dirname, "fixtures", "youtube-shorts-V_uq3v6xK-4.html"), "utf-8");
 
 const { siteRules } = initArticleSiteRules({
 	logInfo: jest.fn(),
@@ -32,15 +34,34 @@ function parseWatchPage(html: string) {
 	return result.article;
 }
 
-function parseWith(rules: typeof siteRules, html: string) {
-	return parserWith(rules).parseHtml({ url: WATCH_URL, documentUrl: WATCH_URL, html, thumbnailUrl: null });
+function parseShort(params: { html: string; url: string }) {
+	const result = parserWith(siteRules).parseHtml({
+		url: params.url,
+		documentUrl: SHORT_URL,
+		html: params.html,
+		thumbnailUrl: null,
+	});
+	assert(result.ok, "a YouTube Short parses");
+	return result.article;
+}
+
+function parseShortPage(html: string) {
+	return parseShort({ html, url: SHORT_URL });
+}
+
+function parseWith(rules: typeof siteRules, page: { html: string; url: string }) {
+	return parserWith(rules).parseHtml({ url: page.url, documentUrl: page.url, html: page.html, thumbnailUrl: null });
+}
+
+function declineAt(page: { html: string; url: string }) {
+	const logged: string[] = [];
+	const info = jest.fn();
+	const withRule = parseWith([initYouTubeSiteRules({ logInfo: info, logError: (message) => logged.push(message) })], page);
+	return { withRule, withoutRule: parseWith([], page), info, logged };
 }
 
 function declineOf(html: string) {
-	const logged: string[] = [];
-	const info = jest.fn();
-	const withRule = parseWith([initYouTubeSiteRules({ logInfo: info, logError: (message) => logged.push(message) })], html);
-	return { withRule, withoutRule: parseWith([], html), info, logged };
+	return declineAt({ html, url: WATCH_URL });
 }
 
 function blocksOf(content: string): Element[] {
@@ -336,11 +357,94 @@ describe("youtubeSiteRules", () => {
 		]);
 	});
 
+	it("starts a YouTube Short's body with the Short's poster linking to its watch page", () => {
+		const [first] = blocksOf(parseShortPage(SHORT_FIXTURE).content);
+
+		assert.equal(first.getAttribute("class"), "reader-embed-facade");
+		const link = first.querySelector("a");
+		assert(link, "the poster links to the watch page");
+		assert.equal(link.getAttribute("href"), "https://www.youtube.com/watch?v=V_uq3v6xK-4");
+		assert.equal(link.querySelector("img")?.getAttribute("src"), "https://i.ytimg.com/vi/V_uq3v6xK-4/hqdefault.jpg");
+	});
+
+	it("puts a Short's channel, date and views on one line under the poster", () => {
+		const [, second] = blocksOf(parseShortPage(SHORT_FIXTURE).content);
+
+		assert.equal(second.tagName, "P");
+		assert.equal(second.textContent, "3Blue1Brown · Oct 25, 2026 · 365,921 views");
+		assert.equal(second.querySelector("a")?.getAttribute("href"), "https://www.youtube.com/@3blue1brown");
+	});
+
+	it("titles a YouTube Short with YouTube's own title", () => {
+		assert.equal(parseShortPage(SHORT_FIXTURE).title, "The Sphere Intersection Puzzle");
+	});
+
+	it("keeps a Short's description, whitespace collapsed, as the excerpt", () => {
+		assert.equal(
+			parseShortPage(SHORT_FIXTURE).excerpt,
+			"Part of a series of monthly puzzles Early view of some other solutions: https://members.3blue1brown.com/posts/solution-to-10-158885046 https://members.3blue1brown.com/posts/solution-to-sum-156593740",
+		);
+	});
+
+	it("keeps a Short's description and its line breaks under the channel line", () => {
+		const [, , third] = blocksOf(parseShortPage(SHORT_FIXTURE).content);
+
+		assert.equal(
+			third.innerHTML,
+			"Part of a series of monthly puzzles<br>Early view of some other solutions:<br>https://members.3blue1brown.com/posts/solution-to-10-158885046<br>https://members.3blue1brown.com/posts/solution-to-sum-156593740",
+		);
+	});
+
+	it("builds a Short with no description from the poster and the channel line only", () => {
+		const html = SHORT_FIXTURE.replace(
+			/"expandableVideoDescriptionBodyRenderer": \{.*?\]\}\}/,
+			'"expandableVideoDescriptionBodyRenderer": {"descriptionPlaceholder": {"content": "No description has been added to this video.", "styleRuns": [{"startIndex": 0, "italic": true}]}}',
+		);
+
+		const article = parseShortPage(html);
+
+		const blocks = blocksOf(article.content);
+		assert.equal(blocks.length, 2);
+		assert.equal(blocks[0].getAttribute("class"), "reader-embed-facade");
+		assert.equal(blocks[1].textContent, "3Blue1Brown · Oct 25, 2026 · 365,921 views");
+		assert.equal(article.excerpt, "Content saved from www.youtube.com.");
+	});
+
+	it("builds a Short saved as a youtu.be link from its reel page", () => {
+		const article = parseShort({ html: SHORT_FIXTURE, url: "https://youtu.be/V_uq3v6xK-4" });
+
+		const [first, second] = blocksOf(article.content);
+		assert.equal(first.querySelector("a")?.getAttribute("href"), "https://www.youtube.com/watch?v=V_uq3v6xK-4");
+		assert.equal(second.textContent, "3Blue1Brown · Oct 25, 2026 · 365,921 views");
+		assert.equal(article.title, "The Sphere Intersection Puzzle");
+	});
+
+	it("falls back to the default parse and logs the first schema issue when a reel page lacks the description header renderer", () => {
+		const html = SHORT_FIXTURE.replace(/\{"videoDescriptionHeaderRenderer": .*?"\/@3blue1brown"\}\}\}\}\}, /, "");
+
+		const { withRule, withoutRule, logged } = declineAt({ html, url: SHORT_URL });
+
+		assert.deepEqual(withRule, withoutRule);
+		assert.deepEqual(logged, [
+			`[YouTubeSiteRule] declined ${SHORT_URL}: engagementPanels.structuredDescriptionContentRenderer.items.videoDescriptionHeaderRenderer: Invalid input: expected object, received undefined`,
+		]);
+	});
+
+	it("reads a reel page only for a saved YouTube video URL", () => {
+		const youtubeSiteRules = initYouTubeSiteRules({ logInfo: jest.fn(), logError: () => {} });
+		const savedUrl = "https://example.com/shorts/V_uq3v6xK-4";
+
+		assert.throws(() => youtubeSiteRules.extract({ html: SHORT_FIXTURE }, { savedUrl, documentUrl: SHORT_URL }), {
+			message: "a reel page is only read for a saved YouTube video URL",
+		});
+	});
+
 	it("claims YouTube video URLs only", () => {
 		const youtubeSiteRules = initYouTubeSiteRules({ logInfo: jest.fn(), logError: () => {} });
 		const matches = (url: string) => youtubeSiteRules.matches({ url, hostname: new URL(url).hostname });
 
 		assert.equal(matches(WATCH_URL), true);
+		assert.equal(matches(SHORT_URL), true);
 		assert.equal(matches("https://youtu.be/J3PGI4yqta4"), true);
 		assert.equal(matches("https://www.youtube.com/playlist?list=PL123"), false);
 		assert.equal(matches("https://example.com/watch?v=J3PGI4yqta4"), false);

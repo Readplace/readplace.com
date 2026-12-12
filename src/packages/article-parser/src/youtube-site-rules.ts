@@ -1,3 +1,4 @@
+import assert from "node:assert";
 import { parseHTML } from "linkedom";
 import { z } from "zod";
 import { parseYouTubeEmbed } from "@packages/crawl-article";
@@ -47,10 +48,9 @@ const SecondaryInfo = z.object({
 	attributedDescription: Description.default({ content: "", commandRuns: [] }),
 });
 
-const WatchResults = z
-	.array(z.record(z.string(), z.unknown()))
-	.transform((entries) => Object.assign({}, ...entries))
-	.pipe(z.object({ videoPrimaryInfoRenderer: PrimaryInfo, videoSecondaryInfoRenderer: SecondaryInfo }));
+const ByRendererKey = z.array(z.record(z.string(), z.unknown())).transform((entries) => Object.assign({}, ...entries));
+
+const WatchResults = ByRendererKey.pipe(z.object({ videoPrimaryInfoRenderer: PrimaryInfo, videoSecondaryInfoRenderer: SecondaryInfo }));
 
 const YtInitialData = z.object({
 	currentVideoEndpoint: z.object({ watchEndpoint: z.object({ videoId: VideoId }) }),
@@ -61,6 +61,41 @@ const YtInitialData = z.object({
 	}),
 });
 type YtInitialData = z.infer<typeof YtInitialData>;
+
+const SimpleText = z.object({ simpleText: z.string() });
+
+const ReelHeader = z.object({
+	channel: SimpleText,
+	views: SimpleText,
+	publishDate: SimpleText,
+	channelNavigationEndpoint: z.object({ commandMetadata: z.object({ webCommandMetadata: z.object({ url: z.string() }) }) }),
+});
+
+const ReelDescription = z
+	.object({ runs: z.array(z.object({ text: z.string() })) })
+	.transform(({ runs }): Description => ({ content: runs.map((run) => run.text).join(""), commandRuns: [] }));
+
+const ReelItems = ByRendererKey.pipe(
+	z.object({
+		videoTitleHeaderViewModel: z.object({ videoTitle: z.object({ content: z.string() }) }),
+		videoDescriptionHeaderRenderer: ReelHeader,
+		expandableVideoDescriptionBodyRenderer: z.object({
+			descriptionBodyText: ReelDescription.default({ content: "", commandRuns: [] }),
+		}),
+	}),
+);
+
+const ReelInitialData = z.object({
+	engagementPanels: z
+		.array(z.object({ engagementPanelSectionListRenderer: z.object({ content: z.record(z.string(), z.unknown()) }) }))
+		.transform((panels) => Object.assign({}, ...panels.map((panel) => panel.engagementPanelSectionListRenderer.content)))
+		.pipe(z.object({ structuredDescriptionContentRenderer: z.object({ items: ReelItems }) })),
+});
+type ReelInitialData = z.infer<typeof ReelInitialData>;
+
+const ReelMarker = z.object({ overlay: z.object({ reelPlayerOverlayRenderer: z.object({}) }) });
+
+type YouTubePage = { kind: "watch"; data: YtInitialData } | { kind: "reel"; data: ReelInitialData };
 
 const MISSING_INITIAL_DATA = "no ytInitialData";
 
@@ -81,13 +116,14 @@ export function initYouTubeSiteRules(deps: {
 				else deps.logError(message);
 				return undefined;
 			}
-			return buildWatchPage({ document, data: read.data });
+			if (read.page.kind === "reel") return buildShort({ document, data: read.page.data, savedUrl });
+			return buildWatchPage({ document, data: read.page.data });
 		},
 		transform: noTransform,
 	} satisfies SiteRules;
 }
 
-function readYtInitialData(document: Document): { ok: true; data: YtInitialData } | { ok: false; reason: string } {
+function readYtInitialData(document: Document): { ok: true; page: YouTubePage } | { ok: false; reason: string } {
 	const text =
 		Array.from(document.querySelectorAll("script"))
 			.map((script) => String(script.textContent).trim())
@@ -102,12 +138,19 @@ function readYtInitialData(document: Document): { ok: true; data: YtInitialData 
 		return { ok: false, reason: "ytInitialData is not JSON" };
 	}
 
-	const parsed = YtInitialData.safeParse(raw);
-	if (!parsed.success) {
-		const [issue] = parsed.error.issues;
-		return { ok: false, reason: `${issue.path.join(".")}: ${issue.message}` };
+	if (ReelMarker.safeParse(raw).success) {
+		const reel = ReelInitialData.safeParse(raw);
+		if (!reel.success) return { ok: false, reason: firstIssue(reel.error) };
+		return { ok: true, page: { kind: "reel", data: reel.data } };
 	}
-	return { ok: true, data: parsed.data };
+	const parsed = YtInitialData.safeParse(raw);
+	if (!parsed.success) return { ok: false, reason: firstIssue(parsed.error) };
+	return { ok: true, page: { kind: "watch", data: parsed.data } };
+}
+
+function firstIssue(error: z.ZodError): string {
+	const [issue] = error.issues;
+	return `${issue.path.join(".")}: ${issue.message}`;
 }
 
 function buildWatchPage(params: { document: Document; data: YtInitialData }): SiteArticleContent {
@@ -122,14 +165,14 @@ function buildWatchPage(params: { document: Document; data: YtInitialData }): Si
 	embed.setAttribute("src", `${YOUTUBE_ORIGIN}/embed/${videoId}`);
 	container.appendChild(embed);
 
-	const metadata = document.createElement("p");
-	metadata.appendChild(channelNode({ document, owner: secondary.owner.videoOwnerRenderer }));
-	metadata.appendChild(
-		document.createTextNode(
-			` · ${primary.dateText.simpleText} · ${primary.viewCount.videoViewCountRenderer.viewCount.simpleText}`,
-		),
+	container.appendChild(
+		metadataLine({
+			document,
+			channel: channelNode({ document, owner: secondary.owner.videoOwnerRenderer }),
+			date: primary.dateText.simpleText,
+			views: primary.viewCount.videoViewCountRenderer.viewCount.simpleText,
+		}),
 	);
-	container.appendChild(metadata);
 
 	appendDescription({ document, container, description: secondary.attributedDescription });
 
@@ -140,14 +183,63 @@ function buildWatchPage(params: { document: Document; data: YtInitialData }): Si
 	};
 }
 
+function buildShort(params: { document: Document; data: ReelInitialData; savedUrl: string }): SiteArticleContent {
+	const { document, data } = params;
+	const embed = parseYouTubeEmbed(params.savedUrl);
+	assert(embed?.kind === "video", "a reel page is only read for a saved YouTube video URL");
+	const {
+		videoTitleHeaderViewModel: titleHeader,
+		videoDescriptionHeaderRenderer: header,
+		expandableVideoDescriptionBodyRenderer: body,
+	} = data.engagementPanels.structuredDescriptionContentRenderer.items;
+
+	const container = document.createElement("div");
+
+	const iframe = document.createElement("iframe");
+	iframe.setAttribute("src", `${YOUTUBE_ORIGIN}/embed/${embed.videoId}`);
+	container.appendChild(iframe);
+
+	container.appendChild(
+		metadataLine({
+			document,
+			channel: channelLink({
+				document,
+				name: header.channel.simpleText,
+				path: header.channelNavigationEndpoint.commandMetadata.webCommandMetadata.url,
+			}),
+			date: header.publishDate.simpleText,
+			views: header.views.simpleText,
+		}),
+	);
+
+	appendDescription({ document, container, description: body.descriptionBodyText });
+
+	return {
+		title: titleHeader.videoTitle.content,
+		excerpt: body.descriptionBodyText.content.replace(/\s+/g, " ").trim(),
+		bodyHtml: container.innerHTML,
+	};
+}
+
+function metadataLine(params: { document: Document; channel: Node; date: string; views: string }): Element {
+	const line = params.document.createElement("p");
+	line.appendChild(params.channel);
+	line.appendChild(params.document.createTextNode(` · ${params.date} · ${params.views}`));
+	return line;
+}
+
 function channelNode(params: { document: Document; owner: VideoOwner }): Node {
 	const { document, owner } = params;
 	if ("attributedTitle" in owner) return document.createTextNode(owner.attributedTitle.content);
 	const [channel] = owner.title.runs;
-	const channelLink = document.createElement("a");
-	channelLink.setAttribute("href", new URL(channel.navigationEndpoint.browseEndpoint.canonicalBaseUrl, YOUTUBE_ORIGIN).href);
-	channelLink.textContent = channel.text;
-	return channelLink;
+	return channelLink({ document, name: channel.text, path: channel.navigationEndpoint.browseEndpoint.canonicalBaseUrl });
+}
+
+function channelLink(params: { document: Document; name: string; path: string }): Element {
+	const link = params.document.createElement("a");
+	link.setAttribute("href", new URL(params.path, YOUTUBE_ORIGIN).href);
+	link.textContent = params.name;
+	return link;
 }
 
 function appendDescription(params: { document: Document; container: Element; description: Description }): void {
