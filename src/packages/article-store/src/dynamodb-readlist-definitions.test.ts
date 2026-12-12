@@ -257,6 +257,31 @@ describe("listReadlistDefinitions filing", () => {
 		expect(definition?.filing).toEqual({ mode: "manual" });
 	});
 
+	it("reads the purpose a turned-off Smart Readlist kept aside, apart from a purpose left on a row by older writes", async () => {
+		const { listReadlistDefinitions } = initDynamoDbReadlistDefinitions({
+			client: createFakeDynamo(
+				[
+					{
+						Items: [
+							definitionItem({
+								filingMode: "manual",
+								filingRuleRevision: 2,
+								queuePurpose: "A purpose left by an older write.",
+								queueKeptPurpose: "Essays on how teams actually ship.",
+							}),
+						],
+					},
+				],
+				() => undefined,
+			),
+			userArticlesTableName: TABLE,
+		});
+
+		const [definition] = await listReadlistDefinitions(USER);
+
+		expect(definition?.filing).toEqual({ mode: "manual", keptPurpose: "Essays on how teams actually ship." });
+	});
+
 	it("reads a smart row's purpose, rule revision and effective instant inside its filing", async () => {
 		const { listReadlistDefinitions } = initDynamoDbReadlistDefinitions({
 			client: createFakeDynamo(
@@ -326,9 +351,17 @@ describe("setSmartReadlistRule", () => {
 				":effectiveAt": "2026-11-20T08:00:00.000Z",
 			},
 		});
-		expect(String(commands[0].input.UpdateExpression)).toContain(
-			"#revision = if_not_exists(#revision, :zero) + :one",
+		expect(commands[0].input.UpdateExpression).toBe(
+			"SET #mode = :smart, #purpose = :purpose, #revision = if_not_exists(#revision, :zero) + :one, #effectiveAt = :effectiveAt REMOVE #kept",
 		);
+		expect(commands[0].input.ExpressionAttributeNames).toEqual({
+			"#url": "url",
+			"#mode": "filingMode",
+			"#purpose": "queuePurpose",
+			"#kept": "queueKeptPurpose",
+			"#revision": "filingRuleRevision",
+			"#effectiveAt": "filingRuleEffectiveAt",
+		});
 	});
 
 	it("reports a readlist that no longer has a definition row", async () => {
@@ -356,7 +389,7 @@ describe("setSmartReadlistRule", () => {
 });
 
 describe("turnOffSmartReadlistMatching", () => {
-	it("returns a smart readlist to manual filing, bumping the revision and removing the purpose", async () => {
+	it("returns a smart readlist to manual filing, bumping the revision and moving its purpose aside", async () => {
 		const commands: { name: string; input: Record<string, unknown> }[] = [];
 		const { turnOffSmartReadlistMatching } = initDynamoDbReadlistDefinitions({
 			client: createFakeDynamo([{}], (c) => commands.push(c)),
@@ -371,8 +404,9 @@ describe("turnOffSmartReadlistMatching", () => {
 				"#revision": "filingRuleRevision",
 				"#effectiveAt": "filingRuleEffectiveAt",
 				"#purpose": "queuePurpose",
+				"#kept": "queueKeptPurpose",
 			},
-			UpdateExpression: "SET #mode = :manual, #revision = #revision + :one REMOVE #effectiveAt, #purpose",
+			UpdateExpression: "SET #mode = :manual, #revision = #revision + :one, #kept = #purpose REMOVE #effectiveAt, #purpose",
 			ConditionExpression: "#mode = :smart",
 			ExpressionAttributeValues: { ":manual": "manual", ":smart": "smart", ":one": 1 },
 		});

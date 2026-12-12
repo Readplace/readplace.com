@@ -60,7 +60,6 @@ const SMART_SECTION = "#readlist-smart";
 const SMART_FILING = "[data-test-smart-filing]";
 const SMART_CONVERT = '[data-test-action="smart-convert"]';
 const SMART_TOGGLE = '[data-test-field="smart-toggle"]';
-const SMART_OFF = '[data-test-action="smart-off"]';
 const PREFERENCES_TAB = '[data-test-filter="preferences"]';
 const PURPOSE_CARD = "[data-test-readlist-purpose]";
 const EDIT_TRIGGER = '[data-test-action="readlist-purpose-edit"]';
@@ -201,8 +200,19 @@ async function tickSmartToggle(page: Page): Promise<void> {
 
 async function untickSmartToggle(page: Page): Promise<void> {
 	await toggleSmartWithKeyboard(page);
-	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "confirm-off");
-	await expect(page).toHaveURL(/[?&]smart_toggle=1$/);
+	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "regular");
+	await expect(page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`)).not.toBeChecked();
+	await expect(page.locator(PURPOSE_CARD)).toHaveCount(0);
+	await expect(page).toHaveURL(/\/preferences$/);
+	await keepsToggleFocused(page);
+}
+
+async function retickSmartToggle(page: Page): Promise<void> {
+	await toggleSmartWithKeyboard(page);
+	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "smart");
+	await expect(page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`)).toBeChecked();
+	await expect(page.locator(PURPOSE_TEXT)).toHaveText(PURPOSE_PREVIEW);
+	await expect(page).toHaveURL(/\/preferences$/);
 	await keepsToggleFocused(page);
 }
 
@@ -232,13 +242,6 @@ async function draftShown(page: Page): Promise<void> {
 async function smartToggleShown(page: Page): Promise<void> {
 	await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "smart");
 	await expect(page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`)).toBeChecked();
-	await waitForBrandFonts(page, ["Inter"]);
-	await page.mouse.move(0, 0);
-}
-
-async function confirmOffShown(page: Page): Promise<void> {
-	await expect(page.locator(`${SMART_SECTION} ${SMART_TOGGLE}`)).not.toBeChecked();
-	await expect(page.locator(`${SMART_SECTION} ${SMART_OFF}`)).toBeVisible();
 	await waitForBrandFonts(page, ["Inter"]);
 	await page.mouse.move(0, 0);
 }
@@ -581,14 +584,6 @@ const SMART_VIEW: Omit<VisualCheckpoint, "name"> = {
 	pinnedText: [],
 };
 
-const CONFIRM_OFF: Omit<VisualCheckpoint, "name"> = {
-	settled: confirmOffShown,
-	geometry: smartSectionStandsAloneUnderTheTabs,
-	target: SMART_SECTION,
-	capture: "element",
-	pinnedText: [],
-};
-
 const SET: Omit<VisualCheckpoint, "name"> = {
 	settled: purposeShown,
 	geometry: purposeCardSitsAboveTheTabs,
@@ -907,17 +902,10 @@ test.describe("Readlist preferences panel", () => {
 			await captureCheckpoint(page, themed(DRAFT, `readlist-preferences-draft-${theme}`));
 		});
 
-		test(`shows a Smart Readlist its ticked toggle and Sources, and no Remove purpose (${theme})`, async ({ page }, testInfo) => {
+		test(`shows a Smart Readlist its ticked toggle and Sources (${theme})`, async ({ page }, testInfo) => {
 			await page.emulateMedia({ colorScheme: theme });
 			await openSetPreferences(page, `smart-${theme}-${testInfo.workerIndex}-${Date.now()}`);
 			await captureCheckpoint(page, themed(SMART_VIEW, `readlist-preferences-smart-${theme}`));
-		});
-
-		test(`asks to confirm removing the purpose once the Smart Readlist toggle is unticked (${theme})`, async ({ page }, testInfo) => {
-			await page.emulateMedia({ colorScheme: theme });
-			await openSetPreferences(page, `confirm-off-${theme}-${testInfo.workerIndex}-${Date.now()}`);
-			await untickSmartToggle(page);
-			await captureCheckpoint(page, themed(CONFIRM_OFF, `readlist-preferences-confirm-off-${theme}`));
 		});
 
 		test(`shows the saved purpose with a pencil to edit it (${theme})`, async ({ page }, testInfo) => {
@@ -947,6 +935,11 @@ test.describe("Readlist preferences panel", () => {
 		await captureCheckpoint(page, ERROR_INLINE_LIGHT);
 	});
 
+	test("turns a Smart Readlist off and back on from the keyboard, with its purpose and the toggle's focus kept", async ({ page }, testInfo) => {
+		await openSetPreferences(page, `toggle-off-on-${testInfo.workerIndex}-${Date.now()}`);
+		await untickSmartToggle(page);
+		await retickSmartToggle(page);
+	});
 });
 
 const SMART_NAME = "AI Coding / LLM";
@@ -1122,13 +1115,6 @@ test.describe("Readlist preferences on a phone", () => {
 			await captureCheckpoint(page, themed(SMART_VIEW, `readlist-preferences-smart-phone${PHONE_SUFFIX[theme]}`));
 		});
 
-		test(`asks to confirm removing the purpose on a phone once the toggle is unticked (${theme})`, async ({ page }, testInfo) => {
-			await page.emulateMedia({ colorScheme: theme });
-			const slug = await openPreferencesByRequest(page, `confirm-off-phone-${theme}-${testInfo.workerIndex}-${Date.now()}`);
-			await seedPurpose(page, slug);
-			await untickSmartToggle(page);
-			await captureCheckpoint(page, themed(CONFIRM_OFF, `readlist-preferences-confirm-off-phone${PHONE_SUFFIX[theme]}`));
-		});
 	}
 
 	test("puts the setup guide between the readlist rail and the tabs on a phone (light)", async ({

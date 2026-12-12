@@ -39,6 +39,7 @@ const ReadlistDefinitionRow = z.object({
 	queueSlug: ReadlistSlugSchema,
 	queueLabel: z.string(),
 	queuePurpose: z.string().optional(),
+	queueKeptPurpose: z.string().optional(),
 	starterCampaignId: z.string().optional(),
 	createdAt: z.string(),
 	pinnedAt: z.string().optional(),
@@ -49,9 +50,14 @@ const ReadlistDefinitionRow = z.object({
 
 const UpdatedFilingRuleRevision = z.object({ filingRuleRevision: z.number() });
 
+function manualFiling(keptPurpose: string | undefined): ReadlistFiling {
+	if (keptPurpose === undefined) return { mode: "manual" };
+	return { mode: "manual", keptPurpose };
+}
+
 function toFiling(row: z.infer<typeof ReadlistDefinitionRow>): { filing?: ReadlistFiling } {
 	if (row.filingMode === undefined) return {};
-	if (row.filingMode === "manual") return { filing: { mode: "manual" } };
+	if (row.filingMode === "manual") return { filing: manualFiling(row.queueKeptPurpose) };
 	assert(row.filingRuleRevision !== undefined, "a smart readlist row carries its rule revision");
 	assert(row.filingRuleEffectiveAt !== undefined, "a smart readlist row carries its rule's effective instant");
 	assert(row.queuePurpose !== undefined, "a smart readlist row carries its purpose");
@@ -220,12 +226,13 @@ export function initDynamoDbReadlistDefinitions(deps: {
 		const outcome = await writeIfCondition(() => filingRuleRevisions.update({
 			Key: { userId: params.userId, url: readlistDefinitionKey(params.slug) },
 			UpdateExpression:
-				"SET #mode = :smart, #purpose = :purpose, #revision = if_not_exists(#revision, :zero) + :one, #effectiveAt = :effectiveAt",
+				"SET #mode = :smart, #purpose = :purpose, #revision = if_not_exists(#revision, :zero) + :one, #effectiveAt = :effectiveAt REMOVE #kept",
 			ConditionExpression: "attribute_exists(#url)",
 			ExpressionAttributeNames: {
 				"#url": "url",
 				"#mode": "filingMode",
 				"#purpose": "queuePurpose",
+				"#kept": "queueKeptPurpose",
 				"#revision": "filingRuleRevision",
 				"#effectiveAt": "filingRuleEffectiveAt",
 			},
@@ -248,13 +255,14 @@ export function initDynamoDbReadlistDefinitions(deps: {
 		assert(params.slug !== DEFAULT_READLIST_SLUG, "the default readlist is implicit and holds no definition row");
 		const outcome = await writeIfCondition(() => readlistDefinitions.update({
 			Key: { userId: params.userId, url: readlistDefinitionKey(params.slug) },
-			UpdateExpression: "SET #mode = :manual, #revision = #revision + :one REMOVE #effectiveAt, #purpose",
+			UpdateExpression: "SET #mode = :manual, #revision = #revision + :one, #kept = #purpose REMOVE #effectiveAt, #purpose",
 			ConditionExpression: "#mode = :smart",
 			ExpressionAttributeNames: {
 				"#mode": "filingMode",
 				"#revision": "filingRuleRevision",
 				"#effectiveAt": "filingRuleEffectiveAt",
 				"#purpose": "queuePurpose",
+				"#kept": "queueKeptPurpose",
 			},
 			ExpressionAttributeValues: { ":manual": "manual", ":smart": "smart", ":one": 1 },
 		}));

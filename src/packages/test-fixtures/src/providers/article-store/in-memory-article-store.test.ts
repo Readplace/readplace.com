@@ -3496,7 +3496,7 @@ describe("initInMemoryArticleStore smart readlists", () => {
 		expect(await initInMemoryArticleStore().setSmartReadlistRule(rule)).toEqual({ kind: "readlist-gone" });
 	});
 
-	it("turns a smart readlist back to a regular one, bumping the revision and removing the purpose", async () => {
+	it("turns a smart readlist back to a regular one, bumping the revision and keeping its purpose aside", async () => {
 		const store = await storeWithWork();
 		await store.setSmartReadlistRule(rule);
 
@@ -3504,11 +3504,11 @@ describe("initInMemoryArticleStore smart readlists", () => {
 		expect(await store.turnOffSmartReadlistMatching({ userId: USER_A, slug: WORK })).toEqual({ turnedOff: false });
 
 		const [definition] = await store.listReadlistDefinitions(USER_A);
-		expect(definition?.filing).toEqual({ mode: "manual" });
+		expect(definition?.filing).toEqual({ mode: "manual", keptPurpose: rule.purpose });
 		expect(Object.keys(definition ?? {}).sort()).toEqual(["createdAt", "filing", "label", "slug"]);
 	});
 
-	it("continues the revision past a remove when the readlist becomes smart again, with the new purpose", async () => {
+	it("continues the revision past a turn-off when the readlist becomes smart again, and drops the purpose it kept aside", async () => {
 		const store = await storeWithWork();
 		expect(await store.setSmartReadlistRule(rule)).toEqual({ kind: "set", revision: 1 });
 		await store.turnOffSmartReadlistMatching({ userId: USER_A, slug: WORK });
@@ -3517,6 +3517,8 @@ describe("initInMemoryArticleStore smart readlists", () => {
 
 		const [definition] = await store.listReadlistDefinitions(USER_A);
 		expect(definition?.filing).toEqual({ mode: "smart", purpose: "Essays on teams.", revision: 3, effectiveAt: EFFECTIVE_AT });
+		await store.turnOffSmartReadlistMatching({ userId: USER_A, slug: WORK });
+		expect((await store.listReadlistDefinitions(USER_A))[0]?.filing).toEqual({ mode: "manual", keptPurpose: "Essays on teams." });
 	});
 
 	it("files a smart match only under the readlist's current rule revision, recording the accepted filing", async () => {
