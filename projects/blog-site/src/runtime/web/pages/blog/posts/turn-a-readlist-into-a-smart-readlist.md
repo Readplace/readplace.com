@@ -2,10 +2,10 @@
 title: "Turn a readlist you already have into a Smart Readlist"
 description: "Make this a Smart Readlist now leads a readlist's Preferences tab. Tick it, write what the list collects, and new saves start filing themselves."
 excerpt: "The switch that changes what a readlist is now sits first on its Preferences tab."
-tldr: "Making a readlist smart used to mean scrolling past the newsletter addresses and the Gmail senders to a form sitting lower on its Preferences tab. A checkbox named Make this a Smart Readlist now leads the tab, the same control the create dialog carries. Ticking it on a regular readlist opens one question, what the list should collect, and stores nothing until the purpose is saved, so closing the tab or unticking leaves the list as it was. Unticking it on a Smart Readlist turns the list back into a regular one in one step, with every article and its read status kept, and ticking it again brings the same purpose back. The toggle is a plain form underneath: it works without JavaScript, and the address carries the open state, so a refresh lands on the same view."
+tldr: "Making a readlist smart used to mean scrolling past the newsletter addresses and the Gmail senders to a form sitting lower on its Preferences tab. A checkbox named Make this a Smart Readlist now leads the tab, the same control the create dialog carries. Ticking it on a readlist that has never been smart opens one question, what the list should collect, and stores nothing until the purpose is saved, so closing the tab or unticking leaves the list as it was. Unticking it on a Smart Readlist turns the list back into a regular one in one step, with every article and its read status kept, and ticking it again brings the same purpose back. The toggle is a plain form underneath: it works without JavaScript, and the address carries the open state, so a refresh lands on the same view."
 slug: "turn-a-readlist-into-a-smart-readlist"
 date: "2026-12-09"
-lastModified: "2026-12-11"
+lastModified: "2026-12-12"
 author: "Fayner Brack"
 keywords: "turn readlist into smart readlist, convert reading list to smart folder, auto file saved articles, smart readlists, automatically organize reading list, read it later smart folders, readlist preferences, readplace"
 ---
@@ -26,7 +26,7 @@ Converting keeps what the hand-filing built. The articles stay where they are, r
 
 ## Ticked is a draft, not a decision
 
-Ticking the box changes the page, not the list. The sections below it step aside, and what's left is one question, "What should this readlist collect?", with room for 10,000 characters of answer. Nothing is stored yet. Closing the tab, pressing back or unticking the box leaves the readlist as it was.
+On a readlist that has never been smart, ticking the box changes the page, not the list. The sections below it step aside, and what's left is one question, "What should this readlist collect?", with room for 10,000 characters of answer. Nothing is stored yet. Closing the tab, pressing back or unticking the box leaves the readlist as it was.
 
 Saving the purpose is the conversion. A purpose the server refuses comes back to the same open form with the error beside it, not to a reset page.
 
