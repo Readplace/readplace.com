@@ -117,6 +117,7 @@ interface ReadlistButton {
 	content: ReadlistButtonContent;
 	url: URL;
 	label: string;
+	plainKey: "queueDigestEmail.continueReadingPlain" | "queueDigestEmail.starterContinuePlain";
 	colors: EmailButtonColors;
 }
 
@@ -163,11 +164,11 @@ function readlistButtonsFor(input: { params: QueueDigestEmailParams; readlistUrl
 	const { params, readlistUrl } = input;
 	switch (params.kind) {
 		case "regular":
-			return [{ content: "continue-reading", url: readlistUrl, label: CONTINUE_READING_LABEL, colors: AMBER_BUTTON }];
+			return [{ content: "continue-reading", url: readlistUrl, label: CONTINUE_READING_LABEL, plainKey: "queueDigestEmail.continueReadingPlain", colors: AMBER_BUTTON }];
 		case "pay":
-			return [{ content: "continue-reading", url: readlistUrl, label: CONTINUE_READING_LABEL, colors: NEUTRAL_BUTTON }];
+			return [{ content: "continue-reading", url: readlistUrl, label: CONTINUE_READING_LABEL, plainKey: "queueDigestEmail.continueReadingPlain", colors: NEUTRAL_BUTTON }];
 		case "starter":
-			return [{ content: "continue-reading", url: readlistUrl, label: STARTER_CONTINUE_LABEL, colors: AMBER_BUTTON }];
+			return [{ content: "continue-reading", url: readlistUrl, label: STARTER_CONTINUE_LABEL, plainKey: "queueDigestEmail.starterContinuePlain", colors: AMBER_BUTTON }];
 	}
 }
 
@@ -208,6 +209,7 @@ export function QueueDigestEmail(params: QueueDigestEmailParams): QueueDigestEma
 	const readlistButtons = readlistButtonsFor({ params, readlistUrl }).map((button) => ({
 		href: link(button.url, button.content),
 		label: button.label,
+		plainKey: button.plainKey,
 		gap: NO_BUTTON_GAP,
 		...button.colors,
 	}));
@@ -262,11 +264,11 @@ export function QueueDigestEmail(params: QueueDigestEmailParams): QueueDigestEma
 						? `${card.title}\n${card.readerUrl}`
 						: `${card.title}\n${card.preview}\n${card.readerUrl}`,
 				),
-				...readlistButtons.map((button) => `${button.label}: ${button.href}`),
-				...payBlocks.flatMap((block) => [...block.paragraphs, `${KEEP_READPLACE_LABEL}: ${block.keepUrl}`]),
-				`${attachment} ${KINDLE_GUIDE_LABEL}: ${kindleGuideUrl}`,
+				...readlistButtons.map((button) => tEmails(button.plainKey, { url: button.href })),
+				...payBlocks.flatMap((block) => [...block.paragraphs, tEmails("queueDigestEmail.keepReadplacePlain", { url: block.keepUrl })]),
+				`${attachment} ${tEmails("queueDigestEmail.kindleGuidePlain", { url: kindleGuideUrl })}`,
 				EMAIL_REPLY_INVITATION,
-				`${footerReason} ${UNSUBSCRIBE_LABEL}: ${unsubscribeLinkUrl}`,
+				`${footerReason} ${tEmails("queueDigestEmail.unsubscribePlain", { url: unsubscribeLinkUrl })}`,
 				EMAIL_POSTAL_ADDRESS,
 			].join("\n\n");
 		},

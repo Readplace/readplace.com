@@ -2,9 +2,13 @@ import assert from "node:assert";
 import { type GmailConnection, type GmailConnectionStore, type GmailDiscovery, type GmailDiscoveryStore, sameGmailAccount } from "@packages/domain/gmail";
 import type { UserId } from "@packages/domain/user";
 import type { GmailMailbox, GmailMailboxResult } from "@packages/provider-contracts/gmail-mailbox";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchStored } from "@packages/translations/hutch-stored";
 import { GMAIL_DISCOVERY_RECENT_MESSAGE_WINDOW } from "./gmail-discovery-window";
 
-export const GMAIL_DISCOVERY_PAUSED_MESSAGE = "Gmail sender loading paused. Try again to continue.";
+const { t } = translator(hutchStored, DEFAULT_LOCALE);
+
+export const GMAIL_DISCOVERY_PAUSED_MESSAGE = t("gmailDiscovery.paused");
 
 export interface GmailDiscoveryPage {
 	userId: UserId;
@@ -39,8 +43,8 @@ export function initDiscoverGmailSenders(deps: {
 	async function fail(connection: GmailConnection, generation: string, result: Exclude<GmailMailboxResult<unknown>, { ok: true }>) {
 		if (result.reason === "unavailable") throw new Error(`Gmail sender discovery unavailable (${result.status})`);
 		const error = result.reason === "rejected"
-			? "Gmail could not load your senders. Try again."
-			: "Reconnect Gmail to allow Readplace to load senders.";
+			? t("gmailDiscovery.rejected")
+			: t("gmailDiscovery.reconnectToLoad");
 		if (result.reason === "reauth-required" && !(await connections.markRevokedIfCurrent({ userId: connection.userId, gatewayAddress: connection.gatewayAddress, connectedAt: connection.connectedAt, reason: "invalid-grant" }))) {
 			throw new Error("Gmail connection changed during sender discovery");
 		}
@@ -67,7 +71,7 @@ export function initDiscoverGmailSenders(deps: {
 				return undefined;
 			}
 			if (!sameGmailAccount(profile.value.accountEmail, active.accountEmail)) {
-				await discovery.failDiscovery({ userId: input.userId, generation: input.generation, error: "Reconnect the Gmail account linked to Readplace.", requiresReconnect: true });
+				await discovery.failDiscovery({ userId: input.userId, generation: input.generation, error: t("gmailDiscovery.reconnectLinkedAccount"), requiresReconnect: true });
 				return undefined;
 			}
 			active = { ...active, mode: "full", historyId: profile.value.historyId };

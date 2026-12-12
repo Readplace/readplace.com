@@ -2,11 +2,7 @@ import { withInternalTracking } from "@packages/web-shell";
 import { type LocalTime, toAbsoluteDate } from "@packages/web-shell/local-time.format";
 import { validateSaveableInboxLink } from "../../../domain/inbox/saveable-inbox-link";
 import type { InboxEmailLinkEntry, InboxLinkSaveState } from "@packages/domain/inbox";
-import {
-	type ReadlistFitReaderVerdict,
-	type ReadlistSlug,
-	readlistFitChoiceLabel,
-} from "@packages/domain/readlist";
+import type { ReadlistFitReaderVerdict, ReadlistSlug } from "@packages/domain/readlist";
 import { decodeTrackerDestination } from "../../../domain/inbox/decode-tracker-destination";
 import { stripUtmParams } from "../../../domain/inbox/strip-utm-params";
 import { type InboxEmailFilter, writeInboxEmailFilter } from "./inbox-email-filter";
@@ -20,6 +16,16 @@ import type { InboxLinkCardReadlistFit } from "./inbox-readlist-fit";
 import { type SaveButtonState, toInboxSaveButtonViewModel } from "./inbox-save-button.viewmodel";
 
 const { t } = translator(inbox, DEFAULT_LOCALE);
+
+const FIT_CHOICE_KEYS = {
+	keep: "inboxLinkCard.fit.kept",
+	drop: "inboxLinkCard.fit.notIn",
+} as const satisfies Record<ReadlistFitReaderVerdict, string>;
+
+const FIT_ACTION_ARIA_LABEL_KEYS = {
+	keep: "inboxLinkCard.fit.keepAriaLabel",
+	drop: "inboxLinkCard.fit.doesntFitAriaLabel",
+} as const satisfies Record<ReadlistFitReaderVerdict, string>;
 
 const INBOX_LINK_CARD_SOURCE = "inbox-link-card";
 
@@ -153,7 +159,7 @@ function readlistFitView(input: {
 	if (override !== undefined) {
 		return {
 			marker: {
-				text: readlistFitChoiceLabel({ readerVerdict: override.readerVerdict, label }),
+				text: t(FIT_CHOICE_KEYS[override.readerVerdict], { label }),
 				accent: override.readerVerdict === "keep",
 				reason: undefined,
 				chosenOn: toAbsoluteDate({ iso: override.createdAt.toISOString() }),
@@ -239,7 +245,7 @@ function buildCardActions(input: {
 			key,
 			readlist: fit.readlist,
 			label: text,
-			ariaLabel: `${text}: ${displayUrl}`,
+			ariaLabel: t(FIT_ACTION_ARIA_LABEL_KEYS[view.offer], { label: fit.label, url: displayUrl }),
 			buttonId: buttonId(`${key}-${fit.readlist}`),
 			href: withInternalTracking(
 				buildInboxLinkFitUrl({

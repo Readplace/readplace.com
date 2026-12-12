@@ -188,8 +188,10 @@ function connectedApp(input: { client: OAuthClient; latestSignIn: OAuthSignIn | 
 
 function deviceLabel(device: OAuthSignIn["device"]): string | undefined {
 	if (device === undefined) return undefined;
-	const parts = [BROWSER_LABEL[device.browser], OS_LABEL[device.os]].filter((part) => part !== undefined);
-	return parts.length === 0 ? undefined : parts.join(" on ");
+	const browser = BROWSER_LABEL[device.browser];
+	const os = OS_LABEL[device.os];
+	if (browser !== undefined && os !== undefined) return t("connectedApps.browserOnOs", { browser, os });
+	return browser ?? os;
 }
 
 function regionName(country: string): string {

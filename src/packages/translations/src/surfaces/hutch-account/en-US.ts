@@ -131,6 +131,7 @@ export const enUS = {
 		disconnect: "Disconnect",
 		cancel: "Cancel",
 		signedIn: "Signed in",
+		browserOnOs: "{browser} on {os}",
 		disconnectTitle: "Disconnect {app}?",
 		connectedFromComputer: "Connected from an app on your computer.",
 		connectedFromHost: "Connected from {host}.",
@@ -203,6 +204,11 @@ export const enUS = {
 			cardSetupUnverified:
 				"We couldn't verify your new card just now. Refresh to check your saved cards, then try again.",
 		},
+		cardForm: {
+			saveFailed: "We couldn't save your card. Please try again.",
+			loadFailed:
+				"We couldn't load the secure card form. Check your connection or ad blocker, then reload to try again.",
+		},
 		cardsLoadFailed: "Couldn't load your saved cards. Refresh the page to try again.",
 		cardLimitHint: "You've reached the 3-card limit. Remove a backup to add a different card.",
 		backupCardHint: "A new card is added as a backup. Make it primary to pay with it from your next payment.",
@@ -219,6 +225,7 @@ export const enUS = {
 			remove: "Remove",
 		},
 		cardExpiry: "Expires {expiry}",
+		unknownCardBrand: { tile: "CARD", name: "Card" },
 		statusNote: {
 			trial: "When it ends, your account moves to the free plan: you keep every article you saved and can save up to {limit} new links a day.",
 			cancellationScheduled:
@@ -228,6 +235,14 @@ export const enUS = {
 		renewalCancelled: {
 			lead: "Renewal cancelled. You have full access until ",
 			tail: ".",
+		},
+		trialEnds: {
+			lead: "Your free trial ends on ",
+			tail: { one: " — {count} day left.", other: " — {count} days left." },
+		},
+		nextCharge: {
+			lead: "Next payment on ",
+			tail: " — {amount}.",
 		},
 		errors: {
 			paidNotApplied: {

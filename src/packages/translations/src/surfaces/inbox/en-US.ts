@@ -188,6 +188,16 @@ export const enUS = {
 			rejected: "Rejected",
 			unparsed: "Couldn't render",
 		},
+		noSubject: "(no subject)",
+		unknownSender: "(unknown sender)",
+		linkCount: {
+			exact: { one: "{count} link", other: "{count} links" },
+			truncated: "{count}+ links",
+		},
+		countLabel: {
+			exact: { one: "{count} Email", other: "{count} Emails" },
+			paged: "Emails",
+		},
 	},
 	inboxArticleCard: {
 		menuLabel: "More options for {subject}",
@@ -200,6 +210,11 @@ export const enUS = {
 		saved: "Save again",
 		saving: "Saving…",
 		unsaved: "Save to All",
+		ariaLabel: {
+			saved: "Saved to All — save again: {url}",
+			saving: "Saving to All: {url}",
+			unsaved: "Save to All: {url}",
+		},
 	},
 	inboxLinkCard: {
 		status: {
@@ -212,6 +227,10 @@ export const enUS = {
 			notFor: "Not for {label}",
 			keep: "Keep in {label}",
 			doesntFit: "Doesn't fit {label}",
+			keepAriaLabel: "Keep in {label}: {url}",
+			doesntFitAriaLabel: "Doesn't fit {label}: {url}",
+			kept: "Kept in {label}",
+			notIn: "Not in {label}",
 		},
 		menu: {
 			report: "Not an article (report)",

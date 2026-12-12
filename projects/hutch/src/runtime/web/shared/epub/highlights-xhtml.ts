@@ -39,7 +39,7 @@ function inOrder(states: readonly ReaderHighlightState[]): ReaderHighlightState[
 
 function sectionXhtml(entries: readonly string[]): string {
 	if (entries.length === 0) return "";
-	return `<h2>Highlights</h2>${entries.join("")}`;
+	return `<h2>${escapeXmlText(t("articleBody.highlightExport.heading"))}</h2>${entries.join("")}`;
 }
 
 export function highlightsXhtml(states: readonly ReaderHighlightState[]): string {

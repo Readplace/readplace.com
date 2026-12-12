@@ -93,13 +93,13 @@ function pickOf(input: {
 function datedOf(item: RelatedArticleDisplay, now: Date): DatedLine {
 	if (item.status === "read" && item.readAt !== undefined) {
 		return {
-			lead: "You read this",
+			lead: t("readlistNextRead.dated.read.lead"),
 			time: toRelativePhrase({ iso: item.readAt.toISOString(), now }),
 		};
 	}
 	const time = toRelativeOrDate({ iso: item.savedAt.toISOString(), now });
 	return {
-		lead: time.mode === "date" ? "You saved this on" : "You saved this",
+		lead: time.mode === "date" ? t("readlistNextRead.dated.savedOn.lead") : t("readlistNextRead.dated.saved.lead"),
 		time,
 	};
 }

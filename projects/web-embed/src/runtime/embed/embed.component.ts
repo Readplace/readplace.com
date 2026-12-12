@@ -27,7 +27,7 @@ const PRIVACY_STATEMENT = t("embed.privacy.statement");
 
 const INVALID_PAGE_URL_MESSAGE = t("embed.variants.invalidUrl");
 
-const SNIPPET_SIZE_LIMIT = `${SNIPPET_MAX_BYTES / 1024} KB`;
+const SNIPPET_SIZE_LIMIT = t("embed.sizeLimit", { kilobytes: SNIPPET_MAX_BYTES / 1024 });
 
 interface EmbedVariant {
 	id: SnippetVariant;
@@ -90,7 +90,7 @@ function pageUrlView(pageUrl: EmbedPageUrl): PageUrlView {
 }
 
 function bytesLabel(source: string): string {
-	return `${byteLength(source).toLocaleString(DEFAULT_LOCALE)} bytes`;
+	return t("embed.variants.bytes", { size: byteLength(source).toLocaleString(DEFAULT_LOCALE) });
 }
 
 export interface EmbedPageInput {

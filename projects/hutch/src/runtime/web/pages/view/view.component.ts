@@ -80,7 +80,7 @@ const DEFAULT_OG_ALT = t("view.seo.defaultImageAlt");
  * Exported so the view route can hand it to initArticleReader.
  */
 export function formatViewDocumentTitle(articleTitle: string): string {
-	return `${articleTitle} | Reader View`;
+	return t("view.seo.title", { title: articleTitle });
 }
 
 const VIEW_TEMPLATE = readFileSync(
@@ -120,7 +120,7 @@ interface ViewEndCtaFormAction {
 interface ViewEndCtaGuideAction {
 	kind: "guide";
 	key: "download-epub";
-	label: "Download EPUB";
+	label: string;
 	variant: "primary" | "secondary";
 	popoverId: typeof DOWNLOAD_GUIDE_POPOVER_ID;
 }

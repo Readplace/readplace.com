@@ -258,8 +258,8 @@ export const GMAIL_PAGE_NOTICES: Record<GmailPageNotice, { message: string; awai
 		variant: "success",
 	},
 	senders_saved: {
-		message: "{count} newsletters saved. Gmail will forward their new issues, and what you chose to save goes to All and any readlists you picked.",
-		awaitingConfirmation: "{count} newsletters saved. Their new issues will be forwarded once Gmail confirms the forwarding address.",
+		message: t("gmailPage.notices.sendersSaved.message", { count: "{count}" }),
+		awaitingConfirmation: t("gmailPage.notices.sendersSaved.awaitingConfirmation", { count: "{count}" }),
 		variant: "success",
 	},
 	readlist_created: { message: t("gmailPage.notices.readlistCreated"), variant: "success" },

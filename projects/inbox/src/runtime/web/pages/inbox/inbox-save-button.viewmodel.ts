@@ -13,26 +13,26 @@ export interface InboxSaveButtonViewModel {
 	iconName: string | undefined;
 }
 
-const SAVE_BUTTON_COPY: Record<
-	SaveButtonState,
-	{ label: string; ariaLabelPrefix: string; iconName: string | undefined }
-> = {
+const SAVE_BUTTON_COPY = {
 	saved: {
 		label: t("inboxSaveButton.saved"),
-		ariaLabelPrefix: "Saved to All — save again",
+		ariaLabelKey: "inboxSaveButton.ariaLabel.saved",
 		iconName: "check",
 	},
 	saving: {
 		label: t("inboxSaveButton.saving"),
-		ariaLabelPrefix: "Saving to All",
+		ariaLabelKey: "inboxSaveButton.ariaLabel.saving",
 		iconName: undefined,
 	},
 	unsaved: {
 		label: t("inboxSaveButton.unsaved"),
-		ariaLabelPrefix: "Save to All",
+		ariaLabelKey: "inboxSaveButton.ariaLabel.unsaved",
 		iconName: undefined,
 	},
-};
+} as const satisfies Record<
+	SaveButtonState,
+	{ label: string; ariaLabelKey: string; iconName: string | undefined }
+>;
 
 export interface SaveButtonLabelReserves {
 	reserve1: string;
@@ -65,7 +65,7 @@ export function toInboxSaveButtonViewModel(input: {
 	const copy = SAVE_BUTTON_COPY[saveState];
 	return {
 		label: copy.label,
-		ariaLabel: `${copy.ariaLabelPrefix}: ${input.displayUrl}`,
+		ariaLabel: t(copy.ariaLabelKey, { url: input.displayUrl }),
 		saveState,
 		iconName: copy.iconName,
 	};

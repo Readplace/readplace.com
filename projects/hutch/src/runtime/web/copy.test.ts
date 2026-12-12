@@ -4,16 +4,19 @@ import { collectTemplates, findCopyViolations, helperKeyOf } from "@packages/tra
 import { WEB_CATALOG } from "@packages/translations/web-catalog";
 
 const MIGRATED_DIRECTORIES: readonly string[] = [
+	"oauth",
 	"onboarding",
 	"pages/account",
 	"pages/age-lock",
 	"pages/export",
 	"pages/install",
+	"pages/integrations",
 	"pages/mcp",
 	"pages/queue-digest-unsubscribe",
 	"pages/readlist/reader-skeleton",
 	"pages/readlist/readlist-card",
 	"pages/save",
+	"pages/upload",
 	"pages/view/book",
 	"pages/view/epub-status",
 	"shared/article-body",
@@ -26,6 +29,7 @@ const MIGRATED_DIRECTORIES: readonly string[] = [
 	"shared/player",
 	"shared/report-article",
 	"shared/share-dialog",
+	"shared/upload-dropzone",
 	"shared/wizard",
 ];
 

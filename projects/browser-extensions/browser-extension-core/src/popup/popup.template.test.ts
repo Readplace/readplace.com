@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brandMarkSvg } from "@packages/web-shell";
+import { renderPopupTemplate } from "../build/popup-template";
 
 const template = readFileSync(
 	join(__dirname, "..", "..", "src", "popup", "popup-views.template.html"),
 	"utf-8",
 );
+const built = renderPopupTemplate({ template, utmSource: "chrome-extension" });
 
 describe("popup brand mark", () => {
 	it("login view carries the exact brandMarkSvg output", () => {
@@ -26,7 +28,7 @@ describe("popup links to Readplace", () => {
 
 describe("sign in", () => {
 	it("offers one primary action to sign in", () => {
-		expect(template).toContain(
+		expect(built).toContain(
 			'<button id="login-button" class="btn btn--primary login__submit" type="button">Sign in to Readplace</button>',
 		);
 	});
@@ -46,7 +48,7 @@ describe("sign in", () => {
 	});
 
 	it("sets the two-tone wordmark beside the mark, leaving the link named for screen readers", () => {
-		expect(template).toContain(
+		expect(built).toContain(
 			[
 				'        <span class="login__wordmark" aria-hidden="true">Read<span class="login__wordmark-tail">place</span></span>',
 				'        <span class="sr-only">Visit Readplace</span>',
@@ -56,7 +58,7 @@ describe("sign in", () => {
 	});
 
 	it("signs out from a labelled neutral control", () => {
-		expect(template).toContain(
+		expect(built).toContain(
 			'<button id="logout-button" class="btn btn--neutral btn--s" type="button">Sign out</button>',
 		);
 	});
@@ -70,16 +72,19 @@ describe("save all tabs progress", () => {
 	});
 
 	it("save-all failure claims nothing about which tabs were saved, since some may have been", () => {
-		expect(template).toContain(
-			[
-				'    <div id="save-all-failure" class="alert alert--error alert--visible" role="alert" hidden>',
-				'      <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>',
-				'      <div class="alert__content">',
-				'        <p id="save-all-failure-title" class="alert__title"></p>',
-				'        <p class="alert__message">Some tabs may have saved. Check your readlist before trying again.</p>',
-				"      </div>",
-				"    </div>",
-			].join("\n"),
+		expect(built).toContain(
+			renderPopupTemplate({
+				template: [
+					'    <div id="save-all-failure" class="alert alert--error alert--visible" role="alert" hidden>',
+					'      <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>',
+					'      <div class="alert__content">',
+					'        <p id="save-all-failure-title" class="alert__title"></p>',
+					'        <p class="alert__message">Some tabs may have saved. Check your readlist before trying again.</p>',
+					"      </div>",
+					"    </div>",
+				].join("\n"),
+				utmSource: "chrome-extension",
+			}),
 		);
 	});
 
@@ -95,11 +100,14 @@ describe("save all tabs progress", () => {
 	});
 
 	it("save-all view offers to continue in the background just above the readlist control", () => {
-		expect(template).toContain(
-			[
-				'    <button id="save-all-continue" class="btn btn--neutral save-all-view__pending" type="button" data-test-save-all-continue>Continue in background</button>',
-				'    <a id="save-all-view-readlist" class="btn btn--neutral" href="{{allReadlistHref}}" target="_blank" rel="noopener" hidden>View All</a>',
-			].join("\n"),
+		expect(built).toContain(
+			renderPopupTemplate({
+				template: [
+					'    <button id="save-all-continue" class="btn btn--neutral save-all-view__pending" type="button" data-test-save-all-continue>Continue in background</button>',
+					'    <a id="save-all-view-readlist" class="btn btn--neutral" href="{{allReadlistHref}}" target="_blank" rel="noopener" hidden>View All</a>',
+				].join("\n"),
+				utmSource: "chrome-extension",
+			}),
 		);
 	});
 
@@ -112,7 +120,7 @@ describe("save all tabs progress", () => {
 
 describe("save all tabs control", () => {
 	it("list-view header carries the save-all-tabs control, counting what it will send and naming its scope for screen readers", () => {
-		expect(template).toContain(
+		expect(built).toContain(
 			[
 				'        <button id="save-all-tabs-button" class="btn btn--primary btn--s list-view__save-all" type="button" title="Save all tabs in this window" data-test-save-all-tabs hidden>',
 				'          <span class="list-view__save-all-count" data-test-save-all-count>Save tabs</span><span class="sr-only"> in this window</span>',
@@ -173,7 +181,7 @@ describe("count and sort", () => {
 
 describe("shortcut hints", () => {
 	it("closes the single-save view with the save shortcut, so one save teaches only its own key", () => {
-		expect(template).toContain(
+		expect(built).toContain(
 			[
 				'    <div id="saved-affordances" class="saved-view__affordances"></div>',
 				'    <p id="save-shortcut-hint" class="shortcut-hint">Save any page with <kbd class="shortcut-hint__key">Ctrl</kbd>+<kbd class="shortcut-hint__key">D</kbd>.</p>',
@@ -183,12 +191,15 @@ describe("shortcut hints", () => {
 	});
 
 	it("closes the bulk-save view with the save-all shortcut, hidden until the server advertises bulk save", () => {
-		expect(template).toContain(
-			[
-				'    <a id="save-all-view-readlist" class="btn btn--neutral" href="{{allReadlistHref}}" target="_blank" rel="noopener" hidden>View All</a>',
-				'    <p id="save-all-shortcut-hint" class="shortcut-hint" hidden>Save all tabs with <kbd class="shortcut-hint__key">Ctrl</kbd>+<kbd class="shortcut-hint__key">Shift</kbd>+<kbd class="shortcut-hint__key">D</kbd>.</p>',
-				"  </div>",
-			].join("\n"),
+		expect(built).toContain(
+			renderPopupTemplate({
+				template: [
+					'    <a id="save-all-view-readlist" class="btn btn--neutral" href="{{allReadlistHref}}" target="_blank" rel="noopener" hidden>View All</a>',
+					'    <p id="save-all-shortcut-hint" class="shortcut-hint" hidden>Save all tabs with <kbd class="shortcut-hint__key">Ctrl</kbd>+<kbd class="shortcut-hint__key">Shift</kbd>+<kbd class="shortcut-hint__key">D</kbd>.</p>',
+					"  </div>",
+				].join("\n"),
+				utmSource: "chrome-extension",
+			}),
 		);
 	});
 
@@ -218,19 +229,22 @@ describe("saving view", () => {
 	});
 
 	it("paints the save failure in place, with a control that re-runs the save", () => {
-		expect(template).toContain(
-			[
-				'    <div id="save-failure" class="saving-view__failure" hidden>',
-				'      <div class="alert alert--error alert--visible" role="alert">',
-				'        <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>',
-				'        <div class="alert__content">',
-				'          <p class="alert__title">Couldn&rsquo;t save this page</p>',
-				'          <p class="alert__message">Nothing was saved.</p>',
-				"        </div>",
-				"      </div>",
-				'      <button id="save-retry-button" class="btn btn--primary" type="button">Try again</button>',
-				"    </div>",
-			].join("\n"),
+		expect(built).toContain(
+			renderPopupTemplate({
+				template: [
+					'    <div id="save-failure" class="saving-view__failure" hidden>',
+					'      <div class="alert alert--error alert--visible" role="alert">',
+					'        <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>',
+					'        <div class="alert__content">',
+					'          <p class="alert__title">Couldn&rsquo;t save this page</p>',
+					'          <p class="alert__message">Nothing was saved.</p>',
+					"        </div>",
+					"      </div>",
+					'      <button id="save-retry-button" class="btn btn--primary" type="button">Try again</button>',
+					"    </div>",
+				].join("\n"),
+				utmSource: "chrome-extension",
+			}),
 		);
 	});
 
@@ -241,14 +255,17 @@ describe("saving view", () => {
 
 describe("list states", () => {
 	it("tells a reader with nothing left to read that they are caught up, under the illustration", () => {
-		expect(template).toContain(
-			[
-				'        <div id="empty-list" class="list-empty" hidden>',
-				'          <span class="list-view__empty-art" aria-hidden="true">{{emptyArt}}</span>',
-				'          <p class="list-empty__title">No unread articles</p>',
-				'          <p class="list-empty__body">You&rsquo;re all caught up. Save a new article or open some tabs to add them to your readlist.</p>',
-				"        </div>",
-			].join("\n"),
+		expect(built).toContain(
+			renderPopupTemplate({
+				template: [
+					'        <div id="empty-list" class="list-empty" hidden>',
+					'          <span class="list-view__empty-art" aria-hidden="true">{{emptyArt}}</span>',
+					'          <p class="list-empty__title">No unread articles</p>',
+					'          <p class="list-empty__body">You&rsquo;re all caught up. Save a new article or open some tabs to add them to your readlist.</p>',
+					"        </div>",
+				].join("\n"),
+				utmSource: "chrome-extension",
+			}),
 		);
 	});
 
@@ -259,17 +276,20 @@ describe("list states", () => {
 	});
 
 	it("offers a retry beside a failed load, hidden until the popup has something to retry", () => {
-		expect(template).toContain(
-			[
-				'      <div id="list-error" class="alert alert--error alert--visible list-view__alert" role="alert" hidden>',
-				'        <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>',
-				'        <div class="alert__content">',
-				'          <p id="list-error-title" class="alert__title"></p>',
-				'          <p id="list-error-body" class="alert__message"></p>',
-				'          <button id="list-error-retry" class="btn btn--neutral btn--s list-view__alert-action" type="button" hidden>Try again</button>',
-				"        </div>",
-				"      </div>",
-			].join("\n"),
+		expect(built).toContain(
+			renderPopupTemplate({
+				template: [
+					'      <div id="list-error" class="alert alert--error alert--visible list-view__alert" role="alert" hidden>',
+					'        <span class="alert__icon" aria-hidden="true">{{errorIcon}}</span>',
+					'        <div class="alert__content">',
+					'          <p id="list-error-title" class="alert__title"></p>',
+					'          <p id="list-error-body" class="alert__message"></p>',
+					'          <button id="list-error-retry" class="btn btn--neutral btn--s list-view__alert-action" type="button" hidden>Try again</button>',
+					"        </div>",
+					"      </div>",
+				].join("\n"),
+				utmSource: "chrome-extension",
+			}),
 		);
 	});
 
@@ -287,7 +307,7 @@ describe("list states", () => {
 	});
 
 	it("labels the pager as navigation, under the list it pages", () => {
-		expect(template).toContain(
+		expect(built).toContain(
 			[
 				'        <div id="link-list" class="list-view__links"></div>',
 				'        <nav id="pagination" class="pagination" aria-label="Pagination" hidden></nav>',

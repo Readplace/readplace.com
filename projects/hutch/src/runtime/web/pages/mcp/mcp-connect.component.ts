@@ -115,10 +115,7 @@ const APP_ONLY_OPERATIONS = mcpOperationsWithEffect("appOnly");
 const ORIGIN = "https://readplace.com";
 const CANONICAL_URL = `${ORIGIN}/mcp`;
 
-const MCP_CONNECT_TITLE = "Connect Readplace to your AI assistant";
-
-const MCP_CONNECT_DESCRIPTION =
-	"Readplace runs an MCP server. Connect ChatGPT, Gemini, Claude, Perplexity, or any MCP client and your assistant can save pages to your readlist and list back what you have saved.";
+const MCP_CONNECT_DESCRIPTION = t("mcpConnect.meta.description");
 
 const MCP_COPY_SCRIPT = `<script src="/client-dist/clipboard-copy.client.js" defer></script>`;
 
@@ -133,7 +130,7 @@ export function parseMcpGuideOrigin(query: Record<string, unknown>): McpGuideOri
 const BACK_LINKS: Record<McpGuideOrigin, { href: string; label: string } | undefined> = {
 	connectors: {
 		href: withInternalTracking(NEWSLETTERS_PATH, { source: "mcp-connect", content: "back-to-connectors" }),
-		label: "Connectors",
+		label: t("mcpConnect.back"),
 	},
 	elsewhere: undefined,
 };
@@ -141,7 +138,7 @@ const BACK_LINKS: Record<McpGuideOrigin, { href: string; label: string } | undef
 export function McpConnectPage(input: { origin: McpGuideOrigin }): PageBody {
 	return {
 		seo: {
-			title: `${MCP_CONNECT_TITLE} (MCP) — Readplace`,
+			title: t("mcpConnect.meta.title"),
 			description: MCP_CONNECT_DESCRIPTION,
 			canonicalUrl: CANONICAL_URL,
 			robots: "index, follow",
@@ -150,7 +147,7 @@ export function McpConnectPage(input: { origin: McpGuideOrigin }): PageBody {
 					"@context": "https://schema.org",
 					"@type": "WebPage",
 					"@id": CANONICAL_URL,
-					name: MCP_CONNECT_TITLE,
+					name: t("mcpConnect.title"),
 					url: CANONICAL_URL,
 					description: MCP_CONNECT_DESCRIPTION,
 					isPartOf: { "@type": "WebSite", name: "Readplace", url: ORIGIN },
@@ -159,7 +156,7 @@ export function McpConnectPage(input: { origin: McpGuideOrigin }): PageBody {
 				...MCP_TOOLS.map((tool) => ({
 					"@context": "https://schema.org",
 					"@type": "HowTo",
-					name: `Connect Readplace to ${tool.name}`,
+					name: t("mcpConnect.structuredData.howToName", { name: tool.name }),
 					description: tool.requirement,
 					step: tool.steps.map((text, index) => ({
 						"@type": "HowToStep",
@@ -171,8 +168,8 @@ export function McpConnectPage(input: { origin: McpGuideOrigin }): PageBody {
 					"@context": "https://schema.org",
 					"@type": "BreadcrumbList",
 					itemListElement: [
-						{ "@type": "ListItem", position: 1, name: "Home", item: `${ORIGIN}/` },
-						{ "@type": "ListItem", position: 2, name: "Connect your AI assistant", item: CANONICAL_URL },
+						{ "@type": "ListItem", position: 1, name: t("mcpConnect.structuredData.breadcrumb.home"), item: `${ORIGIN}/` },
+						{ "@type": "ListItem", position: 2, name: t("mcpConnect.structuredData.breadcrumb.page"), item: CANONICAL_URL },
 					],
 				},
 			],

@@ -38,7 +38,7 @@ export function PaymentFailedEmail(
 				});
 			}
 
-			return [...PARAGRAPHS, `${t("paymentFailedEmail.cta")}: ${params.ctaUrl}`, SIGNOFF].join("\n\n");
+			return [...PARAGRAPHS, t("paymentFailedEmail.ctaPlain", { ctaUrl: params.ctaUrl }), SIGNOFF].join("\n\n");
 		},
 	};
 }

@@ -30,7 +30,7 @@
                   data-test-import-select-all>
                 <span class="import__summary" data-test-import-summary>
                   <strong class="import__summary-count">{{totalSelected}}</strong>
-                  <span class="import__summary-label">of {{totalUrls}} selected</span>
+                  <span class="import__summary-label">{{t "importReview.selectedOfTotal" total=totalUrls}}</span>
                 </span>
               </label>
               <noscript><button type="submit" class="btn btn--secondary btn--s">{{t "importReview.toggleAll"}}</button></noscript>
@@ -71,7 +71,7 @@
         <nav class="pagination pagination--visible" aria-label="{{t "importReview.pagination.label"}}"
           hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none"
           data-test-import-pagination>
-          <span class="pagination__info" data-test-import-pagination-info>Page <strong>{{currentPage}}</strong> of {{totalPages}}</span>
+          <span class="pagination__info" data-test-import-pagination-info>{{t "importReview.pagination.position.lead"}}<strong>{{currentPage}}</strong>{{t "importReview.pagination.position.tail" total=totalPages}}</span>
           <div class="pagination__controls">
             {{#if hasPrev}}
             <a class="pagination__link pagination__link--enabled" href="{{prevUrl}}" data-test-import-pagination-prev>

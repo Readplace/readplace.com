@@ -17,7 +17,7 @@ const INBOX_EMPTY_SOURCE = "inbox-empty";
 const INBOX_PAGINATION_SOURCE = "inbox-pagination";
 const PLANS_PATH = "/account/plans";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t, tPlural } = translator(inbox, DEFAULT_LOCALE);
 
 export interface InboxEmailRowViewModel {
 	href: string;
@@ -178,9 +178,8 @@ function buildPaginationLinks(
 }
 
 function buildCountLabel(result: ListInboxEmailsResult): string {
-	if (result.hasNewer || result.hasOlder) return "Emails";
-	const count = result.emails.length;
-	return `${count} ${count === 1 ? "Email" : "Emails"}`;
+	if (result.hasNewer || result.hasOlder) return t("inboxEmails.countLabel.paged");
+	return tPlural("inboxEmails.countLabel.exact", { count: result.emails.length });
 }
 
 function buildEmptyState({
@@ -225,9 +224,9 @@ export function toInboxEmailsViewModel(
 				buildInboxEmailDetailUrl({ emailId: entry.receivedAtMessageId, tab: "view" }),
 				{ source: INBOX_EMAILS_SOURCE, content: "open-email" },
 			),
-			sender: entry.senderEmail === "" ? "(unknown sender)" : entry.senderEmail,
+			sender: entry.senderEmail === "" ? t("inboxEmails.unknownSender") : entry.senderEmail,
 			recipient: entry.recipientAddress,
-			subject: entry.subject === "" ? "(no subject)" : entry.subject,
+			subject: entry.subject === "" ? t("inboxEmails.noSubject") : entry.subject,
 			received: toRelativeOrDate({ iso: entry.receivedAt, now: options.now }),
 			status: entry.status,
 			statusLabel: STATUS_LABEL[entry.status],

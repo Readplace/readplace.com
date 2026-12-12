@@ -11,7 +11,7 @@ import {
 const CONTAINER_HTML = `
 <div data-card-elements data-publishable-key="pk_test_123" data-client-secret="seti_123_secret" data-setup-id="seti_123">
 	<div data-card-element></div>
-	<p data-card-error></p>
+	<p data-card-error data-copy-save-failed="We couldn't save your card. Please try again." data-copy-load-failed="We couldn't load the secure card form. Check your connection or ad blocker, then reload to try again."></p>
 	<button type="button" data-card-submit data-card-confirm-url="/account/cards/confirm?utm_content=save-card">Save card</button>
 </div>
 `;

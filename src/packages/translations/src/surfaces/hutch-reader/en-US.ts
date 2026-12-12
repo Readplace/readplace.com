@@ -155,9 +155,14 @@ export const enUS = {
 		highlightExport: {
 			edited: "(edited in the current version; you highlighted “{quote}”)",
 			notFound: "(not found in the current version)",
+			heading: "Highlights",
 		},
 		epubColophon: {
 			madeWith: "Made with Readplace",
+			tagline: "Read the Web, not the Slop.",
+		},
+		progressBar: {
+			percentComplete: "{percent}% complete",
 		},
 		epubFrontMatter: {
 			summaryHeading: "Summary (TL;DR)",
@@ -366,6 +371,7 @@ export const enUS = {
 			title: "Keep your highlights",
 			body: "Adding the highlights you made in this browser to your account.",
 			submit: "Keep my highlights",
+			seoTitle: "Keep your highlights — Readplace",
 		},
 		endCta: {
 			founderLine:
@@ -384,6 +390,7 @@ export const enUS = {
 			unresolved: "The original article could not be resolved",
 		},
 		seo: {
+			title: "{title} | Reader View",
 			defaultImageAlt: "Readplace — A read-it-later app",
 			descriptionFallback: "View on Readplace.",
 		},
@@ -413,6 +420,7 @@ export const enUS = {
 		},
 	},
 	reader: {
+		seoTitle: "{title} — Readplace Reader",
 		nextRead: {
 			lock: "Find your next read",
 		},
@@ -482,5 +490,6 @@ export const enUS = {
 			unread: "Mark as unread",
 		},
 		top: "Top",
+		appBackLink: "Back to readlist",
 	},
 } as const;

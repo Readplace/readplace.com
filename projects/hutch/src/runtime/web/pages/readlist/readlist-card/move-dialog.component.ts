@@ -83,7 +83,7 @@ const MOVE_DIALOG_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions read
 	{{{filterHtml}}}
 	<div class="readlist-move__list">
 		<fieldset class="readlist-move__options">
-			<legend class="sr-only">Readlists</legend>
+			<legend class="sr-only">{{t "readlistMove.legend"}}</legend>
 			{{#each destinations}}
 			{{#if ../oneClick}}
 			<button class="readlist-row readlist-move__option readlist-move__pick readlist-filter__option" type="submit" name="to" value="{{slug}}" data-test-move-destination="{{slug}}"{{#if smart}} aria-label="{{accessibleName}}" data-test-readlist-smart{{/if}}{{#if autofocus}} autofocus{{/if}}><span class="readlist-row__main">{{icon iconName}}<span class="readlist-row__label">{{label}}</span>{{#if smart}}<span class="readlist-row__smart">{{icon "sparkles"}}</span>{{/if}}</span></button>
@@ -137,7 +137,7 @@ function renderMoveDialog(move: ArticleMoveViewModel, title: string): string {
 		subject: move.articleId,
 		title: copy.title,
 		body: copy.body,
-		lead: `Article: ${title}`,
+		lead: t("readlistMove.lead", { title }),
 		actionsHtml: render(MOVE_DIALOG_ACTIONS_TEMPLATE, {
 			action: moveAction(move),
 			from: move.from,

@@ -220,7 +220,7 @@ export function gmailSenderRoutingFor(input: {
 	return new Map(input.mappings.map((sender): [ForwardableSender, GmailSenderRouting] => [sender.senderEmail, routingOf({ ...input, sender })]));
 }
 
-const LABEL_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
+const LABEL_LIST = new Intl.ListFormat(DEFAULT_LOCALE, { style: "long", type: "conjunction" });
 
 function routedNote(input: { routing: GmailSenderRouting | undefined; readlists: readonly ReadlistRef[] }): string {
 	assert(input.routing, "an elsewhere row has a routing");
@@ -230,7 +230,7 @@ function routedNote(input: { routing: GmailSenderRouting | undefined; readlists:
 		assert(readlist, "a routed sender's readlist resolves to a reader readlist");
 		return readlist.label;
 	});
-	return `In ${LABEL_LIST.format([DEFAULT_READLIST_LABEL, ...labels])}`;
+	return t("readlistGmail.routedNote", { readlists: LABEL_LIST.format([DEFAULT_READLIST_LABEL, ...labels]) });
 }
 
 function checklistIntro(label: string): string {

@@ -695,7 +695,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 
 	return {
 		seo: {
-			title: `${options.rail.activeReadlist.label} — Readplace`,
+			title: t("readlistPage.seoTitle", { readlist: options.rail.activeReadlist.label }),
 			description: t("readlistPage.seoDescription"),
 			canonicalUrl: "/queue",
 			robots: "noindex, nofollow",

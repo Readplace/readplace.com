@@ -46,13 +46,12 @@ const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 const NATIVE_APP_SEO = {
 	iphone: {
 		pitch: "get the iPhone app on the App Store",
-		shareSheet: "the iPhone share sheet",
+		shareSheet: t("installPage.structuredData.shareSheets.iphone"),
 		structuredData: {
 			"@context": "https://schema.org",
 			"@type": "MobileApplication",
-			name: "Readplace for iPhone",
-			description:
-				"Save any page to your Readplace reading list from the iPhone share sheet, then read it in the app with its TL;DR.",
+			name: t("installPage.structuredData.apps.iphone.name"),
+			description: t("installPage.structuredData.apps.iphone.description"),
 			applicationCategory: "ProductivityApplication",
 			operatingSystem: "iOS, macOS",
 			url: "https://readplace.com/install?client=iphone",
@@ -72,13 +71,12 @@ const NATIVE_APP_SEO = {
 	},
 	android: {
 		pitch: "get the Android app on Google Play",
-		shareSheet: "the Android share sheet",
+		shareSheet: t("installPage.structuredData.shareSheets.android"),
 		structuredData: {
 			"@context": "https://schema.org",
 			"@type": "MobileApplication",
-			name: "Readplace for Android",
-			description:
-				"Save any page to your Readplace reading list from the Android share sheet, then read it in the app with its TL;DR.",
+			name: t("installPage.structuredData.apps.android.name"),
+			description: t("installPage.structuredData.apps.android.description"),
 			applicationCategory: "ProductivityApplication",
 			operatingSystem: "Android",
 			url: "https://readplace.com/install?client=android",
@@ -478,7 +476,10 @@ export function InstallPage(params: {
 					"@context": "https://schema.org",
 					"@type": "SoftwareApplication",
 					name: "Readplace",
-					description: `Save articles from the ${BROWSER_EXTENSIONS_OR} browser extension, ${Object.values(NATIVE_APP_SEO).map((app) => app.shareSheet).join(", ")}, or a connected AI assistant, and sync them into Obsidian.`,
+					description: t("installPage.structuredData.description", {
+						browsers: BROWSER_EXTENSIONS_OR,
+						shareSheets: Object.values(NATIVE_APP_SEO).map((app) => app.shareSheet).join(", "),
+					}),
 					applicationCategory: "ProductivityApplication",
 					operatingSystem: "Windows, macOS, Linux, ChromeOS, iOS",
 					url: "https://readplace.com/install",
@@ -502,13 +503,13 @@ export function InstallPage(params: {
 						{
 							"@type": "ListItem",
 							position: 1,
-							name: "Home",
+							name: t("installPage.structuredData.breadcrumb.home"),
 							item: "https://readplace.com/",
 						},
 						{
 							"@type": "ListItem",
 							position: 2,
-							name: "Install",
+							name: t("installPage.structuredData.breadcrumb.install"),
 							item: "https://readplace.com/install",
 						},
 					],

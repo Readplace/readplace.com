@@ -11,6 +11,7 @@ const { t } = translator(webEmbed, DEFAULT_LOCALE);
  * client-side TS bundler here. */
 export const EMBED_CLIENT_JS = `(function() {
 	var PLACEHOLDER = '${PAGE_URL_PLACEHOLDER}';
+	var BYTES_LABEL = ${JSON.stringify(t("embed.variants.bytes", { size: "{size}" }))};
 	var RESET_MS = 2000;
 
 	var codes = document.querySelectorAll('[data-snippet-template]');
@@ -24,7 +25,7 @@ export const EMBED_CLIENT_JS = `(function() {
 				var text = code.getAttribute('data-snippet-template').split(PLACEHOLDER).join(pageUrl);
 				code.textContent = text;
 				var bytes = document.querySelector('[data-snippet-bytes="' + code.id + '"]');
-				if (bytes) bytes.textContent = new Blob([text]).size.toLocaleString('${DEFAULT_LOCALE}') + ' bytes';
+				if (bytes) bytes.textContent = BYTES_LABEL.split('{size}').join(new Blob([text]).size.toLocaleString('${DEFAULT_LOCALE}'));
 			}
 		});
 	}

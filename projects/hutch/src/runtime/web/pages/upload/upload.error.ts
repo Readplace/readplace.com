@@ -1,11 +1,14 @@
 import type { MediaKindManifest } from "@packages/media-contracts";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { unsupportedTypeMessageOf } from "./upload-copy";
 
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+
 const FIXED_UPLOAD_ERROR_MESSAGES = {
-	upload_too_large: "That file is over the upload limit.",
-	upload_not_received:
-		"We didn't receive your file. Choose it and upload it again.",
-	upload_session_not_found: "We couldn't find that upload. Start a new one.",
+	upload_too_large: t("upload.errors.tooLarge"),
+	upload_not_received: t("upload.errors.notReceived"),
+	upload_session_not_found: t("upload.errors.sessionNotFound"),
 } as const;
 
 export type UploadErrorCode =
@@ -21,8 +24,7 @@ export function uploadErrorMessageOf(input: {
 		: FIXED_UPLOAD_ERROR_MESSAGES[input.code];
 }
 
-export const UPLOAD_FAILED_MESSAGE =
-	"We couldn't open that upload. Check your readlist for the reason, or upload the file again.";
+export const UPLOAD_FAILED_MESSAGE = t("upload.errors.failed");
 
 export const UPLOAD_ERROR_STATUS: Record<UploadErrorCode, number> = {
 	upload_unsupported_type: 422,

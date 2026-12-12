@@ -62,7 +62,7 @@ export const ACCOUNT_CANCEL_MAX_POLLS = 20;
  * add/remove/promote re-reads the live card set and re-checks these rules. */
 export const MAX_CARDS = 3;
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t, tPlural } = translator(hutchAccount, DEFAULT_LOCALE);
 
 export const DELETE_ACCOUNT_CONFIRMATION_PHRASE = "delete my account permanently";
 export const DELETE_ACCOUNT_CONFIRMATION_FIELD = "confirmation";
@@ -232,10 +232,9 @@ export interface AccountViewModel {
 	billingHistory: BillingHistoryViewModel;
 }
 
-function formatTrialDaysLeft(trialEndsAt: string, now: Date): { daysLeft: number; daysLeftWord: "day" | "days" } {
+function formatTrialDaysLeft(trialEndsAt: string, now: Date): number {
 	const remaining = new Date(trialEndsAt).getTime() - now.getTime();
-	const daysLeft = Math.max(1, Math.ceil(Math.floor(remaining / 1000) / 86_400));
-	return { daysLeft, daysLeftWord: daysLeft === 1 ? "day" : "days" };
+	return Math.max(1, Math.ceil(Math.floor(remaining / 1000) / 86_400));
 }
 
 export type CardError =
@@ -473,7 +472,7 @@ const CARD_BRAND_LABELS: Record<string, { tile: string; name: string }> = {
 	eftpos_au: { tile: "EFTPOS", name: "eftpos" },
 };
 
-const UNKNOWN_CARD_BRAND = { tile: "CARD", name: "Card" };
+const UNKNOWN_CARD_BRAND = { tile: t("billing.unknownCardBrand.tile"), name: t("billing.unknownCardBrand.name") };
 
 function cardBrandLabel(brand: string): { tile: string; name: string } {
 	return Object.hasOwn(CARD_BRAND_LABELS, brand) ? CARD_BRAND_LABELS[brand] : UNKNOWN_CARD_BRAND;
@@ -802,12 +801,12 @@ function stateViewModel(input: {
 		}
 		case "trial-countdown": {
 			const trialEndsAt = access.trialEndsAt;
-			const { daysLeft, daysLeftWord } = formatTrialDaysLeft(trialEndsAt, now);
+			const daysLeft = formatTrialDaysLeft(trialEndsAt, now);
 			return {
 				...baseFor({ state: "trial", title: t("billing.trialTitle"), chips: [], actions: [SUBSCRIBE_ACTION] }),
-				statusLine: "Your free trial ends on ",
+				statusLine: t("billing.trialEnds.lead"),
 				statusDate: toAbsoluteDate({ iso: trialEndsAt }),
-				statusDateTail: ` — ${daysLeft} ${daysLeftWord} left.`,
+				statusDateTail: tPlural("billing.trialEnds.tail", { count: daysLeft }),
 				statusNote: t("billing.statusNote.trial", { limit: dailySaveLimit }),
 			};
 		}

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import express from "express";
 import { z } from "zod";
-import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE } from "@packages/domain/readlist";
+import { DEFAULT_READLIST_LABEL, DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE } from "@packages/domain/readlist";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, sendComponent, toAbsoluteDateTime, withInternalTracking } from "@packages/web-shell";
@@ -97,7 +97,7 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 		const operation = availableOperation(job);
 		const unfinished = job.spec.action.kind === "read-everywhere" && job.state === "failed" && job.failedState === "running";
 		const tab = job.spec.status === "unread" ? "queue" : "done";
-		const list = job.spec.origin?.label ?? "All";
+		const list = job.spec.origin?.label ?? DEFAULT_READLIST_LABEL;
 		const discovery = job.spec.discovery && { ...readlistFilterOf(job.spec.discovery), q: job.spec.discovery.q };
 		const back = buildReadlistUrl({ readlist: job.spec.origin?.slug ?? DEFAULT_READLIST_SLUG, discovery, tab,
 			order: job.spec.order, page: job.spec.page, managedSource: job.spec.source === "all" ? undefined : job.spec.source, senders: selectedSenders(job.spec) });

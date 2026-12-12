@@ -1,5 +1,9 @@
 import { VERIFICATION_CONTACT_EMAIL } from "@packages/web-shell";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchApi } from "@packages/translations/hutch-api";
 import { type SirenEntity, sirenMessages, sirenWarning } from "./siren";
+
+const { t } = translator(hutchApi, DEFAULT_LOCALE);
 
 /**
  * The refusal a locked account receives. The
@@ -11,8 +15,7 @@ import { type SirenEntity, sirenMessages, sirenWarning } from "./siren";
 export function accountLockedSirenError(): SirenEntity {
 	return sirenMessages([
 		sirenWarning(
-			"Your account is locked because your email was never verified. " +
-				`Email <a href="mailto:${VERIFICATION_CONTACT_EMAIL}">${VERIFICATION_CONTACT_EMAIL}</a> to restore access.`,
+			`${t("accountLocked.lead")}<a href="mailto:${VERIFICATION_CONTACT_EMAIL}">${VERIFICATION_CONTACT_EMAIL}</a>${t("accountLocked.tail")}`,
 		),
 	]);
 }

@@ -6,10 +6,14 @@ import { SIREN_MEDIA_TYPE, type SirenAction, sirenError } from "../../api/siren"
 import { tagSaveRefusal } from "../../shared/save-refusal";
 import { megabytesLabel } from "../../shared/bytes-to-mb";
 import { READLIST_PATH } from "./readlist.url";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchApi } from "@packages/translations/hutch-api";
+
+const { t } = translator(hutchApi, DEFAULT_LOCALE);
 
 export const SAVE_LINK_FALLBACK_ACTION: SirenAction = {
 	name: "save-article",
-	title: "Save a link",
+	title: t("collection.saveLink"),
 	href: READLIST_PATH,
 	method: "POST",
 	type: "application/json",
@@ -30,7 +34,7 @@ export const SAVE_ARTICLES_TOO_LARGE: BodyTooLargeRoute = {
 	logLabel: "save-articles",
 	sirenError: {
 		code: "save-articles-too-large",
-		message: (label) => `Captured tab content was too large to upload in one request (over ${label})`,
+		message: (label) => t("saveError.tabsTooLarge", { limit: label }),
 	},
 	refusalCode: SAVE_REFUSAL_CODES.tooLarge,
 };
@@ -39,7 +43,7 @@ export const SAVE_CONTENT_TOO_LARGE: BodyTooLargeRoute = {
 	logLabel: "save-content",
 	sirenError: {
 		code: "content-too-large",
-		message: (label) => `Content upload exceeded ${label}`,
+		message: (label) => t("saveError.contentTooLarge", { limit: label }),
 		actions: [SAVE_LINK_FALLBACK_ACTION],
 	},
 };

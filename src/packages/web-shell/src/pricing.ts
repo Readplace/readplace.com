@@ -8,50 +8,26 @@ import {
 } from "@packages/provider-contracts/subscription-providers";
 
 interface ListPrice {
-	readonly name: string;
 	readonly totalUsd: number;
 	readonly months: number;
-	readonly billedAs: string;
 	readonly cadence: string;
-	readonly summaryName: string;
-	readonly cadenceSuffix: string;
-	readonly per: string;
-	readonly firstPeriod: string;
 }
 
 const LIST_PRICES: Record<BillingPlan, ListPrice> = {
 	monthly: {
-		name: "Monthly",
 		totalUsd: 10,
 		months: 1,
-		billedAs: "billed monthly",
 		cadence: "every month",
-		summaryName: "Monthly plan",
-		cadenceSuffix: "/month",
-		per: "a month",
-		firstPeriod: "the first month",
 	},
 	yearly: {
-		name: "Yearly",
 		totalUsd: 60,
 		months: 12,
-		billedAs: "billed once a year",
 		cadence: "once a year",
-		summaryName: "Yearly plan",
-		cadenceSuffix: "/year",
-		per: "a year",
-		firstPeriod: "the first year",
 	},
 	triennial: {
-		name: "Every 3 years",
 		totalUsd: 108,
 		months: 36,
-		billedAs: "billed once every 3 years",
 		cadence: "every 3 years",
-		summaryName: "3-year plan",
-		cadenceSuffix: " every 3 years",
-		per: "every 3 years",
-		firstPeriod: "the first 3 years",
 	},
 };
 
@@ -147,17 +123,24 @@ function toPricingPlan(plan: BillingPlan, price: StatedPrice): PricingPlan {
 	const list = LIST_PRICES[plan];
 	const monthlyAmount = toAmount(price.firstChargeUsd / list.months);
 	const totalDisplay = price.firstCharge;
-	const thenRenews =
-		price.renewalUsd === price.firstChargeUsd ? "" : ` for ${list.firstPeriod}, then ${price.renewal}`;
+	const sameEveryPeriod = price.renewalUsd === price.firstChargeUsd;
+	const first = { amount: price.firstCharge };
+	const firstThenRenewal = { amount: price.firstCharge, renewal: price.renewal };
 	return {
-		name: list.name,
+		name: t(`pricing.planName.${plan}`),
 		monthlyDisplay: `$${monthlyAmount}`,
 		totalAmount: toAmount(price.firstChargeUsd),
 		totalDisplay,
-		periodDisplay: `${totalDisplay}${thenRenews} ${list.per}`,
-		billedNote: `${totalDisplay}${thenRenews} ${list.billedAs}`,
-		summaryName: list.summaryName,
-		cadenceDisplay: `${totalDisplay}${thenRenews}${list.cadenceSuffix}`,
+		periodDisplay: sameEveryPeriod
+			? t(`pricing.periodDisplay.${plan}`, first)
+			: t(`pricing.periodDisplayFirstPeriod.${plan}`, firstThenRenewal),
+		billedNote: sameEveryPeriod
+			? t(`pricing.billedNote.${plan}`, first)
+			: t(`pricing.billedNoteFirstPeriod.${plan}`, firstThenRenewal),
+		summaryName: t(`pricing.summaryName.${plan}`),
+		cadenceDisplay: sameEveryPeriod
+			? t(`pricing.cadenceDisplay.${plan}`, first)
+			: t(`pricing.cadenceDisplayFirstPeriod.${plan}`, firstThenRenewal),
 		dueTodayLine: dueTodayLine({ plan, price }),
 	};
 }

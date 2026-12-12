@@ -14,7 +14,7 @@ colophonLink.searchParams.set("utm_source", "epub-colophon");
 colophonLink.searchParams.set("utm_medium", "epub");
 colophonLink.searchParams.set("utm_content", "made-with");
 
-export const COLOPHON_XHTML = `<hr /><p>Read the Web, not the Slop.</p><p>${escapeXmlText(t("articleBody.epubColophon.madeWith"))} · <a href="${escapeXmlAttribute(colophonLink.toString())}">readplace.com</a></p>`;
+export const COLOPHON_XHTML = `<hr /><p>${escapeXmlText(t("articleBody.epubColophon.tagline"))}</p><p>${escapeXmlText(t("articleBody.epubColophon.madeWith"))} · <a href="${escapeXmlAttribute(colophonLink.toString())}">readplace.com</a></p>`;
 
 export type { ArticleFrontMatter } from "../../../domain/readlist/book-chapter.types";
 

@@ -12,7 +12,7 @@ const PAST_READS_TEMPLATE = readFileSync(
 	"utf-8",
 );
 
-const { tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t, tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
 
 const READY_CLASS = "past-reads--ready";
 const HIDDEN_CLASS = "past-reads--hidden";
@@ -67,7 +67,7 @@ function readDatedOf(
 	now: Date,
 ): { lead: string; time: LocalTime } | undefined {
 	if (readAt === undefined) return undefined;
-	return { lead: "You read this", time: toRelativePhrase({ iso: readAt.toISOString(), now }) };
+	return { lead: t("readlistPastReads.readDated.lead"), time: toRelativePhrase({ iso: readAt.toISOString(), now }) };
 }
 
 function rowsOf(input: PastReadsSectionInput): PastReadRow[] {

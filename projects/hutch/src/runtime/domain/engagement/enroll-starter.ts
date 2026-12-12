@@ -18,6 +18,8 @@ import type {
 } from "@packages/provider-contracts/engagement-starter";
 import type { GetEffectiveAccess } from "@packages/subscription-access";
 import type { Logger } from "@packages/logger";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchStored } from "@packages/translations/hutch-stored";
 import {
 	STARTER_CAMPAIGN_ID,
 	STARTER_SNAPSHOT_MAX_AGE_MS,
@@ -26,6 +28,8 @@ import {
 	type StarterRollout,
 } from "./starter-policy";
 import { reservedDomainOf } from "../email/reserved-domain";
+
+const { t } = translator(hutchStored, DEFAULT_LOCALE);
 
 export function initEnrollStarter(deps: {
 	state: EngagementStarterState;
@@ -120,7 +124,7 @@ export function initEnrollStarter(deps: {
 				picks,
 				readlist: deps.newReadlistSlug(),
 				readlistLabel: nextAvailableReadlistLabel({
-					label: "Hacker News picks",
+					label: t("starterReadlist.label"),
 					takenLabels: definitions.map((definition) => definition.label),
 				}),
 				selectedAt: now.toISOString(),
@@ -162,7 +166,7 @@ export function initEnrollStarter(deps: {
 				picks,
 				readlist: deps.newReadlistSlug(),
 				readlistLabel: nextAvailableReadlistLabel({
-					label: "Hacker News picks",
+					label: t("starterReadlist.label"),
 					takenLabels: definitions.map((definition) => definition.label),
 				}),
 				selectedAt: now.toISOString(),

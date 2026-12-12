@@ -74,7 +74,7 @@ export function QueueDigestUnsubscribePage(state: QueueDigestUnsubscribeState): 
 	const content = QUEUE_DIGEST_UNSUBSCRIBE_CONTENT[state.kind];
 	return {
 		seo: {
-			title: `${content.title} — Readplace`,
+			title: t("queueDigestUnsubscribe.seoTitle", { title: content.title }),
 			description: content.body,
 			canonicalUrl: QUEUE_DIGEST_UNSUBSCRIBE_PATH,
 			robots: "noindex, nofollow",

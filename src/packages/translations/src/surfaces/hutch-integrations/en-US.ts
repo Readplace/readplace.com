@@ -25,6 +25,7 @@ export const enUS = {
 		clearSelection: "Clear selection",
 		tryAgain: "Try again",
 		remove: "Remove",
+		selectedOfTotal: "of {total} selected",
 	},
 	gmailSenderPicker: {
 		noDiscoveredSenders: "No senders discovered yet.",
@@ -41,6 +42,22 @@ export const enUS = {
 		reconnect: "Reconnect Gmail",
 		checkingForNewMessagesEllipsis: "Checking for new messages…",
 		loadSenders: "Load senders",
+		checked: {
+			one: "Checked {formatted} message",
+			other: "Checked {formatted} messages",
+		},
+		checkedSoFar: {
+			one: "Checked {formatted} message so far…",
+			other: "Checked {formatted} messages so far…",
+		},
+		discovered: {
+			one: "{formatted} sender discovered",
+			other: "{formatted} senders discovered",
+		},
+		showNewlyFound: {
+			one: "Show {formatted} newly found newsletter",
+			other: "Show {formatted} newly found newsletters",
+		},
 	},
 	gmailSenderSelection: {
 		addAnotherSender: "Add another sender",
@@ -142,6 +159,10 @@ export const enUS = {
 			senderRemapped: {
 				message: "Newsletter updated. From its next issue, what you chose to save goes to All and any readlists you picked.",
 				awaitingConfirmation: "Newsletter updated. Its new issues will be forwarded once Gmail confirms the forwarding address.",
+			},
+			sendersSaved: {
+				message: "{count} newsletters saved. Gmail will forward their new issues, and what you chose to save goes to All and any readlists you picked.",
+				awaitingConfirmation: "{count} newsletters saved. Their new issues will be forwarded once Gmail confirms the forwarding address.",
 			},
 			readlistCreated: "Readlist created. Save the newsletter to use it.",
 			readlistReused: "You already have a readlist with that name, so I chose it.",
@@ -270,6 +291,14 @@ export const enUS = {
 			partialFailure: "Import finished, but some messages failed.",
 			cancelled: "Import cancelled.",
 		},
+		importCounts: {
+			imported: "{count} imported",
+			alreadyImported: "{count} already imported",
+			skippedNoMessageId: "{count} skipped (no message ID)",
+			skippedSenderMismatch: "{count} skipped (different sender)",
+			failed: "{count} failed",
+			cancelled: "{count} cancelled",
+		},
 		actions: {
 			edit: "Edit",
 			startImport: "Import unread messages",
@@ -322,6 +351,28 @@ export const enUS = {
 	},
 	saveTip: {
 		continue: "Continue here",
+		proceedAnyway: "Save the link anyway",
+		explore: "Explore saving options",
+		article: {
+			title: "Save articles the better way",
+			body: {
+				chrome: "Use the Readplace browser extension or other supported options to save articles in one click and get a cleaner reading experience.",
+				firefox: "Use the Readplace browser extension or other supported options to save articles in one click and get a cleaner reading experience.",
+				iphone: "Use the Readplace iPhone app or other supported options to save articles in one tap and get a cleaner reading experience.",
+				android: "Use the Readplace Android app or other supported options to save articles in one tap and get a cleaner reading experience.",
+				otherPlatform: "Use one of Readplace's supported options to save articles in one click and get a cleaner reading experience.",
+				shareSheet: "Use the Readplace share sheet to save articles in one tap and get a cleaner reading experience.",
+			},
+		},
+		import: {
+			title: "Some of these may arrive as links only",
+			blocked: "Some sites block Readplace from fetching article text.",
+			advice: {
+				extension: "For individual articles, the extension can save the full page.",
+				app: "For individual articles, the Readplace share sheet can save the full page.",
+				none: "For individual articles, {clients} can save the full page.",
+			},
+		},
 	},
 	upload: {
 		heading: "Upload {kinds}",
@@ -338,16 +389,19 @@ export const enUS = {
 				format: "a DRM-free EPUB",
 				description:
 					"Book: EPUB, DRM-free, up to {ceiling}. MOBI and AZW3 are not supported.",
+				tooLarge: "That book is too large. The limit is {ceiling}.",
 			},
 			audio: {
 				noun: "an audio file",
 				format: "an MP3 or M4A file",
 				description: "Audio: MP3 or M4A, up to {ceiling}.",
+				tooLarge: "That audio is too large. The limit is {ceiling}.",
 			},
 			video: {
 				noun: "a video",
 				format: "an MP4 file",
 				description: "Video: MP4, up to {ceiling}.",
+				tooLarge: "That video is too large. The limit is {ceiling}.",
 			},
 		},
 		refusal: {
@@ -355,6 +409,17 @@ export const enUS = {
 				before: "You've reached today's limit for book uploads. You can upload another book after",
 				after: ".",
 			},
+			transcriptQuota: "You've used your {minutes} minutes of transcript for today. It resets at 00:00 UTC.",
+			transcriptTooLong:
+				"This file is longer than your {minutes} minutes of transcript a day. Split it into parts of {minutes} minutes or less.",
+			unreadableAudio: "Readplace couldn't read this audio file. Upload an MP3 or M4A that plays on your device.",
+			noAudioTrack: "This video has no sound, so there's nothing to transcribe.",
+		},
+		errors: {
+			tooLarge: "That file is over the upload limit.",
+			notReceived: "We didn't receive your file. Choose it and upload it again.",
+			sessionNotFound: "We couldn't find that upload. Start a new one.",
+			failed: "We couldn't open that upload. Check your readlist for the reason, or upload the file again.",
 		},
 	},
 	mcpConnect: {
@@ -431,6 +496,19 @@ export const enUS = {
 			text: "Every page it saves gets the same reader view and summary as one you save yourself.",
 		},
 		access: "The MCP tools offer no delete action. The connection also gives the assistant access to saved newsletter issues and lets it open a browser session to read your Readplace inbox. A browser session the assistant opened can stay signed in after you disconnect it.",
+		back: "Connectors",
+		meta: {
+			title: "Connect Readplace to your AI assistant (MCP) — Readplace",
+			description:
+				"Readplace runs an MCP server. Connect ChatGPT, Gemini, Claude, Perplexity, or any MCP client and your assistant can save pages to your readlist and list back what you have saved.",
+		},
+		structuredData: {
+			howToName: "Connect Readplace to {name}",
+			breadcrumb: {
+				home: "Home",
+				page: "Connect your AI assistant",
+			},
+		},
 	},
 	developers: {
 		createSessionAccess: "This session can open the Readplace inbox and read imported and forwarded message bodies. The token can read saved newsletter issues and summaries. Disconnecting Gmail preserves these copies and your app grant. Disconnecting through Connected apps can leave an existing browser session signed in. Revoking a self-registered app's token also leaves its session signed in. Clear its cookie from your web view when disconnected.",
@@ -452,6 +530,14 @@ export const enUS = {
 	},
 	importAcquire: {
 		title: "Import links to your readlist",
+		meta: {
+			title: "Import Links into Your Readlist — Readplace",
+			description:
+				"Paste a link or upload a bookmark, Pocket, or newsletter export and Readplace lists every URL for your reading readlist. No account needed to start.",
+		},
+		structuredData: {
+			name: "Import Links into Your Readlist",
+		},
 		intro: "Paste a page link or upload a bookmarks file. Readplace finds the links and lets you review them before saving.",
 		guestIntro: "Paste a page link or upload a bookmarks file. Readplace finds the links and lets you review them before saving. No account needed until you save.",
 		howItWorks: {
@@ -514,8 +600,13 @@ export const enUS = {
 		commit: "Import {count} selected",
 		toggle: "Toggle",
 		truncated: "We found {found} links. The first {imported} were imported.",
+		selectedOfTotal: "of {total} selected",
 		pagination: {
 			label: "Pagination",
+			position: {
+				lead: "Page ",
+				tail: " of {total}",
+			},
 			previous: "Previous",
 			next: "Next",
 		},
@@ -652,8 +743,36 @@ export const enUS = {
 		title: "Install Readplace",
 		subtitle: "Save articles from your browser, phone or AI assistant, and sync them into your Obsidian vault.",
 		groupsLabel: "Platform",
+		structuredData: {
+			description:
+				"Save articles from the {browsers} browser extension, {shareSheets}, or a connected AI assistant, and sync them into Obsidian.",
+			shareSheets: {
+				iphone: "the iPhone share sheet",
+				android: "the Android share sheet",
+			},
+			apps: {
+				iphone: {
+					name: "Readplace for iPhone",
+					description:
+						"Save any page to your Readplace reading list from the iPhone share sheet, then read it in the app with its TL;DR.",
+				},
+				android: {
+					name: "Readplace for Android",
+					description:
+						"Save any page to your Readplace reading list from the Android share sheet, then read it in the app with its TL;DR.",
+				},
+			},
+			breadcrumb: {
+				home: "Home",
+				install: "Install",
+			},
+		},
 	},
 	uploadPage: {
+		meta: {
+			title: "Upload — Readplace",
+			description: "Upload a file to read or listen to in Readplace.",
+		},
 		heading: "Upload",
 		guestNotice: "You can upload now and sign up when you save it.",
 		chooseFile: "Choose a file",
@@ -667,6 +786,15 @@ export const enUS = {
 			uploadAgain: "Upload again",
 			save: "Save to my library",
 			transcriptMinutes: "Uses {used} of your {allowance} transcript minutes today",
+			duration: "{minutes} min",
+			meta: {
+				title: "{heading} — Readplace",
+				description: {
+					book: "Review an uploaded book before saving it to Readplace.",
+					audio: "Review an uploaded audio file before saving it to Readplace.",
+					video: "Review an uploaded video before saving it to Readplace.",
+				},
+			},
 		},
 	},
 	uploadDropzone: {
@@ -678,11 +806,29 @@ export const enUS = {
 			link: "book upload page",
 			after: ".",
 		},
+		meta: {
+			linkFormats: "HTML, JSON, or plain text",
+			maxSize: {
+				lead: "Max ",
+			},
+			maxLinks: "Up to {count} links",
+			orKind: {
+				lead: "or {format} up to ",
+			},
+		},
+		messages: {
+			unsupported:
+				"That file type isn't supported. Choose a list of links (HTML, JSON, CSV, or plain text) or {formats}.",
+			failed: "The upload didn't go through. Try again.",
+		},
 	},
 	downloadGuide: {
 		cancel: "Cancel",
 		download: "Download EPUB",
 		otherDevices: "The file also reads on a Kindle, through Send to Kindle, or on a Kobo over USB.",
 		learnMore: "Learn more",
+	},
+	byteSize: {
+		megabytes: "{megabytes} MB",
 	},
 } as const;

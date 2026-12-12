@@ -134,7 +134,7 @@ const offlineIndicatorScript = (cspNonce: CspNonce) => `
 
 		if (navigator.onLine && !networkUnreachable) {
 			if (wasOffline) {
-				banner.textContent = 'Back online';
+				banner.textContent = ${JSON.stringify(t("offlineBanner.backOnline"))};
 				banner.classList.add('offline-banner--visible');
 				banner.setAttribute('aria-hidden', 'false');
 				hideTimeout = setTimeout(function() {

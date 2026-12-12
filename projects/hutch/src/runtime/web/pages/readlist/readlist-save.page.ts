@@ -11,6 +11,8 @@ import {
 import type { Request, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchApi } from "@packages/translations/hutch-api";
 import type { PersonalPickRequest, BulkSaveOutcome, SaveAttemptId, SaveTrigger, SaveableUrl, SaveableUrlErrorCode, ValidateSaveableUrl } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import { SaveAttemptIdSchema, newSaveAttemptId, BulkSaveManifestSchema, MAX_PAGES_PER_BULK_SAVE, MAX_UPLOAD_REQUEST_BYTES, } from "@packages/domain/article";
@@ -110,12 +112,21 @@ type SaveContentMedia = {
 	}) => Promise<SaveContentResult>;
 };
 
-const ORIGINAL_UNRESOLVED_MESSAGE = "The original article could not be resolved. Try saving the original link.";
+const { t } = translator(hutchApi, DEFAULT_LOCALE);
+
+const ORIGINAL_UNRESOLVED_MESSAGE = t("saveError.originalUnresolved");
+
+const URL_REJECTED_MESSAGE: Record<SaveableUrlErrorCode, string> = {
+	malformed_url: t("urlRejected.malformedUrl"),
+	unsupported_scheme: t("urlRejected.unsupportedScheme"),
+	private_network: t("urlRejected.privateNetwork"),
+	private_item: t("urlRejected.privateItem"),
+};
 
 const NOT_A_PDF: SaveContentResult = {
 	ok: false,
 	code: "not-a-pdf",
-	message: "Uploaded bytes do not look like a PDF (missing %PDF- magic header)",
+	message: t("saveError.notAPdf"),
 };
 
 function normalizeMediaType(mediaType: string): string {
@@ -270,7 +281,7 @@ export function initReadlistSaveRoutes(
 			emitSaveIntent({ req, url: submittedUrl, path: SAVE_INTENT_PATH.saveArticle, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.error });
 			if (validation.error.code === "malformed_url") {
 				res.status(422).type(SIREN_MEDIA_TYPE).json(
-					sirenError({ code: "invalid-url", message: validation.error.message }),
+					sirenError({ code: "invalid-url", message: URL_REJECTED_MESSAGE[validation.error.code] }),
 				);
 				return;
 			}
@@ -300,7 +311,7 @@ export function initReadlistSaveRoutes(
 						pinnedReadlists: context.pinnedReadlists,
 						addToReadlist: addToReadlistOfferForClient(req.oauthClientId),
 						now: deps.now(),
-						warning: { code: validation.error.code, message: validation.error.message },
+						warning: { code: validation.error.code, message: URL_REJECTED_MESSAGE[validation.error.code] },
 						surfacePlatform: nativeSurfaceOf(req),
 						crawlByUrl,
 						enclosureByUrl: ownedEnclosuresByUrl({ viewer: viewerFor(userId), articles: collection.articles }),
@@ -389,7 +400,7 @@ export function initReadlistSaveRoutes(
 			deps.logError("Failed to save article", error instanceof Error ? error : undefined);
 			emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.saveArticle, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.error });
 			res.status(500).type(SIREN_MEDIA_TYPE).json(
-				sirenError({ code: "save-failed", message: "Could not save article" }),
+				sirenError({ code: "save-failed", message: t("saveError.failed") }),
 			);
 		}
 	});
@@ -450,7 +461,7 @@ export function initReadlistSaveRoutes(
 		if (manifest.data.length > MAX_PAGES_PER_BULK_SAVE) {
 			tagSaveRefusal(res, SAVE_REFUSAL_CODES.tooManyPages);
 			res.status(422).type(SIREN_MEDIA_TYPE).json(
-				sirenError({ code: "save-articles-too-many-pages", message: `Too many tabs to save in one request (max ${MAX_PAGES_PER_BULK_SAVE})` }),
+				sirenError({ code: "save-articles-too-many-pages", message: t("saveError.tooManyTabs", { max: MAX_PAGES_PER_BULK_SAVE }) }),
 			);
 			return;
 		}
@@ -467,7 +478,7 @@ export function initReadlistSaveRoutes(
 		manifest.data.forEach((entry, index) => {
 			const validation = deps.validateNewSaveUrl(entry.url);
 			if (validation.status !== "SUCCESS") {
-				skipped.push({ url: entry.url, code: validation.error.code, message: validation.error.message });
+				skipped.push({ url: entry.url, code: validation.error.code, message: URL_REJECTED_MESSAGE[validation.error.code] });
 				entryOutcomes[index] = { outcome: "skipped", code: validation.error.code };
 				return;
 			}
@@ -739,12 +750,12 @@ export function initReadlistSaveRoutes(
 				}
 				const validation = validate(submittedUrl);
 				if (validation.status === "ERROR") {
-					refuse(validation.error.message);
+					refuse(URL_REJECTED_MESSAGE[validation.error.code]);
 					return undefined;
 				}
 				if (isNonArticleHost(validation.url)) {
 					refuse(
-						"This link isn't an article, so the page capture wasn't kept",
+						t("saveError.captureNotAllowed"),
 						"capture-not-allowed",
 					);
 					return undefined;
@@ -797,7 +808,7 @@ export function initReadlistSaveRoutes(
 					}
 					const validation = deps.validateNewSaveUrl(submittedUrl);
 					if (validation.status === "ERROR") {
-						refuse(validation.error.message);
+						refuse(URL_REJECTED_MESSAGE[validation.error.code]);
 						return;
 					}
 					if (await refuseWithoutOcrPages(mediaType)) return;
@@ -829,7 +840,7 @@ export function initReadlistSaveRoutes(
 
 				if (uploaded === "true") {
 					if (!completionAttempt.success) {
-						refuse("The upload attempt is missing or invalid; please re-upload", "upload-not-found");
+						refuse(t("saveError.uploadAttemptInvalid"), "upload-not-found");
 						return;
 					}
 					const target = resolveTarget(deps.validateSaveableUrl);
@@ -843,16 +854,16 @@ export function initReadlistSaveRoutes(
 					const { identity } = freshness;
 					const stat = await deps.statPendingUpload({ url: identity.url, mediaType: target.normalized, saveAttemptId });
 					if (!stat) {
-						refuse("No uploaded content found for this URL", "upload-not-found");
+						refuse(t("saveError.uploadNotFound"), "upload-not-found");
 						return;
 					}
 					if (stat.byteLength > target.media.uploadCeilingBytes) {
-						refuse(`Content upload exceeded ${megabytesLabel(target.media.uploadCeilingBytes)}`, "content-too-large");
+						refuse(t("saveError.contentTooLarge", { limit: megabytesLabel(target.media.uploadCeilingBytes) }), "content-too-large");
 						return;
 					}
 					const ageSeconds = (deps.now().getTime() - stat.lastModified.getTime()) / 1000;
 					if (ageSeconds > UPLOAD_COMPLETION_MAX_AGE_SECONDS) {
-						refuse("The uploaded content has expired; please re-upload", "upload-not-found");
+						refuse(t("saveError.uploadExpired"), "upload-not-found");
 						return;
 					}
 					const admitted = await target.media.admitUploadedBytes({
@@ -877,7 +888,7 @@ export function initReadlistSaveRoutes(
 					const target = resolveTarget(deps.validateNewSaveUrl);
 					if (!target) return;
 					if (size > target.media.uploadCeilingBytes) {
-						refuse(`Content upload exceeded ${megabytesLabel(target.media.uploadCeilingBytes)}`, "content-too-large");
+						refuse(t("saveError.contentTooLarge", { limit: megabytesLabel(target.media.uploadCeilingBytes) }), "content-too-large");
 						return;
 					}
 					const identity = await deps.resolveSaveIdentity(target.articleUrl);
@@ -911,7 +922,7 @@ export function initReadlistSaveRoutes(
 					emitSaveIntent({ req, url: intent.url, path: SAVE_INTENT_PATH.saveContent, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.error });
 				}
 				res.status(500).type(SIREN_MEDIA_TYPE).json(
-					sirenError({ code: "save-failed", message: "Could not save article" }),
+					sirenError({ code: "save-failed", message: t("saveError.failed") }),
 				);
 			}
 		},

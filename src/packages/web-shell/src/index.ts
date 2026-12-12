@@ -37,9 +37,9 @@ export {
 	toAbsoluteDateTime,
 	toCalendarDate,
 	toRelativeOrDate,
-	toRelativePhrase,
-} from "./local-time.format";
-export type { LocalTime } from "./local-time.format";
+} from "./local-time.instant";
+export type { LocalTime } from "./local-time.instant";
+export { toRelativePhrase } from "./local-time.format";
 export {
 	bannerStateFromRequest,
 	buildGuestNavGroups,

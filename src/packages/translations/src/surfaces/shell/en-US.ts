@@ -61,6 +61,7 @@ export const enUS = {
 	},
 	offlineBanner: {
 		message: "Your internet is not working, your reading is offline. Readplace is read-only until you're back online.",
+		backOnline: "Back online",
 	},
 	newerVersionBanner: {
 		message: "There's a newer version of this article reader, want to refresh?",
@@ -110,6 +111,49 @@ export const enUS = {
 			monthly: "{amount} today for your first month. Renews at {renewal} a month until you cancel.",
 			yearly: "{amount} today for your first year. Renews at {renewal} a year until you cancel.",
 			triennial: "{amount} today for your first 3 years. Renews at {renewal} every 3 years until you cancel.",
+		},
+		planName: { monthly: "Monthly", yearly: "Yearly", triennial: "Every 3 years" },
+		summaryName: { monthly: "Monthly plan", yearly: "Yearly plan", triennial: "3-year plan" },
+		periodDisplay: {
+			monthly: "{amount} a month",
+			yearly: "{amount} a year",
+			triennial: "{amount} every 3 years",
+		},
+		periodDisplayFirstPeriod: {
+			monthly: "{amount} for the first month, then {renewal} a month",
+			yearly: "{amount} for the first year, then {renewal} a year",
+			triennial: "{amount} for the first 3 years, then {renewal} every 3 years",
+		},
+		billedNote: {
+			monthly: "{amount} billed monthly",
+			yearly: "{amount} billed once a year",
+			triennial: "{amount} billed once every 3 years",
+		},
+		billedNoteFirstPeriod: {
+			monthly: "{amount} for the first month, then {renewal} billed monthly",
+			yearly: "{amount} for the first year, then {renewal} billed once a year",
+			triennial: "{amount} for the first 3 years, then {renewal} billed once every 3 years",
+		},
+		cadenceDisplay: {
+			monthly: "{amount}/month",
+			yearly: "{amount}/year",
+			triennial: "{amount} every 3 years",
+		},
+		cadenceDisplayFirstPeriod: {
+			monthly: "{amount} for the first month, then {renewal}/month",
+			yearly: "{amount} for the first year, then {renewal}/year",
+			triennial: "{amount} for the first 3 years, then {renewal} every 3 years",
+		},
+	},
+	localTime: {
+		phrase: {
+			justNow: "just now",
+			minute: { one: "{count} minute ago", other: "{count} minutes ago" },
+			hour: { one: "{count} hour ago", other: "{count} hours ago" },
+			day: { one: "{count} day ago", other: "{count} days ago" },
+			week: { one: "{count} week ago", other: "{count} weeks ago" },
+			month: { one: "{count} month ago", other: "{count} months ago" },
+			year: { one: "{count} year ago", other: "{count} years ago" },
 		},
 	},
 } as const;

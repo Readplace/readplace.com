@@ -25,10 +25,10 @@ const BookQuotaQuery = z.object({ refused: z.literal("book-quota"), retry_at: z.
 export function uploadRefusalCopyOf(allowanceSeconds: number): Record<TranscriptRefusalReason, string> {
 	const minutes = displayMinutes(allowanceSeconds);
 	return {
-		"transcript-quota": `You've used your ${minutes} minutes of transcript for today. It resets at 00:00 UTC.`,
-		"transcript-too-long": `This file is longer than your ${minutes} minutes of transcript a day. Split it into parts of ${minutes} minutes or less.`,
-		"unreadable-audio": "Readplace couldn't read this audio file. Upload an MP3 or M4A that plays on your device.",
-		"no-audio-track": "This video has no sound, so there's nothing to transcribe.",
+		"transcript-quota": t("upload.refusal.transcriptQuota", { minutes: String(minutes) }),
+		"transcript-too-long": t("upload.refusal.transcriptTooLong", { minutes: String(minutes) }),
+		"unreadable-audio": t("upload.refusal.unreadableAudio"),
+		"no-audio-track": t("upload.refusal.noAudioTrack"),
 	};
 }
 

@@ -1,5 +1,6 @@
 export const enUS = {
 	embed: {
+		sizeLimit: "{kilobytes} KB",
 		seo: {
 			title: "Readplace embed kit — a save button for your readers",
 			description:
@@ -18,6 +19,7 @@ export const enUS = {
 			urlLabel: "Your article link",
 			updateSnippets: "Update snippets",
 			invalidUrl: "Enter a full link, including https://.",
+			bytes: "{size} bytes",
 			a: {
 				name: "Variant A — icon only",
 				note: "Inline next to article titles in link lists, sidebars, comment footers.",

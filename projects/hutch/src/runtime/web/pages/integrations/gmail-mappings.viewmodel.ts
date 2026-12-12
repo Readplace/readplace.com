@@ -168,20 +168,20 @@ function importMessage(summary: GmailHistoryImportSummary | undefined): string {
 	}
 }
 
-const SETTLED_COUNTS: readonly [GmailImportCount["key"], Exclude<keyof GmailHistoryImportCounts, "listed">, string][] = [
-	["imported", "imported", "imported"],
-	["already-imported", "alreadyImported", "already imported"],
-	["skipped-no-message-id", "skippedNoMessageId", "skipped (no message ID)"],
-	["skipped-sender-mismatch", "skippedSenderMismatch", "skipped (different sender)"],
-	["failed", "failed", "failed"],
+const SETTLED_COUNTS: readonly [GmailImportCount["key"], Exclude<keyof GmailHistoryImportCounts, "listed">, `gmailMappings.importCounts.${Exclude<keyof GmailHistoryImportCounts, "listed">}`][] = [
+	["imported", "imported", "gmailMappings.importCounts.imported"],
+	["already-imported", "alreadyImported", "gmailMappings.importCounts.alreadyImported"],
+	["skipped-no-message-id", "skippedNoMessageId", "gmailMappings.importCounts.skippedNoMessageId"],
+	["skipped-sender-mismatch", "skippedSenderMismatch", "gmailMappings.importCounts.skippedSenderMismatch"],
+	["failed", "failed", "gmailMappings.importCounts.failed"],
 ];
 
 function importCounts(summary: GmailHistoryImportSummary | undefined): GmailImportCount[] {
 	if (summary === undefined || !("counts" in summary)) return [];
 	const shown = summary.status === "cancelled"
-		? [...SETTLED_COUNTS, ["cancelled", "cancelled", "cancelled"] as const]
+		? [...SETTLED_COUNTS, ["cancelled", "cancelled", "gmailMappings.importCounts.cancelled"] as const]
 		: SETTLED_COUNTS;
-	return shown.map(([key, field, label]) => ({ key, label: `${summary.counts[field].toLocaleString(DEFAULT_LOCALE)} ${label}` }));
+	return shown.map(([key, field, label]) => ({ key, label: t(label, { count: summary.counts[field].toLocaleString(DEFAULT_LOCALE) }) }));
 }
 
 function resolveEntry(entry: InboxAddressEntry, readlists: readonly ReadlistRef[]): ReadlistRef {

@@ -24,16 +24,21 @@ const REPLY_INVITATION = t("trialDay3Email.replyInvitation");
 
 export type TrialDay3Install = "extension" | "iphone";
 
-const INSTALL_COPY: Record<TrialDay3Install, { paragraph: string; label: string; path: string; content: string }> = {
+const INSTALL_COPY: Record<
+	TrialDay3Install,
+	{ paragraph: string; label: string; plainKey: `trialDay3Email.install.${TrialDay3Install}.plain`; path: string; content: string }
+> = {
 	extension: {
 		paragraph: t("trialDay3Email.install.extension.paragraph"),
 		label: t("trialDay3Email.install.extension.label"),
+		plainKey: "trialDay3Email.install.extension.plain",
 		path: "/install",
 		content: "install-extension",
 	},
 	iphone: {
 		paragraph: t("trialDay3Email.install.iphone.paragraph"),
 		label: t("trialDay3Email.install.iphone.label"),
+		plainKey: "trialDay3Email.install.iphone.plain",
 		path: "/install?client=iphone",
 		content: "install-iphone",
 	},
@@ -69,6 +74,7 @@ export function TrialDay3Email(params: {
 	const install = installCopy && {
 		paragraph: installCopy.paragraph,
 		label: installCopy.label,
+		plainKey: installCopy.plainKey,
 		url: links.to(installCopy.path, installCopy.content),
 	};
 	const keepUrl = links.keep();
@@ -84,12 +90,12 @@ export function TrialDay3Email(params: {
 					intro,
 					...listed.map((item) => `- ${item.title} — ${item.siteName}\n${item.url}`),
 					...(moreLine ? [moreLine] : []),
-					...(install ? [install.paragraph, `${install.label}: ${install.url}`] : []),
+					...(install ? [install.paragraph, t(install.plainKey, { url: install.url })] : []),
 					pricing,
-					`${KEEP_READPLACE_LABEL}: ${keepUrl}`,
+					t("queueDigestEmail.keepReadplacePlain", { url: keepUrl }),
 					REPLY_INVITATION,
 					TRIAL_NUDGE_SIGNOFF,
-					`${footerReason} ${UNSUBSCRIBE_LABEL}: ${unsubscribeUrl} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
+					`${footerReason} ${t("queueDigestEmail.unsubscribePlain", { url: unsubscribeUrl })} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
 				].join("\n\n");
 			}
 			return renderEmailCard({

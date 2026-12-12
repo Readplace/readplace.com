@@ -166,7 +166,7 @@ export function ReadlistPreferencesPage(vm: ReadlistPreferencesViewModel): PageB
 
 	return {
 		seo: {
-			title: `${vm.readlist.label} — Readplace`,
+			title: t("readlistPreferences.seoTitle", { readlist: vm.readlist.label }),
 			description: t("readlistPreferences.seoDescription"),
 			canonicalUrl: "/queue",
 			robots: "noindex, nofollow",

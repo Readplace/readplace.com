@@ -19,7 +19,7 @@ function totalNoun(total: number | undefined): string {
 }
 
 export function readlistTotalLabel({ total }: { total: number }): string {
-	return `${formatTabTotal(total)} ${totalNoun(total)}`;
+	return tPlural("readlistTabTotal.label", { count: total, formatted: formatTabTotal(total) });
 }
 
 interface ReadlistTabTotalDisplayModel {

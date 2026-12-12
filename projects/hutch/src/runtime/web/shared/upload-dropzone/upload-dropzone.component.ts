@@ -2,11 +2,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MAX_IMPORT_FILE_BYTES } from "@packages/domain/import-session";
 import type { MediaKindManifest } from "@packages/media-contracts";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { render } from "@packages/web-shell";
 import { importRefusalMessage } from "../../pages/import/import.error";
 import { IMPORT_LIMITS } from "../../pages/import/import.limits";
 import { uploadFormatsOf } from "../../pages/upload/upload-copy";
 import { acceptAttributeOf } from "../../pages/upload/upload.viewmodel";
+
+const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export { UPLOAD_DROPZONE_STYLES } from "./upload-dropzone.styles";
 
@@ -21,9 +25,9 @@ const REFUSAL_TEMPLATE = `<p data-upload-dropzone-refusal>{{message}}</p>`;
 
 function messagesOf(kinds: readonly MediaKindManifest[]) {
 	return {
-		unsupported: `That file type isn't supported. Choose a list of links (HTML, JSON, CSV, or plain text) or ${uploadFormatsOf(kinds)}.`,
+		unsupported: t("uploadDropzone.messages.unsupported", { formats: uploadFormatsOf(kinds) }),
 		importTooLarge: importRefusalMessage("import_too_large"),
-		failed: "The upload didn't go through. Try again.",
+		failed: t("uploadDropzone.messages.failed"),
 	};
 }
 
@@ -34,7 +38,7 @@ function offeredKindOf(kind: MediaKindManifest) {
 		maxBytes: kind.uploadCeilingBytes,
 		ceilingLabel: kind.ceilingLabel,
 		format: uploadFormatsOf([kind]),
-		tooLarge: `That ${kind.label.toLowerCase()} is too large. The limit is ${kind.ceilingLabel}.`,
+		tooLarge: t(`upload.kinds.${kind.name}.tooLarge`, { ceiling: kind.ceilingLabel }),
 	};
 }
 

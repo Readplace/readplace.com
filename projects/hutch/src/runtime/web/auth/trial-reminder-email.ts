@@ -49,7 +49,7 @@ export function TrialReminderEmail(
 				});
 			}
 
-			return [...paragraphs, `Upgrade: ${params.ctaUrl}`, SIGNOFF].join("\n\n");
+			return [...paragraphs, t("trialReminderEmail.ctaPlain", { ctaUrl: params.ctaUrl }), SIGNOFF].join("\n\n");
 		},
 	};
 }

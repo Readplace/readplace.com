@@ -48,50 +48,38 @@ interface SaveTipCopy {
 	body: (req: Request, client: SaveTipClient) => string;
 }
 
-interface SaveWay {
-	lead: string;
-	gesture: string;
-}
-
 const SAVE_WAY_BY_PLATFORM = {
-	chrome: { lead: "the Readplace browser extension or other supported options", gesture: "one click" },
-	firefox: { lead: "the Readplace browser extension or other supported options", gesture: "one click" },
-	iphone: { lead: "the Readplace iPhone app or other supported options", gesture: "one tap" },
-	android: { lead: "the Readplace Android app or other supported options", gesture: "one tap" },
-} satisfies Record<Exclude<PitchablePlatform, "other">, SaveWay>;
+	chrome: t("saveTip.article.body.chrome"),
+	firefox: t("saveTip.article.body.firefox"),
+	iphone: t("saveTip.article.body.iphone"),
+	android: t("saveTip.article.body.android"),
+} satisfies Record<Exclude<PitchablePlatform, "other">, string>;
 
-const SAVE_WAY_FALLBACK = {
-	lead: "one of Readplace's supported options",
-	gesture: "one click",
-} satisfies SaveWay;
+const SAVE_WAY_FALLBACK = t("saveTip.article.body.otherPlatform");
 
 const SAVE_WAY_BY_CLIENT = {
 	extension: (_req: Request) => SAVE_WAY_BY_PLATFORM.chrome,
-	app: (_req: Request) => ({ lead: "the Readplace share sheet", gesture: "one tap" }),
+	app: (_req: Request) => t("saveTip.article.body.shareSheet"),
 	none: (req: Request) => {
 		const platform = advertisedPlatformOf(req);
 		return platform === undefined ? SAVE_WAY_FALLBACK : SAVE_WAY_BY_PLATFORM[platform];
 	},
-} satisfies Record<SaveTipClient, (req: Request) => SaveWay>;
+} satisfies Record<SaveTipClient, (req: Request) => string>;
 
 const IMPORT_ADVICE = {
-	extension: "For individual articles, the extension can save the full page.",
-	app: "For individual articles, the Readplace share sheet can save the full page.",
-	none: `For individual articles, ${FULL_PAGE_CAPTURE_PHRASE} can save the full page.`,
+	extension: t("saveTip.import.advice.extension"),
+	app: t("saveTip.import.advice.app"),
+	none: t("saveTip.import.advice.none", { clients: FULL_PAGE_CAPTURE_PHRASE }),
 } satisfies Record<SaveTipClient, string>;
 
 const COPY = {
 	article: {
-		title: "Save articles the better way",
-		body: (req, client) => {
-			const way = SAVE_WAY_BY_CLIENT[client](req);
-			return `Use ${way.lead} to save articles in ${way.gesture} and get a cleaner reading experience.`;
-		},
+		title: t("saveTip.article.title"),
+		body: (req, client) => SAVE_WAY_BY_CLIENT[client](req),
 	},
 	import: {
-		title: "Some of these may arrive as links only",
-		body: (_req, client) =>
-			`Some sites block Readplace from fetching article text. ${IMPORT_ADVICE[client]}`,
+		title: t("saveTip.import.title"),
+		body: (_req, client) => `${t("saveTip.import.blocked")} ${IMPORT_ADVICE[client]}`,
 	},
 } satisfies Record<SaveTipKind, SaveTipCopy>;
 
@@ -109,10 +97,10 @@ const CONTINUE_BEACON_URL = beaconUrl(SAVE_TIP_ELEMENTS.continued);
  * panel and hands focus back to the box the reader was already typing into. */
 const CONTINUE_CONTROL = {
 	advisory: `<button class="btn {{tierClass}}" type="button" popovertarget="${SAVE_TIP_PANEL_ID}" popovertargetaction="hide" data-beacon-url="{{continueBeaconUrl}}" data-test-action="save-tip-continue" autofocus>${t("saveTip.continue")}</button>`,
-	gating: `<button class="btn {{tierClass}}" type="button" data-save-tip-proceed data-test-action="save-tip-proceed" autofocus>Save the link anyway</button>`,
+	gating: `<button class="btn {{tierClass}}" type="button" data-save-tip-proceed data-test-action="save-tip-proceed" autofocus>${t("saveTip.proceedAnyway")}</button>`,
 } satisfies Record<SaveTipMode, string>;
 
-const INSTALL_CONTROL = `<a class="btn btn--primary" href="{{installUrl}}" data-test-action="save-tip-install">Explore saving options</a>`;
+const INSTALL_CONTROL = `<a class="btn btn--primary" href="{{installUrl}}" data-test-action="save-tip-install">${t("saveTip.explore")}</a>`;
 
 const SAVE_TIP_ACTIONS_TEMPLATE = `<div class="confirm-popover__actions confirm-popover__buttons" data-test-save-tip-variant="{{client}}" data-test-save-tip-mode="{{mode}}">
 	{{#each controls}}{{{this}}}{{/each}}

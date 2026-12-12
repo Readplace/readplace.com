@@ -70,17 +70,22 @@ export function summarizeBulkSave(params: {
 }): { title: string; summary: string; tooBig: string | null } {
 	const clientSkipped = params.tabCount - params.saveableCount;
 	const skipped = params.result.skipped + clientSkipped;
-	let summary = `Saved ${params.result.saved - params.result.alreadySaved}`;
-	if (params.result.alreadySaved > 0) summary += ` · Already in readlist ${params.result.alreadySaved}`;
-	summary += ` · Skipped ${skipped}`;
-	if (params.result.failed > 0) summary += ` · Failed ${params.result.failed}`;
-	if (params.result.queued > 0) summary += ` · Queued ${params.result.queued}`;
-	if (params.result.pendingRetry > 0) summary += ` · Retrying ${params.result.pendingRetry}`;
+	const segments = [t("popup.saveAll.summary.saved", { count: params.result.saved - params.result.alreadySaved })];
+	if (params.result.alreadySaved > 0)
+		segments.push(t("popup.saveAll.summary.alreadySaved", { count: params.result.alreadySaved }));
+	segments.push(t("popup.saveAll.summary.skipped", { count: skipped }));
+	if (params.result.failed > 0) segments.push(t("popup.saveAll.summary.failed", { count: params.result.failed }));
+	if (params.result.queued > 0) segments.push(t("popup.saveAll.summary.queued", { count: params.result.queued }));
+	if (params.result.pendingRetry > 0)
+		segments.push(t("popup.saveAll.summary.retrying", { count: params.result.pendingRetry }));
+	const summary = segments.join(" · ");
 	const tooBig =
 		params.result.tooBig.length > 0
-			? `Some pages were too large to capture in full (saved as links): ${params.result.tooBig
-					.map((page) => `${page.url} (${page.mb} MB)`)
-					.join(", ")}`
+			? t("popup.saveAll.tooBig.message", {
+					pages: params.result.tooBig
+						.map((page) => t("popup.saveAll.tooBig.page", { url: page.url, mb: page.mb }))
+						.join(", "),
+				})
 			: null;
 	return {
 		title: params.result.unauthorized ? t("popup.saveAll.title.signedOut") : t("popup.saveAll.title.saved"),

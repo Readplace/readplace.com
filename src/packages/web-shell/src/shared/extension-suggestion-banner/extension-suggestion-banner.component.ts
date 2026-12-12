@@ -1,9 +1,13 @@
 import type { AdvertisedClientNameInGroup } from "@packages/supported-clients";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { common } from "@packages/translations/common";
 import type { ClickSurface } from "../../internal-link-tracking";
 import { render } from "../../render";
 import { EXTENSION_SUGGESTION_BANNER_TEMPLATE } from "./extension-suggestion-banner.template";
 
 export const EXTENSION_SUGGESTION_BANNER_SCRIPT = `<script src="/client-dist/extension-suggestion-banner.client.js" defer></script>`;
+
+const { t } = translator(common, DEFAULT_LOCALE);
 
 /**
  * How this banner names the save surfaces it points at. It pitches only the
@@ -16,16 +20,18 @@ export const EXTENSION_SUGGESTION_BANNER_SCRIPT = `<script src="/client-dist/ext
  * iPhone one.
  */
 const CONTENT_CAPTURE_NOUNS = {
-	firefox: "the browser extension",
-	chrome: "the browser extension",
-	iphone: "the iPhone or Android app",
-	android: "the iPhone or Android app",
+	firefox: t("clients.fullPageCaptureNouns.firefox"),
+	chrome: t("clients.fullPageCaptureNouns.chrome"),
+	iphone: t("clients.fullPageCaptureNouns.iphone"),
+	android: t("clients.fullPageCaptureNouns.android"),
 } satisfies Record<
 	AdvertisedClientNameInGroup<"browserExtension"> | AdvertisedClientNameInGroup<"nativeApp">,
 	string
 >;
 
-const CONTENT_CAPTURE_PHRASE = [...new Set(Object.values(CONTENT_CAPTURE_NOUNS))].join(" or ");
+const CONTENT_CAPTURE_PHRASE = new Intl.ListFormat(DEFAULT_LOCALE, { type: "disjunction" }).format([
+	...new Set(Object.values(CONTENT_CAPTURE_NOUNS)),
+]);
 
 function renderTemplate(input: {
 	show: boolean;

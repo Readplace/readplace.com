@@ -1,3 +1,8 @@
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
+
 /** The deep links a native app's web view intercepts (and cancels) rather than
  * navigating to. These strings are every shipped app's interception rules, so
  * they are a contract with builds already on users' phones: a rename here
@@ -12,7 +17,7 @@ const READER_CLOSE_HREF = "readplace://reader/close";
 
 export const APP_BACK_LINK = {
 	topHref: READER_CLOSE_HREF,
-	label: "Back to readlist",
+	label: t("reader.appBackLink"),
 } as const;
 
 /** Dismisses the sheet and signs the user out locally. Deleting the account

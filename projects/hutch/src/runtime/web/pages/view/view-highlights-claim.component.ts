@@ -15,7 +15,7 @@ const STYLES = readFileSync(join(__dirname, "view-highlights-claim.styles.css"),
 export function ViewHighlightsClaimPage(input: { appOrigin: string; cspNonce: CspNonce }): PageBody {
 	return {
 		seo: {
-			title: `${t("view.highlightsClaim.title")} — Readplace`,
+			title: t("view.highlightsClaim.seoTitle"),
 			description: t("view.highlightsClaim.body"),
 			canonicalUrl: `${input.appOrigin}${VIEW_HIGHLIGHTS_CLAIM_PATH}`,
 			robots: "noindex, nofollow",

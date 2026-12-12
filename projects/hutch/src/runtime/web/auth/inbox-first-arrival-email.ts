@@ -50,7 +50,7 @@ export function InboxFirstArrivalEmail(
 			return [
 				`${opening.before}${opening.address}${opening.after}`,
 				PARAGRAPH,
-				`${CTA_LABEL}: ${params.inboxUrl}`,
+				t("inboxFirstArrivalEmail.ctaPlain", { ctaUrl: params.inboxUrl }),
 				EMAIL_REPLY_INVITATION,
 				SIGNOFF,
 			].join("\n\n");

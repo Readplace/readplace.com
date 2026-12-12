@@ -135,8 +135,7 @@ const IMPORT_FAQ: readonly { readonly question: string; readonly answer: string 
 	},
 ];
 
-const IMPORT_DESCRIPTION =
-	"Paste a link or upload a bookmark, Pocket, or newsletter export and Readplace lists every URL for your reading readlist. No account needed to start.";
+const IMPORT_DESCRIPTION = t("importAcquire.meta.description");
 
 export function ImportAcquirePage(vm: ImportAcquireViewModel, options: { saveTip: SaveTip }): PageBody {
 	const panel = PANEL_CONFIG[vm.mode];
@@ -170,7 +169,7 @@ export function ImportAcquirePage(vm: ImportAcquireViewModel, options: { saveTip
 
 	return {
 		seo: {
-			title: "Import Links into Your Readlist — Readplace",
+			title: t("importAcquire.meta.title"),
 			description: IMPORT_DESCRIPTION,
 			canonicalUrl: "/import",
 			robots: "index, follow",
@@ -181,7 +180,7 @@ export function ImportAcquirePage(vm: ImportAcquireViewModel, options: { saveTip
 					"@context": "https://schema.org",
 					"@type": "WebPage",
 					"@id": "https://readplace.com/import",
-					name: "Import Links into Your Readlist",
+					name: t("importAcquire.structuredData.name"),
 					url: "https://readplace.com/import",
 					description: IMPORT_DESCRIPTION,
 					isPartOf: { "@type": "WebSite", name: "Readplace", url: "https://readplace.com" },

@@ -10,6 +10,10 @@ export const enUS = {
 		cancel: "Cancel",
 		allow: "Allow access",
 		switchAccount: "Use a different account",
+		selfRegisteredNotice: {
+			between: " registered itself with Readplace and will send your authorization to ",
+			tail: ". Continue only if you recognise it.",
+		},
 		seo: {
 			title: "{heading} — Readplace",
 			description: "{clientName} is requesting access to your Readplace account.",
@@ -186,6 +190,7 @@ export const enUS = {
 	},
 	onboarding: {
 		noClientTitle: "Readplace doesn't have an app for this device yet",
+		noClientLede: "Readplace doesn't have an app for this device yet. If you use {extensions} on a computer, or {devices}, you can install Readplace there.",
 		dismiss: "Dismiss",
 		seeInstallOptions: "See install options",
 		successTitle: "You did it!",
@@ -219,5 +224,6 @@ export const enUS = {
 		viewReadlist: "View readlist",
 		nextReadReady: "Next Read can analyse now. It only shows when something you've saved relates to what you just read.",
 		nextReadPending: "Next Read starts analysing at {count} saves, and only shows when something you've saved relates.",
+		nextReadChip: "Saved {saved} of {minimum}",
 	},
 } as const;

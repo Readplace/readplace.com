@@ -6,7 +6,11 @@ import type { UserExistsByEmail } from "@packages/provider-contracts/auth";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import type { CreatePasswordResetToken } from "@packages/provider-contracts/password-reset";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchEmails } from "@packages/translations/hutch-emails";
 import { buildPasswordResetEmailHtml } from "./password-reset-email";
+
+const { t } = translator(hutchEmails, DEFAULT_LOCALE);
 
 
 export type PasswordResetRefusedEvent = {
@@ -68,7 +72,7 @@ export function initRequestPasswordReset(deps: {
 				return deps.sendEmail({
 					from: FOUNDER_SENDER,
 					to: email,
-					subject: "Reset your password — Readplace",
+					subject: t("passwordResetEmail.subject"),
 					html,
 				});
 			})

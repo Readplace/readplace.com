@@ -198,7 +198,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
 		isComplete: (ctx) => ctx.hasInstallableClient && hasEnoughSavesForNextRead(ctx.savedCount),
 		partialProgress: (ctx) => ctx.hasInstallableClient ? Math.min(ctx.savedCount, NEXT_READ_MINIMUM_SAVES) / NEXT_READ_MINIMUM_SAVES : 0,
 		actions: () => [VIEW_READLIST_ACTION],
-		chip: (ctx) => ctx.hasInstallableClient ? `Saved ${Math.min(ctx.savedCount, NEXT_READ_MINIMUM_SAVES)} of ${NEXT_READ_MINIMUM_SAVES}` : "",
+		chip: (ctx) => ctx.hasInstallableClient ? tAuth("onboarding.nextReadChip", { saved: Math.min(ctx.savedCount, NEXT_READ_MINIMUM_SAVES), minimum: NEXT_READ_MINIMUM_SAVES }) : "",
 	},
 ];
 

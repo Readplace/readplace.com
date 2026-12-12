@@ -17,7 +17,7 @@
       <span class="upload-dropzone__icon" aria-hidden="true">{{icon "upload"}}</span>
       <span class="upload-dropzone__text">
         <span class="upload-dropzone__primary" data-upload-dropzone-primary>{{t "uploadDropzone.primary"}}</span>
-        <span class="upload-dropzone__meta" data-upload-dropzone-meta>HTML, JSON, or plain text &middot; Max <span class="upload-dropzone__size">{{limits.maxFileSize}}</span> &middot; Up to {{limits.maxLinks}} links{{#each offeredKinds}} &middot; or {{format}} up to <span class="upload-dropzone__size">{{ceilingLabel}}</span>{{/each}}</span>
+        <span class="upload-dropzone__meta" data-upload-dropzone-meta>{{t "uploadDropzone.meta.linkFormats"}} &middot; {{t "uploadDropzone.meta.maxSize.lead"}}<span class="upload-dropzone__size">{{limits.maxFileSize}}</span> &middot; {{t "uploadDropzone.meta.maxLinks" count=limits.maxLinks}}{{#each offeredKinds}} &middot; {{t "uploadDropzone.meta.orKind.lead" format=format}}<span class="upload-dropzone__size">{{ceilingLabel}}</span>{{/each}}</span>
       </span>
     </label>
     <p class="upload-dropzone__error" role="alert" data-upload-dropzone-error hidden></p>

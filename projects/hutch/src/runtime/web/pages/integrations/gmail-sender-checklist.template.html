@@ -29,6 +29,6 @@
               </section>
               {{/each}}
             </div>
-            <p class="gmail__checklist-summary" aria-live="polite" data-test-gmail-checklist-summary><span class="gmail__checklist-count"></span> of {{total}} selected</p>
+            <p class="gmail__checklist-summary" aria-live="polite" data-test-gmail-checklist-summary><span class="gmail__checklist-count"></span> {{t "gmailSenderChecklist.selectedOfTotal" total=total}}</p>
             <input type="hidden" id="gmail-checklist-listed" name="listed" value="{{knownCount}}">
           </div>

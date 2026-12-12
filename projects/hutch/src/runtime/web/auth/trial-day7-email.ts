@@ -64,11 +64,11 @@ export function TrialDay7Email(params: {
 					intro,
 					WAITING_LINE,
 					...listed.map((item) => `- ${item.title} — ${item.siteName}\n${item.url}`),
-					`${CONTINUE_LABEL}: ${continueUrl}`,
+					t("trialDay7Email.continueReadingPlain", { url: continueUrl }),
 					pricing,
-					`${KEEP_READPLACE_LABEL}: ${keepUrl}`,
+					t("queueDigestEmail.keepReadplacePlain", { url: keepUrl }),
 					TRIAL_NUDGE_SIGNOFF,
-					`${footerReason} ${UNSUBSCRIBE_LABEL}: ${unsubscribeUrl} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
+					`${footerReason} ${t("queueDigestEmail.unsubscribePlain", { url: unsubscribeUrl })} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
 				].join("\n\n");
 			}
 			return renderEmailCard({

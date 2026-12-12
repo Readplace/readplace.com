@@ -1,7 +1,11 @@
 import type { SubscriptionNextCharge } from "@packages/provider-contracts/subscription-billing";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchAccount } from "@packages/translations/hutch-account";
 import { type LocalTime, toAbsoluteDate } from "@packages/web-shell";
 import { z } from "zod";
 import { formatChargeAmount } from "../../billing-amount";
+
+const { t } = translator(hutchAccount, DEFAULT_LOCALE);
 
 export interface NextChargeViewModel {
 	state: "visible" | "hidden";
@@ -51,8 +55,8 @@ export function buildNextChargeViewModel(input: {
 	return {
 		state: "visible",
 		stateClass: "account-card__next-charge account-card__next-charge--visible",
-		leadIn: "Next payment on ",
+		leadIn: t("billing.nextCharge.lead"),
 		date: toAbsoluteDate({ iso: charge.data.at }),
-		tail: ` — ${formatChargeAmount(charge.data)}.`,
+		tail: t("billing.nextCharge.tail", { amount: formatChargeAmount(charge.data) }),
 	};
 }

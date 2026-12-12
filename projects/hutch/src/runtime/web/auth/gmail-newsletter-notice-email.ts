@@ -65,7 +65,7 @@ export function GmailNewsletterNoticeEmail(input: { founderAvatarUrl: string; ne
 			subject: copy.subject,
 			to(mediaType: "text/html" | "text/plain"): string {
 				if (mediaType === "text/html") return renderEmailCard({ titleHtml: Handlebars.Utils.escapeExpression(copy.subject), body: render(TEMPLATE, { ...shared, subject: copy.subject, openings: [copy.opening], lists: [], paragraph: copy.paragraph, ctaUrl: first.choiceUrl, footer: copy.footer }) });
-				return [`${copy.opening.before}${copy.opening.address}${copy.opening.after}`, copy.paragraph, `${CTA_LABEL}: ${first.choiceUrl}`, EMAIL_REPLY_INVITATION, SIGNOFF, copy.footer].join("\n\n");
+				return [`${copy.opening.before}${copy.opening.address}${copy.opening.after}`, copy.paragraph, t("gmailNewsletterNoticeEmail.ctaPlain", { ctaUrl: first.choiceUrl }), EMAIL_REPLY_INVITATION, SIGNOFF, copy.footer].join("\n\n");
 			},
 		};
 	}
@@ -89,7 +89,7 @@ export function GmailNewsletterNoticeEmail(input: { founderAvatarUrl: string; ne
 				...items.map((item) => item.plain),
 				...notes.map((note) => note.text),
 				copy.paragraph,
-				`${CTA_LABEL}: ${input.gmailUrl}`,
+				t("gmailNewsletterNoticeEmail.ctaPlain", { ctaUrl: input.gmailUrl }),
 				EMAIL_REPLY_INVITATION,
 				SIGNOFF,
 				copy.footer,

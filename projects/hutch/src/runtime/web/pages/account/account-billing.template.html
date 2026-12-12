@@ -71,7 +71,7 @@
                   data-client-secret="{{payment.panel.adding.clientSecret}}"
                   data-setup-id="{{payment.panel.adding.setupId}}">
                   <div class="form-input form-input--within"><div class="form-input__control" data-card-element></div></div>
-                  <p class="form-field__error" data-card-error role="alert"></p>
+                  <p class="form-field__error" data-card-error role="alert" data-copy-save-failed="{{t "billing.cardForm.saveFailed"}}" data-copy-load-failed="{{t "billing.cardForm.loadFailed"}}"></p>
                   <div class="account-billing__elements-actions">
                     <button type="button" class="btn btn--primary" data-card-submit data-card-confirm-url="{{payment.confirmUrl}}"><span class="account__action-label">{{t "billing.saveCard"}}</span>{{{actionLoaderHtml}}}</button>
                     <a class="btn btn--secondary" href="{{payment.cancelAddUrl}}" data-card-cancel>{{t "billing.cancelAddCard"}}</a>

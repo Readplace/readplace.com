@@ -5,9 +5,6 @@ import { EMAIL_REPLY_INVITATION } from "../email-copy";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
-export const AUTOMATION_SAVES_HELD_EMAIL_SUBJECT =
-	"links sent to your Readplace Inbox are waiting";
-
 interface AutomationSavesHeldEmailParams {
 	founderAvatarUrl: string;
 	inboxAddress: string | undefined;
@@ -21,6 +18,8 @@ interface AutomationSavesHeldEmailComponent {
 }
 
 const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+
+export const AUTOMATION_SAVES_HELD_EMAIL_SUBJECT = t("automationSavesHeldEmail.subject");
 
 const SIGNOFF = t("emailCopy.founderSignoff");
 
@@ -36,8 +35,8 @@ function openingFragments(inboxAddress: string | undefined): {
 	return {
 		before:
 			inboxAddress === undefined
-				? "An email"
-				: "An email to ",
+				? t("automationSavesHeldEmail.openingBefore.noAddress")
+				: t("automationSavesHeldEmail.openingBefore.withAddress"),
 		address: inboxAddress ?? "",
 		after: OPENING_AFTER,
 	};
@@ -54,7 +53,7 @@ function bodyParagraphs(input: {
 	return [
 		{
 			html: `${REASSURANCE_PREFIX}<a href="${reactivateUrl}" style="color:${EMAIL_COLORS.primaryText};">${REASSURANCE_LINK_TEXT}</a>.`,
-			text: `${REASSURANCE_PREFIX}${REASSURANCE_LINK_TEXT}: ${reactivateUrl}`,
+			text: t("automationSavesHeldEmail.reassurancePlain", { url: reactivateUrl }),
 		},
 	];
 }
@@ -85,9 +84,9 @@ export function AutomationSavesHeldEmail(
 			return [
 				`${opening.before}${opening.address}${opening.after}`,
 				...paragraphs.map((paragraph) => paragraph.text),
-				`${CTA_LABEL}: ${params.inboxUrl}`,
+				t("automationSavesHeldEmail.ctaPlain", { ctaUrl: params.inboxUrl }),
 				EMAIL_REPLY_INVITATION,
-				`If you'd rather not continue, disable your custom emails and nothing more will be forwarded and you will stop receiving these emails: ${params.manageAddressesUrl}`,
+				t("automationSavesHeldEmail.optOut.plain", { url: params.manageAddressesUrl }),
 				SIGNOFF,
 			].join("\n\n");
 		},

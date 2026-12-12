@@ -19,7 +19,7 @@
           <span class="past-reads__meta">
             <span class="past-reads__site" title="{{siteName}}">{{icon "globe"}}<span class="past-reads__site-name">{{siteName}}</span></span>
             {{#if readDated}}
-            <span class="past-reads__read-time" data-test-topic-read-time>{{icon "clock"}}<span>{{readDated.lead}} <time datetime="{{readDated.time.iso}}" data-local-time="{{readDated.time.mode}}">{{readDated.time.label}}</time></span></span>
+            <span class="past-reads__read-time" data-test-topic-read-time>{{icon "clock"}}<span>{{readDated.lead}}<time datetime="{{readDated.time.iso}}" data-local-time="{{readDated.time.mode}}">{{readDated.time.label}}</time></span></span>
             {{/if}}
           </span>
         </a>

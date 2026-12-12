@@ -423,7 +423,7 @@ export function initPopup(deps: {
 							 * not-logged-in case already returned above. The action didn't
 							 * apply and the row is unchanged, so surface an error. */
 							setListError({
-								title: `Couldn't ${lowerFirst(label)}`,
+								title: t("popup.listError.actionFailedTitle", { action: lowerFirst(label) }),
 								body: t("popup.listError.actionFailedBody"),
 							});
 						}

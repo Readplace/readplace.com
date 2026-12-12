@@ -3,6 +3,9 @@ export const enUS = {
 		daily: "You've reached today's limit for new saves. Links you already saved still open.",
 		ocrPages: "You've used today's PDF page allowance. Try again tomorrow, or upgrade for no daily limit.",
 	},
+	rateLimit: {
+		network: "Too many requests from your network. Please try again later.",
+	},
 	paidFeature: {
 		refused: "This feature isn't on the free plan.",
 	},
@@ -69,5 +72,27 @@ export const enUS = {
 		saveLink: "Save a link",
 		saveFile: "Save a file",
 		search: "Search",
+	},
+	accountLocked: {
+		lead: "Your account is locked because your email was never verified. Email ",
+		tail: " to restore access.",
+	},
+	saveError: {
+		failed: "Could not save article",
+		originalUnresolved: "The original article could not be resolved. Try saving the original link.",
+		notAPdf: "Uploaded bytes do not look like a PDF (missing %PDF- magic header)",
+		tooManyTabs: "Too many tabs to save in one request (max {max})",
+		tabsTooLarge: "Captured tab content was too large to upload in one request (over {limit})",
+		contentTooLarge: "Content upload exceeded {limit}",
+		captureNotAllowed: "This link isn't an article, so the page capture wasn't kept",
+		uploadAttemptInvalid: "The upload attempt is missing or invalid; please re-upload",
+		uploadNotFound: "No uploaded content found for this URL",
+		uploadExpired: "The uploaded content has expired; please re-upload",
+	},
+	urlRejected: {
+		malformedUrl: "Please enter a valid URL",
+		unsupportedScheme: "Only http and https URLs can be saved",
+		privateNetwork: "Private-network and loopback addresses can't be saved",
+		privateItem: "Private upload links can't be saved",
 	},
 } as const;

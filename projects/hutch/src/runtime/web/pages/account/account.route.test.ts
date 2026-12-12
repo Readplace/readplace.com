@@ -3153,6 +3153,13 @@ describe("POST /account/cards/new", () => {
 		const setupId = elements.getAttribute("data-setup-id") ?? "";
 		expect(setupId).toMatch(/^seti_inmem_/);
 
+		const cardError = elements.querySelector("[data-card-error]");
+		assert(cardError, "the card form must render its error element");
+		expect(cardError.getAttribute("data-copy-save-failed")).toBe("We couldn't save your card. Please try again.");
+		expect(cardError.getAttribute("data-copy-load-failed")).toBe(
+			"We couldn't load the secure card form. Check your connection or ad blocker, then reload to try again.",
+		);
+
 		const mount = elements.querySelector("[data-card-element]");
 		assert(mount, "the Stripe card field must have a mount point");
 		expect(mount.classList.contains("form-input__control")).toBe(true);

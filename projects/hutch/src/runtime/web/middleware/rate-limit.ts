@@ -25,7 +25,7 @@ export function sendRateLimited(res: Response, retryAfterSeconds: number): void 
 		.status(429)
 		.set("Retry-After", String(retryAfterSeconds))
 		.type("text/plain")
-		.send("Too many requests from your network. Please try again later.");
+		.send(t("rateLimit.network"));
 }
 
 export const DAILY_SAVE_LIMIT_MESSAGE = t("saveLimit.daily");

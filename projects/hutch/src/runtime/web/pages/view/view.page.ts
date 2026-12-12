@@ -254,12 +254,12 @@ function endCtaEpubAction(input: {
 	variant: "primary" | "secondary";
 }): ViewEndCtaAction {
 	if (input.guide !== undefined) {
-		return { kind: "guide", key: "download-epub", label: "Download EPUB", variant: input.variant, popoverId: DOWNLOAD_GUIDE_POPOVER_ID };
+		return { kind: "guide", key: "download-epub", label: t("articleBody.actions.downloadEpub"), variant: input.variant, popoverId: DOWNLOAD_GUIDE_POPOVER_ID };
 	}
 	return {
 		kind: "form",
 		key: "download-epub",
-		label: "Download EPUB",
+		label: t("articleBody.actions.downloadEpub"),
 		variant: input.variant,
 		...splitTrackedHref(viewEpubHref({ articleUrl: input.articleUrl, utmSource: "view-end-cta" })),
 	};

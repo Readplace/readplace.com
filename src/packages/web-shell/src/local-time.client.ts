@@ -10,7 +10,7 @@ import {
 	formatLocalInstant,
 	type LocalTimeStyle,
 	toRelativeOrDate,
-} from "./local-time.format";
+} from "./local-time.instant";
 
 export interface LocalTimeDeps {
 	document: Document;

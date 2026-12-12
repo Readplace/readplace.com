@@ -56,9 +56,19 @@ export function settleNotificationOf(outcome: ResumeOutcome): Notification | nul
 		};
 	}
 	if (report.saved > 0) {
-		let message = `Saved ${report.saved} after retrying`;
-		if (report.pendingRetry > 0) message += ` · Retrying ${report.pendingRetry}`;
-		return { title: t("notification.settle.savedTitle"), message };
+		if (report.pendingRetry > 0) {
+			return {
+				title: t("notification.settle.savedTitle"),
+				message: t("notification.settle.savedRetryingMessage", {
+					saved: report.saved,
+					retrying: report.pendingRetry,
+				}),
+			};
+		}
+		return {
+			title: t("notification.settle.savedTitle"),
+			message: t("notification.settle.savedMessage", { saved: report.saved }),
+		};
 	}
 	return null;
 }

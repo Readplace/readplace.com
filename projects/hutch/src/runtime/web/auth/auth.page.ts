@@ -53,6 +53,7 @@ import { Base } from "../base.component";
 import { bannerStateFromRequest, sendComponent, toAbsoluteDate } from "@packages/web-shell";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchAuth } from "@packages/translations/hutch-auth";
+import { hutchEmails } from "@packages/translations/hutch-emails";
 import type { BuildBannerState } from "../banner-state";
 
 import type { ComponentError } from "../shared/component-error.types";
@@ -97,6 +98,7 @@ import { requireValidBearer } from "./require-valid-bearer";
 
 const TokenQuerySchema = z.looseObject({ token: z.string().optional() });
 const { t: tAuth } = translator(hutchAuth, DEFAULT_LOCALE);
+const { t: tEmails } = translator(hutchEmails, DEFAULT_LOCALE);
 
 const CheckoutSuccessQuerySchema = z.looseObject({ session_id: z.string().min(1) });
 const SignupQuerySchema = z.looseObject({ email: z.string().email() });
@@ -176,7 +178,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 				return deps.sendEmail({
 					from: FOUNDER_SENDER,
 					to: email,
-					subject: "Verify your email — Readplace",
+					subject: tEmails("verificationEmail.subject"),
 					html,
 				});
 			})

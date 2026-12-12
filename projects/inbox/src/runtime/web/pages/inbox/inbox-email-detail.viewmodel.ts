@@ -870,10 +870,10 @@ export function toInboxEmailDetailViewModel(input: {
 		isExtractionFailed,
 	};
 	return {
-		subject: input.entry.subject === "" ? "(no subject)" : input.entry.subject,
+		subject: input.entry.subject === "" ? t("inboxEmails.noSubject") : input.entry.subject,
 		sender:
 			input.entry.senderEmail === ""
-				? "(unknown sender)"
+				? t("inboxEmails.unknownSender")
 				: input.entry.senderEmail,
 		recipient: input.entry.recipientAddress,
 		received: toAbsoluteDateTime({ iso: input.entry.receivedAt }),

@@ -14,7 +14,7 @@
             <div class="next-read__foot">
               <p class="next-read__meta">
                 <span class="next-read__site" title="{{siteName}}">{{icon "globe"}}<span class="next-read__site-name">{{siteName}}</span></span>
-                <span class="next-read__saved">{{icon "clock"}}<span><span class="sr-only">{{dated.lead}} </span><time datetime="{{dated.time.iso}}" data-local-time="{{dated.time.mode}}">{{dated.time.label}}</time></span></span>
+                <span class="next-read__saved">{{icon "clock"}}<span><span class="sr-only">{{dated.lead}}</span><time datetime="{{dated.time.iso}}" data-local-time="{{dated.time.mode}}">{{dated.time.label}}</time></span></span>
                 <span class="next-read__status" data-test-read-status="{{readStatus}}">{{icon "eye"}}<span>{{statusLabel}}</span></span>
               </p>
               <a class="btn btn--primary btn--m next-read__start" href="{{href}}" data-test-related-item="{{id}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none scroll:html:top">{{startLabel}}<span class="sr-only">: {{title}}</span>{{icon "arrow-right"}}</a>

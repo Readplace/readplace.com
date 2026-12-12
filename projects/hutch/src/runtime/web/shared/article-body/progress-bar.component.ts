@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 import { render } from "@packages/web-shell";
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
 const VISIBLE_TEMPLATE = readFileSync(join(__dirname, "progress-bar.template.html"), "utf-8");
 const HIDDEN_TEMPLATE = readFileSync(join(__dirname, "progress-bar-hidden.template.html"), "utf-8");
@@ -15,7 +19,7 @@ export function renderProgressBar(input: {
 		axis: input.axis,
 		pct: input.pct,
 		pctWhole,
-		label: `${pctWhole}% complete`,
+		label: t("articleBody.progressBar.percentComplete", { percent: pctWhole }),
 		labelledBy: input.labelledBy,
 	});
 }

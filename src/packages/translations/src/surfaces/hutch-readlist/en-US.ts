@@ -210,6 +210,7 @@ export const enUS = {
 		title: "Preferences for {readlist}",
 		saved: "Preferences saved",
 		seoDescription: "Your saved articles readlist.",
+		seoTitle: "{readlist} — Readplace",
 	},
 	readlistFilters: {
 		apply: "Apply filters",
@@ -235,6 +236,7 @@ export const enUS = {
 			elsewhere: "In other readlists",
 			known: "Known newsletters",
 		},
+		routedNote: "In {readlists}",
 		enabled: "Enable senders here to receive new issues in Inbox. Your delivery choice controls what is saved to All and {readlist}, and what Readplace checks against your saved readlist preferences: the issue, its linked articles or both.",
 	},
 	readlistInboxes: {
@@ -416,6 +418,7 @@ export const enUS = {
 	},
 	readlistPage: {
 		seoDescription: "Your saved articles readlist.",
+		seoTitle: "{readlist} — Readplace",
 	},
 	readlistPagination: {
 		label: "Pagination",
@@ -456,6 +459,10 @@ export const enUS = {
 			one: "Saved Article",
 			other: "Saved Articles",
 		},
+		label: {
+			one: "{formatted} Saved Article",
+			other: "{formatted} Saved Articles",
+		},
 	},
 	readlistCard: {
 		moreOptions: "More options for {title}",
@@ -465,6 +472,28 @@ export const enUS = {
 			minutes: "{minutes} min read",
 			hours: "{hours}h read",
 			hoursAndMinutes: "{hours}h {minutes}m read",
+		},
+		listenTime: "{minutes} min listen",
+		preparing: {
+			book: "Preparing your book…",
+			audio: "Preparing your audio…",
+			video: "Preparing your video…",
+		},
+		kind: {
+			book: "Book",
+			audio: "Audio",
+			video: "Video",
+		},
+		chapters: {
+			one: "{count} chapter",
+			other: "{count} chapters",
+		},
+		stale: {
+			before: "Taking a while — ",
+			link: {
+				site: "open on {site}",
+				source: "open on the source",
+			},
 		},
 	},
 	readlistMove: {
@@ -483,6 +512,8 @@ export const enUS = {
 			fallbackLabel: "Add to",
 		},
 		create: "Create a readlist",
+		legend: "Readlists",
+		lead: "Article: {title}",
 	},
 	readlistReaderSkeleton: {
 		back: "Back to readlist",
@@ -593,6 +624,17 @@ export const enUS = {
 			startLabel: "Read again",
 		},
 		dismiss: "Dismiss suggestion",
+		dated: {
+			read: {
+				lead: "You read this ",
+			},
+			savedOn: {
+				lead: "You saved this on ",
+			},
+			saved: {
+				lead: "You saved this ",
+			},
+		},
 	},
 	readlistPastReads: {
 		title: "You've already seen this before",
@@ -601,6 +643,9 @@ export const enUS = {
 		others: {
 			one: "… and {count} other",
 			other: "… and {count} others",
+		},
+		readDated: {
+			lead: "You read this ",
 		},
 	},
 } as const;

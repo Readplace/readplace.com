@@ -46,10 +46,6 @@ export interface ElementsConfig {
 	setupId: string;
 }
 
-const GENERIC_ERROR = "We couldn't save your card. Please try again.";
-const STRIPE_LOAD_ERROR =
-	"We couldn't load the secure card form. Check your connection or ad blocker, then reload to try again.";
-
 const FONT_STYLESHEET_SELECTOR = 'link[href^="https://fonts.googleapis.com/css2"]';
 
 function readFontSources(doc: Document): StripeElementsOptions["fonts"] {
@@ -104,7 +100,7 @@ export async function confirmSetup(deps: SubmitDeps): Promise<void> {
 		payment_method: { card: deps.card },
 	});
 	if (result.error) {
-		deps.errorEl.textContent = result.error.message ?? GENERIC_ERROR;
+		deps.errorEl.textContent = result.error.message ?? deps.errorEl.getAttribute("data-copy-save-failed");
 		deps.submitButton.disabled = false;
 		return;
 	}
@@ -141,7 +137,7 @@ export async function mountElements(deps: AccountCardsDeps): Promise<void> {
 		// Stripe.js failed to load (offline, blocked by an extension). Surface a
 		// retryable message and leave data-card-mounted unset so the next
 		// htmx:afterSettle — or a manual reload — can attempt the mount again.
-		errorEl.textContent = STRIPE_LOAD_ERROR;
+		errorEl.textContent = errorEl.getAttribute("data-copy-load-failed");
 		return;
 	}
 	// Mark mounted only after a successful load so a transient failure stays retryable.

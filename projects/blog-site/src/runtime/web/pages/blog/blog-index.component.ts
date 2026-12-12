@@ -26,10 +26,9 @@ export function BlogIndexPage(params: { posts: BlogPost[] }): PageBody {
 				{
 					"@context": "https://schema.org",
 					"@type": "Blog",
-					name: "Readplace Blog",
+					name: t("blogIndex.structuredData.name"),
 					url: "https://readplace.com/blog",
-					description:
-						"Articles about reading, building software, and the tools behind Readplace.",
+					description: t("blogIndex.metaDescription"),
 					publisher: {
 						"@type": "Organization",
 						name: "Readplace",
@@ -51,13 +50,13 @@ export function BlogIndexPage(params: { posts: BlogPost[] }): PageBody {
 						{
 							"@type": "ListItem",
 							position: 1,
-							name: "Home",
+							name: t("blogIndex.structuredData.breadcrumb.home"),
 							item: "https://readplace.com/",
 						},
 						{
 							"@type": "ListItem",
 							position: 2,
-							name: "Blog",
+							name: t("blogIndex.structuredData.breadcrumb.blog"),
 							item: "https://readplace.com/blog",
 						},
 					],

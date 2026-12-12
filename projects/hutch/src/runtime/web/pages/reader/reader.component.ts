@@ -121,7 +121,7 @@ const READER_TEMPLATE = readFileSync(join(__dirname, "reader.template.html"), "u
  * Exported so the queue route can hand it to initArticleReader.
  */
 export function formatReaderDocumentTitle(articleTitle: string): string {
-	return `${articleTitle} — Readplace Reader`;
+	return t("reader.seoTitle", { title: articleTitle });
 }
 
 function markReadPostUrl({

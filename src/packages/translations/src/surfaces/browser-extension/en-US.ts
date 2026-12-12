@@ -1,20 +1,29 @@
 export const enUS = {
 	popup: {
+		login: {
+			visitHome: "Visit Readplace",
+			signIn: "Sign in to Readplace",
+		},
 		search: {
 			label: "Filter this readlist page by title or web address",
 			noMatches: "No matches on this page",
 		},
 		list: {
 			loading: "Loading your articles…",
+			signOut: "Sign out",
+			emptyTitle: "No unread articles",
 		},
 		pagination: {
+			label: "Pagination",
 			previous: "Previous page",
 			next: "Next page",
 		},
 		listError: {
 			actionFailedBody: "Nothing changed. Try again.",
+			actionFailedTitle: "Couldn't {action}",
 			loadFailedTitle: "Couldn't load your articles",
 			loadFailedBody: "Your saved articles are still there.",
+			retry: "Try again",
 		},
 		shortcutHint: {
 			save: {
@@ -26,7 +35,17 @@ export const enUS = {
 				after: ".",
 			},
 		},
+		save: {
+			failedBody: "Nothing was saved.",
+			retry: "Try again",
+		},
 		saveAll: {
+			failureBody: "Some tabs may have saved. Check your readlist before trying again.",
+			continueInBackground: "Continue in background",
+			viewAll: "View All",
+			buttonTitle: "Save all tabs in this window",
+			buttonUncounted: "Save tabs",
+			buttonTail: " in this window",
 			count: {
 				sent: "Sent {sent} of {total}",
 				capturing: "Sent {sent} of {total} · Capturing {capturing}",
@@ -45,11 +64,31 @@ export const enUS = {
 				one: "Save {count} tab",
 				other: "Save {count} tabs",
 			},
+			summary: {
+				saved: "Saved {count}",
+				alreadySaved: "Already in readlist {count}",
+				skipped: "Skipped {count}",
+				failed: "Failed {count}",
+				queued: "Queued {count}",
+				retrying: "Retrying {count}",
+			},
+			tooBig: {
+				message: "Some pages were too large to capture in full (saved as links): {pages}",
+				page: "{url} ({mb} MB)",
+			},
 			detail: {
 				failedUrl: "Couldn't save {url}",
 				moreFailed: "And {count} more failed.",
 				moreReasons: "… and others",
 			},
+		},
+		relativeTime: {
+			justNow: "just now",
+			minutes: "{count}m ago",
+			hours: "{count}h ago",
+			days: "{count}d ago",
+			months: "{count}mo ago",
+			years: "{count}y ago",
 		},
 	},
 	notification: {
@@ -66,6 +105,8 @@ export const enUS = {
 			someFailedTitle: "Couldn't save some tabs",
 			someFailedMessage: "{count} tabs couldn't be saved after retrying.",
 			savedTitle: "Tabs saved",
+			savedMessage: "Saved {saved} after retrying",
+			savedRetryingMessage: "Saved {saved} after retrying · Retrying {retrying}",
 		},
 	},
 	contextMenu: {

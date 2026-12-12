@@ -1,18 +1,22 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { APPLE_ITUNES_APP_META } from "@packages/supported-clients";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { blogSite } from "@packages/translations/blog-site";
 import { render, renderTldrDisclosure } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 
 import { BLOG_STYLES } from "./blog.styles";
 import type { BlogPost } from "./blog.posts";
 
+const { t } = translator(blogSite, DEFAULT_LOCALE);
+
 const BLOG_POST_TEMPLATE = readFileSync(join(__dirname, "blog-post.template.html"), "utf-8");
 
 const DOCUMENT_TITLE_MAX_LENGTH = 60;
 
 export function blogPostDocumentTitle(title: string): string {
-	const withSiteName = `${title} | Readplace`;
+	const withSiteName = t("blogPost.documentTitle", { title });
 	return withSiteName.length <= DOCUMENT_TITLE_MAX_LENGTH ? withSiteName : title;
 }
 
@@ -65,13 +69,13 @@ export function BlogPostPage(params: { post: BlogPost; staticBaseUrl: string }):
 						{
 							"@type": "ListItem",
 							position: 1,
-							name: "Home",
+							name: t("blogIndex.structuredData.breadcrumb.home"),
 							item: "https://readplace.com/",
 						},
 						{
 							"@type": "ListItem",
 							position: 2,
-							name: "Blog",
+							name: t("blogIndex.structuredData.breadcrumb.blog"),
 							item: "https://readplace.com/blog",
 						},
 						{

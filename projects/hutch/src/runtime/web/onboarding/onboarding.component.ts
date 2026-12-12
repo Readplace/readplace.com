@@ -180,7 +180,7 @@ function renderNoClientCard(
 		progressBarClass: `setup-guide__progress-bar setup-guide__progress-bar--${percent}`,
 		dismiss: dismissDisplayModel("dismiss-no-client", options),
 		installOptions: toActionDisplayModel(SEE_INSTALL_OPTIONS_ACTION, ""),
-		noClientLede: `Readplace doesn't have an app for this device yet. If you use ${BROWSER_EXTENSIONS_OR} on a computer, or ${NATIVE_APP_DEVICES_OR}, you can install Readplace there.`,
+		noClientLede: tAuth("onboarding.noClientLede", { extensions: BROWSER_EXTENSIONS_OR, devices: NATIVE_APP_DEVICES_OR }),
 	});
 }
 

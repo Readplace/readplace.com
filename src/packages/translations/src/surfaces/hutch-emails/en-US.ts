@@ -15,6 +15,7 @@ export const enUS = {
 			"If it hasn't, no action needed. Either way, I'd genuinely like to know what would make it worth keeping: just reply. I respond to all replies personally.",
 		title: "Your Readplace trial ends soon",
 		cta: "Keep using Readplace",
+		ctaPlain: "Upgrade: {ctaUrl}",
 		upgrade:
 			"If Readplace has earned a place in how you read, you can upgrade from your account page. It takes about a minute, and you pay when you complete the purchase.",
 		trialEnds:
@@ -39,11 +40,13 @@ export const enUS = {
 				paragraph:
 					"On your computer, the browser extension saves the page you're on in one click, so the next one doesn't wait for you to come back here.",
 				label: "Add the extension",
+				plain: "Add the extension: {url}",
 			},
 			iphone: {
 				paragraph:
 					"On your iPhone, the Readplace app adds Readplace to the share sheet, so an article in Safari, Mail or a newsletter app is one tap from your readlist.",
 				label: "Get the iPhone app",
+				plain: "Get the iPhone app: {url}",
 			},
 		},
 		subject: {
@@ -64,6 +67,7 @@ export const enUS = {
 		subject: "Your readlist, a week in",
 		waitingLine: "Still waiting for you:",
 		continueReading: "Continue reading",
+		continueReadingPlain: "Continue reading: {url}",
 		savedArticles: {
 			one: "{count} article",
 			other: "{count} articles",
@@ -73,6 +77,7 @@ export const enUS = {
 	},
 	gmailNewsletterNoticeEmail: {
 		cta: "Choose readlists",
+		ctaPlain: "Choose readlists: {ctaUrl}",
 		single: {
 			subject: "Choose readlists for {label}",
 			opening: {
@@ -123,6 +128,7 @@ export const enUS = {
 			"Add a new card on your account page, then choose “Make primary” on it — only the primary card is charged, so adding one without promoting it leaves the failing card in place. Once it is primary, the next automatic retry uses it.",
 		title: "Your Readplace payment didn't go through",
 		cta: "Update your card",
+		ctaPlain: "Update your card: {ctaUrl}",
 		retriesFail:
 			"If every retry fails, the subscription cancels and your account moves to the free plan. If something looks wrong on my end, just reply and I'll sort it out personally.",
 	},
@@ -131,10 +137,20 @@ export const enUS = {
 			"I'm not trying to change your mind or sell you anything. I'd rather know the real reason it didn't earn a place in how you read — a missing feature, the price, something that didn't work, or just that it didn't fit?",
 		beHonest: "Please be honest. One sentence is good enough, and there's nothing to click. I respond to ALL replies personally, I promise 🤝 :D",
 		title: "Hii Fayner here! So you tried Readplace.. what was missing?",
+		subject: "you tried Readplace — what was missing?",
+		opening: {
+			noSaves:
+				"You started a trial of Readplace and decided not to continue. That's completely fine! Your decision is the most useful thing I can learn from you right now, so I'm asking directly: what was missing?",
+			withSaves: {
+				one: "You started a trial of Readplace, saved {count} article, and decided not to continue. That's completely fine! Your decision is the most useful thing I can learn from you right now, so I'm asking directly: what was missing?",
+				other: "You started a trial of Readplace, saved {count} articles, and decided not to continue. That's completely fine! Your decision is the most useful thing I can learn from you right now, so I'm asking directly: what was missing?",
+			},
+		},
 	},
 	inboxFirstArrivalEmail: {
 		subject: "Your first email landed in your Readplace Inbox",
 		cta: "See it in your Inbox",
+		ctaPlain: "See it in your Inbox: {ctaUrl}",
 		opening: {
 			before: "The first email to your custom email ",
 			after: " just came through.",
@@ -145,22 +161,34 @@ export const enUS = {
 	},
 	automationSavesHeldEmail: {
 		title: "Links sent to your Readplace Inbox are waiting",
+		subject: "links sent to your Readplace Inbox are waiting",
+		openingBefore: {
+			withAddress: "An email to ",
+			noAddress: "An email",
+		},
 		openingAfter:
 			" just arrived in your Readplace Inbox, but the articles weren't saved to All — your account is on the free plan, and the Inbox saves automatically only on a paid plan.",
 		reassurancePrefix:
 			"Don't worry, you didn't lose anything. The email and its links stay in your Inbox. You can save them yourself, and new emails go back to saving automatically, once ",
 		reassuranceLink: "you upgrade",
+		reassurancePlain:
+			"Don't worry, you didn't lose anything. The email and its links stay in your Inbox. You can save them yourself, and new emails go back to saving automatically, once you upgrade: {url}",
 		ctaLabel: "See the links waiting",
+		ctaPlain: "See the links waiting: {ctaUrl}",
 		optOut: {
 			before: "If you'd rather not continue, ",
 			link: "disable your custom emails",
 			after: " and nothing more will be forwarded and you will stop receiving these emails.",
+			plain: "If you'd rather not continue, disable your custom emails and nothing more will be forwarded and you will stop receiving these emails: {url}",
 		},
 	},
 	welcomeEmail: {
 		heading: "Welcome to Readplace",
 		cta: "See the ways to save",
 		title: "Welcome to Readplace",
+		why: "I started Readplace because I wanted a quiet place to keep the things I want to read later, without the noise of a feed or the rot of bookmarks.",
+		saveAnywhere: "Save from wherever you read — {surfaces}.",
+		feedback: "Your feedback shapes what Readplace builds next.",
 	},
 	passwordResetEmail: {
 		heading: "Reset your password",
@@ -168,6 +196,7 @@ export const enUS = {
 		cta: "Reset password",
 		ignore: "If you didn't request a password reset, you can ignore this email.",
 		title: "Reset your password — Readplace",
+		subject: "Reset your password — Readplace",
 	},
 	verificationEmail: {
 		heading: "Verify your email",
@@ -175,6 +204,7 @@ export const enUS = {
 		cta: "Verify email",
 		ignore: "If you didn't create a Readplace account, you can ignore this email.",
 		title: "Verify your email — Readplace",
+		subject: "Verify your email — Readplace",
 	},
 	userDataExportEmail: {
 		heading: "Your export is ready",
@@ -238,9 +268,14 @@ export const enUS = {
 		starterSubject: "Your Hacker News picks are ready",
 		continueReading: "Continue reading",
 		starterContinue: "Read your Hacker News picks",
+		continueReadingPlain: "Continue reading: {url}",
+		starterContinuePlain: "Read your Hacker News picks: {url}",
 		keepReadplace: "Keep Readplace",
+		keepReadplacePlain: "Keep Readplace: {url}",
 		unsubscribe: "Stop these emails",
+		unsubscribePlain: "Stop these emails: {url}",
 		kindleGuide: "How Send to Kindle works",
+		kindleGuidePlain: "How Send to Kindle works: {url}",
 		footerReason: {
 			regular:
 				"You're getting this because Readplace sends a one-time reminder for articles that stay unread in your readlist for {days} days.",
@@ -266,6 +301,7 @@ export const enUS = {
 		},
 	},
 	queueDigestUnsubscribe: {
+		seoTitle: "{title} — Readplace",
 		otherEmailsContinue: "Emails about your account and billing still arrive.",
 		confirm: {
 			title: "{label}?",
