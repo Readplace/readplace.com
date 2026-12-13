@@ -1,3 +1,4 @@
+import { WEB_SURFACE } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import type { GmailConnection, GmailMapping } from "@packages/domain/gmail";
 import { ForwardableSenderSchema, GmailAccountEmailSchema } from "@packages/domain/gmail";
@@ -79,6 +80,7 @@ function input(overrides: Partial<GmailPageInput> = {}): GmailPageInput {
 		notice: undefined,
 		saved: undefined,
 		focusOnOpen: true,
+		surface: WEB_SURFACE,
 		...overrides,
 	};
 }
@@ -424,14 +426,14 @@ describe("GMail Newsletters saved notice", () => {
 
 describe("Gmail forwarding confirmation polling", () => {
 	it("keeps polling until its budget is exhausted", () => {
-		assert.equal(toGmailPollViewModel({ pollCount: 0, state: "awaiting-confirmation" }).pollUrl, "/newsletters/gmail/status?poll=1&state=awaiting-confirmation");
-		assert.equal(toGmailPollViewModel({ pollCount: GMAIL_CONFIRM_MAX_POLLS, state: "awaiting-confirmation" }).pollUrl, undefined);
+		assert.equal(toGmailPollViewModel({ pollCount: 0, state: "awaiting-confirmation", surface: WEB_SURFACE }).pollUrl, "/newsletters/gmail/status?poll=1&state=awaiting-confirmation");
+		assert.equal(toGmailPollViewModel({ pollCount: GMAIL_CONFIRM_MAX_POLLS, state: "awaiting-confirmation", surface: WEB_SURFACE }).pollUrl, undefined);
 	});
 
 	it("changes the watching and exhausted copy after a failure", () => {
-		assert.equal(toGmailPollViewModel({ pollCount: 0, state: "confirm-failed" }).message, "Watching for Gmail to send a new confirmation.");
+		assert.equal(toGmailPollViewModel({ pollCount: 0, state: "confirm-failed", surface: WEB_SURFACE }).message, "Watching for Gmail to send a new confirmation.");
 		assert.equal(
-			toGmailPollViewModel({ pollCount: GMAIL_CONFIRM_MAX_POLLS, state: "confirm-failed" }).message,
+			toGmailPollViewModel({ pollCount: GMAIL_CONFIRM_MAX_POLLS, state: "confirm-failed", surface: WEB_SURFACE }).message,
 			"Still waiting. Once you've added the address again in Gmail, refresh this page.",
 		);
 	});

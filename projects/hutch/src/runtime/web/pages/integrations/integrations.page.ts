@@ -1,13 +1,14 @@
 import assert from "node:assert";
 import type { Request, RequestHandler, Response, Router } from "express";
 import express from "express";
-import { sendComponent } from "@packages/web-shell";
+import { isAppShell, keepAppSurface, requireCspNonce, sendComponent, surfaceOf } from "@packages/web-shell";
 import { countLiveCappedAddresses } from "@packages/domain/inbox";
 import type { InboxAddressStore } from "@packages/domain/inbox";
 import { UserIdSchema } from "@packages/domain/user";
 import { type GetEffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
 import type { ListConnectedOAuthClients } from "../../../domain/oauth/connected-oauth-clients";
-import { Base } from "../../base.component";
+import { Base, ChromelessPage } from "../../base.component";
+import { APP_BACK_LINK } from "../../shared/native-app-links";
 import type { BuildBannerState } from "../../banner-state";
 import { upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { type GmailConnectContext, registerGmailConnectRoutes } from "./gmail-connect.page";
@@ -39,6 +40,7 @@ export function initIntegrationsRoutes(deps: IntegrationsDependencies): {
 	gmailCallback: Router;
 } {
 	const router = express.Router();
+	router.use(keepAppSurface);
 	const callbackRouter = express.Router();
 	const gmail = deps.gmail;
 
@@ -86,8 +88,20 @@ export function initIntegrationsRoutes(deps: IntegrationsDependencies): {
 			connectedClientIds: connectedClients.map((row) => row.client.id),
 			error: typeof req.query.error === "string" ? req.query.error : undefined,
 			notice: typeof req.query.notice === "string" ? req.query.notice : undefined,
+			surface: surfaceOf(req),
+			backLink: isAppShell(req) ? { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label } : undefined,
 		});
-		sendComponent(req, res, Base(IntegrationsIndexPage(vm), await deps.buildBannerState(req, { preFetchedAccess: access, upgradeSource: "connectors" })));
+		const bannerState = await deps.buildBannerState(req, { preFetchedAccess: access, upgradeSource: "connectors" });
+		if (isAppShell(req)) {
+			sendComponent(req, res, ChromelessPage(IntegrationsIndexPage(vm), {
+				changelogBanner: bannerState.changelogBanner,
+				currentPath: bannerState.currentPath,
+				appearance: bannerState.appearance,
+				cspNonce: requireCspNonce(req),
+			}));
+			return;
+		}
+		sendComponent(req, res, Base(IntegrationsIndexPage(vm), bannerState));
 	});
 
 	return { newsletters: router, gmailCallback: callbackRouter };

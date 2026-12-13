@@ -1,5 +1,8 @@
     <main class="integrations">
       <div class="integrations__container">
+        {{#if backLink}}
+        <a class="integrations__back" href="{{backLink.href}}" data-test-app-back-link>{{icon "arrow-left"}} {{backLink.label}}</a>
+        {{/if}}
         <h1 class="integrations__title">{{t "integrationsIndex.title"}}</h1>
         <p class="integrations__lead">{{t "integrationsIndex.lead"}}</p>
 

@@ -1,3 +1,4 @@
+import { type AppSurface, withSurface } from "@packages/web-shell";
 import assert from "node:assert";
 import type {
 	ForwardableSender,
@@ -24,7 +25,7 @@ import { buildReadlistUrl } from "../readlist/readlist.url";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { type GmailConnectionPrompt, gmailConnectionPrompt } from "./gmail-connection-prompt";
 import { GMAIL_DELIVERY_COPY } from "./gmail-delivery-copy";
-import { type FormField, type GmailFormAction, gmailBodyFields, gmailGetFields, gmailLinkFields, trackGmail } from "./gmail-form-fields";
+import { type FormField, type GmailFormAction, gmailActionOnSurface, gmailBodyFields, gmailGetFields, gmailLinkFields, trackGmail } from "./gmail-form-fields";
 import { importFollowsMapping, latestGmailImportsBySender } from "./gmail-import-actions";
 import type { GmailSenderCandidate } from "./gmail-sender-picker.viewmodel";
 import {
@@ -118,6 +119,7 @@ export interface GmailMappingsInput {
 	importsPollCount: number;
 	discoveryStarted: boolean;
 	addVariant: GmailAddNewslettersAction["variant"];
+	surface: AppSurface;
 }
 
 const FORWARDING_LABELS: Record<GmailForwardingState, string> = {
@@ -457,22 +459,28 @@ export function toGmailMappingsViewModel(input: GmailMappingsInput): GmailMappin
 	const importing = rows.some((row) => row.importState === "queued" || row.importState === "running");
 	const polling = importing && input.importsPollCount < GMAIL_HISTORY_IMPORT_MAX_POLLS;
 	const state = filterState(input, mapped);
-	const addActions = addNewslettersActions(input);
+	const addActions = addNewslettersActions(input).map((action) => gmailActionOnSurface(action, input.surface));
+	const onSurface = (action: GmailFormAction) => gmailActionOnSurface(action, input.surface);
 	return {
-		rows,
+		rows: rows.map((row) => ({
+			...row,
+			destinationLinks: row.destinationLinks.map((link) => ({ ...link, href: withSurface(link.href, input.surface) })),
+			consent: row.consent === undefined ? undefined : { ...row.consent, actions: row.consent.actions.map(onSurface) },
+			actions: row.actions.map(onSurface),
+		})),
 		hasRows: rows.length > 0,
 		headerActions: rows.length > 0 ? addActions : [],
 		emptyActions: rows.length > 0 ? [] : addActions,
 		polling,
 		pollUrl: polling
-			? `${buildGmailUrl({ ...closeGmailDialog(input.state), discovery: "started" })}&imports_poll=${input.importsPollCount + 1}`
+			? withSurface(`${buildGmailUrl({ ...closeGmailDialog(input.state), discovery: "started" })}&imports_poll=${input.importsPollCount + 1}`, input.surface)
 			: undefined,
 		exhausted: importing && !polling,
 		filter: {
 			state,
 			message: filterMessage(input, state),
 			presentation: state === "failed" ? "alert" : "copy",
-			actions: input.paidFeaturesLocked ? [] : FILTER_ACTIONS_BY_STATE[state],
+			actions: input.paidFeaturesLocked ? [] : FILTER_ACTIONS_BY_STATE[state].map(onSurface),
 		},
 	};
 }

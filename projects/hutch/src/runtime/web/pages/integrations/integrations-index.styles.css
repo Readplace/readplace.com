@@ -15,6 +15,22 @@
   margin: 0 auto;
 }
 
+.integrations__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.integrations__back:hover {
+  color: var(--primary-text);
+}
+
 .integrations__title {
   font-family: var(--font-sans);
   font-size: 2rem;

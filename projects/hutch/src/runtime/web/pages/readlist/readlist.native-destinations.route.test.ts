@@ -82,7 +82,7 @@ describe("Readlist settings destinations for the native apps (GET /queue, Siren)
 		const response = await request(harness.server).get(current.integrations.href);
 
 		expect(response.status).toBe(303);
-		expect(response.headers.location).toBe(`/login?return=${encodeURIComponent(current.integrations.href)}`);
+		expect(response.headers.location).toBe(`/login?return=${encodeURIComponent(current.integrations.href)}&platform=ios`);
 	});
 
 	it("advertises no destination to a Siren client that is not a Readplace app", async () => {

@@ -2245,7 +2245,7 @@ describe("Free-plan and locked readers", () => {
 		expect(Array.from(doc.querySelectorAll("a[href], form[action]"), (link) => link.getAttribute("href") ?? link.getAttribute("action")).filter((href) => href?.startsWith("/account/plans"))).toEqual([]);
 		const disconnect = doc.querySelector("[data-test-gmail-disconnect]")?.closest("form");
 		assert(disconnect);
-		expect(disconnect.getAttribute("action")).toBe("/newsletters/gmail/disconnect?utm_source=integrations-gmail&utm_medium=internal&utm_content=disconnect");
+		expect(disconnect.getAttribute("action")).toBe("/newsletters/gmail/disconnect?utm_source=integrations-gmail&utm_medium=internal&utm_content=disconnect&platform=ios");
 	});
 
 	it("tells an in-app reader missing metadata permission isn't included, in the page and a discovery reconnect fragment", async () => {

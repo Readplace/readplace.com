@@ -181,7 +181,7 @@ export function GmailPage(vm: GmailPageViewModel): PageBody {
 				pollLine:
 					vm.pollState === undefined
 						? ""
-						: renderGmailPoll(toGmailPollViewModel({ pollCount: 0, state: vm.pollState, picker: vm.pickerState })),
+						: renderGmailPoll(toGmailPollViewModel({ pollCount: 0, state: vm.pollState, picker: vm.pickerState, surface: vm.surface })),
 				pageAutoDiscoverHtml: renderAutoDiscover(vm, "page"),
 				dialogHtml: renderGmailDialog(vm),
 				mappingsHtml: renderMappings(vm.mappings, false),

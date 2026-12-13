@@ -1,6 +1,6 @@
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
-import { withInternalTracking } from "@packages/web-shell";
+import { type AppSurface, surfaceFields, withInternalTracking, withSurface } from "@packages/web-shell";
 import type { IconName } from "@packages/ui-icons";
 import type { OAuthClientId } from "@packages/domain/oauth";
 import { isBuiltInOAuthClientId } from "@packages/supported-clients";
@@ -72,6 +72,7 @@ export interface IntegrationsMessageViewModel {
 }
 
 export interface IntegrationsIndexViewModel {
+	backLink: { href: string; label: string } | undefined;
 	services: IntegrationRowViewModel[];
 	notices: IntegrationsMessageViewModel[];
 	alerts: IntegrationsMessageViewModel[];
@@ -341,19 +342,31 @@ export function toIntegrationsIndexViewModel(input: {
 	paidFeaturesLocked: boolean;
 	error?: string;
 	notice?: string;
+	surface: AppSurface;
+	backLink: { href: string; label: string } | undefined;
 }): IntegrationsIndexViewModel {
 	const alerts = messagesFor(GMAIL_CONNECT_ERRORS, input.error);
 	const notices = messagesFor(GMAIL_NOTICES, input.notice);
+	const setupGuides = input.surface.appShell ? [] : [aiAssistantRow(input.connectedClientIds), apiRow()];
+	const services = [
+		input.canConnectGmail ? gmailRow(input.connection) : gmailUpgradeRow({ connection: input.connection, offer: input.offer }),
+		input.paidFeaturesLocked
+			? customEmailsUpgradeRow({ activeCount: input.activeCustomEmailCount, offer: input.offer })
+			: customEmailsRow(input.activeCustomEmailCount),
+		...setupGuides,
+	];
 	return {
-		services: [
-			input.canConnectGmail ? gmailRow(input.connection) : gmailUpgradeRow({ connection: input.connection, offer: input.offer }),
-			input.paidFeaturesLocked
-				? customEmailsUpgradeRow({ activeCount: input.activeCustomEmailCount, offer: input.offer })
-				: customEmailsRow(input.activeCustomEmailCount),
-			aiAssistantRow(input.connectedClientIds),
-			apiRow(),
-		],
+		backLink: input.backLink,
+		services: services.map((row) => ({ ...row, actions: row.actions.map((action) => actionOnSurface(action, input.surface)) })),
 		notices,
 		alerts,
+	};
+}
+
+function actionOnSurface(action: IntegrationActionViewModel, surface: AppSurface): IntegrationActionViewModel {
+	return {
+		...action,
+		href: withSurface(action.href, surface),
+		fields: action.method === "GET" ? [...action.fields, ...surfaceFields(surface)] : action.fields,
 	};
 }
