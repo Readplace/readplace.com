@@ -215,6 +215,34 @@ Content-Type: {{sirenMediaType}}</code></pre>
                 <p class="developers__text" data-test-copy="find-articles-rows">{{t "developers.findArticlesRows"}}</p>
                 <p class="developers__text" data-test-copy="find-articles-paging">{{t "developers.findArticlesPaging"}}</p>
               </div>
+              <aside class="developers__samples" aria-label="Find articles sample">
+                <div class="developers__sample" data-sample-language="HTTP">
+                  <pre class="developers__code" data-test-sample="find-articles"><code class="language-http">GET /queue?find=articles&amp;status=unread&amp;q=rust&amp;time=under-5&amp;saved=week HTTP/1.1
+Host: readplace.com
+Authorization: Bearer ACCESS_TOKEN
+Accept: {{sirenMediaType}}
+
+HTTP/1.1 200 OK
+Content-Type: {{sirenMediaType}}
+
+{
+  "class": ["collection", "articles"],
+  "properties": {
+    "total": {"label": "23 Saved Articles"},
+    "findArticles": {
+      "clear": {"title": "Clear search and filters", "href": "/queue?status=unread"}
+    }
+  },
+  "entities": [
+    {"class": ["article"], "rel": ["item"], "properties": {"title": "This week in Rust", "readTime": 3}}
+  ],
+  "links": [
+    {"rel": ["self"], "href": "/queue?status=unread&amp;find=articles&amp;q=rust&amp;time=under-5&amp;saved=week&amp;at=2026-12-12T06%3A25%3A00.000Z"},
+    {"rel": ["next"], "href": "/queue?status=unread&amp;find=articles&amp;q=rust&amp;time=under-5&amp;saved=week&amp;at=2026-12-12T06%3A25%3A00.000Z&amp;page=2"}
+  ]
+}</code></pre>
+                </div>
+              </aside>
             </div>
           </section>
           <section class="developers__section" id="articles" data-test-section="articles">

@@ -164,7 +164,7 @@ describe("GET /developers", () => {
 		for (const sample of samples) {
 			expect(response.text).toContain(`\`\`\`http\n${sample}\n\`\`\``);
 		}
-		expect(response.text.split("```http\n").length - 1).toBe(11);
+		expect(response.text.split("```http\n").length - 1).toBe(12);
 		expect(response.text).not.toContain("<script");
 	});
 
@@ -178,7 +178,7 @@ describe("GET /developers", () => {
 		const response = await request(harness.server).get(`/developers?l=${language}`).set("Accept", "text/markdown");
 
 		expect(response.text.split("\n")[0]).toBe("# Build on the Readplace API — Readplace");
-		expect(response.text.split("```http\n").length - 1).toBe(9);
+		expect(response.text.split("```http\n").length - 1).toBe(10);
 		expect(response.text.split(`\`\`\`${language}\n`).length - 1).toBe(2);
 		expect(response.text).toContain(`\`\`\`${language}\n${text.discover}\n\`\`\``);
 		expect(response.text).toContain(`\`\`\`${language}\n${text.saveArticle}\n\`\`\``);
@@ -421,6 +421,19 @@ describe("/developers documents what the API emits", () => {
 		const filledIn = (findArticles.fields ?? []).filter((field) => field.type !== "hidden").map((field) => field.name);
 
 		expect(marked(root, "data-test-find-articles-field").sort()).toEqual(filledIn.sort());
+	});
+
+	it("answers the find-articles example's request with its search and filters applied", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const token = await createAccessToken(harness);
+		const [requestLine] = (sampleTexts(await readPage(harness))["find-articles"] ?? "").split("\n");
+
+		const response = await sirenGet(harness, { path: requestLine.split(" ")[1], token });
+
+		expect(response.status).toBe(200);
+		expect(response.body.properties.findArticles.clear).toEqual({ title: "Clear search and filters", href: "/queue?status=unread" });
+		expect(actionNamed(response.body, "find-articles").fields?.find((field) => field.name === "q")?.value).toBe("rust");
+		expect(new URL(response.body.links[0].href, TEST_APP_ORIGIN).searchParams.getAll("time")).toEqual(["under-5"]);
 	});
 
 	it("documents every property an article entity carries", async () => {
@@ -811,6 +824,32 @@ describe("/developers copy", () => {
 				"Accept: application/vnd.siren+json",
 			].join("\n"),
 			"discovery-answer": ["HTTP/1.1 200 OK", "Content-Type: application/vnd.siren+json"].join("\n"),
+			"find-articles": [
+				"GET /queue?find=articles&status=unread&q=rust&time=under-5&saved=week HTTP/1.1",
+				"Host: readplace.com",
+				"Authorization: Bearer ACCESS_TOKEN",
+				"Accept: application/vnd.siren+json",
+				"",
+				"HTTP/1.1 200 OK",
+				"Content-Type: application/vnd.siren+json",
+				"",
+				"{",
+				"  \"class\": [\"collection\", \"articles\"],",
+				"  \"properties\": {",
+				"    \"total\": {\"label\": \"23 Saved Articles\"},",
+				"    \"findArticles\": {",
+				"      \"clear\": {\"title\": \"Clear search and filters\", \"href\": \"/queue?status=unread\"}",
+				"    }",
+				"  },",
+				"  \"entities\": [",
+				"    {\"class\": [\"article\"], \"rel\": [\"item\"], \"properties\": {\"title\": \"This week in Rust\", \"readTime\": 3}}",
+				"  ],",
+				"  \"links\": [",
+				"    {\"rel\": [\"self\"], \"href\": \"/queue?status=unread&find=articles&q=rust&time=under-5&saved=week&at=2026-12-12T06%3A25%3A00.000Z\"},",
+				"    {\"rel\": [\"next\"], \"href\": \"/queue?status=unread&find=articles&q=rust&time=under-5&saved=week&at=2026-12-12T06%3A25%3A00.000Z&page=2\"}",
+				"  ]",
+				"}",
+			].join("\n"),
 			read: [
 				"GET READ_HREF HTTP/1.1",
 				"Host: readplace.com",
