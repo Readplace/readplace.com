@@ -1,5 +1,7 @@
 <main class="bulk-status">
-  <h1>{{title}}</h1>
-  <p role="alert">{{message}}</p>
-  <a class="bulk-status__back" href="{{backHref}}">{{icon "arrow-left"}}{{back}}</a>
+  <div class="bulk-status__layout">
+    <a class="bulk-status__back" href="{{backHref}}" data-test-bulk-back>{{icon "arrow-left"}}{{back}}</a>
+    <h1 class="bulk-status__title">{{title}}</h1>
+    {{{alertHtml}}}
+  </div>
 </main>

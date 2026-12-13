@@ -560,9 +560,9 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 
 	const content = render(TEMPLATE, {
 		addOlderSavesHref: filters.readlist === HAND_PICKED_SCOPE && vm.articles.length > 0 ? withInternalTracking("/queue", { source: "queue-heading", content: "add-older-saves" }) : undefined,
-		summary: discovery.summary,
+		appliedFilters: discovery.applied,
 		clearAllAction: discovery.clearAllAction,
-		bulkForm: options.bulkEnabled && discovery.summary && vm.articles.length > 0 ? {
+		bulkForm: options.bulkEnabled && discovery.applied.length > 0 && vm.articles.length > 0 ? {
 			href: withInternalTracking(`/queue/manage/preview${readlistReturnQuery(filters)}`, { source: "manage-articles", content: "preview" }),
 			originCreatedAt: options.originCreatedAt,
 			label: options.rail.activeReadlist.label,

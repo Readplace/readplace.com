@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import express from "express";
 import { z } from "zod";
-import { DEFAULT_READLIST_LABEL, DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE } from "@packages/domain/readlist";
+import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE } from "@packages/domain/readlist";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
-import { render, sendComponent, toAbsoluteDateTime, withInternalTracking } from "@packages/web-shell";
+import { ALERT_STYLES, render, renderAlert, sendComponent, toAbsoluteDateTime, withInternalTracking } from "@packages/web-shell";
 import { Base } from "../../base.component";
 import { newSelection, namedOrigin, selectedSenders, selectionTarget, SelectionSpec, type BulkSelectionStore, type BulkSelection } from "../../../bulk-articles/selection";
 import type { UserId } from "@packages/domain/user";
@@ -14,12 +14,11 @@ import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import type { ReadlistShared } from "./readlist-shared";
 import { READLIST_PAGE_SIZE } from "./readlist-page-size";
 import { buildReadlistUrl, hasDiscoveryFilters, parseReadlistUrl } from "./readlist.url";
-import { READ_TIME_BUCKETS, SAVED_WINDOWS, readlistFilterOf } from "@packages/domain/article";
-import { readTimeLabels, savedWindowLabels } from "./discovery-filter-labels";
-import { tabLabel, tabQuery } from "./readlist.tabs";
+import { readlistFilterOf } from "@packages/domain/article";
+import { tabQuery } from "./readlist.tabs";
 import { isAccountLocked } from "../../middleware/require-not-locked.middleware";
 import { bulkPickOffered } from "./built-in-readlists";
-import { senderSourceLabel } from "./readlist-discovery.component";
+import { availableOperation, buildBulkStatus } from "./bulk-status.component";
 
 export interface BulkArticleOperations {
 	store: BulkSelectionStore;
@@ -29,16 +28,10 @@ export interface BulkArticleOperations {
 const { t } = readerTranslator(hutchReadlist);
 const form = z.object({ extent: z.enum(["page", "all"]), action: z.string().min(1), visible: z.union([z.string(), z.array(z.string()).max(READLIST_PAGE_SIZE)]).optional() });
 const href = (job: BulkSelection) => `/queue/manage/${job.id}`;
-function availableOperation(job: BulkSelection) {
-	if (job.state === "preview" && job.selected > 0) return "confirm";
-	if (job.state === "completed" && job.restorable > 0) return "restore";
-	if (job.state === "failed") return "retry";
-	return undefined;
-}
 
 const statusTemplate = readFileSync(join(__dirname, "bulk-articles.template.html"), "utf-8");
 const staleFormTemplate = readFileSync(join(__dirname, "bulk-articles-stale-form.template.html"), "utf-8");
-const statusStyles = readFileSync(join(__dirname, "bulk-articles.styles.css"), "utf-8");
+const statusStyles = `${ALERT_STYLES}\n${readFileSync(join(__dirname, "bulk-articles.styles.css"), "utf-8")}`;
 
 export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistShared, ops: BulkArticleOperations): express.Router {
 	const router = express.Router();
@@ -61,7 +54,8 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 		if (destination && destination.slug === filters.readlist || action === "read" && (filters.readlist === HAND_PICKED_SCOPE || tab.status !== "unread")) { res.sendStatus(400); return; }
 		if (action === "read-everywhere" && tab.status !== "unread") {
 			sendComponent(req, res, Base({ seo: { title: t("manage.title"), description: t("manage.title"), canonicalUrl: "/queue", robots: "noindex, nofollow" },
-				statusCode: 409, styles: statusStyles, content: { html: render(staleFormTemplate, { title: t("manage.title"), message: t("manage.staleForm"), back: t("manage.back"),
+				statusCode: 409, styles: statusStyles, content: { html: render(staleFormTemplate, { title: t("manage.title"), back: t("manage.back"),
+					alertHtml: renderAlert({ key: "bulk-stale-form", content: { variant: "error", message: { text: t("manage.staleForm") } } }),
 					backHref: withInternalTracking("/queue", { source: "manage-articles", content: "stale-form" }) }) } }, await deps.buildBannerState(req)));
 			return;
 		}
@@ -95,29 +89,17 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 		const job = id.success ? await ops.store.get(req.userId, id.data) : undefined;
 		if (!job) { res.sendStatus(404); return; }
 		if (job.expiresAt <= Math.floor(deps.now().getTime() / 1000)) { res.sendStatus(410); return; }
-		const operation = availableOperation(job);
-		const unfinished = job.spec.action.kind === "read-everywhere" && job.state === "failed" && job.failedState === "running";
-		const tab = job.spec.status === "unread" ? "queue" : "done";
-		const list = job.spec.origin?.label ?? DEFAULT_READLIST_LABEL;
+		const status = buildBulkStatus(job);
 		const discovery = job.spec.discovery && { ...readlistFilterOf(job.spec.discovery), q: job.spec.discovery.q };
-		const back = buildReadlistUrl({ readlist: job.spec.origin?.slug ?? DEFAULT_READLIST_SLUG, discovery, tab,
+		const back = buildReadlistUrl({ readlist: job.spec.origin?.slug ?? DEFAULT_READLIST_SLUG, discovery, tab: job.spec.status === "unread" ? "queue" : "done",
 			order: job.spec.order, page: job.spec.page, managedSource: job.spec.source === "all" ? undefined : job.spec.source, senders: selectedSenders(job.spec) });
-		const action = job.spec.action.kind === "remove" ? t("manage.removeFrom", { list }) : job.spec.action.kind === "read" ? t("manage.readIn", { list }) : t(`manage.action.${job.spec.action.kind}`);
 		const html = render(statusTemplate, {
-			list, filters: [discovery?.q, ...READ_TIME_BUCKETS.filter(bucket => discovery?.time.includes(bucket.id)).map(bucket => readTimeLabels()[bucket.id]),
-				...SAVED_WINDOWS.filter(window => discovery?.saved.includes(window.id)).map(window => savedWindowLabels()[window.id])].filter(Boolean).join(" · "),
-			overlap: job.spec.source === "sender" && job.spec.action.kind === "remove" ? t("manage.overlap", { count: job.picked ?? 0 }) : undefined,
-			title: t("manage.title"), action, destination: job.spec.action.kind === "file" ? job.spec.action.label : undefined,
-			extent: t(`manage.extent.${job.spec.extent}`), source: senderSourceLabel(selectedSenders(job.spec)) ?? t(`manage.${job.spec.source}`),
-			tab: job.spec.status === "unread" ? tabLabel("queue") : tabLabel("done"),
-			deadline: operation === "confirm" ? t("manage.confirmBy") : operation === "restore" ? t("manage.restoreBy") : undefined,
-			expiresAt: toAbsoluteDateTime({ iso: new Date(job.expiresAt * 1000).toISOString(), locale: currentReaderLocale() }), state: t(`manage.state.${job.state}`), href: href(job), operation,
-			button: operation === "confirm" ? action : operation && t(`manage.${operation}`), active: ["running", "preparing", "restoring"].includes(job.state),
-			operationHref: operation && withInternalTracking(`${href(job)}/${operation}`, { source: "manage-articles", content: operation }),
+			...status, title: t("manage.title"), appliesTo: t("manage.appliesTo"), href: href(job),
+			expiresAt: toAbsoluteDateTime({ iso: new Date(job.expiresAt * 1000).toISOString(), locale: currentReaderLocale() }),
+			operationHref: status.operation && withInternalTracking(`${href(job)}/${status.operation}`, { source: "manage-articles", content: status.operation }),
 			refreshHref: withInternalTracking(href(job), { source: "manage-articles", content: "refresh" }),
 			backHref: withInternalTracking(job.spec.origin ? back : "/queue", { source: "manage-articles", content: "back" }),
-			refresh: t("manage.refresh"), back: t("manage.returnTo", { list }), counts: (["selected", "completed", "skipped", "failed", "restorable", "restoredCount"] as const)
-				.map(name => ({ label: t(`manage.count.${unfinished && name === "failed" ? "unfinished" : name}`), count: job[name] })),
+			refresh: t("manage.refresh"), back: t("manage.returnTo", { list: status.list }),
 		});
 		res.set("Cache-Control", "private, no-store");
 		sendComponent(req, res, Base({ seo: { title: t("manage.title"), description: t("manage.title"), canonicalUrl: href(job), robots: "noindex, nofollow" },

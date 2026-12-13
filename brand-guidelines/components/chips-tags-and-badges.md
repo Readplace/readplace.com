@@ -8,7 +8,7 @@ One pill family: a 1px border, `--radius-pill`, a declared 1.25 line box, and 8p
 |---|---|---|---|---|
 | `.chip` | 26px | 12px/500 | yes | a tag in a list row or card, the setup guide's progress chip |
 | `.chip--badge` | 22px | 12px/500 | no | a short bounded label ("Current", "Beta", "Primary") |
-| `.chip--large` | 34px | 14px/500 | yes | the reader's tags, including the removable readlist tag |
+| `.chip--large` | 34px | 14px/500 | yes | the reader's tags, including the removable readlist tag; an applied readlist filter, on the readlist and on the Bulk Action status panel |
 | `.chip--status` | 34px | 12px/600 | no | a [status chip](alerts-and-status.md#alerts-and-status) |
 | `.chip--filter` | 50px | 16px/500 | yes | a filter drawer option: a checkbox drawn as a pill, transparent with 16px inline padding, `--muted` on hover, and a `--foreground` border once ticked |
 | `.chip--tab` | 25px | 14px/600 | no | a tab badge ("Most popular"): `--primary` fill and border under `--primary-foreground`, 12px inline padding, `--radius` top corners, attached to the top-left of a bordered box whose top-left corner goes square |

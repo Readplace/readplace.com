@@ -32,8 +32,8 @@ it("previews the visible owned identities and only requests work after an explic
 	const preview = await agent.post(action).type("form").send({ action: "remove", extent: "page", visible }).expect(303);
 	const location = preview.headers.location;
 	const html = new JSDOM((await agent.get(location).expect(200)).text).window.document;
-	expect(html.querySelector("dd")?.textContent).toBe("1");
-	expect(html.querySelector("main")?.textContent).toContain("Remove from “All”");
+	expect(html.querySelector("main [data-test-bulk-count=selected]")?.textContent).toBe("1");
+	expect(html.querySelector("main [data-test-bulk-action]")?.textContent).toBe("Remove from “All”");
 	const back = html.querySelector("main a.bulk-status__back");
 	expect(back?.textContent).toBe(t("manage.back"));
 	expect(back?.getAttribute("href")).toBe(withInternalTracking("/queue?saved=month", { source: "manage-articles", content: "back" }));
@@ -42,9 +42,11 @@ it("previews the visible owned identities and only requests work after an explic
 	expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ id: location.split("/").at(-1), generation: 1, intent: "confirm" }));
 	await agent.post(`${location}/confirm`).expect(409);
 	const accepted = new JSDOM((await agent.get(location).expect(200)).text).window.document;
-	expect(accepted.querySelector("main [role=status]")?.textContent).toBe("Applying changes");
+	const state = accepted.querySelector("main [role=status]");
+	expect(state?.textContent).toBe("Applying changes");
+	expect(state?.getAttribute("data-test-bulk-state")).toBe("running");
 	expect(accepted.querySelector("main")?.getAttribute("hx-trigger")).toBe("every 5s");
-	expect(accepted.querySelector("main a")?.textContent).toBe("Refresh progress");
+	expect(accepted.querySelector("main [data-test-bulk-refresh]")?.textContent).toBe("Refresh progress");
 	await agent.get("/queue/manage/unrelated").expect(404);
 	const foreign = newSelection(UserIdSchema.parse("another-reader"), { extent: "all", source: "all", status: "read", page: 1, order: "desc", action: { kind: "remove" } }, new Date());
 	await store.create(foreign);
@@ -62,8 +64,8 @@ it("previews all matching articles across pages, retains later arrivals and rest
 	for (const url of urls) await agent.post("/queue/save").type("form").send({ url });
 	const prepare = await agent.post("/queue/manage/preview?saved=month").type("form").send({ extent: "all", action: "remove" }).expect(303);
 	const status = async () => new JSDOM((await agent.get(prepare.headers.location).expect(200)).text).window.document;
-	const count = (doc: Document, label: string) => [...doc.querySelectorAll("main dt")].find(dt => dt.textContent === label)?.nextElementSibling?.textContent;
-	expect(count(await status(), "Selected")).toBe("23");
+	const count = (doc: Document, key: string) => doc.querySelector(`main [data-test-bulk-count="${key}"]`)?.textContent;
+	expect(count(await status(), "selected")).toBe("23");
 	await agent.post("/queue/save").type("form").send({ url: "https://example.org/later-arrival" });
 	const user = await fixture.auth.findUserByEmail("test@example.com");
 	const first = await fixture.articleStore.findArticleByUrl(urls[0]);
@@ -73,13 +75,13 @@ it("previews all matching articles across pages, retains later arrivals and rest
 	await agent.post(`${prepare.headers.location}/confirm`).expect(303);
 	await agent.post(`${prepare.headers.location}/confirm`).expect(409);
 	const removed = await status();
-	expect(count(removed, "Skipped")).toBe("1");
-	expect(count(removed, "Restorable")).toBe("22");
+	expect(count(removed, "skipped")).toBe("1");
+	expect(count(removed, "restorable")).toBe("22");
 	await agent.post("/queue/save").type("form").send({ url: urls[1] });
 	await agent.post(`${prepare.headers.location}/restore`).expect(303);
 	const restored = await status();
-	expect(count(restored, "Restored")).toBe("21");
-	expect(count(restored, "Restorable")).toBe("0");
+	expect(count(restored, "restoredCount")).toBe("21");
+	expect(count(restored, "restorable")).toBe("0");
 	expect(await fixture.articleStore.countArticlesByUser({ userId: user.userId })).toBe(24);
 }, 30000);
 
@@ -97,7 +99,7 @@ it("names the filing destination in the preview and keeps its copy unread when A
 	const filing = await agent.post("/queue/manage/preview?saved=month").type("form")
 		.send({ extent: "all", action: `file/${destination.slug}` }).expect(303);
 	const preview = new JSDOM((await agent.get(filing.headers.location).expect(200)).text).window.document;
-	expect(preview.querySelector(".bulk-status p")?.textContent).toBe("Add to readlist Weekend");
+	expect(preview.querySelector("main [data-test-bulk-action]")?.textContent).toBe("Add to readlist Weekend");
 	await agent.post(`${filing.headers.location}/confirm`).expect(303);
 	const reading = await agent.post("/queue/manage/preview?saved=month").type("form").send({ extent: "all", action: "read" }).expect(303);
 	await agent.post(`${reading.headers.location}/confirm`).expect(303);
