@@ -148,6 +148,25 @@ describe("requirePaidFeatures middleware", () => {
 		expect(response.text).toBe("");
 	});
 
+	it("sends a reader in the apps to the not-included page, as a redirect and as an htmx navigation", async () => {
+		const { app, providers } = buildApp(TEST_USER_ID);
+		await providers.upsertTrialing({
+			userId: TEST_USER_ID,
+			trialEndsAt: new Date(NOW.getTime() - ONE_DAY_MS).toISOString(),
+		});
+
+		const redirect = await request(serve(app)).post("/protected?platform=android&shell=app").set("Accept", "text/html");
+		const fragment = await request(serve(app))
+			.post("/protected?platform=android&shell=app")
+			.set("Accept", "text/html")
+			.set("HX-Request", "true");
+
+		expect(redirect.status).toBe(303);
+		expect(redirect.headers.location).toBe("/account/not-included?platform=android&shell=app");
+		expect(fragment.status).toBe(200);
+		expect(fragment.headers["hx-redirect"]).toBe("/account/not-included?platform=android&shell=app");
+	});
+
 	it("leaves a boosted htmx client on the plain redirect, which boost already follows into <main>", async () => {
 		const { app, providers } = buildApp(TEST_USER_ID);
 		await providers.upsertTrialing({

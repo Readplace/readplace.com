@@ -2,7 +2,7 @@ import assert from "node:assert";
 import type { Request, RequestHandler, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
-import { sendComponent } from "@packages/web-shell";
+import { isAppShell, requireCspNonce, sendComponent, surfaceOf, withSurface } from "@packages/web-shell";
 import {
 	AliasNameSchema,
 	buildCustomEmailsUrl,
@@ -18,7 +18,7 @@ import {
 	parseCustomEmailsOrigin,
 } from "@packages/domain/inbox";
 import type { InboxAddressStore } from "@packages/domain/inbox";
-import { Base } from "../../base.component";
+import { Base, ChromelessPage } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
 import { InboxPage } from "./inbox.component";
 import type { LogError } from "@packages/logger";
@@ -38,7 +38,7 @@ const CreateAddressSchema = z.object({ name: z.string() });
 export function initCustomEmailsRoutes(deps: CustomEmailsDependencies): Router {
 	const router = express.Router();
 	const addressesUrl = (req: Request, params: Record<string, string>) =>
-		buildCustomEmailsUrl({ origin: parseCustomEmailsOrigin(req.query), subpath: "", params });
+		withSurface(buildCustomEmailsUrl({ origin: parseCustomEmailsOrigin(req.query), subpath: "", params }), surfaceOf(req));
 
 	router.get("/", async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
@@ -55,24 +55,28 @@ export function initCustomEmailsRoutes(deps: CustomEmailsDependencies): Router {
 			req.query.error === "limit" || countLiveCappedAddresses(addresses) >= INBOX_ADDRESS_MAX_PER_USER;
 		const submittedName = typeof req.query.name === "string" ? req.query.name : "";
 		const bannerState = await deps.buildBannerState(req);
-		sendComponent(
-			req,
-			res,
-			Base(
-				InboxPage({
-					addresses,
-					createFailed,
-					nameInvalid,
-					nameTaken,
-					limitReached,
-					createdName: createdName.success ? createdName.data : undefined,
-					submittedName,
-					origin: parseCustomEmailsOrigin(req.query),
-					paidFeaturesLocked: bannerState.paidFeaturesLocked === true,
-				}),
-				bannerState,
-			),
-		);
+		const page = InboxPage({
+			addresses,
+			createFailed,
+			nameInvalid,
+			nameTaken,
+			limitReached,
+			createdName: createdName.success ? createdName.data : undefined,
+			submittedName,
+			origin: parseCustomEmailsOrigin(req.query),
+			paidFeaturesLocked: bannerState.paidFeaturesLocked === true,
+			surface: surfaceOf(req),
+		});
+		if (isAppShell(req)) {
+			sendComponent(req, res, ChromelessPage(page, {
+				changelogBanner: bannerState.changelogBanner,
+				currentPath: bannerState.currentPath,
+				appearance: bannerState.appearance,
+				cspNonce: requireCspNonce(req),
+			}));
+			return;
+		}
+		sendComponent(req, res, Base(page, bannerState));
 	});
 
 	router.post("/create", deps.requireNotLocked, deps.requirePaidFeatures, async (req: Request, res: Response) => {

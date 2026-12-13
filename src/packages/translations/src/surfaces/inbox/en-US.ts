@@ -98,6 +98,9 @@ export const enUS = {
 		addresses: "Subscribe with one of these custom emails or forward an issue to it. The issue stays in Inbox. Readplace saves its article links to All and checks them against your saved readlist preferences.",
 	},
 	customEmails: {
+		notIncluded: {
+			title: "Custom emails aren't included in your plan",
+		},
 		paidPlanLocked: {
 			title: "Custom emails are part of a paid plan",
 			body: "Emails already sent to your custom emails stay in your Inbox, but their links aren't saved to All on the free plan.",
