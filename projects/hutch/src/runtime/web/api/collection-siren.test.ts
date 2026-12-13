@@ -1336,7 +1336,7 @@ describe("toArticleCollectionEntity with find-articles", () => {
 		const property = z
 			.object({ findArticles: z.looseObject({ clear: z.object({ title: z.string(), href: z.string() }) }) })
 			.parse(entity.properties).findArticles;
-		expect(property.clear).toEqual({ title: clear, href: "/queue?status=unread&find=articles" });
+		expect(property.clear).toEqual({ title: clear, href: "/queue?status=unread" });
 		expect(Object.keys(property).filter((key) => key.startsWith("clear") && key !== "clear")).toEqual(offers);
 		expect(property.noMatches).toBeUndefined();
 	});

@@ -36,11 +36,11 @@ interface CollectionWarning {
 }
 
 export type CollectionProperties = {
-	browseReadlists: { rel: string; label: string; href: string; description?: string }[];
+	browseReadlists: { rel: string; label: string; href: string; plainHref?: string; description?: string }[];
 	pageSize: number;
 	pages: PageListEntry[];
 	tabs: TabListEntry[];
-	readlists: ReadlistListEntry[];
+	readlists: (ReadlistListEntry & { plainHref?: string })[];
 	total?: { label: string };
 	sort?: SortListEntry[];
 	appearance?: AppearancePreference;
@@ -157,24 +157,27 @@ export function toArticleCollectionEntity(
 		});
 	}
 
+	const activeDiscovery = queryParams.findArticles?.discovery;
+	const keptFilters = filtersOnly(activeDiscovery);
+	const placeHref = (readlist: ReadlistSlug) =>
+		`/queue${buildQueryString({ readlistKey: queryParams.readlistKey, readlist, findArticles: { discovery: keptFilters } })}`;
+	const withPlainHref = <Entry extends { href: string }>(entry: Entry, readlist: ReadlistSlug): Entry & { plainHref?: string } =>
+		activeDiscovery === undefined ? entry : { ...entry, plainHref: readlistHref({ readlist, readlistKey: queryParams.readlistKey }) };
 	const filingReadlists = buildReadlistList({
 		readlists: options.readlists,
 		pinnedReadlists: options.pinnedReadlists,
 		currentReadlist: queryParams.readlist === HAND_PICKED_SCOPE ? DEFAULT_READLIST_SLUG : queryParams.readlist ?? DEFAULT_READLIST_SLUG,
-		hrefForReadlist: (readlist) =>
-			queryParams.findArticles === undefined
-				? readlistHref({ readlist, readlistKey: queryParams.readlistKey })
-				: `/queue${buildQueryString({ readlistKey: queryParams.readlistKey, readlist, findArticles: { discovery: filtersOnly(queryParams.findArticles.discovery) } })}`,
+		hrefForReadlist: placeHref,
 		destinationForCurrent: surfacePlatform === undefined
 			? undefined
 			: (readlist) => readlistDestination({ readlist, platform: surfacePlatform }),
-	});
+	}).map((entry, index) => withPlainHref(entry, options.readlists[index].slug));
 	const properties: CollectionProperties = {
 		browseReadlists: [
-			{
-				label: handPicked().label, href: HAND_PICKED_HREF, description: builtInCaption(HAND_PICKED_SCOPE),
+			withPlainHref({
+				label: handPicked().label, href: placeHref(HAND_PICKED_SCOPE), description: builtInCaption(HAND_PICKED_SCOPE),
 				rel: queryParams.readlist === HAND_PICKED_SCOPE ? "current" : "readlist",
-			},
+			}, HAND_PICKED_SCOPE),
 			...filingReadlists.map((entry, index) => ({
 				...entry,
 				rel: queryParams.readlist === HAND_PICKED_SCOPE ? "readlist" : entry.rel,
@@ -212,7 +215,6 @@ export function toArticleCollectionEntity(
 	// other client — including those apps' in-app web surfaces — simply never
 	// receives it.
 	if (options.showSaveInProgressNotice) properties.messages = saveInProgressNotice();
-	const activeDiscovery = queryParams.findArticles?.discovery;
 	if (activeDiscovery !== undefined) {
 		properties.findArticles = findArticlesProperty({
 			queryParams,

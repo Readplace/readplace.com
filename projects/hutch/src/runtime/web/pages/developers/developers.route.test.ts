@@ -580,6 +580,8 @@ describe("/developers copy", () => {
 				"Each action also states its limits in its fields, as maxItems, maxBytes and maxRequestBytes, Readplace's own additions to Siren's fields. Read them from the answer rather than hard-coding these numbers.",
 			"find-articles":
 				"find-articles searches and filters the readlist and tab you're on. Send every hidden field with its value, and fill in these:",
+			"plain-href":
+				"On a search or filter answer, each readlist entry also carries plainHref: the same readlist with nothing searched or filtered.",
 			"home-readlist":
 				"Send X-Readplace-Home-Readlist: 1 on every request to follow the reader's chosen home through the home link. The set-home-readlist action is for Readplace's own apps, so integrators skip it.",
 			vary: "A collection, and the 303 that moves an older collection href to its current form, answer Vary: Accept, Authorization, User-Agent, X-Readplace-Client, X-Readplace-Save-Continuity, X-Readplace-Home-Readlist. Key any copy you keep on the token and the Accept header too, so one reader's collection is never served for another's token.",

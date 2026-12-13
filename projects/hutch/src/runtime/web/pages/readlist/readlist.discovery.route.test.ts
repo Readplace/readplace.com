@@ -973,7 +973,8 @@ interface SirenListing {
 		total?: { label: string };
 		tabs: { label: string; rel: string[]; href: string }[];
 		sort?: { order: string; rel: string[]; href: string }[];
-		readlists: { label: string; href: string }[];
+		readlists: { label: string; href: string; plainHref?: string }[];
+		browseReadlists: { label: string; href: string; plainHref?: string }[];
 		findArticles?: { clear: TitledHref; clearSearch?: TitledHref; clearFilters?: TitledHref; noMatches?: { title: string } };
 	};
 }
@@ -1149,6 +1150,45 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 		expect(urlsOf(await sirenAt(harness, token, ascending?.href ?? ""))).toEqual([QUICK.url]);
 	});
 
+	it("keeps the filters on every readlist entry, Hand Picked included, and names each entry's plain href", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await createReadlist(agent, "Later");
+		await seedAll(harness, [QUICK, MID]);
+		const token = await appToken(harness);
+
+		const plain = await sirenAt(harness, token, "/queue");
+		const found = await find(harness, token, { q: "read", time: ["under-5"], saved: ["week"] });
+
+		expect(found.properties.browseReadlists.map((entry) => criteriaOf(entry.href))).toEqual(
+			plain.properties.browseReadlists.map(() => [["find", "articles"], ["time", "under-5"], ["saved", "week"]]),
+		);
+		expect(found.properties.browseReadlists.map((entry) => [entry.label, entry.plainHref])).toEqual(
+			plain.properties.browseReadlists.map((entry) => [entry.label, entry.href]),
+		);
+		expect(found.properties.readlists.map((entry) => [entry.label, entry.plainHref])).toEqual(
+			plain.properties.readlists.map((entry) => [entry.label, entry.href]),
+		);
+		expect([...plain.properties.browseReadlists, ...plain.properties.readlists].map((entry) => entry.plainHref)).toEqual(
+			[...plain.properties.browseReadlists, ...plain.properties.readlists].map(() => undefined),
+		);
+	});
+
+	it("names no search on a readlist link after a search with no filters, and clears to the ordinary list", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await createReadlist(agent, "Later");
+		await seedAll(harness, [QUICK, MID]);
+		const token = await appToken(harness);
+
+		const found = await find(harness, token, { q: "quick" });
+		const cleared = await sirenAt(harness, token, found.properties.findArticles?.clear.href ?? "");
+
+		expect(found.properties.browseReadlists.map((entry) => criteriaOf(entry.href))).toEqual(found.properties.browseReadlists.map(() => []));
+		expect(found.properties.readlists.map((entry) => criteriaOf(entry.href))).toEqual(found.properties.readlists.map(() => []));
+		expect([urlsOf(cleared), cleared.properties.findArticles, criteriaOf(linkOf(cleared, "self"))]).toEqual([[QUICK.url, MID.url], undefined, []]);
+	});
+
 	it("searches only the named readlist it was advertised on", async () => {
 		const harness = useApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);
@@ -1192,7 +1232,7 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 
 		expect([urlsOf(unread), unread.properties.findArticles?.noMatches?.title]).toEqual([[], "No matching articles"]);
 		expect(unread.properties.findArticles?.clear.title).toBe("Clear search and filters");
-		expect(criteriaOf(unread.properties.findArticles?.clear.href)).toEqual([["find", "articles"]]);
+		expect(criteriaOf(unread.properties.findArticles?.clear.href)).toEqual([]);
 		expect(criteriaOf(unread.properties.findArticles?.clearSearch?.href)).toEqual([["find", "articles"], ["time", "under-5"]]);
 		expect(criteriaOf(unread.properties.findArticles?.clearFilters?.href)).toEqual([["find", "articles"], ["q", "nothing-like-this"]]);
 		expect(urlsOf(await sirenAt(harness, token, unread.properties.findArticles?.clear.href ?? ""))).toEqual([QUICK.url, MID.url]);
