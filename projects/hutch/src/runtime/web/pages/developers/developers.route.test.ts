@@ -589,7 +589,7 @@ describe("/developers copy", () => {
 			"upload-link":
 				"Every collection carries an upload link with no title. Follow it with the token to reach the upload entry, which keeps a file only the reader can open, not a page at a URL.",
 			"upload-entry":
-				"The entry is an entity of class upload. properties.kinds lists the kinds of file this reader can upload, each with its name (book, audio or video), a description to show, accepts (each media type with its file extensions), uploadCeilingBytes and ceilingLabel. heading and transcriptAllowance are text to show as given.",
+				"The entry is an entity of class upload. properties.kinds lists the kinds of file this reader can upload, each with its name (book, audio or video), a description to show, accepts (each media type with its file extensions), uploadCeilingBytes and ceilingLabel. heading and transcriptAllowance are text to show as given. transcriptAllowanceSeconds is the same daily allowance in seconds. A file whose length, rounded to the nearest second, is greater is refused.",
 			"stage-upload":
 				"stage-upload: send its fields, fileName and the file's size in bytes as byteLength. It answers 200 with an entity of class upload-staged, a self link to this upload's status, and two actions. The collection offers the same action.",
 			"upload-content-multipart":

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import request from "supertest";
 import { UploadIdSchema } from "@packages/media-contracts";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
-import { type TestAppHarness, useTestServer } from "../../../test-app";
+import { TEST_TRANSCRIPT_ALLOWANCE_SECONDS, type TestAppHarness, useTestServer } from "../../../test-app";
 import { saveAccessTokenForUser } from "../../test-helpers/oauth-token";
 
 const useApp = useTestServer();
@@ -106,6 +106,7 @@ describe("Upload routes for a bearer client", () => {
 		expect(response.body.properties.transcriptAllowance).toBe(
 			"Audio and video files get a timestamped transcript, up to 20 minutes a day.",
 		);
+		expect(response.body.properties.transcriptAllowanceSeconds).toBe(TEST_TRANSCRIPT_ALLOWANCE_SECONDS);
 		expect(actionNamed(response.body, "stage-upload")).toEqual({
 			name: "stage-upload",
 			href: "/upload",
