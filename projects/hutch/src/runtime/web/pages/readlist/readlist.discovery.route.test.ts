@@ -965,8 +965,14 @@ interface TitledHref {
 	href: string;
 }
 
+interface SirenRow {
+	properties: { id: string; url: string; processing?: { refresh: { href: string } } };
+	links: { rel: string[]; href: string }[];
+	actions: { name: string; href: string }[];
+}
+
 interface SirenListing {
-	entities: { properties: { url: string } }[];
+	entities: SirenRow[];
 	links: { rel: string[]; href: string }[];
 	actions: SirenAction[];
 	properties: {
@@ -1187,6 +1193,160 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 		expect(found.properties.browseReadlists.map((entry) => criteriaOf(entry.href))).toEqual(found.properties.browseReadlists.map(() => []));
 		expect(found.properties.readlists.map((entry) => criteriaOf(entry.href))).toEqual(found.properties.readlists.map(() => []));
 		expect([urlsOf(cleared), cleared.properties.findArticles, criteriaOf(linkOf(cleared, "self"))]).toEqual([[QUICK.url, MID.url], undefined, []]);
+	});
+
+	function rowOf(listing: SirenListing, url: string): SirenRow {
+		const row = listing.entities.find((entity) => entity.properties.url === url);
+		assert(row, `the listing must hold ${url}`);
+		return row;
+	}
+
+	function actionHref(row: SirenRow, name: string): string {
+		const action = row.actions.find((candidate) => candidate.name === name);
+		assert(action, `the row must offer ${name}`);
+		return action.href;
+	}
+
+	function rowLink(row: SirenRow, rel: string): string {
+		const link = row.links.find((candidate) => candidate.rel.includes(rel));
+		assert(link, `the row must link ${rel}`);
+		return link.href;
+	}
+
+	async function postSiren(
+		harness: TestHarness,
+		token: string,
+		input: { href: string; form?: Record<string, string>; json?: Record<string, unknown> },
+	): Promise<string> {
+		const pending = request(harness.server)
+			.post(input.href)
+			.set("Authorization", `Bearer ${token}`)
+			.set("Accept", SIREN_MEDIA_TYPE);
+		const response = input.json === undefined
+			? await pending.type("form").send(input.form ?? {})
+			: await pending.send(input.json);
+		expect(response.status).toBe(303);
+		return response.headers.location;
+	}
+
+	const CRITERIA = [["find", "articles"], ["q", "read"], ["time", "under-5"], ["saved", "week"]];
+	const QUICK_TWIN: SeededArticle = { url: "https://example.com/quick-twin", title: "Quick twin read", minutes: 4, savedAt: new Date(NOW.getTime() - 3 * HOUR) };
+
+	it("keeps the search and filters on every action of a result row and on its refresh link, but not on its read link", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		const slug = await createReadlist(agent, "Later");
+		await seedAll(harness, [{ ...QUICK, readlist: slug }, MID]);
+		const token = await appToken(harness);
+		const plain = rowOf(await sirenAt(harness, token, `/queue?readlist=${slug}`), QUICK.url);
+
+		const later = (await sirenAt(harness, token, `/queue?readlist=${slug}`)).properties.readlists.find((entry) => entry.label === "Later");
+		const found = await sirenAt(harness, token, submit(findArticlesOf(await sirenAt(harness, token, later?.href ?? "")), { q: "read", time: ["under-5"], saved: ["week"] }));
+		const row = rowOf(found, QUICK.url);
+
+		expect(row.actions.map((action) => [action.name, criteriaOf(action.href)])).toEqual(row.actions.map((action) => [action.name, CRITERIA]));
+		expect(row.actions.map((action) => action.name)).toEqual(["update-status", "add-to-readlist", "remove-from-readlist"]);
+		expect(criteriaOf(row.properties.processing?.refresh.href)).toEqual(CRITERIA);
+		expect(rowLink(row, "read")).toBe(rowLink(plain, "read"));
+	});
+
+	it("keeps the search and filters on a Hand Picked result row's own link", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seedAll(harness, [QUICK, MID]);
+		const picked = articleIdOf(await page(agent, "/queue"), QUICK.url);
+		await agent.post(`/queue/${picked}/move`).type("form").send({ from: "default", to: "~hand-picked" }).expect(303);
+		const token = await appToken(harness);
+
+		const found = await sirenAt(harness, token, submit(findArticlesOf(await sirenAt(harness, token, "/queue?scope=hand-picked")), { q: "read", time: ["under-5"], saved: ["week"] }));
+		const row = rowOf(found, QUICK.url);
+
+		expect([criteriaOf(rowLink(row, "self")), criteriaOf(actionHref(row, "remove-from-hand-picked"))]).toEqual([CRITERIA, CRITERIA]);
+	});
+
+	it("lands a row's mark as read on the same search without that row", async () => {
+		const harness = useApp(pinnedFixture());
+		await loginAgent(harness.server, harness.auth);
+		await seedAll(harness, [QUICK, QUICK_TWIN, MID]);
+		const token = await appToken(harness);
+
+		const found = await find(harness, token, { q: "read", time: ["under-5"], saved: ["week"] });
+		const landing = await postSiren(harness, token, { href: actionHref(rowOf(found, QUICK.url), "update-status"), form: { status: "read" } });
+		const landed = await sirenAt(harness, token, landing);
+
+		expect([criteriaOf(landing), urlsOf(found), urlsOf(landed)]).toEqual([CRITERIA, [QUICK.url, QUICK_TWIN.url], [QUICK_TWIN.url]]);
+		expect(landed.properties.findArticles?.clear.title).toBe("Clear search and filters");
+	});
+
+	it("lands a row's add, remove and delete on the same search", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		const slug = await createReadlist(agent, "Later");
+		await seedAll(harness, [QUICK, QUICK_TWIN, MID]);
+		const token = await appToken(harness);
+
+		const found = await find(harness, token, { q: "read", time: ["under-5"], saved: ["week"] });
+		const later = found.properties.readlists.find((entry) => entry.label === "Later");
+		const assigned = await postSiren(harness, token, { href: actionHref(rowOf(found, QUICK.url), "add-to-readlist"), json: { readlists: [later?.plainHref] } });
+		const afterAssign = urlsOf(await sirenAt(harness, token, assigned));
+		const inLater = await sirenAt(harness, token, later?.href ?? "");
+		const unassigned = await postSiren(harness, token, { href: actionHref(rowOf(inLater, QUICK.url), "remove-from-readlist") });
+		const deleted = await postSiren(harness, token, { href: actionHref(rowOf(found, QUICK_TWIN.url), "update-status").replace("/status", "/delete") });
+
+		expect([criteriaOf(assigned), afterAssign]).toEqual([CRITERIA, [QUICK.url, QUICK_TWIN.url]]);
+		expect(urlsOf(inLater)).toEqual([QUICK.url]);
+		expect([criteriaOf(unassigned), params(unassigned).get("readlist"), urlsOf(await sirenAt(harness, token, unassigned))]).toEqual([
+			[["find", "articles"], ["time", "under-5"], ["saved", "week"]],
+			slug,
+			[],
+		]);
+		expect([criteriaOf(deleted), urlsOf(await sirenAt(harness, token, deleted))]).toEqual([CRITERIA, [QUICK.url]]);
+	});
+
+	it("lands a Hand Picked result row's removal on the same search", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seedAll(harness, [QUICK, QUICK_TWIN]);
+		for (const url of [QUICK.url, QUICK_TWIN.url]) {
+			const picked = articleIdOf(await page(agent, "/queue"), url);
+			await agent.post(`/queue/${picked}/move`).type("form").send({ from: "default", to: "~hand-picked" }).expect(303);
+		}
+		const token = await appToken(harness);
+
+		const found = await sirenAt(harness, token, submit(findArticlesOf(await sirenAt(harness, token, "/queue?scope=hand-picked")), { q: "read", time: ["under-5"], saved: ["week"] }));
+		const removed = await postSiren(harness, token, { href: actionHref(rowOf(found, QUICK.url), "remove-from-hand-picked") });
+
+		expect([criteriaOf(removed), params(removed).get("scope"), urlsOf(await sirenAt(harness, token, removed))]).toEqual([CRITERIA, "hand-picked", [QUICK_TWIN.url]]);
+	});
+
+	it("keeps a plain row's hrefs, and lands its actions on the same readlist, tab and order", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		const slug = await createReadlist(agent, "Later");
+		await seedAll(harness, [{ ...QUICK, readlist: slug }, { ...MID, readlist: slug }]);
+		const token = await appToken(harness);
+
+		const listing = await sirenAt(harness, token, `/queue?readlist=${slug}&status=unread&order=asc`);
+		const row = rowOf(listing, QUICK.url);
+		const landing = await postSiren(harness, token, { href: actionHref(row, "update-status"), form: { status: "read" } });
+
+		expect(actionHref(row, "update-status")).toBe(`/queue/${row.properties.id}/status?readlist=${slug}&status=unread&order=asc`);
+		expect(landing).toBe(`/queue?readlist=${slug}&status=unread&order=asc`);
+	});
+
+	it("never carries a remembered web filter onto a Siren card or landing", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seedAll(harness, [QUICK, MID]);
+		await applyFilters(agent, await page(agent, "/queue"), ["time:5-10"]);
+		const id = articleIdOf(await page(agent, "/queue?source=all"), QUICK.url);
+		const bearer = `Bearer ${await appToken(harness)}`;
+
+		const card = await agent.get(`/queue/${id}/card?status=unread`).set("Authorization", bearer).set("Accept", SIREN_MEDIA_TYPE).expect(200);
+		const landing = await agent.post(`/queue/${id}/status?status=unread`).set("Authorization", bearer).set("Accept", SIREN_MEDIA_TYPE).type("form").send({ status: "read" }).expect(303);
+
+		expect([criteriaOf(card.body.actions[0].href), card.body.actions[0].href]).toEqual([[], `/queue/${id}/status?status=unread`]);
+		expect(landing.headers.location).toBe("/queue?status=unread");
 	});
 
 	it("searches only the named readlist it was advertised on", async () => {

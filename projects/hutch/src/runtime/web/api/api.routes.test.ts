@@ -912,7 +912,7 @@ describe("POST /queue/:id/delete (Siren)", () => {
 			.redirects(0);
 
 		expect(deleteResponse.status).toBe(303);
-		expect(deleteResponse.headers.location).toBe("/queue");
+		expect(deleteResponse.headers.location).toBe("/queue?status=unread");
 	});
 
 	it("returns empty collection after following the redirect", async () => {

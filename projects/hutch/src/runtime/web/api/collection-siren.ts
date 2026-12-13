@@ -236,7 +236,7 @@ export function toArticleCollectionEntity(
 				summary: options.summaryByUrl?.get(article.url),
 				enclosure: options.enclosureByUrl?.get(article.url),
 				readerProvenance: options.readerProvenanceByUrl?.get(article.url),
-				collectionQuery: { readlistKey: queryParams.readlistKey, readlist: queryParams.readlist, status: queryParams.status, order: queryParams.order },
+				collectionQuery: { readlistKey: queryParams.readlistKey, readlist: queryParams.readlist, status: queryParams.status, order: queryParams.order, findArticles: queryParams.findArticles },
 			}),
 		),
 		links,

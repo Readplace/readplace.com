@@ -2,7 +2,7 @@ import { HAND_PICKED_SCOPE } from "../pages/readlist/built-in-readlists";
 import type { ArticleStatus } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, type ReadlistSlug } from "@packages/domain/readlist";
 import type { SortOrder } from "@packages/provider-contracts/article-store";
-import { type ReadlistDiscovery, discoveryParams } from "../pages/readlist/readlist.url";
+import { type ReadlistDiscovery, discoveryParams, parseReadlistUrl } from "../pages/readlist/readlist.url";
 
 export type ReadlistQueryKey = "queue" | "readlist";
 
@@ -35,4 +35,10 @@ export function buildQueryString(params: CollectionQueryParams): string {
 	if (params.url) search.set("url", params.url);
 	const qs = search.toString();
 	return qs ? `?${qs}` : "";
+}
+
+export function findArticlesOf(query: Record<string, unknown>): CollectionQueryParams["findArticles"] {
+	return query[FIND_ARTICLES_PARAM.name] === FIND_ARTICLES_PARAM.value
+		? { discovery: parseReadlistUrl(query).discovery }
+		: undefined;
 }

@@ -515,6 +515,7 @@ export const enUS = {
 		browserHandoffSignedIn: "A browser that opens the handoff page with that code is signed in as the reader and can open the Readplace inbox.",
 		plainHrefBefore: "On a search or filter answer, each readlist entry also carries",
 		plainHrefAfter: ": the same readlist with nothing searched or filtered.",
+		findArticlesRows: "An action on a row of a search or filter answer redirects back to the same search and filters.",
 	},
 	exportLimitReached: {
 		title: "Export limit reached",
