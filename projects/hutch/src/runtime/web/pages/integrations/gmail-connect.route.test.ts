@@ -609,6 +609,7 @@ describe("GET /integrations/gmail/callback", () => {
 	it.each([
 		["a tampered signature", "tampered.signature"],
 		["a payload signed before connect intents existed", signState({ payload: JSON.stringify({ nonce: "n", createdAt: Date.now() }), secret: "test-state-secret" })],
+		["a payload signed before consents named their owner", signState({ payload: JSON.stringify({ nonce: "n", createdAt: Date.now(), intent: { kind: "connect" } }), secret: "test-state-secret" })],
 	])("refuses a callback whose state cookie carries %s", async (_label, state) => {
 		const { fixture, gmailCredentialsStore } = fixtureWithGmail();
 		const harness = useApp(fixture);
@@ -627,6 +628,29 @@ describe("GET /integrations/gmail/callback", () => {
 
 		expect(response.headers.location).toBe("/newsletters?error=oauth_state");
 		expect((await gmailCredentialsStore.findCredentialsByUserId(userId))?.refreshToken).toBeUndefined();
+	});
+
+	it("refuses a consent started by one reader and returned to a browser now signed in as another, exchanging and storing nothing", async () => {
+		const { fixture, gmailCredentialsStore, gmailConnectionStore, codes } = fixtureWithGmail();
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const starter = (await harness.auth.findUserByEmail("test@example.com"))?.userId;
+		assert(starter, "seeded login user must exist");
+		const started = await agent.post(CONNECT).send();
+		await harness.auth.createUser({ email: "other@example.com", password: "password123" });
+		await agent.post("/login").type("form").send({ email: "other@example.com", password: "password123" });
+		const other = (await harness.auth.findUserByEmail("other@example.com"))?.userId;
+		assert(other, "the second reader must exist");
+
+		const response = await agent.get(CALLBACK).query({ code: "auth-code", state: new URL(started.headers.location).searchParams.get("state") });
+
+		expect(response.status).toBe(303);
+		expect(response.headers.location).toBe("/newsletters?error=oauth_other_reader");
+		expect(codes).toEqual([]);
+		expect([await gmailConnectionStore.findConnectionByUserId(starter), await gmailConnectionStore.findConnectionByUserId(other)]).toEqual([undefined, undefined]);
+		expect([await gmailCredentialsStore.findCredentialsByUserId(starter), await gmailCredentialsStore.findCredentialsByUserId(other)]).toEqual([undefined, undefined]);
+		const page = new JSDOM((await agent.get(response.headers.location)).text).window.document;
+		expect(page.querySelector('[data-test-alert="oauth_other_reader"]')?.textContent?.trim()).toBe("Gmail wasn't connected because this browser is signed in to a different Readplace account.");
 	});
 
 	it("refuses a callback that carries no state cookie at all", async () => {

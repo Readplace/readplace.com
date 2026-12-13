@@ -11,6 +11,7 @@ export type GmailConnectError =
 	| "oauth_account_changed"
 	| "oauth_exchange"
 	| "oauth_signed_out"
+	| "oauth_other_reader"
 	| "oauth_not_included";
 
 export type IntegrationsNotice = "gmail_disconnected";

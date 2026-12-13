@@ -215,6 +215,7 @@ export const enUS = {
 			accountChanged: "Disconnect your current Gmail account before connecting a different one.",
 			exchange: "Google couldn't complete the connection. Try again in a moment.",
 			signedOut: "You were signed out before Google sent you back, so nothing was connected. Connect Gmail again.",
+			otherReader: "Gmail wasn't connected because this browser is signed in to a different Readplace account.",
 		},
 		gmailDisconnectedNotice: "Gmail is disconnecting. I'm removing the Readplace filter and Readplace's access to your Google account. I can't remove the forwarding address, so in Gmail open Settings, See all settings, then Forwarding and POP/IMAP, and remove the address that starts with gmail-. If a filter forwarding to that address is still listed under Filters and Blocked Addresses, delete it too. Readplace keeps the newsletters you set up for this Gmail account, so they come back when you connect it again.",
 		rows: {

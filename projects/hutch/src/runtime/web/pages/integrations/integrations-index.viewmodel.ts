@@ -150,6 +150,7 @@ export const GMAIL_CONNECT_ERRORS: Record<string, string> = {
 	oauth_account_changed: t("integrationsIndex.connectErrors.accountChanged"),
 	oauth_exchange: t("integrationsIndex.connectErrors.exchange"),
 	oauth_signed_out: t("integrationsIndex.connectErrors.signedOut"),
+	oauth_other_reader: t("integrationsIndex.connectErrors.otherReader"),
 	oauth_not_included: GMAIL_NOT_INCLUDED_MESSAGE,
 };
 
