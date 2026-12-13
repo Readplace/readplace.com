@@ -4,7 +4,7 @@ import { type ReadlistSlug, readlistFitChoiceLabel } from "@packages/domain/read
 import type { ReadlistFitOverride } from "@packages/provider-contracts/article-store";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
-import { type LocalTime, render, renderConfirmPopover, toAbsoluteDate, withInternalTracking } from "@packages/web-shell";
+import { type AppSurface, type LocalTime, render, renderConfirmPopover, toAbsoluteDate, withInternalTracking, withSurface } from "@packages/web-shell";
 import { readlistFitOverrideDeletePath } from "./readlist.url";
 
 
@@ -29,6 +29,7 @@ interface ReadlistFitChoiceRow {
 export function renderReadlistFitChoices(input: {
 	readlist: { slug: ReadlistSlug; label: string; purpose?: string };
 	choices: ReadlistFitChoices;
+	surface: AppSurface;
 }): string {
 	if (input.readlist.purpose === undefined || input.choices.length === 0) return "";
 	const rows = input.choices.map((choice): ReadlistFitChoiceRow => {
@@ -38,10 +39,10 @@ export function renderReadlistFitChoices(input: {
 			id: choice.id,
 			parts: [label, ...anchorParts, choice.host],
 			createdAt: toAbsoluteDate({ iso: choice.createdAt.toISOString() }),
-			action: withInternalTracking(
+			action: withSurface(withInternalTracking(
 				readlistFitOverrideDeletePath(input.readlist.slug, choice.id),
 				{ source: CHOICES_SOURCE, content: "remove-choice" },
-			),
+			), input.surface),
 			removeLabel: t("readlistChoices.removeLabel", { choice: label, item: choice.anchorText === "" ? choice.host : choice.anchorText }),
 		};
 	});

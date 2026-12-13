@@ -151,6 +151,7 @@ export {
 	isNativeClient,
 	isNativeSurface,
 	isNativeSurfaceMarked,
+	markedSurfaceOf,
 	nativeClientOf,
 	nativeSurfaceOf,
 	surfaceFields,
@@ -159,3 +160,4 @@ export {
 	withSurface,
 } from "./app-surface";
 export type { AppSurface, NativeClientPlatform } from "./app-surface";
+export { keepAppSurface } from "./app-surface.middleware";

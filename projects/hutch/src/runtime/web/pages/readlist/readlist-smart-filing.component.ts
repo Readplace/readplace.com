@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { READLIST_PURPOSE_MAX_LENGTH, type ReadlistSlug } from "@packages/domain/readlist";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
-import { render, withInternalTracking } from "@packages/web-shell";
+import { type AppSurface, render, surfaceFields, withInternalTracking, withSurface } from "@packages/web-shell";
 
 import { type UpgradeOffer, type UpgradeStanding, renderedLockFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { GMAIL_PATH } from "../integrations/gmail.url";
@@ -37,12 +37,12 @@ export function readlistSmartViewOf(input: {
 	return previewed && input.standing === "open" ? "draft" : "regular";
 }
 
-function toggleWriteOf(vm: { slug: ReadlistSlug; view: ReadlistSmartView; restorable: boolean }): string | undefined {
+function toggleWriteOf(vm: { slug: ReadlistSlug; view: ReadlistSmartView; restorable: boolean; surface: AppSurface }): string | undefined {
 	if (vm.view === "smart") {
-		return withInternalTracking(readlistSmartOffPath(vm.slug), { source: "queue-preferences", content: "smart-off" });
+		return withSurface(withInternalTracking(readlistSmartOffPath(vm.slug), { source: "queue-preferences", content: "smart-off" }), vm.surface);
 	}
 	if (vm.view === "regular" && vm.restorable) {
-		return withInternalTracking(readlistSmartOnPath(vm.slug), { source: "queue-preferences", content: "smart-on" });
+		return withSurface(withInternalTracking(readlistSmartOnPath(vm.slug), { source: "queue-preferences", content: "smart-on" }), vm.surface);
 	}
 	return undefined;
 }
@@ -76,6 +76,7 @@ export function renderReadlistSmartFiling(vm: {
 	standing: UpgradeStanding;
 	offer: UpgradeOffer | undefined;
 	error: string | undefined;
+	surface: AppSurface;
 }): string {
 	const smart = vm.view === "smart";
 	const toggleWrite = toggleWriteOf(vm);
@@ -94,8 +95,9 @@ export function renderReadlistSmartFiling(vm: {
 		toggleWrites: toggleWrite !== undefined,
 		toggleMethod: toggleWrite === undefined ? "get" : "post",
 		toggleAction: toggleWrite ?? readlistPreferencesPath(vm.slug),
-		ruleAction: readlistSmartRulePath(vm.slug),
-		newslettersHref: NEWSLETTERS_PATH,
-		gmailHref: GMAIL_PATH,
+		surfaceFields: surfaceFields(vm.surface),
+		ruleAction: withSurface(readlistSmartRulePath(vm.slug), vm.surface),
+		newslettersHref: withSurface(NEWSLETTERS_PATH, vm.surface),
+		gmailHref: withSurface(GMAIL_PATH, vm.surface),
 	});
 }

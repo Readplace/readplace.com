@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import { MAX_EXCERPT_LENGTH } from "@packages/provider-contracts/article-summary";
-import { render, truncateAtWordBoundary, withInternalTracking } from "@packages/web-shell";
+import { type AppSurface, WEB_SURFACE, render, truncateAtWordBoundary, withInternalTracking, withSurface } from "@packages/web-shell";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 
@@ -31,6 +31,7 @@ export function renderReadlistPurposeWizard(input: {
 	values: Partial<ReadlistPreferencesWizardViewModel>;
 	from: PurposeOrigin;
 	error?: string;
+	surface: AppSurface;
 }): WizardRender {
 	const target = { readlist: input.readlist.slug, from: input.from };
 	return renderWizard({
@@ -38,8 +39,8 @@ export function renderReadlistPurposeWizard(input: {
 		key: READLIST_PREFERENCES_WIZARD_KEY,
 		step: READLIST_PREFERENCES_STEP,
 		values: input.values,
-		action: withInternalTracking(readlistPurposeActionPath(target), { source: PREFERENCES_SOURCE, content: "save-purpose" }),
-		cancelHref: withInternalTracking(readlistPurposeLandingPath(target), { source: PREFERENCES_SOURCE, content: "cancel" }),
+		action: withSurface(withInternalTracking(readlistPurposeActionPath(target), { source: PREFERENCES_SOURCE, content: "save-purpose" }), input.surface),
+		cancelHref: withSurface(withInternalTracking(readlistPurposeLandingPath(target), { source: PREFERENCES_SOURCE, content: "cancel" }), input.surface),
 		heading: { kind: "task", title: t("readlistPurpose.editTitle") },
 		failureMessage: PURPOSE_FAILURE_MESSAGE,
 		error: input.error,
@@ -96,6 +97,7 @@ export function renderReadlistPurpose(input: {
 				readlist: { slug: input.readlist.slug },
 				values: { purpose },
 				from: input.from,
+				surface: WEB_SURFACE,
 			}).popoverHtml
 			: "",
 	};

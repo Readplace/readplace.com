@@ -1,3 +1,4 @@
+import { WEB_SURFACE } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import type { GmailConnection, GmailDiscovery, GmailMapping } from "@packages/domain/gmail";
 import { ForwardableSenderSchema, GmailAccountEmailSchema } from "@packages/domain/gmail";
@@ -102,6 +103,7 @@ function input(overrides: Partial<ReadlistGmailSendersInput> = {}): ReadlistGmai
 		destinations: DESTINATIONS,
 		detection: recognised([[TLDR, "TLDR"], [BREW, "Morning Brew"], [BYTES, "Bytes"]]),
 		selection: parseReadlistGmailSelection({}),
+		surface: WEB_SURFACE,
 		listed: undefined,
 		pollCount: 0,
 		...overrides,

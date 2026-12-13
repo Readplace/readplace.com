@@ -2,6 +2,7 @@ import { bulkArticleRoutes } from "./bulk-articles.page";
 import assert from "node:assert";
 import type { Router } from "express";
 import express from "express";
+import { keepAppSurface } from "@packages/web-shell";
 import { initMapSenderToReadlist } from "../../../domain/gmail/resolve-readlist-mapping";
 import { initStartGmailDiscovery } from "../integrations/gmail-discovery-start";
 import { initSubmitNewsletterSenders } from "../integrations/gmail-submit-newsletter-senders";
@@ -145,6 +146,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 					submitNewsletterSenders: initSubmitNewsletterSenders(gmail),
 				}),
 			});
+	router.use("/queues/:slug/preferences", keepAppSurface);
 	if (readlistGmail !== undefined) {
 		router.use(readlistGmail.routes);
 	}

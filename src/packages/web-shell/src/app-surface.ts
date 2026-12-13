@@ -81,6 +81,11 @@ export function surfaceOf(req: Pick<Request, "query" | "get">): AppSurface {
 	return { platform: nativeSurfaceOf(req), appShell: isAppShell(req) };
 }
 
+export function markedSurfaceOf(req: Pick<Request, "query">): AppSurface {
+	const queried = req.query[PLATFORM_QUERY];
+	return { platform: isNativeClientPlatform(queried) ? queried : undefined, appShell: isAppShell(req) };
+}
+
 export function surfaceFields(surface: AppSurface): readonly { name: string; value: string }[] {
 	return [
 		...(surface.platform === undefined ? [] : [{ name: PLATFORM_QUERY, value: surface.platform }]),

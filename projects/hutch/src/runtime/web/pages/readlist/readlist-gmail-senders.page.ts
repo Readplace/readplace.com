@@ -3,7 +3,7 @@ import { DEFAULT_READLIST_SLUG, type ReadlistRef, type ReadlistSlug, ReadlistSlu
 import type { UserId } from "@packages/domain/user";
 import type { ListReadlistDefinitions } from "@packages/provider-contracts/article-store";
 import type { GetEffectiveAccess } from "@packages/subscription-access";
-import { parsePollParam, sendComponent } from "@packages/web-shell";
+import { type AppSurface, parsePollParam, sendComponent, surfaceOf } from "@packages/web-shell";
 import express from "express";
 import type { Request, RequestHandler, Response, Router } from "express";
 import { HxRedirectPage } from "../../hx-redirect-page";
@@ -17,8 +17,8 @@ import { initReadReadlistGmailSources, type SaveReadlistGmailSenders, type SaveR
 import { buildReadlistGmailUrl, parseReadlistGmailSelection, READLIST_GMAIL_SECTION_ID } from "./readlist-gmail-senders.url";
 import { type UpgradeOffer, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { type ReadlistGmailSendersViewModel, readlistGmailPickerVisible, toReadlistGmailSenders } from "./readlist-gmail-senders.viewmodel";
-import { READLIST_ERROR_UNKNOWN_READLIST } from "./readlist.error";
-import { buildReadlistUrl, readlistPreferencesPath } from "./readlist.url";
+import { readlistPreferencesPath } from "./readlist.url";
+import { unknownReadlistLanding } from "./readlist-gone-landing";
 
 export type LoadReadlistGmailSenders = (input: {
 	userId: UserId;
@@ -26,6 +26,7 @@ export type LoadReadlistGmailSenders = (input: {
 	readlists: readonly ReadlistRef[];
 	query: Record<string, unknown>;
 	offer: UpgradeOffer | undefined;
+	surface: AppSurface;
 }) => Promise<ReadlistGmailSendersViewModel>;
 
 export function initReadlistGmailSenders(deps: {
@@ -39,13 +40,14 @@ export function initReadlistGmailSenders(deps: {
 	const { gmail } = deps;
 	const readSources = initReadReadlistGmailSources({ gmail, getEffectiveAccess: deps.getEffectiveAccess });
 
-	const load: LoadReadlistGmailSenders = async ({ userId, readlist, readlists, query, offer }) => {
+	const load: LoadReadlistGmailSenders = async ({ userId, readlist, readlists, query, offer, surface }) => {
 		const sources = await readSources(userId);
 		const { listed } = parseGmailChecklistCommand(query);
 		return toReadlistGmailSenders({
 			...sources,
 			userId,
 			offer,
+			surface,
 			readlist,
 			readlists,
 			discoveredSenders: sources.pool.senders,
@@ -57,8 +59,6 @@ export function initReadlistGmailSenders(deps: {
 	};
 
 	const router = express.Router();
-
-	const unknownReadlistUrl = buildReadlistUrl({}, [["queue_error", READLIST_ERROR_UNKNOWN_READLIST]]);
 
 	const ownerOf = (req: Request): UserId => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
@@ -79,7 +79,7 @@ export function initReadlistGmailSenders(deps: {
 		res.set("Cache-Control", "private, no-store");
 		const owned = await ownedReadlist(req);
 		if (owned === undefined) {
-			res.redirect(303, unknownReadlistUrl);
+			res.redirect(303, unknownReadlistLanding(req));
 			return;
 		}
 		const { definition, readlists } = owned;
@@ -93,6 +93,7 @@ export function initReadlistGmailSenders(deps: {
 			readlists,
 			query: req.query,
 			offer: upgradeOfferFor({ req, access: await deps.getEffectiveAccess(userId) }),
+			surface: surfaceOf(req),
 		});
 		if (vm.picker === undefined) {
 			sendComponent(req, res, HxRedirectPage(readlistPreferencesPath(definition.slug)));
@@ -113,7 +114,7 @@ export function initReadlistGmailSenders(deps: {
 		async (req: Request, res: Response) => {
 			const owned = await ownedReadlist(req);
 			if (owned === undefined) {
-				res.redirect(303, unknownReadlistUrl);
+				res.redirect(303, unknownReadlistLanding(req));
 				return;
 			}
 			const slug = owned.definition.slug;
@@ -140,14 +141,14 @@ export function initReadlistGmailSenders(deps: {
 		async (req: Request, res: Response) => {
 			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
 			if (!requested.success) {
-				res.redirect(303, unknownReadlistUrl);
+				res.redirect(303, unknownReadlistLanding(req));
 				return;
 			}
 			const slug = requested.data;
 			const outcome = await deps.save({ userId: ownerOf(req), slug, body: req.body });
 			const redirects: Record<"saved" | SaveReadlistGmailSendersRejection, string> = {
 				saved: `${readlistPreferencesPath(slug)}?preferences_saved=1#${READLIST_GMAIL_SECTION_ID}`,
-				"unknown-readlist": unknownReadlistUrl,
+				"unknown-readlist": unknownReadlistLanding(req),
 				"gmail-selection": `${readlistPreferencesPath(slug)}?preferences_error=gmail-selection`,
 				"gmail-unavailable": `${readlistPreferencesPath(slug)}?preferences_error=gmail-unavailable`,
 			};

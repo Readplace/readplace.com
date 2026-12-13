@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { AliasName, InboxAddressEntry } from "@packages/domain/inbox";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import {
+	type AppSurface,
 	CONFIRM_POPOVER_STYLES,
 	render,
 	renderAlert,
@@ -13,6 +14,7 @@ import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { AlertContent, CspNonce, PageBody } from "@packages/web-shell";
 
 import { ONBOARDING_STYLES } from "../../onboarding/onboarding.component";
+import { APP_BACK_LINK } from "../../shared/native-app-links";
 import { standingOf } from "../../shared/upgrade-offer/upgrade-offer";
 import { WIZARD_STYLES } from "../../shared/wizard/wizard.component";
 import { GMAIL_SENDER_WIDGET_STYLES } from "../integrations/gmail.styles";
@@ -52,6 +54,8 @@ import type { SubscriptionBannerState } from "./readlist.viewmodel";
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-preferences.template.html"), "utf-8");
 
+const APP_TEMPLATE = readFileSync(join(__dirname, "readlist-preferences-app.template.html"), "utf-8");
+
 const WIZARD_OPEN_CLASS = "readlist-preferences--wizard-open";
 
 export interface ReadlistPreferencesViewModel {
@@ -75,6 +79,7 @@ export interface ReadlistPreferencesViewModel {
 	onboarding: ReadlistOnboarding;
 	query: Record<string, unknown>;
 	cspNonce: CspNonce;
+	surface: AppSurface;
 }
 
 const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
@@ -90,7 +95,7 @@ function statusToastHtml(vm: Pick<ReadlistPreferencesViewModel, "saved" | "inbox
 	});
 }
 
-export function ReadlistPreferencesPage(vm: ReadlistPreferencesViewModel): PageBody {
+function preferencesSections(vm: ReadlistPreferencesViewModel) {
 	const standing = standingOf({ gated: vm.paidFeaturesLocked, offer: vm.rail.offer });
 	const wizard =
 		vm.readlist.purpose !== undefined && standing === "open"
@@ -99,35 +104,12 @@ export function ReadlistPreferencesPage(vm: ReadlistPreferencesViewModel): PageB
 				values: vm.values,
 				from: "preferences",
 				error: vm.purposeError,
+				surface: vm.surface,
 			})
 			: { inlineHtml: "", popoverHtml: "" };
-	const panels = readlistPanels(vm.rail);
-	const side = readlistSideColumn({
-		banner: vm.subscriptionBanner,
-		onboarding: vm.onboarding,
-		returnQuery: readlistReturnQuery({ readlist: vm.readlist.slug }),
-	});
-
-	const content = render(TEMPLATE, {
-		readlistNavHtml: renderReadlistNav(
-			buildReadlistNav({
-				readlists: vm.rail.readlists,
-				pinnedReadlists: vm.rail.pinnedReadlists,
-				home: vm.rail.home,
-				activeSlug: vm.rail.activeReadlist.slug,
-				newReadlistAction: vm.rail.newReadlistAction,
-				limitAlertHref: vm.rail.limitAlertHref,
-				canCreate: vm.rail.canCreate,
-			}),
-		),
+	return {
 		alertHtml: renderAlert({ key: "readlist", content: vm.alert ?? readlistAlertFor(vm.query) }),
 		purposeCardHtml: renderReadlistPurposeCard({ purpose: vm.readlist.purpose, standing, offer: vm.rail.offer }),
-		tabsHtml: renderReadlistTabs(
-			buildReadlistTabs({
-				activeTab: "preferences",
-				readlist: vm.readlist.slug,
-			}),
-		),
 		panelClass: ["readlist-listing readlist-preferences", ...(vm.wizardOpen ? [WIZARD_OPEN_CLASS] : [])].join(" "),
 		readlistLabel: vm.readlist.label,
 		wizardInlineHtml: wizard.inlineHtml,
@@ -138,6 +120,7 @@ export function ReadlistPreferencesPage(vm: ReadlistPreferencesViewModel): PageB
 			standing,
 			offer: vm.rail.offer,
 			error: vm.smartError,
+			surface: vm.surface,
 		}),
 		inboxesHtml:
 			vm.inboxes === undefined
@@ -150,39 +133,91 @@ export function ReadlistPreferencesPage(vm: ReadlistPreferencesViewModel): PageB
 						create: vm.inboxCreate,
 						standing,
 						offer: vm.rail.offer,
+						surface: vm.surface,
 					}),
 				),
 		gmailSendersHtml: vm.gmailSenders === undefined ? "" : renderReadlistGmailSenders(vm.gmailSenders),
 		choicesHtml: renderReadlistFitChoices({
 			readlist: vm.readlist,
 			choices: vm.choices,
+			surface: vm.surface,
 		}),
 		statusToastHtml: statusToastHtml(vm),
+		wizardPopoverHtml: wizard.popoverHtml,
+	};
+}
+
+const PREFERENCES_STYLES = [
+	CONFIRM_POPOVER_STYLES,
+	ONBOARDING_STYLES,
+	READLIST_STYLES,
+	WIZARD_STYLES,
+	READLIST_PREFERENCES_STYLES,
+	READLIST_PURPOSE_CARD_STYLES,
+	GMAIL_SENDER_WIDGET_STYLES,
+	READLIST_GMAIL_SENDERS_STYLES,
+].join("\n");
+
+function preferencesSeo(vm: ReadlistPreferencesViewModel): PageBody["seo"] {
+	return {
+		title: t("readlistPreferences.seoTitle", { readlist: vm.readlist.label }),
+		description: t("readlistPreferences.seoDescription"),
+		canonicalUrl: "/queue",
+		robots: "noindex, nofollow",
+	};
+}
+
+export function ReadlistPreferencesAppPage(vm: ReadlistPreferencesViewModel): PageBody {
+	const content = render(APP_TEMPLATE, {
+		...preferencesSections(vm),
+		backLink: { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label },
+	});
+	return {
+		seo: preferencesSeo(vm),
+		styles: PREFERENCES_STYLES,
+		bodyClass: READLIST_BODY_CLASS,
+		content: { html: content },
+		scripts: readlistPageScripts(vm.cspNonce),
+	};
+}
+
+export function ReadlistPreferencesPage(vm: ReadlistPreferencesViewModel): PageBody {
+	const panels = readlistPanels(vm.rail);
+	const side = readlistSideColumn({
+		banner: vm.subscriptionBanner,
+		onboarding: vm.onboarding,
+		returnQuery: readlistReturnQuery({ readlist: vm.readlist.slug }),
+	});
+
+	const content = render(TEMPLATE, {
+		...preferencesSections(vm),
+		readlistNavHtml: renderReadlistNav(
+			buildReadlistNav({
+				readlists: vm.rail.readlists,
+				pinnedReadlists: vm.rail.pinnedReadlists,
+				home: vm.rail.home,
+				activeSlug: vm.rail.activeReadlist.slug,
+				newReadlistAction: vm.rail.newReadlistAction,
+				limitAlertHref: vm.rail.limitAlertHref,
+				canCreate: vm.rail.canCreate,
+			}),
+		),
+		tabsHtml: renderReadlistTabs(
+			buildReadlistTabs({
+				activeTab: "preferences",
+				readlist: vm.readlist.slug,
+			}),
+		),
 		subscriptionHtml: side.subscriptionHtml,
 		onboardingHtml: side.onboardingHtml,
 		readlistRenamesHtml: panels.renames,
 		readlistCreateHtml: panels.create,
 		readlistDeleteConfirmHtml: panels.deleteConfirms,
-		wizardPopoverHtml: wizard.popoverHtml,
 	});
 
 	return {
-		seo: {
-			title: t("readlistPreferences.seoTitle", { readlist: vm.readlist.label }),
-			description: t("readlistPreferences.seoDescription"),
-			canonicalUrl: "/queue",
-			robots: "noindex, nofollow",
-		},
-		styles: [
-			CONFIRM_POPOVER_STYLES,
-			ONBOARDING_STYLES,
-			READLIST_STYLES,
-			WIZARD_STYLES,
-			READLIST_PREFERENCES_STYLES,
-			READLIST_PURPOSE_CARD_STYLES,
-			GMAIL_SENDER_WIDGET_STYLES,
-			READLIST_GMAIL_SENDERS_STYLES,
-		].join("\n"),
+		seo: preferencesSeo(vm),
+		styles: PREFERENCES_STYLES,
 		bodyClass: READLIST_BODY_CLASS,
 		content: { html: content },
 		scripts: readlistPageScripts(vm.cspNonce),

@@ -30,13 +30,13 @@ import type {
 	TurnOffSmartReadlistMatching,
 } from "@packages/provider-contracts/article-store";
 import { type EffectiveAccess, type GetEffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
-import { requireCspNonce, sendComponent } from "@packages/web-shell";
+import { isAppShell, requireCspNonce, sendComponent, surfaceOf } from "@packages/web-shell";
 import type { AlertContent } from "@packages/web-shell";
 import express from "express";
 import type { Request, RequestHandler, Response, Router } from "express";
 import { z } from "zod";
 
-import { Base } from "../../base.component";
+import { Base, ChromelessPage } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
 import {
@@ -53,12 +53,14 @@ import type { FindNonEmptyReadlists } from "./readlist-holdings";
 import { answerReadlistNaming, type ReadlistNaming } from "./readlist-naming-answer";
 import { READLIST_PREFERENCES_WIZARD_ID } from "./readlist-preferences-wizard.component";
 import { type InboxNameError, READLIST_INBOXES_SECTION_ID } from "./readlist-inboxes.component";
-import { ReadlistPreferencesPage } from "./readlist-preferences.component";
+import { ReadlistPreferencesAppPage, ReadlistPreferencesPage, type ReadlistPreferencesViewModel } from "./readlist-preferences.component";
+import { ReadlistGoneAppPage } from "./readlist-gone-app.component";
 import { renderReadlistPurposeWizard } from "./readlist-purpose-card.component";
 import { buildReadlistRail } from "./readlist-rail";
 import { readlistSmartViewOf } from "./readlist-smart-filing.component";
-import { READLIST_ERROR_UNKNOWN_READLIST, READLIST_PURPOSE_INVALID_MESSAGE } from "./readlist.error";
-import { PURPOSE_ORIGINS, buildReadlistUrl, readlistPreferencesPath, readlistPurposeLandingPath } from "./readlist.url";
+import { READLIST_PURPOSE_INVALID_MESSAGE } from "./readlist.error";
+import { PURPOSE_ORIGINS, readlistPreferencesPath, readlistPurposeLandingPath } from "./readlist.url";
+import { unknownReadlistLanding } from "./readlist-gone-landing";
 import { standingOf, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { toSubscriptionBannerState } from "./readlist.viewmodel";
 import { isFreePlanBannerDismissed } from "./free-plan-banner-dismiss";
@@ -144,20 +146,40 @@ export function initReadlistPreferencesRoutes(deps: {
 }): Router {
 	const router = express.Router();
 
-	const unknownReadlistUrl = buildReadlistUrl({}, [["queue_error", READLIST_ERROR_UNKNOWN_READLIST]]);
-
-	const unknownReadlist = (res: Response): void => {
-		res.redirect(303, unknownReadlistUrl);
+	const unknownReadlistRedirect = (req: Request, res: Response): void => {
+		res.redirect(303, unknownReadlistLanding(req));
 	};
 
-	const unknownReadlistNaming: ReadlistNaming = { landing: unknownReadlistUrl, scroll: "top" };
+	const unknownReadlistNaming = (req: Request): ReadlistNaming => ({ landing: unknownReadlistLanding(req), scroll: "top" });
+
+	const readlistGone = async (req: Request, res: Response): Promise<void> => {
+		const banner = await deps.buildBannerState(req, { upgradeSource: "queue-preferences-banner" });
+		sendComponent(
+			req,
+			res,
+			ChromelessPage(ReadlistGoneAppPage(), {
+				changelogBanner: banner.changelogBanner,
+				currentPath: banner.currentPath,
+				appearance: banner.appearance,
+				cspNonce: requireCspNonce(req),
+			}),
+		);
+	};
+
+	const unknownReadlistPage = async (req: Request, res: Response): Promise<void> => {
+		if (isAppShell(req)) {
+			await readlistGone(req, res);
+			return;
+		}
+		unknownReadlistRedirect(req, res);
+	};
 
 	router.get("/queues/:slug/preferences", async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const userId = req.userId;
 		const requested = ReadlistSlugSchema.safeParse(req.params.slug);
 		if (!requested.success) {
-			unknownReadlist(res);
+			await unknownReadlistPage(req, res);
 			return;
 		}
 		const [definitions, preference] = await Promise.all([
@@ -166,7 +188,7 @@ export function initReadlistPreferencesRoutes(deps: {
 		]);
 		const definition = definitions.find((owned) => owned.slug === requested.data);
 		if (!definition) {
-			unknownReadlist(res);
+			await unknownReadlistPage(req, res);
 			return;
 		}
 
@@ -200,6 +222,7 @@ export function initReadlistPreferencesRoutes(deps: {
 						readlists,
 						query: req.query,
 						offer: upgradeOfferFor({ req, access: resolved }),
+						surface: surfaceOf(req),
 					}),
 			),
 		]);
@@ -226,43 +249,52 @@ export function initReadlistPreferencesRoutes(deps: {
 
 		const offer = upgradeOfferFor({ req, access });
 
-		sendComponent(
-			req,
-			res,
-			Base(
-				ReadlistPreferencesPage({
-					readlist: { ...activeReadlist, purpose },
-					rail: buildReadlistRail({
-						context,
-						originalUrl: req.originalUrl,
-						offer,
-						nonEmptyReadlists,
-					}),
-					values: { purpose: draft ?? purpose },
-					wizardOpen: draft !== undefined || error.purposeError !== undefined,
-					inboxes,
-					inboxCreate: { submittedName: parsed.inbox_name, error: error.inboxNameError },
-					inboxCreated,
-					alert: error.alert,
-					saved,
-					gmailSenders,
-					choices,
-					paidFeaturesLocked,
-					subscriptionBanner: toSubscriptionBannerState(access, deps.now(), {
-						upgradeOffer: offer,
-						freePlanBannerDismissed: isFreePlanBannerDismissed(req),
-					}),
-					onboarding,
-					query: req.query,
-					purposeError: error.purposeError,
-					smartView,
-					smartRestorable: readlistKeptPurposeOf(definition) !== undefined,
-					smartError: error.smartPurposeError,
-					cspNonce: requireCspNonce(req),
+		const vm: ReadlistPreferencesViewModel = {
+			readlist: { ...activeReadlist, purpose },
+			rail: buildReadlistRail({
+				context,
+				originalUrl: req.originalUrl,
+				offer,
+				nonEmptyReadlists,
+			}),
+			values: { purpose: draft ?? purpose },
+			wizardOpen: draft !== undefined || error.purposeError !== undefined,
+			inboxes,
+			inboxCreate: { submittedName: parsed.inbox_name, error: error.inboxNameError },
+			inboxCreated,
+			alert: error.alert,
+			saved,
+			gmailSenders,
+			choices,
+			paidFeaturesLocked,
+			subscriptionBanner: toSubscriptionBannerState(access, deps.now(), {
+				upgradeOffer: offer,
+				freePlanBannerDismissed: isFreePlanBannerDismissed(req),
+			}),
+			onboarding,
+			query: req.query,
+			purposeError: error.purposeError,
+			smartView,
+			smartRestorable: readlistKeptPurposeOf(definition) !== undefined,
+			smartError: error.smartPurposeError,
+			cspNonce: requireCspNonce(req),
+			surface: surfaceOf(req),
+		};
+		const bannerState = await deps.buildBannerState(req, { preFetchedAccess: access, upgradeSource: "queue-preferences-banner" });
+		if (isAppShell(req)) {
+			sendComponent(
+				req,
+				res,
+				ChromelessPage(ReadlistPreferencesAppPage(vm), {
+					changelogBanner: bannerState.changelogBanner,
+					currentPath: bannerState.currentPath,
+					appearance: bannerState.appearance,
+					cspNonce: vm.cspNonce,
 				}),
-				await deps.buildBannerState(req, { preFetchedAccess: access, upgradeSource: "queue-preferences-banner" }),
-			),
-		);
+			);
+			return;
+		}
+		sendComponent(req, res, Base(ReadlistPreferencesPage(vm), bannerState));
 	});
 
 	router.post(
@@ -276,7 +308,7 @@ export function initReadlistPreferencesRoutes(deps: {
 				answerReadlistNaming(req, res, { dialogId: READLIST_PREFERENCES_WIZARD_ID, naming });
 			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
 			if (!requested.success) {
-				answer(unknownReadlistNaming);
+				answer(unknownReadlistNaming(req));
 				return;
 			}
 			const slug = requested.data;
@@ -284,7 +316,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			const typed = typeof req.body?.purpose === "string" ? req.body.purpose : "";
 			const definitions = await deps.listReadlistDefinitions(userId);
 			const rejections: Record<ReadlistPurposeRejection, () => ReadlistNaming> = {
-				"unknown-readlist": () => unknownReadlistNaming,
+				"unknown-readlist": () => unknownReadlistNaming(req),
 				"invalid-purpose": () => ({
 					refusal: `${readlistPreferencesPath(slug)}?preferences_error=invalid-purpose`,
 					form: () => {
@@ -294,6 +326,7 @@ export function initReadlistPreferencesRoutes(deps: {
 							values: { purpose: typed },
 							from,
 							error: READLIST_PURPOSE_INVALID_MESSAGE,
+							surface: surfaceOf(req),
 						}).popoverFormHtml;
 					},
 				}),
@@ -317,7 +350,7 @@ export function initReadlistPreferencesRoutes(deps: {
 				effectiveAt: deps.now(),
 			});
 			if (outcome.kind === "readlist-gone") {
-				answer(unknownReadlistNaming);
+				answer(unknownReadlistNaming(req));
 				return;
 			}
 			answer({ landing: readlistPurposeLandingPath({ readlist: decision.slug, from }), scroll: "stay-put" });
@@ -333,7 +366,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			const userId = req.userId;
 			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
 			if (!requested.success) {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			const typed = typeof req.body?.purpose === "string" ? req.body.purpose : "";
@@ -344,7 +377,7 @@ export function initReadlistPreferencesRoutes(deps: {
 				readlists: readerReadlists(definitions),
 			});
 			if (!decision.ok) {
-				SMART_RULE_REJECTIONS[decision.reason]({ res, slug: requested.data });
+				SMART_RULE_REJECTIONS[decision.reason]({ req, res, slug: requested.data });
 				return;
 			}
 			const outcome = await deps.setSmartReadlistRule({
@@ -354,7 +387,7 @@ export function initReadlistPreferencesRoutes(deps: {
 				effectiveAt: deps.now(),
 			});
 			if (outcome.kind === "readlist-gone") {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			res.redirect(303, `${readlistPreferencesPath(decision.slug)}?preferences_saved=1`);
@@ -369,7 +402,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			const userId = req.userId;
 			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
 			if (!requested.success) {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			if (SmartToggleBodySchema.parse(req.body).smart !== undefined) {
@@ -378,7 +411,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			}
 			const { turnedOff } = await deps.turnOffSmartReadlistMatching({ userId, slug: requested.data });
 			if (!turnedOff) {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			res.redirect(303, `${readlistPreferencesPath(requested.data)}?preferences_saved=1`);
@@ -394,7 +427,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			const userId = req.userId;
 			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
 			if (!requested.success) {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			const slug = requested.data;
@@ -405,7 +438,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			const definitions = await deps.listReadlistDefinitions(userId);
 			const definition = definitions.find((owned) => owned.slug === slug);
 			if (!definition) {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			const keptPurpose = readlistKeptPurposeOf(definition);
@@ -415,7 +448,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			}
 			const outcome = await deps.setSmartReadlistRule({ userId, slug, purpose: keptPurpose, effectiveAt: deps.now() });
 			if (outcome.kind === "readlist-gone") {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			res.redirect(303, `${readlistPreferencesPath(slug)}?preferences_saved=1`);
@@ -424,9 +457,9 @@ export function initReadlistPreferencesRoutes(deps: {
 
 	const SMART_RULE_REJECTIONS: Record<
 		ReadlistPurposeRejection,
-		(input: { res: Response; slug: ReadlistSlug }) => void
+		(input: { req: Request; res: Response; slug: ReadlistSlug }) => void
 	> = {
-		"unknown-readlist": ({ res }) => unknownReadlist(res),
+		"unknown-readlist": ({ req, res }) => unknownReadlistRedirect(req, res),
 		"invalid-purpose": ({ res, slug }) => {
 			res.redirect(303, `${readlistPreferencesPath(slug)}?smart_toggle=1&smart=1&preferences_error=invalid-smart-purpose`);
 		},
@@ -440,13 +473,13 @@ export function initReadlistPreferencesRoutes(deps: {
 			const userId = req.userId;
 			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
 			if (!requested.success) {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			const slug = requested.data;
 			const definitions = await deps.listReadlistDefinitions(userId);
 			if (!definitions.some((owned) => owned.slug === slug)) {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			const id = ReadlistFitOverrideIdSchema.safeParse(req.params.id);
@@ -466,7 +499,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			const userId = req.userId;
 			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
 			if (!requested.success) {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			const slug = requested.data;
@@ -477,7 +510,7 @@ export function initReadlistPreferencesRoutes(deps: {
 				);
 			};
 			const rejections: Record<InboxRoutingRejection, () => void> = {
-				"unknown-readlist": () => unknownReadlist(res),
+				"unknown-readlist": () => unknownReadlistRedirect(req, res),
 				"unknown-inbox": unavailableInbox,
 				"invalid-destination": unavailableInbox,
 			};
@@ -517,7 +550,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			const userId = req.userId;
 			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
 			if (!requested.success) {
-				unknownReadlist(res);
+				unknownReadlistRedirect(req, res);
 				return;
 			}
 			const slug = requested.data;
@@ -541,7 +574,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			});
 			if (!decision.ok) {
 				const nameErrors = {
-					"unknown-readlist": () => unknownReadlist(res),
+					"unknown-readlist": () => unknownReadlistRedirect(req, res),
 					"invalid-name": () => inboxesSection({ preferences_error: "inbox-name", inbox_name: body.name }),
 					"name-taken": () => inboxesSection({ preferences_error: "inbox-name-taken", inbox_name: body.name }),
 				};

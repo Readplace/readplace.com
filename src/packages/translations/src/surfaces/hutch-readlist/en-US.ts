@@ -212,6 +212,11 @@ export const enUS = {
 		seoDescription: "Your saved articles readlist.",
 		seoTitle: "{readlist} — Readplace",
 	},
+	readlistGone: {
+		title: "This readlist no longer exists",
+		body: "Go back to see your other readlists.",
+		seoTitle: "Readlist not found — Readplace",
+	},
 	readlistFilters: {
 		apply: "Apply filters",
 	},

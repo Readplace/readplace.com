@@ -378,3 +378,43 @@
 .readlist-smart__actions {
   display: flex;
 }
+
+.readlist-app {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--page-top) var(--page-gutter) 64px;
+}
+
+.readlist-app__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.readlist-app__back:hover {
+  color: var(--primary-text);
+}
+
+.readlist-app__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--foreground);
+  text-wrap: balance;
+}
+
+.readlist-app__lede {
+  margin: 0;
+  color: var(--muted-foreground);
+}
