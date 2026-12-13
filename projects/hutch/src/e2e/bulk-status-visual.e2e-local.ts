@@ -87,9 +87,11 @@ async function statusGeometry(page: Page): Promise<void> {
 }
 
 async function captureStatus(page: Page, name: string): Promise<void> {
-	await page.waitForFunction(() =>
-		Array.from(document.fonts).some((font) => font.family.replace(/^["']|["']$/g, "") === "Inter" && font.status === "loaded"),
-	);
+	await expect
+		.poll(() => page.evaluate(() =>
+			Array.from(document.fonts).some((font) => font.family.replace(/^["']|["']$/g, "") === "Inter" && font.status === "loaded"),
+		))
+		.toBe(true);
 	await page.locator(DEADLINE_TIME).evaluateAll((times, label) => {
 		for (const time of times) time.textContent = label;
 	}, PINNED_DEADLINE);
