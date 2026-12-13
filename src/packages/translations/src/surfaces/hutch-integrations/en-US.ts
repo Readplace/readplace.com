@@ -177,6 +177,9 @@ export const enUS = {
 	},
 	integrationsIndex: {
 		title: "Connectors",
+		createReadlist: {
+			title: "Create a readlist",
+		},
 		lead: "Choose where your articles come from.",
 		beta: "Beta",
 		meta: {

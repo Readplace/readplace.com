@@ -1,3 +1,4 @@
+import { hasPaidFeatures } from "@packages/subscription-access";
 import { nativeClientOf, nativeSurfaceOf } from "@packages/web-shell";
 import { readPickGesture } from "./pick-gesture";
 
@@ -140,7 +141,7 @@ const SAVE_ATTEMPT_ID_HEADER = "x-readplace-save-attempt-id";
 export function initReadlistSaveRoutes(
 	deps: Pick<
 		ReadlistDependencies,
-		"saveArticleKeepingPosition" | "saveArticleWithoutActivity" | "saveArticleKeepingPositionWithoutActivity" | "recordNativeAppSavedArticle" | "secureCookies" | "recordAnalyticsEvent" | "now" | "salt" | "publishSubmitLink" | "putPendingPdf" | "publishSaveLinkRawPdfCommand" | "readPendingUploadPrefix" | "putPendingHtml" | "publishSaveLinkRawHtmlCommand" | "claimDailySaves" | "hasNoOcrPagesLeft" | "validateNewSaveUrl" | "findArticlesByUser" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "refreshArticleIfStale" | "fileArticleIntoReadlist" | "refreshArticleIfStaleStored" | "findSavedUrls" | "allocateSavedAtSequence" | "recordEngagementActivity" | "allocateSavedAt" | "validateSaveableUrl" | "statPendingUpload" | "resolveSaveIdentity" | "createUploadSlot" | "updateArticleStatus" | "markCrawlPending" | "markSummaryPending" | "pinContentSource" | "publishUpdateFetchTimestamp" | "publishLinkSaved" | "publishLinkQueued" | "publishQueueEntryCreated" | "publishComputeRelatedPasses" | "publishComputeRelatedPastReads" | "readRelatedPassRequestState" | "markRelatedPassesRequested"
+		"saveArticleKeepingPosition" | "saveArticleWithoutActivity" | "saveArticleKeepingPositionWithoutActivity" | "recordNativeAppSavedArticle" | "secureCookies" | "recordAnalyticsEvent" | "now" | "salt" | "publishSubmitLink" | "putPendingPdf" | "publishSaveLinkRawPdfCommand" | "readPendingUploadPrefix" | "putPendingHtml" | "publishSaveLinkRawHtmlCommand" | "claimDailySaves" | "hasNoOcrPagesLeft" | "validateNewSaveUrl" | "findArticlesByUser" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "refreshArticleIfStale" | "fileArticleIntoReadlist" | "refreshArticleIfStaleStored" | "findSavedUrls" | "allocateSavedAtSequence" | "recordEngagementActivity" | "allocateSavedAt" | "validateSaveableUrl" | "statPendingUpload" | "resolveSaveIdentity" | "createUploadSlot" | "updateArticleStatus" | "markCrawlPending" | "markSummaryPending" | "pinContentSource" | "publishUpdateFetchTimestamp" | "publishLinkSaved" | "publishLinkQueued" | "publishQueueEntryCreated" | "publishComputeRelatedPasses" | "publishComputeRelatedPastReads" | "readRelatedPassRequestState" | "markRelatedPassesRequested" | "getEffectiveAccess"
 	>,
 	shared: ReadlistShared,
 ): Router {
@@ -309,6 +310,7 @@ export function initReadlistSaveRoutes(
 						now: deps.now(),
 						warning: { code: validation.error.code, message: URL_REJECTED_MESSAGE[validation.error.code] },
 						surfacePlatform: nativeSurfaceOf(req),
+						hasPaidFeatures: hasPaidFeatures(await deps.getEffectiveAccess(userId)),
 						crawlByUrl,
 						enclosureByUrl: ownedEnclosuresByUrl({ viewer: viewerFor(userId), articles: collection.articles }),
 						summaryByUrl,

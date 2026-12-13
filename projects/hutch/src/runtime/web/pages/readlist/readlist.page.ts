@@ -247,6 +247,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				publishComputeRelatedPastReads: deps.publishComputeRelatedPastReads,
 				readRelatedPassRequestState: deps.readRelatedPassRequestState,
 				markRelatedPassesRequested: deps.markRelatedPassesRequested,
+				getEffectiveAccess: deps.getEffectiveAccess,
 			},
 			shared,
 		),

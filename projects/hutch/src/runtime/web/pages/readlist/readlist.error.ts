@@ -100,6 +100,20 @@ export const READLIST_CREATE_REJECTIONS: Record<ReadlistCreateDialogRejection, {
 	},
 };
 
+export const READLIST_CREATE_ERROR_QUERY = "readlist_error";
+
+export const ReadlistCreateRefusalSchema = z.enum(["invalid-name", "reserved-name", "name-taken", "invalid-purpose", "limit-reached"]);
+
+export type ReadlistCreateRefusal = z.infer<typeof ReadlistCreateRefusalSchema>;
+
+export const READLIST_CREATE_REFUSAL_MESSAGES: Record<ReadlistCreateRefusal, string> = {
+	"invalid-name": READLIST_CREATE_REJECTIONS["invalid-name"].message,
+	"reserved-name": READLIST_CREATE_REJECTIONS["reserved-name"].message,
+	"name-taken": READLIST_CREATE_REJECTIONS["name-taken"].message,
+	"invalid-purpose": READLIST_CREATE_REJECTIONS["invalid-purpose"].message,
+	"limit-reached": READLIST_LIMIT_MESSAGE,
+};
+
 export const READLIST_RENAME_REJECTIONS: Record<ReadlistRenameRejection, { message: string }> = {
 	"unknown-readlist": {
 		message: t("readlistErrors.unknownReadlist"),

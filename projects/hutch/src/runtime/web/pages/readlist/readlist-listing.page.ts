@@ -1,4 +1,5 @@
 
+import { hasPaidFeatures } from "@packages/subscription-access";
 import { isNativeClient, nativeClientOf, nativeSurfaceOf } from "@packages/web-shell";
 import { generatedContentOf } from "../../generated-content-of";
 import assert from "node:assert";
@@ -216,6 +217,7 @@ export function initReadlistListingRoutes(deps: Pick<
 						addToReadlist: addToReadlistOfferForClient(req.oauthClientId),
 						now: deps.now(),
 						surfacePlatform: nativeSurfaceOf(req),
+						hasPaidFeatures: hasPaidFeatures(await deps.getEffectiveAccess(userId)),
 						showSaveInProgressNotice: isNativeClient(req) && !hasBackgroundSaveContinuity(req),
 						appearance,
 						crawlByUrl,

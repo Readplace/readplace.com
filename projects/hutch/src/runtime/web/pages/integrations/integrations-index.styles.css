@@ -178,3 +178,18 @@
 .integrations__container > .alert {
   margin-bottom: 16px;
 }
+
+.integrations__create {
+  margin-top: 24px;
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.integrations__create-title {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--foreground);
+}

@@ -73,6 +73,7 @@ export interface IntegrationsMessageViewModel {
 
 export interface IntegrationsIndexViewModel {
 	backLink: { href: string; label: string } | undefined;
+	createReadlistHtml: string;
 	services: IntegrationRowViewModel[];
 	notices: IntegrationsMessageViewModel[];
 	alerts: IntegrationsMessageViewModel[];
@@ -344,6 +345,7 @@ export function toIntegrationsIndexViewModel(input: {
 	notice?: string;
 	surface: AppSurface;
 	backLink: { href: string; label: string } | undefined;
+	createReadlistHtml: string;
 }): IntegrationsIndexViewModel {
 	const alerts = messagesFor(GMAIL_CONNECT_ERRORS, input.error);
 	const notices = messagesFor(GMAIL_NOTICES, input.notice);
@@ -357,6 +359,7 @@ export function toIntegrationsIndexViewModel(input: {
 	];
 	return {
 		backLink: input.backLink,
+		createReadlistHtml: input.createReadlistHtml,
 		services: services.map((row) => ({ ...row, actions: row.actions.map((action) => actionOnSurface(action, input.surface)) })),
 		notices,
 		alerts,

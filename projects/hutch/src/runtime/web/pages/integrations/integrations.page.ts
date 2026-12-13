@@ -18,6 +18,8 @@ import { initGmailOAuthConsent } from "./gmail-oauth-consent";
 import { registerGmailPageRoutes } from "./gmail.page";
 import { IntegrationsIndexPage } from "./integrations-index.component";
 import { toIntegrationsIndexViewModel } from "./integrations-index.viewmodel";
+import { renderConnectorsCreateReadlist } from "./integrations-create-readlist.component";
+import { READLIST_CREATE_ERROR_QUERY, ReadlistCreateRefusalSchema } from "../readlist/readlist.error";
 import type { LogError } from "@packages/logger";
 
 interface IntegrationsDependencies {
@@ -90,6 +92,9 @@ export function initIntegrationsRoutes(deps: IntegrationsDependencies): {
 			notice: typeof req.query.notice === "string" ? req.query.notice : undefined,
 			surface: surfaceOf(req),
 			backLink: isAppShell(req) ? { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label } : undefined,
+			createReadlistHtml: isAppShell(req) && hasPaidFeatures(access)
+				? renderConnectorsCreateReadlist({ surface: surfaceOf(req), refusal: ReadlistCreateRefusalSchema.optional().catch(undefined).parse(req.query[READLIST_CREATE_ERROR_QUERY]) })
+				: "",
 		});
 		const bannerState = await deps.buildBannerState(req, { preFetchedAccess: access, upgradeSource: "connectors" });
 		if (isAppShell(req)) {
