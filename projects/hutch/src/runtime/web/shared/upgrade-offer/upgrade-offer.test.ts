@@ -1,7 +1,7 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import { parseHTML } from "linkedom";
 import type { EffectiveAccess } from "@packages/subscription-access";
 import type { Request } from "express";
-import { NATIVE_CLIENT_HEADER } from "../../onboarding/native-client";
 import { type UpgradeOffer, lockFor, renderedLockFor, standingOf, upgradeOfferFor } from "./upgrade-offer";
 
 const FOUNDING: EffectiveAccess = { tier: "founding", banner: "none" };

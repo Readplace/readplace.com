@@ -1,3 +1,4 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { loginAgent, useTestServer } from "../../test-app";
@@ -18,7 +19,6 @@ import type { UserId } from "@packages/domain/user";
 
 import { SIREN_MEDIA_TYPE } from "./siren";
 import { parseReadlistUrl } from "../pages/readlist/readlist.url";
-import { NATIVE_CLIENT_HEADER } from "../onboarding/native-client";
 import { SIREN_DISCOVERY_MAX_AGE_SECONDS } from "../siren-discovery-cache";
 import {
 	createAccessToken,

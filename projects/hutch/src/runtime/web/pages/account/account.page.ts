@@ -1,3 +1,4 @@
+import { isAppShell, isNativeSurface, nativeSurfaceOf } from "@packages/web-shell";
 import assert from "node:assert";
 import { accountKindleUrl, kindleNoticeOf, renderKindleSection } from "./account-kindle.component";
 import type { Request, Response, Router } from "express";
@@ -121,12 +122,7 @@ import {
 	toAccountViewModel,
 	withoutCommerce,
 } from "./account.view-model";
-import {
-	NATIVE_APP_OAUTH_CLIENT_ID,
-	isAppShell,
-	isNativeSurface,
-	nativeSurfaceOf,
-} from "../../onboarding/native-client";
+import { NATIVE_APP_OAUTH_CLIENT_ID } from "../../onboarding/native-client";
 import {
 	ACCOUNT_CONNECTED_APPS_ANCHOR,
 	ACCOUNT_ERROR_ADD_CARD_FAILED_URL,

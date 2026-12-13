@@ -1,3 +1,5 @@
+import { PLATFORM_QUERY } from "@packages/web-shell";
+import type { NativeClientPlatform } from "@packages/web-shell";
 import { HAND_PICKED, HAND_PICKED_SCOPE, builtInCaption, HAND_PICKED_HREF } from "../pages/readlist/built-in-readlists";
 import assert from "node:assert";
 import type { FindArticlesResult, SortOrder } from "@packages/provider-contracts/article-store";
@@ -8,8 +10,6 @@ import { DEFAULT_READLIST_SLUG, READLIST_MAX_PER_USER, type ReadlistSlug } from 
 import type { HomeReadlistPreference } from "@packages/provider-contracts/auth";
 import { setHomeReadlistPath } from "../pages/readlist/readlist-home";
 import type { AppearancePreference } from "@packages/domain/user";
-import { PLATFORM_QUERY } from "../onboarding/native-client";
-import type { NativeClientPlatform } from "../onboarding/native-client";
 import type { SirenEntity, SirenLink, SirenMessage } from "./siren";
 import { buildPageList, type PageListEntry } from "./page-list";
 import { buildTabList, type StatusTab, type TabListEntry } from "./tab-list";

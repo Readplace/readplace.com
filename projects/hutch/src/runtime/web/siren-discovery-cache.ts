@@ -1,10 +1,6 @@
+import { NATIVE_CLIENT_HEADER, isNativeClient } from "@packages/web-shell";
 import type { Request, Response } from "express";
-import {
-	NATIVE_CLIENT_HEADER,
-	HOME_READLIST_HEADER,
-	SAVE_CONTINUITY_HEADER,
-	isNativeClient,
-} from "./onboarding/native-client";
+import { HOME_READLIST_HEADER, SAVE_CONTINUITY_HEADER } from "./onboarding/native-client";
 
 export const SIREN_DISCOVERY_MAX_AGE_SECONDS = 3600;
 

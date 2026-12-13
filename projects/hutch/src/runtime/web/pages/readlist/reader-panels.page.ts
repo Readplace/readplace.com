@@ -1,3 +1,4 @@
+import { isNativeSurface, surfaceQuery, surfaceOf } from "@packages/web-shell";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 
 import { generatedContentOf } from "../../generated-content-of";
@@ -54,10 +55,6 @@ import { safeReturnPath } from "../../shared/safe-return-path";
 import {
 	extensionInstallUrlIfMissing,
 } from "../../onboarding/extension-install";
-import {
-	isNativeSurface,
-	nativeSurfaceQuery,
-} from "../../onboarding/native-client";
 import type { SavedArticle } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { initReaderHighlightOptions } from "./reader-highlight-options";
@@ -249,7 +246,7 @@ export function initReaderPanelRoutes(
 					? relatedPollUrlFor({
 							articleId: article.id.value,
 							pollCount: pollCount + 1,
-							surfaceQuery: nativeSurfaceQuery(req),
+							surfaceQuery: surfaceQuery(surfaceOf(req)),
 						})
 					: undefined,
 			returnTo: readerReturnPath(req, article.id.value),
@@ -403,7 +400,7 @@ export function initReaderPanelRoutes(
 								articleId: article.id.value,
 								pollCount: pollCount + 1,
 								readlist: sourceReadlist,
-								surfaceQuery: nativeSurfaceQuery(req),
+								surfaceQuery: surfaceQuery(surfaceOf(req)),
 							})
 						: undefined,
 			},

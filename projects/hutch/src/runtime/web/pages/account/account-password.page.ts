@@ -1,3 +1,5 @@
+import { isAppShell, nativeSurfaceOf } from "@packages/web-shell";
+import type { NativeClientPlatform } from "@packages/web-shell";
 import assert from "node:assert";
 import type { Request, Response, Router } from "express";
 import express from "express";
@@ -34,7 +36,6 @@ import { Base, ChromelessPage } from "../../base.component";
 import { hxLocationToMain } from "../../hx-location";
 import { sessionCookie } from "../../session-cookie";
 import { redirectFullPage } from "../../hx-redirect-page";
-import { type NativeClientPlatform, isAppShell, nativeSurfaceOf } from "../../onboarding/native-client";
 import type { ComponentError } from "../../shared/component-error.types";
 import {
 	CHANGE_PASSWORD_REFUSALS,

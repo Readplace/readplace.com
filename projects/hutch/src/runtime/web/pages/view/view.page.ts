@@ -1,3 +1,4 @@
+import { isNativeSurface } from "@packages/web-shell";
 import { type ReaderSectionRequest, requestedReaderSection } from "../../shared/article-body/reader-slot/section-pages";
 import { generatedContentOf } from "../../generated-content-of";
 import assert from "node:assert";
@@ -56,7 +57,6 @@ import {
 	isExtensionInstalled,
 } from "../../onboarding/extension-install";
 import { setLastViewUrl } from "../../last-view";
-import { isNativeSurface } from "../../onboarding/native-client";
 import { buildSaveTip } from "../../shared/save-tip/save-tip.component";
 import { markSaveTipSeen, saveTipState, type SaveTipState } from "../../shared/save-tip/save-tip";
 import { initArticleReader } from "../../shared/article-reader/article-reader";

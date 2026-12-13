@@ -1,3 +1,4 @@
+import { isNativeSurface, surfaceQuery, surfaceOf } from "@packages/web-shell";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import { renderSendEpubNotice, sendEpubRequestState } from "../../shared/epub/send-epub-actions.component";
 
@@ -69,10 +70,6 @@ import {
 	canOfferExtensionInstall,
 	isExtensionInstalled,
 } from "../../onboarding/extension-install";
-import {
-	isNativeSurface,
-	nativeSurfaceQuery,
-} from "../../onboarding/native-client";
 import { EXIT_CONFIRM_SCOPE } from "../reader/reader-exit-confirm.component";
 import { MARKED_READ_EVENT } from "../reader/reader-exit-confirm.client";
 import { APP_BACK_LINK } from "../../shared/native-app-links";
@@ -269,7 +266,7 @@ export function initReaderPageRoutes(deps: Pick<
 	};
 
 	const readerDeletionFor = (req: Request, input: { article: SavedArticle; acknowledged: boolean }): ArticleDeletion => {
-		const query = [readlistReturnQuery(parseReadlistUrl(req.query)).slice(1), nativeSurfaceQuery(req)]
+		const query = [readlistReturnQuery(parseReadlistUrl(req.query)).slice(1), surfaceQuery(surfaceOf(req))]
 			.filter((part) => part !== "")
 			.join("&");
 		const removePick = requestReadlistContext(req).state.readlist === HAND_PICKED_SCOPE;
@@ -387,7 +384,7 @@ export function initReaderPageRoutes(deps: Pick<
 				? relatedPollUrlFor({
 						articleId: ownedArticle.id.value,
 						pollCount: 1,
-						surfaceQuery: nativeSurfaceQuery(req),
+						surfaceQuery: surfaceQuery(surfaceOf(req)),
 					})
 				: undefined;
 		// Never gated on Next-read dismissal — the topic section polls until its own
@@ -402,7 +399,7 @@ export function initReaderPageRoutes(deps: Pick<
 					articleId: ownedArticle.id.value,
 					pollCount: 1,
 					readlist: readerReadlist,
-					surfaceQuery: nativeSurfaceQuery(req),
+					surfaceQuery: surfaceQuery(surfaceOf(req)),
 				});
 		const contentVersion = computeArticleContentVersion({
 			article: ownedArticle,
@@ -564,7 +561,7 @@ export function initReaderPageRoutes(deps: Pick<
 					? undefined
 					: pastReadsComputeUrlFor({
 							articleId: ownedArticle.id.value,
-							surfaceQuery: nativeSurfaceQuery(req),
+							surfaceQuery: surfaceQuery(surfaceOf(req)),
 						}),
 			readerPathForReadlist: readerPathForReadlist(req),
 		};

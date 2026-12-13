@@ -1,10 +1,6 @@
+import { APP_SHELL_QUERY, APP_SHELL_VALUE, PLATFORM_QUERY } from "@packages/web-shell";
+import type { NativeClientPlatform } from "@packages/web-shell";
 import type { OAuthClientId } from "@packages/domain/oauth";
-import {
-	APP_SHELL_QUERY,
-	APP_SHELL_VALUE,
-	PLATFORM_QUERY,
-} from "../../onboarding/native-client";
-import type { NativeClientPlatform } from "../../onboarding/native-client";
 
 export function buildAccountUrl(params?: {
 	cancelling?: boolean;

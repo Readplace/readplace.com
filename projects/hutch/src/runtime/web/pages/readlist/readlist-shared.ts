@@ -1,3 +1,4 @@
+import { isNativeSurface, nativeSurfaceOf, surfaceQuery, surfaceOf } from "@packages/web-shell";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import type { SendEpubActions } from "../../shared/epub/send-epub-actions.component";
 import type { SendEpubDestination } from "../../shared/epub/send-epub-email";
@@ -106,11 +107,6 @@ import {
 	isExtensionSavedArticle,
 	advertisedPlatformOf,
 } from "../../onboarding/extension-install";
-import {
-	isNativeSurface,
-	nativeSurfaceOf,
-	nativeSurfaceQuery,
-} from "../../onboarding/native-client";
 import type {
 	GetOnboardingSignals,
 	NativeAppPlatform,
@@ -446,7 +442,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	function pollUrlBuilderFor(req: Request, articleId: string): PollUrlBuilder {
 		const readlist = readlistReturnQuery(parseReadlistUrl(req.query)).slice(1);
 		const section = requestedReaderSection(req.query.section);
-		const surface = `${readlist === "" ? "" : `&${readlist}`}${joinedSurfaceQuery(nativeSurfaceQuery(req))}${section === undefined ? "" : `&section=${section}`}`;
+		const surface = `${readlist === "" ? "" : `&${readlist}`}${joinedSurfaceQuery(surfaceQuery(surfaceOf(req)))}${section === undefined ? "" : `&section=${section}`}`;
 		return {
 			summary: (n) => `${READLIST_PATH}/${articleId}/summary?poll=${n}${surface}`,
 			reader: (n, capture) =>
@@ -470,7 +466,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		(req: Request) =>
 		(articleId: string, readlist?: ReadlistSlug): string => {
 			const parts: string[] = [];
-			const surface = nativeSurfaceQuery(req);
+			const surface = surfaceQuery(surfaceOf(req));
 			if (surface !== "") parts.push(surface);
 			if (readlist === HAND_PICKED_SCOPE) parts.push("scope=hand-picked");
 			else if (readlist !== undefined) parts.push(`queue=${encodeURIComponent(readlist)}`);

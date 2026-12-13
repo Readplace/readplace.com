@@ -411,7 +411,7 @@ import { SupportPage } from "./web/pages/support";
 import { TermsPage } from "./web/pages/terms";
 import { HelpAddLinksPage } from "./web/pages/help";
 import { UPLOAD_ENTRY_HREFS } from "./web/pages/upload/upload-entry-ctas";
-import { isAppShell, nativeSurfaceOf } from "./web/onboarding/native-client";
+import { isAppShell, nativeSurfaceOf } from "@packages/web-shell";
 import { APP_BACK_LINK } from "./web/shared/native-app-links";
 import { initResolveMcpSaveProvenance } from "./web/shared/save-provenance";
 import { E2EFixturePage } from "./web/pages/e2e-fixture";

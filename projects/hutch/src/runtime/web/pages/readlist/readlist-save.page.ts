@@ -1,3 +1,4 @@
+import { nativeClientOf, nativeSurfaceOf } from "@packages/web-shell";
 import { readPickGesture } from "./pick-gesture";
 
 import { safeJsonParse } from "../../../safe-json-parse";
@@ -65,12 +66,7 @@ import { resolveSaveProvenance } from "../../shared/save-provenance";
 import { SAVE_FAILED_MESSAGE, READLIST_NOTICE_SAVE_QUEUED, saveFormRejectionMessage, } from "./readlist.error";
 import { ADD_LINK_POPOVER_ID, type AddLinkFormError, renderAddLinkForm } from "./readlist-add-link.component";
 import { type HxLocationScroll, hxLocationToMain } from "../../hx-location";
-import {
-	isIosBuildBeforeRekeyedShareTargets,
-	nativeClientOf,
-	nativeSurfaceOf,
-	readlistQueryKeyOf,
-} from "../../onboarding/native-client";
+import { isIosBuildBeforeRekeyedShareTargets, readlistQueryKeyOf } from "../../onboarding/native-client";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { type ReadlistShared, SaveArticleReadlistsSchema, loadSummaries, loadCrawls, NO_READLIST_FILTER, SAVE_ROUTE, SAVE_INTENT_PATH, } from "./readlist-shared";
 

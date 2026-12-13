@@ -1,3 +1,4 @@
+import { nativeSurfaceOf } from "@packages/web-shell";
 import assert from "node:assert";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
@@ -25,7 +26,6 @@ import { parseFragmentRoot } from "../../shared/article-body/parse-fragment-root
 import { z } from "zod";
 import { ANALYTICS_EVENTS, STREAMS } from "@packages/web-analytics";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
-import { nativeSurfaceOf } from "../../onboarding/native-client";
 import {
 	HIGHLIGHT_NOTE_DIALOG_ID,
 	highlightFormUrl,

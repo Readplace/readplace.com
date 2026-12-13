@@ -1,3 +1,5 @@
+import { APP_SHELL_QUERY, APP_SHELL_VALUE, PLATFORM_QUERY } from "@packages/web-shell";
+import type { NativeClientPlatform } from "@packages/web-shell";
 import { escapeRegExp } from "@packages/escape-regexp";
 import {
 	APPEARANCE_PREFERENCES,
@@ -24,12 +26,6 @@ import {
 	trackedGetForm,
 	withInternalTracking,
 } from "@packages/web-shell";
-import {
-	APP_SHELL_QUERY,
-	APP_SHELL_VALUE,
-	PLATFORM_QUERY,
-} from "../../onboarding/native-client";
-import type { NativeClientPlatform } from "../../onboarding/native-client";
 import { SUBSCRIBE_PLANS_POPOVER_ID } from "../../shared/subscribe-plans/subscribe-plans.component";
 import { TIER_CAN_UPGRADE } from "../../shared/upgrade-offer/upgrade-offer";
 import {

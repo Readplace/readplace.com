@@ -1,9 +1,9 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import request from "supertest";
 import { z } from "zod";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
-import { NATIVE_CLIENT_HEADER } from "../../onboarding/native-client";
 import { saveAccessTokenForClient } from "../../test-helpers/oauth-token";
 import { loginAgent, useTestServer } from "../../../test-app";
 

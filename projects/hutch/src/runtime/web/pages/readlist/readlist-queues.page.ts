@@ -27,9 +27,7 @@ import { READLIST_CREATE_POPOVER_ID, renderReadlistCreateForm } from "./readlist
 import { readlistRenamePopoverId, renderReadlistRenameForm } from "./readlist-rename.component";
 import { answerReadlistNaming, type ReadlistNaming } from "./readlist-naming-answer";
 import { PIN_LIMIT_REFUSAL, UNKNOWN_READLIST_REFUSAL, refuseOverSiren } from "./readlist-siren-refusal";
-import {
-	readlistQueryKeyOf,
-} from "../../onboarding/native-client";
+import { readlistQueryKeyOf } from "../../onboarding/native-client";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import type { ReadlistShared, } from "./readlist-shared";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";

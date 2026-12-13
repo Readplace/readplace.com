@@ -1,3 +1,4 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
@@ -5,7 +6,7 @@ import { JSDOM } from "jsdom";
 import request from "supertest";
 import { loginAgent, useTestServer } from "../../../test-app";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
-import { HOME_READLIST_HEADER, NATIVE_CLIENT_HEADER } from "../../onboarding/native-client";
+import { HOME_READLIST_HEADER } from "../../onboarding/native-client";
 import { saveAccessTokenForUser } from "../../test-helpers/oauth-token";
 import { HAND_PICKED_HREF } from "./built-in-readlists";
 
