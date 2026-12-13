@@ -1,6 +1,6 @@
 import { PLATFORM_QUERY } from "@packages/web-shell";
 import type { NativeClientPlatform } from "@packages/web-shell";
-import { HAND_PICKED, HAND_PICKED_SCOPE, builtInCaption, HAND_PICKED_HREF } from "../pages/readlist/built-in-readlists";
+import { handPicked, HAND_PICKED_SCOPE, builtInCaption, HAND_PICKED_HREF } from "../pages/readlist/built-in-readlists";
 import assert from "node:assert";
 import type { FindArticlesResult, SortOrder } from "@packages/provider-contracts/article-store";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
@@ -14,7 +14,7 @@ import type { SirenEntity, SirenLink, SirenMessage } from "./siren";
 import { buildPageList, type PageListEntry } from "./page-list";
 import { buildTabList, type StatusTab, type TabListEntry } from "./tab-list";
 import { buildSortList, type SortListEntry, type SortOption } from "./sort-list";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchApi } from "@packages/translations/hutch-api";
 import { buildReadlistList, type CurrentReadlistDestination, type ReadlistDestination, type ReadlistListEntry, type ReadlistOption } from "./readlist-list";
 import { readlistHref } from "./readlist-href";
@@ -58,7 +58,7 @@ export type CollectionProperties = {
 	findArticles?: FindArticlesProperty;
 };
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
 interface ReadlistDestinations {
 	readonly current: CurrentReadlistDestination;
@@ -202,7 +202,7 @@ export function toArticleCollectionEntity(
 	const properties: CollectionProperties = {
 		browseReadlists: [
 			{
-				label: HAND_PICKED.label, href: HAND_PICKED_HREF, description: builtInCaption(HAND_PICKED_SCOPE),
+				label: handPicked().label, href: HAND_PICKED_HREF, description: builtInCaption(HAND_PICKED_SCOPE),
 				rel: handPickedCurrent ? "current" : "readlist",
 				...browseExtras({ readlist: HAND_PICKED_SCOPE, current: handPickedCurrent }),
 			},

@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { createHash } from "node:crypto";
@@ -17,8 +17,8 @@ import type {
 import { buildReadlistUrl, readlistPreferencesPath, READLIST_CREATE_PATH, READLIST_EMAIL_STEP_DONE_PATH, READLIST_GMAIL_STEP_DISMISS_PATH, READLIST_PATH, READLIST_SMART_SECTION_ID } from "../pages/readlist/readlist.url";
 import { INTEGRATIONS_PATH } from "../pages/integrations/gmail-connect.url";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
-const { t: tAuth } = translator(hutchAuth, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
+const { t: tAuth } = readerTranslator(hutchAuth);
 
 type AdvertisedPlatform = AdvertisedClientNameInCategory<"contentCapture">;
 
@@ -48,84 +48,92 @@ function saveArticleAction(platform: AdvertisedPlatform): OnboardingAction {
 	};
 }
 
-const INSTALL_BROWSER_DESCRIPTION = tAuth("onboarding.installBrowserDescription");
+function installBrowserDescription(): string {
+	return tAuth("onboarding.installBrowserDescription");
+}
 
-const SAVE_BROWSER_DESCRIPTION = tAuth("onboarding.saveBrowserDescription");
+function saveBrowserDescription(): string {
+	return tAuth("onboarding.saveBrowserDescription");
+}
 
-const INSTALL_COPY: Record<AdvertisedPlatform, StepCopy> = {
-	firefox: {
-		title: tAuth("onboarding.installFirefoxTitle"),
-		description: INSTALL_BROWSER_DESCRIPTION,
-		actions: [installAction("firefox")],
-	},
-	chrome: {
-		title: tAuth("onboarding.installChromeTitle"),
-		description: INSTALL_BROWSER_DESCRIPTION,
-		actions: [installAction("chrome")],
-	},
-	iphone: {
-		title: tAuth("onboarding.installIphoneTitle"),
-		description: tAuth("onboarding.installIphoneDescription"),
-		actions: [installAction("iphone")],
-	},
-	android: {
-		title: tAuth("onboarding.installAndroidTitle"),
-		description: tAuth("onboarding.installAndroidDescription"),
-		actions: [installAction("android")],
-	},
-};
+function installCopy(): Record<AdvertisedPlatform, StepCopy> {
+	return {
+		firefox: {
+			title: tAuth("onboarding.installFirefoxTitle"),
+			description: installBrowserDescription(),
+			actions: [installAction("firefox")],
+		},
+		chrome: {
+			title: tAuth("onboarding.installChromeTitle"),
+			description: installBrowserDescription(),
+			actions: [installAction("chrome")],
+		},
+		iphone: {
+			title: tAuth("onboarding.installIphoneTitle"),
+			description: tAuth("onboarding.installIphoneDescription"),
+			actions: [installAction("iphone")],
+		},
+		android: {
+			title: tAuth("onboarding.installAndroidTitle"),
+			description: tAuth("onboarding.installAndroidDescription"),
+			actions: [installAction("android")],
+		},
+	};
+}
 
-const SAVE_COPY: Record<AdvertisedPlatform, StepCopy> = {
-	firefox: {
-		title: tAuth("onboarding.saveBrowserTitle"),
-		description: SAVE_BROWSER_DESCRIPTION,
-		actions: [saveArticleAction("firefox")],
-	},
-	chrome: {
-		title: tAuth("onboarding.saveBrowserTitle"),
-		description: SAVE_BROWSER_DESCRIPTION,
-		actions: [saveArticleAction("chrome")],
-	},
-	iphone: {
-		title: tAuth("onboarding.saveIphoneTitle"),
-		description: tAuth("onboarding.saveIphoneDescription"),
-		actions: [saveArticleAction("iphone")],
-	},
-	android: {
-		title: tAuth("onboarding.saveAndroidTitle"),
-		description: tAuth("onboarding.saveAndroidDescription"),
-		actions: [saveArticleAction("android")],
-	},
-};
+function saveCopy(): Record<AdvertisedPlatform, StepCopy> {
+	return {
+		firefox: {
+			title: tAuth("onboarding.saveBrowserTitle"),
+			description: saveBrowserDescription(),
+			actions: [saveArticleAction("firefox")],
+		},
+		chrome: {
+			title: tAuth("onboarding.saveBrowserTitle"),
+			description: saveBrowserDescription(),
+			actions: [saveArticleAction("chrome")],
+		},
+		iphone: {
+			title: tAuth("onboarding.saveIphoneTitle"),
+			description: tAuth("onboarding.saveIphoneDescription"),
+			actions: [saveArticleAction("iphone")],
+		},
+		android: {
+			title: tAuth("onboarding.saveAndroidTitle"),
+			description: tAuth("onboarding.saveAndroidDescription"),
+			actions: [saveArticleAction("android")],
+		},
+	};
+}
 
-const EMAIL_STEP_TITLE = tAuth("onboarding.emailTitle");
-const EMAIL_STEP_DESCRIPTION = tAuth("onboarding.emailDescription");
-const EMAIL_STEP_ACTIONS: OnboardingAction[] = [
-	{
-		key: "see-inbox-address",
+function emailStepActions(): OnboardingAction[] {
+	return [
+		{
+			key: "see-inbox-address",
+			method: "GET",
+			href: CUSTOM_EMAILS_PATH,
+			label: tAuth("onboarding.seeCustomEmail"),
+			variant: "primary",
+		},
+		{
+			key: "email-mark-done",
+			method: "POST",
+			href: READLIST_EMAIL_STEP_DONE_PATH,
+			label: tAuth("onboarding.emailDone"),
+			variant: "text",
+		},
+	];
+}
+
+function viewReadlistAction(): OnboardingAction {
+	return {
+		key: "view-readlist",
 		method: "GET",
-		href: CUSTOM_EMAILS_PATH,
-		label: tAuth("onboarding.seeCustomEmail"),
+		href: READLIST_PATH,
+		label: tAuth("onboarding.viewReadlist"),
 		variant: "primary",
-	},
-	{
-		key: "email-mark-done",
-		method: "POST",
-		href: READLIST_EMAIL_STEP_DONE_PATH,
-		label: tAuth("onboarding.emailDone"),
-		variant: "text",
-	},
-];
-
-const NEXT_READ_TITLE = tAuth("onboarding.nextReadTitle", { count: NEXT_READ_MINIMUM_SAVES });
-
-const VIEW_READLIST_ACTION: OnboardingAction = {
-	key: "view-readlist",
-	method: "GET",
-	href: READLIST_PATH,
-	label: tAuth("onboarding.viewReadlist"),
-	variant: "primary",
-};
+	};
+}
 
 /** Promises readiness, never results: the compute side compares against fewer
  * candidates than the raw save count (it excludes the article in hand and drops
@@ -140,29 +148,29 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
 	{
 		id: "install-extension",
 		isApplicable: (ctx) => ctx.hasInstallableClient,
-		title: (ctx) => ctx.hasInstallableClient ? INSTALL_COPY[ctx.platform].title : "",
-		description: (ctx) => ctx.hasInstallableClient ? INSTALL_COPY[ctx.platform].description : "",
+		title: (ctx) => ctx.hasInstallableClient ? installCopy()[ctx.platform].title : "",
+		description: (ctx) => ctx.hasInstallableClient ? installCopy()[ctx.platform].description : "",
 		isComplete: (ctx) => ctx.hasInstallableClient && ctx.installed,
 		partialProgress: () => 0,
-		actions: (ctx) => ctx.hasInstallableClient ? INSTALL_COPY[ctx.platform].actions : [],
+		actions: (ctx) => ctx.hasInstallableClient ? installCopy()[ctx.platform].actions : [],
 	},
 	{
 		id: "save-first-article-via-extension",
 		isApplicable: (ctx) => ctx.hasInstallableClient,
-		title: (ctx) => ctx.hasInstallableClient ? SAVE_COPY[ctx.platform].title : "",
-		description: (ctx) => ctx.hasInstallableClient ? SAVE_COPY[ctx.platform].description : "",
+		title: (ctx) => ctx.hasInstallableClient ? saveCopy()[ctx.platform].title : "",
+		description: (ctx) => ctx.hasInstallableClient ? saveCopy()[ctx.platform].description : "",
 		isComplete: (ctx) => ctx.hasInstallableClient && ctx.savedArticle,
 		partialProgress: () => 0,
-		actions: (ctx) => ctx.hasInstallableClient ? SAVE_COPY[ctx.platform].actions : [],
+		actions: (ctx) => ctx.hasInstallableClient ? saveCopy()[ctx.platform].actions : [],
 	},
 	{
 		id: "receive-articles-by-email",
 		isApplicable: (ctx) => ctx.hasInstallableClient && ctx.paidFeatures,
-		title: () => EMAIL_STEP_TITLE,
-		description: () => EMAIL_STEP_DESCRIPTION,
+		title: () => tAuth("onboarding.emailTitle"),
+		description: () => tAuth("onboarding.emailDescription"),
 		isComplete: (ctx) => ctx.hasInstallableClient && (ctx.inboxArticleQueued || ctx.emailStepMarkedDone),
 		partialProgress: () => 0,
-		actions: () => EMAIL_STEP_ACTIONS,
+		actions: emailStepActions,
 	},
 	{
 		id: "connect-gmail",
@@ -193,11 +201,11 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
 	{
 		id: "save-enough-for-next-read",
 		isApplicable: (ctx) => ctx.hasInstallableClient && ctx.paidFeatures,
-		title: () => NEXT_READ_TITLE,
+		title: () => tAuth("onboarding.nextReadTitle", { count: NEXT_READ_MINIMUM_SAVES }),
 		description: (ctx) => ctx.hasInstallableClient ? nextReadDescription(ctx.savedCount) : "",
 		isComplete: (ctx) => ctx.hasInstallableClient && hasEnoughSavesForNextRead(ctx.savedCount),
 		partialProgress: (ctx) => ctx.hasInstallableClient ? Math.min(ctx.savedCount, NEXT_READ_MINIMUM_SAVES) / NEXT_READ_MINIMUM_SAVES : 0,
-		actions: () => [VIEW_READLIST_ACTION],
+		actions: () => [viewReadlistAction()],
 		chip: (ctx) => ctx.hasInstallableClient ? tAuth("onboarding.nextReadChip", { saved: Math.min(ctx.savedCount, NEXT_READ_MINIMUM_SAVES), minimum: NEXT_READ_MINIMUM_SAVES }) : "",
 	},
 ];

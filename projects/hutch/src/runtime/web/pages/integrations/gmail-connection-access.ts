@@ -1,18 +1,24 @@
 import type { EffectiveAccess } from "@packages/subscription-access";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
-export const GMAIL_UPGRADE_MESSAGE = t("gmailConnectionAccess.upgradeMessage");
+export function gmailUpgradeMessage(): string {
+	return t("gmailConnectionAccess.upgradeMessage");
+}
 
-export const GMAIL_NOT_INCLUDED_MESSAGE = t("gmailConnectionAccess.notIncludedMessage");
+export function gmailNotIncludedMessage(): string {
+	return t("gmailConnectionAccess.notIncludedMessage");
+}
 
 export function canConnectGmail(access: EffectiveAccess): boolean {
 	return access.tier === "founding" || access.tier === "paid";
 }
 
-export const GMAIL_MODIFY_RECONNECT = {
-	message: t("connectors.gmailModifyReconnect.message"),
-	label: t("connectors.gmailModifyReconnect.action"),
-};
+export function gmailModifyReconnect(): { message: string; label: string } {
+	return {
+		message: t("connectors.gmailModifyReconnect.message"),
+		label: t("connectors.gmailModifyReconnect.action"),
+	};
+}

@@ -1,7 +1,7 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 function bytesToMb(bytes: number): number {
 	return Math.round((bytes / (1024 * 1024)) * 10) / 10;

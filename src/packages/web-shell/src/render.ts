@@ -1,5 +1,6 @@
 import assert from "node:assert";
-import { DEFAULT_LOCALE, isSupportedLocale, type WebCatalog } from '@packages/translations';
+import { isSupportedLocale, type WebCatalog } from '@packages/translations';
+import { currentReaderLocale } from '@packages/translations/reader-locale';
 import { WEB_CATALOG } from '@packages/translations/web-catalog';
 import { findIconSvg } from '@packages/ui-icons';
 import Handlebars from 'handlebars';
@@ -63,5 +64,6 @@ export function render(template: string, data: object, options?: { helpers?: Rec
 		compiled = Handlebars.compile(template);
 		compiledTemplates.set(template, compiled);
 	}
-	return compiled(data, { helpers: options?.helpers, data: { locale: DEFAULT_LOCALE } });
+	const locale = currentReaderLocale();
+	return compiled(data, { helpers: options?.helpers, data: { locale, ogLocale: locale.replace('-', '_') } });
 }

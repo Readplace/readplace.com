@@ -4,9 +4,9 @@ import {
 	DEFAULT_BILLING_PLAN,
 } from "@packages/provider-contracts/subscription-providers";
 import type { EffectiveAccess } from "@packages/subscription-access";
-import { PRICING_PANELS, PRICING_PLANS, STATED_PRICING_PANELS } from "@packages/web-shell";
+import { pricingPanels, pricingPlans, statedPricingPanels } from "@packages/web-shell";
 import { parseHTML } from "linkedom";
-import { SAVES_STAY_STATEMENT } from "../../price-statement";
+import { savesStayStatement } from "../../price-statement";
 import { SUBSCRIBE_PLANS_SOURCES, type SubscribePlansSource } from "@packages/provider-contracts/hosted-checkout";
 import {
 	SUBSCRIBE_PLANS_POPOVER_ID,
@@ -15,19 +15,19 @@ import {
 	renderSubscribePlansPopover,
 } from "./subscribe-plans.component";
 
-const featuredPanel = PRICING_PANELS.find((panel) => panel.featured);
+const featuredPanel = pricingPanels().find((panel) => panel.featured);
 assert(featuredPanel, "the pricing model must feature one panel");
 assert(featuredPanel.badge, "the featured panel must carry the badge");
 const FEATURED_PLAN = featuredPanel.key;
 const FEATURED_PLAN_BADGE = featuredPanel.badge;
 
-const STATED_PLANS = STATED_PRICING_PANELS.map((panel) => panel.key);
+const STATED_PLANS = statedPricingPanels().map((panel) => panel.key);
 
 const ROW_ORDER = [FEATURED_PLAN, ...STATED_PLANS.filter((key) => key !== FEATURED_PLAN)];
 
 const INLINE_ROW_ORDER = [
 	FEATURED_PLAN,
-	...PRICING_PANELS.map((panel) => panel.key).filter((key) => key !== FEATURED_PLAN),
+	...pricingPanels().map((panel) => panel.key).filter((key) => key !== FEATURED_PLAN),
 ];
 
 function panelFor(input: { source?: SubscribePlansSource; checkedPlan?: BillingPlan } = {}) {
@@ -88,7 +88,7 @@ describe("renderSubscribePlansPopover", () => {
 		const body = panelFor().querySelector(".confirm-popover__body");
 
 		assert(body, "the panel must render its body");
-		expect(body.textContent).toBe(`Get full access to Readplace. Cancel anytime. ${SAVES_STAY_STATEMENT}`);
+		expect(body.textContent).toBe(`Get full access to Readplace. Cancel anytime. ${savesStayStatement()}`);
 	});
 
 	it.each(STATED_PLANS)(
@@ -126,9 +126,9 @@ describe("renderSubscribePlansPopover", () => {
 		expect(priced).toEqual(
 			ROW_ORDER.map((key) => ({
 				key,
-				name: PRICING_PLANS[key].name,
-				price: `${PRICING_PLANS[key].monthlyDisplay}/month`,
-				billed: PRICING_PLANS[key].dueTodayLine,
+				name: pricingPlans()[key].name,
+				price: `${pricingPlans()[key].monthlyDisplay}/month`,
+				billed: pricingPlans()[key].dueTodayLine,
 			})),
 		);
 	});

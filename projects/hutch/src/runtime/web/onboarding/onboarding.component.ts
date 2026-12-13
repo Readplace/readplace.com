@@ -1,11 +1,11 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, withInternalTracking } from "@packages/web-shell";
 import type { AdvertisedClientNameInCategory } from "@packages/supported-clients";
-import { BROWSER_EXTENSIONS_OR, NATIVE_APP_DEVICES_OR } from "../shared/client-enumerations";
+import { browserExtensionsOr, nativeAppDevicesOr } from "../shared/client-enumerations";
 import { READLIST_DISMISS_ONBOARDING_PATH } from "../pages/readlist/readlist.url";
 import { applicableOnboardingSteps, firstOutstandingStep, hasOutstandingGmailStep, hasOutstandingSmartReadlistStep } from "./onboarding.steps";
 import type {
@@ -19,8 +19,8 @@ import type {
 
 export { ONBOARDING_STYLES } from "./onboarding.styles";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
-const { t: tAuth } = translator(hutchAuth, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
+const { t: tAuth } = readerTranslator(hutchAuth);
 
 const ONBOARDING_TEMPLATE = readFileSync(
 	join(__dirname, "onboarding.template.html"),
@@ -155,13 +155,15 @@ function dismissDisplayModel(
 	);
 }
 
-const SEE_INSTALL_OPTIONS_ACTION: OnboardingAction = {
-	key: "see-install-options",
-	method: "GET",
-	href: "/install",
-	label: tAuth("onboarding.seeInstallOptions"),
-	variant: "primary-full-width",
-};
+function seeInstallOptionsAction(): OnboardingAction {
+	return {
+		key: "see-install-options",
+		method: "GET",
+		href: "/install",
+		label: tAuth("onboarding.seeInstallOptions"),
+		variant: "primary-full-width",
+	};
+}
 
 function renderNoClientCard(
 	options: OnboardingChecklistOptions,
@@ -179,8 +181,8 @@ function renderNoClientCard(
 		percent,
 		progressBarClass: `setup-guide__progress-bar setup-guide__progress-bar--${percent}`,
 		dismiss: dismissDisplayModel("dismiss-no-client", options),
-		installOptions: toActionDisplayModel(SEE_INSTALL_OPTIONS_ACTION, ""),
-		noClientLede: tAuth("onboarding.noClientLede", { extensions: BROWSER_EXTENSIONS_OR, devices: NATIVE_APP_DEVICES_OR }),
+		installOptions: toActionDisplayModel(seeInstallOptionsAction(), ""),
+		noClientLede: tAuth("onboarding.noClientLede", { extensions: browserExtensionsOr(), devices: nativeAppDevicesOr() }),
 	});
 }
 

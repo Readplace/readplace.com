@@ -8,10 +8,10 @@ import { INBOX_STYLES } from "./inbox.styles";
 import { INBOX_COPYABLE_ADDRESS_STYLES } from "./inbox-copyable-address.styles";
 import { renderCopyableAddress } from "./inbox-copyable-address.component";
 import { toInboxAddressesViewModel, toInboxAlerts, toInboxNameErrors } from "./inbox.viewmodel";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t } = readerTranslator(inbox);
 
 const PLANS_PATH = "/account/plans";
 
@@ -23,10 +23,12 @@ const INBOX_ADDRESSES_SOURCE = "inbox-addresses";
 
 const STATUS_TOAST_DISMISS_MS = 6000;
 
-const BACK_LINKS: Record<CustomEmailsOrigin, { href: string; label: string; content: string }> = {
-	inbox: { href: INBOX_PATH, label: t("customEmails.page.back.inbox"), content: "back-to-inbox" },
-	newsletters: { href: NEWSLETTERS_PATH, label: t("customEmails.page.back.newsletters"), content: "back-to-newsletters" },
-};
+function backLinks(): Record<CustomEmailsOrigin, { href: string; label: string; content: string }> {
+	return {
+		inbox: { href: INBOX_PATH, label: t("customEmails.page.back.inbox"), content: "back-to-inbox" },
+		newsletters: { href: NEWSLETTERS_PATH, label: t("customEmails.page.back.newsletters"), content: "back-to-newsletters" },
+	};
+}
 
 function trackAddresses(href: string, content: string): string {
 	return withInternalTracking(href, { source: INBOX_ADDRESSES_SOURCE, content });
@@ -44,7 +46,7 @@ export function InboxPage(params: {
 	paidFeaturesLocked: boolean;
 	surface: AppSurface;
 }): PageBody {
-	const back = BACK_LINKS[params.surface.appShell ? "newsletters" : params.origin];
+	const back = backLinks()[params.surface.appShell ? "newsletters" : params.origin];
 	const onSurface = (href: string, content: string) => withSurface(trackAddresses(href, content), params.surface);
 	const actionUrl = (subpath: string) => buildCustomEmailsUrl({ origin: params.origin, subpath, params: {} });
 	const addresses = toInboxAddressesViewModel(params.addresses);

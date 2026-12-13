@@ -1,8 +1,10 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchEmails);
 
 export const READPLACE_SENDER = "Readplace <readplace@readplace.com>";
-export const FOUNDER_SENDER = `${t("emailCopy.founderSenderName")} <fayner@readplace.com>`;
+export function founderSender(): string {
+	return `${t("emailCopy.founderSenderName")} <fayner@readplace.com>`;
+}
 export const REPLY_TO = "fayner@readplace.com";

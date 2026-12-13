@@ -6,13 +6,13 @@ import type {
 	RateLimitBucket,
 } from "@packages/provider-contracts/rate-limit";
 import { viewerOf } from "@packages/viewer-identity";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchApi } from "@packages/translations/hutch-api";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { SAVE_REFUSAL_CODES } from "@packages/web-analytics";
 import { SIREN_MEDIA_TYPE, sirenError } from "../api/siren";
 import { tagSaveRefusal } from "../shared/save-refusal";
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
 export function rateLimitKeyFromRequest(req: Request): string {
 	// All clients without a resolvable address share one counter rather than
@@ -28,10 +28,14 @@ export function sendRateLimited(res: Response, retryAfterSeconds: number): void 
 		.send(t("rateLimit.network"));
 }
 
-export const DAILY_SAVE_LIMIT_MESSAGE = t("saveLimit.daily");
+export function dailySaveLimitMessage(): string {
+	return t("saveLimit.daily");
+}
 
 export const OCR_PAGE_QUOTA_CODE = "ocr-page-quota";
-export const OCR_PAGE_QUOTA_MESSAGE = t("saveLimit.ocrPages");
+export function ocrPageQuotaMessage(): string {
+	return t("saveLimit.ocrPages");
+}
 
 export function sendDailySaveLimit(res: Response, input: { retryAfterSeconds: number | undefined }): void {
 	assert(input.retryAfterSeconds !== undefined, "a refused daily save carries the seconds until the window resets");
@@ -40,7 +44,7 @@ export function sendDailySaveLimit(res: Response, input: { retryAfterSeconds: nu
 		.status(429)
 		.set("Retry-After", String(input.retryAfterSeconds))
 		.type(SIREN_MEDIA_TYPE)
-		.json(sirenError({ code: SAVE_REFUSAL_CODES.dailySaveLimit, message: DAILY_SAVE_LIMIT_MESSAGE }));
+		.json(sirenError({ code: SAVE_REFUSAL_CODES.dailySaveLimit, message: dailySaveLimitMessage() }));
 }
 
 export type OnRateLimited = (params: { req: Request; res: Response; retryAfterSeconds: number }) => void;

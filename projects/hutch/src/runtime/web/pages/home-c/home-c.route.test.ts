@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import request from "supertest";
 import { createDefaultTestAppFixture, TEST_APP_ORIGIN } from "@packages/test-fixtures";
-import { PRICING_PLANS } from "@packages/web-shell";
+import { pricingPlans } from "@packages/web-shell";
 import { BROWSER_REQUEST_HEADERS, useTestServer } from "../../../test-app";
-import { SAVES_STAY_STATEMENT } from "../../price-statement";
+import { savesStayStatement } from "../../price-statement";
 
 const useArmB = useTestServer({ drawRandomByte: () => 0 });
 const useArmC = useTestServer({ drawRandomByte: () => 255 });
@@ -26,13 +26,13 @@ describe("GET / arm C", () => {
 		expect(doc.querySelector(".home-hero__subhead")?.textContent).toBe(
 			"Save from your browser or your iPhone. Read when you have time. Free within daily limits, with no card; the paid plan is $60 a year or $10 a month.",
 		);
-		expect(doc.querySelector(".home-hero [data-test-saves-stay]")?.textContent).toBe(SAVES_STAY_STATEMENT);
+		expect(doc.querySelector(".home-hero [data-test-saves-stay]")?.textContent).toBe(savesStayStatement());
 	});
 
 	it("offers no 3-year plan, so the page states one price", async () => {
 		const { response } = await loadArm(useArmC(createDefaultTestAppFixture(TEST_APP_ORIGIN)));
 
-		expect(response.text).not.toContain(PRICING_PLANS.triennial.monthlyDisplay);
+		expect(response.text).not.toContain(pricingPlans().triennial.monthlyDisplay);
 	});
 
 	it("keeps arm B's paste box as the hero's action", async () => {

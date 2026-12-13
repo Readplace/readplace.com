@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import type { LogsInsightsRow } from "@packages/provider-contracts/logs-insights";
-import { toAbsoluteDate, toAbsoluteDateTime } from "@packages/web-shell";
+import { DEFAULT_LOCALE, toAbsoluteDate, toAbsoluteDateTime } from "@packages/web-shell";
 
 const BIN_FIELD = /^bin\(\d+(ms|s|m|h|d|w|mo|q|y)\)$/;
 const STATS_STAGE = /^\s*stats\s/;
@@ -153,8 +153,8 @@ export function buildSmallMultiples(input: {
 			gridLines: yTicks.map((value) => ({ x1: PLOT_LEFT, x2: PLOT_RIGHT, y: y(value) })),
 			yLabels: yTicks.map((value) => ({ x: PLOT_LEFT - 6, y: y(value), label: formatValue(value) })),
 			xLabels: [
-				{ x: PLOT_LEFT, y: X_LABEL_BASELINE, label: toAbsoluteDate({ iso: new Date(start).toISOString() }).label, anchor: "start" },
-				{ x: PLOT_RIGHT, y: X_LABEL_BASELINE, label: toAbsoluteDate({ iso: input.endTime.toISOString() }).label, anchor: "end" },
+				{ x: PLOT_LEFT, y: X_LABEL_BASELINE, label: toAbsoluteDate({ iso: new Date(start).toISOString(), locale: DEFAULT_LOCALE }).label, anchor: "start" },
+				{ x: PLOT_RIGHT, y: X_LABEL_BASELINE, label: toAbsoluteDate({ iso: input.endTime.toISOString(), locale: DEFAULT_LOCALE }).label, anchor: "end" },
 			],
 		},
 		multiples: [...series.values()].map((multiple) => {
@@ -163,7 +163,7 @@ export function buildSmallMultiples(input: {
 				.map((point) => ({
 					cx: x(point.time),
 					cy: y(point.value),
-					title: `${formatValue(point.value)} at ${toAbsoluteDateTime({ iso: new Date(point.time).toISOString() }).label}`,
+					title: `${formatValue(point.value)} at ${toAbsoluteDateTime({ iso: new Date(point.time).toISOString(), locale: DEFAULT_LOCALE }).label}`,
 				}));
 			return {
 				title: multiple.title,

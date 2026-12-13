@@ -1,22 +1,24 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 import { type AlertContent, type LocalTime, render, renderAlert } from "@packages/web-shell";
 import type { SecuritySectionViewModel } from "./account.view-model";
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAccount);
 
 const ACCOUNT_SECURITY_TEMPLATE = readFileSync(join(__dirname, "account-security.template.html"), "utf-8");
 
 const HIDDEN_SECURITY_SECTION =
 	'<section class="account-security account-security--hidden" data-test-account-section="security"></section>';
 
-const PASSWORD_CHANGED_ALERT: AlertContent = {
-	variant: "success",
-	title: { text: t("accountSecurity.changed.title"), element: "p" },
-	message: { text: t("accountSecurity.changed.message") },
-};
+function passwordChangedAlert(): AlertContent {
+	return {
+		variant: "success",
+		title: { text: t("accountSecurity.changed.title"), element: "p" },
+		message: { text: t("accountSecurity.changed.message") },
+	};
+}
 
 const UPDATED_LINE_CLASS = {
 	visible: "account-row__description account-security__updated account-security__updated--visible",
@@ -38,7 +40,7 @@ export function renderSecuritySection(section: SecuritySectionViewModel): string
 	if (section.state === "hidden") return HIDDEN_SECURITY_SECTION;
 	return render(ACCOUNT_SECURITY_TEMPLATE, {
 		changeHref: section.changeHref,
-		alertHtml: renderAlert({ key: "password-changed", content: section.changed ? PASSWORD_CHANGED_ALERT : undefined }),
+		alertHtml: renderAlert({ key: "password-changed", content: section.changed ? passwordChangedAlert() : undefined }),
 		...updatedLine(section.updated),
 	});
 }

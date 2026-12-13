@@ -25,7 +25,7 @@ import { DEFAULT_READLIST_SLUG, HomeReadlistSlugSchema } from "@packages/domain/
 import { readlistHref } from "../../api/readlist-href";
 import { safeReturnPath } from "../../shared/safe-return-path";
 import { HOME_READLIST_SAVED, homeReadlistTarget } from "./readlist-home";
-import { UNKNOWN_READLIST_REFUSAL, refuseOverSiren } from "./readlist-siren-refusal";
+import { unknownReadlistRefusal, refuseOverSiren } from "./readlist-siren-refusal";
 import { FIND_ARTICLES_PARAM, buildQueryString } from "../../api/collection-query";
 import {
 	parseReadlistUrl,
@@ -38,8 +38,8 @@ import {
 	toReadlistCountsDisplayModel,
 } from "./readlist-counts.component";
 import { collectUtmParams } from "../../shared/utm";
-import { READLIST_TAB_STATUSES, tabQuery } from "./readlist.tabs";
-import { READLIST_SORT_OPTIONS } from "./readlist-sort";
+import { readlistTabStatuses, tabQuery } from "./readlist.tabs";
+import { readlistSortOptions } from "./readlist-sort";
 import { readlistTotalLabel } from "./readlist-tab-total.component";
 import { READLIST_PAGE_SIZE, readlistPageSizeForClient } from "./readlist-page-size";
 import { addToReadlistOfferForClient } from "./add-to-readlist-offer";
@@ -209,7 +209,7 @@ export function initReadlistListingRoutes(deps: Pick<
 					canonicalQuery,
 					{
 						pickGesture,
-						tabs: READLIST_TAB_STATUSES,
+						tabs: readlistTabStatuses(),
 						readlists: context.readlists,
 						pinnedReadlists: context.pinnedReadlists,
 						homeHref: homeRequested ? readlistHref({ readlist: context.home?.slug ?? HAND_PICKED_SCOPE, readlistKey }) : undefined,
@@ -225,7 +225,7 @@ export function initReadlistListingRoutes(deps: Pick<
 						summaryByUrl,
 						readerProvenanceByUrl,
 						totalLabel: readlistTotalLabel,
-						sort: { options: READLIST_SORT_OPTIONS, current: order },
+						sort: { options: readlistSortOptions(), current: order },
 						findArticlesMatchedNothing,
 					},
 				),
@@ -291,7 +291,7 @@ export function initReadlistListingRoutes(deps: Pick<
 		landing.searchParams.delete(HOME_READLIST_SAVED);
 		if (!target || target.createdAt !== req.query.createdAt || !(await deps.setHomeReadlist({ userId: req.userId, preference: target }))) {
 			if (siren) {
-				refuseOverSiren(res, UNKNOWN_READLIST_REFUSAL);
+				refuseOverSiren(res, unknownReadlistRefusal());
 				return;
 			}
 			landing.searchParams.set("queue_error", READLIST_ERROR_UNKNOWN_READLIST);

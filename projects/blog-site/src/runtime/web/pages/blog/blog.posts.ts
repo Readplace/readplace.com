@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, basename } from "node:path";
 import { z } from "zod";
 import { MAX_EXCERPT_LENGTH } from "@packages/provider-contracts/article-summary";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import {
 	CHANGELOG_VERSION_LENGTH,
 	type ChangelogBanner,
@@ -133,7 +134,7 @@ export function initBlogPosts(deps: RenderPostBodyDeps): BlogPosts {
 				tldr: { html: renderTldr({ slug: frontmatter.slug, tldr: frontmatter.tldr }) },
 				htmlContent: renderPostBody({ slug: frontmatter.slug, content }),
 				markdownContent: `${tldrCallout(frontmatter.tldr)}\n\n${content}`,
-				formattedDate: toAbsoluteDate({ iso: `${frontmatter.date}T00:00:00Z` }).label,
+				formattedDate: toAbsoluteDate({ iso: `${frontmatter.date}T00:00:00Z`, locale: DEFAULT_LOCALE }).label,
 			};
 		})
 		.sort((a, b) => b.date.localeCompare(a.date));

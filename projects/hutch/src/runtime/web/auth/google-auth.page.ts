@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import type { Request, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
+import { readerLocaleCookie } from "@packages/web-shell/reader-locale-negotiation";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 import { type UserId, UserIdSchema } from "@packages/domain/user";
 import type {
@@ -39,7 +40,7 @@ import type { RateLimitRule } from "@packages/domain/rate-limit";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
 import { initClaimSignupAllowance } from "./signup-allowance";
 
-const { t } = translator(hutchAuth, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAuth);
 
 const CallbackQuerySchema = z.object({
 	code: z.string().min(1),
@@ -196,6 +197,7 @@ export const initGoogleAuthRoutes = (deps: GoogleAuthDependencies): Router => {
 			userId: newUserId,
 			attribution,
 			signupOAuthClientId,
+			locale: readerLocaleCookie.read(req),
 		});
 		if (!created.ok) {
 			const lookup = await deps.findUserByEmail(tokenResult.email);
@@ -225,7 +227,7 @@ export const initGoogleAuthRoutes = (deps: GoogleAuthDependencies): Router => {
 
 		const sessionId = await deps.createSession({ userId: created.userId, emailVerified: true });
 		signIn(sessionId);
-		await sendWelcomeEmail({ email: tokenResult.email, userId: created.userId, signupClient: await welcomeSignupClient(), tier: "trial", trialEndsAt });
+		await sendWelcomeEmail({ email: tokenResult.email, userId: created.userId, signupClient: await welcomeSignupClient(), tier: "trial", trialEndsAt, locale: currentReaderLocale() });
 		deps.recordConversionEvent(
 			req,
 			buildUserCreatedEvent(

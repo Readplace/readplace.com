@@ -3,16 +3,16 @@ import { join } from "node:path";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import { MAX_EXCERPT_LENGTH } from "@packages/provider-contracts/article-summary";
 import { type AppSurface, WEB_SURFACE, render, truncateAtWordBoundary, withInternalTracking, withSurface } from "@packages/web-shell";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 
 import { type UpgradeOffer, type UpgradeStanding, renderedLockFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { type WizardRender, renderWizard } from "../../shared/wizard/wizard.component";
 import {
-	READLIST_PREFERENCES_STEP,
 	READLIST_PREFERENCES_WIZARD_ID,
 	READLIST_PREFERENCES_WIZARD_KEY,
 	type ReadlistPreferencesWizardViewModel,
+	readlistPreferencesStep,
 } from "./readlist-preferences-wizard.component";
 import { type PurposeOrigin, readlistPurposeActionPath, readlistPurposeLandingPath } from "./readlist.url";
 
@@ -22,9 +22,11 @@ const TEMPLATE = readFileSync(join(__dirname, "readlist-purpose-card.template.ht
 
 const PREFERENCES_SOURCE = "queue-preferences";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
-const PURPOSE_FAILURE_MESSAGE = t("readlistPurpose.failure");
+function purposeFailureMessage(): string {
+	return t("readlistPurpose.failure");
+}
 
 export function renderReadlistPurposeWizard(input: {
 	readlist: { slug: ReadlistSlug };
@@ -37,12 +39,12 @@ export function renderReadlistPurposeWizard(input: {
 	return renderWizard({
 		id: READLIST_PREFERENCES_WIZARD_ID,
 		key: READLIST_PREFERENCES_WIZARD_KEY,
-		step: READLIST_PREFERENCES_STEP,
+		step: readlistPreferencesStep(),
 		values: input.values,
 		action: withSurface(withInternalTracking(readlistPurposeActionPath(target), { source: PREFERENCES_SOURCE, content: "save-purpose" }), input.surface),
 		cancelHref: withSurface(withInternalTracking(readlistPurposeLandingPath(target), { source: PREFERENCES_SOURCE, content: "cancel" }), input.surface),
 		heading: { kind: "task", title: t("readlistPurpose.editTitle") },
-		failureMessage: PURPOSE_FAILURE_MESSAGE,
+		failureMessage: purposeFailureMessage(),
 		error: input.error,
 	});
 }

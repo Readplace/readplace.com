@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema, type ReadlistSlug } from "@packages/domain/readlist";
 import { JSDOM } from "jsdom";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
-import { READLIST_TABS } from "./readlist.tabs";
+import { readlistTabs } from "./readlist.tabs";
 import { buildReadlistTabs, renderReadlistTabs } from "./readlist-tabs.component";
 
 const WORK: ReadlistSlug = ReadlistSlugSchema.parse("work");
@@ -48,7 +48,7 @@ function hrefParts(link: Element): { path: string; params: URLSearchParams } {
 describe("buildReadlistTabs", () => {
 	it("renders one link per registered tab, in registry order", () => {
 		expect(tabKeys(renderTabs({ activeTab: "queue" }))).toEqual(
-			READLIST_TABS.map((tab) => tab.testFilter),
+			readlistTabs().map((tab) => tab.testFilter),
 		);
 	});
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READLIST_PURPOSE_MAX_LENGTH, type ReadlistSlug } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { type AppSurface, render, surfaceFields, withInternalTracking, withSurface } from "@packages/web-shell";
 
@@ -47,7 +47,7 @@ function toggleWriteOf(vm: { slug: ReadlistSlug; view: ReadlistSmartView; restor
 	return undefined;
 }
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 const CONVERT_LOCKS: Record<UpgradeStanding, (offer: UpgradeOffer | undefined) => readonly string[]> = {
 	open: () => [],

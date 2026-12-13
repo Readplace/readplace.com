@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import assert from "node:assert";
 import {
@@ -25,11 +25,11 @@ import type { UserId } from "@packages/domain/user";
 import { type AppSurface, withInternalTracking, withSurface } from "@packages/web-shell";
 import type { GmailConnectDisclaimerAction } from "../integrations/gmail-connect-disclaimer.component";
 import { GMAIL_CONNECT_PATH } from "../integrations/gmail-connect.url";
-import { GMAIL_MODIFY_RECONNECT } from "../integrations/gmail-connection-access";
+import { gmailModifyReconnect } from "../integrations/gmail-connection-access";
 import { buildLockableGmailConnectionPrompt, type GmailConnectionPrompt } from "../integrations/gmail-connection-prompt";
 import type { FormField } from "../integrations/gmail-form-fields";
 import {
-	GMAIL_WAITING_CONFIRMATION_MESSAGE,
+	gmailWaitingConfirmationMessage,
 	gmailFilterErrorMessage,
 	gmailMappingDestination,
 } from "../integrations/gmail-mappings.viewmodel";
@@ -45,8 +45,8 @@ import {
 import { toGmailSenderStatus } from "../integrations/gmail-sender-status.viewmodel";
 import type { GmailChecklistView, GmailSenderWidgetViewModel } from "../integrations/gmail-sender-widget.component";
 import { GMAIL_PATH } from "../integrations/gmail.url";
-import { GMAIL_CONFIRM_FAILED_MESSAGES } from "../integrations/gmail.viewmodel";
-import { GMAIL_CONNECT_DISCLAIMER_ID, GMAIL_LOCK_LABELS } from "../integrations/integrations-index.viewmodel";
+import { gmailConfirmFailedMessages } from "../integrations/gmail.viewmodel";
+import { GMAIL_CONNECT_DISCLAIMER_ID, gmailLockLabels } from "../integrations/integrations-index.viewmodel";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import {
 	buildReadlistGmailUrl,
@@ -223,7 +223,9 @@ export function gmailSenderRoutingFor(input: {
 	return new Map(input.mappings.map((sender): [ForwardableSender, GmailSenderRouting] => [sender.senderEmail, routingOf({ ...input, sender })]));
 }
 
-const LABEL_LIST = new Intl.ListFormat(DEFAULT_LOCALE, { style: "long", type: "conjunction" });
+function labelList() {
+	return new Intl.ListFormat(currentReaderLocale(), { style: "long", type: "conjunction" });
+}
 
 function routedNote(input: { routing: GmailSenderRouting | undefined; readlists: readonly ReadlistRef[] }): string {
 	assert(input.routing, "an elsewhere row has a routing");
@@ -233,7 +235,7 @@ function routedNote(input: { routing: GmailSenderRouting | undefined; readlists:
 		assert(readlist, "a routed sender's readlist resolves to a reader readlist");
 		return readlist.label;
 	});
-	return t("readlistGmail.routedNote", { readlists: LABEL_LIST.format([DEFAULT_READLIST_LABEL, ...labels]) });
+	return t("readlistGmail.routedNote", { readlists: labelList().format([DEFAULT_READLIST_LABEL, ...labels]) });
 }
 
 function checklistIntro(label: string): string {
@@ -352,9 +354,11 @@ function toPicker(input: ReadlistGmailSendersInput): ReadlistGmailPickerViewMode
 	};
 }
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
-const GMAIL_DISCONNECTING_MESSAGE = t("readlistGmail.disconnecting");
+function gmailDisconnectingMessage() {
+	return t("readlistGmail.disconnecting");
+}
 
 function gmailLink(input: { key: string; label: string; track: Track }): ReadlistGmailLink {
 	return { key: input.key, label: input.label, href: input.track({ href: GMAIL_PATH, content: input.key }) };
@@ -381,7 +385,7 @@ function promptLock(input: ReadlistGmailSendersInput): { offer: UpgradeOffer | u
 const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSendersInput) => SectionView> = {
 	upgrade: (input) => ({
 		...NO_VIEW,
-		prompt: buildLockableGmailConnectionPrompt({ canConnectGmail: false, message: "", content: "connect-gmail", label: GMAIL_LOCK_LABELS[gmailConnectionState(input.connection)], variant: "primary", fields: [], track: trackerFor(input.surface), lock: promptLock(input) }),
+		prompt: buildLockableGmailConnectionPrompt({ canConnectGmail: false, message: "", content: "connect-gmail", label: gmailLockLabels()[gmailConnectionState(input.connection)], variant: "primary", fields: [], track: trackerFor(input.surface), lock: promptLock(input) }),
 		links: input.connection === undefined ? [] : [gmailLink({ key: "manage-gmail-newsletters", label: t("readlistGmail.manage"), track: trackerFor(input.surface) })],
 	}),
 	connect: (input) => ({
@@ -391,7 +395,7 @@ const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSende
 			disclaimer: { confirmPopoverId: GMAIL_CONNECT_DISCLAIMER_ID, href: trackerFor(input.surface)({ href: GMAIL_CONNECT_PATH, content: "connect-gmail" }) },
 		},
 	}),
-	disconnecting: () => ({ ...NO_VIEW, notes: [GMAIL_DISCONNECTING_MESSAGE] }),
+	disconnecting: () => ({ ...NO_VIEW, notes: [gmailDisconnectingMessage()] }),
 	reconnect: (input) => ({
 		...NO_VIEW,
 		prompt: connectedOf(input).revokedAt === undefined
@@ -410,7 +414,7 @@ const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSende
 		const confirmError = connectedOf(input).lastConfirmError;
 		return {
 			...NO_VIEW,
-			notes: [confirmError === undefined ? GMAIL_WAITING_CONFIRMATION_MESSAGE : GMAIL_CONFIRM_FAILED_MESSAGES[confirmError.reason]],
+			notes: [confirmError === undefined ? gmailWaitingConfirmationMessage() : gmailConfirmFailedMessages()[confirmError.reason]],
 			links: [gmailLink({ key: "finish-gmail-setup", label: t("readlistGmail.finishSetup"), track: trackerFor(input.surface) })],
 		};
 	},
@@ -434,8 +438,8 @@ export function toReadlistGmailSenders(input: ReadlistGmailSendersInput): Readli
 		&& (state === "picker" || state === "awaiting" || state === "filter-failed");
 	const prompt = showModifyReconnect ? buildLockableGmailConnectionPrompt({
 		canConnectGmail: true,
-		message: GMAIL_MODIFY_RECONNECT.message,
-		content: "grant-modify-access", label: GMAIL_MODIFY_RECONNECT.label, variant: "primary", fields: [{ name: "intent", value: "modify" }], track: trackerFor(input.surface), lock: promptLock(input),
+		message: gmailModifyReconnect().message,
+		content: "grant-modify-access", label: gmailModifyReconnect().label, variant: "primary", fields: [{ name: "intent", value: "modify" }], track: trackerFor(input.surface), lock: promptLock(input),
 	}) : view.prompt;
 	const picker = readlistGmailPickerVisible(state) ? toPicker(input) : undefined;
 	const selection: ReadlistGmailSelection = picker === undefined

@@ -2235,6 +2235,9 @@ importers:
       '@packages/domain':
         specifier: workspace:*
         version: link:../domain
+      '@packages/translations':
+        specifier: workspace:*
+        version: link:../translations
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -2743,6 +2746,9 @@ importers:
       '@packages/storage-client':
         specifier: workspace:*
         version: link:../storage-client
+      '@packages/translations':
+        specifier: workspace:*
+        version: link:../translations
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -2792,6 +2798,9 @@ importers:
       '@packages/ui-icons':
         specifier: workspace:*
         version: link:../ui-icons
+      '@packages/web-analytics':
+        specifier: workspace:*
+        version: link:../web-analytics
       '@packages/web-session':
         specifier: workspace:*
         version: link:../web-session

@@ -1,12 +1,12 @@
 import { MAX_PDF_PAGES } from "@packages/crawl-article";
-import { PRICING_PLANS } from "@packages/web-shell";
+import { pricingPlans } from "@packages/web-shell";
 import type { AdvertisedClientNameInGroup } from "@packages/supported-clients";
 import type { IconName } from "@packages/ui-icons";
 
 import { STRIPE_TRIAL_PERIOD_DAYS } from "../../../domain/stripe/stripe-trial-config";
-import { AI_ASSISTANTS_OR } from "../../shared/client-enumerations";
-import { FREE_PRICE_STATEMENT, RENEWAL_PRICES, SAVES_STAY_STATEMENT } from "../../price-statement";
-import { CANONICAL_SLOGAN } from "../../slogans";
+import { aiAssistantsOr } from "../../shared/client-enumerations";
+import { freePriceStatement, renewalPrices, savesStayStatement } from "../../price-statement";
+import { canonicalSlogan } from "../../slogans";
 
 export interface HomeWayLink {
 	readonly label: string;
@@ -184,152 +184,154 @@ const HOME_MOBILE_APP_FAQ_BY_CLIENT = {
 	android: "An Android app on Google Play that saves from the share sheet.",
 } as const satisfies Record<AdvertisedClientNameInGroup<"nativeApp">, string>;
 
-export const HOME_CONTENT = {
-	hero: {
-		arrivalEyebrow: "You just read that in Readplace.",
-		positioningEyebrow: "The #1 free read-it-later app",
-		title: "Save anything to read later. Read only what's worth it.",
-		subhead:
-			"Readplace is a free read-it-later app. Save any article, newsletter, or PDF in one click — from your browser, your phone, or an AI chat — and it opens on a clean page with the reading time and an AI TL;DR at the top, so forty saved links become the four worth reading tonight. Your copy stays readable even if the original goes down.",
-		pasteLabel: "Article URL",
-		pastePlaceholder: "https://example.com/article",
-		pasteCtaLabel: "Open in reader view",
-		reassurance: "Free. No account. Articles and PDFs.",
-		saveLastViewLabel: "Save the {host} article",
-		saveLastViewFallbackLabel: "Save that article",
-		saveLastViewLead: "Or paste another link",
-	},
-	ways: {
-		title: "Every way to save.",
-		noteLead: `Readplace's PDF extraction doesn't hallucinate the way an LLM can — Tesseract reads the text off the pixels directly, up to ${MAX_PDF_PAGES} pages.`,
-		noteLink: {
-			label: "How PDF extraction works",
-			href: "/pdf-ocr",
-			content: "pdf",
+export function homeContent() {
+	return {
+		hero: {
+			arrivalEyebrow: "You just read that in Readplace.",
+			positioningEyebrow: "The #1 free read-it-later app",
+			title: "Save anything to read later. Read only what's worth it.",
+			subhead:
+				"Readplace is a free read-it-later app. Save any article, newsletter, or PDF in one click — from your browser, your phone, or an AI chat — and it opens on a clean page with the reading time and an AI TL;DR at the top, so forty saved links become the four worth reading tonight. Your copy stays readable even if the original goes down.",
+			pasteLabel: "Article URL",
+			pastePlaceholder: "https://example.com/article",
+			pasteCtaLabel: "Open in reader view",
+			reassurance: "Free. No account. Articles and PDFs.",
+			saveLastViewLabel: "Save the {host} article",
+			saveLastViewFallbackLabel: "Save that article",
+			saveLastViewLead: "Or paste another link",
 		},
-	},
-	assistant: {
-		title: "Or let your AI assistant do it.",
-		bodyLead: "Ask",
-		bodyTail:
-			"to save the original sources of your research to readplace.com. Sign in once, and your assistant can save links to your readlist and read the list back inside the conversation — no extension, no app, no tab switch.",
-		linkLabel: "Connect your assistant",
-		linkHref: "/mcp",
-		trackContent: "mcp",
-	},
-	proof: {
-		title: "Save an article. Read it later.",
-		videoAriaLabel:
-			"Pinning Readplace to the Chrome toolbar, then saving the page in one click",
-		quote:
-			"The app works really well. It has really made it easier to save articles, and I haven't experienced any issues at all — it just works.",
-		quoteAttribution: "Matthew Motz, early user",
-		founderLead: "Fayner Brack is the Founder & CEO of Readplace. She wrote",
-		founderJsCookieLink: {
-			label: "js-cookie",
-			href: "https://www.jsdelivr.com/package/npm/js-cookie",
+		ways: {
+			title: "Every way to save.",
+			noteLead: `Readplace's PDF extraction doesn't hallucinate the way an LLM can — Tesseract reads the text off the pixels directly, up to ${MAX_PDF_PAGES} pages.`,
+			noteLink: {
+				label: "How PDF extraction works",
+				href: "/pdf-ocr",
+				content: "pdf",
+			},
 		},
-		founderMid:
-			"which browsers download about 1.5 billion times a month, and ran her own reading on Gmail filters and Reddit automations for ten years before turning it into Readplace. That decade showed the bottleneck was never saving. It was",
-		founderLink: {
-			label: "deciding what NOT to read",
-			href: "/view?url=https://fagnerbrack.com/whats-the-point-to-save-articles-youll-never-read-22d07f6609ad",
-			content: "what-not-to-read",
+		assistant: {
+			title: "Or let your AI assistant do it.",
+			bodyLead: "Ask",
+			bodyTail:
+				"to save the original sources of your research to readplace.com. Sign in once, and your assistant can save links to your readlist and read the list back inside the conversation — no extension, no app, no tab switch.",
+			linkLabel: "Connect your assistant",
+			linkHref: "/mcp",
+			trackContent: "mcp",
 		},
-		founderClose:
-			"Omnivore shut down in November 2024, and Pocket followed on July 8, 2025. Readplace is built in public, one feature at a time, and this page says what works today rather than promising what doesn't exist yet.",
-	},
-	principle: {
-		title: "My personal promise to you",
-		avatarAlt: "Fayner Brack",
-		body: "It will not grow social feeds, public collections, or silent browsing-history capture. Those apps grow daily active users by encouraging saving. Readplace is for reading what matters, not saving more.",
-		signature: "— Fayner Brack, Founder & CEO",
-	},
-	pricing: {
-		titleBefore: "Free within daily limits, with no card. Or upgrade for",
-		priceAmount: PRICING_PLANS.yearly.periodDisplay,
-		titleAfter: `(${PRICING_PLANS.yearly.monthlyDisplay} a month, billed yearly) or ${PRICING_PLANS.monthly.periodDisplay}.`,
-		savesStay: SAVES_STAY_STATEMENT,
-		panelCtaLabel: `Try Readplace free for ${TRIAL_DAYS} days`,
-		ctaNote: "Google, Apple, or an email address — about twenty seconds. No card unless you upgrade.",
-		freePanel: {
-			name: "Free",
-			monthlyDisplay: "$0",
-			billedNote: "No card. New saves within daily limits.",
-			ctaLabel: "Create a free account",
+		proof: {
+			title: "Save an article. Read it later.",
+			videoAriaLabel:
+				"Pinning Readplace to the Chrome toolbar, then saving the page in one click",
+			quote:
+				"The app works really well. It has really made it easier to save articles, and I haven't experienced any issues at all — it just works.",
+			quoteAttribution: "Matthew Motz, early user",
+			founderLead: "Fayner Brack is the Founder & CEO of Readplace. She wrote",
+			founderJsCookieLink: {
+				label: "js-cookie",
+				href: "https://www.jsdelivr.com/package/npm/js-cookie",
+			},
+			founderMid:
+				"which browsers download about 1.5 billion times a month, and ran her own reading on Gmail filters and Reddit automations for ten years before turning it into Readplace. That decade showed the bottleneck was never saving. It was",
+			founderLink: {
+				label: "deciding what NOT to read",
+				href: "/view?url=https://fagnerbrack.com/whats-the-point-to-save-articles-youll-never-read-22d07f6609ad",
+				content: "what-not-to-read",
+			},
+			founderClose:
+				"Omnivore shut down in November 2024, and Pocket followed on July 8, 2025. Readplace is built in public, one feature at a time, and this page says what works today rather than promising what doesn't exist yet.",
 		},
-		freePlanLink: { label: "What the free plan includes", href: "/free-read-it-later-app" },
-		assurances: [
-			"Export a list of every article you saved, as JSON, anytime — even after you cancel.",
-			"Stop paying and the account moves to the free plan instead of going dark — every saved article stays readable, and saving keeps working within daily limits.",
-			"No venture capital, no ads — revenue comes from subscriptions.",
-			"Hosted in Sydney under the Australian Privacy Act. No 3rd-party trackers, no data resale.",
-		],
-		sourceLead: "The code is",
-		sourceLink: {
-			label: "source-available on GitHub",
-			href: "https://github.com/Readplace/readplace.com",
+		principle: {
+			title: "My personal promise to you",
+			avatarAlt: "Fayner Brack",
+			body: "It will not grow social feeds, public collections, or silent browsing-history capture. Those apps grow daily active users by encouraging saving. Readplace is for reading what matters, not saving more.",
+			signature: "— Fayner Brack, Founder & CEO",
 		},
-		sourceClose:
-			"— the branch that moves a cancelled account to the free plan, and the export route with no subscription gate, are there to read. No licence grants reuse rights.",
-	},
-	faq: {
-		title: "Questions",
-		items: [
-			{
-				question: "What is Readplace?",
-				answer: `A free read-it-later app built from a ten-year personal reading system. Save an article from a browser extension, ${Object.values(HOME_SHARE_SHEET_BY_CLIENT).join(", ")}, an AI assistant like ${AI_ASSISTANTS_OR}, a bulk import of an old export file, or by pasting the link on this page — then read it in a clean reader view, with an AI TL;DR on every article to help you choose what is worth your time.`,
+		pricing: {
+			titleBefore: "Free within daily limits, with no card. Or upgrade for",
+			priceAmount: pricingPlans().yearly.periodDisplay,
+			titleAfter: `(${pricingPlans().yearly.monthlyDisplay} a month, billed yearly) or ${pricingPlans().monthly.periodDisplay}.`,
+			savesStay: savesStayStatement(),
+			panelCtaLabel: `Try Readplace free for ${TRIAL_DAYS} days`,
+			ctaNote: "Google, Apple, or an email address — about twenty seconds. No card unless you upgrade.",
+			freePanel: {
+				name: "Free",
+				monthlyDisplay: "$0",
+				billedNote: "No card. New saves within daily limits.",
+				ctaLabel: "Create a free account",
 			},
-			{
-				question: "Is Readplace free?",
-				answer: `Yes. ${FREE_PRICE_STATEMENT}`,
+			freePlanLink: { label: "What the free plan includes", href: "/free-read-it-later-app" },
+			assurances: [
+				"Export a list of every article you saved, as JSON, anytime — even after you cancel.",
+				"Stop paying and the account moves to the free plan instead of going dark — every saved article stays readable, and saving keeps working within daily limits.",
+				"No venture capital, no ads — revenue comes from subscriptions.",
+				"Hosted in Sydney under the Australian Privacy Act. No 3rd-party trackers, no data resale.",
+			],
+			sourceLead: "The code is",
+			sourceLink: {
+				label: "source-available on GitHub",
+				href: "https://github.com/Readplace/readplace.com",
 			},
-			{
-				question: "Do I need a credit card to start?",
-				answer: `No. An account is free, within daily limits on new saves, and no card is asked for, in the first ${TRIAL_DAYS} days or after them. A card is asked for only when you upgrade: ${RENEWAL_PRICES}`,
-			},
-			{
-				question: "What happens to my articles if I stop paying?",
-				answer:
-					"You keep every one of them, and the account moves to the free plan: you can keep saving, reading, highlighting and importing within daily limits, and export a list of every article as JSON. The Inbox, Next read, Past reads, readlist purpose filtering and Gmail need a paid plan.",
-			},
-			{
-				question: "How do I get my readlist out?",
-				answer:
-					"Request an export from the account page, paying or not. You get one JSON file listing every article you saved — URL, title, site, excerpt, read status and dates — with each article's highlights and notes, by an emailed link that works for 7 days. It does not include article text.",
-			},
-			{
-				question: "Can I bring my Pocket export?",
-				answer:
-					"Yes, and you can do it before making an account. Upload the file on the import page; the account comes at the end.",
-			},
-			{
-				question: "Is there a mobile app?",
-				answer: Object.values(HOME_MOBILE_APP_FAQ_BY_CLIENT).join(" "),
-			},
-			{
-				question: "Does Readplace hallucinate text when extracting PDFs?",
-				answer:
-					"No. Tesseract OCR does the recognition deterministically, character by character, on the actual pixels of the page. The AI is only allowed to restore structural markup — paragraphs, headings, lists — and a document-diff then rejects any word it tried to add or remove. The words you read are the words that were on the page.",
-			},
-			{
-				question: "Where does my data live?",
-				answer:
-					"Accounts and saved articles are stored on AWS in Sydney, under the Australian Privacy Act. Article text is sent to an AI provider to write summaries. No data resale.",
-			},
-			{
-				question: "Who runs Readplace?",
-				answer:
-					"Fayner Brack is the Founder & CEO. Readplace has no venture capital, runs no ads and sells no data; revenue comes from subscriptions. The code is source-available on GitHub.",
-			},
-		] as const satisfies readonly HomeFaqEntry[],
-	},
-	close: {
-		title: "Your own reading answers this better than this page can.",
-		installLabel: "Every way to save",
-		installHref: "/install",
-		importLabel: "Import your links",
-		importHref: "/import",
-		signoff: `Built in Australia, one feature at a time. ${CANONICAL_SLOGAN}`,
-	},
-} as const;
+			sourceClose:
+				"— the branch that moves a cancelled account to the free plan, and the export route with no subscription gate, are there to read. No licence grants reuse rights.",
+		},
+		faq: {
+			title: "Questions",
+			items: [
+				{
+					question: "What is Readplace?",
+					answer: `A free read-it-later app built from a ten-year personal reading system. Save an article from a browser extension, ${Object.values(HOME_SHARE_SHEET_BY_CLIENT).join(", ")}, an AI assistant like ${aiAssistantsOr()}, a bulk import of an old export file, or by pasting the link on this page — then read it in a clean reader view, with an AI TL;DR on every article to help you choose what is worth your time.`,
+				},
+				{
+					question: "Is Readplace free?",
+					answer: `Yes. ${freePriceStatement()}`,
+				},
+				{
+					question: "Do I need a credit card to start?",
+					answer: `No. An account is free, within daily limits on new saves, and no card is asked for, in the first ${TRIAL_DAYS} days or after them. A card is asked for only when you upgrade: ${renewalPrices()}`,
+				},
+				{
+					question: "What happens to my articles if I stop paying?",
+					answer:
+						"You keep every one of them, and the account moves to the free plan: you can keep saving, reading, highlighting and importing within daily limits, and export a list of every article as JSON. The Inbox, Next read, Past reads, readlist purpose filtering and Gmail need a paid plan.",
+				},
+				{
+					question: "How do I get my readlist out?",
+					answer:
+						"Request an export from the account page, paying or not. You get one JSON file listing every article you saved — URL, title, site, excerpt, read status and dates — with each article's highlights and notes, by an emailed link that works for 7 days. It does not include article text.",
+				},
+				{
+					question: "Can I bring my Pocket export?",
+					answer:
+						"Yes, and you can do it before making an account. Upload the file on the import page; the account comes at the end.",
+				},
+				{
+					question: "Is there a mobile app?",
+					answer: Object.values(HOME_MOBILE_APP_FAQ_BY_CLIENT).join(" "),
+				},
+				{
+					question: "Does Readplace hallucinate text when extracting PDFs?",
+					answer:
+						"No. Tesseract OCR does the recognition deterministically, character by character, on the actual pixels of the page. The AI is only allowed to restore structural markup — paragraphs, headings, lists — and a document-diff then rejects any word it tried to add or remove. The words you read are the words that were on the page.",
+				},
+				{
+					question: "Where does my data live?",
+					answer:
+						"Accounts and saved articles are stored on AWS in Sydney, under the Australian Privacy Act. Article text is sent to an AI provider to write summaries. No data resale.",
+				},
+				{
+					question: "Who runs Readplace?",
+					answer:
+						"Fayner Brack is the Founder & CEO. Readplace has no venture capital, runs no ads and sells no data; revenue comes from subscriptions. The code is source-available on GitHub.",
+				},
+			] as const satisfies readonly HomeFaqEntry[],
+		},
+		close: {
+			title: "Your own reading answers this better than this page can.",
+			installLabel: "Every way to save",
+			installHref: "/install",
+			importLabel: "Import your links",
+			importHref: "/import",
+			signoff: `Built in Australia, one feature at a time. ${canonicalSlogan()}`,
+		},
+	} as const;
+}

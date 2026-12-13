@@ -1,6 +1,6 @@
 import type { ArticleStatus } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, type ReadlistRef } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
 import { READLIST_KIND_ICON } from "../../shared/readlist-kind-icon";
@@ -15,7 +15,7 @@ export interface MarkStatusConfirmViewModel {
 
 export const MARK_STATUS_ACK_NEVER = "never";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 /**
  * The `readlist-mark-status-confirm-` prefix is load-bearing, not cosmetic: a

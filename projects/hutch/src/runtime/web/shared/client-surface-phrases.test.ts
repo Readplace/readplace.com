@@ -1,40 +1,55 @@
 import assert from "node:assert/strict";
 import { ADVERTISED_CLIENTS } from "@packages/supported-clients";
+import { withReaderLocale } from "@packages/translations/reader-locale";
 import {
-	CONNECTED_APPS_PHRASE,
-	FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE,
-	FULL_PAGE_CAPTURE_PHRASE,
-	SAVE_SURFACES_PHRASE,
-	SAVE_SURFACES_SHORT_PHRASE,
+	connectedAppsPhrase,
+	fullPageCaptureAlternativesPhrase,
+	fullPageCapturePhrase,
+	saveSurfacesPhrase,
+	saveSurfacesShortPhrase,
 } from "./client-surface-phrases";
 
 const ALL_PHRASES = [
-	SAVE_SURFACES_PHRASE,
-	SAVE_SURFACES_SHORT_PHRASE,
-	FULL_PAGE_CAPTURE_PHRASE,
-	FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE,
-	CONNECTED_APPS_PHRASE,
+	saveSurfacesPhrase(),
+	saveSurfacesShortPhrase(),
+	fullPageCapturePhrase(),
+	fullPageCaptureAlternativesPhrase(),
+	connectedAppsPhrase(),
 ];
 
 describe("client surface phrases", () => {
 	it("pins the welcome-email save-surfaces phrase", () => {
-		assert.equal(SAVE_SURFACES_PHRASE, "your browser, your phone, or your AI assistant");
+		assert.equal(saveSurfacesPhrase(), "your browser, your phone, or your AI assistant");
 	});
 
 	it("pins the queue empty-state save-surfaces phrase", () => {
-		assert.equal(SAVE_SURFACES_SHORT_PHRASE, "your browser, phone, or AI assistant");
+		assert.equal(saveSurfacesShortPhrase(), "your browser, phone, or AI assistant");
 	});
 
 	it("pins the save-tip full-page-capture phrase", () => {
-		assert.equal(FULL_PAGE_CAPTURE_PHRASE, "the browser extension and the iPhone or Android app");
+		assert.equal(fullPageCapturePhrase(), "the browser extension and the iPhone or Android app");
 	});
 
 	it("pins the reader-failed full-page-capture alternatives phrase", () => {
-		assert.equal(FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE, "the browser extension or the iPhone or Android app");
+		assert.equal(fullPageCaptureAlternativesPhrase(), "the browser extension or the iPhone or Android app");
 	});
 
 	it("pins the reset-password connected-apps phrase", () => {
-		assert.equal(CONNECTED_APPS_PHRASE, "the browser extension, the iPhone or Android app, AI assistants, and the Obsidian plugin");
+		assert.equal(connectedAppsPhrase(), "the browser extension, the iPhone or Android app, AI assistants, and the Obsidian plugin");
+	});
+
+	it("lists the queue empty-state save surfaces the way the reader's locale writes a list", () => {
+		assert.equal(
+			withReaderLocale("en-AU", () => saveSurfacesShortPhrase()),
+			"your browser, phone or AI assistant",
+		);
+	});
+
+	it("lists the connected apps the way the reader's locale writes a list", () => {
+		assert.equal(
+			withReaderLocale("en-AU", () => connectedAppsPhrase()),
+			"the browser extension, the iPhone or Android app, AI assistants and the Obsidian plugin",
+		);
 	});
 
 	it("never names a strict subset of a group's advertised clients", () => {

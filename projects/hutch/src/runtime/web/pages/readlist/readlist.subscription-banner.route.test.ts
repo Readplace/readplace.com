@@ -3,7 +3,7 @@ import { JSDOM } from "jsdom";
 import request from "supertest";
 import { useTestServer, loginAgent } from "../../../test-app";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
-import { PRICE_STATEMENT, RENEWAL_PRICES, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { priceStatement, renewalPrices, savesStayStatement } from "../../price-statement";
 import { SUBSCRIBE_PLANS_POPOVER_ID } from "../../shared/subscribe-plans/subscribe-plans.component";
 
 const useApp = useTestServer();
@@ -120,8 +120,8 @@ describe("Readlist page banner state", () => {
 		expect(fallback.classList.contains("subscribe-plans__fallback")).toBe(true);
 		expect(fallback.getAttribute("href")).toContain("utm_content=subscribe");
 		expect(pricingLines(banner)).toEqual({
-			price: [`${PRICE_STATEMENT} Cancel anytime.`],
-			savesStay: [SAVES_STAY_STATEMENT],
+			price: [`${priceStatement()} Cancel anytime.`],
+			savesStay: [savesStayStatement()],
 		});
 		expect(subscribePlanKeys(doc)).toEqual(["yearly", "monthly"]);
 	});
@@ -153,7 +153,7 @@ describe("Readlist page banner state", () => {
 		assert(ctaHref, "resubscribe CTA must have an href");
 		expect(ctaHref).toContain("/account");
 		expect(ctaHref).toContain("utm_content=resubscribe");
-		expect(pricingLines(banner)).toEqual({ price: [RENEWAL_PRICES], savesStay: [SAVES_STAY_STATEMENT] });
+		expect(pricingLines(banner)).toEqual({ price: [renewalPrices()], savesStay: [savesStayStatement()] });
 		expect(subscribePlanKeys(doc)).toEqual(["yearly", "monthly"]);
 	});
 
@@ -258,7 +258,7 @@ describe("Readlist page banner state", () => {
 		assert(ctaHref, "free-plan banner CTA must have an href");
 		expect(ctaHref).toContain("/account");
 		expect(ctaHref).toContain("utm_content=resubscribe");
-		expect(pricingLines(banner)).toEqual({ price: [RENEWAL_PRICES], savesStay: [SAVES_STAY_STATEMENT] });
+		expect(pricingLines(banner)).toEqual({ price: [renewalPrices()], savesStay: [savesStayStatement()] });
 		expect(subscribePlanKeys(doc)).toEqual(["yearly", "monthly"]);
 	});
 

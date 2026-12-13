@@ -316,6 +316,7 @@ import type {
 	SetQueueDigestOptOut,
 	SetKindleAddress,
 	SetUserAppearance,
+	SetUserLocale,
 	SetUserDisplayName,
 	AllocateSavedAt,
 	AllocateSavedAtSequence,
@@ -398,6 +399,7 @@ export interface AuthBundle {
 	findUserPasswordStatus: FindUserPasswordStatus;
 	findUserContactByUserId: FindUserContactByUserId;
 	setUserAppearance: SetUserAppearance;
+	setUserLocale: SetUserLocale;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
 	setKindleAddress: SetKindleAddress;
 	setUserDisplayName: SetUserDisplayName;

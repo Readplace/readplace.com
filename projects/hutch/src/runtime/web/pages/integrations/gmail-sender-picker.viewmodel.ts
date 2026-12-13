@@ -1,10 +1,10 @@
 import type { DiscoveredGmailSender, ForwardableSender, GmailMapping } from "@packages/domain/gmail";
 import type { NewsletterDetection, NewsletterRecognition } from "@packages/domain/newsletter-catalog";
 import { GMAIL_SENDER_OPTION_LIMIT, type GmailPickerState } from "./gmail.url";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 export type GmailSenderResultsState =
 	| "no-discovered-senders"

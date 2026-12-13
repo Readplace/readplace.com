@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { NewsletterLinkCount } from "@packages/domain/article";
 import { INBOX_PATH } from "@packages/domain/inbox";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 import type { PageBody } from "@packages/web-shell";
 import { render, renderAlert, withInternalTracking } from "@packages/web-shell";
@@ -13,7 +13,7 @@ import {
 	NEWSLETTER_LINKS_RESTORE_PATH,
 } from "./newsletter-links.url";
 
-const { t, tPlural } = translator(inbox, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(inbox);
 
 const NEWSLETTER_LINKS_RESTORE_TEMPLATE = readFileSync(
 	join(__dirname, "newsletter-links-restore.template.html"),

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ReadlistSlug, readlistFitChoiceLabel } from "@packages/domain/readlist";
 import type { ReadlistFitOverride } from "@packages/provider-contracts/article-store";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { type AppSurface, type LocalTime, render, renderConfirmPopover, toAbsoluteDate, withInternalTracking, withSurface } from "@packages/web-shell";
 import { readlistFitOverrideDeletePath } from "./readlist.url";
@@ -14,7 +14,7 @@ const CHOICES_SOURCE = "queue-preferences";
 
 const INFO_POPOVER_ID = "readlist-choices-info";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 export type ReadlistFitChoices = readonly ReadlistFitOverride[];
 
@@ -38,7 +38,7 @@ export function renderReadlistFitChoices(input: {
 		return {
 			id: choice.id,
 			parts: [label, ...anchorParts, choice.host],
-			createdAt: toAbsoluteDate({ iso: choice.createdAt.toISOString() }),
+			createdAt: toAbsoluteDate({ iso: choice.createdAt.toISOString(), locale: currentReaderLocale() }),
 			action: withSurface(withInternalTracking(
 				readlistFitOverrideDeletePath(input.readlist.slug, choice.id),
 				{ source: CHOICES_SOURCE, content: "remove-choice" },

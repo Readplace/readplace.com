@@ -1,6 +1,6 @@
-import { PRICING_PLANS } from "@packages/web-shell";
+import { pricingPlans } from "@packages/web-shell";
 import { STRIPE_TRIAL_PERIOD_DAYS } from "../../../domain/stripe/stripe-trial-config";
-import { FIRST_DAYS_STATEMENT, FREE_PLAN_STATEMENT } from "../../price-statement";
+import { firstDaysStatement, freePlanStatement } from "../../price-statement";
 
 const AI_PLAN_MONTHLY_USD = 200;
 const MONTHS_PER_YEAR = 12;
@@ -18,10 +18,12 @@ interface HomeCompareFeature {
 	readonly label: string;
 }
 
-export const HOME_COMPARE_PRICES: readonly HomeComparePrice[] = [
-	{ key: "month", label: "Per month", readplace: PRICING_PLANS.yearly.monthlyDisplay, ai: AI_PLAN_MONTHLY },
-	{ key: "year", label: "Per year", readplace: PRICING_PLANS.yearly.totalDisplay, ai: AI_PLAN_YEARLY },
-];
+export function homeComparePrices(): readonly HomeComparePrice[] {
+	return [
+		{ key: "month", label: "Per month", readplace: pricingPlans().yearly.monthlyDisplay, ai: AI_PLAN_MONTHLY },
+		{ key: "year", label: "Per year", readplace: pricingPlans().yearly.totalDisplay, ai: AI_PLAN_YEARLY },
+	];
+}
 
 export const HOME_COMPARE_FEATURES: readonly HomeCompareFeature[] = [
 	{ key: "read-later", label: "Saves articles to read later" },
@@ -30,20 +32,22 @@ export const HOME_COMPARE_FEATURES: readonly HomeCompareFeature[] = [
 	{ key: "newsletters", label: "Saves links from your newsletters" },
 ];
 
-export const HOME_COMPARE_CONTENT = {
-	ariaLabel: "Readplace versus Claude and ChatGPT",
-	titleLead: "Your reading list for ",
-	titleHighlight: PRICING_PLANS.yearly.monthlyDisplay,
-	titleTail: ` a month, billed yearly — not ${AI_PLAN_MONTHLY} a month.`,
-	lede: `Claude's and ChatGPT's ${AI_PLAN_MONTHLY}/month plans cost ${AI_PLAN_YEARLY}/year each, and neither has a reading list. Readplace gives you one for ${PRICING_PLANS.yearly.totalDisplay}/year.`,
-	caption: "Price and reading features of Readplace, Claude Max 20x and ChatGPT Pro 200",
-	columns: {
-		feature: "Price and features",
-		readplace: "Readplace",
-		claude: "Claude Max 20x",
-		chatgpt: "ChatGPT Pro 200",
-	},
-	note: `Readplace prices show the yearly plan. Claude and ChatGPT bill these plans monthly only, as of ${CHECKED_ON}.`,
-	ctaLabel: `Try Readplace free for ${STRIPE_TRIAL_PERIOD_DAYS} days`,
-	ctaReassurance: `${FREE_PLAN_STATEMENT} ${FIRST_DAYS_STATEMENT}`,
-} as const;
+export function homeCompareContent() {
+	return {
+		ariaLabel: "Readplace versus Claude and ChatGPT",
+		titleLead: "Your reading list for ",
+		titleHighlight: pricingPlans().yearly.monthlyDisplay,
+		titleTail: ` a month, billed yearly — not ${AI_PLAN_MONTHLY} a month.`,
+		lede: `Claude's and ChatGPT's ${AI_PLAN_MONTHLY}/month plans cost ${AI_PLAN_YEARLY}/year each, and neither has a reading list. Readplace gives you one for ${pricingPlans().yearly.totalDisplay}/year.`,
+		caption: "Price and reading features of Readplace, Claude Max 20x and ChatGPT Pro 200",
+		columns: {
+			feature: "Price and features",
+			readplace: "Readplace",
+			claude: "Claude Max 20x",
+			chatgpt: "ChatGPT Pro 200",
+		},
+		note: `Readplace prices show the yearly plan. Claude and ChatGPT bill these plans monthly only, as of ${CHECKED_ON}.`,
+		ctaLabel: `Try Readplace free for ${STRIPE_TRIAL_PERIOD_DAYS} days`,
+		ctaReassurance: `${freePlanStatement()} ${firstDaysStatement()}`,
+	} as const;
+}

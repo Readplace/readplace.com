@@ -6,7 +6,7 @@ import type { ReadlistFitReaderVerdict, ReadlistSlug } from "@packages/domain/re
 import { decodeTrackerDestination } from "../../../domain/inbox/decode-tracker-destination";
 import { stripUtmParams } from "../../../domain/inbox/strip-utm-params";
 import { type InboxEmailFilter, writeInboxEmailFilter } from "./inbox-email-filter";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 import { buildInboxLinkFeedbackUrl } from "./inbox-link-feedback-url";
 import { buildInboxLinkFitUrl } from "./inbox-link-fit-url";
@@ -15,7 +15,7 @@ import { buildInboxLinkSaveUrl } from "./inbox-link-save-url";
 import type { InboxLinkCardReadlistFit } from "./inbox-readlist-fit";
 import { type SaveButtonState, toInboxSaveButtonViewModel } from "./inbox-save-button.viewmodel";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t } = readerTranslator(inbox);
 
 const FIT_CHOICE_KEYS = {
 	keep: "inboxLinkCard.fit.kept",
@@ -88,12 +88,14 @@ export interface InboxLinkCardViewModel {
  * card is in rather than that an element is absent. */
 export type CardStatusState = "working" | "stalled" | "failed" | "none";
 
-const CARD_STATUS_LABELS: Record<CardStatusState, string> = {
-	working: t("inboxLinkCard.status.working"),
-	stalled: t("inboxLinkCard.status.stalled"),
-	failed: t("inboxLinkCard.status.failed"),
-	none: "",
-};
+function cardStatusLabels(): Record<CardStatusState, string> {
+	return {
+		working: t("inboxLinkCard.status.working"),
+		stalled: t("inboxLinkCard.status.stalled"),
+		failed: t("inboxLinkCard.status.failed"),
+		none: "",
+	};
+}
 
 /** Derived from the link's own status rather than from whether the card is still
  * polling: a pending link that spent its poll budget stops polling without ever
@@ -162,7 +164,7 @@ function readlistFitView(input: {
 				text: t(FIT_CHOICE_KEYS[override.readerVerdict], { label }),
 				accent: override.readerVerdict === "keep",
 				reason: undefined,
-				chosenOn: toAbsoluteDate({ iso: override.createdAt.toISOString() }),
+				chosenOn: toAbsoluteDate({ iso: override.createdAt.toISOString(), locale: currentReaderLocale() }),
 			},
 			offer: override.readerVerdict === "keep" ? "drop" : "keep",
 		};
@@ -338,7 +340,7 @@ export function toInboxLinkCardViewModel(input: {
 		cardPollUrl,
 		domId: cardDomId(link.ordinal),
 		statusState,
-		statusLabel: CARD_STATUS_LABELS[statusState],
+		statusLabel: cardStatusLabels()[statusState],
 		...buildCardActions({
 			link,
 			emailId,

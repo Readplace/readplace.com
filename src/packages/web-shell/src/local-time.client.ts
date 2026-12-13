@@ -6,6 +6,7 @@
  * boosted navigations stay localised. Dependencies are injected so the browser
  * wiring lives in the build step and the module stays unit-testable.
  */
+import { type SupportedLocale, supportedLocaleOrDefault } from "@packages/translations/locale";
 import {
 	formatLocalInstant,
 	type LocalTimeStyle,
@@ -39,41 +40,46 @@ function absoluteStyleFor(mode: string | null): LocalTimeStyle {
 }
 
 export function initLocalTime(deps: LocalTimeDeps): { attach(): void } {
-	function localize(el: Element, timeZone: string): void {
+	function viewerZone(): { timeZone: string; locale: SupportedLocale } {
+		return { timeZone: deps.timeZone(), locale: supportedLocaleOrDefault(deps.document.documentElement.lang) };
+	}
+
+	function localize(el: Element, zone: { timeZone: string; locale: SupportedLocale }): void {
+		const { timeZone, locale } = zone;
 		const iso = el.getAttribute("datetime");
 		if (!isParseableIso(iso)) return;
 		const mode = el.getAttribute("data-local-time");
 		if (mode === "relative") {
 			// Relative text ("5m ago") is timezone-neutral, so leave it visible and
 			// only surface the localised absolute instant as a hover tooltip.
-			el.setAttribute("title", formatLocalInstant({ iso, style: "datetime", timeZone }));
+			el.setAttribute("title", formatLocalInstant({ iso, style: "datetime", timeZone, locale }));
 			return;
 		}
-		el.textContent = formatLocalInstant({ iso, style: absoluteStyleFor(mode), timeZone });
+		el.textContent = formatLocalInstant({ iso, style: absoluteStyleFor(mode), timeZone, locale });
 	}
 
 	function scan(): void {
 		// The viewer's zone is constant for the page, so resolve it once per scan
 		// rather than per element — a polling queue re-scans every few seconds.
-		const timeZone = deps.timeZone();
+		const zone = viewerZone();
 		const elements = deps.document.querySelectorAll(SELECTOR);
 		for (let i = 0; i < elements.length; i++) {
-			localize(elements[i], timeZone);
+			localize(elements[i], zone);
 		}
 	}
 
 	function tick(): void {
-		const timeZone = deps.timeZone();
+		const zone = viewerZone();
 		const now = deps.now();
 		const elements = deps.document.querySelectorAll(TICK_SELECTOR);
 		for (let i = 0; i < elements.length; i++) {
 			const el = elements[i];
 			const iso = el.getAttribute("datetime");
 			if (!isParseableIso(iso)) continue;
-			const current = toRelativeOrDate({ iso, now });
+			const current = toRelativeOrDate({ iso, now, locale: zone.locale });
 			el.setAttribute("data-local-time", current.mode);
 			el.textContent = current.label;
-			localize(el, timeZone);
+			localize(el, zone);
 		}
 	}
 

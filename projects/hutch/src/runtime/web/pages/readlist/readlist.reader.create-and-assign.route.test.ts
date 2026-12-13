@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 import request from "supertest";
 import { z } from "zod";
 import { loginAgent, useTestServer } from "../../../test-app";
-import { READLIST_LIMIT_MESSAGE } from "./readlist.error";
+import { readlistLimitMessage } from "./readlist.error";
 
 const useApp = useTestServer();
 
@@ -351,7 +351,7 @@ describe("the reader's create dialog, posted through htmx", () => {
 
 		expect(response.status).toBe(422);
 		expect(parse(response.text).querySelector("[data-test-readlist-create-error]")?.textContent).toBe(
-			READLIST_LIMIT_MESSAGE,
+			readlistLimitMessage(),
 		);
 		expect(pickerOptions(await openReader(agent, articleId))).toHaveLength(READLIST_MAX_PER_USER);
 	});

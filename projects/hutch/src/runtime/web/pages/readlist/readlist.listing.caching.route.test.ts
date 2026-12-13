@@ -45,7 +45,7 @@ describe("Browser listing caching (GET /queue)", () => {
 		expect(styleNonce(first.text)).not.toBe(styleNonce(second.text));
 		expect(first.headers.etag).toBe(second.headers.etag);
 		expect(first.headers["cache-control"]).toBe("private, max-age=5");
-		expect(varyFields(first.headers.vary)).toEqual(["accept", "origin", "cookie"]);
+		expect(varyFields(first.headers.vary)).toEqual(["accept", "accept-language", "origin", "cookie"]);
 	});
 
 	it("answers a revalidation of an unchanged listing with 304, no body, and the same validators", async () => {
@@ -63,7 +63,7 @@ describe("Browser listing caching (GET /queue)", () => {
 		expect(revalidated.text).toBe("");
 		expect(revalidated.headers.etag).toBe(etag);
 		expect(revalidated.headers["cache-control"]).toBe("private, max-age=5");
-		expect(varyFields(revalidated.headers.vary)).toEqual(["accept", "origin", "cookie"]);
+		expect(varyFields(revalidated.headers.vary)).toEqual(["accept", "accept-language", "origin", "cookie"]);
 	});
 
 	it("bumps the generation cookie on a save and re-ships the listing with the new card", async () => {
@@ -100,7 +100,7 @@ describe("Browser listing caching (GET /queue)", () => {
 
 		expect(otherListing.status).toBe(200);
 		expect(otherListing.headers["cache-control"]).toBe("private, max-age=5");
-		expect(varyFields(otherListing.headers.vary)).toEqual(["accept", "origin", "cookie"]);
+		expect(varyFields(otherListing.headers.vary)).toEqual(["accept", "accept-language", "origin", "cookie"]);
 		expect(otherListing.headers.etag?.startsWith('W/"')).toBe(true);
 		expect(otherListing.headers.etag).not.toBe(defaultListing.headers.etag);
 	});

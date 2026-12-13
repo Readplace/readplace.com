@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import type { IconName } from "@packages/ui-icons";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReader } from "@packages/translations/hutch-reader";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { type AlertContent, type AppSurface, CLICK_SURFACES, render, renderAlert, withInternalTracking, withSurface } from "@packages/web-shell";
 import { ACCOUNT_KINDLE_SECTION_HREF } from "../../pages/account/account.url";
 import {
@@ -19,7 +19,7 @@ import type { SendEpubDestination } from "./send-epub-email";
 const FORMS_TEMPLATE = readFileSync(join(__dirname, "send-epub-forms.template.html"), "utf-8");
 const NOTICE_LINK_TEMPLATE = readFileSync(join(__dirname, "send-epub-notice-link.template.html"), "utf-8");
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 type SendEpubPlacement = "menu" | "end-cta";
 
@@ -56,22 +56,24 @@ export function sendEpubRequestState(query: unknown): SendEpubRequestState {
 	};
 }
 
-const DESTINATIONS: readonly { destination: SendEpubDestination; content: string; iconName: IconName; label: string; ariaLabel: string }[] = [
-	{
-		destination: "kindle",
-		content: "send-to-kindle",
-		iconName: "book",
-		label: t("sendEpub.kindle.label"),
-		ariaLabel: t("sendEpub.kindle.ariaLabel"),
-	},
-	{
-		destination: "self",
-		content: "email-epub",
-		iconName: "mail",
-		label: t("sendEpub.self.label"),
-		ariaLabel: t("sendEpub.self.ariaLabel"),
-	},
-];
+function destinations(): readonly { destination: SendEpubDestination; content: string; iconName: IconName; label: string; ariaLabel: string }[] {
+	return [
+		{
+			destination: "kindle",
+			content: "send-to-kindle",
+			iconName: "book",
+			label: t("sendEpub.kindle.label"),
+			ariaLabel: t("sendEpub.kindle.ariaLabel"),
+		},
+		{
+			destination: "self",
+			content: "email-epub",
+			iconName: "mail",
+			label: t("sendEpub.self.label"),
+			ariaLabel: t("sendEpub.self.ariaLabel"),
+		},
+	];
+}
 
 export function renderSendEpubForms(input: { actions: SendEpubActions; placement: SendEpubPlacement }): string {
 	const { source } = input.actions;
@@ -81,7 +83,7 @@ export function renderSendEpubForms(input: { actions: SendEpubActions; placement
 		menu: input.placement === "menu",
 		articleUrl: input.actions.articleUrl,
 		returnPath: input.actions.returnPath,
-		forms: DESTINATIONS.map((entry) => {
+		forms: destinations().map((entry) => {
 			const ready = input.actions.ready === entry.destination;
 			return {
 				destination: entry.destination,

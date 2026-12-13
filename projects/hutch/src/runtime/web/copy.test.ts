@@ -10,6 +10,7 @@ const MIGRATED_DIRECTORIES: readonly string[] = [
 	"pages/account",
 	"pages/age-lock",
 	"pages/export",
+	"pages/import",
 	"pages/install",
 	"pages/integrations",
 	"pages/mcp",

@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { FindUserById } from "@packages/provider-contracts/auth";
 import { isAppShell, requireCspNonce, sendComponent } from "@packages/web-shell";
 import { ChromelessPage } from "../../base.component";
-import { APP_BACK_LINK } from "../../shared/native-app-links";
+import { appBackLink } from "../../shared/native-app-links";
 import { AccountNotIncludedPage } from "./account-not-included.component";
 import { NOT_INCLUDED_REASONS } from "./account.url";
 
@@ -25,7 +25,7 @@ export function initAccountNotIncludedRoutes(deps: { findUserById: FindUserById 
 			ChromelessPage(
 				AccountNotIncludedPage({
 					reason,
-					backLink: isAppShell(req) ? { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label } : undefined,
+					backLink: isAppShell(req) ? { href: appBackLink().topHref, label: appBackLink().label } : undefined,
 				}),
 				{ cspNonce: requireCspNonce(req), appearance: user.appearance ?? "system" },
 			),

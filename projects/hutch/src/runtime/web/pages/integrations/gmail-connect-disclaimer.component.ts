@@ -1,8 +1,8 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { render, renderConfirmPopover } from "@packages/web-shell";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 const GMAIL_CONNECT_DISCLAIMER_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions confirm-popover__buttons" method="POST" action="{{href}}">
 	<button class="btn btn--primary" type="submit" data-test-action="gmail-connect-ok" autofocus>{{okLabel}}</button>

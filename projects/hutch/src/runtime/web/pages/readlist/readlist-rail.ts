@@ -1,6 +1,6 @@
-import { HAND_PICKED, HAND_PICKED_SCOPE } from "./built-in-readlists";
+import { handPicked, HAND_PICKED_SCOPE } from "./built-in-readlists";
 import { DEFAULT_READLIST_SLUG, READLIST_MAX_PER_USER, type ReadlistSlug, type ReadlistRef } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import type { ReadlistContext } from "./readlist-context";
@@ -8,7 +8,7 @@ import { READLIST_ERROR_LIMIT } from "./readlist.error";
 import { HOME_READLIST_SAVED } from "./readlist-home";
 import { READLIST_PATH, READLIST_CREATE_PATH, buildReadlistUrl, readlistReturnQuery } from "./readlist.url";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 export interface ReadlistRailViewModel {
 	readlists: readonly ReadlistRef[];
@@ -43,7 +43,7 @@ export function buildReadlistRail(input: {
 			landing.searchParams.set("queue", input.context.state.readlist);
 		}
 	}
-	const readlists = [HAND_PICKED, ...input.context.readlists];
+	const readlists = [handPicked(), ...input.context.readlists];
 	const label = saved === home?.slug ? readlists.find(({ slug }) => slug === saved)?.label : undefined;
 	return {
 		home: home && { ...home, returnTo: landing.pathname + landing.search, status: label && t("readlistNav.home.saved", { label }) },

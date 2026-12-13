@@ -1,4 +1,5 @@
 import { importErrorMessageMapping } from "./import.error";
+import { withReaderLocale } from "@packages/translations/reader-locale";
 
 describe("importErrorMessageMapping", () => {
 	it("returns undefined when error_code is absent", () => {
@@ -64,6 +65,12 @@ describe("importErrorMessageMapping", () => {
 	it("maps import_url_no_links to the from-url no-links message", () => {
 		expect(importErrorMessageMapping({ error_code: "import_url_no_links" })).toBe(
 			"We couldn't find any outbound links on that page.",
+		);
+	});
+
+	it("reads the message in the reader's locale, which en-AU inherits from en-US", () => {
+		expect(withReaderLocale("en-AU", () => importErrorMessageMapping({ error_code: "import_no_urls" }))).toBe(
+			"We couldn't find any links in that file.",
 		);
 	});
 });

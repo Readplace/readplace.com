@@ -29,6 +29,10 @@
       "types": "./dist/shared/clipboard-copy/clipboard-copy.client.d.ts",
       "default": "./dist/shared/clipboard-copy/clipboard-copy.client.js"
     },
+    "./reader-locale-negotiation": {
+      "types": "./dist/reader-locale-negotiation.d.ts",
+      "default": "./dist/reader-locale-negotiation.js"
+    },
     "./client-bundles": "./client-bundles.js"
   },
   "typesVersions": {
@@ -47,6 +51,9 @@
       ],
       "clipboard-copy.client": [
         "./dist/shared/clipboard-copy/clipboard-copy.client.d.ts"
+      ],
+      "reader-locale-negotiation": [
+        "./dist/reader-locale-negotiation.d.ts"
       ]
     }
   },
@@ -64,6 +71,7 @@
     "@packages/supported-clients": "workspace:*",
     "@packages/translations": "workspace:*",
     "@packages/ui-icons": "workspace:*",
+    "@packages/web-analytics": "workspace:*",
     "@packages/web-session": "workspace:*",
     "handlebars": "4.7.10",
     "linkedom": "0.18.12",

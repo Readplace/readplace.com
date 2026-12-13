@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import type { IconName } from "@packages/ui-icons";
 import type { AppearanceSetting } from "./base.styles";
@@ -170,30 +170,33 @@ export interface BannerState {
 	cspNonce: CspNonce;
 }
 
-const { t } = translator(shell, DEFAULT_LOCALE);
+const { t } = readerTranslator(shell);
 
-const NAV_READLIST = { ...navItem({ key: "queue", label: t("nav.items.readlist"), path: "/queue?scope=home", method: "GET", iconName: "book" }), scope: "home" as const };
-const NAV_IMPORT = navItem({ key: "import", label: t("nav.items.import"), path: "/import", method: "GET", iconName: "file-down" });
-const NAV_INBOX = navItem({ key: "inbox", label: t("nav.items.inbox"), path: "/inbox", method: "GET", iconName: "news" });
-const NAV_INTEGRATIONS = navItem({
-	key: "integrations",
-	label: t("nav.items.integrations"),
-	path: "/newsletters",
-	method: "GET",
-	iconName: "plug",
-});
-
-const NAV_ACCOUNT = navItem({ key: "account", label: t("nav.items.account"), path: "/account", method: "GET", iconName: "user" });
-const NAV_BLOG = navItem({ key: "blog", label: t("nav.items.blog"), path: "/blog", method: "GET", iconName: "note" });
-const NAV_PRIVACY = navItem({ key: "privacy", label: t("nav.items.privacy"), path: "/privacy", method: "GET", iconName: "file" });
-const NAV_TERMS = navItem({ key: "terms", label: t("nav.items.terms"), path: "/terms", method: "GET", iconName: "file" });
-const NAV_LOGOUT = navItem({ key: "logout", label: t("nav.items.logout"), path: "/logout", method: "POST", iconName: "log-out" });
-const NAV_INSTALL = navItem({ key: "install", label: t("nav.items.install"), path: "/install", method: "GET", iconName: "download" });
-const NAV_FEATURES = navItem({ key: "features", label: t("nav.items.features"), path: "/#ways-to-save", method: "GET", iconName: "sparkles" });
-const NAV_LOGIN: NavItem = {
-	...navItem({ key: "login", label: t("nav.items.login"), path: "/login", method: "GET", iconName: "log-in" }),
-	linkClass: `${NAV_LINK_CLASS} btn btn--primary btn--m`,
-};
+function navItems() {
+	return {
+		readlist: { ...navItem({ key: "queue", label: t("nav.items.readlist"), path: "/queue?scope=home", method: "GET", iconName: "book" }), scope: "home" as const },
+		import: navItem({ key: "import", label: t("nav.items.import"), path: "/import", method: "GET", iconName: "file-down" }),
+		inbox: navItem({ key: "inbox", label: t("nav.items.inbox"), path: "/inbox", method: "GET", iconName: "news" }),
+		integrations: navItem({
+			key: "integrations",
+			label: t("nav.items.integrations"),
+			path: "/newsletters",
+			method: "GET",
+			iconName: "plug",
+		}),
+		account: navItem({ key: "account", label: t("nav.items.account"), path: "/account", method: "GET", iconName: "user" }),
+		blog: navItem({ key: "blog", label: t("nav.items.blog"), path: "/blog", method: "GET", iconName: "note" }),
+		privacy: navItem({ key: "privacy", label: t("nav.items.privacy"), path: "/privacy", method: "GET", iconName: "file" }),
+		terms: navItem({ key: "terms", label: t("nav.items.terms"), path: "/terms", method: "GET", iconName: "file" }),
+		logout: navItem({ key: "logout", label: t("nav.items.logout"), path: "/logout", method: "POST", iconName: "log-out" }),
+		install: navItem({ key: "install", label: t("nav.items.install"), path: "/install", method: "GET", iconName: "download" }),
+		features: navItem({ key: "features", label: t("nav.items.features"), path: "/#ways-to-save", method: "GET", iconName: "sparkles" }),
+		login: {
+			...navItem({ key: "login", label: t("nav.items.login"), path: "/login", method: "GET", iconName: "log-in" }),
+			linkClass: `${NAV_LINK_CLASS} btn btn--primary btn--m`,
+		},
+	} satisfies Record<string, NavItem>;
+}
 
 type NavStanding = "open" | "needs-upgrade" | "withheld";
 
@@ -205,7 +208,7 @@ function navStandingOf(input: { paidFeaturesLocked: boolean; upgrade?: UpgradeTa
 function lockedInbox(upgrade: UpgradeTarget): NavItem {
 	const trackContent = "upgrade-inbox";
 	return {
-		...NAV_INBOX,
+		...navItems().inbox,
 		iconName: "lock",
 		href: withInternalTracking(upgrade.plansPath, { source: NAV_SOURCE, content: trackContent }),
 		trackContent,
@@ -217,9 +220,10 @@ function lockedInbox(upgrade: UpgradeTarget): NavItem {
  * migration from the menu; the import flow defers account creation until they
  * commit their selection. */
 export function buildGuestNavGroups(): NavGroup[] {
+	const nav = navItems();
 	return [
-		{ key: "library", label: t("nav.groups.library"), items: [NAV_INSTALL, NAV_IMPORT, NAV_FEATURES] },
-		{ key: "account", label: t("nav.groups.account"), items: [NAV_LOGIN] },
+		{ key: "library", label: t("nav.groups.library"), items: [nav.install, nav.import, nav.features] },
+		{ key: "account", label: t("nav.groups.account"), items: [nav.login] },
 	];
 }
 
@@ -229,16 +233,17 @@ export function buildGuestNavGroups(): NavGroup[] {
  * editing the template.
  * Export is deliberately absent: it lives on the account page instead. */
 export function buildNavGroups(input: { paidFeaturesLocked: boolean; upgrade?: UpgradeTarget }): NavGroup[] {
+	const nav = navItems();
 	const upgrades = input.upgrade === undefined ? [] : [input.upgrade];
 	const inboxByStanding: Record<NavStanding, NavItem[]> = {
-		open: [NAV_INBOX],
+		open: [nav.inbox],
 		"needs-upgrade": upgrades.map(lockedInbox),
 		withheld: [],
 	};
 	const inbox = inboxByStanding[navStandingOf(input)];
 	return [
-		{ key: "library", label: t("nav.groups.library"), items: [NAV_READLIST, NAV_INSTALL, ...inbox, NAV_INTEGRATIONS] },
-		{ key: "account", label: t("nav.groups.account"), items: [NAV_ACCOUNT, NAV_BLOG, NAV_PRIVACY, NAV_TERMS, NAV_LOGOUT] },
+		{ key: "library", label: t("nav.groups.library"), items: [nav.readlist, nav.install, ...inbox, nav.integrations] },
+		{ key: "account", label: t("nav.groups.account"), items: [nav.account, nav.blog, nav.privacy, nav.terms, nav.logout] },
 	];
 }
 

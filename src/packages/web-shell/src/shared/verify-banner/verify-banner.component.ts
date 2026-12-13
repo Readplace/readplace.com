@@ -1,10 +1,10 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import { render } from "../../render";
 import type { BannerState } from "../../banner-state";
 import { VERIFY_BANNER_TEMPLATE } from "./verify-banner.template";
 
-const { tPlural } = translator(shell, DEFAULT_LOCALE);
+const { tPlural } = readerTranslator(shell);
 
 /** Concierge inbox that restores access once an account has locked. */
 export const VERIFICATION_CONTACT_EMAIL = "readplace+verification@readplace.com";

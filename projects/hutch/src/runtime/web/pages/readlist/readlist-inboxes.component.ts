@@ -12,13 +12,13 @@ import {
 	type ReadlistRef,
 	type ReadlistSlug,
 } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { type AppSurface, render, withInternalTracking, withSurface } from "@packages/web-shell";
 import { type UpgradeOffer, type UpgradeStanding, renderedLockFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { readlistPreferencesInboxesCreatePath, readlistPreferencesInboxesPath } from "./readlist.url";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-inboxes.template.html"), "utf-8");
 
@@ -35,10 +35,12 @@ const SECTION_CLASS: Record<InboxesState, string> = {
 
 export type InboxNameError = "invalid-name" | "name-taken";
 
-const NAME_ERRORS: Record<InboxNameError, string> = {
-	"invalid-name": t("readlistInboxes.create.errors.invalidName"),
-	"name-taken": t("readlistInboxes.create.errors.nameTaken"),
-};
+function nameErrors(): Record<InboxNameError, string> {
+	return {
+		"invalid-name": t("readlistInboxes.create.errors.invalidName"),
+		"name-taken": t("readlistInboxes.create.errors.nameTaken"),
+	};
+}
 
 type InboxRouting = "here" | "elsewhere";
 
@@ -149,7 +151,7 @@ export function buildReadlistInboxes(input: {
 			content: "create-inbox",
 		}), input.surface),
 		createValue: input.create.submittedName ?? normalizeAliasName(input.readlist.label) ?? "",
-		createError: input.create.error === undefined ? undefined : NAME_ERRORS[input.create.error],
+		createError: input.create.error === undefined ? undefined : nameErrors()[input.create.error],
 		manageInboxesHref: withSurface(withInternalTracking(CUSTOM_EMAILS_PATH, {
 			source: INBOXES_SOURCE,
 			content: "manage-inboxes",

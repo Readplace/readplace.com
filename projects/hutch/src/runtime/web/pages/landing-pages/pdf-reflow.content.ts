@@ -1,5 +1,5 @@
 import { MAX_PDF_BYTES, MAX_PDF_PAGES, OCR_SCRIPT_PACKS } from "@packages/crawl-article";
-import { FREE_PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { freePriceStatement, savesStayStatement } from "../../price-statement";
 import {
 	OCR_LANGUAGES_ANSWER,
 	OCR_TESTED_LANGUAGES,
@@ -104,7 +104,7 @@ export const PDF_REFLOW_CONTENT: LandingPageContent = {
 	offer: {
 		title: "What it costs to keep them",
 		paragraphs: [
-			`Reading a PDF you paste here costs nothing. Keeping a library of them takes an account. ${FREE_PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`,
+			`Reading a PDF you paste here costs nothing. Keeping a library of them takes an account. ${freePriceStatement()} ${savesStayStatement()}`,
 			FREE_PLAN_CLOSE,
 		],
 		note: SIGNUP_NOTE,

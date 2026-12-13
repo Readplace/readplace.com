@@ -39,13 +39,20 @@ const awsRegion = new pulumi.Config("aws").require("region");
 const awsAccountId = pulumi.output(aws.getCallerIdentity({})).accountId;
 const sessionsTableName = config.require("dynamodbSessionsTable");
 const sessionsTableArn = pulumi.interpolate`arn:aws:dynamodb:${awsRegion}:${awsAccountId}:table/${sessionsTableName}`;
+const usersTableName = config.require("dynamodbUsersTable");
+const usersTableArn = pulumi.interpolate`arn:aws:dynamodb:${awsRegion}:${awsAccountId}:table/${usersTableName}`;
 
-/** Least-privilege: the embed only reads a single session row per logged-in page
- * view to flip the header nav, so it gets GetItem on the sessions table and
- * nothing else (no indexes, no write actions). */
 const sessionsRead = new DynamoDBAccess("web-embed-sessions-read", {
 	tables: [{ arn: sessionsTableArn, includeIndexes: false }],
 	actions: ["dynamodb:GetItem"],
+});
+
+const localeWrite = new DynamoDBAccess("web-embed-locale-write", {
+	tables: [
+		{ arn: usersTableArn, includeIndexes: true },
+		{ arn: sessionsTableArn, includeIndexes: true },
+	],
+	actions: ["dynamodb:Query", "dynamodb:UpdateItem"],
 });
 
 const lambda = new Lambda("web-embed", {
@@ -60,10 +67,11 @@ const lambda = new Lambda("web-embed", {
 		APP_ORIGIN: appOrigin,
 		STATIC_BASE_URL: staticBaseUrl,
 		DYNAMODB_SESSIONS_TABLE: sessionsTableName,
+		DYNAMODB_USERS_TABLE: usersTableName,
 		ANALYTICS_SALT: pulumi.secret(requireEnv("ANALYTICS_SALT")),
 		SSR_EDGE_SECRET: ssrEdgeSecretFromPlatformStack(config),
 	},
-	policies: [...sessionsRead.policies],
+	policies: [...sessionsRead.policies, ...localeWrite.policies],
 });
 
 const embedRoutes = new APIGatewayLambdaRoute("web-embed", {

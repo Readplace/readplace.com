@@ -1,18 +1,20 @@
 import type { MediaKindManifest } from "@packages/media-contracts";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { unsupportedTypeMessageOf } from "./upload-copy";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
-const FIXED_UPLOAD_ERROR_MESSAGES = {
-	upload_too_large: t("upload.errors.tooLarge"),
-	upload_not_received: t("upload.errors.notReceived"),
-	upload_session_not_found: t("upload.errors.sessionNotFound"),
-} as const;
+function fixedUploadErrorMessages() {
+	return {
+		upload_too_large: t("upload.errors.tooLarge"),
+		upload_not_received: t("upload.errors.notReceived"),
+		upload_session_not_found: t("upload.errors.sessionNotFound"),
+	} as const;
+}
 
 export type UploadErrorCode =
-	| keyof typeof FIXED_UPLOAD_ERROR_MESSAGES
+	| keyof ReturnType<typeof fixedUploadErrorMessages>
 	| "upload_unsupported_type";
 
 export function uploadErrorMessageOf(input: {
@@ -21,10 +23,12 @@ export function uploadErrorMessageOf(input: {
 }): string {
 	return input.code === "upload_unsupported_type"
 		? unsupportedTypeMessageOf(input.kinds)
-		: FIXED_UPLOAD_ERROR_MESSAGES[input.code];
+		: fixedUploadErrorMessages()[input.code];
 }
 
-export const UPLOAD_FAILED_MESSAGE = t("upload.errors.failed");
+export function uploadFailedMessage(): string {
+	return t("upload.errors.failed");
+}
 
 export const UPLOAD_ERROR_STATUS: Record<UploadErrorCode, number> = {
 	upload_unsupported_type: 422,

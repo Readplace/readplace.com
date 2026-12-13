@@ -182,6 +182,8 @@ export const enUS = {
 		filtersTicked: "Filters ({count})",
 		readingTime: "Reading time",
 		savedDate: "Saved date",
+		time: { under5: "Under 5 min", from5To10: "5–10 min", from10To20: "10–20 min", over20: "20+ min" },
+		saved: { today: "Today", week: "This week", month: "This month", older: "Older" },
 		placeholder: "Search by title or site",
 		allSources: "Submit to search all sources in this tab by title or site",
 		shownFrom: "Results shown from {source}.",

@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, renderAlert, renderInFlightDots } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { requireEnv } from "@packages/require-env";
 import { GMAIL_PAGE_STYLES } from "./gmail.styles";
 import { GMAIL_PATH } from "./gmail.url";
@@ -16,7 +16,7 @@ import {
 	renderGmailSenderSelectionHtml,
 } from "./gmail-sender-widget.component";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 function template(name: string): string {
 	return readFileSync(join(__dirname, name), "utf-8");
@@ -42,19 +42,23 @@ const SUBMIT_LOADER_HTML = renderInFlightDots("gmail__submit-loader in-flight-do
 
 const STATIC_BASE_URL = requireEnv("STATIC_BASE_URL");
 
-const SETTINGS_SHOT = {
-	src: `${STATIC_BASE_URL}/screenshots/gmail-see-all-settings.webp`,
-	alt: t("gmailPage.shots.seeAllSettings"),
-	width: 1440,
-	height: 308,
-} as const;
+function settingsShot() {
+	return {
+		src: `${STATIC_BASE_URL}/screenshots/gmail-see-all-settings.webp`,
+		alt: t("gmailPage.shots.seeAllSettings"),
+		width: 1440,
+		height: 308,
+	} as const;
+}
 
-const FORWARDING_SHOT = {
-	src: `${STATIC_BASE_URL}/screenshots/gmail-add-forwarding-address.webp`,
-	alt: t("gmailPage.shots.addForwardingAddress"),
-	width: 1440,
-	height: 282,
-} as const;
+function forwardingShot() {
+	return {
+		src: `${STATIC_BASE_URL}/screenshots/gmail-add-forwarding-address.webp`,
+		alt: t("gmailPage.shots.addForwardingAddress"),
+		width: 1440,
+		height: 282,
+	} as const;
+}
 
 const DESTINATION_CLASSES: Record<GmailMappingDestination["kind"], string> = {
 	readlist: "gmail-mappings__destination--readlist",
@@ -176,8 +180,8 @@ export function GmailPage(vm: GmailPageViewModel): PageBody {
 				accountState,
 				accountClass: ACCOUNT_CLASSES[accountState],
 				...renderBanners(vm),
-				settingsShot: SETTINGS_SHOT,
-				forwardingShot: FORWARDING_SHOT,
+				settingsShot: settingsShot(),
+				forwardingShot: forwardingShot(),
 				pollLine:
 					vm.pollState === undefined
 						? ""

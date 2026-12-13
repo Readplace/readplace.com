@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 import { render, renderConfirmPopover } from "@packages/web-shell";
 import type { ProfileEdit } from "./account.view-model";
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAccount);
 
 const ACCOUNT_PROFILE_FORM_TEMPLATE = readFileSync(join(__dirname, "account-profile-form.template.html"), "utf-8");
 

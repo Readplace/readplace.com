@@ -1,7 +1,7 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 
-const { t, tPlural } = translator(inbox, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(inbox);
 
 /** "12 links" / "1 link" / "200+ links" (truncated). `undefined` when there are
  * no links, so the inbox list row omits the count entirely. */

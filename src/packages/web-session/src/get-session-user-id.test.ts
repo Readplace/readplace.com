@@ -63,6 +63,29 @@ describe("initGetSessionUserId", () => {
 		expect(await getSessionUserId("sid")).toEqual({ userId: "user-1", emailVerified: true, ageLocked: true, expiresAt: FUTURE });
 	});
 
+	it("carries the reader's language choice copied onto the session row", async () => {
+		const getSessionUserId = initWith({
+			sessionId: "sid",
+			userId: "user-1",
+			expiresAt: FUTURE,
+			emailVerified: true,
+			locale: "en-AU",
+		});
+
+		expect(await getSessionUserId("sid")).toStrictEqual({ userId: "user-1", emailVerified: true, ageLocked: false, expiresAt: FUTURE, locale: "en-AU" });
+	});
+
+	it("omits the language when the session row holds no choice", async () => {
+		const getSessionUserId = initWith({
+			sessionId: "sid",
+			userId: "user-1",
+			expiresAt: FUTURE,
+			emailVerified: true,
+		});
+
+		expect(await getSessionUserId("sid")).toStrictEqual({ userId: "user-1", emailVerified: true, ageLocked: false, expiresAt: FUTURE });
+	});
+
 	it("returns null when no row exists", async () => {
 		expect(await initWith()("sid")).toBeNull();
 	});

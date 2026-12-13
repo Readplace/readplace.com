@@ -1,6 +1,6 @@
 import { type UpgradeOffer, renderedLockFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { GMAIL_CONNECT_PATH } from "./gmail-connect.url";
-import { GMAIL_NOT_INCLUDED_MESSAGE, GMAIL_UPGRADE_MESSAGE } from "./gmail-connection-access";
+import { gmailNotIncludedMessage, gmailUpgradeMessage } from "./gmail-connection-access";
 import { type FormField, type GmailFormAction, trackGmail } from "./gmail-form-fields";
 
 export interface GmailConnectionPrompt {
@@ -39,7 +39,7 @@ export function buildLockableGmailConnectionPrompt(
 		controlClass: input.lock.controlClass,
 		source: "connectors",
 	});
-	return locks.length === 0 ? prompt : { message: GMAIL_UPGRADE_MESSAGE, actions: [], locks };
+	return locks.length === 0 ? prompt : { message: gmailUpgradeMessage(), actions: [], locks };
 }
 
 function buildGmailConnectionPrompt(
@@ -59,5 +59,5 @@ function buildGmailConnectionPrompt(
 			locks: [],
 		};
 	}
-	return { message: GMAIL_NOT_INCLUDED_MESSAGE, actions: [], locks: [] };
+	return { message: gmailNotIncludedMessage(), actions: [], locks: [] };
 }

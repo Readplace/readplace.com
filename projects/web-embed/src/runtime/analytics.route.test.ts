@@ -26,6 +26,7 @@ function makeApp() {
 		appOrigin: `https://${OWN_HOST}`,
 		base: initBase({ staticBaseUrl: "", liveReload: false, renderNav: GlobalNav, htmx: HtmxOmitted }),
 		resolveLogin: guestResolver,
+		setUserLocale: async () => true,
 		analyticsLogger: capture,
 		salt: "test-salt",
 		now: () => new Date("2026-07-01T00:00:00.000Z"),

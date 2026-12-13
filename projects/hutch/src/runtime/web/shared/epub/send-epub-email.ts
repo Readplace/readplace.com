@@ -1,18 +1,20 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchEmails } from "@packages/translations/hutch-emails";
+import type { SupportedLocale } from "@packages/translations/locale";
+import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { render } from "@packages/web-shell";
 import { EMAIL_COLORS, EMAIL_FONT_STACK } from "../../email-colors";
 import { EMAIL_POSTAL_ADDRESS } from "../../email-copy";
 
 const TEMPLATE = readFileSync(join(__dirname, "send-epub-email.template.html"), "utf-8");
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchEmails);
 
 export type SendEpubDestination = "kindle" | "self";
 
 interface SendEpubEmailParams {
+	locale: SupportedLocale;
 	destination: SendEpubDestination;
 	title: string;
 	guideUrl: string;
@@ -23,24 +25,34 @@ interface SendEpubEmailComponent {
 	to: (mediaType: "text/html" | "text/plain") => string;
 }
 
-const REASON: Record<SendEpubDestination, string> = {
-	kindle: t("sendEpubEmail.kindleReason"),
-	self: t("sendEpubEmail.selfReason"),
-};
+function reasonOf(destination: SendEpubDestination): string {
+	const reasons: Record<SendEpubDestination, string> = {
+		kindle: t("sendEpubEmail.kindleReason"),
+		self: t("sendEpubEmail.selfReason"),
+	};
+	return reasons[destination];
+}
 
-const KOBO_STEPS = [
-	t("sendEpubEmail.koboSteps.connect"),
-	t("sendEpubEmail.koboSteps.copy"),
-	t("sendEpubEmail.koboSteps.eject"),
-];
+function koboSteps(): string[] {
+	return [
+		t("sendEpubEmail.koboSteps.connect"),
+		t("sendEpubEmail.koboSteps.copy"),
+		t("sendEpubEmail.koboSteps.eject"),
+	];
+}
 
 export function SendEpubEmail(params: SendEpubEmailParams): SendEpubEmailComponent {
-	const paragraphs = [t("sendEpubEmail.attached", { title: params.title }), REASON[params.destination]];
+	const email = withReaderLocale(params.locale, () => composeSendEpubEmail(params));
+	return { ...email, to: (mediaType) => withReaderLocale(params.locale, () => email.to(mediaType)) };
+}
+
+function composeSendEpubEmail(params: SendEpubEmailParams): SendEpubEmailComponent {
+	const paragraphs = [t("sendEpubEmail.attached", { title: params.title }), reasonOf(params.destination)];
 	const kobo =
 		params.destination === "self"
 			? {
 					heading: t("sendEpubEmail.koboHeading"),
-					steps: KOBO_STEPS,
+					steps: koboSteps(),
 					guideBefore: t("sendEpubEmail.guideBefore"),
 					guideLink: t("sendEpubEmail.guideLink"),
 					guideAfter: t("sendEpubEmail.guideAfter"),
@@ -52,7 +64,7 @@ export function SendEpubEmail(params: SendEpubEmailParams): SendEpubEmailCompone
 		to(mediaType) {
 			if (mediaType === "text/html") {
 				return render(TEMPLATE, {
-					lang: DEFAULT_LOCALE,
+					lang: params.locale,
 					title: t("sendEpubEmail.title"),
 					paragraphs,
 					kobo,
@@ -67,7 +79,7 @@ export function SendEpubEmail(params: SendEpubEmailParams): SendEpubEmailCompone
 					? []
 					: [
 							kobo.heading,
-							KOBO_STEPS.map((step, index) => `${index + 1}. ${step}`).join("\n"),
+							kobo.steps.map((step, index) => `${index + 1}. ${step}`).join("\n"),
 							t("sendEpubEmail.guidePlain", { guideUrl: params.guideUrl }),
 						];
 			return [...paragraphs, ...koboLines, t("sendEpubEmail.signoff"), EMAIL_POSTAL_ADDRESS].join("\n\n");

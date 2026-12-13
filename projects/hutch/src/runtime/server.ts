@@ -54,6 +54,7 @@ import type {
 	SetQueueDigestOptOut,
 	SetKindleAddress,
 	SetUserAppearance,
+	SetUserLocale,
 	SetUserDisplayName,
 	UpdatePassword,
 	MarkAccountDeleted,
@@ -369,6 +370,7 @@ import { initAddArticleToReadlist, initFileArticleIntoReadlist, initUpsertReadli
 import { initDualAuth, initPresentedSirenBearerAuth } from "./web/dual-auth.middleware";
 import { initMarkdownBearerAuth } from "./web/markdown-bearer-auth.middleware";
 import { initMarkExtensionInstalled } from "./web/mark-extension-installed.middleware";
+import { initHutchReaderLocale } from "./web/reader-locale.middleware";
 import { initOAuthRoutes } from "./web/oauth/oauth.routes";
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
 import { Base } from "./web/base.component";
@@ -389,7 +391,7 @@ import { contentSignalMiddleware } from "./web/content-signal.middleware";
 import { createListingGenerationMiddleware } from "./web/listing-generation.middleware";
 import { buildRobotsTxt } from "./web/robots-txt";
 import { buildSiteWebmanifest } from "./web/site-webmanifest";
-import { SLOGANS } from "./web/slogans";
+import { slogans } from "./web/slogans";
 import { linkHeaderMiddleware } from "./web/link-header.middleware";
 import { readLastViewUrl } from "./web/last-view";
 import {
@@ -413,7 +415,7 @@ import { TermsPage } from "./web/pages/terms";
 import { HelpAddLinksPage } from "./web/pages/help";
 import { UPLOAD_ENTRY_HREFS } from "./web/pages/upload/upload-entry-ctas";
 import { isAppShell, nativeSurfaceOf } from "@packages/web-shell";
-import { APP_BACK_LINK } from "./web/shared/native-app-links";
+import { appBackLink } from "./web/shared/native-app-links";
 import { initResolveMcpSaveProvenance } from "./web/shared/save-provenance";
 import { E2EFixturePage } from "./web/pages/e2e-fixture";
 import { createE2EFixturePdf } from "./web/pages/e2e-fixture-pdf";
@@ -483,6 +485,7 @@ export interface AppDependencies {
 	keepOfferEndsAt: Date;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
+	setUserLocale: SetUserLocale;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
 	setKindleAddress: SetKindleAddress;
 	setUserDisplayName: SetUserDisplayName;
@@ -981,6 +984,7 @@ export function createApp(dependencies: AppDependencies): Express {
 			req.emailVerified = login.emailVerified;
 			req.sessionExpiresAt = login.sessionExpiresAt;
 			req.ageLocked = login.ageLocked;
+			req.chosenLocale = login.locale;
 		}
 		next();
 	});
@@ -1004,6 +1008,7 @@ export function createApp(dependencies: AppDependencies): Express {
 
 	const markExtensionInstalled = initMarkExtensionInstalled({ secureCookies });
 	app.use(markExtensionInstalled);
+	app.use(initHutchReaderLocale({ setUserLocale: deps.setUserLocale, secureCookies }));
 
 	const requirePaidFeatures = initRequirePaidFeatures({ getEffectiveAccess });
 	const buildBannerState = initBuildBannerState({
@@ -1044,7 +1049,7 @@ export function createApp(dependencies: AppDependencies): Express {
 	 * change one — the iOS login screen most of all, where the alternative is
 	 * an App Store release. */
 	app.get("/slogans", (_req: Request, res: Response) => {
-		res.json({ slogans: SLOGANS });
+		res.json({ slogans: slogans() });
 	});
 
 	app.get("/sitemap.xml", (_req: Request, res: Response) => {
@@ -1316,7 +1321,7 @@ export function createApp(dependencies: AppDependencies): Express {
 	// native toolbar it already ships.
 	app.get("/help/add-links", (req: Request, res: Response) => {
 		const backLink = isAppShell(req)
-			? { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label }
+			? { href: appBackLink().topHref, label: appBackLink().label }
 			: undefined;
 		sendComponent(
 			req,

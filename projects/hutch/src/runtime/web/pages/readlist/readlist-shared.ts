@@ -7,7 +7,7 @@ import {
 	requestedReaderSection,
 } from "../../shared/article-body/reader-slot/section-pages";
 import { renderedLockFor, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { isFreePlanBannerDismissed } from "./free-plan-banner-dismiss";
 
@@ -210,7 +210,7 @@ export const pastReadsPollUrlFor = (params: {
 }): string =>
 	`${READLIST_PATH}/${params.articleId}/topic-reads?poll=${params.pollCount}${joinedSurfaceQuery(params.surfaceQuery)}${joinedSurfaceQuery(readlistReturnQuery({ readlist: params.readlist }).slice(1))}`;
 
-const { t: tReader } = translator(hutchReader, DEFAULT_LOCALE);
+const { t: tReader } = readerTranslator(hutchReader);
 
 export const NO_PAST_READS: PastReads = { status: "ready", items: [] };
 

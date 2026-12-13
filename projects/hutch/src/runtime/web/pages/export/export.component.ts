@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { render, renderAlert } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
@@ -8,7 +8,7 @@ import type { PageBody } from "@packages/web-shell";
 import { EXPORT_DOWNLOAD_TTL_DAYS } from "./export-ttl";
 import { EXPORT_STYLES } from "./export.styles";
 
-const { t, tPlural } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchIntegrations);
 
 const EXPORT_TEMPLATE = readFileSync(join(__dirname, "export.template.html"), "utf-8");
 const EXPORT_PREPARING_TEMPLATE = readFileSync(

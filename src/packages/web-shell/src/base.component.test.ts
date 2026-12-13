@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { DEFAULT_LOCALE } from "@packages/translations/locale";
+import { withReaderLocale } from "@packages/translations/reader-locale";
 import { JSDOM, VirtualConsole } from "jsdom";
-import { NEWER_VERSION_BANNER_TEXT, OFFLINE_BANNER_TEXT, initBase } from "./base.component";
+import { initBase, newerVersionBannerText, offlineBannerText } from "./base.component";
 import {
 	NEWER_READER_VERSION,
 	OFFLINE_COPY_PATH_ATTRIBUTE,
@@ -219,6 +220,21 @@ describe("Base component", () => {
 		expect(doc.querySelector('meta[property="og:locale"]')?.getAttribute("content")).toBe(
 			DEFAULT_LOCALE.replace("-", "_"),
 		);
+	});
+
+	it("declares the reader's locale as the document language and og:locale inside a reader-locale scope", () => {
+		const html = withReaderLocale("en-AU", () => Base(createTestPageBody(), GUEST_STATE).to("text/html").body);
+		const doc = new JSDOM(html).window.document;
+
+		expect(doc.documentElement.getAttribute("lang")).toBe("en-AU");
+		expect(doc.querySelector('meta[property="og:locale"]')?.getAttribute("content")).toBe("en_AU");
+	});
+
+	it("declares en-US as the document language outside a reader-locale scope", () => {
+		const doc = new JSDOM(Base(createTestPageBody(), GUEST_STATE).to("text/html").body).window.document;
+
+		expect(doc.documentElement.getAttribute("lang")).toBe("en-US");
+		expect(doc.querySelector('meta[property="og:locale"]')?.getAttribute("content")).toBe("en_US");
 	});
 
 	it("gives the clipboard-copy bundle the labels its copy buttons flash", () => {
@@ -660,10 +676,10 @@ describe("Base component", () => {
 
 		const banner = doc.querySelector(".offline-banner");
 		assert(banner, "the offline banner must be rendered");
-		expect(OFFLINE_BANNER_TEXT).toBe(
+		expect(offlineBannerText()).toBe(
 			"Your internet is not working, your reading is offline. Readplace is read-only until you're back online.",
 		);
-		expect(banner.textContent.trim()).toBe(OFFLINE_BANNER_TEXT);
+		expect(banner.textContent.trim()).toBe(offlineBannerText());
 	});
 
 	it("shows the offline sentence while the browser reports no connection, then 'Back online' once it returns", () => {
@@ -677,7 +693,7 @@ describe("Base component", () => {
 		const banner = dom.window.document.querySelector(".offline-banner");
 		assert(banner, "the offline banner must be rendered");
 
-		expect(banner.textContent).toBe(OFFLINE_BANNER_TEXT);
+		expect(banner.textContent).toBe(offlineBannerText());
 		expect(banner.classList.contains("offline-banner--visible")).toBe(true);
 		expect(banner.getAttribute("aria-hidden")).toBe("false");
 
@@ -696,7 +712,7 @@ describe("Base component", () => {
 
 		page.workerSays(STORED_COPY);
 
-		expect(page.banner.textContent).toBe(OFFLINE_BANNER_TEXT);
+		expect(page.banner.textContent).toBe(offlineBannerText());
 		expect(page.banner.classList.contains("offline-banner--visible")).toBe(true);
 		expect(page.banner.getAttribute("aria-hidden")).toBe("false");
 
@@ -732,7 +748,7 @@ describe("Base component", () => {
 
 		page.workerSays(LIVE_PAGE);
 
-		expect(page.banner.textContent.trim()).toBe(OFFLINE_BANNER_TEXT);
+		expect(page.banner.textContent.trim()).toBe(offlineBannerText());
 		expect(page.banner.classList.contains("offline-banner--visible")).toBe(false);
 		expect(page.banner.getAttribute("aria-hidden")).toBe("true");
 
@@ -755,7 +771,7 @@ describe("Base component", () => {
 
 		page.requestFails(CARD_TITLE_REQUEST);
 
-		expect(page.banner.textContent).toBe(OFFLINE_BANNER_TEXT);
+		expect(page.banner.textContent).toBe(offlineBannerText());
 		expect(page.banner.classList.contains("offline-banner--visible")).toBe(true);
 		expect(page.banner.getAttribute("aria-hidden")).toBe("false");
 
@@ -835,7 +851,7 @@ describe("Base component", () => {
 
 		page.requestAnswered({ ...IMPORT_TOGGLE_REQUEST, status: 0, headers: {} });
 
-		expect(page.banner.textContent).toBe(OFFLINE_BANNER_TEXT);
+		expect(page.banner.textContent).toBe(offlineBannerText());
 		expect(page.banner.classList.contains("offline-banner--visible")).toBe(true);
 
 		page.dom.window.close();
@@ -851,7 +867,7 @@ describe("Base component", () => {
 			headers: { [OFFLINE_SAVED_AT_HEADER]: STORED_COPY_SAVED_AT },
 		});
 
-		expect(page.banner.textContent).toBe(OFFLINE_BANNER_TEXT);
+		expect(page.banner.textContent).toBe(offlineBannerText());
 		expect(page.banner.classList.contains("offline-banner--visible")).toBe(true);
 		expect(page.posted).toEqual([]);
 
@@ -864,7 +880,7 @@ describe("Base component", () => {
 
 		page.requestAnswered({ ...CARD_POLL_REQUEST, status: 200, headers: {} });
 
-		expect(page.banner.textContent).toBe(OFFLINE_BANNER_TEXT);
+		expect(page.banner.textContent).toBe(offlineBannerText());
 		expect(page.banner.classList.contains("offline-banner--visible")).toBe(true);
 
 		page.dom.window.close();
@@ -876,7 +892,7 @@ describe("Base component", () => {
 
 		page.requestAnsweredAfterSwappingItsSenderAway({ ...CARD_POLL_REQUEST, status: 200, headers: {} });
 
-		expect(page.banner.textContent).toBe(OFFLINE_BANNER_TEXT);
+		expect(page.banner.textContent).toBe(offlineBannerText());
 		expect(page.banner.classList.contains("offline-banner--visible")).toBe(true);
 
 		page.dom.window.close();
@@ -939,8 +955,8 @@ describe("Base component", () => {
 		assert(bar, "the newer-version bar must sit in the banner area");
 		const refresh = bar.querySelector("button[data-newer-version-refresh]");
 		assert(refresh, "the newer-version bar must carry its Refresh button");
-		expect(NEWER_VERSION_BANNER_TEXT).toBe("There's a newer version of this article reader, want to refresh?");
-		expect(bar.querySelector("[data-test-newer-version-message]")?.textContent).toBe(NEWER_VERSION_BANNER_TEXT);
+		expect(newerVersionBannerText()).toBe("There's a newer version of this article reader, want to refresh?");
+		expect(bar.querySelector("[data-test-newer-version-message]")?.textContent).toBe(newerVersionBannerText());
 		expect(bar.classList.contains("banner-bar")).toBe(true);
 		expect(bar.getAttribute("aria-hidden")).toBe("true");
 		expect(bar.hasAttribute("inert")).toBe(true);
@@ -988,7 +1004,7 @@ describe("Base component", () => {
 		page.workerSays({ type: READER_VERSION_MESSAGE_TYPE, path: "/queue/another/view", version: "same" });
 
 		expect(page.newerVersion.classList.contains("newer-version-banner--visible")).toBe(false);
-		expect(page.banner.textContent).toBe(OFFLINE_BANNER_TEXT);
+		expect(page.banner.textContent).toBe(offlineBannerText());
 		expect(page.banner.classList.contains("offline-banner--visible")).toBe(true);
 		expect(page.root.getAttribute(OFFLINE_COPY_PATH_ATTRIBUTE)).toBe(READER_PAGE_PATH);
 

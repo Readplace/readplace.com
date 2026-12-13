@@ -34,7 +34,7 @@ export const handler = initSendGmailNewsletterNoticeHandler({
 	mappings,
 	detectNewsletters: initCatalogNewsletterDetector(catalog),
 	listReadlistDefinitions: initDynamoDbReadlistDefinitions({ client, userArticlesTableName: env.DYNAMODB_USER_ARTICLES_TABLE }).listReadlistDefinitions,
-	findEmailByUserId: auth.findEmailByUserId,
+	findUserContactByUserId: auth.findUserContactByUserId,
 	getEffectiveAccess: initGetEffectiveAccess({
 		findSubscriptionByUserId: initDynamoDbSubscriptionRead({ client, tableName: env.DYNAMODB_SUBSCRIPTION_PROVIDERS_TABLE }).findByUserId,
 		now,

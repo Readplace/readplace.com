@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import {
 	BANNER_AREA_STYLES,
@@ -107,11 +107,15 @@ const TOAST_SCRIPT = `<script src="/client-dist/toast.client.js" defer></script>
 
 const MENU_SCRIPT = `<script src="/client-dist/menu.client.js" defer></script>`;
 
-const { t } = translator(shell, DEFAULT_LOCALE);
+const { t } = readerTranslator(shell);
 
-export const OFFLINE_BANNER_TEXT = t("offlineBanner.message");
+export function offlineBannerText(): string {
+	return t("offlineBanner.message");
+}
 
-export const NEWER_VERSION_BANNER_TEXT = t("newerVersionBanner.message");
+export function newerVersionBannerText(): string {
+	return t("newerVersionBanner.message");
+}
 
 const offlineIndicatorScript = (cspNonce: CspNonce) => `
 <script nonce="${cspNonce}">
@@ -148,7 +152,7 @@ const offlineIndicatorScript = (cspNonce: CspNonce) => `
 			wasOffline = false;
 		} else {
 			wasOffline = true;
-			banner.textContent = ${JSON.stringify(OFFLINE_BANNER_TEXT)};
+			banner.textContent = ${JSON.stringify(offlineBannerText())};
 			banner.classList.add('offline-banner--visible');
 			banner.setAttribute('aria-hidden', 'false');
 		}
@@ -394,9 +398,9 @@ export function initBase(config: BaseConfig): RenderBase {
 			navStyles: NAV_STYLES,
 			footerStyles: FOOTER_STYLES,
 			offlineBannerStyles: OFFLINE_BANNER_STYLES,
-			offlineBannerText: OFFLINE_BANNER_TEXT,
+			offlineBannerText: offlineBannerText(),
 			newerVersionBannerStyles: NEWER_VERSION_BANNER_STYLES,
-			newerVersionBannerText: NEWER_VERSION_BANNER_TEXT,
+			newerVersionBannerText: newerVersionBannerText(),
 			toastStyles: TOAST_STYLES,
 			verifyBannerStyles: VERIFY_BANNER_STYLES,
 			extensionSuggestionBannerStyles: EXTENSION_SUGGESTION_BANNER_STYLES,

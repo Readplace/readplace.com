@@ -2,6 +2,7 @@ import { dynamoField } from "@packages/storage-client";
 import { ReadlistFilterSchema } from "@packages/domain/article";
 import { OAuthGrantIdSchema } from "@packages/domain/oauth";
 import { UserIdSchema } from "@packages/domain/user";
+import { SUPPORTED_LOCALES } from "@packages/translations/locale";
 import { z } from "zod";
 
 /** hutch stamps `expiresAt = now + this` on every
@@ -23,4 +24,5 @@ export const SessionRow = z.object({
 	oauthGrantId: dynamoField(OAuthGrantIdSchema),
 	adminMfaVerifiedAt: dynamoField(z.number()),
 	ageLocked: dynamoField(z.boolean()),
+	locale: dynamoField(z.enum(SUPPORTED_LOCALES)),
 });

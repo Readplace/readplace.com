@@ -22,6 +22,17 @@ export const enUS = {
 				dark: "Dark",
 			},
 		},
+		language: {
+			heading: "Language",
+			label: "Language and spelling",
+			description: "Choose how Readplace spells its pages and emails.",
+			optionLabel: "{flag} {country} ({tag})",
+			countries: {
+				unitedStates: "United States",
+				australia: "Australia",
+			},
+			apply: "Apply",
+		},
 		data: {
 			heading: "Your data",
 			export: {

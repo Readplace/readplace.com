@@ -3,6 +3,8 @@ import type { EmailMessage } from "@packages/provider-contracts/email";
 import { PasswordResetTokenSchema } from "@packages/provider-contracts/password-reset";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
 import { initInMemoryRateLimit } from "@packages/test-fixtures/providers/rate-limit";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 import { initRequestPasswordReset, type PasswordResetRefusedEvent } from "./request-password-reset";
 
 const DAILY: RateLimitRule = { limit: 5, windowSeconds: 86400 };
@@ -46,7 +48,7 @@ describe("initRequestPasswordReset", () => {
 			existingEmails: ["Reader@Example.com"],
 		});
 
-		await requestPasswordReset({ email: "Reader@Example.com" });
+		await requestPasswordReset({ email: "Reader@Example.com", locale: DEFAULT_LOCALE });
 
 		expect(sentEmails.map((message) => message.to)).toEqual(["Reader@Example.com"]);
 		expect(sentEmails[0]?.html).toContain("reset-token-1");
@@ -58,8 +60,8 @@ describe("initRequestPasswordReset", () => {
 			existingEmails: [],
 		});
 
-		await requestPasswordReset({ email: "nobody@example.com" });
-		await requestPasswordReset({ email: "nobody@example.com" });
+		await requestPasswordReset({ email: "nobody@example.com", locale: DEFAULT_LOCALE });
+		await requestPasswordReset({ email: "nobody@example.com", locale: DEFAULT_LOCALE });
 
 		expect(sentEmails).toEqual([]);
 		expect(refusals).toEqual([{ event: "password_reset_refused", key: "address", retryAfterSeconds: expect.any(Number) }]);
@@ -71,8 +73,8 @@ describe("initRequestPasswordReset", () => {
 			existingEmails: ["Reader@example.com", "reader@example.com"],
 		});
 
-		await requestPasswordReset({ email: "Reader@example.com" });
-		await requestPasswordReset({ email: "reader@example.com" });
+		await requestPasswordReset({ email: "Reader@example.com", locale: DEFAULT_LOCALE });
+		await requestPasswordReset({ email: "reader@example.com", locale: DEFAULT_LOCALE });
 
 		expect(sentEmails.map((message) => message.to)).toEqual(["Reader@example.com"]);
 	});
@@ -83,8 +85,8 @@ describe("initRequestPasswordReset", () => {
 			existingEmails: ["j.doe+x@gmail.com", "jdoe@googlemail.com"],
 		});
 
-		await requestPasswordReset({ email: "j.doe+x@gmail.com" });
-		await requestPasswordReset({ email: "jdoe@googlemail.com" });
+		await requestPasswordReset({ email: "j.doe+x@gmail.com", locale: DEFAULT_LOCALE });
+		await requestPasswordReset({ email: "jdoe@googlemail.com", locale: DEFAULT_LOCALE });
 
 		expect(sentEmails.map((message) => message.to)).toEqual(["j.doe+x@gmail.com"]);
 	});
@@ -96,7 +98,7 @@ describe("initRequestPasswordReset", () => {
 			consumeRateLimit: async () => ({ allowed: false, retryAfterSeconds: 7200 }),
 		});
 
-		await requestPasswordReset({ email: "reader@example.com" });
+		await requestPasswordReset({ email: "reader@example.com", locale: DEFAULT_LOCALE });
 
 		expect(lookups).toEqual([]);
 		expect(sentEmails).toEqual([]);
@@ -112,7 +114,7 @@ describe("initRequestPasswordReset", () => {
 			},
 		});
 
-		await requestPasswordReset({ email: "reader@example.com" });
+		await requestPasswordReset({ email: "reader@example.com", locale: DEFAULT_LOCALE });
 
 		expect(lookups).toEqual([]);
 		expect(sentEmails).toEqual([]);
@@ -126,7 +128,7 @@ describe("initRequestPasswordReset", () => {
 			sendEmail: () => Promise.reject("provider down"),
 		});
 
-		await requestPasswordReset({ email: "reader@example.com" });
+		await requestPasswordReset({ email: "reader@example.com", locale: DEFAULT_LOCALE });
 
 		expect(loggedErrors).toEqual(["[Email] Password reset email failed"]);
 	});
@@ -137,11 +139,26 @@ describe("initRequestPasswordReset", () => {
 			existingEmails: [],
 		});
 
-		await requestPasswordReset({ email: "+x@gmail.com" });
-		await requestPasswordReset({ email: "+x@gmail.com" });
+		await requestPasswordReset({ email: "+x@gmail.com", locale: DEFAULT_LOCALE });
+		await requestPasswordReset({ email: "+x@gmail.com", locale: DEFAULT_LOCALE });
 
 		expect(lookups).toEqual(["+x@gmail.com"]);
 		expect(sentEmails).toEqual([]);
 		expect(refusals).toEqual([{ event: "password_reset_refused", key: "address", retryAfterSeconds: expect.any(Number) }]);
+	});
+
+	it("builds the reset email in the locale the request passes", async () => {
+		const sentLocales: string[] = [];
+		const { requestPasswordReset } = recordingDeps({
+			accountRule: DAILY,
+			existingEmails: ["reader@example.com"],
+			sendEmail: async () => {
+				sentLocales.push(currentReaderLocale());
+			},
+		});
+
+		await requestPasswordReset({ email: "reader@example.com", locale: "en-AU" });
+
+		expect(sentLocales).toEqual(["en-AU"]);
 	});
 });

@@ -583,6 +583,9 @@ export const enUS = {
 				text: "OPML, CSV, Markdown, notes; any file with http(s):// URLs in it.",
 			},
 		},
+		faq: {
+			title: "Frequently asked questions",
+		},
 	},
 	importTabs: {
 		label: "Import source",
@@ -593,6 +596,7 @@ export const enUS = {
 		title: "Import from a link",
 		description: "Paste a newsletter or index page link, and Readplace finds all the links for you to review.",
 		submit: "Fetch link",
+		placeholder: "https://newsletter.example/issue-42",
 		meta: "Readplace will load the page and list every outbound link.",
 	},
 	importUpload: {
@@ -740,6 +744,7 @@ export const enUS = {
 		},
 		obsidian: {
 			title: "Readplace in Obsidian",
+			lead: "Syncs the articles you save into your Obsidian vault as Markdown notes.",
 			cta: "Add Readplace to Obsidian",
 			setup: "On desktop, install and enable Readplace from Community plugins. In Settings → Readplace, sign in, approve the connection in your browser, then choose Return to Obsidian and run Sync now.",
 		},

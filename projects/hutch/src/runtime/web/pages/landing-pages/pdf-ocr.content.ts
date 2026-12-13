@@ -1,6 +1,6 @@
 import { MAX_PDF_BYTES, MAX_PDF_PAGES, OCR_SCRIPT_PACKS } from "@packages/crawl-article";
 import { withInternalTracking } from "@packages/web-shell";
-import { FIRST_DAYS_STATEMENT, FREE_PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { firstDaysStatement, freePriceStatement, savesStayStatement } from "../../price-statement";
 import {
 	OCR_LANGUAGES_ANSWER,
 	OCR_TESTED_LANGUAGES,
@@ -116,7 +116,7 @@ export const PDF_OCR_CONTENT: LandingPageContent = {
 		},
 		{
 			question: "What does it cost to keep using it?",
-			answer: `An account is free and no card is asked for. ${FIRST_DAYS_STATEMENT} After that it stays free, within daily limits, unless you upgrade: ${PLAN_CHOICES}.`,
+			answer: `An account is free and no card is asked for. ${firstDaysStatement()} After that it stays free, within daily limits, unless you upgrade: ${PLAN_CHOICES}.`,
 		},
 		{
 			question: "What happens to PDFs I already saved if I stop paying?",
@@ -127,7 +127,7 @@ export const PDF_OCR_CONTENT: LandingPageContent = {
 	offer: {
 		title: "What it costs after the first one",
 		paragraphs: [
-			`Reading a link you paste here costs nothing. Keeping a library of them takes an account. ${FREE_PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`,
+			`Reading a link you paste here costs nothing. Keeping a library of them takes an account. ${freePriceStatement()} ${savesStayStatement()}`,
 			FREE_PLAN_CLOSE,
 		],
 		note: SIGNUP_NOTE,

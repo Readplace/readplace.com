@@ -1,9 +1,11 @@
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { ChargeReminderEmail } from "./charge-reminder-email";
 
 const CTA_URL =
 	"https://readplace.com/account?utm_source=charge-reminder&utm_medium=email&utm_campaign=trial-precharge";
 
-const baseParams = {
+const baseParams: Parameters<typeof ChargeReminderEmail>[0] = {
+	locale: DEFAULT_LOCALE,
 	founderAvatarUrl: "https://readplace.com/fayner-brack.jpg",
 	chargeAt: "2026-07-24T00:00:00.000Z",
 	ctaUrl: CTA_URL,

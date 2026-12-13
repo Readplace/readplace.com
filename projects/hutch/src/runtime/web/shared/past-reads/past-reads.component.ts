@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { PastReads } from "@packages/provider-contracts/related-articles";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, toRelativePhrase, withInternalTracking } from "@packages/web-shell";
 import type { LocalTime } from "@packages/web-shell/local-time.format";
@@ -12,7 +12,7 @@ const PAST_READS_TEMPLATE = readFileSync(
 	"utf-8",
 );
 
-const { t, tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchReadlist);
 
 const READY_CLASS = "past-reads--ready";
 const HIDDEN_CLASS = "past-reads--hidden";

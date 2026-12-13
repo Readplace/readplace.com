@@ -31,6 +31,7 @@ describe("initBuildQueueDigestBook", () => {
 			sendId: "msg-1",
 			sentAt,
 			chapters,
+			locale: "en-US",
 		});
 
 		expect(attachment).toEqual({
@@ -47,5 +48,26 @@ describe("initBuildQueueDigestBook", () => {
 				maxImageBytes: 1_000,
 			},
 		]);
+	});
+
+	it("dates the book's title in the recipient's locale", async () => {
+		const titles: string[] = [];
+		const buildQueueDigestBook = initBuildQueueDigestBook({
+			buildBookEpub: async (params) => {
+				titles.push(params.title);
+				return { bytes: new Uint8Array([7]), embeddedBytes: 0, skippedOverBudget: [] };
+			},
+			maxImageBytes: 1_000,
+		});
+
+		await buildQueueDigestBook({
+			subject: "Waiting in your readlist",
+			sendId: "msg-1",
+			sentAt: new Date("2026-10-12T23:30:00.000Z"),
+			chapters: [],
+			locale: "en-AU",
+		});
+
+		expect(titles).toEqual(["Waiting in your readlist — 12 Oct 2026"]);
 	});
 });

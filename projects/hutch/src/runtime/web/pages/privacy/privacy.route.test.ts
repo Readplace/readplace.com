@@ -87,7 +87,7 @@ describe("GET /privacy", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("which version of the homepage you were shown during a test (1 year)");
+		expect(response.text).toContain("which version of the homepage you were shown during a test (1 year), the language you chose (1 year), and functional cookies");
 	});
 
 	it("says what newsletters send to an AI provider", async () => {
@@ -217,6 +217,13 @@ describe("GET /privacy", () => {
 		const response = await request(server).get("/privacy");
 
 		expect(response.text).toContain("Highlights you send to Readplace before signing up, with their notes, are added to your account when you finish signing up or logging in, and are deleted then. If that doesn't happen within 24 hours, they can no longer be added, and they are deleted within a few days after that.");
+	});
+
+	it("names the cookie that holds the language the reader chose", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		expect(response.text).toContain("the language you chose (1 year)");
 	});
 
 	it("names the cookie that holds highlights waiting for a new account", async () => {

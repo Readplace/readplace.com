@@ -4,7 +4,7 @@ import { render } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 
 import type { SaveTip } from "../../shared/save-tip/save-tip.component";
-import { HOME_CONTENT } from "../home/home.content";
+import { homeContent } from "../home/home.content";
 import { buildHomePageFrame, buildHomeView } from "../home/home-view.component";
 
 import { renderHomeCompareSection } from "./home-b-compare.component";
@@ -21,7 +21,7 @@ export function HomeVariantBPage(params: {
 		...buildHomePageFrame({ staticBaseUrl: params.staticBaseUrl, styles: HOME_B_COMPARE_STYLES }),
 		content: {
 			html: render(HOME_B_TEMPLATE, {
-				...buildHomeView({ ...params, hero: HOME_CONTENT.hero }),
+				...buildHomeView({ ...params, hero: homeContent().hero }),
 				compareSection: renderHomeCompareSection(),
 			}),
 		},

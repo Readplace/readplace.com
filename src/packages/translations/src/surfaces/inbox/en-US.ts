@@ -6,6 +6,7 @@ export const enUS = {
 			issue: "This issue wasn't saved: saving from the Inbox is part of a paid plan.",
 			links: "No links from this email were saved: saving from the Inbox is part of a paid plan.",
 		},
+		issueSaved: "Saved this issue to {readlists}.",
 		paidPlanLocked: "Saving links from the Inbox is part of a paid plan.",
 		readlistLine: {
 			failed: "Couldn't choose articles for {label}. Its links were saved to All. Use Keep in {label} on any article you want there.",

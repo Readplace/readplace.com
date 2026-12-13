@@ -8,7 +8,7 @@ import {
 	type ReadlistRef,
 } from "@packages/domain/readlist";
 import type { IconName } from "@packages/ui-icons";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, trackedGetForm, withInternalTracking } from "@packages/web-shell";
 
@@ -31,8 +31,8 @@ import {
 } from "./readlist-rename.component";
 import {
 	READLIST_NAME_FIELD,
-	READLIST_NAME_LABEL,
-	READLIST_NAME_PLACEHOLDER,
+	readlistNameLabel,
+	readlistNamePlaceholder,
 } from "./readlist-name-form.component";
 import {
 	READLIST_CREATE_POPOVER_ID,
@@ -52,7 +52,7 @@ const MENU_TEMPLATE = readFileSync(
 	"utf-8",
 );
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 type ReadlistNavPlacement = "rail" | "more" | "sheet";
 
@@ -207,7 +207,7 @@ function navMenu(input: {
 		renameAction: readlistRenameAction(input.slug),
 		renameInputId: `${readlistRenameFallbackInputId(input.slug)}${input.inputSuffix}`,
 		renameField: READLIST_NAME_FIELD,
-		renameLabel: READLIST_NAME_LABEL,
+		renameLabel: readlistNameLabel(),
 		renameMaxLength: READLIST_LABEL_MAX_LENGTH,
 	};
 }
@@ -348,9 +348,9 @@ export function buildReadlistNav(
 					{
 						action: readlistCreateAction(input.newReadlistAction),
 						popoverId: READLIST_CREATE_POPOVER_ID,
-						nameLabel: READLIST_NAME_LABEL,
+						nameLabel: readlistNameLabel(),
 						nameField: READLIST_NAME_FIELD,
-						namePlaceholder: READLIST_NAME_PLACEHOLDER,
+						namePlaceholder: readlistNamePlaceholder(),
 						nameMaxLength: READLIST_LABEL_MAX_LENGTH,
 					},
 				]

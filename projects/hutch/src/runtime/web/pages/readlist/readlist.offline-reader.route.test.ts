@@ -1,7 +1,7 @@
 import { GENERATED_CONTENT_OUTSIDE_A_REQUEST } from "@packages/domain/article";
 import assert from "node:assert/strict";
 import { JSDOM, VirtualConsole } from "jsdom";
-import { OFFLINE_BANNER_TEXT } from "@packages/web-shell";
+import { offlineBannerText } from "@packages/web-shell";
 import {
 	TEST_APP_ORIGIN,
 	createDefaultTestAppFixture,
@@ -331,7 +331,7 @@ describe("a card tap on a listing whose htmx never loaded (GET /queue served fro
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
 		expect(banner.getAttribute("aria-hidden")).toBe("false");
-		expect(banner.textContent).toBe(OFFLINE_BANNER_TEXT);
+		expect(banner.textContent).toBe(offlineBannerText());
 		expect(navigations).toEqual([]);
 		expect(document.querySelector("main [data-test-article-title]")).toBe(card);
 		expect(cardOpenScriptNonce(html)).toBe(pageNonce(html));

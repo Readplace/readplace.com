@@ -40,11 +40,11 @@ import { Base, ChromelessPage } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
 import {
-	GMAIL_SELECTION_ALERT,
-	GMAIL_UNAVAILABLE_ALERT,
-	INBOX_CREATE_FAILED_ALERT,
-	INBOX_LIMIT_ALERT,
-	INBOX_UNAVAILABLE_ALERT,
+	gmailSelectionAlert,
+	gmailUnavailableAlert,
+	inboxCreateFailedAlert,
+	inboxLimitAlert,
+	inboxUnavailableAlert,
 } from "./readlist-alerts";
 import type { ReadlistOnboarding } from "./readlist.component";
 import { readlistKeptPurposeOf, readlistPurposeOf } from "./readlist-context";
@@ -58,7 +58,7 @@ import { ReadlistGoneAppPage } from "./readlist-gone-app.component";
 import { renderReadlistPurposeWizard } from "./readlist-purpose-card.component";
 import { buildReadlistRail } from "./readlist-rail";
 import { readlistSmartViewOf } from "./readlist-smart-filing.component";
-import { READLIST_PURPOSE_INVALID_MESSAGE } from "./readlist.error";
+import { readlistPurposeInvalidMessage } from "./readlist.error";
 import { PURPOSE_ORIGINS, readlistPreferencesPath, readlistPurposeLandingPath } from "./readlist.url";
 import { unknownReadlistLanding } from "./readlist-gone-landing";
 import { standingOf, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
@@ -86,17 +86,19 @@ interface PreferencesError {
 	alert?: AlertContent;
 }
 
-const PREFERENCES_ERRORS: Record<PreferencesErrorCode, PreferencesError> = {
-	"invalid-purpose": { purposeError: READLIST_PURPOSE_INVALID_MESSAGE },
-	"invalid-smart-purpose": { smartPurposeError: READLIST_PURPOSE_INVALID_MESSAGE },
-	"unknown-inbox": { alert: INBOX_UNAVAILABLE_ALERT },
-	"gmail-selection": { alert: GMAIL_SELECTION_ALERT },
-	"gmail-unavailable": { alert: GMAIL_UNAVAILABLE_ALERT },
-	"inbox-name": { inboxNameError: "invalid-name" },
-	"inbox-name-taken": { inboxNameError: "name-taken" },
-	"inbox-limit": { alert: INBOX_LIMIT_ALERT },
-	"inbox-create": { alert: INBOX_CREATE_FAILED_ALERT },
-};
+function preferencesErrors(): Record<PreferencesErrorCode, PreferencesError> {
+	return {
+		"invalid-purpose": { purposeError: readlistPurposeInvalidMessage() },
+		"invalid-smart-purpose": { smartPurposeError: readlistPurposeInvalidMessage() },
+		"unknown-inbox": { alert: inboxUnavailableAlert() },
+		"gmail-selection": { alert: gmailSelectionAlert() },
+		"gmail-unavailable": { alert: gmailUnavailableAlert() },
+		"inbox-name": { inboxNameError: "invalid-name" },
+		"inbox-name-taken": { inboxNameError: "name-taken" },
+		"inbox-limit": { alert: inboxLimitAlert() },
+		"inbox-create": { alert: inboxCreateFailedAlert() },
+	};
+}
 
 const PreferencesQuerySchema = z.object({
 	purpose: z.string().optional().catch(undefined),
@@ -245,7 +247,7 @@ export function initReadlistPreferencesRoutes(deps: {
 		};
 		const draft = parsed.purpose;
 		const error: PreferencesError =
-			parsed.preferences_error === undefined ? {} : PREFERENCES_ERRORS[parsed.preferences_error];
+			parsed.preferences_error === undefined ? {} : preferencesErrors()[parsed.preferences_error];
 
 		const offer = upgradeOfferFor({ req, access });
 
@@ -325,7 +327,7 @@ export function initReadlistPreferencesRoutes(deps: {
 							readlist: stored,
 							values: { purpose: typed },
 							from,
-							error: READLIST_PURPOSE_INVALID_MESSAGE,
+							error: readlistPurposeInvalidMessage(),
 							surface: surfaceOf(req),
 						}).popoverFormHtml;
 					},

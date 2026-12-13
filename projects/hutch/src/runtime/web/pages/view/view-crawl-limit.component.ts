@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, withInternalTracking } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
@@ -11,7 +11,7 @@ export const VIEW_CRAWL_LIMIT_SOURCE = "view-crawl-limit";
 
 const VIEW_CRAWL_LIMIT_TEMPLATE = readFileSync(join(__dirname, "view-crawl-limit.template.html"), "utf-8");
 
-const { t, tPlural } = translator(hutchReader, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchReader);
 
 export function retryWaitFor(retryAfterSeconds: number): string {
 	if (retryAfterSeconds <= 3600) {

@@ -9,12 +9,12 @@ import {
 	renderAlert,
 	renderToast,
 } from "@packages/web-shell";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { AlertContent, CspNonce, PageBody } from "@packages/web-shell";
 
 import { ONBOARDING_STYLES } from "../../onboarding/onboarding.component";
-import { APP_BACK_LINK } from "../../shared/native-app-links";
+import { appBackLink } from "../../shared/native-app-links";
 import { standingOf } from "../../shared/upgrade-offer/upgrade-offer";
 import { WIZARD_STYLES } from "../../shared/wizard/wizard.component";
 import { GMAIL_SENDER_WIDGET_STYLES } from "../integrations/gmail.styles";
@@ -82,7 +82,7 @@ export interface ReadlistPreferencesViewModel {
 	surface: AppSurface;
 }
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 function statusToastHtml(vm: Pick<ReadlistPreferencesViewModel, "saved" | "inboxCreated" | "rail">): string {
 	if (vm.rail.home?.status) return renderHomeToast(vm.rail.home.status);
@@ -170,7 +170,7 @@ function preferencesSeo(vm: ReadlistPreferencesViewModel): PageBody["seo"] {
 export function ReadlistPreferencesAppPage(vm: ReadlistPreferencesViewModel): PageBody {
 	const content = render(APP_TEMPLATE, {
 		...preferencesSections(vm),
-		backLink: { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label },
+		backLink: { href: appBackLink().topHref, label: appBackLink().label },
 	});
 	return {
 		seo: preferencesSeo(vm),

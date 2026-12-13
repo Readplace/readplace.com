@@ -39,6 +39,7 @@ app.use(
 		appOrigin,
 		base,
 		resolveLogin,
+		setUserLocale: auth.setUserLocale,
 		analyticsLogger: Logger.fromJSON<AnalyticsEvent>(),
 		salt: requireEnv("ANALYTICS_SALT"),
 		now: () => new Date(),

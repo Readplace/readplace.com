@@ -3,8 +3,8 @@ import { READLIST_LABEL_MAX_LENGTH } from "@packages/domain/readlist";
 import { JSDOM } from "jsdom";
 import {
 	READLIST_NAME_FIELD,
-	READLIST_NAME_LABEL,
-	READLIST_NAME_PLACEHOLDER,
+	readlistNameLabel,
+	readlistNamePlaceholder,
 	renderReadlistNameForm,
 } from "./readlist-name-form.component";
 
@@ -90,13 +90,13 @@ describe("renderReadlistNameForm", () => {
 
 		const label = doc.querySelector(`label[for="${input.id}"]`);
 		assert(label, "the name input must be labelled");
-		expect(label.textContent).toBe(READLIST_NAME_LABEL);
-		expect(READLIST_NAME_LABEL).toBe("Readlist name");
+		expect(label.textContent).toBe(readlistNameLabel());
+		expect(readlistNameLabel()).toBe("Readlist name");
 		expect(input.id).toBe("weekend-dialog-name");
 		expect(input.getAttribute("name")).toBe(READLIST_NAME_FIELD);
 		expect(input.getAttribute("value")).toBe("Weekend Reads");
-		expect(input.getAttribute("placeholder")).toBe(READLIST_NAME_PLACEHOLDER);
-		expect(READLIST_NAME_PLACEHOLDER).toBe("Enter readlist name");
+		expect(input.getAttribute("placeholder")).toBe(readlistNamePlaceholder());
+		expect(readlistNamePlaceholder()).toBe("Enter readlist name");
 		expect(input.getAttribute("maxlength")).toBe(String(READLIST_LABEL_MAX_LENGTH));
 		expect(input.hasAttribute("required")).toBe(true);
 	});

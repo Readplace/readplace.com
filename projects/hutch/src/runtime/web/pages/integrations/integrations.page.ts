@@ -9,7 +9,7 @@ import type { FindUserById } from "@packages/provider-contracts/auth";
 import { type GetEffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
 import type { ListConnectedOAuthClients } from "../../../domain/oauth/connected-oauth-clients";
 import { Base, ChromelessPage } from "../../base.component";
-import { APP_BACK_LINK } from "../../shared/native-app-links";
+import { appBackLink } from "../../shared/native-app-links";
 import type { BuildBannerState } from "../../banner-state";
 import { upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { type GmailConnectContext, registerGmailConnectRoutes } from "./gmail-connect.page";
@@ -94,7 +94,7 @@ export function initIntegrationsRoutes(deps: IntegrationsDependencies): {
 			error: typeof req.query.error === "string" ? req.query.error : undefined,
 			notice: typeof req.query.notice === "string" ? req.query.notice : undefined,
 			surface: surfaceOf(req),
-			backLink: isAppShell(req) ? { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label } : undefined,
+			backLink: isAppShell(req) ? { href: appBackLink().topHref, label: appBackLink().label } : undefined,
 			createReadlistHtml: isAppShell(req) && hasPaidFeatures(access)
 				? renderConnectorsCreateReadlist({ surface: surfaceOf(req), refusal: ReadlistCreateRefusalSchema.optional().catch(undefined).parse(req.query[READLIST_CREATE_ERROR_QUERY]) })
 				: "",

@@ -9,18 +9,18 @@ import {
 import { MAX_PDF_PAGES } from "@packages/crawl-article";
 import { ADVERTISED_CLIENTS, UNADVERTISED_CLIENTS } from "@packages/supported-clients";
 import {
-	PRICING_PANELS,
-	PRICING_PLANS,
+	pricingPanels,
+	pricingPlans,
 } from "@packages/web-shell";
 import {
 	HOME_BROWSER_EXTENSION_ROW,
-	HOME_CONTENT,
+	homeContent,
 	HOME_NATIVE_APP_ROW_BY_CLIENT,
 	HOME_WAY_LINK_BY_CLIENT,
 	HOME_WAYS_WITHOUT_A_CLIENT,
 } from "./home.content";
-import { FREE_PLAN_STATEMENT, SAVES_STAY_STATEMENT, UPGRADE_STATEMENT } from "../../price-statement";
-import { CANONICAL_SLOGAN } from "../../slogans";
+import { freePlanStatement, savesStayStatement, upgradeStatement } from "../../price-statement";
+import { canonicalSlogan } from "../../slogans";
 import { campaignTag, HOMEPAGE_SPLIT } from "../../experiments/homepage-split";
 
 const GOOGLEBOT_UA =
@@ -101,7 +101,7 @@ describe("GET / hero", () => {
 
 		const tagline = doc.querySelector("[data-test-tagline]");
 		assert(tagline, "tagline must be rendered");
-		expect(tagline.textContent?.trim()).toBe(HOME_CONTENT.hero.title);
+		expect(tagline.textContent?.trim()).toBe(homeContent().hero.title);
 		expect(tagline.hasAttribute("data-slogans")).toBe(false);
 	});
 
@@ -136,7 +136,7 @@ describe("GET / hero", () => {
 		});
 
 		expect(form.querySelector("button")?.textContent?.trim()).toBe(
-			HOME_CONTENT.hero.pasteCtaLabel,
+			homeContent().hero.pasteCtaLabel,
 		);
 	});
 
@@ -160,7 +160,7 @@ describe("GET / hero", () => {
 		const { doc } = await loadHomepage();
 		const eyebrow = doc.querySelector("[data-test-hero-eyebrow]");
 		assert(eyebrow, "the hero must carry an eyebrow");
-		expect(eyebrow.textContent).toBe(HOME_CONTENT.hero.positioningEyebrow);
+		expect(eyebrow.textContent).toBe(homeContent().hero.positioningEyebrow);
 	});
 
 	it("should redirect a paste-link submission to the canonical reader URL", async () => {
@@ -233,7 +233,7 @@ describe("GET / hero (arriving from the reader view)", () => {
 
 		expect(response.status).toBe(200);
 		expect(doc.querySelector('[data-test-cta="hero-save-last-view"]')?.textContent?.trim()).toBe(
-			HOME_CONTENT.hero.saveLastViewFallbackLabel,
+			homeContent().hero.saveLastViewFallbackLabel,
 		);
 		expect(doc.querySelector('[data-test-hero-target="hero-save-last-view"]')).toBeNull();
 	});
@@ -242,10 +242,10 @@ describe("GET / hero (arriving from the reader view)", () => {
 		const { doc } = await loadHomepage(lastViewCookie);
 
 		expect(doc.querySelector("[data-test-hero-eyebrow]")?.textContent?.trim()).toBe(
-			HOME_CONTENT.hero.arrivalEyebrow,
+			homeContent().hero.arrivalEyebrow,
 		);
 		expect(doc.querySelector(".home-hero__action-lead")?.textContent?.trim()).toBe(
-			HOME_CONTENT.hero.saveLastViewLead,
+			homeContent().hero.saveLastViewLead,
 		);
 	});
 });
@@ -368,7 +368,7 @@ describe("GET / assistant", () => {
 
 		const section = doc.querySelector('[data-test-section="assistant"]');
 		assert(section, "assistant section must be rendered");
-		expect(section.querySelector("h2")?.textContent?.trim()).toBe(HOME_CONTENT.assistant.title);
+		expect(section.querySelector("h2")?.textContent?.trim()).toBe(homeContent().assistant.title);
 
 		expect(doc.querySelector('[data-test-cta="assistant"]')?.getAttribute("href")).toBe(
 			"/mcp?utm_source=home-assistant&utm_medium=internal&utm_content=mcp",
@@ -393,7 +393,7 @@ describe("GET / proof", () => {
 		expect(video.getAttribute("width")).toBe("1280");
 		expect(video.getAttribute("height")).toBe("800");
 		expect(video.getAttribute("poster")).toMatch(/\.(png|jpg|webp)$/);
-		expect(video.getAttribute("aria-label")).toBe(HOME_CONTENT.proof.videoAriaLabel);
+		expect(video.getAttribute("aria-label")).toBe(homeContent().proof.videoAriaLabel);
 
 		const sourceTypes = Array.from(video.querySelectorAll("source")).map((source) =>
 			source.getAttribute("type"),
@@ -424,24 +424,24 @@ describe("GET / principle", () => {
 
 		const heading = doc.querySelector(".home-principle__title");
 		assert(heading, "the promise must be a section heading");
-		expect(heading.textContent?.trim()).toBe(HOME_CONTENT.principle.title);
+		expect(heading.textContent?.trim()).toBe(homeContent().principle.title);
 
 		const avatar = heading.querySelector("img");
 		assert(avatar, "the promise must carry the founder's avatar");
-		expect(avatar.getAttribute("alt")).toBe(HOME_CONTENT.principle.avatarAlt);
+		expect(avatar.getAttribute("alt")).toBe(homeContent().principle.avatarAlt);
 		expect(avatar.getAttribute("width")).toBe("56");
 		expect(avatar.getAttribute("height")).toBe("56");
 
 		const signature = doc.querySelector(".home-principle__signature");
 		assert(signature, "the promise must be signed with the founder's name and role");
-		expect(signature.textContent?.trim()).toBe(HOME_CONTENT.principle.signature);
+		expect(signature.textContent?.trim()).toBe(homeContent().principle.signature);
 	});
 
 	it("should say what Readplace is for, and what it will never grow to chase", async () => {
 		const { doc } = await loadHomepage();
 
 		const body = doc.querySelector(".home-principle__body")?.textContent ?? "";
-		expect(body).toBe(HOME_CONTENT.principle.body);
+		expect(body).toBe(homeContent().principle.body);
 		expect(body).toContain("social feeds");
 		expect(body).toContain("reading what matters, not saving more");
 		expect(body).not.toContain("recommendation algorithms");
@@ -468,7 +468,7 @@ describe("GET / pricing", () => {
 	});
 
 	it("should build the headline parts into exactly the free-first headline, so the two cannot drift", () => {
-		const { titleBefore, priceAmount, titleAfter } = HOME_CONTENT.pricing;
+		const { titleBefore, priceAmount, titleAfter } = homeContent().pricing;
 		expect([titleBefore, priceAmount, titleAfter].join(" ")).toBe(PRICING_HEADLINE);
 	});
 
@@ -488,14 +488,14 @@ describe("GET / pricing", () => {
 
 		const saves = doc.querySelector(".home-pricing [data-test-saves-stay]");
 		assert(saves, "the pricing section must say what happens to saves");
-		expect(saves.textContent).toBe(SAVES_STAY_STATEMENT);
+		expect(saves.textContent).toBe(savesStayStatement());
 		expect(saves.previousElementSibling?.tagName).toBe("H2");
 	});
 
 	it("should offer no 3-year plan, so the page states one price", async () => {
 		const { response } = await loadHomepage();
 
-		expect(response.text).not.toContain(PRICING_PLANS.triennial.monthlyDisplay);
+		expect(response.text).not.toContain(pricingPlans().triennial.monthlyDisplay);
 	});
 
 	it("should label the free panel's button with the free account and each paid panel's with the free trial", async () => {
@@ -540,7 +540,7 @@ describe("GET / pricing", () => {
 		expect(panels).toEqual([
 			{ tier: "free", featured: false, badge: "" },
 			{ tier: "monthly", featured: false, badge: "" },
-			{ tier: "yearly", featured: true, badge: PRICING_PANELS.find((panel) => panel.featured)?.badge },
+			{ tier: "yearly", featured: true, badge: pricingPanels().find((panel) => panel.featured)?.badge },
 		]);
 	});
 
@@ -562,9 +562,9 @@ describe("GET / pricing", () => {
 			},
 			...PAID_PLAN_ORDER.map((key) => ({
 				tier: key,
-				name: PRICING_PLANS[key].name,
-				price: PRICING_PLANS[key].monthlyDisplay,
-				billing: PRICING_PLANS[key].billedNote,
+				name: pricingPlans()[key].name,
+				price: pricingPlans()[key].monthlyDisplay,
+				billing: pricingPlans()[key].billedNote,
 			})),
 		]);
 	});
@@ -585,7 +585,7 @@ describe("GET / pricing", () => {
 		}));
 		expect(forms).toEqual(
 			EXPECTED_PLAN_ORDER.map((key) => ({
-				label: key === "free" ? FREE_PLAN_PANEL_LABEL : HOME_CONTENT.pricing.panelCtaLabel,
+				label: key === "free" ? FREE_PLAN_PANEL_LABEL : homeContent().pricing.panelCtaLabel,
 				method: "get",
 				action: "/signup",
 				hidden: {
@@ -603,7 +603,7 @@ describe("GET / pricing", () => {
 		const assurances = Array.from(doc.querySelectorAll(".home-pricing__assurance")).map((item) =>
 			item.textContent?.trim(),
 		);
-		expect(assurances).toEqual([...HOME_CONTENT.pricing.assurances]);
+		expect(assurances).toEqual([...homeContent().pricing.assurances]);
 	});
 });
 
@@ -614,7 +614,7 @@ describe("GET / questions and close", () => {
 		const questions = Array.from(doc.querySelectorAll("[data-test-faq-question]")).map((term) =>
 			term.textContent?.trim(),
 		);
-		expect(questions).toEqual(HOME_CONTENT.faq.items.map((entry) => entry.question));
+		expect(questions).toEqual(homeContent().faq.items.map((entry) => entry.question));
 	});
 
 	it("should close on the two links readers actually take, and no third signup button", async () => {
@@ -728,7 +728,7 @@ describe("GET / metadata", () => {
 		const faq = schemas.find((schema: { "@type": string }) => schema["@type"] === "FAQPage");
 
 		expect(faq.mainEntity.map((entry: { name: string }) => entry.name)).toEqual(
-			HOME_CONTENT.faq.items.map((entry) => entry.question),
+			homeContent().faq.items.map((entry) => entry.question),
 		);
 	});
 
@@ -746,7 +746,7 @@ describe("GET / metadata", () => {
 			name: "Free",
 			price: "0",
 			priceCurrency: "USD",
-			description: FREE_PLAN_STATEMENT,
+			description: freePlanStatement(),
 		});
 		expect(
 			app.offers.slice(1).map((offer: StructuredOffer) => ({
@@ -758,14 +758,14 @@ describe("GET / metadata", () => {
 			})),
 		).toEqual([
 			{
-				name: PRICING_PLANS.monthly.name,
+				name: pricingPlans().monthly.name,
 				price: "10",
 				priceCurrency: "USD",
 				unitCode: "MON",
 				unitValue: 1,
 			},
 			{
-				name: PRICING_PLANS.yearly.name,
+				name: pricingPlans().yearly.name,
 				price: "60",
 				priceCurrency: "USD",
 				unitCode: "ANN",
@@ -773,8 +773,8 @@ describe("GET / metadata", () => {
 			},
 		]);
 		expect(app.offers.slice(1).map((offer: StructuredOffer) => offer.description)).toEqual([
-			UPGRADE_STATEMENT,
-			UPGRADE_STATEMENT,
+			upgradeStatement(),
+			upgradeStatement(),
 		]);
 	});
 
@@ -787,9 +787,9 @@ describe("GET / metadata", () => {
 		const byType = (type: string) => schemas.find((schema: { "@type": string }) => schema["@type"] === type);
 
 		expect(byType("WebSite").description).toBe(
-			`Read what you saved, with an AI TL;DR summary on every article to help you choose. ${FREE_PLAN_STATEMENT}`,
+			`Read what you saved, with an AI TL;DR summary on every article to help you choose. ${freePlanStatement()}`,
 		);
-		expect(byType("WebSite").slogan).toBe(CANONICAL_SLOGAN);
+		expect(byType("WebSite").slogan).toBe(canonicalSlogan());
 		expect(byType("Organization").description).toBe(
 			"Readplace is a free, privacy-first read-it-later app and Pocket alternative. Read what you saved, with an AI TL;DR summary on every article to help you choose.",
 		);
