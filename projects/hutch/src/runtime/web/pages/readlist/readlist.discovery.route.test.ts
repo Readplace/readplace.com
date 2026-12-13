@@ -1475,6 +1475,61 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 		});
 	});
 
+	describe("a result page past the last", () => {
+		async function sirenAnswer(harness: TestHarness, token: string, href: string) {
+			return request(harness.server)
+				.get(href)
+				.set("Authorization", `Bearer ${token}`)
+				.set("Accept", SIREN_MEDIA_TYPE)
+				.redirects(0);
+		}
+
+		it("redirects to the last page of the matches", async () => {
+			const harness = useApp(pinnedFixture());
+			await loginAgent(harness.server, harness.auth);
+			const articles: SeededArticle[] = [];
+			for (let index = 0; index < 23; index += 1) {
+				articles.push({ url: `https://example.com/match-${index}`, title: `Match ${index}`, savedAt: new Date(NOW.getTime() - (index + 1) * HOUR) });
+			}
+			await seedAll(harness, articles);
+			const token = await appToken(harness);
+
+			const answer = await sirenAnswer(harness, token, "/queue?status=unread&find=articles&q=match&saved=week&at=2026-04-25T11%3A00%3A00.000Z&page=9");
+			const last = await sirenAt(harness, token, answer.headers.location);
+
+			expect([answer.status, answer.headers["cache-control"], answer.headers.location]).toEqual([
+				303,
+				"private, no-cache",
+				"/queue?status=unread&find=articles&q=match&saved=week&at=2026-04-25T11%3A00%3A00.000Z&page=2",
+			]);
+			expect([urlsOf(last), linkOf(last, "next")]).toEqual([articles.slice(20).map((article) => article.url), undefined]);
+		});
+
+		it("redirects to page one, which says nothing matched, when nothing matches", async () => {
+			const harness = useApp(pinnedFixture());
+			await loginAgent(harness.server, harness.auth);
+			await seedAll(harness, [QUICK]);
+			const token = await appToken(harness);
+
+			const answer = await sirenAnswer(harness, token, "/queue?status=unread&find=articles&q=nothing-like-this&page=2");
+			const first = await sirenAt(harness, token, answer.headers.location);
+
+			expect([answer.status, answer.headers.location]).toEqual([303, "/queue?status=unread&find=articles&q=nothing-like-this&page=1"]);
+			expect([urlsOf(first), first.properties.findArticles?.noMatches?.title]).toEqual([[], "No matching articles"]);
+		});
+
+		it("still answers a plain list's page past the last with no rows", async () => {
+			const harness = useApp(pinnedFixture());
+			await loginAgent(harness.server, harness.auth);
+			await seedAll(harness, [QUICK]);
+			const token = await appToken(harness);
+
+			const answer = await sirenAnswer(harness, token, "/queue?status=unread&page=9");
+
+			expect([answer.status, answer.body.entities]).toEqual([200, []]);
+		});
+	});
+
 	it("searches only the named readlist it was advertised on", async () => {
 		const harness = useApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);

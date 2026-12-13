@@ -174,6 +174,16 @@ export function initReadlistListingRoutes(deps: Pick<
 			discovery,
 		});
 
+		if (siren && findArticles?.discovery !== undefined) {
+			assert(result.total !== undefined, "a Siren listing reads its total");
+			const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize));
+			if (urlState.page > lastPage) {
+				setSirenCanonicalRedirectCaching(res);
+				res.redirect(303, `${READLIST_PATH}${buildQueryString({ ...canonicalQuery, page: lastPage })}`);
+				return;
+			}
+		}
+
 		if (siren) {
 			const filteredArticles = filterUrl && !lookup
 				? articlesSavedAt({ articles: result.articles, url: filterUrl })

@@ -535,6 +535,7 @@ describe("/developers copy", () => {
 			classes:
 				"An entity's class says what it is: collection and articles on a collection, article on an article, error on a refusal and on a 409, save-articles-result on a save-articles answer, upload-slot on an upload slot, and upload and upload-staged on the upload entry and a staged upload.",
 			"past-last": "A page past the last answers 200 with no entities, a prev link and no next link.",
+			"past-last-search": "A search or filter answer redirects to its last page instead.",
 			"offline-prefetch":
 				"A next link can carry a class of offline-prefetch. It tells Readplace's own apps how to load that page while they download a readlist for offline reading, so ignore it.",
 			rels: "Links use the IANA rel where one exists, such as self, next and prev. original is Memento's. read, upload-again, root, account, add-links-help and upload are Readplace's own.",
