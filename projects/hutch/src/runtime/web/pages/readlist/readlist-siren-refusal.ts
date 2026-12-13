@@ -1,10 +1,11 @@
 import type { Response } from "express";
 import { SIREN_MEDIA_TYPE, sirenError } from "../../api/siren";
-import { readlistPinLimitMessage, readlistRenameRejections, readlistUnknownArticleMessage } from "./readlist.error";
+import { readlistPinLimitMessage, readlistRenameRejections, readlistUnknownArticleMessage, readlistUnknownDestinationMessage } from "./readlist.error";
 
 type ReadlistRefusalCode =
 	| "unknown-readlist"
 	| "unknown-article"
+	| "unknown-destination"
 	| "invalid-name"
 	| "reserved-name"
 	| "name-taken"
@@ -15,6 +16,7 @@ type ReadlistRefusalCode =
 const REFUSAL_STATUS: Record<ReadlistRefusalCode, 404 | 422> = {
 	"unknown-readlist": 404,
 	"unknown-article": 404,
+	"unknown-destination": 404,
 	"invalid-name": 422,
 	"reserved-name": 422,
 	"name-taken": 422,
@@ -39,6 +41,13 @@ export function unknownArticleRefusal(): ReadlistRefusal {
 	return {
 		code: "unknown-article",
 		message: readlistUnknownArticleMessage(),
+	};
+}
+
+export function unknownDestinationRefusal(): ReadlistRefusal {
+	return {
+		code: "unknown-destination",
+		message: readlistUnknownDestinationMessage(),
 	};
 }
 

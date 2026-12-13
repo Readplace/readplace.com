@@ -29,7 +29,7 @@ import { surfaceOf, withSurface } from "@packages/web-shell";
 import { INTEGRATIONS_PATH } from "../integrations/gmail-connect.url";
 import { readlistRenamePopoverId, renderReadlistRenameForm } from "./readlist-rename.component";
 import { answerReadlistNaming, type ReadlistNaming } from "./readlist-naming-answer";
-import { pinLimitRefusal, unknownReadlistRefusal, refuseOverSiren } from "./readlist-siren-refusal";
+import { pinLimitRefusal, unknownDestinationRefusal, unknownReadlistRefusal, refuseOverSiren } from "./readlist-siren-refusal";
 import { readlistQueryKeyOf } from "../../onboarding/native-client";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import type { ReadlistShared, } from "./readlist-shared";
@@ -39,6 +39,12 @@ import { hutchReadlist } from "@packages/translations/hutch-readlist";
 const { t } = readerTranslator(hutchReadlist);
 
 const READLIST_PURGE_PAGE_SIZE = 25;
+
+const ReadlistDeletionDestinationSchema = z.union([
+	z.undefined().transform(() => undefined),
+	z.literal("").transform(() => undefined),
+	ReadlistSlugSchema,
+]);
 
 const ReadlistCreateBodySchema = z
 	.object({
@@ -247,15 +253,29 @@ export function initReadlistQueueRoutes(
 				unknownReadlist();
 				return;
 			}
-			const requestedDestination = ReadlistSlugSchema.safeParse(req.body?.migrate_to);
-			if (requestedDestination.success) {
+			const unknownDestination = () => {
+				if (wantsSiren(req)) {
+					refuseOverSiren(res, unknownDestinationRefusal());
+					return;
+				}
+				res.redirect(
+					303,
+					buildReadlistUrl({}, [["queue_error", READLIST_ERROR_UNKNOWN_READLIST]]),
+				);
+			};
+			const requestedDestination = ReadlistDeletionDestinationSchema.safeParse(req.body?.migrate_to);
+			if (!requestedDestination.success) {
+				unknownDestination();
+				return;
+			}
+			if (requestedDestination.data !== undefined) {
 				const migration = decideReadlistMigration({
 					from: decision.slug,
 					to: requestedDestination.data,
 					readlists: context.readlists,
 				});
 				if (!migration.ok) {
-					unknownReadlist();
+					unknownDestination();
 					return;
 				}
 				await deps.moveReadlistArticles({ userId, from: migration.from, to: migration.to });

@@ -333,13 +333,14 @@ Content-Type: application/json
                 </ul>
                 <p class="developers__text">Apart from the <code>402</code> and <code>403</code> under Errors, which carry <code>messages</code>, a refusal is an error entity with a <code>code</code> and a <code>message</code>:</p>
                 <ul class="developers__list">
-                  <li class="developers__item"><code>404 unknown-readlist</code>: the readlist no longer exists, or <code>add-to-readlist</code> named none of the reader's named readlists.</li>
-                  <li class="developers__item"><code>404 unknown-article</code>: the article isn't in that readlist any more, for example because it was already removed.</li>
-                  <li class="developers__item"><code>422 invalid-name</code>: the label is empty or longer than {{readlistNameLimit}} characters.</li>
-                  <li class="developers__item"><code>422 reserved-name</code>: <code>create-readlist</code> was sent the label All, in any letter case.</li>
-                  <li class="developers__item"><code>422 name-taken</code>: for <code>create-readlist</code>, the reader already has a readlist with that label. For <code>rename-readlist</code>, the numbered label would be longer than {{readlistNameLimit}} characters.</li>
-                  <li class="developers__item"><code>422 limit-reached</code>: the reader already has {{readlistLimit}} named readlists.</li>
-                  <li class="developers__item"><code>422 pin-limit-reached</code>: <code>pin-readlist</code> was sent while {{readlistPinLimit}} readlists are already pinned. Unpin one first.</li>
+                  <li class="developers__item"><code data-test-readlist-refusal>404 unknown-readlist</code>: the readlist no longer exists, or <code>add-to-readlist</code> named none of the reader's named readlists.</li>
+                  <li class="developers__item"><code data-test-readlist-refusal>404 unknown-article</code>: the article isn't in that readlist any more, for example because it was already removed.</li>
+                  <li class="developers__item"><code data-test-readlist-refusal>404 unknown-destination</code>: <code>delete-readlist</code> was sent a <code>migrate_to</code> that isn't another of the reader's named readlists. Nothing was deleted.</li>
+                  <li class="developers__item"><code data-test-readlist-refusal>422 invalid-name</code>: the label is empty or longer than {{readlistNameLimit}} characters.</li>
+                  <li class="developers__item"><code data-test-readlist-refusal>422 reserved-name</code>: <code>create-readlist</code> was sent the label All, in any letter case.</li>
+                  <li class="developers__item"><code data-test-readlist-refusal>422 name-taken</code>: for <code>create-readlist</code>, the reader already has a readlist with that label. For <code>rename-readlist</code>, the numbered label would be longer than {{readlistNameLimit}} characters.</li>
+                  <li class="developers__item"><code data-test-readlist-refusal>422 limit-reached</code>: the reader already has {{readlistLimit}} named readlists.</li>
+                  <li class="developers__item"><code data-test-readlist-refusal>422 pin-limit-reached</code>: <code>pin-readlist</code> was sent while {{readlistPinLimit}} readlists are already pinned. Unpin one first.</li>
                 </ul>
                 <p class="developers__text">To drain a readlist, take each tab in turn. Open page 1, invoke <code>remove-from-readlist</code> on each article, follow the <code>303</code> back to page 1, and repeat until the tab is empty. Removing moves later articles onto page 1, so always start again from page 1 rather than following <code>next</code>.</p>
               </div>

@@ -152,6 +152,10 @@ export function readlistUnknownArticleMessage() {
 	return t("readlistErrors.unknownArticle");
 }
 
+export function readlistUnknownDestinationMessage() {
+	return t("readlistErrors.unknownDestination");
+}
+
 type HttpErrorMessageMapping = (query: Record<string, unknown>) => string | undefined;
 
 export const httpErrorMessageMapping: HttpErrorMessageMapping = (query) => {

@@ -675,6 +675,21 @@ describe("/developers copy", () => {
 		expect(discovery).not.toMatch(/Follow every redirect/);
 	});
 
+	it("lists every refusal a readlist action can answer with", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+		expect(marked(await readPage(harness), "data-test-readlist-refusal")).toEqual([
+			"404 unknown-readlist",
+			"404 unknown-article",
+			"404 unknown-destination",
+			"422 invalid-name",
+			"422 reserved-name",
+			"422 name-taken",
+			"422 limit-reached",
+			"422 pin-limit-reached",
+		]);
+	});
+
 	it("prints every limit from the constant that enforces it", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 
