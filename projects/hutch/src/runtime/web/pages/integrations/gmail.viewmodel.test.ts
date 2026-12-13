@@ -5,7 +5,7 @@ import { AliasNameSchema, type InboxAddressEntry, InboxAddressSchema, InboxToken
 import { NewsletterNameSchema } from "@packages/domain/newsletter-catalog";
 import { DEFAULT_READLIST, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
-import { GMAIL_UPGRADE_MESSAGE } from "./gmail-connection-access";
+import { GMAIL_NOT_INCLUDED_MESSAGE } from "./gmail-connection-access";
 import { GMAIL_CONFIRM_MAX_POLLS } from "./gmail.url";
 import { type GmailPageInput, toGmailPageViewModel, toGmailPollViewModel } from "./gmail.viewmodel";
 
@@ -120,7 +120,7 @@ describe("GMail Newsletters on the free plan", () => {
 	it("starts no discovery on load and shows the upgrade instead of the sender picker", () => {
 		const vm = view(true);
 		assert.deepEqual([vm.autoDiscoverAction, vm.showSenders, vm.showUpgrade], [undefined, false, true]);
-		assert.equal(vm.upgrade.message, GMAIL_UPGRADE_MESSAGE);
+		assert.equal(vm.upgrade.message, GMAIL_NOT_INCLUDED_MESSAGE);
 		assert.deepEqual([vm.mappings.headerActions, vm.mappings.emptyActions], [[], []]);
 		assert.deepEqual([view(false).autoDiscoverAction, view(false).showUpgrade], ["/newsletters/gmail/discovery/start", false]);
 	});

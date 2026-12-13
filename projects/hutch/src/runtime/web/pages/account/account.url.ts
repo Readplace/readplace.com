@@ -1,5 +1,5 @@
-import { APP_SHELL_QUERY, APP_SHELL_VALUE, PLATFORM_QUERY } from "@packages/web-shell";
-import type { NativeClientPlatform } from "@packages/web-shell";
+import { APP_SHELL_QUERY, APP_SHELL_VALUE, PLATFORM_QUERY, withSurface } from "@packages/web-shell";
+import type { AppSurface, NativeClientPlatform } from "@packages/web-shell";
 import type { OAuthClientId } from "@packages/domain/oauth";
 
 export function buildAccountUrl(params?: {
@@ -80,6 +80,17 @@ export const ACCOUNT_EXPORT_URL = "/export";
 export const ACCOUNT_IMPORT_URL = "/import";
 export const ACCOUNT_SUBSCRIBE_URL = "/account/subscribe";
 export const ACCOUNT_PLANS_URL = "/account/plans";
+
+export const ACCOUNT_NOT_INCLUDED_URL = "/account/not-included";
+
+export const NOT_INCLUDED_REASONS = ["plan", "locked"] as const;
+
+export type NotIncludedReason = (typeof NOT_INCLUDED_REASONS)[number];
+
+export function buildAccountNotIncludedUrl(input: { reason: NotIncludedReason; surface: AppSurface }): string {
+	const path = input.reason === "plan" ? ACCOUNT_NOT_INCLUDED_URL : `${ACCOUNT_NOT_INCLUDED_URL}?reason=${input.reason}`;
+	return withSurface(path, input.surface);
+}
 export const ACCOUNT_INVOICES_URL = "/account/invoices";
 export const ACCOUNT_ERROR_PAID_NOT_APPLIED_URL = "/account?error=paid_not_applied";
 

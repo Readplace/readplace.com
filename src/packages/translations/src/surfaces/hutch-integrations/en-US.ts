@@ -199,7 +199,6 @@ export const enUS = {
 			manage: "Manage",
 			connectGmail: "Connect Gmail",
 			reconnectGmail: "Reconnect Gmail",
-			upgrade: "Upgrade",
 			setUp: "Set up",
 			seeGuide: "See guide",
 			keepGmailConnected: "Keep Gmail connected",
@@ -232,7 +231,7 @@ export const enUS = {
 	},
 	gmailConnectionAccess: {
 		upgradeMessage: "Gmail integration is only available with an active paid subscription.",
-		upgrade: "Upgrade",
+		notIncludedMessage: "Connecting Gmail isn't included in your plan.",
 	},
 	gmailDelivery: {
 		issue: "Each issue is saved as one article to All and the destinations you choose, and checked against your saved readlist preferences. Its links are not checked.",
@@ -337,7 +336,7 @@ export const enUS = {
 		customEmails: {
 			locked: "Custom emails are part of a paid plan.",
 			lock: "Set up custom emails",
-			upgrade: "Upgrade",
+			notIncluded: "Creating email addresses isn't included in your plan.",
 		},
 		gmailDisclaimer: {
 			title: "Gmail integration is experimental",

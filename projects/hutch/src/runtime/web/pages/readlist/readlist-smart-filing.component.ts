@@ -63,6 +63,12 @@ const CONVERT_LOCKS: Record<UpgradeStanding, (offer: UpgradeOffer | undefined) =
 	withheld: () => [],
 };
 
+const PAUSED_BODIES: Record<UpgradeStanding, string> = {
+	open: t("readlistSmart.paused.body"),
+	"needs-upgrade": t("readlistSmart.paused.body"),
+	withheld: t("readlistSmart.paused.notIncludedBody"),
+};
+
 export function renderReadlistSmartFiling(vm: {
 	slug: ReadlistSlug;
 	view: ReadlistSmartView;
@@ -81,6 +87,7 @@ export function renderReadlistSmartFiling(vm: {
 		rule: smart,
 		draft: vm.view === "draft",
 		paused: smart && vm.standing !== "open",
+		pausedBody: PAUSED_BODIES[vm.standing],
 		convertLocks: smart ? [] : CONVERT_LOCKS[vm.standing](vm.offer),
 		error: vm.error,
 		maxLength: READLIST_PURPOSE_MAX_LENGTH,

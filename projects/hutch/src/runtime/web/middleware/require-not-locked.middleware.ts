@@ -1,9 +1,11 @@
 import type { Request, RequestHandler } from "express";
-import { AccountLockedPage, bannerStateFromRequest, sendComponent } from "@packages/web-shell";
+import { AccountLockedPage, bannerStateFromRequest, isAppShell, sendComponent, surfaceOf } from "@packages/web-shell";
 import { Base } from "../base.component";
 import { wantsSiren } from "../content-negotiation";
 import { SIREN_MEDIA_TYPE } from "../api/siren";
 import { accountLockedSirenError } from "../api/account-locked-siren";
+import { redirectFullPage } from "../hx-redirect-page";
+import { buildAccountNotIncludedUrl } from "../pages/account/account.url";
 
 export function isAccountLocked(req: Pick<Request, "verificationStatus">): boolean {
 	return req.verificationStatus?.state === "locked";
@@ -30,6 +32,10 @@ export const requireNotLocked: RequestHandler = (req, res, next) => {
 	}
 	if (wantsSiren(req)) {
 		res.status(403).type(SIREN_MEDIA_TYPE).json(accountLockedSirenError());
+		return;
+	}
+	if (isAppShell(req)) {
+		redirectFullPage(req, res, buildAccountNotIncludedUrl({ reason: "locked", surface: surfaceOf(req) }));
 		return;
 	}
 	sendComponent(req, res, Base(AccountLockedPage({ logoutTrackSource: "account-locked" }), bannerStateFromRequest(req)));

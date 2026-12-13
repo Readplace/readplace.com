@@ -176,7 +176,7 @@ describe("toIntegrationsIndexViewModel", () => {
 		);
 	});
 
-	it("offers an Upgrade link for custom emails to a free-plan reader on a surface with no offer", () => {
+	it("says creating custom emails isn't included, keeping Manage, for a free-plan reader on a surface with no offer", () => {
 		const customEmails = toIntegrationsIndexViewModel({
 			offer: undefined,
 			connection: undefined,
@@ -187,13 +187,11 @@ describe("toIntegrationsIndexViewModel", () => {
 		}).services.find((s) => s.key === "custom-emails");
 		assert(customEmails, "the Custom Emails row is always present");
 
+		assert.equal(customEmails.description, "Creating email addresses isn't included in your plan.");
 		assert.deepEqual(customEmails.locks, []);
 		assert.deepEqual(
 			customEmails.actions.map((a) => [a.key, a.href, a.label, a.variant]),
-			[
-				["upgrade-custom-emails", "/account/plans?utm_source=integrations&utm_medium=internal&utm_content=upgrade-custom-emails", "Upgrade", "primary"],
-				["custom-emails", `${CUSTOM_EMAILS_PATH}?utm_source=integrations&utm_medium=internal&utm_content=custom-emails`, "Manage", "secondary"],
-			],
+			[["custom-emails", `${CUSTOM_EMAILS_PATH}?utm_source=integrations&utm_medium=internal&utm_content=custom-emails`, "Manage", "secondary"]],
 		);
 	});
 
@@ -227,27 +225,16 @@ describe("toIntegrationsIndexViewModel", () => {
 	});
 
 	it.each([
-		[undefined, ["upgrade-gmail"]],
-		[connection({ revokedAt: "2026-08-27T01:00:00.000Z", revokedReason: "invalid-grant" }), ["upgrade-gmail", "manage"]],
-		[connection(), ["upgrade-gmail", "finish-setup"]],
-		[connection({ forwardingConfirmedAt: "2026-08-27T00:05:00.000Z" }), ["upgrade-gmail", "manage"]],
-	])("offers Upgrade while preserving existing setup and management for connection %j", (existing, actions) => {
+		[undefined, []],
+		[connection({ revokedAt: "2026-08-27T01:00:00.000Z", revokedReason: "invalid-grant" }), ["manage"]],
+		[connection(), ["finish-setup"]],
+		[connection({ forwardingConfirmedAt: "2026-08-27T00:05:00.000Z" }), ["manage"]],
+	])("says Gmail isn't included, with no upgrade, keeping setup and management for connection %j on a surface with no offer", (existing, actions) => {
 		const gmail = gmailRow({ connection: existing, canConnectGmail: false });
 
-		assert.equal(gmail.description, "Gmail integration is only available with an active paid subscription.");
-		assert.deepEqual(gmail.actions.map((action) => action.key), actions);
-		assert.deepEqual(gmail.actions[0], {
-			key: "upgrade-gmail",
-			method: "GET",
-			href: "/account/plans?utm_source=integrations&utm_medium=internal&utm_content=upgrade-gmail",
-			label: "Upgrade",
-			variant: "primary",
-			fields: [],
-			boost: true,
-			trackSource: "integrations",
-			trackContent: "upgrade-gmail",
-		});
-		assert.deepEqual(gmail.actions.slice(1).map((action) => action.variant), actions.slice(1).map(() => "secondary"));
+		assert.equal(gmail.description, "Connecting Gmail isn't included in your plan.");
+		assert.deepEqual(gmail.locks, []);
+		assert.deepEqual(gmail.actions.map((action) => [action.key, action.variant]), actions.map((key) => [key, "secondary"]));
 	});
 
 	it.each([

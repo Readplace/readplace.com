@@ -10,7 +10,8 @@ export type GmailConnectError =
 	| "oauth_metadata_scope_first_connect"
 	| "oauth_account_changed"
 	| "oauth_exchange"
-	| "oauth_signed_out";
+	| "oauth_signed_out"
+	| "oauth_not_included";
 
 export type IntegrationsNotice = "gmail_disconnected";
 

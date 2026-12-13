@@ -1,12 +1,7 @@
 import { type UpgradeOffer, renderedLockFor } from "../../shared/upgrade-offer/upgrade-offer";
-import { ACCOUNT_PLANS_URL } from "../account/account.url";
 import { GMAIL_CONNECT_PATH } from "./gmail-connect.url";
-import { GMAIL_UPGRADE_MESSAGE } from "./gmail-connection-access";
+import { GMAIL_NOT_INCLUDED_MESSAGE, GMAIL_UPGRADE_MESSAGE } from "./gmail-connection-access";
 import { type FormField, type GmailFormAction, trackGmail } from "./gmail-form-fields";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
-import { hutchIntegrations } from "@packages/translations/hutch-integrations";
-
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export interface GmailConnectionPrompt {
 	message: string;
@@ -44,7 +39,7 @@ export function buildLockableGmailConnectionPrompt(
 		controlClass: input.lock.controlClass,
 		source: "connectors",
 	});
-	return locks.length === 0 ? prompt : { message: prompt.message, actions: [], locks };
+	return locks.length === 0 ? prompt : { message: GMAIL_UPGRADE_MESSAGE, actions: [], locks };
 }
 
 function buildGmailConnectionPrompt(
@@ -64,17 +59,5 @@ function buildGmailConnectionPrompt(
 			locks: [],
 		};
 	}
-	const action = input.track({ href: ACCOUNT_PLANS_URL, content: "upgrade-gmail" });
-	return {
-		message: GMAIL_UPGRADE_MESSAGE,
-		actions: [{
-			key: "upgrade-gmail",
-			method: "GET",
-			action,
-			label: t("gmailConnectionAccess.upgrade"),
-			variant: input.variant,
-			fields: Array.from(new URL(action, "https://readplace.com").searchParams, ([name, value]) => ({ name, value })),
-		}],
-		locks: [],
-	};
+	return { message: GMAIL_NOT_INCLUDED_MESSAGE, actions: [], locks: [] };
 }

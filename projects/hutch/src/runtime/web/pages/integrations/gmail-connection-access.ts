@@ -6,6 +6,8 @@ const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
 
 export const GMAIL_UPGRADE_MESSAGE = t("gmailConnectionAccess.upgradeMessage");
 
+export const GMAIL_NOT_INCLUDED_MESSAGE = t("gmailConnectionAccess.notIncludedMessage");
+
 export function canConnectGmail(access: EffectiveAccess): boolean {
 	return access.tier === "founding" || access.tier === "paid";
 }

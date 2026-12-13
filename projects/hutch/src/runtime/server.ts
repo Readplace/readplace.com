@@ -343,6 +343,7 @@ import { initExportRoutes } from "./web/pages/export/export.page";
 import { initQueueDigestUnsubscribeRoutes } from "./web/pages/queue-digest-unsubscribe/queue-digest-unsubscribe.page";
 import { initQueueDigestUnsubscribeToken } from "./domain/email/queue-digest-unsubscribe-token";
 import { initAccountRoutes } from "./web/pages/account/account.page";
+import { initAccountNotIncludedRoutes } from "./web/pages/account/account-not-included.page";
 import { initAccountPasswordRoutes } from "./web/pages/account/account-password.page";
 import { ACCOUNT_PASSWORD_URL, ACCOUNT_PLANS_URL } from "./web/pages/account/account.url";
 import { initAgentSkills } from "./web/agent-skills/agent-skills";
@@ -1897,6 +1898,7 @@ export function createApp(dependencies: AppDependencies): Express {
 			destroyUserSessions: deps.destroyUserSessions,
 		}),
 	);
+	app.use("/account", requireAuth, initAccountNotIncludedRoutes({ findUserById: deps.findUserById }));
 	app.use("/account", requireAuth, accountRouter);
 
 	const integrationsRoutes = initIntegrationsRoutes({
