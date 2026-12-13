@@ -56,6 +56,7 @@ import {
 	articleDisplayMetadata,
 	discoveryCandidateOf,
 	matchesArticleDiscovery,
+	isSavedFromSelectedSender,
 	viewerFor,
 	keepsProvenanceAgainstAutomaticSave,
 } from "@packages/domain/article";
@@ -919,6 +920,9 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		return true;
 	};
 
+	const matchesSenders = (row: UserArticle, senders: FindArticlesQuery["senders"]) =>
+		senders === undefined || isSavedFromSelectedSender({ senders, row: { emailSenders: [...(row.emailSenders ?? [])], provenance: row.provenance } });
+
 	const listPartition = async (
 		readlist: ReadlistSlug | undefined,
 		query: FindArticlesQuery,
@@ -929,7 +933,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		const sort = query.sort ?? "savedAt";
 
 		let userArts = Array.from(userArticles.values()).filter(
-			(ua) => ua.userId === query.userId && ua.readlist === readlist && (query.personalScope === undefined || ua.personalScope === query.personalScope) && matchesManagedOrigin(ua, query.managedOrigin),
+			(ua) => ua.userId === query.userId && ua.readlist === readlist && (query.personalScope === undefined || ua.personalScope === query.personalScope) && matchesManagedOrigin(ua, query.managedOrigin) && matchesSenders(ua, query.senders),
 		);
 
 		if (query.status) {
@@ -960,7 +964,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 			};
 		}
 
-		const total = query.includeTotal ? userArts.length : undefined;
+		const total = query.includeTotal || query.managedOrigin !== undefined || query.senders !== undefined ? userArts.length : undefined;
 		const start = (page - 1) * pageSize;
 		const paginated = userArts.slice(start, start + pageSize);
 		const hasMore = userArts.length > start + pageSize;
@@ -1046,7 +1050,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		query: CountArticlesQuery,
 	): number => {
 		let userArts = Array.from(userArticles.values()).filter(
-			(ua) => ua.userId === query.userId && ua.readlist === readlist && (query.personalScope === undefined || ua.personalScope === query.personalScope) && matchesManagedOrigin(ua, query.managedOrigin),
+			(ua) => ua.userId === query.userId && ua.readlist === readlist && (query.personalScope === undefined || ua.personalScope === query.personalScope) && matchesManagedOrigin(ua, query.managedOrigin) && matchesSenders(ua, query.senders),
 		);
 		if (query.status) {
 			userArts = userArts.filter((ua) => ua.status === query.status);

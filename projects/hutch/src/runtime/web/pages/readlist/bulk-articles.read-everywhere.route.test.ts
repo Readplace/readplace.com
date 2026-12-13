@@ -194,8 +194,7 @@ describe("a local preparation that outlives the confirmation window", () => {
 			return fixture.articleStore.findArticlesByUser(query);
 		} },
 		findArticleById: fixture.articleStore.findArticleById, findUserById: fixture.auth.findUserById,
-		listSenderIssues: fixture.inboxEmail.inboxEmailStore.listEmailsByUserId, listIssueLinks: fixture.inboxEmail.inboxEmailLinkStore.listLinksByEmail,
-		resolveCanonicalIdentity: async url => url, publishLinkQueued: fixture.events.publishLinkQueued, publishLinkDequeued: fixture.events.publishLinkDequeued, now,
+		publishLinkQueued: fixture.events.publishLinkQueued, publishLinkDequeued: fixture.events.publishLinkDequeued, now,
 	});
 	const useApp = useTestServer({ bulkArticles: ops });
 

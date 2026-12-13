@@ -10,6 +10,7 @@ import type {
 	SaveTrigger,
 	SuggestionAttribution,
 	SavedArticle,
+	SenderSelection,
 } from "@packages/domain/article";
 import type {
 	HeldLink,
@@ -81,6 +82,7 @@ export interface FindArticlesQuery {
 	excludeContent?: boolean;
 	includeTotal?: boolean;
 	discovery?: ArticleDiscoveryQuery;
+	senders?: SenderSelection;
 }
 
 export interface CountArticlesQuery {
@@ -90,6 +92,7 @@ export interface CountArticlesQuery {
 	status?: ArticleStatus;
 	countLimit?: number;
 	discovery?: ArticleDiscoveryQuery;
+	senders?: SenderSelection;
 }
 
 export interface FindArticlesResult {

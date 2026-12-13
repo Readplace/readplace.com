@@ -92,7 +92,7 @@ import {
 import { getEnv, requireEnv } from "@packages/require-env"
 import { READY_NONCE_ENV, readyProbePath } from "@packages/e2e-harness/ready-probe"
 import { initFinalizeArticle, initRefreshArticleIfStale } from '@packages/finalize-article'
-import { initResolveCanonicalIdentity, initResolveSaveIdentity, initSubmitFreshness, neverResolveWrapperTarget } from '@packages/save-article'
+import { initResolveSaveIdentity, initSubmitFreshness, neverResolveWrapperTarget } from '@packages/save-article'
 import type { ChargeOcrPages, CrawlArticle, ExtractPdf, IsBlockedAddress, ThumbnailNotDeliveredEvent } from '@packages/crawl-article'
 import { CRAWL_PERSONAS, initCrawlArticle, rejectDocumentLandingPage, initCrawlFetch, initFetchThumbnailImage } from '@packages/crawl-article'
 import { initExtractLinksFromPageUrl } from '@packages/extract-links-from-page'
@@ -440,9 +440,7 @@ const e2eHostedCheckout: typeof e2eStripe = {
 }
 
 const localBulkArticles = initLocalBulkOperations({ articles: fixture.articleStore, findArticleById: fixture.articleStore.findArticleById,
-	findUserById: fixture.auth.findUserById, listSenderIssues: fixture.inboxEmail.inboxEmailStore.listEmailsByUserId,
-	listIssueLinks: fixture.inboxEmail.inboxEmailLinkStore.listLinksByEmail,
-	resolveCanonicalIdentity: initResolveCanonicalIdentity({ findIdentityRow: fixture.articleStore.findIdentityRow }),
+	findUserById: fixture.auth.findUserById,
 	publishLinkQueued: fixture.events.publishLinkQueued, publishLinkDequeued: fixture.events.publishLinkDequeued, now: fixture.shared.now })
 const holdNextBulkRunFor = new Set<UserId>()
 const heldBulkRuns = new Map<UserId, () => Promise<void>>()

@@ -3729,7 +3729,9 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 		expect(JSON.parse(String(lines[0]))).toEqual({
 			event: "article-store.discovery",
 			partitionRows: 2,
+			queryPages: 1,
 			matched: 1,
+			fetchedShared: 2,
 			durationMs: 25,
 		});
 	});
@@ -3772,6 +3774,179 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 		const queries = queryCommands(commands);
 		expect(queries[0]?.input.Limit).toBe(21);
 		expect(queries[1]?.input.Select).toBe("COUNT");
+	});
+
+	describe("one filtered pass", () => {
+		const SENDER = "news@example.com";
+		const fromSender = (slug: string, sender = SENDER) => savedUserRow(slug, { emailSenders: new Set([sender]) });
+		const SENDER_FILTER = "(attribute_exists(emailSenders) OR provenance.#kind = :email)";
+
+		it("filters a sender selection in the query, with no row limit", async () => {
+			const { client, commands } = createFakeClient();
+
+			await initStore(client).findArticlesByUser({ userId: USER, senders: "all" });
+
+			expect(queryCommands(commands)[0]?.input).toMatchObject({
+				IndexName: "userId-savedAt-index",
+				FilterExpression: SENDER_FILTER,
+				ExpressionAttributeNames: { "#kind": "kind" },
+				ExpressionAttributeValues: { ":userId": USER, ":email": "email" },
+			});
+			expect(queryCommands(commands)[0]?.input.Limit).toBeUndefined();
+		});
+
+		it("joins the sender, the source and the status filters with AND", async () => {
+			const { client, commands } = createFakeClient();
+
+			await initStore(client).countArticlesByUser({ userId: USER, senders: [SENDER], managedOrigin: "bulk", status: "read" });
+
+			expect(queryCommands(commands)[0]?.input).toMatchObject({
+				FilterExpression: `(bulkSave = :flag OR provenance.#kind = :import) AND ${SENDER_FILTER} AND #status = :status`,
+				ExpressionAttributeNames: { "#kind": "kind", "#status": "status" },
+				ExpressionAttributeValues: { ":userId": USER, ":flag": true, ":import": "import", ":email": "email", ":status": "read" },
+			});
+			expect(countQueries(commands)).toHaveLength(0);
+		});
+
+		it("filters the sender selection inside a personal scope, whose key already fixes the status", async () => {
+			const { client, commands } = createFakeClient();
+
+			await initStore(client).findArticlesByUser({ userId: USER, personalScope: "picked", status: "unread", senders: "all" });
+
+			expect(queryCommands(commands)[0]?.input).toMatchObject({
+				IndexName: "personalScope-personalOrder-index",
+				KeyConditionExpression: "personalScope = :scope",
+				FilterExpression: SENDER_FILTER,
+				ExpressionAttributeNames: { "#kind": "kind" },
+				ExpressionAttributeValues: { ":scope": "abc123#picked#unread", ":email": "email" },
+			});
+		});
+
+		it.each([
+			{ managedOrigin: "bulk" as const, filter: "(bulkSave = :flag OR provenance.#kind = :import)", values: { ":flag": true, ":import": "import" } },
+			{ managedOrigin: "unknown" as const, filter: "(unknownOrigin = :flag OR attribute_not_exists(provenance))", values: { ":flag": true } },
+		])("filters the $managedOrigin source inside a personal scope", async ({ managedOrigin, filter, values }) => {
+			const { client, commands } = createFakeClient();
+
+			await initStore(client).findArticlesByUser({ userId: USER, personalScope: "picked", status: "read", managedOrigin });
+
+			expect(queryCommands(commands)[0]?.input).toMatchObject({
+				IndexName: "personalScope-personalOrder-index",
+				KeyConditionExpression: "personalScope = :scope",
+				FilterExpression: filter,
+				ExpressionAttributeValues: { ":scope": "abc123#picked#read", ...values },
+			});
+		});
+
+		it("serves the page and its total from one read of the partition, fetching shared rows for the page only", async () => {
+			const { client, commands } = createFakeClient({
+				QueryCommand: {
+					readlist: [
+						{ Items: [fromSender("a"), fromSender("b")], LastEvaluatedKey: { url: "b" } },
+						{ Items: [fromSender("c")] },
+					],
+				},
+				BatchGetCommand: { default: { Responses: { articles: [savedArticleRow("b")] } } },
+			});
+
+			const result = await initStore(client).findArticlesByUser({ userId: USER, senders: "all", page: 2, pageSize: 1 });
+
+			expect(queryCommands(commands)).toHaveLength(2);
+			expect(batchGetKeys(commands)).toEqual([{ url: "example.com/b" }]);
+			expect(result).toMatchObject({ total: 3, hasMore: true, page: 2, pageSize: 1 });
+			expect(result.articles.map((article) => article.metadata.title)).toEqual(["Title b"]);
+		});
+
+		it("projects the page's shared rows to their metadata only when the query leaves out the content", async () => {
+			const projections: unknown[] = [];
+			for (const excludeContent of [true, false]) {
+				const { client, commands } = createFakeClient({
+					QueryCommand: { default: { Items: [fromSender("a")] } },
+					BatchGetCommand: { default: { Responses: { articles: [savedArticleRow("a")] } } },
+				});
+				await initStore(client).findArticlesByUser({ userId: USER, senders: "all", excludeContent });
+				projections.push(commands.find((c) => c.name === "BatchGetCommand")?.input.RequestItems?.articles.ProjectionExpression);
+			}
+
+			expect(typeof projections[0]).toBe("string");
+			expect(projections[1]).toBeUndefined();
+		});
+
+		it("fetches no shared row for a page past the last match", async () => {
+			const { client, commands } = createFakeClient({ QueryCommand: { default: { Items: [fromSender("a")] } } });
+
+			const result = await initStore(client).findArticlesByUser({ userId: USER, senders: "all", page: 2 });
+
+			expect(result).toMatchObject({ articles: [], total: 1, hasMore: false });
+			expect(commands.filter((c) => c.name === "BatchGetCommand")).toHaveLength(0);
+		});
+
+		it("keeps the rows a selected sender saved, read from the sender set or the email provenance", async () => {
+			const { client } = createFakeClient({
+				QueryCommand: {
+					default: {
+						Items: [
+							fromSender("set"),
+							savedUserRow("provenance", { provenance: { kind: "email", senderEmail: SENDER } }),
+							fromSender("other", "other@example.com"),
+							fromSender("blank", ""),
+							savedUserRow("web", { provenance: { kind: "web" } }),
+						],
+					},
+				},
+			});
+			const store = initStore(client);
+
+			const named = await store.countArticlesByUser({ userId: USER, senders: [SENDER] });
+			const all = await store.countArticlesByUser({ userId: USER, senders: "all", countLimit: 2 });
+			const allUncapped = await store.countArticlesByUser({ userId: USER, senders: "all" });
+
+			expect([named, all, allUncapped]).toEqual([2, 2, 3]);
+		});
+
+		it("narrows by saved date on the row alone, fetching no shared row", async () => {
+			const { client, commands } = createFakeClient({
+				QueryCommand: {
+					default: { Items: [savedUserRow("today"), savedUserRow("old", { savedAt: "2026-01-01T00:00:00.000Z" })] },
+				},
+			});
+
+			const total = await initStore(client).countArticlesByUser({ userId: USER, discovery: discovery({ saved: ["today"] }) });
+
+			expect(total).toBe(1);
+			expect(commands.filter((c) => c.name === "BatchGetCommand")).toHaveLength(0);
+		});
+
+		it("fetches shared rows only for the sender's rows when the query also searches the text", async () => {
+			const { client, commands } = createFakeClient({
+				QueryCommand: { default: { Items: [fromSender("a"), fromSender("other", "other@example.com")] } },
+				BatchGetCommand: { default: { Responses: { articles: [savedArticleRow("a")] } } },
+			});
+
+			const result = await initStore(client).findArticlesByUser({ userId: USER, senders: [SENDER], discovery: discovery({ q: "title" }) });
+
+			expect(batchGetKeys(commands)).toEqual([{ url: "example.com/a" }]);
+			expect(result.total).toBe(1);
+		});
+
+		it("logs a pass that fetched no shared row with zero fetched", async () => {
+			const lines: unknown[] = [];
+			const { client } = createFakeClient({ QueryCommand: { default: { Items: [fromSender("a"), savedUserRow("b")] } } });
+
+			await initStore(client, Logger.from({ ...noopLogger, info: (...args) => lines.push(args[0]) })).findArticlesByUser({
+				userId: USER,
+				senders: "all",
+			});
+
+			expect(JSON.parse(String(lines[0]))).toEqual({
+				event: "article-store.discovery",
+				partitionRows: 2,
+				queryPages: 1,
+				matched: 1,
+				fetchedShared: 0,
+				durationMs: 0,
+			});
+		});
 	});
 });
 

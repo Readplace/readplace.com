@@ -643,7 +643,6 @@ export function initProdProviders(input: { appOrigin: string }) {
 			store: initDynamoBulkSelections(client, userArticlesTable),
 			dispatch: (detail: import("zod").z.infer<typeof RunBulkArticlesCommand.detailSchema>) => publishEvent(RunBulkArticlesCommand, detail),
 		},
-		listSenderIssues: inboxEmailStore.listEmailsByUserId,
 		listIssueLinks: inboxEmailLinkStore.listLinksByEmail,
 		findIssueLink: inboxEmailLinkStore.getLink,
 		findIssueLinkSaveStates: inboxSavedLinkStore.findSavedLinks,
