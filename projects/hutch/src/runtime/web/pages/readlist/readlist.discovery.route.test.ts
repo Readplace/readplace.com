@@ -968,7 +968,7 @@ interface TitledHref {
 interface SirenRow {
 	properties: { id: string; url: string; processing?: { refresh: { href: string } } };
 	links: { rel: string[]; href: string }[];
-	actions: { name: string; href: string }[];
+	actions: { name: string; href: string; fields?: FindArticlesField[] }[];
 }
 
 interface SirenListing {
@@ -1315,7 +1315,10 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 		const token = await appToken(harness);
 
 		const found = await sirenAt(harness, token, submit(findArticlesOf(await sirenAt(harness, token, "/queue?scope=hand-picked")), { q: "read", time: ["under-5"], saved: ["week"] }));
-		const removed = await postSiren(harness, token, { href: actionHref(rowOf(found, QUICK.url), "remove-from-hand-picked") });
+		const removal = rowOf(found, QUICK.url).actions.find((action) => action.name === "remove-from-hand-picked");
+		assert(removal, "a Hand Picked row must offer its removal");
+		const hidden = Object.fromEntries((removal.fields ?? []).flatMap((field) => (field.type === "hidden" && field.value !== undefined ? [[field.name, field.value]] : [])));
+		const removed = await postSiren(harness, token, { href: removal.href, form: hidden });
 
 		expect([criteriaOf(removed), params(removed).get("scope"), urlsOf(await sirenAt(harness, token, removed))]).toEqual([CRITERIA, "hand-picked", [QUICK_TWIN.url]]);
 	});
