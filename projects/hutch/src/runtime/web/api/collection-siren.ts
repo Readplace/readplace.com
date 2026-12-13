@@ -223,7 +223,7 @@ export function toArticleCollectionEntity(
 		});
 	}
 
-	const setHomeActions = options.setHome ? [setHomeAction({ ...options.setHome, returnTo: `/queue${buildQueryString(queryParams)}` })] : [];
+	const setHomeActions = options.setHome ? [setHomeAction({ ...options.setHome, returnTo: `/queue${buildQueryString({ ...queryParams, at: undefined })}` })] : [];
 	const namedReadlist = (queryParams.readlist === DEFAULT_READLIST_SLUG || queryParams.readlist === HAND_PICKED_SCOPE) ? undefined : queryParams.readlist;
 	return {
 		class: ["collection", "articles"],

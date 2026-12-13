@@ -583,6 +583,8 @@ describe("/developers copy", () => {
 			"plain-href":
 				"On a search or filter answer, each readlist entry also carries plainHref: the same readlist with nothing searched or filtered.",
 			"find-articles-rows": "An action on a row of a search or filter answer redirects back to the same search and filters.",
+			"find-articles-paging":
+				"Follow the next and previous page links exactly as given. They keep a saved-date filter measured from one moment on every page. Never build or edit a page link.",
 			"home-readlist":
 				"Send X-Readplace-Home-Readlist: 1 on every request to follow the reader's chosen home through the home link. The set-home-readlist action is for Readplace's own apps, so integrators skip it.",
 			vary: "A collection, and the 303 that moves an older collection href to its current form, answer Vary: Accept, Authorization, User-Agent, X-Readplace-Client, X-Readplace-Save-Continuity, X-Readplace-Home-Readlist. Key any copy you keep on the token and the Accept header too, so one reader's collection is never served for another's token.",

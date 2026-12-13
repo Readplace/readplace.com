@@ -980,6 +980,7 @@ interface SirenListing {
 		tabs: { label: string; rel: string[]; href: string }[];
 		sort?: { order: string; rel: string[]; href: string }[];
 		readlists: { label: string; href: string; plainHref?: string }[];
+		pages: { href: string }[];
 		browseReadlists: { label: string; href: string; plainHref?: string }[];
 		findArticles?: { clear: TitledHref; clearSearch?: TitledHref; clearFilters?: TitledHref; noMatches?: { title: string } };
 	};
@@ -1041,7 +1042,7 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 	}
 
 	function criteriaOf(href: string | undefined): [string, string][] {
-		return [...params(href ?? null)].filter(([name]) => ["find", "q", "time", "saved"].includes(name));
+		return [...params(href ?? null)].filter(([name]) => ["find", "q", "time", "saved", "at"].includes(name));
 	}
 
 	const RUST_OLD: SeededArticle = { url: "https://blog.example.net/rust-ownership", title: "Rust ownership explained", minutes: 7, savedAt: new Date(NOW.getTime() - 40 * DAY) };
@@ -1347,6 +1348,131 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 
 		expect([criteriaOf(card.body.actions[0].href), card.body.actions[0].href]).toEqual([[], `/queue/${id}/status?status=unread`]);
 		expect(landing.headers.location).toBe("/queue?status=unread");
+	});
+
+	describe("one instant for every page of a dated result", () => {
+		const MINUTE = 60_000;
+		const READ_AT = new Date(NOW.getTime() + 30_000);
+		const MEASURED_AT = NOW.toISOString();
+
+		function clockedFixture() {
+			const clock = { now: READ_AT };
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			return { clock, fixture: { ...fixture, shared: { ...fixture.shared, now: () => clock.now } } };
+		}
+
+		function todayArticles(): SeededArticle[] {
+			const articles: SeededArticle[] = [];
+			for (let index = 0; index < 25; index += 1) {
+				articles.push({ url: `https://example.com/today-${index}`, title: `Today ${index}`, savedAt: new Date(NOW.getTime() - DAY + (index + 1) * MINUTE) });
+			}
+			return articles;
+		}
+
+		function everyHref(listing: SirenListing): Record<string, string[]> {
+			const findArticles = listing.properties.findArticles;
+			return {
+				tabs: listing.properties.tabs.map((tab) => tab.href),
+				sort: (listing.properties.sort ?? []).map((sort) => sort.href),
+				readlists: listing.properties.readlists.flatMap((entry) => [entry.href, entry.plainHref ?? ""]),
+				browseReadlists: listing.properties.browseReadlists.flatMap((entry) => [entry.href, entry.plainHref ?? ""]),
+				clears: [findArticles?.clear.href, findArticles?.clearSearch?.href, findArticles?.clearFilters?.href].flatMap((href) => (href === undefined ? [] : [href])),
+				rows: listing.entities.flatMap((row) => [...row.actions.map((action) => action.href), ...(row.properties.processing === undefined ? [] : [row.properties.processing.refresh.href])]),
+				action: [findArticlesOf(listing).href],
+			};
+		}
+
+		it("pages oldest first through Today without a repeat or a gap while the clock moves", async () => {
+			const { clock, fixture } = clockedFixture();
+			const harness = useApp(fixture);
+			await loginAgent(harness.server, harness.auth);
+			const articles = todayArticles();
+			await seedAll(harness, articles);
+			const token = await appToken(harness);
+
+			const entry = await sirenAt(harness, token, "/queue?order=asc");
+			const first = await sirenAt(harness, token, submit(findArticlesOf(entry), { saved: ["today"] }));
+			clock.now = new Date(READ_AT.getTime() + 5 * MINUTE);
+			const second = await sirenAt(harness, token, linkOf(first, "next") ?? "");
+
+			expect([...urlsOf(first), ...urlsOf(second)]).toEqual(articles.map((article) => article.url));
+			expect(second.properties.total?.label).toBe(first.properties.total?.label);
+			expect(params(linkOf(first, "next") ?? null).get("at")).toBe(MEASURED_AT);
+		});
+
+		it("pages newest first through Older without repeating a row that crossed 30 days between pages", async () => {
+			const { clock, fixture } = clockedFixture();
+			const harness = useApp(fixture);
+			await loginAgent(harness.server, harness.auth);
+			const older: SeededArticle[] = [];
+			for (let index = 0; index < 24; index += 1) {
+				older.push({ url: `https://example.com/older-${index}`, title: `Older ${index}`, savedAt: new Date(NOW.getTime() - 31 * DAY - index * HOUR) });
+			}
+			const crossing: SeededArticle = { url: "https://example.com/crossing", title: "Crossing", savedAt: new Date(NOW.getTime() - 30 * DAY + 2 * MINUTE) };
+			await seedAll(harness, [...older, crossing]);
+			const token = await appToken(harness);
+
+			const first = await find(harness, token, { saved: ["older"] });
+			clock.now = new Date(READ_AT.getTime() + 5 * MINUTE);
+			const second = await sirenAt(harness, token, linkOf(first, "next") ?? "");
+
+			expect([...urlsOf(first), ...urlsOf(second)]).toEqual(older.map((article) => article.url));
+			expect(second.properties.total?.label).toBe(first.properties.total?.label);
+		});
+
+		it("answers self with the same rows five minutes later, and the tab link with the rows of now", async () => {
+			const { clock, fixture } = clockedFixture();
+			const harness = useApp(fixture);
+			await loginAgent(harness.server, harness.auth);
+			const articles = todayArticles();
+			await seedAll(harness, articles);
+			const token = await appToken(harness);
+
+			const first = await sirenAt(harness, token, submit(findArticlesOf(await sirenAt(harness, token, "/queue?order=asc")), { saved: ["today"] }));
+			clock.now = new Date(READ_AT.getTime() + 5 * MINUTE);
+			const again = await sirenAt(harness, token, linkOf(first, "self") ?? "");
+			const current = first.properties.tabs.find((tab) => tab.rel.includes("current"));
+			const fresh = await sirenAt(harness, token, current?.href ?? "");
+
+			expect(urlsOf(again)).toEqual(urlsOf(first));
+			expect(urlsOf(fresh)).toEqual(articles.slice(4, 24).map((article) => article.url));
+		});
+
+		it("names the instant only on self, prev, next and the numbered pages", async () => {
+			const { fixture } = clockedFixture();
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			await createReadlist(agent, "Later");
+			await seedAll(harness, todayArticles());
+			const token = await appToken(harness);
+
+			const first = await find(harness, token, { q: "today", saved: ["today"] });
+			const second = await sirenAt(harness, token, linkOf(first, "next") ?? "");
+			const named = [linkOf(first, "self"), linkOf(first, "next"), linkOf(second, "self"), linkOf(second, "prev"), ...first.properties.pages.map((entry) => entry.href)];
+
+			expect(named.map((href) => params(href ?? null).get("at"))).toEqual(named.map(() => MEASURED_AT));
+			expect(Object.values(everyHref(first)).flat().filter((href) => params(href).has("at"))).toEqual([]);
+			expect(findArticlesOf(first).fields?.filter((field) => field.type === "hidden").map((field) => field.name)).toEqual(["find", "status"]);
+			expect(Object.values(everyHref(first)).flat().length).toBeGreaterThan(40);
+		});
+
+		it("measures from now when the instant is malformed or in the future, and names none without a saved date", async () => {
+			const { fixture } = clockedFixture();
+			const harness = useApp(fixture);
+			await loginAgent(harness.server, harness.auth);
+			const articles = todayArticles();
+			await seedAll(harness, [...articles, { url: "https://example.com/yesterday-today", title: "Today, yesterday", savedAt: new Date(NOW.getTime() - DAY - HOUR) }]);
+			const token = await appToken(harness);
+
+			const plain = await find(harness, token, { saved: ["today"] });
+			const malformed = await sirenAt(harness, token, `${linkOf(plain, "self")?.replace(/at=[^&]+/, "at=yesterday")}`);
+			const future = await sirenAt(harness, token, `${linkOf(plain, "self")?.replace(/at=[^&]+/, `at=${encodeURIComponent(new Date(NOW.getTime() + DAY).toISOString())}`)}`);
+			const textOnly = await find(harness, token, { q: "today" });
+
+			expect([urlsOf(malformed), urlsOf(future)]).toEqual([urlsOf(plain), urlsOf(plain)]);
+			expect([params(linkOf(malformed, "self") ?? null).get("at"), params(linkOf(future, "self") ?? null).get("at")]).toEqual([MEASURED_AT, MEASURED_AT]);
+			expect([linkOf(textOnly, "self"), linkOf(textOnly, "next")].map((href) => params(href ?? null).get("at"))).toEqual([null, null]);
+		});
 	});
 
 	it("searches only the named readlist it was advertised on", async () => {
