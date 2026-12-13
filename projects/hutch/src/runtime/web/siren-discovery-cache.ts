@@ -20,8 +20,8 @@ const COLLECTION_VARY = [
 	HOME_READLIST_HEADER,
 ].join(", ");
 
-export function setSirenCollectionCaching(req: Request, res: Response): void {
-	res.set("Cache-Control", isNativeClient(req) ? MAX_AGE_DIRECTIVE : REVALIDATE_DIRECTIVE);
+export function setSirenCollectionCaching(req: Request, res: Response, options: { revalidate: boolean }): void {
+	res.set("Cache-Control", isNativeClient(req) && !options.revalidate ? MAX_AGE_DIRECTIVE : REVALIDATE_DIRECTIVE);
 	res.vary(COLLECTION_VARY);
 }
 

@@ -213,7 +213,7 @@ export function initReadlistListingRoutes(deps: Pick<
 				await store.countArticlesByUser({ userId, status: tab.status }) > 0;
 			const appearance = (await deps.findUserById(userId))?.appearance ?? "system";
 			const setHomeTarget = nativeClient !== undefined && homeRequested ? context.home?.targets.get(urlState.readlist) : undefined;
-			setSirenCollectionCaching(req, res);
+			setSirenCollectionCaching(req, res, { revalidate: findArticles?.discovery !== undefined });
 			let pickGesture: string | undefined;
 			if (lookup && req.query.preparePick === "1" && filterUrl && URL.canParse(filterUrl)) {
 				pickGesture = await setPickGesture(res, userId, filterUrl, result.articles[0]?.url);
