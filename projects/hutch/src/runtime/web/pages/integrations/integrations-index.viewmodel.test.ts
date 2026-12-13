@@ -33,14 +33,14 @@ function connection(overrides: Partial<GmailConnection> = {}): GmailConnection {
 
 type IndexInput = Parameters<typeof toIntegrationsIndexViewModel>[0];
 
-type GmailIndexInput = Omit<IndexInput, "activeCustomEmailCount" | "canConnectGmail" | "paidFeaturesLocked" | "connectedClientIds" | "offer" | "surface" | "backLink" | "createReadlistHtml"> & { canConnectGmail?: boolean; offer?: IndexInput["offer"] };
+type GmailIndexInput = Omit<IndexInput, "activeCustomEmailCount" | "canConnectGmail" | "paidFeaturesLocked" | "connectedClientIds" | "offer" | "surface" | "backLink" | "createReadlistHtml" | "kindleConfigured"> & { canConnectGmail?: boolean; offer?: IndexInput["offer"] };
 
 function indexViewModel(input: GmailIndexInput) {
-	return toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "",  offer: undefined, canConnectGmail: true, paidFeaturesLocked: false, ...input, activeCustomEmailCount: 0, connectedClientIds: [] });
+	return toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "", kindleConfigured: false,  offer: undefined, canConnectGmail: true, paidFeaturesLocked: false, ...input, activeCustomEmailCount: 0, connectedClientIds: [] });
 }
 
 function aiAssistantRow(connectedClientIds: string[]) {
-	const row = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "",
+	const row = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "", kindleConfigured: false,
 		connection: undefined,
 		activeCustomEmailCount: 0,
 		offer: undefined,
@@ -124,7 +124,7 @@ describe("toIntegrationsIndexViewModel", () => {
 	});
 
 	it("counts the active custom emails and links to manage them", () => {
-		const customEmails = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "",  offer: undefined, connection: undefined, activeCustomEmailCount: 2, canConnectGmail: true, paidFeaturesLocked: false, connectedClientIds: [] })
+		const customEmails = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "", kindleConfigured: false,  offer: undefined, connection: undefined, activeCustomEmailCount: 2, canConnectGmail: true, paidFeaturesLocked: false, connectedClientIds: [] })
 			.services.find((s) => s.key === "custom-emails");
 		assert(customEmails, "the Custom Emails row is always present");
 
@@ -144,7 +144,7 @@ describe("toIntegrationsIndexViewModel", () => {
 	});
 
 	it("shows custom emails as not set up while none is active", () => {
-		const customEmails = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "",  offer: undefined, connection: undefined, activeCustomEmailCount: 0, canConnectGmail: true, paidFeaturesLocked: false, connectedClientIds: [] })
+		const customEmails = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "", kindleConfigured: false,  offer: undefined, connection: undefined, activeCustomEmailCount: 0, canConnectGmail: true, paidFeaturesLocked: false, connectedClientIds: [] })
 			.services.find((s) => s.key === "custom-emails");
 		assert(customEmails, "the Custom Emails row is always present");
 
@@ -153,7 +153,7 @@ describe("toIntegrationsIndexViewModel", () => {
 	});
 
 	it("locks custom emails for a free-plan reader who can upgrade, keeping Manage", () => {
-		const customEmails = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "",
+		const customEmails = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "", kindleConfigured: false,
 			offer: { popoverId: "subscribe-plans", plansPath: "/account/plans", checkedPlan: "monthly" },
 			connection: undefined,
 			activeCustomEmailCount: 1,
@@ -178,7 +178,7 @@ describe("toIntegrationsIndexViewModel", () => {
 	});
 
 	it("says creating custom emails isn't included, keeping Manage, for a free-plan reader on a surface with no offer", () => {
-		const customEmails = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "",
+		const customEmails = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "", kindleConfigured: false,
 			offer: undefined,
 			connection: undefined,
 			activeCustomEmailCount: 0,
@@ -217,7 +217,7 @@ describe("toIntegrationsIndexViewModel", () => {
 		["a reader who may connect", true],
 		["a reader who must upgrade first", false],
 	])("tags Gmail as beta and Custom Emails as not for %s", (_reader, canConnectGmail) => {
-		const vm = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "",  offer: undefined, connection: undefined, activeCustomEmailCount: 0, canConnectGmail, paidFeaturesLocked: false, connectedClientIds: [] });
+		const vm = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "", kindleConfigured: false,  offer: undefined, connection: undefined, activeCustomEmailCount: 0, canConnectGmail, paidFeaturesLocked: false, connectedClientIds: [] });
 
 		assert.deepEqual(
 			vm.services.map((s) => [s.key, s.beta]),
@@ -268,7 +268,7 @@ describe("toIntegrationsIndexViewModel", () => {
 	});
 
 	it("carries no lock on a row the reader may act on", () => {
-		const vm = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "",
+		const vm = toIntegrationsIndexViewModel({ surface: WEB_SURFACE, backLink: undefined, createReadlistHtml: "", kindleConfigured: false,
 			connection: undefined,
 			activeCustomEmailCount: 0,
 			connectedClientIds: [],

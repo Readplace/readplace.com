@@ -1914,6 +1914,7 @@ export function createApp(dependencies: AppDependencies): Express {
 		gmail: gmailIntegration,
 		listInboxAddresses: deps.listInboxAddresses,
 		listConnectedOAuthClients,
+		findUserById: deps.findUserById,
 	});
 	app.use("/newsletters", integrationsRoutes.newsletters);
 	app.use(integrationsRoutes.gmailCallback);

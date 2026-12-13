@@ -130,9 +130,29 @@ describe("GET /newsletters in the apps", () => {
 		expect(response.status).toBe(200);
 		const doc = parse(response.text);
 		expect(doc.querySelector("[data-test-app-back-link]")?.getAttribute("href")).toBe("readplace://reader/close");
-		expect(Array.from(doc.querySelectorAll("[data-test-integration]"), (row) => row.getAttribute("data-test-integration"))).toEqual(["gmail", "custom-emails"]);
+		expect(Array.from(doc.querySelectorAll("[data-test-integration]"), (row) => row.getAttribute("data-test-integration"))).toEqual(["gmail", "custom-emails", "kindle"]);
 		expect(doc.body.querySelectorAll(":scope > header, :scope > nav, :scope > footer")).toHaveLength(0);
 		expect(unmarkedDestinations(doc, IOS)).toEqual([]);
+	});
+
+	it("shows a Kindle row in the app, opening Account's Kindle section with the app marker and naming whether an address is set", async () => {
+		const { harness } = harnessWithGmail();
+		const agent = await loginAgent(harness.server, harness.auth);
+		const before = parse((await agent.get(onSurface("/newsletters", IOS))).text);
+		await agent.post(`/account/kindle?${IOS}`).type("form").send({ kindleAddress: "reader@kindle.com" });
+
+		const after = parse((await agent.get(onSurface("/newsletters", IOS))).text);
+
+		const row = (doc: Document) => {
+			const found = doc.querySelector('[data-test-integration="kindle"]');
+			assert(found, "the Kindle row must render in the app");
+			return found;
+		};
+		const form = row(before).querySelector("form");
+		expect(form?.getAttribute("action")).toBe(`/account?utm_source=integrations&utm_medium=internal&utm_content=kindle&${IOS}#account-section-kindle`);
+		expect(form?.getAttribute("method")).toBe("GET");
+		expect([row(before).querySelector(".integrations__name")?.textContent, row(before).querySelector(".integrations__description")?.textContent]).toEqual(["Kindle", "Send saved articles to your Kindle by email."]);
+		expect([row(before), row(after)].map((found) => found.querySelector("[data-test-integration-status]")?.textContent)).toEqual(["Not set up", "Connected"]);
 	});
 
 	it("keeps the setup guides and leaves the links unmarked on the web", async () => {

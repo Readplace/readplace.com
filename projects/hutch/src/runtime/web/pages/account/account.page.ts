@@ -1,4 +1,4 @@
-import { isAppShell, isNativeSurface, nativeSurfaceOf } from "@packages/web-shell";
+import { isAppShell, isNativeSurface, nativeSurfaceOf, surfaceOf } from "@packages/web-shell";
 import assert from "node:assert";
 import { accountKindleUrl, kindleNoticeOf, renderKindleSection } from "./account-kindle.component";
 import type { Request, Response, Router } from "express";
@@ -275,9 +275,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			appShell: isAppShell(req),
 			platform: nativeSurfaceOf(req),
 		});
-		const kindleSectionHtml = isNativeSurface(req)
-			? ""
-			: renderKindleSection({ kindleAddress: user.kindleAddress, notice: kindleNoticeOf(req.query) });
+		const kindleSectionHtml = renderKindleSection({ kindleAddress: user.kindleAddress, notice: kindleNoticeOf(req.query), surface: surfaceOf(req) });
 		const webVm = toAccountViewModel({
 			access: input.access,
 			queryState,

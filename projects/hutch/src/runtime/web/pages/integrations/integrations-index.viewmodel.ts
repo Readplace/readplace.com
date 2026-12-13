@@ -1,3 +1,4 @@
+import { ACCOUNT_KINDLE_SECTION_HREF } from "../account/account.url";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { type AppSurface, surfaceFields, withInternalTracking, withSurface } from "@packages/web-shell";
@@ -247,6 +248,31 @@ function customEmailsRow(activeCount: number): IntegrationRowViewModel {
 	};
 }
 
+function kindleRow(configured: boolean): IntegrationRowViewModel {
+	const state: SetupState = configured ? "active" : "not-set-up";
+	return {
+		key: "kindle",
+		name: t("integrationsIndex.rows.kindle.name"),
+		description: t("integrationsIndex.rows.kindle.description"),
+		iconName: "book",
+		beta: false,
+		accountEmail: undefined,
+		statusKey: state,
+		statusLabel: configured ? t("integrationsIndex.status.connected") : t("integrationsIndex.status.notSetUp"),
+		statusModifier: `integrations__status--${state}`,
+		locks: [],
+		actions: [trackedAction({
+			key: "kindle",
+			method: "GET",
+			href: ACCOUNT_KINDLE_SECTION_HREF,
+			label: t("integrationsIndex.actions.manage"),
+			variant: "neutral",
+			fields: [],
+			boost: false,
+		})],
+	};
+}
+
 const CUSTOM_EMAILS_UPGRADE_DESCRIPTIONS: Record<UpgradeStanding, string> = {
 	open: t("connectors.customEmails.locked"),
 	"needs-upgrade": t("connectors.customEmails.locked"),
@@ -347,16 +373,17 @@ export function toIntegrationsIndexViewModel(input: {
 	surface: AppSurface;
 	backLink: { href: string; label: string } | undefined;
 	createReadlistHtml: string;
+	kindleConfigured: boolean;
 }): IntegrationsIndexViewModel {
 	const alerts = messagesFor(GMAIL_CONNECT_ERRORS, input.error);
 	const notices = messagesFor(GMAIL_NOTICES, input.notice);
-	const setupGuides = input.surface.appShell ? [] : [aiAssistantRow(input.connectedClientIds), apiRow()];
+	const surfaceRows = input.surface.appShell ? [kindleRow(input.kindleConfigured)] : [aiAssistantRow(input.connectedClientIds), apiRow()];
 	const services = [
 		input.canConnectGmail ? gmailRow(input.connection) : gmailUpgradeRow({ connection: input.connection, offer: input.offer }),
 		input.paidFeaturesLocked
 			? customEmailsUpgradeRow({ activeCount: input.activeCustomEmailCount, offer: input.offer })
 			: customEmailsRow(input.activeCustomEmailCount),
-		...setupGuides,
+		...surfaceRows,
 	];
 	return {
 		backLink: input.backLink,

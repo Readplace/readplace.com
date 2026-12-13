@@ -227,6 +227,10 @@ export const enUS = {
 				name: "My Custom Emails",
 				description: "Sign up for newsletters with your own Readplace emails.",
 			},
+			kindle: {
+				name: "Kindle",
+				description: "Send saved articles to your Kindle by email.",
+			},
 			aiAssistant: {
 				name: "AI assistant",
 				description: "Let {assistants} save links, mark articles read, and file them into readlists for you.",

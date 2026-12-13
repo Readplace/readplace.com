@@ -588,6 +588,10 @@ export function initReaderPageRoutes(deps: Pick<
 
 		res.set(ARTICLE_VERSION_HEADER, contentVersion);
 
+		const sendState = sendEpubRequestState(req.query);
+		const epubSend = epubSendFor({ req, article: ownedArticle, ready: sendState.ready });
+		const sendNoticeHtml = epubSend === undefined ? "" : renderSendEpubNotice({ state: sendState, surface: surfaceOf(req) });
+
 		if (isNativeSurface(req)) {
 			const appearance = (await deps.findUserById(ownedArticle.userId))?.appearance ?? "system";
 			const readerBody = ReaderPage(ownedArticle, {
@@ -616,6 +620,8 @@ export function initReaderPageRoutes(deps: Pick<
 				markStatusConfirmReadlists: readlistFiling.markStatusConfirmReadlists,
 				readerNotice: readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media),
 				epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
+				epubSend,
+				sendNoticeHtml,
 				issueLinks,
 				deletion,
 				highlights,
@@ -672,8 +678,6 @@ export function initReaderPageRoutes(deps: Pick<
 			),
 		};
 
-		const sendState = sendEpubRequestState(req.query);
-		const epubSend = epubSendFor({ req, article: ownedArticle, ready: sendState.ready });
 		sendComponent(
 			req, res,
 			settle(
@@ -711,7 +715,7 @@ export function initReaderPageRoutes(deps: Pick<
 					epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
 					epubDownloadGuide: epubGuideFor(req, ownedArticle),
 					epubSend,
-					sendNoticeHtml: epubSend === undefined ? "" : renderSendEpubNotice(sendState),
+					sendNoticeHtml,
 					issueLinks,
 					deletion,
 					highlights,

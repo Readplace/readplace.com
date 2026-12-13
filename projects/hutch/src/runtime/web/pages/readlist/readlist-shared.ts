@@ -525,13 +525,14 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		article: SavedArticle;
 		ready: SendEpubDestination | undefined;
 	}): SendEpubActions | undefined =>
-		isNativeSurface(input.req) || parseEmailIssueArticleUrl(input.article.url) !== undefined || !offersEpubDownload(input.article)
+		parseEmailIssueArticleUrl(input.article.url) !== undefined || !offersEpubDownload(input.article)
 			? undefined
 			: {
 					articleUrl: input.article.url,
 					returnPath: readerReturnPath(input.req, input.article.id.value),
 					ready: input.ready,
 					source: "reader",
+					surface: surfaceOf(input.req),
 				};
 
 	const epubGuideFor = (req: Request, article: SavedArticle): EpubDownloadGuide | undefined =>
