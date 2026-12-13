@@ -3231,6 +3231,18 @@ describe("initInMemoryArticleStore held newsletter links", () => {
 		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "gone" });
 	});
 
+	it("keeps the newsletter senders through a hold and its restore", async () => {
+		const store = await storeWithEmailLink();
+		await store.recordEmailSender({ userId: USER_A, url: URL, readlist: DEFAULT_READLIST_SLUG, senderEmail: "another@example.com" });
+
+		expect(await store.moveNewsletterLinkToHold(hold)).toEqual({ outcome: "held" });
+		const link = await store.findHeldLink({ userId: USER_A, storedKey: KEY, now: NOW });
+		assert(link);
+		expect(await store.restoreHeldLink({ userId: USER_A, heldKey: link.heldKey, now: NOW })).toEqual({ outcome: "restored", storedKey: link.storedKey });
+
+		expect((await store.findArticleById(ReaderArticleHashId.from(URL), USER_A))?.emailSenders).toEqual(["another@example.com", "news@example.com"]);
+	});
+
 	it("skips a read link and leaves a link held when its article is purged or the reader saved it again", async () => {
 		const store = await storeWithEmailLink();
 		const saved = await store.findArticleByUrl(URL, viewerFor(USER_A));
@@ -3749,5 +3761,163 @@ describe("source-qualified canonical saves", () => {
 		const undo = store.holdBulkArticle(USER_A, URL, admission, HAND_PICKED_SCOPE);
 		revision = undefined;
 		expect(undo?.()).toBe(false);
+	});
+});
+
+describe("initInMemoryArticleStore newsletter senders", () => {
+	const ID = ReaderArticleHashId.from(URL);
+	const FIRST = new Date("2026-12-01T09:00:00.000Z");
+	const SECOND = new Date("2026-12-01T10:00:00.000Z");
+	const fromSender = (senderEmail: string) => ({ kind: "email", senderEmail }) as const;
+	const sendersInAll = async (store: ReturnType<typeof initInMemoryArticleStore>) =>
+		(await store.findArticleById(ID, USER_A))?.emailSenders;
+	const sendersIn = async (store: ReturnType<typeof initInMemoryArticleStore>, readlist: ReadlistSlug) =>
+		(await store.findReadlistArticleById({ id: ID, userId: USER_A, readlist }))?.emailSenders;
+
+	it("leaves emailSenders absent on a row no email save reached", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST }));
+
+		expect(await store.findArticleById(ID, USER_A)).not.toHaveProperty("emailSenders");
+	});
+
+	it("records the sender of an email save that creates the row", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST, provenance: fromSender("a@example.com"), saveTrigger: "automatic" }));
+
+		expect(await sendersInAll(store)).toEqual(["a@example.com"]);
+	});
+
+	it("records the sender on an existing row even when the save as requested loses to the newer row", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ savedAt: SECOND }));
+
+		const result = await store.saveArticleAsRequested({
+			...makeArticleParams({ savedAt: FIRST, provenance: fromSender("z@example.com"), saveTrigger: "automatic" }),
+			requestedAt: FIRST,
+		});
+
+		expect(result.wroteUserArticle).toBe(false);
+		expect((await store.findArticleById(ID, USER_A))?.provenance).toEqual({ kind: "web" });
+		expect(await sendersInAll(store)).toEqual(["z@example.com"]);
+	});
+
+	it("keeps every sender, sorted, across saves from different senders", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST, provenance: fromSender("z@example.com"), saveTrigger: "automatic" }));
+		await store.saveArticle(makeArticleParams({ savedAt: SECOND, provenance: fromSender("a@example.com"), saveTrigger: "automatic" }));
+		await store.saveArticle(makeArticleParams({ savedAt: new Date(SECOND.getTime() + 1), provenance: fromSender("z@example.com"), saveTrigger: "automatic" }));
+
+		expect(await sendersInAll(store)).toEqual(["a@example.com", "z@example.com"]);
+	});
+
+	it("records the sender on a read row that a save keeping its position leaves in place", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST }));
+		await store.updateArticleStatus(ID, USER_A, "read");
+
+		const result = await store.saveArticleKeepingPosition(makeArticleParams({
+			savedAt: SECOND, provenance: fromSender("a@example.com"), saveTrigger: "automatic",
+		}));
+
+		expect(result.saved.status).toBe("read");
+		expect(result.saved.emailSenders).toEqual(["a@example.com"]);
+	});
+
+	it("records the sender of a save keeping its position that creates the row", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticleKeepingPosition(makeArticleParams({ savedAt: FIRST, provenance: fromSender("a@example.com"), saveTrigger: "automatic" }));
+
+		expect(await sendersInAll(store)).toEqual(["a@example.com"]);
+	});
+
+	it("records no sender for an email save with an empty sender address", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST, provenance: fromSender(""), saveTrigger: "automatic" }));
+
+		expect(await store.findArticleById(ID, USER_A)).not.toHaveProperty("emailSenders");
+	});
+
+	it("records the sender on the readlist copy a filing lands, and on one a read filing finds already there", async () => {
+		const store = initInMemoryArticleStore();
+		await store.createReadlistDefinition({ userId: USER_A, slug: WORK, label: "Work", createdAt: FIRST });
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST }));
+		const filing = {
+			userId: USER_A, readlist: WORK, url: URL, requestedAt: new Date(Date.now() + 60_000),
+		};
+
+		expect(await store.fileIntoLiveReadlist({ ...filing, savedAt: FIRST, provenance: fromSender("z@example.com"), landsAs: { status: "unread" } })).toEqual({ outcome: "filed" });
+		expect(await store.fileIntoLiveReadlist({ ...filing, savedAt: SECOND, provenance: fromSender("a@example.com"), landsAs: { status: "read", readAt: SECOND } })).toEqual({ outcome: "newer-row-won" });
+
+		expect(await sendersIn(store, WORK)).toEqual(["a@example.com", "z@example.com"]);
+		expect(await store.findArticleById(ID, USER_A)).not.toHaveProperty("emailSenders");
+	});
+
+	it("records the sender on a read filing that lands a new copy", async () => {
+		const store = initInMemoryArticleStore();
+		await store.createReadlistDefinition({ userId: USER_A, slug: WORK, label: "Work", createdAt: FIRST });
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST }));
+
+		await store.fileIntoLiveReadlist({
+			userId: USER_A, readlist: WORK, url: URL, requestedAt: new Date(Date.now() + 60_000),
+			savedAt: SECOND, provenance: fromSender("a@example.com"), landsAs: { status: "read", readAt: SECOND },
+		});
+
+		expect(await sendersIn(store, WORK)).toEqual(["a@example.com"]);
+	});
+
+	it("recordEmailSender stamps the All row and the named readlist's copy", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST }));
+		await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: FIRST }), readlist: WORK });
+
+		await store.recordEmailSender({ userId: USER_A, url: URL, readlist: WORK, senderEmail: "a@example.com" });
+
+		expect(await sendersInAll(store)).toEqual(["a@example.com"]);
+		expect(await sendersIn(store, WORK)).toEqual(["a@example.com"]);
+	});
+
+	it("recordEmailSender into the default readlist stamps only the All row", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST }));
+		await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: FIRST }), readlist: WORK });
+
+		await store.recordEmailSender({ userId: USER_A, url: URL, readlist: DEFAULT_READLIST_SLUG, senderEmail: "a@example.com" });
+
+		expect(await sendersInAll(store)).toEqual(["a@example.com"]);
+		expect(await store.findReadlistArticleById({ id: ID, userId: USER_A, readlist: WORK })).not.toHaveProperty("emailSenders");
+	});
+
+	it("recordEmailSender creates no row and records no empty sender", async () => {
+		const store = initInMemoryArticleStore();
+
+		await store.recordEmailSender({ userId: USER_A, url: URL, readlist: WORK, senderEmail: "a@example.com" });
+		expect(await store.findArticleById(ID, USER_A)).toBeNull();
+		expect(await store.findReadlistArticleById({ id: ID, userId: USER_A, readlist: WORK })).toBeNull();
+
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST }));
+		await store.recordEmailSender({ userId: USER_A, url: URL, readlist: DEFAULT_READLIST_SLUG, senderEmail: "" });
+		expect(await store.findArticleById(ID, USER_A)).not.toHaveProperty("emailSenders");
+	});
+
+	it("carries the senders onto a readlist copy that assignment creates", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST, provenance: fromSender("a@example.com"), saveTrigger: "automatic" }));
+
+		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SECOND })).toEqual({ assigned: true });
+
+		expect(await sendersIn(store, WORK)).toEqual(["a@example.com"]);
+	});
+
+	it("merges the senders into a readlist copy that assignment finds already there", async () => {
+		const store = initInMemoryArticleStore();
+		await store.saveArticle(makeArticleParams({ savedAt: FIRST, provenance: fromSender("z@example.com"), saveTrigger: "automatic" }));
+		await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: FIRST, provenance: fromSender("a@example.com") }), readlist: WORK });
+		await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: FIRST }), readlist: LATER });
+
+		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SECOND })).toEqual({ assigned: false });
+		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: LATER, url: URL, savedAt: SECOND })).toEqual({ assigned: false });
+
+		expect(await sendersIn(store, WORK)).toEqual(["a@example.com", "z@example.com"]);
 	});
 });

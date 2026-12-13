@@ -4168,7 +4168,7 @@ describe("initDynamoDbSavedArticleStore hand-picked marker", () => {
 		saveTrigger,
 	});
 	const userRowUpdates = (commands: CapturedCommand[]) =>
-		commands.filter((c) => c.name === "UpdateCommand" && c.input.TableName === "user-articles");
+		commands.filter((c) => c.name === "UpdateCommand" && c.input.TableName === "user-articles" && c.input.UpdateExpression !== "ADD emailSenders :sender");
 	const readBack = { readlist: [{ Item: articleItem() }, { Item: userArticleItem() }] };
 	const protectedRow = { userId: { S: USER }, provenance: { M: { kind: { S: "web" } } } };
 	const conditionFailedOn = (
@@ -4828,4 +4828,213 @@ describe("canonical source membership", () => {
 		if (applies) expect(txs[1]?.input.TransactItems?.[1]?.Update?.ConditionExpression).toContain("provenance = :storedSource");
 	});
 
+});
+
+describe("initDynamoDbSavedArticleStore newsletter senders", () => {
+	const WORK = ReadlistSlugSchema.parse("work");
+	const SENDER = "news@example.com";
+	const emailProvenance: SaveProvenance = { kind: "email", senderEmail: SENDER };
+	const save = (overrides: { provenance?: SaveProvenance } = {}) => ({
+		userId: USER,
+		url: URL,
+		metadata: { title: "Title", siteName: "Example", excerpt: "Excerpt", wordCount: 250 },
+		estimatedReadTime: TWO_MINUTES,
+		provenance: emailProvenance,
+		savedAt: OPERATION_SAVED_AT,
+		saveTrigger: "manual" as const,
+		...overrides,
+	});
+	const senderStamps = (commands: CapturedCommand[]) =>
+		commands.filter((c) => c.name === "UpdateCommand" && c.input.UpdateExpression === "ADD emailSenders :sender");
+	const readBack = (userRow: Record<string, unknown> = userArticleItem()) => ({
+		GetCommand: { readlist: [{ Item: articleItem() }, { Item: userRow }] },
+	});
+
+	it("adds the sender to the row an email save targeted, conditional on the row existing", async () => {
+		const { client, commands } = createFakeClient(readBack());
+
+		await initStore(client).saveArticle(save());
+
+		const stamps = senderStamps(commands);
+		expect(stamps).toHaveLength(1);
+		expect(stamps[0]?.input.TableName).toBe("user-articles");
+		expect(stamps[0]?.input.Key).toEqual({ userId: USER, url: RESOURCE_ID });
+		expect(stamps[0]?.input.ConditionExpression).toBe("attribute_exists(savedAt)");
+		expect(stamps[0]?.input.ExpressionAttributeValues).toEqual({ ":sender": new Set([SENDER]) });
+	});
+
+	it("adds the sender after an email save whose own write lost its condition", async () => {
+		const { client, commands } = createFakeClient({
+			...readBack(),
+			UpdateCommand: {
+				default: (input) => {
+					if (input.TableName === "user-articles" && input.UpdateExpression?.startsWith("SET savedAt")) {
+						throw new ConditionalCheckFailedException({ $metadata: {}, message: "newer row" });
+					}
+					return {};
+				},
+			},
+		});
+
+		const { wroteUserArticle } = await initStore(client).saveArticleKeepingPosition(save());
+
+		expect(wroteUserArticle).toBe(false);
+		expect(senderStamps(commands).map((c) => c.input.Key)).toEqual([{ userId: USER, url: RESOURCE_ID }]);
+	});
+
+	it("adds the sender to the readlist row an email readlist save targeted", async () => {
+		const { client, commands } = createFakeClient(readBack());
+		const { saveTrigger: _saveTrigger, ...params } = save();
+
+		await initStore(client).saveReadlistArticle({ ...params, readlist: WORK });
+
+		expect(senderStamps(commands).map((c) => c.input.Key)).toEqual([{ userId: WORK_PARTITION, url: RESOURCE_ID }]);
+	});
+
+	it.each([
+		["a non-email save", { kind: "client", clientName: "chrome" } satisfies SaveProvenance],
+		["an email save with no sender", { kind: "email", senderEmail: "" } satisfies SaveProvenance],
+	])("adds no sender for %s", async (_name, provenance) => {
+		const { client, commands } = createFakeClient(readBack());
+
+		await initStore(client).saveArticle(save({ provenance }));
+
+		expect(senderStamps(commands)).toEqual([]);
+	});
+
+	it("reads the senders as a sorted array", async () => {
+		const { client } = createFakeClient(readBack(userArticleItem({ emailSenders: new Set(["z@example.com", "a@example.com"]) })));
+
+		const { saved } = await initStore(client).saveArticle(save());
+
+		expect(saved.emailSenders).toEqual(["a@example.com", "z@example.com"]);
+	});
+
+	it.each([
+		["absent", userArticleItem()],
+		["empty", userArticleItem({ emailSenders: new Set() })],
+	])("leaves the senders out when the row's set is %s", async (_name, userRow) => {
+		const { client } = createFakeClient(readBack(userRow));
+
+		const { saved } = await initStore(client).saveArticle(save());
+
+		expect("emailSenders" in saved).toBe(false);
+	});
+
+	it("records a sender on the All row only for the default readlist", async () => {
+		const { client, commands } = createFakeClient();
+
+		await initStore(client).recordEmailSender({ userId: USER, url: URL, readlist: DEFAULT_READLIST_SLUG, senderEmail: SENDER });
+
+		expect(commands.map((c) => [c.name, c.input.Key, c.input.UpdateExpression, c.input.ConditionExpression, c.input.ExpressionAttributeValues])).toEqual([
+			["UpdateCommand", { userId: USER, url: RESOURCE_ID }, "ADD emailSenders :sender", "attribute_exists(savedAt)", { ":sender": new Set([SENDER]) }],
+		]);
+	});
+
+	it("records a sender on the All row and the readlist copy", async () => {
+		const { client, commands } = createFakeClient();
+
+		await initStore(client).recordEmailSender({ userId: USER, url: URL, readlist: WORK, senderEmail: SENDER });
+
+		expect(senderStamps(commands).map((c) => c.input.Key)).toEqual([
+			{ userId: USER, url: RESOURCE_ID },
+			{ userId: WORK_PARTITION, url: RESOURCE_ID },
+		]);
+	});
+
+	it("records nothing for an empty sender", async () => {
+		const { client, commands } = createFakeClient();
+
+		await initStore(client).recordEmailSender({ userId: USER, url: URL, readlist: WORK, senderEmail: "" });
+
+		expect(commands).toEqual([]);
+	});
+
+	it("treats a missing row as nothing to record", async () => {
+		const { client } = createFakeClient({
+			UpdateCommand: { default: () => { throw new ConditionalCheckFailedException({ $metadata: {}, message: "no row" }); } },
+		});
+
+		await initStore(client).recordEmailSender({ userId: USER, url: URL, readlist: WORK, senderEmail: SENDER });
+	});
+
+	const filing = {
+		userId: USER,
+		readlist: WORK,
+		url: URL,
+		savedAt: OPERATION_SAVED_AT,
+		provenance: emailProvenance,
+		requestedAt: OPERATION_SAVED_AT,
+		landsAs: { status: "unread" as const },
+	};
+	const cancelled = (codes: string[]) => () => {
+		throw new TransactionCanceledException({ message: "cancelled", $metadata: {}, CancellationReasons: codes.map((Code) => ({ Code })) });
+	};
+
+	it("adds the sender to the readlist row an email filing landed, before bumping the global row", async () => {
+		const { client, commands } = createFakeClient();
+
+		expect(await initStore(client).fileIntoLiveReadlist(filing)).toEqual({ outcome: "filed" });
+
+		const updates = commands.filter((c) => c.name === "UpdateCommand");
+		expect(updates.map((c) => [c.input.TableName, c.input.Key])).toEqual([
+			["user-articles", { userId: WORK_PARTITION, url: RESOURCE_ID }],
+			["articles", { url: RESOURCE_ID }],
+		]);
+		expect(updates[0]?.input.UpdateExpression).toBe("ADD emailSenders :sender");
+	});
+
+	it("adds the sender to the readlist row a newer write already holds", async () => {
+		const { client, commands } = createFakeClient({ TransactWriteCommand: { default: cancelled(["None", "None", "ConditionalCheckFailed"]) } });
+
+		expect(await initStore(client).fileIntoLiveReadlist(filing)).toEqual({ outcome: "newer-row-won" });
+
+		expect(senderStamps(commands).map((c) => c.input.Key)).toEqual([{ userId: WORK_PARTITION, url: RESOURCE_ID }]);
+	});
+
+	it.each([
+		["a filing whose readlist is gone", { TransactWriteCommand: { default: cancelled(["ConditionalCheckFailed", "None", "None"]) } }, filing],
+		["a non-email filing", {}, { ...filing, provenance: { kind: "client", clientName: "chrome" } satisfies SaveProvenance }],
+	])("adds no sender for %s", async (_name, responses, params) => {
+		const { client, commands } = createFakeClient(responses);
+
+		await initStore(client).fileIntoLiveReadlist(params);
+
+		expect(senderStamps(commands)).toEqual([]);
+	});
+
+	const assignment = { userId: USER, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: OPERATION_SAVED_AT };
+	const putConflict = { PutCommand: { default: () => { throw new ConditionalCheckFailedException({ $metadata: {}, message: "copy exists" }); } } };
+
+	it("carries the source row's senders onto a new readlist copy", async () => {
+		const senders = new Set([SENDER, "other@example.com"]);
+		const { client, commands } = createFakeClient({ GetCommand: { default: { Item: userArticleItem({ emailSenders: senders }) } } });
+
+		expect(await initStore(client).assignSavedArticleToReadlist(assignment)).toEqual({ assigned: true });
+
+		const put = commands.find((c) => c.name === "PutCommand");
+		assert(put, "the copy must be written with a Put");
+		expect(put.input.Item?.emailSenders).toEqual(senders);
+		expect(senderStamps(commands)).toEqual([]);
+	});
+
+	it("merges the source row's senders into a readlist copy that already exists", async () => {
+		const senders = new Set([SENDER]);
+		const { client, commands } = createFakeClient({ ...putConflict, GetCommand: { default: { Item: userArticleItem({ emailSenders: senders }) } } });
+
+		expect(await initStore(client).assignSavedArticleToReadlist(assignment)).toEqual({ assigned: false });
+
+		const stamps = senderStamps(commands);
+		expect(stamps.map((c) => [c.input.Key, c.input.ConditionExpression, c.input.ExpressionAttributeValues])).toEqual([
+			[{ userId: WORK_PARTITION, url: RESOURCE_ID }, "attribute_exists(savedAt)", { ":sender": senders }],
+		]);
+	});
+
+	it("merges nothing into an existing copy when the source row has no senders", async () => {
+		const { client, commands } = createFakeClient({ ...putConflict, GetCommand: { default: { Item: userArticleItem() } } });
+
+		expect(await initStore(client).assignSavedArticleToReadlist(assignment)).toEqual({ assigned: false });
+
+		expect(senderStamps(commands)).toEqual([]);
+	});
 });

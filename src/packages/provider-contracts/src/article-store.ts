@@ -548,6 +548,13 @@ export type FileIntoLiveReadlist = (params: {
 	landsAs: ReadlistFilingLandsAs;
 }) => Promise<{ outcome: FileIntoLiveReadlistOutcome }>;
 
+export type RecordEmailSender = (params: {
+	userId: UserId;
+	url: string;
+	readlist: ReadlistSlug;
+	senderEmail: string;
+}) => Promise<void>;
+
 export type SmartReadlistFilingRefusal = "newer-row-won" | "removed-after-request" | "not-in-all" | "smart-rule-changed";
 
 export type FileSmartReadlistMatch = (params: {

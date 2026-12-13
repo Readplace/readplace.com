@@ -73,6 +73,7 @@ export const handler = initFileArticleIntoReadlistCommandHandler({
 		fileIntoLiveReadlist: savedArticleStore.fileIntoLiveReadlist,
 		allocateSavedAt: savedArticleStore.allocateSavedAt,
 		updateArticleStatusAcrossReadlists: savedArticleStore.updateArticleStatusAcrossReadlists,
+		recordEmailSender: savedArticleStore.recordEmailSender,
 	}),
 	publishEvent,
 	logger,

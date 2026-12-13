@@ -234,6 +234,7 @@ export {
 	type SavedWindowId,
 	type SenderSelection,
 } from "./article-discovery";
+export { isSavedFromSelectedSender, savedFromSenders } from "./newsletter-senders";
 export { ARTICLE_REFRESH_DEADLINE_MS } from "./article-refresh-deadline";
 export { resolutionOnViewCoolDownCutoff } from "./resolution-on-view-cool-down";
 export {

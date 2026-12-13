@@ -25,7 +25,7 @@ import { EnclosureSchema, PRIVATE_ITEM_HOST } from "@packages/media-contracts";
 import { z } from "zod";
 import { VerificationFields, isUnverifiedWrapperContent } from "./verified-content";
 import { ServedBodyFields, servedBodyOf } from "./served-body";
-import type { ArticleDiscoveryQuery, ArticleStatus, SaveTrigger, SavedArticle } from "@packages/domain/article";
+import type { ArticleDiscoveryQuery, ArticleStatus, SaveProvenance, SaveTrigger, SavedArticle } from "@packages/domain/article";
 import {
 	qualifiesForHandPicked,
 	nextPersonalDecision,
@@ -69,6 +69,7 @@ import type {
 	DeleteArticle,
 	DeleteReadlistArticle,
 	FileIntoLiveReadlist,
+	RecordEmailSender,
 	FileSmartReadlistMatch,
 	CompleteSmartReadlistFiling,
 	FindReadlistFiling,
@@ -210,6 +211,7 @@ const UserArticleRow = z.object({
 	lastSummaryOpenedAt: dynamoField(z.string()),
 	lastSummaryClosedAt: dynamoField(z.string()),
 	provenance: dynamoField(SaveProvenanceSchema),
+	emailSenders: dynamoField(z.set(z.string())),
 	suggestionAttribution: dynamoField(SuggestionAttributionSchema),
 	relatedDismissedAt: dynamoField(z.string()),
 	relatedDismissedSuggestionId: dynamoField(ReaderArticleHashIdSchema),
@@ -286,6 +288,7 @@ function toSavedArticle(
 		viewedAt: toOptionalDate(userArticle.viewedAt),
 		contentFetchedAt: toOptionalDate(article.contentFetchedAt),
 		provenance: userArticle.provenance,
+		...(userArticle.emailSenders?.size ? { emailSenders: [...userArticle.emailSenders].sort() } : {}),
 		suggestionAttribution: userArticle.suggestionAttribution,
 		relatedDismissedAt: toOptionalDate(userArticle.relatedDismissedAt),
 		relatedDismissedSuggestionId: userArticle.relatedDismissedSuggestionId,
@@ -346,6 +349,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	recordEmailSender: RecordEmailSender;
 	fileSmartReadlistMatch: FileSmartReadlistMatch;
 	completeSmartReadlistFiling: CompleteSmartReadlistFiling;
 	markReadlistArticleViewed: MarkReadlistArticleViewed;
@@ -697,6 +701,28 @@ export function initDynamoDbSavedArticleStore(deps: {
 		);
 	};
 
+	const addEmailSendersIfRowExists = async ({
+		partition,
+		url,
+		senders,
+	}: { partition: string; url: string; senders: ReadonlySet<string> }): Promise<void> => {
+		const added = new Set([...senders].filter((sender) => sender !== ""));
+		if (added.size === 0) return;
+		await writeIfCondition(() =>
+			userArticles.update({
+				Key: { userId: partition, url: ArticleResourceUniqueId.parse(url).value },
+				UpdateExpression: "ADD emailSenders :sender",
+				ConditionExpression: "attribute_exists(savedAt)",
+				ExpressionAttributeValues: { ":sender": added },
+			}),
+		);
+	};
+
+	const stampEmailSenderOfSave = ({ partition, url, provenance }: { partition: string; url: string; provenance: SaveProvenance }): Promise<void> =>
+		provenance.kind === "email"
+			? addEmailSendersIfRowExists({ partition, url, senders: new Set([provenance.senderEmail]) })
+			: Promise.resolve();
+
 	const writeUserRowBySaveTrigger: Record<SaveTrigger, (write: UserRowWrite) => Promise<UserRowWritten>> = {
 		manual: async (write) => {
 			const written = await updateUserRow({ ...write, provenance: "set", stampHandPicked: true });
@@ -730,13 +756,16 @@ export function initDynamoDbSavedArticleStore(deps: {
 		},
 	};
 
-	const writeUserArticleUnlessConditionLost = ({
+	const writeUserArticleUnlessConditionLost = async ({
 		saveTrigger,
 		...write
-	}: UserRowWrite & { saveTrigger: SaveTrigger | undefined }): Promise<UserRowWritten> =>
-		saveTrigger === undefined
+	}: UserRowWrite & { saveTrigger: SaveTrigger | undefined }): Promise<UserRowWritten> => {
+		const written = await (saveTrigger === undefined
 			? updateUserRow({ ...write, provenance: "set", stampHandPicked: false })
-			: writeUserRowBySaveTrigger[saveTrigger](write);
+			: writeUserRowBySaveTrigger[saveTrigger](write));
+		await stampEmailSenderOfSave({ partition: write.partition, url: write.params.url, provenance: write.params.provenance });
+		return written;
+	};
 
 	const readPersonalDecision: ReadPersonalDecision = async ({ userId, url }) => {
 		const key = ArticleResourceUniqueId.parse(url).value;
@@ -1481,10 +1510,20 @@ export function initDynamoDbSavedArticleStore(deps: {
 				const allRow = await userArticles.get({ userId, url: key }, { consistentRead: true });
 				return { outcome: allRow === undefined ? "not-in-all" : "removed-after-request" };
 			}
+			await stampEmailSenderOfSave({ partition: readlistPartitionValue({ userId, readlist }), url: params.url, provenance: params.provenance });
 			return { outcome: "newer-row-won" };
 		}
+		await stampEmailSenderOfSave({ partition: readlistPartitionValue({ userId, readlist }), url: params.url, provenance: params.provenance });
 		await bumpArticleSavedAt({ url: params.url, savedAt: now() });
 		return { outcome: "filed" };
+	};
+
+	const recordEmailSender: RecordEmailSender = async ({ userId, url, readlist, senderEmail }) => {
+		const senders = new Set([senderEmail]);
+		await addEmailSendersIfRowExists({ partition: userId, url, senders });
+		if (readlist !== DEFAULT_READLIST_SLUG) {
+			await addEmailSendersIfRowExists({ partition: readlistPartitionValue({ userId, readlist }), url, senders });
+		}
 	};
 
 	const forEachPartitionRow = (
@@ -1952,7 +1991,11 @@ export function initDynamoDbSavedArticleStore(deps: {
 			...(source.readAt === undefined ? {} : { readAt: source.readAt }),
 			...(source.provenance === undefined ? {} : { provenance: source.provenance }),
 			...(source.suggestionAttribution === undefined ? {} : { suggestionAttribution: source.suggestionAttribution }),
+			...(source.emailSenders === undefined ? {} : { emailSenders: source.emailSenders }),
 		});
+		if (!assigned && source.emailSenders !== undefined) {
+			await addEmailSendersIfRowExists({ partition: partitionFor({ userId, readlist }), url, senders: source.emailSenders });
+		}
 		return { assigned };
 	};
 
@@ -2124,6 +2167,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		findSmartMatchRevisions: initFindSmartMatchRevisions({ client, userArticlesTableName }),
 		recordSmartMatchRevision: initRecordSmartMatchRevision({ client, userArticlesTableName }),
 		fileIntoLiveReadlist,
+		recordEmailSender,
 		fileSmartReadlistMatch: initFileSmartReadlistMatch({ client, userArticlesTableName }),
 		completeSmartReadlistFiling: initCompleteSmartReadlistFiling({
 			client,
