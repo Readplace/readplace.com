@@ -59,12 +59,12 @@ import { collectUtmParams } from "../../shared/utm";
 import { tabQuery } from "./readlist.tabs";
 import { readlistPageSizeForClient } from "./readlist-page-size";
 import type { StatusFlash } from "./readlist.error";
-import { READLIST_CREATE_REJECTIONS, READLIST_ERROR_LIMIT, READLIST_LIMIT_MESSAGE, type ReadlistCreateDialogRejection, READLIST_ERROR_UNKNOWN_READLIST, statusFlashFor } from "./readlist.error";
+import { readlistCreateRejections, READLIST_ERROR_LIMIT, readlistLimitMessage, type ReadlistCreateDialogRejection, READLIST_ERROR_UNKNOWN_READLIST, statusFlashFor } from "./readlist.error";
 import { renderReadlistCreateForm } from "./readlist-create.component";
 import { moveCreatePopoverId, renderMoveCreateForm } from "./readlist-card/move-dialog.component";
 import type { HxLocationScroll, } from "../../hx-location";
 import { answerReadlistNaming, } from "./readlist-naming-answer";
-import { UNKNOWN_ARTICLE_REFUSAL, UNKNOWN_READLIST_REFUSAL, refuseOverSiren } from "./readlist-siren-refusal";
+import { unknownArticleRefusal, unknownReadlistRefusal, refuseOverSiren } from "./readlist-siren-refusal";
 import { renderReadlistMutationFragment } from "./readlist-mutation-fragments";
 import { MAX_POLLS } from "@packages/web-shell";
 import { parsePollParam } from "@packages/web-shell";
@@ -81,7 +81,7 @@ import {
 	PLATFORM_QUERY,
 	readlistQueryKeyOf,
 } from "../../onboarding/native-client";
-import { APP_BACK_LINK } from "../../shared/native-app-links";
+import { appBackLink } from "../../shared/native-app-links";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { type ReadlistShared, SaveArticleReadlistsSchema, readerReadlistFilingFrom, } from "./readlist-shared";
 import { ReadlistDestinationSchema, ReadlistDestinationsSchema, ReadlistSlugsSchema } from "./readlist-slugs";
@@ -120,10 +120,10 @@ export function initReadlistCardRoutes(
 
 	const closeAppReader = (req: Request, res: Response): void => {
 		if (req.get("HX-Request") === "true") {
-			sendComponent(req, res, HxRedirectPage(APP_BACK_LINK.topHref));
+			sendComponent(req, res, HxRedirectPage(appBackLink().topHref));
 			return;
 		}
-		res.redirect(303, APP_BACK_LINK.topHref);
+		res.redirect(303, appBackLink().topHref);
 	};
 
 	const filedLanding = (returnTo: unknown, slugs: readonly ReadlistSlug[]): string => {
@@ -228,7 +228,7 @@ export function initReadlistCardRoutes(
 
 		if (!article) {
 			if (wantsSiren(req)) {
-				refuseOverSiren(res, UNKNOWN_ARTICLE_REFUSAL);
+				refuseOverSiren(res, unknownArticleRefusal());
 				return;
 			}
 			res.status(404).type("html").send("");
@@ -275,7 +275,7 @@ export function initReadlistCardRoutes(
 		 * is exactly what we want: the browser always asks, the server cheaply
 		 * returns 304 when the row hasn't changed during the wait window. */
 		res.set("Cache-Control", "private, no-cache");
-		res.set("Vary", "Cookie");
+		res.vary("Cookie");
 		res.set("ETag", etag);
 
 		if (etagMatches(req.get("If-None-Match"), etag)) {
@@ -431,14 +431,14 @@ export function initReadlistCardRoutes(
 					readlists: context.readlists,
 				}).filter((readlist) => readlist.slug !== DEFAULT_READLIST_SLUG);
 				if (targets.length === 0) {
-					refuseOverSiren(res, UNKNOWN_READLIST_REFUSAL);
+					refuseOverSiren(res, unknownReadlistRefusal());
 					return;
 				}
 				const article = parsedId.success
 					? await storeFor(context.state.readlist).findArticleById(parsedId.data, userId)
 					: null;
 				if (!article) {
-					refuseOverSiren(res, UNKNOWN_ARTICLE_REFUSAL);
+					refuseOverSiren(res, unknownArticleRefusal());
 					return;
 				}
 				for (const target of targets) {
@@ -578,10 +578,10 @@ export function initReadlistCardRoutes(
 				}
 				case "invalid-name":
 				case "reserved-name":
-					refuse(READLIST_CREATE_REJECTIONS[outcome.status].message);
+					refuse(readlistCreateRejections()[outcome.status].message);
 					return;
 				case "limit-reached":
-					refuse(READLIST_LIMIT_MESSAGE);
+					refuse(readlistLimitMessage());
 					return;
 			}
 		},
@@ -595,14 +595,14 @@ export function initReadlistCardRoutes(
 			const context = await resolveReadlistContext(req, userId);
 			const addressed = readlistToFileInto(context);
 			if (addressed === undefined) {
-				refuseOverSiren(res, UNKNOWN_READLIST_REFUSAL);
+				refuseOverSiren(res, unknownReadlistRefusal());
 				return;
 			}
 			const removed = parsedId.success
 				? await deleteArticleFromReadlistFor(addressed)({ articleId: parsedId.data, userId })
 				: false;
 			if (!removed) {
-				refuseOverSiren(res, UNKNOWN_ARTICLE_REFUSAL);
+				refuseOverSiren(res, unknownArticleRefusal());
 				return;
 			}
 			res.redirect(
@@ -725,7 +725,7 @@ export function initReadlistCardRoutes(
 								action: req.originalUrl,
 								from,
 								value: body.label,
-								error: READLIST_CREATE_REJECTIONS[reason].message,
+								error: readlistCreateRejections()[reason].message,
 							}),
 					},
 				});

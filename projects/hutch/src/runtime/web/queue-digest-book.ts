@@ -5,10 +5,10 @@ import type { BuildQueueDigestBook } from "../domain/engagement/digest-email.typ
 export type { BuildQueueDigestBook } from "../domain/engagement/digest-email.types";
 
 export function initBuildQueueDigestBook(deps: { buildBookEpub: BuildBookEpub; maxImageBytes: number }): BuildQueueDigestBook {
-	return async ({ subject, sendId, sentAt, chapters }) => {
+	return async ({ subject, sendId, sentAt, chapters, locale }) => {
 		const iso = sentAt.toISOString();
 		const build = await deps.buildBookEpub({
-			title: `${subject} — ${formatLocalInstant({ iso, style: "date", timeZone: "UTC" })}`,
+			title: `${subject} — ${formatLocalInstant({ iso, style: "date", timeZone: "UTC", locale })}`,
 			identifier: `urn:readplace:queue-digest:${sendId}`,
 			modifiedAt: sentAt,
 			chapters,

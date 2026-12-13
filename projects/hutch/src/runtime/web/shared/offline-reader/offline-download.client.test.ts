@@ -144,8 +144,9 @@ function startDownload(options: {
 	runRecord?: string | null;
 	cacheUnavailable?: boolean;
 	confirmedOwner?: string;
+	lang?: string;
 }) {
-	const dom = new JSDOM(`<!DOCTYPE html><html><body><main>${options.body ?? controlMarkup()}</main></body></html>`, {
+	const dom = new JSDOM(`<!DOCTYPE html><html lang="${options.lang ?? ""}"><body><main>${options.body ?? controlMarkup()}</main></body></html>`, {
 		url: `${ORIGIN}/queue?utm_source=header-nav&utm_medium=internal&utm_content=readlist`,
 	});
 	const document = dom.window.document;
@@ -1196,6 +1197,22 @@ describe("initOfflineDownload", () => {
 		expect(page.progress().max).toBe(1296);
 		expect(page.progress().value).toBe(0);
 		expect(page.status()).toBe("Downloading 0 of 1,296");
+	});
+
+	it.each([
+		{ lang: "en-AU", status: "Downloading 0 of 1,296" },
+		{ lang: "de-DE", status: "Downloading 0 of 1,296" },
+	])("formats the tab's total in the page's $lang language, or the default when Readplace does not serve it", ({ lang, status }) => {
+		const listing = deferredRoute();
+		const page = startDownload({
+			routes: { [`${ORIGIN}${TRACKED_LISTING}`]: listing.promise },
+			body: tabTotal(1296) + controlMarkup(),
+			lang,
+		});
+
+		page.press();
+
+		expect(page.status()).toBe(status);
 	});
 
 	it("shows a sweeping progress bar while preparing when the tab's total has not arrived, then counts once the listing is walked", async () => {

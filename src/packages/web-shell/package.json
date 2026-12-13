@@ -29,6 +29,10 @@
       "types": "./dist/shared/clipboard-copy/clipboard-copy.client.d.ts",
       "default": "./dist/shared/clipboard-copy/clipboard-copy.client.js"
     },
+    "./reader-locale-negotiation": {
+      "types": "./dist/reader-locale-negotiation.d.ts",
+      "default": "./dist/reader-locale-negotiation.js"
+    },
     "./client-bundles": "./client-bundles.js"
   },
   "typesVersions": {
@@ -47,6 +51,9 @@
       ],
       "clipboard-copy.client": [
         "./dist/shared/clipboard-copy/clipboard-copy.client.d.ts"
+      ],
+      "reader-locale-negotiation": [
+        "./dist/reader-locale-negotiation.d.ts"
       ]
     }
   },
@@ -64,6 +71,7 @@
     "@packages/supported-clients": "workspace:*",
     "@packages/translations": "workspace:*",
     "@packages/ui-icons": "workspace:*",
+    "@packages/web-analytics": "workspace:*",
     "@packages/web-session": "workspace:*",
     "handlebars": "4.7.10",
     "linkedom": "0.18.12",
@@ -75,11 +83,13 @@
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
     "@types/jsdom": "21.1.7",
+    "@types/supertest": "7.2.0",
     "c8": "11.0.0",
     "concurrently": "10.0.7",
     "express": "5.3.0",
     "jest": "30.5.2",
     "jsdom": "26.1.0",
+    "supertest": "7.2.2",
     "typescript": "6.0.3"
   }
 }

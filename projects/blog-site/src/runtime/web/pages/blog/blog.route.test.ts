@@ -44,6 +44,7 @@ const app = createBlogApp(
 	{ staticBaseUrl: STATIC_BASE_URL, liveReload: false, renderNav: GlobalNav, htmx: HtmxOmitted },
 	{
 		resolveLogin: guestResolver,
+		setUserLocale: async () => true,
 		analyticsLogger: { info: () => {}, error: () => {}, warn: () => {}, debug: () => {} },
 		salt: "test-salt",
 		now: () => new Date("2026-07-01T00:00:00.000Z"),

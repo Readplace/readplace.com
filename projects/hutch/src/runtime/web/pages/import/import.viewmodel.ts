@@ -3,11 +3,11 @@ import type { ComponentError } from "../../shared/component-error.types";
 import { withInternalTracking } from "@packages/web-shell";
 import { UPLOAD_ENTRY_HREFS } from "../upload/upload-entry-ctas";
 import { UPLOAD_SIGN_IN_HREF } from "../upload/redirect-anonymous-to-upload-signup";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { buildImportToggleAllUrl, buildImportToggleUrl, buildImportUrl } from "./import.url";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 export type ImportMode = "upload" | "from-url";
 
@@ -32,9 +32,6 @@ export interface ImportAcquireViewModel {
 const IMPORT_TABS_SOURCE = "import-tabs";
 const IMPORT_ACQUIRE_SOURCE = "import-acquire";
 const IMPORT_REVIEW_SOURCE = "import-review";
-
-const IMPORT_INTRO = t("importAcquire.intro");
-const GUEST_IMPORT_INTRO = t("importAcquire.guestIntro");
 
 export function toImportAcquireViewModel(input: {
 	mode?: string;
@@ -71,7 +68,7 @@ export function toImportAcquireViewModel(input: {
 			content: "fetch-links",
 		}),
 		tabs,
-		intro: input.isSignedIn ? IMPORT_INTRO : GUEST_IMPORT_INTRO,
+		intro: input.isSignedIn ? t("importAcquire.intro") : t("importAcquire.guestIntro"),
 		bookFallbackHref: UPLOAD_ENTRY_HREFS.importNoScript,
 		...(input.isSignedIn ? {} : { signInHref: UPLOAD_SIGN_IN_HREF }),
 	};

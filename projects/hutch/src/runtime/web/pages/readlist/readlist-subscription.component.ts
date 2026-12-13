@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type LocalTime, UPGRADE_CTA_LABEL, render } from "@packages/web-shell";
+import { type LocalTime, render, upgradeCtaLabel } from "@packages/web-shell";
 
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
-import { PRICE_STATEMENT, RENEWAL_PRICES, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { priceStatement, renewalPrices, savesStayStatement } from "../../price-statement";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import type { SubscriptionBannerState } from "./readlist.viewmodel";
 
-const { t, tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchReadlist);
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-subscription.template.html"), "utf-8");
 
@@ -43,7 +43,7 @@ export interface ReadlistSubscriptionDisplayModel {
 }
 
 function upgradeCtasOf(offer: UpgradeOffer | undefined): UpgradeCta[] {
-	return offer === undefined ? [] : [{ popoverId: offer.popoverId, label: UPGRADE_CTA_LABEL }];
+	return offer === undefined ? [] : [{ popoverId: offer.popoverId, label: upgradeCtaLabel() }];
 }
 
 function trialTiles(remaining: { days: number; hours: number; minutes: number }): TrialTile[] {
@@ -63,9 +63,9 @@ export function toReadlistSubscriptionDisplayModel(
 		isTrialCountdown: banner.state === "trial-countdown",
 		isCancellationScheduled: banner.state === "cancellation-scheduled",
 		isFree: banner.state === "free",
-		priceStatement: PRICE_STATEMENT,
-		renewalPrices: RENEWAL_PRICES,
-		savesStayStatement: SAVES_STAY_STATEMENT,
+		priceStatement: priceStatement(),
+		renewalPrices: renewalPrices(),
+		savesStayStatement: savesStayStatement(),
 	};
 	switch (banner.state) {
 		case "trial-status":

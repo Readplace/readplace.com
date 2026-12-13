@@ -8,6 +8,7 @@ import type { CreateAgeUnlockToken } from "@packages/provider-contracts/email-ve
 import type { RevokeAllUserOAuthTokens } from "@packages/provider-contracts/oauth";
 import type { CreateAgeLockDeletionSchedule } from "@packages/provider-contracts/trial-scheduler";
 import { ageLockEmail } from "./age-lock-email";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 import { AGE_UNLOCK_PATH } from "./age-lock.url";
 
 
@@ -37,6 +38,6 @@ export function initAgeLockAccount(deps: {
 		assert(email, `age lock: no email for user ${userId}`);
 		const token = await deps.createAgeUnlockToken({ userId, email });
 		const unlockUrl = `${deps.baseUrl}${AGE_UNLOCK_PATH}?token=${encodeURIComponent(token)}`;
-		await deps.sendEmail({ from: READPLACE_SENDER, to: email, ...ageLockEmail({ unlockUrl }) });
+		await deps.sendEmail({ from: READPLACE_SENDER, to: email, ...ageLockEmail({ locale: currentReaderLocale(), unlockUrl }) });
 	};
 }

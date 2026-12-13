@@ -5,7 +5,7 @@ import { initDeleteAccount } from "../../../domain/account/delete-account";
 import type { initAccountRoutes } from "./account.page";
 
 export function accountDependenciesFrom(
-	deps: Pick<AppDependencies, "subscriptionProviders" | "findEmailByUserId" | "findUserById" | "findUserPasswordStatus" | "setUserAppearance" | "setUserDisplayName" | "setKindleAddress" | "destroyUserSessions" | "revokeAllUserOAuthTokens" | "revokeUserOAuthClient" | "markAccountDeleted" | "publishDeleteAccountCommand" | "publishCancelSubscriptionCommand" | "createCheckoutSession" | "createSubscriptionOnExistingCustomer" | "findSubscriptionNextCharge" | "findSubscriptionPaymentMethod" | "listInvoices" | "reverseScheduledCancellation" | "paymentMethods" | "stripePublishableKey" | "trialScheduler" | "storePendingSignup" | "resolvePriceId" | "keepOfferCouponId" | "salt" | "logError" | "now" | "rateLimitRules">,
+	deps: Pick<AppDependencies, "subscriptionProviders" | "findEmailByUserId" | "findUserById" | "findUserPasswordStatus" | "setUserAppearance" | "setUserLocale" | "setUserDisplayName" | "setKindleAddress" | "destroyUserSessions" | "revokeAllUserOAuthTokens" | "revokeUserOAuthClient" | "markAccountDeleted" | "publishDeleteAccountCommand" | "publishCancelSubscriptionCommand" | "createCheckoutSession" | "createSubscriptionOnExistingCustomer" | "findSubscriptionNextCharge" | "findSubscriptionPaymentMethod" | "listInvoices" | "reverseScheduledCancellation" | "paymentMethods" | "stripePublishableKey" | "trialScheduler" | "storePendingSignup" | "resolvePriceId" | "keepOfferCouponId" | "salt" | "logError" | "now" | "rateLimitRules">,
 	built: Pick<
 		Parameters<typeof initAccountRoutes>[0],
 		"keepOffer" | "getEffectiveAccess" | "listConnectedOAuthClients" | "appOrigin" | "buildBannerState" | "recordSubscriptionEvent" | "recordAnalyticsEvent"
@@ -33,6 +33,7 @@ export function accountDependenciesFrom(
 		findUserById: deps.findUserById,
 		findUserPasswordStatus: deps.findUserPasswordStatus,
 		setUserAppearance: deps.setUserAppearance,
+		setUserLocale: deps.setUserLocale,
 		setUserDisplayName: deps.setUserDisplayName,
 		setKindleAddress: deps.setKindleAddress,
 		deleteAccount: initDeleteAccount({

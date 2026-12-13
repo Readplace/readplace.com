@@ -12,14 +12,14 @@ import {
 import { type LocalTime, toRelativePhrase, withInternalTracking } from "@packages/web-shell";
 import type { NativeClientPlatform } from "../../onboarding/native-client";
 import { findRosterAssistant } from "../../shared/assistant-roster";
-import { FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE } from "../../shared/client-surface-phrases";
+import { fullPageCaptureAlternativesPhrase } from "../../shared/client-surface-phrases";
 import { buildConnectedAppDisconnectUrl } from "./account.url";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 
 const ACCOUNT_SOURCE = "account";
 
-const { t, tPlural } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchAccount);
 
 export type ConnectedAppLogo = ClientName | "plug";
 
@@ -70,21 +70,29 @@ export type ConnectedAppsSectionViewModel =
 	| { state: "listed"; summary: ConnectedAppsSummary; rows: ConnectedAppRow[]; dialogs: ConnectedAppDialog[] }
 	| { state: "empty"; rows: ConnectedAppRow[]; dialogs: ConnectedAppDialog[] };
 
-const BUILT_IN_APP_COPY = {
-	firefox: { title: t("connectedApps.builtIn.firefox.title"), description: t("connectedApps.builtIn.firefox.description") },
-	chrome: { title: t("connectedApps.builtIn.chrome.title"), description: t("connectedApps.builtIn.chrome.description") },
-	iphone: { title: t("connectedApps.builtIn.iphone.title"), description: t("connectedApps.builtIn.iphone.description") },
-	android: { title: t("connectedApps.builtIn.android.title"), description: t("connectedApps.builtIn.android.description") },
-	obsidian: { title: t("connectedApps.builtIn.obsidian.title"), description: t("connectedApps.builtIn.obsidian.description") },
-} satisfies Record<BuiltInClientName, { title: string; description: string }>;
+function builtInAppCopy(name: BuiltInClientName): { title: string; description: string } {
+	const copy = {
+		firefox: { title: t("connectedApps.builtIn.firefox.title"), description: t("connectedApps.builtIn.firefox.description") },
+		chrome: { title: t("connectedApps.builtIn.chrome.title"), description: t("connectedApps.builtIn.chrome.description") },
+		iphone: { title: t("connectedApps.builtIn.iphone.title"), description: t("connectedApps.builtIn.iphone.description") },
+		android: { title: t("connectedApps.builtIn.android.title"), description: t("connectedApps.builtIn.android.description") },
+		obsidian: { title: t("connectedApps.builtIn.obsidian.title"), description: t("connectedApps.builtIn.obsidian.description") },
+	} satisfies Record<BuiltInClientName, { title: string; description: string }>;
+	return copy[name];
+}
 
-const ASSISTANT_DISCONNECT_BODY = t("connectedApps.disconnectBody.assistant");
+function assistantDisconnectBody(): string {
+	return t("connectedApps.disconnectBody.assistant");
+}
 
-const BUILT_IN_DISCONNECT_BODY = {
-	contentCapture: t("connectedApps.disconnectBody.contentCapture"),
-	urlOnly: ASSISTANT_DISCONNECT_BODY,
-	notesSync: t("connectedApps.disconnectBody.notesSync"),
-} satisfies Record<ClientCategory, string>;
+function builtInDisconnectBody(category: ClientCategory): string {
+	const bodies = {
+		contentCapture: t("connectedApps.disconnectBody.contentCapture"),
+		urlOnly: assistantDisconnectBody(),
+		notesSync: t("connectedApps.disconnectBody.notesSync"),
+	} satisfies Record<ClientCategory, string>;
+	return bodies[category];
+}
 
 const BROWSER_LABEL = {
 	chrome: "Chrome",
@@ -106,28 +114,28 @@ const OS_LABEL = {
 	other: undefined,
 } satisfies Record<SignInOs, string | undefined>;
 
-const REGION_NAMES = new Intl.DisplayNames([DEFAULT_LOCALE], { type: "region" });
-
 const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set(["127.0.0.1", "[::1]"]);
 
 const UNRECOGNISED_RANK = SUPPORTED_CLIENTS.length;
 
-const EMPTY_ROW: ConnectedAppRow = {
-	key: "empty",
-	clientId: "",
-	logo: "plug",
-	title: t("connectedApps.empty.title"),
-	description: t("connectedApps.empty.description", { alternatives: FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE }),
-	signIn: undefined,
-	disconnects: [],
-	links: [
-		{
-			key: "see-ways-to-save",
-			label: t("connectedApps.empty.seeWaysToSave"),
-			href: withInternalTracking("/install", { source: ACCOUNT_SOURCE, content: "see-ways-to-save" }),
-		},
-	],
-};
+function emptyRow(): ConnectedAppRow {
+	return {
+		key: "empty",
+		clientId: "",
+		logo: "plug",
+		title: t("connectedApps.empty.title"),
+		description: t("connectedApps.empty.description", { alternatives: fullPageCaptureAlternativesPhrase() }),
+		signIn: undefined,
+		disconnects: [],
+		links: [
+			{
+				key: "see-ways-to-save",
+				label: t("connectedApps.empty.seeWaysToSave"),
+				href: withInternalTracking("/install", { source: ACCOUNT_SOURCE, content: "see-ways-to-save" }),
+			},
+		],
+	};
+}
 
 interface ConnectedApp {
 	client: OAuthClient;
@@ -148,7 +156,7 @@ function rosterRank(name: ClientName): number {
 }
 
 function builtInApp(client: OAuthClient, name: BuiltInClientName): AppIdentity {
-	const copy = BUILT_IN_APP_COPY[name];
+	const copy = builtInAppCopy(name);
 	const rosterEntry = SUPPORTED_CLIENTS.find((candidate) => candidate.name === name);
 	assert(rosterEntry, `Client missing from SUPPORTED_CLIENTS: ${name}`);
 	return {
@@ -159,7 +167,7 @@ function builtInApp(client: OAuthClient, name: BuiltInClientName): AppIdentity {
 		logo: name,
 		title: copy.title,
 		description: copy.description,
-		body: BUILT_IN_DISCONNECT_BODY[clientCategoryOfGroup(rosterEntry.group)],
+		body: builtInDisconnectBody(clientCategoryOfGroup(rosterEntry.group)),
 	};
 }
 
@@ -174,7 +182,7 @@ function assistantApp(client: OAuthClient): AppIdentity {
 	const identity = assistant
 		? { rank: rosterRank(assistant.name), key: assistant.name, logo: assistant.name, title: assistant.displayName }
 		: { rank: UNRECOGNISED_RANK, key: "assistant" as const, logo: "plug" as const, title: t("connectedApps.unknownAssistant") };
-	return { client, host: redirect.host, description, body: ASSISTANT_DISCONNECT_BODY, ...identity };
+	return { client, host: redirect.host, description, body: assistantDisconnectBody(), ...identity };
 }
 
 function appIdentity(client: OAuthClient): AppIdentity {
@@ -195,7 +203,7 @@ function deviceLabel(device: OAuthSignIn["device"]): string | undefined {
 }
 
 function regionName(country: string): string {
-	const name = REGION_NAMES.of(country);
+	const name = new Intl.DisplayNames([currentReaderLocale()], { type: "region" }).of(country);
 	assert(name, `${country} must name a region`);
 	return name;
 }
@@ -228,7 +236,7 @@ export function buildConnectedAppsSection(input: {
 	platform: NativeClientPlatform | undefined;
 }): ConnectedAppsSectionViewModel {
 	const apps = input.apps.map(connectedApp).sort(byRosterThenHost);
-	if (apps.length === 0) return { state: "empty", rows: [EMPTY_ROW], dialogs: [] };
+	if (apps.length === 0) return { state: "empty", rows: [emptyRow()], dialogs: [] };
 	const listed = apps.map((app, index) => {
 		const id = `disconnect-app-${index + 1}`;
 		const href = withInternalTracking(

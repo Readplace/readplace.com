@@ -1,5 +1,5 @@
-import { PRICING_PLANS } from "@packages/web-shell";
-import { FREE_PRICE_STATEMENT, RENEWAL_PRICES, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { pricingPlans } from "@packages/web-shell";
+import { freePriceStatement, renewalPrices, savesStayStatement } from "../../price-statement";
 import { CREATE_FREE_ACCOUNT, founderLine, PLAN_CHOICES, FREE_PLAN_CLOSE, SIGNUP_NOTE, bodyLink, CREDIT_CARD_FAQ } from "./landing-pages.copy";
 import type { LandingPageContent } from "./landing-pages.types";
 
@@ -15,7 +15,7 @@ export const READ_IT_LATER_THAT_WONT_DIE_CONTENT: LandingPageContent = {
 	titleLead: "Stop paying and it moves to the free plan instead of going ",
 	titleHighlight: "dark",
 	titleTail: ".",
-	lede: `Pocket shut down. Omnivore shut down. I cannot promise Readplace outlives them, so instead the cancelled state is written into the code: you keep everything you saved, and you can keep saving. It costs ${RENEWAL_PRICES.replace(/\.$/, "")}, and that subscription is the whole business — no ad path, no data resale, no investor whose timeline outlives yours.`,
+	lede: `Pocket shut down. Omnivore shut down. I cannot promise Readplace outlives them, so instead the cancelled state is written into the code: you keep everything you saved, and you can keep saving. It costs ${renewalPrices().replace(/\.$/, "")}, and that subscription is the whole business — no ad path, no data resale, no investor whose timeline outlives yours.`,
 	ogImageAlt:
 		"Readplace — a read-it-later app whose cancelled accounts move to a free plan instead of going dark.",
 	primaryAction: CREATE_FREE_ACCOUNT,
@@ -91,10 +91,10 @@ export const READ_IT_LATER_THAT_WONT_DIE_CONTENT: LandingPageContent = {
 		},
 	],
 	offer: {
-		title: `${PRICING_PLANS.yearly.periodDisplay}, and that's the whole business.`,
+		title: `${pricingPlans().yearly.periodDisplay}, and that's the whole business.`,
 		paragraphs: [
 			`Pick how often you pay — ${PLAN_CHOICES} — and both buy the same paid plan. No ad path, no data resale, no investor whose timeline outlives yours. That is the entire answer to what stops Readplace going the way of Pocket: there is nobody who profits from selling it. <a href="${bodyLink("read-it-later-that-wont-die", "/blog/best-read-it-later-apps-2026", "post-best-read-it-later-apps-2026")}">The comparison of 7 read-it-later apps</a> reads each app's price as a funding model, and <a href="${bodyLink("read-it-later-that-wont-die", "/blog/free-read-it-later-apps-2026", "post-free-read-it-later-apps-2026")}">the guide to free ones</a> asks who pays the bill when you don't.`,
-			`${FREE_PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`,
+			`${freePriceStatement()} ${savesStayStatement()}`,
 			FREE_PLAN_CLOSE,
 		],
 		note: SIGNUP_NOTE,

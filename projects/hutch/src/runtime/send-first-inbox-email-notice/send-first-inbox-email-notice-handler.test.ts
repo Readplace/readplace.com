@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { UserIdSchema } from "@packages/domain/user";
+import type { FindUserContactByUserId, UserContact } from "@packages/provider-contracts/auth";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import type { MarkFirstInboxEmailNoticeSent } from "@packages/provider-contracts/onboarding-signals";
 import { Logger, noopLogger } from "@packages/logger";
@@ -46,8 +47,16 @@ function buildBody(
 	});
 }
 
+const CONTACT: UserContact = {
+	email: "user@example.com",
+	emailVerified: true,
+	queueDigestOptOutAt: undefined,
+	registeredAt: undefined,
+	earlyIntentionalSaves: 0,
+};
+
 interface SubjectOverrides {
-	findEmail?: (userId: string) => Promise<string | null>;
+	findContact?: FindUserContactByUserId;
 	sendEmail?: SendEmail;
 	markFirstInboxEmailNoticeSent?: MarkFirstInboxEmailNoticeSent;
 }
@@ -58,10 +67,10 @@ function buildSubject(overrides: SubjectOverrides = {}) {
 	});
 	const onboarding = initInMemoryOnboardingSignals({ now: () => SENT_AT });
 	const email = initInMemoryEmail();
-	const findEmailByUserId = overrides.findEmail ?? (async () => "user@example.com");
+	const findUserContactByUserId = overrides.findContact ?? (async () => CONTACT);
 	const deps: SendFirstInboxEmailNoticeDeps = {
 		findSubscriptionByUserId: providers.findByUserId,
-		findEmailByUserId,
+		findUserContactByUserId,
 		markFirstInboxEmailNoticeSent:
 			overrides.markFirstInboxEmailNoticeSent ?? onboarding.markFirstInboxEmailNoticeSent,
 		sendEmail: overrides.sendEmail ?? email.sendEmail,
@@ -140,6 +149,28 @@ describe("send-first-inbox-email-notice handler", () => {
 		);
 	});
 
+	it("writes the notice in the language stored on the reader's account", async () => {
+		const subject = buildSubject({ findContact: async () => ({ ...CONTACT, locale: "en-AU" }) });
+		await seedTrialing(subject.providers);
+
+		await run(subject);
+
+		const sent = subject.email.getSentEmails()[0];
+		assert(sent, "the notice must have been sent");
+		assert.ok(sent.html.includes('<html lang="en-AU">'));
+	});
+
+	it("writes the notice in en-US when the account has no stored language", async () => {
+		const subject = buildSubject();
+		await seedTrialing(subject.providers);
+
+		await run(subject);
+
+		const sent = subject.email.getSentEmails()[0];
+		assert(sent, "the notice must have been sent");
+		assert.ok(sent.html.includes('<html lang="en-US">'));
+	});
+
 	it("sends for a founding member with no subscription row", async () => {
 		const subject = buildSubject();
 
@@ -171,14 +202,14 @@ describe("send-first-inbox-email-notice handler", () => {
 	});
 
 	it("stays silent with no email on file, then sends once an email exists", async () => {
-		let email: string | null = null;
-		const subject = buildSubject({ findEmail: async () => email });
+		let contact: UserContact | null = null;
+		const subject = buildSubject({ findContact: async () => contact });
 		await seedTrialing(subject.providers);
 
 		await run(subject);
 		assert.equal(subject.email.getSentEmails().length, 0);
 
-		email = "user@example.com";
+		contact = CONTACT;
 		await run(subject);
 		assert.equal(subject.email.getSentEmails().length, 1);
 	});

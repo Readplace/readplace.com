@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { FindEmailByUserId } from "@packages/provider-contracts/auth";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import type { LogError } from "@packages/logger";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import {
 	REPORT_ARTICLE_OPENED_PATH,
@@ -17,7 +17,7 @@ import {
 } from "../../shared/report-article/report-article-dialog.component";
 import { buildReportArticleEmail, type Reporter } from "./report-article-email";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 export const REPORT_SEND_FAILED_STATUS = 502;
 

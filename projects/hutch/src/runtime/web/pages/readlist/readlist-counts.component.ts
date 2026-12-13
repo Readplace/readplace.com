@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, withInternalTracking } from "@packages/web-shell";
 
@@ -12,7 +12,7 @@ const TEMPLATE = readFileSync(join(__dirname, "readlist-counts.template.html"), 
 
 const PAGE_WINDOW = 1;
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 interface ReadlistPageLink {
 	number: number;

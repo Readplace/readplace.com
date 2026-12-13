@@ -1,8 +1,8 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import type { SeoMetadata } from "./page-body.types";
 
-const { t } = translator(shell, DEFAULT_LOCALE);
+const { t } = readerTranslator(shell);
 
 export interface MarkdownFrontmatterOpts {
 	formattedDate?: string;

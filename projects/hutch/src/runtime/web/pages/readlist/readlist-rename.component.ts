@@ -1,12 +1,12 @@
 import type { ReadlistSlug } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
 
 import { readlistRenamePath } from "./readlist.url";
 import { renderReadlistNameForm } from "./readlist-name-form.component";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 export function readlistRenamePopoverId(readlist: ReadlistSlug): string {
 	return `readlist-rename-${readlist}`;

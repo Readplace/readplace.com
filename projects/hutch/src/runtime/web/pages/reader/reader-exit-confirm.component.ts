@@ -1,8 +1,8 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderConfirmPopover, renderIllustration } from "@packages/web-shell";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 export const READER_EXIT_CONFIRM_SCRIPT = `<script src="/client-dist/reader-exit-confirm.client.js" defer></script>`;
 

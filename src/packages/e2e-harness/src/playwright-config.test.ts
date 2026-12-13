@@ -198,6 +198,12 @@ describe("createPlaywrightConfig", () => {
 		expect(localConfig().use?.serviceWorkers).toBe("block");
 	});
 
+	it("renders every suite in en-US whatever locale the machine reports, since the assertions are written against en-US copy", () => {
+		const config = localConfig();
+		expect(config.use?.locale).toBe("en-US");
+		expect(config.projects?.[0]?.use?.locale).toBeUndefined();
+	});
+
 	it("writes the HTML report and the screenshot gallery to the folders the suite names, never opening a browser", () => {
 		const config = createPlaywrightConfig({
 			testMatch: "**/*.e2e-local.ts",

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import type { ReportArticleDialogInput } from "../report-article/report-article-dialog.component";
 import { JSDOM } from "jsdom";
 import { toAbsoluteDate, toAbsoluteTime } from "@packages/web-shell/local-time.format";
@@ -50,7 +51,7 @@ function reportSlot(doc: Document): Element {
 }
 
 function versionAt(iso: string): ArticleVersion {
-	return { minuteId: iso, date: toAbsoluteDate({ iso }), time: toAbsoluteTime({ iso }) };
+	return { minuteId: iso, date: toAbsoluteDate({ iso, locale: DEFAULT_LOCALE }), time: toAbsoluteTime({ iso, locale: DEFAULT_LOCALE }) };
 }
 
 describe("renderArticleBody", () => {

@@ -8,7 +8,7 @@ import serverless from "serverless-http";
 import { S3Client } from "@aws-sdk/client-s3";
 import { Logger, consoleLogger, formatErrorLogLine } from "@packages/logger";
 import { createDynamoDocumentClient } from "@packages/storage-client";
-import { initResolveWebsiteLogin } from "@packages/web-session";
+import { initResolveWebsiteLogin, initSetUserLocale } from "@packages/web-session";
 import {
 	initDynamoDbInboxAddress,
 	initDynamoDbInboxEmail,
@@ -62,10 +62,12 @@ const resolveLogin = initResolveWebsiteLogin({
 	journalLogger: Logger.fromJSON<Record<string, unknown>>(),
 });
 
+const usersTableName = requireEnv("DYNAMODB_USERS_TABLE");
+
 const userStanding = initDynamoDbUserStanding({
 	client,
 	tableNames: {
-		users: requireEnv("DYNAMODB_USERS_TABLE"),
+		users: usersTableName,
 		sessions: sessionsTableName,
 	},
 });
@@ -131,6 +133,7 @@ const application = express()
 				resolveLogin,
 				findUserById: userStanding.findUserById,
 				markSessionEmailVerified: userStanding.markSessionEmailVerified,
+				setUserLocale: initSetUserLocale({ client, usersTableName, sessionsTableName }),
 				findSubscriptionByUserId: subscriptionRead.findByUserId,
 				inboxAddressStore: initDynamoDbInboxAddress({
 					client,

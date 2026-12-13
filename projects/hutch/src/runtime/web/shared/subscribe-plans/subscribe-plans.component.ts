@@ -4,25 +4,25 @@ import {
 	DEFAULT_BILLING_PLAN,
 } from "@packages/provider-contracts/subscription-providers";
 import type { EffectiveAccess } from "@packages/subscription-access";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 import {
-	PRICING_PANELS,
 	type PricingPanel,
-	STATED_PRICING_PANELS,
+	pricingPanels,
 	render,
 	renderConfirmPopover,
+	statedPricingPanels,
 	withInternalTracking,
 } from "@packages/web-shell";
 
 import { ACCOUNT_SUBSCRIBE_URL } from "../../pages/account/account.url";
-import { SAVES_STAY_STATEMENT } from "../../price-statement";
+import { savesStayStatement } from "../../price-statement";
 
 export { SUBSCRIBE_PLANS_STYLES } from "./subscribe-plans.styles";
 
 export const SUBSCRIBE_PLANS_POPOVER_ID = "subscribe-plans";
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAccount);
 
 interface SubscribePlanRow {
 	key: BillingPlan;
@@ -86,17 +86,17 @@ function featuredFirst(panels: readonly PricingPanel[]): readonly SubscribePlanR
 	);
 }
 
-const ALL_PLAN_ROWS = featuredFirst(PRICING_PANELS);
-const STATED_PLAN_ROWS = featuredFirst(STATED_PRICING_PANELS);
-
-const SURFACE_CONTROLS = {
-	popover: {
-		dismissControls: [{ popoverId: SUBSCRIBE_PLANS_POPOVER_ID }],
-		commitAutofocus: true,
-		plans: STATED_PLAN_ROWS,
-	},
-	inline: { dismissControls: [], commitAutofocus: false, plans: ALL_PLAN_ROWS },
-} satisfies Record<SubscribePlansSurface, SubscribePlansSurfaceControls>;
+function surfaceControls(surface: SubscribePlansSurface): SubscribePlansSurfaceControls {
+	const controls = {
+		popover: {
+			dismissControls: [{ popoverId: SUBSCRIBE_PLANS_POPOVER_ID }],
+			commitAutofocus: true,
+			plans: featuredFirst(statedPricingPanels()),
+		},
+		inline: { dismissControls: [], commitAutofocus: false, plans: featuredFirst(pricingPanels()) },
+	} satisfies Record<SubscribePlansSurface, SubscribePlansSurfaceControls>;
+	return controls[surface];
+}
 
 export function planChargedWithoutChoice(access: EffectiveAccess): BillingPlan {
 	if (access.banner !== "free" || access.reason !== "subscription-cancelled") return DEFAULT_BILLING_PLAN;
@@ -109,7 +109,7 @@ export function renderSubscribePlansForm(input: {
 	surface: SubscribePlansSurface;
 	checkedPlan: BillingPlan;
 }): string {
-	const controls = SURFACE_CONTROLS[input.surface];
+	const controls = surfaceControls(input.surface);
 	return render(SUBSCRIBE_PLANS_FORM_TEMPLATE, {
 		action: withInternalTracking(ACCOUNT_SUBSCRIBE_URL, {
 			source: input.source,
@@ -132,7 +132,7 @@ export function renderSubscribePlansPopover({
 		id: SUBSCRIBE_PLANS_POPOVER_ID,
 		key: "subscribe-plans",
 		title: t("subscribePlans.title"),
-		body: t("subscribePlans.body", { savesStay: SAVES_STAY_STATEMENT }),
+		body: t("subscribePlans.body", { savesStay: savesStayStatement() }),
 		actionsHtml: renderSubscribePlansForm({
 			source,
 			labelledBy: `${SUBSCRIBE_PLANS_POPOVER_ID}-title`,

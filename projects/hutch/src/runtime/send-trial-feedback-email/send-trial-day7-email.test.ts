@@ -54,7 +54,6 @@ function buildSubject(options: { contact?: UserContact; readAtOf?: Record<string
 	};
 	const handler = initSendTrialFeedbackEmailHandler({
 		findSubscriptionByUserId: providers.findByUserId,
-		findEmailByUserId: async () => CONTACT.email,
 		findArticlesByUser,
 		markTrialFeedbackEmailSent: providers.markTrialFeedbackEmailSent,
 		markTrialReminderEmailSent: providers.markTrialReminderEmailSent,
@@ -219,6 +218,30 @@ describe("trial day-7 email", () => {
 				delivery: "automated",
 			},
 		]);
+	});
+
+	it("writes the email in the language stored on the reader's account", async () => {
+		const subject = buildSubject({ contact: { ...CONTACT, locale: "en-AU" } });
+		await seedTrial(subject);
+		await save(subject, { slug: "one", savedAt: hoursAfterSignup(1) });
+
+		await deliver(subject, "msg-first");
+
+		const [message] = subject.email.getSentEmails();
+		assert(message);
+		assert.ok(message.html.includes('<html lang="en-AU">'));
+	});
+
+	it("writes the email in en-US when the account has no stored language", async () => {
+		const subject = buildSubject();
+		await seedTrial(subject);
+		await save(subject, { slug: "one", savedAt: hoursAfterSignup(1) });
+
+		await deliver(subject, "msg-first");
+
+		const [message] = subject.email.getSentEmails();
+		assert(message);
+		assert.ok(message.html.includes('<html lang="en-US">'));
 	});
 
 	it("retries a redelivered message whose send failed", async () => {

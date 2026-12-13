@@ -8,7 +8,7 @@ type TickStorage = () => { getItem(key: string): string | null };
 
 function initWithDom(
 	bodyHtml: string,
-	options: { timeZone?: string; now?: () => Date; storage?: TickStorage } = {},
+	options: { timeZone?: string; now?: () => Date; storage?: TickStorage; lang?: string } = {},
 ): {
 	document: Document;
 	triggerSwap: () => void;
@@ -16,6 +16,7 @@ function initWithDom(
 	tickIntervals: number[];
 } {
 	const dom = new JSDOM(`<!DOCTYPE html><html><body>${bodyHtml}</body></html>`);
+	dom.window.document.documentElement.lang = options.lang ?? "en-US";
 	let swapListener: (() => void) | undefined;
 	let tickListener: (() => void) | undefined;
 	const tickIntervals: number[] = [];
@@ -47,6 +48,31 @@ function initWithDom(
 }
 
 describe("initLocalTime", () => {
+	it("formats in the document's language when it is en-AU", () => {
+		const { document } = initWithDom(
+			`<time datetime="2026-06-23T15:00:00.000Z" data-local-time="date">Jun 23, 2026</time>`,
+			{ lang: "en-AU" },
+		);
+		expect(document.querySelector("time")?.textContent).toBe("24 June 2026");
+	});
+
+	it("formats in en-US when the document's language is not supported", () => {
+		const { document } = initWithDom(
+			`<time datetime="2026-06-23T15:00:00.000Z" data-local-time="date">Jun 23, 2026</time>`,
+			{ lang: "de-DE" },
+		);
+		expect(document.querySelector("time")?.textContent).toBe("Jun 24, 2026");
+	});
+
+	it("falls back past the cutoff to a day-first date when ticking in en-AU", () => {
+		const { document, tick } = initWithDom(
+			`<time datetime="2026-05-24T15:00:00.000Z" data-local-time="relative" data-local-time-tick>29d ago</time>`,
+			{ now: () => new Date("2026-06-24T15:00:00.000Z"), lang: "en-AU" },
+		);
+		tick();
+		expect(document.querySelector("time")?.textContent).toBe("25 May 2026");
+	});
+
 	it("rewrites a datetime element into the browser zone with the abbreviation", () => {
 		const { document } = initWithDom(
 			`<time datetime="2026-06-24T09:00:00.000Z" data-local-time="datetime">Jun 24, 2026, 09:00 UTC</time>`,

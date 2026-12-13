@@ -1,9 +1,11 @@
-import { PAYMENT_FAILED_EMAIL_SUBJECT, PaymentFailedEmail } from "./payment-failed-email";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
+import { paymentFailedEmailSubject, PaymentFailedEmail } from "./payment-failed-email";
 
 const CTA_URL =
 	"https://readplace.com/account?utm_source=payment-failed&utm_medium=email&utm_campaign=dunning";
 
-const baseParams = {
+const baseParams: Parameters<typeof PaymentFailedEmail>[0] = {
+	locale: DEFAULT_LOCALE,
 	founderAvatarUrl: "https://readplace.com/fayner-brack.jpg",
 	ctaUrl: CTA_URL,
 };
@@ -11,8 +13,8 @@ const baseParams = {
 describe("PaymentFailedEmail", () => {
 	describe("subject", () => {
 		it("states the failure plainly and carries no exclamation marks", () => {
-			expect(PAYMENT_FAILED_EMAIL_SUBJECT).toBe("your Readplace payment didn't go through");
-			expect(PAYMENT_FAILED_EMAIL_SUBJECT).not.toContain("!");
+			expect(paymentFailedEmailSubject({ locale: DEFAULT_LOCALE })).toBe("your Readplace payment didn't go through");
+			expect(paymentFailedEmailSubject({ locale: DEFAULT_LOCALE })).not.toContain("!");
 		});
 	});
 

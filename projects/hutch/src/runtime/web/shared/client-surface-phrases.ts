@@ -4,41 +4,49 @@ import type {
 	ClientGroupInCategory,
 	SavingClientCategory,
 } from "@packages/supported-clients";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { common } from "@packages/translations/common";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 
-const { t } = translator(common, DEFAULT_LOCALE);
-const orList = new Intl.ListFormat(DEFAULT_LOCALE, { type: "disjunction" });
-const andList = new Intl.ListFormat(DEFAULT_LOCALE, { type: "conjunction" });
+const { t } = readerTranslator(common);
+
+function orList(items: readonly string[]): string {
+	return new Intl.ListFormat(currentReaderLocale(), { type: "disjunction" }).format(items);
+}
+
+function andList(items: readonly string[]): string {
+	return new Intl.ListFormat(currentReaderLocale(), { type: "conjunction" }).format(items);
+}
 
 /**
  * User-facing copy enumerates the client GROUPS that save, not individual
  * clients: a new client in an existing group needs no copy change, while a new
  * saving group is a compile error in every map below until its phrase is written.
  */
-const POSSESSIVE_SURFACES = {
-	browserExtension: t("clients.possessiveSurfaces.browserExtension"),
-	nativeApp: t("clients.possessiveSurfaces.nativeApp"),
-	aiAssistant: t("clients.possessiveSurfaces.aiAssistant"),
-} satisfies Record<ClientGroupInCategory<SavingClientCategory>, string>;
+function possessiveSurfaces() {
+	return {
+		browserExtension: t("clients.possessiveSurfaces.browserExtension"),
+		nativeApp: t("clients.possessiveSurfaces.nativeApp"),
+		aiAssistant: t("clients.possessiveSurfaces.aiAssistant"),
+	} satisfies Record<ClientGroupInCategory<SavingClientCategory>, string>;
+}
 
-export const SAVE_SURFACES_PHRASE = orList.format([
-	POSSESSIVE_SURFACES.browserExtension,
-	POSSESSIVE_SURFACES.nativeApp,
-	POSSESSIVE_SURFACES.aiAssistant,
-]);
+export function saveSurfacesPhrase(): string {
+	const surfaces = possessiveSurfaces();
+	return orList([surfaces.browserExtension, surfaces.nativeApp, surfaces.aiAssistant]);
+}
 
-const SHORT_SURFACES = {
-	browserExtension: t("clients.shortSurfaces.browserExtension"),
-	nativeApp: t("clients.shortSurfaces.nativeApp"),
-	aiAssistant: t("clients.shortSurfaces.aiAssistant"),
-} satisfies Record<ClientGroupInCategory<SavingClientCategory>, string>;
+function shortSurfaces() {
+	return {
+		browserExtension: t("clients.shortSurfaces.browserExtension"),
+		nativeApp: t("clients.shortSurfaces.nativeApp"),
+		aiAssistant: t("clients.shortSurfaces.aiAssistant"),
+	} satisfies Record<ClientGroupInCategory<SavingClientCategory>, string>;
+}
 
-export const SAVE_SURFACES_SHORT_PHRASE = orList.format([
-	SHORT_SURFACES.browserExtension,
-	SHORT_SURFACES.nativeApp,
-	SHORT_SURFACES.aiAssistant,
-]);
+export function saveSurfacesShortPhrase(): string {
+	const surfaces = shortSurfaces();
+	return orList([surfaces.browserExtension, surfaces.nativeApp, surfaces.aiAssistant]);
+}
 
 /**
  * What each advertised content-capture client is called when a pitch names the
@@ -48,31 +56,43 @@ export const SAVE_SURFACES_SHORT_PHRASE = orList.format([
  * "phone apps" pitch an Android app nobody could install. Url-only clients
  * (MCP) cannot capture a page, which is why they are deliberately absent.
  */
-const FULL_PAGE_CAPTURE_NOUNS = {
-	firefox: t("clients.fullPageCaptureNouns.firefox"),
-	chrome: t("clients.fullPageCaptureNouns.chrome"),
-	iphone: t("clients.fullPageCaptureNouns.iphone"),
-	android: t("clients.fullPageCaptureNouns.android"),
-} satisfies Record<
-	AdvertisedClientNameInGroup<"browserExtension"> | AdvertisedClientNameInGroup<"nativeApp">,
-	string
->;
+function fullPageCaptureNouns() {
+	return {
+		firefox: t("clients.fullPageCaptureNouns.firefox"),
+		chrome: t("clients.fullPageCaptureNouns.chrome"),
+		iphone: t("clients.fullPageCaptureNouns.iphone"),
+		android: t("clients.fullPageCaptureNouns.android"),
+	} satisfies Record<
+		AdvertisedClientNameInGroup<"browserExtension"> | AdvertisedClientNameInGroup<"nativeApp">,
+		string
+	>;
+}
 
-const FULL_PAGE_CAPTURE_UNIQUE = [...new Set(Object.values(FULL_PAGE_CAPTURE_NOUNS))];
+function fullPageCaptureUnique(): string[] {
+	return [...new Set(Object.values(fullPageCaptureNouns()))];
+}
 
-export const FULL_PAGE_CAPTURE_PHRASE = andList.format(FULL_PAGE_CAPTURE_UNIQUE);
+export function fullPageCapturePhrase(): string {
+	return andList(fullPageCaptureUnique());
+}
 
-export const FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE = orList.format(FULL_PAGE_CAPTURE_UNIQUE);
+export function fullPageCaptureAlternativesPhrase(): string {
+	return orList(fullPageCaptureUnique());
+}
 
-const CONNECTED_APP_NOUNS = {
-	firefox: t("clients.connectedAppNouns.firefox"),
-	chrome: t("clients.connectedAppNouns.chrome"),
-	iphone: t("clients.connectedAppNouns.iphone"),
-	android: t("clients.connectedAppNouns.android"),
-	chatgpt: t("clients.connectedAppNouns.chatgpt"),
-	gemini: t("clients.connectedAppNouns.gemini"),
-	claude: t("clients.connectedAppNouns.claude"),
-	obsidian: t("clients.connectedAppNouns.obsidian"),
-} satisfies Record<AdvertisedClientName, string>;
+function connectedAppNouns() {
+	return {
+		firefox: t("clients.connectedAppNouns.firefox"),
+		chrome: t("clients.connectedAppNouns.chrome"),
+		iphone: t("clients.connectedAppNouns.iphone"),
+		android: t("clients.connectedAppNouns.android"),
+		chatgpt: t("clients.connectedAppNouns.chatgpt"),
+		gemini: t("clients.connectedAppNouns.gemini"),
+		claude: t("clients.connectedAppNouns.claude"),
+		obsidian: t("clients.connectedAppNouns.obsidian"),
+	} satisfies Record<AdvertisedClientName, string>;
+}
 
-export const CONNECTED_APPS_PHRASE = andList.format([...new Set(Object.values(CONNECTED_APP_NOUNS))]);
+export function connectedAppsPhrase(): string {
+	return andList([...new Set(Object.values(connectedAppNouns()))]);
+}

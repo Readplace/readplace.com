@@ -1,6 +1,6 @@
 import type { DisplayableReadTime, ItemMedia, Minutes } from "@packages/domain/article";
 import type { MediaKindName } from "@packages/media-contracts";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { IconName } from "@packages/ui-icons";
 import { readTimeLabel } from "../../../shared/displayable-read-time";
@@ -21,15 +21,17 @@ interface KindLabelInput {
 
 type KindLabel = (input: KindLabelInput) => string;
 
-const { t, tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchReadlist);
 
 const KIND_BADGE_ICON: Record<MediaKindName, IconName> = { book: "book", audio: "headphones", video: "video" };
 
-const KIND_LABEL: Record<MediaKindName, string> = {
-	book: t("readlistCard.kind.book"),
-	audio: t("readlistCard.kind.audio"),
-	video: t("readlistCard.kind.video"),
-};
+function kindLabel(): Record<MediaKindName, string> {
+	return {
+		book: t("readlistCard.kind.book"),
+		audio: t("readlistCard.kind.audio"),
+		video: t("readlistCard.kind.video"),
+	};
+}
 
 const timedKindLabel: KindLabel = ({ label, readTime }) =>
 	[label, readTime?.label].filter((part) => part !== undefined).join(" · ");
@@ -46,7 +48,7 @@ const CARD_KIND_LABEL: Record<MediaKindName, KindLabel> = {
 export function cardKindOf(article: { media?: ItemMedia }): { kind: CardKind } | undefined {
 	if (article.media === undefined) return undefined;
 	const name = article.media.kind;
-	return { kind: { name, label: KIND_LABEL[name], icon: KIND_BADGE_ICON[name] } };
+	return { kind: { name, label: kindLabel()[name], icon: KIND_BADGE_ICON[name] } };
 }
 
 export function cardKindLabel(input: Omit<KindLabelInput, "label"> & { kind: CardKind }): string {

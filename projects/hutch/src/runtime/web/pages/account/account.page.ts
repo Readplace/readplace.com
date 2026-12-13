@@ -11,8 +11,11 @@ import type {
 	FindUserPasswordStatus,
 	SetUserAppearance,
 	SetUserDisplayName,
+	SetUserLocale,
 	SetKindleAddress,
 } from "@packages/provider-contracts/auth";
+import { SUPPORTED_LOCALES } from "@packages/translations/locale";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 import {
 	AppearancePreferenceSchema,
 	DISPLAY_NAME_MAX_LENGTH,
@@ -88,7 +91,7 @@ import {
 } from "../../../observability/subscription-events";
 import { Base, ChromelessPage } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
-import { ACCOUNT_LOGOUT_HREF, APP_BACK_LINK } from "../../shared/native-app-links";
+import { ACCOUNT_LOGOUT_HREF, appBackLink } from "../../shared/native-app-links";
 import { redirectFullPage } from "../../hx-redirect-page";
 import { requireCspNonce, sendComponent } from "@packages/web-shell";
 import {
@@ -109,12 +112,14 @@ import {
 import { PlansPage } from "./plans-page.component";
 import { type PlansPageViewModel, toPlansPageOutcome } from "./plans-page.view-model";
 import {
+	ACCOUNT_LANGUAGE_SECTION_ID,
 	type CardError,
 	DELETE_ACCOUNT_CONFIRMATION_FIELD,
 	DELETE_ACCOUNT_CONFIRMATION_PHRASE,
 	MAX_CARDS,
 	type PaymentSectionInput,
 	buildAppearanceSection,
+	buildLanguageSection,
 	buildProfileSection,
 	buildSecuritySection,
 	parseAccountQuery,
@@ -154,6 +159,7 @@ interface AccountDependencies {
 	findUserById: FindUserById;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
+	setUserLocale: SetUserLocale;
 	setUserDisplayName: SetUserDisplayName;
 	setKindleAddress: SetKindleAddress;
 	deleteAccount: DeleteAccount;
@@ -264,6 +270,11 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			appShell: isAppShell(req),
 			platform: nativeSurfaceOf(req),
 		});
+		const languageSection = buildLanguageSection({
+			current: currentReaderLocale(),
+			appShell: isAppShell(req),
+			platform: nativeSurfaceOf(req),
+		});
 		const now = deps.now();
 		const connectedApps = buildConnectedAppsSection({
 			apps: connectedClients,
@@ -306,9 +317,10 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 							profile,
 							security,
 							appearance: appearanceSection,
+							language: languageSection,
 							connectedApps,
 							kindleSectionHtml,
-							surface: { backLink: { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label } },
+							surface: { backLink: { href: appBackLink().topHref, label: appBackLink().label } },
 						},
 					),
 					{ cspNonce: requireCspNonce(req), appearance: currentAppearance },
@@ -327,7 +339,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 		sendComponent(
 			req,
 			res,
-			Base(AccountPage(vm, { profile, security, appearance: appearanceSection, connectedApps, kindleSectionHtml }), bannerState),
+			Base(AccountPage(vm, { profile, security, appearance: appearanceSection, language: languageSection, connectedApps, kindleSectionHtml }), bannerState),
 		);
 	}
 
@@ -413,7 +425,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			? withoutCommerce(webVm, { appShell: isAppShell(req), platform: nativeSurfaceOf(req) })
 			: webVm;
 		res.set("Cache-Control", "private, no-cache");
-		res.set("Vary", "Cookie");
+		res.vary("Cookie");
 		res.status(200).type("html").send(renderAccountCard(vm));
 	});
 
@@ -454,7 +466,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			cursor: cursor.data,
 		});
 		res.set("Cache-Control", "private, no-cache");
-		res.set("Vary", "Cookie");
+		res.vary("Cookie");
 		sendComponent(
 			req,
 			res,
@@ -1025,6 +1037,18 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 		);
 	});
 
+	router.post("/locale", async (req: Request, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const languageUrl = `${buildAccountUrl({ appShell: isAppShell(req), surfacePlatform: nativeSurfaceOf(req) })}#${ACCOUNT_LANGUAGE_SECTION_ID}`;
+		const parsed = LocaleChoiceSchema.safeParse(req.body);
+		if (!parsed.success) {
+			res.redirect(303, languageUrl);
+			return;
+		}
+		await deps.setUserLocale({ userId: req.userId, locale: parsed.data.locale });
+		redirectFullPage(req, res, languageUrl);
+	});
+
 	router.post("/kindle", async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const accountUrl = buildAccountUrl({ appShell: isAppShell(req), surfacePlatform: nativeSurfaceOf(req) });
@@ -1070,6 +1094,8 @@ function entrySourceOf(req: Request): SubscribePlansSource | null {
 	const parsed = SubscribePlansSourceSchema.safeParse(req.query.utm_source);
 	return parsed.success ? parsed.data : null;
 }
+
+const LocaleChoiceSchema = z.object({ locale: z.enum(SUPPORTED_LOCALES) });
 
 const PlansPageCampaignSchema = z.object({
 	utm_source: z.string().optional().catch(undefined),

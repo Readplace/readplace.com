@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 import { iconSvg } from "@packages/ui-icons";
 import {
@@ -26,6 +26,7 @@ import type {
 	AccountViewModel,
 	AppearanceSectionViewModel,
 	BillingHistoryViewModel,
+	LanguageSectionViewModel,
 	ManagePanelState,
 	PaymentSectionState,
 	PriceViewModel,
@@ -258,7 +259,7 @@ function toAccountCardAction(action: AccountAction): AccountCardAction {
 	};
 }
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAccount);
 
 const SUPPORT_LINK_TEMPLATE = '{{before}} <a href="mailto:support@readplace.com" data-test-account-support-link>support@readplace.com</a>{{after}}';
 
@@ -337,6 +338,7 @@ export function AccountPage(
 		profile: ProfileSectionViewModel;
 		security: SecuritySectionViewModel;
 		appearance: AppearanceSectionViewModel;
+		language: LanguageSectionViewModel;
 		connectedApps: ConnectedAppsSectionViewModel;
 		kindleSectionHtml: string;
 		surface?: AccountSurface;
@@ -367,6 +369,7 @@ export function AccountPage(
 				connectedAppsHtml: renderConnectedApps(page.connectedApps),
 				kindleSectionHtml: page.kindleSectionHtml,
 				appearance: page.appearance,
+				language: page.language,
 				exportHref: EXPORT_HREF,
 				importHref: IMPORT_HREF,
 				danger: buildDangerZone(vm),

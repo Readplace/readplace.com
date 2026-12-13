@@ -2,6 +2,7 @@ import { READPLACE_SENDER, REPLY_TO } from "../../email-senders";
 import assert from "node:assert";
 import { createHash } from "node:crypto";
 import type { UserId } from "@packages/domain/user";
+import { type SupportedLocale, supportedLocaleOrDefault } from "@packages/translations/locale";
 import type {
 	EngagementStarterState,
 	FrozenStarterMessage,
@@ -108,7 +109,7 @@ export function initSendStarter(deps: {
 				return bookChapterOf({ article, summary, contentHtml: stored.body });
 			}),
 		);
-	const bookFor = async (input: { pack: StarterPack; message: FrozenStarterMessage; userId: UserId }) => {
+	const bookFor = async (input: { pack: StarterPack; message: FrozenStarterMessage; userId: UserId; locale: SupportedLocale }) => {
 		const { articleUrls, firstAttemptAt } = input.pack;
 		assert(articleUrls, "a claimed starter pack records the articles it lists");
 		assert(firstAttemptAt, "a claimed starter pack records its first attempt");
@@ -117,6 +118,7 @@ export function initSendStarter(deps: {
 			sendId: input.message.idempotencyKey,
 			sentAt: new Date(firstAttemptAt),
 			chapters: await chaptersFor(articleUrls, viewerFor(input.userId)),
+			locale: input.locale,
 		});
 	};
 	return async (userId) => {
@@ -242,6 +244,7 @@ export function initSendStarter(deps: {
 				.digest("hex");
 			const idempotencyKey = `starter/${sendDigest}`;
 			const email = deps.renderStarterEmail({
+				locale: supportedLocaleOrDefault(recipient.locale),
 				starter: { readlist: pack.readlist, campaignId: pack.campaignId },
 				items,
 				links: {
@@ -265,6 +268,7 @@ export function initSendStarter(deps: {
 				sendId: idempotencyKey,
 				sentAt: now,
 				chapters,
+				locale: supportedLocaleOrDefault(recipient.locale),
 			});
 			const claim = await deps.state.claimStarterEmail({
 				userId,
@@ -278,10 +282,10 @@ export function initSendStarter(deps: {
 			message = claim.message;
 			itemCount = claim.itemCount;
 			assert(message, "a claimed starter pack carries its frozen message");
-			book = claim.message === frozen ? freshBook : await bookFor({ pack: claim, message, userId });
+			book = claim.message === frozen ? freshBook : await bookFor({ pack: claim, message, userId, locale: supportedLocaleOrDefault(recipient.locale) });
 		}
 		assert(message, "a starter attempt uses the complete frozen message");
-		const attachment = book ?? (await bookFor({ pack, message, userId }));
+		const attachment = book ?? (await bookFor({ pack, message, userId, locale: supportedLocaleOrDefault(recipient.locale) }));
 		try {
 			await deps.sendEmail({ ...message, attachments: [attachment] });
 		} catch (error) {

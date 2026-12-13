@@ -1,4 +1,4 @@
-import { FREE_PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { freePriceStatement, savesStayStatement } from "../../price-statement";
 import {
 	READER_SHOT,
 	FREE_PLAN_CLOSE,
@@ -129,7 +129,7 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 	offer: {
 		title: "What it costs to keep a library",
 		paragraphs: [
-			`Downloading an EPUB from a link you paste here costs nothing. Saving articles to a readlist takes an account. ${FREE_PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`,
+			`Downloading an EPUB from a link you paste here costs nothing. Saving articles to a readlist takes an account. ${freePriceStatement()} ${savesStayStatement()}`,
 			FREE_PLAN_CLOSE,
 		],
 		note: SIGNUP_NOTE,

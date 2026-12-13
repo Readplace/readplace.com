@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READLIST_PURPOSE_MAX_LENGTH } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
 
@@ -11,7 +11,7 @@ export const READLIST_CREATE_POPOVER_ID = "readlist-create";
 
 const SMART_TEMPLATE = readFileSync(join(__dirname, "readlist-create-smart.template.html"), "utf-8");
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 export interface ReadlistCreateSmartOption {
 	checked: boolean;

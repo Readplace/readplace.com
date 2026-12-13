@@ -1,7 +1,7 @@
 import { INBOX_ADDRESS_MAX_PER_USER, INBOX_TOKEN_LENGTH } from "@packages/domain/inbox";
 import { withInternalTracking } from "@packages/web-shell";
 import { STRIPE_TRIAL_PERIOD_DAYS } from "../../../domain/stripe/stripe-trial-config";
-import { FREE_PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { freePriceStatement, savesStayStatement } from "../../price-statement";
 import { READLIST_SHOT, FREE_PLAN_CLOSE, founderLine, SIGNUP_NOTE } from "./landing-pages.copy";
 import type { LandingPageAction, LandingPageContent } from "./landing-pages.types";
 
@@ -110,7 +110,7 @@ export const SAVE_NEWSLETTER_LINKS_CONTENT: LandingPageContent = {
 	offer: {
 		title: "What it costs",
 		paragraphs: [
-			`Newsletter addresses are part of the Inbox, which needs the paid plan. ${FREE_PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`,
+			`Newsletter addresses are part of the Inbox, which needs the paid plan. ${freePriceStatement()} ${savesStayStatement()}`,
 			FREE_PLAN_CLOSE,
 		],
 		note: SIGNUP_NOTE,

@@ -2,8 +2,8 @@ import { HAND_PICKED_SCOPE, isBuiltInReadlist, builtInCaption, bulkPickOffered }
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READ_TIME_BUCKETS, SAVED_WINDOWS } from "@packages/domain/article";
-import { READ_TIME_LABELS, SAVED_WINDOW_LABELS } from "./discovery-filter-labels";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readTimeLabels, savedWindowLabels } from "./discovery-filter-labels";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { IconName } from "@packages/ui-icons";
 import {
@@ -21,7 +21,7 @@ import { OFFLINE_DOWNLOAD_SCRIPT } from "../../shared/offline-reader/offline-dow
 import { offlineCardOpenScript } from "../../shared/offline-reader/offline-card-open-script";
 import { offlineCopyRowScript } from "../../shared/article-body/article-history/offline-copy-row-script";
 import { offlineContentBannerScript } from "../../shared/offline-reader/offline-content-banner-script";
-import { SAVE_SURFACES_SHORT_PHRASE } from "../../shared/client-surface-phrases";
+import { saveSurfacesShortPhrase } from "../../shared/client-surface-phrases";
 import {
 	ONBOARDING_STYLES,
 	OnboardingChecklist,
@@ -192,70 +192,81 @@ interface DeviceClient {
 	installed: boolean;
 }
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
-const NOTHING_SAVED_TITLE = t("readlistEmpty.nothingSaved.title");
-const ADD_BUTTON = t("readlistAddArticle.trigger");
+function addButton(): string {
+	return t("readlistAddArticle.trigger");
+}
 
-const EXTENSION_INVITE_TEXT = t("readlistEmpty.nothingSaved.invite.extension", { button: ADD_BUTTON });
+function nothingSavedInvites(): Record<PitchablePlatform, { text: string; label: string }> {
+	const button = addButton();
+	const extensionInviteText = t("readlistEmpty.nothingSaved.invite.extension", { button });
+	return {
+		chrome: { text: extensionInviteText, label: t("readlistEmpty.nothingSaved.install.chrome") },
+		firefox: { text: extensionInviteText, label: t("readlistEmpty.nothingSaved.install.firefox") },
+		iphone: {
+			text: t("readlistEmpty.nothingSaved.invite.iphone", { button }),
+			label: t("readlistEmpty.nothingSaved.install.iphone"),
+		},
+		android: {
+			text: t("readlistEmpty.nothingSaved.invite.android", { button }),
+			label: t("readlistEmpty.nothingSaved.install.android"),
+		},
+		other: {
+			text: t("readlistEmpty.nothingSaved.invite.other", { button, surfaces: saveSurfacesShortPhrase() }),
+			label: t("readlistEmpty.nothingSaved.install.other"),
+		},
+	};
+}
 
-const NOTHING_SAVED_INVITES: Record<PitchablePlatform, { text: string; label: string }> = {
-	chrome: { text: EXTENSION_INVITE_TEXT, label: t("readlistEmpty.nothingSaved.install.chrome") },
-	firefox: { text: EXTENSION_INVITE_TEXT, label: t("readlistEmpty.nothingSaved.install.firefox") },
-	iphone: {
-		text: t("readlistEmpty.nothingSaved.invite.iphone", { button: ADD_BUTTON }),
-		label: t("readlistEmpty.nothingSaved.install.iphone"),
-	},
-	android: {
-		text: t("readlistEmpty.nothingSaved.invite.android", { button: ADD_BUTTON }),
-		label: t("readlistEmpty.nothingSaved.install.android"),
-	},
-	other: {
-		text: t("readlistEmpty.nothingSaved.invite.other", { button: ADD_BUTTON, surfaces: SAVE_SURFACES_SHORT_PHRASE }),
-		label: t("readlistEmpty.nothingSaved.install.other"),
-	},
-};
+function caughtUp(): EmptyCopy {
+	return {
+		title: t("readlistEmpty.caughtUp.title"),
+		text: t("readlistEmpty.caughtUp.text"),
+	};
+}
 
-const CAUGHT_UP: EmptyCopy = {
-	title: t("readlistEmpty.caughtUp.title"),
-	text: t("readlistEmpty.caughtUp.text"),
-};
+function nothingRead(): EmptyCopy {
+	return {
+		title: t("readlistEmpty.nothingRead.title"),
+		text: t("readlistEmpty.nothingRead.text"),
+	};
+}
 
-const NOTHING_READ: EmptyCopy = {
-	title: t("readlistEmpty.nothingRead.title"),
-	text: t("readlistEmpty.nothingRead.text"),
-};
+function customReadlistEmpty(): EmptyCopy {
+	return {
+		title: t("readlistEmpty.customReadlist.title"),
+		text: t("readlistEmpty.customReadlist.text", { all: DEFAULT_READLIST.label }),
+	};
+}
 
-const CUSTOM_READLIST_EMPTY: EmptyCopy = {
-	title: t("readlistEmpty.customReadlist.title"),
-	text: t("readlistEmpty.customReadlist.text", { all: DEFAULT_READLIST.label }),
-};
-
-const NO_MATCHES_TITLE = t("readlistEmpty.noMatches.title");
+function noMatchesTitle(): string {
+	return t("readlistEmpty.noMatches.title");
+}
 
 type NoMatchesScope = "search" | "filters" | "search-and-filters";
 
-const NO_MATCHES_SCOPES: Record<NoMatchesScope, { text: (tab: string) => string; label: string }> = {
-	search: {
-		text: (tab) => t("readlistEmpty.noMatches.search", { tab }),
-		label: t("readlistEmpty.noMatches.clear.search"),
-	},
-	filters: {
-		text: (tab) => t("readlistEmpty.noMatches.filters", { tab }),
-		label: t("readlistEmpty.noMatches.clear.filters"),
-	},
-	"search-and-filters": {
-		text: (tab) => t("readlistEmpty.noMatches.searchAndFilters", { tab }),
-		label: t("readlistEmpty.noMatches.clear.searchAndFilters"),
-	},
-};
-
-const REMEMBERED_FILTERS_TAIL = t("readlistEmpty.noMatches.tail");
+function noMatchesScopes(): Record<NoMatchesScope, { text: (tab: string) => string; label: string }> {
+	return {
+		search: {
+			text: (tab) => t("readlistEmpty.noMatches.search", { tab }),
+			label: t("readlistEmpty.noMatches.clear.search"),
+		},
+		filters: {
+			text: (tab) => t("readlistEmpty.noMatches.filters", { tab }),
+			label: t("readlistEmpty.noMatches.clear.filters"),
+		},
+		"search-and-filters": {
+			text: (tab) => t("readlistEmpty.noMatches.searchAndFilters", { tab }),
+			label: t("readlistEmpty.noMatches.clear.searchAndFilters"),
+		},
+	};
+}
 
 function tickedFilterLabels(discovery: ReadlistDiscovery): string[] {
 	return [
-		...READ_TIME_BUCKETS.filter((bucket) => discovery.time.includes(bucket.id)).map((bucket) => READ_TIME_LABELS[bucket.id]),
-		...SAVED_WINDOWS.filter((window) => discovery.saved.includes(window.id)).map((window) => SAVED_WINDOW_LABELS[window.id]),
+		...READ_TIME_BUCKETS.filter((bucket) => discovery.time.includes(bucket.id)).map((bucket) => readTimeLabels()[bucket.id]),
+		...SAVED_WINDOWS.filter((window) => discovery.saved.includes(window.id)).map((window) => savedWindowLabels()[window.id]),
 	];
 }
 
@@ -266,7 +277,7 @@ function noMatchesScopeOf(discovery: ReadlistDiscovery): NoMatchesScope {
 
 function noMatches(input: { tab: TabId; discovery: ReadlistDiscovery; clearDiscoveryUrl: string }): EmptyState {
 	const scopeKey = noMatchesScopeOf(input.discovery);
-	const scope = NO_MATCHES_SCOPES[scopeKey];
+	const scope = noMatchesScopes()[scopeKey];
 
 	if (scopeKey === "search") {
 		const clear: EmptyAction = {
@@ -278,7 +289,7 @@ function noMatches(input: { tab: TabId; discovery: ReadlistDiscovery; clearDisco
 			beta: false,
 		};
 		return {
-			title: NO_MATCHES_TITLE,
+			title: noMatchesTitle(),
 			text: scope.text(tabLabel(input.tab)),
 			...PLAIN_COPY,
 			actions: [clear],
@@ -286,16 +297,16 @@ function noMatches(input: { tab: TabId; discovery: ReadlistDiscovery; clearDisco
 	}
 	const labels = tickedFilterLabels(input.discovery);
 	return {
-		title: NO_MATCHES_TITLE,
+		title: noMatchesTitle(),
 		text: scope.text(tabLabel(input.tab)),
 		filterNames: labels.map((label, index) => ({ label, separator: index < labels.length - 1 ? ", " : "" })),
-		tail: REMEMBERED_FILTERS_TAIL,
+		tail: t("readlistEmpty.noMatches.tail"),
 		actions: [],
 	};
 }
 
 function nothingSaved(client: DeviceClient): EmptyState {
-	const invite = NOTHING_SAVED_INVITES[client.platform];
+	const invite = nothingSavedInvites()[client.platform];
 	const install = navigateAction({
 		key: "install",
 		href: withInternalTracking(buildExtensionInstallUrl(client.platform), {
@@ -305,7 +316,7 @@ function nothingSaved(client: DeviceClient): EmptyState {
 		label: invite.label,
 	});
 	return {
-		title: NOTHING_SAVED_TITLE,
+		title: t("readlistEmpty.nothingSaved.title"),
 		text: invite.text,
 		...PLAIN_COPY,
 		actions: client.installed ? [] : [install],
@@ -328,7 +339,7 @@ function managedScopeEmpty(input: {
 		const scopeKey = noMatchesScopeOf(input.discovery);
 		if (scopeKey === "search") {
 			return {
-				title: NO_MATCHES_TITLE,
+				title: noMatchesTitle(),
 				text: t("readlistSearch.sourceNoMatches.search", { source, tab }),
 				...PLAIN_COPY,
 				actions: [],
@@ -336,7 +347,7 @@ function managedScopeEmpty(input: {
 		}
 		const labels = tickedFilterLabels(input.discovery);
 		return {
-			title: NO_MATCHES_TITLE,
+			title: noMatchesTitle(),
 			text: t(scopeKey === "filters" ? "readlistSearch.sourceNoMatches.filters" : "readlistSearch.sourceNoMatches.searchAndFilters", { source, tab }),
 			filterNames: labels.map((filterName, index) => ({ label: filterName, separator: index < labels.length - 1 ? ", " : "" })),
 			tail: t("readlistSearch.sourceNoMatches.tail"),
@@ -366,7 +377,7 @@ function emptyState(input: {
 		return input.isDefaultReadlist
 			? nothingSaved(input.client)
 			: {
-					...CUSTOM_READLIST_EMPTY,
+					...customReadlistEmpty(),
 					...PLAIN_COPY,
 					actions: [
 						navigateAction({
@@ -382,8 +393,8 @@ function emptyState(input: {
 		return noMatches({ tab: input.tab, discovery: input.discovery, clearDiscoveryUrl: input.clearDiscoveryUrl });
 	}
 	return input.tab === "queue"
-		? { ...CAUGHT_UP, ...PLAIN_COPY, actions: [] }
-		: { ...NOTHING_READ, ...PLAIN_COPY, actions: [] };
+		? { ...caughtUp(), ...PLAIN_COPY, actions: [] }
+		: { ...nothingRead(), ...PLAIN_COPY, actions: [] };
 }
 
 export function readlistPanels(rail: ReadlistRailViewModel): {

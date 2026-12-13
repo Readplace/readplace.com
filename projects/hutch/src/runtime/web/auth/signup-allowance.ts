@@ -1,11 +1,11 @@
 import type { Request } from "express";
 import type { RateLimitDecision, RateLimitRule } from "@packages/domain/rate-limit";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 import { rateLimitKeyFromRequest } from "../middleware/rate-limit";
 
-const { tPlural } = translator(hutchAuth, DEFAULT_LOCALE);
+const { tPlural } = readerTranslator(hutchAuth);
 
 export type ClaimSignupAllowance = (req: Request) => Promise<RateLimitDecision>;
 

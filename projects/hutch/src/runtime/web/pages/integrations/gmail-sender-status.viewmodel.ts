@@ -1,14 +1,13 @@
 import type { GmailDiscovery } from "@packages/domain/gmail";
-import { GMAIL_UPGRADE_MESSAGE } from "./gmail-connection-access";
+import { gmailUpgradeMessage } from "./gmail-connection-access";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { buildLockableGmailConnectionPrompt } from "./gmail-connection-prompt";
 import type { GmailFormAction } from "./gmail-form-fields";
 import { GMAIL_DISCOVERY_FAST_POLLS, GMAIL_DISCOVERY_MAX_POLLS } from "./gmail.url";
-import { DEFAULT_LOCALE } from "@packages/translations/locale";
-import { translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 
-const { t, tPlural } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchIntegrations);
 
 export interface GmailSenderStatusViewModel {
 	discoveryState: string;
@@ -46,7 +45,7 @@ export interface GmailSenderStatusInput {
 }
 
 function checkedLabel(count: number, key: "gmailSenderStatus.checked" | "gmailSenderStatus.checkedSoFar"): string {
-	return tPlural(key, { count, formatted: count.toLocaleString(DEFAULT_LOCALE) });
+	return tPlural(key, { count, formatted: count.toLocaleString(currentReaderLocale()) });
 }
 
 function checkingForNewMessages(input: GmailSenderStatusInput): boolean {
@@ -56,7 +55,7 @@ function checkingForNewMessages(input: GmailSenderStatusInput): boolean {
 function discoveryStatus(input: GmailSenderStatusInput, discovering: boolean): { lead: string; checked: string | undefined } {
 	const count = input.discovery.checkedMessageCount;
 	if (input.discovery.requiresReconnect) {
-		return { lead: input.canConnectGmail ? t("gmailSenderStatus.reconnectToContinue") : GMAIL_UPGRADE_MESSAGE, checked: undefined };
+		return { lead: input.canConnectGmail ? t("gmailSenderStatus.reconnectToContinue") : gmailUpgradeMessage(), checked: undefined };
 	}
 	if (discovering && input.pollCount >= GMAIL_DISCOVERY_MAX_POLLS) {
 		return { lead: `${t("gmailSenderStatus.stillChecking")} `, checked: checkedLabel(count, "gmailSenderStatus.checkedSoFar") };
@@ -72,7 +71,7 @@ function discoveryStatus(input: GmailSenderStatusInput, discovering: boolean): {
 		};
 	}
 	const discovered = input.discoveredCount;
-	return { lead: `${tPlural("gmailSenderStatus.discovered", { count: discovered, formatted: discovered.toLocaleString(DEFAULT_LOCALE) })} · `, checked: checkedLabel(count, "gmailSenderStatus.checked") };
+	return { lead: `${tPlural("gmailSenderStatus.discovered", { count: discovered, formatted: discovered.toLocaleString(currentReaderLocale()) })} · `, checked: checkedLabel(count, "gmailSenderStatus.checked") };
 }
 
 function discoveryPollTrigger(nextPoll: number): "every 3s" | "every 15s" {
@@ -82,7 +81,7 @@ function discoveryPollTrigger(nextPoll: number): "every 3s" | "every 15s" {
 function refreshActions(input: { listed: number | undefined; knownCount: number }): { label: string }[] {
 	if (input.listed === undefined || input.knownCount <= input.listed) return [];
 	const found = input.knownCount - input.listed;
-	return [{ label: tPlural("gmailSenderStatus.showNewlyFound", { count: found, formatted: found.toLocaleString(DEFAULT_LOCALE) }) }];
+	return [{ label: tPlural("gmailSenderStatus.showNewlyFound", { count: found, formatted: found.toLocaleString(currentReaderLocale()) }) }];
 }
 
 export function toGmailSenderStatus(input: GmailSenderStatusInput): GmailSenderStatusViewModel {

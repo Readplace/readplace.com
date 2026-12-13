@@ -2,16 +2,16 @@ import { DEFAULT_BILLING_PLAN } from "@packages/provider-contracts/subscription-
 import {
 	FEATURED_PLAN,
 	PLAN_OFFERS,
-	PRICING_PANELS,
-	PRICING_PLANS,
 	type PlanOffer,
 	type PricingPlan,
-	STATED_PRICING_PANELS,
-	UPGRADE_CTA_LABEL,
 	dueTodayLine,
 	offerPrice,
+	pricingPanels,
+	pricingPlans,
 	statedPrice,
+	statedPricingPanels,
 	statedPricingPlans,
+	upgradeCtaLabel,
 } from "./pricing";
 
 const NOV_15_2026 = new Date("2026-11-15T00:00:00.000Z");
@@ -97,13 +97,13 @@ describe("offerPrice", () => {
 
 describe("statedPricingPlans", () => {
 	it("states every plan field at list price with today's catalog", () => {
-		expect(statedPricingPlans({ offers: Object.values(PLAN_OFFERS), now: NOV_15_2026 })).toEqual(PRICING_PLANS);
+		expect(statedPricingPlans({ offers: Object.values(PLAN_OFFERS), now: NOV_15_2026 })).toEqual(pricingPlans());
 	});
 
 	it("names the period with the charge", () => {
-		expect(PRICING_PLANS.monthly.periodDisplay).toBe("$10 a month");
-		expect(PRICING_PLANS.yearly.periodDisplay).toBe("$60 a year");
-		expect(PRICING_PLANS.triennial.periodDisplay).toBe("$108 every 3 years");
+		expect(pricingPlans().monthly.periodDisplay).toBe("$10 a month");
+		expect(pricingPlans().yearly.periodDisplay).toBe("$60 a year");
+		expect(pricingPlans().triennial.periodDisplay).toBe("$108 every 3 years");
 	});
 
 	it("states the discounted first year and the renewal on every yearly field under a once-off offer for everyone", () => {
@@ -120,7 +120,7 @@ describe("statedPricingPlans", () => {
 			cadenceDisplay: "$49 for the first year, then $60/year",
 			dueTodayLine: "$49 today for your first year. Renews at $60 a year until you cancel.",
 		});
-		expect(monthly).toEqual(PRICING_PLANS.monthly);
+		expect(monthly).toEqual(pricingPlans().monthly);
 	});
 
 	it("states the discounted price as the plan's price under a forever offer for everyone", () => {
@@ -136,29 +136,29 @@ describe("statedPricingPlans", () => {
 	});
 });
 
-describe("PRICING_PLANS", () => {
+describe("pricingPlans()", () => {
 	it("quotes a whole-dollar monthly figure for every plan, so no surface has to round one", () => {
-		expect(PRICING_PLANS.monthly.monthlyDisplay).toBe("$10");
-		expect(PRICING_PLANS.yearly.monthlyDisplay).toBe("$5");
-		expect(PRICING_PLANS.triennial.monthlyDisplay).toBe("$3");
+		expect(pricingPlans().monthly.monthlyDisplay).toBe("$10");
+		expect(pricingPlans().yearly.monthlyDisplay).toBe("$5");
+		expect(pricingPlans().triennial.monthlyDisplay).toBe("$3");
 	});
 
 	it("charges the card the whole billing period, not the monthly figure", () => {
-		expect(PRICING_PLANS.monthly.totalDisplay).toBe("$10");
-		expect(PRICING_PLANS.yearly.totalDisplay).toBe("$60");
-		expect(PRICING_PLANS.triennial.totalDisplay).toBe("$108");
+		expect(pricingPlans().monthly.totalDisplay).toBe("$10");
+		expect(pricingPlans().yearly.totalDisplay).toBe("$60");
+		expect(pricingPlans().triennial.totalDisplay).toBe("$108");
 	});
 
 	it("names the charge and its cadence together, so a monthly figure never stands alone", () => {
-		expect(PRICING_PLANS.monthly.billedNote).toBe("$10 billed monthly");
-		expect(PRICING_PLANS.yearly.billedNote).toBe("$60 billed once a year");
-		expect(PRICING_PLANS.triennial.billedNote).toBe("$108 billed once every 3 years");
+		expect(pricingPlans().monthly.billedNote).toBe("$10 billed monthly");
+		expect(pricingPlans().yearly.billedNote).toBe("$60 billed once a year");
+		expect(pricingPlans().triennial.billedNote).toBe("$108 billed once every 3 years");
 	});
 
 	it("states the amount due today and the renewal cadence on a plan row", () => {
-		expect(PRICING_PLANS.monthly.dueTodayLine).toBe("$10 today. Renews at $10 a month until you cancel.");
-		expect(PRICING_PLANS.yearly.dueTodayLine).toBe("$60 today. Renews at $60 a year until you cancel.");
-		expect(PRICING_PLANS.triennial.dueTodayLine).toBe("$108 today. Renews at $108 every 3 years until you cancel.");
+		expect(pricingPlans().monthly.dueTodayLine).toBe("$10 today. Renews at $10 a month until you cancel.");
+		expect(pricingPlans().yearly.dueTodayLine).toBe("$60 today. Renews at $60 a year until you cancel.");
+		expect(pricingPlans().triennial.dueTodayLine).toBe("$108 today. Renews at $108 every 3 years until you cancel.");
 	});
 
 	it("states the discounted first year and its renewal for the first-year offer", () => {
@@ -168,57 +168,57 @@ describe("PRICING_PLANS", () => {
 	});
 
 	it("names each plan for the account page's plan summary", () => {
-		expect(PRICING_PLANS.monthly.summaryName).toBe("Monthly plan");
-		expect(PRICING_PLANS.yearly.summaryName).toBe("Yearly plan");
-		expect(PRICING_PLANS.triennial.summaryName).toBe("3-year plan");
+		expect(pricingPlans().monthly.summaryName).toBe("Monthly plan");
+		expect(pricingPlans().yearly.summaryName).toBe("Yearly plan");
+		expect(pricingPlans().triennial.summaryName).toBe("3-year plan");
 	});
 
 	it("quotes the whole-period charge with its cadence in the brand's price format", () => {
-		expect(PRICING_PLANS.monthly.cadenceDisplay).toBe("$10/month");
-		expect(PRICING_PLANS.yearly.cadenceDisplay).toBe("$60/year");
-		expect(PRICING_PLANS.triennial.cadenceDisplay).toBe("$108 every 3 years");
-		expect(PRICING_PLANS.monthly.cadenceDisplay.startsWith(PRICING_PLANS.monthly.totalDisplay)).toBe(true);
-		expect(PRICING_PLANS.yearly.cadenceDisplay.startsWith(PRICING_PLANS.yearly.totalDisplay)).toBe(true);
-		expect(PRICING_PLANS.triennial.cadenceDisplay.startsWith(PRICING_PLANS.triennial.totalDisplay)).toBe(true);
+		expect(pricingPlans().monthly.cadenceDisplay).toBe("$10/month");
+		expect(pricingPlans().yearly.cadenceDisplay).toBe("$60/year");
+		expect(pricingPlans().triennial.cadenceDisplay).toBe("$108 every 3 years");
+		expect(pricingPlans().monthly.cadenceDisplay.startsWith(pricingPlans().monthly.totalDisplay)).toBe(true);
+		expect(pricingPlans().yearly.cadenceDisplay.startsWith(pricingPlans().yearly.totalDisplay)).toBe(true);
+		expect(pricingPlans().triennial.cadenceDisplay.startsWith(pricingPlans().triennial.totalDisplay)).toBe(true);
 	});
 
 	it("derives each monthly figure from the amount actually charged, so the two cannot drift", () => {
-		expect(monthlyAmountOf(PRICING_PLANS.monthly) * 1).toBe(
-			Number(PRICING_PLANS.monthly.totalAmount),
+		expect(monthlyAmountOf(pricingPlans().monthly) * 1).toBe(
+			Number(pricingPlans().monthly.totalAmount),
 		);
-		expect(monthlyAmountOf(PRICING_PLANS.yearly) * 12).toBe(
-			Number(PRICING_PLANS.yearly.totalAmount),
+		expect(monthlyAmountOf(pricingPlans().yearly) * 12).toBe(
+			Number(pricingPlans().yearly.totalAmount),
 		);
-		expect(monthlyAmountOf(PRICING_PLANS.triennial) * 36).toBe(
-			Number(PRICING_PLANS.triennial.totalAmount),
+		expect(monthlyAmountOf(pricingPlans().triennial) * 36).toBe(
+			Number(pricingPlans().triennial.totalAmount),
 		);
 	});
 
 	it("gets cheaper per month the longer the commitment, and dearer per charge", () => {
 		const perMonth = [
-			monthlyAmountOf(PRICING_PLANS.monthly),
-			monthlyAmountOf(PRICING_PLANS.yearly),
-			monthlyAmountOf(PRICING_PLANS.triennial),
+			monthlyAmountOf(pricingPlans().monthly),
+			monthlyAmountOf(pricingPlans().yearly),
+			monthlyAmountOf(pricingPlans().triennial),
 		];
 		const perCharge = [
-			Number(PRICING_PLANS.monthly.totalAmount),
-			Number(PRICING_PLANS.yearly.totalAmount),
-			Number(PRICING_PLANS.triennial.totalAmount),
+			Number(pricingPlans().monthly.totalAmount),
+			Number(pricingPlans().yearly.totalAmount),
+			Number(pricingPlans().triennial.totalAmount),
 		];
 		expect(perMonth).toEqual([...perMonth].sort((a, b) => b - a));
 		expect(perCharge).toEqual([...perCharge].sort((a, b) => a - b));
 	});
 
 	it("carries symbol-free amounts matching the displayed ones, so a surface that sets the currency itself cannot quote a different price", () => {
-		expect(PRICING_PLANS.yearly.monthlyDisplay).toBe("$5");
-		expect(PRICING_PLANS.yearly.totalAmount).toBe("60");
-		expect(PRICING_PLANS.yearly.totalDisplay).toBe(`$${PRICING_PLANS.yearly.totalAmount}`);
+		expect(pricingPlans().yearly.monthlyDisplay).toBe("$5");
+		expect(pricingPlans().yearly.totalAmount).toBe("60");
+		expect(pricingPlans().yearly.totalDisplay).toBe(`$${pricingPlans().yearly.totalAmount}`);
 	});
 });
 
-describe("PRICING_PANELS", () => {
+describe("pricingPanels()", () => {
 	it("reads dearest-per-month first, so the plan the page wants picked sits in the middle", () => {
-		expect(PRICING_PANELS.map((panel) => panel.key)).toEqual([
+		expect(pricingPanels().map((panel) => panel.key)).toEqual([
 			"monthly",
 			"yearly",
 			"triennial",
@@ -226,12 +226,12 @@ describe("PRICING_PANELS", () => {
 	});
 
 	it("badges the middle plan alone", () => {
-		expect(PRICING_PANELS.map((panel) => panel.badge)).toEqual([
+		expect(pricingPanels().map((panel) => panel.badge)).toEqual([
 			undefined,
 			"Most popular",
 			undefined,
 		]);
-		expect(PRICING_PANELS.map((panel) => panel.featured)).toEqual([false, true, false]);
+		expect(pricingPanels().map((panel) => panel.featured)).toEqual([false, true, false]);
 	});
 
 	it("features the plan every no-choice path charges", () => {
@@ -240,22 +240,22 @@ describe("PRICING_PANELS", () => {
 	});
 
 	it("carries the same copy the plan table holds, so a panel cannot quote its own price", () => {
-		expect(PRICING_PANELS.map((panel) => panel.monthlyDisplay)).toEqual([
-			PRICING_PLANS.monthly.monthlyDisplay,
-			PRICING_PLANS.yearly.monthlyDisplay,
-			PRICING_PLANS.triennial.monthlyDisplay,
+		expect(pricingPanels().map((panel) => panel.monthlyDisplay)).toEqual([
+			pricingPlans().monthly.monthlyDisplay,
+			pricingPlans().yearly.monthlyDisplay,
+			pricingPlans().triennial.monthlyDisplay,
 		]);
-		expect(PRICING_PANELS.map((panel) => panel.billedNote)).toEqual([
-			PRICING_PLANS.monthly.billedNote,
-			PRICING_PLANS.yearly.billedNote,
-			PRICING_PLANS.triennial.billedNote,
+		expect(pricingPanels().map((panel) => panel.billedNote)).toEqual([
+			pricingPlans().monthly.billedNote,
+			pricingPlans().yearly.billedNote,
+			pricingPlans().triennial.billedNote,
 		]);
-		expect(PRICING_PANELS.map((panel) => panel.dueTodayLine)).toEqual([
-			PRICING_PLANS.monthly.dueTodayLine,
-			PRICING_PLANS.yearly.dueTodayLine,
-			PRICING_PLANS.triennial.dueTodayLine,
+		expect(pricingPanels().map((panel) => panel.dueTodayLine)).toEqual([
+			pricingPlans().monthly.dueTodayLine,
+			pricingPlans().yearly.dueTodayLine,
+			pricingPlans().triennial.dueTodayLine,
 		]);
-		expect(PRICING_PANELS.map((panel) => panel.name)).toEqual([
+		expect(pricingPanels().map((panel) => panel.name)).toEqual([
 			"Monthly",
 			"Yearly",
 			"Every 3 years",
@@ -263,18 +263,18 @@ describe("PRICING_PANELS", () => {
 	});
 });
 
-describe("STATED_PRICING_PANELS", () => {
+describe("statedPricingPanels()", () => {
 	it("lists only the plans the price statement names", () => {
-		expect(STATED_PRICING_PANELS.map((panel) => panel.key)).toEqual(["monthly", "yearly"]);
+		expect(statedPricingPanels().map((panel) => panel.key)).toEqual(["monthly", "yearly"]);
 	});
 
 	it("leaves the 3-year plan on the full list the plans page renders", () => {
-		expect(PRICING_PANELS.map((panel) => panel.key)).toEqual(["monthly", "yearly", "triennial"]);
+		expect(pricingPanels().map((panel) => panel.key)).toEqual(["monthly", "yearly", "triennial"]);
 	});
 });
 
-describe("UPGRADE_CTA_LABEL", () => {
+describe("upgradeCtaLabel()", () => {
 	it("names the action and leaves the price to the sentence beside it", () => {
-		expect(UPGRADE_CTA_LABEL).toBe("Upgrade");
+		expect(upgradeCtaLabel()).toBe("Upgrade");
 	});
 });

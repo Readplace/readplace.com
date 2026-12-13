@@ -1,3 +1,4 @@
+import { type SupportedLocale, supportedLocaleOrDefault } from "@packages/translations/locale";
 import { READPLACE_SENDER, REPLY_TO } from "../email-senders";
 import assert from "node:assert";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
@@ -125,6 +126,7 @@ interface RecipientContext {
 	row: SubscriptionRecord;
 	readerReadyState: ReaderReadyEmailState;
 	sendInstant: Date;
+	locale: SupportedLocale;
 	deps: SendQueueDigestDeps;
 }
 
@@ -174,7 +176,15 @@ async function processQueueDigest(params: {
 	assert(row, "a trial or paid tier is always resolved from a subscription row");
 	const tier = access.tier;
 
-	const context: RecipientContext = { userId, messageId, row, readerReadyState, sendInstant, deps };
+	const context: RecipientContext = {
+		userId,
+		messageId,
+		row,
+		readerReadyState,
+		sendInstant,
+		locale: supportedLocaleOrDefault(contact.locale),
+		deps,
+	};
 	const plan = payDue
 		? payDigestPlan(context)
 		: regularDigestPlan(context);
@@ -192,6 +202,7 @@ async function processQueueDigest(params: {
 		sendId: messageId,
 		sentAt: sendInstant,
 		chapters: items.map(({ candidate, summary, contentHtml }) => bookChapterOf({ article: candidate.article, summary, contentHtml })),
+		locale: context.locale,
 	});
 
 	const claim = await plan.claim(items.map((item) => item.candidate.article.url));
@@ -299,6 +310,7 @@ function regularDigestPlan(context: RecipientContext): DigestKindPlan {
 		release: () => deps.releaseReaderReadyEmailSlot({ userId, claimedAt: sendInstant, messageId }),
 		email: ({ items, links }) =>
 			QueueDigestEmail({
+				locale: context.locale,
 				kind: "regular",
 				items,
 				links,
@@ -319,7 +331,7 @@ function payDigestPlan(context: RecipientContext): DigestKindPlan {
 		held: false,
 		claim: (urls) => deps.claimPayDigest({ userId, trialEndsAt, messageId, now: sendInstant, urls }),
 		release: () => deps.releasePayDigest({ userId, claimedAt: sendInstant, messageId }),
-		email: ({ items, links }) => QueueDigestEmail({ kind: "pay", items, links, pay: { trialEndsAt } }),
+		email: ({ items, links }) => QueueDigestEmail({ locale: context.locale, kind: "pay", items, links, pay: { trialEndsAt } }),
 	};
 }
 

@@ -52,7 +52,7 @@ import type {
 } from "./reader-readlist-filing";
 import { computeArticleContentVersion, withHighlightsVersion, withIssueLinksVersion } from "../../shared/article-content-version";
 import { readerCachePolicy } from "./reader-cache-policy";
-import { VIEW_BACK_LINK } from "./reader-skeleton/reader-skeleton.component";
+import { viewBackLink } from "./reader-skeleton/reader-skeleton.component";
 import type { PageBody } from "@packages/web-shell";
 import { ReaderPage, type ReaderPageHighlights } from "../reader/reader.component";
 import { hasPaidFeatures } from "@packages/subscription-access";
@@ -75,7 +75,7 @@ import {
 } from "../../onboarding/native-client";
 import { EXIT_CONFIRM_SCOPE } from "../reader/reader-exit-confirm.component";
 import { MARKED_READ_EVENT } from "../reader/reader-exit-confirm.client";
-import { APP_BACK_LINK } from "../../shared/native-app-links";
+import { appBackLink } from "../../shared/native-app-links";
 import type { SavedArticle } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
@@ -609,7 +609,7 @@ export function initReaderPageRoutes(deps: Pick<
 				currentPath,
 				now: deps.now(),
 				extensionInstallUrl: undefined,
-				backLink: APP_BACK_LINK,
+				backLink: appBackLink(),
 				renderActions: deps.chromelessReader,
 				readlistFiling,
 				provenance,
@@ -696,7 +696,7 @@ export function initReaderPageRoutes(deps: Pick<
 					currentPath,
 					now: deps.now(),
 					extensionInstallUrl: extensionInstallUrlIfMissing(req),
-					backLink: VIEW_BACK_LINK,
+					backLink: viewBackLink(),
 					renderActions: deps.webReader,
 					readlistFiling,
 					provenance,

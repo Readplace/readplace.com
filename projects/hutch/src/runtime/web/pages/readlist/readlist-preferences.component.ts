@@ -8,7 +8,7 @@ import {
 	renderAlert,
 	renderToast,
 } from "@packages/web-shell";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { AlertContent, CspNonce, PageBody } from "@packages/web-shell";
 
@@ -77,7 +77,7 @@ export interface ReadlistPreferencesViewModel {
 	cspNonce: CspNonce;
 }
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 function statusToastHtml(vm: Pick<ReadlistPreferencesViewModel, "saved" | "inboxCreated" | "rail">): string {
 	if (vm.rail.home?.status) return renderHomeToast(vm.rail.home.status);

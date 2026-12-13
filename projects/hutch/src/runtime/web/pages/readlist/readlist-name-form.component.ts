@@ -1,19 +1,23 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READLIST_LABEL_MAX_LENGTH } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderInFlightDots } from "@packages/web-shell";
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-name-form.template.html"), "utf-8");
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 export const READLIST_NAME_FIELD = "label";
 
-export const READLIST_NAME_LABEL = t("readlistName.label");
+export function readlistNameLabel(): string {
+	return t("readlistName.label");
+}
 
-export const READLIST_NAME_PLACEHOLDER = t("readlistName.placeholder");
+export function readlistNamePlaceholder(): string {
+	return t("readlistName.placeholder");
+}
 
 export const READLIST_CLIENT_SCRIPT =
 	'<script src="/client-dist/readlist.client.js" defer></script>';
@@ -37,8 +41,8 @@ export function renderReadlistNameForm(input: {
 		smartFieldsHtml: input.smart?.fieldsHtml,
 		smartCommitLabel: input.smart?.commitLabel,
 		field: READLIST_NAME_FIELD,
-		fieldLabel: READLIST_NAME_LABEL,
-		placeholder: READLIST_NAME_PLACEHOLDER,
+		fieldLabel: readlistNameLabel(),
+		placeholder: readlistNamePlaceholder(),
 		maxLength: READLIST_LABEL_MAX_LENGTH,
 		loaderHtml: LOADER_HTML,
 	});

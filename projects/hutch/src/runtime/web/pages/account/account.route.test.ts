@@ -645,6 +645,7 @@ describe("GET /account (headed sections)", () => {
 			"subscription",
 			"connected-apps",
 			"appearance",
+			"language",
 			"kindle",
 			"data",
 			"danger",
@@ -655,6 +656,7 @@ describe("GET /account (headed sections)", () => {
 			"Subscription & billing",
 			"Connected apps",
 			"Appearance",
+			"Language",
 			"Send to Kindle",
 			"Your data",
 			"Danger zone",
@@ -718,6 +720,7 @@ describe("GET /account (headed sections)", () => {
 			"Subscription",
 			"Connected apps",
 			"Appearance",
+			"Language",
 			"Your data",
 			"Danger zone",
 		]);
@@ -4846,14 +4849,14 @@ describe("Account page Send to Kindle section", () => {
 		return section;
 	}
 
-	it("sits between Appearance and Your data, with an add form and Amazon's approved-sender steps naming Readplace's sender", async () => {
+	it("sits between Language and Your data, with an add form and Amazon's approved-sender steps naming Readplace's sender", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const { agent } = await loginUser(harness, "reader@example.com");
 
 		const doc = new JSDOM((await agent.get("/account")).text).window.document;
 
 		const order = Array.from(doc.querySelectorAll("[data-test-account-section]"), (section) => section.getAttribute("data-test-account-section"));
-		expect(order.slice(order.indexOf("appearance"), order.indexOf("data") + 1)).toEqual(["appearance", "kindle", "data"]);
+		expect(order.slice(order.indexOf("appearance"), order.indexOf("data") + 1)).toEqual(["appearance", "language", "kindle", "data"]);
 		const section = kindleSection(doc);
 		expect(section.querySelector("h2")?.id).toBe("account-section-kindle");
 		expect(section.querySelector("[data-test-kindle-form]")?.getAttribute("action")).toBe(SET_PATH);
@@ -4914,7 +4917,7 @@ describe("Account page Send to Kindle section", () => {
 		const doc = new JSDOM((await agent.get("/account?platform=ios")).text).window.document;
 
 		const order = Array.from(doc.querySelectorAll("[data-test-account-section]"), (section) => section.getAttribute("data-test-account-section"));
-		expect(order.slice(order.indexOf("appearance"), order.indexOf("data") + 1)).toEqual(["appearance", "data"]);
+		expect(order.slice(order.indexOf("appearance"), order.indexOf("data") + 1)).toEqual(["appearance", "language", "data"]);
 	});
 
 	it("keeps the app shell across the redirect", async () => {

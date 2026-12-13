@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { toAbsoluteDate } from "@packages/web-shell";
 import { JSDOM } from "jsdom";
-import { PRICE_STATEMENT, RENEWAL_PRICES, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { priceStatement, renewalPrices, savesStayStatement } from "../../price-statement";
 import { SUBSCRIBE_PLANS_POPOVER_ID } from "../../shared/subscribe-plans/subscribe-plans.component";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import type { SubscriptionBannerState } from "./readlist.viewmodel";
@@ -10,7 +11,7 @@ import {
 	toReadlistSubscriptionDisplayModel,
 } from "./readlist-subscription.component";
 
-const CANCELLATION_EFFECTIVE_AT = toAbsoluteDate({ iso: "2026-01-15T00:00:00.000Z" });
+const CANCELLATION_EFFECTIVE_AT = toAbsoluteDate({ iso: "2026-01-15T00:00:00.000Z", locale: DEFAULT_LOCALE });
 
 const OFFER: UpgradeOffer = {
 	popoverId: SUBSCRIBE_PLANS_POPOVER_ID,
@@ -75,7 +76,7 @@ describe("toReadlistSubscriptionDisplayModel / renderReadlistSubscription", () =
 		assert(title, "the countdown title must render");
 		expect(title.textContent?.trim()).toBe("Your trial ends in 2 days");
 		const paragraphs = [...banner(doc).querySelectorAll("p")].map((p) => p.textContent?.trim());
-		expect(paragraphs).toEqual([`${PRICE_STATEMENT} Cancel anytime.`, SAVES_STAY_STATEMENT]);
+		expect(paragraphs).toEqual([`${priceStatement()} Cancel anytime.`, savesStayStatement()]);
 	});
 
 	it("words the countdown title in the singular on the last day", () => {
@@ -157,15 +158,15 @@ describe("toReadlistSubscriptionDisplayModel / renderReadlistSubscription", () =
 
 	it("states the trial price and the saves line under the subscribe action during a trial countdown", () => {
 		expect(pricingLines(display(TRIAL_BANNER))).toEqual({
-			price: [`${PRICE_STATEMENT} Cancel anytime.`],
-			savesStay: [SAVES_STAY_STATEMENT],
+			price: [`${priceStatement()} Cancel anytime.`],
+			savesStay: [savesStayStatement()],
 		});
 	});
 
 	it("states the renewal prices without the trial clause once the account is on the free plan", () => {
 		expect(pricingLines(display(FREE_BANNER))).toEqual({
-			price: [RENEWAL_PRICES],
-			savesStay: [SAVES_STAY_STATEMENT],
+			price: [renewalPrices()],
+			savesStay: [savesStayStatement()],
 		});
 	});
 

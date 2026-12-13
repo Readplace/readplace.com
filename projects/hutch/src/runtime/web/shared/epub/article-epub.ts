@@ -3,7 +3,7 @@ import { deflateSync, strToU8 } from "fflate";
 import { type ArticleBody, type ArticleDestinationUrl, articleDestinationHost } from "@packages/domain/article";
 import type { ReadArticleImage } from "@packages/provider-contracts/article-store";
 import { articleEpubXhtml, collectArticleImages } from "./epub-xhtml";
-import { type ArticleFrontMatter, articleFrontMatterXhtml, COLOPHON_XHTML } from "./article-front-matter";
+import { type ArticleFrontMatter, articleFrontMatterXhtml, colophonXhtml } from "./article-front-matter";
 import { epubImageBudgetFor } from "./epub-image-budget";
 import { buildEpub } from "./epub-package";
 import type { ReaderHighlights } from "../article-body/reader-slot/mark-highlights";
@@ -81,7 +81,7 @@ export function initBuildArticleEpub(deps: BuildArticleEpubDependencies): BuildA
 		});
 
 		const { bodyHtml, highlightsHtml } = chapterBodyOf(params);
-		const chapterHtml = frontMatter + bodyHtml + highlightsHtml + COLOPHON_XHTML;
+		const chapterHtml = frontMatter + bodyHtml + highlightsHtml + colophonXhtml();
 		const imageBudget = epubImageBudgetFor({ deflatedBodyBytes: deflateSync(strToU8(chapterHtml)).length });
 
 		const candidates = collectArticleImages({

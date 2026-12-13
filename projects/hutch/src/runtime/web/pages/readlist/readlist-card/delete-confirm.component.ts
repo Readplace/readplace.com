@@ -1,7 +1,7 @@
 import type { pickGestureFields } from "../pick-gesture";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
 
@@ -31,7 +31,7 @@ export const READER_MENU_TOGGLE_ID = "reader-article-menu";
 /** The reader's title heading, whose text a poll settles in place. */
 const READER_TITLE_ID = "reader-article-title";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 const DELETION_SWAP: Record<DeletionSurface, string> = {
 	"queue-card": "outerHTML show:none",

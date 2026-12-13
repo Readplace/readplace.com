@@ -4,7 +4,7 @@ import { join } from "node:path";
 import express from "express";
 import { z } from "zod";
 import { DEFAULT_READLIST_LABEL, DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, sendComponent, toAbsoluteDateTime, withInternalTracking } from "@packages/web-shell";
 import { Base } from "../../base.component";
@@ -15,7 +15,7 @@ import type { ReadlistShared } from "./readlist-shared";
 import { READLIST_PAGE_SIZE } from "./readlist-page-size";
 import { buildReadlistUrl, hasDiscoveryFilters, parseReadlistUrl } from "./readlist.url";
 import { READ_TIME_BUCKETS, SAVED_WINDOWS, readlistFilterOf } from "@packages/domain/article";
-import { READ_TIME_LABELS, SAVED_WINDOW_LABELS } from "./discovery-filter-labels";
+import { readTimeLabels, savedWindowLabels } from "./discovery-filter-labels";
 import { tabLabel, tabQuery } from "./readlist.tabs";
 import { isAccountLocked } from "../../middleware/require-not-locked.middleware";
 import { bulkPickOffered } from "./built-in-readlists";
@@ -26,7 +26,7 @@ export interface BulkArticleOperations {
 	dispatch(detail: { userId: UserId; id: string; generation: number; intent?: "confirm" | "restore" | "retry" }): Promise<void>;
 }
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 const form = z.object({ extent: z.enum(["page", "all"]), action: z.string().min(1), visible: z.union([z.string(), z.array(z.string()).max(READLIST_PAGE_SIZE)]).optional() });
 const href = (job: BulkSelection) => `/queue/manage/${job.id}`;
 function availableOperation(job: BulkSelection) {
@@ -104,14 +104,14 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 			order: job.spec.order, page: job.spec.page, managedSource: job.spec.source === "all" ? undefined : job.spec.source, senders: selectedSenders(job.spec) });
 		const action = job.spec.action.kind === "remove" ? t("manage.removeFrom", { list }) : job.spec.action.kind === "read" ? t("manage.readIn", { list }) : t(`manage.action.${job.spec.action.kind}`);
 		const html = render(statusTemplate, {
-			list, filters: [discovery?.q, ...READ_TIME_BUCKETS.filter(bucket => discovery?.time.includes(bucket.id)).map(bucket => READ_TIME_LABELS[bucket.id]),
-				...SAVED_WINDOWS.filter(window => discovery?.saved.includes(window.id)).map(window => SAVED_WINDOW_LABELS[window.id])].filter(Boolean).join(" · "),
+			list, filters: [discovery?.q, ...READ_TIME_BUCKETS.filter(bucket => discovery?.time.includes(bucket.id)).map(bucket => readTimeLabels()[bucket.id]),
+				...SAVED_WINDOWS.filter(window => discovery?.saved.includes(window.id)).map(window => savedWindowLabels()[window.id])].filter(Boolean).join(" · "),
 			overlap: job.spec.source === "sender" && job.spec.action.kind === "remove" ? t("manage.overlap", { count: job.picked ?? 0 }) : undefined,
 			title: t("manage.title"), action, destination: job.spec.action.kind === "file" ? job.spec.action.label : undefined,
 			extent: t(`manage.extent.${job.spec.extent}`), source: senderSourceLabel(selectedSenders(job.spec)) ?? t(`manage.${job.spec.source}`),
 			tab: job.spec.status === "unread" ? tabLabel("queue") : tabLabel("done"),
 			deadline: operation === "confirm" ? t("manage.confirmBy") : operation === "restore" ? t("manage.restoreBy") : undefined,
-			expiresAt: toAbsoluteDateTime({ iso: new Date(job.expiresAt * 1000).toISOString() }), state: t(`manage.state.${job.state}`), href: href(job), operation,
+			expiresAt: toAbsoluteDateTime({ iso: new Date(job.expiresAt * 1000).toISOString(), locale: currentReaderLocale() }), state: t(`manage.state.${job.state}`), href: href(job), operation,
 			button: operation === "confirm" ? action : operation && t(`manage.${operation}`), active: ["running", "preparing", "restoring"].includes(job.state),
 			operationHref: operation && withInternalTracking(`${href(job)}/${operation}`, { source: "manage-articles", content: operation }),
 			refreshHref: withInternalTracking(href(job), { source: "manage-articles", content: "refresh" }),

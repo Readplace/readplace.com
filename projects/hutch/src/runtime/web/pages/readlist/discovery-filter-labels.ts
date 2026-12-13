@@ -1,19 +1,23 @@
 import type { ReadTimeBucketId, SavedWindowId } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
-export const READ_TIME_LABELS = {
-	"under-5": t("readlistSearch.time.under5"),
-	"5-10": t("readlistSearch.time.from5To10"),
-	"10-20": t("readlistSearch.time.from10To20"),
-	"20-plus": t("readlistSearch.time.over20"),
-} satisfies Record<ReadTimeBucketId, string>;
+export function readTimeLabels(): Record<ReadTimeBucketId, string> {
+	return {
+		"under-5": t("readlistSearch.time.under5"),
+		"5-10": t("readlistSearch.time.from5To10"),
+		"10-20": t("readlistSearch.time.from10To20"),
+		"20-plus": t("readlistSearch.time.over20"),
+	};
+}
 
-export const SAVED_WINDOW_LABELS = {
-	today: t("readlistSearch.saved.today"),
-	week: t("readlistSearch.saved.week"),
-	month: t("readlistSearch.saved.month"),
-	older: t("readlistSearch.saved.older"),
-} satisfies Record<SavedWindowId, string>;
+export function savedWindowLabels(): Record<SavedWindowId, string> {
+	return {
+		today: t("readlistSearch.saved.today"),
+		week: t("readlistSearch.saved.week"),
+		month: t("readlistSearch.saved.month"),
+		older: t("readlistSearch.saved.older"),
+	};
+}

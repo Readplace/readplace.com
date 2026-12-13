@@ -207,6 +207,12 @@
             "state" : "translated",
             "value" : "Authorization was denied (%1$@)."
           }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authorisation was denied (%1$@)."
+          }
         }
       }
     },
@@ -217,6 +223,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No authorization code was returned."
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No authorisation code was returned."
           }
         }
       }

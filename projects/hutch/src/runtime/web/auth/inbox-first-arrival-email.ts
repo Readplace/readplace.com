@@ -1,22 +1,17 @@
 import { renderEmailCardMessage } from "../email-card";
-import { EMAIL_REPLY_INVITATION } from "../email-copy";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { emailReplyInvitation } from "../email-copy";
+import type { SupportedLocale } from "@packages/translations/locale";
+import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchEmails);
 
-export const INBOX_FIRST_ARRIVAL_EMAIL_SUBJECT = t("inboxFirstArrivalEmail.subject");
-
-const SIGNOFF = t("emailCopy.founderSignoff");
-
-const CTA_LABEL = t("inboxFirstArrivalEmail.cta");
-
-const OPENING_BEFORE = t("inboxFirstArrivalEmail.opening.before");
-const OPENING_AFTER = t("inboxFirstArrivalEmail.opening.after");
-
-const PARAGRAPH = t("inboxFirstArrivalEmail.paragraph");
+export function inboxFirstArrivalEmailSubject(input: { locale: SupportedLocale }): string {
+	return withReaderLocale(input.locale, () => t("inboxFirstArrivalEmail.subject"));
+}
 
 interface InboxFirstArrivalEmailParams {
+	locale: SupportedLocale;
 	founderAvatarUrl: string;
 	inboxAddress: string;
 	inboxUrl: string;
@@ -29,31 +24,33 @@ interface InboxFirstArrivalEmailComponent {
 export function InboxFirstArrivalEmail(
 	params: InboxFirstArrivalEmailParams,
 ): InboxFirstArrivalEmailComponent {
-	const opening = {
-		before: OPENING_BEFORE,
-		address: params.inboxAddress,
-		after: OPENING_AFTER,
+	const render = (mediaType: "text/html" | "text/plain"): string => {
+		const opening = {
+			before: t("inboxFirstArrivalEmail.opening.before"),
+			address: params.inboxAddress,
+			after: t("inboxFirstArrivalEmail.opening.after"),
+		};
+		const paragraph = t("inboxFirstArrivalEmail.paragraph");
+		if (mediaType === "text/html") {
+			return renderEmailCardMessage({
+				titleHtml: t("inboxFirstArrivalEmail.title"),
+				founderAvatarUrl: params.founderAvatarUrl,
+				paragraphs: [{ address: opening }, { html: paragraph }],
+				cta: { url: params.inboxUrl, label: t("inboxFirstArrivalEmail.cta") },
+				notes: [{ text: emailReplyInvitation() }],
+				signoff: t("emailCopy.founderSignoff"),
+			});
+		}
+
+		return [
+			`${opening.before}${opening.address}${opening.after}`,
+			paragraph,
+			t("inboxFirstArrivalEmail.ctaPlain", { ctaUrl: params.inboxUrl }),
+			emailReplyInvitation(),
+			t("emailCopy.founderSignoff"),
+		].join("\n\n");
 	};
 	return {
-		to(mediaType) {
-			if (mediaType === "text/html") {
-				return renderEmailCardMessage({
-					titleHtml: t("inboxFirstArrivalEmail.title"),
-					founderAvatarUrl: params.founderAvatarUrl,
-					paragraphs: [{ address: opening }, { html: PARAGRAPH }],
-					cta: { url: params.inboxUrl, label: CTA_LABEL },
-					notes: [{ text: EMAIL_REPLY_INVITATION }],
-					signoff: SIGNOFF,
-				});
-			}
-
-			return [
-				`${opening.before}${opening.address}${opening.after}`,
-				PARAGRAPH,
-				t("inboxFirstArrivalEmail.ctaPlain", { ctaUrl: params.inboxUrl }),
-				EMAIL_REPLY_INVITATION,
-				SIGNOFF,
-			].join("\n\n");
-		},
+		to: (mediaType) => withReaderLocale(params.locale, () => render(mediaType)),
 	};
 }

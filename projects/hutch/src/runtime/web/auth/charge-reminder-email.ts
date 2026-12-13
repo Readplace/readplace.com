@@ -1,13 +1,14 @@
 import { renderEmailCardMessage } from "../email-card";
-import { PRICING_PLANS, formatLocalInstant } from "@packages/web-shell";
+import { formatLocalInstant, pricingPlans } from "@packages/web-shell";
 import type { BillingPlan } from "@packages/provider-contracts/subscription-providers";
-import { translator } from "@packages/translations";
+import type { SupportedLocale } from "@packages/translations/locale";
+import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
-import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import type { SubscriptionNextCharge } from "@packages/provider-contracts/subscription-billing";
 import { formatChargeAmount } from "../billing-amount";
 
 interface ChargeReminderEmailParams {
+	locale: SupportedLocale;
 	founderAvatarUrl: string;
 	chargeAt: string;
 	ctaUrl: string;
@@ -15,7 +16,7 @@ interface ChargeReminderEmailParams {
 	charge?: SubscriptionNextCharge;
 }
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchEmails);
 
 const LIST_PRICE_CURRENCY = "usd";
 const US_CENTS_PER_DOLLAR = 100;
@@ -25,14 +26,14 @@ interface ChargeReminderEmailComponent {
 	to: (mediaType: "text/html" | "text/plain") => string;
 }
 
-function chargeDateLabel(chargeAt: string): string {
-	return formatLocalInstant({ iso: chargeAt, style: "date", timeZone: "UTC" });
+function chargeDateLabel(input: { chargeAt: string; locale: SupportedLocale }): string {
+	return formatLocalInstant({ iso: input.chargeAt, style: "date", timeZone: "UTC", locale: input.locale });
 }
 
 type ChargeInput = { chargeDate: string; plan: BillingPlan | undefined; charge: SubscriptionNextCharge | undefined };
 
 function isListPrice(input: { charge: SubscriptionNextCharge; plan: BillingPlan }): boolean {
-	const listPriceMinor = Number(PRICING_PLANS[input.plan].totalAmount) * US_CENTS_PER_DOLLAR;
+	const listPriceMinor = Number(pricingPlans()[input.plan].totalAmount) * US_CENTS_PER_DOLLAR;
 	return input.charge.currency === LIST_PRICE_CURRENCY && input.charge.amountMinor === listPriceMinor;
 }
 
@@ -41,7 +42,7 @@ function chargeSentence(input: ChargeInput): string {
 	if (plan !== undefined && (charge === undefined || isListPrice({ charge, plan }))) {
 		return t("chargeReminder.charge.stated", {
 			chargeDate,
-			amount: PRICING_PLANS[plan].totalDisplay,
+			amount: pricingPlans()[plan].totalDisplay,
 			renewal: t(`chargeReminder.renewal.samePrice.${plan}`),
 		});
 	}
@@ -52,7 +53,7 @@ function chargeSentence(input: ChargeInput): string {
 		renewal:
 			plan === undefined
 				? t("chargeReminder.renewal.unknownPlan")
-				: t(`chargeReminder.renewal.atListPrice.${plan}`, { listPrice: PRICING_PLANS[plan].totalDisplay }),
+				: t(`chargeReminder.renewal.atListPrice.${plan}`, { listPrice: pricingPlans()[plan].totalDisplay }),
 	});
 }
 
@@ -67,12 +68,11 @@ function bodyParagraphs(input: ChargeInput): string[] {
 export function ChargeReminderEmail(
 	params: ChargeReminderEmailParams,
 ): ChargeReminderEmailComponent {
-	const chargeDate = chargeDateLabel(params.charge?.at ?? params.chargeAt);
-	const signoff = t("chargeReminder.signoff");
-	const paragraphs = bodyParagraphs({ chargeDate, plan: params.plan, charge: params.charge });
-	return {
-		subject: t("chargeReminder.subject", { chargeDate }),
-		to(mediaType) {
+	return withReaderLocale(params.locale, () => {
+		const chargeDate = chargeDateLabel({ chargeAt: params.charge?.at ?? params.chargeAt, locale: params.locale });
+		const signoff = t("chargeReminder.signoff");
+		const paragraphs = bodyParagraphs({ chargeDate, plan: params.plan, charge: params.charge });
+		const render = (mediaType: "text/html" | "text/plain"): string => {
 			if (mediaType === "text/html") {
 				return renderEmailCardMessage({
 					titleHtml: t("chargeReminder.title"),
@@ -84,6 +84,10 @@ export function ChargeReminderEmail(
 			}
 
 			return [...paragraphs, t("chargeReminder.ctaPlain", { ctaUrl: params.ctaUrl }), signoff].join("\n\n");
-		},
-	};
+		};
+		return {
+			subject: t("chargeReminder.subject", { chargeDate }),
+			to: (mediaType) => withReaderLocale(params.locale, () => render(mediaType)),
+		};
+	});
 }

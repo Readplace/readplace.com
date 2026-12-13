@@ -1,7 +1,7 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchApi } from "@packages/translations/hutch-api";
+import { readerTranslator } from "@packages/translations/reader-locale";
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
 /**
  * The slogans every human-visible surface rotates through, served at
@@ -16,13 +16,17 @@ const { t } = translator(hutchApi, DEFAULT_LOCALE);
  * The first entry is canonical: it is what server-side rendering, a crawler,
  * and a client whose fetch failed all show.
  */
-export const SLOGANS = [
-	t("slogans.dependablePlace"),
-	t("slogans.pasteALink"),
-	t("slogans.withoutTheNoise"),
-	t("slogans.readingUniverse"),
-	t("slogans.readWhatMatters"),
-	t("slogans.itJustWorksQuote"),
-] as const satisfies readonly string[];
+export function slogans() {
+	return [
+		t("slogans.dependablePlace"),
+		t("slogans.pasteALink"),
+		t("slogans.withoutTheNoise"),
+		t("slogans.readingUniverse"),
+		t("slogans.readWhatMatters"),
+		t("slogans.itJustWorksQuote"),
+	] as const satisfies readonly string[];
+}
 
-export const CANONICAL_SLOGAN = SLOGANS[0];
+export function canonicalSlogan(): string {
+	return slogans()[0];
+}

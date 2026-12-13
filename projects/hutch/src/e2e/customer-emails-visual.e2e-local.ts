@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import assert from "node:assert/strict";
 import type { Locator, Page } from "@playwright/test";
 import { ReaderArticleHashIdSchema } from "@packages/domain/article";
@@ -95,6 +96,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 2,
 		html: () =>
 			QueueDigestEmail({
+				locale: DEFAULT_LOCALE,
 				kind: "pay",
 				items: [
 					{
@@ -132,6 +134,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			TrialReminderEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				savedArticlesCount: 17,
 				ctaUrl: "https://readplace.com/account?utm_source=trial-reminder&utm_medium=email&utm_campaign=trial-preexpiry&utm_content=subscribe",
@@ -143,6 +146,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			TrialReminderEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				savedArticlesCount: 1,
 				ctaUrl: "https://readplace.com/account?utm_source=trial-reminder&utm_medium=email&utm_campaign=trial-preexpiry&utm_content=subscribe",
@@ -154,6 +158,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			TrialReminderEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				savedArticlesCount: 0,
 				ctaUrl: "https://readplace.com/account?utm_source=trial-reminder&utm_medium=email&utm_campaign=trial-preexpiry&utm_content=subscribe",
@@ -165,6 +170,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			ChargeReminderEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				chargeAt: "2026-10-12T09:14:52.318Z",
 				ctaUrl: "https://readplace.com/account?utm_source=charge-reminder&utm_medium=email&utm_campaign=trial-precharge&utm_content=manage-subscription",
@@ -177,6 +183,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			ChargeReminderEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				chargeAt: "2026-10-13T21:03:11.540Z",
 				ctaUrl: "https://readplace.com/account?utm_source=charge-reminder&utm_medium=email&utm_campaign=trial-precharge&utm_content=manage-subscription",
@@ -189,6 +196,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			ChargeReminderEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				chargeAt: "2026-10-08T13:47:29.004Z",
 				ctaUrl: "https://readplace.com/account?utm_source=charge-reminder&utm_medium=email&utm_campaign=trial-precharge&utm_content=manage-subscription",
@@ -201,6 +209,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			ChargeReminderEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				chargeAt: "2026-10-10T16:22:05.000Z",
 				ctaUrl: "https://readplace.com/account?utm_source=charge-reminder&utm_medium=email&utm_campaign=trial-precharge&utm_content=manage-subscription",
@@ -212,6 +221,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			PaymentFailedEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				ctaUrl: "https://readplace.com/account?utm_source=payment-failed&utm_medium=email&utm_campaign=dunning&utm_content=update-card",
 			}).to("text/html"),
@@ -222,6 +232,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 0,
 		html: () =>
 			TrialFeedbackEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				savedArticlesCount: 23,
 			}).to("text/html"),
@@ -232,6 +243,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 0,
 		html: () =>
 			TrialFeedbackEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				savedArticlesCount: 1,
 			}).to("text/html"),
@@ -242,6 +254,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 0,
 		html: () =>
 			TrialFeedbackEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				savedArticlesCount: 0,
 			}).to("text/html"),
@@ -252,6 +265,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			AutomationSavesHeldEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				inboxAddress: "inbox-k7m2q9@read.place",
 				inboxUrl: "https://readplace.com/inbox?highlight=2026-10-05T11%3A42%3A07.318Z%23%3C20261005114158.3f7c2a91d4e8b605%40tldrnewsletter.com%3E&utm_source=automation-saves-held&utm_medium=email&utm_campaign=lapsed-inbox-save&utm_content=open-inbox",
@@ -265,6 +279,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			AutomationSavesHeldEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				inboxAddress: undefined,
 				inboxUrl: "https://readplace.com/inbox?utm_source=automation-saves-held&utm_medium=email&utm_campaign=lapsed-inbox-save&utm_content=open-inbox",
@@ -278,6 +293,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			QueueDigestEmail({
+				locale: DEFAULT_LOCALE,
 				kind: "regular",
 				items: [
 					{
@@ -312,6 +328,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			QueueDigestEmail({
+				locale: DEFAULT_LOCALE,
 				kind: "regular",
 				items: [
 					{
@@ -334,6 +351,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			InboxFirstArrivalEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				inboxAddress: "inbox-k7m2q9@read.place",
 				inboxUrl: "https://readplace.com/inbox?highlight=2026-10-05T07%3A42%3A18.613Z%23%3C20261005074211.3.8f2c4a91d7e6b035%40mg-d1.substack.com%3E&utm_source=first-inbox-email&utm_medium=email&utm_campaign=inbox-first-arrival&utm_content=open-inbox",
@@ -345,6 +363,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			InboxFirstArrivalEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				inboxAddress: "longreads-p4n8z2@read.place",
 				inboxUrl: "https://readplace.com/inbox?highlight=2026-10-05T07%3A42%3A19.204Z%23%3C20261005074211.3.8f2c4a91d7e6b035%40mg-d1.substack.com%3E&utm_source=first-inbox-email&utm_medium=email&utm_campaign=inbox-first-arrival&utm_content=open-inbox",
@@ -356,6 +375,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			GmailNewsletterNoticeEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				newsletters: [
 					{
@@ -374,6 +394,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			GmailNewsletterNoticeEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				newsletters: [
 					{
@@ -392,6 +413,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			GmailNewsletterNoticeEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				newsletters: [
 					{
@@ -420,6 +442,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			GmailNewsletterNoticeEmail({
+				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				newsletters: [
 					{
@@ -483,6 +506,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			buildUserDataExportEmailHtml({
+				locale: DEFAULT_LOCALE,
 				downloadUrl: "https://hutch-user-exports-prod.s3.ap-southeast-2.amazonaws.com/exports/944bd89b7f3dea9073c72bedad648df4/2026-10-06T05-17-44-312Z.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAIOSFODNN7EXAMPLE%2F20261006%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261006T051744Z&X-Amz-Expires=604800&X-Amz-Security-Token=IQoJb3JpZ2luX2VjECOuCv4z1WzgSJYnZ6NtjVo0urgC3ptD%2FbJr%2B0Yoy79kZmosULyG607XbAEFYEqOTpwsiYL%2BZ98RS1EksKuOxcHiCV636GPb5izUv0yDmKwbmuWJxS08y%2FSoJaHgZs5hv69YwzE1hPIwgLlEChNhz7AICvOBNINK28kUI4wfVaNrG9K4D0Cs4Kxtkv89cffmnjW9zCnEL0M9iiSp%2F4emxLyn913EYxCY3OgfA5qsO5UiTRMuTP%2FeDocx7%2Bfhg%2F3%2BeLpd7ZKemhoSXgvvY7OXKFGE%2FM9B7GYWyKXxoiNl8EvQuPIpp0EgFVcc0wyCEn3WBQtH3%2Fm%2BBJHI0tzQRM24kbJJMew7d4uKKbLsXH1cfBfM7QEorYYXF%2ByMOd3%2B5DMWrIsnoM6HNjgTZ0bLOHde%2Ff2oPyYba0iXcGPuuSib0nek0YHWIOIwGAOaDpqLwSJxTrUiHuYbAoj3HcNNZYc4Ibr1AKkFRps6TOBKnhZY04XgHhwBZn7fQCPBxsPtKr35k2VFBP0f1W71x3q6yPhA%2BjNIml4ZmgfUS2TfpMlwg5NQ5jc29tTzeXoKLTY3prb5bobzj7ydXvLGUu9xN6qHmGHXtGcCXKkromF6Exs86ftmYfvoNjencuavWiFfk9dbmtsUGuGrQZ5xUcZlWKjYxn3gVxXD59jNVHj5j9kglmCRTNDgLxmgMZAuASWdOOuegGqxDLB2kAXl73YaFkcXgf2DFcwVK4DNGonX8AkFEuNZJaxpZ3GMVMP1i2eSld70koGWVAlo2IsidT3laXhiUKV63jAzMaaakWD%2BOTADQeKsojhlW44JjaMuGdTdCZ8fbBZQauEWp9NKyUENpzudBjPkYj%2FwRFYUiP7D9Jh9Ue5v03kqQWM4GROhBW8DvevpMGAweljkwGEuQwFjVEtWK67fpMgGclD9hcU38BKYVvdPVzpJd28YAxhmFRh4E%2Bb5cQv6mPE7ZpyHb2pyDA0f3wnCahf1UX20dlYjWIsM2nq3c81QBQlp1Cm2o0CzGCDAQulM6xewfcOrDmGV%2BxqgZVDTjn7qIA9pWwVv4z47qNMQ%3D&X-Amz-Signature=eca0547fd269f10d4179de4009f3bd32d1fdc31cc1183f5061c549fa6e78cb86&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject",
 				articleCount: 14,
 			}),
@@ -493,6 +517,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			buildUserDataExportEmailHtml({
+				locale: DEFAULT_LOCALE,
 				downloadUrl: "https://hutch-user-exports-prod.s3.ap-southeast-2.amazonaws.com/exports/c1c4bd92a3f35e7421ea2a3533ad7ab4/2026-10-06T05-17-44-357Z.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAIOSFODNN7EXAMPLE%2F20261006%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261006T051744Z&X-Amz-Expires=604800&X-Amz-Security-Token=IQoJb3JpZ2luX2VjECOuCv4z1WzgSJYnZ6NtjVo0urgC3ptD%2FbJr%2B0Yoy79kZmosULyG607XbAEFYEqOTpwsiYL%2BZ98RS1EksKuOxcHiCV636GPb5izUv0yDmKwbmuWJxS08y%2FSoJaHgZs5hv69YwzE1hPIwgLlEChNhz7AICvOBNINK28kUI4wfVaNrG9K4D0Cs4Kxtkv89cffmnjW9zCnEL0M9iiSp%2F4emxLyn913EYxCY3OgfA5qsO5UiTRMuTP%2FeDocx7%2Bfhg%2F3%2BeLpd7ZKemhoSXgvvY7OXKFGE%2FM9B7GYWyKXxoiNl8EvQuPIpp0EgFVcc0wyCEn3WBQtH3%2Fm%2BBJHI0tzQRM24kbJJMew7d4uKKbLsXH1cfBfM7QEorYYXF%2ByMOd3%2B5DMWrIsnoM6HNjgTZ0bLOHde%2Ff2oPyYba0iXcGPuuSib0nek0YHWIOIwGAOaDpqLwSJxTrUiHuYbAoj3HcNNZYc4Ibr1AKkFRps6TOBKnhZY04XgHhwBZn7fQCPBxsPtKr35k2VFBP0f1W71x3q6yPhA%2BjNIml4ZmgfUS2TfpMlwg5NQ5jc29tTzeXoKLTY3prb5bobzj7ydXvLGUu9xN6qHmGHXtGcCXKkromF6Exs86ftmYfvoNjencuavWiFfk9dbmtsUGuGrQZ5xUcZlWKjYxn3gVxXD59jNVHj5j9kglmCRTNDgLxmgMZAuASWdOOuegGqxDLB2kAXl73YaFkcXgf2DFcwVK4DNGonX8AkFEuNZJaxpZ3GMVMP1i2eSld70koGWVAlo2IsidT3laXhiUKV63jAzMaaakWD%2BOTADQeKsojhlW44JjaMuGdTdCZ8fbBZQauEWp9NKyUENpzudBjPkYj%2FwRFYUiP7D9Jh9Ue5v03kqQWM4GROhBW8DvevpMGAweljkwGEuQwFjVEtWK67fpMgGclD9hcU38BKYVvdPVzpJd28YAxhmFRh4E%2Bb5cQv6mPE7ZpyHb2pyDA0f3wnCahf1UX20dlYjWIsM2nq3c81QBQlp1Cm2o0CzGCDAQulM6xewfcOrDmGV%2BxqgZVDTjn7qIA9pWwVv4z47qNMQ%3D&X-Amz-Signature=e89065f32359a6c532851a231b4fbb88a4554715904d44381bc2f1b315383fe7&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject",
 				articleCount: 1,
 			}),
@@ -503,6 +528,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			buildUserDataExportEmailHtml({
+				locale: DEFAULT_LOCALE,
 				downloadUrl: "https://hutch-user-exports-prod.s3.ap-southeast-2.amazonaws.com/exports/ae70c7d8d05cba7ca83575ce2d89516b/2026-10-06T05-17-44-373Z.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=ASIAIOSFODNN7EXAMPLE%2F20261006%2Fap-southeast-2%2Fs3%2Faws4_request&X-Amz-Date=20261006T051744Z&X-Amz-Expires=604800&X-Amz-Security-Token=IQoJb3JpZ2luX2VjECOuCv4z1WzgSJYnZ6NtjVo0urgC3ptD%2FbJr%2B0Yoy79kZmosULyG607XbAEFYEqOTpwsiYL%2BZ98RS1EksKuOxcHiCV636GPb5izUv0yDmKwbmuWJxS08y%2FSoJaHgZs5hv69YwzE1hPIwgLlEChNhz7AICvOBNINK28kUI4wfVaNrG9K4D0Cs4Kxtkv89cffmnjW9zCnEL0M9iiSp%2F4emxLyn913EYxCY3OgfA5qsO5UiTRMuTP%2FeDocx7%2Bfhg%2F3%2BeLpd7ZKemhoSXgvvY7OXKFGE%2FM9B7GYWyKXxoiNl8EvQuPIpp0EgFVcc0wyCEn3WBQtH3%2Fm%2BBJHI0tzQRM24kbJJMew7d4uKKbLsXH1cfBfM7QEorYYXF%2ByMOd3%2B5DMWrIsnoM6HNjgTZ0bLOHde%2Ff2oPyYba0iXcGPuuSib0nek0YHWIOIwGAOaDpqLwSJxTrUiHuYbAoj3HcNNZYc4Ibr1AKkFRps6TOBKnhZY04XgHhwBZn7fQCPBxsPtKr35k2VFBP0f1W71x3q6yPhA%2BjNIml4ZmgfUS2TfpMlwg5NQ5jc29tTzeXoKLTY3prb5bobzj7ydXvLGUu9xN6qHmGHXtGcCXKkromF6Exs86ftmYfvoNjencuavWiFfk9dbmtsUGuGrQZ5xUcZlWKjYxn3gVxXD59jNVHj5j9kglmCRTNDgLxmgMZAuASWdOOuegGqxDLB2kAXl73YaFkcXgf2DFcwVK4DNGonX8AkFEuNZJaxpZ3GMVMP1i2eSld70koGWVAlo2IsidT3laXhiUKV63jAzMaaakWD%2BOTADQeKsojhlW44JjaMuGdTdCZ8fbBZQauEWp9NKyUENpzudBjPkYj%2FwRFYUiP7D9Jh9Ue5v03kqQWM4GROhBW8DvevpMGAweljkwGEuQwFjVEtWK67fpMgGclD9hcU38BKYVvdPVzpJd28YAxhmFRh4E%2Bb5cQv6mPE7ZpyHb2pyDA0f3wnCahf1UX20dlYjWIsM2nq3c81QBQlp1Cm2o0CzGCDAQulM6xewfcOrDmGV%2BxqgZVDTjn7qIA9pWwVv4z47qNMQ%3D&X-Amz-Signature=9e2bbca61febba79cf983c71a89a0419c741e2225f5c359a5e984b591d8830f9&X-Amz-SignedHeaders=host&x-amz-checksum-mode=ENABLED&x-id=GetObject",
 				articleCount: 0,
 			}),
@@ -513,6 +539,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			QueueDigestEmail({
+				locale: DEFAULT_LOCALE,
 				kind: "starter",
 				starter: {
 					readlist: ReadlistSlugSchema.parse("7c4e1a9f3b2d6e80"),
@@ -551,6 +578,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 2,
 		html: () =>
 			TrialDay3Email({
+				locale: DEFAULT_LOCALE,
 				items: [
 					{
 						articleId: ReaderArticleHashIdSchema.parse("33f5d5d8997efe2895c14520ac4bf560"),
@@ -582,6 +610,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 2,
 		html: () =>
 			TrialDay3Email({
+				locale: DEFAULT_LOCALE,
 				items: [
 					{
 						articleId: ReaderArticleHashIdSchema.parse("33f5d5d8997efe2895c14520ac4bf560"),
@@ -613,6 +642,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 2,
 		html: () =>
 			TrialDay3Email({
+				locale: DEFAULT_LOCALE,
 				items: [
 					{
 						articleId: ReaderArticleHashIdSchema.parse("ed9d6c5b3b22fb9fe1dbb13021f5368f"),
@@ -634,6 +664,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 1,
 		html: () =>
 			TrialDay3Email({
+				locale: DEFAULT_LOCALE,
 				items: [
 					{
 						articleId: ReaderArticleHashIdSchema.parse("7c368effbdca46a0f52c2efc02478b4c"),
@@ -660,6 +691,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 2,
 		html: () =>
 			TrialDay7Email({
+				locale: DEFAULT_LOCALE,
 				items: [
 					{
 						articleId: ReaderArticleHashIdSchema.parse("2ce5d05895df09a78f6f40b284524b05"),
@@ -691,6 +723,7 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 		buttons: 2,
 		html: () =>
 			TrialDay7Email({
+				locale: DEFAULT_LOCALE,
 				items: [
 					{
 						articleId: ReaderArticleHashIdSchema.parse("2ce5d05895df09a78f6f40b284524b05"),

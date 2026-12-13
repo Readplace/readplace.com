@@ -1,19 +1,21 @@
 import { formatTabCountLabel, withInternalTracking } from "@packages/web-shell";
 import { type MailTabKey, buildInboxEmailDetailUrl } from "./inbox-email-detail.url";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t } = readerTranslator(inbox);
 
-const MAIL_TAB_DEFINITIONS: readonly {
+function mailTabDefinitions(): readonly {
 	readonly key: MailTabKey;
 	readonly label: string;
 	readonly counted: boolean;
-}[] = [
-	{ key: "view", label: t("emailDetail.tabs.view"), counted: false },
-	{ key: "articles", label: t("emailDetail.tabs.articles"), counted: true },
-	{ key: "excluded", label: t("emailDetail.tabs.excluded"), counted: true },
-];
+}[] {
+	return [
+		{ key: "view", label: t("emailDetail.tabs.view"), counted: false },
+		{ key: "articles", label: t("emailDetail.tabs.articles"), counted: true },
+		{ key: "excluded", label: t("emailDetail.tabs.excluded"), counted: true },
+	];
+}
 
 /** How many items each list tab holds, for the `(N)` suffix. A key is absent
  * while its count is still unknown — extraction has not written its meta
@@ -34,7 +36,7 @@ export function buildMailTabs(input: {
 	active: MailTabKey;
 	counts: MailTabCounts;
 }): MailTab[] {
-	return MAIL_TAB_DEFINITIONS.map(({ key, label, counted }) => {
+	return mailTabDefinitions().map(({ key, label, counted }) => {
 		const count = input.counts[key];
 		return {
 			key,

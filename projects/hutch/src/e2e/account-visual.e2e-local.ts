@@ -183,17 +183,18 @@ async function rowAnatomy(page: Page, input: { cardRight: number; rows: number }
 				return { x, y, width, height };
 			};
 			const { x, y, width, height } = row.getBoundingClientRect();
-			return { row: { x, y, width, height }, icon: part(".account-row__icon"), text: part(".account-row__text"), actions: part(".account-row__actions") };
+			return { row: { x, y, width, height }, icon: part(".account-row__icon"), text: part(".account-row__text"), actions: part(".account-row__actions"), field: row.querySelector(".account-row__actions .form-input") !== null };
 		}),
 	);
 	assert.equal(rows.length, input.rows, "every settings row on the page is measured, billing history included where it shows");
-	for (const [index, { row, icon, text, actions }] of rows.entries()) {
+	for (const [index, { row, icon, text, actions, field }] of rows.entries()) {
 		assertNear({ actual: icon.width, expected: 48 }, `row ${index}'s icon well is 48px wide`);
 		assertNear({ actual: icon.height, expected: 48 }, `row ${index}'s icon well is 48px tall`);
 		assertNear({ actual: icon.x - row.x, expected: 24 }, `row ${index}'s icon well sits 24px in`);
 		assertNear({ actual: text.x - icon.x, expected: 64 }, `row ${index}'s text starts 16px after the well`);
 		assertNear({ actual: actions.x - (text.x + text.width), expected: 32 }, `row ${index}'s actions sit 32px after its text`);
-		assertNear({ actual: actions.height, expected: 40 }, `row ${index}'s actions are M buttons`);
+		if (field) assertNear({ actual: actions.height, expected: 48 }, `row ${index}'s field takes the 48px input height`);
+		else assertNear({ actual: actions.height, expected: 40 }, `row ${index}'s actions are M buttons`);
 		assertNear({ actual: actions.x + actions.width, expected: input.cardRight - 25 }, `row ${index}'s actions end on the card's 24px inset`);
 		assertNear({ actual: actions.y + actions.height / 2, expected: row.y + row.height / 2 }, `row ${index}'s actions are centred on the row`);
 	}
@@ -203,12 +204,12 @@ async function designWidthGeometry(page: Page, input: { rows: number; dataCardHe
 	const [main, title] = await page.evaluate(measureBoxes, [MAIN, TITLE]);
 	assertNear({ actual: title.y - main.y, expected: 32 }, "at 1440 the title's line box starts 32px under the header");
 	const cards = await boxesOf(page, CARDS);
-	assert.equal(cards.length, 8, "the billing card and the seven settings cards are measured");
+	assert.equal(cards.length, 9, "the billing card and the eight settings cards are measured");
 	for (const [index, card] of cards.entries()) {
 		assertNear({ actual: card.x, expected: 280 }, `card ${index} starts on the 880px column's left edge`);
 		assertNear({ actual: card.x + card.width, expected: 1160 }, `card ${index} ends on the 880px column's right edge`);
 	}
-	await sectionRhythm(page, { sections: 8 });
+	await sectionRhythm(page, { sections: 9 });
 	await rowAnatomy(page, { cardRight: 1160, rows: input.rows });
 	const dataCard = await measuredBox(page, DATA_CARD);
 	assertNear({ actual: dataCard.height, expected: input.dataCardHeight }, `the data card is ${input.dataCardHeight}px tall`);
@@ -241,7 +242,7 @@ async function phoneGeometry(page: Page, input: { sections: number }): Promise<v
 }
 
 async function appShellGeometry(page: Page): Promise<void> {
-	await phoneGeometry(page, { sections: 7 });
+	await phoneGeometry(page, { sections: 8 });
 	const [back, title] = await page.evaluate(measureBoxes, [BACK_LINK, TITLE]);
 	assert.ok(back.y + back.height <= title.y, "the back link sits above the title");
 	assert.ok(back.height >= 44, `the back link keeps a 44px target, measured ${back.height}`);
@@ -455,7 +456,7 @@ test.describe("Account page at the design width", () => {
 			await openAccount(page);
 			await captureCheckpoint(
 				page,
-				mainCheckpoint({ name: `account-founding-${theme}`, geometry: (settled) => designWidthGeometry(settled, { rows: 7, dataCardHeight: 195 }) }),
+				mainCheckpoint({ name: `account-founding-${theme}`, geometry: (settled) => designWidthGeometry(settled, { rows: 8, dataCardHeight: 195 }) }),
 			);
 		});
 
@@ -474,7 +475,7 @@ test.describe("Account page at the design width", () => {
 		await openAccount(page);
 		await captureCheckpoint(
 			page,
-			mainCheckpoint({ name: "account-inactive-light", geometry: (settled) => designWidthGeometry(settled, { rows: 8, dataCardHeight: 195 }) }),
+			mainCheckpoint({ name: "account-inactive-light", geometry: (settled) => designWidthGeometry(settled, { rows: 9, dataCardHeight: 195 }) }),
 		);
 	});
 
@@ -517,7 +518,7 @@ test.describe("Account page on a phone", () => {
 			await page.emulateMedia({ colorScheme: theme });
 			await signIn(page, { stamp: `phone-${theme}-${testInfo.workerIndex}-${Date.now()}` });
 			await openAccount(page);
-			await captureCheckpoint(page, mainCheckpoint({ name: `account-phone-${theme}`, geometry: (settled) => phoneGeometry(settled, { sections: 8 }) }));
+			await captureCheckpoint(page, mainCheckpoint({ name: `account-phone-${theme}`, geometry: (settled) => phoneGeometry(settled, { sections: 9 }) }));
 		});
 	}
 

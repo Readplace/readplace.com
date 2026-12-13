@@ -4,8 +4,8 @@ import {
 	ReadlistSlugSchema,
 } from "@packages/domain/readlist";
 import {
-	READLIST_CREATE_REJECTIONS,
-	READLIST_RENAME_REJECTIONS,
+	readlistCreateRejections,
+	readlistRenameRejections,
 	collectStatusFlashParams,
 	httpErrorMessageMapping,
 	importFlashMapping,
@@ -15,25 +15,25 @@ import {
 	skippedLinkReasonLabel,
 	statusFlashMapping,
 } from "./readlist.error";
-import { HAND_PICKED, withHandPicked } from "./built-in-readlists";
+import { handPicked, withHandPicked } from "./built-in-readlists";
 
-describe("READLIST_RENAME_REJECTIONS", () => {
+describe("readlistRenameRejections()", () => {
 	it("carries copy the client can show the reader verbatim", () => {
-		expect(READLIST_RENAME_REJECTIONS["invalid-name"].message).toBe(
+		expect(readlistRenameRejections()["invalid-name"].message).toBe(
 			`Give the readlist a name of ${READLIST_LABEL_MAX_LENGTH} characters or fewer.`,
 		);
 	});
 
 	it("tells a reader whose name is taken why the number would not fit", () => {
-		expect(READLIST_RENAME_REJECTIONS["name-taken"].message).toBe(
+		expect(readlistRenameRejections()["name-taken"].message).toBe(
 			"You already have a readlist with that name, and it's too long to number. Try a shorter one.",
 		);
 	});
 });
 
-describe("READLIST_CREATE_REJECTIONS", () => {
+describe("readlistCreateRejections()", () => {
 	it("refuses every name with copy the dialog shows verbatim", () => {
-		expect(READLIST_CREATE_REJECTIONS).toEqual({
+		expect(readlistCreateRejections()).toEqual({
 			"invalid-name": {
 				message: `Give the readlist a name of ${READLIST_LABEL_MAX_LENGTH} characters or fewer.`,
 			},
@@ -50,8 +50,8 @@ describe("READLIST_CREATE_REJECTIONS", () => {
 	});
 
 	it("refuses an unusable name in the same sentence rename uses", () => {
-		expect(READLIST_CREATE_REJECTIONS["invalid-name"].message).toBe(
-			READLIST_RENAME_REJECTIONS["invalid-name"].message,
+		expect(readlistCreateRejections()["invalid-name"].message).toBe(
+			readlistRenameRejections()["invalid-name"].message,
 		);
 	});
 });
@@ -278,7 +278,7 @@ describe("moveFlashMapping", () => {
 	it("confirms an add to Hand Picked with an Undo that names it", () => {
 		expect(
 			moveFlashMapping({ moved_article: articleId, moved_from: "default", moved_to: "~hand-picked" }, withHandPicked(readlists)),
-		).toEqual({ articleId, message: "Added to Hand Picked", undoQueues: [HAND_PICKED.slug] });
+		).toEqual({ articleId, message: "Added to Hand Picked", undoQueues: [handPicked().slug] });
 	});
 
 	it("names Hand Picked in the Undo of an add to several readlists", () => {
@@ -287,7 +287,7 @@ describe("moveFlashMapping", () => {
 				{ moved_article: articleId, moved_from: "default", moved_to: ["~hand-picked", "finance"] },
 				withHandPicked(readlists),
 			),
-		).toEqual({ articleId, message: "Added to 2 readlists", undoQueues: ["finance", HAND_PICKED.slug] });
+		).toEqual({ articleId, message: "Added to 2 readlists", undoQueues: ["finance", handPicked().slug] });
 	});
 
 	it("confirms only the readlists the reader still owns when an add names one deleted since", () => {

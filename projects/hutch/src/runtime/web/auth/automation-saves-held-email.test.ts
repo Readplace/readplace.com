@@ -1,4 +1,5 @@
 import { JSDOM } from "jsdom";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { AutomationSavesHeldEmail } from "./automation-saves-held-email";
 
 const INBOX_URL = "https://readplace.com/inbox?highlight=held-email";
@@ -15,6 +16,7 @@ const AFTER_THE_OPENING = [
 
 const heldNotice = (inboxAddress: string | undefined) =>
 	AutomationSavesHeldEmail({
+		locale: DEFAULT_LOCALE,
 		founderAvatarUrl: "https://static.readplace.com/fayner-brack.jpg",
 		inboxAddress,
 		inboxUrl: INBOX_URL,

@@ -899,3 +899,22 @@ describe("Apple signup allowance per network per day", () => {
 		expect(signupLines).toEqual([]);
 	}, 30000);
 });
+
+describe("the reader's chosen language on Apple signup", () => {
+	it("stores the language cookie's choice on the account an Apple signup creates", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp({ ...fixture, apple: appleWith(stubExchange({ email: "aussie-apple@example.com" })) });
+		const state = signState(freshState());
+
+		const response = await postCallback(harness.server, {
+			state,
+			cookie: `hutch_astate=${encodeURIComponent(state)}; readplace_locale=en-AU`,
+		});
+
+		expect(response.status).toBe(303);
+		const lookup = await harness.auth.findUserByEmail("aussie-apple@example.com");
+		assert(lookup, "Apple signup must persist a user");
+		const user = await harness.auth.findUserById(lookup.userId);
+		expect(user?.locale).toBe("en-AU");
+	}, 30000);
+});

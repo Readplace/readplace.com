@@ -1,10 +1,10 @@
 import { STRIPE_TRIAL_PERIOD_DAYS } from "../../../domain/stripe/stripe-trial-config";
 import {
-	FIRST_DAYS_STATEMENT,
-	FREE_PLAN_STATEMENT,
-	FREE_PRICE_STATEMENT,
-	SAVES_STAY_STATEMENT,
-	UPGRADE_STATEMENT,
+	firstDaysStatement,
+	freePlanStatement,
+	freePriceStatement,
+	savesStayStatement,
+	upgradeStatement,
 } from "../../price-statement";
 import { CREATE_FREE_ACCOUNT, FREE_PLAN_CLOSE, founderLine, SIGNUP_NOTE } from "./landing-pages.copy";
 import type { LandingPageContent } from "./landing-pages.types";
@@ -64,7 +64,7 @@ export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
 	faq: [
 		{
 			question: "Is Readplace really free?",
-			answer: `Yes. ${FREE_PLAN_STATEMENT} An account that never upgrades stays on the free plan.`,
+			answer: `Yes. ${freePlanStatement()} An account that never upgrades stays on the free plan.`,
 		},
 		{
 			question: "Do I need a credit card?",
@@ -77,11 +77,11 @@ export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
 		},
 		{
 			question: "What does the paid plan add?",
-			answer: UPGRADE_STATEMENT,
+			answer: upgradeStatement(),
 		},
 		{
 			question: `What happens in the first ${STRIPE_TRIAL_PERIOD_DAYS} days?`,
-			answer: `${FIRST_DAYS_STATEMENT} No card is asked for, and when the ${STRIPE_TRIAL_PERIOD_DAYS} days end the account stays on the free plan unless you upgrade.`,
+			answer: `${firstDaysStatement()} No card is asked for, and when the ${STRIPE_TRIAL_PERIOD_DAYS} days end the account stays on the free plan unless you upgrade.`,
 		},
 		{
 			question: "Can I import my Pocket export for free?",
@@ -94,7 +94,7 @@ export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
 	],
 	offer: {
 		title: "Free, with a paid plan when you want more",
-		paragraphs: [`${FREE_PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`, FREE_PLAN_CLOSE],
+		paragraphs: [`${freePriceStatement()} ${savesStayStatement()}`, FREE_PLAN_CLOSE],
 		note: SIGNUP_NOTE,
 	},
 	closeTitle: "Save the next article you mean to read",

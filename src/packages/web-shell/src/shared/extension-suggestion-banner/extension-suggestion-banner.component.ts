@@ -1,13 +1,13 @@
 import type { AdvertisedClientNameInGroup } from "@packages/supported-clients";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { common } from "@packages/translations/common";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import type { ClickSurface } from "../../internal-link-tracking";
 import { render } from "../../render";
 import { EXTENSION_SUGGESTION_BANNER_TEMPLATE } from "./extension-suggestion-banner.template";
 
 export const EXTENSION_SUGGESTION_BANNER_SCRIPT = `<script src="/client-dist/extension-suggestion-banner.client.js" defer></script>`;
 
-const { t } = translator(common, DEFAULT_LOCALE);
+const { t } = readerTranslator(common);
 
 /**
  * How this banner names the save surfaces it points at. It pitches only the
@@ -19,19 +19,18 @@ const { t } = translator(common, DEFAULT_LOCALE);
  * pitching "phone apps" while the only phone app anyone could install was the
  * iPhone one.
  */
-const CONTENT_CAPTURE_NOUNS = {
-	firefox: t("clients.fullPageCaptureNouns.firefox"),
-	chrome: t("clients.fullPageCaptureNouns.chrome"),
-	iphone: t("clients.fullPageCaptureNouns.iphone"),
-	android: t("clients.fullPageCaptureNouns.android"),
-} satisfies Record<
-	AdvertisedClientNameInGroup<"browserExtension"> | AdvertisedClientNameInGroup<"nativeApp">,
-	string
->;
-
-const CONTENT_CAPTURE_PHRASE = new Intl.ListFormat(DEFAULT_LOCALE, { type: "disjunction" }).format([
-	...new Set(Object.values(CONTENT_CAPTURE_NOUNS)),
-]);
+function contentCapturePhrase(): string {
+	const nouns = {
+		firefox: t("clients.fullPageCaptureNouns.firefox"),
+		chrome: t("clients.fullPageCaptureNouns.chrome"),
+		iphone: t("clients.fullPageCaptureNouns.iphone"),
+		android: t("clients.fullPageCaptureNouns.android"),
+	} satisfies Record<
+		AdvertisedClientNameInGroup<"browserExtension"> | AdvertisedClientNameInGroup<"nativeApp">,
+		string
+	>;
+	return new Intl.ListFormat(currentReaderLocale(), { type: "disjunction" }).format([...new Set(Object.values(nouns))]);
+}
 
 function renderTemplate(input: {
 	show: boolean;
@@ -42,7 +41,7 @@ function renderTemplate(input: {
 	return render(EXTENSION_SUGGESTION_BANNER_TEMPLATE, {
 		show: input.show ? "true" : "false",
 		extensionInstalled: input.extensionInstalled,
-		clientsPhrase: CONTENT_CAPTURE_PHRASE,
+		clientsPhrase: contentCapturePhrase(),
 		oob: input.oob,
 		clickSurface: input.clickSurface,
 	});

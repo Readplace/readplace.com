@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 
-const { t } = translator(hutchAuth, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAuth);
 
-export const DISPOSABLE_EMAIL_MESSAGE = t("authValidation.disposableEmail");
+export function disposableEmailMessage(): string {
+	return t("authValidation.disposableEmail");
+}
 
 const DOMAIN_LIST_FILES = [
 	"disposable-email-domains.txt",

@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { type ClickSurface, render, renderConfirmPopover, renderIllustration, withClickSurface, withInternalTracking } from "@packages/web-shell";
 import {
@@ -10,7 +10,7 @@ import {
 	type PitchablePlatform,
 } from "../../onboarding/extension-install";
 import { isNativeSurface } from "../../onboarding/native-client";
-import { FULL_PAGE_CAPTURE_PHRASE } from "../client-surface-phrases";
+import { fullPageCapturePhrase } from "../client-surface-phrases";
 import { type SaveTipState, saveTipState } from "./save-tip";
 import {
 	SAVE_TIP_ELEMENTS,
@@ -19,7 +19,7 @@ import {
 	type SaveTipElement,
 } from "./save-tip-tracking";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 export const SAVE_TIP_PANEL_ID = "save-tip";
 export const SAVE_TIP_SCRIPT = `<script src="/client-dist/save-tip.client.js" defer></script>`;
@@ -48,40 +48,44 @@ interface SaveTipCopy {
 	body: (req: Request, client: SaveTipClient) => string;
 }
 
-const SAVE_WAY_BY_PLATFORM = {
-	chrome: t("saveTip.article.body.chrome"),
-	firefox: t("saveTip.article.body.firefox"),
-	iphone: t("saveTip.article.body.iphone"),
-	android: t("saveTip.article.body.android"),
-} satisfies Record<Exclude<PitchablePlatform, "other">, string>;
-
-const SAVE_WAY_FALLBACK = t("saveTip.article.body.otherPlatform");
+function saveWayByPlatform() {
+	return {
+		chrome: t("saveTip.article.body.chrome"),
+		firefox: t("saveTip.article.body.firefox"),
+		iphone: t("saveTip.article.body.iphone"),
+		android: t("saveTip.article.body.android"),
+	} satisfies Record<Exclude<PitchablePlatform, "other">, string>;
+}
 
 const SAVE_WAY_BY_CLIENT = {
-	extension: (_req: Request) => SAVE_WAY_BY_PLATFORM.chrome,
+	extension: (_req: Request) => saveWayByPlatform().chrome,
 	app: (_req: Request) => t("saveTip.article.body.shareSheet"),
 	none: (req: Request) => {
 		const platform = advertisedPlatformOf(req);
-		return platform === undefined ? SAVE_WAY_FALLBACK : SAVE_WAY_BY_PLATFORM[platform];
+		return platform === undefined ? t("saveTip.article.body.otherPlatform") : saveWayByPlatform()[platform];
 	},
 } satisfies Record<SaveTipClient, (req: Request) => string>;
 
-const IMPORT_ADVICE = {
-	extension: t("saveTip.import.advice.extension"),
-	app: t("saveTip.import.advice.app"),
-	none: t("saveTip.import.advice.none", { clients: FULL_PAGE_CAPTURE_PHRASE }),
-} satisfies Record<SaveTipClient, string>;
+function importAdvice() {
+	return {
+		extension: t("saveTip.import.advice.extension"),
+		app: t("saveTip.import.advice.app"),
+		none: t("saveTip.import.advice.none", { clients: fullPageCapturePhrase() }),
+	} satisfies Record<SaveTipClient, string>;
+}
 
-const COPY = {
-	article: {
-		title: t("saveTip.article.title"),
-		body: (req, client) => SAVE_WAY_BY_CLIENT[client](req),
-	},
-	import: {
-		title: t("saveTip.import.title"),
-		body: (_req, client) => `${t("saveTip.import.blocked")} ${IMPORT_ADVICE[client]}`,
-	},
-} satisfies Record<SaveTipKind, SaveTipCopy>;
+function saveTipCopy() {
+	return {
+		article: {
+			title: t("saveTip.article.title"),
+			body: (req, client) => SAVE_WAY_BY_CLIENT[client](req),
+		},
+		import: {
+			title: t("saveTip.import.title"),
+			body: (_req, client) => `${t("saveTip.import.blocked")} ${importAdvice()[client]}`,
+		},
+	} satisfies Record<SaveTipKind, SaveTipCopy>;
+}
 
 function beaconUrl(element: SaveTipElement): string {
 	return withInternalTracking(SAVE_TIP_EVENT_PATH, {
@@ -95,12 +99,16 @@ const CONTINUE_BEACON_URL = beaconUrl(SAVE_TIP_ELEMENTS.continued);
 
 /** The advisory control needs no script of its own: a popover target hides the
  * panel and hands focus back to the box the reader was already typing into. */
-const CONTINUE_CONTROL = {
-	advisory: `<button class="btn {{tierClass}}" type="button" popovertarget="${SAVE_TIP_PANEL_ID}" popovertargetaction="hide" data-beacon-url="{{continueBeaconUrl}}" data-test-action="save-tip-continue" autofocus>${t("saveTip.continue")}</button>`,
-	gating: `<button class="btn {{tierClass}}" type="button" data-save-tip-proceed data-test-action="save-tip-proceed" autofocus>${t("saveTip.proceedAnyway")}</button>`,
-} satisfies Record<SaveTipMode, string>;
+function continueControl() {
+	return {
+		advisory: `<button class="btn {{tierClass}}" type="button" popovertarget="${SAVE_TIP_PANEL_ID}" popovertargetaction="hide" data-beacon-url="{{continueBeaconUrl}}" data-test-action="save-tip-continue" autofocus>${t("saveTip.continue")}</button>`,
+		gating: `<button class="btn {{tierClass}}" type="button" data-save-tip-proceed data-test-action="save-tip-proceed" autofocus>${t("saveTip.proceedAnyway")}</button>`,
+	} satisfies Record<SaveTipMode, string>;
+}
 
-const INSTALL_CONTROL = `<a class="btn btn--primary" href="{{installUrl}}" data-test-action="save-tip-install">${t("saveTip.explore")}</a>`;
+function installControl() {
+	return `<a class="btn btn--primary" href="{{installUrl}}" data-test-action="save-tip-install">${t("saveTip.explore")}</a>`;
+}
 
 const SAVE_TIP_ACTIONS_TEMPLATE = `<div class="confirm-popover__actions confirm-popover__buttons" data-test-save-tip-variant="{{client}}" data-test-save-tip-mode="{{mode}}">
 	{{#each controls}}{{{this}}}{{/each}}
@@ -135,15 +143,15 @@ export function buildSaveTip(req: Request, spec: SaveTipSpec): SaveTip {
 
 function renderSaveTip(req: Request, spec: SaveTipSpec): string {
 	const client = resolveSaveTipClient(req);
-	const copy = COPY[spec.kind];
+	const copy = saveTipCopy()[spec.kind];
 	const surface = spec.mode === "gating" ? spec.clickSurface : undefined;
 	const installUrl = INSTALL_URL_BY_CLIENT[client](req);
 	const controls = [
-		render(CONTINUE_CONTROL[spec.mode], {
+		render(continueControl()[spec.mode], {
 			tierClass: installUrl === undefined ? "btn--primary" : "btn--neutral",
 			continueBeaconUrl: CONTINUE_BEACON_URL,
 		}),
-		...(installUrl === undefined ? [] : [render(INSTALL_CONTROL, { installUrl: withClickSurface(installUrl, surface) })]),
+		...(installUrl === undefined ? [] : [render(installControl(), { installUrl: withClickSurface(installUrl, surface) })]),
 	];
 	return renderConfirmPopover({
 		id: SAVE_TIP_PANEL_ID,

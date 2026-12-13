@@ -3,7 +3,7 @@ import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import { initSqsRecordHandler } from "@packages/infra-components/runtime";
 import { SendFirstInboxEmailNoticeCommand } from "@packages/infra-components";
 import type { Logger } from "@packages/logger";
-import type { FindEmailByUserId } from "@packages/provider-contracts/auth";
+import type { FindUserContactByUserId } from "@packages/provider-contracts/auth";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import type { MarkFirstInboxEmailNoticeSent } from "@packages/provider-contracts/onboarding-signals";
 import type { FindSubscriptionByUserId } from "@packages/provider-contracts/subscription-providers";
@@ -11,15 +11,16 @@ import { hasPaidFeatures, resolveEffectiveAccess } from "@packages/subscription-
 import { buildInboxHighlightUrl } from "@packages/domain/inbox";
 import {
 	InboxFirstArrivalEmail,
-	INBOX_FIRST_ARRIVAL_EMAIL_SUBJECT,
+	inboxFirstArrivalEmailSubject,
 } from "../web/auth/inbox-first-arrival-email";
 import { emailTrackedUrl } from "@packages/web-analytics";
+import { supportedLocaleOrDefault } from "@packages/translations/locale";
 
 const EMAIL_BCC = "readplace+first_inbox_email@readplace.com";
 
 export interface SendFirstInboxEmailNoticeDeps {
 	findSubscriptionByUserId: FindSubscriptionByUserId;
-	findEmailByUserId: FindEmailByUserId;
+	findUserContactByUserId: FindUserContactByUserId;
 	markFirstInboxEmailNoticeSent: MarkFirstInboxEmailNoticeSent;
 	sendEmail: SendEmail;
 	founderAvatarUrl: string;
@@ -57,14 +58,15 @@ export function initSendFirstInboxEmailNoticeHandler(
 				return;
 			}
 
-			const email = await deps.findEmailByUserId(userId);
-			if (!email) {
+			const contact = await deps.findUserContactByUserId(userId);
+			if (!contact) {
 				deps.logger.info(
 					"[send-first-inbox-email-notice] no email on file — noop",
 					{ userId },
 				);
 				return;
 			}
+			const locale = supportedLocaleOrDefault(contact.locale);
 
 			const sentAt = deps.now().toISOString();
 			const claim = await deps.markFirstInboxEmailNoticeSent({ userId, sentAt });
@@ -77,6 +79,7 @@ export function initSendFirstInboxEmailNoticeHandler(
 			}
 
 			const component = InboxFirstArrivalEmail({
+				locale,
 				founderAvatarUrl: deps.founderAvatarUrl,
 				inboxAddress: detail.inboxAddress,
 				inboxUrl: trackedUrl({
@@ -89,10 +92,10 @@ export function initSendFirstInboxEmailNoticeHandler(
 
 			await deps.sendEmail({
 				from: READPLACE_SENDER,
-				to: email,
+				to: contact.email,
 				bcc: EMAIL_BCC,
 				replyTo: REPLY_TO,
-				subject: INBOX_FIRST_ARRIVAL_EMAIL_SUBJECT,
+				subject: inboxFirstArrivalEmailSubject({ locale }),
 				html: component.to("text/html"),
 				text: component.to("text/plain"),
 			});

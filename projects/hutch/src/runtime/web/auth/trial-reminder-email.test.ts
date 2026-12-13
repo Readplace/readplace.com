@@ -1,12 +1,14 @@
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import {
 	TrialReminderEmail,
-	TRIAL_REMINDER_EMAIL_SUBJECT,
+	trialReminderEmailSubject,
 } from "./trial-reminder-email";
 
 const CTA_URL =
 	"https://readplace.com/account?utm_source=trial-reminder&utm_medium=email&utm_campaign=trial-preexpiry";
 
-const baseParams = {
+const baseParams: Parameters<typeof TrialReminderEmail>[0] = {
+	locale: DEFAULT_LOCALE,
 	founderAvatarUrl: "https://readplace.com/fayner-brack.jpg",
 	savedArticlesCount: 9,
 	ctaUrl: CTA_URL,
@@ -15,10 +17,10 @@ const baseParams = {
 describe("TrialReminderEmail", () => {
 	describe("subject", () => {
 		it("names the two-day lead time and carries no exclamation marks", () => {
-			expect(TRIAL_REMINDER_EMAIL_SUBJECT).toBe(
+			expect(trialReminderEmailSubject({ locale: DEFAULT_LOCALE })).toBe(
 				"your Readplace trial ends in 2 days",
 			);
-			expect(TRIAL_REMINDER_EMAIL_SUBJECT).not.toContain("!");
+			expect(trialReminderEmailSubject({ locale: DEFAULT_LOCALE })).not.toContain("!");
 		});
 	});
 

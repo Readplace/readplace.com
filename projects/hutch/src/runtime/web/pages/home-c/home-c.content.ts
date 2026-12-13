@@ -1,6 +1,6 @@
-import { PRICING_PLANS } from "@packages/web-shell";
+import { pricingPlans } from "@packages/web-shell";
 
-import { HOME_CONTENT } from "../home/home.content";
+import { homeContent } from "../home/home.content";
 import type { HomeHero } from "../home/home-view.component";
 
 interface HomeCapability {
@@ -29,17 +29,21 @@ const HOME_C_CAPABILITY_ITEMS: readonly HomeCapability[] = [
 	},
 ];
 
-const HOME_C_HERO: HomeHero = {
-	...HOME_CONTENT.hero,
-	title: "One place to keep the articles you want to come back to.",
-	subhead: `Save from your browser or your iPhone. Read when you have time. Free within daily limits, with no card; the paid plan is ${PRICING_PLANS.yearly.periodDisplay} or ${PRICING_PLANS.monthly.periodDisplay}.`,
-};
+function homeCHero(): HomeHero {
+	return {
+		...homeContent().hero,
+		title: "One place to keep the articles you want to come back to.",
+		subhead: `Save from your browser or your iPhone. Read when you have time. Free within daily limits, with no card; the paid plan is ${pricingPlans().yearly.periodDisplay} or ${pricingPlans().monthly.periodDisplay}.`,
+	};
+}
 
-export const HOME_C_CONTENT = {
-	hero: HOME_C_HERO,
-	capabilities: {
-		ariaLabel: "What Readplace does with what you keep",
-		title: "What happens to what you keep",
-		items: HOME_C_CAPABILITY_ITEMS,
-	},
-} as const;
+export function homeCContent() {
+	return {
+		hero: homeCHero(),
+		capabilities: {
+			ariaLabel: "What Readplace does with what you keep",
+			title: "What happens to what you keep",
+			items: HOME_C_CAPABILITY_ITEMS,
+		},
+	} as const;
+}

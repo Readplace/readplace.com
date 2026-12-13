@@ -1,4 +1,5 @@
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 
 import { generatedContentOf } from "../../generated-content-of";
 import { tagSaveRefusal } from "../../shared/save-refusal";
@@ -143,7 +144,7 @@ export function initReaderPanelRoutes(
 			provenance: await deps.resolveReaderProvenance(article.provenance),
 			readerNotice: transcriptNoticeOf(article.media),
 			ocrPagesHold: article.ocrPagesHold,
-			saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: deps.now() }),
+			saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: deps.now(), locale: currentReaderLocale() }),
 			factsDisclosureFor: article.url,
 			readerViewFailedOob: ownerReaderViewFailedOob(req),
 			renderDownloadsOob: downloadsOobFor(req, article),
@@ -190,7 +191,7 @@ export function initReaderPanelRoutes(
 			provenance: await deps.resolveReaderProvenance(article.provenance),
 			readerNotice: transcriptNoticeOf(article.media),
 			ocrPagesHold: article.ocrPagesHold,
-			saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: deps.now() }),
+			saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: deps.now(), locale: currentReaderLocale() }),
 			factsDisclosureFor: article.url,
 			readerViewFailedOob: ownerReaderViewFailedOob(req),
 			renderDownloadsOob: downloadsOobFor(req, article),

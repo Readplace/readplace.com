@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { HIGHLIGHT_NOTE_MAX_LENGTH } from "@packages/domain/article";
 import { JSDOM } from "jsdom";
 import {
-	HIGHLIGHT_NOTE_FAILURE,
 	HIGHLIGHT_NOTE_FIELD,
-	HIGHLIGHT_NOTE_LABEL,
+	highlightNoteFailure,
+	highlightNoteLabel,
 	renderHighlightNoteForm,
 } from "./highlight-note-form.component";
 
@@ -85,7 +85,7 @@ describe("renderHighlightNoteForm", () => {
 			String(HIGHLIGHT_NOTE_MAX_LENGTH),
 		);
 		expect(textarea.hasAttribute("required")).toBe(false);
-		expect(label?.textContent).toBe(HIGHLIGHT_NOTE_LABEL);
+		expect(label?.textContent).toBe(highlightNoteLabel());
 		expect(label?.getAttribute("for")).toBe("note-highlight-input");
 		expect(textarea.id).toBe("note-highlight-input");
 	});
@@ -154,7 +154,7 @@ describe("renderHighlightNoteForm", () => {
 		expect(form.getAttribute("hx-sync")).toBe("closest [popover]:drop");
 		expect(form.hasAttribute("data-dialog-form")).toBe(true);
 		expect(form.getAttribute("data-dialog-form-failure")).toBe(
-			HIGHLIGHT_NOTE_FAILURE,
+			highlightNoteFailure(),
 		);
 		expect(form.hasAttribute("hx-boost")).toBe(false);
 	});

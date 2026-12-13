@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type BuiltInOAuthClientId, type SupportedClient, isBuiltInOAuthClientId } from "@packages/supported-clients";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 import { render } from "@packages/web-shell";
 import type { AlertContent } from "@packages/web-shell";
 
 export const CONSENT_DISCLOSURE_VERSION = "2026-11-27";
 
-const { t } = translator(hutchAuth, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAuth);
 
 const NOTICE_TEMPLATE = readFileSync(join(__dirname, "oauth-authorize-notice.template.html"), "utf-8");
 

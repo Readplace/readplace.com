@@ -5,18 +5,20 @@ import type { PageBody } from "@packages/web-shell";
 import { PREVIEW_PAGE_STYLES } from "./preview.styles";
 
 import { SNIPPET_VARIANTS, renderLiveSnippet } from "./snippet.component";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { webEmbed } from "@packages/translations/web-embed";
 
-const { t } = translator(webEmbed, DEFAULT_LOCALE);
+const { t } = readerTranslator(webEmbed);
 
 const PREVIEW_TEMPLATE = readFileSync(join(__dirname, "preview.template.html"), "utf-8");
 
-const PREVIEW_STAGES = [
-	{ key: "white", title: t("embedPreview.stage.white"), stageClass: "embed-preview__stage--white" },
-	{ key: "surface", title: t("embedPreview.stage.surface"), stageClass: "embed-preview__stage--surface" },
-	{ key: "dark", title: t("embedPreview.stage.dark"), stageClass: "embed-preview__stage--dark" },
-] as const;
+function previewStages() {
+	return [
+		{ key: "white", title: t("embedPreview.stage.white"), stageClass: "embed-preview__stage--white" },
+		{ key: "surface", title: t("embedPreview.stage.surface"), stageClass: "embed-preview__stage--surface" },
+		{ key: "dark", title: t("embedPreview.stage.dark"), stageClass: "embed-preview__stage--dark" },
+	] as const;
+}
 
 export interface PreviewPageInput {
 	embedOrigin: string;
@@ -24,7 +26,7 @@ export interface PreviewPageInput {
 
 export function PreviewPage(input: PreviewPageInput): PageBody {
 	const pageUrl = `${input.embedOrigin}/preview`;
-	const stages = PREVIEW_STAGES.map((stage) => ({
+	const stages = previewStages().map((stage) => ({
 		...stage,
 		rows: SNIPPET_VARIANTS.map((variant) => ({
 			label: t("embedPreview.rowLabel", { variant: variant.toUpperCase() }),

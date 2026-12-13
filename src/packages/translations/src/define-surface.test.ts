@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
-import { combineSurfaces, defineSurface, fill, lookupMessage, placeholdersOf, translator } from "./define-surface";
-import { DEFAULT_LOCALE } from "./locale";
-import type { LocaleOf } from "./message.types";
+import {
+	bindTranslator,
+	combineSurfaces,
+	defineSurface,
+	fill,
+	lookupMessage,
+	placeholdersOf,
+	translator,
+} from "./define-surface";
+import { DEFAULT_LOCALE, type SupportedLocale } from "./locale";
+import type { LocaleOverrides } from "./message.types";
 
 const sample = defineSurface({
 	purpose: "A surface used only by these tests",
@@ -14,7 +22,7 @@ const sample = defineSurface({
 			blank: "",
 		},
 	},
-	otherLocales: {},
+	otherLocales: { "en-AU": {} },
 });
 
 describe("defineSurface", () => {
@@ -24,13 +32,13 @@ describe("defineSurface", () => {
 	});
 
 	it("refuses a surface with no purpose", () => {
-		assert.throws(() => defineSurface({ purpose: " ", defaultMessages: {}, otherLocales: {} }), /must state its purpose/);
+		assert.throws(() => defineSurface({ purpose: " ", defaultMessages: {}, otherLocales: { "en-AU": {} } }), /must state its purpose/);
 	});
 
 	it("refuses a key that holds a dot, since keys are dotted paths", () => {
 		const messages = { "page.title": "Title" };
 		assert.throws(
-			() => defineSurface({ purpose: "Dots", defaultMessages: messages, otherLocales: {} }),
+			() => defineSurface({ purpose: "Dots", defaultMessages: messages, otherLocales: { "en-AU": {} } }),
 			/"page.title" under "" must be non-empty and contain no dot/,
 		);
 	});
@@ -39,7 +47,7 @@ describe("defineSurface", () => {
 		const messages = { page: { count: 3 } };
 		assert.throws(
 			// @ts-expect-error -- a number is not a message
-			() => defineSurface({ purpose: "Numbers", defaultMessages: messages, otherLocales: {} }),
+			() => defineSurface({ purpose: "Numbers", defaultMessages: messages, otherLocales: { "en-AU": {} } }),
 			/"page.count" must be a string or a nested tree/,
 		);
 	});
@@ -52,7 +60,7 @@ describe("defineSurface", () => {
 					nonEmpty: true,
 					// @ts-expect-error -- an empty title is refused at compile time too
 					defaultMessages: { action: { save: "" } },
-					otherLocales: {},
+					otherLocales: { "en-AU": {} },
 				}),
 			/en-US "action.save" must not be empty/,
 		);
@@ -61,7 +69,7 @@ describe("defineSurface", () => {
 				purpose: "Titles",
 				nonEmpty: true,
 				defaultMessages: { action: { save: "Save" } },
-				otherLocales: {},
+				otherLocales: { "en-AU": {} },
 			}),
 		);
 	});
@@ -71,40 +79,48 @@ describe("defineSurface", () => {
 		const define = (other: object) =>
 			defineSurface({ purpose: "Locales", defaultMessages, otherLocales: { "en-AU": other } });
 
-		it("is kept when it carries every key with the same placeholders", () => {
-			const surface = define({ page: { greeting: "G'day, {name}", title: "Title" } });
+		it("takes an override over the en-US message", () => {
+			const surface = define({ page: { greeting: "G'day, {name}" } });
 			assert.equal(lookupMessage(surface.locales["en-AU"], "page.greeting"), "G'day, {name}");
 		});
 
-		it("is refused when it misses a key", () => {
-			assert.throws(() => define({ page: { greeting: "G'day, {name}" } }), /en-AU "page" must have exactly the keys greeting, title/);
+		it("inherits every key it does not override from en-US", () => {
+			const surface = define({ page: { greeting: "G'day, {name}" } });
+			assert.equal(lookupMessage(surface.locales["en-AU"], "page.title"), "Title");
+			assert.deepEqual(define({}).locales["en-AU"], defaultMessages);
 		});
 
 		it("is refused when it adds a key", () => {
-			assert.throws(() => define({ page: { greeting: "G'day, {name}", title: "T", extra: "X" } }), /exactly the keys/);
-			assert.throws(() => define({ page: { greeting: "G'day, {name}", title: "T" }, more: {} }), /en-AU "\(root\)"/);
+			assert.throws(() => define({ page: { extra: "X" } }), /en-AU "page" must have exactly the keys greeting, title/);
+			assert.throws(() => define({ more: {} }), /en-AU "\(root\)"/);
 		});
 
 		it("is refused when it drops or renames a placeholder", () => {
-			assert.throws(() => define({ page: { greeting: "G'day, {nme}", title: "Title" } }), /must use the placeholders \{name\}/);
+			assert.throws(() => define({ page: { greeting: "G'day, {nme}" } }), /must use the placeholders \{name\}/);
 		});
 
 		it("is refused when a string becomes a tree or a tree a string", () => {
-			assert.throws(() => define({ page: { greeting: { one: "a" }, title: "Title" } }), /"page.greeting" must be a string/);
+			assert.throws(() => define({ page: { greeting: { one: "a" } } }), /"page.greeting" must be a string/);
 			assert.throws(() => define({ page: "Page" }), /"page" must be a nested tree/);
 		});
 
-		it("is refused at compile time when it misses a key, adds one or drops a placeholder", () => {
-			type Other = LocaleOf<typeof defaultMessages>;
-			// @ts-expect-error -- title is missing
-			const missing: Other = { page: { greeting: "G'day, {name}" } };
+		it("is refused at compile time when it adds a key or drops a placeholder", () => {
+			type Other = LocaleOverrides<typeof defaultMessages>;
 			// @ts-expect-error -- extra is not an en-US key
-			const excess: Other = { page: { greeting: "G'day, {name}", title: "T", extra: "X" } };
+			const excess: Other = { page: { greeting: "G'day, {name}", extra: "X" } };
 			// @ts-expect-error -- {name} is dropped
-			const dropped: Other = { page: { greeting: "G'day, mate", title: "T" } };
-			const kept: Other = { page: { greeting: "G'day, {name}!", title: "" } };
-			assert.ok([missing, excess, dropped, kept]);
+			const dropped: Other = { page: { greeting: "G'day, mate" } };
+			const kept: Other = { page: { title: "" } };
+			assert.ok([excess, dropped, kept, {} satisfies Other]);
 		});
+	});
+
+	it("refuses a surface that omits a supported locale", () => {
+		assert.throws(
+			// @ts-expect-error -- en-AU must be decided
+			() => defineSurface({ purpose: "Missing", defaultMessages: { page: { title: "T" } }, otherLocales: {} }),
+			/The surface "Missing" has no messages for en-AU/,
+		);
 	});
 
 	it("refuses a locale that is supported but has no messages", () => {
@@ -156,13 +172,52 @@ describe("translator", () => {
 		const broken = defineSurface({
 			purpose: "Broken plurals",
 			defaultMessages: { page: { nested: { one: { deeper: "x" }, other: "y" }, partial: { other: "{count} items" } } },
-			otherLocales: {},
+			otherLocales: { "en-AU": {} },
 		});
 		const plural = translator(broken, DEFAULT_LOCALE).tPlural;
 		// @ts-expect-error -- nested is not plural-shaped
 		assert.throws(() => plural("page.nested", { count: 1 }), /The "one" form at "page.nested" must be a string/);
 		// @ts-expect-error -- partial is not plural-shaped
 		assert.throws(() => plural("page.partial", { count: 1 }), /No en-US "one" form at "page.partial"/);
+	});
+});
+
+describe("bindTranslator", () => {
+	const regional = defineSurface({
+		purpose: "Regional spellings used only by these tests",
+		defaultMessages: {
+			page: {
+				heading: "Choose a color",
+				shared: "Saved",
+				items: { one: "{count} favorite", other: "{count} favorites" },
+			},
+		},
+		otherLocales: { "en-AU": { page: { heading: "Choose a colour", items: { other: "{count} favourites" } } } },
+	});
+
+	it("reads the locale on every call", () => {
+		let locale: SupportedLocale = "en-US";
+		const { t } = bindTranslator({ surface: regional, localeOf: () => locale });
+		assert.equal(t("page.heading"), "Choose a color");
+		locale = "en-AU";
+		assert.equal(t("page.heading"), "Choose a colour");
+		assert.equal(t("page.shared"), "Saved");
+	});
+
+	it("picks plural forms per locale", () => {
+		let locale: SupportedLocale = "en-AU";
+		const { tPlural } = bindTranslator({ surface: regional, localeOf: () => locale });
+		assert.equal(tPlural("page.items", { count: 1 }), "1 favorite");
+		assert.equal(tPlural("page.items", { count: 3 }), "3 favourites");
+		locale = "en-US";
+		assert.equal(tPlural("page.items", { count: 3 }), "3 favorites");
+		assert.equal(tPlural("page.items", { count: 4 }), "4 favorites");
+	});
+
+	it("refuses a call in a locale the surface has no messages for", () => {
+		const { t, tPlural } = bindTranslator({ surface: { ...regional, locales: {} }, localeOf: () => "en-AU" });
+		assert.throws(() => t("page.heading"), /has no messages for en-AU/);
+		assert.throws(() => tPlural("page.items", { count: 1 }), /has no messages for en-AU/);
 	});
 });
 
@@ -191,7 +246,7 @@ describe("fill", () => {
 });
 
 describe("combineSurfaces", () => {
-	const other = defineSurface({ purpose: "Another", defaultMessages: { footer: { link: "Help" } }, otherLocales: {} });
+	const other = defineSurface({ purpose: "Another", defaultMessages: { footer: { link: "Help" } }, otherLocales: { "en-AU": {} } });
 	const catalog = combineSurfaces({ sample, other });
 
 	it("finds a string message by its dotted key", () => {
@@ -206,7 +261,7 @@ describe("combineSurfaces", () => {
 	});
 
 	it("refuses two surfaces that share a page namespace", () => {
-		const clash = defineSurface({ purpose: "Clash", defaultMessages: { footer: { other: "x" } }, otherLocales: {} });
+		const clash = defineSurface({ purpose: "Clash", defaultMessages: { footer: { other: "x" } }, otherLocales: { "en-AU": {} } });
 		assert.throws(() => combineSurfaces({ other, clash }), /"footer" is defined by both other and clash/);
 	});
 

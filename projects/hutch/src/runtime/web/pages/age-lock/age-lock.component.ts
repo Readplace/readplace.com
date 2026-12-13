@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 import { type PageBody, render } from "@packages/web-shell";
 import { AUTH_STYLES } from "../../auth/auth.styles";
@@ -13,7 +13,7 @@ const UNLOCK_TEMPLATE = readFileSync(join(__dirname, "age-unlock.template.html")
 const UNLOCK_DONE_TEMPLATE = readFileSync(join(__dirname, "age-unlock-done.template.html"), "utf-8");
 const UNLOCK_INVALID_TEMPLATE = readFileSync(join(__dirname, "age-unlock-invalid.template.html"), "utf-8");
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAccount);
 
 function agePage(page: { seo: "paused" | "unlock"; bodyClass: string; html: string; statusCode: number }): PageBody {
 	return {

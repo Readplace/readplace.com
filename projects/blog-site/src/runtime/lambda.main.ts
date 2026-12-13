@@ -7,7 +7,7 @@ import compression from "compression";
 import { Logger, consoleLogger } from "@packages/logger";
 import { createDynamoDocumentClient } from "@packages/storage-client";
 import { GlobalNav, HtmxOmitted } from "@packages/web-shell";
-import { initResolveWebsiteLogin } from "@packages/web-session";
+import { initResolveWebsiteLogin, initSetUserLocale } from "@packages/web-session";
 import { type AnalyticsEvent, isHttpsOrigin } from "@packages/web-analytics";
 import serverless from "serverless-http";
 import { createBlogApp, PORT } from "./app";
@@ -17,9 +17,12 @@ const lambda = !!getEnv("AWS_LAMBDA_FUNCTION_NAME");
 
 const logger = Logger.from(consoleLogger);
 
+const client = createDynamoDocumentClient();
+const sessionsTableName = requireEnv("DYNAMODB_SESSIONS_TABLE");
+
 const resolveLogin = initResolveWebsiteLogin({
-	client: createDynamoDocumentClient(),
-	sessionsTableName: requireEnv("DYNAMODB_SESSIONS_TABLE"),
+	client,
+	sessionsTableName,
 	salt: requireEnv("ANALYTICS_SALT"),
 	now: () => new Date(),
 	logger,
@@ -45,6 +48,11 @@ const application = express()
 			},
 			{
 				resolveLogin,
+				setUserLocale: initSetUserLocale({
+					client,
+					usersTableName: requireEnv("DYNAMODB_USERS_TABLE"),
+					sessionsTableName,
+				}),
 				analyticsLogger: Logger.fromJSON<AnalyticsEvent>(),
 				salt: requireEnv("ANALYTICS_SALT"),
 				now: () => new Date(),

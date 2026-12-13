@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderToast, withInternalTracking } from "@packages/web-shell";
 import { renderRetiredDeletionDecisionsOob } from "./readlist-card/delete-confirm.component";
@@ -6,7 +6,7 @@ import type { StatusFlash } from "./readlist.error";
 import type { ReadlistUrlState } from "./readlist.url";
 import { buildReadlistCountsUrl, readlistReturnQuery } from "./readlist.url";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 /** Long enough to read the message and reach for Undo, short enough not to
  * linger; the global toast.client script removes it after this delay. */

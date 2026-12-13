@@ -916,7 +916,7 @@ describe("GET /install client detection", () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(harness.server).get("/install").set("User-Agent", MACOS_FIREFOX);
 
-		expect(response.headers.vary).toBe("Accept, User-Agent");
+		expect(response.headers.vary).toBe("Accept, Accept-Language, User-Agent");
 	});
 
 	it("answers a crawler at the canonical URL instead of redirecting it, because Googlebot carries a Chrome token and the sitemap submits this exact URL", async () => {

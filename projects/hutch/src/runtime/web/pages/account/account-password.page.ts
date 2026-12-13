@@ -15,17 +15,17 @@ import type {
 } from "@packages/provider-contracts/auth";
 import type { RevokeOtherUserOAuthGrants } from "@packages/provider-contracts/oauth";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 import { SESSION_COOKIE_NAME } from "@packages/web-session";
 import { requireCspNonce, sendComponent, withInternalTracking } from "@packages/web-shell";
 import { ChangePasswordPage, renderChangePasswordForm } from "../../auth/auth.component";
 import {
-	CONFIRM_PASSWORD_MISSING_MESSAGE,
-	CURRENT_PASSWORD_MISSING_MESSAGE,
+	confirmPasswordMissingMessage,
+	currentPasswordMissingMessage,
 	ChangePasswordSchema,
-	PASSWORDS_MISMATCH_MESSAGE,
-	PASSWORD_TOO_SHORT_MESSAGE,
+	passwordsMismatchMessage,
+	passwordTooShortMessage,
 } from "../../auth/auth.schema";
 import { flattenZodErrors } from "../../auth/flatten-zod-errors";
 import { type VerifyAccountPasswordResult, initVerifyAccountPassword } from "../../auth/sign-in-with-password";
@@ -44,7 +44,7 @@ import {
 } from "./account.url";
 import { accountPageScripts } from "./account.component";
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAccount);
 
 const ACCOUNT_PASSWORD_SOURCE = "account-password";
 const CHANGE_PASSWORD_CARD_SELECTOR = "#change-password-card";
@@ -52,14 +52,16 @@ const LOGIN_URL = "/login";
 
 const ChangePasswordRefusalSchema = z.enum(CHANGE_PASSWORD_REFUSALS);
 
-const REFUSAL_ERRORS: Record<ChangePasswordRefusal, ComponentError> = {
-	"current-missing": { fieldName: "currentPassword", message: CURRENT_PASSWORD_MISSING_MESSAGE },
-	"current-incorrect": { fieldName: "currentPassword", message: t("accountPassword.currentIncorrect") },
-	"too-many-attempts": { fieldName: "currentPassword", message: t("accountPassword.tooManyAttempts") },
-	"password-short": { fieldName: "password", message: PASSWORD_TOO_SHORT_MESSAGE },
-	"confirm-missing": { fieldName: "confirmPassword", message: CONFIRM_PASSWORD_MISSING_MESSAGE },
-	mismatch: { fieldName: "confirmPassword", message: PASSWORDS_MISMATCH_MESSAGE },
-};
+function refusalErrors(): Record<ChangePasswordRefusal, ComponentError> {
+	return {
+		"current-missing": { fieldName: "currentPassword", message: currentPasswordMissingMessage() },
+		"current-incorrect": { fieldName: "currentPassword", message: t("accountPassword.currentIncorrect") },
+		"too-many-attempts": { fieldName: "currentPassword", message: t("accountPassword.tooManyAttempts") },
+		"password-short": { fieldName: "password", message: passwordTooShortMessage() },
+		"confirm-missing": { fieldName: "confirmPassword", message: confirmPasswordMissingMessage() },
+		mismatch: { fieldName: "confirmPassword", message: passwordsMismatchMessage() },
+	};
+}
 
 const VERIFY_REFUSALS: Record<Exclude<VerifyAccountPasswordResult, { ok: true }>["reason"], ChangePasswordRefusal> = {
 	"invalid-credentials": "current-incorrect",
@@ -90,14 +92,14 @@ function submittedText(value: unknown): string {
 
 function refusalNaming(error: ComponentError): ChangePasswordRefusal {
 	const refusal = CHANGE_PASSWORD_REFUSALS.find(
-		(code) => REFUSAL_ERRORS[code].fieldName === error.fieldName && REFUSAL_ERRORS[code].message === error.message,
+		(code) => refusalErrors()[code].fieldName === error.fieldName && refusalErrors()[code].message === error.message,
 	);
 	assert(refusal, `no change-password refusal names ${error.fieldName}: ${error.message}`);
 	return refusal;
 }
 
 function refuse(refusal: ChangePasswordRefusal): ChangePasswordOutcome {
-	return { refusal, errors: [REFUSAL_ERRORS[refusal]] };
+	return { refusal, errors: [refusalErrors()[refusal]] };
 }
 
 function answerChangePassword(
@@ -181,7 +183,7 @@ export function initAccountPasswordRoutes(deps: {
 				source: ACCOUNT_PASSWORD_SOURCE,
 				content: "back-to-account",
 			}),
-			errors: refusal.success ? [REFUSAL_ERRORS[refusal.data]] : undefined,
+			errors: refusal.success ? [refusalErrors()[refusal.data]] : undefined,
 			scripts: accountPageScripts(markers),
 		});
 		if (markers.appShell) {

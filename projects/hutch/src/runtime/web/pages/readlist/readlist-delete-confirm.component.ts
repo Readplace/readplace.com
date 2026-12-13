@@ -1,9 +1,9 @@
 import { type ReadlistSlug, DEFAULT_READLIST } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 export function readlistDeleteConfirmPopoverId(readlist: ReadlistSlug): string {
 	return `readlist-remove-confirm-${readlist}`;
@@ -44,17 +44,21 @@ const MOVE_OR_DELETE_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions r
 	</div>
 </form>`;
 
-const PLAIN_QUESTION: ReadlistDeleteQuestion = {
-	title: t("readlistDeleteConfirm.plain.title"),
-	body: t("readlistDeleteConfirm.plain.body", { all: DEFAULT_READLIST.label }),
-	actionsTemplate: PLAIN_ACTIONS_TEMPLATE,
-};
+function plainQuestion(): ReadlistDeleteQuestion {
+	return {
+		title: t("readlistDeleteConfirm.plain.title"),
+		body: t("readlistDeleteConfirm.plain.body", { all: DEFAULT_READLIST.label }),
+		actionsTemplate: PLAIN_ACTIONS_TEMPLATE,
+	};
+}
 
-const MOVE_OR_DELETE_QUESTION: ReadlistDeleteQuestion = {
-	title: t("readlistDeleteConfirm.moveOrDelete.title"),
-	body: t("readlistDeleteConfirm.moveOrDelete.body"),
-	actionsTemplate: MOVE_OR_DELETE_ACTIONS_TEMPLATE,
-};
+function moveOrDeleteQuestion(): ReadlistDeleteQuestion {
+	return {
+		title: t("readlistDeleteConfirm.moveOrDelete.title"),
+		body: t("readlistDeleteConfirm.moveOrDelete.body"),
+		actionsTemplate: MOVE_OR_DELETE_ACTIONS_TEMPLATE,
+	};
+}
 
 export function renderReadlistDeleteConfirm(input: {
 	slug: ReadlistSlug;
@@ -66,7 +70,7 @@ export function renderReadlistDeleteConfirm(input: {
 }): string {
 	const popoverId = readlistDeleteConfirmPopoverId(input.slug);
 	const question =
-		input.holdsArticles && input.destinations.length > 0 ? MOVE_OR_DELETE_QUESTION : PLAIN_QUESTION;
+		input.holdsArticles && input.destinations.length > 0 ? moveOrDeleteQuestion() : plainQuestion();
 	return renderConfirmPopover({
 		id: popoverId,
 		key: "readlist-delete",

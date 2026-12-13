@@ -3,9 +3,25 @@
 Every user-facing string Readplace shows, one module per surface and locale. The en-US tree of a surface defines its shape; every other locale in `SUPPORTED_LOCALES` must carry the same keys and the same `{name}` placeholders, or the package does not compile.
 
 - Web templates: `{{t "page.component.element" name=value}}` (registered by `@packages/web-shell`).
-- TypeScript: `const { t, tPlural } = translator(surface, DEFAULT_LOCALE)`.
+- TypeScript: `const { t, tPlural } = readerTranslator(surface)` from `@packages/translations/reader-locale`. It reads the reader's locale on every call, so it may be bound at module scope, but a module-level constant that calls `t()` runs once at load and freezes en-US: compute copy in a function. `translator(surface, DEFAULT_LOCALE)` is kept only for text stored and matched later (`hutch-stored`), the browser extension, tests and e2e expectations.
 - Plurals are `{ one, other }` sub-keys chosen with `Intl.PluralRules`; values never contain HTML.
 - `@packages/translations/copy-checker` reports literal copy left in a template; each web deployable's `copy.test.ts` runs it over the directories listed in its `MIGRATED_DIRECTORIES`.
+
+## The reader's locale
+
+- `@packages/translations/reader-locale` is Node-only, because it holds the request's locale in `node:async_hooks`. `withReaderLocale(locale, run)` runs work inside a locale; `currentReaderLocale()` and every `readerTranslator` answer `DEFAULT_LOCALE` outside one, so a missed scope shows en-US, never a blank. Never import it into a file a browser bundle reaches: client code reads `supportedLocaleOrDefault(document.documentElement.lang)` from `@packages/translations/locale`.
+- Each deployable negotiates the locale per request: the account's stored choice or the signed-out `readplace_locale` cookie, then `Accept-Language`, then `DEFAULT_LOCALE`. Email entry functions take a required `locale`, read from the recipient row or `DEFAULT_LOCALE`, because no request names the reader.
+- Pricing renders the same in every locale.
+
+## Adding a locale
+
+1. Add its tag to `SUPPORTED_LOCALES`, after `DEFAULT_LOCALE`, which stays first.
+2. Give every surface's `otherLocales` an entry for it: an `{locale}.ts` file of `LocaleOverrides` beside `en-US.ts` where any key differs, or `{}`. Overrides merge over en-US, and `defineSurface` rejects an unknown key or a changed `{name}` placeholder at load. en-AU overrides only keys whose en-US value holds a US spelling.
+3. A locale that must not inherit US spelling gets a test like `en-au-spelling.test.ts`, which walks every reader-facing surface's tree for that locale.
+4. Give the Account page's Language dropdown map its entry (grep hutch for `satisfies Record<SupportedLocale`); the compile fails until it has one. Add the country name key to every locale.
+5. Add the locale to the iOS String Catalog and the Android `values-<lang>-r<REGION>/` resources where a native string differs.
+
+## Surfaces
 
 | Surface | Purpose |
 |---|---|

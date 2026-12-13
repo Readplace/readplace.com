@@ -6,26 +6,28 @@ import { SIREN_MEDIA_TYPE, type SirenAction, sirenError } from "../../api/siren"
 import { tagSaveRefusal } from "../../shared/save-refusal";
 import { megabytesLabel } from "../../shared/bytes-to-mb";
 import { READLIST_PATH } from "./readlist.url";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchApi } from "@packages/translations/hutch-api";
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
-export const SAVE_LINK_FALLBACK_ACTION: SirenAction = {
-	name: "save-article",
-	title: t("collection.saveLink"),
-	href: READLIST_PATH,
-	method: "POST",
-	type: "application/json",
-	fields: [{ name: "url", type: "url" }, { name: "pickGesture", type: "hidden" }],
-};
+export function saveLinkFallbackAction(): SirenAction {
+	return {
+		name: "save-article",
+		title: t("collection.saveLink"),
+		href: READLIST_PATH,
+		method: "POST",
+		type: "application/json",
+		fields: [{ name: "url", type: "url" }, { name: "pickGesture", type: "hidden" }],
+	};
+}
 
 interface BodyTooLargeRoute {
 	logLabel: string;
 	sirenError: {
 		code: string;
 		message: (label: string) => string;
-		actions?: SirenAction[];
+		actions?: () => SirenAction[];
 	};
 	refusalCode?: SaveRefusalCode;
 }
@@ -44,7 +46,7 @@ export const SAVE_CONTENT_TOO_LARGE: BodyTooLargeRoute = {
 	sirenError: {
 		code: "content-too-large",
 		message: (label) => t("saveError.contentTooLarge", { limit: label }),
-		actions: [SAVE_LINK_FALLBACK_ACTION],
+		actions: () => [saveLinkFallbackAction()],
 	},
 };
 
@@ -53,7 +55,6 @@ export function initBodyTooLargeHandler(deps: BodyTooLargeRoute & {
 	maxBytes: number;
 }): ErrorRequestHandler {
 	const { maxBytes } = deps;
-	const label = megabytesLabel(maxBytes);
 	return (err, req, res, next) => {
 		if (
 			typeof err === "object" &&
@@ -64,6 +65,7 @@ export function initBodyTooLargeHandler(deps: BodyTooLargeRoute & {
 			err.limit === maxBytes &&
 			wantsSiren(req)
 		) {
+			const label = megabytesLabel(maxBytes);
 			deps.logError(
 				`${deps.logLabel} request body exceeded ${label}`,
 				err instanceof Error ? err : undefined,
@@ -73,7 +75,7 @@ export function initBodyTooLargeHandler(deps: BodyTooLargeRoute & {
 				sirenError({
 					code: deps.sirenError.code,
 					message: deps.sirenError.message(label),
-					actions: deps.sirenError.actions,
+					actions: deps.sirenError.actions?.(),
 				}),
 			);
 			return;

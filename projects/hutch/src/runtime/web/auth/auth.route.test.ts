@@ -17,8 +17,8 @@ import { signupAllowanceSpentMessage } from "./signup-allowance";
 import { completeCheckoutSignup } from "./test-helpers/complete-checkout-signup";
 import { createAccessToken, saveAccessTokenForClient, saveAccessTokenForUser } from "../test-helpers/oauth-token";
 import { AppleTokenResponse } from "../../providers/apple-auth/apple-token";
-import { FIRST_DAYS_STATEMENT, FREE_PLAN_STATEMENT, UPGRADE_STATEMENT } from "../price-statement";
-import { DISPOSABLE_EMAIL_MESSAGE } from "./disposable-email";
+import { firstDaysStatement, freePlanStatement, upgradeStatement } from "../price-statement";
+import { disposableEmailMessage } from "./disposable-email";
 import { SIGNUP_MIN_SUBMIT_MS } from "./validate-signup";
 import { SESSION_COOKIE_NAME, SESSION_TTL_SECONDS } from "@packages/web-session";
 import { LAST_AUTH_PROVIDER_COOKIE_NAME } from "../last-auth-provider";
@@ -28,9 +28,9 @@ import { UserIdSchema } from "@packages/domain/user";
 
 const GOOGLEBOT = "Googlebot/2.1 (+http://www.google.com/bot.html)";
 const FREE_PLAN_HINTS = [
-	{ key: "free-plan", text: FREE_PLAN_STATEMENT },
-	{ key: "first-days", text: FIRST_DAYS_STATEMENT },
-	{ key: "upgrade", text: UPGRADE_STATEMENT },
+	{ key: "free-plan", text: freePlanStatement() },
+	{ key: "first-days", text: firstDaysStatement() },
+	{ key: "upgrade", text: upgradeStatement() },
 ];
 const CONNECTOR_RETURN = encodeURIComponent("/oauth/authorize?client_id=ZQDfp02ea4PGzTvwCR_GGBAsVgKJ1jsm&response_type=code");
 const IOS_RETURN = encodeURIComponent("/oauth/authorize?client_id=ios-app&response_type=code");
@@ -1340,14 +1340,14 @@ describe("Auth routes", () => {
 
 			expect(response.status).toBe(422);
 			const doc = new JSDOM(response.text).window.document;
-			expect(doc.querySelector('[data-test-error="email"]')?.textContent).toBe(DISPOSABLE_EMAIL_MESSAGE);
+			expect(doc.querySelector('[data-test-error="email"]')?.textContent).toBe(disposableEmailMessage());
 
 			const emailInput = doc.querySelector('input[name="email"]');
 			assert(emailInput, "email input must be rendered");
 			expect(emailInput.getAttribute("aria-invalid")).toBe("true");
 			const emailErrorId = emailInput.getAttribute("aria-describedby");
 			assert(emailErrorId, "an invalid email input must point at its error message");
-			expect(doc.getElementById(emailErrorId)?.textContent).toBe(DISPOSABLE_EMAIL_MESSAGE);
+			expect(doc.getElementById(emailErrorId)?.textContent).toBe(disposableEmailMessage());
 
 			const passwordInput = doc.querySelector('input[name="password"]');
 			assert(passwordInput, "password input must be rendered");
@@ -2674,4 +2674,41 @@ describe("Auth routes", () => {
 			expect(await harness.auth.findUserByEmail("apple-allowance@example.com")).toBeNull();
 		}, 30000);
 	});
+});
+
+describe("the reader's chosen language on password signup and login", () => {
+	it("stores the language cookie's choice on the account a password signup creates", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+		const response = await request(harness.server)
+			.post("/signup")
+			.set("User-Agent", BROWSER_USER_AGENT)
+			.set("Cookie", "readplace_locale=en-AU")
+			.type("form")
+			.send({ email: "aussie-signup@example.com", password: "password123", loadedAt: freshLoadedAt() });
+
+		expect(response.status).toBe(303);
+		const lookup = await harness.auth.findUserByEmail("aussie-signup@example.com");
+		assert(lookup, "signup must persist a user");
+		const user = await harness.auth.findUserById(lookup.userId);
+		expect(user?.locale).toBe("en-AU");
+	}, 30000);
+
+	it("leaves an existing account's language as it was when the reader logs in with the language cookie", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		await harness.auth.createUser({ email: "aussie-login@example.com", password: "password123" });
+		const existing = await harness.auth.findUserByEmail("aussie-login@example.com");
+		assert(existing, "the account must exist before login");
+
+		const response = await request(harness.server)
+			.post("/login")
+			.set("User-Agent", BROWSER_USER_AGENT)
+			.set("Cookie", "readplace_locale=en-AU")
+			.type("form")
+			.send({ email: "aussie-login@example.com", password: "password123" });
+
+		expect(response.status).toBe(303);
+		const user = await harness.auth.findUserById(existing.userId);
+		expect(user?.locale).toBeUndefined();
+	}, 30000);
 });

@@ -9,6 +9,7 @@ const app = createBlogApp(
 	{ staticBaseUrl: "", liveReload: false, renderNav: GlobalNav, htmx: HtmxOmitted },
 	{
 		resolveLogin: async () => ({ isAuthenticated: false }),
+		setUserLocale: async () => true,
 		analyticsLogger: { info: () => {}, error: () => {}, warn: () => {}, debug: () => {} },
 		salt: "test-salt",
 		now: () => new Date("2026-07-01T00:00:00.000Z"),

@@ -19,12 +19,14 @@ import type { RecordEngagementActivity } from "@packages/provider-contracts/enga
 import type {
 	FindUserById,
 	MarkSessionEmailVerified,
+	SetUserLocale,
 } from "@packages/provider-contracts/auth";
 import type { FindSubscriptionByUserId } from "@packages/provider-contracts/subscription-providers";
 import type { UserId } from "@packages/domain/user";
 import type { SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { ResolveLogin } from "@packages/web-session";
+import { readerLocaleCookie, readerLocaleMiddleware } from "@packages/web-shell/reader-locale-negotiation";
 import { initResolveVerificationStatus } from "@packages/web-session";
 import type { Logger, LogError } from "@packages/logger";
 import {
@@ -65,6 +67,7 @@ export function createInboxApp(
 		resolveLogin: ResolveLogin;
 		findUserById: FindUserById;
 		markSessionEmailVerified: MarkSessionEmailVerified;
+		setUserLocale: SetUserLocale;
 		findSubscriptionByUserId: FindSubscriptionByUserId;
 		inboxAddressStore: InboxAddressStore;
 		inboxEmailStore: InboxEmailStore;
@@ -151,9 +154,21 @@ export function createInboxApp(
 		if (login.isAuthenticated && !login.ageLocked) {
 			req.userId = login.userId;
 			req.emailVerified = login.emailVerified;
+			req.chosenLocale = login.locale;
 		}
 		next();
 	});
+
+	app.use(
+		readerLocaleMiddleware({
+			readerOf: async (req) =>
+				req.userId === undefined
+					? { kind: "signed-out", cookie: readerLocaleCookie.read(req) }
+					: { kind: "signed-in", userId: req.userId, chosen: req.chosenLocale },
+			storeSignedInChoice: deps.setUserLocale,
+			secureCookies: deps.secureCookies,
+		}),
+	);
 
 	app.use(
 		initResolveVerificationStatus({

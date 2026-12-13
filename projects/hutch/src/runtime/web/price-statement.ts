@@ -1,27 +1,41 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchAccount } from "@packages/translations/hutch-account";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
-import { PRICING_PLANS } from "@packages/web-shell";
+import { pricingPlans } from "@packages/web-shell";
 
 import { STRIPE_TRIAL_PERIOD_DAYS } from "../domain/stripe/stripe-trial-config";
 
-const { t } = translator(shell, DEFAULT_LOCALE);
-const { t: tAccount } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t } = readerTranslator(shell);
+const { t: tAccount } = readerTranslator(hutchAccount);
 
-export const RENEWAL_PRICES = tAccount("priceStatement.renewalPrices", {
-	yearlyPeriod: PRICING_PLANS.yearly.periodDisplay,
-	yearlyMonthly: PRICING_PLANS.yearly.monthlyDisplay,
-	monthlyPeriod: PRICING_PLANS.monthly.periodDisplay,
-});
+export function renewalPrices(): string {
+	return tAccount("priceStatement.renewalPrices", {
+		yearlyPeriod: pricingPlans().yearly.periodDisplay,
+		yearlyMonthly: pricingPlans().yearly.monthlyDisplay,
+		monthlyPeriod: pricingPlans().monthly.periodDisplay,
+	});
+}
 
-export const PRICE_STATEMENT = t("pricing.trialChoice", { days: STRIPE_TRIAL_PERIOD_DAYS, prices: RENEWAL_PRICES });
+export function priceStatement(): string {
+	return t("pricing.trialChoice", { days: STRIPE_TRIAL_PERIOD_DAYS, prices: renewalPrices() });
+}
 
-export const SAVES_STAY_STATEMENT = tAccount("priceStatement.savesStay");
+export function savesStayStatement(): string {
+	return tAccount("priceStatement.savesStay");
+}
 
-export const FREE_PLAN_STATEMENT = t("pricing.freePlan");
+export function freePlanStatement(): string {
+	return t("pricing.freePlan");
+}
 
-export const FIRST_DAYS_STATEMENT = t("pricing.firstDays", { days: STRIPE_TRIAL_PERIOD_DAYS });
+export function firstDaysStatement(): string {
+	return t("pricing.firstDays", { days: STRIPE_TRIAL_PERIOD_DAYS });
+}
 
-export const UPGRADE_STATEMENT = t("pricing.upgrade", { prices: RENEWAL_PRICES });
+export function upgradeStatement(): string {
+	return t("pricing.upgrade", { prices: renewalPrices() });
+}
 
-export const FREE_PRICE_STATEMENT = `${FREE_PLAN_STATEMENT} ${FIRST_DAYS_STATEMENT} ${UPGRADE_STATEMENT}`;
+export function freePriceStatement(): string {
+	return `${freePlanStatement()} ${firstDaysStatement()} ${upgradeStatement()}`;
+}

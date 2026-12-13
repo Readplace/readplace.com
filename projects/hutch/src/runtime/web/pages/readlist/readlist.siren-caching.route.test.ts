@@ -39,6 +39,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 		);
 		expect(varyFields(response.headers.vary)).toEqual([
 			"accept",
+			"accept-language",
 			"origin",
 			"authorization",
 			"user-agent",
@@ -104,6 +105,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 		]);
 		expect(varyFields(response.headers.vary)).toEqual([
 			"accept",
+			"accept-language",
 			"origin",
 			"authorization",
 			"user-agent",
@@ -126,6 +128,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 		expect(response.headers["cache-control"]).toBe("private, no-cache");
 		expect(varyFields(response.headers.vary)).toEqual([
 			"accept",
+			"accept-language",
 			"origin",
 			"authorization",
 			"user-agent",
@@ -195,7 +198,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 
 		expect(response.status).toBe(200);
 		expect(response.headers["cache-control"]).toBe("private, max-age=5");
-		expect(varyFields(response.headers.vary)).toEqual(["accept", "origin", "cookie"]);
+		expect(varyFields(response.headers.vary)).toEqual(["accept", "accept-language", "origin", "cookie"]);
 		const etag = response.headers.etag;
 		assert(etag, "the browser listing must carry an ETag so a stale copy can revalidate");
 		expect(etag.startsWith('W/"')).toBe(true);

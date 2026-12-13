@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { withInternalTracking } from "@packages/web-shell";
 import type { IconName } from "@packages/ui-icons";
@@ -10,10 +10,10 @@ import { CUSTOM_EMAILS_ORIGIN_PARAM, CUSTOM_EMAILS_PATH } from "@packages/domain
 import type { CustomEmailsOrigin } from "@packages/domain/inbox";
 import { MCP_GUIDE_PATH } from "../../shared/assistant-roster";
 import { MCP_GUIDE_ORIGIN_PARAM, type McpGuideOrigin } from "../mcp";
-import { AI_ASSISTANTS_OR } from "../../shared/client-enumerations";
+import { aiAssistantsOr } from "../../shared/client-enumerations";
 import { ACCOUNT_PLANS_URL } from "../account/account.url";
 import { GMAIL_CONNECT_PATH } from "./gmail-connect.url";
-import { GMAIL_UPGRADE_MESSAGE } from "./gmail-connection-access";
+import { gmailUpgradeMessage } from "./gmail-connection-access";
 import { type UpgradeOffer, type UpgradeStanding, renderedLockFor, standingOf } from "../../shared/upgrade-offer/upgrade-offer";
 import { GMAIL_PATH } from "./gmail.url";
 import { DEVELOPERS_PATH } from "../developers/developers.url";
@@ -35,7 +35,7 @@ export const GMAIL_CONNECT_DISCLAIMER_ID = "gmail-connect-disclaimer";
 
 const INTEGRATIONS_SOURCE = "integrations";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 function trackedAction(
 	action: Omit<IntegrationActionViewModel, "trackSource" | "trackContent">,
@@ -78,82 +78,94 @@ export interface IntegrationsIndexViewModel {
 	alerts: IntegrationsMessageViewModel[];
 }
 
-const STATUS_LABELS: Record<GmailConnectionState, string> = {
-	disconnected: t("integrationsIndex.status.notSetUp"),
-	disconnecting: t("integrationsIndex.status.disconnecting"),
-	revoked: t("integrationsIndex.status.reconnectNeeded"),
-	"filter-failed": t("integrationsIndex.status.needsAttention"),
-	"confirm-failed": t("integrationsIndex.status.needsAttention"),
-	"awaiting-confirmation": t("integrationsIndex.status.stepTwoOfTwo"),
-	"ready-to-filter": t("integrationsIndex.status.notForwardingYet"),
-	filtering: t("integrationsIndex.status.connected"),
-};
+function statusLabels(): Record<GmailConnectionState, string> {
+	return {
+		disconnected: t("integrationsIndex.status.notSetUp"),
+		disconnecting: t("integrationsIndex.status.disconnecting"),
+		revoked: t("integrationsIndex.status.reconnectNeeded"),
+		"filter-failed": t("integrationsIndex.status.needsAttention"),
+		"confirm-failed": t("integrationsIndex.status.needsAttention"),
+		"awaiting-confirmation": t("integrationsIndex.status.stepTwoOfTwo"),
+		"ready-to-filter": t("integrationsIndex.status.notForwardingYet"),
+		filtering: t("integrationsIndex.status.connected"),
+	};
+}
 
-const FINISH_SETUP_ACTION: Omit<IntegrationActionViewModel, "trackSource" | "trackContent"> = {
-	key: "finish-setup",
-	method: "GET",
-	href: GMAIL_PATH,
-	label: t("integrationsIndex.actions.finishSetup"),
-	variant: "primary",
-	fields: [],
-	boost: true,
-};
+function finishSetupAction(): Omit<IntegrationActionViewModel, "trackSource" | "trackContent"> {
+	return {
+		key: "finish-setup",
+		method: "GET",
+		href: GMAIL_PATH,
+		label: t("integrationsIndex.actions.finishSetup"),
+		variant: "primary",
+		fields: [],
+		boost: true,
+	};
+}
 
-const MANAGE_ACTION: Omit<IntegrationActionViewModel, "trackSource" | "trackContent"> = {
-	key: "manage",
-	method: "GET",
-	href: GMAIL_PATH,
-	label: t("integrationsIndex.actions.manage"),
-	variant: "neutral",
-	fields: [],
-	boost: true,
-};
+function manageAction(): Omit<IntegrationActionViewModel, "trackSource" | "trackContent"> {
+	return {
+		key: "manage",
+		method: "GET",
+		href: GMAIL_PATH,
+		label: t("integrationsIndex.actions.manage"),
+		variant: "neutral",
+		fields: [],
+		boost: true,
+	};
+}
 
-const GMAIL_ACTIONS: Record<
+function gmailActions(): Record<
 	GmailConnectionState,
 	Omit<IntegrationActionViewModel, "trackSource" | "trackContent">[]
-> = {
-	disconnected: [{
-		key: "connect",
-		method: "POST",
-		href: GMAIL_CONNECT_PATH,
-		label: t("integrationsIndex.actions.connectGmail"),
-		variant: "primary",
-		fields: [],
-		boost: true,
-		confirmPopoverId: GMAIL_CONNECT_DISCLAIMER_ID,
-	}],
-	disconnecting: [],
-	"awaiting-confirmation": [FINISH_SETUP_ACTION],
-	"confirm-failed": [FINISH_SETUP_ACTION],
-	"ready-to-filter": [MANAGE_ACTION],
-	filtering: [MANAGE_ACTION],
-	"filter-failed": [{ ...MANAGE_ACTION, variant: "primary" }],
-	revoked: [{
-		key: "reconnect",
-		method: "POST",
-		href: GMAIL_CONNECT_PATH,
-		label: t("integrationsIndex.actions.reconnectGmail"),
-		variant: "primary",
-		fields: [],
-		boost: true,
-	}],
-};
+> {
+	return {
+		disconnected: [{
+			key: "connect",
+			method: "POST",
+			href: GMAIL_CONNECT_PATH,
+			label: t("integrationsIndex.actions.connectGmail"),
+			variant: "primary",
+			fields: [],
+			boost: true,
+			confirmPopoverId: GMAIL_CONNECT_DISCLAIMER_ID,
+		}],
+		disconnecting: [],
+		"awaiting-confirmation": [finishSetupAction()],
+		"confirm-failed": [finishSetupAction()],
+		"ready-to-filter": [manageAction()],
+		filtering: [manageAction()],
+		"filter-failed": [{ ...manageAction(), variant: "primary" }],
+		revoked: [{
+			key: "reconnect",
+			method: "POST",
+			href: GMAIL_CONNECT_PATH,
+			label: t("integrationsIndex.actions.reconnectGmail"),
+			variant: "primary",
+			fields: [],
+			boost: true,
+		}],
+	};
+}
 
-export const GMAIL_CONNECT_ERRORS: Record<string, string> = {
-	oauth_denied: t("integrationsIndex.connectErrors.denied"),
-	oauth_state: t("integrationsIndex.connectErrors.state"),
-	oauth_scope: t("integrationsIndex.connectErrors.scope"),
-	oauth_metadata_scope: t("integrationsIndex.connectErrors.metadataScope"),
-	oauth_metadata_scope_first_connect: t("integrationsIndex.connectErrors.metadataScopeFirstConnect"),
-	oauth_account_changed: t("integrationsIndex.connectErrors.accountChanged"),
-	oauth_exchange: t("integrationsIndex.connectErrors.exchange"),
-	oauth_signed_out: t("integrationsIndex.connectErrors.signedOut"),
-};
+export function gmailConnectErrors(): Record<string, string> {
+	return {
+		oauth_denied: t("integrationsIndex.connectErrors.denied"),
+		oauth_state: t("integrationsIndex.connectErrors.state"),
+		oauth_scope: t("integrationsIndex.connectErrors.scope"),
+		oauth_metadata_scope: t("integrationsIndex.connectErrors.metadataScope"),
+		oauth_metadata_scope_first_connect: t("integrationsIndex.connectErrors.metadataScopeFirstConnect"),
+		oauth_account_changed: t("integrationsIndex.connectErrors.accountChanged"),
+		oauth_exchange: t("integrationsIndex.connectErrors.exchange"),
+		oauth_signed_out: t("integrationsIndex.connectErrors.signedOut"),
+	};
+}
 
-export const GMAIL_NOTICES: Record<string, string> = {
-	gmail_disconnected: t("integrationsIndex.gmailDisconnectedNotice"),
-};
+export function gmailNotices(): Record<string, string> {
+	return {
+		gmail_disconnected: t("integrationsIndex.gmailDisconnectedNotice"),
+	};
+}
 
 function messagesFor(table: Record<string, string>, code: string | undefined): IntegrationsMessageViewModel[] {
 	if (code === undefined) return [];
@@ -172,37 +184,41 @@ function gmailRow(connection: GmailConnection | undefined): IntegrationRowViewMo
 		beta: true,
 		accountEmail: connection?.accountEmail,
 		statusKey: state,
-		statusLabel: STATUS_LABELS[state],
+		statusLabel: statusLabels()[state],
 		statusModifier: `integrations__status--${state}`,
 		locks: [],
-		actions: GMAIL_ACTIONS[state].map(trackedAction),
+		actions: gmailActions()[state].map(trackedAction),
 	};
 }
 
-const GMAIL_UPGRADE_ACTIONS: Record<UpgradeStanding, IntegrationActionViewModel[]> = {
-	open: [],
-	"needs-upgrade": [],
-	withheld: [trackedAction({
-		key: "upgrade-gmail",
-		method: "GET",
-		href: ACCOUNT_PLANS_URL,
-		label: t("integrationsIndex.actions.upgrade"),
-		variant: "primary",
-		fields: [],
-		boost: true,
-	})],
-};
+function gmailUpgradeActions(): Record<UpgradeStanding, IntegrationActionViewModel[]> {
+	return {
+		open: [],
+		"needs-upgrade": [],
+		withheld: [trackedAction({
+			key: "upgrade-gmail",
+			method: "GET",
+			href: ACCOUNT_PLANS_URL,
+			label: t("integrationsIndex.actions.upgrade"),
+			variant: "primary",
+			fields: [],
+			boost: true,
+		})],
+	};
+}
 
-export const GMAIL_LOCK_LABELS: Record<GmailConnectionState, string> = {
-	disconnected: t("integrationsIndex.actions.connectGmail"),
-	disconnecting: t("integrationsIndex.actions.connectGmail"),
-	revoked: t("integrationsIndex.actions.connectGmail"),
-	"awaiting-confirmation": t("integrationsIndex.actions.keepGmailConnected"),
-	"confirm-failed": t("integrationsIndex.actions.keepGmailConnected"),
-	"ready-to-filter": t("integrationsIndex.actions.keepGmailConnected"),
-	"filter-failed": t("integrationsIndex.actions.keepGmailConnected"),
-	filtering: t("integrationsIndex.actions.keepGmailConnected"),
-};
+export function gmailLockLabels(): Record<GmailConnectionState, string> {
+	return {
+		disconnected: t("integrationsIndex.actions.connectGmail"),
+		disconnecting: t("integrationsIndex.actions.connectGmail"),
+		revoked: t("integrationsIndex.actions.connectGmail"),
+		"awaiting-confirmation": t("integrationsIndex.actions.keepGmailConnected"),
+		"confirm-failed": t("integrationsIndex.actions.keepGmailConnected"),
+		"ready-to-filter": t("integrationsIndex.actions.keepGmailConnected"),
+		"filter-failed": t("integrationsIndex.actions.keepGmailConnected"),
+		filtering: t("integrationsIndex.actions.keepGmailConnected"),
+	};
+}
 
 function gmailUpgradeRow(input: { connection: GmailConnection | undefined; offer: UpgradeOffer | undefined }): IntegrationRowViewModel {
 	const row = gmailRow(input.connection);
@@ -210,19 +226,19 @@ function gmailUpgradeRow(input: { connection: GmailConnection | undefined; offer
 		offer: input.offer,
 		gated: true,
 		key: "connect-gmail",
-		label: GMAIL_LOCK_LABELS[gmailConnectionState(input.connection)],
+		label: gmailLockLabels()[gmailConnectionState(input.connection)],
 		controlClass: "btn btn--primary btn--s",
 		source: "connectors",
 	});
 	const managementActions = row.statusKey === "revoked"
-		? GMAIL_ACTIONS["ready-to-filter"].map(trackedAction)
+		? gmailActions()["ready-to-filter"].map(trackedAction)
 		: row.actions.filter((action) => action.method === "GET");
 	return {
 		...row,
-		description: GMAIL_UPGRADE_MESSAGE,
+		description: gmailUpgradeMessage(),
 		locks,
 		actions: [
-			...GMAIL_UPGRADE_ACTIONS[standingOf({ gated: true, offer: input.offer })],
+			...gmailUpgradeActions()[standingOf({ gated: true, offer: input.offer })],
 			...managementActions.map((action): IntegrationActionViewModel => ({ ...action, variant: "secondary" })),
 		],
 	};
@@ -253,19 +269,21 @@ function customEmailsRow(activeCount: number): IntegrationRowViewModel {
 	};
 }
 
-const CUSTOM_EMAILS_UPGRADE_ACTIONS: Record<UpgradeStanding, IntegrationActionViewModel[]> = {
-	open: [],
-	"needs-upgrade": [],
-	withheld: [trackedAction({
-		key: "upgrade-custom-emails",
-		method: "GET",
-		href: ACCOUNT_PLANS_URL,
-		label: t("connectors.customEmails.upgrade"),
-		variant: "primary",
-		fields: [],
-		boost: true,
-	})],
-};
+function customEmailsUpgradeActions(): Record<UpgradeStanding, IntegrationActionViewModel[]> {
+	return {
+		open: [],
+		"needs-upgrade": [],
+		withheld: [trackedAction({
+			key: "upgrade-custom-emails",
+			method: "GET",
+			href: ACCOUNT_PLANS_URL,
+			label: t("connectors.customEmails.upgrade"),
+			variant: "primary",
+			fields: [],
+			boost: true,
+		})],
+	};
+}
 
 function customEmailsUpgradeRow(input: { activeCount: number; offer: UpgradeOffer | undefined }): IntegrationRowViewModel {
 	const row = customEmailsRow(input.activeCount);
@@ -281,7 +299,7 @@ function customEmailsUpgradeRow(input: { activeCount: number; offer: UpgradeOffe
 			source: "connectors",
 		}),
 		actions: [
-			...CUSTOM_EMAILS_UPGRADE_ACTIONS[standingOf({ gated: true, offer: input.offer })],
+			...customEmailsUpgradeActions()[standingOf({ gated: true, offer: input.offer })],
 			...row.actions.map((action): IntegrationActionViewModel => ({ ...action, variant: "secondary" })),
 		],
 	};
@@ -289,26 +307,28 @@ function customEmailsUpgradeRow(input: { activeCount: number; offer: UpgradeOffe
 
 const MCP_GUIDE_FROM_CONNECTORS = { name: MCP_GUIDE_ORIGIN_PARAM, value: "connectors" satisfies McpGuideOrigin };
 
-const AI_ASSISTANT_ACTIONS: Record<SetupState, Omit<IntegrationActionViewModel, "trackSource" | "trackContent">> = {
-	"not-set-up": {
-		key: "ai-assistant-setup",
-		method: "GET",
-		href: MCP_GUIDE_PATH,
-		label: t("integrationsIndex.actions.setUp"),
-		variant: "primary",
-		fields: [MCP_GUIDE_FROM_CONNECTORS],
-		boost: false,
-	},
-	active: {
-		key: "ai-assistant-guide",
-		method: "GET",
-		href: MCP_GUIDE_PATH,
-		label: t("integrationsIndex.actions.seeGuide"),
-		variant: "neutral",
-		fields: [MCP_GUIDE_FROM_CONNECTORS],
-		boost: false,
-	},
-};
+function aiAssistantActions(): Record<SetupState, Omit<IntegrationActionViewModel, "trackSource" | "trackContent">> {
+	return {
+		"not-set-up": {
+			key: "ai-assistant-setup",
+			method: "GET",
+			href: MCP_GUIDE_PATH,
+			label: t("integrationsIndex.actions.setUp"),
+			variant: "primary",
+			fields: [MCP_GUIDE_FROM_CONNECTORS],
+			boost: false,
+		},
+		active: {
+			key: "ai-assistant-guide",
+			method: "GET",
+			href: MCP_GUIDE_PATH,
+			label: t("integrationsIndex.actions.seeGuide"),
+			variant: "neutral",
+			fields: [MCP_GUIDE_FROM_CONNECTORS],
+			boost: false,
+		},
+	};
+}
 
 function aiAssistantRow(connectedClientIds: readonly OAuthClientId[]): IntegrationRowViewModel {
 	const connectedCount = connectedClientIds.filter((id) => !isBuiltInOAuthClientId(id)).length;
@@ -316,7 +336,7 @@ function aiAssistantRow(connectedClientIds: readonly OAuthClientId[]): Integrati
 	return {
 		key: "ai-assistant",
 		name: t("integrationsIndex.rows.aiAssistant.name"),
-		description: t("integrationsIndex.rows.aiAssistant.description", { assistants: AI_ASSISTANTS_OR }),
+		description: t("integrationsIndex.rows.aiAssistant.description", { assistants: aiAssistantsOr() }),
 		iconName: "sparkles",
 		beta: false,
 		accountEmail: undefined,
@@ -324,7 +344,7 @@ function aiAssistantRow(connectedClientIds: readonly OAuthClientId[]): Integrati
 		statusLabel: state === "active" ? t("integrationsIndex.status.connectedCount", { count: connectedCount }) : t("integrationsIndex.status.notSetUp"),
 		statusModifier: `integrations__status--${state}`,
 		locks: [],
-		actions: [trackedAction(AI_ASSISTANT_ACTIONS[state])],
+		actions: [trackedAction(aiAssistantActions()[state])],
 	};
 }
 
@@ -362,8 +382,8 @@ export function toIntegrationsIndexViewModel(input: {
 	error?: string;
 	notice?: string;
 }): IntegrationsIndexViewModel {
-	const alerts = messagesFor(GMAIL_CONNECT_ERRORS, input.error);
-	const notices = messagesFor(GMAIL_NOTICES, input.notice);
+	const alerts = messagesFor(gmailConnectErrors(), input.error);
+	const notices = messagesFor(gmailNotices(), input.notice);
 	return {
 		services: [
 			input.canConnectGmail ? gmailRow(input.connection) : gmailUpgradeRow({ connection: input.connection, offer: input.offer }),

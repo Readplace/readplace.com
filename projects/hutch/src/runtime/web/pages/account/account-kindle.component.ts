@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import type { KindleAddress } from "@packages/domain/user";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 import { type AlertContent, render, renderAlert, withInternalTracking } from "@packages/web-shell";
 import { SEND_EPUB_FROM_ADDRESS } from "../../shared/epub/send-article-epub";
@@ -10,7 +10,7 @@ import { ACCOUNT_KINDLE_REMOVE_URL, ACCOUNT_KINDLE_SECTION_ID, ACCOUNT_KINDLE_UR
 
 const TEMPLATE = readFileSync(join(__dirname, "account-kindle.template.html"), "utf-8");
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAccount);
 
 const AMAZON_MANAGE_CONTENT_HREF = "https://www.amazon.com/mycd";
 
@@ -36,11 +36,14 @@ export function accountKindleUrl(input: { accountUrl: string; notice: KindleNoti
 	return `${url.pathname}${url.search}#${ACCOUNT_KINDLE_SECTION_ID}`;
 }
 
-const NOTICE_ALERT: Record<KindleNotice, AlertContent | undefined> = {
-	saved: { variant: "success", message: { text: t("accountKindle.address.saved") } },
-	removed: { variant: "success", message: { text: t("accountKindle.address.removed") } },
-	invalid: undefined,
-};
+function noticeAlert(notice: KindleNotice): AlertContent | undefined {
+	const alerts: Record<KindleNotice, AlertContent | undefined> = {
+		saved: { variant: "success", message: { text: t("accountKindle.address.saved") } },
+		removed: { variant: "success", message: { text: t("accountKindle.address.removed") } },
+		invalid: undefined,
+	};
+	return alerts[notice];
+}
 
 export function renderKindleSection(input: { kindleAddress: KindleAddress | undefined; notice: KindleNotice | undefined }): string {
 	return render(TEMPLATE, {
@@ -49,7 +52,7 @@ export function renderKindleSection(input: { kindleAddress: KindleAddress | unde
 		invalid: input.notice === "invalid",
 		alertHtml: renderAlert({
 			key: "kindle-address",
-			content: input.notice === undefined ? undefined : NOTICE_ALERT[input.notice],
+			content: input.notice === undefined ? undefined : noticeAlert(input.notice),
 		}),
 		setAction: withInternalTracking(ACCOUNT_KINDLE_URL, { source: "account-kindle", content: "save-address" }),
 		removeAction: withInternalTracking(ACCOUNT_KINDLE_REMOVE_URL, { source: "account-kindle", content: "remove-address" }),

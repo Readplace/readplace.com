@@ -3,17 +3,17 @@ import { join } from "node:path";
 import { render, withInternalTracking } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 import type { UnsubscribeSource } from "@packages/web-analytics";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
 import {
-	QUEUE_DIGEST_EMAIL_SUBJECT,
+	queueDigestEmailSubject,
 	QUEUE_DIGEST_UNSUBSCRIBE_PATH,
-	UNSUBSCRIBE_LABEL,
+	unsubscribeLabel,
 } from "../../queue-digest-email";
 import { QUEUE_DIGEST_UNSUBSCRIBE_STYLES } from "./queue-digest-unsubscribe.styles";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchEmails);
 
 const QUEUE_DIGEST_UNSUBSCRIBE_TEMPLATE = readFileSync(
 	join(__dirname, "queue-digest-unsubscribe.template.html"),
@@ -29,28 +29,26 @@ export type QueueDigestUnsubscribeState =
 
 type QueueDigestUnsubscribeKind = QueueDigestUnsubscribeState["kind"];
 
-const OTHER_EMAILS_CONTINUE = t("queueDigestUnsubscribe.otherEmailsContinue");
-
-const QUEUE_DIGEST_UNSUBSCRIBE_CONTENT: Record<
-	QueueDigestUnsubscribeKind,
-	{ title: string; body: string; statusCode: number }
-> = {
-	confirm: {
-		title: t("queueDigestUnsubscribe.confirm.title", { label: UNSUBSCRIBE_LABEL }),
-		body: `${t("queueDigestUnsubscribe.confirm.body", { subject: QUEUE_DIGEST_EMAIL_SUBJECT })} ${OTHER_EMAILS_CONTINUE}`,
-		statusCode: 200,
-	},
-	done: {
-		title: t("queueDigestUnsubscribe.done.title"),
-		body: `${t("queueDigestUnsubscribe.done.body", { subject: QUEUE_DIGEST_EMAIL_SUBJECT })} ${OTHER_EMAILS_CONTINUE}`,
-		statusCode: 200,
-	},
-	invalid: {
-		title: t("queueDigestUnsubscribe.invalid.title"),
-		body: t("queueDigestUnsubscribe.invalid.body", { label: UNSUBSCRIBE_LABEL }),
-		statusCode: 400,
-	},
-};
+function queueDigestUnsubscribeContent(kind: QueueDigestUnsubscribeKind): { title: string; body: string; statusCode: number } {
+	const content: Record<QueueDigestUnsubscribeKind, { title: string; body: string; statusCode: number }> = {
+		confirm: {
+			title: t("queueDigestUnsubscribe.confirm.title", { label: unsubscribeLabel() }),
+			body: `${t("queueDigestUnsubscribe.confirm.body", { subject: queueDigestEmailSubject() })} ${t("queueDigestUnsubscribe.otherEmailsContinue")}`,
+			statusCode: 200,
+		},
+		done: {
+			title: t("queueDigestUnsubscribe.done.title"),
+			body: `${t("queueDigestUnsubscribe.done.body", { subject: queueDigestEmailSubject() })} ${t("queueDigestUnsubscribe.otherEmailsContinue")}`,
+			statusCode: 200,
+		},
+		invalid: {
+			title: t("queueDigestUnsubscribe.invalid.title"),
+			body: t("queueDigestUnsubscribe.invalid.body", { label: unsubscribeLabel() }),
+			statusCode: 400,
+		},
+	};
+	return content[kind];
+}
 
 interface ConfirmForm {
 	action: string;
@@ -65,13 +63,13 @@ function confirmFormsFor(state: QueueDigestUnsubscribeState): ConfirmForm[] {
 				`${QUEUE_DIGEST_UNSUBSCRIBE_PATH}?${new URLSearchParams({ t: state.token, ...state.email }).toString()}`,
 				{ source: "queue-digest-unsubscribe", content: "confirm" },
 			),
-			label: UNSUBSCRIBE_LABEL,
+			label: unsubscribeLabel(),
 		},
 	];
 }
 
 export function QueueDigestUnsubscribePage(state: QueueDigestUnsubscribeState): PageBody {
-	const content = QUEUE_DIGEST_UNSUBSCRIBE_CONTENT[state.kind];
+	const content = queueDigestUnsubscribeContent(state.kind);
 	return {
 		seo: {
 			title: t("queueDigestUnsubscribe.seoTitle", { title: content.title }),

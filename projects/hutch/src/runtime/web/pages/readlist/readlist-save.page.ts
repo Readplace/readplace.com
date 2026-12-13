@@ -11,7 +11,7 @@ import {
 import type { Request, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchApi } from "@packages/translations/hutch-api";
 import type { PersonalPickRequest, BulkSaveOutcome, SaveAttemptId, SaveTrigger, SaveableUrl, SaveableUrlErrorCode, ValidateSaveableUrl } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
@@ -25,13 +25,13 @@ import type { ResolvedFreshnessResult } from "@packages/provider-contracts/artic
 import { isPDF, MAX_HTML_BYTES, MAX_PDF_BYTES } from "@packages/crawl-article";
 import { initMultipartUpload } from "../import/multipart-upload";
 import { UPLOAD_COMPLETION_MAX_AGE_SECONDS } from "./upload-slot-ttl";
-import { SAVE_ARTICLES_TOO_LARGE, SAVE_CONTENT_TOO_LARGE, SAVE_LINK_FALLBACK_ACTION, initBodyTooLargeHandler } from "./body-too-large-handler";
+import { SAVE_ARTICLES_TOO_LARGE, SAVE_CONTENT_TOO_LARGE, saveLinkFallbackAction, initBodyTooLargeHandler } from "./body-too-large-handler";
 import {initSaveArticleFromUrl,
 	rankNewLinksAbove,
 } from "@packages/save-article";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
-import { DAILY_SAVE_LIMIT_MESSAGE, OCR_PAGE_QUOTA_CODE, OCR_PAGE_QUOTA_MESSAGE, sendDailySaveLimit } from "../../middleware/rate-limit";
-import { DAILY_SAVE_LIMIT_FORM_ERROR } from "./readlist.error";
+import { dailySaveLimitMessage, OCR_PAGE_QUOTA_CODE, ocrPageQuotaMessage, sendDailySaveLimit } from "../../middleware/rate-limit";
+import { dailySaveLimitFormError } from "./readlist.error";
 import { tagSaveRefusal } from "../../shared/save-refusal";
 import { SAVE_REFUSAL_CODES } from "@packages/web-analytics";
 import { markSaveTipSeen } from "../../shared/save-tip/save-tip";
@@ -58,11 +58,11 @@ import {
 	type ReadlistSlug,
 	DEFAULT_READLIST,
 } from "@packages/domain/readlist";
-import { READLIST_TAB_STATUSES, } from "./readlist.tabs";
+import { readlistTabStatuses, } from "./readlist.tabs";
 import { readlistPageSizeForClient } from "./readlist-page-size";
 import { addToReadlistOfferForClient } from "./add-to-readlist-offer";
 import { resolveSaveProvenance } from "../../shared/save-provenance";
-import { SAVE_FAILED_MESSAGE, READLIST_NOTICE_SAVE_QUEUED, saveFormRejectionMessage, } from "./readlist.error";
+import { saveFailedMessage, READLIST_NOTICE_SAVE_QUEUED, saveFormRejectionMessage, } from "./readlist.error";
 import { ADD_LINK_POPOVER_ID, type AddLinkFormError, renderAddLinkForm } from "./readlist-add-link.component";
 import { type HxLocationScroll, hxLocationToMain } from "../../hx-location";
 import {
@@ -112,22 +112,28 @@ type SaveContentMedia = {
 	}) => Promise<SaveContentResult>;
 };
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
-const ORIGINAL_UNRESOLVED_MESSAGE = t("saveError.originalUnresolved");
+function originalUnresolvedMessage() {
+	return t("saveError.originalUnresolved");
+}
 
-const URL_REJECTED_MESSAGE: Record<SaveableUrlErrorCode, string> = {
-	malformed_url: t("urlRejected.malformedUrl"),
-	unsupported_scheme: t("urlRejected.unsupportedScheme"),
-	private_network: t("urlRejected.privateNetwork"),
-	private_item: t("urlRejected.privateItem"),
-};
+function urlRejectedMessage(): Record<SaveableUrlErrorCode, string> {
+	return {
+		malformed_url: t("urlRejected.malformedUrl"),
+		unsupported_scheme: t("urlRejected.unsupportedScheme"),
+		private_network: t("urlRejected.privateNetwork"),
+		private_item: t("urlRejected.privateItem"),
+	};
+}
 
-const NOT_A_PDF: SaveContentResult = {
-	ok: false,
-	code: "not-a-pdf",
-	message: t("saveError.notAPdf"),
-};
+function notAPdf(): SaveContentResult {
+	return {
+		ok: false,
+		code: "not-a-pdf",
+		message: t("saveError.notAPdf"),
+	};
+}
 
 function normalizeMediaType(mediaType: string): string {
 	const base = mediaType.split(";")[0].trim().toLowerCase();
@@ -232,13 +238,13 @@ export function initReadlistSaveRoutes(
 		"application/pdf": {
 			uploadCeilingBytes: MAX_PDF_BYTES.bytes,
 			stageInlineBytes: async ({ url, bytes, title, userId, saveAttemptId, sourceUrl, sourceOriginalUrl }) => {
-				if (!isPDF({ bodyBytes: bytes })) return NOT_A_PDF;
+				if (!isPDF({ bodyBytes: bytes })) return notAPdf();
 				await deps.putPendingPdf({ url, bytes, saveAttemptId });
 				return { ok: true, dispatch: () => deps.publishSaveLinkRawPdfCommand({ url, userId, title, saveAttemptId, sourceUrl, sourceOriginalUrl }) };
 			},
 			admitUploadedBytes: async ({ url, mediaType, title, userId, saveAttemptId, sourceUrl, sourceOriginalUrl }) => {
 				const prefix = await deps.readPendingUploadPrefix({ url, mediaType, bytes: 8, saveAttemptId });
-				if (!isPDF({ bodyBytes: prefix })) return NOT_A_PDF;
+				if (!isPDF({ bodyBytes: prefix })) return notAPdf();
 				return { ok: true, dispatch: () => deps.publishSaveLinkRawPdfCommand({ url, userId, title, saveAttemptId, sourceUrl, sourceOriginalUrl }) };
 			},
 		},
@@ -281,7 +287,7 @@ export function initReadlistSaveRoutes(
 			emitSaveIntent({ req, url: submittedUrl, path: SAVE_INTENT_PATH.saveArticle, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.error });
 			if (validation.error.code === "malformed_url") {
 				res.status(422).type(SIREN_MEDIA_TYPE).json(
-					sirenError({ code: "invalid-url", message: URL_REJECTED_MESSAGE[validation.error.code] }),
+					sirenError({ code: "invalid-url", message: urlRejectedMessage()[validation.error.code] }),
 				);
 				return;
 			}
@@ -306,12 +312,12 @@ export function initReadlistSaveRoutes(
 					collection,
 					{ readlistKey: readlistQueryKeyOf(req), page: collection.page },
 					{
-						tabs: READLIST_TAB_STATUSES,
+						tabs: readlistTabStatuses(),
 						readlists: context.readlists,
 						pinnedReadlists: context.pinnedReadlists,
 						addToReadlist: addToReadlistOfferForClient(req.oauthClientId),
 						now: deps.now(),
-						warning: { code: validation.error.code, message: URL_REJECTED_MESSAGE[validation.error.code] },
+						warning: { code: validation.error.code, message: urlRejectedMessage()[validation.error.code] },
 						surfacePlatform: nativeSurfaceOf(req),
 						crawlByUrl,
 						enclosureByUrl: ownedEnclosuresByUrl({ viewer: viewerFor(userId), articles: collection.articles }),
@@ -478,7 +484,7 @@ export function initReadlistSaveRoutes(
 		manifest.data.forEach((entry, index) => {
 			const validation = deps.validateNewSaveUrl(entry.url);
 			if (validation.status !== "SUCCESS") {
-				skipped.push({ url: entry.url, code: validation.error.code, message: URL_REJECTED_MESSAGE[validation.error.code] });
+				skipped.push({ url: entry.url, code: validation.error.code, message: urlRejectedMessage()[validation.error.code] });
 				entryOutcomes[index] = { outcome: "skipped", code: validation.error.code };
 				return;
 			}
@@ -514,7 +520,7 @@ export function initReadlistSaveRoutes(
 		const ocrAdmittedJobs = outOfOcrPages ? manifestJobs.filter((job) => !isPdfJob(job)) : manifestJobs;
 		for (const job of manifestJobs) {
 			if (!outOfOcrPages || !isPdfJob(job)) continue;
-			skipped.push({ url: manifest.data[job.index].url, code: OCR_PAGE_QUOTA_CODE, message: OCR_PAGE_QUOTA_MESSAGE });
+			skipped.push({ url: manifest.data[job.index].url, code: OCR_PAGE_QUOTA_CODE, message: ocrPageQuotaMessage() });
 			entryOutcomes[job.index] = { outcome: "skipped", code: OCR_PAGE_QUOTA_CODE };
 		}
 		const heldKeepPositionJobs = await findHeldKeepPositionJobs(ocrAdmittedJobs.filter((job) => job.keepPosition));
@@ -529,7 +535,7 @@ export function initReadlistSaveRoutes(
 		const jobs = ocrAdmittedJobs.filter((job) => !isRefused(job));
 		for (const job of ocrAdmittedJobs) {
 			if (!isRefused(job)) continue;
-			skipped.push({ url: manifest.data[job.index].url, code: SAVE_REFUSAL_CODES.dailySaveLimit, message: DAILY_SAVE_LIMIT_MESSAGE });
+			skipped.push({ url: manifest.data[job.index].url, code: SAVE_REFUSAL_CODES.dailySaveLimit, message: dailySaveLimitMessage() });
 			entryOutcomes[job.index] = { outcome: "skipped", code: SAVE_REFUSAL_CODES.dailySaveLimit };
 		}
 
@@ -690,7 +696,7 @@ export function initReadlistSaveRoutes(
 					sirenError({
 						code: "invalid-save-content",
 						message: "save-content requires a multipart/form-data body",
-						actions: [SAVE_LINK_FALLBACK_ACTION],
+						actions: [saveLinkFallbackAction()],
 					}),
 				);
 				return;
@@ -718,7 +724,7 @@ export function initReadlistSaveRoutes(
 			const refuse = (message: string, code = "invalid-save-content", { status }: { status: 422 | 429 } = { status: 422 }) => {
 				emitSaveIntent({ req, url: submittedUrl, path: SAVE_INTENT_PATH.saveContent, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.error });
 				res.status(status).type(SIREN_MEDIA_TYPE).json(
-					sirenError({ code, message, actions: [SAVE_LINK_FALLBACK_ACTION] }),
+					sirenError({ code, message, actions: [saveLinkFallbackAction()] }),
 				);
 			};
 
@@ -733,13 +739,13 @@ export function initReadlistSaveRoutes(
 				assert(allowance.retryAfterSeconds !== undefined, "a refused daily save carries the seconds until the window resets");
 				tagSaveRefusal(res, SAVE_REFUSAL_CODES.dailySaveLimit);
 				res.set("Retry-After", String(allowance.retryAfterSeconds));
-				refuse(DAILY_SAVE_LIMIT_MESSAGE, SAVE_REFUSAL_CODES.dailySaveLimit, { status: 429 });
+				refuse(dailySaveLimitMessage(), SAVE_REFUSAL_CODES.dailySaveLimit, { status: 429 });
 				return false;
 			};
 
 			const refuseWithoutOcrPages = async (pdfMediaType: string): Promise<boolean> => {
 				if (!isPdfMediaType(pdfMediaType) || !(await deps.hasNoOcrPagesLeft({ userId }))) return false;
-				refuse(OCR_PAGE_QUOTA_MESSAGE, OCR_PAGE_QUOTA_CODE, { status: 429 });
+				refuse(ocrPageQuotaMessage(), OCR_PAGE_QUOTA_CODE, { status: 429 });
 				return true;
 			};
 
@@ -750,7 +756,7 @@ export function initReadlistSaveRoutes(
 				}
 				const validation = validate(submittedUrl);
 				if (validation.status === "ERROR") {
-					refuse(URL_REJECTED_MESSAGE[validation.error.code]);
+					refuse(urlRejectedMessage()[validation.error.code]);
 					return undefined;
 				}
 				if (isNonArticleHost(validation.url)) {
@@ -808,7 +814,7 @@ export function initReadlistSaveRoutes(
 					}
 					const validation = deps.validateNewSaveUrl(submittedUrl);
 					if (validation.status === "ERROR") {
-						refuse(URL_REJECTED_MESSAGE[validation.error.code]);
+						refuse(urlRejectedMessage()[validation.error.code]);
 						return;
 					}
 					if (await refuseWithoutOcrPages(mediaType)) return;
@@ -848,7 +854,7 @@ export function initReadlistSaveRoutes(
 					if (await refuseWithoutOcrPages(target.normalized)) return;
 					const freshness = await deps.refreshArticleIfStale({ url: target.articleUrl, requester: { account: userId } });
 					if (freshness.action === "unresolved") {
-						refuse(ORIGINAL_UNRESOLVED_MESSAGE, "original-unresolved");
+						refuse(originalUnresolvedMessage(), "original-unresolved");
 						return;
 					}
 					const { identity } = freshness;
@@ -893,7 +899,7 @@ export function initReadlistSaveRoutes(
 					}
 					const identity = await deps.resolveSaveIdentity(target.articleUrl);
 					if (identity.status === "unresolved") {
-						refuse(ORIGINAL_UNRESOLVED_MESSAGE, "original-unresolved");
+						refuse(originalUnresolvedMessage(), "original-unresolved");
 						return;
 					}
 					if (await refuseWithoutOcrPages(target.normalized)) return;
@@ -978,7 +984,7 @@ export function initReadlistSaveRoutes(
 			const allowance = await deps.claimDailySaves({ userId, urls: [validation.url] });
 			if (allowance.granted.length === 0) {
 				tagSaveRefusal(res, SAVE_REFUSAL_CODES.dailySaveLimit);
-				refuse(DAILY_SAVE_LIMIT_FORM_ERROR, SAVE_REFUSAL_CODES.dailySaveLimit);
+				refuse(dailySaveLimitFormError(), SAVE_REFUSAL_CODES.dailySaveLimit);
 				return;
 			}
 			const freshness = await deps.refreshArticleIfStale({ url: validation.url, requester: { account: userId } });
@@ -1008,7 +1014,7 @@ export function initReadlistSaveRoutes(
 		} catch (error) {
 			deps.logError("Failed to save article", error instanceof Error ? error : undefined);
 			emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.save, surface: SAVE_SURFACES.readlistSaveBar, outcome: SAVE_OUTCOMES.error });
-			refuse({ message: SAVE_FAILED_MESSAGE }, "save_failed");
+			refuse({ message: saveFailedMessage() }, "save_failed");
 		}
 	});
 

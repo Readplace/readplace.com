@@ -1,9 +1,10 @@
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { ReaderArticleHashId } from "@packages/domain/article";
 import { EMAIL_POSTAL_ADDRESS } from "../email-copy";
-import { RENEWAL_PRICES } from "../price-statement";
-import { KEEP_READPLACE_LABEL, UNSUBSCRIBE_LABEL } from "../queue-digest-email";
+import { renewalPrices } from "../price-statement";
+import { keepReadplaceLabel, unsubscribeLabel } from "../queue-digest-email";
 import { TrialDay3Email } from "./trial-day3-email";
 
 const APP_ORIGIN = "https://readplace.com";
@@ -21,6 +22,7 @@ const SECOND = { articleId: SECOND_ID, title: "Second", siteName: "other.example
 
 function build(overrides: Partial<Parameters<typeof TrialDay3Email>[0]> = {}) {
 	return TrialDay3Email({
+		locale: DEFAULT_LOCALE,
 		items: [FIRST, SECOND],
 		savedCount: 2,
 		registeredAt: "2026-11-06T00:00:00.000Z",
@@ -40,11 +42,11 @@ function bodyOf(html: string) {
 }
 
 const UNSUBSCRIBE_URL = `${APP_ORIGIN}/email/queue-digest/unsubscribe?t=${encodeURIComponent(TOKEN)}&kind=trial-day3`;
-const PRICE_PARAGRAPH = `Your trial ends on Nov 20, 2026. If you upgrade, you pay when you complete the purchase: ${RENEWAL_PRICES} Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.`;
-const KEEP_LINE = `${KEEP_READPLACE_LABEL}: ${APP_ORIGIN}/account/plans?${TRACKING}&utm_content=keep`;
+const PRICE_PARAGRAPH = `Your trial ends on Nov 20, 2026. If you upgrade, you pay when you complete the purchase: ${renewalPrices()} Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.`;
+const KEEP_LINE = `${keepReadplaceLabel()}: ${APP_ORIGIN}/account/plans?${TRACKING}&utm_content=keep`;
 const REPLY_LINE = "If something didn't save the way you expected, reply to this email — it comes straight to me.";
 const SIGNOFF = "— Fayner Brack, Founder & CEO";
-const FOOTER_LINE = `You're getting this because you started a Readplace trial on Nov 6, 2026. ${UNSUBSCRIBE_LABEL}: ${UNSUBSCRIBE_URL}&${TRACKING}&utm_content=unsubscribe · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`;
+const FOOTER_LINE = `You're getting this because you started a Readplace trial on Nov 6, 2026. ${unsubscribeLabel()}: ${UNSUBSCRIBE_URL}&${TRACKING}&utm_content=unsubscribe · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`;
 const EXTENSION_PARAGRAPH = "On your computer, the browser extension saves the page you're on in one click, so the next one doesn't wait for you to come back here.";
 const IPHONE_PARAGRAPH = "On your iPhone, the Readplace app adds Readplace to the share sheet, so an article in Safari, Mail or a newsletter app is one tap from your readlist.";
 
@@ -118,10 +120,10 @@ describe("TrialDay3Email", () => {
 				EXTENSION_PARAGRAPH,
 				"Add the extension",
 				PRICE_PARAGRAPH,
-				KEEP_READPLACE_LABEL,
+				keepReadplaceLabel(),
 				REPLY_LINE,
 				SIGNOFF,
-				`You're getting this because you started a Readplace trial on Nov 6, 2026. ${UNSUBSCRIBE_LABEL} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
+				`You're getting this because you started a Readplace trial on Nov 6, 2026. ${unsubscribeLabel()} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
 			].join(" "),
 		);
 		assert.equal(document.title, "the 2 articles you've saved in Readplace");

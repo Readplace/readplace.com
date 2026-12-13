@@ -2,6 +2,7 @@ import { ImportSessionIdSchema } from "@packages/domain/import-session";
 import type { ImportSession } from "@packages/domain/import-session";
 import { UserIdSchema } from "@packages/domain/user";
 import { toImportAcquireViewModel, toImportViewModel } from "./import.viewmodel";
+import { withReaderLocale } from "@packages/translations/reader-locale";
 
 function makeSession(overrides: Partial<ImportSession> = {}): ImportSession {
 	return {
@@ -218,6 +219,13 @@ describe("toImportAcquireViewModel", () => {
 
 	it("gives a signed-in reader the designed intro alone", () => {
 		const vm = toImportAcquireViewModel({ isSignedIn: true });
+		expect(vm.intro).toBe(
+			"Paste a page link or upload a bookmarks file. Readplace finds the links and lets you review them before saving.",
+		);
+	});
+
+	it("reads the intro in the reader's locale, which en-AU inherits from en-US", () => {
+		const vm = withReaderLocale("en-AU", () => toImportAcquireViewModel({ isSignedIn: true }));
 		expect(vm.intro).toBe(
 			"Paste a page link or upload a bookmarks file. Readplace finds the links and lets you review them before saving.",
 		);

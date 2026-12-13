@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { CLICK_SURFACES, render, renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const FORM_TEMPLATE = readFileSync(join(__dirname, "report-article-form.template.html"), "utf-8");
 const SENT_TEMPLATE = readFileSync(join(__dirname, "report-article-sent.template.html"), "utf-8");

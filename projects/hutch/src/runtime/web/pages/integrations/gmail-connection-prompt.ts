@@ -1,12 +1,12 @@
 import { type UpgradeOffer, renderedLockFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { ACCOUNT_PLANS_URL } from "../account/account.url";
 import { GMAIL_CONNECT_PATH } from "./gmail-connect.url";
-import { GMAIL_UPGRADE_MESSAGE } from "./gmail-connection-access";
+import { gmailUpgradeMessage } from "./gmail-connection-access";
 import { type FormField, type GmailFormAction, trackGmail } from "./gmail-form-fields";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 export interface GmailConnectionPrompt {
 	message: string;
@@ -66,7 +66,7 @@ function buildGmailConnectionPrompt(
 	}
 	const action = input.track({ href: ACCOUNT_PLANS_URL, content: "upgrade-gmail" });
 	return {
-		message: GMAIL_UPGRADE_MESSAGE,
+		message: gmailUpgradeMessage(),
 		actions: [{
 			key: "upgrade-gmail",
 			method: "GET",

@@ -53,6 +53,29 @@
             </div>
           </div>
         </section>
+        <section class="account-section" aria-labelledby="account-section-language" data-test-account-section="language">
+          <h2 class="account-section__heading" id="account-section-language">{{t "account.language.heading"}}</h2>
+          <div class="account-section__card" data-test-account-language>
+            <div class="account-row">
+              <span class="account-row__icon" aria-hidden="true">{{icon "globe"}}</span>
+              <div class="account-row__text">
+                <label class="account-row__title" for="account-locale">{{t "account.language.label"}}</label>
+                <p class="account-row__description" id="account-locale-hint">{{t "account.language.description"}}</p>
+              </div>
+              <form class="account-row__actions" method="POST" action="{{language.formAction}}" hx-post="{{language.formAction}}" hx-trigger="change">
+                <div class="form-input form-input--within form-input--select">
+                  <select class="form-input__control" id="account-locale" name="locale" aria-describedby="account-locale-hint" data-test-locale-select>
+                    {{#each language.options}}
+                    <option value="{{value}}"{{#if selected}} selected{{/if}} data-test-locale-option="{{value}}">{{label}}</option>
+                    {{/each}}
+                  </select>
+                  <span class="form-input__chevron">{{icon "chevron-down"}}</span>
+                </div>
+                <noscript><button type="submit" class="btn btn--neutral btn--m" data-test-locale-apply>{{t "account.language.apply"}}</button></noscript>
+              </form>
+            </div>
+          </div>
+        </section>
         {{{kindleSectionHtml}}}
         <section class="account-section" aria-labelledby="account-section-data" data-test-account-section="data">
           <h2 class="account-section__heading" id="account-section-data">{{t "account.data.heading"}}</h2>

@@ -23,6 +23,7 @@ export default defineConfig({
 		video: 'off',
 		screenshot: 'only-on-failure',
 		serviceWorkers: 'allow',
+		locale: 'en-US',
 	},
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 	webServer: undefined,

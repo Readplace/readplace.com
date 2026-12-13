@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HIGHLIGHT_NOTE_MAX_LENGTH } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render } from "@packages/web-shell";
 import { highlightActionUrl } from "../../../pages/readlist/highlight-surface";
@@ -35,7 +35,7 @@ function highlightCopiedUrl(scope: HighlightFormScope): string {
 	});
 }
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 export type HighlightRefusal = "passage-changed" | "too-long" | "notes-too-long" | "cancelled";
 
@@ -47,7 +47,7 @@ function refusalMessage(refusal: HighlightRefusal): string {
 			return t("articleBody.highlightStatus.refused.tooLong");
 		case "notes-too-long":
 			return t("articleBody.highlightStatus.refused.notesTooLong", {
-				max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(DEFAULT_LOCALE),
+				max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(currentReaderLocale()),
 			});
 		case "cancelled":
 			return t("articleBody.highlightStatus.refused.cancelled");

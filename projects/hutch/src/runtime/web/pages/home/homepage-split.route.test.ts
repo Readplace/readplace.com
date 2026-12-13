@@ -3,7 +3,7 @@ import { parseHTML } from "linkedom";
 import request from "supertest";
 import { createDefaultTestAppFixture, TEST_APP_ORIGIN } from "@packages/test-fixtures";
 import { BROWSER_REQUEST_HEADERS, useTestServer } from "../../../test-app";
-import { FIRST_DAYS_STATEMENT, FREE_PLAN_STATEMENT, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { firstDaysStatement, freePlanStatement, savesStayStatement } from "../../price-statement";
 
 const useArmB = useTestServer({ drawRandomByte: () => 0 });
 const useArmC = useTestServer({ drawRandomByte: () => 255 });
@@ -42,7 +42,7 @@ describe("homepage split assignment", () => {
 		const { document } = parseHTML(response.text);
 
 		expect(document.querySelector(".home-compare__reassurance")?.textContent).toBe(
-			`${FREE_PLAN_STATEMENT} ${FIRST_DAYS_STATEMENT}`,
+			`${freePlanStatement()} ${firstDaysStatement()}`,
 		);
 		expect(document.querySelector('[data-test-section="compare"] h2')?.textContent).toBe(
 			"Your reading list for $5 a month, billed yearly — not $200 a month.",
@@ -51,7 +51,7 @@ describe("homepage split assignment", () => {
 			.toEqual(["free", "monthly", "yearly"]);
 		const saves = document.querySelector('[data-test-section="pricing"] [data-test-saves-stay]');
 		assert(saves, "arm B's pricing section must say what happens to saves");
-		expect(saves.textContent).toBe(SAVES_STAY_STATEMENT);
+		expect(saves.textContent).toBe(savesStayStatement());
 		expect(saves.previousElementSibling?.textContent).toBe(
 			"Free within daily limits, with no card. Or upgrade for $60 a year ($5 a month, billed yearly) or $10 a month.",
 		);

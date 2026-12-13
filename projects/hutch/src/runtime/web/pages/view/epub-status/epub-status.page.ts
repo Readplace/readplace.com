@@ -6,7 +6,7 @@ import { isNonArticleHost, isPubliclyWithheld, offersEpubDownload, viewerFor } f
 import type { FindArticleByUrl, ReadArticleContent } from "@packages/provider-contracts/article-store";
 import type { FindArticleCrawlStatus } from "@packages/provider-contracts/article-crawl";
 import type { FindGeneratedSummary } from "@packages/provider-contracts/article-summary";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { HtmlPage, MAX_POLLS, sendComponent } from "@packages/web-shell";
 import { generatedContentOf } from "../../../generated-content-of";
@@ -22,7 +22,7 @@ import { EPUB_STATUS_FORMS, type EpubStatus, type EpubStatusForm, renderEpubStat
 
 export const SUMMARY_WAIT_POLLS = 10;
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const PollCountSchema = z.coerce.number().int().min(0).default(0);
 
@@ -53,23 +53,35 @@ function failed(input: { explanation: string; readerArticleUrl: string | undefin
 	return { kind: "refused", refusal: "failed", message: input.explanation, detail: undefined, readerArticleUrl: input.readerArticleUrl };
 }
 
-const INVALID: EpubStatus = { kind: "refused", refusal: "invalid", message: t("articleToEpub.status.invalid"), detail: undefined, readerArticleUrl: undefined };
+function invalid(): EpubStatus {
+	return { kind: "refused", refusal: "invalid", message: t("articleToEpub.status.invalid"), detail: undefined, readerArticleUrl: undefined };
+}
 
-const NO_TEXT: EpubStatus = { kind: "refused", refusal: "no-text", message: t("articleToEpub.status.noText"), detail: undefined, readerArticleUrl: undefined };
+function noText(): EpubStatus {
+	return { kind: "refused", refusal: "no-text", message: t("articleToEpub.status.noText"), detail: undefined, readerArticleUrl: undefined };
+}
 
-const NOT_FOUND = failed({ explanation: readerFailedExplanation("not-found"), readerArticleUrl: undefined });
+function notFound(): EpubStatus {
+	return failed({ explanation: readerFailedExplanation("not-found"), readerArticleUrl: undefined });
+}
 
-const NOT_AN_ARTICLE = failed({ explanation: readerFailedExplanation("not-an-article"), readerArticleUrl: undefined });
+function notAnArticle(): EpubStatus {
+	return failed({ explanation: readerFailedExplanation("not-an-article"), readerArticleUrl: undefined });
+}
 
-const UNRESOLVED = failed({ explanation: readerFailedExplanation("failed"), readerArticleUrl: undefined });
+function unresolved(): EpubStatus {
+	return failed({ explanation: readerFailedExplanation("failed"), readerArticleUrl: undefined });
+}
 
-const DAILY_SAVE_LIMIT: EpubStatus = {
-	kind: "refused",
-	refusal: "daily-save-limit",
-	message: t("reader.dailySaveLimit.title"),
-	detail: t("reader.dailySaveLimit.body"),
-	readerArticleUrl: undefined,
-};
+function dailySaveLimit(): EpubStatus {
+	return {
+		kind: "refused",
+		refusal: "daily-save-limit",
+		message: t("reader.dailySaveLimit.title"),
+		detail: t("reader.dailySaveLimit.body"),
+		readerArticleUrl: undefined,
+	};
+}
 
 function signedInLimit(retryAfterSeconds: number): EpubStatus {
 	return {
@@ -86,23 +98,23 @@ export function initEpubStatusRoute(deps: EpubStatusDependencies) {
 
 	async function statusOf(req: Request, res: Response, query: z.infer<typeof EpubStatusQuerySchema>): Promise<EpubStatus> {
 		const validation = deps.validateSaveableUrl(query.url);
-		if (validation.status === "ERROR") return INVALID;
+		if (validation.status === "ERROR") return invalid();
 		const viewer = viewerFor(req.userId);
 		const stored = await resolveStoredArticle(validation.url, viewer);
 		let { articleUrl, existing } = stored;
-		if (existing?.purgedAt) return NOT_FOUND;
-		if (isPubliclyWithheld(articleUrl) || isNonArticleHost(articleUrl)) return NOT_AN_ARTICLE;
+		if (existing?.purgedAt) return notFound();
+		if (isPubliclyWithheld(articleUrl) || isNonArticleHost(articleUrl)) return notAnArticle();
 		if (query.poll === 0 && req.method !== "HEAD" && !isPrefetchRequest(req)) {
 			const save = await deps.saveOnFirstVisit({ req, res, submittedUrl: validation.url, articleUrl, existing, path: `${req.baseUrl}${req.path}` });
 			if (save.kind === "crawl-limited") return { kind: "crawl-limit", retryAfterSeconds: save.retryAfterSeconds };
 			if (save.kind === "signed-in-limited") return signedInLimit(save.retryAfterSeconds);
-			if (save.kind === "daily-save-limited") return DAILY_SAVE_LIMIT;
-			if (save.kind === "unresolved") return UNRESOLVED;
-			if (save.kind === "purged") return NOT_FOUND;
+			if (save.kind === "daily-save-limited") return dailySaveLimit();
+			if (save.kind === "unresolved") return unresolved();
+			if (save.kind === "purged") return notFound();
 			articleUrl = save.articleUrl;
 			existing = save.existing ?? (await deps.findArticleByUrl(articleUrl, viewer));
 		}
-		if (existing !== null && !offersEpubDownload(existing)) return NO_TEXT;
+		if (existing !== null && !offersEpubDownload(existing)) return noText();
 		const content = await deps.readArticleContent({ url: articleUrl, viewer });
 		if (content.kind === "article") {
 			const summary = await deps.findGeneratedSummary({ url: articleUrl, viewer, generatedContent: generatedContentOf(req) });

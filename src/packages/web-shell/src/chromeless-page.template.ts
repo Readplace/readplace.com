@@ -1,8 +1,7 @@
-import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { HtmxLoaded } from "./htmx-script";
 
 export const CHROMELESS_TEMPLATE = `<!DOCTYPE html>
-<html lang="${DEFAULT_LOCALE}">
+<html lang="{{@locale}}">
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">

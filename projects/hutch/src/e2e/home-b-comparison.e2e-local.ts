@@ -4,9 +4,9 @@ import { requireEnv } from "@packages/require-env";
 import { EXPERIMENT_COOKIE_NAME } from "../runtime/web/experiments/homepage-assignment";
 import { HOMEPAGE_SPLIT } from "../runtime/web/experiments/homepage-split";
 import {
-	HOME_COMPARE_CONTENT,
+	homeCompareContent,
 	HOME_COMPARE_FEATURES,
-	HOME_COMPARE_PRICES,
+	homeComparePrices,
 } from "../runtime/web/pages/home-b/home-b-compare.content";
 import { clickAndWaitForPageReload } from "./page-interactions";
 import { pageOverflowsSideways, resolveColourTokens } from "./page-measurements.browser";
@@ -58,14 +58,14 @@ for (const viewport of VIEWPORTS) {
 			], "the comparison must sit between the promise and pricing in alternating bands");
 
 			const table = page.locator(TABLE);
-			await expect(page.getByRole("table", { name: HOME_COMPARE_CONTENT.caption })).toHaveCount(1);
+			await expect(page.getByRole("table", { name: homeCompareContent().caption })).toHaveCount(1);
 			await expect(table.getByRole("columnheader")).toHaveText([
-				HOME_COMPARE_CONTENT.columns.feature,
-				HOME_COMPARE_CONTENT.columns.readplace,
-				HOME_COMPARE_CONTENT.columns.claude,
-				HOME_COMPARE_CONTENT.columns.chatgpt,
+				homeCompareContent().columns.feature,
+				homeCompareContent().columns.readplace,
+				homeCompareContent().columns.claude,
+				homeCompareContent().columns.chatgpt,
 			]);
-			const rowCount = HOME_COMPARE_PRICES.length + HOME_COMPARE_FEATURES.length;
+			const rowCount = homeComparePrices().length + HOME_COMPARE_FEATURES.length;
 			await expect(table.getByRole("rowgroup")).toHaveCount(2);
 			await expect(table.getByRole("row")).toHaveCount(rowCount + 1);
 			await expect(table.getByRole("rowheader")).toHaveCount(rowCount);

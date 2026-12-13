@@ -1,4 +1,4 @@
-import { FOUNDER_SENDER } from "../../email-senders";
+import { founderSender } from "../../email-senders";
 import type { RateLimitRule } from "@packages/domain/rate-limit";
 import { canonicalizeEmail, normalizeEmail } from "@packages/domain/user";
 import type { Logger, LogError } from "@packages/logger";
@@ -6,11 +6,12 @@ import type { UserExistsByEmail } from "@packages/provider-contracts/auth";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import type { CreatePasswordResetToken } from "@packages/provider-contracts/password-reset";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import type { SupportedLocale } from "@packages/translations/locale";
+import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 import { buildPasswordResetEmailHtml } from "./password-reset-email";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchEmails);
 
 
 export type PasswordResetRefusedEvent = {
@@ -41,8 +42,8 @@ export function initRequestPasswordReset(deps: {
 	baseUrl: string;
 	logger: Logger.Typed<PasswordResetRefusedEvent>;
 	logError: LogError;
-}): (params: { email: string }) => Promise<void> {
-	return async ({ email }) => {
+}): (params: { email: string; locale: SupportedLocale }) => Promise<void> {
+	return ({ email, locale }) => withReaderLocale(locale, async () => {
 		const decision = await deps
 			.consumeRateLimit({
 				bucket: "forgot-password-account",
@@ -70,7 +71,7 @@ export function initRequestPasswordReset(deps: {
 				const resetUrl = `${deps.baseUrl}/reset-password?token=${token}`;
 				const html = buildPasswordResetEmailHtml(resetUrl);
 				return deps.sendEmail({
-					from: FOUNDER_SENDER,
+					from: founderSender(),
 					to: email,
 					subject: t("passwordResetEmail.subject"),
 					html,
@@ -79,5 +80,5 @@ export function initRequestPasswordReset(deps: {
 			.catch((err: unknown) => {
 				deps.logError("[Email] Password reset email failed", toError(err));
 			});
-	};
+	});
 }
