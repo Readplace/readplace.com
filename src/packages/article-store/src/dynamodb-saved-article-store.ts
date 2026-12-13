@@ -1,6 +1,7 @@
 import { activeHandPickedRevision, handPickedRolloutCheck } from "./hand-picked-rollout";
 import { decisionFence, pickedFields, readDecisionMarker, prepareCanonicalRestore } from "./personal-membership";
 import { UNKNOWN_ORIGIN_FILTER } from "./unknown-origin-filter";
+import { NEWSLETTER_SAVE_FILTER } from "./newsletter-save-filter";
 import {
 	type DynamoDBDocumentClient,
 	assembleRowUpdate,
@@ -999,7 +1000,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 				: []),
 			...(query.managedOrigin === "unknown" ? [{ expression: `(${UNKNOWN_ORIGIN_FILTER})`, names: {}, values: { ":flag": true } }] : []),
 			...(query.senders
-				? [{ expression: "(attribute_exists(emailSenders) OR provenance.#kind = :email)", names: { "#kind": "kind" }, values: { ":email": "email" } }]
+				? [{ expression: `(${NEWSLETTER_SAVE_FILTER.expression})`, names: NEWSLETTER_SAVE_FILTER.names, values: NEWSLETTER_SAVE_FILTER.values }]
 				: []),
 		];
 		if (query.personalScope) {
