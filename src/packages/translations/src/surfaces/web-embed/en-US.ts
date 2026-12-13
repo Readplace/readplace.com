@@ -10,6 +10,7 @@ export const enUS = {
 			title: "A save button for your readers",
 			lede: {
 				before: "Under {sizeLimit} before your link goes in, no JavaScript, no tracking. Paste the snippet, replace",
+				urlToken: "PAGE_URL",
 				after: "with your article link, and readers can save it to Readplace in one click.",
 			},
 			demoHint: "Try it — the button saves this page to Readplace.",
@@ -17,6 +18,7 @@ export const enUS = {
 		variants: {
 			title: "The 3 variants",
 			urlLabel: "Your article link",
+			urlPlaceholder: "https://example.com/my-article",
 			updateSnippets: "Update snippets",
 			invalidUrl: "Enter a full link, including https://.",
 			bytes: "{size} bytes",
@@ -40,6 +42,7 @@ export const enUS = {
 		},
 		footer: {
 			ariaLabel: "Related",
+			home: "readplace.com",
 			contact: "Contact",
 			privacyPolicy: "Privacy policy",
 			developerPreview: "Developer preview",
@@ -48,6 +51,13 @@ export const enUS = {
 			button: "Copy",
 			copied: "Copied",
 			pressCtrlC: "Press Ctrl+C",
+		},
+		snippet: {
+			save: "Save to Readplace",
+			card: {
+				title: "Save this for later",
+				body: "Readplace keeps it for you to read when you have time.",
+			},
 		},
 	},
 	embedPreview: {

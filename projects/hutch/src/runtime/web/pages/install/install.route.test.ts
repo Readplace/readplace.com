@@ -78,7 +78,7 @@ describe("GET /install", () => {
 		const obsidian = SUPPORTED_CLIENTS.find((client) => client.name === "obsidian");
 		assert(obsidian, "obsidian must be in the roster");
 		expect(panel.querySelector(".install-page__panel-title")?.textContent).toBe("Readplace in Obsidian");
-		expect(panel.querySelector(".install-page__lead")?.textContent).toBe(obsidian.description);
+		expect(panel.querySelector(".install-page__lead")?.textContent).toBe("Syncs the articles you save into your Obsidian vault as Markdown notes.");
 		expect(obsidian.advertised).toBe(true);
 		expect(Array.from(panel.querySelectorAll("a")).map((link) => ({
 			href: link.getAttribute("href"),

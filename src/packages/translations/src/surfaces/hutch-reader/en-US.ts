@@ -286,6 +286,7 @@ export const enUS = {
 			close: "Close",
 			sent: "Thanks, your report was sent.",
 			failed: "Your report couldn't be sent. Try again in a moment.",
+			unreadable: "This report could not be read.",
 		},
 	},
 	view: {

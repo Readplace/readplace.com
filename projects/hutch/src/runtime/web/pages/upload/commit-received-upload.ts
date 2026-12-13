@@ -4,10 +4,14 @@ import type {
 	MediaUploadSession,
 	PublishMediaUploadCommitted,
 } from "@packages/domain";
-import { type MediaKindManifest, mintPrivateItemUrl } from "@packages/media-contracts";
+import { type MediaKindManifest, type MediaKindName, mintPrivateItemUrl } from "@packages/media-contracts";
 import type { SavePrivateItem } from "@packages/provider-contracts/article-store";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchStored } from "@packages/translations/hutch-stored";
 import type { UploadOutcome } from "./upload.outcome";
 import type { UploadRefusalReason } from "./upload.refusal";
+
+const { t } = translator(hutchStored, DEFAULT_LOCALE);
 
 export const COMMIT_ATTEMPT = 1;
 
@@ -27,8 +31,14 @@ export type SettleAnyReceivedUpload = (params: {
 	size: number;
 }) => Promise<UploadOutcome<"committed" | "staged-for-review" | UploadRefusalReason>>;
 
+const DEFAULT_FILE_NAMES = {
+	audio: t("upload.defaultFileName.audio"),
+	book: t("upload.defaultFileName.book"),
+	video: t("upload.defaultFileName.video"),
+} satisfies Record<MediaKindName, string>;
+
 export function defaultFileNameOf(kind: MediaKindManifest): string {
-	return `${kind.label} upload`;
+	return DEFAULT_FILE_NAMES[kind.name];
 }
 
 export function initCommitReceivedUpload(deps: {

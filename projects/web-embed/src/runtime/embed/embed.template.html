@@ -2,7 +2,7 @@
   <section class="embed-band">
     <div class="embed-page__container">
       <h1 class="embed-page__title">{{t "embed.hero.title"}}</h1>
-      <p class="embed-page__lede">{{t "embed.hero.lede.before" sizeLimit=sizeLimit}} <code>PAGE_URL</code> {{t "embed.hero.lede.after"}}</p>
+      <p class="embed-page__lede">{{t "embed.hero.lede.before" sizeLimit=sizeLimit}} <code>{{t "embed.hero.lede.urlToken"}}</code> {{t "embed.hero.lede.after"}}</p>
       <div class="embed-page__demo" data-test="hero-demo">
         {{{heroDemo}}}
         <p class="embed-page__demo-hint">{{t "embed.hero.demoHint"}}</p>
@@ -19,7 +19,7 @@
         {{/each}}
         <label class="form-field__label" for="article-url">{{t "embed.variants.urlLabel"}}</label>
         <div class="embed-url-input__row">
-          <input class="form-input form-input--cta-ring embed-url-input__field" id="article-url" name="url" type="url" value="{{field.value}}" placeholder="https://example.com/my-article" aria-invalid="{{field.ariaInvalid}}" aria-describedby="article-url-error">
+          <input class="form-input form-input--cta-ring embed-url-input__field" id="article-url" name="url" type="url" value="{{field.value}}" placeholder="{{t "embed.variants.urlPlaceholder"}}" aria-invalid="{{field.ariaInvalid}}" aria-describedby="article-url-error">
           <button type="submit" class="btn btn--primary embed-url-input__submit">{{t "embed.variants.updateSnippets"}}</button>
         </div>
         <p class="form-field__error" id="article-url-error" data-test="url-error">{{field.error}}</p>
@@ -52,7 +52,7 @@
 
       <footer class="embed-footer">
         <ul class="embed-footer__links" aria-label="{{t "embed.footer.ariaLabel"}}">
-          <li><a class="embed-footer__link" href="{{track '/' source='embed-footer' content='home'}}" data-test="link-app">readplace.com</a></li>
+          <li><a class="embed-footer__link" href="{{track '/' source='embed-footer' content='home'}}" data-test="link-app">{{t "embed.footer.home"}}</a></li>
           <li><a class="embed-footer__link" href="mailto:readplace+embed@readplace.com">{{t "embed.footer.contact"}}</a></li>
           <li><a class="embed-footer__link" href="{{track '/privacy' source='embed-footer' content='privacy'}}">{{t "embed.footer.privacyPolicy"}}</a></li>
           <li><a class="embed-footer__link" href="{{track '/embed/preview' source='embed-footer' content='developer-preview'}}" data-test="link-preview">{{t "embed.footer.developerPreview"}}</a></li>

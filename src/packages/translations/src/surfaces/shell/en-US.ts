@@ -93,6 +93,9 @@ export const enUS = {
 		heading: "Summary",
 		more: "view more …",
 	},
+	tldrCallout: {
+		title: "Summary (TL;DR)",
+	},
 	pricing: {
 		featuredBadge: "Most popular",
 		upgradeCta: "Upgrade",
@@ -155,6 +158,11 @@ export const enUS = {
 			month: { one: "{count} month ago", other: "{count} months ago" },
 			year: { one: "{count} year ago", other: "{count} years ago" },
 		},
+	},
+	markdownFrontmatter: {
+		author: "Author: {author}",
+		date: "Date: {date}",
+		canonical: "Canonical: {url}",
 	},
 	clipboardCopy: {
 		copied: "Copied",

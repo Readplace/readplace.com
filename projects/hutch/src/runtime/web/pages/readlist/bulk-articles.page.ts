@@ -15,6 +15,7 @@ import type { ReadlistShared } from "./readlist-shared";
 import { READLIST_PAGE_SIZE } from "./readlist-page-size";
 import { buildReadlistUrl, hasDiscoveryFilters, parseReadlistUrl } from "./readlist.url";
 import { READ_TIME_BUCKETS, SAVED_WINDOWS, readlistFilterOf } from "@packages/domain/article";
+import { READ_TIME_LABELS, SAVED_WINDOW_LABELS } from "./discovery-filter-labels";
 import { tabLabel, tabQuery } from "./readlist.tabs";
 import { isAccountLocked } from "../../middleware/require-not-locked.middleware";
 import { bulkPickOffered } from "./built-in-readlists";
@@ -103,8 +104,8 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 			order: job.spec.order, page: job.spec.page, managedSource: job.spec.source === "all" ? undefined : job.spec.source, senders: selectedSenders(job.spec) });
 		const action = job.spec.action.kind === "remove" ? t("manage.removeFrom", { list }) : job.spec.action.kind === "read" ? t("manage.readIn", { list }) : t(`manage.action.${job.spec.action.kind}`);
 		const html = render(statusTemplate, {
-			list, filters: [discovery?.q, ...READ_TIME_BUCKETS.filter(bucket => discovery?.time.includes(bucket.id)).map(bucket => bucket.label),
-				...SAVED_WINDOWS.filter(window => discovery?.saved.includes(window.id)).map(window => window.label)].filter(Boolean).join(" · "),
+			list, filters: [discovery?.q, ...READ_TIME_BUCKETS.filter(bucket => discovery?.time.includes(bucket.id)).map(bucket => READ_TIME_LABELS[bucket.id]),
+				...SAVED_WINDOWS.filter(window => discovery?.saved.includes(window.id)).map(window => SAVED_WINDOW_LABELS[window.id])].filter(Boolean).join(" · "),
 			overlap: job.spec.source === "sender" && job.spec.action.kind === "remove" ? t("manage.overlap", { count: job.picked ?? 0 }) : undefined,
 			title: t("manage.title"), action, destination: job.spec.action.kind === "file" ? job.spec.action.label : undefined,
 			extent: t(`manage.extent.${job.spec.extent}`), source: senderSourceLabel(selectedSenders(job.spec)) ?? t(`manage.${job.spec.source}`),

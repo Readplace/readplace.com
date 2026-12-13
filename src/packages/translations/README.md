@@ -10,7 +10,7 @@ Every user-facing string Readplace shows, one module per surface and locale. The
 | Surface | Purpose |
 |---|---|
 | common | Words every web surface shares: the names of the client apps that save to Readplace |
-| shell | The web shell every Readplace site renders around its pages: navigation, footer, banners, toast, confirm popover, offline indicator, pagination, copy buttons, the account-locked page, pricing and local-time words |
+| shell | The web shell every Readplace site renders around its pages: navigation, footer, banners, toast, confirm popover, offline indicator, pagination, copy buttons, the account-locked page, pricing, local-time words and the labels of a page's Markdown version |
 | hutch-auth | Readplace sign-in: login, signup, password reset and change, OAuth consent, onboarding and the messages the auth middleware shows |
 | hutch-readlist | The reading list: the queue, readlists, filters, article cards, their actions and alerts |
 | hutch-reader | Reading an article: the view and reader pages, save page, article-body slots, the offline reader and EPUB front matter |
@@ -18,7 +18,7 @@ Every user-facing string Readplace shows, one module per surface and locale. The
 | hutch-integrations | Getting links in and out: the import review, export, install pages, Gmail newsletters, the MCP connect page and the developers page |
 | hutch-emails | Every email Readplace sends: subjects, paragraphs and calls to action for transactional, digest, export and notice emails |
 | hutch-api | What the API hands a client to render: Siren action and link titles, message bodies, API error messages and the slogans the apps' sign-in screens rotate through; a client skips an action with no title, so none may be empty |
-| hutch-stored | Sentences written to storage at the storage locale and read back later: Gmail discovery failure messages, article host stubs and the starter readlist label |
+| hutch-stored | Sentences written to storage at the storage locale and read back later: Gmail discovery failure messages, Gmail filter failure details, article host stubs, the starter readlist label and the default name of an upload that has none |
 | inbox | The inbox site's pages and components |
 | blog-site | The blog site's chrome around its posts: index, post layout and navigation (posts themselves are not translated) |
 | web-embed | The embeddable save widget other sites place on their pages |

@@ -254,6 +254,7 @@ type PanelCopy = {
 	notesApp: {
 		group: "notesApp";
 		title: string;
+		lead: string;
 		ctaLabel: string;
 		ctaTestId: string;
 		setup: string;
@@ -332,6 +333,7 @@ const PANEL_DATA = {
 	obsidian: {
 		group: "notesApp",
 		title: t("installPage.obsidian.title"),
+		lead: t("installPage.obsidian.lead"),
 		ctaLabel: t("installPage.obsidian.cta"),
 		ctaTestId: "obsidian-install",
 		setup: t("installPage.obsidian.setup"),
@@ -449,7 +451,7 @@ function buildPanel(
 				app: {
 					key: client.name,
 					title: data.title,
-					lead: client.description,
+					lead: data.lead,
 					cta: { href: client.install.listingUrl, label: data.ctaLabel, testId: data.ctaTestId },
 					setup: data.setup,
 				},

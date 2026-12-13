@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { FindEmailByUserId } from "@packages/provider-contracts/auth";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import type { LogError } from "@packages/logger";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchReader } from "@packages/translations/hutch-reader";
 import {
 	REPORT_ARTICLE_OPENED_PATH,
 	REPORT_ARTICLE_PATH,
@@ -14,6 +16,8 @@ import {
 	renderReportArticleSent,
 } from "../../shared/report-article/report-article-dialog.component";
 import { buildReportArticleEmail, type Reporter } from "./report-article-email";
+
+const { t } = translator(hutchReader, DEFAULT_LOCALE);
 
 export const REPORT_SEND_FAILED_STATUS = 502;
 
@@ -66,7 +70,7 @@ export function initReportArticleRoutes(deps: ReportArticleDependencies): Router
 		const parsed = ReportArticleBodySchema.safeParse(req.body);
 		const viewPath = parsed.success ? viewPathOf({ article: parsed.data.article, appOrigin: deps.appOrigin }) : undefined;
 		if (!parsed.success || viewPath === undefined) {
-			res.status(400).type("text/plain").send("This report could not be read.");
+			res.status(400).type("text/plain").send(t("articleBody.report.unreadable"));
 			return;
 		}
 		const body = parsed.data;

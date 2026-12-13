@@ -359,10 +359,12 @@ function issueSaveNotice(
 		key: "decided",
 		text: issueSave.held
 			? t("emailDetail.savesHeld.issue")
-			: `Saved this issue to ${ISSUE_DESTINATIONS.format([
-					DEFAULT_READLIST_LABEL,
-					...issueSave.readlists.map(({ label }) => label),
-				])}.`,
+			: t("emailDetail.issueSaved", {
+					readlists: ISSUE_DESTINATIONS.format([
+						DEFAULT_READLIST_LABEL,
+						...issueSave.readlists.map(({ label }) => label),
+					]),
+				}),
 		iconName: undefined,
 	};
 }

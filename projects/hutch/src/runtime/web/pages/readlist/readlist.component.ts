@@ -2,6 +2,7 @@ import { HAND_PICKED_SCOPE, isBuiltInReadlist, builtInCaption, bulkPickOffered }
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READ_TIME_BUCKETS, SAVED_WINDOWS } from "@packages/domain/article";
+import { READ_TIME_LABELS, SAVED_WINDOW_LABELS } from "./discovery-filter-labels";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { IconName } from "@packages/ui-icons";
@@ -253,9 +254,9 @@ const REMEMBERED_FILTERS_TAIL = t("readlistEmpty.noMatches.tail");
 
 function tickedFilterLabels(discovery: ReadlistDiscovery): string[] {
 	return [
-		...READ_TIME_BUCKETS.filter((bucket) => discovery.time.includes(bucket.id)),
-		...SAVED_WINDOWS.filter((window) => discovery.saved.includes(window.id)),
-	].map((option) => option.label);
+		...READ_TIME_BUCKETS.filter((bucket) => discovery.time.includes(bucket.id)).map((bucket) => READ_TIME_LABELS[bucket.id]),
+		...SAVED_WINDOWS.filter((window) => discovery.saved.includes(window.id)).map((window) => SAVED_WINDOW_LABELS[window.id]),
+	];
 }
 
 function noMatchesScopeOf(discovery: ReadlistDiscovery): NoMatchesScope {

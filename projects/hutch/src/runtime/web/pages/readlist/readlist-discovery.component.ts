@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READ_TIME_BUCKETS, SAVED_WINDOWS, type SenderSelection } from "@packages/domain/article";
+import { READ_TIME_LABELS, SAVED_WINDOW_LABELS } from "./discovery-filter-labels";
 import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderInFlightDots, withInternalTracking } from "@packages/web-shell";
@@ -176,8 +177,8 @@ export function buildReadlistDiscovery(input: {
 		openDrawer: Boolean(input.openDrawer),
 		searchFields: hiddenFieldsOf(withInternalTracking(searchUrl, { source: "queue-search", content: "search" })),
 		summary: [
-			...READ_TIME_BUCKETS.filter(bucket => discovery.time.includes(bucket.id)).map(bucket => bucket.label),
-			...SAVED_WINDOWS.filter(window => discovery.saved.includes(window.id)).map(window => window.label),
+			...READ_TIME_BUCKETS.filter(bucket => discovery.time.includes(bucket.id)).map(bucket => READ_TIME_LABELS[bucket.id]),
+			...SAVED_WINDOWS.filter(window => discovery.saved.includes(window.id)).map(window => SAVED_WINDOW_LABELS[window.id]),
 			input.filters.senders ? senderSelectionLabel({ senders: input.filters.senders, single: sender => t("manage.newsletterFrom", { sender }) }) : managedSource,
 		].filter(Boolean).join(" · "),
 		sourceOptions: input.sourcesEligible ? [
@@ -198,7 +199,7 @@ export function buildReadlistDiscovery(input: {
 				name: "time",
 				options: READ_TIME_BUCKETS.map((bucket) => ({
 					value: bucket.id,
-					label: bucket.label,
+					label: READ_TIME_LABELS[bucket.id],
 					checked: pending.time.includes(bucket.id),
 				})),
 			},
@@ -207,7 +208,7 @@ export function buildReadlistDiscovery(input: {
 				name: "saved",
 				options: SAVED_WINDOWS.map((window) => ({
 					value: window.id,
-					label: window.label,
+					label: SAVED_WINDOW_LABELS[window.id],
 					checked: pending.saved.includes(window.id),
 				})),
 			},
