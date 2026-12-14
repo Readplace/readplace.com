@@ -44,6 +44,8 @@ async function buildHarness(options: { findPastReads?: FindPastReads } = {}) {
 		return { status: "fetched" as const, html: articleHtml(title), bodyHash: "a".repeat(64) };
 	};
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+	let offsetMs = 0;
+	fixture.shared.now = () => new Date(Date.now() + offsetMs);
 	const parseArticle = initCrawlThenParse({ crawlArticle, parseHtml: initReadabilityParser({
 		logWarn: jest.fn(),
 		coverageRules: { inspect: () => [] },
@@ -126,10 +128,15 @@ async function buildHarness(options: { findPastReads?: FindPastReads } = {}) {
 		assert.equal(outcome, "stored", "the test blocks the row it just observed");
 	}
 
+	function lock(): void {
+		offsetMs = 8 * 24 * 60 * 60 * 1000;
+	}
+
 	return {
 		fixture,
 		harness,
 		agent,
+		lock,
 		userId,
 		articleId: target.id.value,
 		past,
@@ -428,6 +435,16 @@ describe("Reader previously-read-on-this-topic slot", () => {
 
 		expect(response.status).toBe(403);
 		expect(publishedComputeRequests).toEqual([]);
+	});
+
+	it("leaves the compute trigger out of a locked reader's app reader, so its refusal cannot take over the page", async () => {
+		const { agent, articleId, lock } = await buildHarness();
+		lock();
+
+		const response = await agent.get(`/queue/${articleId}/view?platform=ios&shell=app`);
+
+		expect(response.status).toBe(200);
+		expect(new JSDOM(response.text).window.document.querySelectorAll("form.past-reads__request")).toHaveLength(0);
 	});
 
 	it("falls back to pending when the selection cannot be loaded", async () => {

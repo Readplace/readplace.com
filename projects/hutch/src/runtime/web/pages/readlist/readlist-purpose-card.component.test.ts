@@ -1,3 +1,4 @@
+import { WEB_SURFACE } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { JSDOM } from "jsdom";
@@ -101,6 +102,7 @@ describe("renderReadlistPurpose", () => {
 			readlist: { slug: WORK },
 			values: { purpose: "Shipping essays." },
 			from: "done",
+			surface: WEB_SURFACE,
 		}).inlineHtml;
 		const cancel = new JSDOM(inline).window.document.querySelector("a.btn");
 

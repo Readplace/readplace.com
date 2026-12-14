@@ -493,7 +493,7 @@ describe("the in-app surface offers no upgrade to a free-plan reader", () => {
 		{ path: "/queue?platform=ios", marker: '#add-link input[name="url"]:not([disabled])' },
 		{ path: "/account?platform=ios", marker: 'form[action*="/account/delete"][action*="platform=ios"]' },
 		{ path: "/account?shell=app", marker: "[data-test-account-back-link]" },
-		{ path: "/newsletters?platform=ios", marker: '[data-test-integration-action="upgrade-gmail"]' },
+		{ path: "/newsletters?platform=ios", marker: '[data-test-integration="custom-emails"] [data-test-integration-action="custom-emails"]' },
 	])("$path keeps today's rendering with no lock and no plan chooser", async ({ path, marker }) => {
 		const { agent } = await freePlanReader();
 

@@ -11,7 +11,7 @@ export const ConnectIntentSchema = z.discriminatedUnion("kind", [
 ]);
 export type ConnectIntent = z.infer<typeof ConnectIntentSchema>;
 
-export const StatePayloadSchema = z.object({ nonce: z.string(), createdAt: z.number(), intent: ConnectIntentSchema });
+export const StatePayloadSchema = z.object({ nonce: z.string(), createdAt: z.number(), owner: z.string(), intent: ConnectIntentSchema });
 export type StatePayload = z.infer<typeof StatePayloadSchema>;
 
 export const ImportIntentBodySchema = z.object({ intent: z.literal("import"), sender: ForwardableSenderSchema });

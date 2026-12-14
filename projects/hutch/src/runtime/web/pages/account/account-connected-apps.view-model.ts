@@ -1,3 +1,4 @@
+import type { NativeClientPlatform } from "@packages/web-shell";
 import assert from "node:assert";
 import type { OAuthClient, OAuthSignIn, SignInBrowser, SignInOs } from "@packages/domain/oauth";
 import {
@@ -10,7 +11,6 @@ import {
 	isBuiltInOAuthClientId,
 } from "@packages/supported-clients";
 import { type LocalTime, toRelativePhrase, withInternalTracking } from "@packages/web-shell";
-import type { NativeClientPlatform } from "../../onboarding/native-client";
 import { findRosterAssistant } from "../../shared/assistant-roster";
 import { fullPageCaptureAlternativesPhrase } from "../../shared/client-surface-phrases";
 import { buildConnectedAppDisconnectUrl } from "./account.url";

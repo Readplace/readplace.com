@@ -6,7 +6,7 @@ import type { UploadOutcomeWriters, UploadWriteContext } from "./upload.outcome"
 import { type TranscriptRefusalReason, bookQuotaMessageOf, uploadRefusalCopyOf } from "./upload.refusal";
 import type { UploadProtocol } from "./upload.page";
 import { uploadDescriptionOf, uploadHeadingOf } from "./upload-copy";
-import { transcriptAllowanceOf } from "./upload.viewmodel";
+import { transcriptAllowanceOf, transcriptAllowanceSecondsOf } from "./upload.viewmodel";
 
 function sendSiren(res: Response, status: number, entity: SirenEntity): void {
 	res.status(status).type(SIREN_MEDIA_TYPE).json(entity);
@@ -40,6 +40,10 @@ function writeStart(res: Response, context: UploadWriteContext): void {
 				ceilingLabel: kind.ceilingLabel,
 			})),
 			transcriptAllowance: transcriptAllowanceOf({
+				kinds: context.kinds,
+				allowanceSeconds: context.transcriptAllowanceSeconds,
+			}),
+			transcriptAllowanceSeconds: transcriptAllowanceSecondsOf({
 				kinds: context.kinds,
 				allowanceSeconds: context.transcriptAllowanceSeconds,
 			}),

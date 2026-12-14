@@ -1,4 +1,6 @@
 
+import { hasPaidFeatures } from "@packages/subscription-access";
+import { isNativeClient, nativeClientOf, nativeSurfaceOf } from "@packages/web-shell";
 import { generatedContentOf } from "../../generated-content-of";
 import assert from "node:assert";
 import {
@@ -22,7 +24,7 @@ import { toArticleCollectionEntity } from "../../api/collection-siren";
 import { DEFAULT_READLIST_SLUG, HomeReadlistSlugSchema } from "@packages/domain/readlist";
 import { readlistHref } from "../../api/readlist-href";
 import { safeReturnPath } from "../../shared/safe-return-path";
-import { HOME_READLIST_SAVED, homeReadlistTarget } from "./readlist-home";
+import { HOME_READLIST_SAVED, homeReadlistTarget, showsReadlist } from "./readlist-home";
 import { unknownReadlistRefusal, refuseOverSiren } from "./readlist-siren-refusal";
 import { buildQueryString, findArticlesOf, measuredAtOf } from "../../api/collection-query";
 import {
@@ -47,14 +49,7 @@ import { initRequireGmailConnectionAccess } from "../integrations/require-gmail-
 import {
 	hasInstallableClient,
 } from "../../onboarding/extension-install";
-import {
-	hasBackgroundSaveContinuity,
-	HOME_READLIST_HEADER,
-	isNativeClient,
-	nativeClientOf,
-	nativeSurfaceOf,
-	readlistQueryKeyOf,
-} from "../../onboarding/native-client";
+import { hasBackgroundSaveContinuity, HOME_READLIST_HEADER, readlistQueryKeyOf } from "../../onboarding/native-client";
 import { setSirenCanonicalRedirectCaching, setSirenCollectionCaching } from "../../siren-discovery-cache";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { serializedPickGesture } from "./pick-gesture";
@@ -233,6 +228,7 @@ export function initReadlistListingRoutes(deps: Pick<
 						addToReadlist: addToReadlistOfferForClient(req.oauthClientId),
 						now: deps.now(),
 						surfacePlatform: nativeSurfaceOf(req),
+						hasPaidFeatures: hasPaidFeatures(await deps.getEffectiveAccess(userId)),
 						showSaveInProgressNotice: isNativeClient(req) && !hasBackgroundSaveContinuity(req),
 						appearance,
 						crawlByUrl,
@@ -310,10 +306,12 @@ export function initReadlistListingRoutes(deps: Pick<
 				return;
 			}
 			landing.searchParams.set("queue_error", READLIST_ERROR_UNKNOWN_READLIST);
-		} else {
-			landing.searchParams.set(HOME_READLIST_SAVED, target.slug);
+			res.redirect(303, landing.pathname + landing.search);
+			return;
 		}
-		res.redirect(303, landing.pathname + landing.search);
+		const destination = siren || showsReadlist(landing, target.slug) ? landing : new URL(buildReadlistUrl({ readlist: target.slug }), landing);
+		destination.searchParams.set(HOME_READLIST_SAVED, target.slug);
+		res.redirect(303, destination.pathname + destination.search);
 	});
 
 	router.get("/counts", async (req: Request, res: Response) => {

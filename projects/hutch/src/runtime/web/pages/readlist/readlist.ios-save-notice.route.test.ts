@@ -1,14 +1,11 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import request from "supertest";
 import {
 	TEST_APP_ORIGIN,
 	createDefaultTestAppFixture,
 } from "@packages/test-fixtures";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
-import {
-	NATIVE_CLIENT_HEADER,
-	SAVE_CONTINUITY_BACKGROUND,
-	SAVE_CONTINUITY_HEADER,
-} from "../../onboarding/native-client";
+import { SAVE_CONTINUITY_BACKGROUND, SAVE_CONTINUITY_HEADER } from "../../onboarding/native-client";
 import { createAccessToken } from "../../test-helpers/oauth-token";
 import { useTestServer } from "../../../test-app";
 

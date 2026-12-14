@@ -1,3 +1,4 @@
+import { WEB_SURFACE } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import {
 	AliasNameSchema,
@@ -58,6 +59,7 @@ function renderInboxes(input: {
 				],
 				create: input.create ?? { submittedName: undefined, error: undefined },
 				standing: input.standing ?? "open",
+				surface: WEB_SURFACE,
 				offer: input.offer,
 			}),
 		)}</main>`,

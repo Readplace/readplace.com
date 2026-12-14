@@ -1624,8 +1624,7 @@
   display: none;
 }
 
-.readlist__heading,
-.readlist__manage > summary {
+.readlist__heading {
   line-height: 1.5;
 }
 
@@ -1633,44 +1632,43 @@
   margin-block: 12px;
 }
 
-.readlist__manage {
-  margin-block: 12px;
+.readlist__manage-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px;
 }
 
-.readlist__manage > summary {
-  display: inline-flex;
-  cursor: pointer;
-}
-
-.readlist__manage fieldset {
+.readlist__manage-extent {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  border: 0;
+  gap: 0 24px;
+  min-width: 0;
+  margin: 0;
   padding: 0;
-  margin: 16px 0 8px;
+  border: 0;
 }
 
-.readlist__manage legend {
-  margin-bottom: 8px;
-  font-weight: 600;
+.readlist__manage-extent > legend {
+  margin-bottom: 4px;
+  padding: 0;
 }
 
-.readlist__manage label {
+.readlist__manage-choice {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 32px;
-}
-
-.readlist__manage input[type="radio"] {
-  accent-color: var(--foreground);
+  gap: 8px;
+  min-height: 44px;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--foreground);
+  cursor: pointer;
 }
 
 .readlist__source-menu {
   display: inline-block;
   max-width: 100%;
-  margin-block: 8px;
 }
 
 .readlist__source-menu .menu__panel {

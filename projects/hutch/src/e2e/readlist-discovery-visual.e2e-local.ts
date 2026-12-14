@@ -52,6 +52,11 @@ const DRAWER_HEADER = `${DRAWER} .readlist-filters__header`;
 const DRAWER_FOOTER = `${DRAWER} .readlist-filters__footer`;
 const DRAWER_CHIP = `${DRAWER} .chip--filter`;
 const CLEAR_ALL = '[data-test-action="clear-discovery-filters"]';
+const APPLIED = "#readlist-applied";
+const APPLIED_FILTER = `${APPLIED} [data-test-applied-filter]`;
+const APPLIED_CLEAR = `${APPLIED} ${CLEAR_ALL}`;
+const BULK_ACTION = ".readlist__manage";
+const CHIP_LARGE_HEIGHT = 34;
 const DRAWER_APPLY = `${DRAWER} [data-test-action="apply-discovery-filters"]`;
 const CLEAR_DISCOVERY = '[data-test-empty-readlist] [data-test-empty-action="clear-discovery"]';
 const PAGE_READLIST = "body.page-readlist";
@@ -374,6 +379,40 @@ const FILTER_DRAWER_PHONE: VisualCheckpoint = {
 	name: "readlist-filter-drawer-phone",
 };
 
+async function bulkActionOpenSettled(page: Page): Promise<void> {
+	await waitForBrandFonts(page, ["Inter"]);
+	await neutralise(page);
+	await expect(page.locator(APPLIED_FILTER)).toHaveText(["5–10 min", "This month"]);
+	await expect(page.locator(ARTICLE)).toHaveCount(1);
+	await page.locator(`${BULK_ACTION} > summary`).click();
+	await expect(page.locator(`${BULK_ACTION}[open] input[name="extent"]:checked`)).toHaveValue("page");
+	await page.mouse.move(0, 0);
+}
+
+async function bulkActionOpenGeometry(page: Page): Promise<void> {
+	await neverScrollsSideways(page);
+	const browse = await measuredBox(page, BROWSE);
+	const chip = await measuredBox(page, `${APPLIED_FILTER} >> nth=0`);
+	const clear = await measuredBox(page, APPLIED_CLEAR);
+	const card = await measuredBox(page, BULK_ACTION);
+	const legend = await measuredBox(page, `${BULK_ACTION} legend`);
+	const menu = await measuredBox(page, `${BULK_ACTION} .readlist__source-menu > summary`);
+	assert.ok(near({ actual: chip.height, expected: CHIP_LARGE_HEIGHT }), `an applied filter must be a ${CHIP_LARGE_HEIGHT}px chip, measured ${chip.height}px`);
+	assert.ok(near({ actual: chip.x, expected: browse.x }), "the applied chips must start at the column's leading edge");
+	assert.ok(near({ actual: clear.y + clear.height / 2, expected: chip.y + chip.height / 2 }), "Clear all must sit on the applied chips' line");
+	assert.ok(near({ actual: card.x, expected: browse.x }) && near({ actual: card.width, expected: browse.width }), "the Bulk Action card must span the browse column");
+	assert.ok(near({ actual: legend.x, expected: card.x + 21 }) && near({ actual: menu.x, expected: card.x + 21 }), "the card's controls must share one edge 20px inside its border");
+}
+
+const BULK_ACTION_OPEN: VisualCheckpoint = {
+	name: "readlist-bulk-action",
+	settled: bulkActionOpenSettled,
+	geometry: bulkActionOpenGeometry,
+	target: BROWSE,
+	capture: "element",
+	pinnedText: [],
+};
+
 function withTheme(checkpoint: VisualCheckpoint, theme: (typeof THEMES)[number]): VisualCheckpoint {
 	return { ...checkpoint, name: `${checkpoint.name}-${theme}` };
 }
@@ -573,27 +612,25 @@ test.describe("Readlist filter drawer (phone)", () => {
 	});
 });
 
-for (const [theme, viewport] of [["light", DESKTOP], ["dark", PHONE]] as const) {
-	test(`applied newsletter summary and expanded bulk action (${theme})`, async ({ page }, testInfo) => {
-		await page.setViewportSize(viewport);
-		await page.emulateMedia({ colorScheme: theme });
-		await seedReader(page, `sources-${theme}-${testInfo.workerIndex}-${Date.now()}`);
-		const sender = "daily-editorial-newsletter-and-research-roundup@long-newsletter-address.example.org";
-		await gotoReadlistQueue(page, `?source=sender&sender=${encodeURIComponent(sender)}`);
-		const summary = page.locator("#readlist-applied");
-		await expect(summary).toContainText(sender);
-		await waitForBrandFonts(page, ["Inter"]);
-		await neverScrollsSideways(page);
-		if (theme === "dark") expect((await measuredBox(page, "#readlist-applied span")).height).toBeGreaterThan(30);
-		await expect(summary).toHaveScreenshot(`applied-newsletter-${theme}.png`);
-		await gotoReadlistQueue(page, FILTERED_QUERY);
-		await page.locator(".readlist__manage > summary").press("Enter");
-		await expect(page.locator(".readlist__manage")).toHaveScreenshot(`bulk-action-${theme}.png`);
-	});
-}
-
 for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
 	for (const theme of THEMES) {
+		test(`applied filters are chips and the open Bulk Action is a card (${device}, ${theme})`, async ({ page }, testInfo) => {
+			await page.setViewportSize(viewport);
+			await page.emulateMedia({ colorScheme: theme });
+			await seedReader(page, `sources-${device}-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			const sender = "daily-editorial-newsletter-and-research-roundup@long-newsletter-address.example.org";
+			await gotoReadlistQueue(page, `?source=sender&sender=${encodeURIComponent(sender)}`);
+			const applied = page.locator(APPLIED);
+			await expect(page.locator(APPLIED_FILTER)).toHaveText([`Newsletter from ${sender}`]);
+			await waitForBrandFonts(page, ["Inter"]);
+			await neverScrollsSideways(page);
+			if (device === "phone") expect((await measuredBox(page, APPLIED_FILTER)).height).toBeGreaterThan(CHIP_LARGE_HEIGHT);
+			await expect(applied).toHaveScreenshot(`applied-newsletter-${device}-${theme}.png`);
+
+			await gotoReadlistQueue(page, FILTERED_QUERY);
+			await captureCheckpoint(page, { ...BULK_ACTION_OPEN, name: `${BULK_ACTION_OPEN.name}-${device}-${theme}` });
+		});
+
 		test(`loaded newsletter senders tick into a counted checklist (${device}, ${theme})`, async ({ page }, testInfo) => {
 			await page.setViewportSize(viewport);
 			await page.emulateMedia({ colorScheme: theme });

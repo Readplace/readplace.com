@@ -117,6 +117,23 @@ export function readlistCreateRejections(): Record<ReadlistCreateDialogRejection
 	};
 }
 
+export const READLIST_CREATE_ERROR_QUERY = "readlist_error";
+
+export const ReadlistCreateRefusalSchema = z.enum(["invalid-name", "reserved-name", "name-taken", "invalid-purpose", "limit-reached"]);
+
+export type ReadlistCreateRefusal = z.infer<typeof ReadlistCreateRefusalSchema>;
+
+export function readlistCreateRefusalMessages(): Record<ReadlistCreateRefusal, string> {
+	const rejections = readlistCreateRejections();
+	return {
+		"invalid-name": rejections["invalid-name"].message,
+		"reserved-name": rejections["reserved-name"].message,
+		"name-taken": rejections["name-taken"].message,
+		"invalid-purpose": rejections["invalid-purpose"].message,
+		"limit-reached": readlistLimitMessage(),
+	};
+}
+
 export function readlistRenameRejections(): Record<ReadlistRenameRejection, { message: string }> {
 	return {
 		"unknown-readlist": {

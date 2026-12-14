@@ -56,6 +56,36 @@ export function renderReadlistCreateForm(input: {
 	});
 }
 
+export const READLIST_CREATE_INLINE_ID = "create-readlist";
+
+export function renderReadlistCreateInline(input: {
+	action: string;
+	value: string;
+	error: string | undefined;
+	hiddenFields: readonly { name: string; value: string }[];
+	smart: ReadlistCreateSmartOption;
+}): string {
+	return renderReadlistNameForm({
+		key: READLIST_CREATE_INLINE_ID,
+		popoverId: undefined,
+		action: input.action,
+		inputId: `${READLIST_CREATE_INLINE_ID}-name`,
+		value: input.value,
+		commitLabel: t("readlistCreate.submit"),
+		failureMessage: t("readlistCreate.failure"),
+		error: input.error,
+		hiddenFields: input.hiddenFields,
+		smart: {
+			fieldsHtml: render(SMART_TEMPLATE, {
+				...input.smart,
+				inputId: `${READLIST_CREATE_INLINE_ID}-purpose`,
+				maxLength: READLIST_PURPOSE_MAX_LENGTH,
+			}),
+			commitLabel: t("readlistSmart.create.submit"),
+		},
+	});
+}
+
 export function renderReadlistCreate(input: {
 	popoverId: string;
 	key: string;

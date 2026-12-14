@@ -60,7 +60,7 @@ async function titlesOn(page: Page, path: string): Promise<string[]> {
 	return page.locator("[data-test-article-title]").allTextContents();
 }
 
-const count = (page: Page, label: string) => page.locator("main dt", { hasText: label }).locator("xpath=following-sibling::dd[1]");
+const count = (page: Page, key: "selected" | "completed") => page.locator(`main.bulk-status [data-test-bulk-count="${key}"]`);
 
 test.describe("Marking selected articles read in every readlist", () => {
 	test.use({ timezoneId: "UTC", viewport: { width: 320, height: 800 }, userAgent: MACOS_CHROME_USER_AGENT });
@@ -121,18 +121,18 @@ test.describe("Marking selected articles read in every readlist", () => {
 			probe.remove();
 			return { foreground, primaryText };
 		});
-		const back = page.locator("main.bulk-status a.bulk-status__back");
+		const back = page.locator("main.bulk-status [data-test-bulk-back]");
 		await expect(back).toHaveCSS("color", tokens.foreground);
 		await back.hover();
 		await expect(back).toHaveCSS("color", tokens.primaryText);
-		await expect(page.locator("main.bulk-status p").first()).toHaveText(/^Mark as read in every readlist\s*$/);
-		await expect(count(page, "Selected")).toHaveText("1");
-		await page.locator("main.bulk-status form button").press("Enter");
+		await expect(page.locator("main.bulk-status [data-test-bulk-action]")).toHaveText("Mark as read in every readlist");
+		await expect(count(page, "selected")).toHaveText("1");
+		await page.locator("main.bulk-status [data-test-bulk-operation=confirm]").press("Enter");
 		await expect(page.locator("main.bulk-status [role=status]")).toHaveText("Applying changes");
 		const released = await page.request.post(`${BASE_URL}/e2e/release-bulk-run`, { data: { email } });
 		assert.equal(released.status(), 204, "the held run must be released");
 		await expect(page.locator("main.bulk-status [role=status]")).toHaveText("Finished", { timeout: POLL_SETTLE_MS });
-		await expect(count(page, "Completed")).toHaveText("1");
+		await expect(count(page, "completed")).toHaveText("1");
 		await back.press("Enter");
 		await expect(page.locator("#readlist-applied")).toContainText("This month");
 		await page.locator('[data-test-action="clear-discovery-filters"]').press("Enter");
@@ -170,12 +170,12 @@ test.describe("Marking articles read in every readlist without client JavaScript
 		await action.press("Enter");
 		await page.waitForSelector("main.bulk-status");
 		await expect(page.locator("main.bulk-status [role=status]")).toHaveText("Ready to confirm");
-		const confirm = page.locator("main.bulk-status form button");
+		const confirm = page.locator("main.bulk-status [data-test-bulk-operation=confirm]");
 		await confirm.focus();
 		await confirm.press("Enter");
 		await expect(page.locator("main.bulk-status [role=status]")).toHaveText("Applying changes");
 		await page.request.post(`${BASE_URL}/e2e/release-bulk-run`, { data: { email } });
-		const refresh = page.locator("main.bulk-status a[href*='content=refresh']");
+		const refresh = page.locator("main.bulk-status [data-test-bulk-refresh]");
 		await refresh.focus();
 		await refresh.press("Enter");
 		await expect(page.locator("main.bulk-status [role=status]")).toHaveText("Finished");

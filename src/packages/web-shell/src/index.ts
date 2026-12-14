@@ -141,3 +141,24 @@ export { htmlText, plainText } from "./trusted-text";
 export type { HtmlText, PlainText } from "./trusted-text";
 export { tldrCallout } from "./tldr-callout";
 export { truncateAtWordBoundary } from "./truncate-at-word-boundary";
+export {
+	APP_SHELL_QUERY,
+	APP_SHELL_VALUE,
+	NATIVE_CLIENT_HEADER,
+	NATIVE_CLIENT_VALUES,
+	PLATFORM_QUERY,
+	WEB_SURFACE,
+	isAppShell,
+	isNativeClient,
+	isNativeSurface,
+	isNativeSurfaceMarked,
+	markedSurfaceOf,
+	nativeClientOf,
+	nativeSurfaceOf,
+	surfaceFields,
+	surfaceOf,
+	surfaceQuery,
+	withSurface,
+} from "./app-surface";
+export type { AppSurface, NativeClientPlatform } from "./app-surface";
+export { keepAppSurface } from "./app-surface.middleware";

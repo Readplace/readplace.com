@@ -1,3 +1,5 @@
+import { hasPaidFeatures } from "@packages/subscription-access";
+import { nativeClientOf, nativeSurfaceOf } from "@packages/web-shell";
 import { readPickGesture } from "./pick-gesture";
 
 import { safeJsonParse } from "../../../safe-json-parse";
@@ -65,12 +67,7 @@ import { resolveSaveProvenance } from "../../shared/save-provenance";
 import { saveFailedMessage, READLIST_NOTICE_SAVE_QUEUED, saveFormRejectionMessage, } from "./readlist.error";
 import { ADD_LINK_POPOVER_ID, type AddLinkFormError, renderAddLinkForm } from "./readlist-add-link.component";
 import { type HxLocationScroll, hxLocationToMain } from "../../hx-location";
-import {
-	isIosBuildBeforeRekeyedShareTargets,
-	nativeClientOf,
-	nativeSurfaceOf,
-	readlistQueryKeyOf,
-} from "../../onboarding/native-client";
+import { isIosBuildBeforeRekeyedShareTargets, readlistQueryKeyOf } from "../../onboarding/native-client";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { type ReadlistShared, SaveArticleReadlistsSchema, loadSummaries, loadCrawls, NO_READLIST_FILTER, SAVE_ROUTE, SAVE_INTENT_PATH, } from "./readlist-shared";
 
@@ -150,7 +147,7 @@ const SAVE_ATTEMPT_ID_HEADER = "x-readplace-save-attempt-id";
 export function initReadlistSaveRoutes(
 	deps: Pick<
 		ReadlistDependencies,
-		"saveArticleKeepingPosition" | "saveArticleWithoutActivity" | "saveArticleKeepingPositionWithoutActivity" | "recordNativeAppSavedArticle" | "secureCookies" | "recordAnalyticsEvent" | "now" | "salt" | "publishSubmitLink" | "putPendingPdf" | "publishSaveLinkRawPdfCommand" | "readPendingUploadPrefix" | "putPendingHtml" | "publishSaveLinkRawHtmlCommand" | "claimDailySaves" | "hasNoOcrPagesLeft" | "validateNewSaveUrl" | "findArticlesByUser" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "refreshArticleIfStale" | "fileArticleIntoReadlist" | "refreshArticleIfStaleStored" | "findSavedUrls" | "allocateSavedAtSequence" | "recordEngagementActivity" | "allocateSavedAt" | "validateSaveableUrl" | "statPendingUpload" | "resolveSaveIdentity" | "createUploadSlot" | "updateArticleStatus" | "markCrawlPending" | "markSummaryPending" | "pinContentSource" | "publishUpdateFetchTimestamp" | "publishLinkSaved" | "publishLinkQueued" | "publishQueueEntryCreated" | "publishComputeRelatedPasses" | "publishComputeRelatedPastReads" | "readRelatedPassRequestState" | "markRelatedPassesRequested"
+		"saveArticleKeepingPosition" | "saveArticleWithoutActivity" | "saveArticleKeepingPositionWithoutActivity" | "recordNativeAppSavedArticle" | "secureCookies" | "recordAnalyticsEvent" | "now" | "salt" | "publishSubmitLink" | "putPendingPdf" | "publishSaveLinkRawPdfCommand" | "readPendingUploadPrefix" | "putPendingHtml" | "publishSaveLinkRawHtmlCommand" | "claimDailySaves" | "hasNoOcrPagesLeft" | "validateNewSaveUrl" | "findArticlesByUser" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "refreshArticleIfStale" | "fileArticleIntoReadlist" | "refreshArticleIfStaleStored" | "findSavedUrls" | "allocateSavedAtSequence" | "recordEngagementActivity" | "allocateSavedAt" | "validateSaveableUrl" | "statPendingUpload" | "resolveSaveIdentity" | "createUploadSlot" | "updateArticleStatus" | "markCrawlPending" | "markSummaryPending" | "pinContentSource" | "publishUpdateFetchTimestamp" | "publishLinkSaved" | "publishLinkQueued" | "publishQueueEntryCreated" | "publishComputeRelatedPasses" | "publishComputeRelatedPastReads" | "readRelatedPassRequestState" | "markRelatedPassesRequested" | "getEffectiveAccess"
 	>,
 	shared: ReadlistShared,
 ): Router {
@@ -319,6 +316,7 @@ export function initReadlistSaveRoutes(
 						now: deps.now(),
 						warning: { code: validation.error.code, message: urlRejectedMessage()[validation.error.code] },
 						surfacePlatform: nativeSurfaceOf(req),
+						hasPaidFeatures: hasPaidFeatures(await deps.getEffectiveAccess(userId)),
 						crawlByUrl,
 						enclosureByUrl: ownedEnclosuresByUrl({ viewer: viewerFor(userId), articles: collection.articles }),
 						summaryByUrl,

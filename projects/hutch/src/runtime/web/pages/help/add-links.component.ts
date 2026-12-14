@@ -1,9 +1,9 @@
+import type { NativeClientPlatform } from "@packages/web-shell";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BASE_CSS_VARIABLES, HtmlPage, render } from "@packages/web-shell";
 import type { Component, CspNonce } from "@packages/web-shell";
 
-import type { NativeClientPlatform } from "../../onboarding/native-client";
 import { buildShareDemoVideo } from "../../shared/share-demo-video";
 
 const HELP_ADD_LINKS_TEMPLATE = readFileSync(

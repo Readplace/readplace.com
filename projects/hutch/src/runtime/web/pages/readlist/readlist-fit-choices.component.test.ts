@@ -1,3 +1,4 @@
+import { WEB_SURFACE } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import { EmailLinkOrdinalSchema } from "@packages/domain/inbox";
 import {
@@ -55,6 +56,7 @@ function renderChoices(input: {
 		`<main>${renderReadlistFitChoices({
 			readlist: { slug: WORK, label: "Work", purpose: input.purpose },
 			choices: input.choices,
+			surface: WEB_SURFACE,
 		})}</main>`,
 	).window.document;
 }

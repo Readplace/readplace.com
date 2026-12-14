@@ -1,8 +1,8 @@
+import { isNativeSurface, surfaceQuery, surfaceOf } from "@packages/web-shell";
 import type { Highlight } from "@packages/domain/article";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import type { Request } from "express";
 import { isAccountLocked } from "../../middleware/require-not-locked.middleware";
-import { isNativeSurface, nativeSurfaceQuery } from "../../onboarding/native-client";
 import type { HighlightFormScope } from "../../shared/article-body/highlights/highlight-note-dialog.component";
 import { requestedReaderSection } from "../../shared/article-body/reader-slot/section-pages";
 import { type LinkParams, parseReadlistUrl, READLIST_PATH, readlistReturnQuery } from "./readlist.url";
@@ -28,12 +28,12 @@ export function highlightFormScopeFor(req: Request, articleId: string): Highligh
 	return {
 		articleId,
 		readlist,
-		surface: [...new URLSearchParams(nativeSurfaceQuery(req))],
+		surface: [...new URLSearchParams(surfaceQuery(surfaceOf(req)))],
 	};
 }
 
 export function highlightCopiedUrlFor(req: Request, articleId: string): string {
-	const query = new URLSearchParams(nativeSurfaceQuery(req));
+	const query = new URLSearchParams(surfaceQuery(surfaceOf(req)));
 	query.set("origin", "rail");
 	return `${READLIST_PATH}/${articleId}/highlights/copied?${query}`;
 }

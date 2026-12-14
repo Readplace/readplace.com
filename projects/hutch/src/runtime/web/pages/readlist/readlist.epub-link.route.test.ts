@@ -428,6 +428,38 @@ describe("GET /queue/:id/view Send to Kindle and Email me the EPUB", () => {
 		expect(sendForms(menuSlot)).toEqual(expected);
 	});
 
+	it.each([
+		{ query: "?platform=ios", markers: "platform=ios" },
+		{ query: "?platform=android&shell=app", markers: "platform=android&shell=app" },
+	])("offers both actions in the apps, each posting with the app marker and returning to the app's reader: $query", async ({ query, markers }) => {
+		const { document, articleId } = await openReaderHarness({ ready: true, query, headers: BROWSER_REQUEST_HEADERS });
+
+		expect(sendForms(document.body)).toEqual([
+			{
+				destination: "kindle",
+				action: `/send-epub?utm_source=reader&utm_medium=internal&utm_content=send-to-kindle&${markers}`,
+				url: ARTICLE_URL,
+				returnPath: `/queue/${articleId}/view?${markers}`,
+			},
+			{
+				destination: "self",
+				action: `/send-epub?utm_source=reader&utm_medium=internal&utm_content=email-epub&${markers}`,
+				url: ARTICLE_URL,
+				returnPath: `/queue/${articleId}/view?${markers}`,
+			},
+		]);
+	});
+
+	it("links a refused Send to Kindle to the Account Kindle section with the app marker", async () => {
+		const doc = await openReader({ ready: true, query: "?platform=android&shell=app&send-status=rejected&send-to=kindle", headers: BROWSER_REQUEST_HEADERS });
+
+		const notice = doc.querySelector('[data-test-alert="send-epub"]');
+		assert(notice, "the send notice must render");
+		expect(Array.from(notice.querySelectorAll("a"), (link) => link.getAttribute("href"))).toEqual([
+			"/account?utm_source=send-epub-notice&utm_medium=internal&utm_content=kindle-settings&platform=android&shell=app#account-section-kindle",
+		]);
+	});
+
 	it("shows the outcome of a send the reader just made", async () => {
 		const doc = await openReader({ ready: true, query: "?send-status=sent&send-to=self", headers: BROWSER_REQUEST_HEADERS });
 

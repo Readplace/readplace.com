@@ -1,22 +1,48 @@
 <main class="bulk-status" {{#if active}}hx-get="{{href}}" hx-trigger="every 5s" hx-select="main.bulk-status" hx-swap="outerHTML"{{/if}}>
-  <h1>{{title}}</h1>
-  <p>{{action}} {{destination}}</p>
-  <p>{{list}} · {{extent}} · {{source}} · {{tab}}{{#if filters}} · {{filters}}{{/if}}</p>
-  {{#if overlap}}<p>{{overlap}}</p>{{/if}}
-  <p role="status">{{state}}</p>
-  <dl>
-    {{#each counts}}
-    <dt>{{label}}</dt><dd>{{count}}</dd>
-    {{/each}}
-  </dl>
-  {{#if deadline}}
-  <p>{{deadline}} <time datetime="{{expiresAt.iso}}" data-local-time="{{expiresAt.mode}}">{{expiresAt.label}}</time></p>
-  {{/if}}
-  {{#if operation}}
-  <form method="post" action="{{operationHref}}">
-    <button class="btn btn--primary">{{button}}</button>
-  </form>
-  {{/if}}
-  {{#if active}}<a href="{{refreshHref}}">{{refresh}}</a>{{/if}}
-  <a class="bulk-status__back" href="{{backHref}}">{{icon "arrow-left"}}{{back}}</a>
+  <div class="bulk-status__layout">
+    <a class="bulk-status__back" href="{{backHref}}" data-test-bulk-back>{{icon "arrow-left"}}{{back}}</a>
+    <h1 class="bulk-status__title">{{title}}</h1>
+    <section class="bulk-status__card" aria-labelledby="bulk-status-action">
+      <header class="bulk-status__section bulk-status__section--summary">
+        <p class="chip chip--status {{status.toneClass}} bulk-status__state {{status.activityClass}}" role="status" data-test-bulk-state="{{state}}"><span class="bulk-status__spinner" aria-hidden="true">{{icon "loader"}}</span>{{status.label}}</p>
+        <h2 class="bulk-status__action" id="bulk-status-action" data-test-bulk-action>{{actionTitle}}</h2>
+        {{#if overlap}}
+        <p class="bulk-status__note" data-test-bulk-overlap>{{overlap}}</p>
+        {{/if}}
+      </header>
+      <div class="bulk-status__section">
+        <p class="bulk-status__label" id="bulk-status-scope">{{appliesTo}}</p>
+        <ul class="bulk-status__scope" aria-labelledby="bulk-status-scope" data-test-bulk-scope>
+          {{#each scope}}
+          <li class="chip chip--large">{{label}}</li>
+          {{/each}}
+        </ul>
+      </div>
+      <div class="bulk-status__section bulk-status__section--outcome">
+        <div class="bulk-status__progress {{progress.stateClass}}" data-test-bulk-progress>
+          <p class="bulk-status__progress-labels" aria-hidden="true"><span data-test-bulk-processed>{{progress.processedLabel}}</span><span data-test-bulk-percent>{{progress.percentLabel}}</span></p>
+          <div class="bulk-status__progress-track" role="progressbar" aria-labelledby="bulk-status-action" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{progress.percent}}" aria-valuetext="{{progress.processedLabel}}"><div class="bulk-status__progress-fill" style="width: {{progress.percent}}%"></div></div>
+        </div>
+        <dl class="bulk-status__tiles {{tilesClass}}" data-test-bulk-counts>
+          {{#each tiles}}
+          <div class="bulk-status__tile">
+            <dt class="bulk-status__tile-label">{{label}}</dt>
+            <dd class="bulk-status__tile-value" data-test-bulk-count="{{key}}">{{count}}</dd>
+          </div>
+          {{/each}}
+        </dl>
+        {{#if deadline}}
+        <p class="bulk-status__note" data-test-bulk-deadline>{{deadline}} <time datetime="{{expiresAt.iso}}" data-local-time="{{expiresAt.mode}}">{{expiresAt.label}}</time></p>
+        {{/if}}
+        {{#if operation}}
+        <form class="bulk-status__operation" method="post" action="{{operationHref}}">
+          <button class="btn btn--primary" data-test-bulk-operation="{{operation}}">{{button}}</button>
+        </form>
+        {{/if}}
+        {{#if active}}
+        <a class="bulk-status__refresh" href="{{refreshHref}}" data-test-bulk-refresh>{{refresh}}</a>
+        {{/if}}
+      </div>
+    </section>
+  </div>
 </main>

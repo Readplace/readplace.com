@@ -1,3 +1,4 @@
+import type { NativeClientPlatform } from "@packages/web-shell";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert";
@@ -26,7 +27,6 @@ import { browserExtensionsOr } from "../../shared/client-enumerations";
 import { MCP_GUIDE_PATH, MCP_SERVER_URL } from "../../shared/assistant-roster";
 import { SAVE_INTENT_PROMPT } from "../mcp";
 import { CLIENT_ICON_SVG } from "../../shared/client-icons";
-import type { NativeClientPlatform } from "../../onboarding/native-client";
 import { buildShareDemoVideo } from "../../shared/share-demo-video";
 import { buildExtensionDemoVideo } from "../../shared/extension-demo-video";
 import type { ExtensionDemoBrowser } from "../../shared/extension-demo-video";

@@ -1,3 +1,4 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import request from "supertest";
 import type { Token, Client } from "@node-oauth/oauth2-server";
@@ -11,7 +12,6 @@ import {
 	type TestAppFixture,
 } from "@packages/test-fixtures";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
-import { NATIVE_CLIENT_HEADER } from "../../onboarding/native-client";
 
 const TEST_USER_ID = "test-user-save-intent" as UserId;
 

@@ -608,7 +608,7 @@ describe("/developers copy", () => {
 			"upload-link":
 				"Every collection carries an upload link with no title. Follow it with the token to reach the upload entry, which keeps a file only the reader can open, not a page at a URL.",
 			"upload-entry":
-				"The entry is an entity of class upload. properties.kinds lists the kinds of file this reader can upload, each with its name (book, audio or video), a description to show, accepts (each media type with its file extensions), uploadCeilingBytes and ceilingLabel. heading and transcriptAllowance are text to show as given.",
+				"The entry is an entity of class upload. properties.kinds lists the kinds of file this reader can upload, each with its name (book, audio or video), a description to show, accepts (each media type with its file extensions), uploadCeilingBytes and ceilingLabel. heading and transcriptAllowance are text to show as given. transcriptAllowanceSeconds is the same daily allowance in seconds. A file whose length, rounded to the nearest second, is greater is refused.",
 			"stage-upload":
 				"stage-upload: send its fields, fileName and the file's size in bytes as byteLength. It answers 200 with an entity of class upload-staged, a self link to this upload's status, and two actions. The collection offers the same action.",
 			"upload-content-multipart":
@@ -633,6 +633,7 @@ describe("/developers copy", () => {
 		expect({
 			pages: itemOf("data-test-collection-property", "pages"),
 			readlists: itemOf("data-test-collection-property", "readlists"),
+			browseReadlists: itemOf("data-test-collection-property", "browseReadlists"),
 			hint: itemOf("data-test-collection-property", "hint"),
 			status: itemOf("data-test-field", "status"),
 			order: itemOf("data-test-field", "order"),
@@ -646,6 +647,9 @@ describe("/developers copy", () => {
 			],
 			readlists: [
 				"readlists: All and each named readlist, each a {label, rel, href, pinned}. Follow an href to open that readlist, or send it in a save's readlists field. For Readplace's own apps only, the current entry may also carry preferences on a named readlist or integrations on All, each a {label, href} to a signed-in settings page. Show that control only when it's there, and never build its URL yourself.",
+			],
+			browseReadlists: [
+				"browseReadlists: Ordered browsing destinations. Each carries a label and href. Permanent lists also carry a description. The home link opens Hand Picked, or the reader's chosen home when the request sends X-Readplace-Home-Readlist: 1. The entry with rel current is the readlist this page lists. For Readplace's own apps only, that current entry may also carry preferences on a named readlist, integrations on All or Hand Picked, and createReadlist while the reader has no named readlist and their plan includes a readlist's purpose, each a {label, href}. Read them from the current entry only. Each may be absent, so show its control only when it's there, and follow its href as sent.",
 			],
 			hint: [
 				"hint: for Readplace's own apps only, on the Hand Picked collection: a {text, link: {label, href}} note the app shows with its link. Skip it.",

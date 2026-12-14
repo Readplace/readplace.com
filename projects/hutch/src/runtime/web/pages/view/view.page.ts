@@ -1,3 +1,4 @@
+import { isNativeSurface, WEB_SURFACE } from "@packages/web-shell";
 import { type ReaderSectionRequest, requestedReaderSection } from "../../shared/article-body/reader-slot/section-pages";
 import { generatedContentOf } from "../../generated-content-of";
 import assert from "node:assert";
@@ -56,7 +57,6 @@ import {
 	isExtensionInstalled,
 } from "../../onboarding/extension-install";
 import { setLastViewUrl } from "../../last-view";
-import { isNativeSurface } from "../../onboarding/native-client";
 import { buildSaveTip } from "../../shared/save-tip/save-tip.component";
 import { markSaveTipSeen, saveTipState, type SaveTipState } from "../../shared/save-tip/save-tip";
 import { initArticleReader } from "../../shared/article-reader/article-reader";
@@ -750,7 +750,7 @@ function handleViewArticle(
 					epubDownloadHref: state.content === undefined || !epubOffered ? undefined : viewEpubHref({ articleUrl, utmSource: "view-article" }),
 					epubDownloadGuide,
 					epubDownloadEmphasis: downloadEmphasisFor(leadsWithEpub),
-					sendNoticeHtml: epubSend === undefined ? "" : renderSendEpubNotice(sendState),
+					sendNoticeHtml: epubSend === undefined ? "" : renderSendEpubNotice({ state: sendState, surface: WEB_SURFACE }),
 					saveTip,
 					extensionInstallUrl: readerPublicInstallUrl(req),
 					crawlVersions: state.crawlVersions,
@@ -829,7 +829,7 @@ function viewEpubSendFor(input: {
 	ready: SendEpubDestination | undefined;
 }): SendEpubActions | undefined {
 	if (isNativeSurface(input.req)) return undefined;
-	return { articleUrl: input.articleUrl, returnPath: viewPathFor(input.articleUrl), ready: input.ready, source: "view-end-cta" };
+	return { articleUrl: input.articleUrl, returnPath: viewPathFor(input.articleUrl), ready: input.ready, source: "view-end-cta", surface: WEB_SURFACE };
 }
 
 function viewEpubGuideFor(req: Request, articleUrl: string): EpubDownloadGuide | undefined {

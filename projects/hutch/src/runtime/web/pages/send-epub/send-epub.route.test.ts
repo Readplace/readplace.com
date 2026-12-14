@@ -98,6 +98,21 @@ describe("POST /send-epub", () => {
 		expect(harness.email.getSentEmails()).toEqual([]);
 	});
 
+	it.each([
+		{ markers: "platform=ios" },
+		{ markers: "platform=android&shell=app" },
+	])("keeps the app marker on both answers to a Send to Kindle from the app: $markers", async ({ markers }) => {
+		const withAddress = await buildSignedIn({ verified: true, kindle: true });
+		const withoutAddress = await buildSignedIn({ verified: true, kindle: false });
+		const returnPath = `/queue/abc/view?${markers}`;
+
+		const sent = await withAddress.agent.post(`${SEND_PATH}&${markers}`).type("form").send({ url: ARTICLE_URL, destination: "kindle", return: returnPath });
+		const noAddress = await withoutAddress.agent.post(`${SEND_PATH}&${markers}`).type("form").send({ url: ARTICLE_URL, destination: "kindle", return: returnPath });
+
+		expect(sent.headers.location).toBe(`${returnPath}&send-status=sent&send-to=kindle`);
+		expect(noAddress.headers.location).toBe(`/account?${markers}#account-section-kindle`);
+	});
+
 	it("asks an unverified reader to verify their email first", async () => {
 		const { agent, harness } = await buildSignedIn({ verified: false, kindle: true });
 

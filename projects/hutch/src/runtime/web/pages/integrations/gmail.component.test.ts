@@ -1,3 +1,4 @@
+import { WEB_SURFACE } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import type { GmailConnection } from "@packages/domain/gmail";
 import { ForwardableSenderSchema, GmailAccountEmailSchema } from "@packages/domain/gmail";
@@ -56,6 +57,7 @@ function input(overrides: Partial<GmailPageInput> = {}): GmailPageInput {
 		notice: undefined,
 		saved: undefined,
 		focusOnOpen: true,
+		surface: WEB_SURFACE,
 		...overrides,
 	};
 }

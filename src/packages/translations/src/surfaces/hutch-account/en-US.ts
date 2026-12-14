@@ -320,4 +320,9 @@ export const enUS = {
 			invalidBody: "It was already used, it has expired, or the account was deleted.",
 		},
 	},
+	accountNotIncluded: {
+		heading: "Not included in your plan",
+		body: "This isn't included in your plan. Your readlists and saved articles haven't changed.",
+		seoTitle: "Not included in your plan — Readplace",
+	},
 } as const;
