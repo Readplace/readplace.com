@@ -1,3 +1,4 @@
+import { WEB_SURFACE } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import {
 	AliasNameSchema,
@@ -79,6 +80,7 @@ function page(overrides: {
 		},
 		query: overrides.query ?? {},
 		cspNonce: NONCE,
+		surface: WEB_SURFACE,
 	});
 }
 

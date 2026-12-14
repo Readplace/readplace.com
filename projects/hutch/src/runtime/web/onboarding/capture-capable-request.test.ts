@@ -1,7 +1,7 @@
+import { APP_SHELL_QUERY, APP_SHELL_VALUE, NATIVE_CLIENT_HEADER, PLATFORM_QUERY } from "@packages/web-shell";
 import type { Request } from "express";
 import { ALIVE_COOKIE_NAME, ALIVE_COOKIE_VALUE } from "@packages/onboarding-extension-signal";
 import { requestCanCapture } from "./capture-capable-request";
-import { APP_SHELL_QUERY, APP_SHELL_VALUE, NATIVE_CLIENT_HEADER, PLATFORM_QUERY } from "./native-client";
 
 function requestWith(input: {
 	cookies?: Record<string, string>;

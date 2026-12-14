@@ -1,7 +1,7 @@
 import { buildCustomEmailsUrl, CUSTOM_EMAILS_PATH, INBOX_PATH, NEWSLETTERS_PATH } from "@packages/domain/inbox";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, renderAlert, renderIllustration, renderToast, withInternalTracking } from "@packages/web-shell";
+import { type AppSurface, render, renderAlert, renderIllustration, renderToast, withInternalTracking, withSurface } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 import type { CustomEmailsOrigin, InboxAddressEntry } from "@packages/domain/inbox";
 import { INBOX_STYLES } from "./inbox.styles";
@@ -44,8 +44,10 @@ export function InboxPage(params: {
 	submittedName: string;
 	origin: CustomEmailsOrigin;
 	paidFeaturesLocked: boolean;
+	surface: AppSurface;
 }): PageBody {
-	const back = backLinks()[params.origin];
+	const back = backLinks()[params.surface.appShell ? "newsletters" : params.origin];
+	const onSurface = (href: string, content: string) => withSurface(trackAddresses(href, content), params.surface);
 	const actionUrl = (subpath: string) => buildCustomEmailsUrl({ origin: params.origin, subpath, params: {} });
 	const addresses = toInboxAddressesViewModel(params.addresses);
 	const alerts = toInboxAlerts({
@@ -65,7 +67,16 @@ export function InboxPage(params: {
 					actions: [],
 				});
 	const paidPlanAlertHtml = params.paidFeaturesLocked
-		? renderAlert({
+		? params.surface.appShell
+			? renderAlert({
+				key: "paid-plan-locked",
+				content: {
+					variant: "info",
+					title: { text: t("customEmails.notIncluded.title"), element: "p" },
+					message: { text: t("customEmails.paidPlanLocked.body") },
+				},
+			})
+			: renderAlert({
 				key: "paid-plan-locked",
 				content: {
 					variant: "info",
@@ -108,11 +119,11 @@ export function InboxPage(params: {
 		statusToastHtml,
 		emptyIllustrationHtml: renderIllustration("book-lightbulb"),
 		submittedName: params.submittedName,
-		backHref: trackAddresses(back.href, back.content),
+		backHref: onSurface(back.href, back.content),
 		backLabel: back.label,
-		createAction: trackAddresses(actionUrl("/create"), "create-address"),
-		disableAction: trackAddresses(actionUrl("/disable"), "disable-address"),
-		enableAction: trackAddresses(actionUrl("/enable"), "enable-address"),
+		createAction: onSurface(actionUrl("/create"), "create-address"),
+		disableAction: onSurface(actionUrl("/disable"), "disable-address"),
+		enableAction: onSurface(actionUrl("/enable"), "enable-address"),
 	});
 
 	return {

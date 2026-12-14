@@ -86,10 +86,6 @@ async function compactMenuGeometry(page: Page): Promise<void> {
 	await compactMenuHolds(page, ["Share", "Download EPUB", "Send to Kindle", "Email me the EPUB", "Delete from this readlist"]);
 }
 
-async function chromelessMenuGeometry(page: Page): Promise<void> {
-	await compactMenuHolds(page, ["Share", "Download EPUB", "Delete from this readlist"]);
-}
-
 async function compactMenuHolds(page: Page, labels: string[]): Promise<void> {
 	await panelHangsFromTheToggle(page);
 	const items = await menuItems(page);
@@ -157,11 +153,11 @@ test.describe("Reader menu on a phone", () => {
 		await captureCheckpoint(page, menuCheckpoint("reader-menu-phone", compactMenuGeometry));
 	});
 
-	test("holds Share, Download and Delete in the chromeless app reader, which offers no send", async ({ page }, testInfo) => {
+	test("holds Share and Download ahead of the sends and Delete in the chromeless app reader", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
 		await openReaderMenu(page, { label: "chromeless", workerIndex: testInfo.workerIndex, query: "?shell=app" });
 		await page.waitForSelector("body.page-reader--chromeless");
-		await captureCheckpoint(page, menuCheckpoint("reader-menu-chromeless-phone", chromelessMenuGeometry));
+		await captureCheckpoint(page, menuCheckpoint("reader-menu-chromeless-phone", compactMenuGeometry));
 		await openConfirm(page);
 		await captureCheckpoint(page, confirmCheckpoint("reader-delete-confirm-chromeless-phone"));
 	});

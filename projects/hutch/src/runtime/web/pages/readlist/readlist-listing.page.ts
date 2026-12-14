@@ -1,4 +1,6 @@
 
+import { hasPaidFeatures } from "@packages/subscription-access";
+import { isNativeClient, nativeClientOf, nativeSurfaceOf } from "@packages/web-shell";
 import { generatedContentOf } from "../../generated-content-of";
 import assert from "node:assert";
 import {
@@ -47,14 +49,7 @@ import { initRequireGmailConnectionAccess } from "../integrations/require-gmail-
 import {
 	hasInstallableClient,
 } from "../../onboarding/extension-install";
-import {
-	hasBackgroundSaveContinuity,
-	HOME_READLIST_HEADER,
-	isNativeClient,
-	nativeClientOf,
-	nativeSurfaceOf,
-	readlistQueryKeyOf,
-} from "../../onboarding/native-client";
+import { hasBackgroundSaveContinuity, HOME_READLIST_HEADER, readlistQueryKeyOf } from "../../onboarding/native-client";
 import { setSirenCanonicalRedirectCaching, setSirenCollectionCaching } from "../../siren-discovery-cache";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { serializedPickGesture } from "./pick-gesture";
@@ -222,6 +217,7 @@ export function initReadlistListingRoutes(deps: Pick<
 						addToReadlist: addToReadlistOfferForClient(req.oauthClientId),
 						now: deps.now(),
 						surfacePlatform: nativeSurfaceOf(req),
+						hasPaidFeatures: hasPaidFeatures(await deps.getEffectiveAccess(userId)),
 						showSaveInProgressNotice: isNativeClient(req) && !hasBackgroundSaveContinuity(req),
 						appearance,
 						crawlByUrl,

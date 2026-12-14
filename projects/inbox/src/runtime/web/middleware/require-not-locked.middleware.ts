@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { AccountLockedPage, sendComponent } from "@packages/web-shell";
+import { AccountLockedPage, isAppShell, sendComponent, surfaceOf, withSurface } from "@packages/web-shell";
 import type { BuildBannerState } from "../banner-state";
 import { Base } from "../base.component";
 import { isNonBoostedHtmxRequest } from "../is-non-boosted-htmx-request";
@@ -22,6 +22,15 @@ export function initRequireNotLocked(deps: { buildBannerState: BuildBannerState 
 	return async (req, res, next) => {
 		if (req.verificationStatus?.state !== "locked") {
 			next();
+			return;
+		}
+		if (isAppShell(req)) {
+			const refusal = withSurface("/account/not-included?reason=locked", surfaceOf(req));
+			if (isNonBoostedHtmxRequest(req)) {
+				res.status(200).set("HX-Redirect", refusal).type("html").send("");
+				return;
+			}
+			res.redirect(303, refusal);
 			return;
 		}
 		if (isNonBoostedHtmxRequest(req)) {

@@ -1,3 +1,4 @@
+import { isNativeClient, isNativeSurface, isNativeSurfaceMarked, APP_SHELL_QUERY, PLATFORM_QUERY } from "@packages/web-shell";
 import { submittedPickRequest } from "./pick-gesture";
 import { HAND_PICKED_SCOPE, withHandPicked, withHandPickedHolding } from "./built-in-readlists";
 import { generatedContentOf } from "../../generated-content-of";
@@ -73,14 +74,7 @@ import { computeReadlistCardEtag } from "./readlist-card/readlist-card.etag";
 import { etagMatches } from "@packages/web-shell";
 import { readerMarkStatusConfirm } from "../reader/reader.component";
 import { safeReturnPath } from "../../shared/safe-return-path";
-import {
-	isNativeClient,
-	isNativeSurface,
-	isNativeSurfaceMarked,
-	APP_SHELL_QUERY,
-	PLATFORM_QUERY,
-	readlistQueryKeyOf,
-} from "../../onboarding/native-client";
+import { readlistQueryKeyOf } from "../../onboarding/native-client";
 import { appBackLink } from "../../shared/native-app-links";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { type ReadlistShared, SaveArticleReadlistsSchema, readerReadlistFilingFrom, } from "./readlist-shared";

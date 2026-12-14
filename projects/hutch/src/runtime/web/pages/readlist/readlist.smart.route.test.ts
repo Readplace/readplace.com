@@ -488,6 +488,22 @@ describe("Smart Readlist preferences", () => {
 		]);
 	});
 
+	it("tells a free reader in the app that smart matching isn't included, and the web that it is part of a paid plan", async () => {
+		const { harness, agent } = await setUp();
+		const slug = await createReadlist(agent, { label: "Systems", smart: "1", purpose: PURPOSE });
+		await makeFreePlan(harness);
+
+		const pausedBody = async (query: string) =>
+			parse((await agent.get(`${preferencesPath(slug)}${query}`)).text).querySelector("[data-test-smart-paused-body]")?.textContent;
+
+		expect(await pausedBody("?platform=ios&shell=app")).toBe(
+			"Smart matching isn't included in your plan. Untick the box above to make this a regular readlist.",
+		);
+		expect(await pausedBody("")).toBe(
+			"Smart Readlists are part of a paid plan. Upgrade to match new saves again, or untick the box above to make this a regular readlist.",
+		);
+	});
+
 	it("gives a purpose added, turned off and replaced by a new one revision 3 from the second add's time", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		let now = new Date("2026-11-20T09:00:00.000Z");

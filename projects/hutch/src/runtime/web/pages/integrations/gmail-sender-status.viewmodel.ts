@@ -1,5 +1,5 @@
 import type { GmailDiscovery } from "@packages/domain/gmail";
-import { gmailUpgradeMessage } from "./gmail-connection-access";
+import { gmailNotIncludedMessage, gmailUpgradeMessage } from "./gmail-connection-access";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { buildLockableGmailConnectionPrompt } from "./gmail-connection-prompt";
 import type { GmailFormAction } from "./gmail-form-fields";
@@ -44,6 +44,10 @@ export interface GmailSenderStatusInput {
 	track: (link: { href: string; content: string }) => string;
 }
 
+function refusalOf(offer: UpgradeOffer | undefined): string {
+	return offer === undefined ? gmailNotIncludedMessage() : gmailUpgradeMessage();
+}
+
 function checkedLabel(count: number, key: "gmailSenderStatus.checked" | "gmailSenderStatus.checkedSoFar"): string {
 	return tPlural(key, { count, formatted: count.toLocaleString(currentReaderLocale()) });
 }
@@ -55,7 +59,7 @@ function checkingForNewMessages(input: GmailSenderStatusInput): boolean {
 function discoveryStatus(input: GmailSenderStatusInput, discovering: boolean): { lead: string; checked: string | undefined } {
 	const count = input.discovery.checkedMessageCount;
 	if (input.discovery.requiresReconnect) {
-		return { lead: input.canConnectGmail ? t("gmailSenderStatus.reconnectToContinue") : gmailUpgradeMessage(), checked: undefined };
+		return { lead: input.canConnectGmail ? t("gmailSenderStatus.reconnectToContinue") : refusalOf(input.offer), checked: undefined };
 	}
 	if (discovering && input.pollCount >= GMAIL_DISCOVERY_MAX_POLLS) {
 		return { lead: `${t("gmailSenderStatus.stillChecking")} `, checked: checkedLabel(count, "gmailSenderStatus.checkedSoFar") };

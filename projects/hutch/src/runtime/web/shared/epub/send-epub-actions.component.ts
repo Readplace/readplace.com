@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { IconName } from "@packages/ui-icons";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { readerTranslator } from "@packages/translations/reader-locale";
-import { type AlertContent, CLICK_SURFACES, render, renderAlert, withInternalTracking } from "@packages/web-shell";
+import { type AlertContent, type AppSurface, CLICK_SURFACES, render, renderAlert, withInternalTracking, withSurface } from "@packages/web-shell";
 import { ACCOUNT_KINDLE_SECTION_HREF } from "../../pages/account/account.url";
 import {
 	SEND_EPUB_DESTINATION_QUERY,
@@ -30,6 +30,7 @@ export interface SendEpubActions {
 	returnPath: string;
 	ready: SendEpubDestination | undefined;
 	source: SendEpubSource;
+	surface: AppSurface;
 }
 
 const DestinationSchema = z.enum(["kindle", "self"]);
@@ -89,7 +90,7 @@ export function renderSendEpubForms(input: { actions: SendEpubActions; placement
 				iconName: entry.iconName,
 				label: entry.label,
 				ariaLabel: entry.ariaLabel,
-				action: withInternalTracking(SEND_EPUB_PATH, { source, content: entry.content, term }),
+				action: withSurface(withInternalTracking(SEND_EPUB_PATH, { source, content: entry.content, term }), input.actions.surface),
 				afterSignup: ready,
 				autofocus: ready && input.placement !== "menu",
 			};
@@ -104,7 +105,7 @@ function linkedMessage(input: { before: string; link: string; after: string; hre
 const ACCOUNT_HREF = withInternalTracking("/account", { source: "send-epub-notice", content: "account" });
 const ACCOUNT_KINDLE_HREF = withInternalTracking(ACCOUNT_KINDLE_SECTION_HREF, { source: "send-epub-notice", content: "kindle-settings" });
 
-function statusAlert(status: NonNullable<SendEpubRequestState["status"]>): AlertContent {
+function statusAlert(status: NonNullable<SendEpubRequestState["status"]>, surface: AppSurface): AlertContent {
 	switch (status.status) {
 		case "sent":
 			return status.destination === "kindle"
@@ -115,7 +116,7 @@ function statusAlert(status: NonNullable<SendEpubRequestState["status"]>): Alert
 							before: t("sendEpub.status.sent.kindle.before"),
 							link: t("sendEpub.status.sent.kindle.link"),
 							after: t("sendEpub.status.sent.kindle.after"),
-							href: ACCOUNT_KINDLE_HREF,
+							href: withSurface(ACCOUNT_KINDLE_HREF, surface),
 						}),
 					}
 				: {
@@ -131,7 +132,7 @@ function statusAlert(status: NonNullable<SendEpubRequestState["status"]>): Alert
 					before: t("sendEpub.status.rejected.before"),
 					link: t("sendEpub.status.rejected.link"),
 					after: t("sendEpub.status.rejected.after"),
-					href: status.destination === "kindle" ? ACCOUNT_KINDLE_HREF : ACCOUNT_HREF,
+					href: withSurface(status.destination === "kindle" ? ACCOUNT_KINDLE_HREF : ACCOUNT_HREF, surface),
 				}),
 			};
 		case "failed":
@@ -157,12 +158,12 @@ function readyAlert(destination: SendEpubDestination): AlertContent {
 	};
 }
 
-function noticeContent(state: SendEpubRequestState): AlertContent | undefined {
-	if (state.status !== undefined) return statusAlert(state.status);
+function noticeContent(state: SendEpubRequestState, surface: AppSurface): AlertContent | undefined {
+	if (state.status !== undefined) return statusAlert(state.status, surface);
 	if (state.ready !== undefined) return readyAlert(state.ready);
 	return undefined;
 }
 
-export function renderSendEpubNotice(state: SendEpubRequestState): string {
-	return renderAlert({ key: "send-epub", content: noticeContent(state) });
+export function renderSendEpubNotice(input: { state: SendEpubRequestState; surface: AppSurface }): string {
+	return renderAlert({ key: "send-epub", content: noticeContent(input.state, input.surface) });
 }

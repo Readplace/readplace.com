@@ -1,3 +1,4 @@
+import { isNativeSurface, surfaceQuery, surfaceOf } from "@packages/web-shell";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import { renderSendEpubNotice, sendEpubRequestState } from "../../shared/epub/send-epub-actions.component";
 
@@ -69,10 +70,6 @@ import {
 	canOfferExtensionInstall,
 	isExtensionInstalled,
 } from "../../onboarding/extension-install";
-import {
-	isNativeSurface,
-	nativeSurfaceQuery,
-} from "../../onboarding/native-client";
 import { EXIT_CONFIRM_SCOPE } from "../reader/reader-exit-confirm.component";
 import { MARKED_READ_EVENT } from "../reader/reader-exit-confirm.client";
 import { appBackLink } from "../../shared/native-app-links";
@@ -80,6 +77,7 @@ import type { SavedArticle } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { highlightActionUrl } from "./highlight-surface";
+import { isAccountLocked } from "../../middleware/require-not-locked.middleware";
 import { highlightFormScopeFor, initReaderHighlightOptions } from "./reader-highlight-options";
 import { type ReadlistShared, joinedSurfaceQuery, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, readerReadlistFilingFrom, readerEpubHrefFor } from "./readlist-shared";
 import { ReadlistSlugsSchema } from "./readlist-slugs";
@@ -269,7 +267,7 @@ export function initReaderPageRoutes(deps: Pick<
 	};
 
 	const readerDeletionFor = (req: Request, input: { article: SavedArticle; acknowledged: boolean }): ArticleDeletion => {
-		const query = [readlistReturnQuery(parseReadlistUrl(req.query)).slice(1), nativeSurfaceQuery(req)]
+		const query = [readlistReturnQuery(parseReadlistUrl(req.query)).slice(1), surfaceQuery(surfaceOf(req))]
 			.filter((part) => part !== "")
 			.join("&");
 		const removePick = requestReadlistContext(req).state.readlist === HAND_PICKED_SCOPE;
@@ -387,7 +385,7 @@ export function initReaderPageRoutes(deps: Pick<
 				? relatedPollUrlFor({
 						articleId: ownedArticle.id.value,
 						pollCount: 1,
-						surfaceQuery: nativeSurfaceQuery(req),
+						surfaceQuery: surfaceQuery(surfaceOf(req)),
 					})
 				: undefined;
 		// Never gated on Next-read dismissal — the topic section polls until its own
@@ -402,7 +400,7 @@ export function initReaderPageRoutes(deps: Pick<
 					articleId: ownedArticle.id.value,
 					pollCount: 1,
 					readlist: readerReadlist,
-					surfaceQuery: nativeSurfaceQuery(req),
+					surfaceQuery: surfaceQuery(surfaceOf(req)),
 				});
 		const contentVersion = computeArticleContentVersion({
 			article: ownedArticle,
@@ -560,11 +558,11 @@ export function initReaderPageRoutes(deps: Pick<
 			previouslyRead: paidFeaturesLocked ? NO_PAST_READS : previouslyRead,
 			previouslyReadPollUrl: paidFeaturesLocked ? undefined : previouslyReadPollUrl,
 			previouslyReadComputeUrl:
-				paidFeaturesLocked || previouslyReadBudgetBlocked || (isNativeSurface(req) && isPrefetchRequest(req))
+				paidFeaturesLocked || isAccountLocked(req) || previouslyReadBudgetBlocked || (isNativeSurface(req) && isPrefetchRequest(req))
 					? undefined
 					: pastReadsComputeUrlFor({
 							articleId: ownedArticle.id.value,
-							surfaceQuery: nativeSurfaceQuery(req),
+							surfaceQuery: surfaceQuery(surfaceOf(req)),
 						}),
 			readerPathForReadlist: readerPathForReadlist(req),
 		};
@@ -589,6 +587,10 @@ export function initReaderPageRoutes(deps: Pick<
 		});
 
 		res.set(ARTICLE_VERSION_HEADER, contentVersion);
+
+		const sendState = sendEpubRequestState(req.query);
+		const epubSend = epubSendFor({ req, article: ownedArticle, ready: sendState.ready });
+		const sendNoticeHtml = epubSend === undefined ? "" : renderSendEpubNotice({ state: sendState, surface: surfaceOf(req) });
 
 		if (isNativeSurface(req)) {
 			const appearance = (await deps.findUserById(ownedArticle.userId))?.appearance ?? "system";
@@ -618,6 +620,8 @@ export function initReaderPageRoutes(deps: Pick<
 				markStatusConfirmReadlists: readlistFiling.markStatusConfirmReadlists,
 				readerNotice: readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media),
 				epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
+				epubSend,
+				sendNoticeHtml,
 				issueLinks,
 				deletion,
 				highlights,
@@ -674,8 +678,6 @@ export function initReaderPageRoutes(deps: Pick<
 			),
 		};
 
-		const sendState = sendEpubRequestState(req.query);
-		const epubSend = epubSendFor({ req, article: ownedArticle, ready: sendState.ready });
 		sendComponent(
 			req, res,
 			settle(
@@ -713,7 +715,7 @@ export function initReaderPageRoutes(deps: Pick<
 					epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
 					epubDownloadGuide: epubGuideFor(req, ownedArticle),
 					epubSend,
-					sendNoticeHtml: epubSend === undefined ? "" : renderSendEpubNotice(sendState),
+					sendNoticeHtml,
 					issueLinks,
 					deletion,
 					highlights,

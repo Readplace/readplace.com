@@ -242,7 +242,7 @@ async function phoneGeometry(page: Page, input: { sections: number }): Promise<v
 }
 
 async function appShellGeometry(page: Page): Promise<void> {
-	await phoneGeometry(page, { sections: 8 });
+	await phoneGeometry(page, { sections: 9 });
 	const [back, title] = await page.evaluate(measureBoxes, [BACK_LINK, TITLE]);
 	assert.ok(back.y + back.height <= title.y, "the back link sits above the title");
 	assert.ok(back.height >= 44, `the back link keeps a 44px target, measured ${back.height}`);

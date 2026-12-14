@@ -8,6 +8,10 @@ export function gmailUpgradeMessage(): string {
 	return t("gmailConnectionAccess.upgradeMessage");
 }
 
+export function gmailNotIncludedMessage(): string {
+	return t("gmailConnectionAccess.notIncludedMessage");
+}
+
 export function canConnectGmail(access: EffectiveAccess): boolean {
 	return access.tier === "founding" || access.tier === "paid";
 }

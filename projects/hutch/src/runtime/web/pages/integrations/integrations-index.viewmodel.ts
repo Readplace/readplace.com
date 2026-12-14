@@ -1,6 +1,7 @@
+import { ACCOUNT_KINDLE_SECTION_HREF } from "../account/account.url";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
-import { withInternalTracking } from "@packages/web-shell";
+import { type AppSurface, surfaceFields, withInternalTracking, withSurface } from "@packages/web-shell";
 import type { IconName } from "@packages/ui-icons";
 import type { OAuthClientId } from "@packages/domain/oauth";
 import { isBuiltInOAuthClientId } from "@packages/supported-clients";
@@ -11,9 +12,8 @@ import type { CustomEmailsOrigin } from "@packages/domain/inbox";
 import { MCP_GUIDE_PATH } from "../../shared/assistant-roster";
 import { MCP_GUIDE_ORIGIN_PARAM, type McpGuideOrigin } from "../mcp";
 import { aiAssistantsOr } from "../../shared/client-enumerations";
-import { ACCOUNT_PLANS_URL } from "../account/account.url";
 import { GMAIL_CONNECT_PATH } from "./gmail-connect.url";
-import { gmailUpgradeMessage } from "./gmail-connection-access";
+import { gmailNotIncludedMessage, gmailUpgradeMessage } from "./gmail-connection-access";
 import { type UpgradeOffer, type UpgradeStanding, renderedLockFor, standingOf } from "../../shared/upgrade-offer/upgrade-offer";
 import { GMAIL_PATH } from "./gmail.url";
 import { DEVELOPERS_PATH } from "../developers/developers.url";
@@ -73,6 +73,8 @@ export interface IntegrationsMessageViewModel {
 }
 
 export interface IntegrationsIndexViewModel {
+	backLink: { href: string; label: string } | undefined;
+	createReadlistHtml: string;
 	services: IntegrationRowViewModel[];
 	notices: IntegrationsMessageViewModel[];
 	alerts: IntegrationsMessageViewModel[];
@@ -158,6 +160,8 @@ export function gmailConnectErrors(): Record<string, string> {
 		oauth_account_changed: t("integrationsIndex.connectErrors.accountChanged"),
 		oauth_exchange: t("integrationsIndex.connectErrors.exchange"),
 		oauth_signed_out: t("integrationsIndex.connectErrors.signedOut"),
+		oauth_other_reader: t("integrationsIndex.connectErrors.otherReader"),
+		oauth_not_included: gmailNotIncludedMessage(),
 	};
 }
 
@@ -191,19 +195,11 @@ function gmailRow(connection: GmailConnection | undefined): IntegrationRowViewMo
 	};
 }
 
-function gmailUpgradeActions(): Record<UpgradeStanding, IntegrationActionViewModel[]> {
+function gmailUpgradeDescriptions(): Record<UpgradeStanding, string> {
 	return {
-		open: [],
-		"needs-upgrade": [],
-		withheld: [trackedAction({
-			key: "upgrade-gmail",
-			method: "GET",
-			href: ACCOUNT_PLANS_URL,
-			label: t("integrationsIndex.actions.upgrade"),
-			variant: "primary",
-			fields: [],
-			boost: true,
-		})],
+		open: gmailUpgradeMessage(),
+		"needs-upgrade": gmailUpgradeMessage(),
+		withheld: gmailNotIncludedMessage(),
 	};
 }
 
@@ -235,10 +231,9 @@ function gmailUpgradeRow(input: { connection: GmailConnection | undefined; offer
 		: row.actions.filter((action) => action.method === "GET");
 	return {
 		...row,
-		description: gmailUpgradeMessage(),
+		description: gmailUpgradeDescriptions()[standingOf({ gated: true, offer: input.offer })],
 		locks,
 		actions: [
-			...gmailUpgradeActions()[standingOf({ gated: true, offer: input.offer })],
 			...managementActions.map((action): IntegrationActionViewModel => ({ ...action, variant: "secondary" })),
 		],
 	};
@@ -269,19 +264,36 @@ function customEmailsRow(activeCount: number): IntegrationRowViewModel {
 	};
 }
 
-function customEmailsUpgradeActions(): Record<UpgradeStanding, IntegrationActionViewModel[]> {
+function kindleRow(configured: boolean): IntegrationRowViewModel {
+	const state: SetupState = configured ? "active" : "not-set-up";
 	return {
-		open: [],
-		"needs-upgrade": [],
-		withheld: [trackedAction({
-			key: "upgrade-custom-emails",
+		key: "kindle",
+		name: t("integrationsIndex.rows.kindle.name"),
+		description: t("integrationsIndex.rows.kindle.description"),
+		iconName: "book",
+		beta: false,
+		accountEmail: undefined,
+		statusKey: state,
+		statusLabel: configured ? t("integrationsIndex.status.connected") : t("integrationsIndex.status.notSetUp"),
+		statusModifier: `integrations__status--${state}`,
+		locks: [],
+		actions: [trackedAction({
+			key: "kindle",
 			method: "GET",
-			href: ACCOUNT_PLANS_URL,
-			label: t("connectors.customEmails.upgrade"),
-			variant: "primary",
+			href: ACCOUNT_KINDLE_SECTION_HREF,
+			label: t("integrationsIndex.actions.manage"),
+			variant: "neutral",
 			fields: [],
-			boost: true,
+			boost: false,
 		})],
+	};
+}
+
+function customEmailsUpgradeDescriptions(): Record<UpgradeStanding, string> {
+	return {
+		open: t("connectors.customEmails.locked"),
+		"needs-upgrade": t("connectors.customEmails.locked"),
+		withheld: t("connectors.customEmails.notIncluded"),
 	};
 }
 
@@ -289,7 +301,7 @@ function customEmailsUpgradeRow(input: { activeCount: number; offer: UpgradeOffe
 	const row = customEmailsRow(input.activeCount);
 	return {
 		...row,
-		description: t("connectors.customEmails.locked"),
+		description: customEmailsUpgradeDescriptions()[standingOf({ gated: true, offer: input.offer })],
 		locks: renderedLockFor({
 			offer: input.offer,
 			gated: true,
@@ -298,10 +310,7 @@ function customEmailsUpgradeRow(input: { activeCount: number; offer: UpgradeOffe
 			controlClass: "btn btn--primary btn--s",
 			source: "connectors",
 		}),
-		actions: [
-			...customEmailsUpgradeActions()[standingOf({ gated: true, offer: input.offer })],
-			...row.actions.map((action): IntegrationActionViewModel => ({ ...action, variant: "secondary" })),
-		],
+		actions: row.actions.map((action): IntegrationActionViewModel => ({ ...action, variant: "secondary" })),
 	};
 }
 
@@ -381,19 +390,34 @@ export function toIntegrationsIndexViewModel(input: {
 	paidFeaturesLocked: boolean;
 	error?: string;
 	notice?: string;
+	surface: AppSurface;
+	backLink: { href: string; label: string } | undefined;
+	createReadlistHtml: string;
+	kindleConfigured: boolean;
 }): IntegrationsIndexViewModel {
 	const alerts = messagesFor(gmailConnectErrors(), input.error);
 	const notices = messagesFor(gmailNotices(), input.notice);
+	const surfaceRows = input.surface.appShell ? [kindleRow(input.kindleConfigured)] : [aiAssistantRow(input.connectedClientIds), apiRow()];
+	const services = [
+		input.canConnectGmail ? gmailRow(input.connection) : gmailUpgradeRow({ connection: input.connection, offer: input.offer }),
+		input.paidFeaturesLocked
+			? customEmailsUpgradeRow({ activeCount: input.activeCustomEmailCount, offer: input.offer })
+			: customEmailsRow(input.activeCustomEmailCount),
+		...surfaceRows,
+	];
 	return {
-		services: [
-			input.canConnectGmail ? gmailRow(input.connection) : gmailUpgradeRow({ connection: input.connection, offer: input.offer }),
-			input.paidFeaturesLocked
-				? customEmailsUpgradeRow({ activeCount: input.activeCustomEmailCount, offer: input.offer })
-				: customEmailsRow(input.activeCustomEmailCount),
-			aiAssistantRow(input.connectedClientIds),
-			apiRow(),
-		],
+		backLink: input.backLink,
+		createReadlistHtml: input.createReadlistHtml,
+		services: services.map((row) => ({ ...row, actions: row.actions.map((action) => actionOnSurface(action, input.surface)) })),
 		notices,
 		alerts,
+	};
+}
+
+function actionOnSurface(action: IntegrationActionViewModel, surface: AppSurface): IntegrationActionViewModel {
+	return {
+		...action,
+		href: withSurface(action.href, surface),
+		fields: action.method === "GET" ? [...action.fields, ...surfaceFields(surface)] : action.fields,
 	};
 }

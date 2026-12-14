@@ -26,7 +26,7 @@ const LOADER_HTML = renderInFlightDots("readlist-name-form__loader in-flight-dot
 
 export function renderReadlistNameForm(input: {
 	key: string;
-	popoverId: string;
+	popoverId: string | undefined;
 	action: string;
 	inputId: string;
 	value: string;

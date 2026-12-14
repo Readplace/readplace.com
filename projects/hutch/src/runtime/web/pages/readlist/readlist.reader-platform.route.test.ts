@@ -1,3 +1,4 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import { GENERATED_CONTENT_OUTSIDE_A_REQUEST } from "@packages/domain/article";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
@@ -15,7 +16,6 @@ import {
 import { initReadabilityParser, readabilityAdditions } from "@packages/article-parser";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
-import { NATIVE_CLIENT_HEADER } from "../../onboarding/native-client";
 import { MARKED_READ_EVENT } from "../reader/reader-exit-confirm.client";
 import { saveAccessTokenForUser } from "../../test-helpers/oauth-token";
 

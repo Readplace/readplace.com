@@ -22,7 +22,7 @@ import {
 	type ReadlistSlug,
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
-import { withInternalTracking } from "@packages/web-shell";
+import { type AppSurface, withInternalTracking, withSurface } from "@packages/web-shell";
 import type { GmailConnectDisclaimerAction } from "../integrations/gmail-connect-disclaimer.component";
 import { GMAIL_CONNECT_PATH } from "../integrations/gmail-connect.url";
 import { gmailModifyReconnect } from "../integrations/gmail-connection-access";
@@ -91,6 +91,7 @@ export interface ReadlistGmailSendersInput extends ReadlistGmailSectionStateInpu
 	selection: ReadlistGmailSelection;
 	listed: number | undefined;
 	pollCount: number;
+	surface: AppSurface;
 }
 
 export interface ReadlistGmailChecklist extends GmailChecklistView {
@@ -126,12 +127,14 @@ export interface ReadlistGmailSendersViewModel {
 	pageUrl: string;
 }
 
-function track({ href, content }: { href: string; content: string }): string {
-	return withInternalTracking(href, { source: SOURCE, content });
+type Track = (input: { href: string; content: string }) => string;
+
+function trackerFor(surface: AppSurface): Track {
+	return ({ href, content }) => withSurface(withInternalTracking(href, { source: SOURCE, content }), surface);
 }
 
-function trackingFields(content: string): FormField[] {
-	return Array.from(new URL(track({ href: "/", content }), PARSE_ORIGIN).searchParams, ([name, value]) => ({ name, value }));
+function trackingFields(input: { track: Track; content: string }): FormField[] {
+	return Array.from(new URL(input.track({ href: "/", content: input.content }), PARSE_ORIGIN).searchParams, ([name, value]) => ({ name, value }));
 }
 
 const MARKER_FIELD: FormField = { name: READLIST_GMAIL_SELECTION_PARAM, value: "1" };
@@ -290,6 +293,7 @@ function toPicker(input: ReadlistGmailSendersInput): ReadlistGmailPickerViewMode
 	const { connection } = input;
 	assert(connection, "the Gmail sender picker requires a connection");
 	const slug = input.readlist.slug;
+	const track = trackerFor(input.surface);
 	const routing = gmailSenderRoutingFor(input);
 	const candidates = gmailSenderCandidates({ discoveredSenders: input.discoveredSenders, senders: input.mappings, detection: input.detection });
 	const saveAction = track({ href: readlistGmailSavePath(slug), content: "save-gmail-newsletters" });
@@ -315,20 +319,20 @@ function toPicker(input: ReadlistGmailSendersInput): ReadlistGmailPickerViewMode
 		);
 		poll.pathname = readlistGmailSendersPath(slug);
 		poll.searchParams.set("poll", String(nextPoll));
-		return `${poll.pathname}${poll.search}`;
+		return withSurface(`${poll.pathname}${poll.search}`, input.surface);
 	};
 	return {
-		selectionFields: [MARKER_FIELD, ...trackingFields("select-gmail-senders")],
+		selectionFields: [MARKER_FIELD, ...trackingFields({ track, content: "select-gmail-senders" })],
 		saveAction,
 		discoveryAction: track({ href: readlistGmailDiscoveryPath(slug), content: "load-gmail-senders" }),
 		discoveryFields: [
 			MARKER_FIELD,
 			...checklist.sender.map((value) => ({ name: "sender", value })),
-			...trackingFields("load-gmail-senders"),
+			...trackingFields({ track, content: "load-gmail-senders" }),
 		],
 		pagePath: readlistPreferencesPath(slug),
 		searchPath: readlistGmailSendersPath(slug),
-		searchFields: [MARKER_FIELD, ...trackingFields("search-gmail-senders")],
+		searchFields: [MARKER_FIELD, ...trackingFields({ track, content: "search-gmail-senders" })],
 		senderPicker: { open: input.selection.search !== "", searchAutofocus: false },
 		search: input.selection.search,
 		status: toGmailSenderStatus({
@@ -356,8 +360,8 @@ function gmailDisconnectingMessage() {
 	return t("readlistGmail.disconnecting");
 }
 
-function gmailLink(input: { key: string; label: string }): ReadlistGmailLink {
-	return { ...input, href: track({ href: GMAIL_PATH, content: input.key }) };
+function gmailLink(input: { key: string; label: string; track: Track }): ReadlistGmailLink {
+	return { key: input.key, label: input.label, href: input.track({ href: GMAIL_PATH, content: input.key }) };
 }
 
 interface SectionView {
@@ -381,14 +385,14 @@ function promptLock(input: ReadlistGmailSendersInput): { offer: UpgradeOffer | u
 const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSendersInput) => SectionView> = {
 	upgrade: (input) => ({
 		...NO_VIEW,
-		prompt: buildLockableGmailConnectionPrompt({ canConnectGmail: false, message: "", content: "connect-gmail", label: gmailLockLabels()[gmailConnectionState(input.connection)], variant: "primary", fields: [], track, lock: promptLock(input) }),
-		links: input.connection === undefined ? [] : [gmailLink({ key: "manage-gmail-newsletters", label: t("readlistGmail.manage") })],
+		prompt: buildLockableGmailConnectionPrompt({ canConnectGmail: false, message: "", content: "connect-gmail", label: gmailLockLabels()[gmailConnectionState(input.connection)], variant: "primary", fields: [], track: trackerFor(input.surface), lock: promptLock(input) }),
+		links: input.connection === undefined ? [] : [gmailLink({ key: "manage-gmail-newsletters", label: t("readlistGmail.manage"), track: trackerFor(input.surface) })],
 	}),
-	connect: () => ({
+	connect: (input) => ({
 		...NO_VIEW,
 		connect: {
 			label: t("readlistGmail.connect"),
-			disclaimer: { confirmPopoverId: GMAIL_CONNECT_DISCLAIMER_ID, href: track({ href: GMAIL_CONNECT_PATH, content: "connect-gmail" }) },
+			disclaimer: { confirmPopoverId: GMAIL_CONNECT_DISCLAIMER_ID, href: trackerFor(input.surface)({ href: GMAIL_CONNECT_PATH, content: "connect-gmail" }) },
 		},
 	}),
 	disconnecting: () => ({ ...NO_VIEW, notes: [gmailDisconnectingMessage()] }),
@@ -398,12 +402,12 @@ const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSende
 			? buildLockableGmailConnectionPrompt({
 				canConnectGmail: input.canConnectGmail,
 				message: t("readlistGmail.reconnectForSenders"),
-				content: "grant-sender-access", label: t("readlistGmail.reconnect"), variant: "primary", fields: [], track, lock: promptLock(input),
+				content: "grant-sender-access", label: t("readlistGmail.reconnect"), variant: "primary", fields: [], track: trackerFor(input.surface), lock: promptLock(input),
 			})
 			: buildLockableGmailConnectionPrompt({
 				canConnectGmail: input.canConnectGmail,
 				message: t("readlistGmail.revoked"),
-				content: "reconnect", label: t("readlistGmail.reconnect"), variant: "primary", fields: [], track, lock: promptLock(input),
+				content: "reconnect", label: t("readlistGmail.reconnect"), variant: "primary", fields: [], track: trackerFor(input.surface), lock: promptLock(input),
 			}),
 	}),
 	awaiting: (input) => {
@@ -411,7 +415,7 @@ const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSende
 		return {
 			...NO_VIEW,
 			notes: [confirmError === undefined ? gmailWaitingConfirmationMessage() : gmailConfirmFailedMessages()[confirmError.reason]],
-			links: [gmailLink({ key: "finish-gmail-setup", label: t("readlistGmail.finishSetup") })],
+			links: [gmailLink({ key: "finish-gmail-setup", label: t("readlistGmail.finishSetup"), track: trackerFor(input.surface) })],
 		};
 	},
 	"filter-failed": (input) => {
@@ -421,10 +425,10 @@ const SECTION_VIEW: Record<ReadlistGmailSectionState, (input: ReadlistGmailSende
 		return {
 			...NO_VIEW,
 			notes: [gmailFilterErrorMessage({ error, connection, destinations: input.destinations, readlists: input.readlists })],
-			links: [gmailLink({ key: "open-gmail-newsletters", label: t("readlistGmail.open") })],
+			links: [gmailLink({ key: "open-gmail-newsletters", label: t("readlistGmail.open"), track: trackerFor(input.surface) })],
 		};
 	},
-	picker: () => ({ ...NO_VIEW, links: [gmailLink({ key: "manage-gmail-newsletters", label: t("readlistGmail.manage") })] }),
+	picker: (input) => ({ ...NO_VIEW, links: [gmailLink({ key: "manage-gmail-newsletters", label: t("readlistGmail.manage"), track: trackerFor(input.surface) })] }),
 };
 
 export function toReadlistGmailSenders(input: ReadlistGmailSendersInput): ReadlistGmailSendersViewModel {
@@ -435,7 +439,7 @@ export function toReadlistGmailSenders(input: ReadlistGmailSendersInput): Readli
 	const prompt = showModifyReconnect ? buildLockableGmailConnectionPrompt({
 		canConnectGmail: true,
 		message: gmailModifyReconnect().message,
-		content: "grant-modify-access", label: gmailModifyReconnect().label, variant: "primary", fields: [{ name: "intent", value: "modify" }], track, lock: promptLock(input),
+		content: "grant-modify-access", label: gmailModifyReconnect().label, variant: "primary", fields: [{ name: "intent", value: "modify" }], track: trackerFor(input.surface), lock: promptLock(input),
 	}) : view.prompt;
 	const picker = readlistGmailPickerVisible(state) ? toPicker(input) : undefined;
 	const selection: ReadlistGmailSelection = picker === undefined
@@ -448,6 +452,6 @@ export function toReadlistGmailSenders(input: ReadlistGmailSendersInput): Readli
 		...view,
 		prompt,
 		picker,
-		pageUrl: buildReadlistGmailUrl({ slug: input.readlist.slug, selection }),
+		pageUrl: withSurface(buildReadlistGmailUrl({ slug: input.readlist.slug, selection }), input.surface),
 	};
 }

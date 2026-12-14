@@ -1,3 +1,4 @@
+import { WEB_SURFACE } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import type { GmailConnection, GmailDiscovery, GmailMapping } from "@packages/domain/gmail";
 import { ForwardableSenderSchema, GmailAccountEmailSchema } from "@packages/domain/gmail";
@@ -102,6 +103,7 @@ function input(overrides: Partial<ReadlistGmailSendersInput> = {}): ReadlistGmai
 		destinations: DESTINATIONS,
 		detection: recognised([[TLDR, "TLDR"], [BREW, "Morning Brew"], [BYTES, "Bytes"]]),
 		selection: parseReadlistGmailSelection({}),
+		surface: WEB_SURFACE,
 		listed: undefined,
 		pollCount: 0,
 		...overrides,
@@ -142,11 +144,12 @@ describe("readlistGmailSectionState", () => {
 });
 
 describe("toReadlistGmailSenders section copy", () => {
-	it("offers the Upgrade prompt when the reader cannot connect Gmail", () => {
+	it("says connecting Gmail isn't included when the reader cannot connect Gmail on a surface with no offer", () => {
 		const vm = toReadlistGmailSenders(input({ connection: undefined, canConnectGmail: false }));
 		assert.equal(vm.sectionClass, "readlist-gmail--upgrade");
 		assert.equal(vm.picker, undefined);
-		assert.equal(vm.prompt?.actions.length, 1);
+		assert.equal(vm.prompt?.message, "Connecting Gmail isn't included in your plan.");
+		assert.deepEqual(vm.prompt?.actions, []);
 	});
 
 	it("locks the sender picker for a connected reader who cannot use Gmail, offering no discovery and keeping Manage", () => {
@@ -168,10 +171,11 @@ describe("toReadlistGmailSenders section copy", () => {
 		assert.match(String(vm.prompt?.locks[0]), /Connect Gmail/);
 	});
 
-	it("keeps the Upgrade link for a reader on a surface with no offer", () => {
+	it("draws neither a lock nor an Upgrade link for a reader on a surface with no offer", () => {
 		const vm = toReadlistGmailSenders(input({ connection: undefined, canConnectGmail: false }));
+		assert.equal(vm.prompt?.message, "Connecting Gmail isn't included in your plan.");
 		assert.deepEqual(vm.prompt?.locks, []);
-		assert.deepEqual(vm.prompt?.actions.map((action) => [action.key, action.method]), [["upgrade-gmail", "GET"]]);
+		assert.deepEqual(vm.prompt?.actions, []);
 	});
 
 	it.each([

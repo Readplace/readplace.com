@@ -214,6 +214,11 @@ export const enUS = {
 		seoDescription: "Your saved articles readlist.",
 		seoTitle: "{readlist} — Readplace",
 	},
+	readlistGone: {
+		title: "This readlist no longer exists",
+		body: "Go back to see your other readlists.",
+		seoTitle: "Readlist not found — Readplace",
+	},
 	readlistFilters: {
 		apply: "Apply filters",
 	},
@@ -411,6 +416,7 @@ export const enUS = {
 		paused: {
 			title: "Smart matching is paused",
 			body: "Smart Readlists are part of a paid plan. Upgrade to match new saves again, or untick the box above to make this a regular readlist.",
+			notIncludedBody: "Smart matching isn't included in your plan. Untick the box above to make this a regular readlist.",
 		},
 	},
 	readlistPage: {

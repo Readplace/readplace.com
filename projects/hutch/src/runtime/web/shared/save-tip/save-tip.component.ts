@@ -1,3 +1,4 @@
+import { isNativeSurface } from "@packages/web-shell";
 import type { Request } from "express";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
@@ -9,7 +10,6 @@ import {
 	isExtensionInstalled,
 	type PitchablePlatform,
 } from "../../onboarding/extension-install";
-import { isNativeSurface } from "../../onboarding/native-client";
 import { fullPageCapturePhrase } from "../client-surface-phrases";
 import { type SaveTipState, saveTipState } from "./save-tip";
 import {
