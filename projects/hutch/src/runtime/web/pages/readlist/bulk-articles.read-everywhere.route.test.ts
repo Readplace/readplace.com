@@ -13,7 +13,10 @@ import { initLocalBulkOperations } from "../../../bulk-articles/local-operations
 
 const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
 const view = (html: string) => new JSDOM(html).window.document;
-const count = (doc: Document, label: string) => [...doc.querySelectorAll("main dt")].find(dt => dt.textContent === label)?.nextElementSibling?.textContent;
+const count = (doc: Document, key: string) => doc.querySelector(`main [data-test-bulk-count="${key}"]`)?.textContent;
+const countKeys = (doc: Document) => Array.from(doc.querySelectorAll("main [data-test-bulk-count]"), tile => tile.getAttribute("data-test-bulk-count"));
+const actionTitle = (doc: Document) => doc.querySelector("main [data-test-bulk-action]")?.textContent;
+const stateLabel = (doc: Document) => doc.querySelector("main [data-test-bulk-state]")?.textContent;
 const HOUR = 3600_000;
 
 async function loginSecondReader(server: Server, auth: { createUser: (input: { email: string; password: string }) => Promise<unknown> }) {
@@ -61,13 +64,13 @@ describe("marking selected articles read in every readlist", () => {
 			.send({ extent: "page", action: "read-everywhere", visible: saved.id.value }).expect(303);
 		const status = async () => view((await agent.get(preview.headers.location).expect(200)).text);
 		const before = await status();
-		expect(before.querySelector(".bulk-status p")?.textContent?.trim()).toBe("Mark as read in every readlist");
-		expect(count(before, "Selected")).toBe("1");
+		expect(actionTitle(before)).toBe("Mark as read in every readlist");
+		expect(count(before, "selected")).toBe("1");
 		await agent.post(`${preview.headers.location}/confirm`).expect(303);
 		const finished = await status();
-		expect(finished.querySelector("main [role=status]")?.textContent).toBe("Finished");
-		expect(count(finished, "Completed")).toBe("1");
-		expect(count(finished, "Skipped")).toBe("0");
+		expect(stateLabel(finished)).toBe("Finished");
+		expect(count(finished, "completed")).toBe("1");
+		expect(count(finished, "skipped")).toBe("0");
 
 		expect(await fixture.articleStore.findArticleById(saved.id, user.userId)).toMatchObject({ status: "read" });
 		for (const list of lists) {
@@ -94,7 +97,7 @@ describe("marking selected articles read in every readlist", () => {
 		await fixture.articleStore.assignSavedArticleToReadlist({ userId: user.userId, readlist: list.slug, from: DEFAULT_READLIST_SLUG, url, savedAt: new Date() });
 		const legacy = await agent.post("/queue/manage/preview?saved=month").type("form").send({ extent: "all", action: "read" }).expect(303);
 		const preview = view((await agent.get(legacy.headers.location).expect(200)).text);
-		expect(preview.querySelector(".bulk-status p")?.textContent?.trim()).toBe(t("manage.action.read"));
+		expect(actionTitle(preview)).toBe(t("manage.action.read"));
 		await agent.post(`${legacy.headers.location}/confirm`).expect(303);
 		const saved = await fixture.articleStore.findArticleByUrl(url);
 		assert(saved);
@@ -116,8 +119,8 @@ describe("marking selected articles read in every readlist", () => {
 		await fixture.articleStore.updateArticleStatus(changed.id, user.userId, "unread");
 		await agent.post(`${preview.headers.location}/confirm`).expect(303);
 		const finished = view((await agent.get(preview.headers.location).expect(200)).text);
-		expect(count(finished, "Completed")).toBe("1");
-		expect(count(finished, "Skipped")).toBe("1");
+		expect(count(finished, "completed")).toBe("1");
+		expect(count(finished, "skipped")).toBe("1");
 		expect(await fixture.articleStore.findArticleById(changed.id, user.userId)).toMatchObject({ status: "unread" });
 	});
 });
@@ -138,25 +141,25 @@ describe("unfinished work of the new action", () => {
 		store.checkpoint({ ...job, state: "failed", failedState: "running", generation: 4, selected: 10, completed: 1, failed: 9 });
 		const location = `/queue/manage/${job.id}`;
 		const failed = view((await agent.get(location).expect(200)).text);
-		expect(count(failed, "Completed")).toBe("1");
-		expect(count(failed, "Unfinished articles")).toBe("9");
-		expect(count(failed, "Failed")).toBeUndefined();
-		expect(failed.querySelector("main form button")?.textContent).toBe("Retry unfinished work");
+		expect(count(failed, "completed")).toBe("1");
+		expect(count(failed, "unfinished")).toBe("9");
+		expect(countKeys(failed)).toEqual(["selected", "completed", "skipped", "unfinished"]);
+		expect(failed.querySelector("main [data-test-bulk-operation=retry]")?.textContent).toBe("Retry unfinished work");
 		await agent.post(`${location}/retry`).expect(303);
 		expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ id: job.id, generation: 4, intent: "retry" }));
 		const resumed = await store.get(user.userId, job.id);
 		assert(resumed);
 		store.checkpoint({ ...resumed, state: "completed", generation: 5, completed: 10 });
 		const finished = view((await agent.get(location).expect(200)).text);
-		expect(count(finished, "Completed")).toBe("10");
-		expect(count(finished, "Failed")).toBe("0");
+		expect(count(finished, "completed")).toBe("10");
+		expect(count(finished, "failed")).toBe("0");
 
 		const legacy = newSelection(user.userId, { extent: "all", source: "all", status: "unread", page: 1, order: "desc", action: { kind: "read" } }, new Date());
 		await store.create(legacy);
 		store.checkpoint({ ...legacy, state: "failed", failedState: "running", generation: 2, selected: 3, completed: 1, failed: 2 });
 		const historical = view((await agent.get(`/queue/manage/${legacy.id}`).expect(200)).text);
-		expect(count(historical, "Failed")).toBe("2");
-		expect(count(historical, "Unfinished articles")).toBeUndefined();
+		expect(count(historical, "failed")).toBe("2");
+		expect(countKeys(historical)).toEqual(["selected", "completed", "skipped", "failed"]);
 	});
 });
 

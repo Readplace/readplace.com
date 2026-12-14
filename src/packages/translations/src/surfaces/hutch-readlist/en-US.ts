@@ -16,6 +16,12 @@ export const enUS = {
 		title: "Bulk Action",
 		source: "Sources",
 		clear: "Clear all",
+		applied: "Applied filters",
+		appliesTo: "Applies to",
+		progress: {
+			processed: "Processed {done} of {total}",
+			percent: "{percent}% complete",
+		},
 		newsletterFrom: "Newsletter from {sender}",
 		newslettersFrom: "Newsletters from {count} senders",
 		allSenders: "All newsletter senders",

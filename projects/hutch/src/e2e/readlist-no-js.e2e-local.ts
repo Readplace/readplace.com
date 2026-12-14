@@ -146,7 +146,9 @@ test.describe("The readlist is whole without client JavaScript", () => {
 		await filters.locator('input[value="month"]').press("Space");
 		await filters.locator('[data-test-action="apply-discovery-filters"]').press("Enter");
 		await expect(page.locator("#readlist-applied")).toBeFocused();
-		await page.getByText("Bulk Action", { exact: true }).press("Enter");
+		const bulkAction = page.locator(".readlist__manage > summary");
+		await expect(bulkAction).toHaveText("Bulk Action");
+		await bulkAction.press("Enter");
 		const toggle = page.locator("form[action*='/manage/preview'] summary.menu__toggle");
 		await toggle.focus();
 		await toggle.press("Enter");

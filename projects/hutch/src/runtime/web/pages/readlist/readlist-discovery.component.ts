@@ -77,6 +77,10 @@ interface HiddenField {
 	value: string;
 }
 
+interface AppliedFilter {
+	label: string;
+}
+
 interface DiscoveryOption {
 	value: string;
 	label: string;
@@ -106,7 +110,7 @@ export interface ReadlistDiscoveryDisplayModel {
 	searchFields: HiddenField[];
 	drawerFields: HiddenField[];
 	openDrawer: boolean;
-	summary: string;
+	applied: AppliedFilter[];
 	sourceOptions?: SourceOption[];
 	senderChoices?: SenderChoices;
 	loadedSenders: boolean;
@@ -176,11 +180,11 @@ export function buildReadlistDiscovery(input: {
 		drawerFields: hiddenFieldsOf(withInternalTracking(buildReadlistUrl(input.filters, [["openFilters", "1"]]), { source: "queue-filter-drawer", content: "open" })),
 		openDrawer: Boolean(input.openDrawer),
 		searchFields: hiddenFieldsOf(withInternalTracking(searchUrl, { source: "queue-search", content: "search" })),
-		summary: [
+		applied: [
 			...READ_TIME_BUCKETS.filter(bucket => discovery.time.includes(bucket.id)).map(bucket => readTimeLabels()[bucket.id]),
 			...SAVED_WINDOWS.filter(window => discovery.saved.includes(window.id)).map(window => savedWindowLabels()[window.id]),
 			input.filters.senders ? senderSelectionLabel({ senders: input.filters.senders, single: sender => t("manage.newsletterFrom", { sender }) }) : managedSource,
-		].filter(Boolean).join(" · "),
+		].flatMap(label => (label === undefined ? [] : [{ label }])),
 		sourceOptions: input.sourcesEligible ? [
 			...(["all", "picked", "bulk", "unknown"] as const).map(value => ({
 				value, label: t(`manage.${value}`), checked: value === chosenSource, newsletters: false,
