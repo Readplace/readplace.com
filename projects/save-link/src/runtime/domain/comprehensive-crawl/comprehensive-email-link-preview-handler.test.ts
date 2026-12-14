@@ -347,6 +347,7 @@ describe("comprehensive crawl policy parity", () => {
 				return answers.crawl;
 			},
 			downloadStagedPdf: jest.fn().mockRejectedValue(new Error("this test stages no PDF")),
+			savePdfImageFor: jest.fn(),
 			chargeOcrPagesFor: () => async () => ({ allowed: true }),
 			markOcrPagesHeld: async () => {},
 			runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => NOW }), logger: noopLogger, now: () => NOW }),

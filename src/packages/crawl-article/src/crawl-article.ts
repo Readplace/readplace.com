@@ -33,7 +33,7 @@ import { isProxyWorthyResponse } from "./proxied-ladder-fallback";
 import { readBodyWithCap } from "./read-capped-body";
 import { type BodyTransfer, describeTransfer, startBodyTransfer, transferSummary } from "./transfer-progress";
 import { resolveDocumentUrl } from "./resolve-document-url";
-import type { ChargeOcrPages, ExtractPdf, ParsedPdfScope } from "./pdf-extract.types";
+import type { ChargeOcrPages, ExtractPdf, ParsedPdfScope, SavePdfImage } from "./pdf-extract.types";
 import { matchingSiteRuleUrl, type SiteCrawlOutcome, type SiteRules } from "@packages/site-rules";
 
 /**
@@ -437,6 +437,7 @@ export async function parsePdfFromBuffer(input: {
 	extractPdf: ExtractPdf;
 	scope: ParsedPdfScope;
 	chargeOcrPages: ChargeOcrPages;
+	savePdfImage?: SavePdfImage;
 	onProgress?: ComprehensiveCrawlProgress;
 	logError: (message: string, error?: Error) => void;
 	logWarn: (message: string) => void;
@@ -452,6 +453,7 @@ export async function parsePdfFromBuffer(input: {
 		url: input.url,
 		scope: input.scope,
 		chargeOcrPages: input.chargeOcrPages,
+		savePdfImage: input.savePdfImage,
 		onProgress: input.onProgress,
 	});
 	if (extracted.kind === "failed") {
@@ -637,6 +639,7 @@ export function initCrawlArticle(deps: {
 			onProgress: params.onProgress,
 			extractPdf,
 			chargeOcrPages: params.chargeOcrPages,
+			savePdfImage: params.savePdfImage,
 			crawlFetch,
 			logError,
 			logInfo,
@@ -689,6 +692,7 @@ async function dispatchSupportedMedia(input: {
 	onProgress?: ComprehensiveCrawlProgress;
 	extractPdf?: ExtractPdf;
 	chargeOcrPages: ChargeOcrPages | undefined;
+	savePdfImage?: SavePdfImage;
 	crawlFetch: CrawlFetch;
 	logError: (message: string, error?: Error) => void;
 	logInfo: (message: string) => void;
@@ -739,6 +743,7 @@ async function dispatchSupportedMedia(input: {
 				extractPdf: input.extractPdf,
 				scope: { kind: "none" },
 				chargeOcrPages: input.chargeOcrPages,
+				savePdfImage: input.savePdfImage,
 				onProgress: input.onProgress,
 				logError,
 				logInfo,

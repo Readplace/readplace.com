@@ -1227,3 +1227,68 @@ describe("initOcrPdf — charging the reader's OCR page allowance", () => {
 		expect(stagePdf).not.toHaveBeenCalled();
 	});
 });
+
+describe("positioned pages and OCR in the same file", () => {
+	const input = { buffer: Buffer.from("pdf"), url: "https://example.org/book.pdf", scope: NO_SCOPE, chargeOcrPages: allowOcrPages };
+	it("keeps cells in their own section, sends only scans to the language model and preserves order", async () => {
+		const cleanup = jest.fn(stubCleanupPassthrough);
+		const review = jest.fn(stubDiffReviewPassthrough);
+		const convert = jest.fn(stubHtmlConvertPassthrough);
+		const ocr = makeOcr({
+			extractPdfMetadata: stubMetadata({ numPages: 2 }),
+			invokePageOcr: async ({ pageIndices }) => pageIndices[0] === 0
+				? { ok: true, positioned: true, html: "<table><tbody><tr><td>Ā<br>0100</td></tr></tbody></table><script>unsafe()</script>" }
+				: { ok: true, html: tesseractParagraph("scan") },
+			invokePageLlmCleanup: cleanup, invokeDocumentDiffReview: review, invokePageHtmlConvert: convert,
+		});
+		const result = await ocr(input);
+		expect(result.kind).toBe("fetched");
+		if (result.kind !== "fetched") return;
+		expect(result.html).toContain("<section><table>");
+		expect(result.html).toContain('</section><hr class="ocr-page-break"><section>');
+		expect(result.html).not.toContain("unsafe()");
+		expect(cleanup.mock.calls.map(([p]) => p.pageIndex)).toEqual([1]);
+		expect(review.mock.calls[0][0].pages.map((p) => p.pageIndex)).toEqual([1]);
+		expect(convert.mock.calls.map(([p]) => p.pageIndex)).toEqual([1]);
+	});
+
+	it("makes zero model calls for an entirely positioned document", async () => {
+		const fail = jest.fn();
+		const result = await makeOcr({
+			invokePageOcr: async () => ({ ok: true, html: "<p>Text layer</p>", positioned: true }),
+			invokePageLlmCleanup: fail, invokeDocumentDiffReview: fail, invokePageHtmlConvert: fail,
+		})(input);
+		expect(result).toMatchObject({ kind: "fetched", html: expect.stringContaining("Text layer") });
+		expect(fail).not.toHaveBeenCalled();
+	});
+
+	it("keeps the original OCR with its source page if the alternative script worker fails", async () => {
+		const ocr = makeOcr({
+			extractPdfMetadata: stubMetadata({ numPages: 3 }),
+			invokePageOcr: async ({ pageIndices, script }) => {
+				if (script) return { ok: false, error: new Error("retry unavailable") };
+				const bad = pageIndices[0] === 1;
+				return { ok: true, html: tesseractParagraph(bad ? "original" : "трава"),
+					recognition: { script: bad ? "Latin" : "Cyrillic", confidence: bad ? 17 : 84, letters: 400 } };
+			},
+		});
+		const result = await ocr(input);
+		expect(result).toMatchObject({ kind: "fetched", html: expect.stringContaining('<p class="pdf-source">2</p><p class="ocr-tesseract">original</p>') });
+	});
+
+	it("retries before the single cleanup pass, using neighbouring scripts", async () => {
+		const cleanup = jest.fn(stubCleanupPassthrough);
+		const ocr = makeOcr({
+			extractPdfMetadata: stubMetadata({ numPages: 3 }),
+			invokePageOcr: async ({ pageIndices, script }) => {
+				const bad = pageIndices[0] === 1 && !script;
+				return { ok: true, html: tesseractParagraph(bad ? "wrong" : "трава"),
+					recognition: { script: bad ? "Latin" : "Cyrillic", confidence: bad ? 17 : 84, letters: 400 } };
+			},
+			invokePageLlmCleanup: cleanup,
+		});
+		const result = await ocr(input);
+		expect(result).toMatchObject({ kind: "fetched", html: expect.not.stringContaining("wrong") });
+		expect(cleanup).toHaveBeenCalledTimes(3);
+	});
+});

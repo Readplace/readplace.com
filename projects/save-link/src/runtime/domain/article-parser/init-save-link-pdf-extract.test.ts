@@ -44,6 +44,7 @@ describe("initSaveLinkPdfExtract", () => {
 
 		const kept: string[] = [];
 		const extractPdf = initSaveLinkPdfExtract({
+			renderPageImages: async ({ html }) => html,
 			extractPdfMetadata,
 			stagePdf,
 			invokePageOcr,
@@ -67,5 +68,12 @@ describe("initSaveLinkPdfExtract", () => {
 		assert(result.html.includes("page-0"));
 		assert(result.html.includes("page-1"));
 		assert.deepEqual(kept, ["ef".repeat(32)]);
+		const overQuota = await extractPdf({
+			buffer: Buffer.from("%PDF-"),
+			url: "https://example.com/scan.pdf",
+			scope: { kind: "none" },
+			chargeOcrPages: async () => ({ allowed: false, pagesLeft: 0, retryAt: new Date() }),
+		});
+		assert.equal(overQuota.kind, "over-ocr-quota");
 	});
 });

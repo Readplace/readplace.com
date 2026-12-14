@@ -1,3 +1,4 @@
+import { OCR_SCRIPT_PACKS } from "@packages/crawl-article";
 import { z } from "zod";
 
 export class OcrImageTooLarge extends Error {
@@ -7,8 +8,21 @@ export class OcrImageTooLarge extends Error {
 	}
 }
 
+const RecognizedPageSchema = z.object({
+	html: z.string(),
+	positioned: z.literal(true).optional(),
+	needsImage: z.boolean().optional(),
+	recognition: z.object({
+		script: z.enum(OCR_SCRIPT_PACKS),
+		confidence: z.number().min(0).max(100),
+		letters: z.number().int().nonnegative(),
+	}).optional(),
+});
+
+export type RecognizedPage = z.infer<typeof RecognizedPageSchema>;
+
 export const PdfPageOcrOutputSchema = z.union([
-	z.object({ html: z.string() }),
+	RecognizedPageSchema,
 	z.object({ imageTooLarge: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }) }),
 ]);
 

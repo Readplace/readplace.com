@@ -6,7 +6,8 @@ import { readEnv, requireEnv } from "@packages/require-env";
 import { initPdfPageOcrHandler } from "./domain/pdf-page-ocr/pdf-page-ocr-handler";
 import { initDownloadStagedPdf } from "./providers/pdf-page-ocr/init-download-staged-pdf";
 import { initLastPdfCache } from "./providers/pdf-page-ocr/init-last-pdf-cache";
-import { initTesseractOcr } from "./providers/pdf-page-ocr/init-tesseract-ocr";
+import { popplerPages } from "./providers/pdf-page-ocr/poppler-pages";
+import { initTesseractOcr, initMeasuredTesseractOcr, type SpawnTesseractProcess } from "./providers/pdf-page-ocr/init-tesseract-ocr";
 import { PDF_PAGE_OCR_ENV } from "./pdf-page-ocr.env";
 
 const env = readEnv(PDF_PAGE_OCR_ENV);
@@ -17,14 +18,17 @@ const s3Client = new S3Client({});
 
 const baseDownload = initDownloadStagedPdf({ client: s3Client, bucketName: contentBucketName });
 const { downloadStagedPdf } = initLastPdfCache({ downloadStagedPdf: baseDownload.downloadStagedPdf });
-const runPageOcr = initTesseractOcr({
+const spawnTesseractProcess: SpawnTesseractProcess = (args) => spawn("tesseract", args);
+const tesseract = {
 	tessdataDir: requireEnv("TESSDATA_PREFIX"),
-	spawnTesseractProcess: (args) => spawn("tesseract", args),
-});
+	spawnTesseractProcess,
+};
 
 export const handler = initPdfPageOcrHandler({
 	downloadStagedPdf,
 	renderPdfPageToPng,
-	runPageOcr,
+	runPageOcr: initTesseractOcr(tesseract),
+	recognizePage: initMeasuredTesseractOcr(tesseract),
+	readPositionedPage: popplerPages.readPositionedPage,
 	logger: consoleLogger,
 });

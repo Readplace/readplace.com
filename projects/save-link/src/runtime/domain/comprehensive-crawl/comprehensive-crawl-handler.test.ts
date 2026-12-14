@@ -97,6 +97,7 @@ function createHandler({ crawlArticle = successfulComprehensiveCrawl, ...overrid
 		verifyWrapperSource: async ({ articleUrl, sourceUrl }) => ({ originalUrl: articleUrl, sourceUrl }),
 		crawlArticleWithPermit: ({ permit: _permit, ...params }) => crawlArticle(params),
 		downloadStagedPdf: jest.fn().mockRejectedValue(new Error("this test stages no PDF")),
+		savePdfImageFor: jest.fn(),
 		chargeOcrPagesFor: () => async () => ({ allowed: true }),
 		markOcrPagesHeld: jest.fn().mockResolvedValue(undefined),
 		runMeteredLeg: initRunMeteredLegOver({ isMeteredLegsDeferred: () => false }),
@@ -1573,7 +1574,9 @@ describe("a comprehensive crawl handed the PDF the render tier fetched", () => {
 		});
 		const putTierSource: PutTierSource = jest.fn().mockResolvedValue(undefined);
 		const { publishEvent, published } = initRecordingPublishEvent();
-		const handler = createHandler({ crawlArticle, downloadStagedPdf, putTierSource, publishEvent });
+		const savePdfImage = jest.fn();
+		const savePdfImageFor = jest.fn().mockReturnValue(savePdfImage);
+		const handler = createHandler({ crawlArticle, downloadStagedPdf, putTierSource, publishEvent, savePdfImageFor });
 
 		const response = await handler(createSqsEvent({ url: PDF_URL, userId: "user-1", stagedPdf }), buildLambdaContext(), () => {});
 
@@ -1581,6 +1584,8 @@ describe("a comprehensive crawl handed the PDF the render tier fetched", () => {
 		expect(downloadStagedPdf).toHaveBeenCalledWith({ key: STAGED_KEY });
 		expect(crawlFetch).not.toHaveBeenCalled();
 		expect(extractPdf.mock.calls[0][0].buffer).toBe(RENDERED_PDF);
+		expect(savePdfImageFor).toHaveBeenCalledWith({ url: PDF_URL, attemptId: "attempt-1" });
+		expect(extractPdf.mock.calls[0][0].savePdfImage).toBe(savePdfImage);
 		expect(putTierSource).toHaveBeenCalledWith(expect.objectContaining({ url: PDF_URL, tier: "tier-1" }));
 		expect(published).toContainEqual({ detailType: TierContentExtractedEvent.detailType, detail: expect.objectContaining({ url: PDF_URL }) });
 	});

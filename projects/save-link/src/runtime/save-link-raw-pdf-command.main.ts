@@ -19,6 +19,7 @@ import { ALL_COVERAGE_RULES_OFF } from "@packages/domain/article";
 import { SAVE_LINK_RAW_PDF_COMMAND_ENV } from "./save-link-raw-pdf-command.env";
 import { initReadPendingPdf } from "./providers/article-store/read-pending-pdf";
 import { initSaveLinkRawPdfCommandHandler } from "./domain/save-link-raw-pdf/save-link-raw-pdf-command-handler";
+import { popplerPages } from "./providers/pdf-page-ocr/poppler-pages";
 import { initSaveLinkPdfExtract } from "./domain/article-parser/init-save-link-pdf-extract";
 import { initStagePdfToS3 } from "./domain/article-parser/init-stage-pdf-to-s3";
 import { initS3ParsedPdf } from "./providers/article-store/s3-parsed-pdf";
@@ -31,6 +32,7 @@ import { initCanonicalAliasStore } from "@packages/article-store";
 import { initParserDepBundle } from "./dep-bundles/parser";
 import { initArticleStoreDepBundle } from "./dep-bundles/article-store";
 import { initMediaDepBundle } from "./dep-bundles/media";
+import { initSavePdfImageFor } from "./domain/save-link/save-pdf-image";
 import { initEventsDepBundle } from "./dep-bundles/events";
 import { initArticleAggregateDepBundle } from "./dep-bundles/article-aggregate";
 
@@ -67,6 +69,7 @@ const { invokePageHtmlConvert } = initInvokePdfPageHtmlConvert({ client: lambdaC
 const { findParsedPdf, keepParsedPdf } = initS3ParsedPdf({ client: s3Client, bucketName: contentBucketName });
 
 const extractPdf = initSaveLinkPdfExtract({
+	renderPageImages: popplerPages.renderPageImages,
 	extractPdfMetadata,
 	stagePdf,
 	invokePageOcr,
@@ -133,6 +136,7 @@ export const handler = initSaveLinkRawPdfCommandHandler({
 	...sourceIdentity,
 	readPendingPdf,
 	extractPdf,
+	savePdfImageFor: initSavePdfImageFor({ putImageObject: articleStore.putImageObject, imagesCdnBaseUrl }),
 	chargeOcrPagesFor,
 	markOcrPagesHeld,
 	parseHtml: parser.parseHtml,

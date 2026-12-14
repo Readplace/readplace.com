@@ -77,6 +77,7 @@ function createHandler({ onPublish, ...overrides }: Partial<HandlerDeps> & { onP
 		resolveOriginalUrl: async (url) => url,
 		readPendingPdf: jest.fn().mockResolvedValue({ bytes: PDF_MAGIC_BYTES, capturedAt: "2026-10-01T00:00:00.000Z" }),
 		extractPdf: successfulExtractPdf,
+		savePdfImageFor: jest.fn(),
 		chargeOcrPagesFor: () => async () => ({ allowed: true }),
 		markOcrPagesHeld: jest.fn().mockResolvedValue(undefined),
 		parseHtml: successfulParse,
@@ -103,6 +104,20 @@ function createHandler({ onPublish, ...overrides }: Partial<HandlerDeps> & { onP
 }
 
 describe("initSaveLinkRawPdfCommandHandler", () => {
+	it("attributes extracted image writes to the same uploader and attempt as downloaded media", async () => {
+		const url = "https://example.com/upload.pdf";
+		const savePdfImage = jest.fn();
+		const savePdfImageFor = jest.fn().mockReturnValue(savePdfImage);
+		const extractPdf = jest.fn(successfulExtractPdf);
+		const downloadMedia = jest.fn(noopDownloadMedia);
+		const { handler } = createHandler({ savePdfImageFor, extractPdf, downloadMedia });
+		await handler(createSqsEvent({ url, userId: "user-1" }), buildLambdaContext(), () => {});
+		const context = { url, authorUserId: "user-1", attemptId: "attempt-1" };
+		expect(savePdfImageFor).toHaveBeenCalledWith(context);
+		expect(extractPdf.mock.calls[0][0].savePdfImage).toBe(savePdfImage);
+		expect(downloadMedia.mock.calls[0][0].writeContext).toEqual(context);
+	});
+
 	it("reads pending PDF bytes, extracts to HTML, writes a tier-0 source, and emits TierContentExtractedEvent carrying userId", async () => {
 		const { handler, deps, published } = createHandler();
 

@@ -54,10 +54,13 @@ export type OcrPageCharge =
 
 export type ChargeOcrPages = (params: { pages: number }) => Promise<OcrPageCharge>;
 
+export type SavePdfImage = (jpeg: Buffer) => Promise<string>;
+
 export type ExtractPdf = (params: {
 	buffer: Buffer;
 	url: string;
 	scope: ParsedPdfScope;
 	chargeOcrPages: ChargeOcrPages;
+	savePdfImage?: SavePdfImage;
 	onProgress?: PdfExtractProgress;
 }) => Promise<PdfExtractResult>;

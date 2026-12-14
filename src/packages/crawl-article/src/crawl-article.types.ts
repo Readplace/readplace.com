@@ -1,7 +1,7 @@
 import type { CrawlUnsupportedReason } from "@packages/article-state-types";
 import type { FetchFailureClassification } from "./classify-fetch-failure";
 import type { FetchRetryDecision } from "./fetch-retry-decision";
-import type { ChargeOcrPages, PdfExtractStage } from "./pdf-extract.types";
+import type { ChargeOcrPages, PdfExtractStage, SavePdfImage } from "./pdf-extract.types";
 
 export type ThumbnailImage = {
 	body: Buffer;
@@ -109,5 +109,6 @@ export type CrawlArticle = (params: {
 	retainBlockedResponse?: boolean;
 	skipFetchPin?: boolean;
 	chargeOcrPages: ChargeOcrPages | undefined;
+	savePdfImage?: SavePdfImage;
 	prefetchedPdf?: PrefetchedPdf;
 }) => Promise<CrawlArticleResult>;

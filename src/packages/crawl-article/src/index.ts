@@ -50,7 +50,7 @@ export type { IsBlockedAddress, ResolveAll } from "./blocked-address-lookup";
 export { createLiteralHostGuard, createPinnedAddressResolver, defaultResolveAll } from "./blocked-address-lookup";
 export { isAwsWafChallenge } from "./aws-waf-challenge";
 export { hasFastlyChallengeMarkers } from "./fastly-client-challenge";
-export type { ChargeOcrPages, ExtractPdf, OcrPageCharge, ParsedPdfScope, PdfExtractResult } from "./pdf-extract.types";
+export type { ChargeOcrPages, ExtractPdf, OcrPageCharge, ParsedPdfScope, PdfExtractResult, SavePdfImage } from "./pdf-extract.types";
 export { isPDF } from "./pdf-detect";
 export { extractPdfMetadata } from "./extract-pdf-metadata";
 export type { ExtractPdfMetadata } from "./extract-pdf-metadata";

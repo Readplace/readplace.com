@@ -1,12 +1,12 @@
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { OCR_SCRIPT_PACKS, type OcrScriptPack, escapeHtmlText } from "@packages/crawl-article";
 import { OcrImageTooLarge } from "../../domain/pdf-page-ocr/pdf-page-ocr-output";
-import type { RunPageOcr } from "../../domain/pdf-page-ocr/pdf-page-ocr-handler.types";
+import type { RecognizePage, RunPageOcr } from "../../domain/pdf-page-ocr/pdf-page-ocr-handler.types";
 
 /** Narrow view of the child returned by `node:child_process` `spawn` — just
  * the stdout/stderr streams and the error/close events this wrapper consumes.
@@ -58,11 +58,10 @@ export function discoverInstalledScripts(tessdataDir: string): readonly ScriptPa
 function resolveScriptPack(params: {
 	detectedScript: string;
 	installedScripts: readonly ScriptPack[];
-}): string {
+}): ScriptPack {
 	const aliased = SCRIPT_PACK_ALIASES[params.detectedScript];
 	const candidate = aliased ?? params.detectedScript;
-	const pack = params.installedScripts.find((script) => script === candidate) ?? FALLBACK_SCRIPT;
-	return `script/${pack}`;
+	return params.installedScripts.find((script) => script === candidate) ?? FALLBACK_SCRIPT;
 }
 
 /** A page with no script-bearing region prints no `Script:` line at all, so
@@ -73,51 +72,47 @@ function parseOsdOutput(stdout: string): { script?: string; rotate?: number } {
 	return { script, rotate: rotate === undefined ? undefined : Number(rotate) };
 }
 
-export function initTesseractOcr(deps: {
+interface TesseractDependencies {
 	tessdataDir: string;
 	spawnTesseractProcess: SpawnTesseractProcess;
-}): RunPageOcr {
-	const installedScripts = discoverInstalledScripts(deps.tessdataDir);
-	return createOcrClosure({
-		installedScripts,
-		tessdataDir: deps.tessdataDir,
-		spawnTesseractProcess: deps.spawnTesseractProcess,
-	});
 }
 
-function createOcrClosure(deps: {
-	installedScripts: readonly ScriptPack[];
-	tessdataDir: string;
-	spawnTesseractProcess: SpawnTesseractProcess;
-}): RunPageOcr {
+export function initTesseractOcr(deps: TesseractDependencies): RunPageOcr {
+	const recognize = initMeasuredTesseractOcr(deps);
 	return async ({ images }) => {
 		const fragments: string[] = [];
-		for (const { pngBuffer } of images) {
-			fragments.push(await ocrOneImage({ pngBuffer, ...deps }));
+		for (const image of images) {
+			const page = await recognize(image);
+			fragments.push(page.html);
 		}
 		return fragments.join("");
 	};
 }
 
-async function ocrOneImage(params: {
-	pngBuffer: Buffer;
-	installedScripts: readonly ScriptPack[];
-	tessdataDir: string;
-	spawnTesseractProcess: SpawnTesseractProcess;
-}): Promise<string> {
-	const text = await runTesseract(params);
-	return renderTesseractHtml(text);
+export function initMeasuredTesseractOcr(deps: TesseractDependencies): RecognizePage {
+	const installedScripts = discoverInstalledScripts(deps.tessdataDir);
+	return (input) => runTesseract({ ...deps, ...input, installedScripts });
 }
 
-async function runTesseract(params: {
+function medianWordConfidence(tsv: string): number {
+	const scores: number[] = [];
+	for (const [, confidence, word] of tsv.matchAll(/^5\t(?:\d+\t){9}(\d+(?:\.\d+)?)\t(.*)$/gm)) {
+		if (/\p{L}/u.test(word)) scores.push(Number(confidence));
+	}
+	if (scores.length === 0) return 0;
+	scores.sort((a, b) => a - b);
+	return (scores[Math.floor((scores.length - 1) / 2)] + scores[Math.floor(scores.length / 2)]) / 2;
+}
+
+async function runTesseract(params: TesseractDependencies & {
 	pngBuffer: Buffer;
+	script?: ScriptPack;
 	installedScripts: readonly ScriptPack[];
-	tessdataDir: string;
-	spawnTesseractProcess: SpawnTesseractProcess;
-}): Promise<string> {
+}): ReturnType<RecognizePage> {
 	const { installedScripts, tessdataDir, spawnTesseractProcess } = params;
 	const scratchDir = resolve(tmpdir(), `tesseract-${randomUUID()}`);
 	const pngPath = resolve(scratchDir, "page.png");
+	const output = resolve(scratchDir, "recognition");
 	await mkdir(scratchDir, { recursive: true });
 	await writeFile(pngPath, params.pngBuffer);
 	try {
@@ -128,7 +123,7 @@ async function runTesseract(params: {
 			spawnTesseractProcess,
 		});
 		const osd = detect.exitCode === 0 ? parseOsdOutput(detect.stdout) : {};
-		const pack = resolveScriptPack({
+		const script = params.script ?? resolveScriptPack({
 			detectedScript: osd.script ?? FALLBACK_SCRIPT,
 			installedScripts,
 		});
@@ -140,11 +135,13 @@ async function runTesseract(params: {
 		// shipped with the legacy engine enabled.
 		const recognise = await spawnTesseract({
 			args: [
-				pngPath, "-",
+				pngPath, output,
 				"--psm", segmentationMode,
 				"--oem", "1",
-				"-l", pack,
+				"-l", `script/${script}`,
 				"--tessdata-dir", tessdataDir,
+				"-c", "tessedit_create_txt=1",
+				"-c", "tessedit_create_tsv=1",
 			],
 			spawnTesseractProcess,
 		});
@@ -153,7 +150,14 @@ async function runTesseract(params: {
 			if (size) throw new OcrImageTooLarge({ width: Number(size[1]), height: Number(size[2]) });
 		}
 		assert(recognise.exitCode === 0, `tesseract exited ${recognise.exitCode}: ${recognise.stderr}`);
-		return recognise.stdout;
+		const text = await readFile(`${output}.txt`, "utf8");
+		const tsv = await readFile(`${output}.tsv`, "utf8");
+		return {
+			html: renderTesseractHtml(text),
+			script,
+			confidence: medianWordConfidence(tsv),
+			letters: text.match(/\p{L}/gu)?.length ?? 0,
+		};
 	} finally {
 		await rm(scratchDir, { recursive: true, force: true });
 	}

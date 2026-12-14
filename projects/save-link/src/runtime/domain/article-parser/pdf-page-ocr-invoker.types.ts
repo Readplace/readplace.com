@@ -1,13 +1,12 @@
-/**
- * Input payload sent to the per-chunk OCR Lambda via sync invoke. The
- * orchestrator stages the PDF buffer to S3 once per job and passes the key
- * here; `pageIndices` carries the 0-based page numbers the chunk should
- * rasterise and OCR in one multi-image vision call.
- */
+import type { OcrScriptPack } from "@packages/crawl-article";
+import type { RecognizedPage } from "../pdf-page-ocr/pdf-page-ocr-output";
+
 export interface InvokePdfPageOcrInput {
 	readonly pdfS3Key: string;
 	readonly pageIndices: readonly number[];
 	readonly dpi: number;
+	readonly layout?: boolean;
+	readonly script?: OcrScriptPack;
 }
 
 /**
@@ -17,7 +16,7 @@ export interface InvokePdfPageOcrInput {
  * without losing the original cause.
  */
 export type InvokePdfPageOcrResult =
-	| { readonly ok: true; readonly html: string }
+	| ({ readonly ok: true } & RecognizedPage)
 	| { readonly ok: false; readonly error: Error };
 
 export type InvokePdfPageOcr = (input: InvokePdfPageOcrInput) => Promise<InvokePdfPageOcrResult>;

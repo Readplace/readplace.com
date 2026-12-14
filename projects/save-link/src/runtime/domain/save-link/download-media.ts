@@ -37,7 +37,8 @@ export function initDownloadMedia(deps: {
 	return async ({ html, referer, articleResourceUniqueId, writeContext }) => {
 		const results: DownloadedMedia[] = [];
 
-		const uniqueUrls = selectImageUrls(html);
+		const hostedPrefix = articleResourceUniqueId.toImageCdnUrl({ baseUrl: imagesCdnBaseUrl, filename: "attempts/" });
+		const uniqueUrls = selectImageUrls({ html, hostedPrefix });
 
 		for (let i = 0; i < uniqueUrls.length; i += CONCURRENCY) {
 			const batch = uniqueUrls.slice(i, i + CONCURRENCY);
@@ -75,10 +76,11 @@ export function initDownloadMedia(deps: {
 type DomDocument = ReturnType<typeof parseHTML>["document"];
 type DomElement = NonNullable<ReturnType<DomDocument["querySelector"]>>;
 
-function selectImageUrls(html: string): string[] {
+function selectImageUrls({ html, hostedPrefix }: { html: string; hostedPrefix: string }): string[] {
 	const seen = new Set<string>();
 	const urls: string[] = [];
-	for (const group of withoutTrackingImages(extractImageGroups(html)).slice(0, MAX_IMAGES)) {
+	const groups = groupsToMirror({ groups: extractImageGroups(html), hostedPrefix });
+	for (const group of groups.slice(0, MAX_IMAGES)) {
 		for (const url of group.slice(0, MAX_RENDITIONS_PER_IMAGE)) {
 			if (seen.has(url)) continue;
 			seen.add(url);
@@ -88,9 +90,9 @@ function selectImageUrls(html: string): string[] {
 	return urls;
 }
 
-function withoutTrackingImages(groups: string[][]): string[][] {
+function groupsToMirror({ groups, hostedPrefix }: { groups: string[][]; hostedPrefix: string }): string[][] {
 	return groups.flatMap((group) => {
-		const allowed = group.filter((url) => !isProvenTrackingImageUrl(url));
+		const allowed = group.filter((url) => !url.startsWith(hostedPrefix) && !isProvenTrackingImageUrl(url));
 		return allowed.length === 0 && group.length > 0 ? [] : [allowed];
 	});
 }

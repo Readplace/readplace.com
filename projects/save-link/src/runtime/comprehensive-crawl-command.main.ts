@@ -29,6 +29,7 @@ import { initLoadPreviewAttempt } from "./domain/email-link-preview/load-preview
 import { initSettlePreviewAttempt } from "./domain/email-link-preview/settle-preview-attempt";
 import { initAdoptCanonicalIdentity } from "./domain/save-link/adopt-canonical-identity";
 import { initDynamoDbPaidCrawlBudget } from "./providers/paid-crawl-budget/dynamodb-paid-crawl-budget";
+import { popplerPages } from "./providers/pdf-page-ocr/poppler-pages";
 import { initSaveLinkPdfExtract } from "./domain/article-parser/init-save-link-pdf-extract";
 import { initStagePdfToS3 } from "./domain/article-parser/init-stage-pdf-to-s3";
 import { initDownloadStagedPdf } from "./providers/pdf-page-ocr/init-download-staged-pdf";
@@ -41,6 +42,7 @@ import { initObservabilityDepBundle } from "./dep-bundles/observability";
 import { initComprehensiveParserDepBundle } from "./dep-bundles/parser";
 import { initArticleStoreDepBundle } from "./dep-bundles/article-store";
 import { initMediaDepBundle } from "./dep-bundles/media";
+import { initSavePdfImageFor } from "./domain/save-link/save-pdf-image";
 import { initCrawlAndFinalizeDepBundle } from "./dep-bundles/crawl-and-finalize";
 import { initEventsDepBundle } from "./dep-bundles/events";
 import { initArticleAggregateDepBundle } from "./dep-bundles/article-aggregate";
@@ -90,6 +92,7 @@ const findNoParsedPdf: FindParsedPdf = async () => undefined;
 const keepNoParsedPdf: KeepParsedPdf = async () => {};
 
 const extractPdf = initSaveLinkPdfExtract({
+	renderPageImages: popplerPages.renderPageImages,
 	extractPdfMetadata,
 	stagePdf,
 	invokePageOcr,
@@ -184,6 +187,7 @@ const crawlArticleWithPermit: CrawlArticleWithPermit = ({ permit: _permit, ...pa
 const comprehensiveCrawlHandler = initComprehensiveCrawlHandler({
 	...sourceIdentity,
 	crawlArticleWithPermit,
+	savePdfImageFor: initSavePdfImageFor({ putImageObject: articleStore.putImageObject, imagesCdnBaseUrl }),
 	downloadStagedPdf: initDownloadStagedPdf({ client: s3Client, bucketName: contentBucketName }).downloadStagedPdf,
 	chargeOcrPagesFor,
 	markOcrPagesHeld,
