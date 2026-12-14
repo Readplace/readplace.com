@@ -37,7 +37,7 @@ There's a faster door than the settings page. Any Readplace address takes ?local
 
 ## A test guards the letters
 
-en-AU doesn't fork the copy. It inherits the en-US sentences and overrides the ones whose letters differ, so the 2 can't drift apart in what they say, only in how they spell it.
+en-AU doesn't fork the copy. It inherits the en-US sentences and overrides the ones whose letters differ, so every sentence without a spelling difference is the en-US sentence itself, and only the overrides can fall out of step.
 
 The overrides are patrolled. A test reads each Australian sentence a reader can see and fails the build on any US spelling left in it: color, center, gray, canceled, catalog, license, judgment, and the whole -ize family.
 
