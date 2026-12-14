@@ -28,6 +28,11 @@ function view(html: string) {
 	return new JSDOM(html).window.document;
 }
 
+function landingOf(response: { headers: Record<string, string> }) {
+	const landing = new URL(response.headers.location, TEST_APP_ORIGIN);
+	return { pathname: landing.pathname, query: Object.fromEntries(landing.searchParams) };
+}
+
 function homeToast(document: Document) {
 	const message = document.querySelector("#status-toast [data-test-toast-message]")?.textContent;
 	assert(message);
@@ -38,7 +43,7 @@ function homeToast(document: Document) {
 }
 
 describe("Home readlist", () => {
-	it("returns to the same web view, publishes the chosen home to any client that asks and offers set-home only to native apps", async () => {
+	it("switches the web view into the chosen home, publishes the chosen home to any client that asks and offers set-home only to native apps", async () => {
 		const app = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const agent = await loginAgent(app.server, app.auth);
 		const created = await agent.post("/queue/queues").type("form").send({ label: "Weekend" });
@@ -52,8 +57,9 @@ describe("Home readlist", () => {
 			returnTo: form.querySelector<HTMLInputElement>('[name="returnTo"]')?.value,
 		});
 		expect(saved.status).toBe(303);
+		expect(landingOf(saved)).toEqual({ pathname: "/queue", query: { queue: slug, home_saved: slug } });
 		const returned = view((await agent.get(saved.headers.location)).text);
-		expect(returned.querySelector('[data-test-readlist][aria-current="page"]')?.getAttribute("data-test-readlist")).toBe("default");
+		expect(returned.querySelector('[data-test-readlist][aria-current="page"]')?.getAttribute("data-test-readlist")).toBe(slug);
 		expect(homeToast(returned)).toBe("Weekend is now your home readlist.");
 		expect(view((await agent.get("/queue")).text).querySelector('[data-test-readlist][aria-current="page"]')?.getAttribute("data-test-readlist")).toBe(slug);
 
@@ -85,8 +91,9 @@ describe("Home readlist", () => {
 			returnTo: allForm.querySelector<HTMLInputElement>('[name="returnTo"]')?.value,
 		});
 		expect(reset.status).toBe(303);
-		expect(reset.headers.location).toContain(`queue=${slug}`);
+		expect(landingOf(reset)).toEqual({ pathname: "/queue", query: { queue: "default", home_saved: "default" } });
 		const afterReset = view((await agent.get(reset.headers.location)).text);
+		expect(afterReset.querySelector('[data-test-readlist][aria-current="page"]')?.getAttribute("data-test-readlist")).toBe("default");
 		expect(homeToast(afterReset)).toBe("All is now your home readlist.");
 		const badged = Array.from(afterReset.querySelectorAll(".readlist-nav__home"), (badge) => badge.previousElementSibling?.getAttribute("data-test-readlist"));
 		expect(badged.length).toBeGreaterThan(0);
@@ -156,8 +163,7 @@ describe("Home readlist", () => {
 		expect((await post(more)).status).toBe(303);
 		writable = false;
 		const failure = await post(phone);
-		expect(failure.headers.location).toContain("queue_error=unknown_readlist");
-		expect(failure.headers.location).not.toContain("home_saved");
+		expect(landingOf(failure)).toEqual({ pathname: "/queue", query: { queue: "default", queue_error: "unknown_readlist" } });
 		const current = view((await agent.get("/queue")).text).querySelector('[data-test-readlist][aria-current="page"]');
 		expect(current?.getAttribute("data-test-readlist")).toBe(more.getAttribute("action")?.split("/")[3]);
 	});
@@ -215,7 +221,7 @@ describe("Home readlist", () => {
 			expect(current(view((await agent.get("/queue")).text))).toBe("~hand-picked");
 		});
 
-		it("returns to Hand Picked after setting another Home from it", async () => {
+		it("switches from Hand Picked into the readlist set as Home", async () => {
 			const { agent } = await readerWithWeekend();
 			await agent.post("/queue/queues/~hand-picked/home").type("form").send({ returnTo: "/queue?queue=default" });
 
@@ -226,9 +232,9 @@ describe("Home readlist", () => {
 			const saved = await agent.post(form.getAttribute("action") ?? "").type("form").send({
 				returnTo: form.querySelector<HTMLInputElement>('[name="returnTo"]')?.value,
 			});
-			expect(saved.headers.location).toContain("scope=hand-picked");
+			expect(landingOf(saved)).toEqual({ pathname: "/queue", query: { queue: "weekend", home_saved: "weekend" } });
 			const returned = view((await agent.get(saved.headers.location)).text);
-			expect(current(returned)).toBe("~hand-picked");
+			expect(current(returned)).toBe("weekend");
 			expect(homeToast(returned)).toBe("Weekend is now your home readlist.");
 			expect(current(view((await agent.get("/queue")).text))).toBe("weekend");
 		});
@@ -263,17 +269,26 @@ describe("Home readlist", () => {
 			expect(await app.auth.findHomeReadlist(userId)).toBeUndefined();
 		});
 
-		it("offers Hand Picked as Home on a readlist's Preferences page and confirms it there in a toast", async () => {
+		it("stays on a readlist's Preferences page when that readlist becomes Home, and leaves it for Hand Picked set as Home there", async () => {
 			const { agent } = await readerWithWeekend();
-			await agent.post(weekendHomeAction).type("form").send({ returnTo: "/queue?queue=default" });
-			const preferences = view((await agent.get("/queue/queues/weekend/preferences")).text);
-			const form = preferences.querySelector<HTMLFormElement>(HAND_PICKED_MENU);
-			assert(form);
-			const saved = await agent.post(form.getAttribute("action") ?? "").type("form").send({
-				returnTo: form.querySelector<HTMLInputElement>('[name="returnTo"]')?.value,
-			});
-			expect(saved.headers.location).toContain("/queue/queues/weekend/preferences");
-			expect(homeToast(view((await agent.get(saved.headers.location)).text))).toBe("Hand Picked is now your home readlist.");
+			const setHomeFromPreferences = async (menu: string) => {
+				const preferences = view((await agent.get("/queue/queues/weekend/preferences")).text);
+				const form = preferences.querySelector<HTMLFormElement>(menu);
+				assert(form);
+				return agent.post(form.getAttribute("action") ?? "").type("form").send({
+					returnTo: form.querySelector<HTMLInputElement>('[name="returnTo"]')?.value,
+				});
+			};
+
+			const stayed = await setHomeFromPreferences('[data-test-readlist-menu="weekend"] form:has([data-test-action="readlist-set-home"])');
+			expect(landingOf(stayed)).toEqual({ pathname: "/queue/queues/weekend/preferences", query: { home_saved: "weekend" } });
+			expect(homeToast(view((await agent.get(stayed.headers.location)).text))).toBe("Weekend is now your home readlist.");
+
+			const switched = await setHomeFromPreferences(HAND_PICKED_MENU);
+			expect(landingOf(switched)).toEqual({ pathname: "/queue", query: { scope: "hand-picked", home_saved: "~hand-picked" } });
+			const landed = view((await agent.get(switched.headers.location)).text);
+			expect(current(landed)).toBe("~hand-picked");
+			expect(homeToast(landed)).toBe("Hand Picked is now your home readlist.");
 		});
 	});
 
