@@ -31,6 +31,7 @@ import {
 	readlistLimitMessage,
 	readlistRenameRejections,
 	readlistUnknownArticleMessage,
+	readlistUnknownDestinationMessage,
 } from "../pages/readlist/readlist.error";
 import { buildQueryString } from "./collection-query";
 
@@ -2590,6 +2591,48 @@ describe("Siren readlists", () => {
 			});
 			const collection = await followToCollection(harness, { accessToken, response: deleted });
 			expect(collection.body.properties.readlists).toEqual([{ label: "All", rel: "current", href: "/queue", pinned: false }]);
+		});
+
+		it.each([
+			{ what: "is not a readlist slug", migrateTo: "Not_A_Slug" },
+			{ what: "is upper case", migrateTo: "WORK" },
+			{ what: "is too long to be a slug", migrateTo: "a".repeat(25) },
+			{ what: "is an array", migrateTo: ["recipes", "recipes"] },
+			{ what: "is the readlist itself", migrateTo: "work" },
+			{ what: "is All", migrateTo: DEFAULT_READLIST_SLUG },
+			{ what: "is another account's readlist", migrateTo: "ffffffffffffffff" },
+		])("answers 404 unknown-destination to a delete-readlist whose destination $what, and keeps the readlist and its articles", async ({ migrateTo }) => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const { accessToken, hrefs, userId, readlist } = await readerWithTwoReadlists(harness, {
+				email: "readlist-actions-delete-damaged-destination@example.com",
+			});
+			await saveThrough(harness, {
+				accessToken,
+				path: `/queue?queue=${readlist}`,
+				url: "https://example.com/kept-in-work",
+			});
+			const work = await readCollection(harness, { accessToken, path: hrefs[WORK_LABEL] });
+
+			const deleted = await submit(harness, {
+				accessToken,
+				action: actionNamed(work.body, "delete-readlist"),
+				body: { migrate_to: migrateTo },
+			});
+
+			expect(answerOf(deleted)).toEqual({
+				status: 404,
+				type: SIREN_MEDIA_TYPE,
+				body: {
+					class: ["error"],
+					properties: { code: "unknown-destination", message: readlistUnknownDestinationMessage() },
+				},
+			});
+			expect(await harness.articleStore.countReadlistArticles({ userId, readlist })).toBe(1);
+			expect(Object.keys(await advertisedReadlistHrefs(harness, { accessToken }))).toEqual([
+				"All",
+				WORK_LABEL,
+				RECIPES_LABEL,
+			]);
 		});
 
 		it("files an article listed in All into every readlist add-to-readlist names and answers 303 to All", async () => {

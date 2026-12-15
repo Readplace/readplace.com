@@ -617,6 +617,7 @@ export const enUS = {
 		unknownReadlist: "That readlist no longer exists.",
 		nameTakenTooLong: "You already have a readlist with that name, and it's too long to number. Try a shorter one.",
 		unknownArticle: "That article isn't in this readlist.",
+		unknownDestination: "That readlist can't receive these articles. Choose another one.",
 	},
 	readlistFlash: {
 		markedRead: "Marked as read",
