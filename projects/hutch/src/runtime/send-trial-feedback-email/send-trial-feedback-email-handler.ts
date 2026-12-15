@@ -9,7 +9,7 @@ import type { UserId } from "@packages/domain/user";
 import { initSqsRecordHandler } from "@packages/infra-components/runtime";
 import { SendTrialFeedbackEmailCommand, type SendTrialFeedbackEmailDetail } from "@packages/infra-components";
 import type { Logger } from "@packages/logger";
-import type { FindEmailByUserId, FindUserContactByUserId } from "@packages/provider-contracts/auth";
+import type { FindUserContactByUserId } from "@packages/provider-contracts/auth";
 import type { FindArticlesByUser } from "@packages/provider-contracts/article-store";
 import {
 	EmailKeyReusedError,
@@ -35,21 +35,22 @@ import {
 } from "@packages/domain/inbox";
 import {
 	TrialFeedbackEmail,
-	TRIAL_FEEDBACK_EMAIL_SUBJECT,
+	trialFeedbackEmailSubject,
 } from "../web/auth/trial-feedback-email";
 import {
 	TrialReminderEmail,
-	TRIAL_REMINDER_EMAIL_SUBJECT,
+	trialReminderEmailSubject,
 } from "../web/auth/trial-reminder-email";
 import { ChargeReminderEmail } from "../web/auth/charge-reminder-email";
 import {
 	PaymentFailedEmail,
-	PAYMENT_FAILED_EMAIL_SUBJECT,
+	paymentFailedEmailSubject,
 } from "../web/auth/payment-failed-email";
 import {
 	AutomationSavesHeldEmail,
-	AUTOMATION_SAVES_HELD_EMAIL_SUBJECT,
+	automationSavesHeldEmailSubject,
 } from "../web/auth/automation-saves-held-email";
+import { supportedLocaleOrDefault } from "@packages/translations/locale";
 import { trialDayOf } from "../domain/trial/trial-day";
 import type { LoadNextCharge } from "../domain/subscription/next-charge";
 import type { EmitLifecycleEmailSent } from "../observability/lifecycle-email-events";
@@ -63,7 +64,6 @@ const AUTOMATION_SAVES_HELD_EMAIL_BCC = "readplace+automation_saves_held@readpla
 
 export interface SendTrialFeedbackEmailDeps {
 	findSubscriptionByUserId: FindSubscriptionByUserId;
-	findEmailByUserId: FindEmailByUserId;
 	findArticlesByUser: FindArticlesByUser;
 	markTrialFeedbackEmailSent: MarkTrialFeedbackEmailSent;
 	markTrialReminderEmailSent: MarkTrialReminderEmailSent;
@@ -174,14 +174,16 @@ async function processCommand(
 		return;
 	}
 
-	const email = await deps.findEmailByUserId(userId);
-	if (!email) {
+	const contact = await deps.findUserContactByUserId(userId);
+	if (!contact) {
 		deps.logger.info(
 			"[send-trial-feedback-email] no email on file — noop",
 			{ userId },
 		);
 		return;
 	}
+	const email = contact.email;
+	const locale = supportedLocaleOrDefault(contact.locale);
 
 	const { total } = await deps.findArticlesByUser({
 		userId,
@@ -191,6 +193,7 @@ async function processCommand(
 	assert(total !== undefined, "includeTotal query must return a total");
 
 	const component = TrialFeedbackEmail({
+		locale,
 		founderAvatarUrl: deps.founderAvatarUrl,
 		savedArticlesCount: total,
 	});
@@ -201,7 +204,7 @@ async function processCommand(
 			to: email,
 			bcc: EMAIL_BCC,
 			replyTo: REPLY_TO,
-			subject: TRIAL_FEEDBACK_EMAIL_SUBJECT,
+			subject: trialFeedbackEmailSubject({ locale }),
 			html: component.to("text/html"),
 			text: component.to("text/plain"),
 			idempotencyKey: `trial-feedback/${userId}`,
@@ -256,14 +259,16 @@ async function processAutomationSavesHeld(
 		return;
 	}
 
-	const email = await deps.findEmailByUserId(userId);
-	if (!email) {
+	const contact = await deps.findUserContactByUserId(userId);
+	if (!contact) {
 		deps.logger.info(
 			"[send-trial-feedback-email] automation-saves-held: no email on file — noop",
 			{ userId },
 		);
 		return;
 	}
+	const email = contact.email;
+	const locale = supportedLocaleOrDefault(contact.locale);
 
 	const sentAt = deps.now().toISOString();
 	const claim = await deps.markAutomationSavesHeldEmailSent({ userId, sentAt });
@@ -276,6 +281,7 @@ async function processAutomationSavesHeld(
 	}
 
 	const component = AutomationSavesHeldEmail({
+		locale,
 		founderAvatarUrl: deps.founderAvatarUrl,
 		inboxAddress: arrival.inboxAddress,
 		inboxUrl: trackedUrl({
@@ -300,7 +306,7 @@ async function processAutomationSavesHeld(
 		to: email,
 		bcc: AUTOMATION_SAVES_HELD_EMAIL_BCC,
 		replyTo: REPLY_TO,
-		subject: AUTOMATION_SAVES_HELD_EMAIL_SUBJECT,
+		subject: automationSavesHeldEmailSubject({ locale }),
 		html: component.to("text/html"),
 		text: component.to("text/plain"),
 	});
@@ -352,14 +358,16 @@ async function processReminder(
 		return;
 	}
 
-	const email = await deps.findEmailByUserId(userId);
-	if (!email) {
+	const contact = await deps.findUserContactByUserId(userId);
+	if (!contact) {
 		deps.logger.info(
 			"[send-trial-feedback-email] reminder: no email on file — noop",
 			{ userId },
 		);
 		return;
 	}
+	const email = contact.email;
+	const locale = supportedLocaleOrDefault(contact.locale);
 
 	const { total } = await deps.findArticlesByUser({
 		userId,
@@ -369,6 +377,7 @@ async function processReminder(
 	assert(total !== undefined, "includeTotal query must return a total");
 
 	const component = TrialReminderEmail({
+		locale,
 		founderAvatarUrl: deps.founderAvatarUrl,
 		savedArticlesCount: total,
 		ctaUrl: emailTrackedUrl({ url: new URL("/account", deps.appOrigin), source: "trial-reminder", campaign: "trial-preexpiry", content: "subscribe" }),
@@ -380,7 +389,7 @@ async function processReminder(
 			to: email,
 			bcc: REMINDER_EMAIL_BCC,
 			replyTo: REPLY_TO,
-			subject: TRIAL_REMINDER_EMAIL_SUBJECT,
+			subject: trialReminderEmailSubject({ locale }),
 			html: component.to("text/html"),
 			text: component.to("text/plain"),
 			idempotencyKey: `trial-reminder/${userId}/${row.trialEndsAt}`,
@@ -440,18 +449,21 @@ async function processChargeReminder(
 		return;
 	}
 
-	const email = await deps.findEmailByUserId(userId);
-	if (!email) {
+	const contact = await deps.findUserContactByUserId(userId);
+	if (!contact) {
 		deps.logger.info(
 			"[send-trial-feedback-email] charge-reminder: no email on file — noop",
 			{ userId },
 		);
 		return;
 	}
+	const email = contact.email;
+	const locale = supportedLocaleOrDefault(contact.locale);
 
 	const nextCharge = await deps.loadNextCharge({ userId, row, suppressed: false });
 
 	const component = ChargeReminderEmail({
+		locale,
 		founderAvatarUrl: deps.founderAvatarUrl,
 		chargeAt,
 		ctaUrl: emailTrackedUrl({ url: new URL("/account", deps.appOrigin), source: "charge-reminder", campaign: "trial-precharge", content: "manage-subscription" }),
@@ -534,16 +546,19 @@ async function processPaymentFailed(
 		return;
 	}
 
-	const email = await deps.findEmailByUserId(userId);
-	if (!email) {
+	const contact = await deps.findUserContactByUserId(userId);
+	if (!contact) {
 		deps.logger.info(
 			"[send-trial-feedback-email] payment-failed: no email on file — noop",
 			{ userId },
 		);
 		return;
 	}
+	const email = contact.email;
+	const locale = supportedLocaleOrDefault(contact.locale);
 
 	const component = PaymentFailedEmail({
+		locale,
 		founderAvatarUrl: deps.founderAvatarUrl,
 		ctaUrl: emailTrackedUrl({ url: new URL("/account", deps.appOrigin), source: "payment-failed", campaign: "dunning", content: "update-card" }),
 	});
@@ -554,7 +569,7 @@ async function processPaymentFailed(
 			to: email,
 			bcc: PAYMENT_FAILED_EMAIL_BCC,
 			replyTo: REPLY_TO,
-			subject: PAYMENT_FAILED_EMAIL_SUBJECT,
+			subject: paymentFailedEmailSubject({ locale }),
 			html: component.to("text/html"),
 			text: component.to("text/plain"),
 			idempotencyKey: `payment-failed/${attempt}`,

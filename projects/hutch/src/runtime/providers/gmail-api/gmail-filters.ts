@@ -6,7 +6,11 @@ import type {
 	GmailFilters,
 	GmailFilterSummary,
 } from "@packages/provider-contracts/gmail-filters";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchStored } from "@packages/translations/hutch-stored";
 import { classify, initCallGmail } from "./gmail-call";
+
+const { t } = translator(hutchStored, DEFAULT_LOCALE);
 
 const FILTERS_ENDPOINT = "https://gmail.googleapis.com/gmail/v1/users/me/settings/filters";
 const FILTER_SUMMARIES_ENDPOINT = `${FILTERS_ENDPOINT}?fields=filter(id,action/forward)`;
@@ -45,7 +49,7 @@ export function initGmailFilters(deps: {
 	async function parseFilter(response: Response): Promise<GmailApiResult<GmailFilter>> {
 		const parsed = GmailFilterResponse.safeParse(await response.json());
 		if (!parsed.success) {
-			return { ok: false, reason: "rejected", status: response.status, message: "malformed filter" };
+			return { ok: false, reason: "rejected", status: response.status, message: t("gmailFilter.malformedFilter") };
 		}
 		return { ok: true, value: toFilter(parsed.data) };
 	}
@@ -59,7 +63,7 @@ export function initGmailFilters(deps: {
 						ok: false,
 						reason: "rejected",
 						status: response.status,
-						message: "malformed filter list",
+						message: t("gmailFilter.malformedFilterList"),
 					};
 				}
 				return { ok: true, value: (parsed.data.filter ?? []).map(toFilterSummary) };

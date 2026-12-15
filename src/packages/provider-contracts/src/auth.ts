@@ -2,6 +2,7 @@ import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { ReadlistFilter } from "@packages/domain/article";
 import type { OAuthClientId, OAuthGrantId } from "@packages/domain/oauth";
 import type { AppearancePreference, AuthenticatedUserId, DisplayName, KindleAddress, UserId } from "@packages/domain/user";
+import type { SupportedLocale } from "@packages/translations/locale";
 
 export type CreateUserResult =
 	| { ok: true; userId: UserId }
@@ -32,6 +33,7 @@ export type CreateUser = (credentials: {
 	email: string;
 	password: string;
 	attribution?: UserAcquisitionAttribution;
+	locale?: SupportedLocale;
 }) => Promise<CreateUserResult>;
 
 export type CreateUserWithPasswordHash = (credentials: {
@@ -39,6 +41,7 @@ export type CreateUserWithPasswordHash = (credentials: {
 	passwordHash: string;
 	attribution: UserAcquisitionAttribution | undefined;
 	signupOAuthClientId: OAuthClientId | null;
+	locale?: SupportedLocale;
 }) => Promise<CreateUserResult>;
 
 export type VerifyCredentials = (credentials: {
@@ -54,7 +57,7 @@ export type CreateSession = (session: {
 
 export type GetSessionUserId = (
 	sessionId: string,
-) => Promise<{ userId: AuthenticatedUserId; emailVerified: boolean; ageLocked: boolean; expiresAt: number } | null>;
+) => Promise<{ userId: AuthenticatedUserId; emailVerified: boolean; ageLocked: boolean; expiresAt: number; locale?: SupportedLocale } | null>;
 
 export type RenewSession = (session: { sessionId: string; oauthGrantId?: OAuthGrantId }) => Promise<"renewed" | "session-gone">;
 
@@ -125,6 +128,7 @@ export type FindUserByIdResult =
 			emailVerified: boolean;
 			registeredAt?: string;
 			appearance?: AppearancePreference;
+			locale?: SupportedLocale;
 			displayName: DisplayName | undefined;
 			signupOAuthClientId: OAuthClientId | null;
 			deletedAt?: string;
@@ -162,6 +166,8 @@ export type SetUserAppearance = (input: {
 	appearance: AppearancePreference;
 }) => Promise<void>;
 
+export type SetUserLocale = (input: { userId: UserId; locale: SupportedLocale }) => Promise<boolean>;
+
 export type SetQueueDigestOptOut = (input: {
 	userId: UserId;
 	optedOutAt: string | undefined;
@@ -190,6 +196,7 @@ export type UserContact = {
 	registeredAt: string | undefined;
 	earlyIntentionalSaves: number;
 	deletedAt?: string;
+	locale?: SupportedLocale;
 };
 
 /** Resolve a user's email + verification status by id (via the userId-index).
@@ -204,6 +211,7 @@ export type ExportRecipient = {
 	exportDeliveredRequestedAt?: string;
 	exportFailedRequestedAt?: string;
 	kindleAddress: KindleAddress | undefined;
+	locale?: SupportedLocale;
 };
 
 export type FindExportRecipient = (userId: UserId) => Promise<ExportRecipient | null>;
@@ -221,6 +229,7 @@ export type CreateGoogleUser = (user: {
 	userId: UserId;
 	attribution?: UserAcquisitionAttribution;
 	signupOAuthClientId: OAuthClientId | null;
+	locale?: SupportedLocale;
 }) => Promise<CreateUserResult>;
 
 export type CreateAppleUser = (user: {
@@ -229,6 +238,7 @@ export type CreateAppleUser = (user: {
 	appleRefreshToken: string;
 	attribution?: UserAcquisitionAttribution;
 	signupOAuthClientId: OAuthClientId | null;
+	locale?: SupportedLocale;
 }) => Promise<CreateUserResult>;
 
 /** Upserts the Apple refresh_token onto an existing user's row. Apple mints a

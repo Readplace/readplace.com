@@ -1,3 +1,4 @@
+import { nativeSurfaceOf } from "@packages/web-shell";
 import assert from "node:assert";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
@@ -14,8 +15,7 @@ import {
 	HIGHLIGHT_MAX_SELECTION_LENGTH,
 	normaliseText,
 } from "@packages/domain/article/highlight";
-import { DEFAULT_LOCALE } from "@packages/translations/locale";
-import { translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { viewerOf } from "@packages/viewer-identity";
 import { hashIp } from "@packages/web-analytics";
@@ -25,7 +25,6 @@ import { parseFragmentRoot } from "../../shared/article-body/parse-fragment-root
 import { z } from "zod";
 import { ANALYTICS_EVENTS, STREAMS } from "@packages/web-analytics";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
-import { nativeSurfaceOf } from "../../onboarding/native-client";
 import {
 	HIGHLIGHT_NOTE_DIALOG_ID,
 	highlightFormUrl,
@@ -83,16 +82,18 @@ const HighlightSharedQuerySchema = z.object({
 	fragment: z.enum(["true", "false"]).transform((fragment) => fragment === "true"),
 });
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
-const DIALOG_ERRORS: Record<HighlightRefusal, string> = {
-	"passage-changed": t("readlistHighlights.passageChanged"),
-	"too-long": t("readlistHighlights.tooLong"),
-	"notes-too-long": t("readlistHighlights.notesTooLong", {
-		max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(DEFAULT_LOCALE),
-	}),
-	cancelled: t("readlistHighlights.cancelled"),
-};
+function dialogErrors(): Record<HighlightRefusal, string> {
+	return {
+		"passage-changed": t("readlistHighlights.passageChanged"),
+		"too-long": t("readlistHighlights.tooLong"),
+		"notes-too-long": t("readlistHighlights.notesTooLong", {
+			max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(currentReaderLocale()),
+		}),
+		cancelled: t("readlistHighlights.cancelled"),
+	};
+}
 
 const NEEDS_NEW_SELECTION: Record<HighlightRefusal, boolean> = {
 	"passage-changed": true,
@@ -187,7 +188,7 @@ export function initHighlightRoutes(
 										{ name: "answer", value: "dialog" },
 									],
 									value: body.data.note ?? "",
-									error: DIALOG_ERRORS[status],
+									error: dialogErrors()[status],
 									autofocus: true,
 									...(NEEDS_NEW_SELECTION[status]
 										? { refusal: "passage" as const }

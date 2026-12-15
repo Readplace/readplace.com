@@ -1,5 +1,5 @@
-import { PRICING_PLANS, withInternalTracking } from "@packages/web-shell";
-import { FIRST_DAYS_STATEMENT, FREE_PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { pricingPlans, withInternalTracking } from "@packages/web-shell";
+import { firstDaysStatement, freePriceStatement, savesStayStatement } from "../../price-statement";
 import { READLIST_SHOT, founderLine, PLAN_CHOICES, CREATE_FREE_ACCOUNT, SIGNUP_NOTE } from "./landing-pages.copy";
 import type { LandingPageContent } from "./landing-pages.types";
 
@@ -90,7 +90,7 @@ export const AI_READING_LIST_CONTENT: LandingPageContent = {
 		},
 		{
 			question: "Do I need a credit card to start?",
-			answer: `No. An account is free and no card is asked for. ${FIRST_DAYS_STATEMENT} After that it stays free, within daily limits, unless you upgrade: ${PLAN_CHOICES}.`,
+			answer: `No. An account is free and no card is asked for. ${firstDaysStatement()} After that it stays free, within daily limits, unless you upgrade: ${PLAN_CHOICES}.`,
 		},
 		{
 			question: "What happens to the connection if I stop paying?",
@@ -101,8 +101,8 @@ export const AI_READING_LIST_CONTENT: LandingPageContent = {
 	offer: {
 		title: "What it costs",
 		paragraphs: [
-			`Connecting costs nothing. The readlist behind the connection takes an account. ${FREE_PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`,
-			`${PRICING_PLANS.yearly.periodDisplay} is the whole business. No ad path, no data resale, and nothing your assistant saves is sold to anyone.`,
+			`Connecting costs nothing. The readlist behind the connection takes an account. ${freePriceStatement()} ${savesStayStatement()}`,
+			`${pricingPlans().yearly.periodDisplay} is the whole business. No ad path, no data resale, and nothing your assistant saves is sold to anyone.`,
 			"If the subscription lapses, the account moves to the free plan. Your assistant can keep saving links, list your readlist, pull an article's text or summary, and mark things read as you work through them, all within daily limits.",
 		],
 		note: SIGNUP_NOTE,

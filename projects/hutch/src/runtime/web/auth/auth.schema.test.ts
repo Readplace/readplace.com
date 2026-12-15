@@ -1,5 +1,12 @@
-import { ChangePasswordSchema, LoginSchema, SignupSchema } from "./auth.schema";
-import { DISPOSABLE_EMAIL_MESSAGE } from "./disposable-email";
+import { withReaderLocale } from "@packages/translations/reader-locale";
+import {
+	ChangePasswordSchema,
+	ForgotPasswordSchema,
+	LoginSchema,
+	ResetPasswordSchema,
+	SignupSchema,
+} from "./auth.schema";
+import { disposableEmailMessage } from "./disposable-email";
 
 describe("LoginSchema", () => {
 	it("accepts valid email and password", () => {
@@ -64,7 +71,7 @@ describe("SignupSchema", () => {
 		expect(result.success).toBe(false);
 		if (result.success) return;
 		const emailIssue = result.error.issues.find((issue) => issue.path.includes("email"));
-		expect(emailIssue?.message).toBe(DISPOSABLE_EMAIL_MESSAGE);
+		expect(emailIssue?.message).toBe(disposableEmailMessage());
 	});
 });
 
@@ -104,6 +111,66 @@ describe("ChangePasswordSchema", () => {
 		if (result.success) return;
 		expect(result.error.issues.map((issue) => ({ path: issue.path, message: issue.message }))).toEqual([
 			{ path: ["currentPassword"], message: "Enter your current password" },
+		]);
+	});
+});
+
+function issueMessages(result: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }) {
+	return result.error?.issues.map((issue) => ({ path: issue.path, message: issue.message }));
+}
+
+describe("validation messages", () => {
+	it("tells the reader to enter a valid email when logging in", () => {
+		expect(issueMessages(LoginSchema.safeParse({ email: "not-an-email", password: "secret123" }))).toEqual([
+			{ path: ["email"], message: "Enter a valid email address" },
+		]);
+	});
+
+	it("tells the reader the password is required when logging in", () => {
+		expect(issueMessages(LoginSchema.safeParse({ email: "user@example.com", password: "" }))).toEqual([
+			{ path: ["password"], message: "Password is required" },
+		]);
+	});
+
+	it("tells the reader to enter a valid email when signing up", () => {
+		expect(issueMessages(SignupSchema.safeParse({ email: "not-an-email", password: "longpassword" }))).toEqual([
+			{ path: ["email"], message: "Enter a valid email address" },
+		]);
+	});
+
+	it("tells the reader the password is too short when signing up", () => {
+		expect(issueMessages(SignupSchema.safeParse({ email: "user@example.com", password: "short" }))).toEqual([
+			{ path: ["password"], message: "Password must be at least 8 characters" },
+		]);
+	});
+
+	it("tells the reader to enter a valid email when asking for a reset link", () => {
+		expect(issueMessages(ForgotPasswordSchema.safeParse({ email: "not-an-email" }))).toEqual([
+			{ path: ["email"], message: "Enter a valid email address" },
+		]);
+	});
+
+	it("tells the reader to confirm the new password when resetting it", () => {
+		expect(issueMessages(ResetPasswordSchema.safeParse({ password: "a-new-password", confirmPassword: "" }))).toEqual([
+			{ path: ["confirmPassword"], message: "Confirm your password" },
+			{ path: ["confirmPassword"], message: "Passwords do not match" },
+		]);
+	});
+
+	it("tells the reader the new password is too short when resetting it", () => {
+		expect(
+			issueMessages(ResetPasswordSchema.safeParse({ password: "short", confirmPassword: "short" })),
+		).toEqual([{ path: ["password"], message: "Password must be at least 8 characters" }]);
+	});
+
+	it("resolves each message in the reader's locale when validation fails", () => {
+		const result = withReaderLocale("en-AU", () =>
+			ChangePasswordSchema.safeParse({ currentPassword: "", password: "a-new-password", confirmPassword: "other" }),
+		);
+
+		expect(issueMessages(result)).toEqual([
+			{ path: ["currentPassword"], message: "Enter your current password" },
+			{ path: ["confirmPassword"], message: "Passwords do not match" },
 		]);
 	});
 });

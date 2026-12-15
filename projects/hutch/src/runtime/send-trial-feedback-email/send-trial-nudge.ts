@@ -1,4 +1,4 @@
-import { FOUNDER_SENDER, REPLY_TO } from "../email-senders";
+import { founderSender, REPLY_TO } from "../email-senders";
 import assert from "node:assert";
 import type { SavedArticle } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
@@ -71,7 +71,7 @@ export async function sendTrialNudge(
 	try {
 		await deps.sendEmail({
 			to: contact.email,
-			from: FOUNDER_SENDER,
+			from: founderSender(),
 			replyTo: REPLY_TO,
 			bcc: copy.bcc,
 			subject: email.subject,

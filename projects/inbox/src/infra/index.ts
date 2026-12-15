@@ -185,11 +185,17 @@ const webSessions = new DynamoDBAccess("inbox-web-sessions", {
 	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
 });
 
-// users is read-only here: Query the userId-index to resolve the signed-in
-// user's row (same shape as hutch's send-user-digest users grant).
 const webUsersRead = new DynamoDBAccess("inbox-web-users-read", {
 	tables: [{ arn: tableArn(tableNames.users), includeIndexes: true }],
 	actions: ["dynamodb:Query"],
+});
+
+const webLocaleWrite = new DynamoDBAccess("inbox-web-locale-write", {
+	tables: [
+		{ arn: tableArn(tableNames.users), includeIndexes: false },
+		{ arn: tableArn(tableNames.sessions), includeIndexes: true },
+	],
+	actions: ["dynamodb:Query", "dynamodb:UpdateItem"],
 });
 
 const webSubscriptionProvidersRead = new DynamoDBAccess(
@@ -260,6 +266,7 @@ const webLambda = new Lambda("inbox-web", {
 		...webInboxTables.policies,
 		...webSessions.policies,
 		...webUsersRead.policies,
+		...webLocaleWrite.policies,
 		...webSubscriptionProvidersRead.policies,
 		...webSavedLinksRead.policies,
 		...webOnboarding.policies,

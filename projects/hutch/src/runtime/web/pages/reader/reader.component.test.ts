@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { JSDOM } from "jsdom";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import {
@@ -106,7 +107,7 @@ function renderReaderDocument(
 }
 
 function versionAt(iso: string): ArticleVersion {
-	return { minuteId: iso, date: toAbsoluteDate({ iso }), time: toAbsoluteTime({ iso }) };
+	return { minuteId: iso, date: toAbsoluteDate({ iso, locale: DEFAULT_LOCALE }), time: toAbsoluteTime({ iso, locale: DEFAULT_LOCALE }) };
 }
 
 function renderReaderPageDocument(options: Partial<Parameters<typeof ReaderPage>[1]>): Document {

@@ -1,9 +1,11 @@
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import {
 	TrialFeedbackEmail,
-	TRIAL_FEEDBACK_EMAIL_SUBJECT,
+	trialFeedbackEmailSubject,
 } from "./trial-feedback-email";
 
-const baseParams = {
+const baseParams: Parameters<typeof TrialFeedbackEmail>[0] = {
+	locale: DEFAULT_LOCALE,
 	founderAvatarUrl: "https://readplace.com/fayner-brack.jpg",
 	savedArticlesCount: 9,
 };
@@ -11,14 +13,14 @@ const baseParams = {
 describe("TrialFeedbackEmail", () => {
 	describe("subject", () => {
 		it("has no exclamation marks and contains exactly one question mark", () => {
-			expect(TRIAL_FEEDBACK_EMAIL_SUBJECT).not.toContain("!");
-			const questionMarks = TRIAL_FEEDBACK_EMAIL_SUBJECT.match(/\?/g) ?? [];
+			expect(trialFeedbackEmailSubject({ locale: DEFAULT_LOCALE })).not.toContain("!");
+			const questionMarks = trialFeedbackEmailSubject({ locale: DEFAULT_LOCALE }).match(/\?/g) ?? [];
 			expect(questionMarks.length).toBe(1);
 		});
 
 		it("opens with 'you tried Readplace' so the recipient sees the research framing in the inbox", () => {
-			expect(TRIAL_FEEDBACK_EMAIL_SUBJECT).toContain("you tried Readplace");
-			expect(TRIAL_FEEDBACK_EMAIL_SUBJECT).toContain("what was missing?");
+			expect(trialFeedbackEmailSubject({ locale: DEFAULT_LOCALE })).toContain("you tried Readplace");
+			expect(trialFeedbackEmailSubject({ locale: DEFAULT_LOCALE })).toContain("what was missing?");
 		});
 	});
 

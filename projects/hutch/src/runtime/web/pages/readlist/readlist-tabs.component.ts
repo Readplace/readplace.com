@@ -1,19 +1,19 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, withInternalTracking } from "@packages/web-shell";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { SortOrder } from "@packages/provider-contracts/article-store";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { SenderSelection } from "@packages/domain/article";
 
 import { isBuiltInReadlist } from "./built-in-readlists";
-import { READLIST_TABS, type TabId } from "./readlist.tabs";
+import { type TabId, readlistTabs } from "./readlist.tabs";
 import { buildReadlistUrl, type ManagedArticleSource, type ReadlistDiscovery, readlistPreferencesPath } from "./readlist.url";
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-tabs.template.html"), "utf-8");
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 const TABS_SOURCE = "queue-filters";
 
@@ -32,7 +32,6 @@ export interface ReadlistTabsDisplayModel {
 }
 
 const PREFERENCES_TAB = {
-	label: t("readlistTabs.preferences"),
 	testFilter: "preferences",
 	trackingContent: "filter-preferences",
 };
@@ -49,7 +48,7 @@ function preferencesTabs(input: {
 				source: TABS_SOURCE,
 				content: PREFERENCES_TAB.trackingContent,
 			}),
-			label: PREFERENCES_TAB.label,
+			label: t("readlistTabs.preferences"),
 			testFilter: PREFERENCES_TAB.testFilter,
 			isActive,
 			beta: true,
@@ -67,7 +66,7 @@ export function buildReadlistTabs(input: {
 }): ReadlistTabsDisplayModel {
 	return {
 		tabs: [
-			...READLIST_TABS.map((tab) => ({
+			...readlistTabs().map((tab) => ({
 				href: withInternalTracking(
 					buildReadlistUrl(
 						{ ...input, tab: tab.id },

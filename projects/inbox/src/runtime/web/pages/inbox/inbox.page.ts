@@ -617,7 +617,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 				fit,
 			});
 			res.set("Cache-Control", "private, no-cache");
-			res.set("Vary", "Cookie");
+			res.vary("Cookie");
 			res.set("ETag", etag);
 			if (etagMatches(req.get("If-None-Match"), etag)) {
 				res.status(304).end();

@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { withInternalTracking } from "@packages/web-shell";
 import {
@@ -14,13 +14,13 @@ import type { ReaderReadlistTags } from "../../shared/article-body/article-heade
 import type { ReaderReadlistPicker } from "../../shared/article-body/reader-actions/reader-actions.component";
 import { READLIST_KIND_ICON } from "../../shared/readlist-kind-icon";
 import { renderReadlistFilter } from "../../shared/readlist-filter/readlist-filter.component";
-import { READLIST_NAME_LABEL, READLIST_NAME_PLACEHOLDER } from "./readlist-name-form.component";
+import { readlistNameLabel, readlistNamePlaceholder } from "./readlist-name-form.component";
 import type { FilingToast } from "./readlist-mutation-fragments";
 import { READLIST_PATH } from "./readlist.url";
 
 const FILING_SOURCE = "reader-readlists";
 
-const { t, tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchReadlist);
 
 export const READER_READLIST_CREATE_POPOVER_ID = "reader-readlist-create";
 
@@ -59,8 +59,8 @@ export function buildReaderReadlistFiling(input: {
 						),
 						maxLength: READLIST_LABEL_MAX_LENGTH,
 						popoverId: READER_READLIST_CREATE_POPOVER_ID,
-						nameLabel: READLIST_NAME_LABEL,
-						namePlaceholder: READLIST_NAME_PLACEHOLDER,
+						nameLabel: readlistNameLabel(),
+						namePlaceholder: readlistNamePlaceholder(),
 					};
 		return {
 			assignUrl: withInternalTracking(`${READLIST_PATH}/${input.articleId}/assign?swap=filing`, {

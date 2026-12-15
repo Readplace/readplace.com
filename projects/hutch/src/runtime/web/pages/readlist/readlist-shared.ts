@@ -1,3 +1,4 @@
+import { isNativeSurface, nativeSurfaceOf, surfaceQuery, surfaceOf } from "@packages/web-shell";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import type { SendEpubActions } from "../../shared/epub/send-epub-actions.component";
 import type { SendEpubDestination } from "../../shared/epub/send-epub-email";
@@ -6,7 +7,7 @@ import {
 	requestedReaderSection,
 } from "../../shared/article-body/reader-slot/section-pages";
 import { renderedLockFor, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { isFreePlanBannerDismissed } from "./free-plan-banner-dismiss";
 
@@ -106,11 +107,6 @@ import {
 	isExtensionSavedArticle,
 	advertisedPlatformOf,
 } from "../../onboarding/extension-install";
-import {
-	isNativeSurface,
-	nativeSurfaceOf,
-	nativeSurfaceQuery,
-} from "../../onboarding/native-client";
 import type {
 	GetOnboardingSignals,
 	NativeAppPlatform,
@@ -214,7 +210,7 @@ export const pastReadsPollUrlFor = (params: {
 }): string =>
 	`${READLIST_PATH}/${params.articleId}/topic-reads?poll=${params.pollCount}${joinedSurfaceQuery(params.surfaceQuery)}${joinedSurfaceQuery(readlistReturnQuery({ readlist: params.readlist }).slice(1))}`;
 
-const { t: tReader } = translator(hutchReader, DEFAULT_LOCALE);
+const { t: tReader } = readerTranslator(hutchReader);
 
 export const NO_PAST_READS: PastReads = { status: "ready", items: [] };
 
@@ -446,7 +442,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	function pollUrlBuilderFor(req: Request, articleId: string): PollUrlBuilder {
 		const readlist = readlistReturnQuery(parseReadlistUrl(req.query)).slice(1);
 		const section = requestedReaderSection(req.query.section);
-		const surface = `${readlist === "" ? "" : `&${readlist}`}${joinedSurfaceQuery(nativeSurfaceQuery(req))}${section === undefined ? "" : `&section=${section}`}`;
+		const surface = `${readlist === "" ? "" : `&${readlist}`}${joinedSurfaceQuery(surfaceQuery(surfaceOf(req)))}${section === undefined ? "" : `&section=${section}`}`;
 		return {
 			summary: (n) => `${READLIST_PATH}/${articleId}/summary?poll=${n}${surface}`,
 			reader: (n, capture) =>
@@ -470,7 +466,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		(req: Request) =>
 		(articleId: string, readlist?: ReadlistSlug): string => {
 			const parts: string[] = [];
-			const surface = nativeSurfaceQuery(req);
+			const surface = surfaceQuery(surfaceOf(req));
 			if (surface !== "") parts.push(surface);
 			if (readlist === HAND_PICKED_SCOPE) parts.push("scope=hand-picked");
 			else if (readlist !== undefined) parts.push(`queue=${encodeURIComponent(readlist)}`);
@@ -529,13 +525,14 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		article: SavedArticle;
 		ready: SendEpubDestination | undefined;
 	}): SendEpubActions | undefined =>
-		isNativeSurface(input.req) || parseEmailIssueArticleUrl(input.article.url) !== undefined || !offersEpubDownload(input.article)
+		parseEmailIssueArticleUrl(input.article.url) !== undefined || !offersEpubDownload(input.article)
 			? undefined
 			: {
 					articleUrl: input.article.url,
 					returnPath: readerReturnPath(input.req, input.article.id.value),
 					ready: input.ready,
 					source: "reader",
+					surface: surfaceOf(input.req),
 				};
 
 	const epubGuideFor = (req: Request, article: SavedArticle): EpubDownloadGuide | undefined =>

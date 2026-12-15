@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { requireEnv } from "@packages/require-env";
 import { iconSvg } from "@packages/ui-icons";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderConfirmPopover } from "@packages/web-shell";
 import { SHARE_TARGET_LOGO_SVG } from "./share-target-logos";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const FOUNDER_AVATAR_URL = `${requireEnv("STATIC_BASE_URL")}/fayner-brack.jpg`;
 

@@ -20,6 +20,7 @@ import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { buildSqsEvent } from "@packages/test-fixtures/sqs";
 import { GmailNewsletterNoticeEmail } from "../../web/auth/gmail-newsletter-notice-email";
 import { initSendGmailNewsletterNoticeHandler, type RenderNewsletterNotice } from "./send-gmail-newsletter-notice-handler";
+import type { UserContact } from "@packages/provider-contracts/auth";
 
 async function findNotice(
 	store: Pick<GmailMonitoringStore, "listNotices">,
@@ -45,6 +46,10 @@ const NOW = Date.parse("2026-10-04T00:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const WORK: ReadlistDefinitionData = { slug: ReadlistSlugSchema.parse("work"), label: "Work", createdAt: new Date(NOW) };
 
+function contactFor(email: string): UserContact {
+	return { email, emailVerified: true, queueDigestOptOutAt: undefined, registeredAt: undefined, earlyIntentionalSaves: 0 };
+}
+
 function recognizing(newsletters: [ForwardableSender, string | undefined][]): DetectNewsletters {
 	return async () => ({
 		status: "available",
@@ -67,7 +72,7 @@ async function harness() {
 	await observe(SENDER);
 	const published: { event: unknown; detail: unknown }[] = [];
 	const sent: EmailMessage[] = [];
-	const deps = { connections, monitoring, mappings, detectNewsletters: recognizing([[SENDER, "Example Letter"], [SECOND, "Another Digest"], [THIRD, undefined]]), listReadlistDefinitions: async (): Promise<ReadlistDefinitionData[]> => [WORK], findEmailByUserId: async (): Promise<string | null> => "readplace-account@example.com", getEffectiveAccess: initGetEffectiveAccess({ findSubscriptionByUserId: subscriptions.findByUserId, now }), sendEmail: async (message: EmailMessage) => { sent.push(message); }, founderAvatarUrl: "https://static.test/fayner.jpg", gmailPageUrl: "https://readplace.test/newsletters/gmail", renderNewsletterNotice: GmailNewsletterNoticeEmail, now, publishEvent: (async (event, detail) => { published.push({ event, detail }); }) as PublishEvent, logger: Logger.from(noopLogger) };
+	const deps = { connections, monitoring, mappings, detectNewsletters: recognizing([[SENDER, "Example Letter"], [SECOND, "Another Digest"], [THIRD, undefined]]), listReadlistDefinitions: async (): Promise<ReadlistDefinitionData[]> => [WORK], findUserContactByUserId: async (): Promise<UserContact | null> => contactFor("readplace-account@example.com"), getEffectiveAccess: initGetEffectiveAccess({ findSubscriptionByUserId: subscriptions.findByUserId, now }), sendEmail: async (message: EmailMessage) => { sent.push(message); }, founderAvatarUrl: "https://static.test/fayner.jpg", gmailPageUrl: "https://readplace.test/newsletters/gmail", renderNewsletterNotice: GmailNewsletterNoticeEmail, now, publishEvent: (async (event, detail) => { published.push({ event, detail }); }) as PublishEvent, logger: Logger.from(noopLogger) };
 	async function run(records = [{ messageId: "notice", body: JSON.stringify({ detail: { userId: USER } }) }]) {
 		const response = await initSendGmailNewsletterNoticeHandler(deps)(buildSqsEvent(records), buildLambdaContext(), () => {}); assert(response); return response;
 	}
@@ -107,10 +112,17 @@ async function reconnect(h: Harness) {
 
 function renameForFreshRender(h: Harness) {
 	h.deps.detectNewsletters = recognizing([[SENDER, "Renamed"]]);
-	h.deps.findEmailByUserId = async () => "renamed-account@example.com";
+	h.deps.findUserContactByUserId = async () => contactFor("renamed-account@example.com");
 }
 
 describe("approved Gmail newsletter notices", () => {
+	it("writes the notice in the language stored on the reader's account", async () => {
+		const h = await harness();
+		h.deps.findUserContactByUserId = async () => ({ ...contactFor("readplace-account@example.com"), locale: "en-AU" });
+		assert.deepEqual(await h.run(), { batchItemFailures: [] });
+		assert.match(h.sent[0].text ?? "", /Readplace recognises Example Letter in your Gmail/);
+		assert.match(h.sent[0].html, /<html lang="en-AU">/);
+	});
 	it("sends one newsletter's notice to the Readplace account email with a tracked sender-selected CTA and a permanent receipt", async () => {
 		const h = await harness();
 		assert.deepEqual(await h.run(), { batchItemFailures: [] });
@@ -224,7 +236,7 @@ describe("approved Gmail newsletter notices", () => {
 		if (condition === "changed-gateway") await h.connections.createConnection({ userId: USER, gatewayAddress: InboxAddressSchema.parse("gmail-others@read.place") });
 		if (condition === "changed-checkpoint") await h.monitoring.startRun({ checkpoint: { ...h.checkpoint, mailboxId: "new-mailbox" }, previous: h.checkpoint });
 		if (condition === "unapproved") h.deps.detectNewsletters = recognizing([]);
-		if (condition === "missing-email") h.deps.findEmailByUserId = async () => null;
+		if (condition === "missing-email") h.deps.findUserContactByUserId = async () => null;
 		if (condition === "free-plan") await h.subscriptions.upsertTrialing({ userId: USER, trialEndsAt: new Date(NOW - 1).toISOString() });
 		assert.deepEqual(await h.run(), { batchItemFailures: [] });
 		assert.equal(h.sent.length, 0);
@@ -254,7 +266,7 @@ describe("approved Gmail newsletter notices", () => {
 		assert.deepEqual(await h.run(), { batchItemFailures: [{ itemIdentifier: "notice" }] });
 		assert.equal(h.sent.length, 1);
 		h.advance();
-		h.deps.findEmailByUserId = async () => "renamed-account@example.com";
+		h.deps.findUserContactByUserId = async () => contactFor("renamed-account@example.com");
 		h.deps.detectNewsletters = recognizing([[SENDER, "Renamed"]]);
 		h.deps.sendEmail = async (message) => { h.sent.push(message); };
 		assert.deepEqual(await h.run(), { batchItemFailures: [] });

@@ -29,13 +29,13 @@ import { type CardPhase, cardProcessingOf } from "../pages/readlist/readlist-car
 import type { ContentState } from "../pages/readlist/readlist-card/content-state";
 import { staleNoticeHtml } from "../pages/readlist/readlist-card/stale-notice";
 import { shownOcrPagesHold } from "../shared/ocr-pages-hold";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { pickGestureFields } from "../pages/readlist/pick-gesture";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { hutchApi } from "@packages/translations/hutch-api";
 
-const { t: readlistText } = translator(hutchReadlist, DEFAULT_LOCALE);
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t: readlistText } = readerTranslator(hutchReadlist);
+const { t } = readerTranslator(hutchApi);
 
 export type ArticleEntityProperties = {
 	id: string;

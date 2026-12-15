@@ -63,6 +63,13 @@ export function transcriptAllowanceOf(input: {
 	});
 }
 
+export function transcriptAllowanceSecondsOf(input: {
+	kinds: readonly MediaKindManifest[];
+	allowanceSeconds: number;
+}): number | undefined {
+	return input.kinds.some((kind) => kind.meter !== undefined) ? input.allowanceSeconds : undefined;
+}
+
 export function acceptAttributeOf(kinds: readonly MediaKindManifest[]): string {
 	return kinds.flatMap((kind) => Object.values(kind.accepts).flat()).join(",");
 }

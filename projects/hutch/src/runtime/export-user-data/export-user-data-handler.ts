@@ -39,10 +39,11 @@ import {
 import { groupHighlightsByArticle, toExportHighlights } from "../web/pages/export/build-export-highlight";
 import { buildUserDataExportEmailHtml } from "../web/pages/export/user-data-export-email";
 import { USER_DATA_JOBS_MAX_RECEIVE_COUNT } from "../saved-links-job/max-receive-count";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { supportedLocaleOrDefault } from "@packages/translations/locale";
+import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
-const { t: tEmails } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t: tEmails } = readerTranslator(hutchEmails);
 
 const PAGE_SIZE = 500;
 
@@ -200,12 +201,14 @@ async function processCommand(
 		return;
 	}
 
+	const locale = supportedLocaleOrDefault(recipient.locale);
 	await deps.sendEmail({
 		from: READPLACE_SENDER,
 		replyTo: REPLY_TO,
 		to: beforeSend.email,
-		subject: tEmails("userDataExportEmail.title"),
+		subject: withReaderLocale(locale, () => tEmails("userDataExportEmail.title")),
 		html: buildUserDataExportEmailHtml({
+			locale,
 			downloadUrl,
 			articleCount: articles.length,
 		}),

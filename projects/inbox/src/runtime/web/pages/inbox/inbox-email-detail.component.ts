@@ -1,5 +1,5 @@
 import { INBOX_PATH } from "@packages/domain/inbox";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ import type {
 	InboxStatusToast,
 } from "./inbox-email-detail.viewmodel";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t } = readerTranslator(inbox);
 
 const INBOX_EMAIL_DETAIL_TEMPLATE = readFileSync(
 	join(__dirname, "inbox-email-detail.template.html"),

@@ -132,21 +132,21 @@ describe("buildReadlistDiscovery", () => {
 	it("names the newsletter sender in the summary and carries it into search", () => {
 		const filters = { ...UNFILTERED, managedSource: "sender" as const, senders: ["news@example.com"] };
 		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true });
-		expect(model.summary).toBe("Newsletter from news@example.com");
+		expect(model.applied).toEqual([{ label: "Newsletter from news@example.com" }]);
 		expect(model.searchFields).toContainEqual({ name: "sender", value: "news@example.com" });
 	});
 
 	it("counts several senders in the summary and carries each into search", () => {
 		const filters = { ...UNFILTERED, managedSource: "sender" as const, senders: ["a@example.com", "b@example.com", "c@example.com"] };
 		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true });
-		expect(model.summary).toBe("Newsletters from 3 senders");
+		expect(model.applied).toEqual([{ label: "Newsletters from 3 senders" }]);
 		expect(model.searchFields.filter(field => field.name === "sender").map(field => field.value)).toEqual(["a@example.com", "b@example.com", "c@example.com"]);
 	});
 
 	it("names every sender in the summary when all are selected and carries that into search", () => {
 		const filters = { ...UNFILTERED, managedSource: "sender" as const, senders: "all" as const };
 		const model = buildReadlistDiscovery({ filters, tabHoldsRows: true });
-		expect(model.summary).toBe("All newsletter senders");
+		expect(model.applied).toEqual([{ label: "All newsletter senders" }]);
 		expect(model.searchFields).toContainEqual({ name: "senders", value: "all" });
 	});
 

@@ -2,13 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReaderFailedVariant } from "@packages/article-state-types";
 import { type ArticleDestinationUrl, isPrivateItemUrl } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderAlert, renderIllustration, withInternalTracking } from "@packages/web-shell";
 import { toAbsoluteDateTime } from "@packages/web-shell/local-time.format";
 import { OCR_PAGE_QUOTA_RULE } from "@packages/domain/ocr-page-allowance";
 import type { OcrPagesHold } from "../../ocr-pages-hold";
-import { FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE } from "../../client-surface-phrases";
+import { fullPageCaptureAlternativesPhrase } from "../../client-surface-phrases";
 import type { CapturePollUrls } from "../../article-reader/article-reader.types";
 import type { CaptureRescue } from "./failed-crawl-notice";
 import type { ReaderHighlightState } from "./mark-highlights";
@@ -23,7 +23,7 @@ const MARKER_TEMPLATE = readFileSync(
 	"utf-8",
 );
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 export type { ReaderFailedVariant };
 
@@ -55,38 +55,42 @@ export interface ReaderRegions {
 	states: readonly ReaderHighlightState[];
 }
 
-const TITLES: Record<ReaderFailedVariant, string> = {
-	unsupported: t("articleBody.readerFailed.title.linkSaved"),
-	failed: t("articleBody.readerFailed.title.linkSaved"),
-	blocked: t("articleBody.readerFailed.title.linkSaved"),
-	slow: t("articleBody.readerFailed.title.linkSaved"),
-	"origin-down": t("articleBody.readerFailed.title.linkSaved"),
-	"not-found": t("articleBody.readerFailed.title.notFound"),
-	"not-an-article": t("articleBody.readerFailed.title.linkSaved"),
-	"capture-unreadable": t("articleBody.readerFailed.title.captureUnreadable"),
-	"capture-missing": t("articleBody.readerFailed.title.captureMissing"),
-	"processing-failed": t("articleBody.readerFailed.title.processingFailed"),
-	"no-speech": t("articleBody.readerFailed.title.audioSaved"),
-	"transcript-failed": t("articleBody.readerFailed.title.audioSaved"),
-};
+function titles(): Record<ReaderFailedVariant, string> {
+	return {
+		unsupported: t("articleBody.readerFailed.title.linkSaved"),
+		failed: t("articleBody.readerFailed.title.linkSaved"),
+		blocked: t("articleBody.readerFailed.title.linkSaved"),
+		slow: t("articleBody.readerFailed.title.linkSaved"),
+		"origin-down": t("articleBody.readerFailed.title.linkSaved"),
+		"not-found": t("articleBody.readerFailed.title.notFound"),
+		"not-an-article": t("articleBody.readerFailed.title.linkSaved"),
+		"capture-unreadable": t("articleBody.readerFailed.title.captureUnreadable"),
+		"capture-missing": t("articleBody.readerFailed.title.captureMissing"),
+		"processing-failed": t("articleBody.readerFailed.title.processingFailed"),
+		"no-speech": t("articleBody.readerFailed.title.audioSaved"),
+		"transcript-failed": t("articleBody.readerFailed.title.audioSaved"),
+	};
+}
 
-const EXPLANATIONS: Record<ReaderFailedVariant, string> = {
-	unsupported: t("articleBody.readerFailed.explanation.unsupported"),
-	failed: t("articleBody.readerFailed.explanation.failed", { alternatives: FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE }),
-	blocked: t("articleBody.readerFailed.explanation.blocked", { alternatives: FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE }),
-	slow: t("articleBody.readerFailed.explanation.slow"),
-	"origin-down": t("articleBody.readerFailed.explanation.originDown"),
-	"not-found": t("articleBody.readerFailed.explanation.notFound"),
-	"not-an-article": t("articleBody.readerFailed.explanation.notAnArticle"),
-	"capture-unreadable": t("articleBody.readerFailed.explanation.captureUnreadable"),
-	"capture-missing": t("articleBody.readerFailed.explanation.captureMissing"),
-	"processing-failed": t("articleBody.readerFailed.explanation.processingFailed"),
-	"no-speech": t("articleBody.readerFailed.explanation.noSpeech"),
-	"transcript-failed": t("articleBody.readerFailed.explanation.transcriptFailed"),
-};
+function explanations(): Record<ReaderFailedVariant, string> {
+	return {
+		unsupported: t("articleBody.readerFailed.explanation.unsupported"),
+		failed: t("articleBody.readerFailed.explanation.failed", { alternatives: fullPageCaptureAlternativesPhrase() }),
+		blocked: t("articleBody.readerFailed.explanation.blocked", { alternatives: fullPageCaptureAlternativesPhrase() }),
+		slow: t("articleBody.readerFailed.explanation.slow"),
+		"origin-down": t("articleBody.readerFailed.explanation.originDown"),
+		"not-found": t("articleBody.readerFailed.explanation.notFound"),
+		"not-an-article": t("articleBody.readerFailed.explanation.notAnArticle"),
+		"capture-unreadable": t("articleBody.readerFailed.explanation.captureUnreadable"),
+		"capture-missing": t("articleBody.readerFailed.explanation.captureMissing"),
+		"processing-failed": t("articleBody.readerFailed.explanation.processingFailed"),
+		"no-speech": t("articleBody.readerFailed.explanation.noSpeech"),
+		"transcript-failed": t("articleBody.readerFailed.explanation.transcriptFailed"),
+	};
+}
 
 export function readerFailedExplanation(variant: ReaderFailedVariant): string {
-	return EXPLANATIONS[variant];
+	return explanations()[variant];
 }
 
 const CAPTURE_RESCUE_CLASS = {
@@ -94,20 +98,22 @@ const CAPTURE_RESCUE_CLASS = {
 	withheld: "article-body__reader-notice-capture--withheld",
 } satisfies Record<CaptureRescue, string>;
 
-const CTA_LABELS: Record<ReaderFailedVariant, string> = {
-	unsupported: t("articleBody.readerFailed.cta.readOriginal"),
-	failed: t("articleBody.readerFailed.cta.readOriginal"),
-	blocked: t("articleBody.readerFailed.cta.readOriginal"),
-	slow: t("articleBody.readerFailed.cta.readOriginal"),
-	"origin-down": t("articleBody.readerFailed.cta.readOriginal"),
-	"not-found": t("articleBody.readerFailed.cta.visitOriginal"),
-	"not-an-article": t("articleBody.readerFailed.cta.readOriginal"),
-	"capture-unreadable": t("articleBody.readerFailed.cta.readOriginal"),
-	"capture-missing": t("articleBody.readerFailed.cta.readOriginal"),
-	"processing-failed": t("articleBody.readerFailed.cta.uploadAgain"),
-	"no-speech": t("articleBody.readerFailed.cta.uploadAgain"),
-	"transcript-failed": t("articleBody.readerFailed.cta.uploadAgain"),
-};
+function ctaLabels(): Record<ReaderFailedVariant, string> {
+	return {
+		unsupported: t("articleBody.readerFailed.cta.readOriginal"),
+		failed: t("articleBody.readerFailed.cta.readOriginal"),
+		blocked: t("articleBody.readerFailed.cta.readOriginal"),
+		slow: t("articleBody.readerFailed.cta.readOriginal"),
+		"origin-down": t("articleBody.readerFailed.cta.readOriginal"),
+		"not-found": t("articleBody.readerFailed.cta.visitOriginal"),
+		"not-an-article": t("articleBody.readerFailed.cta.readOriginal"),
+		"capture-unreadable": t("articleBody.readerFailed.cta.readOriginal"),
+		"capture-missing": t("articleBody.readerFailed.cta.readOriginal"),
+		"processing-failed": t("articleBody.readerFailed.cta.uploadAgain"),
+		"no-speech": t("articleBody.readerFailed.cta.uploadAgain"),
+		"transcript-failed": t("articleBody.readerFailed.cta.uploadAgain"),
+	};
+}
 
 /* Every other variant can still be rescued by capturing the page from a client,
  * so the pitch is worth making. A page the origin has deleted cannot — pitching
@@ -121,7 +127,9 @@ const CAPTURE_PITCH_VARIANTS: ReadonlySet<ReaderFailedVariant> = new Set([
 
 const CAPTURE_PITCH_KEY = "reader-capture-pitch";
 
-const CAPTURE_PITCH_TITLE = t("articleBody.readerFailed.capturePitch.title", { alternatives: FULL_PAGE_CAPTURE_ALTERNATIVES_PHRASE });
+function capturePitchTitle(): string {
+	return t("articleBody.readerFailed.capturePitch.title", { alternatives: fullPageCaptureAlternativesPhrase() });
+}
 
 const CAPTURE_PITCH_LINK_TEMPLATE = '<a href="{{href}}" data-test-reader-failed-install>{{t "articleBody.readerFailed.capturePitch.link"}}</a>';
 
@@ -135,15 +143,17 @@ interface CapturePitch {
 	pitchHtml: string;
 }
 
-const WITHHELD_PITCH: CapturePitch = {
-	pitchClass: PITCH_CLASSES.hidden,
-	pitchHtml: renderAlert({ key: CAPTURE_PITCH_KEY, content: undefined }),
-};
+function withheldPitch(): CapturePitch {
+	return {
+		pitchClass: PITCH_CLASSES.hidden,
+		pitchHtml: renderAlert({ key: CAPTURE_PITCH_KEY, content: undefined }),
+	};
+}
 
 function renderCapturePitch(input: ReaderFailedInput): CapturePitch {
-	if (isPrivateItemUrl(input.url)) return WITHHELD_PITCH;
-	if (!CAPTURE_PITCH_VARIANTS.has(input.variant)) return WITHHELD_PITCH;
-	if (!input.extensionInstallUrl) return WITHHELD_PITCH;
+	if (isPrivateItemUrl(input.url)) return withheldPitch();
+	if (!CAPTURE_PITCH_VARIANTS.has(input.variant)) return withheldPitch();
+	if (!input.extensionInstallUrl) return withheldPitch();
 	const href = withInternalTracking(input.extensionInstallUrl, {
 		source: "reader-failed",
 		content: `install-${input.variant}`,
@@ -154,7 +164,7 @@ function renderCapturePitch(input: ReaderFailedInput): CapturePitch {
 			key: CAPTURE_PITCH_KEY,
 			content: {
 				variant: "info",
-				title: { text: CAPTURE_PITCH_TITLE, element: "p" },
+				title: { text: capturePitchTitle(), element: "p" },
 				message: { html: render(CAPTURE_PITCH_LINK_TEMPLATE, { href }) },
 			},
 		}),
@@ -188,9 +198,9 @@ export function renderReaderFailed(input: ReaderFailedInput): ReaderRegions {
 			variant: input.variant,
 			noticeOob: input.noticeOob,
 			illustrationHtml: renderIllustration("book-lightbulb"),
-			title: TITLES[input.variant],
+			title: titles()[input.variant],
 			explanation: input.explanation ?? readerFailedExplanation(input.variant),
-			ctaLabel: CTA_LABELS[input.variant],
+			ctaLabel: ctaLabels()[input.variant],
 			captureClass: CAPTURE_RESCUE_CLASS[input.captureRescue],
 			capturePollUrls: input.capturePollUrls,
 			rescue: rescueFor(input),
@@ -214,7 +224,7 @@ function ocrPagesHeldExplanation(hold: OcrPagesHold) {
 	}
 	return {
 		explanation: t("articleBody.readerFailed.explanation.ocrPagesHeld.beforeRetryAt", { pages: hold.pages }),
-		retryAt: toAbsoluteDateTime({ iso: hold.retryAt.toISOString() }),
+		retryAt: toAbsoluteDateTime({ iso: hold.retryAt.toISOString(), locale: currentReaderLocale() }),
 		afterRetryAt: t("articleBody.readerFailed.explanation.ocrPagesHeld.afterRetryAt"),
 	};
 }
@@ -238,7 +248,7 @@ export function renderOcrPagesHeld(input: OcrPagesHeldInput): ReaderRegions {
 			captureClass: CAPTURE_RESCUE_CLASS.withheld,
 			capturePollUrls: undefined,
 			rescue: undefined,
-			...WITHHELD_PITCH,
+			...withheldPitch(),
 		}),
 	};
 }

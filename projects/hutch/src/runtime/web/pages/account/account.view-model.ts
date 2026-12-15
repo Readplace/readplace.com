@@ -1,3 +1,5 @@
+import { APP_SHELL_QUERY, APP_SHELL_VALUE, PLATFORM_QUERY } from "@packages/web-shell";
+import type { NativeClientPlatform } from "@packages/web-shell";
 import { escapeRegExp } from "@packages/escape-regexp";
 import {
 	APPEARANCE_PREFERENCES,
@@ -10,26 +12,21 @@ import type { SavedCard } from "@packages/provider-contracts/payment-methods";
 import type { BillingPlan } from "@packages/provider-contracts/subscription-providers";
 import type { SubscriptionNextCharge } from "@packages/provider-contracts/subscription-billing";
 import type { EffectiveAccess } from "@packages/subscription-access";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { SUPPORTED_LOCALES, type SupportedLocale } from "@packages/translations/locale";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 import type { IconName } from "@packages/ui-icons";
 import {
 	type LocalTime,
-	PRICING_PLANS,
-	UPGRADE_CTA_LABEL,
 	initialsFor,
 	parsePollParam,
+	pricingPlans,
 	toAbsoluteDate,
 	toRelativePhrase,
 	trackedGetForm,
+	upgradeCtaLabel,
 	withInternalTracking,
 } from "@packages/web-shell";
-import {
-	APP_SHELL_QUERY,
-	APP_SHELL_VALUE,
-	PLATFORM_QUERY,
-} from "../../onboarding/native-client";
-import type { NativeClientPlatform } from "../../onboarding/native-client";
 import { SUBSCRIBE_PLANS_POPOVER_ID } from "../../shared/subscribe-plans/subscribe-plans.component";
 import { TIER_CAN_UPGRADE } from "../../shared/upgrade-offer/upgrade-offer";
 import {
@@ -62,13 +59,18 @@ export const ACCOUNT_CANCEL_MAX_POLLS = 20;
  * add/remove/promote re-reads the live card set and re-checks these rules. */
 export const MAX_CARDS = 3;
 
-const { t, tPlural } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchAccount);
 
 export const DELETE_ACCOUNT_CONFIRMATION_PHRASE = "delete my account permanently";
 export const DELETE_ACCOUNT_CONFIRMATION_FIELD = "confirmation";
 
-const DELETE_CONFIRMATION_NOTICE = t("account.danger.confirmNotice", { phrase: DELETE_ACCOUNT_CONFIRMATION_PHRASE });
-const DELETE_CONFIRMATION_TITLE = t("account.danger.confirmTitle", { phrase: DELETE_ACCOUNT_CONFIRMATION_PHRASE });
+function deleteConfirmationNotice(): string {
+	return t("account.danger.confirmNotice", { phrase: DELETE_ACCOUNT_CONFIRMATION_PHRASE });
+}
+
+function deleteConfirmationTitle(): string {
+	return t("account.danger.confirmTitle", { phrase: DELETE_ACCOUNT_CONFIRMATION_PHRASE });
+}
 
 const DELETE_CONFIRMATION_PATTERN = escapeRegExp(DELETE_ACCOUNT_CONFIRMATION_PHRASE);
 
@@ -324,97 +326,128 @@ function getAction(input: ActionInput & { fields: AccountHiddenField[] }): Accou
 	};
 }
 
-const SUBSCRIBE_ACTION = postAction({
-	key: "subscribe",
-	name: UPGRADE_CTA_LABEL,
-	variant: "primary",
-	href: ACCOUNT_SUBSCRIBE_URL,
-	leadingIcon: undefined,
-	trailingIcon: undefined,
-	popoverTarget: SUBSCRIBE_PLANS_POPOVER_ID,
-});
+function subscribeAction(): AccountAction {
+	return postAction({
+		key: "subscribe",
+		name: upgradeCtaLabel(),
+		variant: "primary",
+		href: ACCOUNT_SUBSCRIBE_URL,
+		leadingIcon: undefined,
+		trailingIcon: undefined,
+		popoverTarget: SUBSCRIBE_PLANS_POPOVER_ID,
+	});
+}
 
-const CANCEL_FORM_ACTION = postAction({
-	key: "cancel-form",
-	name: t("billing.actions.cancel"),
-	variant: "destructive",
-	href: ACCOUNT_CANCEL_URL,
-	leadingIcon: undefined,
-	trailingIcon: undefined,
-});
+function cancelFormAction(): AccountAction {
+	return postAction({
+		key: "cancel-form",
+		name: t("billing.actions.cancel"),
+		variant: "destructive",
+		href: ACCOUNT_CANCEL_URL,
+		leadingIcon: undefined,
+		trailingIcon: undefined,
+	});
+}
 
-const CANCEL_PENDING_ACTION: AccountAction = {
-	...CANCEL_FORM_ACTION,
-	name: t("billing.actions.cancelling"),
-	isPending: true,
-};
+function cancelPendingAction(): AccountAction {
+	return {
+		...cancelFormAction(),
+		name: t("billing.actions.cancelling"),
+		isPending: true,
+	};
+}
 
-const REACTIVATE_FORM_ACTION = postAction({
-	key: "reactivate-form",
-	name: t("billing.actions.reactivate"),
-	variant: "primary",
-	href: ACCOUNT_REACTIVATE_URL,
-	leadingIcon: undefined,
-	trailingIcon: undefined,
-});
+function reactivateFormAction(): AccountAction {
+	return postAction({
+		key: "reactivate-form",
+		name: t("billing.actions.reactivate"),
+		variant: "primary",
+		href: ACCOUNT_REACTIVATE_URL,
+		leadingIcon: undefined,
+		trailingIcon: undefined,
+	});
+}
 
-const DELETE_ACCOUNT_ACTION = postAction({
-	key: "delete-account",
-	name: t("account.danger.action"),
-	variant: "destructive",
-	href: ACCOUNT_DELETE_URL,
-	leadingIcon: undefined,
-	trailingIcon: undefined,
-});
+function deleteAccountAction(): AccountAction {
+	return postAction({
+		key: "delete-account",
+		name: t("account.danger.action"),
+		variant: "destructive",
+		href: ACCOUNT_DELETE_URL,
+		leadingIcon: undefined,
+		trailingIcon: undefined,
+	});
+}
 
-const MANAGE_SUBSCRIPTION_ACTION = getAction({
-	key: "manage-subscription",
-	name: t("billing.actions.manage"),
-	variant: "primary",
-	href: buildAccountUrl(),
-	fields: [{ name: "manage", value: "subscription" }],
-	leadingIcon: undefined,
-	trailingIcon: undefined,
-});
+function manageSubscriptionAction(): AccountAction {
+	return getAction({
+		key: "manage-subscription",
+		name: t("billing.actions.manage"),
+		variant: "primary",
+		href: buildAccountUrl(),
+		fields: [{ name: "manage", value: "subscription" }],
+		leadingIcon: undefined,
+		trailingIcon: undefined,
+	});
+}
 
-const UPDATE_PAYMENT_ACTION = getAction({
-	key: "update-payment",
-	name: t("billing.actions.updatePayment"),
-	variant: "neutral",
-	href: buildAccountUrl(),
-	fields: [{ name: "manage", value: "payment" }],
-	leadingIcon: "pencil",
-	trailingIcon: undefined,
-});
+function updatePaymentAction(): AccountAction {
+	return getAction({
+		key: "update-payment",
+		name: t("billing.actions.updatePayment"),
+		variant: "neutral",
+		href: buildAccountUrl(),
+		fields: [{ name: "manage", value: "payment" }],
+		leadingIcon: "pencil",
+		trailingIcon: undefined,
+	});
+}
 
-const VIEW_INVOICES_ACTION = getAction({
-	key: "view-invoices",
-	name: t("billing.actions.viewInvoices"),
-	variant: "neutral",
-	href: ACCOUNT_INVOICES_URL,
-	fields: [],
-	leadingIcon: undefined,
-	trailingIcon: "chevron-right",
-});
+function viewInvoicesAction(): AccountAction {
+	return getAction({
+		key: "view-invoices",
+		name: t("billing.actions.viewInvoices"),
+		variant: "neutral",
+		href: ACCOUNT_INVOICES_URL,
+		fields: [],
+		leadingIcon: undefined,
+		trailingIcon: "chevron-right",
+	});
+}
 
-const DONE_ACTION = getAction({
-	key: "done",
-	name: t("billing.actions.done"),
-	variant: "neutral",
-	href: buildAccountUrl(),
-	fields: [],
-	leadingIcon: undefined,
-	trailingIcon: undefined,
-});
+function doneAction(): AccountAction {
+	return getAction({
+		key: "done",
+		name: t("billing.actions.done"),
+		variant: "neutral",
+		href: buildAccountUrl(),
+		fields: [],
+		leadingIcon: undefined,
+		trailingIcon: undefined,
+	});
+}
 
-const ACTIVE_CHIP: AccountChip = { label: t("billing.chips.active"), className: "chip chip--status chip--success" };
-const CANCELLED_CHIP: AccountChip = { label: t("billing.chips.cancelled"), className: "chip chip--status chip--error" };
-const FREE_CHIP: AccountChip = { label: t("billing.freeChip"), className: "chip chip--status chip--error" };
-const PRIMARY_CARD_CHIP: AccountChip = { label: t("billing.chips.primaryCard"), className: "chip chip--badge chip--accent" };
+function activeChip(): AccountChip {
+	return { label: t("billing.chips.active"), className: "chip chip--status chip--success" };
+}
+
+function cancelledChip(): AccountChip {
+	return { label: t("billing.chips.cancelled"), className: "chip chip--status chip--error" };
+}
+
+function freeChip(): AccountChip {
+	return { label: t("billing.freeChip"), className: "chip chip--status chip--error" };
+}
+
+function primaryCardChip(): AccountChip {
+	return { label: t("billing.chips.primaryCard"), className: "chip chip--badge chip--accent" };
+}
 
 const HIDDEN_PRICE: PriceViewModel = { state: "hidden", text: "" };
 
-const MANAGE_SUBSCRIPTION_BODY = t("billing.manageBody");
+function manageSubscriptionBody(): string {
+	return t("billing.manageBody");
+}
 
 const CLOSED_MANAGE_PANEL: ManagePanelViewModel = {
 	state: "closed",
@@ -424,13 +457,15 @@ const CLOSED_MANAGE_PANEL: ManagePanelViewModel = {
 	cancellingNotice: "",
 };
 
-const OPEN_MANAGE_PANEL: ManagePanelViewModel = {
-	state: "open",
-	body: MANAGE_SUBSCRIPTION_BODY,
-	actions: [CANCEL_FORM_ACTION],
-	showCancellingNotice: false,
-	cancellingNotice: "",
-};
+function openManagePanel(): ManagePanelViewModel {
+	return {
+		state: "open",
+		body: manageSubscriptionBody(),
+		actions: [cancelFormAction()],
+		showCancellingNotice: false,
+		cancellingNotice: "",
+	};
+}
 
 export type PaymentSectionInput =
 	| { kind: "no-customer" }
@@ -443,23 +478,38 @@ export type PaymentSectionInput =
 			adding: { clientSecret: string; setupId: string } | undefined;
 		};
 
-const CARD_NOTICES: Record<CardError, string> = {
-	card_limit: t("billing.cardNotices.cardLimit"),
-	cannot_remove_primary: t("billing.cardNotices.cannotRemovePrimary"),
-	add_card_failed: t("billing.cardNotices.addCardFailed"),
-	card_setup_failed: t("billing.cardNotices.cardSetupFailed"),
-	card_setup_unverified: t("billing.cardNotices.cardSetupUnverified"),
-};
+function cardNotices(): Record<CardError, string> {
+	return {
+		card_limit: t("billing.cardNotices.cardLimit"),
+		cannot_remove_primary: t("billing.cardNotices.cannotRemovePrimary"),
+		add_card_failed: t("billing.cardNotices.addCardFailed"),
+		card_setup_failed: t("billing.cardNotices.cardSetupFailed"),
+		card_setup_unverified: t("billing.cardNotices.cardSetupUnverified"),
+	};
+}
 
-const PROVIDER_ERROR_MESSAGE = t("billing.cardsLoadFailed");
-const LIMIT_HINT = t("billing.cardLimitHint");
-const BACKUP_CARD_HINT = t("billing.backupCardHint");
+function providerErrorMessage(): string {
+	return t("billing.cardsLoadFailed");
+}
 
-const NO_CARD_ROW = { title: t("billing.noCard.title"), line: t("billing.noCard.line") };
-const NO_PRIMARY_CARD_ROW = {
-	title: t("billing.noPrimaryCard.title"),
-	line: t("billing.noPrimaryCard.line"),
-};
+function limitHint(): string {
+	return t("billing.cardLimitHint");
+}
+
+function backupCardHint(): string {
+	return t("billing.backupCardHint");
+}
+
+function noCardRow(): { title: string; line: string } {
+	return { title: t("billing.noCard.title"), line: t("billing.noCard.line") };
+}
+
+function noPrimaryCardRow(): { title: string; line: string } {
+	return {
+		title: t("billing.noPrimaryCard.title"),
+		line: t("billing.noPrimaryCard.line"),
+	};
+}
 
 const CARD_BRAND_LABELS: Record<string, { tile: string; name: string }> = {
 	visa: { tile: "VISA", name: "Visa" },
@@ -472,10 +522,12 @@ const CARD_BRAND_LABELS: Record<string, { tile: string; name: string }> = {
 	eftpos_au: { tile: "EFTPOS", name: "eftpos" },
 };
 
-const UNKNOWN_CARD_BRAND = { tile: t("billing.unknownCardBrand.tile"), name: t("billing.unknownCardBrand.name") };
+function unknownCardBrand(): { tile: string; name: string } {
+	return { tile: t("billing.unknownCardBrand.tile"), name: t("billing.unknownCardBrand.name") };
+}
 
 function cardBrandLabel(brand: string): { tile: string; name: string } {
-	return Object.hasOwn(CARD_BRAND_LABELS, brand) ? CARD_BRAND_LABELS[brand] : UNKNOWN_CARD_BRAND;
+	return Object.hasOwn(CARD_BRAND_LABELS, brand) ? CARD_BRAND_LABELS[brand] : unknownCardBrand();
 }
 
 function formatExpiry(card: SavedCard): string {
@@ -555,7 +607,7 @@ function unavailableSection(state: "hidden" | "provider-error"): PaymentSectionV
 		confirmUrl: CONFIRM_CARD_URL,
 		cancelAddUrl: CANCEL_ADD_CARD_URL,
 		isError: state === "provider-error",
-		message: state === "provider-error" ? PROVIDER_ERROR_MESSAGE : "",
+		message: state === "provider-error" ? providerErrorMessage() : "",
 		panel: CLOSED_PAYMENT_PANEL,
 	};
 }
@@ -575,7 +627,7 @@ function buildPaymentSectionViewModel(
 	const canAddCard = input.cards.length < MAX_CARDS;
 	const hasKey = input.publishableKey !== undefined && input.publishableKey.length > 0;
 	const isAdding = input.adding !== undefined && hasKey;
-	const notice = input.cardError ? CARD_NOTICES[input.cardError] : "";
+	const notice = input.cardError ? cardNotices()[input.cardError] : "";
 	const isOpen = manage === "payment" || input.cardError !== undefined || isAdding;
 
 	const panel: PaymentPanelViewModel = isOpen
@@ -584,12 +636,12 @@ function buildPaymentSectionViewModel(
 				hasNotice: notice.length > 0,
 				notice,
 				backups: input.cards.filter((card) => !card.isPrimary).map(toCardViewItem),
-				hint: BACKUP_CARD_HINT,
+				hint: backupCardHint(),
 				// The add button only appears when there's room AND a publishable key to
 				// drive Elements; without a key (local dev) the list/manage actions still render.
 				showAddButton: canAddCard && hasKey && !isAdding,
 				showLimitHint: !canAddCard,
-				limitHint: LIMIT_HINT,
+				limitHint: limitHint(),
 				isAdding,
 				adding:
 					isAdding && input.adding !== undefined && input.publishableKey !== undefined
@@ -604,7 +656,7 @@ function buildPaymentSectionViewModel(
 
 	const primaryView = primaryCard === undefined ? undefined : toCardViewItem(primaryCard);
 	const hasSavedCards = input.cards.length > 0;
-	const closedRowActions = hasSavedCards ? [UPDATE_PAYMENT_ACTION] : [];
+	const closedRowActions = hasSavedCards ? [updatePaymentAction()] : [];
 
 	return {
 		state: primaryView === undefined ? "no-card" : "card",
@@ -616,10 +668,10 @@ function buildPaymentSectionViewModel(
 						tileLabel: primaryView.tileLabel,
 						title: primaryView.title,
 						expiry: primaryView.expiry,
-						chips: [PRIMARY_CARD_CHIP],
+						chips: [primaryCardChip()],
 					},
-		noCard: primaryView !== undefined ? undefined : hasSavedCards ? NO_PRIMARY_CARD_ROW : NO_CARD_ROW,
-		actions: isOpen ? [DONE_ACTION] : closedRowActions,
+		noCard: primaryView !== undefined ? undefined : hasSavedCards ? noPrimaryCardRow() : noCardRow(),
+		actions: isOpen ? [doneAction()] : closedRowActions,
 		showRowAddForm: !hasSavedCards && !isOpen && hasKey,
 		addUrl: ADD_CARD_URL,
 		confirmUrl: CONFIRM_CARD_URL,
@@ -636,20 +688,22 @@ const HIDDEN_BILLING_HISTORY: BillingHistoryViewModel = {
 	actions: [],
 };
 
-const VISIBLE_BILLING_HISTORY: BillingHistoryViewModel = {
-	state: "visible",
-	isVisible: true,
-	actions: [VIEW_INVOICES_ACTION],
-};
+function visibleBillingHistory(): BillingHistoryViewModel {
+	return {
+		state: "visible",
+		isVisible: true,
+		actions: [viewInvoicesAction()],
+	};
+}
 
 function planTitle(plan: BillingPlan | undefined): string {
-	return plan === undefined ? t("billing.planFallbackTitle") : PRICING_PLANS[plan].summaryName;
+	return plan === undefined ? t("billing.planFallbackTitle") : pricingPlans()[plan].summaryName;
 }
 
 function planPrice(plan: BillingPlan | undefined): PriceViewModel {
 	return plan === undefined
 		? HIDDEN_PRICE
-		: { state: "visible", text: PRICING_PLANS[plan].cadenceDisplay };
+		: { state: "visible", text: pricingPlans()[plan].cadenceDisplay };
 }
 
 type AccountCardBase = Omit<
@@ -685,7 +739,7 @@ function baseFor(input: {
 		stateIsErrorReactivateFailed: false,
 		stateIsErrorSubscribeFailed: false,
 		actions: input.actions,
-		dangerAction: DELETE_ACCOUNT_ACTION,
+		dangerAction: deleteAccountAction(),
 	};
 }
 
@@ -704,18 +758,23 @@ export function toAccountViewModel(input: {
 		dangerConfirmation: {
 			phrase: DELETE_ACCOUNT_CONFIRMATION_PHRASE,
 			pattern: DELETE_CONFIRMATION_PATTERN,
-			title: DELETE_CONFIRMATION_TITLE,
+			title: deleteConfirmationTitle(),
 			field: DELETE_ACCOUNT_CONFIRMATION_FIELD,
 			hasNotice: input.queryState.deleteConfirmationError,
-			notice: DELETE_CONFIRMATION_NOTICE,
+			notice: deleteConfirmationNotice(),
 		},
 		payment: buildPaymentSectionViewModel(input.payment, input.queryState.manage),
-		billingHistory: input.hasCustomer ? VISIBLE_BILLING_HISTORY : HIDDEN_BILLING_HISTORY,
+		billingHistory: input.hasCustomer ? visibleBillingHistory() : HIDDEN_BILLING_HISTORY,
 	};
 }
 
-const CANCELLING_NOTICE = t("billing.cancellingNotice");
-const CANCELLING_STALLED_NOTICE = t("billing.cancellingStalledNotice");
+function cancellingNotice(): string {
+	return t("billing.cancellingNotice");
+}
+
+function cancellingStalledNotice(): string {
+	return t("billing.cancellingStalledNotice");
+}
 
 function cancellingViewModel(
 	queryState: AccountUrlState,
@@ -723,15 +782,15 @@ function cancellingViewModel(
 ): AccountCardBase & { statusLine: string } {
 	const canPoll = queryState.pollCount < ACCOUNT_CANCEL_MAX_POLLS;
 	return {
-		...baseFor({ state: "active", title: planTitle(plan), chips: [ACTIVE_CHIP], actions: [] }),
+		...baseFor({ state: "active", title: planTitle(plan), chips: [activeChip()], actions: [] }),
 		price: planPrice(plan),
 		statusLine: "",
 		managePanel: {
 			state: "open",
-			body: MANAGE_SUBSCRIPTION_BODY,
-			actions: [CANCEL_PENDING_ACTION],
+			body: manageSubscriptionBody(),
+			actions: [cancelPendingAction()],
 			showCancellingNotice: true,
-			cancellingNotice: canPoll ? CANCELLING_NOTICE : CANCELLING_STALLED_NOTICE,
+			cancellingNotice: canPoll ? cancellingNotice() : cancellingStalledNotice(),
 		},
 		pollState: canPoll ? "polling" : "idle",
 		pollUrl: canPoll ? buildAccountStatusPollUrl(queryState.pollCount + 1) : undefined,
@@ -749,7 +808,7 @@ function stateViewModel(input: {
 	const { access, queryState, now, nextCharge, plan, dailySaveLimit } = input;
 	if (queryState.errorPaidNotApplied) {
 		return {
-			...baseFor({ state: "error-paid-not-applied", title: planTitle(plan), chips: [], actions: [VIEW_INVOICES_ACTION] }),
+			...baseFor({ state: "error-paid-not-applied", title: planTitle(plan), chips: [], actions: [viewInvoicesAction()] }),
 			statusLine: "",
 			stateIsErrorPaidNotApplied: true,
 		};
@@ -757,7 +816,7 @@ function stateViewModel(input: {
 
 	if (queryState.errorReactivateFailed) {
 		return {
-			...baseFor({ state: "error-reactivate-failed", title: planTitle(plan), chips: [], actions: [DONE_ACTION] }),
+			...baseFor({ state: "error-reactivate-failed", title: planTitle(plan), chips: [], actions: [doneAction()] }),
 			statusLine: "",
 			stateIsErrorReactivateFailed: true,
 		};
@@ -769,7 +828,7 @@ function stateViewModel(input: {
 				state: "error-subscribe-failed",
 				title: t("billing.planFallbackTitle"),
 				chips: [],
-				actions: TIER_CAN_UPGRADE[access.tier] ? [SUBSCRIBE_ACTION] : [],
+				actions: TIER_CAN_UPGRADE[access.tier] ? [subscribeAction()] : [],
 			}),
 			statusLine: "",
 			stateIsErrorSubscribeFailed: true,
@@ -790,22 +849,22 @@ function stateViewModel(input: {
 				...baseFor({
 					state: "active",
 					title: planTitle(plan),
-					chips: [ACTIVE_CHIP],
-					actions: [managing ? DONE_ACTION : MANAGE_SUBSCRIPTION_ACTION],
+					chips: [activeChip()],
+					actions: [managing ? doneAction() : manageSubscriptionAction()],
 				}),
 				price: planPrice(plan),
 				statusLine: "",
 				nextCharge: buildNextChargeViewModel({ nextCharge, now }),
-				managePanel: managing ? OPEN_MANAGE_PANEL : CLOSED_MANAGE_PANEL,
+				managePanel: managing ? openManagePanel() : CLOSED_MANAGE_PANEL,
 			};
 		}
 		case "trial-countdown": {
 			const trialEndsAt = access.trialEndsAt;
 			const daysLeft = formatTrialDaysLeft(trialEndsAt, now);
 			return {
-				...baseFor({ state: "trial", title: t("billing.trialTitle"), chips: [], actions: [SUBSCRIBE_ACTION] }),
+				...baseFor({ state: "trial", title: t("billing.trialTitle"), chips: [], actions: [subscribeAction()] }),
 				statusLine: t("billing.trialEnds.lead"),
-				statusDate: toAbsoluteDate({ iso: trialEndsAt }),
+				statusDate: toAbsoluteDate({ iso: trialEndsAt, locale: currentReaderLocale() }),
 				statusDateTail: tPlural("billing.trialEnds.tail", { count: daysLeft }),
 				statusNote: t("billing.statusNote.trial", { limit: dailySaveLimit }),
 			};
@@ -815,11 +874,11 @@ function stateViewModel(input: {
 				...baseFor({
 					state: "cancellation-scheduled",
 					title: planTitle(plan),
-					chips: [CANCELLED_CHIP],
-					actions: [REACTIVATE_FORM_ACTION],
+					chips: [cancelledChip()],
+					actions: [reactivateFormAction()],
 				}),
 				statusLine: t("billing.renewalCancelled.lead"),
-				statusDate: toAbsoluteDate({ iso: access.cancellationEffectiveAt }),
+				statusDate: toAbsoluteDate({ iso: access.cancellationEffectiveAt, locale: currentReaderLocale() }),
 				statusDateTail: t("billing.renewalCancelled.tail"),
 				statusNote: t("billing.statusNote.cancellationScheduled", { limit: dailySaveLimit }),
 			};
@@ -828,8 +887,8 @@ function stateViewModel(input: {
 				...baseFor({
 					state: "free",
 					title: t("billing.planFallbackTitle"),
-					chips: [FREE_CHIP],
-					actions: [SUBSCRIBE_ACTION],
+					chips: [freeChip()],
+					actions: [subscribeAction()],
 				}),
 				statusLine: "",
 				statusNote: t("billing.statusNote.free", { limit: dailySaveLimit }),
@@ -889,11 +948,13 @@ export interface AppearanceSectionViewModel {
 	options: AppearanceOptionView[];
 }
 
-const APPEARANCE_LABELS: Record<AppearancePreference, string> = {
-	system: t("account.appearance.options.system"),
-	light: t("account.appearance.options.light"),
-	dark: t("account.appearance.options.dark"),
-};
+function appearanceLabels(): Record<AppearancePreference, string> {
+	return {
+		system: t("account.appearance.options.system"),
+		light: t("account.appearance.options.light"),
+		dark: t("account.appearance.options.dark"),
+	};
+}
 
 const APPEARANCE_OPTION_POSITION: Record<AppearancePreference, number> = {
 	light: 0,
@@ -920,10 +981,55 @@ export function buildAppearanceSection(input: {
 				const active = value === input.current;
 				return {
 					value,
-					label: APPEARANCE_LABELS[value],
+					label: appearanceLabels()[value],
 					ariaPressed: active ? "true" : "false",
 				};
 			}),
+	};
+}
+
+export const ACCOUNT_LOCALE_URL = "/account/locale";
+
+export const ACCOUNT_LANGUAGE_SECTION_ID = "account-section-language";
+
+export interface LocaleOptionView {
+	value: SupportedLocale;
+	label: string;
+	selected: boolean;
+}
+
+export interface LanguageSectionViewModel {
+	formAction: string;
+	options: LocaleOptionView[];
+}
+
+const LOCALE_PRESENTATION = {
+	"en-US": { flag: "\u{1F1FA}\u{1F1F8}", country: () => t("account.language.countries.unitedStates") },
+	"en-AU": { flag: "\u{1F1E6}\u{1F1FA}", country: () => t("account.language.countries.australia") },
+} satisfies Record<SupportedLocale, { flag: string; country: () => string }>;
+
+export function buildLanguageSection(input: {
+	current: SupportedLocale;
+	appShell: boolean;
+	platform: NativeClientPlatform | undefined;
+}): LanguageSectionViewModel {
+	return {
+		formAction: withInternalTracking(
+			carryAppSurfaceHref(ACCOUNT_LOCALE_URL, {
+				appShell: input.appShell,
+				platform: input.platform,
+			}),
+			{ source: ACCOUNT_SOURCE, content: "language" },
+		),
+		options: SUPPORTED_LOCALES.map((tag) => ({
+			value: tag,
+			label: t("account.language.optionLabel", {
+				flag: LOCALE_PRESENTATION[tag].flag,
+				country: LOCALE_PRESENTATION[tag].country(),
+				tag,
+			}),
+			selected: tag === input.current,
+		})),
 	};
 }
 

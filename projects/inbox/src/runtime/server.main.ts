@@ -197,6 +197,7 @@ async function main(): Promise<void> {
 			resolveLogin,
 			findUserById: fixture.auth.findUserById,
 			markSessionEmailVerified: fixture.auth.markSessionEmailVerified,
+			setUserLocale: fixture.auth.setUserLocale,
 			findSubscriptionByUserId: fixture.subscriptionProviders.findByUserId,
 			inboxAddressStore: fixture.inboxAddress.inboxAddressStore,
 			inboxEmailStore: fixture.inboxEmail.inboxEmailStore,

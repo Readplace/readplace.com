@@ -2,15 +2,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MAX_IMPORT_FILE_BYTES } from "@packages/domain/import-session";
 import type { MediaKindManifest } from "@packages/media-contracts";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { render } from "@packages/web-shell";
 import { importRefusalMessage } from "../../pages/import/import.error";
-import { IMPORT_LIMITS } from "../../pages/import/import.limits";
+import { importLimits } from "../../pages/import/import.limits";
 import { uploadFormatsOf } from "../../pages/upload/upload-copy";
 import { acceptAttributeOf } from "../../pages/upload/upload.viewmodel";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 export { UPLOAD_DROPZONE_STYLES } from "./upload-dropzone.styles";
 
@@ -59,7 +59,7 @@ export function renderUploadDropzone(input: UploadDropzoneInput): string {
 		...input,
 		offeredKinds: input.kinds.map(offeredKindOf),
 		importMaxBytes: MAX_IMPORT_FILE_BYTES,
-		limits: IMPORT_LIMITS,
+		limits: importLimits(),
 		messages: messagesOf(input.kinds),
 	});
 }

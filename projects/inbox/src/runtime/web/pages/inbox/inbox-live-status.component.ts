@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "@packages/web-shell";
 import type { InboxEmailLinkEntry, InboxLinkSaveState } from "@packages/domain/inbox";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t } = readerTranslator(inbox);
 
 const INBOX_LIVE_STATUS_TEMPLATE = readFileSync(
 	join(__dirname, "inbox-live-status.template.html"),

@@ -1,0 +1,14 @@
+<main class="not-included">
+  <div class="not-included__card" data-test-not-included="{{reason}}">
+    {{#if backLink}}
+    <a class="not-included__back" href="{{backLink.href}}" data-test-not-included-back-link>{{icon "arrow-left"}} {{backLink.label}}</a>
+    {{/if}}
+    {{#if locked}}
+    <h1 class="not-included__title">{{t "accountLocked.title"}}</h1>
+    <p class="not-included__lede">{{t "accountLocked.lede.before"}} <a class="not-included__link" href="mailto:{{contactEmail}}">{{contactEmail}}</a> {{t "accountLocked.lede.after"}}</p>
+    {{else}}
+    <h1 class="not-included__title">{{t "accountNotIncluded.heading"}}</h1>
+    <p class="not-included__lede">{{t "accountNotIncluded.body"}}</p>
+    {{/if}}
+  </div>
+</main>

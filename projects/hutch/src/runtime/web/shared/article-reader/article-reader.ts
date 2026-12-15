@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 import {
 	type ArticleDestinationUrl,
 	articleDestinationUrl,
@@ -306,7 +307,7 @@ export function shouldKeepPollingReader(
 export const MAX_ARTICLE_HISTORY_VERSIONS = 10;
 
 function toArticleVersion(iso: string): ArticleVersion {
-	return { minuteId: iso, date: toAbsoluteDate({ iso }), time: toAbsoluteTime({ iso }) };
+	return { minuteId: iso, date: toAbsoluteDate({ iso, locale: currentReaderLocale() }), time: toAbsoluteTime({ iso, locale: currentReaderLocale() }) };
 }
 
 /**

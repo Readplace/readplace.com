@@ -16,53 +16,60 @@ import {
 } from "@packages/domain/readlist";
 import type { Request } from "express";
 import { z } from "zod";
-import { DEFAULT_LOCALE } from "@packages/translations/locale";
-import { translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { ReadlistDestinationSchema, ReadlistDestinationsSchema } from "./readlist-slugs";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import { SAVE_REFUSAL_CODES } from "@packages/web-analytics";
 import type { AddLinkFormError } from "./readlist-add-link.component";
 
-const { t, tPlural } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchReadlist);
 
-export const SAVE_FAILED_MESSAGE = t("readlistErrors.saveFailed");
+export function saveFailedMessage() {
+	return t("readlistErrors.saveFailed");
+}
 
-export const DAILY_SAVE_LIMIT_FORM_ERROR: AddLinkFormError = { message: t("readlistSaveLimit.formError") };
+export function dailySaveLimitFormError(): AddLinkFormError {
+	return { message: t("readlistSaveLimit.formError") };
+}
 
-const SAVE_ERROR_MESSAGES: Record<string, string> = {
-	save_failed: SAVE_FAILED_MESSAGE,
-	[SAVE_REFUSAL_CODES.dailySaveLimit]: DAILY_SAVE_LIMIT_FORM_ERROR.message,
-};
+function saveErrorMessages(): Record<string, string> {
+	return {
+		save_failed: saveFailedMessage(),
+		[SAVE_REFUSAL_CODES.dailySaveLimit]: dailySaveLimitFormError().message,
+	};
+}
 
-const SAVEABLE_URL_REJECTION_COPY: Record<
+function saveableUrlRejectionCopy(): Record<
 	SaveableUrlErrorCode,
 	{ fieldMessage: string; skippedLabel: string }
-> = {
-	malformed_url: {
-		fieldMessage: t("readlistErrors.rejection.malformedUrl.field"),
-		skippedLabel: t("readlistErrors.rejection.malformedUrl.skipped"),
-	},
-	unsupported_scheme: {
-		fieldMessage: t("readlistErrors.rejection.unsupportedScheme.field"),
-		skippedLabel: t("readlistErrors.rejection.unsupportedScheme.skipped"),
-	},
-	private_network: {
-		fieldMessage: t("readlistErrors.rejection.privateNetwork.field"),
-		skippedLabel: t("readlistErrors.rejection.privateNetwork.skipped"),
-	},
-	private_item: {
-		fieldMessage: t("readlistErrors.rejection.privateItem.field"),
-		skippedLabel: t("readlistErrors.rejection.privateItem.skipped"),
-	},
-};
+> {
+	return {
+		malformed_url: {
+			fieldMessage: t("readlistErrors.rejection.malformedUrl.field"),
+			skippedLabel: t("readlistErrors.rejection.malformedUrl.skipped"),
+		},
+		unsupported_scheme: {
+			fieldMessage: t("readlistErrors.rejection.unsupportedScheme.field"),
+			skippedLabel: t("readlistErrors.rejection.unsupportedScheme.skipped"),
+		},
+		private_network: {
+			fieldMessage: t("readlistErrors.rejection.privateNetwork.field"),
+			skippedLabel: t("readlistErrors.rejection.privateNetwork.skipped"),
+		},
+		private_item: {
+			fieldMessage: t("readlistErrors.rejection.privateItem.field"),
+			skippedLabel: t("readlistErrors.rejection.privateItem.skipped"),
+		},
+	};
+}
 
 export function saveFormRejectionMessage(code: SaveableUrlErrorCode): string {
-	return SAVEABLE_URL_REJECTION_COPY[code].fieldMessage;
+	return saveableUrlRejectionCopy()[code].fieldMessage;
 }
 
 export function skippedLinkReasonLabel(code: SaveableUrlErrorCode): string {
-	return SAVEABLE_URL_REJECTION_COPY[code].skippedLabel;
+	return saveableUrlRejectionCopy()[code].skippedLabel;
 }
 
 export const READLIST_ERROR_LIMIT = "limit";
@@ -71,54 +78,85 @@ export const READLIST_ERROR_UNKNOWN_READLIST = "unknown_readlist";
 
 export const READLIST_ERROR_PIN_LIMIT = "pin_limit";
 
-export const READLIST_PIN_LIMIT_MESSAGE = t("readlistNav.pin.alerts.limit.body", { max: READLIST_PINNED_MAX });
+export function readlistPinLimitMessage() {
+	return t("readlistNav.pin.alerts.limit.body", { max: READLIST_PINNED_MAX });
+}
 
 export const READLIST_NOTICE_SAVE_QUEUED = "save_queued";
 
-const READLIST_NAME_LENGTH_MESSAGE = t("readlistErrors.nameLength", { max: READLIST_LABEL_MAX_LENGTH });
+function readlistNameLengthMessage() {
+	return t("readlistErrors.nameLength", { max: READLIST_LABEL_MAX_LENGTH });
+}
 
-export const READLIST_LIMIT_MESSAGE = t("readlistErrors.limit", { max: READLIST_MAX_PER_USER });
+export function readlistLimitMessage() {
+	return t("readlistErrors.limit", { max: READLIST_MAX_PER_USER });
+}
 
-export const READLIST_PURPOSE_INVALID_MESSAGE = t("readlistErrors.purposeInvalid", {
-	max: new Intl.NumberFormat(DEFAULT_LOCALE).format(READLIST_PURPOSE_MAX_LENGTH),
-});
+export function readlistPurposeInvalidMessage() {
+	return t("readlistErrors.purposeInvalid", {
+		max: new Intl.NumberFormat(currentReaderLocale()).format(READLIST_PURPOSE_MAX_LENGTH),
+	});
+}
 
 export type ReadlistCreateDialogRejection = ReadlistCreateRejection | "name-taken" | "invalid-purpose";
 
-export const READLIST_CREATE_REJECTIONS: Record<ReadlistCreateDialogRejection, { message: string }> = {
-	"invalid-name": {
-		message: READLIST_NAME_LENGTH_MESSAGE,
-	},
-	"reserved-name": {
-		message: t("readlistErrors.reservedName"),
-	},
-	"name-taken": {
-		message: t("readlistErrors.nameTaken"),
-	},
-	"invalid-purpose": {
-		message: READLIST_PURPOSE_INVALID_MESSAGE,
-	},
-};
+export function readlistCreateRejections(): Record<ReadlistCreateDialogRejection, { message: string }> {
+	return {
+		"invalid-name": {
+			message: readlistNameLengthMessage(),
+		},
+		"reserved-name": {
+			message: t("readlistErrors.reservedName"),
+		},
+		"name-taken": {
+			message: t("readlistErrors.nameTaken"),
+		},
+		"invalid-purpose": {
+			message: readlistPurposeInvalidMessage(),
+		},
+	};
+}
 
-export const READLIST_RENAME_REJECTIONS: Record<ReadlistRenameRejection, { message: string }> = {
-	"unknown-readlist": {
-		message: t("readlistErrors.unknownReadlist"),
-	},
-	"invalid-name": {
-		message: READLIST_NAME_LENGTH_MESSAGE,
-	},
-	"name-taken": {
-		message: t("readlistErrors.nameTakenTooLong"),
-	},
-};
+export const READLIST_CREATE_ERROR_QUERY = "readlist_error";
 
-export const READLIST_UNKNOWN_ARTICLE_MESSAGE = t("readlistErrors.unknownArticle");
+export const ReadlistCreateRefusalSchema = z.enum(["invalid-name", "reserved-name", "name-taken", "invalid-purpose", "limit-reached"]);
+
+export type ReadlistCreateRefusal = z.infer<typeof ReadlistCreateRefusalSchema>;
+
+export function readlistCreateRefusalMessages(): Record<ReadlistCreateRefusal, string> {
+	const rejections = readlistCreateRejections();
+	return {
+		"invalid-name": rejections["invalid-name"].message,
+		"reserved-name": rejections["reserved-name"].message,
+		"name-taken": rejections["name-taken"].message,
+		"invalid-purpose": rejections["invalid-purpose"].message,
+		"limit-reached": readlistLimitMessage(),
+	};
+}
+
+export function readlistRenameRejections(): Record<ReadlistRenameRejection, { message: string }> {
+	return {
+		"unknown-readlist": {
+			message: t("readlistErrors.unknownReadlist"),
+		},
+		"invalid-name": {
+			message: readlistNameLengthMessage(),
+		},
+		"name-taken": {
+			message: t("readlistErrors.nameTakenTooLong"),
+		},
+	};
+}
+
+export function readlistUnknownArticleMessage() {
+	return t("readlistErrors.unknownArticle");
+}
 
 type HttpErrorMessageMapping = (query: Record<string, unknown>) => string | undefined;
 
 export const httpErrorMessageMapping: HttpErrorMessageMapping = (query) => {
 	const errorCode = typeof query.error_code === "string" ? query.error_code : undefined;
-	return errorCode ? SAVE_ERROR_MESSAGES[errorCode] : undefined;
+	return errorCode ? saveErrorMessages()[errorCode] : undefined;
 };
 
 export function saveableUrlErrorCodeMapping(

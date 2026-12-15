@@ -54,8 +54,8 @@ function previewForm(doc: Document): { action: string; offered: (string | null)[
 	return { action, offered: Array.from(form.querySelectorAll(".menu__item"), (item) => item.getAttribute("value")), fields };
 }
 
-function count(doc: Document, label: string): string | null | undefined {
-	return Array.from(doc.querySelectorAll("main dt")).find((term) => term.textContent === label)?.nextElementSibling?.textContent;
+function count(doc: Document, key: string): string | null | undefined {
+	return doc.querySelector(`main [data-test-bulk-count="${key}"]`)?.textContent;
 }
 
 it("adds the articles previewed in “All” to Hand Picked above earlier picks, and leaves nothing to restore", async () => {
@@ -74,18 +74,18 @@ it("adds the articles previewed in “All” to Hand Picked above earlier picks,
 	const preview = await agent.post(form.action).type("form").send({ action: "pick", extent: "all" }).expect(303);
 
 	const ready = await page(agent, preview.headers.location);
-	expect(ready.querySelector(".bulk-status p")?.textContent?.trim()).toBe("Add to Hand Picked");
-	expect(ready.querySelector(".bulk-status form button")?.textContent).toBe("Add to Hand Picked");
-	expect(count(ready, "Selected")).toBe("2");
+	expect(ready.querySelector("main [data-test-bulk-action]")?.textContent).toBe("Add to Hand Picked");
+	expect(ready.querySelector("main [data-test-bulk-operation=confirm]")?.textContent).toBe("Add to Hand Picked");
+	expect(count(ready, "selected")).toBe("2");
 	expect(await listed(agent, HAND_PICKED_PATH)).toEqual([savedByHand]);
 
 	await agent.post(`${preview.headers.location}/confirm`).expect(303);
 
 	const done = await page(agent, preview.headers.location);
 	expect(done.querySelector("main [role=status]")?.textContent).toBe(t("manage.state.completed"));
-	expect(count(done, "Completed")).toBe("1");
-	expect(count(done, "Skipped")).toBe("1");
-	expect(count(done, "Restorable")).toBe("0");
+	expect(count(done, "completed")).toBe("1");
+	expect(count(done, "skipped")).toBe("1");
+	expect(Array.from(done.querySelectorAll("main [data-test-bulk-count]"), (tile) => tile.getAttribute("data-test-bulk-count"))).toEqual(["selected", "completed", "skipped", "failed"]);
 	await agent.post(`${preview.headers.location}/restore`).expect(409);
 	expect(await listed(agent, HAND_PICKED_PATH)).toEqual([imported, savedByHand]);
 	expect(await listed(agent, "/queue")).toEqual([savedByHand, imported]);
@@ -104,7 +104,7 @@ it("adds back an article on this page that the reader had removed from Hand Pick
 	const preview = await agent.post(form.action).type("form").send({ action: "pick", extent: "page", visible: form.fields.visible }).expect(303);
 	await agent.post(`${preview.headers.location}/confirm`).expect(303);
 
-	expect(count(await page(agent, preview.headers.location), "Completed")).toBe("1");
+	expect(count(await page(agent, preview.headers.location), "completed")).toBe("1");
 	expect(await listed(agent, HAND_PICKED_PATH)).toEqual([url]);
 });
 

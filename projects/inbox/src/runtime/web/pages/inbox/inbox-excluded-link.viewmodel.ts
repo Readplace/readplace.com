@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 import { withInternalTracking } from "@packages/web-shell";
 import { decodeTrackerDestination } from "../../../domain/inbox/decode-tracker-destination";
@@ -7,23 +7,27 @@ import type { EmailLinkSkipReason, InboxEmailLinkEntry } from "@packages/domain/
 import type { InboxCardSaveAction } from "./inbox-link-card.viewmodel";
 import { buildInboxLinkSaveUrl } from "./inbox-link-save-url";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t } = readerTranslator(inbox);
 
-const SKIP_REASON_LABELS: Record<EmailLinkSkipReason, string> = {
-	"list-unsubscribe": t("excludedLink.reason.listUnsubscribe"),
-	"action-link-pattern": t("excludedLink.reason.actionLink"),
-	"llm-noise": t("excludedLink.reason.notAnArticle"),
-	"llm-ad": t("excludedLink.reason.ad"),
-	"llm-menu": t("excludedLink.reason.menu"),
-	"llm-subscription": t("excludedLink.reason.subscription"),
-	"social-host": t("excludedLink.reason.socialHost"),
-	"paid-plan": t("excludedLink.reason.paidPlan"),
-};
+function skipReasonLabels(): Record<EmailLinkSkipReason, string> {
+	return {
+		"list-unsubscribe": t("excludedLink.reason.listUnsubscribe"),
+		"action-link-pattern": t("excludedLink.reason.actionLink"),
+		"llm-noise": t("excludedLink.reason.notAnArticle"),
+		"llm-ad": t("excludedLink.reason.ad"),
+		"llm-menu": t("excludedLink.reason.menu"),
+		"llm-subscription": t("excludedLink.reason.subscription"),
+		"social-host": t("excludedLink.reason.socialHost"),
+		"paid-plan": t("excludedLink.reason.paidPlan"),
+	};
+}
 
-const GENERIC_EXCLUDED_LABEL = t("excludedLink.reason.notAnArticle");
+function genericExcludedLabel() {
+	return t("excludedLink.reason.notAnArticle");
+}
 
 function reasonLabelFor(link: InboxEmailLinkEntry): string {
-	return link.skipReason === undefined ? GENERIC_EXCLUDED_LABEL : SKIP_REASON_LABELS[link.skipReason];
+	return link.skipReason === undefined ? genericExcludedLabel() : skipReasonLabels()[link.skipReason];
 }
 
 export interface ExcludedLinkViewModel {

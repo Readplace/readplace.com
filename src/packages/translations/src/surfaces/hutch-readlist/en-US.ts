@@ -16,6 +16,12 @@ export const enUS = {
 		title: "Bulk Action",
 		source: "Sources",
 		clear: "Clear all",
+		applied: "Applied filters",
+		appliesTo: "Applies to",
+		progress: {
+			processed: "Processed {done} of {total}",
+			percent: "{percent}% complete",
+		},
 		newsletterFrom: "Newsletter from {sender}",
 		newslettersFrom: "Newsletters from {count} senders",
 		allSenders: "All newsletter senders",
@@ -182,6 +188,8 @@ export const enUS = {
 		filtersTicked: "Filters ({count})",
 		readingTime: "Reading time",
 		savedDate: "Saved date",
+		time: { under5: "Under 5 min", from5To10: "5–10 min", from10To20: "10–20 min", over20: "20+ min" },
+		saved: { today: "Today", week: "This week", month: "This month", older: "Older" },
 		placeholder: "Search by title or site",
 		allSources: "Submit to search all sources in this tab by title or site",
 		shownFrom: "Results shown from {source}.",
@@ -211,6 +219,11 @@ export const enUS = {
 		saved: "Preferences saved",
 		seoDescription: "Your saved articles readlist.",
 		seoTitle: "{readlist} — Readplace",
+	},
+	readlistGone: {
+		title: "This readlist no longer exists",
+		body: "Go back to see your other readlists.",
+		seoTitle: "Readlist not found — Readplace",
 	},
 	readlistFilters: {
 		apply: "Apply filters",
@@ -409,6 +422,7 @@ export const enUS = {
 		paused: {
 			title: "Smart matching is paused",
 			body: "Smart Readlists are part of a paid plan. Upgrade to match new saves again, or untick the box above to make this a regular readlist.",
+			notIncludedBody: "Smart matching isn't included in your plan. Untick the box above to make this a regular readlist.",
 		},
 	},
 	readlistPage: {

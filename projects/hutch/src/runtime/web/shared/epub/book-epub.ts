@@ -1,7 +1,7 @@
 import { deflateSync, strToU8 } from "fflate";
 import type { ReadArticleImage } from "@packages/provider-contracts/article-store";
 import type { LogError } from "@packages/logger";
-import { articleFrontMatterXhtml, COLOPHON_XHTML } from "./article-front-matter";
+import { articleFrontMatterXhtml, colophonXhtml } from "./article-front-matter";
 import type { ArticleEpubBuild } from "./article-epub";
 import { type EpubChapter, type EpubImage, packageEpub } from "./epub-package";
 import { chapterEpubXhtml, collectArticleImages } from "./epub-xhtml";
@@ -18,7 +18,7 @@ export type BuildBookEpub = (params: {
 }) => Promise<ArticleEpubBuild>;
 
 function chapterTextOf(input: { chapter: BookChapter; last: boolean }): string {
-	return articleFrontMatterXhtml(input.chapter) + input.chapter.contentHtml + (input.last ? COLOPHON_XHTML : "");
+	return articleFrontMatterXhtml(input.chapter) + input.chapter.contentHtml + (input.last ? colophonXhtml() : "");
 }
 
 export function deflatedBookTextBytes(chapters: readonly BookChapter[]): number {

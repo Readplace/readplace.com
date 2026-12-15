@@ -1,5 +1,5 @@
 import { withInternalTracking } from "@packages/web-shell";
-import { FIRST_DAYS_STATEMENT, FREE_PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { firstDaysStatement, freePriceStatement, savesStayStatement } from "../../price-statement";
 import { CREATE_FREE_ACCOUNT } from "./landing-pages.copy";
 import type { LandingPageContent } from "./landing-pages.types";
 
@@ -81,13 +81,13 @@ export const OBSIDIAN_READ_IT_LATER_CONTENT: LandingPageContent = {
 		},
 		{
 			question: "Is the plugin free?",
-			answer: `Yes. A Readplace account is free and no card is asked for. ${FIRST_DAYS_STATEMENT} A free account keeps every saved article, can keep saving within daily limits, and can still sync its saved articles into Obsidian.`,
+			answer: `Yes. A Readplace account is free and no card is asked for. ${firstDaysStatement()} A free account keeps every saved article, can keep saving within daily limits, and can still sync its saved articles into Obsidian.`,
 		},
 	],
 	offer: {
 		title: "What it costs",
 		paragraphs: [
-			`The Obsidian plugin is free, and so is a Readplace account. ${FREE_PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`,
+			`The Obsidian plugin is free, and so is a Readplace account. ${freePriceStatement()} ${savesStayStatement()}`,
 			"The plugin syncs every article saved in your account on the free plan too, whether you never upgrade or stop paying.",
 		],
 		note: "Start with Google, Apple or an email address. No card.",

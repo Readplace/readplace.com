@@ -3273,7 +3273,7 @@ test.describe("Readlist Filters and Bulk Action menus at the WCAG reflow width",
 
 		await gotoReadlistQueue(page, `?source=sender&sender=${encodeURIComponent(LONG_SENDER)}`);
 		await expect(page.locator(APPLIED_FILTERS)).toContainText(LONG_SENDER);
-		const applied = await measuredBox(page, `${APPLIED_FILTERS} span`);
+		const applied = await measuredBox(page, `${APPLIED_FILTERS} [data-test-applied-filter]`);
 		assert.ok(applied.x >= 0 && applied.x + applied.width <= WCAG_REFLOW_MINIMUM.width, "the chosen long sender wraps inside the applied filters");
 		await page.locator(FILTER_DRAWER_TRIGGER).click();
 		await expect(page.locator(OPEN_FILTER_DRAWER)).toBeVisible();

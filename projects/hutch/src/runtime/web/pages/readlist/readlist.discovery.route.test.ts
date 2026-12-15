@@ -1242,6 +1242,10 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 
 const useManagedApp = useTestServer({ bulkArticles: { store: initInMemoryBulkSelections(), dispatch: async () => {} } });
 
+function appliedFilters(doc: Document): (string | null)[] {
+	return Array.from(element(doc, "[data-test-applied-filters]").querySelectorAll("[data-test-applied-filter]"), (chip) => chip.textContent);
+}
+
 describe("Applied source filters", () => {
 	it("keeps an applied source through a search and offers bulk actions only for matches", async () => {
 		const harness = useManagedApp(pinnedFixture());
@@ -1250,7 +1254,7 @@ describe("Applied source filters", () => {
 		const searched = await page(agent, "/queue?q=Atlas");
 		expect(searched.querySelector(".readlist__manage")).toBeNull();
 		const filtered = await page(agent, "/queue?source=bulk");
-		expect(element(filtered, "[data-test-applied-filters]").textContent).toContain("Bulk import");
+		expect(appliedFilters(filtered)).toEqual(["Bulk import"]);
 		expect(new URL(searchSubmission(filtered, "Atlas"), TEST_APP_ORIGIN).searchParams.get("source")).toBe("bulk");
 		expect(element(filtered, ".readlist__manage summary").textContent?.trim()).toBe("Bulk Action");
 		const empty = await page(agent, searchSubmission(filtered, "missing"));
@@ -1278,8 +1282,8 @@ describe("Readlist source eligibility", () => {
 		const harness = useManagedApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);
 		await agent.post("/queue/filters").type("form").send({ source: "sender", sender: "daily@example.com" }).expect(303);
-		expect(element(await page(agent, "/queue?queue=default"), "[data-test-applied-filters]").textContent).toContain("Newsletter from daily@example.com");
-		expect(element(await page(agent, "/queue?time=under-5"), "[data-test-applied-filters]").textContent).not.toContain("daily@example.com");
+		expect(appliedFilters(await page(agent, "/queue?queue=default"))).toEqual(["Newsletter from daily@example.com"]);
+		expect(appliedFilters(await page(agent, "/queue?time=under-5"))).toEqual(["Under 5 min"]);
 		const work = await createReadlist(agent, "Small");
 		expect((await page(agent, `/queue?queue=${work}`)).querySelector("[data-test-applied-filters]")).toBeNull();
 	});
@@ -1290,11 +1294,11 @@ describe("Readlist source eligibility", () => {
 		const several = await agent.post("/queue/filters").type("form").send("source=sender&sender=a%40example.com&sender=b%40example.com").expect(303);
 		const severalUrl = new URL(several.headers.location, "https://internal.invalid");
 		expect([severalUrl.searchParams.get("source"), severalUrl.searchParams.getAll("sender")]).toEqual(["sender", ["a@example.com", "b@example.com"]]);
-		expect(element(await page(agent, "/queue?queue=default"), "[data-test-applied-filters]").textContent).toContain("Newsletters from 2 senders");
+		expect(appliedFilters(await page(agent, "/queue?queue=default"))).toEqual(["Newsletters from 2 senders"]);
 		const all = await agent.post("/queue/filters").type("form").send("source=sender&senders=all&sender=a%40example.com").expect(303);
 		const allUrl = new URL(all.headers.location, "https://internal.invalid");
 		expect([allUrl.searchParams.get("senders"), allUrl.searchParams.getAll("sender")]).toEqual(["all", []]);
-		expect(element(await page(agent, "/queue?queue=default"), "[data-test-applied-filters]").textContent).toContain("All newsletter senders");
+		expect(appliedFilters(await page(agent, "/queue?queue=default"))).toEqual(["All newsletter senders"]);
 	});
 
 	it("shows the no-sender state when Newsletters is applied with nothing ticked", async () => {

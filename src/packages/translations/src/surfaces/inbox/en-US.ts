@@ -6,6 +6,7 @@ export const enUS = {
 			issue: "This issue wasn't saved: saving from the Inbox is part of a paid plan.",
 			links: "No links from this email were saved: saving from the Inbox is part of a paid plan.",
 		},
+		issueSaved: "Saved this issue to {readlists}.",
 		paidPlanLocked: "Saving links from the Inbox is part of a paid plan.",
 		readlistLine: {
 			failed: "Couldn't choose articles for {label}. Its links were saved to All. Use Keep in {label} on any article you want there.",
@@ -98,6 +99,9 @@ export const enUS = {
 		addresses: "Subscribe with one of these custom emails or forward an issue to it. The issue stays in Inbox. Readplace saves its article links to All and checks them against your saved readlist preferences.",
 	},
 	customEmails: {
+		notIncluded: {
+			title: "Custom emails aren't included in your plan",
+		},
 		paidPlanLocked: {
 			title: "Custom emails are part of a paid plan",
 			body: "Emails already sent to your custom emails stay in your Inbox, but their links aren't saved to All on the free plan.",

@@ -6,6 +6,7 @@ import {
 	kindsForViewer,
 	toUploadStartViewModel,
 	transcriptAllowanceOf,
+	transcriptAllowanceSecondsOf,
 } from "./upload.viewmodel";
 
 describe("kindsForViewer", () => {
@@ -125,6 +126,16 @@ describe("transcriptAllowanceOf", () => {
 
 	it("shows no allowance to a viewer offered no metered kind", () => {
 		assert.equal(transcriptAllowanceOf({ kinds: [BOOK], allowanceSeconds: 1250 }), undefined);
+	});
+});
+
+describe("transcriptAllowanceSecondsOf", () => {
+	it("gives a viewer offered a metered kind the daily allowance in seconds", () => {
+		assert.equal(transcriptAllowanceSecondsOf({ kinds: [BOOK, AUDIO], allowanceSeconds: 1250 }), 1250);
+	});
+
+	it("gives no allowance to a viewer offered no metered kind", () => {
+		assert.equal(transcriptAllowanceSecondsOf({ kinds: [BOOK], allowanceSeconds: 1250 }), undefined);
 	});
 });
 

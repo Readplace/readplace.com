@@ -1,3 +1,4 @@
+import { WEB_SURFACE } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import {
 	AliasNameSchema,
@@ -16,7 +17,7 @@ import {
 } from "./readlist.component";
 import { generateCspNonce } from "@packages/web-shell";
 import type { AlertContent } from "@packages/web-shell";
-import { INBOX_UNAVAILABLE_ALERT } from "./readlist-alerts";
+import { inboxUnavailableAlert } from "./readlist-alerts";
 import { readlistRenamePopoverId } from "./readlist-rename.component";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { ReadlistPreferencesPage } from "./readlist-preferences.component";
@@ -79,6 +80,7 @@ function page(overrides: {
 		},
 		query: overrides.query ?? {},
 		cspNonce: NONCE,
+		surface: WEB_SURFACE,
 	});
 }
 
@@ -474,7 +476,7 @@ describe("ReadlistPreferencesPage", () => {
 	it("raises a refused inbox routing as the page's alert, ahead of any other", () => {
 		const doc = documentOf(
 			page({
-				alert: INBOX_UNAVAILABLE_ALERT,
+				alert: inboxUnavailableAlert(),
 				query: { queue_error: "rename_invalid-name" },
 			}).content.html,
 		);

@@ -1,5 +1,5 @@
 import type { HighlightId } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import {
 	render,
@@ -20,11 +20,15 @@ import {
 
 export const HIGHLIGHT_NOTE_DIALOG_ID = "note-highlight-dialog";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
-const ADD_TITLE = t("articleBody.highlightNote.addTitle");
+function addTitle(): string {
+	return t("articleBody.highlightNote.addTitle");
+}
 
-const EDIT_TITLE = t("articleBody.highlightNote.editTitle");
+function editTitle(): string {
+	return t("articleBody.highlightNote.editTitle");
+}
 
 const DELETE_FORM_TEMPLATE = `<form class="highlight-note__delete-form" id="{{id}}" method="POST" action="{{action}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none"{{#unless pushesHistory}} hx-push-url="false"{{/unless}} hx-disabled-elt="find button, [form='{{id}}']">
 	<input type="hidden" name="{{field}}" value="">
@@ -143,7 +147,7 @@ export function renderHighlightNoteDialog(input: {
 		id: HIGHLIGHT_NOTE_DIALOG_ID,
 		key: "highlight-note",
 		subject: "selection",
-		title: ADD_TITLE,
+		title: addTitle(),
 		body: "",
 		placement: "beside-passage",
 		actionsHtml: target.kind === "server"
@@ -200,7 +204,7 @@ export function renderHighlightNoteEditDialog(input: {
 		id: popoverId,
 		key: "highlight-note-edit",
 		subject: input.highlightId,
-		title: input.note === undefined ? ADD_TITLE : EDIT_TITLE,
+		title: input.note === undefined ? addTitle() : editTitle(),
 		body: "",
 		placement: "beside-passage",
 		actionsHtml: renderHighlightNoteForm({

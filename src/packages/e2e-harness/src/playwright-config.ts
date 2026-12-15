@@ -69,6 +69,7 @@ export const createPlaywrightConfig = (options: PlaywrightConfigOptions) => {
 			screenshot: 'only-on-failure',
 			video: options.video,
 			serviceWorkers: 'block',
+			locale: 'en-US',
 		},
 		projects: [
 			{

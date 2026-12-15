@@ -1,7 +1,7 @@
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type SupportedLocale } from "./locale";
 import type {
 	LeafPath,
-	LocaleOf,
+	LocaleOverrides,
 	MessageAt,
 	MessageTree,
 	NonEmptyLeaves,
@@ -47,6 +47,18 @@ function leavesOf(node: MessageNode, path: string): Array<{ path: string; messag
 	return Object.entries(node).flatMap(([key, child]) => leavesOf(child, path ? `${path}.${key}` : key));
 }
 
+function mergeOverrides(base: MessageNode, overrides: MessageNode): MessageNode {
+	if (typeof base === "string" || typeof overrides === "string") return overrides;
+	const keys = [...new Set([...Object.keys(base), ...Object.keys(overrides)])];
+	return Object.fromEntries(
+		keys.map((key): [string, MessageNode] => {
+			if (!Object.hasOwn(overrides, key)) return [key, base[key]];
+			if (!Object.hasOwn(base, key)) return [key, overrides[key]];
+			return [key, mergeOverrides(base[key], overrides[key])];
+		}),
+	);
+}
+
 function assertSameShape(input: { locale: string; expected: MessageNode; actual: MessageNode; path: string }): void {
 	const { locale, expected, actual, path } = input;
 	if (typeof expected === "string") {
@@ -72,13 +84,13 @@ export function defineSurface<const M extends MessageTree, N extends true | unde
 	readonly nonEmpty?: N;
 	readonly defaultMessages: M & (N extends true ? NoInfer<NonEmptyLeaves<M>> : unknown);
 	readonly otherLocales: {
-		readonly [L in Exclude<SupportedLocale, typeof DEFAULT_LOCALE>]: NoInfer<LocaleOf<M>>;
+		readonly [L in Exclude<SupportedLocale, typeof DEFAULT_LOCALE>]: NoInfer<LocaleOverrides<M>>;
 	};
 }): Surface<M> {
 	assert(input.purpose.trim().length > 0, "A surface must state its purpose");
 	const defaultTree = parseNode(input.defaultMessages, "");
 	const others = Object.entries(input.otherLocales).map(([locale, tree]): [string, MessageNode] => {
-		const parsed = parseNode(tree, "");
+		const parsed = mergeOverrides(defaultTree, parseNode(tree, ""));
 		assertSameShape({ locale, expected: defaultTree, actual: parsed, path: "" });
 		return [locale, parsed];
 	});
@@ -128,17 +140,36 @@ export type Translator<M extends MessageTree> = {
 	readonly tPlural: <P extends PluralPath<M>>(key: P, params: PluralParams<MessageAt<M, P>>) => string;
 };
 
-export function translator<M extends MessageTree>(surface: Surface<M>, locale: SupportedLocale): Translator<M> {
+const pluralRulesByLocale = new Map<SupportedLocale, Intl.PluralRules>();
+
+function pluralRulesFor(locale: SupportedLocale): Intl.PluralRules {
+	const cached = pluralRulesByLocale.get(locale);
+	if (cached !== undefined) return cached;
+	const rules = new Intl.PluralRules(locale);
+	pluralRulesByLocale.set(locale, rules);
+	return rules;
+}
+
+function messagesFor<M extends MessageTree>(surface: Surface<M>, locale: SupportedLocale): MessageNode {
 	const tree = surface.locales[locale];
 	assert(tree !== undefined, `The surface "${surface.purpose}" has no messages for ${locale}`);
-	const rules = new Intl.PluralRules(locale);
+	return tree;
+}
+
+export function bindTranslator<M extends MessageTree>(input: {
+	surface: Surface<M>;
+	localeOf: () => SupportedLocale;
+}): Translator<M> {
+	const { surface, localeOf } = input;
 	const t = (key: string, ...params: object[]): string => {
-		const message = lookupMessage(tree, key);
+		const locale = localeOf();
+		const message = lookupMessage(messagesFor(surface, locale), key);
 		assert(typeof message === "string", `No ${locale} message at "${key}"`);
 		return fill(message, params.length === 0 ? {} : params[0]);
 	};
 	const tPlural = (key: string, params: { readonly count: number }): string => {
-		const forms = lookupMessage(tree, key);
+		const locale = localeOf();
+		const forms = lookupMessage(messagesFor(surface, locale), key);
 		assert(typeof forms === "object", `No ${locale} plural message at "${key}"`);
 		const formMessages = Object.entries(forms).map(([name, form]) => {
 			assert(typeof form === "string", `The "${name}" form at "${key}" must be a string`);
@@ -150,13 +181,18 @@ export function translator<M extends MessageTree>(surface: Surface<M>, locale: S
 			given.every(([name]) => allowed.has(name)),
 			`"${key}" takes the params {${[...allowed].sort().join("}, {")}}`,
 		);
-		const form = rules.select(params.count);
+		const form = pluralRulesFor(locale).select(params.count);
 		const message = forms[form];
 		assert(typeof message === "string", `No ${locale} "${form}" form at "${key}"`);
 		const used = new Set(placeholdersOf(message));
 		return fill(message, Object.fromEntries(given.filter(([name]) => used.has(name))));
 	};
 	return { t, tPlural };
+}
+
+export function translator<M extends MessageTree>(surface: Surface<M>, locale: SupportedLocale): Translator<M> {
+	messagesFor(surface, locale);
+	return bindTranslator({ surface, localeOf: () => locale });
 }
 
 export type WebCatalog = {

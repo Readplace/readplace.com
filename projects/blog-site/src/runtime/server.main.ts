@@ -26,6 +26,7 @@ const app = createBlogApp(
 	},
 	{
 		resolveLogin,
+		setUserLocale: auth.setUserLocale,
 		analyticsLogger: Logger.fromJSON<AnalyticsEvent>(),
 		salt: requireEnv("ANALYTICS_SALT"),
 		now: () => new Date(),

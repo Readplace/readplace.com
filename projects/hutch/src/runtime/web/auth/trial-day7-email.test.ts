@@ -1,9 +1,10 @@
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { ReaderArticleHashId } from "@packages/domain/article";
 import { EMAIL_POSTAL_ADDRESS } from "../email-copy";
-import { RENEWAL_PRICES } from "../price-statement";
-import { KEEP_READPLACE_LABEL, UNSUBSCRIBE_LABEL } from "../queue-digest-email";
+import { renewalPrices } from "../price-statement";
+import { keepReadplaceLabel, unsubscribeLabel } from "../queue-digest-email";
 import { TrialDay7Email } from "./trial-day7-email";
 
 const APP_ORIGIN = "https://readplace.com";
@@ -13,6 +14,7 @@ const FIRST_ID = ReaderArticleHashId.from("https://example.com/first");
 
 function build(overrides: Partial<Parameters<typeof TrialDay7Email>[0]> = {}) {
 	return TrialDay7Email({
+		locale: DEFAULT_LOCALE,
 		items: [{ articleId: FIRST_ID, title: "First & best", siteName: "example.com" }],
 		savedCount: 4,
 		readCount: 2,
@@ -35,7 +37,7 @@ const ARTICLE_URL = `${APP_ORIGIN}/queue/${FIRST_ID.value}/view?from=day7-email&
 const READLIST_URL = `${APP_ORIGIN}/queue?${TRACKING}&utm_content=readlist`;
 const KEEP_URL = `${APP_ORIGIN}/account/plans?${TRACKING}&utm_content=keep`;
 const UNSUBSCRIBE_URL = `${APP_ORIGIN}/email/queue-digest/unsubscribe?t=${encodeURIComponent(TOKEN)}&kind=trial-day7`;
-const PRICE_PARAGRAPH = `Your trial ends on Nov 20, 2026. If you upgrade, you pay when you complete the purchase: ${RENEWAL_PRICES} Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.`;
+const PRICE_PARAGRAPH = `Your trial ends on Nov 20, 2026. If you upgrade, you pay when you complete the purchase: ${renewalPrices()} Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.`;
 const SIGNOFF = "— Fayner Brack, Founder & CEO";
 
 describe("TrialDay7Email", () => {
@@ -52,9 +54,9 @@ describe("TrialDay7Email", () => {
 				`- First & best — example.com\n${ARTICLE_URL}`,
 				`Continue reading: ${READLIST_URL}`,
 				PRICE_PARAGRAPH,
-				`${KEEP_READPLACE_LABEL}: ${KEEP_URL}`,
+				`${keepReadplaceLabel()}: ${KEEP_URL}`,
 				SIGNOFF,
-				`You're getting this because you started a Readplace trial on Nov 6, 2026. ${UNSUBSCRIBE_LABEL}: ${UNSUBSCRIBE_URL}&${TRACKING}&utm_content=unsubscribe · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
+				`You're getting this because you started a Readplace trial on Nov 6, 2026. ${unsubscribeLabel()}: ${UNSUBSCRIBE_URL}&${TRACKING}&utm_content=unsubscribe · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
 			].join("\n\n"),
 		);
 	});
@@ -84,9 +86,9 @@ describe("TrialDay7Email", () => {
 				"First & best — example.com",
 				"Continue reading",
 				PRICE_PARAGRAPH,
-				KEEP_READPLACE_LABEL,
+				keepReadplaceLabel(),
 				SIGNOFF,
-				`You're getting this because you started a Readplace trial on Nov 6, 2026. ${UNSUBSCRIBE_LABEL} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
+				`You're getting this because you started a Readplace trial on Nov 6, 2026. ${unsubscribeLabel()} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
 			].join(" "),
 		);
 		assert.equal(document.title, "Your readlist, a week in");

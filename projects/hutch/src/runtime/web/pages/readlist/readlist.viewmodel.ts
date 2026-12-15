@@ -1,4 +1,4 @@
-import { HAND_PICKED, HAND_PICKED_SCOPE, withHandPicked, withHandPickedHolding } from "./built-in-readlists";
+import { handPicked, HAND_PICKED_SCOPE, withHandPicked, withHandPickedHolding } from "./built-in-readlists";
 import {
 	ABSENT_ENCLOSURE,
 	type CrawlRemainingEstimate,
@@ -64,10 +64,10 @@ import type { MoveFlash, StatusFlash } from "./readlist.error";
 import { pickGestureFields } from "./pick-gesture";
 import type { MoveUndoFields } from "./readlist-mutation-fragments";
 import { type EffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 export type SubscriptionBannerState =
 	| { state: "none" }
@@ -208,7 +208,7 @@ export function toSubscriptionBannerState(
 			}
 			return {
 				state: "cancellation-scheduled",
-				cancellationEffectiveAt: toAbsoluteDate({ iso: access.cancellationEffectiveAt }),
+				cancellationEffectiveAt: toAbsoluteDate({ iso: access.cancellationEffectiveAt, locale: currentReaderLocale() }),
 			};
 		case "free":
 			return options.freePlanBannerDismissed ? { state: "none" } : { state: "free", upgradeOffer };
@@ -282,7 +282,7 @@ function articleMoveOf(input: {
 			readlists: withHandPicked(filing.readlists),
 		}).map((readlist) => readlist.slug),
 	);
-	const candidates: readonly ReadlistRef[] = [HAND_PICKED, ...custom];
+	const candidates: readonly ReadlistRef[] = [handPicked(), ...custom];
 	const destinations = candidates
 		.filter((readlist) => readlist.slug !== input.from && !holders.has(readlist.slug))
 		.map((readlist) => ({ slug: readlist.slug, label: readlist.label, smart: readlist.smart }));
@@ -368,7 +368,7 @@ export function toReadlistArticleViewModel(params: {
 		suggestionLabel: cardSuggestionLabel(article),
 		readTime,
 		via: readlistCardVia(params.readerProvenance),
-		saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now }),
+		saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now, locale: currentReaderLocale() }),
 		actions: toStatusActions({ id, status: article.status }, returnQuery, markStatusConfirm?.popoverId),
 		deletion,
 		markStatusConfirm,

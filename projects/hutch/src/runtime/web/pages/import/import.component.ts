@@ -11,10 +11,10 @@ import {
 	UPLOAD_DROPZONE_SCRIPT,
 	UPLOAD_DROPZONE_STYLES,
 } from "../../shared/upload-dropzone/upload-dropzone.component";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { UPLOAD_ENTRY_HREFS } from "../upload/upload-entry-ctas";
-import { IMPORT_LIMITS } from "./import.limits";
+import { importLimits } from "./import.limits";
 import { IMPORT_STYLES } from "./import.styles";
 import type {
 	ImportAcquireViewModel,
@@ -39,7 +39,7 @@ function renderTab(tab: ImportTabViewModel): RenderedTab {
 	};
 }
 
-const { t, tPlural } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchIntegrations);
 
 const IMPORT_TEMPLATE = readFileSync(join(__dirname, "import.template.html"), "utf-8");
 const IMPORT_ACQUIRE_TEMPLATE = readFileSync(join(__dirname, "import.acquire.template.html"), "utf-8");
@@ -121,7 +121,7 @@ const IMPORT_FAQ: readonly { readonly question: string; readonly answer: string 
 	},
 	{
 		question: "How many links can I import at once?",
-		answer: `Up to ${IMPORT_LIMITS.maxLinks} links per import, from files up to ${IMPORT_LIMITS.maxFileSize}. Split a larger export into smaller files and import them one at a time.`,
+		answer: `Up to ${importLimits().maxLinks} links per import, from files up to ${importLimits().maxFileSize}. Split a larger export into smaller files and import them one at a time.`,
 	},
 	{
 		question: "Is there a Pocket import?",
@@ -134,8 +134,6 @@ const IMPORT_FAQ: readonly { readonly question: string; readonly answer: string 
 			"Paste the URL of the issue and Readplace lists every article it links to. The same works for blogrolls and link roundups.",
 	},
 ];
-
-const IMPORT_DESCRIPTION = t("importAcquire.meta.description");
 
 export function ImportAcquirePage(vm: ImportAcquireViewModel, options: { saveTip: SaveTip }): PageBody {
 	const panel = PANEL_CONFIG[vm.mode];
@@ -170,7 +168,7 @@ export function ImportAcquirePage(vm: ImportAcquireViewModel, options: { saveTip
 	return {
 		seo: {
 			title: t("importAcquire.meta.title"),
-			description: IMPORT_DESCRIPTION,
+			description: t("importAcquire.meta.description"),
 			canonicalUrl: "/import",
 			robots: "index, follow",
 			keywords:
@@ -182,7 +180,7 @@ export function ImportAcquirePage(vm: ImportAcquireViewModel, options: { saveTip
 					"@id": "https://readplace.com/import",
 					name: t("importAcquire.structuredData.name"),
 					url: "https://readplace.com/import",
-					description: IMPORT_DESCRIPTION,
+					description: t("importAcquire.meta.description"),
 					isPartOf: { "@type": "WebSite", name: "Readplace", url: "https://readplace.com" },
 					about: { "@id": "https://readplace.com/#app" },
 				},

@@ -14,7 +14,7 @@ import type {
 	RelatedArticles,
 } from "@packages/provider-contracts/related-articles";
 import type { ReadlistRef, ReadlistSlug } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderIllustration, toRelativeOrDate, withInternalTracking } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
@@ -109,7 +109,7 @@ import {
 } from "../../shared/report-article/report-article-dialog.component";
 import { isReaderViewReady } from "../../shared/article-state/is-reader-view-ready";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const READER_SHARE_CAMPAIGN: ShareCampaign = "reader-internal";
 
@@ -370,7 +370,7 @@ export function ReaderPage(
 		url: article.destinationUrl,
 		articleId,
 		provenance: options.provenance,
-		saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: options.now }),
+		saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: options.now, locale: currentReaderLocale() }),
 		publishedOn: article.metadata.publishedOn,
 		factsDisclosureFor: article.url,
 		readlistTags: options.readlistFiling.tags,

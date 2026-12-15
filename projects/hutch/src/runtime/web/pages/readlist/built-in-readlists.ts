@@ -1,12 +1,14 @@
 import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, type ReadlistRef, type ReadlistSlug } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import type { ReadlistUrlState } from "./readlist.url";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 export { HandPickedScopeSchema, HAND_PICKED_SCOPE } from "@packages/domain/readlist";
-export const HAND_PICKED = { slug: HAND_PICKED_SCOPE, label: t("handPicked.label") };
+export function handPicked() {
+	return { slug: HAND_PICKED_SCOPE, label: t("handPicked.label") };
+}
 export const HAND_PICKED_HREF = "/queue?scope=hand-picked";
 export const READER_HOME_HREF = "/queue?scope=home";
 
@@ -20,7 +22,7 @@ export const builtInCaption = (slug: ReadlistSlug) =>
 export const bulkPickOffered = (place: Pick<ReadlistUrlState, "readlist" | "managedSource">) =>
 	place.readlist === DEFAULT_READLIST_SLUG && place.managedSource !== "picked";
 
-export const withHandPicked = (readlists: readonly ReadlistRef[]): readonly ReadlistRef[] => [...readlists, HAND_PICKED];
+export const withHandPicked = (readlists: readonly ReadlistRef[]): readonly ReadlistRef[] => [...readlists, handPicked()];
 
 export const withHandPickedHolding = <Save extends { readlist?: ReadlistSlug }>(
 	saves: readonly Save[],

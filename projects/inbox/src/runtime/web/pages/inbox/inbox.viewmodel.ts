@@ -4,10 +4,10 @@ import {
 	isLiveAddress,
 	isCappedAddress,
 } from "@packages/domain/inbox";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t } = readerTranslator(inbox);
 
 export interface InboxAddressRowViewModel {
 	address: string;
@@ -44,21 +44,25 @@ export interface InboxAddressesViewModel {
 	disabledCount: number;
 }
 
-const ALERTS: Record<InboxAlertKey, Omit<InboxAlertViewModel, "key">> = {
-	"create-failed": {
-		title: t("customEmails.page.alerts.createFailed.title"),
-		body: t("customEmails.page.alerts.createFailed.body"),
-	},
-	limit: {
-		title: t("customEmails.page.alerts.limit.title"),
-		body: t("customEmails.page.alerts.limit.body", { max: INBOX_ADDRESS_MAX_PER_USER }),
-	},
-};
+function alerts(): Record<InboxAlertKey, Omit<InboxAlertViewModel, "key">> {
+	return {
+		"create-failed": {
+			title: t("customEmails.page.alerts.createFailed.title"),
+			body: t("customEmails.page.alerts.createFailed.body"),
+		},
+		limit: {
+			title: t("customEmails.page.alerts.limit.title"),
+			body: t("customEmails.page.alerts.limit.body", { max: INBOX_ADDRESS_MAX_PER_USER }),
+		},
+	};
+}
 
-const NAME_ERROR_MESSAGES: Record<InboxNameErrorKey, string> = {
-	"name-invalid": t("customEmails.page.nameErrors.invalid"),
-	"name-taken": t("customEmails.page.nameErrors.taken"),
-};
+function nameErrorMessages(): Record<InboxNameErrorKey, string> {
+	return {
+		"name-invalid": t("customEmails.page.nameErrors.invalid"),
+		"name-taken": t("customEmails.page.nameErrors.taken"),
+	};
+}
 
 /** The alerts the page is showing, in the order they render. Built here rather
  * than branched in the template so adding one is a map entry and a push, and so
@@ -70,7 +74,7 @@ export function toInboxAlerts(input: {
 	const keys: InboxAlertKey[] = [];
 	if (input.createFailed) keys.push("create-failed");
 	if (input.limitReached) keys.push("limit");
-	return keys.map((key) => ({ key, ...ALERTS[key] }));
+	return keys.map((key) => ({ key, ...alerts()[key] }));
 }
 
 export function toInboxNameErrors(input: {
@@ -80,7 +84,7 @@ export function toInboxNameErrors(input: {
 	const keys: InboxNameErrorKey[] = [];
 	if (input.nameInvalid) keys.push("name-invalid");
 	if (input.nameTaken) keys.push("name-taken");
-	return keys.map((key) => ({ key, message: NAME_ERROR_MESSAGES[key] }));
+	return keys.map((key) => ({ key, message: nameErrorMessages()[key] }));
 }
 
 export function toInboxAddressAriaLabels(name: string): {

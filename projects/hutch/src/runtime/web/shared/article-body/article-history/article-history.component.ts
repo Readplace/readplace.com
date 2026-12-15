@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderConfirmPopover } from "@packages/web-shell";
 import type { LocalTime } from "@packages/web-shell/local-time.format";
@@ -11,7 +11,7 @@ const ARTICLE_HISTORY_TEMPLATE = readFileSync(
 	"utf-8",
 );
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 /** Owner-only removal controls. Present only on the
  * authenticated owner reader (never the public `/view` or the iOS WKWebView),
@@ -46,17 +46,21 @@ interface ArticleHistoryRow {
 	removeForms: ArticleHistoryRemoveForm[];
 }
 
-const CURRENT_BADGE: ArticleHistoryBadge = {
-	key: "state",
-	label: t("articleBody.history.current"),
-	className: "chip chip--badge chip--accent",
-};
+function currentBadge(): ArticleHistoryBadge {
+	return {
+		key: "state",
+		label: t("articleBody.history.current"),
+		className: "chip chip--badge chip--accent",
+	};
+}
 
-const OFFLINE_BADGE: ArticleHistoryBadge = {
-	key: "offline",
-	label: t("articleBody.history.offline"),
-	className: "chip chip--badge chip--accent",
-};
+function offlineBadge(): ArticleHistoryBadge {
+	return {
+		key: "offline",
+		label: t("articleBody.history.offline"),
+		className: "chip chip--badge chip--accent",
+	};
+}
 
 const DELETE_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions confirm-popover__buttons" method="POST" action="{{url}}">
 	<input type="hidden" name="versionMinuteId" value="{{minuteId}}">
@@ -106,7 +110,7 @@ export function renderArticleHistory(input: {
 			dateId,
 			date: version.date,
 			time: version.time,
-			badges: index === 0 ? [CURRENT_BADGE] : [],
+			badges: index === 0 ? [currentBadge()] : [],
 			removeForms: authored.map((owner) =>
 				removeFormFor({
 					url: owner.removeVersionUrl,
@@ -129,7 +133,7 @@ export function renderOfflineCopyTemplate(): string {
 		dateId: "article-history-date-offline",
 		date: { iso: UNSET_INSTANT, label: UNSET_INSTANT, mode: "date" },
 		time: { iso: UNSET_INSTANT, label: UNSET_INSTANT, mode: "time" },
-		badges: [OFFLINE_BADGE],
+		badges: [offlineBadge()],
 		removeForms: [],
 	};
 	return `<template data-offline-copy-template>${render(ARTICLE_HISTORY_TEMPLATE, { rows: [offlineRow] })}</template>`;

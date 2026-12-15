@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import { type LocalTime, ONE_DAY_MS, ONE_HOUR_MS, ONE_MINUTE_MS } from "./local-time.instant";
 
@@ -15,7 +15,7 @@ export {
 	toRelativeOrDate,
 } from "./local-time.instant";
 
-const { t, tPlural } = translator(shell, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(shell);
 
 const ONE_WEEK_MS = 604_800_000;
 const ONE_MONTH_MS = 2_592_000_000;

@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import type { CheckoutOffer } from "@packages/provider-contracts/hosted-checkout";
 import {
@@ -51,7 +51,7 @@ export const PLAN_OFFERS = {
 	},
 } as const satisfies Record<string, PlanOffer & { endsAt: Date }>;
 
-const { t } = translator(shell, DEFAULT_LOCALE);
+const { t } = readerTranslator(shell);
 
 const OFFER_CATALOG: readonly PlanOffer[] = Object.values(PLAN_OFFERS);
 
@@ -154,14 +154,11 @@ export function statedPricingPlans(input: {
 	return { monthly: stated("monthly"), yearly: stated("yearly"), triennial: stated("triennial") };
 }
 
-export const PRICING_PLANS: Record<BillingPlan, PricingPlan> = statedPricingPlans({
-	offers: OFFER_CATALOG,
-	now: new Date(),
-});
+export function pricingPlans(): Record<BillingPlan, PricingPlan> {
+	return statedPricingPlans({ offers: OFFER_CATALOG, now: new Date() });
+}
 
 export const FEATURED_PLAN: BillingPlan = "yearly";
-
-const FEATURED_PLAN_BADGE = t("pricing.featuredBadge");
 
 export interface PricingPanel {
 	readonly key: BillingPlan;
@@ -173,22 +170,27 @@ export interface PricingPanel {
 	readonly badge?: string;
 }
 
-export const PRICING_PANELS: readonly PricingPanel[] = BILLING_PLANS.map((key) => {
-	const plan = PRICING_PLANS[key];
-	const featured = key === FEATURED_PLAN;
-	return {
-		key,
-		name: plan.name,
-		monthlyDisplay: plan.monthlyDisplay,
-		billedNote: plan.billedNote,
-		dueTodayLine: plan.dueTodayLine,
-		featured,
-		...(featured ? { badge: FEATURED_PLAN_BADGE } : {}),
-	};
-});
+export function pricingPanels(): readonly PricingPanel[] {
+	const plans = pricingPlans();
+	return BILLING_PLANS.map((key) => {
+		const plan = plans[key];
+		const featured = key === FEATURED_PLAN;
+		return {
+			key,
+			name: plan.name,
+			monthlyDisplay: plan.monthlyDisplay,
+			billedNote: plan.billedNote,
+			dueTodayLine: plan.dueTodayLine,
+			featured,
+			...(featured ? { badge: t("pricing.featuredBadge") } : {}),
+		};
+	});
+}
 
-export const STATED_PRICING_PANELS: readonly PricingPanel[] = PRICING_PANELS.filter(
-	(panel) => panel.key !== "triennial",
-);
+export function statedPricingPanels(): readonly PricingPanel[] {
+	return pricingPanels().filter((panel) => panel.key !== "triennial");
+}
 
-export const UPGRADE_CTA_LABEL = t("pricing.upgradeCta");
+export function upgradeCtaLabel(): string {
+	return t("pricing.upgradeCta");
+}

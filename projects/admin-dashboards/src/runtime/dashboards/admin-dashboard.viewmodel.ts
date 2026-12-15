@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import type { LogsInsightsRow } from "@packages/provider-contracts/logs-insights";
-import { toAbsoluteDateTime } from "@packages/web-shell";
+import { DEFAULT_LOCALE, toAbsoluteDateTime } from "@packages/web-shell";
 import { ADMIN_DASHBOARD_SLUGS, type AdminDashboard, type AdminDashboardSlug, type LogWidgetSpec } from "@packages/dashboard-widgets";
 import { buildSmallMultiples, type SmallMultiples } from "./admin-dashboard-chart.viewmodel";
 import {
@@ -144,7 +144,7 @@ export function buildAdminDashboardViewModel(input: {
 		slug: input.slug,
 		title: input.dashboard.title,
 		description: input.dashboard.description,
-		windowLabel: `${toAbsoluteDateTime({ iso: input.startTime.toISOString() }).label} – ${toAbsoluteDateTime({ iso: input.endTime.toISOString() }).label}`,
+		windowLabel: `${toAbsoluteDateTime({ iso: input.startTime.toISOString(), locale: DEFAULT_LOCALE }).label} – ${toAbsoluteDateTime({ iso: input.endTime.toISOString(), locale: DEFAULT_LOCALE }).label}`,
 		ranges: DASHBOARD_RANGE_KEYS.map((key) => ({
 			key,
 			label: DASHBOARD_RANGES[key].label,

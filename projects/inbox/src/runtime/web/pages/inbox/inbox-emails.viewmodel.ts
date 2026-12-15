@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 import { type LocalTime, toRelativeOrDate, withInternalTracking } from "@packages/web-shell";
 import {
@@ -17,7 +17,7 @@ const INBOX_EMPTY_SOURCE = "inbox-empty";
 const INBOX_PAGINATION_SOURCE = "inbox-pagination";
 const PLANS_PATH = "/account/plans";
 
-const { t, tPlural } = translator(inbox, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(inbox);
 
 export interface InboxEmailRowViewModel {
 	href: string;
@@ -82,50 +82,54 @@ export interface InboxEmailsViewModel {
 	paginationLinks: InboxEmailsPaginationLink[];
 }
 
-const EMPTY_STATES: Record<InboxEmptyStateKey, InboxEmailsEmptyViewModel> = {
-	"no-address": {
-		key: "no-address",
-		title: t("inboxEmails.empty.title"),
-		body: t("inboxEmails.empty.noAddress.body"),
-		actions: [
-			{
-				key: "create-first-address",
-				href: withInternalTracking(CUSTOM_EMAILS_PATH, {
-					source: INBOX_EMPTY_SOURCE,
-					content: "create-first-address",
-				}),
-				label: t("inboxEmails.empty.noAddress.create"),
-			},
-		],
-		addresses: [],
-	},
-	"no-mail": {
-		key: "no-mail",
-		title: t("inboxEmails.empty.title"),
-		body: t("inboxEmails.empty.noMail.body"),
-		actions: [],
-		addresses: [],
-	},
-	"paid-plan": {
-		key: "paid-plan",
-		title: t("customEmails.paidPlanLocked.title"),
-		body: t("customEmails.paidPlanLocked.body"),
-		actions: [
-			{
-				key: "see-plans",
-				href: withInternalTracking(PLANS_PATH, { source: INBOX_EMPTY_SOURCE, content: "see-plans" }),
-				label: t("customEmails.paidPlanLocked.link"),
-			},
-		],
-		addresses: [],
-	},
-};
+function emptyStates(): Record<InboxEmptyStateKey, InboxEmailsEmptyViewModel> {
+	return {
+		"no-address": {
+			key: "no-address",
+			title: t("inboxEmails.empty.title"),
+			body: t("inboxEmails.empty.noAddress.body"),
+			actions: [
+				{
+					key: "create-first-address",
+					href: withInternalTracking(CUSTOM_EMAILS_PATH, {
+						source: INBOX_EMPTY_SOURCE,
+						content: "create-first-address",
+					}),
+					label: t("inboxEmails.empty.noAddress.create"),
+				},
+			],
+			addresses: [],
+		},
+		"no-mail": {
+			key: "no-mail",
+			title: t("inboxEmails.empty.title"),
+			body: t("inboxEmails.empty.noMail.body"),
+			actions: [],
+			addresses: [],
+		},
+		"paid-plan": {
+			key: "paid-plan",
+			title: t("customEmails.paidPlanLocked.title"),
+			body: t("customEmails.paidPlanLocked.body"),
+			actions: [
+				{
+					key: "see-plans",
+					href: withInternalTracking(PLANS_PATH, { source: INBOX_EMPTY_SOURCE, content: "see-plans" }),
+					label: t("customEmails.paidPlanLocked.link"),
+				},
+			],
+			addresses: [],
+		},
+	};
+}
 
-const STATUS_LABEL: Record<InboxEmailStatus, string> = {
-	received: t("inboxEmails.status.received"),
-	rejected: t("inboxEmails.status.rejected"),
-	unparsed: t("inboxEmails.status.unparsed"),
-};
+function statusLabel(): Record<InboxEmailStatus, string> {
+	return {
+		received: t("inboxEmails.status.received"),
+		rejected: t("inboxEmails.status.rejected"),
+		unparsed: t("inboxEmails.status.unparsed"),
+	};
+}
 
 /** Empty rather than absent for a row with nothing to count — the element always
  * renders, so a test asserts the label a row carries instead of probing for a
@@ -189,10 +193,10 @@ function buildEmptyState({
 	activeAddresses: InboxEmptyAddressViewModel[];
 	paidFeaturesLocked: boolean;
 }): InboxEmailsEmptyViewModel {
-	if (paidFeaturesLocked) return EMPTY_STATES["paid-plan"];
+	if (paidFeaturesLocked) return emptyStates()["paid-plan"];
 	return activeAddresses.length === 0
-		? EMPTY_STATES["no-address"]
-		: { ...EMPTY_STATES["no-mail"], addresses: activeAddresses };
+		? emptyStates()["no-address"]
+		: { ...emptyStates()["no-mail"], addresses: activeAddresses };
 }
 
 export function toInboxEmailsViewModel(
@@ -227,9 +231,9 @@ export function toInboxEmailsViewModel(
 			sender: entry.senderEmail === "" ? t("inboxEmails.unknownSender") : entry.senderEmail,
 			recipient: entry.recipientAddress,
 			subject: entry.subject === "" ? t("inboxEmails.noSubject") : entry.subject,
-			received: toRelativeOrDate({ iso: entry.receivedAt, now: options.now }),
+			received: toRelativeOrDate({ iso: entry.receivedAt, now: options.now, locale: currentReaderLocale() }),
 			status: entry.status,
-			statusLabel: STATUS_LABEL[entry.status],
+			statusLabel: statusLabel()[entry.status],
 			needsBadge: entry.status !== "received",
 			// Only `received` mail ever has links; rejected/unparsed rows never
 			// surface a count even if a stray row existed.

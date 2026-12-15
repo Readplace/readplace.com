@@ -1,4 +1,5 @@
 import { JSDOM } from "jsdom";
+import { DEFAULT_LOCALE, type SupportedLocale } from "@packages/translations/locale";
 import { GmailNewsletterNoticeEmail, type GmailNewsletterNoticeItem } from "./gmail-newsletter-notice-email";
 
 const GMAIL_URL = "https://readplace.com/newsletters/gmail?utm_content=choose-readlists";
@@ -12,8 +13,8 @@ const newsletter = (overrides: Partial<GmailNewsletterNoticeItem> = {}): GmailNe
 	choiceUrl: "https://readplace.com/newsletters/gmail?sender=letter%40example.com",
 	...overrides,
 });
-const notice = (newsletters: GmailNewsletterNoticeItem[], waiting = 0) =>
-	GmailNewsletterNoticeEmail({ founderAvatarUrl: "https://static.readplace.com/fayner-brack.jpg", newsletters, gmailUrl: GMAIL_URL, waiting });
+const notice = (newsletters: GmailNewsletterNoticeItem[], waiting = 0, locale: SupportedLocale = DEFAULT_LOCALE) =>
+	GmailNewsletterNoticeEmail({ locale, founderAvatarUrl: "https://static.readplace.com/fayner-brack.jpg", newsletters, gmailUrl: GMAIL_URL, waiting });
 const footerOf = (html: string) => {
 	const paragraphs = [...new JSDOM(html).window.document.querySelectorAll("p")];
 	return paragraphs[paragraphs.length - 1]?.textContent;
@@ -96,6 +97,17 @@ describe("GmailNewsletterNoticeEmail", () => {
 		expect(listTable?.nextElementSibling?.tagName).toBe("P");
 		expect(listTable?.nextElementSibling?.textContent).toBe(sentence);
 		expect(footerOf(html)).toBe("You are receiving this email because you haven't chosen readlists for these newsletters. This is a one-time notification for each of them.");
+	});
+
+	it("spells recognises in Australian English for a named, an unnamed and a group notice", () => {
+		const named = notice([newsletter()], 0, "en-AU");
+		const unnamed = notice([newsletter({ newsletterName: undefined })], 0, "en-AU");
+		const group = notice([newsletter(), newsletter({ newsletterName: "Another Digest", senderEmail: "digest@example.com" })], 0, "en-AU");
+
+		expect(named.to("text/plain")).toContain("Readplace recognises Example Letter in your Gmail: letter@example.com.");
+		expect(unnamed.to("text/plain")).toContain("Readplace recognises this newsletter in your Gmail: letter@example.com.");
+		expect(group.to("text/plain")).toContain("Readplace recognises 2 newsletters in your Gmail that are ready to connect to your readlists:");
+		expect(group.to("text/html")).toContain("Readplace recognises 2 newsletters in your Gmail");
 	});
 
 	it("refuses a single-newsletter notice that says more are waiting", () => {

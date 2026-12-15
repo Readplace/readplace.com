@@ -9,6 +9,7 @@ import { wantsSiren } from "../../content-negotiation";
 import { readlistHref, } from "../../api/readlist-href";
 import {
 	buildReadlistUrl,
+	readlistPreferencesPath,
 } from "./readlist.url";
 import {
 	DEFAULT_READLIST_SLUG,
@@ -22,20 +23,20 @@ import {
 	readlistAfterDelete,
 	readerReadlists,
 } from "@packages/domain/readlist";
-import { READLIST_CREATE_REJECTIONS, READLIST_ERROR_LIMIT, READLIST_LIMIT_MESSAGE, type ReadlistCreateDialogRejection, READLIST_ERROR_PIN_LIMIT, READLIST_ERROR_UNKNOWN_READLIST, READLIST_RENAME_REJECTIONS, } from "./readlist.error";
-import { READLIST_CREATE_POPOVER_ID, renderReadlistCreateForm } from "./readlist-create.component";
+import { READLIST_CREATE_ERROR_QUERY, readlistCreateRefusalMessages, readlistCreateRejections, READLIST_ERROR_LIMIT, readlistLimitMessage, type ReadlistCreateDialogRejection, type ReadlistCreateRefusal, READLIST_ERROR_PIN_LIMIT, READLIST_ERROR_UNKNOWN_READLIST, readlistRenameRejections, } from "./readlist.error";
+import { READLIST_CREATE_INLINE_ID, READLIST_CREATE_POPOVER_ID, renderReadlistCreateForm, renderReadlistCreateInline } from "./readlist-create.component";
+import { surfaceOf, withSurface } from "@packages/web-shell";
+import { INTEGRATIONS_PATH } from "../integrations/gmail-connect.url";
 import { readlistRenamePopoverId, renderReadlistRenameForm } from "./readlist-rename.component";
 import { answerReadlistNaming, type ReadlistNaming } from "./readlist-naming-answer";
-import { PIN_LIMIT_REFUSAL, UNKNOWN_READLIST_REFUSAL, refuseOverSiren } from "./readlist-siren-refusal";
-import {
-	readlistQueryKeyOf,
-} from "../../onboarding/native-client";
+import { pinLimitRefusal, unknownReadlistRefusal, refuseOverSiren } from "./readlist-siren-refusal";
+import { readlistQueryKeyOf } from "../../onboarding/native-client";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import type { ReadlistShared, } from "./readlist-shared";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 const READLIST_PURGE_PAGE_SIZE = 25;
 
@@ -44,8 +45,9 @@ const ReadlistCreateBodySchema = z
 		label: z.string().catch(""),
 		smart: z.literal("1").optional().catch(undefined),
 		purpose: z.string().catch(""),
+		next: z.literal("preferences").optional().catch(undefined),
 	})
-	.catch({ label: "", smart: undefined, purpose: "" });
+	.catch({ label: "", smart: undefined, purpose: "", next: undefined });
 
 export function initReadlistQueueRoutes(
 	deps: Pick<
@@ -93,7 +95,20 @@ export function initReadlistQueueRoutes(
 		const smartPurpose = body.smart === undefined ? undefined : parseReadlistPurpose(body.purpose) ?? null;
 		const outcome =
 			smartPurpose === null ? { status: "invalid-purpose" as const } : await deps.upsertReadlist({ userId, name: label });
-		const refused = (reason: ReadlistCreateDialogRejection): ReadlistNaming => ({
+		const toPreferences = body.next === "preferences";
+		const refusedToConnectors = (reason: ReadlistCreateRefusal): ReadlistNaming => ({
+			refusal: withSurface(`${INTEGRATIONS_PATH}?${READLIST_CREATE_ERROR_QUERY}=${reason}#${READLIST_CREATE_INLINE_ID}`, surfaceOf(req)),
+			form: () =>
+				renderReadlistCreateInline({
+					action: req.originalUrl,
+					value: label,
+					error: readlistCreateRefusalMessages()[reason],
+					hiddenFields: [{ name: "next", value: "preferences" }],
+					smart: { checked: body.smart !== undefined, purpose: body.purpose },
+				}),
+			siren: { code: reason, message: readlistCreateRefusalMessages()[reason] },
+		});
+		const refused = (reason: ReadlistCreateDialogRejection): ReadlistNaming => toPreferences ? refusedToConnectors(reason) : ({
 			refusal: buildReadlistUrl(context.state, [["queue_error", `create_${reason}`]]),
 			form: () =>
 				renderReadlistCreateForm({
@@ -101,11 +116,11 @@ export function initReadlistQueueRoutes(
 					key: "readlist-create",
 					action: req.originalUrl,
 					value: label,
-					error: READLIST_CREATE_REJECTIONS[reason].message,
+					error: readlistCreateRejections()[reason].message,
 					hiddenFields: [],
 					smart: { checked: body.smart !== undefined, purpose: body.purpose },
 				}),
-			siren: { code: reason, message: READLIST_CREATE_REJECTIONS[reason].message },
+			siren: { code: reason, message: readlistCreateRejections()[reason].message },
 		});
 		if (typeof smartPurpose === "string" && outcome.status === "ok" && outcome.created) {
 			await deps.setSmartReadlistRule({
@@ -120,7 +135,9 @@ export function initReadlistQueueRoutes(
 				case "ok":
 					if (!outcome.created) return refused("name-taken");
 					return {
-						landing: buildReadlistUrl({ readlist: outcome.readlist.slug }),
+						landing: toPreferences
+							? withSurface(readlistPreferencesPath(outcome.readlist.slug), surfaceOf(req))
+							: buildReadlistUrl({ readlist: outcome.readlist.slug }),
 						scroll: "top",
 						siren: { location: readlistHref({ readlist: outcome.readlist.slug, readlistKey: readlistQueryKeyOf(req) }) },
 					};
@@ -129,15 +146,16 @@ export function initReadlistQueueRoutes(
 				case "invalid-purpose":
 					return refused(outcome.status);
 				case "limit-reached":
+					if (toPreferences) return refusedToConnectors("limit-reached");
 					return {
 						landing: buildReadlistUrl(context.state, [["queue_error", READLIST_ERROR_LIMIT]]),
 						scroll: "top",
-						siren: { code: "limit-reached", message: READLIST_LIMIT_MESSAGE },
+						siren: { code: "limit-reached", message: readlistLimitMessage() },
 					};
 			}
 		})();
 
-		answerReadlistNaming(req, res, { dialogId: READLIST_CREATE_POPOVER_ID, naming });
+		answerReadlistNaming(req, res, { dialogId: toPreferences ? READLIST_CREATE_INLINE_ID : READLIST_CREATE_POPOVER_ID, naming });
 	});
 
 	router.post(
@@ -150,7 +168,7 @@ export function initReadlistQueueRoutes(
 			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
 			if (!requested.success) {
 				if (wantsSiren(req)) {
-					refuseOverSiren(res, UNKNOWN_READLIST_REFUSAL);
+					refuseOverSiren(res, unknownReadlistRefusal());
 					return;
 				}
 				res.redirect(303, gone);
@@ -165,7 +183,7 @@ export function initReadlistQueueRoutes(
 			if (!decision.ok) {
 				const { reason } = decision;
 				if (reason === "unknown-readlist") {
-					answer({ landing: gone, scroll: "top", siren: UNKNOWN_READLIST_REFUSAL });
+					answer({ landing: gone, scroll: "top", siren: unknownReadlistRefusal() });
 					return;
 				}
 				answer({
@@ -175,9 +193,9 @@ export function initReadlistQueueRoutes(
 							slug,
 							action: req.originalUrl,
 							value: label,
-							error: READLIST_RENAME_REJECTIONS[reason].message,
+							error: readlistRenameRejections()[reason].message,
 						}),
-					siren: { code: reason, message: READLIST_RENAME_REJECTIONS[reason].message },
+					siren: { code: reason, message: readlistRenameRejections()[reason].message },
 				});
 				return;
 			}
@@ -187,7 +205,7 @@ export function initReadlistQueueRoutes(
 				label: decision.label,
 			});
 			if (!renamed) {
-				answer({ landing: gone, scroll: "top", siren: UNKNOWN_READLIST_REFUSAL });
+				answer({ landing: gone, scroll: "top", siren: unknownReadlistRefusal() });
 				return;
 			}
 			answer({
@@ -208,7 +226,7 @@ export function initReadlistQueueRoutes(
 			const context = await resolveReadlistContext(req, userId);
 			const unknownReadlist = () => {
 				if (wantsSiren(req)) {
-					refuseOverSiren(res, UNKNOWN_READLIST_REFUSAL);
+					refuseOverSiren(res, unknownReadlistRefusal());
 					return;
 				}
 				res.redirect(
@@ -258,7 +276,7 @@ export function initReadlistQueueRoutes(
 
 	const refuseUnknownReadlist = (req: Request, res: Response): void => {
 		if (wantsSiren(req)) {
-			refuseOverSiren(res, UNKNOWN_READLIST_REFUSAL);
+			refuseOverSiren(res, unknownReadlistRefusal());
 			return;
 		}
 		res.redirect(303, readlistGone);
@@ -292,7 +310,7 @@ export function initReadlistQueueRoutes(
 			});
 			if (!decision.ok && decision.reason === "limit-reached") {
 				if (wantsSiren(req)) {
-					refuseOverSiren(res, PIN_LIMIT_REFUSAL);
+					refuseOverSiren(res, pinLimitRefusal());
 					return;
 				}
 				res.redirect(303, buildReadlistUrl({ readlist: context.activeReadlist.slug }, [["queue_error", READLIST_ERROR_PIN_LIMIT]]));

@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 import { render } from "@packages/web-shell";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t } = readerTranslator(inbox);
 
 const INBOX_EXCLUDED_LINK_MOVED_TEMPLATE = readFileSync(
 	join(__dirname, "inbox-excluded-link-moved.template.html"),

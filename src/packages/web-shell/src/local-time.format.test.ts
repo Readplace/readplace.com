@@ -12,48 +12,48 @@ const ISO = "2026-06-24T09:00:00.000Z";
 
 describe("formatLocalInstant", () => {
 	it("renders a UTC datetime with a 24-hour clock and the zone abbreviation", () => {
-		expect(formatLocalInstant({ iso: ISO, style: "datetime", timeZone: "UTC" })).toBe(
+		expect(formatLocalInstant({ iso: ISO, style: "datetime", timeZone: "UTC", locale: "en-US" })).toBe(
 			"Jun 24, 2026, 09:00 UTC",
 		);
 	});
 
 	it("localises the datetime into the given zone, shifting the clock and the abbreviation", () => {
 		expect(
-			formatLocalInstant({ iso: ISO, style: "datetime", timeZone: "Australia/Sydney" }),
+			formatLocalInstant({ iso: ISO, style: "datetime", timeZone: "Australia/Sydney", locale: "en-US" }),
 		).toBe("Jun 24, 2026, 19:00 GMT+10");
 		expect(
-			formatLocalInstant({ iso: ISO, style: "datetime", timeZone: "America/New_York" }),
+			formatLocalInstant({ iso: ISO, style: "datetime", timeZone: "America/New_York", locale: "en-US" }),
 		).toBe("Jun 24, 2026, 05:00 EDT");
 	});
 
 	it("falls back to a GMT offset for a zone without an abbreviation", () => {
 		expect(
-			formatLocalInstant({ iso: ISO, style: "datetime", timeZone: "Asia/Kolkata" }),
+			formatLocalInstant({ iso: ISO, style: "datetime", timeZone: "Asia/Kolkata", locale: "en-US" }),
 		).toBe("Jun 24, 2026, 14:30 GMT+5:30");
 	});
 
 	it("renders a bare calendar date with no zone suffix", () => {
-		expect(formatLocalInstant({ iso: ISO, style: "date", timeZone: "UTC" })).toBe(
+		expect(formatLocalInstant({ iso: ISO, style: "date", timeZone: "UTC", locale: "en-US" })).toBe(
 			"Jun 24, 2026",
 		);
 	});
 
 	it("renders a time of day on a 12-hour clock with a padded hour and no zone suffix", () => {
 		expect(
-			formatLocalInstant({ iso: "2026-03-26T14:32:00.000Z", style: "time", timeZone: "UTC" }),
+			formatLocalInstant({ iso: "2026-03-26T14:32:00.000Z", style: "time", timeZone: "UTC", locale: "en-US" }),
 		).toBe("02:32 PM");
 	});
 
 	it("localises the time of day into the given zone", () => {
 		expect(
-			formatLocalInstant({ iso: "2026-03-26T14:32:00.000Z", style: "time", timeZone: "America/New_York" }),
+			formatLocalInstant({ iso: "2026-03-26T14:32:00.000Z", style: "time", timeZone: "America/New_York", locale: "en-US" }),
 		).toBe("10:32 AM");
 	});
 });
 
 describe("toAbsoluteDateTime", () => {
 	it("carries the iso, datetime mode, and UTC baseline label", () => {
-		expect(toAbsoluteDateTime({ iso: ISO })).toEqual({
+		expect(toAbsoluteDateTime({ iso: ISO, locale: "en-US" })).toEqual({
 			iso: ISO,
 			label: "Jun 24, 2026, 09:00 UTC",
 			mode: "datetime",
@@ -63,7 +63,7 @@ describe("toAbsoluteDateTime", () => {
 
 describe("toAbsoluteTime", () => {
 	it("carries the iso, time mode, and UTC baseline label with a zero-padded morning hour", () => {
-		expect(toAbsoluteTime({ iso: "2026-07-10T09:14:00.000Z" })).toEqual({
+		expect(toAbsoluteTime({ iso: "2026-07-10T09:14:00.000Z", locale: "en-US" })).toEqual({
 			iso: "2026-07-10T09:14:00.000Z",
 			label: "09:14 AM",
 			mode: "time",
@@ -71,7 +71,7 @@ describe("toAbsoluteTime", () => {
 	});
 
 	it("reads an evening instant on the 12-hour clock", () => {
-		expect(toAbsoluteTime({ iso: "2026-06-28T22:01:00.000Z" })).toEqual({
+		expect(toAbsoluteTime({ iso: "2026-06-28T22:01:00.000Z", locale: "en-US" })).toEqual({
 			iso: "2026-06-28T22:01:00.000Z",
 			label: "10:01 PM",
 			mode: "time",
@@ -79,7 +79,7 @@ describe("toAbsoluteTime", () => {
 	});
 
 	it("reads the first hour of the day as twelve", () => {
-		expect(toAbsoluteTime({ iso: "2026-07-10T00:05:00.000Z" })).toEqual({
+		expect(toAbsoluteTime({ iso: "2026-07-10T00:05:00.000Z", locale: "en-US" })).toEqual({
 			iso: "2026-07-10T00:05:00.000Z",
 			label: "12:05 AM",
 			mode: "time",
@@ -87,7 +87,7 @@ describe("toAbsoluteTime", () => {
 	});
 
 	it("separates the clock from the day period with a plain space, not the U+202F that ICU emits", () => {
-		const { label } = toAbsoluteTime({ iso: "2026-07-10T09:14:00.000Z" });
+		const { label } = toAbsoluteTime({ iso: "2026-07-10T09:14:00.000Z", locale: "en-US" });
 
 		expect(label.split(" ")).toEqual(["09:14", "AM"]);
 		expect(label.includes("\u202f")).toBe(false);
@@ -96,7 +96,7 @@ describe("toAbsoluteTime", () => {
 
 describe("toAbsoluteDate", () => {
 	it("carries the iso, date mode, and UTC baseline label", () => {
-		expect(toAbsoluteDate({ iso: ISO })).toEqual({
+		expect(toAbsoluteDate({ iso: ISO, locale: "en-US" })).toEqual({
 			iso: ISO,
 			label: "Jun 24, 2026",
 			mode: "date",
@@ -109,7 +109,7 @@ describe("toRelativeOrDate", () => {
 	const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
 
 	it("reports 'just now' under a minute", () => {
-		expect(toRelativeOrDate({ iso: ago(30_000), now })).toEqual({
+		expect(toRelativeOrDate({ iso: ago(30_000), now, locale: "en-US" })).toEqual({
 			iso: ago(30_000),
 			label: "just now",
 			mode: "relative",
@@ -117,20 +117,20 @@ describe("toRelativeOrDate", () => {
 	});
 
 	it("reports minutes under an hour", () => {
-		expect(toRelativeOrDate({ iso: ago(5 * 60_000), now }).label).toBe("5m ago");
+		expect(toRelativeOrDate({ iso: ago(5 * 60_000), now, locale: "en-US" }).label).toBe("5m ago");
 	});
 
 	it("reports hours under a day", () => {
-		expect(toRelativeOrDate({ iso: ago(3 * 3_600_000), now }).label).toBe("3h ago");
+		expect(toRelativeOrDate({ iso: ago(3 * 3_600_000), now, locale: "en-US" }).label).toBe("3h ago");
 	});
 
 	it("reports days under the 30-day cutoff", () => {
-		expect(toRelativeOrDate({ iso: ago(2 * 86_400_000), now }).label).toBe("2d ago");
+		expect(toRelativeOrDate({ iso: ago(2 * 86_400_000), now, locale: "en-US" }).label).toBe("2d ago");
 	});
 
 	it("falls back to an absolute UTC date past the cutoff", () => {
 		const iso = ago(60 * 86_400_000);
-		expect(toRelativeOrDate({ iso, now })).toEqual({
+		expect(toRelativeOrDate({ iso, now, locale: "en-US" })).toEqual({
 			iso,
 			label: "Apr 25, 2026",
 			mode: "date",
@@ -197,10 +197,39 @@ describe("toRelativePhrase", () => {
 
 describe("toCalendarDate", () => {
 	it("labels a calendar date as the day it names, keeping the date itself", () => {
-		expect(toCalendarDate({ date: "2025-10-08" })).toEqual({ date: "2025-10-08", label: "Oct 8, 2025" });
+		expect(toCalendarDate({ date: "2025-10-08", locale: "en-US" })).toEqual({ date: "2025-10-08", label: "Oct 8, 2025" });
 	});
 
 	it("keeps the first day of a year in that year", () => {
-		expect(toCalendarDate({ date: "2025-01-01" }).label).toBe("Jan 1, 2025");
+		expect(toCalendarDate({ date: "2025-01-01", locale: "en-US" }).label).toBe("Jan 1, 2025");
+	});
+});
+
+describe("formatting in en-AU", () => {
+	it("puts the day before the month in a datetime", () => {
+		expect(formatLocalInstant({ iso: ISO, style: "datetime", timeZone: "Australia/Sydney", locale: "en-AU" })).toBe(
+			"24 June 2026, 19:00 AEST",
+		);
+	});
+
+	it("puts the day before the month in an absolute date", () => {
+		expect(toAbsoluteDate({ iso: ISO, locale: "en-AU" })).toEqual({ iso: ISO, label: "24 June 2026", mode: "date" });
+	});
+
+	it("labels a datetime in UTC with the day first", () => {
+		expect(toAbsoluteDateTime({ iso: ISO, locale: "en-AU" }).label).toBe("24 June 2026, 09:00 UTC");
+	});
+
+	it("writes the day period in lower case on the 12-hour clock", () => {
+		expect(toAbsoluteTime({ iso: "2026-03-26T14:32:00.000Z", locale: "en-AU" }).label).toBe("02:32 pm");
+	});
+
+	it("labels a calendar date with the day first", () => {
+		expect(toCalendarDate({ date: "2025-10-08", locale: "en-AU" }).label).toBe("8 Oct 2025");
+	});
+
+	it("falls back to a day-first date past the relative cutoff", () => {
+		const now = new Date("2026-07-30T09:00:00.000Z");
+		expect(toRelativeOrDate({ iso: ISO, now, locale: "en-AU" }).label).toBe("24 June 2026");
 	});
 });

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 import { render, renderAlert } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
@@ -9,7 +9,7 @@ import { CONSENT_DISCLOSURE_VERSION, consentCopyFor } from "./consent-copy";
 import { OAUTH_AUTHORIZE_STYLES } from "./oauth-authorize.styles";
 import { obsidianHandoffHref, type ObsidianHandoff } from "./obsidian-handoff";
 
-const { t } = translator(hutchAuth, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAuth);
 
 const OAUTH_AUTHORIZE_TEMPLATE = readFileSync(join(__dirname, "oauth-authorize.template.html"), "utf-8");
 const OAUTH_CALLBACK_TEMPLATE = readFileSync(join(__dirname, "oauth-callback.template.html"), "utf-8");

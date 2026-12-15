@@ -1,17 +1,17 @@
 import { buildCustomEmailsUrl, CUSTOM_EMAILS_PATH, INBOX_PATH, NEWSLETTERS_PATH } from "@packages/domain/inbox";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, renderAlert, renderIllustration, renderToast, withInternalTracking } from "@packages/web-shell";
+import { type AppSurface, render, renderAlert, renderIllustration, renderToast, withInternalTracking, withSurface } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 import type { CustomEmailsOrigin, InboxAddressEntry } from "@packages/domain/inbox";
 import { INBOX_STYLES } from "./inbox.styles";
 import { INBOX_COPYABLE_ADDRESS_STYLES } from "./inbox-copyable-address.styles";
 import { renderCopyableAddress } from "./inbox-copyable-address.component";
 import { toInboxAddressesViewModel, toInboxAlerts, toInboxNameErrors } from "./inbox.viewmodel";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t } = readerTranslator(inbox);
 
 const PLANS_PATH = "/account/plans";
 
@@ -23,10 +23,12 @@ const INBOX_ADDRESSES_SOURCE = "inbox-addresses";
 
 const STATUS_TOAST_DISMISS_MS = 6000;
 
-const BACK_LINKS: Record<CustomEmailsOrigin, { href: string; label: string; content: string }> = {
-	inbox: { href: INBOX_PATH, label: t("customEmails.page.back.inbox"), content: "back-to-inbox" },
-	newsletters: { href: NEWSLETTERS_PATH, label: t("customEmails.page.back.newsletters"), content: "back-to-newsletters" },
-};
+function backLinks(): Record<CustomEmailsOrigin, { href: string; label: string; content: string }> {
+	return {
+		inbox: { href: INBOX_PATH, label: t("customEmails.page.back.inbox"), content: "back-to-inbox" },
+		newsletters: { href: NEWSLETTERS_PATH, label: t("customEmails.page.back.newsletters"), content: "back-to-newsletters" },
+	};
+}
 
 function trackAddresses(href: string, content: string): string {
 	return withInternalTracking(href, { source: INBOX_ADDRESSES_SOURCE, content });
@@ -42,8 +44,10 @@ export function InboxPage(params: {
 	submittedName: string;
 	origin: CustomEmailsOrigin;
 	paidFeaturesLocked: boolean;
+	surface: AppSurface;
 }): PageBody {
-	const back = BACK_LINKS[params.origin];
+	const back = backLinks()[params.surface.appShell ? "newsletters" : params.origin];
+	const onSurface = (href: string, content: string) => withSurface(trackAddresses(href, content), params.surface);
 	const actionUrl = (subpath: string) => buildCustomEmailsUrl({ origin: params.origin, subpath, params: {} });
 	const addresses = toInboxAddressesViewModel(params.addresses);
 	const alerts = toInboxAlerts({
@@ -63,7 +67,16 @@ export function InboxPage(params: {
 					actions: [],
 				});
 	const paidPlanAlertHtml = params.paidFeaturesLocked
-		? renderAlert({
+		? params.surface.appShell
+			? renderAlert({
+				key: "paid-plan-locked",
+				content: {
+					variant: "info",
+					title: { text: t("customEmails.notIncluded.title"), element: "p" },
+					message: { text: t("customEmails.paidPlanLocked.body") },
+				},
+			})
+			: renderAlert({
 				key: "paid-plan-locked",
 				content: {
 					variant: "info",
@@ -106,11 +119,11 @@ export function InboxPage(params: {
 		statusToastHtml,
 		emptyIllustrationHtml: renderIllustration("book-lightbulb"),
 		submittedName: params.submittedName,
-		backHref: trackAddresses(back.href, back.content),
+		backHref: onSurface(back.href, back.content),
 		backLabel: back.label,
-		createAction: trackAddresses(actionUrl("/create"), "create-address"),
-		disableAction: trackAddresses(actionUrl("/disable"), "disable-address"),
-		enableAction: trackAddresses(actionUrl("/enable"), "enable-address"),
+		createAction: onSurface(actionUrl("/create"), "create-address"),
+		disableAction: onSurface(actionUrl("/disable"), "disable-address"),
+		enableAction: onSurface(actionUrl("/enable"), "enable-address"),
 	});
 
 	return {

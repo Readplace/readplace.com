@@ -2,11 +2,11 @@ import assert from "node:assert";
 import { parseYouTubeEmbed } from "@packages/crawl-article";
 import type { DisplayableReadTime, EnclosureRead } from "@packages/domain/article";
 import { MEDIA_KINDS } from "@packages/media-contracts";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { displayableReadTime } from "./displayable-read-time";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 function listenTimeOf(mediaType: string): (seconds: number) => number {
 	const manifest = [...MEDIA_KINDS.values()].find((kind) => mediaType in kind.accepts);

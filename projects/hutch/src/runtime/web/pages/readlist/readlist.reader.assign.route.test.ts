@@ -1,8 +1,8 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { JSDOM } from "jsdom";
 import request from "supertest";
-import { NATIVE_CLIENT_HEADER } from "../../onboarding/native-client";
 import { markStatusConfirmPopoverId } from "./mark-status-confirm.component";
 import { loginAgent, useTestServer } from "../../../test-app";
 

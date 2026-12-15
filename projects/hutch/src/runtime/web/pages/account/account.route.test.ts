@@ -645,6 +645,7 @@ describe("GET /account (headed sections)", () => {
 			"subscription",
 			"connected-apps",
 			"appearance",
+			"language",
 			"kindle",
 			"data",
 			"danger",
@@ -655,6 +656,7 @@ describe("GET /account (headed sections)", () => {
 			"Subscription & billing",
 			"Connected apps",
 			"Appearance",
+			"Language",
 			"Send to Kindle",
 			"Your data",
 			"Danger zone",
@@ -718,6 +720,8 @@ describe("GET /account (headed sections)", () => {
 			"Subscription",
 			"Connected apps",
 			"Appearance",
+			"Language",
+			"Send to Kindle",
 			"Your data",
 			"Danger zone",
 		]);
@@ -4846,14 +4850,14 @@ describe("Account page Send to Kindle section", () => {
 		return section;
 	}
 
-	it("sits between Appearance and Your data, with an add form and Amazon's approved-sender steps naming Readplace's sender", async () => {
+	it("sits between Language and Your data, with an add form and Amazon's approved-sender steps naming Readplace's sender", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const { agent } = await loginUser(harness, "reader@example.com");
 
 		const doc = new JSDOM((await agent.get("/account")).text).window.document;
 
 		const order = Array.from(doc.querySelectorAll("[data-test-account-section]"), (section) => section.getAttribute("data-test-account-section"));
-		expect(order.slice(order.indexOf("appearance"), order.indexOf("data") + 1)).toEqual(["appearance", "kindle", "data"]);
+		expect(order.slice(order.indexOf("appearance"), order.indexOf("data") + 1)).toEqual(["appearance", "language", "kindle", "data"]);
 		const section = kindleSection(doc);
 		expect(section.querySelector("h2")?.id).toBe("account-section-kindle");
 		expect(section.querySelector("[data-test-kindle-form]")?.getAttribute("action")).toBe(SET_PATH);
@@ -4907,14 +4911,30 @@ describe("Account page Send to Kindle section", () => {
 		expect(section.querySelector("[data-test-kindle-address-none]")?.textContent).toBe("No address added yet.");
 	});
 
-	it("is left off the app surfaces, which offer no Send to Kindle action", async () => {
+	it.each([
+		{ query: "platform=ios" },
+		{ query: "platform=android&shell=app" },
+	])("is drawn on the app surfaces, its forms keeping the app marker: $query", async ({ query }) => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const { agent } = await loginUser(harness, "reader@example.com");
 
-		const doc = new JSDOM((await agent.get("/account?platform=ios")).text).window.document;
+		const doc = new JSDOM((await agent.get(`/account?${query}`)).text).window.document;
 
 		const order = Array.from(doc.querySelectorAll("[data-test-account-section]"), (section) => section.getAttribute("data-test-account-section"));
-		expect(order.slice(order.indexOf("appearance"), order.indexOf("data") + 1)).toEqual(["appearance", "data"]);
+		expect(order.slice(order.indexOf("appearance"), order.indexOf("data") + 1)).toEqual(["appearance", "language", "kindle", "data"]);
+		expect(kindleSection(doc).querySelector("[data-test-kindle-form]")?.getAttribute("action")).toBe(`${SET_PATH}&${query}`);
+	});
+
+	it("keeps both app markers on the remove form and across its redirect", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { agent } = await loginUser(harness, "reader@example.com");
+		await agent.post(`${SET_PATH}&platform=ios&shell=app`).type("form").send({ kindleAddress: "reader@kindle.com" });
+
+		const doc = new JSDOM((await agent.get("/account?platform=ios&shell=app")).text).window.document;
+		const removed = await agent.post(`${REMOVE_PATH}&platform=ios&shell=app`).type("form").send({});
+
+		expect(kindleSection(doc).querySelector("[data-test-kindle-remove-form]")?.getAttribute("action")).toBe(`${REMOVE_PATH}&platform=ios&shell=app`);
+		expect(removed.headers.location).toBe("/account?platform=ios&shell=app&kindle=removed#account-section-kindle");
 	});
 
 	it("keeps the app shell across the redirect", async () => {

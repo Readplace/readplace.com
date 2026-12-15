@@ -6,7 +6,7 @@ import {
 	REMOVAL_SKIP_REASONS,
 } from "@packages/domain/article";
 import { INBOX_PATH } from "@packages/domain/inbox";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 import type { PageBody } from "@packages/web-shell";
 import {
@@ -22,7 +22,7 @@ import {
 	NEWSLETTER_LINKS_REMOVE_PATH,
 } from "./newsletter-links.url";
 
-const { t, tPlural } = translator(inbox, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(inbox);
 
 const NEWSLETTER_LINKS_CONFIRM_TEMPLATE = readFileSync(
 	join(__dirname, "newsletter-links-confirm.template.html"),
@@ -54,13 +54,15 @@ const CONFIRM_ACTIONS_TEMPLATE = `<div class="confirm-popover__actions confirm-p
 	<button class="btn btn--destructive" type="submit" autofocus data-test-newsletter-links-submit>{{t "newsletterLinks.confirm.submit"}}</button>
 </div>`;
 
-const CONFIRM_POPOVER_HTML = renderConfirmPopover({
-	id: CONFIRM_POPOVER_ID,
-	key: "newsletter-links-confirm",
-	title: t("newsletterLinks.confirm.popover.title"),
-	body: t("newsletterLinks.confirm.popover.body"),
-	actionsHtml: render(CONFIRM_ACTIONS_TEMPLATE, { popoverId: CONFIRM_POPOVER_ID }),
-});
+function confirmPopoverHtml() {
+	return renderConfirmPopover({
+		id: CONFIRM_POPOVER_ID,
+		key: "newsletter-links-confirm",
+		title: t("newsletterLinks.confirm.popover.title"),
+		body: t("newsletterLinks.confirm.popover.body"),
+		actionsHtml: render(CONFIRM_ACTIONS_TEMPLATE, { popoverId: CONFIRM_POPOVER_ID }),
+	});
+}
 
 export function senderCountLabel(params: { links: number; issues: number }): string {
 	const links = tPlural("newsletterLinks.confirm.senderCount", { count: params.links });
@@ -122,7 +124,7 @@ function countedView(state: Extract<NewsletterLinkCount, { kind: "counted" }>) {
 		issues: tPlural("newsletterLinks.confirm.issues", { count: issues.selected }),
 		removeAction: removes ? REMOVE_ACTION : undefined,
 		popoverId: CONFIRM_POPOVER_ID,
-		popoverHtml: CONFIRM_POPOVER_HTML,
+		popoverHtml: confirmPopoverHtml(),
 		senders: mergedSenders({ links: summary.bySender, issues: issues.bySender }),
 	};
 }

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { JSDOM } from "jsdom";
 import { EMAIL_POSTAL_ADDRESS } from "../email-copy";
-import { PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../price-statement";
-import { UNSUBSCRIBE_LABEL } from "../queue-digest-email";
+import { priceStatement, savesStayStatement } from "../price-statement";
+import { unsubscribeLabel } from "../queue-digest-email";
 import { buildWelcomeConnectorEmailHtml, buildWelcomeEmailHtml } from "./welcome-email";
 
 describe("buildWelcomeEmailHtml", () => {
@@ -70,7 +70,7 @@ describe("buildWelcomeEmailHtml", () => {
 	it("stays byte-identical to the pinned default welcome", () => {
 		const html = buildWelcomeEmailHtml({ installUrl: "https://readplace.com/install", avatarUrl: "https://static.readplace.com/fayner-brack.jpg" });
 
-		expect(createHash("sha256").update(html).digest("hex")).toBe("90ab00a69df0504654cdc3457ebb3cb8976978d96cd1891c9e66a626c5284c8c");
+		expect(createHash("sha256").update(html).digest("hex")).toBe("fc7a59c883feef3428f2d9931dbf6f46da91c4ecb50ab04952edea24eccbbc1e");
 	});
 });
 
@@ -100,10 +100,10 @@ describe("buildWelcomeConnectorEmailHtml", () => {
 				`When you ask ${assistantName} to save a page, Readplace keeps a clean copy of the article in your readlist. You can ask ${assistantName} what's waiting there, and the original sources are still in Readplace after the conversation ends.`,
 				"Most of what's worth keeping turns up outside a chat. On your computer, the browser extension saves the page you're on in one click. On your iPhone, the Readplace app adds Readplace to the share sheet.",
 				"See the ways to save",
-				`${PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`,
+				`${priceStatement()} ${savesStayStatement()}`,
 				"If anything breaks or feels off, just reply to this email — it comes straight to me, and I read everything.",
 				"— Fayner Brack, Founder & CEO",
-				`You're getting this because you created a Readplace account from ${assistantName}. ${UNSUBSCRIBE_LABEL} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
+				`You're getting this because you created a Readplace account from ${assistantName}. ${unsubscribeLabel()} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
 			].join(" "),
 		);
 	});
@@ -114,7 +114,7 @@ describe("buildWelcomeConnectorEmailHtml", () => {
 
 		expect(hrefs).toEqual([
 			["See the ways to save", "https://readplace.com/install"],
-			[UNSUBSCRIBE_LABEL, UNSUBSCRIBE_URL],
+			[unsubscribeLabel(), UNSUBSCRIBE_URL],
 		]);
 		expect(document.querySelector("img")?.getAttribute("src")).toBe("https://static.readplace.com/fayner-brack.jpg");
 	});

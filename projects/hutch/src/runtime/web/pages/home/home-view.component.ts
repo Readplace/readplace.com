@@ -1,13 +1,13 @@
 import {
 	CONFIRM_POPOVER_STYLES,
-	STATED_PRICING_PANELS,
+	statedPricingPanels,
 	trackedGetForm,
 	withInternalTracking,
 } from "@packages/web-shell";
 import { ADVERTISED_CLIENTS } from "@packages/supported-clients";
 
 import { SAVE_SURFACE_QUERY, SAVE_SURFACES } from "@packages/web-analytics";
-import { AI_ASSISTANTS_OR } from "../../shared/client-enumerations";
+import { aiAssistantsOr } from "../../shared/client-enumerations";
 import { buildExtensionDemoVideo } from "../../shared/extension-demo-video";
 import {
 	PAGE_DEPTH_SCRIPT,
@@ -17,7 +17,7 @@ import type { SaveTipState } from "../../shared/save-tip/save-tip";
 import { SAVE_TIP_SCRIPT, type SaveTip } from "../../shared/save-tip/save-tip.component";
 import {
 	HOME_BROWSER_EXTENSION_ROW,
-	HOME_CONTENT,
+	homeContent,
 	HOME_NATIVE_APP_ROW_BY_CLIENT,
 	HOME_WAY_LINK_BY_CLIENT,
 	HOME_WAYS_WITHOUT_A_CLIENT,
@@ -89,9 +89,8 @@ export function trackedLink(link: {
 	};
 }
 
-const { ways, assistant, proof, principle, pricing, faq, close } = HOME_CONTENT;
 
-export type HomeHero = Readonly<Record<keyof typeof HOME_CONTENT.hero, string>>;
+export type HomeHero = Readonly<Record<keyof ReturnType<typeof homeContent>["hero"], string>>;
 
 function byOrder(left: HomeWayLink, right: HomeWayLink): number {
 	return left.order - right.order;
@@ -119,41 +118,42 @@ const HOMEPAGE_WAYS: readonly HomeWayRow[] = [
 	...HOME_WAYS_WITHOUT_A_CLIENT,
 ];
 
-const HOMEPAGE_FREE_PRICING_PANEL = {
-	tierId: "free",
-	name: pricing.freePanel.name,
-	monthlyDisplay: pricing.freePanel.monthlyDisplay,
-	billedNote: pricing.freePanel.billedNote,
-	badge: undefined,
-	panelClass: "home-pricing__plan",
-	cta: renderAction({
-		key: "plan-free",
-		label: pricing.freePanel.ctaLabel,
-		href: "/signup",
-		content: "plan-free",
-		cssClass: "btn--primary home-pricing__plan-button",
-	}),
-};
-
-const HOMEPAGE_PAID_PRICING_PANELS = STATED_PRICING_PANELS.map((panel) => ({
-	tierId: panel.key,
-	name: panel.name,
-	monthlyDisplay: panel.monthlyDisplay,
-	billedNote: panel.billedNote,
-	badge: panel.badge,
-	panelClass: panel.featured
-		? "home-pricing__plan home-pricing__plan--featured"
-		: "home-pricing__plan",
-	cta: renderAction({
-		key: `plan-${panel.key}`,
-		label: pricing.panelCtaLabel,
-		href: "/signup",
-		content: `plan-${panel.key}`,
-		cssClass: "btn--primary home-pricing__plan-button",
-	}),
-}));
-
-const HOMEPAGE_PRICING_PANELS = [HOMEPAGE_FREE_PRICING_PANEL, ...HOMEPAGE_PAID_PRICING_PANELS];
+function homepagePricingPanels() {
+	const { pricing } = homeContent();
+	const freePanel = {
+		tierId: "free",
+		name: pricing.freePanel.name,
+		monthlyDisplay: pricing.freePanel.monthlyDisplay,
+		billedNote: pricing.freePanel.billedNote,
+		badge: undefined,
+		panelClass: "home-pricing__plan",
+		cta: renderAction({
+			key: "plan-free",
+			label: pricing.freePanel.ctaLabel,
+			href: "/signup",
+			content: "plan-free",
+			cssClass: "btn--primary home-pricing__plan-button",
+		}),
+	};
+	const paidPanels = statedPricingPanels().map((panel) => ({
+		tierId: panel.key,
+		name: panel.name,
+		monthlyDisplay: panel.monthlyDisplay,
+		billedNote: panel.billedNote,
+		badge: panel.badge,
+		panelClass: panel.featured
+			? "home-pricing__plan home-pricing__plan--featured"
+			: "home-pricing__plan",
+		cta: renderAction({
+			key: `plan-${panel.key}`,
+			label: pricing.panelCtaLabel,
+			href: "/signup",
+			content: `plan-${panel.key}`,
+			cssClass: "btn--primary home-pricing__plan-button",
+		}),
+	}));
+	return [freePanel, ...paidPanels];
+}
 function buildPasteAction(input: { hero: HomeHero; primary: boolean; saveTipState: SaveTipState }): RenderedAction {
 	const { hero } = input;
 	return renderAction({
@@ -221,6 +221,7 @@ export function buildHomeView(params: {
 	hero: HomeHero;
 }) {
 	const { staticBaseUrl, saveTip, lastViewUrl, hero } = params;
+	const { ways, assistant, proof, principle, pricing, faq, close } = homeContent();
 	return {
 		saveTipHtml: saveTip.html,
 		pageDepthBeacon: renderPageDepthBeacon(),
@@ -247,7 +248,7 @@ export function buildHomeView(params: {
 		waysNoteLink: trackedLink({ ...ways.noteLink, source: "home-ways" }),
 		assistantTitle: assistant.title,
 		assistantBodyLead: assistant.bodyLead,
-		assistantNames: AI_ASSISTANTS_OR,
+		assistantNames: aiAssistantsOr(),
 		assistantBodyTail: assistant.bodyTail,
 		assistantLink: trackedLink({
 			label: assistant.linkLabel,
@@ -276,7 +277,7 @@ export function buildHomeView(params: {
 		pricingPriceAmount: pricing.priceAmount,
 		pricingTitleAfter: pricing.titleAfter,
 		pricingSavesStay: pricing.savesStay,
-		pricingPanels: HOMEPAGE_PRICING_PANELS,
+		pricingPanels: homepagePricingPanels(),
 		pricingNote: pricing.ctaNote,
 		pricingFreePlanLink: trackedLink({
 			label: pricing.freePlanLink.label,
@@ -309,7 +310,7 @@ export function buildHomeView(params: {
 
 export function buildHomePageFrame(params: { staticBaseUrl: string; styles: string }) {
 	return {
-		seo: buildHomeSeo({ staticBaseUrl: params.staticBaseUrl, faq: faq.items }),
+		seo: buildHomeSeo({ staticBaseUrl: params.staticBaseUrl, faq: homeContent().faq.items }),
 		styles: `${HOME_PAGE_STYLES}\n${params.styles}\n${CONFIRM_POPOVER_STYLES}`,
 		scripts: `${SAVE_TIP_SCRIPT}${PAGE_DEPTH_SCRIPT}`,
 	};

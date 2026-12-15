@@ -6,7 +6,7 @@ import type {
 	RelatedArticleDisplay,
 	RelatedArticles,
 } from "@packages/provider-contracts/related-articles";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, toRelativeOrDate, toRelativePhrase, withInternalTracking } from "@packages/web-shell";
 import type { LocalTime } from "@packages/web-shell/local-time.format";
@@ -17,30 +17,32 @@ const NEXT_READ_TEMPLATE = readFileSync(
 	"utf-8",
 );
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 const READY_CLASS = "next-read--ready";
 const HIDDEN_CLASS = "next-read--hidden";
 
-const STATUS_COPY = {
-	unread: {
-		heading: t("readlistNextRead.unread.heading"),
-		statusLabel: t("readlistNextRead.unread.statusLabel"),
-		startLabel: t("readlistNextRead.unread.startLabel"),
-	},
-	read: {
-		heading: t("readlistNextRead.read.heading"),
-		statusLabel: t("readlistNextRead.read.statusLabel"),
-		startLabel: t("readlistNextRead.read.startLabel"),
-	},
-} satisfies Record<
-	ArticleStatus,
-	{
-		heading: string;
-		statusLabel: string;
-		startLabel: string;
-	}
->;
+function statusCopy() {
+	return {
+		unread: {
+			heading: t("readlistNextRead.unread.heading"),
+			statusLabel: t("readlistNextRead.unread.statusLabel"),
+			startLabel: t("readlistNextRead.unread.startLabel"),
+		},
+		read: {
+			heading: t("readlistNextRead.read.heading"),
+			statusLabel: t("readlistNextRead.read.statusLabel"),
+			startLabel: t("readlistNextRead.read.startLabel"),
+		},
+	} satisfies Record<
+		ArticleStatus,
+		{
+			heading: string;
+			statusLabel: string;
+			startLabel: string;
+		}
+	>;
+}
 
 export interface NextReadContext {
 	articles: RelatedArticles;
@@ -97,7 +99,7 @@ function datedOf(item: RelatedArticleDisplay, now: Date): DatedLine {
 			time: toRelativePhrase({ iso: item.readAt.toISOString(), now }),
 		};
 	}
-	const time = toRelativeOrDate({ iso: item.savedAt.toISOString(), now });
+	const time = toRelativeOrDate({ iso: item.savedAt.toISOString(), now, locale: currentReaderLocale() });
 	return {
 		lead: time.mode === "date" ? t("readlistNextRead.dated.savedOn.lead") : t("readlistNextRead.dated.saved.lead"),
 		time,
@@ -113,7 +115,7 @@ function cardsOf(input: NextReadInput): NextReadCard[] {
 		now: related.now,
 	});
 	if (!item) return [];
-	const copy = STATUS_COPY[item.status];
+	const copy = statusCopy()[item.status];
 	const tracking = NEXT_READ_TRACKING[item.status];
 	return [
 		{
@@ -161,6 +163,6 @@ export function renderLockedNextRead(input: { locks: readonly string[] }): strin
 		stateClass: input.locks.length > 0 ? READY_CLASS : HIDDEN_CLASS,
 		cards: [],
 		locks: input.locks,
-		lockedHeading: STATUS_COPY.unread.heading,
+		lockedHeading: statusCopy().unread.heading,
 	});
 }

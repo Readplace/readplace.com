@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { ReaderArticleHashIdSchema } from "@packages/domain/article";
@@ -32,11 +33,12 @@ const item = (overrides: Partial<QueueDigestEmailItem> = {}): QueueDigestEmailIt
 });
 
 const regularDigest = (items: QueueDigestEmailItem[]) =>
-	QueueDigestEmail({ kind: "regular", items, links: LINKS });
+	QueueDigestEmail({ locale: DEFAULT_LOCALE, kind: "regular", items, links: LINKS });
 const payDigest = (items: QueueDigestEmailItem[]) =>
-	QueueDigestEmail({ kind: "pay", items, links: LINKS, pay: { trialEndsAt: TRIAL_ENDS_AT } });
+	QueueDigestEmail({ locale: DEFAULT_LOCALE, kind: "pay", items, links: LINKS, pay: { trialEndsAt: TRIAL_ENDS_AT } });
 const starterDigest = (items: QueueDigestEmailItem[]) =>
 	QueueDigestEmail({
+		locale: DEFAULT_LOCALE,
 		kind: "starter",
 		items,
 		links: LINKS,

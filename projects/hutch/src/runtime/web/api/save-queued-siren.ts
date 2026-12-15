@@ -1,11 +1,13 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchApi } from "@packages/translations/hutch-api";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { type SirenEntity, sirenMessages, sirenWarning } from "./siren";
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
-export const SAVE_QUEUED_NOTICE = t("saveNotice.queued");
+export function saveQueuedNotice(): string {
+	return t("saveNotice.queued");
+}
 
 export function saveQueuedSirenNotice(): SirenEntity {
-	return sirenMessages([sirenWarning(SAVE_QUEUED_NOTICE)]);
+	return sirenMessages([sirenWarning(saveQueuedNotice())]);
 }

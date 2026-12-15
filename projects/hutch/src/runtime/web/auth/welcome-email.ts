@@ -2,15 +2,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EMAIL_COLORS } from "../email-colors";
 import { EMAIL_POSTAL_ADDRESS } from "../email-copy";
-import { PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../price-statement";
-import { UNSUBSCRIBE_LABEL } from "../queue-digest-email";
-import { SAVE_SURFACES_PHRASE } from "../shared/client-surface-phrases";
+import { priceStatement, savesStayStatement } from "../price-statement";
+import { unsubscribeLabel } from "../queue-digest-email";
+import { saveSurfacesPhrase } from "../shared/client-surface-phrases";
 import { render } from "@packages/web-shell";
 import { renderEmailCard } from "../email-card";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchEmails);
 
 const WELCOME_EMAIL_TEMPLATE = readFileSync(join(__dirname, "welcome-email.template.html"), "utf-8");
 const WELCOME_CONNECTOR_EMAIL_TEMPLATE = readFileSync(join(__dirname, "welcome-connector-email.template.html"), "utf-8");
@@ -27,7 +27,7 @@ export function buildWelcomeEmailHtml({
 		body: render(WELCOME_EMAIL_TEMPLATE, {
 			installUrl,
 			avatarUrl,
-			saveSurfaces: SAVE_SURFACES_PHRASE,
+			saveSurfaces: saveSurfacesPhrase(),
 			colors: EMAIL_COLORS,
 		}),
 	});
@@ -51,9 +51,9 @@ export function buildWelcomeConnectorEmailHtml({
 			installUrl,
 			avatarUrl,
 			unsubscribeUrl,
-			unsubscribeLabel: UNSUBSCRIBE_LABEL,
-			priceStatement: PRICE_STATEMENT,
-			savesStayStatement: SAVES_STAY_STATEMENT,
+			unsubscribeLabel: unsubscribeLabel(),
+			priceStatement: priceStatement(),
+			savesStayStatement: savesStayStatement(),
 			postalAddress: EMAIL_POSTAL_ADDRESS,
 			colors: EMAIL_COLORS,
 		}),

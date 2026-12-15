@@ -1,4 +1,4 @@
-import { FOUNDER_SENDER } from "../../email-senders";
+import { founderSender } from "../../email-senders";
 import type { Request, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
@@ -51,7 +51,9 @@ import { initActivateCheckout } from "../../domain/subscription/activate-checkou
 import { initClaimSignupAllowance, signupAllowanceSpentMessage } from "./signup-allowance";
 import { Base } from "../base.component";
 import { bannerStateFromRequest, sendComponent, toAbsoluteDate } from "@packages/web-shell";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import type { SupportedLocale } from "@packages/translations/locale";
+import { currentReaderLocale, readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
+import { readerLocaleCookie } from "@packages/web-shell/reader-locale-negotiation";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 import type { BuildBannerState } from "../banner-state";
@@ -93,12 +95,12 @@ import {
 	buildCheckoutReturnFailedEvent,
 	type SubscriptionLogEvent,
 } from "../../observability/subscription-events";
-import { DISPOSABLE_EMAIL_MESSAGE } from "./disposable-email";
+import { disposableEmailMessage } from "./disposable-email";
 import { requireValidBearer } from "./require-valid-bearer";
 
 const TokenQuerySchema = z.looseObject({ token: z.string().optional() });
-const { t: tAuth } = translator(hutchAuth, DEFAULT_LOCALE);
-const { t: tEmails } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t: tAuth } = readerTranslator(hutchAuth);
+const { t: tEmails } = readerTranslator(hutchEmails);
 
 const CheckoutSuccessQuerySchema = z.looseObject({ session_id: z.string().min(1) });
 const SignupQuerySchema = z.looseObject({ email: z.string().email() });
@@ -170,13 +172,14 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 		signUnsubscribeToken: deps.signUnsubscribeToken,
 	});
 
-	const sendVerificationEmail = (userId: UserId, email: string): Promise<void> => {
+	const sendVerificationEmail = (recipient: { userId: UserId; email: string; locale: SupportedLocale }): Promise<void> => withReaderLocale(recipient.locale, () => {
+		const { userId, email } = recipient;
 		return deps.createVerificationToken({ userId, email })
 			.then((token) => {
 				const verifyUrl = `${deps.baseUrl}/verify-email?token=${token}`;
 				const html = buildVerificationEmailHtml(verifyUrl);
 				return deps.sendEmail({
-					from: FOUNDER_SENDER,
+					from: founderSender(),
 					to: email,
 					subject: tEmails("verificationEmail.subject"),
 					html,
@@ -185,7 +188,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 			.catch((err) => {
 				deps.logError("[Email] Verification email failed", err instanceof Error ? err : new Error(String(err)));
 			});
-	};
+	});
 
 	router.get("/login", async (req: Request, res: Response) => {
 		if (req.userId) {
@@ -350,7 +353,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 					break;
 				case "field-errors":
 					logSignupAttempt(
-						result.errors.some((e) => e.message === DISPOSABLE_EMAIL_MESSAGE)
+						result.errors.some((e) => e.message === disposableEmailMessage())
 							? SIGNUP_OUTCOMES.disposableEmail
 							: SIGNUP_OUTCOMES.invalidInput,
 					);
@@ -382,7 +385,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 		const oauthClientId = oauthClientIdFrom(returnUrl);
 		const signupOAuthClientId = oauthClientId ?? null;
 
-		const created = await deps.createUserWithPasswordHash({ email, passwordHash, attribution, signupOAuthClientId });
+		const created = await deps.createUserWithPasswordHash({ email, passwordHash, attribution, signupOAuthClientId, locale: readerLocaleCookie.read(req) });
 		if (!created.ok) {
 			await signInExistingAccount({ email, password });
 			return;
@@ -401,7 +404,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 		const sessionId = await deps.createSession({ userId: created.userId, emailVerified: false });
 		sessionCookie.set({ res, value: sessionId, secure: deps.secureCookies });
 		res.set("Clear-Site-Data", '"storage"');
-		await sendVerificationEmail(created.userId, email);
+		await sendVerificationEmail({ userId: created.userId, email, locale: currentReaderLocale() });
 		logSignupAttempt(SIGNUP_OUTCOMES.created);
 		deps.recordConversionEvent(
 			req,
@@ -429,7 +432,7 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 		if (trialEndsAt === undefined || Date.parse(trialEndsAt) <= deps.now().getTime()) {
 			return tAuth("checkoutReturn.notPaid.noTrial");
 		}
-		return tAuth("checkoutReturn.notPaid.trial", { trialEnd: toAbsoluteDate({ iso: trialEndsAt }).label });
+		return tAuth("checkoutReturn.notPaid.trial", { trialEnd: toAbsoluteDate({ iso: trialEndsAt, locale: currentReaderLocale() }).label });
 	}
 
 	router.get("/auth/checkout/success", async (req: Request, res: Response) => {
@@ -572,9 +575,9 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 		});
 		if (subscription?.status === "trialing") {
 			assert(subscription.trialEndsAt, "a trialing subscription row always carries trialEndsAt");
-			await sendWelcomeEmail({ email: verifyResult.email, userId: verifyResult.userId, signupClient, tier: "trial", trialEndsAt: subscription.trialEndsAt });
+			await sendWelcomeEmail({ email: verifyResult.email, userId: verifyResult.userId, signupClient, tier: "trial", trialEndsAt: subscription.trialEndsAt, locale: currentReaderLocale() });
 		} else {
-			await sendWelcomeEmail({ email: verifyResult.email, userId: verifyResult.userId, signupClient, tier: "free" });
+			await sendWelcomeEmail({ email: verifyResult.email, userId: verifyResult.userId, signupClient, tier: "free", locale: currentReaderLocale() });
 		}
 
 		const sessionId = req.cookies?.[SESSION_COOKIE_NAME];

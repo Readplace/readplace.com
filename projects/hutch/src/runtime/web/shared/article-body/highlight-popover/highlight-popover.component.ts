@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HighlightId } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render } from "@packages/web-shell";
 import {
@@ -22,7 +22,7 @@ import {
 	taggedReaderViewUrl,
 } from "../../share-dialog/share-dialog.component";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const TEMPLATE = readFileSync(join(__dirname, "highlight-popover.template.html"), "utf-8");
 

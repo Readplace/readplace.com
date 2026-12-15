@@ -57,7 +57,6 @@ const { sendEmail } = initSkipReservedDomain({
 
 export const handler = initSendTrialFeedbackEmailHandler({
 	findSubscriptionByUserId: subscriptionProviders.findByUserId,
-	findEmailByUserId: auth.findEmailByUserId,
 	findArticlesByUser: articleStore.findArticlesByUser,
 	markTrialFeedbackEmailSent: subscriptionProviders.markTrialFeedbackEmailSent,
 	markTrialReminderEmailSent: subscriptionProviders.markTrialReminderEmailSent,

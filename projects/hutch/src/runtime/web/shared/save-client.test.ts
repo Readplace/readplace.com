@@ -1,7 +1,7 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import type { Request } from "express";
 
-import { NATIVE_CLIENT_HEADER } from "../onboarding/native-client";
 import { appClientOf, saveClientOf } from "./save-client";
 
 const READPLACE_IOS_APP = "Readplace/94 CFNetwork/3860.700.1 Darwin/25.6.0";

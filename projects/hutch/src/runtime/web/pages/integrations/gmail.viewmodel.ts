@@ -1,7 +1,7 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import type { EmailDeliveryMode } from "@packages/domain/inbox";
-import type { AlertVariant } from "@packages/web-shell";
+import { type AlertVariant, type AppSurface, withSurface } from "@packages/web-shell";
 import type {
 	DiscoveredGmailSender,
 	ForwardableSender,
@@ -25,10 +25,10 @@ import {
 import type { UserId } from "@packages/domain/user";
 import { INTEGRATIONS_PATH } from "./gmail-connect.url";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
-import { GMAIL_MODIFY_RECONNECT, GMAIL_UPGRADE_MESSAGE } from "./gmail-connection-access";
+import { gmailModifyReconnect, gmailUpgradeMessage } from "./gmail-connection-access";
 import { type GmailConnectionPrompt, gmailConnectionPrompt } from "./gmail-connection-prompt";
-import { GMAIL_DELIVERY_COPY } from "./gmail-delivery-copy";
-import { type FormField, gmailBodyFields, gmailGetFields, trackGmail } from "./gmail-form-fields";
+import { gmailDeliveryCopy } from "./gmail-delivery-copy";
+import { type FormField, type GmailSurfaceLinks, gmailActionOnSurface, gmailBodyFields, gmailLinksOn } from "./gmail-form-fields";
 import { gmailMappingDestination, type GmailMappingsViewModel, toGmailMappingsViewModel } from "./gmail-mappings.viewmodel";
 import { type GmailChecklistCommand, type GmailChecklistGroup, type GmailSenderChecklist, toGmailSenderChecklist } from "./gmail-sender-checklist.viewmodel";
 import {
@@ -57,7 +57,7 @@ import {
 	type GmailPollState,
 } from "./gmail.url";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 export interface GmailBannerViewModel { key: string; message: string }
 export interface GmailNoticeViewModel extends GmailBannerViewModel { variant: AlertVariant }
@@ -97,6 +97,7 @@ export interface GmailPageInput {
 	saved: number | undefined;
 	notification?: boolean;
 	focusOnOpen: boolean;
+	surface: AppSurface;
 }
 
 export type GmailDialogMode = "none" | "add" | "edit";
@@ -161,6 +162,8 @@ export interface GmailPageViewModel {
 	accountEmail: string | undefined;
 	pollState: GmailPollState | undefined;
 	integrationsPath: string;
+	inboxPath: string;
+	surface: AppSurface;
 	gatewayAddress: string;
 	mailboxUrl: string;
 	pagePath: string;
@@ -199,12 +202,14 @@ export interface GmailPageViewModel {
 
 export interface GmailPollViewModel { pollUrl: string | undefined; message: string }
 
-const STATUS_LABELS: Record<GmailConnectionState, string> = {
-	disconnected: t("gmailPage.status.notConnected"), disconnecting: t("gmailPage.status.disconnecting"), revoked: t("gmailPage.status.reconnectNeeded"),
-	"filter-failed": t("gmailPage.status.needsAttention"), "confirm-failed": t("gmailPage.status.needsAttention"),
-	"awaiting-confirmation": t("gmailPage.status.stepTwoOfTwo"),
-	"ready-to-filter": t("gmailPage.status.notForwardingYet"), filtering: t("gmailPage.status.forwarding"),
-};
+function statusLabels(): Record<GmailConnectionState, string> {
+	return {
+		disconnected: t("gmailPage.status.notConnected"), disconnecting: t("gmailPage.status.disconnecting"), revoked: t("gmailPage.status.reconnectNeeded"),
+		"filter-failed": t("gmailPage.status.needsAttention"), "confirm-failed": t("gmailPage.status.needsAttention"),
+		"awaiting-confirmation": t("gmailPage.status.stepTwoOfTwo"),
+		"ready-to-filter": t("gmailPage.status.notForwardingYet"), filtering: t("gmailPage.status.forwarding"),
+	};
+}
 
 const GMAIL_POLL_STATE_BY_STATE: Record<GmailConnectionState, GmailPollState | undefined> = {
 	disconnected: undefined, disconnecting: undefined, revoked: undefined,
@@ -217,61 +222,68 @@ export function gmailPollState(state: GmailConnectionState): GmailPollState | un
 	return GMAIL_POLL_STATE_BY_STATE[state];
 }
 
-export const GMAIL_PAGE_ERRORS: Record<GmailPageError, string> = {
-	sender_invalid: t("gmailPage.errors.senderInvalid"),
-	sender_unknown: t("gmailPage.errors.senderUnknown"),
-	metadata_required: t("gmailPage.errors.metadataRequired"),
-	readlist_invalid: t("gmailPage.errors.readlistInvalid"),
-	readlist_choice_required: t("gmailPage.errors.readlistChoiceRequired"),
-	readlist_name_invalid: t("gmailPage.errors.readlistNameInvalid", { max: READLIST_LABEL_MAX_LENGTH }),
-	readlist_limit: t("gmailPage.errors.readlistLimit", { max: READLIST_MAX_PER_USER }),
-	import_in_progress: t("gmailPage.errors.importInProgress"),
-	import_unavailable: t("gmailPage.errors.importUnavailable"),
-	import_reconnect_required: t("gmailPage.errors.importReconnectRequired"),
-	import_revoked: t("gmailPage.errors.importRevoked"),
-};
+export function gmailPageErrors(): Record<GmailPageError, string> {
+	return {
+		sender_invalid: t("gmailPage.errors.senderInvalid"),
+		sender_unknown: t("gmailPage.errors.senderUnknown"),
+		metadata_required: t("gmailPage.errors.metadataRequired"),
+		readlist_invalid: t("gmailPage.errors.readlistInvalid"),
+		readlist_choice_required: t("gmailPage.errors.readlistChoiceRequired"),
+		readlist_name_invalid: t("gmailPage.errors.readlistNameInvalid", { max: READLIST_LABEL_MAX_LENGTH }),
+		readlist_limit: t("gmailPage.errors.readlistLimit", { max: READLIST_MAX_PER_USER }),
+		import_in_progress: t("gmailPage.errors.importInProgress"),
+		import_unavailable: t("gmailPage.errors.importUnavailable"),
+		import_reconnect_required: t("gmailPage.errors.importReconnectRequired"),
+		import_revoked: t("gmailPage.errors.importRevoked"),
+	};
+}
 
-export const GMAIL_GATEWAY_DISABLED_MESSAGE =
-	t("gmailPage.gatewayDisabled");
+export function gmailGatewayDisabledMessage() {
+	return t("gmailPage.gatewayDisabled");
+}
 
-export const GMAIL_CONFIRM_FAILED_MESSAGES: Record<GmailConfirmFailureReason, string> = {
-	"token-rejected":
-		t("gmailPage.confirmFailed.tokenRejected"),
-	"not-confirmed":
-		t("gmailPage.confirmFailed.notConfirmed"),
-	"invalid-url":
-		t("gmailPage.confirmFailed.invalidUrl"),
-};
+export function gmailConfirmFailedMessages(): Record<GmailConfirmFailureReason, string> {
+	return {
+		"token-rejected":
+			t("gmailPage.confirmFailed.tokenRejected"),
+		"not-confirmed":
+			t("gmailPage.confirmFailed.notConfirmed"),
+		"invalid-url":
+			t("gmailPage.confirmFailed.invalidUrl"),
+	};
+}
 
-export const GMAIL_PAGE_NOTICES: Record<GmailPageNotice, { message: string; awaitingConfirmation?: string; variant: AlertVariant }> = {
-	connected: { message: t("gmailPage.notices.connected"), variant: "success" },
-	confirmed: { message: t("gmailPage.notices.confirmed"), variant: "success" },
-	sender_removed: { message: t("gmailPage.notices.senderRemoved"), variant: "success" },
-	sender_mapped: {
-		message: t("gmailPage.notices.senderMapped.message"),
-		awaitingConfirmation: t("gmailPage.notices.senderMapped.awaitingConfirmation"),
-		variant: "success",
-	},
-	sender_remapped: {
-		message: t("gmailPage.notices.senderRemapped.message"),
-		awaitingConfirmation: t("gmailPage.notices.senderRemapped.awaitingConfirmation"),
-		variant: "success",
-	},
-	senders_saved: {
-		message: t("gmailPage.notices.sendersSaved.message", { count: "{count}" }),
-		awaitingConfirmation: t("gmailPage.notices.sendersSaved.awaitingConfirmation", { count: "{count}" }),
-		variant: "success",
-	},
-	readlist_created: { message: t("gmailPage.notices.readlistCreated"), variant: "success" },
-	readlist_reused: { message: t("gmailPage.notices.readlistReused"), variant: "info" },
-	import_started: { message: t("gmailPage.notices.importStarted"), variant: "success" },
-	import_permission_needed: { message: t("gmailPage.notices.importPermissionNeeded"), variant: "info" },
-	import_permission_refused: { message: t("gmailPage.notices.importPermissionRefused"), variant: "warning" },
-	import_permission_granted: { message: t("gmailPage.notices.importPermissionGranted"), variant: "success" },
-	mark_permission_refused: { message: t("gmailPage.notices.markPermissionRefused"), variant: "warning" },
-	import_cancelled: { message: t("gmailPage.notices.importCancelled"), variant: "success" },
-	filter_retry_requested: { message: t("gmailPage.notices.filterRetryRequested"), variant: "info" },
-};
+export function gmailPageNotices(): Record<GmailPageNotice, { message: string; awaitingConfirmation?: string; variant: AlertVariant }> {
+	return {
+		connected: { message: t("gmailPage.notices.connected"), variant: "success" },
+		confirmed: { message: t("gmailPage.notices.confirmed"), variant: "success" },
+		sender_removed: { message: t("gmailPage.notices.senderRemoved"), variant: "success" },
+		sender_mapped: {
+			message: t("gmailPage.notices.senderMapped.message"),
+			awaitingConfirmation: t("gmailPage.notices.senderMapped.awaitingConfirmation"),
+			variant: "success",
+		},
+		sender_remapped: {
+			message: t("gmailPage.notices.senderRemapped.message"),
+			awaitingConfirmation: t("gmailPage.notices.senderRemapped.awaitingConfirmation"),
+			variant: "success",
+		},
+		senders_saved: {
+			message: t("gmailPage.notices.sendersSaved.message", { count: "{count}" }),
+			awaitingConfirmation: t("gmailPage.notices.sendersSaved.awaitingConfirmation", { count: "{count}" }),
+			variant: "success",
+		},
+		readlist_created: { message: t("gmailPage.notices.readlistCreated"), variant: "success" },
+		readlist_reused: { message: t("gmailPage.notices.readlistReused"), variant: "info" },
+		import_started: { message: t("gmailPage.notices.importStarted"), variant: "success" },
+		import_permission_needed: { message: t("gmailPage.notices.importPermissionNeeded"), variant: "info" },
+		import_permission_refused: { message: t("gmailPage.notices.importPermissionRefused"), variant: "warning" },
+		import_permission_granted: { message: t("gmailPage.notices.importPermissionGranted"), variant: "success" },
+		mark_permission_refused: { message: t("gmailPage.notices.markPermissionRefused"), variant: "warning" },
+		import_cancelled: { message: t("gmailPage.notices.importCancelled"), variant: "success" },
+		filter_retry_requested: { message: t("gmailPage.notices.filterRetryRequested"), variant: "info" },
+	};
+}
 
 const READLIST_PICKER_ERRORS: ReadonlySet<string> = new Set(["readlist_invalid", "readlist_name_invalid", "readlist_limit"]);
 
@@ -335,13 +347,13 @@ function bannerKeys(input: { error: string | undefined; notice: string | undefin
 }
 
 function errorBanners(key: string | undefined): GmailBannerViewModel[] {
-	return Object.entries(GMAIL_PAGE_ERRORS)
+	return Object.entries(gmailPageErrors())
 		.filter(([errorKey]) => errorKey === key)
 		.map(([errorKey, message]) => ({ key: errorKey, message }));
 }
 
 function noticeBanners(input: { key: string | undefined; awaitingConfirmation: boolean; saved: number | undefined }): GmailNoticeViewModel[] {
-	return Object.entries(GMAIL_PAGE_NOTICES)
+	return Object.entries(gmailPageNotices())
 		.filter(([noticeKey, notice]) => noticeKey === input.key && (input.saved !== undefined || !notice.message.includes("{count}")))
 		.map(([noticeKey, notice]) => ({
 			key: noticeKey,
@@ -350,22 +362,24 @@ function noticeBanners(input: { key: string | undefined; awaitingConfirmation: b
 		}));
 }
 
-const GMAIL_POLL_COPY: Record<GmailPollState, { watching: string; exhausted: string }> = {
-	"awaiting-confirmation": {
-		watching: t("gmailPage.poll.awaitingConfirmation.watching"),
-		exhausted: t("gmailPage.poll.awaitingConfirmation.exhausted"),
-	},
-	"confirm-failed": {
-		watching: t("gmailPage.poll.confirmFailed.watching"),
-		exhausted: t("gmailPage.poll.confirmFailed.exhausted"),
-	},
-};
-
-export function toGmailPollViewModel(input: { pollCount: number; state: GmailPollState; picker?: GmailPickerState }): GmailPollViewModel {
-	const canPoll = input.pollCount < GMAIL_CONFIRM_MAX_POLLS;
-	const copy = GMAIL_POLL_COPY[input.state];
+function gmailPollCopy(): Record<GmailPollState, { watching: string; exhausted: string }> {
 	return {
-		pollUrl: canPoll ? buildGmailStatusUrl({ pollCount: input.pollCount + 1, state: input.state, picker: input.picker }) : undefined,
+		"awaiting-confirmation": {
+			watching: t("gmailPage.poll.awaitingConfirmation.watching"),
+			exhausted: t("gmailPage.poll.awaitingConfirmation.exhausted"),
+		},
+		"confirm-failed": {
+			watching: t("gmailPage.poll.confirmFailed.watching"),
+			exhausted: t("gmailPage.poll.confirmFailed.exhausted"),
+		},
+	};
+}
+
+export function toGmailPollViewModel(input: { pollCount: number; state: GmailPollState; picker?: GmailPickerState; surface: AppSurface }): GmailPollViewModel {
+	const canPoll = input.pollCount < GMAIL_CONFIRM_MAX_POLLS;
+	const copy = gmailPollCopy()[input.state];
+	return {
+		pollUrl: canPoll ? withSurface(buildGmailStatusUrl({ pollCount: input.pollCount + 1, state: input.state, picker: input.picker }), input.surface) : undefined,
 		message: canPoll ? copy.watching : copy.exhausted,
 	};
 }
@@ -375,6 +389,7 @@ function readlistPicker(input: {
 	state: GmailPickerState;
 	selected: readonly ReadlistRef[];
 	pending: boolean;
+	links: GmailSurfaceLinks;
 }): GmailReadlistPickerViewModel {
 	const { readlist: _readlist, import: _import, readlist_name: _name, delivery: _delivery, sender: _sender, added: _added, search: _search, ...fieldsState } = input.state;
 	return {
@@ -389,12 +404,12 @@ function readlistPicker(input: {
 		})),
 		pagePath: GMAIL_PATH,
 		canCreate: !input.page.readlistLimitReached,
-		createAction: trackGmail(GMAIL_READLIST_CREATE_PATH, "create-readlist"),
-		fields: gmailGetFields(fieldsState, "choose-readlists"),
+		createAction: input.links.track(GMAIL_READLIST_CREATE_PATH, "create-readlist"),
+		fields: input.links.getFields(fieldsState, "choose-readlists"),
 		confirmLabel: input.pending ? t("gmailPage.confirmReadlists") : t("gmailPage.applyReadlists"),
 		readlistName: input.page.state.readlist_name ?? "",
 		nameMaxLength: READLIST_LABEL_MAX_LENGTH,
-		limitMessage: GMAIL_PAGE_ERRORS.readlist_limit,
+		limitMessage: gmailPageErrors().readlist_limit,
 	};
 }
 
@@ -404,9 +419,10 @@ function saveFor(input: {
 	pending: boolean;
 	invalid: boolean;
 	autofocus: boolean;
+	links: GmailSurfaceLinks;
 }): GmailSaveViewModel {
 	return {
-		action: trackGmail(GMAIL_SENDER_ADD_PATH, "save-mapping"),
+		action: input.links.track(GMAIL_SENDER_ADD_PATH, "save-mapping"),
 		offerImport: input.offerImport,
 		importChecked: input.state.import === "1",
 		disabled: input.pending || input.invalid,
@@ -445,6 +461,7 @@ function dialogFor(input: {
 	saved: number | undefined;
 	awaitingConfirmation: boolean;
 	candidates: ReadonlyMap<ForwardableSender, GmailSenderCandidate>;
+	links: GmailSurfaceLinks;
 }): GmailDialogViewModel {
 	const page = input.banners.page;
 	const closed = buildGmailUrl({
@@ -461,8 +478,8 @@ function dialogFor(input: {
 		key: edited === undefined ? "gmail-add" : "gmail-edit",
 		title: edited === undefined ? t("gmailPage.dialogTitle.add") : t("gmailPage.dialogTitle.edit", { sender: (editedCandidate === undefined ? undefined : gmailSenderName(editedCandidate)) ?? edited }),
 		opener: edited ?? "add",
-		closeHref: trackGmail(closed, "close-dialog"),
-		cancelHref: trackGmail(closed, "cancel-dialog"),
+		closeHref: input.links.track(closed, "close-dialog"),
+		cancelHref: input.links.track(closed, "cancel-dialog"),
 		senderFields: edited === undefined ? [] : [{ name: "sender", value: edited }, ...(input.state.search === undefined ? [] : [{ name: "search", value: input.state.search }])],
 		alerts: errorBanners(input.banners.dialog.error),
 		notices: noticeBanners({ key: input.banners.dialog.notice, awaitingConfirmation: input.awaitingConfirmation, saved: input.saved }),
@@ -476,8 +493,8 @@ function deliveryChoice(input: { state: GmailPickerState; sender: GmailMapping |
 	return {
 		options: DELIVERY_ORDER.map((value) => ({
 			value,
-			label: GMAIL_DELIVERY_COPY[value].option,
-			description: GMAIL_DELIVERY_COPY[value].description,
+			label: gmailDeliveryCopy()[value].option,
+			description: gmailDeliveryCopy()[value].description,
 			checked: value === chosen,
 		})),
 	};
@@ -498,6 +515,11 @@ function readlistChoice(input: GmailPageInput, sender: GmailMapping | undefined)
 const LIVE_FIELDS: ReadonlySet<string> = new Set(["sender", "added"]);
 
 export function toGmailPageViewModel(input: GmailPageInput): GmailPageViewModel {
+	const links = gmailLinksOn(input.surface);
+	const prompt = (built: GmailConnectionPrompt): GmailConnectionPrompt => ({
+		...built,
+		actions: built.actions.map((action) => gmailActionOnSurface(action, input.surface)),
+	});
 	const state = gmailConnectionState(input.connection);
 	const pollState = gmailPollState(state);
 	const revoked = state === "revoked";
@@ -539,53 +561,55 @@ export function toGmailPageViewModel(input: GmailPageInput): GmailPageViewModel 
 		const poll = new URL(buildGmailUrl({ ...pollPicker, discovery: "started" }), "https://readplace.com");
 		poll.pathname = GMAIL_SENDERS_PATH;
 		poll.searchParams.set("poll", String(nextPoll));
-		return `${poll.pathname}${poll.search}`;
+		return links.mark(`${poll.pathname}${poll.search}`);
 	};
 	const showStep = pollState !== undefined && input.gatewayLive;
 	const commitVariant = showStep ? "neutral" : "primary";
 	const offerImport = ticked.length === 0 || ticked.some((email) => !tickedMapped.some((sender) => sender.senderEmail === email));
-	const save = saveFor({ state: pickerState, offerImport, pending, invalid, autofocus: focus === "save" });
-	const searchFields = gmailGetFields(pickerState, "search-senders");
+	const save = saveFor({ state: pickerState, offerImport, pending, invalid, autofocus: focus === "save", links });
+	const searchFields = links.getFields(pickerState, "search-senders");
 	return {
-		state, stateModifier: `gmail__status--${state}`, statusLabel: STATUS_LABELS[state], accountEmail: input.connection.accountEmail, pollState,
-		integrationsPath: trackGmail(INTEGRATIONS_PATH, "back-to-newsletters"),
+		state, stateModifier: `gmail__status--${state}`, statusLabel: statusLabels()[state], accountEmail: input.connection.accountEmail, pollState,
+		integrationsPath: links.track(INTEGRATIONS_PATH, "back-to-newsletters"),
+		inboxPath: links.track("/inbox", "inbox"),
+		surface: input.surface,
 		gatewayAddress: input.connection.gatewayAddress, mailboxUrl: buildGmailMailboxUrl(input.connection.accountEmail),
-		pickerState, pagePath: GMAIL_PATH, pageUrl: buildGmailUrl({ ...pickerState, discovery: "started" }), searchPath: GMAIL_SENDERS_PATH,
-		discoveryAction: trackGmail(GMAIL_DISCOVERY_START_PATH, "load-senders"),
+		pickerState, pagePath: GMAIL_PATH, pageUrl: links.mark(buildGmailUrl({ ...pickerState, discovery: "started" })), searchPath: GMAIL_SENDERS_PATH,
+		discoveryAction: links.track(GMAIL_DISCOVERY_START_PATH, "load-senders"),
 		discoveryFields: gmailBodyFields(discoveryState),
-		disconnectAction: trackGmail(GMAIL_DISCONNECT_PATH, "disconnect"),
-		reconnect: gmailConnectionPrompt({
+		disconnectAction: links.track(GMAIL_DISCONNECT_PATH, "disconnect"),
+		reconnect: prompt(gmailConnectionPrompt({
 			canConnectGmail: input.canConnectGmail,
 			message: t("gmailPage.reconnect.revoked"),
 			content: "reconnect", label: t("gmailPage.reconnect.action"), variant: "primary", fields: [],
 			lock: { offer: input.offer, controlClass: "btn btn--primary" },
-		}),
-		metadataReconnect: gmailConnectionPrompt({
+		})),
+		metadataReconnect: prompt(gmailConnectionPrompt({
 			canConnectGmail: input.canConnectGmail,
 			message: t("gmailPage.reconnect.senderAccess"),
 			content: "grant-sender-access", label: t("gmailPage.reconnect.action"), variant: commitVariant, fields: [],
 			lock: { offer: input.offer, controlClass: `btn btn--${commitVariant}` },
-		}),
-		modifyReconnect: gmailConnectionPrompt({
+		})),
+		modifyReconnect: prompt(gmailConnectionPrompt({
 			canConnectGmail: input.canConnectGmail,
-			message: GMAIL_MODIFY_RECONNECT.message,
-			content: "grant-modify-access", label: GMAIL_MODIFY_RECONNECT.label, variant: commitVariant, fields: [{ name: "intent", value: "modify" }],
+			message: gmailModifyReconnect().message,
+			content: "grant-modify-access", label: gmailModifyReconnect().label, variant: commitVariant, fields: [{ name: "intent", value: "modify" }],
 			lock: { offer: input.offer, controlClass: `btn btn--${commitVariant}` },
-		}),
-		upgrade: gmailConnectionPrompt({
+		})),
+		upgrade: prompt(gmailConnectionPrompt({
 			canConnectGmail: false,
-			message: GMAIL_UPGRADE_MESSAGE,
+			message: gmailUpgradeMessage(),
 			content: "add-newsletters", label: t("gmailPage.addNewsletters"), variant: "primary", fields: [],
 			lock: { offer: input.offer, controlClass: "btn btn--primary" },
-		}),
+		})),
 		showStep,
 		showUpgrade: input.paidFeaturesLocked,
 		showSenders,
 		showReconnect: revoked,
 		showMetadataReconnect: !input.paidFeaturesLocked && !revoked && (!input.metadataScopeGranted || input.discovery.requiresReconnect === true),
 		showModifyReconnect: !input.paidFeaturesLocked && !revoked && input.metadataScopeGranted && input.discovery.requiresReconnect !== true && !input.modifyScopeGranted,
-		autoDiscoverAction: input.paidFeaturesLocked || input.discoveryStarted || input.discovery.state !== "idle" ? undefined : GMAIL_DISCOVERY_START_PATH,
-		dialog: dialogFor({ mode, state: pickerState, ticked, banners, saved: input.saved, awaitingConfirmation: pollState !== undefined, candidates }),
+		autoDiscoverAction: input.paidFeaturesLocked || input.discoveryStarted || input.discovery.state !== "idle" ? undefined : links.mark(GMAIL_DISCOVERY_START_PATH),
+		dialog: dialogFor({ mode, state: pickerState, ticked, banners, saved: input.saved, awaitingConfirmation: pollState !== undefined, candidates, links }),
 		senderPicker: { open: focus === "search", searchAutofocus: focus === "search" },
 		search: pickerState.search ?? "",
 		searchFields: searchFields.filter((field) => field.name !== "search" && field.name !== "discovery_after" && !LIVE_FIELDS.has(field.name)),
@@ -602,11 +626,11 @@ export function toGmailPageViewModel(input: GmailPageInput): GmailPageViewModel 
 			listed: input.listed,
 			knownCount: checklist.knownCount,
 			pollUrl,
-			track: ({ href, content }) => trackGmail(href, content),
+			track: ({ href, content }) => links.track(href, content),
 		}),
 		checklist: focus === "checklist" ? { ...checklist, groups: focusChecklist(checklist.groups) } : checklist,
 		results,
-		readlistPicker: readlistPicker({ page: input, state: pickerState, selected: selectedReadlists, pending }),
+		readlistPicker: readlistPicker({ page: input, state: pickerState, selected: selectedReadlists, pending, links }),
 		delivery: deliveryChoice({ state: pickerState, sender: anchor }),
 		save,
 		mappings: toGmailMappingsViewModel({
@@ -626,11 +650,12 @@ export function toGmailPageViewModel(input: GmailPageInput): GmailPageViewModel 
 			importsPollCount: input.importsPollCount,
 			discoveryStarted: input.discoveryStarted,
 			addVariant: commitVariant,
+			surface: input.surface,
 		}),
 		alerts: [
-			...(input.gatewayLive ? [] : [{ key: "gateway_disabled", message: GMAIL_GATEWAY_DISABLED_MESSAGE }]),
+			...(input.gatewayLive ? [] : [{ key: "gateway_disabled", message: gmailGatewayDisabledMessage() }]),
 			...errorBanners(banners.page.error),
-			...(input.connection.lastConfirmError === undefined ? [] : [{ key: "confirm_failed", message: GMAIL_CONFIRM_FAILED_MESSAGES[input.connection.lastConfirmError.reason] }]),
+			...(input.connection.lastConfirmError === undefined ? [] : [{ key: "confirm_failed", message: gmailConfirmFailedMessages()[input.connection.lastConfirmError.reason] }]),
 		],
 		notices: noticeBanners({ key: banners.page.notice, awaitingConfirmation: pollState !== undefined, saved: input.saved }),
 	};

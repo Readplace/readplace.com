@@ -1,3 +1,4 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
@@ -7,10 +8,7 @@ import {
 	createDefaultTestAppFixture,
 } from "@packages/test-fixtures";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
-import {
-	HOME_READLIST_HEADER, NATIVE_CLIENT_HEADER,
-	SAVE_CONTINUITY_HEADER,
-} from "../../onboarding/native-client";
+import { HOME_READLIST_HEADER, SAVE_CONTINUITY_HEADER } from "../../onboarding/native-client";
 import { SIREN_DISCOVERY_MAX_AGE_SECONDS } from "../../siren-discovery-cache";
 import { createAccessToken } from "../../test-helpers/oauth-token";
 import { useTestServer, loginAgent } from "../../../test-app";
@@ -39,6 +37,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 		);
 		expect(varyFields(response.headers.vary)).toEqual([
 			"accept",
+			"accept-language",
 			"origin",
 			"authorization",
 			"user-agent",
@@ -104,6 +103,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 		]);
 		expect(varyFields(response.headers.vary)).toEqual([
 			"accept",
+			"accept-language",
 			"origin",
 			"authorization",
 			"user-agent",
@@ -126,6 +126,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 		expect(response.headers["cache-control"]).toBe("private, no-cache");
 		expect(varyFields(response.headers.vary)).toEqual([
 			"accept",
+			"accept-language",
 			"origin",
 			"authorization",
 			"user-agent",
@@ -195,7 +196,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 
 		expect(response.status).toBe(200);
 		expect(response.headers["cache-control"]).toBe("private, max-age=5");
-		expect(varyFields(response.headers.vary)).toEqual(["accept", "origin", "cookie"]);
+		expect(varyFields(response.headers.vary)).toEqual(["accept", "accept-language", "origin", "cookie"]);
 		const etag = response.headers.etag;
 		assert(etag, "the browser listing must carry an ETag so a stale copy can revalidate");
 		expect(etag.startsWith('W/"')).toBe(true);

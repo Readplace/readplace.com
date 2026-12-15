@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import type { Request, RequestHandler, Response, Router } from "express";
 import { z } from "zod";
-import { parsePollParam, sendComponent } from "@packages/web-shell";
+import { isAppShell, parsePollParam, requireCspNonce, sendComponent, surfaceOf } from "@packages/web-shell";
 import {
 	GMAIL_HISTORY_IMPORT_MAX_POLLS,
 	gmailConnectionState,
@@ -16,7 +16,7 @@ import type { UserId } from "@packages/domain/user";
 import { GMAIL_MESSAGE_READ_SCOPES, GMAIL_METADATA_SCOPE, GMAIL_MODIFY_SCOPE } from "@packages/provider-contracts/gmail-oauth";
 import { type GetEffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
 import { initMapSenderToReadlist } from "../../../domain/gmail/resolve-readlist-mapping";
-import { Base } from "../../base.component";
+import { Base, ChromelessPage } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
 import { redirectFullPage } from "../../hx-redirect-page";
 import { upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
@@ -32,7 +32,7 @@ import {
 	GmailPollStateSchema,
 	parseGmailPickerState,
 } from "./gmail.url";
-import { gmailPollState, toGmailPageViewModel, toGmailPollViewModel } from "./gmail.viewmodel";
+import { type GmailPageViewModel, gmailPollState, toGmailPageViewModel, toGmailPollViewModel } from "./gmail.viewmodel";
 import { buildIntegrationsUrl, INTEGRATIONS_PATH } from "./gmail-connect.url";
 import { parseGmailChecklistCommand } from "./gmail-checklist-command";
 import { canConnectGmail } from "./gmail-connection-access";
@@ -151,7 +151,22 @@ export function registerGmailPageRoutes(
 			saved: saved.success ? saved.data : undefined,
 			notification: queryValue(req, "notification") === "1",
 			focusOnOpen: req.get("HX-Target") !== GMAIL_DIALOG_BODY_ID,
+			surface: surfaceOf(req),
 		});
+	};
+
+	const sendGmailPage = async (req: Request, res: Response, vm: GmailPageViewModel): Promise<void> => {
+		const bannerState = await context.buildBannerState(req, { upgradeSource: "connectors" });
+		if (isAppShell(req)) {
+			sendComponent(req, res, ChromelessPage(GmailPage(vm), {
+				changelogBanner: bannerState.changelogBanner,
+				currentPath: bannerState.currentPath,
+				appearance: bannerState.appearance,
+				cspNonce: requireCspNonce(req),
+			}));
+			return;
+		}
+		sendComponent(req, res, Base(GmailPage(vm), bannerState));
 	};
 
 	router.get("/gmail", requireGmailAuth, connected, async (req: Request, res: Response) => {
@@ -165,14 +180,14 @@ export function registerGmailPageRoutes(
 			}
 			res.set("HX-Push-Url", vm.pageUrl);
 		}
-		sendComponent(req, res, Base(GmailPage(vm), await context.buildBannerState(req, { upgradeSource: "connectors" })));
+		await sendGmailPage(req, res, vm);
 	});
 
 	router.get("/gmail/senders", requireAuth, connected, async (req: Request, res: Response) => {
 		const vm = await readPage(req);
 		res.set("Cache-Control", "private, no-store");
 		if (req.get("HX-Request") !== "true") {
-			sendComponent(req, res, Base(GmailPage(vm), await context.buildBannerState(req, { upgradeSource: "connectors" })));
+			await sendGmailPage(req, res, vm);
 			return;
 		}
 		if (queryValue(req, "poll") !== undefined) {
@@ -211,7 +226,7 @@ export function registerGmailPageRoutes(
 		}
 		const pollCount = parsePollParam(req.query.poll, GMAIL_CONFIRM_MAX_POLLS);
 		res.status(200).set("Cache-Control", "private, no-cache").type("html")
-			.send(renderGmailPoll(toGmailPollViewModel({ pollCount, state: pollState, picker: parseGmailPickerState(req.query) })));
+			.send(renderGmailPoll(toGmailPollViewModel({ pollCount, state: pollState, picker: parseGmailPickerState(req.query), surface: surfaceOf(req) })));
 	});
 
 	router.post("/gmail/senders/add", write, connected, async (req: Request, res: Response) => {

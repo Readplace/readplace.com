@@ -1,10 +1,10 @@
 import { displayMinutes } from "@packages/media-contracts";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { type LocalTime, toAbsoluteDateTime } from "@packages/web-shell";
 import { z } from "zod";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 const TranscriptRefusalReasonSchema = z.enum([
 	"transcript-quota",
@@ -33,7 +33,7 @@ export function uploadRefusalCopyOf(allowanceSeconds: number): Record<Transcript
 }
 
 export function bookQuotaMessageOf(retryAt: Date): string {
-	const label = toAbsoluteDateTime({ iso: retryAt.toISOString() }).label;
+	const label = toAbsoluteDateTime({ iso: retryAt.toISOString(), locale: currentReaderLocale() }).label;
 	return `${t("upload.refusal.bookQuota.before")} ${label}${t("upload.refusal.bookQuota.after")}`;
 }
 
@@ -46,7 +46,7 @@ export function uploadRefusalOf(params: {
 	allowanceSeconds: number;
 }): UploadRefusal | undefined {
 	const bookQuota = BookQuotaQuery.safeParse(params.query);
-	if (bookQuota.success) return { reason: "book-quota", retryAt: toAbsoluteDateTime({ iso: bookQuota.data.retry_at }) };
+	if (bookQuota.success) return { reason: "book-quota", retryAt: toAbsoluteDateTime({ iso: bookQuota.data.retry_at, locale: currentReaderLocale() }) };
 	const transcript = TranscriptRefusalQuery.safeParse(params.query);
 	if (!transcript.success) return undefined;
 	return {

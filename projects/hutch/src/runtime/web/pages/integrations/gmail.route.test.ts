@@ -2227,8 +2227,10 @@ describe("Automatic Gmail updates", () => {
 	});
 });
 
+const NOT_INCLUDED = "Connecting Gmail isn't included in your plan.";
+
 describe("Free-plan and locked readers", () => {
-	it.each([1, -1])("offers a tracked upgrade for a revoked connection when the trial ends in %s days", async (trialDays) => {
+	it.each([1, -1])("tells an in-app reader a revoked connection can't be reconnected on their plan, with no upgrade, when the trial ends in %s days", async (trialDays) => {
 		const { agent, gmail, userId, harness } = await connectedAgent();
 		await harness.subscriptionProviders.upsertTrialing({ userId, trialEndsAt: new Date(Date.now() + trialDays * ONE_DAY_MS).toISOString() });
 		await gmail.bundle.gmailConnectionStore.markRevoked({ userId, reason: "invalid-grant" });
@@ -2238,43 +2240,31 @@ describe("Free-plan and locked readers", () => {
 		const doc = load(response.text);
 		const reconnect = doc.querySelector("[data-test-gmail-reconnect]");
 		assert(reconnect);
-		expect(reconnect.querySelector(".gmail__step-copy")?.textContent).toBe("Gmail integration is only available with an active paid subscription.");
-		const button = reconnect.querySelector('[data-test-gmail-connection-action="upgrade-gmail"]');
-		assert(button);
-		expect(button.textContent).toBe("Upgrade");
-		const form = button.closest("form");
-		assert(form);
-		expect(form.getAttribute("method")).toBe("GET");
-		expect(form.getAttribute("action")).toBe("/account/plans?utm_source=integrations-gmail&utm_medium=internal&utm_content=upgrade-gmail");
-		expect(hiddenFields(form)).toEqual({ utm_source: "integrations-gmail", utm_medium: "internal", utm_content: "upgrade-gmail" });
+		expect(reconnect.querySelector(".gmail__step-copy")?.textContent).toBe(NOT_INCLUDED);
+		expect(Array.from(reconnect.querySelectorAll("[data-test-gmail-connection-action]"), (action) => action.getAttribute("data-test-gmail-connection-action"))).toEqual([]);
+		expect(Array.from(doc.querySelectorAll("a[href], form[action]"), (link) => link.getAttribute("href") ?? link.getAttribute("action")).filter((href) => href?.startsWith("/account/plans"))).toEqual([]);
 		const disconnect = doc.querySelector("[data-test-gmail-disconnect]")?.closest("form");
 		assert(disconnect);
-		expect(disconnect.getAttribute("action")).toBe("/newsletters/gmail/disconnect?utm_source=integrations-gmail&utm_medium=internal&utm_content=disconnect");
+		expect(disconnect.getAttribute("action")).toBe("/newsletters/gmail/disconnect?utm_source=integrations-gmail&utm_medium=internal&utm_content=disconnect&platform=ios");
 	});
 
-	it("offers upgrade for missing metadata permission and in a discovery reconnect fragment", async () => {
+	it("tells an in-app reader missing metadata permission isn't included, in the page and a discovery reconnect fragment", async () => {
 		const { agent, gmail, userId, harness, gatewayAddress } = await connectedAgent({ scope: GMAIL_SETTINGS_SCOPE });
 		await harness.subscriptionProviders.upsertTrialing({ userId, trialEndsAt: new Date(Date.now() + ONE_DAY_MS).toISOString() });
 		const doc = load((await agent.get(`${GMAIL}?platform=ios`)).text);
 		const metadata = doc.querySelector("[data-test-gmail-metadata-reconnect]");
 		assert(metadata);
-		expect(metadata.querySelector(".gmail__step-copy")?.textContent).toBe("Gmail integration is only available with an active paid subscription.");
-		const upgrade = metadata.querySelector('[data-test-gmail-connection-action="upgrade-gmail"]')?.closest("form");
-		assert(upgrade);
-		expect(upgrade.getAttribute("method")).toBe("GET");
-		expect(hiddenFields(upgrade)).toEqual({ utm_source: "integrations-gmail", utm_medium: "internal", utm_content: "upgrade-gmail" });
+		expect(metadata.querySelector(".gmail__step-copy")?.textContent).toBe(NOT_INCLUDED);
+		expect(Array.from(metadata.querySelectorAll("[data-test-gmail-connection-action]"), (action) => action.getAttribute("data-test-gmail-connection-action"))).toEqual([]);
 
 		await seedDiscovery({ gmail, userId, gatewayAddress, senders: [], generation: "upgrade-reconnect", state: "running" });
 		await gmail.bundle.gmailDiscoveryStore.failDiscovery({ userId, generation: "upgrade-reconnect", error: "invalid_grant", requiresReconnect: true });
 		const fragment = load((await agent.get(`${GMAIL}/senders?discovery=started&poll=1&platform=ios`).set("HX-Request", "true")).text);
-		expect(fragment.querySelector("[data-test-gmail-discovery-status]")?.textContent).toBe("Gmail integration is only available with an active paid subscription.");
-		const reconnect = senderStatus(fragment).querySelector('[data-test-gmail-connection-action="upgrade-gmail"]')?.closest("form");
-		assert(reconnect);
-		expect(reconnect.getAttribute("method")).toBe("GET");
-		expect(hiddenFields(reconnect)).toEqual({ utm_source: "integrations-gmail", utm_medium: "internal", utm_content: "upgrade-gmail" });
+		expect(fragment.querySelector("[data-test-gmail-discovery-status]")?.textContent).toBe(NOT_INCLUDED);
+		expect(Array.from(senderStatus(fragment).querySelectorAll("[data-test-gmail-connection-action]"), (action) => action.getAttribute("data-test-gmail-connection-action"))).toEqual([]);
 	});
 
-	it.each([1, -1])("offers upgrade instead of new import permission in pages and fragments when the trial ends in %s days", async (trialDays) => {
+	it.each([1, -1])("tells an in-app reader new import permission isn't included, in pages and fragments when the trial ends in %s days", async (trialDays) => {
 		const { agent, harness, userId, mapSender, seedJob } = await connectedAgent();
 		const destination = await mapSender(TLDR, "default");
 		await seedJob({ sender: TLDR, destination, state: "awaiting-permission" });
@@ -2286,12 +2276,8 @@ describe("Free-plan and locked readers", () => {
 			const mapping = row(load(response.text), TLDR);
 			const consent = mapping.querySelector("[data-test-gmail-import-consent]");
 			assert(consent);
-			expect(consent.querySelector(".gmail-mappings__consent-copy")?.textContent).toBe("Gmail integration is only available with an active paid subscription.");
-			const form = consent.querySelector('[data-test-gmail-mapping-action="upgrade-gmail"]')?.closest("form");
-			assert(form);
-			expect(form.getAttribute("method")).toBe("GET");
-			expect(form.getAttribute("action")).toBe("/account/plans?utm_source=integrations-gmail&utm_medium=internal&utm_content=upgrade-gmail");
-			expect(hiddenFields(form)).toEqual({ utm_source: "integrations-gmail", utm_medium: "internal", utm_content: "upgrade-gmail" });
+			expect(consent.querySelector(".gmail-mappings__consent-copy")?.textContent).toBe(NOT_INCLUDED);
+			expect(Array.from(consent.querySelectorAll("[data-test-gmail-mapping-action]"), (action) => action.getAttribute("data-test-gmail-mapping-action"))).toEqual([]);
 			expect(rowActionKeys(mapping)).toEqual(trialDays > 0 ? ["edit", "cancel-import", "remove"] : ["cancel-import", "remove"]);
 		}
 	});

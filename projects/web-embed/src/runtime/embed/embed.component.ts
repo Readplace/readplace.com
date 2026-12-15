@@ -13,21 +13,26 @@ import {
 	renderCanonicalSnippet,
 	renderLiveSnippet,
 } from "./snippet.component";
-import { DEFAULT_LOCALE } from "@packages/translations/locale";
-import { translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { webEmbed } from "@packages/translations/web-embed";
 
-const { t } = translator(webEmbed, DEFAULT_LOCALE);
+const { t } = readerTranslator(webEmbed);
 
 const EMBED_TEMPLATE = readFileSync(join(__dirname, "embed.template.html"), "utf-8");
 
 const CANONICAL_EMBED_ORIGIN = "https://readplace.com/embed";
 
-const PRIVACY_STATEMENT = t("embed.privacy.statement");
+function privacyStatement(): string {
+	return t("embed.privacy.statement");
+}
 
-const INVALID_PAGE_URL_MESSAGE = t("embed.variants.invalidUrl");
+function invalidPageUrlMessage(): string {
+	return t("embed.variants.invalidUrl");
+}
 
-const SNIPPET_SIZE_LIMIT = t("embed.sizeLimit", { kilobytes: SNIPPET_MAX_BYTES / 1024 });
+function snippetSizeLimit(): string {
+	return t("embed.sizeLimit", { kilobytes: SNIPPET_MAX_BYTES / 1024 });
+}
 
 interface EmbedVariant {
 	id: SnippetVariant;
@@ -35,23 +40,25 @@ interface EmbedVariant {
 	note: string;
 }
 
-const EMBED_VARIANTS: readonly EmbedVariant[] = [
-	{
-		id: "a",
-		name: t("embed.variants.a.name"),
-		note: t("embed.variants.a.note"),
-	},
-	{
-		id: "b",
-		name: t("embed.variants.b.name"),
-		note: t("embed.variants.b.note"),
-	},
-	{
-		id: "c",
-		name: t("embed.variants.c.name"),
-		note: t("embed.variants.c.note"),
-	},
-];
+function embedVariants(): readonly EmbedVariant[] {
+	return [
+		{
+			id: "a",
+			name: t("embed.variants.a.name"),
+			note: t("embed.variants.a.note"),
+		},
+		{
+			id: "b",
+			name: t("embed.variants.b.name"),
+			note: t("embed.variants.b.note"),
+		},
+		{
+			id: "c",
+			name: t("embed.variants.c.name"),
+			note: t("embed.variants.c.note"),
+		},
+	];
+}
 
 const CUSTOMISE_SNIPPETS_HREF = withInternalTracking("/embed", {
 	source: "embed-variants",
@@ -80,7 +87,7 @@ function pageUrlView(pageUrl: EmbedPageUrl): PageUrlView {
 	if (pageUrl.kind === "invalid") {
 		return {
 			snippetPageUrl: PAGE_URL_PLACEHOLDER,
-			field: { value: pageUrl.raw, ariaInvalid: "true", error: INVALID_PAGE_URL_MESSAGE },
+			field: { value: pageUrl.raw, ariaInvalid: "true", error: invalidPageUrlMessage() },
 		};
 	}
 	return {
@@ -90,7 +97,7 @@ function pageUrlView(pageUrl: EmbedPageUrl): PageUrlView {
 }
 
 function bytesLabel(source: string): string {
-	return t("embed.variants.bytes", { size: byteLength(source).toLocaleString(DEFAULT_LOCALE) });
+	return t("embed.variants.bytes", { size: byteLength(source).toLocaleString(currentReaderLocale()) });
 }
 
 export interface EmbedPageInput {
@@ -102,7 +109,7 @@ export function EmbedPage(input: EmbedPageInput): PageBody {
 	const livePageUrl = `${input.embedOrigin}/`;
 	const view = pageUrlView(input.pageUrl);
 
-	const variants = EMBED_VARIANTS.map((variant) => {
+	const variants = embedVariants().map((variant) => {
 		const source = renderCanonicalSnippet({ variant: variant.id, pageUrl: view.snippetPageUrl });
 		const codeId = `snippet-${variant.id}-code`;
 		return {
@@ -133,7 +140,7 @@ export function EmbedPage(input: EmbedPageInput): PageBody {
 			embedOrigin: input.embedOrigin,
 			tracking: { source: "embed-hero", content: "save-demo" },
 		}),
-		sizeLimit: SNIPPET_SIZE_LIMIT,
+		sizeLimit: snippetSizeLimit(),
 		customiseInputs: CUSTOMISE_SNIPPETS_INPUTS,
 		field: view.field,
 		variants,
@@ -142,14 +149,14 @@ export function EmbedPage(input: EmbedPageInput): PageBody {
 			targetId: "privacy-text",
 			bodyTestId: "privacy-text",
 			copyTestId: "copy-privacy",
-			text: PRIVACY_STATEMENT,
+			text: privacyStatement(),
 		}),
 	});
 
 	return {
 		seo: {
 			title: t("embed.seo.title"),
-			description: t("embed.seo.description", { sizeLimit: SNIPPET_SIZE_LIMIT }),
+			description: t("embed.seo.description", { sizeLimit: snippetSizeLimit() }),
 			canonicalUrl: `${CANONICAL_EMBED_ORIGIN}/`,
 		},
 		styles: EMBED_PAGE_STYLES,

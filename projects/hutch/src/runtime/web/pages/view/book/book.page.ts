@@ -17,9 +17,9 @@ import { viewPathFor } from "../view-path";
 import type { FirstVisitOutcome, StartFirstVisit, ViewDependencies } from "../view.page";
 import { BOOK_LINK_CAP, BOOK_PATH, bookPathFor, parseBookLinks } from "../../../../domain/epub-book/book-links";
 import {
-	BOOK_COPY,
 	type BookEntry,
 	type BookLinkAction,
+	bookCopy,
 	bookEpubTitle,
 	renderBookStatus,
 	ViewBookPage,
@@ -39,15 +39,15 @@ type LinkRead = ReadyLink | { kind: "entry"; entry: BookEntry };
 function signupActions(req: Request): BookLinkAction[] {
 	if (req.userId !== undefined) return [];
 	return [
-		{ key: "signup", label: BOOK_COPY.signup, href: withInternalTracking("/signup", { source: BOOK_SOURCE, content: "signup" }) },
-		{ key: "login", label: BOOK_COPY.login, href: withInternalTracking("/login", { source: BOOK_SOURCE, content: "login" }) },
+		{ key: "signup", label: bookCopy().signup, href: withInternalTracking("/signup", { source: BOOK_SOURCE, content: "signup" }) },
+		{ key: "login", label: bookCopy().login, href: withInternalTracking("/login", { source: BOOK_SOURCE, content: "login" }) },
 	];
 }
 
 function waitingNotesFor(input: { req: Request; visit: Extract<FirstVisitOutcome, { retryAfterSeconds: number }> }): string[] {
-	const retry = BOOK_COPY.retry(retryWaitFor(input.visit.retryAfterSeconds));
-	if (input.visit.kind === "daily-limited") return [BOOK_COPY.dailyLimit, retry];
-	return input.req.userId === undefined ? [BOOK_COPY.network, retry] : [retry];
+	const retry = bookCopy().retry(retryWaitFor(input.visit.retryAfterSeconds));
+	if (input.visit.kind === "daily-limited") return [bookCopy().dailyLimit, retry];
+	return input.req.userId === undefined ? [bookCopy().network, retry] : [retry];
 }
 
 function viewHrefFor(articleUrl: string): string {
@@ -72,7 +72,7 @@ function initReadBookLink(deps: BookDependencies) {
 		const articleUrl = visit === undefined ? (await resolveStoredArticle(url, viewer)).articleUrl : visit.articleUrl;
 		const existing = await deps.findArticleByUrl(articleUrl, viewer);
 		if (existing === null) {
-			return entry({ label: url, href: viewHrefFor(url), state: "waiting", notes: [BOOK_COPY.later], actions: signupActions(req) });
+			return entry({ label: url, href: viewHrefFor(url), state: "waiting", notes: [bookCopy().later], actions: signupActions(req) });
 		}
 		const label = existing.metadata.title;
 		if (existing.purgedAt !== undefined || isPubliclyWithheld(articleUrl)) return entry({ label, href: undefined, state: "failed" });
@@ -173,7 +173,7 @@ export function initBookRoutes(deps: BookDependencies) {
 		if (deflatedBodyBytes > EPUB_DOWNLOAD_RAW_BYTE_LIMIT) {
 			sendComponent(req, res, Base(ViewBookPage({
 				linkCount: input.urls.length,
-				notices: [BOOK_COPY.tooLong],
+				notices: [bookCopy().tooLong],
 				status: statusHtml({ links: input.links, reads, notLinks: input.notLinks, poll: 0 }),
 			}), await deps.buildBannerState(req)));
 			return;

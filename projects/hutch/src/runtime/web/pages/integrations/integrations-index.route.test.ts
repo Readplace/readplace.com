@@ -343,7 +343,11 @@ describe("GET /newsletters", () => {
 		expect(integrationActions(doc)).toEqual(["connect"]);
 	});
 
-	it.each(["trial", "expired", "cancelled"])("offers a tracked upgrade to a %s reader", async (state) => {
+	it.each([
+		["trial", "Sign up for newsletters with your own Readplace emails."],
+		["expired", "Creating email addresses isn't included in your plan."],
+		["cancelled", "Creating email addresses isn't included in your plan."],
+	] as const)("tells a %s reader in the app what isn't included, with no price or upgrade", async (state, customEmailsCopy) => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const harness = useApp(fixture);
 		const agent = await loginAgent(harness.server, harness.auth);
@@ -358,34 +362,18 @@ describe("GET /newsletters", () => {
 			updatedAt: new Date().toISOString(),
 		});
 
-		const doc = load((await agent.get("/newsletters?platform=ios")).text);
+		const doc = load((await agent.get("/newsletters?platform=ios&shell=app")).text);
+
+		const gmailRow = doc.querySelector('[data-test-integration="gmail"]');
+		assert(gmailRow, "the Gmail row must render");
+		expect(gmailRow.querySelector(".integrations__description")?.textContent).toBe("Connecting Gmail isn't included in your plan.");
+		const customEmailsRow = doc.querySelector('[data-test-integration="custom-emails"]');
+		assert(customEmailsRow, "the Custom Emails row must render");
+		expect(customEmailsRow.querySelector(".integrations__description")?.textContent).toBe(customEmailsCopy);
+		expect(integrationActions(doc)).toEqual([]);
+		const destinations = Array.from(doc.querySelectorAll("main a[href], main form[action]"), (link) => link.getAttribute("href") ?? link.getAttribute("action") ?? "");
+		expect(destinations.filter((href) => href.startsWith("/account/plans"))).toEqual([]);
 		expect(doc.querySelectorAll("[data-test-needs-upgrade], #subscribe-plans")).toHaveLength(0);
-		expect(integrationActions(doc)).toEqual(["upgrade-gmail"]);
-		const row = doc.querySelector('[data-test-integration="gmail"]');
-		assert(row, "the Gmail row must render");
-		const copy = row.querySelector(".integrations__description");
-		assert(copy, "the Gmail row must explain access");
-		expect(copy.textContent).toBe("Gmail integration is only available with an active paid subscription.");
-		const upgrade = row.querySelector('[data-test-integration-action="upgrade-gmail"]');
-		assert(upgrade, "the blocked connection offers an upgrade");
-		expect(upgrade.textContent).toBe("Upgrade");
-		const form = upgrade.closest("form");
-		assert(form, "Upgrade navigates with a form");
-		expect(form.getAttribute("method")).toBe("GET");
-		const destination = new URL(form.action, TEST_APP_ORIGIN);
-		destination.search = new URLSearchParams(Array.from(form.querySelectorAll<HTMLInputElement>("input"), (field) => [field.name, field.value])).toString();
-		expect(destination.pathname).toBe("/account/plans");
-		expect(Object.fromEntries(destination.searchParams)).toEqual({
-			utm_source: "integrations",
-			utm_medium: "internal",
-			utm_content: "upgrade-gmail",
-		});
-		const plans = await agent.get(destination.pathname + destination.search).set(BROWSER_REQUEST_HEADERS);
-		expect(plans.status).toBe(200);
-		expect(load(plans.text).body.classList.contains("page-plans")).toBe(true);
-		expect(harness.analytics.events.filter((event) => event.event === "click")).toEqual([
-			expect.objectContaining({ path: "/account/plans", utm_source: "integrations", utm_medium: "internal", utm_content: "upgrade-gmail" }),
-		]);
 	});
 
 	it.each(["trial", "expired", "cancelled"])("locks Connect Gmail for a %s reader on the web, opening the page's one plan chooser", async (state) => {

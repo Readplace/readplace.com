@@ -1,3 +1,4 @@
+import { isNativeSurface, WEB_SURFACE } from "@packages/web-shell";
 import { type ReaderSectionRequest, requestedReaderSection } from "../../shared/article-body/reader-slot/section-pages";
 import { generatedContentOf } from "../../generated-content-of";
 import assert from "node:assert";
@@ -42,9 +43,9 @@ import { rateLimitKeyFromRequest, sendRateLimited } from "../../middleware/rate-
 import { ANALYTICS_EVENTS, SAVE_SURFACE_QUERY, SAVE_SURFACES, STREAMS } from "@packages/web-analytics";
 import { CLICK_SURFACES, wantsMarkdown, htmlToMarkdown, buildMarkdownFrontmatter, MarkdownPage, NotFoundPage, requireCspNonce, sendComponent, withClickSurface, withInternalTracking } from "@packages/web-shell";
 import { FreshForComponent } from "../../conditional-get";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
-import { FIRST_DAYS_STATEMENT, FREE_PLAN_STATEMENT } from "../../price-statement";
+import { firstDaysStatement, freePlanStatement } from "../../price-statement";
 import { DOWNLOAD_GUIDE_POPOVER_ID } from "../../shared/download-guide/download-guide.component";
 
 import { Base } from "../../base.component";
@@ -56,7 +57,6 @@ import {
 	isExtensionInstalled,
 } from "../../onboarding/extension-install";
 import { setLastViewUrl } from "../../last-view";
-import { isNativeSurface } from "../../onboarding/native-client";
 import { buildSaveTip } from "../../shared/save-tip/save-tip.component";
 import { markSaveTipSeen, saveTipState, type SaveTipState } from "../../shared/save-tip/save-tip";
 import { initArticleReader } from "../../shared/article-reader/article-reader";
@@ -214,7 +214,7 @@ function saveAction(input: {
 	};
 }
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const FOUNDER_POST_HOSTS: readonly string[] = ["fagnerbrack.com", "www.fagnerbrack.com"];
 
@@ -285,26 +285,30 @@ function endCtaActionsFor(input: {
 	];
 }
 
-const PASTE_ANOTHER_ACTION: ViewAction = {
-	key: "paste-another-link",
-	name: t("view.actions.pasteAnother.name"),
-	shortName: t("view.actions.pasteAnother.shortName"),
-	href: withInternalTracking("/", {
-		source: "view-article",
-		content: "paste-another-link",
-		term: CLICK_SURFACES.readerPublic,
-	}),
-	variant: "neutral",
-};
+function pasteAnotherAction(): ViewAction {
+	return {
+		key: "paste-another-link",
+		name: t("view.actions.pasteAnother.name"),
+		shortName: t("view.actions.pasteAnother.shortName"),
+		href: withInternalTracking("/", {
+			source: "view-article",
+			content: "paste-another-link",
+			term: CLICK_SURFACES.readerPublic,
+		}),
+		variant: "neutral",
+	};
+}
 
-const PUBLIC_VIEW_BACK_LINK = {
-	topHref: withInternalTracking("/queue", {
-		source: "view-article",
-		content: "back-to-queue",
-		term: CLICK_SURFACES.readerPublic,
-	}),
-	label: t("view.actions.backToReadlist"),
-} as const;
+function publicViewBackLink(): { topHref: string; label: string } {
+	return {
+		topHref: withInternalTracking("/queue", {
+			source: "view-article",
+			content: "back-to-queue",
+			term: CLICK_SURFACES.readerPublic,
+		}),
+		label: t("view.actions.backToReadlist"),
+	};
+}
 
 function readerPublicInstallUrl(req: Request): string | undefined {
 	const url = extensionInstallUrlIfMissing(req);
@@ -669,7 +673,7 @@ function handleViewArticle(
 				? {
 						heading: t("view.endCta.heading"),
 						signedByFounder: isFounderPost(articleUrl),
-						lines: [FREE_PLAN_STATEMENT, FIRST_DAYS_STATEMENT],
+						lines: [freePlanStatement(), firstDaysStatement()],
 						actions: endCtaActionsFor({ articleUrl, guide: epubDownloadGuide, leadsWithEpub, epubSend }),
 					}
 				: undefined;
@@ -710,7 +714,7 @@ function handleViewArticle(
 			clickSurface: CLICK_SURFACES.readerPublic,
 		});
 		const actions: ViewAction[] = [
-			PASTE_ANOTHER_ACTION,
+			pasteAnotherAction(),
 			...(isPrivateItemUrl(articleUrl)
 				? []
 				: [
@@ -746,12 +750,12 @@ function handleViewArticle(
 					epubDownloadHref: state.content === undefined || !epubOffered ? undefined : viewEpubHref({ articleUrl, utmSource: "view-article" }),
 					epubDownloadGuide,
 					epubDownloadEmphasis: downloadEmphasisFor(leadsWithEpub),
-					sendNoticeHtml: epubSend === undefined ? "" : renderSendEpubNotice(sendState),
+					sendNoticeHtml: epubSend === undefined ? "" : renderSendEpubNotice({ state: sendState, surface: WEB_SURFACE }),
 					saveTip,
 					extensionInstallUrl: readerPublicInstallUrl(req),
 					crawlVersions: state.crawlVersions,
 					readerNotice: readerNoticeOf(state.readerView),
-					backLink: req.userId === undefined ? undefined : PUBLIC_VIEW_BACK_LINK,
+					backLink: req.userId === undefined ? undefined : publicViewBackLink(),
 					endCta: endCta ?? endSend,
 					offersLocalHighlights:
 						req.userId === undefined &&
@@ -825,7 +829,7 @@ function viewEpubSendFor(input: {
 	ready: SendEpubDestination | undefined;
 }): SendEpubActions | undefined {
 	if (isNativeSurface(input.req)) return undefined;
-	return { articleUrl: input.articleUrl, returnPath: viewPathFor(input.articleUrl), ready: input.ready, source: "view-end-cta" };
+	return { articleUrl: input.articleUrl, returnPath: viewPathFor(input.articleUrl), ready: input.ready, source: "view-end-cta", surface: WEB_SURFACE };
 }
 
 function viewEpubGuideFor(req: Request, articleUrl: string): EpubDownloadGuide | undefined {

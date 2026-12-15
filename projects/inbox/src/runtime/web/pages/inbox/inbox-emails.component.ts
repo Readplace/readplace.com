@@ -1,5 +1,5 @@
 import { INBOX_PATH } from "@packages/domain/inbox";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +19,7 @@ import { renderNewsletterLinksLine } from "../newsletter-links/newsletter-links-
 import { NEWSLETTER_LINKS_STYLES } from "../newsletter-links/newsletter-links.styles";
 import type { NewsletterLinksLine } from "@packages/domain/article";
 
-const { t } = translator(inbox, DEFAULT_LOCALE);
+const { t } = readerTranslator(inbox);
 
 const INBOX_EMAILS_TEMPLATE = readFileSync(
 	join(__dirname, "inbox-emails.template.html"),
@@ -28,7 +28,9 @@ const INBOX_EMAILS_TEMPLATE = readFileSync(
 
 const INBOX_SCRIPT = `<script src="/client-dist/clipboard-copy.client.js" defer></script>`;
 
-const EMPTY_ILLUSTRATION_HTML = renderIllustration("book-lightbulb");
+function emptyIllustrationHtml() {
+	return renderIllustration("book-lightbulb");
+}
 
 const PAGINATION_DIRECTION_CLASS: Record<InboxEmailsPaginationLink["key"], string> = {
 	newer: "inbox-emails__pagination-link--newer",
@@ -61,7 +63,7 @@ function toDisplayModel(vm: InboxEmailsViewModel): InboxEmailsDisplayModel {
 				? undefined
 				: {
 						...vm.empty,
-						illustrationHtml: EMPTY_ILLUSTRATION_HTML,
+						illustrationHtml: emptyIllustrationHtml(),
 						addresses: vm.empty.addresses.map((entry) => ({
 							...entry,
 							copyableHtml: renderCopyableAddress({

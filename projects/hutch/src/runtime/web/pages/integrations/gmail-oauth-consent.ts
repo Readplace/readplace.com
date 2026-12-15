@@ -17,6 +17,7 @@ import {
 	toGmailOAuthStateInspection,
 } from "./gmail-oauth-diagnostics";
 import { type ConnectIntent, type StatePayload, StatePayloadSchema } from "./gmail-oauth-intent";
+import { gmailConnectOwnerTag } from "./gmail-connect-owner";
 
 export const GMAIL_OAUTH_STATE_COOKIE = "hutch_gmail_state";
 export const GMAIL_OAUTH_STATE_TTL_MS = 5 * 60 * 1000;
@@ -52,7 +53,8 @@ export function initGmailOAuthConsent(deps: {
 		parsePayload: (json): StatePayload | undefined => StatePayloadSchema.safeParse(json).data,
 	});
 
-	const sign = (req: Request, intent: ConnectIntent) => {
+	const sign = (input: { req: Request; userId: UserId; intent: ConnectIntent }) => {
+		const { req, intent } = input;
 		trace.enter(req, "issue-state");
 		const previousCookie = toGmailOAuthStateInspection(
 			readState({ value: req.cookies?.[GMAIL_OAUTH_STATE_COOKIE], checkedAtMs: deps.now().getTime() }),
@@ -60,6 +62,7 @@ export function initGmailOAuthConsent(deps: {
 		const statePayload = JSON.stringify({
 			nonce: randomBytes(16).toString("hex"),
 			createdAt: deps.now().getTime(),
+			owner: gmailConnectOwnerTag({ secret: gmail.stateSecret, userId: input.userId }),
 			intent,
 		});
 		return { intent, previousCookie, signedState: signState({ payload: statePayload, secret: gmail.stateSecret }) };
@@ -106,6 +109,6 @@ export function initGmailOAuthConsent(deps: {
 	return {
 		trace,
 		readState,
-		begin: ({ req, res, userId, intent }) => send({ req, res, userId, signed: sign(req, intent) }),
+		begin: ({ req, res, userId, intent }) => send({ req, res, userId, signed: sign({ req, userId, intent }) }),
 	};
 }

@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READ_TIME_BUCKETS, SAVED_WINDOWS, type SenderSelection } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readTimeLabels, savedWindowLabels } from "./discovery-filter-labels";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderInFlightDots, withInternalTracking } from "@packages/web-shell";
 
@@ -19,7 +20,7 @@ const DRAWER_TEMPLATE = readFileSync(join(__dirname, "readlist-filters-drawer.te
 
 const FILTERS_POPOVER_ID = "readlist-filters";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 const PARSE_ORIGIN = "https://internal.invalid";
 
@@ -76,6 +77,10 @@ interface HiddenField {
 	value: string;
 }
 
+interface AppliedFilter {
+	label: string;
+}
+
 interface DiscoveryOption {
 	value: string;
 	label: string;
@@ -105,7 +110,7 @@ export interface ReadlistDiscoveryDisplayModel {
 	searchFields: HiddenField[];
 	drawerFields: HiddenField[];
 	openDrawer: boolean;
-	summary: string;
+	applied: AppliedFilter[];
 	sourceOptions?: SourceOption[];
 	senderChoices?: SenderChoices;
 	loadedSenders: boolean;
@@ -175,11 +180,11 @@ export function buildReadlistDiscovery(input: {
 		drawerFields: hiddenFieldsOf(withInternalTracking(buildReadlistUrl(input.filters, [["openFilters", "1"]]), { source: "queue-filter-drawer", content: "open" })),
 		openDrawer: Boolean(input.openDrawer),
 		searchFields: hiddenFieldsOf(withInternalTracking(searchUrl, { source: "queue-search", content: "search" })),
-		summary: [
-			...READ_TIME_BUCKETS.filter(bucket => discovery.time.includes(bucket.id)).map(bucket => bucket.label),
-			...SAVED_WINDOWS.filter(window => discovery.saved.includes(window.id)).map(window => window.label),
+		applied: [
+			...READ_TIME_BUCKETS.filter(bucket => discovery.time.includes(bucket.id)).map(bucket => readTimeLabels()[bucket.id]),
+			...SAVED_WINDOWS.filter(window => discovery.saved.includes(window.id)).map(window => savedWindowLabels()[window.id]),
 			input.filters.senders ? senderSelectionLabel({ senders: input.filters.senders, single: sender => t("manage.newsletterFrom", { sender }) }) : managedSource,
-		].filter(Boolean).join(" · "),
+		].flatMap(label => (label === undefined ? [] : [{ label }])),
 		sourceOptions: input.sourcesEligible ? [
 			...(["all", "picked", "bulk", "unknown"] as const).map(value => ({
 				value, label: t(`manage.${value}`), checked: value === chosenSource, newsletters: false,
@@ -198,7 +203,7 @@ export function buildReadlistDiscovery(input: {
 				name: "time",
 				options: READ_TIME_BUCKETS.map((bucket) => ({
 					value: bucket.id,
-					label: bucket.label,
+					label: readTimeLabels()[bucket.id],
 					checked: pending.time.includes(bucket.id),
 				})),
 			},
@@ -207,7 +212,7 @@ export function buildReadlistDiscovery(input: {
 				name: "saved",
 				options: SAVED_WINDOWS.map((window) => ({
 					value: window.id,
-					label: window.label,
+					label: savedWindowLabels()[window.id],
 					checked: pending.saved.includes(window.id),
 				})),
 			},

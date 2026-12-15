@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { EventEmitter, once } from "node:events";
 import type { BrowserContext, Page, Request, Route } from "@playwright/test";
 import { z } from "zod";
@@ -6,7 +7,7 @@ import { emailIssueArticleUrl } from "@packages/domain/inbox";
 import { UserIdSchema } from "@packages/domain/user";
 import { expect, test, waitForImagePixels } from "@packages/e2e-harness";
 import { requireEnv } from "@packages/require-env";
-import { NEWER_VERSION_BANNER_TEXT, OFFLINE_BANNER_TEXT, SERVER_TIME_ZONE, formatLocalInstant } from "@packages/web-shell";
+import { SERVER_TIME_ZONE, formatLocalInstant, newerVersionBannerText, offlineBannerText } from "@packages/web-shell";
 import {
 	OFFLINE_CACHE_NAME,
 	OFFLINE_CACHE_PREFIX,
@@ -179,8 +180,8 @@ async function expectHistoryRows(page: Page, keys: string[]): Promise<void> {
 
 function stampLabels(input: { iso: string; timeZone: string }): string[] {
 	return [
-		formatLocalInstant({ iso: input.iso, style: "date", timeZone: input.timeZone }),
-		formatLocalInstant({ iso: input.iso, style: "time", timeZone: input.timeZone }),
+		formatLocalInstant({ iso: input.iso, style: "date", timeZone: input.timeZone, locale: DEFAULT_LOCALE }),
+		formatLocalInstant({ iso: input.iso, style: "time", timeZone: input.timeZone, locale: DEFAULT_LOCALE }),
 	];
 }
 
@@ -239,7 +240,7 @@ async function openStoredCopyOffline(
 	const network = await cutNetwork(input.context);
 	await page.goto(input.readerUrl, { waitUntil: "domcontentloaded" });
 	await expect(page.locator(READER_BODY)).toContainText(BODY_TEXT);
-	await expect(page.locator(".offline-banner")).toHaveText(OFFLINE_BANNER_TEXT);
+	await expect(page.locator(".offline-banner")).toHaveText(offlineBannerText());
 	await expectOfflineRow(page, { savedAt, timeZone: SERVER_TIME_ZONE });
 	return network;
 }
@@ -336,7 +337,7 @@ test.describe("Offline reading", () => {
 		await expect(page.locator("body.page-reader [data-article-body]")).toContainText(BODY_TEXT);
 		await waitForImagePixels(page, ARTICLE_IMAGE);
 		const banner = page.locator(".offline-banner");
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		await expect(banner).toHaveAttribute("aria-hidden", "false");
 
 		await network.restore();
@@ -360,7 +361,7 @@ test.describe("Offline reading", () => {
 		await expect(page.locator("body.page-reader [data-article-body]")).toContainText(BODY_TEXT);
 		expect(await page.evaluate(browserReportsOnline)).toBe(true);
 		const banner = page.locator(".offline-banner");
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		await expect(banner).toHaveAttribute("aria-hidden", "false");
 	});
 
@@ -406,7 +407,7 @@ test.describe("Offline reading", () => {
 		await expect(page.locator(CARD_TITLE)).toHaveCount(READLIST_PAGE_SIZE);
 		await openFirstCard(page, newest);
 		const banner = page.locator(".offline-banner");
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		await expect(banner).toHaveAttribute("aria-hidden", "false");
 
 		await page.goto(listingUrl, { waitUntil: "domcontentloaded" });
@@ -645,7 +646,7 @@ test.describe("Offline reading", () => {
 
 		await expect(page.locator("html")).toHaveAttribute("data-test-history-traversals", "1");
 		const banner = page.locator(".offline-banner");
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		await expect(banner).toHaveAttribute("aria-hidden", "false");
 		await expect(page).toHaveURL(listingUrl);
 		await expect(page.locator(`body.page-readlist ${CARD_TITLE}`)).toHaveCount(1);
@@ -656,7 +657,7 @@ test.describe("Offline reading", () => {
 		await expect(page).toHaveURL(earlierListingUrl);
 		await expect(page.locator(`body.page-readlist ${CARD_TITLE}`)).toHaveCount(1);
 		await expect(page.locator("[data-article-body]")).toHaveCount(0);
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 	});
 
 	test("keeps the list on screen at the list's address under the offline banner when a card opens an article never stored on a list the device kept, whose scripts no longer load, and Back leaves the list", async ({
@@ -669,14 +670,14 @@ test.describe("Offline reading", () => {
 		await cutNetwork(context);
 		await page.reload({ waitUntil: "domcontentloaded" });
 		const banner = page.locator(".offline-banner");
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		expect(await page.evaluate(htmxIsLive)).toBe(false);
 		const failed = page.evaluate(nextFailedRequestIsBackground);
 
 		await page.locator(CARD_TITLE).first().click();
 
 		expect(await failed).toBe(false);
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		await expect(banner).toHaveAttribute("aria-hidden", "false");
 		await expect(page).toHaveURL(listingUrl);
 		await expect(page.locator(`body.page-readlist ${CARD_TITLE}`)).toHaveCount(1);
@@ -702,7 +703,7 @@ test.describe("Offline reading", () => {
 
 		await expect(page.locator(READER_BODY)).toContainText(BODY_TEXT);
 		const banner = page.locator(".offline-banner");
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		await expect(banner).toHaveAttribute("aria-hidden", "false");
 		await expectOfflineRow(page, { savedAt, timeZone: SERVER_TIME_ZONE });
 	});
@@ -720,7 +721,7 @@ test.describe("Offline reading", () => {
 
 		const bar = page.locator(NEWER_VERSION_BAR);
 		await expect(bar).toHaveAttribute("aria-hidden", "false");
-		await expect(bar.locator("[data-test-newer-version-message]")).toHaveText(NEWER_VERSION_BANNER_TEXT);
+		await expect(bar.locator("[data-test-newer-version-message]")).toHaveText(newerVersionBannerText());
 		await expect(page.locator(".offline-banner")).toHaveAttribute("aria-hidden", "true");
 		await expectHistoryRows(page, ["offline", "canonical"]);
 		await expect(page.locator(READER_BODY)).toContainText(BODY_TEXT);
@@ -772,7 +773,7 @@ test.describe("Offline reading", () => {
 		await context.route(toggle, refuse);
 		await page.locator('[data-test-import-checkbox="1"]').click();
 		const banner = page.locator(".offline-banner");
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		await expect(banner).toHaveAttribute("aria-hidden", "false");
 		await context.unroute(toggle, refuse);
 
@@ -798,14 +799,14 @@ test.describe("Offline reading", () => {
 		await cutNetwork(context);
 		await page.locator(SORT_LINK).click();
 		const banner = page.locator(".offline-banner");
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		await expect(banner).toHaveAttribute("aria-hidden", "false");
 		await page.evaluate(recordBannerTexts);
 
 		await openFirstCard(page, article);
 
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
-		expect(await page.locator("html").getAttribute("data-test-banner-texts")).toBe(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
+		expect(await page.locator("html").getAttribute("data-test-banner-texts")).toBe(offlineBannerText());
 	});
 
 	test("replaces a newsletter issue's device copy with the issue's newer layout once it is read online, and keeps the other downloaded article", async ({
@@ -838,7 +839,7 @@ test.describe("Offline reading", () => {
 
 		const firstCut = await cutNetwork(context);
 		await page.goto(issueReaderUrl, { waitUntil: "domcontentloaded" });
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		await waitForImagePixels(page, ISSUE_ICON);
 		expect(await page.evaluate(renderedSize, ISSUE_ICON)).toEqual({ width: 1, height: 1 });
 
@@ -851,7 +852,7 @@ test.describe("Offline reading", () => {
 
 		await cutNetwork(context);
 		await page.goto(issueReaderUrl, { waitUntil: "domcontentloaded" });
-		await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+		await expect(banner).toHaveText(offlineBannerText());
 		await waitForImagePixels(page, ISSUE_ICON);
 		expect(await page.evaluate(renderedSize, ISSUE_ICON)).toEqual({ width: 22, height: 22 });
 		await page.goto(otherReaderUrl, { waitUntil: "domcontentloaded" });

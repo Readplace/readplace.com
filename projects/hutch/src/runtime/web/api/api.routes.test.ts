@@ -1,3 +1,4 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { loginAgent, useTestServer } from "../../test-app";
@@ -18,7 +19,6 @@ import type { UserId } from "@packages/domain/user";
 
 import { SIREN_MEDIA_TYPE } from "./siren";
 import { parseReadlistUrl } from "../pages/readlist/readlist.url";
-import { NATIVE_CLIENT_HEADER } from "../onboarding/native-client";
 import { SIREN_DISCOVERY_MAX_AGE_SECONDS } from "../siren-discovery-cache";
 import {
 	createAccessToken,
@@ -27,10 +27,10 @@ import {
 } from "../test-helpers/oauth-token";
 import { readlistHref } from "./readlist-href";
 import {
-	READLIST_CREATE_REJECTIONS,
-	READLIST_LIMIT_MESSAGE,
-	READLIST_RENAME_REJECTIONS,
-	READLIST_UNKNOWN_ARTICLE_MESSAGE,
+	readlistCreateRejections,
+	readlistLimitMessage,
+	readlistRenameRejections,
+	readlistUnknownArticleMessage,
 } from "../pages/readlist/readlist.error";
 import { buildQueryString } from "./collection-query";
 
@@ -2339,7 +2339,7 @@ describe("Siren readlists", () => {
 			type: SIREN_MEDIA_TYPE,
 			body: {
 				class: ["error"],
-				properties: { code: "unknown-readlist", message: READLIST_RENAME_REJECTIONS["unknown-readlist"].message },
+				properties: { code: "unknown-readlist", message: readlistRenameRejections()["unknown-readlist"].message },
 			},
 		};
 
@@ -2350,7 +2350,7 @@ describe("Siren readlists", () => {
 			type: SIREN_MEDIA_TYPE,
 			body: {
 				class: ["error"],
-				properties: { code: "unknown-article", message: READLIST_UNKNOWN_ARTICLE_MESSAGE },
+				properties: { code: "unknown-article", message: readlistUnknownArticleMessage() },
 			},
 		};
 
@@ -2439,7 +2439,7 @@ describe("Siren readlists", () => {
 				expect(answerOf(response)).toEqual({
 					status: 422,
 					type: SIREN_MEDIA_TYPE,
-					body: { class: ["error"], properties: { code, message: READLIST_CREATE_REJECTIONS[code].message } },
+					body: { class: ["error"], properties: { code, message: readlistCreateRejections()[code].message } },
 				});
 				expect(Object.keys(await advertisedReadlistHrefs(harness, { accessToken }))).toEqual(["All", WORK_LABEL]);
 			},
@@ -2470,7 +2470,7 @@ describe("Siren readlists", () => {
 			expect(answerOf(response)).toEqual({
 				status: 422,
 				type: SIREN_MEDIA_TYPE,
-				body: { class: ["error"], properties: { code: "limit-reached", message: READLIST_LIMIT_MESSAGE } },
+				body: { class: ["error"], properties: { code: "limit-reached", message: readlistLimitMessage() } },
 			});
 		});
 
@@ -2525,7 +2525,7 @@ describe("Siren readlists", () => {
 			expect(answerOf(response)).toEqual({
 				status: 422,
 				type: SIREN_MEDIA_TYPE,
-				body: { class: ["error"], properties: { code, message: READLIST_RENAME_REJECTIONS[code].message } },
+				body: { class: ["error"], properties: { code, message: readlistRenameRejections()[code].message } },
 			});
 			expect(Object.keys(await advertisedReadlistHrefs(harness, { accessToken }))).toEqual([
 				"All",

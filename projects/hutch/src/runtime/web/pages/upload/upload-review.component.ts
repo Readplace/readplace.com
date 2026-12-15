@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { render } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 import type { MediaKindName } from "@packages/media-contracts";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { UPLOAD_STYLES } from "./upload.styles";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 const UPLOAD_REVIEW_TEMPLATE = readFileSync(join(__dirname, "upload-review.template.html"), "utf-8");
 
@@ -25,20 +25,22 @@ export type UploadReviewView =
 	| { view: "too-long"; notice: string; uploadAgainUrl: string }
 	| { view: "rejected"; notice: string; uploadAgainUrl: string };
 
-const REVIEW_COPY: Record<MediaKindName, { heading: string; description: string }> = {
-	book: {
-		heading: t("upload.heading", { kinds: t("upload.kinds.book.noun") }),
-		description: t("uploadPage.review.meta.description.book"),
-	},
-	audio: {
-		heading: t("upload.heading", { kinds: t("upload.kinds.audio.noun") }),
-		description: t("uploadPage.review.meta.description.audio"),
-	},
-	video: {
-		heading: t("upload.heading", { kinds: t("upload.kinds.video.noun") }),
-		description: t("uploadPage.review.meta.description.video"),
-	},
-};
+function reviewCopy(): Record<MediaKindName, { heading: string; description: string }> {
+	return {
+		book: {
+			heading: t("upload.heading", { kinds: t("upload.kinds.book.noun") }),
+			description: t("uploadPage.review.meta.description.book"),
+		},
+		audio: {
+			heading: t("upload.heading", { kinds: t("upload.kinds.audio.noun") }),
+			description: t("uploadPage.review.meta.description.audio"),
+		},
+		video: {
+			heading: t("upload.heading", { kinds: t("upload.kinds.video.noun") }),
+			description: t("uploadPage.review.meta.description.video"),
+		},
+	};
+}
 
 export function UploadReviewPage(params: {
 	state: UploadReviewView;
@@ -46,7 +48,7 @@ export function UploadReviewPage(params: {
 	media: MediaKindName;
 }): PageBody {
 	const { state } = params;
-	const copy = REVIEW_COPY[params.media];
+	const copy = reviewCopy()[params.media];
 	return {
 		seo: {
 			canonicalUrl: `/upload/${params.uploadId}`,

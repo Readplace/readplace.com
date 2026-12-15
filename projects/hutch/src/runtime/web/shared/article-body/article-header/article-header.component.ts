@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import Handlebars from "handlebars";
@@ -60,7 +61,7 @@ function factsDisclosureKey(articleUrl: string): string {
 
 function renderMeta(input: ArticleHeaderMetadataInput, oob: boolean): string {
 	const provenance = input.provenance === undefined ? undefined : provenanceLabel(input.provenance);
-	const published = input.publishedOn === undefined ? undefined : toCalendarDate({ date: input.publishedOn });
+	const published = input.publishedOn === undefined ? undefined : toCalendarDate({ date: input.publishedOn, locale: currentReaderLocale() });
 	const hasOrigin = !isPrivateItemUrl(input.url);
 	const collapsibleFacts = [published, input.saved, provenance, hasOrigin].filter(Boolean);
 	return render(META_TEMPLATE, {

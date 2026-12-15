@@ -1,8 +1,8 @@
-import { PRICING_PLANS, withInternalTracking } from "@packages/web-shell";
-import { FREE_PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { pricingPlans, withInternalTracking } from "@packages/web-shell";
+import { freePriceStatement, savesStayStatement } from "../../price-statement";
 import { READLIST_SHOT, EARLY_USER_QUOTE, FREE_PLAN_CLOSE, CREATE_FREE_ACCOUNT, SIGNUP_NOTE, CREDIT_CARD_FAQ } from "./landing-pages.copy";
 import type { LandingPageContent } from "./landing-pages.types";
-import { IMPORT_LIMITS } from "../import/import.limits";
+import { importLimits } from "../import/import.limits";
 
 export const POCKET_ALTERNATIVE_CONTENT: LandingPageContent = {
 	lastModified: "2026-11-19",
@@ -54,13 +54,13 @@ export const POCKET_ALTERNATIVE_CONTENT: LandingPageContent = {
 	mechanismParagraphs: [
 		"Readplace scans the file for URLs. That is the whole mechanism — it is not a Pocket-specific parser, which is why bookmark exports and newsletter issues work through the same code path.",
 		"Your URLs come across. Tags and read state do not, because Readplace imports only the URLs.",
-		`Each import takes up to ${IMPORT_LIMITS.maxLinks} links from a file up to ${IMPORT_LIMITS.maxFileSize}. Past ${IMPORT_LIMITS.maxLinks}, Readplace imports the first ${IMPORT_LIMITS.maxLinks} and tells you how many it found in total. If the file itself is over ${IMPORT_LIMITS.maxFileSize}, split it into smaller files and import them one at a time.`,
+		`Each import takes up to ${importLimits().maxLinks} links from a file up to ${importLimits().maxFileSize}. Past ${importLimits().maxLinks}, Readplace imports the first ${importLimits().maxLinks} and tells you how many it found in total. If the file itself is over ${importLimits().maxFileSize}, split it into smaller files and import them one at a time.`,
 	],
 	comparisons: [],
 	limitsTitle: "What this does not do",
 	limits: [
 		"Tags, folders and read state do not transfer. Readplace imports only the URLs.",
-		`One import takes up to ${IMPORT_LIMITS.maxLinks} links. A file with more is imported up to that point, and the review tells you the total it found.`,
+		`One import takes up to ${importLimits().maxLinks} links. A file with more is imported up to that point, and the review tells you the total it found.`,
 		"Review sessions expire 24 hours after upload. After that, upload the file again.",
 		"A review link works for anyone holding it, so treat it as an unlisted URL rather than a private page.",
 		"Committing a large import takes a while and holds the page open while it runs. Keep the tab open until it finishes.",
@@ -84,7 +84,7 @@ export const POCKET_ALTERNATIVE_CONTENT: LandingPageContent = {
 		{
 			question: "How many links can I import at once?",
 			answer:
-				`Up to ${IMPORT_LIMITS.maxLinks} per import, from a file up to ${IMPORT_LIMITS.maxFileSize}. Split a larger file into smaller ones and import them one at a time.`,
+				`Up to ${importLimits().maxLinks} per import, from a file up to ${importLimits().maxFileSize}. Split a larger file into smaller ones and import them one at a time.`,
 		},
 		{
 			question: "What happens to my selections if I sign up halfway?",
@@ -101,8 +101,8 @@ export const POCKET_ALTERNATIVE_CONTENT: LandingPageContent = {
 	offer: {
 		title: "What it costs once the links are across",
 		paragraphs: [
-			`Uploading and reviewing costs nothing and needs no account. Saving the selection takes an account. ${FREE_PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`,
-			`${PRICING_PLANS.yearly.periodDisplay} is the whole business. No ad path, no data resale, and no investor whose timeline outlives yours — which is the failure mode you are on this page because of. <a href="${withInternalTracking("/blog/free-read-it-later-apps-2026", { source: "lp-pocket-alternative-body", content: "post-free-read-it-later-apps-2026" })}">The free read-it-later apps</a> are compared on the same thing: who pays the bill when you don't.`,
+			`Uploading and reviewing costs nothing and needs no account. Saving the selection takes an account. ${freePriceStatement()} ${savesStayStatement()}`,
+			`${pricingPlans().yearly.periodDisplay} is the whole business. No ad path, no data resale, and no investor whose timeline outlives yours — which is the failure mode you are on this page because of. <a href="${withInternalTracking("/blog/free-read-it-later-apps-2026", { source: "lp-pocket-alternative-body", content: "post-free-read-it-later-apps-2026" })}">The free read-it-later apps</a> are compared on the same thing: who pays the bill when you don't.`,
 			FREE_PLAN_CLOSE,
 		],
 		note: SIGNUP_NOTE,

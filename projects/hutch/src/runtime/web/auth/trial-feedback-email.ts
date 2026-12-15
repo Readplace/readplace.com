@@ -1,14 +1,16 @@
 import { renderEmailCardMessage } from "../email-card";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import type { SupportedLocale } from "@packages/translations/locale";
+import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
-const { t, tPlural } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchEmails);
 
-export const TRIAL_FEEDBACK_EMAIL_SUBJECT = t("trialFeedbackEmail.subject");
-
-const SIGNOFF = t("emailCopy.founderSignoff");
+export function trialFeedbackEmailSubject(input: { locale: SupportedLocale }): string {
+	return withReaderLocale(input.locale, () => t("trialFeedbackEmail.subject"));
+}
 
 interface TrialFeedbackEmailParams {
+	locale: SupportedLocale;
 	founderAvatarUrl: string;
 	savedArticlesCount: number;
 }
@@ -33,19 +35,22 @@ function bodyParagraphs(opening: string): string[] {
 export function TrialFeedbackEmail(
 	params: TrialFeedbackEmailParams,
 ): TrialFeedbackEmailComponent {
-	const paragraphs = bodyParagraphs(openingSentence(params.savedArticlesCount));
-	return {
-		to(mediaType) {
-			if (mediaType === "text/html") {
-				return renderEmailCardMessage({
-					titleHtml: t("trialFeedbackEmail.title"),
-					founderAvatarUrl: params.founderAvatarUrl,
-					paragraphs: paragraphs.map((html) => ({ html })),
-					signoff: SIGNOFF,
-				});
-			}
+	const paragraphs = withReaderLocale(params.locale, () =>
+		bodyParagraphs(openingSentence(params.savedArticlesCount)),
+	);
+	const render = (mediaType: "text/html" | "text/plain"): string => {
+		if (mediaType === "text/html") {
+			return renderEmailCardMessage({
+				titleHtml: t("trialFeedbackEmail.title"),
+				founderAvatarUrl: params.founderAvatarUrl,
+				paragraphs: paragraphs.map((html) => ({ html })),
+				signoff: t("emailCopy.founderSignoff"),
+			});
+		}
 
-			return [...paragraphs, SIGNOFF].join("\n\n");
-		},
+		return [...paragraphs, t("emailCopy.founderSignoff")].join("\n\n");
+	};
+	return {
+		to: (mediaType) => withReaderLocale(params.locale, () => render(mediaType)),
 	};
 }

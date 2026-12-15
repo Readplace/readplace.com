@@ -78,7 +78,6 @@ type ClientDefinition = {
 	readonly name: string;
 	readonly displayName: string;
 	readonly group: ClientGroup;
-	readonly description: string;
 	readonly install: InstallSource;
 	readonly auth: AuthIdentity;
 	readonly advertised: boolean;
@@ -103,7 +102,6 @@ export const SUPPORTED_CLIENTS = [
 		name: "firefox",
 		displayName: "Firefox",
 		group: "browserExtension",
-		description: "Saves the full rendered page from Firefox with one click.",
 		install: { kind: "selfHostedPointer" }, /* 1 */
 		auth: { kind: "builtIn", oauthClientId: "hutch-firefox-extension" }, /* 2 */
 		advertised: true,
@@ -112,7 +110,6 @@ export const SUPPORTED_CLIENTS = [
 		name: "chrome",
 		displayName: "Chrome",
 		group: "browserExtension",
-		description: "Saves from Chrome, Edge, Brave, and other Chromium browsers.",
 		install: {
 			kind: "store",
 			url: "https://chromewebstore.google.com/detail/readplace-%E2%80%94-save-articles/klblengmhlfnmjoagchagfcdbpbocgbf", /* 2 */
@@ -124,7 +121,6 @@ export const SUPPORTED_CLIENTS = [
 		name: "iphone",
 		displayName: "iPhone",
 		group: "nativeApp",
-		description: "Saves from any iPhone browser via the share sheet.",
 		install: { kind: "appStore", appleAppId: "6777107238" }, /* 2 */
 		auth: { kind: "builtIn", oauthClientId: "ios-app" }, /* 2 */
 		advertised: true,
@@ -133,7 +129,6 @@ export const SUPPORTED_CLIENTS = [
 		name: "android",
 		displayName: "Android",
 		group: "nativeApp",
-		description: "Saves from any Android browser via the share sheet.",
 		install: { kind: "store", url: "https://play.google.com/store/apps/details?id=com.readplace.app" }, /* 2 */
 		auth: { kind: "builtIn", oauthClientId: "android-app" },
 		advertised: true,
@@ -142,7 +137,6 @@ export const SUPPORTED_CLIENTS = [
 		name: "chatgpt",
 		displayName: "ChatGPT",
 		group: "aiAssistant",
-		description: "Installs as the official ChatGPT plugin, which connects through the same MCP server.",
 		install: {
 			kind: "mcpConnector",
 			serverUrl: "https://readplace.com/mcp",
@@ -156,7 +150,6 @@ export const SUPPORTED_CLIENTS = [
 		name: "gemini",
 		displayName: "Gemini",
 		group: "aiAssistant",
-		description: "Saves and reads your list from the Gemini CLI over the same MCP server.",
 		install: {
 			kind: "mcpConnector",
 			serverUrl: "https://readplace.com/mcp",
@@ -170,7 +163,6 @@ export const SUPPORTED_CLIENTS = [
 		name: "claude",
 		displayName: "Claude",
 		group: "aiAssistant",
-		description: "Installs from Claude's connector directory, which connects through the same MCP server.",
 		install: {
 			kind: "mcpConnector",
 			serverUrl: "https://readplace.com/mcp",
@@ -184,7 +176,6 @@ export const SUPPORTED_CLIENTS = [
 		name: "obsidian",
 		displayName: "Obsidian",
 		group: "notesApp",
-		description: "Syncs the articles you save into your Obsidian vault as Markdown notes.",
 		install: {
 			kind: "communityDirectory",
 			listingUrl: "https://community.obsidian.md/plugins/readplace",

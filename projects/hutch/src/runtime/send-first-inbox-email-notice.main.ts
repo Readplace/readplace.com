@@ -43,7 +43,7 @@ const { sendEmail } = initSkipReservedDomain({
 
 export const handler = initSendFirstInboxEmailNoticeHandler({
 	findSubscriptionByUserId: findByUserId,
-	findEmailByUserId: auth.findEmailByUserId,
+	findUserContactByUserId: auth.findUserContactByUserId,
 	markFirstInboxEmailNoticeSent: onboardingSignals.markFirstInboxEmailNoticeSent,
 	sendEmail,
 	founderAvatarUrl: `${staticBaseUrl}/fayner-brack.jpg`,

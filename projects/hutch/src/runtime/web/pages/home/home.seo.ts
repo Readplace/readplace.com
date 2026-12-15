@@ -1,6 +1,6 @@
 import { APPLE_ITUNES_APP_META, CHROME_STORE_URL, IPHONE_APP_STORE_URL } from "@packages/supported-clients";
 import type { AdvertisedClientNameInGroup } from "@packages/supported-clients";
-import { PRICING_PLANS, STATED_PRICING_PANELS } from "@packages/web-shell";
+import { pricingPlans, statedPricingPanels } from "@packages/web-shell";
 import type { BillingPlan } from "@packages/provider-contracts/subscription-providers";
 import type { SeoMetadata } from "@packages/web-shell";
 
@@ -8,11 +8,11 @@ import {
 	AI_ASSISTANT_SAVE_KEYWORDS,
 	AI_ASSISTANTS_LISTED,
 	BROWSER_EXTENSION_KEYWORDS,
-	BROWSER_EXTENSIONS_AND,
-	BROWSER_EXTENSIONS_OR,
+	browserExtensionsAnd,
+	browserExtensionsOr,
 } from "../../shared/client-enumerations";
-import { FREE_PLAN_STATEMENT, UPGRADE_STATEMENT } from "../../price-statement";
-import { CANONICAL_SLOGAN } from "../../slogans";
+import { freePlanStatement, upgradeStatement } from "../../price-statement";
+import { canonicalSlogan } from "../../slogans";
 import type { HomeFaqEntry } from "./home.content";
 
 /** The homepage's per-phone-app SEO material, one entry per ADVERTISED phone
@@ -57,34 +57,38 @@ const BILLING_TERMS = {
 	triennial: { unitCode: "ANN", unitValue: 3 },
 } satisfies Record<BillingPlan, { unitCode: string; unitValue: number }>;
 
-const PLAN_OFFERS = STATED_PRICING_PANELS.map(({ key }) => ({
-	plan: PRICING_PLANS[key],
-	...BILLING_TERMS[key],
-})).map(({ plan, unitCode, unitValue }) => ({
-	"@type": "Offer",
-	name: plan.name,
-	price: plan.totalAmount,
-	priceCurrency: "USD",
-	priceSpecification: {
-		"@type": "UnitPriceSpecification",
+function planOffers() {
+	return statedPricingPanels().map(({ key }) => ({
+		plan: pricingPlans()[key],
+		...BILLING_TERMS[key],
+	})).map(({ plan, unitCode, unitValue }) => ({
+		"@type": "Offer",
+		name: plan.name,
 		price: plan.totalAmount,
 		priceCurrency: "USD",
-		referenceQuantity: {
-			"@type": "QuantitativeValue",
-			value: unitValue,
-			unitCode,
+		priceSpecification: {
+			"@type": "UnitPriceSpecification",
+			price: plan.totalAmount,
+			priceCurrency: "USD",
+			referenceQuantity: {
+				"@type": "QuantitativeValue",
+				value: unitValue,
+				unitCode,
+			},
 		},
-	},
-	description: UPGRADE_STATEMENT,
-}));
+		description: upgradeStatement(),
+	}));
+}
 
-const FREE_OFFER = {
-	"@type": "Offer",
-	name: "Free",
-	price: "0",
-	priceCurrency: "USD",
-	description: FREE_PLAN_STATEMENT,
-};
+function freeOffer() {
+	return {
+		"@type": "Offer",
+		name: "Free",
+		price: "0",
+		priceCurrency: "USD",
+		description: freePlanStatement(),
+	};
+}
 
 export function buildHomeSeo(input: {
 	staticBaseUrl: string;
@@ -125,12 +129,12 @@ export function buildHomeSeo(input: {
 				applicationCategory: "ProductivityApplication",
 				applicationSubCategory: "Read-It-Later",
 				operatingSystem: "Web",
-				browserRequirements: `Any modern browser. The browser extension requires ${BROWSER_EXTENSIONS_OR}.`,
+				browserRequirements: `Any modern browser. The browser extension requires ${browserExtensionsOr()}.`,
 				softwareVersion: "1.0",
 				datePublished: "2026-03-01",
 				inLanguage: "en",
 				isAccessibleForFree: true,
-				offers: [FREE_OFFER, ...PLAN_OFFERS],
+				offers: [freeOffer(), ...planOffers()],
 				author: {
 					"@type": "Person",
 					"@id": "https://readplace.com/#founder",
@@ -138,7 +142,7 @@ export function buildHomeSeo(input: {
 					url: "https://fagnerbrack.com",
 				},
 				featureList: [
-					`One-click saving from the ${BROWSER_EXTENSIONS_AND} browser extensions, which capture the rendered page`,
+					`One-click saving from the ${browserExtensionsAnd()} browser extensions, which capture the rendered page`,
 					...Object.values(NATIVE_APP_SEO).map((app) => app.feature),
 					`Saving from ${AI_ASSISTANTS_LISTED} and other MCP clients over a hosted MCP server`,
 					"Paste any article or PDF link on readplace.com to read it in the reader view with no account",
@@ -217,8 +221,8 @@ export function buildHomeSeo(input: {
 				name: "Readplace — Free Read-It-Later App",
 				alternateName: "Readplace App",
 				url: "https://readplace.com",
-				description: `Read what you saved, with an AI TL;DR summary on every article to help you choose. ${FREE_PLAN_STATEMENT}`,
-				slogan: CANONICAL_SLOGAN,
+				description: `Read what you saved, with an AI TL;DR summary on every article to help you choose. ${freePlanStatement()}`,
+				slogan: canonicalSlogan(),
 			},
 		],
 	};

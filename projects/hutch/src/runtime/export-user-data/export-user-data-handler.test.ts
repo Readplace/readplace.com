@@ -297,6 +297,24 @@ describe("initExportUserDataHandler", () => {
 		});
 	});
 
+	it("writes the download email in the language stored on the reader's account", async () => {
+		const harness = await createHarness();
+		await harness.auth.setUserLocale({ userId: harness.userId, locale: "en-AU" });
+
+		await invokeHandler(harness, { userId: harness.userId, requestedAt: "2026-04-30T11:59:00.000Z" });
+
+		expect(harness.emailCalls).toHaveLength(1);
+		expect(harness.emailCalls[0]?.html).toContain('<html lang="en-AU">');
+	});
+
+	it("writes the download email in en-US when the account has no stored language", async () => {
+		const harness = await createHarness();
+
+		await invokeHandler(harness, { userId: harness.userId, requestedAt: "2026-04-30T11:59:00.000Z" });
+
+		expect(harness.emailCalls[0]?.html).toContain('<html lang="en-US">');
+	});
+
 	it("paginates through every page when the user has more articles than one page", async () => {
 		const harness = await createHarness();
 		const { userId } = harness;

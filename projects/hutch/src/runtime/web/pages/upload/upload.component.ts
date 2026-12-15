@@ -1,16 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { render, renderAlert } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 import type { UploadErrorCode } from "./upload.error";
-import { UPLOAD_FAILED_MESSAGE } from "./upload.error";
+import { uploadFailedMessage } from "./upload.error";
 import { UPLOAD_STYLES } from "./upload.styles";
 import type { UploadRefusal } from "./upload.refusal";
 import type { UploadStartViewModel } from "./upload.viewmodel";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 const UPLOAD_TEMPLATE = readFileSync(join(__dirname, "upload.template.html"), "utf-8");
 const BOOK_QUOTA_TEMPLATE = readFileSync(join(__dirname, "upload-book-quota.template.html"), "utf-8");
@@ -74,7 +74,7 @@ function templateDataOf(state: UploadPageState): object {
 					content: {
 						variant: "warning",
 						message: {
-							text: UPLOAD_FAILED_MESSAGE,
+							text: uploadFailedMessage(),
 						},
 					},
 				}),

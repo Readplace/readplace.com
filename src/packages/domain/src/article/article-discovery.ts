@@ -6,19 +6,19 @@ import { readTimeMinutes } from "./displayable-read-time";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const READ_TIME_BUCKETS = [
-	{ id: "under-5", label: "Under 5 min", belowMinutes: 5 },
-	{ id: "5-10", label: "5–10 min", minMinutes: 5, belowMinutes: 10 },
-	{ id: "10-20", label: "10–20 min", minMinutes: 10, belowMinutes: 20 },
-	{ id: "20-plus", label: "20+ min", minMinutes: 20 },
+	{ id: "under-5", belowMinutes: 5 },
+	{ id: "5-10", minMinutes: 5, belowMinutes: 10 },
+	{ id: "10-20", minMinutes: 10, belowMinutes: 20 },
+	{ id: "20-plus", minMinutes: 20 },
 ] as const;
 
 export type ReadTimeBucketId = (typeof READ_TIME_BUCKETS)[number]["id"];
 
 export const SAVED_WINDOWS = [
-	{ id: "today", label: "Today", withinMs: DAY_MS },
-	{ id: "week", label: "This week", withinMs: 7 * DAY_MS },
-	{ id: "month", label: "This month", withinMs: 30 * DAY_MS },
-	{ id: "older", label: "Older", olderThanMs: 30 * DAY_MS },
+	{ id: "today", withinMs: DAY_MS },
+	{ id: "week", withinMs: 7 * DAY_MS },
+	{ id: "month", withinMs: 30 * DAY_MS },
+	{ id: "older", olderThanMs: 30 * DAY_MS },
 ] as const;
 
 export type SavedWindowId = (typeof SAVED_WINDOWS)[number]["id"];

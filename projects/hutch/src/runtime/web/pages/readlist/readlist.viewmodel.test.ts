@@ -16,7 +16,7 @@ import {
 	toReadlistViewModel as buildReadlistViewModel,
 	toSubscriptionBannerState,
 } from "./readlist.viewmodel";
-import { HAND_PICKED, HAND_PICKED_SCOPE } from "./built-in-readlists";
+import { handPicked, HAND_PICKED_SCOPE } from "./built-in-readlists";
 
 
 type ReadlistViewModelOptions = Parameters<typeof buildReadlistViewModel>[2];
@@ -893,7 +893,7 @@ describe("toReadlistViewModel — move", () => {
 			savesByUrl: new Map([[ARTICLE_URL, [{}, { readlist: finance.slug }]]]),
 		});
 
-		expect(vm.articles[0].move?.destinations).toEqual([{ slug: HAND_PICKED.slug, label: HAND_PICKED.label }, work, weekend]);
+		expect(vm.articles[0].move?.destinations).toEqual([{ slug: handPicked().slug, label: handPicked().label }, work, weekend]);
 	});
 
 	it("opens the dialog, not the create popover, when Hand Picked is the only destination", () => {
@@ -902,7 +902,7 @@ describe("toReadlistViewModel — move", () => {
 			readlists: [DEFAULT_READLIST],
 		});
 
-		expect(vm.articles[0].move?.destinations).toEqual([{ slug: HAND_PICKED.slug, label: HAND_PICKED.label }]);
+		expect(vm.articles[0].move?.destinations).toEqual([{ slug: handPicked().slug, label: handPicked().label }]);
 		expect(vm.articles[0].move?.opens).toBe(`readlist-move-${ARTICLE_ID}`);
 	});
 
@@ -922,7 +922,7 @@ describe("toReadlistViewModel — move", () => {
 			savesByUrl: new Map([[ARTICLE_URL, [{}, { readlist: work.slug }]]]),
 		});
 
-		expect(vm.articles[0].move?.destinations).toEqual([{ slug: HAND_PICKED.slug, label: HAND_PICKED.label }, finance, weekend]);
+		expect(vm.articles[0].move?.destinations).toEqual([{ slug: handPicked().slug, label: handPicked().label }, finance, weekend]);
 	});
 
 	it("leaves Hand Picked out inside a named readlist when the All save is picked", () => {
