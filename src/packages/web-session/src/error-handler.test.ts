@@ -21,12 +21,12 @@ function capturingLogger(errorCalls: string[]): Logger {
 	};
 }
 
-function handle(err: Error) {
+function handle(err: Error, path = REQUEST_PATH) {
 	const errorCalls: string[] = [];
 	const statusMock = jest.fn().mockReturnThis();
 	const jsonMock = jest.fn();
 	const res: Partial<Response> = { status: statusMock, json: jsonMock };
-	const req: Partial<Request> = { path: REQUEST_PATH };
+	const req: Partial<Request> = { path };
 	const next: NextFunction = jest.fn();
 
 	logAndRespondOnError({ logger: capturingLogger(errorCalls), now: () => NOW })(
@@ -78,6 +78,16 @@ describe("logAndRespondOnError", () => {
 		expect(JSON.parse(errorCalls[0]).level).toBe("ERROR");
 	});
 
+	it.each([
+		[404, "ENOTDIR", REQUEST_PATH],
+		[404, "ENOENT", "/client-dist/htmx.client.js/htmx.client.js.map"],
+		[500, "ENOTDIR", "/client-dist/htmx.client.js/htmx.client.js.map"],
+	])("keeps HTTP %i %s on %s at ERROR", (statusCode, code, path) => {
+		const { errorCalls } = handle(Object.assign(errorWithStatus(statusCode), { code }), path);
+
+		expect(JSON.parse(errorCalls[0])).toMatchObject({ level: "ERROR", code, url: path });
+	});
+
 	it("names the request path, so an errors-table row says which asset failed without decoding the stack", () => {
 		const { errorCalls } = handle(errorWithStatus(404));
 
@@ -102,6 +112,24 @@ describe("logAndRespondOnError", () => {
 });
 
 describe("logAndRespondOnError over a real request", () => {
+	it("warns once and returns 404 when a source map is requested under its script", async () => {
+		const errorCalls: string[] = [];
+		const warn = jest.fn();
+		const logger = { ...capturingLogger(errorCalls), warn };
+		const app = express()
+			.use("/client-dist", express.static(__dirname, { fallthrough: false }))
+			.use(logAndRespondOnError({ logger, now: () => NOW }));
+		const path = "/client-dist/error-handler.js/error-handler.js.map";
+
+		const response = await request(serve(app)).get(`${path}?token=private`);
+
+		expect(response.status).toBe(404);
+		expect(response.body).toEqual({ error: "Not Found", statusCode: 404 });
+		expect(errorCalls).toEqual([]);
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(warn.mock.calls[0][0])).toMatchObject({ level: "WARN", code: "ENOTDIR", url: path });
+	});
+
 	function probeApp(errorCalls: string[]) {
 		return express()
 			.get("/reset-password", (_req, _res, next) => {
