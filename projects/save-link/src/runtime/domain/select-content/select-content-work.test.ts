@@ -191,6 +191,44 @@ describe("initSelectContentWork", () => {
 		expect([...bodies]).toEqual([[blobUrl, html]]);
 	});
 
+	it("publishes a PDF page recovered alongside unchanged OCR and records the illustrated copy in history", async () => {
+		const url = "https://example.com/labels.pdf?source=mail";
+		const text = "<p>5 min Ø 30 min- 3 hr</p>";
+		const image = '<figure><img src="https://cdn.example.com/content/labels.pdf/images/attempts/abc/one.jpg" alt="PDF · 1"><figcaption>PDF · 1</figcaption></figure>';
+		const copy = (html: string, attemptId: SaveAttemptId): VerifiedTierSource => ({
+			tier: "tier-1", html, metadata: candidateProvenance({
+				metadata, html, evaluationHtml: html, attemptId, originalUrl: url, sourceUrl: url, kind: "live", fetchedAt: NOW,
+			}),
+		});
+		const previous = copy(text, request.saveAttemptId);
+		const fresh = copy(`<section>${image}${text}</section>`, laterRequest.saveAttemptId);
+		const select = jest.fn<ReturnType<TestDependencies["selectMostCompleteContent"]>, Parameters<TestDependencies["selectMostCompleteContent"]>>(
+			async () => ({ kind: "none", reason: "Only garbled OCR" }),
+		);
+		const { work, deps } = setup({
+			loadArticle: async () => article({
+				url, contentSelection: { tier: previous.tier, candidateId: previous.metadata.id, revision: 1 },
+				freshness: { contentFetchedAt: NOW, canonicalContentHash: computeCanonicalContentHash(previous.html) },
+			}),
+			resolveOriginalUrl: async () => url,
+			listAvailableTierSources: async () => [fresh, previous],
+			selectMostCompleteContent: select,
+			writeCanonicalContent: async ({ source }) => ({
+				contentLocation: "s3://bucket/immutable/pdf.html", tier: source.tier, candidateId: source.metadata.id,
+			}),
+		});
+
+		await work({ ...laterRequest, url, mode: "recrawl", candidates: [{ id: fresh.metadata.id, tier: fresh.tier }] });
+
+		expect(select).toHaveBeenCalledTimes(0);
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(recrawlPromoteTier, expect.objectContaining({
+			input: expect.objectContaining({ canonicalContentHash: computeCanonicalContentHash(fresh.html) }),
+		}));
+		expect(deps.recordCrawlVersion).toHaveBeenCalledWith(expect.objectContaining({
+			canonicalCommit: expect.objectContaining({ candidateId: fresh.metadata.id }),
+		}));
+	});
+
 	it("promotes a recrawl through its recrawl transition and carries the immutable commit", async () => {
 		const { work, deps, commit } = setup();
 		await work({ ...request, mode: "recrawl", candidates: [] });
