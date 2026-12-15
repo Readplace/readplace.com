@@ -83,7 +83,7 @@ function makeArticle(overrides: Partial<SavedArticle> = {}): SavedArticle {
 	};
 }
 
-const TEST_DELETION = buildArticleDeletion({ articleId: articleId.value, query: "", acknowledged: false });
+const TEST_DELETION = buildArticleDeletion({ surface: "reader", articleId: articleId.value, query: "", acknowledged: false });
 
 const DEFAULT_APP_ORIGIN = "http://localhost:3000";
 const TEST_BACK_LINK = {

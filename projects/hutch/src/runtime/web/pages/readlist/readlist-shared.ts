@@ -46,6 +46,7 @@ import type { PollUrlBuilder, } from "../../shared/article-reader/article-reader
 import { EPUB_GUIDE_CONTENT, epubDownloadGuideFor, KINDLE_GUIDE_PATH, type EpubDownloadGuide } from "../../shared/epub/epub-download-guide";
 import { articleEpubHref, ownerArticleEpubHref } from "../../shared/epub/epub-link";
 import {
+	initDeleteArticleFromAllReadlists,
 	initDeleteArticleFromReadlist,
 	initDeleteArticleHighlightsUnlessSavedElsewhere,
 	initPublishLinkDequeuedUnlessSavedElsewhere,
@@ -365,16 +366,6 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		state: parseReadlistUrl(req.query),
 	});
 
-	const publishLinkDequeuedUnlessSavedElsewhere = initPublishLinkDequeuedUnlessSavedElsewhere({
-		listUserSavesForUrl: deps.listUserSavesForUrl,
-		publishLinkDequeued: deps.publishLinkDequeued,
-	});
-
-	const deleteArticleHighlightsUnlessSavedElsewhere = initDeleteArticleHighlightsUnlessSavedElsewhere({
-		listUserSavesForUrl: deps.listUserSavesForUrl,
-		deleteArticleHighlights: deps.deleteArticleHighlights,
-	});
-
 	/** The one place a request's readlist decides which rows it reads and writes.
 	 * The default readlist answers with the untouched mainline dependencies, so every
 	 * handler below runs today's code path byte for byte unless a reader addressed
@@ -392,20 +383,29 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 
 	const findNonEmptyReadlists = initFindNonEmptyReadlists({ countReadlistArticles: deps.countReadlistArticles });
 
+	const articleDeletion = {
+		findArticleUrlById: deps.findArticleUrlById,
+		publishLinkDequeued: initPublishLinkDequeuedUnlessSavedElsewhere(deps),
+		deleteArticleHighlights: initDeleteArticleHighlightsUnlessSavedElsewhere(deps),
+	};
+
+	const deleteArticleFromAllReadlists = initDeleteArticleFromAllReadlists({
+		...articleDeletion,
+		deleteArticle: deps.deleteArticle,
+		deleteReadlistArticle: deps.deleteReadlistArticle,
+		listUserSavesForUrl: deps.listUserSavesForUrl,
+	});
+
 	const deleteArticleFromReadlistFor = (readlist: ReadlistSlug) =>
 		initDeleteArticleFromReadlist({
-			...deps,
+			...articleDeletion,
 			deleteArticle: storeFor(readlist).deleteArticle,
-			publishLinkDequeued: publishLinkDequeuedUnlessSavedElsewhere,
-			deleteArticleHighlights: deleteArticleHighlightsUnlessSavedElsewhere,
 		});
 
 	const purgeArticleFromReadlistFor = (readlist: ReadlistSlug) =>
 		initDeleteArticleFromReadlist({
-			...deps,
+			...articleDeletion,
 			deleteArticle: (id, userId) => deps.purgeReadlistArticle({ id, userId, readlist }),
-			publishLinkDequeued: publishLinkDequeuedUnlessSavedElsewhere,
-			deleteArticleHighlights: deleteArticleHighlightsUnlessSavedElsewhere,
 		});
 
 	/** An onboarding signal is non-essential bookkeeping that sits on the critical
@@ -939,6 +939,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		rememberReadlistFilter,
 		storeDiscoveryOf,
 		findNonEmptyReadlists,
+		deleteArticleFromAllReadlists,
 		deleteArticleFromReadlistFor,
 		purgeArticleFromReadlistFor,
 		recordOnboardingSignalBestEffort,

@@ -1611,6 +1611,22 @@ describe("Highlights when the article is deleted", () => {
 		expect(marksOf(reopened)).toEqual([]);
 	});
 
+	it("removes highlights and notes when the reader deletes every copy", async () => {
+		const harness = useApp(parsedFixture());
+		const url = "https://example.com/highlight-every-readlist";
+		const { agent, articleId } = await saveArticle(harness, url);
+		await fileInto(agent, { articleId, readlist: await createReadlist(agent, "Work") });
+		const id = await createHighlight(agent, { articleId, exact: "readability parser" });
+		await agent.post(`/queue/${articleId}/highlights/${id}/note`).type("form").send({ note: "My thought" }).expect(303);
+		expect(rowsOf((await agent.get(viewPath(articleId))).text)).toHaveLength(1);
+
+		await agent.post(`/queue/${articleId}/delete-all`).expect(303);
+		await agent.post("/queue/save").type("form").send({ url });
+		const reopened = await agent.get(viewPath(articleId)).expect(200);
+		expect(rowsOf(reopened.text)).toEqual([]);
+		expect(marksOf(reopened.text)).toEqual([]);
+	});
+
 	it("keeps rows and marks when the article is deleted from one of two readlists", async () => {
 		const harness = useApp(parsedFixture());
 		const { agent, articleId } = await saveArticle(

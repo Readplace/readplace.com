@@ -61,12 +61,9 @@ export type RecordMarkReadAcrossQueuesAcknowledged = (params: {
 	userId: UserId;
 }) => Promise<void>;
 
-/** Records that the reader acknowledged what deleting an article costs them
- * (set-once). Its presence suppresses the confirmation panel from then on, so
- * the card's Delete button deletes on the first press.
- * Idempotent — repeated calls never overwrite the first timestamp. */
 export type RecordDeleteArticleAcknowledged = (params: {
 	userId: UserId;
+	scope: "readlist" | "all-readlists";
 }) => Promise<void>;
 
 /** Reads the per-user onboarding signals the `/queue` render ticks steps from.
@@ -87,6 +84,7 @@ export type GetOnboardingSignals = (params: {
 	onboardingOutstandingVersion: string | undefined;
 	markReadAcrossQueuesAckedAt: Date | undefined;
 	deleteArticleAckedAt: Date | undefined;
+	deleteArticleAcrossReadlistsAckedAt: Date | undefined;
 }>;
 
 export type MarkFirstInboxEmailNoticeSent = (input: {

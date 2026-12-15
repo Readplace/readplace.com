@@ -188,16 +188,20 @@ describe("initOnboardingSignals", () => {
 	});
 
 	describe("recordDeleteArticleAcknowledged", () => {
-		it("upserts the acknowledgement (set-once) keyed directly by userId", async () => {
+		it.each([
+			{ scope: "readlist", field: "deleteArticleAckedAt" },
+			{ scope: "all-readlists", field: "deleteArticleAcrossReadlistsAckedAt" },
+		] as const)("records the $scope acknowledgement once for this account", async ({ scope, field }) => {
 			const { client, commands } = createFakeClient({});
 
-			await initSignal(client).recordDeleteArticleAcknowledged({ userId: USER });
+			await initSignal(client).recordDeleteArticleAcknowledged({ userId: USER, scope });
 
 			const update = updateOf(commands);
 			expect(update?.input.Key).toEqual({ userId: "user-1" });
 			expect(update?.input.UpdateExpression).toBe(
-				"SET deleteArticleAckedAt = if_not_exists(deleteArticleAckedAt, :now)",
+				"SET #ack = if_not_exists(#ack, :now)",
 			);
+			expect(update?.input.ExpressionAttributeNames).toEqual({ "#ack": field });
 			expect(update?.input.ExpressionAttributeValues?.[":now"]).toBe(NOW.toISOString());
 		});
 	});
@@ -222,6 +226,7 @@ describe("initOnboardingSignals", () => {
 				onboardingOutstandingVersion: undefined,
 				markReadAcrossQueuesAckedAt: undefined,
 				deleteArticleAckedAt: undefined,
+				deleteArticleAcrossReadlistsAckedAt: undefined,
 			});
 		});
 
@@ -245,6 +250,7 @@ describe("initOnboardingSignals", () => {
 				onboardingOutstandingVersion: undefined,
 				markReadAcrossQueuesAckedAt: undefined,
 				deleteArticleAckedAt: undefined,
+				deleteArticleAcrossReadlistsAckedAt: undefined,
 			});
 		});
 
@@ -272,6 +278,7 @@ describe("initOnboardingSignals", () => {
 				onboardingOutstandingVersion: undefined,
 				markReadAcrossQueuesAckedAt: undefined,
 				deleteArticleAckedAt: undefined,
+				deleteArticleAcrossReadlistsAckedAt: undefined,
 			});
 		});
 
@@ -347,6 +354,7 @@ describe("initOnboardingSignals", () => {
 				onboardingOutstandingVersion: undefined,
 				markReadAcrossQueuesAckedAt: undefined,
 				deleteArticleAckedAt: undefined,
+				deleteArticleAcrossReadlistsAckedAt: undefined,
 			});
 		});
 
@@ -362,7 +370,7 @@ describe("initOnboardingSignals", () => {
 			);
 		});
 
-		it("surfaces the delete acknowledgement once the row carries it", async () => {
+		it("keeps asking before deleting across readlists when a reader already skipped the card confirmation", async () => {
 			const { client } = createFakeClient({
 				row: { userId: "user-1", deleteArticleAckedAt: "2026-06-22T08:15:00.000Z" },
 			});
@@ -370,6 +378,18 @@ describe("initOnboardingSignals", () => {
 			const signals = await initSignal(client).getOnboardingSignals({ userId: USER });
 
 			expect(signals.deleteArticleAckedAt).toEqual(new Date("2026-06-22T08:15:00.000Z"));
+			expect(signals.deleteArticleAcrossReadlistsAckedAt).toBeUndefined();
+		});
+
+		it("reads the all-readlists acknowledgement independently of the card confirmation", async () => {
+			const { client } = createFakeClient({
+				row: { userId: "user-1", deleteArticleAcrossReadlistsAckedAt: NOW.toISOString() },
+			});
+
+			const signals = await initSignal(client).getOnboardingSignals({ userId: USER });
+
+			expect(signals.deleteArticleAcrossReadlistsAckedAt).toEqual(NOW);
+			expect(signals.deleteArticleAckedAt).toBeUndefined();
 		});
 
 		it("surfaces the Next Read milestone instant once the row carries it", async () => {

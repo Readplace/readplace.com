@@ -335,7 +335,17 @@ export const enUS = {
 			title: "Remove this article from this readlist?",
 			body: "Removing your last saved copy can permanently delete its highlights and notes. Saving the article again won't restore them.",
 			never: "Delete and skip future confirmations",
-			neverHelp: "This also skips the question when you delete other articles from a readlist or the reader.",
+			neverHelp: "This skips the question only when you delete an article from one readlist.",
+		},
+	},
+	readerDelete: {
+		label: "Delete from ALL readlists",
+		confirm: {
+			title: "Delete this article from all readlists?",
+			body: "This will permanently delete the article from all your readlists, including its highlights and notes. Saving the article again won't restore them.",
+			commit: "Ok",
+			never: "Ok, don't ask again",
+			neverHelp: "This skips the question only when you delete an article from all readlists.",
 		},
 	},
 	readlistSaveLimit: {

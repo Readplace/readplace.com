@@ -262,7 +262,7 @@ export function initReaderPageRoutes(deps: Pick<
 				returnTo: params.returnTo,
 				filed: params.filed,
 			}),
-			deleteAcknowledged: signals.deleteArticleAckedAt !== undefined,
+			deleteAcknowledged: signals.deleteArticleAcrossReadlistsAckedAt !== undefined,
 		};
 	};
 
@@ -276,7 +276,7 @@ export function initReaderPageRoutes(deps: Pick<
 			pickFields: removePick ? pickGestureFields(deps.now(), input.article.personalDecision) : undefined,
 			query: query === "" ? "" : `?${query}`,
 			acknowledged: input.acknowledged,
-			removePick,
+			surface: "reader",
 		});
 	};
 

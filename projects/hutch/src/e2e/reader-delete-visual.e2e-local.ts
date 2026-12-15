@@ -9,6 +9,7 @@ import {
 } from "@packages/e2e-harness";
 import { neutraliseVolatileChrome } from "./page-measurements.browser";
 import {
+	BASE_URL,
 	CONFIRM,
 	MENU_DELETE,
 	MENU_PANEL,
@@ -40,6 +41,10 @@ async function openReaderMenu(page: Page, input: { label: string; workerIndex: n
 	const reader = await createReader(page, stamp);
 	const { articleId } = await seedArticle(page, { reader, slug: stamp });
 	await login(page, reader);
+	if (input.query === "?scope=hand-picked") {
+		const picked = await page.request.post(`${BASE_URL}/queue/${articleId}/move`, { form: { from: "default", to: "~hand-picked" } });
+		assert.ok(picked.ok());
+	}
 	await openReader(page, { articleId, query: input.query });
 	await page.waitForSelector("#reader-downloads-slot.article-body__downloads-slot--visible", { state: "attached" });
 	await openMenu(page);
@@ -77,13 +82,13 @@ async function wideMenuGeometry(page: Page): Promise<void> {
 	const items = await menuItems(page);
 	assert.deepEqual(
 		items.map((item) => item.label),
-		["Send to Kindle", "Email me the EPUB", "Delete from this readlist"],
+		["Send to Kindle", "Email me the EPUB", "Delete from ALL readlists"],
 		"a wide toolbar keeps Share and Download on the row, so its menu holds only the sends and Delete",
 	);
 }
 
 async function compactMenuGeometry(page: Page): Promise<void> {
-	await compactMenuHolds(page, ["Share", "Download EPUB", "Send to Kindle", "Email me the EPUB", "Delete from this readlist"]);
+	await compactMenuHolds(page, ["Share", "Download EPUB", "Send to Kindle", "Email me the EPUB", "Delete from ALL readlists"]);
 }
 
 async function compactMenuHolds(page: Page, labels: string[]): Promise<void> {
@@ -147,11 +152,16 @@ test.describe("Reader menu above the breakpoint", () => {
 test.describe("Reader menu on a phone", () => {
 	test.use({ timezoneId: "UTC", viewport: PHONE, userAgent: MACOS_CHROME_USER_AGENT });
 
-	test("holds Share and Download ahead of the sends and Delete", async ({ page }, testInfo) => {
-		await page.emulateMedia({ colorScheme: "light" });
-		await openReaderMenu(page, { label: "phone", workerIndex: testInfo.workerIndex });
-		await captureCheckpoint(page, menuCheckpoint("reader-menu-phone", compactMenuGeometry));
-	});
+	for (const theme of ["light", "dark"] as const) {
+		test(`holds Share and Download ahead of the sends and asks before deleting (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await openReaderMenu(page, { label: `phone-${theme}`, workerIndex: testInfo.workerIndex });
+			const menu = theme === "light" ? "reader-menu-phone" : "reader-menu-phone-dark";
+			await captureCheckpoint(page, menuCheckpoint(menu, compactMenuGeometry));
+			await openConfirm(page);
+			await captureCheckpoint(page, confirmCheckpoint(`reader-delete-confirm-phone-${theme}`));
+		});
+	}
 
 	test("holds Share and Download ahead of the sends and Delete in the chromeless app reader", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
@@ -174,3 +184,22 @@ test.describe("Reader menu on a 320px phone", () => {
 		await captureCheckpoint(page, confirmCheckpoint("reader-delete-confirm-phone-320"));
 	});
 });
+
+for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
+	test.describe(`Reader menu from Hand Picked on ${device}`, () => {
+		test.use({ timezoneId: "UTC", viewport, userAgent: MACOS_CHROME_USER_AGENT });
+
+		for (const theme of ["light", "dark"] as const) {
+			test(`separates unpicking from deletion (${theme})`, async ({ page }, testInfo) => {
+				const label = `hand-picked-${device}-${theme}`;
+				await page.emulateMedia({ colorScheme: theme });
+				await openReaderMenu(page, { label, workerIndex: testInfo.workerIndex, query: "?scope=hand-picked" });
+				await captureCheckpoint(page, menuCheckpoint(`reader-menu-${label}`, async (page) => {
+					await panelHangsFromTheToggle(page);
+					const actions = (await menuItems(page)).slice(-2);
+					assert.deepEqual(actions.map(item => item.label), ["Remove from Hand Picked", "Delete from ALL readlists"]);
+				}));
+			});
+		}
+	});
+}

@@ -2432,15 +2432,17 @@ test.describe("Readlist dialogs on a phone", () => {
 		});
 	}
 
-	test("stacks Delete article above its quiet choice", async ({ page }, testInfo) => {
-		await page.emulateMedia({ colorScheme: "light" });
-		const email = `readlist-delete-article-phone-${testInfo.workerIndex}-${Date.now()}@example.com`;
-		const userId = await createVerifiedUser(page, email);
-		await seedTwoArticles(page, userId, email);
-		await loginAs(page, email);
-		await gotoReadlistQueue(page, "");
-		await captureCheckpoint(page, DELETE_ARTICLE_DIALOG_PHONE);
-	});
+	for (const theme of ["light", "dark"] as const) {
+		test(`stacks Delete article above its quiet choice (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			const email = `readlist-delete-article-phone-${theme}-${testInfo.workerIndex}-${Date.now()}@example.com`;
+			const userId = await createVerifiedUser(page, email);
+			await seedTwoArticles(page, userId, email);
+			await loginAs(page, email);
+			await gotoReadlistQueue(page, "");
+			await captureCheckpoint(page, theme === "light" ? DELETE_ARTICLE_DIALOG_PHONE : withTheme(DELETE_ARTICLE_DIALOG_PHONE, theme));
+		});
+	}
 
 	test("stacks Move above Cancel in the move dialog", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });

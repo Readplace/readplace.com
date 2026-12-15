@@ -674,7 +674,6 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 			.map((article) =>
 				renderDeletionDecisions({
 					deletion: article.deletion,
-					surface: "queue-card",
 					title: article.title,
 					illustrationHtml: renderIllustration("trash-can"),
 				}),

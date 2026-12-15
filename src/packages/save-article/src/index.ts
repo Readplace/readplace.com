@@ -1,4 +1,5 @@
 export {
+	initDeleteArticleFromAllReadlists,
 	initDeleteArticleFromReadlist,
 } from "./delete-article-from-readlist";
 export {

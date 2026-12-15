@@ -382,6 +382,27 @@ export function initReadlistCardRoutes(
 		res.redirect(303, buildReadlistUrl(context.state, [...collectUtmParams(req.query), ...flashParams]));
 	});
 
+	router.post("/:id/delete-all", async (req: Request, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const userId = req.userId;
+		const parsedId = ReaderArticleHashIdSchema.safeParse(req.params.id);
+		if (!parsedId.success) {
+			res.status(404).type("html").send("");
+			return;
+		}
+
+		const deleted = await shared.deleteArticleFromAllReadlists({ articleId: parsedId.data, userId });
+		if (deleted && req.body?.ack === DELETE_ACK_NEVER) {
+			await deps.recordDeleteArticleAcknowledged({ userId, scope: "all-readlists" });
+		}
+
+		if (isNativeSurface(req)) {
+			closeAppReader(req, res);
+			return;
+		}
+		res.redirect(303, buildReadlistUrl(requestReadlistContext(req).state));
+	});
+
 	router.post("/:id/delete", async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const userId = req.userId;
@@ -393,7 +414,7 @@ export function initReadlistCardRoutes(
 		}
 
 		if (req.body?.ack === DELETE_ACK_NEVER) {
-			await deps.recordDeleteArticleAcknowledged({ userId });
+			await deps.recordDeleteArticleAcknowledged({ userId, scope: "readlist" });
 		}
 
 		const context = requestReadlistContext(req);

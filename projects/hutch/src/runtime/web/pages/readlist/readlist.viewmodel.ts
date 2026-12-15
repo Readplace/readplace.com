@@ -341,7 +341,7 @@ export function toReadlistArticleViewModel(params: {
 		personalDecision: article.personalDecision,
 	};
 	const deletion = buildArticleDeletion({
-		articleId: id, query: returnQuery, acknowledged: params.deleteAcknowledged, removePick,
+		articleId: id, query: returnQuery, acknowledged: params.deleteAcknowledged, surface: "queue-card",
 		pickFields: removePick ? pickGestureFields(now, article.personalDecision) : undefined,
 	});
 	const excerpt = pickExcerpt(summary, article.metadata.excerpt);

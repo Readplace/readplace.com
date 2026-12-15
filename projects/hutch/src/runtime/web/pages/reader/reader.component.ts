@@ -347,7 +347,7 @@ export function ReaderPage(
 			markReadActions,
 			readlistPicker: picker,
 			...sharing,
-			menu: { deleteItemsHtml: renderDeleteMenuItems({ deletion: options.deletion, surface: "reader" }) },
+			menu: { deleteItemsHtml: renderDeleteMenuItems(options.deletion) },
 		},
 	});
 	const pastReadsInput: PastReadsSectionInput = {
@@ -489,7 +489,6 @@ export function ReaderPage(
 			: renderMarkStatusConfirm({ confirm: markStatusConfirm, source: "reader" });
 	const deleteConfirmHtml = renderDeletionDecisions({
 		deletion: options.deletion,
-		surface: "reader",
 		title: article.metadata.title,
 		illustrationHtml: renderIllustration("trash-can"),
 	});

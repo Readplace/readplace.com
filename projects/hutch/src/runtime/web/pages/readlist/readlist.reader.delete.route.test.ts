@@ -138,7 +138,7 @@ describe("Deleting an article from the owner reader", () => {
 
 			const doc = parse((await agent.get(`/queue/${articleId}/view`)).text);
 
-			expect(deleteForm(doc).querySelector("button")?.textContent).toBe("Delete from this readlist");
+			expect(readerMenu(doc).querySelector("[data-test-action=delete]")?.textContent).toBe("Delete from ALL readlists");
 		});
 
 		it("renders the confirmation once, in a container under <main> and outside every polled region", async () => {
@@ -157,6 +157,18 @@ describe("Deleting an article from the owner reader", () => {
 			const section = doc.getElementById(`confirm-remove-${articleId}`);
 			assert(section, "the in-page question must be rendered beside the panel");
 			expect(section.parentElement).toBe(panel.parentElement);
+			for (const question of [panel, section]) {
+				expect(question.querySelector("h2")?.textContent).toBe("Delete this article from all readlists?");
+				expect(question.textContent).toContain(
+					"This will permanently delete the article from all your readlists, including its highlights and notes. Saving the article again won't restore them.",
+				);
+				expect(Array.from(question.querySelectorAll("button[type=submit]"), button => button.textContent).sort()).toEqual([
+					"Ok", "Ok, don't ask again",
+				]);
+				const form = question.querySelector("form");
+				assert(form);
+				expect(actionOf(form).pathname).toBe(`/queue/${articleId}/delete-all`);
+			}
 			expect(section.closest("[hx-get], [hx-trigger]")).toBeNull();
 			expect(panel.getAttribute("popover")).toBe("auto");
 			expect(new Set(Array.from(doc.querySelectorAll("[id]"), (element) => element.id)).size).toBe(
@@ -190,7 +202,7 @@ describe("Deleting an article from the owner reader", () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const agent = await loginAgent(harness.server, harness.auth);
 			const silenced = await saveArticle(agent, "https://example.com/silenced");
-			await agent.post(`/queue/${silenced}/delete`).type("form").send({ ack: "never" });
+			await agent.post(`/queue/${silenced}/delete-all`).type("form").send({ ack: "never" });
 			const articleId = await saveArticle(agent);
 
 			const doc = parse((await agent.get(`/queue/${articleId}/view`)).text);
@@ -198,18 +210,52 @@ describe("Deleting an article from the owner reader", () => {
 			expect(doc.querySelectorAll("[data-test-confirm-popover='delete']")).toHaveLength(0);
 			expect(doc.querySelectorAll("[data-test-delete-fallback]")).toHaveLength(0);
 			expect(readerMenu(doc).querySelector("[data-test-action='delete']")?.getAttribute("type")).toBe("submit");
+			expect(actionOf(deleteForm(doc)).pathname).toBe(`/queue/${articleId}/delete-all`);
 		});
 
-		it("silences the list's confirmation when the reader ticks don't ask again", async () => {
+		it("keeps asking on cards after opting out in the reader", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const agent = await loginAgent(harness.server, harness.auth);
 			const articleId = await saveArticle(agent);
 			await saveArticle(agent, "https://example.com/kept");
 
-			await agent.post(`/queue/${articleId}/delete`).type("form").send({ ack: "never" });
+			await agent.post(`/queue/${articleId}/delete-all`).type("form").send({ ack: "never" });
 
 			const doc = parse((await agent.get("/queue")).text);
-			expect(doc.querySelectorAll("[data-test-confirm-popover='delete']")).toHaveLength(0);
+			expect(doc.querySelectorAll("[data-test-confirm-popover='delete']")).toHaveLength(1);
+		});
+
+		it("still asks before deleting everywhere after opting out on a card", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			const first = await saveArticle(agent, "https://example.com/first");
+			await agent.post(`/queue/${first}/delete`).type("form").send({ ack: "never" }).expect(303);
+			const articleId = await saveArticle(agent);
+
+			const doc = parse((await agent.get(`/queue/${articleId}/view`)).text);
+			expect(doc.querySelectorAll("[data-test-confirm-popover='delete']")).toHaveLength(1);
+		});
+
+		it("offers a separate removal from Hand Picked that keeps the article saved", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			const articleId = await saveArticle(agent);
+			const doc = parse((await agent.get(`/queue/${articleId}/view?scope=hand-picked`)).text);
+			const menu = readerMenu(doc);
+			const unpick = menu.querySelector("[data-test-action='remove-pick']");
+			assert(unpick);
+			expect(unpick.textContent).toBe("Remove from Hand Picked");
+			expect(menu.querySelector("[data-test-action='delete']")?.textContent).toBe("Delete from ALL readlists");
+			expect(actionOf(deleteForm(doc)).pathname).toBe(`/queue/${articleId}/delete-all`);
+			const form = unpick.closest("form");
+			assert(form);
+			const action = actionOf(form);
+			expect([action.pathname, action.searchParams.get("scope")]).toEqual([`/queue/${articleId}/delete`, "hand-picked"]);
+			const gesture = form.querySelector<HTMLInputElement>("[name=pickGesture]");
+			assert(gesture);
+			await agent.post(`${action.pathname}${action.search}`).type("form").send({ pickGesture: gesture.value }).expect(303);
+			await agent.get(`/queue/${articleId}/card?scope=hand-picked`).expect(404);
+			expect(await defaultUrls(harness)).toEqual([ARTICLE_URL]);
 		});
 
 		it("keeps the readlist the reader came from on the delete action", async () => {
@@ -232,7 +278,7 @@ describe("Deleting an article from the owner reader", () => {
 				action.searchParams.get("q"),
 				action.searchParams.get("page"),
 				action.searchParams.get("utm_source"),
-			]).toEqual([`/queue/${articleId}/delete`, work, "done", "asc", "engineers", "2", "reader"]);
+			]).toEqual([`/queue/${articleId}/delete-all`, work, "done", "asc", "engineers", "2", "reader"]);
 		});
 
 		it("falls back to the default readlist for a reader opened from a direct link", async () => {
@@ -282,7 +328,33 @@ describe("Deleting an article from the owner reader", () => {
 		});
 	});
 
-	describe("POST /queue/:id/delete from the reader", () => {
+	describe("single-readlist forms already open before the reader changed", () => {
+		it("deletes only the addressed copy and closes the native reader", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			const articleId = await saveArticle(agent);
+			const work = await createReadlist(agent, "Work");
+			await fileInto(agent, { articleId, readlist: work });
+
+			await agent.post("/queue/not-a-valid-hash/delete?platform=ios").expect(404);
+			await agent.post(`/queue/${articleId}/delete?platform=ios&queue=${work}`).expect(303).expect("Location", "readplace://reader/close");
+			expect(await readlistUrls(harness, work)).toEqual([]);
+			expect(await defaultUrls(harness)).toEqual([ARTICLE_URL]);
+		});
+
+		it("keeps the custom copy when deleting the default one", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			const articleId = await saveArticle(agent);
+			const work = await createReadlist(agent, "Work");
+			await fileInto(agent, { articleId, readlist: work });
+			await agent.post(`/queue/${articleId}/delete`).expect(303);
+			expect(await defaultUrls(harness)).toEqual([]);
+			expect(await readlistUrls(harness, work)).toEqual([ARTICLE_URL]);
+		});
+	});
+
+	describe("POST /queue/:id/delete-all from the reader", () => {
 		it("returns a browser to the readlist state it opened the article from", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const agent = await loginAgent(harness.server, harness.auth);
@@ -297,32 +369,30 @@ describe("Deleting an article from the owner reader", () => {
 
 			expect(response.status).toBe(303);
 			expect(response.headers.location).toBe(`/queue?queue=${work}&tab=done&order=asc&page=2`);
+			expect(await defaultUrls(harness)).toEqual([]);
+			expect(await readlistUrls(harness, work)).toEqual([]);
 		});
 
-		it("removes only the default readlist's copy, leaving the article in another readlist", async () => {
+		it.each(["", "?scope=hand-picked"])("deletes all copies, including a Smart Readlist added after opening the reader (%s)", async (query) => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const agent = await loginAgent(harness.server, harness.auth);
 			const articleId = await saveArticle(agent);
 			const work = await createReadlist(agent, "Work");
 			await fileInto(agent, { articleId, readlist: work });
+			const action = actionOf(deleteForm(parse((await agent.get(`/queue/${articleId}/view${query}`)).text)));
+			const created = await agent.post("/queue/queues").type("form").send({ label: "Systems", smart: "1", purpose: "Articles about distributed systems" });
+			const smart = new URL(created.headers.location, TEST_APP_ORIGIN).searchParams.get("queue");
+			assert(smart);
+			await fileInto(agent, { articleId, readlist: smart });
+			expect(await readlistUrls(harness, smart)).toEqual([ARTICLE_URL]);
+			expect(await readlistUrls(harness, work)).toEqual([ARTICLE_URL]);
 
-			await agent.post(`/queue/${articleId}/delete`).type("form").send({});
+			await agent.post(`${action.pathname}${action.search}`).type("form").send({}).expect(303);
 
 			expect(await defaultUrls(harness)).toEqual([]);
-			expect(await readlistUrls(harness, work)).toEqual([ARTICLE_URL]);
-		});
-
-		it("removes only a custom readlist's copy, leaving the default readlist's", async () => {
-			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
-			const agent = await loginAgent(harness.server, harness.auth);
-			const articleId = await saveArticle(agent);
-			const work = await createReadlist(agent, "Work");
-			await fileInto(agent, { articleId, readlist: work });
-
-			await agent.post(`/queue/${articleId}/delete?queue=${work}`).type("form").send({});
-
 			expect(await readlistUrls(harness, work)).toEqual([]);
-			expect(await defaultUrls(harness)).toEqual([ARTICLE_URL]);
+			expect(await readlistUrls(harness, smart)).toEqual([]);
+			await agent.get(`/queue/${articleId}/card?scope=hand-picked`).expect(404);
 		});
 
 		it("leaves another reader's save of the same link untouched", async () => {
@@ -339,7 +409,7 @@ describe("Deleting an article from the owner reader", () => {
 				saveTrigger: "manual",
 			});
 
-			await agent.post(`/queue/${articleId}/delete`).type("form").send({});
+			await agent.post(`/queue/${articleId}/delete-all`).type("form").send({});
 
 			const { articles } = await harness.articleStore.findArticlesByUser({ userId: OTHER_USER_ID });
 			expect(articles.map((article) => [article.url, article.status])).toEqual([[ARTICLE_URL, "unread"]]);
@@ -351,8 +421,8 @@ describe("Deleting an article from the owner reader", () => {
 			const agent = await loginAgent(harness.server, harness.auth);
 			const articleId = await saveArticle(agent);
 
-			await agent.post(`/queue/${articleId}/delete?platform=ios`).set("HX-Request", "true").type("form").send({});
-			await agent.post(`/queue/${articleId}/delete`).type("form").send({ ack: "never" });
+			await agent.post(`/queue/${articleId}/delete-all?platform=ios`).set("HX-Request", "true").type("form").send({});
+			await agent.post(`/queue/${articleId}/delete-all`).type("form").send({ ack: "never" });
 
 			expect(recording.statusWrites).toEqual([]);
 			expect(harness.analytics.events.filter((event) => event.event === "article_read")).toEqual([]);
@@ -362,10 +432,10 @@ describe("Deleting an article from the owner reader", () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const agent = await loginAgent(harness.server, harness.auth);
 			const articleId = await saveArticle(agent);
-			await agent.post(`/queue/${articleId}/delete`).type("form").send({});
+			await agent.post(`/queue/${articleId}/delete-all`).type("form").send({});
 
-			const browser = await agent.post(`/queue/${articleId}/delete?tab=done`).type("form").send({});
-			const app = await agent.post(`/queue/${articleId}/delete?platform=ios`).type("form").send({});
+			const browser = await agent.post(`/queue/${articleId}/delete-all?tab=done`).type("form").send({});
+			const app = await agent.post(`/queue/${articleId}/delete-all?platform=ios`).type("form").send({});
 
 			expect([browser.status, browser.headers.location]).toEqual([303, "/queue?tab=done"]);
 			expect([app.status, app.headers.location]).toEqual([303, "readplace://reader/close"]);
@@ -378,7 +448,7 @@ describe("Deleting an article from the owner reader", () => {
 				const agent = await loginAgent(harness.server, harness.auth);
 				const articleId = await saveArticle(agent);
 
-				const response = await agent.post(`/queue/${articleId}/delete?${query}`).type("form").send({});
+				const response = await agent.post(`/queue/${articleId}/delete-all?${query}`).type("form").send({});
 
 				expect([response.status, response.headers.location]).toEqual([303, "readplace://reader/close"]);
 				expect(await defaultUrls(harness)).toEqual([]);
@@ -393,7 +463,7 @@ describe("Deleting an article from the owner reader", () => {
 				const articleId = await saveArticle(agent);
 
 				const response = await agent
-					.post(`/queue/${articleId}/delete?${query}`)
+					.post(`/queue/${articleId}/delete-all?${query}`)
 					.set("HX-Request", "true")
 					.type("form")
 					.send({});
@@ -411,7 +481,7 @@ describe("Deleting an article from the owner reader", () => {
 			const agent = await loginAgent(harness.server, harness.auth);
 
 			const response = await agent
-				.post("/queue/not-a-valid-hash/delete?platform=ios")
+				.post("/queue/not-a-valid-hash/delete-all?platform=ios")
 				.set("HX-Request", "true")
 				.type("form")
 				.send({ ack: "never" });
@@ -441,9 +511,9 @@ describe("Deleting an article from the owner reader", () => {
 			const articleId = await saveArticle(agent);
 
 			const responses = [
-				await agent.post(`/queue/${articleId}/delete?platform=ios`).set("HX-Request", "true").type("form").send({}),
-				await agent.post(`/queue/${articleId}/delete?shell=app`).type("form").send({}),
-				await agent.post(`/queue/${articleId}/delete`).type("form").send({}),
+				await agent.post(`/queue/${articleId}/delete-all?platform=ios`).set("HX-Request", "true").type("form").send({}),
+				await agent.post(`/queue/${articleId}/delete-all?shell=app`).type("form").send({ ack: "never" }),
+				await agent.post(`/queue/${articleId}/delete-all`).type("form").send({}),
 			];
 
 			expect(
@@ -454,6 +524,8 @@ describe("Deleting an article from the owner reader", () => {
 				[500, undefined, undefined],
 			]);
 			expect(await defaultUrls(harness)).toEqual([ARTICLE_URL]);
+			const doc = parse((await agent.get(`/queue/${articleId}/view`)).text);
+			expect(doc.querySelectorAll("[data-test-confirm-popover='delete']")).toHaveLength(1);
 		});
 
 		it("refuses a visitor who is not signed in, leaving the article saved", async () => {
@@ -461,7 +533,7 @@ describe("Deleting an article from the owner reader", () => {
 			const agent = await loginAgent(harness.server, harness.auth);
 			const articleId = await saveArticle(agent);
 
-			const response = await request(harness.server).post(`/queue/${articleId}/delete?platform=ios`);
+			const response = await request(harness.server).post(`/queue/${articleId}/delete-all?platform=ios`);
 
 			expect([response.status, response.headers["hx-redirect"], response.headers.location]).toEqual([
 				303,

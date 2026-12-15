@@ -76,7 +76,7 @@ test.describe("Deleting from the reader", () => {
 		expect(await duplicateIds(page)).toEqual([]);
 	});
 
-	test("a confirmed deletion lands at the top of the readlist the article was opened from", async ({ page }, testInfo) => {
+	test("deleting from all readlists lands at the top of the readlist the article was opened from", async ({ page }, testInfo) => {
 		const reader = await createReader(page, stampOf("return", testInfo.workerIndex));
 		const kept = await seedArticle(page, { reader, slug: stampOf("kept", testInfo.workerIndex), title: "Kept" });
 		const removed = await seedArticle(page, { reader, slug: stampOf("removed", testInfo.workerIndex) });
@@ -98,11 +98,14 @@ test.describe("Deleting from the reader", () => {
 		expect(await listedArticleIds(page)).toEqual([kept.articleId]);
 		expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-		await page.goto(`${BASE_URL}/queue`, { waitUntil: "domcontentloaded" });
-		expect((await listedArticleIds(page)).sort()).toEqual([kept.articleId, removed.articleId].sort());
+		expect(await savedIds(page)).toEqual([kept.articleId]);
+		await openReader(page, { articleId: kept.articleId });
+		await openMenu(page);
+		await page.click(MENU_DELETE);
+		await expect(page.locator(CONFIRM_CANCEL)).toBeFocused();
 	});
 
-	test("don't ask again from the reader silences the list's confirmation", async ({ page }, testInfo) => {
+	test("don't ask again in the reader skips only the all-readlists confirmation", async ({ page }, testInfo) => {
 		const reader = await createReader(page, stampOf("ack-reader", testInfo.workerIndex));
 		const first = await seedArticle(page, { reader, slug: stampOf("ack-first", testInfo.workerIndex) });
 		const second = await seedArticle(page, { reader, slug: stampOf("ack-second", testInfo.workerIndex), title: "Second" });
@@ -115,13 +118,20 @@ test.describe("Deleting from the reader", () => {
 		await page.waitForSelector("body.page-readlist");
 
 		expect(await listedArticleIds(page)).toEqual([second.articleId]);
-		await expect(page.locator(CONFIRM)).toHaveCount(0);
 		await page.click(`[data-test-article="${second.articleId}"] [data-test-action="article-menu"]`);
 		await page.click(`[data-test-article="${second.articleId}"] [data-test-action="delete"]`);
-		await expect(page.locator(`[data-test-article="${second.articleId}"]`)).toHaveCount(0);
+		await expect(page.locator(CONFIRM_CANCEL)).toBeFocused();
+		await page.click(CONFIRM_CANCEL);
+
+		await openReader(page, { articleId: second.articleId });
+		await expect(page.locator(CONFIRM)).toHaveCount(0);
+		await openMenu(page);
+		await page.click(MENU_DELETE);
+		await page.waitForSelector("body.page-readlist");
+		expect(await listedArticleIds(page)).toEqual([]);
 	});
 
-	test("don't ask again from the list lets the reader delete straight from its menu", async ({ page }, testInfo) => {
+	test("don't ask again on a card keeps the all-readlists confirmation in the reader", async ({ page }, testInfo) => {
 		const reader = await createReader(page, stampOf("ack-list", testInfo.workerIndex));
 		const first = await seedArticle(page, { reader, slug: stampOf("list-first", testInfo.workerIndex) });
 		const second = await seedArticle(page, { reader, slug: stampOf("list-second", testInfo.workerIndex), title: "Second" });
@@ -130,11 +140,13 @@ test.describe("Deleting from the reader", () => {
 		await page.click(`[data-test-article="${first.articleId}"] [data-test-action="delete"]`);
 		await page.click(CONFIRM_NEVER);
 		await expect(page.locator(`[data-test-article="${first.articleId}"]`)).toHaveCount(0);
+		await expect(page.locator(CONFIRM)).toHaveCount(0);
 
 		await openReader(page, { articleId: second.articleId });
-		await expect(page.locator(CONFIRM)).toHaveCount(0);
 		await openMenu(page);
 		await page.click(MENU_DELETE);
+		await expect(page.locator(CONFIRM_CANCEL)).toBeFocused();
+		await page.click(CONFIRM_DELETE);
 
 		await page.waitForSelector("body.page-readlist");
 		expect(await listedArticleIds(page)).toEqual([]);
@@ -248,7 +260,7 @@ test.describe("Deleting from the reader", () => {
 			await expect(page.locator(FALLBACK)).toHaveCount(1);
 		});
 
-		test("skipping future questions from the in-page question makes a later card delete direct", async ({ page }, testInfo) => {
+		test("skipping the in-page question makes only a later reader deletion direct", async ({ page }, testInfo) => {
 			const reader = await createReader(page, stampOf("fallback-never", testInfo.workerIndex));
 			const first = await seedArticle(page, { reader, slug: stampOf("fallback-first", testInfo.workerIndex) });
 			const second = await seedArticle(page, { reader, slug: stampOf("fallback-second", testInfo.workerIndex), title: "Second" });
@@ -262,10 +274,13 @@ test.describe("Deleting from the reader", () => {
 			await page.waitForSelector("body.page-readlist");
 
 			expect(await listedArticleIds(page)).toEqual([second.articleId]);
+			await expect(page.locator(FALLBACK)).toHaveCount(1);
+			await openReader(page, { articleId: second.articleId });
 			await expect(page.locator(FALLBACK)).toHaveCount(0);
-			await page.click(`[data-test-article="${second.articleId}"] [data-test-action="article-menu"]`);
-			await page.click(`[data-test-article="${second.articleId}"] [data-test-action="delete"]`);
-			await expect(page.locator(`[data-test-article="${second.articleId}"]`)).toHaveCount(0);
+			await openMenu(page);
+			await page.click(MENU_DELETE);
+			await page.waitForSelector("body.page-readlist");
+			expect(await listedArticleIds(page)).toEqual([]);
 		});
 
 		test("a card's question opens and cancels in place at 320px", async ({ page }, testInfo) => {
