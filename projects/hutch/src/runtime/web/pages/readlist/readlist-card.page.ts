@@ -23,13 +23,12 @@ import {
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
 import { HxRedirectPage } from "../../hx-redirect-page";
 import { wantsSiren } from "../../content-negotiation";
-import { buildQueryString } from "../../api/collection-query";
+import { buildQueryString, findArticlesOf } from "../../api/collection-query";
 import { readlistsAtHrefs } from "../../api/readlist-href";
 import {
 	hasDiscoveryFilters,
 	parseReadlistUrl,
 	buildReadlistUrl,
-	readlistReturnQuery,
 	READLIST_PATH,
 } from "./readlist.url";
 import {
@@ -57,7 +56,8 @@ import {
 	toReadlistCardDisplayModel,
 } from "./readlist-card/readlist-card.component";
 import { collectUtmParams } from "../../shared/utm";
-import { tabQuery } from "./readlist.tabs";
+import { type TabId, tabQuery } from "./readlist.tabs";
+import type { SortOrder } from "@packages/provider-contracts/article-store";
 import { readlistPageSizeForClient } from "./readlist-page-size";
 import type { StatusFlash } from "./readlist.error";
 import { readlistCreateRejections, READLIST_ERROR_LIMIT, readlistLimitMessage, type ReadlistCreateDialogRejection, READLIST_ERROR_UNKNOWN_READLIST, statusFlashFor } from "./readlist.error";
@@ -119,6 +119,15 @@ export function initReadlistCardRoutes(
 		}
 		res.redirect(303, appBackLink().topHref);
 	};
+
+	const sirenLanding = (req: Request, place: { readlist: ReadlistSlug; tab: TabId; order?: SortOrder }): string =>
+		`${READLIST_PATH}${buildQueryString({
+			readlistKey: readlistQueryKeyOf(req),
+			readlist: place.readlist,
+			status: tabQuery(place.tab).status,
+			order: place.order,
+			findArticles: findArticlesOf(req.query),
+		})}`;
 
 	const filedLanding = (returnTo: unknown, slugs: readonly ReadlistSlug[]): string => {
 		const landing = new URL(safeReturnPath(returnTo), deps.appOrigin);
@@ -246,6 +255,7 @@ export function initReadlistCardRoutes(
 					readlist: state.readlist,
 					status: tabQuery(state.tab).status,
 					order: state.order,
+					findArticles: findArticlesOf(req.query),
 				},
 				now: deps.now(),
 				pollCount: parsePollParam(req.query.poll, MAX_POLLS) + 1,
@@ -379,7 +389,7 @@ export function initReadlistCardRoutes(
 			return;
 		}
 
-		res.redirect(303, buildReadlistUrl(context.state, [...collectUtmParams(req.query), ...flashParams]));
+		res.redirect(303, wantsSiren(req) ? sirenLanding(req, context.state) : buildReadlistUrl(context.state, [...collectUtmParams(req.query), ...flashParams]));
 	});
 
 	router.post("/:id/delete-all", async (req: Request, res: Response) => {
@@ -428,7 +438,7 @@ export function initReadlistCardRoutes(
 			closeAppReader(req, res);
 			return;
 		}
-		res.redirect(303, wantsSiren(req) ? `${READLIST_PATH}${readlistReturnQuery(context.state)}` : buildReadlistUrl(context.state));
+		res.redirect(303, wantsSiren(req) ? sirenLanding(req, context.state) : buildReadlistUrl(context.state));
 	});
 
 	router.post(
@@ -459,10 +469,7 @@ export function initReadlistCardRoutes(
 				for (const target of targets) {
 					await deps.addArticleToReadlist({ userId, readlist: target.slug, from: context.state.readlist, url: article.url });
 				}
-				res.redirect(
-					303,
-					`${READLIST_PATH}${buildQueryString({ readlistKey: readlistQueryKeyOf(req), readlist: context.state.readlist, status: tabQuery(context.state.tab).status, order: context.state.order })}`,
-				);
+				res.redirect(303, sirenLanding(req, context.state));
 				return;
 			}
 			const parsedReadlists = ReadlistSlugsSchema.safeParse(req.body?.queue);
@@ -620,10 +627,7 @@ export function initReadlistCardRoutes(
 				refuseOverSiren(res, unknownArticleRefusal());
 				return;
 			}
-			res.redirect(
-				303,
-				`${READLIST_PATH}${buildQueryString({ readlistKey: readlistQueryKeyOf(req), readlist: addressed, status: tabQuery(context.state.tab).status, order: context.state.order })}`,
-			);
+			res.redirect(303, sirenLanding(req, { ...context.state, readlist: addressed }));
 			return;
 		}
 		const parsedReadlists = ReadlistDestinationsSchema.safeParse(req.body?.queue);

@@ -40,6 +40,7 @@ export type CollectionProperties = {
 		rel: string;
 		label: string;
 		href: string;
+		plainHref?: string;
 		description?: string;
 		preferences?: ReadlistDestination;
 		integrations?: ReadlistDestination;
@@ -48,7 +49,7 @@ export type CollectionProperties = {
 	pageSize: number;
 	pages: PageListEntry[];
 	tabs: TabListEntry[];
-	readlists: ReadlistListEntry[];
+	readlists: (ReadlistListEntry & { plainHref?: string })[];
 	total?: { label: string };
 	sort?: SortListEntry[];
 	appearance?: AppearancePreference;
@@ -182,6 +183,12 @@ export function toArticleCollectionEntity(
 		});
 	}
 
+	const activeDiscovery = queryParams.findArticles?.discovery;
+	const keptFilters = filtersOnly(activeDiscovery);
+	const placeHref = (readlist: ReadlistSlug) =>
+		`/queue${buildQueryString({ readlistKey: queryParams.readlistKey, readlist, findArticles: { discovery: keptFilters } })}`;
+	const withPlainHref = <Entry extends { href: string }>(entry: Entry, readlist: ReadlistSlug): Entry & { plainHref?: string } =>
+		activeDiscovery === undefined ? entry : { ...entry, plainHref: readlistHref({ readlist, readlistKey: queryParams.readlistKey }) };
 	const offersCreate = options.hasPaidFeatures && options.readlists.every((readlist) => readlist.slug === DEFAULT_READLIST_SLUG);
 	const destinationsFor = surfacePlatform === undefined
 		? undefined
@@ -193,19 +200,16 @@ export function toArticleCollectionEntity(
 		readlists: options.readlists,
 		pinnedReadlists: options.pinnedReadlists,
 		currentReadlist: queryParams.readlist === HAND_PICKED_SCOPE ? DEFAULT_READLIST_SLUG : queryParams.readlist ?? DEFAULT_READLIST_SLUG,
-		hrefForReadlist: (readlist) =>
-			queryParams.findArticles === undefined
-				? readlistHref({ readlist, readlistKey: queryParams.readlistKey })
-				: `/queue${buildQueryString({ readlistKey: queryParams.readlistKey, readlist, findArticles: { discovery: filtersOnly(queryParams.findArticles.discovery) } })}`,
+		hrefForReadlist: placeHref,
 		destinationForCurrent: destinationsFor && ((readlist) => destinationsFor(readlist).current),
-	});
+	}).map((entry, index) => withPlainHref(entry, options.readlists[index].slug));
 	const properties: CollectionProperties = {
 		browseReadlists: [
-			{
-				label: handPicked().label, href: HAND_PICKED_HREF, description: builtInCaption(HAND_PICKED_SCOPE),
+			withPlainHref({
+				label: handPicked().label, href: placeHref(HAND_PICKED_SCOPE), description: builtInCaption(HAND_PICKED_SCOPE),
 				rel: handPickedCurrent ? "current" : "readlist",
 				...browseExtras({ readlist: HAND_PICKED_SCOPE, current: handPickedCurrent }),
-			},
+			}, HAND_PICKED_SCOPE),
 			...filingReadlists.map((entry, index) => ({
 				...entry,
 				rel: handPickedCurrent ? "readlist" : entry.rel,
@@ -244,7 +248,6 @@ export function toArticleCollectionEntity(
 	// other client — including those apps' in-app web surfaces — simply never
 	// receives it.
 	if (options.showSaveInProgressNotice) properties.messages = saveInProgressNotice();
-	const activeDiscovery = queryParams.findArticles?.discovery;
 	if (activeDiscovery !== undefined) {
 		properties.findArticles = findArticlesProperty({
 			queryParams,
@@ -253,7 +256,7 @@ export function toArticleCollectionEntity(
 		});
 	}
 
-	const setHomeActions = options.setHome ? [setHomeAction({ ...options.setHome, returnTo: `/queue${buildQueryString(queryParams)}` })] : [];
+	const setHomeActions = options.setHome ? [setHomeAction({ ...options.setHome, returnTo: `/queue${buildQueryString({ ...queryParams, at: undefined })}` })] : [];
 	const namedReadlist = (queryParams.readlist === DEFAULT_READLIST_SLUG || queryParams.readlist === HAND_PICKED_SCOPE) ? undefined : queryParams.readlist;
 	return {
 		class: ["collection", "articles"],
@@ -266,7 +269,7 @@ export function toArticleCollectionEntity(
 				summary: options.summaryByUrl?.get(article.url),
 				enclosure: options.enclosureByUrl?.get(article.url),
 				readerProvenance: options.readerProvenanceByUrl?.get(article.url),
-				collectionQuery: { readlistKey: queryParams.readlistKey, readlist: queryParams.readlist, status: queryParams.status, order: queryParams.order },
+				collectionQuery: { readlistKey: queryParams.readlistKey, readlist: queryParams.readlist, status: queryParams.status, order: queryParams.order, findArticles: queryParams.findArticles },
 			}),
 		),
 		links,

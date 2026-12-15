@@ -96,7 +96,7 @@ export function findArticlesProperty(input: {
 }): FindArticlesProperty {
 	const { discovery } = input;
 	const hrefWith = (kept: ReadlistDiscovery) =>
-		`/queue${buildQueryString({ ...input.queryParams, findArticles: { discovery: kept }, page: undefined })}`;
+		`/queue${buildQueryString({ ...input.queryParams, findArticles: { discovery: kept }, at: undefined, page: undefined })}`;
 	const hasSearch = discovery.q !== undefined;
 	const hasFilters = hasDiscoveryFilters(discovery);
 	const clearTitle = !hasFilters

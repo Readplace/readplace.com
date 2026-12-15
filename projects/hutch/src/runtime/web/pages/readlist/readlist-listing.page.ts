@@ -26,7 +26,7 @@ import { readlistHref } from "../../api/readlist-href";
 import { safeReturnPath } from "../../shared/safe-return-path";
 import { HOME_READLIST_SAVED, homeReadlistTarget, showsReadlist } from "./readlist-home";
 import { unknownReadlistRefusal, refuseOverSiren } from "./readlist-siren-refusal";
-import { FIND_ARTICLES_PARAM, buildQueryString } from "../../api/collection-query";
+import { buildQueryString, findArticlesOf, measuredAtOf } from "../../api/collection-query";
 import {
 	parseReadlistUrl,
 	buildReadlistUrl,
@@ -137,10 +137,11 @@ export function initReadlistListingRoutes(deps: Pick<
 		const readlistKey = readlistQueryKeyOf(req);
 		const lookup = siren && req.query.lookup === "1" && !urlState.managedSource;
 		const status = lookup && req.query.status === undefined && req.query.tab === undefined ? undefined : tab.status;
-		const findArticles = siren && !lookup && req.query[FIND_ARTICLES_PARAM.name] === FIND_ARTICLES_PARAM.value
-			? { discovery: parseReadlistUrl(req.query).discovery }
+		const findArticles = siren && !lookup ? findArticlesOf(req.query) : undefined;
+		const at = findArticles?.discovery !== undefined && findArticles.discovery.saved.length > 0
+			? measuredAtOf({ requested: req.query.at, now: deps.now() })
 			: undefined;
-		const canonicalQuery = { readlistKey, readlist: urlState.readlist, status, order: urlState.order, findArticles, page: urlState.page, url: filterUrl, lookup };
+		const canonicalQuery = { readlistKey, readlist: urlState.readlist, status, order: urlState.order, findArticles, at, page: urlState.page, url: filterUrl, lookup };
 		if (siren && readlistKey === "readlist" && req.query.queue !== undefined && req.query.readlist === undefined) {
 			setSirenCanonicalRedirectCaching(res);
 			res.redirect(303, `${READLIST_PATH}${buildQueryString(canonicalQuery)}`);
@@ -150,7 +151,7 @@ export function initReadlistListingRoutes(deps: Pick<
 		tagPageviewSortOrder(res, urlState.order);
 		const order = urlState.order ?? tab.defaultOrder;
 		const discovery = siren
-			? storeDiscoveryOf({ ...urlState, discovery: findArticles?.discovery })
+			? storeDiscoveryOf({ ...urlState, discovery: findArticles?.discovery }, at)
 			: storeDiscoveryOf(urlState);
 		const pageSize = readlistPageSizeForClient(req.oauthClientId);
 		const result = lookup ? await savedArticleUrlPage({
@@ -167,6 +168,16 @@ export function initReadlistListingRoutes(deps: Pick<
 			excludeContent: true,
 			discovery,
 		});
+
+		if (siren && findArticles?.discovery !== undefined) {
+			assert(result.total !== undefined, "a Siren listing reads its total");
+			const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize));
+			if (urlState.page > lastPage) {
+				setSirenCanonicalRedirectCaching(res);
+				res.redirect(303, `${READLIST_PATH}${buildQueryString({ ...canonicalQuery, page: lastPage })}`);
+				return;
+			}
+		}
 
 		if (siren) {
 			const filteredArticles = filterUrl && !lookup
@@ -197,7 +208,7 @@ export function initReadlistListingRoutes(deps: Pick<
 				await store.countArticlesByUser({ userId, status: tab.status }) > 0;
 			const appearance = (await deps.findUserById(userId))?.appearance ?? "system";
 			const setHomeTarget = nativeClient !== undefined && homeRequested ? context.home?.targets.get(urlState.readlist) : undefined;
-			setSirenCollectionCaching(req, res);
+			setSirenCollectionCaching(req, res, { revalidate: findArticles?.discovery !== undefined });
 			let pickGesture: string | undefined;
 			if (lookup && req.query.preparePick === "1" && filterUrl && URL.canParse(filterUrl)) {
 				pickGesture = await setPickGesture(res, userId, filterUrl, result.articles[0]?.url);

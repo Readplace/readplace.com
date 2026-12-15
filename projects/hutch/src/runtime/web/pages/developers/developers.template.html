@@ -195,6 +195,7 @@ Content-Type: {{sirenMediaType}}</code></pre>
                 <p class="developers__text">Other links serve Readplace's own apps, so ignore the ones you don't use.</p>
                 <p class="developers__text" data-test-copy="offline-prefetch">A <code>next</code> link can carry a <code>class</code> of <code>offline-prefetch</code>. It tells Readplace's own apps how to load that page while they download a readlist for offline reading, so ignore it.</p>
                 <p class="developers__text" data-test-copy="past-last">A page past the last answers <code>200</code> with no <code>entities</code>, a <code>prev</code> link and no <code>next</code> link.</p>
+                <p class="developers__text" data-test-copy="past-last-search">{{t "developers.pastLastSearch"}}</p>
                 <p class="developers__text">To check whether a URL is already saved, submit the <code>url</code> field of <code data-test-action>lookup-article</code>. It finds the signed-in reader’s save across both tabs of All, including older pages and known URL aliases. When the action advertises <code>preparePick</code>, send <code>1</code> to receive a <code>pickGesture</code> on the returned save action. Send that value with the original save and keep it through retries and upload fallbacks. A later content attachment sends <code>X-Readplace-Attachment: 1</code>.</p>
                 <p class="developers__text"><code data-test-action>search</code> lists articles with these fields:</p>
                 <ul class="developers__list">
@@ -210,7 +211,38 @@ Content-Type: {{sirenMediaType}}</code></pre>
                   {{/each}}
                 </ul>
                 <p class="developers__text">Each field has a <code>title</code> to show, and each option a <code>value</code> to send, a <code>title</code> and whether it's <code>selected</code> now. Send <code>time</code> and <code>saved</code> once per choice, the way an HTML form repeats a checkbox name. The answer's <code>total</code>, <code>pages</code>, <code>next</code>, <code>sort</code> and <code>tabs</code> cover every matching article and keep your choices, and its <code>readlists</code> keep the choices but not the text. Without the action, a listing ignores search and filters.</p>
+                <p class="developers__text" data-test-copy="plain-href">{{t "developers.plainHrefBefore"}} <code>plainHref</code>{{t "developers.plainHrefAfter"}}</p>
+                <p class="developers__text" data-test-copy="find-articles-rows">{{t "developers.findArticlesRows"}}</p>
+                <p class="developers__text" data-test-copy="find-articles-paging">{{t "developers.findArticlesPaging"}}</p>
               </div>
+              <aside class="developers__samples" aria-label="Find articles sample">
+                <div class="developers__sample" data-sample-language="HTTP">
+                  <pre class="developers__code" data-test-sample="find-articles"><code class="language-http">GET /queue?find=articles&amp;status=unread&amp;q=rust&amp;time=under-5&amp;saved=week HTTP/1.1
+Host: readplace.com
+Authorization: Bearer ACCESS_TOKEN
+Accept: {{sirenMediaType}}
+
+HTTP/1.1 200 OK
+Content-Type: {{sirenMediaType}}
+
+{
+  "class": ["collection", "articles"],
+  "properties": {
+    "total": {"label": "23 Saved Articles"},
+    "findArticles": {
+      "clear": {"title": "Clear search and filters", "href": "/queue?status=unread"}
+    }
+  },
+  "entities": [
+    {"class": ["article"], "rel": ["item"], "properties": {"title": "This week in Rust", "readTime": 3}}
+  ],
+  "links": [
+    {"rel": ["self"], "href": "/queue?status=unread&amp;find=articles&amp;q=rust&amp;time=under-5&amp;saved=week&amp;at=2026-12-12T06%3A25%3A00.000Z"},
+    {"rel": ["next"], "href": "/queue?status=unread&amp;find=articles&amp;q=rust&amp;time=under-5&amp;saved=week&amp;at=2026-12-12T06%3A25%3A00.000Z&amp;page=2"}
+  ]
+}</code></pre>
+                </div>
+              </aside>
             </div>
           </section>
           <section class="developers__section" id="articles" data-test-section="articles">

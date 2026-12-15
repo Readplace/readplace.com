@@ -164,7 +164,7 @@ describe("GET /developers", () => {
 		for (const sample of samples) {
 			expect(response.text).toContain(`\`\`\`http\n${sample}\n\`\`\``);
 		}
-		expect(response.text.split("```http\n").length - 1).toBe(11);
+		expect(response.text.split("```http\n").length - 1).toBe(12);
 		expect(response.text).not.toContain("<script");
 	});
 
@@ -178,7 +178,7 @@ describe("GET /developers", () => {
 		const response = await request(harness.server).get(`/developers?l=${language}`).set("Accept", "text/markdown");
 
 		expect(response.text.split("\n")[0]).toBe("# Build on the Readplace API — Readplace");
-		expect(response.text.split("```http\n").length - 1).toBe(9);
+		expect(response.text.split("```http\n").length - 1).toBe(10);
 		expect(response.text.split(`\`\`\`${language}\n`).length - 1).toBe(2);
 		expect(response.text).toContain(`\`\`\`${language}\n${text.discover}\n\`\`\``);
 		expect(response.text).toContain(`\`\`\`${language}\n${text.saveArticle}\n\`\`\``);
@@ -423,6 +423,19 @@ describe("/developers documents what the API emits", () => {
 		expect(marked(root, "data-test-find-articles-field").sort()).toEqual(filledIn.sort());
 	});
 
+	it("answers the find-articles example's request with its search and filters applied", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const token = await createAccessToken(harness);
+		const [requestLine] = (sampleTexts(await readPage(harness))["find-articles"] ?? "").split("\n");
+
+		const response = await sirenGet(harness, { path: requestLine.split(" ")[1], token });
+
+		expect(response.status).toBe(200);
+		expect(response.body.properties.findArticles.clear).toEqual({ title: "Clear search and filters", href: "/queue?status=unread" });
+		expect(actionNamed(response.body, "find-articles").fields?.find((field) => field.name === "q")?.value).toBe("rust");
+		expect(new URL(response.body.links[0].href, TEST_APP_ORIGIN).searchParams.getAll("time")).toEqual(["under-5"]);
+	});
+
 	it("documents every property an article entity carries", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const token = await createAccessToken(harness);
@@ -535,6 +548,7 @@ describe("/developers copy", () => {
 			classes:
 				"An entity's class says what it is: collection and articles on a collection, article on an article, error on a refusal and on a 409, save-articles-result on a save-articles answer, upload-slot on an upload slot, and upload and upload-staged on the upload entry and a staged upload.",
 			"past-last": "A page past the last answers 200 with no entities, a prev link and no next link.",
+			"past-last-search": "A search or filter answer redirects to its last page instead.",
 			"offline-prefetch":
 				"A next link can carry a class of offline-prefetch. It tells Readplace's own apps how to load that page while they download a readlist for offline reading, so ignore it.",
 			rels: "Links use the IANA rel where one exists, such as self, next and prev. original is Memento's. read, upload-again, root, account, add-links-help and upload are Readplace's own.",
@@ -580,6 +594,11 @@ describe("/developers copy", () => {
 				"Each action also states its limits in its fields, as maxItems, maxBytes and maxRequestBytes, Readplace's own additions to Siren's fields. Read them from the answer rather than hard-coding these numbers.",
 			"find-articles":
 				"find-articles searches and filters the readlist and tab you're on. Send every hidden field with its value, and fill in these:",
+			"plain-href":
+				"On a search or filter answer, each readlist entry also carries plainHref: the same readlist with nothing searched or filtered.",
+			"find-articles-rows": "An action on a row of a search or filter answer redirects back to the same search and filters.",
+			"find-articles-paging":
+				"Follow the next and previous page links exactly as given. They keep a saved-date filter measured from one moment on every page. Never build or edit a page link.",
 			"home-readlist":
 				"Send X-Readplace-Home-Readlist: 1 on every request to follow the reader's chosen home through the home link. The set-home-readlist action is for Readplace's own apps, so integrators skip it.",
 			vary: "A collection, and the 303 that moves an older collection href to its current form, answer Vary: Accept, Authorization, User-Agent, X-Readplace-Client, X-Readplace-Save-Continuity, X-Readplace-Home-Readlist. Key any copy you keep on the token and the Accept header too, so one reader's collection is never served for another's token.",
@@ -824,6 +843,32 @@ describe("/developers copy", () => {
 				"Accept: application/vnd.siren+json",
 			].join("\n"),
 			"discovery-answer": ["HTTP/1.1 200 OK", "Content-Type: application/vnd.siren+json"].join("\n"),
+			"find-articles": [
+				"GET /queue?find=articles&status=unread&q=rust&time=under-5&saved=week HTTP/1.1",
+				"Host: readplace.com",
+				"Authorization: Bearer ACCESS_TOKEN",
+				"Accept: application/vnd.siren+json",
+				"",
+				"HTTP/1.1 200 OK",
+				"Content-Type: application/vnd.siren+json",
+				"",
+				"{",
+				"  \"class\": [\"collection\", \"articles\"],",
+				"  \"properties\": {",
+				"    \"total\": {\"label\": \"23 Saved Articles\"},",
+				"    \"findArticles\": {",
+				"      \"clear\": {\"title\": \"Clear search and filters\", \"href\": \"/queue?status=unread\"}",
+				"    }",
+				"  },",
+				"  \"entities\": [",
+				"    {\"class\": [\"article\"], \"rel\": [\"item\"], \"properties\": {\"title\": \"This week in Rust\", \"readTime\": 3}}",
+				"  ],",
+				"  \"links\": [",
+				"    {\"rel\": [\"self\"], \"href\": \"/queue?status=unread&find=articles&q=rust&time=under-5&saved=week&at=2026-12-12T06%3A25%3A00.000Z\"},",
+				"    {\"rel\": [\"next\"], \"href\": \"/queue?status=unread&find=articles&q=rust&time=under-5&saved=week&at=2026-12-12T06%3A25%3A00.000Z&page=2\"}",
+				"  ]",
+				"}",
+			].join("\n"),
 			read: [
 				"GET READ_HREF HTTP/1.1",
 				"Host: readplace.com",

@@ -520,6 +520,11 @@ export const enUS = {
 	developers: {
 		createSessionAccess: "This session can open the Readplace inbox and read imported and forwarded message bodies. The token can read saved newsletter issues and summaries. Disconnecting Gmail preserves these copies and your app grant. Disconnecting through Connected apps can leave an existing browser session signed in. Revoking a self-registered app's token also leaves its session signed in. Clear its cookie from your web view when disconnected.",
 		browserHandoffSignedIn: "A browser that opens the handoff page with that code is signed in as the reader and can open the Readplace inbox.",
+		plainHrefBefore: "On a search or filter answer, each readlist entry also carries",
+		plainHrefAfter: ": the same readlist with nothing searched or filtered.",
+		findArticlesRows: "An action on a row of a search or filter answer redirects back to the same search and filters.",
+		pastLastSearch: "A search or filter answer redirects to its last page instead.",
+		findArticlesPaging: "Follow the next and previous page links exactly as given. They keep a saved-date filter measured from one moment on every page. Never build or edit a page link.",
 	},
 	exportLimitReached: {
 		title: "Export limit reached",
