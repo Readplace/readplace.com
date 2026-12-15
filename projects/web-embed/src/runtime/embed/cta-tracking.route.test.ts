@@ -26,7 +26,6 @@ function makeServer(): Server {
 			appOrigin: APP_ORIGIN,
 			base,
 			resolveLogin: guestResolver,
-			setUserLocale: async () => true,
 			secureCookies: false,
 		}),
 	);

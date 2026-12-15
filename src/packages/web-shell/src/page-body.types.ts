@@ -20,7 +20,11 @@ export interface SeoMetadata {
 	ogImageType?: string;
 	twitterImage?: string;
 	ogType?: "website" | "article";
-	robots?: string;
+	robots?:
+		| "index, follow"
+		| "noindex, follow"
+		| "noindex, nofollow"
+		| "noindex";
 	author?: string;
 	keywords?: string;
 	/** Safari Smart App Banner payload (`app-id=…`). Opt-in per page, because the

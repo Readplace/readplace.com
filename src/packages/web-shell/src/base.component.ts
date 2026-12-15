@@ -29,6 +29,8 @@ import type { Component, ParsedComponent } from "./component.types";
 import type { CspNonce } from "./csp-nonce.middleware";
 import { HtmlPage } from "./html-page";
 import type { HtmxDelivery } from "./htmx-script";
+import { localeAlternates, localeVersionUrl } from "./locale-alternates";
+import { currentUrlLocale } from "./url-locale";
 import { injectPageStylesIntoMain, insertAfterMainOpenTag } from "./inject-page-styles";
 import {
 	NEWER_READER_VERSION,
@@ -364,9 +366,10 @@ export function initBase(config: BaseConfig): RenderBase {
 		const ogType = seo.ogType || "website";
 		const robots = seo.robots || "index, follow";
 
+		const pageCanonical = normalizeCanonicalUrl(seo.canonicalUrl);
 		const canonicalUrl = seo.canonicalIsExternal
 			? externalCanonicalUrl(seo.canonicalUrl)
-			: normalizeCanonicalUrl(seo.canonicalUrl);
+			: localeVersionUrl({ canonicalUrl: pageCanonical, locale: currentUrlLocale() });
 		const ogUrl = seo.ogUrl ? normalizeCanonicalUrl(seo.ogUrl) : canonicalUrl;
 		const appearance = resolveAppearance(body, state);
 
@@ -378,6 +381,8 @@ export function initBase(config: BaseConfig): RenderBase {
 			description: seo.description,
 			headMetas: headMetas(seo, robots),
 			canonicalUrl,
+			localeAlternates:
+				robots === "index, follow" && !seo.canonicalIsExternal ? localeAlternates(pageCanonical) : [],
 			ogUrl,
 			ogType,
 			ogImage: seo.ogImage,

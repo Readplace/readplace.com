@@ -43,7 +43,7 @@ function selectedTags(section: Element): string[] {
 
 describe("the Account page's Language section", () => {
 	describe("rendering", () => {
-		it("offers each supported locale with its flag, country and tag", async () => {
+		it("offers System Settings first, then each supported locale with its flag, country and tag", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const reader = await signedInReader(harness, "language-render@example.com");
 
@@ -58,10 +58,12 @@ describe("the Account page's Language section", () => {
 			expect(section.getAttribute("aria-labelledby")).toBe("account-section-language");
 			expect(section.querySelector("#account-section-language")?.textContent).toBe("Language");
 			expect(Array.from(section.querySelectorAll("option")).map((option) => option.textContent)).toEqual([
+				"System Settings",
 				"🇺🇸 United States (en-US)",
 				"🇦🇺 Australia (en-AU)",
 			]);
 			expect(Array.from(section.querySelectorAll("option")).map((option) => option.getAttribute("value"))).toEqual([
+				"system",
 				"en-US",
 				"en-AU",
 			]);
@@ -90,7 +92,7 @@ describe("the Account page's Language section", () => {
 	});
 
 	describe("the selected option", () => {
-		it("selects en-US when nothing is stored and no language is asked for", async () => {
+		it("selects System Settings when nothing is stored and no language is asked for", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const reader = await signedInReader(harness, "language-default@example.com");
 
@@ -100,7 +102,7 @@ describe("the Account page's Language section", () => {
 				.set("Accept", HTML)
 				.set("Cookie", reader.cookie);
 
-			expect(selectedTags(languageSection(response.text))).toEqual(["en-US"]);
+			expect(selectedTags(languageSection(response.text))).toEqual(["system"]);
 		});
 
 		it("selects en-AU when the reader stored en-AU", async () => {
@@ -117,7 +119,7 @@ describe("the Account page's Language section", () => {
 			expect(selectedTags(languageSection(response.text))).toEqual(["en-AU"]);
 		});
 
-		it("selects en-AU when nothing is stored and Accept-Language asks for en-AU", async () => {
+		it("selects System Settings and serves en-AU when nothing is stored and Accept-Language asks for en-AU", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const reader = await signedInReader(harness, "language-accept@example.com");
 
@@ -128,30 +130,22 @@ describe("the Account page's Language section", () => {
 				.set("Accept-Language", "en-AU")
 				.set("Cookie", reader.cookie);
 
-			expect(selectedTags(languageSection(response.text))).toEqual(["en-AU"]);
+			expect(response.headers["content-language"]).toBe("en-AU");
+			expect(selectedTags(languageSection(response.text))).toEqual(["system"]);
 		});
 
-		it("selects Australia after the reader followed ?locale=en-AU", async () => {
+		it("keeps System Settings selected and stores nothing after the reader followed ?locale=en-AU", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const reader = await signedInReader(harness, "language-query@example.com");
 
-			const redirect = await request(harness.server)
+			const response = await request(harness.server)
 				.get("/account?locale=en-AU")
 				.set("User-Agent", BROWSER_USER_AGENT)
 				.set("Accept", HTML)
 				.set("Cookie", reader.cookie);
-			expect(redirect.status).toBe(302);
-			expect(redirect.headers.location).toBe("/account");
 
-			const response = await request(harness.server)
-				.get("/account")
-				.set("User-Agent", BROWSER_USER_AGENT)
-				.set("Accept", HTML)
-				.set("Cookie", reader.cookie);
-
-			const section = languageSection(response.text);
-			const selected = Array.from(section.querySelectorAll("option")).filter((option) => option.hasAttribute("selected"));
-			expect(selected.map((option) => option.textContent)).toEqual(["🇦🇺 Australia (en-AU)"]);
+			expect(response.status).toBe(200);
+			expect(selectedTags(languageSection(response.text))).toEqual(["system"]);
 		});
 	});
 
@@ -172,6 +166,25 @@ describe("the Account page's Language section", () => {
 			expect((await harness.auth.findUserById(reader.userId))?.locale).toBe("en-AU");
 			expect((await harness.auth.getSessionUserId(reader.firstSession))?.locale).toBe("en-AU");
 			expect((await harness.auth.getSessionUserId(reader.secondSession))?.locale).toBe("en-AU");
+		});
+
+		it("clears the stored choice from the reader's row and every session when System Settings is posted", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const reader = await signedInReader(harness, "language-system@example.com");
+			await harness.auth.setUserLocale({ userId: reader.userId, locale: "en-AU" });
+
+			const post = await request(harness.server)
+				.post("/account/locale")
+				.set("User-Agent", BROWSER_USER_AGENT)
+				.set("Cookie", reader.cookie)
+				.type("form")
+				.send({ locale: "system" });
+
+			expect(post.status).toBe(303);
+			expect(post.headers.location).toBe(LANGUAGE_SECTION);
+			expect((await harness.auth.findUserById(reader.userId))?.locale).toBeUndefined();
+			expect((await harness.auth.getSessionUserId(reader.firstSession))?.locale).toBeUndefined();
+			expect((await harness.auth.getSessionUserId(reader.secondSession))?.locale).toBeUndefined();
 		});
 
 		it("answers an htmx post with HX-Redirect to the section", async () => {
@@ -249,6 +262,50 @@ describe("the Account page's Language section", () => {
 
 			expect(response.headers["content-language"]).toBe("en-AU");
 			expect(new JSDOM(response.text).window.document.documentElement.getAttribute("lang")).toBe("en-AU");
+			expect(selectedTags(languageSection(response.text))).toEqual(["en-AU"]);
+		});
+
+		it("follows Accept-Language once System Settings replaces a stored en-US", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const reader = await signedInReader(harness, "language-after-system@example.com");
+			await harness.auth.setUserLocale({ userId: reader.userId, locale: "en-US" });
+
+			await request(harness.server)
+				.post("/account/locale")
+				.set("User-Agent", BROWSER_USER_AGENT)
+				.set("Cookie", reader.cookie)
+				.type("form")
+				.send({ locale: "system" });
+			const response = await request(harness.server)
+				.get("/account")
+				.set("User-Agent", BROWSER_USER_AGENT)
+				.set("Accept", HTML)
+				.set("Accept-Language", "en-AU")
+				.set("Cookie", reader.cookie);
+
+			expect(response.headers["content-language"]).toBe("en-AU");
+			expect(new JSDOM(response.text).window.document.documentElement.getAttribute("lang")).toBe("en-AU");
+			expect(selectedTags(languageSection(response.text))).toEqual(["system"]);
+		});
+
+		it("keeps a stored en-AU over an en-US Accept-Language", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const reader = await signedInReader(harness, "language-over-header@example.com");
+
+			await request(harness.server)
+				.post("/account/locale")
+				.set("User-Agent", BROWSER_USER_AGENT)
+				.set("Cookie", reader.cookie)
+				.type("form")
+				.send({ locale: "en-AU" });
+			const response = await request(harness.server)
+				.get("/account")
+				.set("User-Agent", BROWSER_USER_AGENT)
+				.set("Accept", HTML)
+				.set("Accept-Language", "en-US")
+				.set("Cookie", reader.cookie);
+
+			expect(response.headers["content-language"]).toBe("en-AU");
 			expect(selectedTags(languageSection(response.text))).toEqual(["en-AU"]);
 		});
 

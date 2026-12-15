@@ -9,6 +9,9 @@ export const BASE_TEMPLATE = `<!DOCTYPE html>
 	{{/each}}
 	{{{htmxConfigMeta}}}
 	<link rel="canonical" href="{{canonicalUrl}}">
+	{{#each localeAlternates}}
+	<link rel="alternate" hreflang="{{hreflang}}" href="{{href}}">
+	{{/each}}
 	{{#each themeColorMetas}}
 	<meta name="theme-color" content="{{content}}"{{#if media}} media="{{media}}"{{/if}}>
 	{{/each}}

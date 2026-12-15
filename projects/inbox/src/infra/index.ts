@@ -190,14 +190,6 @@ const webUsersRead = new DynamoDBAccess("inbox-web-users-read", {
 	actions: ["dynamodb:Query"],
 });
 
-const webLocaleWrite = new DynamoDBAccess("inbox-web-locale-write", {
-	tables: [
-		{ arn: tableArn(tableNames.users), includeIndexes: false },
-		{ arn: tableArn(tableNames.sessions), includeIndexes: true },
-	],
-	actions: ["dynamodb:Query", "dynamodb:UpdateItem"],
-});
-
 const webSubscriptionProvidersRead = new DynamoDBAccess(
 	"inbox-web-subscription-providers-read",
 	{
@@ -266,7 +258,6 @@ const webLambda = new Lambda("inbox-web", {
 		...webInboxTables.policies,
 		...webSessions.policies,
 		...webUsersRead.policies,
-		...webLocaleWrite.policies,
 		...webSubscriptionProvidersRead.policies,
 		...webSavedLinksRead.policies,
 		...webOnboarding.policies,

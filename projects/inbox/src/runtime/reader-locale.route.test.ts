@@ -42,14 +42,13 @@ describe("inbox reader locale", () => {
 		expect(response.text).toContain('<html lang="en-AU">');
 	});
 
-	it("stores a signed-out reader's ?locale choice in the cookie and redirects without the parameter", async () => {
+	it("stores a signed-out reader's ?locale choice in the cookie without redirecting to strip it", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 
 		const response = await request(harness.server).get("/inbox?x=1&locale=en-AU&y=2");
 
-		expect(response.status).toBe(302);
-		expect(response.headers.location).toBe("/inbox?x=1&y=2");
-		expect(response.headers["cache-control"]).toBe("no-store");
+		expect(response.headers.location).not.toBe("/inbox?x=1&y=2");
+		expect(response.headers["content-language"]).toBe("en-AU");
 		const cookie = localeCookieOf(response.headers["set-cookie"]);
 		expect(cookie).toMatch(/^readplace_locale=en-AU;/);
 		expect(cookie).toMatch(/HttpOnly/);
@@ -67,29 +66,32 @@ describe("inbox reader locale", () => {
 		expect(response.headers["content-language"]).toBe("en-AU");
 	});
 
-	it("stores a signed-in reader's ?locale choice on the user row and serves it on the next request", async () => {
+	it("serves a signed-in reader their language over ?locale and stores nothing", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const writes = jest.spyOn(fixture.auth, "setUserLocale");
 		const harness = useApp(fixture);
+		const cookie = await australianSessionCookie(fixture);
+
+		const response = await request(harness.server)
+			.get("/inbox?locale=en-US")
+			.set("Cookie", cookie)
+			.set("Accept-Language", "en-US");
+
+		expect(response.status).toBe(200);
+		expect(response.headers["content-language"]).toBe("en-AU");
+		expect(response.text).toContain('<html lang="en-AU">');
+		expect(localeCookieOf(response.headers["set-cookie"])).toBeUndefined();
+		expect(writes).not.toHaveBeenCalled();
+	});
+
+	it("renders no hreflang alternate on an inbox page", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const agent = await loginAgent(harness.server, harness.auth);
 
-		const response = await agent.get("/inbox?locale=en-AU");
+		const response = await agent.get("/inbox");
 
-		expect(response.status).toBe(302);
-		expect(response.headers.location).toBe("/inbox");
-		expect(localeCookieOf(response.headers["set-cookie"])).toBeUndefined();
-		const user = await fixture.auth.findUserByEmail("test@example.com");
-		assert(user, "the logged-in reader must exist");
-		expect(writes).toHaveBeenCalledWith({ userId: user.userId, locale: "en-AU" });
-		const row = await fixture.auth.findUserById(user.userId);
-		assert(row, "the logged-in reader's row must exist");
-		expect(row.locale).toBe("en-AU");
-
-		const next = await agent.get("/inbox").set("Accept-Language", "en-US");
-
-		expect(next.status).toBe(200);
-		expect(next.headers["content-language"]).toBe("en-AU");
-		expect(next.text).toContain('<html lang="en-AU">');
+		expect(response.status).toBe(200);
+		expect(response.text).not.toContain("hreflang");
 	});
 
 	it("serves a signed-in reader the language stored on their session", async () => {

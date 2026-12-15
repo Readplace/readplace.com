@@ -166,7 +166,7 @@ export type SetUserAppearance = (input: {
 	appearance: AppearancePreference;
 }) => Promise<void>;
 
-export type SetUserLocale = (input: { userId: UserId; locale: SupportedLocale }) => Promise<boolean>;
+export type SetUserLocale = (input: { userId: UserId; locale: SupportedLocale | undefined }) => Promise<boolean>;
 
 export type SetQueueDigestOptOut = (input: {
 	userId: UserId;

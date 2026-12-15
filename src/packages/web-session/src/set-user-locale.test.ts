@@ -83,6 +83,41 @@ describe("initSetUserLocale", () => {
 		]);
 	});
 
+	it("removes the stored choice from the user row and every session when the reader picks System Settings", async () => {
+		const { setUserLocale, commands } = localeClient({
+			userRow,
+			sessionPages: [{ rows: [{ sessionId: "sess-1" }, { sessionId: "sess-2" }] }],
+		});
+
+		expect(await setUserLocale({ userId: USER, locale: undefined })).toBe(true);
+
+		const updates = commands.filter((c) => c.name === "UpdateCommand").map((c) => c.input);
+		expect(updates).toStrictEqual([
+			{
+				TableName: "users",
+				Key: { email: "user@example.com" },
+				UpdateExpression: "REMOVE #locale",
+				ExpressionAttributeNames: { "#locale": "locale" },
+				ConditionExpression: "userId = :userId AND attribute_not_exists(deletedAt)",
+				ExpressionAttributeValues: { ":userId": "abc123" },
+			},
+			{
+				TableName: "sessions",
+				Key: { sessionId: "sess-1" },
+				UpdateExpression: "REMOVE #locale",
+				ExpressionAttributeNames: { "#locale": "locale" },
+				ConditionExpression: "attribute_exists(sessionId)",
+			},
+			{
+				TableName: "sessions",
+				Key: { sessionId: "sess-2" },
+				UpdateExpression: "REMOVE #locale",
+				ExpressionAttributeNames: { "#locale": "locale" },
+				ConditionExpression: "attribute_exists(sessionId)",
+			},
+		]);
+	});
+
 	it("skips a session deleted between the query and its update", async () => {
 		const { setUserLocale, commands } = localeClient({
 			userRow,

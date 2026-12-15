@@ -26,6 +26,7 @@ export const enUS = {
 			heading: "Language",
 			label: "Language and spelling",
 			description: "Choose how Readplace spells its pages and emails.",
+			system: "System Settings",
 			optionLabel: "{flag} {country} ({tag})",
 			countries: {
 				unitedStates: "United States",

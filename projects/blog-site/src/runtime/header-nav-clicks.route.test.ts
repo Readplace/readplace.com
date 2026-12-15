@@ -45,7 +45,6 @@ function makeApp(events: AnalyticsEvent[]) {
 		{ staticBaseUrl: "", liveReload: false, renderNav: GlobalNav, htmx: HtmxOmitted },
 		{
 			resolveLogin: signedIn,
-			setUserLocale: async () => true,
 			analyticsLogger: capture,
 			salt: "test-salt",
 			now: () => new Date("2026-07-01T00:00:00.000Z"),

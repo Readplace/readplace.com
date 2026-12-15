@@ -34,7 +34,6 @@ function makeServer(overrides?: { appOrigin?: string; resolveLogin?: ResolveLogi
 			appOrigin: overrides?.appOrigin ?? "https://readplace.com",
 			base,
 			resolveLogin: overrides?.resolveLogin ?? guestResolver,
-			setUserLocale: async () => true,
 			secureCookies: false,
 		}),
 	);

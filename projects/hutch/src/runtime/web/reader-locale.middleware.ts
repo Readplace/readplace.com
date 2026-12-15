@@ -1,4 +1,3 @@
-import type { SetUserLocale } from "@packages/provider-contracts/auth";
 import {
 	type ReaderLocaleSource,
 	readerLocaleCookie,
@@ -17,12 +16,10 @@ async function hutchReaderOf(req: Request): Promise<ReaderLocaleSource> {
 }
 
 export function initHutchReaderLocale(deps: {
-	setUserLocale: SetUserLocale;
 	secureCookies: boolean;
 }): RequestHandler {
 	return readerLocaleMiddleware({
 		readerOf: hutchReaderOf,
-		storeSignedInChoice: deps.setUserLocale,
 		secureCookies: deps.secureCookies,
 	});
 }

@@ -10,6 +10,8 @@ import { withReaderLocale } from "@packages/translations/reader-locale";
 import { defineCookie } from "@packages/web-analytics";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { z } from "zod";
+import { LOCALE_QUERY_PARAMETER } from "./locale-alternates";
+import { withUrlLocale } from "./url-locale";
 
 type UserId = Parameters<DestroyUserSessions>[0];
 
@@ -26,16 +28,11 @@ export type ReaderLocaleSource =
 	| { kind: "signed-out"; cookie: SupportedLocale | undefined }
 	| { kind: "api" };
 
-export type StoreSignedInLocale = (input: {
-	userId: UserId;
-	locale: SupportedLocale;
-}) => Promise<unknown>;
-
 export function requestedReaderLocale(
 	req: Pick<Request, "method" | "query">,
 ): SupportedLocale | undefined {
-	const value = req.query.locale;
-	return req.method === "GET" &&
+	const value = req.query[LOCALE_QUERY_PARAMETER];
+	return (req.method === "GET" || req.method === "HEAD") &&
 		typeof value === "string" &&
 		isSupportedLocale(value)
 		? value
@@ -65,82 +62,44 @@ export function negotiateReaderLocale(input: {
 	return acceptedLocale(input.acceptsLanguages);
 }
 
-function isLocaleKey(segment: string): boolean {
-	const key = segment.split("=", 1)[0].replaceAll("+", " ");
-	try {
-		return decodeURIComponent(key) === "locale";
-	} catch {
-		return false;
-	}
-}
-
-export function locationWithoutLocale(originalUrl: string): string {
-	const queryStart = originalUrl.indexOf("?");
-	const path =
-		queryStart === -1 ? originalUrl : originalUrl.slice(0, queryStart);
-	const query = queryStart === -1 ? "" : originalUrl.slice(queryStart + 1);
-	const safePath = path.replace(/^[/\\]+/, "/");
-	const kept = query
-		.split("&")
-		.filter((segment) => segment !== "" && !isLocaleKey(segment));
-	return kept.length === 0 ? safePath : `${safePath}?${kept.join("&")}`;
-}
-
 export function serveInReaderLocale(input: {
 	locale: SupportedLocale;
+	urlLocale: SupportedLocale | undefined;
 	res: Response;
 	next: NextFunction;
 }): void {
 	input.res.set("Content-Language", input.locale);
 	input.res.vary("Accept-Language");
-	withReaderLocale(input.locale, input.next);
-}
-
-export function redirectWithoutLocale(input: {
-	res: Response;
-	originalUrl: string;
-}): void {
-	input.res.set("Cache-Control", "no-store");
-	input.res.redirect(302, locationWithoutLocale(input.originalUrl));
+	withUrlLocale(input.urlLocale, () =>
+		withReaderLocale(input.locale, input.next),
+	);
 }
 
 export function readerLocaleMiddleware(input: {
 	readerOf: (req: Request) => Promise<ReaderLocaleSource>;
-	storeSignedInChoice: StoreSignedInLocale | undefined;
 	secureCookies: boolean;
 }): RequestHandler {
 	return async (req, res, next) => {
 		const reader = await input.readerOf(req);
 		const requested =
-			reader.kind === "api" ? undefined : requestedReaderLocale(req);
-		if (requested === undefined) {
-			serveInReaderLocale({
-				locale: negotiateReaderLocale({
-					reader,
-					acceptsLanguages: (...tags) => req.acceptsLanguages(...tags),
-				}),
-				res,
-				next,
-			});
-			return;
-		}
-		if (reader.kind === "signed-out") {
+			reader.kind === "signed-out" ? requestedReaderLocale(req) : undefined;
+		if (requested !== undefined && req.method === "GET") {
 			readerLocaleCookie.set({
 				res,
 				value: requested,
 				secure: input.secureCookies,
 			});
 		}
-		if (
-			reader.kind === "signed-in" &&
-			input.storeSignedInChoice !== undefined &&
-			requested !== reader.chosen
-		) {
-			await input.storeSignedInChoice({
-				userId: reader.userId,
-				locale: requested,
-			});
-		}
-		redirectWithoutLocale({ res, originalUrl: req.originalUrl });
+		serveInReaderLocale({
+			locale:
+				requested ??
+				negotiateReaderLocale({
+					reader,
+					acceptsLanguages: (...tags) => req.acceptsLanguages(...tags),
+				}),
+			urlLocale: requested,
+			res,
+			next,
+		});
 	};
 }

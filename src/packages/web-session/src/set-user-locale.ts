@@ -24,6 +24,14 @@ export function initSetUserLocale(deps: {
 	});
 
 	return async ({ userId, locale }) => {
+		const localeWrite =
+			locale === undefined
+				? { UpdateExpression: "REMOVE #locale", localeValues: {}, sessionValues: {} }
+				: {
+						UpdateExpression: "SET #locale = :locale",
+						localeValues: { ":locale": locale },
+						sessionValues: { ExpressionAttributeValues: { ":locale": locale } },
+					};
 		const row = (
 			await userEmails.query({
 				IndexName: "userId-index",
@@ -36,10 +44,10 @@ export function initSetUserLocale(deps: {
 		const outcome = await writeIfCondition(() =>
 			userEmails.update({
 				Key: { email: row.email },
-				UpdateExpression: "SET #locale = :locale",
+				UpdateExpression: localeWrite.UpdateExpression,
 				ExpressionAttributeNames: { "#locale": "locale" },
 				ConditionExpression: "userId = :userId AND attribute_not_exists(deletedAt)",
-				ExpressionAttributeValues: { ":userId": userId, ":locale": locale },
+				ExpressionAttributeValues: { ":userId": userId, ...localeWrite.localeValues },
 			}),
 		);
 		if (outcome.kind === "condition-failed") return false;
@@ -56,10 +64,10 @@ export function initSetUserLocale(deps: {
 						writeIfCondition(() =>
 							sessionKeysByUser.update({
 								Key: { sessionId: session.sessionId },
-								UpdateExpression: "SET #locale = :locale",
+								UpdateExpression: localeWrite.UpdateExpression,
 								ExpressionAttributeNames: { "#locale": "locale" },
 								ConditionExpression: "attribute_exists(sessionId)",
-								ExpressionAttributeValues: { ":locale": locale },
+								...localeWrite.sessionValues,
 							}),
 						),
 					),

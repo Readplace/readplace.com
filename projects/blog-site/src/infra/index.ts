@@ -38,20 +38,10 @@ const awsRegion = new pulumi.Config("aws").require("region");
 const awsAccountId = pulumi.output(aws.getCallerIdentity({})).accountId;
 const sessionsTableName = config.require("dynamodbSessionsTable");
 const sessionsTableArn = pulumi.interpolate`arn:aws:dynamodb:${awsRegion}:${awsAccountId}:table/${sessionsTableName}`;
-const usersTableName = config.require("dynamodbUsersTable");
-const usersTableArn = pulumi.interpolate`arn:aws:dynamodb:${awsRegion}:${awsAccountId}:table/${usersTableName}`;
 
 const sessionsRead = new DynamoDBAccess("blog-site-sessions-read", {
 	tables: [{ arn: sessionsTableArn, includeIndexes: false }],
 	actions: ["dynamodb:GetItem"],
-});
-
-const localeWrite = new DynamoDBAccess("blog-site-locale-write", {
-	tables: [
-		{ arn: usersTableArn, includeIndexes: true },
-		{ arn: sessionsTableArn, includeIndexes: true },
-	],
-	actions: ["dynamodb:Query", "dynamodb:UpdateItem"],
 });
 
 const lambda = new Lambda(BLOG_SITE_LAMBDA_NAME, {
@@ -65,7 +55,6 @@ const lambda = new Lambda(BLOG_SITE_LAMBDA_NAME, {
 		NODE_ENV: nodeEnv,
 		STATIC_BASE_URL: staticBaseUrl,
 		DYNAMODB_SESSIONS_TABLE: sessionsTableName,
-		DYNAMODB_USERS_TABLE: usersTableName,
 		// Same deploy-env secret hutch's infra reads: visitor_hash must match
 		// across blog + app.
 		ANALYTICS_SALT: pulumi.secret(requireEnv("ANALYTICS_SALT")),
@@ -74,7 +63,7 @@ const lambda = new Lambda(BLOG_SITE_LAMBDA_NAME, {
 		// hutch's origin is the origin the blog is served on.
 		APP_ORIGIN: hutchApiUrl,
 	},
-	policies: [...sessionsRead.policies, ...localeWrite.policies],
+	policies: [...sessionsRead.policies],
 });
 
 const blogRoutes = new APIGatewayLambdaRoute("blog-site", {

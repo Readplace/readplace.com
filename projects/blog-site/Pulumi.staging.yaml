@@ -7,6 +7,5 @@ config:
   blog-site:hutchStack: organization/hutch/staging
   blog-site:platformStack: organization/platform/staging
   blog-site:dynamodbSessionsTable: hutch-sessions-d17dbb3
-  blog-site:dynamodbUsersTable: hutch-users-f90c09e
 secretsprovider: awskms://alias/pulumi-state-secrets?region=ap-southeast-2
 encryptedkey: AQICAHi6S5JWWQJW6rlPXA+EjgBpSa9holo1rtjUEtyWeWu1mwHVORJNW3JJ9g406c9PxlUIAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMmmxVcE/7mJ7vxyYQAgEQgDtGFmiTDjDWmAL2Ol9o/9h/FZ638K5dXgFfhgni5zFNCAxKO8xZBBVrZO0apLQJ8c4WeSQgu3NXtzGpqA==

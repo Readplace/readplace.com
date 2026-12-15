@@ -1008,7 +1008,7 @@ export function createApp(dependencies: AppDependencies): Express {
 
 	const markExtensionInstalled = initMarkExtensionInstalled({ secureCookies });
 	app.use(markExtensionInstalled);
-	app.use(initHutchReaderLocale({ setUserLocale: deps.setUserLocale, secureCookies }));
+	app.use(initHutchReaderLocale({ secureCookies }));
 
 	const requirePaidFeatures = initRequirePaidFeatures({ getEffectiveAccess });
 	const buildBannerState = initBuildBannerState({

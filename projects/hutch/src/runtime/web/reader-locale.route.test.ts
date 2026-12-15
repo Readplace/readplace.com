@@ -10,6 +10,7 @@ import {
 import { useTestServer, loginAgent } from "../test-app";
 import { createAccessToken } from "./test-helpers/oauth-token";
 import { SIREN_MEDIA_TYPE } from "./api/siren";
+import { LANDING_PAGE_CONTENT } from "./pages/landing-pages";
 
 const useApp = useTestServer();
 
@@ -25,6 +26,17 @@ function setCookies(response: { headers: Record<string, string | string[] | unde
 
 function localeCookieOf(response: { headers: Record<string, string | string[] | undefined> }): string | undefined {
 	return setCookies(response).find((cookie) => cookie.startsWith("readplace_locale="));
+}
+
+function headLinks(html: string) {
+	const { document } = new JSDOM(html).window;
+	return {
+		canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+		alternates: Array.from(document.querySelectorAll('link[rel="alternate"][hreflang]')).map((link) => [
+			link.getAttribute("hreflang"),
+			link.getAttribute("href"),
+		]),
+	};
 }
 
 function documentLanguage(html: string): string | null {
@@ -91,14 +103,15 @@ describe("the reader's language on hutch", () => {
 	});
 
 	describe("signed out with ?locale", () => {
-		it("stores the choice in the language cookie and redirects to the same URL without the parameter", async () => {
+		it("serves the URL's language and stores it in the language cookie without redirecting", async () => {
 			const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 
 			const response = await request(server).get("/mcp?x=1&locale=en-AU&y=2").set("Accept", HTML);
 
-			expect(response.status).toBe(302);
-			expect(response.headers.location).toBe("/mcp?x=1&y=2");
-			expect(response.headers["cache-control"]).toBe("no-store");
+			expect(response.status).toBe(200);
+			expect(response.headers.location).toBeUndefined();
+			expect(response.headers["content-language"]).toBe("en-AU");
+			expect(response.text).toContain(AU_SPELLING);
 			const cookie = localeCookieOf(response);
 			assert(cookie, "the language cookie must be set");
 			expect(cookie).toMatch(/^readplace_locale=en-AU;/);
@@ -123,27 +136,42 @@ describe("the reader's language on hutch", () => {
 	});
 
 	describe("signed in with ?locale", () => {
-		it("stores the choice on the account and every session, sets no cookie, and serves both sessions in en-AU", async () => {
-			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		it("serves the account's saved language, sets no cookie and stores nothing", async () => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp(fixture);
 			const reader = await signedInReader(harness, "locale-signed-in@example.com");
+			await fixture.auth.setUserLocale({ userId: reader.userId, locale: "en-US" });
+			const writes = jest.spyOn(fixture.auth, "setUserLocale");
 
 			const response = await request(harness.server)
 				.get("/mcp?locale=en-AU")
 				.set("Accept", HTML)
 				.set("Cookie", reader.firstCookie);
 
-			expect(response.status).toBe(302);
-			expect(response.headers.location).toBe("/mcp");
+			expect(response.status).toBe(200);
+			expect(response.headers["content-language"]).toBe("en-US");
+			expect(response.text).toContain(US_SPELLING);
 			expect(localeCookieOf(response)).toBeUndefined();
-			expect((await harness.auth.findUserById(reader.userId))?.locale).toBe("en-AU");
-			expect((await harness.auth.getSessionUserId(reader.firstSession))?.locale).toBe("en-AU");
-			expect((await harness.auth.getSessionUserId(reader.secondSession))?.locale).toBe("en-AU");
+			expect(writes).not.toHaveBeenCalled();
+			expect(headLinks(response.text).canonical).toBe("https://readplace.com/mcp");
+		});
 
-			for (const cookie of [reader.firstCookie, reader.secondCookie]) {
-				const page = await request(harness.server).get("/mcp").set("Accept", HTML).set("Cookie", cookie);
-				expect(page.headers["content-language"]).toBe("en-AU");
-				expect(page.text).toContain(AU_SPELLING);
-			}
+		it("negotiates from Accept-Language for an account with no saved language, ignoring ?locale", async () => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp(fixture);
+			const reader = await signedInReader(harness, "locale-unset@example.com");
+			const writes = jest.spyOn(fixture.auth, "setUserLocale");
+
+			const response = await request(harness.server)
+				.get("/mcp?locale=en-US")
+				.set("Accept", HTML)
+				.set("Accept-Language", "en-AU")
+				.set("Cookie", reader.firstCookie);
+
+			expect(response.status).toBe(200);
+			expect(response.headers["content-language"]).toBe("en-AU");
+			expect(writes).not.toHaveBeenCalled();
+			expect((await harness.auth.findUserById(reader.userId))?.locale).toBeUndefined();
 		});
 
 		it("lets the account's stored choice win over a language cookie", async () => {
@@ -159,48 +187,17 @@ describe("the reader's language on hutch", () => {
 			expect(response.headers["content-language"]).toBe("en-AU");
 		});
 
-		it("writes nothing when the account already holds the requested language", async () => {
-			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-			const harness = useApp(fixture);
-			const reader = await signedInReader(harness, "locale-same@example.com");
-			await fixture.auth.setUserLocale({ userId: reader.userId, locale: "en-AU" });
-			const writes = jest.spyOn(fixture.auth, "setUserLocale");
-
-			const response = await request(harness.server)
-				.get("/mcp?locale=en-AU")
-				.set("Accept", HTML)
-				.set("Cookie", reader.firstCookie);
-
-			expect(response.status).toBe(302);
-			expect(writes).not.toHaveBeenCalled();
-		});
-
-		it("writes nothing for a deleted account and still redirects", async () => {
-			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
-			const reader = await signedInReader(harness, "locale-deleted@example.com");
-			await harness.auth.markAccountDeleted({ userId: reader.userId, at: new Date().toISOString() });
-
-			const response = await request(harness.server)
-				.get("/mcp?locale=en-AU")
-				.set("Accept", HTML)
-				.set("Cookie", reader.firstCookie);
-
-			expect(response.status).toBe(302);
-			expect(response.headers.location).toBe("/mcp");
-			expect(localeCookieOf(response)).toBeUndefined();
-			expect((await harness.auth.findUserById(reader.userId))?.locale).toBeUndefined();
-		});
 	});
 
 	describe("ignored overrides", () => {
-		it("answers HEAD with ?locale like any HEAD", async () => {
+		it("answers HEAD with ?locale in the URL's language without a cookie", async () => {
 			const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 
 			const response = await request(server).head("/mcp?locale=en-AU").set("Accept", HTML);
 
 			expect(response.status).toBe(200);
 			expect(localeCookieOf(response)).toBeUndefined();
-			expect(response.headers["content-language"]).toBe("en-US");
+			expect(response.headers["content-language"]).toBe("en-AU");
 		});
 
 		it.each([
@@ -220,18 +217,64 @@ describe("the reader's language on hutch", () => {
 		});
 	});
 
-	describe("redirect target", () => {
-		it.each([
-			"//evil.example/mcp?locale=en-AU",
-			"/\\evil.example/mcp?locale=en-AU",
-			"/%2F%2Fevil.example?locale=en-AU",
-		])("keeps %s on this site", async (path) => {
+	describe("hreflang alternates", () => {
+		const landingPath = `/${Object.keys(LANDING_PAGE_CONTENT)[0]}`;
+		const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+
+		function alternatesOf(path: string) {
+			return [
+				["en-US", `https://readplace.com${path}`],
+				["en-AU", `https://readplace.com${path}?locale=en-AU`],
+				["x-default", `https://readplace.com${path}`],
+			];
+		}
+
+		it.each(["/", "/install", "/mcp", "/import", "/login", landingPath])(
+			"links %s to its en-US, en-AU and x-default versions",
+			async (path) => {
+				const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+				const bare = await request(server).get(path).set("Accept", HTML).set("User-Agent", GOOGLEBOT);
+				const australian = await request(server)
+					.get(`${path}?locale=en-AU`)
+					.set("Accept", HTML)
+					.set("User-Agent", GOOGLEBOT);
+
+				expect(bare.status).toBe(200);
+				expect(documentLanguage(bare.text)).toBe("en-US");
+				expect(bare.headers["content-language"]).toBe("en-US");
+				expect(headLinks(bare.text)).toEqual({
+					canonical: `https://readplace.com${path}`,
+					alternates: alternatesOf(path),
+				});
+				expect(australian.status).toBe(200);
+				expect(australian.headers.location).toBeUndefined();
+				expect(documentLanguage(australian.text)).toBe("en-AU");
+				expect(australian.headers["content-language"]).toBe("en-AU");
+				expect(headLinks(australian.text)).toEqual({
+					canonical: `https://readplace.com${path}?locale=en-AU`,
+					alternates: alternatesOf(path),
+				});
+				expect(localeCookieOf(australian)).toMatch(/^readplace_locale=en-AU;/);
+			},
+		);
+
+		it("keeps the bare canonical when Accept-Language renders the bare URL in en-AU", async () => {
 			const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 
-			const response = await request(server).get(path).set("Accept", HTML);
+			const response = await request(server).get("/mcp").set("Accept", HTML).set("Accept-Language", "en-AU");
 
-			expect(response.status).toBe(302);
-			expect(response.headers.location).toMatch(/^\/[^/\\]/);
+			expect(documentLanguage(response.text)).toBe("en-AU");
+			expect(headLinks(response.text).canonical).toBe("https://readplace.com/mcp");
+		});
+
+		it("renders no alternate on a noindex page", async () => {
+			const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+			const response = await request(server).get("/privacy").set("Accept", HTML);
+
+			expect(response.status).toBe(200);
+			expect(headLinks(response.text).alternates).toEqual([]);
 		});
 	});
 

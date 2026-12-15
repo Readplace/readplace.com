@@ -6,6 +6,5 @@ config:
   web-embed:hutchStack: organization/hutch/prod
   web-embed:platformStack: organization/platform/prod
   web-embed:dynamodbSessionsTable: hutch-sessions-d17dbb3
-  web-embed:dynamodbUsersTable: hutch-users-f90c09e
 secretsprovider: awskms://alias/pulumi-state-secrets?region=ap-southeast-2
 encryptedkey: AQICAHi5gbyThFLGYBj7c38Jpmnq+hfHJiizCeULz0OAURFtewFkWBifn25WMmfm+TckCb1/AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMkRpUJJb90HiDTjsgAgEQgDsirztc39DPjKKPffq2D7k423QJAvHbHQplQjDd/5/YhnNpfq8T2BCv5mOqelHp5ZHJvD2Id/kqNrvhhw==

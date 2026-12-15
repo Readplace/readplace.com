@@ -25,6 +25,7 @@ import { GlobalNav } from "./nav.component";
 import { FETCH_CHANGELOG_BANNER_IN_BROWSER, isChangelogVersion } from "./changelog-banner";
 import type { BannerState } from "./banner-state";
 import { generateCspNonce } from "./csp-nonce.middleware";
+import { withUrlLocale } from "./url-locale";
 import type { PageBody } from "./page-body.types";
 
 const Base = initBase({ staticBaseUrl: "", liveReload: false, renderNav: GlobalNav, htmx: HtmxLoaded });
@@ -1566,6 +1567,87 @@ describe("Base component", () => {
 		expect(
 			doc.querySelector('link[rel="canonical"]')?.getAttribute("href"),
 		).toBe("https://example.com/original-post");
+	});
+
+	describe("locale alternates", () => {
+		function hreflangLinks(doc: Document): [string | null, string | null][] {
+			return Array.from(
+				doc.querySelectorAll('link[rel="alternate"][hreflang]'),
+			).map((link) => [
+				link.getAttribute("hreflang"),
+				link.getAttribute("href"),
+			]);
+		}
+
+		function canonicalOf(doc: Document): string | null | undefined {
+			return doc.querySelector('link[rel="canonical"]')?.getAttribute("href");
+		}
+
+		const INSTALL_ALTERNATES = [
+			["en-US", "https://readplace.com/install"],
+			["en-AU", "https://readplace.com/install?locale=en-AU"],
+			["x-default", "https://readplace.com/install"],
+		];
+
+		function installPage(seo: Partial<PageBody["seo"]>): PageBody {
+			return createTestPageBody({
+				seo: {
+					title: "Install",
+					description: "D",
+					canonicalUrl: "/install",
+					...seo,
+				},
+			});
+		}
+
+		it("renders a bare canonical and an alternate per locale on a page with the default robots", () => {
+			const doc = new JSDOM(
+				Base(installPage({}), GUEST_STATE).to("text/html").body,
+			).window.document;
+
+			expect(canonicalOf(doc)).toBe("https://readplace.com/install");
+			expect(hreflangLinks(doc)).toEqual(INSTALL_ALTERNATES);
+		});
+
+		it("names the URL's locale version as the canonical and keeps the same alternates", () => {
+			const html = withUrlLocale(
+				"en-AU",
+				() => Base(installPage({}), GUEST_STATE).to("text/html").body,
+			);
+			const doc = new JSDOM(html).window.document;
+
+			expect(canonicalOf(doc)).toBe(
+				"https://readplace.com/install?locale=en-AU",
+			);
+			expect(hreflangLinks(doc)).toEqual(INSTALL_ALTERNATES);
+		});
+
+		it.each([
+			"noindex, follow",
+			"noindex, nofollow",
+		] as const)("renders no alternate on a page with robots %s and keeps its canonical", (robots) => {
+			const doc = new JSDOM(
+				Base(installPage({ robots }), GUEST_STATE).to("text/html").body,
+			).window.document;
+
+			expect(canonicalOf(doc)).toBe("https://readplace.com/install");
+			expect(hreflangLinks(doc)).toEqual([]);
+		});
+
+		it("renders no alternate and keeps an external canonical, even in a URL locale", () => {
+			const page = installPage({
+				canonicalUrl: "https://example.com/post",
+				canonicalIsExternal: true,
+			});
+			const html = withUrlLocale(
+				"en-AU",
+				() => Base(page, GUEST_STATE).to("text/html").body,
+			);
+			const doc = new JSDOM(html).window.document;
+
+			expect(canonicalOf(doc)).toBe("https://example.com/post");
+			expect(hreflangLinks(doc)).toEqual([]);
+		});
 	});
 
 	it("throws a clear invariant error when canonicalIsExternal is set with a relative URL (the branch tolerates only absolute http(s) URLs)", () => {

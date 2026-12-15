@@ -9,7 +9,7 @@ import {
 	sendContentSecurityPolicy,
 } from "@packages/web-shell";
 import type { ResolveLogin } from "@packages/web-session";
-import { type StoreSignedInLocale, readerLocaleCookie, readerLocaleMiddleware } from "@packages/web-shell/reader-locale-negotiation";
+import { readerLocaleCookie, readerLocaleMiddleware } from "@packages/web-shell/reader-locale-negotiation";
 import { z } from "zod";
 import { contentSignalMiddleware } from "./content-signal.middleware";
 import { EmbedPage, type EmbedPageUrl } from "./embed.component";
@@ -33,7 +33,6 @@ export function initEmbedRoutes(deps: {
 	appOrigin: string;
 	base: RenderBase;
 	resolveLogin: ResolveLogin;
-	setUserLocale: StoreSignedInLocale;
 	secureCookies: boolean;
 }): Router {
 	const embedOrigin = `${deps.appOrigin}/embed`;
@@ -86,7 +85,6 @@ export function initEmbedRoutes(deps: {
 					? { kind: "signed-in", userId: login.userId, chosen: login.locale }
 					: { kind: "signed-out", cookie: readerLocaleCookie.read(req) };
 			},
-			storeSignedInChoice: deps.setUserLocale,
 			secureCookies: deps.secureCookies,
 		}),
 	);

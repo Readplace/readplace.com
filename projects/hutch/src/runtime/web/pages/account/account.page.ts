@@ -16,7 +16,6 @@ import type {
 	SetKindleAddress,
 } from "@packages/provider-contracts/auth";
 import { SUPPORTED_LOCALES } from "@packages/translations/locale";
-import { currentReaderLocale } from "@packages/translations/reader-locale";
 import {
 	AppearancePreferenceSchema,
 	DISPLAY_NAME_MAX_LENGTH,
@@ -119,6 +118,7 @@ import {
 	DELETE_ACCOUNT_CONFIRMATION_PHRASE,
 	MAX_CARDS,
 	type PaymentSectionInput,
+	SYSTEM_LOCALE_CHOICE,
 	buildAppearanceSection,
 	buildLanguageSection,
 	buildProfileSection,
@@ -267,7 +267,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			platform: nativeSurfaceOf(req),
 		});
 		const languageSection = buildLanguageSection({
-			current: currentReaderLocale(),
+			stored: user.locale,
 			appShell: isAppShell(req),
 			platform: nativeSurfaceOf(req),
 		});
@@ -1039,7 +1039,8 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			res.redirect(303, languageUrl);
 			return;
 		}
-		await deps.setUserLocale({ userId: req.userId, locale: parsed.data.locale });
+		const choice = parsed.data.locale;
+		await deps.setUserLocale({ userId: req.userId, locale: choice === SYSTEM_LOCALE_CHOICE ? undefined : choice });
 		redirectFullPage(req, res, languageUrl);
 	});
 
@@ -1089,7 +1090,7 @@ function entrySourceOf(req: Request): SubscribePlansSource | null {
 	return parsed.success ? parsed.data : null;
 }
 
-const LocaleChoiceSchema = z.object({ locale: z.enum(SUPPORTED_LOCALES) });
+const LocaleChoiceSchema = z.object({ locale: z.enum([SYSTEM_LOCALE_CHOICE, ...SUPPORTED_LOCALES]) });
 
 const PlansPageCampaignSchema = z.object({
 	utm_source: z.string().optional().catch(undefined),

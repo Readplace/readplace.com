@@ -1197,20 +1197,33 @@ describe("buildAppearanceSection", () => {
 });
 
 describe("buildLanguageSection", () => {
-	it("labels each supported locale with its flag, country and tag, selects the current one and posts to the locale route", () => {
-		const section = buildLanguageSection({ current: "en-AU", appShell: false, platform: undefined });
+	it("offers System Settings first, labels each supported locale with its flag, country and tag, selects the stored one and posts to the locale route", () => {
+		const section = buildLanguageSection({ stored: "en-AU", appShell: false, platform: undefined });
 		assert.equal(section.formAction, "/account/locale?utm_source=account&utm_medium=internal&utm_content=language");
 		assert.deepEqual(
 			section.options.map((o) => [o.value, o.label, o.selected]),
 			[
+				["system", "System Settings", false],
 				["en-US", "🇺🇸 United States (en-US)", false],
 				["en-AU", "🇦🇺 Australia (en-AU)", true],
 			],
 		);
 	});
 
+	it("selects System Settings when the reader has no stored language", () => {
+		const section = buildLanguageSection({ stored: undefined, appShell: false, platform: undefined });
+		assert.deepEqual(
+			section.options.map((o) => [o.value, o.selected]),
+			[
+				["system", true],
+				["en-US", false],
+				["en-AU", false],
+			],
+		);
+	});
+
 	it("carries the app-surface markers onto the form action for an in-app web sheet", () => {
-		const section = buildLanguageSection({ current: "en-US", appShell: true, platform: "android" });
+		const section = buildLanguageSection({ stored: "en-US", appShell: true, platform: "android" });
 		const url = new URL(section.formAction, "https://internal.invalid");
 		assert.equal(url.pathname, "/account/locale");
 		assert.equal(url.searchParams.get("utm_content"), "language");
@@ -1218,7 +1231,7 @@ describe("buildLanguageSection", () => {
 		assert.equal(url.searchParams.get("platform"), "android");
 		assert.deepEqual(
 			section.options.map((o) => o.selected),
-			[true, false],
+			[false, true, false],
 		);
 	});
 });

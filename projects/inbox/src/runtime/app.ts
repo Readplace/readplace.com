@@ -19,7 +19,6 @@ import type { RecordEngagementActivity } from "@packages/provider-contracts/enga
 import type {
 	FindUserById,
 	MarkSessionEmailVerified,
-	SetUserLocale,
 } from "@packages/provider-contracts/auth";
 import type { FindSubscriptionByUserId } from "@packages/provider-contracts/subscription-providers";
 import type { UserId } from "@packages/domain/user";
@@ -67,7 +66,6 @@ export function createInboxApp(
 		resolveLogin: ResolveLogin;
 		findUserById: FindUserById;
 		markSessionEmailVerified: MarkSessionEmailVerified;
-		setUserLocale: SetUserLocale;
 		findSubscriptionByUserId: FindSubscriptionByUserId;
 		inboxAddressStore: InboxAddressStore;
 		inboxEmailStore: InboxEmailStore;
@@ -165,7 +163,6 @@ export function createInboxApp(
 				req.userId === undefined
 					? { kind: "signed-out", cookie: readerLocaleCookie.read(req) }
 					: { kind: "signed-in", userId: req.userId, chosen: req.chosenLocale },
-			storeSignedInChoice: deps.setUserLocale,
 			secureCookies: deps.secureCookies,
 		}),
 	);

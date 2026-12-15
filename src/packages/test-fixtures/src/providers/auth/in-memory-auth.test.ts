@@ -1599,6 +1599,18 @@ describe("initInMemoryAuth", () => {
 			expect((await auth.getSessionUserId(otherSession))?.locale).toBeUndefined();
 		});
 
+		it("clears the choice from the user and every one of their sessions when the reader picks System Settings", async () => {
+			const auth = makeAuth();
+			const reader = await auth.createUser({ email: "reader@example.com", password: "password123", locale: "en-AU" });
+			assert(reader.ok, "User creation failed");
+			const laptop = await auth.createSession({ userId: reader.userId, emailVerified: true });
+
+			expect(await auth.setUserLocale({ userId: reader.userId, locale: undefined })).toBe(true);
+
+			expect((await auth.findUserById(reader.userId))?.locale).toBeUndefined();
+			expect((await auth.getSessionUserId(laptop))?.locale).toBeUndefined();
+		});
+
 		it("refuses a user that does not exist", async () => {
 			const auth = makeAuth();
 

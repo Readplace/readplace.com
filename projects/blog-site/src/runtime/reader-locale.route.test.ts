@@ -6,7 +6,7 @@ import { initInMemoryAuth } from "@packages/test-fixtures/providers/auth";
 import { useLoopbackServer } from "@packages/web-test-harness";
 import { GlobalNav, HtmxOmitted } from "@packages/web-shell";
 import { type ResolveLogin, SESSION_COOKIE_NAME, initResolveLogin } from "@packages/web-session";
-import type { StoreSignedInLocale } from "@packages/web-shell/reader-locale-negotiation";
+import { JSDOM } from "jsdom";
 import { createBlogApp } from "./app";
 
 const serve = useLoopbackServer();
@@ -25,13 +25,12 @@ const signedInAu: ResolveLogin = async (cookieHeader) =>
 			}
 		: { isAuthenticated: false };
 
-function makeServer(resolveLogin: ResolveLogin, setUserLocale: StoreSignedInLocale = async () => true) {
+function makeServer(resolveLogin: ResolveLogin) {
 	return serve(
 		createBlogApp(
 			{ staticBaseUrl: "", liveReload: false, renderNav: GlobalNav, htmx: HtmxOmitted },
 			{
 				resolveLogin,
-				setUserLocale,
 				analyticsLogger: noopLogger,
 				salt: "test-salt",
 				now: () => new Date("2026-07-01T00:00:00.000Z"),
@@ -67,12 +66,12 @@ describe("blog-site reader locale", () => {
 		expect(response.text).toContain('<html lang="en-AU">');
 	});
 
-	it("stores a signed-out reader's ?locale choice in the cookie and redirects without the parameter", async () => {
+	it("serves a signed-out reader's ?locale choice and stores it in the cookie without redirecting", async () => {
 		const response = await request(makeServer(guestResolver)).get("/blog?x=1&locale=en-AU&y=2");
 
-		expect(response.status).toBe(302);
-		expect(response.headers.location).toBe("/blog?x=1&y=2");
-		expect(response.headers["cache-control"]).toBe("no-store");
+		expect(response.status).toBe(200);
+		expect(response.headers.location).toBeUndefined();
+		expect(response.headers["content-language"]).toBe("en-AU");
 		const cookie = localeCookieOf(response.headers["set-cookie"]);
 		expect(cookie).toMatch(/^readplace_locale=en-AU;/);
 		expect(cookie).toMatch(/HttpOnly/);
@@ -88,39 +87,30 @@ describe("blog-site reader locale", () => {
 		expect(response.headers["content-language"]).toBe("en-AU");
 	});
 
-	it("redirects a signed-in reader's ?locale without setting a cookie", async () => {
+	it("serves a signed-in reader their saved language over ?locale without setting a cookie", async () => {
 		const response = await request(makeServer(signedInAu)).get("/blog?locale=en-US").set("Cookie", "hutch_sid=au");
 
-		expect(response.status).toBe(302);
-		expect(response.headers.location).toBe("/blog");
+		expect(response.status).toBe(200);
+		expect(response.headers["content-language"]).toBe("en-AU");
 		expect(localeCookieOf(response.headers["set-cookie"])).toBeUndefined();
 	});
 
-	it("stores a signed-in reader's ?locale choice on the user row and serves it on the next request", async () => {
+	it("does not store a signed-in reader's ?locale on the user row", async () => {
 		const auth = initInMemoryAuth({ hashPassword, verifyPassword, now: () => new Date("2026-07-01T00:00:00.000Z") });
 		const created = await auth.createUser({ email: "reader@example.com", password: "password123" });
 		assert(created.ok, "the reader must be created");
 		const sessionId = await auth.createSession({ userId: created.userId, emailVerified: true });
 		const writes = jest.spyOn(auth, "setUserLocale");
-		const server = makeServer(
-			initResolveLogin({ getSessionUserId: auth.getSessionUserId, logger: noopLogger }),
-			auth.setUserLocale,
-		);
-		const cookie = `${SESSION_COOKIE_NAME}=${sessionId}`;
+		const server = makeServer(initResolveLogin({ getSessionUserId: auth.getSessionUserId, logger: noopLogger }));
 
-		const response = await request(server).get("/blog?locale=en-AU").set("Cookie", cookie);
+		const response = await request(server)
+			.get("/blog?locale=en-AU")
+			.set("Cookie", `${SESSION_COOKIE_NAME}=${sessionId}`)
+			.set("Accept-Language", "en-US");
 
-		expect(response.status).toBe(302);
-		expect(response.headers.location).toBe("/blog");
-		expect(writes).toHaveBeenCalledWith({ userId: created.userId, locale: "en-AU" });
-		const row = await auth.findUserById(created.userId);
-		assert(row, "the reader's row must exist");
-		expect(row.locale).toBe("en-AU");
-
-		const next = await request(server).get("/blog").set("Cookie", cookie).set("Accept-Language", "en-US");
-
-		expect(next.headers["content-language"]).toBe("en-AU");
-		expect(next.text).toContain('<html lang="en-AU">');
+		expect(response.status).toBe(200);
+		expect(response.headers["content-language"]).toBe("en-US");
+		expect(writes).not.toHaveBeenCalled();
 	});
 
 	it("serves a signed-in reader the language stored on their session", async () => {
@@ -131,5 +121,40 @@ describe("blog-site reader locale", () => {
 
 		expect(response.headers["content-language"]).toBe("en-AU");
 		expect(response.text).toContain('<html lang="en-AU">');
+	});
+
+	describe("hreflang alternates", () => {
+		function headLinks(html: string) {
+			const { document } = new JSDOM(html).window;
+			return {
+				canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+				alternates: Array.from(document.querySelectorAll('link[rel="alternate"][hreflang]')).map((link) => [
+					link.getAttribute("hreflang"),
+					link.getAttribute("href"),
+				]),
+			};
+		}
+
+		it.each(["/blog", "/blog/pocket-migration"])("links %s to its en-US, en-AU and x-default versions", async (path) => {
+			const alternates = [
+				["en-US", `https://readplace.com${path}`],
+				["en-AU", `https://readplace.com${path}?locale=en-AU`],
+				["x-default", `https://readplace.com${path}`],
+			];
+			const server = makeServer(guestResolver);
+
+			const bare = await request(server).get(path);
+			const australian = await request(server).get(`${path}?locale=en-AU`);
+
+			expect(bare.status).toBe(200);
+			expect(bare.text).toContain('<html lang="en-US">');
+			expect(headLinks(bare.text)).toEqual({ canonical: `https://readplace.com${path}`, alternates });
+			expect(australian.status).toBe(200);
+			expect(australian.text).toContain('<html lang="en-AU">');
+			expect(headLinks(australian.text)).toEqual({
+				canonical: `https://readplace.com${path}?locale=en-AU`,
+				alternates,
+			});
+		});
 	});
 });

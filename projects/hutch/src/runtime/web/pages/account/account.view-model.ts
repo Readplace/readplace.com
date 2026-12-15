@@ -993,10 +993,14 @@ export const ACCOUNT_LOCALE_URL = "/account/locale";
 export const ACCOUNT_LANGUAGE_SECTION_ID = "account-section-language";
 
 export interface LocaleOptionView {
-	value: SupportedLocale;
+	value: LocaleChoice;
 	label: string;
 	selected: boolean;
 }
+
+export const SYSTEM_LOCALE_CHOICE = "system";
+
+export type LocaleChoice = typeof SYSTEM_LOCALE_CHOICE | SupportedLocale;
 
 export interface LanguageSectionViewModel {
 	formAction: string;
@@ -1009,7 +1013,7 @@ const LOCALE_PRESENTATION = {
 } satisfies Record<SupportedLocale, { flag: string; country: () => string }>;
 
 export function buildLanguageSection(input: {
-	current: SupportedLocale;
+	stored: SupportedLocale | undefined;
 	appShell: boolean;
 	platform: NativeClientPlatform | undefined;
 }): LanguageSectionViewModel {
@@ -1021,15 +1025,18 @@ export function buildLanguageSection(input: {
 			}),
 			{ source: ACCOUNT_SOURCE, content: "language" },
 		),
-		options: SUPPORTED_LOCALES.map((tag) => ({
-			value: tag,
-			label: t("account.language.optionLabel", {
-				flag: LOCALE_PRESENTATION[tag].flag,
-				country: LOCALE_PRESENTATION[tag].country(),
-				tag,
-			}),
-			selected: tag === input.current,
-		})),
+		options: [
+			{ value: SYSTEM_LOCALE_CHOICE, label: t("account.language.system"), selected: input.stored === undefined },
+			...SUPPORTED_LOCALES.map((tag) => ({
+				value: tag,
+				label: t("account.language.optionLabel", {
+					flag: LOCALE_PRESENTATION[tag].flag,
+					country: LOCALE_PRESENTATION[tag].country(),
+					tag,
+				}),
+				selected: tag === input.stored,
+			})),
+		],
 	};
 }
 

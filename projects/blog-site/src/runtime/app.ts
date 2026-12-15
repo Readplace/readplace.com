@@ -7,7 +7,7 @@ import {
 	initBase,
 	sendContentSecurityPolicy,
 } from "@packages/web-shell";
-import { type StoreSignedInLocale, readerLocaleCookie, readerLocaleMiddleware } from "@packages/web-shell/reader-locale-negotiation";
+import { readerLocaleCookie, readerLocaleMiddleware } from "@packages/web-shell/reader-locale-negotiation";
 import type { ResolveLogin } from "@packages/web-session";
 import type { Logger } from "@packages/logger";
 import {
@@ -39,7 +39,6 @@ export function createBlogApp(
 	config: BaseConfig,
 	deps: {
 		resolveLogin: ResolveLogin;
-		setUserLocale: StoreSignedInLocale;
 		analyticsLogger: Logger.Typed<AnalyticsEvent>;
 		salt: string;
 		now: () => Date;
@@ -105,7 +104,6 @@ export function createBlogApp(
 					? { kind: "signed-in", userId: login.userId, chosen: login.locale }
 					: { kind: "signed-out", cookie: readerLocaleCookie.read(req) };
 			},
-			storeSignedInChoice: deps.setUserLocale,
 			secureCookies: deps.secureCookies,
 		}),
 	);
