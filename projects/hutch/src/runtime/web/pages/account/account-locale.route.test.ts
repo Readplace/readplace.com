@@ -84,6 +84,9 @@ describe("the Account page's Language section", () => {
 			expect(form.getAttribute("action")).toMatch(/^\/account\/locale\?/);
 			expect(form.getAttribute("hx-post")).toBe(form.getAttribute("action"));
 			expect(form.getAttribute("hx-trigger")).toBe("change");
+			expect(form.getAttribute("hx-target")).toBe("main");
+			expect(form.getAttribute("hx-select")).toBe("main");
+			expect(form.getAttribute("hx-swap")).toBe("outerHTML show:none");
 			const noscript = section.querySelector("noscript");
 			assert(noscript, "the section must offer a button without JavaScript");
 			expect(noscript.innerHTML).toContain("Apply");
@@ -187,7 +190,7 @@ describe("the Account page's Language section", () => {
 			expect((await harness.auth.getSessionUserId(reader.secondSession))?.locale).toBeUndefined();
 		});
 
-		it("answers an htmx post with HX-Redirect to the section", async () => {
+		it("answers an htmx post with the Account page in the chosen locale, a saved toast and no redirect", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const reader = await signedInReader(harness, "language-htmx@example.com");
 
@@ -201,8 +204,70 @@ describe("the Account page's Language section", () => {
 				.send({ locale: "en-AU" });
 
 			expect(post.status).toBe(200);
-			expect(post.headers["hx-redirect"]).toBe(LANGUAGE_SECTION);
+			expect(post.headers["hx-redirect"]).toBeUndefined();
+			expect(post.headers["content-language"]).toBe("en-AU");
+			const doc = new JSDOM(post.text).window.document;
+			expect(doc.documentElement.getAttribute("lang")).toBe("en-AU");
+			expect(doc.querySelector("main #status-toast [data-test-toast-message]")?.textContent).toBe("Language saved");
+			expect(selectedTags(languageSection(post.text))).toEqual(["en-AU"]);
 			expect((await harness.auth.findUserById(reader.userId))?.locale).toBe("en-AU");
+		});
+
+		it("answers an htmx post of System Settings with the Account page in the Accept-Language locale and a saved toast", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const reader = await signedInReader(harness, "language-htmx-system@example.com");
+			await harness.auth.setUserLocale({ userId: reader.userId, locale: "en-US" });
+
+			const post = await request(harness.server)
+				.post("/account/locale")
+				.set("User-Agent", BROWSER_USER_AGENT)
+				.set("Accept", HTML)
+				.set("Accept-Language", "en-AU")
+				.set("HX-Request", "true")
+				.set("Cookie", reader.cookie)
+				.type("form")
+				.send({ locale: "system" });
+
+			expect(post.status).toBe(200);
+			expect(post.headers["content-language"]).toBe("en-AU");
+			const doc = new JSDOM(post.text).window.document;
+			expect(doc.documentElement.getAttribute("lang")).toBe("en-AU");
+			expect(doc.querySelector("main #status-toast [data-test-toast-message]")?.textContent).toBe("Language saved");
+			expect(selectedTags(languageSection(post.text))).toEqual(["system"]);
+			expect((await harness.auth.findUserById(reader.userId))?.locale).toBeUndefined();
+		});
+
+		it("answers an htmx post from the app's web view with HX-Redirect to the section", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const reader = await signedInReader(harness, "language-htmx-shell@example.com");
+
+			const post = await request(harness.server)
+				.post("/account/locale?shell=app&platform=ios")
+				.set("User-Agent", BROWSER_USER_AGENT)
+				.set("Accept", HTML)
+				.set("HX-Request", "true")
+				.set("Cookie", reader.cookie)
+				.type("form")
+				.send({ locale: "en-AU" });
+
+			expect(post.status).toBe(200);
+			const location = new URL(post.headers["hx-redirect"], TEST_APP_ORIGIN);
+			expect(location.searchParams.get("shell")).toBe("app");
+			expect(location.hash).toBe("#account-section-language");
+			expect((await harness.auth.findUserById(reader.userId))?.locale).toBe("en-AU");
+		});
+
+		it("renders no toast on a plain visit to the Account page", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const reader = await signedInReader(harness, "language-no-toast@example.com");
+
+			const response = await request(harness.server)
+				.get("/account")
+				.set("User-Agent", BROWSER_USER_AGENT)
+				.set("Accept", HTML)
+				.set("Cookie", reader.cookie);
+
+			expect(new JSDOM(response.text).window.document.querySelector("[data-test-toast]")).toBeNull();
 		});
 
 		it("answers an unsupported locale with 303 to the section and stores nothing", async () => {

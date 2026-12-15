@@ -400,3 +400,21 @@ The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/4
 The owner ignored by key all 11 rows on #1620, and then every row the next four scans reported: 6 on [#1625](https://github.com/Readplace/readplace.com/issues/1625), 1 on [#1626](https://github.com/Readplace/readplace.com/issues/1626) and 1 on [#1627](https://github.com/Readplace/readplace.com/issues/1627). Every new row was a site homepage, a section index, a subscriber-only or DRM reader page, or a page that refuses our egress. None was an article with a crawler cause to repair. Four of them were site homepages saved minutes before a scan. New saves keep producing these, so ignoring them one row at a time will not keep the report empty. Whether homepage saves should be filed at all is the owner's decision. No repair was attempted. The [last scan](https://github.com/Readplace/readplace.com/actions/runs/48467268689) ran and reported zero failed rows.
 
 Unique verified recoveries: 0. The 19 ignored rows left the worklist as out of scope, not recovered.
+
+## 15 December 2026, the rows on #1634
+
+[#1634](https://github.com/Readplace/readplace.com/issues/1634) reported five eligible crawl failures. Production still held all five in the same saved lifetimes. Two origins could not serve a body to production, one rendered only a homepage tagline, and one yielded a paywall and a separate HTTP 403 response. The remaining row warranted a recrawl because an ordinary public request retrieved the expected article.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Public source responds locally while production recrawl receives HTTP 404, row 2 | Existing code | No code change | The local response contained the expected title and both substantive paragraphs. The production recrawl of the same saved row received HTTP 404 for the same URL and settled failed without a canonical body. Revisit when ordinary production fetches serve the article or a reproducible difference in the crawler's input explains the response. | n/a |
+
+Unique verified recoveries in this snapshot were 0 of 5. The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/49501598505) ran and opened [#1649](https://github.com/Readplace/readplace.com/issues/1649) with 37 crawl failures, including all 5 carried rows and 32 newly reported rows.
+
+### The rows on #1649
+
+The 24 parse failures span 22 hosts. They include navigation pages, reading shells, gates, paywalls and image-only pages. The two same-host empty renders reproduced in a local browser, which showed an empty ebook frame on both pages. One failed row still referenced a capture, but the stored object returned 404. The seven edge-block reports showed challenges or authorization errors. One navigation returned HTTP 200 before its frame detached, so there was no readable body to verify. The remaining newly reported rows were an unreadable capture and two fetch failures involving transport errors or an unsupported binary response.
+
+The evidence supported no code experiment in this snapshot. Unique verified recoveries were 0 of 37.
+
+The [final scan](https://github.com/Readplace/readplace.com/actions/runs/49503449953) opened [#1650](https://github.com/Readplace/readplace.com/issues/1650) with the same 37 article keys, saved lifetimes and failure reasons. There were no new or regressed rows. The run ended when no actionable category remained.

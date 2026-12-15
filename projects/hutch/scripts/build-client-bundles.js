@@ -374,6 +374,15 @@ const BUNDLES = [
   {
     entry: path.join(
       PROJECT_ROOT,
+      "src/runtime/web/pages/account/account-locale.client.ts",
+    ),
+    outfile: path.join(OUT_DIR, "account-locale.client.js"),
+    globalName: "AccountLocale",
+    footer: "AccountLocale.initAccountLocale({ document: window.document });",
+  },
+  {
+    entry: path.join(
+      PROJECT_ROOT,
       "src/runtime/web/shared/article-body/reader-actions/readlist-picker.client.ts",
     ),
     outfile: path.join(OUT_DIR, "readlist-picker.client.js"),

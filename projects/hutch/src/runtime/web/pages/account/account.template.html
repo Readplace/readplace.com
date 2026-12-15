@@ -1,4 +1,5 @@
     <main class="account">
+      <div id="status-toast">{{{statusToastHtml}}}</div>
       <div class="account__layout">
         <div class="account__header">
           {{#if backLink}}
@@ -62,7 +63,7 @@
                 <label class="account-row__title" for="account-locale">{{t "account.language.label"}}</label>
                 <p class="account-row__description" id="account-locale-hint">{{t "account.language.description"}}</p>
               </div>
-              <form class="account-row__actions" method="POST" action="{{language.formAction}}" hx-post="{{language.formAction}}" hx-trigger="change">
+              <form class="account-row__actions" method="POST" action="{{language.formAction}}" hx-post="{{language.formAction}}" hx-trigger="change" hx-target="main" hx-select="main" hx-swap="outerHTML show:none">
                 <div class="form-input form-input--within form-input--select">
                   <select class="form-input__control" id="account-locale" name="locale" aria-describedby="account-locale-hint" data-test-locale-select>
                     {{#each language.options}}

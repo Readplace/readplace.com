@@ -93,6 +93,8 @@ import { Base, ChromelessPage } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
 import { ACCOUNT_LOGOUT_HREF, appBackLink } from "../../shared/native-app-links";
 import { redirectFullPage } from "../../hx-redirect-page";
+import { negotiateReaderLocale } from "@packages/web-shell/reader-locale-negotiation";
+import { withReaderLocale } from "@packages/translations/reader-locale";
 import { requireCspNonce, sendComponent } from "@packages/web-shell";
 import {
 	type EffectiveAccess,
@@ -100,7 +102,7 @@ import {
 	hasPaidFeatures,
 	resolveEffectiveAccess,
 } from "@packages/subscription-access";
-import { AccountPage, renderAccountCard } from "./account.component";
+import { AccountPage, renderAccountCard, renderLanguageSavedToast } from "./account.component";
 import { buildConnectedAppsSection } from "./account-connected-apps.view-model";
 import { AccountInvoicesPage } from "./account-invoices.component";
 import {
@@ -243,6 +245,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			nextCharge: SubscriptionNextCharge | undefined;
 			plan: BillingPlan | undefined;
 			hasCustomer: boolean;
+			statusToastHtml: string;
 		},
 	): Promise<void> {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
@@ -314,6 +317,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 							language: languageSection,
 							connectedApps,
 							kindleSectionHtml,
+							statusToastHtml: input.statusToastHtml,
 							surface: { backLink: { href: appBackLink().topHref, label: appBackLink().label } },
 						},
 					),
@@ -333,11 +337,11 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 		sendComponent(
 			req,
 			res,
-			Base(AccountPage(vm, { profile, security, appearance: appearanceSection, language: languageSection, connectedApps, kindleSectionHtml }), bannerState),
+			Base(AccountPage(vm, { profile, security, appearance: appearanceSection, language: languageSection, connectedApps, kindleSectionHtml, statusToastHtml: input.statusToastHtml }), bannerState),
 		);
 	}
 
-	router.get("/", async (req: Request, res: Response) => {
+	async function showAccount(req: Request, res: Response, statusToastHtml: string): Promise<void> {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const access = await deps.getEffectiveAccess(req.userId);
 		const row = await deps.findSubscriptionByUserId(req.userId);
@@ -352,6 +356,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 				nextCharge: undefined,
 				plan,
 				hasCustomer,
+				statusToastHtml,
 			});
 			return;
 		}
@@ -368,7 +373,11 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			row,
 			suppressed: query.cancelling || query.errorPaidNotApplied || query.errorReactivateFailed,
 		});
-		await renderAccount(req, res, { access, payment, nextCharge, plan, hasCustomer });
+		await renderAccount(req, res, { access, payment, nextCharge, plan, hasCustomer, statusToastHtml });
+	}
+
+	router.get("/", async (req: Request, res: Response) => {
+		await showAccount(req, res, "");
 	});
 
 	router.get("/plans", async (req: Request, res: Response) => {
@@ -584,6 +593,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 				nextCharge: row.nextCharge,
 				plan: row.plan,
 				hasCustomer: true,
+				statusToastHtml: "",
 			});
 		} catch (err) {
 			deps.logger.error("[account/cards/new] failed", {
@@ -1040,8 +1050,18 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			return;
 		}
 		const choice = parsed.data.locale;
-		await deps.setUserLocale({ userId: req.userId, locale: choice === SYSTEM_LOCALE_CHOICE ? undefined : choice });
-		redirectFullPage(req, res, languageUrl);
+		const chosen = choice === SYSTEM_LOCALE_CHOICE ? undefined : choice;
+		await deps.setUserLocale({ userId: req.userId, locale: chosen });
+		if (req.get("HX-Request") !== "true" || isAppShell(req)) {
+			redirectFullPage(req, res, languageUrl);
+			return;
+		}
+		const locale = negotiateReaderLocale({
+			reader: { kind: "signed-in", userId: req.userId, chosen },
+			acceptsLanguages: (...tags) => req.acceptsLanguages(...tags),
+		});
+		res.set("Content-Language", locale);
+		await withReaderLocale(locale, () => showAccount(req, res, renderLanguageSavedToast()));
 	});
 
 	router.post("/kindle", async (req: Request, res: Response) => {

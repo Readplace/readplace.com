@@ -260,6 +260,7 @@ describe("GET /account/password", () => {
 			scripts: [
 				"/client-dist/account-cards.client.js",
 				"/client-dist/account-dialogs.client.js",
+				"/client-dist/account-locale.client.js",
 				"/client-dist/change-password.client.js",
 			],
 		},

@@ -284,6 +284,39 @@ async function appearanceGeometry(page: Page): Promise<void> {
 	assert.deepEqual(dots, [false, true, false], "only the pressed option draws the radio dot");
 }
 
+const LANGUAGE_TOAST = "[data-test-toast]";
+
+async function chooseAustralianEnglish(page: Page): Promise<void> {
+	await page.route("**/client-dist/toast.client.js", (route) => route.abort());
+	await openAccount(page);
+	await page.locator("[data-test-locale-select]").selectOption("en-AU");
+}
+
+async function languageToastSettled(page: Page): Promise<void> {
+	await expect(page.locator(LANGUAGE_TOAST)).toBeVisible();
+	await expect(page.locator(`${LANGUAGE_TOAST} [data-test-toast-message]`)).toHaveText("Language saved");
+	await restingPage(page);
+}
+
+async function languageToastGeometry(page: Page, input: { inset: number }): Promise<void> {
+	const viewport = page.viewportSize();
+	assert(viewport, "the toast needs a fixed viewport");
+	const box = await measuredBox(page, LANGUAGE_TOAST);
+	assertNear({ actual: box.x + box.width, expected: viewport.width - input.inset }, "the toast keeps its inset from the right edge");
+	assertNear({ actual: box.y + box.height, expected: viewport.height - input.inset }, "the toast keeps its inset from the bottom edge");
+}
+
+function languageToastCheckpoint(input: { name: string; inset: number }): VisualCheckpoint {
+	return {
+		name: input.name,
+		settled: languageToastSettled,
+		geometry: (page) => languageToastGeometry(page, { inset: input.inset }),
+		target: LANGUAGE_TOAST,
+		capture: "element",
+		pinnedText: [],
+	};
+}
+
 async function rejectedGeometry(page: Page): Promise<void> {
 	await expect(page.locator(DANGER_CARD)).toHaveAttribute("data-test-danger-presentation", "inline");
 	await expect(page.locator(DANGER_OPEN)).toBeHidden();
@@ -467,6 +500,13 @@ test.describe("Account page at the design width", () => {
 			await openDeleteDialog(page);
 			await captureCheckpoint(page, dialogCheckpoint({ name: `account-delete-dialog-${theme}`, geometry: desktopDialogGeometry }));
 		});
+
+		test(`confirms a new language with a toast and no reload (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await signIn(page, { stamp: `language-${theme}-${testInfo.workerIndex}-${Date.now()}` });
+			await chooseAustralianEnglish(page);
+			await captureCheckpoint(page, languageToastCheckpoint({ name: `account-language-saved-toast-${theme}`, inset: 48 }));
+		});
 	}
 
 	test("places the inactive plan and its billing history in one card under one heading", async ({ page }, testInfo) => {
@@ -519,6 +559,13 @@ test.describe("Account page on a phone", () => {
 			await signIn(page, { stamp: `phone-${theme}-${testInfo.workerIndex}-${Date.now()}` });
 			await openAccount(page);
 			await captureCheckpoint(page, mainCheckpoint({ name: `account-phone-${theme}`, geometry: (settled) => phoneGeometry(settled, { sections: 9 }) }));
+		});
+
+		test(`confirms a new language with a toast and no reload on a phone (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await signIn(page, { stamp: `language-phone-${theme}-${testInfo.workerIndex}-${Date.now()}` });
+			await chooseAustralianEnglish(page);
+			await captureCheckpoint(page, languageToastCheckpoint({ name: `account-language-saved-toast-phone-${theme}`, inset: 20 }));
 		});
 	}
 

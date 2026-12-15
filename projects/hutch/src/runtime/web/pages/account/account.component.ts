@@ -11,7 +11,8 @@ import {
 	renderInFlightDots,
 	withInternalTracking,
 } from "@packages/web-shell";
-import type { PageBody } from "@packages/web-shell";
+import { type PageBody, renderToast } from "@packages/web-shell";
+import { STATUS_TOAST_DISMISS_MS } from "../readlist/readlist-mutation-fragments";
 
 import { CHANGE_PASSWORD_CLIENT_SCRIPT } from "../../auth/auth.component";
 import { renderConnectedApps } from "./account-connected-apps.component";
@@ -51,10 +52,12 @@ const ACCOUNT_CARDS_SCRIPT = `<script src="/client-dist/account-cards.client.js"
 
 const ACCOUNT_DIALOGS_SCRIPT = `<script src="/client-dist/account-dialogs.client.js" defer></script>`;
 
+const ACCOUNT_LOCALE_SCRIPT = `<script src="/client-dist/account-locale.client.js" defer></script>`;
+
 export function accountPageScripts(surface: { appShell: boolean }): string {
 	return surface.appShell
 		? `${ACCOUNT_DIALOGS_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`
-		: `${ACCOUNT_CARDS_SCRIPT}${ACCOUNT_DIALOGS_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`;
+		: `${ACCOUNT_CARDS_SCRIPT}${ACCOUNT_DIALOGS_SCRIPT}${ACCOUNT_LOCALE_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`;
 }
 
 /** Export left the header nav; the account page is where it lives now. */
@@ -332,6 +335,10 @@ function renderBillingSections(vm: AccountViewModel): string {
 	});
 }
 
+export function renderLanguageSavedToast(): string {
+	return renderToast({ message: t("account.language.saved"), dismissMs: STATUS_TOAST_DISMISS_MS, actions: [] });
+}
+
 export function AccountPage(
 	vm: AccountViewModel,
 	page: {
@@ -341,6 +348,7 @@ export function AccountPage(
 		language: LanguageSectionViewModel;
 		connectedApps: ConnectedAppsSectionViewModel;
 		kindleSectionHtml: string;
+		statusToastHtml: string;
 		surface?: AccountSurface;
 	},
 ): PageBody {
@@ -368,6 +376,7 @@ export function AccountPage(
 				securitySectionHtml: renderSecuritySection(page.security),
 				connectedAppsHtml: renderConnectedApps(page.connectedApps),
 				kindleSectionHtml: page.kindleSectionHtml,
+				statusToastHtml: page.statusToastHtml,
 				appearance: page.appearance,
 				language: page.language,
 				exportHref: EXPORT_HREF,

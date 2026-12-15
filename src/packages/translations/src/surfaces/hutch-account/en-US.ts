@@ -33,6 +33,7 @@ export const enUS = {
 				australia: "Australia",
 			},
 			apply: "Apply",
+			saved: "Language saved",
 		},
 		data: {
 			heading: "Your data",
