@@ -67,6 +67,7 @@ export { initDynamoDbPrivateItemMedia } from "./dynamodb-private-item-media";
 export { initDynamoDbFindQueueRowKeys } from "./dynamodb-queue-row-keys";
 export { BULK_ARTICLE_JOB_PREFIX, canonicalRemovalKey, READLIST_DEFINITIONS_REVISION_ATTRIBUTE, readlistDefinitionKey, readlistDefinitionsRevisionKey, readlistPartitionValue } from "./user-readlist-partition";
 export { UNKNOWN_ORIGIN_FILTER } from "./unknown-origin-filter";
+export { NEWSLETTER_SAVE_FILTER } from "./newsletter-save-filter";
 
 export { readlistRemovedAtAttribute } from "./readlist-removal-marker";
 export { activeHandPickedRevision, handPickedRolloutCheck, handPickedRolloutKey } from "./hand-picked-rollout";

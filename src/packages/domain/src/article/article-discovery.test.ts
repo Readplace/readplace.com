@@ -3,8 +3,10 @@ import { ANONYMOUS_VIEWER } from "./private-item-access";
 import {
 	ReadlistFilterSchema,
 	discoveryCandidateOf,
+	discoveryNeedsArticle,
 	isSenderSelected,
 	matchesArticleDiscovery,
+	matchesSavedAtRanges,
 	resolveArticleDiscovery,
 } from "./article-discovery";
 import { articleDestinationUrl, articleDisplayMetadata } from "./article-site";
@@ -94,6 +96,29 @@ describe("matchesArticleDiscovery: saved date", () => {
 		assert.deepEqual(windowsOf(savedAgo(7 * DAY_MS + 1)), ["month"]);
 		assert.deepEqual(windowsOf(savedAgo(30 * DAY_MS)), ["month"]);
 		assert.deepEqual(windowsOf(savedAgo(30 * DAY_MS + 1)), ["older"]);
+	});
+});
+
+describe("matchesSavedAtRanges", () => {
+	it("passes any saved date when no range is given", () => {
+		assert.equal(matchesSavedAtRanges(savedAgo(400 * DAY_MS), []), true);
+	});
+
+	it("passes a saved date inside any one of the ranges and fails one outside all of them", () => {
+		const ranges = resolveArticleDiscovery({ time: [], saved: ["today", "older"], now: NOW }).savedAtRanges;
+
+		assert.equal(matchesSavedAtRanges(savedAgo(1000), ranges), true);
+		assert.equal(matchesSavedAtRanges(savedAgo(31 * DAY_MS), ranges), true);
+		assert.equal(matchesSavedAtRanges(savedAgo(2 * DAY_MS), ranges), false);
+	});
+});
+
+describe("discoveryNeedsArticle", () => {
+	it("needs the article for search terms or a reading time, and not for saved date alone", () => {
+		assert.equal(discoveryNeedsArticle(resolveArticleDiscovery({ q: "deflate", time: [], saved: [], now: NOW })), true);
+		assert.equal(discoveryNeedsArticle(resolveArticleDiscovery({ time: ["under-5"], saved: [], now: NOW })), true);
+		assert.equal(discoveryNeedsArticle(resolveArticleDiscovery({ time: [], saved: ["week"], now: NOW })), false);
+		assert.equal(discoveryNeedsArticle(resolveArticleDiscovery({ time: [], saved: [], now: NOW })), false);
 	});
 });
 

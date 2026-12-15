@@ -120,7 +120,7 @@ function matchesReadTime(minutes: number | undefined, ranges: readonly MinutesRa
 	);
 }
 
-function matchesSavedAt(savedAt: Date, ranges: readonly SavedAtRange[]): boolean {
+export function matchesSavedAtRanges(savedAt: Date, ranges: readonly SavedAtRange[]): boolean {
 	if (ranges.length === 0) return true;
 	return ranges.some(
 		(range) =>
@@ -136,8 +136,12 @@ export function matchesArticleDiscovery(
 	return (
 		matchesTerms(candidate, query.terms) &&
 		matchesReadTime(candidate.readTimeMinutes, query.readTimeRanges) &&
-		matchesSavedAt(candidate.savedAt, query.savedAtRanges)
+		matchesSavedAtRanges(candidate.savedAt, query.savedAtRanges)
 	);
+}
+
+export function discoveryNeedsArticle(query: ArticleDiscoveryQuery): boolean {
+	return query.terms.length > 0 || query.readTimeRanges.length > 0;
 }
 
 export function discoveryCandidateOf(article: SavedArticle): ArticleDiscoveryCandidate {

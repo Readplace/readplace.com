@@ -1,6 +1,7 @@
 import { activeHandPickedRevision, handPickedRolloutCheck } from "./hand-picked-rollout";
 import { decisionFence, pickedFields, readDecisionMarker, prepareCanonicalRestore } from "./personal-membership";
 import { UNKNOWN_ORIGIN_FILTER } from "./unknown-origin-filter";
+import { NEWSLETTER_SAVE_FILTER } from "./newsletter-save-filter";
 import {
 	type DynamoDBDocumentClient,
 	assembleRowUpdate,
@@ -25,7 +26,7 @@ import { EnclosureSchema, PRIVATE_ITEM_HOST } from "@packages/media-contracts";
 import { z } from "zod";
 import { VerificationFields, isUnverifiedWrapperContent } from "./verified-content";
 import { ServedBodyFields, servedBodyOf } from "./served-body";
-import type { ArticleDiscoveryQuery, ArticleStatus, SaveTrigger, SavedArticle } from "@packages/domain/article";
+import type { ArticleDiscoveryQuery, ArticleStatus, SaveProvenance, SaveTrigger, SavedArticle } from "@packages/domain/article";
 import {
 	qualifiesForHandPicked,
 	nextPersonalDecision,
@@ -39,7 +40,10 @@ import {
 	articleDestinationUrl,
 	articleDisplayMetadata,
 	discoveryCandidateOf,
+	discoveryNeedsArticle,
+	isSavedFromSelectedSender,
 	matchesArticleDiscovery,
+	matchesSavedAtRanges,
 	ANONYMOUS_VIEWER,
 	viewerFor,
 } from "@packages/domain/article";
@@ -69,6 +73,7 @@ import type {
 	DeleteArticle,
 	DeleteReadlistArticle,
 	FileIntoLiveReadlist,
+	RecordEmailSender,
 	FileSmartReadlistMatch,
 	CompleteSmartReadlistFiling,
 	FindReadlistFiling,
@@ -210,6 +215,7 @@ const UserArticleRow = z.object({
 	lastSummaryOpenedAt: dynamoField(z.string()),
 	lastSummaryClosedAt: dynamoField(z.string()),
 	provenance: dynamoField(SaveProvenanceSchema),
+	emailSenders: dynamoField(z.set(z.string())),
 	suggestionAttribution: dynamoField(SuggestionAttributionSchema),
 	relatedDismissedAt: dynamoField(z.string()),
 	relatedDismissedSuggestionId: dynamoField(ReaderArticleHashIdSchema),
@@ -286,6 +292,7 @@ function toSavedArticle(
 		viewedAt: toOptionalDate(userArticle.viewedAt),
 		contentFetchedAt: toOptionalDate(article.contentFetchedAt),
 		provenance: userArticle.provenance,
+		...(userArticle.emailSenders?.size ? { emailSenders: [...userArticle.emailSenders].sort() } : {}),
 		suggestionAttribution: userArticle.suggestionAttribution,
 		relatedDismissedAt: toOptionalDate(userArticle.relatedDismissedAt),
 		relatedDismissedSuggestionId: userArticle.relatedDismissedSuggestionId,
@@ -346,6 +353,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	recordEmailSender: RecordEmailSender;
 	fileSmartReadlistMatch: FileSmartReadlistMatch;
 	completeSmartReadlistFiling: CompleteSmartReadlistFiling;
 	markReadlistArticleViewed: MarkReadlistArticleViewed;
@@ -697,6 +705,28 @@ export function initDynamoDbSavedArticleStore(deps: {
 		);
 	};
 
+	const addEmailSendersIfRowExists = async ({
+		partition,
+		url,
+		senders,
+	}: { partition: string; url: string; senders: ReadonlySet<string> }): Promise<void> => {
+		const added = new Set([...senders].filter((sender) => sender !== ""));
+		if (added.size === 0) return;
+		await writeIfCondition(() =>
+			userArticles.update({
+				Key: { userId: partition, url: ArticleResourceUniqueId.parse(url).value },
+				UpdateExpression: "ADD emailSenders :sender",
+				ConditionExpression: "attribute_exists(savedAt)",
+				ExpressionAttributeValues: { ":sender": added },
+			}),
+		);
+	};
+
+	const stampEmailSenderOfSave = ({ partition, url, provenance }: { partition: string; url: string; provenance: SaveProvenance }): Promise<void> =>
+		provenance.kind === "email"
+			? addEmailSendersIfRowExists({ partition, url, senders: new Set([provenance.senderEmail]) })
+			: Promise.resolve();
+
 	const writeUserRowBySaveTrigger: Record<SaveTrigger, (write: UserRowWrite) => Promise<UserRowWritten>> = {
 		manual: async (write) => {
 			const written = await updateUserRow({ ...write, provenance: "set", stampHandPicked: true });
@@ -730,13 +760,16 @@ export function initDynamoDbSavedArticleStore(deps: {
 		},
 	};
 
-	const writeUserArticleUnlessConditionLost = ({
+	const writeUserArticleUnlessConditionLost = async ({
 		saveTrigger,
 		...write
-	}: UserRowWrite & { saveTrigger: SaveTrigger | undefined }): Promise<UserRowWritten> =>
-		saveTrigger === undefined
+	}: UserRowWrite & { saveTrigger: SaveTrigger | undefined }): Promise<UserRowWritten> => {
+		const written = await (saveTrigger === undefined
 			? updateUserRow({ ...write, provenance: "set", stampHandPicked: false })
-			: writeUserRowBySaveTrigger[saveTrigger](write);
+			: writeUserRowBySaveTrigger[saveTrigger](write));
+		await stampEmailSenderOfSave({ partition: write.partition, url: write.params.url, provenance: write.params.provenance });
+		return written;
+	};
 
 	const readPersonalDecision: ReadPersonalDecision = async ({ userId, url }) => {
 		const key = ArticleResourceUniqueId.parse(url).value;
@@ -961,53 +994,52 @@ export function initDynamoDbSavedArticleStore(deps: {
 		findInPartition(readlistPartitionValue({ userId, readlist }), userId, id);
 
 	function listingIndex(partition: string, query: CountArticlesQuery & { sort?: SortField }) {
-		if (query.managedOrigin) {
-			const source: { expression: string; names: Record<string, string>; values: Record<string, string> } = query.managedOrigin === "bulk" ? {
-				expression: "bulkSave = :flag OR provenance.#kind = :import",
-				names: { "#kind": "kind" }, values: { ":import": "import" },
-			} : {
-				expression: UNKNOWN_ORIGIN_FILTER, names: {}, values: {},
-			};
-			const statusFilter = query.status ? " AND #status = :status" : "";
-			return {
-				IndexName: query.sort === "readAt" ? "userId-readAt-index" : "userId-savedAt-index",
-				KeyConditionExpression: "userId = :userId",
-				FilterExpression: `(${source.expression})${statusFilter}`,
-				...(query.status || query.managedOrigin === "bulk" ? { ExpressionAttributeNames: { ...source.names, ...(query.status ? { "#status": "status" } : {}) } } : {}),
-				ExpressionAttributeValues: { ":userId": partition, ":flag": true, ...source.values, ...(query.status ? { ":status": query.status } : {}) },
-			};
-		}
+		const parts: { expression: string; names: Record<string, string>; values: Record<string, unknown> }[] = [
+			...(query.managedOrigin === "bulk"
+				? [{ expression: "(bulkSave = :flag OR provenance.#kind = :import)", names: { "#kind": "kind" }, values: { ":flag": true, ":import": "import" } }]
+				: []),
+			...(query.managedOrigin === "unknown" ? [{ expression: `(${UNKNOWN_ORIGIN_FILTER})`, names: {}, values: { ":flag": true } }] : []),
+			...(query.senders
+				? [{ expression: `(${NEWSLETTER_SAVE_FILTER.expression})`, names: NEWSLETTER_SAVE_FILTER.names, values: NEWSLETTER_SAVE_FILTER.values }]
+				: []),
+		];
 		if (query.personalScope) {
 			assert(query.status && partition === query.userId, "personal readlists require a canonical account and status");
 			return {
 				IndexName: "personalScope-personalOrder-index",
 				KeyConditionExpression: "personalScope = :scope",
-				ExpressionAttributeValues: { ":scope": personalReadlistPartition(query.userId, query.personalScope, query.status) },
+				...filterOf({ parts, keyValues: { ":scope": personalReadlistPartition(query.userId, query.personalScope, query.status) } }),
 			};
 		}
 		return {
 			IndexName: query.sort === "readAt" ? "userId-readAt-index" : "userId-savedAt-index",
 			KeyConditionExpression: "userId = :userId",
-			...(query.status ? {
-				FilterExpression: "#status = :status",
-				ExpressionAttributeNames: { "#status": "status" },
-				ExpressionAttributeValues: { ":userId": partition, ":status": query.status },
-			} : { ExpressionAttributeValues: { ":userId": partition } }),
+			...filterOf({
+				parts: [...parts, ...(query.status ? [{ expression: "#status = :status", names: { "#status": "status" }, values: { ":status": query.status } }] : [])],
+				keyValues: { ":userId": partition },
+			}),
 		};
 	}
 
-	const discoveredRowsInPartition = async (
+	function filterOf({ parts, keyValues }: {
+		parts: { expression: string; names: Record<string, string>; values: Record<string, unknown> }[];
+		keyValues: Record<string, unknown>;
+	}) {
+		const names = Object.assign({}, ...parts.map((part) => part.names));
+		return {
+			...(parts.length > 0 ? { FilterExpression: parts.map((part) => part.expression).join(" AND ") } : {}),
+			...(Object.keys(names).length > 0 ? { ExpressionAttributeNames: names } : {}),
+			ExpressionAttributeValues: Object.assign({ ...keyValues }, ...parts.map((part) => part.values)),
+		};
+	}
+
+	const filteredRowsInPartition = async (
 		partition: string,
-		query: {
-			userId: UserId;
-			status?: ArticleStatus;
-			sort?: SortField;
-			order?: SortOrder;
-			discovery: ArticleDiscoveryQuery;
-		},
-	): Promise<SavedArticle[]> => {
+		query: CountArticlesQuery & { sort?: SortField; order?: SortOrder },
+	): Promise<{ rows: z.infer<typeof UserArticleRow>[]; articles?: SavedArticle[] }> => {
 		const startedAt = now();
-		const userArticleRows: z.infer<typeof UserArticleRow>[] = [];
+		const partitionRows: z.infer<typeof UserArticleRow>[] = [];
+		let queryPages = 0;
 		await forEachQueryPage(
 			userArticles,
 			{
@@ -1015,36 +1047,45 @@ export function initDynamoDbSavedArticleStore(deps: {
 				ScanIndexForward: query.order === "asc",
 			},
 			async (rows) => {
-				userArticleRows.push(...rows);
+				queryPages++;
+				partitionRows.push(...rows);
 			},
 		);
-		const globalRows = await batchGetFromTable({
-			client,
-			tableName,
-			schema: ArticleRow,
-			keys: userArticleRows.map((row) => ({ url: row.url })),
-			projection: ArticleMetadataFields,
-		});
-		const globalRowsByUrl = new Map(globalRows.map((row) => [row.url, row]));
-		const candidates: SavedArticle[] = [];
-		for (const userArticle of userArticleRows) {
-			const row = globalRowsByUrl.get(userArticle.url);
-			if (row === undefined) continue;
-			candidates.push(toSavedArticle(row, { ...userArticle, userId: query.userId }));
-		}
-		const matched = candidates.filter((article) =>
-			matchesArticleDiscovery(discoveryCandidateOf(article), query.discovery),
+		const { senders, discovery } = query;
+		const rows = partitionRows.filter(
+			(row) =>
+				(senders === undefined ||
+					isSavedFromSelectedSender({ senders, row: { emailSenders: [...(row.emailSenders ?? [])], provenance: row.provenance } })) &&
+				(discovery === undefined || matchesSavedAtRanges(new Date(row.savedAt), discovery.savedAtRanges)),
 		);
+		const hydrated = discovery && discoveryNeedsArticle(discovery) ? await discoveredArticles({ rows, userId: query.userId, discovery }) : undefined;
 		logger.info(
 			JSON.stringify({
 				event: "article-store.discovery",
-				partitionRows: userArticleRows.length,
-				matched: matched.length,
+				partitionRows: partitionRows.length,
+				queryPages,
+				matched: hydrated ? hydrated.articles.length : rows.length,
+				fetchedShared: hydrated ? hydrated.fetchedShared : 0,
 				durationMs: now().getTime() - startedAt.getTime(),
 			}),
 		);
-		return matched;
+		return hydrated ? { rows, articles: hydrated.articles } : { rows };
 	};
+
+	const discoveredArticles = async ({ rows, userId, discovery }: {
+		rows: z.infer<typeof UserArticleRow>[];
+		userId: UserId;
+		discovery: ArticleDiscoveryQuery;
+	}): Promise<{ articles: SavedArticle[]; fetchedShared: number }> => {
+		const joined = await joinGlobalArticles({ userArticleRows: rows, projection: ArticleMetadataFields });
+		const articles = joined
+			.map(({ article, userArticle }) => toSavedArticle(article, { ...userArticle, userId }))
+			.filter((article) => matchesArticleDiscovery(discoveryCandidateOf(article), discovery));
+		return { articles, fetchedShared: joined.length };
+	};
+
+	const needsFilteredPass = (query: CountArticlesQuery) =>
+		query.discovery !== undefined || query.managedOrigin !== undefined || query.senders !== undefined;
 
 	const findArticlesInPartition = async (
 		partition: string,
@@ -1052,19 +1093,19 @@ export function initDynamoDbSavedArticleStore(deps: {
 	): Promise<FindArticlesResult> => {
 		const page = query.page ?? 1;
 		const pageSize = query.pageSize ?? 20;
-		if (query.discovery) {
-			const matched = await discoveredRowsInPartition(partition, {
-				...query,
-				discovery: query.discovery,
-			});
+		if (needsFilteredPass(query)) {
+			const { rows, articles } = await filteredRowsInPartition(partition, query);
 			const start = (page - 1) * pageSize;
-			return {
-				articles: matched.slice(start, start + pageSize),
-				total: matched.length,
-				hasMore: matched.length > start + pageSize,
-				page,
-				pageSize,
-			};
+			const total = articles ? articles.length : rows.length;
+			const pageArticles = articles
+				? articles.slice(start, start + pageSize)
+				: (
+					await joinGlobalArticles({
+						userArticleRows: rows.slice(start, start + pageSize),
+						projection: query.excludeContent ? ArticleMetadataFields : undefined,
+					})
+				).map(({ article, userArticle }) => toSavedArticle(article, { ...userArticle, userId: query.userId }));
+			return { articles: pageArticles, total, hasMore: total > start + pageSize, page, pageSize };
 		}
 		const order = query.order ?? "desc";
 		const index = listingIndex(partition, query);
@@ -1074,7 +1115,6 @@ export function initDynamoDbSavedArticleStore(deps: {
 				userId: query.userId,
 				status: query.status,
 				personalScope: query.personalScope,
-				managedOrigin: query.managedOrigin,
 				sort: query.sort,
 			})
 			: undefined;
@@ -1331,9 +1371,10 @@ export function initDynamoDbSavedArticleStore(deps: {
 		partition: string,
 		query: CountArticlesQuery & { sort?: SortField },
 	): Promise<number> => {
-		if (query.discovery) {
-			const matched = await discoveredRowsInPartition(partition, { ...query, discovery: query.discovery });
-			return Math.min(matched.length, query.countLimit ?? matched.length);
+		if (needsFilteredPass(query)) {
+			const { rows, articles } = await filteredRowsInPartition(partition, query);
+			const survivors = articles ? articles.length : rows.length;
+			return Math.min(survivors, query.countLimit ?? survivors);
 		}
 		const index = listingIndex(partition, query);
 		let total = 0;
@@ -1481,10 +1522,20 @@ export function initDynamoDbSavedArticleStore(deps: {
 				const allRow = await userArticles.get({ userId, url: key }, { consistentRead: true });
 				return { outcome: allRow === undefined ? "not-in-all" : "removed-after-request" };
 			}
+			await stampEmailSenderOfSave({ partition: readlistPartitionValue({ userId, readlist }), url: params.url, provenance: params.provenance });
 			return { outcome: "newer-row-won" };
 		}
+		await stampEmailSenderOfSave({ partition: readlistPartitionValue({ userId, readlist }), url: params.url, provenance: params.provenance });
 		await bumpArticleSavedAt({ url: params.url, savedAt: now() });
 		return { outcome: "filed" };
+	};
+
+	const recordEmailSender: RecordEmailSender = async ({ userId, url, readlist, senderEmail }) => {
+		const senders = new Set([senderEmail]);
+		await addEmailSendersIfRowExists({ partition: userId, url, senders });
+		if (readlist !== DEFAULT_READLIST_SLUG) {
+			await addEmailSendersIfRowExists({ partition: readlistPartitionValue({ userId, readlist }), url, senders });
+		}
 	};
 
 	const forEachPartitionRow = (
@@ -1952,7 +2003,11 @@ export function initDynamoDbSavedArticleStore(deps: {
 			...(source.readAt === undefined ? {} : { readAt: source.readAt }),
 			...(source.provenance === undefined ? {} : { provenance: source.provenance }),
 			...(source.suggestionAttribution === undefined ? {} : { suggestionAttribution: source.suggestionAttribution }),
+			...(source.emailSenders === undefined ? {} : { emailSenders: source.emailSenders }),
 		});
+		if (!assigned && source.emailSenders !== undefined) {
+			await addEmailSendersIfRowExists({ partition: partitionFor({ userId, readlist }), url, senders: source.emailSenders });
+		}
 		return { assigned };
 	};
 
@@ -2124,6 +2179,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		findSmartMatchRevisions: initFindSmartMatchRevisions({ client, userArticlesTableName }),
 		recordSmartMatchRevision: initRecordSmartMatchRevision({ client, userArticlesTableName }),
 		fileIntoLiveReadlist,
+		recordEmailSender,
 		fileSmartReadlistMatch: initFileSmartReadlistMatch({ client, userArticlesTableName }),
 		completeSmartReadlistFiling: initCompleteSmartReadlistFiling({
 			client,

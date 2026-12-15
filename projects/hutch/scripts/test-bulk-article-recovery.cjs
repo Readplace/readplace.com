@@ -69,10 +69,10 @@ async function main(endpoint) {
 				notices.push([definition.detailType, detail.url]);
 			},
 		});
-		const seed = async (index) => {
+		const seed = async (index, origin = {}) => {
 			const key = "example.org/story/" + index;
 			const url = "https://" + key;
-			const row = { userId: user.userId, url: key, status: "unread", savedAt: now().toISOString() };
+			const row = { userId: user.userId, url: key, status: "unread", savedAt: now().toISOString(), ...origin };
 			if (typeof index === "number" && index < 18) {
 				row.personalScope = personalReadlistPartition(user.userId, "picked", "unread");
 				row.personalPickedAt = row.savedAt;
@@ -108,21 +108,13 @@ async function main(endpoint) {
 			}
 			return { header, steps };
 		};
-		const originals = await Promise.all(Array.from({ length: 36 }, (_, i) => seed(i)));
-		const emails = await create("emails", ["userId", "receivedAtMessageId"]);
-		const links = await create("links", ["userLinkGroup", "ordinal"]);
 		const sender = "newsletter@example.org";
-		const issue = now().toISOString() + "#issue";
-		await put(emails, { userId: user.userId, receivedAtMessageId: issue, senderEmail: sender, status: "received" });
-		const otherIssue = now().toISOString() + "#other";
-		const otherSendersArticle = "https://example.org/other-sender";
-		await put(emails, { userId: user.userId, receivedAtMessageId: otherIssue, senderEmail: "other@example.org", status: "received" });
-		await put(links, { userLinkGroup: user.userId + "#" + otherIssue, ordinal: "0000", url: otherSendersArticle });
-		const occurrences = [...originals, originals[0]];
-		await Promise.all(occurrences.map(({ target }, i) => put(links, { userLinkGroup: user.userId + "#" + issue, ordinal: String(i).padStart(4, "0"), url: target.url })));
-		const rows = new Map(originals.map(({ row, target }) => [ReaderArticleHashId.from(target.url).value, { ...row, metadata: { title: "Newsletter", siteName: "Newsletter" }, destinationUrl: target.url, url: target.url, savedAt: new Date(row.savedAt), personalPickedAt: row.personalPickedAt && new Date(row.personalPickedAt) }]));
-		rows.set(ReaderArticleHashId.from(otherSendersArticle).value, { ...rows.get(ReaderArticleHashId.from(originals[0].target.url).value), destinationUrl: otherSendersArticle, url: otherSendersArticle });
-		const prepare = initBulkPreparation({ client, saves, emails, links, resolveCanonicalIdentity: async url => url,
+		const originals = await Promise.all(Array.from({ length: 36 }, (_, i) => seed(i, i % 2
+			? { emailSenders: new Set([sender]) }
+			: { provenance: { kind: "email", senderEmail: sender } })));
+		const toArticle = ({ row, target }) => ({ ...row, metadata: { title: "Newsletter", siteName: "Newsletter" }, destinationUrl: target.url, url: target.url, savedAt: new Date(row.savedAt), personalPickedAt: row.personalPickedAt && new Date(row.personalPickedAt) });
+		const rows = new Map(originals.map(original => [ReaderArticleHashId.from(original.target.url).value, toArticle(original)]));
+		const prepare = initBulkPreparation({ client, saves,
 			findArticleById: async (id, owner) => owner === user.userId ? rows.get(id.value) : null });
 		async function materialize(source, expected = originals.length, previewAt = now(), senders = { sender }) {
 			const spec = { source, ...(source === "sender" ? senders : {}), status: "unread", order: "desc", page: 1, extent: "all", action: { kind: "remove" } };
@@ -147,9 +139,26 @@ async function main(endpoint) {
 		const afterMidnight = { ...datePreview, createdAt: nextDay.toISOString() };
 		assert((await prepare(datePreview, () => 100_000)).targets.length > 0);
 		assert.equal((await prepare(afterMidnight, () => 100_000)).targets.length, 0);
+		const otherSenders = await seed("other-sender", { emailSenders: new Set(["other@example.org"]) });
+		const otherSendersId = ReaderArticleHashId.from(otherSenders.target.url).value;
+		rows.set(otherSendersId, toArticle(otherSenders));
 		await materialize("sender");
 		await materialize("sender", originals.length, now(), { senders: [sender] });
 		await materialize("sender", originals.length + 1, now(), { senders: "all" });
+		await client.send(new DeleteCommand({ TableName: saves, Key: { userId: user.userId, url: otherSenders.target.key } }));
+		await client.send(new DeleteCommand({ TableName: articles, Key: { url: otherSenders.target.key } }));
+		rows.delete(otherSendersId);
+		let restarted = newSelection(user.userId, { source: "sender", sender, status: "unread", order: "desc", page: 1, extent: "all", action: { kind: "remove" } }, now());
+		await store.create(restarted);
+		const beforeRestart = await prepare(restarted, () => 100_000);
+		assert.equal(beforeRestart.targets.length, 32);
+		const inboxCursor = JSON.stringify({ key: { userId: user.userId, receivedAtMessageId: "2026-11-24T00:00:00.000Z#issue" }, issue: "2026-11-24T00:00:00.000Z#issue", link: "0031" });
+		assert(await store.append(restarted, beforeRestart.targets, inboxCursor, now()));
+		for (restarted = await current(restarted); restarted.state === "preparing"; restarted = await current(restarted)) {
+			const page = await prepare(restarted, () => 100_000);
+			assert(await store.append(restarted, page.targets, page.next, now()));
+		}
+		assert.equal(restarted.selected, originals.length);
 		const beforeAdmission = now();
 		const historical = originals[0];
 		const historicalId = ReaderArticleHashId.from(historical.target.url).value;
@@ -666,7 +675,7 @@ async function readEverywhereScenarios({ client, saves, users, articles, store, 
 	};
 	const savedArticles = new Map();
 	const remember = (...items) => { for (const item of items) savedArticles.set(ReaderArticleHashId.from(item.url).value, { ...normalized(item.row), url: item.url, savedAt: new Date(item.row.savedAt) }); };
-	const prepare = initBulkPreparation({ client, saves, emails: "unused", links: "unused", resolveCanonicalIdentity: async url => url,
+	const prepare = initBulkPreparation({ client, saves,
 		findArticleById: async (id, userId) => { const found = savedArticles.get(id.value); return found && found.userId === userId ? found : null; } });
 	const pageReader = await unknownSeed("unknown-page");
 	const listed = await client.send(new QueryCommand({ TableName: saves, IndexName: "userId-savedAt-index", KeyConditionExpression: "userId = :userId",

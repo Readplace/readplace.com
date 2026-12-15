@@ -51,6 +51,7 @@ export interface SavedArticle {
 	/** Where this save came from. Absent on rows saved before provenance was
 	 * captured; a re-save stamps one. */
 	provenance?: SaveProvenance;
+	emailSenders?: readonly string[];
 	suggestionAttribution?: SuggestionAttribution;
 	relatedDismissedAt?: Date;
 	relatedDismissedSuggestionId?: ReaderArticleHashId;

@@ -3729,7 +3729,9 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 		expect(JSON.parse(String(lines[0]))).toEqual({
 			event: "article-store.discovery",
 			partitionRows: 2,
+			queryPages: 1,
 			matched: 1,
+			fetchedShared: 2,
 			durationMs: 25,
 		});
 	});
@@ -3772,6 +3774,179 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 		const queries = queryCommands(commands);
 		expect(queries[0]?.input.Limit).toBe(21);
 		expect(queries[1]?.input.Select).toBe("COUNT");
+	});
+
+	describe("one filtered pass", () => {
+		const SENDER = "news@example.com";
+		const fromSender = (slug: string, sender = SENDER) => savedUserRow(slug, { emailSenders: new Set([sender]) });
+		const SENDER_FILTER = "(attribute_exists(emailSenders) OR provenance.#kind = :email)";
+
+		it("filters a sender selection in the query, with no row limit", async () => {
+			const { client, commands } = createFakeClient();
+
+			await initStore(client).findArticlesByUser({ userId: USER, senders: "all" });
+
+			expect(queryCommands(commands)[0]?.input).toMatchObject({
+				IndexName: "userId-savedAt-index",
+				FilterExpression: SENDER_FILTER,
+				ExpressionAttributeNames: { "#kind": "kind" },
+				ExpressionAttributeValues: { ":userId": USER, ":email": "email" },
+			});
+			expect(queryCommands(commands)[0]?.input.Limit).toBeUndefined();
+		});
+
+		it("joins the sender, the source and the status filters with AND", async () => {
+			const { client, commands } = createFakeClient();
+
+			await initStore(client).countArticlesByUser({ userId: USER, senders: [SENDER], managedOrigin: "bulk", status: "read" });
+
+			expect(queryCommands(commands)[0]?.input).toMatchObject({
+				FilterExpression: `(bulkSave = :flag OR provenance.#kind = :import) AND ${SENDER_FILTER} AND #status = :status`,
+				ExpressionAttributeNames: { "#kind": "kind", "#status": "status" },
+				ExpressionAttributeValues: { ":userId": USER, ":flag": true, ":import": "import", ":email": "email", ":status": "read" },
+			});
+			expect(countQueries(commands)).toHaveLength(0);
+		});
+
+		it("filters the sender selection inside a personal scope, whose key already fixes the status", async () => {
+			const { client, commands } = createFakeClient();
+
+			await initStore(client).findArticlesByUser({ userId: USER, personalScope: "picked", status: "unread", senders: "all" });
+
+			expect(queryCommands(commands)[0]?.input).toMatchObject({
+				IndexName: "personalScope-personalOrder-index",
+				KeyConditionExpression: "personalScope = :scope",
+				FilterExpression: SENDER_FILTER,
+				ExpressionAttributeNames: { "#kind": "kind" },
+				ExpressionAttributeValues: { ":scope": "abc123#picked#unread", ":email": "email" },
+			});
+		});
+
+		it.each([
+			{ managedOrigin: "bulk" as const, filter: "(bulkSave = :flag OR provenance.#kind = :import)", values: { ":flag": true, ":import": "import" } },
+			{ managedOrigin: "unknown" as const, filter: "(unknownOrigin = :flag OR attribute_not_exists(provenance))", values: { ":flag": true } },
+		])("filters the $managedOrigin source inside a personal scope", async ({ managedOrigin, filter, values }) => {
+			const { client, commands } = createFakeClient();
+
+			await initStore(client).findArticlesByUser({ userId: USER, personalScope: "picked", status: "read", managedOrigin });
+
+			expect(queryCommands(commands)[0]?.input).toMatchObject({
+				IndexName: "personalScope-personalOrder-index",
+				KeyConditionExpression: "personalScope = :scope",
+				FilterExpression: filter,
+				ExpressionAttributeValues: { ":scope": "abc123#picked#read", ...values },
+			});
+		});
+
+		it("serves the page and its total from one read of the partition, fetching shared rows for the page only", async () => {
+			const { client, commands } = createFakeClient({
+				QueryCommand: {
+					readlist: [
+						{ Items: [fromSender("a"), fromSender("b")], LastEvaluatedKey: { url: "b" } },
+						{ Items: [fromSender("c")] },
+					],
+				},
+				BatchGetCommand: { default: { Responses: { articles: [savedArticleRow("b")] } } },
+			});
+
+			const result = await initStore(client).findArticlesByUser({ userId: USER, senders: "all", page: 2, pageSize: 1 });
+
+			expect(queryCommands(commands)).toHaveLength(2);
+			expect(batchGetKeys(commands)).toEqual([{ url: "example.com/b" }]);
+			expect(result).toMatchObject({ total: 3, hasMore: true, page: 2, pageSize: 1 });
+			expect(result.articles.map((article) => article.metadata.title)).toEqual(["Title b"]);
+		});
+
+		it("projects the page's shared rows to their metadata only when the query leaves out the content", async () => {
+			const projections: unknown[] = [];
+			for (const excludeContent of [true, false]) {
+				const { client, commands } = createFakeClient({
+					QueryCommand: { default: { Items: [fromSender("a")] } },
+					BatchGetCommand: { default: { Responses: { articles: [savedArticleRow("a")] } } },
+				});
+				await initStore(client).findArticlesByUser({ userId: USER, senders: "all", excludeContent });
+				projections.push(commands.find((c) => c.name === "BatchGetCommand")?.input.RequestItems?.articles.ProjectionExpression);
+			}
+
+			expect(typeof projections[0]).toBe("string");
+			expect(projections[1]).toBeUndefined();
+		});
+
+		it("fetches no shared row for a page past the last match", async () => {
+			const { client, commands } = createFakeClient({ QueryCommand: { default: { Items: [fromSender("a")] } } });
+
+			const result = await initStore(client).findArticlesByUser({ userId: USER, senders: "all", page: 2 });
+
+			expect(result).toMatchObject({ articles: [], total: 1, hasMore: false });
+			expect(commands.filter((c) => c.name === "BatchGetCommand")).toHaveLength(0);
+		});
+
+		it("keeps the rows a selected sender saved, read from the sender set or the email provenance", async () => {
+			const { client } = createFakeClient({
+				QueryCommand: {
+					default: {
+						Items: [
+							fromSender("set"),
+							savedUserRow("provenance", { provenance: { kind: "email", senderEmail: SENDER } }),
+							fromSender("other", "other@example.com"),
+							fromSender("blank", ""),
+							savedUserRow("web", { provenance: { kind: "web" } }),
+						],
+					},
+				},
+			});
+			const store = initStore(client);
+
+			const named = await store.countArticlesByUser({ userId: USER, senders: [SENDER] });
+			const all = await store.countArticlesByUser({ userId: USER, senders: "all", countLimit: 2 });
+			const allUncapped = await store.countArticlesByUser({ userId: USER, senders: "all" });
+
+			expect([named, all, allUncapped]).toEqual([2, 2, 3]);
+		});
+
+		it("narrows by saved date on the row alone, fetching no shared row", async () => {
+			const { client, commands } = createFakeClient({
+				QueryCommand: {
+					default: { Items: [savedUserRow("today"), savedUserRow("old", { savedAt: "2026-01-01T00:00:00.000Z" })] },
+				},
+			});
+
+			const total = await initStore(client).countArticlesByUser({ userId: USER, discovery: discovery({ saved: ["today"] }) });
+
+			expect(total).toBe(1);
+			expect(commands.filter((c) => c.name === "BatchGetCommand")).toHaveLength(0);
+		});
+
+		it("fetches shared rows only for the sender's rows when the query also searches the text", async () => {
+			const { client, commands } = createFakeClient({
+				QueryCommand: { default: { Items: [fromSender("a"), fromSender("other", "other@example.com")] } },
+				BatchGetCommand: { default: { Responses: { articles: [savedArticleRow("a")] } } },
+			});
+
+			const result = await initStore(client).findArticlesByUser({ userId: USER, senders: [SENDER], discovery: discovery({ q: "title" }) });
+
+			expect(batchGetKeys(commands)).toEqual([{ url: "example.com/a" }]);
+			expect(result.total).toBe(1);
+		});
+
+		it("logs a pass that fetched no shared row with zero fetched", async () => {
+			const lines: unknown[] = [];
+			const { client } = createFakeClient({ QueryCommand: { default: { Items: [fromSender("a"), savedUserRow("b")] } } });
+
+			await initStore(client, Logger.from({ ...noopLogger, info: (...args) => lines.push(args[0]) })).findArticlesByUser({
+				userId: USER,
+				senders: "all",
+			});
+
+			expect(JSON.parse(String(lines[0]))).toEqual({
+				event: "article-store.discovery",
+				partitionRows: 2,
+				queryPages: 1,
+				matched: 1,
+				fetchedShared: 0,
+				durationMs: 0,
+			});
+		});
 	});
 });
 
@@ -4168,7 +4343,7 @@ describe("initDynamoDbSavedArticleStore hand-picked marker", () => {
 		saveTrigger,
 	});
 	const userRowUpdates = (commands: CapturedCommand[]) =>
-		commands.filter((c) => c.name === "UpdateCommand" && c.input.TableName === "user-articles");
+		commands.filter((c) => c.name === "UpdateCommand" && c.input.TableName === "user-articles" && c.input.UpdateExpression !== "ADD emailSenders :sender");
 	const readBack = { readlist: [{ Item: articleItem() }, { Item: userArticleItem() }] };
 	const protectedRow = { userId: { S: USER }, provenance: { M: { kind: { S: "web" } } } };
 	const conditionFailedOn = (
@@ -4828,4 +5003,213 @@ describe("canonical source membership", () => {
 		if (applies) expect(txs[1]?.input.TransactItems?.[1]?.Update?.ConditionExpression).toContain("provenance = :storedSource");
 	});
 
+});
+
+describe("initDynamoDbSavedArticleStore newsletter senders", () => {
+	const WORK = ReadlistSlugSchema.parse("work");
+	const SENDER = "news@example.com";
+	const emailProvenance: SaveProvenance = { kind: "email", senderEmail: SENDER };
+	const save = (overrides: { provenance?: SaveProvenance } = {}) => ({
+		userId: USER,
+		url: URL,
+		metadata: { title: "Title", siteName: "Example", excerpt: "Excerpt", wordCount: 250 },
+		estimatedReadTime: TWO_MINUTES,
+		provenance: emailProvenance,
+		savedAt: OPERATION_SAVED_AT,
+		saveTrigger: "manual" as const,
+		...overrides,
+	});
+	const senderStamps = (commands: CapturedCommand[]) =>
+		commands.filter((c) => c.name === "UpdateCommand" && c.input.UpdateExpression === "ADD emailSenders :sender");
+	const readBack = (userRow: Record<string, unknown> = userArticleItem()) => ({
+		GetCommand: { readlist: [{ Item: articleItem() }, { Item: userRow }] },
+	});
+
+	it("adds the sender to the row an email save targeted, conditional on the row existing", async () => {
+		const { client, commands } = createFakeClient(readBack());
+
+		await initStore(client).saveArticle(save());
+
+		const stamps = senderStamps(commands);
+		expect(stamps).toHaveLength(1);
+		expect(stamps[0]?.input.TableName).toBe("user-articles");
+		expect(stamps[0]?.input.Key).toEqual({ userId: USER, url: RESOURCE_ID });
+		expect(stamps[0]?.input.ConditionExpression).toBe("attribute_exists(savedAt)");
+		expect(stamps[0]?.input.ExpressionAttributeValues).toEqual({ ":sender": new Set([SENDER]) });
+	});
+
+	it("adds the sender after an email save whose own write lost its condition", async () => {
+		const { client, commands } = createFakeClient({
+			...readBack(),
+			UpdateCommand: {
+				default: (input) => {
+					if (input.TableName === "user-articles" && input.UpdateExpression?.startsWith("SET savedAt")) {
+						throw new ConditionalCheckFailedException({ $metadata: {}, message: "newer row" });
+					}
+					return {};
+				},
+			},
+		});
+
+		const { wroteUserArticle } = await initStore(client).saveArticleKeepingPosition(save());
+
+		expect(wroteUserArticle).toBe(false);
+		expect(senderStamps(commands).map((c) => c.input.Key)).toEqual([{ userId: USER, url: RESOURCE_ID }]);
+	});
+
+	it("adds the sender to the readlist row an email readlist save targeted", async () => {
+		const { client, commands } = createFakeClient(readBack());
+		const { saveTrigger: _saveTrigger, ...params } = save();
+
+		await initStore(client).saveReadlistArticle({ ...params, readlist: WORK });
+
+		expect(senderStamps(commands).map((c) => c.input.Key)).toEqual([{ userId: WORK_PARTITION, url: RESOURCE_ID }]);
+	});
+
+	it.each([
+		["a non-email save", { kind: "client", clientName: "chrome" } satisfies SaveProvenance],
+		["an email save with no sender", { kind: "email", senderEmail: "" } satisfies SaveProvenance],
+	])("adds no sender for %s", async (_name, provenance) => {
+		const { client, commands } = createFakeClient(readBack());
+
+		await initStore(client).saveArticle(save({ provenance }));
+
+		expect(senderStamps(commands)).toEqual([]);
+	});
+
+	it("reads the senders as a sorted array", async () => {
+		const { client } = createFakeClient(readBack(userArticleItem({ emailSenders: new Set(["z@example.com", "a@example.com"]) })));
+
+		const { saved } = await initStore(client).saveArticle(save());
+
+		expect(saved.emailSenders).toEqual(["a@example.com", "z@example.com"]);
+	});
+
+	it.each([
+		["absent", userArticleItem()],
+		["empty", userArticleItem({ emailSenders: new Set() })],
+	])("leaves the senders out when the row's set is %s", async (_name, userRow) => {
+		const { client } = createFakeClient(readBack(userRow));
+
+		const { saved } = await initStore(client).saveArticle(save());
+
+		expect("emailSenders" in saved).toBe(false);
+	});
+
+	it("records a sender on the All row only for the default readlist", async () => {
+		const { client, commands } = createFakeClient();
+
+		await initStore(client).recordEmailSender({ userId: USER, url: URL, readlist: DEFAULT_READLIST_SLUG, senderEmail: SENDER });
+
+		expect(commands.map((c) => [c.name, c.input.Key, c.input.UpdateExpression, c.input.ConditionExpression, c.input.ExpressionAttributeValues])).toEqual([
+			["UpdateCommand", { userId: USER, url: RESOURCE_ID }, "ADD emailSenders :sender", "attribute_exists(savedAt)", { ":sender": new Set([SENDER]) }],
+		]);
+	});
+
+	it("records a sender on the All row and the readlist copy", async () => {
+		const { client, commands } = createFakeClient();
+
+		await initStore(client).recordEmailSender({ userId: USER, url: URL, readlist: WORK, senderEmail: SENDER });
+
+		expect(senderStamps(commands).map((c) => c.input.Key)).toEqual([
+			{ userId: USER, url: RESOURCE_ID },
+			{ userId: WORK_PARTITION, url: RESOURCE_ID },
+		]);
+	});
+
+	it("records nothing for an empty sender", async () => {
+		const { client, commands } = createFakeClient();
+
+		await initStore(client).recordEmailSender({ userId: USER, url: URL, readlist: WORK, senderEmail: "" });
+
+		expect(commands).toEqual([]);
+	});
+
+	it("treats a missing row as nothing to record", async () => {
+		const { client } = createFakeClient({
+			UpdateCommand: { default: () => { throw new ConditionalCheckFailedException({ $metadata: {}, message: "no row" }); } },
+		});
+
+		await initStore(client).recordEmailSender({ userId: USER, url: URL, readlist: WORK, senderEmail: SENDER });
+	});
+
+	const filing = {
+		userId: USER,
+		readlist: WORK,
+		url: URL,
+		savedAt: OPERATION_SAVED_AT,
+		provenance: emailProvenance,
+		requestedAt: OPERATION_SAVED_AT,
+		landsAs: { status: "unread" as const },
+	};
+	const cancelled = (codes: string[]) => () => {
+		throw new TransactionCanceledException({ message: "cancelled", $metadata: {}, CancellationReasons: codes.map((Code) => ({ Code })) });
+	};
+
+	it("adds the sender to the readlist row an email filing landed, before bumping the global row", async () => {
+		const { client, commands } = createFakeClient();
+
+		expect(await initStore(client).fileIntoLiveReadlist(filing)).toEqual({ outcome: "filed" });
+
+		const updates = commands.filter((c) => c.name === "UpdateCommand");
+		expect(updates.map((c) => [c.input.TableName, c.input.Key])).toEqual([
+			["user-articles", { userId: WORK_PARTITION, url: RESOURCE_ID }],
+			["articles", { url: RESOURCE_ID }],
+		]);
+		expect(updates[0]?.input.UpdateExpression).toBe("ADD emailSenders :sender");
+	});
+
+	it("adds the sender to the readlist row a newer write already holds", async () => {
+		const { client, commands } = createFakeClient({ TransactWriteCommand: { default: cancelled(["None", "None", "ConditionalCheckFailed"]) } });
+
+		expect(await initStore(client).fileIntoLiveReadlist(filing)).toEqual({ outcome: "newer-row-won" });
+
+		expect(senderStamps(commands).map((c) => c.input.Key)).toEqual([{ userId: WORK_PARTITION, url: RESOURCE_ID }]);
+	});
+
+	it.each([
+		["a filing whose readlist is gone", { TransactWriteCommand: { default: cancelled(["ConditionalCheckFailed", "None", "None"]) } }, filing],
+		["a non-email filing", {}, { ...filing, provenance: { kind: "client", clientName: "chrome" } satisfies SaveProvenance }],
+	])("adds no sender for %s", async (_name, responses, params) => {
+		const { client, commands } = createFakeClient(responses);
+
+		await initStore(client).fileIntoLiveReadlist(params);
+
+		expect(senderStamps(commands)).toEqual([]);
+	});
+
+	const assignment = { userId: USER, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: OPERATION_SAVED_AT };
+	const putConflict = { PutCommand: { default: () => { throw new ConditionalCheckFailedException({ $metadata: {}, message: "copy exists" }); } } };
+
+	it("carries the source row's senders onto a new readlist copy", async () => {
+		const senders = new Set([SENDER, "other@example.com"]);
+		const { client, commands } = createFakeClient({ GetCommand: { default: { Item: userArticleItem({ emailSenders: senders }) } } });
+
+		expect(await initStore(client).assignSavedArticleToReadlist(assignment)).toEqual({ assigned: true });
+
+		const put = commands.find((c) => c.name === "PutCommand");
+		assert(put, "the copy must be written with a Put");
+		expect(put.input.Item?.emailSenders).toEqual(senders);
+		expect(senderStamps(commands)).toEqual([]);
+	});
+
+	it("merges the source row's senders into a readlist copy that already exists", async () => {
+		const senders = new Set([SENDER]);
+		const { client, commands } = createFakeClient({ ...putConflict, GetCommand: { default: { Item: userArticleItem({ emailSenders: senders }) } } });
+
+		expect(await initStore(client).assignSavedArticleToReadlist(assignment)).toEqual({ assigned: false });
+
+		const stamps = senderStamps(commands);
+		expect(stamps.map((c) => [c.input.Key, c.input.ConditionExpression, c.input.ExpressionAttributeValues])).toEqual([
+			[{ userId: WORK_PARTITION, url: RESOURCE_ID }, "attribute_exists(savedAt)", { ":sender": senders }],
+		]);
+	});
+
+	it("merges nothing into an existing copy when the source row has no senders", async () => {
+		const { client, commands } = createFakeClient({ ...putConflict, GetCommand: { default: { Item: userArticleItem() } } });
+
+		expect(await initStore(client).assignSavedArticleToReadlist(assignment)).toEqual({ assigned: false });
+
+		expect(senderStamps(commands)).toEqual([]);
+	});
 });

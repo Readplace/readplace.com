@@ -149,6 +149,10 @@ export function initDynamoBulkSelections(client: DynamoDBDocumentClient, tableNa
 	};
 }
 
+function withSetsAsSortedArrays(record: Record<string, unknown>): Record<string, unknown> {
+	return Object.fromEntries(Object.entries(record).map(([name, value]) => [name, value instanceof Set ? [...value].map(String).sort() : value]));
+}
+
 export function initExportBulkArticles(client: DynamoDBDocumentClient, tableName: string) {
 	const rows = defineDynamoTable({ client, tableName, schema: z.object({
 		url: z.string(), selection: BulkSelection.optional(), target: z.object({ url: z.string() }).optional(),
@@ -161,7 +165,9 @@ export function initExportBulkArticles(client: DynamoDBDocumentClient, tableName
 			ExpressionAttributeNames: { "#url": "url" }, ExpressionAttributeValues: { ":owner": userId, ":prefix": BULK_PREFIX, ":now": Math.floor(now.getTime() / 1000) },
 			ConsistentRead: true,
 		}, async page => {
-			for (const { url, ...row } of page) records.push({ jobId: url.slice(BULK_PREFIX.length).split("/")[0], ...row });
+			for (const { url, ...row } of page) {
+				records.push({ jobId: url.slice(BULK_PREFIX.length).split("/")[0], ...row, ...(row.recovery ? { recovery: withSetsAsSortedArrays(row.recovery) } : {}) });
+			}
 		});
 		return records;
 	};

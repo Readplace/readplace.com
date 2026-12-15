@@ -195,6 +195,7 @@ import type {
 	DeleteReadlistArticle,
 	PurgeReadlistArticle,
 	FileIntoLiveReadlist,
+	RecordEmailSender,
 	FileSmartReadlistMatch,
 	CompleteSmartReadlistFiling,
 	FindReadlistFiling,
@@ -588,6 +589,7 @@ export interface ArticleStoreBundle {
 	deleteReadlistArticle: DeleteReadlistArticle;
 	purgeReadlistArticle: PurgeReadlistArticle;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	recordEmailSender: RecordEmailSender;
 	fileSmartReadlistMatch: FileSmartReadlistMatch;
 	completeSmartReadlistFiling: CompleteSmartReadlistFiling;
 	deleteArticleRow: (url: string) => Promise<void>;

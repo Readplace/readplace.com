@@ -56,6 +56,7 @@ import {
 	articleDisplayMetadata,
 	discoveryCandidateOf,
 	matchesArticleDiscovery,
+	isSavedFromSelectedSender,
 	viewerFor,
 	keepsProvenanceAgainstAutomaticSave,
 } from "@packages/domain/article";
@@ -88,6 +89,7 @@ import type {
 	DeleteArticle,
 	DeleteReadlistArticle,
 	FileIntoLiveReadlist,
+	RecordEmailSender,
 	FileSmartReadlistMatch,
 	CompleteSmartReadlistFiling,
 	AcceptedSmartFiling,
@@ -211,6 +213,7 @@ interface UserArticle {
 	lastSummaryOpenedAt?: Date;
 	lastSummaryClosedAt?: Date;
 	provenance?: SaveProvenance;
+	emailSenders?: ReadonlySet<string>;
 	handPickedAt?: Date;
 	restoredAt?: Date;
 	relatedDismissedAt?: Date;
@@ -265,6 +268,7 @@ function toSavedArticle(article: GlobalArticle, userArticle: UserArticle): Saved
 		viewedAt: userArticle.viewedAt,
 		contentFetchedAt: article.contentFetchedAt === undefined ? undefined : new Date(article.contentFetchedAt),
 		provenance: userArticle.provenance,
+		...(userArticle.emailSenders === undefined ? {} : { emailSenders: [...userArticle.emailSenders].sort() }),
 		suggestionAttribution: userArticle.suggestionAttribution,
 		relatedDismissedAt: userArticle.relatedDismissedAt,
 		relatedDismissedSuggestionId: userArticle.relatedDismissedSuggestionId,
@@ -274,6 +278,10 @@ function toSavedArticle(article: GlobalArticle, userArticle: UserArticle): Saved
 		enclosure: article.enclosure,
 		ocrPagesHold: userArticle.ocrPagesHold,
 	};
+}
+
+function sendersOf(provenance: SaveProvenance | undefined): string[] {
+	return provenance?.kind === "email" ? [provenance.senderEmail] : [];
 }
 
 function acceptedFilingIsSameMembership(
@@ -356,6 +364,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	findSmartMatchRevisions: FindSmartMatchRevisions;
 	recordSmartMatchRevision: RecordSmartMatchRevision;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	recordEmailSender: RecordEmailSender;
 	fileSmartReadlistMatch: FileSmartReadlistMatch;
 	completeSmartReadlistFiling: CompleteSmartReadlistFiling;
 	deleteArticleRow: (url: string) => Promise<void>;
@@ -651,6 +660,13 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		return "updated";
 	};
 
+	const stampEmailSenders = (key: string, senders: Iterable<string>): void => {
+		const row = userArticles.get(key);
+		const adding = [...senders].filter((sender) => sender !== "");
+		if (row === undefined || adding.length === 0) return;
+		row.emailSenders = new Set([...(row.emailSenders ?? []), ...adding]);
+	};
+
 	const saveInto = async (
 		readlist: ReadlistSlug | undefined,
 		params: Omit<SaveArticleParams, "saveTrigger">,
@@ -723,6 +739,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		} else if (saveTrigger === "manual") {
 			userArticles.set(uaKey, { ...existing, handPickedAt: existing.handPickedAt ?? params.savedAt });
 		}
+		stampEmailSenders(uaKey, sendersOf(params.provenance));
 
 		const article = articles.get(articleResourceUniqueId.value);
 		assert(article, "Article must exist after set");
@@ -801,6 +818,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		const articleResourceUniqueId = ArticleResourceUniqueId.parse(params.url);
 		const existing = userArticles.get(userArticleKey(params.userId, articleResourceUniqueId.value));
 		if (existing === undefined) return saveArticle(params);
+		stampEmailSenders(userArticleKey(params.userId, articleResourceUniqueId.value), sendersOf(params.provenance));
 		if (params.saveTrigger === "manual") {
 			userArticles.set(userArticleKey(params.userId, articleResourceUniqueId.value), {
 				...existing,
@@ -902,6 +920,9 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		return true;
 	};
 
+	const matchesSenders = (row: UserArticle, senders: FindArticlesQuery["senders"]) =>
+		senders === undefined || isSavedFromSelectedSender({ senders, row: { emailSenders: [...(row.emailSenders ?? [])], provenance: row.provenance } });
+
 	const listPartition = async (
 		readlist: ReadlistSlug | undefined,
 		query: FindArticlesQuery,
@@ -912,7 +933,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		const sort = query.sort ?? "savedAt";
 
 		let userArts = Array.from(userArticles.values()).filter(
-			(ua) => ua.userId === query.userId && ua.readlist === readlist && (query.personalScope === undefined || ua.personalScope === query.personalScope) && matchesManagedOrigin(ua, query.managedOrigin),
+			(ua) => ua.userId === query.userId && ua.readlist === readlist && (query.personalScope === undefined || ua.personalScope === query.personalScope) && matchesManagedOrigin(ua, query.managedOrigin) && matchesSenders(ua, query.senders),
 		);
 
 		if (query.status) {
@@ -943,7 +964,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 			};
 		}
 
-		const total = query.includeTotal ? userArts.length : undefined;
+		const total = query.includeTotal || query.managedOrigin !== undefined || query.senders !== undefined ? userArts.length : undefined;
 		const start = (page - 1) * pageSize;
 		const paginated = userArts.slice(start, start + pageSize);
 		const hasMore = userArts.length > start + pageSize;
@@ -1029,7 +1050,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		query: CountArticlesQuery,
 	): number => {
 		let userArts = Array.from(userArticles.values()).filter(
-			(ua) => ua.userId === query.userId && ua.readlist === readlist && (query.personalScope === undefined || ua.personalScope === query.personalScope) && matchesManagedOrigin(ua, query.managedOrigin),
+			(ua) => ua.userId === query.userId && ua.readlist === readlist && (query.personalScope === undefined || ua.personalScope === query.personalScope) && matchesManagedOrigin(ua, query.managedOrigin) && matchesSenders(ua, query.senders),
 		);
 		if (query.status) {
 			userArts = userArts.filter((ua) => ua.status === query.status);
@@ -1168,18 +1189,21 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		const landsAs = params.landsAs;
 		if (landsAs.status === "read") {
 			const key = userArticleKey(params.userId, ArticleResourceUniqueId.parse(params.url).value, params.readlist);
-			if (userArticles.has(key)) return false;
-			userArticles.set(key, {
-				userId: params.userId,
-				readlist: params.readlist,
-				url: ArticleResourceUniqueId.parse(params.url).value,
-				status: "read",
-				readAt: landsAs.readAt,
-				savedAt: params.savedAt,
-				provenance: params.provenance,
-				suggestionAttribution: params.suggestionAttribution,
-			});
-			return true;
+			const landed = !userArticles.has(key);
+			if (landed) {
+				userArticles.set(key, {
+					userId: params.userId,
+					readlist: params.readlist,
+					url: ArticleResourceUniqueId.parse(params.url).value,
+					status: "read",
+					readAt: landsAs.readAt,
+					savedAt: params.savedAt,
+					provenance: params.provenance,
+					suggestionAttribution: params.suggestionAttribution,
+				});
+			}
+			stampEmailSenders(key, sendersOf(params.provenance));
+			return landed;
 		}
 		const { wroteUserArticle } = await writeUserRowUnless({
 			readlist: params.readlist,
@@ -1460,13 +1484,22 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		const source = userArticles.get(partitionKey(from));
 		if (!source) return { assigned: false };
 		const targetKey = partitionKey(readlist);
-		if (userArticles.has(targetKey)) return { assigned: false };
+		if (userArticles.has(targetKey)) {
+			stampEmailSenders(targetKey, source.emailSenders ?? []);
+			return { assigned: false };
+		}
 		const targetReadlist = readlist === DEFAULT_READLIST_SLUG ? undefined : readlist;
 		const { relatedPassesRequestedAt: _assignedAcknowledgement, personalDecision: _decision, personalInferenceRevision: _revision, personalUnreadOrderAt: _order, personalPickedAt: _picked, personalScope: _scope, ...assigned } = source;
 		const copy = { ...assigned, readlist: targetReadlist, savedAt };
 		applyCanonicalMembership(copy, undefined, clock());
 		userArticles.set(targetKey, copy);
 		return { assigned: true };
+	};
+
+	const recordEmailSender: RecordEmailSender = async ({ userId, url, readlist, senderEmail }) => {
+		const storedKey = ArticleResourceUniqueId.parse(url).value;
+		stampEmailSenders(userArticleKey(userId, storedKey), [senderEmail]);
+		if (readlist !== DEFAULT_READLIST_SLUG) stampEmailSenders(userArticleKey(userId, storedKey, readlist), [senderEmail]);
 	};
 
 	const moveReadlistArticles: MoveReadlistArticles = async ({ userId, from, to }) => {
@@ -2183,6 +2216,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		findSmartMatchRevisions,
 		recordSmartMatchRevision,
 		fileIntoLiveReadlist,
+		recordEmailSender,
 		fileSmartReadlistMatch,
 		completeSmartReadlistFiling,
 		deleteArticleRow,

@@ -97,6 +97,24 @@ The Gmail newsletters page and every regular readlist's Preferences tab show the
 
 A discovery now starts in three cases only: the hidden load-triggered start the Gmail page renders while the connected mailbox has no discovery at all (grep the Gmail page component for `hx-trigger="load"`); the reader's own "Load senders" button on either surface; and the OAuth callback, when a scan was paused waiting for the reader to re-authorise. A new sender reaches both surfaces through the monitor's observations within six hours. Do not restore a load-triggered start, add a time-based refresh, or start a discovery from the Preferences tab to "keep the list fresh".
 
+### The Newsletters filter reads the save row, never the inbox
+
+On 2026-12-11 the owner reported that the readlist's Newsletters filter with Select all, and bulk actions on that selection, took a long time. The filter did not query saved articles. It walked the reader's inbox and joined four tables one point read at a time (emails, their links, each link's canonical identity, the save row), once for the listing and again for the count: about 30,000 sequential reads for 1,000 emails of 30 links, against a 30-second web timeout. Bulk preparation took one worker step per inbox email. These are counts from the code; nothing was timed in production.
+
+Newsletters is now an origin, like Bulk and Unknown, read from the reader's own rows in `hutch-user-articles`:
+
+| Rule | Where to find it |
+|---|---|
+| Every save attempt whose origin is a newsletter email adds its sender to the row's `emailSenders` string set, as a separate conditional write after the save. It runs whether or not the save wrote, because a save is skipped exactly when the row already exists | Grep the article store for `ADD emailSenders` |
+| A row counts for a sender when its `emailSenders` or its email `provenance` names a selected sender. The listing, its total and bulk preparation all apply this one domain rule | Grep the domain package's non-test sources for `emailSenders` |
+| The listing and its total come from one pass over the reader's partition, and a bulk action on the selection pages the same index with the same filter | Grep the workspace's non-test sources for `attribute_exists(emailSenders)` and follow the constant that holds it |
+
+**Owner decisions, 2026-12-11.** An article counts for a sender when a save from that sender's email reached it; one the reader saved another way that a newsletter merely links does not. There is no backfill: a save made before `emailSenders` existed counts only through its own `provenance`, so a second sender's claim on it, and an article re-saved by hand after the newsletter saved it, are not listed.
+
+**Guards:** the article-store contract test named for a newsletter save recording its sender runs every email-save producer of both stores against a row that already exists. The bulk preparation tests and the DynamoDB Local bulk script prepare a sender selection from save rows.
+
+Do not read the inbox tables to answer a readlist filter or to prepare a bulk selection, do not add an email save path that skips the sender stamp, and do not backfill or restore the walk to recover the older saves without the owner's decision. A filter that one pass over the reader's rows cannot answer first writes what it needs onto the row at save time.
+
 ### The Gmail credentials table lives only while its KMS key does
 
 The table that holds Gmail refresh tokens is encrypted under a customer-managed KMS key created beside it (grep the hutch infra for `hutch-gmail-credentials-key`), for CASA 4.1.3 and 6.7.1. AWS makes the table inaccessible when that key is disabled or scheduled for deletion, and archives it after seven days. Every connected mailbox then stops syncing, and a regular readlist's Preferences tab fails for every signed-in reader, because the web app reads this table there (a Smart Readlist's tab does not) whether or not the reader connected Gmail. Never disable the key, and never remove the key resource while the table's `SSEDescription` names it. To go back to the AWS-owned key, first deploy `serverSideEncryption: { enabled: false }` with the key kept, confirm `SSEDescription` is gone, and only then remove the key; do not `git revert` the commit that added the key, and never apply a preview that deletes the key and shows no change to the table.

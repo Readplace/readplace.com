@@ -1,4 +1,3 @@
-import { newsletterSourceStore, type NewsletterSourceDependencies } from "./newsletter-source";
 import type { ManagedArticleSource } from "./readlist.url";
 import type { SenderSelection } from "@packages/domain/article";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
@@ -27,8 +26,7 @@ export interface ReadlistScopedStore {
 }
 
 export interface ReadlistScopedStoreDependencies
-	extends ReadlistBoundArticleStoreDependencies, NewsletterSourceDependencies,
-		ReadlistScopedStore {
+	extends ReadlistBoundArticleStoreDependencies, ReadlistScopedStore {
 	findReadlistArticles: FindReadlistArticles;
 	countReadlistArticles: CountReadlistArticles;
 	markReadlistArticleViewed: MarkReadlistArticleViewed;
@@ -49,19 +47,20 @@ export function readlistScopedStore(
 	};
 	if (managedSource) {
 		const holdings = readlistScopedStore(deps, readlist);
-		if (managedSource === "sender") return { ...holdings, ...newsletterSourceStore({ ...deps, findArticleById: holdings.findArticleById }, senders) };
+		if (managedSource === "sender" && senders === undefined) return {
+			...holdings,
+			findArticlesByUser: async query => ({ articles: [], total: 0, hasMore: false, page: query.page ?? 1, pageSize: query.pageSize ?? 20 }),
+			countArticlesByUser: async () => 0,
+		};
 		if (managedSource === "picked" && readlist === DEFAULT_READLIST_SLUG) return readlistScopedStore(deps, HAND_PICKED_SCOPE);
 		if (managedSource === "picked" && readlist === HAND_PICKED_SCOPE) return holdings;
-		if (managedSource === "picked" || readlist === HAND_PICKED_SCOPE) {
+		if (managedSource === "picked") {
 			const matching = async (query: Parameters<FindArticlesByUser>[0]) => {
 				const rows = [];
-				const list = readlist === HAND_PICKED_SCOPE ? deps.findArticlesByUser : holdings.findArticlesByUser;
-				const managedOrigin = managedSource === "picked" ? undefined : managedSource;
 				let page = 1;
 				for (;;) {
-					const batch = await list({ ...query, managedOrigin, page, pageSize: 32 });
-					const picks = await Promise.all(batch.articles.map(article => readlist === HAND_PICKED_SCOPE
-						? article : deps.findArticleById(article.id, query.userId)));
+					const batch = await holdings.findArticlesByUser({ ...query, page, pageSize: 32 });
+					const picks = await Promise.all(batch.articles.map(article => deps.findArticleById(article.id, query.userId)));
 					rows.push(...batch.articles.filter((_, index) => picks[index]?.personalPickedAt));
 					if (!batch.hasMore) return rows;
 					page++;
@@ -78,7 +77,7 @@ export function readlistScopedStore(
 				},
 			};
 		}
-		const source = { managedOrigin: managedSource };
+		const source = managedSource === "sender" ? { senders } : { managedOrigin: managedSource };
 		return {
 			...holdings,
 			findArticlesByUser: query => holdings.findArticlesByUser({ ...query, ...source }),

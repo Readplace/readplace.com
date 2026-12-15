@@ -500,6 +500,7 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 			deleteReadlistArticle: articleStoreMemory.deleteReadlistArticle,
 			purgeReadlistArticle: articleStoreMemory.purgeReadlistArticle,
 			fileIntoLiveReadlist: articleStoreMemory.fileIntoLiveReadlist,
+			recordEmailSender: articleStoreMemory.recordEmailSender,
 			fileSmartReadlistMatch: articleStoreMemory.fileSmartReadlistMatch,
 			completeSmartReadlistFiling: articleStoreMemory.completeSmartReadlistFiling,
 			deleteArticleRow: articleStoreMemory.deleteArticleRow,

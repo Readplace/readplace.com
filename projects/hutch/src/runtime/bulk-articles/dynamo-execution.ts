@@ -201,6 +201,7 @@ export function initBulkExecution(deps: {
 						{ Put: { TableName: table, Item: {
 							userId: readlistPartitionValue({ userId: job.userId, readlist: action.destination }), url: target.key, savedAt: at, status: existing.status,
 							...(existing.readAt ? { readAt: existing.readAt } : {}), ...(existing.provenance ? { provenance: existing.provenance } : {}),
+							...(existing.emailSenders ? { emailSenders: existing.emailSenders } : {}),
 							...(existing.suggestionAttribution ? { suggestionAttribution: existing.suggestionAttribution } : {}),
 						}, ConditionExpression: "attribute_not_exists(userId)" } });
 					break;
