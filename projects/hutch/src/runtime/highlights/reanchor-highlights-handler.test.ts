@@ -156,6 +156,7 @@ function makeHarness(overrides: Overrides = {}) {
 		const start = text.indexOf(params.exact);
 		assert(start >= 0, `"${params.exact}" is in the seeded text`);
 		const outcome = await createReaderHighlight({
+			attempt: { kind: "untracked" },
 			text,
 			contentHash: params.hash ?? HASH_ONE,
 			candidateId: params.candidateId,
