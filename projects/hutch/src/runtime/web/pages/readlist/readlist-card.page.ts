@@ -255,6 +255,7 @@ export function initReadlistCardRoutes(
 				},
 				now: deps.now(),
 				pollCount: parsePollParam(req.query.poll, MAX_POLLS) + 1,
+				enclosure: ownedEnclosure({ viewer: viewerFor(userId), article }),
 				readerProvenance,
 			});
 			res.set("Cache-Control", "private, no-cache");
