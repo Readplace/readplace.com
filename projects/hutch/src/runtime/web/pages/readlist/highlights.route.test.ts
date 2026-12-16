@@ -1360,7 +1360,7 @@ describe("A highlight's actions beside the article (GET /queue/:id/view)", () =>
 
 		const panel = panelOf((await agent.get(viewPath(articleId))).text, id);
 
-		expect(actionsOf(panel)).toEqual(["Add note", "Copy highlight", "Share highlight", "Delete highlight"]);
+		expect(actionsOf(panel)).toEqual(["Add note", "Copy highlight", "Select text", "Share highlight", "Delete highlight"]);
 		expect(panel.querySelector(".highlight-popover__note")).toBeNull();
 		expect(panel.hasAttribute("aria-describedby")).toBe(false);
 	});
@@ -1377,7 +1377,7 @@ describe("A highlight's actions beside the article (GET /queue/:id/view)", () =>
 		assert(note, "the panel shows the note");
 		expect(note.textContent).toBe("My thought");
 		expect(panel.getAttribute("aria-describedby")).toBe(note.id);
-		expect(actionsOf(panel)).toEqual(["Edit note", "Copy highlight", "Share highlight", "Delete note", "Delete highlight"]);
+		expect(actionsOf(panel)).toEqual(["Edit note", "Copy highlight", "Select text", "Share highlight", "Delete note", "Delete highlight"]);
 	});
 
 	it("points every panel action at a dialog or form the page renders", async () => {
@@ -1390,6 +1390,7 @@ describe("A highlight's actions beside the article (GET /queue/:id/view)", () =>
 		const targets = Array.from(page.querySelectorAll("[data-highlight-popover] button"), (button) => {
 			if (button.hasAttribute("data-highlight-copy")) return { kind: "copy", role: button.getAttribute("data-highlight-copy") };
 			if (button.hasAttribute("data-highlight-share")) return { kind: "share", role: button.getAttribute("data-share-text") };
+			if (button.hasAttribute("data-highlight-select-text")) return { kind: "select-text", role: page.querySelector("[data-highlight-selecting-done]")?.tagName };
 			const dialogId = button.getAttribute("popovertarget");
 			if (dialogId !== null) return { kind: "dialog", role: page.getElementById(dialogId)?.getAttribute("role") };
 			const formId = button.getAttribute("form");
@@ -1400,6 +1401,7 @@ describe("A highlight's actions beside the article (GET /queue/:id/view)", () =>
 		expect(targets).toEqual([
 			{ kind: "dialog", role: "dialog" },
 			{ kind: "copy", role: "readability parser" },
+			{ kind: "select-text", role: "BUTTON" },
 			{ kind: "share", role: "“readability parser”" },
 			{ kind: "form", role: "FORM" },
 			{ kind: "dialog", role: "dialog" },

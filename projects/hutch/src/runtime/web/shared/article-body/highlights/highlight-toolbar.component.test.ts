@@ -36,6 +36,25 @@ describe("renderHighlightToolbar", () => {
 		expect(Array.from(buttons[1].classList)).toEqual(Array.from(buttons[0].classList));
 	});
 
+	it("renders a hidden selecting bar whose Done button is described by the instruction", () => {
+		const doc = toolbarDocument();
+		const bar = doc.querySelector("[data-test-highlight-selecting]");
+		const done = bar?.querySelector('[data-test-action="highlight-selecting-done"]');
+		const hint = doc.getElementById(done?.getAttribute("aria-describedby") ?? "");
+
+		expect(bar?.hasAttribute("hidden")).toBe(true);
+		expect(bar?.getAttribute("aria-labelledby")).toBe(hint?.id);
+		expect(hint?.textContent).toBe("Touch and hold a word to select it.");
+		expect(done?.textContent).toBe("Done");
+		expect(Array.from(done?.classList ?? [])).toEqual(["btn", "btn--neutral", "btn--s"]);
+	});
+
+	it("renders the selecting bar on the logged-out reader too", () => {
+		const doc = new JSDOM(renderLocalHighlightToolbar({ openedUrl: "/view/opened", copiedUrl: "/view/copied" })).window.document;
+
+		expect(doc.querySelector('[data-test-highlight-selecting] [data-test-action="highlight-selecting-done"]')).not.toBeNull();
+	});
+
 	it("renders the note dialog beside the bar, posting the selection fields with answer=dialog to the tracked url", () => {
 		const doc = toolbarDocument();
 		const dialog = doc.getElementById("note-highlight-dialog");
