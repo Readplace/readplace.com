@@ -1,9 +1,14 @@
 import { type WrapperFamily, isArchiveHost, isUnlockableTrackerUrl, wrapperFamilyOf } from "@packages/domain/article";
 import type { Logger } from "@packages/logger";
+import type { SaveIdentityUnresolvedCause } from "@packages/provider-contracts/article-freshness";
 
 export type ResolvedWrapperTarget = { url: string; contentSourceUrl?: string };
 
-export type ResolveWrapperTarget = (url: string) => Promise<ResolvedWrapperTarget | { ownOriginal: true } | undefined>;
+type WrapperUnresolvedCause = Extract<SaveIdentityUnresolvedCause, "missing-original-evidence" | "resolver-unavailable" | "invalid-identity">;
+
+type UnresolvedWrapperTarget = { unresolved: WrapperUnresolvedCause };
+
+export type ResolveWrapperTarget = (url: string) => Promise<ResolvedWrapperTarget | { ownOriginal: true } | UnresolvedWrapperTarget | undefined>;
 
 export const neverResolveWrapperTarget: ResolveWrapperTarget = async () => undefined;
 
@@ -51,16 +56,30 @@ type Outcome =
 	| "challenge-failed"
 	| "challenge-deferred";
 
+const UNRESOLVED_CAUSE_BY_OUTCOME = {
+	"not-a-redirect": "missing-original-evidence",
+	"no-location": "missing-original-evidence",
+	"non-http-location": "invalid-identity",
+	"hop-budget-exhausted": "missing-original-evidence",
+	"no-story-url": "missing-original-evidence",
+	"shell-unavailable": "resolver-unavailable",
+	"no-memento-original": "missing-original-evidence",
+	"archive-unreachable": "resolver-unavailable",
+	"page-link-not-a-tracker": "missing-original-evidence",
+	"challenge-unresolved": "resolver-unavailable",
+	"challenge-failed": "resolver-unavailable",
+	"challenge-deferred": "resolver-unavailable",
+} satisfies Record<Exclude<Outcome, "resolved">, WrapperUnresolvedCause>;
+
 type Resolution = {
-	target?: string;
-	contentSourceUrl?: string;
-	ownOriginal?: true;
-	outcome: Outcome;
 	hops: number;
 	status?: number;
 	error?: string;
 	transport?: "proxy";
-};
+} & (
+	| { outcome: "resolved"; target: string; contentSourceUrl?: string; ownOriginal?: undefined }
+	| { outcome: Exclude<Outcome, "resolved">; target?: undefined; contentSourceUrl?: undefined; ownOriginal?: true }
+);
 
 type Deadlines = { total: AbortSignal; challenge: AbortSignal };
 
@@ -217,7 +236,8 @@ export function initResolveWrapperTarget(deps: {
 				}),
 			);
 			if (resolution.ownOriginal === true) return { ownOriginal: true };
-			return resolution.target === undefined ? undefined : { url: resolution.target, contentSourceUrl: resolution.contentSourceUrl };
+			if (resolution.outcome === "resolved") return { url: resolution.target, contentSourceUrl: resolution.contentSourceUrl };
+			return { unresolved: UNRESOLVED_CAUSE_BY_OUTCOME[resolution.outcome] };
 		} catch (error) {
 			deps.logger.warn(
 				JSON.stringify({
@@ -228,7 +248,7 @@ export function initResolveWrapperTarget(deps: {
 					error: errorMessageOf(error),
 				}),
 			);
-			return undefined;
+			return { unresolved: "resolver-unavailable" };
 		}
 	};
 }

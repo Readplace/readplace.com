@@ -109,7 +109,7 @@ describe("initResolveWrapperTarget", () => {
 			const first = scriptedTrackerHops({ [versioned]: () => redirect(PUBLISHER) });
 			const refused = scriptedTrackerHops({ [versioned]: () => new Response("Unavailable", { status: 404 }) });
 			expect(await createResolver({ fetchTrackerHop: first.fetchTrackerHop }).resolve(versioned)).toEqual({ url: PUBLISHER });
-			expect(await createResolver({ fetchTrackerHop: refused.fetchTrackerHop }).resolve(versioned)).toBeUndefined();
+			expect(await createResolver({ fetchTrackerHop: refused.fetchTrackerHop }).resolve(versioned)).toEqual({ unresolved: "missing-original-evidence" });
 			expect(first.requests.map(({ url }) => url)).toEqual([versioned]);
 			expect(refused.requests.map(({ url }) => url)).toEqual([versioned]);
 		});
@@ -194,7 +194,7 @@ describe("initResolveWrapperTarget", () => {
 			const { fetchTrackerHop } = scriptedTrackerHops({ [TRACKER]: respond });
 			const { resolve, lines } = createResolver({ fetchTrackerHop });
 
-			expect(await resolve(TRACKER)).toBeUndefined();
+			expect(await resolve(TRACKER)).toEqual({ unresolved: outcome === "non-http-location" ? "invalid-identity" : "missing-original-evidence" });
 			expect(parsedLine(lines)).toMatchObject({ outcome, hops: 1 });
 			expect(parsedLine(lines)).not.toHaveProperty("targetHost");
 		});
@@ -205,7 +205,7 @@ describe("initResolveWrapperTarget", () => {
 			const { fetchTrackerHop, requests } = scriptedTrackerHops(script);
 			const { resolve, lines } = createResolver({ fetchTrackerHop });
 
-			expect(await resolve(chain[0])).toBeUndefined();
+			expect(await resolve(chain[0])).toEqual({ unresolved: "missing-original-evidence" });
 			expect(requests).toHaveLength(5);
 			expect(parsedLine(lines)).toMatchObject({ outcome: "hop-budget-exhausted", hops: 5 });
 		});
@@ -217,7 +217,7 @@ describe("initResolveWrapperTarget", () => {
 				},
 			});
 
-			expect(await resolve(TRACKER)).toBeUndefined();
+			expect(await resolve(TRACKER)).toEqual({ unresolved: "resolver-unavailable" });
 			expect(lines[0].level).toBe("warn");
 			expect(parsedLine(lines)).toEqual({
 				stream: "wrapper-resolve",
@@ -235,7 +235,7 @@ describe("initResolveWrapperTarget", () => {
 				},
 			});
 
-			expect(await resolve(TRACKER)).toBeUndefined();
+			expect(await resolve(TRACKER)).toEqual({ unresolved: "resolver-unavailable" });
 			expect(parsedLine(lines).error).toBe("socket hang up");
 		});
 
@@ -248,7 +248,7 @@ describe("initResolveWrapperTarget", () => {
 					}),
 			});
 
-			expect(await resolve(TRACKER)).toBeUndefined();
+			expect(await resolve(TRACKER)).toEqual({ unresolved: "resolver-unavailable" });
 			expect(parsedLine(lines)).toMatchObject({ outcome: "failed" });
 		});
 		describe("a tracker page that links onward instead of redirecting", () => {
@@ -281,7 +281,7 @@ describe("initResolveWrapperTarget", () => {
 				});
 				const { resolve, lines } = createResolver({ fetchTrackerHop });
 
-				expect(await resolve(HUBSPOT)).toBeUndefined();
+				expect(await resolve(HUBSPOT)).toEqual({ unresolved: "missing-original-evidence" });
 				expect(requests).toHaveLength(1);
 				expect(parsedLine(lines)).toMatchObject({ outcome: "page-link-not-a-tracker", hops: 1, status: 200 });
 			});
@@ -347,7 +347,7 @@ describe("initResolveWrapperTarget", () => {
 						}),
 				});
 
-				expect(await resolve(BEEHIIV)).toBeUndefined();
+				expect(await resolve(BEEHIIV)).toEqual({ unresolved: "resolver-unavailable" });
 				expect(parsedLine(lines)).toMatchObject({ outcome: "challenge-failed", transport: "proxy", hops: 1 });
 			});
 
@@ -358,7 +358,7 @@ describe("initResolveWrapperTarget", () => {
 					resolveChallengedTracker: async () => ({ kind: "not-navigated", status: 400 }),
 				});
 
-				expect(await resolve(BEEHIIV)).toBeUndefined();
+				expect(await resolve(BEEHIIV)).toEqual({ unresolved: "resolver-unavailable" });
 				expect(parsedLine(lines)).toEqual({
 					stream: "wrapper-resolve",
 					family: "newsletter-tracker",
@@ -379,7 +379,7 @@ describe("initResolveWrapperTarget", () => {
 					},
 				});
 
-				expect(await resolve(BEEHIIV)).toBeUndefined();
+				expect(await resolve(BEEHIIV)).toEqual({ unresolved: "resolver-unavailable" });
 				expect(parsedLine(lines)).toMatchObject({ outcome: "challenge-failed", error: "proxy gateway 502", transport: "proxy" });
 			});
 
@@ -387,7 +387,7 @@ describe("initResolveWrapperTarget", () => {
 				const { fetchTrackerHop } = scriptedTrackerHops({ [BEEHIIV]: challenge });
 				const { resolve, lines } = createResolver({ fetchTrackerHop, resolveChallengedTracker: neverResolveChallengedTracker });
 
-				expect(await resolve(BEEHIIV)).toBeUndefined();
+				expect(await resolve(BEEHIIV)).toEqual({ unresolved: "resolver-unavailable" });
 				expect(parsedLine(lines)).toMatchObject({ outcome: "challenge-deferred", hops: 1, status: 403 });
 			});
 
@@ -395,7 +395,7 @@ describe("initResolveWrapperTarget", () => {
 				const { fetchTrackerHop } = scriptedTrackerHops({ [TRACKER]: challenge });
 				const { resolve, lines } = createResolver({ fetchTrackerHop });
 
-				expect(await resolve(TRACKER)).toBeUndefined();
+				expect(await resolve(TRACKER)).toEqual({ unresolved: "missing-original-evidence" });
 				expect(parsedLine(lines)).toMatchObject({ outcome: "not-a-redirect", hops: 1, status: 403 });
 			});
 
@@ -406,7 +406,7 @@ describe("initResolveWrapperTarget", () => {
 				const { fetchTrackerHop } = scriptedTrackerHops({ [BEEHIIV]: respond });
 				const { resolve, lines } = createResolver({ fetchTrackerHop });
 
-				expect(await resolve(BEEHIIV)).toBeUndefined();
+				expect(await resolve(BEEHIIV)).toEqual({ unresolved: "missing-original-evidence" });
 				expect(parsedLine(lines)).toMatchObject({ outcome: "not-a-redirect", hops: 1 });
 			});
 		});
@@ -445,7 +445,7 @@ describe("initResolveWrapperTarget", () => {
 		it("stays unresolved while the Apple News shell is unavailable", async () => {
 			const { resolve, lines } = createResolver({ resolveAppleNewsStoryUrl: async () => ({ kind: "unavailable" }) });
 
-			expect(await resolve(APPLE)).toBeUndefined();
+			expect(await resolve(APPLE)).toEqual({ unresolved: "resolver-unavailable" });
 			expect(parsedLine(lines)).toMatchObject({ outcome: "shell-unavailable" });
 		});
 	});
@@ -490,7 +490,7 @@ describe("initResolveWrapperTarget", () => {
 			const { fetchRedirectHop } = scriptedHops({ [ARCHIVE]: () => new Response(null, { status: 200, headers }) });
 			const { resolve, lines } = createResolver({ fetchRedirectHop });
 
-			expect(await resolve(ARCHIVE)).toBeUndefined();
+			expect(await resolve(ARCHIVE)).toEqual({ unresolved: outcome === "non-http-location" ? "invalid-identity" : "missing-original-evidence" });
 			expect(parsedLine(lines)).toMatchObject({ outcome });
 		});
 
@@ -549,7 +549,7 @@ describe("initResolveWrapperTarget", () => {
 			const { fetchRedirectHop, requests } = scriptedHops({ [ARCHIVE]: response });
 			const { resolve, lines } = createResolver({ fetchRedirectHop });
 
-			expect(await resolve(ARCHIVE)).toBeUndefined();
+			expect(await resolve(ARCHIVE)).toEqual({ unresolved: "missing-original-evidence" });
 			expect(requests).toHaveLength(1);
 			expect(parsedLine(lines)).toMatchObject({ outcome: "no-memento-original", hops: 1 });
 		});
@@ -563,7 +563,7 @@ describe("initResolveWrapperTarget", () => {
 			});
 			const { resolve, lines } = createResolver({ fetchRedirectHop });
 
-			expect(await resolve(ARCHIVE)).toBeUndefined();
+			expect(await resolve(ARCHIVE)).toEqual({ unresolved: "missing-original-evidence" });
 			expect(requests).toHaveLength(5);
 			expect(parsedLine(lines)).toMatchObject({ outcome: "hop-budget-exhausted", hops: 5 });
 		});

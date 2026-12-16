@@ -1594,15 +1594,31 @@ describe("initRenderCrawlHandler", () => {
 		});
 	});
 
-	it.each([
-		{ label: "an article whose original is unresolved", overrides: { prepareArticleIdentity: async () => ({ status: "unresolved" as const }) }, detail: { url: URL } },
-		{ label: "a command that fails its schema", overrides: {}, detail: { url: URL, trigger: undefined } },
-	])("reports $label as a failed record", async ({ overrides, detail }) => {
-		const handler = createHandler(overrides);
+	it("reports a command that fails its schema as a failed record", async () => {
+		const handler = createHandler();
 
-		const response = await run(handler, detail);
+		const response = await run(handler, { url: URL, trigger: undefined });
 
 		expect(response).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+	});
+
+	it("settles an article whose original has no verifiable evidence without rendering or dead-lettering it", async () => {
+		const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
+		const renderPage = jest.fn();
+		const handler = createHandler({
+			prepareArticleIdentity: async () => ({ status: "unresolved", cause: "missing-original-evidence" }),
+			transitionAndPersist,
+			renderPage,
+		});
+
+		const response = await run(handler, { url: URL });
+
+		expect(response).toEqual({ batchItemFailures: [] });
+		expect(renderPage).not.toHaveBeenCalled();
+		expect(transitionAndPersist).toHaveBeenCalledWith(markCrawlExhausted, {
+			url: URL,
+			input: { reason: { kind: "identity-unresolved", cause: "missing-original-evidence" }, receiveCount: 1, saveAttemptId: "attempt-1" },
+		});
 	});
 
 	describe("the metered-leg ledger", () => {

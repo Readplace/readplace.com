@@ -39,6 +39,8 @@ import type { FinalizeArticle } from "@packages/finalize-article";
 import type { AdoptCanonicalIdentity } from "../save-link/adopt-canonical-identity";
 import type { DownloadStagedPdf } from "../pdf-page-ocr/pdf-page-ocr-handler.types";
 import type { SavePdfImageFor } from "../save-link/save-pdf-image";
+import { settlesArticleIdentityRefusals, verifiedArticleIdentity } from "../save-link/article-identity-policy";
+import { CRAWL_COMMAND_MAX_RECEIVE_COUNT } from "../save-link/max-receive-count";
 
 export type CrawlArticleWithPermit = (
 	params: Parameters<CrawlArticle>[0] & { permit: PaidLegPermit },
@@ -281,10 +283,9 @@ export function initComprehensiveCrawlHandler(deps: {
 		logger,
 		failure: { message: `${logPrefix} record failed` },
 		malformed: { policy: "retry" },
-		handle: async (detail, record) => {
+		handle: settlesArticleIdentityRefusals({ transitionAndPersist, logger, logPrefix, maxReceiveCount: CRAWL_COMMAND_MAX_RECEIVE_COUNT }, async (detail, record) => {
 			const { url, userId, trigger, previousBodyHash, saveAttemptId } = detail;
-			const identity = await deps.prepareArticleIdentity(url);
-			assert(identity.status === "resolved", "queued comprehensive article original is unresolved");
+			const identity = verifiedArticleIdentity({ url, identity: await deps.prepareArticleIdentity(url) });
 			const candidates = detail.candidates;
 
 			logger.info(`${logPrefix} processing`, { url, trigger });
@@ -415,6 +416,6 @@ export function initComprehensiveCrawlHandler(deps: {
 				const recorded = RecordedComprehensiveCandidate.parse(JSON.parse(leg.outcome));
 				await publishArchiveComparison({ ...ctx, recrawl: trigger === "recrawl", candidates: [...(candidates ?? []), recorded] });
 			}
-		},
+		}),
 	});
 }

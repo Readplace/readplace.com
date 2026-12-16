@@ -8,6 +8,7 @@ describe("failedCrawlNotice", () => {
 		[JSON.stringify({ kind: "fetch-failed" }), "failed", "offered"],
 		[JSON.stringify({ kind: "fetch-failed", httpStatus: 503 }), "failed", "offered"],
 		[JSON.stringify({ kind: "exhausted-retries", receiveCount: 4 }), "failed", "offered"],
+		[JSON.stringify({ kind: "identity-unresolved", cause: "missing-original-evidence" }), "failed", "offered"],
 		[JSON.stringify({ kind: "blocked", cause: "spend-capped" }), "failed", "offered"],
 		[JSON.stringify({ kind: "blocked", cause: "robots" }), "failed", "withheld"],
 		[JSON.stringify({ kind: "blocked", cause: "cloudflare" }), "failed", "offered"],

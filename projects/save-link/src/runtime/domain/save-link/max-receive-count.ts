@@ -1,0 +1,1 @@
+export const CRAWL_COMMAND_MAX_RECEIVE_COUNT = 1;

@@ -1,5 +1,6 @@
 import { noopLogger } from "@packages/logger";
 import { initSelectionSourceIdentity, initSourceIdentityDepBundle } from "./source-identity";
+import { ArticleIdentityObsoleteError } from "../domain/save-link/article-identity-policy";
 
 describe("worker source identity", () => {
 	it("resolves the stored original and refuses an unresolved queued article before fetching", async () => {
@@ -11,7 +12,7 @@ describe("worker source identity", () => {
 			logger: noopLogger,
 		});
 		expect(await bundle.resolveOriginalUrl("https://example.com/post")).toBe("https://example.com/post");
-		await expect(bundle.resolveOriginalUrl("https://archive.ph/unknown")).rejects.toThrow("candidate original identity is unresolved");
+		await expect(bundle.resolveOriginalUrl("https://archive.ph/unknown")).rejects.toBeInstanceOf(ArticleIdentityObsoleteError);
 	});
 
 	const APPLE = "https://apple.news/AbxPgQQdpQSy-ERx2g-kQZA?articleList=Aa2vGyZWlSfaFMqEGY0e4xQ,AbxPgQQdpQSy-ERx2g-kQZA&campaign_id=E101";
@@ -63,7 +64,7 @@ describe("worker source identity", () => {
 	});
 
 	it("keeps an Apple News story unresolved while its shell is unavailable", async () => {
-		await expect(appleBundle(() => new Response(null, { status: 503 })).resolveOriginalUrl(APPLE)).rejects.toThrow("candidate original identity is unresolved");
+		await expect(appleBundle(() => new Response(null, { status: 503 })).resolveOriginalUrl(APPLE)).rejects.toMatchObject({ name: "ArticleIdentityRetryableError", identityCause: "resolver-unavailable" });
 	});
 });
 

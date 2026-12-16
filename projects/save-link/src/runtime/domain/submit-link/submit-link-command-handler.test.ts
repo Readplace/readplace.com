@@ -860,7 +860,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		const saveArticle = jest.fn();
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const handler = createHandler({
-			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved" } }),
+			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
 			saveArticleAsRequested: saveArticle,
 			publishEvent,
 		});
@@ -887,7 +887,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		const allocateSavedAt = jest.fn();
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const handler = createHandler({
-			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved" } }),
+			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
 			saveArticleAsRequested: saveArticle,
 			pinContentSource,
 			markCrawlPending,
@@ -912,7 +912,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		};
 		const logger: Logger = { ...noopLogger, info: record("info"), warn: record("warn"), error: record("error") };
 		const handler = createHandler({
-			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved" } }),
+			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
 			logger,
 		});
 		const receives = Array.from({ length: SUBMIT_LINK_MAX_RECEIVE_COUNT }, (_, index) => {

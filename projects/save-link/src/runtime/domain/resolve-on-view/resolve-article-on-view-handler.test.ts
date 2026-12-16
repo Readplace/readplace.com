@@ -7,6 +7,8 @@ import { type Logger, noopLogger } from "@packages/logger";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { buildSqsEvent } from "@packages/test-fixtures/sqs";
 import { ClassifiedCrawlError } from "../save-link/save-link-work";
+import { ArticleIdentityObsoleteError, ArticleIdentityRetryableError, ArticleIdentityUnresolvedError } from "../save-link/article-identity-policy";
+import { SUBMIT_LINK_MAX_RECEIVE_COUNT } from "../submit-link/max-receive-count";
 import type { RunCrawlFromTier1 } from "../save-link/run-crawl-from-tier1";
 import { initResolveArticleOnViewHandler } from "./resolve-article-on-view-handler";
 
@@ -45,7 +47,8 @@ function createHandler(overrides: {
 	const published: Array<{ detailType: string; detail: unknown }> = [];
 	const crawls: Array<Parameters<RunCrawlFromTier1>[0]> = [];
 	const infos: unknown[][] = [];
-	const logger: Logger = { ...noopLogger, info: (...args: unknown[]) => { infos.push(args); } };
+	const warns: unknown[][] = [];
+	const logger: Logger = { ...noopLogger, info: (...args: unknown[]) => { infos.push(args); }, warn: (...args: unknown[]) => { warns.push(args); } };
 	const publishEvent: PublishEvent = async (event, detail) => {
 		published.push({ detailType: event.detailType, detail });
 	};
@@ -68,7 +71,12 @@ function createHandler(overrides: {
 	});
 	const run = (bodies: string[]) =>
 		handler(buildSqsEvent(bodies.map((body, index) => ({ messageId: `m-${index}`, body }))), buildLambdaContext(), () => {});
-	return { run, transitions, published, crawls, infos };
+	const runAtReceive = (body: string, receiveCount: number) => {
+		const event = buildSqsEvent([{ messageId: "m-0", body }]);
+		const records = event.Records.map((record) => ({ ...record, attributes: { ...record.attributes, ApproximateReceiveCount: String(receiveCount) } }));
+		return handler({ Records: records }, buildLambdaContext(), () => {});
+	};
+	return { run, runAtReceive, transitions, published, crawls, infos, warns };
 }
 
 describe("initResolveArticleOnViewHandler", () => {
@@ -173,6 +181,70 @@ describe("initResolveArticleOnViewHandler", () => {
 		const result = await run([commandBody("crawl-and-summary")]);
 
 		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-0" }] });
+	});
+
+	it("settles an archive link whose snapshot names no original on its first delivery, without a retry or a dead letter", async () => {
+		const { run, transitions, published } = createHandler({
+			stored: article({ crawl: PENDING, summary: PENDING }),
+			runCrawlFromTier1: async () => {
+				throw new ArticleIdentityUnresolvedError({ url: URL, cause: "missing-original-evidence" });
+			},
+		});
+
+		const result = await run([commandBody("crawl-and-summary")]);
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(published).toEqual([]);
+		expect(transitions).toEqual([{
+			transition: markCrawlExhausted,
+			params: { url: URL, input: { reason: { kind: "identity-unresolved", cause: "missing-original-evidence" }, receiveCount: 1, saveAttemptId: ATTEMPT } },
+		}]);
+	});
+
+	it("retries a temporary resolver failure inside the queue's budget, warning instead of reporting an error", async () => {
+		const { runAtReceive, transitions, warns } = createHandler({
+			stored: article({ crawl: PENDING, summary: PENDING }),
+			runCrawlFromTier1: async () => {
+				throw new ArticleIdentityRetryableError({ url: URL, cause: "resolver-unavailable" });
+			},
+		});
+
+		const result = await runAtReceive(commandBody("crawl-and-summary"), 1);
+
+		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-0" }] });
+		expect(transitions).toEqual([]);
+		expect(warns).toContainEqual(["[ResolveOnView] article identity not yet verifiable — retrying", { url: URL, cause: "resolver-unavailable", messageId: "m-0", receiveCount: 1 }]);
+	});
+
+	it("settles a temporary resolver failure with its own cause on the final receive", async () => {
+		const { runAtReceive, transitions } = createHandler({
+			stored: article({ crawl: PENDING, summary: PENDING }),
+			runCrawlFromTier1: async () => {
+				throw new ArticleIdentityRetryableError({ url: URL, cause: "resolver-unavailable" });
+			},
+		});
+
+		const result = await runAtReceive(commandBody("crawl-and-summary"), SUBMIT_LINK_MAX_RECEIVE_COUNT);
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(transitions).toEqual([{
+			transition: markCrawlExhausted,
+			params: { url: URL, input: { reason: { kind: "identity-unresolved", cause: "resolver-unavailable" }, receiveCount: SUBMIT_LINK_MAX_RECEIVE_COUNT, saveAttemptId: ATTEMPT } },
+		}]);
+	});
+
+	it("acknowledges the crawl of an article that disappeared while its identity was checked, without writing", async () => {
+		const { run, transitions } = createHandler({
+			stored: article({ crawl: PENDING, summary: PENDING }),
+			runCrawlFromTier1: async () => {
+				throw new ArticleIdentityObsoleteError({ url: URL });
+			},
+		});
+
+		const result = await run([commandBody("crawl-and-summary")]);
+
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(transitions).toEqual([]);
 	});
 
 	it("fails a malformed record", async () => {

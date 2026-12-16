@@ -120,7 +120,7 @@ describe("initMcpSaveLink", () => {
 	it("publishes a submit-link command for All and each named readlist when the URL is unresolved, and reports the save as pending", async () => {
 		const publishSubmitLink = jest.fn<ReturnType<PublishSubmitLink>, Parameters<PublishSubmitLink>>(async () => {});
 		const saveLink = initMcpSaveLink(fakeDeps({
-			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved" } }),
+			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
 			publishSubmitLink,
 		}));
 

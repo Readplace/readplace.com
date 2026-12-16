@@ -6,25 +6,25 @@ describe("initRefreshWithSaveIdentity", () => {
 	it("returns 'unresolved' without refreshing when the save identity cannot be resolved", async () => {
 		const refreshArticleIfStale = jest.fn();
 		const { refreshArticleIfStale: refresh } = initRefreshWithSaveIdentity({
-			resolveSaveIdentity: async () => ({ status: "unresolved" }),
+			resolveSaveIdentity: async () => ({ status: "unresolved", cause: "missing-original-evidence" }),
 			refreshArticleIfStale,
 		});
 
 		const freshness = await refresh({ url: "https://web.archive.org/web/2020/https://example.com/post", requester });
 
-		expect(freshness).toEqual({ action: "unresolved", identity: { status: "unresolved" } });
+		expect(freshness).toEqual({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } });
 		expect(refreshArticleIfStale).not.toHaveBeenCalled();
 	});
 
 	it("passes through an 'unresolved' verdict from the inner refresh", async () => {
 		const { refreshArticleIfStale: refresh } = initRefreshWithSaveIdentity({
 			resolveSaveIdentity: async (url) => ({ status: "resolved", url, originalUrl: url }),
-			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved" } }),
+			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
 		});
 
 		const freshness = await refresh({ url: "https://example.com/post", requester });
 
-		expect(freshness).toEqual({ action: "unresolved", identity: { status: "unresolved" } });
+		expect(freshness).toEqual({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } });
 	});
 
 	it("attaches the resolved save identity to the inner refresh verdict", async () => {

@@ -7,7 +7,14 @@ export type ResolvedSaveIdentity = { status: "resolved"; url: string; originalUr
 	| { contentSourceUrl?: undefined; sourceOriginalUrl?: undefined }
 );
 
-export type UnresolvedSaveIdentity = { status: "unresolved" };
+export type SaveIdentityUnresolvedCause =
+	| "missing-original-evidence"
+	| "resolver-unavailable"
+	| "invalid-identity"
+	| "identity-conflict"
+	| "article-missing";
+
+export type UnresolvedSaveIdentity = { status: "unresolved"; cause: SaveIdentityUnresolvedCause };
 
 export type SaveIdentityResult = ResolvedSaveIdentity | UnresolvedSaveIdentity;
 
