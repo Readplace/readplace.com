@@ -56,7 +56,7 @@ const ACCOUNT_LOCALE_SCRIPT = `<script src="/client-dist/account-locale.client.j
 
 export function accountPageScripts(surface: { appShell: boolean }): string {
 	return surface.appShell
-		? `${ACCOUNT_DIALOGS_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`
+		? `${ACCOUNT_DIALOGS_SCRIPT}${ACCOUNT_LOCALE_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`
 		: `${ACCOUNT_CARDS_SCRIPT}${ACCOUNT_DIALOGS_SCRIPT}${ACCOUNT_LOCALE_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`;
 }
 

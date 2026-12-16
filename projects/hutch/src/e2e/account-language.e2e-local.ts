@@ -56,4 +56,30 @@ test.describe("Account Language", () => {
 		expect(await page.evaluate(() => document.documentElement.lang)).toBe("en-AU");
 		await expect(page.locator(STATUS_DATE)).toHaveText(DAY_MONTH_YEAR);
 	});
+
+	for (const platform of ["ios", "android"] as const) {
+		test(`saves a new language in place with a toast inside the ${platform} app's web view`, async ({ page }, testInfo) => {
+			await signInOnTrial(page, `${platform}-${testInfo.workerIndex}-${Date.now()}`);
+			await page.goto(`${BASE_URL}/account?platform=${platform}&shell=app`, { waitUntil: "domcontentloaded" });
+			await page.waitForSelector("body.page-account");
+			await page.locator("#account-section-language").scrollIntoViewIfNeeded();
+			const scrollBefore = await page.evaluate(() => window.scrollY);
+			assert.ok(scrollBefore > 0, "the Language section must sit below the fold for the scroll to be observable");
+			await page.evaluate(() => {
+				document.documentElement.dataset.testBeforeLocaleChange = "1";
+			});
+
+			await page.locator(LOCALE_SELECT).focus();
+			await page.locator(LOCALE_SELECT).selectOption("en-AU");
+			await expect(page.locator(TOAST_MESSAGE)).toHaveText("Language saved");
+
+			expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+			expect(await page.evaluate(() => document.documentElement.dataset.testBeforeLocaleChange)).toBe("1");
+			await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("account-locale");
+			await expect(page.locator(LOCALE_SELECT)).toHaveValue("en-AU");
+			expect(await page.evaluate(() => document.documentElement.lang)).toBe("en-AU");
+			await expect(page.locator("#toast-live-region")).toHaveText("Language saved");
+			expect(new URL(page.url()).searchParams.get("shell")).toBe("app");
+		});
+	}
 });

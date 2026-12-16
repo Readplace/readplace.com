@@ -418,3 +418,13 @@ The 24 parse failures span 22 hosts. They include navigation pages, reading shel
 The evidence supported no code experiment in this snapshot. Unique verified recoveries were 0 of 37.
 
 The [final scan](https://github.com/Readplace/readplace.com/actions/runs/49503449953) opened [#1650](https://github.com/Readplace/readplace.com/issues/1650) with the same 37 article keys, saved lifetimes and failure reasons. There were no new or regressed rows. The run ended when no actionable category remained.
+
+## 16 December 2026, recheck of #1650
+
+The [scheduled run](https://github.com/Readplace/readplace.com/actions/runs/49635346688) skipped the scan while [#1650](https://github.com/Readplace/readplace.com/issues/1650) was open. At 08:22 UTC all 37 report rows matched the previous production check on article key, saved lifetime, admission, fetch time and failure reasons. The 24 parse failures still had different causes. Four summary failures followed failed crawls. None was an independent summary failure.
+
+A separate check of newer status-index records found two possible additions on different hosts. One fetch failed before headers arrived. The other reached content selection after rendering. Their eligibility remains unconfirmed because the local check lacked the private key exceptions. Neither supplied evidence for a shared repair.
+
+No actionable category remained on the report. The run stopped before selecting a hypothesis and left the snapshot open. There were no attempts and zero unique verified recoveries. Recovery shares are n/a.
+
+The owner subsequently approved ignoring all 37 exact keys. The private list grew from 332 to 369 entries. After #1650 closed, the [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/49753606208) opened [#1655](https://github.com/Readplace/readplace.com/issues/1655) with one parse failure on a different key. None of the 37 returned. All 37 left scope by owner decision, with zero verified recoveries.

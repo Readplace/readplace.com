@@ -344,6 +344,23 @@ describe("initSendQueueDigestHandler", () => {
 		expect(onlySentEmail(subject).html).toContain('<html lang="en-AU">');
 	});
 
+	it("writes a due pay digest in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const subject = createSubject({ contact: { ...VERIFIED_CONTACT, systemLocale: "en-AU" } });
+		await subject.subscriptions.upsertTrialing({
+			userId: USER_ID,
+			trialEndsAt: TRIAL_ENDS_EIGHTY_HOURS_OUT,
+		});
+		await saveReadyArticle(subject, {
+			url: "https://example.com/payment",
+			title: "Payment pick",
+			savedAt: DAY_OLD_SAVE,
+		});
+
+		await subject.run();
+
+		expect(onlySentEmail(subject).html).toContain('<html lang="en-AU">');
+	});
+
 	it("still sends a due pay digest when the starter insertion fails", async () => {
 		const failure = new Error("transaction cancelled");
 		const subject = createSubject({
@@ -499,6 +516,16 @@ describe("initSendQueueDigestHandler", () => {
 
 		it("writes the digest in the language stored on the reader's account", async () => {
 			const subject = createSubject({ contact: { ...VERIFIED_CONTACT, locale: "en-AU" } });
+			await subject.subscriptions.upsertTrialing({ userId: USER_ID, trialEndsAt: TRIAL_ENDS_TEN_DAYS_OUT });
+			await saveReadyArticle(subject, { url: "https://example.com/alpha", title: "Alpha", savedAt: DAY_OLD_SAVE });
+
+			await subject.run();
+
+			expect(onlySentEmail(subject).html).toContain('<html lang="en-AU">');
+		});
+
+		it("writes the digest in the language the reader's browser last asked for when the account follows System Settings", async () => {
+			const subject = createSubject({ contact: { ...VERIFIED_CONTACT, systemLocale: "en-AU" } });
 			await subject.subscriptions.upsertTrialing({ userId: USER_ID, trialEndsAt: TRIAL_ENDS_TEN_DAYS_OUT });
 			await saveReadyArticle(subject, { url: "https://example.com/alpha", title: "Alpha", savedAt: DAY_OLD_SAVE });
 

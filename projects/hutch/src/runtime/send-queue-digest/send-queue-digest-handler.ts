@@ -1,4 +1,4 @@
-import { type SupportedLocale, supportedLocaleOrDefault } from "@packages/translations/locale";
+import { type SupportedLocale, emailLocaleOf } from "@packages/translations/locale";
 import { READPLACE_SENDER, REPLY_TO } from "../email-senders";
 import assert from "node:assert";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
@@ -182,7 +182,7 @@ async function processQueueDigest(params: {
 		row,
 		readerReadyState,
 		sendInstant,
-		locale: supportedLocaleOrDefault(contact.locale),
+		locale: emailLocaleOf(contact),
 		deps,
 	};
 	const plan = payDue

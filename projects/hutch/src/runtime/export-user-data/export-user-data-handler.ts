@@ -39,7 +39,7 @@ import {
 import { groupHighlightsByArticle, toExportHighlights } from "../web/pages/export/build-export-highlight";
 import { buildUserDataExportEmailHtml } from "../web/pages/export/user-data-export-email";
 import { USER_DATA_JOBS_MAX_RECEIVE_COUNT } from "../saved-links-job/max-receive-count";
-import { supportedLocaleOrDefault } from "@packages/translations/locale";
+import { emailLocaleOf } from "@packages/translations/locale";
 import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
@@ -201,7 +201,7 @@ async function processCommand(
 		return;
 	}
 
-	const locale = supportedLocaleOrDefault(recipient.locale);
+	const locale = emailLocaleOf(recipient);
 	await deps.sendEmail({
 		from: READPLACE_SENDER,
 		replyTo: REPLY_TO,

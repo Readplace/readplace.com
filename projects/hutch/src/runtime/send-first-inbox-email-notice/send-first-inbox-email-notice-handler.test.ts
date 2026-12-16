@@ -160,6 +160,17 @@ describe("send-first-inbox-email-notice handler", () => {
 		assert.ok(sent.html.includes('<html lang="en-AU">'));
 	});
 
+	it("writes the notice in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const subject = buildSubject({ findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
+		await seedTrialing(subject.providers);
+
+		await run(subject);
+
+		const sent = subject.email.getSentEmails()[0];
+		assert(sent, "the notice must have been sent");
+		assert.ok(sent.html.includes('<html lang="en-AU">'));
+	});
+
 	it("writes the notice in en-US when the account has no stored language", async () => {
 		const subject = buildSubject();
 		await seedTrialing(subject.providers);

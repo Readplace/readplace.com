@@ -112,7 +112,7 @@ describe("ChromelessPage", () => {
 				assert(src, "a script matched by [src] must carry a src");
 				return src;
 			}),
-		).toEqual(["/client-dist/htmx.client.js", "/client-dist/progress-bar.client.js"]);
+		).toEqual(["/client-dist/htmx.client.js", "/client-dist/toast.client.js", "/client-dist/progress-bar.client.js"]);
 
 		const configMeta = doc.head.querySelector('meta[name="htmx-config"]');
 		assert(configMeta, "htmx config must ride a <head> meta so htmx reads it at init");
@@ -168,7 +168,7 @@ describe("ChromelessPage", () => {
 		expect(result.statusCode).toBe(404);
 	});
 
-	it("renders only the shell's own htmx script when the page declares none", () => {
+	it("renders only the shell's own htmx and toast scripts when the page declares none", () => {
 		const doc = new JSDOM(
 			ChromelessPage(createTestPageBody({ scripts: undefined }), NO_BANNER).to("text/html").body,
 		).window.document;
@@ -178,7 +178,7 @@ describe("ChromelessPage", () => {
 				assert(src, "a script matched by [src*='/client-dist/'] must carry a src");
 				return src;
 			}),
-		).toEqual(["/client-dist/htmx.client.js"]);
+		).toEqual(["/client-dist/htmx.client.js", "/client-dist/toast.client.js"]);
 	});
 
 	it("injects the dev livereload script only when liveReload is enabled", () => {
@@ -288,6 +288,25 @@ describe("ChromelessPage", () => {
 		expect(css).toContain(".form-input {");
 		expect(css).toContain(".form-field__error {");
 		expect(css).toContain(".form-choice {");
+	});
+
+	it("ships the shared toast styles, so a page's status toast floats over the page here as it does under the full shell", () => {
+		const css = shellCss(NO_BANNER);
+
+		expect(css).toContain(".toast {");
+		expect(css).toContain(".toast--dismissing {");
+	});
+
+	it("keeps a polite live region outside <main>, so a toast swapped in with <main> is announced once", () => {
+		const doc = new JSDOM(ChromelessPage(createTestPageBody(), NO_BANNER).to("text/html").body).window.document;
+
+		const region = doc.getElementById("toast-live-region");
+		assert(region, "the toast script announces through the shell's live region");
+		expect({
+			role: region.getAttribute("role"),
+			live: region.getAttribute("aria-live"),
+			insideMain: region.closest("main") !== null,
+		}).toEqual({ role: "status", live: "polite", insideMain: false });
 	});
 
 	it("ships the shared chip system, so a partial's .chip markup is a chip here as it is under the full shell", () => {

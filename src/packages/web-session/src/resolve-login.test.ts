@@ -61,6 +61,19 @@ describe("initResolveLogin", () => {
 		});
 	});
 
+	it("carries the language the reader's browser last asked for onto the login state", async () => {
+		const getSessionUserId: GetSessionUserId = async () => ({ userId: USER, emailVerified: true, ageLocked: false, expiresAt: 1_800_000_000, systemLocale: "en-AU" });
+
+		expect(await resolverWith(getSessionUserId)("hutch_sid=valid")).toStrictEqual({
+			isAuthenticated: true,
+			userId: USER,
+			emailVerified: true,
+			ageLocked: false,
+			sessionExpiresAt: 1_800_000_000,
+			systemLocale: "en-AU",
+		});
+	});
+
 	it("leaves the language off the login state when the session holds no choice", async () => {
 		const getSessionUserId: GetSessionUserId = async () => ({ userId: USER, emailVerified: true, ageLocked: false, expiresAt: 1_800_000_000 });
 

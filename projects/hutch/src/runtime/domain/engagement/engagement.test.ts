@@ -1180,6 +1180,18 @@ describe("starter EPUB attachment", () => {
 		assert.match(message.html, /<html lang="en-AU">/);
 	});
 
+	it("writes the starter in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const app = await subject();
+		await app.enroll(app.id);
+		app.sendDeps.findUserContactByUserId = async () => ({ ...app.contact, systemLocale: "en-AU" });
+
+		await initSendStarter(app.sendDeps)(app.id);
+
+		const [message] = app.sent;
+		assert(message);
+		assert.match(message.html, /<html lang="en-AU">/);
+	});
+
 	it("sends through the digest email wrapper the same message as the digest email renderer", async () => {
 		const direct = await subject();
 		await direct.enroll(direct.id);

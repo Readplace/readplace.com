@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import type { UserId } from "@packages/domain/user";
 import { isIntentionalSave } from "../domain/engagement/intentional-save";
-import { supportedLocaleOrDefault } from "@packages/translations/locale";
+import { emailLocaleOf } from "@packages/translations/locale";
 import { TrialDay7Email } from "../web/auth/trial-day7-email";
 import { readSaves, sendTrialNudge, type TrialNudgeDeps } from "./send-trial-nudge";
 
@@ -34,7 +34,7 @@ export async function sendTrialDay7Email(
 					(save) => save.status === "read" && save.readAt !== undefined && inFirstWeek(save.readAt),
 				).length;
 				return TrialDay7Email({
-					locale: supportedLocaleOrDefault(contact.locale),
+					locale: emailLocaleOf(contact),
 					items: unread.slice(0, LISTED_SAVES).map((save) => ({
 						articleId: save.id,
 						title: save.metadata.title,

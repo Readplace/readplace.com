@@ -237,12 +237,12 @@ describe("the Account page's Language section", () => {
 			expect((await harness.auth.findUserById(reader.userId))?.locale).toBeUndefined();
 		});
 
-		it("answers an htmx post from the app's web view with HX-Redirect to the section", async () => {
+		it.each(["ios", "android"])("answers an htmx post from the %s app's web view in place with the chromeless page, a saved toast and no redirect", async (platform) => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
-			const reader = await signedInReader(harness, "language-htmx-shell@example.com");
+			const reader = await signedInReader(harness, `language-htmx-shell-${platform}@example.com`);
 
 			const post = await request(harness.server)
-				.post("/account/locale?shell=app&platform=ios")
+				.post(`/account/locale?shell=app&platform=${platform}`)
 				.set("User-Agent", BROWSER_USER_AGENT)
 				.set("Accept", HTML)
 				.set("HX-Request", "true")
@@ -251,9 +251,33 @@ describe("the Account page's Language section", () => {
 				.send({ locale: "en-AU" });
 
 			expect(post.status).toBe(200);
-			const location = new URL(post.headers["hx-redirect"], TEST_APP_ORIGIN);
-			expect(location.searchParams.get("shell")).toBe("app");
-			expect(location.hash).toBe("#account-section-language");
+			expect(post.headers["hx-redirect"]).toBeUndefined();
+			expect(post.headers["content-language"]).toBe("en-AU");
+			const doc = new JSDOM(post.text).window.document;
+			const form = languageSection(post.text).querySelector("form");
+			assert(form, "the Language section must post its choice through a form");
+			const formAction = new URL(String(form.getAttribute("hx-post")), TEST_APP_ORIGIN);
+			expect({
+				lang: doc.documentElement.getAttribute("lang"),
+				header: doc.querySelector(".header"),
+				toast: doc.querySelector("main #status-toast [data-test-toast-message]")?.textContent,
+				liveRegionOutsideMain: doc.getElementById("toast-live-region")?.closest("main"),
+				toastScript: doc.querySelectorAll('script[src="/client-dist/toast.client.js"]').length,
+				localeScript: doc.querySelectorAll('script[src="/client-dist/account-locale.client.js"]').length,
+				formShell: formAction.searchParams.get("shell"),
+				formPlatform: formAction.searchParams.get("platform"),
+				selected: selectedTags(languageSection(post.text)),
+			}).toEqual({
+				lang: "en-AU",
+				header: null,
+				toast: "Language saved",
+				liveRegionOutsideMain: null,
+				toastScript: 1,
+				localeScript: 1,
+				formShell: "app",
+				formPlatform: platform,
+				selected: ["en-AU"],
+			});
 			expect((await harness.auth.findUserById(reader.userId))?.locale).toBe("en-AU");
 		});
 

@@ -109,6 +109,40 @@ describe("Forgot password", () => {
 			expect(sent[0].html).toContain("reset-password?token&#x3D;");
 		});
 
+		it("sends the reset email in the account's chosen language over the one the browser asks for", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const { auth, email } = harness;
+			const created = await auth.createUser({ email: "aussie@example.com", password: "password123" });
+			assert(created.ok, "the account must be created");
+			await auth.setUserLocale({ userId: created.userId, locale: "en-AU" });
+
+			await request(harness.server)
+				.post("/forgot-password")
+				.set("Accept-Language", "en-US")
+				.type("form")
+				.send({ email: "aussie@example.com" });
+
+			const sent = email.getSentEmails();
+			expect(sent).toHaveLength(1);
+			expect(sent[0].html).toContain('<html lang="en-AU">');
+		});
+
+		it("sends the reset email in the browser's language when the account follows System Settings", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const { auth, email } = harness;
+			await auth.createUser({ email: "system@example.com", password: "password123" });
+
+			await request(harness.server)
+				.post("/forgot-password")
+				.set("Accept-Language", "en-AU")
+				.type("form")
+				.send({ email: "system@example.com" });
+
+			const sent = email.getSentEmails();
+			expect(sent).toHaveLength(1);
+			expect(sent[0].html).toContain('<html lang="en-AU">');
+		});
+
 		it("sends the reset link to the account's address alone, so no other mailbox holds a live reset link", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const { auth, email } = harness;

@@ -1052,8 +1052,8 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 		const choice = parsed.data.locale;
 		const chosen = choice === SYSTEM_LOCALE_CHOICE ? undefined : choice;
 		await deps.setUserLocale({ userId: req.userId, locale: chosen });
-		if (req.get("HX-Request") !== "true" || isAppShell(req)) {
-			redirectFullPage(req, res, languageUrl);
+		if (req.get("HX-Request") !== "true") {
+			res.redirect(303, languageUrl);
 			return;
 		}
 		const locale = negotiateReaderLocale({
