@@ -901,7 +901,7 @@ test.describe("The article after a Jump from the rail", () => {
 				page,
 				jumpedCheckpoint({
 					name: `reader-rail-after-jump-desktop-${scheme}`,
-					target: RAIL,
+					target: TOP,
 					railStart,
 					floor: async () => 900,
 					pinnedText: [SAVED_PIN],
