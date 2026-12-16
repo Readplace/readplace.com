@@ -22,7 +22,7 @@ class MediaUploadStoreTest {
 		val first = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, now = 1)
 		val second = store.create(uri = "content://files/2", fileName = "talk.mp3", byteLength = null, now = 2)
 
-		assertEquals(listOf(first, second), store.records.value)
+		assertEquals(listOf(first, second), store.records)
 		assertEquals(first.jobId + 1, second.jobId)
 		assertEquals(MediaUploadPhase.WAITING, first.phase)
 		assertFalse(first.scheduled)
@@ -39,10 +39,10 @@ class MediaUploadStoreTest {
 		store.reportProgress(record.id, 5)
 
 		assertNull(updated)
-		assertEquals(emptyList<MediaUploadRecord>(), store.records.value)
-		assertEquals(emptyMap<MediaUploadId, Long>(), store.progress.value)
+		assertEquals(emptyList<MediaUploadRecord>(), store.records)
+		assertEquals(emptyMap<MediaUploadId, Long>(), store.progress)
 		assertFalse(File(folder.root, "media-uploads").exists())
-		assertEquals(emptyList<MediaUploadRecord>(), store().records.value)
+		assertEquals(emptyList<MediaUploadRecord>(), store().records)
 	}
 
 	@Test
@@ -65,13 +65,13 @@ class MediaUploadStoreTest {
 		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, now = 1)
 		val changed = store.update(record.id) { it.copy(phase = MediaUploadPhase.SENDING, sends = 1) }
 		store.reportProgress(record.id, 7)
-		assertEquals(mapOf(record.id to 7L), store.progress.value)
+		assertEquals(mapOf(record.id to 7L), store.progress)
 
 		val reopened = store()
 
-		assertEquals(listOf(changed), reopened.records.value)
+		assertEquals(listOf(changed), reopened.records)
 		assertEquals(changed, reopened.get(record.id))
-		assertEquals(emptyMap<MediaUploadId, Long>(), reopened.progress.value)
+		assertEquals(emptyMap<MediaUploadId, Long>(), reopened.progress)
 		assertFalse(reopened.isClaimed(record.id))
 	}
 
@@ -84,8 +84,8 @@ class MediaUploadStoreTest {
 		store.delete(record.id)
 
 		assertNull(store.get(record.id))
-		assertEquals(emptyMap<MediaUploadId, Long>(), store.progress.value)
-		assertEquals(emptyList<MediaUploadRecord>(), store().records.value)
+		assertEquals(emptyMap<MediaUploadId, Long>(), store.progress)
+		assertEquals(emptyList<MediaUploadRecord>(), store().records)
 	}
 
 	@Test
@@ -95,7 +95,7 @@ class MediaUploadStoreTest {
 		File(directory, "folder.json").mkdirs()
 		File(directory, "note.txt").writeText("ignored")
 
-		assertEquals(emptyList<MediaUploadRecord>(), store().records.value)
+		assertEquals(emptyList<MediaUploadRecord>(), store().records)
 	}
 
 	@Test

@@ -144,4 +144,50 @@ class ManifestActivationTest {
 		)
 		assertTrue(categories.contains("android.intent.category.DEFAULT"))
 	}
+
+	private fun services(): List<Element> {
+		val nodes = manifest.getElementsByTagName("service")
+		return (0 until nodes.length).mapNotNull { nodes.item(it) as? Element }
+	}
+
+	private fun serviceNamed(qualifiedName: String): Element =
+		services().single { qualified(it.androidAttr("name").orEmpty()) == qualifiedName }
+
+	private fun permissions(): Set<String> {
+		val nodes = manifest.getElementsByTagName("uses-permission")
+		return (0 until nodes.length).mapNotNull { (nodes.item(it) as? Element)?.androidAttr("name") }.toSet()
+	}
+
+	@Test
+	fun `every service the manifest declares has a class behind it`() {
+		val missing = services()
+			.mapNotNull { it.androidAttr("name") }
+			.map { qualified(it) }
+			.filterNot { sourceFileFor(it).isFile }
+
+		assertEquals(emptyList<String>(), missing)
+	}
+
+	@Test
+	fun `the upload job runs only for the job scheduler`() {
+		val job = serviceNamed("com.readplace.android.media.MediaUploadJobService")
+
+		assertEquals("false", job.androidAttr("exported"))
+		assertEquals("android.permission.BIND_JOB_SERVICE", job.androidAttr("permission"))
+		assertTrue(
+			"a user-initiated job needs RUN_USER_INITIATED_JOBS, and its network constraint needs ACCESS_NETWORK_STATE",
+			permissions().containsAll(
+				listOf("android.permission.RUN_USER_INITIATED_JOBS", "android.permission.ACCESS_NETWORK_STATE"),
+			),
+		)
+	}
+
+	@Test
+	fun `the upload service is a private data sync foreground service`() {
+		val service = serviceNamed("com.readplace.android.media.MediaUploadForegroundService")
+
+		assertEquals("false", service.androidAttr("exported"))
+		assertEquals("dataSync", service.androidAttr("foregroundServiceType"))
+		assertTrue(permissions().contains("android.permission.FOREGROUND_SERVICE"))
+	}
 }

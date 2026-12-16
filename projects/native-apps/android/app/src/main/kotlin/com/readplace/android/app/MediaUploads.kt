@@ -1,16 +1,65 @@
 package com.readplace.android.app
 
 import android.content.Context
+import android.os.Build
+import com.readplace.android.BuildConfig
+import com.readplace.android.core.AppConfig
+import com.readplace.android.core.EphemeralCookieJar
+import com.readplace.android.core.NativeCleartextPolicy
+import com.readplace.android.core.ReadplaceApi
+import com.readplace.android.core.UnseenSave
+import com.readplace.android.core.media.MediaUploadPurge
 import com.readplace.android.core.media.MediaUploadStore
+import com.readplace.android.core.media.MediaUploadSweep
+import com.readplace.android.core.media.SendMediaFile
+import com.readplace.android.core.media.StorageUpload
+import com.readplace.android.media.MediaUploadNotifications
+import com.readplace.android.media.MediaUploadScheduler
+import com.readplace.android.media.SharedFileSource
+import kotlinx.coroutines.Dispatchers
+import okhttp3.OkHttpClient
 
 /** The one upload store of the process, so the share sheet, the upload host and
  * the reading list see the same records, claims and progress. */
-class MediaUploads private constructor(val store: MediaUploadStore) {
+class MediaUploads private constructor(context: Context) {
+	val store = MediaUploadStore(context.filesDir)
+	val scheduler = MediaUploadScheduler(context, store)
+	val notifications = MediaUploadNotifications(context, ResourceTranslations(context.resources))
+	val sender: SendMediaFile by lazy { SendMediaFile(
+		store = store,
+		api = api,
+		storage = StorageUpload(NativeCleartextPolicy.forEnvironment(AppConfig.serverEnvironment), Dispatchers.IO),
+		files = SharedFileSource(context),
+		ioDispatcher = Dispatchers.IO,
+		now = System::currentTimeMillis,
+		recordSave = UnseenSave(context.filesDir)::record,
+	) }
+	val sweep: MediaUploadSweep by lazy { MediaUploadSweep(store, api, scheduler::hasLiveHost) }
+	val purge = MediaUploadPurge(
+		store = store,
+		stopHosts = scheduler::stopAll,
+		clearNotices = { notifications.clear(store.records) },
+	)
+
+	private val api: ReadplaceApi by lazy {
+		val credentials = ProcessCredentials.of(context)
+		ReadplaceApi(
+			baseUrl = AppConfig.serverBaseUrl,
+			client = OkHttpClient.Builder()
+				.addNetworkInterceptor(NativeCleartextPolicy.forEnvironment(AppConfig.serverEnvironment))
+				.cookieJar(EphemeralCookieJar())
+				.build(),
+			oauth = credentials.oauth,
+			nativeUserAgent = AppConfig.nativeUserAgent(BuildConfig.VERSION_CODE, Build.VERSION.RELEASE),
+			ioDispatcher = Dispatchers.IO,
+		)
+	}
+
 	companion object {
 		private var shared: MediaUploads? = null
 
 		@Synchronized
 		fun of(context: Context): MediaUploads =
-			shared ?: MediaUploads(MediaUploadStore(context.applicationContext.filesDir)).also { shared = it }
+			shared ?: MediaUploads(context.applicationContext).also { shared = it }
 	}
 }

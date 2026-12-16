@@ -25,7 +25,7 @@ class MediaFileCheckTest {
 	@Test
 	fun `a listed extension over its own kind's ceiling is refused with that kind's description`() {
 		assertEquals(
-			MediaRefusal.TooLarge("Audio: MP3 or M4A, up to 256 MB."),
+			MediaRefusal.TooLarge("256 MB"),
 			MediaFileCheck.refusal(entry, "long.mp3", 300 * megabyte, durationSeconds = null),
 		)
 	}
@@ -42,7 +42,7 @@ class MediaFileCheckTest {
 	fun `a name with no extension goes on when it fits the largest ceiling`() {
 		assertNull(MediaFileCheck.refusal(entry, "recording", 1024 * megabyte, durationSeconds = null))
 		assertEquals(
-			MediaRefusal.TooLarge("Video: MP4, up to 2 GB."),
+			MediaRefusal.TooLarge("2 GB"),
 			MediaFileCheck.refusal(entry, "recording", 3L * 1024 * megabyte, durationSeconds = null),
 		)
 	}

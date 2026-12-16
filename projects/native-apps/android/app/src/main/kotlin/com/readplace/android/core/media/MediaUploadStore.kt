@@ -67,6 +67,11 @@ data class MediaUploadRecord(
 	val isSettled: Boolean get() = phase == MediaUploadPhase.DONE || phase == MediaUploadPhase.FAILED
 }
 
+data class MediaUploadSnapshot(
+	val records: List<MediaUploadRecord>,
+	val sent: Map<MediaUploadId, Long>,
+)
+
 /**
  * The uploads of this install, one JSON file each. Every change happens under one
  * lock, and only to a record that still exists, so a worker that finishes after
@@ -76,17 +81,19 @@ class MediaUploadStore(filesRoot: File) {
 	private val directory = File(filesRoot, DIRECTORY)
 	private val lock = Any()
 	private val claimed = mutableSetOf<MediaUploadId>()
-	private val held = MutableStateFlow(loadAll())
-	private val sent = MutableStateFlow<Map<MediaUploadId, Long>>(emptyMap())
+	private val state = MutableStateFlow(MediaUploadSnapshot(records = loadAll(), sent = emptyMap()))
 
-	val records: StateFlow<List<MediaUploadRecord>> = held.asStateFlow()
+	/** The records and the bytes sent, changing together. */
+	val snapshots: StateFlow<MediaUploadSnapshot> = state.asStateFlow()
+
+	val records: List<MediaUploadRecord> get() = state.value.records
 
 	/** Bytes of the body sent so far, per upload. Kept in memory only. */
-	val progress: StateFlow<Map<MediaUploadId, Long>> = sent.asStateFlow()
+	val progress: Map<MediaUploadId, Long> get() = state.value.sent
 
 	fun create(uri: String, fileName: String, byteLength: Long?, now: Long): MediaUploadRecord =
 		synchronized(lock) {
-			val jobId = (held.value.maxOfOrNull { it.jobId } ?: FIRST_JOB_ID - 1) + 1
+			val jobId = (records.maxOfOrNull { it.jobId } ?: FIRST_JOB_ID - 1) + 1
 			val record = MediaUploadRecord(
 				id = MediaUploadId(UUID.randomUUID().toString()),
 				jobId = jobId,
@@ -96,41 +103,39 @@ class MediaUploadStore(filesRoot: File) {
 				createdAt = now,
 			)
 			write(record)
-			held.value = held.value + record
+			state.value = state.value.copy(records = records + record)
 			record
 		}
 
-	fun get(id: MediaUploadId): MediaUploadRecord? = held.value.firstOrNull { it.id == id }
+	fun get(id: MediaUploadId): MediaUploadRecord? = records.firstOrNull { it.id == id }
 
 	/** Applies [change] only when the record still exists; null when it does not. */
 	fun update(id: MediaUploadId, change: (MediaUploadRecord) -> MediaUploadRecord): MediaUploadRecord? =
 		synchronized(lock) {
-			val current = held.value.firstOrNull { it.id == id } ?: return null
+			val current = get(id) ?: return null
 			val changed = change(current)
 			write(changed)
-			held.value = held.value.map { if (it.id == id) changed else it }
+			state.value = state.value.copy(records = records.map { if (it.id == id) changed else it })
 			changed
 		}
 
 	fun delete(id: MediaUploadId): Unit =
 		synchronized(lock) {
 			File(directory, "${id.raw}.json").delete()
-			held.value = held.value.filterNot { it.id == id }
-			sent.value = sent.value - id
+			state.value = MediaUploadSnapshot(records = records.filterNot { it.id == id }, sent = progress - id)
 		}
 
 	fun purgeAll(): Unit =
 		synchronized(lock) {
 			directory.deleteRecursively()
-			held.value = emptyList()
-			sent.value = emptyMap()
+			state.value = MediaUploadSnapshot(records = emptyList(), sent = emptyMap())
 			claimed.clear()
 		}
 
 	/** Gives the record to one worker. False when it is gone or already claimed. */
 	fun claim(id: MediaUploadId): Boolean =
 		synchronized(lock) {
-			if (held.value.none { it.id == id }) return false
+			if (get(id) == null) return false
 			claimed.add(id)
 		}
 
@@ -141,7 +146,7 @@ class MediaUploadStore(filesRoot: File) {
 
 	fun reportProgress(id: MediaUploadId, bytes: Long): Unit =
 		synchronized(lock) {
-			if (held.value.any { it.id == id }) sent.value = sent.value + (id to bytes)
+			if (get(id) != null) state.value = state.value.copy(sent = progress + (id to bytes))
 		}
 
 	private fun write(record: MediaUploadRecord) {

@@ -10,7 +10,7 @@ sealed interface MediaRefusal {
 	data class UnsupportedType(val descriptions: List<String>) : MediaRefusal
 
 	/** Over the matching kind's ceiling, or over the largest when the kind is unknown. */
-	data class TooLarge(val description: String) : MediaRefusal
+	data class TooLarge(val ceilingLabel: String) : MediaRefusal
 
 	data object Empty : MediaRefusal
 
@@ -31,7 +31,7 @@ object MediaFileCheck {
 		val kind = extension?.let { ext -> entry.kinds.firstOrNull { kind -> kind.extensions.any { it.equals(ext, ignoreCase = true) } } }
 		if (extension != null && kind == null) return MediaRefusal.UnsupportedType(entry.kinds.map { it.description })
 		val ceilingKind = kind ?: entry.kinds.maxByOrNull { it.ceilingBytes } ?: return MediaRefusal.UnsupportedType(emptyList())
-		if (byteLength > ceilingKind.ceilingBytes) return MediaRefusal.TooLarge(ceilingKind.description)
+		if (byteLength > ceilingKind.ceilingBytes) return MediaRefusal.TooLarge(ceilingKind.ceilingLabel)
 		if (isTooLong(kind, entry.transcriptAllowanceSeconds, durationSeconds)) return MediaRefusal.TooLong(entry.transcriptAllowance)
 		return null
 	}

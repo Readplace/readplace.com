@@ -88,7 +88,7 @@
   <string name="share_status_storage_unavailable">Couldn\'t read your saved sign-in (Keystore error %1$s). Reopen Readplace, then try sharing again.</string>
   <string name="share_status_no_link">No link found to save.</string>
   <string name="share_status_pdf_needs_link">Readplace needs the PDF\'s web link.</string>
-  <string name="share_status_pdf_needs_link_caption">Open the PDF in your browser and share it from there.</string>
+  <string name="share_status_pdf_needs_link_caption">If the PDF is online, open it in your browser and share it from there.</string>
   <string name="share_status_no_save_action">The server offered no save action.</string>
   <string name="share_status_refused_fallback">Couldn\'t save this link.</string>
   <string name="share_status_failed_fallback">Save failed.</string>
@@ -106,4 +106,26 @@
   <string name="offline_download_failed_count">%1$s of %2$s articles couldn\'t be downloaded for offline reading</string>
   <string name="offline_download_not_ready_one">1 article isn\'t ready to read yet, so it wasn\'t downloaded</string>
   <string name="offline_download_not_ready_other">%1$s articles aren\'t ready to read yet, so they weren\'t downloaded</string>
+  <string name="size_kilobytes">%1$s KB</string>
+  <string name="size_megabytes">%1$s MB</string>
+  <string name="size_gigabytes">%1$s GB</string>
+  <string name="media_upload_channel_name">File uploads</string>
+  <string name="media_upload_channel_description">Progress of the books, audio and video you share to Readplace.</string>
+  <string name="media_upload_notice_uploading_title">Uploading %1$s</string>
+  <string name="media_upload_notice_saved_title">Saved to Readplace</string>
+  <string name="media_upload_notice_failed_title">Couldn\'t upload %1$s</string>
+  <string name="media_upload_status_preparing">Preparing…</string>
+  <string name="media_upload_status_percent">%1$s%% complete</string>
+  <string name="media_upload_status_saving">Saving…</string>
+  <string name="media_upload_progress_sizes">%1$s of %2$s</string>
+  <string name="media_upload_failure_refused_fallback">Readplace didn\'t accept this file.</string>
+  <string name="media_upload_failure_share_again">Readplace couldn\'t finish this upload. Share the file again.</string>
+  <string name="media_upload_failure_sign_in_again">Your session expired. Sign in to Readplace and share the file again.</string>
+  <string name="media_upload_failure_may_already_be_saved">Readplace couldn\'t confirm this upload. The file may already be in your readlist, so check there before you share it again.</string>
+  <string name="media_upload_failure_unsupported_type">That file type isn\'t supported.</string>
+  <string name="media_upload_failure_too_large">That file is too large. The limit is %1$s.</string>
+  <string name="media_upload_failure_empty">This file is empty, so there\'s nothing to save.</string>
+  <string name="media_upload_failure_too_long">This file is longer than your daily transcript allowance. Split it into shorter parts and share them one at a time.</string>
+  <string name="media_upload_failure_no_upload_link">Readplace isn\'t taking file uploads right now. Share the file again later.</string>
+  <string name="media_upload_failure_file_unreadable">Readplace couldn\'t open this file. Share it again from the app it\'s in.</string>
 </resources>

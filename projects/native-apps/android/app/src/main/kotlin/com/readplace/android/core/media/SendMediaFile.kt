@@ -282,7 +282,7 @@ class SendMediaFile(
 	private fun refuse(id: MediaUploadId, refusal: MediaRefusal): MediaRunResult =
 		when (refusal) {
 			is MediaRefusal.UnsupportedType -> fail(id, MediaUploadFailure.UNSUPPORTED_TYPE, refusal.descriptions.joinToString("\n"))
-			is MediaRefusal.TooLarge -> fail(id, MediaUploadFailure.TOO_LARGE, refusal.description)
+			is MediaRefusal.TooLarge -> fail(id, MediaUploadFailure.TOO_LARGE, refusal.ceilingLabel)
 			MediaRefusal.Empty -> fail(id, MediaUploadFailure.EMPTY)
 			is MediaRefusal.TooLong -> fail(id, MediaUploadFailure.TOO_LONG, refusal.allowance)
 		}
@@ -313,7 +313,6 @@ class SendMediaFile(
 			fields = null,
 		)
 
-	private val UploadRefused.plainMessage: String? get() = messages.joinToString("\n") { it.plainText }.ifEmpty { null }
 
 	private companion object {
 		const val MAX_SENDS = 3

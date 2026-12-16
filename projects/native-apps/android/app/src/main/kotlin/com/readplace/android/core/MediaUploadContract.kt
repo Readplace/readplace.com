@@ -47,7 +47,10 @@ class UploadRefused(
 	val code: String?,
 	val messages: List<ServerMessage>,
 	val retryAt: String?,
-) : Exception(messages.joinToString("\n") { it.plainText }.ifEmpty { "Upload refused ($status${code?.let { ", $it" } ?: ""})." })
+) : Exception(messages.joinToString("\n") { it.plainText }.ifEmpty { "Upload refused ($status${code?.let { ", $it" } ?: ""})." }) {
+	/** The server's own words, or null when it sent none. */
+	val plainMessage: String? get() = messages.joinToString("\n") { it.plainText }.ifEmpty { null }
+}
 
 object MediaUploadDecoding {
 	const val STAGE_ACTION = "stage-upload"

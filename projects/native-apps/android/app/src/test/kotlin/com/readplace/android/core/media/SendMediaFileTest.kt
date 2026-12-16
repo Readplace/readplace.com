@@ -71,6 +71,7 @@ class SendMediaFileTest {
 		var onStorage: () -> Unit = {}
 		var onCollection: () -> Unit = {}
 		var onStage: () -> Unit = {}
+		var onConfirm: () -> Unit = {}
 		var tokenAnswer = Stub.json(200, MediaUploadFixtures.tokenResponse("fresh"))
 		var confirmGate: Gate? = null
 		private val staged = AtomicInteger()
@@ -95,7 +96,7 @@ class SendMediaFileTest {
 				} else {
 					Stub.json(200, MediaUploadFixtures.staged("u${staged.incrementAndGet()}", storageUrl = "${storage.baseUrl}/bucket"))
 				}
-				record.path.endsWith("/received") -> confirmGate?.holding(next(confirms)) ?: next(confirms)
+				record.path.endsWith("/received") -> onConfirm().let { confirmGate?.holding(next(confirms)) ?: next(confirms) }
 				record.path.startsWith("/upload/") -> next(states)
 				else -> Stub.json(404, "{}")
 			}
@@ -158,7 +159,7 @@ class SendMediaFileTest {
 		assertEquals(MediaUploadPhase.DONE, done.phase)
 		assertNull(done.confirmSentAt)
 		assertEquals(1, done.sends)
-		assertEquals(content.size.toLong(), store.progress.value[record.id])
+		assertEquals(content.size.toLong(), store.progress[record.id])
 		assertEquals(1, saves)
 		assertFalse(store.isClaimed(record.id))
 	}
@@ -513,7 +514,7 @@ class SendMediaFileTest {
 		for (record in listOf(tooLarge, unsupported, empty, tooLong)) sender().run(record.id)
 
 		assertEquals(MediaUploadFailure.TOO_LARGE, store.get(tooLarge.id)!!.failure)
-		assertEquals("Book: EPUB, up to 200 MB.", store.get(tooLarge.id)!!.detail)
+		assertEquals("200 MB", store.get(tooLarge.id)!!.detail)
 		assertEquals(MediaUploadFailure.UNSUPPORTED_TYPE, store.get(unsupported.id)!!.failure)
 		assertEquals(MediaUploadFailure.EMPTY, store.get(empty.id)!!.failure)
 		assertEquals(MediaUploadFailure.TOO_LONG, store.get(tooLong.id)!!.failure)
@@ -612,7 +613,7 @@ class SendMediaFileTest {
 
 		sender().run(record.id)
 
-		assertEquals(emptyList<MediaUploadRecord>(), store.records.value)
+		assertEquals(emptyList<MediaUploadRecord>(), store.records)
 		assertTrue(readplace.records.none { it.path.endsWith("/received") })
 	}
 
@@ -762,5 +763,48 @@ class SendMediaFileTest {
 
 		assertEquals(0, storage.records.size)
 		assertNull(store.get(record.id))
+	}
+
+	private class PurgeSpy {
+		val steps = mutableListOf<String>()
+	}
+
+	private fun purgeFor(spy: PurgeSpy) = MediaUploadPurge(
+		store = store,
+		stopHosts = { spy.steps += "hosts" },
+		clearNotices = { spy.steps += "notices" },
+	)
+
+	@Test
+	fun `signing out while the file is sending leaves no record and sends no confirm`() = runTest {
+		val spy = PurgeSpy()
+		val scenario = Scenario()
+		scenario.onStorage = { purgeFor(spy).purgeAll() }
+		scenario.install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Stopped, sender().run(record.id))
+
+		assertEquals(listOf("hosts", "notices"), spy.steps)
+		assertTrue(store.records.isEmpty())
+		assertTrue(folder.root.resolve("media-uploads").listFiles().orEmpty().isEmpty())
+		assertTrue(readplace.records.none { it.path.endsWith("/received") })
+		assertEquals(0, saves)
+	}
+
+	@Test
+	fun `signing out while the confirm is out leaves no record and records no save`() = runTest {
+		val spy = PurgeSpy()
+		val scenario = Scenario()
+		scenario.onConfirm = { purgeFor(spy).purgeAll() }
+		scenario.install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Stopped, sender().run(record.id))
+
+		assertEquals(listOf("hosts", "notices"), spy.steps)
+		assertTrue(store.records.isEmpty())
+		assertTrue(folder.root.resolve("media-uploads").listFiles().orEmpty().isEmpty())
+		assertEquals(0, saves)
 	}
 }
