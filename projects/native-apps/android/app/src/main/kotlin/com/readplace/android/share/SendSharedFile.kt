@@ -32,7 +32,9 @@ class SendSharedFile(
 		tokens.loadTokens().getOrElse { return SharedFileStart.StorageUnavailable(it.javaClass.simpleName) }
 			?: return SharedFileStart.NotLoggedIn
 		val record = store.create(uri = file.uri, fileName = file.name, byteLength = file.byteLength, now = now())
-		return if (schedule(record.id)) SharedFileStart.Scheduled(record.id) else SharedFileStart.NotScheduled
+		if (schedule(record.id)) return SharedFileStart.Scheduled(record.id)
+		store.delete(record.id)
+		return SharedFileStart.NotScheduled
 	}
 
 	fun reattach(id: MediaUploadId): SharedFileStart =

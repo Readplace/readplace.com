@@ -121,6 +121,11 @@
   <string name="media_upload_status_preparing">Preparing…</string>
   <string name="media_upload_status_percent">%1$s%% complete</string>
   <string name="media_upload_status_saving">Saving…</string>
+  <string name="media_upload_status_waiting">Waiting to upload</string>
+  <string name="media_upload_status_uploading">Uploading — %1$s%% complete</string>
+  <string name="media_upload_status_saved">Saved</string>
+  <string name="media_upload_status_more">and %1$s more</string>
+  <string name="media_upload_try_again">Try again</string>
   <string name="media_upload_progress_sizes">%1$s of %2$s</string>
   <string name="media_upload_failure_refused_fallback">Readplace didn\'t accept this file.</string>
   <string name="media_upload_failure_share_again">Readplace couldn\'t finish this upload. Share the file again.</string>

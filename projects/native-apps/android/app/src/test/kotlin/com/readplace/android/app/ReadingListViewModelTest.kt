@@ -21,8 +21,8 @@ import com.readplace.android.core.OfflineDownloadManifest
 import com.readplace.android.core.OfflineDownloadRun
 import com.readplace.android.core.OfflineReaderCopy
 import com.readplace.android.core.OfflineReaderPages
-import com.readplace.android.core.ReaderPageResponse
 import com.readplace.android.core.OfflineReadlistSnapshot
+import com.readplace.android.core.ReaderPageResponse
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.RefreshToken
 import com.readplace.android.core.ServerEndpoints
@@ -32,10 +32,15 @@ import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.SirenAction
 import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenKey
-import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.TokenStorage
 import com.readplace.android.core.TokenStore
+import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.UnseenSave
+import com.readplace.android.core.media.MediaUploadFailure
+import com.readplace.android.core.media.MediaUploadId
+import com.readplace.android.core.media.MediaUploadPhase
+import com.readplace.android.core.media.MediaUploadRecord
+import com.readplace.android.core.media.MediaUploadStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -148,6 +153,8 @@ class ReadingListViewModelTest {
 		automaticCaptureAttempts: AutomaticCaptureAttempts = AutomaticCaptureAttempts(EphemeralFlags()),
 		reportAutomaticCaptureFailure: (String) -> Unit = {},
 		drainUploadJobs: suspend () -> Unit = { throw AssertionError("no drain expected") },
+		uploads: MediaUploadStore = MediaUploadStore(folder.newFolder()),
+		retryUpload: (MediaUploadId) -> Unit = { throw AssertionError("no retry expected") },
 		downloadUnreadOffline: suspend (OfflineDownloadRequest, (OfflineDownloadProgress) -> Unit) -> OfflineDownloadOutcome = { _, _ ->
 			throw AssertionError("no offline download expected")
 		},
@@ -172,6 +179,8 @@ class ReadingListViewModelTest {
 			automaticCaptureAttempts = automaticCaptureAttempts,
 			reportAutomaticCaptureFailure = reportAutomaticCaptureFailure,
 			drainUploadJobs = drainUploadJobs,
+			uploads = uploads,
+			retryUpload = retryUpload,
 			downloadUnreadOffline = downloadUnreadOffline,
 			manifest = manifest,
 			onSessionExpired = onSessionExpired,
@@ -6145,6 +6154,74 @@ class ReadingListViewModelTest {
 		 * valid JSON. */
 		fun accountLockedError(): String =
 			"""{ "class": ["error"], "properties": { "messages": [{ "type": "warning", "content": { "type": "text/html", "body": "$LOCKED_MESSAGE" } }] } }"""
+	}
+
+
+	private fun MediaUploadStore.saved(): MediaUploadRecord {
+		val record = create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, now = 0)
+		return checkNotNull(update(record.id) { it.copy(phase = MediaUploadPhase.DONE, scheduled = true) })
+	}
+
+	@Test
+	fun `an upload that is saved with the app open reloads the list once`() = runTest {
+		server.handle(markReadHandler { Stub.redirect(to = "/queue") })
+		val uploads = MediaUploadStore(folder.newFolder())
+		val viewModel = viewModel(uploads = uploads)
+		viewModel.refresh()
+		val running = uploads.create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, now = 0)
+		runCurrent()
+		assertEquals(1, firstPageReads())
+
+		uploads.update(running.id) { it.copy(phase = MediaUploadPhase.DONE) }
+		runCurrent()
+		uploads.update(running.id) { it.copy(scheduled = true) }
+		runCurrent()
+
+		assertEquals("the saved upload re-reads the first page once, however often its record changes", 2, firstPageReads())
+		assertEquals(listOf(MediaUploadLine.Saved(running.id, "talk.mp3", "Saved")), viewModel.state.value.mediaUploads)
+	}
+
+	@Test
+	fun `an upload already saved when the list opens does not reload it again`() = runTest {
+		server.handle(markReadHandler { Stub.redirect(to = "/queue") })
+		val uploads = MediaUploadStore(folder.newFolder())
+		uploads.saved()
+		val viewModel = viewModel(uploads = uploads)
+		viewModel.refresh()
+		runCurrent()
+
+		assertEquals(1, firstPageReads())
+		assertEquals(1, viewModel.state.value.mediaUploads.size)
+	}
+
+	@Test
+	fun `a failed upload is still shown after a restart until it is dismissed`() = runTest {
+		val directory = folder.newFolder()
+		val before = MediaUploadStore(directory)
+		val record = before.create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, now = 0)
+		before.update(record.id) {
+			it.copy(phase = MediaUploadPhase.FAILED, failure = MediaUploadFailure.FILE_UNREADABLE)
+		}
+		val after = MediaUploadStore(directory)
+		val viewModel = viewModel(uploads = after)
+		runCurrent()
+		assertEquals(listOf(record.id), viewModel.state.value.mediaUploads.map { it.id })
+
+		viewModel.dismissUpload(record.id)
+		runCurrent()
+
+		assertEquals(emptyList<MediaUploadLine>(), viewModel.state.value.mediaUploads)
+		assertTrue(MediaUploadStore(directory).records.isEmpty())
+	}
+
+	@Test
+	fun `Try again hands the upload to the retry`() = runTest {
+		val retried = mutableListOf<MediaUploadId>()
+		val viewModel = viewModel(retryUpload = { retried += it })
+
+		viewModel.tryUploadAgain(MediaUploadId("u1"))
+
+		assertEquals(listOf(MediaUploadId("u1")), retried)
 	}
 
 	private companion object {

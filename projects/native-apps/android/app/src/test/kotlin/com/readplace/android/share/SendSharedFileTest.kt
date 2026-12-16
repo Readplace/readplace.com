@@ -79,6 +79,7 @@ class SendSharedFileTest {
 		val start = sender().start(book)
 
 		assertEquals(SharedFileStart.NotScheduled, start)
+		assertTrue(store.records.isEmpty())
 		assertEquals(
 			"Readplace couldn't finish this upload. Share the file again.",
 			(view(start) as SharedFileView.Ended).status.message,

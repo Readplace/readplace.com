@@ -359,7 +359,7 @@ class SendMediaFileTest {
 			val storageBefore = storage.records.size
 			val confirmsBefore = readplace.records.count { it.path.endsWith("/received") }
 
-			store.update(record.id) { it.copy(phase = MediaUploadPhase.CONFIRMING, retryConfirmOnly = true) }
+			MediaUploadRetry(store) { true }.tryAgain(record.id)
 			sender().run(record.id)
 
 			assertEquals(MediaUploadPhase.DONE, phaseOf(record))

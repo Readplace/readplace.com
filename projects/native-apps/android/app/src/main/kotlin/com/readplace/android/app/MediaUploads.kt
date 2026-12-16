@@ -9,6 +9,7 @@ import com.readplace.android.core.NativeCleartextPolicy
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.UnseenSave
 import com.readplace.android.core.media.MediaUploadPurge
+import com.readplace.android.core.media.MediaUploadRetry
 import com.readplace.android.core.media.MediaUploadStore
 import com.readplace.android.core.media.MediaUploadSweep
 import com.readplace.android.core.media.SendMediaFile
@@ -33,6 +34,7 @@ class MediaUploads private constructor(context: Context) {
 		recordSave = UnseenSave(context.filesDir)::record,
 	) }
 	val sweep: MediaUploadSweep by lazy { MediaUploadSweep(store, api, scheduler::hasLiveHost) }
+	val retry = MediaUploadRetry(store, scheduler::schedule)
 	val purge = MediaUploadPurge(
 		store = store,
 		stopHosts = scheduler::stopAll,

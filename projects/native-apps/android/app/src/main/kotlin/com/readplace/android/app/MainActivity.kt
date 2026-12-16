@@ -173,6 +173,8 @@ class MainActivity : ComponentActivity() {
 				automaticCaptureAttempts = AutomaticCaptureAttempts(flags),
 				reportAutomaticCaptureFailure = { failure -> Log.i("Capture", "automatic capture failed: $failure") },
 				drainUploadJobs = { drain.run() },
+				uploads = mediaUploads.store,
+				retryUpload = mediaUploads.retry::tryAgain,
 				downloadUnreadOffline = { request, report -> download.run(request, report) },
 				manifest = manifest,
 				onSessionExpired = { session.forceLogout() },

@@ -329,6 +329,11 @@ fun ReadingListScreen(
 						onContinue = viewModel::downloadUnreadOffline,
 					)
 				}
+				MediaUploadRows(
+					lines = state.mediaUploads,
+					onDismiss = viewModel::dismissUpload,
+					onTryAgain = viewModel::tryUploadAgain,
+				)
 				PullToRefreshBox(
 					isRefreshing = isRefreshing,
 					onRefresh = {
@@ -1013,7 +1018,13 @@ private fun EmptyState(isOffline: Boolean, translations: Translations, modifier:
 }
 
 @Composable
-private fun Banner(text: String, tone: BannerTone, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+internal fun Banner(
+	text: String,
+	tone: BannerTone,
+	onDismiss: () -> Unit,
+	modifier: Modifier = Modifier,
+	action: (@Composable (ink: Color) -> Unit)? = null,
+) {
 	val colors = LocalBrandColors.current
 	val fill = tone.fill(colors)
 	val ink = tone.ink(colors)
@@ -1033,6 +1044,7 @@ private fun Banner(text: String, tone: BannerTone, onDismiss: () -> Unit, modifi
 			color = ink,
 			modifier = Modifier.weight(1f),
 		)
+		action?.invoke(ink)
 		IconButton(onClick = onDismiss) {
 			Icon(imageVector = Glyph.CLOSE_CIRCLE, contentDescription = stringResource(R.string.readlist_dismiss), tint = ink)
 		}
@@ -1050,7 +1062,7 @@ private val AffordanceIcon.glyph: ImageVector
 		AffordanceIcon.ELLIPSIS_CIRCLE -> Glyph.ELLIPSIS_CIRCLE
 	}
 
-private object Glyph {
+internal object Glyph {
 	val PLUS: ImageVector = materialGlyph(
 		name = "Plus",
 		pathData = "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",

@@ -52,13 +52,13 @@ class MediaUploadSchedulerTest {
 	}
 
 	@Test
-	fun `a job the system refuses deletes the record`() {
+	fun `a job the system refuses leaves the record unscheduled for its caller`() {
 		val record = newRecord()
 		shadowOf(jobs).failOnJob(record.jobId)
 
 		assertFalse(scheduler.schedule(record.id))
 
-		assertNull(store.get(record.id))
+		assertEquals(record, store.get(record.id))
 	}
 
 	@Test

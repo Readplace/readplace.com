@@ -25,7 +25,7 @@ class MediaUploadScheduler(
 		} else {
 			startService(record)
 		}
-		if (accepted) store.update(id) { it.copy(scheduled = true) } else store.delete(id)
+		if (accepted) store.update(id) { it.copy(scheduled = true) }
 		return accepted
 	}
 
