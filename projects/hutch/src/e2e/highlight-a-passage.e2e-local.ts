@@ -4,6 +4,7 @@ import { requireEnv } from "@packages/require-env";
 import type { Page } from "@playwright/test";
 import { z } from "zod";
 import { selectPassage } from "./highlight-a-passage.browser";
+import { jumpFromWhereItSits } from "./highlight-jump-geometry";
 import { htmxIsLive } from "./readlist-reader-skeleton.browser";
 import { recordScrollAfterSwap } from "./readlist-scroll-stability.browser";
 
@@ -23,6 +24,10 @@ const MARK = `${CONTENT} mark.article-highlight`;
 const RAIL = "[data-test-reader-rail]";
 const RAIL_ROW = "[data-test-highlight-row]";
 const JUMP = '[data-test-action="highlight-jump"]';
+const COPY = '[data-test-action="highlight-copy"]';
+const DELETE = '[data-test-action="highlight-delete"]';
+const TOP = "[data-test-reader-top]";
+const MAIN = ".reading-layout__main";
 const HIGHLIGHT_STATUS = "[data-test-highlight-status]";
 const SCROLL_STAMP = "data-test-scroll-after-swap";
 const CARD_TITLE = "[data-test-article-title]";
@@ -41,12 +46,15 @@ const SECOND_PASSAGE =
 	"The second passage worth keeping says the mark should outlast a reload.";
 const AFTER_FIRST_PASSAGE = "It sits in a paragraph of its own.";
 const AFTER_SECOND_PASSAGE = "It sits further down the page.";
+const CLOSING_PASSAGE =
+	"The closing passage worth keeping ends the article, so a jump to it scrolls the page as far as it goes.";
 const ARTICLE = [
 	...Array.from({ length: 12 }, () => FILLER),
 	`<p>${FIRST_PASSAGE} ${AFTER_FIRST_PASSAGE}</p>`,
 	...Array.from({ length: 3 }, () => FILLER),
 	`<p>${SECOND_PASSAGE} ${AFTER_SECOND_PASSAGE}</p>`,
 	...Array.from({ length: 14 }, () => FILLER),
+	`<p>${CLOSING_PASSAGE}</p>`,
 ].join("");
 
 const CreatedUser = z.object({ ok: z.literal(true), userId: z.string() });
@@ -239,6 +247,136 @@ test.describe("Highlighting a passage in the reader", () => {
 				point,
 			),
 		).toBe(true);
+	});
+
+	test("Jump to the closing paragraph keeps the rail and the row under the pointer", async ({ page }, testInfo) => {
+		const readerUrl = await openHighlightableReader(
+			page,
+			`jump-closing-${testInfo.workerIndex}-${Date.now()}`,
+		);
+		await highlight(page, CLOSING_PASSAGE);
+		await page.goto(readerUrl, { waitUntil: "domcontentloaded" });
+		await page.waitForSelector(READY_SLOT);
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+		const row = page.locator(RAIL_ROW).filter({ hasText: CLOSING_PASSAGE });
+
+		await jumpFromWhereItSits({
+			page,
+			rail: page.locator(RAIL),
+			jump: row.locator(JUMP),
+			mark: markHolding(page, CLOSING_PASSAGE),
+			neighbours: [row.locator(COPY), row.locator(DELETE)],
+		});
+
+		expect(
+			await page.evaluate(() => Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight),
+			"a jump to the closing paragraph scrolls the page to its end",
+		).toBe(true);
+	});
+
+	test("Jump back from the end of the article keeps the rail and the row under the pointer", async ({ page }, testInfo) => {
+		const readerUrl = await openHighlightableReader(
+			page,
+			`jump-back-${testInfo.workerIndex}-${Date.now()}`,
+		);
+		await highlight(page, FIRST_PASSAGE);
+		await page.goto(readerUrl, { waitUntil: "domcontentloaded" });
+		await page.waitForSelector(READY_SLOT);
+		await page.evaluate(() =>
+			window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
+		);
+		const row = page.locator(RAIL_ROW).filter({ hasText: FIRST_PASSAGE });
+
+		await jumpFromWhereItSits({
+			page,
+			rail: page.locator(RAIL),
+			jump: row.locator(JUMP),
+			mark: markHolding(page, FIRST_PASSAGE),
+			neighbours: [row.locator(COPY), row.locator(DELETE)],
+		});
+	});
+
+	test("Jump in a rail scrolled inside itself keeps its scroll, and Top never covers the row's actions", async ({ page }, testInfo) => {
+		const readerUrl = await openHighlightableReader(
+			page,
+			`jump-scrolled-rail-${testInfo.workerIndex}-${Date.now()}`,
+		);
+		const passages = [FIRST_PASSAGE, AFTER_FIRST_PASSAGE, SECOND_PASSAGE, AFTER_SECOND_PASSAGE, CLOSING_PASSAGE];
+		for (const [index, passage] of passages.entries()) {
+			await highlight(page, passage);
+			await expect(page.locator(RAIL_ROW)).toHaveCount(index + 1);
+		}
+		await page.setViewportSize(SHORT_DESKTOP);
+		await page.goto(readerUrl, { waitUntil: "domcontentloaded" });
+		await page.waitForSelector(READY_SLOT);
+		await page.waitForFunction(htmxIsLive);
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+		const rail = page.locator(RAIL);
+		const row = page.locator(RAIL_ROW).filter({ hasText: AFTER_SECOND_PASSAGE });
+		await row.locator(JUMP).evaluate((jump, gapBelow) => {
+			const scroller = jump.closest("[data-test-reader-rail]");
+			if (!scroller) throw new Error("the Jump link must sit in the rail");
+			const below = scroller.getBoundingClientRect().bottom - jump.getBoundingClientRect().bottom;
+			scroller.scrollTo({ top: scroller.scrollTop + gapBelow - below, behavior: "instant" });
+		}, 50);
+		expect(await rail.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+		const railBox = await rail.boundingBox();
+		const jumpBox = await row.locator(JUMP).boundingBox();
+		assert(railBox && jumpBox, "the rail and the row's Jump must be laid out");
+		const topBox = await page.locator(TOP).boundingBox();
+		assert(topBox, "Top must hold its place in the rail");
+		expect(
+			jumpBox.y + jumpBox.height,
+			"the Jump link sits where a floating Top would cover it",
+		).toBeGreaterThan(railBox.y + railBox.height - 32 - topBox.height);
+
+		await jumpFromWhereItSits({
+			page,
+			rail,
+			jump: row.locator(JUMP),
+			mark: markHolding(page, AFTER_SECOND_PASSAGE),
+			neighbours: [row.locator(COPY), row.locator(DELETE)],
+		});
+		await expect(page.locator(TOP)).toBeVisible();
+	});
+
+	test("the rail takes its Jump layout with the first highlight and gives it back with the last", async ({ page }, testInfo) => {
+		await openHighlightableReader(
+			page,
+			`jump-layout-${testInfo.workerIndex}-${Date.now()}`,
+		);
+		const topRestsAboveTheArticleEnd = async () => {
+			await page.evaluate(() =>
+				window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
+			);
+			await expect(page.locator(TOP)).toBeVisible();
+			const top = await page.locator(TOP).boundingBox();
+			const main = await page.locator(MAIN).boundingBox();
+			assert(top && main, "Top and the article must be laid out");
+			expect(Math.abs(main.y + main.height - (top.y + top.height) - 32)).toBeLessThanOrEqual(1);
+		};
+		await topRestsAboveTheArticleEnd();
+
+		await highlight(page, CLOSING_PASSAGE);
+		await expect(page.locator(RAIL_ROW)).toHaveCount(1);
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+		const row = page.locator(RAIL_ROW).filter({ hasText: CLOSING_PASSAGE });
+		await jumpFromWhereItSits({
+			page,
+			rail: page.locator(RAIL),
+			jump: row.locator(JUMP),
+			mark: markHolding(page, CLOSING_PASSAGE),
+			neighbours: [row.locator(COPY), row.locator(DELETE)],
+		});
+
+		await row.locator(DELETE).click();
+		const confirm = page
+			.locator('[id^="delete-highlight-"]:popover-open')
+			.locator('[data-test-action="highlight-delete-confirm"]');
+		await expect(confirm).toBeVisible({ timeout: SETTLE_MS });
+		await confirm.click();
+		await expect(page.locator(RAIL_ROW)).toHaveCount(0, { timeout: SETTLE_MS });
+		await topRestsAboveTheArticleEnd();
 	});
 
 	test("A rail scrolled inside itself keeps its place after a rail Delete", async ({ page }, testInfo) => {
