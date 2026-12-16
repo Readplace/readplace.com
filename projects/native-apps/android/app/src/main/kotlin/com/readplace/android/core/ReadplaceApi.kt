@@ -112,8 +112,6 @@ class ReadlistPage(collection: SirenCollection, val chain: List<String>, val sir
 	val appearance: String?
 	val hint: CollectionHint?
 
-	/** The href of the collection's `upload` link, where files are sent, or null
-	 * when the server offers none. */
 	val uploadHref: String?
 
 	init {
@@ -229,8 +227,6 @@ class ReadplaceApi(
 		.followSslRedirects(true)
 		.build()
 
-	/** A confirm can take the server 30 seconds, and must never be sent twice by
-	 * OkHttp on its own: the run decides when a confirm is repeated. */
 	private val confirmHttp: OkHttpClient = http.newBuilder()
 		.readTimeout(CONFIRM_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 		.retryOnConnectionFailure(false)
@@ -564,15 +560,12 @@ class ReadplaceApi(
 
 	// region File uploads
 
-	/** Follows the collection's `upload` link to the entry that says what files the
-	 * server takes. */
 	suspend fun uploadEntry(href: String): UploadEntry {
 		val answer = send(Request.Builder().url(absoluteUrl(href)).get().build(), followRedirects = true)
 		if (answer.status != 200) throw uploadRefused(answer)
 		return decodeSiren(answer, MediaUploadDecoding::entry)
 	}
 
-	/** Submits the served `stage-upload` action, filling its two fields by name. */
 	suspend fun stageUpload(action: SirenAction, fileName: String, byteLength: Long): StagedUpload {
 		val filled = mapOf(FILE_NAME_FIELD to fileName, BYTE_LENGTH_FIELD to byteLength.toString())
 		val fields = LinkedHashMap<String, String>()
@@ -585,15 +578,12 @@ class ReadplaceApi(
 		return decodeSiren(answer, MediaUploadDecoding::staged)
 	}
 
-	/** Confirms that storage holds the bytes. The server answers 303 once the item
-	 * is in the list; that answer is not followed. */
 	suspend fun confirmUpload(action: SirenAction) {
 		val request = Request.Builder().url(absoluteUrl(action.href)).method(action.method, emptyBodyFor(action.method)).build()
 		val answer = send(request, followRedirects = false, transport = confirmHttp)
 		if (answer.status != 303) throw uploadRefused(answer)
 	}
 
-	/** Reads a staged upload's own link to learn whether a confirm took effect. */
 	suspend fun uploadState(selfHref: String): UploadState {
 		val answer = send(Request.Builder().url(absoluteUrl(selfHref)).get().build(), followRedirects = false)
 		return when (answer.status) {
@@ -688,8 +678,6 @@ class ReadplaceApi(
 		}
 	}
 
-	/** One request with no redirect following, which a cancelled coroutine stops:
-	 * the blocking `execute()` would run on after the caller gave up. */
 	private suspend fun cancellableCall(transport: OkHttpClient, request: Request): Answer =
 		suspendCancellableCoroutine { continuation ->
 			val call = transport.newCall(request)

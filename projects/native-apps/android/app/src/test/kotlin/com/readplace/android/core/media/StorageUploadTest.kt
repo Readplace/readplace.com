@@ -170,8 +170,6 @@ class StorageUploadTest {
 		assertEquals(0, storage.records.size)
 	}
 
-	/** A storage stand-in that counts the body instead of keeping it, and can drop
-	 * the connection part way through. */
 	private class CountingStorage(private val dropAfterBytes: Long?) : AutoCloseable {
 		private val socket = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
 		val connections = AtomicInteger()
@@ -219,7 +217,6 @@ class StorageUploadTest {
 		}
 	}
 
-	/** Generates [length] bytes on demand, so the source itself holds nothing. */
 	private class GeneratedStream(private val length: Long) : InputStream() {
 		private var position = 0L
 

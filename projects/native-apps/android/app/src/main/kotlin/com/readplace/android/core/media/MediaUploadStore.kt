@@ -18,9 +18,7 @@ value class MediaUploadId(val raw: String)
 
 enum class MediaUploadPhase { WAITING, SENDING, CONFIRMING, DONE, FAILED }
 
-/** Why an upload failed, as a code: the words are chosen when it is shown. */
 enum class MediaUploadFailure {
-	/** The server refused it; [MediaUploadRecord.detail] holds the server's words. */
 	SERVER_REFUSED,
 	SHARE_AGAIN,
 	SIGN_IN_AGAIN,
@@ -33,12 +31,6 @@ enum class MediaUploadFailure {
 	FILE_UNREADABLE,
 }
 
-/**
- * One file upload. The signed storage form is never stored: it is a credential,
- * and a run that lost it stages again. [confirmSentAt] is set just before a
- * confirm goes out and cleared when any HTTP answer comes back, so a value that
- * survives means the answer was lost and the item may already be in the list.
- */
 @Serializable
 data class MediaUploadRecord(
 	val id: MediaUploadId,
@@ -55,11 +47,8 @@ data class MediaUploadRecord(
 	val confirmSentAt: Long? = null,
 	val sends: Int = 0,
 	val failure: MediaUploadFailure? = null,
-	/** Server-authored or served text that goes with [failure]. */
 	val detail: String? = null,
 	val canRetry: Boolean = false,
-	/** Set by **Try again** after a refusal that kept the staged upload: the run
-	 * only confirms, because the file may no longer be readable. */
 	val retryConfirmOnly: Boolean = false,
 	val createdAt: Long,
 ) {
@@ -72,23 +61,16 @@ data class MediaUploadSnapshot(
 	val sent: Map<MediaUploadId, Long>,
 )
 
-/**
- * The uploads of this install, one JSON file each. Every change happens under one
- * lock, and only to a record that still exists, so a worker that finishes after
- * sign-out purged the folder cannot write the first reader's file name back.
- */
 class MediaUploadStore(filesRoot: File) {
 	private val directory = File(filesRoot, DIRECTORY)
 	private val lock = Any()
 	private val claimed = mutableSetOf<MediaUploadId>()
 	private val state = MutableStateFlow(MediaUploadSnapshot(records = loadAll(), sent = emptyMap()))
 
-	/** The records and the bytes sent, changing together. */
 	val snapshots: StateFlow<MediaUploadSnapshot> = state.asStateFlow()
 
 	val records: List<MediaUploadRecord> get() = state.value.records
 
-	/** Bytes of the body sent so far, per upload. Kept in memory only. */
 	val progress: Map<MediaUploadId, Long> get() = state.value.sent
 
 	fun create(uri: String, fileName: String, byteLength: Long?, now: Long): MediaUploadRecord =
@@ -109,7 +91,6 @@ class MediaUploadStore(filesRoot: File) {
 
 	fun get(id: MediaUploadId): MediaUploadRecord? = records.firstOrNull { it.id == id }
 
-	/** Applies [change] only when the record still exists; null when it does not. */
 	fun update(id: MediaUploadId, change: (MediaUploadRecord) -> MediaUploadRecord): MediaUploadRecord? =
 		synchronized(lock) {
 			val current = get(id) ?: return null
@@ -132,14 +113,12 @@ class MediaUploadStore(filesRoot: File) {
 			claimed.clear()
 		}
 
-	/** Gives the record to one worker. False when it is gone or already claimed. */
 	fun claim(id: MediaUploadId): Boolean =
 		synchronized(lock) {
 			if (get(id) == null) return false
 			claimed.add(id)
 		}
 
-	/** Called once the worker's last network call has returned. */
 	fun release(id: MediaUploadId): Unit = synchronized(lock) { claimed.remove(id) }
 
 	fun isClaimed(id: MediaUploadId): Boolean = synchronized(lock) { id in claimed }
@@ -165,7 +144,7 @@ class MediaUploadStore(filesRoot: File) {
 		directory.listFiles().orEmpty()
 			.filter { it.extension == "json" }
 			.mapNotNull(::decoded)
-			.sortedBy { it.createdAt }
+			.sortedWith { first, second -> first.createdAt.compareTo(second.createdAt) }
 
 	private fun decoded(file: File): MediaUploadRecord? =
 		try {

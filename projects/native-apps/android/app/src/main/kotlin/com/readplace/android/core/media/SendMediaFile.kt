@@ -14,26 +14,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/** How a run ended, for the host that runs it. */
 sealed interface MediaRunResult {
-	/** The record is DONE or FAILED. */
 	data object Settled : MediaRunResult
 
-	/** The record is kept: the server answered 5xx or there was no connection. */
 	data object RetryLater : MediaRunResult
 
-	/** Nothing to do, or sign-out is purging: nothing was written. */
 	data object Stopped : MediaRunResult
 }
 
-/**
- * Sends one shared file: stage it, send the body to storage, confirm it. The same
- * on every host. Every step is written to the record before it happens, so a run
- * that dies part way through is picked up by the next one from what the record
- * says. Two rules keep one share to one item: a confirm is never in flight twice,
- * and a confirm whose answer was lost is followed by a read of the upload's state,
- * never by a new stage.
- */
 class SendMediaFile(
 	private val store: MediaUploadStore,
 	private val api: ReadplaceApi,
@@ -45,8 +33,6 @@ class SendMediaFile(
 ) {
 	private class Settle(val result: MediaRunResult) : Exception()
 
-	/** Runs until the record settles, waiting for a connection through
-	 * [awaitNetwork] when a run could not reach the server. */
 	suspend fun runUntilSettled(id: MediaUploadId, awaitNetwork: suspend () -> Boolean): MediaRunResult {
 		while (true) {
 			val result = run(id)
@@ -204,8 +190,6 @@ class SendMediaFile(
 		return send(restaged.first, restaged.second, entry.stage, stagedAgain = false)
 	}
 
-	/** A confirm went out and no answer came back. The server stops working on a
-	 * confirm after 30 seconds, so after twice that its state says what happened. */
 	private suspend fun resolveLostConfirm(record: MediaUploadRecord): MediaRunResult {
 		val sentAt = checkNotNull(record.confirmSentAt)
 		val wait = sentAt + LOST_CONFIRM_WAIT_MILLIS - now()
@@ -233,8 +217,6 @@ class SendMediaFile(
 		return reachServer(id) { api.uploadEntry(href) }
 	}
 
-	/** Runs a request to the Readplace server. A 5xx or a lost connection keeps the
-	 * record for a later run; anything else the server refused fails it. */
 	private suspend fun <T> reachServer(id: MediaUploadId, request: suspend () -> T): T {
 		try {
 			return request()
@@ -312,7 +294,6 @@ class SendMediaFile(
 			type = null,
 			fields = null,
 		)
-
 
 	private companion object {
 		const val MAX_SENDS = 3

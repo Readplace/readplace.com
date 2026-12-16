@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** One kind of file the server takes, as its upload entry describes it. */
 data class UploadKind(
 	val name: String,
 	val description: String,
@@ -16,7 +15,6 @@ data class UploadKind(
 	val ceilingLabel: String,
 )
 
-/** The server's upload entry: what it takes, the transcript allowance, and how to stage. */
 data class UploadEntry(
 	val kinds: List<UploadKind>,
 	val transcriptAllowance: String?,
@@ -24,15 +22,12 @@ data class UploadEntry(
 	val stage: SirenAction,
 )
 
-/** A staged upload. [content] is the signed storage form, absent when the server
- * already holds the bytes and only a confirm remains. */
 data class StagedUpload(
 	val selfHref: String,
 	val content: SirenAction?,
 	val confirm: SirenAction,
 )
 
-/** What the staged upload's own link says about it now. */
 sealed interface UploadState {
 	data class Staged(val upload: StagedUpload) : UploadState
 	data object Accepted : UploadState
@@ -40,15 +35,12 @@ sealed interface UploadState {
 	data object Gone : UploadState
 }
 
-/** The server or storage answered an upload request with something other than
- * success. Keeps the status and code, which decide what the client does next. */
 class UploadRefused(
 	val status: Int,
 	val code: String?,
 	val messages: List<ServerMessage>,
 	val retryAt: String?,
 ) : Exception(messages.joinToString("\n") { it.plainText }.ifEmpty { "Upload refused ($status${code?.let { ", $it" } ?: ""})." }) {
-	/** The server's own words, or null when it sent none. */
 	val plainMessage: String? get() = messages.joinToString("\n") { it.plainText }.ifEmpty { null }
 }
 
@@ -81,8 +73,6 @@ object MediaUploadDecoding {
 		return StagedUpload(selfHref = selfHref, content = content, confirm = confirm)
 	}
 
-	/** The capture flow has a raw `PUT` action of the same name; only a multipart
-	 * `POST` with a file field is a storage form. */
 	private fun isStorageForm(action: SirenAction): Boolean =
 		action.href != null &&
 			action.method.equals("POST", ignoreCase = true) &&

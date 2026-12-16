@@ -19,8 +19,6 @@ import com.readplace.android.media.SharedFileSource
 import kotlinx.coroutines.Dispatchers
 import okhttp3.OkHttpClient
 
-/** The one upload store of the process, so the share sheet, the upload host and
- * the reading list see the same records, claims and progress. */
 class MediaUploads private constructor(context: Context) {
 	val store = MediaUploadStore(context.filesDir)
 	val scheduler = MediaUploadScheduler(context, store)

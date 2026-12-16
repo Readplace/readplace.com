@@ -29,7 +29,6 @@ class SharedFileSourceTest {
 	@get:Rule
 	val folder = TemporaryFolder()
 
-	/** Serves one file per path, with the columns a test chooses to report. */
 	class FilesProvider : ContentProvider() {
 		data class Entry(val file: File?, val name: String?, val size: Long?, val type: String?, val reportsRow: Boolean = true)
 

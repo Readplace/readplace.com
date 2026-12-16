@@ -60,7 +60,6 @@ class SendMediaFileTest {
 		override fun durationSeconds(uri: String): Double? = duration
 	}
 
-	/** Answers per path from queues a test fills; the last answer in a queue repeats. */
 	private inner class Scenario {
 		val confirms = mutableListOf(Stub.redirect("/queue"))
 		val states = mutableListOf<Stub>()
@@ -126,7 +125,6 @@ class SendMediaFileTest {
 	private fun newRecord(name: String = "Dune.epub", size: Long? = content.size.toLong()): MediaUploadRecord =
 		store.create(uri = "content://files/1", fileName = name, byteLength = size, now = 0)
 
-	/** A record a dead process left staged, with the signed form gone with it. */
 	private fun stagedRecord(phase: MediaUploadPhase, confirmSentAt: Long? = null): MediaUploadRecord {
 		val record = newRecord()
 		return store.update(record.id) {

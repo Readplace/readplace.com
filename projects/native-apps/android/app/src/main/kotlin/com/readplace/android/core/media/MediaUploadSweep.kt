@@ -7,13 +7,6 @@ import com.readplace.android.core.UploadRefused
 import com.readplace.android.core.UploadState
 import java.io.IOException
 
-/**
- * Settles the uploads a stopped process left behind, when the app opens. A record
- * whose share is still starting, or whose host is still running, is left alone.
- * One whose confirm answer was lost asks the server first, because the item may
- * already be in the list; one the server cannot answer for now waits for the next
- * open.
- */
 class MediaUploadSweep(
 	private val store: MediaUploadStore,
 	private val api: ReadplaceApi,

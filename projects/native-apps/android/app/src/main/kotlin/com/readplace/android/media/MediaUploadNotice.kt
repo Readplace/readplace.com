@@ -7,8 +7,6 @@ import com.readplace.android.core.media.MediaUploadPhase
 import com.readplace.android.core.media.MediaUploadRecord
 import com.readplace.android.core.media.MediaUploadText
 
-/** What a notification says about an upload. [percent] is null when the bar is
- * indeterminate; an ongoing notice keeps one title so it does not jump. */
 data class MediaUploadNotice(
 	val title: String,
 	val text: String,

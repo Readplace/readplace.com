@@ -15,9 +15,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.minutes
 
-/** Runs uploads as a `dataSync` foreground service, on API 29 to 33. The
- * scheduler claimed the record when it started the service, so a sweep cannot
- * fail it before the run takes the claim over. */
 class MediaUploadForegroundService : Service() {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 	private val runs = mutableMapOf<MediaUploadId, Job>()

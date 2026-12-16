@@ -12,19 +12,12 @@ import com.readplace.android.core.media.MediaUploadId
 import com.readplace.android.core.media.MediaUploadRecord
 import com.readplace.android.core.media.MediaUploadStore
 
-/**
- * Hands an upload to the host that runs it: a user-initiated data transfer job
- * from API 34, a `dataSync` foreground service before it. Both carry the file's
- * read grant, so the upload outlives the share sheet. It must be called while the
- * share sheet is visible: both hosts may only start from a visible app.
- */
 class MediaUploadScheduler(
 	private val context: Context,
 	private val store: MediaUploadStore,
 ) {
 	private val jobs: JobScheduler get() = context.getSystemService(JobScheduler::class.java)
 
-	/** Whether the system took the work. A refused upload's record is deleted. */
 	fun schedule(id: MediaUploadId): Boolean {
 		val record = store.get(id) ?: return false
 		val accepted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -43,7 +36,6 @@ class MediaUploadScheduler(
 			store.isClaimed(record.id)
 		}
 
-	/** Stops every host, which cancels any request in flight. */
 	fun stopAll() {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
 			for (record in store.records) jobs.cancel(record.jobId)

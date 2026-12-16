@@ -13,7 +13,6 @@ import com.readplace.android.core.TokenStore
 import kotlinx.coroutines.CoroutineDispatcher
 import okhttp3.OkHttpClient
 
-/** The upload contract's wire shapes, as the server's bearer route test pins them. */
 object MediaUploadFixtures {
 	const val USER_AGENT = "Readplace/1 Android/16"
 

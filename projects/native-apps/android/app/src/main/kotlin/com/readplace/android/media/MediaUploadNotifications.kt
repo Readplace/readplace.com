@@ -18,17 +18,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapNotNull
 
-/** Builds and posts the upload notifications. Tapping one opens the app. A
- * running upload's notification uses its job id; a settled one is posted under
- * its own id, so the host ending cannot take it away. */
 class MediaUploadNotifications(
 	private val context: Context,
 	private val translations: Translations,
 ) {
 	private val manager: NotificationManager get() = context.getSystemService(NotificationManager::class.java)
 
-	/** The running upload's notice each time what it says changes, not for every
-	 * chunk sent. */
 	fun notices(store: MediaUploadStore, id: MediaUploadId): Flow<MediaUploadNotice> =
 		store.snapshots.mapNotNull { snapshot ->
 			snapshot.records.firstOrNull { it.id == id }?.let { MediaUploadNotice.of(it, snapshot.sent[id], translations) }
@@ -67,8 +62,6 @@ class MediaUploadNotifications(
 		manager.cancel(record.jobId)
 	}
 
-	/** Posts how an upload ended. A record still running, or gone because sign-out
-	 * purged it, posts nothing. */
 	fun showSettled(record: MediaUploadRecord?) {
 		if (record == null || !record.isSettled) return
 		manager.notify(settledId(record), build(MediaUploadNotice.of(record, sentBytes = null, translations)))

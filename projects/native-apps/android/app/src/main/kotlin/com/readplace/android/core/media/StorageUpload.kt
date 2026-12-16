@@ -23,30 +23,17 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** The shared file could not be read while its body was sent. Raised as an
- * `IOException` so it reaches the caller through OkHttp, which turns any other
- * exception on its own thread into a generic one. */
 sealed class FileReadFailure(message: String) : IOException(message)
 
-/** The file ended before, or ran past, the length the request announced. */
 class StreamLengthMismatch : FileReadFailure("The file's length changed while it was read.")
 
-/** The file is gone, or access to it ended. */
 class UnreadableFile : FileReadFailure("The shared file could not be opened.")
 
-/** What storage answered. Its error body is never read: it may echo the signed form. */
 sealed interface StorageAnswer {
 	data object Stored : StorageAnswer
 	data class Refused(val status: Int) : StorageAnswer
 }
 
-/**
- * Sends a file to the storage form the server signed. This client is built on
- * its own, with no cookie jar, authenticator or bearer, so nothing of the
- * reader's Readplace session can reach the storage host. It never retries or
- * follows a redirect, and the body is one-shot, so a hidden resend cannot get
- * around the run's send limit.
- */
 class StorageUpload(cleartextPolicy: Interceptor, private val ioDispatcher: CoroutineDispatcher) {
 	private val http: OkHttpClient = OkHttpClient.Builder()
 		.addNetworkInterceptor(cleartextPolicy)
@@ -58,11 +45,6 @@ class StorageUpload(cleartextPolicy: Interceptor, private val ioDispatcher: Coro
 		.writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
 		.build()
 
-	/**
-	 * Posts the served fields in their served order, then the file part. Throws
-	 * an `IOException` when the connection fails, and [StreamLengthMismatch] when
-	 * the file is not [byteLength] long.
-	 */
 	suspend fun send(
 		form: SirenAction,
 		fileName: String,

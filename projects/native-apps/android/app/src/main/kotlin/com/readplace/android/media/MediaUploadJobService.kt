@@ -12,8 +12,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** Runs an upload as a user-initiated data transfer job, from API 34. The job id
- * is the record's, so the job needs nothing else to find it. */
 class MediaUploadJobService : JobService() {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 	private val runs = mutableMapOf<Int, Job>()
@@ -37,8 +35,6 @@ class MediaUploadJobService : JobService() {
 		return true
 	}
 
-	/** The system stopped the job, so it runs it again later: the record says
-	 * where the next run picks up. */
 	override fun onStopJob(params: JobParameters): Boolean {
 		runs.remove(params.jobId)?.cancel()
 		return true

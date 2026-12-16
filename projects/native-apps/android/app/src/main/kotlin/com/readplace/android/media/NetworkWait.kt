@@ -8,7 +8,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.time.Duration
 
-/** Waits for a connection, for at most [limit]. True when one came. */
 class NetworkWait(private val context: Context, private val limit: Duration) {
 	suspend fun await(): Boolean {
 		val connectivity = context.getSystemService(ConnectivityManager::class.java)
