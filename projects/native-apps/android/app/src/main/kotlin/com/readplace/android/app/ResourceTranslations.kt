@@ -65,6 +65,7 @@ class ResourceTranslations(private val resources: Resources) : Translations {
 			TranslationKey.SHARE_STATUS_NO_LINK -> R.string.share_status_no_link
 			TranslationKey.SHARE_STATUS_PDF_NEEDS_LINK -> R.string.share_status_pdf_needs_link
 			TranslationKey.SHARE_STATUS_PDF_NEEDS_LINK_CAPTION -> R.string.share_status_pdf_needs_link_caption
+			TranslationKey.SHARE_FILE_NOT_SIGNED_IN -> R.string.share_file_not_signed_in
 			TranslationKey.SHARE_STATUS_NO_SAVE_ACTION -> R.string.share_status_no_save_action
 			TranslationKey.SHARE_STATUS_REFUSED_FALLBACK -> R.string.share_status_refused_fallback
 			TranslationKey.SHARE_STATUS_FAILED_FALLBACK -> R.string.share_status_failed_fallback
