@@ -8,6 +8,8 @@ import java.net.URI
  * What the reader's WebView should do with a navigation. Pure and value-comparable
  * so the decision can be unit-tested without a live web view.
  */
+typealias ReaderNavigationRule = (url: String, isMainFrame: Boolean, isLinkActivated: Boolean, currentUrl: String?) -> ReaderNavigationDecision
+
 sealed interface ReaderNavigationDecision {
 	data object Allow : ReaderNavigationDecision
 
