@@ -194,6 +194,8 @@ ChatGPT readers call the tool definitions OpenAI's plugin directory published fr
 
 ### A DeepSeek dead letter is kept to be redriven
 
+Use the [dead-letter triage skill](./.claude/skills/dead-letter-triage/SKILL.md) for SQS DLQ alarms, investigations and redrives across Readplace.
+
 **Read the row first.** In the 30 days to 2026-10-24 every judge and summary dead letter moved on without a redrive: of 31 judge rows, 27 were ready on 2026-10-24 and 4 had failed again with a parse error, and the 3 summary rows settled. A late redrive is therefore usually stale. Before you redrive a message, read its article row, and delete the message instead when the row has already moved on. SQS cannot edit a message on the way back, so a redrive runs the old command against the row as it is now.
 
 Each queue in the [dead-letter runbook](https://github.com/Readplace/readplace.com/issues/1629) dead-letters into its own `<queue>-dlq`, and nothing consumes it. Where a handler marks, the reader sees today's failure state. The message is the only copy of the work: once the cause is fixed, a redrive lets the handler replace the failed state. The runbook says, queue by queue, what the final receive marks, whether a redrive needs the row read first, and when to delete the message instead. Open it before a redrive (`gh issue view 1629`), and edit it when a change alters what a handler does on its final receive or on a redrive.
