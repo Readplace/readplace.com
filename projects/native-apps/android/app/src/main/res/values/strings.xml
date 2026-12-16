@@ -87,6 +87,8 @@
   <string name="share_status_not_logged_in">Open Readplace and sign in first.</string>
   <string name="share_status_storage_unavailable">Couldn\'t read your saved sign-in (Keystore error %1$s). Reopen Readplace, then try sharing again.</string>
   <string name="share_status_no_link">No link found to save.</string>
+  <string name="share_status_pdf_needs_link">Readplace needs the PDF\'s web link.</string>
+  <string name="share_status_pdf_needs_link_caption">Open the PDF in your browser and share it from there.</string>
   <string name="share_status_no_save_action">The server offered no save action.</string>
   <string name="share_status_refused_fallback">Couldn\'t save this link.</string>
   <string name="share_status_failed_fallback">Save failed.</string>

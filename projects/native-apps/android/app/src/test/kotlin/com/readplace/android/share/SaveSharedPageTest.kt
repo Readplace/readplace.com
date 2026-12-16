@@ -1503,10 +1503,7 @@ class SaveSharedPageTest {
 	}
 
 	@Test
-	fun `returns no link when only pdf bytes are shared`() = runTest {
-		// A PDF shared with no web link (e.g. straight from the Files app) has no
-		// URL to key the article on, so the journey reports NoLink before any
-		// capture, network call, or PDF byte load.
+	fun `asks for the web link when only pdf bytes are shared`() = runTest {
 		val store = loggedInStore()
 		val captor = FakeHtmlCaptor(page = html(html = "<html></html>", title = "x"))
 		val container = temporaryFolder.newFolder("files")
@@ -1521,11 +1518,24 @@ class SaveSharedPageTest {
 			},
 		)
 
-		assertEquals(SaveSharedOutcome.NoLink, outcome)
+		assertEquals(SaveSharedOutcome.PdfNeedsLink, outcome)
 		assertEquals(emptyList<String>(), captor.capturedUrls)
 		assertTrue("no network must be attempted without an article URL", server.records.isEmpty())
 		assertEquals(emptyList<UploadJob>(), queuedJobs(container))
 		assertUploadedNothing()
+	}
+
+	@Test
+	fun `returns no link when nothing with a link is shared`() = runTest {
+		val store = loggedInStore()
+		val container = temporaryFolder.newFolder("files")
+		val captor = FakeHtmlCaptor(page = html(html = "<html></html>", title = "x"))
+		val saver = makeSaver(store = store, captor = captor, container = container)
+
+		val outcome = saver.run(url = null, fallbackTitle = "Notes", sharedPdf = null)
+
+		assertEquals(SaveSharedOutcome.NoLink, outcome)
+		assertTrue("no network must be attempted without an article URL", server.records.isEmpty())
 	}
 
 	@Test

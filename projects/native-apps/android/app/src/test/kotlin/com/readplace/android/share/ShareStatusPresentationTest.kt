@@ -161,6 +161,15 @@ class ShareStatusPresentationTest {
 	}
 
 	@Test
+	fun `a pdf with no link asks for its web link`() {
+		val status = present(SaveSharedOutcome.PdfNeedsLink)
+		assertEquals("Readplace needs the PDF's web link.", status.message)
+		assertEquals("Open the PDF in your browser and share it from there.", status.subtitle)
+		assertEquals(ShareStatusIcon.LINK, status.icon)
+		assertEquals(ShareStatusTone.WARNING, status.tone)
+	}
+
+	@Test
 	fun `no save action is error`() {
 		val status = present(SaveSharedOutcome.NoSaveAction)
 		assertEquals("The server offered no save action.", status.message)
