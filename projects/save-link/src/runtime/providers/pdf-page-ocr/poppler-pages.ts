@@ -7,6 +7,7 @@ import { parseHTML } from "linkedom";
 import { MAX_PDF_PAGES, type SavePdfImage } from "@packages/crawl-article";
 import type { Logger } from "@packages/logger";
 import type { ReadPositionedPage } from "../../domain/pdf-page-ocr/pdf-page-ocr-handler.types";
+import { recoverGlyphs } from "./recover-glyphs";
 import { positionedText } from "./positioned-text";
 
 type RunPoppler = (command: string, args: string[]) => Promise<Buffer>;
@@ -31,12 +32,32 @@ function hasFigures(list: string): boolean {
 }
 
 export function initPopplerPages(run: RunPoppler) {
+	async function checkGlyphs({ path, range, xml }: { path: string; range: string[]; xml: string }) {
+		if (!/<word\b[^>]*>[^<]*\p{Script=Latin}/u.test(xml)) return undefined;
+		const layout = await run("pdftohtml", [...range, "-xml", "-stdout", "-i", "-nomerge", "-zoom", "1", path]);
+		const glyphs = layout.toString("utf8");
+		if (!glyphs.includes(">�</text>")) return undefined;
+		return recoverGlyphs({
+			xml,
+			glyphs,
+			recognize: async dpi => {
+				const prefix = `${path}-ocr`;
+				await run("pdftoppm", [...range, "-singlefile", "-r", String(dpi), path, prefix]);
+				const table = await run("tesseract", [`${prefix}.ppm`, "stdout", "-l", "script/Latin", "--dpi", String(dpi), "-c", "tessedit_create_tsv=1"]);
+				return table.toString("utf8");
+			},
+		});
+	}
+
 	const readPositionedPage: ReadPositionedPage = ({ buffer, pageIndex }) => withPdf(buffer, async path => {
 		const number = String(pageIndex + 1);
 		const range = ["-f", number, "-l", number];
-		const xml = await run("pdftotext", [...range, "-bbox-layout", "-enc", "UTF-8", path, "-"]);
-		const text = positionedText(xml.toString("utf8"));
-		if (!text || text.needsImage) return text;
+		const output = await run("pdftotext", [...range, "-bbox-layout", "-enc", "UTF-8", path, "-"]);
+		const xml = output.toString("utf8").replace(/[\u2474-\u249B]/gu, digit => digit.normalize("NFKC"));
+		const verified = await checkGlyphs({ path, range, xml }).catch(() => xml);
+		const text = positionedText(verified ?? xml);
+		if (!text) return undefined;
+		if (verified || text.needsImage) return { ...text, needsImage: true };
 		const images = await run("pdfimages", [...range, "-list", path]);
 		return { ...text, needsImage: hasFigures(images.toString("utf8")) };
 	});

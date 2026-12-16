@@ -355,3 +355,44 @@ describe("initPdfPageHtmlConvertHandler", () => {
 		expect(result.semanticHtml).toContain("<h2>Title</h2>");
 	});
 });
+
+describe("preserving OCR text through formatting", () => {
+	const prose = "Examples illustrating the singular and plural forms of the following nouns. ".repeat(4).trim();
+
+	it.each([
+		["contents references", "Nouns .... 54\nVerbs .... 72", "Nouns Verbs"],
+		["a repeated number", "54 and 54", "54"],
+		["a changed date", "October 1968", "October 1986"],
+		["a list before the examples", "алда-тла щепки от алда-дай тесать\nчики-тлэ обрубки", ""],
+	])("keeps the original page when HTML loses %s above the length threshold", async (_, original, formatted) => {
+		const handler = initPdfPageHtmlConvertHandler({
+			convertPageToHtmlWithLlm: stubLlm(`<p>${formatted}</p><p>${prose}</p>`),
+			logger: noopLogger,
+			deepseekCallFailedLog: noopLogger,
+		});
+		const result = await handler({ pageIndex: 58, pageText: `${original}\n\n${prose}` });
+		expect(result).toMatchObject({ applied: false, providerFailed: false, tokens: { input: 100, output: 50 } });
+		expect(result.semanticHtml).toContain(original);
+	});
+
+	it("preserves list structure, escaped text and inline numbers when a footer is removed", async () => {
+		const html = "<ol><li>Fish &amp; chips</li><li>Section <b>54</b></li></ol>";
+		const handler = initPdfPageHtmlConvertHandler({
+			convertPageToHtmlWithLlm: stubLlm(html),
+			logger: noopLogger,
+			deepseekCallFailedLog: noopLogger,
+		});
+		const result = await handler({ pageIndex: 58, pageText: "1. Fish & chips\n2. Section 54\n\n61" });
+		expect(result).toMatchObject({ applied: true, semanticHtml: html });
+	});
+});
+
+it("keeps adjacent numeric table cells distinct when checking OCR content", async () => {
+	const html = "<table><tbody><tr><td>54</td><td>72</td></tr></tbody></table>";
+	const handler = initPdfPageHtmlConvertHandler({
+		convertPageToHtmlWithLlm: stubLlm(html),
+		logger: noopLogger,
+		deepseekCallFailedLog: noopLogger,
+	});
+	expect(await handler({ pageIndex: 8, pageText: "54  72" })).toMatchObject({ applied: true, semanticHtml: html });
+});

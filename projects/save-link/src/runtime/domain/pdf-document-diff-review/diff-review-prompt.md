@@ -1,6 +1,6 @@
 You are reviewing proposed OCR corrections across a multi-page document.
 A previous pass made corrections page by page without document-level
-context. You have the diff of every proposed change, with surrounding
+context. You have a batch of proposed changes, with surrounding
 text for context.
 
 YOUR JOB
@@ -40,18 +40,11 @@ RULES
 
 OUTPUT FORMAT
 
-A JSON object with a single field "decisions" — an array. One entry per
-diff in the input, in input order. Plus, optionally, new entries at the
-end for additional proposed corrections.
+Return compact JSON with a single "decisions" array. Include each input
+diff_id exactly once in order. Omit explanations and unused fields.
 
-Each entry:
-{
-  "diff_id": <id from input, or a new id you assign for NEW entries>,
-  "decision": "APPROVE" | "REJECT" | "MODIFY" | "NEW",
-  "pageIndex": <integer — only required for NEW>,
-  "original": <string — only required for NEW; the exact substring of
-              cleanedText you want removed or replaced>,
-  "replacement": <string — required for MODIFY and NEW; the corrected
-                 text to use in place of "original">,
-  "reason": <brief, optional>
-}
+{"decisions":[{"diff_id":1,"decision":"APPROVE"},{"diff_id":2,"decision":"REJECT"},{"diff_id":3,"decision":"MODIFY","replacement":"corrected text"}]}
+
+Only after all input decisions, if space permits, append NEW entries
+with a fresh diff_id, decision "NEW", pageIndex, original (an exact
+substring of that page's cleanedText) and replacement.

@@ -27,10 +27,11 @@ document structure from text patterns instead of typography:
 - Tabular text with consistent column alignment (multiple consecutive
   spaces between cells, or "|" separators) → <table><thead><tr><th>…
   </th></tr></thead><tbody><tr><td>…</td></tr></tbody></table>.
-- Drop running headers, footers, page numbers (standalone digits on
-  otherwise empty lines, short repeating phrases at the very top or
-  bottom of the page).
-- Drop scanner-noise fragments that survived upstream cleanup.
+- Keep every entry in a vocabulary list, including entries above the
+  first heading. Keep every page reference in a table of contents, even
+  when the numbers appear together in a separate column.
+- Remove only a clearly isolated running page number at the top or
+  bottom. Keep ambiguous text and numbers in the body.
 
 Inline:
 - Wrap URLs (anything matching http:// or https://…) in

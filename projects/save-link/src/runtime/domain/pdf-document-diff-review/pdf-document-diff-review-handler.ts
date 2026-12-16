@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { type DeepseekCallFailedLogLine, describeAiProviderError, deepseekCallFailedLogLine } from "@packages/ai-message";
 import type { Logger } from "@packages/logger";
-import { applyDecisions } from "./apply-decisions";
+import { applyDecisions, type ReviewDecision } from "./apply-decisions";
 import { buildDiffEntries } from "./build-diff-entries";
 import {
 	evaluateGuardrails,
@@ -19,13 +19,10 @@ import type {
 
 const DIFF_REVIEW_PROMPT = readFileSync(join(__dirname, "diff-review-prompt.md"), "utf-8");
 
-/* Cap each LLM call's payload at ~100k tokens. Estimated as 4 chars-per-token,
- * so 400k characters of JSON-encoded payload. Past this we chunk by page and
- * run sequential calls — the diff_id numbering is already document-wide so
- * decisions from different chunks can be merged trivially. */
 const MAX_TOKENS_PER_CALL = 100_000;
 const CHARS_PER_TOKEN = 4;
 const TOKEN_BUDGET_CHARS = MAX_TOKENS_PER_CALL * CHARS_PER_TOKEN;
+const MAX_DIFFS_PER_CALL = 256;
 
 /* Adjacent-page context window. Stage 2 sees the last/first N paragraphs of
  * neighbouring pages so a mid-sentence page break isn't flagged as an error.
@@ -76,46 +73,61 @@ export function initPdfDocumentDiffReviewHandler(deps: {
 			};
 		}
 
-		const chunks = chunkPagesByPayloadSize(input.pages, entries);
+		const chunks = chunkPagesByPayloadSize(input.pages, entries)
+			.flatMap((chunk) => splitByDiffCount(chunk, MAX_DIFFS_PER_CALL));
 		logger.info(`[pdf-document-diff-review] entries=${entries.length} chunks=${chunks.length}`);
 
-		const allDecisions: DiffDecision[] = [];
-		let totalInputTokens = 0;
-		let totalOutputTokens = 0;
+		const allDecisions: ReviewDecision[] = [];
+		const tokens = { input: 0, output: 0 };
+		let reviewed = false;
 		let totalCacheHitInputTokens: number | undefined = 0;
 		let totalCacheMissInputTokens: number | undefined = 0;
-		for (const chunk of chunks) {
-			const userMessage = buildUserMessage({ allPages: input.pages, chunk });
-			try {
-				const result = await reviewDocumentWithLlm({
-					systemPrompt: DIFF_REVIEW_PROMPT,
-					userMessage,
-					maxTokens: 8192,
-				});
-				const parsed = parseDecisions(result.text);
-				if (parsed === null) {
-					logger.warn(`[pdf-document-diff-review] malformed model response — falling back to cleanedText`);
-					return fallbackToCleanedText({ input, providerFailed: false });
+
+		async function review(chunk: PageChunk, canSplit: boolean): Promise<void> {
+			const result = await reviewDocumentWithLlm({
+				systemPrompt: DIFF_REVIEW_PROMPT,
+				userMessage: buildUserMessage({ allPages: input.pages, chunk }),
+				maxTokens: 8192,
+			});
+			tokens.input += result.tokens.input;
+			tokens.output += result.tokens.output;
+			totalCacheHitInputTokens = sumTokens(totalCacheHitInputTokens, result.tokens.cacheHitInput);
+			totalCacheMissInputTokens = sumTokens(totalCacheMissInputTokens, result.tokens.cacheMissInput);
+
+			const parsed = parseDecisions(result.text);
+			if (parsed !== null) {
+				reviewed = true;
+				allDecisions.push(...decisionsForChunk({ chunk, entries, decisions: parsed }));
+			} else if (canSplit && chunk.entries.length > 1) {
+				logger.warn(`[pdf-document-diff-review] malformed model response diffs=${chunk.entries.length} — retrying in halves`);
+				for (const half of splitByDiffCount(chunk, Math.ceil(chunk.entries.length / 2))) {
+					await review(half, false);
 				}
-				allDecisions.push(...parsed);
-				totalInputTokens += result.tokens.input;
-				totalOutputTokens += result.tokens.output;
-				totalCacheHitInputTokens = sumTokens(totalCacheHitInputTokens, result.tokens.cacheHitInput);
-				totalCacheMissInputTokens = sumTokens(totalCacheMissInputTokens, result.tokens.cacheMissInput);
-			} catch (error) {
-				const message = error instanceof Error ? error.message : String(error);
-				logger.warn(`[pdf-document-diff-review] LLM call failed reason=${message} — falling back to cleanedText`);
-				const failure = describeAiProviderError(error);
-				if (failure.kind !== "unknown") {
-					deepseekCallFailedLog.error(deepseekCallFailedLogLine({
-						feature: "pdf-document-diff-review",
-						failure,
-						ids: {},
-					}));
+			} else {
+				logger.warn(`[pdf-document-diff-review] malformed model response diffs=${chunk.entries.length} — keeping cleanedText for this batch`);
+				for (const entry of chunk.entries) {
+					allDecisions.push({ diff_id: entry.diff_id, decision: "KEEP_CLEANED" });
 				}
-				return fallbackToCleanedText({ input, providerFailed: true });
 			}
 		}
+
+		try {
+			for (const chunk of chunks) await review(chunk, true);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			logger.warn(`[pdf-document-diff-review] LLM call failed reason=${message} — falling back to cleanedText`);
+			const failure = describeAiProviderError(error);
+			if (failure.kind !== "unknown") {
+				deepseekCallFailedLog.error(deepseekCallFailedLogLine({
+					feature: "pdf-document-diff-review",
+					failure,
+					ids: {},
+				}));
+			}
+			return fallbackToCleanedText({ input, providerFailed: true, tokens });
+		}
+
+		if (!reviewed) return fallbackToCleanedText({ input, providerFailed: false, tokens });
 
 		const { pages: finalPages, log } = applyDecisions({
 			pages: input.pages,
@@ -137,15 +149,15 @@ export function initPdfDocumentDiffReviewHandler(deps: {
 		});
 		if (rejection !== null) {
 			logger.warn(`[pdf-document-diff-review] document-level guardrail rejected reason=${rejection} — falling back to cleanedText`);
-			return fallbackToCleanedText({ input, providerFailed: false });
+			return fallbackToCleanedText({ input, providerFailed: false, tokens });
 		}
 
-		logger.info(`[pdf-document-diff-review] applied=${log.applied} modified=${log.modified} rejected=${log.rejected} newApplied=${log.newApplied} skipped=${log.skippedReasons.length} inputTokens=${totalInputTokens} outputTokens=${totalOutputTokens} cacheHitInputTokens=${totalCacheHitInputTokens ?? "unknown"} cacheMissInputTokens=${totalCacheMissInputTokens ?? "unknown"} dt=${Date.now() - t0}ms`);
+		logger.info(`[pdf-document-diff-review] applied=${log.applied} modified=${log.modified} rejected=${log.rejected} newApplied=${log.newApplied} skipped=${log.skippedReasons.length} inputTokens=${tokens.input} outputTokens=${tokens.output} cacheHitInputTokens=${totalCacheHitInputTokens ?? "unknown"} cacheMissInputTokens=${totalCacheMissInputTokens ?? "unknown"} dt=${Date.now() - t0}ms`);
 		return {
 			pages: finalPages,
 			applied: true,
 			providerFailed: false,
-			tokens: { input: totalInputTokens, output: totalOutputTokens },
+			tokens,
 		};
 	};
 }
@@ -159,11 +171,13 @@ function sumTokens(total: number | undefined, value: number | undefined): number
 function fallbackToCleanedText(params: {
 	input: PdfDocumentDiffReviewInput;
 	providerFailed: boolean;
+	tokens: { input: number; output: number };
 }): PdfDocumentDiffReviewOutput {
 	return {
 		pages: params.input.pages.map((p) => ({ pageIndex: p.pageIndex, finalText: p.cleanedText })),
 		applied: false,
 		providerFailed: params.providerFailed,
+		...(params.tokens.input + params.tokens.output > 0 ? { tokens: params.tokens } : {}),
 	};
 }
 
@@ -179,6 +193,32 @@ function parseDecisions(text: string): DiffDecision[] | null {
 interface PageChunk {
 	readonly pages: ReadonlyArray<PdfDocumentDiffReviewInput["pages"][number]>;
 	readonly entries: ReadonlyArray<DiffEntry>;
+}
+
+function splitByDiffCount(chunk: PageChunk, limit: number): PageChunk[] {
+	if (chunk.entries.length <= limit) return [chunk];
+	const batches: PageChunk[] = [];
+	for (let i = 0; i < chunk.entries.length; i += limit) {
+		const entries = chunk.entries.slice(i, i + limit);
+		const pageIndices = new Set(entries.map((entry) => entry.pageIndex));
+		batches.push({ entries, pages: chunk.pages.filter((page) => pageIndices.has(page.pageIndex)) });
+	}
+	return batches;
+}
+
+function decisionsForChunk(params: {
+	chunk: PageChunk;
+	entries: readonly DiffEntry[];
+	decisions: readonly DiffDecision[];
+}): DiffDecision[] {
+	const ids = new Set(params.chunk.entries.map((entry) => entry.diff_id));
+	const wholePages = new Set(params.chunk.pages.map((page) => page.pageIndex));
+	for (const entry of params.entries) {
+		if (!ids.has(entry.diff_id)) wholePages.delete(entry.pageIndex);
+	}
+	return params.decisions.filter((decision) => decision.decision === "NEW"
+		? decision.pageIndex !== undefined && wholePages.has(decision.pageIndex)
+		: ids.has(decision.diff_id));
 }
 
 function chunkPagesByPayloadSize(

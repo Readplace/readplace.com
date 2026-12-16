@@ -50,3 +50,59 @@ it("preserves text without dangling images if rendering or storage fails", async
 	const invalid = params.html.replace(">1<", ">-5<");
 	expect(await provider.renderPageImages({ ...params, html: invalid, savePdfImage: jest.fn() })).toContain("<section><p>text</p></section>");
 });
+
+describe("missing glyphs in the PDF text layer", () => {
+	const glyph = Buffer.from('<pdf2xml><page><text>Text on this page</text><text top="10" left="20" width="6" height="10">�</text></page></pdf2xml>');
+	const prefix = '<word xMin="10" xMax="20" yMin="10" yMax="20">so</word>';
+	const suffix = '<word xMin="26" xMax="36" yMin="10" yMax="20">om</word>';
+	function damaged(words: string) {
+		return Buffer.from(`<page width="420" height="600"><block><line>${words}</line><line><word xMin="1" xMax="130" yMin="30" yMax="40">Text in section ⒊2 reads 9⒍11%.</word></line></block></page>`);
+	}
+
+	const match = "5\t1\t1\t1\t1\t1\t60\t33\t48\t24\t95\tfrom";
+	const provider = (words: string, tsv: string) => initPopplerPages(async (command, args) => {
+		if (command === "pdftotext") return damaged(words);
+		if (command === "pdftohtml") return glyph;
+		if (command === "pdftoppm") return Buffer.alloc(0);
+		expect(command).toBe("tesseract");
+		expect(args).toContain("tessedit_create_tsv=1");
+		return Buffer.from(tsv);
+	});
+	const input = { buffer, pageIndex: 0 };
+
+	it.each([
+		[suffix, match, "from"],
+		[prefix, match.replace("60", "30").replace("from", "soft"), "soft"],
+		[prefix + suffix.replace("om", "ware"), match.replace("60", "30").replace("48", "78").replace("from", "software"), "software"],
+	])("repairs only the missing letters in %s", async (words, tsv, expected) => {
+		const result = await provider(words, tsv).readPositionedPage(input);
+		expect(result).toEqual({ html: `<p>${expected} Text in section 3.2 reads 96.11%.</p>`, needsImage: true });
+	});
+
+	it.each([
+		match.replace("95", "94"),
+		match.replace("from", "free"),
+		match.replace("from", "12om"),
+		match.replace("33", "70"),
+		match.replace("48", "72"),
+		match.replace("60", "40"),
+		match.replace("from", "om"),
+		`${match}\n${match}`,
+	])("preserves original text for uncertain OCR %s", async tsv => {
+		const result = await provider(suffix, tsv).readPositionedPage(input);
+		expect(result).toEqual({ html: "<p>om Text in section 3.2 reads 96.11%.</p>", needsImage: true });
+	});
+
+	it("keeps the native page when the missing glyph has no adjoining letters", async () => {
+		expect(await provider("", match).readPositionedPage(input)).toMatchObject({ html: "<p>Text in section 3.2 reads 96.11%.</p>" });
+	});
+
+	it("keeps the native page and requests its image when verification fails", async () => {
+		const reader = initPopplerPages(async command => {
+			if (command === "pdftotext") return damaged(suffix);
+			if (command === "pdftohtml") return glyph;
+			throw new Error("no raster");
+		});
+		expect(await reader.readPositionedPage(input)).toEqual({ html: "<p>om Text in section 3.2 reads 96.11%.</p>", needsImage: true });
+	});
+});

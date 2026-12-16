@@ -1,6 +1,6 @@
 import { noopLogger, type Logger } from "@packages/logger";
 import { initPdfDocumentDiffReviewHandler } from "./pdf-document-diff-review-handler";
-import type { ReviewDocumentWithLlm } from "./pdf-document-diff-review-handler.types";
+import type { DiffEntry, ReviewDocumentWithLlm } from "./pdf-document-diff-review-handler.types";
 
 function llmReturning(
 	text: string,
@@ -126,7 +126,115 @@ describe("initPdfDocumentDiffReviewHandler", () => {
 
 		expect(result.applied).toBe(false);
 		expect(result.pages[0].finalText).toBe("cleaned");
+		expect(result.tokens).toEqual({ input: 200, output: 100 });
 		expect(messages.some((m) => m.includes("malformed model response"))).toBe(true);
+	});
+
+	it("keeps successful reviews around a truncated batch and the exact Stage 1 spans in its failed half", async () => {
+		const original = Array.from({ length: 513 }, (_, i) => `${i === 256 ? "X" : "wrng"} marker${i}`);
+		const cleaned = original.map((_, i) => `word marker${i}`);
+		const calls: number[][] = [];
+		const { logger, messages } = capturingLogger();
+		const handler = initPdfDocumentDiffReviewHandler({
+			deepseekCallFailedLog: noopLogger,
+			logger,
+			reviewDocumentWithLlm: async ({ userMessage }) => {
+				const { diffs }: { diffs: DiffEntry[] } = JSON.parse(userMessage);
+				const first = diffs[0].diff_id;
+				calls.push([first, diffs.length]);
+				if (first === 257) {
+					return { text: '{"decisions":[', tokens: { input: 100, output: 8192, cacheHitInput: 60, cacheMissInput: 40 } };
+				}
+				const decisions: Array<Record<string, unknown>> = diffs.map(({ diff_id }) => ({ diff_id, decision: "REJECT" }));
+				if (first === 385) {
+					decisions.push(
+						{ diff_id: 1, decision: "APPROVE" },
+						{ diff_id: 257, decision: "REJECT" },
+						{ diff_id: 514, decision: "NEW", pageIndex: 0, original: "word marker256", replacement: "oops marker256" },
+					);
+				}
+				return { text: decisionsJson(decisions), tokens: { input: 20, output: 10, cacheHitInput: 8, cacheMissInput: 12 } };
+			},
+		});
+
+		const result = await handler({
+			pages: [{ pageIndex: 0, originalText: original.join(" "), cleanedText: cleaned.join(" ") }],
+		});
+
+		expect(calls).toEqual([[1, 256], [257, 256], [257, 128], [385, 128], [513, 1]]);
+		const expected = [...original.slice(0, 256), ...cleaned.slice(256, 384), ...original.slice(384)];
+		expect(result).toEqual({
+			pages: [{ pageIndex: 0, finalText: expected.join(" ") }],
+			applied: true,
+			providerFailed: false,
+			tokens: { input: 260, output: 16_414 },
+		});
+		expect(messages.find((m) => m.includes("] applied="))).toContain("cacheHitInputTokens=144 cacheMissInputTokens=116");
+	});
+
+	it("retries a malformed review in two halves and accepts NEW only on pages owned by that half", async () => {
+		const calls: number[][] = [];
+		const handler = initPdfDocumentDiffReviewHandler({
+			deepseekCallFailedLog: noopLogger,
+			logger: noopLogger,
+			reviewDocumentWithLlm: async ({ userMessage }) => {
+				const { pages }: { pages: { pageIndex: number }[] } = JSON.parse(userMessage);
+				calls.push(pages.map((p) => p.pageIndex));
+				const tokens = { input: 20, output: 10 };
+				if (pages.length === 2) return { text: '{"decisions":null}', tokens };
+				if (pages[0].pageIndex === 0) {
+					return {
+						text: decisionsJson([
+							{ diff_id: 1, decision: "APPROVE" },
+							{ diff_id: 3, decision: "NEW", pageIndex: 0, original: "tbe", replacement: "the" },
+							{ diff_id: 4, decision: "NEW", pageIndex: 1, original: "cat", replacement: "dog" },
+						]),
+						tokens,
+					};
+				}
+				return { text: decisionsJson([{ diff_id: 2, decision: "REJECT" }]), tokens };
+			},
+		});
+
+		const result = await handler({
+			pages: [
+				{ pageIndex: 0, originalText: "tbe cqt", cleanedText: "tbe cat" },
+				{ pageIndex: 1, originalText: "one cat", cleanedText: "two cat" },
+			],
+		});
+
+		expect(calls).toEqual([[0, 1], [0], [1]]);
+		expect(result).toEqual({
+			pages: [{ pageIndex: 0, finalText: "the cat" }, { pageIndex: 1, finalText: "one cat" }],
+			applied: true,
+			providerFailed: false,
+			tokens: { input: 60, output: 30 },
+		});
+	});
+
+	it("stops on a provider failure during recovery and accounts for completed requests", async () => {
+		let calls = 0;
+		const handler = initPdfDocumentDiffReviewHandler({
+			deepseekCallFailedLog: noopLogger,
+			logger: noopLogger,
+			reviewDocumentWithLlm: async () => {
+				calls += 1;
+				if (calls === 1) return { text: "{", tokens: { input: 20, output: 8192 } };
+				throw new Error("unavailable");
+			},
+		});
+
+		const result = await handler({
+			pages: [{ pageIndex: 0, originalText: "tbe cqt", cleanedText: "the cat" }],
+		});
+
+		expect(calls).toBe(2);
+		expect(result).toEqual({
+			pages: [{ pageIndex: 0, finalText: "the cat" }],
+			applied: false,
+			providerFailed: true,
+			tokens: { input: 20, output: 8192 },
+		});
 	});
 
 	it("falls back to cleanedText when the model response is JSON but the schema fails", async () => {
@@ -258,6 +366,7 @@ describe("initPdfDocumentDiffReviewHandler", () => {
 		expect(result.applied).toBe(false);
 		expect(result.providerFailed).toBe(false);
 		expect(result.pages[0].finalText).toBe("");
+		expect(result.tokens).toEqual({ input: 200, output: 100 });
 		expect(messages.some((m) => m.includes("document-level guardrail rejected"))).toBe(true);
 	});
 

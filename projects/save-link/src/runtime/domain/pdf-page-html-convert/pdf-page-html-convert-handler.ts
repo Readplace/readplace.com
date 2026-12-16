@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { parseHTML } from "linkedom";
+import { checkDigitsPreserved } from "../pdf-page-llm-cleanup/guardrails";
 import { type DeepseekCallFailedLogLine, describeAiProviderError, deepseekCallFailedLogLine, estimateOutputTokens } from "@packages/ai-message";
 import type { Logger } from "@packages/logger";
 import { escapeHtmlText } from "@packages/crawl-article";
@@ -121,21 +123,39 @@ function paragraphFallback(input: PdfPageHtmlConvertInput): Omit<PdfPageHtmlConv
 
 function guardrailReason(params: { pageText: string; semanticHtml: string }): string | null {
 	if (params.semanticHtml.length === 0) return "empty-output";
-	// `inputVisible` is guaranteed > 0: the handler short-circuits whitespace-
-	// only input before any LLM call, so this function only runs with text-
-	// bearing input. The retention check restructured as `>=` returns null on
-	// the truthy path; the explicit `return` on the falsy path avoids the V8
-	// block-coverage phantom branch the `if (x < y) return Z; return null;`
-	// pattern triggered. See https://v8.dev/blog/javascript-code-coverage.
-	const inputVisible = visibleTextLength(params.pageText);
-	const outputVisible = visibleTextLength(stripTags(params.semanticHtml));
-	const retention = outputVisible / inputVisible;
-	if (retention >= MIN_TEXT_RETENTION) return null;
-	return "text-loss-exceeded";
+	const { document } = parseHTML(`<html><body>${params.semanticHtml}</body></html>`);
+	for (const list of document.querySelectorAll("ol")) {
+		for (const [i, item] of Array.from(list.children).entries()) item.prepend(`${i + 1}. `);
+	}
+	for (const cell of document.querySelectorAll("td, th, br")) cell.after(" ");
+
+	const before = params.pageText.trim();
+	const after = document.body.innerText;
+	const retention = visibleTextLength(after) / visibleTextLength(before);
+	if (retention < MIN_TEXT_RETENTION) return "text-loss-exceeded";
+	const withoutFolio = before.replace(/^\d+\s*\n|\n\s*\d+$/u, "");
+	if (!checkDigitsPreserved({ before, after }) && !checkDigitsPreserved({ before: withoutFolio, after })) {
+		return "digits-mutated";
+	}
+	if (missingPassage({ before, after })) return "missing-passage";
+	return null;
 }
 
-function stripTags(html: string): string {
-	return html.replace(/<[^>]+>/g, " ");
+function missingPassage({ before, after }: { before: string; after: string }): boolean {
+	const words = (text: string) => text.normalize("NFC").toLowerCase().matchAll(/\p{L}[\p{L}\p{M}]*/gu);
+	const remaining = new Map<string, number>();
+	for (const [word] of words(after)) remaining.set(word, (remaining.get(word) ?? 0) + 1);
+	let missing = 0;
+	for (const [word] of words(before)) {
+		const count = remaining.get(word);
+		if (count) {
+			remaining.set(word, count - 1);
+			missing = 0;
+		} else if (++missing >= 6) {
+			return true;
+		}
+	}
+	return false;
 }
 
 function visibleTextLength(text: string): number {

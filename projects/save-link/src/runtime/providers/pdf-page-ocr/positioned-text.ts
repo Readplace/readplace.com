@@ -93,9 +93,17 @@ function tableRows(words: Word[]): Row[] {
 	return rows;
 }
 
+function aligned({ column, cell }: { column: Cell; cell: Cell }): boolean {
+	const left = cell.left - column.left;
+	const right = cell.right - column.right;
+	if (Math.min(Math.abs(left), Math.abs(right)) < 5) return true;
+	const narrower = Math.min(cell.right - cell.left, column.right - column.left);
+	return narrower < 25 && Math.abs(left + right) < 2;
+}
+
 function padColumn({ grid, cells }: { grid: Cell[]; cells: Cell[] }): Cell[] {
 	if (grid.length !== cells.length + 1) return cells;
-	const gap = cells.findIndex((cell, index) => cell.left > grid[index].left + 5);
+	const gap = cells.findIndex((cell, index) => cell.left > grid[index].left + 5 && !aligned({ column: grid[index], cell }));
 	if (gap <= 0) return cells;
 	const padded = cells.slice();
 	padded.splice(gap, 0, { ...grid[gap], html: "" });
@@ -106,11 +114,23 @@ function sharedColumns({ first, next }: { first: Cell[]; next: Cell[] }): Cell[]
 	const [grid, cells] = first.length >= next.length ? [first, next] : [next, first];
 	if (cells.length < 3) return undefined;
 	const padded = padColumn({ grid, cells });
-	const aligned = grid.length === padded.length && grid.every((cell, index) => {
-		const other = padded[index];
-		return Math.min(Math.abs(cell.left - other.left), Math.abs(cell.right - other.right)) < 5;
-	});
-	return aligned ? grid : undefined;
+	return grid.length === padded.length && grid.every((column, index) => aligned({ column, cell: padded[index] }))
+		? grid : undefined;
+}
+
+function alignedTotal(grid: Cell[], rows: Row[], end: number): boolean {
+	const row = rows[end];
+	if (row.cells.length !== 2 || !/^\p{N}[\p{N},.]*$/u.test(row.cells[1].html)) return false;
+	const last = rows[end - 1].words[0].middle;
+	const spacing = last - rows[end - 2].words[0].middle;
+	if (row.words[0].middle - last > spacing * 1.35) return false;
+	const [label, amount] = row.cells;
+	const index = grid.findIndex((column, i) => i + 1 < grid.length &&
+		aligned({ column, cell: label }) && aligned({ column: grid[i + 1], cell: amount }));
+	if (index === -1) return false;
+	row.cells = grid.map(column => ({ ...column, html: "" }));
+	row.cells.splice(index, 2, label, amount);
+	return true;
 }
 
 function tablesByWord(rows: Row[]): Map<Word, Row[]> {
@@ -124,6 +144,7 @@ function tablesByWord(rows: Row[]): Map<Word, Row[]> {
 			grid = shared;
 			end++;
 		}
+		if (end - start >= 2 && end < rows.length && alignedTotal(grid, rows, end)) end++;
 		if (end - start >= 3) {
 			const table = rows.slice(start, end);
 			for (const row of table) {
@@ -134,6 +155,40 @@ function tablesByWord(rows: Row[]): Map<Word, Row[]> {
 		start = end;
 	}
 	return byWord;
+}
+
+function columnLayout(blocks: Word[][]) {
+	const spans = blocks.filter(words => words.length > 0).map(words => ({
+		words,
+		left: words.reduce((x, word) => Math.min(x, word.left), Infinity),
+		right: words.reduce((x, word) => Math.max(x, word.right), -Infinity),
+		top: words.reduce((y, word) => Math.min(y, word.middle - word.height / 2), Infinity),
+		bottom: words.reduce((y, word) => Math.max(y, word.middle + word.height / 2), -Infinity),
+	}));
+	const start = Math.min(...spans.map(span => span.left));
+	const end = Math.max(...spans.map(span => span.right));
+	const middle = (start + end) / 2;
+	const left = spans.filter(span => span.right < middle);
+	const right = spans.filter(span => span.left > middle);
+	const wide = (span: typeof spans[number]) => span.right - span.left >= (end - start) / 4;
+	const leftBody = left.filter(wide);
+	const rightBody = right.filter(wide);
+	if (leftBody.length < 2 || rightBody.length < 2) return undefined;
+	const staggered = leftBody.some(a => rightBody.some(b =>
+		a.top < b.bottom && b.top < a.bottom && Math.abs(a.top - b.top) > 1,
+	));
+	if (!staggered) return undefined;
+	const body = left.concat(right);
+	const top = Math.min(...body.map(span => span.top));
+	const bottom = Math.max(...body.map(span => span.bottom));
+	const spanning = spans.filter(span => span.left <= middle && span.right >= middle);
+	if (spanning.some(span => span.bottom > top && span.top < bottom)) return undefined;
+	return {
+		header: spanning.filter(span => span.bottom <= top).map(span => span.words),
+		left: left.map(span => span.words),
+		right: right.map(span => span.words),
+		footer: spanning.filter(span => span.top >= bottom).map(span => span.words),
+	};
 }
 
 function proseColumns(blocks: Word[][]): Word[][] {
@@ -182,10 +237,18 @@ function paragraph(words: Word[]): string {
 	return `<p>${html}</p>`;
 }
 
-function renderBlocks(blocks: Word[][], tables: Map<Word, Row[]>): string {
+interface Fragment {
+	anchor: Word;
+	html: string;
+	table: boolean;
+}
+
+function renderBlocks(blocks: Word[][], inSection: boolean): Fragment[] {
+	const tables = tablesByWord(tableRows(blocks.flat()));
+	const sortByPosition = inSection || tables.size > 0;
 	const emitted = new Set<Row[]>();
-	const fragments: { anchor: Word; html: string }[] = [];
-	for (const block of tables.size === 0 ? proseColumns(blocks) : blocks) {
+	const fragments: Fragment[] = [];
+	for (const block of sortByPosition ? blocks : proseColumns(blocks)) {
 		const prose: Word[] = [];
 		for (const word of block) {
 			const table = tables.get(word);
@@ -197,17 +260,31 @@ function renderBlocks(blocks: Word[][], tables: Map<Word, Row[]>): string {
 				for (const row of table) {
 					html += `<tr>${row.cells.map(cell => `<td>${cell.html}</td>`).join("")}</tr>`;
 				}
-				fragments.push({ anchor: table[0].words[0], html: `${html}</tbody></table>` });
+				fragments.push({ anchor: table[0].words[0], html: `${html}</tbody></table>`, table: true });
 			}
 		}
 		if (prose.length > 0) {
-			fragments.push({ anchor: prose[0], html: paragraph(prose) });
+			fragments.push({ anchor: prose[0], html: paragraph(prose), table: false });
 		}
 	}
-	if (tables.size > 0) {
+	if (sortByPosition) {
 		fragments.sort((a, b) => a.anchor.middle - b.anchor.middle || a.anchor.left - b.anchor.left);
 	}
-	return fragments.map(fragment => fragment.html).join("");
+	return fragments;
+}
+
+function startsWithCaptionedTable(section: Fragment[]): boolean {
+	return section.length >= 2 && section[0].table && /^Table\b/iu.test(section[1].anchor.text);
+}
+
+function readingOrder(blocks: Word[][]): Fragment[] {
+	const layout = columnLayout(blocks);
+	if (!layout) return renderBlocks(blocks, false);
+	const left = renderBlocks(layout.left, true);
+	const right = renderBlocks(layout.right, true);
+	const tables = startsWithCaptionedTable(left) && startsWithCaptionedTable(right)
+		? [...left.splice(0, 2), ...right.splice(0, 2)] : [];
+	return [...renderBlocks(layout.header, true), ...tables, ...left, ...right, ...renderBlocks(layout.footer, true)];
 }
 
 export function positionedText(xml: string): { html: string; needsImage: boolean } | undefined {
@@ -231,9 +308,9 @@ export function positionedText(xml: string): { html: string; needsImage: boolean
 	const readable = Array.from(text.matchAll(/[\p{L}\p{N}]/gu)).length;
 	const broken = Array.from(text.matchAll(/[\p{Co}\uFFFD]/gu)).length;
 	if (readable < 24 || broken * 10 > readable) return undefined;
-	const tables = tablesByWord(tableRows(words));
+	const fragments = readingOrder(blocks);
 	return {
-		html: renderBlocks(blocks, tables),
-		needsImage: tables.size > 0 || broken > 0 || /[=+∑∏√∫∈≥≤±→⊗∥∞∂×]/u.test(text),
+		html: fragments.map(fragment => fragment.html).join(""),
+		needsImage: fragments.some(fragment => fragment.table) || broken > 0 || /[=+∑∏√∫∈≥≤±→⊗∥∞∂×]/u.test(text),
 	};
 }

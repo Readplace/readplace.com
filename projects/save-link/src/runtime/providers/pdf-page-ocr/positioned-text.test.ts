@@ -1,7 +1,7 @@
 import { positionedText } from "./positioned-text";
 
-function word(text: string, [x, y]: [number, number]): string {
-	return `<word xMin="${x}" yMin="${y}" xMax="${x + 10}" yMax="${y + 10}">${text}</word>`;
+function word(text: string, [x, y]: [number, number], width = 10): string {
+	return `<word xMin="${x}" yMin="${y}" xMax="${x + width}" yMax="${y + 10}">${text}</word>`;
 }
 
 function block(...lines: string[]): string {
@@ -69,6 +69,128 @@ describe("positionedText", () => {
 				html: `<p>The mean delay is obtained by</p><p>${problem}</p>`,
 				needsImage: true,
 			});
+		}
+	});
+
+	it("reads both columns between a spanning title and a centered page number", () => {
+		const xml = page(
+			block(word("Recovering text from PDFs", [10, 5], 220)),
+			block(word("Authors", [90, 20], 60)),
+			block(word("Abstract", [35, 45], 50)),
+			block(word("gibberish.", [130, 45], 100), word("The source", [130, 57], 80)),
+			block(word("First paragraph.", [10, 60], 100)),
+			block(word("presents a challenge.", [130, 75], 100)),
+			block(word("Text is either unavailable or", [10, 85], 100)),
+			block(word("78", [115, 120])),
+			block(word("Footnote", [130, 100], 50)),
+			block(word("Proceedings of the conference", [10, 135], 220)),
+		);
+		expect(positionedText(xml)).toEqual({
+			html: "<p>Recovering text from PDFs</p><p>Authors</p><p>Abstract</p>" +
+				"<p>First paragraph.</p><p>Text is either unavailable or</p>" +
+				"<p>gibberish. The source</p><p>presents a challenge.</p><p>Footnote</p>" +
+				"<p>78</p><p>Proceedings of the conference</p>",
+			needsImage: false,
+		});
+	});
+
+	it("keeps side-by-side tables with their own captions and prose", () => {
+		const xml = page(
+			block(word("n", [10, 10]), word("niv", [10, 25]), word("yrk", [10, 40])),
+			block(word("1", [40, 10]), word("10", [40, 25]), word("17", [40, 40])),
+			block(word("2", [70, 10]), word("33", [70, 25]), word("29", [70, 40])),
+			block(word("Language", [130, 10], 45), word("Unique characters", [130, 25], 55), word("Words", [130, 40], 30)),
+			block(word("Table 1. Proportions", [10, 55], 100)),
+			block(word("yrk", [220, 10]), word("68", [220, 25]), word("1530", [220, 40])),
+			block(word("Table 2. Counts", [130, 55], 100), word("by language", [130, 67], 60)),
+			block(word("Experiments demonstrate", [10, 75], 100)),
+			block(word("niv", [190, 10]), word("81", [190, 25]), word("1430", [190, 40])),
+			block(word("our approach.", [130, 90], 100)),
+		);
+		expect(positionedText(xml)).toEqual({
+			html: "<table><tbody>" +
+				"<tr><td>n</td><td>1</td><td>2</td></tr>" +
+				"<tr><td>niv</td><td>10</td><td>33</td></tr>" +
+				"<tr><td>yrk</td><td>17</td><td>29</td></tr>" +
+				"</tbody></table><p>Table 1. Proportions</p>" +
+				"<table><tbody>" +
+				"<tr><td>Language</td><td>niv</td><td>yrk</td></tr>" +
+				"<tr><td>Unique characters</td><td>81</td><td>68</td></tr>" +
+				"<tr><td>Words</td><td>1430</td><td>1530</td></tr>" +
+				"</tbody></table><p>Table 2. Counts by language</p>" +
+				"<p>Experiments demonstrate</p><p>our approach.</p>",
+			needsImage: true,
+		});
+	});
+
+	it("retains source order for synchronized pairs and for a heading crossing the body", () => {
+		for (const offset of [0, 5]) {
+			const xml = page(
+				block(word("Comparing translations", [10, 5], 220)),
+				block(word("First source", [10, 30], 100)),
+				block(word("First translation", [130, 30 + offset], 100)),
+				block(word("Another example", [10, 50], 220)),
+				block(word("Second source", [10, 70], 100)),
+				block(word("Second translation", [130, 70 + offset], 100)),
+			);
+			expect(positionedText(xml)?.html).toBe(
+				"<p>Comparing translations</p><p>First source</p><p>First translation</p>" +
+				"<p>Another example</p><p>Second source</p><p>Second translation</p>",
+			);
+		}
+	});
+
+	it("keeps centered lines of wrapped descriptions together in a timeline", () => {
+		const xml = page(
+			block(word("First event", [10, 10], 70), word("occurred on", [20, 25], 50), word("the first day", [15, 40], 60)),
+			block(word("Second event", [110, 10], 70), word("took place on", [120, 25], 50), word("the next day", [115, 40], 60)),
+			block(word("Final event", [210, 10], 70), word("took place on", [220, 25], 50), word("the last day", [215, 40], 60)),
+		);
+		expect(positionedText(xml)).toEqual({
+			html: "<p>First event occurred on the first day</p><p>Second event took place on the next day</p>" +
+				"<p>Final event took place on the last day</p>",
+			needsImage: false,
+		});
+	});
+
+	it("keeps centered values aligned across a missing note and an adjacent total", () => {
+		const xml = page(
+			block(word("Language", [10, 10], 30), word("ger", [20, 25])),
+			block(word("Note", [55, 10])),
+			block(word("Period", [80, 10], 35), word("1999", [105, 25]), word("Sum", [105, 45])),
+			block(word("Lines", [130, 10], 30), word("1,234", [140, 25], 20), word("1,234", [140, 45], 20)),
+			block(word("Code", [180, 10]), word("de", [180, 25])),
+		);
+		expect(positionedText(xml)).toEqual({
+			html: "<table><tbody>" +
+				"<tr><td>Language</td><td>Note</td><td>Period</td><td>Lines</td><td>Code</td></tr>" +
+				"<tr><td>ger</td><td></td><td>1999</td><td>1,234</td><td>de</td></tr>" +
+				"<tr><td></td><td></td><td>Sum</td><td>1,234</td><td></td></tr>" +
+				"</tbody></table>",
+			needsImage: true,
+		});
+	});
+
+	it("leaves captions and distant page numbers outside the grid", () => {
+		for (const [label, value, x, y] of [
+			["Table", "1", 55, 55],
+			["Chapter", "2", 40, 105],
+			["Source", "Archive", 40, 55],
+		] as const) {
+			const xml = page(
+				block(word("Time", [10, 10]), word("Noon", [10, 25]), word("Dusk", [10, 40])),
+				block(word("Place", [40, 10]), word("Park", [40, 25]), word("City", [40, 40])),
+				block(word("Count", [70, 10]), word("3", [70, 25]), word("7", [70, 40])),
+				block(word(label, [x, y])),
+				block(word(value, [70, y])),
+			);
+			expect(positionedText(xml)?.html).toBe(
+				"<table><tbody>" +
+				"<tr><td>Time</td><td>Place</td><td>Count</td></tr>" +
+				"<tr><td>Noon</td><td>Park</td><td>3</td></tr>" +
+				"<tr><td>Dusk</td><td>City</td><td>7</td></tr>" +
+				`</tbody></table><p>${label}</p><p>${value}</p>`,
+			);
 		}
 	});
 
