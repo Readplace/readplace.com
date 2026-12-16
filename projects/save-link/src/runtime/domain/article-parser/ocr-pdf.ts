@@ -148,7 +148,7 @@ export function initOcrPdf(deps: {
 
 	return async ({ buffer, url, scope, chargeOcrPages, onProgress }): Promise<PdfExtractResult> => {
 		const t0 = Date.now();
-		logger.info(`[ocr-pdf] start url=${url} bytes=${buffer.length}`);
+		logger.info(`[ocr-pdf] start bytes=${buffer.length}`);
 
 		if (scope.kind === "account") {
 			const stored = await findStoredParse(scope);

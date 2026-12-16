@@ -16,6 +16,7 @@ import type { LogThumbnailNotDelivered } from "./extract-thumbnail";
 import { initCrawlFetch } from "./crawl-fetch";
 import type { CurlFetch } from "./curl-fetch";
 import { redirectable, type RedirectableFetch } from "./follow-redirects";
+import { deriveTitleFromUrl } from "./pdf-html-helpers";
 import type { FetchH2 } from "./h2-fetch";
 import type { ChargeOcrPages, ExtractPdf, ParsedPdfScope } from "./pdf-extract.types";
 import { UserIdSchema } from "@packages/article-state-types";
@@ -1854,6 +1855,44 @@ describe("parsePdfFromBuffer", () => {
 		);
 	});
 
+	it("hands the extractor the destination of a redirected PDF while the failure log keeps both URLs", async () => {
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "failed", reason: PDF_EXTRACT_FAILURE_REASON }));
+
+		await parsePdfFromBuffer({ chargeOcrPages: allowOcrPages,
+			buffer: PDF_MAGIC_BUFFER,
+			bodyHash: createHash("sha256").update(PDF_MAGIC_BUFFER).digest("hex"),
+			response: await respondedFrom(DESTINATION_URL),
+			url: WRAPPER_URL,
+			maxPdfBytes: PDF_BYTES_CAP,
+			extractPdf,
+			scope: { kind: "none" },
+			logWarn: () => {},
+			logInfo: () => {},
+			logError: noopLogError,
+		});
+
+		expect(extractPdf.mock.calls[0][0].url).toBe(DESTINATION_URL);
+	});
+
+	it("hands the extractor the requested URL when the response carries no URL", async () => {
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "fetched", html: "<p>ok</p>", title: "ok" }));
+
+		await parsePdfFromBuffer({ chargeOcrPages: allowOcrPages,
+			buffer: PDF_MAGIC_BUFFER,
+			bodyHash: createHash("sha256").update(PDF_MAGIC_BUFFER).digest("hex"),
+			response: htmlResponse(),
+			url: "https://example.com/doc.pdf",
+			maxPdfBytes: PDF_BYTES_CAP,
+			extractPdf,
+			scope: { kind: "none" },
+			logWarn: () => {},
+			logInfo: () => {},
+			logError: noopLogError,
+		});
+
+		expect(extractPdf.mock.calls[0][0].url).toBe("https://example.com/doc.pdf");
+	});
+
 	it("returns the extracted html with captured validators on success", async () => {
 		const extractPdf: ExtractPdf = async () => ({
 			kind: "fetched",
@@ -1905,6 +1944,7 @@ describe("parsePdfFromBuffer", () => {
 		});
 
 		expect(extractPdf.mock.calls[0][0].scope).toEqual(scope);
+		expect(extractPdf.mock.calls[0][0].url).toBe("https://example.com/doc.pdf");
 	});
 
 	it("forwards the onProgress callback through to the extractor", async () => {
@@ -3371,7 +3411,7 @@ describe("a PDF the render tier already fetched", () => {
 
 	it("stamps the render tier's final URL, validators and status on the result", async () => {
 		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => extracted);
-		const { crawlArticle } = initPrefetchedCrawl({ extractPdf });
+		const { crawlArticle, crawlFetch } = initPrefetchedCrawl({ extractPdf });
 
 		const result = await crawlArticle({
 			chargeOcrPages: allowOcrPages,
@@ -3386,6 +3426,8 @@ describe("a PDF the render tier already fetched", () => {
 			},
 		});
 
+		expect(crawlFetch).not.toHaveBeenCalled();
+		expect(extractPdf.mock.calls[0][0].url).toBe("https://cdn.example.com/report.pdf");
 		expect(result).toMatchObject({
 			status: "fetched",
 			finalUrl: "https://cdn.example.com/report.pdf",
@@ -3504,5 +3546,47 @@ describe("main-document fetch diagnostics", () => {
 			expect(JSON.parse(sink.mock.calls[0][0])).toMatchObject({ level, reason: `pdf extraction failed: ${reason}` });
 			expect(logError).not.toHaveBeenCalled();
 		}
+	});
+});
+
+describe("a PDF reached through a newsletter tracking link", () => {
+	const TRACKING_URL = "https://tracking.example/CL0/aHR0cHM6Ly90aW0uYmxvZy80LWhvdXItYm9keS5wZGY/1/abc";
+
+	function trackingFetch(destination: string): typeof fetch {
+		return async (input) =>
+			String(input) === TRACKING_URL
+				? new Response(null, { status: 302, headers: { location: destination } })
+				: new Response(PDF_MAGIC_BUFFER, { status: 200, headers: { "content-type": "application/pdf" } });
+	}
+
+	const titleFromUrl: ExtractPdf = async ({ url }) => {
+		const title = deriveTitleFromUrl(url);
+		return { kind: "fetched", title, html: `<html><head><title>${title}</title></head><body><h1>${title}</h1></body></html>` };
+	};
+
+	it.each([
+		{ destination: "https://files.example/books/4-hour-body.pdf" },
+		{ destination: "https://files.example/books/4-hour-body.pdf?X-Amz-Signature=abc123&X-Amz-Expires=300" },
+	])("titles the PDF from its destination $destination", async ({ destination }) => {
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(titleFromUrl);
+		const crawlArticle = initCrawl({ fetch: trackingFetch(destination), extractPdf });
+
+		const result = await crawlArticle({ chargeOcrPages: allowOcrPages, url: TRACKING_URL });
+
+		expect(extractPdf.mock.calls[0][0].url).toBe(destination);
+		assert(result.status === "fetched");
+		expect(result.html).toContain("<h1>4 hour body</h1>");
+	});
+
+	it("titles a directly saved PDF the same way", async () => {
+		const destination = "https://files.example/books/4-hour-body.pdf";
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(titleFromUrl);
+		const crawlArticle = initCrawl({ fetch: trackingFetch(destination), extractPdf });
+
+		const result = await crawlArticle({ chargeOcrPages: allowOcrPages, url: destination });
+
+		expect(extractPdf.mock.calls[0][0].url).toBe(destination);
+		assert(result.status === "fetched");
+		expect(result.html).toContain("<h1>4 hour body</h1>");
 	});
 });
