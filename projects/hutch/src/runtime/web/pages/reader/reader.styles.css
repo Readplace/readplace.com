@@ -3,6 +3,12 @@
   flex: 1 1 auto;
 }
 
+@media (max-height: 630px) {
+  .reader .article-delete__decisions .confirm-popover__illustration {
+    display: none;
+  }
+}
+
 .reader__offline-banner {
   max-width: 720px;
   margin: 16px auto 0;

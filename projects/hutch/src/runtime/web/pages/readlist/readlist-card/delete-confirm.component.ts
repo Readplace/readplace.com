@@ -132,14 +132,19 @@ export function renderDeleteMenuItems(deletion: ArticleDeletion): string {
 	});
 }
 
-const DELETE_CONFIRM_ACTIONS_TEMPLATE = `<form class="confirm-popover__actions" method="POST" action="{{url}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="{{swap}}">
+const CANCEL_BUTTON = `<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="delete-cancel" autofocus>{{t "popover.cancel"}}</button>`;
+const SKIP_BUTTON = `<button class="btn btn--neutral" type="submit" name="ack" value="{{ackNever}}" aria-describedby="{{neverHelpId}}" data-test-action="delete-confirm-never">{{copy.never}}</button>`;
+
+function deleteConfirmActionsTemplate(surface: DeletionSurface): string {
+	const neutralButtons = surface === "reader" ? [CANCEL_BUTTON, SKIP_BUTTON] : [SKIP_BUTTON, CANCEL_BUTTON];
+	return `<form class="confirm-popover__actions" method="POST" action="{{url}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="{{swap}}">
 	<div class="confirm-popover__buttons">
-		<button class="btn btn--neutral" type="submit" name="ack" value="{{ackNever}}" aria-describedby="{{neverHelpId}}" data-test-action="delete-confirm-never">{{copy.never}}</button>
-		<button class="btn btn--neutral" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" data-test-action="delete-cancel" autofocus>{{t "popover.cancel"}}</button>
+		${neutralButtons.join("")}
 		<button class="btn btn--primary" type="submit" data-test-action="delete-confirm">{{copy.commit}}</button>
 	</div>
 	<p class="article-delete__never-help" id="{{neverHelpId}}" data-test-delete-never-help>{{copy.neverHelp}}</p>
 </form>`;
+}
 
 function titleSourceId(input: { surface: DeletionSurface; articleId: string }): string {
 	return input.surface === "reader" ? READER_TITLE_ID : articleTitleId(input.articleId);
@@ -164,8 +169,9 @@ export function renderDeleteConfirm(input: {
 		subheading: input.title,
 		subheadingFrom: titleSourceId({ surface: input.surface, articleId: input.confirm.articleId }),
 		body: copy.body,
+		close: input.surface === "reader" ? {} : undefined,
 		illustrationHtml: input.illustrationHtml,
-		actionsHtml: render(DELETE_CONFIRM_ACTIONS_TEMPLATE, {
+		actionsHtml: render(deleteConfirmActionsTemplate(input.surface), {
 			copy,
 			url: trackedDeletionUrl({ url: input.confirm.url, surface: input.surface }),
 			swap: DELETION_SWAP[input.surface],

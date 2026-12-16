@@ -219,7 +219,7 @@ describe("renderDeleteMenuItems", () => {
 		expect(itemsFor(card).querySelector("button")?.textContent).toBe("Remove from Hand Picked");
 		const reader = itemsFor(buildArticleDeletion({ ...input, surface: "reader", acknowledged: true }));
 		const forms = Array.from(reader.querySelectorAll("form"));
-		expect(forms.map(form => form.querySelector("button")?.textContent)).toEqual(["Remove from Hand Picked", "Delete from ALL readlists"]);
+		expect(forms.map(form => form.querySelector("button")?.textContent)).toEqual(["Remove from Hand Picked", "Delete from EVERY readlist"]);
 		expect(forms.map(form => new URL(form.getAttribute("action") ?? "", "https://internal.invalid").pathname)).toEqual([
 			"/queue/abc123/delete", "/queue/abc123/delete-all",
 		]);
@@ -374,7 +374,7 @@ describe("renderDeleteFallback", () => {
 		expect(plain.hasAttribute("name")).toBe(false);
 		expect([never.getAttribute("name"), never.getAttribute("value")]).toEqual(["ack", DELETE_ACK_NEVER]);
 		expect(doc.getElementById(never.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-			"This skips the question only when you delete an article from all readlists.",
+			"“Ok, don't ask again” turns off this warning for future deletions from the reader.",
 		);
 	});
 

@@ -82,13 +82,13 @@ async function wideMenuGeometry(page: Page): Promise<void> {
 	const items = await menuItems(page);
 	assert.deepEqual(
 		items.map((item) => item.label),
-		["Send to Kindle", "Email me the EPUB", "Delete from ALL readlists"],
+		["Send to Kindle", "Email me the EPUB", "Delete from EVERY readlist"],
 		"a wide toolbar keeps Share and Download on the row, so its menu holds only the sends and Delete",
 	);
 }
 
 async function compactMenuGeometry(page: Page): Promise<void> {
-	await compactMenuHolds(page, ["Share", "Download EPUB", "Send to Kindle", "Email me the EPUB", "Delete from ALL readlists"]);
+	await compactMenuHolds(page, ["Share", "Download EPUB", "Send to Kindle", "Email me the EPUB", "Delete from EVERY readlist"]);
 }
 
 async function compactMenuHolds(page: Page, labels: string[]): Promise<void> {
@@ -115,8 +115,14 @@ async function confirmGeometry(page: Page): Promise<void> {
 		"delete-cancel",
 		"the confirmation opens on Cancel",
 	);
-	for (const action of ["delete-confirm-never", "delete-cancel", "delete-confirm"]) {
+	const close = await measuredBox(page, `${OPEN_CONFIRM} [data-test-action="delete-dismiss"]`);
+	assert.ok(close.x > panel.x + panel.width / 2 && close.y >= panel.y && close.y < panel.y + 44, "the close control sits at the top right");
+	const cancel = await measuredBox(page, `${OPEN_CONFIRM} [data-test-action="delete-cancel"]`);
+	const help = await measuredBox(page, `${OPEN_CONFIRM} [data-test-delete-never-help]`);
+	assert.ok(help.y + help.height <= panel.y + panel.height, "the explanation must be visible below the actions");
+	for (const action of ["delete-cancel", "delete-confirm-never", "delete-confirm"]) {
 		const control = await measuredBox(page, `${OPEN_CONFIRM} [data-test-action="${action}"]`);
+		assert.ok(control.x >= cancel.x, "Cancel must be the leftmost action");
 		assert.ok(control.height >= 44, `${action} must be a 44px target, measured ${control.height}`);
 		assert.ok(control.x >= panel.x && control.x + control.width <= panel.x + panel.width, `${action} must fit the panel`);
 	}
@@ -197,7 +203,7 @@ for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as con
 				await captureCheckpoint(page, menuCheckpoint(`reader-menu-${label}`, async (page) => {
 					await panelHangsFromTheToggle(page);
 					const actions = (await menuItems(page)).slice(-2);
-					assert.deepEqual(actions.map(item => item.label), ["Remove from Hand Picked", "Delete from ALL readlists"]);
+					assert.deepEqual(actions.map(item => item.label), ["Remove from Hand Picked", "Delete from EVERY readlist"]);
 				}));
 			});
 		}

@@ -138,7 +138,7 @@ describe("Deleting an article from the owner reader", () => {
 
 			const doc = parse((await agent.get(`/queue/${articleId}/view`)).text);
 
-			expect(readerMenu(doc).querySelector("[data-test-action=delete]")?.textContent).toBe("Delete from ALL readlists");
+			expect(readerMenu(doc).querySelector("[data-test-action=delete]")?.textContent).toBe("Delete from EVERY readlist");
 		});
 
 		it("renders the confirmation once, in a container under <main> and outside every polled region", async () => {
@@ -154,13 +154,16 @@ describe("Deleting an article from the owner reader", () => {
 			assert(panel, "the confirmation must be rendered");
 			expect(panel.parentElement?.parentElement?.tagName).toBe("MAIN");
 			expect(panel.closest("[hx-get], [hx-trigger]")).toBeNull();
+			expect(Array.from(panel.querySelectorAll("form button"), button => button.textContent)).toEqual([
+				"Cancel", "Ok, don't ask again", "Ok",
+			]);
 			const section = doc.getElementById(`confirm-remove-${articleId}`);
 			assert(section, "the in-page question must be rendered beside the panel");
 			expect(section.parentElement).toBe(panel.parentElement);
 			for (const question of [panel, section]) {
-				expect(question.querySelector("h2")?.textContent).toBe("Delete this article from all readlists?");
+				expect(question.querySelector("h2")?.textContent).toBe("Delete from every readlist?");
 				expect(question.textContent).toContain(
-					"This will permanently delete the article from all your readlists, including its highlights and notes. Saving the article again won't restore them.",
+					"You'll permanently lose your highlights and notes, even if you save this article again.",
 				);
 				expect(Array.from(question.querySelectorAll("button[type=submit]"), button => button.textContent).sort()).toEqual([
 					"Ok", "Ok, don't ask again",
@@ -245,7 +248,7 @@ describe("Deleting an article from the owner reader", () => {
 			const unpick = menu.querySelector("[data-test-action='remove-pick']");
 			assert(unpick);
 			expect(unpick.textContent).toBe("Remove from Hand Picked");
-			expect(menu.querySelector("[data-test-action='delete']")?.textContent).toBe("Delete from ALL readlists");
+			expect(menu.querySelector("[data-test-action='delete']")?.textContent).toBe("Delete from EVERY readlist");
 			expect(actionOf(deleteForm(doc)).pathname).toBe(`/queue/${articleId}/delete-all`);
 			const form = unpick.closest("form");
 			assert(form);

@@ -55,6 +55,33 @@ async function savedIds(page: Page): Promise<(string | null)[]> {
 test.describe("Deleting from the reader", () => {
 	test.use({ timezoneId: "UTC", viewport: DESKTOP, userAgent: MACOS_CHROME_USER_AGENT });
 
+	test("More options closes on an outside click, opening the readlist picker or Escape", async ({ page }, testInfo) => {
+		const stamp = stampOf("menu-dismiss", testInfo.workerIndex);
+		const reader = await createReader(page, stamp);
+		const { articleId } = await seedArticle(page, { reader, slug: stamp });
+		await login(page, reader);
+		await createReadlist(page, "Work");
+		await openReader(page, { articleId });
+		const more = page.locator(MENU_PANEL);
+		const picker = page.locator("[data-test-readlists-menu]");
+
+		await openMenu(page);
+		await page.locator("[data-test-reader-content] p").first().click({ position: { x: 4, y: 4 } });
+		await expect(more).toBeHidden();
+
+		await openMenu(page);
+		await page.click("[data-test-readlists-trigger]");
+		await expect(picker).toBeVisible();
+		await expect(more).toBeHidden();
+		await openMenu(page);
+		await expect(picker).toBeHidden();
+
+		await page.focus(MENU_DELETE);
+		await page.keyboard.press("Escape");
+		await expect(more).toBeHidden();
+		await expect(page.locator(MENU_TOGGLE)).toBeFocused();
+	});
+
 	test("dismissing the confirmation keeps the article and the reading position", async ({ page }, testInfo) => {
 		const reader = await createReader(page, stampOf("dismiss", testInfo.workerIndex));
 		const { articleId } = await seedArticle(page, { reader, slug: stampOf("dismiss", testInfo.workerIndex) });
@@ -74,6 +101,13 @@ test.describe("Deleting from the reader", () => {
 		await expect(page.locator("body.page-reader")).toHaveCount(1);
 		expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeDismiss);
 		expect(await duplicateIds(page)).toEqual([]);
+
+		await openMenu(page);
+		await page.click(MENU_DELETE);
+		await page.click(`${OPEN_CONFIRM} [data-test-action="delete-dismiss"]`);
+		await expect(page.locator(OPEN_CONFIRM)).toHaveCount(0);
+		await expect(page.locator(MENU_TOGGLE)).toBeFocused();
+		expect(await savedIds(page)).toEqual([articleId]);
 	});
 
 	test("deleting from all readlists lands at the top of the readlist the article was opened from", async ({ page }, testInfo) => {

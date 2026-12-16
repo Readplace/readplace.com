@@ -339,13 +339,13 @@ export const enUS = {
 		},
 	},
 	readerDelete: {
-		label: "Delete from ALL readlists",
+		label: "Delete from EVERY readlist",
 		confirm: {
-			title: "Delete this article from all readlists?",
-			body: "This will permanently delete the article from all your readlists, including its highlights and notes. Saving the article again won't restore them.",
+			title: "Delete from every readlist?",
+			body: "You'll permanently lose your highlights and notes, even if you save this article again.",
 			commit: "Ok",
 			never: "Ok, don't ask again",
-			neverHelp: "This skips the question only when you delete an article from all readlists.",
+			neverHelp: "“Ok, don't ask again” turns off this warning for future deletions from the reader.",
 		},
 	},
 	readlistSaveLimit: {
