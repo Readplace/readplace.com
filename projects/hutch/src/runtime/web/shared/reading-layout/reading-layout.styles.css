@@ -1,6 +1,7 @@
 .reading-layout,
 .reading-frame {
   --reading-top-width: 112px;
+  --reading-top-reserve: calc(56px + 32px + 16px);
 }
 
 .reading-layout {
@@ -153,10 +154,13 @@
 
   .page-distraction-free:not(.page-reader--chromeless) main:not(:has(> .reader-player)) .reading-layout:has(> .reading-layout__rail > .highlights-rail:not([hidden]) .highlights-rail__jump:not([hidden])) > .reading-layout__rail {
     grid-row: 1 / -1;
+    max-height: calc(0% + 100vh - var(--banner-area-height, 52px) - var(--page-top) + 4px - var(--reading-rail-floor, 0px) - var(--reading-top-reserve));
   }
 
   .page-distraction-free:not(.page-reader--chromeless) main:not(:has(> .reader-player)) .reading-layout__rail:has(> .highlights-rail:not([hidden]) .highlights-rail__jump:not([hidden])) > .reading-layout__top {
-    position: static;
+    position: fixed;
+    bottom: calc(var(--reading-rail-floor, 0px) + 32px);
+    margin: 0;
   }
 }
 

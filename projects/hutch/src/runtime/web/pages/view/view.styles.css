@@ -135,7 +135,7 @@
     position: fixed;
     top: calc(var(--banner-area-height, 52px) + var(--page-top) - 4px);
     right: calc(var(--view-rail-side) + var(--page-gutter) - 16px);
-    bottom: var(--reading-rail-floor);
+    bottom: calc(var(--reading-rail-floor) + var(--reading-top-reserve));
     width: calc(340px + 2 * 16px);
     max-height: none;
     margin: 0;

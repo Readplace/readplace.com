@@ -64,6 +64,9 @@ const TAPPED_SENTENCE = "One broken run was enough to brick the next dozen.";
 const SENTENCE_BY_THE_CTA = "Treat it as machine-only.";
 const CLOSING_WORDS = "the fix belongs in the worker, not here.";
 const FOOTER_LINK = ".footer__link";
+const TOP = "[data-test-reader-top]";
+const TOP_INSET = 32;
+const RAIL_TOP_GAP = 16;
 const DESKTOP_WIDTHS = [1024, 1199, 1200, 1280, 1440];
 
 async function openReadableView(page: Page, articleUrl: string): Promise<void> {
@@ -341,9 +344,12 @@ test.describe("Jumping to the closing paragraph on /view", () => {
 			});
 
 			const rail = await page.locator(RAIL).boundingBox();
+			const top = await page.locator(TOP).boundingBox();
 			const cta = await page.locator(VIEW_CTA).boundingBox();
-			assert(rail && cta, "the rail and the CTA bar must be laid out");
-			expect(Math.abs(rail.y + rail.height - cta.y)).toBeLessThanOrEqual(1);
+			assert(rail && top && cta, "the rail, Top and the CTA bar must be laid out");
+			await expect(page.locator(TOP)).toBeVisible();
+			expect(Math.abs(top.y + top.height + TOP_INSET - cta.y), "Top rests its inset above the CTA bar").toBeLessThanOrEqual(1);
+			expect(Math.abs(rail.y + rail.height + RAIL_TOP_GAP - top.y), "the rail ends one gap above Top").toBeLessThanOrEqual(1);
 			await expect(page.locator(FOOTER_LINK).first()).toBeInViewport();
 			expect(
 				await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),

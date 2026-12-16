@@ -338,6 +338,14 @@ test.describe("Highlighting a passage in the reader", () => {
 			neighbours: [row.locator(COPY), row.locator(DELETE)],
 		});
 		await expect(page.locator(TOP)).toBeVisible();
+		await expect(page.locator(TOP)).toBeInViewport({ ratio: 1 });
+		const railAfter = await rail.boundingBox();
+		const topAfter = await page.locator(TOP).boundingBox();
+		assert(railAfter && topAfter, "the rail and Top must be laid out");
+		expect(
+			topAfter.y,
+			"Top sits below the rail's scroll area, reachable without scrolling the rail and over no row",
+		).toBeGreaterThanOrEqual(railAfter.y + railAfter.height);
 	});
 
 	test("the rail takes its Jump layout with the first highlight and gives it back with the last", async ({ page }, testInfo) => {
