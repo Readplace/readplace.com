@@ -190,4 +190,43 @@ class ManifestActivationTest {
 		assertEquals("dataSync", service.androidAttr("foregroundServiceType"))
 		assertTrue(permissions().contains("android.permission.FOREGROUND_SERVICE"))
 	}
+
+	private fun Element.children(tag: String): List<Element> =
+		getElementsByTagName(tag).let { nodes -> (0 until nodes.length).mapNotNull { nodes.item(it) as? Element } }
+
+	private fun shareActivityHandles(action: String, mimeType: String): Boolean =
+		activityNamed("com.readplace.android.share.ShareActivity").children("intent-filter").any { filter ->
+			filter.children("action").any { it.androidAttr("name") == action } &&
+				filter.children("category").any { it.androidAttr("name") == "android.intent.category.DEFAULT" } &&
+				filter.children("data").mapNotNull { it.androidAttr("mimeType") }.any { accepted ->
+					accepted == mimeType || accepted == "*/*" || accepted == mimeType.substringBefore('/') + "/*"
+				}
+		}
+
+	@Test
+	fun `a shared book, audio or video file offers Readplace`() {
+		val offered = listOf(
+			"application/epub+zip",
+			"audio/mpeg",
+			"audio/mp3",
+			"audio/mp4",
+			"audio/x-m4a",
+			"audio/m4a",
+			"audio/mp4a-latm",
+			"video/mp4",
+		)
+
+		assertEquals(emptyList<String>(), offered.filterNot { shareActivityHandles("android.intent.action.SEND", it) })
+	}
+
+	@Test
+	fun `a file Readplace must refuse, or several media files at once, does not offer it`() {
+		assertEquals(
+			emptyList<String>(),
+			listOf("image/png", "audio/flac", "video/webm", "application/octet-stream").filter {
+				shareActivityHandles("android.intent.action.SEND", it)
+			},
+		)
+		assertEquals(false, shareActivityHandles("android.intent.action.SEND_MULTIPLE", "audio/mpeg"))
+	}
 }

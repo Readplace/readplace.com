@@ -102,7 +102,17 @@ iOS gives the share extension a context of its own.
 That also removes the background-upload machinery. iOS needs a background
 `URLSession` because the share extension is killed the moment its sheet closes; the
 Android share Activity hands its staged job to the same process that will drain it.
-Uploads drain when the app next opens, exactly as they do on iOS.
+Captured page uploads drain when the app next opens, exactly as they do on iOS.
+
+A shared book, audio or video file is different: it is too large to wait for the app,
+and the share sheet holds a read grant on the file only while something is running
+for it. The sheet records the upload and hands it, with that grant, to a
+user-initiated data transfer job on API 34 and later, or to a `dataSync` foreground
+service on API 29 to 33. That host stages the upload, sends the file to storage and
+confirms it, showing progress in a notification; the reading list shows the same
+progress above the list. When the app opens, it settles any upload a stopped process
+left behind, asking the server first when a confirm's answer was lost. Signing out
+stops the hosts, clears the upload notifications and deletes every upload record.
 
 **No Chrome-first URL opening, and no browser sign-in handoff.** The iOS app signs
 in inside itself and opens readplace.com links Chrome-first, so a tapped link can
