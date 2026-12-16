@@ -43,6 +43,7 @@ export function createSavePermalinkActions(
 				return isOnPage(page, 'page-readlist')
 			},
 			execute: async (page) => {
+				await expect(page.locator('[data-card-status="pending"]')).toHaveCount(0, { timeout: 30000 })
 				await deleteArticleWithConfirmation(page, page.locator('[data-test-action="delete"]').first())
 
 				// The delete propagates to the eventually-consistent readlist GSI
