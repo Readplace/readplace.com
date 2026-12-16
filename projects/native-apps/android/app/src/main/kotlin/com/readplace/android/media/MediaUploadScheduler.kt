@@ -33,7 +33,7 @@ class MediaUploadScheduler(
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
 			jobs.getPendingJob(record.jobId) != null
 		} else {
-			store.isClaimed(record.id)
+			store.isClaimed(record.id) || store.isHosted(record.id)
 		}
 
 	fun stopAll() {
@@ -49,17 +49,17 @@ class MediaUploadScheduler(
 			.setUserInitiated(true)
 			.setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
 			.setEstimatedNetworkBytes(JobInfo.NETWORK_BYTES_UNKNOWN.toLong(), record.byteLength ?: JobInfo.NETWORK_BYTES_UNKNOWN.toLong())
-			.setClipData(readGrant(record), Intent.FLAG_GRANT_READ_URI_PERMISSION)
 			.setPersisted(false)
-			.build()
-		return jobs.schedule(job) == JobScheduler.RESULT_SUCCESS
+		if (!record.retryConfirmOnly) job.setClipData(readGrant(record), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+		return runCatching { jobs.schedule(job.build()) == JobScheduler.RESULT_SUCCESS }.getOrDefault(false)
 	}
 
 	private fun startService(record: MediaUploadRecord): Boolean {
-		val intent = Intent(context, MediaUploadForegroundService::class.java)
-			.putExtra(EXTRA_UPLOAD_ID, record.id.raw)
-			.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-		intent.clipData = readGrant(record)
+		val intent = Intent(context, MediaUploadForegroundService::class.java).putExtra(EXTRA_UPLOAD_ID, record.id.raw)
+		if (!record.retryConfirmOnly) {
+			intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+			intent.clipData = readGrant(record)
+		}
 		if (!store.claim(record.id)) return false
 		val started = runCatching { context.startForegroundService(intent) != null }.getOrDefault(false)
 		if (!started) store.release(record.id)

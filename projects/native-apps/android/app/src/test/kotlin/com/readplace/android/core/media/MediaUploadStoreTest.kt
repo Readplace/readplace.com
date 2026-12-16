@@ -109,4 +109,18 @@ class MediaUploadStoreTest {
 		assertFalse(record.copy(selfHref = "/upload/1").isStaged)
 		assertTrue(record.copy(selfHref = "/upload/1", confirmHref = "/upload/1/received").isStaged)
 	}
+
+	@Test
+	fun `a host keeps its upload until it lets go, and a purge forgets every host`() {
+		val store = store()
+		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, now = 1)
+
+		store.host(record.id)
+		assertTrue(store.isHosted(record.id))
+		store.unhost(record.id)
+		assertFalse(store.isHosted(record.id))
+		store.host(record.id)
+		store.purgeAll()
+		assertFalse(store.isHosted(record.id))
+	}
 }

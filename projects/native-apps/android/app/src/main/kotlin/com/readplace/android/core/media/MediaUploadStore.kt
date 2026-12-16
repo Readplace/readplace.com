@@ -65,6 +65,7 @@ class MediaUploadStore(filesRoot: File) {
 	private val directory = File(filesRoot, DIRECTORY)
 	private val lock = Any()
 	private val claimed = mutableSetOf<MediaUploadId>()
+	private val hosted = mutableSetOf<MediaUploadId>()
 	private val state = MutableStateFlow(MediaUploadSnapshot(records = loadAll(), sent = emptyMap()))
 
 	val snapshots: StateFlow<MediaUploadSnapshot> = state.asStateFlow()
@@ -111,6 +112,7 @@ class MediaUploadStore(filesRoot: File) {
 			directory.deleteRecursively()
 			state.value = MediaUploadSnapshot(records = emptyList(), sent = emptyMap())
 			claimed.clear()
+			hosted.clear()
 		}
 
 	fun claim(id: MediaUploadId): Boolean =
@@ -122,6 +124,12 @@ class MediaUploadStore(filesRoot: File) {
 	fun release(id: MediaUploadId): Unit = synchronized(lock) { claimed.remove(id) }
 
 	fun isClaimed(id: MediaUploadId): Boolean = synchronized(lock) { id in claimed }
+
+	fun host(id: MediaUploadId): Unit = synchronized(lock) { hosted.add(id) }
+
+	fun unhost(id: MediaUploadId): Unit = synchronized(lock) { hosted.remove(id) }
+
+	fun isHosted(id: MediaUploadId): Boolean = synchronized(lock) { id in hosted }
 
 	fun reportProgress(id: MediaUploadId, bytes: Long): Unit =
 		synchronized(lock) {

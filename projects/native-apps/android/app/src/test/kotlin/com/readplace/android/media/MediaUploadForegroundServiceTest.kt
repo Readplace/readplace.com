@@ -46,6 +46,7 @@ class MediaUploadForegroundServiceTest {
 		assertTrue(shadow.isForegroundStopped)
 		assertTrue(shadow.isStoppedBySelf)
 		assertFalse("the run released the scheduler's claim", store.isClaimed(done.id))
+		assertFalse(store.isHosted(done.id))
 		val manager = application.getSystemService(NotificationManager::class.java)
 		assertEquals("Saved to Readplace", shadowOf(shadowOf(manager).getNotification(-done.jobId)).contentTitle)
 		controller.destroy()
@@ -62,6 +63,7 @@ class MediaUploadForegroundServiceTest {
 		service.onStartCommand(null, 0, 2)
 
 		assertFalse(store.isClaimed(created.id))
+		assertEquals("a foreground start must reach the foreground, even to stop", Int.MAX_VALUE, shadowOf(service).lastForegroundNotificationId)
 		assertTrue(shadowOf(service).isStoppedBySelf)
 		assertEquals(null, service.onBind(null))
 	}

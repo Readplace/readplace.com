@@ -52,6 +52,17 @@ class MediaUploadNotifications(
 		return builder.build()
 	}
 
+	fun leaving(): Notification =
+		build(
+			MediaUploadNotice(
+				title = translations.text(TranslationKey.MEDIA_UPLOAD_CHANNEL_NAME),
+				text = translations.text(TranslationKey.MEDIA_UPLOAD_STATUS_PREPARING),
+				subText = null,
+				percent = null,
+				ongoing = true,
+			),
+		)
+
 	fun starting(record: MediaUploadRecord): Notification = build(MediaUploadNotice.of(record, sentBytes = null, translations))
 
 	fun showRunning(record: MediaUploadRecord, notice: MediaUploadNotice) {

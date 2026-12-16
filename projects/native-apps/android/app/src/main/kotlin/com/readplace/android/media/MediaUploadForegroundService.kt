@@ -18,26 +18,34 @@ import kotlin.time.Duration.Companion.minutes
 class MediaUploadForegroundService : Service() {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 	private val runs = mutableMapOf<MediaUploadId, Job>()
+	private var lastStartId = 0
 
 	override fun onBind(intent: Intent?): IBinder? = null
 
 	override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+		lastStartId = startId
 		val uploads = MediaUploads.of(this)
 		val id = intent?.getStringExtra(MediaUploadScheduler.EXTRA_UPLOAD_ID)?.let(::MediaUploadId)
 		val record = id?.let(uploads.store::get)
 		if (record == null) {
 			id?.let(uploads.store::release)
+			if (runs.isEmpty()) startForeground(LEAVING_NOTICE_ID, uploads.notifications.leaving(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 			stopWhenIdle()
 			return START_NOT_STICKY
 		}
 		val notifications = uploads.notifications
 		startForeground(record.jobId, notifications.starting(record), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 		val network = NetworkWait(this, limit = 10.minutes)
+		uploads.store.host(record.id)
 		uploads.store.release(record.id)
 		runs[record.id] = scope.launch(start = CoroutineStart.UNDISPATCHED) {
 			val post: suspend (MediaUploadNotice) -> Unit = { notice -> notifications.showRunning(record, notice) }
 			val progress = launch(start = CoroutineStart.UNDISPATCHED) { notifications.notices(uploads.store, record.id).collect(post) }
-			uploads.sender.runUntilSettled(record.id, network::await)
+			try {
+				uploads.sender.runUntilSettled(record.id, network::await)
+			} finally {
+				uploads.store.unhost(record.id)
+			}
 			progress.cancel()
 			notifications.clearRunning(record)
 			notifications.showSettled(uploads.store.get(record.id))
@@ -50,7 +58,11 @@ class MediaUploadForegroundService : Service() {
 	private fun stopWhenIdle() {
 		if (runs.isNotEmpty()) return
 		stopForeground(STOP_FOREGROUND_REMOVE)
-		stopSelf()
+		stopSelf(lastStartId)
+	}
+
+	private companion object {
+		const val LEAVING_NOTICE_ID = Int.MAX_VALUE
 	}
 
 	override fun onDestroy() {

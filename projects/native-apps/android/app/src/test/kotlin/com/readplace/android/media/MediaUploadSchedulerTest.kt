@@ -113,4 +113,38 @@ class MediaUploadSchedulerTest {
 
 		assertNotNull(shadowOf(application).nextStoppedService)
 	}
+
+	private fun confirmOnly() = checkNotNull(store.update(newRecord().id) { it.copy(retryConfirmOnly = true) })
+
+	@Test
+	fun `from API 34 a retry that only confirms asks for no read grant`() {
+		val record = confirmOnly()
+
+		assertTrue(scheduler.schedule(record.id))
+
+		assertNull(checkNotNull(jobs.getPendingJob(record.jobId)).clipData)
+	}
+
+	@Test
+	@Config(sdk = [30])
+	fun `before API 34 a retry that only confirms asks for no read grant`() {
+		val record = confirmOnly()
+
+		assertTrue(scheduler.schedule(record.id))
+
+		val started = checkNotNull(shadowOf(application).nextStartedService)
+		assertNull(started.clipData)
+		assertEquals(0, started.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+	}
+
+	@Test
+	@Config(sdk = [30])
+	fun `before API 34 an upload the service hosts between runs still has a live host`() {
+		val record = newRecord()
+		store.host(record.id)
+
+		assertTrue(scheduler.hasLiveHost(record))
+		store.unhost(record.id)
+		assertFalse(scheduler.hasLiveHost(record))
+	}
 }

@@ -681,6 +681,48 @@ class SendMediaFileTest {
 	}
 
 	@Test
+	fun `a run told to retry again and again pauses longer each time, then gives up`() = runTest {
+		Scenario().apply { collections[0] = Stub.json(503, "{}") }.install()
+		val record = newRecord()
+
+		val result = sender().runUntilSettled(record.id) { true }
+
+		assertEquals(MediaRunResult.Settled, result)
+		assertEquals(MediaUploadFailure.SHARE_AGAIN, store.get(record.id)!!.failure)
+		assertEquals(8, readplace.records("/").size)
+		assertEquals((30L + 60 + 120 + 240 + 300 + 300 + 300) * 1_000, testScheduler.currentTime)
+	}
+
+	@Test
+	fun `a lost confirm the run cannot resolve is left for the app to check`() = runTest {
+		Scenario().apply { states += Stub.json(503, "{}") }.install()
+		val record = stagedRecord(MediaUploadPhase.CONFIRMING, confirmSentAt = 0)
+
+		val result = sender().runUntilSettled(record.id) { false }
+
+		assertEquals(MediaRunResult.RetryLater, result)
+		val kept = store.get(record.id)!!
+		assertEquals(MediaUploadPhase.CONFIRMING, kept.phase)
+		assertEquals(0L, kept.confirmSentAt)
+	}
+
+	@Test
+	fun `a refresh the token endpoint cannot answer keeps the record for the host to retry`() = runTest {
+		for (tokenAnswer in listOf(Stub.json(503, "{}"), Stub.json(200, "{}"))) {
+			Scenario().apply {
+				collections[0] = Stub.json(401, "{}")
+				this.tokenAnswer = tokenAnswer
+			}.install()
+			val record = newRecord()
+
+			assertEquals(MediaRunResult.RetryLater, sender().run(record.id))
+
+			assertEquals(record, store.get(record.id))
+			assertFalse(store.isClaimed(record.id))
+		}
+	}
+
+	@Test
 	fun `a storage connection that fails confirms first`() = runTest {
 		val scenario = Scenario()
 		scenario.stages += Stub.json(200, MediaUploadFixtures.staged("u1", storageUrl = "http://127.0.0.1:1/bucket"))

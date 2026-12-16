@@ -34,14 +34,22 @@ class SendMediaFile(
 	private class Settle(val result: MediaRunResult) : Exception()
 
 	suspend fun runUntilSettled(id: MediaUploadId, awaitNetwork: suspend () -> Boolean): MediaRunResult {
-		while (true) {
+		var pause = FIRST_RETRY_PAUSE_MILLIS
+		repeat(MAX_RUNS - 1) {
 			val result = run(id)
 			if (result != MediaRunResult.RetryLater) return result
-			if (!awaitNetwork()) {
-				fail(id, MediaUploadFailure.SHARE_AGAIN)
-				return MediaRunResult.Settled
-			}
+			delay(pause)
+			pause = minOf(pause * 2, LONGEST_RETRY_PAUSE_MILLIS)
+			if (!awaitNetwork()) return giveUp(id)
 		}
+		val result = run(id)
+		return if (result == MediaRunResult.RetryLater) giveUp(id) else result
+	}
+
+	private fun giveUp(id: MediaUploadId): MediaRunResult {
+		if (store.get(id)?.confirmSentAt != null) return MediaRunResult.RetryLater
+		fail(id, MediaUploadFailure.SHARE_AGAIN)
+		return MediaRunResult.Settled
 	}
 
 	suspend fun run(id: MediaUploadId): MediaRunResult {
@@ -52,6 +60,10 @@ class SendMediaFile(
 			return settle.result
 		} catch (_: OAuthError.SessionChanged) {
 			return MediaRunResult.Stopped
+		} catch (_: OAuthError.RefreshFailed) {
+			return MediaRunResult.RetryLater
+		} catch (_: OAuthError.MalformedResponse) {
+			return MediaRunResult.RetryLater
 		} catch (_: ApiError.NoToken) {
 			return MediaRunResult.Stopped
 		} finally {
@@ -297,6 +309,9 @@ class SendMediaFile(
 
 	private companion object {
 		const val MAX_SENDS = 3
+		const val MAX_RUNS = 8
+		const val FIRST_RETRY_PAUSE_MILLIS = 30_000L
+		const val LONGEST_RETRY_PAUSE_MILLIS = 300_000L
 		const val BOOK_EXTENSION = ".epub"
 		const val CONFIRM_ACTION = "confirm-received"
 		const val NOT_RECEIVED = "upload_not_received"
