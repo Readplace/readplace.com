@@ -6,9 +6,7 @@ import {
 import type { FindQueueRowKeys } from "@packages/provider-contracts/article-store";
 import { z } from "zod";
 import { listOwnedReadlistSlugs } from "./readlist-definition-rows";
-import { readlistPartitionValue } from "./user-readlist-partition";
-
-const DYNAMODB_SORT_KEY_MAX_BYTES = 1024;
+import { fitsUserArticleSortKey, readlistPartitionValue } from "./user-readlist-partition";
 
 const QueueRowKeyRow = z.object({ userId: z.string(), url: z.string() });
 
@@ -17,9 +15,7 @@ export function initDynamoDbFindQueueRowKeys(deps: {
 	userArticlesTableName: string;
 }): FindQueueRowKeys {
 	return async ({ userId, urls }) => {
-		const keys = [...new Set(urls.map((url) => ArticleResourceUniqueId.parse(url).value))].filter(
-			(key) => Buffer.byteLength(key, "utf8") <= DYNAMODB_SORT_KEY_MAX_BYTES,
-		);
+		const keys = [...new Set(urls.map((url) => ArticleResourceUniqueId.parse(url).value))].filter(fitsUserArticleSortKey);
 		if (keys.length === 0) return [];
 		const readlists = await listOwnedReadlistSlugs({ client: deps.client, tableName: deps.userArticlesTableName, userId });
 		const partitions = [userId, ...readlists.map((readlist) => readlistPartitionValue({ userId, readlist }))];

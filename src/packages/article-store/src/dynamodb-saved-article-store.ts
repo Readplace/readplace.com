@@ -124,6 +124,7 @@ import {
 	canonicalRemovalKey,
 	READLIST_FIT_OVERRIDE_KEY_PREFIX,
 	decodeUserArticlePartition,
+	fitsUserArticleSortKey,
 	partitionFor,
 	readlistDefinitionKey,
 	readlistDefinitionsRevisionKey,
@@ -468,9 +469,9 @@ export function initDynamoDbSavedArticleStore(deps: {
 		return items[0] ?? null;
 	}
 
-	async function findUserArticle(partition: string, url: string): Promise<z.infer<typeof UserArticleRow> | null> {
-		const row = await userArticles.get({ userId: partition, url });
-		return row ?? null;
+	async function findUserArticle(key: { userId: string; url: string }, options?: { consistentRead: boolean }) {
+		if (!fitsUserArticleSortKey(key.url)) return undefined;
+		return userArticles.get(key, options);
 	}
 
 	const upsertArticleRowWhen = async ({
@@ -775,7 +776,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		const key = ArticleResourceUniqueId.parse(url).value;
 		const marker = await readDecisionMarker(client, userArticlesTableName, userId, key);
 		if (marker?.personalDecision) return marker.personalDecision;
-		return (await userArticles.get({ userId, url: key }, { consistentRead: true }))?.personalDecision ?? null;
+		return (await findUserArticle({ userId, url: key }, { consistentRead: true }))?.personalDecision ?? null;
 	};
 
 	const changePersonalPick = async ({ userId, url, picked, request, keepPosition, lostSave }: Parameters<ChangePersonalPick>[0] & { keepPosition?: boolean; lostSave?: boolean }): ReturnType<ChangePersonalPick> => {
@@ -981,7 +982,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		const article = await findArticleByRouteId(routeId);
 		if (!article) return null;
 
-		const userArticle = await findUserArticle(partition, article.url);
+		const userArticle = await findUserArticle({ userId: partition, url: article.url });
 		if (!userArticle) return null;
 
 		return toSavedArticle(article, { ...userArticle, userId });
@@ -1992,10 +1993,10 @@ export function initDynamoDbSavedArticleStore(deps: {
 		savedAt,
 	}) => {
 		const articleResourceUniqueId = ArticleResourceUniqueId.parse(url);
-		const source = await findUserArticle(
-			partitionFor({ userId, readlist: from }),
-			articleResourceUniqueId.value,
-		);
+		const source = await findUserArticle({
+			userId: partitionFor({ userId, readlist: from }),
+			url: articleResourceUniqueId.value,
+		});
 		if (!source) return { assigned: false };
 		const assigned = await writeReadlistCopy(userId, partitionFor({ userId, readlist: from }), {
 			userId: partitionFor({ userId, readlist }), url: articleResourceUniqueId.value, status: source.status,

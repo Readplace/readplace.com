@@ -9,6 +9,11 @@ import {
 import { UserIdSchema, type UserId } from "@packages/domain/user";
 
 const READLIST_PARTITION_INFIX = "#queue/";
+const DYNAMODB_SORT_KEY_MAX_BYTES = 1024;
+
+export function fitsUserArticleSortKey(key: string): boolean {
+	return Buffer.byteLength(key, "utf8") <= DYNAMODB_SORT_KEY_MAX_BYTES;
+}
 
 export const READLIST_DEFINITION_KEY_PREFIX = "readplace:queue-def/";
 

@@ -1425,6 +1425,19 @@ describe("initDynamoDbSavedArticleStore reads by id", () => {
 		expect(article).toBeNull();
 	});
 
+	it("findArticleById stops after the global lookup when the matched key cannot fit a user row", async () => {
+		const key = "example.com/".padEnd(1025, "a");
+		const originalUrl = `https://${key}`;
+		const id = ReaderArticleHashId.from(originalUrl);
+		const row = articleItem({ url: key, routeId: id.value, originalUrl });
+		const { client, commands } = createFakeClient({
+			QueryCommand: { default: { Items: [row], Count: 1 } },
+		});
+
+		expect(await initStore(client).findArticleById(id, USER)).toBeNull();
+		expect(commands.map(command => command.name)).toEqual(["QueryCommand"]);
+	});
+
 	it("findArticleUrlById resolves the original URL for a permalink", async () => {
 		const { client } = createFakeClient({ QueryCommand: { default: { Items: [articleItem()], Count: 1 } } });
 
@@ -4901,6 +4914,23 @@ describe("canonical source membership", () => {
 			const { store } = setup({ marker, prior: userArticleItem(prior) });
 			expect(await store.readPersonalDecision({ userId: USER, url: URL })).toBe(expected);
 		}
+	});
+	it.each([
+		{ marker: undefined, expected: null },
+		{ marker: { personalDecision: "removed", personalDecisionPicked: false }, expected: "removed" },
+	])("reads only the hashed decision marker for a 1,025-byte key, returning $expected", async ({ marker, expected }) => {
+		const key = "example.com/".padEnd(1025, "a");
+		const { store, commands } = setup({ marker });
+
+		expect(await store.readPersonalDecision({ userId: USER, url: `https://${key}` })).toBe(expected);
+		expect(commands.map(command => command.input.Key)).toEqual([canonicalRemovalKey(USER, key)]);
+	});
+	it("still reads a legacy decision when the normalized key is exactly 1,024 bytes", async () => {
+		const key = "example.com/".padEnd(1024, "a");
+		const { store, commands } = setup({ prior: userArticleItem({ url: key, personalDecision: "legacy" }) });
+
+		expect(await store.readPersonalDecision({ userId: USER, url: `https://${key}` })).toBe("legacy");
+		expect(commands.at(-1)?.input).toMatchObject({ Key: { userId: USER, url: key }, ConsistentRead: true });
 	});
 	it("adopts an inferred pick without moving the unread position", async () => {
 		const { store, commands } = setup({ prior: { ...pickedRow, status: "unread" } });
