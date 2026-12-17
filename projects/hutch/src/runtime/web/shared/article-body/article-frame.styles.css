@@ -35,6 +35,10 @@
   margin-bottom: 1rem;
 }
 
+.alert--visible + .article-body__card--article {
+  margin-top: 1rem;
+}
+
 .article-body__back-slot--visible {
   display: inline-flex;
   margin-right: auto;
