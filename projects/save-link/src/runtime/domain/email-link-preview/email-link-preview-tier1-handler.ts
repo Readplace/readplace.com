@@ -98,7 +98,7 @@ export function initEmailLinkPreviewTier1Handler(deps: {
 
 	const previewTarget = async (url: string): Promise<string | undefined> => {
 		const resolved = await deps.resolveWrapperTarget(url);
-		if (resolved === undefined) return isWrapperUrl(url) ? undefined : url;
+		if (resolved === undefined || "unresolved" in resolved) return isWrapperUrl(url) ? undefined : url;
 		return "ownOriginal" in resolved ? url : resolved.url;
 	};
 

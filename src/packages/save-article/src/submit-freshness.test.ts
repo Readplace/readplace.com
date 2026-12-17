@@ -169,7 +169,7 @@ it("does not query article state or publish freshness events for an unresolved w
 	const findArticleByUrl = jest.fn();
 	const findArticleCrawlStatus = jest.fn();
 	const requestStaleCheck = jest.fn();
-	const identity = { status: "unresolved" as const };
+	const identity = { status: "unresolved" as const, cause: "missing-original-evidence" as const };
 	const { refreshArticleIfStale } = createFreshness({ findArticleByUrl, findArticleCrawlStatus, requestStaleCheck, resolveSaveIdentity: async () => identity });
 	expect(await refreshArticleIfStale({ url: "https://archive.ph/abc", requester })).toEqual({ action: "unresolved", identity });
 	expect(findArticleByUrl).not.toHaveBeenCalled();

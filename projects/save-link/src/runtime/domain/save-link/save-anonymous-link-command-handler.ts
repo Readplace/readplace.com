@@ -1,4 +1,3 @@
-import assert from "node:assert";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import type { Logger } from "@packages/logger";
 import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
@@ -21,6 +20,8 @@ import type { AdoptCanonicalIdentity } from "./adopt-canonical-identity";
 import type { CrawlAndFinalizeArticle } from "@packages/finalize-article";
 import type { PutTierSource } from "@packages/tier-source";
 import type { EmitSimpleCrawlUnsupported } from "../../dep-bundles/events";
+import { settlesArticleIdentityRefusals, verifiedArticleIdentity } from "./article-identity-policy";
+import { CRAWL_COMMAND_MAX_RECEIVE_COUNT } from "./max-receive-count";
 
 export function initSaveAnonymousLinkCommandHandler(deps: {
 	crawlAndFinalizeArticle: CrawlAndFinalizeArticle;
@@ -82,10 +83,9 @@ export function initSaveAnonymousLinkCommandHandler(deps: {
 		logger,
 		failure: { report: ({ record, error }) => logRecordFailure({ logger, logPrefix, record, error }) },
 		malformed: { policy: "retry" },
-		handle: async (detail, record) => {
+		handle: settlesArticleIdentityRefusals({ transitionAndPersist: deps.transitionAndPersist, logger, logPrefix, maxReceiveCount: CRAWL_COMMAND_MAX_RECEIVE_COUNT }, async (detail, record) => {
 			const { saveAttemptId } = detail;
-			const identity = await deps.prepareArticleIdentity(detail.url);
-			assert(identity.status === "resolved", "queued article original is unresolved");
+			const identity = verifiedArticleIdentity({ url: detail.url, identity: await deps.prepareArticleIdentity(detail.url) });
 			try {
 				const captureUrl = detail.captureUrl ?? identity.contentSourceUrl;
 
@@ -152,6 +152,6 @@ export function initSaveAnonymousLinkCommandHandler(deps: {
 					},
 				});
 			}
-		},
+		}),
 	});
 }

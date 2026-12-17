@@ -48,7 +48,7 @@ function lookup(input: { aliases?: Record<string, string>; saved: string[]; reco
 		},
 		findArticleById: async (id, userId) => (userId === USER ? (rows.get(id.value) ?? null) : null),
 		replaySaveIdentity: async () => input.recordedDestination === undefined
-			? { status: "unresolved" }
+			? { status: "unresolved", cause: "missing-original-evidence" }
 			: { status: "resolved", url: input.recordedDestination, originalUrl: input.recordedDestination },
 	});
 	return { find, resolved };

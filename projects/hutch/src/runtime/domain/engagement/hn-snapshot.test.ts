@@ -153,7 +153,7 @@ describe("shared HN preparation", () => {
 	it("skips a story whose wrapper link does not resolve to an original article", async () => {
 		const wrapper = "https://t.co/unresolvable";
 		const app = subject({
-			resolveSaveIdentity: async () => ({ status: "unresolved" }),
+			resolveSaveIdentity: async () => ({ status: "unresolved", cause: "missing-original-evidence" }),
 		});
 		app.items.set(1, { id: 1, type: "story", url: wrapper });
 		await app.prepareSnapshot();

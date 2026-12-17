@@ -1,5 +1,4 @@
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
-import assert from "node:assert";
 import { initSqsRecordHandler } from "@packages/infra-components/runtime";
 import { markCrawlExhausted } from "@packages/domain/article-aggregate";
 import {
@@ -9,6 +8,8 @@ import {
 import type { PrepareArticleIdentity } from "@packages/save-article";
 import { ClassifiedCrawlError, logRecordFailure } from "./save-link-work";
 import { initRunCrawlFromTier1, type RunCrawlFromTier1Deps } from "./run-crawl-from-tier1";
+import { settlesArticleIdentityRefusals, verifiedArticleIdentity } from "./article-identity-policy";
+import { CRAWL_COMMAND_MAX_RECEIVE_COUNT } from "./max-receive-count";
 
 export function initRecrawlLinkInitiatedHandler(deps: RunCrawlFromTier1Deps & {
 	prepareArticleIdentity: PrepareArticleIdentity;
@@ -23,12 +24,11 @@ export function initRecrawlLinkInitiatedHandler(deps: RunCrawlFromTier1Deps & {
 		logger,
 		failure: { report: ({ record, error }) => logRecordFailure({ logger, logPrefix, record, error }) },
 		malformed: { policy: "retry" },
-		handle: async (detail, record) => {
+		handle: settlesArticleIdentityRefusals({ transitionAndPersist: deps.transitionAndPersist, logger, logPrefix, maxReceiveCount: CRAWL_COMMAND_MAX_RECEIVE_COUNT }, async (detail, record) => {
 			const { saveAttemptId, requester } = detail;
 
 			logger.info("[RecrawlLinkInitiated] processing", { url: detail.url });
-			const identity = await deps.prepareArticleIdentity(detail.url);
-			assert(identity.status === "resolved", "recrawl original identity is unresolved");
+			const identity = verifiedArticleIdentity({ url: detail.url, identity: await deps.prepareArticleIdentity(detail.url) });
 
 			try {
 				const extracted = await runCrawlFromTier1({ url: detail.url, saveAttemptId, recrawl: true, sourceOriginalUrl: identity.sourceOriginalUrl, userId: requester.kind === "reader" ? requester.userId : undefined });
@@ -58,6 +58,6 @@ export function initRecrawlLinkInitiatedHandler(deps: RunCrawlFromTier1Deps & {
 					},
 				});
 			}
-		},
+		}),
 	});
 }

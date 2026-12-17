@@ -54,7 +54,7 @@ function claimWith(input: { unresolved: boolean }) {
 				true,
 				"only the unresolved case reaches a save",
 			);
-			return { action: "unresolved", identity: { status: "unresolved" } };
+			return { action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } };
 		},
 		saveArticleAtReadlistTop: async () => {
 			throw new Error("an unsaveable link is never saved");

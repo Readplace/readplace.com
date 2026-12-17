@@ -212,6 +212,17 @@ describe("markCrawlExhausted", () => {
 		assert.equal(failed.reason, "processing-failed: This book is protected by DRM.");
 	});
 
+	it("stringifies identity-unresolved reasons with the cause", () => {
+		const { effects } = markCrawlExhausted(buildArticle(), {
+			saveAttemptId,
+			reason: { kind: "identity-unresolved", cause: "missing-original-evidence" },
+			receiveCount: 1,
+		});
+		const failed = effects[0];
+		assert.ok(failed && failed.kind === "publish-crawl-article-failed");
+		assert.equal(failed.reason, "identity-unresolved: missing-original-evidence");
+	});
+
 	it("stringifies origin-unreachable with httpStatus, with code, and bare", () => {
 		const { effects: withStatus } = markCrawlExhausted(buildArticle(), {
 			saveAttemptId,

@@ -33,5 +33,7 @@ export function crawlFailureReasonText(reason: CrawlFailureReason): string {
 			return `not-found: HTTP ${reason.httpStatus}`;
 		case "processing-failed":
 			return `processing-failed: ${reason.notice}`;
+		case "identity-unresolved":
+			return `identity-unresolved: ${reason.cause}`;
 	}
 }

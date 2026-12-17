@@ -29,13 +29,13 @@ export function initResolveWrapperOriginal(deps: {
 		for (let depth = 0; depth < 8; depth += 1) {
 			const prepared = withNewSavePreparation(deps.validateUrl)(current);
 			if (prepared.status === "ERROR") {
-				return { status: "unresolved" };
+				return { status: "unresolved", cause: "invalid-identity" };
 			}
 			current = prepared.url;
 			const family = wrapperFamilyOf(current);
 			if (family === undefined) {
 				return isArchiveHost(current)
-					? { status: "unresolved" }
+					? { status: "unresolved", cause: "missing-original-evidence" }
 					: { status: "resolved", originalUrl: current, contentSourceUrl };
 			}
 			if (
@@ -48,7 +48,7 @@ export function initResolveWrapperOriginal(deps: {
 				current = unwrapped.url;
 				continue;
 			}
-			if (family === "archive-outbound") return { status: "unresolved" };
+			if (family === "archive-outbound") return { status: "unresolved", cause: "missing-original-evidence" };
 			if (params.useStoredBinding) {
 				const row = await deps.findIdentityRow(current);
 				if (row.kind === "article" && isSubstackVersionedRedirect(current)) {
@@ -67,12 +67,13 @@ export function initResolveWrapperOriginal(deps: {
 			}
 			const target = await deps.resolveWrapperTarget(current);
 			if (target === undefined) {
-				return { status: "unresolved" };
+				return { status: "unresolved", cause: "missing-original-evidence" };
 			}
+			if ("unresolved" in target) return { status: "unresolved", cause: target.unresolved };
 			if ("ownOriginal" in target) return { status: "own-original", originalUrl: current, family };
 			contentSourceUrl ??= target.contentSourceUrl ?? current;
 			current = stripRedirectAddedParams({ wrapperUrl: current, targetUrl: target.url });
 		}
-		return { status: "unresolved" };
+		return { status: "unresolved", cause: "missing-original-evidence" };
 	};
 }

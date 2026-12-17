@@ -1,4 +1,3 @@
-import assert from "node:assert";
 import {
 	DEFAULT_CRAWL_HEADERS,
 	fallbackLinkTarget,
@@ -20,6 +19,7 @@ import {
 } from "@packages/save-article";
 import type { Logger } from "@packages/logger";
 import { initResolveCandidateOriginal } from "../domain/select-content/resolve-candidate-original";
+import { verifiedArticleIdentity } from "../domain/save-link/article-identity-policy";
 
 export function initSourceIdentityDepBundle(deps: {
 	findIdentityRow: FindIdentityRow;
@@ -42,11 +42,7 @@ export function initSourceIdentityDepBundle(deps: {
 		return {
 			verifyWrapperSource: initVerifyWrapperSource({ findIdentityRow: deps.findIdentityRow, resolveWrapperTarget }),
 			prepareArticleIdentity,
-			resolveOriginalUrl: async (url: string) => {
-				const identity = await prepareArticleIdentity(url);
-				assert(identity.status === "resolved", "candidate original identity is unresolved");
-				return identity.originalUrl;
-			},
+			resolveOriginalUrl: async (url: string) => verifiedArticleIdentity({ url, identity: await prepareArticleIdentity(url) }).originalUrl,
 		};
 	};
 	return { resolveWrapperTarget, ...resolvingWith(resolveWrapperTarget), resolvingWith };
