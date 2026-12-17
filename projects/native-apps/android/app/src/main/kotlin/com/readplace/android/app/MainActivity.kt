@@ -14,7 +14,11 @@ import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -100,6 +104,7 @@ class MainActivity : ComponentActivity() {
 		val jobs = UploadJobStore(filesDir, Dispatchers.IO)
 		val unseenSave = UnseenSave(filesDir)
 		val discoveryCache = DiscoveryHttpCache(cacheDir)
+		val mediaUploads = MediaUploads.of(this)
 		val offlineFiles = File(filesDir, "offline-reading")
 		val readerCopy = OfflineReaderCopy(offlineFiles, Dispatchers.IO, now = { Instant.now() })
 		val manifest = OfflineDownloadManifest(offlineFiles, Dispatchers.IO)
@@ -131,7 +136,7 @@ class MainActivity : ComponentActivity() {
 			scope = lifecycleScope,
 			makeWebAuthFlow = { oauth -> initWebAuthFlow(present = { url -> customTabAuth.present(url) }, oauth = oauth) },
 			webDataWiper = WebViewDataWiper(applicationContext),
-			shareArtifacts = ShareArtifacts(jobs, unseenSave, discoveryCache),
+			shareArtifacts = ShareArtifacts(jobs, unseenSave, discoveryCache, mediaUploads.purge),
 			offlineReading = snapshot,
 			sloganDiagnostics = SloganDiagnostics { failure -> Log.w("Slogans", "slogan load failed: $failure") },
 			// A deliberate sign-out forgets the reader's readlist/share choices; a
@@ -168,6 +173,8 @@ class MainActivity : ComponentActivity() {
 				automaticCaptureAttempts = AutomaticCaptureAttempts(flags),
 				reportAutomaticCaptureFailure = { failure -> Log.i("Capture", "automatic capture failed: $failure") },
 				drainUploadJobs = { drain.run() },
+				uploads = mediaUploads.store,
+				retryUpload = mediaUploads.retry::tryAgain,
 				downloadUnreadOffline = { request, report -> download.run(request, report) },
 				manifest = manifest,
 				onSessionExpired = { session.forceLogout() },
@@ -223,6 +230,7 @@ class MainActivity : ComponentActivity() {
 		).get(SloganRotationOwner::class).rotation
 
 		handleCallback(intent)
+		settleUploads(mediaUploads, UploadNoticePermission(flags))
 
 		setContent {
 			ReadplaceTheme {
@@ -245,6 +253,17 @@ class MainActivity : ComponentActivity() {
 				}
 			}
 		}
+	}
+
+	private val askNoticePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+	private fun settleUploads(mediaUploads: MediaUploads, permission: UploadNoticePermission) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+			val running = mediaUploads.store.records.any { !it.isSettled }
+			if (permission.claimAsk(running, granted)) askNoticePermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+		}
+		lifecycleScope.launch { mediaUploads.sweep.sweep() }
 	}
 
 	override fun onNewIntent(intent: Intent) {

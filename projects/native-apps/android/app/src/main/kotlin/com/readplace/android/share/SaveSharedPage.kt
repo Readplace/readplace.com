@@ -92,7 +92,7 @@ class SaveSharedPage(
 			oauth.recordAuthEvent(AuthEvent.LOGIN_PROMPT_SHOWN, reason = AuthReason.NO_CREDENTIALS, surface = AuthSurface.SHARE)
 			return SaveSharedOutcome.NotLoggedIn
 		}
-		if (url == null) return SaveSharedOutcome.NoLink
+		if (url == null) return if (sharedPdf == null) SaveSharedOutcome.NoLink else SaveSharedOutcome.PdfNeedsLink
 
 		return coroutineScope {
 			// Started before the list round trip rather than after it, so the render —

@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
   <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
   <application
     android:allowBackup="false"
@@ -53,7 +57,29 @@
         <category android:name="android.intent.category.DEFAULT" />
         <data android:mimeType="application/pdf" />
       </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/epub+zip" />
+        <data android:mimeType="audio/mpeg" />
+        <data android:mimeType="audio/mp3" />
+        <data android:mimeType="audio/mp4" />
+        <data android:mimeType="audio/x-m4a" />
+        <data android:mimeType="audio/m4a" />
+        <data android:mimeType="audio/mp4a-latm" />
+        <data android:mimeType="video/mp4" />
+      </intent-filter>
     </activity>
+
+    <service
+      android:name=".media.MediaUploadJobService"
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
+
+    <service
+      android:name=".media.MediaUploadForegroundService"
+      android:exported="false"
+      android:foregroundServiceType="dataSync" />
 
   </application>
 

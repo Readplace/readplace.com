@@ -4,6 +4,8 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.content.IntentCompat
+import com.readplace.android.core.media.SharedFileFacts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -14,9 +16,13 @@ import kotlinx.coroutines.withContext
  * each clip item follows as an item of its own, because a host can deliver the PDF
  * file and the page URL as separate items. A `content:` stream is never a URL to
  * save — it is a document whose bytes are read later, lazily, and only under the
- * byte ceiling.
+ * byte ceiling. Describing a book, audio or video file asks its provider, which
+ * can block, so [read] runs off the main thread.
  */
-class ShareIntentReader(private val resolver: ContentResolver) {
+class ShareIntentReader(
+	private val resolver: ContentResolver,
+	private val facts: (String) -> SharedFileFacts,
+) {
 	fun read(intent: Intent): SharedItems {
 		val items = mutableListOf<SharedItem>()
 
@@ -26,6 +32,7 @@ class ShareIntentReader(private val resolver: ContentResolver) {
 			urls = streams.filterNot { isPdf(it, intent.type) }.map { it.toString() },
 			texts = listOfNotNull(intent.getStringExtra(Intent.EXTRA_TEXT)),
 			pdfs = streams.filter { isPdf(it, intent.type) }.map { ContentPdf(resolver, it) },
+			mediaFiles = streams.filterNot { isPdf(it, intent.type) }.mapNotNull { mediaFile(it, intent.type) },
 		)
 
 		intent.clipData?.let { clip ->
@@ -37,6 +44,7 @@ class ShareIntentReader(private val resolver: ContentResolver) {
 					urls = listOfNotNull(uri?.takeUnless { isPdf(it, intent.type) }?.toString()),
 					texts = listOfNotNull(item.text?.toString()),
 					pdfs = listOfNotNull(uri?.takeIf { isPdf(it, intent.type) }?.let { ContentPdf(resolver, it) }),
+					mediaFiles = listOfNotNull(uri?.takeUnless { isPdf(it, intent.type) }?.let { mediaFile(it, intent.type) }),
 				)
 			}
 		}
@@ -45,11 +53,28 @@ class ShareIntentReader(private val resolver: ContentResolver) {
 
 	private fun streams(intent: Intent): List<Uri> =
 		when (intent.action) {
-			Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
+			Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
 			Intent.ACTION_SEND_MULTIPLE ->
-				intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+				IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
 			else -> emptyList()
 		}
+
+	private fun mediaFile(uri: Uri, intentType: String?): SharedMediaFile? {
+		if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
+		val described = try {
+			facts(uri.toString())
+		} catch (_: SecurityException) {
+			return null
+		} catch (_: IllegalArgumentException) {
+			return null
+		}
+		return SharedMediaFile.of(
+			uri = uri.toString(),
+			displayName = described.displayName,
+			mimeType = described.mimeType ?: intentType,
+			byteLength = described.byteLength,
+		)
+	}
 
 	private fun isPdf(uri: Uri, intentType: String?): Boolean {
 		if (uri.scheme != ContentResolver.SCHEME_CONTENT && uri.scheme != ContentResolver.SCHEME_FILE) return false
