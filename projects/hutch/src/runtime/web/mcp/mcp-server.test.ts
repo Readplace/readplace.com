@@ -42,8 +42,8 @@ function fakeDeps(overrides?: Partial<McpServerDeps>): McpServerDeps {
 		listHighlights: async () => ({ status: "not_found" }),
 		createHighlight: async () => ({ status: "not_found" }),
 		resolveToolAccess: async () => ({ state: "ok", dailyLimited: false, paidFeatures: true }),
-		consumeRateLimit: async () => {
-			throw new Error("consumeRateLimit must not be called for an account without a daily limit");
+		claimRateLimitUnits: async () => {
+			throw new Error("claimRateLimitUnits must not be called for an account without a daily limit");
 		},
 		mcpCallRule: { limit: 269, windowSeconds: 86_400 },
 		recordToolCall: () => {},
@@ -1300,7 +1300,7 @@ describe("initMcpServer", () => {
 			dailyLimited: true,
 			paidFeatures: false,
 		});
-		const unlimited = initInMemoryRateLimit({ now: () => new Date("2026-06-16T00:00:00.000Z") }).consumeRateLimit;
+		const unlimited = initInMemoryRateLimit({ now: () => new Date("2026-06-16T00:00:00.000Z") }).claimRateLimitUnits;
 
 		it("runs save_link for a free account under its daily limits", async () => {
 			const saveLink = jest.fn(async () => ({
@@ -1311,7 +1311,7 @@ describe("initMcpServer", () => {
 				url: "https://e.test/",
 			}));
 			const server = initMcpServer(
-				fakeDeps({ saveLink, resolveToolAccess: free, consumeRateLimit: unlimited }),
+				fakeDeps({ saveLink, resolveToolAccess: free, claimRateLimitUnits: unlimited }),
 			);
 			const response = await call(server, 70, "save_link", { url: "https://e.test/" });
 			expect(response).toMatchObject({ id: 70, result: { structuredContent: { id: "x".repeat(32) } } });
@@ -1321,7 +1321,7 @@ describe("initMcpServer", () => {
 		it("runs create_highlight for a free account, since highlights are core", async () => {
 			const createHighlight = jest.fn(fakeDeps().createHighlight);
 			const server = initMcpServer(
-				fakeDeps({ createHighlight, resolveToolAccess: free, consumeRateLimit: unlimited }),
+				fakeDeps({ createHighlight, resolveToolAccess: free, claimRateLimitUnits: unlimited }),
 			);
 			await call(server, 69, "create_highlight", { id: "x".repeat(32), quote: "a passage" });
 			expect(createHighlight).toHaveBeenCalledTimes(1);
@@ -1341,7 +1341,7 @@ describe("initMcpServer", () => {
 			const markAsRead = jest.fn(async () => marked);
 			const markAsUnread = jest.fn(async () => marked);
 			const server = initMcpServer(
-				fakeDeps({ resolveToolAccess: free, consumeRateLimit: unlimited, listReadlist, markAsRead, markAsUnread }),
+				fakeDeps({ resolveToolAccess: free, claimRateLimitUnits: unlimited, listReadlist, markAsRead, markAsUnread }),
 			);
 			for (const tool of [
 				"list_readlists",
@@ -1367,7 +1367,7 @@ describe("initMcpServer", () => {
 			const getRelatedArticles = jest.fn(fakeDeps().getRelatedArticles);
 			const recordToolCall = jest.fn();
 			const server = initMcpServer(
-				fakeDeps({ getRelatedArticles, recordToolCall, resolveToolAccess: free, consumeRateLimit: unlimited }),
+				fakeDeps({ getRelatedArticles, recordToolCall, resolveToolAccess: free, claimRateLimitUnits: unlimited }),
 			);
 			const response = await call(server, 78, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
 			expect(response).toMatchObject({
@@ -1382,10 +1382,10 @@ describe("initMcpServer", () => {
 		});
 
 		it("does not spend a free account's daily tool calls on a refused related-articles call", async () => {
-			const consumeRateLimit = jest.fn(unlimited);
-			const server = initMcpServer(fakeDeps({ resolveToolAccess: free, consumeRateLimit }));
+			const claimRateLimitUnits = jest.fn(unlimited);
+			const server = initMcpServer(fakeDeps({ resolveToolAccess: free, claimRateLimitUnits }));
 			await call(server, 79, GET_RELATED_ARTICLES_LEGACY_NAME, { id: "x".repeat(32) });
-			expect(consumeRateLimit).not.toHaveBeenCalled();
+			expect(claimRateLimitUnits).not.toHaveBeenCalled();
 		});
 
 		it("serves the related articles to an account with the paid features", async () => {
@@ -1547,23 +1547,23 @@ describe("initMcpServer", () => {
 
 		function meteredServer(overrides: Partial<McpServerDeps> = {}) {
 			const limiter = initInMemoryRateLimit({ now: () => new Date("2026-08-04T00:00:00.000Z") });
-			const consumeRateLimit = jest.fn(limiter.consumeRateLimit);
+			const claimRateLimitUnits = jest.fn(limiter.claimRateLimitUnits);
 			const recordToolCall = jest.fn<void, [McpToolCallRecord]>();
 			const server = initMcpServer(
 				fakeDeps({
 					resolveToolAccess: async () => ({ state: "ok", dailyLimited: true, paidFeatures: false }),
-					consumeRateLimit,
+					claimRateLimitUnits,
 					mcpCallRule: { limit: 2, windowSeconds: 86_400 },
 					recordToolCall,
 					...overrides,
 				}),
 			);
-			return { server, consumeRateLimit, recordToolCall };
+			return { server, claimRateLimitUnits, recordToolCall };
 		}
 
 		it("refuses the call after today's tool calls are spent and records the daily-limit outcome", async () => {
 			const listReadlist = jest.fn(fakeDeps().listReadlist);
-			const { server, consumeRateLimit, recordToolCall } = meteredServer({ listReadlist });
+			const { server, claimRateLimitUnits, recordToolCall } = meteredServer({ listReadlist });
 
 			await call(server, 1, "list_readlist_articles", {});
 			await call(server, 2, "list_readlist_articles", {});
@@ -1571,10 +1571,10 @@ describe("initMcpServer", () => {
 
 			expect(refused).toMatchObject({
 				id: 3,
-				result: { isError: true, content: [{ type: "text", text: DAILY_LIMIT_MESSAGE }] },
+				result: { isError: true, content: [{ type: "text", text: DAILY_LIMIT_MESSAGE }, { text: expect.stringContaining("Plan limits:") }] },
 			});
 			expect(listReadlist).toHaveBeenCalledTimes(2);
-			expect(consumeRateLimit.mock.calls.map(([params]) => [params.bucket, params.key])).toEqual([
+			expect(claimRateLimitUnits.mock.calls.map(([params]) => [params.bucket, params.key])).toEqual([
 				["mcp-call", userId],
 				["mcp-call", userId],
 				["mcp-call", userId],
@@ -1586,6 +1586,37 @@ describe("initMcpServer", () => {
 			]);
 		});
 
+		it("keeps a queued save successful when both allowances reach zero", async () => {
+			const { server } = meteredServer({
+				mcpCallRule: { limit: 1, windowSeconds: 86_400 },
+				saveLink: async () => ({ ok: true, pending: true, notice: { remaining: 0, resetsAt: "2026-08-05T00:00:00.000Z" } }),
+			});
+			expect(await call(server, 1, "save_link", { url: "https://example.com" })).toMatchObject({
+				result: { structuredContent: { status: "pending", allowances: { saves: { remaining: 0 }, calls: { remaining: 0 } },
+					links: [{ title: "Plan limits", href: expect.stringContaining("https://readplace.test/free-read-it-later-app") }] } },
+			});
+		});
+
+		it("retains the notice when adding it pushes the article over the byte cap", async () => {
+			const { server } = meteredServer({
+				mcpCallRule: { limit: 1, windowSeconds: 86_400 },
+				getArticleContent: async () => ({ status: "ready", content: articleBody("a".repeat(2_998_900)) }),
+			});
+			expect(await call(server, 1, "get_article_content", { id: "x".repeat(32) })).toMatchObject({
+				result: { structuredContent: { status: "too_large_for_mcp", allowances: { calls: { remaining: 0 } } } },
+			});
+		});
+
+		it("warns on calls 202 through 269 without changing the tool payload", async () => {
+			const { server } = meteredServer({ mcpCallRule: { limit: 269, windowSeconds: 86_400 } });
+			for (let i = 1; i <= 200; i++) await call(server, i, "list_readlists");
+			expect(await call(server, 201, "list_readlists")).toMatchObject({ result: { content: [expect.anything()] } });
+			expect(await call(server, 202, "list_readlists")).toMatchObject({
+				result: { content: [expect.anything(), { text: expect.stringContaining("67") }],
+					structuredContent: { allowances: { calls: { remaining: 67 } } } },
+			});
+		});
+
 		it("counts the 270th call against the 269-call rule", async () => {
 			const { server } = meteredServer({ mcpCallRule: { limit: 269, windowSeconds: 86_400 } });
 
@@ -1594,23 +1625,23 @@ describe("initMcpServer", () => {
 			}
 
 			expect(await call(server, 270, "list_readlists")).toMatchObject({
-				result: { isError: true, content: [{ text: DAILY_LIMIT_MESSAGE }] },
+				result: { isError: true, content: [{ text: DAILY_LIMIT_MESSAGE }, { text: expect.stringContaining("Plan limits:") }] },
 			});
 		});
 
 		it("never counts initialize, ping or tools/list", async () => {
-			const { server, consumeRateLimit } = meteredServer();
+			const { server, claimRateLimitUnits } = meteredServer();
 
 			await server.handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: MCP_PROTOCOL_VERSION, clientInfo: { name: "c", version: "1" } } }, context);
 			await server.handle({ jsonrpc: "2.0", id: 2, method: "ping" }, context);
 			const listed = await server.handle({ jsonrpc: "2.0", id: 3, method: "tools/list" }, context);
 
 			expect(listed).toMatchObject({ result: { tools: TOOL_DEFINITIONS.map(({ name }) => ({ name })) } });
-			expect(consumeRateLimit).toHaveBeenCalledTimes(0);
+			expect(claimRateLimitUnits).toHaveBeenCalledTimes(0);
 		});
 
 		it("never counts an unknown tool", async () => {
-			const { server, consumeRateLimit } = meteredServer();
+			const { server, claimRateLimitUnits } = meteredServer();
 
 			const response = await call(server, 1, "delete_everything");
 
@@ -1619,17 +1650,17 @@ describe("initMcpServer", () => {
 				id: 1,
 				error: { code: -32602, message: "Unknown tool: delete_everything" },
 			});
-			expect(consumeRateLimit).toHaveBeenCalledTimes(0);
+			expect(claimRateLimitUnits).toHaveBeenCalledTimes(0);
 		});
 
 		it("never counts a full-access account", async () => {
-			const consumeRateLimit = jest.fn(fakeDeps().consumeRateLimit);
-			const server = initMcpServer(fakeDeps({ consumeRateLimit, mcpCallRule: { limit: 0, windowSeconds: 86_400 } }));
+			const claimRateLimitUnits = jest.fn(fakeDeps().claimRateLimitUnits);
+			const server = initMcpServer(fakeDeps({ claimRateLimitUnits, mcpCallRule: { limit: 0, windowSeconds: 86_400 } }));
 
 			const response = await call(server, 1, "list_readlists");
 
 			expect(response).toMatchObject({ result: { structuredContent: expect.anything() } });
-			expect(consumeRateLimit).toHaveBeenCalledTimes(0);
+			expect(claimRateLimitUnits).toHaveBeenCalledTimes(0);
 		});
 	});
 

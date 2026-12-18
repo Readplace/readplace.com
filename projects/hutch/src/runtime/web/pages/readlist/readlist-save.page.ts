@@ -1,3 +1,5 @@
+import type { AllowanceNotice } from "@packages/domain/rate-limit";
+import { withSaveAllowance } from "../../api/save-allowance-siren";
 import { hasPaidFeatures } from "@packages/subscription-access";
 import { nativeClientOf, nativeSurfaceOf } from "@packages/web-shell";
 import { readPickGesture } from "./pick-gesture";
@@ -34,6 +36,7 @@ import {initSaveArticleFromUrl,
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
 import { dailySaveLimitMessage, OCR_PAGE_QUOTA_CODE, ocrPageQuotaMessage, sendDailySaveLimit } from "../../middleware/rate-limit";
 import { dailySaveLimitFormError } from "./readlist.error";
+import { dailySaveLanding, renderDailySaveNotice, takeDailySaveNotice } from "./daily-save-notice";
 import { tagSaveRefusal } from "../../shared/save-refusal";
 import { SAVE_REFUSAL_CODES } from "@packages/web-analytics";
 import { markSaveTipSeen } from "../../shared/save-tip/save-tip";
@@ -199,6 +202,7 @@ export function initReadlistSaveRoutes(
 	};
 
 	const queueUnresolvedSave = async (params: {
+		notice?: AllowanceNotice;
 		req: Request;
 		res: Response;
 		userId: UserId;
@@ -228,7 +232,7 @@ export function initReadlistSaveRoutes(
 		params.res
 			.status(409)
 			.type(SIREN_MEDIA_TYPE)
-			.json(saveQueuedSirenNotice());
+			.json(withSaveAllowance(params.req, params.notice, saveQueuedSirenNotice()));
 	};
 
 	const saveContentMedia: Record<string, SaveContentMedia> = {
@@ -351,6 +355,7 @@ export function initReadlistSaveRoutes(
 			const saveAttemptId = newSaveAttemptId();
 			if (freshness.action === "unresolved") {
 				await queueUnresolvedSave({
+					notice: allowance.notice,
 					req,
 					res,
 					userId,
@@ -387,7 +392,7 @@ export function initReadlistSaveRoutes(
 			await recordSaveSignal(req, res, userId);
 			emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.saveArticle, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.saved });
 			res.status(201).location(articleSelfHref(result.saved.id.value)).type(SIREN_MEDIA_TYPE).json(
-				toSavedArticleEntity({
+				withSaveAllowance(req, allowance.notice, toSavedArticleEntity({
 					article: result.saved,
 					createdUserArticle: filings.some((filing) => filing.createdUserArticle),
 					wroteUserArticle: filings.some((filing) => filing.wroteUserArticle),
@@ -398,7 +403,7 @@ export function initReadlistSaveRoutes(
 					},
 					readlistKey: readlistQueryKeyOf(req),
 					now: deps.now(),
-				}),
+				})),
 			);
 		} catch (error) {
 			deps.logError("Failed to save article", error instanceof Error ? error : undefined);
@@ -652,14 +657,14 @@ export function initReadlistSaveRoutes(
 
 		if (saved > 0) markExtensionSavedArticle(res, { secureCookies: deps.secureCookies });
 		res.status(200).type(SIREN_MEDIA_TYPE).json(
-			toBulkSaveResultEntity({
+			withSaveAllowance(req, allowance.notice, toBulkSaveResultEntity({
 				saved,
 				skipped: skipped.length,
 				failed,
 				tooBig: [],
 				skippedUrls: skipped,
 				results,
-			}),
+			})),
 		);
 	});
 
@@ -722,7 +727,7 @@ export function initReadlistSaveRoutes(
 			const refuse = (message: string, code = "invalid-save-content", { status }: { status: 422 | 429 } = { status: 422 }) => {
 				emitSaveIntent({ req, url: submittedUrl, path: SAVE_INTENT_PATH.saveContent, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.error });
 				res.status(status).type(SIREN_MEDIA_TYPE).json(
-					sirenError({ code, message, actions: [saveLinkFallbackAction()] }),
+					withSaveAllowance(req, code === SAVE_REFUSAL_CODES.dailySaveLimit ? contentNotice : undefined, sirenError({ code, message, actions: [saveLinkFallbackAction()] })),
 				);
 			};
 
@@ -731,8 +736,10 @@ export function initReadlistSaveRoutes(
 				return;
 			}
 
+			let contentNotice: AllowanceNotice | undefined;
 			const claimOneDailySave = async (url: string): Promise<boolean> => {
 				const allowance = await deps.claimDailySaves({ userId, urls: [url] });
+				contentNotice = allowance.notice;
 				if (allowance.granted.length > 0) return true;
 				assert(allowance.retryAfterSeconds !== undefined, "a refused daily save carries the seconds until the window resets");
 				tagSaveRefusal(res, SAVE_REFUSAL_CODES.dailySaveLimit);
@@ -792,7 +799,7 @@ export function initReadlistSaveRoutes(
 				await recordSaveSignal(req, res, userId);
 				emitSaveIntent({ req, url: articleUrl, path: SAVE_INTENT_PATH.saveContent, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.saved });
 				res.status(201).location(articleSelfHref(result.saved.id.value)).type(SIREN_MEDIA_TYPE).json(
-					toSavedArticleEntity({
+					withSaveAllowance(req, contentNotice, toSavedArticleEntity({
 						article: result.saved,
 						createdUserArticle: result.createdUserArticle,
 						wroteUserArticle: result.wroteUserArticle,
@@ -800,7 +807,7 @@ export function initReadlistSaveRoutes(
 						destination: { filedInto: [DEFAULT_READLIST], readlists: context.readlists },
 						readlistKey: readlistQueryKeyOf(req),
 						now: deps.now(),
-					}),
+					})),
 				);
 			};
 
@@ -820,6 +827,7 @@ export function initReadlistSaveRoutes(
 					const freshness = await deps.refreshArticleIfStale({ url: validation.url, requester: { account: userId } });
 					if (freshness.action === "unresolved") {
 						await queueUnresolvedSave({
+							notice: contentNotice,
 							req,
 							res,
 							userId,
@@ -904,7 +912,7 @@ export function initReadlistSaveRoutes(
 					if (!(await claimOneDailySave(identity.url))) return;
 					const slot = await deps.createUploadSlot({ url: identity.url, mediaType: target.normalized, byteLength: size, saveAttemptId });
 					res.status(200).type(SIREN_MEDIA_TYPE).json(
-						toUploadSlotEntity({
+						withSaveAllowance(req, contentNotice, toUploadSlotEntity({
 							saveAttemptId,
 							pickGesture: personalPickGesture && JSON.stringify(personalPickGesture),
 							uploadUrl: slot.uploadUrl,
@@ -913,7 +921,7 @@ export function initReadlistSaveRoutes(
 							mediaType: target.normalized,
 							title,
 							completionHref: `${READLIST_PATH}${SAVE_ROUTE.saveContent}`,
-						}),
+						})),
 					);
 					return;
 				}
@@ -943,7 +951,10 @@ export function initReadlistSaveRoutes(
 		const validation = deps.validateNewSaveUrl(submittedUrl);
 		const saveState = parseReadlistUrl({});
 		const fromDialog = req.get("HX-Request") === "true";
-		const land = (path: string, scroll: HxLocationScroll): void => {
+		const landing = (path: string, notice: AllowanceNotice | undefined) =>
+			dailySaveLanding({ req, res, path, secure: deps.secureCookies, notice });
+		const land = (target: string, scroll: HxLocationScroll, notice: AllowanceNotice | undefined): void => {
+			const path = landing(target, notice);
 			if (!fromDialog) {
 				res.redirect(303, scroll === "latest-saved" ? `${path}#latest-saved` : path);
 				return;
@@ -951,9 +962,9 @@ export function initReadlistSaveRoutes(
 			res.set("HX-Location", hxLocationToMain({ path, source: `#${ADD_LINK_POPOVER_ID}`, scroll }));
 			res.status(204).end();
 		};
-		const refuse = (error: AddLinkFormError, errorCode: string): void => {
+		const refuse = (error: AddLinkFormError, errorCode: string, notice?: AllowanceNotice): void => {
 			if (!fromDialog) {
-				res.redirect(303, buildReadlistUrl(saveState, [["error_code", errorCode]]));
+				res.redirect(303, landing(buildReadlistUrl(saveState, [["error_code", errorCode]]), notice));
 				return;
 			}
 			res.status(422).type("html").send(
@@ -962,6 +973,7 @@ export function initReadlistSaveRoutes(
 					value: submittedUrl,
 					pickGesture: personalPickGesture && JSON.stringify(personalPickGesture),
 					error,
+					dailySaveDetailsHtml: renderDailySaveNotice(req, notice, "details"),
 					saveTipState: "seen",
 					autoSubmit: false,
 					autofocus: true,
@@ -982,7 +994,7 @@ export function initReadlistSaveRoutes(
 			const allowance = await deps.claimDailySaves({ userId, urls: [validation.url] });
 			if (allowance.granted.length === 0) {
 				tagSaveRefusal(res, SAVE_REFUSAL_CODES.dailySaveLimit);
-				refuse(dailySaveLimitFormError(), SAVE_REFUSAL_CODES.dailySaveLimit);
+				refuse(dailySaveLimitFormError(), SAVE_REFUSAL_CODES.dailySaveLimit, allowance.notice);
 				return;
 			}
 			const freshness = await deps.refreshArticleIfStale({ url: validation.url, requester: { account: userId } });
@@ -992,7 +1004,7 @@ export function initReadlistSaveRoutes(
 				await rememberReadlistFilter(req, NO_READLIST_FILTER);
 				emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.save, surface: SAVE_SURFACES.readlistSaveBar, outcome: SAVE_OUTCOMES.saved });
 				res.set(SAVE_ATTEMPT_ID_HEADER, saveAttemptId);
-				land(buildReadlistUrl(saveState, [["queue_error", READLIST_NOTICE_SAVE_QUEUED]]), "top");
+				land(buildReadlistUrl(saveState, [["queue_error", READLIST_NOTICE_SAVE_QUEUED]]), "top", allowance.notice);
 				return;
 			}
 			await saveArticleAtReadlistTop({
@@ -1008,7 +1020,8 @@ export function initReadlistSaveRoutes(
 			await rememberReadlistFilter(req, NO_READLIST_FILTER);
 			emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.save, surface: SAVE_SURFACES.readlistSaveBar, outcome: SAVE_OUTCOMES.saved });
 			res.set(SAVE_ATTEMPT_ID_HEADER, saveAttemptId);
-			land(buildReadlistUrl(saveState), "latest-saved");
+			const notice = allowance.notice ?? takeDailySaveNotice(req, res, deps.now(), submittedUrl);
+			land(buildReadlistUrl(saveState), notice ? "top" : "latest-saved", notice);
 		} catch (error) {
 			deps.logError("Failed to save article", error instanceof Error ? error : undefined);
 			emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.save, surface: SAVE_SURFACES.readlistSaveBar, outcome: SAVE_OUTCOMES.error });

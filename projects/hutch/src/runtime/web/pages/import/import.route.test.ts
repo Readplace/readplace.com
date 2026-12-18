@@ -1000,6 +1000,7 @@ describe("Import routes", () => {
 				const document = new JSDOM(review.text).window.document;
 				const banner = document.querySelector("[data-test-import-daily-limit]");
 				assert(banner, "the review page must show the daily-limit banner");
+				expect(banner.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
 				expect(banner.textContent).toContain(
 					"Saved 1 link. You've reached today's limit for new saves; the rest stay selected here so you can save them tomorrow.",
 				);
@@ -1026,6 +1027,14 @@ describe("Import routes", () => {
 				const document = new JSDOM(review.text).window.document;
 				expect(document.querySelector("[data-test-import-row]")).not.toBeNull();
 				expect(document.querySelector("[data-test-import-daily-limit]")).toBeNull();
+			});
+
+			it("keeps the import result alongside the low balance on a full commit", async () => {
+				const { agent, commit } = await commitAfterSpending({ spent: 20, urls: FIVE_NEW });
+				const queue = await agent.get(commit.headers.location);
+				const document = new JSDOM(queue.text).window.document;
+				expect(document.querySelector('[data-test-alert="daily-saves"]')?.textContent).toContain("3 free saves left today");
+				expect(document.querySelector("[data-test-import-flash]")?.textContent).toContain("5");
 			});
 
 			it("commits as before when the day allows every link", async () => {

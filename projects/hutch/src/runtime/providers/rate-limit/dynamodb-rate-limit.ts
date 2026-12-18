@@ -6,6 +6,7 @@ import {
 } from "@packages/storage-client";
 import { z } from "zod";
 import {
+	allowanceNotice,
 	fixedWindowRetryAfterSeconds,
 	fixedWindowStartSeconds,
 } from "@packages/domain/rate-limit";
@@ -75,6 +76,7 @@ export function initDynamoDbRateLimit(deps: {
 			windowSeconds: rule.windowSeconds,
 		});
 		const rowKey = { pk: `${bucket}#${key}#${windowStartSeconds}` };
+		let count = rule.limit;
 		let granted = 0;
 		let asked = Math.min(requested, rule.limit);
 		while (asked > 0) {
@@ -82,6 +84,7 @@ export function initDynamoDbRateLimit(deps: {
 			const outcome = await writeIfCondition(() =>
 				table.update({
 					Key: rowKey,
+					ReturnValues: "ALL_NEW",
 					UpdateExpression:
 						"ADD #count :units SET expiresAt = if_not_exists(expiresAt, :expiresAt)",
 					ConditionExpression: "attribute_not_exists(#count) OR #count <= :ceiling",
@@ -94,14 +97,19 @@ export function initDynamoDbRateLimit(deps: {
 				}),
 			);
 			if (outcome.kind === "written") {
+				assert(outcome.result.Attributes, "ALL_NEW returns the counter from this claim");
+				count = outcome.result.Attributes.count;
 				granted = units;
 				break;
 			}
+			// A rejected single unit leaves no smaller grant to look up.
+			if (units === 1) break;
 			const row = await table.get(rowKey, { consistentRead: true });
 			assert(row, "a refused claim leaves a counter row in the window");
 			asked = Math.min(units, rule.limit - row.count);
 		}
 		return {
+			...(requested > 0 ? allowanceNotice({ rule, count, windowStartSeconds }) : {}),
 			granted,
 			retryAfterSeconds:
 				granted < requested

@@ -60,6 +60,7 @@ import type { SavedArticle } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { initReaderHighlightOptions } from "./reader-highlight-options";
 import { initRequestRelatedPasses } from "./request-related-passes";
+import { dailySaveLanding } from "./daily-save-notice";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { type ReadlistShared, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, ISSUE_LINK_SAVED_PARAM, ISSUE_LINK_DAILY_LIMIT_PARAM, ISSUE_LINKS_MAX_POLLS, downloadsOwnerEpub, readerEpubHrefFor } from "./readlist-shared";
 
@@ -68,6 +69,7 @@ const HTMX_STOP_POLLING_STATUS = 286;
 export function initReaderPanelRoutes(
 	deps: Pick<
 		ReadlistDependencies,
+		"secureCookies" |
 		"findArticleById" | "markArticleViewed" | "now" | "resolveReaderProvenance" | "findRelatedArticles" | "logError" | "markRelatedDismissed" | "findIssueLink" | "validateNewSaveUrl" | "requirePaidFeatures" | "claimDailySaves" | "refreshArticleIfStale" | "publishSubmitLink" | "appOrigin" | "findPastReads" | "publishComputeRelatedPastReads" | "publishComputeRelatedPasses" | "readRelatedPassRequestState" | "markRelatedPassesRequested" | "recordEngagementActivity" | "markSummaryToggled" | "recordAnalyticsEvent" | "salt" | "listArticleHighlights" | "readCanonicalSnapshot" | "getEffectiveAccess"
 	>,
 	shared: ReadlistShared,
@@ -311,10 +313,13 @@ export function initReaderPanelRoutes(
 		assert(target.article.provenance, "an issue is saved with its newsletter's provenance");
 		const returnTo = new URL(safeReturnPath(req.body.returnTo), deps.appOrigin);
 		const allowance = await deps.claimDailySaves({ userId, urls: [target.url] });
+		const returnToIssue = () => res.redirect(303, dailySaveLanding({
+			req, res, path: `${returnTo.pathname}${returnTo.search}#issue-links`, secure: deps.secureCookies, notice: allowance.notice,
+		}));
 		if (allowance.granted.length === 0) {
 			tagSaveRefusal(res, SAVE_REFUSAL_CODES.dailySaveLimit);
 			returnTo.searchParams.set(ISSUE_LINK_DAILY_LIMIT_PARAM, target.ordinal);
-			res.redirect(303, `${returnTo.pathname}${returnTo.search}#issue-links`);
+			returnToIssue();
 			return;
 		}
 		const freshness = await deps.refreshArticleIfStale({ url: target.url, requester: { account: userId } });
@@ -333,7 +338,7 @@ export function initReaderPanelRoutes(
 			});
 		}
 		returnTo.searchParams.set(ISSUE_LINK_SAVED_PARAM, target.ordinal);
-		res.redirect(303, `${returnTo.pathname}${returnTo.search}#issue-links`);
+		returnToIssue();
 	});
 
 	router.get("/:id/issue-links", async (req: Request<{ id: string }>, res: Response) => {

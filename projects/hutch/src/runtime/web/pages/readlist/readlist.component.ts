@@ -125,6 +125,7 @@ export interface ReadlistOnboarding {
 }
 
 export interface ReadlistPageOptions {
+	dailySaveNoticeHtml?: string;
 	senders?: string[];
 	originCreatedAt?: string;
 	bulkEnabled?: boolean;
@@ -586,6 +587,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 			}),
 		),
 		alertHtml: renderAlert({ key: "readlist", content: alert }),
+		dailySaveNoticeHtml: vm.errors ? "" : options.dailySaveNoticeHtml,
 		starterExplanationHtml: renderAlert({
 			key: "starter-picks",
 			content:
@@ -601,6 +603,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 		}),
 		statusToastHtml: flashToastHtml(vm, options.rail),
 		saveFeedbackHtml: renderReadlistSaveFeedback({
+			dailySaveNoticeHtml: options.dailySaveNoticeHtml,
 			errors: vm.errors,
 			saveErrorCode: vm.saveErrorCode,
 			importFlash: vm.importFlash,

@@ -102,6 +102,7 @@ describe("initMcpSaveLink", () => {
 			assert.deepEqual(result, {
 				ok: false,
 				refused: "daily-save-limit",
+				notice: { remaining: 0, resetsAt: "2026-08-05T00:00:00.000Z" },
 				message: "You've reached today's limit for new saves. Links you already saved are still in your readlist.",
 			});
 			expect(saveArticleAtReadlistTop).not.toHaveBeenCalled();

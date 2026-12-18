@@ -1,4 +1,4 @@
-import type { RateLimitDecision, RateLimitRule } from "@packages/domain/rate-limit";
+import type { AllowanceNotice, RateLimitDecision, RateLimitRule } from "@packages/domain/rate-limit";
 import type { UserId } from "@packages/domain/user";
 
 /** Each bucket carries an independent counter per client key, so exhausting
@@ -47,7 +47,7 @@ export type ClaimRateLimitUnits = (claim: {
 	key: string;
 	requested: number;
 	rule: RateLimitRule;
-}) => Promise<{ granted: number; retryAfterSeconds: number | undefined }>;
+}) => Promise<{ notice?: AllowanceNotice; granted: number; retryAfterSeconds: number | undefined }>;
 
 export interface RateLimitRules {
 	viewCrawl: RateLimitRule;

@@ -13,7 +13,7 @@ interface AccessDenied {
 }
 
 export function mcpServerDependenciesFrom(
-	deps: Pick<AppDependencies, "now" | "logError" | "findReadlistArticles" | "findArticlesByUser" | "findArticlesAcrossReadlists" | "readArticleContent" | "findGeneratedSummary" | "findRelatedArticles" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "refreshArticleIfStale" | "publishSubmitLink" | "baseUrl" | "consumeRateLimit" | "rateLimitRules">,
+	deps: Pick<AppDependencies, "now" | "logError" | "findReadlistArticles" | "findArticlesByUser" | "findArticlesAcrossReadlists" | "readArticleContent" | "findGeneratedSummary" | "findRelatedArticles" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "refreshArticleIfStale" | "publishSubmitLink" | "baseUrl" | "claimRateLimitUnits" | "rateLimitRules">,
 	built: {
 		appOrigin: McpServerDeps["appOrigin"];
 		resolveToolAccess: McpServerDeps["resolveToolAccess"];
@@ -53,7 +53,7 @@ export function mcpServerDependenciesFrom(
 	return {
 		appOrigin,
 		resolveToolAccess,
-		consumeRateLimit: deps.consumeRateLimit,
+		claimRateLimitUnits: deps.claimRateLimitUnits,
 		mcpCallRule: deps.rateLimitRules.mcpCall,
 		listReadlists: readlistOperations.listReadlists,
 		createReadlist: gated(readlistOperations.createReadlist),

@@ -262,6 +262,7 @@ describe("initClaimViewHighlights", () => {
 			articleId: "0123456789abcdef0123456789abcdef",
 			created: 1,
 			dropped: 1,
+			notice: { remaining: 0, resetsAt: "2026-11-19T00:00:00.000Z" },
 		});
 		assert.deepEqual(savedUrls, [ARTICLE_URL]);
 	});

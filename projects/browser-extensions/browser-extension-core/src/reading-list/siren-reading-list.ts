@@ -29,7 +29,10 @@ import {
 	type SortEntry,
 	type SirenAction,
 	resolveHref,
-	UploadSlotResponseSchema,
+	type SirenSubEntity,
+	readSaveNotice,
+	readMessages,
+	throwIfBlocked,
 	readSirenBody,
 	SirenSubEntitySchema,
 	SaveBlockedError,
@@ -60,9 +63,9 @@ import { initExtension } from "./siren-walker";
 
 /** Which advertised action produced a response, named after the action itself, so
  * a failure says which of the three legs ended the exchange. */
-type UploadLeg = "save-content" | "upload-content" | "save-uploaded-content";
-
-type UploadAttempt = { leg: UploadLeg; response: Response };
+type UploadAttempt =
+	| { leg: "save-content" | "upload-content"; response: Response }
+	| { leg: "save-uploaded-content"; response: Response; slot: SirenSubEntity };
 
 /** S3 answers a failed presigned PUT in the body (`SignatureDoesNotMatch`,
  * `RequestTimeTooSkewed`), which the status alone never shows. */
@@ -268,7 +271,7 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 		if (params.title) slotForm.append("title", params.title);
 		const slotResponse = await authFetch(slotHref, { method: params.descriptor.method, body: slotForm });
 		if (!slotResponse.ok) return { leg: "save-content", response: slotResponse };
-		const slot = UploadSlotResponseSchema.parse(await readSirenBody(slotResponse));
+		const slot = SirenSubEntitySchema.parse(await readSirenBody(slotResponse));
 		const uploadAction = slot.actions.find((a) => a.name === "upload-content");
 		const completeAction = slot.actions.find((a) => a.name === "save-uploaded-content");
 		assert(uploadAction && completeAction, "upload-slot response missing its actions");
@@ -292,6 +295,7 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 		appendCaptureTrigger(completeForm, params.trigger);
 		return {
 			leg: "save-uploaded-content",
+			slot,
 			response: await authFetch(completeHref, { method: completeAction.method, body: completeForm, headers: params.attachment ? { "X-Readplace-Attachment": "1" } : {} }),
 		};
 	}
@@ -302,10 +306,22 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 		title?: string;
 		content: TabContent;
 		pickGesture?: string;
-	}): Promise<ReadingListItem> {
+	}) {
 		const attempt = await uploadThroughSlot({ ...params, trigger: "manual" });
-		assert(attempt.response.ok, await describeUpload(attempt));
-		return toReadingListItem(SirenSubEntitySchema.parse(await readSirenBody(attempt.response)), deps.serverUrl);
+		if (attempt.leg !== "upload-content" && !attempt.response.ok) {
+			throwIfBlocked({ body: await attempt.response.json().catch(() => null), base: deps.serverUrl });
+		}
+		assert(attempt.leg === "save-uploaded-content" && attempt.response.ok, await describeUpload(attempt));
+		const body = SirenSubEntitySchema.parse(await readSirenBody(attempt.response));
+		const item = toReadingListItem(body, deps.serverUrl);
+		const messages = readMessages(body);
+		/** The slot claims the allowance. Completion owns the save confirmation. */
+		const notice = readSaveNotice({ body: attempt.slot, base: deps.serverUrl });
+		if (notice) {
+			messages.push(...notice.messages);
+			if (notice.related) item.links.push({ rel: "related", ...notice.related });
+		}
+		return { item, messages };
 	}
 
 	const saveUrl: SaveUrl = async ({ url, title, content }) => {
@@ -328,10 +344,11 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 				const slotSupported = descriptor.fields.some((f) => f.name === "size");
 				if (slotSupported) {
 					try {
-						const item = await saveViaUploadSlot({ descriptor, url, title, content, pickGesture });
+						const { item, messages } = await saveViaUploadSlot({ descriptor, url, title, content, pickGesture });
 						trackItems([{ ...item, boundActions: {} }]);
-						return { ok: true, item, messages: [], ...gestureFields };
+						return { ok: true, item, messages, ...gestureFields };
 					} catch (slotError) {
+						if (slotError instanceof SaveBlockedError) throw slotError;
 						deps.logger.warn(`Upload-slot save failed (${String(slotError)}) — saving URL-only`);
 					}
 				} else {
@@ -364,7 +381,7 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 			 * surface them so the popup renders the warning and drops the user
 			 * back into the list, rather than throwing a generic failure. */
 			if (err instanceof SaveBlockedError) {
-				return { ok: false, messages: err.messages };
+				return { ok: false, ...err.notice };
 			}
 			if (err instanceof NotSaveableError) {
 				trackItems(err.collection.items);
@@ -532,6 +549,7 @@ export function initSirenReadingList(deps: SirenReadingListDeps): {
 			try {
 				const bulk = await session.sendChunk(request);
 				const results = bulk.results ?? [];
+				if (bulk.notice) summary.notice = bulk.notice;
 				summary.saved += bulk.saved - bulk.queued;
 				summary.queued += bulk.queued;
 				summary.skipped += bulk.skipped;

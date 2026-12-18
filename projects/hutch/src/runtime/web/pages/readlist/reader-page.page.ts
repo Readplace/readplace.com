@@ -37,6 +37,7 @@ import { noindexMiddleware } from "../../middleware/noindex.middleware";
 import { RedirectComponent, type Redirect } from "../../redirect.component";
 import { FreshForComponent } from "../../conditional-get";
 import { initReaderPermalink } from "./reader-permalink";
+import { renderDailySaveNotice, takeDailySaveNotice } from "./daily-save-notice";
 import { initOwnerArticleMarkdown, isDeliberateReaderRequest } from "./reader-markdown";
 import { initOwnerArticleEpub } from "./reader-epub";
 import type { BuildArticleEpub } from "../../shared/epub/article-epub";
@@ -529,6 +530,9 @@ export function initReaderPageRoutes(deps: Pick<
 		});
 		const issuePanel = await issueLinksPanelFor(req, ownedArticle, { returnTo: readerReturnPath(req, ownedArticle.id.value), pollCount: 0 });
 		const issueLinks = issuePanel?.section;
+		const allowance = takeDailySaveNotice(req, res, deps.now());
+		const dailySaveNoticeHtml = renderDailySaveNotice(req, allowance, issueLinks?.dailyLimitReached ? "details" : "alert");
+		if (issueLinks) issueLinks.dailySaveNoticeHtml = dailySaveNoticeHtml;
 		const contentVersion = withIssueLinksVersion({
 			contentVersion: withHighlightsVersion({
 				contentVersion: resolved.contentVersion,
@@ -590,7 +594,8 @@ export function initReaderPageRoutes(deps: Pick<
 
 		const sendState = sendEpubRequestState(req.query);
 		const epubSend = epubSendFor({ req, article: ownedArticle, ready: sendState.ready });
-		const sendNoticeHtml = epubSend === undefined ? "" : renderSendEpubNotice({ state: sendState, surface: surfaceOf(req) });
+		const sendNoticeHtml = (epubSend === undefined ? "" : renderSendEpubNotice({ state: sendState, surface: surfaceOf(req) })) +
+			(issueLinks ? "" : dailySaveNoticeHtml);
 
 		if (isNativeSurface(req)) {
 			const appearance = (await deps.findUserById(ownedArticle.userId))?.appearance ?? "system";

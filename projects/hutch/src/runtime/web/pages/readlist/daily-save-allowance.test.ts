@@ -83,7 +83,14 @@ describe("initClaimDailySaves", () => {
 
 		const claim = await claimDailySaves({ userId: USER, urls: [...alreadySaved, ...urls(1)] });
 
-		assert.deepEqual(claim, { granted: alreadySaved, refused: urls(1), retryAfterSeconds: 86_400 });
+		assert.deepEqual(claim, { granted: alreadySaved, refused: urls(1), notice: { remaining: 0, resetsAt: "1970-01-02T00:00:00.000Z" }, retryAfterSeconds: 86_400 });
+	});
+
+	it("starts warning strictly below one quarter of the allowance", async () => {
+		const { claimDailySaves } = initMetered({});
+		assert.equal((await claimDailySaves({ userId: USER, urls: urls(21) })).notice, undefined);
+		assert.deepEqual((await claimDailySaves({ userId: USER, urls: urls(1, "next") })).notice,
+			{ remaining: 6, resetsAt: "1970-01-02T00:00:00.000Z" });
 	});
 
 	it("charges a link repeated in one request once", async () => {

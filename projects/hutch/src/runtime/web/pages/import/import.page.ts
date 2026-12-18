@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { dailySaveLanding, renderDailySaveNotice, takeDailySaveNotice } from "../readlist/daily-save-notice";
 import type { ErrorRequestHandler, Request, RequestHandler, Response, Router } from "express";
 import express from "express";
 import { extractUrls } from "@packages/domain/import-session";
@@ -291,7 +292,8 @@ export function initImportSessionRoutes(deps: ImportRouteDependencies): Router {
 		const totalSelected =
 			pageResult.session.totalUrls - pageResult.session.deselected.size;
 		const vm = toImportViewModel(pageResult, totalSelected);
-		sendComponent(req, res, Base(ImportPage(vm, { dailyLimitSavedCount: parseImportDailyLimitSavedCount(req.query) }), await deps.buildBannerState(req)));
+		const details = renderDailySaveNotice(req, takeDailySaveNotice(req, res, deps.now()), "details");
+		sendComponent(req, res, Base(ImportPage(vm, { dailyLimitSavedCount: parseImportDailyLimitSavedCount(req.query), details }), await deps.buildBannerState(req)));
 	});
 
 	router.post("/:id/toggle", async (req: Request, res: Response) => {
@@ -482,12 +484,10 @@ export function initImportSessionRoutes(deps: ImportRouteDependencies): Router {
 			visitor_hash: hashIp({ ip: viewerOf(req).ip, salt: deps.salt }),
 			is_authenticated: 1,
 		});
-		res.redirect(
-			303,
-			reachedDailyLimit
-				? buildImportDailyLimitUrl({ sessionId: parsedId.data, savedCount: saveable.length })
-				: `${READLIST_PATH}?import_imported=${saveable.length}&import_total=${session.totalUrls}&import_skipped=${skipped.length}`,
-		);
+		const path = reachedDailyLimit
+			? buildImportDailyLimitUrl({ sessionId: parsedId.data, savedCount: saveable.length })
+			: `${READLIST_PATH}?import_imported=${saveable.length}&import_total=${session.totalUrls}&import_skipped=${skipped.length}`;
+		res.redirect(303, dailySaveLanding({ req, res, path, secure: deps.secureCookies, notice: allowance.notice }));
 	});
 
 	return router;

@@ -3,6 +3,7 @@ import type { AppSurface, NativeClientPlatform } from "@packages/web-shell";
 import type { OAuthClientId } from "@packages/domain/oauth";
 
 export function buildAccountUrl(params?: {
+	summary?: boolean;
 	cancelling?: boolean;
 	deleteConfirmationError?: boolean;
 	passwordChanged?: boolean;
@@ -21,6 +22,7 @@ export function buildAccountUrl(params?: {
 	// redirect target names.
 	if (params?.surfacePlatform) search.set(PLATFORM_QUERY, params.surfacePlatform);
 	if (params?.appShell) search.set(APP_SHELL_QUERY, APP_SHELL_VALUE);
+	if (params?.summary) search.set("summary", "1");
 	const qs = search.toString();
 	return qs ? `/account?${qs}` : "/account";
 }

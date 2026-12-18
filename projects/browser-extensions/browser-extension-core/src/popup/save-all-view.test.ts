@@ -40,6 +40,22 @@ function many(count: number, state: LiveState | "capturing", prefix: string, cap
 	});
 }
 
+it("shows a single notice for a partial daily refusal alongside unrelated skip reasons", () => {
+	const notice = {
+		messages: [{ type: "warning" as const, content: { type: "text/html", body: "None left." } }],
+		related: { title: "View plans", href: "https://readplace.com/choose" },
+	};
+	const skipped = { state: "skipped" as const, jobId: null, tooBigMb: null, capture: "settled" as const, contentJobId: null };
+	const run = runWith([
+		link("saved", "saved"),
+		{ ...skipped, url: "a", code: "daily_save_limit", message: "Limit reached." },
+		{ ...skipped, url: "b", code: "invalid", message: "Invalid URL" },
+	], { phase: "finished", notice });
+	const view = buildSaveAllView({ provisionalCount: null, run });
+	expect(view.notice).toEqual(notice);
+	expect(view.detailLines).toEqual([{ kind: "skipped", text: "Invalid URL" }]);
+});
+
 describe("buildSaveAllView while saving", () => {
 	it("reads 'Saving tabs…' with an empty, reserved count line on the click's own frame", () => {
 		expect(buildSaveAllView({ provisionalCount: null, run: null })).toMatchObject({

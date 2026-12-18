@@ -28,6 +28,7 @@
   <string name="share_progress_saving">Saving…</string>
   <string name="share_progress_still_saving">Still saving…</string>
   <string name="share_progress_preparing">Preparing…</string>
+  <string name="share_browser_unavailable">No browser is available to open this link.</string>
   <string name="share_done">Done</string>
   <string name="share_chooser_title">Where do shared articles drop?</string>
   <string name="share_chooser_caption">Tick none and I\'ll drop them in your main readlist.</string>

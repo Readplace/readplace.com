@@ -2503,10 +2503,12 @@ describe("View routes", () => {
 
 			expect(first.status).toBe(200);
 			expect(refused.status).toBe(429);
+			expect(new JSDOM(first.text).window.document.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
 			expect(String(refused.headers["retry-after"])).toMatch(/^\d+$/);
 			const document = new JSDOM(refused.text).window.document;
 			const page = document.querySelector("[data-test-view-daily-save-limit]");
 			assert(page, "the daily-limit page must render");
+			expect(page.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
 			expect(page.querySelector("[data-test-daily-save-limit=title]")?.textContent).toBe("You've reached today's limit for new saves");
 			expect(page.querySelector("[data-test-daily-save-limit=body]")?.textContent).toBe("Links you already saved still open. You can open new links again after the daily reset.");
 			const back = page.querySelector("[data-test-daily-save-limit=back]");

@@ -51,8 +51,8 @@ function buildObservedApp(overrides: Partial<McpServerDeps> = {}): { app: Expres
 		listHighlights: async () => ({ status: "not_found" }),
 		createHighlight: async () => ({ status: "not_found" }),
 		resolveToolAccess: async () => ({ state: "ok", dailyLimited: false, paidFeatures: true }),
-		consumeRateLimit: async () => {
-			throw new Error("consumeRateLimit must not be called for an account without a daily limit");
+		claimRateLimitUnits: async () => {
+			throw new Error("claimRateLimitUnits must not be called for an account without a daily limit");
 		},
 		mcpCallRule: { limit: 269, windowSeconds: 86_400 },
 		recordToolCall: () => {},

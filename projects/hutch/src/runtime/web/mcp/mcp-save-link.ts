@@ -40,8 +40,9 @@ export function initMcpSaveLink(
 			return { ok: false, message: validation.error.message };
 		}
 		const claim = await claimDailySaves({ userId, urls: [validation.url] });
+		const allowance = claim.notice && { notice: claim.notice };
 		if (claim.refused.length > 0) {
-			return { ok: false, refused: "daily-save-limit", message: "You've reached today's limit for new saves. Links you already saved are still in your readlist." };
+			return { ...allowance, ok: false, refused: "daily-save-limit", message: "You've reached today's limit for new saves. Links you already saved are still in your readlist." };
 		}
 		try {
 			const freshness = await deps.refreshArticleIfStale({ url: validation.url, requester: { account: userId } });
@@ -51,7 +52,7 @@ export function initMcpSaveLink(
 				for (const readlist of new Set([DEFAULT_READLIST_SLUG, ...readlists])) {
 					await deps.publishSubmitLink({ userId, url: validation.url, readlist, provenance, personalPickAt, saveTrigger: "manual", saveAttemptId });
 				}
-				return { ok: true, pending: true };
+				return { ...allowance, ok: true, pending: true };
 			}
 			const { saved } = await saveArticleAtReadlistTop({
 				saveAttemptId,
@@ -70,6 +71,7 @@ export function initMcpSaveLink(
 			const filedInto = membership.get(saved.url);
 			assert(filedInto, "a saved article must have readlist membership");
 			return {
+				...allowance,
 				ok: true,
 				id: saved.id.value,
 				title: saved.metadata.title,
@@ -81,6 +83,7 @@ export function initMcpSaveLink(
 				error instanceof Error ? error : undefined,
 			);
 			return {
+				...allowance,
 				ok: false,
 				message: `Could not save the link — something went wrong on Readplace's side. Try again in a moment, or save it from your readlist at ${deps.baseUrl}/queue.`,
 			};

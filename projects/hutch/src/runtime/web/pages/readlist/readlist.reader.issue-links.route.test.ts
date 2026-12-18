@@ -517,6 +517,7 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 		const notice = new JSDOM(page.text).window.document.querySelector("[data-test-issue-links-daily-limit]");
 		assert(notice, "the issue-links panel must show the daily-limit notice");
 		expect(notice.textContent).toBe("You've reached today's limit for new saves.");
+		expect(notice.parentElement?.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
 	});
 
 	it("saves a metered account's issue link while the day's allowance lasts", async () => {
@@ -529,6 +530,8 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 
 		expect(response.headers.location).toBe(`/queue/${issueId}/view?issue_link_saved=0001#issue-links`);
 		assert(await fixture.articleStore.findArticleByUrl("https://b.test/second"), "the link is saved");
+		const page = await agent.get(response.headers.location);
+		expect(new JSDOM(page.text).window.document.querySelector("[data-test-reader-issue-links] [data-test-daily-save-action]")?.textContent).toBe("View plans");
 	});
 
 	it("saves the link into All with the newsletter as where it came from, and returns to the issue with the link marked saved", async () => {

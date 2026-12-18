@@ -274,6 +274,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 	router.use(
 		initReaderPanelRoutes(
 			{
+				secureCookies: deps.secureCookies,
 				findArticleById: deps.findArticleById,
 				markArticleViewed: deps.markArticleViewed,
 				now: deps.now,

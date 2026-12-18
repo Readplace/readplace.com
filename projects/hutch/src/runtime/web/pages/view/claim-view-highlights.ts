@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import type { AllowanceNotice } from "@packages/domain/rate-limit";
 import {
 	newSaveAttemptId,
 	type SaveableUrl,
@@ -29,7 +30,7 @@ interface ClaimedAllowedHighlights {
 	dropped: number;
 }
 
-export type ClaimedViewHighlights = ClaimedAllowedHighlights | { status: "daily-save-limit"; retryAfterSeconds: number };
+export type ClaimedViewHighlights = (ClaimedAllowedHighlights | { status: "daily-save-limit"; retryAfterSeconds: number }) & { notice?: AllowanceNotice };
 
 export type ClaimViewHighlights = (input: {
 	userId: UserId;
@@ -76,7 +77,7 @@ export function initClaimViewHighlights(deps: {
 		const allowance = await deps.claimDailySaves({ userId, urls: [...new Set(saveableUrls.values())] });
 		if (allowance.granted.length === 0 && allowance.refused.length > 0) {
 			assert(allowance.retryAfterSeconds !== undefined, "a refused daily-save claim carries Retry-After");
-			return { status: "daily-save-limit", retryAfterSeconds: allowance.retryAfterSeconds };
+			return { status: "daily-save-limit", retryAfterSeconds: allowance.retryAfterSeconds, notice: allowance.notice };
 		}
 		const granted = new Set(allowance.granted);
 		let created = 0;
@@ -106,6 +107,6 @@ export function initClaimViewHighlights(deps: {
 				else dropped += 1;
 			}
 		}
-		return { status: "claimed", articleId, created, dropped };
+		return { status: "claimed", articleId, created, dropped, ...allowance.notice && { notice: allowance.notice } };
 	};
 }

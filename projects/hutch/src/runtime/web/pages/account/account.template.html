@@ -6,8 +6,11 @@
           <a class="account__back" href="{{backLink.href}}" data-test-account-back-link>{{icon "arrow-left"}} {{backLink.label}}</a>
           {{/if}}
           <h1 class="account__title">{{heading}}</h1>
+          {{#if lede}}
           <p class="account__lede">{{lede}}</p>
+          {{/if}}
         </div>
+        {{#unless summary}}
         <section class="account-section" aria-labelledby="account-section-profile" data-test-account-section="profile">
           <h2 class="account-section__heading" id="account-section-profile">{{t "account.profile.heading"}}</h2>
           <div class="account-section__card account-profile" data-test-account-profile>
@@ -29,13 +32,15 @@
           {{{profileEditHtml}}}
         </section>
         {{{securitySectionHtml}}}
+        {{/unless}}
         <section class="account-section" aria-labelledby="account-section-subscription" data-test-account-section="subscription">
-          <h2 class="account-section__heading" id="account-section-subscription">{{subscriptionHeading}}</h2>
+          <h2 class="{{#if summary}}sr-only{{else}}account-section__heading{{/if}}" id="account-section-subscription">{{subscriptionHeading}}</h2>
           <div class="account-section__card" data-test-account-billing>
             {{{cardHtml}}}
             {{{billingHtml}}}
           </div>
         </section>
+        {{#unless summary}}
         {{{connectedAppsHtml}}}
         <section class="account-section" aria-labelledby="account-section-appearance" data-test-account-section="appearance">
           <h2 class="account-section__heading" id="account-section-appearance">{{t "account.appearance.heading"}}</h2>
@@ -120,5 +125,6 @@
           </div>
           {{{danger.dialogHtml}}}
         </section>
+        {{/unless}}
       </div>
     </main>

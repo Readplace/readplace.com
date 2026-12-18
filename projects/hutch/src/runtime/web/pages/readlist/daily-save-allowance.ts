@@ -1,10 +1,11 @@
-import type { RateLimitRule } from "@packages/domain/rate-limit";
+import type { AllowanceNotice, RateLimitRule } from "@packages/domain/rate-limit";
 import type { UserId } from "@packages/domain/user";
 import type { FindSavedUrls } from "@packages/provider-contracts/article-store";
 import type { ClaimRateLimitUnits } from "@packages/provider-contracts/rate-limit";
 import type { EffectiveAccess, GetEffectiveAccess } from "@packages/subscription-access";
 
 type DailySaveClaim<U extends string> = {
+	notice?: AllowanceNotice;
 	granted: U[];
 	refused: U[];
 	retryAfterSeconds: number | undefined;
@@ -42,6 +43,7 @@ export function initClaimDailySaves(deps: {
 		return {
 			granted: urls.filter((url) => allowed.has(url)),
 			refused: urls.filter((url) => !allowed.has(url)),
+			...(claim.notice && { notice: claim.notice }),
 			retryAfterSeconds: claim.retryAfterSeconds,
 		};
 	};

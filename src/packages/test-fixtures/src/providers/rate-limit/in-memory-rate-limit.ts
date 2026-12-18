@@ -1,4 +1,5 @@
 import {
+	allowanceNotice,
 	fixedWindowRetryAfterSeconds,
 	fixedWindowStartSeconds,
 } from "@packages/domain/rate-limit";
@@ -33,6 +34,7 @@ export function initInMemoryRateLimit(deps: { now: () => Date }): {
 		const granted = Math.max(0, Math.min(requested, rule.limit - count));
 		windows.set(counterKey, { windowStartSeconds, count: count + granted });
 		return {
+			...(requested > 0 ? allowanceNotice({ rule, count: count + granted, windowStartSeconds }) : {}),
 			granted,
 			retryAfterSeconds:
 				granted < requested

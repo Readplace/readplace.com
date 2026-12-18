@@ -56,7 +56,7 @@ interface PanelConfig {
 	readonly scripts: string;
 }
 
-export function ImportPage(vm: ImportViewModel, notice: { dailyLimitSavedCount: number | undefined }): PageBody {
+export function ImportPage(vm: ImportViewModel, notice: { dailyLimitSavedCount: number | undefined; details: string }): PageBody {
 	const content = render(IMPORT_TEMPLATE, {
 		...vm,
 		dailyLimitAlertHtml:
@@ -66,7 +66,10 @@ export function ImportPage(vm: ImportViewModel, notice: { dailyLimitSavedCount: 
 						key: "import-daily-limit",
 						content: {
 							variant: "warning",
-							message: { text: tPlural("importReviewDailyLimit", { count: notice.dailyLimitSavedCount }) },
+							message: { html: render("{{message}} {{{details}}}", {
+								message: tPlural("importReviewDailyLimit", { count: notice.dailyLimitSavedCount }),
+								details: notice.details,
+							}) },
 						},
 					}),
 		truncatedAlertHtml: vm.truncated

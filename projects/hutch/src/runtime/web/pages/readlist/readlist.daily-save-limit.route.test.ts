@@ -70,6 +70,21 @@ function newUrls(count: number): string[] {
 
 describe("daily new-save limit on the save routes", () => {
 	describe("POST /queue (save-article)", () => {
+		it("starts warning strictly below a quarter and updates each count without offering plans", async () => {
+			const fixture = fixtureWithDailyLimit(28);
+			const harness = useMeteredApp(fixture);
+			const { accessToken, userId } = await signedInReader(harness);
+			await fixture.rateLimit.claimRateLimitUnits({ bucket: "daily-saves", key: userId, requested: 20, rule: fixture.rateLimit.rules.dailySaves });
+
+			for (const remaining of [7, 6, 5]) {
+				const response = await sirenPost(harness, accessToken, "/queue").send({ url: `https://example.com/left-${remaining}` });
+				expect(response.status).toBe(201);
+				if (remaining === 7) expect(response.body.properties.messages.map((message: { type: string }) => message.type)).toEqual(["success", "success"]);
+				else expect(response.body.properties.messages.at(-1).content.body).toContain(`${remaining} free saves left today`);
+				expect(response.body.links).not.toContainEqual(expect.objectContaining({ rel: ["related"] }));
+			}
+		});
+
 		it("saves a metered account's new link while the day's allowance lasts", async () => {
 			const harness = useMeteredApp(fixtureWithDailyLimit(1));
 			const { accessToken, userId } = await signedInReader(harness);
@@ -90,11 +105,24 @@ describe("daily new-save limit on the save routes", () => {
 			expect(response.status).toBe(429);
 			expect(Number(response.headers["retry-after"])).toBeGreaterThan(0);
 			assert.equal(response.body.properties.code, "daily_save_limit");
-			assert.equal(response.body.properties.message, DAILY_LIMIT_MESSAGE);
+			expect(response.body.properties.message).toContain(FORM_LIMIT_MESSAGE);
+			assert.equal(response.body.properties.messages, undefined);
+			expect(response.body.links).toContainEqual(expect.objectContaining({ rel: ["related"], href: expect.stringContaining("/account/plans") }));
 			assert.equal(await isSaved(harness, { userId, url: "https://example.com/second" }), false);
 			expect(harness.analytics.events).toContainEqual(
 				expect.objectContaining({ event: "save_refused", code: "daily_save_limit", status: 429 }),
 			);
+		});
+
+		it.each(["ios", "android"])("serves a native account link with the last successful save for %s", async platform => {
+			const harness = useMeteredApp(fixtureWithDailyLimit(1));
+			const { accessToken } = await signedInReader(harness);
+			const response = await sirenPost(harness, accessToken, "/queue").set("x-readplace-client", platform).send({ url: "https://example.com/first" });
+			assert.equal(response.status, 201);
+			expect(response.body.properties.messages.at(-1)).toMatchObject({ type: "warning" });
+			expect(response.body.links).toContainEqual(expect.objectContaining({
+				rel: ["related"], title: "Account", href: expect.stringContaining(`/account?platform=${platform}&summary=1`),
+			}));
 		});
 
 		it("never charges a link the metered account already holds", async () => {
@@ -131,11 +159,14 @@ describe("daily new-save limit on the save routes", () => {
 			const urls = newUrls(30);
 			const first = await bulkSave(harness, { accessToken, urls: urls.slice(0, 20) });
 			assert.equal(first.body.properties.saved, 20);
+			assert.equal(first.body.properties.messages, undefined);
 
 			const response = await bulkSave(harness, { accessToken, urls: urls.slice(20) });
 
 			expect(response.status).toBe(200);
 			assert.equal(response.body.properties.saved, 8);
+			expect(response.body.properties.messages).toMatchObject([{ type: "warning" }]);
+			expect(response.body.links).toMatchObject([{ rel: ["related"], title: "View plans" }]);
 			assert.equal(response.body.properties.skipped, 2);
 			assert.deepEqual(response.body.properties.skippedUrls, [
 				{ url: urls[28], code: "daily_save_limit", message: DAILY_LIMIT_MESSAGE },
@@ -233,7 +264,9 @@ describe("daily new-save limit on the save routes", () => {
 			expect(response.status).toBe(429);
 			expect(Number(response.headers["retry-after"])).toBeGreaterThan(0);
 			assert.equal(response.body.properties.code, "daily_save_limit");
-			assert.equal(response.body.properties.message, DAILY_LIMIT_MESSAGE);
+			expect(response.body.properties.message).toContain(FORM_LIMIT_MESSAGE);
+			assert.equal(response.body.properties.messages, undefined);
+			expect(response.body.links).toContainEqual(expect.objectContaining({ rel: ["related"], href: expect.stringContaining("/account/plans") }));
 			assert.equal(await isSaved(harness, { userId, url: "https://example.com/captured" }), false);
 			expect(harness.analytics.events).toContainEqual(
 				expect.objectContaining({ event: "save_refused", code: "daily_save_limit" }),
@@ -271,6 +304,69 @@ describe("daily new-save limit on the save routes", () => {
 	});
 
 	describe("POST /queue/save (the add-link form)", () => {
+		it("shows the remaining free save once on the landing page, then offers plans after the final save", async () => {
+			const fixture = fixtureWithDailyLimit(5);
+			const harness = useMeteredApp(fixture);
+			const { agent, userId } = await signedInReader(harness);
+			await fixture.rateLimit.claimRateLimitUnits({ bucket: "daily-saves", key: userId, requested: 3, rule: fixture.rateLimit.rules.dailySaves });
+
+			const saved = await agent.post("/queue/save").type("form").send({ url: "https://example.com/penultimate" });
+			const otherTab = await agent.get("/queue?queue=default&tab=read");
+			expect(new JSDOM(otherTab.text).window.document.querySelectorAll('[data-test-alert="daily-saves"]')).toHaveLength(0);
+			const page = await agent.get(saved.headers.location);
+			const alert = new JSDOM(page.text).window.document.querySelector('[data-test-alert="daily-saves"]');
+			assert(alert, "a metered save below one quarter shows the count");
+			expect(alert.textContent).toContain("1 free save left today");
+			expect(alert.querySelectorAll("a")).toHaveLength(0);
+			const refreshed = await agent.get(saved.headers.location);
+			expect(new JSDOM(refreshed.text).window.document.querySelectorAll('[data-test-alert="daily-saves"]')).toHaveLength(0);
+
+			const last = await agent.post("/queue/save").set("HX-Request", "true").type("form").send({ url: "https://example.com/last" });
+			expect(last.status).toBe(204);
+			const landing = await agent.get(JSON.parse(last.headers["hx-location"]).path);
+			const finalAlert = new JSDOM(landing.text).window.document.querySelector('[data-test-alert="daily-saves"]');
+			assert(finalAlert, "the last successful save shows the reset and plans");
+			expect(finalAlert.textContent).toContain(FORM_LIMIT_MESSAGE);
+			expect(finalAlert.querySelector("a")?.getAttribute("href")).toMatch(/^\/account\/plans\?/);
+			expect(finalAlert.querySelector("time")?.getAttribute("data-local-time")).toBe("datetime");
+		});
+
+		it("does not show yesterday's allowance when the day changes during the redirect", async () => {
+			const fixture = fixtureWithDailyLimit(1);
+			const now = new Date();
+			fixture.shared.now = () => now;
+			const harness = useMeteredApp(fixture);
+			const { agent } = await signedInReader(harness);
+			const saved = await agent.post("/queue/save").type("form").send({ url: "https://example.com/yesterday" });
+			now.setUTCDate(now.getUTCDate() + 1);
+			const page = await agent.get(saved.headers.location);
+			expect(page.status).toBe(200);
+			expect(new JSDOM(page.text).window.document.querySelectorAll('[data-test-alert="daily-saves"]')).toHaveLength(0);
+		});
+
+		it("keeps the last save private when another account signs in before the redirect", async () => {
+			const harness = useMeteredApp(fixtureWithDailyLimit(1));
+			const { agent } = await signedInReader(harness);
+			const saved = await agent.post("/queue/save").type("form").send({ url: "https://example.com/last" });
+			await agent.post("/logout");
+			const other = { email: "other@example.com", password: "password123" };
+			await harness.auth.createUser(other);
+			await agent.post("/login").type("form").send(other);
+			const page = await agent.get(saved.headers.location);
+			expect(page.status).toBe(200);
+			expect(new JSDOM(page.text).window.document.querySelectorAll('[data-test-alert="daily-saves"]')).toHaveLength(0);
+		});
+
+		it("keeps commerce out of a native sheet when refusing a new save", async () => {
+			const harness = useMeteredApp(fixtureWithDailyLimit(0));
+			const { agent } = await signedInReader(harness);
+			const response = await agent.post("/queue/save?platform=ios&shell=app").set("HX-Request", "true").type("form").send({ url: "https://example.com/native" });
+			const link = new JSDOM(response.text).window.document.querySelector("[data-test-daily-save-action]");
+			assert(link, "the app has a way back to account");
+			expect(link.textContent).toBe("Account");
+			expect(link.getAttribute("href")).toMatch(/^\/account\?platform=ios&shell=app&/);
+		});
+
 		it("returns a metered reader to the queue with the daily-limit error", async () => {
 			const harness = useMeteredApp(fixtureWithDailyLimit(0));
 			const { agent, userId } = await signedInReader(harness);
@@ -282,6 +378,7 @@ describe("daily new-save limit on the save routes", () => {
 			assert.equal(await isSaved(harness, { userId, url: "https://example.com/form" }), false);
 			const queue = await agent.get(response.headers.location);
 			expect(saveErrorText(queue.text)).toContain(FORM_LIMIT_MESSAGE);
+			expect(new JSDOM(queue.text).window.document.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
 		});
 
 		it("re-renders the dialog form with the daily-limit error", async () => {
@@ -296,6 +393,7 @@ describe("daily new-save limit on the save routes", () => {
 
 			expect(response.status).toBe(422);
 			expect(saveErrorText(response.text)).toBe(FORM_LIMIT_MESSAGE);
+			expect(new JSDOM(response.text).window.document.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
 		});
 	});
 });

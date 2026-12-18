@@ -1604,3 +1604,38 @@ final class FirstClaimTests: XCTestCase {
 		XCTAssertFalse(claim.take())
 	}
 }
+
+extension SaveSharedPageTests {
+	func testSaveSuccessAndQueuedAndLimitedResultsOfferTheServerLinkWithoutOpeningIt() async throws {
+		let messages = #""messages":[{"type":"warning","content":{"type":"text/html","body":"Allowance used"}}]"#
+		for (status, properties) in [
+			(201, #""id":"saved","url":"https://example.org/article","# + messages),
+			(409, messages),
+			(429, #""code":"daily_save_limit","message":"Allowance used""#),
+		] {
+			StubURLProtocol.reset()
+			serveReadlistAndSave { request in
+				guard request.url?.path == "/queue" else { return nil }
+				let actions = Fixtures.collectionActions + #",{"name":"create-session","href":"/mint-here","method":"POST"}"#
+				if request.httpMethod == "GET" { return .json(200, Fixtures.collection(entitiesJSON: [], actionsJSON: actions)) }
+				return .json(status, """
+				{"properties":{\(properties)},"links":[null,{"rel":["related","account"],"title":"Account","href":"/next?platform=ios"}]}
+				""")
+			}
+			let saver = makeSaver(store: TestSupport.loggedInStore(),
+				captor: FakeHTMLCaptor(page: CapturedPage(rawHtml: nil, title: nil, mediaType: nil, mainFrameStatus: nil)),
+				container: TestSupport.temporaryContainer())
+			var links: [ShareRelatedLink] = []
+			let outcome = await saver.run(url: URL(string: "https://example.org/article")!, fallbackTitle: nil,
+				sharedPdf: nil, onRelated: { links.append($0) })
+			XCTAssertEqual(links.map(\.title), ["Account"])
+			XCTAssertEqual(links.first?.url.absoluteString, AppConfig.serverBaseURL + "/next?platform=ios")
+			XCTAssertEqual(links.first?.session?.href, "/mint-here")
+			XCTAssertTrue(StubURLProtocol.records(path: "/mint-here").isEmpty)
+			XCTAssertEqual(urlOnlyPosts().count, 1)
+			let presentation = ShareStatusPresentation(outcome: outcome)
+			XCTAssertEqual(presentation.subtitle ?? presentation.message, "Allowance used")
+			if status == 429 { XCTAssertEqual(outcome, .dailySaveLimitReached("Allowance used")) }
+		}
+	}
+}

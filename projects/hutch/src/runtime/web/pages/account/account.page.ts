@@ -102,7 +102,7 @@ import {
 	hasPaidFeatures,
 	resolveEffectiveAccess,
 } from "@packages/subscription-access";
-import { AccountPage, renderAccountCard, renderLanguageSavedToast } from "./account.component";
+import { AccountPage, AccountSummaryPage, renderAccountCard, renderLanguageSavedToast } from "./account.component";
 import { buildConnectedAppsSection } from "./account-connected-apps.view-model";
 import { AccountInvoicesPage } from "./account-invoices.component";
 import {
@@ -115,6 +115,7 @@ import { PlansPage } from "./plans-page.component";
 import { type PlansPageViewModel, toPlansPageOutcome } from "./plans-page.view-model";
 import {
 	ACCOUNT_LANGUAGE_SECTION_ID,
+	type AccountUrlState,
 	type CardError,
 	DELETE_ACCOUNT_CONFIRMATION_FIELD,
 	DELETE_ACCOUNT_CONFIRMATION_PHRASE,
@@ -377,6 +378,26 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 	}
 
 	router.get("/", async (req: Request, res: Response) => {
+		if (req.query.summary === "1" && isNativeSurface(req)) {
+			assert(req.userId, "userId required - route must be protected by requireAuth");
+			// Share sheets cannot drive account management. Ignore those query controls
+			// so neither a management panel nor a poll can bring the actions back.
+			const [vm, user] = await Promise.all([
+				subscriptionCard(req.userId, parseAccountQuery({})),
+				deps.findUserById(req.userId),
+			]);
+			assert(user, "an authenticated account page must resolve a user");
+			const surface = surfaceOf(req);
+			sendComponent(
+				req,
+				res,
+				ChromelessPage(
+					AccountSummaryPage(withoutCommerce(vm, surface), surface.appShell ? appBackLink().topHref : undefined),
+					{ cspNonce: requireCspNonce(req), appearance: user.appearance ?? "system" },
+				),
+			);
+			return;
+		}
 		await showAccount(req, res, "");
 	});
 
@@ -410,13 +431,12 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 		);
 	});
 
-	router.get("/status", async (req: Request, res: Response) => {
-		assert(req.userId, "userId required - route must be protected by requireAuth");
-		const access = await deps.getEffectiveAccess(req.userId);
-		const row = await deps.findSubscriptionByUserId(req.userId);
-		const webVm = toAccountViewModel({
+	async function subscriptionCard(userId: UserId, queryState: AccountUrlState) {
+		const access = await deps.getEffectiveAccess(userId);
+		const row = await deps.findSubscriptionByUserId(userId);
+		return toAccountViewModel({
 			access,
-			queryState: parseAccountQuery(req.query),
+			queryState,
 			now: deps.now(),
 			nextCharge: undefined,
 			plan: row?.plan,
@@ -424,6 +444,11 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			payment: { kind: "no-customer" },
 			dailySaveLimit: deps.dailySaveLimit,
 		});
+	}
+
+	router.get("/status", async (req: Request, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const webVm = await subscriptionCard(req.userId, parseAccountQuery(req.query));
 		const vm = isNativeSurface(req)
 			? withoutCommerce(webVm, { appShell: isAppShell(req), platform: nativeSurfaceOf(req) })
 			: webVm;

@@ -76,6 +76,12 @@ describe("initInMemoryRateLimit", () => {
 describe("initInMemoryRateLimit claimRateLimitUnits", () => {
 	const DAY_RULE = { limit: 28, windowSeconds: 86_400 };
 
+	it("omits feedback when asked for no units", async () => {
+		const { claimRateLimitUnits } = initInMemoryRateLimit({ now: () => new Date(0) });
+		assert.deepEqual(await claimRateLimitUnits({ bucket: "daily-saves", key: "u", requested: 0, rule: DAY_RULE }),
+			{ granted: 0, retryAfterSeconds: undefined });
+	});
+
 	it("grants every requested unit that fits under the limit", async () => {
 		const clock = createMutableClock(0);
 		const { claimRateLimitUnits } = initInMemoryRateLimit({ now: clock.now });
@@ -93,7 +99,7 @@ describe("initInMemoryRateLimit claimRateLimitUnits", () => {
 		clock.advanceSeconds(600);
 		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 5, rule: DAY_RULE });
 
-		assert.deepEqual(claim, { granted: 3, retryAfterSeconds: 86_400 - 600 });
+		assert.deepEqual(claim, { granted: 3, retryAfterSeconds: 86_400 - 600, notice: { remaining: 0, resetsAt: "1970-01-02T00:00:00.000Z" } });
 	});
 
 	it("grants nothing from a spent window", async () => {
@@ -103,7 +109,7 @@ describe("initInMemoryRateLimit claimRateLimitUnits", () => {
 
 		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 1, rule: DAY_RULE });
 
-		assert.deepEqual(claim, { granted: 0, retryAfterSeconds: 86_400 });
+		assert.deepEqual(claim, { granted: 0, retryAfterSeconds: 86_400, notice: { remaining: 0, resetsAt: "1970-01-02T00:00:00.000Z" } });
 	});
 
 	it("shares the counter that consumeRateLimit spends", async () => {

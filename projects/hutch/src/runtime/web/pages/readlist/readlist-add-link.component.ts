@@ -76,6 +76,7 @@ export function renderAddLinkForm(input: {
 	action: string;
 	value: string;
 	error?: AddLinkFormError;
+	dailySaveDetailsHtml?: string;
 	pickGesture?: string;
 	saveTipState: SaveTipState;
 	autoSubmit: boolean;
@@ -155,7 +156,7 @@ interface FeedbackItem {
 	html: string;
 }
 
-function saveErrorItem(error: ComponentError | undefined, code: SaveableUrlErrorCode | undefined): FeedbackItem[] {
+function saveErrorItem(error: ComponentError | undefined, code: SaveableUrlErrorCode | undefined, dailySaveNoticeHtml: string | undefined): FeedbackItem[] {
 	if (!error?.message) return [];
 	return [
 		{
@@ -165,7 +166,7 @@ function saveErrorItem(error: ComponentError | undefined, code: SaveableUrlError
 				content: {
 					variant: "error",
 					title: { text: t("readlistAddArticle.saveError"), element: "p" },
-					message: { text: error.message },
+					message: dailySaveNoticeHtml ? { html: dailySaveNoticeHtml } : { text: error.message },
 				},
 			}),
 		},
@@ -196,6 +197,7 @@ function importSkippedItem(skipped: ImportSkippedViewModel | undefined): Feedbac
 }
 
 export function renderReadlistSaveFeedback(input: {
+	dailySaveNoticeHtml?: string;
 	errors?: ComponentError[];
 	saveErrorCode?: SaveableUrlErrorCode;
 	importFlash?: string;
@@ -203,7 +205,7 @@ export function renderReadlistSaveFeedback(input: {
 }): string {
 	return render(FEEDBACK_TEMPLATE, {
 		items: [
-			...saveErrorItem(input.errors?.[0], input.saveErrorCode),
+			...saveErrorItem(input.errors?.[0], input.saveErrorCode, input.dailySaveNoticeHtml),
 			...importFlashItem(input.importFlash),
 			...importSkippedItem(input.importSkipped),
 		],

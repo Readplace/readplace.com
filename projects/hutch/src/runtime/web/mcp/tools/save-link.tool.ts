@@ -7,7 +7,7 @@ import {
 	SaveLinkArgs,
 } from "../tool-definitions";
 import type { McpReadlist, McpServerDeps, McpRequestContext } from "../mcp-ports.types";
-import { type ToolOutputs, type ToolResult, data, toolError, formatReadlistNames, } from "../tool-result";
+import { type ToolOutputs, type MeteredResult, data, toolError, formatReadlistNames, } from "../tool-result";
 import { unknownReadlistError } from "./readlist.tools";
 
 export function submittedSaveUrl(
@@ -36,7 +36,7 @@ export function initSaveLinkTool(
 	async function runSaveLink(
 		rawArgs: unknown,
 		context: McpRequestContext,
-	): Promise<ToolResult> {
+	): Promise<MeteredResult> {
 		const args = SaveLinkArgs.safeParse(rawArgs);
 		if (!args.success) {
 			return toolError("save_link requires a `url` string.");
@@ -57,11 +57,12 @@ export function initSaveLinkTool(
 				readlists: named.map((readlist) => readlist.id),
 				oauthClientId: context.oauthClientId,
 			});
+			const usage = outcome.notice && { saveNotice: outcome.notice };
 			if (!outcome.ok) {
 				if ("refused" in outcome) context.recordSaveRefused();
-				return toolError(outcome.message);
+				return { ...toolError(outcome.message), ...usage };
 			}
-			if ("pending" in outcome) return data("This link is queued while Readplace resolves the original article. Check your readlist for the saved article.", { status: "pending" });
+			if ("pending" in outcome) return { ...usage, ...data("This link is queued while Readplace resolves the original article. Check your readlist for the saved article.", { status: "pending" }) };
 			const filed = outcome.filedInto.filter(
 				(readlist) => readlist.id !== DEFAULT_READLIST_SLUG,
 			);
@@ -73,7 +74,7 @@ export function initSaveLinkTool(
 				articleId: outcome.id,
 				readlist: readerReadlist({ readlists: outcome.filedInto }),
 			});
-			return data(
+			return { ...usage, ...data(
 				`Saved "${outcome.title}" to your Readplace readlist${where}. Read in Readplace: ${savedArticleUrl}\nThe reader view is loading in the background.`,
 				{
 					id: outcome.id,
@@ -81,7 +82,7 @@ export function initSaveLinkTool(
 					url: savedArticleUrl,
 					readlists: outcome.filedInto,
 				},
-			);
+			) };
 		} catch (error) {
 			return unexpectedFailure(SAVE_LINK_TOOL.name, error, "save the link");
 		}
