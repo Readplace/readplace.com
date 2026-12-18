@@ -19,9 +19,9 @@ One page of results hides the movement. The trouble starts at page 2.
 
 Pages are separate requests, and minutes can pass between them while the first one is read. Measured fresh on each request, the week window has moved by the time page 2 is asked, its far edge swept forward by however long page 1 stayed open. An article saved 6 days, 23 hours and 58 minutes ago was inside the filter when page 1 was drawn, and outside it 3 minutes later.
 
-The empty seat closes. Each row the sort placed after the leaver moves up one, while the page boundaries stay where they were. A row that was waiting at the top of page 2 can slide onto the tail of page 1, a page already read, and page 2 then opens one row late.
+In a result sorted oldest first, the leaver sat at the top, and the empty seat closes. Each row the sort placed after the leaver moves up one, while the page boundaries stay where they were. A row that was waiting at the top of page 2 can slide onto the tail of page 1, a page already read, and page 2 then opens one row late.
 
-Older, the filter for saves past their 30th day, drifts the other way. Time adds members to it, each new entrant pushes the rows under it down, and a page can repeat the row the page before it ended on.
+Older, the filter for saves past their 30th day, drifts the other way, and it does so under the default sort, newest first. Time adds members to it, each new entrant pushes the rows under it down, and a page can repeat the row the page before it ended on.
 
 Either way, the total the result opened with stops agreeing with the pages under it.
 
