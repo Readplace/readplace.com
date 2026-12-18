@@ -12,7 +12,7 @@ const PANEL = "[data-test-reader-issue-links]";
 const POLLING_PANEL = `${PANEL}[data-test-issue-links-poll]`;
 const TRACKED_ORDINAL = "0000";
 const BLOCKED_ORDINAL = "0001";
-const TRACKER_URL = "https://tracker.news.test/c/the-story";
+const TRACKER_URL = "https://link.mail.beehiiv.com/ss/c/u001.issue-story";
 const BLOCKED_URL = "https://tracker.news.test/c/the-blocked-one";
 const PUBLISHER_URL = "https://publisher.test/the-story";
 
@@ -92,7 +92,7 @@ test.describe("The reader's Links in this issue panel", () => {
 		await expect(page.locator(POLLING_PANEL)).toHaveCount(1);
 		await expect(page.locator(PANEL)).toHaveAttribute("hx-trigger", "every 3s");
 		await expect(page.locator(linkOf(TRACKED_ORDINAL))).toHaveAttribute("href", TRACKER_URL);
-		await expect(page.locator(hostOf(TRACKED_ORDINAL))).toHaveText("tracker.news.test");
+		await expect(page.locator(hostOf(TRACKED_ORDINAL))).toHaveText("link.mail.beehiiv.com");
 		await expect(page.locator(linkOf(BLOCKED_ORDINAL))).toHaveAttribute("href", BLOCKED_URL);
 
 		await settlePreview(page.request, {
@@ -139,5 +139,8 @@ test.describe("The reader's Links in this issue panel", () => {
 			expect(inner.y).toBeGreaterThanOrEqual(rowBox.y - 0.5);
 			expect(inner.y + inner.height).toBeLessThanOrEqual(rowBox.y + rowBox.height + 0.5);
 		}
+
+		await page.goto(`${BASE_URL}/queue`, { waitUntil: "domcontentloaded" });
+		await expect(page.locator(`[data-test-article] [data-test-open-original][href="${TRACKER_URL}"]`)).toBeVisible();
 	});
 });
