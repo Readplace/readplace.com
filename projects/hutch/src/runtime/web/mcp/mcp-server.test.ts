@@ -1586,13 +1586,19 @@ describe("initMcpServer", () => {
 			]);
 		});
 
-		it("keeps a queued save successful when both allowances reach zero", async () => {
+		it("returns the saved article when both allowances reach zero", async () => {
 			const { server } = meteredServer({
 				mcpCallRule: { limit: 1, windowSeconds: 86_400 },
-				saveLink: async () => ({ ok: true, pending: true, notice: { remaining: 0, resetsAt: "2026-08-05T00:00:00.000Z" } }),
+				saveLink: async () => ({
+					ok: true,
+					id: "0".repeat(32),
+					title: "Example",
+					filedInto: [{ id: DEFAULT_READLIST_SLUG, name: "All" }],
+					notice: { remaining: 0, resetsAt: "2026-08-05T00:00:00.000Z" },
+				}),
 			});
 			expect(await call(server, 1, "save_link", { url: "https://example.com" })).toMatchObject({
-				result: { structuredContent: { status: "pending", allowances: { saves: { remaining: 0 }, calls: { remaining: 0 } },
+				result: { structuredContent: { id: "0".repeat(32), allowances: { saves: { remaining: 0 }, calls: { remaining: 0 } },
 					links: [{ title: "Plan limits", href: expect.stringContaining("https://readplace.test/free-read-it-later-app") }] } },
 			});
 		});
@@ -2523,12 +2529,6 @@ describe("MCP readlist name validation", () => {
 		expect(createReadlist).toHaveBeenCalledTimes(1);
 		expect(addToReadlist).toHaveBeenCalledTimes(1);
 	});
-});
-
-
-it("reports queued wrapper resolution without inventing a saved article", async () => {
-	const server = initMcpServer(fakeDeps({ saveLink: async () => ({ ok: true, pending: true }) }));
-	expect(await call(server, 91, "save_link", { url: "https://archive.ph/abc" })).toMatchObject({ result: { structuredContent: { status: "pending" } } });
 });
 
 describe("recordHandshake", () => {

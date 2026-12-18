@@ -9,7 +9,8 @@ import {
 import type { UserId } from "@packages/domain/user";
 import type { RefreshIdentifiedArticleIfStale } from "@packages/provider-contracts/article-freshness";
 import type { SaveArticleAtReadlistTop } from "@packages/save-article";
-import type { ClaimDailySaves } from "../readlist/daily-save-allowance";
+import { type DailySaveCharge, DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
+import { type ClaimDailySaves, committedSaveNotice } from "../readlist/daily-save-allowance";
 import type { PendingViewHighlights } from "../../../providers/pending-view-highlights/pending-view-highlights.types";
 import type {
 	CreateHighlightByQuote,
@@ -47,14 +48,15 @@ export function initClaimViewHighlights(deps: {
 	createHighlightByQuote: CreateHighlightByQuote;
 }): ClaimViewHighlights {
 	const saveForClaim = async (input: {
+		dailySaveCharge?: DailySaveCharge;
 		requestedAt: string;
 		userId: UserId;
 		provenance: SaveProvenance;
 		url: SaveableUrl;
-	}): Promise<{ id: string; url: string } | undefined> => {
+	}): Promise<{ id: string; url: string; charged: boolean }> => {
 		const freshness = await deps.refreshArticleIfStale({ url: input.url, requester: { account: input.userId } });
-		if (freshness.action === "unresolved") return undefined;
-		const { saved } = await deps.saveArticleAtReadlistTop({
+		const { saved, createdUserArticle } = await deps.saveArticleAtReadlistTop({
+			dailySaveCharge: input.dailySaveCharge,
 			userId: input.userId,
 			url: input.url,
 			freshness,
@@ -64,7 +66,7 @@ export function initClaimViewHighlights(deps: {
 			saveTrigger: "manual",
 			saveAttemptId: newSaveAttemptId(),
 		});
-		return { id: saved.id.value, url: saved.url };
+		return { id: saved.id.value, url: saved.url, charged: createdUserArticle && input.dailySaveCharge !== undefined };
 	};
 
 	return async ({ userId, provenance, pending }) => {
@@ -80,20 +82,30 @@ export function initClaimViewHighlights(deps: {
 			return { status: "daily-save-limit", retryAfterSeconds: allowance.retryAfterSeconds, notice: allowance.notice };
 		}
 		const granted = new Set(allowance.granted);
+		let limited: DailySaveLimitExceeded | undefined;
+		let anySaved = false;
+		let chargedCount = 0;
 		let created = 0;
 		let dropped = 0;
 		let articleId: string | undefined;
 		for (const url of new Set(pending.items.map((item) => item.url))) {
 			const items = pending.items.filter((item) => item.url === url);
 			const saveableUrl = saveableUrls.get(url);
-			const saved =
-				saveableUrl !== undefined && granted.has(saveableUrl)
-					? await saveForClaim({ userId, provenance, url: saveableUrl, requestedAt })
-					: undefined;
-			if (saved === undefined) {
+			if (saveableUrl === undefined || !granted.has(saveableUrl)) {
 				dropped += items.length;
 				continue;
 			}
+			let saved: Awaited<ReturnType<typeof saveForClaim>>;
+			try {
+				saved = await saveForClaim({ userId, provenance, url: saveableUrl, requestedAt, dailySaveCharge: allowance.charges?.get(saveableUrl) });
+			} catch (error) {
+				if (!(error instanceof DailySaveLimitExceeded)) throw error;
+				limited = error;
+				dropped += items.length;
+				continue;
+			}
+			anySaved = true;
+			if (saved.charged) chargedCount += 1;
 			if (url === pending.articleUrl) articleId = saved.id;
 			for (const item of items) {
 				const outcome = await deps.createHighlightByQuote({
@@ -107,6 +119,8 @@ export function initClaimViewHighlights(deps: {
 				else dropped += 1;
 			}
 		}
-		return { status: "claimed", articleId, created, dropped, ...allowance.notice && { notice: allowance.notice } };
+		if (limited && !anySaved) return { status: "daily-save-limit", retryAfterSeconds: limited.retryAfterSeconds };
+		const notice = committedSaveNotice(allowance, chargedCount);
+		return { status: "claimed", articleId, created, dropped, ...notice && { notice } };
 	};
 }

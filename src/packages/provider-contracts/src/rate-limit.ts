@@ -42,12 +42,25 @@ export type ConsumeRateLimit = (params: {
 
 export type ReadOcrPagesLeft = (params: { userId: UserId }) => Promise<number>;
 
+export interface DailySaveCharge {
+	rule: RateLimitRule;
+	windowStartSeconds: number;
+	retryAfterSeconds: number;
+}
+
+export class DailySaveLimitExceeded extends Error {
+	constructor(readonly retryAfterSeconds: number) {
+		super("The daily save allowance is exhausted");
+	}
+}
+
 export type ClaimRateLimitUnits = (claim: {
-	bucket: RateLimitBucket;
-	key: string;
 	requested: number;
 	rule: RateLimitRule;
-}) => Promise<{ notice?: AllowanceNotice; granted: number; retryAfterSeconds: number | undefined }>;
+	bucket: RateLimitBucket;
+	key: string;
+	preview?: true;
+}) => Promise<{ notice?: AllowanceNotice; granted: number; charge?: DailySaveCharge; retryAfterSeconds: number | undefined }>;
 
 export interface RateLimitRules {
 	viewCrawl: RateLimitRule;

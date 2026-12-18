@@ -12,6 +12,7 @@ import {
 	createDefaultTestAppFixture,
 } from "@packages/test-fixtures";
 import { initInMemoryRateLimit } from "@packages/test-fixtures/providers/rate-limit";
+import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
 
 function sessionIdFromLocation(location: string): ReturnType<typeof ImportSessionIdSchema.parse> {
@@ -903,7 +904,7 @@ describe("Import routes", () => {
 				return { commit, userId };
 			}
 
-			it("hands it to the background submit, which asks the archive, and saves the rest inline", async () => {
+			it("saves every link to the reader’s queue before resolving the archive", async () => {
 				const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 				const harness = useApp(fixture);
 
@@ -911,8 +912,11 @@ describe("Import routes", () => {
 
 				expect(commit.status).toBe(303);
 				expect(fixture.submitLink.submitLinks).toEqual([
-					{ url: SHORT_ID, userId, provenance: { kind: "import" }, requestedAt: expect.any(String), saveTrigger: "automatic", readlist: "default", saveAttemptId: expect.any(String) },
+					{ bookmarkCommitted: true, url: SHORT_ID, userId, provenance: { kind: "import" }, requestedAt: expect.any(String), saveTrigger: "automatic", readlist: "default", saveAttemptId: expect.any(String) },
 				]);
+				expect(commit.headers.location).toBe("/queue?import_imported=2&import_total=2&import_skipped=0");
+				const stored = await harness.articleStore.findArticlesByUser({ userId });
+				expect(stored.articles.map((article) => article.url).sort()).toEqual([SHORT_ID, "https://example.com/imported-a"]);
 				expect(await harness.articleStore.findArticleByUrl(SHORT_ID)).toBeNull();
 				expect(await harness.articleStore.findArticleByUrl("https://example.com/imported-a")).not.toBeNull();
 			});
@@ -949,10 +953,12 @@ describe("Import routes", () => {
 					},
 				});
 
-				const { commit } = await commitFile(harness, `${SHORT_ID} https://example.com/imported-a`);
+				const { commit, userId } = await commitFile(harness, `${SHORT_ID} https://example.com/imported-a`);
 
 				expect(commit.status).toBe(303);
-				expect(await harness.articleStore.findArticleByUrl("https://example.com/imported-a")).not.toBeNull();
+				expect(commit.headers.location).toBe("/queue?import_imported=2&import_total=2&import_skipped=0");
+				const stored = await harness.articleStore.findArticlesByUser({ userId });
+				expect(stored.articles.map((article) => article.url).sort()).toEqual([SHORT_ID, "https://example.com/imported-a"]);
 			});
 		});
 
@@ -960,9 +966,17 @@ describe("Import routes", () => {
 			const DAY_RULE = { limit: 28, windowSeconds: 86_400 };
 			const FIVE_NEW = Array.from({ length: 5 }, (_, index) => `https://example.com/daily-${index}`);
 
-			async function commitAfterSpending(input: { spent: number; urls: string[] }) {
+			async function commitAfterSpending(input: { spent: number; urls: string[]; rejectedUrl?: string }) {
 				const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 				fixture.rateLimit = { ...fixture.rateLimit, rules: { ...fixture.rateLimit.rules, dailySaves: DAY_RULE } };
+				const save = fixture.articleStore.saveArticle;
+				fixture.articleStore.saveArticle = async params => {
+					if (params.url === input.rejectedUrl) {
+						assert(params.dailySaveCharge);
+						throw new DailySaveLimitExceeded(params.dailySaveCharge.retryAfterSeconds);
+					}
+					return save(params);
+				};
 				const harness = useMeteredApp(fixture);
 				const agent = await loginAgent(harness.server, harness.auth);
 				const userId = (await harness.auth.findUserByEmail("test@example.com"))?.userId;
@@ -974,6 +988,16 @@ describe("Import routes", () => {
 				const commit = await agent.post(`${create.headers.location}/commit`);
 				return { harness, fixture, agent, userId, id, commit };
 			}
+
+			it("leaves a link selected if another request wins the last slot during import", async () => {
+				const { fixture, userId, id, commit } = await commitAfterSpending({
+					spent: 26, urls: FIVE_NEW.slice(0, 2), rejectedUrl: FIVE_NEW[1],
+				});
+				expect(commit.headers.location).toBe(`/import/${id}?import_imported=1&import_daily_limit=1`);
+				const session = await fixture.importSession.importSessionStore.findImportSession({ id, userId });
+				assert(session);
+				expect([...session.deselected]).toEqual([0]);
+			});
 
 			it("saves what the day allows, keeps the session and leaves the rest selected", async () => {
 				const { harness, fixture, userId, id, commit } = await commitAfterSpending({ spent: 26, urls: FIVE_NEW });
@@ -1277,7 +1301,7 @@ describe("Import routes", () => {
 			expect(stored.articles).toEqual([]);
 		});
 
-		it("logs the whole batch as failed and still finishes the commit when the position allocator fails", async () => {
+		it("keeps the entire batch selected for retry when the position allocator fails", async () => {
 			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 			const harness = useApp({
 				...fixture,
@@ -1304,9 +1328,10 @@ describe("Import routes", () => {
 			assert(userId, "user must exist");
 			const stored = await articleStore.findArticlesByUser({ userId });
 			expect(stored.articles).toEqual([]);
+			expect(commit.headers.location).toBe(sessionPath);
 			const reuse = await agent.get(sessionPath);
-			expect(reuse.status).toBe(303);
-			expect(reuse.headers.location).toBe("/import?mode=upload&error_code=import_session_not_found");
+			expect(reuse.status).toBe(200);
+			expect(new JSDOM(reuse.text).window.document.querySelectorAll("[data-test-import-checkbox]:checked")).toHaveLength(2);
 		});
 
 		it("imports the rest of a batch when one URL's store write throws", async () => {
@@ -1336,6 +1361,12 @@ describe("Import routes", () => {
 			assert(userId, "user must exist");
 			const stored = await articleStore.findArticlesByUser({ userId });
 			expect(stored.articles.map((a) => a.url)).toEqual(["https://example.com/healthy"]);
+			expect(commit.headers.location).toBe(create.headers.location);
+			const id = sessionIdFromLocation(create.headers.location);
+			const session = await fixture.importSession.importSessionStore.findImportSession({ id, userId });
+			assert(session, "the failed link must remain available for retry");
+			expect([...session.deselected]).toEqual([1]);
+			expect(harness.analytics.events).toContainEqual(expect.objectContaining({ event: "import_committed", imported_count: 1 }));
 		});
 
 		it("imports the rest of a batch when one URL's freshness check throws, on a span sized to the surviving URLs", async () => {

@@ -3,14 +3,21 @@ import { newSaveAttemptId, type withNewSavePreparation } from "@packages/domain/
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
 import type { initFileArticleIntoReadlist, initSaveArticleAtReadlistTop } from "@packages/save-article";
 import type { AppDependencies } from "../../server";
-import type { ClaimDailySaves } from "../pages/readlist/daily-save-allowance";
+import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
+import { committedSaveNotice, type ClaimDailySaves } from "../pages/readlist/daily-save-allowance";
 import type { initResolveMcpSaveProvenance } from "../shared/save-provenance";
 import type { McpServerDeps } from "./mcp-ports.types";
 import type { initResolveReadlistMembership } from "./readlist-membership";
 import type { initResolveSaveAccess } from "./save-access";
 
+const dailySaveLimit = {
+	ok: false,
+	refused: "daily-save-limit",
+	message: "You've reached today's limit for new saves. Links you already saved are still in your readlist.",
+} as const;
+
 export function initMcpSaveLink(
-	deps: Pick<AppDependencies, "refreshArticleIfStale" | "publishSubmitLink" | "logError" | "baseUrl" | "now"> & {
+	deps: Pick<AppDependencies, "refreshArticleIfStale" | "logError" | "baseUrl" | "now"> & {
 		resolveSaveAccess: ReturnType<typeof initResolveSaveAccess>;
 		claimDailySaves: ClaimDailySaves;
 		validateNewSaveUrl: ReturnType<typeof withNewSavePreparation>;
@@ -41,49 +48,44 @@ export function initMcpSaveLink(
 		}
 		const claim = await claimDailySaves({ userId, urls: [validation.url] });
 		const allowance = claim.notice && { notice: claim.notice };
-		if (claim.refused.length > 0) {
-			return { ...allowance, ok: false, refused: "daily-save-limit", message: "You've reached today's limit for new saves. Links you already saved are still in your readlist." };
-		}
+		if (claim.refused.length > 0) return { ...dailySaveLimit, ...allowance };
 		try {
 			const freshness = await deps.refreshArticleIfStale({ url: validation.url, requester: { account: userId } });
 			const provenance = await resolveMcpSaveProvenance(oauthClientId);
 			const saveAttemptId = newSaveAttemptId();
-			if (freshness.action === "unresolved") {
-				for (const readlist of new Set([DEFAULT_READLIST_SLUG, ...readlists])) {
-					await deps.publishSubmitLink({ userId, url: validation.url, readlist, provenance, personalPickAt, saveTrigger: "manual", saveAttemptId });
-				}
-				return { ...allowance, ok: true, pending: true };
-			}
-			const { saved } = await saveArticleAtReadlistTop({
+			const { saved, createdUserArticle } = await saveArticleAtReadlistTop({
+				dailySaveCharge: claim.charges?.get(validation.url),
 				saveAttemptId,
 				userId,
 				url: validation.url,
 				freshness,
+				...(freshness.action === "unresolved" ? { readlists } : {}),
 				provenance,
 				personalPickAt,
 				saveTrigger: "manual",
 			});
 			for (const readlist of readlists) {
-				if (readlist === DEFAULT_READLIST_SLUG) continue;
+				if (freshness.action === "unresolved" || readlist === DEFAULT_READLIST_SLUG) continue;
 				await fileArticleIntoReadlist({ userId, readlist, article: saved, provenance });
 			}
 			const membership = await resolveReadlistMembership({ userId, urls: [saved.url] });
 			const filedInto = membership.get(saved.url);
 			assert(filedInto, "a saved article must have readlist membership");
+			const notice = committedSaveNotice(claim, Number(createdUserArticle));
 			return {
-				...allowance,
+				...(notice && { notice }),
 				ok: true,
 				id: saved.id.value,
 				title: saved.metadata.title,
 				filedInto,
 			};
 		} catch (error) {
+			if (error instanceof DailySaveLimitExceeded) return { ...dailySaveLimit, ...allowance };
 			deps.logError(
 				"MCP save_link failed",
 				error instanceof Error ? error : undefined,
 			);
 			return {
-				...allowance,
 				ok: false,
 				message: `Could not save the link — something went wrong on Readplace's side. Try again in a moment, or save it from your readlist at ${deps.baseUrl}/queue.`,
 			};

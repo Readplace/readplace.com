@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+	bookmarkId, SaveAttemptIdSchema,
 	ANONYMOUS_VIEWER,
 	articleDestinationUrl,
 	articleDisplayMetadata,
@@ -227,4 +228,13 @@ describe("initFileRequestedArticleIntoReadlist", () => {
 			expect(h.recorded).toEqual([]);
 		});
 	});
+});
+
+it("honours a later drop of the private URL before its destination is known", async () => {
+	const url = "https://link.mail.beehiiv.com/ss/c/u001.fixture";
+	const h = harness({ overrides: [override({ url })] });
+	const article = articleWith({ id: bookmarkId(USER, url), url, bookmark: {
+		submittedUrl: url, status: "pending", attemptId: SaveAttemptIdSchema.parse("one"),
+	} });
+	expect(await h.run(article, { kind: "reader" })).toEqual({ kind: "skipped", reason: "reader-dropped" });
 });

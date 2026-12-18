@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { Minutes, SavedArticle } from "@packages/domain/article";
-import { ReaderArticleHashId } from "@packages/domain/article";
+import { newSaveAttemptId, ReaderArticleHashId } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import { destinationUrl, siteLabel } from "../../../test-helpers/article-fixtures";
 import type { ReaderProvenance } from "../../../shared/article-body/article-header/provenance-label";
@@ -30,6 +30,21 @@ function makeArticle(overrides?: Partial<SavedArticle>): SavedArticle {
 }
 
 describe("computeReadlistCardEtag", () => {
+	it("changes when a bookmark settles before the destination has metadata", () => {
+		const privateSave = { submittedUrl: ARTICLE_URL, attemptId: newSaveAttemptId() };
+		const etag = (bookmark: SavedArticle["bookmark"]) =>
+			computeReadlistCardEtag({
+				article: makeArticle({ bookmark }),
+				crawl: undefined,
+				summary: undefined,
+				readerProvenance: undefined,
+			});
+		const pending = etag({ ...privateSave, status: "pending" });
+		const exhausted = etag({ ...privateSave, status: "exhausted" });
+		const resolved = etag(undefined);
+		expect(new Set([pending, exhausted, resolved]).size).toBe(3);
+	});
+
 	it("returns a weak ETag", () => {
 		const etag = computeReadlistCardEtag({
 			article: makeArticle(),

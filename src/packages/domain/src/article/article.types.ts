@@ -1,3 +1,4 @@
+import type { SavedBookmark } from "./saved-bookmark";
 import type { Enclosure } from "@packages/media-contracts";
 import type { z } from "zod";
 import type { UserId } from "../user/user.schema";
@@ -25,6 +26,7 @@ export type ServedBody = { kind: "legacy" } | { kind: "withheld" } | { kind: "co
 type DisplayMetadata = Omit<ArticleMetadata, "siteName"> & { siteName: SiteLabel };
 
 export interface SavedArticle {
+	bookmark?: SavedBookmark;
 	statusRevision?: number;
 	lastSummaryOpenedAt?: Date;
 	lastSummaryClosedAt?: Date;

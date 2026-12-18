@@ -17,7 +17,7 @@ import {
 } from "@packages/onboarding-extension-signal";
 import type { Request, Response, } from "express";
 import { z } from "zod";
-import type { SaveableUrlErrorCode, } from "@packages/domain/article";
+import type { ReaderArticleHashId, SaveableUrlErrorCode } from "@packages/domain/article";
 import {
 	EmailLinkOrdinalSchema,
 	inboxEmailPath,
@@ -145,7 +145,7 @@ export async function loadSummaries(params: {
 	logError: LogError;
 }): Promise<Map<string, ShownSummary | undefined>> {
 	const { findGeneratedSummaries, articles, viewer, generatedContent, logError } = params;
-	const urls = articles.map((a) => a.url);
+	const urls = articles.filter((article) => article.bookmark === undefined).map((article) => article.url);
 	try {
 		const byUrl = await findGeneratedSummaries({ urls, viewer, generatedContent });
 		return new Map(urls.map((url) => [url, byUrl.get(url)] as const));
@@ -163,7 +163,7 @@ export async function loadCrawls(
 	articles: readonly SavedArticle[],
 	logError: LogError,
 ): Promise<Map<string, ArticleCrawl | undefined>> {
-	const urls = articles.map((a) => a.url);
+	const urls = articles.filter((article) => article.bookmark === undefined).map((article) => article.url);
 	try {
 		const byUrl = await findArticleCrawlStatuses(urls);
 		return new Map(urls.map((url) => [url, byUrl.get(url)] as const));
@@ -384,14 +384,17 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 
 	const findNonEmptyReadlists = initFindNonEmptyReadlists({ countReadlistArticles: deps.countReadlistArticles });
 
+	const findSavedUrl = (readlist: ReadlistSlug) => async (id: ReaderArticleHashId, userId: UserId) =>
+		await deps.findArticleUrlById(id) ?? (await storeFor(readlist).findArticleById(id, userId))?.url ?? null;
+
 	const articleDeletion = {
-		findArticleUrlById: deps.findArticleUrlById,
 		publishLinkDequeued: initPublishLinkDequeuedUnlessSavedElsewhere(deps),
 		deleteArticleHighlights: initDeleteArticleHighlightsUnlessSavedElsewhere(deps),
 	};
 
-	const deleteArticleFromAllReadlists = initDeleteArticleFromAllReadlists({
+	const deleteArticleFromAllReadlists = (readlist: ReadlistSlug) => initDeleteArticleFromAllReadlists({
 		...articleDeletion,
+		findArticleUrlById: findSavedUrl(readlist),
 		deleteArticle: deps.deleteArticle,
 		deleteReadlistArticle: deps.deleteReadlistArticle,
 		listUserSavesForUrl: deps.listUserSavesForUrl,
@@ -400,12 +403,14 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	const deleteArticleFromReadlistFor = (readlist: ReadlistSlug) =>
 		initDeleteArticleFromReadlist({
 			...articleDeletion,
+			findArticleUrlById: findSavedUrl(readlist),
 			deleteArticle: storeFor(readlist).deleteArticle,
 		});
 
 	const purgeArticleFromReadlistFor = (readlist: ReadlistSlug) =>
 		initDeleteArticleFromReadlist({
 			...articleDeletion,
+			findArticleUrlById: findSavedUrl(readlist),
 			deleteArticle: (id, userId) => deps.purgeReadlistArticle({ id, userId, readlist }),
 		});
 
@@ -797,19 +802,20 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	) => {
 		if (isPrefetchOrBot(req)) return { crawlByUrl: listed.crawlByUrl, summaryByUrl: listed.summaryByUrl };
 		const viewer = viewerFor(listed.userId);
+		const articles = listed.articles.filter((article) => article.bookmark === undefined);
 		const [resolved] = await Promise.all([
 			deps.requestResolutionOnView({
 				surface: listed.surface,
 				viewer,
 				generatedContent: generatedContentOf(req),
 				viewerCanCapture: requestCanCapture(req),
-				articles: listed.articles.map((article) => ({
+				articles: articles.map((article) => ({
 					url: article.url,
 					crawl: listed.crawlByUrl.get(article.url),
 					summary: listed.summaryByUrl.get(article.url),
 				})),
 			}),
-			deps.requestIssueLinksOnView({ surface: listed.surface, viewer, urls: listed.articles.map((article) => article.url) }),
+			deps.requestIssueLinksOnView({ surface: listed.surface, viewer, urls: articles.map((article) => article.url) }),
 		]);
 		return overlayResolution(listed.crawlByUrl, listed.summaryByUrl, resolved);
 	};
@@ -943,6 +949,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		storeDiscoveryOf,
 		findNonEmptyReadlists,
 		deleteArticleFromAllReadlists,
+		findSavedUrl,
 		deleteArticleFromReadlistFor,
 		purgeArticleFromReadlistFor,
 		recordOnboardingSignalBestEffort,

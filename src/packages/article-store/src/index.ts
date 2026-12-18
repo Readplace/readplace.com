@@ -1,5 +1,6 @@
 export { prepareCanonicalRestore } from "./personal-membership";
 export { initDynamoDbArticleStore } from "./dynamodb-article-store";
+export { initExhaustSavedBookmark } from "./dynamodb-saved-bookmark";
 export { initDynamoDbSavedArticleStore } from "./dynamodb-saved-article-store";
 export { initDynamoDbReadlistDefinitions } from "./dynamodb-readlist-definitions";
 export { initDynamoDbReadlistFitOverrides } from "./dynamodb-readlist-fit-overrides";

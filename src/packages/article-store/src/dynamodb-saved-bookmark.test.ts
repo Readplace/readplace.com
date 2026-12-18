@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import { bookmarkKey, calculateReadTime, SaveAttemptIdSchema, type SavedBookmark } from "@packages/domain/article";
+import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
+import { UserIdSchema } from "@packages/domain/user";
+import { ArticlePurgedAfterRequest, type SaveArticleParams } from "@packages/provider-contracts/article-store";
+import { ConditionalCheckFailedException, createDynamoDocumentClient, TransactionCanceledException } from "@packages/storage-client";
+import { z } from "zod";
+import { initExhaustSavedBookmark, initSavedBookmarkStore } from "./dynamodb-saved-bookmark";
+import { savedBookmarkFromRow } from "./dynamodb-saved-article-store";
+import { canonicalRemovalKey } from "./user-readlist-partition";
+import { readlistRemovedAtAttribute } from "./readlist-removal-marker";
+
+const userId = UserIdSchema.parse("reader");
+const submittedUrl = "https://link.mail.beehiiv.com/ss/c/u001.saved";
+const url = "https://publisher.example/story";
+const target = "publisher.example/story";
+const attemptId = SaveAttemptIdSchema.parse("attempt");
+const bookmark: SavedBookmark = { submittedUrl, attemptId, status: "pending" };
+const savedAt = new Date("2026-12-15T00:00:00.000Z");
+const earlier = "2026-12-14T00:00:00.000Z";
+const later = "2026-12-16T00:00:00.000Z";
+const key = bookmarkKey(userId, submittedUrl);
+const list = ReadlistSlugSchema.parse("news");
+const named = `${userId}#queue/${list}`;
+const submission = { url: submittedUrl, userId, saveAttemptId: attemptId, bookmarkCommitted: true, readlist: DEFAULT_READLIST_SLUG,
+	saveTrigger: "manual", provenance: { kind: "web" }, requestedAt: savedAt.toISOString() } as const;
+const params: SaveArticleParams = {
+	userId, url: submittedUrl, savedAt, saveTrigger: "manual", provenance: { kind: "web" }, bookmark, submission,
+	estimatedReadTime: calculateReadTime(0), metadata: { title: "Story", siteName: "Publisher", wordCount: 0, excerpt: "" },
+};
+const resolve: SaveArticleParams = { ...params, url, bookmark: undefined, submission: undefined, resolvingBookmark: bookmark, requestedAt: savedAt };
+const pending = { userId, url: key, bookmark, savedAt: savedAt.toISOString(), status: "unread", provenance: params.provenance };
+const destination = { userId, url: target, savedAt: earlier, readAt: earlier, status: "read", provenance: { kind: "web" } };
+const Row = z.looseObject({ url: z.string(), userId: z.string() });
+const Command = z.object({ input: z.object({ Key: Row.optional(), TransactItems: z.array(z.object({
+	Put: z.object({ Item: Row }).optional(), Delete: z.object({ Key: Row }).optional(),
+})).optional() }) });
+
+function harness(initial: z.infer<typeof Row>[] = [], opts: { failures?: Error[]; conditionFailed?: boolean } = {}) {
+	const data = new Map(initial.map(item => [JSON.stringify([item.userId, item.url]), item]));
+	const item = (url: string, owner: string = userId) => data.get(JSON.stringify([owner, url]));
+	const send = jest.fn(async (command: object) => {
+		const { input } = Command.parse(command);
+		if (command.constructor.name === "QueryCommand") return { Items: [{ queueSlug: list, createdAt: earlier }] };
+		if (command.constructor.name === "UpdateCommand") {
+			if (opts.conditionFailed) throw new ConditionalCheckFailedException({ $metadata: {}, message: "stale" });
+			return {};
+		}
+		if (input.Key) return { Item: item(input.Key.url, input.Key.userId) };
+		const failure = opts.failures?.shift();
+		if (failure) throw failure;
+		assert(input.TransactItems);
+		for (const change of input.TransactItems) {
+			const row = change.Put?.Item ?? change.Delete?.Key;
+			if (!row) continue;
+			const id = JSON.stringify([row.userId, row.url]);
+			if (change.Put) data.set(id, row);
+			else data.delete(id);
+		}
+		return {};
+	});
+	const client = Object.assign(createDynamoDocumentClient(), { send });
+	const store = initSavedBookmarkStore({
+		client, userArticlesTableName: "saves", now: () => savedAt, hydrate: savedBookmarkFromRow,
+		readResolved: async (_input, createdUserArticle) => ({
+			saved: savedBookmarkFromRow(pending, userId), createdUserArticle, wroteUserArticle: false,
+		}),
+	});
+	return { ...store, item, send, exhaust: initExhaustSavedBookmark({ client, userArticlesTableName: "saves" }) };
+}
+
+describe("durable bookmark writes", () => {
+	it("commits owner, filing and recoverable work once and leaves them visible after exhaustion", async () => {
+		const h = harness();
+		const save = { ...params, readlists: [list, list], bulkSave: true as const, personalPick: { requestedAt: savedAt.toISOString(), attemptId } };
+		const first = await h.save(save, bookmark, false);
+		expect(first).toMatchObject({ dispatchStored: true, createdUserArticle: true, saved: { bookmark, url: submittedUrl, personalPickedAt: savedAt } });
+		expect(h.item(key, named)).toMatchObject({ bookmark });
+		expect(h.item("readplace:submission/attempt")?.submission).toBe(JSON.stringify(submission));
+		expect((await h.save(save, bookmark, false)).wroteUserArticle).toBe(false);
+		expect(h.send.mock.calls.filter(([command]) => command.constructor.name === "TransactWriteCommand")).toHaveLength(1);
+		const exhausted: SavedBookmark = { ...bookmark, status: "exhausted" };
+		await h.save({ ...params, submission: undefined, bookmark: exhausted }, exhausted, false);
+		expect(h.item(key)).toMatchObject({ bookmark: exhausted });
+		expect(h.item(key, named)).toMatchObject({ bookmark: exhausted });
+		expect(h.item("readplace:submission/attempt")).toBeUndefined();
+	});
+
+	it("merges a manually re-saved destination into unread at the original position and preserves both handles", async () => {
+		const h = harness([destination, pending, { ...pending, userId: named }]);
+		await h.save(resolve, bookmark, false);
+		expect(h.item(key)).toMatchObject({ bookmarkTarget: target, resolvedAttempt: attemptId, submittedUrl });
+		expect(h.item(target)).toMatchObject({ status: "unread", savedAt: savedAt.toISOString() });
+		expect(h.item(target)?.readAt).toBeUndefined();
+		expect(h.item(target)?.bookmark).toBeUndefined();
+		expect(h.item(target, named)).toMatchObject({ status: "unread" });
+		expect((await h.save(resolve, bookmark, false)).createdUserArticle).toBe(false);
+		expect((await h.save(params, bookmark, false)).wroteUserArticle).toBe(false);
+		expect(h.item(key)?.bookmarkTarget).toBe(target);
+	});
+
+	it("applies a read or unpick that occurred on the pending card and preserves sender attribution", async () => {
+		const h = harness([{ ...pending, status: "read", readAt: later, statusRevision: 1, personalDecision: later, emailSenders: new Set(["one"]) },
+			{ ...destination, personalPickedAt: earlier, personalDecision: earlier, emailSenders: new Set(["two"]) }]);
+		await h.save(resolve, bookmark, false);
+		expect(h.item(target)).toMatchObject({ status: "read", readAt: later, personalDecision: later, emailSenders: new Set(["one", "two"]) });
+		expect(h.item(target)?.personalPickedAt).toBeUndefined();
+	});
+
+	it("keeps newer reader actions on the destination including a named readlist removal", async () => {
+		const h = harness([{ ...pending, personalDecision: earlier, personalPickedAt: earlier }, { ...pending, userId: named },
+			{ ...destination, readAt: later, personalDecision: later, [readlistRemovedAtAttribute(list)]: later }]);
+		await h.save(resolve, bookmark, false);
+		expect(h.item(target)).toMatchObject({ status: "read", readAt: later, personalDecision: later });
+		expect(h.item(target)?.personalPickedAt).toBeUndefined();
+		expect(h.item(target, named)).toBeUndefined();
+	});
+
+	it("carries a new pick to its canonical position while automatic saves preserve read status", async () => {
+		const h = harness([{ ...pending, personalDecision: later, personalPickedAt: earlier }, destination]);
+		await h.save({ ...resolve, saveTrigger: "automatic" }, bookmark, false);
+		expect(h.item(target)).toMatchObject({ status: "read", personalPickedAt: earlier, personalDecision: later, personalScope: "reader#picked#read" });
+	});
+
+	it("does not carry an old resolved target into a new private membership", async () => {
+		const alias = { userId, url: key, bookmarkTarget: target, resolvedAttempt: "prior" };
+		const h = harness([alias, { ...alias, userId: named }]);
+		await h.save({ ...params, readlists: [list] }, bookmark, false);
+		expect(h.item(key, named)?.bookmarkTarget).toBeUndefined();
+		expect(h.item(key)?.bookmarkTarget).toBeUndefined();
+	});
+
+	it("keeps a protected manual source, position and senders on a repeated automatic save", async () => {
+		const h = harness([{ ...pending, savedAt: earlier, bookmark: { ...bookmark, attemptId: "old" }, emailSenders: new Set(["old"]) }]);
+		await h.save({ ...params, saveTrigger: "automatic", provenance: { kind: "email", senderEmail: "new" } }, bookmark, true);
+		expect(h.item(key)).toMatchObject({ savedAt: earlier, provenance: params.provenance, emailSenders: new Set(["old", "new"]) });
+	});
+
+	it("refuses removed, superseded and already deleted targets without creating another card", async () => {
+		for (const initial of [[], [pending, { ...canonicalRemovalKey(userId, target), removedAt: later }],
+			[{ ...pending, bookmark: { ...bookmark, attemptId: "new" } }], [{ userId, url: key, bookmarkTarget: target, resolvedAttempt: attemptId }]]) {
+			const h = harness(initial);
+			await expect(h.save(resolve, bookmark, false)).rejects.toThrow(ArticlePurgedAfterRequest);
+			expect(h.item(target)).toBeUndefined();
+		}
+	});
+
+	it("re-reads a raced membership and propagates storage failures", async () => {
+		const conflict = (Code: string) => new TransactionCanceledException({ $metadata: {}, message: "conflict", CancellationReasons: [{ Code }] });
+		const h = harness([], { failures: [conflict("TransactionConflict"), conflict("ConditionalCheckFailed")] });
+		expect((await h.save(params, bookmark, false)).createdUserArticle).toBe(true);
+		for (const failures of [[new Error("lost")], [conflict("ValidationError")], Array(5).fill(conflict("TransactionConflict"))]) {
+			await expect(harness([], { failures }).save(params, bookmark, false)).rejects.toThrow();
+		}
+	});
+
+	it.each([true, false])("only exhausts the matching generation from a dead letter (superseded %p)", async conditionFailed => {
+		const h = harness([], { conditionFailed });
+		expect(await h.exhaust({ userId, url: submittedUrl, attemptId })).toBe(!conditionFailed);
+	});
+});
+
+it("preserves the first newsletter sender through resolution without an existing destination", async () => {
+	const h = harness();
+	const provenance = { kind: "email", senderEmail: "author@example.org" } as const;
+	await h.save({ ...params, provenance, saveTrigger: "automatic" }, bookmark, false);
+	await h.save({ ...resolve, provenance, saveTrigger: "automatic" }, bookmark, false);
+	expect(h.item(target)?.emailSenders).toEqual(new Set([provenance.senderEmail]));
+});
+
+it("applies a later pick while keeping a previously chosen position", async () => {
+	const h = harness([{ ...pending, bookmark: { ...bookmark, attemptId: "old" }, savedAt: earlier, personalPickedAt: earlier,
+		personalUnreadOrderAt: earlier, personalDecision: earlier }]);
+	const attached = await h.save({ ...params, personalPick: { requestedAt: savedAt.toISOString(), attemptId } }, bookmark, true);
+	expect(attached.wroteUserArticle).toBe(false);
+	expect(h.item(key)).toMatchObject({ personalPickedAt: earlier, personalUnreadOrderAt: earlier });
+});

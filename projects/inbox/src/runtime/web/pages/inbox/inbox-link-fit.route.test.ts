@@ -177,7 +177,7 @@ it.each([true, false])("uses the historical tracker destination when it is saved
 	const response = await choose("0001", "keep").set("HX-Request", "true");
 
 	expect(response.status).toBe(200);
-	expect(harness.submittedLinks.map(({ url }) => url)).toEqual(destinationSaved ? [] : [VERSIONED_TRACKER]);
+	expect(harness.submittedLinks.map(({ url }) => url)).toEqual(destinationSaved ? [] : [DROPPED_URL]);
 	expect(harness.filedArticles.map(({ url }) => url)).toEqual([VERSIONED_TRACKER]);
 });
 
@@ -530,6 +530,9 @@ describe("Inbox link fit route", () => {
 		])("undoes a keep of an engine drop $name by deleting the readlist copy and announcing the dequeue", async ({ seedWork }) => {
 			const { fixture, harness, userId, choose, overrides } = await setUp();
 			await choose("0001", "keep");
+			const saved = await fixture.articleStore.findArticlesByUser({ userId });
+			assert.equal(saved.articles[0].url, DROPPED_URL);
+			await fixture.articleStore.deleteArticle(saved.articles[0].id, userId);
 			await seedWork(fixture, { userId, url: DROPPED_URL });
 
 			await choose("0001", "undo");

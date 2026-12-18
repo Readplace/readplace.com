@@ -1,3 +1,5 @@
+import { initDynamoDbIsAccountLive } from "@packages/account-liveness";
+import { initSaveInboxLinkWithEvents } from "./providers/save-inbox-link";
 import assert from "node:assert";
 import { S3Client } from "@aws-sdk/client-s3";
 import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
@@ -7,7 +9,7 @@ import {
 	initCreateDeepseekMessage,
 	initDeepseekClient,
 } from "@packages/ai-message";
-import { initDynamoDbReadlistDefinitions } from "@packages/article-store";
+import { initDynamoDbReadlistDefinitions, initCanonicalAliasStore, initDynamoDbSavedArticleStore } from "@packages/article-store";
 import {
 	deriveSanitizedBody,
 	EMAIL_LINK_ORDINAL_CAPACITY,
@@ -21,7 +23,6 @@ import {
 	SaveEmailIssueCommand,
 	SendFirstInboxEmailNoticeCommand,
 	SendTrialFeedbackEmailCommand,
-	SubmitLinkCommand,
 } from "@packages/infra-components";
 import {
 	EventBridgeClient,
@@ -112,6 +113,15 @@ const { publishEvent } = initEventBridgePublisher({
 	eventBusName,
 });
 
+const articles = { client: dynamoClient, tableName: env.DYNAMODB_ARTICLES_TABLE };
+const saveInboxLink = initSaveInboxLinkWithEvents({
+	isAccountLive: initDynamoDbIsAccountLive({ client: dynamoClient, usersTableName: env.DYNAMODB_USERS_TABLE }),
+	store: initDynamoDbSavedArticleStore({ ...articles, userArticlesTableName: userArticlesTable, logger, now: () => new Date() }),
+	findIdentityRow: initCanonicalAliasStore(articles).findIdentityRow,
+	logger,
+	publishEvent,
+});
+
 export const handler = initExtractEmailLinksHandler({
 	getEmail: inboxEmailStore.getEmail,
 	readRawEmail: initS3ReadRawEmail({
@@ -128,7 +138,7 @@ export const handler = initExtractEmailLinksHandler({
 	markWindowDispatched: inboxEmailLinkStore.markWindowDispatched,
 	setEmailLinkCounts: inboxEmailStore.setEmailLinkCounts,
 	publishCrawlPreview: (input) => publishEvent(CrawlEmailLinkPreview, input),
-	publishSubmitLink: (input) => publishEvent(SubmitLinkCommand, input),
+	saveInboxLink,
 	publishEmailLinksTriaged: (input) =>
 		publishEvent(EmailLinksTriagedEvent, input),
 	publishSaveEmailIssue: (input) => publishEvent(SaveEmailIssueCommand, input),

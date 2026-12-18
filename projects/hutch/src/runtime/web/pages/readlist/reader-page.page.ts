@@ -82,6 +82,7 @@ import { isAccountLocked } from "../../middleware/require-not-locked.middleware"
 import { highlightFormScopeFor, initReaderHighlightOptions } from "./reader-highlight-options";
 import { type ReadlistShared, joinedSurfaceQuery, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, readerReadlistFilingFrom, readerEpubHrefFor } from "./readlist-shared";
 import { ReadlistSlugsSchema } from "./readlist-slugs";
+import { bookmarkReaderState } from "./bookmark-reader";
 
 const pastReadsComputeUrlFor = (params: {
 	articleId: string;
@@ -309,6 +310,9 @@ export function initReaderPageRoutes(deps: Pick<
 		req: Request<{ id: string }>,
 		ownedArticle: SavedArticle,
 	): Promise<ResolvedReaderState> => {
+		if (ownedArticle.bookmark !== undefined) {
+			return bookmarkReaderState(ownedArticle.bookmark, pollUrlBuilderFor(req, ownedArticle.id.value), 0);
+		}
 		const params = {
 			viewer: viewerFor(req.userId),
 			generatedContent: generatedContentOf(req),
@@ -370,8 +374,8 @@ export function initReaderPageRoutes(deps: Pick<
 		}
 
 		const [related, storedPreviouslyRead, state, { readlistFiling, deleteAcknowledged }, provenance] = await Promise.all([
-			readerReadlist === HAND_PICKED_SCOPE ? { status: "skipped" as const } : loadRelatedArticles(deps.findRelatedArticles, ownedArticle, generatedContentOf(req), deps.logError),
-			loadPastReads(deps.findPastReads, ownedArticle, readerReadlist, generatedContentOf(req), deps.logError),
+			ownedArticle.bookmark !== undefined || readerReadlist === HAND_PICKED_SCOPE ? { status: "skipped" as const } : loadRelatedArticles(deps.findRelatedArticles, ownedArticle, generatedContentOf(req), deps.logError),
+			ownedArticle.bookmark !== undefined ? NO_PAST_READS : loadPastReads(deps.findPastReads, ownedArticle, readerReadlist, generatedContentOf(req), deps.logError),
 			readerStateOnOpen(req, ownedArticle),
 			readerOwnerControlsFor({
 				userId: ownedArticle.userId,
@@ -410,7 +414,7 @@ export function initReaderPageRoutes(deps: Pick<
 		});
 		const deletion = readerDeletionFor(req, { article: ownedArticle, acknowledged: deleteAcknowledged });
 
-		if (state.readerView.kind === "not-an-article") {
+		if (state.readerView.kind === "not-an-article" || ownedArticle.bookmark !== undefined) {
 			return {
 				kind: "ready",
 				article: {
@@ -524,7 +528,7 @@ export function initReaderPageRoutes(deps: Pick<
 			deletion,
 			provenance,
 		} = resolved;
-		const highlightRows = await deps.listArticleHighlights({
+		const highlightRows = ownedArticle.bookmark !== undefined ? [] : await deps.listArticleHighlights({
 			userId: ownedArticle.userId,
 			url: ArticleResourceUniqueId.parse(ownedArticle.url).value,
 		});
@@ -562,7 +566,7 @@ export function initReaderPageRoutes(deps: Pick<
 			previouslyRead: paidFeaturesLocked ? NO_PAST_READS : previouslyRead,
 			previouslyReadPollUrl: paidFeaturesLocked ? undefined : previouslyReadPollUrl,
 			previouslyReadComputeUrl:
-				paidFeaturesLocked || isAccountLocked(req) || previouslyReadBudgetBlocked || (isNativeSurface(req) && isPrefetchRequest(req))
+				ownedArticle.bookmark !== undefined || paidFeaturesLocked || isAccountLocked(req) || previouslyReadBudgetBlocked || (isNativeSurface(req) && isPrefetchRequest(req))
 					? undefined
 					: pastReadsComputeUrlFor({
 							articleId: ownedArticle.id.value,
@@ -579,7 +583,9 @@ export function initReaderPageRoutes(deps: Pick<
 						path: `${READLIST_PATH}/${ownedArticle.id.value}/view`,
 						...highlightFormScopeFor(req, ownedArticle.id.value),
 					});
+		const readerNotice = ownedArticle.bookmark?.status === "exhausted" ? "origin-down" : readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media);
 		const readerSettled =
+			ownedArticle.bookmark === undefined &&
 			state.readerPollUrl === undefined &&
 			state.summaryPollUrl === undefined &&
 			related.status !== "pending" &&
@@ -623,7 +629,7 @@ export function initReaderPageRoutes(deps: Pick<
 				exitConfirmScopes: [EXIT_CONFIRM_SCOPE.nextReadCard],
 				readerPathFor: readerPathForReadlist(req),
 				markStatusConfirmReadlists: readlistFiling.markStatusConfirmReadlists,
-				readerNotice: readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media),
+				readerNotice,
 				epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
 				epubSend,
 				sendNoticeHtml,
@@ -671,7 +677,7 @@ export function initReaderPageRoutes(deps: Pick<
 		// full-shell owner reader below gets it — never the public /view or the iOS
 		// chromeless branch above.
 		const authoredVersions =
-			state.readerView.kind !== "not-an-article" ? await deps.findArticleCrawlVersions(ownedArticle.url) : [];
+			ownedArticle.bookmark === undefined && state.readerView.kind !== "not-an-article" ? await deps.findArticleCrawlVersions(ownedArticle.url) : [];
 		const authoredMinuteIds = authoredVersions
 			.filter((version) => version.authorUserId === ownedArticle.userId)
 			.map((version) => version.crawledAtMinute);
@@ -716,7 +722,7 @@ export function initReaderPageRoutes(deps: Pick<
 						EXIT_CONFIRM_SCOPE.nextReadCard,
 					],
 					readerPathFor: readerPathForReadlist(req),
-					readerNotice: readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media),
+					readerNotice,
 					epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
 					epubDownloadGuide: epubGuideFor(req, ownedArticle),
 					epubSend,

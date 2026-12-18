@@ -757,3 +757,92 @@ describe("saveArticleFromUrl", () => {
 		expect(result.crawlPending).toEqual({ kind: "not-attempted" });
 	});
 });
+
+describe("save before resolution", () => {
+	const url = saveable("https://link.mail.beehiiv.com/ss/c/u001.private-token");
+	const input = { userId, url, saveAttemptId, savedAt: operationSavedAt, provenance, saveTrigger,
+		freshness: { action: "unresolved", identity: { status: "unresolved" } } } as const;
+
+	it("passes the charge to storage for both private and identified saves", async () => {
+		const { deps } = makeTracker();
+		const dailySaveCharge = { rule: { limit: 1, windowSeconds: 86_400 }, windowStartSeconds: 86_400, retryAfterSeconds: 100 };
+		const saveArticle = jest.fn(deps.saveArticle);
+		const save = initSaveArticleFromUrl({ ...deps, saveArticle });
+		await save({ ...input, dailySaveCharge });
+		await save({ ...input, url: exampleUrl, dailySaveCharge, freshness: { action: "skip", identity: ownIdentity } });
+		expect(saveArticle).toHaveBeenNthCalledWith(1, expect.objectContaining({ url, dailySaveCharge }));
+		expect(saveArticle).toHaveBeenNthCalledWith(2, expect.objectContaining({ url: exampleUrl, dailySaveCharge }));
+	});
+
+	it("waits for durable admission before dispatch and never reports an uncommitted save", async () => {
+		const { deps, calls } = makeTracker();
+		const publishSubmitLink = jest.fn();
+		const save = initSaveArticleFromUrl({ ...deps, publishSubmitLink,
+			saveArticle: async () => { throw new Error("write failed"); },
+		});
+		await expect(save(input)).rejects.toThrow("write failed");
+		expect(publishSubmitLink).not.toHaveBeenCalled();
+		expect(calls.publishLinkQueued).toBe(0);
+	});
+
+	it("stores a retryable submission in the same write and skips duplicate dispatch", async () => {
+		const { deps, calls, saved } = makeTracker();
+		const publishSubmitLink = jest.fn();
+		const saveArticle = jest.fn(async () => ({ saved, createdUserArticle: true, wroteUserArticle: true, dispatchStored: true as const }));
+		const result = await initSaveArticleFromUrl({ ...deps, saveArticle, publishSubmitLink })({
+			...input, provenance: { kind: "import" }, saveTrigger: "automatic", personalPickAt: operationSavedAt.toISOString(),
+		});
+		expect(saveArticle).toHaveBeenCalledWith(expect.objectContaining({
+			bookmark: { submittedUrl: url, attemptId: saveAttemptId, status: "pending" }, bulkSave: true,
+			submission: expect.objectContaining({ bookmarkCommitted: true, url, userId, saveAttemptId }),
+		}));
+		expect(result.saved).toBe(saved);
+		expect(result.meteredLegs).toBe("deferred");
+		expect(publishSubmitLink).not.toHaveBeenCalled();
+		expect(calls.publishLinkQueued).toBe(1);
+		expect(calls.publishLinkSaved).toBe(0);
+	});
+
+	it.each([new Error("bus unavailable"), "offline"])("retains the receipt when a post-save notification fails (%s)", async (error) => {
+		const { deps, saved } = makeTracker();
+		const logError = jest.fn();
+		const failed = async () => { throw error; };
+		const result = await initSaveArticleFromUrl({ ...deps, logError, publishSubmitLink: failed, publishLinkQueued: failed })({
+			...input, requestedAt: operationSavedAt.toISOString(), personalPickAt: operationSavedAt.toISOString(),
+			personalPickGesture: { requestedAt: operationSavedAt.toISOString(), attemptId: saveAttemptId },
+		});
+		expect(logError).toHaveBeenCalledTimes(2);
+		expect(result.saved).toBe(saved);
+		expect(result.crawlPending).toEqual({ kind: "not-attempted" });
+	});
+
+	it("dispatches a pending attachment while leaving the position unchanged", async () => {
+		const { deps, saved } = makeTracker();
+		const publishSubmitLink = jest.fn();
+		await initSaveArticleFromUrl({ ...deps, publishSubmitLink, saveArticle: async () => ({
+			saved, createdUserArticle: false, wroteUserArticle: false, dispatchStored: false,
+		}) })(input);
+		expect(publishSubmitLink).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not resubmit an older attempt when another save won", async () => {
+		const { deps, saved } = makeTracker();
+		const publishSubmitLink = jest.fn();
+		await initSaveArticleFromUrl({ ...deps, publishSubmitLink, saveArticle: async () => ({ saved, createdUserArticle: false, wroteUserArticle: false }) })(input);
+		expect(publishSubmitLink).not.toHaveBeenCalled();
+	});
+});
+
+it("keeps a committed direct save if stale checks or notifications fail, while a worker can retry", async () => {
+	const { deps, saved } = makeTracker();
+	const logError = jest.fn();
+	const failure = new Error("stale dispatch down");
+	const afterSave = async () => { throw failure; };
+	const input = { userId, url: exampleUrl, saveAttemptId, savedAt: operationSavedAt, provenance, saveTrigger,
+		freshness: { action: "skip", identity: ownIdentity, afterSave } } as const;
+	const notify = jest.fn().mockRejectedValue("failed");
+	const result = await initSaveArticleFromUrl({ ...deps, logError, publishLinkQueued: notify, publishQueueEntryCreated: notify })(input);
+	expect(result.saved).toBe(saved);
+	expect(logError).toHaveBeenCalledTimes(3);
+	await expect(initSaveArticleFromUrl(deps)(input)).rejects.toThrow(failure);
+});

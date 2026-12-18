@@ -14,42 +14,23 @@ import {
 	markCrawlExhausted,
 	markSummaryExhausted,
 } from "@packages/domain/article-aggregate";
+import { SaveAttemptIdSchema } from "@packages/domain/article";
+import type { initExhaustSavedBookmark } from "@packages/article-store";
 import { UserIdSchema } from "@packages/domain/user";
 import { parsePreviewAttemptKey } from "../email-link-preview/load-preview-attempt";
 import type { SettlePreviewAttempt } from "../email-link-preview/settle-preview-attempt";
 
 const REASON = "accept-retries-exhausted";
 
-/** Deliberately looser than the command schema, and reading only the two fields
- * the failure fact needs. A record reaches this handler *because* the accept
- * phase could not process it — re-imposing the schema that rejected it would
- * dead-letter the dead letter and leave the read model uncorrected, which is the
- * one outcome this handler exists to prevent. */
 const DeadLetteredSubmission = z.object({
+	saveAttemptId: SaveAttemptIdSchema.optional(),
+	bookmarkCommitted: z.literal(true).optional(),
 	url: z.string(),
 	userId: UserIdSchema.optional(),
 });
 
-/**
- * Turns a dead-lettered `SubmitLinkCommand` into the fact that the save gave up,
- * so a reader's saved-link read model is not left claiming a queue row that was
- * never written.
- *
- * The fact is weaker than it looks and its consumers must treat it that way: the
- * accept phase writes the reader's queue row *first* and several calls after it
- * can still throw, so a record can exhaust its receives with the article sitting
- * in the queue the whole time. This says "the command gave up", not "nothing was
- * queued" — which is why the read model lets an existing accepted save outrank it.
- *
- * Mutates no article row, deliberately: the row either does not exist or belongs
- * to another saver's in-flight crawl. Publishing the fact is the whole job.
- *
- * A command with no `userId` (the reserved anonymous shapes, which the accept
- * handler already refuses) has no per-user read model to correct. It is logged
- * at error level and left to the DLQ alarm rather than being forced into a fact
- * whose `userId` is the one thing it cannot supply.
- */
 function initSubmissionDlqHandler(deps: {
+	exhaustBookmark: ReturnType<typeof initExhaustSavedBookmark>;
 	publishEvent: PublishEvent;
 	logger: Logger;
 }): Handler<SQSEvent, SQSBatchResponse> {
@@ -69,6 +50,10 @@ function initSubmissionDlqHandler(deps: {
 				return;
 			}
 
+			if (command.saveAttemptId) {
+				const retained = await deps.exhaustBookmark({ userId: command.userId, url: command.url, attemptId: command.saveAttemptId });
+				if (retained || command.bookmarkCommitted) return;
+			}
 			logger.info("[SubmitLinkDlq] publishing save failure", {
 				url: command.url,
 				receiveCount,
@@ -136,6 +121,7 @@ function initPreviewAttemptDlqHandler(deps: {
 }
 
 export function initSubmitLinkDlqHandler(deps: {
+	exhaustBookmark: ReturnType<typeof initExhaustSavedBookmark>;
 	publishEvent: PublishEvent;
 	loadArticle: LoadArticle;
 	transitionAndPersist: TransitionAndPersist;

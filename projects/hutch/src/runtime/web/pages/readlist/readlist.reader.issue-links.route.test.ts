@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { MinutesSchema } from "@packages/domain/article";
 import { InboxAddressSchema, MessageIdSchema, EmailLinkOrdinalSchema, type InboxEmailLinkEntry } from "@packages/domain/inbox";
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
+import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
 import type { UserId } from "@packages/domain/user";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { JSDOM } from "jsdom";
@@ -23,13 +24,20 @@ function parse(html: string) {
 	return new JSDOM(html).window.document;
 }
 
-async function buildHarness(options: { extraction?: "finished" | "failed" | "pending"; dailySaveLimit?: number; thirdUrl?: string } = {}) {
+async function buildHarness(options: { extraction?: "finished" | "failed" | "pending"; dailySaveLimit?: number; concurrentSave?: true; thirdUrl?: string } = {}) {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	const { dailySaveLimit } = options;
 	if (dailySaveLimit !== undefined) {
 		fixture.rateLimit = {
 			...fixture.rateLimit,
 			rules: { ...fixture.rateLimit.rules, dailySaves: { limit: dailySaveLimit, windowSeconds: 86_400 } },
+		};
+	}
+	if (options.concurrentSave) {
+		const save = fixture.articleStore.saveArticle;
+		fixture.articleStore.saveArticle = async input => {
+			if (input.dailySaveCharge) throw new DailySaveLimitExceeded(input.dailySaveCharge.retryAfterSeconds);
+			return save(input);
 		};
 	}
 	const harness = dailySaveLimit === undefined ? useApp(fixture) : useMeteredApp(fixture);
@@ -505,6 +513,15 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 		);
 	});
 
+	it("shows the limit on the issue when another save uses the last slot before commit", async () => {
+		const { agent, issueId } = await buildHarness({ dailySaveLimit: 1, concurrentSave: true });
+		const response = await agent
+			.post(`/queue/${issueId}/issue-links`)
+			.type("form")
+			.send({ ordinal: "0001", returnTo: `/queue/${issueId}/view` });
+		expect(response.headers.location).toBe(`/queue/${issueId}/view?issue_link_daily_limit=0001#issue-links`);
+	});
+
 	it("tells the reader the day's new saves are spent when the refused save returns to the issue", async () => {
 		const { agent, issueId } = await buildHarness({ dailySaveLimit: 0 });
 		const refused = await agent
@@ -555,24 +572,25 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 		]);
 	});
 
-	it("saves a newsletter click-tracker link under the publisher it resolves to", async () => {
+	it("saves a newsletter click-tracker link under its previously verified publisher", async () => {
 		const { agent, fixture, userId, putLink, issueId } = await buildHarness();
 		const tracker = "https://javascriptweekly.com/link/100000/rss";
 		const publisher = "https://sqlite.org/lang_with.html";
 		await putLink({ ordinal: "0003", url: tracker });
-		fixture.wrapperTarget.targets.set(tracker, publisher);
+		await fixture.articleStore.claimAlias({ aliasUrl: tracker, targetOriginalUrl: publisher, sourceBinding: { contentSourceUrl: tracker, sourceOriginalUrl: publisher }, now: new Date() });
 
 		const response = await agent.post(`/queue/${issueId}/issue-links`).type("form").send({ ordinal: "0003" });
 
 		expect(response.status).toBe(303);
 		assert.equal(await fixture.articleStore.findArticleByUrl(tracker), null);
+		assert.deepEqual(fixture.wrapperTarget.calls, []);
 		const saved = await fixture.articleStore.findArticleByUrl(publisher);
 		assert.equal(saved?.url, publisher);
 		assert.deepEqual(fixture.submitLink.submitLinks, []);
 		assert.deepEqual(fixture.publishedQueueEntryCreated, [{ url: publisher, userId }]);
 	});
 
-	it("queues a click-tracker link whose publisher cannot be resolved, writing no article for the tracker", async () => {
+	it("saves an issue link privately even when its publisher cannot be resolved", async () => {
 		const { agent, fixture, userId, putLink, issueId } = await buildHarness();
 		const tracker = "https://javascriptweekly.com/link/100000/rss";
 		await putLink({ ordinal: "0003", url: tracker });
@@ -581,8 +599,13 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 
 		expect(response.status).toBe(303);
 		assert.equal(await fixture.articleStore.findArticleByUrl(tracker), null);
+		assert.deepEqual(fixture.wrapperTarget.calls, []);
+		const saved = await fixture.articleStore.findArticlesByUser({ userId });
+		assert(saved.articles.some((article) => article.url === tracker));
 		expect(fixture.submitLink.submitLinks).toEqual([
 			{
+				bookmarkCommitted: true,
+				requestedAt: expect.any(String),
 				url: tracker,
 				userId,
 				provenance: { kind: "email", senderEmail: "dan@tldr.tech" },

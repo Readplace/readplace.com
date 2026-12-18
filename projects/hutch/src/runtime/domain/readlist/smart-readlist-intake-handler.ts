@@ -1,6 +1,6 @@
 import { emailIssueKeyPrefix } from "@packages/domain/inbox";
 import { UserIdSchema } from "@packages/domain/user";
-import { MatchSmartReadlistsCommand } from "@packages/infra-components";
+import { MatchSmartReadlistsCommand, SubmitLinkCommand } from "@packages/infra-components";
 import type { PublishEvent } from "@packages/infra-components/runtime";
 import type { Logger } from "@packages/logger";
 import type { ListReadlistDefinitions } from "@packages/provider-contracts/article-store";
@@ -63,6 +63,20 @@ export function initSmartReadlistIntakeHandler(deps: {
 	return async (event) => {
 		const batchItemFailures: DynamoDBBatchResponse["batchItemFailures"] = [];
 		for (const record of event.Records) {
+			const image = record.dynamodb?.NewImage;
+			const sequenceNumber = record.dynamodb?.SequenceNumber;
+			if (record.eventName === "INSERT" && sequenceNumber && image?.url?.S?.startsWith("readplace:submission/")) {
+				try {
+					const command = SubmitLinkCommand.detailSchema.parse(JSON.parse(z.string().parse(image.submission?.S)));
+					if (!("userId" in command) || !command.bookmarkCommitted || command.userId !== image.userId?.S ||
+						image.url.S !== `readplace:submission/${command.saveAttemptId}`) throw new Error("Bookmark submission does not match its owner and attempt");
+					await publishEvent(SubmitLinkCommand, command);
+				} catch (error) {
+					logger.error("[smart-readlist-intake] bookmark dispatch failed", { sequenceNumber, error });
+					batchItemFailures.push({ itemIdentifier: sequenceNumber });
+				}
+				continue;
+			}
 			const save = newSaveInAll(record);
 			if (save === undefined) continue;
 			try {

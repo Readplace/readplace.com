@@ -28,7 +28,6 @@ export interface McpReadlist {
 }
 
 type SaveLinkResult = { notice?: AllowanceNotice } & (
-	| { readonly ok: true; readonly pending: true }
 	| {
 			readonly ok: true;
 			readonly id: string;

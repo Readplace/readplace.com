@@ -15,7 +15,10 @@ import type {
 	ConsumeRateLimit,
 } from "@packages/provider-contracts/rate-limit";
 
-const RateLimitRow = z.object({ pk: z.string(), count: z.number().int() });
+const RateLimitRow = z.object({
+	pk: z.string(),
+	count: z.number().int(),
+});
 
 /**
  * Distributed fixed-window counter. One conditional `ADD` per request against
@@ -69,13 +72,26 @@ export function initDynamoDbRateLimit(deps: {
 		return { allowed: true };
 	};
 
-	const claimRateLimitUnits: ClaimRateLimitUnits = async ({ bucket, key, requested, rule }) => {
+	const claimRateLimitUnits: ClaimRateLimitUnits = async (input) => {
+		const { bucket, key, requested, rule } = input;
 		const nowMs = deps.now().getTime();
 		const windowStartSeconds = fixedWindowStartSeconds({
 			nowMs,
 			windowSeconds: rule.windowSeconds,
 		});
 		const rowKey = { pk: `${bucket}#${key}#${windowStartSeconds}` };
+		if (input.preview) {
+			const row = await table.get(rowKey, { consistentRead: true });
+			const used = row?.count ?? 0;
+			const granted = Math.max(0, Math.min(requested, rule.limit - used));
+			const retryAfterSeconds = fixedWindowRetryAfterSeconds({ nowMs, windowSeconds: rule.windowSeconds });
+			return {
+				granted,
+				...(requested > 0 ? allowanceNotice({ rule, count: used + granted, windowStartSeconds }) : {}),
+				charge: { rule, windowStartSeconds, retryAfterSeconds },
+				retryAfterSeconds: granted < requested ? retryAfterSeconds : undefined,
+			};
+		}
 		let count = rule.limit;
 		let granted = 0;
 		let asked = Math.min(requested, rule.limit);

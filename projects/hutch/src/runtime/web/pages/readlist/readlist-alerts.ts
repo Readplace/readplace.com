@@ -3,14 +3,12 @@ import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import type { AlertContent } from "@packages/web-shell";
 
-import { saveQueuedNotice } from "../../api/save-queued-siren";
 import {
 	readlistCreateRejections,
 	READLIST_ERROR_LIMIT,
 	READLIST_ERROR_PIN_LIMIT,
 	READLIST_ERROR_UNKNOWN_READLIST,
 	readlistLimitMessage,
-	READLIST_NOTICE_SAVE_QUEUED,
 	readlistPinLimitMessage,
 	readlistRenameRejections,
 } from "./readlist.error";
@@ -47,7 +45,6 @@ function alerts(): Record<string, AlertContent> {
 			title: t("readlistNav.pin.alerts.limit.title"),
 			body: readlistPinLimitMessage(),
 		}),
-		[READLIST_NOTICE_SAVE_QUEUED]: { variant: "info", message: { text: saveQueuedNotice() } },
 		...Object.fromEntries(
 			Object.entries(readlistRenameRejections()).map(([reason, rejection]) => [
 				`rename_${reason}`,

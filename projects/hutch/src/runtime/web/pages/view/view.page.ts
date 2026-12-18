@@ -446,7 +446,7 @@ export function initStartFirstVisit(deps: ViewDependencies): StartFirstVisit {
 				}
 				if (existing?.purgedAt) return { kind: "purged" };
 				if (meteredUserId !== undefined && (!existing || identity.contentSourceUrl !== undefined)) {
-					const claim = await deps.claimDailySaves({ userId: meteredUserId, urls: [articleUrl] });
+					const claim = await deps.claimDailySaves({ userId: meteredUserId, urls: [articleUrl], reserve: true });
 					notice = claim.notice;
 					if (claim.refused.length > 0) {
 						assert(claim.retryAfterSeconds !== undefined, "a refused daily-save claim carries Retry-After");

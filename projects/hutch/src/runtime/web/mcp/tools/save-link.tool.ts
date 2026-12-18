@@ -62,7 +62,6 @@ export function initSaveLinkTool(
 				if ("refused" in outcome) context.recordSaveRefused();
 				return { ...toolError(outcome.message), ...usage };
 			}
-			if ("pending" in outcome) return { ...usage, ...data("This link is queued while Readplace resolves the original article. Check your readlist for the saved article.", { status: "pending" }) };
 			const filed = outcome.filedInto.filter(
 				(readlist) => readlist.id !== DEFAULT_READLIST_SLUG,
 			);

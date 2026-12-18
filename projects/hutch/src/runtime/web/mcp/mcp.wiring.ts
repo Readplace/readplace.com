@@ -13,7 +13,7 @@ interface AccessDenied {
 }
 
 export function mcpServerDependenciesFrom(
-	deps: Pick<AppDependencies, "now" | "logError" | "findReadlistArticles" | "findArticlesByUser" | "findArticlesAcrossReadlists" | "readArticleContent" | "findGeneratedSummary" | "findRelatedArticles" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "refreshArticleIfStale" | "publishSubmitLink" | "baseUrl" | "claimRateLimitUnits" | "rateLimitRules">,
+	deps: Pick<AppDependencies, "now" | "logError" | "findReadlistArticles" | "findArticlesByUser" | "findArticlesAcrossReadlists" | "readArticleContent" | "findGeneratedSummary" | "findRelatedArticles" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "refreshArticleIfStale" | "baseUrl" | "claimRateLimitUnits" | "rateLimitRules">,
 	built: {
 		appOrigin: McpServerDeps["appOrigin"];
 		resolveToolAccess: McpServerDeps["resolveToolAccess"];
@@ -76,7 +76,6 @@ export function mcpServerDependenciesFrom(
 			validateNewSaveUrl,
 			refreshArticleIfStale: deps.refreshArticleIfStale,
 			resolveMcpSaveProvenance,
-			publishSubmitLink: deps.publishSubmitLink,
 			saveArticleAtReadlistTop,
 			fileArticleIntoReadlist,
 			resolveReadlistMembership,

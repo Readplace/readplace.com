@@ -128,6 +128,31 @@ describe("initDynamoDbRateLimit claimRateLimitUnits", () => {
 		return { claimRateLimitUnits, sent };
 	}
 
+	it("previews the remaining capacity without reserving any saves", async () => {
+		const stored = { count: 27 };
+		const { claimRateLimitUnits, sent } = initWithStoredCount(stored);
+		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 5, rule: DAY_RULE, preview: true });
+		expect(claim).toEqual({
+			granted: 1, retryAfterSeconds: 85_800,
+			charge: { rule: DAY_RULE, windowStartSeconds: 86_400, retryAfterSeconds: 85_800 },
+			notice: { remaining: 0, resetsAt: "1970-01-03T00:00:00.000Z" },
+		});
+		expect(sent).toMatchObject([{ name: "GetCommand", input: { Key: { pk: "daily-saves#user-1#86400" }, ConsistentRead: true } }]);
+	});
+
+	it("does not issue a low allowance notice for a zero-unit preview", async () => {
+		const { claimRateLimitUnits } = initWithStoredCount({ count: 28 });
+		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 0, rule: DAY_RULE, preview: true });
+		expect(claim.notice).toBeUndefined();
+	});
+
+	it("previews an empty day without writing a counter", async () => {
+		const { claimRateLimitUnits } = initDynamoDbRateLimit({ client: createFakeClient(() => ({})), tableName: TABLE, now: dayNow });
+		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 1, rule: DAY_RULE, preview: true });
+		expect(claim.granted).toBe(1);
+		expect(claim.retryAfterSeconds).toBeUndefined();
+	});
+
 	it("adds every requested unit in one conditional write when they fit", async () => {
 		const { claimRateLimitUnits, sent } = initWithStoredCount({ count: 0 });
 

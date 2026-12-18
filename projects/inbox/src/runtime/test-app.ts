@@ -1,3 +1,5 @@
+import { initInMemoryIsAccountLive } from "@packages/test-fixtures/providers/auth";
+import { initSaveInboxLinkWithEvents } from "./providers/save-inbox-link";
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import type { Express } from "express";
@@ -6,7 +8,7 @@ import type { UserId } from "@packages/domain/user";
 import { Logger, noopLogger } from "@packages/logger";
 import { initFindSavedArticleForLink } from "@packages/article-store";
 import type { ReadlistFitOverriddenLogLine } from "@packages/domain/readlist";
-import type { FileArticleIntoReadlistDetail, RunSavedLinksJobDetail } from "@packages/infra-components";
+import { LinkQueuedEvent, SubmitLinkCommand, type FileArticleIntoReadlistDetail, type RunSavedLinksJobDetail } from "@packages/infra-components";
 import { initReplaySaveIdentity, initResolveCanonicalIdentity } from "@packages/save-article";
 import type { AnalyticsEvent } from "@packages/web-analytics";
 import type {
@@ -107,12 +109,25 @@ export function createInboxTestApp(
 			inboxEmailLinkStore: fixture.inboxEmail.inboxEmailLinkStore,
 			inboxSavedLinkStore: fixture.inboxEmail.inboxSavedLinkStore,
 			readEmailContent: fixture.inboxEmail.readEmailContent,
-			publishSubmitLink: async ({ saveAttemptId: _saveAttemptId, ...input }) => {
-				submittedLinks.push(input);
-				// The e2e server stands in for the deployed round trip so the Saved
-				// chip can appear; route tests leave it recording-only.
-				await overrides?.publishSubmitLink?.(input);
-			},
+			saveInboxLink: initSaveInboxLinkWithEvents({
+				isAccountLive: initInMemoryIsAccountLive({ findUserById: fixture.auth.findUserById }),
+				store: fixture.articleStore,
+				findIdentityRow: fixture.articleStore.findIdentityRow,
+				logger: noopLogger,
+				publishEvent: async (event, detail) => {
+					if (event.detailType === LinkQueuedEvent.detailType) {
+						await fixture.events.publishLinkQueued(LinkQueuedEvent.detailSchema.parse(detail));
+						return;
+					}
+					assert.equal(event.detailType, SubmitLinkCommand.detailType);
+					const submitted = SubmitLinkCommand.detailSchema.parse(detail);
+					assert("userId" in submitted);
+					const { userId, url, readlist, provenance, personalPickAt, saveTrigger } = submitted;
+					const input = { userId, url, readlist, provenance, personalPickAt, saveTrigger };
+					submittedLinks.push(input);
+					await overrides?.publishSubmitLink?.(input);
+				},
+			}),
 			publishFileArticleIntoReadlist: async (detail) => {
 				filedArticles.push(detail);
 			},

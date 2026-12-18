@@ -298,7 +298,7 @@ describe("POST /queue/save-articles", () => {
 		]);
 	});
 
-	it("queues a newsletter tracker without resolving it over the network", async () => {
+	it("saves a newsletter tracker without resolving it over the network", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const tracker = "https://javascriptweekly.com/link/100000/rss";
 		fixture.wrapperTarget.targets.set(tracker, "https://sqlite.org/lang_with.html");
@@ -314,7 +314,7 @@ describe("POST /queue/save-articles", () => {
 		expect(response.status).toBe(200);
 		expect(fixture.wrapperTarget.calls).toEqual([]);
 		const { articles } = await testApp.articleStore.findArticlesByUser({ userId: TEST_USER_ID });
-		expect(articles).toEqual([]);
+		expect(articles.map((article) => article.url)).toEqual([tracker]);
 		expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({ url: tracker, saveAttemptId: expect.any(String) })]);
 	});
 
@@ -852,7 +852,7 @@ describe("POST /queue/save-articles", () => {
 			expect.objectContaining({ saved: 0, failed: 1 }),
 		);
 		expect(errorArgs).toHaveLength(1);
-		expect(errorArgs[0]).toEqual(["Failed to bulk-save url=https://example.com/a", undefined]);
+		expect(errorArgs[0]).toEqual(["Failed to save a tab", undefined]);
 	});
 
 	it("returns 422 (save-articles-too-many-pages) when more than MAX_PAGES_PER_BULK_SAVE pages are submitted", async () => {
@@ -1195,7 +1195,7 @@ describe("POST /queue/save-articles with an archive capture tab", () => {
 
 describe("POST /queue/save-articles with an archive.today short id", () => {
 	const SHORT_ID = "https://archive.ph/Ab1cD";
-	it.each([{ mediaType: "text/html", bytes: VALID_HTML }, { mediaType: "application/pdf", bytes: VALID_PDF }])("queues an unresolved $mediaType capture without staging it, under the outcome shipped clients already parse", async ({ mediaType, bytes }) => {
+	it.each([{ mediaType: "text/html", bytes: VALID_HTML }, { mediaType: "application/pdf", bytes: VALID_PDF }])("saves the wrapper and stages the $mediaType capture for resolution under one attempt", async ({ mediaType, bytes }) => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const putPendingHtml = jest.fn(fixture.pendingHtml.putPendingHtml);
 		const putPendingPdf = jest.fn(fixture.pendingPdf.putPendingPdf);
@@ -1206,16 +1206,20 @@ describe("POST /queue/save-articles with an archive.today short id", () => {
 		const response = await request(testApp.server).post("/queue/save-articles").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${accessToken}`)
 			.field("manifest", manifest([{ url: SHORT_ID, mediaType }])).attach("content-0", bytes, "content-0");
 		expect(response.status).toBe(200);
-		expect(response.body.properties).toMatchObject({ saved: 1, queued: 1, skipped: 0, failed: 0, results: [{ url: SHORT_ID, outcome: "created", code: "queued" }] });
-		expect(putPendingHtml).not.toHaveBeenCalled();
-		expect(putPendingPdf).not.toHaveBeenCalled();
+		expect(response.body.properties).toMatchObject({ saved: 1, queued: 0, skipped: 0, failed: 0, results: [{ url: SHORT_ID, outcome: "created" }] });
+		expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({
+			url: SHORT_ID,
+			readlist: "default",
+			pendingCapture: expect.objectContaining({ mediaType, captureTrigger: "manual" }),
+		})]);
+		const store = mediaType === "text/html" ? putPendingHtml : putPendingPdf;
+		expect(store).toHaveBeenCalledWith(expect.objectContaining({ url: SHORT_ID, saveAttemptId: fixture.submitLink.submitLinks[0].saveAttemptId }));
 		expect(publishSaveLinkRawHtmlCommand).not.toHaveBeenCalled();
 		expect(publishSaveLinkRawPdfCommand).not.toHaveBeenCalled();
-		expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({ url: SHORT_ID, readlist: "default" })]);
 		expect(await testApp.articleStore.findArticleByUrl(SHORT_ID)).toBeNull();
 	});
 
-	it("hands the page to the background submit, which asks the archive, and reports it queued", async () => {
+	it("counts a private bookmark alongside a direct link after both writes succeed", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const testApp = useApp(fixture);
 		const accessToken = await createAccessToken(testApp);
@@ -1229,25 +1233,27 @@ describe("POST /queue/save-articles with an archive.today short id", () => {
 		expect(response.status).toBe(200);
 		expect(response.body.properties).toEqual(expect.objectContaining({
 			saved: 2,
-			queued: 1,
+			queued: 0,
 			skipped: 0,
 			failed: 0,
 			results: [
-				{ url: SHORT_ID, outcome: "created", code: "queued" },
+				{ url: SHORT_ID, outcome: "created" },
 				{ url: "https://example.com/inline", outcome: "created" },
 			],
 		}));
 		expect(fixture.submitLink.submitLinks).toEqual([
-			{ url: SHORT_ID, userId: TEST_USER_ID, provenance: { kind: "client", clientName: "firefox" }, bulkSave: true, requestedAt: expect.any(String), personalPickAt: expect.any(String), saveTrigger: "manual", readlist: "default", saveAttemptId: expect.any(String) },
+			{ bookmarkCommitted: true, url: SHORT_ID, userId: TEST_USER_ID, provenance: { kind: "client", clientName: "firefox" }, bulkSave: true, requestedAt: expect.any(String), personalPickAt: expect.any(String), saveTrigger: "manual", readlist: "default", saveAttemptId: expect.any(String) },
 		]);
 		const [submitted] = fixture.submitLink.submitLinks;
 		assert(submitted);
 		expect(submitted.personalPickAt).toBe(submitted.requestedAt);
 		expect(await testApp.articleStore.findArticleByUrl(SHORT_ID)).toBeNull();
 		expect(await testApp.articleStore.findArticleByUrl("https://example.com/inline")).not.toBeNull();
+		const { articles } = await testApp.articleStore.findArticlesByUser({ userId: TEST_USER_ID });
+		expect(articles.map((article) => article.url).sort()).toEqual([SHORT_ID, "https://example.com/inline"]);
 	});
 
-	it("records the reader's save when the whole batch goes to the background submit", async () => {
+	it("records the reader's save when every destination still needs resolution", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const activity: Parameters<RecordEngagementActivity>[0][] = [];
 		fixture.engagementStarter.recordEngagementActivity = async (input) => {
@@ -1277,6 +1283,30 @@ describe("POST /queue/save-articles with keepPosition", () => {
 			.post("/queue/save-articles")
 			.set("Accept", SIREN_MEDIA_TYPE)
 			.set("Authorization", `Bearer ${accessToken}`);
+
+	it("keeps the position and read state of a pending tracker while attaching a captured page", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const testApp = useApp(fixture);
+		const token = await createAccessToken(testApp);
+		const url = "https://link.mail.beehiiv.com/ss/c/u001.signed-tracker";
+		await bulkSave(testApp, token).field("manifest", keepPositionManifest([{ url }])).expect(200);
+		const { articles } = await testApp.articleStore.findArticlesByUser({ userId: TEST_USER_ID });
+		const saved = articles[0];
+		await testApp.articleStore.updateArticleStatus(saved.id, TEST_USER_ID, "read");
+
+		const response = await bulkSave(testApp, token)
+			.field("manifest", keepPositionManifest([{ url, mediaType: "text/html", keepPosition: true }]))
+			.attach("content-0", VALID_HTML, "content-0");
+
+		expect(response.status).toBe(200);
+		expect(response.body.properties.results).toEqual([{ url, outcome: "merged" }]);
+		const current = await testApp.articleStore.findArticleById(saved.id, TEST_USER_ID);
+		expect(current).toMatchObject({ savedAt: saved.savedAt, status: "read", url });
+		expect(fixture.wrapperTarget.calls).toEqual([]);
+		expect(fixture.submitLink.submitLinks).toContainEqual(expect.objectContaining({
+			url, pendingCapture: expect.objectContaining({ mediaType: "text/html", captureTrigger: "manual" }),
+		}));
+	});
 
 	it("adds a page to a saved link without moving it, marking it unread or changing where it came from, and stages the page as a tapped capture", async () => {
 		const { testApp, publishedSaveHtml } = setup();

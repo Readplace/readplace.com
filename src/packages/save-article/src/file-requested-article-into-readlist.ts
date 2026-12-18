@@ -1,4 +1,4 @@
-import { prepareNewSaveUrl, ReaderArticleHashId, type SaveProvenance, type SavedArticle, validateSaveableUrl } from "@packages/domain/article";
+import { bookmarkId, prepareNewSaveUrl, ReaderArticleHashId, type SaveProvenance, type SavedArticle, validateSaveableUrl } from "@packages/domain/article";
 import { floorToSecond } from "@packages/domain/event-envelope";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
@@ -43,6 +43,7 @@ export function initFileRequestedArticleIntoReadlist(
 	const resolvesTo = async ({ overrideUrl, article }: { overrideUrl: string; article: SavedArticle }) => {
 		const validation = validateSaveableUrl(overrideUrl);
 		if (validation.status !== "SUCCESS") return false;
+		if (article.bookmark) return bookmarkId(article.userId, prepareNewSaveUrl(validation.url)).value === article.id.value;
 		const identity = await deps.resolveCanonicalIdentity(prepareNewSaveUrl(validation.url));
 		return ReaderArticleHashId.from(identity).value === article.id.value;
 	};

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import request from "supertest";
+import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import { MinutesSchema } from "@packages/domain/article";
 import { initResolveSaveIdentity, initSubmitFreshness } from "@packages/save-article";
 import type { PublishLinkQueued, PublishLinkSaved, RequestStaleCheck } from "@packages/provider-contracts/events";
@@ -52,7 +55,7 @@ describe("Saving a newsletter click-tracker", () => {
 		const tracker = "https://substack.com/redirect/2/synthetic-redirect";
 		const headline = "https://newsletter.pragmaticengineer.com/p/example?token=synthetic-subscriber";
 		const audio = `${headline}&play_audio=true`;
-		fixture.wrapperTarget.targets.set(tracker, `${headline}&r=reader`);
+		await fixture.articleStore.claimAlias({ aliasUrl: tracker, targetOriginalUrl: headline, sourceBinding: { contentSourceUrl: tracker, sourceOriginalUrl: headline }, now: new Date() });
 		const agent = await loginAgent(harness.server, harness.auth);
 		const order = trackerFirst ? [tracker, audio, headline] : [headline, audio, tracker];
 		for (const url of [...order, tracker]) {
@@ -62,17 +65,17 @@ describe("Saving a newsletter click-tracker", () => {
 		assert(user);
 		expect((await fixture.articleStore.findArticlesByUser({ userId: user.userId })).articles.map(({ url }) => url).sort())
 			.toEqual([headline, audio].sort());
-		expect(fixture.wrapperTarget.calls).toEqual([tracker]);
+		expect(fixture.wrapperTarget.calls).toEqual([]);
 	});
 
-	it("resolves the tracker in the request and keys the save on the publisher", async () => {
+	it("uses a verified tracker binding and keys the save on the publisher", async () => {
 		const { fixture, harness, linkSaves, linkQueued } = createHarness();
-		fixture.wrapperTarget.targets.set(TRACKER, PUBLISHER);
+		await fixture.articleStore.claimAlias({ aliasUrl: TRACKER, targetOriginalUrl: PUBLISHER, sourceBinding: { contentSourceUrl: TRACKER, sourceOriginalUrl: PUBLISHER }, now: new Date() });
 		const agent = await loginAgent(harness.server, harness.auth);
 		const response = await agent.post("/queue/save").type("form").send({ url: TRACKER });
 		expect(response.status).toBe(303);
 		expect(response.headers.location).toBe("/queue?queue=default#latest-saved");
-		expect(fixture.wrapperTarget.calls).toEqual([TRACKER]);
+		expect(fixture.wrapperTarget.calls).toEqual([]);
 		expect(await fixture.articleStore.findArticleByUrl(TRACKER)).toBeNull();
 		expect(await fixture.articleStore.findArticleByUrl(PUBLISHER)).not.toBeNull();
 		expect(await fixture.articleCrawl.findArticleCrawlStatus(PUBLISHER)).toEqual({ status: "pending", startedAt: expect.any(String) });
@@ -80,26 +83,36 @@ describe("Saving a newsletter click-tracker", () => {
 		expect(linkQueued).toEqual([{ url: TRACKER, userId: expect.any(String) }]);
 		expect(fixture.submitLink.submitLinks).toEqual([]);
 	});
-	it("resolves the tracker once — a second save finds the alias", async () => {
+	it("saves one private card even if the remote resolver could supply a target", async () => {
 		const { fixture, harness } = createHarness();
 		fixture.wrapperTarget.targets.set(TRACKER, PUBLISHER);
 		const agent = await loginAgent(harness.server, harness.auth);
 		await agent.post("/queue/save").type("form").send({ url: TRACKER });
 		await agent.post("/queue/save").type("form").send({ url: TRACKER });
-		expect(fixture.wrapperTarget.calls).toEqual([TRACKER]);
+		expect(fixture.wrapperTarget.calls).toEqual([]);
 		expect(await fixture.articleStore.findArticleByUrl(TRACKER)).toBeNull();
+		const user = await harness.auth.findUserByEmail("test@example.com");
+		assert(user);
+		const queue = await fixture.articleStore.findArticlesByUser({ userId: user.userId });
+		expect(queue.articles.map((article) => article.url)).toEqual([TRACKER]);
 	});
-	it("queues the tracker with a notice and writes no article when its target cannot be resolved", async () => {
+	it("saves a private bookmark that opens in a fresh session before the tracker resolves", async () => {
 		const { fixture, harness, linkSaves, linkQueued } = createHarness();
 		const agent = await loginAgent(harness.server, harness.auth);
 		const response = await agent.post("/queue/save").type("form").send({ url: TRACKER });
 		expect(response.status).toBe(303);
-		expect(response.headers.location).toBe("/queue?queue_error=save_queued");
-		expect(fixture.wrapperTarget.calls).toEqual([TRACKER]);
+		expect(response.headers.location).toBe("/queue?queue=default#latest-saved");
+		expect(fixture.wrapperTarget.calls).toEqual([]);
 		expect(await fixture.articleStore.findArticleByUrl(TRACKER)).toBeNull();
 		expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({ url: TRACKER, saveAttemptId: expect.any(String) })]);
 		expect(linkSaves).toEqual([]);
-		expect(linkQueued).toEqual([]);
+		expect(linkQueued).toEqual([{ url: TRACKER, userId: expect.any(String) }]);
+		const returningReader = request.agent(harness.server).set("User-Agent", BROWSER_USER_AGENT);
+		await returningReader.post("/login").type("form").send({ email: "test@example.com", password: "password123" });
+		const queue = await returningReader.get("/queue");
+		expect(queue.status).toBe(200);
+		const document = new JSDOM(queue.text).window.document;
+		expect(document.querySelector(`a[href="${TRACKER}"]`)).not.toBeNull();
 	});
 	it("reuses a verified tracker mapping and retries its body on every save", async () => {
 		const { fixture, harness, linkSaves, linkQueued } = createHarness();

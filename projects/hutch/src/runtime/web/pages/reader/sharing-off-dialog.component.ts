@@ -6,9 +6,15 @@ const { t } = readerTranslator(hutchReader);
 
 export const SHARING_OFF_POPOVER_ID = "reader-sharing-off";
 
-export type SharingOffReason = "email-issue" | "private-upload";
+export type SharingOffReason = "email-issue" | "private-upload" | "bookmark";
 
 function sharingOffCopy(reason: SharingOffReason): { title: string; body: string } {
+	if (reason === "bookmark") {
+		return {
+			title: t("reader.sharingOff.privateUpload.title"),
+			body: t("reader.sharingOff.bookmark.body"),
+		};
+	}
 	if (reason === "private-upload") {
 		return {
 			title: t("reader.sharingOff.privateUpload.title"),

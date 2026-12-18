@@ -26,7 +26,7 @@ import {
 	ReadlistSlugSchema,
 } from "@packages/domain/readlist";
 import { type UserId, UserIdSchema } from "@packages/domain/user";
-import { type EmailReceivedDetail, EmailLinksFilteredEvent, SubmitLinkCommand } from "@packages/infra-components";
+import { type EmailReceivedDetail, EmailLinksFilteredEvent } from "@packages/infra-components";
 import { Logger, noopLogger } from "@packages/logger";
 import type { ReadlistDefinitionData } from "@packages/provider-contracts/article-store";
 import type { SubscriptionRecord } from "@packages/provider-contracts/subscription-providers";
@@ -244,7 +244,7 @@ function makeHarness(opts?: {
 			publishOrder.push("preview");
 			published.push({ ordinal, url });
 		},
-		publishSubmitLink: async ({ saveAttemptId: _saveAttemptId, emailOutput, requestedAt, ...input }) => {
+		saveInboxLink: async ({ saveAttemptId: _saveAttemptId, emailOutput, requestedAt, ...input }) => {
 			publishOrder.push("submit");
 			submitRequestTimes.push(requestedAt);
 			submitted.push(input);
@@ -483,9 +483,8 @@ describe("initExtractEmailLinksHandler", () => {
 			amendSelection: harness.amendSelection,
 			getEmail: async () => makeEmail(),
 			getLink: harness.linkStore.getLink,
-			publishEvent: async (event, detail) => {
-				if (event.detailType !== SubmitLinkCommand.detailType) return;
-				const submitted = SubmitLinkCommand.detailSchema.parse(detail);
+			publishEvent: async () => {},
+			saveInboxLink: async (submitted) => {
 				matchedSaves.push(submitted.url);
 				savedOutputs.add(linkOutputKey(formatEmailLinkOrdinal(300)));
 			},

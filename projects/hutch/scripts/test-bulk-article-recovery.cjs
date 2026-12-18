@@ -4,6 +4,7 @@ const { execFileSync, spawn } = require("node:child_process");
 const { setTimeout: delay } = require("node:timers/promises");
 const { randomUUID } = require("node:crypto");
 const exerciseHandPickedWriters = require("./hand-picked-writers.test.cjs");
+const exercisePrivateBookmarks = require("./private-bookmarks.test.cjs");
 const exerciseHandPicked = require("./hand-picked-reconciliation.test.cjs");
 const exerciseSubstackRepair = require("./repair-substack-redirect-memberships.test.cjs");
 const { createRequire } = require("node:module");
@@ -34,10 +35,11 @@ async function main(endpoint) {
 		const TableName = label + run;
 		await dynamo.send(new CreateTableCommand({
 			TableName, BillingMode: "PAY_PER_REQUEST",
-			AttributeDefinitions: (savedIndex ? [...keys, "savedAt", "personalScope", "personalOrder"] : keys).map(AttributeName => ({ AttributeName, AttributeType: "S" })),
+			AttributeDefinitions: (savedIndex ? [...keys, "savedAt", "personalScope", "personalOrder"] : label === "articles" ? [...keys, "routeId"] : keys).map(AttributeName => ({ AttributeName, AttributeType: "S" })),
 			GlobalSecondaryIndexes: savedIndex ? [{ IndexName: "userId-savedAt-index", KeySchema: [{ AttributeName: "userId", KeyType: "HASH" }, { AttributeName: "savedAt", KeyType: "RANGE" }], Projection: { ProjectionType: "ALL" } },
 				{ IndexName: "url-index", KeySchema: [{ AttributeName: "url", KeyType: "HASH" }], Projection: { ProjectionType: "ALL" } },
-				{ IndexName: "personalScope-personalOrder-index", KeySchema: [{ AttributeName: "personalScope", KeyType: "HASH" }, { AttributeName: "personalOrder", KeyType: "RANGE" }], Projection: { ProjectionType: "ALL" } }] : undefined,
+				{ IndexName: "personalScope-personalOrder-index", KeySchema: [{ AttributeName: "personalScope", KeyType: "HASH" }, { AttributeName: "personalOrder", KeyType: "RANGE" }], Projection: { ProjectionType: "ALL" } }]
+				: label === "articles" ? [{ IndexName: "routeId-index", KeySchema: [{ AttributeName: "routeId", KeyType: "HASH" }], Projection: { ProjectionType: "ALL" } }] : undefined,
 			KeySchema: keys.map((AttributeName, i) => ({ AttributeName, KeyType: i === 0 ? "HASH" : "RANGE" })),
 		}));
 		tables.push(TableName);
@@ -392,6 +394,7 @@ async function main(endpoint) {
 		await retention.releaseExpired(marker);
 		assert.deepEqual(released, [privateItem], "an expired schedule cannot rediscover an erased owner");
 		await readEverywhereScenarios({ client, saves, users, articles, store, put, get, setInstant: at => { instant = at; }, now });
+		await exercisePrivateBookmarks({ client, saves, articles, limits: await create("limits", ["pk"]), put, get, now });
 		await exerciseHandPickedWriters({ client, saves, articles, put, get, now, remove: (TableName, Key) => client.send(new DeleteCommand({ TableName, Key })) });
 		await exerciseHandPicked({ client, saves, users, articles, put, get, now });
 		await exerciseSubstackRepair({ client, saves, articles, put, get, remove: (TableName, Key) => client.send(new DeleteCommand({ TableName, Key })) });

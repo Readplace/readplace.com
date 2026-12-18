@@ -1,7 +1,10 @@
+import { initCommitMembership } from "./dynamodb-commit-membership";
+import { initSavedBookmarkStore } from "./dynamodb-saved-bookmark";
 import { activeHandPickedRevision, handPickedRolloutCheck } from "./hand-picked-rollout";
 import { decisionFence, pickedFields, readDecisionMarker, prepareCanonicalRestore } from "./personal-membership";
 import { UNKNOWN_ORIGIN_FILTER } from "./unknown-origin-filter";
 import { NEWSLETTER_SAVE_FILTER } from "./newsletter-save-filter";
+import { findSavedMemberships, initMembershipForUrl } from "./dynamodb-queue-row-keys";
 import {
 	type DynamoDBDocumentClient,
 	assembleRowUpdate,
@@ -29,6 +32,11 @@ import { ServedBodyFields, servedBodyOf } from "./served-body";
 import type { ArticleDiscoveryQuery, ArticleStatus, SaveProvenance, SaveTrigger, SavedArticle } from "@packages/domain/article";
 import {
 	qualifiesForHandPicked,
+	bookmarkId,
+	bookmarkKeyForId,
+	calculateReadTime,
+	SavedBookmarkSchema,
+	stubMetadataFor,
 	nextPersonalDecision,
 	personalReadlistPartition,
 	personalReadlistOrder,
@@ -189,11 +197,16 @@ const SaveCursorRow = z.object({
 	savedAtCursorMs: z.number(),
 });
 
-const SavedUrlRow = z.looseObject({ url: z.string() });
+const RECENT_SAVE_WINDOW_MS = 15_000;
+const RECENT_RESOLUTION_WINDOW_MS = 5 * 60_000;
+
+const BookmarkRow = z.looseObject({ bookmarkTarget: z.string().optional() });
 
 const DigestPageKey = z.record(z.string(), z.unknown());
 
 const UserArticleRow = z.object({
+	bookmark: dynamoField(SavedBookmarkSchema),
+	personalOrder: dynamoField(z.string()),
 	statusRevision: dynamoField(z.number().int()),
 	restoredAt: dynamoField(z.string()),
 	bulkSave: dynamoField(z.literal(true)),
@@ -254,6 +267,28 @@ function isProtectedAgainstAutomaticSave(oldItem: Record<string, unknown>): bool
 const PERSONAL_PROVENANCE_FILTER =
 	"(attribute_not_exists(provenance.#kind) OR (provenance.#kind <> :suggestion AND provenance.#kind <> :seed))";
 
+function membershipId(row: z.infer<typeof UserArticleRow>, userId: UserId) {
+	return row.bookmark ? bookmarkId(userId, row.bookmark.submittedUrl) : ReaderArticleHashId.fromResourceUniqueId(row.url);
+}
+
+function privateArticle(row: z.infer<typeof UserArticleRow>, userId: UserId) {
+	assert(row.bookmark, "a private save must contain its submitted URL");
+	const originalUrl = row.bookmark.submittedUrl;
+	return ArticleRow.parse({
+		url: row.url,
+		routeId: bookmarkId(userId, originalUrl).value,
+		originalUrl,
+		...stubMetadataFor(new URL(originalUrl).hostname),
+		wordCount: 0,
+		estimatedReadTime: calculateReadTime(0),
+	});
+}
+
+export function savedBookmarkFromRow(row: unknown, userId: UserId): SavedArticle {
+	const membership = UserArticleRow.parse(row);
+	return toSavedArticle(privateArticle(membership, userId), { ...membership, userId });
+}
+
 function toSavedArticle(
 	article: z.infer<typeof ArticleRow>,
 	userArticle: z.infer<typeof UserArticleRow>,
@@ -261,6 +296,7 @@ function toSavedArticle(
 	const destinationUrl = articleDestinationUrl({ url: article.originalUrl, displayUrl: article.displayUrl });
 	return {
 		id: article.routeId,
+		...(userArticle.bookmark ? { bookmark: userArticle.bookmark } : {}),
 		userId: userArticle.userId,
 		url: article.originalUrl,
 		destinationUrl,
@@ -309,6 +345,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	client: DynamoDBDocumentClient;
 	tableName: string;
 	userArticlesTableName: string;
+	rateLimitsTableName?: string;
 	logger: Logger;
 	now: () => Date;
 }): {
@@ -367,6 +404,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const { client, tableName, userArticlesTableName, logger, now } = deps;
 
 	const articles = defineDynamoTable({ client, tableName, schema: ArticleRow });
+	const bookmarks = defineDynamoTable({ client, tableName: userArticlesTableName, schema: BookmarkRow });
 	const unverifiedArticles = defineDynamoTable({ client, tableName, schema: UnverifiedArticleRow });
 	const articleContent = defineDynamoTable({ client, tableName, schema: ArticleContentRow });
 	const articleFreshness = defineDynamoTable({ client, tableName, schema: ArticleFreshnessRow });
@@ -447,16 +485,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 	};
 
 	const findSavedUrls: FindSavedUrls = async ({ userId, urls }) => {
-		const identified = urls.map((url) => ({ url, resourceId: ArticleResourceUniqueId.parse(url).value }));
-		const rows = await batchGetFromTable({
-			client,
-			tableName: userArticlesTableName,
-			schema: SavedUrlRow,
-			keys: [...new Set(identified.map((entry) => entry.resourceId))].map((url) => ({ userId, url })),
-			projection: ["url"],
-		});
-		const savedResourceIds = new Set(rows.map((row) => row.url));
-		return identified.filter((entry) => savedResourceIds.has(entry.resourceId)).map((entry) => entry.url);
+		const saved = await findSavedMemberships(deps, { userId, urls, partitions: [userId] });
+		return urls.filter(url => saved.get(url)?.length);
 	};
 
 	async function findArticleByRouteId(routeId: ReaderArticleHashId): Promise<z.infer<typeof ArticleRow> | null> {
@@ -469,10 +499,55 @@ export function initDynamoDbSavedArticleStore(deps: {
 		return items[0] ?? null;
 	}
 
-	async function findUserArticle(key: { userId: string; url: string }, options?: { consistentRead: boolean }) {
-		if (!fitsUserArticleSortKey(key.url)) return undefined;
-		return userArticles.get(key, options);
+	async function findUserArticle(partition: string, url: string): Promise<z.infer<typeof UserArticleRow> | null> {
+		if (!fitsUserArticleSortKey(url)) return null;
+		const row = await userArticles.get({ userId: partition, url }, { consistentRead: true });
+		return row ?? null;
 	}
+
+	async function recentlySaved(userId: UserId, nowMs: number) {
+		const cursor = await saveCursors.get({ userId, url: saveCursorUrl(userId) }, { consistentRead: true });
+		return cursor !== undefined && cursor.savedAtCursorMs >= nowMs - RECENT_SAVE_WINDOW_MS;
+	}
+
+	async function recentRouteKey(partition: string, userId: UserId, id: ReaderArticleHashId) {
+		const nowMs = now().getTime();
+		if (!await recentlySaved(userId, nowMs)) return undefined;
+		let start: Record<string, unknown> | undefined;
+		do {
+			const page = await removalRows.query({
+				KeyConditionExpression: "userId = :partition",
+				FilterExpression: "savedAt >= :cutoff AND attribute_exists(#status) AND attribute_not_exists(bookmark)",
+				ProjectionExpression: "userId, #url",
+				ExpressionAttributeNames: { "#url": "url", "#status": "status" },
+				ExpressionAttributeValues: { ":partition": partition, ":cutoff": new Date(nowMs - RECENT_SAVE_WINDOW_MS).toISOString() },
+				ConsistentRead: true,
+				ExclusiveStartKey: start,
+			});
+			const match = page.items.find(row => ReaderArticleHashId.fromResourceUniqueId(row.url).value === id.value);
+			if (match) return match.url;
+			start = page.lastEvaluatedKey;
+		} while (start);
+		return undefined;
+	}
+
+	async function ownerRoute(partition: string, userId: UserId, id: ReaderArticleHashId) {
+		const article = await findArticleByRouteId(id);
+		if (article) return { article };
+		const row = await bookmarks.get({ userId: partition, url: bookmarkKeyForId(id) }, { consistentRead: true });
+		if (row && !row.bookmarkTarget) {
+			const membership = UserArticleRow.parse(row);
+			return { article: privateArticle(membership, userId), membership };
+		}
+		const key = row?.bookmarkTarget ?? await recentRouteKey(partition, userId, id);
+		if (!key) return null;
+		const target = await articles.get({ url: key }, { consistentRead: true });
+		if (!target) return null;
+		const membership = await findUserArticle(partition, key);
+		return membership ? { article: target, membership } : null;
+	}
+
+	const membershipForUrl = initMembershipForUrl(deps);
 
 	const upsertArticleRowWhen = async ({
 		params,
@@ -519,20 +594,21 @@ export function initDynamoDbSavedArticleStore(deps: {
 			conditionValues: {},
 		});
 
-	const bumpArticleSavedAt: BumpArticleSavedAt = async (params) => {
-		const articleResourceUniqueId = ArticleResourceUniqueId.parse(params.url);
+	const bumpSharedArticle = async (url: string, savedAt: Date) => {
 		await writeIfCondition(() =>
 			articles.update({
-				Key: { url: articleResourceUniqueId.value },
+				Key: { url },
 				UpdateExpression: "SET savedAt = :savedAt",
 				ConditionExpression: "attribute_exists(#url)",
 				ExpressionAttributeNames: { "#url": "url" },
 				ExpressionAttributeValues: {
-					":savedAt": params.savedAt.toISOString(),
+					":savedAt": savedAt.toISOString(),
 				},
 			}),
 		);
 	};
+
+	const bumpArticleSavedAt: BumpArticleSavedAt = params => bumpSharedArticle(ArticleResourceUniqueId.parse(params.url).value, params.savedAt);
 
 	type UserRowSaveParams = Omit<SaveArticleParams, "saveTrigger">;
 	type UserRowWritten = { createdUserArticle: boolean; wroteUserArticle: boolean; inferenceEnabled?: boolean; priorInferred?: boolean };
@@ -544,6 +620,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		conditionNames: Record<string, string>;
 	};
 
+	const commitMembership = initCommitMembership(deps);
 	const updateUserRow = async ({
 		partition,
 		params,
@@ -615,7 +692,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 					? `(attribute_not_exists(#prior${field}) OR attribute_type(#prior${field}, :nullType))` : `#prior${field} = :prior${field}`);
 				const priorValues = Object.fromEntries(compare.filter(field => prior?.[field] !== undefined).map(field => [`:prior${field}`, prior?.[field]]));
 				try {
-					await client.send(new TransactWriteCommand({ TransactItems: [
+					await commitMembership([
 						{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(userId, key),
 							ConditionExpression: [fence.ConditionExpression, ...(canonicalOrigin ? ["(attribute_not_exists(removedAt) OR removedAt < :origin)"] : []),
 								...(privateUpload ? ["attribute_not_exists(privateReleaseClaim)"] : [])].join(" AND "),
@@ -630,7 +707,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 								...Object.fromEntries(Object.entries(fields).map(([name,value]) => [`:${name}`, value])) },
 							ReturnValuesOnConditionCheckFailure: "ALL_OLD" } },
 						...(infer ? [handPickedRolloutCheck(userArticlesTableName, userId, revision)] : []),
-					] }));
+					], params.userId, prior ? undefined : params.dailySaveCharge);
 					return { createdUserArticle: !prior, wroteUserArticle: true, inferenceEnabled: Boolean(revision), priorInferred: Boolean(prior?.personalInferenceRevision) };
 				} catch (error) {
 					if (!(error instanceof TransactionCanceledException)) throw error;
@@ -656,7 +733,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			for (let attempt = 0; attempt < 8; attempt++) {
 				const prior = await userArticles.get(update.Key, { consistentRead: true });
 				try {
-					await client.send(new TransactWriteCommand({ TransactItems: [
+					await commitMembership([
 						{ ConditionCheck: {
 							TableName: userArticlesTableName,
 							Key: canonicalRemovalKey(params.userId, articleResourceUniqueId.value),
@@ -668,7 +745,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 							ConditionExpression: `(${condition}) AND attribute_${prior ? "exists" : "not_exists"}(savedAt)`,
 							ReturnValuesOnConditionCheckFailure: "ALL_OLD",
 						} },
-					] }));
+					], params.userId, prior ? undefined : params.dailySaveCharge);
 					return { createdUserArticle: !prior, wroteUserArticle: true };
 				} catch (error) {
 					if (!(error instanceof TransactionCanceledException)) throw error;
@@ -713,9 +790,10 @@ export function initDynamoDbSavedArticleStore(deps: {
 	}: { partition: string; url: string; senders: ReadonlySet<string> }): Promise<void> => {
 		const added = new Set([...senders].filter((sender) => sender !== ""));
 		if (added.size === 0) return;
+		const { key } = await membershipForUrl(decodeUserArticlePartition(partition).userId, url, partition);
 		await writeIfCondition(() =>
 			userArticles.update({
-				Key: { userId: partition, url: ArticleResourceUniqueId.parse(url).value },
+				Key: { userId: partition, url: key },
 				UpdateExpression: "ADD emailSenders :sender",
 				ConditionExpression: "attribute_exists(savedAt)",
 				ExpressionAttributeValues: { ":sender": added },
@@ -773,16 +851,17 @@ export function initDynamoDbSavedArticleStore(deps: {
 	};
 
 	const readPersonalDecision: ReadPersonalDecision = async ({ userId, url }) => {
-		const key = ArticleResourceUniqueId.parse(url).value;
-		const marker = await readDecisionMarker(client, userArticlesTableName, userId, key);
+		const { key, missingLegacyKey } = await membershipForUrl(userId, url);
+		const decisionKey = missingLegacyKey ?? key;
+		const marker = await readDecisionMarker(client, userArticlesTableName, userId, decisionKey);
 		if (marker?.personalDecision) return marker.personalDecision;
-		return (await findUserArticle({ userId, url: key }, { consistentRead: true }))?.personalDecision ?? null;
+		return (await findUserArticle(userId, decisionKey))?.personalDecision ?? null;
 	};
 
 	const changePersonalPick = async ({ userId, url, picked, request, keepPosition, lostSave }: Parameters<ChangePersonalPick>[0] & { keepPosition?: boolean; lostSave?: boolean }): ReturnType<ChangePersonalPick> => {
-		const key = { userId, url: ArticleResourceUniqueId.parse(url).value };
 		const requestedAt = new Date(request.requestedAt).toISOString();
 		for (let attempt = 0; attempt < 8; attempt++) {
+			const key = { userId, url: (await membershipForUrl(userId, url)).key };
 			const row = await userArticles.get(key, { consistentRead: true });
 			if (row === undefined) return "missing";
 			if (lostSave && (row.savedAt >= requestedAt || !qualifiesForHandPicked(row.provenance) || (row.personalInferenceRevision && request.observedDecision === undefined))) return "superseded";
@@ -819,7 +898,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 					...(picked ? {
 						":picked": pickedAt,
 						":scope": personalReadlistPartition(userId, "picked", row.status),
-						":order": personalReadlistOrder(orderAt, ReaderArticleHashId.fromResourceUniqueId(key.url)),
+						":order": personalReadlistOrder(orderAt, membershipId(row, userId)),
 					} : {}),
 				},
 			};
@@ -850,11 +929,13 @@ export function initDynamoDbSavedArticleStore(deps: {
 		params,
 		written,
 		keepPosition,
+		storedKey,
 	}: {
 		partition: string;
 		params: UserRowSaveParams;
 		written: UserRowWritten;
 		keepPosition?: boolean;
+		storedKey?: string;
 	}): ReturnType<SaveArticle> => {
 		const pick = params.personalPick && (params.bulkSave
 			? written.inferenceEnabled ? undefined : { ...params.personalPick, observedDecision: null }
@@ -862,15 +943,16 @@ export function initDynamoDbSavedArticleStore(deps: {
 		if (pick && partition === params.userId && (!written.priorInferred || pick.observedDecision !== undefined) && (written.wroteUserArticle || (!params.bulkSave && (!keepPosition || pick.observedDecision !== undefined)))) {
 			await changePersonalPick({ userId: params.userId, url: params.url, picked: true, request: pick, keepPosition: !written.wroteUserArticle && keepPosition, lostSave: !written.wroteUserArticle && !keepPosition });
 		}
-		const articleResourceUniqueId = ArticleResourceUniqueId.parse(params.url);
+		const key = storedKey ?? ArticleResourceUniqueId.parse(params.url).value;
 		// Strongly-consistent read-your-writes: a default eventually-consistent read
 		// can miss the row we just wrote and trip the asserts below on an otherwise
 		// successful save. ConsistentRead makes both reflect the writes above.
 		const [article, userArticle] = await Promise.all([
-			articles.get({ url: articleResourceUniqueId.value }, { consistentRead: true }),
-			userArticles.get({ userId: partition, url: articleResourceUniqueId.value }, { consistentRead: true }),
+			articles.get({ url: key }, { consistentRead: true }),
+			userArticles.get({ userId: partition, url: key }, { consistentRead: true }),
 		]);
 		assertItem(article, "article must exist immediately after save");
+		if (!userArticle && params.resolvingBookmark) throw new ArticlePurgedAfterRequest(params.url);
 		assertItem(userArticle, "user article must exist immediately after save");
 
 		return {
@@ -913,6 +995,15 @@ export function initDynamoDbSavedArticleStore(deps: {
 		return readBackSave({ partition, params, written });
 	};
 
+	const privateSaves = initSavedBookmarkStore({
+		...deps,
+		hydrate: savedBookmarkFromRow,
+		readResolved: (params, createdUserArticle, storedKey) => readBackSave({
+			storedKey,
+			partition: params.userId, params: { ...params, personalPick: undefined }, written: { createdUserArticle, wroteUserArticle: false },
+		}),
+	});
+
 	const writeSaveAsRequested = async (
 		partition: string,
 		{ requestedAt, ...params }: UserRowSaveParams & { requestedAt: Date },
@@ -943,6 +1034,9 @@ export function initDynamoDbSavedArticleStore(deps: {
 			);
 			if (bumped.kind === "condition-failed") throw new ArticlePurgedAfterRequest(params.url);
 		}
+		if (params.resolvingBookmark && saveTrigger) {
+			return privateSaves.save({ ...params, requestedAt, saveTrigger }, params.resolvingBookmark, keepPosition);
+		}
 		const written = await writeUserArticleUnlessConditionLost({
 			partition,
 			params: { ...params, requestedAt },
@@ -959,7 +1053,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const writeSaveKeepingPosition = initSaveWrite("attribute_not_exists(savedAt)");
 
 	const saveCanonical = ({ saveTrigger, ...params }: SaveArticleParams, keepPosition: boolean) => {
-		const requestedAt = params.requestedAt ?? (params.personalPick && new Date(params.personalPick.requestedAt));
+		if (params.bookmark) return privateSaves.save({ ...params, saveTrigger }, params.bookmark, keepPosition);
+		const requestedAt = params.requestedAt ?? (params.personalPick && new Date(params.personalPick.requestedAt)) ?? (params.dailySaveCharge && params.savedAt);
 		if (requestedAt) return writeSaveAsRequested(params.userId, { ...params, requestedAt }, saveTrigger, keepPosition);
 		const write = keepPosition ? writeSaveKeepingPosition : writeSave;
 		return write(params.userId, params, saveTrigger);
@@ -968,8 +1063,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const saveArticleKeepingPosition: SaveArticle = params => saveCanonical(params, true);
 	const saveReadlistArticle: SaveReadlistArticle = ({ readlist, ...params }) =>
 		writeSave(readlistPartitionValue({ userId: params.userId, readlist }), params, undefined);
-	const saveArticleAsRequested: SaveArticleAsRequested = ({ saveTrigger, ...params }) =>
-		writeSaveAsRequested(params.userId, params, saveTrigger);
+	const saveArticleAsRequested: SaveArticleAsRequested = params => saveCanonical(params, false);
 	const saveReadlistArticleAsRequested: SaveReadlistArticleAsRequested = ({ readlist, ...params }) =>
 		writeSaveAsRequested(readlistPartitionValue({ userId: params.userId, readlist }), params, undefined);
 
@@ -979,13 +1073,13 @@ export function initDynamoDbSavedArticleStore(deps: {
 		userId: UserId,
 		routeId: ReaderArticleHashId,
 	): Promise<SavedArticle | null> => {
-		const article = await findArticleByRouteId(routeId);
-		if (!article) return null;
+		const route = await ownerRoute(partition, userId, routeId);
+		if (!route) return null;
 
-		const userArticle = await findUserArticle({ userId: partition, url: article.url });
+		const userArticle = route.membership ?? await findUserArticle(partition, route.article.url);
 		if (!userArticle) return null;
 
-		return toSavedArticle(article, { ...userArticle, userId });
+		return toSavedArticle(route.article, { ...userArticle, userId });
 	};
 
 	const findArticleById: FindArticleById = (routeId, userId) =>
@@ -994,7 +1088,27 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const findReadlistArticleById: FindReadlistArticleById = ({ id, userId, readlist }) =>
 		findInPartition(readlistPartitionValue({ userId, readlist }), userId, id);
 
-	function listingIndex(partition: string, query: CountArticlesQuery & { sort?: SortField }) {
+	async function requiresConsistentListing(partition: string, userId: UserId) {
+		const nowMs = now().getTime();
+		const cutoff = new Date(nowMs - RECENT_RESOLUTION_WINDOW_MS).toISOString();
+		let start: Record<string, unknown> | undefined;
+		do {
+			const page = await bookmarks.query({
+				KeyConditionExpression: "userId = :userId AND begins_with(#url, :bookmarks)",
+				FilterExpression: "savedAt >= :cutoff OR resolvedAt >= :cutoff",
+				ExpressionAttributeNames: { "#url": "url" },
+				ExpressionAttributeValues: { ":userId": partition, ":bookmarks": "readplace:bookmark/", ":cutoff": cutoff },
+				ConsistentRead: true,
+				Select: "COUNT",
+				ExclusiveStartKey: start,
+			});
+			if (page.count > 0) return true;
+			start = page.lastEvaluatedKey;
+		} while (start);
+		return recentlySaved(userId, nowMs);
+	}
+
+	function listingIndex(partition: string, query: CountArticlesQuery & { sort?: SortField }, consistent = false) {
 		const parts: { expression: string; names: Record<string, string>; values: Record<string, unknown> }[] = [
 			...(query.managedOrigin === "bulk"
 				? [{ expression: "(bulkSave = :flag OR provenance.#kind = :import)", names: { "#kind": "kind" }, values: { ":flag": true, ":import": "import" } }]
@@ -1004,7 +1118,18 @@ export function initDynamoDbSavedArticleStore(deps: {
 				? [{ expression: `(${NEWSLETTER_SAVE_FILTER.expression})`, names: NEWSLETTER_SAVE_FILTER.names, values: NEWSLETTER_SAVE_FILTER.values }]
 				: []),
 		];
-		if (query.personalScope) {
+		if (consistent) {
+			if (query.personalScope) {
+				assert(query.status && partition === query.userId, "personal readlists require a canonical account and status");
+				parts.push({
+					expression: "personalScope = :scope AND attribute_exists(personalOrder)",
+					names: {},
+					values: { ":scope": personalReadlistPartition(query.userId, query.personalScope, query.status) },
+				});
+			}
+			if (query.sort === "readAt") parts.push({ expression: "attribute_exists(readAt)", names: {}, values: {} });
+			parts.push({ expression: "attribute_exists(savedAt) AND attribute_exists(#status)", names: { "#status": "status" }, values: {} });
+		} else if (query.personalScope) {
 			assert(query.status && partition === query.userId, "personal readlists require a canonical account and status");
 			return {
 				IndexName: "personalScope-personalOrder-index",
@@ -1013,7 +1138,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			};
 		}
 		return {
-			IndexName: query.sort === "readAt" ? "userId-readAt-index" : "userId-savedAt-index",
+			...(consistent ? { ConsistentRead: true } : { IndexName: query.sort === "readAt" ? "userId-readAt-index" : "userId-savedAt-index" }),
 			KeyConditionExpression: "userId = :userId",
 			...filterOf({
 				parts: [...parts, ...(query.status ? [{ expression: "#status = :status", names: { "#status": "status" }, values: { ":status": query.status } }] : [])],
@@ -1037,6 +1162,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const filteredRowsInPartition = async (
 		partition: string,
 		query: CountArticlesQuery & { sort?: SortField; order?: SortOrder },
+		consistent: boolean,
 	): Promise<{ rows: z.infer<typeof UserArticleRow>[]; articles?: SavedArticle[] }> => {
 		const startedAt = now();
 		const partitionRows: z.infer<typeof UserArticleRow>[] = [];
@@ -1044,7 +1170,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		await forEachQueryPage(
 			userArticles,
 			{
-				...listingIndex(partition, query),
+				...listingIndex(partition, query, consistent),
 				ScanIndexForward: query.order === "asc",
 			},
 			async (rows) => {
@@ -1052,6 +1178,16 @@ export function initDynamoDbSavedArticleStore(deps: {
 				partitionRows.push(...rows);
 			},
 		);
+		if (consistent) {
+			const orderField = query.personalScope ? "personalOrder" : query.sort ?? "savedAt";
+			partitionRows.sort((left, right) => {
+				const a = left[orderField];
+				const b = right[orderField];
+				assert(a && b, "the sort field must be present on listed memberships");
+				if (a === b) return membershipId(left, query.userId).value.localeCompare(membershipId(right, query.userId).value);
+				return query.order === "asc" ? a.localeCompare(b) : b.localeCompare(a);
+			});
+		}
 		const { senders, discovery } = query;
 		const rows = partitionRows.filter(
 			(row) =>
@@ -1078,11 +1214,11 @@ export function initDynamoDbSavedArticleStore(deps: {
 		userId: UserId;
 		discovery: ArticleDiscoveryQuery;
 	}): Promise<{ articles: SavedArticle[]; fetchedShared: number }> => {
-		const joined = await joinGlobalArticles({ userArticleRows: rows, projection: ArticleMetadataFields });
+		const joined = await joinArticles({ userArticleRows: rows, projection: ArticleMetadataFields, userId });
 		const articles = joined
 			.map(({ article, userArticle }) => toSavedArticle(article, { ...userArticle, userId }))
 			.filter((article) => matchesArticleDiscovery(discoveryCandidateOf(article), discovery));
-		return { articles, fetchedShared: joined.length };
+		return { articles, fetchedShared: joined.filter(entry => !entry.userArticle.bookmark).length };
 	};
 
 	const needsFilteredPass = (query: CountArticlesQuery) =>
@@ -1094,19 +1230,21 @@ export function initDynamoDbSavedArticleStore(deps: {
 	): Promise<FindArticlesResult> => {
 		const page = query.page ?? 1;
 		const pageSize = query.pageSize ?? 20;
-		if (needsFilteredPass(query)) {
-			const { rows, articles } = await filteredRowsInPartition(partition, query);
+		const consistent = await requiresConsistentListing(partition, query.userId);
+		if (consistent || needsFilteredPass(query)) {
+			const { rows, articles } = await filteredRowsInPartition(partition, query, consistent);
 			const start = (page - 1) * pageSize;
 			const total = articles ? articles.length : rows.length;
 			const pageArticles = articles
 				? articles.slice(start, start + pageSize)
 				: (
-					await joinGlobalArticles({
+					await joinArticles({
+						userId: query.userId,
 						userArticleRows: rows.slice(start, start + pageSize),
 						projection: query.excludeContent ? ArticleMetadataFields : undefined,
 					})
 				).map(({ article, userArticle }) => toSavedArticle(article, { ...userArticle, userId: query.userId }));
-			return { articles: pageArticles, total, hasMore: total > start + pageSize, page, pageSize };
+			return { articles: pageArticles, total: query.includeTotal || needsFilteredPass(query) ? total : undefined, hasMore: total > start + pageSize, page, pageSize };
 		}
 		const order = query.order ?? "desc";
 		const index = listingIndex(partition, query);
@@ -1117,7 +1255,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 				status: query.status,
 				personalScope: query.personalScope,
 				sort: query.sort,
-			})
+			}, false)
 			: undefined;
 
 		const itemsToSkip = (page - 1) * pageSize;
@@ -1161,7 +1299,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 			return { articles: [], total, hasMore, page, pageSize };
 		}
 
-		const joined = await joinGlobalArticles({
+		const joined = await joinArticles({
+			userId: query.userId,
 			userArticleRows: userArts,
 			projection: query.excludeContent ? ArticleMetadataFields : undefined,
 		});
@@ -1172,7 +1311,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 		return { articles: result, total, hasMore, page, pageSize };
 	};
 
-	const joinGlobalArticles = async (params: {
+	const joinArticles = async (params: {
+		userId: UserId;
 		userArticleRows: z.infer<typeof UserArticleRow>[];
 		projection: readonly (keyof z.infer<typeof ArticleRow>)[] | undefined;
 	}): Promise<{ article: z.infer<typeof ArticleRow>; userArticle: z.infer<typeof UserArticleRow> }[]> => {
@@ -1180,8 +1320,9 @@ export function initDynamoDbSavedArticleStore(deps: {
 			client,
 			tableName,
 			schema: ArticleRow,
-			keys: params.userArticleRows.map((ua) => ({ url: ua.url })),
+			keys: params.userArticleRows.filter(ua => !ua.bookmark).map((ua) => ({ url: ua.url })),
 			projection: params.projection,
+			consistentRead: true,
 		});
 
 		const articlesByUrl = new Map<string, z.infer<typeof ArticleRow>>();
@@ -1191,7 +1332,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 
 		const joined: { article: z.infer<typeof ArticleRow>; userArticle: z.infer<typeof UserArticleRow> }[] = [];
 		for (const userArticle of params.userArticleRows) {
-			const article = articlesByUrl.get(userArticle.url);
+			const article = userArticle.bookmark ? privateArticle(userArticle, params.userId) : articlesByUrl.get(userArticle.url);
 			if (article) {
 				joined.push({ article, userArticle });
 			}
@@ -1233,7 +1374,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		const rows = items.slice(0, limit);
 		const resumeAfter = items.length > limit ? digestIndexKeyOfLast(rows) : lastEvaluatedKey;
 
-		const joined = await joinGlobalArticles({ userArticleRows: rows, projection: ArticleMetadataFields });
+		const joined = await joinArticles({ userId, userArticleRows: rows.filter(row => !row.bookmark), projection: ArticleMetadataFields });
 		return {
 			candidates: joined.map(({ article, userArticle }) => ({
 				article: toSavedArticle(article, userArticle),
@@ -1289,7 +1430,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		let entries = [...byUrl.values()].map((entry) => ({
 			representative: entry.representative,
 			latestSavedAt: entry.latestSavedAt,
-			id: ReaderArticleHashId.fromResourceUniqueId(entry.representative.url).value,
+			id: membershipId(entry.representative, query.userId).value,
 		}));
 		if (query.status) {
 			entries = entries.filter((entry) => entry.representative.status === query.status);
@@ -1312,28 +1453,16 @@ export function initDynamoDbSavedArticleStore(deps: {
 			return { articles: [], total, hasMore, page, pageSize };
 		}
 
-		const batchedArticles = await batchGetFromTable({
-			client,
-			tableName,
-			schema: ArticleRow,
-			keys: pageEntries.map((entry) => ({ url: entry.representative.url })),
+		const joined = await joinArticles({
+			userId: query.userId,
+			userArticleRows: pageEntries.map(entry => ({
+				...entry.representative,
+				userId: query.userId,
+				savedAt: entry.latestSavedAt.toISOString(),
+			})),
 			projection: query.excludeContent ? ArticleMetadataFields : undefined,
 		});
-		const articlesByUrl = new Map<string, z.infer<typeof ArticleRow>>();
-		for (const article of batchedArticles) articlesByUrl.set(article.url, article);
-
-		const articles: SavedArticle[] = [];
-		for (const entry of pageEntries) {
-			const article = articlesByUrl.get(entry.representative.url);
-			assert(article, "every saved row has a global article");
-			articles.push(
-				toSavedArticle(article, {
-					...entry.representative,
-					userId: query.userId,
-					savedAt: entry.latestSavedAt.toISOString(),
-				}),
-			);
-		}
+		const articles = joined.map(({ article, userArticle }) => toSavedArticle(article, userArticle));
 		return { articles, total, hasMore, page, pageSize };
 	};
 
@@ -1371,20 +1500,22 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const countArticlesInPartition = async (
 		partition: string,
 		query: CountArticlesQuery & { sort?: SortField },
+		checkRecentSaves = true,
 	): Promise<number> => {
+		const consistent = checkRecentSaves && await requiresConsistentListing(partition, query.userId);
 		if (needsFilteredPass(query)) {
-			const { rows, articles } = await filteredRowsInPartition(partition, query);
+			const { rows, articles } = await filteredRowsInPartition(partition, query, consistent);
 			const survivors = articles ? articles.length : rows.length;
 			return Math.min(survivors, query.countLimit ?? survivors);
 		}
-		const index = listingIndex(partition, query);
+		const index = listingIndex(partition, query, consistent);
 		let total = 0;
 		let startKey: Record<string, unknown> | undefined;
 		do {
 			const { count, lastEvaluatedKey } = await userArticles.query({
 				...index,
 				Select: "COUNT",
-				...((query.personalScope || query.countLimit === 101) && query.countLimit ? { Limit: Math.max(1, query.countLimit - total) } : {}),
+				...(!consistent && (query.personalScope || query.countLimit === 101) && query.countLimit ? { Limit: Math.max(1, query.countLimit - total) } : {}),
 				ExclusiveStartKey: startKey,
 			});
 			total += count;
@@ -1412,19 +1543,23 @@ export function initDynamoDbSavedArticleStore(deps: {
 
 	const deleteInPartition = async (
 		partition: string,
+		userId: UserId,
 		routeId: ReaderArticleHashId,
+		readlist?: ReadlistSlug,
 	): Promise<boolean> => {
-		const article = await findArticleByRouteId(routeId);
-		if (!article) return false;
-		return deleteRowInPartition({ partition, url: article.url });
+		const route = await ownerRoute(partition, userId, routeId);
+		if (!route) return false;
+		if (readlist) await recordReadlistRemoval({ userId, readlist, url: route.article.originalUrl });
+		return deleteRowInPartition({ partition, url: route.article.url });
 	};
 
 	const deleteArticle: DeleteArticle = async (routeId, userId) => {
-		const article = await findArticleByRouteId(routeId);
-		if (!article) return false;
 		const removedAt = now().toISOString();
 		for (let attempt = 0; attempt < 8; attempt++) {
-			const prior = await userArticles.get({ userId, url: article.url }, { consistentRead: true });
+			const route = await ownerRoute(userId, userId, routeId);
+			if (!route) return false;
+			const { article } = route;
+			const prior = route.membership ?? await findUserArticle(userId, article.url);
 			if (!prior) return false;
 			const choice = prior.personalDecision;
 			try {
@@ -1432,8 +1567,9 @@ export function initDynamoDbSavedArticleStore(deps: {
 					{ Delete: {
 						TableName: userArticlesTableName,
 						Key: { userId, url: article.url },
-						ConditionExpression: `savedAt = :saved AND ${decisionFence(choice).ConditionExpression}`,
-						ExpressionAttributeValues: { ":saved": prior.savedAt, ...decisionFence(choice).ExpressionAttributeValues },
+						ConditionExpression: `savedAt = :saved AND ${decisionFence(choice).ConditionExpression}${prior.bookmark ? " AND bookmark.attemptId = :attempt" : ""}`,
+						ExpressionAttributeValues: { ":saved": prior.savedAt, ...decisionFence(choice).ExpressionAttributeValues,
+							...(prior.bookmark ? { ":attempt": prior.bookmark.attemptId } : {}) },
 					} },
 					{ Update: {
 						TableName: userArticlesTableName,
@@ -1442,6 +1578,10 @@ export function initDynamoDbSavedArticleStore(deps: {
 						ConditionExpression: "attribute_not_exists(removedAt) OR removedAt <= :at",
 						ExpressionAttributeValues: { ":at": removedAt, ...(choice ? { ":choice": choice, ":on": Boolean(prior.personalPickedAt) } : {}) },
 					} },
+					...(prior.bookmark ? [{ Delete: {
+						TableName: userArticlesTableName,
+						Key: { userId, url: `readplace:submission/${prior.bookmark.attemptId}` },
+					} }] : []),
 				] }));
 				return true;
 			} catch (error) {
@@ -1455,19 +1595,16 @@ export function initDynamoDbSavedArticleStore(deps: {
 
 	const recordReadlistRemoval = initRecordReadlistRemoval({ client, userArticlesTableName, now });
 
-	const deleteReadlistArticle: DeleteReadlistArticle = async ({ id, userId, readlist }) => {
-		const article = await findArticleByRouteId(id);
-		if (!article) return false;
-		await recordReadlistRemoval({ userId, readlist, url: article.originalUrl });
-		return deleteRowInPartition({ partition: readlistPartitionValue({ userId, readlist }), url: article.url });
-	};
+	const deleteReadlistArticle: DeleteReadlistArticle = ({ id, userId, readlist }) =>
+		deleteInPartition(readlistPartitionValue({ userId, readlist }), userId, id, readlist);
 
 	const purgeReadlistArticle: PurgeReadlistArticle = ({ id, userId, readlist }) =>
-		deleteInPartition(readlistPartitionValue({ userId, readlist }), id);
+		deleteInPartition(readlistPartitionValue({ userId, readlist }), userId, id);
 
 	const findReadlistFiling: FindReadlistFiling = async ({ userId, readlist, url }) => {
+		const partition = readlistPartitionValue({ userId, readlist });
 		const row = await userArticles.get(
-			{ userId: readlistPartitionValue({ userId, readlist }), url: ArticleResourceUniqueId.parse(url).value },
+			{ userId: partition, url: (await membershipForUrl(userId, url, partition)).key },
 			{ consistentRead: true },
 		);
 		if (row === undefined) return undefined;
@@ -1479,7 +1616,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 
 	const fileIntoLiveReadlist: FileIntoLiveReadlist = async (params) => {
 		const { userId, readlist } = params;
-		const key = ArticleResourceUniqueId.parse(params.url).value;
+		const { key, bookmark } = await membershipForUrl(userId, params.url);
+		const write = readlistRowWrite(params);
 		try {
 			await client.send(
 				new TransactWriteCommand({
@@ -1496,10 +1634,10 @@ export function initDynamoDbSavedArticleStore(deps: {
 							ConditionCheck: {
 								TableName: userArticlesTableName,
 								Key: { userId, url: key },
-								ConditionExpression:
-									"attribute_exists(savedAt) AND (attribute_not_exists(#removedAt) OR #removedAt <= :requestedAt)",
+								ConditionExpression: "attribute_exists(savedAt) AND (attribute_not_exists(#removedAt) OR #removedAt <= :requestedAt)" +
+									(bookmark ? " AND bookmark = :bookmark" : ""),
 								ExpressionAttributeNames: { "#removedAt": readlistRemovedAtAttribute(readlist) },
-								ExpressionAttributeValues: { ":requestedAt": toEventInstant(params.requestedAt) },
+								ExpressionAttributeValues: { ":requestedAt": toEventInstant(params.requestedAt), ...(bookmark ? { ":bookmark": bookmark } : {}) },
 							},
 						},
 						{
@@ -1507,7 +1645,11 @@ export function initDynamoDbSavedArticleStore(deps: {
 								TableName: userArticlesTableName,
 								Key: { userId: readlistPartitionValue({ userId, readlist }), url: key },
 								ExpressionAttributeNames: { "#status": "status" },
-								...readlistRowWrite(params),
+								...write,
+								...(bookmark ? {
+									UpdateExpression: `${write.UpdateExpression}, bookmark = :bookmark REMOVE bookmarkTarget, resolvedAt, resolvedAttempt, submittedUrl`,
+									ExpressionAttributeValues: { ...write.ExpressionAttributeValues, ":bookmark": bookmark },
+								} : {}),
 							},
 						},
 					],
@@ -1520,14 +1662,15 @@ export function initDynamoDbSavedArticleStore(deps: {
 			if (decisive === -1 || codes.some(isNeitherPassedNorConditionFailed)) throw error;
 			if (decisive === 0) return { outcome: "readlist-gone" };
 			if (decisive === 1) {
-				const allRow = await userArticles.get({ userId, url: key }, { consistentRead: true });
+				const allRow = await bookmarks.get({ userId, url: key }, { consistentRead: true });
+				if (allRow?.bookmarkTarget) return fileIntoLiveReadlist(params);
 				return { outcome: allRow === undefined ? "not-in-all" : "removed-after-request" };
 			}
 			await stampEmailSenderOfSave({ partition: readlistPartitionValue({ userId, readlist }), url: params.url, provenance: params.provenance });
 			return { outcome: "newer-row-won" };
 		}
 		await stampEmailSenderOfSave({ partition: readlistPartitionValue({ userId, readlist }), url: params.url, provenance: params.provenance });
-		await bumpArticleSavedAt({ url: params.url, savedAt: now() });
+		if (!bookmark) await bumpSharedArticle(key, now());
 		return { outcome: "filed" };
 	};
 
@@ -1546,31 +1689,35 @@ export function initDynamoDbSavedArticleStore(deps: {
 		forEachQueryPage(
 			userArticles,
 			{
-				IndexName: "userId-savedAt-index",
 				KeyConditionExpression: "userId = :userId",
+				FilterExpression: "attribute_exists(savedAt) AND attribute_exists(#status)",
+				ExpressionAttributeNames: { "#status": "status" },
 				ExpressionAttributeValues: { ":userId": partition },
+				ConsistentRead: true,
 			},
 			onPage,
 		);
 
 
 	const deleteAllUserArticles: DeleteAllUserArticles = async (userId) => {
-		const deletePage = async (rows: z.infer<typeof UserArticleRow>[]) => {
-			await Promise.all(
-				rows.map((row) => userArticles.delete({ Key: { userId: row.userId, url: row.url } })),
-			);
-		};
-		await forEachPartitionRow(userId, deletePage);
+		const deleteMemberships = (partition: string) => forEachQueryPage(removalRows, {
+			KeyConditionExpression: "userId = :userId",
+			FilterExpression: "(attribute_exists(savedAt) AND attribute_exists(#status)) OR attribute_exists(bookmarkTarget) OR attribute_exists(submission)",
+			ExpressionAttributeNames: { "#status": "status", "#url": "url" },
+			ExpressionAttributeValues: { ":userId": partition },
+			ProjectionExpression: "userId, #url",
+			ConsistentRead: true,
+		}, async rows => {
+			await Promise.all(rows.map(key => removalRows.delete({ Key: key })));
+		});
+		await deleteMemberships(userId);
 		const slugs = await ownedReadlistSlugsInCreationOrder(userId);
 		for (const slug of slugs) {
-			await forEachPartitionRow(readlistPartitionValue({ userId, readlist: slug }), deletePage);
+			await deleteMemberships(readlistPartitionValue({ userId, readlist: slug }));
 		}
 		await Promise.all(
 			slugs.map((slug) => userArticles.delete({ Key: { userId, url: readlistDefinitionKey(slug) } })),
 		);
-		// The save-cursor sentinel carries no savedAt, so the userId-savedAt-index
-		// sweep above can never see it; without this delete a userId-bearing row
-		// would survive account deletion.
 		await saveCursors.delete({ Key: { userId, url: saveCursorUrl(userId) } });
 		await userArticles.delete({ Key: readlistDefinitionsRevisionKey(userId) });
 		await forEachQueryPage(removalRows, {
@@ -1613,7 +1760,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const listUserArticleUrls: ListUserArticleUrls = async (userId) => {
 		const seen = new Set<string>();
 		const collect = async (rows: z.infer<typeof UserArticleRow>[]) => {
-			for (const row of rows) seen.add(row.url);
+			for (const row of rows) if (!row.bookmark) seen.add(row.url);
 		};
 		await forEachPartitionRow(userId, collect);
 		for (const slug of await ownedReadlistSlugsInCreationOrder(userId)) {
@@ -1664,8 +1811,9 @@ export function initDynamoDbSavedArticleStore(deps: {
 		expected?: Parameters<UpdateArticleStatus>[3],
 	): Promise<SavedArticle | null> => {
 		if (attempt >= 8) throw new Error("The saved article kept changing during the status update");
-		const article = await findArticleByRouteId(routeId);
-		if (!article) return null;
+		const route = await ownerRoute(partition, userId, routeId);
+		if (!route) return null;
+		const { article } = route;
 
 		// Save again can finish crawling after a reader has changed the same save.
 		const expectedCondition = expected ? " AND savedAt = :expectedSaved AND " +
@@ -1700,7 +1848,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		);
 		if (outcome.kind === "condition-failed") {
 			const key = { userId: partition, url: article.url };
-			const row = await userArticles.get(key, { consistentRead: true });
+			const row = route.membership ?? await userArticles.get(key, { consistentRead: true });
 			if (!row) return null;
 			if (expected && (row.savedAt !== expected.savedAt.toISOString() || row.readAt !== expected.readAt?.toISOString()
 				|| row.statusRevision !== expected.statusRevision)) return toSavedArticle(article, { ...row, userId });
@@ -1718,7 +1866,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 				ExpressionAttributeValues: {
 					...expectedValues,
 					":one": 1, ":status": status, ":scope": personalReadlistPartition(userId, scope, status),
-					":order": personalReadlistOrder(at, routeId), ":saved": row.savedAt, ":previous": row.personalScope,
+					":order": personalReadlistOrder(at, article.routeId), ":saved": row.savedAt, ":previous": row.personalScope,
 					...(status === "read" ? { ":at": at } : {}),
 					...decisionFence(row.personalDecision).ExpressionAttributeValues,
 				},
@@ -1780,7 +1928,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		set: Partial<z.input<typeof UserArticleRow>>;
 		remove: readonly (keyof z.input<typeof UserArticleRow> & string)[];
 	}): Promise<void> {
-		const articleResourceUniqueId = ArticleResourceUniqueId.parse(stamp.url);
+		const { key } = await membershipForUrl(decodeUserArticlePartition(stamp.partition).userId, stamp.url, stamp.partition);
 		const update = assembleRowUpdate({
 			schema: UserArticleRow,
 			set: stamp.set,
@@ -1789,7 +1937,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			condition: { kind: "row-exists", attribute: "savedAt" },
 		});
 		await writeIfCondition(() =>
-			userArticles.update({ Key: { userId: stamp.partition, url: articleResourceUniqueId.value }, ...update }),
+			userArticles.update({ Key: { userId: stamp.partition, url: key }, ...update }),
 		);
 	}
 
@@ -1855,26 +2003,10 @@ export function initDynamoDbSavedArticleStore(deps: {
 	};
 
 	const listUserSavesForUrl: ListUserSavesForUrl = async ({ userId, url }) => {
-		const articleResourceUniqueId = ArticleResourceUniqueId.parse(url);
-		const slugs = await ownedReadlistSlugsInCreationOrder(userId);
-		const rows = await batchGetFromTable({
-			client,
-			tableName: userArticlesTableName,
-			schema: z.object({ userId: z.string(), personalDecision: z.string().optional() }),
-			keys: [
-				{ userId, url: articleResourceUniqueId.value },
-				...slugs.map((slug) => ({
-					userId: readlistPartitionValue({ userId, readlist: slug }),
-					url: articleResourceUniqueId.value,
-				})),
-			],
-			projection: ["userId", "personalDecision"],
-			consistentRead: true,
-		});
-		return rows.map((row) => {
-			const { readlist } = decodeUserArticlePartition(row.userId);
-			return readlist === undefined ? (row.personalDecision ? { personalDecision: row.personalDecision } : {}) : { readlist };
-		});
+		const all = await listUserSavesForUrls({ userId, urls: [url] });
+		const saves = all.get(url);
+		assert(saves, "membership lookup returns one entry per submitted URL");
+		return saves.map(({ picked, ...save }) => save);
 	};
 
 	const smartMembershipKeys = defineDynamoTable({
@@ -1925,36 +2057,18 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const listUserSavesForUrls: ListUserSavesForUrls = async ({ userId, urls, readlists }) => {
 		const slugs = readlists ?? [DEFAULT_READLIST_SLUG, ...await ownedReadlistSlugsInCreationOrder(userId)];
 		const partitions = slugs.map((readlist) => partitionFor({ userId, readlist }));
-		const normalizedUrls = [
-			...new Set(urls.map((url) => ArticleResourceUniqueId.parse(url).value)),
-		];
-		const rows = await batchGetFromTable({
-			client,
-			tableName: userArticlesTableName,
-			schema: z.object({ userId: z.string(), url: z.string(), personalPickedAt: z.string().optional(), personalDecision: z.string().optional() }),
-			keys: normalizedUrls.flatMap((url) =>
-				partitions.map((partition) => ({ userId: partition, url })),
-			),
-			projection: ["userId", "url", "personalPickedAt", "personalDecision"],
-			consistentRead: true,
-		});
-		const byNormalizedUrl = new Map<string, { readlist?: ReadlistSlug; picked?: true; personalDecision?: string }[]>();
-		for (const row of rows) {
-			const { readlist } = decodeUserArticlePartition(row.userId);
-			const saves = byNormalizedUrl.get(row.url) ?? [];
-			saves.push({
-				...(readlist === undefined ? {} : { readlist }),
-				...(row.personalPickedAt === undefined ? {} : { picked: true as const }),
-				...(readlist === undefined && row.personalDecision ? { personalDecision: row.personalDecision } : {}),
-			});
-			byNormalizedUrl.set(row.url, saves);
-		}
-		return new Map(
-			urls.map((url) => [
-				url,
-				byNormalizedUrl.get(ArticleResourceUniqueId.parse(url).value) ?? [],
-			]),
-		);
+		const memberships = await findSavedMemberships(deps, { userId, urls, partitions });
+		return new Map([...memberships].map(([url, rows]) => [
+			url,
+			rows.map(row => {
+				const { readlist } = decodeUserArticlePartition(row.userId);
+				return {
+					...(readlist === undefined ? {} : { readlist }),
+					...(row.personalPickedAt === undefined ? {} : { picked: true as const }),
+					...(readlist === undefined && row.personalDecision ? { personalDecision: row.personalDecision } : {}),
+				};
+			}),
+		]));
 	};
 
 	const writeReadlistCopy = async (owner: UserId, source: string, item: Record<string, unknown> & { userId: string; url: string }) => {
@@ -1975,7 +2089,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			throw new Error("The canonical save changed during the move");
 		}
 		const put = { Item: item, ConditionExpression: "attribute_not_exists(#url)", ExpressionAttributeNames: { "#url": "url" } };
-		if (!item.url.startsWith(`${PRIVATE_ITEM_HOST}/`)) return (await writeIfCondition(() => userArticles.put(put))).kind === "written";
+		if (!item.bookmark && !item.url.startsWith(`${PRIVATE_ITEM_HOST}/`)) return (await writeIfCondition(() => userArticles.put(put))).kind === "written";
 		if (source === item.userId) return false;
 		const result = await transactIfConditions(() => client.send(new TransactWriteCommand({ TransactItems: [
 			{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(owner, item.url), ConditionExpression: "attribute_not_exists(privateReleaseClaim)" } },
@@ -1992,14 +2106,13 @@ export function initDynamoDbSavedArticleStore(deps: {
 		url,
 		savedAt,
 	}) => {
-		const articleResourceUniqueId = ArticleResourceUniqueId.parse(url);
-		const source = await findUserArticle({
-			userId: partitionFor({ userId, readlist: from }),
-			url: articleResourceUniqueId.value,
-		});
+		const partition = partitionFor({ userId, readlist: from });
+		const { key } = await membershipForUrl(userId, url, partition);
+		const source = await findUserArticle(partition, key);
 		if (!source) return { assigned: false };
-		const assigned = await writeReadlistCopy(userId, partitionFor({ userId, readlist: from }), {
-			userId: partitionFor({ userId, readlist }), url: articleResourceUniqueId.value, status: source.status,
+		const assigned = await writeReadlistCopy(userId, partition, {
+			userId: partitionFor({ userId, readlist }), url: key, status: source.status,
+			...(source.bookmark ? { bookmark: source.bookmark } : {}),
 			savedAt: savedAt.toISOString(),
 			...(source.readAt === undefined ? {} : { readAt: source.readAt }),
 			...(source.provenance === undefined ? {} : { provenance: source.provenance }),
@@ -2017,7 +2130,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		partition: string,
 		row: z.infer<typeof UserArticleRow>,
 	): Promise<boolean> => {
-		const { personalDecision, personalPickedAt, personalScope, personalInferenceRevision, personalUnreadOrderAt, ...copy } = row;
+		const { personalDecision, personalPickedAt, personalScope, personalOrder, personalInferenceRevision, personalUnreadOrderAt, ...copy } = row;
 		return writeReadlistCopy(userId, row.userId, { ...withoutUndefinedAttributes(copy), userId: partition, url: row.url });
 	};
 

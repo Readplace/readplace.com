@@ -495,6 +495,8 @@ export const enUS = {
 	readlistCard: {
 		moreOptions: "More options for {title}",
 		processing: "Processing",
+		linkSaved: "Your link is saved. Readplace couldn't open it.",
+		openOriginal: "Open original link",
 		uploadAgain: "Upload again",
 		readTime: {
 			minutes: "{minutes} min read",
