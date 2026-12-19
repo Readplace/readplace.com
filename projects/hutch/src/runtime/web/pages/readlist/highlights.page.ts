@@ -31,6 +31,7 @@ import {
 	pushesHistory,
 	renderHighlightNoteCreateForm,
 } from "../../shared/article-body/highlights/highlight-note-dialog.component";
+import type { SaveAttempt } from "../../shared/article-body/highlights/create-reader-highlight";
 import type { HighlightRefusal } from "../../shared/article-body/highlights/highlight-toolbar.component";
 import { prepareReaderContent } from "../../shared/article-body/reader-slot/reader-content";
 import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
@@ -56,8 +57,15 @@ const CreateHighlightBodySchema = z
 		note: HighlightNoteSchema.optional(),
 		answer: z.literal("dialog").optional(),
 		after: z.enum(["", "note"]).optional(),
+		attempt: z.union([z.literal(""), HighlightIdSchema]).optional(),
+		intent: z.enum(["", "recover"]).optional(),
 	})
 	.refine((body) => body.start <= body.end);
+
+function saveAttemptOf(body: z.infer<typeof CreateHighlightBodySchema>): SaveAttempt {
+	if (body.attempt === undefined || body.attempt === "") return { kind: "untracked" };
+	return { kind: body.intent === "recover" ? "recovery" : "gesture", attemptId: body.attempt };
+}
 
 const HIGHLIGHT_CREATE_PATH = new RegExp(`^${READLIST_PATH}/[^/]+/highlights$`);
 
@@ -240,6 +248,7 @@ export function initHighlightRoutes(
 				start: body.data.start + offset,
 				end: body.data.end + offset,
 				note: body.data.note,
+				attempt: saveAttemptOf(body.data),
 			});
 			if (
 				outcome.status === "passage-changed" ||

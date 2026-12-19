@@ -80,6 +80,7 @@ export function initCreateHighlightByQuote(deps: {
 			start: located.start,
 			end: located.end,
 			note,
+			attempt: { kind: "untracked" },
 		});
 	};
 }

@@ -7,12 +7,16 @@ import { type HighlightRefusal, renderHighlightToolbar } from "./highlight-toolb
 import {
 	boundariesOf,
 	coverageOf,
+	type HighlightAttempt,
 	initPendingHighlights,
 	type Passage,
 	passageOf,
 	type ReaderFetch,
+	type SaveIntent,
 	STALLED_SAVE_MS,
 } from "./pending-highlight.client";
+
+const ATTEMPT: HighlightAttempt = { kind: "tracked", id: "00000000-0000-4000-8000-0000000000a1" };
 
 const SCOPE = { articleId: "abc", readlist: [], surface: [] };
 const CONTENT = "<p>Alpha beta gamma.</p><p>Delta <em>epsilon</em> zeta.</p>";
@@ -54,6 +58,7 @@ function harness(bodyHtml: string = mainHtml()) {
 		fetched: [] as string[],
 		answer: async (): Promise<ReaderFetch> => ({ ok: false, html: "" }),
 		resubmitted: [] as string[],
+		saves: [] as SaveIntent[],
 		aborts: 0,
 		runTimers() {
 			for (const [handle, callback] of timers) {
@@ -96,8 +101,9 @@ function harness(bodyHtml: string = mainHtml()) {
 			return h.answer();
 		},
 		parseHtml: (html) => new JSDOM(html).window.document,
-		resubmit: (range) => {
+		resubmit: ({ range, save }) => {
 			h.resubmitted.push(range.toString());
+			h.saves.push(save);
 		},
 	});
 	const form = () => {
@@ -133,11 +139,11 @@ function harness(bodyHtml: string = mainHtml()) {
 		};
 		return fake;
 	};
-	const begin = (exact = "beta"): FakeXhr => {
+	const begin = (exact = "beta", retried = false): FakeXhr => {
 		const range = rangeOf(exact);
 		const passage = passageOf({ range, content: content() });
 		assert(passage);
-		pending.begin({ form: form(), range, passage });
+		pending.begin({ form: form(), range, passage, attempt: ATTEMPT, retried });
 		const request = xhr();
 		fire(form(), "htmx:beforeRequest", { elt: form(), xhr: request });
 		fire(form(), "htmx:beforeSend", { elt: form(), xhr: request });
@@ -258,7 +264,7 @@ describe("painting a highlight while it saves", () => {
 		const range = t.rangeOf("beta");
 		const passage = passageOf({ range, content: t.content() });
 		assert(passage);
-		t.pending.begin({ form: t.form(), range, passage });
+		t.pending.begin({ form: t.form(), range, passage, attempt: ATTEMPT, retried: false });
 		const other = t.xhr();
 		t.fire(t.h.doc.body, "htmx:beforeRequest", { elt: t.h.doc.body, xhr: other });
 		const own = t.xhr();
@@ -385,6 +391,89 @@ describe("a save that ends without a reader", () => {
 		const t = harness();
 		t.action("check").click();
 		assert.deepEqual(t.h.fetched, []);
+	});
+
+	it("checks nothing for a refused save, which is retried as a new highlight", () => {
+		const t = harness();
+		const request = t.begin();
+		t.swapIn(request, mainHtml({ refusal: "cancelled" }));
+		t.action("check").click();
+		assert.deepEqual(t.h.fetched, []);
+	});
+});
+
+describe("trying an unconfirmed save again", () => {
+	const absentPage = readerPage({ content: CONTENT });
+
+	const checkedAbsent = async (retried: boolean) => {
+		const t = harness();
+		const request = t.begin("beta", retried);
+		t.fire(t.form(), "htmx:afterRequest", { xhr: request });
+		t.h.answer = async () => ({ ok: true, html: absentPage });
+		t.action("check").click();
+		await t.settled();
+		return t;
+	};
+
+	it("offers to try again once a check finds the passage unhighlighted", async () => {
+		const t = await checkedAbsent(false);
+
+		assert.equal(t.status(), "This passage wasn't highlighted when Readplace checked:");
+		assert.equal(t.action("retry").hidden, false);
+		assert.equal(t.action("check").hidden, false);
+	});
+
+	it("resends the same attempt as a recovery so the server can recognise it", async () => {
+		const t = await checkedAbsent(false);
+		t.action("retry").click();
+
+		assert.deepEqual(t.h.resubmitted, ["beta"]);
+		assert.deepEqual(t.h.saves, [{ kind: "recovery", attempt: ATTEMPT }]);
+	});
+
+	it("shows the retry working in place of its label while the passage saves again", () => {
+		const t = harness();
+		t.begin("beta", true);
+
+		assert.equal(t.status(), "Saving highlight");
+		assert.equal(t.quote()?.textContent, "beta");
+		assert.equal(t.action("retry").hidden, false);
+		assert.equal(t.action("retry").getAttribute("aria-busy"), "true");
+		assert.equal(t.action("retry").disabled, false);
+		t.action("retry").click();
+		assert.deepEqual(t.h.resubmitted, []);
+	});
+
+	it("drops the in-flight look once the retry stalls", () => {
+		const t = harness();
+		t.begin("beta", true);
+		t.h.runTimers();
+
+		assert.equal(t.status(), "Still saving this highlight");
+		assert.equal(t.action("retry").hidden, true);
+		assert.equal(t.action("retry").hasAttribute("aria-busy"), false);
+		assert.equal(t.action("stop").hidden, false);
+	});
+
+	it("says so when the retry also ends without a reader", () => {
+		const t = harness();
+		const request = t.begin("beta", true);
+		t.fire(t.form(), "htmx:afterRequest", { xhr: request });
+
+		assert.equal(t.status(), "Readplace still couldn't confirm this highlight:");
+		assert.equal(t.quote()?.textContent, "beta");
+		assert.equal(t.action("check").hidden, false);
+		assert.equal(t.action("retry").hidden, true);
+	});
+
+	it("stops offering retries once a check after the retry finds the passage unhighlighted", async () => {
+		const t = await checkedAbsent(true);
+
+		assert.equal(t.status(), "Trying again didn't save this passage. Select it again later to highlight it:");
+		assert.equal(t.action("retry").hidden, true);
+		assert.equal(t.action("check").hidden, false);
+		t.action("retry").click();
+		assert.deepEqual(t.h.resubmitted, []);
 	});
 });
 
@@ -513,6 +602,7 @@ describe("a refused save", () => {
 		assert.equal(t.action("retry").hidden, false);
 		t.action("retry").click();
 		assert.deepEqual(t.h.resubmitted, ["beta"]);
+		assert.deepEqual(t.h.saves, [{ kind: "gesture" }]);
 		t.action("retry").click();
 		assert.deepEqual(t.h.resubmitted, ["beta"]);
 	});

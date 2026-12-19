@@ -99,9 +99,30 @@ main:has(.highlight-toolbar__form.htmx-request:not([data-highlight-pending])) .a
 }
 
 .highlight-status__quote:not([hidden]) {
-  display: block;
+  display: -webkit-box;
   margin-block-start: 4px;
   font-style: italic;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.highlight-status__retry {
+  position: relative;
+}
+
+.highlight-status__retry[aria-busy="true"] {
+  cursor: progress;
+}
+
+.highlight-status__retry[aria-busy="true"] .highlight-status__retry-label {
+  visibility: hidden;
+}
+
+.highlight-status__retry[aria-busy="true"] .highlight-status__retry-loader {
+  display: flex;
 }
 
 .highlight-status__actions:has(button:not([hidden])) {
