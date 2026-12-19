@@ -3,24 +3,35 @@ import { JSDOM } from "jsdom";
 import { MinutesSchema, ReaderArticleHashId } from "@packages/domain/article";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
-import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
+import { articleBody, TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { BROWSER_REQUEST_HEADERS, loginAgent, useTestServer } from "../../../test-app";
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "../../shared/article-body/reader-slot/section-pages";
 
 const useApp = useTestServer();
+const useBook = useTestServer({
+	readBookSection: async ({ requested }) => {
+		const current = requested === 2 ? 2 : 1;
+		const html = `<h2 id="section-${current}">Indexed ${current}</h2><p>Page ${current}</p>`;
+		return {
+			content: articleBody(html),
+			book: { current, total: 2, html, anchors: [["section-1", 1], ["section-2", 2]],
+				outlineHtml: '<h2 id="section-1">Indexed 1</h2><h2 id="section-2">Indexed 2</h2>' },
+		};
+	},
+});
 
 type Harness = ReturnType<typeof useApp>;
 
 const LONG_BODY = `<h2>Chapter 1</h2><p>One</p><h2>Chapter 2</h2><p>Two</p><h2>Chapter 3</h2><p>${"word ".repeat(Math.ceil(READER_SECTION_PAGE_THRESHOLD_BYTES / 5))}</p>`;
 const SHORT_BODY = "<h2>Chapter 1</h2><p>One</p><h2>Chapter 2</h2><p>Two</p>";
 
-async function ownerWith(input: { body: string; readlist?: string; pending?: boolean }) {
-	const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+async function ownerWith(input: { body: string; readlist?: string; pending?: boolean; book?: boolean }) {
+	const harness = (input.book ? useBook : useApp)(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 	const agent = await loginAgent(harness.server, harness.auth);
 	const user = await harness.auth.findUserByEmail("test@example.com");
 	assert(user, "the logged-in user must exist");
 	const url = "https://example.com/long-post";
-	await saveFor({ harness, userId: user.userId, url, readlist: input.readlist });
+	await saveFor({ harness, userId: user.userId, url, readlist: input.readlist, wordCount: input.book ? 769398 : 3 });
 	await harness.articleStore.writeContent({ url, content: input.body });
 	if (input.pending === true) {
 		await harness.articleCrawl.markCrawlPending({ url, measured: false, meteredLegs: "run" });
@@ -30,11 +41,11 @@ async function ownerWith(input: { body: string; readlist?: string; pending?: boo
 	return { agent, id: ReaderArticleHashId.from(url).value, markReady: () => harness.articleCrawl.markCrawlReady({ url }) };
 }
 
-async function saveFor(input: { harness: Harness; userId: UserId; url: string; readlist: string | undefined }) {
+async function saveFor(input: { harness: Harness; userId: UserId; url: string; readlist: string | undefined; wordCount: number }) {
 	const article = {
 		userId: input.userId,
 		url: input.url,
-		metadata: { title: "Long Post", siteName: "example.com", excerpt: "Blurb.", wordCount: 3 },
+		metadata: { title: "Long Post", siteName: "example.com", excerpt: "Blurb.", wordCount: input.wordCount },
 		estimatedReadTime: MinutesSchema.parse(1),
 		provenance: { kind: "web" as const },
 		savedAt: new Date("2026-09-30T01:02:03.000Z"),
@@ -67,6 +78,23 @@ function nextLink(doc: Document): Element {
 }
 
 describe("Owner reader sections (GET /queue/:id/view?section=N)", () => {
+	it("opens a prepared page with the full outline, preserving complete offline and native reads", async () => {
+		const { agent, id } = await ownerWith({ body: SHORT_BODY, book: true });
+		const path = `/queue/${id}/view`;
+		const first = await agent.get(path).expect(200);
+		expect(first.headers["x-readplace-section"]).toBe("1");
+		expect(first.headers.vary).toContain("X-Readplace-Offline");
+		const doc = parse(first.text);
+		expect(chapterHeadings(doc)).toEqual(["Indexed 1"]);
+		expect(doc.querySelector('[data-test-toc-page="2"]')?.getAttribute("href")).toContain("section=2");
+		const next = await agent.get(String(nextLink(doc).getAttribute("href"))).expect(200);
+		expect(chapterHeadings(parse(next.text))).toEqual(["Indexed 2"]);
+		const offline = await agent.get(path).set("X-Readplace-Offline", "1").expect(200);
+		expect(offline.headers["x-readplace-section"]).toBeUndefined();
+		expect(chapterHeadings(parse(offline.text))).toEqual(["Chapter 1", "Chapter 2"]);
+		expect(chapterHeadings(parse((await agent.get(`${path}?platform=ios`)).text))).toEqual(["Chapter 1", "Chapter 2"]);
+	});
+
 	it("shows the requested chapter and the pager for a long body", async () => {
 		const { agent, id } = await ownerWith({ body: LONG_BODY });
 

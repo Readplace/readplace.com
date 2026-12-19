@@ -62,7 +62,9 @@ import { isPrefetchRequest } from "../../shared/prefetch-request";
 import { isBotUserAgent } from "@packages/web-analytics";
 import { requestCanCapture } from "../../onboarding/capture-capable-request";
 import { OFFLINE_READER_SCRIPT } from "../../shared/offline-reader/offline-reader-script";
-import { ARTICLE_VERSION_HEADER } from "../../shared/offline-reader/offline-cache";
+import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
+import type { ReaderSectionInput } from "../../shared/article-body/reader-slot/section-pages";
+import { ARTICLE_VERSION_HEADER, OFFLINE_REQUEST_HEADER, READER_SECTION_HEADER } from "../../shared/offline-reader/offline-cache";
 import { offlineCopyRowScript } from "../../shared/article-body/article-history/offline-copy-row-script";
 import type { HighlightRefusal } from "../../shared/article-body/highlights/highlight-toolbar.component";
 import { offlineContentBannerScript } from "../../shared/offline-reader/offline-content-banner-script";
@@ -197,7 +199,7 @@ function withOfflineReading(page: PageBody, cspNonce: CspNonce): PageBody {
 
 export function initReaderPageRoutes(deps: Pick<
 		ReadlistDependencies,
-		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "findArticleCrawlVersions" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
+		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "findArticleCrawlVersions" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readBookSection" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
 	> & { buildArticleEpub: BuildArticleEpub }, shared: ReadlistShared): { router: Router; renderOwnerReader: RenderOwnerReader } {
 	const router = express.Router();
 	const readerHighlightOptions = initReaderHighlightOptions(deps);
@@ -290,6 +292,8 @@ export function initReaderPageRoutes(deps: Pick<
 				kind: "ready";
 				article: SavedArticle;
 				state: ResolvedReaderState;
+				section: ReaderSectionInput;
+				highlightRows: ReaderPageHighlights["rows"];
 				related: RelatedArticles;
 				relatedPollUrl: string | undefined;
 				previouslyRead: PastReads;
@@ -309,11 +313,13 @@ export function initReaderPageRoutes(deps: Pick<
 	const readerStateOnOpen = async (
 		req: Request<{ id: string }>,
 		ownedArticle: SavedArticle,
+		preloadedSection: ResolvedReaderState["content"],
 	): Promise<ResolvedReaderState> => {
 		if (ownedArticle.bookmark !== undefined) {
 			return bookmarkReaderState(ownedArticle.bookmark, pollUrlBuilderFor(req, ownedArticle.id.value), 0);
 		}
 		const params = {
+			preloadedSection,
 			viewer: viewerFor(req.userId),
 			generatedContent: generatedContentOf(req),
 			article: {
@@ -342,6 +348,21 @@ export function initReaderPageRoutes(deps: Pick<
 			deps.requestIssueLinksOnView({ surface: "reader", viewer: params.viewer, urls: [url] }),
 		]);
 		return reader.resolveReaderStateFrom(params, resolved.get(url) ?? { crawl, summary });
+	};
+
+	const openBody = async (req: Request<{ id: string }>, article: SavedArticle) => {
+		const section = ownerReaderSection(req, article);
+		const highlightRows = article.bookmark !== undefined ? [] : await deps.listArticleHighlights({
+			userId: article.userId, url: ArticleResourceUniqueId.parse(article.url).value,
+		});
+		// Personal marks refer to the complete canonical text. Keep the existing
+		// placement path for those readers until ranges can be projected locally.
+		const part = article.metadata.wordCount >= BOOK_MINIMUM_WORDS &&
+			!isNativeSurface(req) && req.get(OFFLINE_REQUEST_HEADER) !== "1" && highlightRows.length === 0
+			? await deps.readBookSection({ url: article.url, requested: section.requested, viewer: viewerFor(req.userId) })
+			: undefined;
+		const state = await readerStateOnOpen(req, article, part?.content);
+		return { state, highlightRows, section: { ...section, book: part?.book } };
 	};
 
 	const resolveOwnerReader = async (
@@ -373,10 +394,10 @@ export function initReaderPageRoutes(deps: Pick<
 			});
 		}
 
-		const [related, storedPreviouslyRead, state, { readlistFiling, deleteAcknowledged }, provenance] = await Promise.all([
+		const [related, storedPreviouslyRead, body, { readlistFiling, deleteAcknowledged }, provenance] = await Promise.all([
 			ownedArticle.bookmark !== undefined || readerReadlist === HAND_PICKED_SCOPE ? { status: "skipped" as const } : loadRelatedArticles(deps.findRelatedArticles, ownedArticle, generatedContentOf(req), deps.logError),
 			ownedArticle.bookmark !== undefined ? NO_PAST_READS : loadPastReads(deps.findPastReads, ownedArticle, readerReadlist, generatedContentOf(req), deps.logError),
-			readerStateOnOpen(req, ownedArticle),
+			openBody(req, ownedArticle),
 			readerOwnerControlsFor({
 				userId: ownedArticle.userId,
 				article: ownedArticle,
@@ -407,6 +428,7 @@ export function initReaderPageRoutes(deps: Pick<
 					readlist: readerReadlist,
 					surfaceQuery: surfaceQuery(surfaceOf(req)),
 				});
+		const { state } = body;
 		const contentVersion = computeArticleContentVersion({
 			article: ownedArticle,
 			crawl: state.crawl,
@@ -423,7 +445,7 @@ export function initReaderPageRoutes(deps: Pick<
 					metadata: { ...hostStubMetadata(ownedArticle.destinationUrl), wordCount: 0 },
 					estimatedReadTime: calculateReadTime(0),
 				},
-				state,
+				...body,
 				related: { status: "skipped" },
 				relatedPollUrl: undefined,
 				previouslyRead: NO_PAST_READS,
@@ -439,7 +461,7 @@ export function initReaderPageRoutes(deps: Pick<
 		return {
 			kind: "ready",
 			article: ownedArticle,
-			state,
+			...body,
 			related,
 			relatedPollUrl,
 			previouslyRead,
@@ -528,10 +550,14 @@ export function initReaderPageRoutes(deps: Pick<
 			deletion,
 			provenance,
 		} = resolved;
-		const highlightRows = ownedArticle.bookmark !== undefined ? [] : await deps.listArticleHighlights({
-			userId: ownedArticle.userId,
-			url: ArticleResourceUniqueId.parse(ownedArticle.url).value,
-		});
+		const { highlightRows, section } = resolved;
+		const bodyBytes = Buffer.byteLength(state.content ?? "");
+		if (!isNativeSurface(req) && ownedArticle.metadata.wordCount >= BOOK_MINIMUM_WORDS) {
+			res.vary(OFFLINE_REQUEST_HEADER);
+		}
+		if (section.book || bodyBytes > section.thresholdBytes) {
+			res.set(READER_SECTION_HEADER, "1");
+		}
 		const issuePanel = await issueLinksPanelFor(req, ownedArticle, { returnTo: readerReturnPath(req, ownedArticle.id.value), pollCount: 0 });
 		const issueLinks = issuePanel?.section;
 		const allowance = takeDailySaveNotice(req, res, deps.now());
@@ -608,7 +634,7 @@ export function initReaderPageRoutes(deps: Pick<
 			const readerBody = ReaderPage(ownedArticle, {
 				appOrigin: deps.appOrigin,
 				enclosure: ownedEnclosure({ viewer: viewerFor(req.userId), article: ownedArticle }),
-				readerSection: ownerReaderSection(req, ownedArticle.id.value),
+				readerSection: section,
 				content: state.content,
 				summary: state.summary,
 				summaryPollUrl: state.summaryPollUrl,
@@ -695,7 +721,7 @@ export function initReaderPageRoutes(deps: Pick<
 				Base(withOfflineReading(ReaderPage(ownedArticle, {
 					appOrigin: deps.appOrigin,
 					enclosure: ownedEnclosure({ viewer: viewerFor(req.userId), article: ownedArticle }),
-					readerSection: ownerReaderSection(req, ownedArticle.id.value),
+					readerSection: section,
 					content: state.content,
 					summary: state.summary,
 					summaryPollUrl: state.summaryPollUrl,

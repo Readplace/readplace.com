@@ -30,7 +30,10 @@ const ORIGIN = "https://readplace.com";
 const CACHE_NAME = "readplace-offline-v1";
 const TRACKED_LISTING = "/queue?utm_source=queue-listing&utm_medium=internal&utm_content=download-offline";
 const CARD_TRACKING = "utm_source=queue-card&utm_medium=internal&utm_content=open-article-title&utm_term=desktop";
-const ARTICLE_REQUEST = { credentials: "same-origin", headers: { Purpose: "prefetch", Accept: "text/html" } };
+const ARTICLE_REQUEST = {
+	credentials: "same-origin",
+	headers: { Purpose: "prefetch", Accept: "text/html", "X-Readplace-Offline": "1" },
+};
 const LISTING_REQUEST = { credentials: "same-origin", headers: { Accept: "text/html" } };
 const PREFETCH_LISTING_REQUEST = {
 	credentials: "same-origin",
@@ -52,6 +55,7 @@ const SESSION_EXPIRES = String((NOW + DAY_MS) / 1000);
 
 interface ResponseSpec {
 	status?: number;
+	section?: string;
 	redirected?: boolean;
 	url?: string;
 	body?: string;
@@ -204,7 +208,9 @@ function startDownload(options: {
 
 	function fetched(input: { url: string; spec: ResponseSpec }): DownloadResponse {
 		const entry = { source: input.url, body: input.spec.body, owner: input.spec.redirected ? undefined : OWNER };
-		return fakeResponse({ entry, spec: input.spec, headers: new Map(ownerHeaders(entry)) });
+		const headers = new Map(ownerHeaders(entry));
+		headers.set("x-readplace-section", input.spec.section);
+		return fakeResponse({ entry, spec: input.spec, headers });
 	}
 
 	function storedCopy(entry: StoredEntry): DownloadResponse {
@@ -869,6 +875,26 @@ describe("initOfflineDownload", () => {
 			"https://cdn.readplace.com/kept.png": "https://cdn.readplace.com/kept.png",
 		});
 		expect(page.status()).toBe("1 available offline");
+	});
+
+	it("counts only a complete book as available offline when another download returns the opening section", async () => {
+		const cards = ["/queue/book/view?v=a", "/queue/partial/view?v=b"];
+		const page = startDownload({
+			routes: {
+				[`${ORIGIN}${TRACKED_LISTING}`]: { body: listingPage({ cards }) },
+				[`${ORIGIN}/queue/book/view?v=a`]: { body: readerPage(finishedArticle("<p>Opening</p><p>End</p>")) },
+				[`${ORIGIN}/queue/partial/view?v=b`]: { section: "1", body: readerPage(finishedArticle("<p>Opening</p>")) },
+			},
+		});
+
+		page.press();
+		await flush();
+
+		expect(page.stored()).toEqual({
+			[`${ORIGIN}/queue`]: `${ORIGIN}${TRACKED_LISTING}`,
+			[`${ORIGIN}/queue/book/view`]: `${ORIGIN}/queue/book/view?v=a`,
+		});
+		expect(page.status()).toBe("1 available offline, 1 not ready");
 	});
 
 	it("counts an article as not ready, keeping nothing of it, when the server fails, is still reading or summarising it, or never answers", async () => {

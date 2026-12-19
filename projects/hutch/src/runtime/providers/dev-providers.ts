@@ -596,6 +596,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		createHighlight: highlights.createHighlight,
 		deleteHighlight: highlights.deleteHighlight,
 		updateHighlightNote: highlights.updateHighlightNote,
+		readBookSection: async () => undefined,
 		readArticleContent: initReadArticleContent({
 			storageProviderQueryOrder: [articleStore.readContent],
 			findItemOwner: articleStore.findItemOwner,

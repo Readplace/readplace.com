@@ -381,7 +381,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 		const freshness = await deps.findArticleFreshness(article.url);
 		const versions = await deps.findArticleCrawlVersions(article.url);
 
-		const content = bodyOf(await deps.readArticleContent({ url: article.url, viewer: params.viewer }));
+		const content = params.preloadedSection ?? bodyOf(await deps.readArticleContent({ url: article.url, viewer: params.viewer }));
 		const summaryStatus = summary?.status ?? "pending";
 		const summaryPollUrl = summaryStatus === "pending"
 			? pollUrlBuilder.summary(1)

@@ -649,6 +649,7 @@ export interface AppDependencies {
 	adminMfaAttemptRule: RateLimitRule;
 	recrawlServiceToken: string;
 	publishUpdateFetchTimestamp: PublishUpdateFetchTimestamp;
+	readBookSection: import("./providers/reader-book/reader-book").ReadBookSection;
 	readArticleContent: ReadArticleContent;
 	readArticleImage: ReadArticleImage;
 	importSessionStore: ImportSessionStore;

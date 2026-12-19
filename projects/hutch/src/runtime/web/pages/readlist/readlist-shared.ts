@@ -1,3 +1,5 @@
+import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
+import { OFFLINE_REQUEST_HEADER } from "../../shared/offline-reader/offline-cache";
 import { isNativeSurface, nativeSurfaceOf, surfaceQuery, surfaceOf } from "@packages/web-shell";
 import { renderDailySaveNotice, takeDailySaveNotice } from "./daily-save-notice";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
@@ -5,6 +7,7 @@ import type { SendEpubActions } from "../../shared/epub/send-epub-actions.compon
 import type { SendEpubDestination } from "../../shared/epub/send-epub-email";
 import {
 	type ReaderSectionInput,
+	WEB_BOOK_THRESHOLD_BYTES,
 	requestedReaderSection,
 } from "../../shared/article-body/reader-slot/section-pages";
 import { renderedLockFor, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
@@ -456,12 +459,14 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		};
 	}
 
-	const ownerReaderSection = (req: Request, articleId: string): ReaderSectionInput => {
+	const ownerReaderSection = (req: Request, article: SavedArticle): ReaderSectionInput => {
 		const readlist = requestReadlistContext(req).state.readlist;
 		return {
 			requested: requestedReaderSection(req.query.section),
-			readerPath: readerPathForReadlist(req)(articleId, readlist === DEFAULT_READLIST_SLUG ? undefined : readlist),
-			thresholdBytes: deps.readerSectionThresholdBytes,
+			readerPath: readerPathForReadlist(req)(article.id.value, readlist === DEFAULT_READLIST_SLUG ? undefined : readlist),
+			thresholdBytes: article.metadata.wordCount < BOOK_MINIMUM_WORDS || isNativeSurface(req) || req.get(OFFLINE_REQUEST_HEADER) === "1"
+				? deps.readerSectionThresholdBytes
+				: Math.min(deps.readerSectionThresholdBytes, WEB_BOOK_THRESHOLD_BYTES),
 		};
 	};
 

@@ -125,7 +125,7 @@ export function initHighlightRoutes(
 			id: ReaderArticleHashId,
 		) => Promise<SavedArticle | null>;
 		renderOwnerReader: RenderOwnerReader;
-		readerSectionFor: (req: Request, articleId: string) => ReaderSectionInput;
+		readerSectionFor: (req: Request, article: SavedArticle) => ReaderSectionInput;
 	},
 ): Router {
 	const router = express.Router();
@@ -221,7 +221,7 @@ export function initHighlightRoutes(
 				appOrigin: deps.appOrigin,
 				url: article.url,
 				presentation: readerPresentationFor(article.url),
-				section: reader.readerSectionFor(req, article.id.value),
+				section: reader.readerSectionFor(req, article),
 			});
 			const offset = prepared.text.indexOf(servedTextOf(prepared.html));
 			assert(

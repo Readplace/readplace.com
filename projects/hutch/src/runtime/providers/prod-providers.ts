@@ -62,7 +62,9 @@ import {
 import { initDynamoDbArticleCrawl, initDynamoDbClaimResolutionOnView } from "@packages/article-store";
 import { S3Client } from "@aws-sdk/client-s3";
 import { SchedulerClient } from "@aws-sdk/client-scheduler";
-import { initS3ReadContent, initS3ReadArticleImage, initReadContentLocation, initReadCanonicalSnapshot } from "@packages/article-store";
+import { initS3ReaderBook } from "./reader-book/s3-reader-book";
+import { BOOK_MINIMUM_WORDS, initReadBookSection } from "./reader-book/reader-book";
+import { initReadBookLocation, initS3ReadContent, initS3ReadArticleImage, initReadContentLocation, initReadCanonicalSnapshot } from "@packages/article-store";
 import { initStripeSubscriptions } from "./stripe-subscriptions/stripe-subscriptions";
 import { initStripePrices } from "./stripe-prices/stripe-prices";
 import { initStripePaymentMethods } from "./stripe-payment-methods/stripe-payment-methods";
@@ -601,6 +603,10 @@ export function initProdProviders(input: { appOrigin: string }) {
 			metricLog: Logger.fromJSON<ReadlistCapApproachedLine>().info,
 		}),
 		readArticleContent,
+		readBookSection: initReadBookSection({
+			readLocation: initReadBookLocation({ client, tableName: articlesTable, minimumWords: BOOK_MINIMUM_WORDS }),
+			readSection: initS3ReaderBook({ get: (cmd) => s3Client.send(cmd), put: (cmd) => s3Client.send(cmd) }).readSection,
+		}),
 		findItemOwner,
 		readArticleImage,
 		importSessionStore,

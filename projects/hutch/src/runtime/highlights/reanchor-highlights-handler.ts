@@ -32,6 +32,7 @@ import { readerPresentationFor } from "../web/shared/article-body/reader-slot/re
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "../web/shared/article-body/reader-slot/section-pages";
 
 export function initReanchorHighlightsHandler(deps: {
+	prepareBook: (url: string) => Promise<void>;
 	listHighlightsOfArticle: ListHighlightsOfArticle;
 	readCanonicalSnapshot: ReadCanonicalSnapshot;
 	readArticleContent: ReadArticleContent;
@@ -51,7 +52,7 @@ export function initReanchorHighlightsHandler(deps: {
 		malformed: { policy: "retry" },
 		handle: async ({ url }) => {
 			const rows = await deps.listHighlightsOfArticle(url);
-			if (rows.length === 0) return;
+			if (rows.length === 0) return deps.prepareBook(url);
 
 			const snapshot = await deps.readCanonicalSnapshot(url);
 			if (snapshot === undefined) {
@@ -132,6 +133,7 @@ export function initReanchorHighlightsHandler(deps: {
 				moved: counts.moved,
 				orphaned: counts.orphaned,
 			});
+			await deps.prepareBook(url);
 		},
 	});
 }

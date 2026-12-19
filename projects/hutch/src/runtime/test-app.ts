@@ -76,6 +76,7 @@ import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import { type EffectiveAccess, initGetEffectiveAccess, isDailyLimited } from "@packages/subscription-access";
 
 interface TestAppOverrides {
+	readBookSection?: Parameters<typeof createApp>[0]["readBookSection"];
 	bulkArticles?: Parameters<typeof createApp>[0]["bulkArticles"];
 	isDailyLimited?: (access: EffectiveAccess) => boolean;
 	drawRandomByte?: () => number;
@@ -270,6 +271,7 @@ function flattenFixtureToAppDependencies(
 		markSummaryToggled: fixture.articleStore.markSummaryToggled,
 		recordEngagementActivity: fixture.engagementStarter.recordEngagementActivity,
 		markRelatedDismissed: fixture.articleStore.markRelatedDismissed,
+		readBookSection: async () => undefined,
 		readArticleContent: fixture.articleStore.readArticleContent,
 		findItemOwner: fixture.articleStore.findItemOwner,
 		readArticleImage: initReadArticleImageByIdentity({

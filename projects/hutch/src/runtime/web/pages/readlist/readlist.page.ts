@@ -62,6 +62,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 			resolveOwnedArticle: deps.resolveOwnedArticle,
 			findArticleCrawlStatus: deps.findArticleCrawlStatus,
 			findGeneratedSummary: deps.findGeneratedSummary,
+			readBookSection: deps.readBookSection,
 			readArticleContent: deps.readArticleContent,
 			requestResolutionOnView: deps.requestResolutionOnView,
 			requestIssueLinksOnView: deps.requestIssueLinksOnView,

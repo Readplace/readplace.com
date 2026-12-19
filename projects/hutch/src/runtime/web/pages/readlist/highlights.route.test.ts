@@ -1699,6 +1699,7 @@ async function runReanchorHandler(
 ): Promise<void> {
 	const publishEvent: PublishEvent = async () => {};
 	const handler = initReanchorHighlightsHandler({
+		prepareBook: async () => {},
 		listHighlightsOfArticle: fixture.highlights.listHighlightsOfArticle,
 		readCanonicalSnapshot: fixture.articleStore.readCanonicalSnapshot,
 		readArticleContent: fixture.articleStore.readArticleContent,
