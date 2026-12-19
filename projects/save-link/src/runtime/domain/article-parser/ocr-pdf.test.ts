@@ -240,6 +240,22 @@ describe("initOcrPdf — fan-out per page Lambda", () => {
 		expect(infos).toContain("[ocr-pdf] pages=11 exceeds maxPages=10 — skipping");
 	});
 
+	it("logs the start with the byte count and no URL, so a signed destination stays out of the log", async () => {
+		const infos: string[] = [];
+		const capturingLogger: Logger = {
+			info: (msg) => { infos.push(String(msg)); },
+			error: () => {},
+			warn: () => {},
+			debug: () => {},
+		};
+		const ocr = makeOcr({ logger: capturingLogger });
+
+		await ocr({ buffer: Buffer.from("%PDF"), url: "https://files.example/doc.pdf?X-Amz-Signature=secret", scope: NO_SCOPE, chargeOcrPages: allowOcrPages });
+
+		expect(infos).toContain("[ocr-pdf] start bytes=4");
+		expect(infos.join("\n")).not.toContain("files.example");
+	});
+
 	it("returns 'unsupported-large-file' when the PDF buffer exceeds maxPdfBytes", async () => {
 		const ocr = makeOcr({ maxPdfBytes: 10 });
 
