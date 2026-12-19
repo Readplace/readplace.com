@@ -1,5 +1,7 @@
-import type { BookSection, ReaderBook } from "../../../../providers/reader-book/s3-reader-book";
+import type { PreparedBookSection } from "../../../../providers/reader-book/reader-book";
+import type { ReaderBook } from "../../../../providers/reader-book/s3-reader-book";
 import { isChapterSectionId, isPrivateItemUrl } from "@packages/domain/article";
+import { collectTextChunks, normaliseText } from "@packages/domain/article/highlight";
 import { withInternalTracking } from "@packages/web-shell";
 import { parseFragmentRoot } from "../parse-fragment-root";
 import { z } from "zod";
@@ -17,7 +19,7 @@ export type ReaderSectionRequest = z.infer<typeof ReaderSectionQuery>;
 
 export interface ReaderSectionInput {
 	requested: ReaderSectionRequest;
-	book?: BookSection;
+	book?: PreparedBookSection;
 	readerPath: string;
 	thresholdBytes: number;
 }
@@ -130,6 +132,21 @@ function splitPages(input: SplitInput) {
 		for (const element of Array.from(page.querySelectorAll("[id]"))) pageOfAnchor.set(element.id, index + 1);
 	});
 	return { pages, pageOfAnchor };
+}
+
+// A section can repeat verbatim. Measure its position from the preceding
+// sections, allowing one normalised block break before the next heading or paragraph.
+export function highlightSectionStarts(input: SplitInput): readonly number[] {
+	const split = splitPages(input);
+	if (!split) return [];
+	const starts = [0];
+	let offset = 0;
+	for (const page of split.pages.slice(0, -1)) {
+		const { text } = normaliseText(collectTextChunks<Node>(page));
+		if (text.length > 0) offset += text.length + 1;
+		starts.push(offset);
+	}
+	return starts;
 }
 
 export function splitReaderBook(input: SplitInput): ReaderBook | undefined {

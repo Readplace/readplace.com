@@ -1,5 +1,5 @@
 import { JSDOM } from "jsdom";
-import { splitReaderBook, WEB_BOOK_THRESHOLD_BYTES, pageReaderSections, requestedReaderSection, sectionHref, type SectionPage } from "./section-pages";
+import { highlightSectionStarts, splitReaderBook, WEB_BOOK_THRESHOLD_BYTES, pageReaderSections, requestedReaderSection, sectionHref, type SectionPage } from "./section-pages";
 
 const PRELUDE = '<p data-test-prelude>Contents: <a href="#section-ch-3">Chapter 3</a></p>';
 const BOOK = [
@@ -198,6 +198,13 @@ describe("sectionHref", () => {
 });
 
 describe("independent book sections", () => {
+	it("counts normalised text and one block break between nonempty sections for highlight offsets", () => {
+		const html = "<h2>One</h2><p>  A   B </p><h2></h2><h2>Two</h2><p>Café</p><h2>Three</h2>";
+		expect(highlightSectionStarts({ html, split: "every-heading", thresholdBytes: 10 })).toEqual([
+			0, "One\nA B\n".length, "One\nA B\n".length, "One\nA B\nTwo\nCafé\n".length,
+		]);
+	});
+
 	it("keeps anchors, the prelude and headings without copying the prose into the outline", () => {
 		const book = splitReaderBook({ html: BOOK, split: "every-heading", thresholdBytes: 10 });
 		expect(book?.pages).toHaveLength(4);

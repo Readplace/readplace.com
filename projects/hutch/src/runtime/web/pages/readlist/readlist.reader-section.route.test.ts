@@ -14,7 +14,7 @@ const useBook = useTestServer({
 		const html = `<h2 id="section-${current}">Indexed ${current}</h2><p>Page ${current}</p>`;
 		return {
 			content: articleBody(html),
-			book: { current, total: 2, html, anchors: [["section-1", 1], ["section-2", 2]],
+			book: { current, total: 2, html, revision: "stable", anchors: [["section-1", 1], ["section-2", 2]],
 				outlineHtml: '<h2 id="section-1">Indexed 1</h2><h2 id="section-2">Indexed 2</h2>' },
 		};
 	},
@@ -38,7 +38,8 @@ async function ownerWith(input: { body: string; readlist?: string; pending?: boo
 	} else {
 		await harness.articleCrawl.markCrawlReady({ url });
 	}
-	return { agent, id: ReaderArticleHashId.from(url).value, markReady: () => harness.articleCrawl.markCrawlReady({ url }) };
+	return { agent, id: ReaderArticleHashId.from(url).value,
+		findArticle: () => harness.articleStore.findArticleById(ReaderArticleHashId.from(url), user.userId), markReady: () => harness.articleCrawl.markCrawlReady({ url }) };
 }
 
 async function saveFor(input: { harness: Harness; userId: UserId; url: string; readlist: string | undefined; wordCount: number }) {
@@ -93,6 +94,43 @@ describe("Owner reader sections (GET /queue/:id/view?section=N)", () => {
 		expect(offline.headers["x-readplace-section"]).toBeUndefined();
 		expect(chapterHeadings(parse(offline.text))).toEqual(["Chapter 1", "Chapter 2"]);
 		expect(chapterHeadings(parse((await agent.get(`${path}?platform=ios`)).text))).toEqual(["Chapter 1", "Chapter 2"]);
+	});
+
+	it("appends only the next prepared section without recording a second open", async () => {
+		const { agent, id, findArticle } = await ownerWith({ body: SHORT_BODY, book: true });
+		const first = await agent.get(`/queue/${id}/view`).set("Purpose", "prefetch").expect(200);
+		const doc = parse(first.text);
+		expect(first.headers.vary).toContain("X-Readplace-Continue");
+		expect(doc.querySelector('[data-book-page="1"]')?.textContent).toContain("Indexed 1");
+		const request = doc.querySelector("[data-book-continue]");
+		assert(request);
+		const next = String(nextLink(doc).getAttribute("href"));
+		expect(request.getAttribute("hx-get")).toEqual(next);
+		expect(request.getAttribute("hx-swap")).toBe("beforeend show:none");
+		const headers = JSON.parse(String(request.getAttribute("hx-headers")));
+		expect(headers).toMatchObject({ "X-Readplace-Continue": "stable", Purpose: "prefetch" });
+		const response = await agent.get(next).set(headers).set("HX-Request", "true").expect(200);
+		expect(response.headers["cache-control"]).toContain("no-store");
+		expect(response.headers["x-readplace-section"]).toBe("1");
+		const fragment = parse(response.text);
+		expect(fragment.querySelector("main, [data-book-continue], [data-test-reader-slot]")).toBeNull();
+		expect(fragment.querySelector('[data-book-page="2"]')?.textContent).toContain("Indexed 2");
+		expect(fragment.querySelector("[data-test-section-pager]")?.getAttribute("hx-swap-oob")).toBe(
+			`outerHTML:#${doc.querySelector("[data-test-section-pager]")?.id}`,
+		);
+		expect((await findArticle())?.viewedAt).toBeUndefined();
+	});
+
+	it("leaves the link in place on a stale or unavailable continuation", async () => {
+		const { agent, id } = await ownerWith({ body: SHORT_BODY, book: true });
+		const path = `/queue/${id}/view?section=`;
+		const headers = { "HX-Request": "true", "X-Readplace-Continue": "stable" };
+		await agent.get(`${path}2`).set(headers).set("X-Readplace-Continue", "outdated").expect(204);
+		await agent.get(`${path}2`).set(headers).set("X-Readplace-Offline", "1").expect(204);
+		await agent.get(`${path}3`).set(headers).expect(204);
+		await agent.get("/queue/invalid/view?section=2").set(headers).expect(204);
+		const plain = await agent.get(`${path}2`).set("X-Readplace-Continue", "stable").expect(200);
+		expect(parse(plain.text).querySelector("main")).not.toBeNull();
 	});
 
 	it("shows the requested chapter and the pager for a long body", async () => {

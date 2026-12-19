@@ -63,6 +63,8 @@ import { isBotUserAgent } from "@packages/web-analytics";
 import { requestCanCapture } from "../../onboarding/capture-capable-request";
 import { OFFLINE_READER_SCRIPT } from "../../shared/offline-reader/offline-reader-script";
 import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
+import { renderBookContinuation } from "../../shared/article-body/reader-slot/reader-ready.component";
+import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
 import type { ReaderSectionInput } from "../../shared/article-body/reader-slot/section-pages";
 import { ARTICLE_VERSION_HEADER, OFFLINE_REQUEST_HEADER, READER_SECTION_HEADER } from "../../shared/offline-reader/offline-cache";
 import { offlineCopyRowScript } from "../../shared/article-body/article-history/offline-copy-row-script";
@@ -85,6 +87,8 @@ import { highlightFormScopeFor, initReaderHighlightOptions } from "./reader-high
 import { type ReadlistShared, joinedSurfaceQuery, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, readerReadlistFilingFrom, readerEpubHrefFor } from "./readlist-shared";
 import { ReadlistSlugsSchema } from "./readlist-slugs";
 import { bookmarkReaderState } from "./bookmark-reader";
+
+const CONTINUE_BOOK_HEADER = "X-Readplace-Continue";
 
 const pastReadsComputeUrlFor = (params: {
 	articleId: string;
@@ -286,6 +290,7 @@ export function initReaderPageRoutes(deps: Pick<
 
 	type ResolvedReaderState = Awaited<ReturnType<typeof reader.resolveReaderState>>;
 	type OwnerReaderResolution =
+		| { kind: "continuation"; html: string | undefined }
 		| { kind: "redirect"; redirect: Redirect }
 		| { kind: "not-found" }
 		| {
@@ -350,7 +355,7 @@ export function initReaderPageRoutes(deps: Pick<
 		return reader.resolveReaderStateFrom(params, resolved.get(url) ?? { crawl, summary });
 	};
 
-	const openBody = async (req: Request<{ id: string }>, article: SavedArticle) => {
+	const loadSection = async (req: Request<{ id: string }>, article: SavedArticle) => {
 		const section = ownerReaderSection(req, article);
 		const highlightRows = article.bookmark !== undefined ? [] : await deps.listArticleHighlights({
 			userId: article.userId, url: ArticleResourceUniqueId.parse(article.url).value,
@@ -361,8 +366,13 @@ export function initReaderPageRoutes(deps: Pick<
 			!isNativeSurface(req) && req.get(OFFLINE_REQUEST_HEADER) !== "1" && highlightRows.length === 0
 			? await deps.readBookSection({ url: article.url, requested: section.requested, viewer: viewerFor(req.userId) })
 			: undefined;
-		const state = await readerStateOnOpen(req, article, part?.content);
-		return { state, highlightRows, section: { ...section, book: part?.book } };
+		return { highlightRows, section: { ...section, book: part?.book }, content: part?.content };
+	};
+
+	const openBody = async (req: Request<{ id: string }>, article: SavedArticle) => {
+		const { section, highlightRows, content } = await loadSection(req, article);
+		const state = await readerStateOnOpen(req, article, content);
+		return { state, highlightRows, section };
 	};
 
 	const resolveOwnerReader = async (
@@ -375,6 +385,21 @@ export function initReaderPageRoutes(deps: Pick<
 			requesterId: req.userId,
 			query: req.query,
 		});
+
+		// Follow the same owner-only link as Next. A background read must never
+		// append a redirect, mix versions, mark a view or consume a one-shot notice.
+		const revision = req.get(CONTINUE_BOOK_HEADER);
+		if (revision !== undefined && req.method === "GET" && req.get("HX-Request") === "true") {
+			if (result.kind !== "article") return { kind: "continuation", html: undefined };
+			const { section, content } = await loadSection(req, result.article);
+			if (!content || section.book?.revision !== revision || section.book.current !== section.requested) {
+				return { kind: "continuation", html: undefined };
+			}
+			const { url } = result.article;
+			return { kind: "continuation", html: renderBookContinuation({
+				appOrigin: deps.appOrigin, url, readerSection: section, content, presentation: readerPresentationFor(url),
+			}) };
+		}
 
 		if (result.kind === "redirect") {
 			return { kind: "redirect", redirect: result.redirect };
@@ -519,6 +544,14 @@ export function initReaderPageRoutes(deps: Pick<
 
 	const renderOwnerReader: RenderOwnerReader = async (req, res, options) => {
 		const resolved = await resolveOwnerReader(req, { markViewed: options.markViewed });
+		if (resolved.kind === "continuation") {
+			res.vary(CONTINUE_BOOK_HEADER);
+			res.set("Cache-Control", "private, no-store");
+			res.set(READER_SECTION_HEADER, "1");
+			if (resolved.html === undefined) res.status(204).end();
+			else res.type("html").send(resolved.html);
+			return;
+		}
 		if (resolved.kind === "redirect") {
 			sendComponent(req, res, RedirectComponent(resolved.redirect));
 			return;
@@ -554,6 +587,7 @@ export function initReaderPageRoutes(deps: Pick<
 		const bodyBytes = Buffer.byteLength(state.content ?? "");
 		if (!isNativeSurface(req) && ownedArticle.metadata.wordCount >= BOOK_MINIMUM_WORDS) {
 			res.vary(OFFLINE_REQUEST_HEADER);
+			res.vary(CONTINUE_BOOK_HEADER);
 		}
 		if (section.book || bodyBytes > section.thresholdBytes) {
 			res.set(READER_SECTION_HEADER, "1");

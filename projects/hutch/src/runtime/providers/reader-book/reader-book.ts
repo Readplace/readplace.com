@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { type initReadBookLocation, initS3ReadContent, type S3GetObject } from "@packages/article-store";
 import { isPubliclyWithheld, sanitizeArticleHtml, storedArticleBody, type Viewer, type ArticleBody } from "@packages/domain/article";
@@ -36,11 +37,13 @@ export function initPrepareBook(deps: {
 	};
 }
 
+export type PreparedBookSection = BookSection & { revision: string };
+
 export type ReadBookSection = (input: {
 	url: string;
 	requested: number | undefined;
 	viewer: Viewer;
-}) => Promise<{ content: ArticleBody; book: BookSection } | undefined>;
+}) => Promise<{ content: ArticleBody; book: PreparedBookSection } | undefined>;
 
 export function initReadBookSection(deps: {
 	readLocation: ReadLocation;
@@ -53,6 +56,8 @@ export function initReadBookSection(deps: {
 		const book = await deps.readSection({ ...source, requested });
 		if (!book) return undefined;
 		const stored = storedArticleBody({ url, html: book.html, viewer, ownerUserId: undefined });
-		return stored.kind === "article" ? { content: stored.body, book } : undefined;
+		// Only sections of the same immutable candidate can be joined in the browser.
+		const revision = createHash("sha256").update(JSON.stringify(["reader-v1", source.bucket, source.key])).digest("hex");
+		return stored.kind === "article" ? { content: stored.body, book: { ...book, revision } } : undefined;
 	};
 }

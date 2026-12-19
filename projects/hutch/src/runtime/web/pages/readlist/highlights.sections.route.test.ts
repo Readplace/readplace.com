@@ -8,8 +8,10 @@ import {
 	createDefaultTestAppFixture,
 	TEST_APP_ORIGIN,
 } from "@packages/test-fixtures";
+import { JSDOM } from "jsdom";
 import { parseHTML } from "linkedom";
 import { loginAgent, useTestServer } from "../../../test-app";
+import { passageOf } from "../../shared/article-body/highlights/pending-highlight.client";
 
 const useApp = useTestServer({ readerSectionThresholdBytes: 600 });
 
@@ -27,14 +29,14 @@ function doc(html: string): Document {
 	return parseHTML(html).document;
 }
 
-async function savePagedBook(): Promise<{ agent: Agent; articleId: string }> {
+async function savePagedBook(content = PAGED_CONTENT): Promise<{ agent: Agent; articleId: string }> {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	const harness = useApp(fixture);
 	const agent = await loginAgent(harness.server, harness.auth);
 	await agent.post("/queue/save").type("form").send({ url: BOOK_URL });
 	await fixture.articleStore.writeContent({
 		url: BOOK_URL,
-		content: PAGED_CONTENT,
+		content,
 	});
 	await fixture.articleCrawl.markCrawlReady({ url: BOOK_URL });
 	const card = doc((await agent.get("/queue")).text).querySelector(
@@ -70,6 +72,37 @@ function createActionOf(page: Document): string {
 	return action;
 }
 
+async function appendedPages(input: { agent: Agent; articleId: string; first: number }) {
+	const { agent, articleId, first } = input;
+	const opened = doc((await agent.get(first === 1 ? `/queue/${articleId}/view` : sectionPath(articleId, first))).text);
+	const appended = doc((await agent.get(sectionPath(articleId, first + 1))).text);
+	const { document } = new JSDOM("<!doctype html><body></body>").window;
+	const content = document.body;
+	for (const [index, page] of [opened, appended].entries()) {
+		const served = page.querySelector(".article-body__content");
+		assert(served, "both pages must have reader content");
+		const part = document.createElement("div");
+		part.setAttribute("data-book-page", String(first + index));
+		part.innerHTML = served.innerHTML;
+		content.append(part);
+	}
+	const paragraphs = content.querySelectorAll("p");
+	return {
+		action: createActionOf(opened),
+		selection({ start, end }: { start: string; end: string }) {
+			const firstText = Array.from(paragraphs).find((p) => String(p.textContent).includes(start))?.firstChild;
+			const lastText = Array.from(paragraphs).find((p) => String(p.textContent).includes(end))?.firstChild;
+			assert(firstText?.textContent && lastText?.textContent, "the selection must start and end in the book");
+			const range = document.createRange();
+			range.setStart(firstText, firstText.textContent.indexOf(start));
+			range.setEnd(lastText, lastText.textContent.indexOf(end) + end.length);
+			const passage = passageOf({ range, content });
+			assert(passage, "the toolbar must offer to highlight the selection");
+			return { ...passage, origin: "mouse" };
+		},
+	};
+}
+
 function rowsOf(page: Document) {
 	return Array.from(
 		page.querySelectorAll("[data-test-highlight-row]"),
@@ -103,6 +136,46 @@ function highlightIdFrom(location: string): string {
 }
 
 describe("Highlights on a paged article", () => {
+	it("returns to the highlighted page when the original toolbar posts a selection in an appended chapter", async () => {
+		const { agent, articleId } = await savePagedBook();
+		const book = await appendedPages({ agent, articleId, first: 1 });
+
+		const created = await agent.post(book.action).type("form").send(book.selection({ start: "The lighthouse", end: "twice." }));
+
+		expect(created.status).toBe(303);
+		const location: string = created.headers.location;
+		expect(location).toBe(`${sectionPath(articleId, 2)}#${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightIdFrom(location)}`);
+		expect(marksOf(doc((await agent.get(sectionPath(articleId, 2))).text))).toEqual([CHAPTER_TWO_SENTENCE]);
+	});
+
+	it("uses the right copy of a repeated chapter for a selection crossing into the next page", async () => {
+		const repeated = `<h2>Refrain</h2><p>${"word ".repeat(90)}Last light.</p>`;
+		const { agent, articleId } = await savePagedBook(`${repeated}${repeated}<h2>Dawn</h2><p>First light.</p>`);
+		const book = await appendedPages({ agent, articleId, first: 2 });
+
+		const created = await agent.post(book.action).type("form").send(book.selection({ start: "Last light.", end: "First light." }));
+
+		expect(created.status).toBe(303);
+		const location: string = created.headers.location;
+		expect(location).toBe(`${sectionPath(articleId, 2)}#${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightIdFrom(location)}`);
+		const marked = async (section: number) => marksOf(doc((await agent.get(sectionPath(articleId, section))).text));
+		expect(await marked(1)).toEqual([]);
+		expect(await marked(2)).toEqual(["Last light."]);
+		expect(await marked(3)).toEqual(["Dawn", "First light."]);
+	});
+
+	it("lands the note dialog on the newly marked chapter when opening from the middle of a book", async () => {
+		const { agent, articleId } = await savePagedBook(`${PAGED_CONTENT}<h2>Chapter 3</h2><p>Home at last.</p>`);
+		const book = await appendedPages({ agent, articleId, first: 2 });
+
+		const response = await agent.post(book.action).set("HX-Request", "true").type("form")
+			.send({ ...book.selection({ start: "Home", end: "last." }), answer: "dialog", note: "Ending" });
+
+		expect(response.status).toBe(204);
+		expect(JSON.parse(response.headers["hx-location"]).path).toBe(sectionPath(articleId, 3));
+		expect(marksOf(doc((await agent.get(sectionPath(articleId, 3))).text))).toEqual(["Home at last."]);
+	});
+
 	it("posts the toolbar's create form to the section the reader is on", async () => {
 		const { agent, articleId } = await savePagedBook();
 

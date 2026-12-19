@@ -41,6 +41,7 @@ import {
 	initInMemoryOnboardingSignals,
 } from "@packages/test-fixtures/providers/onboarding-signals";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
+import { initInMemoryReadBookSection } from "./reader-book/in-memory-reader-book";
 import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highlights";
 import type { ExtractPdf } from "@packages/crawl-article";
 import {
@@ -596,7 +597,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		createHighlight: highlights.createHighlight,
 		deleteHighlight: highlights.deleteHighlight,
 		updateHighlightNote: highlights.updateHighlightNote,
-		readBookSection: async () => undefined,
+		readBookSection: initInMemoryReadBookSection(articleStore.readContent),
 		readArticleContent: initReadArticleContent({
 			storageProviderQueryOrder: [articleStore.readContent],
 			findItemOwner: articleStore.findItemOwner,
