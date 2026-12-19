@@ -964,6 +964,118 @@ class ReadingListViewModelTest {
 	 * app adds its own capability marker on top, so the page comes back chromeless
 	 * with a deep link the sheet can execute. Both markers must survive. */
 	@Test
+	fun `a row's reader and a collection link open with their own purpose`() = runTest {
+		val viewModel = viewModel()
+
+		viewModel.open(SirenLink(rel = listOf("save"), href = "/save", title = "Save a link"))
+
+		assertEquals(ReaderSheetPurpose.Page, viewModel.state.value.readerPresentation?.purpose)
+	}
+
+	@Test
+	fun `upload recovery opens the advertised href in the sheet as a recovery, with no row attached`() = runTest {
+		val viewModel = viewModel()
+
+		viewModel.openUploadRecovery(
+			SirenLink(rel = listOf("upload-again"), href = "/upload?utm_source=app-card&utm_medium=internal&utm_content=failed-card", title = null),
+		)
+
+		val presentation = checkNotNull(viewModel.state.value.readerPresentation)
+		assertEquals(
+			"${server.baseUrl}/upload?utm_source=app-card&utm_medium=internal&utm_content=failed-card&shell=app",
+			presentation.readerUrl,
+		)
+		assertEquals(ReaderSheetPurpose.UploadRecovery, presentation.purpose)
+		assertNull("the recovery names no article", presentation.articleId)
+	}
+
+	@Test
+	fun `a recovery sheet stays on its upload steps and closes on the return to the list, where a page sheet would load it`() = runTest {
+		val viewModel = viewModel()
+		val link = SirenLink(rel = listOf("upload-again"), href = "/upload", title = null)
+		viewModel.openUploadRecovery(link)
+		val recovery = checkNotNull(viewModel.state.value.readerPresentation)
+		viewModel.open(link)
+		val page = checkNotNull(viewModel.state.value.readerPresentation)
+		val decide = { presentation: ReaderPresentation, path: String ->
+			presentation.decideNavigation("${server.baseUrl}$path", true, false, presentation.readerUrl)
+		}
+
+		assertEquals(
+			listOf(ReaderNavigationDecision.Allow, ReaderNavigationDecision.Close, ReaderNavigationDecision.Allow),
+			listOf(decide(recovery, "/upload/abc/received"), decide(recovery, "/queue"), decide(page, "/queue")),
+		)
+	}
+
+	@Test
+	fun `a row's reader opens as an article`() = runTest {
+		server.handle { record ->
+			when (record.path) {
+				"/" -> Stub.redirect(to = "/queue")
+				"/queue" -> Stub.json(200, Fixtures.collection(listOf(Fixtures.article("a1"))))
+				else -> Stub.json(404, "{}")
+			}
+		}
+		val viewModel = viewModel()
+		viewModel.refresh()
+
+		viewModel.openReader(viewModel.state.value.articles.single())
+
+		assertEquals(ReaderSheetPurpose.Article, viewModel.state.value.readerPresentation?.purpose)
+	}
+
+	@Test
+	fun `closing a recovery sheet after Continue keeps the unread tab and depth, shows the new upload and keeps the failed one`() = runTest {
+		assertEquals(listOf("n1", "f1", "u2", "u3", "u4"), idsAfterRecovery(continued = true))
+	}
+
+	@Test
+	fun `closing a recovery sheet before Continue shows nothing new`() = runTest {
+		assertEquals(listOf("f1", "u2", "u3", "u4"), idsAfterRecovery(continued = false))
+	}
+
+	private suspend fun TestScope.idsAfterRecovery(continued: Boolean): List<String> {
+		var uploaded = false
+		server.handle { record ->
+			val query = record.request.url.query.orEmpty()
+			when {
+				record.path == "/" -> Stub.redirect(to = "/queue?status=unread")
+				record.path == "/queue" && query.contains("page=2") ->
+					Stub.json(
+						200,
+						Fixtures.collection(
+							listOf(Fixtures.article("u3"), Fixtures.article("u4")),
+							page = 2,
+							tabsJson = Fixtures.statusTabs(current = "unread"),
+						),
+					)
+				record.path == "/queue" -> {
+					val first = if (uploaded) listOf("n1", "f1", "u2") else listOf("f1", "u2")
+					Stub.json(
+						200,
+						Fixtures.collection(first.map { Fixtures.article(it) }, extraLinks = NEXT_LINK, tabsJson = Fixtures.statusTabs(current = "unread")),
+					)
+				}
+				else -> Stub.json(404, "{}")
+			}
+		}
+		val viewModel = viewModel()
+		viewModel.refresh()
+		viewModel.loadMore()
+		assertEquals("precondition: two pages of the unread tab", listOf("f1", "u2", "u3", "u4"), viewModel.articleIds)
+		val tab = viewModel.selectedTabHref
+
+		viewModel.openUploadRecovery(SirenLink(rel = listOf("upload-again"), href = "/upload", title = null))
+		uploaded = continued
+		viewModel.closeReader()
+		viewModel.handleWebSheetDismissal()
+
+		assertEquals("the tab is kept", tab, viewModel.selectedTabHref)
+		assertNull(viewModel.state.value.readerPresentation)
+		return viewModel.articleIds
+	}
+
+	@Test
 	fun `open(link) keeps the server's own query and adds the app-shell marker`() = runTest {
 		val viewModel = viewModel()
 
