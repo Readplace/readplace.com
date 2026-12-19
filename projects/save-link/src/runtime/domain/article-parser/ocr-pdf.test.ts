@@ -1006,6 +1006,26 @@ describe("initOcrPdf — reusing a reader's complete parse", () => {
 		expect(reused).not.toContain("reader-1");
 	});
 
+	it("retains a confident scan's uncertain layout marker when reusing a stored parse", async () => {
+		const { keepParsedPdf, kept } = recordingKeep();
+		const ocr = makeOcr({
+			invokePageOcr: async () => ({
+				ok: true, html: tesseractParagraph("column text"),
+				recognition: { script: "Latin", confidence: 95, letters: 450, uncertainLayout: true },
+			}),
+			findParsedPdf: async () => kept[0],
+			keepParsedPdf,
+		});
+		const input = { buffer: pdf, url, scope: accountScope, chargeOcrPages: allowOcrPages };
+		const original = await ocr(input);
+		expect(original).toMatchObject({
+			kind: "fetched",
+			html: expect.stringContaining('<section><p class="pdf-source pdf-layout">1</p><p class="ocr-tesseract">column text</p></section>'),
+		});
+		expect(await ocr(input)).toEqual(original);
+		expect(kept).toHaveLength(1);
+	});
+
 	it("never looks up or keeps a parse for a crawled PDF", async () => {
 		const findParsedPdf = jest.fn<ReturnType<FindParsedPdf>, Parameters<FindParsedPdf>>(async () => ({ html: "<p>stored</p>", title: "Stored" }));
 		const { keepParsedPdf, kept } = recordingKeep();
@@ -1296,26 +1316,53 @@ describe("positioned pages and OCR in the same file", () => {
 				if (script) return { ok: false, error: new Error("retry unavailable") };
 				const bad = pageIndices[0] === 1;
 				return { ok: true, html: tesseractParagraph(bad ? "original" : "трава"),
-					recognition: { script: bad ? "Latin" : "Cyrillic", confidence: bad ? 17 : 84, letters: 400 } };
+					recognition: { script: bad ? "Latin" : "Cyrillic", confidence: bad ? 17 : 84, letters: 400, uncertainLayout: bad } };
 			},
 		});
 		const result = await ocr(input);
-		expect(result).toMatchObject({ kind: "fetched", html: expect.stringContaining('<p class="pdf-source">2</p><p class="ocr-tesseract">original</p>') });
+		expect(result).toMatchObject({ kind: "fetched", html: expect.stringContaining('<section><p class="pdf-source">2</p><p class="ocr-tesseract">original</p></section>') });
 	});
 
-	it("retries before the single cleanup pass, using neighbouring scripts", async () => {
+	it.each([
+		{ letters: 299, needsImage: false },
+		{ letters: 400, needsImage: true },
+	])("keeps just the original image marker for overlapping layout evidence %o", async ({ letters, needsImage }) => {
+		const result = await makeOcr({
+			invokePageOcr: async () => ({
+				ok: true, html: tesseractParagraph("column text"), needsImage,
+				recognition: { script: "Latin", confidence: 90, letters, uncertainLayout: true },
+			}),
+		})(input);
+		expect(result).toMatchObject({
+			kind: "fetched",
+			html: expect.stringContaining('<section><p class="pdf-source">1</p><p class="ocr-tesseract">column text</p></section>'),
+		});
+	});
+
+	it.each([true, false])("uses only the winning retry's layout (%s) before the single cleanup pass", async uncertainLayout => {
 		const cleanup = jest.fn(stubCleanupPassthrough);
 		const ocr = makeOcr({
 			extractPdfMetadata: stubMetadata({ numPages: 3 }),
 			invokePageOcr: async ({ pageIndices, script }) => {
 				const bad = pageIndices[0] === 1 && !script;
-				return { ok: true, html: tesseractParagraph(bad ? "wrong" : "трава"),
-					recognition: { script: bad ? "Latin" : "Cyrillic", confidence: bad ? 17 : 84, letters: 400 } };
+				const text = pageIndices[0] === 1 ? "трава" : "лес";
+				return {
+					ok: true, html: tesseractParagraph(bad ? "wrong" : text),
+					recognition: {
+						script: bad ? "Latin" : "Cyrillic", confidence: bad ? 17 : 84,
+						letters: 400, uncertainLayout: bad ? !uncertainLayout : uncertainLayout,
+					},
+				};
 			},
 			invokePageLlmCleanup: cleanup,
 		});
 		const result = await ocr(input);
-		expect(result).toMatchObject({ kind: "fetched", html: expect.not.stringContaining("wrong") });
+		const marker = uncertainLayout ? '<p class="pdf-source pdf-layout">2</p>' : "";
+		const text = tesseractParagraph("трава");
+		expect(result).toMatchObject({
+			kind: "fetched",
+			html: expect.stringContaining(`<section>${marker}${text}</section>`),
+		});
 		expect(cleanup).toHaveBeenCalledTimes(3);
 	});
 });

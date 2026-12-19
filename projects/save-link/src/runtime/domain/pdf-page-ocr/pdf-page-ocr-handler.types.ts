@@ -10,7 +10,7 @@ export type RunPageOcr = (params: {
 export type RecognizePage = (params: {
 	pngBuffer: Buffer;
 	script?: OcrScriptPack;
-}) => Promise<{ html: string; script: OcrScriptPack; confidence: number; letters: number }>;
+}) => Promise<{ html: string; script: OcrScriptPack; confidence: number; letters: number; uncertainLayout: boolean }>;
 
 export type ReadPositionedPage = (params: {
 	buffer: Buffer;

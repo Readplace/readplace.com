@@ -42,6 +42,7 @@ const RecognizedPageSchema = z.object({
 		script: z.enum(OCR_SCRIPT_PACKS),
 		confidence: z.number().min(0).max(100),
 		letters: z.number().int().nonnegative(),
+		uncertainLayout: z.boolean().default(false),
 	}).optional(),
 }).and(z.union([
 	z.object({

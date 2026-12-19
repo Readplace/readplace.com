@@ -155,7 +155,7 @@ describe("page layout extraction", () => {
 	const input = { pdfS3Key: "staged", pageIndices: [2], dpi: 300, layout: true };
 	const layout = { heights: [], fonts: [], headings: [], indents: [] };
 	const native = { layout, html: "<table><tr><td>Ā</td></tr></table>", needsImage: true };
-	const measured = { html: "<p>word</p>", confidence: 44, letters: 4, script: "Latin" as const };
+	const measured = { html: "<p>word</p>", confidence: 44, letters: 4, script: "Latin" as const, uncertainLayout: true };
 	const defaults = {
 		logger: noopLogger,
 		downloadStagedPdf: stubDownload(Buffer.from("pdf")),
@@ -176,13 +176,21 @@ describe("page layout extraction", () => {
 		const handler = initPdfPageOcrHandler({ ...defaults, readPositionedPage: async () => undefined });
 		const result = await handler(input);
 		expect(PdfPageOcrOutputSchema.parse(result)).toEqual({
-			html: measured.html, recognition: { confidence: 44, letters: 4, script: "Latin" },
+			html: measured.html, recognition: { confidence: 44, letters: 4, script: "Latin", uncertainLayout: true },
 		});
 	});
 
 	it("keeps the positioned text from a worker that predates layout evidence", () => {
 		const page = { html: native.html, positioned: true, needsImage: true };
 		expect(PdfPageOcrOutputSchema.parse(page)).toEqual({ ...page, layout });
+	});
+
+	it("keeps the original scan policy when a worker sends only confidence and letter counts", () => {
+		const recognition = { confidence: 75, letters: 310, script: "Latin" };
+		const html = measured.html;
+		expect(PdfPageOcrOutputSchema.parse({ html, recognition })).toEqual({
+			html, recognition: { ...recognition, uncertainLayout: false },
+		});
 	});
 
 	it("still recognises pages if positioned extraction fails", async () => {

@@ -97,9 +97,12 @@ export function initPopplerPages(run: RunPoppler) {
 						const image = document.createElement("img");
 						image.alt = `PDF · ${number}`;
 						image.src = await savePdfImage(jpeg);
-						const caption = document.createElement("figcaption");
-						caption.textContent = image.alt;
-						figure.append(image, caption);
+						figure.append(image);
+						if (!marker.classList.contains("pdf-layout")) {
+							const caption = document.createElement("figcaption");
+							caption.textContent = image.alt;
+							figure.append(caption);
+						}
 						marker.replaceWith(figure);
 					} catch {
 						marker.remove();

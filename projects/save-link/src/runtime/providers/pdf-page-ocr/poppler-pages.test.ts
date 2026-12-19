@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { parseHTML } from "linkedom";
 import { noopLogger } from "@packages/logger";
 import { initPopplerPages } from "./poppler-pages";
 
@@ -70,6 +71,25 @@ it("renders a bounded JPEG against the original file and cleans it up", async ()
 	expect(rendered).toContain('</figure><p>after</p>');
 	expect(savePdfImage).toHaveBeenCalledWith(Buffer.from("jpeg"));
 	await expect(readFile(path)).rejects.toThrow();
+});
+
+it("retains the alt text on both images and adds a visible caption only for the original marker", async () => {
+	const provider = initPopplerPages(async () => Buffer.from("jpeg"));
+	const html = '<html><body><section><p class="pdf-source">1</p><p>first</p></section>'
+		+ '<section><p class="pdf-source pdf-layout">2</p><p>second</p></section></body></html>';
+	const rendered = await provider.renderPageImages({ html, buffer, savePdfImage: async () => "https://cdn.example/scan.jpg", logger: noopLogger });
+	const { document } = parseHTML(rendered);
+	expect(Array.from(document.querySelectorAll("section > figure > img"), image => image.getAttribute("alt"))).toEqual(["PDF · 1", "PDF · 2"]);
+	expect(document.body.textContent).toBe("PDF · 1firstsecond");
+});
+
+it("leaves the OCR text alone when storage rejects a layout image", async () => {
+	const provider = initPopplerPages(async () => Buffer.from("jpeg"));
+	const html = '<html><body><section><p class="pdf-source pdf-layout">2</p><p>second</p></section></body></html>';
+	const savePdfImage = jest.fn(async () => { throw new Error("storage full"); });
+	const rendered = await provider.renderPageImages({ html, buffer, savePdfImage, logger: noopLogger });
+	expect(savePdfImage).toHaveBeenCalledWith(Buffer.from("jpeg"));
+	expect(rendered).toContain("<section><p>second</p></section>");
 });
 
 it("preserves text without dangling images if rendering or storage fails", async () => {
