@@ -153,7 +153,8 @@ describe("initPdfPageOcrHandler", () => {
 
 describe("page layout extraction", () => {
 	const input = { pdfS3Key: "staged", pageIndices: [2], dpi: 300, layout: true };
-	const native = { html: "<table><tr><td>Ā</td></tr></table>", needsImage: true };
+	const layout = { heights: [], fonts: [], headings: [], indents: [] };
+	const native = { layout, html: "<table><tr><td>Ā</td></tr></table>", needsImage: true };
 	const measured = { html: "<p>word</p>", confidence: 44, letters: 4, script: "Latin" as const };
 	const defaults = {
 		logger: noopLogger,
@@ -166,7 +167,8 @@ describe("page layout extraction", () => {
 	it("passes the table through without rasterising or running OCR", async () => {
 		const render = jest.fn();
 		const handler = initPdfPageOcrHandler({ ...defaults, renderPdfPageToPng: render });
-		expect(await handler(input)).toEqual({ html: native.html, positioned: true, needsImage: true });
+		const message = JSON.stringify(await handler(input));
+		expect(PdfPageOcrOutputSchema.parse(JSON.parse(message))).toEqual({ ...native, positioned: true });
 		expect(render).not.toHaveBeenCalled();
 	});
 
@@ -176,6 +178,11 @@ describe("page layout extraction", () => {
 		expect(PdfPageOcrOutputSchema.parse(result)).toEqual({
 			html: measured.html, recognition: { confidence: 44, letters: 4, script: "Latin" },
 		});
+	});
+
+	it("keeps the positioned text from a worker that predates layout evidence", () => {
+		const page = { html: native.html, positioned: true, needsImage: true };
+		expect(PdfPageOcrOutputSchema.parse(page)).toEqual({ ...page, layout });
 	});
 
 	it("still recognises pages if positioned extraction fails", async () => {

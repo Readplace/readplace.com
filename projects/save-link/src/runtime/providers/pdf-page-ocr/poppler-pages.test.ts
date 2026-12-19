@@ -13,7 +13,7 @@ it("reads one positioned page and preserves significant images", async () => {
 		if (command === "pdfimages") return raster;
 		return page;
 	});
-	expect(await provider.readPositionedPage({ buffer, pageIndex: 2 })).toEqual({ html: `<p>${visible}</p>`, needsImage: true });
+	expect(await provider.readPositionedPage({ buffer, pageIndex: 2 })).toEqual({ html: `<p>${visible}</p>`, needsImage: true, layout: { heights: [[8, 1]], fonts: [], headings: [], indents: [] } });
 });
 
 it("avoids mistaking small logos for diagrams or blank pages for prose", async () => {
@@ -22,6 +22,37 @@ it("avoids mistaking small logos for diagrams or blank pages for prose", async (
 	expect(await provider.readPositionedPage({ buffer, pageIndex: 0 })).toMatchObject({ needsImage: false });
 	const scan = initPopplerPages(async () => Buffer.from("<page/>"));
 	expect(await scan.readPositionedPage({ buffer, pageIndex: 0 })).toBeUndefined();
+});
+
+it("keeps the native text and asks for an image when font extraction fails", async () => {
+	const provider = initPopplerPages(async command => {
+		if (command === "pdftotext") return page;
+		throw new Error("font data unavailable");
+	});
+	expect(await provider.readPositionedPage({ buffer, pageIndex: 0 })).toEqual({
+		html: `<p>${visible}</p>`,
+		needsImage: true,
+		layout: { heights: [[8, 1]], fonts: [], headings: [], indents: [] },
+	});
+});
+
+it("defers to OCR for pages with an insufficient text layer", async () => {
+	const provider = initPopplerPages(async () => Buffer.from(page.toString().replace(visible, "3")));
+	expect(await provider.readPositionedPage({ buffer, pageIndex: 0 })).toBeUndefined();
+});
+
+it("does not run Latin glyph verification on a non-Latin page", async () => {
+	const text = "本页完全由汉字组成并且没有需要单独检查的任何拉丁文字";
+	const provider = initPopplerPages(async command => {
+		if (command === "pdftotext") return Buffer.from(page.toString().replace(visible, text));
+		if (command === "pdftohtml") return Buffer.from("<page><text>�</text></page>");
+		expect(command).toBe("pdfimages");
+		return Buffer.alloc(0);
+	});
+	expect(await provider.readPositionedPage({ buffer, pageIndex: 0 })).toMatchObject({
+		html: `<p>${text}</p>`,
+		needsImage: false,
+	});
 });
 
 it("renders a bounded JPEG against the original file and cleans it up", async () => {
@@ -76,7 +107,7 @@ describe("missing glyphs in the PDF text layer", () => {
 		[prefix + suffix.replace("om", "ware"), match.replace("60", "30").replace("48", "78").replace("from", "software"), "software"],
 	])("repairs only the missing letters in %s", async (words, tsv, expected) => {
 		const result = await provider(words, tsv).readPositionedPage(input);
-		expect(result).toEqual({ html: `<p>${expected} Text in section 3.2 reads 96.11%.</p>`, needsImage: true });
+		expect(result).toMatchObject({ html: `<p>${expected} Text in section 3.2 reads 96.11%.</p>`, needsImage: true });
 	});
 
 	it.each([
@@ -90,11 +121,51 @@ describe("missing glyphs in the PDF text layer", () => {
 		`${match}\n${match}`,
 	])("preserves original text for uncertain OCR %s", async tsv => {
 		const result = await provider(suffix, tsv).readPositionedPage(input);
-		expect(result).toEqual({ html: "<p>om Text in section 3.2 reads 96.11%.</p>", needsImage: true });
+		expect(result).toMatchObject({ html: "<p>om Text in section 3.2 reads 96.11%.</p>", needsImage: true });
+	});
+
+	it("locates a paragraph break using the same repaired letters as the rendered text", async () => {
+		const first = "An introductory paragraph with enough text to establish the position of an indented sentence on the next line.";
+		const xml = `<page height="600"><block>
+			<line xMin="0"><word xMin="0" xMax="200" yMin="0" yMax="10">${first}</word></line>
+			<line xMin="8"><word xMin="8" xMax="17" yMin="10" yMax="20">Data</word>${suffix}
+			<word xMin="40" xMax="96" yMin="10" yMax="20">documents.</word></line>
+			<line xMin="0"><word xMin="0" xMax="100" yMin="20" yMax="30">More text.</word></line>
+		</block></page>`;
+		const pages = initPopplerPages(async command => {
+			if (command === "pdftotext") return Buffer.from(xml);
+			if (command === "pdftohtml") return glyph;
+			return Buffer.from(match);
+		});
+		const result = await pages.readPositionedPage(input);
+		expect(result?.html).toContain("Data from documents.");
+		expect(result?.layout.indents).toEqual([
+			{ paragraph: 0, offset: first.length, height: 10, indent: 8, returnShift: 0 },
+		]);
 	});
 
 	it("keeps the native page when the missing glyph has no adjoining letters", async () => {
 		expect(await provider("", match).readPositionedPage(input)).toMatchObject({ html: "<p>Text in section 3.2 reads 96.11%.</p>" });
+	});
+
+	it("locates a paragraph break using the same repaired letters as the rendered text", async () => {
+		const first = "An introductory paragraph with enough text to establish the position of an indented sentence on the next line.";
+		const xml = `<page height="600"><block>
+			<line xMin="0"><word xMin="0" xMax="200" yMin="0" yMax="10">${first}</word></line>
+			<line xMin="8"><word xMin="8" xMax="17" yMin="10" yMax="20">Data</word>${suffix}
+			<word xMin="40" xMax="96" yMin="10" yMax="20">documents.</word></line>
+			<line xMin="0"><word xMin="0" xMax="100" yMin="20" yMax="30">More text.</word></line>
+		</block></page>`;
+		const pages = initPopplerPages(async command => {
+			if (command === "pdftotext") return Buffer.from(xml);
+			if (command === "pdftohtml") return glyph;
+			return Buffer.from(match);
+		});
+		const result = await pages.readPositionedPage(input);
+		expect(result?.html).toContain("Data from documents.");
+		expect(result?.layout.indents).toEqual([
+			{ paragraph: 0, offset: first.length, height: 10, indent: 8, returnShift: 0 },
+		]);
 	});
 
 	it("keeps the native page and requests its image when verification fails", async () => {
@@ -103,6 +174,6 @@ describe("missing glyphs in the PDF text layer", () => {
 			if (command === "pdftohtml") return glyph;
 			throw new Error("no raster");
 		});
-		expect(await reader.readPositionedPage(input)).toEqual({ html: "<p>om Text in section 3.2 reads 96.11%.</p>", needsImage: true });
+		expect(await reader.readPositionedPage(input)).toMatchObject({ html: "<p>om Text in section 3.2 reads 96.11%.</p>", needsImage: true });
 	});
 });

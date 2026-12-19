@@ -1,14 +1,16 @@
+import assert from "node:assert";
 import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { parseHTML } from "linkedom";
+import { DOMParser, parseHTML } from "linkedom";
 import { MAX_PDF_PAGES, type SavePdfImage } from "@packages/crawl-article";
 import type { Logger } from "@packages/logger";
 import type { ReadPositionedPage } from "../../domain/pdf-page-ocr/pdf-page-ocr-handler.types";
 import { recoverGlyphs } from "./recover-glyphs";
 import { positionedText } from "./positioned-text";
+import { nativePageLayout } from "./native-page-layout";
 
 type RunPoppler = (command: string, args: string[]) => Promise<Buffer>;
 
@@ -32,10 +34,7 @@ function hasFigures(list: string): boolean {
 }
 
 export function initPopplerPages(run: RunPoppler) {
-	async function checkGlyphs({ path, range, xml }: { path: string; range: string[]; xml: string }) {
-		if (!/<word\b[^>]*>[^<]*\p{Script=Latin}/u.test(xml)) return undefined;
-		const layout = await run("pdftohtml", [...range, "-xml", "-stdout", "-i", "-nomerge", "-zoom", "1", path]);
-		const glyphs = layout.toString("utf8");
+	async function checkGlyphs({ path, range, xml, glyphs }: { path: string; range: string[]; xml: string; glyphs: string }) {
 		if (!glyphs.includes(">�</text>")) return undefined;
 		return recoverGlyphs({
 			xml,
@@ -54,12 +53,23 @@ export function initPopplerPages(run: RunPoppler) {
 		const range = ["-f", number, "-l", number];
 		const output = await run("pdftotext", [...range, "-bbox-layout", "-enc", "UTF-8", path, "-"]);
 		const xml = output.toString("utf8").replace(/[\u2474-\u249B]/gu, digit => digit.normalize("NFKC"));
-		const verified = await checkGlyphs({ path, range, xml }).catch(() => xml);
-		const text = positionedText(verified ?? xml);
+		const parser = new DOMParser();
+		const doc = parser.parseFromString(xml, "text/xml");
+		const page = doc.querySelector("page");
+		if (!page?.querySelector("word")) return undefined;
+		const glyphs = await run("pdftohtml", [...range, "-xml", "-stdout", "-i", "-nomerge", "-zoom", "1", path])
+			.then(data => data.toString("utf8")).catch(() => "");
+		const verified = /\p{Script=Latin}/u.test(page.textContent)
+			? await checkGlyphs({ path, range, xml, glyphs }).catch(() => xml) : undefined;
+		const source = verified ? parser.parseFromString(verified, "text/xml") : doc;
+		const text = positionedText(source);
 		if (!text) return undefined;
-		if (verified || text.needsImage) return { ...text, needsImage: true };
+		const sourcePage = source.querySelector("page");
+		assert(sourcePage);
+		const layout = nativePageLayout({ page: sourcePage, pageIndex, fontXml: glyphs, html: text.html });
+		if (!glyphs || verified || text.needsImage) return { ...text, layout, needsImage: true };
 		const images = await run("pdfimages", [...range, "-list", path]);
-		return { ...text, needsImage: hasFigures(images.toString("utf8")) };
+		return { ...text, layout, needsImage: hasFigures(images.toString("utf8")) };
 	});
 
 	async function renderPageImages(input: {

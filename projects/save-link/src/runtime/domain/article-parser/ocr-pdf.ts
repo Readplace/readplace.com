@@ -3,6 +3,7 @@ import type { ExtractPdf, ExtractPdfMetadata, ParsedPdfScope, PdfExtractResult }
 import { deriveTitleFromUrl, escapeHtmlText, MAX_PDF_BYTES, MAX_PDF_PAGES } from "@packages/crawl-article";
 import type { Logger } from "@packages/logger";
 import { retriable } from "@packages/retriable";
+import { restoreNativeLayout } from "./restore-native-layout";
 import { retryPage } from "./retry-ocr";
 import { OcrImageTooLarge, type RecognizedPage } from "../pdf-page-ocr/pdf-page-ocr-output";
 import { normalizeUnknownError } from "./normalize-error";
@@ -351,9 +352,14 @@ export function initOcrPdf(deps: {
 					onProgress?.({ partIndex: htmlConvertCompletedParts, partCount: cleaningCount, stage: "comprehensive-cleaning" });
 				});
 
-				const fragments = outcomes.map((outcome) => {
+				const nativeHtml = restoreNativeLayout(outcomes.map(outcome =>
+					outcome.ok && outcome.positioned ? outcome : undefined,
+				));
+				const fragments = outcomes.map((outcome, index) => {
 					if (!outcome.ok) return renderFailedChunkPlaceholder(outcome.pageIndices);
-					const html = outcome.positioned ? outcome.html : htmlByPageIndex.get(outcome.pageIndices[0]);
+					const html = outcome.positioned
+						? nativeHtml.get(index) ?? outcome.html
+						: htmlByPageIndex.get(outcome.pageIndices[0]);
 					assert(html !== undefined, "ok outcome must have html after stage 3");
 					const scan = outcome.recognition;
 					const preserve = outcome.needsImage || (scan && (scan.letters < 300 || scan.confidence < 60));

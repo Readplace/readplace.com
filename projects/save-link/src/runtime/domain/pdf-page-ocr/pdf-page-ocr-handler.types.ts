@@ -1,4 +1,5 @@
 import type { OcrScriptPack } from "@packages/crawl-article";
+import type { NativePageLayout } from "./pdf-page-ocr-output";
 
 export type DownloadStagedPdf = (params: { key: string }) => Promise<Buffer>;
 
@@ -14,4 +15,4 @@ export type RecognizePage = (params: {
 export type ReadPositionedPage = (params: {
 	buffer: Buffer;
 	pageIndex: number;
-}) => Promise<{ html: string; needsImage: boolean } | undefined>;
+}) => Promise<{ html: string; needsImage: boolean; layout: NativePageLayout } | undefined>;

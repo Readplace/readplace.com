@@ -8,16 +8,48 @@ export class OcrImageTooLarge extends Error {
 	}
 }
 
+const NativePageLayoutSchema = z.object({
+	heights: z.array(z.tuple([z.number(), z.number()])),
+	fonts: z.array(z.object({
+		style: z.string(),
+		size: z.number(),
+		characters: z.number(),
+		numbers: z.array(z.string()),
+	})),
+	headings: z.array(z.object({
+		paragraph: z.number().int().nonnegative(),
+		pair: z.boolean(),
+		style: z.string(),
+		number: z.string().nullable(),
+		title: z.boolean(),
+		standalone: z.boolean(),
+	})),
+	indents: z.array(z.object({
+		paragraph: z.number().int().nonnegative(),
+		offset: z.number().int().nonnegative(),
+		indent: z.number(),
+		height: z.number(),
+		returnShift: z.number().nullable(),
+	})),
+});
+
+export type NativePageLayout = z.infer<typeof NativePageLayoutSchema>;
+
 const RecognizedPageSchema = z.object({
 	html: z.string(),
-	positioned: z.literal(true).optional(),
 	needsImage: z.boolean().optional(),
 	recognition: z.object({
 		script: z.enum(OCR_SCRIPT_PACKS),
 		confidence: z.number().min(0).max(100),
 		letters: z.number().int().nonnegative(),
 	}).optional(),
-});
+}).and(z.union([
+	z.object({
+		positioned: z.literal(true),
+		layout: NativePageLayoutSchema.default({ heights: [], fonts: [], headings: [], indents: [] }),
+	}),
+	z.object({ positioned: z.undefined().optional() }),
+]));
 
 export type RecognizedPage = z.infer<typeof RecognizedPageSchema>;
 
