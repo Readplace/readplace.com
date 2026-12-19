@@ -2,6 +2,10 @@
   <button class="btn btn--secondary btn--s highlight-toolbar__button" type="button" data-highlight-toolbar-button data-highlight-form="{{createFormSelector}}" data-highlight-commit="submit" data-test-action="highlight">{{t "articleBody.highlightToolbar.highlight"}}</button>
   <button class="btn btn--secondary btn--s highlight-toolbar__button{{#if local}} highlight-note__trigger{{/if}}" type="button" data-highlight-toolbar-button data-highlight-form="{{noteFormSelector}}" data-highlight-commit="dialog" data-test-action="add-note">{{t "articleBody.highlightToolbar.addNote"}}</button>
 </div>
+<div class="highlight-selecting" role="group" aria-labelledby="highlight-selecting-hint" data-highlight-selecting-bar data-test-highlight-selecting hidden>
+  <p class="highlight-selecting__hint" id="highlight-selecting-hint">{{t "articleBody.highlightSelecting.hint"}}</p>
+  <button class="btn btn--neutral btn--s" type="button" aria-describedby="highlight-selecting-hint" data-highlight-selecting-done data-test-action="highlight-selecting-done">{{t "articleBody.highlightSelecting.done"}}</button>
+</div>
 <form class="highlight-toolbar__form"{{#if local}} method="dialog" data-highlight-local="create"{{else}} method="POST" action="{{createUrl}}" hx-boost="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none"{{#unless pushesHistory}} hx-push-url="false"{{/unless}} hx-disabled-elt="[data-highlight-toolbar-button]"{{/if}} hidden data-highlight-create-form data-test-highlight-create-form>
   <input type="hidden" name="exact" value="">
   <input type="hidden" name="start" value="">

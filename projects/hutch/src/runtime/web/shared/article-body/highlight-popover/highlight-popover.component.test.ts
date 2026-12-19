@@ -35,6 +35,7 @@ describe("renderHighlightPopoverPanel", () => {
 		assert.deepEqual(actionsOf(panel), [
 			"highlight-panel-note",
 			"highlight-panel-copy",
+			"highlight-panel-select-text",
 			"highlight-panel-note-delete",
 			"highlight-panel-delete",
 		]);
@@ -75,8 +76,24 @@ describe("renderHighlightPopoverPanel", () => {
 
 		assert.equal(panel.hasAttribute("aria-describedby"), false);
 		assert.equal(panel.querySelector("[data-highlight-note-text]"), null);
-		assert.deepEqual(actionsOf(panel), ["highlight-panel-note", "highlight-panel-copy", "highlight-panel-delete"]);
+		assert.deepEqual(actionsOf(panel), ["highlight-panel-note", "highlight-panel-copy", "highlight-panel-select-text", "highlight-panel-delete"]);
 		assert.equal(panel.querySelector('[data-test-action="highlight-panel-note"]')?.textContent?.trim(), "Add note");
+	});
+
+	it("offers Select text as a menu row with its text-selection glyph, left to the client to show on touch readers", () => {
+		const panel = parse(renderHighlightPopoverPanel({ highlightId: HIGHLIGHT_ID, note: undefined, quote: "the passage", share: undefined })).getElementById(
+			`manage-highlight-${HIGHLIGHT_ID}`,
+		);
+		assert(panel);
+		const item = panel.querySelector('[data-test-action="highlight-panel-select-text"]');
+		assert(item);
+
+		assert.equal(item.getAttribute("type"), "button");
+		assert.equal(item.classList.contains("menu__item"), true);
+		assert.equal(item.classList.contains("highlight-popover__select-text"), true);
+		assert.equal(item.hasAttribute("data-highlight-select-text"), true);
+		assert.equal(item.textContent?.trim(), "Select text");
+		assert.equal(item.querySelector("svg")?.getAttribute("aria-hidden"), "true");
 	});
 });
 
@@ -256,6 +273,7 @@ describe("highlightSharePayload in a panel", () => {
 			[
 				"highlight-panel-note",
 				"highlight-panel-copy",
+				"highlight-panel-select-text",
 				"highlight-panel-share",
 				"target:whatsapp",
 				"target:facebook",

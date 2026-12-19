@@ -19,6 +19,7 @@ interface SentenceTapDeps {
 	isPopoverOpen: () => boolean;
 	selectionOf: () => Selection;
 	canHighlight: () => boolean;
+	isSelecting: () => boolean;
 }
 
 interface TappedSentence {
@@ -46,7 +47,7 @@ export function initSentenceTap(deps: SentenceTapDeps): SentenceTap {
 
 	const selectSentenceAt = (event: MouseEvent): void => {
 		if (!deps.window.matchMedia(COARSE_POINTER_QUERY).matches) return;
-		if (!deps.canHighlight()) return;
+		if (!deps.canHighlight() || deps.isSelecting()) return;
 		if (!selectionWasCollapsed || overlayWasOpen) return;
 		const content = document.querySelector(CONTENT_SELECTOR);
 		const path = event.composedPath();

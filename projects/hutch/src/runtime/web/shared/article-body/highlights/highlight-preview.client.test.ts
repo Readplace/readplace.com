@@ -148,6 +148,7 @@ function harness(input: { content?: string; highlights: readonly HighlightSpec[]
 		hidePopover: (panel) => h.hidden.push(panel.getAttribute("data-highlight-preview") ?? ""),
 		isFocusVisible: () => h.focusVisible,
 		editorOpen: () => h.editorOpen,
+		isSelecting: () => false,
 		panels: initHighlightPanels({
 			document: doc,
 			window: { visualViewport: { ...h.viewport, addEventListener: () => undefined } },
