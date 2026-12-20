@@ -350,6 +350,15 @@ export const enUS = {
 	},
 	readlistSaveLimit: {
 		formError: "You've reached today's limit for new saves.",
+		remaining: {
+			one: "You have {count} free save left today.",
+			other: "You have {count} free saves left today.",
+		},
+		reset: "Your allowance resets at {at}.",
+		resetBefore: "Your allowance resets at",
+		resetAfter: ".",
+		plans: "View plans",
+		account: "Account",
 	},
 	readlistSubscription: {
 		trialStatus: {
@@ -486,6 +495,8 @@ export const enUS = {
 	readlistCard: {
 		moreOptions: "More options for {title}",
 		processing: "Processing",
+		linkSaved: "Your link is saved. Readplace couldn't open it.",
+		openOriginal: "Open original link",
 		uploadAgain: "Upload again",
 		readTime: {
 			minutes: "{minutes} min read",

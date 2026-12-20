@@ -10,6 +10,7 @@ import {
 	gmailIdentityKey,
 } from "@packages/domain/user";
 import type {
+	RecordSystemLocale,
 	ClearAgeLock,
 	CloseUserAccount,
 	FindExportRecipient,
@@ -73,6 +74,7 @@ interface StoredUser {
 	attribution?: UserAcquisitionAttribution;
 	appearance?: AppearancePreference;
 	locale?: ReaderLocale;
+	systemLocale?: ReaderLocale;
 	homeReadlist?: HomeReadlistPreference;
 	displayName?: DisplayName;
 	signupOAuthClientId: OAuthClientId | null;
@@ -90,6 +92,7 @@ interface StoredSession {
 	emailVerified: boolean;
 	ageLocked: boolean;
 	locale?: ReaderLocale;
+	systemLocale?: ReaderLocale;
 	expiresAt: number;
 	readlistFilter?: ReadlistFilter;
 	oauthGrantId: OAuthGrantId | undefined;
@@ -144,6 +147,7 @@ export function initInMemoryAuth(opts: {
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
 	setUserLocale: SetUserLocale;
+	recordSystemLocale: RecordSystemLocale;
 	findHomeReadlist: FindHomeReadlist;
 	setHomeReadlist: SetHomeReadlist;
 	setUserDisplayName: SetUserDisplayName;
@@ -291,6 +295,7 @@ export function initInMemoryAuth(opts: {
 			userId: user.id,
 			emailVerified: user.emailVerified,
 			registeredAt: user.registeredAt,
+			locale: user.locale,
 		};
 	};
 
@@ -322,12 +327,13 @@ export function initInMemoryAuth(opts: {
 	const createSession: CreateSession = async ({ userId, emailVerified, oauthGrantId }) => {
 		const sessionId = randomBytes(32).toString("hex");
 		const ageLocked = [...users.values()].some((user) => user.id === userId && user.ageLockedAt !== undefined);
-		const locale = [...users.values()].find((user) => user.id === userId)?.locale;
+		const owner = [...users.values()].find((user) => user.id === userId);
 		sessions.set(sessionId, {
 			userId,
 			emailVerified,
 			ageLocked,
-			locale,
+			locale: owner?.locale,
+			systemLocale: owner?.systemLocale,
 			expiresAt: nowSeconds() + SESSION_TTL_SECONDS,
 			oauthGrantId,
 		});
@@ -343,6 +349,7 @@ export function initInMemoryAuth(opts: {
 			ageLocked: session.ageLocked,
 			expiresAt: session.expiresAt,
 			...(session.locale === undefined ? {} : { locale: session.locale }),
+			...(session.systemLocale === undefined ? {} : { systemLocale: session.systemLocale }),
 		};
 	};
 
@@ -415,6 +422,7 @@ export function initInMemoryAuth(opts: {
 					exportFailedRequestedAt: user.exportFailedRequestedAt,
 					kindleAddress: user.kindleAddress,
 					locale: user.locale,
+					systemLocale: user.systemLocale,
 				};
 			}
 		}
@@ -508,6 +516,7 @@ export function initInMemoryAuth(opts: {
 					earlyIntentionalSaves: earlyIntentionalSaves.get(user.id) ?? 0,
 					deletedAt: user.deletedAt,
 					locale: user.locale,
+					systemLocale: user.systemLocale,
 				};
 			}
 		}
@@ -580,6 +589,15 @@ export function initInMemoryAuth(opts: {
 			if (session.userId === userId) session.locale = locale;
 		}
 		return true;
+	};
+
+	const recordSystemLocale: RecordSystemLocale = async ({ userId, locale }) => {
+		const user = [...users.values()].find((user) => user.id === userId && !user.deletedAt);
+		if (!user) return;
+		user.systemLocale = locale;
+		for (const session of sessions.values()) {
+			if (session.userId === userId) session.systemLocale = locale;
+		}
 	};
 
 	const setUserAppearance: SetUserAppearance = async ({ userId, appearance }) => {
@@ -701,6 +719,7 @@ export function initInMemoryAuth(opts: {
 		findUserPasswordStatus,
 		setUserAppearance,
 		setUserLocale,
+		recordSystemLocale,
 		findHomeReadlist,
 		setHomeReadlist,
 		setUserDisplayName,

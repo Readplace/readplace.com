@@ -21,9 +21,6 @@ import type {
 	MarkSessionEmailVerified,
 } from "@packages/provider-contracts/auth";
 import type { FindSubscriptionByUserId } from "@packages/provider-contracts/subscription-providers";
-import type { UserId } from "@packages/domain/user";
-import type { SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
-import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { ResolveLogin } from "@packages/web-session";
 import { readerLocaleCookie, readerLocaleMiddleware } from "@packages/web-shell/reader-locale-negotiation";
 import { initResolveVerificationStatus } from "@packages/web-session";
@@ -74,15 +71,7 @@ export function createInboxApp(
 		readEmailContent: ContentProvider;
 		findSavedTrackerDestination: FindSavedTrackerDestination;
 		findQueueRowKeys: FindQueueRowKeys;
-		publishSubmitLink: (input: {
-			userId: UserId;
-			url: string;
-			provenance: SaveProvenance;
-			readlist: ReadlistSlug;
-			personalPickAt?: string;
-			saveTrigger: SaveTrigger;
-			saveAttemptId: SaveAttemptId;
-		}) => Promise<void>;
+		saveInboxLink: Parameters<typeof initInboxRoutes>[0]["saveInboxLink"];
 		publishCrawlPreview: Parameters<typeof initInboxRoutes>[0]["publishCrawlPreview"];
 		publishSavedLinkTriaged: Parameters<typeof initInboxRoutes>[0]["publishSavedLinkTriaged"];
 		recordEngagementActivity: RecordEngagementActivity;
@@ -200,7 +189,7 @@ export function createInboxApp(
 		readEmailContent: deps.readEmailContent,
 		findSavedTrackerDestination: deps.findSavedTrackerDestination,
 		findQueueRowKeys: deps.findQueueRowKeys,
-		publishSubmitLink: deps.publishSubmitLink,
+		saveInboxLink: deps.saveInboxLink,
 		publishCrawlPreview: deps.publishCrawlPreview,
 		publishSavedLinkTriaged: deps.publishSavedLinkTriaged,
 		recordEngagementActivity,

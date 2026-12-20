@@ -98,7 +98,7 @@ const savePath = `/inbox/${encodeURIComponent(SK)}/links/0000/save`;
 const cardPath = `/inbox/${encodeURIComponent(SK)}/links/0000/card`;
 
 describe("Inbox link save route", () => {
-	it("publishes a submit for the stored link, reports nothing, and redirects back to the Articles tab", async () => {
+	it("saves the stored link in the queue before returning to the Articles tab", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const errors: string[] = [];
 		fixture.shared.logError = (message) => {
@@ -115,6 +115,8 @@ describe("Inbox link save route", () => {
 			`/inbox/${encodeURIComponent(SK)}?tab=articles&saved=1`,
 		);
 		expect(harness.submittedLinks).toEqual([{ userId, url: "https://example.com/post", provenance: EMAIL_PROVENANCE, personalPickAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), saveTrigger: "manual", readlist: DEFAULT_READLIST_SLUG }]);
+		const { articles } = await fixture.articleStore.findArticlesByUser({ userId });
+		assert.deepEqual(articles.map((article) => article.url), ["https://example.com/post"]);
 		// A kept card carries no misclassification verdict, so its save logs no
 		// classifier-audit line — only a skipped row's save reports one.
 		expect(errors).toHaveLength(0);
@@ -287,6 +289,21 @@ describe("Inbox link save route", () => {
 		expect(harness.submittedLinks).toEqual([
 			{ userId, url: "https://link.mail.example.com/ss/c/token?utm_source=nl", provenance: EMAIL_PROVENANCE, personalPickAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), saveTrigger: "manual", readlist: DEFAULT_READLIST_SLUG },
 		]);
+	});
+
+	it("returns to the issue only after the tracker is visible in the queue", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const url = "https://link.mail.beehiiv.com/ss/c/u001.signed-tracker";
+		const userId = await seed(fixture, { url, status: "pending", title: undefined });
+
+		const response = await agent.post(savePath);
+
+		expect(response.status).toBe(303);
+		const { articles } = await fixture.articleStore.findArticlesByUser({ userId });
+		assert.deepEqual(articles.map((article) => article.url), [url]);
+		assert.equal(await fixture.articleStore.findArticleByUrl(url), null);
 	});
 
 	it("returns 404 for an unknown link and publishes nothing", async () => {

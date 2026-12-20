@@ -307,6 +307,16 @@ describe("initExportUserDataHandler", () => {
 		expect(harness.emailCalls[0]?.html).toContain('<html lang="en-AU">');
 	});
 
+	it("writes the download email in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const harness = await createHarness();
+		await harness.auth.recordSystemLocale({ userId: harness.userId, locale: "en-AU" });
+
+		await invokeHandler(harness, { userId: harness.userId, requestedAt: "2026-04-30T11:59:00.000Z" });
+
+		expect(harness.emailCalls).toHaveLength(1);
+		expect(harness.emailCalls[0]?.html).toContain('<html lang="en-AU">');
+	});
+
 	it("writes the download email in en-US when the account has no stored language", async () => {
 		const harness = await createHarness();
 

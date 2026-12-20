@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { dailySaveLanding, renderDailySaveNotice, takeDailySaveNotice } from "../readlist/daily-save-notice";
 import type { ErrorRequestHandler, Request, RequestHandler, Response, Router } from "express";
 import express from "express";
 import { extractUrls } from "@packages/domain/import-session";
@@ -12,13 +13,12 @@ import {
 } from "@packages/domain/import-session";
 import type { ImportSessionStore } from "@packages/domain/import-session";
 import { newSaveAttemptId, type ValidateSaveableUrl, type SaveableUrl, type SaveableUrlErrorCode } from "@packages/domain/article";
-import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
 import { BOOK } from "@packages/media-contracts";
 import type { PublishSubmitLink } from "@packages/provider-contracts/events";
 import type { ExtractLinksFromPageUrl } from "@packages/extract-links-from-page";
 import type { AllocateSavedAtSequence } from "@packages/provider-contracts/article-store";
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
-import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
+import { type ConsumeRateLimit, DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
 import type { RateLimitRule } from "@packages/domain/rate-limit";
 import { createRateLimitMiddleware } from "../../middleware/rate-limit";
 import { initObserveSaveRefusal } from "../../shared/save-refusal";
@@ -47,7 +47,7 @@ import { buildImportDailyLimitUrl, buildImportUrl, parseImportDailyLimitSavedCou
 import { buildSaveTip } from "../../shared/save-tip/save-tip.component";
 import { markSaveTipSeen } from "../../shared/save-tip/save-tip";
 import type { LogError } from "@packages/logger";
-import type { ClaimDailySaves } from "../readlist/daily-save-allowance";
+import { type ClaimDailySaves, committedSaveNotice, saveGrantedPages } from "../readlist/daily-save-allowance";
 
 interface ImportRouteDependencies extends SaveArticleFromUrlDependencies {
 	refreshArticleIfStale: RefreshIdentifiedArticleIfStale;
@@ -291,7 +291,8 @@ export function initImportSessionRoutes(deps: ImportRouteDependencies): Router {
 		const totalSelected =
 			pageResult.session.totalUrls - pageResult.session.deselected.size;
 		const vm = toImportViewModel(pageResult, totalSelected);
-		sendComponent(req, res, Base(ImportPage(vm, { dailyLimitSavedCount: parseImportDailyLimitSavedCount(req.query) }), await deps.buildBannerState(req)));
+		const details = renderDailySaveNotice(req, takeDailySaveNotice(req, res, deps.now()), "details");
+		sendComponent(req, res, Base(ImportPage(vm, { dailyLimitSavedCount: parseImportDailyLimitSavedCount(req.query), details }), await deps.buildBannerState(req)));
 	});
 
 	router.post("/:id/toggle", async (req: Request, res: Response) => {
@@ -382,17 +383,22 @@ export function initImportSessionRoutes(deps: ImportRouteDependencies): Router {
 
 		const allowance = await deps.claimDailySaves({ userId, urls: saveableEntries.map((entry) => entry.url) });
 		const saveable = allowance.granted;
-		const reachedDailyLimit = allowance.refused.length > 0;
+		let reachedDailyLimit = allowance.refused.length > 0;
 
 		const saveArticleFromUrl = initSaveArticleFromUrl(deps);
-		const logImportFailure = (url: SaveableUrl, error: unknown): "failed" => {
+		const logImportFailure = (error: unknown): "failed" => {
+			if (error instanceof DailySaveLimitExceeded) {
+				reachedDailyLimit = true;
+				return "failed";
+			}
 			deps.logError(
-				`Failed to import url=${url}`,
+				"Failed to save an imported link",
 				error instanceof Error ? error : undefined,
 			);
 			return "failed";
 		};
-		let savedCount = 0;
+		const committed = new Set<SaveableUrl>();
+		let chargedCount = 0;
 		for (let i = 0; i < saveable.length; i += IMPORT_COMMIT_CONCURRENCY) {
 			const batch = saveable.slice(i, i + IMPORT_COMMIT_CONCURRENCY);
 			const prepared = await Promise.all(
@@ -401,54 +407,49 @@ export function initImportSessionRoutes(deps: ImportRouteDependencies): Router {
 						.refreshArticleIfStale({ url, requester: { account: userId } })
 						.then(
 							(freshness) => ({ url, freshness }),
-							(error: unknown) => logImportFailure(url, error),
+							logImportFailure,
 						),
 				),
 			);
-			const settled = prepared.flatMap((page) => (page === "failed" ? [] : [page]));
-			const submitted = settled.filter(({ freshness }) => freshness.action === "unresolved");
-			await Promise.all(
-				submitted.map(({ url }) =>
-					deps
-						.publishSubmitLink({ url, userId, provenance: { kind: "import" }, readlist: DEFAULT_READLIST_SLUG, requestedAt, saveTrigger: "automatic", saveAttemptId: newSaveAttemptId() })
-						.catch((error: unknown) => logImportFailure(url, error)),
-				),
-			);
-			const ready = settled.flatMap(({ url, freshness }) => (freshness.action === "unresolved" ? [] : [{ url, freshness }]));
+			const ready = prepared.flatMap((page) => (page === "failed" ? [] : [page]));
 			if (ready.length === 0) continue;
 			let savedAts: Date[];
 			try {
 				savedAts = await deps.allocateSavedAtSequence({ userId, count: ready.length });
 			} catch (error) {
-				for (const { url } of ready) logImportFailure(url, error);
+				logImportFailure(error);
 				continue;
 			}
-			const outcomes = await Promise.all(
-				ready.map(({ url, freshness }, index) =>
-					saveArticleFromUrl({
-						userId,
-						url,
-						freshness,
-						provenance: { kind: "import" },
-						requestedAt,
-						saveTrigger: "automatic",
-						savedAt: savedAts[index],
-						saveAttemptId: newSaveAttemptId(),
-					}).catch((error: unknown) => logImportFailure(url, error)),
-				),
+			const outcomes = await saveGrantedPages(allowance, ready, ({ url, freshness }, index) =>
+				saveArticleFromUrl({
+					dailySaveCharge: allowance.charges?.get(url),
+					userId,
+					url,
+					freshness,
+					provenance: { kind: "import" },
+					requestedAt,
+					saveTrigger: "automatic",
+					savedAt: savedAts[index],
+					saveAttemptId: newSaveAttemptId(),
+				}).then(({ createdUserArticle }) => {
+					if (createdUserArticle && allowance.charges?.has(url)) chargedCount += 1;
+					return url;
+				}, logImportFailure),
 			);
-			savedCount += outcomes.filter((outcome) => outcome !== "failed").length;
+			for (const url of outcomes) {
+				if (url !== "failed") committed.add(url);
+			}
 		}
-		if (savedCount > 0) {
+		if (committed.size > 0) {
 			await deps.recordEngagementActivity({ userId, kind: "personal-save", at: deps.now() });
 		}
 
-		if (reachedDailyLimit) {
-			const granted = new Set<string>(saveable);
+		const remaining = saveableEntries.length > committed.size;
+		if (remaining) {
 			await deps.importSessionStore.deselectImportIndices({
 				id: parsedId.data,
 				userId,
-				indices: saveableEntries.filter((entry) => granted.has(entry.url)).flatMap((entry) => entry.indices),
+				indices: saveableEntries.filter((entry) => committed.has(entry.url)).flatMap((entry) => entry.indices),
 			});
 		} else {
 			await deps.importSessionStore.deleteImportSession({ id: parsedId.data, userId });
@@ -476,18 +477,19 @@ export function initImportSessionRoutes(deps: ImportRouteDependencies): Router {
 			utm_source: "import-feature",
 			utm_medium: "form",
 			utm_campaign: "submit",
-			imported_count: saveable.length,
+			imported_count: committed.size,
 			skipped_count: skipped.length,
 			total_in_session: session.totalUrls,
 			visitor_hash: hashIp({ ip: viewerOf(req).ip, salt: deps.salt }),
 			is_authenticated: 1,
 		});
-		res.redirect(
-			303,
-			reachedDailyLimit
-				? buildImportDailyLimitUrl({ sessionId: parsedId.data, savedCount: saveable.length })
-				: `${READLIST_PATH}?import_imported=${saveable.length}&import_total=${session.totalUrls}&import_skipped=${skipped.length}`,
-		);
+		const path = reachedDailyLimit
+			? buildImportDailyLimitUrl({ sessionId: parsedId.data, savedCount: committed.size })
+			: remaining
+				? buildImportUrl(parsedId.data, 1)
+				: `${READLIST_PATH}?import_imported=${committed.size}&import_total=${session.totalUrls}&import_skipped=${skipped.length}`;
+		const notice = committedSaveNotice(allowance, chargedCount);
+		res.redirect(303, dailySaveLanding({ req, res, path, secure: deps.secureCookies, notice }));
 	});
 
 	return router;

@@ -56,7 +56,7 @@ const ACCOUNT_LOCALE_SCRIPT = `<script src="/client-dist/account-locale.client.j
 
 export function accountPageScripts(surface: { appShell: boolean }): string {
 	return surface.appShell
-		? `${ACCOUNT_DIALOGS_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`
+		? `${ACCOUNT_DIALOGS_SCRIPT}${ACCOUNT_LOCALE_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`
 		: `${ACCOUNT_CARDS_SCRIPT}${ACCOUNT_DIALOGS_SCRIPT}${ACCOUNT_LOCALE_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`;
 }
 
@@ -337,6 +337,29 @@ function renderBillingSections(vm: AccountViewModel): string {
 
 export function renderLanguageSavedToast(): string {
 	return renderToast({ message: t("account.language.saved"), dismissMs: STATUS_TOAST_DISMISS_MS, actions: [] });
+}
+
+/** A share extension can show the plan, but cannot act on changes to the app's session. */
+export function AccountSummaryPage(vm: AccountViewModel, closeHref: string | undefined): PageBody {
+	return {
+		seo: {
+			title: t("account.seoTitle"),
+			description: vm.subscriptionHeading,
+			canonicalUrl: "/account",
+			robots: "noindex, nofollow",
+		},
+		styles: ACCOUNT_STYLES,
+		bodyClass: "page-account page-account--chromeless",
+		content: {
+			html: render(ACCOUNT_TEMPLATE, {
+				summary: true,
+				heading: vm.heading,
+				subscriptionHeading: vm.subscriptionHeading,
+				cardHtml: renderAccountCard({ ...vm, actions: [] }),
+				backLink: closeHref ? { href: closeHref, label: t("billing.actions.done") } : undefined,
+			}),
+		},
+	};
 }
 
 export function AccountPage(

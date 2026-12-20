@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+	bookmarkId,
 	articleDestinationUrl,
 	articleDisplayMetadata,
 	MinutesSchema,
@@ -144,4 +145,15 @@ describe("initFindSavedArticleForLink", () => {
 			return true;
 		});
 	});
+});
+
+it("looks up a submitted tracker by its private handle before following shared aliases", async () => {
+	const url = "https://link.mail.beehiiv.com/ss/c/u001.fixture";
+	const id = bookmarkId(USER, url);
+	const article = { ...savedArticleAt(url), id };
+	const find = initFindSavedArticleForLink({
+		resolveCanonicalIdentity: async () => "https://example.org/",
+		findArticleById: async (handle, reader) => handle.value === id.value && reader === USER ? article : null,
+	});
+	expect(await find({ userId: USER, url })).toEqual({ kind: "saved", article, resolvedUrl: url });
 });

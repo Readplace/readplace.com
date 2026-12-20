@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { UserIdSchema } from "@packages/domain/user";
 import type { EmailMessage } from "@packages/provider-contracts/email";
 import { VerificationTokenSchema } from "@packages/provider-contracts/email-verification";
+import type { SupportedLocale } from "@packages/translations/locale";
+import { withReaderLocale } from "@packages/translations/reader-locale";
 import { initAgeLockAccount } from "./age-lock-account";
 
 const USER_ID = UserIdSchema.parse("a".repeat(32));
 const TOKEN = VerificationTokenSchema.parse("b".repeat(64));
 
-function lockWith(email: string | null) {
+function lockWith(email: string | null, accountLocale?: SupportedLocale) {
 	const calls: unknown[] = [];
 	const sent: EmailMessage[] = [];
 	const lock = initAgeLockAccount({
@@ -23,7 +25,22 @@ function lockWith(email: string | null) {
 		createAgeLockDeletionSchedule: async (input) => {
 			calls.push(["createAgeLockDeletionSchedule", input]);
 		},
-		findEmailByUserId: async () => email,
+		findUserById: async (userId) =>
+			email === null
+				? null
+				: {
+						userId,
+						email,
+						emailVerified: true,
+						locale: accountLocale,
+						displayName: undefined,
+						signupOAuthClientId: null,
+						activationThresholdReachedAt: undefined,
+						keepOfferDismissedAt: undefined,
+						earlyIntentionalSaves: 0,
+						ageLockedAt: undefined,
+						kindleAddress: undefined,
+					},
 		createAgeUnlockToken: async (input) => {
 			calls.push(["createAgeUnlockToken", input]);
 			return TOKEN;
@@ -60,5 +77,21 @@ describe("initAgeLockAccount", () => {
 		const { lock } = lockWith(null);
 
 		await assert.rejects(lock(USER_ID), /no email/);
+	});
+
+	it("writes the unlock email in the account's chosen language over the request's", async () => {
+		const { lock, sent } = lockWith("reader@example.com", "en-AU");
+
+		await withReaderLocale("en-US", () => lock(USER_ID));
+
+		assert.ok(sent[0]?.html.includes('<html lang="en-AU">'));
+	});
+
+	it("writes the unlock email in the request's language when the account follows System Settings", async () => {
+		const { lock, sent } = lockWith("reader@example.com");
+
+		await withReaderLocale("en-AU", () => lock(USER_ID));
+
+		assert.ok(sent[0]?.html.includes('<html lang="en-AU">'));
 	});
 });

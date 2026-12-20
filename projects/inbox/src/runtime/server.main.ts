@@ -1,3 +1,5 @@
+import { initInMemoryIsAccountLive } from "@packages/test-fixtures/providers/auth";
+import { initSaveInboxLink } from "./domain/inbox/save-inbox-link";
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
 import {
@@ -203,13 +205,14 @@ async function main(): Promise<void> {
 			inboxEmailLinkStore: fixture.inboxEmail.inboxEmailLinkStore,
 			inboxSavedLinkStore: fixture.inboxEmail.inboxSavedLinkStore,
 			readEmailContent: async () => "<p>Example newsletter body for local dev.</p>",
-			// Dev has no bus, so stand in for the round trip the deployed stack makes:
-			// publish, save-link accepts, LinkQueued lands, the subscriber stamps the
-			// read model. Without this the Saved button could never appear locally.
-			publishSubmitLink: async (input) => {
-				logger.info("[dev] submit-link", input);
-				await fixture.inboxEmail.inboxSavedLinkStore.markLinkSaved(input);
-			},
+			saveInboxLink: initSaveInboxLink({
+				isAccountLive: initInMemoryIsAccountLive({ findUserById: fixture.auth.findUserById }),
+				...fixture.articleStore,
+				logError: fixture.shared.logError,
+				publishLinkQueued: fixture.inboxEmail.inboxSavedLinkStore.markLinkSaved,
+				publishEmailOutputSaved: async () => {},
+				publishSubmitLink: async (input) => { logger.info("[dev] submit-link", input); },
+			}),
 			publishFileArticleIntoReadlist: async (detail) => {
 				logger.info("[dev] file-article-into-readlist", detail);
 			},

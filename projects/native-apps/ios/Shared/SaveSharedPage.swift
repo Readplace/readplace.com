@@ -63,6 +63,7 @@ struct SaveSharedPage {
 		sharedPdf: (() async -> Data?)?,
 		onNotice: @escaping ([ServerMessage]) -> Void = { _ in },
 		onSaved: @escaping ([ServerMessage]) -> Void = { _ in },
+		onRelated: ((ShareRelatedLink) -> Void)? = nil,
 		onStillSaving: @escaping () -> Void = {}
 	) async -> SaveSharedOutcome {
 		switch store.loadTokens() {
@@ -86,13 +87,20 @@ struct SaveSharedPage {
 			onNotice(page.noticeMessages)
 			guard let action = page.action(named: "save-article") else { return .noSaveAction }
 			let pickGesture = try await api.preparePick(on: page, url: url.absoluteString)
+			func submit(_ action: SirenAction, on page: ReadlistPage) async throws -> ReadplaceAPI.SaveConfirmation {
+				try await api.saveArticle(action: action, url: url.absoluteString, readlists: readlists, pickGesture: pickGesture) { links in
+					if let link = ShareRelatedLink.first(in: links, baseURL: api.baseURL, session: page.action(named: "create-session")) {
+						onRelated?(link)
+					}
+				}
+			}
 			let confirmation: ReadplaceAPI.SaveConfirmation
 			do {
-				confirmation = try await api.saveArticle(action: action, url: url.absoluteString, readlists: readlists, pickGesture: pickGesture)
+				confirmation = try await submit(action, on: page)
 			} catch let error where !APIError.isRefusalOrAuthFailure(error) {
 				page = try await api.rediscoverReadlist()
 				guard let rediscovered = page.action(named: "save-article") else { return .noSaveAction }
-				confirmation = try await api.saveArticle(action: rediscovered, url: url.absoluteString, readlists: readlists, pickGesture: pickGesture)
+				confirmation = try await submit(rediscovered, on: page)
 			}
 			unseenSave?.record()
 			let admitted = await admit(page: page, url: url, title: fallbackTitle, pickGesture: pickGesture)

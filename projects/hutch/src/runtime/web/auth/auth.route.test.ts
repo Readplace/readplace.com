@@ -1980,6 +1980,27 @@ describe("Auth routes", () => {
 
 			expect(response.status).toBe(200);
 		});
+
+		it("sends the welcome email in the account's chosen language when the link is opened signed out", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const { auth, emailVerification, email } = harness;
+			const createResult = await auth.createUser({ email: "aussie-verify@example.com", password: "password123" });
+			assert(createResult.ok, "the account must be created");
+			await auth.setUserLocale({ userId: createResult.userId, locale: "en-AU" });
+			const token = await emailVerification.createVerificationToken({
+				userId: createResult.userId,
+				email: "aussie-verify@example.com",
+			});
+
+			const response = await request(harness.server)
+				.get(`/verify-email?token=${token}`)
+				.set("Accept-Language", "en-US");
+
+			expect(response.status).toBe(200);
+			const sent = email.getSentEmails();
+			expect(sent).toHaveLength(1);
+			expect(sent[0].html).toContain('<html lang="en-AU">');
+		});
 	});
 
 	describe("POST /logout", () => {

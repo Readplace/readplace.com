@@ -1273,6 +1273,7 @@ describe("initInMemoryAuth", () => {
 				earlyIntentionalSaves: 0,
 				deletedAt: undefined,
 				locale: undefined,
+				systemLocale: undefined,
 			});
 		});
 
@@ -1426,6 +1427,7 @@ describe("initInMemoryAuth", () => {
 				earlyIntentionalSaves: 0,
 				deletedAt: undefined,
 				locale: undefined,
+				systemLocale: undefined,
 			});
 		});
 
@@ -1448,6 +1450,7 @@ describe("initInMemoryAuth", () => {
 				earlyIntentionalSaves: 0,
 				deletedAt: undefined,
 				locale: undefined,
+				systemLocale: undefined,
 			});
 		});
 	});

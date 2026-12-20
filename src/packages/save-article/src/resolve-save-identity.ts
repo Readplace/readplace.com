@@ -32,10 +32,10 @@ interface ResolveSaveIdentityDependencies {
 	now: () => Date;
 }
 
-export function initReplaySaveIdentity(deps: { findIdentityRow: FindIdentityRow }): ResolveSaveIdentity {
+export function initReplaySaveIdentity(deps: { findIdentityRow: FindIdentityRow; validateUrl?: ValidateSaveableUrl }): ResolveSaveIdentity {
 	return initResolveSaveIdentity({
 		findIdentityRow: deps.findIdentityRow,
-		validateUrl: validateSaveableUrl,
+		validateUrl: deps.validateUrl ?? validateSaveableUrl,
 		resolveWrapperTarget: neverResolveWrapperTarget,
 		claimAlias: async () => {},
 		now: () => new Date(),

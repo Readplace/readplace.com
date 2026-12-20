@@ -1,8 +1,11 @@
 import type { MeteredLegsMode } from "@packages/provider-contracts/article-crawl";
 import type { AllocateSavedAt } from "@packages/provider-contracts/article-store";
-import type { ResolvedFreshnessResult } from "@packages/provider-contracts/article-freshness";
+import type { ReadlistSlug } from "@packages/domain/readlist";
+import type { PendingCapture } from "@packages/domain/article";
+import type { IdentifiedFreshnessResult } from "@packages/provider-contracts/article-freshness";
 import type { PersonalPickRequest, SaveAttemptId, SaveProvenance, SaveTrigger, SaveableUrl, SavedArticle } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
+import type { DailySaveCharge } from "@packages/provider-contracts/rate-limit";
 import type { SaveArticleFromUrl, SaveCrawlPending } from "./save-article-from-url";
 
 interface SaveArticleAtReadlistTopDependencies {
@@ -13,7 +16,10 @@ interface SaveArticleAtReadlistTopDependencies {
 export type SaveArticleAtReadlistTop = (params: {
 	userId: UserId;
 	url: SaveableUrl;
-	freshness: ResolvedFreshnessResult;
+	freshness: IdentifiedFreshnessResult;
+	readlists?: readonly ReadlistSlug[];
+	pendingCapture?: PendingCapture;
+	dailySaveCharge?: DailySaveCharge;
 	provenance: SaveProvenance;
 	saveTrigger: SaveTrigger;
 	requestedAt?: string;

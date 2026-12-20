@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { bookmarkKey } from "@packages/domain/article";
 import { formatEmailLinkOrdinal } from "@packages/domain/inbox";
 import { ReadlistPurposeVersionSchema, ReadlistSlugSchema } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
@@ -255,6 +256,17 @@ describe("purgeReadlistFitOverrides", () => {
 });
 
 describe("deleteReadlistArticleByUrl", () => {
+	it("removes the selected filing of a private tracker under its bounded key", async () => {
+		const commands: Captured[] = [];
+		const url = `https://link.mail.beehiiv.com/ss/c/u001.${"x".repeat(1400)}`;
+		const key = bookmarkKey(USER, url);
+		const row = { Item: { bookmark: { submittedUrl: url, attemptId: "attempt", status: "pending" } } };
+		const store = initStore([row, {}, row, {}], commands);
+		expect(await store.deleteReadlistArticleByUrl({ userId: USER, readlist: WORK, url })).toBe(true);
+		expect(commands[1].input.Key).toEqual({ userId: USER, url: key });
+		expect(commands[3].input.Key).toEqual({ userId: `${USER}#queue/work`, url: key });
+	});
+
 	it("records the removal marker on the All row before deleting the saved row in the readlist's partition", async () => {
 		const commands: Captured[] = [];
 		const store = initStore([{}, {}], commands);

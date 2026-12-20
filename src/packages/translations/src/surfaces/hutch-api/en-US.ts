@@ -65,7 +65,6 @@ export const enUS = {
 	},
 	saveNotice: {
 		inProgress: "Don't close this — it's still saving.",
-		queued: "This link is queued while Readplace finds the original article.",
 	},
 	collection: {
 		account: "Account",
@@ -80,7 +79,6 @@ export const enUS = {
 	},
 	saveError: {
 		failed: "Could not save article",
-		originalUnresolved: "The original article could not be resolved. Try saving the original link.",
 		notAPdf: "Uploaded bytes do not look like a PDF (missing %PDF- magic header)",
 		tooManyTabs: "Too many tabs to save in one request (max {max})",
 		tabsTooLarge: "Captured tab content was too large to upload in one request (over {limit})",

@@ -3,6 +3,7 @@ import type { ExtractPdf, ExtractPdfMetadata, ParsedPdfScope, PdfExtractResult }
 import { deriveTitleFromUrl, escapeHtmlText, MAX_PDF_BYTES, MAX_PDF_PAGES } from "@packages/crawl-article";
 import type { Logger } from "@packages/logger";
 import { retriable } from "@packages/retriable";
+import { restoreNativeLayout } from "./restore-native-layout";
 import { retryPage } from "./retry-ocr";
 import { OcrImageTooLarge, type RecognizedPage } from "../pdf-page-ocr/pdf-page-ocr-output";
 import { normalizeUnknownError } from "./normalize-error";
@@ -351,14 +352,16 @@ export function initOcrPdf(deps: {
 					onProgress?.({ partIndex: htmlConvertCompletedParts, partCount: cleaningCount, stage: "comprehensive-cleaning" });
 				});
 
-				const fragments = outcomes.map((outcome) => {
+				const nativeHtml = restoreNativeLayout(outcomes.map(outcome =>
+					outcome.ok && outcome.positioned ? outcome : undefined,
+				));
+				const fragments = outcomes.map((outcome, index) => {
 					if (!outcome.ok) return renderFailedChunkPlaceholder(outcome.pageIndices);
-					const html = outcome.positioned ? outcome.html : htmlByPageIndex.get(outcome.pageIndices[0]);
+					const html = outcome.positioned
+						? nativeHtml.get(index) ?? outcome.html
+						: htmlByPageIndex.get(outcome.pageIndices[0]);
 					assert(html !== undefined, "ok outcome must have html after stage 3");
-					const scan = outcome.recognition;
-					const preserve = outcome.needsImage || (scan && (scan.letters < 300 || scan.confidence < 60));
-					const source = preserve ? `<p class="pdf-source">${outcome.pageIndices[0] + 1}</p>` : "";
-					return source + html;
+					return sourceMarker(outcome, outcome.pageIndices[0] + 1) + html;
 				});
 
 				// Insert a class-tagged <hr> between adjacent chunk fragments so
@@ -409,6 +412,12 @@ type AccountScope = Extract<ParsedPdfScope, { kind: "account" }>;
 type ChunkOutcome =
 	| ({ ok: true; pageIndices: readonly number[] } & RecognizedPage)
 	| { ok: false; pageIndices: readonly number[]; error: Error };
+
+function sourceMarker({ needsImage, recognition: scan }: RecognizedPage, page: number): string {
+	if (needsImage || (scan && (scan.letters < 300 || scan.confidence < 60))) return `<p class="pdf-source">${page}</p>`;
+	if (scan?.uncertainLayout) return `<p class="pdf-source pdf-layout">${page}</p>`;
+	return "";
+}
 
 function collectFailedPages(outcomes: readonly ChunkOutcome[]): number[] {
 	const failed: number[] = [];

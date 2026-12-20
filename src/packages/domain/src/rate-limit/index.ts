@@ -1,4 +1,6 @@
 export {
+	allowanceNotice,
+	type AllowanceNotice,
 	fixedWindowRetryAfterSeconds,
 	fixedWindowStartSeconds,
 	type RateLimitDecision,

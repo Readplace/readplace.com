@@ -75,6 +75,18 @@ describe("initGetSessionUserId", () => {
 		expect(await getSessionUserId("sid")).toStrictEqual({ userId: "user-1", emailVerified: true, ageLocked: false, expiresAt: FUTURE, locale: "en-AU" });
 	});
 
+	it("carries the language the reader's browser last asked for, copied onto the session row", async () => {
+		const getSessionUserId = initWith({
+			sessionId: "sid",
+			userId: "user-1",
+			expiresAt: FUTURE,
+			emailVerified: true,
+			systemLocale: "en-AU",
+		});
+
+		expect(await getSessionUserId("sid")).toStrictEqual({ userId: "user-1", emailVerified: true, ageLocked: false, expiresAt: FUTURE, systemLocale: "en-AU" });
+	});
+
 	it("omits the language when the session row holds no choice", async () => {
 		const getSessionUserId = initWith({
 			sessionId: "sid",

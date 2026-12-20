@@ -287,8 +287,8 @@ function readingOrder(blocks: Word[][]): Fragment[] {
 	return [...renderBlocks(layout.header, true), ...tables, ...left, ...right, ...renderBlocks(layout.footer, true)];
 }
 
-export function positionedText(xml: string): { html: string; needsImage: boolean } | undefined {
-	const doc = new DOMParser().parseFromString(xml, "text/xml");
+export function positionedText(xml: string | ReturnType<DOMParser["parseFromString"]>): { html: string; needsImage: boolean } | undefined {
+	const doc = typeof xml === "string" ? new DOMParser().parseFromString(xml, "text/xml") : xml;
 	const blocks = Array.from(doc.querySelectorAll("page block"), block =>
 		Array.from(block.querySelectorAll("word"), (node: PdfWordElement) => {
 			const top = Number(node.getAttribute("yMin"));

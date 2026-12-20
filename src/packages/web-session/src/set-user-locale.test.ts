@@ -1,7 +1,7 @@
 import { ConditionalCheckFailedException, type DynamoDBDocumentClient } from "@packages/storage-client";
 import { UserIdSchema } from "@packages/domain/user";
 import { z } from "zod";
-import { initSetUserLocale } from "./set-user-locale";
+import { initRecordSystemLocale, initSetUserLocale } from "./set-user-locale";
 
 interface CapturedCommand {
 	name: string;
@@ -15,7 +15,11 @@ function localeClient(opts: {
 	sessionPages: { rows: Record<string, unknown>[]; lastEvaluatedKey?: Record<string, unknown> }[];
 	userConditionFails?: boolean;
 	goneSessionIds?: string[];
-}): { setUserLocale: ReturnType<typeof initSetUserLocale>; commands: CapturedCommand[] } {
+}): {
+	setUserLocale: ReturnType<typeof initSetUserLocale>;
+	recordSystemLocale: ReturnType<typeof initRecordSystemLocale>;
+	commands: CapturedCommand[];
+} {
 	const commands: CapturedCommand[] = [];
 	let sessionQueries = 0;
 	const client: Partial<DynamoDBDocumentClient> = {
@@ -46,7 +50,12 @@ function localeClient(opts: {
 		usersTableName: "users",
 		sessionsTableName: "sessions",
 	});
-	return { setUserLocale, commands };
+	const recordSystemLocale = initRecordSystemLocale({
+		client: client as DynamoDBDocumentClient,
+		usersTableName: "users",
+		sessionsTableName: "sessions",
+	});
+	return { setUserLocale, recordSystemLocale, commands };
 }
 
 const userRow = { email: "user@example.com", userId: "abc123" };
@@ -149,5 +158,80 @@ describe("initSetUserLocale", () => {
 		expect(await setUserLocale({ userId: USER, locale: "en-AU" })).toBe(false);
 
 		expect(commands.some((c) => c.input.TableName === "sessions")).toBe(false);
+	});
+});
+
+describe("initRecordSystemLocale", () => {
+	it("records the language on the live user row and on every session across query pages", async () => {
+		const { recordSystemLocale, commands } = localeClient({
+			userRow,
+			sessionPages: [
+				{ rows: [{ sessionId: "sess-1" }], lastEvaluatedKey: { sessionId: "sess-1" } },
+				{ rows: [{ sessionId: "sess-2" }] },
+			],
+		});
+
+		await recordSystemLocale({ userId: USER, locale: "en-AU" });
+
+		const updates = commands.filter((c) => c.name === "UpdateCommand");
+		expect(updates.map((c) => c.input)).toStrictEqual([
+			{
+				TableName: "users",
+				Key: { email: "user@example.com" },
+				UpdateExpression: "SET #locale = :locale",
+				ExpressionAttributeNames: { "#locale": "systemLocale" },
+				ConditionExpression: "userId = :userId AND attribute_not_exists(deletedAt)",
+				ExpressionAttributeValues: { ":userId": "abc123", ":locale": "en-AU" },
+			},
+			{
+				TableName: "sessions",
+				Key: { sessionId: "sess-1" },
+				UpdateExpression: "SET #locale = :locale",
+				ExpressionAttributeNames: { "#locale": "systemLocale" },
+				ConditionExpression: "attribute_exists(sessionId)",
+				ExpressionAttributeValues: { ":locale": "en-AU" },
+			},
+			{
+				TableName: "sessions",
+				Key: { sessionId: "sess-2" },
+				UpdateExpression: "SET #locale = :locale",
+				ExpressionAttributeNames: { "#locale": "systemLocale" },
+				ConditionExpression: "attribute_exists(sessionId)",
+				ExpressionAttributeValues: { ":locale": "en-AU" },
+			},
+		]);
+	});
+
+	it("writes nothing when the user has no row", async () => {
+		const { recordSystemLocale, commands } = localeClient({ sessionPages: [{ rows: [{ sessionId: "sess-1" }] }] });
+
+		await recordSystemLocale({ userId: USER, locale: "en-AU" });
+
+		expect(commands.filter((c) => c.name === "UpdateCommand")).toStrictEqual([]);
+	});
+
+	it("writes no session and still resolves when the account's deletion is in flight", async () => {
+		const { recordSystemLocale, commands } = localeClient({
+			userRow,
+			userConditionFails: true,
+			sessionPages: [{ rows: [{ sessionId: "sess-1" }] }],
+		});
+
+		await recordSystemLocale({ userId: USER, locale: "en-AU" });
+
+		expect(commands.filter((c) => c.name === "UpdateCommand" && c.input.TableName === "sessions")).toStrictEqual([]);
+	});
+
+	it("skips a session that disappears mid-write", async () => {
+		const { recordSystemLocale, commands } = localeClient({
+			userRow,
+			sessionPages: [{ rows: [{ sessionId: "sess-1" }, { sessionId: "sess-2" }] }],
+			goneSessionIds: ["sess-1"],
+		});
+
+		await recordSystemLocale({ userId: USER, locale: "en-AU" });
+
+		const sessionUpdates = commands.filter((c) => c.name === "UpdateCommand" && c.input.TableName === "sessions");
+		expect(sessionUpdates.map((c) => c.input.Key)).toStrictEqual([{ sessionId: "sess-1" }, { sessionId: "sess-2" }]);
 	});
 });

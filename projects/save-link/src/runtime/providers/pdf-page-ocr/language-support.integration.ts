@@ -21,8 +21,8 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import { renderPdfPageToPng } from "@packages/crawl-article";
-import { initTesseractOcr } from "./init-tesseract-ocr";
-import type { RunPageOcr } from "../../domain/pdf-page-ocr/pdf-page-ocr-handler.types";
+import { initMeasuredTesseractOcr } from "./init-tesseract-ocr";
+import type { RecognizePage } from "../../domain/pdf-page-ocr/pdf-page-ocr-handler.types";
 
 const FIXTURE_DIR = join(__dirname, "language-fixtures");
 const TESSDATA_VERSION = "4.1.0";
@@ -113,7 +113,7 @@ async function ensureTessdata(): Promise<void> {
 	}
 }
 
-let runPageOcr: RunPageOcr | undefined;
+let recognizePage: RecognizePage | undefined;
 let skipReason: string | undefined;
 
 before(async () => {
@@ -123,7 +123,7 @@ before(async () => {
 		return;
 	}
 	await ensureTessdata();
-	runPageOcr = initTesseractOcr({
+	recognizePage = initMeasuredTesseractOcr({
 		tessdataDir: CACHE_DIR,
 		spawnTesseractProcess: (args) => spawn("tesseract", args),
 	});
@@ -136,7 +136,7 @@ describe("scanned-PDF OCR across every supported script", () => {
 				t.skip(skipReason);
 				return;
 			}
-			assert.ok(runPageOcr, "runPageOcr must be initialised in the before() hook");
+			assert.ok(recognizePage, "recognizePage must be initialised in the before() hook");
 
 			const expectedText: Record<string, ExpectedText | undefined> = JSON.parse(
 				await readFile(join(FIXTURE_DIR, "expected-text.json"), "utf-8"),
@@ -149,7 +149,8 @@ describe("scanned-PDF OCR across every supported script", () => {
 				pageIndex: 0,
 				dpi: 300,
 			});
-			const html = await runPageOcr({ images: [{ pngBuffer }] });
+			const { html, uncertainLayout } = await recognizePage({ pngBuffer });
+			assert.equal(uncertainLayout, false, `unexpected layout warning for ${language} prose`);
 			const output = html.replace(/<[^>]+>/gu, " ");
 			const overlap = characterOverlap({ source: expected.lines.join(" "), output });
 

@@ -286,9 +286,9 @@ async function appearanceGeometry(page: Page): Promise<void> {
 
 const LANGUAGE_TOAST = "[data-test-toast]";
 
-async function chooseAustralianEnglish(page: Page): Promise<void> {
+async function chooseAustralianEnglish(page: Page, query = ""): Promise<void> {
 	await page.route("**/client-dist/toast.client.js", (route) => route.abort());
-	await openAccount(page);
+	await openAccount(page, query);
 	await page.locator("[data-test-locale-select]").selectOption("en-AU");
 }
 
@@ -566,6 +566,13 @@ test.describe("Account page on a phone", () => {
 			await signIn(page, { stamp: `language-phone-${theme}-${testInfo.workerIndex}-${Date.now()}` });
 			await chooseAustralianEnglish(page);
 			await captureCheckpoint(page, languageToastCheckpoint({ name: `account-language-saved-toast-phone-${theme}`, inset: 20 }));
+		});
+
+		test(`confirms a new language with a toast and no reload in the app shell (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await signIn(page, { stamp: `language-app-shell-${theme}-${testInfo.workerIndex}-${Date.now()}` });
+			await chooseAustralianEnglish(page, "?platform=ios&shell=app");
+			await captureCheckpoint(page, languageToastCheckpoint({ name: `account-language-saved-toast-app-shell-${theme}`, inset: 20 }));
 		});
 	}
 

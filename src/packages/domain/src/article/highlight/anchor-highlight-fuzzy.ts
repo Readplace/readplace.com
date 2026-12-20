@@ -11,6 +11,18 @@ export interface FuzzyAnchorableHighlight extends AnchorableHighlight {
 	anchorState: AnchorState;
 }
 
+function atParagraphBoundary(text: string, highlight: FuzzyAnchorableHighlight): Anchor | undefined {
+	const { start, end, exact, prefix, suffix } = highlight;
+	const here = text.slice(start, end);
+	if (here.trim() === exact.trim() || (prefix === "" && suffix === "")) return undefined;
+	const flatten = (value: string) => value.replaceAll("\n", " ");
+	if (flatten(here) !== flatten(exact)) return undefined;
+	const from = start - prefix.length;
+	const passage = flatten(prefix + exact + suffix);
+	if (from < 0 || flatten(text.slice(from, end + suffix.length)) !== passage) return undefined;
+	return { start, end, anchorState: "anchored" };
+}
+
 export function anchorHighlightFuzzy(params: {
 	text: string;
 	contentHash: string;
@@ -27,6 +39,8 @@ export function anchorHighlightFuzzy(params: {
 			anchorState: "orphaned",
 		};
 	}
+	const boundary = atParagraphBoundary(text, highlight);
+	if (boundary) return boundary;
 	const exact = anchorHighlight(params);
 	if (exact.anchorState !== "orphaned") return exact;
 	const fuzzy = findFuzzyAnchor({

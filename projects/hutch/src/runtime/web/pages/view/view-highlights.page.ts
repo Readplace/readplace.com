@@ -27,6 +27,7 @@ import { createRateLimitMiddleware } from "../../middleware/rate-limit";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
 import { resolveSaveProvenance } from "../../shared/save-provenance";
 import { highlightReaderLocation } from "../readlist/highlight-surface";
+import { dailySaveLanding, renderDailySaveNotice } from "../readlist/daily-save-notice";
 import type { ClaimViewHighlights } from "./claim-view-highlights";
 import { ViewHighlightsClaimPage } from "./view-highlights-claim.component";
 import { ViewDailySaveLimitPage } from "./view-daily-save-limit.component";
@@ -218,7 +219,7 @@ export function initViewHighlightsRoutes(deps: {
 						{ req, path: VIEW_HIGHLIGHTS_CLAIM_PATH, status: 429, code: SAVE_REFUSAL_CODES.dailySaveLimit, client: saveClientOf(req) },
 					),
 				);
-				sendComponent(req, res, Base(ViewDailySaveLimitPage(), await deps.buildBannerState(req)));
+				sendComponent(req, res, Base(ViewDailySaveLimitPage(renderDailySaveNotice(req, claimed.notice, "details")), await deps.buildBannerState(req)));
 				return;
 			}
 			await deps.releasePendingViewHighlights(pendingId);
@@ -232,7 +233,11 @@ export function initViewHighlightsRoutes(deps: {
 				dropped: claimed.dropped,
 				visitor_hash: visitorHash(req),
 			});
-			res.redirect(303, pending.returnTo ?? claimedLocation(claimed.articleId));
+			const path = pending.returnTo ?? claimedLocation(claimed.articleId);
+			// Save redirects to a prefilled form. Keep the allowance for its POST.
+			const target = new URL(path, deps.appOrigin);
+			const submittedUrl = target.pathname === "/save" ? target.searchParams.get("url") : undefined;
+			res.redirect(303, dailySaveLanding({ req, res, path, secure: deps.secureCookies, notice: claimed.notice, submittedUrl }));
 		},
 	);
 

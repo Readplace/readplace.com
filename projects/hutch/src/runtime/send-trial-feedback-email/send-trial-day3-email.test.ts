@@ -230,6 +230,17 @@ describe("trial day-3 email", () => {
 		assert.ok(message.html.includes('<html lang="en-AU">'));
 	});
 
+	it("writes the email in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const subject = buildSubject({ contact: { ...CONTACT, systemLocale: "en-AU" } });
+		await seedEligible(subject);
+
+		await deliver(subject);
+
+		const [message] = subject.email.getSentEmails();
+		assert(message);
+		assert.ok(message.html.includes('<html lang="en-AU">'));
+	});
+
 	it("writes the email in en-US when the account has no stored language", async () => {
 		const subject = buildSubject();
 		await seedEligible(subject);

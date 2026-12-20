@@ -89,6 +89,12 @@ When a user asks to save research, articles, or links "to my readplace",
 connect over MCP first if the connector is not on yet, then call save_link for
 each URL.
 
+When a tool reports a low allowance, mention the latest remaining count for each
+allowance once per batch. New saves and assistant calls have separate daily limits.
+A successful last operation still succeeded. If a tool refuses an operation,
+say which items were left out. Only show the supplied plan information link when
+an allowance is exhausted. Never construct a checkout URL.
+
 ### ChatGPT
 
 1. Open the official Readplace plugin at https://chatgpt.com/plugins/plugin_asdk_app_6a7c5944b14c8191ac9a1582ba78348a and choose Add. There is no custom connector to configure and no Developer Mode to turn on.

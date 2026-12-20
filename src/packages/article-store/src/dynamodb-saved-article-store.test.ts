@@ -1,5 +1,5 @@
 import { canonicalRemovalKey } from "./user-readlist-partition";
-import { SaveAttemptIdSchema } from "@packages/domain/article";
+import { bookmarkKey, bookmarkKeyForId, SaveAttemptIdSchema } from "@packages/domain/article";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import {
@@ -15,7 +15,7 @@ import { type UserId, UserIdSchema } from "@packages/domain/user";
 import { Logger, noopLogger } from "@packages/logger";
 import { EnclosureSchema } from "@packages/media-contracts";
 import { ArticlePurgedAfterRequest } from "@packages/provider-contracts/article-store";
-import { initDynamoDbSavedArticleStore } from "./dynamodb-saved-article-store";
+import { initDynamoDbSavedArticleStore, savedBookmarkFromRow } from "./dynamodb-saved-article-store";
 
 const USER = "abc123" as UserId;
 const URL = "https://example.com/article";
@@ -72,7 +72,9 @@ function createFakeClient(
 			const name = command.constructor.name;
 			commands.push({ name, input: command.input });
 			const key = command.input.Key;
-			const responseKey = name !== "GetCommand" ? name : key?.userId === "readplace:hand-picked-rollout" ? "Rollout" :
+			const responseKey = command.input.ExpressionAttributeValues?.[":bookmarks"] ? "BookmarkCount" :
+				name === "GetCommand" && String(key?.url).startsWith("readplace:save-cursor/") ? "Cursor" :
+				name !== "GetCommand" ? name : key?.userId === "readplace:hand-picked-rollout" ? "Rollout" :
 				String(key?.url).startsWith("readplace:removed-article/") ? "DecisionMarker" : name;
 			const readlist = readlists.get(responseKey);
 			if (readlist && readlist.length > 0) return resolve(readlist.shift() as CommandResponse, command.input);
@@ -88,11 +90,11 @@ const BatchGetArticleKeys = z.object({
 });
 
 function queryCommands(commands: CapturedCommand[]): CapturedCommand[] {
-	return commands.filter((c) => c.name === "QueryCommand");
+	return commands.filter((c) => c.name === "QueryCommand" && !c.input.ExpressionAttributeValues?.[":bookmarks"]);
 }
 
 function countQueries(commands: CapturedCommand[]): CapturedCommand[] {
-	return commands.filter((c) => c.input.Select === "COUNT");
+	return queryCommands(commands).filter((c) => c.input.Select === "COUNT");
 }
 
 function batchGetKeys(commands: CapturedCommand[]): { url: string }[] {
@@ -108,6 +110,7 @@ function initStore(client: DynamoDBDocumentClient, logger: Logger = Logger.from(
 	return initDynamoDbSavedArticleStore({
 		client,
 		tableName: "articles",
+		rateLimitsTableName: "rate-limits",
 		userArticlesTableName: "user-articles",
 		logger,
 		now: () => STORE_NOW,
@@ -978,8 +981,12 @@ describe("initDynamoDbSavedArticleStore global writes", () => {
 						{ userId: USER, url: RESOURCE_ID },
 						{ userId: USER, url: "example.com/never-saved" },
 					],
-					ProjectionExpression: "#url",
-					ExpressionAttributeNames: { "#url": "url" },
+					ConsistentRead: true,
+					ProjectionExpression: "#userId, #url, #bookmarkTarget, #personalPickedAt, #personalDecision",
+					ExpressionAttributeNames: {
+						"#userId": "userId", "#url": "url", "#bookmarkTarget": "bookmarkTarget",
+						"#personalPickedAt": "personalPickedAt", "#personalDecision": "personalDecision",
+					},
 				},
 			},
 		});
@@ -1004,8 +1011,12 @@ describe("initDynamoDbSavedArticleStore global writes", () => {
 			RequestItems: {
 				"user-articles": {
 					Keys: [{ userId: USER, url: RESOURCE_ID }],
-					ProjectionExpression: "#url",
-					ExpressionAttributeNames: { "#url": "url" },
+					ConsistentRead: true,
+					ProjectionExpression: "#userId, #url, #bookmarkTarget, #personalPickedAt, #personalDecision",
+					ExpressionAttributeNames: {
+						"#userId": "userId", "#url": "url", "#bookmarkTarget": "bookmarkTarget",
+						"#personalPickedAt": "personalPickedAt", "#personalDecision": "personalDecision",
+					},
 				},
 			},
 		});
@@ -1130,6 +1141,277 @@ const PRIVATE_ITEM_ROW = {
 };
 
 const PRIVATE_ITEM_STUB = { title: "Private upload", siteName: "Readplace", excerpt: "", wordCount: 0 };
+
+describe("owner-only bookmarks", () => {
+	const submittedUrl = "https://link.mail.beehiiv.com/ss/c/secret";
+	const url = bookmarkKey(USER, submittedUrl);
+	const id = ReaderArticleHashId.fromHash(url.slice(-32));
+	const bookmark = { submittedUrl, attemptId: SaveAttemptIdSchema.parse("attempt"), status: "pending" as const };
+	const pending = userArticleItem({ url, bookmark, savedAt: STORE_NOW.toISOString() });
+	const pointer = { userId: USER, url, bookmarkTarget: RESOURCE_ID };
+
+	it("uses the original URL and an owner-specific route when returning the accepted save", () => {
+		expect(savedBookmarkFromRow(pending, USER)).toMatchObject({ id, bookmark, url: submittedUrl, userId: USER });
+	});
+
+	it("never exposes an owner-only route through the public permalink lookup or another account", async () => {
+		const { client, commands } = createFakeClient();
+		const store = initStore(client);
+		expect(await store.findArticleUrlById(id)).toBeNull();
+		const other = UserIdSchema.parse("other");
+		expect(await store.findArticleById(id, other)).toBeNull();
+		expect(commands.filter(command => command.name === "GetCommand").map(command => command.input.Key)).toEqual([
+			{ userId: other, url }, { userId: other, url: `readplace:save-cursor/${other}` },
+		]);
+	});
+
+	it("opens a pending or exhausted save from the owner's key without requiring a global article", async () => {
+		for (const status of ["pending", "exhausted"]) {
+			const { client, commands } = createFakeClient({ GetCommand: { default: { Item: { ...pending, bookmark: { ...bookmark, status } } } } });
+			const article = await initStore(client).findArticleById(id, USER);
+			expect(article).toMatchObject({ id, userId: USER, url: submittedUrl, destinationUrl: submittedUrl, bookmark: { ...bookmark, status } });
+			expect(commands.find(command => command.name === "GetCommand")?.input).toMatchObject({
+				TableName: "user-articles", Key: { userId: USER, url: bookmarkKeyForId(id) }, ConsistentRead: true,
+			});
+		}
+	});
+
+	it("keeps the old route working after resolution only while the reader has the destination saved", async () => {
+		const { client, commands } = createFakeClient({
+			GetCommand: { readlist: [{ Item: pointer }, { Item: articleItem() }, { Item: userArticleItem() }, { Item: pointer }, { Item: articleItem() }, {}] },
+		});
+		const store = initStore(client);
+		expect(await store.findArticleById(id, USER)).toMatchObject({ id: ReaderArticleHashId.from(URL), url: URL });
+		expect(await store.findArticleById(id, USER)).toBeNull();
+		expect(commands.filter(command => command.name === "GetCommand").every(command => command.input.ConsistentRead)).toBe(true);
+	});
+
+	it("does not resurrect the private card after its canonical destination has gone", async () => {
+		const { client } = createFakeClient({ GetCommand: { readlist: [{ Item: pointer }, {}] } });
+		expect(await initStore(client).findArticleById(id, USER)).toBeNull();
+	});
+
+	it("treats deletion during resolution readback as a superseded request", async () => {
+		const { client } = createFakeClient({
+			GetCommand: { readlist: [{ Item: pending }, {}, {}, { Item: articleItem() }, {}] },
+		});
+		await expect(initStore(client).saveArticleAsRequested({
+			userId: USER, url: URL, requestedAt: STORE_NOW, savedAt: STORE_NOW, saveTrigger: "manual", resolvingBookmark: bookmark,
+			metadata: { title: "Story", siteName: "Example", excerpt: "", wordCount: 0 }, estimatedReadTime: TWO_MINUTES, provenance,
+		})).rejects.toThrow(ArticlePurgedAfterRequest);
+	});
+
+	it("acknowledges the private save from its committed membership and reads the article after reconciliation", async () => {
+		const { client, commands } = createFakeClient();
+		const input = {
+			userId: USER, requestedAt: STORE_NOW, savedAt: STORE_NOW, saveTrigger: "manual" as const,
+			metadata: { title: "Story", siteName: "Example", excerpt: "", wordCount: 0 }, estimatedReadTime: TWO_MINUTES, provenance,
+		};
+		expect((await initStore(client).saveArticle({ ...input, url: submittedUrl, bookmark })).saved).toMatchObject({ id, bookmark });
+		expect(commands.filter(command => command.input.TableName === "articles")).toHaveLength(0);
+		const resolved = createFakeClient({
+			GetCommand: { readlist: [{ Item: pending }, {}, {}, { Item: articleItem() }, { Item: userArticleItem() }] },
+		});
+		expect((await initStore(resolved.client).saveArticleAsRequested({
+			...input, url: URL, resolvingBookmark: bookmark,
+		})).saved).toMatchObject({ id: ReaderArticleHashId.from(URL), url: URL });
+	});
+
+	it("uses consistent memberships and readback when a just-saved direct link has not reached either index", async () => {
+		const { client, commands } = createFakeClient({
+			Cursor: { default: { Item: { savedAtCursorMs: STORE_NOW.getTime() } } },
+			QueryCommand: { readlist: [
+				{ Items: [userArticleItem()] }, { Items: [] }, { Items: [userArticleItem({ url: "other" })], LastEvaluatedKey: { url: "other" } }, { Items: [userArticleItem()] },
+			] },
+			GetCommand: { readlist: [{}, { Item: articleItem() }, { Item: userArticleItem() }] },
+			BatchGetCommand: { default: { Responses: { articles: [articleItem()] } } },
+		});
+		const store = initStore(client);
+		expect((await store.findArticlesByUser({ userId: USER })).articles.map(entry => entry.url)).toEqual([URL]);
+		expect(queryCommands(commands)[0].input.ConsistentRead).toBe(true);
+		expect((await store.findArticleById(ReaderArticleHashId.from(URL), USER))?.url).toBe(URL);
+		expect(queryCommands(commands).at(-1)?.input).toMatchObject({ ConsistentRead: true, ExclusiveStartKey: { url: "other" } });
+	});
+
+	it("retains indexed pagination outside the recent-save window and returns null on a recent route miss", async () => {
+		const { client, commands } = createFakeClient({
+			Cursor: { readlist: [{ Item: { savedAtCursorMs: STORE_NOW.getTime() - 60_000 } }, { Item: { savedAtCursorMs: STORE_NOW.getTime() } }] },
+		});
+		const store = initStore(client);
+		await store.findArticlesByUser({ userId: USER });
+		expect(queryCommands(commands)[0].input.IndexName).toBe("userId-savedAt-index");
+		expect(await store.findArticleById(id, USER)).toBeNull();
+	});
+
+	it("checks the live owner membership rather than counting a pointer as a saved link", async () => {
+		const { client } = createFakeClient({
+			BatchGetCommand: { readlist: [pending, pointer, userArticleItem(), pointer].map(row => ({
+				Responses: { "user-articles": [row] },
+			})) },
+		});
+		const lookup = () => initStore(client).findSavedUrls({ userId: USER, urls: [submittedUrl] });
+		expect(await lookup()).toEqual([submittedUrl]);
+		expect(await lookup()).toEqual([submittedUrl]);
+		expect(await lookup()).toEqual([]);
+	});
+
+	it("checks private, resolved, oversized and legacy tracker keys when reading a filing", async () => {
+		const oversized = `https://example.com/${"a".repeat(1025)}`;
+		const { client, commands } = createFakeClient({
+			GetCommand: { readlist: [
+				{ Item: pending }, { Item: pending }, { Item: pointer }, { Item: userArticleItem() }, {}, {}, {}, {},
+			] },
+		});
+		const store = initStore(client);
+		for (const value of [submittedUrl, submittedUrl, submittedUrl, oversized]) {
+			await store.findReadlistFiling({ userId: USER, readlist: ReadlistSlugSchema.parse("work"), url: value });
+		}
+		expect(commands.filter((_, index) => index % 2 === 1).map(command => command.input.Key?.url)).toEqual([
+			url, RESOURCE_ID, ArticleResourceUniqueId.parse(submittedUrl).value, bookmarkKey(USER, oversized),
+		]);
+	});
+
+	it("sorts private and shared saves together across database pages before selecting and hydrating the requested page", async () => {
+		const { client, commands } = createFakeClient({
+			BookmarkCount: { readlist: [{ Count: 0, LastEvaluatedKey: { url: "old" } }, { Count: 1 }] },
+			QueryCommand: { readlist: [{ Items: [userArticleItem()], LastEvaluatedKey: { url: RESOURCE_ID } }, { Items: [pending] }] },
+		});
+		expect(await initStore(client).findArticlesByUser({ userId: USER, pageSize: 1, includeTotal: true })).toMatchObject({
+			articles: [{ id, url: submittedUrl, bookmark }], total: 2, hasMore: true,
+		});
+		expect(commands[1].input).toMatchObject({
+			ExclusiveStartKey: { url: "old" },
+			ExpressionAttributeValues: { ":bookmarks": "readplace:bookmark/", ":cutoff": "2026-05-30T11:55:00.000Z" },
+		});
+		expect(commands).toHaveLength(4);
+		expect(commands.every(command => command.input.ConsistentRead)).toBe(true);
+	});
+
+	it("orders Hand Picked by the reader's personal order, regardless of when the URL was saved", async () => {
+		const { client } = createFakeClient({
+			BookmarkCount: { default: { Count: 1 } },
+			QueryCommand: { default: { Items: [{ ...pending, personalOrder: "a" }, userArticleItem({ personalOrder: "b" })] } },
+			BatchGetCommand: { default: { Responses: { articles: [articleItem()] } } },
+		});
+		const result = await initStore(client).findArticlesByUser({ userId: USER, personalScope: "picked", status: "unread" });
+		expect(result.articles.map(article => article.url)).toEqual([URL, submittedUrl]);
+	});
+
+	it("excludes aliases when counting a readlist and sorts the read page by read time with a stable tie break", async () => {
+		const earlier = "2026-03-01T00:00:00.000Z";
+		const read = { status: "read", readAt: STORE_NOW.toISOString() };
+		const { client, commands } = createFakeClient({
+			BookmarkCount: { default: { Count: 1 } },
+			QueryCommand: { readlist: [
+				{ Count: 3 },
+				{ Items: [
+					{ ...pending, ...read }, userArticleItem(read), userArticleItem({ url: "earlier", status: "read", readAt: earlier }),
+				] },
+			] },
+			BatchGetCommand: { default: { Responses: { articles: [articleItem(), articleItem({ url: "earlier", originalUrl: "https://earlier.example" })] } } },
+		});
+		const store = initStore(client);
+		const query = { userId: USER, readlist: ReadlistSlugSchema.parse("work"), status: "read" as const };
+		expect(await store.countReadlistArticles(query)).toBe(3);
+		const result = await store.findReadlistArticles({ ...query, sort: "readAt", order: "asc" });
+		expect(result.total).toBeUndefined();
+		expect(result.articles[0].url).toEqual("https://earlier.example");
+		expect(result.articles.slice(1).map(article => article.id.value)).toEqual([id.value, ROUTE_ID].sort());
+		expect(queryCommands(commands)[0].input).toMatchObject({ ConsistentRead: true, Select: "COUNT", FilterExpression: expect.stringContaining("attribute_exists(savedAt)") });
+		expect(queryCommands(commands)[1].input.FilterExpression).toContain("attribute_exists(readAt)");
+	});
+
+	it("does not offer private URLs for global content deletion or the email digest", async () => {
+		const { client, commands } = createFakeClient({
+			QueryCommand: { readlist: [{ Items: [pending] }, { Items: [pending] }] },
+		});
+		const store = initStore(client);
+		const digest = await store.findUnreadSavesForDigest({
+			userId: USER, cursor: undefined, emailFilter: { kind: "any" }, savedAtOrBefore: STORE_NOW, limit: 10,
+		});
+		expect(digest.candidates).toEqual([]);
+		expect(await store.listUserArticleUrls(USER)).toEqual([]);
+		expect(commands.filter(command => command.name === "BatchGetCommand")).toHaveLength(0);
+	});
+
+	it("copies a pending bookmark without a global article and removes only the private readlist membership", async () => {
+		const { client, commands } = createFakeClient({ GetCommand: { default: { Item: pending } } });
+		const store = initStore(client);
+		const readlist = ReadlistSlugSchema.parse("work");
+		const target = { userId: `${USER}#queue/work`, url };
+		expect(await store.assignSavedArticleToReadlist({
+			userId: USER, readlist, from: DEFAULT_READLIST_SLUG, url: submittedUrl, savedAt: STORE_NOW,
+		})).toEqual({ assigned: true });
+		expect(commands.find(command => command.name === "TransactWriteCommand")?.input.TransactItems).toContainEqual(expect.objectContaining({
+			Put: expect.objectContaining({ Item: expect.objectContaining({ ...target, bookmark }) }),
+		}));
+		expect(await store.deleteReadlistArticle({ id, userId: USER, readlist })).toBe(true);
+		expect(commands.find(command => command.name === "DeleteCommand")?.input.Key).toEqual(target);
+	});
+
+	it("files the private URL with its sender and does not touch a global article", async () => {
+		const readlist = ReadlistSlugSchema.parse("work");
+		const { client, commands } = createFakeClient({ GetCommand: { default: { Item: pending } } });
+		const store = initStore(client);
+		const input = { userId: USER, readlist, url: submittedUrl };
+		expect(await store.fileIntoLiveReadlist({
+			...input, provenance, requestedAt: STORE_NOW, savedAt: STORE_NOW, landsAs: { status: "unread" },
+		})).toEqual({ outcome: "filed" });
+		const transaction = commands.find(command => command.name === "TransactWriteCommand")?.input.TransactItems;
+		expect(transaction?.[1]?.ConditionCheck).toMatchObject({ Key: { userId: USER, url }, ExpressionAttributeValues: { ":bookmark": bookmark } });
+		expect(transaction?.[2]?.Update).toMatchObject({
+			Key: { userId: `${USER}#queue/work`, url },
+			UpdateExpression: expect.stringContaining("bookmark = :bookmark"),
+			ExpressionAttributeValues: { ":bookmark": bookmark },
+		});
+		await store.recordEmailSender({ ...input, senderEmail: "newsletter@example.com" });
+		expect(commands.filter(command => command.name === "UpdateCommand").map(command => command.input.Key)).toEqual([
+			{ userId: USER, url }, { userId: `${USER}#queue/work`, url },
+		]);
+	});
+
+	it("retries the filing against the destination if the bookmark resolves before the transaction commits", async () => {
+		const { client, commands } = createFakeClient({
+			GetCommand: { readlist: [{ Item: pending }, { Item: pointer }, { Item: pointer }] },
+			TransactWriteCommand: { readlist: [() => {
+				throw new TransactionCanceledException({ $metadata: {}, message: "resolved", CancellationReasons: [{ Code: "None" }, { Code: "ConditionalCheckFailed" }] });
+			}] },
+		});
+		const result = await initStore(client).fileIntoLiveReadlist({
+			userId: USER, readlist: ReadlistSlugSchema.parse("work"), url: submittedUrl,
+			provenance, requestedAt: STORE_NOW, savedAt: STORE_NOW, landsAs: { status: "unread" },
+		});
+		expect(result).toEqual({ outcome: "filed" });
+		expect(commands.at(-1)?.input.Key).toEqual({ url: RESOURCE_ID });
+	});
+
+	it("keeps the private save in the combined view and out of global metadata reads", async () => {
+		const { client, commands } = createFakeClient({
+			QueryCommand: { readlist: [{ Items: [] }, { Items: [pending, userArticleItem()] }] },
+			BatchGetCommand: { default: { Responses: { articles: [articleItem()] } } },
+		});
+		const result = await initStore(client).findArticlesAcrossReadlists({ userId: USER });
+		expect(result.articles.map(article => article.url)).toEqual([submittedUrl, URL]);
+		expect(batchGetKeys(commands)).toEqual([{ url: RESOURCE_ID }]);
+	});
+
+	it("updates reading state and removes the bookmark by its private membership key", async () => {
+		const { client, commands } = createFakeClient({
+			GetCommand: { default: { Item: pending } },
+			UpdateCommand: { default: { Attributes: { ...pending, status: "read", readAt: STORE_NOW.toISOString() } } },
+		});
+		const store = initStore(client);
+		expect(await store.updateArticleStatus(id, USER, "read")).toMatchObject({ id, status: "read", url: submittedUrl });
+		expect(commands.find(command => command.name === "UpdateCommand")?.input.Key).toEqual({ userId: USER, url });
+		expect(await store.deleteArticle(id, USER)).toBe(true);
+		expect(commands.find(command => command.name === "TransactWriteCommand")?.input.TransactItems?.[0]).toMatchObject({
+			Delete: { Key: { userId: USER, url } },
+		});
+		expect(commands.find(command => command.name === "TransactWriteCommand")?.input.TransactItems?.[2]).toMatchObject({
+			Delete: { Key: { userId: USER, url: "readplace:submission/attempt" } },
+		});
+	});
+});
 
 describe("initDynamoDbSavedArticleStore reads by id", () => {
 	it("findArticleById joins the global row with the user row", async () => {
@@ -1425,6 +1707,19 @@ describe("initDynamoDbSavedArticleStore reads by id", () => {
 		expect(article).toBeNull();
 	});
 
+	it("findArticleById stops after the global lookup when the matched key cannot fit a user row", async () => {
+		const key = "example.com/".padEnd(1025, "a");
+		const originalUrl = `https://${key}`;
+		const id = ReaderArticleHashId.from(originalUrl);
+		const row = articleItem({ url: key, routeId: id.value, originalUrl });
+		const { client, commands } = createFakeClient({
+			QueryCommand: { default: { Items: [row], Count: 1 } },
+		});
+
+		expect(await initStore(client).findArticleById(id, USER)).toBeNull();
+		expect(commands.map(command => command.name)).toEqual(["QueryCommand"]);
+	});
+
 	it("findArticleUrlById resolves the original URL for a permalink", async () => {
 		const { client } = createFakeClient({ QueryCommand: { default: { Items: [articleItem()], Count: 1 } } });
 
@@ -1456,7 +1751,7 @@ describe("initDynamoDbSavedArticleStore findArticlesByUser", () => {
 
 		const result = await initStore(client).findArticlesByUser({ userId: USER, includeTotal: true });
 
-		const firstQuery = commands.find((c) => c.name === "QueryCommand");
+		const firstQuery = queryCommands(commands)[0];
 		expect(firstQuery?.input.IndexName).toBe("userId-savedAt-index");
 		expect(firstQuery?.input.FilterExpression).toBeUndefined();
 		expect(result.total).toBe(1);
@@ -1481,7 +1776,7 @@ describe("initDynamoDbSavedArticleStore findArticlesByUser", () => {
 			order: "asc",
 		});
 
-		const pageQuery = commands.find((c) => c.name === "QueryCommand");
+		const pageQuery = queryCommands(commands)[0];
 		expect(pageQuery?.input.IndexName).toBe("userId-readAt-index");
 		expect(pageQuery?.input.FilterExpression).toBe("#status = :status");
 		expect(pageQuery?.input.ExpressionAttributeValues?.[":status"]).toBe("read");
@@ -1542,7 +1837,7 @@ describe("initDynamoDbSavedArticleStore findArticlesByUser", () => {
 
 		const result = await initStore(client).findArticlesByUser({ userId: USER, page: 2, pageSize: 1, includeTotal: true });
 
-		expect(commands.filter((c) => c.name === "QueryCommand")).toHaveLength(4);
+		expect(queryCommands(commands)).toHaveLength(4);
 		expect(result.total).toBe(3);
 		expect(result.articles).toHaveLength(1);
 		expect(result.articles[0]?.url).toBe("https://example.com/b");
@@ -1995,7 +2290,7 @@ describe("initDynamoDbSavedArticleStore countArticlesByUser", () => {
 
 		const total = await initStore(client).countArticlesByUser({ userId: USER, status: "unread" });
 
-		const query = commands.find((c) => c.name === "QueryCommand");
+		const query = queryCommands(commands)[0];
 		expect(query?.input.FilterExpression).toBe("#status = :status");
 		expect(total).toBe(2);
 	});
@@ -2109,7 +2404,7 @@ describe("initDynamoDbSavedArticleStore deleteArticle", () => {
 });
 
 describe("initDynamoDbSavedArticleStore deleteAllUserArticles", () => {
-	it("pages the userId-savedAt-index and deletes every userArticles row by its (userId, url) key across pages", async () => {
+	it("deletes memberships and resolved aliases across consistent partition pages", async () => {
 		const { client, commands } = createFakeClient({
 			QueryCommand: {
 				readlist: [
@@ -2124,7 +2419,8 @@ describe("initDynamoDbSavedArticleStore deleteAllUserArticles", () => {
 		const queries = commands.filter((c) => c.name === "QueryCommand");
 		expect(queries).toHaveLength(7);
 		expect(queries[6]?.input.ExpressionAttributeValues?.[":prefix"]).toBe("readplace:bulk-articles/");
-		expect(queries[0]?.input.IndexName).toBe("userId-savedAt-index");
+		expect(queries[0]?.input.ConsistentRead).toBe(true);
+		expect(queries[0]?.input.FilterExpression).toContain("attribute_exists(bookmarkTarget)");
 		expect(queries[0]?.input.KeyConditionExpression).toBe("userId = :userId");
 		expect(queries[0]?.input.ExpressionAttributeValues?.[":userId"]).toBe(USER);
 		expect(queries[1]?.input.ExclusiveStartKey).toEqual({ userId: USER, url: "a" });
@@ -2238,8 +2534,8 @@ describe("initDynamoDbSavedArticleStore listUserArticleUrls", () => {
 		const urls = await initStore(client).listUserArticleUrls(USER);
 
 		expect(urls.sort()).toEqual(["https://example.com/one", "https://example.com/two"]);
-		const query = commands.find((c) => c.name === "QueryCommand");
-		expect(query?.input.IndexName).toBe("userId-savedAt-index");
+		const query = queryCommands(commands)[0];
+		expect(query?.input.ConsistentRead).toBe(true);
 		const batchGet = commands.find((c) => c.name === "BatchGetCommand");
 		const requested = batchGet?.input.RequestItems?.articles.Keys;
 		expect(requested).toEqual([{ url: "example.com/one" }, { url: "example.com/two" }]);
@@ -2775,7 +3071,7 @@ describe("initDynamoDbSavedArticleStore findArticlesAcrossReadlists", () => {
 		});
 
 		const partitionQueries = queryCommands(commands).filter(
-			(c) => c.input.IndexName === "userId-savedAt-index",
+			(c) => c.input.ConsistentRead && c.input.KeyConditionExpression === "userId = :userId",
 		);
 		expect(partitionQueries.map((c) => c.input.ExpressionAttributeValues?.[":userId"])).toEqual([
 			USER,
@@ -2917,7 +3213,7 @@ describe("initDynamoDbSavedArticleStore findArticlesAcrossReadlists", () => {
 		await initStore(client).findArticlesAcrossReadlists({ userId: USER });
 
 		const partitionQueries = queryCommands(commands).filter(
-			(c) => c.input.IndexName === "userId-savedAt-index",
+			(c) => c.input.ConsistentRead && c.input.KeyConditionExpression === "userId = :userId",
 		);
 		expect(partitionQueries.map((c) => c.input.ExpressionAttributeValues?.[":userId"])).toEqual([
 			USER,
@@ -2977,7 +3273,7 @@ describe("initDynamoDbSavedArticleStore readlist-scoped writes", () => {
 			},
 			BatchGetCommand: {
 				default: {
-					Responses: { "user-articles": [{ userId: USER }, { userId: WORK_PARTITION }] },
+					Responses: { "user-articles": [{ userId: USER, url: RESOURCE_ID }, { userId: WORK_PARTITION, url: RESOURCE_ID }] },
 				},
 			},
 		});
@@ -3011,7 +3307,7 @@ describe("initDynamoDbSavedArticleStore readlist-scoped writes", () => {
 			UpdateCommand: { default: { Attributes: userArticleItem({ status: "read" }) } },
 			BatchGetCommand: {
 				default: {
-					Responses: { "user-articles": [{ userId: USER }, { userId: WORK_PARTITION }] },
+					Responses: { "user-articles": [{ userId: USER, url: RESOURCE_ID }, { userId: WORK_PARTITION, url: RESOURCE_ID }] },
 				},
 			},
 		});
@@ -3102,7 +3398,7 @@ describe("initDynamoDbSavedArticleStore readlist-scoped reads", () => {
 			pageSize: 20,
 		});
 
-		const query = commands.find((c) => c.name === "QueryCommand");
+		const query = queryCommands(commands)[0];
 		expect(query?.input.IndexName).toBe("userId-savedAt-index");
 		expect(query?.input.ExpressionAttributeValues?.[":userId"]).toBe(WORK_PARTITION);
 		expect(result.articles.map((a) => a.userId)).toEqual([USER]);
@@ -3410,7 +3706,7 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 			QueryCommand: { default: { Items: [queueDefinitionItem()], Count: 1 } },
 			BatchGetCommand: {
 				default: {
-					Responses: { "user-articles": [{ userId: USER }, { userId: WORK_PARTITION }] },
+					Responses: { "user-articles": [{ userId: USER, url: RESOURCE_ID }, { userId: WORK_PARTITION, url: RESOURCE_ID }] },
 				},
 			},
 		});
@@ -3710,7 +4006,7 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 			},
 		});
 		const lines: unknown[] = [];
-		const clock = [new Date("2026-05-30T12:00:00.000Z"), new Date("2026-05-30T12:00:00.025Z")];
+		const clock = [STORE_NOW, new Date("2026-05-30T12:00:00.000Z"), new Date("2026-05-30T12:00:00.025Z")];
 		const store = initDynamoDbSavedArticleStore({
 			client,
 			tableName: "articles",
@@ -3718,7 +4014,7 @@ describe("initDynamoDbSavedArticleStore discovery", () => {
 			logger: Logger.from({ ...noopLogger, info: (...args) => lines.push(args[0]) }),
 			now: () => {
 				const instant = clock.shift();
-				assert(instant, "the discovery read takes two clock readings");
+				assert(instant, "the bookmark check takes one clock reading and discovery takes two");
 				return instant;
 			},
 		});
@@ -4304,7 +4600,7 @@ describe("initDynamoDbSavedArticleStore readlist filing", () => {
 		const deleted = await initStore(client).deleteReadlistArticle({ id: ReaderArticleHashId.from(URL), userId: USER, readlist: WORK });
 
 		expect(deleted).toBe(false);
-		expect(commands.map((c) => c.name)).toEqual(["QueryCommand"]);
+		expect(commands.map((c) => c.name)).toEqual(["QueryCommand", "GetCommand", "GetCommand"]);
 	});
 
 	it("reports a missing article and a concurrently removed filing during purge", async () => {
@@ -4620,17 +4916,17 @@ describe("personal readlist pagination", () => {
 		await store.countArticlesByUser({ userId: USER, managedOrigin });
 		await store.findArticlesByUser({ userId: USER, managedOrigin, status: "read", sort: "readAt", pageSize: 10 });
 		const originFilter = managedOrigin === "bulk" ? "(bulkSave = :flag OR provenance.#kind = :import)" : "(unknownOrigin = :flag OR attribute_not_exists(provenance))";
-		expect(commands[0].input.FilterExpression).toBe(originFilter);
-		expect(commands[0].input.ExpressionAttributeNames).toEqual(managedOrigin === "bulk" ? { "#kind": "kind" } : undefined);
-		expect(commands[1].input).toMatchObject({ IndexName: "userId-readAt-index", FilterExpression: `${originFilter} AND #status = :status`,
+		expect(queryCommands(commands)[0].input.FilterExpression).toBe(originFilter);
+		expect(queryCommands(commands)[0].input.ExpressionAttributeNames).toEqual(managedOrigin === "bulk" ? { "#kind": "kind" } : undefined);
+		expect(queryCommands(commands)[1].input).toMatchObject({ IndexName: "userId-readAt-index", FilterExpression: `${originFilter} AND #status = :status`,
 			ExpressionAttributeValues: { ":userId": USER, ":flag": true, ":status": "read" } });
 	});
 
 	it("stops the older-saves existence check at the first matching row", async () => {
 		const { client, commands } = createFakeClient({ QueryCommand: { default: { Count: 1, LastEvaluatedKey: { url: RESOURCE_ID } } } });
 		expect(await initStore(client).countArticlesByUser({ userId: USER, personalScope: "uncertain", status: "unread", countLimit: 1 })).toBe(1);
-		expect(commands).toHaveLength(1);
-		expect(commands[0].input).toMatchObject({ Limit: 1, Select: "COUNT" });
+		expect(queryCommands(commands)).toHaveLength(1);
+		expect(queryCommands(commands)[0].input).toMatchObject({ Limit: 1, Select: "COUNT" });
 	});
 
 	it("uses the sparse account and status key for both counts and pages", async () => {
@@ -4639,8 +4935,8 @@ describe("personal readlist pagination", () => {
 		const query = { userId: USER, personalScope: "picked", status: "unread" } as const;
 		await store.findArticlesByUser({ ...query, includeTotal: true, pageSize: 10 });
 		await store.countArticlesByUser(query);
-		expect(commands).toHaveLength(3);
-		for (const command of commands) {
+		expect(queryCommands(commands)).toHaveLength(3);
+		for (const command of queryCommands(commands)) {
 			expect(command.input).toMatchObject({
 				IndexName: "personalScope-personalOrder-index",
 				KeyConditionExpression: "personalScope = :scope",
@@ -4881,6 +5177,14 @@ describe("canonical source membership", () => {
 		await store.saveArticle(save);
 		expect(commands.filter(c => c.name === "TransactWriteCommand")).toHaveLength(2);
 	});
+	it.each([{}, pilot])("includes the daily counter once on creation and skips it on a re-save with rollout %j", async rollout => {
+		const dailySaveCharge = { rule: { limit: 2, windowSeconds: 86_400 }, windowStartSeconds: 86_400, retryAfterSeconds: 3600 };
+		const { store, commands } = setup({ rollout, reads: [{}] });
+		await store.saveArticle({ ...save, dailySaveCharge });
+		await store.saveArticle({ ...save, dailySaveCharge });
+		const transactions = commands.filter(command => command.name === "TransactWriteCommand");
+		expect(transactions.map(command => command.input.TransactItems?.filter(item => item.Update?.TableName === "rate-limits").length)).toEqual([1, 0]);
+	});
 	it("stops after repeated changes", async () => {
 		await expect(setup({ writes: { default: cancelled(2) } }).store.saveArticle(save)).rejects.toThrow("during each save");
 	});
@@ -4901,6 +5205,23 @@ describe("canonical source membership", () => {
 			const { store } = setup({ marker, prior: userArticleItem(prior) });
 			expect(await store.readPersonalDecision({ userId: USER, url: URL })).toBe(expected);
 		}
+	});
+	it.each([
+		{ marker: undefined, expected: null },
+		{ marker: { personalDecision: "removed", personalDecisionPicked: false }, expected: "removed" },
+	])("checks the private bookmark and hashed decision marker for a 1,025-byte key, returning $expected", async ({ marker, expected }) => {
+		const key = "example.com/".padEnd(1025, "a");
+		const { store, commands } = setup({ marker });
+
+		expect(await store.readPersonalDecision({ userId: USER, url: `https://${key}` })).toBe(expected);
+		expect(commands.map(command => command.input.Key)).toEqual([{ userId: USER, url: bookmarkKey(USER, `https://${key}`) }, canonicalRemovalKey(USER, key)]);
+	});
+	it("still reads a legacy decision when the normalized key is exactly 1,024 bytes", async () => {
+		const key = "example.com/".padEnd(1024, "a");
+		const { store, commands } = setup({ prior: userArticleItem({ url: key, personalDecision: "legacy" }) });
+
+		expect(await store.readPersonalDecision({ userId: USER, url: `https://${key}` })).toBe("legacy");
+		expect(commands.at(-1)?.input).toMatchObject({ Key: { userId: USER, url: key }, ConsistentRead: true });
 	});
 	it("adopts an inferred pick without moving the unread position", async () => {
 		const { store, commands } = setup({ prior: { ...pickedRow, status: "unread" } });

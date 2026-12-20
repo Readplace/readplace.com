@@ -275,6 +275,17 @@ describe("automation-saves-held notice", () => {
 		assert.ok(sent.html.includes('<html lang="en-AU">'));
 	});
 
+	it("writes the notice in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const subject = buildSubject({ findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
+		await seedCancelledTrial(subject.providers);
+
+		await run(subject);
+
+		const sent = subject.email.getSentEmails()[0];
+		assert(sent, "the notice must have been sent");
+		assert.ok(sent.html.includes('<html lang="en-AU">'));
+	});
+
 	it("sends only once per lapse however many emails are held", async () => {
 		const subject = buildSubject();
 		await seedCancelledTrial(subject.providers);
@@ -405,6 +416,21 @@ describe("send-trial-feedback-email handler", () => {
 
 	it("writes the email in the language stored on the reader's account", async () => {
 		const subject = buildSubject({ articlesTotal: 9, findContact: async () => ({ ...CONTACT, locale: "en-AU" }) });
+		await seedCancelledTrial(subject.providers);
+
+		await subject.handler(
+			buildSqsEvent([{ messageId: "msg-ok", body: buildEventBridgeBody(USER_ID) }]),
+			buildLambdaContext(),
+			() => {},
+		);
+
+		const sent = subject.email.getSentEmails()[0];
+		assert(sent, "the email must have been sent");
+		assert.ok(sent.html.includes('<html lang="en-AU">'));
+	});
+
+	it("writes the email in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const subject = buildSubject({ articlesTotal: 9, findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
 		await seedCancelledTrial(subject.providers);
 
 		await subject.handler(
@@ -704,6 +730,21 @@ describe("send-trial-feedback-email handler", () => {
 			assert.ok(sent.html.includes('<html lang="en-AU">'));
 		});
 
+		it("writes the reminder in the language the reader's browser last asked for when the account follows System Settings", async () => {
+			const subject = buildSubject({ articlesTotal: 3, findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
+			await seedFutureTrial(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([{ messageId: "msg-rem", body: buildReminderBody(USER_ID) }]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			const sent = subject.email.getSentEmails()[0];
+			assert(sent, "the reminder must have been sent");
+			assert.ok(sent.html.includes('<html lang="en-AU">'));
+		});
+
 		it("noops when the user is no longer trialing (cancelled)", async () => {
 			const subject = buildSubject({ articlesTotal: 3 });
 			await seedCancelledTrial(subject.providers);
@@ -899,6 +940,23 @@ describe("send-trial-feedback-email handler", () => {
 
 		it("writes the charge reminder in the language stored on the reader's account", async () => {
 			const subject = buildSubject({ findContact: async () => ({ ...CONTACT, locale: "en-AU" }) });
+			await seedActiveSubscriber(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([
+					{ messageId: "msg-cr", body: buildChargeReminderBody(USER_ID, CHARGE_AT) },
+				]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			const sent = subject.email.getSentEmails()[0];
+			assert(sent, "the charge reminder must have been sent");
+			assert.ok(sent.html.includes('<html lang="en-AU">'));
+		});
+
+		it("writes the charge reminder in the language the reader's browser last asked for when the account follows System Settings", async () => {
+			const subject = buildSubject({ findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
 			await seedActiveSubscriber(subject.providers);
 
 			await subject.handler(
@@ -1175,6 +1233,21 @@ describe("send-trial-feedback-email handler", () => {
 
 		it("writes the dunning email in the language stored on the reader's account", async () => {
 			const subject = buildSubject({ findContact: async () => ({ ...CONTACT, locale: "en-AU" }) });
+			await seedActiveSubscriber(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([{ messageId: "msg-pf", body: buildPaymentFailedBody(USER_ID) }]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			const sent = subject.email.getSentEmails()[0];
+			assert(sent, "the dunning email must have been sent");
+			assert.ok(sent.html.includes('<html lang="en-AU">'));
+		});
+
+		it("writes the dunning email in the language the reader's browser last asked for when the account follows System Settings", async () => {
+			const subject = buildSubject({ findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
 			await seedActiveSubscriber(subject.providers);
 
 			await subject.handler(

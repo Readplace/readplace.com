@@ -204,3 +204,18 @@ describe("initSmartReadlistIntakeHandler", () => {
 		expect(h.logged).toHaveLength(1);
 	});
 });
+
+it("publishes the durable submission only for its owner and reports invalid or unavailable dispatches", async () => {
+	const submission = { userId: USER, url: "https://link.mail.beehiiv.com/ss/c/u001.private", provenance: { kind: "web" },
+		readlist: "default", saveAttemptId: "attempt", saveTrigger: "manual", bookmarkCommitted: true };
+	const image = { userId: { S: USER }, url: { S: "readplace:submission/attempt" }, submission: { S: JSON.stringify(submission) } };
+	const h = makeHarness({});
+	expect(await h.run([
+		streamRecord({ image }),
+		streamRecord({ sequenceNumber: "101", image: { ...image, userId: { S: "another-owner" } } }),
+		streamRecord({ sequenceNumber: "102", image: { ...image, url: { S: "readplace:submission/different" } } }),
+		streamRecord({ sequenceNumber: "103", image: { ...image, submission: { S: JSON.stringify({ ...submission, bookmarkCommitted: undefined }) } } }),
+		streamRecord({ sequenceNumber: "104", image: { ...image, submission: { S: JSON.stringify({ saveAttemptId: "attempt", url: submission.url }) } } }),
+	])).toEqual({ batchItemFailures: ["101", "102", "103", "104"].map(itemIdentifier => ({ itemIdentifier })) });
+	expect(h.published).toEqual([{ detailType: "SubmitLinkCommand", detail: submission }]);
+});

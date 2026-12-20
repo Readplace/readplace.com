@@ -116,6 +116,7 @@ export interface ReaderState {
 }
 
 export interface ResolveReaderStateParams {
+	preloadedSection?: ArticleBody;
 	article: ArticleSnapshot;
 	pollUrlBuilder: PollUrlBuilder;
 	viewer: Viewer;

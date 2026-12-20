@@ -11,6 +11,12 @@
   </div>
   {{#if excerpt}}<a class="readlist-article__excerpt{{excerptClampClass}}" href="{{excerptLinkUrl}}" tabindex="-1" data-test-article-excerpt hx-boost="true" hx-push-url="true" hx-target="main" hx-select="main" hx-swap="outerHTML show:none" data-opens-reader>{{excerpt}}</a>{{/if}}
   {{#if isStalePending}}<p class="readlist-article__stale" data-test-stale-pending>{{{staleNoticeHtml}}}</p>{{/if}}
+  {{#if bookmarkStatus}}
+  <p class="readlist-article__excerpt readlist-article__excerpt--clamped" data-test-submitted-link>{{url}}</p>
+  <p class="readlist-article__stale" data-test-bookmark="{{bookmarkStatus}}">
+    {{#unless cardPollUrl}}{{t "readlistCard.linkSaved"}} {{/unless}}<a href="{{url}}" target="_blank" rel="noopener noreferrer" data-test-open-original>{{t "readlistCard.openOriginal"}}</a>
+  </p>
+  {{/if}}
   {{#if processingNotice}}<p class="readlist-article__stale" data-test-card-processing-notice>{{processingNotice}} <a href="{{uploadAgainUrl}}" data-test-card-upload-again>{{t "readlistCard.uploadAgain"}}</a></p>{{/if}}
   <p class="readlist-article__suggestion{{suggestionHiddenClass}}" data-test-suggestion-label>{{suggestionLabel}}</p>
   <div class="readlist-article__foot">

@@ -4,14 +4,27 @@ import {
 	forEachQueryPage,
 	writeIfCondition,
 } from "@packages/storage-client";
-import type { SetUserLocale } from "@packages/provider-contracts/auth";
+import type { RecordSystemLocale, SetUserLocale } from "@packages/provider-contracts/auth";
 import { z } from "zod";
 
-export function initSetUserLocale(deps: {
+type LocaleTables = {
 	client: DynamoDBDocumentClient;
 	usersTableName: string;
 	sessionsTableName: string;
-}): SetUserLocale {
+};
+
+export function initSetUserLocale(deps: LocaleTables): SetUserLocale {
+	return initWriteLocaleAttribute({ ...deps, attribute: "locale" });
+}
+
+export function initRecordSystemLocale(deps: LocaleTables): RecordSystemLocale {
+	const writeSystemLocale = initWriteLocaleAttribute({ ...deps, attribute: "systemLocale" });
+	return async (input) => {
+		await writeSystemLocale(input);
+	};
+}
+
+function initWriteLocaleAttribute(deps: LocaleTables & { attribute: "locale" | "systemLocale" }): SetUserLocale {
 	const userEmails = defineDynamoTable({
 		client: deps.client,
 		tableName: deps.usersTableName,
@@ -45,7 +58,7 @@ export function initSetUserLocale(deps: {
 			userEmails.update({
 				Key: { email: row.email },
 				UpdateExpression: localeWrite.UpdateExpression,
-				ExpressionAttributeNames: { "#locale": "locale" },
+				ExpressionAttributeNames: { "#locale": deps.attribute },
 				ConditionExpression: "userId = :userId AND attribute_not_exists(deletedAt)",
 				ExpressionAttributeValues: { ":userId": userId, ...localeWrite.localeValues },
 			}),
@@ -65,7 +78,7 @@ export function initSetUserLocale(deps: {
 							sessionKeysByUser.update({
 								Key: { sessionId: session.sessionId },
 								UpdateExpression: localeWrite.UpdateExpression,
-								ExpressionAttributeNames: { "#locale": "locale" },
+								ExpressionAttributeNames: { "#locale": deps.attribute },
 								ConditionExpression: "attribute_exists(sessionId)",
 								...localeWrite.sessionValues,
 							}),

@@ -9,6 +9,7 @@ declare global {
 			oauthClientId?: string;
 			sessionExpiresAt?: number;
 			chosenLocale?: SupportedLocale;
+			systemLocale?: SupportedLocale;
 			/** Set by resolveVerificationStatus for unverified sessions only.
 			 * Drives the countdown/lockout banner and the lock middleware. */
 			verificationStatus?: VerificationStatus;

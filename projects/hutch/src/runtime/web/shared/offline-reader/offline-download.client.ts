@@ -1,7 +1,9 @@
 import { iconSvg } from "@packages/ui-icons";
 import {
 	OFFLINE_CACHE_NAME,
+	OFFLINE_REQUEST_HEADER,
 	OFFLINE_SOURCE_HEADER,
+	READER_SECTION_HEADER,
 	isFreshOfflineCopy,
 	offlineCacheKey,
 	withoutCampaignParams,
@@ -36,7 +38,7 @@ const PREFETCH_LISTING_REQUEST = {
 } as const;
 const ARTICLE_REQUEST = {
 	credentials: "same-origin",
-	headers: { Purpose: "prefetch", Accept: "text/html" },
+	headers: { Purpose: "prefetch", Accept: "text/html", [OFFLINE_REQUEST_HEADER]: "1" },
 } as const;
 const IMAGE_REQUEST = { mode: "cors", credentials: "omit" } as const;
 
@@ -158,7 +160,7 @@ function finishedStatus(input: { total: number; notReady: number; locale: Suppor
 }
 
 function isWholePage(response: DownloadResponse): boolean {
-	return response.status === 200 && !response.redirected;
+	return response.status === 200 && !response.redirected && response.headers.get(READER_SECTION_HEADER) === null;
 }
 
 function srcsetUrls(srcset: string): string[] {

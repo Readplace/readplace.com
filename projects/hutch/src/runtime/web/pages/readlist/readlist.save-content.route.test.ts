@@ -1086,27 +1086,45 @@ describe("POST /queue/save-content of an archive capture", () => {
 });
 
 
-it.each(["slot", "completion"])("does not stage or save an unresolved wrapper from %s content intake", async (mode) => {
+it.each([false, true])("accepts a wrapper upload and uses the same staged bytes when it resolves during upload: %s", async (resolveDuringUpload) => {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-	const events: unknown[] = [];
-	const staged: unknown[] = [];
-	const testApp = useApp({ ...fixture, events: { ...fixture.events, publishSaveLinkRawHtmlCommand: async (event) => { events.push(event); } }, pendingHtml: { ...fixture.pendingHtml, putPendingHtml: async (input) => { staged.push(input); } } });
+	const url = "https://archive.ph/abc";
+	const destination = "https://example.com/article";
+	const events: Parameters<PublishSaveLinkRawHtmlCommand>[0][] = [];
+	const testApp = useApp({ ...fixture, events: { ...fixture.events, publishSaveLinkRawHtmlCommand: async (event) => { events.push(event); } } });
 	const token = await createAccessToken(testApp);
-	const submit = request(testApp.server).post("/queue/save-content").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).field("url", "https://archive.ph/abc").field("mediaType", "text/html");
-	if (mode === "slot") submit.field("size", "100");
-	if (mode === "completion") submit.field("uploaded", "true").field("saveAttemptId", UPLOAD_ATTEMPT);
-	const response = await submit;
-	expect(response.status).toBe(422);
-	expect(response.body.properties.code).toBe("original-unresolved");
-	expect(events).toEqual([]);
-	expect(staged).toEqual([]);
-	expect(fixture.submitLink.submitLinks).toEqual([]);
-	expect(await fixture.articleStore.findArticleByUrl("https://archive.ph/abc")).toBeNull();
+	const submit = () => request(testApp.server).post("/queue/save-content").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`)
+		.field("url", url).field("mediaType", "text/html");
+	const slot = await submit().field("size", String(VALID_HTML.length));
+	expect(slot.status).toBe(200);
+	const complete = slot.body.actions.find((action: { name: string }) => action.name === "save-uploaded-content");
+	const saveAttemptId = complete.fields.find((field: { name: string }) => field.name === "saveAttemptId").value;
+	expect((await testApp.articleStore.findArticlesByUser({ userId: TEST_USER_ID })).articles).toEqual([]);
+	await testApp.pendingUpload.stageUploaded({ saveAttemptId, url, mediaType: "text/html", bytes: VALID_HTML });
+	if (resolveDuringUpload) await fixture.articleStore.claimAlias({ aliasUrl: url, targetOriginalUrl: destination, sourceBinding: { contentSourceUrl: url, sourceOriginalUrl: destination }, now: new Date() });
+
+	const response = await submit().field("uploaded", "true").field("saveAttemptId", saveAttemptId);
+
+	expect(response.status).toBe(201);
+	expect(response.body.properties.url).toBe(resolveDuringUpload ? destination : url);
+	expect(fixture.wrapperTarget.calls).toEqual([]);
+	if (resolveDuringUpload) {
+		expect(events).toEqual([expect.objectContaining({ url: destination, pendingUrl: url, sourceUrl: url, saveAttemptId })]);
+		expect(fixture.submitLink.submitLinks).toEqual([]);
+	} else {
+		expect(events).toEqual([]);
+		expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({
+			url,
+			saveAttemptId,
+			pendingCapture: expect.objectContaining({ mediaType: "text/html", captureTrigger: "manual" }),
+		})]);
+	}
+	expect(await fixture.articleStore.findArticleByUrl(url)).toBeNull();
 });
 
-it("grants an upload slot for an unreachable archive short link under its own link", async () => {
+it("grants an upload slot for an unknown archive short link under its own link", async () => {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-	fixture.wrapperTarget.ownOriginals.add("https://archive.ph/abc");
+	fixture.wrapperTarget.targets.set("https://archive.ph/abc", "https://example.com/not-yet-verified");
 	const testApp = useApp(fixture);
 	const token = await createAccessToken(testApp);
 	const response = await request(testApp.server).post("/queue/save-content").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).field("url", "https://archive.ph/abc").field("mediaType", "text/html").field("size", "100");
@@ -1114,21 +1132,41 @@ it("grants an upload slot for an unreachable archive short link under its own li
 	expect(response.body.class).toEqual(["upload-slot"]);
 	const complete = response.body.actions.find((action: { name: string }) => action.name === "save-uploaded-content");
 	expect(complete.fields).toContainEqual(expect.objectContaining({ name: "url", value: "https://archive.ph/abc" }));
+	expect(fixture.wrapperTarget.calls).toEqual([]);
 });
 
-it("passes an unreachable archive short link's identity on upload completion and refuses only the missing upload", async () => {
+it("refuses a missing upload before attempting to resolve an unknown archive link", async () => {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-	fixture.wrapperTarget.ownOriginals.add("https://archive.ph/abc");
+	fixture.wrapperTarget.targets.set("https://archive.ph/abc", "https://example.com/not-yet-verified");
 	const testApp = useApp(fixture);
 	const token = await createAccessToken(testApp);
 	const response = await request(testApp.server).post("/queue/save-content").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).field("url", "https://archive.ph/abc").field("mediaType", "text/html").field("uploaded", "true").field("saveAttemptId", UPLOAD_ATTEMPT);
 	expect(response.status).toBe(422);
 	expect(response.body.properties.code).toBe("upload-not-found");
+	expect(fixture.wrapperTarget.calls).toEqual([]);
 });
 
-it("keys an unreachable archive short link on itself and stages the reader's bytes", async () => {
+it("stages an archive capture on its stored destination without calling the resolver", async () => {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-	fixture.wrapperTarget.ownOriginals.add("https://archive.ph/abc");
+	const source = "https://archive.ph/abc";
+	const destination = "https://example.com/story";
+	await fixture.articleStore.claimAlias({ aliasUrl: source, targetOriginalUrl: destination, sourceBinding: { contentSourceUrl: source, sourceOriginalUrl: destination }, now: new Date() });
+	const events: unknown[] = [];
+	const staged: unknown[] = [];
+	const testApp = useApp({ ...fixture, events: { ...fixture.events, publishSaveLinkRawHtmlCommand: async (event) => { events.push(event); } }, pendingHtml: { ...fixture.pendingHtml, putPendingHtml: async (input) => { staged.push(input); } } });
+	const token = await createAccessToken(testApp);
+	const response = await request(testApp.server).post("/queue/save-content").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).field("url", "https://archive.ph/abc").field("mediaType", "text/html").attach("content", VALID_HTML, "page.html");
+	expect(response.status).toBe(201);
+	expect(response.body.properties.url).toBe(destination);
+	expect(fixture.wrapperTarget.calls).toEqual([]);
+	expect(staged).toEqual([expect.objectContaining({ url: destination })]);
+	expect(events).toEqual([expect.objectContaining({ url: destination, sourceUrl: source, sourceOriginalUrl: destination })]);
+	expect(fixture.submitLink.submitLinks).toEqual([]);
+	expect((await fixture.articleStore.findArticleByUrl(destination))?.metadata.siteName).toBe("example.com");
+});
+
+it("saves a wrapper and keeps its captured bytes for resolution", async () => {
+	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	const events: unknown[] = [];
 	const staged: unknown[] = [];
 	const testApp = useApp({ ...fixture, events: { ...fixture.events, publishSaveLinkRawHtmlCommand: async (event) => { events.push(event); } }, pendingHtml: { ...fixture.pendingHtml, putPendingHtml: async (input) => { staged.push(input); } } });
@@ -1136,24 +1174,13 @@ it("keys an unreachable archive short link on itself and stages the reader's byt
 	const response = await request(testApp.server).post("/queue/save-content").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).field("url", "https://archive.ph/abc").field("mediaType", "text/html").attach("content", VALID_HTML, "page.html");
 	expect(response.status).toBe(201);
 	expect(response.body.properties.url).toBe("https://archive.ph/abc");
-	expect(staged).toEqual([expect.objectContaining({ url: "https://archive.ph/abc" })]);
-	expect(events).toEqual([expect.objectContaining({ url: "https://archive.ph/abc", sourceUrl: "https://archive.ph/abc", sourceOriginalUrl: "https://archive.ph/abc" })]);
-	expect(fixture.submitLink.submitLinks).toEqual([]);
-	expect((await fixture.articleStore.findArticleByUrl("https://archive.ph/abc"))?.metadata.siteName).toBe("archive.ph");
-});
-
-it("queues a wrapper the resolver answered but could not name a destination for", async () => {
-	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-	const events: unknown[] = [];
-	const staged: unknown[] = [];
-	const testApp = useApp({ ...fixture, events: { ...fixture.events, publishSaveLinkRawHtmlCommand: async (event) => { events.push(event); } }, pendingHtml: { ...fixture.pendingHtml, putPendingHtml: async (input) => { staged.push(input); } } });
-	const token = await createAccessToken(testApp);
-	const response = await request(testApp.server).post("/queue/save-content").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).field("url", "https://archive.ph/abc").field("mediaType", "text/html").attach("content", VALID_HTML, "page.html");
-	expect(response.status).toBe(409);
-	expect(response.body).toEqual({ class: ["error"], properties: { messages: [{ type: "warning", content: { type: "text/html", body: "This link is queued while Readplace finds the original article." } }] } });
+	expect(response.headers.location).toEqual(expect.any(String));
+	const { articles } = await testApp.articleStore.findArticlesByUser({ userId: TEST_USER_ID });
+	expect(articles.map((article) => article.url)).toEqual(["https://archive.ph/abc"]);
 	expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({ url: "https://archive.ph/abc", readlist: "default", saveTrigger: "manual", saveAttemptId: expect.any(String) })]);
 	expect(events).toEqual([]);
-	expect(staged).toEqual([]);
+	expect(staged).toEqual([expect.objectContaining({ url: "https://archive.ph/abc", saveAttemptId: fixture.submitLink.submitLinks[0].saveAttemptId, html: VALID_HTML.toString("utf8") })]);
+	expect(fixture.submitLink.submitLinks[0]).toMatchObject({ pendingCapture: { captureTrigger: "manual", mediaType: "text/html" } });
 	expect(await fixture.articleStore.findArticleByUrl("https://archive.ph/abc")).toBeNull();
 });
 
@@ -1162,40 +1189,66 @@ it("tells the background submit that nobody picked an automatic capture of an un
 	const testApp = useApp(fixture);
 	const token = await createAccessToken(testApp);
 	const response = await request(testApp.server).post("/queue/save-content").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).field("url", "https://archive.ph/abc").field("mediaType", "text/html").field("captureTrigger", "automatic").attach("content", VALID_HTML, "page.html");
-	expect(response.status).toBe(409);
+	expect(response.status).toBe(201);
 	expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({ url: "https://archive.ph/abc", saveTrigger: "automatic" })]);
 });
 
-it("queues a URL-only save of an unresolved wrapper and answers with the notice refusal shape", async () => {
+it("returns the saved article and its location for a URL-only unresolved wrapper", async () => {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-	const testApp = useApp(fixture);
-	const token = await createAccessToken(testApp);
-	const response = await request(testApp.server).post("/queue").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).send({ url: "https://archive.ph/abc" });
-	expect(response.status).toBe(409);
-	expect(response.body).toEqual({ class: ["error"], properties: { messages: [{ type: "warning", content: { type: "text/html", body: "This link is queued while Readplace finds the original article." } }] } });
-	expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({ url: "https://archive.ph/abc", readlist: "default", saveTrigger: "manual", saveAttemptId: expect.any(String) })]);
-	expect(await fixture.articleStore.findArticleByUrl("https://archive.ph/abc")).toBeNull();
-	expect(testApp.analytics.events.filter((event) => event.event === "view_save_intent")).toEqual([expect.objectContaining({ path: "/queue", outcome: "saved" })]);
-});
-
-it("creates the archive-keyed row for a URL-only save and answers the saved entity", async () => {
-	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
-	fixture.wrapperTarget.ownOriginals.add("https://archive.ph/abc");
 	const testApp = useApp(fixture);
 	const token = await createAccessToken(testApp);
 	const response = await request(testApp.server).post("/queue").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).send({ url: "https://archive.ph/abc" });
 	expect(response.status).toBe(201);
 	expect(response.body.properties.url).toBe("https://archive.ph/abc");
-	expect(fixture.submitLink.submitLinks).toEqual([]);
-	expect((await fixture.articleStore.findArticleByUrl("https://archive.ph/abc"))?.metadata.siteName).toBe("archive.ph");
+	expect(response.headers.location).toEqual(expect.any(String));
+	const { articles } = await testApp.articleStore.findArticlesByUser({ userId: TEST_USER_ID });
+	expect(articles.map((article) => article.url)).toEqual(["https://archive.ph/abc"]);
+	expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({ url: "https://archive.ph/abc", readlist: "default", saveTrigger: "manual", saveAttemptId: expect.any(String) })]);
+	expect(await fixture.articleStore.findArticleByUrl("https://archive.ph/abc")).toBeNull();
 	expect(testApp.analytics.events.filter((event) => event.event === "view_save_intent")).toEqual([expect.objectContaining({ path: "/queue", outcome: "saved" })]);
 });
 
-it("saves a URL-only wrapper under the original it resolves to within the request", async () => {
+it("files an unresolved link in All and the requested readlist before returning its location", async () => {
+	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+	const testApp = useApp(fixture);
+	const token = await createAccessToken(testApp);
+	const work = ReadlistSlugSchema.parse("work");
+	await testApp.articleStore.createReadlistDefinition({ userId: TEST_USER_ID, slug: work, label: "Work", createdAt: new Date() });
+	const url = "https://archive.ph/abc";
+
+	const response = await request(testApp.server).post("/queue").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`)
+		.send({ url, readlists: ["/queue?readlist=work"] });
+
+	expect(response.status).toBe(201);
+	const all = await testApp.articleStore.findArticlesByUser({ userId: TEST_USER_ID });
+	const named = await testApp.articleStore.findReadlistArticles({ userId: TEST_USER_ID, readlist: work });
+	expect(all.articles.map((article) => article.url)).toEqual([url]);
+	expect(named.articles.map((article) => article.url)).toEqual([url]);
+	expect(response.headers.location).toContain(all.articles[0].id.value);
+	expect(fixture.submitLink.submitLinks).toHaveLength(1);
+});
+
+it("uses a known archive destination for a URL-only save without calling the resolver", async () => {
+	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+	const source = "https://archive.ph/abc";
+	const destination = "https://example.com/story";
+	await fixture.articleStore.claimAlias({ aliasUrl: source, targetOriginalUrl: destination, sourceBinding: { contentSourceUrl: source, sourceOriginalUrl: destination }, now: new Date() });
+	const testApp = useApp(fixture);
+	const token = await createAccessToken(testApp);
+	const response = await request(testApp.server).post("/queue").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).send({ url: "https://archive.ph/abc" });
+	expect(response.status).toBe(201);
+	expect(response.body.properties.url).toBe(destination);
+	expect(fixture.wrapperTarget.calls).toEqual([]);
+	expect(fixture.submitLink.submitLinks).toEqual([]);
+	expect((await fixture.articleStore.findArticleByUrl(destination))?.metadata.siteName).toBe("example.com");
+	expect(testApp.analytics.events.filter((event) => event.event === "view_save_intent")).toEqual([expect.objectContaining({ path: "/queue", outcome: "saved" })]);
+});
+
+it("saves a URL-only wrapper under its previously verified original", async () => {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	const tracker = "https://javascriptweekly.com/link/100000/rss";
 	const publisher = "https://sqlite.org/lang_with.html";
-	fixture.wrapperTarget.targets.set(tracker, publisher);
+	await fixture.articleStore.claimAlias({ aliasUrl: tracker, targetOriginalUrl: publisher, sourceBinding: { contentSourceUrl: tracker, sourceOriginalUrl: publisher }, now: new Date() });
 	const testApp = useApp(fixture);
 	const token = await createAccessToken(testApp);
 	const response = await request(testApp.server).post("/queue").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).send({ url: tracker });
@@ -1203,13 +1256,14 @@ it("saves a URL-only wrapper under the original it resolves to within the reques
 	expect(response.body.properties.url).toBe(publisher);
 	expect(fixture.submitLink.submitLinks).toEqual([]);
 	expect(await fixture.articleStore.findArticleByUrl(tracker)).toBeNull();
+	expect(fixture.wrapperTarget.calls).toEqual([]);
 });
 
-it("stages an inline capture under the original a wrapper resolves to within the request", async () => {
+it("stages an inline capture under a previously verified original", async () => {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	const tracker = "https://javascriptweekly.com/link/100000/rss";
 	const publisher = "https://sqlite.org/lang_with.html";
-	fixture.wrapperTarget.targets.set(tracker, publisher);
+	await fixture.articleStore.claimAlias({ aliasUrl: tracker, targetOriginalUrl: publisher, sourceBinding: { contentSourceUrl: tracker, sourceOriginalUrl: publisher }, now: new Date() });
 	const events: Parameters<PublishSaveLinkRawHtmlCommand>[0][] = [];
 	const testApp = useApp({ ...fixture, events: { ...fixture.events, publishSaveLinkRawHtmlCommand: async (event) => { events.push(event); } } });
 	const token = await createAccessToken(testApp);
@@ -1218,6 +1272,7 @@ it("stages an inline capture under the original a wrapper resolves to within the
 	expect(events.map((event) => event.url)).toEqual([publisher]);
 	expect(fixture.submitLink.submitLinks).toEqual([]);
 	expect(await fixture.articleStore.findArticleByUrl(tracker)).toBeNull();
+	expect(fixture.wrapperTarget.calls).toEqual([]);
 	expect((await fixture.articleStore.findArticleByUrl(publisher))?.metadata.siteName).toBe("sqlite.org");
 });
 
@@ -1374,4 +1429,28 @@ describe("POST /queue/save-content for a private item identity", () => {
 		expect(publishedSaveHtml).toEqual([]);
 		expect(publishedSavePdf).toEqual([]);
 	});
+});
+
+it.each([
+	{ stage: "staging", error: new Error("storage unavailable") },
+	{ stage: "staging", error: "storage unavailable" },
+	{ stage: "dispatch", error: new Error("bus unavailable") },
+	{ stage: "dispatch", error: "bus unavailable" },
+])("returns the saved URL when capture $stage fails with $error", async ({ stage, error }) => {
+	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+	const failure = async () => { throw error; };
+	const testApp = useApp({
+		...fixture,
+		pendingHtml: { ...fixture.pendingHtml, putPendingHtml: stage === "staging" ? failure : fixture.pendingHtml.putPendingHtml },
+		events: { ...fixture.events, publishSaveLinkRawHtmlCommand: failure },
+	});
+	const token = await createAccessToken(testApp);
+	const url = "https://example.com/post";
+	const response = await request(testApp.server).post("/queue/save-content").set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`)
+		.field("url", url).field("mediaType", "text/html").attach("content", VALID_HTML, "page.html");
+
+	expect(response.status).toBe(201);
+	expect(response.body.properties.url).toBe(url);
+	const { articles } = await testApp.articleStore.findArticlesByUser({ userId: TEST_USER_ID });
+	expect(articles.map((article) => article.url)).toEqual([url]);
 });

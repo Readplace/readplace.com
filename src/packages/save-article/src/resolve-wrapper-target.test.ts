@@ -6,6 +6,7 @@ import {
 	neverResolveChallengedTracker,
 	neverResolveWrapperTarget,
 	type TrackerHop,
+	WRAPPER_RESOLVE_BUDGETS,
 } from "./resolve-wrapper-target";
 
 const HEADERS = { "user-agent": "test" };
@@ -299,7 +300,7 @@ describe("initResolveWrapperTarget", () => {
 				const asked: Array<{ url: string; budgetMs: number; signal: AbortSignal }> = [];
 				const { resolve, lines } = createResolver({
 					fetchTrackerHop,
-					challengeBudgetMs: 30_000,
+					challengeBudgetMs: WRAPPER_RESOLVE_BUDGETS.challengeBudgetMs,
 					resolveChallengedTracker: async (url, init) => {
 						asked.push({ url, ...init });
 						return { kind: "navigated", url: "https://publisher.example/article?utm_source=letter", status: 200 };
@@ -307,7 +308,7 @@ describe("initResolveWrapperTarget", () => {
 				});
 
 				expect(await resolve(BEEHIIV)).toEqual({ url: "https://publisher.example/article?utm_source=letter" });
-				expect(asked.map(({ url, budgetMs }) => ({ url, budgetMs }))).toEqual([{ url: BEEHIIV, budgetMs: 30_000 }]);
+				expect(asked.map(({ url, budgetMs }) => ({ url, budgetMs }))).toEqual([{ url: BEEHIIV, budgetMs: 60_000 }]);
 				expect(parsedLine(lines)).toEqual({
 					stream: "wrapper-resolve",
 					family: "newsletter-tracker",

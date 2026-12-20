@@ -69,6 +69,12 @@ Once connected, these are the operations:
 - list_highlights: returns the user's highlights and notes in one saved article.
 - create_highlight: highlights a quoted passage in one saved article, with an optional note.
 
+When a tool reports a low allowance, mention the latest remaining count for each
+allowance once per batch. New saves and assistant calls have separate daily limits.
+A successful last operation still succeeded. If a tool refuses an operation,
+say which items were left out. Only show the supplied plan information link when
+an allowance is exhausted. Never construct a checkout URL.
+
 Call list_readlists to discover readlist names and ids. Pass its ids unchanged:
 use readlist to list one readlist, or readlists to save_link to file a new save
 into several. Every save also lands in All. All is a readlist of its own, so an

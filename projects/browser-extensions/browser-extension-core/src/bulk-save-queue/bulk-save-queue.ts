@@ -29,7 +29,7 @@ type SettledOutcome =
 
 export type QueueEvent =
 	| { kind: "sending"; jobId: BulkSaveJobId; url: string; tooBigMb: number | null }
-	| { kind: "settled"; jobId: BulkSaveJobId; url: string; outcome: SettledOutcome; tooBigMb: number | null }
+	| { kind: "settled"; jobId: BulkSaveJobId; url: string; outcome: SettledOutcome; tooBigMb: number | null; notice?: BulkChunkSummary["notice"] }
 	| { kind: "retrying"; jobId: BulkSaveJobId; url: string }
 	| { kind: "failed"; jobId: BulkSaveJobId; url: string; unauthorized: boolean };
 
@@ -287,6 +287,7 @@ export function initBulkSaveQueue(deps: {
 			try {
 				const bulk = await session.sendChunk(chunk);
 				progressed = true;
+				if (bulk.notice) report.notice = bulk.notice;
 				report.saved += bulk.saved - bulk.queued;
 				report.queued += bulk.queued;
 				report.skipped += bulk.skipped;
@@ -312,6 +313,7 @@ export function initBulkSaveQueue(deps: {
 						jobId: job.id,
 						url: job.url,
 						outcome,
+						notice: bulk.notice,
 						tooBigMb: serverMb.get(job.url) ?? null,
 					});
 				}

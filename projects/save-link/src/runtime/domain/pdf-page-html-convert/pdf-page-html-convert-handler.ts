@@ -73,7 +73,7 @@ export function initPdfPageHtmlConvertHandler(deps: {
 		}
 
 		const stripped = stripModelFences(result.text);
-		const sanitised = sanitizeFragment(stripped);
+		const sanitised = sanitizeFragment(stripped, "model");
 		const rejection = guardrailReason({ pageText: input.pageText, semanticHtml: sanitised });
 		if (rejection !== null) {
 			logger.warn(`[pdf-page-html-convert] guardrail rejected page=${input.pageIndex} reason=${rejection} inputLen=${input.pageText.length} outputLen=${sanitised.length} dt=${Date.now() - t0}ms — falling back to <p> wrap`);

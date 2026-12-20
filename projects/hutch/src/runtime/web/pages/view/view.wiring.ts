@@ -44,6 +44,7 @@ export function viewDependenciesFrom(
 		getEffectiveAccess,
 		isDailyLimited: deps.isDailyLimited,
 		claimDailySaves,
+		dailySaveWindowSeconds: deps.rateLimitRules.dailySaves.windowSeconds,
 		viewCrawlRateLimit: deps.rateLimitRules.viewCrawl,
 		viewCrawlSignedInRateLimit: deps.rateLimitRules.viewCrawlSignedIn,
 		now: deps.now,

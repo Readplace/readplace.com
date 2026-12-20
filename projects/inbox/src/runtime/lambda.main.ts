@@ -1,3 +1,5 @@
+import { initDynamoDbIsAccountLive } from "@packages/account-liveness";
+import { initSaveInboxLinkWithEvents } from "./providers/save-inbox-link";
 import { randomUUID } from "node:crypto";
 import type { Handler } from "aws-lambda";
 import type { Request, Response } from "express";
@@ -31,7 +33,6 @@ import {
 	EmailLinksTriagedEvent,
 	FileArticleIntoReadlistCommand,
 	LinkDequeuedEvent,
-	SubmitLinkCommand,
 	RunSavedLinksJobCommand,
 } from "@packages/infra-components";
 import type { ReadlistFitOverriddenLogLine } from "@packages/domain/readlist";
@@ -155,7 +156,13 @@ const application = express()
 				readEmailContent,
 				findSavedTrackerDestination: initFindSavedTrackerDestination({ findIdentityRow }),
 				findQueueRowKeys: initDynamoDbFindQueueRowKeys({ client, userArticlesTableName }),
-				publishSubmitLink: (input) => publishEvent(SubmitLinkCommand, input),
+				saveInboxLink: initSaveInboxLinkWithEvents({
+					store: savedArticleStore,
+					isAccountLive: initDynamoDbIsAccountLive({ client, usersTableName }),
+					findIdentityRow,
+					logger,
+					publishEvent,
+				}),
 				publishCrawlPreview: (input) => publishEvent(CrawlEmailLinkPreview, input),
 				publishSavedLinkTriaged: (input) => publishEvent(EmailLinksTriagedEvent, input),
 				publishFileArticleIntoReadlist: (detail) => publishEvent(FileArticleIntoReadlistCommand, detail),

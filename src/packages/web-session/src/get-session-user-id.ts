@@ -43,6 +43,7 @@ export function initGetSessionUserId(deps: {
 			ageLocked: row.ageLocked === true,
 			expiresAt: row.expiresAt,
 			...(row.locale === undefined ? {} : { locale: row.locale }),
+			...(row.systemLocale === undefined ? {} : { systemLocale: row.systemLocale }),
 		};
 	};
 }

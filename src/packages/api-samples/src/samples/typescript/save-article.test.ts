@@ -19,6 +19,16 @@ describe("saveArticle", () => {
 		server = undefined;
 	});
 
+	it("passes through the server’s confirmation and available navigation", async () => {
+		const links = [{ rel: ["related"], title: "Details", href: "/details" }];
+		const messages = [{ type: "warning", content: { type: "text/html", body: "One left" } }];
+		const body = JSON.stringify({ class: ["article"], properties: { url: "https://example.com/a", messages }, links });
+		server = await startCannedServer({ "POST /queue": { status: 201, body } });
+		const saved = await saveArticle({ origin: server.origin, token: "t", collection: collectionWith(), url: "https://example.com/a" });
+		assert.deepEqual(saved.properties.messages, messages);
+		assert.deepEqual(saved.links, links);
+	});
+
 	it("sends the advertised action with the token, Siren accept and representation preference", async () => {
 		server = await startCannedServer({ "POST /queue": { status: 201, body: SAVED } });
 

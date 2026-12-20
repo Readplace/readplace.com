@@ -37,6 +37,21 @@ describe("initPdfPageHtmlConvertHandler", () => {
 		expect(result.tokens).toEqual({ input: 100, output: 50 });
 	});
 
+	it("prevents model HTML from requesting a PDF page image or embedding its own", async () => {
+		const handler = initPdfPageHtmlConvertHandler({
+			deepseekCallFailedLog: noopLogger,
+			convertPageToHtmlWithLlm: stubLlm(
+				'<section><p class="pdf-source pdf-layout">7</p><p>Chapter seven</p><img src="https://e.com/page.jpg"></section>',
+			),
+			logger: noopLogger,
+		});
+
+		const result = await handler({ pageIndex: 0, pageText: "7\nChapter seven" });
+
+		expect(result.applied).toBe(true);
+		expect(result.semanticHtml).toBe("<section><p>7</p><p>Chapter seven</p></section>");
+	});
+
 	it("logs the cache hit/miss split of the input tokens it spent", async () => {
 		const { logger, messages } = capturingLogger();
 		const handler = initPdfPageHtmlConvertHandler({

@@ -25,4 +25,5 @@ export const SessionRow = z.object({
 	adminMfaVerifiedAt: dynamoField(z.number()),
 	ageLocked: dynamoField(z.boolean()),
 	locale: dynamoField(z.enum(SUPPORTED_LOCALES)),
+	systemLocale: dynamoField(z.enum(SUPPORTED_LOCALES)),
 });

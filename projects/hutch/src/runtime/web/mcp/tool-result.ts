@@ -1,3 +1,4 @@
+import type { AllowanceNotice } from "@packages/domain/rate-limit";
 import assert from "node:assert";
 import {
 	DEFAULT_READLIST_SLUG,
@@ -17,10 +18,12 @@ export interface ToolResult {
 	readonly isError?: boolean;
 }
 
+export type MeteredResult = ToolResult & { saveNotice?: AllowanceNotice };
+
 type ToolHandler = (
 	rawArgs: unknown,
 	context: McpRequestContext,
-) => Promise<ToolResult> | ToolResult;
+) => Promise<MeteredResult> | MeteredResult;
 
 export type McpToolEntry = { name: string; sortOrder: "recorded" | "not-recorded"; run: ToolHandler };
 

@@ -1,9 +1,10 @@
 import type { RateLimitRule } from "@packages/domain/rate-limit";
+import { UserIdSchema } from "@packages/domain/user";
 import type { EmailMessage } from "@packages/provider-contracts/email";
 import { PasswordResetTokenSchema } from "@packages/provider-contracts/password-reset";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
 import { initInMemoryRateLimit } from "@packages/test-fixtures/providers/rate-limit";
-import { DEFAULT_LOCALE } from "@packages/translations/locale";
+import { DEFAULT_LOCALE, type SupportedLocale } from "@packages/translations/locale";
 import { currentReaderLocale } from "@packages/translations/reader-locale";
 import { initRequestPasswordReset, type PasswordResetRefusedEvent } from "./request-password-reset";
 
@@ -12,6 +13,7 @@ const DAILY: RateLimitRule = { limit: 5, windowSeconds: 86400 };
 function recordingDeps(setup: {
 	accountRule: RateLimitRule;
 	existingEmails: string[];
+	accountLocale?: SupportedLocale;
 	consumeRateLimit?: ConsumeRateLimit;
 	sendEmail?: (message: EmailMessage) => Promise<void>;
 }) {
@@ -24,9 +26,11 @@ function recordingDeps(setup: {
 		consumeRateLimit:
 			setup.consumeRateLimit ?? initInMemoryRateLimit({ now: () => new Date(1_700_000_000_000) }).consumeRateLimit,
 		accountRule: setup.accountRule,
-		userExistsByEmail: async (email) => {
+		findUserByEmail: async (email) => {
 			lookups.push(email);
-			return setup.existingEmails.includes(email);
+			return setup.existingEmails.includes(email)
+				? { userId: UserIdSchema.parse("reader-1"), emailVerified: true, locale: setup.accountLocale }
+				: null;
 		},
 		createPasswordResetToken: async () => PasswordResetTokenSchema.parse("reset-token-1"),
 		sendEmail:
@@ -158,6 +162,22 @@ describe("initRequestPasswordReset", () => {
 		});
 
 		await requestPasswordReset({ email: "reader@example.com", locale: "en-AU" });
+
+		expect(sentLocales).toEqual(["en-AU"]);
+	});
+
+	it("builds the reset email in the language the account chose over the one the request asks for", async () => {
+		const sentLocales: string[] = [];
+		const { requestPasswordReset } = recordingDeps({
+			accountRule: DAILY,
+			existingEmails: ["reader@example.com"],
+			accountLocale: "en-AU",
+			sendEmail: async () => {
+				sentLocales.push(currentReaderLocale());
+			},
+		});
+
+		await requestPasswordReset({ email: "reader@example.com", locale: "en-US" });
 
 		expect(sentLocales).toEqual(["en-AU"]);
 	});

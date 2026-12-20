@@ -1729,7 +1729,7 @@ const reanchorHighlightsLambda = new Lambda("reanchor-highlights", {
 	entryPoint: "./src/runtime/reanchor-highlights.main.ts",
 	outputDir: ".lib/reanchor-highlights",
 	assetDir: "./src/runtime",
-	memorySize: 512,
+	memorySize: 1769,
 	timeout: 120,
 	environmentNames: REANCHOR_HIGHLIGHTS_ENV,
 	environment: {
@@ -1743,6 +1743,17 @@ const reanchorHighlightsLambda = new Lambda("reanchor-highlights", {
 		...reanchorHighlightsArticlesDynamodb.policies,
 		...reanchorHighlightsUserArticlesDynamodb.policies,
 		...S3ReadWrite.readPoliciesForBucket("reanchor-highlights-content", contentBucketName),
+		{
+			name: "prepare-reader-sections",
+			policy: JSON.stringify({
+				Version: "2012-10-17",
+				Statement: [{
+					Effect: "Allow",
+					Action: ["s3:PutObject"],
+					Resource: `arn:aws:s3:::${contentBucketName}/articles/*/content.html.reader-v1/*`,
+				}],
+			}),
+		},
 	],
 });
 

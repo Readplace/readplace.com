@@ -12,8 +12,8 @@ import {
 import { saveableUrlFixture } from "@packages/test-fixtures";
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { authenticatedUserIdFrom } from "@packages/domain/user";
-import type { PublishSubmitLink } from "@packages/provider-contracts/events";
 import { initInMemoryRateLimit } from "@packages/test-fixtures/providers/rate-limit";
+import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
 import { initClaimDailySaves } from "../pages/readlist/daily-save-allowance";
 import { initMcpSaveLink } from "./mcp-save-link";
 
@@ -46,7 +46,6 @@ function fakeDeps(overrides: Partial<SaveLinkDeps> = {}): SaveLinkDeps {
 		validateNewSaveUrl: withNewSavePreparation(validateSaveableUrl),
 		refreshArticleIfStale: async () => ({ action: "skip", identity: { status: "resolved", url: exampleUrl, originalUrl: exampleUrl } }),
 		resolveMcpSaveProvenance: async () => provenance,
-		publishSubmitLink: async () => {},
 		saveArticleAtReadlistTop: async () => ({ saved, canonicalUrl: exampleUrl, createdUserArticle: true, wroteUserArticle: true, resurfacedFromRead: false, meteredLegs: "run", crawlPending: { kind: "not-attempted" } }),
 		fileArticleIntoReadlist: async () => ({ createdUserArticle: true, wroteUserArticle: true, resurfacedFromRead: false }),
 		resolveReadlistMembership: async () => new Map([[exampleUrl, [all, work]]]),
@@ -102,10 +101,33 @@ describe("initMcpSaveLink", () => {
 			assert.deepEqual(result, {
 				ok: false,
 				refused: "daily-save-limit",
+				notice: { remaining: 0, resetsAt: "2026-08-05T00:00:00.000Z" },
 				message: "You've reached today's limit for new saves. Links you already saved are still in your readlist.",
 			});
 			expect(saveArticleAtReadlistTop).not.toHaveBeenCalled();
 			expect(refreshArticleIfStale).not.toHaveBeenCalled();
+		});
+
+		it("only reports the last slot as consumed for the request that creates the membership", async () => {
+			const claimDailySaves = meteredClaim({ limit: 1, savedUrls: [] });
+			const saveLink = initMcpSaveLink(fakeDeps({ claimDailySaves }));
+			expect(await saveLink(request)).toMatchObject({ ok: true, notice: { remaining: 0 } });
+			const retry = initMcpSaveLink(fakeDeps({
+				claimDailySaves,
+				saveArticleAtReadlistTop: async (input) => ({ ...await fakeDeps().saveArticleAtReadlistTop(input), createdUserArticle: false }),
+			}));
+			expect(await retry(request)).not.toHaveProperty("notice");
+		});
+
+		it("reports the daily limit if another request commits the last slot first", async () => {
+			const saveLink = initMcpSaveLink(fakeDeps({
+				claimDailySaves: meteredClaim({ limit: 1, savedUrls: [] }),
+				saveArticleAtReadlistTop: async ({ dailySaveCharge }) => {
+					assert(dailySaveCharge);
+					throw new DailySaveLimitExceeded(dailySaveCharge.retryAfterSeconds);
+				},
+			}));
+			expect(await saveLink(request)).toMatchObject({ ok: false, refused: "daily-save-limit" });
 		});
 
 		it("saves a link the reader already holds without charging today's saves", async () => {
@@ -117,22 +139,20 @@ describe("initMcpSaveLink", () => {
 		});
 	});
 
-	it("publishes a submit-link command for All and each named readlist when the URL is unresolved, and reports the save as pending", async () => {
-		const publishSubmitLink = jest.fn<ReturnType<PublishSubmitLink>, Parameters<PublishSubmitLink>>(async () => {});
+	it("commits an unresolved link and its readlists together and returns its saved id", async () => {
+		const saveArticleAtReadlistTop = jest.fn(fakeDeps().saveArticleAtReadlistTop);
+		const fileArticleIntoReadlist = jest.fn(fakeDeps().fileArticleIntoReadlist);
 		const saveLink = initMcpSaveLink(fakeDeps({
 			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
-			publishSubmitLink,
+			saveArticleAtReadlistTop,
+			fileArticleIntoReadlist,
 		}));
 
 		const result = await saveLink({ ...request, readlists: [work.id] });
 
-		assert.deepEqual(result, { ok: true, pending: true });
-		expect(
-			publishSubmitLink.mock.calls.map(([params]) => [params.readlist, params.url, params.provenance, params.saveTrigger]),
-		).toEqual([
-			[DEFAULT_READLIST_SLUG, exampleUrl, provenance, "manual"],
-			[work.id, exampleUrl, provenance, "manual"],
-		]);
+		assert.deepEqual(result, { ok: true, id: saved.id.value, title: "Post", filedInto: [all, work] });
+		expect(saveArticleAtReadlistTop).toHaveBeenCalledWith(expect.objectContaining({ readlists: [work.id], userId, url: exampleUrl, provenance }));
+		expect(fileArticleIntoReadlist).not.toHaveBeenCalled();
 	});
 
 	it("saves the article, files it into each named readlist other than All, and answers with its readlists", async () => {

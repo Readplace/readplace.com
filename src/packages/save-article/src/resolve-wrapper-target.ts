@@ -36,7 +36,7 @@ export type ResolveAppleNewsStoryUrl = (
 	init: { signal: AbortSignal },
 ) => Promise<{ kind: "story"; url: string } | { kind: "no-story-url" } | { kind: "unavailable" }>;
 
-export const WRAPPER_RESOLVE_BUDGETS = { hopBudgetMs: 3000, totalBudgetMs: 6000, challengeBudgetMs: 30_000 } as const;
+export const WRAPPER_RESOLVE_BUDGETS = { hopBudgetMs: 3000, totalBudgetMs: 6000, challengeBudgetMs: 60_000 } as const;
 
 const MAX_HOPS = 5;
 const MEMENTO_ORIGINAL = /<([^>]+)>\s*;\s*rel="(?:[^"]*\s)?original(?:\s[^"]*)?"/;

@@ -15,6 +15,7 @@ import { saveableUrlFixture } from "@packages/test-fixtures";
 import { UserIdSchema } from "@packages/domain/user";
 import { initInMemoryRateLimit } from "@packages/test-fixtures/providers/rate-limit";
 import type { CreateHighlightByQuoteOutcome } from "../../shared/article-body/highlights/create-highlight-by-quote";
+import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
 import { initClaimViewHighlights } from "./claim-view-highlights";
 import { type ClaimDailySaves, initClaimDailySaves } from "../readlist/daily-save-allowance";
 
@@ -41,36 +42,11 @@ function freeAccountAllowance(limit: number): ClaimDailySaves {
 	});
 }
 
-function claimWith(input: { unresolved: boolean }) {
-	const refreshed: string[] = [];
-	const claim = initClaimViewHighlights({
-		now: () => new Date("2026-11-18T00:00:00.000Z"),
-		validateNewSaveUrl: withPrivateItemRefusal(validateSaveableUrl),
-		claimDailySaves: grantAll,
-		refreshArticleIfStale: async ({ url }) => {
-			refreshed.push(url);
-			assert.equal(
-				input.unresolved,
-				true,
-				"only the unresolved case reaches a save",
-			);
-			return { action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } };
-		},
-		saveArticleAtReadlistTop: async () => {
-			throw new Error("an unsaveable link is never saved");
-		},
-		createHighlightByQuote: async () => {
-			throw new Error("no highlight is created on an unsaved article");
-		},
-	});
-	return { claim, refreshed };
-}
-
 type Picks = { requestedAt: string | undefined; personalPickAt: string | undefined }[];
 
 function claimAnswering(
 	outcome: CreateHighlightByQuoteOutcome,
-	allowance: { claimDailySaves: ClaimDailySaves; savedUrls: string[]; picks: Picks } = { claimDailySaves: grantAll, savedUrls: [], picks: [] },
+	allowance: { claimDailySaves: ClaimDailySaves; savedUrls: string[]; picks: Picks; unresolved?: boolean; rejectedUrl?: string } = { claimDailySaves: grantAll, savedUrls: [], picks: [] },
 ) {
 	const url = saveableUrlFixture(ARTICLE_URL);
 	const destinationUrl = articleDestinationUrl({ url, displayUrl: undefined });
@@ -100,11 +76,15 @@ function claimAnswering(
 		now: () => new Date("2026-11-18T00:00:00.000Z"),
 		validateNewSaveUrl: withPrivateItemRefusal(validateSaveableUrl),
 		claimDailySaves: allowance.claimDailySaves,
-		refreshArticleIfStale: async () => ({
+		refreshArticleIfStale: async () => allowance.unresolved ? { action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } } : ({
 			action: "skip",
 			identity: { status: "resolved", url, originalUrl: url },
 		}),
 		saveArticleAtReadlistTop: async (input) => {
+			if (input.url === allowance.rejectedUrl) {
+				assert(input.dailySaveCharge);
+				throw new DailySaveLimitExceeded(120);
+			}
 			allowance.savedUrls.push(input.url);
 			allowance.picks.push({ requestedAt: input.requestedAt, personalPickAt: input.personalPickAt });
 			return {
@@ -180,7 +160,8 @@ describe("initClaimViewHighlights", () => {
 	});
 
 	it("drops the highlights of a link a reader may not save", async () => {
-		const { claim, refreshed } = claimWith({ unresolved: false });
+		const savedUrls: string[] = [];
+		const claim = claimAnswering({ status: "pending" }, { claimDailySaves: grantAll, savedUrls, picks: [] });
 
 		const claimed = await claim({
 			userId: READER,
@@ -193,11 +174,12 @@ describe("initClaimViewHighlights", () => {
 		});
 
 		assert.deepEqual(claimed, { status: "claimed", articleId: undefined, created: 0, dropped: 1 });
-		assert.deepEqual(refreshed, []);
+		assert.deepEqual(savedUrls, []);
 	});
 
-	it("drops the highlights of a link whose article cannot be resolved yet", async () => {
-		const { claim, refreshed } = claimWith({ unresolved: true });
+	it("saves the link once and returns its id while quotes cannot yet be anchored", async () => {
+		const savedUrls: string[] = [];
+		const claim = claimAnswering({ status: "pending" }, { claimDailySaves: grantAll, savedUrls, picks: [], unresolved: true });
 
 		const claimed = await claim({
 			userId: READER,
@@ -212,8 +194,8 @@ describe("initClaimViewHighlights", () => {
 			},
 		});
 
-		assert.deepEqual(claimed, { status: "claimed", articleId: undefined, created: 0, dropped: 2 });
-		assert.deepEqual(refreshed, [ARTICLE_URL]);
+		assert.deepEqual(claimed, { status: "claimed", articleId: "0123456789abcdef0123456789abcdef", created: 0, dropped: 2 });
+		assert.deepEqual(savedUrls, [ARTICLE_URL]);
 	});
 
 	it("refuses the claim and saves nothing once a free account's new saves are spent", async () => {
@@ -235,6 +217,23 @@ describe("initClaimViewHighlights", () => {
 
 		assert.equal(claimed.status, "daily-save-limit");
 		assert.deepEqual(savedUrls, []);
+	});
+
+	it("reports the daily limit when a competing save consumes the final slot before a highlight commits", async () => {
+		const claim = claimAnswering(
+			{ status: "pending" },
+			{ claimDailySaves: freeAccountAllowance(1), savedUrls: [], picks: [], rejectedUrl: ARTICLE_URL },
+		);
+		const claimed = await claim({
+			userId: READER,
+			provenance: { kind: "web" },
+			pending: {
+				articleUrl: ARTICLE_URL,
+				returnTo: undefined,
+				items: [{ url: ARTICLE_URL, exact: "Quote", prefix: "", suffix: "" }],
+			},
+		});
+		assert.deepEqual(claimed, { status: "daily-save-limit", retryAfterSeconds: 120 });
 	});
 
 	it("saves the links the day's allowance grants and drops the highlights of the rest", async () => {
@@ -262,6 +261,7 @@ describe("initClaimViewHighlights", () => {
 			articleId: "0123456789abcdef0123456789abcdef",
 			created: 1,
 			dropped: 1,
+			notice: { remaining: 0, resetsAt: "2026-11-19T00:00:00.000Z" },
 		});
 		assert.deepEqual(savedUrls, [ARTICLE_URL]);
 	});

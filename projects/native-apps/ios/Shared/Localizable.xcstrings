@@ -838,6 +838,17 @@
         }
       }
     },
+    "shareSheet.openFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t open this page. Check your connection and try again."
+          }
+        }
+      }
+    },
     "shareSheet.preparing" : {
       "extractionState" : "manual",
       "localizations" : {

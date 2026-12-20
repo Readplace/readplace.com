@@ -1,12 +1,29 @@
 import Foundation
 
 struct SavedArticle: Decodable {
+	struct Message: Decodable {
+		struct Content: Decodable {
+			let type: String
+			let body: String
+		}
+		let type: String
+		let content: Content
+	}
+
+	struct Link: Decodable {
+		let rel: [String]
+		let href: String?
+		let title: String?
+	}
+
 	struct Properties: Decodable {
+		let messages: [Message]?
 		let url: String
 	}
 
 	let `class`: [String]
 	let properties: Properties
+	let links: [Link]?
 }
 
 private struct SaveArticleBody: Encodable {

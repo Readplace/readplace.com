@@ -79,6 +79,8 @@ function createSqsEvent(
 		url: string;
 		userId?: string;
 		rawHtml?: string;
+		bookmarkCommitted?: true;
+		pendingCapture?: { mediaType: string; captureTrigger: string };
 		provenance?: unknown;
 		saveTrigger?: string;
 		requestedAt?: string;
@@ -218,6 +220,67 @@ async function run(handler: ReturnType<typeof createHandler>, event: SQSEvent) {
 }
 
 describe("initSubmitLinkCommandHandler", () => {
+	it.each([["text/html", "BookmarkHtmlCaptureBound"], ["application/pdf", "BookmarkPdfCaptureBound"]])(
+		"binds staged %s to the verified destination under the original attempt", async (mediaType, detailType) => {
+			const url = "https://link.mail.beehiiv.com/ss/c/u001.private";
+			const { publishEvent, published } = initRecordingPublishEvent();
+			const saveArticleAsRequested = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: false });
+			const handler = createHandler({
+				refreshArticleIfStale: refreshAs("skip", () => ({ status: "resolved", url: exampleUrl, originalUrl: exampleUrl })),
+				saveArticleAsRequested, publishEvent,
+			});
+			const response = await run(handler, createSqsEvent([{ url, userId, bookmarkCommitted: true, pendingCapture: { mediaType, captureTrigger: "manual" } }]));
+			expect(response.batchItemFailures).toEqual([]);
+			expect(published).toContainEqual({ detailType, detail: expect.objectContaining({ url: exampleUrl, pendingUrl: url, sourceUrl: url, saveAttemptId: "attempt-1" }) });
+			expect(saveArticleAsRequested).toHaveBeenCalledTimes(1);
+			expect(saveArticleAsRequested).toHaveBeenCalledWith(expect.objectContaining({ resolvingBookmark: expect.objectContaining({ submittedUrl: url }) }));
+		},
+	);
+
+	it("retains the original as exhausted when the destination was removed after the tracker save", async () => {
+		const url = "https://link.mail.beehiiv.com/ss/c/u001.removed";
+		const saveArticleAsRequested = jest.fn()
+			.mockRejectedValueOnce(new ArticlePurgedAfterRequest(exampleUrl))
+			.mockResolvedValueOnce({ saved: makeSaved(), createdUserArticle: false, wroteUserArticle: false });
+		const handler = createHandler({ saveArticleAsRequested,
+			refreshArticleIfStale: refreshAs("skip", () => ({ status: "resolved", url: exampleUrl, originalUrl: exampleUrl })),
+		});
+		const personalPickAt = "2026-12-01T00:00:00.000Z";
+		const event = createSqsEvent([{ url, userId, bookmarkCommitted: true, personalPickAt }]);
+		expect((await run(handler, event)).batchItemFailures).toEqual([]);
+		expect(saveArticleAsRequested).toHaveBeenLastCalledWith(expect.objectContaining({
+			personalPick: { requestedAt: personalPickAt, attemptId: "attempt-1" },
+			url, bookmark: { status: "exhausted", submittedUrl: url, attemptId: "attempt-1" },
+		}));
+		saveArticleAsRequested.mockRejectedValueOnce(new ArticlePurgedAfterRequest(exampleUrl)).mockRejectedValueOnce(new Error("storage offline"));
+		expect((await run(handler, event)).batchItemFailures).toHaveLength(1);
+	});
+
+	it("does not re-create a deleted bookmark when a committed command is delivered late", async () => {
+		const store = initInMemoryArticleStore();
+		const { publishEvent, published } = initRecordingPublishEvent();
+		const handler = createHandler({ saveArticleAsRequested: store.saveArticleAsRequested, publishEvent });
+		const response = await run(handler, createSqsEvent([{ url: exampleUrl, userId, bookmarkCommitted: true }]));
+		expect(response.batchItemFailures).toEqual([]);
+		expect(published).toEqual([]);
+		expect((await store.findArticlesByUser({ userId })).articles).toHaveLength(0);
+	});
+
+	it("retains a legacy email submission even if stored identity unexpectedly becomes unresolved", async () => {
+		const store = initInMemoryArticleStore();
+		const { publishEvent, published } = initRecordingPublishEvent();
+		const handler = createHandler({
+			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
+			saveArticleAsRequested: store.saveArticleAsRequested, publishEvent,
+		});
+		const emailOutput = { outputKey: "link", receivedAtMessageId: "message" };
+		const event = createSqsEvent([{ url: exampleUrl, userId, emailOutput }]);
+		event.Records[0].attributes = { ...stubAttributes, ApproximateReceiveCount: String(SUBMIT_LINK_MAX_RECEIVE_COUNT) };
+		expect((await run(handler, event)).batchItemFailures).toEqual([]);
+		expect((await store.findArticlesByUser({ userId })).articles[0].bookmark?.status).toBe("exhausted");
+		expect(published).toContainEqual(expect.objectContaining({ detail: { userId, ...emailOutput } }));
+	});
+
 	it.each([true, false])("deduplicates newsletter Substack saves while keeping the audio link (tracker first: %s)", async (trackerFirst) => {
 		const tracker = "https://substack.com/redirect/2/synthetic-redirect";
 		const headline = "https://newsletter.pragmaticengineer.com/p/example?token=synthetic-subscriber";
@@ -307,7 +370,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const handler = createHandler({
 			refreshArticleIfStale,
-			saveArticleAsRequested: async (params) => { recordArticle(params.url); return store.saveArticleAsRequested(params); },
+			saveArticleAsRequested: async (params) => { if (!params.bookmark) recordArticle(params.url); return store.saveArticleAsRequested(params); },
 			saveReadlistArticleAsRequested: async (params) => { recordArticle(params.url); return store.saveReadlistArticleAsRequested(params); },
 			allocateSavedAt: store.allocateSavedAt,
 			markCrawlPending: async ({ url }) => { recordArticle(url); return { kind: "marked" }; },
@@ -329,7 +392,6 @@ describe("initSubmitLinkCommandHandler", () => {
 			{ userId, url: ArticleResourceUniqueId.parse(destination).value },
 		]);
 		expect(published.filter(({ detailType }) => detailType === LinkQueuedEvent.detailType).map(({ detail }) => detail)).toEqual([
-			{ userId, url: tracker },
 			{ userId, url: tracker },
 		]);
 	});
@@ -856,53 +918,38 @@ describe("initSubmitLinkCommandHandler", () => {
 		expect(response.batchItemFailures).toEqual([{ itemIdentifier: "msg-1" }]);
 	});
 
-	it("publishes the save failure instead of dead-lettering when the wrapper's original is still unresolved on the final receive", async () => {
-		const saveArticle = jest.fn();
+	it("keeps a private, reopenable card before the first fetch, after exhaustion and after late resolution", async () => {
+		const url = "https://link.mail.beehiiv.com/ss/c/u001.synthetic";
+		const store = initInMemoryArticleStore();
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const handler = createHandler({
-			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
-			saveArticleAsRequested: saveArticle,
+			refreshArticleIfStale: async () => {
+				const { articles } = await store.findArticlesByUser({ userId });
+				expect(articles).toHaveLength(1);
+				expect(articles[0].bookmark?.status).toBe("pending");
+				return { action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } };
+			},
+			saveArticleAsRequested: store.saveArticleAsRequested,
 			publishEvent,
 		});
-		const lastReceive = createSqsEvent([{ url: "https://archive.ph/abc", userId }]);
-		lastReceive.Records[0].attributes = { ...stubAttributes, ApproximateReceiveCount: String(SUBMIT_LINK_MAX_RECEIVE_COUNT) };
-
-		const response = await run(handler, lastReceive);
-
-		expect(response.batchItemFailures).toEqual([]);
-		expect(saveArticle).toHaveBeenCalledTimes(0);
-		expect(published).toEqual([{ detailType: LinkQueueFailedEvent.detailType, detail: {
-			url: "https://archive.ph/abc",
-			userId,
-			reason: "wrapper-original-unresolved",
-			receiveCount: SUBMIT_LINK_MAX_RECEIVE_COUNT,
-		} }]);
-	});
-
-	it("fails the record and writes no article while the wrapper's original is unresolved before the final receive, so the queue retries it", async () => {
-		const wrapperUrl = "https://archive.ph/abc";
-		const saveArticle = jest.fn();
-		const pinContentSource = jest.fn();
-		const markCrawlPending = jest.fn();
-		const allocateSavedAt = jest.fn();
-		const { publishEvent, published } = initRecordingPublishEvent();
-		const handler = createHandler({
-			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
-			saveArticleAsRequested: saveArticle,
-			pinContentSource,
-			markCrawlPending,
-			allocateSavedAt,
-			publishEvent,
+		const receive = createSqsEvent([{ url, userId }]);
+		expect((await run(handler, receive)).batchItemFailures).toEqual([{ itemIdentifier: "msg-1" }]);
+		const [card] = (await store.findArticlesByUser({ userId })).articles;
+		expect(card.destinationUrl).toBe(url);
+		expect(await store.findArticleByUrl(url)).toBeNull();
+		expect(await store.findArticleUrlById(card.id)).toBeNull();
+		expect(await store.findArticleById(card.id, UserIdSchema.parse("00000000000000000000000000000002"))).toBeNull();
+		receive.Records[0].attributes = { ...stubAttributes, ApproximateReceiveCount: String(SUBMIT_LINK_MAX_RECEIVE_COUNT) };
+		expect((await run(handler, receive)).batchItemFailures).toEqual([]);
+		expect(await store.findArticleById(card.id, userId)).toMatchObject({ destinationUrl: url, bookmark: { status: "exhausted" } });
+		expect(published).toEqual([{ detailType: LinkQueuedEvent.detailType, detail: { url, userId } }]);
+		const retry = createHandler({
+			refreshArticleIfStale: refreshAs("skip", () => ({ status: "resolved", url: exampleUrl, originalUrl: exampleUrl })),
+			saveArticleAsRequested: store.saveArticleAsRequested,
 		});
-
-		const response = await run(handler, createSqsEvent([{ url: wrapperUrl, userId }]));
-
-		expect(response.batchItemFailures).toEqual([{ itemIdentifier: "msg-1" }]);
-		expect(saveArticle).toHaveBeenCalledTimes(0);
-		expect(pinContentSource).toHaveBeenCalledTimes(0);
-		expect(markCrawlPending).toHaveBeenCalledTimes(0);
-		expect(allocateSavedAt).toHaveBeenCalledTimes(0);
-		expect(published).toEqual([]);
+		expect((await run(retry, receive)).batchItemFailures).toEqual([]);
+		expect((await store.findArticlesByUser({ userId })).articles).toHaveLength(1);
+		expect(await store.findArticleById(card.id, userId)).toMatchObject({ url: exampleUrl, savedAt: card.savedAt });
 	});
 
 	it("logs a retry for an unresolved wrapper original at info, and its final receive at warn, never at error", async () => {
@@ -928,7 +975,7 @@ describe("initSubmitLinkCommandHandler", () => {
 				level: "info",
 				message: "[SubmitLinkCommand] wrapper original unresolved — retrying",
 			})),
-			{ level: "warn", message: "[SubmitLinkCommand] wrapper original unresolved on the final receive — giving up the save" },
+			{ level: "warn", message: "[SubmitLinkCommand] wrapper original unresolved on the final receive — bookmark retained" },
 		]);
 		expect(lines.filter(({ level }) => level === "error")).toEqual([]);
 	});

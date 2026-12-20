@@ -1,3 +1,5 @@
+export { initBookReading } from "../reader-slot/book-reading.client";
+
 interface TableOfContentsWindow {
 	addEventListener(type: "scroll", listener: () => void, options: { passive: true }): void;
 	requestAnimationFrame(callback: () => void): unknown;

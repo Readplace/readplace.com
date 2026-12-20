@@ -5,7 +5,6 @@ import type {
 	DestroyUserSessions,
 	FindUserByEmail,
 	UpdatePassword,
-	UserExistsByEmail,
 } from "@packages/provider-contracts/auth";
 import type {
 	CreatePasswordResetToken,
@@ -34,7 +33,6 @@ const { t, tPlural } = readerTranslator(hutchAuth);
 
 interface ForgotPasswordDependencies {
 	sendEmail: SendEmail;
-	userExistsByEmail: UserExistsByEmail;
 	findUserByEmail: FindUserByEmail;
 	updatePassword: UpdatePassword;
 	destroyUserSessions: DestroyUserSessions;
@@ -82,7 +80,7 @@ export function initForgotPasswordRoutes(deps: ForgotPasswordDependencies): Rout
 	const requestPasswordReset = initRequestPasswordReset({
 		consumeRateLimit: deps.consumeRateLimit,
 		accountRule: deps.accountRateLimitRule,
-		userExistsByEmail: deps.userExistsByEmail,
+		findUserByEmail: deps.findUserByEmail,
 		createPasswordResetToken: deps.createPasswordResetToken,
 		sendEmail: deps.sendEmail,
 		baseUrl: deps.baseUrl,

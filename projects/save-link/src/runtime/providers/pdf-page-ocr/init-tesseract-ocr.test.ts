@@ -154,7 +154,30 @@ describe("initMeasuredTesseractOcr", () => {
 			script: "HanS",
 			confidence: 64.75,
 			letters: 3,
+			uncertainLayout: false,
 		});
+	});
+
+	it("detects a grid in the confidence TSV without another OCR pass", async () => {
+		const words = Array.from({ length: 6 }, (_, row) => [100, 350, 600].map((left, column) =>
+			[5, 1, 1, 1, row + 1, column + 1, left, 80 + row * 45, 45, 18, 95, "item"].join("\t"),
+		));
+		const tsv = ["1\t1\t0\t0\t0\t0\t0\t0\t1000\t1000\t-1\t", ...words.flat()].join("\n");
+		const onSpawn = jest.fn();
+		const ocr = initMeasuredTesseractOcr({
+			tessdataDir: dir,
+			spawnTesseractProcess: makeFakeSpawn({
+				detect: { stdout: OSD_LATIN },
+				recognise: { stdout: "item item item\n".repeat(6), tsv },
+			}, onSpawn),
+		});
+
+		await expect(ocr({ pngBuffer: Buffer.alloc(1) })).resolves.toMatchObject({
+			confidence: 95,
+			letters: 72,
+			uncertainLayout: true,
+		});
+		expect(onSpawn).toHaveBeenCalledTimes(2);
 	});
 
 	it("applies the retry script while still correcting orientation and averaging the middle pair of confidences", async () => {
@@ -175,6 +198,7 @@ describe("initMeasuredTesseractOcr", () => {
 			script: "Cyrillic",
 			confidence: 84.5,
 			letters: 12,
+			uncertainLayout: false,
 		});
 		expect(calls).toHaveLength(2);
 		expect(calls[1][calls[1].indexOf("--psm") + 1]).toBe("1");
@@ -195,6 +219,7 @@ describe("initMeasuredTesseractOcr", () => {
 			script: "Latin",
 			confidence: 0,
 			letters: 0,
+			uncertainLayout: false,
 		});
 	});
 });

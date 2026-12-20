@@ -145,6 +145,7 @@ const saveIdentityDeps = {
 	now,
 };
 const submitFreshnessDeps = {
+	deferUntilSaved: true,
 	findArticleByUrl: savedArticleStore.findArticleByUrl,
 	findArticleCrawlStatus: crawlStore.findArticleCrawlStatus,
 	requestStaleCheck: ({ url }: { url: string }) => events.publishEvent(StaleCheckRequestedEvent, { url }),

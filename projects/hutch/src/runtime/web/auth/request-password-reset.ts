@@ -2,11 +2,11 @@ import { founderSender } from "../../email-senders";
 import type { RateLimitRule } from "@packages/domain/rate-limit";
 import { canonicalizeEmail, normalizeEmail } from "@packages/domain/user";
 import type { Logger, LogError } from "@packages/logger";
-import type { UserExistsByEmail } from "@packages/provider-contracts/auth";
+import type { FindUserByEmail } from "@packages/provider-contracts/auth";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import type { CreatePasswordResetToken } from "@packages/provider-contracts/password-reset";
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
-import type { SupportedLocale } from "@packages/translations/locale";
+import { emailLocaleOf, type SupportedLocale } from "@packages/translations/locale";
 import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 import { buildPasswordResetEmailHtml } from "./password-reset-email";
@@ -36,7 +36,7 @@ function toError(err: unknown): Error {
 export function initRequestPasswordReset(deps: {
 	consumeRateLimit: ConsumeRateLimit;
 	accountRule: RateLimitRule;
-	userExistsByEmail: UserExistsByEmail;
+	findUserByEmail: FindUserByEmail;
 	createPasswordResetToken: CreatePasswordResetToken;
 	sendEmail: SendEmail;
 	baseUrl: string;
@@ -64,18 +64,19 @@ export function initRequestPasswordReset(deps: {
 			return;
 		}
 
-		await deps.userExistsByEmail(email)
-			.then(async (exists) => {
-				if (!exists) return;
+		await deps.findUserByEmail(email)
+			.then(async (account) => {
+				if (!account) return;
 				const token = await deps.createPasswordResetToken({ email });
 				const resetUrl = `${deps.baseUrl}/reset-password?token=${token}`;
-				const html = buildPasswordResetEmailHtml(resetUrl);
-				return deps.sendEmail({
-					from: founderSender(),
-					to: email,
-					subject: t("passwordResetEmail.subject"),
-					html,
-				});
+				return withReaderLocale(emailLocaleOf({ locale: account.locale, systemLocale: locale }), () =>
+					deps.sendEmail({
+						from: founderSender(),
+						to: email,
+						subject: t("passwordResetEmail.subject"),
+						html: buildPasswordResetEmailHtml(resetUrl),
+					}),
+				);
 			})
 			.catch((err: unknown) => {
 				deps.logError("[Email] Password reset email failed", toError(err));
