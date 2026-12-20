@@ -46,6 +46,13 @@ class SendMediaFile(
 		return if (result == MediaRunResult.RetryLater) giveUp(id) else result
 	}
 
+	suspend fun runAsJob(id: MediaUploadId): MediaRunResult {
+		val result = run(id)
+		if (result != MediaRunResult.RetryLater) return result
+		val counted = store.update(id) { it.copy(jobRuns = it.jobRuns + 1) } ?: return MediaRunResult.Stopped
+		return if (counted.jobRuns < MAX_RUNS) result else giveUp(id)
+	}
+
 	private fun giveUp(id: MediaUploadId): MediaRunResult {
 		if (store.get(id)?.confirmSentAt != null) return MediaRunResult.RetryLater
 		fail(id, MediaUploadFailure.SHARE_AGAIN)
