@@ -2,6 +2,7 @@ package com.readplace.android.app
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import com.readplace.android.BuildConfig
 import com.readplace.android.core.AppConfig
 import com.readplace.android.core.EphemeralCookieJar
@@ -23,7 +24,7 @@ import okhttp3.OkHttpClient
 class MediaUploads private constructor(context: Context) {
 	val store = MediaUploadStore(context.filesDir)
 	val scheduler = MediaUploadScheduler(context, store)
-	val notifications = MediaUploadNotifications(context, ResourceTranslations(context.resources))
+	val notifications = MediaUploadNotifications(context, ResourceTranslations(context.resources), SystemClock::elapsedRealtime)
 	val sender: SendMediaFile by lazy { SendMediaFile(
 		store = store,
 		api = api,

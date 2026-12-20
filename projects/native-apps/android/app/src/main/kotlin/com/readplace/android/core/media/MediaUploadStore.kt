@@ -46,6 +46,7 @@ data class MediaUploadRecord(
 	val stagedAt: Long? = null,
 	val confirmSentAt: Long? = null,
 	val sends: Int = 0,
+	val jobRuns: Int = 0,
 	val failure: MediaUploadFailure? = null,
 	val detail: String? = null,
 	val canRetry: Boolean = false,

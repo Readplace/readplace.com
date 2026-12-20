@@ -694,6 +694,52 @@ class SendMediaFileTest {
 	}
 
 	@Test
+	fun `a job told to retry again and again gives up on its eighth run, as the foreground run does`() = runTest {
+		Scenario().apply { collections[0] = Stub.json(503, "{}") }.install()
+		val record = newRecord()
+
+		val results = List(8) { sender().runAsJob(record.id) }
+
+		assertEquals(List(7) { MediaRunResult.RetryLater } + MediaRunResult.Settled, results)
+		assertEquals(MediaUploadFailure.SHARE_AGAIN, store.get(record.id)!!.failure)
+		assertEquals(8, readplace.records("/").size)
+	}
+
+	@Test
+	fun `a job that settles or stops is not counted against its retries`() = runTest {
+		Scenario().install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Settled, sender().runAsJob(record.id))
+		assertEquals(0, store.get(record.id)!!.jobRuns)
+
+		val removed = newRecord()
+		store.delete(removed.id)
+		assertEquals(MediaRunResult.Stopped, sender().runAsJob(removed.id))
+	}
+
+	@Test
+	fun `a job whose record is removed during a retried run stops`() = runTest {
+		val scenario = Scenario()
+		scenario.collections[0] = Stub.json(503, "{}")
+		val record = newRecord()
+		scenario.onCollection = { store.delete(record.id) }
+		scenario.install()
+
+		assertEquals(MediaRunResult.Stopped, sender().runAsJob(record.id))
+	}
+
+	@Test
+	fun `a lost confirm a job cannot resolve is left for the app to check`() = runTest {
+		Scenario().apply { states += Stub.json(503, "{}") }.install()
+		val record = stagedRecord(MediaUploadPhase.CONFIRMING, confirmSentAt = 0)
+		store.update(record.id) { it.copy(jobRuns = 7) }
+
+		assertEquals(MediaRunResult.RetryLater, sender().runAsJob(record.id))
+		assertEquals(MediaUploadPhase.CONFIRMING, phaseOf(record))
+	}
+
+	@Test
 	fun `a lost confirm the run cannot resolve is left for the app to check`() = runTest {
 		Scenario().apply { states += Stub.json(503, "{}") }.install()
 		val record = stagedRecord(MediaUploadPhase.CONFIRMING, confirmSentAt = 0)

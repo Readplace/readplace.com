@@ -14,6 +14,7 @@ class MediaUploadRetry(
 				detail = null,
 				canRetry = false,
 				retryConfirmOnly = it.isStaged,
+				jobRuns = 0,
 			)
 		}
 		if (!schedule(id)) store.update(id) { failed }

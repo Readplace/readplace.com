@@ -31,6 +31,7 @@ class MediaUploadRetryTest {
 					failure = MediaUploadFailure.SERVER_REFUSED,
 					detail = "You've used your 20 minutes of transcript for today.",
 					canRetry = canRetry,
+					jobRuns = 5,
 				)
 			},
 		)
@@ -45,6 +46,7 @@ class MediaUploadRetryTest {
 		val ready = checkNotNull(store.get(record.id))
 		assertEquals(MediaUploadPhase.CONFIRMING, ready.phase)
 		assertEquals(true, ready.retryConfirmOnly)
+		assertEquals(0, ready.jobRuns)
 		assertNull(ready.failure)
 		assertNull(ready.detail)
 		assertEquals(false, ready.canRetry)

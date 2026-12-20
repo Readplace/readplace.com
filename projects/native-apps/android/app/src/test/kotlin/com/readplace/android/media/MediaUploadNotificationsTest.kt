@@ -27,7 +27,8 @@ class MediaUploadNotificationsTest {
 	val folder = TemporaryFolder()
 
 	private val application = RuntimeEnvironment.getApplication()
-	private val notifications = MediaUploadNotifications(application, ResourceTranslations(application.resources))
+	private var clock = 0L
+	private val notifications = MediaUploadNotifications(application, ResourceTranslations(application.resources)) { clock }
 	private val manager = application.getSystemService(NotificationManager::class.java)
 	private val store by lazy { MediaUploadStore(folder.root) }
 
@@ -81,22 +82,30 @@ class MediaUploadNotificationsTest {
 	}
 
 	@Test
-	fun `notices change only when what they say changes`() = runTest {
+	fun `notices change when what they say changes, and progress at most once a second`() = runTest {
 		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 100L * 1024 * 1024, now = 0)
-		store.update(record.id) { it.copy(phase = MediaUploadPhase.SENDING) }
 		val seen = mutableListOf<MediaUploadNotice>()
-		val collecting = launch { notifications.notices(store, record.id).take(3).toList(seen) }
+		val collecting = launch { notifications.notices(store, record.id).take(5).toList(seen) }
 		runCurrent()
 
+		store.update(record.id) { it.copy(phase = MediaUploadPhase.SENDING) }
+		runCurrent()
 		store.reportProgress(record.id, 1024L * 1024 + 4)
 		runCurrent()
+		clock = 1_000
 		store.reportProgress(record.id, 1024L * 1024 + 5000)
 		runCurrent()
 		store.reportProgress(record.id, 50L * 1024 * 1024)
 		runCurrent()
+		store.update(record.id) { it.copy(phase = MediaUploadPhase.CONFIRMING) }
+		runCurrent()
+		store.reportProgress(record.id, 60L * 1024 * 1024)
+		runCurrent()
+		store.update(record.id) { it.copy(phase = MediaUploadPhase.DONE) }
+		runCurrent()
 		collecting.join()
 
-		assertEquals(listOf("0% complete", "1% complete", "50% complete"), seen.map { it.text })
-		assertEquals("50% complete", notifications.notices(store, record.id).first().text)
+		assertEquals(listOf("Preparing…", "0% complete", "1% complete", "Saving…", "Dune.epub"), seen.map { it.text })
+		assertEquals("Saved to Readplace", notifications.notices(store, record.id).first().title)
 	}
 }
