@@ -22,6 +22,8 @@ import { HtmxLoaded } from "./htmx-script";
 import { injectPageStylesIntoMain } from "./inject-page-styles";
 import type { PageBody, SeoMetadata } from "./page-body.types";
 import { render } from "./render";
+import { TOAST_SCRIPT } from "./shared/toast/toast.component";
+import { TOAST_STYLES } from "./shared/toast/toast.styles";
 
 export interface ChromelessPageConfig {
 	staticBaseUrl: string;
@@ -47,7 +49,7 @@ export interface ChromelessBannerState {
 
 export type RenderChromelessPage = (body: PageBody, state: ChromelessBannerState) => Component;
 
-/** A shell with no header, nav, footer, toasts, or social metadata — just the
+/** A shell with no header, nav, footer, or social metadata — just the
  * page's own <main>, an optional site-wide changelog announcement, its styles,
  * and htmx. The iOS app loads its in-app pages (the reader, the account page)
  * through this so the WKWebView shows the page alone, with the native app as its
@@ -77,6 +79,7 @@ export function initChromelessPage(config: ChromelessPageConfig): RenderChromele
 			bannerAreaStyles: CHROMELESS_BANNER_AREA_STYLES,
 			bannerBarStyles: BANNER_BAR_STYLES,
 			changelogBannerStyles: CHANGELOG_BANNER_STYLES,
+			toastStyles: TOAST_STYLES,
 			changelogBanner: renderChangelogBannerSlot({
 				banner: state.changelogBanner,
 				returnTo: state.currentPath,
@@ -86,7 +89,7 @@ export function initChromelessPage(config: ChromelessPageConfig): RenderChromele
 				styles: body.styles,
 				cspNonce: state.cspNonce,
 			}),
-			scripts: HtmxLoaded.script + (body.scripts ?? "") + siteScripts + liveReloadScript,
+			scripts: HtmxLoaded.script + TOAST_SCRIPT + (body.scripts ?? "") + siteScripts + liveReloadScript,
 		});
 		return HtmlPage(rendered, body.statusCode);
 	};

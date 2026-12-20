@@ -13,6 +13,8 @@ import { markSaveTipSeen } from "../../../shared/save-tip/save-tip";
 import { epubImageBudgetFor, EPUB_DOWNLOAD_RAW_BYTE_LIMIT } from "../../../shared/epub/epub-image-budget";
 import { type BookChapter, type BuildBookEpub, deflatedBookTextBytes } from "../../../shared/epub/book-epub";
 import { retryWaitFor } from "../view-crawl-limit.component";
+import type { AllowanceNotice } from "@packages/domain/rate-limit";
+import { renderDailySaveNotice } from "../../readlist/daily-save-notice";
 import { viewPathFor } from "../view-path";
 import type { FirstVisitOutcome, StartFirstVisit, ViewDependencies } from "../view.page";
 import { BOOK_LINK_CAP, BOOK_PATH, bookPathFor, parseBookLinks } from "../../../../domain/epub-book/book-links";
@@ -244,6 +246,7 @@ export function initBookRoutes(deps: BookDependencies) {
 		const reads: LinkRead[] = [];
 		let newCrawls = 0;
 		let limited = 0;
+		let notice: AllowanceNotice | undefined;
 		for (const url of parsed.urls) {
 			const visit = await deps.startFirstVisit({
 				req,
@@ -251,6 +254,7 @@ export function initBookRoutes(deps: BookDependencies) {
 				stored: await resolveStoredArticle(url, viewerFor(req.userId)),
 			});
 			if (visit.kind === "started") newCrawls += 1;
+			if ("notice" in visit && visit.notice) notice = visit.notice;
 			if (visit.kind === "limited" || visit.kind === "daily-limited") limited += 1;
 			reads.push(await readBookLink({ req, url, visit, pollsSpent: false }));
 		}
@@ -271,6 +275,7 @@ export function initBookRoutes(deps: BookDependencies) {
 		sendComponent(req, res, Base(ViewBookPage({
 			linkCount: parsed.urls.length,
 			notices: [],
+			dailySaveNoticeHtml: renderDailySaveNotice(req, notice),
 			status: statusHtml({ links: canonicalLinks, reads, notLinks: parsed.notLinks, poll: 0 }),
 		}), await deps.buildBannerState(req)));
 	}

@@ -7,5 +7,5 @@ export {
 	translator,
 	type WebCatalog,
 } from "./define-surface";
-export { DEFAULT_LOCALE, isSupportedLocale, supportedLocaleOrDefault } from "./locale";
+export { DEFAULT_LOCALE, emailLocaleOf, isSupportedLocale, supportedLocaleOrDefault } from "./locale";
 export type { LocaleOverrides } from "./message.types";

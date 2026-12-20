@@ -59,7 +59,7 @@ export function initSaveLinkRawHtmlCommandHandler(deps: {
 			const { saveAttemptId } = detail;
 			const originalUrl = await resolveSubmittedSource(detail);
 
-			const { html: rawHtml, capturedAt } = await readPendingHtml(detail.url, { saveAttemptId });
+			const { html: rawHtml, capturedAt } = await readPendingHtml(detail.pendingUrl ?? detail.url, { saveAttemptId });
 			const finalized = await finalizeArticle({
 				writeContext: { url: detail.url, attemptId: saveAttemptId, authorUserId: detail.userId },
 				url: originalUrl,

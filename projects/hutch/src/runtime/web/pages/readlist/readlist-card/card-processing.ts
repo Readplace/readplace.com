@@ -55,9 +55,10 @@ function cardPhaseOf(params: {
 	maxPolls: number;
 }): CardPhase {
 	const { article, crawl, summary, now, pollCount, maxPolls } = params;
-	if (isNonArticleHost(article.url) || isCardTerminal(crawl, summary)) return { kind: "terminal" };
+	if (article.bookmark?.status === "exhausted") return { kind: "terminal" };
+	if (article.bookmark === undefined && (isNonArticleHost(article.url) || isCardTerminal(crawl, summary))) return { kind: "terminal" };
 	if (pollCount > maxPolls) return { kind: "stale" };
-	const estimate = crawlEstimateOf({ crawl, now });
+	const estimate = article.bookmark === undefined ? crawlEstimateOf({ crawl, now }) : undefined;
 	return estimate === undefined
 		? { kind: "processing", pollCursor: pollCount }
 		: { kind: "processing", pollCursor: pollCount, estimate };
@@ -75,6 +76,6 @@ export function cardProcessingOf(params: {
 	return {
 		label: cardKind === undefined ? t("readlistCard.processing") : preparingLabel()[cardKind.kind.name],
 		phase: cardPhaseOf(params),
-		contentState: contentStateOf({ url: params.article.url, crawl: params.crawl, summary: params.summary }),
+		contentState: contentStateOf({ url: params.article.url, bookmark: params.article.bookmark, crawl: params.crawl, summary: params.summary }),
 	};
 }

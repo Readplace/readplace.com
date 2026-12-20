@@ -14,6 +14,13 @@ function pendingSlot(doc: Document): Element {
 }
 
 describe("renderReaderPending", () => {
+	it("lets the owner open a saved link while the destination is unknown", () => {
+		const url = "https://example.com/link?campaign=123&reader=456";
+		const slot = pendingSlot(parse(renderReaderPending({ kind: "bookmark", pollUrl: "/queue/abc/reader?poll=1", url })));
+		expect(slot.querySelector("[data-test-reader-pending-title]")?.textContent).toBe("Your link is saved");
+		expect(slot.querySelector("[data-test-open-original]")?.getAttribute("href")).toBe(url);
+	});
+
 	it("renders the crawl panel with its poll attributes, title, description and progress", () => {
 		const doc = parse(
 			renderReaderPending({

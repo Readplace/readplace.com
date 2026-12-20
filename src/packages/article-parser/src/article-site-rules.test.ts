@@ -17,6 +17,7 @@ import { mediumSiteRules } from "./medium-site-rules";
 import { quoraSiteRules } from "./quora-site-rules";
 import { substackSiteRules } from "./substack-site-rules";
 import { theInformationSiteRules } from "./the-information-site-rules";
+import { wechatSiteRules } from "./wechat-site-rules";
 import { xkcdSiteRules } from "./xkcd-site-rules";
 
 function recordingCrawlFetch(requested: string[]): CrawlFetch {
@@ -59,9 +60,10 @@ describe("initArticleSiteRules", () => {
 			intuitPrivacySiteRules,
 			managerDevSiteRules,
 			furoSiteRules,
+			wechatSiteRules,
 			...crawlClaimingSiteRules,
 		]);
-		expect(crawlClaimingSiteRules).toHaveLength(10);
+		expect(crawlClaimingSiteRules).toHaveLength(12);
 	});
 
 	it("claims X, Apple News, GitHub PDF, OJS galley and Stack Overflow URLs among the crawl-claiming rules", () => {
@@ -84,6 +86,8 @@ describe("initArticleSiteRules", () => {
 		expect(claimed("https://claude.ai/artifact/InventedArtifactId123/edit")).toBe(0);
 		expect(claimed("https://stackoverflow.com/questions/42/why")).toBe(1);
 		expect(claimed("https://hn.algolia.com/?dateRange=all&page=0&prefix=true&query=typescript&sort=byPopularity&type=story")).toBe(1);
+		expect(claimed("https://nvd.nist.gov/vuln/detail/CVE-2099-0001")).toBe(1);
+		expect(claimed("https://papr.space/article/0123456789abcdef01234567?page=2")).toBe(1);
 		expect(claimed("https://example.com/story")).toBe(0);
 	});
 

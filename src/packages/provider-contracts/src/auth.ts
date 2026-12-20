@@ -57,7 +57,7 @@ export type CreateSession = (session: {
 
 export type GetSessionUserId = (
 	sessionId: string,
-) => Promise<{ userId: AuthenticatedUserId; emailVerified: boolean; ageLocked: boolean; expiresAt: number; locale?: SupportedLocale } | null>;
+) => Promise<{ userId: AuthenticatedUserId; emailVerified: boolean; ageLocked: boolean; expiresAt: number; locale?: SupportedLocale; systemLocale?: SupportedLocale } | null>;
 
 export type RenewSession = (session: { sessionId: string; oauthGrantId?: OAuthGrantId }) => Promise<"renewed" | "session-gone">;
 
@@ -116,7 +116,7 @@ export type PasswordStatus = { kind: "set"; updatedAt: string | undefined } | { 
 export type FindUserPasswordStatus = (userId: UserId) => Promise<PasswordStatus | null>;
 
 export type FindUserByEmailResult =
-	| { userId: UserId; emailVerified: boolean; registeredAt?: string }
+	| { userId: UserId; emailVerified: boolean; registeredAt?: string; locale?: SupportedLocale }
 	| null;
 
 export type FindUserByEmail = (email: string) => Promise<FindUserByEmailResult>;
@@ -168,6 +168,8 @@ export type SetUserAppearance = (input: {
 
 export type SetUserLocale = (input: { userId: UserId; locale: SupportedLocale | undefined }) => Promise<boolean>;
 
+export type RecordSystemLocale = (input: { userId: UserId; locale: SupportedLocale }) => Promise<void>;
+
 export type SetQueueDigestOptOut = (input: {
 	userId: UserId;
 	optedOutAt: string | undefined;
@@ -197,6 +199,7 @@ export type UserContact = {
 	earlyIntentionalSaves: number;
 	deletedAt?: string;
 	locale?: SupportedLocale;
+	systemLocale?: SupportedLocale;
 };
 
 /** Resolve a user's email + verification status by id (via the userId-index).
@@ -212,6 +215,7 @@ export type ExportRecipient = {
 	exportFailedRequestedAt?: string;
 	kindleAddress: KindleAddress | undefined;
 	locale?: SupportedLocale;
+	systemLocale?: SupportedLocale;
 };
 
 export type FindExportRecipient = (userId: UserId) => Promise<ExportRecipient | null>;

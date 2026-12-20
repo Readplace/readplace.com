@@ -123,6 +123,14 @@ describe("approved Gmail newsletter notices", () => {
 		assert.match(h.sent[0].text ?? "", /Readplace recognises Example Letter in your Gmail/);
 		assert.match(h.sent[0].html, /<html lang="en-AU">/);
 	});
+
+	it("writes the notice in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const h = await harness();
+		h.deps.findUserContactByUserId = async () => ({ ...contactFor("readplace-account@example.com"), systemLocale: "en-AU" });
+		assert.deepEqual(await h.run(), { batchItemFailures: [] });
+		assert.match(h.sent[0].text ?? "", /Readplace recognises Example Letter in your Gmail/);
+		assert.match(h.sent[0].html, /<html lang="en-AU">/);
+	});
 	it("sends one newsletter's notice to the Readplace account email with a tracked sender-selected CTA and a permanent receipt", async () => {
 		const h = await harness();
 		assert.deepEqual(await h.run(), { batchItemFailures: [] });

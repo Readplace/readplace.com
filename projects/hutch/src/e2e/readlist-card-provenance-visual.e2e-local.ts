@@ -324,7 +324,7 @@ test.describe("Readlist card provenance", () => {
 			);
 		}
 
-		await page.setViewportSize({ width: 900, height: 844 });
+		await page.setViewportSize({ width: 767, height: 844 });
 		await factsShareOneRow(page, addressed);
 		await factsShareOneRow(page, named);
 

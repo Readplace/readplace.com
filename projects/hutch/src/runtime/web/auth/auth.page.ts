@@ -51,7 +51,7 @@ import { initActivateCheckout } from "../../domain/subscription/activate-checkou
 import { initClaimSignupAllowance, signupAllowanceSpentMessage } from "./signup-allowance";
 import { Base } from "../base.component";
 import { bannerStateFromRequest, sendComponent, toAbsoluteDate } from "@packages/web-shell";
-import type { SupportedLocale } from "@packages/translations/locale";
+import { emailLocaleOf, type SupportedLocale } from "@packages/translations/locale";
 import { currentReaderLocale, readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { readerLocaleCookie } from "@packages/web-shell/reader-locale-negotiation";
 import { hutchAuth } from "@packages/translations/hutch-auth";
@@ -565,19 +565,22 @@ export function initAuthRoutes(deps: AuthDependencies): Router {
 
 		await deps.markEmailVerified(verifyResult.email);
 		const subscription = await deps.findSubscriptionByUserId(verifyResult.userId);
+		let accountLocale: SupportedLocale | undefined;
 		const signupClient = await signupClientOrOther({
 			resolve: async () => {
 				const user = await deps.findUserById(verifyResult.userId);
 				assert(user, "a verified token always names an existing user");
+				accountLocale = user.locale;
 				return deps.resolveSignupClient(user.signupOAuthClientId);
 			},
 			logError: deps.logError,
 		});
+		const locale = emailLocaleOf({ locale: accountLocale, systemLocale: currentReaderLocale() });
 		if (subscription?.status === "trialing") {
 			assert(subscription.trialEndsAt, "a trialing subscription row always carries trialEndsAt");
-			await sendWelcomeEmail({ email: verifyResult.email, userId: verifyResult.userId, signupClient, tier: "trial", trialEndsAt: subscription.trialEndsAt, locale: currentReaderLocale() });
+			await sendWelcomeEmail({ email: verifyResult.email, userId: verifyResult.userId, signupClient, tier: "trial", trialEndsAt: subscription.trialEndsAt, locale });
 		} else {
-			await sendWelcomeEmail({ email: verifyResult.email, userId: verifyResult.userId, signupClient, tier: "free", locale: currentReaderLocale() });
+			await sendWelcomeEmail({ email: verifyResult.email, userId: verifyResult.userId, signupClient, tier: "free", locale });
 		}
 
 		const sessionId = req.cookies?.[SESSION_COOKIE_NAME];

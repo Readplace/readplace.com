@@ -9,6 +9,8 @@ import {
 	waitForBrandFonts,
 } from "@packages/e2e-harness";
 import { z } from "zod";
+import { selectPassage } from "./highlight-a-passage.browser";
+import { jumpFromWhereItSits } from "./highlight-jump-geometry";
 import { pageOverflowsSideways } from "./page-measurements.browser";
 
 const E2E_PORT = process.env.E2E_PORT;
@@ -36,6 +38,14 @@ const START = ".next-read__start";
 const META = ".next-read__meta";
 const ARTICLE_CARD = "[data-test-article-card]";
 const READ_STATE = "[data-test-read-status]";
+const CONTENT = "[data-test-reader-content]";
+const TOOLBAR = "[data-test-highlight-toolbar]";
+const HIGHLIGHT_BUTTON = '[data-test-action="highlight"]';
+const RAIL = "[data-test-reader-rail]";
+const RAIL_ROW = "[data-test-highlight-row]";
+const JUMP = '[data-test-action="highlight-jump"]';
+const COPY = '[data-test-action="highlight-copy"]';
+const CLOSING_PARAGRAPH = "The closing paragraph is the one a reader marks before reaching the next suggestion.";
 const DESKTOP_ROW_GAP = 32;
 const PHONE_ROW_GAP = 24;
 const CARD_INSET = 25;
@@ -72,13 +82,17 @@ async function seedArticle(
 		userId: string;
 		savedAt: string;
 		generatedSummary?: { summary: string; excerpt: string };
+		closingParagraph?: string;
 	},
 ): Promise<string> {
 	const response = await page.request.post(`${BASE_URL}/e2e/seed-crawled-article`, {
 		data: {
 			url: input.url,
 			title: input.title,
-			content: Array.from({ length: 40 }, () => SEEDED_PARAGRAPH).join("\n"),
+			content: [
+				...Array.from({ length: 40 }, () => SEEDED_PARAGRAPH),
+				...(input.closingParagraph ? [`<p>${input.closingParagraph}</p>`] : []),
+			].join("\n"),
 			contentFetchedAt: CONTENT_FETCHED_AT,
 			savedByUserId: input.userId,
 			savedAt: input.savedAt,
@@ -99,7 +113,7 @@ async function loginAs(page: Page, email: string): Promise<void> {
 
 async function openCard(
 	page: Page,
-	options: { stamp: string; markRelatedRead: boolean },
+	options: { stamp: string; markRelatedRead: boolean; closingParagraph?: string },
 ): Promise<void> {
 	const email = `next-read-${options.stamp}@example.com`;
 	const userId = await createOwner(page, email);
@@ -115,6 +129,7 @@ async function openCard(
 		userId,
 		savedAt: SOURCE_SAVED_AT,
 		generatedSummary: SOURCE_SUMMARY,
+		closingParagraph: options.closingParagraph,
 	});
 	const relatedId = await seedArticle(page, {
 		url: relatedUrl,
@@ -316,6 +331,45 @@ test.describe("Next-read card (desktop)", () => {
 			);
 		});
 	}
+});
+
+test.describe("Next-read card beside a Highlights rail with a Jump", () => {
+	test.use({ timezoneId: "UTC", viewport: { width: 1280, height: 900 } });
+
+	test("keeps its row gap under the article while the rail holds still through a Jump to the closing paragraph", async ({
+		page,
+	}) => {
+		await openCard(page, {
+			stamp: `beside-jump-${test.info().workerIndex}-${Date.now()}`,
+			markRelatedRead: false,
+			closingParagraph: CLOSING_PARAGRAPH,
+		});
+		await page.locator(CONTENT).getByText(CLOSING_PARAGRAPH).scrollIntoViewIfNeeded();
+		await page.evaluate(selectPassage, { root: CONTENT, exact: CLOSING_PARAGRAPH });
+		await expect(page.locator(TOOLBAR)).toBeVisible();
+		await page.locator(HIGHLIGHT_BUTTON).click();
+		const row = page.locator(RAIL_ROW).filter({ hasText: CLOSING_PARAGRAPH });
+		await expect(row).toHaveCount(1);
+		await cardSettled(page);
+
+		const article = await measuredBox(page, ARTICLE_CARD);
+		const card = await measuredBox(page, CARD_SURFACE);
+		assertNear({ actual: card.x, expected: article.x }, "the card shares the article card's left edge");
+		assertNear({ actual: card.width, expected: article.width }, "the card is as wide as the article card");
+		assertNear(
+			{ actual: card.y, expected: article.y + article.height + DESKTOP_ROW_GAP },
+			"the card sits one 32px row gap under the article card",
+		);
+
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+		await jumpFromWhereItSits({
+			page,
+			rail: page.locator(RAIL),
+			jump: row.locator(JUMP),
+			mark: page.locator(`${CONTENT} mark.article-highlight`),
+			neighbours: [row.locator(COPY)],
+		});
+	});
 });
 
 test.describe("Next-read card (mobile)", () => {

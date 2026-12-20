@@ -10,6 +10,10 @@ function protocolError(): Error {
 	return Object.assign(new Error("Protocol error"), { code: "ERR_HTTP2_ERROR" });
 }
 
+function streamProtocolError(): Error {
+	return Object.assign(new Error("Stream closed with error code NGHTTP2_PROTOCOL_ERROR"), { code: "ERR_HTTP2_STREAM_ERROR" });
+}
+
 function composedFetch(deps: { primary: LegFetch; h2: LegFetch; curl: LegFetch }) {
 	const attempts: string[] = [];
 	const now = () => 0;
@@ -124,6 +128,48 @@ function isSecondPersona(headers: Record<string, string>): boolean {
 	return headers["user-agent"] === "alternate";
 }
 
+it.each(["HTTP 403", "exit 92"])("tries the next persona after a socket close, HTTP/2 protocol reset and curl %s", async (curlOutcome) => {
+	const harness = composedFetch({
+		primary: async (_url, init) => {
+			if (isSecondPersona(init.headers)) return new Response("article from alternate persona", { status: 200 });
+			throw new TypeError("fetch failed", {
+				cause: Object.assign(new Error("other side closed"), { name: "SocketError", code: "UND_ERR_SOCKET" }),
+			});
+		},
+		h2: async () => { throw streamProtocolError(); },
+		curl: async (url) => {
+			if (curlOutcome === "HTTP 403") return new Response("denied", { status: 403 });
+			throw new CurlFetchFailure({
+				url,
+				error: Object.assign(new Error("curl: (92) HTTP/2 stream 1 was not closed cleanly: PROTOCOL_ERROR (err 1)"), { code: 92 }),
+			});
+		},
+	});
+
+	const response = await harness.fetch();
+
+	expect(await response.text()).toBe("article from alternate persona");
+	expect(harness.attempts).toEqual(["primary", "h2", "curl", "primary"]);
+});
+
+it("keeps a primary certificate failure terminal despite an HTTP/2 protocol reset and curl 403", async () => {
+	const error = new TypeError("fetch failed", {
+		cause: Object.assign(new Error("certificate has expired"), { code: "CERT_HAS_EXPIRED" }),
+	});
+	const harness = composedFetch({
+		primary: async () => { throw error; },
+		h2: async () => { throw streamProtocolError(); },
+		curl: async () => new Response("denied", { status: 403 }),
+	});
+
+	await expect(harness.fetch()).rejects.toMatchObject({
+		retryDisposition: "unclassified",
+		previousErrors: [error],
+		cause: streamProtocolError(),
+	});
+	expect(harness.attempts).toEqual(["primary", "h2", "curl"]);
+});
+
 it("returns curl's 403 from the ladder when the primary times out and the HTTP/2 leg fails with a protocol error", async () => {
 	const now = () => 0;
 	const ladder = runTransportLadder({
@@ -208,4 +254,9 @@ it.each([400, 200])("returns curl's %d answer from the first persona without the
 
 it("treats any nghttp2 error carrying the HTTP/2 error code as block-class, whatever its message", () => {
 	expect(isBlockClassError(Object.assign(new Error("Session closed with error"), { code: "ERR_HTTP2_ERROR" }))).toBe(true);
+});
+
+it("leaves other HTTP/2 stream closures unclassified", () => {
+	const cancelled = Object.assign(new Error("Stream closed with error code NGHTTP2_CANCEL"), { code: "ERR_HTTP2_STREAM_ERROR" });
+	expect(isBlockClassError(cancelled)).toBe(false);
 });

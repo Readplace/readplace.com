@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_legend" targetNamespace="http://readplace.com/architecture/bpmn">
+  <bpmn:process id="Process_legend" name="legend" isExecutable="false">
+    <bpmn:sendTask id="n_A" name="Command">
+      <bpmn:outgoing>f_0</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:serviceTask id="n_B" name="System">
+      <bpmn:incoming>f_0</bpmn:incoming>
+      <bpmn:outgoing>f_1</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateThrowEvent id="n_C" name="Event">
+      <bpmn:incoming>f_1</bpmn:incoming>
+      <bpmn:outgoing>f_2</bpmn:outgoing>
+      <bpmn:messageEventDefinition />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="n_D" name="Policy">
+      <bpmn:incoming>f_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataStoreReference id="n_E" name="Store"></bpmn:dataStoreReference>
+    <bpmn:intermediateCatchEvent id="n_F" name="Queue">
+      <bpmn:outgoing>f_4</bpmn:outgoing>
+      <bpmn:messageEventDefinition />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="n_G" name="Dead letter queue">
+      <bpmn:incoming>f_4</bpmn:incoming>
+      <bpmn:errorEventDefinition />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="n_H" name="Changed in this worktree">
+
+      <bpmn:messageEventDefinition />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f_0" name="" sourceRef="n_A" targetRef="n_B" />
+    <bpmn:sequenceFlow id="f_1" name="" sourceRef="n_B" targetRef="n_C" />
+    <bpmn:sequenceFlow id="f_2" name="" sourceRef="n_C" targetRef="n_D" />
+    <bpmn:sequenceFlow id="f_4" name="" sourceRef="n_F" targetRef="n_G" />
+    <bpmn:association id="f_3" sourceRef="n_B" targetRef="n_E" associationDirection="One" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_legend">
+    <bpmndi:BPMNPlane id="Plane_legend" bpmnElement="Process_legend">
+      <bpmndi:BPMNShape id="n_A_di" bpmnElement="n_A">
+        <dc:Bounds x="46.51" y="28" width="104" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_B_di" bpmnElement="n_B">
+        <dc:Bounds x="227.02" y="75.25" width="104" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_C_di" bpmnElement="n_C">
+        <dc:Bounds x="406.02" y="66.5" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_D_di" bpmnElement="n_D">
+        <dc:Bounds x="521.02" y="117.25" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_E_di" bpmnElement="n_E">
+        <dc:Bounds x="389.02" y="161" width="74" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_F_di" bpmnElement="n_F">
+        <dc:Bounds x="78.51" y="112" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_G_di" bpmnElement="n_G">
+        <dc:Bounds x="259.02" y="159.25" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_H_di" bpmnElement="n_H">
+        <dc:Bounds x="78.51" y="206.5" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_0_di" bpmnElement="f_0">
+        <di:waypoint x="150.51" y="52" />
+        <di:waypoint x="188.77" y="52" />
+        <di:waypoint x="188.77" y="99.25" />
+        <di:waypoint x="227.02" y="99.25" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_1_di" bpmnElement="f_1">
+        <di:waypoint x="331.02" y="99.25" />
+        <di:waypoint x="368.52" y="99.25" />
+        <di:waypoint x="368.52" y="86.5" />
+        <di:waypoint x="406.02" y="86.5" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_2_di" bpmnElement="f_2">
+        <di:waypoint x="446.02" y="86.5" />
+        <di:waypoint x="483.52" y="86.5" />
+        <di:waypoint x="483.52" y="137.25" />
+        <di:waypoint x="521.02" y="137.25" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_4_di" bpmnElement="f_4">
+        <di:waypoint x="118.51" y="132" />
+        <di:waypoint x="188.77" y="132" />
+        <di:waypoint x="188.77" y="179.25" />
+        <di:waypoint x="259.02" y="179.25" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_3_di" bpmnElement="f_3">
+        <di:waypoint x="331.02" y="99.25" />
+        <di:waypoint x="360.02" y="99.25" />
+        <di:waypoint x="360.02" y="185" />
+        <di:waypoint x="389.02" y="185" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

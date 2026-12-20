@@ -50,7 +50,7 @@ import {
 	AutomationSavesHeldEmail,
 	automationSavesHeldEmailSubject,
 } from "../web/auth/automation-saves-held-email";
-import { supportedLocaleOrDefault } from "@packages/translations/locale";
+import { emailLocaleOf } from "@packages/translations/locale";
 import { trialDayOf } from "../domain/trial/trial-day";
 import type { LoadNextCharge } from "../domain/subscription/next-charge";
 import type { EmitLifecycleEmailSent } from "../observability/lifecycle-email-events";
@@ -183,7 +183,7 @@ async function processCommand(
 		return;
 	}
 	const email = contact.email;
-	const locale = supportedLocaleOrDefault(contact.locale);
+	const locale = emailLocaleOf(contact);
 
 	const { total } = await deps.findArticlesByUser({
 		userId,
@@ -268,7 +268,7 @@ async function processAutomationSavesHeld(
 		return;
 	}
 	const email = contact.email;
-	const locale = supportedLocaleOrDefault(contact.locale);
+	const locale = emailLocaleOf(contact);
 
 	const sentAt = deps.now().toISOString();
 	const claim = await deps.markAutomationSavesHeldEmailSent({ userId, sentAt });
@@ -367,7 +367,7 @@ async function processReminder(
 		return;
 	}
 	const email = contact.email;
-	const locale = supportedLocaleOrDefault(contact.locale);
+	const locale = emailLocaleOf(contact);
 
 	const { total } = await deps.findArticlesByUser({
 		userId,
@@ -458,7 +458,7 @@ async function processChargeReminder(
 		return;
 	}
 	const email = contact.email;
-	const locale = supportedLocaleOrDefault(contact.locale);
+	const locale = emailLocaleOf(contact);
 
 	const nextCharge = await deps.loadNextCharge({ userId, row, suppressed: false });
 
@@ -555,7 +555,7 @@ async function processPaymentFailed(
 		return;
 	}
 	const email = contact.email;
-	const locale = supportedLocaleOrDefault(contact.locale);
+	const locale = emailLocaleOf(contact);
 
 	const component = PaymentFailedEmail({
 		locale,

@@ -18,6 +18,7 @@ interface CapturedUpdate {
 		TableName?: string;
 		Key?: Record<string, unknown>;
 		UpdateExpression?: string;
+		ReturnValues?: string;
 		ConditionExpression?: string;
 		ExpressionAttributeValues?: Record<string, unknown>;
 	};
@@ -113,19 +114,44 @@ describe("initDynamoDbRateLimit claimRateLimitUnits", () => {
 				const { constructor: commandClass, input } = command as { constructor: { name: string }; input: CapturedUpdate["input"] & { ConsistentRead?: boolean } };
 				sent.push({ name: commandClass.name, input });
 				if (commandClass.name === "GetCommand") {
-					return { Item: { pk: "daily-saves#user-1#86400", count: stored.count } };
+					return { Item: { ...input.Key, count: stored.count } };
 				}
 				const values = input.ExpressionAttributeValues ?? {};
 				const units = Number(values[":units"]);
 				if (stored.count > Number(values[":ceiling"])) conditionFailed();
 				stored.count += units;
-				return {};
+				return input.ReturnValues === "ALL_NEW" ? { Attributes: { ...input.Key, count: stored.count } } : {};
 			}),
 			tableName: TABLE,
 			now: dayNow,
 		});
 		return { claimRateLimitUnits, sent };
 	}
+
+	it("previews the remaining capacity without reserving any saves", async () => {
+		const stored = { count: 27 };
+		const { claimRateLimitUnits, sent } = initWithStoredCount(stored);
+		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 5, rule: DAY_RULE, preview: true });
+		expect(claim).toEqual({
+			granted: 1, retryAfterSeconds: 85_800,
+			charge: { rule: DAY_RULE, windowStartSeconds: 86_400, retryAfterSeconds: 85_800 },
+			notice: { remaining: 0, resetsAt: "1970-01-03T00:00:00.000Z" },
+		});
+		expect(sent).toMatchObject([{ name: "GetCommand", input: { Key: { pk: "daily-saves#user-1#86400" }, ConsistentRead: true } }]);
+	});
+
+	it("does not issue a low allowance notice for a zero-unit preview", async () => {
+		const { claimRateLimitUnits } = initWithStoredCount({ count: 28 });
+		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 0, rule: DAY_RULE, preview: true });
+		expect(claim.notice).toBeUndefined();
+	});
+
+	it("previews an empty day without writing a counter", async () => {
+		const { claimRateLimitUnits } = initDynamoDbRateLimit({ client: createFakeClient(() => ({})), tableName: TABLE, now: dayNow });
+		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 1, rule: DAY_RULE, preview: true });
+		expect(claim.granted).toBe(1);
+		expect(claim.retryAfterSeconds).toBeUndefined();
+	});
 
 	it("adds every requested unit in one conditional write when they fit", async () => {
 		const { claimRateLimitUnits, sent } = initWithStoredCount({ count: 0 });
@@ -150,11 +176,22 @@ describe("initDynamoDbRateLimit claimRateLimitUnits", () => {
 
 		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 5, rule: DAY_RULE });
 
-		assert.deepEqual(claim, { granted: 3, retryAfterSeconds: 85_800 });
+		assert.deepEqual(claim, { granted: 3, retryAfterSeconds: 85_800, notice: { remaining: 0, resetsAt: "1970-01-03T00:00:00.000Z" } });
 		assert.equal(stored.count, 28);
 		const read = sent.find((command) => command.name === "GetCommand");
 		assert.equal(read?.input.ConsistentRead, true);
 		assert.deepEqual(read?.input.Key, { pk: "daily-saves#user-1#86400" });
+	});
+
+	it("reports an exhausted MCP window from a single failed write without reading the counter again", async () => {
+		const { claimRateLimitUnits, sent } = initWithStoredCount({ count: 269 });
+		const claim = await claimRateLimitUnits({
+			bucket: "mcp-call", key: "user-1", requested: 1, rule: { ...DAY_RULE, limit: 269 },
+		});
+
+		assert.deepEqual(claim, { granted: 0, retryAfterSeconds: 85_800, notice: { remaining: 0, resetsAt: "1970-01-03T00:00:00.000Z" } });
+		assert.deepEqual(sent.map(command => command.name), ["UpdateCommand"]);
+		assert.deepEqual(sent[0].input.Key, { pk: "mcp-call#user-1#86400" });
 	});
 
 	it("grants nothing and writes nothing more from a spent window", async () => {
@@ -163,7 +200,7 @@ describe("initDynamoDbRateLimit claimRateLimitUnits", () => {
 
 		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 2, rule: DAY_RULE });
 
-		assert.deepEqual(claim, { granted: 0, retryAfterSeconds: 85_800 });
+		assert.deepEqual(claim, { granted: 0, retryAfterSeconds: 85_800, notice: { remaining: 0, resetsAt: "1970-01-03T00:00:00.000Z" } });
 		assert.equal(stored.count, 28);
 		assert.equal(sent.filter((command) => command.name === "UpdateCommand").length, 1);
 	});
@@ -174,7 +211,7 @@ describe("initDynamoDbRateLimit claimRateLimitUnits", () => {
 
 		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 30, rule: DAY_RULE });
 
-		assert.deepEqual(claim, { granted: 28, retryAfterSeconds: 85_800 });
+		assert.deepEqual(claim, { granted: 28, retryAfterSeconds: 85_800, notice: { remaining: 0, resetsAt: "1970-01-03T00:00:00.000Z" } });
 		assert.equal(stored.count, 28);
 	});
 

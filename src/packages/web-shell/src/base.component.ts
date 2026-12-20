@@ -56,6 +56,7 @@ import {
 import { EXTENSION_SUGGESTION_BANNER_STYLES } from "./shared/extension-suggestion-banner/extension-suggestion-banner.styles";
 import { NEEDS_UPGRADE_STYLES } from "./shared/needs-upgrade/needs-upgrade.component";
 import { renderVerifyBanner } from "./shared/verify-banner/verify-banner.component";
+import { TOAST_SCRIPT } from "./shared/toast/toast.component";
 import { TOAST_STYLES } from "./shared/toast/toast.styles";
 
 function renderFooter(clickSurface: ClickSurface | undefined): string {
@@ -102,10 +103,6 @@ function externalCanonicalUrl(canonicalUrl: string): string {
 	);
 	return new URL(canonicalUrl).href;
 }
-
-/** Global so any page's toast auto-dismisses — including one that arrives
- * inside an htmx-swapped <main>, which a page-scoped script would never see. */
-const TOAST_SCRIPT = `<script src="/client-dist/toast.client.js" defer></script>`;
 
 const MENU_SCRIPT = `<script src="/client-dist/menu.client.js" defer></script>`;
 

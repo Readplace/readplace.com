@@ -41,6 +41,7 @@ import type {
 	SaveUrlResult,
 	SortDescriptor,
 } from "../reading-list/reading-list.types";
+import type { SaveNotice } from "../reading-list/siren-wire";
 import { ADVERTISED_CAPABILITIES_STORAGE_KEY, parseStoredCapabilities } from "../sync-context-menus";
 import {
 	type ActionVariant,
@@ -630,10 +631,9 @@ export function initPopup(deps: {
 	// what they mean. A shared helper makes every rendering decision; this glue
 	// only paints it. The body is server-authored HTML, injected as HTML and
 	// trusted by contract.
-	function renderMessages(messages: Message[]): void {
-		const container = document.getElementById("messages");
-		if (!container) return;
-		const view = buildMessageView(messages);
+	function renderMessages(id: "messages" | "save-all-notice", notice?: SaveNotice): void {
+		const container = elementById(id);
+		const view = buildMessageView(notice?.messages ?? []);
 		container.replaceChildren();
 		container.setAttribute("role", view.role);
 		for (const item of view.items) {
@@ -644,6 +644,14 @@ export function initPopup(deps: {
 			const message = document.createElement("div");
 			message.className = "alert__message";
 			message.innerHTML = item.html;
+			if (notice?.related && item === view.items.at(-1)) {
+				const link = document.createElement("a");
+				link.href = notice.related.href;
+				link.textContent = notice.related.title;
+				link.target = "_blank";
+				link.rel = "noopener noreferrer";
+				message.append(" ", link);
+			}
 			content.appendChild(message);
 			alert.append(iconElement({ name: item.iconName, className: "alert__icon" }), content);
 			container.appendChild(alert);
@@ -702,7 +710,7 @@ export function initPopup(deps: {
 
 	async function showListView() {
 		setListWarning(null);
-		renderMessages([]);
+		renderMessages("messages");
 		await loadThenRevealList();
 	}
 
@@ -779,7 +787,7 @@ export function initPopup(deps: {
 		if ("reason" in saveResult.value && saveResult.value.reason === "not-saveable") {
 			adoptCollection(saveResult.value);
 			showView("list-view");
-			renderMessages([]);
+			renderMessages("messages");
 			setListWarning(saveResult.value.warning?.message ?? null);
 			renderLinks(filterItems());
 		}
@@ -790,7 +798,7 @@ export function initPopup(deps: {
 			 * manageable, but the new link was not saved. The two server-message
 			 * channels are mutually exclusive, so clear the warning one. */
 			setListWarning(null);
-			renderMessages(saveResult.value.messages);
+			renderMessages("messages", saveResult.value);
 			await loadThenRevealList();
 		}
 	}
@@ -860,6 +868,7 @@ export function initPopup(deps: {
 		const tooBigEl = elementById("save-all-too-big");
 		tooBigEl.textContent = view.tooBig ?? "";
 		tooBigEl.hidden = view.tooBig === null;
+		renderMessages("save-all-notice", view.notice);
 		const failedListEl = elementById("save-all-failed");
 		failedListEl.replaceChildren();
 		renderSaveAllDetailLines(failedListEl, view.detailLines);

@@ -92,7 +92,9 @@ function makeHarness(overrides: Overrides = {}) {
 	const capture = (line: HighlightsReanchoredLine) => {
 		metricLines.push(line);
 	};
+	const prepared: string[] = [];
 	const handler = initReanchorHighlightsHandler({
+		prepareBook: async (url) => { prepared.push(url); },
 		listHighlightsOfArticle: highlights.listHighlightsOfArticle,
 		readCanonicalSnapshot: (overrides.readCanonicalSnapshot ?? ((real) => real))(articleStore.readCanonicalSnapshot),
 		readArticleContent: (overrides.readArticleContent ?? ((real) => real))(readArticleContent),
@@ -156,6 +158,7 @@ function makeHarness(overrides: Overrides = {}) {
 		const start = text.indexOf(params.exact);
 		assert(start >= 0, `"${params.exact}" is in the seeded text`);
 		const outcome = await createReaderHighlight({
+			attempt: { kind: "untracked" },
 			text,
 			contentHash: params.hash ?? HASH_ONE,
 			candidateId: params.candidateId,
@@ -184,7 +187,7 @@ function makeHarness(overrides: Overrides = {}) {
 		return response;
 	};
 
-	return { articleStore, highlights, candidateBodies, candidateReads, seedArticle, highlight, readerText, rowsOf, rowOf, run, published, metricLines, infoLines };
+	return { prepared, articleStore, highlights, candidateBodies, candidateReads, seedArticle, highlight, readerText, rowsOf, rowOf, run, published, metricLines, infoLines };
 }
 
 describe("initReanchorHighlightsHandler", () => {
@@ -314,6 +317,7 @@ describe("initReanchorHighlightsHandler", () => {
 
 		assert.deepEqual(response.batchItemFailures, []);
 		assert.deepEqual(h.published, []);
+		assert.deepEqual(h.prepared, [URL_A]);
 		assert.deepEqual(h.metricLines, []);
 	});
 

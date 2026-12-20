@@ -27,6 +27,7 @@ const TITLE_ID = "article-body-reader-pending-title";
 const ESTIMATE_KEY = "reader";
 
 export type ReaderPendingInput =
+	| { kind: "bookmark"; pollUrl: string; url: string; oob?: boolean }
 	| {
 			kind: "crawl";
 			/** The next polling URL. Required: pending-without-poll is now handled
@@ -40,6 +41,16 @@ export type ReaderPendingInput =
 	| { kind: "capture"; pollUrl: string; oob?: boolean };
 
 export function renderReaderPending(input: ReaderPendingInput): string {
+	if (input.kind === "bookmark") {
+		return render(TEMPLATE, {
+			title: t("articleBody.readerFailed.title.linkSaved"),
+			titleId: TITLE_ID,
+			descriptions: [t("articleBody.readerPending.bookmark")],
+			pollUrl: input.pollUrl,
+			oob: input.oob === true,
+			originalUrl: input.url,
+		});
+	}
 	const panel =
 		input.kind === "crawl"
 			? {

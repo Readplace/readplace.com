@@ -1,3 +1,5 @@
+import { BOOK_MINIMUM_WORDS, initPrepareBook } from "./providers/reader-book/reader-book";
+import { initS3ReaderBook } from "./providers/reader-book/s3-reader-book";
 import { S3Client } from "@aws-sdk/client-s3";
 import {
 	initDynamoDbFindItemOwner,
@@ -5,6 +7,7 @@ import {
 	initReadArticleContentOrThrow,
 	initReadCanonicalSnapshot,
 	initReadContentLocation,
+	initReadBookLocation,
 	initS3ReadContent,
 } from "@packages/article-store";
 import { EventBridgeClient, initEventBridgePublisher } from "@packages/infra-components/runtime";
@@ -50,7 +53,14 @@ const { publishEvent } = initEventBridgePublisher({
 	eventBusName: env.EVENT_BUS_NAME,
 });
 
+const { writeBook } = initS3ReaderBook({ get: (cmd) => s3.send(cmd), put: (cmd) => s3.send(cmd) });
+
 export const handler = initReanchorHighlightsHandler({
+	prepareBook: initPrepareBook({
+		readLocation: initReadBookLocation({ client: dynamoClient, tableName: articlesTable, minimumWords: BOOK_MINIMUM_WORDS }),
+		get: (cmd) => s3.send(cmd),
+		writeBook,
+	}),
 	listHighlightsOfArticle,
 	readCanonicalSnapshot: initReadCanonicalSnapshot({ client: dynamoClient, tableName: articlesTable }),
 	readArticleContent,

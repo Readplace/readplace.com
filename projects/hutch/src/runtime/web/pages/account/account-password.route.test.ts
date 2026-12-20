@@ -267,7 +267,11 @@ describe("GET /account/password", () => {
 		{
 			surface: "app sheet",
 			path: "/account/password?platform=ios&shell=app",
-			scripts: ["/client-dist/account-dialogs.client.js", "/client-dist/change-password.client.js"],
+			scripts: [
+				"/client-dist/account-dialogs.client.js",
+				"/client-dist/account-locale.client.js",
+				"/client-dist/change-password.client.js",
+			],
 		},
 	])("loads the $surface account page's scripts, so the account page a change lands on works without a reload", async ({ path, scripts }) => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));

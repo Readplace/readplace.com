@@ -49,6 +49,7 @@ function createHandler(
 	const published: Array<{ detailType: string; detail: unknown }> = [];
 	const transitions: Array<{ transition: unknown; params: unknown }> = [];
 	const handler = initSubmitLinkDlqHandler({
+		exhaustBookmark: async ({ attemptId }) => attemptId === "retained",
 		settlePreviewAttempt,
 		publishEvent: async (event, detail) => {
 			await publishEvent();
@@ -70,6 +71,17 @@ function createHandler(
 }
 
 describe("submitLinkDlqHandler", () => {
+	it("terminalises a retained bookmark and ignores a delayed dead letter after resolution", async () => {
+		const { published, run } = createHandler();
+		const result = await run([
+			commandBody({ url: POST_URL, userId: "user-1", saveAttemptId: "retained" }),
+			commandBody({ url: POST_URL, userId: "user-1", saveAttemptId: "deleted", bookmarkCommitted: true }),
+			commandBody({ url: POST_URL, userId: "user-1", saveAttemptId: "legacy" }),
+		]);
+		expect(result).toEqual({ batchItemFailures: [] });
+		expect(published).toHaveLength(1);
+	});
+
 	it("publishes the save failure with the dead-lettered url and its receive count", async () => {
 		const { published, run } = createHandler();
 

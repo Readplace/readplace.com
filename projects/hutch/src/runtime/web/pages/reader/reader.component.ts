@@ -184,10 +184,11 @@ const READER_SHARE_PANELS = ["dialog", "toolbar", "menu"] as const;
 type ShareState = { content: ArticleBody | undefined; crawl: ArticleCrawl | undefined };
 
 function readerArticleSharing(input: {
-	article: Pick<SavedArticle, "url" | "destinationUrl">;
+	article: Pick<SavedArticle, "url" | "destinationUrl" | "bookmark">;
 	appOrigin: string;
 	state: ShareState;
 }): ArticleSharing {
+	if (input.article.bookmark !== undefined) return { kind: "quote-only", reason: "bookmark" };
 	return articleSharingFor({
 		articleUrl: input.article.url,
 		originalUrl: input.article.destinationUrl,
@@ -377,6 +378,7 @@ export function ReaderPage(
 		content: options.content,
 		crawl: options.crawl,
 		ocrPagesHold: article.ocrPagesHold,
+		bookmarkPending: article.bookmark?.status === "pending",
 		readerPollUrl: options.readerPollUrl,
 		capturePollUrls: options.capturePollUrls,
 		summary: options.summary,
@@ -493,7 +495,7 @@ export function ReaderPage(
 		illustrationHtml: renderIllustration("trash-can"),
 	});
 	const content = render(READER_TEMPLATE, {
-		contentState: contentStateOf({ url: article.url, crawl: options.crawl, summary: options.summary }),
+		contentState: contentStateOf({ url: article.url, bookmark: article.bookmark, crawl: options.crawl, summary: options.summary }),
 		playerHtml: renderPlayer({ articleId, enclosure: options.enclosure }),
 		innerContent,
 		railLandmark,

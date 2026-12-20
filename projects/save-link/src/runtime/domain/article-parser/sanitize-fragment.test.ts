@@ -53,6 +53,16 @@ describe("sanitizeFragment", () => {
 		expect(sanitizeFragment('<a href="data:text/html,<script>1</script>">x</a>')).not.toContain('data:');
 	});
 
+	it("keeps page markers and images in stitched HTML", () => {
+		const html = '<p class="pdf-source">1</p><p class="pdf-source pdf-layout">2</p><img src="/page.jpg" alt="PDF · 3">';
+		expect(sanitizeFragment(html)).toBe(html);
+	});
+
+	it("keeps model text and ordinary classes while reserving image markers for the renderer", () => {
+		const html = '<p class="lead">Before</p><p class="lead pdf-source">1</p><p class="pdf-layout">2</p><img src="https://e.com/page.jpg">';
+		expect(sanitizeFragment(html, "model")).toBe('<p class="lead">Before</p><p>1</p><p>2</p>');
+	});
+
 	it("strips data: src on <img>", () => {
 		const out = sanitizeFragment('<img src="data:image/png;base64,abc" alt="x">');
 		expect(out).not.toContain('data:');

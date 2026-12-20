@@ -37,6 +37,7 @@ import { noindexMiddleware } from "../../middleware/noindex.middleware";
 import { RedirectComponent, type Redirect } from "../../redirect.component";
 import { FreshForComponent } from "../../conditional-get";
 import { initReaderPermalink } from "./reader-permalink";
+import { renderDailySaveNotice, takeDailySaveNotice } from "./daily-save-notice";
 import { initOwnerArticleMarkdown, isDeliberateReaderRequest } from "./reader-markdown";
 import { initOwnerArticleEpub } from "./reader-epub";
 import type { BuildArticleEpub } from "../../shared/epub/article-epub";
@@ -61,7 +62,11 @@ import { isPrefetchRequest } from "../../shared/prefetch-request";
 import { isBotUserAgent } from "@packages/web-analytics";
 import { requestCanCapture } from "../../onboarding/capture-capable-request";
 import { OFFLINE_READER_SCRIPT } from "../../shared/offline-reader/offline-reader-script";
-import { ARTICLE_VERSION_HEADER } from "../../shared/offline-reader/offline-cache";
+import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
+import { renderBookContinuation } from "../../shared/article-body/reader-slot/reader-ready.component";
+import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
+import type { ReaderSectionInput } from "../../shared/article-body/reader-slot/section-pages";
+import { ARTICLE_VERSION_HEADER, OFFLINE_REQUEST_HEADER, READER_SECTION_HEADER } from "../../shared/offline-reader/offline-cache";
 import { offlineCopyRowScript } from "../../shared/article-body/article-history/offline-copy-row-script";
 import type { HighlightRefusal } from "../../shared/article-body/highlights/highlight-toolbar.component";
 import { offlineContentBannerScript } from "../../shared/offline-reader/offline-content-banner-script";
@@ -81,6 +86,9 @@ import { isAccountLocked } from "../../middleware/require-not-locked.middleware"
 import { highlightFormScopeFor, initReaderHighlightOptions } from "./reader-highlight-options";
 import { type ReadlistShared, joinedSurfaceQuery, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, readerReadlistFilingFrom, readerEpubHrefFor } from "./readlist-shared";
 import { ReadlistSlugsSchema } from "./readlist-slugs";
+import { bookmarkReaderState } from "./bookmark-reader";
+
+const CONTINUE_BOOK_HEADER = "X-Readplace-Continue";
 
 const pastReadsComputeUrlFor = (params: {
 	articleId: string;
@@ -195,7 +203,7 @@ function withOfflineReading(page: PageBody, cspNonce: CspNonce): PageBody {
 
 export function initReaderPageRoutes(deps: Pick<
 		ReadlistDependencies,
-		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "findArticleCrawlVersions" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
+		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "findArticleCrawlVersions" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readBookSection" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
 	> & { buildArticleEpub: BuildArticleEpub }, shared: ReadlistShared): { router: Router; renderOwnerReader: RenderOwnerReader } {
 	const router = express.Router();
 	const readerHighlightOptions = initReaderHighlightOptions(deps);
@@ -282,12 +290,15 @@ export function initReaderPageRoutes(deps: Pick<
 
 	type ResolvedReaderState = Awaited<ReturnType<typeof reader.resolveReaderState>>;
 	type OwnerReaderResolution =
+		| { kind: "continuation"; html: string | undefined }
 		| { kind: "redirect"; redirect: Redirect }
 		| { kind: "not-found" }
 		| {
 				kind: "ready";
 				article: SavedArticle;
 				state: ResolvedReaderState;
+				section: ReaderSectionInput;
+				highlightRows: ReaderPageHighlights["rows"];
 				related: RelatedArticles;
 				relatedPollUrl: string | undefined;
 				previouslyRead: PastReads;
@@ -307,8 +318,13 @@ export function initReaderPageRoutes(deps: Pick<
 	const readerStateOnOpen = async (
 		req: Request<{ id: string }>,
 		ownedArticle: SavedArticle,
+		preloadedSection: ResolvedReaderState["content"],
 	): Promise<ResolvedReaderState> => {
+		if (ownedArticle.bookmark !== undefined) {
+			return bookmarkReaderState(ownedArticle.bookmark, pollUrlBuilderFor(req, ownedArticle.id.value), 0);
+		}
 		const params = {
+			preloadedSection,
 			viewer: viewerFor(req.userId),
 			generatedContent: generatedContentOf(req),
 			article: {
@@ -339,6 +355,26 @@ export function initReaderPageRoutes(deps: Pick<
 		return reader.resolveReaderStateFrom(params, resolved.get(url) ?? { crawl, summary });
 	};
 
+	const loadSection = async (req: Request<{ id: string }>, article: SavedArticle) => {
+		const section = ownerReaderSection(req, article);
+		const highlightRows = article.bookmark !== undefined ? [] : await deps.listArticleHighlights({
+			userId: article.userId, url: ArticleResourceUniqueId.parse(article.url).value,
+		});
+		// Personal marks refer to the complete canonical text. Keep the existing
+		// placement path for those readers until ranges can be projected locally.
+		const part = article.metadata.wordCount >= BOOK_MINIMUM_WORDS &&
+			!isNativeSurface(req) && req.get(OFFLINE_REQUEST_HEADER) !== "1" && highlightRows.length === 0
+			? await deps.readBookSection({ url: article.url, requested: section.requested, viewer: viewerFor(req.userId) })
+			: undefined;
+		return { highlightRows, section: { ...section, book: part?.book }, content: part?.content };
+	};
+
+	const openBody = async (req: Request<{ id: string }>, article: SavedArticle) => {
+		const { section, highlightRows, content } = await loadSection(req, article);
+		const state = await readerStateOnOpen(req, article, content);
+		return { state, highlightRows, section };
+	};
+
 	const resolveOwnerReader = async (
 		req: Request<{ id: string }>,
 		options: { markViewed: boolean },
@@ -349,6 +385,21 @@ export function initReaderPageRoutes(deps: Pick<
 			requesterId: req.userId,
 			query: req.query,
 		});
+
+		// Follow the same owner-only link as Next. A background read must never
+		// append a redirect, mix versions, mark a view or consume a one-shot notice.
+		const revision = req.get(CONTINUE_BOOK_HEADER);
+		if (revision !== undefined && req.method === "GET" && req.get("HX-Request") === "true") {
+			if (result.kind !== "article") return { kind: "continuation", html: undefined };
+			const { section, content } = await loadSection(req, result.article);
+			if (!content || section.book?.revision !== revision || section.book.current !== section.requested) {
+				return { kind: "continuation", html: undefined };
+			}
+			const { url } = result.article;
+			return { kind: "continuation", html: renderBookContinuation({
+				appOrigin: deps.appOrigin, url, readerSection: section, content, presentation: readerPresentationFor(url),
+			}) };
+		}
 
 		if (result.kind === "redirect") {
 			return { kind: "redirect", redirect: result.redirect };
@@ -368,10 +419,10 @@ export function initReaderPageRoutes(deps: Pick<
 			});
 		}
 
-		const [related, storedPreviouslyRead, state, { readlistFiling, deleteAcknowledged }, provenance] = await Promise.all([
-			readerReadlist === HAND_PICKED_SCOPE ? { status: "skipped" as const } : loadRelatedArticles(deps.findRelatedArticles, ownedArticle, generatedContentOf(req), deps.logError),
-			loadPastReads(deps.findPastReads, ownedArticle, readerReadlist, generatedContentOf(req), deps.logError),
-			readerStateOnOpen(req, ownedArticle),
+		const [related, storedPreviouslyRead, body, { readlistFiling, deleteAcknowledged }, provenance] = await Promise.all([
+			ownedArticle.bookmark !== undefined || readerReadlist === HAND_PICKED_SCOPE ? { status: "skipped" as const } : loadRelatedArticles(deps.findRelatedArticles, ownedArticle, generatedContentOf(req), deps.logError),
+			ownedArticle.bookmark !== undefined ? NO_PAST_READS : loadPastReads(deps.findPastReads, ownedArticle, readerReadlist, generatedContentOf(req), deps.logError),
+			openBody(req, ownedArticle),
 			readerOwnerControlsFor({
 				userId: ownedArticle.userId,
 				article: ownedArticle,
@@ -402,6 +453,7 @@ export function initReaderPageRoutes(deps: Pick<
 					readlist: readerReadlist,
 					surfaceQuery: surfaceQuery(surfaceOf(req)),
 				});
+		const { state } = body;
 		const contentVersion = computeArticleContentVersion({
 			article: ownedArticle,
 			crawl: state.crawl,
@@ -409,7 +461,7 @@ export function initReaderPageRoutes(deps: Pick<
 		});
 		const deletion = readerDeletionFor(req, { article: ownedArticle, acknowledged: deleteAcknowledged });
 
-		if (state.readerView.kind === "not-an-article") {
+		if (state.readerView.kind === "not-an-article" || ownedArticle.bookmark !== undefined) {
 			return {
 				kind: "ready",
 				article: {
@@ -418,7 +470,7 @@ export function initReaderPageRoutes(deps: Pick<
 					metadata: { ...hostStubMetadata(ownedArticle.destinationUrl), wordCount: 0 },
 					estimatedReadTime: calculateReadTime(0),
 				},
-				state,
+				...body,
 				related: { status: "skipped" },
 				relatedPollUrl: undefined,
 				previouslyRead: NO_PAST_READS,
@@ -434,7 +486,7 @@ export function initReaderPageRoutes(deps: Pick<
 		return {
 			kind: "ready",
 			article: ownedArticle,
-			state,
+			...body,
 			related,
 			relatedPollUrl,
 			previouslyRead,
@@ -492,6 +544,14 @@ export function initReaderPageRoutes(deps: Pick<
 
 	const renderOwnerReader: RenderOwnerReader = async (req, res, options) => {
 		const resolved = await resolveOwnerReader(req, { markViewed: options.markViewed });
+		if (resolved.kind === "continuation") {
+			res.vary(CONTINUE_BOOK_HEADER);
+			res.set("Cache-Control", "private, no-store");
+			res.set(READER_SECTION_HEADER, "1");
+			if (resolved.html === undefined) res.status(204).end();
+			else res.type("html").send(resolved.html);
+			return;
+		}
 		if (resolved.kind === "redirect") {
 			sendComponent(req, res, RedirectComponent(resolved.redirect));
 			return;
@@ -523,12 +583,20 @@ export function initReaderPageRoutes(deps: Pick<
 			deletion,
 			provenance,
 		} = resolved;
-		const highlightRows = await deps.listArticleHighlights({
-			userId: ownedArticle.userId,
-			url: ArticleResourceUniqueId.parse(ownedArticle.url).value,
-		});
+		const { highlightRows, section } = resolved;
+		const bodyBytes = Buffer.byteLength(state.content ?? "");
+		if (!isNativeSurface(req) && ownedArticle.metadata.wordCount >= BOOK_MINIMUM_WORDS) {
+			res.vary(OFFLINE_REQUEST_HEADER);
+			res.vary(CONTINUE_BOOK_HEADER);
+		}
+		if (section.book || bodyBytes > section.thresholdBytes) {
+			res.set(READER_SECTION_HEADER, "1");
+		}
 		const issuePanel = await issueLinksPanelFor(req, ownedArticle, { returnTo: readerReturnPath(req, ownedArticle.id.value), pollCount: 0 });
 		const issueLinks = issuePanel?.section;
+		const allowance = takeDailySaveNotice(req, res, deps.now());
+		const dailySaveNoticeHtml = renderDailySaveNotice(req, allowance, issueLinks?.dailyLimitReached ? "details" : "alert");
+		if (issueLinks) issueLinks.dailySaveNoticeHtml = dailySaveNoticeHtml;
 		const contentVersion = withIssueLinksVersion({
 			contentVersion: withHighlightsVersion({
 				contentVersion: resolved.contentVersion,
@@ -558,7 +626,7 @@ export function initReaderPageRoutes(deps: Pick<
 			previouslyRead: paidFeaturesLocked ? NO_PAST_READS : previouslyRead,
 			previouslyReadPollUrl: paidFeaturesLocked ? undefined : previouslyReadPollUrl,
 			previouslyReadComputeUrl:
-				paidFeaturesLocked || isAccountLocked(req) || previouslyReadBudgetBlocked || (isNativeSurface(req) && isPrefetchRequest(req))
+				ownedArticle.bookmark !== undefined || paidFeaturesLocked || isAccountLocked(req) || previouslyReadBudgetBlocked || (isNativeSurface(req) && isPrefetchRequest(req))
 					? undefined
 					: pastReadsComputeUrlFor({
 							articleId: ownedArticle.id.value,
@@ -575,7 +643,9 @@ export function initReaderPageRoutes(deps: Pick<
 						path: `${READLIST_PATH}/${ownedArticle.id.value}/view`,
 						...highlightFormScopeFor(req, ownedArticle.id.value),
 					});
+		const readerNotice = ownedArticle.bookmark?.status === "exhausted" ? "origin-down" : readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media);
 		const readerSettled =
+			ownedArticle.bookmark === undefined &&
 			state.readerPollUrl === undefined &&
 			state.summaryPollUrl === undefined &&
 			related.status !== "pending" &&
@@ -590,14 +660,15 @@ export function initReaderPageRoutes(deps: Pick<
 
 		const sendState = sendEpubRequestState(req.query);
 		const epubSend = epubSendFor({ req, article: ownedArticle, ready: sendState.ready });
-		const sendNoticeHtml = epubSend === undefined ? "" : renderSendEpubNotice({ state: sendState, surface: surfaceOf(req) });
+		const sendNoticeHtml = (epubSend === undefined ? "" : renderSendEpubNotice({ state: sendState, surface: surfaceOf(req) })) +
+			(issueLinks ? "" : dailySaveNoticeHtml);
 
 		if (isNativeSurface(req)) {
 			const appearance = (await deps.findUserById(ownedArticle.userId))?.appearance ?? "system";
 			const readerBody = ReaderPage(ownedArticle, {
 				appOrigin: deps.appOrigin,
 				enclosure: ownedEnclosure({ viewer: viewerFor(req.userId), article: ownedArticle }),
-				readerSection: ownerReaderSection(req, ownedArticle.id.value),
+				readerSection: section,
 				content: state.content,
 				summary: state.summary,
 				summaryPollUrl: state.summaryPollUrl,
@@ -618,7 +689,7 @@ export function initReaderPageRoutes(deps: Pick<
 				exitConfirmScopes: [EXIT_CONFIRM_SCOPE.nextReadCard],
 				readerPathFor: readerPathForReadlist(req),
 				markStatusConfirmReadlists: readlistFiling.markStatusConfirmReadlists,
-				readerNotice: readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media),
+				readerNotice,
 				epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
 				epubSend,
 				sendNoticeHtml,
@@ -666,7 +737,7 @@ export function initReaderPageRoutes(deps: Pick<
 		// full-shell owner reader below gets it — never the public /view or the iOS
 		// chromeless branch above.
 		const authoredVersions =
-			state.readerView.kind !== "not-an-article" ? await deps.findArticleCrawlVersions(ownedArticle.url) : [];
+			ownedArticle.bookmark === undefined && state.readerView.kind !== "not-an-article" ? await deps.findArticleCrawlVersions(ownedArticle.url) : [];
 		const authoredMinuteIds = authoredVersions
 			.filter((version) => version.authorUserId === ownedArticle.userId)
 			.map((version) => version.crawledAtMinute);
@@ -684,7 +755,7 @@ export function initReaderPageRoutes(deps: Pick<
 				Base(withOfflineReading(ReaderPage(ownedArticle, {
 					appOrigin: deps.appOrigin,
 					enclosure: ownedEnclosure({ viewer: viewerFor(req.userId), article: ownedArticle }),
-					readerSection: ownerReaderSection(req, ownedArticle.id.value),
+					readerSection: section,
 					content: state.content,
 					summary: state.summary,
 					summaryPollUrl: state.summaryPollUrl,
@@ -711,7 +782,7 @@ export function initReaderPageRoutes(deps: Pick<
 						EXIT_CONFIRM_SCOPE.nextReadCard,
 					],
 					readerPathFor: readerPathForReadlist(req),
-					readerNotice: readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media),
+					readerNotice,
 					epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
 					epubDownloadGuide: epubGuideFor(req, ownedArticle),
 					epubSend,

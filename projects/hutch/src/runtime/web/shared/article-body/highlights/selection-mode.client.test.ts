@@ -211,6 +211,7 @@ function harness(options: Options = {}): Harness {
 		fetchReader: async () => ({ ok: false, html: "" }),
 		parseHtml: (html) => new JSDOM(html).window.document,
 		chromeBottom: () => h.chromeBottom,
+		newAttemptId: () => "00000000-0000-4000-8000-0000000000a1",
 	});
 	return h;
 }

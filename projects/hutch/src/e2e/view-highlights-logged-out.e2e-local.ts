@@ -5,6 +5,7 @@ import { devices, type Page } from "@playwright/test";
 import { selectPassage } from "./highlight-a-passage.browser";
 import { pointInsideText, selectedText } from "./highlight-on-a-phone.browser";
 import { backdateFormLoad } from "./import-logged-out.browser";
+import { jumpFromWhereItSits } from "./highlight-jump-geometry";
 import { clickAndWaitForPageReload } from "./page-interactions";
 import { controlsMissedByAHit, scrollTextAboveCta, toolbarAgainstViewCta } from "./view-highlights-logged-out.browser";
 
@@ -39,13 +40,14 @@ const PANEL_NOTE = '[data-test-action="highlight-panel-note"]';
 const PANEL_NOTE_DELETE = '[data-test-action="highlight-panel-note-delete"]';
 const PANEL_DELETE = '[data-test-action="highlight-panel-delete"]';
 const PANEL_COPY = '[data-test-action="highlight-panel-copy"]';
+const PANEL_COPY_ROW = '[data-test-action="highlight-copy"]';
 const COPY_STATUS = "[data-test-highlight-copy-status]";
 const EDITOR_SAVE = '[data-test-action="highlight-note-edit-save"]';
 const NOTE_DELETE = '[data-test-action="highlight-note-delete"]';
 const CONFIRM_DELETE = '[data-test-action="highlight-delete-confirm"]';
 const ROW_DELETE_TRIGGER = '[data-test-action="view-highlight-delete-confirm"]';
 const ROW_DELETE_FALLBACK = '[data-test-action="view-highlight-delete"]';
-const PANEL_CONTROLS = "button";
+const PANEL_CONTROLS = "button:not([data-highlight-select-text])";
 const EDITOR_CONTROLS = "textarea, .highlight-note-form__buttons button";
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE_320 = { width: 320, height: 568 };
@@ -60,6 +62,12 @@ const KEPT_PASSAGES = [
 const ONE_TOO_MANY = "Mozilla's Readability extractor";
 const TAPPED_SENTENCE = "One broken run was enough to brick the next dozen.";
 const SENTENCE_BY_THE_CTA = "Treat it as machine-only.";
+const CLOSING_WORDS = "the fix belongs in the worker, not here.";
+const FOOTER_LINK = ".footer__link";
+const TOP = "[data-test-reader-top]";
+const TOP_INSET = 32;
+const RAIL_TOP_GAP = 16;
+const DESKTOP_WIDTHS = [1024, 1199, 1200, 1280, 1440];
 
 async function openReadableView(page: Page, articleUrl: string): Promise<void> {
 	const viewUrl = `${BASE_URL}/view?url=${encodeURIComponent(articleUrl)}`;
@@ -310,6 +318,70 @@ test.describe("Jumping to a kept highlight on /view", () => {
 		const cta = await page.locator(VIEW_CTA).boundingBox();
 		assert(rail && cta, "the rail and the CTA bar must be laid out");
 		expect(rail.y + rail.height).toBeLessThanOrEqual(cta.y);
+	});
+});
+
+test.describe("Jumping to the closing paragraph on /view", () => {
+	test.use({ timezoneId: "UTC" });
+
+	for (const width of DESKTOP_WIDTHS) {
+		test(`Jump keeps the rail in place above the CTA bar with the footer in view (${width})`, async ({ page }, testInfo) => {
+			await page.setViewportSize({ width, height: 900 });
+			await openReadableView(
+				page,
+				`${BASE_URL}/e2e/article/view-highlights-jump-closing-${width}-${testInfo.workerIndex}-${Date.now()}`,
+			);
+			const highlightId = await keptHighlightId(page, CLOSING_WORDS);
+			await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+			const row = rowOf(page, CLOSING_WORDS);
+
+			await jumpFromWhereItSits({
+				page,
+				rail: page.locator(RAIL),
+				jump: row.locator(JUMP),
+				mark: markOf(page, highlightId),
+				neighbours: [row.locator(PANEL_COPY_ROW), row.locator(ROW_DELETE_TRIGGER)],
+			});
+
+			const rail = await page.locator(RAIL).boundingBox();
+			const top = await page.locator(TOP).boundingBox();
+			const cta = await page.locator(VIEW_CTA).boundingBox();
+			assert(rail && top && cta, "the rail, Top and the CTA bar must be laid out");
+			await expect(page.locator(TOP)).toBeVisible();
+			expect(Math.abs(top.y + top.height + TOP_INSET - cta.y), "Top rests its inset above the CTA bar").toBeLessThanOrEqual(1);
+			expect(Math.abs(rail.y + rail.height + RAIL_TOP_GAP - top.y), "the rail ends one gap above Top").toBeLessThanOrEqual(1);
+			await expect(page.locator(FOOTER_LINK).first()).toBeInViewport();
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+			).toBe(0);
+		});
+	}
+
+	test("every footer link takes keyboard focus in view, clear of the rail and the CTA bar", async ({ page }, testInfo) => {
+		await page.setViewportSize(DESKTOP);
+		await openReadableView(page, `${BASE_URL}/e2e/article/view-highlights-footer-${testInfo.workerIndex}-${Date.now()}`);
+		await keptHighlightId(page, CLOSING_WORDS);
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+		await page.locator(`${VIEW_CTA} a, ${VIEW_CTA} button`).last().focus();
+		const links = page.locator(FOOTER_LINK);
+		const count = await links.count();
+		expect(count).toBeGreaterThan(0);
+
+		for (let index = 0; index < count; index++) {
+			await page.keyboard.press("Tab");
+			const link = links.nth(index);
+			await expect(link).toBeFocused();
+			const box = await link.boundingBox();
+			const cta = await page.locator(VIEW_CTA).boundingBox();
+			assert(box && cta, "the focused link and the CTA bar must be laid out");
+			expect(box.y).toBeGreaterThanOrEqual(0);
+			expect(box.y + box.height).toBeLessThanOrEqual(await page.evaluate(() => window.innerHeight));
+			expect(box.y + box.height <= cta.y || box.y >= cta.y + cta.height, "the focused link is clear of the CTA bar").toBe(true);
+			const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+			expect(
+				await link.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), centre),
+			).toBe(true);
+		}
 	});
 });
 

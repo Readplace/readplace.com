@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DEFAULT_LOCALE, isSupportedLocale, SUPPORTED_LOCALES, supportedLocaleOrDefault } from "./locale";
+import { DEFAULT_LOCALE, emailLocaleOf, isSupportedLocale, SUPPORTED_LOCALES, supportedLocaleOrDefault } from "./locale";
 
 describe("locale", () => {
 	it("serves en-US by default", () => {
@@ -19,5 +19,17 @@ describe("locale", () => {
 		assert.equal(supportedLocaleOrDefault("en-US"), "en-US");
 		assert.equal(supportedLocaleOrDefault("fr"), DEFAULT_LOCALE);
 		assert.equal(supportedLocaleOrDefault(undefined), DEFAULT_LOCALE);
+	});
+
+	it("emails in the account's choice over the language the reader's browser last asked for", () => {
+		assert.equal(emailLocaleOf({ locale: "en-US", systemLocale: "en-AU" }), "en-US");
+	});
+
+	it("emails in the language the reader's browser last asked for when the account follows System Settings", () => {
+		assert.equal(emailLocaleOf({ systemLocale: "en-AU" }), "en-AU");
+	});
+
+	it("emails in the default language when neither is known", () => {
+		assert.equal(emailLocaleOf({}), DEFAULT_LOCALE);
 	});
 });

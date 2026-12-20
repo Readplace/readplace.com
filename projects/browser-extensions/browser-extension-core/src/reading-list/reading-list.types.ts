@@ -3,6 +3,8 @@ import type {
 	ReadingListItemId,
 } from "../domain/reading-list-item.types";
 
+import type { SaveNotice } from "./siren-wire";
+
 export interface SaveWarning {
 	readonly code: string;
 	readonly message: string;
@@ -50,7 +52,7 @@ export type SaveUrlResult =
 			sort: SortDescriptor[];
 			warning?: SaveWarning;
 		}
-	| { ok: false; messages: Message[] };
+	| ({ ok: false } & SaveNotice);
 
 export type InvokeActionResult =
 	| {
@@ -157,6 +159,7 @@ export type LoadPage = (params: { index: number }) => Promise<LoadPageResult>;
 export type LoadSort = (params: { index: number }) => Promise<LoadPageResult>;
 
 export type BulkSaveResult = {
+	notice?: SaveNotice;
 	queued: number;
 	saved: number;
 	skipped: number;

@@ -4,6 +4,7 @@ import {
 	OFFLINE_CACHE_PREFIX,
 	OFFLINE_SAVED_AT_HEADER,
 	type OfflinePageKind,
+	READER_SECTION_HEADER,
 	READER_SOURCE,
 	READER_SOURCE_MESSAGE_TYPE,
 	READER_VERSION,
@@ -142,10 +143,13 @@ export function initOfflineReaderWorker(deps: OfflineReaderWorkerDeps): void {
 	async function keepAnswer(input: {
 		key: string;
 		answer: WorkerResponse;
-		copy: WorkerResponse | undefined;
+		keepsCopy: boolean;
 	}): Promise<void> {
+		const copy = input.keepsCopy && input.answer.headers.get(READER_SECTION_HEADER) === null
+			? input.answer.clone()
+			: undefined;
 		await ownership.adopt(await caches.open(OFFLINE_CACHE_NAME), input.answer);
-		if (input.copy !== undefined) await keep(input.key, input.copy);
+		if (copy !== undefined) await keep(input.key, copy);
 	}
 
 	async function sweepExpiredCopies(): Promise<void> {
@@ -221,7 +225,7 @@ export function initOfflineReaderWorker(deps: OfflineReaderWorkerDeps): void {
 			keepAnswer({
 				key: requested.key,
 				answer,
-				copy: requested.keepsCopy && isFullPage(answer) ? answer.clone() : undefined,
+				keepsCopy: requested.keepsCopy && isFullPage(answer),
 			}),
 		);
 		const served = servePage(requested.key, network);
@@ -234,8 +238,7 @@ export function initOfflineReaderWorker(deps: OfflineReaderWorkerDeps): void {
 	async function revalidate(input: { client: ReaderTab; url: URL; onScreen: unknown }): Promise<void> {
 		const online = await deps.fetchFn(input.url.href, { cache: "no-cache" });
 		const fullPage = isFullPage(online);
-		const copy = fullPage && !rendersOnce(input.url) ? online.clone() : undefined;
-		await keepAnswer({ key: offlineCacheKey(input.url), answer: online, copy });
+		await keepAnswer({ key: offlineCacheKey(input.url), answer: online, keepsCopy: fullPage && !rendersOnce(input.url) });
 		if (!fullPage) return;
 		input.client.postMessage(versionMessage({ path: input.url.pathname, onScreen: input.onScreen, online }));
 	}

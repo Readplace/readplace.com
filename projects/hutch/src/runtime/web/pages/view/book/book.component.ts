@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
-import { render } from "@packages/web-shell";
+import { ALERT_STYLES, render } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 
 import { VIEW_BOOK_STYLES } from "./book.styles";
@@ -70,15 +70,16 @@ function bookSeo() {
 	} as const;
 }
 
-export function ViewBookPage(input: { linkCount: number; status: string; notices: readonly string[] }): PageBody {
+export function ViewBookPage(input: { linkCount: number; status: string; notices: readonly string[]; dailySaveNoticeHtml?: string }): PageBody {
 	return {
 		seo: bookSeo(),
-		styles: VIEW_BOOK_STYLES,
+		styles: ALERT_STYLES + VIEW_BOOK_STYLES,
 		bodyClass: "page-view-book",
 		content: {
 			html: render(BOOK_TEMPLATE, {
 				lede: tPlural("view.book.lede", { count: input.linkCount }),
 				notices: input.notices,
+				dailySaveNoticeHtml: input.dailySaveNoticeHtml,
 				status: input.status,
 			}),
 		},

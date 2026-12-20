@@ -303,7 +303,8 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 	const fastHashPassword = async (p: string) => `plain:${p}`;
 	const fastVerifyPassword = async (p: string, stored: string | undefined) => stored === `plain:${p}`;
 	const auth = initInMemoryAuth({ hashPassword: fastHashPassword, verifyPassword: fastVerifyPassword, now: () => new Date() });
-	const articleStoreMemory = initInMemoryArticleStore(articleStoreOptions);
+	const { consumeRateLimit, claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date() });
+	const articleStoreMemory = initInMemoryArticleStore({ ...articleStoreOptions, commitDailySave });
 	const articleCrawl = initInMemoryArticleCrawl({ now: () => new Date() });
 	const queueEntryCreated = initInMemoryQueueEntryCreated({ logger: noopLogger });
 	const computeRelatedPastReads = initInMemoryComputeRelatedPastReads({ logger: noopLogger });
@@ -345,7 +346,6 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 	/* Generous enough that no unrelated suite ever trips a limiter; tests that
 	* exercise 429 behaviour override the bundle with tight rules. */
 	const unlimitedRule = { limit: 10_000, windowSeconds: 3600 };
-	const { consumeRateLimit, claimRateLimitUnits } = initInMemoryRateLimit({ now: () => new Date() });
 	const rateLimit = {
 		consumeRateLimit,
 		claimRateLimitUnits,

@@ -82,7 +82,7 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 			const { saveAttemptId } = detail;
 			const originalUrl = await resolveSubmittedSource(detail);
 
-			const { bytes, capturedAt } = await readPendingPdf(detail.url, { saveAttemptId });
+			const { bytes, capturedAt } = await readPendingPdf(detail.pendingUrl ?? detail.url, { saveAttemptId });
 			const bodyHash = createHash("sha256").update(bytes).digest("hex");
 			const writeContext = { url: detail.url, attemptId: saveAttemptId, authorUserId: detail.userId };
 			const crawlResult = await parsePdfFromBuffer({

@@ -1,5 +1,5 @@
 import type { Minutes, SavedArticle } from "@packages/domain/article";
-import { ReaderArticleHashId } from "@packages/domain/article";
+import { newSaveAttemptId, ReaderArticleHashId } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import { destinationUrl, siteLabel } from "../../../test-helpers/article-fixtures";
@@ -40,6 +40,24 @@ function processing(overrides: Partial<Parameters<typeof cardProcessingOf>[0]> =
 }
 
 describe("cardProcessingOf", () => {
+	it("keeps a private bookmark processing until the resolver has finished", () => {
+		const bookmark = { submittedUrl: URL_SAVED, attemptId: newSaveAttemptId(), status: "pending" as const };
+		const article = makeArticle({ bookmark });
+		const crawl = { status: "ready" as const };
+		const summary = { status: "ready" as const, summary: "Shared article" };
+		expect(processing({ article, crawl, summary })).toEqual({
+			label: "Processing",
+			phase: { kind: "processing", pollCursor: 4 },
+			contentState: "processing",
+		});
+		expect(processing({ article, pollCount: 301 }).phase).toEqual({ kind: "stale" });
+		expect(processing({ article: makeArticle({ bookmark: { ...bookmark, status: "exhausted" } }) })).toEqual({
+			label: "Processing",
+			phase: { kind: "terminal" },
+			contentState: "unavailable",
+		});
+	});
+
 	it("keeps a row with no crawl or summary yet processing, with no estimate, on the current poll", () => {
 		expect(processing().phase).toEqual({ kind: "processing", pollCursor: 4 });
 	});

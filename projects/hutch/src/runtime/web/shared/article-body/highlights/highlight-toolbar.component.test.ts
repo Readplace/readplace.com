@@ -99,7 +99,7 @@ describe("renderHighlightToolbar", () => {
 		expect(url.searchParams.get("utm_content")).toBe("highlight");
 		expect(
 			Array.from(form?.querySelectorAll("input") ?? [], (input) => input.name),
-		).toEqual(["exact", "start", "end", "origin", "after"]);
+		).toEqual(["exact", "start", "end", "origin", "after", "attempt", "intent"]);
 		expect(form?.getAttribute("hx-target")).toBe("main");
 		expect(form?.getAttribute("hx-select")).toBe("main");
 		expect(form?.getAttribute("hx-swap")).toBe("outerHTML show:none");

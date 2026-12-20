@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type { BulkChunkSummary } from "./bulk-save-packing";
 import type { ReadingListItem } from "../domain/reading-list-item.types";
 import type { CollectionReadlist, CollectionTotal, Message } from "./reading-list.types";
 import type {
@@ -6,7 +6,6 @@ import type {
 	SirenAction,
 	PageEntry,
 	SortEntry,
-	SaveArticlesResultSchema,
 } from "./siren-wire";
 
 export type DoFetchInit = Omit<RequestInit, "headers"> & {
@@ -42,7 +41,7 @@ export type NavigationResult = {
 	followPage: (href: string) => Promise<NavigationResult>;
 	/** Set only by the save-articles understanding; carries the bulk-save
 	 * summary so `savePages` can surface it. Other actions leave it undefined. */
-	bulk?: z.infer<typeof SaveArticlesResultSchema>["properties"];
+	bulk?: BulkChunkSummary;
 	/** What the server asked the client to tell the reader about this response;
 	 * empty when it asked for nothing. */
 	messages: Message[];

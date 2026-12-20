@@ -92,6 +92,20 @@ class ManifestActivationTest {
 	}
 
 	@Test
+	fun `the main activity weathers rotation in place so the reading list and open article survive`() {
+		val configChanges = activityNamed("com.readplace.android.app.MainActivity")
+			.androidAttr("configChanges").orEmpty().split("|")
+
+		assertEquals(
+			"MainActivity builds its reading list with a plain remember, so a recreation on rotation throws " +
+				"away the loaded list and the open article; it must take orientation, screenSize and " +
+				"screenLayout in place, as ShareActivity does",
+			emptyList<String>(),
+			listOf("orientation", "screenSize", "screenLayout").filterNot { it in configChanges },
+		)
+	}
+
+	@Test
 	fun `the launcher activity is the one the emulator recipe starts`() {
 		val launcher = activities().single { activity ->
 			activity.getElementsByTagName("category").let { categories ->

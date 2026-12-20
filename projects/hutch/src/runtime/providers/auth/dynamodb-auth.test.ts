@@ -128,6 +128,7 @@ describe("initDynamoDbAuth", () => {
 				passwordHash: "hashed",
 				emailVerified: true,
 				registeredAt: "2026-04-20T00:00:00.000Z",
+				locale: "en-AU",
 			});
 			const auth = initDynamoDbAuth({
 		observeSession: () => {},
@@ -142,6 +143,7 @@ describe("initDynamoDbAuth", () => {
 				userId: "abc123",
 				emailVerified: true,
 				registeredAt: "2026-04-20T00:00:00.000Z",
+				locale: "en-AU",
 			});
 		});
 	});
@@ -295,6 +297,19 @@ describe("initDynamoDbAuth", () => {
 			expect(recipient?.locale).toBe("en-AU");
 			const get = commands.find((c) => c.name === "GetCommand");
 			expect(Object.values(z.record(z.string(), z.string()).parse(get?.input.ExpressionAttributeNames))).toContain("locale");
+		});
+
+		it("reads the language the reader's browser last asked for so the export email can follow System Settings", async () => {
+			const { client, commands } = createRecipientFakeClient({
+				indexed: { email: "user@example.com", userId: "abc123" },
+				byEmail: { email: "user@example.com", userId: "abc123", systemLocale: "en-AU" },
+			});
+
+			const recipient = await initAuth(client).findExportRecipient(USER);
+
+			expect(recipient?.systemLocale).toBe("en-AU");
+			const get = commands.find((c) => c.name === "GetCommand");
+			expect(Object.values(z.record(z.string(), z.string()).parse(get?.input.ExpressionAttributeNames))).toContain("systemLocale");
 		});
 
 		it("returns null when the index has no row", async () => {
@@ -481,6 +496,7 @@ describe("initDynamoDbAuth", () => {
 				earlyIntentionalSaves: 0,
 				deletedAt: undefined,
 				locale: undefined,
+				systemLocale: undefined,
 			});
 		});
 
@@ -499,6 +515,7 @@ describe("initDynamoDbAuth", () => {
 				earlyIntentionalSaves: 0,
 				deletedAt: undefined,
 				locale: undefined,
+				systemLocale: undefined,
 			});
 		});
 
@@ -527,6 +544,16 @@ describe("initDynamoDbAuth", () => {
 			const contact = await initAuth(client).findUserContactByUserId(USER);
 
 			expect(contact?.locale).toBe("en-AU");
+		});
+
+		it("carries the language the reader's browser last asked for so background emails can follow System Settings", async () => {
+			const { client } = createQueryFakeClient({
+				row: { email: "user@example.com", userId: "abc123", emailVerified: true, systemLocale: "en-AU" },
+			});
+
+			const contact = await initAuth(client).findUserContactByUserId(USER);
+
+			expect(contact?.systemLocale).toBe("en-AU");
 		});
 	});
 
@@ -1516,17 +1543,26 @@ describe("initDynamoDbAuth", () => {
 			expect(put.input.Item).toStrictEqual({ sessionId, userId: "abc123", emailVerified: true, expiresAt: expect.any(Number), ageLocked: true });
 		});
 
-		it("copies the reader's language choice from the user row onto the session, read in the same consistent get", async () => {
-			const { client, commands } = lockedUserClient({ email: "user@example.com", userId: "abc123", locale: "en-AU" });
+		it("copies the reader's language choice and the language the browser last asked for from the user row onto the session, read in the same consistent get", async () => {
+			const { client, commands } = lockedUserClient({ email: "user@example.com", userId: "abc123", locale: "en-AU", systemLocale: "en-US" });
 
 			const sessionId = await initAuth(client).createSession({ userId: USER, emailVerified: true });
 
 			const get = commands.find((command) => command.name === "GetCommand");
 			expect(get?.input).toMatchObject({ ConsistentRead: true });
-			expect(Object.values(z.record(z.string(), z.string()).parse(get?.input.ExpressionAttributeNames))).toContain("locale");
+			const projected = Object.values(z.record(z.string(), z.string()).parse(get?.input.ExpressionAttributeNames));
+			expect(projected).toContain("locale");
+			expect(projected).toContain("systemLocale");
 			const put = commands.find((command) => command.name === "PutCommand");
 			assert(put, "createSession issues a PutCommand");
-			expect(put.input.Item).toStrictEqual({ sessionId, userId: "abc123", emailVerified: true, expiresAt: expect.any(Number), locale: "en-AU" });
+			expect(put.input.Item).toStrictEqual({
+				sessionId,
+				userId: "abc123",
+				emailVerified: true,
+				expiresAt: expect.any(Number),
+				locale: "en-AU",
+				systemLocale: "en-US",
+			});
 		});
 
 		it("leaves the session unlocked when the user row holds no lock", async () => {

@@ -14,7 +14,7 @@ import {
 	inboxFirstArrivalEmailSubject,
 } from "../web/auth/inbox-first-arrival-email";
 import { emailTrackedUrl } from "@packages/web-analytics";
-import { supportedLocaleOrDefault } from "@packages/translations/locale";
+import { emailLocaleOf } from "@packages/translations/locale";
 
 const EMAIL_BCC = "readplace+first_inbox_email@readplace.com";
 
@@ -66,7 +66,7 @@ export function initSendFirstInboxEmailNoticeHandler(
 				);
 				return;
 			}
-			const locale = supportedLocaleOrDefault(contact.locale);
+			const locale = emailLocaleOf(contact);
 
 			const sentAt = deps.now().toISOString();
 			const claim = await deps.markFirstInboxEmailNoticeSent({ userId, sentAt });

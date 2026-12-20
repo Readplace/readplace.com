@@ -22,6 +22,7 @@ export interface IssueLinksSectionInput {
 	saveStates: ReadonlyMap<string, InboxLinkSaveState>;
 	justSaved: EmailLinkOrdinal | undefined;
 	dailyLimitReached: boolean;
+	dailySaveNoticeHtml?: string;
 	saveUrl: string;
 	returnTo: string;
 	inboxHref: string;
@@ -105,6 +106,7 @@ export function renderIssueLinksSection(input: IssueLinksSectionInput | undefine
 		pollUrl: input.pollUrl,
 		rows,
 		dailyLimitReached: input.dailyLimitReached,
+		dailySaveNoticeHtml: input.dailySaveNoticeHtml,
 		saveUrl: input.saveUrl,
 		returnTo: input.returnTo,
 		inboxHref: input.inboxHref,

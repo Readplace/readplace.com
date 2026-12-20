@@ -7,8 +7,13 @@ enum class Appearance(val tag: String) {
 	Dark("dark"),
 }
 
-data class PixelCheckpoint(val suite: String, val name: String, val appearance: Appearance) {
-	val relativePath: String get() = "$suite/$name-${appearance.tag}.png"
+enum class PixelDevice(val widthDp: Int, val suffix: String) {
+	Phone(360, ""),
+	Tablet(600, "-tablet"),
+}
+
+data class PixelCheckpoint(val suite: String, val name: String, val appearance: Appearance, val device: PixelDevice) {
+	val relativePath: String get() = "$suite/$name${device.suffix}-${appearance.tag}.png"
 }
 
 sealed interface CheckpointOutcome {

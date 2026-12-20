@@ -1,6 +1,8 @@
 export {
 	SaveLinkCommand,
 	type SaveLinkDetail,
+	BookmarkHtmlCaptureBoundEvent,
+	BookmarkPdfCaptureBoundEvent,
 	SaveLinkRawHtmlCommand,
 	SaveLinkRawPdfCommand,
 	SaveAnonymousLinkCommand,

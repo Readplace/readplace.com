@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_captures" targetNamespace="http://readplace.com/architecture/bpmn">
+  <bpmn:process id="Process_captures" name="captures" isExecutable="false">
+    <bpmn:sendTask id="n_A" name="Extension save with browser capture">
+      <bpmn:outgoing>f_1</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:dataStoreReference id="n_B" name="Private pending HTML or PDF in S3"></bpmn:dataStoreReference>
+    <bpmn:businessRuleTask id="n_C" name="Verified destination available?">
+      <bpmn:incoming>f_1</bpmn:incoming>
+      <bpmn:outgoing>f_2</bpmn:outgoing>
+      <bpmn:outgoing>f_3</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:sendTask id="n_D" name="SaveLinkRawHtmlCommand or SaveLinkRawPdfCommand">
+      <bpmn:incoming>f_2</bpmn:incoming>
+      <bpmn:outgoing>f_6</bpmn:outgoing>
+      <bpmn:outgoing>f_7</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:serviceTask id="n_E" name="SubmitLink handler binds capture to canonical URL">
+      <bpmn:incoming>f_3</bpmn:incoming>
+      <bpmn:outgoing>f_4</bpmn:outgoing>
+      <bpmn:outgoing>f_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sendTask id="n_F" name="BookmarkHtmlCaptureBoundEvent">
+      <bpmn:incoming>f_4</bpmn:incoming>
+      <bpmn:outgoing>f_8</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:sendTask id="n_G" name="BookmarkPdfCaptureBoundEvent">
+      <bpmn:incoming>f_5</bpmn:incoming>
+      <bpmn:outgoing>f_9</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="n_H" name="save-link-raw-html-command-q">
+      <bpmn:incoming>f_6</bpmn:incoming>
+      <bpmn:incoming>f_8</bpmn:incoming>
+      <bpmn:outgoing>f_10</bpmn:outgoing>
+      <bpmn:messageEventDefinition />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="n_I" name="save-link-raw-pdf-command-q">
+      <bpmn:incoming>f_7</bpmn:incoming>
+      <bpmn:incoming>f_9</bpmn:incoming>
+      <bpmn:outgoing>f_11</bpmn:outgoing>
+      <bpmn:messageEventDefinition />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:task id="n_J" name="Verify source, read staged HTML by attempt and pending URL">
+      <bpmn:incoming>f_10</bpmn:incoming>
+      <bpmn:outgoing>f_14</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="n_K" name="Verify source, read staged PDF by attempt and pending URL">
+      <bpmn:incoming>f_11</bpmn:incoming>
+      <bpmn:outgoing>f_15</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:serviceTask id="n_L" name="Parse page and record tier 0">
+      <bpmn:incoming>f_14</bpmn:incoming>
+      <bpmn:incoming>f_16</bpmn:incoming>
+      <bpmn:outgoing>f_18</bpmn:outgoing>
+      <bpmn:outgoing>f_19</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="n_M" name="PDF parsing, OCR and allowance checks">
+      <bpmn:incoming>f_15</bpmn:incoming>
+      <bpmn:outgoing>f_16</bpmn:outgoing>
+      <bpmn:outgoing>f_20</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:dataStoreReference id="n_N" name="Persist reader outcome"></bpmn:dataStoreReference>
+    <bpmn:endEvent id="n_O" name="TierContentExtractedEvent">
+      <bpmn:incoming>f_18</bpmn:incoming>
+      <bpmn:messageEventDefinition />
+    </bpmn:endEvent>
+    <bpmn:intermediateCatchEvent id="n_P" name="Shared failures DLQ">
+      <bpmn:incoming>f_19</bpmn:incoming>
+      <bpmn:incoming>f_20</bpmn:incoming>
+      <bpmn:outgoing>f_21</bpmn:outgoing>
+      <bpmn:messageEventDefinition />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="n_Q" name="Settle the failed crawl attempt">
+      <bpmn:incoming>f_21</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f_1" name="" sourceRef="n_A" targetRef="n_C" />
+    <bpmn:sequenceFlow id="f_2" name="Yes" sourceRef="n_C" targetRef="n_D" />
+    <bpmn:sequenceFlow id="f_3" name="Later" sourceRef="n_C" targetRef="n_E" />
+    <bpmn:sequenceFlow id="f_4" name="" sourceRef="n_E" targetRef="n_F" />
+    <bpmn:sequenceFlow id="f_5" name="" sourceRef="n_E" targetRef="n_G" />
+    <bpmn:sequenceFlow id="f_6" name="HTML" sourceRef="n_D" targetRef="n_H" />
+    <bpmn:sequenceFlow id="f_7" name="PDF" sourceRef="n_D" targetRef="n_I" />
+    <bpmn:sequenceFlow id="f_8" name="" sourceRef="n_F" targetRef="n_H" />
+    <bpmn:sequenceFlow id="f_9" name="" sourceRef="n_G" targetRef="n_I" />
+    <bpmn:sequenceFlow id="f_10" name="" sourceRef="n_H" targetRef="n_J" />
+    <bpmn:sequenceFlow id="f_11" name="" sourceRef="n_I" targetRef="n_K" />
+    <bpmn:sequenceFlow id="f_14" name="" sourceRef="n_J" targetRef="n_L" />
+    <bpmn:sequenceFlow id="f_15" name="" sourceRef="n_K" targetRef="n_M" />
+    <bpmn:sequenceFlow id="f_16" name="Usable" sourceRef="n_M" targetRef="n_L" />
+    <bpmn:sequenceFlow id="f_18" name="" sourceRef="n_L" targetRef="n_O" />
+    <bpmn:sequenceFlow id="f_19" name="Unhandled error" sourceRef="n_L" targetRef="n_P" />
+    <bpmn:sequenceFlow id="f_20" name="Unhandled error" sourceRef="n_M" targetRef="n_P" />
+    <bpmn:sequenceFlow id="f_21" name="" sourceRef="n_P" targetRef="n_Q" />
+    <bpmn:association id="f_0" sourceRef="n_A" targetRef="n_B" associationDirection="One" />
+    <bpmn:association id="f_12" sourceRef="n_B" targetRef="n_J" associationDirection="One" />
+    <bpmn:association id="f_13" sourceRef="n_B" targetRef="n_K" associationDirection="One" />
+    <bpmn:association id="f_17" sourceRef="n_M" targetRef="n_N" associationDirection="One" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_captures">
+    <bpmndi:BPMNPlane id="Plane_captures" bpmnElement="Process_captures">
+      <bpmndi:BPMNShape id="n_A_di" bpmnElement="n_A">
+        <dc:Bounds x="168.5" y="28" width="154" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_B_di" bpmnElement="n_B">
+        <dc:Bounds x="57.13" y="138" width="187" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_C_di" bpmnElement="n_C">
+        <dc:Bounds x="280.13" y="151.5" width="153.75" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_D_di" bpmnElement="n_D">
+        <dc:Bounds x="35" y="275" width="200" height="68" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_E_di" bpmnElement="n_E">
+        <dc:Bounds x="271" y="283" width="185" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_F_di" bpmnElement="n_F">
+        <dc:Bounds x="29.13" y="401" width="199.25" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_G_di" bpmnElement="n_G">
+        <dc:Bounds x="264.38" y="401" width="197.5" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_H_di" bpmnElement="n_H">
+        <dc:Bounds x="133.14" y="511" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_I_di" bpmnElement="n_I">
+        <dc:Bounds x="313.57" y="511" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_J_di" bpmnElement="n_J">
+        <dc:Bounds x="28" y="641" width="195.75" height="68" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_K_di" bpmnElement="n_K">
+        <dc:Bounds x="259.75" y="641" width="203.25" height="68" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_L_di" bpmnElement="n_L">
+        <dc:Bounds x="51.86" y="883.75" width="195.75" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_M_di" bpmnElement="n_M">
+        <dc:Bounds x="164.88" y="767" width="161.25" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_N_di" bpmnElement="n_N">
+        <dc:Bounds x="283.61" y="877" width="155.54" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_O_di" bpmnElement="n_O">
+        <dc:Bounds x="151.18" y="1000.5" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_P_di" bpmnElement="n_P">
+        <dc:Bounds x="315.77" y="1007.25" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="n_Q_di" bpmnElement="n_Q">
+        <dc:Bounds x="158.63" y="1130.5" width="173.75" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_1_di" bpmnElement="f_1">
+        <di:waypoint x="245.5" y="80" />
+        <di:waypoint x="245.5" y="115.75" />
+        <di:waypoint x="357" y="115.75" />
+        <di:waypoint x="357" y="151.5" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_2_di" bpmnElement="f_2">
+        <di:waypoint x="357" y="203.5" />
+        <di:waypoint x="357" y="239.25" />
+        <di:waypoint x="135" y="239.25" />
+        <di:waypoint x="135" y="275" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_3_di" bpmnElement="f_3">
+        <di:waypoint x="357" y="203.5" />
+        <di:waypoint x="357" y="243.25" />
+        <di:waypoint x="363.5" y="243.25" />
+        <di:waypoint x="363.5" y="283" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_4_di" bpmnElement="f_4">
+        <di:waypoint x="363.5" y="335" />
+        <di:waypoint x="363.5" y="368" />
+        <di:waypoint x="128.75" y="368" />
+        <di:waypoint x="128.75" y="401" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_5_di" bpmnElement="f_5">
+        <di:waypoint x="363.5" y="335" />
+        <di:waypoint x="363.13" y="401" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_6_di" bpmnElement="f_6">
+        <di:waypoint x="135" y="343" />
+        <di:waypoint x="135" y="427" />
+        <di:waypoint x="153.14" y="427" />
+        <di:waypoint x="153.14" y="511" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_7_di" bpmnElement="f_7">
+        <di:waypoint x="135" y="343" />
+        <di:waypoint x="135" y="427" />
+        <di:waypoint x="333.57" y="427" />
+        <di:waypoint x="333.57" y="511" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_8_di" bpmnElement="f_8">
+        <di:waypoint x="128.75" y="453" />
+        <di:waypoint x="128.75" y="482" />
+        <di:waypoint x="153.14" y="482" />
+        <di:waypoint x="153.14" y="511" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_9_di" bpmnElement="f_9">
+        <di:waypoint x="363.13" y="453" />
+        <di:waypoint x="363.13" y="482" />
+        <di:waypoint x="333.57" y="482" />
+        <di:waypoint x="333.57" y="511" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_10_di" bpmnElement="f_10">
+        <di:waypoint x="153.14" y="551" />
+        <di:waypoint x="153.14" y="596" />
+        <di:waypoint x="125.88" y="596" />
+        <di:waypoint x="125.88" y="641" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_11_di" bpmnElement="f_11">
+        <di:waypoint x="333.57" y="551" />
+        <di:waypoint x="333.57" y="596" />
+        <di:waypoint x="361.38" y="596" />
+        <di:waypoint x="361.38" y="641" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_14_di" bpmnElement="f_14">
+        <di:waypoint x="125.88" y="709" />
+        <di:waypoint x="125.88" y="796.38" />
+        <di:waypoint x="149.73" y="796.38" />
+        <di:waypoint x="149.73" y="883.75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_15_di" bpmnElement="f_15">
+        <di:waypoint x="361.38" y="709" />
+        <di:waypoint x="361.38" y="738" />
+        <di:waypoint x="245.5" y="738" />
+        <di:waypoint x="245.5" y="767" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_16_di" bpmnElement="f_16">
+        <di:waypoint x="245.5" y="819" />
+        <di:waypoint x="245.5" y="851.38" />
+        <di:waypoint x="149.73" y="851.38" />
+        <di:waypoint x="149.73" y="883.75" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_18_di" bpmnElement="f_18">
+        <di:waypoint x="149.73" y="935.75" />
+        <di:waypoint x="149.73" y="968.13" />
+        <di:waypoint x="171.18" y="968.13" />
+        <di:waypoint x="171.18" y="1000.5" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_19_di" bpmnElement="f_19">
+        <di:waypoint x="149.73" y="935.75" />
+        <di:waypoint x="149.73" y="971.5" />
+        <di:waypoint x="335.77" y="971.5" />
+        <di:waypoint x="335.77" y="1007.25" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_20_di" bpmnElement="f_20">
+        <di:waypoint x="245.5" y="819" />
+        <di:waypoint x="245.5" y="913.13" />
+        <di:waypoint x="335.77" y="913.13" />
+        <di:waypoint x="335.77" y="1007.25" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_21_di" bpmnElement="f_21">
+        <di:waypoint x="335.77" y="1047.25" />
+        <di:waypoint x="335.77" y="1088.88" />
+        <di:waypoint x="245.5" y="1088.88" />
+        <di:waypoint x="245.5" y="1130.5" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_0_di" bpmnElement="f_0">
+        <di:waypoint x="245.5" y="80" />
+        <di:waypoint x="245.5" y="109" />
+        <di:waypoint x="150.63" y="109" />
+        <di:waypoint x="150.63" y="138" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_12_di" bpmnElement="f_12">
+        <di:waypoint x="150.63" y="186" />
+        <di:waypoint x="150.63" y="413.5" />
+        <di:waypoint x="125.88" y="413.5" />
+        <di:waypoint x="125.88" y="641" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_13_di" bpmnElement="f_13">
+        <di:waypoint x="150.63" y="186" />
+        <di:waypoint x="150.63" y="413.5" />
+        <di:waypoint x="361.38" y="413.5" />
+        <di:waypoint x="361.38" y="641" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_17_di" bpmnElement="f_17">
+        <di:waypoint x="245.5" y="819" />
+        <di:waypoint x="245.5" y="848" />
+        <di:waypoint x="361.38" y="848" />
+        <di:waypoint x="361.38" y="877" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -22,8 +22,25 @@ describe("xTwitterSiteRules.matches", () => {
 		expect(site.matches({ url: "https://twitter.com/user/status/123", hostname: "twitter.com" })).toBe(true);
 	});
 
+	it.each([
+		"https://x.com/user/status/123/video/1?s=46",
+		"https://x.com/i/status/123",
+		"https://twitter.com/i/web/status/123",
+	])("claims tweet permalinks including %s", (url) => {
+		expect(site.matches({ url, hostname: new URL(url).hostname })).toBe(true);
+	});
+
+	it.each([
+		"https://x.com/i/trending/2130681329087906197",
+		"https://x.com/i/article/2114743948346556416",
+		"https://twitter.com/user",
+		"https://x.com/user/status/123other",
+	])("leaves %s to the normal crawl", (url) => {
+		expect(site.matches({ url, hostname: new URL(url).hostname })).toBe(false);
+	});
+
 	it("does not match unrelated origins", () => {
-		expect(site.matches({ url: "https://example.com/foo", hostname: "example.com" })).toBe(false);
+		expect(site.matches({ url: "https://example.com/user/status/123", hostname: "example.com" })).toBe(false);
 	});
 });
 
@@ -106,28 +123,12 @@ describe("xTwitterSiteRules.onCrawl", () => {
 		expect(capturedUrl).toBe("https://publish.twitter.com/oembed?url=https%3A%2F%2Fx.com%2FAnatoliKopadze%2Fstatus%2F2057105488165163198");
 	});
 
-	it("falls back to the raw URL when canonicalisation cannot find a /status/<id> segment", async () => {
-		let capturedUrl = "";
-		const site = initXTwitterSiteRules({
-			crawlFetch: stubCrawlFetch(async (url) => { capturedUrl = url; return okJson({ author_name: "", html: "" }); }),
-			logError: noopLogError,
-		});
+	it.each(["https://x.com/i/trending/2130681329087906197", "https://x.com/user/profile", "not a url"])("skips %s without requesting oEmbed", async (url) => {
+		const crawlFetch = jest.fn<ReturnType<CrawlFetch>, Parameters<CrawlFetch>>();
+		const site = initXTwitterSiteRules({ crawlFetch, logError: noopLogError });
 
-		await site.onCrawl({ url: "https://x.com/user/profile" });
-
-		expect(capturedUrl).toBe("https://publish.twitter.com/oembed?url=https%3A%2F%2Fx.com%2Fuser%2Fprofile");
-	});
-
-	it("falls back to the raw URL when the input cannot be parsed as a URL", async () => {
-		let capturedUrl = "";
-		const site = initXTwitterSiteRules({
-			crawlFetch: stubCrawlFetch(async (url) => { capturedUrl = url; return okJson({ author_name: "", html: "" }); }),
-			logError: noopLogError,
-		});
-
-		await site.onCrawl({ url: "not a url" });
-
-		expect(capturedUrl).toBe("https://publish.twitter.com/oembed?url=not%20a%20url");
+		expect(await site.onCrawl({ url })).toEqual({ kind: "skip" });
+		expect(crawlFetch).not.toHaveBeenCalled();
 	});
 });
 

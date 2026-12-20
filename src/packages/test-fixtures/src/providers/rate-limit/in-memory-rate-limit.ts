@@ -1,10 +1,14 @@
+import type { UserId } from "@packages/domain/user";
 import {
+	allowanceNotice,
 	fixedWindowRetryAfterSeconds,
 	fixedWindowStartSeconds,
 } from "@packages/domain/rate-limit";
-import type {
-	ClaimRateLimitUnits,
-	ConsumeRateLimit,
+import {
+	type ClaimRateLimitUnits,
+	type ConsumeRateLimit,
+	type DailySaveCharge,
+	DailySaveLimitExceeded,
 } from "@packages/provider-contracts/rate-limit";
 
 /**
@@ -15,29 +19,31 @@ import type {
 export function initInMemoryRateLimit(deps: { now: () => Date }): {
 	consumeRateLimit: ConsumeRateLimit;
 	claimRateLimitUnits: ClaimRateLimitUnits;
+	commitDailySave: (userId: UserId, charge: DailySaveCharge) => void;
 } {
-	const windows = new Map<string, { windowStartSeconds: number; count: number }>();
+	const windows = new Map<string, number>();
 
-	const claimRateLimitUnits: ClaimRateLimitUnits = async ({ bucket, key, requested, rule }) => {
+	const commitDailySave = (userId: UserId, charge: DailySaveCharge) => {
+		const key = `daily-saves#${userId}#${charge.windowStartSeconds}`;
+		const count = windows.get(key) ?? 0;
+		if (count >= charge.rule.limit) throw new DailySaveLimitExceeded(charge.retryAfterSeconds);
+		windows.set(key, count + 1);
+	};
+
+	const claimRateLimitUnits: ClaimRateLimitUnits = async ({ bucket, key, requested, rule, preview }) => {
 		const nowMs = deps.now().getTime();
-		const windowStartSeconds = fixedWindowStartSeconds({
-			nowMs,
-			windowSeconds: rule.windowSeconds,
-		});
-		const counterKey = `${bucket}#${key}`;
-		const existing = windows.get(counterKey);
-		const count =
-			existing && existing.windowStartSeconds === windowStartSeconds
-				? existing.count
-				: 0;
+		const windowStartSeconds = fixedWindowStartSeconds({ nowMs, windowSeconds: rule.windowSeconds });
+		const retryAfterSeconds = fixedWindowRetryAfterSeconds({ nowMs, windowSeconds: rule.windowSeconds });
+		const counterKey = `${bucket}#${key}#${windowStartSeconds}`;
+		const count = windows.get(counterKey) ?? 0;
 		const granted = Math.max(0, Math.min(requested, rule.limit - count));
-		windows.set(counterKey, { windowStartSeconds, count: count + granted });
+		const projectedCount = count + granted;
+		if (!preview) windows.set(counterKey, projectedCount);
 		return {
+			...(requested > 0 ? allowanceNotice({ rule, count: projectedCount, windowStartSeconds }) : {}),
 			granted,
-			retryAfterSeconds:
-				granted < requested
-					? fixedWindowRetryAfterSeconds({ nowMs, windowSeconds: rule.windowSeconds })
-					: undefined,
+			retryAfterSeconds: granted < requested ? retryAfterSeconds : undefined,
+			...(preview && { charge: { rule, windowStartSeconds, retryAfterSeconds } }),
 		};
 	};
 
@@ -49,5 +55,5 @@ export function initInMemoryRateLimit(deps: { now: () => Date }): {
 		return { allowed: true };
 	};
 
-	return { consumeRateLimit, claimRateLimitUnits };
+	return { consumeRateLimit, claimRateLimitUnits, commitDailySave };
 }

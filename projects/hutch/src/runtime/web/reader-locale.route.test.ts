@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import request from "supertest";
+import { emailLocaleOf } from "@packages/translations/locale";
 import { SESSION_COOKIE_NAME } from "@packages/web-session";
 import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import {
@@ -346,6 +347,66 @@ describe("the reader's language on hutch", () => {
 			expect(response.status).toBe(200);
 			expect(response.headers.vary).toContain("Cookie");
 			expect(response.headers.vary).toContain("Accept-Language");
+		});
+	});
+
+	describe("the language the browser last asked for", () => {
+		it("records it on the account while the page keeps the account's chosen language", async () => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp(fixture);
+			const reader = await signedInReader(harness, "locale-recorded@example.com");
+			await fixture.auth.setUserLocale({ userId: reader.userId, locale: "en-US" });
+
+			const response = await request(harness.server)
+				.get("/mcp")
+				.set("Accept", HTML)
+				.set("Accept-Language", "en-AU,en;q=0.9")
+				.set("Cookie", reader.firstCookie);
+
+			expect(response.headers["content-language"]).toBe("en-US");
+			expect(response.text).toContain(US_SPELLING);
+			const contact = await fixture.auth.findUserContactByUserId(reader.userId);
+			expect(contact?.systemLocale).toBe("en-AU");
+		});
+
+		it("writes the reader's emails in it once the account follows System Settings", async () => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp(fixture);
+			const reader = await signedInReader(harness, "locale-system-settings@example.com");
+			await fixture.auth.setUserLocale({ userId: reader.userId, locale: "en-US" });
+			await request(harness.server)
+				.get("/mcp")
+				.set("Accept", HTML)
+				.set("Accept-Language", "en-AU")
+				.set("Cookie", reader.secondCookie);
+
+			const post = await request(harness.server)
+				.post("/account/locale")
+				.set("User-Agent", BROWSER_USER_AGENT)
+				.set("Cookie", reader.firstCookie)
+				.type("form")
+				.send({ locale: "system" });
+			expect(post.status).toBe(303);
+
+			const contact = await fixture.auth.findUserContactByUserId(reader.userId);
+			assert(contact, "the reader's contact must exist");
+			expect(emailLocaleOf(contact)).toBe("en-AU");
+		});
+
+		it("records nothing for a Bearer request", async () => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const writes = jest.spyOn(fixture.auth, "recordSystemLocale");
+			const harness = useApp(fixture);
+			const accessToken = await createAccessToken(harness);
+
+			const response = await request(harness.server)
+				.get("/queue")
+				.set("Accept", SIREN_MEDIA_TYPE)
+				.set("Accept-Language", "en-AU")
+				.set("Authorization", `Bearer ${accessToken}`);
+
+			expect(response.status).toBe(200);
+			expect(writes).not.toHaveBeenCalled();
 		});
 	});
 });

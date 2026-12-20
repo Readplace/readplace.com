@@ -299,9 +299,11 @@ describe("GET /view/epub-status", () => {
 		expectSubmitButton(status.action);
 	});
 
-	it("shows the daily-save wording to a metered account refused a new save", async () => {
+	it("keeps the last-save notice across conversion polls and replaces it on a refused new save", async () => {
+		const now = new Date();
 		const { harness } = buildHarness((fixture) => {
-			const limiter = initInMemoryRateLimit({ now: () => new Date() });
+			fixture.shared.now = () => now;
+			const limiter = initInMemoryRateLimit({ now: fixture.shared.now });
 			fixture.rateLimit = {
 				...fixture.rateLimit,
 				consumeRateLimit: limiter.consumeRateLimit,
@@ -315,12 +317,27 @@ describe("GET /view/epub-status", () => {
 		await harness.subscriptionProviders.upsertActive({ userId: user.userId, subscriptionId: "sub_meter", customerId: "cus_meter" });
 		await harness.subscriptionProviders.markCancelledByUserId({ userId: user.userId });
 
-		await agent.get(statusPath({ url: NEW_URL, form: "hero" }));
-		const status = parseStatus(await agent.get(statusPath({ url: "https://example.com/second", form: "hero" })));
+		const first = await agent.get(statusPath({ url: NEW_URL, form: "hero" }));
+		const conversion = parseStatus(first);
+		assert(conversion.pollUrl, "the new link starts a conversion");
+		const notice = conversion.region.querySelector("[data-test-epub-allowance]");
+		assert(notice?.id, "the last save's notice can be preserved");
+		const poll = parseStatus(await agent.get(conversion.pollUrl));
+		expect(poll.region.querySelector("[data-test-epub-allowance][hx-preserve]")?.id).toBe(notice.id);
 
+		const refused = await agent.get(statusPath({ url: "https://example.com/second", form: "hero" }));
+		for (const response of [first, refused]) {
+			expect(new JSDOM(response.text).window.document.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
+		}
+		const status = parseStatus(refused);
 		expect(status.state).toBe("daily-save-limit");
+		expect(status.region.querySelectorAll("[hx-preserve]")).toHaveLength(0);
 		expect(status.message).toBe("You've reached today's limit for new saves");
 		expect(status.detail).toBe("Links you already saved still open. You can open new links again after the daily reset.");
+
+		now.setUTCDate(now.getUTCDate() + 1);
+		const nextDay = parseStatus(await agent.get(conversion.pollUrl));
+		expect(nextDay.region.querySelectorAll(`#${notice.id}`)).toHaveLength(0);
 	});
 
 	it("gives the generic failure sentence for a tracker link whose article cannot be resolved", async () => {

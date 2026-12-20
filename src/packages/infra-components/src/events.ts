@@ -72,6 +72,7 @@ export const SaveLinkRawHtmlCommand = defineEvent({
 		saveAttemptId: SaveAttemptIdSchema,
 		sourceOriginalUrl: z.string(),
 		sourceUrl: z.string(),
+		pendingUrl: z.string().optional(),
 		userId: UserIdSchema,
 		title: z.string().optional(),
 		captureTrigger: z.enum(["automatic", "manual"]),
@@ -93,9 +94,24 @@ export const SaveLinkRawPdfCommand = defineEvent({
 		saveAttemptId: SaveAttemptIdSchema,
 		sourceOriginalUrl: z.string(),
 		sourceUrl: z.string(),
+		pendingUrl: z.string().optional(),
 		userId: UserIdSchema,
 		title: z.string().optional(),
 	}),
+});
+
+export const BookmarkHtmlCaptureBoundEvent = defineEvent({
+	name: "bookmark-html-capture-bound",
+	source: "hutch.save-link",
+	detailType: "BookmarkHtmlCaptureBound",
+	detailSchema: SaveLinkRawHtmlCommand.detailSchema,
+});
+
+export const BookmarkPdfCaptureBoundEvent = defineEvent({
+	name: "bookmark-pdf-capture-bound",
+	source: "hutch.save-link",
+	detailType: "BookmarkPdfCaptureBound",
+	detailSchema: SaveLinkRawPdfCommand.detailSchema,
 });
 
 export const SaveAnonymousLinkCommand = defineEvent({
@@ -138,6 +154,12 @@ export const SubmitLinkCommand = defineEvent({
 			personalPickAt: z.iso.datetime().optional(),
 			personalPickGesture: z.object({ requestedAt: z.iso.datetime(), attemptId: SaveAttemptIdSchema, observedDecision: z.string().nullable().optional() }).optional(),
 			bulkSave: z.literal(true).optional(),
+			bookmarkCommitted: z.literal(true).optional(),
+			pendingCapture: z.object({
+				mediaType: z.enum(["text/html", "application/pdf"]),
+				title: z.string().optional(),
+				captureTrigger: z.enum(["automatic", "manual"]),
+			}).optional(),
 			rawHtml: z.string().optional(),
 			emailOutput: z.object({ receivedAtMessageId: z.string(), outputKey: z.string() }).optional(),
 		}),

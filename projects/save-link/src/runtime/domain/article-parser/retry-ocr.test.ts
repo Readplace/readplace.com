@@ -1,9 +1,9 @@
 import type { RecognizedPage } from "../pdf-page-ocr/pdf-page-ocr-output";
 import { retryPage } from "./retry-ocr";
 
-const latin = { html: "bad", recognition: { script: "Latin", confidence: 20, letters: 500 } } as const;
-const good = { html: "good", recognition: { script: "Cyrillic", confidence: 84, letters: 495 } } as const;
-const greek = { html: "other", recognition: { script: "Greek", confidence: 93, letters: 500 } } as const;
+const latin = { html: "bad", recognition: { script: "Latin", confidence: 20, letters: 500, uncertainLayout: true } } as const;
+const good = { html: "good", recognition: { script: "Cyrillic", confidence: 84, letters: 495, uncertainLayout: false } } as const;
+const greek = { html: "other", recognition: { script: "Greek", confidence: 93, letters: 500, uncertainLayout: false } } as const;
 const retry = (pages: RecognizedPage[], candidate: RecognizedPage = good) => retryPage({
 	page: pages[0], pages, index: 0, invoke: async () => candidate,
 });
@@ -24,5 +24,11 @@ it("keeps the original if the retry fails, loses letters or only marginally impr
 		{ ...good, recognition: { ...good.recognition, letters: 399 } }, greek,
 	]) expect(await retry([latin, good, good], alternative)).toEqual(latin);
 	expect(await retryPage({ page: latin, pages: [latin, good, good], index: 0, invoke: async () => undefined })).toEqual(latin);
-	expect(await retry([latin, good, good, good])).toEqual(good);
+});
+
+it("uses the layout signal of the winning recognition pass", async () => {
+	const plain = { ...latin, recognition: { ...latin.recognition, uncertainLayout: false } };
+	const flagged = { ...good, recognition: { ...good.recognition, uncertainLayout: true } };
+	expect(await retry([plain, good, good], flagged)).toEqual(flagged);
+	expect(await retry([latin, good, good], good)).toEqual(good);
 });

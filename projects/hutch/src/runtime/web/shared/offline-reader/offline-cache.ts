@@ -53,6 +53,8 @@ export interface ReaderVersionMessage {
 
 export const OFFLINE_SOURCE_HEADER = "Readplace-Offline-Source";
 export const ARTICLE_VERSION_HEADER = "Readplace-Article-Version";
+export const OFFLINE_REQUEST_HEADER = "X-Readplace-Offline";
+export const READER_SECTION_HEADER = "X-Readplace-Section";
 export const OFFLINE_COPY_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 export const OFFLINE_OWNER_HEADER = "Readplace-Offline-Owner";
 export const OFFLINE_OWNER_EXPIRES_HEADER = "Readplace-Offline-Owner-Expires";
@@ -114,7 +116,10 @@ export function withoutCampaignParams(url: URL): URL {
 
 export function offlineCacheKey(url: URL): string {
 	const page = `${url.origin}${url.pathname}`;
-	if (offlinePageKind(url) !== "listing") return page;
+	const kind = offlinePageKind(url);
+	// A complete download opens at the start, so it cannot satisfy a link to a specific section.
+	if (kind === "reader" && url.searchParams.has("section")) return url.href;
+	if (kind !== "listing") return page;
 	const query = listingQuery(url.searchParams);
 	return query === "" ? page : `${page}?${query}`;
 }

@@ -21,7 +21,19 @@ const RECOVERABLE_REFUSAL = "cancelled";
 
 type StatusAction = "stop" | "check" | "retry";
 type StatusCopy =
-	| "saving" | "stalled" | "unsure" | "checking" | "highlighted" | "absent" | "unconfirmed";
+	| "saving"
+	| "stalled"
+	| "unsure"
+	| "checking"
+	| "highlighted"
+	| "absent"
+	| "unconfirmed"
+	| "retry-unsure"
+	| "retry-absent";
+
+export type HighlightAttempt = { kind: "tracked"; id: string } | { kind: "untracked" };
+
+export type SaveIntent = { kind: "gesture" } | { kind: "recovery"; attempt: HighlightAttempt };
 
 export interface Passage {
 	exact: string;
@@ -44,16 +56,29 @@ interface Operation {
 	form: HTMLFormElement;
 	passage: Passage;
 	reader: string;
+	attempt: HighlightAttempt;
+	retried: boolean;
 	xhr: unknown;
 	held: (() => void) | undefined;
 	restore: ReaderSelection | undefined;
 	stalled: unknown;
 }
 
-interface Recovery {
+interface Refused {
+	kind: "refused";
 	passage: Passage;
 	reader: string;
 }
+
+interface Unconfirmed {
+	kind: "unconfirmed";
+	passage: Passage;
+	reader: string;
+	attempt: HighlightAttempt;
+	retried: boolean;
+}
+
+type Recovery = Refused | Unconfirmed;
 
 export interface ReaderFetch {
 	ok: boolean;
@@ -71,12 +96,18 @@ export interface PendingHighlightDeps {
 	clearPending: () => void;
 	fetchReader: (url: string) => Promise<ReaderFetch>;
 	parseHtml: (html: string) => Document;
-	resubmit: (range: Range) => void;
+	resubmit: (input: { range: Range; save: SaveIntent }) => void;
 }
 
 export interface PendingHighlights {
 	inFlight(): boolean;
-	begin(input: { form: HTMLFormElement; range: Range; passage: Passage }): void;
+	begin(input: {
+		form: HTMLFormElement;
+		range: Range;
+		passage: Passage;
+		attempt: HighlightAttempt;
+		retried: boolean;
+	}): void;
 }
 
 function detailOf(event: Event, key: string): unknown {
@@ -151,6 +182,7 @@ export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighli
 		copy: StatusCopy | undefined;
 		quote: string | undefined;
 		actions: readonly StatusAction[];
+		busy: StatusAction | undefined;
 	}): void => {
 		const region = statusRegion();
 		if (region === null) return;
@@ -164,6 +196,8 @@ export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighli
 		for (const button of region.querySelectorAll<HTMLButtonElement>("[data-highlight-status-action]")) {
 			const action = button.getAttribute("data-highlight-status-action");
 			button.hidden = !input.actions.some((wanted) => wanted === action);
+			if (action === input.busy) button.setAttribute("aria-busy", "true");
+			else button.removeAttribute("aria-busy");
 		}
 		region.removeAttribute(REFUSAL_ATTRIBUTE);
 		setShown(region, input.actions.length > 0);
@@ -205,7 +239,7 @@ export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighli
 		deps.selectionOf().setBaseAndExtent(anchor.node, anchor.offset, focus.node, focus.offset);
 	};
 
-	const offerRetry = (refused: Recovery): void => {
+	const offerRetry = (refused: Refused): void => {
 		const region = statusRegion();
 		const content = document.querySelector(CONTENT_SELECTOR);
 		if (region === null || content === null) return;
@@ -223,33 +257,53 @@ export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighli
 		settlePaint(current);
 		operation = undefined;
 		if (current.restore !== undefined) restoreSelection(current.restore);
-		offerRetry({ passage: current.passage, reader: current.reader });
+		offerRetry({ kind: "refused", passage: current.passage, reader: current.reader });
 	};
 
 	const unsure = (current: Operation): void => {
 		settlePaint(current);
 		operation = undefined;
-		recovery = { passage: current.passage, reader: current.reader };
-		showStatus({ copy: "unsure", quote: current.passage.exact, actions: ["check"] });
+		recovery = {
+			kind: "unconfirmed",
+			passage: current.passage,
+			reader: current.reader,
+			attempt: current.attempt,
+			retried: current.retried,
+		};
+		showStatus({
+			copy: current.retried ? "retry-unsure" : "unsure",
+			quote: current.passage.exact,
+			actions: ["check"],
+			busy: undefined,
+		});
 	};
 
 	const check = async (): Promise<void> => {
 		const region = statusRegion();
-		if (recovery === undefined || region === null) return;
+		if (recovery === undefined || recovery.kind === "refused" || region === null) return;
 		const url = region.getAttribute(CHECK_URL_ATTRIBUTE);
 		assert(url, "the highlight status names the reader it checks");
 		const checking = recovery;
 		const asked = generation;
-		showStatus({ copy: "checking", quote: checking.passage.exact, actions: [] });
+		showStatus({ copy: "checking", quote: checking.passage.exact, actions: [], busy: undefined });
 		const outcome = await deps.fetchReader(url).then(
 			(response) => (response.ok ? readCoverage({ html: response.html, checking }) : "unconfirmed"),
 			() => "unconfirmed" as const,
 		);
 		if (asked !== generation || recovery !== checking) return;
-		showStatus({ copy: outcome, quote: checking.passage.exact, actions: ["check"] });
+		if (outcome !== "absent") {
+			showStatus({ copy: outcome, quote: checking.passage.exact, actions: ["check"], busy: undefined });
+			return;
+		}
+		showStatus({
+			copy: checking.retried ? "retry-absent" : "absent",
+			quote: checking.passage.exact,
+			actions: checking.retried ? ["check"] : ["retry", "check"],
+			busy: undefined,
+		});
 	};
 
-	const readCoverage = (input: { html: string; checking: Recovery }): "highlighted" | "absent" | "unconfirmed" => {
+	const readCoverage = (input: { html: string; checking: Unconfirmed }): "highlighted" | "absent" | "unconfirmed" => {
 		const page = deps.parseHtml(input.html);
 		const content = page.querySelector(CONTENT_SELECTOR);
 		const reader = page.querySelector(STATUS_SELECTOR)?.getAttribute(READER_ATTRIBUTE);
@@ -261,13 +315,16 @@ export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighli
 	const retry = (): void => {
 		const content = document.querySelector(CONTENT_SELECTOR);
 		if (recovery === undefined || content === null) return;
+		if (recovery.kind === "unconfirmed" && recovery.retried) return;
 		const boundaries = boundariesOf({ content, passage: recovery.passage });
 		if (boundaries === undefined) return;
 		const range = document.createRange();
 		range.setStart(boundaries.start.node, boundaries.start.offset);
 		range.setEnd(boundaries.end.node, boundaries.end.offset);
+		const save: SaveIntent =
+			recovery.kind === "refused" ? { kind: "gesture" } : { kind: "recovery", attempt: recovery.attempt };
 		recovery = undefined;
-		deps.resubmit(range);
+		deps.resubmit({ range, save });
 	};
 
 	const stopWaiting = (): void => {
@@ -285,7 +342,7 @@ export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighli
 
 	const dismiss = (): void => {
 		recovery = undefined;
-		showStatus({ copy: undefined, quote: undefined, actions: [] });
+		showStatus({ copy: undefined, quote: undefined, actions: [], busy: undefined });
 	};
 
 	const matches = (event: Event): Operation | undefined => {
@@ -382,6 +439,8 @@ export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighli
 				form: input.form,
 				passage: input.passage,
 				reader,
+				attempt: input.attempt,
+				retried: input.retried,
 				xhr: undefined,
 				held: undefined,
 				restore: undefined,
@@ -389,9 +448,13 @@ export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighli
 			};
 			operation = current;
 			if (deps.paintPending(input.range)) input.form.setAttribute(PENDING_ATTRIBUTE, "");
-			showStatus({ copy: "saving", quote: undefined, actions: [] });
+			showStatus(
+				input.retried
+					? { copy: "saving", quote: input.passage.exact, actions: ["retry"], busy: "retry" }
+					: { copy: "saving", quote: undefined, actions: [], busy: undefined },
+			);
 			current.stalled = deps.timers.setTimeout(() => {
-				if (operation === current) showStatus({ copy: "stalled", quote: undefined, actions: ["stop"] });
+				if (operation === current) showStatus({ copy: "stalled", quote: undefined, actions: ["stop"], busy: undefined });
 			}, STALLED_SAVE_MS);
 		},
 	};

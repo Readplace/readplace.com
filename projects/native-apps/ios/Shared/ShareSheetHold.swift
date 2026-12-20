@@ -3,6 +3,7 @@ import Foundation
 @MainActor
 final class ShareSheetHold {
 	private let holdSeconds: TimeInterval
+	var waitsForDismissal = false
 	private var endNow: (() -> Void)?
 
 	init(holdSeconds: TimeInterval) {
@@ -20,6 +21,7 @@ final class ShareSheetHold {
 			endNow = { if claim.take() { continuation.resume() } }
 			Task { @MainActor in
 				await settled.value
+				guard !self.waitsForDismissal else { return }
 				try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
 				if claim.take() { continuation.resume() }
 			}

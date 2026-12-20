@@ -47,6 +47,7 @@ import type {
 } from "@packages/provider-contracts/article-store";
 import { type EventInstant, toEventInstant } from "@packages/domain/event-envelope";
 import {
+	bookmarkId, bookmarkKey, type SavedBookmark,
 	qualifiesForHandPicked,
 	nextPersonalDecision,
 	ReaderArticleHashId,
@@ -160,6 +161,7 @@ import {
 	type SaveArticleAsRequested,
 	type SaveReadlistArticleAsRequested,
 } from "@packages/provider-contracts/article-store";
+import type { DailySaveCharge } from "@packages/provider-contracts/rate-limit";
 import type { ReadCanonicalSnapshot } from "@packages/provider-contracts/canonical-snapshot";
 import type { FindPersonalLibrary, SaveStarterPack } from "@packages/provider-contracts/engagement-starter";
 
@@ -193,6 +195,7 @@ interface GlobalArticle {
 }
 
 interface UserArticle {
+	bookmark?: SavedBookmark;
 	statusRevision?: number;
 	personalInferenceRevision?: string;
 	personalUnreadOrderAt?: Date;
@@ -235,7 +238,8 @@ function servedBodyOf(article: GlobalArticle): ServedBody {
 function toSavedArticle(article: GlobalArticle, userArticle: UserArticle): SavedArticle {
 	const destinationUrl = articleDestinationUrl({ url: article.originalUrl, displayUrl: article.displayUrl });
 	return {
-		id: article.routeId,
+		...(userArticle.bookmark && { bookmark: userArticle.bookmark }),
+	id: article.routeId,
 		userId: userArticle.userId,
 		url: article.originalUrl,
 		destinationUrl,
@@ -252,7 +256,7 @@ function toSavedArticle(article: GlobalArticle, userArticle: UserArticle): Saved
 			ownerUserId: article.ownerUserId,
 		}),
 		content: article.content,
-		servedBody: servedBodyOf(article),
+		servedBody: userArticle.bookmark ? { kind: "withheld" } : servedBodyOf(article),
 		estimatedReadTime: article.estimatedReadTime,
 		status: userArticle.status,
 		statusRevision: userArticle.statusRevision,
@@ -291,7 +295,11 @@ function acceptedFilingIsSameMembership(
 	return isDeepStrictEqual({ ...accepted, sharedSavedAt: undefined }, { ...filing, sharedSavedAt: undefined });
 }
 
-export function initInMemoryArticleStore(options: { handPickedRevision?: (userId: UserId) => string | undefined; now?: () => Date } = {}): {
+export function initInMemoryArticleStore(options: {
+	handPickedRevision?: (userId: UserId) => string | undefined;
+	now?: () => Date;
+	commitDailySave?: (userId: UserId, charge: DailySaveCharge) => void;
+} = {}): {
 	holdBulkArticle(userId: UserId, url: string, now: Date, scope?: ReadlistSlug): (() => boolean) | undefined;
 	markReadEverywhereForBulk(params: { userId: UserId; url: string; at: Date; readlist?: ReadlistSlug; isSelected: (article: SavedArticle) => boolean }): boolean;
 	moveNewsletterLinkToHold: MoveNewsletterLinkToHold;
@@ -475,9 +483,9 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	>();
 	const readlistRemovals = new Map<string, { userId: UserId; removedAt: EventInstant }>();
 	const readlistRemovalKey = (removal: { userId: UserId; readlist: ReadlistSlug; url: string }) =>
-		`${userArticleKey(removal.userId, ArticleResourceUniqueId.parse(removal.url).value)}|${removal.readlist}`;
+		`${userArticleKey(removal.userId, ownedKey(removal.userId, removal.url))}|${removal.readlist}`;
 	const recordReadlistRemoval = (removal: { userId: UserId; readlist: ReadlistSlug; url: string }) => {
-		if (!userArticles.has(userArticleKey(removal.userId, ArticleResourceUniqueId.parse(removal.url).value))) return;
+		if (!userArticles.has(userArticleKey(removal.userId, ownedKey(removal.userId, removal.url)))) return;
 		readlistRemovals.set(readlistRemovalKey(removal), { userId: removal.userId, removedAt: toEventInstant(new Date()) });
 	};
 	const smartMatchRevisions = new Map<string, { userId: UserId; readlist: ReadlistSlug; revision: number }>();
@@ -561,9 +569,16 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		return instant;
 	};
 
+	const targets = new Map<string, { userId: UserId; url: string; attemptId: string }>();
+	function ownedKey(userId: UserId, url: string) {
+		const key = bookmarkKey(userId, url);
+		if (userArticles.has(userArticleKey(userId, key))) return key;
+		return targets.get(bookmarkId(userId, url).value)?.url ?? ArticleResourceUniqueId.parse(url).value;
+	}
+
 	const findSavedUrls: FindSavedUrls = async ({ userId, urls }) =>
 		urls.filter((url) =>
-			userArticles.has(userArticleKey(userId, ArticleResourceUniqueId.parse(url).value)),
+			userArticles.has(userArticleKey(userId, ownedKey(userId, url))),
 		);
 
 	function userArticleKey(userId: UserId, url: string, readlist?: ReadlistSlug): string {
@@ -574,9 +589,11 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		return `${userId}:${slug}`;
 	}
 
-	function findArticleByRouteId(routeId: ReaderArticleHashId): GlobalArticle | undefined {
+	function findArticleByRouteId(routeId: ReaderArticleHashId, userId?: UserId): GlobalArticle | undefined {
+		const target = targets.get(routeId.value);
+		if (target && target.userId === userId) return articles.get(target.url);
 		for (const article of articles.values()) {
-			if (article.routeId.value === routeId.value) return article;
+			if (article.routeId.value === routeId.value && (!article.url.startsWith("readplace:bookmark/") || userId === article.ownerUserId)) return article;
 		}
 		return undefined;
 	}
@@ -615,8 +632,13 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 
 	const decisions = new Map<string, { userId: UserId; decision: string; picked: boolean }>();
 	const clock = options.now ?? (() => new Date());
+	function commitDailySave({ userId, dailySaveCharge }: Pick<SaveArticleParams, "userId" | "dailySaveCharge">) {
+		if (!dailySaveCharge) return;
+		assert(options.commitDailySave, "metered saves require the admission counter");
+		options.commitDailySave(userId, dailySaveCharge);
+	}
 	const readPersonalDecision: ReadPersonalDecision = async ({ userId, url }) => {
-		const key = userArticleKey(userId, ArticleResourceUniqueId.parse(url).value);
+		const key = userArticleKey(userId, ownedKey(userId, url));
 		return decisions.get(key)?.decision ?? userArticles.get(key)?.personalDecision ?? null;
 	};
 	function applyCanonicalMembership(row: UserArticle, priorSource: SaveProvenance | undefined, at: Date, restoring = false) {
@@ -642,7 +664,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	}
 
 	const changePersonalPick: ChangePersonalPick = async ({ userId, url, picked, request }) => {
-		const key = userArticleKey(userId, ArticleResourceUniqueId.parse(url).value);
+		const key = userArticleKey(userId, ownedKey(userId, url));
 		const row = userArticles.get(key);
 		if (!row) return "missing";
 		const removed = removalTimes.get(key);
@@ -697,7 +719,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		overtakes,
 	}: {
 		readlist: ReadlistSlug | undefined;
-		params: Pick<SaveArticleParams, "userId" | "url" | "savedAt" | "provenance" | "suggestionAttribution" | "personalPick" | "bulkSave">;
+		params: Pick<SaveArticleParams, "userId" | "url" | "savedAt" | "provenance" | "suggestionAttribution" | "personalPick" | "bulkSave" | "dailySaveCharge">;
 		saveTrigger: SaveTrigger | undefined;
 		overtakes: (existing: UserArticle) => boolean;
 	}) => {
@@ -709,6 +731,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		const existing = userArticles.get(uaKey);
 		const newerSaveWon = existing !== undefined && overtakes(existing);
 		if (!newerSaveWon) {
+			if (!existing && readlist === undefined) commitDailySave(params);
 			userArticles.set(uaKey, existing
 				? {
 					...existing,
@@ -789,10 +812,103 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		});
 	};
 
-	const saveArticleAsRequested: SaveArticleAsRequested = ({ saveTrigger, ...params }) =>
-		saveAsRequested(undefined, params, saveTrigger);
+	const saveBookmark = async (params: SaveArticleParams, bookmark: SavedBookmark, keepPosition = false): ReturnType<SaveArticle> => {
+		const { userId, savedAt, provenance, saveTrigger, personalPick } = params;
+		const id = bookmarkId(userId, bookmark.submittedUrl);
+		const url = bookmarkKey(userId, bookmark.submittedUrl);
+		const key = userArticleKey(userId, url);
+		const prior = userArticles.get(key);
+		const requested = params.requestedAt ?? savedAt;
+		const target = targets.get(id.value);
+		if (target?.attemptId === bookmark.attemptId) {
+			const resolved = await findArticleById(id, userId);
+			if (!resolved) throw new ArticlePurgedAfterRequest(params.url);
+			return { saved: resolved, createdUserArticle: false, wroteUserArticle: false };
+		}
+		const removed = removalTimes.get(key);
+		const existing = articles.get(url);
+		if (removed && removed.at >= requested) throw new ArticlePurgedAfterRequest(params.url);
+		if (bookmark.status === "exhausted") {
+			if (!prior || !existing || prior.bookmark?.attemptId !== bookmark.attemptId) throw new ArticlePurgedAfterRequest(params.url);
+			for (const row of userArticles.values()) if (row.url === url) row.bookmark = bookmark;
+			return { saved: toSavedArticle(existing, prior), createdUserArticle: false, wroteUserArticle: false };
+		}
+		if (prior && existing && (prior.bookmark?.attemptId === bookmark.attemptId || prior.savedAt > requested)) {
+			return { saved: toSavedArticle(existing, prior), createdUserArticle: false, wroteUserArticle: false };
+		}
+		const article = { url, originalUrl: bookmark.submittedUrl, routeId: id, metadata: params.metadata,
+			estimatedReadTime: params.estimatedReadTime, savedAt, ownerUserId: userId };
+		if (!prior) commitDailySave(params);
+		articles.set(url, article);
+		targets.delete(id.value);
+		const next: UserArticle = {
+			status: "unread", ...prior, userId, url, bookmark,
+			savedAt: keepPosition && prior ? prior.savedAt : savedAt,
+			provenance: prior && saveTrigger === "automatic" && isProtectedAgainstAutomaticSave(prior) ? prior.provenance : provenance,
+			bulkSave: params.bulkSave ?? prior?.bulkSave,
+			handPickedAt: prior?.handPickedAt ?? (saveTrigger === "manual" ? savedAt : undefined),
+		};
+		userArticles.set(key, next);
+		applyCanonicalMembership(next, prior?.provenance, clock());
+		stampEmailSenders(key, sendersOf(provenance));
+		if (personalPick) await changePersonalPick({ userId, url: bookmark.submittedUrl, picked: true, request: personalPick });
+		const saved = userArticles.get(key);
+		assert(saved);
+		for (const row of userArticles.values()) if (row.url === url) row.bookmark = bookmark;
+		for (const readlist of params.readlists ?? []) {
+			if (readlist !== DEFAULT_READLIST_SLUG) await assignSavedArticleToReadlist({ userId, url: bookmark.submittedUrl, from: DEFAULT_READLIST_SLUG, readlist, savedAt });
+		}
+		return { saved: toSavedArticle(article, saved), createdUserArticle: !prior, wroteUserArticle: !(keepPosition && prior), dispatchStored: false };
+	};
+
+	const saveArticleAsRequested: SaveArticleAsRequested = async ({ saveTrigger, ...params }) => {
+		if (params.bookmark) return saveBookmark({ ...params, saveTrigger }, params.bookmark);
+		const source = params.resolvingBookmark;
+		if (!source) return saveAsRequested(undefined, params, saveTrigger);
+		const { userId, url } = params;
+		const id = bookmarkId(userId, source.submittedUrl);
+		const key = bookmarkKey(userId, source.submittedUrl);
+		const prior = userArticles.get(userArticleKey(userId, key));
+		const dest = ArticleResourceUniqueId.parse(url).value;
+		const target = targets.get(id.value);
+		if (target?.attemptId === source.attemptId && dest === target.url) {
+			const saved = await findArticleById(id, userId);
+			if (saved) return { saved, createdUserArticle: false, wroteUserArticle: false };
+		}
+		if (prior?.bookmark?.attemptId !== source.attemptId) throw new ArticlePurgedAfterRequest(url);
+		const result = await saveAsRequested(undefined, { ...params, savedAt: prior.savedAt, dailySaveCharge: undefined }, saveTrigger);
+		for (const [oldKey, row] of userArticles) {
+			if (row.url !== key || row.userId !== userId) continue;
+			const newKey = userArticleKey(userId, dest, row.readlist);
+			const current = userArticles.get(newKey);
+			const { bookmark: _bookmark, ...copy } = row;
+			if (!current) userArticles.set(newKey, { ...copy, url: dest });
+			else {
+				if (result.wroteUserArticle && row.statusRevision && (!current.readAt || (row.readAt && row.readAt > current.readAt))) {
+					current.status = row.status;
+					current.readAt = row.readAt;
+					current.statusRevision = row.statusRevision;
+					result.wroteUserArticle = false;
+				}
+				if (row.personalDecision && (!current.personalDecision || current.personalDecision < row.personalDecision)) {
+					current.personalDecision = row.personalDecision;
+					current.personalPickedAt = row.personalPickedAt;
+					current.personalScope = row.personalScope;
+					current.personalUnreadOrderAt = row.personalUnreadOrderAt;
+				}
+				stampEmailSenders(newKey, row.emailSenders ?? []);
+			}
+			userArticles.delete(oldKey);
+		}
+		articles.delete(key);
+		targets.set(id.value, { url: dest, userId, attemptId: source.attemptId });
+		const saved = await findArticleById(id, userId);
+		assert(saved);
+		return { ...result, saved };
+	};
 
 	const saveArticle: SaveArticle = ({ saveTrigger, ...params }) => {
+		if (params.bookmark) return saveBookmark({ ...params, saveTrigger }, params.bookmark);
 		const requestedAt = params.requestedAt ?? (params.personalPick && new Date(params.personalPick.requestedAt));
 		return requestedAt ? saveAsRequested(undefined, { ...params, requestedAt }, saveTrigger) : saveInto(undefined, params, saveTrigger);
 	};
@@ -815,6 +931,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 			}));
 
 	const saveArticleKeepingPosition: SaveArticle = async (params) => {
+		if (params.bookmark) return saveBookmark(params, params.bookmark, true);
 		const articleResourceUniqueId = ArticleResourceUniqueId.parse(params.url);
 		const existing = userArticles.get(userArticleKey(params.userId, articleResourceUniqueId.value));
 		if (existing === undefined) return saveArticle(params);
@@ -848,7 +965,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	};
 
 	const findArticleById: FindArticleById = async (id, userId) => {
-		const article = findArticleByRouteId(id);
+		const article = findArticleByRouteId(id, userId);
 		if (!article) return null;
 
 		const ua = userArticles.get(userArticleKey(userId, article.url));
@@ -858,7 +975,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	};
 
 	const findReadlistArticleById: FindReadlistArticleById = async ({ id, userId, readlist }) => {
-		const article = findArticleByRouteId(id);
+		const article = findArticleByRouteId(id, userId);
 		if (!article) return null;
 
 		const ua = userArticles.get(userArticleKey(userId, article.url, readlist));
@@ -1070,7 +1187,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		id: ReaderArticleHashId,
 		userId: UserId,
 	): boolean => {
-		const article = findArticleByRouteId(id);
+		const article = findArticleByRouteId(id, userId);
 		if (!article) return false;
 
 		const uaKey = userArticleKey(userId, article.url, readlist);
@@ -1141,7 +1258,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	};
 
 	const deleteReadlistArticle: DeleteReadlistArticle = async ({ id, userId, readlist }) => {
-		const article = findArticleByRouteId(id);
+		const article = findArticleByRouteId(id, userId);
 		if (article) recordReadlistRemoval({ userId, readlist, url: article.originalUrl });
 		return deleteFrom(readlist, id, userId);
 	};
@@ -1150,7 +1267,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		deleteFrom(readlist, id, userId);
 
 	const findReadlistFiling: FindReadlistFiling = async ({ userId, readlist, url }) => {
-		const row = userArticles.get(userArticleKey(userId, ArticleResourceUniqueId.parse(url).value, readlist));
+		const row = userArticles.get(userArticleKey(userId, ownedKey(userId, url), readlist));
 		if (row === undefined) return undefined;
 		return { savedAt: row.savedAt, status: row.status, readAt: row.readAt };
 	};
@@ -1187,6 +1304,16 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		params: Pick<Parameters<FileIntoLiveReadlist>[0], "userId" | "readlist" | "url" | "savedAt" | "provenance" | "suggestionAttribution" | "landsAs">,
 	): Promise<boolean> => {
 		const landsAs = params.landsAs;
+		const stored = ownedKey(params.userId, params.url);
+		const privateSource = userArticles.get(userArticleKey(params.userId, stored));
+		if (privateSource?.bookmark) {
+			const key = userArticleKey(params.userId, stored, params.readlist);
+			const existing = userArticles.get(key);
+			if (existing && (landsAs.status === "read" || existing.savedAt >= params.savedAt)) return false;
+			userArticles.set(key, { ...existing, userId: params.userId, readlist: params.readlist, url: stored,
+				bookmark: privateSource.bookmark, savedAt: params.savedAt, provenance: params.provenance, ...landsAs });
+			return true;
+		}
 		if (landsAs.status === "read") {
 			const key = userArticleKey(params.userId, ArticleResourceUniqueId.parse(params.url).value, params.readlist);
 			const landed = !userArticles.has(key);
@@ -1223,7 +1350,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		if (!readlistDefinitions.has(readlistDefinitionKey(params.userId, params.readlist))) {
 			return { outcome: "readlist-gone" };
 		}
-		if (!userArticles.has(userArticleKey(params.userId, ArticleResourceUniqueId.parse(params.url).value))) {
+		if (!userArticles.has(userArticleKey(params.userId, ownedKey(params.userId, params.url)))) {
 			return { outcome: "not-in-all" };
 		}
 		if (removedAfter(params)) return { outcome: "removed-after-request" };
@@ -1245,7 +1372,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		if (definition?.filingMode !== "smart" || definition.filingRuleRevision !== params.filing.revision) {
 			return "smart-rule-changed";
 		}
-		if (!userArticles.has(userArticleKey(params.userId, ArticleResourceUniqueId.parse(params.url).value))) {
+		if (!userArticles.has(userArticleKey(params.userId, ownedKey(params.userId, params.url)))) {
 			return "not-in-all";
 		}
 		if (removedAfter({ ...params, requestedAt: params.filing.requestedAt })) return "removed-after-request";
@@ -1476,11 +1603,11 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		url,
 		savedAt,
 	}) => {
-		const articleResourceUniqueId = ArticleResourceUniqueId.parse(url);
+		const storedKey = ownedKey(userId, url);
 		const partitionKey = (slug: ReadlistSlug) =>
 			slug === DEFAULT_READLIST_SLUG
-				? userArticleKey(userId, articleResourceUniqueId.value)
-				: userArticleKey(userId, articleResourceUniqueId.value, slug);
+				? userArticleKey(userId, storedKey)
+				: userArticleKey(userId, storedKey, slug);
 		const source = userArticles.get(partitionKey(from));
 		if (!source) return { assigned: false };
 		const targetKey = partitionKey(readlist);
@@ -1497,7 +1624,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	};
 
 	const recordEmailSender: RecordEmailSender = async ({ userId, url, readlist, senderEmail }) => {
-		const storedKey = ArticleResourceUniqueId.parse(url).value;
+		const storedKey = ownedKey(userId, url);
 		stampEmailSenders(userArticleKey(userId, storedKey), [senderEmail]);
 		if (readlist !== DEFAULT_READLIST_SLUG) stampEmailSenders(userArticleKey(userId, storedKey, readlist), [senderEmail]);
 	};
@@ -1521,10 +1648,10 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	};
 
 	const listUserSavesForUrl: ListUserSavesForUrl = async ({ userId, url }) => {
-		const articleResourceUniqueId = ArticleResourceUniqueId.parse(url);
+		const storedKey = ownedKey(userId, url);
 		const saves: { readlist?: ReadlistSlug; personalDecision?: string }[] = [];
 		for (const ua of userArticles.values()) {
-			if (ua.userId !== userId || ua.url !== articleResourceUniqueId.value) continue;
+			if (ua.userId !== userId || ua.url !== storedKey) continue;
 			saves.push(ua.readlist === undefined ? (ua.personalDecision ? { personalDecision: ua.personalDecision } : {}) : { readlist: ua.readlist });
 		}
 		return saves;
@@ -1536,7 +1663,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	});
 
 	const findQueueRowKeys: FindQueueRowKeys = async ({ userId, urls }) => {
-		const keys = new Set(urls.map((url) => ArticleResourceUniqueId.parse(url).value));
+		const keys = new Set(urls.map((url) => ownedKey(userId, url)));
 		return [...userArticles.values()]
 			.filter((ua) => ua.userId === userId && keys.has(ua.url))
 			.map(queueRowKeyOf);
@@ -1563,7 +1690,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 	const listUserSavesForUrls: ListUserSavesForUrls = async ({ userId, urls, readlists }) => {
 		const saves = new Map<string, { readlist?: ReadlistSlug; picked?: true }[]>();
 		for (const url of urls) {
-			const picked = userArticles.get(userArticleKey(userId, ArticleResourceUniqueId.parse(url).value))?.personalPickedAt !== undefined;
+			const picked = userArticles.get(userArticleKey(userId, ownedKey(userId, url)))?.personalPickedAt !== undefined;
 			const memberships = (await listUserSavesForUrl({ userId, url })).map((save) =>
 				save.readlist === undefined && picked ? { ...save, picked: true as const } : save,
 			);
@@ -1582,7 +1709,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 		readAt: Date,
 		expected?: Parameters<UpdateArticleStatus>[3],
 	): SavedArticle | null => {
-		const article = findArticleByRouteId(id);
+		const article = findArticleByRouteId(id, userId);
 		if (!article) return null;
 
 		const uaKey = userArticleKey(userId, article.url, readlist);
@@ -1751,7 +1878,7 @@ export function initInMemoryArticleStore(options: { handPickedRevision?: (userId
 
 	const deleteReadlistArticleByUrl: DeleteReadlistArticleByUrl = async ({ userId, readlist, url }) => {
 		recordReadlistRemoval({ userId, readlist, url });
-		return userArticles.delete(userArticleKey(userId, ArticleResourceUniqueId.parse(url).value, readlist));
+		return userArticles.delete(userArticleKey(userId, ownedKey(userId, url), readlist));
 	};
 
 	const filingOf = (definition: {

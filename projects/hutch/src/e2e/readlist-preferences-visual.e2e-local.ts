@@ -1425,3 +1425,36 @@ test.describe("Smart Readlist in the phone switcher", () => {
 		});
 	}
 });
+
+const APP_SAVED_TOAST = "#status-toast [data-test-toast]";
+
+async function appSavedToastRestsInTheCorner(page: Page): Promise<void> {
+	const box = await measuredBox(page, APP_SAVED_TOAST);
+	assert.ok(box.x + box.width <= PHONE.width, "the saved toast stays inside the app sheet's width");
+	assert.ok(box.y + box.height <= PHONE.height, "the saved toast sits above the bottom of the app sheet");
+}
+
+test.describe("Readlist preferences in the iOS and Android apps", () => {
+	test.use({ timezoneId: "UTC", viewport: PHONE });
+
+	for (const theme of THEMES) {
+		test(`floats the saved toast over the app's preferences sheet (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await page.route("**/client-dist/toast.client.js", (route) => route.abort());
+			const slug = await openPreferencesByRequest(page, `app-saved-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await reopenPreferences(page, { slug, query: "?preferences_saved=1&platform=ios&shell=app" });
+			await expect(page.locator("#toast-live-region")).toHaveCount(1);
+			await captureCheckpoint(page, {
+				name: `readlist-preferences-saved-toast-app-shell-${theme}`,
+				settled: async (settledPage) => {
+					await expect(settledPage.locator(`${APP_SAVED_TOAST} [data-test-toast-message]`)).toHaveText("Preferences saved");
+					await waitForBrandFonts(settledPage, ["Inter"]);
+				},
+				geometry: appSavedToastRestsInTheCorner,
+				target: APP_SAVED_TOAST,
+				capture: "element",
+				pinnedText: [],
+			});
+		});
+	}
+});

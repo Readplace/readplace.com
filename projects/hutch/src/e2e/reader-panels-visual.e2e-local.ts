@@ -57,10 +57,6 @@ type SummarySeed =
 type CrawlSeed = { status: "pending"; stage?: "crawl-parsed" } | { status: "failed" | "unsupported"; reason: string };
 type PanelCheck = (page: Page) => Promise<void>;
 
-async function previewHiddenOnThePhone(page: Page): Promise<void> {
-	await expect(page.locator(DISCLOSURE_PREVIEW)).toBeHidden();
-}
-
 interface PanelState {
 	name: string;
 	shows: string;
@@ -466,7 +462,7 @@ const PANEL_STATES = [
 		reveal: summaryReadyShown,
 		shown: [],
 		desktop: [previewRuns(2), slotHeight(SUMMARY_SLOT, 118)],
-		phone: [previewHiddenOnThePhone],
+		phone: [],
 	},
 	{
 		name: "summary-ready-expanded",

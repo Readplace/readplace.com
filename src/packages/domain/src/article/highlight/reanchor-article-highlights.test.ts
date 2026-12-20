@@ -57,6 +57,26 @@ const OLD_TEXT =
 	"First paragraph stays put.\nSecond paragraph will be edited away.\nThird paragraph moves down.";
 
 describe("reanchorArticleHighlights", () => {
+	it("retains the original passage across a paragraph split with or without its prior candidate", () => {
+		const passage = "The cost fell. Revenue doubled.";
+		const before = `First report. ${passage} Shares in the fund rose. Later: ${passage} Stocks fell.`;
+		const row = rowOn({ highlightId: "a", text: before, passage });
+		for (const anchorTexts of [new Map(), new Map([[OLD_CANDIDATE, before]])]) {
+			const result = reanchorArticleHighlights({
+				text: before.replace("fell. Revenue", "fell.\nRevenue"),
+				contentHash: "next-hash",
+				candidateId: NEW_CANDIDATE,
+				highlights: [row],
+				anchorTexts,
+			});
+			const { anchor } = result.writes[0];
+			assert.equal(anchor.start, row.start);
+			assert.equal(anchor.end, row.end);
+			assert.equal(anchor.anchorState, "anchored");
+			assert.equal(result.counts.edited, 0);
+		}
+	});
+
 	it("writes nothing for rows already on the hash and candidate", () => {
 		const row = rowOn({
 			highlightId: "a",

@@ -16,7 +16,7 @@ import type { Handler, SQSEvent, SQSBatchResponse } from "aws-lambda";
 import { GMAIL_NEWSLETTER_NOTICE_INTERVAL_DAYS } from "./gmail-newsletter-notice-cadence";
 import { selectGmailNewsletterNotices } from "./gmail-newsletter-notice-selection";
 import { emailTrackedUrl } from "@packages/web-analytics";
-import { type SupportedLocale, supportedLocaleOrDefault } from "@packages/translations/locale";
+import { type SupportedLocale, emailLocaleOf } from "@packages/translations/locale";
 
 class NoticeLeaseHeld extends Error {}
 
@@ -131,7 +131,7 @@ export function initSendGmailNewsletterNoticeHandler(deps: {
 		const ordered = [...input.eligible].sort((a, b) => (a.newsletterName ?? a.senderEmail).localeCompare(b.newsletterName ?? b.senderEmail));
 		const senders = ordered.map((newsletter) => newsletter.senderEmail);
 		const component = deps.renderNewsletterNotice({
-			locale: supportedLocaleOrDefault(input.contact.locale),
+			locale: emailLocaleOf(input.contact),
 			founderAvatarUrl: deps.founderAvatarUrl,
 			newsletters: ordered.map((newsletter) => ({ ...newsletter, choiceUrl: gmailUrl(newsletter.senderEmail) })),
 			gmailUrl: gmailUrl(undefined),

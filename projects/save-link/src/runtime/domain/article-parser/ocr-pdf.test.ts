@@ -5,7 +5,7 @@ import type { InvokePdfPageLlmCleanup } from "./pdf-page-llm-cleanup-invoker.typ
 import type { InvokePdfDocumentDiffReview } from "./pdf-document-diff-review-invoker.types";
 import type { InvokePdfPageHtmlConvert } from "./pdf-page-html-convert-invoker.types";
 import type { FindParsedPdf, KeepParsedPdf } from "./parsed-pdf.types";
-import { OcrImageTooLarge } from "../pdf-page-ocr/pdf-page-ocr-output";
+import { type NativePageLayout, OcrImageTooLarge } from "../pdf-page-ocr/pdf-page-ocr-output";
 import { initOcrPdf } from "./ocr-pdf";
 import { UserIdSchema } from "@packages/article-state-types";
 
@@ -1006,6 +1006,26 @@ describe("initOcrPdf — reusing a reader's complete parse", () => {
 		expect(reused).not.toContain("reader-1");
 	});
 
+	it("retains a confident scan's uncertain layout marker when reusing a stored parse", async () => {
+		const { keepParsedPdf, kept } = recordingKeep();
+		const ocr = makeOcr({
+			invokePageOcr: async () => ({
+				ok: true, html: tesseractParagraph("column text"),
+				recognition: { script: "Latin", confidence: 95, letters: 450, uncertainLayout: true },
+			}),
+			findParsedPdf: async () => kept[0],
+			keepParsedPdf,
+		});
+		const input = { buffer: pdf, url, scope: accountScope, chargeOcrPages: allowOcrPages };
+		const original = await ocr(input);
+		expect(original).toMatchObject({
+			kind: "fetched",
+			html: expect.stringContaining('<section><p class="pdf-source pdf-layout">1</p><p class="ocr-tesseract">column text</p></section>'),
+		});
+		expect(await ocr(input)).toEqual(original);
+		expect(kept).toHaveLength(1);
+	});
+
 	it("never looks up or keeps a parse for a crawled PDF", async () => {
 		const findParsedPdf = jest.fn<ReturnType<FindParsedPdf>, Parameters<FindParsedPdf>>(async () => ({ html: "<p>stored</p>", title: "Stored" }));
 		const { keepParsedPdf, kept } = recordingKeep();
@@ -1229,6 +1249,7 @@ describe("initOcrPdf — charging the reader's OCR page allowance", () => {
 });
 
 describe("positioned pages and OCR in the same file", () => {
+	const layout: NativePageLayout = { fonts: [], headings: [], heights: [], indents: [] };
 	const input = { buffer: Buffer.from("pdf"), url: "https://example.org/book.pdf", scope: NO_SCOPE, chargeOcrPages: allowOcrPages };
 	it("keeps cells in their own section, sends only scans to the language model and preserves order", async () => {
 		const cleanup = jest.fn(stubCleanupPassthrough);
@@ -1237,7 +1258,7 @@ describe("positioned pages and OCR in the same file", () => {
 		const ocr = makeOcr({
 			extractPdfMetadata: stubMetadata({ numPages: 2 }),
 			invokePageOcr: async ({ pageIndices }) => pageIndices[0] === 0
-				? { ok: true, positioned: true, html: "<table><tbody><tr><td>Ā<br>0100</td></tr></tbody></table><script>unsafe()</script>" }
+				? { ok: true, positioned: true, layout, html: "<table><tbody><tr><td>Ā<br>0100</td></tr></tbody></table><script>unsafe()</script>" }
 				: { ok: true, html: tesseractParagraph("scan") },
 			invokePageLlmCleanup: cleanup, invokeDocumentDiffReview: review, invokePageHtmlConvert: convert,
 		});
@@ -1255,11 +1276,37 @@ describe("positioned pages and OCR in the same file", () => {
 	it("makes zero model calls for an entirely positioned document", async () => {
 		const fail = jest.fn();
 		const result = await makeOcr({
-			invokePageOcr: async () => ({ ok: true, html: "<p>Text layer</p>", positioned: true }),
+			invokePageOcr: async () => ({ ok: true, html: "<p>Text layer</p>", positioned: true, layout }),
 			invokePageLlmCleanup: fail, invokeDocumentDiffReview: fail, invokePageHtmlConvert: fail,
 		})(input);
 		expect(result).toMatchObject({ kind: "fetched", html: expect.stringContaining("Text layer") });
 		expect(fail).not.toHaveBeenCalled();
+	});
+
+	it("restores document-wide indents before adding source images and leaves the scan between them intact", async () => {
+		const result = await makeOcr({
+			extractPdfMetadata: stubMetadata({ numPages: 4 }),
+			invokePageOcr: async ({ pageIndices: [index] }) => index === 1
+				? { ok: true, html: tesseractParagraph("scan") }
+				: {
+					ok: true,
+					positioned: true,
+					needsImage: index === 2,
+					html: `<p>First paragraph on page ${index + 1}. A new paragraph starts here and contains several more sentences with a consistent return to the body margin.</p>`,
+					layout: {
+						...layout,
+						fonts: [{ style: "serif", size: 10, characters: 138, numbers: [] }],
+						heights: [[10, 22]],
+						indents: [{ paragraph: 0, offset: 26, indent: 8, height: 10, returnShift: 0 }],
+					},
+				},
+		})(input);
+		expect(result.kind).toBe("fetched");
+		if (result.kind !== "fetched") return;
+		expect(result.html).toContain('<section><p>First paragraph on page 1.</p><p>A new paragraph');
+		expect(result.html).toContain('<section><p class="ocr-tesseract">scan</p></section>');
+		expect(result.html).toContain('<section><p class="pdf-source">3</p><p>First paragraph on page 3.</p><p>A new paragraph');
+		expect(result.html).toContain('<section><p>First paragraph on page 4.</p><p>A new paragraph');
 	});
 
 	it("keeps the original OCR with its source page if the alternative script worker fails", async () => {
@@ -1269,26 +1316,53 @@ describe("positioned pages and OCR in the same file", () => {
 				if (script) return { ok: false, error: new Error("retry unavailable") };
 				const bad = pageIndices[0] === 1;
 				return { ok: true, html: tesseractParagraph(bad ? "original" : "трава"),
-					recognition: { script: bad ? "Latin" : "Cyrillic", confidence: bad ? 17 : 84, letters: 400 } };
+					recognition: { script: bad ? "Latin" : "Cyrillic", confidence: bad ? 17 : 84, letters: 400, uncertainLayout: bad } };
 			},
 		});
 		const result = await ocr(input);
-		expect(result).toMatchObject({ kind: "fetched", html: expect.stringContaining('<p class="pdf-source">2</p><p class="ocr-tesseract">original</p>') });
+		expect(result).toMatchObject({ kind: "fetched", html: expect.stringContaining('<section><p class="pdf-source">2</p><p class="ocr-tesseract">original</p></section>') });
 	});
 
-	it("retries before the single cleanup pass, using neighbouring scripts", async () => {
+	it.each([
+		{ letters: 299, needsImage: false },
+		{ letters: 400, needsImage: true },
+	])("keeps just the original image marker for overlapping layout evidence %o", async ({ letters, needsImage }) => {
+		const result = await makeOcr({
+			invokePageOcr: async () => ({
+				ok: true, html: tesseractParagraph("column text"), needsImage,
+				recognition: { script: "Latin", confidence: 90, letters, uncertainLayout: true },
+			}),
+		})(input);
+		expect(result).toMatchObject({
+			kind: "fetched",
+			html: expect.stringContaining('<section><p class="pdf-source">1</p><p class="ocr-tesseract">column text</p></section>'),
+		});
+	});
+
+	it.each([true, false])("uses only the winning retry's layout (%s) before the single cleanup pass", async uncertainLayout => {
 		const cleanup = jest.fn(stubCleanupPassthrough);
 		const ocr = makeOcr({
 			extractPdfMetadata: stubMetadata({ numPages: 3 }),
 			invokePageOcr: async ({ pageIndices, script }) => {
 				const bad = pageIndices[0] === 1 && !script;
-				return { ok: true, html: tesseractParagraph(bad ? "wrong" : "трава"),
-					recognition: { script: bad ? "Latin" : "Cyrillic", confidence: bad ? 17 : 84, letters: 400 } };
+				const text = pageIndices[0] === 1 ? "трава" : "лес";
+				return {
+					ok: true, html: tesseractParagraph(bad ? "wrong" : text),
+					recognition: {
+						script: bad ? "Latin" : "Cyrillic", confidence: bad ? 17 : 84,
+						letters: 400, uncertainLayout: bad ? !uncertainLayout : uncertainLayout,
+					},
+				};
 			},
 			invokePageLlmCleanup: cleanup,
 		});
 		const result = await ocr(input);
-		expect(result).toMatchObject({ kind: "fetched", html: expect.not.stringContaining("wrong") });
+		const marker = uncertainLayout ? '<p class="pdf-source pdf-layout">2</p>' : "";
+		const text = tesseractParagraph("трава");
+		expect(result).toMatchObject({
+			kind: "fetched",
+			html: expect.stringContaining(`<section>${marker}${text}</section>`),
+		});
 		expect(cleanup).toHaveBeenCalledTimes(3);
 	});
 });

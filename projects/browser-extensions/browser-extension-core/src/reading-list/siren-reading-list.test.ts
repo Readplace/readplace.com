@@ -12,6 +12,11 @@ import {
 } from "./siren-understandings";
 import { httpCacheable } from "./siren-fetch";
 
+const warning = { type: "warning", content: { type: "text/html", body: "One save left today." } };
+const exhausted = { type: "warning", content: { type: "text/html", body: "No saves left today." } };
+const related = { title: "View plans", href: "http://localhost:3000/choose" };
+const offered = { rel: ["related"], title: related.title, href: "/choose" };
+
 const COLLECTION_ACTIONS = [
 	{
 		name: "save-article",
@@ -796,6 +801,22 @@ describe("initSirenReadingList", () => {
 					},
 				],
 			});
+		});
+
+		it("keeps a queued response and a warning together with a single discoverable link", async () => {
+			const messages = [{ ...warning, content: { type: "text/html", body: "Resolving original" } }, exhausted];
+			const { fetchFn } = createRoutingFetch({
+				"GET http://localhost:3000/queue": { status: 200, body: collectionResponse() },
+				"POST http://localhost:3000/queue": {
+					status: 409,
+					body: JSON.stringify({
+						properties: { messages },
+						links: [{ ...offered, rel: ["self"] }, { ...offered, href: "javascript:void(0)" }, offered],
+					}),
+				},
+			});
+			const list = initSirenReadingList(createAdapterDeps(fetchFn));
+			expect(await list.saveUrl({ url: "https://archive.ph/xyz", title: "" })).toEqual({ ok: false, messages, related });
 		});
 
 		it("still fails generically on a 429 that is not the daily save limit", async () => {
@@ -2785,6 +2806,46 @@ describe("initSirenReadingList", () => {
 			return requests.map((body) => JSON.parse(String(body.get("manifest"))));
 		}
 
+		it("keeps the latest notice across chunks, including a last chunk refused for the day", async () => {
+			let first = true;
+			const { fetchFn } = createRoutingFetch({
+				"GET http://localhost:3000/queue": { status: 200, body: collectionAdvertising({ maxItems: 1 }) },
+				"POST http://localhost:3000/queue/save-articles": () => {
+					if (!first) return {
+						status: 429,
+						body: JSON.stringify({ properties: { code: "daily_save_limit", message: exhausted.content.body }, links: [offered] }),
+					};
+					first = false;
+					return {
+						status: 200,
+						body: JSON.stringify({ properties: { saved: 1, failed: 0, skipped: 0, skippedUrls: [], tooBig: [], messages: [warning] } }),
+					};
+				},
+			});
+			const list = initSirenReadingList(createAdapterDeps(fetchFn));
+			const result = await list.savePages({ pages: [{ url: "https://a.org" }, { url: "https://b.org" }] });
+			expect(result).toMatchObject({ saved: 1, skipped: 1, notice: { messages: [exhausted], related } });
+		});
+
+		it("keeps a bulk warning and its link on partial success", async () => {
+			const { fetchFn } = createRoutingFetch({
+				"GET http://localhost:3000/queue": { status: 200, body: collectionAdvertising({ maxItems: 2 }) },
+				"POST http://localhost:3000/queue/save-articles": {
+					status: 200,
+					body: JSON.stringify({
+						properties: {
+							saved: 1, failed: 0, skipped: 1, tooBig: [], messages: [exhausted],
+							skippedUrls: [{ url: "https://b.org", code: "daily_save_limit" }],
+						},
+						links: [offered],
+					}),
+				},
+			});
+			const list = initSirenReadingList(createAdapterDeps(fetchFn));
+			const result = await list.savePages({ pages: [{ url: "https://a.org" }, { url: "https://b.org" }] });
+			expect(result).toMatchObject({ saved: 1, skipped: 1, notice: { messages: [exhausted], related } });
+		});
+
 		it("splits a window into requests of at most the advertised maxItems", async () => {
 			const requests: FormData[] = [];
 			const { fetchFn } = createRoutingFetch(
@@ -3456,6 +3517,40 @@ describe("initSirenReadingList", () => {
 			};
 			return { routes, captured };
 		}
+
+		it("carries the slot notice alongside the completion confirmation", async () => {
+			const slot = JSON.parse(uploadSlotResponse());
+			slot.properties.messages = [exhausted];
+			slot.links = [offered];
+			const completion = JSON.parse(savedArticleResponse());
+			const confirmed = { type: "success", content: { type: "text/html", body: "Saved" } };
+			completion.properties.messages = [confirmed];
+			const { routes } = slotRoutes({
+				slot: { status: 200, body: JSON.stringify(slot) },
+				completion: { status: 201, body: JSON.stringify(completion) },
+			});
+			const { fetchFn } = createRoutingFetch(routes);
+			const list = initSirenReadingList(createAdapterDeps(fetchFn));
+			const result = await list.saveUrl({
+				url: "https://example.com/doc.pdf", title: "Doc",
+				content: { bytes: new ArrayBuffer(2048), mediaType: "application/pdf" },
+			});
+			expect(result).toMatchObject({ ok: true, messages: [confirmed, exhausted], item: { links: [{ rel: "related", ...related }] } });
+		});
+
+		it("keeps a daily-limit refusal at slot creation without attempting a second save", async () => {
+			const { routes } = slotRoutes({
+				slot: { status: 429, body: JSON.stringify({ properties: { code: "daily_save_limit", message: exhausted.content.body }, links: [offered] }) },
+			});
+			const { fetchFn, calls } = createRoutingFetch(routes);
+			const list = initSirenReadingList(createAdapterDeps(fetchFn));
+			const result = await list.saveUrl({
+				url: "https://example.com/doc.pdf", title: "Doc",
+				content: { bytes: new ArrayBuffer(2048), mediaType: "application/pdf" },
+			});
+			expect(result).toEqual({ ok: false, messages: [exhausted], related });
+			expect(calls).toHaveLength(2);
+		});
 
 		it("requests a slot, PUTs the raw bytes to S3 without auth, and completes the save", async () => {
 			const { routes, captured } = slotRoutes();

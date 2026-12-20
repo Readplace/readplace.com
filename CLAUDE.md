@@ -14,6 +14,12 @@ Every change must fix a problem that has been observed — a failing run, a meas
 
 ## Product Constraints
 
+### P0 — an accepted link is immediately visible in the reader's queue
+
+Saving a link is Readplace's primary promise. After the applicable admission checks pass, persist the reader's submitted link and make it visible in their queue before acknowledging the save. The reader can open the original link immediately and after all background retries have failed. Redirect resolution, an HTTP error or timeout, parsing, and summary generation can change the details shown on that entry. They cannot decide whether the reader gets to keep it.
+
+This is an owner requirement from 2026-12-17. Upload → Link reported a Beehiiv link as saved after only dispatching a command. The resolver exhausted its retries and the reader had no card. A regression test for each save entry point must hold the enrichment worker stopped, save a valid URL and read the entry through the normal queue, then exhaust retries and read the same entry again. A later successful resolution must preserve the reader's state and respect intervening removals. [Incident and release gate](./projects/hutch/docs/queue-save-durability-review.md)
+
 ### Imports are self-serve and public
 
 Importing is a top-of-funnel acquisition path: it is reachable **logged out**, not gated behind auth. Do **not** restore the removed "Import Your Data" landing-page card.

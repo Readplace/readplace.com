@@ -55,10 +55,10 @@ import type {
 	SetKindleAddress,
 	SetUserAppearance,
 	SetUserLocale,
+	RecordSystemLocale,
 	SetUserDisplayName,
 	UpdatePassword,
 	MarkAccountDeleted,
-	UserExistsByEmail,
 	VerifyCredentials,
 } from "@packages/provider-contracts/auth";
 import type {
@@ -370,7 +370,7 @@ import { initAddArticleToReadlist, initFileArticleIntoReadlist, initUpsertReadli
 import { initDualAuth, initPresentedSirenBearerAuth } from "./web/dual-auth.middleware";
 import { initMarkdownBearerAuth } from "./web/markdown-bearer-auth.middleware";
 import { initMarkExtensionInstalled } from "./web/mark-extension-installed.middleware";
-import { initHutchReaderLocale } from "./web/reader-locale.middleware";
+import { initHutchReaderLocale, initRecordSystemLocale } from "./web/reader-locale.middleware";
 import { initOAuthRoutes } from "./web/oauth/oauth.routes";
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
 import { Base } from "./web/base.component";
@@ -486,6 +486,7 @@ export interface AppDependencies {
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
 	setUserLocale: SetUserLocale;
+	recordSystemLocale: RecordSystemLocale;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
 	setKindleAddress: SetKindleAddress;
 	setUserDisplayName: SetUserDisplayName;
@@ -565,7 +566,6 @@ export interface AppDependencies {
 	verifyPasswordResetToken: VerifyPasswordResetToken;
 	mintBrowserHandoffCode: MintBrowserHandoffCode;
 	redeemBrowserHandoffCode: RedeemBrowserHandoffCode;
-	userExistsByEmail: UserExistsByEmail;
 	updatePassword: UpdatePassword;
 	baseUrl: string;
 	logError: LogError;
@@ -649,6 +649,7 @@ export interface AppDependencies {
 	adminMfaAttemptRule: RateLimitRule;
 	recrawlServiceToken: string;
 	publishUpdateFetchTimestamp: PublishUpdateFetchTimestamp;
+	readBookSection: import("./providers/reader-book/reader-book").ReadBookSection;
 	readArticleContent: ReadArticleContent;
 	readArticleImage: ReadArticleImage;
 	importSessionStore: ImportSessionStore;
@@ -984,6 +985,7 @@ export function createApp(dependencies: AppDependencies): Express {
 			req.sessionExpiresAt = login.sessionExpiresAt;
 			req.ageLocked = login.ageLocked;
 			req.chosenLocale = login.locale;
+			req.systemLocale = login.systemLocale;
 		}
 		next();
 	});
@@ -1008,6 +1010,7 @@ export function createApp(dependencies: AppDependencies): Express {
 	const markExtensionInstalled = initMarkExtensionInstalled({ secureCookies });
 	app.use(markExtensionInstalled);
 	app.use(initHutchReaderLocale({ secureCookies }));
+	app.use(initRecordSystemLocale({ recordSystemLocale: deps.recordSystemLocale, logger: sessionLogger }));
 
 	const requirePaidFeatures = initRequirePaidFeatures({ getEffectiveAccess });
 	const buildBannerState = initBuildBannerState({
@@ -1568,7 +1571,6 @@ export function createApp(dependencies: AppDependencies): Express {
 	const forgotPasswordRouter = initForgotPasswordRoutes({
 		revokeAllUserOAuthTokens: deps.revokeAllUserOAuthTokens,
 		sendEmail: deps.sendEmail,
-		userExistsByEmail: deps.userExistsByEmail,
 		findUserByEmail: deps.findUserByEmail,
 		updatePassword: deps.updatePassword,
 		destroyUserSessions: deps.destroyUserSessions,
@@ -1646,7 +1648,7 @@ export function createApp(dependencies: AppDependencies): Express {
 				revokeAllUserOAuthTokens: deps.revokeAllUserOAuthTokens,
 				destroyUserSessions: deps.destroyUserSessions,
 				createAgeLockDeletionSchedule: deps.trialScheduler.createAgeLockDeletionSchedule,
-				findEmailByUserId: deps.findEmailByUserId,
+				findUserById: deps.findUserById,
 				createAgeUnlockToken: deps.createAgeUnlockToken,
 				sendEmail: deps.sendEmail,
 				baseUrl: deps.baseUrl,

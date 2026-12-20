@@ -11,3 +11,7 @@ export function isSupportedLocale(value: unknown): value is SupportedLocale {
 export function supportedLocaleOrDefault(tag: string | undefined): SupportedLocale {
 	return tag !== undefined && isSupportedLocale(tag) ? tag : DEFAULT_LOCALE;
 }
+
+export function emailLocaleOf(recipient: { locale?: SupportedLocale; systemLocale?: SupportedLocale }): SupportedLocale {
+	return recipient.locale ?? recipient.systemLocale ?? DEFAULT_LOCALE;
+}

@@ -546,7 +546,7 @@ describe("/developers copy", () => {
 			"stale-href":
 				"If a request to an href or action you kept fails with anything other than a 401, 403 or 422 refusal, such as a 404 or 405, drop your copy, start again from / and retry once.",
 			classes:
-				"An entity's class says what it is: collection and articles on a collection, article on an article, error on a refusal and on a 409, save-articles-result on a save-articles answer, upload-slot on an upload slot, and upload and upload-staged on the upload entry and a staged upload.",
+				"An entity's class says what it is: collection and articles on a collection, article on an article, error on a refusal, save-articles-result on a save-articles answer, upload-slot on an upload slot, and upload and upload-staged on the upload entry and a staged upload.",
 			"past-last": "A page past the last answers 200 with no entities, a prev link and no next link.",
 			"past-last-search": "A search or filter answer redirects to its last page instead.",
 			"offline-prefetch":
@@ -566,16 +566,18 @@ describe("/developers copy", () => {
 				"When the reader has highlighted the article, the document ends with a ## Highlights section: each highlight as a quote, followed by the reader's note when there is one. A quote whose passage changed in the current version ends with (edited in the current version; you highlighted “…”), and one whose passage is gone ends with (not found in the current version).",
 			created:
 				"201: the saved article, with messages to show and a collection link, and a Location header with the same address as the article's self link. Saving a link again answers 201 too, with a message that it was already saved.",
-			conflict:
-				"409: Readplace accepted the save and is still finding the original article behind a wrapper link, such as a redirect or tracking link. It isn't a failure, though the body is an entity of class error: its one warning message says the link is queued. The article appears later. Show the message and don't send the save again: each resubmission starts another save.",
+			wrapper:
+				"Redirects and tracking links also return 201. Readers can open the saved link immediately. The destination, title, excerpt and content can update later. If Readplace can’t resolve the destination, the submitted link stays in the readlist.",
 			"save-articles-parts":
 				"Name each page's part content- followed by the page's index in the manifest, counting from 0, such as content-0. The action's content field names that family of parts and gives each part's maxBytes.",
 			"save-articles-link-only":
 				"A page is saved as a link alone, and still counts as created or merged, when its part is missing, its mediaType isn't HTML or PDF, its bytes say PDF without a PDF header, or its URL isn't an article, such as a webmail page.",
 			"save-articles-keep-position":
 				"Set keepPosition to true on an entry whose link you already sent, to add its page without moving the link: a link the reader already holds keeps its place in All, its read status and where it came from, and claims none of the free plan's daily saves. A link the reader doesn't hold yet is saved as a new one, as an entry without keepPosition is.",
+			"save-allowance":
+				"When less than 25% of the daily allowance for new saves remains, save responses include a warning in properties.messages. Show the latest warning once per batch. For a staged upload, carry the slot’s warning through completion. At zero, the last accepted save still succeeds. A later refusal carries properties.message, code daily_save_limit and Retry-After. A partial batch returns 200 and lists each refused URL in skippedUrls with code daily_save_limit. Any of these responses can include a titled related link. Use its supplied title and href. Older responses may omit notices and links.",
 			"save-articles-result":
-				"The 200 answer is an entity of class save-articles-result. saved, queued, skipped and failed count pages, where saved includes the queued ones. skippedUrls lists each skipped page as {url, code, message}, and tooBig is always an empty list. results holds a {url, outcome, code} for each manifest entry, in manifest order. outcome is created, merged, skipped or failed. code is queued on a page Readplace is still resolving behind a wrapper link, or says why a page was skipped: unsupported_scheme, private_network, malformed_url or private_item.",
+				"The 200 answer is an entity of class save-articles-result. saved counts links already in the readlist, including unresolved redirects. queued remains zero. skipped and failed count pages that weren’t saved. skippedUrls lists each skipped page as {url, code, message}, and tooBig is always an empty list. results holds a {url, outcome, code} for each manifest entry, in manifest order. outcome is created, merged, skipped or failed. For a skipped page, code can be unsupported_scheme, private_network, malformed_url or private_item.",
 			"save-articles":
 				"save-articles files every page into All and records each one as a page the reader chose, so send only pages a reader picked.",
 			"capture-trigger":
@@ -583,11 +585,11 @@ describe("/developers copy", () => {
 			"save-content-link-only":
 				"When content holds the bytes, a mediaType other than HTML or PDF, a URL that isn't an article, or a PDF without a PDF header doesn't refuse the save: it answers 201 and saves the link alone.",
 			"upload-window":
-				"The slot answers 200. Submit save-uploaded-content within 30 minutes of finishing the upload: after that it answers 422 upload-not-found, and you start again with a new slot. A size request for a wrapper link whose original article Readplace can't find yet answers 422 original-unresolved, where sending the bytes in content would answer 409.",
+				"The slot answers 200. Submit save-uploaded-content within 30 minutes of finishing the upload: after that it answers 422 upload-not-found, and you start again with a new slot. For a redirect or tracking link, the upload stays with the submitted URL while Readplace finds its destination.",
 			"upload-slot":
 				"A file saved through an upload slot counts as a capture the reader chose, whatever captureTrigger the save-content request sent, so use one only for a file a reader picked.",
 			"save-content-refusals":
-				"A refused save-content answers 422 with an error entity and a fallback save-article action that saves the link alone. The codes are invalid-save-content, capture-not-allowed, unsupported-media-type, content-too-large, original-unresolved, upload-not-found and not-a-pdf, which save-uploaded-content answers when the uploaded file isn't a PDF. capture-not-allowed, for a URL that isn't an article, and unsupported-media-type come only from a request that sends size or completes an upload. With the bytes in content, the same cases answer 201 and save the link alone.",
+				"A refused save-content answers 422 with an error entity and a fallback save-article action that saves the link alone. The codes are invalid-save-content, capture-not-allowed, unsupported-media-type, content-too-large, upload-not-found and not-a-pdf, which save-uploaded-content answers when the uploaded file isn't a PDF. capture-not-allowed, for a URL that isn't an article, and unsupported-media-type come only from a request that sends size or completes an upload. With the bytes in content, the same cases answer 201 and save the link alone.",
 			redirects:
 				"Follow every redirect yourself, sending the token and the Accept header again. Some HTTP clients drop Authorization when they follow a redirect, and the API then answers 401.",
 			"field-limits":

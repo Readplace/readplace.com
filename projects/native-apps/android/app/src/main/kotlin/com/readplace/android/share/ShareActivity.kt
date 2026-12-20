@@ -1,8 +1,12 @@
 package com.readplace.android.share
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -29,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +59,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.readplace.android.BuildConfig
 import com.readplace.android.R
+import com.readplace.android.app.CaptureEnding
+import com.readplace.android.app.ReaderOfflineSource
+import com.readplace.android.app.ReaderSessionMint
+import com.readplace.android.app.ReaderSheet
 import com.readplace.android.app.HtmlCaptor
 import com.readplace.android.app.LocalBrandColors
 import com.readplace.android.app.LocalIsDarkTheme
@@ -73,6 +82,7 @@ import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.Translations
 import com.readplace.android.core.UnseenSave
 import com.readplace.android.core.UploadJobStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,7 +100,8 @@ class ShareActivity : ComponentActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		val saver = makeSaver()
+		val api = makeApi()
+		val saver = makeSaver(api)
 		setContent {
 			ReadplaceTheme {
 				ShareSheet(
@@ -99,12 +110,48 @@ class ShareActivity : ComponentActivity() {
 					onDismiss = hold::end,
 					onEnded = ::finish,
 				)
+				sheet.opened?.let { link ->
+					ReaderSheet(
+						readerUrl = link.url,
+						mintSession = {
+							try {
+								ReaderSessionMint.Minted(api.bootstrapSession(link.session))
+							} catch (cancelled: CancellationException) {
+								throw cancelled
+							} catch (_: Exception) {
+								ReaderSessionMint.Failed
+							}
+						},
+						offlineSource = { ReaderOfflineSource.Missing },
+						onLoadChanged = { _, _ -> },
+						reduceMotion = true,
+						onMarkedRead = { sheet.opened = null },
+						onStatusChanged = {},
+						onCaptureBlocked = { CompletableDeferred(CaptureEnding.NotCopied) },
+						claimAutomaticCapture = { false },
+						onCaptureAvailable = { CompletableDeferred(CaptureEnding.NotCopied) },
+						onClose = { sheet.opened = null },
+						onLogout = { hold.end() },
+						onOpenExternally = ::openExternal,
+						translations = translations,
+					)
+				}
 			}
 		}
 		lifecycleScope.launch { runJourney(saver) }
 	}
 
-	private fun makeSaver(): SaveSharedPage {
+	private fun openExternal(url: String) {
+		val target = Uri.parse(url)
+		if (target.scheme != "https" && target.scheme != "http") return
+		try {
+			startActivity(Intent(Intent.ACTION_VIEW, target))
+		} catch (_: ActivityNotFoundException) {
+			Toast.makeText(this, R.string.share_browser_unavailable, Toast.LENGTH_LONG).show()
+		}
+	}
+
+	private fun makeApi(): ReadplaceApi {
 		val credentials = ProcessCredentials.of(this)
 		val http = OkHttpClient.Builder()
 			.addNetworkInterceptor(NativeCleartextPolicy.forEnvironment(AppConfig.serverEnvironment))
@@ -112,6 +159,17 @@ class ShareActivity : ComponentActivity() {
 			.cache(DiscoveryHttpCache(cacheDir).cache)
 			.build()
 		val nativeUserAgent = AppConfig.nativeUserAgent(BuildConfig.VERSION_CODE, Build.VERSION.RELEASE)
+		return ReadplaceApi(
+			baseUrl = AppConfig.serverBaseUrl,
+			client = http,
+			oauth = credentials.oauth,
+			nativeUserAgent = nativeUserAgent,
+			ioDispatcher = Dispatchers.IO,
+		)
+	}
+
+	private fun makeSaver(api: ReadplaceApi): SaveSharedPage {
+		val credentials = ProcessCredentials.of(this)
 		val shareTarget = ShareTarget(
 			PreferenceReaderChoiceStorage(
 				getSharedPreferences(PreferenceReaderChoiceStorage.PREFERENCES_NAME, Context.MODE_PRIVATE),
@@ -119,13 +177,7 @@ class ShareActivity : ComponentActivity() {
 		)
 		return SaveSharedPage(
 			store = credentials.store,
-			api = ReadplaceApi(
-				baseUrl = AppConfig.serverBaseUrl,
-				client = http,
-				oauth = credentials.oauth,
-				nativeUserAgent = nativeUserAgent,
-				ioDispatcher = Dispatchers.IO,
-			),
+			api = api,
 			oauth = credentials.oauth,
 			captor = HtmlCaptor(this) { findViewById(android.R.id.content) },
 			jobs = UploadJobStore(filesDir, Dispatchers.IO),
@@ -171,8 +223,10 @@ class ShareActivity : ComponentActivity() {
 					// costs nothing the reader was promised.
 					sheet.canDismiss = true
 				},
+				onRelated = { sheet.related = it },
 				onStillSaving = { sheet.status = getString(R.string.share_progress_still_saving) },
 			)
+			hold.waitsForDismissal = sheet.related != null
 			sheet.outcome = outcome
 			sheet.canDismiss = true
 		}
@@ -186,6 +240,8 @@ internal class ShareSheetState(initialStatus: String) {
 	var notice by mutableStateOf<List<ServerMessage>>(emptyList())
 	var outcome by mutableStateOf<SaveSharedOutcome?>(null)
 
+	var related by mutableStateOf<ShareRelatedLink?>(null)
+	var opened by mutableStateOf<ShareRelatedLink?>(null)
 	var canDismiss by mutableStateOf(false)
 	var ended by mutableStateOf(false)
 
@@ -238,7 +294,7 @@ internal fun ShareSheet(
 			color = MaterialTheme.colorScheme.surface,
 		) {
 			Column(
-				modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
+				modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
 				horizontalAlignment = Alignment.CenterHorizontally,
 				verticalArrangement = Arrangement.spacedBy(16.dp),
 			) {
@@ -280,6 +336,15 @@ internal fun ShareSheet(
 							color = MaterialTheme.colorScheme.onSurfaceVariant,
 							textAlign = TextAlign.Center,
 						)
+					}
+				}
+				val related = sheet.related
+				if (status != null && related != null) {
+					Column(horizontalAlignment = Alignment.CenterHorizontally) {
+						Button(onClick = { sheet.opened = related }, modifier = Modifier.heightIn(min = 48.dp)) {
+							Text(related.title)
+						}
+						TextButton(onClick = onDismiss) { Text(stringResource(R.string.share_done)) }
 					}
 				}
 			}

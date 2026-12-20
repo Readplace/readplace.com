@@ -1,4 +1,4 @@
-import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
+import { initMembershipForUrl } from "./dynamodb-queue-row-keys";
 import { EmailLinkOrdinalSchema } from "@packages/domain/inbox";
 import {
 	READLIST_FIT_OVERRIDES_KEPT,
@@ -146,13 +146,16 @@ export function initDynamoDbReadlistFitOverrides(deps: {
 	};
 
 	const recordReadlistRemoval = initRecordReadlistRemoval(deps);
+	const membershipForUrl = initMembershipForUrl(deps);
 
 	const deleteReadlistArticleByUrl: DeleteReadlistArticleByUrl = async ({ userId, readlist, url }) => {
 		await recordReadlistRemoval({ userId, readlist, url });
+		const partition = readlistPartitionValue({ userId, readlist });
+		const { key } = await membershipForUrl(userId, url, partition);
 		const outcome = await writeIfCondition(() => keys.delete({
 			Key: {
-				userId: readlistPartitionValue({ userId, readlist }),
-				url: ArticleResourceUniqueId.parse(url).value,
+				userId: partition,
+				url: key,
 			},
 			ConditionExpression: "attribute_exists(savedAt)",
 		}));

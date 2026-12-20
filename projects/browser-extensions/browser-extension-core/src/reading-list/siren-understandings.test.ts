@@ -295,6 +295,39 @@ describe("save-content action", () => {
 		});
 	});
 
+	it.each([201, 429])("surfaces the URL fallback's notice on %i", async (status) => {
+		const messages = [{ type: "warning", content: { type: "text/html", body: "No saves left." } }];
+		const { fetchFn } = createRoutingFetch({
+			"GET http://localhost:3000/queue": { status: 200, body: collectionWithSaveContentResponse() },
+			"POST http://localhost:3000/queue/save-content": {
+				status: 422,
+				body: JSON.stringify({
+					properties: { code: "unsupported-media-type", message: "Unsupported" },
+					actions: [{ name: "save-article", href: "/queue", method: "POST" }],
+				}),
+			},
+			"POST http://localhost:3000/queue": {
+				status,
+				body: JSON.stringify({
+					properties: status === 201 ? { id: "article-1", messages } : { code: "daily_save_limit", message: "No saves left." },
+					links: [{ rel: ["related"], title: "View plans", href: "/choose" }],
+				}),
+			},
+		});
+		const collection = await initExtension(createUnderstandingsWithSaveContent(), createDeps(fetchFn))();
+		const result = collection.actions["save-content"]({
+			url: "https://example.com/article",
+			mediaType: "text/html",
+			contentBase64: bytesToBase64(new TextEncoder().encode("<html>content</html>")),
+		});
+		const related = { title: "View plans", href: "http://localhost:3000/choose" };
+		if (status === 201) {
+			await expect(result).resolves.toMatchObject({ messages, items: [{ links: [{ rel: "related", ...related }] }] });
+		} else {
+			await expect(result).rejects.toMatchObject({ notice: { messages, related } });
+		}
+	});
+
 	it("keeps a valid fallback action when the error body carries a malformed sibling, so one bad control cannot discard the whole refusal", async () => {
 		const savedAt = "2026-01-15T10:00:00.000Z";
 		const { fetchFn, calls } = createRoutingFetch(
