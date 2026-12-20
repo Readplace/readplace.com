@@ -90,6 +90,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 		initHighlightRoutes(
 			{
 				readArticleContent: deps.readArticleContent,
+				readBookHighlightSource: deps.readBookHighlightSource,
 				readCanonicalSnapshot: deps.readCanonicalSnapshot,
 				createReaderHighlight: deps.createReaderHighlight,
 				deleteHighlight: deps.deleteHighlight,

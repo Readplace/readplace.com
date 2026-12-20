@@ -77,6 +77,8 @@ import { type EffectiveAccess, initGetEffectiveAccess, isDailyLimited } from "@p
 
 interface TestAppOverrides {
 	readBookSection?: Parameters<typeof createApp>[0]["readBookSection"];
+	readBookHighlightSource?: Parameters<typeof createApp>[0]["readBookHighlightSource"];
+	readArticleContent?: Parameters<typeof createApp>[0]["readArticleContent"];
 	bulkArticles?: Parameters<typeof createApp>[0]["bulkArticles"];
 	isDailyLimited?: (access: EffectiveAccess) => boolean;
 	drawRandomByte?: () => number;
@@ -272,6 +274,7 @@ function flattenFixtureToAppDependencies(
 		recordEngagementActivity: fixture.engagementStarter.recordEngagementActivity,
 		markRelatedDismissed: fixture.articleStore.markRelatedDismissed,
 		readBookSection: async () => undefined,
+		readBookHighlightSource: async () => undefined,
 		readArticleContent: fixture.articleStore.readArticleContent,
 		findItemOwner: fixture.articleStore.findItemOwner,
 		readArticleImage: initReadArticleImageByIdentity({

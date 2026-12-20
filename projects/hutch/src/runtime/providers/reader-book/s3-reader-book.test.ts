@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { type GetObjectCommand, NoSuchKey, type PutObjectCommand } from "@aws-sdk/client-s3";
-import { initS3ReaderBook, type ReaderBook } from "./s3-reader-book";
+import { bookTextHash, initS3ReaderBook, type ReaderBook } from "./s3-reader-book";
 
 const location = { bucket: "content", key: "sources/candidate.html" };
 const indexKey = "sources/candidate.html.reader-v1/index.json";
 const pagesKey = "sources/candidate.html.reader-v1/pages.html";
+const textKey = "sources/candidate.html.reader-v1/text.txt";
 
 function inMemoryBucket() {
 	const objects = new Map<string, Buffer>();
@@ -33,7 +34,7 @@ describe("initS3ReaderBook", () => {
 	it("publishes the index last and fetches only the requested section's UTF-8 bytes", async () => {
 		const { writeBook, readSection, objects, reads } = inMemoryBucket();
 		const book: ReaderBook = { pages: ["猫", "📚é", "end"], anchors: [["books", 2]], outlineHtml: "<ol>Books</ol>" };
-		await writeBook({ ...location, book });
+		await writeBook({ ...location, book, text: undefined });
 		assert.deepEqual([...objects.keys()], [pagesKey, indexKey]);
 		assert.equal(objects.get(pagesKey)?.toString(), "猫📚éend");
 		assert.deepEqual(await readSection({ ...location, requested: 2 }), {
@@ -48,7 +49,7 @@ describe("initS3ReaderBook", () => {
 
 	it("serves the first section when omitted or out of bounds, and includes the last byte of the last section", async () => {
 		const { writeBook, readSection } = inMemoryBucket();
-		await writeBook({ ...location, book: { pages: ["start", "end"], anchors: [], outlineHtml: "" } });
+		await writeBook({ ...location, book: { pages: ["start", "end"], anchors: [], outlineHtml: "" }, text: undefined });
 		for (const requested of [undefined, 0, 1.5, 3]) {
 			const section = await readSection({ ...location, requested });
 			assert.equal(section?.current, 1);
@@ -61,7 +62,7 @@ describe("initS3ReaderBook", () => {
 		const { writeBook, readSection, objects } = inMemoryBucket();
 		const first = { ...location, requested: 1 };
 		assert.equal(await readSection(first), undefined);
-		await writeBook({ ...location, book: { pages: ["start", "end"], anchors: [], outlineHtml: "" } });
+		await writeBook({ ...location, book: { pages: ["start", "end"], anchors: [], outlineHtml: "" }, text: undefined });
 		objects.delete(pagesKey);
 		assert.equal(await readSection(first), undefined);
 	});
@@ -75,8 +76,43 @@ describe("initS3ReaderBook", () => {
 				throw new Error("SlowDown");
 			},
 		});
-		await assert.rejects(writeBook({ ...location, book: { pages: ["start", "end"], anchors: [], outlineHtml: "" } }), /SlowDown/);
+		await assert.rejects(writeBook({ ...location, book: { pages: ["start", "end"], anchors: [], outlineHtml: "" }, text: undefined }), /SlowDown/);
 		assert.deepEqual(writes, [pagesKey]);
+	});
+
+	it("publishes the normalised text before the index and reads it only on request", async () => {
+		const { writeBook, readSection, readText, objects, reads } = inMemoryBucket();
+		const book: ReaderBook = { pages: ["<p>One</p>", "<p>Two</p>"], anchors: [], outlineHtml: "" };
+		const text = { text: "One\nTwo", ranges: [{ start: 0, end: 3 }, { start: 4, end: 7 }], canonical: { contentHash: "hash", candidateId: "candidate" } };
+		await writeBook({ ...location, book, text });
+		assert.deepEqual([...objects.keys()], [pagesKey, textKey, indexKey]);
+		const index = { ranges: text.ranges, textHash: bookTextHash(text.text), canonical: { contentHash: "hash", candidateId: "candidate" } };
+		assert.deepEqual((await readSection({ ...location, requested: 2 }))?.text, index);
+		assert.deepEqual(reads.map(({ input }) => input.Key), [indexKey, pagesKey]);
+		assert.deepEqual(await readText(location), { text: text.text, index });
+		assert.deepEqual(reads.map(({ input }) => [input.Key, input.Range]).slice(2), [[indexKey, undefined], [textKey, undefined]]);
+		await writeBook({ ...location, book, text: { ...text, canonical: { contentHash: "hash", candidateId: undefined } } });
+		assert.deepEqual((await readText(location))?.index.canonical, { contentHash: "hash", candidateId: undefined });
+		await writeBook({ ...location, book, text: { ...text, canonical: undefined } });
+		assert.equal((await readText(location))?.index.canonical, undefined);
+	});
+
+	it("keeps the whole-document path for indexes without text, partial ranges, or a text that does not match", async () => {
+		const { writeBook, readSection, readText, objects } = inMemoryBucket();
+		const book: ReaderBook = { pages: ["<p>One</p>", "<p>Two</p>"], anchors: [], outlineHtml: "" };
+		await writeBook({ ...location, book, text: undefined });
+		assert.equal((await readSection({ ...location, requested: 1 }))?.text, undefined);
+		assert.equal(await readText(location), undefined);
+		await writeBook({ ...location, book, text: { text: "One\nTwo", ranges: [{ start: 0, end: 3 }, { start: 4, end: 7 }], canonical: undefined } });
+		objects.set(textKey, Buffer.from("One\nTwo, edited"));
+		assert.equal(await readText(location), undefined);
+		const index = JSON.parse(String(objects.get(indexKey)));
+		objects.set(indexKey, Buffer.from(JSON.stringify({ ...index, text: { ...index.text, ranges: [[0, 3]] } })));
+		assert.equal((await readSection({ ...location, requested: 1 }))?.text, undefined);
+		assert.equal(await readText(location), undefined);
+		objects.clear();
+		assert.equal(await readText(location), undefined);
+		await assert.rejects(writeBook({ ...location, book, text: { text: "", ranges: [], canonical: undefined } }));
 	});
 
 	it("propagates storage failures", async () => {
@@ -87,5 +123,15 @@ describe("initS3ReaderBook", () => {
 			put: async () => assert.fail("a read should not write to S3"),
 		});
 		await assert.rejects(readSection({ ...location, requested: 1 }), /SlowDown/);
+	});
+
+	it("propagates text read failures", async () => {
+		const { readText } = initS3ReaderBook({
+			get: async () => {
+				throw new Error("SlowDown");
+			},
+			put: async () => assert.fail("a read should not write to S3"),
+		});
+		await assert.rejects(readText(location), /SlowDown/);
 	});
 });

@@ -64,6 +64,7 @@ import { requestCanCapture } from "../../onboarding/capture-capable-request";
 import { OFFLINE_READER_SCRIPT } from "../../shared/offline-reader/offline-reader-script";
 import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
 import { renderBookContinuation } from "../../shared/article-body/reader-slot/reader-ready.component";
+import { bookSectionHighlights } from "../../shared/article-body/reader-slot/section-highlights";
 import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
 import type { ReaderSectionInput } from "../../shared/article-body/reader-slot/section-pages";
 import { ARTICLE_VERSION_HEADER, OFFLINE_REQUEST_HEADER, READER_SECTION_HEADER } from "../../shared/offline-reader/offline-cache";
@@ -357,16 +358,28 @@ export function initReaderPageRoutes(deps: Pick<
 
 	const loadSection = async (req: Request<{ id: string }>, article: SavedArticle) => {
 		const section = ownerReaderSection(req, article);
-		const highlightRows = article.bookmark !== undefined ? [] : await deps.listArticleHighlights({
-			userId: article.userId, url: ArticleResourceUniqueId.parse(article.url).value,
+		const [highlightRows, part] = await Promise.all([
+			article.bookmark !== undefined ? [] : deps.listArticleHighlights({
+				userId: article.userId, url: ArticleResourceUniqueId.parse(article.url).value,
+			}),
+			article.metadata.wordCount >= BOOK_MINIMUM_WORDS && !isNativeSurface(req) && req.get(OFFLINE_REQUEST_HEADER) !== "1"
+				? deps.readBookSection({ url: article.url, requested: section.requested, viewer: viewerFor(req.userId) })
+				: undefined,
+		]);
+		if (part === undefined) return { highlightRows, section, content: undefined };
+		if (highlightRows.length === 0) return { highlightRows, section: { ...section, book: part.book }, content: part.content };
+		const highlights = bookSectionHighlights({
+			url: article.url,
+			appOrigin: deps.appOrigin,
+			content: part.content,
+			book: part.book,
+			rows: highlightRows,
+			snapshot: await deps.readCanonicalSnapshot(article.url),
+			readerPath: section.readerPath,
 		});
-		// Personal marks refer to the complete canonical text. Keep the existing
-		// placement path for those readers until ranges can be projected locally.
-		const part = article.metadata.wordCount >= BOOK_MINIMUM_WORDS &&
-			!isNativeSurface(req) && req.get(OFFLINE_REQUEST_HEADER) !== "1" && highlightRows.length === 0
-			? await deps.readBookSection({ url: article.url, requested: section.requested, viewer: viewerFor(req.userId) })
-			: undefined;
-		return { highlightRows, section: { ...section, book: part?.book }, content: part?.content };
+		if (highlights === undefined) return { highlightRows, section, content: undefined };
+		const revision = withHighlightsVersion({ contentVersion: part.book.revision, highlights: highlightRows });
+		return { highlightRows, section: { ...section, book: { ...part.book, revision }, highlights }, content: part.content };
 	};
 
 	const openBody = async (req: Request<{ id: string }>, article: SavedArticle) => {
@@ -391,13 +404,14 @@ export function initReaderPageRoutes(deps: Pick<
 		const revision = req.get(CONTINUE_BOOK_HEADER);
 		if (revision !== undefined && req.method === "GET" && req.get("HX-Request") === "true") {
 			if (result.kind !== "article") return { kind: "continuation", html: undefined };
-			const { section, content } = await loadSection(req, result.article);
+			const { section, content, highlightRows } = await loadSection(req, result.article);
 			if (!content || section.book?.revision !== revision || section.book.current !== section.requested) {
 				return { kind: "continuation", html: undefined };
 			}
 			const { url } = result.article;
 			return { kind: "continuation", html: renderBookContinuation({
 				appOrigin: deps.appOrigin, url, readerSection: section, content, presentation: readerPresentationFor(url),
+				highlights: { rows: highlightRows, canonicalContentHash: undefined, scope: undefined, share: undefined },
 			}) };
 		}
 

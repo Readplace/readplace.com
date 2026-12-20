@@ -5,7 +5,9 @@ interface BookReadingDeps {
 }
 
 function localizeChapters(document: Document): void {
-	const remote = document.querySelectorAll<HTMLAnchorElement>('#table-of-contents .table-of-contents__link:not([href^="#"])');
+	const remote = document.querySelectorAll<HTMLAnchorElement>(
+		'#table-of-contents .table-of-contents__link:not([href^="#"]), .highlights-rail__jump:not([href^="#"])',
+	);
 	for (const link of remote) {
 		const id = decodeURIComponent(link.hash.slice(1));
 		if (!document.getElementById(id)?.closest("[data-book-page]")) continue;
