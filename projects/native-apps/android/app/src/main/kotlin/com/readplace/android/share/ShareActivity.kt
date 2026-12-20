@@ -52,6 +52,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +68,7 @@ import com.readplace.android.app.ReaderSheet
 import com.readplace.android.app.HtmlCaptor
 import com.readplace.android.app.LocalBrandColors
 import com.readplace.android.app.LocalIsDarkTheme
+import com.readplace.android.app.MediaUploads
 import com.readplace.android.app.PreferenceReaderChoiceStorage
 import com.readplace.android.app.ProcessCredentials
 import com.readplace.android.app.ReadplaceTheme
@@ -82,10 +85,14 @@ import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.Translations
 import com.readplace.android.core.UnseenSave
 import com.readplace.android.core.UploadJobStore
+import com.readplace.android.core.media.MediaUploadId
+import com.readplace.android.media.SharedFileSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -98,8 +105,11 @@ class ShareActivity : ComponentActivity() {
 	private val translations by lazy { ResourceTranslations(resources) }
 	private val hold = ShareSheetHold(holdDuration = 3.seconds)
 
+	private var uploadId: MediaUploadId? = null
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		uploadId = savedInstanceState?.getString(UPLOAD_ID_KEY)?.let(::MediaUploadId)
 		val api = makeApi()
 		val saver = makeSaver(api)
 		setContent {
@@ -139,6 +149,33 @@ class ShareActivity : ComponentActivity() {
 			}
 		}
 		lifecycleScope.launch { runJourney(saver) }
+	}
+
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		uploadId?.let { outState.putString(UPLOAD_ID_KEY, it.raw) }
+	}
+
+	private fun makeFileSender(): SendSharedFile {
+		val uploads = MediaUploads.of(this)
+		return SendSharedFile(
+			tokens = ProcessCredentials.of(this).store,
+			store = uploads.store,
+			schedule = uploads.scheduler::schedule,
+			now = System::currentTimeMillis,
+		)
+	}
+
+	private suspend fun followFile(start: SharedFileStart) {
+		uploadId = (start as? SharedFileStart.Scheduled)?.id
+		val store = MediaUploads.of(this).store
+		val following = lifecycleScope.launch {
+			store.snapshots.collect { snapshot -> sheet.file = SharedFileView.of(start, snapshot, translations) }
+		}
+		sheet.canDismiss = true
+		hold.untilSettledAndRead(Job().apply { complete() })
+		following.cancel()
+		sheet.ended = true
 	}
 
 	private fun openExternal(url: String) {
@@ -206,8 +243,14 @@ class ShareActivity : ComponentActivity() {
 	}
 
 	private suspend fun runJourney(saver: SaveSharedPage) {
+		uploadId?.let { return followFile(makeFileSender().reattach(it)) }
 		sheet.status = getString(R.string.share_progress_saving)
-		val shared = ShareExtractor.extract(ShareIntentReader(contentResolver).read(intent))
+		val reader = ShareIntentReader(contentResolver, SharedFileSource(this)::facts)
+		val shared = withContext(Dispatchers.IO) { ShareExtractor.extract(reader.read(intent)) }
+		shared?.mediaFile?.let { file ->
+			sheet.status = getString(R.string.share_file_checking)
+			return followFile(makeFileSender().start(file))
+		}
 
 		val sharedPdf = shared?.pdf?.let { pdf ->
 			suspend { pdf.bytes(maxBytes = ReadplaceApi.DEFAULT_MAX_EXTERNAL_CONTENT_BYTES) }
@@ -235,10 +278,13 @@ class ShareActivity : ComponentActivity() {
 	}
 }
 
+private const val UPLOAD_ID_KEY = "com.readplace.android.share.UPLOAD_ID"
+
 internal class ShareSheetState(initialStatus: String) {
 	var status by mutableStateOf(initialStatus)
 	var notice by mutableStateOf<List<ServerMessage>>(emptyList())
 	var outcome by mutableStateOf<SaveSharedOutcome?>(null)
+	var file by mutableStateOf<SharedFileView?>(null)
 
 	var related by mutableStateOf<ShareRelatedLink?>(null)
 	var opened by mutableStateOf<ShareRelatedLink?>(null)
@@ -261,7 +307,9 @@ internal fun ShareSheet(
 ) {
 	val brand = LocalBrandColors.current
 	val haptics = LocalHapticFeedback.current
+	val file = sheet.file
 	val status = sheet.outcome?.let { ShareStatusPresentation.of(it, translations) }
+		?: (file as? SharedFileView.Ended)?.status
 
 	BackHandler { if (sheet.canDismiss) onDismiss() }
 
@@ -298,6 +346,10 @@ internal fun ShareSheet(
 				horizontalAlignment = Alignment.CenterHorizontally,
 				verticalArrangement = Arrangement.spacedBy(16.dp),
 			) {
+				if (file is SharedFileView.Uploading) {
+					MediaSendCard(file)
+					return@Column
+				}
 				if (status == null) {
 					CircularProgressIndicator(
 						modifier = Modifier.size(44.dp),
@@ -322,6 +374,11 @@ internal fun ShareSheet(
 						text = status?.message ?: sheet.status,
 						style = MaterialTheme.typography.titleMedium,
 						textAlign = TextAlign.Center,
+						modifier = if (file is SharedFileView.Ended) {
+							Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+						} else {
+							Modifier
+						},
 					)
 					// A secondary caption below the title, in the app's footnote/secondary
 					// house style.

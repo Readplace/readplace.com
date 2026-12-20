@@ -2,6 +2,7 @@ package com.readplace.android.core
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -10,6 +11,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.CacheControl
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.FormBody
@@ -29,6 +32,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.ProtocolException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 sealed class ApiError(message: String) : Exception(message) {
 	class NoToken : ApiError("Not signed in. Open Readplace and sign in first.")
@@ -106,6 +112,8 @@ class ReadlistPage(collection: SirenCollection, val chain: List<String>, val sir
 	val appearance: String?
 	val hint: CollectionHint?
 
+	val uploadHref: String?
+
 	init {
 		articles = collection.entities.orEmpty().mapNotNull { Article.of(it) }
 		val links = collection.links.orEmpty()
@@ -114,6 +122,7 @@ class ReadlistPage(collection: SirenCollection, val chain: List<String>, val sir
 		nextIsOfflinePrefetch = next?.classes.orEmpty().contains("offline-prefetch")
 		homeHref = links.firstOrNull { it.rel.contains("home") }?.href
 		rootHref = links.firstOrNull { it.rel.contains("root") }?.href
+		uploadHref = links.firstOrNull { it.rel.contains("upload") }?.href
 		val actionAffordances = collection.actions.orEmpty().mapNotNull { Affordance.of(it) }
 		val linkAffordances = links.mapNotNull { Affordance.of(it) }
 		affordances = actionAffordances + linkAffordances
@@ -218,6 +227,11 @@ class ReadplaceApi(
 		.followSslRedirects(true)
 		.build()
 
+	private val confirmHttp: OkHttpClient = http.newBuilder()
+		.readTimeout(CONFIRM_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+		.retryOnConnectionFailure(false)
+		.build()
+
 	/** What the server said about an accepted save: the article it created or
 	 * bumped, and the confirmation it wants the reader told — empty on a server
 	 * that predates the channel, in which case the sheet keeps its own copy. */
@@ -243,14 +257,14 @@ class ReadplaceApi(
 		val request = Request.Builder().url(url).get()
 		if (cacheControl != null) request.cacheControl(cacheControl)
 		if (asPrefetch) request.header(ReaderPrefetch.PURPOSE_HEADER, ReaderPrefetch.PURPOSE_VALUE)
-		val answer = send(request.build())
+		val answer = send(request.build(), followRedirects = true)
 		if (answer.status != 200) throw apiError(answer)
 		val chain = listOf(path ?: "/") + answer.hops.map { hrefOf(it) }
 		return ReadlistPage(decodeSiren(answer, SirenDecoding::collection), chain = chain, sirenBody = answer.body, isStoredCopy = false)
 	}
 
 	suspend fun loadArticle(href: String): Article {
-		val answer = send(Request.Builder().url(absoluteUrl(href)).get().build())
+		val answer = send(Request.Builder().url(absoluteUrl(href)).get().build(), followRedirects = true)
 		if (answer.status != 200) throw apiError(answer)
 		return Article.of(decodeSiren(answer, SirenDecoding::entity)) ?: throw ApiError.Decoding()
 	}
@@ -277,7 +291,7 @@ class ReadplaceApi(
 			val value = declared.value ?: continue
 			fields[declared.name] = value
 		}
-		val answer = send(invocationRequest(action, fields))
+		val answer = send(invocationRequest(action, fields), followRedirects = true)
 		if (answer.status !in 200..399) throw apiError(answer)
 		return postActionCollection(answer)
 	}
@@ -290,6 +304,7 @@ class ReadplaceApi(
 					action,
 					mapOf("ageRange" to range.wire, "parentalApproval" to approval.wire),
 				),
+				followRedirects = true,
 			)
 		} catch (error: CancellationException) {
 			throw error
@@ -348,7 +363,7 @@ class ReadplaceApi(
 		// Snapshot the jar before the request so `sessionCookies` can tell a cookie
 		// this mint sets apart from one an earlier request already left behind.
 		val priorCookies = http.cookieJar.loadForRequest(url).map { CookieIdentity(it) }.toSet()
-		val answer = send(request)
+		val answer = send(request, followRedirects = true)
 		if (answer.status !in 200..299) throw apiError(answer)
 		val cookies = sessionCookies(answer, url, priorCookies)
 		if (cookies.isEmpty()) throw ApiError.Decoding()
@@ -512,7 +527,7 @@ class ReadplaceApi(
 			contentType = action.type ?: "application/json",
 			body = JsonObject(body),
 		).newBuilder().header("Prefer", "return=representation").build()
-		val answer = send(request)
+		val answer = send(request, followRedirects = true)
 		if (answer.status != 201 && answer.status != 200) throw apiError(answer, onLinks)
 		val entity = decodeSiren(answer, SirenDecoding::entity)
 		val article = Article.of(entity) ?: throw ApiError.Decoding()
@@ -544,8 +559,59 @@ class ReadplaceApi(
 			}
 			.header("Content-Type", contentType)
 			.build()
-		val answer = send(request)
+		val answer = send(request, followRedirects = true)
 		if (answer.status !in 200..299) throw apiError(answer)
+	}
+
+	// endregion
+
+	// region File uploads
+
+	suspend fun uploadEntry(href: String): UploadEntry {
+		val answer = send(Request.Builder().url(absoluteUrl(href)).get().build(), followRedirects = true)
+		if (answer.status != 200) throw uploadRefused(answer)
+		return decodeSiren(answer, MediaUploadDecoding::entry)
+	}
+
+	suspend fun stageUpload(action: SirenAction, fileName: String, byteLength: Long): StagedUpload {
+		val filled = mapOf(FILE_NAME_FIELD to fileName, BYTE_LENGTH_FIELD to byteLength.toString())
+		val fields = LinkedHashMap<String, String>()
+		for (declared in action.fields.orEmpty()) {
+			val value = filled[declared.name] ?: declared.value ?: continue
+			fields[declared.name] = value
+		}
+		val answer = send(invocationRequest(action, fields), followRedirects = true)
+		if (answer.status != 200) throw uploadRefused(answer)
+		return decodeSiren(answer, MediaUploadDecoding::staged)
+	}
+
+	suspend fun confirmUpload(action: SirenAction) {
+		val request = Request.Builder().url(absoluteUrl(action.href)).method(action.method, emptyBodyFor(action.method)).build()
+		val answer = send(request, followRedirects = false, transport = confirmHttp)
+		if (answer.status != 303) throw uploadRefused(answer)
+	}
+
+	suspend fun uploadState(selfHref: String): UploadState {
+		val answer = send(Request.Builder().url(absoluteUrl(selfHref)).get().build(), followRedirects = false)
+		return when (answer.status) {
+			200 -> UploadState.Staged(decodeSiren(answer, MediaUploadDecoding::staged))
+			303 -> UploadState.Accepted
+			422 -> UploadState.Failed(uploadRefused(answer))
+			404 -> UploadState.Gone
+			else -> throw uploadRefused(answer)
+		}
+	}
+
+	private fun uploadRefused(answer: Answer): UploadRefused {
+		val properties = (jsonElementOf(answer.body) as? JsonObject)?.get("properties") as? JsonObject
+		val error = jsonElementOf(answer.body)?.let { SirenDecoding.errorBody(it) }?.properties
+		val retryAt = (properties?.get("retryAt") as? JsonPrimitive)?.takeIf { it.isString }?.content
+		return UploadRefused(
+			status = answer.status,
+			code = error?.code,
+			messages = error?.messages.orEmpty().filter { it.isRenderable },
+			retryAt = retryAt,
+		)
 	}
 
 	// endregion
@@ -556,7 +622,12 @@ class ReadplaceApi(
 		val contentType: String? get() = headers["Content-Type"]
 	}
 
-	private suspend fun send(request: Request, refreshed: OAuth.Snapshot? = null): Answer {
+	private suspend fun send(
+		request: Request,
+		followRedirects: Boolean,
+		transport: OkHttpClient = http,
+		refreshed: OAuth.Snapshot? = null,
+	): Answer {
 		val credentials = oauth.snapshot() ?: throw ApiError.NoToken()
 		if (refreshed != null && credentials != refreshed) throw OAuthError.SessionChanged()
 		val authed = request.newBuilder()
@@ -570,9 +641,13 @@ class ReadplaceApi(
 			.header(AppConfig.SAVE_CONTINUITY_HEADER, AppConfig.SAVE_CONTINUITY_BACKGROUND)
 			.header("User-Agent", nativeUserAgent)
 			.build()
-		val answer = withContext(ioDispatcher) { followingRedirects(authed) }
+		val answer = if (followRedirects) {
+			withContext(ioDispatcher) { followingRedirects(authed) }
+		} else {
+			withContext(ioDispatcher) { cancellableCall(transport, authed) }
+		}
 		if (answer.status == 401 && refreshed == null) {
-			return send(request, refreshed = refreshOrThrowUnauthorized(after = credentials))
+			return send(request, followRedirects, transport, refreshed = refreshOrThrowUnauthorized(after = credentials))
 		}
 		return answer
 	}
@@ -609,6 +684,24 @@ class ReadplaceApi(
 			}
 		}
 	}
+
+	private suspend fun cancellableCall(transport: OkHttpClient, request: Request): Answer =
+		suspendCancellableCoroutine { continuation ->
+			val call = transport.newCall(request)
+			continuation.invokeOnCancellation { call.cancel() }
+			call.enqueue(
+				object : Callback {
+					override fun onFailure(call: Call, e: IOException) {
+						continuation.resumeWithException(e)
+					}
+
+					override fun onResponse(call: Call, response: Response) {
+						val answer = response.use { Answer(it.code, it.headers, it.body.bytes(), emptyList()) }
+						continuation.resume(answer)
+					}
+				},
+			)
+		}
 
 	/** The request for a redirect's target, or null when the response is no
 	 * redirect the client can follow — a non-3xx, or a 3xx naming no resolvable
@@ -762,6 +855,9 @@ class ReadplaceApi(
 		const val DEFAULT_MAX_EXTERNAL_CONTENT_BYTES: Long = 25L * 1024 * 1024
 		private const val MAX_REDIRECT_HOPS = 20
 		private const val READLISTS_FIELD = "readlists"
+		private const val FILE_NAME_FIELD = "fileName"
+		private const val BYTE_LENGTH_FIELD = "byteLength"
+		private const val CONFIRM_READ_TIMEOUT_SECONDS = 60L
 		private const val REPORT_AGE_RANGE = "report-age-range"
 		private const val READ_CHUNK_BYTES = 8 * 1024
 		private val EMPTY_BODY: RequestBody = ByteArray(0).toRequestBody(null)

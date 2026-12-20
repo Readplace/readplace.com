@@ -43,6 +43,7 @@ export function createSavePermalinkActions(
 				return isOnPage(page, 'page-readlist')
 			},
 			execute: async (page) => {
+				await expect(page.locator('[data-card-status="pending"]')).toHaveCount(0, { timeout: 30000 })
 				await expect(page.locator('main.htmx-settling')).toHaveCount(0)
 				await page.locator('[data-test-article]').evaluate((card) => card.scrollIntoView({ block: 'center', behavior: 'instant' }))
 				await deleteArticleWithConfirmation(page, page.locator('[data-test-action="delete"]').first())
