@@ -10,6 +10,7 @@ import { UserIdSchema } from "@packages/domain/user";
 import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highlights";
 import { initCreateReaderHighlight } from "./create-reader-highlight";
 
+const UNTRACKED = { kind: "untracked" } as const;
 const userId = UserIdSchema.parse("reader-1");
 const url = "example.com/article";
 const text = "The quick brown fox jumps over the lazy dog. A second sentence follows here.";
@@ -64,6 +65,7 @@ describe("initCreateReaderHighlight", () => {
 		const { store, createReaderHighlight } = setup();
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -95,6 +97,7 @@ describe("initCreateReaderHighlight", () => {
 		const candidateId = CandidateIdSchema.parse("candidate-1");
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			candidateId,
@@ -113,6 +116,7 @@ describe("initCreateReaderHighlight", () => {
 		const { store, createReaderHighlight } = setup();
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -129,6 +133,7 @@ describe("initCreateReaderHighlight", () => {
 		const { createReaderHighlight } = setup();
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -148,6 +153,7 @@ describe("initCreateReaderHighlight", () => {
 		assert.equal(long.length > 20_000, true);
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text: long,
 			contentHash,
 			userId,
@@ -180,6 +186,7 @@ describe("initCreateReaderHighlight", () => {
 		const half = HIGHLIGHT_MAX_EXACT_LENGTH - 10;
 		const long = "a".repeat(HIGHLIGHT_MAX_EXACT_LENGTH + 20);
 		await createReaderHighlight({
+			attempt: UNTRACKED,
 			text: long,
 			contentHash,
 			userId,
@@ -190,6 +197,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text: long,
 			contentHash,
 			userId,
@@ -219,6 +227,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -241,9 +250,11 @@ describe("initCreateReaderHighlight", () => {
 
 	it("writes nothing and names the highlight for a selection already inside one", async () => {
 		const { store, createReaderHighlight } = setup();
-		await createReaderHighlight({ text, contentHash, userId, url, ...rangeOf("quick brown fox") });
+		await createReaderHighlight({
+			attempt: UNTRACKED, text, contentHash, userId, url, ...rangeOf("quick brown fox") });
 
-		const outcome = await createReaderHighlight({ text, contentHash, userId, url, ...rangeOf("brown") });
+		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED, text, contentHash, userId, url, ...rangeOf("brown") });
 
 		assert.equal(outcome.status, "unchanged");
 		assert(outcome.status === "unchanged");
@@ -264,6 +275,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -295,6 +307,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text: long,
 			contentHash,
 			userId,
@@ -328,6 +341,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -353,6 +367,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -367,6 +382,7 @@ describe("initCreateReaderHighlight", () => {
 	it("merges an overlapping highlight into one row spanning both", async () => {
 		const { store, createReaderHighlight } = setup();
 		await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -375,6 +391,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -407,6 +424,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -437,6 +455,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -451,6 +470,7 @@ describe("initCreateReaderHighlight", () => {
 	it("passes the store's cancelled outcome through", async () => {
 		const { store, createReaderHighlight } = setup();
 		await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -460,6 +480,7 @@ describe("initCreateReaderHighlight", () => {
 		store.setCreateCancelled(true);
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -474,6 +495,7 @@ describe("initCreateReaderHighlight", () => {
 		const { store, createReaderHighlight } = setup();
 
 		await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -490,6 +512,7 @@ describe("initCreateReaderHighlight", () => {
 		const { store, createReaderHighlight } = setup();
 
 		await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -529,6 +552,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -554,6 +578,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -577,6 +602,7 @@ describe("initCreateReaderHighlight", () => {
 		});
 
 		const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 			text,
 			contentHash,
 			userId,
@@ -631,6 +657,7 @@ describe("initCreateReaderHighlight", () => {
 			const start = params.text.indexOf(params.quote);
 			assert.notEqual(start, -1);
 			const outcome = await createReaderHighlight({
+			attempt: UNTRACKED,
 				text: params.text,
 				contentHash: params.contentHash,
 				userId,
@@ -702,5 +729,131 @@ describe("initCreateReaderHighlight", () => {
 
 			expect(await select({ text, contentHash: "h1", row, quote: "Outro" })).toEqual({ status: "created", replaced: false, created: "Outro" });
 		});
+	});
+});
+
+describe("initCreateReaderHighlight with a save attempt", () => {
+	const ATTEMPT_ID = HighlightIdSchema.parse("00000000-0000-4000-8000-0000000000a1");
+	const gesture = { kind: "gesture", attemptId: ATTEMPT_ID } as const;
+	const recovery = { kind: "recovery", attemptId: ATTEMPT_ID } as const;
+	const base = { text, contentHash, userId, url };
+
+	async function seedNeighbours(createReaderHighlight: ReturnType<typeof setup>["createReaderHighlight"]) {
+		await createReaderHighlight({ ...base, attempt: UNTRACKED, ...rangeOf("quick brown") });
+		await createReaderHighlight({ ...base, attempt: UNTRACKED, ...rangeOf("fox jumps") });
+	}
+
+	it("stores the highlight under the attempt's id", async () => {
+		const { store, createReaderHighlight } = setup([]);
+
+		const outcome = await createReaderHighlight({ ...base, attempt: gesture, ...rangeOf("brown fox") });
+
+		assert.equal(outcome.status, "created");
+		const rows = await store.listArticleHighlights({ userId, url });
+		assert.deepEqual(rows.map((row) => row.highlightId), [ATTEMPT_ID]);
+	});
+
+	it("writes nothing for an attempt that already saved and names its highlight", async () => {
+		const { store, createReaderHighlight } = setup([]);
+		await createReaderHighlight({ ...base, attempt: gesture, ...rangeOf("brown fox") });
+
+		const outcome = await createReaderHighlight({ ...base, attempt: recovery, ...rangeOf("brown fox") });
+
+		assert.equal(outcome.status, "unchanged");
+		assert(outcome.status === "unchanged");
+		assert.equal(outcome.highlight.highlightId, ATTEMPT_ID);
+		assert.equal((await store.listArticleHighlights({ userId, url })).length, 1);
+	});
+
+	it("keeps one highlight when the same attempt arrives twice at once", async () => {
+		const { store, createReaderHighlight } = setup([]);
+
+		const outcomes = await Promise.all([
+			createReaderHighlight({ ...base, attempt: gesture, ...rangeOf("brown fox") }),
+			createReaderHighlight({ ...base, attempt: recovery, ...rangeOf("brown fox") }),
+		]);
+
+		assert.deepEqual(
+			outcomes.map((outcome) => outcome.status),
+			["created", "unchanged"],
+		);
+		const rows = await store.listArticleHighlights({ userId, url });
+		assert.deepEqual(rows.map((row) => row.highlightId), [ATTEMPT_ID]);
+	});
+
+	it("passes a cancelled write through when the attempt's highlight did not land", async () => {
+		const { store, createReaderHighlight } = setup([]);
+		store.setCreateCancelled(true);
+
+		const outcome = await createReaderHighlight({ ...base, attempt: gesture, ...rangeOf("brown fox") });
+
+		assert.deepEqual(outcome, { status: "cancelled" });
+	});
+
+	it("merges a new selection across two highlights into one, as before", async () => {
+		const { store, createReaderHighlight } = setup([ID_1, ID_2]);
+		await seedNeighbours(createReaderHighlight);
+
+		const outcome = await createReaderHighlight({ ...base, attempt: gesture, ...rangeOf("quick brown fox jumps") });
+
+		assert.equal(outcome.status, "merged");
+		const rows = await store.listArticleHighlights({ userId, url });
+		assert.deepEqual(
+			rows.map((row) => [row.highlightId, row.exact]),
+			[[ATTEMPT_ID, "quick brown fox jumps"]],
+		);
+	});
+
+	it("leaves highlights that already cover a recovered passage as they are", async () => {
+		const { store, createReaderHighlight } = setup([ID_1, ID_2]);
+		await seedNeighbours(createReaderHighlight);
+
+		const outcome = await createReaderHighlight({ ...base, attempt: recovery, ...rangeOf("quick brown fox jumps") });
+
+		assert.equal(outcome.status, "unchanged");
+		assert(outcome.status === "unchanged");
+		assert.equal(outcome.highlight.highlightId, ID_1);
+		const rows = await store.listArticleHighlights({ userId, url });
+		assert.deepEqual(
+			rows.map((row) => row.exact),
+			["quick brown", "fox jumps"],
+		);
+	});
+
+	it("saves the uncovered part of a recovered passage the way a new selection would", async () => {
+		const { store, createReaderHighlight } = setup([ID_1]);
+		await createReaderHighlight({ ...base, attempt: UNTRACKED, ...rangeOf("quick brown") });
+
+		const outcome = await createReaderHighlight({ ...base, attempt: recovery, ...rangeOf("quick brown fox jumps") });
+
+		assert.equal(outcome.status, "merged");
+		const rows = await store.listArticleHighlights({ userId, url });
+		assert.deepEqual(
+			rows.map((row) => [row.highlightId, row.exact]),
+			[[ATTEMPT_ID, "quick brown fox jumps"]],
+		);
+	});
+
+	it("saves a recovered passage that nothing covers", async () => {
+		const { store, createReaderHighlight } = setup([]);
+
+		const outcome = await createReaderHighlight({ ...base, attempt: recovery, ...rangeOf("lazy dog") });
+
+		assert.equal(outcome.status, "created");
+		assert.equal((await store.listArticleHighlights({ userId, url })).length, 1);
+	});
+
+	it("saves a recovered passage that carries a note the way a new selection would", async () => {
+		const { createReaderHighlight } = setup([ID_1, ID_2]);
+		await seedNeighbours(createReaderHighlight);
+
+		const outcome = await createReaderHighlight({
+			...base,
+			attempt: recovery,
+			...rangeOf("quick brown fox jumps"),
+			note: "kept",
+		});
+
+		assert.equal(outcome.status, "merged");
 	});
 });

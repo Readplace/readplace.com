@@ -7,7 +7,15 @@ import {
 	initHighlightPreviews,
 } from "./highlight-preview.client";
 import { initNoteEditors, type NoteEditors } from "./note-editor.client";
-import { assert, initPendingHighlights, type Passage, passageOf, type ReaderFetch } from "./pending-highlight.client";
+import {
+	assert,
+	type HighlightAttempt,
+	initPendingHighlights,
+	type Passage,
+	passageOf,
+	type ReaderFetch,
+	type SaveIntent,
+} from "./pending-highlight.client";
 import { type PassageRect, type PlacementViewport, placeClearOfPassage, TOOLBAR_GAP_PX } from "./place-clear-of-passage";
 import {
 	COARSE_POINTER_QUERY,
@@ -75,6 +83,7 @@ interface HighlightToolbarDeps {
 	fetchReader: (url: string) => Promise<ReaderFetch>;
 	parseHtml: (html: string) => Document;
 	chromeBottom: () => number;
+	newAttemptId: () => string;
 }
 
 function startToolbar(input: {
@@ -113,7 +122,8 @@ function startToolbar(input: {
 		clearPending: deps.clearPending,
 		fetchReader: deps.fetchReader,
 		parseHtml: deps.parseHtml,
-		resubmit: (range) => submit({ range, origin: pressOrigin(range), formSelector: FORM_SELECTOR, after: "" }),
+		resubmit: ({ range, save }) =>
+			submit({ range, origin: pressOrigin(range), formSelector: FORM_SELECTOR, after: "", save }),
 	});
 
 	const place = (range: Range): void => {
@@ -210,13 +220,32 @@ function startToolbar(input: {
 		return { form, passage };
 	};
 
-	const submit = (input: { range: Range; origin: string; formSelector: string; after: "" | "note" }): void => {
+	const markAttempt = (input: { form: HTMLFormElement; save: SaveIntent }): HighlightAttempt => {
+		const attempt = input.form.querySelector<HTMLInputElement>('input[name="attempt"]');
+		const intent = input.form.querySelector<HTMLInputElement>('input[name="intent"]');
+		if (attempt === null || intent === null) return { kind: "untracked" };
+		const carried = input.save.kind === "gesture" ? { kind: "tracked" as const, id: deps.newAttemptId() } : input.save.attempt;
+		attempt.value = carried.kind === "tracked" ? carried.id : "";
+		intent.value = input.save.kind === "recovery" ? "recover" : "";
+		return carried;
+	};
+
+	const submit = (input: {
+		range: Range;
+		origin: string;
+		formSelector: string;
+		after: "" | "note";
+		save: SaveIntent;
+	}): void => {
 		const plainCreate = input.formSelector === FORM_SELECTOR && input.after === "";
 		if (plainCreate && pendingHighlights.inFlight()) return;
 		const filled = fill({ ...input, fields: { after: input.after } });
 		if (filled === undefined) return;
 		const { form, passage } = filled;
-		if (plainCreate && !form.hasAttribute(LOCAL_FORM_ATTRIBUTE)) pendingHighlights.begin({ form, range: input.range, passage });
+		const attempt = markAttempt({ form, save: input.save });
+		if (plainCreate && !form.hasAttribute(LOCAL_FORM_ATTRIBUTE)) {
+			pendingHighlights.begin({ form, range: input.range, passage, attempt, retried: input.save.kind === "recovery" });
+		}
 		form.requestSubmit();
 		selectionOf().removeAllRanges();
 		hide();
@@ -224,7 +253,13 @@ function startToolbar(input: {
 
 	const openNoteDialog = (input: { range: Range; origin: string; formSelector: string }): void => {
 		if (!deps.supportsPopover()) {
-			submit({ range: input.range, origin: input.origin, formSelector: FORM_SELECTOR, after: "note" });
+			submit({
+				range: input.range,
+				origin: input.origin,
+				formSelector: FORM_SELECTOR,
+				after: "note",
+				save: { kind: "gesture" },
+			});
 			return;
 		}
 		const filled = fill({ ...input, fields: {} });
@@ -253,7 +288,7 @@ function startToolbar(input: {
 		assert(formSelector, "each highlight toolbar button names its form");
 		const pressed = { range: shown, origin: pressOrigin(shown), formSelector };
 		if (button.getAttribute("data-highlight-commit") === "dialog") openNoteDialog(pressed);
-		else submit({ ...pressed, after: "" });
+		else submit({ ...pressed, after: "", save: { kind: "gesture" } });
 	};
 
 	const opened = (input: { highlightId: string | null; origin: HighlightOpenedEvent["origin"] }): void => {

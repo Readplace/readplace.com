@@ -105,6 +105,8 @@ export const enUS = {
 			highlighted: "This passage is highlighted:",
 			absent: "This passage wasn't highlighted when Readplace checked:",
 			unconfirmed: "Readplace couldn't check this highlight. Try again when you're online.",
+			retryUnsure: "Readplace still couldn't confirm this highlight:",
+			retryAbsent: "Trying again didn't save this passage. Select it again later to highlight it:",
 			retry: "Try again",
 			dismiss: "Dismiss",
 			refused: {

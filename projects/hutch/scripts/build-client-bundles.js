@@ -170,6 +170,7 @@ const BUNDLES = [
       "  parseHtml: function (html) { return new window.DOMParser().parseFromString(html, 'text/html'); },",
       "  isAutoPopoverOpen: function () { try { return window.document.querySelector('[popover=\"\"]:popover-open, [popover=\"auto\"]:popover-open') !== null; } catch (e) { return false; } },",
       "  chromeBottom: function () { return Array.from(window.document.querySelectorAll('.banner-area, .header, .page-reader--chromeless .article-body__toolbar')).reduce(function (bottom, element) { return Math.max(bottom, element.getBoundingClientRect().bottom); }, 0); },",
+      "  newAttemptId: function () { return window.crypto.randomUUID(); },",
       "  isOpen: function (popover) { try { return popover.matches(':popover-open'); } catch (e) { return false; } },",
       "  isFocusVisible: function (element) { return element.matches(':focus-visible'); },",
       "  sendBeacon: function (url) { window.navigator.sendBeacon(url); },",
