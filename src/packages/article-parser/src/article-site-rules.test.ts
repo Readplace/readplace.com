@@ -63,7 +63,7 @@ describe("initArticleSiteRules", () => {
 			wechatSiteRules,
 			...crawlClaimingSiteRules,
 		]);
-		expect(crawlClaimingSiteRules).toHaveLength(10);
+		expect(crawlClaimingSiteRules).toHaveLength(11);
 	});
 
 	it("claims X, Apple News, GitHub PDF, OJS galley and Stack Overflow URLs among the crawl-claiming rules", () => {
@@ -86,6 +86,7 @@ describe("initArticleSiteRules", () => {
 		expect(claimed("https://claude.ai/artifact/InventedArtifactId123/edit")).toBe(0);
 		expect(claimed("https://stackoverflow.com/questions/42/why")).toBe(1);
 		expect(claimed("https://hn.algolia.com/?dateRange=all&page=0&prefix=true&query=typescript&sort=byPopularity&type=story")).toBe(1);
+		expect(claimed("https://nvd.nist.gov/vuln/detail/CVE-2099-0001")).toBe(1);
 		expect(claimed("https://example.com/story")).toBe(0);
 	});
 

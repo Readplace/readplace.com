@@ -7,6 +7,7 @@ import {
 	initGallupDocumentSiteRules,
 	initHnSearchSiteRules,
 	initMercadoLibreOpenFileSiteRules,
+	initNvdCveSiteRules,
 	initOjsGalleySiteRules,
 	initStackOverflowSiteRules,
 	initXTwitterSiteRules,
@@ -53,6 +54,7 @@ export function initArticleSiteRules(deps: {
 		initFtPartnersTransactionSiteRules(deps),
 		initStackOverflowSiteRules(deps),
 		initHnSearchSiteRules(deps),
+		initNvdCveSiteRules(deps),
 	];
 	return {
 		siteRules: [xkcdSiteRules, lavcaSiteRules, defensePhotoSiteRules, theInformationSiteRules, mediumSiteRules, linkedinSiteRules, mediaWikiSiteRules, quoraSiteRules, substackSiteRules, granolaSiteRules, initYouTubeSiteRules(deps), githubPullRequestSiteRules, githubGistSiteRules, danaMcNeilSiteRules, bugzillaSiteRules, intuitPrivacySiteRules, managerDevSiteRules, furoSiteRules, wechatSiteRules, ...crawlClaimingSiteRules],

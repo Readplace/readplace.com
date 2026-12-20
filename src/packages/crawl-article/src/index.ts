@@ -74,6 +74,7 @@ export { fallbackLinkTarget } from "./fallback-link-target";
 export { initResolveThroughUnlocker } from "./resolve-through-unlocker";
 export { initStackOverflowSiteRules } from "./stack-overflow-site-rules";
 export { initHnSearchSiteRules } from "./hn-search-site-rules";
+export { initNvdCveSiteRules } from "./nvd-cve-site-rules";
 export { initGitHubPdfSiteRules } from "./github-pdf-site-rules";
 export { initOjsGalleySiteRules } from "./ojs-galley-site-rules";
 export { initMercadoLibreOpenFileSiteRules } from "./mercadolibre-open-file-site-rules";
