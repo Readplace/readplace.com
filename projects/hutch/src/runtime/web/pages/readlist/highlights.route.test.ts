@@ -644,6 +644,105 @@ describe("Highlights (POST /queue/:id/highlights)", () => {
 		).toHaveLength(1);
 	});
 
+	describe("a save attempt", () => {
+		const ATTEMPT = "00000000-0000-4000-8000-0000000000a1";
+
+		it("stores the highlight under the attempt the form carries and lands on it", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-attempt");
+
+			const response = await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({ ...(await rangeOf(agent, { articleId, exact: "readability parser" })), attempt: ATTEMPT, intent: "" });
+
+			expect(response.status).toBe(303);
+			expect(highlightIdFrom(response.headers.location)).toBe(ATTEMPT);
+		});
+
+		it("writes nothing for a retry of an attempt that already saved", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-attempt-retry");
+			const range = await rangeOf(agent, { articleId, exact: "readability parser" });
+			await agent.post(createPath(articleId)).type("form").send({ ...range, attempt: ATTEMPT, intent: "" });
+
+			const retry = await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({ ...range, attempt: ATTEMPT, intent: "recover" });
+
+			expect(retry.status).toBe(303);
+			expect(highlightIdFrom(retry.headers.location)).toBe(ATTEMPT);
+			expect(rowsOf((await agent.get(viewPath(articleId))).text)).toHaveLength(1);
+			expect(
+				harness.analytics.events.filter((event) => event.event === "highlight_created"),
+			).toHaveLength(1);
+		});
+
+		it("keeps highlights that already cover a recovered passage apart", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-recover-covered");
+			const first = await createHighlight(agent, { articleId, exact: "readability parser" });
+			await createHighlight(agent, { articleId, exact: "to extract" });
+
+			const response = await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({
+					...(await rangeOf(agent, { articleId, exact: "readability parser to extract" })),
+					attempt: ATTEMPT,
+					intent: "recover",
+				});
+
+			expect(highlightIdFrom(response.headers.location)).toBe(first);
+			expect(marksOf((await agent.get(viewPath(articleId))).text)).toEqual(["readability parser", "to extract"]);
+		});
+
+		it("merges a new selection across the same highlights into one", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-gesture-covered");
+			await createHighlight(agent, { articleId, exact: "readability parser" });
+			await createHighlight(agent, { articleId, exact: "to extract" });
+
+			await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({
+					...(await rangeOf(agent, { articleId, exact: "readability parser to extract" })),
+					attempt: ATTEMPT,
+					intent: "",
+				});
+
+			const reopened = (await agent.get(viewPath(articleId))).text;
+			expect(rowsOf(reopened)).toEqual([{ id: ATTEMPT, state: "anchored" }]);
+		});
+
+		it("answers 400 for an attempt that is not a uuid", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-attempt-malformed");
+
+			const response = await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({ ...(await rangeOf(agent, { articleId, exact: "readability parser" })), attempt: "not-a-uuid" });
+
+			expect(response.status).toBe(400);
+		});
+
+		it("saves a form left empty by a page rendered before attempts were filled in", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-attempt-empty");
+
+			const response = await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({ ...(await rangeOf(agent, { articleId, exact: "readability parser" })), attempt: "", intent: "" });
+
+			expect(response.status).toBe(303);
+			expect(rowsOf((await agent.get(viewPath(articleId))).text)).toHaveLength(1);
+		});
+	});
+
 	it("records a tap create's origin and highlight id", async () => {
 		const harness = useApp(parsedFixture());
 		const { agent, articleId } = await saveArticle(

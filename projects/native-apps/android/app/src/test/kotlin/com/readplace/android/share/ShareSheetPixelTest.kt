@@ -16,6 +16,7 @@ import com.readplace.android.pixel.PIXEL_DEVICE
 import com.readplace.android.pixel.PixelCheckpoint
 import com.readplace.android.pixel.assertMatchesBaseline
 import com.readplace.android.pixel.captureLeaf
+import com.readplace.android.pixel.currentPixelDevice
 import com.readplace.android.testing.ComposeHostActivityRule
 import org.junit.Rule
 import org.junit.Test
@@ -45,7 +46,7 @@ class ShareSheetPixelTest {
 				}
 			}
 		}
-		assertMatchesBaseline(PixelCheckpoint(suite = "ShareSheetPixelTest", name = name, appearance = appearance), capture)
+		assertMatchesBaseline(PixelCheckpoint(suite = "ShareSheetPixelTest", name = name, appearance = appearance, device = currentPixelDevice()), capture)
 	}
 
 	@Composable

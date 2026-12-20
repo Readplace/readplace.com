@@ -1,12 +1,13 @@
 package com.readplace.android.media
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.readplace.android.R
 import com.readplace.android.app.MainActivity
 import com.readplace.android.core.TranslationKey
@@ -86,13 +87,11 @@ class MediaUploadNotifications(
 	}
 
 	private fun ensureChannel() {
-		val channel = NotificationChannel(
-			CHANNEL_ID,
-			translations.text(TranslationKey.MEDIA_UPLOAD_CHANNEL_NAME),
-			NotificationManager.IMPORTANCE_LOW,
-		)
-		channel.description = translations.text(TranslationKey.MEDIA_UPLOAD_CHANNEL_DESCRIPTION)
-		manager.createNotificationChannel(channel)
+		val channel = NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
+			.setName(translations.text(TranslationKey.MEDIA_UPLOAD_CHANNEL_NAME))
+			.setDescription(translations.text(TranslationKey.MEDIA_UPLOAD_CHANNEL_DESCRIPTION))
+			.build()
+		NotificationManagerCompat.from(context).createNotificationChannel(channel)
 	}
 
 	private fun settledId(record: MediaUploadRecord): Int = -record.jobId

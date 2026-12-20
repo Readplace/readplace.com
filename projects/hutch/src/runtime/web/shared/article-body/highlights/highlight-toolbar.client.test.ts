@@ -123,7 +123,10 @@ interface Harness {
 	pendingCleared: number;
 	fetched: string[];
 	readerAnswer: () => Promise<{ ok: boolean; html: string }>;
+	attempts: number;
 }
+
+const attemptIdOf = (count: number) => `00000000-0000-4000-8000-${String(count).padStart(12, "0")}`;
 
 function harness(bodyHtml: string = mainHtml()): Harness {
 	const dom = new JSDOM(`<!doctype html><html><body>${bodyHtml}</body></html>`);
@@ -178,6 +181,7 @@ function harness(bodyHtml: string = mainHtml()): Harness {
 		pendingCleared: 0,
 		fetched: [],
 		readerAnswer: async () => ({ ok: false, html: "" }),
+		attempts: 0,
 		listenerCounts: () => ({ viewport: viewportListeners.length, scroll: scrollListeners.length }),
 	};
 	const deps: Parameters<typeof initHighlightToolbar>[0] = {
@@ -244,6 +248,10 @@ function harness(bodyHtml: string = mainHtml()): Harness {
 		},
 		parseHtml: (html) => new JSDOM(html).window.document,
 		chromeBottom: () => 0,
+		newAttemptId: () => {
+			h.attempts += 1;
+			return attemptIdOf(h.attempts);
+		},
 	};
 	initHighlightToolbar(deps);
 	const toolbar = doc.querySelector("[data-test-highlight-toolbar]");
@@ -557,6 +565,8 @@ describe("initHighlightToolbar", () => {
 			end: String(start + 4),
 			origin: "mouse",
 			after: "",
+			attempt: attemptIdOf(1),
+			intent: "",
 		});
 		expect(h.doc.getSelection()?.rangeCount).toBe(0);
 		expect(toolbarOf(h).hidden).toBe(true);
@@ -879,7 +889,7 @@ describe("initHighlightToolbar", () => {
 
 			const { answer: _answer, ...passage } = passageFields(h, "beta");
 			expect(h.submitted).toEqual([h.doc.querySelector("[data-highlight-create-form]")]);
-			expect(formFields(h.submitted[0])).toEqual({ ...passage, after: "note" });
+			expect(formFields(h.submitted[0])).toEqual({ ...passage, after: "note", attempt: attemptIdOf(1), intent: "" });
 			expect(h.shownPopovers).toHaveLength(0);
 			expect(formFields(noteFormOf(h)).exact).toBe("");
 			expect(toolbarOf(h).hidden).toBe(true);
@@ -1232,6 +1242,53 @@ describe("a highlight saving in the background", () => {
 
 		assert.equal(h.submitted.length, 2);
 		assert.equal(formFields(h.submitted[1]).exact, "beta");
+		assert.equal(formFields(h.submitted[1]).attempt, attemptIdOf(2));
+		assert.equal(formFields(h.submitted[1]).intent, "");
+	});
+
+	const unconfirmedThenAbsent = async (h: Harness) => {
+		selectWords(h, { from: "beta" });
+		settleSelection(h);
+		click(h, buttonOf(h));
+		const xhr = {};
+		const form = h.submitted[0];
+		h.doc.dispatchEvent(new h.window.CustomEvent("htmx:beforeRequest", { detail: { elt: form, xhr } }));
+		h.doc.dispatchEvent(new h.window.CustomEvent("htmx:afterRequest", { detail: { xhr } }));
+		h.readerAnswer = async () => ({ ok: true, html: `<!doctype html><html><body>${mainHtml()}</body></html>` });
+		const check = h.doc.querySelector('[data-highlight-status-action="check"]');
+		assert(check);
+		click(h, check);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const retry = h.doc.querySelector<HTMLButtonElement>('[data-highlight-status-action="retry"]');
+		assert(retry);
+		assert.equal(retry.hidden, false);
+		click(h, retry);
+		return retry;
+	};
+
+	it("resends an unconfirmed save through the same form as a recovery of the same attempt", async () => {
+		const h = harness();
+		const retry = await unconfirmedThenAbsent(h);
+
+		assert.equal(h.submitted.length, 2);
+		const fields = formFields(h.submitted[1]);
+		assert.equal(fields.exact, "beta");
+		assert.equal(fields.attempt, attemptIdOf(1));
+		assert.equal(fields.intent, "recover");
+		assert.equal(h.attempts, 1);
+		assert.equal(retry.getAttribute("aria-busy"), "true");
+	});
+
+	it("still saves and retries from a reader rendered before attempts were sent", async () => {
+		const h = harness(mainHtml().replace(/\s*<input type="hidden" name="(attempt|intent)" value="">/g, ""));
+		await unconfirmedThenAbsent(h);
+
+		assert.equal(h.submitted.length, 2);
+		const fields = formFields(h.submitted[1]);
+		assert.equal(fields.exact, "beta");
+		assert.equal("attempt" in fields, false);
+		assert.equal("intent" in fields, false);
+		assert.equal(h.attempts, 0);
 	});
 });
 

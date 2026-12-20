@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import com.readplace.android.core.media.MediaUploadId
 import com.readplace.android.core.media.MediaUploadRecord
 import com.readplace.android.core.media.MediaUploadStore
@@ -44,6 +46,7 @@ class MediaUploadScheduler(
 		}
 	}
 
+	@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	private fun scheduleJob(record: MediaUploadRecord): Boolean {
 		val job = JobInfo.Builder(record.jobId, ComponentName(context, MediaUploadJobService::class.java))
 			.setUserInitiated(true)
@@ -61,7 +64,7 @@ class MediaUploadScheduler(
 			intent.clipData = readGrant(record)
 		}
 		if (!store.claim(record.id)) return false
-		val started = runCatching { context.startForegroundService(intent) != null }.getOrDefault(false)
+		val started = runCatching { ContextCompat.startForegroundService(context, intent) }.isSuccess
 		if (!started) store.release(record.id)
 		return started
 	}

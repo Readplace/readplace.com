@@ -2,6 +2,8 @@ package com.readplace.android.media
 
 import android.app.job.JobParameters
 import android.app.job.JobService
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.readplace.android.app.MediaUploads
 import com.readplace.android.core.media.MediaRunResult
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +18,7 @@ class MediaUploadJobService : JobService() {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 	private val runs = mutableMapOf<Int, Job>()
 
+	@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 	override fun onStartJob(params: JobParameters): Boolean {
 		val uploads = MediaUploads.of(this)
 		val record = uploads.store.records.firstOrNull { it.jobId == params.jobId } ?: return false

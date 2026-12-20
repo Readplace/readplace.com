@@ -9,6 +9,7 @@ import com.readplace.android.pixel.PIXEL_DEVICE
 import com.readplace.android.pixel.PixelCheckpoint
 import com.readplace.android.pixel.assertMatchesBaseline
 import com.readplace.android.pixel.captureLeaf
+import com.readplace.android.pixel.currentPixelDevice
 import com.readplace.android.testing.ComposeHostActivityRule
 import org.junit.Rule
 import org.junit.Test
@@ -50,7 +51,7 @@ class MediaUploadRowPixelTest {
 		val capture = compose.captureLeaf(appearance = appearance) {
 			Column { MediaUploadRows(lines = lines, onDismiss = {}, onTryAgain = {}) }
 		}
-		assertMatchesBaseline(PixelCheckpoint(suite = "MediaUploadRowPixelTest", name = name, appearance = appearance), capture)
+		assertMatchesBaseline(PixelCheckpoint(suite = "MediaUploadRowPixelTest", name = name, appearance = appearance, device = currentPixelDevice()), capture)
 	}
 
 	@Test

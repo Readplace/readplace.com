@@ -3,15 +3,15 @@ package com.readplace.android.share
 import android.content.Intent
 import android.net.Uri
 import com.readplace.android.core.media.SharedFileFacts
-import org.robolectric.RuntimeEnvironment
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30])
+@Config(sdk = [24, 30, 36])
 class ShareIntentReaderTest {
 	private val described = mutableMapOf<String, SharedFileFacts>()
 	private val reader = ShareIntentReader(RuntimeEnvironment.getApplication().contentResolver) { uri ->
@@ -19,7 +19,7 @@ class ShareIntentReaderTest {
 	}
 
 	@Test
-	fun `a text share is read on Android 11`() {
+	fun `a text share is read`() {
 		val intent = Intent(Intent.ACTION_SEND).apply {
 			type = "text/plain"
 			putExtra(Intent.EXTRA_TEXT, "https://example.com/story")
@@ -31,7 +31,7 @@ class ShareIntentReaderTest {
 	}
 
 	@Test
-	fun `a single PDF share is read on Android 11`() {
+	fun `a single PDF share is read`() {
 		val intent = Intent(Intent.ACTION_SEND).apply {
 			type = "application/pdf"
 			putExtra(Intent.EXTRA_STREAM, Uri.parse("content://com.example.files/doc/1"))
@@ -65,5 +65,29 @@ class ShareIntentReaderTest {
 		}
 
 		assertEquals(null, ShareExtractor.extract(reader.read(intent)))
+	}
+
+	@Test
+	fun `reads the stream of a single share`() {
+		val intent = Intent(Intent.ACTION_SEND)
+			.setType("text/plain")
+			.putExtra(Intent.EXTRA_STREAM, Uri.parse("https://example.com/one"))
+
+		assertEquals(listOf("https://example.com/one"), reader.read(intent).items.first().urls)
+	}
+
+	@Test
+	fun `reads every stream of a multiple share`() {
+		val intent = Intent(Intent.ACTION_SEND_MULTIPLE)
+			.setType("text/plain")
+			.putParcelableArrayListExtra(
+				Intent.EXTRA_STREAM,
+				arrayListOf(Uri.parse("https://example.com/one"), Uri.parse("https://example.com/two")),
+			)
+
+		assertEquals(
+			listOf("https://example.com/one", "https://example.com/two"),
+			reader.read(intent).items.first().urls,
+		)
 	}
 }

@@ -7,7 +7,9 @@ import {
 	initGallupDocumentSiteRules,
 	initHnSearchSiteRules,
 	initMercadoLibreOpenFileSiteRules,
+	initNvdCveSiteRules,
 	initOjsGalleySiteRules,
+	initPaprSiteRules,
 	initStackOverflowSiteRules,
 	initXTwitterSiteRules,
 } from "@packages/crawl-article";
@@ -28,6 +30,7 @@ import { mediumSiteRules } from "./medium-site-rules";
 import { quoraSiteRules } from "./quora-site-rules";
 import { substackSiteRules } from "./substack-site-rules";
 import { theInformationSiteRules } from "./the-information-site-rules";
+import { wechatSiteRules } from "./wechat-site-rules";
 import { xkcdSiteRules } from "./xkcd-site-rules";
 import { initYouTubeSiteRules } from "./youtube-site-rules";
 
@@ -52,9 +55,11 @@ export function initArticleSiteRules(deps: {
 		initFtPartnersTransactionSiteRules(deps),
 		initStackOverflowSiteRules(deps),
 		initHnSearchSiteRules(deps),
+		initNvdCveSiteRules(deps),
+		initPaprSiteRules(deps),
 	];
 	return {
-		siteRules: [xkcdSiteRules, lavcaSiteRules, defensePhotoSiteRules, theInformationSiteRules, mediumSiteRules, linkedinSiteRules, mediaWikiSiteRules, quoraSiteRules, substackSiteRules, granolaSiteRules, initYouTubeSiteRules(deps), githubPullRequestSiteRules, githubGistSiteRules, danaMcNeilSiteRules, bugzillaSiteRules, intuitPrivacySiteRules, managerDevSiteRules, furoSiteRules, ...crawlClaimingSiteRules],
+		siteRules: [xkcdSiteRules, lavcaSiteRules, defensePhotoSiteRules, theInformationSiteRules, mediumSiteRules, linkedinSiteRules, mediaWikiSiteRules, quoraSiteRules, substackSiteRules, granolaSiteRules, initYouTubeSiteRules(deps), githubPullRequestSiteRules, githubGistSiteRules, danaMcNeilSiteRules, bugzillaSiteRules, intuitPrivacySiteRules, managerDevSiteRules, furoSiteRules, wechatSiteRules, ...crawlClaimingSiteRules],
 		crawlClaimingSiteRules,
 	};
 }

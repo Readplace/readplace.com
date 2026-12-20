@@ -2514,11 +2514,13 @@ test.describe("Readlist Add article", () => {
 			await gotoReadlistQueue(page, "");
 			await waitForBrandFonts(page, ["Inter"]);
 			await neutralise(page);
-			for (const viewport of [{ width: 601, height: 900 }, { width: 768, height: 900 }, { width: 1023, height: 900 }]) {
+			for (const viewport of [{ width: 768, height: 900 }, { width: 1023, height: 900 }]) {
 				await page.setViewportSize(viewport);
 				await neverScrollsSideways(page);
 				await addLinkSitsBesideTheTabs(page);
 			}
+			await page.setViewportSize({ width: 767, height: 900 });
+			await addLinkPhoneGeometry(page);
 		});
 
 		test(`opens the dialog on its empty, focused link field (${theme})`, async ({ page }, testInfo) => {

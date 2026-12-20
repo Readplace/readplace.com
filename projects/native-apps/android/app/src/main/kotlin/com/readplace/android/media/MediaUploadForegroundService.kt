@@ -4,6 +4,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import androidx.core.app.ServiceCompat
 import com.readplace.android.app.MediaUploads
 import com.readplace.android.core.media.MediaUploadId
 import kotlinx.coroutines.CoroutineScope
@@ -29,12 +30,12 @@ class MediaUploadForegroundService : Service() {
 		val record = id?.let(uploads.store::get)
 		if (record == null) {
 			id?.let(uploads.store::release)
-			if (runs.isEmpty()) startForeground(LEAVING_NOTICE_ID, uploads.notifications.leaving(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+			if (runs.isEmpty()) ServiceCompat.startForeground(this, LEAVING_NOTICE_ID, uploads.notifications.leaving(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 			stopWhenIdle()
 			return START_NOT_STICKY
 		}
 		val notifications = uploads.notifications
-		startForeground(record.jobId, notifications.starting(record), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+		ServiceCompat.startForeground(this, record.jobId, notifications.starting(record), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 		val network = NetworkWait(this, limit = 10.minutes)
 		uploads.store.host(record.id)
 		uploads.store.release(record.id)
