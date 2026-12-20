@@ -1,4 +1,6 @@
-export { bookmarkId, bookmarkKey, bookmarkKeyForId, SavedBookmarkSchema, type SavedBookmark, PendingCaptureSchema, type PendingCapture } from "./saved-bookmark";
+export {
+	bookmarkId, bookmarkKey, bookmarkKeyForId, SavedBookmarkSchema, type SavedBookmark, type BookmarkRecovery,
+	nextBookmarkRecovery, PendingCaptureSchema, type PendingCapture } from "./saved-bookmark";
 export type {
 	Minutes,
 	ArticleStatus,

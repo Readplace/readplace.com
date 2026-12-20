@@ -1,6 +1,6 @@
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
-	bookmarkKey, keepsProvenanceAgainstAutomaticSave, nextPersonalDecision, SavedBookmarkSchema, SaveProvenanceSchema,
+	bookmarkKey, type BookmarkRecovery, keepsProvenanceAgainstAutomaticSave, nextPersonalDecision, SavedBookmarkSchema, SaveProvenanceSchema,
 	type SavedArticle, type SavedBookmark,
 } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, type ReadlistSlug } from "@packages/domain/readlist";
@@ -156,7 +156,8 @@ export function initSavedBookmarkStore(deps: {
 			ExpressionAttributeValues: { ":requested": requested },
 		} }];
 		const current = resolving ? await get(userId, url) : undefined;
-		const owner = finishing && prior ? { ...prior, bookmark } : acceptedRow(params, prior?.bookmark ? prior : undefined, bookmark, keepPosition);
+		const settled = finishing && prior?.bookmark?.recovery ? { ...bookmark, recovery: prior.bookmark.recovery } : bookmark;
+		const owner = finishing && prior ? { ...prior, bookmark: settled } : acceptedRow(params, prior?.bookmark ? prior : undefined, bookmark, keepPosition);
 		if (finishing) {
 			const revisionKey = readlistDefinitionsRevisionKey(userId);
 			const previous = await get(userId, revisionKey.url);
@@ -178,7 +179,7 @@ export function initSavedBookmarkStore(deps: {
 			} });
 			const row = all ? owner : {
 				status: owner.status, savedAt: owner.savedAt, readAt: owner.readAt, provenance: owner.provenance, emailSenders: owner.emailSenders,
-				...(before?.bookmark ? before : {}), userId: partition, url: key, bookmark,
+				...(before?.bookmark ? before : {}), userId: partition, url: key, bookmark: settled,
 			};
 			if (resolving) {
 				const marker = readlistRemovedAtAttribute(readlist);
@@ -220,5 +221,32 @@ export function initExhaustSavedBookmark(deps: { client: DynamoDBDocumentClient;
 		}))));
 		await rows.delete({ Key: { userId, url: `readplace:submission/${attemptId}` } });
 		return outcomes[0].kind !== "condition-failed";
+	};
+}
+
+export function initClaimSavedBookmarkRecovery(deps: { client: DynamoDBDocumentClient; userArticlesTableName: string }) {
+	const { client, userArticlesTableName: tableName } = deps;
+	const rows = defineDynamoTable({ client, tableName, schema: Membership });
+	return async (input: { userId: UserId; bookmark: SavedBookmark; next: BookmarkRecovery }) => {
+		const { userId, bookmark, next } = input;
+		const key = bookmarkKey(userId, bookmark.submittedUrl);
+		const seen = bookmark.recovery?.claimedAt;
+		const claim = await writeIfCondition(() => rows.update({
+			Key: { userId, url: key },
+			ConditionExpression: `bookmark.attemptId = :attempt AND bookmark.#state = :exhausted AND ${
+				seen ? "bookmark.recovery.claimedAt = :seen" : "attribute_not_exists(bookmark.recovery)"}`,
+			UpdateExpression: "SET bookmark.recovery = :next",
+			ExpressionAttributeNames: { "#state": "status" },
+			ExpressionAttributeValues: { ":attempt": bookmark.attemptId, ":exhausted": "exhausted", ":next": next, ...(seen && { ":seen": seen }) },
+		}));
+		if (claim.kind === "condition-failed") return false;
+		const slugs = await listOwnedReadlistSlugs({ client, tableName, userId });
+		await Promise.all(slugs.map(readlist => writeIfCondition(() => rows.update({
+			Key: { userId: partitionFor({ userId, readlist }), url: key },
+			ConditionExpression: "bookmark.attemptId = :attempt",
+			UpdateExpression: "SET bookmark.recovery = :next",
+			ExpressionAttributeValues: { ":attempt": bookmark.attemptId, ":next": next },
+		}))));
+		return true;
 	};
 }

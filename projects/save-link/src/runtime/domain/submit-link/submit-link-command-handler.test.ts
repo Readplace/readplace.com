@@ -80,6 +80,7 @@ function createSqsEvent(
 		userId?: string;
 		rawHtml?: string;
 		bookmarkCommitted?: true;
+		recovery?: true;
 		pendingCapture?: { mediaType: string; captureTrigger: string };
 		provenance?: unknown;
 		saveTrigger?: string;
@@ -950,6 +951,36 @@ describe("initSubmitLinkCommandHandler", () => {
 		expect((await run(retry, receive)).batchItemFailures).toEqual([]);
 		expect((await store.findArticlesByUser({ userId })).articles).toHaveLength(1);
 		expect(await store.findArticleById(card.id, userId)).toMatchObject({ url: exampleUrl, savedAt: card.savedAt });
+	});
+
+	it("spends one resolver lookup on a recovery of an exhausted card, keeps the card when it fails and reconciles it when it resolves", async () => {
+		const url = "https://link.mail.beehiiv.com/ss/c/u001.recovered";
+		const store = initInMemoryArticleStore();
+		const unresolved = jest.fn(async () => ({ action: "unresolved" as const, identity: { status: "unresolved" as const } }));
+		const exhaust = createSqsEvent([{ url, userId }]);
+		exhaust.Records[0].attributes = { ...stubAttributes, ApproximateReceiveCount: String(SUBMIT_LINK_MAX_RECEIVE_COUNT) };
+		await run(createHandler({ refreshArticleIfStale: unresolved, saveArticleAsRequested: store.saveArticleAsRequested }), exhaust);
+		const [card] = (await store.findArticlesByUser({ userId })).articles;
+		expect(card.bookmark?.status).toBe("exhausted");
+
+		const { publishEvent, published } = initRecordingPublishEvent();
+		const recovery = createSqsEvent([{ url, userId, bookmarkCommitted: true, recovery: true, saveTrigger: "automatic", requestedAt: card.savedAt.toISOString() }]);
+		unresolved.mockClear();
+		const failed = createHandler({ refreshArticleIfStale: unresolved, saveArticleAsRequested: store.saveArticleAsRequested, publishEvent });
+		expect((await run(failed, recovery)).batchItemFailures).toEqual([]);
+		expect(unresolved).toHaveBeenCalledTimes(1);
+		expect(await store.findArticleById(card.id, userId)).toMatchObject({ destinationUrl: url, bookmark: { status: "exhausted" } });
+		expect(published).toEqual([]);
+
+		const resolved = createHandler({
+			refreshArticleIfStale: refreshAs("skip", () => ({ status: "resolved", url: exampleUrl, originalUrl: exampleUrl })),
+			saveArticleAsRequested: store.saveArticleAsRequested,
+			publishEvent,
+		});
+		expect((await run(resolved, recovery)).batchItemFailures).toEqual([]);
+		expect((await store.findArticlesByUser({ userId })).articles).toHaveLength(1);
+		expect(await store.findArticleById(card.id, userId)).toMatchObject({ url: exampleUrl, savedAt: card.savedAt });
+		expect(published.map(({ detailType }) => detailType)).not.toContain(LinkQueuedEvent.detailType);
 	});
 
 	it("logs a retry for an unresolved wrapper original at info, and its final receive at warn, never at error", async () => {

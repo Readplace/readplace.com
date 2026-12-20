@@ -70,7 +70,7 @@ import { initStripePrices } from "./stripe-prices/stripe-prices";
 import { initStripePaymentMethods } from "./stripe-payment-methods/stripe-payment-methods";
 import { initAwsTrialScheduler } from "./trial-scheduler/aws-trial-scheduler";
 import { initDynamoDbFindItemOwner, initReadArticleContent } from "@packages/article-store";
-import { initCanonicalAliasStore } from "@packages/article-store";
+import { initCanonicalAliasStore, initClaimSavedBookmarkRecovery } from "@packages/article-store";
 import { EventBridgeClient, initEventBridgePublisher } from "@packages/infra-components/runtime";
 import { initRequestResolutionOnView } from "../domain/resolve-on-view/request-resolution-on-view";
 import { initHasPreviewAccess, initRequestIssueLinksOnView, neverRecrawlIssueLinks, skipIssueLinksOnView } from "../domain/resolve-on-view/request-issue-links-on-view";
@@ -589,7 +589,10 @@ export function initProdProviders(input: { appOrigin: string }) {
 		}),
 		...auth,
 		...articleStore,
-		...initRecoverPendingBookmarks({ store: articleStore, client, tableName: userArticlesTable, publishEvent, logger, now: () => new Date() }),
+		...initRecoverPendingBookmarks({
+			store: articleStore, client, tableName: userArticlesTable, publishEvent, logger, now: () => new Date(),
+			claimBookmarkRecovery: initClaimSavedBookmarkRecovery({ client, userArticlesTableName: userArticlesTable }),
+		}),
 		deleteArticleHighlights: highlights.deleteArticleHighlights,
 		listArticleHighlights: highlights.listArticleHighlights,
 		readCanonicalSnapshot: initReadCanonicalSnapshot({ client, tableName: articlesTable }),

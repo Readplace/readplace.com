@@ -155,6 +155,7 @@ export const SubmitLinkCommand = defineEvent({
 			personalPickGesture: z.object({ requestedAt: z.iso.datetime(), attemptId: SaveAttemptIdSchema, observedDecision: z.string().nullable().optional() }).optional(),
 			bulkSave: z.literal(true).optional(),
 			bookmarkCommitted: z.literal(true).optional(),
+			recovery: z.literal(true).optional(),
 			pendingCapture: z.object({
 				mediaType: z.enum(["text/html", "application/pdf"]),
 				title: z.string().optional(),

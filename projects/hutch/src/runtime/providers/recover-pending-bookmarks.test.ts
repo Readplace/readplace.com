@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import {
 	ANONYMOUS_VIEWER, MinutesSchema, SaveAttemptIdSchema, articleDestinationUrl,
 	articleDisplayMetadata, bookmarkId, type SavedArticle,
@@ -40,6 +41,7 @@ function setup(options: {
 	rows?: unknown[];
 	now?: string;
 	fail?: "lookup" | "publish" | "claimed";
+	claimBookmarkRecovery?: jest.Mock;
 } = {}) {
 	const articles = options.articles ?? [article];
 	const page = async () => ({ articles, page: 1, pageSize: 20, hasMore: false });
@@ -58,17 +60,19 @@ function setup(options: {
 		},
 	};
 	const error = jest.fn();
+	const info = jest.fn();
+	const claimBookmarkRecovery = options.claimBookmarkRecovery ?? jest.fn(async () => true);
 	const { published, publishEvent } = initRecordingPublishEvent();
 	const reads = initRecoverPendingBookmarks({
 		store: {
 			findArticleById: one, findReadlistArticleById: one,
 			findArticlesByUser: page, findReadlistArticles: page, findArticlesAcrossReadlists: page,
 		},
-		client, tableName: "saves", logger: { ...noopLogger, error },
+		client, tableName: "saves", logger: { ...noopLogger, error, info }, claimBookmarkRecovery,
 		now: () => new Date(options.now ?? deadline),
 		publishEvent: options.fail === "publish" ? async () => { throw new Error(detail.url); } : publishEvent,
 	});
-	return { reads, published, requests, error };
+	return { reads, published, requests, error, info, claimBookmarkRecovery };
 }
 
 describe("recovery of a committed bookmark", () => {
@@ -140,5 +144,61 @@ describe("recovery of a committed bookmark", () => {
 		const { reads, published } = setup({ articles: items.map(item => item.article), rows: items.map(item => item.row) });
 		await reads.findArticlesAcrossReadlists({ userId });
 		expect(published).toHaveLength(3);
+	});
+});
+
+describe("recovery of an exhausted bookmark on a visit", () => {
+	const day = 24 * 60 * 60 * 1000;
+	const exhausted = (attempt: string, overrides: Partial<SavedArticle> = {}): SavedArticle => {
+		const { article: card } = pending(attempt);
+		assert(card.bookmark);
+		return { ...card, provenance: { kind: "email", senderEmail: "news@example.com" }, bookmark: { ...card.bookmark, status: "exhausted" }, ...overrides };
+	};
+	const afterADay = new Date(new Date(start).getTime() + day).toISOString();
+
+	it("claims one exhausted card a day after it was saved and resubmits it once, without newsletter side effects", async () => {
+		const card = exhausted("first");
+		const { reads, published, requests, claimBookmarkRecovery, info } = setup({ articles: [card, exhausted("second")], now: afterADay });
+		expect((await reads.findArticlesByUser({ userId })).articles).toHaveLength(2);
+		expect(requests).toEqual([]);
+		expect(claimBookmarkRecovery).toHaveBeenCalledTimes(1);
+		expect(claimBookmarkRecovery).toHaveBeenCalledWith({ userId, bookmark: card.bookmark, next: { count: 1, claimedAt: afterADay } });
+		expect(published).toEqual([{ detailType: "SubmitLinkCommand", detail: {
+			url: card.url, userId, saveAttemptId: SaveAttemptIdSchema.parse("first"), provenance: card.provenance, readlist,
+			saveTrigger: "automatic", requestedAt: start, bookmarkCommitted: true, recovery: true,
+		} }]);
+		expect(JSON.stringify(info.mock.calls).includes(card.url)).toBe(false);
+	});
+
+	it("leaves a card alone before its next lookup is due, after two lookups, for another reader or without provenance", async () => {
+		const spent = exhausted("spent");
+		assert(spent.bookmark);
+		const { reads, claimBookmarkRecovery, published } = setup({
+			now: afterADay,
+			articles: [
+				exhausted("fresh", { savedAt: new Date(afterADay) }),
+				{ ...spent, bookmark: { ...spent.bookmark, recovery: { count: 2, claimedAt: start } } },
+				exhausted("other", { userId: other }),
+				exhausted("legacy", { provenance: undefined }),
+			],
+		});
+		await reads.findArticleById(spent.id, userId);
+		await reads.findArticlesAcrossReadlists({ userId });
+		expect(claimBookmarkRecovery).not.toHaveBeenCalled();
+		expect(published).toEqual([]);
+	});
+
+	it("does not resubmit when a concurrent visit already claimed the lookup", async () => {
+		const { reads, published } = setup({ articles: [exhausted("raced")], now: afterADay, claimBookmarkRecovery: jest.fn(async () => false) });
+		await reads.findReadlistArticleById({ id: article.id, userId, readlist });
+		expect(published).toEqual([]);
+	});
+
+	it("keeps the card readable when the claim fails and logs no personal link", async () => {
+		const card = exhausted("broken");
+		const { reads, error } = setup({ articles: [card], now: afterADay, claimBookmarkRecovery: jest.fn(async () => { throw new Error(card.url); }) });
+		expect(await reads.findArticleById(card.id, userId)).toEqual(card);
+		expect(error).toHaveBeenCalledWith("Failed to recover exhausted bookmark", { attemptId: "broken" });
+		expect(JSON.stringify(error.mock.calls).includes(card.url)).toBe(false);
 	});
 });
