@@ -122,6 +122,40 @@ main:has(.highlight-toolbar__form.htmx-request:not([data-highlight-pending])) .a
   margin-block-start: 8px;
 }
 
+[data-highlight-touch]:not([data-highlight-selecting], [data-highlight-selection-open]) .article-highlight[data-highlight-hold] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.highlight-selecting {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 8px 8px 12px;
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+}
+
+.highlight-selecting[hidden] {
+  display: none;
+}
+
+.highlight-selecting__hint {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
 .article-highlight:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;

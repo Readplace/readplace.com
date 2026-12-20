@@ -181,6 +181,7 @@ function harness(input: { content?: string; highlights: readonly HighlightSpec[]
 		timers: { setTimeout: () => undefined, clearTimeout: () => undefined },
 		rectsOf: () => h.rects,
 		editorOpen: () => false,
+		isSelecting: () => false,
 		selectionOf: () => {
 			const selection = doc.getSelection();
 			assert(selection);
@@ -479,6 +480,24 @@ describe("initHighlightPanels", () => {
 	});
 
 	describe("placement", () => {
+		it("constrains the actions to the visual viewport before measuring them, so a tall panel scrolls instead of leaving Delete off screen", () => {
+			const h = harness({ highlights: THREE });
+			const panel = panelOf(h, FIRST);
+			const measured: string[] = [];
+			Object.defineProperty(panel, "getBoundingClientRect", {
+				value: () => {
+					measured.push(`${panel.style.maxWidth} ${panel.style.maxHeight}`);
+					return { width: 200, height: 768 };
+				},
+				configurable: true,
+			});
+
+			click(h, stopOf(h, FIRST));
+
+			expect(measured).toEqual(["968px 768px"]);
+			expect(topLeftOf(panel)).toEqual({ top: "16px", left: "16px" });
+		});
+
 		it("places the actions above the passage, or below it when there is no room above", () => {
 			const h = harness({ highlights: THREE });
 

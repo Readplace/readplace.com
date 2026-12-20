@@ -119,19 +119,25 @@ function textOf(content: Element) {
 	return { chunks, ...normaliseText(chunks) };
 }
 
-export function passageOf(input: { range: Range; content: Element }): Passage | undefined {
+export function passagesOf(input: { ranges: readonly Range[]; content: Element }): (Passage | undefined)[] {
 	const { chunks, text, spans } = textOf(input.content);
-	const touched = chunks.map((chunk) => input.range.intersectsNode(chunk.node));
-	let start = -1;
-	let end = -1;
-	spans.forEach((span, index) => {
-		if (span.start === span.end || !touched[span.chunk]) return;
-		const node = chunks[span.chunk].node;
-		if (!input.range.isPointInRange(node, span.start) || !input.range.isPointInRange(node, span.end)) return;
-		if (start < 0) start = index;
-		end = index + 1;
+	return input.ranges.map((range) => {
+		const touched = chunks.map((chunk) => range.intersectsNode(chunk.node));
+		let start = -1;
+		let end = -1;
+		spans.forEach((span, index) => {
+			if (span.start === span.end || !touched[span.chunk]) return;
+			const node = chunks[span.chunk].node;
+			if (!range.isPointInRange(node, span.start) || !range.isPointInRange(node, span.end)) return;
+			if (start < 0) start = index;
+			end = index + 1;
+		});
+		return start < 0 ? undefined : { exact: text.slice(start, end), start, end };
 	});
-	return start < 0 ? undefined : { exact: text.slice(start, end), start, end };
+}
+
+export function passageOf(input: { range: Range; content: Element }): Passage | undefined {
+	return passagesOf({ ranges: [input.range], content: input.content })[0];
 }
 
 export function boundariesOf(input: { content: Element; passage: Passage }): { start: Boundary; end: Boundary } | undefined {

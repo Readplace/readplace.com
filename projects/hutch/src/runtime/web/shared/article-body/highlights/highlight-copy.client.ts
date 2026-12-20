@@ -1,4 +1,5 @@
 import type { HighlightCopiedEvent } from "@packages/web-analytics";
+import { TOUCH_ATTRIBUTE } from "./selection-mode.client";
 
 export const COPY_STATUS_RESET_MS = 2000;
 export const RAIL_COPY_STATUS_CLEAR_MS = 4000;
@@ -58,7 +59,8 @@ export function initHighlightCopy(deps: HighlightCopyDeps): void {
 	};
 
 	const show = (input: { status: HTMLElement; outcome: "copied" | "failed" }): void => {
-		const message = input.status.getAttribute(input.outcome === "copied" ? "data-copied-text" : "data-copy-failed-text");
+		const failedText = root.hasAttribute(TOUCH_ATTRIBUTE) ? "data-copy-failed-touch-text" : "data-copy-failed-text";
+		const message = input.status.getAttribute(input.outcome === "copied" ? "data-copied-text" : failedText);
 		assert(message, `the copy status carries its ${input.outcome} text`);
 		if (pendingReset !== undefined) deps.clearTimeoutFn(pendingReset);
 		input.status.classList.toggle(COPY_FAILED_CLASS, input.outcome === "failed");

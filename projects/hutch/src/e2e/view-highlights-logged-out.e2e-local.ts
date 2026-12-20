@@ -47,7 +47,7 @@ const NOTE_DELETE = '[data-test-action="highlight-note-delete"]';
 const CONFIRM_DELETE = '[data-test-action="highlight-delete-confirm"]';
 const ROW_DELETE_TRIGGER = '[data-test-action="view-highlight-delete-confirm"]';
 const ROW_DELETE_FALLBACK = '[data-test-action="view-highlight-delete"]';
-const PANEL_CONTROLS = "button";
+const PANEL_CONTROLS = "button:not([data-highlight-select-text])";
 const EDITOR_CONTROLS = "textarea, .highlight-note-form__buttons button";
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE_320 = { width: 320, height: 568 };

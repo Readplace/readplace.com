@@ -13,6 +13,7 @@ import {
 	initPendingHighlights,
 	type Passage,
 	passageOf,
+	passagesOf,
 	type ReaderFetch,
 	type SaveIntent,
 } from "./pending-highlight.client";
@@ -22,6 +23,7 @@ import {
 	initSentenceTap,
 	type SentenceTapWindow,
 } from "./sentence-tap.client";
+import { initSelectionMode, type SelectionMode, withinPassage } from "./selection-mode.client";
 import { placeNearSelection } from "./toolbar-placement-coarse";
 
 export { initHighlightCopy } from "./highlight-copy.client";
@@ -90,9 +92,10 @@ function startToolbar(input: {
 	deps: HighlightToolbarDeps;
 	previews: HighlightPreviews;
 	editors: NoteEditors;
+	selectionMode: SelectionMode;
 	selectionOf: () => Selection;
 }): () => void {
-	const { deps, previews, editors, selectionOf } = input;
+	const { deps, previews, editors, selectionMode, selectionOf } = input;
 	const { document } = deps;
 	let shown: Range | undefined;
 	let pending: unknown;
@@ -107,6 +110,7 @@ function startToolbar(input: {
 		isPopoverOpen: deps.isPopoverOpen,
 		selectionOf,
 		canHighlight: () => toolbarOf() !== null,
+		isSelecting: selectionMode.isSelecting,
 	});
 
 	const pressOrigin = (range: Range): HighlightCreatedEvent["origin"] => {
@@ -185,7 +189,10 @@ function startToolbar(input: {
 			return;
 		}
 		const range = selection.getRangeAt(0).cloneRange();
-		if (passageOf({ range, content }) === undefined) hide();
+		const origin = selectionMode.originRange();
+		const [passage, originPassage] = passagesOf({ ranges: origin === undefined ? [range] : [range, origin], content });
+		if (passage === undefined) hide();
+		else if (originPassage !== undefined && withinPassage({ inner: passage, outer: originPassage })) hide();
 		else show({ toolbar, range });
 	};
 
@@ -248,6 +255,7 @@ function startToolbar(input: {
 		}
 		form.requestSubmit();
 		selectionOf().removeAllRanges();
+		selectionMode.leave();
 		hide();
 	};
 
@@ -274,6 +282,7 @@ function startToolbar(input: {
 		if (form.getAttribute("data-highlight-note-refusal") !== PASSAGE_REFUSAL) note.value = "";
 		note.removeAttribute("aria-invalid");
 		error.textContent = "";
+		selectionMode.leave();
 		editors.openCreate({
 			panel: dialog,
 			range: input.range,
@@ -302,6 +311,10 @@ function startToolbar(input: {
 
 
 	hide();
+	selectionMode.onChange(() => {
+		deps.timers.clearTimeout(pending);
+		hide();
+	});
 	document.addEventListener("selectionchange", () => scheduleCheck(SELECTION_DEBOUNCE_MS));
 	document.addEventListener("pointerup", () => scheduleCheck(POINTER_SETTLE_MS));
 	document.addEventListener("contextmenu", () => scheduleCheck(POINTER_SETTLE_MS));
@@ -329,7 +342,7 @@ function startToolbar(input: {
 		const mark = Array.from(document.querySelectorAll(`.${ARTICLE_HIGHLIGHT_CLASS}`))
 			.filter((candidate) => path.includes(candidate))
 			.at(-1);
-		if (mark === undefined || editors.isOpen()) return;
+		if (mark === undefined || editors.isOpen() || selectionMode.isSelecting()) return;
 		opened({
 			highlightId: mark.getAttribute("data-highlight-id"),
 			origin: "mark",
@@ -359,6 +372,7 @@ export function initHighlightToolbar(deps: HighlightToolbarDeps): void {
 		deps.window.requestAnimationFrame(() => {
 			frameRequested = false;
 			placeToolbar();
+			selectionMode.reposition();
 			previews.reposition();
 			panels.reposition();
 			editors.reposition();
@@ -375,6 +389,15 @@ export function initHighlightToolbar(deps: HighlightToolbarDeps): void {
 	});
 
 	initHighlightShare({ document, share: deps.share, sendBeacon: deps.sendBeacon, panels });
+
+	const selectionMode = initSelectionMode({
+		document,
+		window: deps.window,
+		selectionOf,
+		supportsPopover: deps.supportsPopover,
+		hasPanel: panels.has,
+		chromeBottom: deps.chromeBottom,
+	});
 
 	const editors = initNoteEditors({
 		document,
@@ -403,10 +426,13 @@ export function initHighlightToolbar(deps: HighlightToolbarDeps): void {
 		hidePopover: deps.hidePopover,
 		isFocusVisible: deps.isFocusVisible,
 		editorOpen: editors.isOpen,
+		isSelecting: selectionMode.isSelecting,
 		panels,
 	});
 
-	const placeToolbar = startToolbar({ deps, previews, editors, selectionOf });
+	selectionMode.onChange(previews.hide);
+
+	const placeToolbar = startToolbar({ deps, previews, editors, selectionMode, selectionOf });
 
 	deps.window.visualViewport.addEventListener("scroll", reposition);
 	deps.window.visualViewport.addEventListener("resize", reposition);

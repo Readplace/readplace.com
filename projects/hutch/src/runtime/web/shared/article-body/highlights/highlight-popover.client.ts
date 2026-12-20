@@ -96,8 +96,10 @@ export function initHighlightPanels(deps: HighlightPanelDeps): HighlightPanels {
 	const place = (open: OpenPanel): void => {
 		const rects = passageRects(open.id);
 		assert(rects.length > 0, "an open panel's highlight has client rects");
-		const size = open.panel.getBoundingClientRect();
 		const { width, height, offsetLeft, offsetTop } = deps.window.visualViewport;
+		open.panel.style.maxWidth = `${width - 2 * VIEWPORT_GUTTER_PX}px`;
+		open.panel.style.maxHeight = `${height - 2 * VIEWPORT_GUTTER_PX}px`;
+		const size = open.panel.getBoundingClientRect();
 		const viewport = { width, height, offsetLeft, offsetTop };
 		const panel = { width: size.width, height: size.height };
 		if (open.mode === undefined) {
@@ -117,7 +119,6 @@ export function initHighlightPanels(deps: HighlightPanelDeps): HighlightPanels {
 				: placeClearOfPassage({ gap: TOOLBAR_GAP_PX, rects, panel, viewport, order: [open.mode], whenNoneFits: "last-side" });
 		open.panel.style.top = `${top}px`;
 		open.panel.style.left = `${left}px`;
-		open.panel.style.maxWidth = `${width - 2 * VIEWPORT_GUTTER_PX}px`;
 	};
 
 	const open = (id: string): boolean => {

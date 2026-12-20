@@ -7,7 +7,9 @@
   min-width: 120px;
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 32px);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   color: var(--card-foreground);
   background: var(--border);
   border: 1px solid var(--border);
@@ -45,6 +47,14 @@
 }
 
 .has-clipboard .menu__item.highlight-popover__copy {
+  display: flex;
+}
+
+.menu__item.highlight-popover__select-text {
+  display: none;
+}
+
+[data-highlight-touch] .menu__item.highlight-popover__select-text {
   display: flex;
 }
 

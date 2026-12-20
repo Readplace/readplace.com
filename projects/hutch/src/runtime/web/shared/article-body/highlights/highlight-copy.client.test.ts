@@ -7,6 +7,7 @@ import { renderHighlightsRail } from "../highlights-rail/highlights-rail.compone
 import { COPY_FAILED_CLASS, COPY_STATUS_RESET_MS, RAIL_COPY_STATUS_CLEAR_MS } from "./highlight-copy.client";
 import { initHighlightCopy } from "./highlight-toolbar.client";
 import { renderHighlightToolbar, renderLocalHighlightToolbar } from "./highlight-toolbar.component";
+import { TOUCH_ATTRIBUTE } from "./selection-mode.client";
 
 const HIGHLIGHT_ID = HighlightIdSchema.parse("66666666-6666-4666-8666-666666666666");
 const LATER_ID = HighlightIdSchema.parse("77777777-7777-4777-8777-777777777777");
@@ -150,6 +151,18 @@ describe("initHighlightCopy", () => {
 		expect(h.status().classList.contains(COPY_FAILED_CLASS)).toBe(true);
 		expect(selection.toString()).toBe(before);
 		expect(h.beacons).toEqual([]);
+	});
+
+	it("tells a touch reader to reopen the highlight and choose Select text when the write is refused", async () => {
+		const fake = clipboardThat("refuses");
+		const h = page({ fake });
+		h.document.documentElement.setAttribute(TOUCH_ATTRIBUTE, "");
+
+		h.copyItem().click();
+		await fake.settled();
+
+		const touchFailed = "Couldn't copy the highlight. Open it again and choose Select text to copy it.";
+		expect(h.shown()).toEqual({ status: touchFailed, hidden: false, announced: touchFailed });
 	});
 
 	it("hides and empties the status when its reset runs, then announces a later copy again", async () => {

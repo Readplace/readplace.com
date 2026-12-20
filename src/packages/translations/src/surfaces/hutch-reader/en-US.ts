@@ -131,9 +131,15 @@ export const enUS = {
 			copy: "Copy highlight",
 			copied: "Highlight copied",
 			copyFailed: "Couldn't copy the highlight. Select its text to copy it.",
+			copyFailedTouch: "Couldn't copy the highlight. Open it again and choose Select text to copy it.",
+			selectText: "Select text",
 			share: "Share highlight",
 			shareTargets: "Share highlight",
 			quote: "“{quote}”",
+		},
+		highlightSelecting: {
+			hint: "Touch and hold a word to select it.",
+			done: "Done",
 		},
 		highlightsRail: {
 			title: "Highlights",
