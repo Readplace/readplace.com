@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,14 +15,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -196,85 +200,91 @@ fun LoginScreen(
 				modifier = Modifier.onGloballyPositioned { cometOrigin = it.originInWindow() },
 			)
 
-			Column(
-				modifier = Modifier.fillMaxSize().padding(CONTENT_PADDING),
-				horizontalAlignment = Alignment.CenterHorizontally,
-				verticalArrangement = Arrangement.spacedBy(STACK_SPACING),
-			) {
-				CosmicWavesCanvas(
-					zone = CosmicZone.ABOVE_BRAND,
-					seed = rotation.seed,
-					zoneFrame = skyRect,
-					screenSize = windowSize,
-					elapsed = elapsed,
-					visits = visits,
-					reduceMotion = reduceMotion,
+			BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+				Column(
 					modifier = Modifier
 						.fillMaxWidth()
-						.height(topGap)
-						.onGloballyPositioned { skyRect = it.rectInWindow() },
-				)
-
-				Column(
+						.verticalScroll(rememberScrollState())
+						.heightIn(min = maxHeight)
+						.padding(CONTENT_PADDING),
 					horizontalAlignment = Alignment.CenterHorizontally,
-					verticalArrangement = Arrangement.spacedBy(10.dp),
+					verticalArrangement = Arrangement.spacedBy(STACK_SPACING),
 				) {
-					BrandMark(onReplay = intro::replay)
-					LoginWordmark()
-					Subtitle(
-						frame = subtitleFrame,
-						modifier = Modifier.onGloballyPositioned { subtitleRect = it.rectInWindow() },
+					CosmicWavesCanvas(
+						zone = CosmicZone.ABOVE_BRAND,
+						seed = rotation.seed,
+						zoneFrame = skyRect,
+						screenSize = windowSize,
+						elapsed = elapsed,
+						visits = visits,
+						reduceMotion = reduceMotion,
+						modifier = Modifier
+							.fillMaxWidth()
+							.height(topGap)
+							.onGloballyPositioned { skyRect = it.rectInWindow() },
 					)
-				}
 
-				Column(
-					modifier = Modifier.fillMaxWidth(),
-					verticalArrangement = Arrangement.spacedBy(14.dp),
-				) {
-					Button(
-						onClick = onLogin,
-						enabled = !busy,
-						modifier = Modifier.fillMaxWidth(),
-						shape = MaterialTheme.shapes.small,
-						contentPadding = ACTION_PADDING,
+					Column(
+						horizontalAlignment = Alignment.CenterHorizontally,
+						verticalArrangement = Arrangement.spacedBy(10.dp),
 					) {
-						ActionLabel(glyph = LoginGlyph.LOGIN, text = stringResource(R.string.login_log_in))
+						BrandMark(onReplay = intro::replay)
+						LoginWordmark()
+						Subtitle(
+							frame = subtitleFrame,
+							modifier = Modifier.onGloballyPositioned { subtitleRect = it.rectInWindow() },
+						)
 					}
-					FilledTonalButton(
-						onClick = onSignup,
-						enabled = !busy,
-						modifier = Modifier.fillMaxWidth(),
-						shape = MaterialTheme.shapes.small,
-						contentPadding = ACTION_PADDING,
-					) {
-						ActionLabel(glyph = LoginGlyph.SIGN_UP, text = stringResource(R.string.login_sign_up))
-					}
-				}
 
-				if (errorText != null) {
-					Text(
-						text = errorText,
-						style = MaterialTheme.typography.bodySmall,
-						color = brand.errorText,
-						textAlign = TextAlign.Center,
+					Column(
+						modifier = Modifier.contentMeasure(ContentMeasure.FORM, gutter = 0.dp),
+						verticalArrangement = Arrangement.spacedBy(14.dp),
+					) {
+						Button(
+							onClick = onLogin,
+							enabled = !busy,
+							modifier = Modifier.fillMaxWidth(),
+							shape = MaterialTheme.shapes.small,
+							contentPadding = ACTION_PADDING,
+						) {
+							ActionLabel(glyph = LoginGlyph.LOGIN, text = stringResource(R.string.login_log_in))
+						}
+						FilledTonalButton(
+							onClick = onSignup,
+							enabled = !busy,
+							modifier = Modifier.fillMaxWidth(),
+							shape = MaterialTheme.shapes.small,
+							contentPadding = ACTION_PADDING,
+						) {
+							ActionLabel(glyph = LoginGlyph.SIGN_UP, text = stringResource(R.string.login_sign_up))
+						}
+					}
+
+					if (errorText != null) {
+						Text(
+							text = errorText,
+							style = MaterialTheme.typography.bodySmall,
+							color = brand.errorText,
+							textAlign = TextAlign.Center,
+						)
+					}
+
+					CosmicWavesCanvas(
+						zone = CosmicZone.BELOW_ACTIONS,
+						seed = rotation.seed,
+						zoneFrame = belowRect,
+						screenSize = windowSize,
+						elapsed = elapsed,
+						visits = emptyList(),
+						reduceMotion = reduceMotion,
+						modifier = Modifier
+							.fillMaxWidth()
+							.weight(1f)
+							.onGloballyPositioned { belowRect = it.rectInWindow() },
 					)
+
+					Footer(onOpenPrivacyPolicy = onOpenPrivacyPolicy, onReplay = intro::replay)
 				}
-
-				CosmicWavesCanvas(
-					zone = CosmicZone.BELOW_ACTIONS,
-					seed = rotation.seed,
-					zoneFrame = belowRect,
-					screenSize = windowSize,
-					elapsed = elapsed,
-					visits = emptyList(),
-					reduceMotion = reduceMotion,
-					modifier = Modifier
-						.fillMaxWidth()
-						.weight(1f)
-						.onGloballyPositioned { belowRect = it.rectInWindow() },
-				)
-
-				Footer(onOpenPrivacyPolicy = onOpenPrivacyPolicy, onReplay = intro::replay)
 			}
 
 			MuteButton(

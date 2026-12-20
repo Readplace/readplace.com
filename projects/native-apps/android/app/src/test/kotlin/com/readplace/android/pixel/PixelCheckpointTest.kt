@@ -11,7 +11,7 @@ import java.io.File
 class PixelCheckpointTest {
 	@get:Rule val folder = TemporaryFolder()
 
-	private val checkpoint = PixelCheckpoint(suite = "Suite", name = "row", appearance = Appearance.Light)
+	private val checkpoint = PixelCheckpoint(suite = "Suite", name = "row", appearance = Appearance.Light, device = PixelDevice.Phone)
 	private val capture = PixelBitmap(width = 2, height = 1, argb = intArrayOf(0xFFFFFFFF.toInt(), 0xFF000000.toInt()))
 	private val differing = PixelBitmap(width = 2, height = 1, argb = intArrayOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt()))
 	private lateinit var baselineDir: File

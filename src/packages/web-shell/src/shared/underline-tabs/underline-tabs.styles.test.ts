@@ -36,7 +36,7 @@ describe("UNDERLINE_TABS_STYLES", () => {
 
 	it("splits the strip equally on a phone", () => {
 		expect(UNDERLINE_TABS_STYLES).toContain(
-			"@media (max-width: 600px) {\n\t.underline-tabs__tab {\n\t\tflex: 1 1 0;\n\t\tjustify-content: center;",
+			"@media (max-width: 767px) {\n\t.underline-tabs__tab {\n\t\tflex: 1 1 0;\n\t\tjustify-content: center;",
 		);
 	});
 });

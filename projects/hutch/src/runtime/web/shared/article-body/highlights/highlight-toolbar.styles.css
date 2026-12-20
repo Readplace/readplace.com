@@ -1,8 +1,5 @@
 .article-highlight {
-  background-color: light-dark(
-    color-mix(in srgb, var(--color-highlight) 25%, transparent),
-    color-mix(in srgb, var(--color-highlight) 30%, transparent)
-  );
+  background-color: var(--highlight-tint);
   color: inherit;
   border-radius: 2px;
   cursor: pointer;
@@ -11,10 +8,7 @@
 }
 
 ::highlight(highlight-note-draft) {
-  background-color: light-dark(
-    color-mix(in srgb, var(--color-highlight) 25%, transparent),
-    color-mix(in srgb, var(--color-highlight) 30%, transparent)
-  );
+  background-color: var(--highlight-tint);
 }
 
 .article-highlight--note-end::after {
@@ -59,10 +53,7 @@
 }
 
 ::highlight(highlight-pending) {
-  background-color: light-dark(
-    color-mix(in srgb, var(--color-highlight) 25%, transparent),
-    color-mix(in srgb, var(--color-highlight) 30%, transparent)
-  );
+  background-color: var(--highlight-tint);
 }
 
 main:has(.highlight-toolbar__form.htmx-request:not([data-highlight-pending])) .article-body__content {
@@ -137,11 +128,11 @@ main:has(.highlight-toolbar__form.htmx-request:not([data-highlight-pending])) .a
 }
 
 .article-body__content :where(blockquote, figcaption, .reader-video-placeholder) .article-highlight {
-  color: light-dark(var(--muted-foreground), var(--foreground));
+  color: var(--highlight-muted-text);
 }
 
 .article-body__content a .article-highlight {
-  color: light-dark(var(--primary-text-on-tint), var(--foreground));
+  color: var(--highlight-link-text);
 }
 
 .highlight-status [data-highlight-status-action][hidden],

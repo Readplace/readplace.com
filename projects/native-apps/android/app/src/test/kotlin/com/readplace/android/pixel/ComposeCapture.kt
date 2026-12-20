@@ -6,30 +6,38 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.unit.dp
 import com.readplace.android.app.LocalBrandColors
 import com.readplace.android.app.ReadplaceTheme
 import org.junit.Assert.fail
+import org.robolectric.RuntimeEnvironment
 import java.io.File
 import kotlin.math.roundToInt
 
 const val PIXEL_DEVICE = "w360dp-h640dp-mdpi"
 
+const val PIXEL_TABLET = "w600dp-h961dp-tvdpi"
+
+fun currentPixelDevice(): PixelDevice {
+	val widthDp = RuntimeEnvironment.getApplication().resources.configuration.screenWidthDp
+	return PixelDevice.entries.single { it.widthDp == widthDp }
+}
+
 private const val LEAF_TAG = "pixel-leaf"
 
 fun AndroidComposeTestRule<*, ComponentActivity>.captureLeaf(
 	appearance: Appearance,
-	leaf: @Composable () -> Unit,
+	leaf: @Composable BoxScope.() -> Unit,
 ): PixelBitmap {
 	setContent {
 		ReadplaceTheme(darkTheme = appearance == Appearance.Dark) {
-			Box(Modifier.width(360.dp).background(LocalBrandColors.current.surface).testTag(LEAF_TAG)) { leaf() }
+			Box(Modifier.fillMaxWidth().background(LocalBrandColors.current.surface).testTag(LEAF_TAG)) { leaf() }
 		}
 	}
 	waitForIdle()

@@ -155,7 +155,7 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 767px) {
   .view__end-cta-actions {
     flex-direction: column;
   }
