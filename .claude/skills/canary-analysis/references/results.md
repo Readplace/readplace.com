@@ -428,3 +428,14 @@ A separate check of newer status-index records found two possible additions on d
 No actionable category remained on the report. The run stopped before selecting a hypothesis and left the snapshot open. There were no attempts and zero unique verified recoveries. Recovery shares are n/a.
 
 The owner subsequently approved ignoring all 37 exact keys. The private list grew from 332 to 369 entries. After #1650 closed, the [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/49753606208) opened [#1655](https://github.com/Readplace/readplace.com/issues/1655) with one parse failure on a different key. None of the 37 returned. All 37 left scope by owner decision, with zero verified recoveries.
+
+## 20 December 2026, the rows on #1666
+
+The owner asked for every fixable category on [#1666](https://github.com/Readplace/readplace.com/issues/1666), however small. Five of its ten rows were fixed and verified by production recrawls on 20 December 2026. The other five are out of reach: a sign-in wall, a landing page the owner chose to ignore, and three pages that are not articles. Shares use the 5 unique verified recoveries.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| WeChat body hidden until scripts run | Yes | [7cb19b6](https://github.com/Readplace/readplace.com/commit/7cb19b660), not reverted | Both articles came back ready with their full text and images, and both summaries are ready. The page ships its body hidden and a script reveals it, so the parser now reveals it. | 40% (2 of 5) |
+| xkcd comic with a separately cropped social card | Yes | [e963d52](https://github.com/Readplace/readplace.com/commit/e963d5277), not reverted | The comic came back ready with its image, title text and permalink. Its summary was skipped because the text is too short, which is correct for a comic. | 20% (1 of 5) |
+| NVD CVE page rendered by scripts | Yes | [6c4797c](https://github.com/Readplace/readplace.com/commit/6c4797cfb), not reverted | The CVE page came back ready, built from the NVD API with its description, score, vector, weakness and references. It has fewer than 100 counted words, so the content judge selects it rather than the single-body rule. Its summary was skipped because the text is too short. | 20% (1 of 5) |
+| papr.space chapter loaded by scripts | Yes | [f77f4e7](https://github.com/Readplace/readplace.com/commit/f77f4e75a), not reverted | The chapter came back ready with its full text, and its summary is ready. The site's robots.txt disallows the page API this fix reads. | 20% (1 of 5) |
