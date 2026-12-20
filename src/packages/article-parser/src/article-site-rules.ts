@@ -9,6 +9,7 @@ import {
 	initMercadoLibreOpenFileSiteRules,
 	initNvdCveSiteRules,
 	initOjsGalleySiteRules,
+	initPaprSiteRules,
 	initStackOverflowSiteRules,
 	initXTwitterSiteRules,
 } from "@packages/crawl-article";
@@ -55,6 +56,7 @@ export function initArticleSiteRules(deps: {
 		initStackOverflowSiteRules(deps),
 		initHnSearchSiteRules(deps),
 		initNvdCveSiteRules(deps),
+		initPaprSiteRules(deps),
 	];
 	return {
 		siteRules: [xkcdSiteRules, lavcaSiteRules, defensePhotoSiteRules, theInformationSiteRules, mediumSiteRules, linkedinSiteRules, mediaWikiSiteRules, quoraSiteRules, substackSiteRules, granolaSiteRules, initYouTubeSiteRules(deps), githubPullRequestSiteRules, githubGistSiteRules, danaMcNeilSiteRules, bugzillaSiteRules, intuitPrivacySiteRules, managerDevSiteRules, furoSiteRules, wechatSiteRules, ...crawlClaimingSiteRules],
