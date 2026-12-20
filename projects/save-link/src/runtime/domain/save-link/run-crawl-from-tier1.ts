@@ -1,4 +1,5 @@
 import type { SaveAttemptId } from "@packages/domain/article";
+import type { StagePdfToS3 } from "../article-parser/pdf-page-ocr-invoker.types";
 import type { UserId } from "@packages/article-state-types";
 import type { Logger } from "@packages/logger";
 import type { PublishEvent } from "@packages/infra-components/runtime";
@@ -32,6 +33,7 @@ export type RunCrawlFromTier1Deps = {
 	logCrawlOutcome: LogCrawlOutcome;
 	readTierSnapshot: ReadTierSnapshot;
 	resolveOriginalUrl: (url: string) => Promise<string>;
+	stagePdf: StagePdfToS3;
 	verifyWrapperSource: VerifyWrapperSource;
 	findContentSourceUrl: (url: string) => Promise<string | undefined>;
 };
@@ -62,6 +64,7 @@ export function initRunCrawlFromTier1(deps: RunCrawlFromTier1Deps & { logPrefix:
 		readTierSnapshot: deps.readTierSnapshot,
 		logPrefix: deps.logPrefix,
 		resolveOriginalUrl: deps.resolveOriginalUrl,
+		stagePdf: deps.stagePdf,
 	});
 
 	const crawlArchiveCapture = initCrawlArchiveCapture({

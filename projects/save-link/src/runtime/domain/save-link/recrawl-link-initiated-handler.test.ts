@@ -71,6 +71,7 @@ function createHandler(overrides: Partial<HandlerDeps> = {}) {
 		resolveOriginalUrl: async (url) => url,
 		crawlAndFinalizeArticle: (async () => fetchedResult) as CrawlAndFinalizeArticle,
 		emitSimpleCrawlUnsupported: rejectingEmitSimpleCrawlUnsupported,
+		stagePdf: async () => { throw new Error("stagePdf invoked unexpectedly"); },
 		putTierSource: jest.fn().mockResolvedValue(undefined),
 		updateFetchTimestamp: jest.fn().mockResolvedValue(undefined),
 		transitionAndPersist: jest.fn().mockResolvedValue(undefined),

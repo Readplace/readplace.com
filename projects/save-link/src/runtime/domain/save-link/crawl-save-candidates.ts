@@ -43,7 +43,7 @@ export function initCrawlSaveCandidates(deps: {
 		const liveCandidate = liveValue !== undefined && "candidate" in liveValue ? liveValue.candidate : undefined;
 		const candidates = [...(liveCandidate === undefined ? [] : [liveCandidate]), ...(wrapper.value === undefined ? [] : [wrapper.value])];
 		if (liveValue !== undefined && "deferred" in liveValue) {
-			await deps.emitSimpleCrawlUnsupported({ url: params.url, unsupportedReason: liveValue.deferred, userId: params.userId, trigger: saveCrawlTrigger(params.recrawl), saveAttemptId: params.saveAttemptId, candidates, finalUrl: liveValue.finalUrl });
+			await deps.emitSimpleCrawlUnsupported({ url: params.url, unsupportedReason: liveValue.deferred, userId: params.userId, trigger: saveCrawlTrigger(params.recrawl), saveAttemptId: params.saveAttemptId, candidates, finalUrl: liveValue.finalUrl, ...(liveValue.stagedPdf === undefined ? {} : { stagedPdf: liveValue.stagedPdf }) });
 			if (liveValue.legs !== undefined) {
 				logHttp2StreamResetHandoff({ logger: deps.logger, logPrefix: deps.logPrefix, url: params.url, saveAttemptId: params.saveAttemptId, trigger: saveCrawlTrigger(params.recrawl), legs: liveValue.legs });
 			}

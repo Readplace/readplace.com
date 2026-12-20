@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import type { StagePdfToS3 } from "../article-parser/pdf-page-ocr-invoker.types";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
@@ -87,6 +88,7 @@ export function initSubmitLinkCommandHandler(deps: {
 	crawlAndFinalizeArticle: CrawlAndFinalizeArticle;
 	delay: (milliseconds: number) => Promise<unknown>;
 	emitSimpleCrawlUnsupported: EmitSimpleCrawlUnsupported;
+	stagePdf: StagePdfToS3;
 	putTierSource: PutTierSource;
 	updateFetchTimestamp: UpdateFetchTimestamp;
 	transitionAndPersist: TransitionAndPersist;
@@ -121,6 +123,7 @@ export function initSubmitLinkCommandHandler(deps: {
 			readTierSnapshot: deps.readTierSnapshot,
 			logPrefix,
 			resolveOriginalUrl: identity.resolveOriginalUrl,
+			stagePdf: deps.stagePdf,
 		});
 
 		const crawlArchiveCapture = initCrawlArchiveCapture({

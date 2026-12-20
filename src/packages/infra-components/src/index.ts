@@ -10,6 +10,7 @@ export {
 	type CrawlTrigger,
 	SimpleCrawlUnsupportedEvent,
 	type SimpleCrawlUnsupportedDetail,
+	type StagedPdfReference,
 	ComprehensiveCrawlCommand,
 	RenderCrawlCommand,
 	type RenderCrawlDetail,
