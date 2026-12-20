@@ -17,6 +17,7 @@ import { mediumSiteRules } from "./medium-site-rules";
 import { quoraSiteRules } from "./quora-site-rules";
 import { substackSiteRules } from "./substack-site-rules";
 import { theInformationSiteRules } from "./the-information-site-rules";
+import { wechatSiteRules } from "./wechat-site-rules";
 import { xkcdSiteRules } from "./xkcd-site-rules";
 
 function recordingCrawlFetch(requested: string[]): CrawlFetch {
@@ -59,6 +60,7 @@ describe("initArticleSiteRules", () => {
 			intuitPrivacySiteRules,
 			managerDevSiteRules,
 			furoSiteRules,
+			wechatSiteRules,
 			...crawlClaimingSiteRules,
 		]);
 		expect(crawlClaimingSiteRules).toHaveLength(10);
