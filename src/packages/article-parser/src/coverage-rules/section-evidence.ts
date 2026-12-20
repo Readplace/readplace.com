@@ -2,7 +2,7 @@ import { type Block, walkNodes } from "./content-walk";
 import { isUnowned } from "./owned-nodes";
 import type { SectionUnit } from "./section-region";
 import { MIN_RUN_TOKENS } from "./section-thresholds";
-import { candidateKeys, cellTriple, codeKey, countKey, stream, tokenCount } from "./text-keys";
+import { candidateKeys, cellTriple, codeKey, countKey, type KeyStream, stream, tokenCount } from "./text-keys";
 
 type UniqueProbe = { unit: number; order: number; key: string; fullWindow: boolean };
 type RepeatedProbe = { key: string; units: readonly number[]; count: number };
@@ -25,7 +25,7 @@ type UnitProbe =
 	| { kind: "cell"; triple: string }
 	| { kind: "image"; urls: readonly string[] };
 
-function probesOf(params: { blocks: readonly Block[]; sourceStream: string }): readonly UnitProbe[] {
+function probesOf(params: { blocks: readonly Block[]; sourceStream: KeyStream }): readonly UnitProbe[] {
 	return params.blocks.flatMap((block): readonly UnitProbe[] => {
 		switch (block.kind) {
 			case "text": {
