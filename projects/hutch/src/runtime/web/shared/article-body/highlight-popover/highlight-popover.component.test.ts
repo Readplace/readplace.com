@@ -210,7 +210,7 @@ function payloadFor(input: { sharing: HighlightShareInput["sharing"]; fragment: 
 	return highlightSharePayload({
 		share: shareInput(input.sharing),
 		passage: PASSAGE,
-		fragment: input.fragment,
+		fragment: input.fragment === undefined ? undefined : { full: input.fragment, opening: input.fragment },
 		beaconUrl: BEACON_URL,
 	});
 }
@@ -330,6 +330,27 @@ describe("highlightSharePayload in a panel", () => {
 				`https://www.reddit.com/submit?url=${encodeURIComponent(link("reddit"))}&title=${encodeURIComponent(TITLE)}`,
 			],
 		]);
+	});
+
+	it("omits a non-unique opening only from native and WhatsApp links and flags each target separately", () => {
+		const full = "#:~:text=Before-,test,-after";
+		const panel = sharePanel(highlightSharePayload({
+			share: shareInput({ kind: "view", url: VIEW_URL }),
+			passage: "test",
+			fragment: { full, opening: undefined },
+			beaconUrl: BEACON_URL,
+		}));
+
+		assert.equal(shareAttributesOf(panel)["data-share-url"], taggedView("native-share"));
+		assert.equal(shareAttributesOf(panel)["data-share-fragment"], "false");
+		assert.equal(targetHrefsOf(panel)[0][1], `https://wa.me/?text=${encodeURIComponent(`“test”\n${TITLE} ${taggedView("whatsapp")}`)}`);
+		assert.deepEqual(
+			Array.from(panel.querySelectorAll("[data-highlight-share-target]"), (target) => [
+				target.getAttribute("data-highlight-share-target"),
+				target.getAttribute("data-share-fragment"),
+			]),
+			[["whatsapp", "false"], ["facebook", "true"], ["x", "true"], ["email", "true"], ["reddit", "true"]],
+		);
 	});
 
 	it("links the untagged original with no fragment when the reader view is not shareable", () => {

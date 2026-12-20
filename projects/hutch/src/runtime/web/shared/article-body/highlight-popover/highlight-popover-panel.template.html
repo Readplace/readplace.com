@@ -8,12 +8,12 @@
       <button class="menu__item" type="button" popovertarget="{{notePopoverId}}" aria-haspopup="dialog" autofocus data-test-action="highlight-panel-note">{{icon "pencil"}}{{noteLabel}}</button>
       <button class="menu__item highlight-popover__copy" type="button" data-highlight-copy="{{quote}}" data-test-action="highlight-panel-copy">{{icon "copy"}}{{t "articleBody.highlightPopover.copy"}}</button>
       {{#if share}}
-      <button class="menu__item highlight-popover__share" type="button" data-highlight-share data-share-text="{{share.text}}"{{#if share.title}} data-share-title="{{share.title}}"{{/if}}{{#if share.url}} data-share-url="{{share.url}}"{{/if}} data-share-linked="{{share.linked}}" data-share-fragment="{{share.fragment}}" data-test-action="highlight-panel-share">{{icon "share"}}{{t "articleBody.highlightPopover.share"}}</button>
+      <button class="menu__item highlight-popover__share" type="button" data-highlight-share data-share-text="{{share.text}}"{{#if share.title}} data-share-title="{{share.title}}"{{/if}}{{#if share.native.url}} data-share-url="{{share.native.url}}"{{/if}} data-share-linked="{{share.linked}}" data-share-fragment="{{share.native.fragment}}" data-test-action="highlight-panel-share">{{icon "share"}}{{t "articleBody.highlightPopover.share"}}</button>
       <div class="highlight-popover__share-targets" role="group" aria-labelledby="manage-highlight-{{highlightId}}-share" data-highlight-share-targets data-test-highlight-share-targets>
         <p class="highlight-popover__share-heading" id="manage-highlight-{{highlightId}}-share">{{t "articleBody.highlightPopover.shareTargets"}}</p>
         <div class="highlight-popover__share-row">
           {{#each share.targets}}
-          <a class="menu__item highlight-popover__share-target" href="{{href}}" title="{{label}}"{{#if opensNewTab}} target="_blank" rel="noopener noreferrer"{{/if}} data-highlight-share-target="{{key}}" data-test-highlight-share-target="{{key}}"><span class="share-dialog__circle highlight-popover__share-circle {{circleClass}}">{{{logoSvg}}}</span><span class="sr-only">{{label}}</span></a>
+          <a class="menu__item highlight-popover__share-target" href="{{href}}" title="{{label}}"{{#if opensNewTab}} target="_blank" rel="noopener noreferrer"{{/if}} data-highlight-share-target="{{key}}" data-share-fragment="{{fragment}}" data-test-highlight-share-target="{{key}}"><span class="share-dialog__circle highlight-popover__share-circle {{circleClass}}">{{{logoSvg}}}</span><span class="sr-only">{{label}}</span></a>
           {{/each}}
         </div>
       </div>

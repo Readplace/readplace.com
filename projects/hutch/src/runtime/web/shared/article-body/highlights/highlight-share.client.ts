@@ -39,13 +39,13 @@ export function initHighlightShare(deps: HighlightShareDeps): void {
 	const { document, share } = deps;
 	if (share !== undefined) document.documentElement.classList.add(HAS_WEB_SHARE_CLASS);
 
-	const beacon = (input: { panel: Element; button: Element; method: string }): void => {
+	const beacon = (input: { panel: Element; button: Element; item: Element; method: string }): void => {
 		const id = required(input.panel, PANEL_ATTRIBUTE);
 		const url = new URL(required(input.panel, BEACON_ATTRIBUTE), document.baseURI);
 		url.searchParams.set("highlight", id);
 		url.searchParams.set("method", input.method);
 		url.searchParams.set("linked", required(input.button, "data-share-linked"));
-		url.searchParams.set("fragment", required(input.button, "data-share-fragment"));
+		url.searchParams.set("fragment", required(input.item, "data-share-fragment"));
 		deps.sendBeacon(`${url.pathname}${url.search}`);
 	};
 
@@ -57,7 +57,7 @@ export function initHighlightShare(deps: HighlightShareDeps): void {
 		if (button === null) return;
 		const target = elements.find((element) => element.hasAttribute(TARGET_ATTRIBUTE));
 		if (target !== undefined) {
-			beacon({ panel, button, method: required(target, TARGET_ATTRIBUTE) });
+			beacon({ panel, button, item: target, method: required(target, TARGET_ATTRIBUTE) });
 			return;
 		}
 		if (share === undefined || !elements.includes(button)) return;
@@ -70,7 +70,7 @@ export function initHighlightShare(deps: HighlightShareDeps): void {
 		};
 		const nativeShare: HighlightSharedEvent["method"] = "native-share";
 		share(data).then(
-			() => beacon({ panel, button, method: nativeShare }),
+			() => beacon({ panel, button, item: button, method: nativeShare }),
 			(error: unknown) => {
 				if (Reflect.get(Object(error), "name") === "AbortError") return;
 				panel.classList.add(SHARE_FAILED_CLASS);
