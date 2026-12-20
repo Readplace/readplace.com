@@ -10,6 +10,7 @@ import type {
 	SaveTrigger,
 	SuggestionAttribution,
 	SavedArticle,
+	SavedBookmark,
 	SenderSelection,
 } from "@packages/domain/article";
 import type {
@@ -42,6 +43,8 @@ import type {
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { z } from "zod";
+import type { PublishSubmitLink } from "./events";
+import type { DailySaveCharge } from "./rate-limit";
 
 export type ReadPersonalDecision = (input: { userId: UserId; url: string }) => Promise<string | null>;
 
@@ -53,6 +56,11 @@ export type ChangePersonalPick = (input: {
 }) => Promise<"updated" | "superseded" | "missing">;
 
 export interface SaveArticleParams {
+	dailySaveCharge?: DailySaveCharge;
+	bookmark?: SavedBookmark;
+	resolvingBookmark?: SavedBookmark;
+	readlists?: readonly ReadlistSlug[];
+	submission?: Parameters<PublishSubmitLink>[0];
 	requestedAt?: Date;
 	personalPick?: PersonalPickRequest;
 	bulkSave?: true;
@@ -105,7 +113,7 @@ export interface FindArticlesResult {
 
 export type SaveArticle = (
 	params: SaveArticleParams,
-) => Promise<{ saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean }>;
+) => Promise<{ saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean; dispatchStored?: boolean }>;
 
 export class ArticlePurgedAfterRequest extends Error {
 	readonly url: string;

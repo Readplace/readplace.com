@@ -2,6 +2,7 @@ import assert from "node:assert";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import type { ValidateSaveableUrl } from "@packages/domain/article";
+import { fixedWindowStartSeconds } from "@packages/domain/rate-limit";
 import { isNonArticleHost, isPubliclyWithheld, offersEpubDownload, viewerFor } from "@packages/domain/article";
 import type { FindArticleByUrl, ReadArticleContent } from "@packages/provider-contracts/article-store";
 import type { FindArticleCrawlStatus } from "@packages/provider-contracts/article-crawl";
@@ -17,6 +18,7 @@ import { isPrefetchRequest } from "../../../shared/prefetch-request";
 import { initResolveStoredArticle } from "../../../shared/resolve-stored-article";
 import type { SaveOnFirstVisit } from "../first-visit-save.types";
 import { retryWaitFor } from "../view-crawl-limit.component";
+import { dailySaveScope, renderDailySaveNotice } from "../../readlist/daily-save-notice";
 import { EPUB_STATUS_PATH } from "./epub-status-path";
 import { EPUB_STATUS_FORMS, type EpubStatus, type EpubStatusForm, renderEpubStatus } from "./epub-status.component";
 
@@ -34,6 +36,8 @@ const EpubStatusQuerySchema = z.object({
 });
 
 export interface EpubStatusDependencies {
+	now: () => Date;
+	dailySaveWindowSeconds: number;
 	validateSaveableUrl: ValidateSaveableUrl;
 	resolveCanonicalIdentity: (url: string) => Promise<string>;
 	findArticleByUrl: FindArticleByUrl;
@@ -96,41 +100,43 @@ function signedInLimit(retryAfterSeconds: number): EpubStatus {
 export function initEpubStatusRoute(deps: EpubStatusDependencies) {
 	const resolveStoredArticle = initResolveStoredArticle(deps);
 
-	async function statusOf(req: Request, res: Response, query: z.infer<typeof EpubStatusQuerySchema>): Promise<EpubStatus> {
+	async function statusOf(req: Request, res: Response, query: z.infer<typeof EpubStatusQuerySchema>): Promise<EpubStatus & { dailySaveNoticeHtml?: string }> {
 		const validation = deps.validateSaveableUrl(query.url);
 		if (validation.status === "ERROR") return invalid();
 		const viewer = viewerFor(req.userId);
 		const stored = await resolveStoredArticle(validation.url, viewer);
 		let { articleUrl, existing } = stored;
+		let dailySaveNoticeHtml: string | undefined;
 		if (existing?.purgedAt) return notFound();
 		if (isPubliclyWithheld(articleUrl) || isNonArticleHost(articleUrl)) return notAnArticle();
 		if (query.poll === 0 && req.method !== "HEAD" && !isPrefetchRequest(req)) {
 			const save = await deps.saveOnFirstVisit({ req, res, submittedUrl: validation.url, articleUrl, existing, path: `${req.baseUrl}${req.path}` });
 			if (save.kind === "crawl-limited") return { kind: "crawl-limit", retryAfterSeconds: save.retryAfterSeconds };
 			if (save.kind === "signed-in-limited") return signedInLimit(save.retryAfterSeconds);
-			if (save.kind === "daily-save-limited") return dailySaveLimit();
+			if (save.kind === "daily-save-limited") return { ...dailySaveLimit(), dailySaveNoticeHtml: renderDailySaveNotice(req, save.notice, "details", "lp-epub-status__link") };
 			if (save.kind === "unresolved") return unresolved();
 			if (save.kind === "purged") return notFound();
 			articleUrl = save.articleUrl;
+			dailySaveNoticeHtml = renderDailySaveNotice(req, save.notice, "message", "lp-epub-status__link");
 			existing = save.existing ?? (await deps.findArticleByUrl(articleUrl, viewer));
 		}
-		if (existing !== null && !offersEpubDownload(existing)) return noText();
+		if (existing !== null && !offersEpubDownload(existing)) return { ...noText(), dailySaveNoticeHtml };
 		const content = await deps.readArticleContent({ url: articleUrl, viewer });
 		if (content.kind === "article") {
 			const summary = await deps.findGeneratedSummary({ url: articleUrl, viewer, generatedContent: generatedContentOf(req) });
 			if ((summary?.status ?? "pending") === "pending" && query.wait < SUMMARY_WAIT_POLLS) {
-				return { kind: "pending", waitingFor: "summary", pollUrl: pollUrlFor({ articleUrl, form: query.form, poll: query.poll + 1, wait: query.wait + 1 }) };
+				return { kind: "pending", waitingFor: "summary", dailySaveNoticeHtml, pollUrl: pollUrlFor({ articleUrl, form: query.form, poll: query.poll + 1, wait: query.wait + 1 }) };
 			}
-			return { kind: "ready", articleUrl };
+			return { kind: "ready", articleUrl, dailySaveNoticeHtml };
 		}
 		const crawl = await deps.findArticleCrawlStatus(articleUrl);
 		if (shouldKeepPollingReader(crawl, undefined)) {
 			if (query.poll >= MAX_POLLS) return failed({ explanation: readerFailedExplanation("slow"), readerArticleUrl: articleUrl });
-			return { kind: "pending", waitingFor: "text", pollUrl: pollUrlFor({ articleUrl, form: query.form, poll: query.poll + 1, wait: 0 }) };
+			return { kind: "pending", waitingFor: "text", dailySaveNoticeHtml, pollUrl: pollUrlFor({ articleUrl, form: query.form, poll: query.poll + 1, wait: 0 }) };
 		}
 		assert(crawl?.status === "failed" || crawl?.status === "unsupported", "a crawl that stopped polling without content has failed");
 		const variant = crawl.status === "failed" ? failedCrawlNotice(crawl.reason).variant : "unsupported";
-		return failed({ explanation: readerFailedExplanation(variant), readerArticleUrl: articleUrl });
+		return { ...failed({ explanation: readerFailedExplanation(variant), readerArticleUrl: articleUrl }), dailySaveNoticeHtml };
 	}
 
 	return async (req: Request, res: Response): Promise<void> => {
@@ -140,6 +146,13 @@ export function initEpubStatusRoute(deps: EpubStatusDependencies) {
 			return;
 		}
 		const status = await statusOf(req, res, query.data);
-		sendComponent(req, res, HtmlPage(renderEpubStatus({ form: query.data.form, status })));
+		// A poll replaces the status every three seconds. Keep the original
+		// notice in this form only until the reader or the allowance day changes.
+		const { form, poll } = query.data;
+		const windowStart = fixedWindowStartSeconds({ nowMs: deps.now().getTime(), windowSeconds: deps.dailySaveWindowSeconds });
+		const noticeId = dailySaveScope(req, `${form}-${windowStart}`);
+		sendComponent(req, res, HtmlPage(renderEpubStatus({
+			form, status, noticeId, dailySaveNoticeHtml: status.dailySaveNoticeHtml, preserveNotice: poll > 0 && req.userId !== undefined,
+		})));
 	};
 }

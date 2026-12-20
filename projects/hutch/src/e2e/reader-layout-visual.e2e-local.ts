@@ -98,6 +98,7 @@ const SINGLE_COLUMN_BOTTOM_PADDING = 64;
 const SINGLE_COLUMN_STACK_GAP = 24;
 const TOP_INSET = 32;
 const TOP_HEIGHT = 56;
+const RAIL_TOP_GAP = 16;
 
 const VOLATILE_CHROME = [
 	".offline-banner",
@@ -697,16 +698,21 @@ function jumpedCheckpoint(input: {
 		name: input.name,
 		settled: layoutSettled,
 		geometry: async (page) => {
-			const [rail] = await page.evaluate(measureBoxes, [RAIL]);
+			const [rail, top] = await page.evaluate(measureBoxes, [RAIL, TOP]);
 			const content = await page.evaluate(measureContentBox, RAIL);
 			assert.ok((await page.evaluate(readScrollY)) > 0, "Jump must scroll the article");
 			assertNear(
 				{ actual: content.y, expected: input.railStart, tolerance: 0.5 },
 				"the rail's first card stays where it was before the jump",
 			);
+			const floor = await input.floor(page);
 			assertNear(
-				{ actual: rail.y + rail.height, expected: await input.floor(page), tolerance: 0.5 },
-				"the rail ends at the bottom edge the page gives it",
+				{ actual: top.y + top.height, expected: floor - TOP_INSET, tolerance: 0.5 },
+				"Top rests its inset above the bottom edge the page gives the rail",
+			);
+			assertNear(
+				{ actual: rail.y + rail.height, expected: top.y - RAIL_TOP_GAP, tolerance: 0.5 },
+				"the rail's scroll area ends one gap above Top, so Top covers no row",
 			);
 		},
 		target: input.target,
@@ -895,7 +901,7 @@ test.describe("The article after a Jump from the rail", () => {
 				page,
 				jumpedCheckpoint({
 					name: `reader-rail-after-jump-desktop-${scheme}`,
-					target: RAIL,
+					target: TOP,
 					railStart,
 					floor: async () => 900,
 					pinnedText: [SAVED_PIN],

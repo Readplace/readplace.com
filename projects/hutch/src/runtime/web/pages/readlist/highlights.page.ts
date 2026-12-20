@@ -10,31 +10,27 @@ import {
 	type SavedArticle,
 	viewerFor,
 } from "@packages/domain/article";
-import {
-	collectTextChunks,
-	HIGHLIGHT_MAX_SELECTION_LENGTH,
-	normaliseText,
-} from "@packages/domain/article/highlight";
+import { HIGHLIGHT_MAX_SELECTION_LENGTH } from "@packages/domain/article/highlight";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { viewerOf } from "@packages/viewer-identity";
 import { hashIp } from "@packages/web-analytics";
 import type { Request, Response, Router } from "express";
 import express from "express";
-import { parseFragmentRoot } from "../../shared/article-body/parse-fragment-root";
 import { z } from "zod";
 import { ANALYTICS_EVENTS, STREAMS } from "@packages/web-analytics";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
 import {
 	HIGHLIGHT_NOTE_DIALOG_ID,
+	type HighlightFormScope,
 	highlightFormUrl,
 	pushesHistory,
 	renderHighlightNoteCreateForm,
 } from "../../shared/article-body/highlights/highlight-note-dialog.component";
 import type { HighlightRefusal } from "../../shared/article-body/highlights/highlight-toolbar.component";
-import { prepareReaderContent } from "../../shared/article-body/reader-slot/reader-content";
+import { prepareReaderContent, WHOLE_DOCUMENT_SECTION } from "../../shared/article-body/reader-slot/reader-content";
 import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
-import type { ReaderSectionInput } from "../../shared/article-body/reader-slot/section-pages";
+import { highlightSectionStarts, type ReaderSectionInput, readerSectionSplitFor } from "../../shared/article-body/reader-slot/section-pages";
 import { servedContentHash } from "../../shared/article-body/reader-slot/served-content-hash";
 import {
 	highlightActionUrl,
@@ -102,9 +98,29 @@ const NEEDS_NEW_SELECTION: Record<HighlightRefusal, boolean> = {
 	cancelled: false,
 };
 
-function servedTextOf(html: string): string {
-	const root = parseFragmentRoot(html);
-	return normaliseText(collectTextChunks<Node>(root)).text;
+function viewPath(scope: HighlightFormScope): string {
+	return highlightActionUrl({
+		path: `${READLIST_PATH}/${scope.articleId}/view`,
+		readlist: scope.readlist,
+		surface: scope.surface,
+	});
+}
+
+function scopeForMark(input: {
+	scope: HighlightFormScope;
+	starts: readonly number[];
+	opened: number;
+	markStart: number;
+}): HighlightFormScope {
+	const section = input.starts.filter((start) => start <= input.markStart).length;
+	if (section === 0 || section === input.opened) return input.scope;
+	return {
+		...input.scope,
+		readlist: [
+			...input.scope.readlist.filter(([name]) => name !== "section"),
+			["section", String(section)],
+		],
+	};
 }
 
 export function initHighlightRoutes(
@@ -125,7 +141,7 @@ export function initHighlightRoutes(
 			id: ReaderArticleHashId,
 		) => Promise<SavedArticle | null>;
 		renderOwnerReader: RenderOwnerReader;
-		readerSectionFor: (req: Request, articleId: string) => ReaderSectionInput;
+		readerSectionFor: (req: Request, article: SavedArticle) => ReaderSectionInput;
 	},
 ): Router {
 	const router = express.Router();
@@ -159,11 +175,6 @@ export function initHighlightRoutes(
 				return;
 			}
 			const scope = highlightFormScopeFor(req, article.id.value);
-			const viewPath = highlightActionUrl({
-				path: `${READLIST_PATH}/${article.id.value}/view`,
-				readlist: scope.readlist,
-				surface: scope.surface,
-			});
 			const inDialog =
 				body.data.answer === "dialog" && req.get("HX-Request") === "true";
 			const refuse = async (status: HighlightRefusal): Promise<void> => {
@@ -171,7 +182,7 @@ export function initHighlightRoutes(
 					answerReadlistNaming(req, res, {
 						dialogId: HIGHLIGHT_NOTE_DIALOG_ID,
 						naming: {
-							refusal: viewPath,
+							refusal: viewPath(scope),
 							form: () =>
 								renderHighlightNoteCreateForm({
 									action: highlightFormUrl({
@@ -221,13 +232,17 @@ export function initHighlightRoutes(
 				appOrigin: deps.appOrigin,
 				url: article.url,
 				presentation: readerPresentationFor(article.url),
-				section: reader.readerSectionFor(req, article.id.value),
+				section: WHOLE_DOCUMENT_SECTION,
 			});
-			const offset = prepared.text.indexOf(servedTextOf(prepared.html));
-			assert(
-				offset >= 0,
-				"the served page's text must be a slice of the whole article's text",
-			);
+			const section = reader.readerSectionFor(req, article);
+			const starts = highlightSectionStarts({
+				html: prepared.html,
+				split: readerSectionSplitFor(article.url),
+				thresholdBytes: section.thresholdBytes,
+			});
+			// Appending pages keeps the form and the selection relative to the opening section.
+			const opened = section.requested ?? 1;
+			const offset = starts[opened - 1] ?? 0;
 			const snapshot = await deps.readCanonicalSnapshot(article.url);
 			const outcome = await deps.createReaderHighlight({
 				text: prepared.text,
@@ -251,6 +266,7 @@ export function initHighlightRoutes(
 			}
 			const landing =
 				"highlight" in outcome ? outcome.highlight : outcome.highlights[0];
+			const landingScope = scopeForMark({ scope, starts, opened, markStart: landing.start });
 			if (outcome.status === "created" || outcome.status === "merged") {
 				deps.recordAnalyticsEvent(req, {
 					stream: STREAMS.analytics,
@@ -278,7 +294,7 @@ export function initHighlightRoutes(
 				answerReadlistNaming(req, res, {
 					dialogId: HIGHLIGHT_NOTE_DIALOG_ID,
 					naming: {
-						landing: viewPath,
+						landing: viewPath(landingScope),
 						scroll: "stay-put",
 						...(pushesHistory(scope) ? {} : { push: false as const }),
 					},
@@ -287,7 +303,7 @@ export function initHighlightRoutes(
 			}
 			if (body.data.after === "note") {
 				const noteLanding = highlightNoteLocation({
-					...scope,
+					...landingScope,
 					highlightId: landing.highlightId,
 				});
 				if (req.get("HX-Request") === "true") {
@@ -300,7 +316,7 @@ export function initHighlightRoutes(
 			res.redirect(
 				303,
 				highlightReaderLocation({
-					...scope,
+					...landingScope,
 					fragment: { highlightId: landing.highlightId },
 				}),
 			);

@@ -217,7 +217,7 @@ function makePipeline({ maxLinks = 200, preferences }: { maxLinks?: number; pref
 		markWindowDispatched: links.markWindowDispatched,
 		setEmailLinkCounts: emails.setEmailLinkCounts,
 		publishCrawlPreview: (input) => publishEvent(CrawlEmailLinkPreview, input),
-		publishSubmitLink: (input) => publishEvent(SubmitLinkCommand, input),
+		saveInboxLink: (input) => publishEvent(SubmitLinkCommand, input),
 		publishEmailLinksTriaged: (input) =>
 			publishEvent(EmailLinksTriagedEvent, input),
 		publishSaveEmailIssue: (input) => publishEvent(SaveEmailIssueCommand, input),
@@ -401,6 +401,7 @@ function makePipeline({ maxLinks = 200, preferences }: { maxLinks?: number; pref
 		mergeReadlistOutcomeFit: links.mergeReadlistOutcomeFit,
 		listLinksByEmail: links.listLinksByEmail,
 		deliverIssueMatches: initDeliverIssueMatches({
+			saveInboxLink: (input) => publishEvent(SubmitLinkCommand, input),
 			findCompletion: completion.findCompletion,
 			amendSelection: completion.amendSelection,
 			getEmail: emails.getEmail,

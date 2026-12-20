@@ -80,6 +80,7 @@ import { initGetEffectiveAccess } from '@packages/subscription-access'
 import { initMultipartUpload } from '../runtime/web/pages/import/multipart-upload'
 import { GMAIL_SENDERS_PATH } from '../runtime/web/pages/integrations/gmail.url'
 import { initInMemoryArticleImages } from '../runtime/providers/in-memory-article-images'
+import { initInMemoryReadBookSection } from '../runtime/providers/reader-book/in-memory-reader-book'
 import {
 	createDefaultTestAppFixture,
 	createFakeApplyParseResult,
@@ -519,12 +520,18 @@ const { app: readplaceApp, auth, email } = createTestApp({
 		 * (20x repeat) without it. */
 		now: gmailNow, /* 1 */
 	},
-}, { keepOfferEndsAt: new Date('2099-01-01T00:00:00.000Z'), bulkArticles })
+}, {
+	keepOfferEndsAt: new Date('2099-01-01T00:00:00.000Z'),
+	bulkArticles,
+	readBookSection: initInMemoryReadBookSection(fixture.articleStore.readContent),
+})
 
 const server = express().use(images.router)
 
 // JSON body parser for /e2e/* fixture POSTs. Mounted on the outer router only;
 // hutch's app keeps urlencoded for its own forms.
+// The prepared-book fixture must cross the 1 MB reader threshold.
+server.use('/e2e/seed-crawled-article', express.json({ limit: '2mb' }))
 server.use('/e2e', express.json())
 
 server.get(readyProbePath(requireEnv(READY_NONCE_ENV)), (_req, res) => {

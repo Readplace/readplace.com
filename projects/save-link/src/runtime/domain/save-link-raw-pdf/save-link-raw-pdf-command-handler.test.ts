@@ -24,7 +24,7 @@ const stubAttributes: SQSRecordAttributes = {
 	ApproximateFirstReceiveTimestamp: "1620000000001",
 };
 
-function createSqsEvent(detail: { url: string; userId: string }): SQSEvent {
+function createSqsEvent(detail: { pendingUrl?: string; url: string; userId: string }): SQSEvent {
 	return {
 		Records: [{
 			messageId: "msg-1",
@@ -388,4 +388,13 @@ describe("initSaveLinkRawPdfCommandHandler — OCR page allowance", () => {
 
 		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
 	});
+});
+
+it("loads a capture staged before the bookmark destination was verified", async () => {
+	const { handler, deps } = createHandler();
+	const pendingUrl = "https://link.mail.beehiiv.com/ss/c/u001.private";
+	const url = "https://publisher.example/story";
+	await handler(createSqsEvent({ url, userId: "user-1", pendingUrl }), buildLambdaContext(), () => {});
+	expect(deps.readPendingPdf).toHaveBeenCalledWith(pendingUrl, { saveAttemptId: "attempt-1" });
+	expect(deps.putTierSource).toHaveBeenCalledWith(expect.objectContaining({ url }));
 });

@@ -12,7 +12,7 @@ import {
 } from "@packages/infra-components/runtime";
 import { consoleLogger, Logger } from "@packages/logger";
 import { createDynamoDocumentClient } from "@packages/storage-client";
-import { initDynamoDbArticleStore } from "@packages/article-store";
+import { initDynamoDbArticleStore, initExhaustSavedBookmark } from "@packages/article-store";
 import { initDynamoDbInboxEmailLink } from "@packages/inbox-store";
 import { readEnv } from "@packages/require-env";
 import { SAVE_LINK_FAILURES_DLQ_ENV } from "./save-link-failures-dlq.env";
@@ -81,6 +81,7 @@ export const handler = initDeadLetterRouter({
 			logger,
 		}),
 		[SAVE_LINK_DLQ_SOURCE_QUEUES.submitLink]: initSubmitLinkDlqHandler({
+			exhaustBookmark: initExhaustSavedBookmark({ client: dynamoClient, userArticlesTableName: env.DYNAMODB_USER_ARTICLES_TABLE }),
 			publishEvent,
 			loadArticle: store.load,
 			transitionAndPersist,

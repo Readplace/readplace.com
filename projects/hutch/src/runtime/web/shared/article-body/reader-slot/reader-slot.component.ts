@@ -44,6 +44,7 @@ export interface ReaderSlotInput {
 	url: ArticleDestinationUrl;
 	articleId: string | undefined;
 	readerPollUrl?: string;
+	bookmarkPending?: boolean;
 	extensionInstallUrl?: string;
 	appOrigin: string;
 	capturePollUrls?: CapturePollUrls;
@@ -184,6 +185,12 @@ function ready(input: ReaderSlotInput, content: ArticleBody, oob: boolean): Read
 
 export function renderReaderSlot(input: ReaderSlotInput): ReaderRegions {
 	const oob = input.oob === true;
+	if (input.bookmarkPending && input.readerPollUrl !== undefined) {
+		return withEmptyNotice(
+			renderReaderPending({ kind: "bookmark", pollUrl: input.readerPollUrl, url: input.url, oob }),
+			input.noticeOob,
+		);
+	}
 	if (input.notice !== undefined) {
 		return renderReaderFailed({
 			url: input.url,

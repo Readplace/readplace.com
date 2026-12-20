@@ -19,7 +19,7 @@ import { initRequestStaleCheck } from "./domain/stale-check/request-stale-check"
 import { PLAN_OFFERS } from "@packages/web-shell";
 import express, { type Express } from "express";
 import { type Logger, noopLogger } from "@packages/logger";
-import { initRefreshWithSaveIdentity, initResolveCanonicalIdentity, initResolveSaveIdentity, neverResolveWrapperTarget, type ResolveSaveIdentity } from "@packages/save-article";
+import { initRefreshWithSaveIdentity, initResolveCanonicalIdentity, initResolveSaveIdentity, initReplaySaveIdentity } from "@packages/save-article";
 import type { GetSessionUserId } from "@packages/provider-contracts/auth";
 import type { OAuthModel } from "@packages/provider-contracts/oauth";
 import type {
@@ -76,6 +76,7 @@ import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import { type EffectiveAccess, initGetEffectiveAccess, isDailyLimited } from "@packages/subscription-access";
 
 interface TestAppOverrides {
+	readBookSection?: Parameters<typeof createApp>[0]["readBookSection"];
 	bulkArticles?: Parameters<typeof createApp>[0]["bulkArticles"];
 	isDailyLimited?: (access: EffectiveAccess) => boolean;
 	drawRandomByte?: () => number;
@@ -166,10 +167,9 @@ function flattenFixtureToAppDependencies(
 		claimAlias: fixture.articleStore.claimAlias,
 		now: fixture.shared.now,
 	};
-	const resolveSaveIdentity = initResolveSaveIdentity({ ...saveIdentityDeps, resolveWrapperTarget: neverResolveWrapperTarget });
+	const resolveSaveIdentity = initReplaySaveIdentity(saveIdentityDeps);
 	const resolveNetworkSaveIdentity = initResolveSaveIdentity({ ...saveIdentityDeps, resolveWrapperTarget: fixture.wrapperTarget.resolveWrapperTarget });
-	const refreshWithIdentity = (resolveSaveIdentity: ResolveSaveIdentity) =>
-		initRefreshWithSaveIdentity({ resolveSaveIdentity, refreshArticleIfStale: fixture.freshness.refreshArticleIfStale }).refreshArticleIfStale;
+	const { refreshArticleIfStale } = initRefreshWithSaveIdentity({ resolveSaveIdentity, refreshArticleIfStale: fixture.freshness.refreshArticleIfStale });
 	return {
 		validateSaveableUrl: withUnwrapPreprocessing(
 			fixture.shared.validateSaveableUrl,
@@ -271,6 +271,7 @@ function flattenFixtureToAppDependencies(
 		markSummaryToggled: fixture.articleStore.markSummaryToggled,
 		recordEngagementActivity: fixture.engagementStarter.recordEngagementActivity,
 		markRelatedDismissed: fixture.articleStore.markRelatedDismissed,
+		readBookSection: async () => undefined,
 		readArticleContent: fixture.articleStore.readArticleContent,
 		findItemOwner: fixture.articleStore.findItemOwner,
 		readArticleImage: initReadArticleImageByIdentity({
@@ -339,8 +340,8 @@ function flattenFixtureToAppDependencies(
 		findGeneratedSummaries: ({ urls, viewer, generatedContent }) =>
 			batchFromSingular((url: string) => fixture.summary.findGeneratedSummary({ url, viewer, generatedContent }))(urls),
 		markSummaryPending: fixture.summary.markSummaryPending,
-		refreshArticleIfStale: refreshWithIdentity(resolveNetworkSaveIdentity),
-		refreshArticleIfStaleStored: refreshWithIdentity(resolveSaveIdentity),
+		refreshArticleIfStale,
+		refreshArticleIfStaleStored: refreshArticleIfStale,
 		resolveCanonicalIdentity: initResolveCanonicalIdentity({ findIdentityRow: fixture.articleStore.findIdentityRow }),
 		findIdentityRow: fixture.articleStore.findIdentityRow,
 		resolveFirstVisitIdentity: resolveNetworkSaveIdentity,

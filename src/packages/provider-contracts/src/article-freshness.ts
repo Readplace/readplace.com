@@ -16,7 +16,7 @@ type FreshnessIdentity = { identity?: ResolvedSaveIdentity };
 export type ContentFreshnessResult = { action: "unresolved"; identity: UnresolvedSaveIdentity } | (FreshnessIdentity &
 	(
 		| { action: "new" }
-		| { action: "skip" }
+		| { action: "skip"; afterSave?: () => Promise<void> }
 		| { action: "unchanged" }
 		| { action: "refreshed"; article: ParseArticleResult & { ok: true } }
 	));

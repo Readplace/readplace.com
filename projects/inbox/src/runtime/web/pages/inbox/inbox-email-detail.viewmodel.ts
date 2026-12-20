@@ -390,9 +390,6 @@ function unavailableAlert(): AlertCopy {
 	};
 }
 
-// Present tense on purpose: the save route only publishes SubmitLinkCommand, and
-// the queue write happens in a downstream subscriber. Claiming "Saved" would
-// promise a row a reader jumping straight to /queue might not find yet.
 function savedToastMessage() {
 	return t("emailDetail.toast.saved");
 }

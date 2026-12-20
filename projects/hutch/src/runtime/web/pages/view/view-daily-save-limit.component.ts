@@ -11,7 +11,7 @@ const { t } = readerTranslator(hutchReader);
 
 const VIEW_DAILY_SAVE_LIMIT_TEMPLATE = readFileSync(join(__dirname, "view-daily-save-limit.template.html"), "utf-8");
 
-export function ViewDailySaveLimitPage(): PageBody {
+export function ViewDailySaveLimitPage(details: string): PageBody {
 	return {
 		seo: {
 			title: t("reader.dailySaveLimit.title"),
@@ -21,7 +21,7 @@ export function ViewDailySaveLimitPage(): PageBody {
 		},
 		styles: VIEW_CRAWL_LIMIT_STYLES,
 		bodyClass: "page-view-daily-save-limit",
-		content: { html: render(VIEW_DAILY_SAVE_LIMIT_TEMPLATE, {}) },
+		content: { html: render(VIEW_DAILY_SAVE_LIMIT_TEMPLATE, { details }) },
 		statusCode: 429,
 	};
 }

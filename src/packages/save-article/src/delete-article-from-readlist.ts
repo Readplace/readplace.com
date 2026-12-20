@@ -1,7 +1,6 @@
 import type {
 	DeleteArticle,
 	DeleteReadlistArticle,
-	FindArticleUrlById,
 	ListUserSavesForUrl,
 } from "@packages/provider-contracts/article-store";
 import type { PublishLinkDequeued } from "@packages/provider-contracts/events";
@@ -10,7 +9,7 @@ import type { UserId } from "@packages/domain/user";
 
 export interface DeleteArticleFromReadlistDependencies {
 	deleteArticle: DeleteArticle;
-	findArticleUrlById: FindArticleUrlById;
+	findArticleUrlById: (id: ReaderArticleHashId, userId: UserId) => Promise<string | null>;
 	publishLinkDequeued: PublishLinkDequeued;
 	deleteArticleHighlights: (params: { url: string; userId: UserId }) => Promise<void>;
 }
@@ -52,7 +51,7 @@ function initDeleteSaves(
 	remove: (article: { articleId: ReaderArticleHashId; userId: UserId; url: string }) => Promise<boolean>,
 ): (params: { articleId: ReaderArticleHashId; userId: UserId }) => Promise<boolean> {
 	return async ({ articleId, userId }) => {
-		const url = await deps.findArticleUrlById(articleId);
+		const url = await deps.findArticleUrlById(articleId, userId);
 		if (url === null) return false;
 		const deleted = await remove({ articleId, userId, url });
 		await deps.publishLinkDequeued({ url, userId });

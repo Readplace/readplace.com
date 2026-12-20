@@ -55,6 +55,14 @@ interface DocumentParts {
 
 function documentParts(input: ArticleMarkdownInput): DocumentParts {
 	const { article, crawl, content, summary } = input;
+	if (article.bookmark !== undefined) {
+		return {
+			contentStatus: article.bookmark.status === "pending" ? "processing" : "failed",
+			metadata: article.metadata,
+			summary: undefined,
+			body: "",
+		};
+	}
 	if (isNonArticleHost(article.url)) {
 		return {
 			contentStatus: "not-an-article",

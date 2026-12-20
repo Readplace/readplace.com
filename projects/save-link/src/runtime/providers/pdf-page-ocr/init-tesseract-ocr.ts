@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { OCR_SCRIPT_PACKS, type OcrScriptPack, escapeHtmlText } from "@packages/crawl-article";
 import { OcrImageTooLarge } from "../../domain/pdf-page-ocr/pdf-page-ocr-output";
 import type { RecognizePage, RunPageOcr } from "../../domain/pdf-page-ocr/pdf-page-ocr-handler.types";
+import { uncertainLayout } from "./uncertain-layout";
 
 /** Narrow view of the child returned by `node:child_process` `spawn` — just
  * the stdout/stderr streams and the error/close events this wrapper consumes.
@@ -157,6 +158,7 @@ async function runTesseract(params: TesseractDependencies & {
 			script,
 			confidence: medianWordConfidence(tsv),
 			letters: text.match(/\p{L}/gu)?.length ?? 0,
+			uncertainLayout: uncertainLayout(tsv),
 		};
 	} finally {
 		await rm(scratchDir, { recursive: true, force: true });

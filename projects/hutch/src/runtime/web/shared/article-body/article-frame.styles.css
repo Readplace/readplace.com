@@ -35,6 +35,10 @@
   margin-bottom: 1rem;
 }
 
+.alert--visible + .article-body__card--article {
+  margin-top: 1rem;
+}
+
 .article-body__back-slot--visible {
   display: inline-flex;
   margin-right: auto;
@@ -761,7 +765,6 @@
     border-radius: 0;
   }
 
-  .article-body__card--article .tldr-disclosure:not([open]) .tldr-disclosure__preview { display: none; }
   .article-body__card--article .past-reads--inline .past-reads__card:not([open]) .past-reads__preview { display: none; }
 }
 

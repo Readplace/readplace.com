@@ -506,7 +506,13 @@ class ReadplaceApi(
 		return observation?.action(named = "save-article")?.fields?.firstOrNull { it.name == "pickGesture" }?.value
 	}
 
-	suspend fun saveArticle(action: SirenAction, url: String, readlists: Set<String> = emptySet(), pickGesture: String? = null): SaveConfirmation {
+	suspend fun saveArticle(
+		action: SirenAction,
+		url: String,
+		readlists: Set<String> = emptySet(),
+		pickGesture: String? = null,
+		onLinks: ((List<SirenLink>) -> Unit)? = null,
+	): SaveConfirmation {
 		val readlistField = action.fields.orEmpty().firstOrNull { it.name == READLISTS_FIELD }
 		val body = buildMap<String, JsonElement> {
 			put("url", JsonPrimitive(url))
@@ -522,9 +528,10 @@ class ReadplaceApi(
 			body = JsonObject(body),
 		).newBuilder().header("Prefer", "return=representation").build()
 		val answer = send(request, followRedirects = true)
-		if (answer.status != 201 && answer.status != 200) throw apiError(answer)
+		if (answer.status != 201 && answer.status != 200) throw apiError(answer, onLinks)
 		val entity = decodeSiren(answer, SirenDecoding::entity)
 		val article = Article.of(entity) ?: throw ApiError.Decoding()
+		onLinks?.invoke(entity.links.orEmpty())
 		val messages = entity.properties?.messages.orEmpty().filter { it.isRenderable }
 		return SaveConfirmation(article, messages)
 	}
@@ -818,9 +825,10 @@ class ReadplaceApi(
 	private fun isSirenMediaType(header: String?): Boolean =
 		MediaType.matches(header, AppConfig.SIREN_MEDIA_TYPE)
 
-	private fun apiError(answer: Answer): ApiError {
+	private fun apiError(answer: Answer, onLinks: ((List<SirenLink>) -> Unit)? = null): ApiError {
 		if (answer.status == 401) return ApiError.Unauthorized()
 		val sirenError = jsonElementOf(answer.body)?.let { SirenDecoding.errorBody(it) }
+		if (answer.status == 409 || answer.status == 429) onLinks?.invoke(sirenError?.links.orEmpty())
 		refusalError(sirenError)?.let { return it }
 		if (sirenError != null) {
 			return ApiError.Server(answer.status, sirenError.properties.code, sirenError.properties.message)

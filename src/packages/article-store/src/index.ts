@@ -1,5 +1,6 @@
 export { prepareCanonicalRestore } from "./personal-membership";
 export { initDynamoDbArticleStore } from "./dynamodb-article-store";
+export { initExhaustSavedBookmark } from "./dynamodb-saved-bookmark";
 export { initDynamoDbSavedArticleStore } from "./dynamodb-saved-article-store";
 export { initDynamoDbReadlistDefinitions } from "./dynamodb-readlist-definitions";
 export { initDynamoDbReadlistFitOverrides } from "./dynamodb-readlist-fit-overrides";
@@ -50,7 +51,7 @@ export type { DeleteUserArticleLinks } from "./delete-user-article-links";
 export { initReadArticleContent } from "./read-article-content";
 export { initReadArticleContentOrThrow } from "./read-article-content-or-throw";
 export { initS3ReadContent } from "./s3-read-content";
-export { initReadContentLocation } from "./read-content-location";
+export { initReadBookLocation, initReadContentLocation } from "./read-content-location";
 export { initReadCanonicalSnapshot } from "./read-canonical-snapshot";
 export { VerificationFields, isUnverifiedWrapperContent } from "./verified-content";
 export { initRevokeContentCandidates, type RevokeContentCandidates } from "./revoke-content-candidates";

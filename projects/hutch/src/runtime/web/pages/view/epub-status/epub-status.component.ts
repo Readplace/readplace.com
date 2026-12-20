@@ -72,9 +72,18 @@ function viewModelOf(form: EpubStatusForm, status: EpubStatus): object {
 	}
 }
 
-export function renderEpubStatus(input: { form: EpubStatusForm; status: EpubStatus }): string {
+export function renderEpubStatus(input: {
+	form: EpubStatusForm;
+	status: EpubStatus;
+	noticeId: string;
+	preserveNotice: boolean;
+	dailySaveNoticeHtml: string | undefined;
+}): string {
 	return render(TEMPLATE, {
 		form: input.form,
+		noticeId: input.noticeId,
+		preserveNotice: input.preserveNotice,
+		dailySaveNoticeHtml: input.dailySaveNoticeHtml,
 		buttonClass: BUTTON_CLASS[input.form],
 		submitLabel: ARTICLE_TO_EPUB_CONTENT.primaryAction.label,
 		...viewModelOf(input.form, input.status),

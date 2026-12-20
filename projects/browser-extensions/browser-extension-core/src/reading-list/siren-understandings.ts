@@ -7,7 +7,7 @@ import { base64ToBytes, capturedContentBody } from "./content-body-parsers";
 import {
 	resolveHref,
 	throwIfBlocked,
-	throwIfDailySaveLimitReached,
+	readSaveNotice,
 	readDailySaveLimitMessage,
 	DAILY_SAVE_LIMIT_CODE,
 	SirenCollectionResponseSchema,
@@ -74,8 +74,7 @@ export function initSaveArticleUnderstanding(): Map<string, ActionHandler> {
 				const body = await response.json().catch(() => null);
 				/** A refusal the server expressed as messages (e.g. a locked
 				 * account) surfaces as a SaveBlockedError, not a generic failure. */
-				throwIfBlocked(body);
-				throwIfDailySaveLimitReached(body);
+				throwIfBlocked({ body, base: context.serverUrl });
 				const collection = SirenCollectionResponseSchema.safeParse(body);
 				if (collection.success && collection.data.class?.includes("collection")) {
 					throw new NotSaveableError(
@@ -146,12 +145,17 @@ export function initSaveArticlesUnderstanding(): Map<string, ActionHandler> {
 				},
 			);
 			if (!response.ok) {
-				const limitMessage = readDailySaveLimitMessage(await response.json().catch(() => null));
+				const body = await response.json().catch(() => null);
+				const limitMessage = readDailySaveLimitMessage(body);
 				assert(limitMessage !== undefined, `Bulk save failed: ${response.status}`);
-				return { items: [], actions: {}, descriptors: {}, pages: [], total: undefined, readlist: undefined, sorts: [], followPage: followPageWith(context), messages: [], bulk: allRefusedForTheDay({ manifest, message: limitMessage }) };
+				const notice = readSaveNotice({ body, base: context.serverUrl });
+				const bulk = allRefusedForTheDay({ manifest, message: limitMessage });
+				return { items: [], actions: {}, descriptors: {}, pages: [], total: undefined, readlist: undefined, sorts: [], followPage: followPageWith(context), messages: [], bulk: notice?.related ? { ...bulk, notice } : bulk };
 			}
-			const body = SaveArticlesResultSchema.parse(await readSirenBody(response));
-			return { items: [], actions: {}, descriptors: {}, pages: [], total: undefined, readlist: undefined, sorts: [], followPage: followPageWith(context), messages: [], bulk: body.properties };
+			const body = await readSirenBody(response);
+			const { properties } = SaveArticlesResultSchema.parse(body);
+			const notice = readSaveNotice({ body, base: context.serverUrl });
+			return { items: [], actions: {}, descriptors: {}, pages: [], total: undefined, readlist: undefined, sorts: [], followPage: followPageWith(context), messages: [], bulk: { ...properties, notice } };
 		};
 	});
 	return handlers;
@@ -170,8 +174,7 @@ async function followSaveFallback(args: {
 }): Promise<NavigationResult> {
 	const { response, context, logger, fallbackFields } = args;
 	const errorJson = await response.json().catch(() => null);
-	throwIfBlocked(errorJson);
-	throwIfDailySaveLimitReached(errorJson);
+	throwIfBlocked({ body: errorJson, base: context.serverUrl });
 	const errorParsed = SirenErrorSchema.safeParse(errorJson);
 	assert(errorParsed.success, `Save failed: ${response.status}`);
 	const errorActions = errorParsed.data.actions;
@@ -186,12 +189,15 @@ async function followSaveFallback(args: {
 		headers: { "Content-Type": fallbackContentType },
 		body: JSON.stringify(fallbackFields),
 	});
-	assert(fallbackResponse.ok, `Save failed: ${fallbackResponse.status}`);
+	if (!fallbackResponse.ok) {
+		throwIfBlocked({ body: await fallbackResponse.json().catch(() => null), base: context.serverUrl });
+		throw new Error(`Save failed: ${fallbackResponse.status}`);
+	}
 	const fallbackResponseBody = SirenSubEntitySchema.parse(
 		await readSirenBody(fallbackResponse),
 	);
 	const fallbackItem = context.resolveItem(fallbackResponseBody);
-	return { items: [fallbackItem], actions: {}, descriptors: {}, pages: [], total: undefined, readlist: undefined, sorts: [], followPage: followPageWith(context), messages: [] };
+	return { items: [fallbackItem], actions: {}, descriptors: {}, pages: [], total: undefined, readlist: undefined, sorts: [], followPage: followPageWith(context), messages: readMessages(fallbackResponseBody) };
 }
 
 export function initSaveContentUnderstanding(deps: {

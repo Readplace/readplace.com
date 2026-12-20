@@ -740,6 +740,60 @@ describe("GET /account (headed sections)", () => {
 	});
 });
 
+describe("GET /account?summary=1 (native share sheet)", () => {
+	it.each([
+		["ios", ""],
+		["android", "&shell=app"],
+	])("shows only the free plan and daily allowance on %s", async (platform, shell) => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { agent, userId } = await loginUser(harness, "share-summary@example.com");
+		await harness.subscriptionProviders.upsertTrialing({
+			userId,
+			trialEndsAt: new Date(Date.now() - ONE_DAY_MS).toISOString(),
+		});
+
+		const response = await agent.get(`/account?platform=${platform}&summary=1${shell}`);
+
+		expect(response.status).toBe(200);
+		const doc = new JSDOM(response.text).window.document;
+		expect(findCard(doc).getAttribute("data-test-account-state")).toBe("free");
+		expect(doc.querySelector("[data-test-account-status-note]")?.textContent).toContain("new links a day");
+		expect(doc.body.classList.contains("page-account--chromeless")).toBe(true);
+		const sections = Array.from(doc.querySelectorAll("[data-test-account-section]"), (section) => section.getAttribute("data-test-account-section"));
+		expect(sections).toEqual(["subscription"]);
+		expect(doc.querySelector("button, form, [hx-get], [hx-post]")).toBeNull();
+		expect(Array.from(doc.querySelectorAll("a"), (link) => link.getAttribute("href"))).toEqual(shell ? ["readplace://reader/close"] : []);
+		expect(response.text).not.toContain("/client-dist/account-cards.client.js");
+	});
+
+	it("does not expose management or polling when a subscriber opens an earlier share link", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { agent, userId } = await loginUser(harness, "share-subscriber@example.com");
+		await harness.subscriptionProviders.upsertActive({
+			userId,
+			subscriptionId: "sub_summary",
+			customerId: "cus_summary",
+			plan: "yearly",
+		});
+		await agent.post("/account/appearance").type("form").send({ appearance: "dark" });
+
+		const response = await agent.get("/account?platform=ios&summary=1&manage=subscription&cancelling=1");
+
+		const doc = new JSDOM(response.text).window.document;
+		expect(findCard(doc).getAttribute("data-test-account-state")).toBe("active");
+		expect(doc.body.classList.contains("theme-dark")).toBe(true);
+		expect(planPrice(doc).getAttribute("data-price-state")).toBe("hidden");
+		expect(doc.querySelector("a, button, form, [hx-get], [hx-post]")).toBeNull();
+	});
+
+	it("ignores the summary marker on the web", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const agent = await loginAgent(harness.server, harness.auth);
+		const doc = new JSDOM((await agent.get("/account?summary=1")).text).window.document;
+		expect(doc.querySelector("[data-test-account-danger]")).not.toBeNull();
+	});
+});
+
 describe("GET /account?platform=ios (iOS app surface — Guideline 3.1.1)", () => {
 	it("hides the Upgrade CTA, the payment section and billing history for a trialing user, keeping status + danger zone", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));

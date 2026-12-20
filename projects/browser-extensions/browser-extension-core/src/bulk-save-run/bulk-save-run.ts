@@ -6,6 +6,7 @@ import { type BulkSaveJobId, BulkSaveJobIdSchema } from "../bulk-save-queue/bulk
 import type { QueueEvent } from "../bulk-save-queue/bulk-save-queue";
 import { WindowIdSchema } from "../domain/window-id";
 import type { SaveableTab } from "../popup/save-all-tabs";
+import { SaveNoticeSchema } from "../reading-list/siren-wire";
 import type { BulkSaveResult } from "../reading-list/reading-list.types";
 
 export const BULK_SAVE_RUNS_KEY = "hutch_bulk_save_runs";
@@ -44,6 +45,7 @@ export const BulkSaveRunSchema = z.object({
 	epoch: z.number().int().nonnegative(),
 	revision: z.number().int().nonnegative(),
 	phase: z.enum(["running", "finished"]),
+	notice: SaveNoticeSchema.optional(),
 	links: z.array(RunLinkSchema),
 	clientSkips: z.array(ClientSkipSchema),
 	notified: z.boolean(),
@@ -154,12 +156,17 @@ function settleAnswered(link: RunLink): RunLink {
 
 export function applyLinkEvents(run: BulkSaveRun, events: readonly LinkEvent[]): BulkSaveRun {
 	let changed = false;
+	let notice = run.notice;
 	const links = run.links.map((link) => {
-		const moved = events.reduce((held, event) => settleAnswered(moveLink(held, event)), link);
+		const moved = events.reduce((held, event) => {
+			const next = moveLink(held, event);
+			if (next !== held && event.kind === "settled" && event.notice) notice = event.notice;
+			return settleAnswered(next);
+		}, link);
 		if (moved !== link) changed = true;
 		return moved;
 	});
-	return changed ? { ...run, links } : run;
+	return changed ? { ...run, links, notice } : run;
 }
 
 export function compareRecords(a: Pick<BulkSaveRun, "epoch" | "revision">, b: Pick<BulkSaveRun, "epoch" | "revision">): number {

@@ -1,0 +1,78 @@
+interface BookReadingDeps {
+	document: Document;
+	window: Pick<Window, "history" | "requestAnimationFrame" | "scrollTo" | "scrollY" | "innerHeight" | "addEventListener">;
+	requestNext: (element: Element) => void;
+}
+
+function localizeChapters(document: Document): void {
+	const remote = document.querySelectorAll<HTMLAnchorElement>('#table-of-contents .table-of-contents__link:not([href^="#"])');
+	for (const link of remote) {
+		const id = decodeURIComponent(link.hash.slice(1));
+		if (!document.getElementById(id)?.closest("[data-book-page]")) continue;
+		// The old link already has a boosted navigation handler. Its replacement
+		// is a plain fragment link, just like the first chapter's link.
+		const local = document.importNode(link, true);
+		local.setAttribute("href", `#${id}`);
+		link.replaceWith(local);
+	}
+}
+
+export function initBookReading(deps: BookReadingDeps): void {
+	const { document, window } = deps;
+	const { history } = window;
+	let pages: HTMLElement[] = [];
+	let active: HTMLElement | undefined;
+	let trigger: Element | null = null;
+	const requested = new WeakSet<Element>();
+
+	function remember(page: HTMLElement): void {
+		const book = { revision: page.dataset.bookRevision, page: page.dataset.bookPage, offset: -page.getBoundingClientRect().top };
+		history.scrollRestoration = "manual";
+		history.replaceState({ ...history.state, book }, "", page === active ? undefined : page.dataset.bookHref);
+		active = page;
+	}
+
+	function sync(): void {
+		const current = pages.find((page) => page.getBoundingClientRect().top <= 80) ?? pages.at(-1);
+		if (current && current !== active) remember(current);
+		if (trigger && !requested.has(trigger) && trigger.getBoundingClientRect().top < 3 * window.innerHeight) {
+			requested.add(trigger);
+			deps.requestNext(trigger);
+		}
+	}
+
+	function readPages(): void {
+		pages = Array.from(document.querySelectorAll<HTMLElement>(".article-body__content > [data-book-page]")).reverse();
+		if (active && !active.isConnected) history.scrollRestoration = "auto";
+		if (!active?.isConnected) active = pages.at(-1);
+		trigger = document.querySelector("[data-book-continue]");
+		if (pages.length > 1) localizeChapters(document);
+	}
+
+	let pending = false;
+	window.addEventListener("scroll", () => {
+		if (!active || pending) return;
+		pending = true;
+		window.requestAnimationFrame(() => {
+			pending = false;
+			sync();
+		});
+	}, { passive: true });
+	// A reloaded page starts with one section. The browser's absolute scroll
+	// position may include many earlier sections which are no longer in the DOM.
+	window.addEventListener("scrollend", () => {
+		if (active?.isConnected) remember(active);
+	});
+	window.addEventListener("pageshow", () => {
+		const book = history.state?.book;
+		readPages();
+		if (active && book?.revision === active.dataset.bookRevision && book.page === active.dataset.bookPage) {
+			window.scrollTo({ top: window.scrollY + active.getBoundingClientRect().top + book.offset, behavior: "instant" });
+		}
+		sync();
+	});
+	document.body.addEventListener("htmx:afterSettle", () => {
+		readPages();
+		sync();
+	});
+}

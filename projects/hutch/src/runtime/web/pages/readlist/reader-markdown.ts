@@ -99,15 +99,15 @@ export function initOwnerArticleMarkdown(deps: OwnerArticleMarkdownDeps) {
 
 		const { article, readlist } = owned;
 		const [crawl, summary, stored, definitions, saves, highlightRows, snapshot] = await Promise.all([
-			deps.findArticleCrawlStatus(article.url),
-			deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent: generatedContentOf(req) }),
-			deps.readArticleContent({ url: article.url, viewer: viewerFor(userId) }),
+			article.bookmark === undefined ? deps.findArticleCrawlStatus(article.url) : undefined,
+			article.bookmark === undefined ? deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent: generatedContentOf(req) }) : undefined,
+			article.bookmark === undefined ? deps.readArticleContent({ url: article.url, viewer: viewerFor(userId) }) : undefined,
 			deps.listReadlistDefinitions(userId),
 			deps.listUserSavesForUrl({ userId, url: article.url }),
-			deps.listArticleHighlights({ userId, url: ArticleResourceUniqueId.parse(article.url).value }),
-			deps.readCanonicalSnapshot(article.url),
+			article.bookmark === undefined ? deps.listArticleHighlights({ userId, url: ArticleResourceUniqueId.parse(article.url).value }) : [],
+			article.bookmark === undefined ? deps.readCanonicalSnapshot(article.url) : undefined,
 		]);
-		const content = stored.kind === "article" ? stored.body : undefined;
+		const content = stored?.kind === "article" ? stored.body : undefined;
 		const readlists = readlistsHoldingArticle({
 			saves,
 			readlists: readerReadlists(definitions),

@@ -20,6 +20,44 @@ function highlightOn(params: {
 }
 
 describe("anchorHighlightFuzzy", () => {
+	it("keeps the quoted occurrence when a paragraph break leaves an exact copy elsewhere", () => {
+		const quote = "Costs fell. Sales rose.";
+		const text = `North: ${quote} Results from France. South: ${quote} Results from Brazil.`;
+		const start = text.indexOf(quote);
+		const highlight = highlightOn({ text, start, end: start + quote.length, anchoredContentHash: "previous", anchorState: "anchored" });
+		const changed = text.replace("fell. Sales", "fell.\nSales");
+
+		assert.deepEqual(anchorHighlightFuzzy({ text: changed, contentHash: "current", highlight }), {
+			start, end: start + quote.length, anchorState: "anchored",
+		});
+	});
+
+	it("keeps the nearest matching position when repeated passages have identical surrounding words", () => {
+		const exact = "Costs fell. Sales rose.";
+		const passage = `Before ${exact} After`;
+		const text = `${passage.replace(". ", ".\n")}\n${passage}`;
+		const start = text.indexOf("Costs");
+		const highlight = {
+			...highlightOn({ text: passage, start, end: start + exact.length, anchoredContentHash: "previous", anchorState: "anchored" }),
+			prefix: "Before ", suffix: " After",
+		};
+
+		assert.deepEqual(anchorHighlightFuzzy({ text, contentHash: "current", highlight }), {
+			start, end: start + exact.length, anchorState: "anchored",
+		});
+	});
+
+	it("does not prefer old offsets when context changed or is absent", () => {
+		const exact = "First. Next.";
+		const text = `West: First.\nNext. East: ${exact}`;
+		const start = text.indexOf("First");
+		const old = highlightOn({ text: `East: ${exact}`, start, end: start + exact.length, anchoredContentHash: "previous", anchorState: "anchored" });
+		for (const highlight of [old, { ...old, prefix: "" }]) {
+			const anchor = anchorHighlightFuzzy({ text, contentHash: "current", highlight });
+			assert.equal(anchor.start, text.lastIndexOf(exact));
+		}
+	});
+
 	it("widens a fuzzy place that ends mid-word to the whole word", () => {
 		const oldText =
 			"Intro here.\nTwo years on, ridership has passed the forecasts and traffic on the avenue has fallen by a fifth.";

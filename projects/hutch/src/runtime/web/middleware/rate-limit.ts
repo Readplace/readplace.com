@@ -1,3 +1,5 @@
+import type { AllowanceNotice } from "@packages/domain/rate-limit";
+import { withSaveAllowance } from "../api/save-allowance-siren";
 import assert from "node:assert";
 import type { Request, RequestHandler, Response } from "express";
 import type { RateLimitRule } from "@packages/domain/rate-limit";
@@ -37,14 +39,14 @@ export function ocrPageQuotaMessage(): string {
 	return t("saveLimit.ocrPages");
 }
 
-export function sendDailySaveLimit(res: Response, input: { retryAfterSeconds: number | undefined }): void {
+export function sendDailySaveLimit(res: Response, input: { retryAfterSeconds: number | undefined; notice?: AllowanceNotice }): void {
 	assert(input.retryAfterSeconds !== undefined, "a refused daily save carries the seconds until the window resets");
 	tagSaveRefusal(res, SAVE_REFUSAL_CODES.dailySaveLimit);
 	res
 		.status(429)
 		.set("Retry-After", String(input.retryAfterSeconds))
 		.type(SIREN_MEDIA_TYPE)
-		.json(sirenError({ code: SAVE_REFUSAL_CODES.dailySaveLimit, message: dailySaveLimitMessage() }));
+		.json(withSaveAllowance(res.req, input.notice, sirenError({ code: SAVE_REFUSAL_CODES.dailySaveLimit, message: dailySaveLimitMessage() })));
 }
 
 export type OnRateLimited = (params: { req: Request; res: Response; retryAfterSeconds: number }) => void;

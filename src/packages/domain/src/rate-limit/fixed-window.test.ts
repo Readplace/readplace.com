@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import {
+	allowanceNotice,
 	fixedWindowRetryAfterSeconds,
 	fixedWindowStartSeconds,
 } from "./fixed-window";
+
+describe("allowanceNotice", () => {
+	it("uses the unrounded threshold and the end of this window", () => {
+		const window = { windowStartSeconds: 3600, rule: { limit: 28, windowSeconds: 3600 } };
+		assert.deepEqual(allowanceNotice({ ...window, count: 21 }), {});
+		assert.deepEqual(allowanceNotice({ ...window, count: 22 }), { notice: { remaining: 6, resetsAt: "1970-01-01T02:00:00.000Z" } });
+		assert.deepEqual(allowanceNotice({ ...window, count: 28 }), { notice: { remaining: 0, resetsAt: "1970-01-01T02:00:00.000Z" } });
+	});
+});
 
 describe("fixedWindowStartSeconds", () => {
 	it("floors a mid-window timestamp to the window boundary", () => {

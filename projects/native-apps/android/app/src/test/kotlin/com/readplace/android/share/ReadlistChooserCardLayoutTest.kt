@@ -21,6 +21,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,32 @@ class ReadlistChooserCardLayoutTest {
 
 	@get:Rule(order = 1)
 	val compose = createComposeRule()
+
+	@Test
+	@Config(qualifiers = PORTRAIT)
+	fun `an actionable result stays readable and opens only the supplied link`() {
+		val sheet = ShareSheetState("").apply {
+			outcome = SaveSharedOutcome.DailySaveLimitReached("Allowance used")
+			canDismiss = true
+			related = ShareRelatedLink("Account", "https://readplace.com/next?platform=android&shell=app", null)
+		}
+		var dismissed = false
+		compose.setContent {
+			ReadplaceTheme {
+				ShareSheet(
+					sheet = sheet,
+					translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
+					onDismiss = { dismissed = true },
+					onEnded = {},
+				)
+			}
+		}
+		compose.onNode(hasText("Allowance used")).assertIsDisplayed()
+		compose.onNode(hasText("Account")).assertIsDisplayed().performClick()
+		compose.runOnIdle { assertEquals(sheet.related, sheet.opened) }
+		compose.onNode(hasText("Done")).performClick()
+		compose.runOnIdle { assertTrue(dismissed) }
+	}
 
 	@Test
 	@Config(qualifiers = PORTRAIT)

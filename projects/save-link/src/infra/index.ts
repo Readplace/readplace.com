@@ -25,6 +25,8 @@ import {
 	ResolveArticleOnViewCommand,
 	FileArticleIntoReadlistCommand,
 	SaveAnonymousLinkCommand,
+	BookmarkHtmlCaptureBoundEvent,
+	BookmarkPdfCaptureBoundEvent,
 	SaveLinkRawHtmlCommand,
 	SaveLinkRawPdfCommand,
 	SimpleCrawlUnsupportedEvent,
@@ -431,6 +433,11 @@ const reselectAfterRemovalQueue = new Sqs(SAVE_LINK_DLQ_SOURCES.reselectAfterRem
 	dlqMaxReceiveCount: SELECT_CONTENT_MAX_RECEIVE_COUNT,
 });
 
+const failuresDlqBookmarks = new DynamoDBAccess(`${SAVE_LINK_FAILURES_DLQ_CONSUMER}-bookmarks`, {
+	tables: [{ arn: userArticlesTableArn, includeIndexes: false }],
+	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"],
+});
+
 const failuresDlqInboxEmailLinksDynamodb = new DynamoDBAccess(`${SAVE_LINK_FAILURES_DLQ_CONSUMER}-inbox-email-links-dynamodb`, {
 	tables: [{ arn: inboxEmailLinksTableArn, includeIndexes: false }],
 	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
@@ -444,6 +451,7 @@ new DLQEventHandler(SAVE_LINK_FAILURES_DLQ_CONSUMER, {
 	additionalDynamoActions: ["dynamodb:GetItem"],
 	environmentNames: SAVE_LINK_FAILURES_DLQ_ENV,
 	environment: {
+		DYNAMODB_USER_ARTICLES_TABLE: userArticlesTableName,
 		DYNAMODB_ARTICLES_TABLE: articlesTableName,
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		GENERATE_SUMMARY_QUEUE_URL: generateSummaryFifoQueue.queueUrl,
@@ -451,6 +459,7 @@ new DLQEventHandler(SAVE_LINK_FAILURES_DLQ_CONSUMER, {
 	},
 	additionalPolicies: [
 		...failuresDlqInboxEmailLinksDynamodb.policies,
+		...failuresDlqBookmarks.policies,
 		...renamePolicies(generateSummaryQueue.policies, SAVE_LINK_FAILURES_DLQ_CONSUMER),
 		...renamePolicies(generateSummaryFifoQueue.policies, SAVE_LINK_FAILURES_DLQ_CONSUMER),
 	],
@@ -537,6 +546,7 @@ const submitLinkUserArticlesDynamodb = new DynamoDBAccess(
 		actions: [
 			"dynamodb:GetItem",
 			"dynamodb:PutItem",
+			"dynamodb:DeleteItem",
 			"dynamodb:UpdateItem",
 			"dynamodb:Query",
 			"dynamodb:BatchGetItem",
@@ -730,7 +740,7 @@ const saveLinkRawHtmlCommandLambdaWithSQS = new SqsBackedLambda("save-link-raw-h
 	batchSize: 1,
 });
 
-eventBus.subscribe(SaveLinkRawHtmlCommand, saveLinkRawHtmlCommandLambdaWithSQS);
+eventBus.subscribeAll([SaveLinkRawHtmlCommand, BookmarkHtmlCaptureBoundEvent], saveLinkRawHtmlCommandLambdaWithSQS, { name: SaveLinkRawHtmlCommand.name });
 
 // --- SaveAnonymousLinkCommand handler ---
 
@@ -1289,7 +1299,7 @@ const saveLinkRawPdfCommandLambdaWithSQS = new SqsBackedLambda("save-link-raw-pd
 	batchSize: 1,
 });
 
-eventBus.subscribe(SaveLinkRawPdfCommand, saveLinkRawPdfCommandLambdaWithSQS);
+eventBus.subscribeAll([SaveLinkRawPdfCommand, BookmarkPdfCaptureBoundEvent], saveLinkRawPdfCommandLambdaWithSQS, { name: SaveLinkRawPdfCommand.name });
 
 // --- StaleCheckRequested handler ---
 // Background worker that runs the freshness/conditional-GET path. Reads

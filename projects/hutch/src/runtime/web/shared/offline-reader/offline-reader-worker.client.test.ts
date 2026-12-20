@@ -52,6 +52,7 @@ function fakeResponse(
 		savedAt?: string;
 		etag?: string | null;
 		version?: string | null;
+		section?: string;
 		owner?: string | null;
 		ownerExpires?: string | null;
 	} = {},
@@ -63,6 +64,7 @@ function fakeResponse(
 		[OFFLINE_SAVED_AT_HEADER.toLowerCase(), options.savedAt ?? null],
 		["etag", options.etag ?? null],
 		[ARTICLE_VERSION_HEADER.toLowerCase(), options.version ?? null],
+		["x-readplace-section", options.section ?? null],
 		[OFFLINE_OWNER_HEADER.toLowerCase(), options.owner ?? null],
 		[OFFLINE_OWNER_EXPIRES_HEADER.toLowerCase(), options.ownerExpires ?? null],
 	]);
@@ -456,6 +458,40 @@ describe("offline reader worker requests it leaves alone", () => {
 });
 
 describe("offline reader worker pages", () => {
+	it("serves a book's first section online without replacing the complete offline download", async () => {
+		const first = fakeResponse("opening section", { ...signedIn, section: "1" });
+		const book = fakeResponse("entire book", { ...signedIn, savedAt: SAVED_YESTERDAY });
+		const worker = startWorker({
+			fetch: async () => first,
+			cached: { [CACHE_NAME]: { ...confirmedSession, [READER_KEY]: book } },
+		});
+
+		const event = worker.dispatchFetch(fakeRequest({ url: READER_URL }), { resultingClientId: "book" });
+
+		expect(await event.response()).toBe(first);
+		await event.settled();
+		expect(worker.storedLabels()).toEqual({ [OWNER_KEY]: "owner marker", [READER_KEY]: "entire book" });
+		expect(worker.told).toEqual([
+			{ clientId: "book", message: { type: "readplace:reader-source", source: "network", path: READER_PATH } },
+		]);
+	});
+
+	it("never opens a book at the beginning for an unavailable section link", async () => {
+		const book = fakeResponse("entire book", { ...signedIn, savedAt: SAVED_YESTERDAY });
+		const worker = startWorker({
+			fetch: () => Promise.reject(NETWORK_DOWN),
+			cached: { [CACHE_NAME]: { ...confirmedSession, [READER_KEY]: book } },
+		});
+
+		const section = worker.dispatchFetch(fakeRequest({ url: `${READER_URL}&section=2` }), { resultingClientId: "section" });
+		await expect(section.response()).rejects.toBe(NETWORK_DOWN);
+		await section.settled();
+
+		const reader = worker.dispatchFetch(fakeRequest({ url: READER_URL }), { resultingClientId: "reader" });
+		expect(await reader.response()).toBe(book);
+		await reader.settled();
+	});
+
 	it("serves a reader navigation from the network, keeps a copy and tells the new page it is live", async () => {
 		const live = fakeResponse("live reader", signedIn);
 		const worker = startWorker({ fetch: async () => live });
@@ -873,6 +909,21 @@ describe("offline reader worker session ownership", () => {
 
 describe("offline reader worker revalidation", () => {
 	const revalidation = { type: "readplace:revalidate-reader", url: READER_URL, version: STORED_VERSION };
+
+	it("reports an updated book without replacing its complete copy with a section", async () => {
+		const book = fakeResponse("entire book", { ...signedIn, savedAt: SAVED_YESTERDAY });
+		const worker = startWorker({
+			fetch: async () => fakeResponse("opening section", { ...signedIn, section: "1", version: ONLINE_VERSION }),
+			cached: { [CACHE_NAME]: { ...confirmedSession, [READER_KEY]: book } },
+		});
+
+		await worker.dispatchMessage(revalidation).settled();
+
+		expect(worker.storedLabels()).toEqual({ [OWNER_KEY]: "owner marker", [READER_KEY]: "entire book" });
+		expect(worker.told).toEqual([
+			{ clientId: "asking-tab", message: { type: "readplace:reader-version", path: READER_PATH, version: "newer" } },
+		]);
+	});
 
 	it("fetches the reader the page asks about past the browser's HTTP cache, keeps it, then answers that a newer version is online when its article version differs from the copy on screen", async () => {
 		const worker = startWorker({

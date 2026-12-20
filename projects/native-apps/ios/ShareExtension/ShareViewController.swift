@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 
 @MainActor
 final class ShareViewController: UIViewController {
@@ -10,12 +11,15 @@ final class ShareViewController: UIViewController {
 	private let store = ShareViewController.sharedStore
 	private let haptics = UINotificationFeedbackGenerator()
 
-	private let card = UIView()
-	private let iconView = UIImageView()
-	private let spinner = UIActivityIndicatorView(style: .large)
-	private let statusLabel = UILabel()
-	private let noticeLabel = UILabel()
-	private let titleGroup = UIStackView()
+	private let status = ShareStatusCard()
+	private var related: ShareRelatedLink?
+	private lazy var api = ReadplaceAPI(
+		baseURL: AppConfig.serverBaseURL,
+		oauth: Self.oauth,
+		nativeUserAgent: processNativeUserAgent(),
+		sessionConfiguration: DiscoveryHTTPCache.configuration(containerURL: AppGroupContainer.entitled(appGroupId: TokenStore.resolvedAppGroupId)?.url),
+		readStorefront: StorefrontCountryCode.current
+	)
 	private let backdropTap = UITapGestureRecognizer()
 	private let hold = ShareSheetHold(holdSeconds: 3)
 	private var chooser: ReadlistChoiceCard?
@@ -29,7 +33,7 @@ final class ShareViewController: UIViewController {
 	private func run() async {
 		await Self.oauth.recordAuthEvent(.contextStarted)
 		if !store.isLoggedIn { await Self.oauth.recordAuthEvent(.loginPromptShown, reason: .noCredentials) }
-		setStatus(CatalogText.shareSheetSaving.text)
+		status.setStatus(CatalogText.shareSheetSaving.text)
 		haptics.prepare()
 		let shared = await ShareURLExtractor.extract(from: extensionContext)
 
@@ -38,13 +42,7 @@ final class ShareViewController: UIViewController {
 		let appGroup = AppGroupContainer.entitled(appGroupId: group)
 		let saver = SaveSharedPage(
 			store: store,
-			api: ReadplaceAPI(
-				baseURL: AppConfig.serverBaseURL,
-				oauth: Self.oauth,
-				nativeUserAgent: processNativeUserAgent(),
-				sessionConfiguration: DiscoveryHTTPCache.configuration(containerURL: appGroup?.url),
-				readStorefront: { nil }
-			),
+			api: api,
 			captor: captor,
 			jobs: appGroup.map { UploadJobStore(containerURL: $0.url) },
 			unseenSave: appGroup.map { UnseenSave(containerURL: $0.url) },
@@ -61,17 +59,18 @@ final class ShareViewController: UIViewController {
 				sharedPdf: sharedPdf,
 				onNotice: { [weak self] messages in
 					guard let self, !messages.isEmpty else { return }
-					self.noticeLabel.text = messages.map(\.plainText).joined(separator: "\n")
-					self.noticeLabel.isHidden = false
+					self.status.noticeLabel.text = messages.map(\.plainText).joined(separator: "\n")
+					self.status.noticeLabel.isHidden = false
 				},
 				onSaved: { [weak self] _ in
 					// The server has answered and the link is on it, so leaving now
 					// costs nothing the reader was promised.
 					self?.backdropTap.isEnabled = true
 				},
+				onRelated: { [weak self] in self?.related = $0 },
 				onStillSaving: { [weak self] in
-					guard let self, !self.spinner.isHidden else { return }
-					self.setStatus(CatalogText.shareSheetStillSaving.text)
+					guard let self, !self.status.spinner.isHidden else { return }
+					self.status.setStatus(CatalogText.shareSheetStillSaving.text)
 				}
 			)
 			self?.paint(outcome)
@@ -94,62 +93,15 @@ final class ShareViewController: UIViewController {
 		backdropTap.isEnabled = false
 		view.addGestureRecognizer(backdropTap)
 
-		card.translatesAutoresizingMaskIntoConstraints = false
-		card.backgroundColor = .brandSurface
-		card.layer.cornerRadius = 16
-		view.addSubview(card)
+		status.mount(in: view)
+		status.relatedButton.addTarget(self, action: #selector(openRelated), for: .touchUpInside)
+		status.closeButton.addTarget(self, action: #selector(backdropTapped), for: .touchUpInside)
+	}
 
-		iconView.translatesAutoresizingMaskIntoConstraints = false
-		iconView.contentMode = .scaleAspectFit
-		iconView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 40)
-		iconView.isHidden = true
-
-		spinner.translatesAutoresizingMaskIntoConstraints = false
-		spinner.startAnimating()
-		spinner.color = .brandTextSecondary
-
-		statusLabel.translatesAutoresizingMaskIntoConstraints = false
-		statusLabel.text = CatalogText.shareSheetPreparing.text
-		statusLabel.font = .preferredFont(forTextStyle: .headline)
-		statusLabel.textColor = .brandTextPrimary
-		statusLabel.numberOfLines = 0
-		statusLabel.textAlignment = .center
-
-		noticeLabel.translatesAutoresizingMaskIntoConstraints = false
-		noticeLabel.font = .preferredFont(forTextStyle: .footnote)
-		noticeLabel.textColor = .brandTextSecondary
-		noticeLabel.numberOfLines = 0
-		noticeLabel.textAlignment = .center
-		noticeLabel.isHidden = true
-
-		// The title and its caption sit as a tight pair (a 4pt gap), set apart from
-		// the icon and spinner by the main stack's larger spacing.
-		titleGroup.addArrangedSubview(statusLabel)
-		titleGroup.addArrangedSubview(noticeLabel)
-		titleGroup.translatesAutoresizingMaskIntoConstraints = false
-		titleGroup.axis = .vertical
-		titleGroup.alignment = .center
-		titleGroup.spacing = 4
-
-		let stack = UIStackView(arrangedSubviews: [iconView, spinner, titleGroup])
-		stack.translatesAutoresizingMaskIntoConstraints = false
-		stack.axis = .vertical
-		stack.alignment = .center
-		stack.spacing = 16
-		card.addSubview(stack)
-
-		NSLayoutConstraint.activate([
-			card.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-			card.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-			card.widthAnchor.constraint(equalToConstant: 260),
-
-			stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 28),
-			stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -28),
-			stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 24),
-			stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -24),
-
-			iconView.heightAnchor.constraint(equalToConstant: 44),
-		])
+	@objc private func openRelated() {
+		guard let related else { return }
+		let page = ShareRelatedPage(related: related, api: api)
+		present(UINavigationController(rootViewController: page), animated: true)
 	}
 
 	/// The capture WKWebView must live in the hierarchy to lay out and run JS,
@@ -161,23 +113,9 @@ final class ShareViewController: UIViewController {
 		view.insertSubview(webView, at: 0)
 	}
 
-	private func setStatus(_ text: String) {
-		statusLabel.text = text
-		iconView.isHidden = true
-		spinner.isHidden = false
-		spinner.startAnimating()
-	}
-
 	private func paint(_ outcome: SaveSharedOutcome) {
-		let status = ShareStatusPresentation(outcome: outcome)
-		spinner.stopAnimating()
-		spinner.isHidden = true
-		iconView.image = UIImage(systemName: status.symbol)
-		iconView.tintColor = status.tone.iconTint
-		iconView.isHidden = false
-		statusLabel.text = status.message
-		noticeLabel.text = status.subtitle
-		noticeLabel.isHidden = status.subtitle == nil
+		status.paint(outcome, related: related)
+		hold.waitsForDismissal = related != nil
 		backdropTap.isEnabled = true
 
 		switch outcome {
@@ -189,7 +127,7 @@ final class ShareViewController: UIViewController {
 
 extension ShareViewController: ReadlistChoosing {
 	func choose(among drops: [SharedArticlesDrop]) async -> Set<Readlist> {
-		card.isHidden = true
+		status.card.isHidden = true
 		return await withCheckedContinuation { (continuation: CheckedContinuation<Set<Readlist>, Never>) in
 			let built = ReadlistChoiceCard(drops: drops) { [weak self] ticked in
 				self?.dismissChooser()
@@ -205,8 +143,8 @@ extension ShareViewController: ReadlistChoosing {
 	private func dismissChooser() {
 		chooser?.view.removeFromSuperview()
 		chooser = nil
-		card.isHidden = false
-		setStatus(CatalogText.shareSheetSaving.text)
+		status.card.isHidden = false
+		status.setStatus(CatalogText.shareSheetSaving.text)
 	}
 }
 
@@ -217,7 +155,7 @@ extension ShareViewController: UIGestureRecognizerDelegate {
 		_ gestureRecognizer: UIGestureRecognizer,
 		shouldReceive touch: UITouch
 	) -> Bool {
-		!card.frame.contains(touch.location(in: view))
+		!status.card.frame.contains(touch.location(in: view))
 	}
 }
 
@@ -239,5 +177,81 @@ private final class LazyHTMLCaptor: HTMLCapturing {
 		attach(captor.webView)
 		let capturing: HTMLCapturing = captor
 		return await capturing.capture(url: url)
+	}
+}
+
+/// The extension cannot open URLs through UIApplication. Mint cookies on tap
+/// and isolate this authenticated page from the untrusted HTML capture.
+@MainActor
+private final class ShareRelatedPage: UIViewController, WKNavigationDelegate {
+	private let related: ShareRelatedLink
+	private let api: ReadplaceAPI
+	private let loading = UIActivityIndicatorView(style: .medium)
+
+	init(related: ShareRelatedLink, api: ReadplaceAPI) {
+		self.related = related
+		self.api = api
+		super.init(nibName: nil, bundle: nil)
+	}
+
+	@available(*, unavailable)
+	required init?(coder: NSCoder) { fatalError() }
+
+	override func viewDidLoad() {
+		super.viewDidLoad()
+		title = related.title
+		navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(close))
+		view.backgroundColor = .brandSurface
+		loading.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+		loading.autoresizingMask = [.flexibleTopMargin, .flexibleBottomMargin, .flexibleLeftMargin, .flexibleRightMargin]
+		loading.startAnimating()
+		view.addSubview(loading)
+		Task {
+			do {
+				let cookies = try await api.bootstrapSession(action: related.session)
+				let config = WKWebViewConfiguration()
+				config.websiteDataStore = .nonPersistent()
+				for cookie in cookies { await config.websiteDataStore.httpCookieStore.setCookie(cookie) }
+				let web = WKWebView(frame: view.bounds, configuration: config)
+				web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+				web.navigationDelegate = self
+				view.insertSubview(web, belowSubview: loading)
+				web.load(URLRequest(url: related.url))
+			} catch {
+				showFailure()
+			}
+		}
+	}
+
+	@objc private func close() {
+		dismiss(animated: true)
+	}
+
+	func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+		guard let target = navigationAction.request.url, related.permitsNavigation(to: target) else { return .cancel }
+		return .allow
+	}
+
+	func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+		loading.stopAnimating()
+	}
+
+	func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+		showFailure()
+	}
+
+	func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+		showFailure()
+	}
+
+	private func showFailure() {
+		loading.stopAnimating()
+		let label = UILabel(frame: view.bounds.insetBy(dx: 24, dy: 0))
+		label.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+		label.backgroundColor = .brandSurface
+		label.numberOfLines = 0
+		label.textAlignment = .center
+		label.text = CatalogText.shareSheetOpenFailed.text
+		view.addSubview(label)
 	}
 }

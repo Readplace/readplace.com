@@ -62,6 +62,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 			resolveOwnedArticle: deps.resolveOwnedArticle,
 			findArticleCrawlStatus: deps.findArticleCrawlStatus,
 			findGeneratedSummary: deps.findGeneratedSummary,
+			readBookSection: deps.readBookSection,
 			readArticleContent: deps.readArticleContent,
 			requestResolutionOnView: deps.requestResolutionOnView,
 			requestIssueLinksOnView: deps.requestIssueLinksOnView,
@@ -274,6 +275,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 	router.use(
 		initReaderPanelRoutes(
 			{
+				secureCookies: deps.secureCookies,
 				findArticleById: deps.findArticleById,
 				markArticleViewed: deps.markArticleViewed,
 				now: deps.now,
@@ -286,7 +288,6 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				requirePaidFeatures: deps.requirePaidFeatures,
 				claimDailySaves: deps.claimDailySaves,
 				refreshArticleIfStale: deps.refreshArticleIfStale,
-				publishSubmitLink: deps.publishSubmitLink,
 				appOrigin: deps.appOrigin,
 				findPastReads: deps.findPastReads,
 				publishComputeRelatedPastReads: deps.publishComputeRelatedPastReads,
@@ -327,7 +328,6 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				listReadlistDefinitions: deps.listReadlistDefinitions,
 				listUserSavesForUrls: deps.listUserSavesForUrls,
 				upsertReadlist: deps.upsertReadlist,
-				findArticleUrlById: deps.findArticleUrlById,
 				listUserSavesForUrl: deps.listUserSavesForUrl,
 				publishRemoveMyContent: deps.publishRemoveMyContent,
 			},

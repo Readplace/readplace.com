@@ -96,7 +96,7 @@ const ArticleMoveBodySchema = z.union([
 export function initReadlistCardRoutes(
 	deps: Pick<
 		ReadlistDependencies,
-		"changePersonalPick" | "appOrigin" | "findArticleById" | "findArticleCrawlStatus" | "findGeneratedSummary" | "resolveReaderProvenance" | "getOnboardingSignals" | "now" | "recordMarkReadAcrossQueuesAcknowledged" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "recordAnalyticsEvent" | "salt" | "recordDeleteArticleAcknowledged" | "addArticleToReadlist" | "listReadlistDefinitions" | "listUserSavesForUrls" | "upsertReadlist" | "findArticleUrlById" | "listUserSavesForUrl" | "publishRemoveMyContent"
+		"changePersonalPick" | "appOrigin" | "findArticleById" | "findArticleCrawlStatus" | "findGeneratedSummary" | "resolveReaderProvenance" | "getOnboardingSignals" | "now" | "recordMarkReadAcrossQueuesAcknowledged" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "recordAnalyticsEvent" | "salt" | "recordDeleteArticleAcknowledged" | "addArticleToReadlist" | "listReadlistDefinitions" | "listUserSavesForUrls" | "upsertReadlist" | "listUserSavesForUrl" | "publishRemoveMyContent"
 	>,
 	shared: ReadlistShared,
 ): Router {
@@ -238,13 +238,13 @@ export function initReadlistCardRoutes(
 			return;
 		}
 
+		const [crawl, summary, readerProvenance] = await Promise.all([
+			article.bookmark === undefined ? deps.findArticleCrawlStatus(article.url) : undefined,
+			article.bookmark === undefined ? deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent: generatedContentOf(req) }) : undefined,
+			deps.resolveReaderProvenance(article.provenance),
+		]);
 		if (wantsSiren(req)) {
-			const [crawl, summary, context, readerProvenance] = await Promise.all([
-				deps.findArticleCrawlStatus(article.url),
-				deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent: generatedContentOf(req) }),
-				resolveReadlistContext(req, userId),
-				deps.resolveReaderProvenance(article.provenance),
-			]);
+			const context = await resolveReadlistContext(req, userId);
 			const { state } = context;
 			const { rel: _rel, ...entity } = toArticleSubEntity(article, {
 				addToReadlist: addToReadlistOfferForClient(req.oauthClientId),
@@ -266,12 +266,6 @@ export function initReadlistCardRoutes(
 			res.type(SIREN_MEDIA_TYPE).json(entity);
 			return;
 		}
-
-		const [crawl, summary, readerProvenance] = await Promise.all([
-			deps.findArticleCrawlStatus(article.url),
-			deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent: generatedContentOf(req) }),
-			deps.resolveReaderProvenance(article.provenance),
-		]);
 
 		const etag = computeReadlistCardEtag({ article, crawl, summary, readerProvenance });
 		/** Per-user data — never share across CDN edges or between users on a
@@ -401,7 +395,8 @@ export function initReadlistCardRoutes(
 			return;
 		}
 
-		const deleted = await shared.deleteArticleFromAllReadlists({ articleId: parsedId.data, userId });
+		const { state } = requestReadlistContext(req);
+		const deleted = await shared.deleteArticleFromAllReadlists(state.readlist)({ articleId: parsedId.data, userId });
 		if (deleted && req.body?.ack === DELETE_ACK_NEVER) {
 			await deps.recordDeleteArticleAcknowledged({ userId, scope: "all-readlists" });
 		}
@@ -410,7 +405,7 @@ export function initReadlistCardRoutes(
 			closeAppReader(req, res);
 			return;
 		}
-		res.redirect(303, buildReadlistUrl(requestReadlistContext(req).state));
+		res.redirect(303, buildReadlistUrl(state));
 	});
 
 	router.post("/:id/delete", async (req: Request, res: Response) => {
@@ -665,7 +660,7 @@ export function initReadlistCardRoutes(
 				res.redirect(303, landing.path);
 			};
 			const quietLanding = { path: buildReadlistUrl(context.state), scroll: "stay-put" } as const;
-			const url = await deps.findArticleUrlById(articleId);
+			const url = await shared.findSavedUrl(from)(articleId, userId);
 			if (url === null) {
 				land(quietLanding);
 				return;

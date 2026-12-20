@@ -1,5 +1,5 @@
 import { JSDOM } from "jsdom";
-import { pageReaderSections, requestedReaderSection, sectionHref, type SectionPage } from "./section-pages";
+import { highlightSectionStarts, splitReaderBook, WEB_BOOK_THRESHOLD_BYTES, pageReaderSections, requestedReaderSection, sectionHref, type SectionPage } from "./section-pages";
 
 const PRELUDE = '<p data-test-prelude>Contents: <a href="#section-ch-3">Chapter 3</a></p>';
 const BOOK = [
@@ -194,5 +194,31 @@ describe("sectionHref", () => {
 		expect(new URL(sectionHref({ readerPath: "/view/example.com/a", section: 2, anchorId: undefined }), "https://readplace.com").search).toContain(
 			"?section=2&",
 		);
+	});
+});
+
+describe("independent book sections", () => {
+	it("counts normalised text and one block break between nonempty sections for highlight offsets", () => {
+		const html = "<h2>One</h2><p>  A   B </p><h2></h2><h2>Two</h2><p>Café</p><h2>Three</h2>";
+		expect(highlightSectionStarts({ html, split: "every-heading", thresholdBytes: 10 })).toEqual([
+			0, "One\nA B\n".length, "One\nA B\n".length, "One\nA B\nTwo\nCafé\n".length,
+		]);
+	});
+
+	it("keeps anchors, the prelude and headings without copying the prose into the outline", () => {
+		const book = splitReaderBook({ html: BOOK, split: "every-heading", thresholdBytes: 10 });
+		expect(book?.pages).toHaveLength(4);
+		expect(new JSDOM(book?.pages[0]).window.document.querySelector("[data-test-prelude] a")?.getAttribute("href")).toBe("#section-ch-3");
+		expect(book?.anchors).toContainEqual(["section-ch-3", 4]);
+		expect(book?.outlineHtml).toContain("Three");
+		expect(book?.outlineHtml).not.toContain("Third.");
+	});
+	it("breaks a long chapter at a complete paragraph and keeps its chapter heading on the first page", () => {
+		const paragraph = `<p>${"text ".repeat(20_001)}</p>`;
+		const book = splitReaderBook({ html: `<h2>One</h2>${paragraph}<p>continued</p><h2>Two</h2><p>end</p>`, split: "every-heading", thresholdBytes: WEB_BOOK_THRESHOLD_BYTES });
+		expect(book).toBeUndefined();
+		const long = splitReaderBook({ html: `<h2>One</h2><div>${paragraph.repeat(11)}<p>continued</p></div><h2>Two</h2><p>end</p>`, split: "every-heading", thresholdBytes: WEB_BOOK_THRESHOLD_BYTES });
+		expect(long?.pages[0]).toEqual(`<h2>One</h2>${paragraph}`);
+		expect(long?.pages.slice(-2)).toEqual(["<p>continued</p>", "<h2>Two</h2><p>end</p>"]);
 	});
 });

@@ -432,7 +432,11 @@ final class ReadplaceAPI {
 		return observation?.action(named: "save-article")?.fields?.first(where: { $0.name == "pickGesture" })?.value
 	}
 
-	func saveArticle(action: SirenAction, url: String, readlists: Set<String>, pickGesture: String? = nil) async throws -> SaveConfirmation {
+	@MainActor
+	func saveArticle(
+		action: SirenAction, url: String, readlists: Set<String>, pickGesture: String? = nil,
+		onLinks: (([SirenLink]) -> Void)? = nil
+	) async throws -> SaveConfirmation {
 		var body: [String: Any] = ["url": url]
 		body["pickGesture"] = pickGesture
 		if !readlists.isEmpty, let field = action.fields?.first(where: { $0.name == "readlists" }) {
@@ -443,10 +447,11 @@ final class ReadplaceAPI {
 		request.setValue("return=representation", forHTTPHeaderField: "Prefer")
 		let (data, http, _) = try await send(request)
 		guard http.statusCode == 201 || http.statusCode == 200 else {
-			throw apiError(from: data, status: http.statusCode)
+			throw apiError(from: data, status: http.statusCode, onLinks: onLinks)
 		}
 		let entity = try decodeSiren(SirenEntity.self, data: data, response: http)
 		guard let article = Article(entity: entity) else { throw APIError.decoding }
+		onLinks?(entity.links ?? [])
 		let messages = (entity.properties?.messages ?? []).filter(\.isRenderable)
 		return SaveConfirmation(article: article, messages: messages)
 	}
@@ -612,27 +617,18 @@ final class ReadplaceAPI {
 	}
 
 
-	private func apiError(from data: Data, status: Int) -> APIError {
+	private func apiError(from data: Data, status: Int, onLinks: (([SirenLink]) -> Void)? = nil) -> APIError {
 		if status == 401 { return .unauthorized }
-		if let refusal = refusalError(from: data) { return refusal }
-		if let sirenError = try? JSONDecoder().decode(SirenError.self, from: data) {
-			return .server(status: status, code: sirenError.properties.code, message: sirenError.properties.message)
+		guard let body = try? JSONDecoder().decode(SirenError.self, from: data) else {
+			return .server(status: status, code: nil, message: nil)
 		}
-		return .server(status: status, code: nil, message: nil)
-	}
-
-	/// Decodes a message-only refusal (e.g. a locked account), or nil when the
-	/// body isn't one. Detected before the generic server error (and before the
-	/// save-content fallback) so the refusal surfaces as `.refused` rather than a
-	/// generic save failure. The refusal carries no action — nothing to follow.
-	///
-	/// Messages whose media type the client can't render are dropped (be liberal
-	/// in what you accept, conservative in what you render).
-	private func refusalError(from data: Data) -> APIError? {
-		guard let sirenError = try? JSONDecoder().decode(SirenError.self, from: data),
-			let messages = sirenError.properties.messages
-		else { return nil }
-		return .refused(messages: messages.filter(\.isRenderable))
+		// A related link is navigation only. A queued save remains a message-only
+		// response and a coded limit must still reach the upload retry path.
+		if status == 409 || status == 429 { onLinks?(body.links ?? []) }
+		if let messages = body.properties.messages {
+			return .refused(messages: messages.filter(\.isRenderable))
+		}
+		return .server(status: status, code: body.properties.code, message: body.properties.message)
 	}
 }
 

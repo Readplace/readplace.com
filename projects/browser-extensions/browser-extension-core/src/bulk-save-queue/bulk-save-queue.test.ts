@@ -140,6 +140,13 @@ function storedJobs(jobs: BulkSaveJobStore & { data: unknown }): BulkSaveJob[] {
 }
 
 describe("initBulkSaveQueue savePages", () => {
+	it("delivers the server notice to the popup run and the final report", async () => {
+		const notice = { messages: [{ type: "warning" as const, content: { type: "text/html", body: "Two saves left." } }] };
+		const { queue, reports } = createQueue({ respond: (chunk) => ({ ...allCreated(chunk), notice }) });
+		expect(await savePages(queue, urlOnlyPages(1))).toMatchObject({ saved: 1, notice });
+		expect(reports.flat()).toContainEqual(expect.objectContaining({ kind: "settled", notice }));
+	});
+
 	it("returns a zero summary without opening a session when the window is empty", async () => {
 		const { queue, session } = createQueue();
 

@@ -6,6 +6,7 @@ import {
 	isPrivateItemUrl,
 	type DisplayableReadTime,
 	type SavedArticle,
+	type SavedBookmark,
 	type SaveableUrlErrorCode,
 } from "@packages/domain/article";
 import { displayableTime } from "../../shared/displayable-time";
@@ -130,6 +131,7 @@ export interface ReadlistArticleViewModel {
 	 * card waiting for something that may never land.
 	 */
 	isStalePending: boolean;
+	bookmarkStatus?: SavedBookmark["status"];
 	processingNotice?: string;
 	kind: CardKind | undefined;
 	kindLabel: string | undefined;
@@ -344,7 +346,7 @@ export function toReadlistArticleViewModel(params: {
 		articleId: id, query: returnQuery, acknowledged: params.deleteAcknowledged, surface: "queue-card",
 		pickFields: removePick ? pickGestureFields(now, article.personalDecision) : undefined,
 	});
-	const excerpt = pickExcerpt(summary, article.metadata.excerpt);
+	const excerpt = pickExcerpt(summary, article.bookmark === undefined ? article.metadata.excerpt : "");
 	const cardKind = cardKindOf(article);
 	const readTime = displayableTime({ article, enclosure: params.enclosure });
 	const markStatusConfirm =
@@ -381,6 +383,7 @@ export function toReadlistArticleViewModel(params: {
 			contentVersion: computeArticleContentVersion({ article, crawl, summary }),
 		}),
 		isStalePending: phase.kind === "stale",
+		bookmarkStatus: phase.kind === "stale" ? undefined : article.bookmark?.status,
 		processingNotice: article.processingNotice,
 		kind: cardKind?.kind,
 		kindLabel:

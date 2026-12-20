@@ -82,8 +82,6 @@ export function readlistPinLimitMessage() {
 	return t("readlistNav.pin.alerts.limit.body", { max: READLIST_PINNED_MAX });
 }
 
-export const READLIST_NOTICE_SAVE_QUEUED = "save_queued";
-
 function readlistNameLengthMessage() {
 	return t("readlistErrors.nameLength", { max: READLIST_LABEL_MAX_LENGTH });
 }

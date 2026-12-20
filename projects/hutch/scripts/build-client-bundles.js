@@ -134,6 +134,10 @@ const BUNDLES = [
     outfile: path.join(OUT_DIR, "table-of-contents.client.js"),
     globalName: "TableOfContents",
     footer: [
+      "TableOfContents.initBookReading({",
+      "  document: window.document, window: window,",
+      "  requestNext: function (element) { element.dispatchEvent(new CustomEvent('book-continue')); }",
+      "});",
       "TableOfContents.initTableOfContents({",
       "  document: window.document,",
       "  window: window,",

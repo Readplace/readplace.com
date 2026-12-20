@@ -3,6 +3,11 @@
   {{#if detail}}
   <p class="lp-epub-status__detail" data-test-epub-status-detail>{{detail}}</p>
   {{/if}}
+  {{#if dailySaveNoticeHtml}}
+  <p class="lp-epub-status__detail" id="lp-epub-allowance-{{noticeId}}" data-test-epub-allowance>{{{dailySaveNoticeHtml}}}</p>
+  {{else if preserveNotice}}
+  <p id="lp-epub-allowance-{{noticeId}}" hidden hx-preserve data-test-epub-allowance></p>
+  {{/if}}
   {{#if limit}}
   <p class="lp-epub-status__links">
     <a class="lp-epub-status__link" href="{{limit.signupHref}}" data-test-epub-status-link="signup">{{t "view.crawlLimit.signup"}}</a>

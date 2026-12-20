@@ -122,44 +122,45 @@ describe("Saving an archive capture", () => {
 });
 
 
-it("lands the Add link dialog on the queued notice for an unresolved wrapper", async () => {
+it("lands the Add link dialog on the saved bookmark for an unresolved wrapper", async () => {
 	const { fixture, harness } = createHarness();
 	const agent = await loginAgent(harness.server, harness.auth);
 	const response = await agent.post("/queue/save").set("HX-Request", "true").type("form").send({ url: "https://archive.ph/abc" });
 	expect(response.status).toBe(204);
 	expect(JSON.parse(response.headers["hx-location"])).toEqual({
-		path: "/queue?queue_error=save_queued",
+		path: "/queue?queue=default",
 		source: "#add-link",
 		target: "main",
 		select: "main",
-		swap: "outerHTML show:none scroll:html:top",
+		swap: "outerHTML show:#latest-saved:top",
 	});
 	expect(response.headers["x-readplace-save-attempt-id"]).toBe(fixture.submitLink.submitLinks[0].saveAttemptId);
 });
 
-it.each(["https://archive.ph/abc", "https://web.archive.org/about", "https://apple.news/story"])("queues an unresolved wrapper without creating article state: %s", async (url) => {
+it.each(["https://archive.ph/abc", "https://web.archive.org/about", "https://apple.news/story"])("saves an unresolved wrapper privately without creating shared article state: %s", async (url) => {
 	const { fixture, harness, linkSaves, linkQueued } = createHarness();
 	const agent = await loginAgent(harness.server, harness.auth);
 	const response = await agent.post("/queue/save").type("form").send({ url });
 	expect(response.status).toBe(303);
-	expect(response.headers.location).toBe("/queue?queue_error=save_queued");
+	expect(response.headers.location).toBe("/queue?queue=default#latest-saved");
 	expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({ url, saveAttemptId: expect.any(String) })]);
 	expect(response.headers["x-readplace-save-attempt-id"]).toBe(fixture.submitLink.submitLinks[0].saveAttemptId);
 	expect(await fixture.articleStore.findArticleByUrl(url)).toBeNull();
 	expect(await fixture.articleCrawl.findArticleCrawlStatus(url)).toBeUndefined();
 	expect(linkSaves).toEqual([]);
-	expect(linkQueued).toEqual([]);
+	expect(linkQueued).toEqual([{ url, userId: expect.any(String) }]);
 });
-it("keys an unreachable archive short link on its own link from the web save bar", async () => {
+it("leaves archive fallback to the worker when saving from the web save bar", async () => {
 	const { fixture, harness, linkSaves } = createHarness();
 	const short = "https://archive.ph/abc";
 	fixture.wrapperTarget.ownOriginals.add(short);
 	const agent = await loginAgent(harness.server, harness.auth);
 	const response = await agent.post("/queue/save").type("form").send({ url: short });
 	expect([response.status, response.headers.location]).toEqual([303, "/queue?queue=default#latest-saved"]);
-	expect(linkSaves).toEqual([{ url: short, userId: expect.any(String), saveAttemptId: expect.any(String) }]);
-	expect(await fixture.articleCrawl.findArticleCrawlStatus(short)).toEqual({ status: "pending", startedAt: expect.any(String) });
-	expect(fixture.submitLink.submitLinks).toEqual([]);
+	expect(linkSaves).toEqual([]);
+	expect(fixture.wrapperTarget.calls).toEqual([]);
+	expect(await fixture.articleCrawl.findArticleCrawlStatus(short)).toBeUndefined();
+	expect(fixture.submitLink.submitLinks).toEqual([expect.objectContaining({ url: short, bookmarkCommitted: true })]);
 });
 it("retains and retries a proven short capture on a repeated foreground save", async () => {
 	const { fixture, harness, linkSaves } = createHarness();

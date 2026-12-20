@@ -14,7 +14,9 @@ import {
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { type AcceptedSmartFiling, ArticlePurgedAfterRequest } from "@packages/provider-contracts/article-store";
+import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
 import { EnclosureSchema } from "@packages/media-contracts";
+import { initInMemoryRateLimit } from "../rate-limit/in-memory-rate-limit";
 import type { SaveArticleParams } from "./article-store.types";
 import { initInMemoryArticleStore } from "./in-memory-article-store";
 
@@ -43,6 +45,55 @@ function makeArticleParams(
 		...overrides,
 	};
 }
+
+describe("daily allowance when a reader saves an article", () => {
+	async function meteredStore() {
+		const { claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date(0) });
+		const store = initInMemoryArticleStore({ commitDailySave });
+		const preview = () => claimRateLimitUnits({
+			bucket: "daily-saves", key: USER_A, rule: { limit: 1, windowSeconds: 86400 }, requested: 1, preview: true,
+		});
+		const { charge } = await preview();
+		assert(charge);
+		return { store, preview, input: makeArticleParams({ dailySaveCharge: charge }) };
+	}
+
+	it("counts only the new owner membership and preserves the last slot on a failed write", async () => {
+		const { store, preview, input } = await meteredStore();
+		const saved = await store.saveArticle(makeArticleParams({ url: "https://example.com/removed" }));
+		await store.deleteArticle(saved.saved.id, USER_A);
+		await assert.rejects(store.saveArticleAsRequested({
+			...input, url: saved.saved.url, requestedAt: new Date(0),
+		}), ArticlePurgedAfterRequest);
+		assert.equal((await preview()).granted, 1);
+		const [first, repeated] = await Promise.all([store.saveArticle(input), store.saveArticle(input)]);
+		assert.equal(first.saved.id.value, repeated.saved.id.value);
+		assert.equal((await preview()).granted, 0);
+		await store.saveReadlistArticle({ ...input, readlist: WORK });
+		await assert.rejects(store.saveArticle({ ...input, url: "https://example.com/another" }), DailySaveLimitExceeded);
+		const { articles } = await store.findArticlesByUser({ userId: USER_A });
+		assert.deepEqual(articles.map(article => article.url), [URL]);
+	});
+
+	it("spends once on a private link and keeps the charge through exhaustion and resolution", async () => {
+		const { store, preview, input } = await meteredStore();
+		const url = "https://link.mail.beehiiv.com/ss/c/u001.test";
+		const bookmark = { status: "pending" as const, submittedUrl: url, attemptId: SaveAttemptIdSchema.parse("first") };
+		const tracker = { ...input, url, bookmark };
+		const first = await store.saveArticleKeepingPosition(tracker);
+		assert.equal((await preview()).granted, 0);
+		await store.saveArticle(tracker);
+		await store.saveArticle({ ...tracker, bookmark: { ...bookmark, status: "exhausted" } });
+		await store.saveArticleAsRequested({ ...input, resolvingBookmark: bookmark, requestedAt: input.savedAt });
+		assert.equal((await store.findArticleById(first.saved.id, USER_A))?.url, URL);
+		const other = "https://link.mail.beehiiv.com/ss/c/u001.other";
+		await assert.rejects(store.saveArticle({
+			...tracker, url: other, bookmark: { ...bookmark, submittedUrl: other },
+		}), DailySaveLimitExceeded);
+		assert.equal((await preview()).granted, 0);
+		assert.equal(await store.countArticlesByUser({ userId: USER_A }), 1);
+	});
+});
 
 describe("initInMemoryArticleStore", () => {
 	it("counts shared Smart Readlist articles once and caps progress at ten", async () => {

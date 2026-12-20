@@ -4,7 +4,11 @@
     {{#each descriptions}}
     <p class="article-body__panel-text" data-test-reader-pending-text>{{this}}</p>
     {{/each}}
+    {{#if originalUrl}}
+    <p class="article-body__panel-text"><a class="btn btn--secondary" href="{{originalUrl}}" target="_blank" rel="noopener noreferrer" data-test-open-original>{{t "articleBody.readerPending.openOriginal"}}</a></p>
+    {{else}}
     {{{progressHtml}}}
     <p class="article-body__reader-estimate">{{{estimateHtml}}}</p>
+    {{/if}}
   </div>
 </div>

@@ -79,6 +79,14 @@ describe("save identity", () => {
 		expect(isStoredWrapperUrl(VERSIONED)).toBe(false);
 	});
 
+	it("uses the supplied URL policy when replaying a stored identity", async () => {
+		const replay = initReplaySaveIdentity({
+			findIdentityRow: async () => ({ kind: "absent" }),
+			validateUrl: () => validateSaveableUrl("http://localhost/admin"),
+		});
+		expect(await replay(ORIGINAL)).toEqual({ status: "unresolved" });
+	});
+
 	it("validates the destination of a recorded source binding before using it", async () => {
 		const replay = initReplaySaveIdentity({ findIdentityRow: async (url) => url === VERSIONED
 			? { kind: "article", sourceBinding: { contentSourceUrl: VERSIONED, sourceOriginalUrl: `${HEADLINE}&r=reader` } }
