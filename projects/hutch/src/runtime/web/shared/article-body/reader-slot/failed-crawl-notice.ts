@@ -19,6 +19,7 @@ const NOTICE_BY_FAILURE_KIND = {
 	"exhausted-retries": { variant: "failed", captureRescue: "offered" },
 	"origin-unreachable": { variant: "origin-down", captureRescue: "withheld" },
 	"not-found": { variant: "not-found", captureRescue: "withheld" },
+	"identity-unresolved": { variant: "failed", captureRescue: "offered" },
 } satisfies Record<Exclude<CrawlFailureReason["kind"], "blocked" | "processing-failed">, FailedCrawlNotice>;
 
 const NOTICE_BY_BLOCK_CAUSE = {
