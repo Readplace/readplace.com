@@ -15,7 +15,7 @@ const READY_SLOT = '[data-test-reader-slot][data-reader-status="ready"]';
 const TOOLBAR = "[data-test-highlight-toolbar]";
 const MARK = `${CONTENT} mark.article-highlight`;
 const PANEL = "[data-highlight-popover]:popover-open";
-const WHATSAPP = `${PANEL} [data-highlight-share-target="whatsapp"]`;
+const X_TARGET = `${PANEL} [data-highlight-share-target="x"]`;
 
 const PASSAGE = "a shared highlight — dash and all — opens where the reader marked it";
 const FILLER = Array.from(
@@ -64,15 +64,16 @@ test.describe("Share highlight", () => {
 		await page.locator('[data-test-action="highlight"]').click();
 		await expect(page.locator(MARK)).toHaveCount(1, { timeout: SETTLE_MS });
 		await page.locator(MARK).click();
-		await expect(page.locator(WHATSAPP)).toBeVisible({ timeout: SETTLE_MS });
+		await expect(page.locator(X_TARGET)).toBeVisible({ timeout: SETTLE_MS });
 
-		const href = await page.locator(WHATSAPP).getAttribute("href");
-		assert(href, "the WhatsApp target carries its link");
-		const text = new URL(href).searchParams.get("text");
-		assert(text, "the WhatsApp link carries the message");
-		const shared = new URL(text.slice(text.lastIndexOf(" ") + 1));
-		expect(text.startsWith(`“${PASSAGE}”\nSharing A Highlight `)).toBe(true);
-		expect(shared.hash.startsWith("#:~:text=")).toBe(true);
+		const href = await page.locator(X_TARGET).getAttribute("href");
+		assert(href, "the X target carries its link");
+		const params = new URL(href).searchParams;
+		expect(params.get("text")).toBe(`“${PASSAGE}”\nSharing A Highlight`);
+		const url = params.get("url");
+		assert(url, "the X link carries the article URL");
+		const shared = new URL(url);
+		expect(shared.hash).toBe("#:~:text=a%20shared%20highlight%20%E2%80%94%20dash%20and,opens%20where%20the%20reader%20marked%20it");
 
 		const browserThatFollowsTextFragments = await playwright.chromium.launch({ channel: "chromium", headless });
 		const recipient = await browserThatFollowsTextFragments.newContext({ viewport: { width: 1280, height: 900 } });

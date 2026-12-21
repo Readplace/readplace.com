@@ -58,7 +58,7 @@
   <section class="home-proof" data-test-section="proof" aria-label="What that looks like">
     <div class="home-section__container">
       <h2 class="home-section__title">{{proofTitle}}</h2>
-      <video class="home-proof__video" width="{{proofVideo.width}}" height="{{proofVideo.height}}" poster="{{proofVideo.poster}}" muted playsinline controls preload="none" aria-label="{{proofVideo.ariaLabel}}">
+      <video class="home-proof__video" width="{{proofVideo.width}}" height="{{proofVideo.height}}" style="aspect-ratio: {{proofVideo.width}} / {{proofVideo.height}}" poster="{{proofVideo.poster}}" muted playsinline controls preload="none" aria-label="{{proofVideo.ariaLabel}}">
         {{#each proofVideo.sources}}
         <source src="{{src}}" type="{{type}}">
         {{/each}}

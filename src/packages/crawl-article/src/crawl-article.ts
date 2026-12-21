@@ -443,14 +443,15 @@ export async function parsePdfFromBuffer(input: {
 	logWarn: (message: string) => void;
 	logInfo: (message: string) => void;
 }): Promise<CrawlArticleResult> {
-	const suffix = redirectSuffix({ requestedUrl: input.url, responseUrl: input.response?.url });
+	const finalUrl = input.response && terminalUrl(input.response);
+	const suffix = redirectSuffix({ requestedUrl: input.url, responseUrl: finalUrl });
 	if (input.buffer.length > input.maxPdfBytes) {
 		input.logError(`[CrawlArticle] PDF body too large (${input.buffer.length} bytes) for ${input.url}${suffix}`);
 		return { status: "unsupported", reason: `pdf body too large: ${input.buffer.length} bytes` };
 	}
 	const extracted = await input.extractPdf({
 		buffer: input.buffer,
-		url: input.url,
+		url: resolveDocumentUrl({ requestedUrl: input.url, finalUrl }),
 		scope: input.scope,
 		chargeOcrPages: input.chargeOcrPages,
 		savePdfImage: input.savePdfImage,

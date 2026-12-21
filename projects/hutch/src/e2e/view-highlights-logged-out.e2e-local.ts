@@ -7,6 +7,7 @@ import { pointInsideText, selectedText } from "./highlight-on-a-phone.browser";
 import { backdateFormLoad } from "./import-logged-out.browser";
 import { jumpFromWhereItSits } from "./highlight-jump-geometry";
 import { clickAndWaitForPageReload } from "./page-interactions";
+import { htmxIsLive } from "./readlist-reader-skeleton.browser";
 import { controlsMissedByAHit, scrollTextAboveCta, toolbarAgainstViewCta } from "./view-highlights-logged-out.browser";
 
 const BASE_URL = `http://127.0.0.1:${requireEnv("E2E_PORT")}`;
@@ -33,6 +34,7 @@ const KEEP_FORM_INLINE = '[data-test-form="view-highlights-keep-inline"]';
 const RAIL_ROW = "[data-test-highlight-row]";
 const SAVE_CTA = `${VIEW_CTA} [data-test-view-cta-action][href^="/save"]`;
 const CARD_TITLE = "[data-test-article-title]";
+const PENDING_CARD = '[data-card-status="pending"]';
 const ELSEWHERE_ROW = "[data-test-view-highlight-elsewhere-row]";
 const ROW_NOTE = "[data-view-highlight-note]";
 const NOTE_INPUT = "[data-test-highlight-note-input]";
@@ -47,7 +49,7 @@ const NOTE_DELETE = '[data-test-action="highlight-note-delete"]';
 const CONFIRM_DELETE = '[data-test-action="highlight-delete-confirm"]';
 const ROW_DELETE_TRIGGER = '[data-test-action="view-highlight-delete-confirm"]';
 const ROW_DELETE_FALLBACK = '[data-test-action="view-highlight-delete"]';
-const PANEL_CONTROLS = "button";
+const PANEL_CONTROLS = "button:not([data-highlight-select-text])";
 const EDITOR_CONTROLS = "textarea, .highlight-note-form__buttons button";
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE_320 = { width: 320, height: 568 };
@@ -218,7 +220,10 @@ test("a logged-out visitor who highlights and then taps Save carries the highlig
 	await clickAndWaitForPageReload(page, page.locator(SAVE_CTA));
 	await signUp(page, `view-highlights-${stamp}@example.com`);
 
+	await page.waitForURL(`${BASE_URL}/queue?queue=default`, { timeout: SETTLE_MS });
 	await page.waitForSelector("body.page-readlist", { timeout: SETTLE_MS });
+	await page.waitForFunction(htmxIsLive);
+	await expect(page.locator(PENDING_CARD)).toHaveCount(0, { timeout: SETTLE_MS });
 	await page.locator(CARD_TITLE).first().click();
 	await page.waitForSelector("body.page-reader", { timeout: SETTLE_MS });
 	await expect(page.locator(RAIL_ROW).filter({ hasText: KEPT_PASSAGES[0] })).toHaveCount(1);

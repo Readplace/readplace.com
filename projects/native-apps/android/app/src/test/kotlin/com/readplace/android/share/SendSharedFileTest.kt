@@ -1,0 +1,149 @@
+package com.readplace.android.share
+
+import com.readplace.android.core.EnUsTranslations
+import com.readplace.android.core.TokenKey
+import com.readplace.android.core.TokenStorage
+import com.readplace.android.core.TokenStore
+import com.readplace.android.core.media.MediaUploadFailure
+import com.readplace.android.core.media.MediaUploadFixtures
+import com.readplace.android.core.media.MediaUploadId
+import com.readplace.android.core.media.MediaUploadPhase
+import com.readplace.android.core.media.MediaUploadStore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class SendSharedFileTest {
+	@get:Rule
+	val folder = TemporaryFolder()
+
+	private val store by lazy { MediaUploadStore(folder.root) }
+	private val scheduled = mutableListOf<MediaUploadId>()
+	private var accepts = true
+	private val book = SharedMediaFile(uri = "content://files/book", name = "Dune.epub", byteLength = 5_000)
+
+	private class UnreadableStorage : TokenStorage {
+		override fun readValue(key: TokenKey): Result<String?> = Result.failure(IllegalStateException("keystore"))
+
+		override fun setValue(key: TokenKey, value: String) = Unit
+
+		override fun removeValue(key: TokenKey) = Unit
+	}
+
+	private fun sender(tokens: TokenStore = MediaUploadFixtures.signedInStore()) =
+		SendSharedFile(tokens = tokens, store = store, schedule = { scheduled += it; accepts }, now = { 42 })
+
+	private fun view(start: SharedFileStart) = SharedFileView.of(start, store.snapshots.value, EnUsTranslations)
+
+	@Test
+	fun `a signed-in share creates the record and schedules it once`() {
+		val start = sender().start(book)
+
+		val record = store.records.single()
+		assertEquals(SharedFileStart.Scheduled(record.id), start)
+		assertEquals(listOf(record.id), scheduled)
+		assertEquals("Dune.epub", record.fileName)
+		assertEquals(5_000L, record.byteLength)
+		assertEquals(42L, record.createdAt)
+		assertEquals(SharedFileView.Uploading(fileName = "Dune.epub", percent = 0), view(start))
+	}
+
+	@Test
+	fun `a signed-out share makes no record and schedules nothing`() {
+		val start = sender(TokenStore(MediaUploadFixtures.MemoryTokenStorage())).start(book)
+
+		assertEquals(SharedFileStart.NotLoggedIn, start)
+		assertTrue(store.records.isEmpty())
+		assertTrue(scheduled.isEmpty())
+		val status = (view(start) as SharedFileView.Ended).status
+		assertEquals("Sign in to Readplace and share the file again.", status.message)
+		assertEquals(ShareStatusIcon.PERSON_ALERT, status.icon)
+	}
+
+	@Test
+	fun `an unreadable sign-in names the store's failure`() {
+		val start = sender(TokenStore(UnreadableStorage())).start(book)
+
+		assertEquals(SharedFileStart.StorageUnavailable("IllegalStateException"), start)
+		assertTrue(store.records.isEmpty())
+		assertEquals(ShareStatusTone.ERROR, (view(start) as SharedFileView.Ended).status.tone)
+	}
+
+	@Test
+	fun `work the system refuses says to share the file again`() {
+		accepts = false
+
+		val start = sender().start(book)
+
+		assertEquals(SharedFileStart.NotScheduled, start)
+		assertTrue(store.records.isEmpty())
+		assertEquals(
+			"Readplace couldn't finish this upload. Share the file again.",
+			(view(start) as SharedFileView.Ended).status.message,
+		)
+	}
+
+	@Test
+	fun `a recreated sheet follows its upload without scheduling it again`() {
+		val first = sender().start(book) as SharedFileStart.Scheduled
+
+		assertEquals(first, sender().reattach(first.id))
+		assertEquals(1, scheduled.size)
+
+		store.delete(first.id)
+		assertEquals(SharedFileStart.Gone, sender().reattach(first.id))
+		assertEquals(
+			"Readplace couldn't finish this upload. Share the file again.",
+			(view(first) as SharedFileView.Ended).status.message,
+		)
+	}
+
+	@Test
+	fun `the sheet shows the upload's progress, then how it ended`() {
+		val start = sender().start(book) as SharedFileStart.Scheduled
+		store.update(start.id) { it.copy(phase = MediaUploadPhase.SENDING) }
+		store.reportProgress(start.id, 2_000)
+		assertEquals(SharedFileView.Uploading(fileName = "Dune.epub", percent = 40), view(start))
+
+		store.update(start.id) { it.copy(phase = MediaUploadPhase.DONE) }
+		val saved = (view(start) as SharedFileView.Ended).status
+		assertEquals("Saved to Readplace", saved.message)
+		assertEquals("Dune.epub", saved.subtitle)
+		assertEquals(ShareStatusTone.SUCCESS, saved.tone)
+	}
+
+	@Test
+	fun `a refusal shows its sentence with the served lines beneath it`() {
+		val start = sender().start(book) as SharedFileStart.Scheduled
+		store.update(start.id) {
+			it.copy(phase = MediaUploadPhase.FAILED, failure = MediaUploadFailure.TOO_LONG, detail = MediaUploadFixtures.ALLOWANCE)
+		}
+
+		val tooLong = (view(start) as SharedFileView.Ended).status
+		assertEquals(
+			"This file is longer than your daily transcript allowance. Split it into shorter parts and share them one at a time.",
+			tooLong.message,
+		)
+		assertEquals(MediaUploadFixtures.ALLOWANCE, tooLong.subtitle)
+		assertEquals(ShareStatusIcon.WARNING_TRIANGLE, tooLong.icon)
+		assertEquals(ShareStatusTone.ERROR, tooLong.tone)
+
+		store.update(start.id) { it.copy(failure = MediaUploadFailure.SERVER_REFUSED, detail = "This book could not be read.") }
+		val refused = (view(start) as SharedFileView.Ended).status
+		assertEquals("This book could not be read.", refused.message)
+		assertNull(refused.subtitle)
+		assertEquals(ShareStatusTone.WARNING, refused.tone)
+
+		store.update(start.id) { it.copy(failure = MediaUploadFailure.SIGN_IN_AGAIN, detail = null) }
+		assertEquals(ShareStatusIcon.PERSON_ALERT, (view(start) as SharedFileView.Ended).status.icon)
+
+		store.update(start.id) { it.copy(failure = null) }
+		assertEquals(
+			"Readplace couldn't finish this upload. Share the file again.",
+			(view(start) as SharedFileView.Ended).status.message,
+		)
+	}
+}

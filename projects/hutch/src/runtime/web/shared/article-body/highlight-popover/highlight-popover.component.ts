@@ -21,6 +21,7 @@ import {
 	buildShareTargets,
 	taggedReaderViewUrl,
 } from "../../share-dialog/share-dialog.component";
+import type { HighlightTextFragment } from "./highlight-text-fragment";
 
 const { t } = readerTranslator(hutchReader);
 
@@ -51,10 +52,9 @@ export type HighlightShareLinked = "view" | "original" | "none";
 export interface HighlightSharePayload {
 	text: string;
 	title: string | undefined;
-	url: string | undefined;
+	native: { url: string | undefined; fragment: boolean };
 	linked: HighlightShareLinked;
-	fragment: boolean;
-	targets: readonly ShareTarget[];
+	targets: readonly (ShareTarget & { fragment: boolean })[];
 	beaconUrl: string;
 }
 
@@ -63,7 +63,7 @@ const QUOTE_ONLY_TARGETS: readonly ShareTargetKey[] = ["whatsapp", "x", "email"]
 export function highlightSharePayload(input: {
 	share: HighlightShareInput;
 	passage: string;
-	fragment: string | undefined;
+	fragment: HighlightTextFragment | undefined;
 	beaconUrl: string;
 }): HighlightSharePayload {
 	const { share, beaconUrl } = input;
@@ -73,25 +73,31 @@ export function highlightSharePayload(input: {
 		return {
 			text,
 			title: undefined,
-			url: undefined,
+			native: { url: undefined, fragment: false },
 			linked: "none",
-			fragment: false,
-			targets: buildShareTargets({ quote: text, targets: QUOTE_ONLY_TARGETS }),
+			targets: buildShareTargets({ quote: text, targets: QUOTE_ONLY_TARGETS }).map((target) => ({
+				...target,
+				fragment: false,
+			})),
 			beaconUrl,
 		};
 	}
 	const fragment = sharing.kind === "view" ? input.fragment : undefined;
+	const fragmentFor = (medium: ShareTargetKey | "native-share") =>
+		medium === "native-share" || medium === "whatsapp" ? fragment?.opening : fragment?.full;
 	const linkFor = (medium: ShareTargetKey | "native-share"): string =>
 		sharing.kind === "view"
-			? `${taggedReaderViewUrl({ readerViewUrl: sharing.url, campaign: share.campaign, source: "highlight-share", medium })}${fragment ?? ""}`
+			? `${taggedReaderViewUrl({ readerViewUrl: sharing.url, campaign: share.campaign, source: "highlight-share", medium })}${fragmentFor(medium) ?? ""}`
 			: sharing.url;
 	return {
 		text,
 		title: share.title,
-		url: linkFor("native-share"),
+		native: { url: linkFor("native-share"), fragment: fragmentFor("native-share") !== undefined },
 		linked: sharing.kind,
-		fragment: fragment !== undefined,
-		targets: buildShareTargets({ title: share.title, quote: text, linkFor, targets: ALL_SHARE_TARGETS }),
+		targets: buildShareTargets({ title: share.title, quote: text, linkFor, targets: ALL_SHARE_TARGETS }).map((target) => ({
+			...target,
+			fragment: fragmentFor(target.key) !== undefined,
+		})),
 		beaconUrl,
 	};
 }

@@ -92,6 +92,20 @@ class ManifestActivationTest {
 	}
 
 	@Test
+	fun `the main activity weathers rotation in place so the reading list and open article survive`() {
+		val configChanges = activityNamed("com.readplace.android.app.MainActivity")
+			.androidAttr("configChanges").orEmpty().split("|")
+
+		assertEquals(
+			"MainActivity builds its reading list with a plain remember, so a recreation on rotation throws " +
+				"away the loaded list and the open article; it must take orientation, screenSize and " +
+				"screenLayout in place, as ShareActivity does",
+			emptyList<String>(),
+			listOf("orientation", "screenSize", "screenLayout").filterNot { it in configChanges },
+		)
+	}
+
+	@Test
 	fun `the launcher activity is the one the emulator recipe starts`() {
 		val launcher = activities().single { activity ->
 			activity.getElementsByTagName("category").let { categories ->
@@ -143,5 +157,90 @@ class ManifestActivationTest {
 			categories.contains("android.intent.category.BROWSABLE"),
 		)
 		assertTrue(categories.contains("android.intent.category.DEFAULT"))
+	}
+
+	private fun services(): List<Element> {
+		val nodes = manifest.getElementsByTagName("service")
+		return (0 until nodes.length).mapNotNull { nodes.item(it) as? Element }
+	}
+
+	private fun serviceNamed(qualifiedName: String): Element =
+		services().single { qualified(it.androidAttr("name").orEmpty()) == qualifiedName }
+
+	private fun permissions(): Set<String> {
+		val nodes = manifest.getElementsByTagName("uses-permission")
+		return (0 until nodes.length).mapNotNull { (nodes.item(it) as? Element)?.androidAttr("name") }.toSet()
+	}
+
+	@Test
+	fun `every service the manifest declares has a class behind it`() {
+		val missing = services()
+			.mapNotNull { it.androidAttr("name") }
+			.map { qualified(it) }
+			.filterNot { sourceFileFor(it).isFile }
+
+		assertEquals(emptyList<String>(), missing)
+	}
+
+	@Test
+	fun `the upload job runs only for the job scheduler`() {
+		val job = serviceNamed("com.readplace.android.media.MediaUploadJobService")
+
+		assertEquals("false", job.androidAttr("exported"))
+		assertEquals("android.permission.BIND_JOB_SERVICE", job.androidAttr("permission"))
+		assertTrue(
+			"a user-initiated job needs RUN_USER_INITIATED_JOBS, and its network constraint needs ACCESS_NETWORK_STATE",
+			permissions().containsAll(
+				listOf("android.permission.RUN_USER_INITIATED_JOBS", "android.permission.ACCESS_NETWORK_STATE"),
+			),
+		)
+	}
+
+	@Test
+	fun `the upload service is a private data sync foreground service`() {
+		val service = serviceNamed("com.readplace.android.media.MediaUploadForegroundService")
+
+		assertEquals("false", service.androidAttr("exported"))
+		assertEquals("dataSync", service.androidAttr("foregroundServiceType"))
+		assertTrue(permissions().contains("android.permission.FOREGROUND_SERVICE"))
+	}
+
+	private fun Element.children(tag: String): List<Element> =
+		getElementsByTagName(tag).let { nodes -> (0 until nodes.length).mapNotNull { nodes.item(it) as? Element } }
+
+	private fun shareActivityHandles(action: String, mimeType: String): Boolean =
+		activityNamed("com.readplace.android.share.ShareActivity").children("intent-filter").any { filter ->
+			filter.children("action").any { it.androidAttr("name") == action } &&
+				filter.children("category").any { it.androidAttr("name") == "android.intent.category.DEFAULT" } &&
+				filter.children("data").mapNotNull { it.androidAttr("mimeType") }.any { accepted ->
+					accepted == mimeType || accepted == "*/*" || accepted == mimeType.substringBefore('/') + "/*"
+				}
+		}
+
+	@Test
+	fun `a shared book, audio or video file offers Readplace`() {
+		val offered = listOf(
+			"application/epub+zip",
+			"audio/mpeg",
+			"audio/mp3",
+			"audio/mp4",
+			"audio/x-m4a",
+			"audio/m4a",
+			"audio/mp4a-latm",
+			"video/mp4",
+		)
+
+		assertEquals(emptyList<String>(), offered.filterNot { shareActivityHandles("android.intent.action.SEND", it) })
+	}
+
+	@Test
+	fun `a file Readplace must refuse, or several media files at once, does not offer it`() {
+		assertEquals(
+			emptyList<String>(),
+			listOf("image/png", "audio/flac", "video/webm", "application/octet-stream").filter {
+				shareActivityHandles("android.intent.action.SEND", it)
+			},
+		)
+		assertEquals(false, shareActivityHandles("android.intent.action.SEND_MULTIPLE", "audio/mpeg"))
 	}
 }

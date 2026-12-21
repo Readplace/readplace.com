@@ -73,6 +73,7 @@ import okhttp3.Cookie
 @Composable
 fun ReaderSheet(
 	readerUrl: String,
+	decideNavigation: ReaderNavigationRule,
 	mintSession: suspend () -> ReaderSessionMint,
 	offlineSource: suspend () -> ReaderOfflineSource,
 	onLoadChanged: (ReaderLoadPhase, ReaderCacheMode) -> Unit,
@@ -113,6 +114,7 @@ fun ReaderSheet(
 					if (current.showsOfflineBanner) ReaderOfflineBanner(translations)
 					Reader(
 						url = readerUrl,
+						decideNavigation = decideNavigation,
 						cookies = current.cookies,
 						cacheMode = current.cacheMode,
 						offlineSource = storedSource,
@@ -158,6 +160,7 @@ fun ReaderSheet(
 @Composable
 private fun Reader(
 	url: String,
+	decideNavigation: ReaderNavigationRule,
 	cookies: List<Cookie>,
 	cacheMode: ReaderCacheMode,
 	offlineSource: ReaderOfflineSource,
@@ -181,6 +184,7 @@ private fun Reader(
 		key(cacheMode) {
 			ReaderWebView(
 				url = url,
+				decideNavigation = decideNavigation,
 				cookies = cookies,
 				cacheMode = cacheMode,
 				offlineSource = offlineSource,

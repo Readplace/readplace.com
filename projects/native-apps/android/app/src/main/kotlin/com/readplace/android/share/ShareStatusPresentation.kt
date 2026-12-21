@@ -25,6 +25,8 @@ sealed interface SaveSharedOutcome {
 
 	data object NoLink : SaveSharedOutcome
 
+	data object PdfNeedsLink : SaveSharedOutcome
+
 	data object NoSaveAction : SaveSharedOutcome
 
 	data class Refused(val messages: List<ServerMessage>) : SaveSharedOutcome
@@ -104,6 +106,13 @@ data class ShareStatusPresentation(
 			SaveSharedOutcome.NoLink -> ShareStatusPresentation(
 				message = translations.text(TranslationKey.SHARE_STATUS_NO_LINK),
 				subtitle = null,
+				icon = ShareStatusIcon.LINK,
+				tone = ShareStatusTone.WARNING,
+			)
+
+			SaveSharedOutcome.PdfNeedsLink -> ShareStatusPresentation(
+				message = translations.text(TranslationKey.SHARE_STATUS_PDF_NEEDS_LINK),
+				subtitle = translations.text(TranslationKey.SHARE_STATUS_PDF_NEEDS_LINK_CAPTION),
 				icon = ShareStatusIcon.LINK,
 				tone = ShareStatusTone.WARNING,
 			)

@@ -21,8 +21,9 @@ class ShareArtifactsTest {
 	}
 
 	@Test
-	fun `takes the queued uploads, the unseen save and the cached discovery with the session`() {
+	fun `takes the queued uploads, the file uploads, the unseen save and the cached discovery with the session`() {
 		val jobs = RecordingUploadQueue()
+		val mediaUploads = RecordingUploadQueue()
 		val unseenSave = UnseenSave(temporaryFolder.newFolder("files"))
 		unseenSave.record()
 		assertTrue("precondition: a save is recorded", unseenSave.exists)
@@ -31,9 +32,10 @@ class ShareArtifactsTest {
 		val entry = File(discoveryCache.cache.directory, "entry")
 		entry.writeText("a cached readlist response")
 
-		ShareArtifacts(jobs, unseenSave, discoveryCache).purge()
+		ShareArtifacts(jobs, unseenSave, discoveryCache, mediaUploads).purge()
 
 		assertEquals(1, jobs.purges)
+		assertEquals(1, mediaUploads.purges)
 		assertFalse(
 			"a save recorded for one account must not make the next account's list refresh",
 			unseenSave.exists,

@@ -15,7 +15,7 @@ const VIEW_URL = "https://readplace.com/view/example.com/post";
 const VIEW_PAYLOAD = highlightSharePayload({
 	share: { title: "A title", sharing: { kind: "view", url: VIEW_URL }, campaign: "reader-internal" },
 	passage: "the passage",
-	fragment: "#:~:text=the%20passage",
+	fragment: { full: "#:~:text=Earlier-,the%20passage", opening: undefined },
 	beaconUrl: "/queue/abc/highlights/shared?platform=ios",
 });
 
@@ -130,7 +130,7 @@ describe("initHighlightShare", () => {
 			{
 				text: "“the passage”",
 				title: "A title",
-				url: `${VIEW_URL}?utm_source=highlight-share&utm_medium=native-share&utm_campaign=reader-internal&utm_content=reader-view#:~:text=the%20passage`,
+				url: `${VIEW_URL}?utm_source=highlight-share&utm_medium=native-share&utm_campaign=reader-internal&utm_content=reader-view`,
 			},
 		]);
 		assert.deepEqual(h.beacons.map(queryOf), [
@@ -141,7 +141,7 @@ describe("initHighlightShare", () => {
 					highlight: HIGHLIGHT_ID,
 					method: "native-share",
 					linked: "view",
-					fragment: "true",
+					fragment: "false",
 				},
 			},
 		]);
@@ -185,12 +185,17 @@ describe("initHighlightShare", () => {
 		const h = page({ answer: "resolves" });
 
 		h.click('[data-highlight-share-target="whatsapp"]');
+		h.click('[data-highlight-share-target="x"] span');
 
 		assert.deepEqual(h.calls, []);
 		assert.deepEqual(h.beacons.map(queryOf), [
 			{
 				path: "/queue/abc/highlights/shared",
-				query: { platform: "ios", highlight: HIGHLIGHT_ID, method: "whatsapp", linked: "view", fragment: "true" },
+				query: { platform: "ios", highlight: HIGHLIGHT_ID, method: "whatsapp", linked: "view", fragment: "false" },
+			},
+			{
+				path: "/queue/abc/highlights/shared",
+				query: { platform: "ios", highlight: HIGHLIGHT_ID, method: "x", linked: "view", fragment: "true" },
 			},
 		]);
 	});

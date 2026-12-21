@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,48 +55,56 @@ import kotlinx.coroutines.delay
 import java.time.Clock
 import java.time.Instant
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArticleRow(
 	article: Article,
 	clock: Clock,
 	processingReceivedAt: Instant?,
 	isAvailableOffline: Boolean,
-	onOpen: () -> Unit,
+	isListStored: Boolean,
+	onOpen: (() -> Unit)?,
 	onOpenOriginal: (String) -> Unit,
 	onRecover: () -> Unit,
 	translations: Translations,
 	modifier: Modifier = Modifier,
 ) {
-	val presentation = ArticlePresentation.of(article, clock, isAvailableOffline = isAvailableOffline, translations = translations)
+	val presentation = ArticlePresentation.of(article, clock, isAvailableOffline = isAvailableOffline, isListStored = isListStored, translations = translations)
 	val brand = LocalBrandColors.current
+	val limits = RowTextLimits.of(LocalDensity.current.fontScale)
+	val opens = if (onOpen == null) {
+		Modifier.semantics(mergeDescendants = true) {}
+	} else {
+		Modifier.clickable(role = Role.Button, onClick = onOpen)
+	}
 
 	Column(
 		modifier = modifier
 			.fillMaxWidth()
-			.clickable(onClick = onOpen)
+			.then(opens)
 			.padding(12.dp),
 		verticalArrangement = Arrangement.spacedBy(8.dp),
 	) {
-		Row(
+		FlowRow(
 			horizontalArrangement = Arrangement.spacedBy(8.dp),
-			verticalAlignment = Alignment.CenterVertically,
+			verticalArrangement = Arrangement.spacedBy(4.dp),
+			itemVerticalAlignment = Alignment.CenterVertically,
 		) {
 			ReadMarker(isRead = presentation.isRead, statusLabel = presentation.statusLabel)
-
-			val processingLabel = presentation.processingLabel
-			if (processingLabel != null) {
-				ProcessingStatus(label = processingLabel, presentation = presentation, receivedAt = processingReceivedAt)
-			}
 
 			presentation.metaText?.let { metaText ->
 				Text(
 					text = metaText,
 					style = MaterialTheme.typography.bodySmall,
 					color = brand.textSecondary,
-					maxLines = 1,
+					maxLines = limits.metaMaxLines,
 					overflow = TextOverflow.Ellipsis,
-					modifier = Modifier.weight(1f, fill = false),
 				)
+			}
+
+			val processingLabel = presentation.processingLabel
+			if (processingLabel != null) {
+				ProcessingStatus(label = processingLabel, presentation = presentation, receivedAt = processingReceivedAt, maxLines = limits.metaMaxLines)
 			}
 
 			presentation.offlineBadgeLabel?.let { OfflineBadge(label = it) }
@@ -110,8 +119,7 @@ fun ArticleRow(
 					text = presentation.title,
 					style = MaterialTheme.typography.titleMedium,
 					color = if (presentation.isRead) brand.textSecondary else brand.textPrimary,
-					maxLines = 2,
-					overflow = TextOverflow.Ellipsis,
+					maxLines = limits.titleMaxLines,
 				)
 
 				presentation.notice?.let { notice ->
@@ -119,8 +127,7 @@ fun ArticleRow(
 						text = notice,
 						style = MaterialTheme.typography.bodySmall,
 						color = brand.textSecondary,
-						maxLines = 3,
-						overflow = TextOverflow.Ellipsis,
+						maxLines = limits.noticeMaxLines,
 					)
 				}
 
@@ -135,13 +142,13 @@ fun ArticleRow(
 						text = excerpt,
 						style = MaterialTheme.typography.bodyMedium,
 						color = brand.textSecondary,
-						maxLines = 2,
+						maxLines = limits.excerptMaxLines,
 						overflow = TextOverflow.Ellipsis,
 					)
 				}
 			}
 
-			presentation.thumbnailUrl?.let { url -> Thumbnail(url = url) }
+			presentation.thumbnailUrl?.takeIf { limits.showsThumbnail }?.let { url -> Thumbnail(url = url) }
 		}
 
 		presentation.suggestion?.let { suggestion ->
@@ -153,7 +160,7 @@ fun ArticleRow(
 		}
 
 		if (presentation.source != null || presentation.via != null) {
-			SourceLine(articleId = article.id, source = presentation.source, via = presentation.via, onOpenOriginal = onOpenOriginal)
+			SourceLine(articleId = article.id, source = presentation.source, via = presentation.via, maxLines = limits.metaMaxLines, onOpenOriginal = onOpenOriginal)
 		}
 	}
 }
@@ -164,6 +171,7 @@ private fun SourceLine(
 	articleId: String,
 	source: ArticlePresentation.Source?,
 	via: ArticlePresentation.Via?,
+	maxLines: Int,
 	onOpenOriginal: (String) -> Unit,
 ) {
 	val brand = LocalBrandColors.current
@@ -174,7 +182,7 @@ private fun SourceLine(
 			verticalArrangement = Arrangement.Center,
 			itemVerticalAlignment = Alignment.CenterVertically,
 		) {
-			source?.let { SourceLabel(source = it, onOpenOriginal = onOpenOriginal) }
+			source?.let { SourceLabel(source = it, maxLines = maxLines, onOpenOriginal = onOpenOriginal) }
 			via?.let { shown ->
 				val disclosure = shown.disclosureLabel
 				val disclosureState = stringResource(if (senderShown) R.string.article_row_expanded else R.string.article_row_collapsed)
@@ -205,7 +213,7 @@ private fun SourceLine(
 }
 
 @Composable
-private fun SourceLabel(source: ArticlePresentation.Source, onOpenOriginal: (String) -> Unit) {
+private fun SourceLabel(source: ArticlePresentation.Source, maxLines: Int, onOpenOriginal: (String) -> Unit) {
 	val brand = LocalBrandColors.current
 	val url = source.originalUrl
 	val modifier = if (url == null) {
@@ -219,14 +227,14 @@ private fun SourceLabel(source: ArticlePresentation.Source, onOpenOriginal: (Str
 		text = source.label,
 		style = MaterialTheme.typography.bodySmall,
 		color = if (url == null) brand.textSecondary else brand.primaryText,
-		maxLines = 1,
+		maxLines = maxLines,
 		overflow = TextOverflow.Ellipsis,
 		modifier = modifier,
 	)
 }
 
 @Composable
-private fun ProcessingStatus(label: String, presentation: ArticlePresentation, receivedAt: Instant?) {
+private fun ProcessingStatus(label: String, presentation: ArticlePresentation, receivedAt: Instant?, maxLines: Int) {
 	val brand = LocalBrandColors.current
 	val now by produceState(Instant.now(), receivedAt) {
 		while (true) {
@@ -234,24 +242,26 @@ private fun ProcessingStatus(label: String, presentation: ArticlePresentation, r
 			value = Instant.now()
 		}
 	}
-	CircularProgressIndicator(
-		modifier = Modifier.size(12.dp),
-		color = brand.primaryText,
-		strokeWidth = 1.5.dp,
-	)
-	Text(
-		text = label,
-		style = MaterialTheme.typography.bodySmall,
-		color = brand.textSecondary,
-		maxLines = 1,
-		overflow = TextOverflow.Ellipsis,
-	)
+	Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+		CircularProgressIndicator(
+			modifier = Modifier.size(12.dp),
+			color = brand.primaryText,
+			strokeWidth = 1.5.dp,
+		)
+		Text(
+			text = label,
+			style = MaterialTheme.typography.bodySmall,
+			color = brand.textSecondary,
+			maxLines = maxLines,
+			overflow = TextOverflow.Ellipsis,
+		)
+	}
 	presentation.estimateText(receivedAt, now)?.let { estimate ->
 		Text(
 			text = estimate,
 			style = MaterialTheme.typography.bodySmall,
 			color = brand.textSecondary,
-			maxLines = 1,
+			maxLines = maxLines,
 		)
 	}
 }

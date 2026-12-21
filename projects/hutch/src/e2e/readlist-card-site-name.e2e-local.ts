@@ -146,7 +146,7 @@ test.describe("Readlist card site name", () => {
 			`a 320px row truncates the long name rather than wrap it — needs ${squeezed.needed}px, paints ${squeezed.painted}px`,
 		);
 
-		await page.setViewportSize({ width: 900, height: 844 });
+		await page.setViewportSize({ width: 767, height: 844 });
 		const [site, saved, readTime] = await page.evaluate(measureBoxes, [
 			`[data-test-article="${longId}"] .readlist-article__site`,
 			`[data-test-article="${longId}"] .readlist-article__saved`,

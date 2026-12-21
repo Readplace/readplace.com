@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import request from "supertest";
-import { MinutesSchema, type SaveProvenance } from "@packages/domain/article";
+import { MinutesSchema, ReaderArticleHashId, type SaveProvenance } from "@packages/domain/article";
+import { EnclosureSchema } from "@packages/media-contracts";
 import { ForwardableSenderSchema } from "@packages/domain/gmail";
 import { type NewsletterCatalogRecord, NewsletterNameSchema } from "@packages/domain/newsletter-catalog";
 import { UserIdSchema } from "@packages/domain/user";
@@ -9,7 +10,7 @@ import { initInMemoryNewsletterCatalog } from "@packages/test-fixtures/providers
 import { z } from "zod";
 import { useTestServer } from "../../../test-app";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
-import { createAccessToken } from "../../test-helpers/oauth-token";
+import { createAccessToken, saveAccessTokenForUser } from "../../test-helpers/oauth-token";
 
 const useApp = useTestServer();
 
@@ -128,5 +129,190 @@ describe("article card display over Siren", () => {
 			["read", "original"],
 			["read", "original"],
 		]);
+	});
+});
+
+const PRIVATE_URL = "https://uploads.readplace.invalid/0123456789abcdef0123456789abcdef";
+const LINK_URL = "https://example.com/an-ordinary-link";
+const NOTICE = "This book is protected by DRM, so Readplace can't open it.";
+const ENCLOSURE = EnclosureSchema.parse({
+	object: `objects/sha256/${"0123456789abcdef".repeat(4)}/1`,
+	mediaType: "audio/mpeg",
+	durationSeconds: 2820,
+});
+
+const MediaArticle = z.looseObject({
+	properties: z.looseObject({
+		id: z.string(),
+		url: z.string(),
+		kindLabel: z.string().optional(),
+		durationSeconds: z.number().nullable().optional(),
+		readTime: z.object({ label: z.string() }).nullable(),
+		contentState: z.string(),
+		processing: z.unknown().optional(),
+		messages: z.unknown().optional(),
+	}),
+	links: z.array(Link),
+});
+const MediaCollection = z.looseObject({ entities: z.array(MediaArticle) });
+
+type PrivateItemState = "audio-ready" | "failed" | "unfinished";
+
+async function readerWithPrivateItem(state: PrivateItemState) {
+	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+	const harness = useApp(fixture);
+	const owner = await harness.auth.createUser({ email: "owner@example.com", password: "password123" });
+	assert(owner.ok, "owner should be created");
+	const savedAt = new Date("2026-11-05T00:00:00.000Z");
+	await fixture.articleStore.saveArticle({
+		userId: owner.userId,
+		url: LINK_URL,
+		metadata: { title: "A link", siteName: "example.com", excerpt: "", wordCount: 600 },
+		estimatedReadTime: MinutesSchema.parse(3),
+		provenance: { kind: "web" },
+		savedAt,
+		saveTrigger: "manual",
+	});
+	await fixture.articleStore.writeContent({ url: LINK_URL, content: "<p>Body.</p>" });
+	await fixture.articleCrawl.markCrawlReady({ url: LINK_URL });
+	await fixture.articleStore.savePrivateItem({
+		url: PRIVATE_URL,
+		ownerUserId: owner.userId,
+		media: state === "audio-ready" ? { kind: "audio", fileName: "talk.mp3" } : { kind: "book", fileName: "dune.epub" },
+		savedAt: new Date("2026-11-06T00:00:00.000Z"),
+	});
+	if (state === "audio-ready") {
+		assert.equal(await fixture.articleStore.setArticleEnclosure({ url: PRIVATE_URL, enclosure: ENCLOSURE }), "recorded");
+		await fixture.articleStore.writeContent({ url: PRIVATE_URL, content: "<p>Body.</p>" });
+		await fixture.articleCrawl.markCrawlReady({ url: PRIVATE_URL });
+	}
+	if (state === "failed") {
+		await fixture.articleStore.recordPrivateItemFailure({ url: PRIVATE_URL, notice: NOTICE });
+	}
+	const getAs = async (userId: typeof owner.userId, path: string) => {
+		const token = await saveAccessTokenForUser(harness, userId);
+		return request(harness.server).get(path).set("Authorization", `Bearer ${token}`).set("Accept", SIREN_MEDIA_TYPE);
+	};
+	const rowsOf = async (userId: typeof owner.userId) => {
+		const response = await getAs(userId, "/queue");
+		expect(response.status).toBe(200);
+		return MediaCollection.parse(response.body).entities;
+	};
+	const cardOf = async (userId: typeof owner.userId, row: z.infer<typeof MediaArticle>) => {
+		const self = row.links.find((link) => link.rel.includes("self"));
+		assert(self, "every row links to its own card");
+		const response = await getAs(userId, self.href);
+		expect(response.status).toBe(200);
+		return MediaArticle.parse(response.body);
+	};
+	const rowAt = (rows: z.infer<typeof MediaArticle>[], url: string) => {
+		const row = rows.find((entity) => entity.properties.url === url);
+		assert(row, `the list must hold ${url}`);
+		return row;
+	};
+	return { owner: owner.userId, rowsOf, cardOf, rowAt };
+}
+
+const listenFacts = (entity: z.infer<typeof MediaArticle>) => ({
+	kindLabel: entity.properties.kindLabel,
+	durationSeconds: entity.properties.durationSeconds,
+	readTime: entity.properties.readTime?.label,
+});
+
+const recoveryFacts = (entity: z.infer<typeof MediaArticle>) => ({
+	messages: entity.properties.messages,
+	processing: entity.properties.processing,
+	contentState: entity.properties.contentState,
+	recoveryLinks: entity.links.filter((link) => link.rel.includes("upload-again") || link.rel.includes("original")),
+});
+
+describe("a private item's card over Siren", () => {
+	it("keeps the owner's listen time on a refreshed audio card, as the list row shows it", async () => {
+		const { owner, rowsOf, cardOf, rowAt } = await readerWithPrivateItem("audio-ready");
+
+		const row = rowAt(await rowsOf(owner), PRIVATE_URL);
+		const card = await cardOf(owner, row);
+
+		const expected = { kindLabel: "Audio · 47 min listen", durationSeconds: 2820, readTime: "47 min listen" };
+		expect(listenFacts(row)).toEqual(expected);
+		expect(listenFacts(card)).toEqual(expected);
+	});
+
+	it("gives a reader who saved the same file but does not own it no duration on the card", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const sharedUrl = "https://example.com/a-shared-talk";
+		const readers = await Promise.all(
+			["owner@example.com", "someone-else@example.com"].map(async (email) => {
+				const created = await harness.auth.createUser({ email, password: "password123" });
+				assert(created.ok, `${email} should be created`);
+				return created.userId;
+			}),
+		);
+		for (const userId of readers) {
+			await fixture.articleStore.saveArticle({
+				userId,
+				url: sharedUrl,
+				metadata: { title: "A talk", siteName: "example.com", excerpt: "", wordCount: 600 },
+				estimatedReadTime: MinutesSchema.parse(3),
+				provenance: { kind: "web" },
+				savedAt: new Date("2026-11-05T00:00:00.000Z"),
+				saveTrigger: "manual",
+			});
+		}
+		await fixture.articleStore.writeContent({ url: sharedUrl, content: "<p>Body.</p>" });
+		await fixture.articleCrawl.markCrawlReady({ url: sharedUrl });
+		await fixture.articleStore.recordItemOwner({ url: sharedUrl, ownerUserId: readers[0] });
+		assert.equal(await fixture.articleStore.setArticleEnclosure({ url: sharedUrl, enclosure: ENCLOSURE }), "recorded");
+		const cardDuration = async (userId: (typeof readers)[number]) => {
+			const token = await saveAccessTokenForUser(harness, userId);
+			const response = await request(harness.server)
+				.get(`/queue/${ReaderArticleHashId.from(sharedUrl).value}/card`)
+				.set("Authorization", `Bearer ${token}`)
+				.set("Accept", SIREN_MEDIA_TYPE);
+			expect(response.status).toBe(200);
+			return MediaArticle.parse(response.body).properties.durationSeconds;
+		};
+
+		expect(await cardDuration(readers[1])).toBeNull();
+	});
+
+	it("carries a failed upload's notice and its upload-again link on the list and on its card, with no original", async () => {
+		const { owner, rowsOf, cardOf, rowAt } = await readerWithPrivateItem("failed");
+
+		const row = rowAt(await rowsOf(owner), PRIVATE_URL);
+		const card = await cardOf(owner, row);
+
+		const expected = {
+			messages: [{ type: "warning", content: { type: "text/html", body: NOTICE.replace("'", "&#x27;") } }],
+			processing: undefined,
+			contentState: "unavailable",
+			recoveryLinks: [
+				{
+					rel: ["upload-again"],
+					href: "/upload?utm_source=app-card&utm_medium=internal&utm_content=failed-card",
+					type: "text/html",
+				},
+			],
+		};
+		expect(recoveryFacts(row)).toEqual(expected);
+		expect(recoveryFacts(card)).toEqual(expected);
+	});
+
+	it("offers no upload-again link on an ordinary item in the same list", async () => {
+		const { owner, rowsOf, rowAt } = await readerWithPrivateItem("failed");
+
+		const row = rowAt(await rowsOf(owner), LINK_URL);
+
+		expect(row.links.filter((link) => link.rel.includes("upload-again"))).toEqual([]);
+	});
+
+	it("sends an unfinished upload's kind beside its processing state", async () => {
+		const { owner, rowsOf, rowAt } = await readerWithPrivateItem("unfinished");
+
+		const row = rowAt(await rowsOf(owner), PRIVATE_URL);
+
+		expect(row.properties.kindLabel).toBe("Book");
+		expect(row.properties.processing).toEqual(expect.objectContaining({ label: expect.any(String) }));
 	});
 });

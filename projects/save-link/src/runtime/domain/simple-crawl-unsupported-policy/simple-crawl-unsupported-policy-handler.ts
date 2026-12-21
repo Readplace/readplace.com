@@ -32,7 +32,7 @@ export function initSimpleCrawlUnsupportedPolicyHandler(deps: {
 			};
 			const needsRender = unsupportedReason === "javascript-required" || unsupportedReason === "blocked" || unsupportedReason === "http2-stream-reset";
 			if (needsRender) await publishEvent(RenderCrawlCommand, { ...forwarded, unsupportedReason, finalUrl: detail.finalUrl });
-			else await publishEvent(ComprehensiveCrawlCommand, forwarded);
+			else await publishEvent(ComprehensiveCrawlCommand, { ...forwarded, stagedPdf: detail.stagedPdf });
 			const command = needsRender ? RenderCrawlCommand : ComprehensiveCrawlCommand;
 
 			logger.info(`${logPrefix} dispatched ${command.detailType}`, {

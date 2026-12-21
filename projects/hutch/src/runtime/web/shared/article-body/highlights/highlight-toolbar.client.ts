@@ -7,13 +7,23 @@ import {
 	initHighlightPreviews,
 } from "./highlight-preview.client";
 import { initNoteEditors, type NoteEditors } from "./note-editor.client";
-import { assert, initPendingHighlights, type Passage, passageOf, type ReaderFetch } from "./pending-highlight.client";
+import {
+	assert,
+	type HighlightAttempt,
+	initPendingHighlights,
+	type Passage,
+	passageOf,
+	passagesOf,
+	type ReaderFetch,
+	type SaveIntent,
+} from "./pending-highlight.client";
 import { type PassageRect, type PlacementViewport, placeClearOfPassage, TOOLBAR_GAP_PX } from "./place-clear-of-passage";
 import {
 	COARSE_POINTER_QUERY,
 	initSentenceTap,
 	type SentenceTapWindow,
 } from "./sentence-tap.client";
+import { initSelectionMode, type SelectionMode, withinPassage } from "./selection-mode.client";
 import { placeNearSelection } from "./toolbar-placement-coarse";
 
 export { initHighlightCopy } from "./highlight-copy.client";
@@ -75,15 +85,17 @@ interface HighlightToolbarDeps {
 	fetchReader: (url: string) => Promise<ReaderFetch>;
 	parseHtml: (html: string) => Document;
 	chromeBottom: () => number;
+	newAttemptId: () => string;
 }
 
 function startToolbar(input: {
 	deps: HighlightToolbarDeps;
 	previews: HighlightPreviews;
 	editors: NoteEditors;
+	selectionMode: SelectionMode;
 	selectionOf: () => Selection;
 }): () => void {
-	const { deps, previews, editors, selectionOf } = input;
+	const { deps, previews, editors, selectionMode, selectionOf } = input;
 	const { document } = deps;
 	let shown: Range | undefined;
 	let pending: unknown;
@@ -98,6 +110,7 @@ function startToolbar(input: {
 		isPopoverOpen: deps.isPopoverOpen,
 		selectionOf,
 		canHighlight: () => toolbarOf() !== null,
+		isSelecting: selectionMode.isSelecting,
 	});
 
 	const pressOrigin = (range: Range): HighlightCreatedEvent["origin"] => {
@@ -113,7 +126,8 @@ function startToolbar(input: {
 		clearPending: deps.clearPending,
 		fetchReader: deps.fetchReader,
 		parseHtml: deps.parseHtml,
-		resubmit: (range) => submit({ range, origin: pressOrigin(range), formSelector: FORM_SELECTOR, after: "" }),
+		resubmit: ({ range, save }) =>
+			submit({ range, origin: pressOrigin(range), formSelector: FORM_SELECTOR, after: "", save }),
 	});
 
 	const place = (range: Range): void => {
@@ -175,7 +189,10 @@ function startToolbar(input: {
 			return;
 		}
 		const range = selection.getRangeAt(0).cloneRange();
-		if (passageOf({ range, content }) === undefined) hide();
+		const origin = selectionMode.originRange();
+		const [passage, originPassage] = passagesOf({ ranges: origin === undefined ? [range] : [range, origin], content });
+		if (passage === undefined) hide();
+		else if (originPassage !== undefined && withinPassage({ inner: passage, outer: originPassage })) hide();
 		else show({ toolbar, range });
 	};
 
@@ -210,21 +227,47 @@ function startToolbar(input: {
 		return { form, passage };
 	};
 
-	const submit = (input: { range: Range; origin: string; formSelector: string; after: "" | "note" }): void => {
+	const markAttempt = (input: { form: HTMLFormElement; save: SaveIntent }): HighlightAttempt => {
+		const attempt = input.form.querySelector<HTMLInputElement>('input[name="attempt"]');
+		const intent = input.form.querySelector<HTMLInputElement>('input[name="intent"]');
+		if (attempt === null || intent === null) return { kind: "untracked" };
+		const carried = input.save.kind === "gesture" ? { kind: "tracked" as const, id: deps.newAttemptId() } : input.save.attempt;
+		attempt.value = carried.kind === "tracked" ? carried.id : "";
+		intent.value = input.save.kind === "recovery" ? "recover" : "";
+		return carried;
+	};
+
+	const submit = (input: {
+		range: Range;
+		origin: string;
+		formSelector: string;
+		after: "" | "note";
+		save: SaveIntent;
+	}): void => {
 		const plainCreate = input.formSelector === FORM_SELECTOR && input.after === "";
 		if (plainCreate && pendingHighlights.inFlight()) return;
 		const filled = fill({ ...input, fields: { after: input.after } });
 		if (filled === undefined) return;
 		const { form, passage } = filled;
-		if (plainCreate && !form.hasAttribute(LOCAL_FORM_ATTRIBUTE)) pendingHighlights.begin({ form, range: input.range, passage });
+		const attempt = markAttempt({ form, save: input.save });
+		if (plainCreate && !form.hasAttribute(LOCAL_FORM_ATTRIBUTE)) {
+			pendingHighlights.begin({ form, range: input.range, passage, attempt, retried: input.save.kind === "recovery" });
+		}
 		form.requestSubmit();
 		selectionOf().removeAllRanges();
+		selectionMode.leave();
 		hide();
 	};
 
 	const openNoteDialog = (input: { range: Range; origin: string; formSelector: string }): void => {
 		if (!deps.supportsPopover()) {
-			submit({ range: input.range, origin: input.origin, formSelector: FORM_SELECTOR, after: "note" });
+			submit({
+				range: input.range,
+				origin: input.origin,
+				formSelector: FORM_SELECTOR,
+				after: "note",
+				save: { kind: "gesture" },
+			});
 			return;
 		}
 		const filled = fill({ ...input, fields: {} });
@@ -239,6 +282,7 @@ function startToolbar(input: {
 		if (form.getAttribute("data-highlight-note-refusal") !== PASSAGE_REFUSAL) note.value = "";
 		note.removeAttribute("aria-invalid");
 		error.textContent = "";
+		selectionMode.leave();
 		editors.openCreate({
 			panel: dialog,
 			range: input.range,
@@ -253,7 +297,7 @@ function startToolbar(input: {
 		assert(formSelector, "each highlight toolbar button names its form");
 		const pressed = { range: shown, origin: pressOrigin(shown), formSelector };
 		if (button.getAttribute("data-highlight-commit") === "dialog") openNoteDialog(pressed);
-		else submit({ ...pressed, after: "" });
+		else submit({ ...pressed, after: "", save: { kind: "gesture" } });
 	};
 
 	const opened = (input: { highlightId: string | null; origin: HighlightOpenedEvent["origin"] }): void => {
@@ -267,6 +311,10 @@ function startToolbar(input: {
 
 
 	hide();
+	selectionMode.onChange(() => {
+		deps.timers.clearTimeout(pending);
+		hide();
+	});
 	document.addEventListener("selectionchange", () => scheduleCheck(SELECTION_DEBOUNCE_MS));
 	document.addEventListener("pointerup", () => scheduleCheck(POINTER_SETTLE_MS));
 	document.addEventListener("contextmenu", () => scheduleCheck(POINTER_SETTLE_MS));
@@ -294,7 +342,7 @@ function startToolbar(input: {
 		const mark = Array.from(document.querySelectorAll(`.${ARTICLE_HIGHLIGHT_CLASS}`))
 			.filter((candidate) => path.includes(candidate))
 			.at(-1);
-		if (mark === undefined || editors.isOpen()) return;
+		if (mark === undefined || editors.isOpen() || selectionMode.isSelecting()) return;
 		opened({
 			highlightId: mark.getAttribute("data-highlight-id"),
 			origin: "mark",
@@ -324,6 +372,7 @@ export function initHighlightToolbar(deps: HighlightToolbarDeps): void {
 		deps.window.requestAnimationFrame(() => {
 			frameRequested = false;
 			placeToolbar();
+			selectionMode.reposition();
 			previews.reposition();
 			panels.reposition();
 			editors.reposition();
@@ -340,6 +389,15 @@ export function initHighlightToolbar(deps: HighlightToolbarDeps): void {
 	});
 
 	initHighlightShare({ document, share: deps.share, sendBeacon: deps.sendBeacon, panels });
+
+	const selectionMode = initSelectionMode({
+		document,
+		window: deps.window,
+		selectionOf,
+		supportsPopover: deps.supportsPopover,
+		hasPanel: panels.has,
+		chromeBottom: deps.chromeBottom,
+	});
 
 	const editors = initNoteEditors({
 		document,
@@ -368,10 +426,13 @@ export function initHighlightToolbar(deps: HighlightToolbarDeps): void {
 		hidePopover: deps.hidePopover,
 		isFocusVisible: deps.isFocusVisible,
 		editorOpen: editors.isOpen,
+		isSelecting: selectionMode.isSelecting,
 		panels,
 	});
 
-	const placeToolbar = startToolbar({ deps, previews, editors, selectionOf });
+	selectionMode.onChange(previews.hide);
+
+	const placeToolbar = startToolbar({ deps, previews, editors, selectionMode, selectionOf });
 
 	deps.window.visualViewport.addEventListener("scroll", reposition);
 	deps.window.visualViewport.addEventListener("resize", reposition);

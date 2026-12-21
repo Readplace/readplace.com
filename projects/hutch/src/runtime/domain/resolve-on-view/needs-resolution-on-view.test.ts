@@ -32,6 +32,7 @@ describe("needsResolutionOnView", () => {
 	it.each([
 		{ name: "not-found", crawl: failed({ kind: "not-found", httpStatus: 404 }) },
 		{ name: "blocked by robots", crawl: failed({ kind: "blocked", cause: "robots" }) },
+		{ name: "failed upload", crawl: failed({ kind: "processing-failed", notice: "This book is protected by DRM." }) },
 		{ name: "content-too-large", crawl: unsupported({ kind: "content-too-large", bytes: 99_000_000 }) },
 	])("asks nothing for a $name row", ({ crawl }) => {
 		expect(needsResolutionOnView({ url: URL, crawl, summary: undefined, viewerCanCapture: false })).toBe("none");

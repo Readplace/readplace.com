@@ -7,7 +7,7 @@ describe("PAGINATION_STYLES", () => {
 
 	it("gives the info line its own row on a phone", () => {
 		expect(PAGINATION_STYLES).toContain(
-			"@media (max-width: 600px) {\n\t.pagination__info {\n\t\tflex-basis: 100%;\n\t}\n}",
+			"@media (max-width: 767px) {\n\t.pagination__info {\n\t\tflex-basis: 100%;\n\t}\n}",
 		);
 	});
 

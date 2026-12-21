@@ -26,6 +26,10 @@ import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.Translations
 import com.readplace.android.core.UnseenSave
+import com.readplace.android.core.media.MediaUploadId
+import com.readplace.android.core.media.MediaUploadPhase
+import com.readplace.android.core.media.MediaUploadSnapshot
+import com.readplace.android.core.media.MediaUploadStore
 import com.readplace.android.core.messageOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -97,6 +101,7 @@ data class ReadingListState(
 	val isOffline: Boolean = false,
 	val offlineDownload: OfflineDownloadProgress? = null,
 	val interruptedOfflineDownload: OfflineDownloadRun? = null,
+	val mediaUploads: List<MediaUploadLine> = emptyList(),
 	val readerBaseUrl: String,
 ) {
 	val offlineDownloadHref: String? get() = tabs.firstOrNull()?.href
@@ -158,8 +163,30 @@ data class ReadlistHintContent(val text: String, val linkLabel: String, val url:
 data class ReaderPresentation(
 	val readerUrl: String,
 	val articleId: String?,
+	val purpose: ReaderSheetPurpose,
 ) {
 	val id: String get() = articleId ?: readerUrl
+
+	fun decideNavigation(url: String, isMainFrame: Boolean, isLinkActivated: Boolean, currentUrl: String?): ReaderNavigationDecision =
+		when (purpose) {
+			ReaderSheetPurpose.UploadRecovery -> UploadRecoveryNavigation.decide(
+				start = readerUrl,
+				url = url,
+				isMainFrame = isMainFrame,
+				isLinkActivated = isLinkActivated,
+				currentUrl = currentUrl,
+			)
+			ReaderSheetPurpose.Article, ReaderSheetPurpose.Page ->
+				ReaderNavigation.decide(url = url, isLinkActivated = isLinkActivated, currentUrl = currentUrl)
+		}
+}
+
+sealed interface ReaderSheetPurpose {
+	data object Article : ReaderSheetPurpose
+
+	data object Page : ReaderSheetPurpose
+
+	data object UploadRecovery : ReaderSheetPurpose
 }
 
 /**
@@ -178,6 +205,8 @@ class ReadingListViewModel(
 	private val automaticCaptureAttempts: AutomaticCaptureAttempts,
 	private val reportAutomaticCaptureFailure: (String) -> Unit,
 	private val drainUploadJobs: suspend () -> Unit,
+	private val uploads: MediaUploadStore,
+	private val retryUpload: (MediaUploadId) -> Unit,
 	private val downloadUnreadOffline: suspend (OfflineDownloadRequest, (OfflineDownloadProgress) -> Unit) -> OfflineDownloadOutcome,
 	private val manifest: OfflineDownloadManifest,
 	private val onSessionExpired: () -> Unit,
@@ -196,7 +225,11 @@ class ReadingListViewModel(
 	private val states = MutableStateFlow(ReadingListState(collectionAffordances = listOf(addLinksHelp), readerBaseUrl = api.baseUrl))
 	val state: StateFlow<ReadingListState> = states.asStateFlow()
 
+	private val reloadedUploads: MutableSet<MediaUploadId> =
+		uploads.records.filter { it.phase == MediaUploadPhase.DONE }.mapTo(mutableSetOf()) { it.id }
+
 	init {
+		scope.launch { uploads.snapshots.collect(::showUploads) }
 		scope.launch {
 			readerPages.load()
 			readerPages.versions.collect { versions -> mutate { it.copy(downloadedVersions = versions) } }
@@ -533,6 +566,10 @@ class ReadingListViewModel(
 		// away, so re-read the choice into visible state on every return — even the
 		// zero-network paths below where no collection is re-fetched.
 		syncShareTargetHrefs()
+		reloadForNewSave()
+	}
+
+	private suspend fun reloadForNewSave() {
 		// Gated on a completed first load and no replacing read in flight; expressed
 		// as positive conditions (not early returns) so the no-op paths fall through
 		// this body synchronously rather than only via a tail-call resume.
@@ -797,7 +834,7 @@ class ReadingListViewModel(
 	fun openReader(article: Article) {
 		val href = article.readHref ?: return
 		val readerUrl = ReaderRequest.url(href, api.baseUrl) ?: return
-		mutate { it.copy(readerPresentation = ReaderPresentation(readerUrl, article.id)) }
+		mutate { it.copy(readerPresentation = ReaderPresentation(readerUrl, article.id, ReaderSheetPurpose.Article)) }
 	}
 
 	/**
@@ -811,10 +848,18 @@ class ReadingListViewModel(
 	 * answer with a `readplace://` control.
 	 */
 	fun open(link: SirenLink) {
+		present(link, ReaderSheetPurpose.Page)
+	}
+
+	fun openUploadRecovery(link: SirenLink) {
+		present(link, ReaderSheetPurpose.UploadRecovery)
+	}
+
+	private fun present(link: SirenLink, purpose: ReaderSheetPurpose) {
 		val href = link.href ?: return
 		val url = Href.resolve(href, api.baseUrl) ?: return
 		val shellUrl = Href.appending(url, AppConfig.APP_SHELL_QUERY_NAME, AppConfig.APP_SHELL_QUERY_VALUE)
-		mutate { it.copy(readerPresentation = ReaderPresentation(shellUrl, articleId = null)) }
+		mutate { it.copy(readerPresentation = ReaderPresentation(shellUrl, articleId = null, purpose = purpose)) }
 	}
 
 	fun closeReader() {
@@ -823,6 +868,20 @@ class ReadingListViewModel(
 
 	fun dismissError() {
 		mutate { it.copy(errorText = null) }
+	}
+
+	fun dismissUpload(id: MediaUploadId) {
+		uploads.delete(id)
+	}
+
+	fun tryUploadAgain(id: MediaUploadId) {
+		retryUpload(id)
+	}
+
+	private fun showUploads(snapshot: MediaUploadSnapshot) {
+		mutate { it.copy(mediaUploads = MediaUploadStatus.lines(snapshot, translations)) }
+		val saved = snapshot.records.filter { it.phase == MediaUploadPhase.DONE && reloadedUploads.add(it.id) }
+		if (saved.isNotEmpty()) scope.launch { reloadForNewSave() }
 	}
 
 	fun dismissOfflineDownloadFailure() {

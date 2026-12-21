@@ -9,6 +9,7 @@ export interface MarkableHighlight<Id extends string> {
 	highlightId: Id;
 	note?: string;
 	place: TextRange | undefined;
+	continues?: { before: boolean; after: boolean };
 }
 
 interface Piece<Id extends string> {
@@ -88,6 +89,9 @@ function markNotedHighlights<Id extends string>(input: {
 		mark.classList.add(ARTICLE_HIGHLIGHT_HAS_NOTE_CLASS);
 		lastSegments.set(highlightId, mark);
 	}
+	for (const highlight of input.highlights) {
+		if (highlight.continues?.after === true) lastSegments.delete(highlight.highlightId);
+	}
 	for (const mark of lastSegments.values()) {
 		mark.classList.add(ARTICLE_HIGHLIGHT_NOTE_END_CLASS);
 	}
@@ -102,7 +106,9 @@ export function wrapHighlightMarks<Id extends string>(input: {
 	highlights: readonly MarkableHighlight<Id>[];
 	idPrefix: string;
 }): ReadonlySet<Id> {
-	const minted = new Set<Id>();
+	const minted = new Set<Id>(
+		input.highlights.flatMap((highlight) => (highlight.continues?.before === true ? [highlight.highlightId] : [])),
+	);
 	const byChunk = [...piecesByChunk({ highlights: input.highlights, spans: input.spans })].sort(([a], [b]) => a - b);
 	for (const [chunk, pieces] of byChunk) {
 		wrapPieces({ document: input.document, node: input.chunks[chunk].node, pieces, minted, idPrefix: input.idPrefix });

@@ -68,10 +68,10 @@ data class ArticlePresentation(
 		}
 
 	companion object {
-		fun of(article: Article, clock: Clock, isAvailableOffline: Boolean, translations: Translations): ArticlePresentation = ArticlePresentation(
+		fun of(article: Article, clock: Clock, isAvailableOffline: Boolean, isListStored: Boolean, translations: Translations): ArticlePresentation = ArticlePresentation(
 			title = article.title,
-			metaText = if (article.processing != null) null else metaText(article, clock, translations),
-			excerpt = article.excerpt?.takeIf { it.isNotEmpty() },
+			metaText = if (article.processing != null) article.kindLabel?.takeIf { it.isNotBlank() } else metaText(article, clock, translations),
+			excerpt = article.excerpt?.takeIf { it.isNotBlank() },
 			isRead = article.isRead,
 			statusLabel = translations.text(
 				if (article.isRead) TranslationKey.ARTICLE_STATUS_READ else TranslationKey.ARTICLE_STATUS_UNREAD,
@@ -80,7 +80,7 @@ data class ArticlePresentation(
 			processingLabel = article.processing?.label,
 			notice = article.notice,
 			offlineBadgeLabel = if (isAvailableOffline) translations.text(TranslationKey.ARTICLE_SAVED_OFFLINE) else null,
-			source = if (article.processing != null) null else source(article, translations),
+			source = if (article.processing != null) null else source(article, isListStored, translations),
 			via = if (article.processing != null) {
 				null
 			} else {
@@ -92,9 +92,9 @@ data class ArticlePresentation(
 			translations = translations,
 		)
 
-		private fun source(article: Article, translations: Translations): Source? {
-			val label = article.siteName?.takeIf { it.isNotBlank() } ?: return null
-			return Source(label = label, originalUrl = article.originalUrl, translations = translations)
+		private fun source(article: Article, isListStored: Boolean, translations: Translations): Source? {
+			val label = article.siteName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+			return Source(label = label, originalUrl = if (isListStored) null else article.originalUrl, translations = translations)
 		}
 
 		private fun metaText(article: Article, clock: Clock, translations: Translations): String? {

@@ -35,6 +35,7 @@ describe("renderHighlightPopoverPanel", () => {
 		assert.deepEqual(actionsOf(panel), [
 			"highlight-panel-note",
 			"highlight-panel-copy",
+			"highlight-panel-select-text",
 			"highlight-panel-note-delete",
 			"highlight-panel-delete",
 		]);
@@ -75,8 +76,24 @@ describe("renderHighlightPopoverPanel", () => {
 
 		assert.equal(panel.hasAttribute("aria-describedby"), false);
 		assert.equal(panel.querySelector("[data-highlight-note-text]"), null);
-		assert.deepEqual(actionsOf(panel), ["highlight-panel-note", "highlight-panel-copy", "highlight-panel-delete"]);
+		assert.deepEqual(actionsOf(panel), ["highlight-panel-note", "highlight-panel-copy", "highlight-panel-select-text", "highlight-panel-delete"]);
 		assert.equal(panel.querySelector('[data-test-action="highlight-panel-note"]')?.textContent?.trim(), "Add note");
+	});
+
+	it("offers Select text as a menu row with its text-selection glyph, left to the client to show on touch readers", () => {
+		const panel = parse(renderHighlightPopoverPanel({ highlightId: HIGHLIGHT_ID, note: undefined, quote: "the passage", share: undefined })).getElementById(
+			`manage-highlight-${HIGHLIGHT_ID}`,
+		);
+		assert(panel);
+		const item = panel.querySelector('[data-test-action="highlight-panel-select-text"]');
+		assert(item);
+
+		assert.equal(item.getAttribute("type"), "button");
+		assert.equal(item.classList.contains("menu__item"), true);
+		assert.equal(item.classList.contains("highlight-popover__select-text"), true);
+		assert.equal(item.hasAttribute("data-highlight-select-text"), true);
+		assert.equal(item.textContent?.trim(), "Select text");
+		assert.equal(item.querySelector("svg")?.getAttribute("aria-hidden"), "true");
 	});
 });
 
@@ -210,7 +227,7 @@ function payloadFor(input: { sharing: HighlightShareInput["sharing"]; fragment: 
 	return highlightSharePayload({
 		share: shareInput(input.sharing),
 		passage: PASSAGE,
-		fragment: input.fragment,
+		fragment: input.fragment === undefined ? undefined : { full: input.fragment, opening: input.fragment },
 		beaconUrl: BEACON_URL,
 	});
 }
@@ -256,6 +273,7 @@ describe("highlightSharePayload in a panel", () => {
 			[
 				"highlight-panel-note",
 				"highlight-panel-copy",
+				"highlight-panel-select-text",
 				"highlight-panel-share",
 				"target:whatsapp",
 				"target:facebook",
@@ -330,6 +348,27 @@ describe("highlightSharePayload in a panel", () => {
 				`https://www.reddit.com/submit?url=${encodeURIComponent(link("reddit"))}&title=${encodeURIComponent(TITLE)}`,
 			],
 		]);
+	});
+
+	it("omits a non-unique opening only from native and WhatsApp links and flags each target separately", () => {
+		const full = "#:~:text=Before-,test,-after";
+		const panel = sharePanel(highlightSharePayload({
+			share: shareInput({ kind: "view", url: VIEW_URL }),
+			passage: "test",
+			fragment: { full, opening: undefined },
+			beaconUrl: BEACON_URL,
+		}));
+
+		assert.equal(shareAttributesOf(panel)["data-share-url"], taggedView("native-share"));
+		assert.equal(shareAttributesOf(panel)["data-share-fragment"], "false");
+		assert.equal(targetHrefsOf(panel)[0][1], `https://wa.me/?text=${encodeURIComponent(`“test”\n${TITLE} ${taggedView("whatsapp")}`)}`);
+		assert.deepEqual(
+			Array.from(panel.querySelectorAll("[data-highlight-share-target]"), (target) => [
+				target.getAttribute("data-highlight-share-target"),
+				target.getAttribute("data-share-fragment"),
+			]),
+			[["whatsapp", "false"], ["facebook", "true"], ["x", "true"], ["email", "true"], ["reddit", "true"]],
+		);
 	});
 
 	it("links the untagged original with no fragment when the reader view is not shareable", () => {

@@ -64,7 +64,7 @@
   padding-inline-end: 24px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 767px) {
   .install-page__group:not(:last-child) .install-page__group-tabs {
     padding-inline-end: 0;
   }

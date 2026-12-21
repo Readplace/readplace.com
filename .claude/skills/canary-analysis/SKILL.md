@@ -86,6 +86,22 @@ Complete a category by recording a verified fix, completed rollback, or evidence
 
 Verify that a real scan executed and link its run and resulting issue. A skipped or failed run is not fresh evidence: checkpoint the refresh failure and investigate without a dispatch storm. Zero rows is meaningful only after an actual scan; reconcile stable identities against current production. Absence is never recovery evidence. Never weaken excludes, lookback, the status-index queries (the project with the `check-failed-articles` target never falls back to a table `Scan`) or outcome classification to quiet the canary. When only blocked categories remain, report and stop rather than starting more categories.
 
+## Ignore what no code can fix
+
+When no actionable category remains, add every unresolved row whose evidence shows that no code change could recover it to the exact-key ignore list before stopping. Such rows include login and sign-in walls, bot refusals by policy, challenges that refuse every egress path, DRM or encoded viewers, apps, and pages that are not articles. On 21 December 2026 a run stopped with 17 such rows still reported. Each later run would have read them again and found nothing new. The owner then made this a standing part of the workflow, replacing the earlier approval asked for each key.
+
+| Row | Ignore? |
+|---|---|
+| No code could fix it, with recorded evidence | Yes |
+| Blocked with a revisit condition that code, infrastructure or a new egress path could meet, such as a host rate-limiting our egress | No: it stays reported |
+| Waiting for an owner decision | No |
+| Cause unknown, or verification incomplete | No |
+
+- Follow the exact-key procedure in the [investigation contract](../../../.github/workflows/failed-articles-canary.md) (its section on exact-key exceptions): update the private hash list, then replace the full prod secret from it. Carry the newest private copy forward from the latest run directory under the Git common directory.
+- Record each key's reason and the list's size before and after in the private ledger. Add the count and the reasons by group, never the keys, to [results.md](references/results.md). An ignored key earns no recovery credit.
+- Then close the snapshot and dispatch one fresh scan. Confirm that no ignored key returned before you stop.
+- This is the documented exact-key mechanism, not a weakened exclude. Never broaden it into a host or pattern rule.
+
 ## Every exit
 
 On success, limits, user stop, blocked or interrupted work, persist the checkpoint, update [results.md](references/results.md), and provide the same public-safe, commit-linked attempt rows:

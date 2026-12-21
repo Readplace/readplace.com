@@ -45,21 +45,29 @@ export function candidateKeys(text: string): { keys: readonly string[]; fullWind
 	return { keys: [...new Set(keys)], fullWindow: spans.length >= window };
 }
 
-export function stream(blocks: readonly Block[]): string {
-	return blocks
-		.flatMap((block) => (block.kind === "text" ? [normalise(block.text)] : []))
-		.filter((run) => run.length > 0)
-		.join(" ");
+export type KeyStream = { readonly text: string; readonly padded: string };
+
+export function keyStream(text: string): KeyStream {
+	return { text, padded: ` ${text} ` };
 }
 
-export function indexOfKey(params: { stream: string; key: string; from: number }): number {
+export function stream(blocks: readonly Block[]): KeyStream {
+	return keyStream(
+		blocks
+			.flatMap((block) => (block.kind === "text" ? [normalise(block.text)] : []))
+			.filter((run) => run.length > 0)
+			.join(" "),
+	);
+}
+
+export function indexOfKey(params: { stream: KeyStream; key: string; from: number }): number {
 	if (isCjkScript(params.key)) {
-		return params.stream.indexOf(params.key, params.from);
+		return params.stream.text.indexOf(params.key, params.from);
 	}
-	return ` ${params.stream} `.indexOf(` ${params.key} `, params.from);
+	return params.stream.padded.indexOf(` ${params.key} `, params.from);
 }
 
-export function countKey(params: { stream: string; key: string }): number {
+export function countKey(params: { stream: KeyStream; key: string }): number {
 	let count = 0;
 	let at = indexOfKey({ stream: params.stream, key: params.key, from: 0 });
 	while (at >= 0) {

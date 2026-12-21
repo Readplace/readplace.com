@@ -11,7 +11,7 @@ android {
 
 	defaultConfig {
 		applicationId = "com.readplace.app"
-		minSdk = 29
+		minSdk = 24
 		targetSdk = 36
 		versionCode = providers.gradleProperty("readplace.versionCode").map(String::toInt).getOrElse(1)
 		versionName = "1.0.$versionCode"
@@ -69,6 +69,7 @@ android {
 	compileOptions {
 		sourceCompatibility = JavaVersion.VERSION_17
 		targetCompatibility = JavaVersion.VERSION_17
+		isCoreLibraryDesugaringEnabled = true
 	}
 
 	testOptions {
@@ -95,6 +96,8 @@ dependencies {
 	implementation(libs.media3.exoplayer)
 	implementation(libs.media3.ui)
 	implementation(libs.age.signals)
+
+	coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 
 	testImplementation(libs.junit)
 	testImplementation(libs.robolectric)

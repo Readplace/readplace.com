@@ -458,7 +458,7 @@ test.describe("Readplace holds its ink when the screen has only greys", () => {
 			await settle(page, OPEN_FILTER_DRAWER);
 
 			const box = await measuredBox(page, OPEN_FILTER_DRAWER);
-			assert.equal(Math.round(box.width), 600);
+			assert.equal(Math.round(box.width), EINK_VIEWPORT.width);
 			await expect(drawer).toHaveScreenshot(
 				`eink-readlist-filter-drawer-${theme}.png`,
 				CONTRAST_SENSITIVE,

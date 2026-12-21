@@ -40,6 +40,7 @@ export interface HighlightPreviewDeps {
 	hidePopover: (panel: Element) => void;
 	isFocusVisible: (element: Element) => boolean;
 	editorOpen: () => boolean;
+	isSelecting: () => boolean;
 	panels: HighlightPanels;
 }
 
@@ -172,7 +173,7 @@ export function initHighlightPreviews(deps: HighlightPreviewDeps): HighlightPrev
 	};
 
 	const show = (id: string): void => {
-		if (deps.editorOpen() || (shown?.id === id && shown.preview.isConnected))
+		if (deps.editorOpen() || deps.isSelecting() || (shown?.id === id && shown.preview.isConnected))
 			return;
 		hide();
 		const preview = previewOf(id);
@@ -322,7 +323,7 @@ export function initHighlightPreviews(deps: HighlightPreviewDeps): HighlightPrev
 	});
 
 	document.addEventListener("click", (event) => {
-		if (articleSelectionOpen()) return;
+		if (deps.isSelecting() || articleSelectionOpen()) return;
 		const path = event.composedPath();
 		if (interactiveOnPath(path)) {
 			hide();

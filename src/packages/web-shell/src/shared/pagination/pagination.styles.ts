@@ -121,7 +121,7 @@ a.pagination__page:hover {
 	height: 1em;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 767px) {
 	.pagination__info {
 		flex-basis: 100%;
 	}

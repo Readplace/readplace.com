@@ -1,4 +1,5 @@
 import { neverResolveChallengedTracker } from "@packages/save-article";
+import { initStagePdfToS3 } from "./domain/article-parser/init-stage-pdf-to-s3";
 import { initSourceIdentityDepBundle } from "./dep-bundles/source-identity";
 import { S3Client } from "@aws-sdk/client-s3";
 import { SQSClient } from "@aws-sdk/client-sqs";
@@ -75,6 +76,7 @@ const articleCrawl = initArticleCrawlDepBundle({ dynamoClient, articlesTable });
 const emitSimpleCrawlUnsupported = initEmitSimpleCrawlUnsupported({
 	publishEvent: events.publishEvent,
 });
+const { stagePdf } = initStagePdfToS3({ client: s3Client, bucketName: contentBucketName, logger: consoleLogger });
 const adoptCanonicalIdentity = initAdoptCanonicalIdentity({
 	adoptDestination: canonicalAliasStore.adoptDestination,
 	reconcileStubMetadata: canonicalAliasStore.reconcileStubMetadata,
@@ -92,6 +94,7 @@ export const handler = initRecrawlLinkInitiatedHandler({
 	...observability,
 	crawlAndFinalizeArticle: crawlAndFinalize.crawlAndFinalizeArticle,
 	emitSimpleCrawlUnsupported,
+	stagePdf,
 	adoptCanonicalIdentity,
 	isSiteRuleUrl: parser.isSiteRuleUrl,
 	findContentSourceUrl: canonicalAliasStore.findContentSourceUrl,

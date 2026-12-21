@@ -3,6 +3,8 @@
 package com.readplace.android.app
 
 import android.animation.ValueAnimator
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import com.readplace.android.R
@@ -179,7 +182,14 @@ fun ReadingListScreen(
 		}
 	}
 	val clock = remember(tickingNow) { Clock.fixed(tickingNow, ZoneId.systemDefault()) }
-	val reduceMotion = remember { !ValueAnimator.areAnimatorsEnabled() }
+	val context = LocalContext.current
+	val reduceMotion = remember {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			!ValueAnimator.areAnimatorsEnabled()
+		} else {
+			Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+		}
+	}
 
 	var showingAddInstructions by remember { mutableStateOf(false) }
 	var pendingDestructive by remember { mutableStateOf<PendingDestructive?>(null) }
@@ -294,7 +304,12 @@ fun ReadingListScreen(
 				.fillMaxSize()
 				.padding(insets),
 		) {
-			Column(modifier = Modifier.fillMaxSize()) {
+			Column(
+				modifier = Modifier
+					.fillMaxHeight()
+					.contentMeasure(ContentMeasure.READING, gutter = GUTTER)
+					.align(Alignment.TopCenter),
+			) {
 				ReadlistHeader(
 					label = state.currentReadlistLabel,
 					description = state.currentReadlistDescription,
@@ -329,6 +344,11 @@ fun ReadingListScreen(
 						onContinue = viewModel::downloadUnreadOffline,
 					)
 				}
+				MediaUploadRows(
+					lines = state.mediaUploads,
+					onDismiss = viewModel::dismissUpload,
+					onTryAgain = viewModel::tryUploadAgain,
+				)
 				PullToRefreshBox(
 					isRefreshing = isRefreshing,
 					onRefresh = {
@@ -354,7 +374,7 @@ fun ReadingListScreen(
 							clock = clock,
 							onOpen = viewModel::openReader,
 							onOpenOriginal = onOpenExternally,
-							onRecover = viewModel::open,
+							onRecover = viewModel::openUploadRecovery,
 							onActivate = ::activate,
 							onLoadMore = viewModel::loadMore,
 							translations = translations,
@@ -367,7 +387,7 @@ fun ReadingListScreen(
 			val errorText = state.errorText
 			val offlineDownloadFailureText = state.offlineDownloadFailureText
 			val warningText = state.warningText
-			val bottom = Modifier.align(Alignment.BottomCenter)
+			val bottom = Modifier.align(Alignment.BottomCenter).contentMeasure(ContentMeasure.READING, gutter = GUTTER)
 			state.homeStatus?.let {
 				Text(text = it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 			}
@@ -407,6 +427,7 @@ fun ReadingListScreen(
 		key(presentation.id) {
 			ReaderSheet(
 				readerUrl = presentation.readerUrl,
+				decideNavigation = presentation::decideNavigation,
 				translations = translations,
 				mintSession = viewModel::mintReaderSession,
 				offlineSource = { viewModel.offlineSource(presentation.readerUrl) },
@@ -726,8 +747,9 @@ private fun ArticleList(
 				clock = clock,
 				processingReceivedAt = state.processingReceivedAt[article.id],
 				isAvailableOffline = state.isAvailableOffline(article, now = clock.instant()),
+				isListStored = state.isOffline,
 				translations = translations,
-				onOpen = { onOpen(article) },
+				onOpen = if (article.readHref == null) null else ({ onOpen(article) }),
 				onOpenOriginal = onOpenOriginal,
 				onRecover = { article.uploadAgainLink?.let(onRecover) },
 				onActivate = onActivate,
@@ -765,7 +787,8 @@ private fun ArticleItem(
 	clock: Clock,
 	processingReceivedAt: Instant?,
 	isAvailableOffline: Boolean,
-	onOpen: () -> Unit,
+	isListStored: Boolean,
+	onOpen: (() -> Unit)?,
 	onOpenOriginal: (String) -> Unit,
 	onRecover: () -> Unit,
 	onActivate: (Affordance) -> Unit,
@@ -797,6 +820,7 @@ private fun ArticleItem(
 					clock = clock,
 					processingReceivedAt = processingReceivedAt,
 					isAvailableOffline = isAvailableOffline,
+					isListStored = isListStored,
 					translations = translations,
 					onOpen = onOpen,
 					onOpenOriginal = onOpenOriginal,
@@ -844,6 +868,7 @@ private fun ArticleItem(
 					clock = clock,
 					processingReceivedAt = processingReceivedAt,
 					isAvailableOffline = isAvailableOffline,
+					isListStored = isListStored,
 					translations = translations,
 					onOpen = onOpen,
 					onOpenOriginal = onOpenOriginal,
@@ -1013,7 +1038,13 @@ private fun EmptyState(isOffline: Boolean, translations: Translations, modifier:
 }
 
 @Composable
-private fun Banner(text: String, tone: BannerTone, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+internal fun Banner(
+	text: String,
+	tone: BannerTone,
+	onDismiss: () -> Unit,
+	modifier: Modifier = Modifier,
+	action: (@Composable (ink: Color) -> Unit)? = null,
+) {
 	val colors = LocalBrandColors.current
 	val fill = tone.fill(colors)
 	val ink = tone.ink(colors)
@@ -1033,6 +1064,7 @@ private fun Banner(text: String, tone: BannerTone, onDismiss: () -> Unit, modifi
 			color = ink,
 			modifier = Modifier.weight(1f),
 		)
+		action?.invoke(ink)
 		IconButton(onClick = onDismiss) {
 			Icon(imageVector = Glyph.CLOSE_CIRCLE, contentDescription = stringResource(R.string.readlist_dismiss), tint = ink)
 		}
@@ -1050,7 +1082,7 @@ private val AffordanceIcon.glyph: ImageVector
 		AffordanceIcon.ELLIPSIS_CIRCLE -> Glyph.ELLIPSIS_CIRCLE
 	}
 
-private object Glyph {
+internal object Glyph {
 	val PLUS: ImageVector = materialGlyph(
 		name = "Plus",
 		pathData = "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
