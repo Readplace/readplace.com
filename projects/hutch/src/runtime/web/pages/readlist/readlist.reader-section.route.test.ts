@@ -133,6 +133,16 @@ describe("Owner reader sections (GET /queue/:id/view?section=N)", () => {
 		expect(parse(plain.text).querySelector("main")).not.toBeNull();
 	});
 
+	it("creates a highlight through the whole document when a prepared book has no prepared text", async () => {
+		const { agent, id } = await ownerWith({ body: SHORT_BODY, book: true });
+		const page = parse((await agent.get(`/queue/${id}/view`).expect(200)).text);
+		const action = page.querySelector("[data-test-highlight-create-form]")?.getAttribute("action");
+		assert(action, "the prepared page offers the highlight form");
+		const created = await agent.post(action).type("form").send({ exact: "One", start: "10", end: "13", origin: "mouse" });
+		expect(created.status).toBe(303);
+		expect(created.headers.location).toMatch(/#highlight-/);
+	});
+
 	it("shows the requested chapter and the pager for a long body", async () => {
 		const { agent, id } = await ownerWith({ body: LONG_BODY });
 

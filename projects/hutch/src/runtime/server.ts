@@ -650,6 +650,7 @@ export interface AppDependencies {
 	recrawlServiceToken: string;
 	publishUpdateFetchTimestamp: PublishUpdateFetchTimestamp;
 	readBookSection: import("./providers/reader-book/reader-book").ReadBookSection;
+	readBookHighlightSource: import("./providers/reader-book/reader-book").ReadBookHighlightSource;
 	readArticleContent: ReadArticleContent;
 	readArticleImage: ReadArticleImage;
 	importSessionStore: ImportSessionStore;

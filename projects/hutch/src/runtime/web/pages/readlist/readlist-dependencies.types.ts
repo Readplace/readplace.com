@@ -244,6 +244,7 @@ export interface ReadlistDependencies {
 	pinContentSource: PinContentSource;
 	publishUpdateFetchTimestamp: PublishUpdateFetchTimestamp;
 	readBookSection: import("../../../providers/reader-book/reader-book").ReadBookSection;
+	readBookHighlightSource: import("../../../providers/reader-book/reader-book").ReadBookHighlightSource;
 	readArticleContent: ReadArticleContent;
 	readArticleImage: ReadArticleImage;
 	resolveOwnedArticle: ResolveOwnedArticle;

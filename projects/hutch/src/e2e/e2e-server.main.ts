@@ -80,7 +80,7 @@ import { initGetEffectiveAccess } from '@packages/subscription-access'
 import { initMultipartUpload } from '../runtime/web/pages/import/multipart-upload'
 import { GMAIL_SENDERS_PATH } from '../runtime/web/pages/integrations/gmail.url'
 import { initInMemoryArticleImages } from '../runtime/providers/in-memory-article-images'
-import { initInMemoryReadBookSection } from '../runtime/providers/reader-book/in-memory-reader-book'
+import { initInMemoryReaderBook } from '../runtime/providers/reader-book/in-memory-reader-book'
 import {
 	createDefaultTestAppFixture,
 	createFakeApplyParseResult,
@@ -523,7 +523,7 @@ const { app: readplaceApp, auth, email } = createTestApp({
 }, {
 	keepOfferEndsAt: new Date('2099-01-01T00:00:00.000Z'),
 	bulkArticles,
-	readBookSection: initInMemoryReadBookSection(fixture.articleStore.readContent),
+	...initInMemoryReaderBook({ readContent: fixture.articleStore.readContent, readCanonicalSnapshot: fixture.articleStore.readCanonicalSnapshot, appOrigin: fixture.shared.appOrigin }),
 })
 
 const server = express().use(images.router)

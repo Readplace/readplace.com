@@ -41,6 +41,7 @@ export interface HighlightsRailRow {
 	highlight: Highlight;
 	shown: StoredHighlightState;
 	marked: boolean;
+	jumpHref?: string;
 }
 
 export interface HighlightsRailInput {
@@ -58,10 +59,11 @@ export interface RenderedHighlightsRail {
 export function highlightsRailRowsFromStates(
 	states: readonly ReaderHighlightState[],
 ): HighlightsRailRow[] {
-	return states.map(({ highlight, place, shown }) => ({
+	return states.map(({ highlight, place, shown, jumpHref }) => ({
 		highlight,
 		shown,
-		marked: place !== undefined,
+		marked: place !== undefined || jumpHref !== undefined,
+		...(jumpHref === undefined ? {} : { jumpHref }),
 	}));
 }
 
@@ -172,9 +174,9 @@ function rowView(input: {
 			shown.state === "orphaned" && highlight.createdOnCandidateId !== undefined
 				? toAbsoluteDate({ iso: highlight.createdAt.toISOString(), locale: currentReaderLocale() })
 				: undefined,
-		jumpHref: marked
+		jumpHref: input.row.jumpHref ?? (marked
 			? `#${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlight.highlightId}`
-			: "",
+			: ""),
 		note: highlight.note,
 		edit:
 			input.scope === undefined

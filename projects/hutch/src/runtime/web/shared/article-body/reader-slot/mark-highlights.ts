@@ -14,6 +14,7 @@ import {
 } from "@packages/domain/article/highlight";
 import { parseFragmentRoot } from "../parse-fragment-root";
 import { wrapHighlightMarks } from "../highlights/wrap-highlight-marks";
+import type { SectionHighlights } from "./section-highlights";
 import { servedContentHash } from "./served-content-hash";
 
 type RawSpan = NormalisedText["spans"][number];
@@ -27,6 +28,7 @@ export interface ReaderHighlightState {
 	highlight: Highlight;
 	place: TextRange | undefined;
 	shown: StoredHighlightState;
+	jumpHref?: string;
 }
 
 export interface PageText {
@@ -74,6 +76,7 @@ function pageCharacters(input: {
 export function markHighlights(input: {
 	html: string;
 	highlights: ReaderHighlights;
+	section?: SectionHighlights;
 }): MarkedHighlights {
 	const root = parseFragmentRoot(input.html);
 	for (const mark of Array.from(root.querySelectorAll("mark"))) {
@@ -83,32 +86,45 @@ export function markHighlights(input: {
 	}
 	const chunks = collectTextChunks<ChildNode>(root);
 	const normalised = normaliseText(chunks);
-	const contentHash =
-		input.highlights.canonicalContentHash ?? servedContentHash(normalised.text);
-	const states = input.highlights.rows.map((highlight) => ({
-		highlight,
-		place: highlightOnPage({ text: normalised.text, contentHash, highlight }),
-		shown: storedHighlightState({
+	const { section } = input;
+	const placeOf = (highlight: Highlight): TextRange | undefined => {
+		if (section !== undefined) return section.marks.get(highlight.highlightId)?.place;
+		const contentHash = input.highlights.canonicalContentHash ?? servedContentHash(normalised.text);
+		return highlightOnPage({ text: normalised.text, contentHash, highlight });
+	};
+	const states: ReaderHighlightState[] = input.highlights.rows.map((highlight) => {
+		const jumpHref = section?.jumpHrefs.get(highlight.highlightId);
+		return {
 			highlight,
-			contentHash: input.highlights.canonicalContentHash,
-		}),
-	}));
+			place: placeOf(highlight),
+			shown: storedHighlightState({
+				highlight,
+				contentHash: input.highlights.canonicalContentHash,
+			}),
+			...(jumpHref === undefined ? {} : { jumpHref }),
+		};
+	});
 	const noteEnds = wrapHighlightMarks({
 		document: root.ownerDocument,
 		root,
 		chunks,
 		spans: normalised.spans,
-		highlights: states.map(({ highlight, place }) => ({
-			highlightId: highlight.highlightId,
-			note: highlight.note,
-			place,
-		})),
+		highlights: states.map(({ highlight, place }) => {
+			const mark = section?.marks.get(highlight.highlightId);
+			return {
+				highlightId: highlight.highlightId,
+				note: highlight.note,
+				place,
+				...(mark === undefined ? {} : { continues: { before: !mark.first, after: !mark.last } }),
+			};
+		}),
 		idPrefix: ARTICLE_HIGHLIGHT_ID_PREFIX,
 	});
 	const page = pageCharacters({ text: normalised.text, spans: normalised.spans, chunks });
 	const places = new Map<HighlightId, TextRange>();
 	for (const { highlight, place } of states) {
-		if (place !== undefined)
+		const mark = section?.marks.get(highlight.highlightId);
+		if (place !== undefined && (mark === undefined || (mark.first && mark.last)))
 			places.set(highlight.highlightId, { start: page.offsets[place.start], end: page.offsets[place.end] });
 	}
 	return { html: root.innerHTML, text: normalised.text, page: { text: page.text, places }, states, noteEnds };

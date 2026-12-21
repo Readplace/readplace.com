@@ -220,6 +220,7 @@ test("a logged-out visitor who highlights and then taps Save carries the highlig
 	await clickAndWaitForPageReload(page, page.locator(SAVE_CTA));
 	await signUp(page, `view-highlights-${stamp}@example.com`);
 
+	await page.waitForURL(`${BASE_URL}/queue?queue=default`, { timeout: SETTLE_MS });
 	await page.waitForSelector("body.page-readlist", { timeout: SETTLE_MS });
 	await page.waitForFunction(htmxIsLive);
 	await expect(page.locator(PENDING_CARD)).toHaveCount(0, { timeout: SETTLE_MS });

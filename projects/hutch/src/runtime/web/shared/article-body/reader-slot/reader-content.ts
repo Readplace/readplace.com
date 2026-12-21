@@ -59,6 +59,7 @@ const preparedWholeHtml = rememberLastCall({
 		readerLayoutFor(input.url),
 		input.presentation,
 		highlightsToMark(input.highlights),
+		input.section.highlights,
 	],
 	compute: (input: PrepareReaderContentInput) => {
 		const layout = readerLayoutFor(input.url);
@@ -70,6 +71,7 @@ const preparedWholeHtml = rememberLastCall({
 		const marked = markHighlights({
 			html: describeReaderTables(anchored, { layout }),
 			highlights: highlightsToMark(input.highlights),
+			section: input.section.highlights,
 		});
 		const sanitized = sanitizeArticleHtml(marked.html);
 		const presented = input.presentation === "email-issue" ? presentEmailIssue(sanitized) : sanitized;
@@ -85,12 +87,17 @@ const preparedWholeHtml = rememberLastCall({
 
 export const WHOLE_DOCUMENT_SECTION: ReaderSectionInput = { requested: undefined, readerPath: "/", thresholdBytes: Number.POSITIVE_INFINITY };
 
+export function readerTextOf(input: { content: ArticleBody; appOrigin: string; url: string; presentation: ReaderPresentation }): string {
+	return preparedWholeHtml({ ...input, section: WHOLE_DOCUMENT_SECTION, highlights: undefined }).text;
+}
+
 export const prepareReaderContent = rememberLastCall({
 	keyOf: (input: PrepareReaderContentInput) => [
 		input.content,
 		input.appOrigin,
 		input.url,
 		input.section.book,
+		input.section.highlights,
 		input.section.requested,
 		input.section.readerPath,
 		input.section.thresholdBytes,
