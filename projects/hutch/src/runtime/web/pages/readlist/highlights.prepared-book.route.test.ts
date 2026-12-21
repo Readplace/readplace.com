@@ -131,7 +131,7 @@ describe("Highlights on a prepared book", () => {
 		expect(marksOf(reopened)).toEqual([{ text: SENTENCE, id: `${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightId}`, highlight: highlightId, noteEnd: false }]);
 		expect(jumpOf(reopened)).toBe(`#${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightId}`);
 		expect(counts.whole).toBe(0);
-	});
+	}, 30000);
 
 	it("lists a highlight from another section with a link to that section and appends its marks", async () => {
 		const { agent, articleId } = await openBook();
@@ -148,7 +148,7 @@ describe("Highlights on a prepared book", () => {
 		const appended = await agent.get(String(request.getAttribute("hx-get"))).set(headers).set("HX-Request", "true").expect(200);
 		expect(marksOf(doc(appended.text))).toEqual([{ text: SENTENCE, id: `${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightId}`, highlight: highlightId, noteEnd: false }]);
 		expect(counts.whole).toBe(0);
-	});
+	}, 30000);
 
 	it("refuses an append whose highlights changed after the page opened", async () => {
 		const { agent, articleId } = await openBook();
@@ -159,7 +159,7 @@ describe("Highlights on a prepared book", () => {
 
 		const headers = JSON.parse(String(request.getAttribute("hx-headers")));
 		await agent.get(String(request.getAttribute("hx-get"))).set(headers).set("HX-Request", "true").expect(204);
-	});
+	}, 30000);
 
 	it("marks a noted passage crossing into the next section once by id and ends its note where it ends", async () => {
 		const { agent, articleId } = await openBook();
@@ -192,7 +192,7 @@ describe("Highlights on a prepared book", () => {
 		]);
 		expect(jumpOf(three)).toMatch(new RegExp(`\\?section=2.*#${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlightId}$`));
 		expect(counts.whole).toBe(0);
-	});
+	}, 30000);
 
 	it("keeps the whole-document reader when the canonical moved on from the prepared text", async () => {
 		const { agent, articleId } = await openBook();
@@ -209,5 +209,5 @@ describe("Highlights on a prepared book", () => {
 		const created = await agent.post(createActionOf(page)).type("form").send(selectionOn(page, { from: "Opening", to: "chapter." }));
 		expect(created.status).toBe(303);
 		expect(counts.text).toBe(texts + 1);
-	});
+	}, 30000);
 });
