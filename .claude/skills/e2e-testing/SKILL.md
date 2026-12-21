@@ -136,6 +136,10 @@ For `c8 ignore` rules, allowed cases, and V8 coverage quirks, see the [Code Cove
 
 E2E tests run as part of `pnpm check` via the shared test-phase runner package (`pnpm nx show projects` lists it). Each project has a phase config declaring its phases (Jest unit, Jest integration, Playwright, `node:test` — each project picks what it needs; `git grep -l "projectName:" -- "*.js"` lists them) and a thin coverage entry script (`pnpm run` in the project's directory shows which one `test-with-coverage` runs under c8). `pnpm test:e2e` runs just the Playwright phase directly for local iteration.
 
+### Android tablet project
+
+The shared Playwright-config factory adds a second project, `android-tablet-chrome`, that emulates Chrome on a Galaxy Tab Active2 (grep the harness for the project name). A spec opts in by its name, `*.android-tablet.e2e-local.ts`: only those run on the tablet, and the desktop project skips them. Its baselines carry the project name. It is one device and one screen on purpose, so the Playwright phase stays short; cover another device only with a defect observed on it.
+
 ### Staging e2e
 
 Only projects with a `deploy-infra` target have a staging e2e config. After the reusable project-deployment workflow (grep the GitHub workflows for `:post-deploy`) deploys to staging, it runs the project's `post-deploy` target. Read that target (`pnpm nx show project <project>`) and the script it runs to see how it finds the deployed URL, which staging suite it runs and where the results land.

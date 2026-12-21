@@ -63,6 +63,9 @@ class ResourceTranslations(private val resources: Resources) : Translations {
 			TranslationKey.SHARE_STATUS_NOT_LOGGED_IN -> R.string.share_status_not_logged_in
 			TranslationKey.SHARE_STATUS_STORAGE_UNAVAILABLE -> R.string.share_status_storage_unavailable
 			TranslationKey.SHARE_STATUS_NO_LINK -> R.string.share_status_no_link
+			TranslationKey.SHARE_STATUS_PDF_NEEDS_LINK -> R.string.share_status_pdf_needs_link
+			TranslationKey.SHARE_STATUS_PDF_NEEDS_LINK_CAPTION -> R.string.share_status_pdf_needs_link_caption
+			TranslationKey.SHARE_FILE_NOT_SIGNED_IN -> R.string.share_file_not_signed_in
 			TranslationKey.SHARE_STATUS_NO_SAVE_ACTION -> R.string.share_status_no_save_action
 			TranslationKey.SHARE_STATUS_REFUSED_FALLBACK -> R.string.share_status_refused_fallback
 			TranslationKey.SHARE_STATUS_FAILED_FALLBACK -> R.string.share_status_failed_fallback
@@ -80,5 +83,32 @@ class ResourceTranslations(private val resources: Resources) : Translations {
 			TranslationKey.OFFLINE_DOWNLOAD_FAILED_COUNT -> R.string.offline_download_failed_count
 			TranslationKey.OFFLINE_DOWNLOAD_NOT_READY_ONE -> R.string.offline_download_not_ready_one
 			TranslationKey.OFFLINE_DOWNLOAD_NOT_READY_OTHER -> R.string.offline_download_not_ready_other
+			TranslationKey.SIZE_KILOBYTES -> R.string.size_kilobytes
+			TranslationKey.SIZE_MEGABYTES -> R.string.size_megabytes
+			TranslationKey.SIZE_GIGABYTES -> R.string.size_gigabytes
+			TranslationKey.MEDIA_UPLOAD_CHANNEL_NAME -> R.string.media_upload_channel_name
+			TranslationKey.MEDIA_UPLOAD_CHANNEL_DESCRIPTION -> R.string.media_upload_channel_description
+			TranslationKey.MEDIA_UPLOAD_NOTICE_UPLOADING_TITLE -> R.string.media_upload_notice_uploading_title
+			TranslationKey.MEDIA_UPLOAD_NOTICE_SAVED_TITLE -> R.string.media_upload_notice_saved_title
+			TranslationKey.MEDIA_UPLOAD_NOTICE_FAILED_TITLE -> R.string.media_upload_notice_failed_title
+			TranslationKey.MEDIA_UPLOAD_STATUS_PREPARING -> R.string.media_upload_status_preparing
+			TranslationKey.MEDIA_UPLOAD_STATUS_PERCENT -> R.string.media_upload_status_percent
+			TranslationKey.MEDIA_UPLOAD_STATUS_SAVING -> R.string.media_upload_status_saving
+			TranslationKey.MEDIA_UPLOAD_STATUS_WAITING -> R.string.media_upload_status_waiting
+			TranslationKey.MEDIA_UPLOAD_STATUS_UPLOADING -> R.string.media_upload_status_uploading
+			TranslationKey.MEDIA_UPLOAD_STATUS_SAVED -> R.string.media_upload_status_saved
+			TranslationKey.MEDIA_UPLOAD_STATUS_MORE -> R.string.media_upload_status_more
+			TranslationKey.MEDIA_UPLOAD_TRY_AGAIN -> R.string.media_upload_try_again
+			TranslationKey.MEDIA_UPLOAD_PROGRESS_SIZES -> R.string.media_upload_progress_sizes
+			TranslationKey.MEDIA_UPLOAD_FAILURE_REFUSED_FALLBACK -> R.string.media_upload_failure_refused_fallback
+			TranslationKey.MEDIA_UPLOAD_FAILURE_SHARE_AGAIN -> R.string.media_upload_failure_share_again
+			TranslationKey.MEDIA_UPLOAD_FAILURE_SIGN_IN_AGAIN -> R.string.media_upload_failure_sign_in_again
+			TranslationKey.MEDIA_UPLOAD_FAILURE_MAY_ALREADY_BE_SAVED -> R.string.media_upload_failure_may_already_be_saved
+			TranslationKey.MEDIA_UPLOAD_FAILURE_UNSUPPORTED_TYPE -> R.string.media_upload_failure_unsupported_type
+			TranslationKey.MEDIA_UPLOAD_FAILURE_TOO_LARGE -> R.string.media_upload_failure_too_large
+			TranslationKey.MEDIA_UPLOAD_FAILURE_EMPTY -> R.string.media_upload_failure_empty
+			TranslationKey.MEDIA_UPLOAD_FAILURE_TOO_LONG -> R.string.media_upload_failure_too_long
+			TranslationKey.MEDIA_UPLOAD_FAILURE_NO_UPLOAD_LINK -> R.string.media_upload_failure_no_upload_link
+			TranslationKey.MEDIA_UPLOAD_FAILURE_FILE_UNREADABLE -> R.string.media_upload_failure_file_unreadable
 		}
 }

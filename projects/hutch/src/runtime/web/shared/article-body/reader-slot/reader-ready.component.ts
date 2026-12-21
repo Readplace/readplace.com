@@ -64,6 +64,10 @@ function highlightShares(input: {
 		surface: input.scope.surface,
 	});
 	const shares = new Map<HighlightId, HighlightSharePayload>();
+	for (const { highlight, shown, place, jumpHref } of page.states) {
+		if (page.page.places.has(highlight.highlightId) || (place === undefined && jumpHref === undefined)) continue;
+		shares.set(highlight.highlightId, highlightSharePayload({ share: input.share, passage: shown.quote, fragment: undefined, beaconUrl }));
+	}
 	for (const [highlightId, place] of page.page.places) {
 		const fragment =
 			page.kind === "paged" ? undefined : highlightTextFragment({ pageText: page.page.text, place });

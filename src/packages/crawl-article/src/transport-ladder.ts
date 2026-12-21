@@ -73,7 +73,7 @@ function isFetchSocketClose(error: unknown): boolean {
 		error.cause instanceof Error && "code" in error.cause && error.cause.code === "UND_ERR_SOCKET";
 }
 
-function isRecoverableTransportError(error: unknown): boolean {
+export function isRecoverableTransportError(error: unknown): boolean {
 	if (isBlockClassError(error)) return true;
 	let current = error;
 	while (current instanceof Error) {

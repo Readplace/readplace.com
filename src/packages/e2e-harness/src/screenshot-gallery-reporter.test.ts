@@ -330,16 +330,44 @@ describe("ScreenshotGalleryReporter", () => {
 		).toThrow('image attachment "a-state.png" carries neither a body nor a path');
 	});
 
-	it("refuses a configuration that is not the factory's single browser project", () => {
+	it("shows the committed baselines of every project the run configures, and no other engine's", async () => {
+		await commitBaseline(workspace, { relativePath: "home-visual.e2e-local.ts-snapshots/home-desktop-light-chromium.png", pixels: "desktop" });
+		await commitBaseline(workspace, { relativePath: "site.android-tablet.e2e-local.ts-snapshots/home-light-android-tablet-chrome.png", pixels: "tablet" });
+		await commitBaseline(workspace, { relativePath: "home-visual.e2e-local.ts-snapshots/home-desktop-light-firefox.png", pixels: "other engine" });
+
+		const reporter = new ScreenshotGalleryReporter({ outputFolder: "./test-results/screenshot-gallery", configDir: workspace.projectRoot });
+		reporter.onBegin({
+			projects: [
+				{ name: "chromium", testDir: workspace.testDir, snapshotDir: workspace.testDir },
+				{ name: "android-tablet-chrome", testDir: workspace.testDir, snapshotDir: workspace.testDir },
+			],
+		});
+		await reporter.onEnd({ status: "passed" });
+
+		const html = await readGallery(workspace);
+		expect([...html.matchAll(/data-gallery-spec="([^"]+)"/g)].map((match) => match[1])).toEqual([
+			"home-visual.e2e-local.ts",
+			"site.android-tablet.e2e-local.ts",
+		]);
+		const [tabletRow] = rowsOf(sectionOf({ html, spec: "site.android-tablet.e2e-local.ts" }));
+		expect(tabletRow.state).toBe("home");
+		expect(await pixelsAt(workspace, tabletRow.cells[0][0].src)).toBe("tablet");
+		expect(await readdir(path.join(galleryFolder(workspace), "images"))).toHaveLength(2);
+	});
+
+	it("refuses a configuration without the factory's projects sharing one test directory", () => {
 		const reporter = new ScreenshotGalleryReporter({ outputFolder: "gallery", configDir: workspace.projectRoot });
 		const project = { name: "chromium", testDir: workspace.testDir, snapshotDir: workspace.testDir };
+		const message =
+			"the screenshot gallery expects the browser projects the Playwright config factory defines, sharing one test directory";
 
-		expect(() => reporter.onBegin({ projects: [] })).toThrow(
-			"the screenshot gallery expects the single browser project the Playwright config factory defines",
-		);
-		expect(() => reporter.onBegin({ projects: [project, { ...project, name: "firefox" }] })).toThrow(
-			"the screenshot gallery expects the single browser project the Playwright config factory defines",
-		);
+		expect(() => reporter.onBegin({ projects: [] })).toThrow(message);
+		expect(() =>
+			reporter.onBegin({ projects: [project, { ...project, name: "android-tablet-chrome", testDir: workspace.projectRoot }] }),
+		).toThrow(message);
+		expect(() =>
+			reporter.onBegin({ projects: [project, { ...project, name: "android-tablet-chrome", snapshotDir: workspace.projectRoot }] }),
+		).toThrow(message);
 	});
 
 	it("requires the run's configuration before recording a test or writing the gallery", async () => {

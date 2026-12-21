@@ -54,15 +54,18 @@ const { publishEvent } = initEventBridgePublisher({
 });
 
 const { writeBook } = initS3ReaderBook({ get: (cmd) => s3.send(cmd), put: (cmd) => s3.send(cmd) });
+const readCanonicalSnapshot = initReadCanonicalSnapshot({ client: dynamoClient, tableName: articlesTable });
 
 export const handler = initReanchorHighlightsHandler({
 	prepareBook: initPrepareBook({
 		readLocation: initReadBookLocation({ client: dynamoClient, tableName: articlesTable, minimumWords: BOOK_MINIMUM_WORDS }),
 		get: (cmd) => s3.send(cmd),
 		writeBook,
+		readCanonicalSnapshot,
+		appOrigin: env.APP_ORIGIN,
 	}),
 	listHighlightsOfArticle,
-	readCanonicalSnapshot: initReadCanonicalSnapshot({ client: dynamoClient, tableName: articlesTable }),
+	readCanonicalSnapshot,
 	readArticleContent,
 	readCandidateBody: initS3ReadCandidateBody({
 		send: (command) => s3.send(command),

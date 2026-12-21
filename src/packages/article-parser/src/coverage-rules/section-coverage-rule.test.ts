@@ -295,3 +295,20 @@ describe("section-coverage rule evidence", () => {
 		expect(result.evidence.recoveredBodyHtml).toContain("s3w59");
 	});
 });
+
+describe("section-coverage rule on a long report", () => {
+	it("inspects and verifies 400 sections that each end in the same running footer in seconds, not minutes", () => {
+		const footer = "<p>Pipeline accident report page footer</p>";
+		const page = range(400)
+			.map((n) => wrapped(n, `${range(6).map((p) => `<p>${words(`s${n}p${p}`, 25)}</p>`).join("")}${footer}`))
+			.join("");
+		const started = performance.now();
+
+		const inspection = inspected(`<article>${page}</article>`);
+		const outcome = verify({ inspection, readerHtml: page });
+
+		const elapsedMs = performance.now() - started;
+		expect(outcome).toEqual({ outcome: "verified-for-scope", scope: { kind: "article", units: 400 }, covered: 400 });
+		assert(elapsedMs < 5_000, `inspected and verified in ${elapsedMs} ms`);
+	}, 120_000);
+});

@@ -83,6 +83,18 @@ describe("numbered xkcd comic", () => {
 		expect(result.title).toBe("Field Notes");
 	});
 
+	it("keeps the comic when the social card is a separate crop on the image host", () => {
+		const crop = "https://imgs.xkcd.com/field_notes_crop.png";
+		const result = xkcdSiteRules.extract({ html: source().replace(sourceImage, crop) }, { savedUrl: url, documentUrl: url });
+
+		assert(result);
+		expect(result.title).toBe("Field Notes");
+		const document = parseHTML(result.bodyHtml).document;
+		expect([...document.querySelectorAll("img")].map((image) => [image.getAttribute("src"), image.getAttribute("srcset")]))
+			.toEqual([[sourceImage, `${density} 2x`]]);
+		expect(result.bodyHtml).not.toContain(crop);
+	});
+
 	it.each([
 		["missing named publisher", source().replace('property="og:site_name"', 'property="og:description"'), url],
 		["archive route", source(), "https://xkcd.com/archive/"],
@@ -96,6 +108,7 @@ describe("numbered xkcd comic", () => {
 		["missing canonical", source().replace('property="og:url"', 'property="og:description"'), url],
 		["unrelated high-density asset", source().replace("field_notes_2x.png", "other_2x.png"), url],
 		["unrelated publisher social image", source().replace(sourceImage, "https://imgs.xkcd.com/comics/calendar.png"), url],
+		["missing social image", source().replace('property="og:image"', 'property="og:description"'), url],
 		["third-party social image", source().replace(sourceImage, "https://example.org/figure.png"), url],
 		["wrong permalink", source().replace(`href="${permalink}"`, 'href="/19991/"'), url],
 		["missing work label", source().replace("Permanent link to this comic: ", ""), url],

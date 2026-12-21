@@ -13,7 +13,7 @@ function isContentTooLarge(rawReason: string): boolean {
 
 function failedCrawlNeed(rawReason: string, viewerCanCapture: boolean): ResolutionOnViewNeed {
 	const reason = parseCrawlFailureReason(rawReason);
-	if (reason?.kind === "not-found") return "none";
+	if (reason?.kind === "not-found" || reason?.kind === "processing-failed") return "none";
 	if (reason?.kind !== "blocked") return "crawl-and-summary";
 	if (reason.cause === "robots") return "none";
 	if (reason.cause === "spend-capped") return "crawl-and-summary";

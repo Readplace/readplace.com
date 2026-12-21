@@ -116,6 +116,38 @@ describe("createPlaywrightConfig", () => {
 		);
 	});
 
+	it("runs tablet specs only on the one Android tablet project, so no spec runs twice", () => {
+		const shared = {
+			testMatch: "**/*.e2e-local.ts",
+			outputDir: "./test-results/local",
+			reportDir: "./playwright-report",
+			galleryDir: "./test-results/screenshot-gallery",
+			baseURL: undefined,
+			retries: 0,
+			headless: true,
+			video: "off",
+			launchOptions: undefined,
+			webServer: undefined,
+		} as const;
+		const desktopOnly = createPlaywrightConfig({ ...shared }).projects;
+		expect(desktopOnly?.map((project) => project.name)).toEqual(["chromium"]);
+		expect(desktopOnly?.[0]?.testIgnore).toBe("**/*.android-tablet.e2e-local.ts");
+
+		const projects = createPlaywrightConfig({ ...shared, androidTablet: true }).projects;
+		expect(projects?.map((project) => project.name)).toEqual(["chromium", "android-tablet-chrome"]);
+		expect(projects?.[0]?.testIgnore).toBe("**/*.android-tablet.e2e-local.ts");
+		expect(projects?.[1]?.testMatch).toBe("**/*.android-tablet.e2e-local.ts");
+		expect(projects?.[1]?.use).toMatchObject({
+			defaultBrowserType: "chromium",
+			viewport: { width: 601, height: 962 },
+			deviceScaleFactor: 1.33125,
+			isMobile: true,
+			hasTouch: true,
+		});
+		expect(projects?.[1]?.use?.userAgent).toContain("Android 9; SM-T395");
+		expect(projects?.[1]?.use?.userAgent).not.toContain("Mobile");
+	});
+
 	it("leaves the host platform out of a baseline's name, so one renderer owns one baseline", () => {
 		const shared = {
 			testMatch: "**/*-visual.e2e-local.ts",

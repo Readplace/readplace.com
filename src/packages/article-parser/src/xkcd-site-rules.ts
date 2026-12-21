@@ -36,7 +36,9 @@ export const xkcdSiteRules = {
 		if (srcset !== null && (!density || density.pathname !== base.pathname.replace(/(\.[a-z]+)$/i, "_2x$1"))) return undefined;
 		const socialImage = uniqueVisible(document, 'head > meta[property="og:image"]')?.getAttribute("content");
 		const declared = imageUrl(socialImage, documentUrl);
-		if (!declared || (declared.href !== base.href && declared.href !== density?.href)) return undefined;
+		const social = webUrl(socialImage, documentUrl);
+		const crop = social?.origin === IMAGE_ORIGIN && !social.pathname.startsWith("/comics/");
+		if (!crop && (!declared || (declared.href !== base.href && declared.href !== density?.href))) return undefined;
 
 		// The template publishes both the work and hotlink URLs below the panel.
 		const links = [...scope.querySelectorAll(":scope > a[href]")].filter((link) => !link.closest(HIDDEN));
@@ -95,7 +97,7 @@ function imageUrl(value: string | null | undefined, base: string): URL | undefin
 	return url;
 }
 
-function webUrl(value: string | null, base: string): URL | undefined {
+function webUrl(value: string | null | undefined, base: string): URL | undefined {
 	const url = value ? URL.parse(value, base) : null;
 	return url?.protocol === "http:" || url?.protocol === "https:" ? url : undefined;
 }

@@ -428,3 +428,26 @@ A separate check of newer status-index records found two possible additions on d
 No actionable category remained on the report. The run stopped before selecting a hypothesis and left the snapshot open. There were no attempts and zero unique verified recoveries. Recovery shares are n/a.
 
 The owner subsequently approved ignoring all 37 exact keys. The private list grew from 332 to 369 entries. After #1650 closed, the [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/49753606208) opened [#1655](https://github.com/Readplace/readplace.com/issues/1655) with one parse failure on a different key. None of the 37 returned. All 37 left scope by owner decision, with zero verified recoveries.
+
+## 20 December 2026, the rows on #1666
+
+The owner asked for every fixable category on [#1666](https://github.com/Readplace/readplace.com/issues/1666), however small. Five of its ten rows were fixed and verified by production recrawls on 20 December 2026. The other five are out of reach: a sign-in wall, a landing page the owner chose to ignore, and three pages that are not articles. Shares use the 5 unique verified recoveries.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| WeChat body hidden until scripts run | Yes | [7cb19b6](https://github.com/Readplace/readplace.com/commit/7cb19b660), not reverted | Both articles came back ready with their full text and images, and both summaries are ready. The page ships its body hidden and a script reveals it, so the parser now reveals it. | 40% (2 of 5) |
+| xkcd comic with a separately cropped social card | Yes | [e963d52](https://github.com/Readplace/readplace.com/commit/e963d5277), not reverted | The comic came back ready with its image, title text and permalink. Its summary was skipped because the text is too short, which is correct for a comic. | 20% (1 of 5) |
+| NVD CVE page rendered by scripts | Yes | [6c4797c](https://github.com/Readplace/readplace.com/commit/6c4797cfb), not reverted | The CVE page came back ready, built from the NVD API with its description, score, vector, weakness and references. It has fewer than 100 counted words, so the content judge selects it rather than the single-body rule. Its summary was skipped because the text is too short. | 20% (1 of 5) |
+| papr.space chapter loaded by scripts | Yes | [f77f4e7](https://github.com/Readplace/readplace.com/commit/f77f4e75a), not reverted | The chapter came back ready with its full text, and its summary is ready. The site's robots.txt disallows the page API this fix reads. | 20% (1 of 5) |
+
+## 21 December 2026, the rows on #1672
+
+The owner asked to work every category on [#1672](https://github.com/Readplace/readplace.com/issues/1672) that new code could fix. Of its 18 rows, five carried over from #1666 unchanged. Eight could not be fixed by any code: bot refusals, login walls, challenges, a DRM viewer, an e-paper app, and pages that are not articles. A government navigation hub (16) and two challenge-protected sites (2, 8) are not articles or refuse every egress path. The work went to the two PDF rows (9, 18). Unique verified recoveries were 0 of 18 and shares are n/a.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| PDF host answering HTTP 429 | Yes | [912d029](https://github.com/Readplace/readplace.com/commit/912d02909), not reverted | In production the tier-1 fetch now waits out a 429 and receives the PDF. Row 9 still failed because the host kept answering 429, then the comprehensive crawl fetched again and was refused. Blocked until the host stops rate-limiting our egress or a new egress path exists. | n/a |
+| PDF refetched after tier-1 had downloaded it | Yes | [ca44380](https://github.com/Readplace/readplace.com/commit/ca4438066), not reverted | The comprehensive crawl reused the 27.6 MB PDF that tier-1 staged instead of downloading it again. This was verified on row 18. Row 9 was not helped, because its tier-1 fetch never succeeded. | n/a |
+| Section-coverage rule copying its key stream on every lookup | Yes | [9734e08](https://github.com/Readplace/readplace.com/commit/9734e0852), not reverted | Row 18's 97-page OCR body used to exhaust the 900 s crawl timeout inside the parser. With this fix the crawl finished in 198 s and produced a 41,994-word candidate. Selection then dropped that candidate. The short link redirects to a Wayback snapshot of the PDF, and the identity guards from [eaa93a4](https://github.com/Readplace/readplace.com/commit/eaa93a404) refuse an archive source whose original is not the saved URL's. Lifting that needs an owner decision on canonical identity. | n/a |
+
+The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/50691593107) opened [#1674](https://github.com/Readplace/readplace.com/issues/1674) with 19 rows. All 18 keys from #1672 carried over with their outcomes unchanged. The one new row is a whole book in a page-flip viewer whose configuration is encoded and which serves no text layer. It is not an article, so it was ignored. No actionable category remained.

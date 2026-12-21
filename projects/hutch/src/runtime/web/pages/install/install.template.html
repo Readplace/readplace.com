@@ -25,7 +25,7 @@
         <a href="{{panel.app.cta.href}}" class="btn btn--primary install-page__download" data-test-cta="{{panel.app.cta.testId}}">{{panel.app.cta.label}}</a>
 
         <figure class="install-page__video-frame" data-test-video>
-          <video class="install-page__video" width="{{panel.app.demo.width}}" height="{{panel.app.demo.height}}" poster="{{panel.app.demo.poster}}" muted playsinline controls preload="none" aria-label="{{panel.app.demo.ariaLabel}}">
+          <video class="install-page__video" width="{{panel.app.demo.width}}" height="{{panel.app.demo.height}}" style="aspect-ratio: {{panel.app.demo.width}} / {{panel.app.demo.height}}" poster="{{panel.app.demo.poster}}" muted playsinline controls preload="none" aria-label="{{panel.app.demo.ariaLabel}}">
             {{#each panel.app.demo.sources}}
             <source src="{{src}}" type="{{type}}">
             {{/each}}
@@ -88,7 +88,7 @@
         <p class="install-page__unavailable" data-test-section="browser-unavailable">{{t "installPage.browser.unavailable" name=panel.browser.name}}</p>
         {{/if}}
         <figure class="install-page__video-frame install-page__video-frame--wide" data-test-video>
-          <video class="install-page__video" width="{{panel.browser.demo.width}}" height="{{panel.browser.demo.height}}" poster="{{panel.browser.demo.poster}}" muted playsinline controls preload="none" aria-label="{{panel.browser.demo.ariaLabel}}">
+          <video class="install-page__video" width="{{panel.browser.demo.width}}" height="{{panel.browser.demo.height}}" style="aspect-ratio: {{panel.browser.demo.width}} / {{panel.browser.demo.height}}" poster="{{panel.browser.demo.poster}}" muted playsinline controls preload="none" aria-label="{{panel.browser.demo.ariaLabel}}">
             {{#each panel.browser.demo.sources}}
             <source src="{{src}}" type="{{type}}">
             {{/each}}

@@ -21,8 +21,8 @@ import com.readplace.android.core.OfflineDownloadManifest
 import com.readplace.android.core.OfflineDownloadRun
 import com.readplace.android.core.OfflineReaderCopy
 import com.readplace.android.core.OfflineReaderPages
-import com.readplace.android.core.ReaderPageResponse
 import com.readplace.android.core.OfflineReadlistSnapshot
+import com.readplace.android.core.ReaderPageResponse
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.RefreshToken
 import com.readplace.android.core.ServerEndpoints
@@ -32,10 +32,15 @@ import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.SirenAction
 import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenKey
-import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.TokenStorage
 import com.readplace.android.core.TokenStore
+import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.UnseenSave
+import com.readplace.android.core.media.MediaUploadFailure
+import com.readplace.android.core.media.MediaUploadId
+import com.readplace.android.core.media.MediaUploadPhase
+import com.readplace.android.core.media.MediaUploadRecord
+import com.readplace.android.core.media.MediaUploadStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -148,6 +153,8 @@ class ReadingListViewModelTest {
 		automaticCaptureAttempts: AutomaticCaptureAttempts = AutomaticCaptureAttempts(EphemeralFlags()),
 		reportAutomaticCaptureFailure: (String) -> Unit = {},
 		drainUploadJobs: suspend () -> Unit = { throw AssertionError("no drain expected") },
+		uploads: MediaUploadStore = MediaUploadStore(folder.newFolder()),
+		retryUpload: (MediaUploadId) -> Unit = { throw AssertionError("no retry expected") },
 		downloadUnreadOffline: suspend (OfflineDownloadRequest, (OfflineDownloadProgress) -> Unit) -> OfflineDownloadOutcome = { _, _ ->
 			throw AssertionError("no offline download expected")
 		},
@@ -172,6 +179,8 @@ class ReadingListViewModelTest {
 			automaticCaptureAttempts = automaticCaptureAttempts,
 			reportAutomaticCaptureFailure = reportAutomaticCaptureFailure,
 			drainUploadJobs = drainUploadJobs,
+			uploads = uploads,
+			retryUpload = retryUpload,
 			downloadUnreadOffline = downloadUnreadOffline,
 			manifest = manifest,
 			onSessionExpired = onSessionExpired,
@@ -963,6 +972,118 @@ class ReadingListViewModelTest {
 	/** The server publishes the account href already carrying `?platform=ios`; the
 	 * app adds its own capability marker on top, so the page comes back chromeless
 	 * with a deep link the sheet can execute. Both markers must survive. */
+	@Test
+	fun `a row's reader and a collection link open with their own purpose`() = runTest {
+		val viewModel = viewModel()
+
+		viewModel.open(SirenLink(rel = listOf("save"), href = "/save", title = "Save a link"))
+
+		assertEquals(ReaderSheetPurpose.Page, viewModel.state.value.readerPresentation?.purpose)
+	}
+
+	@Test
+	fun `upload recovery opens the advertised href in the sheet as a recovery, with no row attached`() = runTest {
+		val viewModel = viewModel()
+
+		viewModel.openUploadRecovery(
+			SirenLink(rel = listOf("upload-again"), href = "/upload?utm_source=app-card&utm_medium=internal&utm_content=failed-card", title = null),
+		)
+
+		val presentation = checkNotNull(viewModel.state.value.readerPresentation)
+		assertEquals(
+			"${server.baseUrl}/upload?utm_source=app-card&utm_medium=internal&utm_content=failed-card&shell=app",
+			presentation.readerUrl,
+		)
+		assertEquals(ReaderSheetPurpose.UploadRecovery, presentation.purpose)
+		assertNull("the recovery names no article", presentation.articleId)
+	}
+
+	@Test
+	fun `a recovery sheet stays on its upload steps and closes on the return to the list, where a page sheet would load it`() = runTest {
+		val viewModel = viewModel()
+		val link = SirenLink(rel = listOf("upload-again"), href = "/upload", title = null)
+		viewModel.openUploadRecovery(link)
+		val recovery = checkNotNull(viewModel.state.value.readerPresentation)
+		viewModel.open(link)
+		val page = checkNotNull(viewModel.state.value.readerPresentation)
+		val decide = { presentation: ReaderPresentation, path: String ->
+			presentation.decideNavigation("${server.baseUrl}$path", true, false, presentation.readerUrl)
+		}
+
+		assertEquals(
+			listOf(ReaderNavigationDecision.Allow, ReaderNavigationDecision.Close, ReaderNavigationDecision.Allow),
+			listOf(decide(recovery, "/upload/abc/received"), decide(recovery, "/queue"), decide(page, "/queue")),
+		)
+	}
+
+	@Test
+	fun `a row's reader opens as an article`() = runTest {
+		server.handle { record ->
+			when (record.path) {
+				"/" -> Stub.redirect(to = "/queue")
+				"/queue" -> Stub.json(200, Fixtures.collection(listOf(Fixtures.article("a1"))))
+				else -> Stub.json(404, "{}")
+			}
+		}
+		val viewModel = viewModel()
+		viewModel.refresh()
+
+		viewModel.openReader(viewModel.state.value.articles.single())
+
+		assertEquals(ReaderSheetPurpose.Article, viewModel.state.value.readerPresentation?.purpose)
+	}
+
+	@Test
+	fun `closing a recovery sheet after Continue keeps the unread tab and depth, shows the new upload and keeps the failed one`() = runTest {
+		assertEquals(listOf("n1", "f1", "u2", "u3", "u4"), idsAfterRecovery(continued = true))
+	}
+
+	@Test
+	fun `closing a recovery sheet before Continue shows nothing new`() = runTest {
+		assertEquals(listOf("f1", "u2", "u3", "u4"), idsAfterRecovery(continued = false))
+	}
+
+	private suspend fun TestScope.idsAfterRecovery(continued: Boolean): List<String> {
+		var uploaded = false
+		server.handle { record ->
+			val query = record.request.url.query.orEmpty()
+			when {
+				record.path == "/" -> Stub.redirect(to = "/queue?status=unread")
+				record.path == "/queue" && query.contains("page=2") ->
+					Stub.json(
+						200,
+						Fixtures.collection(
+							listOf(Fixtures.article("u3"), Fixtures.article("u4")),
+							page = 2,
+							tabsJson = Fixtures.statusTabs(current = "unread"),
+						),
+					)
+				record.path == "/queue" -> {
+					val first = if (uploaded) listOf("n1", "f1", "u2") else listOf("f1", "u2")
+					Stub.json(
+						200,
+						Fixtures.collection(first.map { Fixtures.article(it) }, extraLinks = NEXT_LINK, tabsJson = Fixtures.statusTabs(current = "unread")),
+					)
+				}
+				else -> Stub.json(404, "{}")
+			}
+		}
+		val viewModel = viewModel()
+		viewModel.refresh()
+		viewModel.loadMore()
+		assertEquals("precondition: two pages of the unread tab", listOf("f1", "u2", "u3", "u4"), viewModel.articleIds)
+		val tab = viewModel.selectedTabHref
+
+		viewModel.openUploadRecovery(SirenLink(rel = listOf("upload-again"), href = "/upload", title = null))
+		uploaded = continued
+		viewModel.closeReader()
+		viewModel.handleWebSheetDismissal()
+
+		assertEquals("the tab is kept", tab, viewModel.selectedTabHref)
+		assertNull(viewModel.state.value.readerPresentation)
+		return viewModel.articleIds
+	}
+
 	@Test
 	fun `open(link) keeps the server's own query and adds the app-shell marker`() = runTest {
 		val viewModel = viewModel()
@@ -6145,6 +6266,74 @@ class ReadingListViewModelTest {
 		 * valid JSON. */
 		fun accountLockedError(): String =
 			"""{ "class": ["error"], "properties": { "messages": [{ "type": "warning", "content": { "type": "text/html", "body": "$LOCKED_MESSAGE" } }] } }"""
+	}
+
+
+	private fun MediaUploadStore.saved(): MediaUploadRecord {
+		val record = create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, now = 0)
+		return checkNotNull(update(record.id) { it.copy(phase = MediaUploadPhase.DONE, scheduled = true) })
+	}
+
+	@Test
+	fun `an upload that is saved with the app open reloads the list once`() = runTest {
+		server.handle(markReadHandler { Stub.redirect(to = "/queue") })
+		val uploads = MediaUploadStore(folder.newFolder())
+		val viewModel = viewModel(uploads = uploads)
+		viewModel.refresh()
+		val running = uploads.create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, now = 0)
+		runCurrent()
+		assertEquals(1, firstPageReads())
+
+		uploads.update(running.id) { it.copy(phase = MediaUploadPhase.DONE) }
+		runCurrent()
+		uploads.update(running.id) { it.copy(scheduled = true) }
+		runCurrent()
+
+		assertEquals("the saved upload re-reads the first page once, however often its record changes", 2, firstPageReads())
+		assertEquals(listOf(MediaUploadLine.Saved(running.id, "talk.mp3", "Saved")), viewModel.state.value.mediaUploads)
+	}
+
+	@Test
+	fun `an upload already saved when the list opens does not reload it again`() = runTest {
+		server.handle(markReadHandler { Stub.redirect(to = "/queue") })
+		val uploads = MediaUploadStore(folder.newFolder())
+		uploads.saved()
+		val viewModel = viewModel(uploads = uploads)
+		viewModel.refresh()
+		runCurrent()
+
+		assertEquals(1, firstPageReads())
+		assertEquals(1, viewModel.state.value.mediaUploads.size)
+	}
+
+	@Test
+	fun `a failed upload is still shown after a restart until it is dismissed`() = runTest {
+		val directory = folder.newFolder()
+		val before = MediaUploadStore(directory)
+		val record = before.create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, now = 0)
+		before.update(record.id) {
+			it.copy(phase = MediaUploadPhase.FAILED, failure = MediaUploadFailure.FILE_UNREADABLE)
+		}
+		val after = MediaUploadStore(directory)
+		val viewModel = viewModel(uploads = after)
+		runCurrent()
+		assertEquals(listOf(record.id), viewModel.state.value.mediaUploads.map { it.id })
+
+		viewModel.dismissUpload(record.id)
+		runCurrent()
+
+		assertEquals(emptyList<MediaUploadLine>(), viewModel.state.value.mediaUploads)
+		assertTrue(MediaUploadStore(directory).records.isEmpty())
+	}
+
+	@Test
+	fun `Try again hands the upload to the retry`() = runTest {
+		val retried = mutableListOf<MediaUploadId>()
+		val viewModel = viewModel(retryUpload = { retried += it })
+
+		viewModel.tryUploadAgain(MediaUploadId("u1"))
+
+		assertEquals(listOf(MediaUploadId("u1")), retried)
 	}
 
 	private companion object {

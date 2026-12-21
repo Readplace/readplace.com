@@ -187,6 +187,7 @@ function initPipeline(tier1: CrawlAndFinalizeResult) {
 		delay: async () => {},
 		crawlAndFinalizeArticle: async () => tier1,
 		emitSimpleCrawlUnsupported: async ({ unsupportedReason, saveAttemptId }) => { deferredReasons.push({ unsupportedReason, saveAttemptId }); },
+		stagePdf: async () => { throw new Error("stagePdf invoked unexpectedly"); },
 		putTierSource: async (params) => params.metadata,
 		updateFetchTimestamp: async () => {},
 		transitionAndPersist,

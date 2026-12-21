@@ -105,6 +105,8 @@ export const enUS = {
 			highlighted: "This passage is highlighted:",
 			absent: "This passage wasn't highlighted when Readplace checked:",
 			unconfirmed: "Readplace couldn't check this highlight. Try again when you're online.",
+			retryUnsure: "Readplace still couldn't confirm this highlight:",
+			retryAbsent: "Trying again didn't save this passage. Select it again later to highlight it:",
 			retry: "Try again",
 			dismiss: "Dismiss",
 			refused: {
@@ -129,9 +131,15 @@ export const enUS = {
 			copy: "Copy highlight",
 			copied: "Highlight copied",
 			copyFailed: "Couldn't copy the highlight. Select its text to copy it.",
+			copyFailedTouch: "Couldn't copy the highlight. Open it again and choose Select text to copy it.",
+			selectText: "Select text",
 			share: "Share highlight",
 			shareTargets: "Share highlight",
 			quote: "“{quote}”",
+		},
+		highlightSelecting: {
+			hint: "Touch and hold a word to select it.",
+			done: "Done",
 		},
 		highlightsRail: {
 			title: "Highlights",

@@ -25,6 +25,7 @@ fun AgeRefusedScreen(text: String) {
 		Box(modifier = Modifier.fillMaxSize().padding(40.dp), contentAlignment = Alignment.Center) {
 			Text(
 				text = text,
+				modifier = Modifier.contentMeasure(ContentMeasure.FORM, gutter = 0.dp),
 				style = MaterialTheme.typography.titleMedium,
 				textAlign = TextAlign.Center,
 			)
@@ -35,7 +36,7 @@ fun AgeRefusedScreen(text: String) {
 @Composable
 fun AgeVerificationPrompt(onOpenPlay: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
 	Surface(
-		modifier = modifier.fillMaxWidth().padding(16.dp),
+		modifier = modifier.contentMeasure(ContentMeasure.FORM, gutter = AGE_PROMPT_GUTTER).padding(AGE_PROMPT_GUTTER),
 		shape = MaterialTheme.shapes.large,
 		tonalElevation = 6.dp,
 		shadowElevation = 6.dp,
@@ -53,3 +54,5 @@ fun AgeVerificationPrompt(onOpenPlay: () -> Unit, onDismiss: () -> Unit, modifie
 		}
 	}
 }
+
+private val AGE_PROMPT_GUTTER = 16.dp

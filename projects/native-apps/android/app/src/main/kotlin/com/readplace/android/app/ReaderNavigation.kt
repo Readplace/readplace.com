@@ -25,6 +25,8 @@ sealed interface ReaderNavigationDecision {
 	data class OpenExternally(val url: String) : ReaderNavigationDecision
 }
 
+typealias ReaderNavigationRule = (url: String, isMainFrame: Boolean, isLinkActivated: Boolean, currentUrl: String?) -> ReaderNavigationDecision
+
 /**
  * Decides what the Android reader does with each navigation, kept UI-free so the
  * rules are unit-tested directly. The `WebViewClient` is the only untested glue (an

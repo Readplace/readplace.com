@@ -399,7 +399,7 @@ describe("renderReaderReady highlight share", () => {
 		};
 	}
 
-	function shareButton(input: { html: string; highlight: Highlight; thresholdBytes?: number }): Element {
+	function shareButton(input: { html: string; highlight: Highlight; thresholdBytes?: number; share?: typeof SHARE }): Element {
 		const doc = parse(
 			renderReaderReady({
 				presentation: "article",
@@ -407,7 +407,7 @@ describe("renderReaderReady highlight share", () => {
 				url: TEST_READER_URL,
 				appOrigin: APP_ORIGIN,
 				content: articleBody(input.html),
-				highlights: { rows: [input.highlight], canonicalContentHash: "hash", scope: SCOPE, share: SHARE },
+				highlights: { rows: [input.highlight], canonicalContentHash: "hash", scope: SCOPE, share: input.share ?? SHARE },
 			}).html,
 		);
 		const panel = doc.querySelector(`[data-highlight-popover="${SHARE_ID}"]`);
@@ -428,6 +428,36 @@ describe("renderReaderReady highlight share", () => {
 			"“Wait — then go.”",
 			`${tagged}#:~:text=Wait%20%E2%80%94%20then%20go.`,
 		]);
+	});
+
+	it("shares the Farewell highlight with its unique opening on native and WhatsApp and its full range on X", () => {
+		const passage = "As AI continues to spread through your lives, you will find that controlling the models you use gradually transforms from an issue of Free Speech into an issue of Free Thought. AI will be the lens through which you see the world, not just a tool for getting things done. The fight for the ability to shape that lens yourself is nothing less than the fight for the humanity in you.";
+		const html = `<p>${passage}</p>`;
+		const url = "https://readplace.com/view/github.com/p-e-w/heretic/issues/601";
+		const button = shareButton({
+			html,
+			highlight: highlightOf({ html, exact: passage }),
+			share: { ...SHARE, title: "Farewell", sharing: { kind: "view", url } },
+		});
+		const panel = button.closest("[data-highlight-popover]");
+		assert(panel);
+		const whatsapp = panel.querySelector('[data-highlight-share-target="whatsapp"]');
+		const x = panel.querySelector('[data-highlight-share-target="x"]');
+		assert(whatsapp && x);
+		const opening = "#:~:text=As%20AI%20continues%20to%20spread%20through";
+		const full = `${opening},fight%20for%20the%20humanity%20in%20you.`;
+		const link = (medium: string) =>
+			`${url}?utm_source=highlight-share&utm_medium=${medium}&utm_campaign=reader-internal&utm_content=reader-view`;
+
+		expect(button.getAttribute("data-share-text")).toBe(`“${passage}”`);
+		expect(button.getAttribute("data-share-url")).toBe(link("native-share") + opening);
+		expect(whatsapp.getAttribute("href")).toBe(
+			`https://wa.me/?text=${encodeURIComponent(`“${passage}”\nFarewell ${link("whatsapp")}${opening}`)}`,
+		);
+		expect(x.getAttribute("href")).toBe(
+			`https://x.com/intent/post?url=${encodeURIComponent(link("x") + full)}&text=${encodeURIComponent(`“${passage}”\nFarewell`)}`,
+		);
+		expect([button, whatsapp, x].map((item) => item.getAttribute("data-share-fragment"))).toEqual(["true", "true", "true"]);
 	});
 
 	it("shares an edited highlight's current passage and its fragment", () => {

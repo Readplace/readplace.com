@@ -4,6 +4,7 @@ import { isChapterSectionId, isPrivateItemUrl } from "@packages/domain/article";
 import { collectTextChunks, normaliseText } from "@packages/domain/article/highlight";
 import { withInternalTracking } from "@packages/web-shell";
 import { parseFragmentRoot } from "../parse-fragment-root";
+import type { SectionHighlights } from "./section-highlights";
 import { z } from "zod";
 
 export const READER_SECTION_PAGE_THRESHOLD_BYTES = 5_380_000;
@@ -20,6 +21,7 @@ export type ReaderSectionRequest = z.infer<typeof ReaderSectionQuery>;
 export interface ReaderSectionInput {
 	requested: ReaderSectionRequest;
 	book?: PreparedBookSection;
+	highlights?: SectionHighlights;
 	readerPath: string;
 	thresholdBytes: number;
 }

@@ -8,4 +8,4 @@ Pagination sits **below** the list card, outside it. The leading edge states the
 - **Ends.** Previous/Next are [quiet](../iconography/buttons.md#quiet-controls) text links carrying `chevron-left`/`chevron-right` at 16px (`1em` of the label) with a 4px gap; an enabled end's chevron is `--foreground`. Both always render: a disabled end is `aria-disabled` text wholly in `--muted-foreground` with no hover, so the numbers never shift.
 - **Numbers.** Each is a 36px square target with 8px (`--radius`) corners that hovers to a `--card` fill and `--foreground` ink. The current page is not a link: it carries `aria-current="page"` as a `--card` cell with a 1px `--border` and 600 `--foreground`.
 - **Gaps.** A gap is the `ellipsis` glyph with `…` as `.sr-only` text.
-- **Layout.** The range and the controls sit 24px apart on one row; at `max-width: 600px` the range takes its own row and the controls wrap.
+- **Layout.** The range and the controls sit 24px apart on one row; at `max-width: 767px` the range takes its own row and the controls wrap.

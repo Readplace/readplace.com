@@ -66,6 +66,7 @@ import java.io.ByteArrayInputStream
 @Composable
 fun ReaderWebView(
 	url: String,
+	decideNavigation: ReaderNavigationRule,
 	cookies: List<Cookie>,
 	cacheMode: ReaderCacheMode,
 	offlineSource: ReaderOfflineSource,
@@ -153,6 +154,7 @@ fun ReaderWebView(
 				webViewClient = ReaderNavigationClient(
 					load = load,
 					readerUrl = url,
+					decideNavigation = decideNavigation,
 					cacheMode = cacheMode,
 					offlineSource = offlineSource,
 					onClose = onClose,
@@ -311,6 +313,7 @@ private fun enqueueArticleDownload(
 private class ReaderNavigationClient(
 	private val load: ReaderLoadReporter,
 	private val readerUrl: String,
+	private val decideNavigation: ReaderNavigationRule,
 	private val cacheMode: ReaderCacheMode,
 	private val offlineSource: ReaderOfflineSource,
 	private val onClose: () -> Unit,
@@ -329,11 +332,7 @@ private class ReaderNavigationClient(
 	}
 
 	override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-		val decision = ReaderNavigation.decide(
-			url = request.url.toString(),
-			isLinkActivated = request.hasGesture(),
-			currentUrl = view.url,
-		)
+		val decision = decideNavigation(request.url.toString(), request.isForMainFrame, request.hasGesture(), view.url)
 		return when (decision) {
 			ReaderNavigationDecision.Allow -> false
 			// Not overridden, so the WebView loads it and its DownloadListener

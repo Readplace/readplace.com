@@ -1,7 +1,8 @@
-import { nativeSurfaceOf } from "@packages/web-shell";
+import { isNativeSurface, nativeSurfaceOf } from "@packages/web-shell";
 import assert from "node:assert";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
+	type CandidateId,
 	HIGHLIGHT_NOTE_MAX_LENGTH,
 	HighlightIdSchema,
 	HighlightNoteSchema,
@@ -27,11 +28,15 @@ import {
 	pushesHistory,
 	renderHighlightNoteCreateForm,
 } from "../../shared/article-body/highlights/highlight-note-dialog.component";
+import type { SaveAttempt } from "../../shared/article-body/highlights/create-reader-highlight";
 import type { HighlightRefusal } from "../../shared/article-body/highlights/highlight-toolbar.component";
 import { prepareReaderContent, WHOLE_DOCUMENT_SECTION } from "../../shared/article-body/reader-slot/reader-content";
 import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
 import { highlightSectionStarts, type ReaderSectionInput, readerSectionSplitFor } from "../../shared/article-body/reader-slot/section-pages";
 import { servedContentHash } from "../../shared/article-body/reader-slot/served-content-hash";
+import { bookContentHash } from "../../shared/article-body/reader-slot/section-highlights";
+import { OFFLINE_REQUEST_HEADER } from "../../shared/offline-reader/offline-cache";
+import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
 import {
 	highlightActionUrl,
 	highlightNoteLocation,
@@ -52,8 +57,15 @@ const CreateHighlightBodySchema = z
 		note: HighlightNoteSchema.optional(),
 		answer: z.literal("dialog").optional(),
 		after: z.enum(["", "note"]).optional(),
+		attempt: z.union([z.literal(""), HighlightIdSchema]).optional(),
+		intent: z.enum(["", "recover"]).optional(),
 	})
 	.refine((body) => body.start <= body.end);
+
+function saveAttemptOf(body: z.infer<typeof CreateHighlightBodySchema>): SaveAttempt {
+	if (body.attempt === undefined || body.attempt === "") return { kind: "untracked" };
+	return { kind: body.intent === "recover" ? "recovery" : "gesture", attemptId: body.attempt };
+}
 
 const HIGHLIGHT_CREATE_PATH = new RegExp(`^${READLIST_PATH}/[^/]+/highlights$`);
 
@@ -123,10 +135,18 @@ function scopeForMark(input: {
 	};
 }
 
+interface HighlightSource {
+	text: string;
+	contentHash: string;
+	candidateId: CandidateId | undefined;
+	starts: readonly number[];
+}
+
 export function initHighlightRoutes(
 	deps: Pick<
 		ReadlistDependencies,
 		| "readArticleContent"
+		| "readBookHighlightSource"
 		| "readCanonicalSnapshot"
 		| "createReaderHighlight"
 		| "deleteHighlight"
@@ -145,6 +165,46 @@ export function initHighlightRoutes(
 	},
 ): Router {
 	const router = express.Router();
+
+	const preparedSourceFor = async (req: Request, article: SavedArticle): Promise<HighlightSource | undefined> => {
+		if (article.metadata.wordCount < BOOK_MINIMUM_WORDS || isNativeSurface(req) || req.get(OFFLINE_REQUEST_HEADER) === "1") return undefined;
+		const book = await deps.readBookHighlightSource(article.url);
+		if (book === undefined) return undefined;
+		const identity = bookContentHash({ snapshot: await deps.readCanonicalSnapshot(article.url), index: book.index });
+		if (identity === undefined) return undefined;
+		return { text: book.text, ...identity, starts: book.index.ranges.map(({ start }) => start) };
+	};
+
+	const highlightSourceFor = async (input: {
+		req: Request;
+		article: SavedArticle;
+		section: ReaderSectionInput;
+	}): Promise<HighlightSource | undefined> => {
+		const { req, article, section } = input;
+		const prepared = await preparedSourceFor(req, article);
+		if (prepared !== undefined) return prepared;
+		const stored = await deps.readArticleContent({ url: article.url, viewer: viewerFor(req.userId) });
+		if (stored.kind !== "article") return undefined;
+		const whole = prepareReaderContent({
+			content: stored.body,
+			appOrigin: deps.appOrigin,
+			url: article.url,
+			presentation: readerPresentationFor(article.url),
+			section: WHOLE_DOCUMENT_SECTION,
+		});
+		const starts = highlightSectionStarts({
+			html: whole.html,
+			split: readerSectionSplitFor(article.url),
+			thresholdBytes: section.thresholdBytes,
+		});
+		const snapshot = await deps.readCanonicalSnapshot(article.url);
+		return {
+			text: whole.text,
+			contentHash: snapshot?.canonicalContentHash ?? servedContentHash(whole.text),
+			candidateId: snapshot?.canonicalCandidateId,
+			starts,
+		};
+	};
 
 	const ownedArticleOf = async (
 		req: Request<{ id: string }>,
@@ -219,42 +279,27 @@ export function initHighlightRoutes(
 				await refuse("too-long");
 				return;
 			}
-			const stored = await deps.readArticleContent({
-				url: article.url,
-				viewer: viewerFor(userId),
-			});
-			if (stored.kind !== "article") {
+			const section = reader.readerSectionFor(req, article);
+			const source = await highlightSourceFor({ req, article, section });
+			if (source === undefined) {
 				await refuse("passage-changed");
 				return;
 			}
-			const prepared = prepareReaderContent({
-				content: stored.body,
-				appOrigin: deps.appOrigin,
-				url: article.url,
-				presentation: readerPresentationFor(article.url),
-				section: WHOLE_DOCUMENT_SECTION,
-			});
-			const section = reader.readerSectionFor(req, article);
-			const starts = highlightSectionStarts({
-				html: prepared.html,
-				split: readerSectionSplitFor(article.url),
-				thresholdBytes: section.thresholdBytes,
-			});
+			const { starts } = source;
 			// Appending pages keeps the form and the selection relative to the opening section.
 			const opened = section.requested ?? 1;
 			const offset = starts[opened - 1] ?? 0;
-			const snapshot = await deps.readCanonicalSnapshot(article.url);
 			const outcome = await deps.createReaderHighlight({
-				text: prepared.text,
-				contentHash:
-					snapshot?.canonicalContentHash ?? servedContentHash(prepared.text),
-				candidateId: snapshot?.canonicalCandidateId,
+				text: source.text,
+				contentHash: source.contentHash,
+				candidateId: source.candidateId,
 				userId,
 				url: ArticleResourceUniqueId.parse(article.url).value,
 				exact: body.data.exact,
 				start: body.data.start + offset,
 				end: body.data.end + offset,
 				note: body.data.note,
+				attempt: saveAttemptOf(body.data),
 			});
 			if (
 				outcome.status === "passage-changed" ||

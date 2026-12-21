@@ -24,6 +24,7 @@ function createRun(overrides: Partial<RunCrawlFromTier1Deps> = {}) {
 	const run = initRunCrawlFromTier1({
 		verifyWrapperSource: async ({ articleUrl, sourceUrl }) => ({ originalUrl: articleUrl, sourceUrl }),
 		resolveOriginalUrl: async (url) => url,
+		stagePdf: async () => { throw new Error("stagePdf invoked unexpectedly"); },
 		crawlAndFinalizeArticle: async () => fetchedResult,
 		emitSimpleCrawlUnsupported: async (params) => {
 			unsupported.push(params);

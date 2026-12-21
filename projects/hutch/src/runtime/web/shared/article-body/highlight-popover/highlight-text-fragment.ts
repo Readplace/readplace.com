@@ -65,7 +65,12 @@ function directive(terms: FragmentTerms): string {
 	return `#:~:text=${parts.join(",")}`;
 }
 
-export function highlightTextFragment(input: { pageText: string; place: TextRange }): string | undefined {
+export interface HighlightTextFragment {
+	full: string;
+	opening: string | undefined;
+}
+
+export function highlightTextFragment(input: { pageText: string; place: TextRange }): HighlightTextFragment | undefined {
 	const { pageText, place } = input;
 	const raw = pageText.slice(place.start, place.end);
 	const passageStart = place.start + (raw.length - raw.trimStart().length);
@@ -73,11 +78,15 @@ export function highlightTextFragment(input: { pageText: string; place: TextRang
 	const words = termsOf(raw);
 	const folded = foldForSearch(pageText);
 	const bare: FragmentTerms = { prefix: undefined, ...words, suffix: undefined };
-	if (firstMatchStart({ folded, terms: bare }) === passageStart) return directive(bare);
+	if (firstMatchStart({ folded, terms: bare }) === passageStart) {
+		const unique = folded.lastIndexOf(foldForSearch(words.start)) === passageStart;
+		return { full: directive(bare), opening: unique ? directive({ ...bare, end: undefined }) : undefined };
+	}
 	const withContext: FragmentTerms = {
 		prefix: contextBefore({ pageText, at: passageStart }),
 		...words,
 		suffix: contextAfter({ pageText, at: passageEnd }),
 	};
-	return firstMatchStart({ folded, terms: withContext }) === passageStart ? directive(withContext) : undefined;
+	if (firstMatchStart({ folded, terms: withContext }) !== passageStart) return undefined;
+	return { full: directive(withContext), opening: undefined };
 }

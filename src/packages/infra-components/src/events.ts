@@ -233,6 +233,16 @@ export const ArticleFiledIntoReadlistEvent = defineEvent({
 	detailSchema: z.object({ userId: UserIdSchema, readlist: z.string(), url: z.string(), source: ReadlistFitSourceSchema }),
 });
 
+const StagedPdfReference = z.object({
+	key: z.string(),
+	httpStatus: z.number().int(),
+	finalUrl: z.string().optional(),
+	etag: z.string().optional(),
+	lastModified: z.string().optional(),
+});
+
+export type StagedPdfReference = z.infer<typeof StagedPdfReference>;
+
 /** Irreversible fact: the simple crawl reported `unsupported` for a URL.
  * Published by `save-link-work` (initial save / recrawl) and by the
  * `stale-check` Lambda (freshness refresh), so the publishing Lambda's
@@ -253,19 +263,12 @@ export const SimpleCrawlUnsupportedEvent = defineEvent({
 		previousBodyHash: z.string().optional(),
 		unsupportedReason: z.enum(["non-html-content", "paywall", "javascript-required", "blocked", "http2-stream-reset"]).optional(),
 		finalUrl: ObservedFetchTarget.optional(),
+		stagedPdf: StagedPdfReference.optional(),
 	}),
 });
 export type SimpleCrawlUnsupportedDetail = z.infer<
 	typeof SimpleCrawlUnsupportedEvent.detailSchema
 >;
-
-const StagedPdfReference = z.object({
-	key: z.string(),
-	httpStatus: z.number().int(),
-	finalUrl: z.string().optional(),
-	etag: z.string().optional(),
-	lastModified: z.string().optional(),
-});
 
 /** Async dispatch of the comprehensive crawl (PDF extraction) path.
  * Dispatched by the `simple-crawl-unsupported-policy` Lambda in reaction

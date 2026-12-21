@@ -1,4 +1,4 @@
-import { candidateKeys, cellTriple, codeKey, countKey, indexOfKey, normalise, stream, tokenCount } from "./text-keys";
+import { candidateKeys, cellTriple, codeKey, countKey, indexOfKey, keyStream, normalise, stream, tokenCount } from "./text-keys";
 
 describe("normalise", () => {
 	it("folds compatibility forms, case, punctuation and symbols, and collapses whitespace", () => {
@@ -55,33 +55,33 @@ describe("stream", () => {
 				{ kind: "text", text: "—" },
 				{ kind: "code", text: "x = 1" },
 				{ kind: "text", text: "Second run" },
-			]),
+			]).text,
 		).toBe("first run second run");
 	});
 });
 
 describe("indexOfKey", () => {
 	it("matches a word-script key only on word boundaries", () => {
-		expect(indexOfKey({ stream: "install npm installer npm install", key: "npm install", from: 0 })).toBe(22);
+		expect(indexOfKey({ stream: keyStream("install npm installer npm install"), key: "npm install", from: 0 })).toBe(22);
 	});
 
 	it("starts searching at the given position", () => {
-		expect(indexOfKey({ stream: "a b a b", key: "a b", from: 1 })).toBe(4);
+		expect(indexOfKey({ stream: keyStream("a b a b"), key: "a b", from: 1 })).toBe(4);
 	});
 
 	it("matches a CJK key anywhere", () => {
-		expect(indexOfKey({ stream: "前置き設定を開く", key: "設定を開く", from: 0 })).toBe(3);
+		expect(indexOfKey({ stream: keyStream("前置き設定を開く"), key: "設定を開く", from: 0 })).toBe(3);
 	});
 
 	it("answers -1 when the key is absent", () => {
-		expect(indexOfKey({ stream: "a b", key: "c", from: 0 })).toBe(-1);
+		expect(indexOfKey({ stream: keyStream("a b"), key: "c", from: 0 })).toBe(-1);
 	});
 });
 
 describe("countKey", () => {
 	it("counts every occurrence, overlapping ones included", () => {
-		expect(countKey({ stream: "a a a", key: "a a" })).toBe(2);
-		expect(countKey({ stream: "b", key: "a" })).toBe(0);
+		expect(countKey({ stream: keyStream("a a a"), key: "a a" })).toBe(2);
+		expect(countKey({ stream: keyStream("b"), key: "a" })).toBe(0);
 	});
 });
 

@@ -75,6 +75,7 @@ describe("a tracker link whose publisher blocked the free crawl", () => {
 			resolveOriginalUrl: async (url) => url,
 			crawlAndFinalizeArticle: async () => ({ status: "blocked", httpStatus: 403, finalUrl: PUBLISHER }),
 			emitSimpleCrawlUnsupported: initEmitSimpleCrawlUnsupported({ publishEvent }),
+			stagePdf: async () => { throw new Error("stagePdf invoked unexpectedly"); },
 			putTierSource: async (params) => params.metadata,
 			updateFetchTimestamp: async () => {},
 			transitionAndPersist: async () => {},

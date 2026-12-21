@@ -1,5 +1,6 @@
 import { DocumentLandingPageError } from "./document-landing-page";
 import { createCrawlBudget } from "./crawl-budget";
+import { CurlFetchFailure } from "./curl-fetch";
 import { withRateLimitRetry } from "./rate-limit-retry";
 import { TransportLadderFailure } from "./transport-ladder-failure";
 
@@ -111,4 +112,88 @@ it("preserves document recovery evidence when a retry after 429 rejects a landin
 
 	await expect(retry(url, request())).rejects.toBe(error);
 	expect(innerFetch).toHaveBeenCalledTimes(2);
+});
+
+describe("a ladder that failed after only a 429", () => {
+	function curlExit(code: number | string) {
+		return new CurlFetchFailure({ url: "https://example.com/a.pdf", error: Object.assign(new Error(`curl failed: ${code}`), { code }) });
+	}
+
+	function failureAfter(escalatedStatuses: readonly number[], curlError: Error = curlExit(60)) {
+		return new TransportLadderFailure({
+			legs: [{ leg: "h2", elapsedMs: 5, code: "ERR_SSL_BAD_EXTENSION" }, { leg: "curl", elapsedMs: 5 }],
+			escalatedStatuses,
+			error: curlError,
+			previousErrors: [Object.assign(new Error("bad extension"), { code: "ERR_SSL_BAD_EXTENSION" })],
+			retryDisposition: "unclassified",
+		});
+	}
+
+	it("waits and retries when every escalated status was 429", async () => {
+		const innerFetch = jest.fn()
+			.mockRejectedValueOnce(failureAfter([429]))
+			.mockResolvedValueOnce(new Response("%PDF", { status: 200 }));
+		const response = await withRateLimitRetry(innerFetch, { delaysMs: [0] })("https://example.com/a.pdf", request());
+
+		expect(response.status).toBe(200);
+		expect(innerFetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("returns a later 429 when the retry is rate-limited again", async () => {
+		const innerFetch = jest.fn()
+			.mockRejectedValueOnce(failureAfter([429]))
+			.mockResolvedValueOnce(new Response("again", { status: 429 }));
+		const response = await withRateLimitRetry(innerFetch, { delaysMs: [0] })("https://example.com/a.pdf", request());
+
+		expect(response.status).toBe(429);
+	});
+
+	it("rethrows the original failure when the retry fails too", async () => {
+		const original = failureAfter([429]);
+		const innerFetch = jest.fn().mockRejectedValueOnce(original).mockRejectedValueOnce(failureAfter([]));
+
+		await expect(withRateLimitRetry(innerFetch, { delaysMs: [0] })("https://example.com/a.pdf", request())).rejects.toBe(original);
+	});
+
+	it("rethrows the original failure when no retry is configured", async () => {
+		const original = failureAfter([429]);
+		const innerFetch = jest.fn().mockRejectedValueOnce(original);
+
+		await expect(withRateLimitRetry(innerFetch, { delaysMs: [] })("https://example.com/a.pdf", request())).rejects.toBe(original);
+		expect(innerFetch).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([[[403]], [[429, 403]], [[]]])("does not retry a failure after statuses %j", async (statuses) => {
+		const original = failureAfter(statuses);
+		const innerFetch = jest.fn().mockRejectedValueOnce(original);
+
+		await expect(withRateLimitRetry(innerFetch, { delaysMs: [0] })("https://example.com/a.pdf", request())).rejects.toBe(original);
+		expect(innerFetch).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		{ label: "a missing curl binary", curlError: curlExit("ENOENT") },
+		{ label: "an unknown failure", curlError: new Error("programming failure") },
+	])("does not retry when a leg failed with $label", async ({ curlError }) => {
+		const original = failureAfter([429], curlError);
+		const innerFetch = jest.fn().mockRejectedValueOnce(original);
+
+		await expect(withRateLimitRetry(innerFetch, { delaysMs: [0] })("https://example.com/a.pdf", request())).rejects.toBe(original);
+		expect(innerFetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not retry a 429 failure that carries document landing-page evidence", async () => {
+		const url = "https://publisher.example/archive/report.pdf";
+		const original = new TransportLadderFailure({
+			legs: [],
+			escalatedStatuses: [429],
+			previousErrors: [new DocumentLandingPageError({ requestedUrl: url, landingPageUrl: "https://publisher.example/archive/" })],
+			error: new Error("landing page"),
+			retryDisposition: "recoverable",
+		});
+		const innerFetch = jest.fn().mockRejectedValueOnce(original);
+
+		await expect(withRateLimitRetry(innerFetch, { delaysMs: [0] })(url, request())).rejects.toBe(original);
+		expect(innerFetch).toHaveBeenCalledTimes(1);
+	});
 });

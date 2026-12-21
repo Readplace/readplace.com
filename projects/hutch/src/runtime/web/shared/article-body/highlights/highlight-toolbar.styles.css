@@ -1,8 +1,5 @@
 .article-highlight {
-  background-color: light-dark(
-    color-mix(in srgb, var(--color-highlight) 25%, transparent),
-    color-mix(in srgb, var(--color-highlight) 30%, transparent)
-  );
+  background-color: var(--highlight-tint);
   color: inherit;
   border-radius: 2px;
   cursor: pointer;
@@ -11,10 +8,7 @@
 }
 
 ::highlight(highlight-note-draft) {
-  background-color: light-dark(
-    color-mix(in srgb, var(--color-highlight) 25%, transparent),
-    color-mix(in srgb, var(--color-highlight) 30%, transparent)
-  );
+  background-color: var(--highlight-tint);
 }
 
 .article-highlight--note-end::after {
@@ -59,10 +53,7 @@
 }
 
 ::highlight(highlight-pending) {
-  background-color: light-dark(
-    color-mix(in srgb, var(--color-highlight) 25%, transparent),
-    color-mix(in srgb, var(--color-highlight) 30%, transparent)
-  );
+  background-color: var(--highlight-tint);
 }
 
 main:has(.highlight-toolbar__form.htmx-request:not([data-highlight-pending])) .article-body__content {
@@ -99,9 +90,30 @@ main:has(.highlight-toolbar__form.htmx-request:not([data-highlight-pending])) .a
 }
 
 .highlight-status__quote:not([hidden]) {
-  display: block;
+  display: -webkit-box;
   margin-block-start: 4px;
   font-style: italic;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.highlight-status__retry {
+  position: relative;
+}
+
+.highlight-status__retry[aria-busy="true"] {
+  cursor: progress;
+}
+
+.highlight-status__retry[aria-busy="true"] .highlight-status__retry-label {
+  visibility: hidden;
+}
+
+.highlight-status__retry[aria-busy="true"] .highlight-status__retry-loader {
+  display: flex;
 }
 
 .highlight-status__actions:has(button:not([hidden])) {
@@ -110,17 +122,51 @@ main:has(.highlight-toolbar__form.htmx-request:not([data-highlight-pending])) .a
   margin-block-start: 8px;
 }
 
+[data-highlight-touch]:not([data-highlight-selecting], [data-highlight-selection-open]) .article-highlight[data-highlight-hold] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.highlight-selecting {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 8px 8px 12px;
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+}
+
+.highlight-selecting[hidden] {
+  display: none;
+}
+
+.highlight-selecting__hint {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
 .article-highlight:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
 .article-body__content :where(blockquote, figcaption, .reader-video-placeholder) .article-highlight {
-  color: light-dark(var(--muted-foreground), var(--foreground));
+  color: var(--highlight-muted-text);
 }
 
 .article-body__content a .article-highlight {
-  color: light-dark(var(--primary-text-on-tint), var(--foreground));
+  color: var(--highlight-link-text);
 }
 
 .highlight-status [data-highlight-status-action][hidden],
