@@ -870,7 +870,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 				findNonEmptyReadlists({ userId: input.userId, readlists: input.context.readlists }),
 				savesAcrossReadlists({ userId: input.userId, context: input.context, urls }),
 				deps.resolveReaderProvenances(input.result.articles.map((article) => article.provenance)),
-				deps.keepOffer.eligibility(input.userId),
+				effectiveAccessPromise.then((access) => deps.keepOffer.eligibility(input.userId, access)),
 			]);
 		const { crawlByUrl, summaryByUrl } = await resolveListedOnView(req, {
 			userId: input.userId,
@@ -917,7 +917,9 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		const pageOptions = { onboarding, cspNonce, readlistHoldsArticles, tabHoldsRows, saveUrl: input.saveUrl, deviceClass: classifyDeviceClass(req.get("user-agent")), rail: buildReadlistRail({ context: input.context, offer: upgradeOffer, nonEmptyReadlists, originalUrl: req.originalUrl }), saveTip: buildSaveTip(req, { kind: "article", mode: "advisory" }), purpose: input.context.activePurpose };
 		const libraryHoldsArticles = input.context.state.readlist !== HAND_PICKED_SCOPE || readlistHoldsArticles
 			|| await storeFor(DEFAULT_READLIST_SLUG).countArticlesByUser({ userId: input.userId, countLimit: 1 }) > 0;
-		const eligible = await sourcesEligible(input.userId, input.context.state.readlist);
+		const eligible = input.context.sourceEligibility?.slug === input.context.state.readlist
+			? input.context.sourceEligibility.eligible
+			: await sourcesEligible(input.userId, input.context.state.readlist);
 		const senders = eligible && req.query.chooseSenders === "1" ? await deps.listReceivedSenders(input.userId) : undefined;
 		const allowance = takeDailySaveNotice(req, res, deps.now());
 		const dailySaveNoticeHtml = renderDailySaveNotice(req, allowance, input.saveError ? "message" : "alert");

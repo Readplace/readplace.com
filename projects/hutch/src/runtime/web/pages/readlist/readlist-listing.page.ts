@@ -126,7 +126,7 @@ export function initReadlistListingRoutes(deps: Pick<
 		const siren = wantsSiren(req);
 		const homeRequested = req.get(HOME_READLIST_HEADER) === "1";
 		const home = !siren || homeRequested ? {
-			preference: await deps.findHomeReadlist(userId),
+			findHomeReadlist: deps.findHomeReadlist,
 			open: !siren && req.query.utm_medium !== "extension" && Object.keys(req.query).every((key) => key.startsWith("utm_")),
 		} : undefined;
 		const context = await resolveReadlistContext(req, userId, home);
