@@ -1,14 +1,17 @@
 import type { ManagedArticleSource } from "./readlist.url";
-import type { SenderSelection } from "@packages/domain/article";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
+import { isWrapperUrl, ReaderArticleHashId, type SavedArticle, type SenderSelection } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, type ReadlistSlug } from "@packages/domain/readlist";
+import type { UserId } from "@packages/domain/user";
 import type {
 	CountArticlesByUser,
 	CountReadlistArticles,
 	DeleteArticle,
 	FindArticleById,
 	FindArticlesByUser,
+	FindArticlesQuery,
 	FindReadlistArticles,
+	ListUserSavesForUrls,
 	MarkArticleViewed,
 	MarkReadlistArticleViewed,
 } from "@packages/provider-contracts/article-store";
@@ -30,6 +33,28 @@ export interface ReadlistScopedStoreDependencies
 	findReadlistArticles: FindReadlistArticles;
 	countReadlistArticles: CountReadlistArticles;
 	markReadlistArticleViewed: MarkReadlistArticleViewed;
+	listUserSavesForUrls: ListUserSavesForUrls;
+}
+
+const PICK_CANDIDATE_BATCH = 32;
+const NO_SAVES: Awaited<ReturnType<ListUserSavesForUrls>> = new Map();
+
+function routedByUrl(article: SavedArticle): boolean {
+	return article.bookmark === undefined && !isWrapperUrl(article.url) && article.id.value === ReaderArticleHashId.from(article.url).value;
+}
+
+async function pickedAmong(deps: ReadlistScopedStoreDependencies, userId: UserId, articles: readonly SavedArticle[]): Promise<boolean[]> {
+	const byUrl = articles.map(routedByUrl);
+	const ordinaryUrls = articles.filter((_, index) => byUrl[index]).map(article => article.url);
+	const [saves, routed] = await Promise.all([
+		ordinaryUrls.length > 0
+			? deps.listUserSavesForUrls({ userId, urls: ordinaryUrls, readlists: [DEFAULT_READLIST_SLUG] })
+			: NO_SAVES,
+		Promise.all(articles.map((article, index) => byUrl[index] ? null : deps.findArticleById(article.id, userId))),
+	]);
+	return articles.map((article, index) => byUrl[index]
+		? saves.get(article.url)?.some(save => save.readlist === undefined && save.picked === true) === true
+		: routed[index]?.personalPickedAt !== undefined);
 }
 
 export function readlistScopedStore(
@@ -55,25 +80,31 @@ export function readlistScopedStore(
 		if (managedSource === "picked" && readlist === DEFAULT_READLIST_SLUG) return readlistScopedStore(deps, HAND_PICKED_SCOPE);
 		if (managedSource === "picked" && readlist === HAND_PICKED_SCOPE) return holdings;
 		if (managedSource === "picked") {
-			const matching = async (query: Parameters<FindArticlesByUser>[0]) => {
-				const rows = [];
-				let page = 1;
-				for (;;) {
-					const batch = await holdings.findArticlesByUser({ ...query, page, pageSize: 32 });
-					const picks = await Promise.all(batch.articles.map(article => deps.findArticleById(article.id, query.userId)));
-					rows.push(...batch.articles.filter((_, index) => picks[index]?.personalPickedAt));
-					if (!batch.hasMore) return rows;
-					page++;
+			const walk = async (candidates: Omit<FindArticlesQuery, "page" | "pageSize" | "includeTotal">, bounds: { skip: number; keep: number; stopAt: number }) => {
+				const rows: SavedArticle[] = [];
+				let matched = 0;
+				for (let page = 1; ; page++) {
+					const batch = await holdings.findArticlesByUser({ ...candidates, page, pageSize: PICK_CANDIDATE_BATCH, includeTotal: false });
+					const picks = await pickedAmong(deps, candidates.userId, batch.articles);
+					for (const [index, article] of batch.articles.entries()) {
+						if (!picks[index]) continue;
+						matched++;
+						if (matched > bounds.skip && rows.length < bounds.keep) rows.push(article);
+						if (matched >= bounds.stopAt) return { rows, matched, exhausted: false };
+					}
+					if (!batch.hasMore) return { rows, matched, exhausted: true };
 				}
 			};
 			return {
 				...holdings,
-				countArticlesByUser: async query => Math.min((await matching(query)).length, query.countLimit ?? Infinity),
-				findArticlesByUser: async query => {
-					const rows = await matching(query);
-					const page = query.page ?? 1;
-					const pageSize = query.pageSize ?? 20;
-					return { articles: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length, hasMore: page * pageSize < rows.length, page, pageSize };
+				countArticlesByUser: async ({ countLimit, ...query }) => {
+					if (countLimit === 0) return 0;
+					return (await walk({ ...query, excludeContent: true }, { skip: 0, keep: 0, stopAt: countLimit ?? Infinity })).matched;
+				},
+				findArticlesByUser: async ({ page = 1, pageSize = 20, includeTotal, ...query }) => {
+					const skip = (page - 1) * pageSize;
+					const { rows, matched, exhausted } = await walk(query, { skip, keep: pageSize, stopAt: includeTotal === false ? skip + pageSize + 1 : Infinity });
+					return { articles: rows, ...(exhausted && { total: matched }), hasMore: matched > skip + pageSize, page, pageSize };
 				},
 			};
 		}

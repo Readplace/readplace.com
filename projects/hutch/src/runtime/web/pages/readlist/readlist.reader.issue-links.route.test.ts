@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { MinutesSchema } from "@packages/domain/article";
+import { MinutesSchema, newSaveAttemptId } from "@packages/domain/article";
 import { InboxAddressSchema, MessageIdSchema, EmailLinkOrdinalSchema, type InboxEmailLinkEntry } from "@packages/domain/inbox";
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
 import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
@@ -650,4 +650,55 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 
 		expect(response.status).toBe(404);
 	});
+});
+
+async function seedPickedResearch(input: { total: number; picked: number }) {
+	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+	const harness = useApp(fixture);
+	const agent = await loginAgent(harness.server, harness.auth);
+	const user = await fixture.auth.findUserByEmail("test@example.com");
+	assert(user, "loginAgent creates the user it signs in as");
+	const store = fixture.articleStore;
+	await agent.post("/queue/queues").type("form").send({ label: "Research" }).expect(303);
+	const [research] = await store.listReadlistDefinitions(user.userId);
+	const ids: string[] = [];
+	for (let position = 1; position <= input.total; position++) {
+		const url = `https://example.org/dense/${position}`;
+		const save = { userId: user.userId, url, metadata: { title: `Dense ${position}`, excerpt: "", siteName: "Example", wordCount: 400 },
+			estimatedReadTime: MinutesSchema.parse(2), provenance: { kind: "web" as const }, savedAt: new Date(Date.UTC(2026, 10, 30) - position * 60_000) };
+		const { saved } = await store.saveArticle({ ...save, saveTrigger: "manual" });
+		await store.saveReadlistArticle({ ...save, readlist: research.slug });
+		if (position <= input.picked) {
+			ids.push(saved.id.value);
+			await store.changePersonalPick({ userId: user.userId, url, picked: true, request: { requestedAt: "2026-12-01T00:00:00.000Z", attemptId: newSaveAttemptId() } });
+		}
+	}
+	return { agent, research, ids };
+}
+
+it("pages a dense Hand Picked filter on a custom readlist with an exact count", async () => {
+	const { agent, research, ids } = await seedPickedResearch({ total: 110, picked: 41 });
+	const path = `/queue?queue=${research.slug}&source=picked`;
+
+	const first = parse((await agent.get(path).expect(200)).text);
+	const third = parse((await agent.get(`${path}&page=3`).expect(200)).text);
+	const counts = new JSDOM(`<main>${(await agent.get(`/queue/counts?queue=${research.slug}&source=picked`).expect(200)).text}</main>`).window.document;
+
+	expect([...first.querySelectorAll("[data-test-article]")].map(card => card.getAttribute("data-test-article"))).toEqual(ids.slice(0, 20));
+	expect(first.querySelector("[data-test-pagination-next]")?.tagName).toBe("A");
+	expect([...third.querySelectorAll("[data-test-article]")].map(card => card.getAttribute("data-test-article"))).toEqual(ids.slice(40));
+	expect(third.querySelector("[data-test-pagination-next]")?.getAttribute("aria-disabled")).toBe("true");
+	expect(counts.getElementById("readlist-count")?.textContent).toBe("41 Saved Articles");
+	await agent.get(`${path}&page=4`).expect(302);
+});
+
+it("re-renders a custom readlist's Hand Picked page without Next once reading a card leaves exactly one page", async () => {
+	const { agent, research, ids } = await seedPickedResearch({ total: 110, picked: 21 });
+
+	const res = await agent.post(`/queue/${ids[0]}/status?swap=card&queue=${research.slug}&source=picked`).set("HX-Request", "true").type("form").send({ status: "read" }).expect(200);
+
+	const doc = parse(res.text);
+	expect(res.headers["hx-retarget"]).toBe("main");
+	expect([...doc.querySelectorAll("[data-test-article-list] [data-test-article]")].map(card => card.getAttribute("data-test-article"))).toEqual(ids.slice(1));
+	expect(doc.querySelector("[data-test-pagination-next]")?.getAttribute("aria-disabled")).toBe("true");
 });
