@@ -5,7 +5,7 @@ import { UserIdSchema } from "@packages/domain/user";
 import { ArticlePurgedAfterRequest, type SaveArticleParams } from "@packages/provider-contracts/article-store";
 import { ConditionalCheckFailedException, createDynamoDocumentClient, TransactionCanceledException } from "@packages/storage-client";
 import { z } from "zod";
-import { initExhaustSavedBookmark, initSavedBookmarkStore } from "./dynamodb-saved-bookmark";
+import { initClaimSavedBookmarkRecovery, initExhaustSavedBookmark, initSavedBookmarkStore } from "./dynamodb-saved-bookmark";
 import { savedBookmarkFromRow } from "./dynamodb-saved-article-store";
 import { canonicalRemovalKey } from "./user-readlist-partition";
 import { readlistRemovedAtAttribute } from "./readlist-removal-marker";
@@ -32,7 +32,7 @@ const resolve: SaveArticleParams = { ...params, url, bookmark: undefined, submis
 const pending = { userId, url: key, bookmark, savedAt: savedAt.toISOString(), status: "unread", provenance: params.provenance };
 const destination = { userId, url: target, savedAt: earlier, readAt: earlier, status: "read", provenance: { kind: "web" } };
 const Row = z.looseObject({ url: z.string(), userId: z.string() });
-const Command = z.object({ input: z.object({ Key: Row.optional(), TransactItems: z.array(z.object({
+const Command = z.object({ input: z.object({ Key: Row.optional(), ReturnValues: z.string().optional(), TransactItems: z.array(z.object({
 	Put: z.object({ Item: Row }).optional(), Delete: z.object({ Key: Row }).optional(),
 })).optional() }) });
 
@@ -44,7 +44,7 @@ function harness(initial: z.infer<typeof Row>[] = [], opts: { failures?: Error[]
 		if (command.constructor.name === "QueryCommand") return { Items: [{ queueSlug: list, createdAt: earlier }] };
 		if (command.constructor.name === "UpdateCommand") {
 			if (opts.conditionFailed) throw new ConditionalCheckFailedException({ $metadata: {}, message: "stale" });
-			return {};
+			return input.ReturnValues === "ALL_OLD" && input.Key ? { Attributes: item(input.Key.url, input.Key.userId) } : {};
 		}
 		if (input.Key) return { Item: item(input.Key.url, input.Key.userId) };
 		const failure = opts.failures?.shift();
@@ -66,7 +66,11 @@ function harness(initial: z.infer<typeof Row>[] = [], opts: { failures?: Error[]
 			saved: savedBookmarkFromRow(pending, userId), createdUserArticle, wroteUserArticle: false,
 		}),
 	});
-	return { ...store, item, send, exhaust: initExhaustSavedBookmark({ client, userArticlesTableName: "saves" }) };
+	return {
+		...store, item, send,
+		exhaust: initExhaustSavedBookmark({ client, userArticlesTableName: "saves" }),
+		claim: initClaimSavedBookmarkRecovery({ client, userArticlesTableName: "saves" }),
+	};
 }
 
 describe("durable bookmark writes", () => {
@@ -174,4 +178,58 @@ it("applies a later pick while keeping a previously chosen position", async () =
 	const attached = await h.save({ ...params, personalPick: { requestedAt: savedAt.toISOString(), attemptId } }, bookmark, true);
 	expect(attached.wroteUserArticle).toBe(false);
 	expect(h.item(key)).toMatchObject({ personalPickedAt: earlier, personalUnreadOrderAt: earlier });
+});
+
+describe("recovery of an exhausted bookmark", () => {
+	const exhausted: SavedBookmark = { ...bookmark, status: "exhausted" };
+	const recovery = { count: 1, claimedAt: later };
+	const updates = (h: ReturnType<typeof harness>) =>
+		h.send.mock.calls.filter(([command]) => command.constructor.name === "UpdateCommand").map(([command]) => z.object({ input: z.looseObject({}) }).parse(command).input);
+
+	it("claims the owner row only while it still holds the exhausted attempt it was read with, then copies the claim to each list", async () => {
+		const h = harness([{ ...pending, bookmark: exhausted }]);
+		expect(await h.claim({ userId, bookmark: exhausted, next: recovery })).toBe("automatic");
+		expect(updates(h)).toMatchObject([
+			{
+				Key: { userId, url: key },
+				ConditionExpression: "bookmark.attemptId = :attempt AND bookmark.#state = :exhausted AND attribute_not_exists(bookmark.recovery)",
+				UpdateExpression: "SET bookmark.recovery = :next",
+				ExpressionAttributeValues: { ":attempt": attemptId, ":exhausted": "exhausted", ":next": recovery },
+				ReturnValues: "ALL_OLD",
+			},
+			{ Key: { userId: named, url: key }, ConditionExpression: "bookmark.attemptId = :attempt", ExpressionAttributeValues: { ":next": recovery } },
+		]);
+	});
+
+	it("names the previous claim for a second lookup and refuses when another visit claimed first", async () => {
+		const h = harness([], { conditionFailed: true });
+		const second = { count: 2, claimedAt: "2026-12-17T00:00:00.000Z" };
+		expect(await h.claim({ userId, bookmark: { ...exhausted, recovery }, next: second })).toBeUndefined();
+		expect(updates(h)).toMatchObject([{
+			ConditionExpression: "bookmark.attemptId = :attempt AND bookmark.#state = :exhausted AND bookmark.recovery.claimedAt = :seen",
+			ExpressionAttributeValues: { ":seen": later, ":next": second },
+		}]);
+	});
+
+	it("answers with a manual trigger for a card the reader saved by hand, so its recovery re-saves like the first attempt", async () => {
+		const h = harness([{ ...pending, bookmark: exhausted, handPickedAt: savedAt.toISOString() }]);
+		expect(await h.claim({ userId, bookmark: exhausted, next: recovery })).toBe("manual");
+	});
+
+	it("moves an already-read destination back to unread when a manual card's recovery resolves onto it", async () => {
+		const claimed = { ...exhausted, recovery };
+		const h = harness([destination, { ...pending, bookmark: claimed, handPickedAt: savedAt.toISOString() }]);
+		const saveTrigger = await h.claim({ userId, bookmark: claimed, next: { count: 2, claimedAt: later } });
+		assert(saveTrigger);
+		await h.save({ ...resolve, saveTrigger, resolvingBookmark: claimed }, claimed, false);
+		expect(h.item(target)).toMatchObject({ status: "unread", savedAt: savedAt.toISOString() });
+	});
+
+	it("keeps the lookup count when the recovery attempt is exhausted again", async () => {
+		const claimed = { ...exhausted, recovery };
+		const h = harness([{ ...pending, bookmark: claimed }, { ...pending, userId: named, bookmark: claimed }]);
+		await h.save({ ...params, submission: undefined, bookmark: exhausted }, exhausted, false);
+		expect(h.item(key)).toMatchObject({ bookmark: claimed });
+		expect(h.item(key, named)).toMatchObject({ bookmark: claimed });
+	});
 });

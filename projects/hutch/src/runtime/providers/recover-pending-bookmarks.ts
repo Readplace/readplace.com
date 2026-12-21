@@ -1,5 +1,6 @@
 import assert from "node:assert";
-import type { SavedArticle } from "@packages/domain/article";
+import { nextBookmarkRecovery, type BookmarkRecovery, type SavedArticle, type SavedBookmark, type SaveTrigger } from "@packages/domain/article";
+import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
 import { UserIdSchema, type UserId } from "@packages/domain/user";
 import { SubmitLinkCommand } from "@packages/infra-components";
 import type { PublishEvent } from "@packages/infra-components/runtime";
@@ -38,12 +39,37 @@ export function initRecoverPendingBookmarks(deps: {
 	client: Pick<DynamoDBDocumentClient, "send">;
 	tableName: string;
 	publishEvent: PublishEvent;
+	claimBookmarkRecovery: (input: { userId: UserId; bookmark: SavedBookmark; next: BookmarkRecovery }) => Promise<SaveTrigger | undefined>;
 	logger: Logger;
 	now: () => Date;
 }): QueueReads {
 	const { store, client, tableName, publishEvent, logger } = deps;
 	const outbox = defineDynamoTable({ client, tableName, schema: OutboxRow });
+	const recoverExhausted = async (userId: UserId, articles: SavedArticle[]) => {
+		const now = deps.now();
+		for (const { bookmark, provenance, savedAt, userId: owner } of articles) {
+			if (owner !== userId || !bookmark || !provenance) continue;
+			const next = nextBookmarkRecovery({ bookmark, savedAt, now });
+			if (!next) continue;
+			try {
+				const saveTrigger = await deps.claimBookmarkRecovery({ userId, bookmark, next });
+				if (saveTrigger) {
+					await publishEvent(SubmitLinkCommand, {
+						url: bookmark.submittedUrl, userId, saveAttemptId: bookmark.attemptId, provenance, readlist: DEFAULT_READLIST_SLUG,
+						saveTrigger, requestedAt: savedAt.toISOString(), bookmarkCommitted: true, recovery: true,
+					});
+					logger.info("Recovering exhausted bookmark", { attemptId: bookmark.attemptId, lookup: next.count });
+				}
+			} catch {
+				logger.error("Failed to recover exhausted bookmark", { attemptId: bookmark.attemptId });
+			}
+			return;
+		}
+	};
 	const recover = async (userId: UserId, articles: SavedArticle[]) => {
+		await Promise.all([replayPending(userId, articles), recoverExhausted(userId, articles)]);
+	};
+	const replayPending = async (userId: UserId, articles: SavedArticle[]) => {
 		const now = deps.now();
 		const cutoff = new Date(now.getTime() - SUBMIT_RETRY_WINDOW_MS);
 		const pending = new Map<string, string>();

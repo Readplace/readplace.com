@@ -282,7 +282,7 @@ export function initSubmitLinkCommandHandler(deps: {
 				const freshness = await identity.refreshArticleIfStale({ url, requester: { account: userId } });
 				if (freshness.action === "unresolved") {
 					if (!privateSave) await writeBookmark("pending");
-					if (receiveCount < SUBMIT_LINK_MAX_RECEIVE_COUNT) throw new WrapperOriginalUnresolvedError(url);
+					if (!detail.recovery && receiveCount < SUBMIT_LINK_MAX_RECEIVE_COUNT) throw new WrapperOriginalUnresolvedError(url);
 					await writeBookmark("exhausted");
 					logger.warn(`${logPrefix} wrapper original unresolved on the final receive — bookmark retained`, { saveAttemptId });
 					if (detail.emailOutput) await publishEvent(EmailOutputSavedToAllEvent, { userId, ...detail.emailOutput });
