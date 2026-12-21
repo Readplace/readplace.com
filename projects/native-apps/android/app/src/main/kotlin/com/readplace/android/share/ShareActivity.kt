@@ -62,6 +62,7 @@ import androidx.lifecycle.lifecycleScope
 import com.readplace.android.BuildConfig
 import com.readplace.android.R
 import com.readplace.android.app.CaptureEnding
+import com.readplace.android.app.ReaderNavigation
 import com.readplace.android.app.ReaderOfflineSource
 import com.readplace.android.app.ReaderSessionMint
 import com.readplace.android.app.ReaderSheet
@@ -123,6 +124,9 @@ class ShareActivity : ComponentActivity() {
 				sheet.opened?.let { link ->
 					ReaderSheet(
 						readerUrl = link.url,
+						decideNavigation = { url, _, isLinkActivated, currentUrl ->
+							ReaderNavigation.decide(url = url, isLinkActivated = isLinkActivated, currentUrl = currentUrl)
+						},
 						mintSession = {
 							try {
 								ReaderSessionMint.Minted(api.bootstrapSession(link.session))

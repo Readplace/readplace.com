@@ -163,8 +163,30 @@ data class ReadlistHintContent(val text: String, val linkLabel: String, val url:
 data class ReaderPresentation(
 	val readerUrl: String,
 	val articleId: String?,
+	val purpose: ReaderSheetPurpose,
 ) {
 	val id: String get() = articleId ?: readerUrl
+
+	fun decideNavigation(url: String, isMainFrame: Boolean, isLinkActivated: Boolean, currentUrl: String?): ReaderNavigationDecision =
+		when (purpose) {
+			ReaderSheetPurpose.UploadRecovery -> UploadRecoveryNavigation.decide(
+				start = readerUrl,
+				url = url,
+				isMainFrame = isMainFrame,
+				isLinkActivated = isLinkActivated,
+				currentUrl = currentUrl,
+			)
+			ReaderSheetPurpose.Article, ReaderSheetPurpose.Page ->
+				ReaderNavigation.decide(url = url, isLinkActivated = isLinkActivated, currentUrl = currentUrl)
+		}
+}
+
+sealed interface ReaderSheetPurpose {
+	data object Article : ReaderSheetPurpose
+
+	data object Page : ReaderSheetPurpose
+
+	data object UploadRecovery : ReaderSheetPurpose
 }
 
 /**
@@ -812,7 +834,7 @@ class ReadingListViewModel(
 	fun openReader(article: Article) {
 		val href = article.readHref ?: return
 		val readerUrl = ReaderRequest.url(href, api.baseUrl) ?: return
-		mutate { it.copy(readerPresentation = ReaderPresentation(readerUrl, article.id)) }
+		mutate { it.copy(readerPresentation = ReaderPresentation(readerUrl, article.id, ReaderSheetPurpose.Article)) }
 	}
 
 	/**
@@ -826,10 +848,18 @@ class ReadingListViewModel(
 	 * answer with a `readplace://` control.
 	 */
 	fun open(link: SirenLink) {
+		present(link, ReaderSheetPurpose.Page)
+	}
+
+	fun openUploadRecovery(link: SirenLink) {
+		present(link, ReaderSheetPurpose.UploadRecovery)
+	}
+
+	private fun present(link: SirenLink, purpose: ReaderSheetPurpose) {
 		val href = link.href ?: return
 		val url = Href.resolve(href, api.baseUrl) ?: return
 		val shellUrl = Href.appending(url, AppConfig.APP_SHELL_QUERY_NAME, AppConfig.APP_SHELL_QUERY_VALUE)
-		mutate { it.copy(readerPresentation = ReaderPresentation(shellUrl, articleId = null)) }
+		mutate { it.copy(readerPresentation = ReaderPresentation(shellUrl, articleId = null, purpose = purpose)) }
 	}
 
 	fun closeReader() {

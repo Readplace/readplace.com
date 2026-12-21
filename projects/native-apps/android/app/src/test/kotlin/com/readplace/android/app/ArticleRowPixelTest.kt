@@ -1,10 +1,15 @@
 package com.readplace.android.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.readplace.android.core.Article
+import com.readplace.android.core.ArticleProcessing
 import com.readplace.android.core.ArticleSender
 import com.readplace.android.core.ArticleVia
+import com.readplace.android.core.SirenLink
 import com.readplace.android.pixel.Appearance
 import com.readplace.android.pixel.PIXEL_DEVICE
 import com.readplace.android.pixel.PIXEL_TABLET
@@ -24,6 +29,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 
+@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = PIXEL_DEVICE)
@@ -58,18 +64,50 @@ class ArticleRowPixelTest {
 		suggestion = "Added by Readplace from Hacker News",
 	)
 
-	private fun assertRow(article: Article, name: String, appearance: Appearance) {
+	private val processing = unread.copy(
+		id = "a3",
+		title = "The Shore at Winter's End",
+		excerpt = null,
+		readTimeLabel = null,
+		readHref = null,
+		kindLabel = "Book",
+		processing = ArticleProcessing(label = "Preparing your book…", estimate = null, refreshHref = "/queue/a3", refreshAfterSeconds = 5),
+	)
+
+	private val failedUpload = unread.copy(
+		id = "a4",
+		title = "The Shore at Winter's End",
+		siteName = null,
+		excerpt = null,
+		readTimeLabel = null,
+		readHref = null,
+		kindLabel = "Book",
+		notice = "This book is protected by DRM, so Readplace can't open it. Upload a copy without DRM to read it here.",
+		uploadAgainLink = SirenLink(rel = listOf("upload-again"), href = "/upload", title = null),
+	)
+
+	private val longTitle = unread.copy(
+		id = "a5",
+		title = "Two walks along a changing shore, and what the winter storms took from the dunes this year",
+	)
+
+	private val stored = fromNewsletter.copy(id = "a6", suggestion = null)
+
+	private fun assertRow(article: Article, name: String, appearance: Appearance, fontScale: Float = 1f, isListStored: Boolean = false) {
 		val capture = compose.captureLeaf(appearance = appearance) {
-			ArticleRow(
-				article = article,
-				clock = Clock.fixed(Instant.parse("2026-11-12T00:00:00Z"), ZoneOffset.UTC),
-				processingReceivedAt = null,
-				isAvailableOffline = false,
-				translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
-				onOpen = {},
-				onOpenOriginal = {},
-				onRecover = {},
-			)
+			DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(fontScale)) {
+				ArticleRow(
+					article = article,
+					clock = Clock.fixed(Instant.parse("2026-11-12T00:00:00Z"), ZoneOffset.UTC),
+					processingReceivedAt = null,
+					isAvailableOffline = false,
+					isListStored = isListStored,
+					translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
+					onOpen = if (article.readHref == null) null else ({}),
+					onOpenOriginal = {},
+					onRecover = {},
+				)
+			}
 		}
 		assertMatchesBaseline(
 			checkpoint = PixelCheckpoint(suite = "ArticleRowPixelTest", name = name, appearance = appearance, device = currentPixelDevice()),
@@ -106,4 +144,52 @@ class ArticleRowPixelTest {
 	@Test
 	@Config(qualifiers = PIXEL_TABLET)
 	fun `a newsletter row with its source and sender looks right in dark on a tablet`() = assertRow(fromNewsletter, "article-row-source", Appearance.Dark)
+
+	@Test
+	fun `a processing row with its kind looks right in light`() = assertRow(processing, "article-row-processing", Appearance.Light)
+
+	@Test
+	fun `a processing row with its kind looks right in dark`() = assertRow(processing, "article-row-processing", Appearance.Dark)
+
+	@Test
+	fun `a processing row with its kind looks right at large text in light`() = assertRow(processing, "article-row-processing-large-text", Appearance.Light, fontScale = RowTextLimits.LARGE_TEXT_SCALE)
+
+	@Test
+	fun `a processing row with its kind looks right at large text in dark`() = assertRow(processing, "article-row-processing-large-text", Appearance.Dark, fontScale = RowTextLimits.LARGE_TEXT_SCALE)
+
+	@Test
+	fun `a failed upload with its notice looks right in light`() = assertRow(failedUpload, "article-row-failed-upload", Appearance.Light)
+
+	@Test
+	fun `a failed upload with its notice looks right in dark`() = assertRow(failedUpload, "article-row-failed-upload", Appearance.Dark)
+
+	@Test
+	fun `a failed upload with its notice looks right at large text in light`() = assertRow(failedUpload, "article-row-failed-upload-large-text", Appearance.Light, fontScale = RowTextLimits.LARGE_TEXT_SCALE)
+
+	@Test
+	fun `a failed upload with its notice looks right at large text in dark`() = assertRow(failedUpload, "article-row-failed-upload-large-text", Appearance.Dark, fontScale = RowTextLimits.LARGE_TEXT_SCALE)
+
+	@Test
+	fun `a row with a long title looks right in light`() = assertRow(longTitle, "article-row-long-title", Appearance.Light)
+
+	@Test
+	fun `a row with a long title looks right in dark`() = assertRow(longTitle, "article-row-long-title", Appearance.Dark)
+
+	@Test
+	fun `a row with a long title looks right at large text in light`() = assertRow(longTitle, "article-row-long-title-large-text", Appearance.Light, fontScale = RowTextLimits.LARGE_TEXT_SCALE)
+
+	@Test
+	fun `a row with a long title looks right at large text in dark`() = assertRow(longTitle, "article-row-long-title-large-text", Appearance.Dark, fontScale = RowTextLimits.LARGE_TEXT_SCALE)
+
+	@Test
+	fun `a row on a stored list looks right in light`() = assertRow(stored, "article-row-stored", Appearance.Light, isListStored = true)
+
+	@Test
+	fun `a row on a stored list looks right in dark`() = assertRow(stored, "article-row-stored", Appearance.Dark, isListStored = true)
+
+	@Test
+	fun `a row on a stored list looks right at large text in light`() = assertRow(stored, "article-row-stored-large-text", Appearance.Light, fontScale = RowTextLimits.LARGE_TEXT_SCALE, isListStored = true)
+
+	@Test
+	fun `a row on a stored list looks right at large text in dark`() = assertRow(stored, "article-row-stored-large-text", Appearance.Dark, fontScale = RowTextLimits.LARGE_TEXT_SCALE, isListStored = true)
 }
