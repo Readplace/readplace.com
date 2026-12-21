@@ -834,7 +834,7 @@ it("backs off without fetching or staging when the stored wrapper identity canno
 	const publishUpdateFetchTimestamp = jest.fn();
 	const handler = createHandler({
 		findArticleFreshness: async () => ({ contentFetchedAt: "2025-01-01T00:00:00.000Z", bodyHash: "b".repeat(64) }),
-		prepareArticleIdentity: async () => ({ status: "unresolved" }),
+		prepareArticleIdentity: async () => ({ status: "unresolved", cause: "missing-original-evidence" }),
 		crawlAndFinalizeArticle, publishRefreshArticleContent, publishUpdateFetchTimestamp,
 	});
 	await expect(handler(createSqsEvent({ url: wrapperUrl }), buildLambdaContext(), () => {})).resolves.toEqual({ batchItemFailures: [] });

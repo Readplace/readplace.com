@@ -143,7 +143,7 @@ describe("initMcpSaveLink", () => {
 		const saveArticleAtReadlistTop = jest.fn(fakeDeps().saveArticleAtReadlistTop);
 		const fileArticleIntoReadlist = jest.fn(fakeDeps().fileArticleIntoReadlist);
 		const saveLink = initMcpSaveLink(fakeDeps({
-			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved" } }),
+			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
 			saveArticleAtReadlistTop,
 			fileArticleIntoReadlist,
 		}));

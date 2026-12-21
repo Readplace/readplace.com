@@ -76,7 +76,7 @@ function claimAnswering(
 		now: () => new Date("2026-11-18T00:00:00.000Z"),
 		validateNewSaveUrl: withPrivateItemRefusal(validateSaveableUrl),
 		claimDailySaves: allowance.claimDailySaves,
-		refreshArticleIfStale: async () => allowance.unresolved ? { action: "unresolved", identity: { status: "unresolved" } } : ({
+		refreshArticleIfStale: async () => allowance.unresolved ? { action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } } : ({
 			action: "skip",
 			identity: { status: "resolved", url, originalUrl: url },
 		}),

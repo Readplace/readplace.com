@@ -271,7 +271,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		const store = initInMemoryArticleStore();
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const handler = createHandler({
-			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved" } }),
+			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
 			saveArticleAsRequested: store.saveArticleAsRequested, publishEvent,
 		});
 		const emailOutput = { outputKey: "link", receivedAtMessageId: "message" };
@@ -928,7 +928,7 @@ describe("initSubmitLinkCommandHandler", () => {
 				const { articles } = await store.findArticlesByUser({ userId });
 				expect(articles).toHaveLength(1);
 				expect(articles[0].bookmark?.status).toBe("pending");
-				return { action: "unresolved", identity: { status: "unresolved" } };
+				return { action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } };
 			},
 			saveArticleAsRequested: store.saveArticleAsRequested,
 			publishEvent,
@@ -960,7 +960,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		};
 		const logger: Logger = { ...noopLogger, info: record("info"), warn: record("warn"), error: record("error") };
 		const handler = createHandler({
-			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved" } }),
+			refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } }),
 			logger,
 		});
 		const receives = Array.from({ length: SUBMIT_LINK_MAX_RECEIVE_COUNT }, (_, index) => {

@@ -65,6 +65,7 @@ import { COMPREHENSIVE_CRAWL_TIMEOUTS } from "../runtime/domain/comprehensive-cr
 import { OWN_CAPTURE_FAILED_METRIC } from "../runtime/domain/select-content/comparison-log";
 import { FILE_ARTICLE_MAX_RECEIVES } from "../runtime/domain/file-article-into-readlist/max-receive-count";
 import { GENERATE_SUMMARY_MAX_RECEIVE_COUNT } from "../runtime/domain/generate-summary/max-receive-count";
+import { CRAWL_COMMAND_MAX_RECEIVE_COUNT } from "../runtime/domain/save-link/max-receive-count";
 import { SELECT_CONTENT_MAX_RECEIVE_COUNT } from "../runtime/domain/select-content/max-receive-count";
 import { SUBMIT_LINK_MAX_RECEIVE_COUNT } from "../runtime/domain/submit-link/max-receive-count";
 import { COMPUTE_RELATED_ARTICLES_MAX_RECEIVE_COUNT } from "../runtime/domain/related-articles/max-receive-count";
@@ -343,7 +344,7 @@ const linkSavedQueue = new Sqs("link-saved", {
 // /admin/recrawl) is the retry.
 const saveLinkCommandQueue = new Sqs(SAVE_LINK_DLQ_SOURCES.saveLinkCommand, {
 	visibilityTimeoutSeconds: 480,
-	dlqMaxReceiveCount: 1,
+	dlqMaxReceiveCount: CRAWL_COMMAND_MAX_RECEIVE_COUNT,
 	sharedDlq: failuresDlq,
 });
 
@@ -360,7 +361,7 @@ const saveAnonymousLinkCommandQueue = new Sqs(
 	SAVE_LINK_DLQ_SOURCES.saveAnonymousLinkCommand,
 	{
 		visibilityTimeoutSeconds: 480,
-		dlqMaxReceiveCount: 1,
+		dlqMaxReceiveCount: CRAWL_COMMAND_MAX_RECEIVE_COUNT,
 		sharedDlq: failuresDlq,
 	},
 );
@@ -406,7 +407,7 @@ const summaryGenerationFailedQueue = new Sqs("summary-generation-failed", {
 // server crawl.
 const recrawlLinkInitiatedQueue = new Sqs(SAVE_LINK_DLQ_SOURCES.recrawlLinkInitiated, {
 	visibilityTimeoutSeconds: 480,
-	dlqMaxReceiveCount: 1,
+	dlqMaxReceiveCount: CRAWL_COMMAND_MAX_RECEIVE_COUNT,
 	sharedDlq: failuresDlq,
 });
 
@@ -977,7 +978,7 @@ const comprehensiveCrawlCommandQueue = new Sqs(
 	SAVE_LINK_DLQ_SOURCES.comprehensiveCrawlCommand,
 	{
 		visibilityTimeoutSeconds: COMPREHENSIVE_CRAWL_TIMEOUTS.sqsVisibilitySeconds,
-		dlqMaxReceiveCount: 1,
+		dlqMaxReceiveCount: CRAWL_COMMAND_MAX_RECEIVE_COUNT,
 		sharedDlq: failuresDlq,
 	},
 );
@@ -1117,7 +1118,7 @@ const renderCrawlCommandQueue = new Sqs(
 	SAVE_LINK_DLQ_SOURCES.renderCrawlCommand,
 	{
 		visibilityTimeoutSeconds: RENDER_CRAWL_TIMEOUTS.sqsVisibilitySeconds,
-		dlqMaxReceiveCount: 1,
+		dlqMaxReceiveCount: CRAWL_COMMAND_MAX_RECEIVE_COUNT,
 		sharedDlq: failuresDlq,
 	},
 );

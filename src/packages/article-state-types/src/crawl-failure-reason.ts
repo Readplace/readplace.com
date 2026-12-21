@@ -2,7 +2,8 @@ import { z } from "zod";
 
 const TransferPhaseSchema = z.enum(["awaiting-headers", "reading-body"]);
 
-const IdentityUnresolvedCauseSchema = z.enum(["missing-original-evidence", "resolver-unavailable", "invalid-identity", "identity-conflict"]);
+export const IdentityUnresolvedCauseSchema = z.enum(["missing-original-evidence", "resolver-unavailable", "invalid-identity", "identity-conflict"]);
+export type IdentityUnresolvedCause = z.infer<typeof IdentityUnresolvedCauseSchema>;
 
 export const CrawlFailureReasonSchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("parse-error"), detail: z.string() }),

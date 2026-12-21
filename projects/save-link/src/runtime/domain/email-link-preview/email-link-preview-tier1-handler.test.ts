@@ -315,6 +315,7 @@ describe("emailLinkPreviewTier1Handler", () => {
 		{ name: "a resolved tracker deferred to render", resolution: { url: STORY }, crawl: { status: "blocked", httpStatus: 403, finalUrl: AMP_STORY } },
 		{ name: "a resolved tracker deferred to comprehensive", resolution: { url: STORY }, crawl: { status: "unsupported", reason: "paywall", unsupportedReason: { kind: "paywall" } } },
 		{ name: "a tracker that does not resolve", resolution: undefined, crawl: fetched() },
+		{ name: "a tracker whose resolver names no original", resolution: { unresolved: "missing-original-evidence" }, crawl: fetched() },
 	];
 
 	for (const trackerCase of trackerCases) {

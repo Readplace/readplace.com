@@ -4,6 +4,7 @@ import type { EmitSimpleCrawlUnsupported } from "../../dep-bundles/events";
 import type { CandidateReference } from "../select-content/list-available-tier-sources";
 import type { CrawlArchiveCapture } from "./crawl-archive-capture";
 import type { Logger } from "@packages/logger";
+import { ArticleIdentityUnresolvedError } from "./article-identity-policy";
 import { ClassifiedCrawlError, logHttp2StreamResetHandoff, type SaveLinkWorkOptions, type SaveLinkWorkResult, saveCrawlTrigger } from "./save-link-work";
 
 export type SaveCandidates = {
@@ -14,7 +15,7 @@ export type SaveCandidates = {
 export type DeferredSaveCandidates = { deferredTo: "simple-crawl-unsupported"; carriedCandidates: number };
 
 function classifiedFailureReason(error: unknown): CrawlFailureReason {
-	if (!(error instanceof ClassifiedCrawlError)) throw error;
+	if (!(error instanceof ClassifiedCrawlError) || error instanceof ArticleIdentityUnresolvedError) throw error;
 	return error.crawlFailureReason;
 }
 

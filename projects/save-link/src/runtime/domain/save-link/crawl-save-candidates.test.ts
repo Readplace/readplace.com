@@ -2,6 +2,7 @@ import { UserIdSchema } from "@packages/domain/user";
 import { SaveAttemptIdSchema, CandidateIdSchema } from "@packages/domain/article";
 import { initCrawlSaveCandidates } from "./crawl-save-candidates";
 import { ClassifiedCrawlError, initSaveLinkWork } from "./save-link-work";
+import { ArticleIdentityUnresolvedError } from "./article-identity-policy";
 import { initCrawlArchiveCapture } from "./crawl-archive-capture";
 import { initCrawlArticle, rejectDocumentLandingPage } from "@packages/crawl-article";
 import { initReadabilityParser, readabilityAdditions } from "@packages/article-parser";
@@ -79,6 +80,11 @@ describe("archive attempt orchestration", () => {
 		const failure = new Error(location);
 		const save = initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", crawlArchiveCapture: async () => { if (location === "wrapper-storage") throw failure; return wrapper; }, saveLinkWork: async () => { if (location === "storage") throw failure; return live; }, emitSimpleCrawlUnsupported: async () => {} });
 		await expect(save(params)).rejects.toThrow(failure);
+	});
+	it("refuses the archive candidate when the live leg finds the article's identity unverifiable, instead of treating it as a live failure", async () => {
+		const refusal = new ArticleIdentityUnresolvedError({ url, cause: "missing-original-evidence" });
+		const save = initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", crawlArchiveCapture: async () => wrapper, saveLinkWork: async () => { throw refusal; }, emitSimpleCrawlUnsupported: async () => {} });
+		await expect(save(params)).rejects.toBe(refusal);
 	});
 	it("reports terminal no-body without inventing candidates", async () => {
 		const save = initCrawlSaveCandidates({ logger: noopLogger, logPrefix: "test", crawlArchiveCapture: async () => undefined, saveLinkWork: async () => "tier-1-terminal", emitSimpleCrawlUnsupported: async () => {} });

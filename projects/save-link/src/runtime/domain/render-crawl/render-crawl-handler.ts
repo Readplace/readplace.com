@@ -51,6 +51,8 @@ import {
 } from "./render-ladder";
 import { initRenderLegLedger } from "./render-leg-ledger";
 import type { ProxiedRenderLeg, ReportProxiedRenderAttempt } from "./report-proxied-render-attempt";
+import { settlesArticleIdentityRefusals, verifiedArticleIdentity } from "../save-link/article-identity-policy";
+import { CRAWL_COMMAND_MAX_RECEIVE_COUNT } from "../save-link/max-receive-count";
 
 const PROXIED_RENDER_LEG: Record<Exclude<BrowserEgress["kind"], "direct">, ProxiedRenderLeg> = {
 	residential: "residential-per-gb",
@@ -396,10 +398,9 @@ export function initRenderCrawlHandler(deps: {
 			logger,
 			failure: { message: `${logPrefix} record failed` },
 			malformed: { policy: "retry" },
-			handle: async (detail, record) => {
+			handle: settlesArticleIdentityRefusals({ transitionAndPersist, logger, logPrefix, maxReceiveCount: CRAWL_COMMAND_MAX_RECEIVE_COUNT }, async (detail, record) => {
 				const { url, userId, trigger, saveAttemptId, previousBodyHash, unsupportedReason, finalUrl } = detail;
-				const identity = await deps.prepareArticleIdentity(url);
-				assert(identity.status === "resolved", "queued render article original is unresolved");
+				const identity = verifiedArticleIdentity({ url, identity: await deps.prepareArticleIdentity(url) });
 				let candidates = detail.candidates;
 				if (candidates === undefined && trigger !== "refresh" && identity.contentSourceUrl !== undefined) {
 					const capture = await crawlArchiveCapture({
@@ -446,6 +447,6 @@ export function initRenderCrawlHandler(deps: {
 					remainingMilliseconds: () => context.getRemainingTimeInMillis(),
 				});
 				await resolveLadder(rendered, ctx, record.receiveCount);
-			},
+			}),
 		})(event, context, callback);
 }

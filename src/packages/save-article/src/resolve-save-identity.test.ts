@@ -84,7 +84,7 @@ describe("save identity", () => {
 			findIdentityRow: async () => ({ kind: "absent" }),
 			validateUrl: () => validateSaveableUrl("http://localhost/admin"),
 		});
-		expect(await replay(ORIGINAL)).toEqual({ status: "unresolved" });
+		expect(await replay(ORIGINAL)).toEqual({ status: "unresolved", cause: "invalid-identity" });
 	});
 
 	it("validates the destination of a recorded source binding before using it", async () => {
@@ -93,7 +93,7 @@ describe("save identity", () => {
 			: { kind: "absent" },
 		});
 		expect(await replay(VERSIONED)).toEqual(resolved({ url: HEADLINE }));
-		expect(await replay("https://substack.com/redirect/2/unresolved")).toEqual({ status: "unresolved" });
+		expect(await replay("https://substack.com/redirect/2/unresolved")).toEqual({ status: "unresolved", cause: "missing-original-evidence" });
 	});
 
 	it.each([undefined, VERSIONED, "http://localhost/admin", PRIVATE_ITEM])(
@@ -102,20 +102,20 @@ describe("save identity", () => {
 			const encoded = Buffer.from(JSON.stringify({ url: HEADLINE })).toString("base64url");
 			const tracker = `https://substack.com/redirect/2/${encoded}`;
 			const h = harness({ rows: { [tracker]: { kind: "article", originalUrl } } });
-			expect(await h.resolve(tracker)).toEqual({ status: "unresolved" });
+			expect(await h.resolve(tracker)).toEqual({ status: "unresolved", cause: originalUrl === PRIVATE_ITEM ? "invalid-identity" : "missing-original-evidence" });
 			expect(h.claims).toEqual([]);
 		},
 	);
 
 	it("refuses to save a private item identity without claiming an alias", async () => {
 		const h = harness({ rows: { [PRIVATE_ITEM]: { kind: "article" } } });
-		expect(await h.resolve(PRIVATE_ITEM)).toEqual({ status: "unresolved" });
+		expect(await h.resolve(PRIVATE_ITEM)).toEqual({ status: "unresolved", cause: "invalid-identity" });
 		expect(h.claims).toEqual([]);
 	});
 
 	it("refuses to save a public link whose original is a private item identity", async () => {
 		const h = harness({ targets: { [TRACKER]: { url: PRIVATE_ITEM, contentSourceUrl: TRACKER } } });
-		expect(await h.resolve(TRACKER)).toEqual({ status: "unresolved" });
+		expect(await h.resolve(TRACKER)).toEqual({ status: "unresolved", cause: "invalid-identity" });
 		expect(h.claims).toEqual([]);
 	});
 
@@ -126,7 +126,7 @@ describe("save identity", () => {
 		{ [APPLE]: { kind: "alias", targetUrl: ORIGINAL }, [ORIGINAL]: { kind: "article" } },
 	])("still refuses to save an Apple News link whose shell names no story: %j", async (rows) => {
 		const h = harness({ rows, targets: { [APPLE]: { ownOriginal: true } } });
-		expect(await h.resolve(APPLE)).toEqual({ status: "unresolved" });
+		expect(await h.resolve(APPLE)).toEqual({ status: "unresolved", cause: "missing-original-evidence" });
 		expect(h.claims).toEqual([]);
 	});
 
@@ -143,7 +143,7 @@ describe("save identity", () => {
 
 	it("refuses an unreachable short link whose legacy alias points at an unrepaired wrapper row", async () => {
 		const h = harness({ rows: { [ARCHIVE]: { kind: "alias", targetUrl: TRACKER }, [TRACKER]: { kind: "article" } }, targets: { [ARCHIVE]: { ownOriginal: true } } });
-		expect(await h.resolve(ARCHIVE)).toEqual({ status: "unresolved" });
+		expect(await h.resolve(ARCHIVE)).toEqual({ status: "unresolved", cause: "identity-conflict" });
 		expect(h.claims).toEqual([]);
 	});
 
@@ -153,7 +153,7 @@ describe("save identity", () => {
 		{ submitted: "https://archive.ph/Ab1cD/123abc/scr.png", targets: { [ARCHIVE]: { ownOriginal: true } } },
 	])("refuses $submitted when it only leads to an unreachable short link", async ({ submitted, targets }) => {
 		const h = harness({ targets });
-		expect(await h.resolve(submitted)).toEqual({ status: "unresolved" });
+		expect(await h.resolve(submitted)).toEqual({ status: "unresolved", cause: "missing-original-evidence" });
 		expect(h.claims).toEqual([]);
 	});
 
@@ -177,13 +177,13 @@ describe("save identity", () => {
 
 	it.each(["http://localhost/admin", "ftp://files.example/article"])("rejects a wrapper target that cannot be saved: %s", async (target) => {
 		const h = harness({ targets: { [TRACKER]: { url: target, contentSourceUrl: TRACKER } } });
-		expect(await h.resolve(TRACKER)).toEqual({ status: "unresolved" });
+		expect(await h.resolve(TRACKER)).toEqual({ status: "unresolved", cause: "invalid-identity" });
 		expect(h.claims).toEqual([]);
 	});
 
 	it.each([ARCHIVE, TRACKER, "https://apple.news/story", "https://web.archive.org/about", "https://archive.ph/o/abc/not-an-original"])("leaves an unavailable original unresolved even when a legacy wrapper row exists: %s", async (url) => {
 		const h = harness({ rows: { [url]: { kind: "article" } } });
-		expect(await h.resolve(url)).toEqual({ status: "unresolved" });
+		expect(await h.resolve(url)).toEqual({ status: "unresolved", cause: "missing-original-evidence" });
 	});
 
 	it("resolves a tracker through an archive to the original", async () => {
@@ -273,11 +273,11 @@ describe("save identity", () => {
 	});
 
 	it.each([
-		{ label: "an unadopted wrapper owner", rows: { [ORIGINAL]: { kind: "alias" as const, targetUrl: TRACKER }, [TRACKER]: { kind: "article" as const } } },
-		{ label: "an alias pointing to an alias", rows: { [ORIGINAL]: { kind: "alias" as const, targetUrl: TRACKER }, [TRACKER]: { kind: "alias" as const, targetUrl: ORIGINAL } } },
-		{ label: "an invalid stored original", rows: { [ORIGINAL]: { kind: "article" as const, originalUrl: "http://localhost/a" } } },
-	])("rejects source identity conflicts with $label", async ({ rows }) => {
-		expect(await harness({ rows }).resolve(WAYBACK)).toEqual({ status: "unresolved" });
+		{ label: "an unadopted wrapper owner", cause: "identity-conflict", rows: { [ORIGINAL]: { kind: "alias" as const, targetUrl: TRACKER }, [TRACKER]: { kind: "article" as const } } },
+		{ label: "an alias pointing to an alias", cause: "identity-conflict", rows: { [ORIGINAL]: { kind: "alias" as const, targetUrl: TRACKER }, [TRACKER]: { kind: "alias" as const, targetUrl: ORIGINAL } } },
+		{ label: "an invalid stored original", cause: "invalid-identity", rows: { [ORIGINAL]: { kind: "article" as const, originalUrl: "http://localhost/a" } } },
+	])("rejects source identity conflicts with $label", async ({ rows, cause }) => {
+		expect(await harness({ rows }).resolve(WAYBACK)).toEqual({ status: "unresolved", cause });
 	});
 
 	it.each<{ label: string; submitted: string; targets: Record<string, ResolvedWrapperTarget> }>([
@@ -295,13 +295,13 @@ describe("save identity", () => {
 
 	it("stops a wrapper cycle", async () => {
 		const h = harness({ targets: { [ARCHIVE]: { url: TRACKER }, [TRACKER]: { url: ARCHIVE } } });
-		expect(await h.resolve(ARCHIVE)).toEqual({ status: "unresolved" });
+		expect(await h.resolve(ARCHIVE)).toEqual({ status: "unresolved", cause: "missing-original-evidence" });
 	});
 
 	it("bounds a chain of distinct wrappers", async () => {
 		const targets = Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`https://archive.ph/a${index}`, { url: `https://archive.ph/a${index + 1}` }]));
 		const h = harness({ targets });
-		expect(await h.resolve("https://archive.ph/a0")).toEqual({ status: "unresolved" });
+		expect(await h.resolve("https://archive.ph/a0")).toEqual({ status: "unresolved", cause: "missing-original-evidence" });
 		expect(h.requests).toHaveLength(8);
 	});
 });

@@ -12,6 +12,8 @@ import { ResolveArticleOnViewCommand, TierContentExtractedEvent } from "@package
 import { isPrivateNetworkDestination } from "@packages/domain/article";
 import { ClassifiedCrawlError, logRecordFailure } from "../save-link/save-link-work";
 import type { RunCrawlFromTier1 } from "../save-link/run-crawl-from-tier1";
+import { ArticleIdentityRetryableError, settlesArticleIdentityRefusals } from "../save-link/article-identity-policy";
+import { SUBMIT_LINK_MAX_RECEIVE_COUNT } from "../submit-link/max-receive-count";
 
 const logPrefix = "[ResolveOnView]";
 
@@ -28,9 +30,17 @@ export function initResolveArticleOnViewHandler(deps: {
 	return initSqsRecordHandler({
 		definition: ResolveArticleOnViewCommand,
 		logger,
-		failure: { report: ({ record, error }) => logRecordFailure({ logger, logPrefix, record, error }) },
+		failure: {
+			report: ({ record, error }) => {
+				if (error instanceof ArticleIdentityRetryableError) {
+					logger.warn(`${logPrefix} article identity not yet verifiable — retrying`, { url: error.url, cause: error.identityCause, messageId: record.messageId, receiveCount: record.receiveCount });
+					return;
+				}
+				logRecordFailure({ logger, logPrefix, record, error });
+			},
+		},
 		malformed: { policy: "retry" },
-		handle: async ({ url, saveAttemptId, axes, surface, userId }, record) => {
+		handle: settlesArticleIdentityRefusals({ transitionAndPersist: deps.transitionAndPersist, logger, logPrefix, maxReceiveCount: SUBMIT_LINK_MAX_RECEIVE_COUNT }, async ({ url, saveAttemptId, axes, surface, userId }, record) => {
 			logger.info(`${logPrefix} dispatched`, { url, surface, axes });
 
 			const article = await deps.loadArticle(url);
@@ -71,6 +81,6 @@ export function initResolveArticleOnViewHandler(deps: {
 					input: { reason: error.crawlFailureReason, receiveCount, saveAttemptId },
 				});
 			}
-		},
+		}),
 	});
 }

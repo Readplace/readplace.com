@@ -28,7 +28,7 @@ export function initSubmitFreshness(deps: SubmitFreshnessDependencies): {
 		if (identity.status === "unresolved") return { action: "unresolved", identity };
 		const { url: resolved, contentSourceUrl } = identity;
 		if (Buffer.byteLength(ArticleResourceUniqueId.parse(resolved).value) > 1024) {
-			return { action: "unresolved", identity: { status: "unresolved" } };
+			return { action: "unresolved", identity: { status: "unresolved", cause: "invalid-identity" } };
 		}
 		const existing = await findArticleByUrl(resolved);
 		if (!existing || existing.purgedAt) {

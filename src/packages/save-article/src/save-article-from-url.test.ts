@@ -761,7 +761,7 @@ describe("saveArticleFromUrl", () => {
 describe("save before resolution", () => {
 	const url = saveable("https://link.mail.beehiiv.com/ss/c/u001.private-token");
 	const input = { userId, url, saveAttemptId, savedAt: operationSavedAt, provenance, saveTrigger,
-		freshness: { action: "unresolved", identity: { status: "unresolved" } } } as const;
+		freshness: { action: "unresolved", identity: { status: "unresolved", cause: "missing-original-evidence" } } } as const;
 
 	it("passes the charge to storage for both private and identified saves", async () => {
 		const { deps } = makeTracker();

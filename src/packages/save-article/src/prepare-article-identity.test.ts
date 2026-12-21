@@ -37,16 +37,25 @@ it("leaves an already authoritative row unchanged with its source binding", asyn
 it("leaves a plain row without binding unchanged", async () => {
 	expect(await harness({ kind: "article" }).prepare(ORIGINAL)).toEqual({ status: "resolved", url: ORIGINAL, originalUrl: ORIGINAL });
 });
-it.each<IdentityRow>([{ kind: "absent" }, { kind: "alias", targetUrl: ORIGINAL }])("refuses non-article rows %j", async (row) => {
-	expect(await harness(row).prepare(ARCHIVE)).toEqual({ status: "unresolved" });
+it.each<IdentityRow>([{ kind: "absent" }, { kind: "alias", targetUrl: ORIGINAL }])("acknowledges work for non-article rows %j as a missing article", async (row) => {
+	expect(await harness(row).prepare(ARCHIVE)).toEqual({ status: "unresolved", cause: "article-missing" });
 });
 it("refuses a persisted unsafe original", async () => {
-	expect(await harness({ kind: "article", originalUrl: "http://localhost/a" }).prepare(ARCHIVE)).toEqual({ status: "unresolved" });
+	expect(await harness({ kind: "article", originalUrl: "http://localhost/a" }).prepare(ARCHIVE)).toEqual({ status: "unresolved", cause: "invalid-identity" });
 });
 it.each(["https://archive.ph/abc", "https://web.archive.org/about", "https://apple.news/AbxPgQQdpQSy-ERx2g-kQZA"])("keeps unavailable originals unresolved %s", async (url) => {
 	const h = harness({ kind: "article" });
-	expect(await h.prepare(url)).toEqual({ status: "unresolved" });
+	expect(await h.prepare(url)).toEqual({ status: "unresolved", cause: "missing-original-evidence" });
 	expect(h.repairs).toEqual([]);
+});
+it("reports a two-hop archive snapshot whose final hop names no original as missing original evidence", async () => {
+	const h = harness({ kind: "article" }, true, async () => ({ unresolved: "missing-original-evidence" }));
+	expect(await h.prepare("https://archive.ph/Ab1cD")).toEqual({ status: "unresolved", cause: "missing-original-evidence" });
+	expect(h.repairs).toEqual([]);
+});
+it("reports a resolver outage as resolver-unavailable so the bounded retry budget applies", async () => {
+	const h = harness({ kind: "article" }, true, async () => ({ unresolved: "resolver-unavailable" }));
+	expect(await h.prepare("https://archive.ph/Ab1cD")).toEqual({ status: "unresolved", cause: "resolver-unavailable" });
 });
 const APPLE = "https://apple.news/AbxPgQQdpQSy-ERx2g-kQZA";
 it("keeps an Apple News story with no web original on its own link without repairing the row", async () => {
@@ -56,11 +65,26 @@ it("keeps an Apple News story with no web original on its own link without repai
 });
 it("keeps a tracker row unresolved when its chain ends at an Apple News story with no web original", async () => {
 	const h = harness({ kind: "article" }, true, async (url) => url.startsWith("https://apple.news/") ? { ownOriginal: true } : { url: APPLE });
-	expect(await h.prepare("https://share.google/abc")).toEqual({ status: "unresolved" });
+	expect(await h.prepare("https://share.google/abc")).toEqual({ status: "unresolved", cause: "missing-original-evidence" });
 	expect(h.repairs).toEqual([]);
 });
-it("rejects a concurrent identity change", async () => {
-	expect(await harness({ kind: "article" }, false).prepare(ARCHIVE)).toEqual({ status: "unresolved" });
+it("reports a concurrent identity change that persists after one reconsideration as an identity conflict", async () => {
+	const h = harness({ kind: "article" }, false);
+	expect(await h.prepare(ARCHIVE)).toEqual({ status: "unresolved", cause: "identity-conflict" });
+	expect(h.repairs).toHaveLength(2);
+});
+it("reloads the authoritative row after a concurrent identity repair and reconsiders it", async () => {
+	const rows: IdentityRow[] = [{ kind: "article" }, { kind: "article", originalUrl: ORIGINAL }];
+	const prepare = initPrepareArticleIdentity({
+		findIdentityRow: async () => {
+			const row = rows.shift();
+			assert(row !== undefined);
+			return row;
+		},
+		resolveWrapperTarget: async () => undefined,
+		repairWrapperIdentity: async () => false,
+	});
+	expect(await prepare(ARCHIVE)).toEqual({ status: "resolved", url: ARCHIVE, originalUrl: ORIGINAL });
 });
 it("fetches a stored LinkedIn email link at its public post under the row's own key", async () => {
 	const url = "https://www.linkedin.com/comm/feed/update/urn:li:activity:1234567890123456789?otpToken=x&midToken=y";

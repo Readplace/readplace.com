@@ -169,7 +169,7 @@ it("does not query article state or publish freshness events for an unresolved w
 	const findArticleByUrl = jest.fn();
 	const findArticleCrawlStatus = jest.fn();
 	const requestStaleCheck = jest.fn();
-	const identity = { status: "unresolved" as const };
+	const identity = { status: "unresolved" as const, cause: "missing-original-evidence" as const };
 	const { refreshArticleIfStale } = createFreshness({ findArticleByUrl, findArticleCrawlStatus, requestStaleCheck, resolveSaveIdentity: async () => identity });
 	expect(await refreshArticleIfStale({ url: "https://archive.ph/abc", requester })).toEqual({ action: "unresolved", identity });
 	expect(findArticleByUrl).not.toHaveBeenCalled();
@@ -189,5 +189,5 @@ it("defers stale checks until the reader's save is durable", async () => {
 it("leaves an oversized destination private instead of submitting an invalid sort key", async () => {
 	const { refreshArticleIfStale } = createFreshness();
 	const url = `https://example.org/${"x".repeat(1025)}`;
-	expect(await refreshArticleIfStale({ url, requester })).toEqual({ action: "unresolved", identity: { status: "unresolved" } });
+	expect(await refreshArticleIfStale({ url, requester })).toEqual({ action: "unresolved", identity: { status: "unresolved", cause: "invalid-identity" } });
 });
