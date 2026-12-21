@@ -2575,3 +2575,82 @@ describe("Highlights in the rail and the body agree on what is marked", () => {
 		});
 	});
 });
+
+describe("The canonical snapshot read behind the reader's highlights", () => {
+	function recordedFixture() {
+		const fixture = parsedFixture();
+		const snapshotReads = jest.spyOn(fixture.articleStore, "readCanonicalSnapshot");
+		return { fixture, snapshotReads };
+	}
+
+	it("reads no snapshot to show an article with no highlights on the view and both polls", async () => {
+		const { fixture, snapshotReads } = recordedFixture();
+		const harness = useApp(fixture);
+		const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-snapshot-empty");
+		snapshotReads.mockClear();
+
+		const responses = [
+			await agent.get(viewPath(articleId)),
+			await agent.get(`/queue/${articleId}/reader?poll=1`),
+			await agent.get(`/queue/${articleId}/summary?poll=1`),
+		];
+
+		expect(responses.map((response) => response.status)).toEqual([200, 200, 200]);
+		expect(snapshotReads).not.toHaveBeenCalled();
+		const view = doc(responses[0].text);
+		expect(view.querySelector("[data-test-highlight-create-form]")?.getAttribute("action")?.startsWith(createPath(articleId))).toBe(true);
+		expect(marksOf(responses[0].text)).toEqual([]);
+	});
+
+	it("reads the snapshot for a reader's highlights, and stops once the last one is deleted", async () => {
+		const { fixture, snapshotReads } = recordedFixture();
+		const harness = useApp(fixture);
+		const url = "https://example.com/highlight-snapshot-populated";
+		const { agent, articleId } = await saveArticle(harness, url);
+		const id = await createHighlight(agent, { articleId, exact: "readability parser" });
+		snapshotReads.mockClear();
+
+		const populated = await agent.get(viewPath(articleId));
+		const reads = snapshotReads.mock.calls.map(([read]) => read);
+		await agent.post(`/queue/${articleId}/highlights/${id}/delete`);
+		snapshotReads.mockClear();
+		const emptied = await agent.get(viewPath(articleId));
+
+		expect(reads).toEqual([url]);
+		expect(marksOf(populated.text)).toEqual(["readability parser"]);
+		expect(rowsOf(populated.text)).toEqual([{ id, state: "anchored" }]);
+		expect(marksOf(emptied.text)).toEqual([]);
+		expect(snapshotReads).not.toHaveBeenCalled();
+	});
+
+	it("creates the first highlight across inline formatting straight after an empty view", async () => {
+		const formatted = ARTICLE_HTML.replace("readability parser", "<em>readability</em> <strong>parser</strong>");
+		const harness = useApp(parsedFixture(formatted));
+		const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-first-formatted");
+		const range = await rangeOf(agent, { articleId, exact: "readability parser" });
+
+		const response = await agent.post(createPath(articleId)).type("form").send(range);
+
+		expect(response.status).toBe(303);
+		const id = highlightIdFrom(response.headers.location);
+		const reopened = (await agent.get(response.headers.location.split("#")[0])).text;
+		expect(marksOf(reopened)).toEqual(["readability", " ", "parser"]);
+		expect(rowsOf(reopened)).toEqual([{ id, state: "anchored" }]);
+	});
+
+	it("shows no other reader's highlights on the public view of an article a reader highlighted", async () => {
+		const { fixture, snapshotReads } = recordedFixture();
+		const harness = useApp(fixture);
+		const url = "https://example.com/highlight-snapshot-public";
+		const { agent, articleId } = await saveArticle(harness, url);
+		await createHighlight(agent, { articleId, exact: "readability parser" });
+		snapshotReads.mockClear();
+
+		const publicView = await request(harness.server).get("/view/example.com/highlight-snapshot-public");
+
+		expect(publicView.status).toBe(200);
+		expect(publicView.text).toContain("readability parser");
+		expect(marksOf(publicView.text)).toEqual([]);
+		expect(snapshotReads).not.toHaveBeenCalled();
+	});
+});

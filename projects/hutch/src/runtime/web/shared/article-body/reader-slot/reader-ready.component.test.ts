@@ -4,10 +4,12 @@ import {
 	originalUrlFromViewPath,
 	viewPathFor,
 } from "../../../pages/view/view-path";
-import { renderReaderReady } from "./reader-ready.component";
+import { renderBookContinuation, renderReaderReady } from "./reader-ready.component";
+import { renderTableOfContents } from "../table-of-contents/table-of-contents.component";
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "./section-pages";
 import { articleBody } from "@packages/test-fixtures";
 import { type Highlight, HighlightIdSchema } from "@packages/domain/article";
+import * as highlightText from "@packages/domain/article/highlight";
 import { collectTextChunks, describeRange, normaliseText } from "@packages/domain/article/highlight";
 import { parseHTML } from "linkedom";
 
@@ -476,5 +478,93 @@ describe("renderReaderReady highlight share", () => {
 		const button = shareButton({ html, highlight: highlightOf({ html, exact: "marker1" }), thresholdBytes: 600 });
 
 		expect([button.getAttribute("data-share-url"), button.getAttribute("data-share-fragment")]).toEqual([tagged, "false"]);
+	});
+});
+
+describe("renderReaderReady with no highlights", () => {
+	const SCOPE = { articleId: "abc", readlist: [], surface: [] };
+	const SHARE = {
+		title: "A title",
+		sharing: { kind: "view" as const, url: "https://readplace.com/view/example.com/post" },
+		campaign: "reader-internal" as const,
+	};
+	let normalisations: jest.SpiedFunction<typeof highlightText.normaliseText>;
+	let articleNumber = 0;
+
+	function uniqueBody(): string {
+		articleNumber += 1;
+		return [
+			`<h2>Part ${articleNumber}</h2><p>${"word ".repeat(150)}<a href="${APP_ORIGIN}/queue">home</a> <mark id="m" class="pub">their mark</mark></p>`,
+			"<h2>Part two</h2><p>Second part.</p><table><tbody><tr><th>Plan</th><th>Price</th></tr><tr><td>Basic</td><td>Free</td></tr></tbody></table>",
+			"<h2>Part three</h2><p>Third part.</p>",
+		].join("");
+	}
+
+	beforeEach(() => {
+		normalisations = jest.spyOn(highlightText, "normaliseText");
+	});
+
+	afterEach(() => {
+		normalisations.mockRestore();
+	});
+
+	it("renders a reader's empty, shareable page as an anonymous reader sees it, without normalising its text", () => {
+		const content = articleBody(uniqueBody());
+		const owner = renderReaderReady({
+			presentation: "article",
+			readerSection: TEST_READER_SECTION,
+			url: TEST_READER_URL,
+			appOrigin: APP_ORIGIN,
+			content,
+			highlights: { rows: [], canonicalContentHash: undefined, scope: SCOPE, share: SHARE },
+		});
+		const anonymous = renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content });
+
+		expect(normalisations).not.toHaveBeenCalled();
+		expect(owner.states).toEqual([]);
+		const doc = parse(owner.html);
+		expect(readerContent(doc).innerHTML).toBe(readerContent(parse(anonymous.html)).innerHTML);
+		expect(doc.querySelector("[data-highlight-popover]")).toBeNull();
+		expect(Array.from(readerContent(doc).querySelectorAll("mark"), (mark) => mark.attributes.length)).toEqual([0]);
+		expect(Array.from(readerContent(doc).querySelectorAll("h2"), (heading) => heading.id.length > 0)).toEqual([true, true, true]);
+		expect(readerContent(doc).querySelector("table")?.hasAttribute("data-reader-fits")).toBe(true);
+	});
+
+	it("renders a paged page, its continuation and its table of contents without normalising the text", () => {
+		const content = articleBody(uniqueBody());
+		const readerSection = { ...TEST_READER_SECTION, requested: 2, thresholdBytes: 600 };
+		const page = parse(
+			renderReaderReady({
+				presentation: "article",
+				readerSection,
+				url: TEST_READER_URL,
+				appOrigin: APP_ORIGIN,
+				content,
+				highlights: { rows: [], canonicalContentHash: undefined, scope: SCOPE, share: SHARE },
+			}).html,
+		);
+		const continuation = parse(
+			renderBookContinuation({ presentation: "article", readerSection, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content }),
+		);
+		const contents = parse(
+			renderTableOfContents({
+				readerSection,
+				url: TEST_READER_URL,
+				crawl: { status: "ready" },
+				content,
+				notice: undefined,
+				appOrigin: APP_ORIGIN,
+				title: undefined,
+				oob: false,
+			}),
+		);
+
+		expect(normalisations).not.toHaveBeenCalled();
+		expect(page.querySelector("[data-test-section-pager]")).not.toBeNull();
+		expect(readerContent(page).textContent).toContain("Second part.");
+		expect(continuation.body.textContent).toContain("Second part.");
+		expect(Array.from(contents.querySelectorAll("a"), (link) => link.textContent?.trim())).toEqual(
+			expect.arrayContaining(["Part two", "Part three"]),
+		);
 	});
 });
