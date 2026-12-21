@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	discoverInstalledScripts,
+	initMeasuredTesseractOcr,
 	initTesseractOcr,
 	type SpawnTesseractProcess,
 	type TesseractChildProcess,
@@ -53,16 +54,22 @@ function emit(outcome: SpawnOutcome): TesseractChildProcess {
 	return fake;
 }
 
+function emitRecognition(args: readonly string[], outcome: SpawnOutcome & { tsv?: string }): TesseractChildProcess {
+	writeFileSync(`${args[1]}.txt`, outcome.stdout ?? "");
+	writeFileSync(`${args[1]}.tsv`, outcome.tsv ?? "");
+	return emit({ ...outcome, stdout: "" });
+}
+
 /** Two spawns per image, so the fake dispatches on the segmentation mode
  * rather than on call order. */
 function makeFakeSpawn(
-	outcomes: { detect?: SpawnOutcome; recognise?: SpawnOutcome },
+	outcomes: { detect?: SpawnOutcome; recognise?: SpawnOutcome & { tsv?: string } },
 	onSpawn?: (args: readonly string[]) => void,
 ): SpawnTesseractProcess {
 	return (args) => {
 		onSpawn?.(args);
 		const isDetect = args.includes("--psm") && args[args.indexOf("--psm") + 1] === "0";
-		return emit((isDetect ? outcomes.detect : outcomes.recognise) ?? {});
+		return isDetect ? emit(outcomes.detect ?? {}) : emitRecognition(args, outcomes.recognise ?? {});
 	};
 }
 
@@ -108,6 +115,112 @@ describe("discoverInstalledScripts", () => {
 		dir = mkdtempSync(join(tmpdir(), "tessdata-"));
 
 		expect(() => discoverInstalledScripts(dir)).toThrow(/Required tessdata script pack missing/);
+	});
+});
+
+describe("initMeasuredTesseractOcr", () => {
+	let dir: string;
+
+	beforeEach(() => {
+		dir = makeFakeTessdataDir(ALL_SUPPORTED);
+	});
+
+	afterEach(() => {
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	it("uses the median confidence of words containing letters and counts Unicode letters before HTML escaping", async () => {
+		const ocr = initMeasuredTesseractOcr({
+			tessdataDir: dir,
+			spawnTesseractProcess: makeFakeSpawn({
+				detect: { stdout: "Rotate: 0\nScript: Han\n" },
+				recognise: {
+					stdout: "𠀋 & 火 123!\n\n水\n",
+					tsv: [
+						"level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
+						"4\t1\t1\t1\t1\t0\t10\t10\t10\t10\t-1\t",
+						"5\t1\t1\t1\t1\t1\t10\t10\t10\t10\t95\t𠀋",
+						"5\t1\t1\t1\t1\t2\t20\t10\t10\t10\t99\t&",
+						"5\t1\t1\t1\t1\t3\t30\t10\t10\t10\t8\t火",
+						"5\t1\t1\t1\t1\t4\t40\t10\t10\t10\t98\t123!",
+						"5\t1\t1\t2\t1\t1\t10\t20\t10\t10\t64.75\t水",
+					].join("\n"),
+				},
+			}),
+		});
+
+		await expect(ocr({ pngBuffer: Buffer.alloc(1) })).resolves.toEqual({
+			html: '<p class="ocr-tesseract">𠀋 &amp; 火 123!</p><p class="ocr-tesseract">水</p>',
+			script: "HanS",
+			confidence: 64.75,
+			letters: 3,
+			uncertainLayout: false,
+		});
+	});
+
+	it("detects a grid in the confidence TSV without another OCR pass", async () => {
+		const words = Array.from({ length: 6 }, (_, row) => [100, 350, 600].map((left, column) =>
+			[5, 1, 1, 1, row + 1, column + 1, left, 80 + row * 45, 45, 18, 95, "item"].join("\t"),
+		));
+		const tsv = ["1\t1\t0\t0\t0\t0\t0\t0\t1000\t1000\t-1\t", ...words.flat()].join("\n");
+		const onSpawn = jest.fn();
+		const ocr = initMeasuredTesseractOcr({
+			tessdataDir: dir,
+			spawnTesseractProcess: makeFakeSpawn({
+				detect: { stdout: OSD_LATIN },
+				recognise: { stdout: "item item item\n".repeat(6), tsv },
+			}, onSpawn),
+		});
+
+		await expect(ocr({ pngBuffer: Buffer.alloc(1) })).resolves.toMatchObject({
+			confidence: 95,
+			letters: 72,
+			uncertainLayout: true,
+		});
+		expect(onSpawn).toHaveBeenCalledTimes(2);
+	});
+
+	it("applies the retry script while still correcting orientation and averaging the middle pair of confidences", async () => {
+		const calls: string[][] = [];
+		const ocr = initMeasuredTesseractOcr({
+			tessdataDir: dir,
+			spawnTesseractProcess: makeFakeSpawn({
+				detect: { stdout: "Rotate: 90\nScript: Latin\n" },
+				recognise: {
+					stdout: "заросли травы",
+					tsv: "5\t1\t1\t1\t1\t1\t10\t10\t10\t10\t92\tзаросли\n5\t1\t1\t1\t1\t2\t20\t10\t10\t10\t77\tтравы\n",
+				},
+			}, (args) => calls.push([...args])),
+		});
+
+		await expect(ocr({ pngBuffer: Buffer.alloc(1), script: "Cyrillic" })).resolves.toEqual({
+			html: '<p class="ocr-tesseract">заросли травы</p>',
+			script: "Cyrillic",
+			confidence: 84.5,
+			letters: 12,
+			uncertainLayout: false,
+		});
+		expect(calls).toHaveLength(2);
+		expect(calls[1][calls[1].indexOf("--psm") + 1]).toBe("1");
+		expect(calls[1][calls[1].indexOf("-l") + 1]).toBe("script/Cyrillic");
+	});
+
+	it("returns zero confidence for a page with only numeric labels", async () => {
+		const ocr = initMeasuredTesseractOcr({
+			tessdataDir: dir,
+			spawnTesseractProcess: makeFakeSpawn({
+				detect: { stdout: OSD_LATIN },
+				recognise: { stdout: "42", tsv: "5\t1\t1\t1\t1\t1\t10\t10\t10\t10\t95\t42\n" },
+			}),
+		});
+
+		await expect(ocr({ pngBuffer: Buffer.alloc(1) })).resolves.toEqual({
+			html: '<p class="ocr-tesseract">42</p>',
+			script: "Latin",
+			confidence: 0,
+			letters: 0,
+			uncertainLayout: false,
+		});
 	});
 });
 
@@ -163,7 +276,7 @@ describe("initTesseractOcr", () => {
 		]);
 		expect(calls[1]).toEqual([
 			expect.stringContaining("page.png"),
-			"-",
+			expect.stringContaining("recognition"),
 			"--psm",
 			"3",
 			"--oem",
@@ -172,6 +285,10 @@ describe("initTesseractOcr", () => {
 			"script/HanS",
 			"--tessdata-dir",
 			dir,
+			"-c",
+			"tessedit_create_txt=1",
+			"-c",
+			"tessedit_create_tsv=1",
 		]);
 	});
 
@@ -280,7 +397,7 @@ describe("initTesseractOcr", () => {
 				const isDetect = args[args.indexOf("--psm") + 1] === "0";
 				if (isDetect) return emit({ stdout: OSD_LATIN });
 				call += 1;
-				return emit({ stdout: `page ${call}` });
+				return emitRecognition(args, { stdout: `page ${call}` });
 			},
 		});
 

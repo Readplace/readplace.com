@@ -20,7 +20,7 @@ import type {
 import assert from "node:assert";
 import { viewerOf } from "@packages/viewer-identity";
 import { SESSION_COOKIE_NAME } from "@packages/web-session";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 import { Base } from "../base.component";
 import type { BuildBannerState } from "../banner-state";
@@ -36,7 +36,7 @@ import { initTokenRevocation } from "./token-revocation";
 import { CONSENT_DISCLOSURE_VERSION } from "./consent-copy";
 import { describeSignInDevice } from "./sign-in-device";
 
-const { t } = translator(hutchAuth, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAuth);
 
 const authorizeRequestSchema = z.object({
 	client_id: z.string(),

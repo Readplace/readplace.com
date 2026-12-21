@@ -54,10 +54,11 @@ import type {
 	SetQueueDigestOptOut,
 	SetKindleAddress,
 	SetUserAppearance,
+	SetUserLocale,
+	RecordSystemLocale,
 	SetUserDisplayName,
 	UpdatePassword,
 	MarkAccountDeleted,
-	UserExistsByEmail,
 	VerifyCredentials,
 } from "@packages/provider-contracts/auth";
 import type {
@@ -343,6 +344,7 @@ import { initExportRoutes } from "./web/pages/export/export.page";
 import { initQueueDigestUnsubscribeRoutes } from "./web/pages/queue-digest-unsubscribe/queue-digest-unsubscribe.page";
 import { initQueueDigestUnsubscribeToken } from "./domain/email/queue-digest-unsubscribe-token";
 import { initAccountRoutes } from "./web/pages/account/account.page";
+import { initAccountNotIncludedRoutes } from "./web/pages/account/account-not-included.page";
 import { initAccountPasswordRoutes } from "./web/pages/account/account-password.page";
 import { ACCOUNT_PASSWORD_URL, ACCOUNT_PLANS_URL } from "./web/pages/account/account.url";
 import { initAgentSkills } from "./web/agent-skills/agent-skills";
@@ -368,6 +370,7 @@ import { initAddArticleToReadlist, initFileArticleIntoReadlist, initUpsertReadli
 import { initDualAuth, initPresentedSirenBearerAuth } from "./web/dual-auth.middleware";
 import { initMarkdownBearerAuth } from "./web/markdown-bearer-auth.middleware";
 import { initMarkExtensionInstalled } from "./web/mark-extension-installed.middleware";
+import { initHutchReaderLocale, initRecordSystemLocale } from "./web/reader-locale.middleware";
 import { initOAuthRoutes } from "./web/oauth/oauth.routes";
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
 import { Base } from "./web/base.component";
@@ -388,7 +391,7 @@ import { contentSignalMiddleware } from "./web/content-signal.middleware";
 import { createListingGenerationMiddleware } from "./web/listing-generation.middleware";
 import { buildRobotsTxt } from "./web/robots-txt";
 import { buildSiteWebmanifest } from "./web/site-webmanifest";
-import { SLOGANS } from "./web/slogans";
+import { slogans } from "./web/slogans";
 import { linkHeaderMiddleware } from "./web/link-header.middleware";
 import { readLastViewUrl } from "./web/last-view";
 import {
@@ -411,8 +414,8 @@ import { SupportPage } from "./web/pages/support";
 import { TermsPage } from "./web/pages/terms";
 import { HelpAddLinksPage } from "./web/pages/help";
 import { UPLOAD_ENTRY_HREFS } from "./web/pages/upload/upload-entry-ctas";
-import { isAppShell, nativeSurfaceOf } from "./web/onboarding/native-client";
-import { APP_BACK_LINK } from "./web/shared/native-app-links";
+import { isAppShell, nativeSurfaceOf } from "@packages/web-shell";
+import { appBackLink } from "./web/shared/native-app-links";
 import { initResolveMcpSaveProvenance } from "./web/shared/save-provenance";
 import { E2EFixturePage } from "./web/pages/e2e-fixture";
 import { createE2EFixturePdf } from "./web/pages/e2e-fixture-pdf";
@@ -482,6 +485,8 @@ export interface AppDependencies {
 	keepOfferEndsAt: Date;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
+	setUserLocale: SetUserLocale;
+	recordSystemLocale: RecordSystemLocale;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
 	setKindleAddress: SetKindleAddress;
 	setUserDisplayName: SetUserDisplayName;
@@ -561,7 +566,6 @@ export interface AppDependencies {
 	verifyPasswordResetToken: VerifyPasswordResetToken;
 	mintBrowserHandoffCode: MintBrowserHandoffCode;
 	redeemBrowserHandoffCode: RedeemBrowserHandoffCode;
-	userExistsByEmail: UserExistsByEmail;
 	updatePassword: UpdatePassword;
 	baseUrl: string;
 	logError: LogError;
@@ -590,7 +594,6 @@ export interface AppDependencies {
 	findPastReads: FindPastReads;
 	listReceivedSenders: InboxEmailStore["listReceivedSenders"];
 	bulkArticles: import("./web/pages/readlist/bulk-articles.page").BulkArticleOperations;
-	listSenderIssues: InboxEmailStore["listEmailsByUserId"];
 	listIssueLinks: InboxEmailLinkStore["listLinksByEmail"];
 	findIssueLink: InboxEmailLinkStore["getLink"];
 	findIssueLinkSaveStates: InboxSavedLinkStore["findSavedLinks"];
@@ -646,6 +649,7 @@ export interface AppDependencies {
 	adminMfaAttemptRule: RateLimitRule;
 	recrawlServiceToken: string;
 	publishUpdateFetchTimestamp: PublishUpdateFetchTimestamp;
+	readBookSection: import("./providers/reader-book/reader-book").ReadBookSection;
 	readArticleContent: ReadArticleContent;
 	readArticleImage: ReadArticleImage;
 	importSessionStore: ImportSessionStore;
@@ -980,6 +984,8 @@ export function createApp(dependencies: AppDependencies): Express {
 			req.emailVerified = login.emailVerified;
 			req.sessionExpiresAt = login.sessionExpiresAt;
 			req.ageLocked = login.ageLocked;
+			req.chosenLocale = login.locale;
+			req.systemLocale = login.systemLocale;
 		}
 		next();
 	});
@@ -1003,6 +1009,8 @@ export function createApp(dependencies: AppDependencies): Express {
 
 	const markExtensionInstalled = initMarkExtensionInstalled({ secureCookies });
 	app.use(markExtensionInstalled);
+	app.use(initHutchReaderLocale({ secureCookies }));
+	app.use(initRecordSystemLocale({ recordSystemLocale: deps.recordSystemLocale, logger: sessionLogger }));
 
 	const requirePaidFeatures = initRequirePaidFeatures({ getEffectiveAccess });
 	const buildBannerState = initBuildBannerState({
@@ -1043,7 +1051,7 @@ export function createApp(dependencies: AppDependencies): Express {
 	 * change one — the iOS login screen most of all, where the alternative is
 	 * an App Store release. */
 	app.get("/slogans", (_req: Request, res: Response) => {
-		res.json({ slogans: SLOGANS });
+		res.json({ slogans: slogans() });
 	});
 
 	app.get("/sitemap.xml", (_req: Request, res: Response) => {
@@ -1315,7 +1323,7 @@ export function createApp(dependencies: AppDependencies): Express {
 	// native toolbar it already ships.
 	app.get("/help/add-links", (req: Request, res: Response) => {
 		const backLink = isAppShell(req)
-			? { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label }
+			? { href: appBackLink().topHref, label: appBackLink().label }
 			: undefined;
 		sendComponent(
 			req,
@@ -1563,7 +1571,6 @@ export function createApp(dependencies: AppDependencies): Express {
 	const forgotPasswordRouter = initForgotPasswordRoutes({
 		revokeAllUserOAuthTokens: deps.revokeAllUserOAuthTokens,
 		sendEmail: deps.sendEmail,
-		userExistsByEmail: deps.userExistsByEmail,
 		findUserByEmail: deps.findUserByEmail,
 		updatePassword: deps.updatePassword,
 		destroyUserSessions: deps.destroyUserSessions,
@@ -1641,7 +1648,7 @@ export function createApp(dependencies: AppDependencies): Express {
 				revokeAllUserOAuthTokens: deps.revokeAllUserOAuthTokens,
 				destroyUserSessions: deps.destroyUserSessions,
 				createAgeLockDeletionSchedule: deps.trialScheduler.createAgeLockDeletionSchedule,
-				findEmailByUserId: deps.findEmailByUserId,
+				findUserById: deps.findUserById,
 				createAgeUnlockToken: deps.createAgeUnlockToken,
 				sendEmail: deps.sendEmail,
 				baseUrl: deps.baseUrl,
@@ -1897,6 +1904,7 @@ export function createApp(dependencies: AppDependencies): Express {
 			destroyUserSessions: deps.destroyUserSessions,
 		}),
 	);
+	app.use("/account", requireAuth, initAccountNotIncludedRoutes({ findUserById: deps.findUserById }));
 	app.use("/account", requireAuth, accountRouter);
 
 	const integrationsRoutes = initIntegrationsRoutes({
@@ -1912,6 +1920,7 @@ export function createApp(dependencies: AppDependencies): Express {
 		gmail: gmailIntegration,
 		listInboxAddresses: deps.listInboxAddresses,
 		listConnectedOAuthClients,
+		findUserById: deps.findUserById,
 	});
 	app.use("/newsletters", integrationsRoutes.newsletters);
 	app.use(integrationsRoutes.gmailCallback);

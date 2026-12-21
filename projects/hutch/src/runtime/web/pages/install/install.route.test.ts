@@ -78,7 +78,7 @@ describe("GET /install", () => {
 		const obsidian = SUPPORTED_CLIENTS.find((client) => client.name === "obsidian");
 		assert(obsidian, "obsidian must be in the roster");
 		expect(panel.querySelector(".install-page__panel-title")?.textContent).toBe("Readplace in Obsidian");
-		expect(panel.querySelector(".install-page__lead")?.textContent).toBe(obsidian.description);
+		expect(panel.querySelector(".install-page__lead")?.textContent).toBe("Syncs the articles you save into your Obsidian vault as Markdown notes.");
 		expect(obsidian.advertised).toBe(true);
 		expect(Array.from(panel.querySelectorAll("a")).map((link) => ({
 			href: link.getAttribute("href"),
@@ -916,7 +916,7 @@ describe("GET /install client detection", () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(harness.server).get("/install").set("User-Agent", MACOS_FIREFOX);
 
-		expect(response.headers.vary).toBe("Accept, User-Agent");
+		expect(response.headers.vary).toBe("Accept, Accept-Language, User-Agent");
 	});
 
 	it("answers a crawler at the canonical URL instead of redirecting it, because Googlebot carries a Chrome token and the sitemap submits this exact URL", async () => {

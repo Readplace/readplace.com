@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 import { iconSvg } from "@packages/ui-icons";
 import {
@@ -11,7 +11,8 @@ import {
 	renderInFlightDots,
 	withInternalTracking,
 } from "@packages/web-shell";
-import type { PageBody } from "@packages/web-shell";
+import { type PageBody, renderToast } from "@packages/web-shell";
+import { STATUS_TOAST_DISMISS_MS } from "../readlist/readlist-mutation-fragments";
 
 import { CHANGE_PASSWORD_CLIENT_SCRIPT } from "../../auth/auth.component";
 import { renderConnectedApps } from "./account-connected-apps.component";
@@ -26,6 +27,7 @@ import type {
 	AccountViewModel,
 	AppearanceSectionViewModel,
 	BillingHistoryViewModel,
+	LanguageSectionViewModel,
 	ManagePanelState,
 	PaymentSectionState,
 	PriceViewModel,
@@ -50,10 +52,12 @@ const ACCOUNT_CARDS_SCRIPT = `<script src="/client-dist/account-cards.client.js"
 
 const ACCOUNT_DIALOGS_SCRIPT = `<script src="/client-dist/account-dialogs.client.js" defer></script>`;
 
+const ACCOUNT_LOCALE_SCRIPT = `<script src="/client-dist/account-locale.client.js" defer></script>`;
+
 export function accountPageScripts(surface: { appShell: boolean }): string {
 	return surface.appShell
-		? `${ACCOUNT_DIALOGS_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`
-		: `${ACCOUNT_CARDS_SCRIPT}${ACCOUNT_DIALOGS_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`;
+		? `${ACCOUNT_DIALOGS_SCRIPT}${ACCOUNT_LOCALE_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`
+		: `${ACCOUNT_CARDS_SCRIPT}${ACCOUNT_DIALOGS_SCRIPT}${ACCOUNT_LOCALE_SCRIPT}${CHANGE_PASSWORD_CLIENT_SCRIPT}`;
 }
 
 /** Export left the header nav; the account page is where it lives now. */
@@ -258,7 +262,7 @@ function toAccountCardAction(action: AccountAction): AccountCardAction {
 	};
 }
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAccount);
 
 const SUPPORT_LINK_TEMPLATE = '{{before}} <a href="mailto:support@readplace.com" data-test-account-support-link>support@readplace.com</a>{{after}}';
 
@@ -331,14 +335,43 @@ function renderBillingSections(vm: AccountViewModel): string {
 	});
 }
 
+export function renderLanguageSavedToast(): string {
+	return renderToast({ message: t("account.language.saved"), dismissMs: STATUS_TOAST_DISMISS_MS, actions: [] });
+}
+
+/** A share extension can show the plan, but cannot act on changes to the app's session. */
+export function AccountSummaryPage(vm: AccountViewModel, closeHref: string | undefined): PageBody {
+	return {
+		seo: {
+			title: t("account.seoTitle"),
+			description: vm.subscriptionHeading,
+			canonicalUrl: "/account",
+			robots: "noindex, nofollow",
+		},
+		styles: ACCOUNT_STYLES,
+		bodyClass: "page-account page-account--chromeless",
+		content: {
+			html: render(ACCOUNT_TEMPLATE, {
+				summary: true,
+				heading: vm.heading,
+				subscriptionHeading: vm.subscriptionHeading,
+				cardHtml: renderAccountCard({ ...vm, actions: [] }),
+				backLink: closeHref ? { href: closeHref, label: t("billing.actions.done") } : undefined,
+			}),
+		},
+	};
+}
+
 export function AccountPage(
 	vm: AccountViewModel,
 	page: {
 		profile: ProfileSectionViewModel;
 		security: SecuritySectionViewModel;
 		appearance: AppearanceSectionViewModel;
+		language: LanguageSectionViewModel;
 		connectedApps: ConnectedAppsSectionViewModel;
 		kindleSectionHtml: string;
+		statusToastHtml: string;
 		surface?: AccountSurface;
 	},
 ): PageBody {
@@ -366,7 +399,9 @@ export function AccountPage(
 				securitySectionHtml: renderSecuritySection(page.security),
 				connectedAppsHtml: renderConnectedApps(page.connectedApps),
 				kindleSectionHtml: page.kindleSectionHtml,
+				statusToastHtml: page.statusToastHtml,
 				appearance: page.appearance,
+				language: page.language,
 				exportHref: EXPORT_HREF,
 				importHref: IMPORT_HREF,
 				danger: buildDangerZone(vm),

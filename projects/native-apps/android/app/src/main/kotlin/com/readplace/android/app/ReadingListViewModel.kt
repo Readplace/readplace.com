@@ -26,6 +26,10 @@ import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.Translations
 import com.readplace.android.core.UnseenSave
+import com.readplace.android.core.media.MediaUploadId
+import com.readplace.android.core.media.MediaUploadPhase
+import com.readplace.android.core.media.MediaUploadSnapshot
+import com.readplace.android.core.media.MediaUploadStore
 import com.readplace.android.core.messageOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -97,6 +101,7 @@ data class ReadingListState(
 	val isOffline: Boolean = false,
 	val offlineDownload: OfflineDownloadProgress? = null,
 	val interruptedOfflineDownload: OfflineDownloadRun? = null,
+	val mediaUploads: List<MediaUploadLine> = emptyList(),
 	val readerBaseUrl: String,
 ) {
 	val offlineDownloadHref: String? get() = tabs.firstOrNull()?.href
@@ -200,6 +205,8 @@ class ReadingListViewModel(
 	private val automaticCaptureAttempts: AutomaticCaptureAttempts,
 	private val reportAutomaticCaptureFailure: (String) -> Unit,
 	private val drainUploadJobs: suspend () -> Unit,
+	private val uploads: MediaUploadStore,
+	private val retryUpload: (MediaUploadId) -> Unit,
 	private val downloadUnreadOffline: suspend (OfflineDownloadRequest, (OfflineDownloadProgress) -> Unit) -> OfflineDownloadOutcome,
 	private val manifest: OfflineDownloadManifest,
 	private val onSessionExpired: () -> Unit,
@@ -218,7 +225,11 @@ class ReadingListViewModel(
 	private val states = MutableStateFlow(ReadingListState(collectionAffordances = listOf(addLinksHelp), readerBaseUrl = api.baseUrl))
 	val state: StateFlow<ReadingListState> = states.asStateFlow()
 
+	private val reloadedUploads: MutableSet<MediaUploadId> =
+		uploads.records.filter { it.phase == MediaUploadPhase.DONE }.mapTo(mutableSetOf()) { it.id }
+
 	init {
+		scope.launch { uploads.snapshots.collect(::showUploads) }
 		scope.launch {
 			readerPages.load()
 			readerPages.versions.collect { versions -> mutate { it.copy(downloadedVersions = versions) } }
@@ -555,6 +566,10 @@ class ReadingListViewModel(
 		// away, so re-read the choice into visible state on every return — even the
 		// zero-network paths below where no collection is re-fetched.
 		syncShareTargetHrefs()
+		reloadForNewSave()
+	}
+
+	private suspend fun reloadForNewSave() {
 		// Gated on a completed first load and no replacing read in flight; expressed
 		// as positive conditions (not early returns) so the no-op paths fall through
 		// this body synchronously rather than only via a tail-call resume.
@@ -853,6 +868,20 @@ class ReadingListViewModel(
 
 	fun dismissError() {
 		mutate { it.copy(errorText = null) }
+	}
+
+	fun dismissUpload(id: MediaUploadId) {
+		uploads.delete(id)
+	}
+
+	fun tryUploadAgain(id: MediaUploadId) {
+		retryUpload(id)
+	}
+
+	private fun showUploads(snapshot: MediaUploadSnapshot) {
+		mutate { it.copy(mediaUploads = MediaUploadStatus.lines(snapshot, translations)) }
+		val saved = snapshot.records.filter { it.phase == MediaUploadPhase.DONE && reloadedUploads.add(it.id) }
+		if (saved.isNotEmpty()) scope.launch { reloadForNewSave() }
 	}
 
 	fun dismissOfflineDownloadFailure() {

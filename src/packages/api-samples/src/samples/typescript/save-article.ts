@@ -4,7 +4,14 @@ import { type SirenCollection, sirenHeaders } from "./discover";
 
 const savedArticle = z.object({
 	class: z.array(z.string()),
-	properties: z.object({ url: z.string() }),
+	properties: z.object({
+		url: z.string(),
+		messages: z.array(z.object({
+			type: z.string(),
+			content: z.object({ type: z.string(), body: z.string() }),
+		})).optional().catch(undefined),
+	}),
+	links: z.array(z.object({ rel: z.array(z.string()), href: z.string(), title: z.string().optional() })).optional().catch(undefined),
 });
 export type SavedArticle = z.infer<typeof savedArticle>;
 

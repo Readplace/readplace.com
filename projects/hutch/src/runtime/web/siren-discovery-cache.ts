@@ -1,10 +1,6 @@
+import { NATIVE_CLIENT_HEADER, isNativeClient } from "@packages/web-shell";
 import type { Request, Response } from "express";
-import {
-	NATIVE_CLIENT_HEADER,
-	HOME_READLIST_HEADER,
-	SAVE_CONTINUITY_HEADER,
-	isNativeClient,
-} from "./onboarding/native-client";
+import { HOME_READLIST_HEADER, SAVE_CONTINUITY_HEADER } from "./onboarding/native-client";
 
 export const SIREN_DISCOVERY_MAX_AGE_SECONDS = 3600;
 
@@ -20,8 +16,8 @@ const COLLECTION_VARY = [
 	HOME_READLIST_HEADER,
 ].join(", ");
 
-export function setSirenCollectionCaching(req: Request, res: Response): void {
-	res.set("Cache-Control", isNativeClient(req) ? MAX_AGE_DIRECTIVE : REVALIDATE_DIRECTIVE);
+export function setSirenCollectionCaching(req: Request, res: Response, options: { revalidate: boolean }): void {
+	res.set("Cache-Control", isNativeClient(req) && !options.revalidate ? MAX_AGE_DIRECTIVE : REVALIDATE_DIRECTIVE);
 	res.vary(COLLECTION_VARY);
 }
 

@@ -3,7 +3,7 @@ import { expect, test } from "@packages/e2e-harness";
 import { requireEnv } from "@packages/require-env";
 import { devices, type Page } from "@playwright/test";
 import { z } from "zod";
-import { APP_BACK_LINK } from "../runtime/web/shared/native-app-links";
+import { appBackLink } from "../runtime/web/shared/native-app-links";
 import { noteGlyphStyle } from "./highlight-note-glyph.browser";
 import { pointInsideText, selectedText } from "./highlight-on-a-phone.browser";
 import { measureNoteEditor } from "./note-editor-placement.browser";
@@ -72,7 +72,7 @@ test.describe("Highlighting a passage inside the Android app's reader", () => {
 		page,
 	}, testInfo) => {
 		await openAppReader(page, `${testInfo.workerIndex}-${Date.now()}`);
-		await expect(page.locator(BACK_LINK)).toHaveAttribute("href", APP_BACK_LINK.topHref);
+		await expect(page.locator(BACK_LINK)).toHaveAttribute("href", appBackLink().topHref);
 
 		const point = await page.evaluate(pointInsideText, { root: CONTENT, exact: TAPPED_SENTENCE });
 		await page.touchscreen.tap(point.x, point.y);
@@ -82,7 +82,7 @@ test.describe("Highlighting a passage inside the Android app's reader", () => {
 		await page.locator(HIGHLIGHT_BUTTON).tap();
 		await expect(page.locator(MARK)).toHaveText(TAPPED_SENTENCE, { timeout: SETTLE_MS });
 
-		await expect(page.locator(BACK_LINK)).toHaveAttribute("href", APP_BACK_LINK.topHref);
+		await expect(page.locator(BACK_LINK)).toHaveAttribute("href", appBackLink().topHref);
 		expect(new URL(page.url()).searchParams.get("platform")).toBe("android");
 	});
 

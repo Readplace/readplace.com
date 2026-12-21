@@ -25,7 +25,8 @@ import {
 	type CanonicalEmail,
 } from "@packages/domain/user";
 import { type OAuthClientId, OAuthClientIdSchema } from "@packages/domain/oauth";
-import { SESSION_TTL_SECONDS, SessionRow, initGetSessionUserId } from "@packages/web-session";
+import { SUPPORTED_LOCALES, type SupportedLocale } from "@packages/translations/locale";
+import { SESSION_TTL_SECONDS, SessionRow, initGetSessionUserId, initRecordSystemLocale, initSetUserLocale } from "@packages/web-session";
 import type {
 	CloseUserAccount,
 	CountEarlyIntentionalSave,
@@ -64,6 +65,8 @@ import type {
 	MarkSessionAdminMfaVerified,
 	SetSessionReadlistFilter,
 	SetUserAppearance,
+	SetUserLocale,
+	RecordSystemLocale,
 	FindHomeReadlist,
 	SetHomeReadlist,
 	SetUserDisplayName,
@@ -99,6 +102,8 @@ const UserRow = z.object({
 	deletedAt: dynamoField(z.string()),
 	homeReadlist: dynamoField(z.object({ slug: HomeReadlistSlugSchema, createdAt: z.string().optional() })),
 	appearance: dynamoField(AppearancePreferenceSchema),
+	locale: dynamoField(z.enum(SUPPORTED_LOCALES)),
+	systemLocale: dynamoField(z.enum(SUPPORTED_LOCALES)),
 	displayName: dynamoField(DisplayNameSchema),
 	signupOAuthClientId: dynamoField(OAuthClientIdSchema),
 	queueDigestOptOutAt: dynamoField(z.string()),
@@ -157,6 +162,8 @@ function initUserRowLookups(users: ReturnType<typeof defineUsersTable>) {
 			registeredAt: row.registeredAt,
 			earlyIntentionalSaves: row.earlyIntentionalSaves ?? 0,
 			deletedAt: row.deletedAt,
+			locale: row.locale,
+			systemLocale: row.systemLocale,
 		};
 	};
 
@@ -215,6 +222,8 @@ export function initDynamoDbAuth(deps: {
 	findUserById: FindUserById;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
+	setUserLocale: SetUserLocale;
+	recordSystemLocale: RecordSystemLocale;
 	findHomeReadlist: FindHomeReadlist;
 	setHomeReadlist: SetHomeReadlist;
 	setUserDisplayName: SetUserDisplayName;
@@ -295,7 +304,7 @@ export function initDynamoDbAuth(deps: {
 		}
 	};
 
-	const createUserWithPasswordHash: CreateUserWithPasswordHash = async ({ email, passwordHash, attribution, signupOAuthClientId }) => {
+	const createUserWithPasswordHash: CreateUserWithPasswordHash = async ({ email, passwordHash, attribution, signupOAuthClientId, locale }) => {
 		const normalizedEmail = normalizeEmail(email);
 		assert(!normalizedEmail.startsWith(CLAIM_PK_PREFIX), `Email collides with the claim namespace: ${email}`);
 		const userId = UserIdSchema.parse(randomBytes(16).toString("hex"));
@@ -311,6 +320,7 @@ export function initDynamoDbAuth(deps: {
 				registeredAt: at,
 				canonicalEmail: canonicalizeEmail(email),
 				...(signupOAuthClientId === null ? {} : { signupOAuthClientId }),
+				...(locale === undefined ? {} : { locale }),
 				...(attribution ?? {}),
 			},
 			userId,
@@ -331,12 +341,14 @@ export function initDynamoDbAuth(deps: {
 		attribution,
 		appleRefreshToken,
 		signupOAuthClientId,
+		locale,
 	}: {
 		email: string;
 		userId: UserId;
 		attribution?: UserAcquisitionAttribution;
 		appleRefreshToken?: string;
 		signupOAuthClientId: OAuthClientId | null;
+		locale?: SupportedLocale;
 	}) => {
 		const normalizedEmail = normalizeEmail(email);
 		assert(!normalizedEmail.startsWith(CLAIM_PK_PREFIX), `Email collides with the claim namespace: ${email}`);
@@ -350,6 +362,7 @@ export function initDynamoDbAuth(deps: {
 				canonicalEmail: canonicalizeEmail(email),
 				...(appleRefreshToken === undefined ? {} : { appleRefreshToken }),
 				...(signupOAuthClientId === null ? {} : { signupOAuthClientId }),
+				...(locale === undefined ? {} : { locale }),
 				...(attribution ?? {}),
 			},
 			userId,
@@ -380,7 +393,7 @@ export function initDynamoDbAuth(deps: {
 		const row = liveUserRow(
 			await users.get(
 				{ email: normalizedEmail },
-				{ projection: ["email", "userId", "emailVerified", "registeredAt", "deletedAt"] },
+				{ projection: ["email", "userId", "emailVerified", "registeredAt", "deletedAt", "locale"] },
 			),
 		);
 		if (!row) return null;
@@ -388,6 +401,7 @@ export function initDynamoDbAuth(deps: {
 			userId: row.userId,
 			emailVerified: row.emailVerified === true,
 			registeredAt: row.registeredAt,
+			locale: row.locale,
 		};
 	};
 
@@ -405,17 +419,19 @@ export function initDynamoDbAuth(deps: {
 		return { ok: true, userId: row.userId, emailVerified: row.emailVerified === true };
 	};
 
-	const isAgeLocked = async (userId: UserId): Promise<boolean> => {
+	const findSessionCopiedFields = async (
+		userId: UserId,
+	): Promise<{ ageLocked: boolean; locale: SupportedLocale | undefined; systemLocale: SupportedLocale | undefined }> => {
 		const email = await findEmailByUserId(userId);
-		if (email === null) return false;
-		const row = await users.get({ email }, { projection: ["email", "userId", "ageLockedAt"], consistentRead: true });
-		return row?.ageLockedAt !== undefined;
+		if (email === null) return { ageLocked: false, locale: undefined, systemLocale: undefined };
+		const row = await users.get({ email }, { projection: ["email", "userId", "ageLockedAt", "locale", "systemLocale"], consistentRead: true });
+		return { ageLocked: row?.ageLockedAt !== undefined, locale: row?.locale, systemLocale: row?.systemLocale };
 	};
 
 	const createSession: CreateSession = async ({ userId, emailVerified, oauthGrantId }) => {
 		const sessionId = randomBytes(32).toString("hex");
 		const expiresAt = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
-		const ageLocked = await isAgeLocked(userId);
+		const { ageLocked, locale, systemLocale } = await findSessionCopiedFields(userId);
 
 		await sessions.put({
 			Item: {
@@ -425,6 +441,8 @@ export function initDynamoDbAuth(deps: {
 				expiresAt,
 				...(oauthGrantId === undefined ? {} : { oauthGrantId }),
 				...(ageLocked ? { ageLocked } : {}),
+				...(locale === undefined ? {} : { locale }),
+				...(systemLocale === undefined ? {} : { systemLocale }),
 			},
 		});
 		deps.observeSession({ event: "session_created", sessionId, userId, expiresAt });
@@ -640,7 +658,7 @@ export function initDynamoDbAuth(deps: {
 		if (email === null) return null;
 		const row = await users.get(
 			{ email },
-			{ projection: ["email", "userId", "deletedAt", "exportDeliveredRequestedAt", "exportFailedRequestedAt", "kindleAddress"], consistentRead: true },
+			{ projection: ["email", "userId", "deletedAt", "exportDeliveredRequestedAt", "exportFailedRequestedAt", "kindleAddress", "locale", "systemLocale"], consistentRead: true },
 		);
 		if (row === undefined || row.userId !== userId) return null;
 		return {
@@ -649,6 +667,8 @@ export function initDynamoDbAuth(deps: {
 			exportDeliveredRequestedAt: row.exportDeliveredRequestedAt,
 			exportFailedRequestedAt: row.exportFailedRequestedAt,
 			kindleAddress: row.kindleAddress,
+			locale: row.locale,
+			systemLocale: row.systemLocale,
 		};
 	};
 
@@ -687,6 +707,7 @@ export function initDynamoDbAuth(deps: {
 			emailVerified: row.emailVerified === true,
 			registeredAt: row.registeredAt,
 			appearance: row.appearance,
+			locale: row.locale,
 			displayName: row.displayName,
 			signupOAuthClientId: row.signupOAuthClientId ?? null,
 			deletedAt: row.deletedAt,
@@ -765,6 +786,9 @@ export function initDynamoDbAuth(deps: {
 			ExpressionAttributeValues: { ":appearance": appearance },
 		});
 	};
+
+	const setUserLocale = initSetUserLocale(deps);
+	const recordSystemLocale = initRecordSystemLocale(deps);
 
 	const setUserDisplayName: SetUserDisplayName = async ({ userId, displayName }) => {
 		const email = await findEmailByUserId(userId);
@@ -892,6 +916,8 @@ export function initDynamoDbAuth(deps: {
 		findUserById,
 		findUserPasswordStatus,
 		setUserAppearance,
+		setUserLocale,
+		recordSystemLocale,
 		findHomeReadlist,
 		setHomeReadlist,
 		setUserDisplayName,

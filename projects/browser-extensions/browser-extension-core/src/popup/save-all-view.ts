@@ -9,6 +9,7 @@ import {
 	tabCountOf,
 	viewKindOf,
 } from "../bulk-save-run/bulk-save-run";
+import { DAILY_SAVE_LIMIT_CODE, type SaveNotice } from "../reading-list/siren-wire";
 import type { WindowId } from "../domain/window-id";
 import { type SaveAllDetailLine, buildSaveAllDetailLines, isWebPageUrl, savingTabsTitle, summarizeBulkSave } from "./save-all-tabs";
 
@@ -22,6 +23,7 @@ export type SaveAllView = {
 	tooBig: string | null;
 	detailLines: SaveAllDetailLine[];
 	showReadlist: boolean;
+	notice?: SaveNotice;
 };
 
 const ANSWERED = new Set(["saved", "already-saved", "queued", "skipped", "retrying", "failed"]);
@@ -71,7 +73,12 @@ export function buildSaveAllView(input: { provisionalCount: number | null; run: 
 		revealPending: false,
 		summary,
 		tooBig,
-		detailLines: buildSaveAllDetailLines({ ...result, clientSkipReasons: clientSkipReasons(run) }),
+		notice: run.notice,
+		detailLines: buildSaveAllDetailLines({
+			...result,
+			skippedUrls: result.skippedUrls.filter((skip) => !run.notice || skip.code !== DAILY_SAVE_LIMIT_CODE),
+			clientSkipReasons: clientSkipReasons(run),
+		}),
 		showReadlist: !result.unauthorized,
 	};
 }

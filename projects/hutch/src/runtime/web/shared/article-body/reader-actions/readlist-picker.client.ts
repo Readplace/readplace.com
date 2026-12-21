@@ -3,7 +3,8 @@ export interface ReadlistPickerDeps {
 }
 
 const PICKER = ".article-body__readlists";
-const TRIGGER = ".article-body__readlists-trigger";
+const TOOLBAR_MENUS = `${PICKER}, .article-body__more`;
+const TRIGGER = ":scope > summary";
 const OPTION = ".article-body__readlists-form .article-body__readlists-option";
 const CHOICE = ".article-body__readlists-checkbox";
 const MENU = ".article-body__readlists-menu";
@@ -20,25 +21,25 @@ function fitMenu(input: { menu: HTMLElement; viewportHeight: number }): void {
 }
 
 export function initReadlistPicker(deps: ReadlistPickerDeps): { attach(): void } {
-	function pickers(): NodeListOf<Element> {
-		return deps.document.querySelectorAll(PICKER);
+	function toolbarMenus(): NodeListOf<Element> {
+		return deps.document.querySelectorAll(TOOLBAR_MENUS);
 	}
 
 	function attach(): void {
 		deps.document.addEventListener("click", (event) => {
 			const clickedThrough = event.composedPath();
-			for (const picker of pickers()) {
-				if (!clickedThrough.includes(picker)) picker.removeAttribute("open");
+			for (const menu of toolbarMenus()) {
+				if (!clickedThrough.includes(menu)) menu.removeAttribute("open");
 			}
 		});
 
 		deps.document.addEventListener("keydown", (event) => {
 			if (event.key !== "Escape") return;
-			for (const picker of pickers()) {
-				if (!picker.hasAttribute("open")) continue;
-				const heldFocus = picker.contains(deps.document.activeElement);
-				picker.removeAttribute("open");
-				const trigger = picker.querySelector<HTMLElement>(TRIGGER);
+			for (const menu of toolbarMenus()) {
+				if (!menu.hasAttribute("open")) continue;
+				const heldFocus = menu.contains(deps.document.activeElement);
+				menu.removeAttribute("open");
+				const trigger = menu.querySelector<HTMLElement>(TRIGGER);
 				if (heldFocus && trigger !== null) trigger.focus();
 			}
 		});
@@ -47,10 +48,10 @@ export function initReadlistPicker(deps: ReadlistPickerDeps): { attach(): void }
 			"toggle",
 			(event) => {
 				const toggledId: unknown = Reflect.get(Object(event.target), "id");
-				for (const picker of pickers()) {
-					if (picker.querySelector(`[popovertarget="${toggledId}"]`) === null) continue;
+				for (const menu of toolbarMenus()) {
+					if (menu.querySelector(`[popovertarget="${toggledId}"]`) === null) continue;
 					if (event.newState === "open") {
-						picker.removeAttribute("open");
+						menu.removeAttribute("open");
 						return;
 					}
 					const dialog = `[id="${toggledId}"]`;
@@ -58,7 +59,7 @@ export function initReadlistPicker(deps: ReadlistPickerDeps): { attach(): void }
 						deps.document.activeElement === deps.document.body ||
 						deps.document.querySelector(`${dialog}:focus, ${dialog} :focus`) !== null;
 					if (!focusStranded) return;
-					const trigger = picker.querySelector<HTMLElement>(TRIGGER);
+					const trigger = menu.querySelector<HTMLElement>(TRIGGER);
 					if (trigger !== null) trigger.focus({ preventScroll: true });
 					return;
 				}
@@ -69,7 +70,7 @@ export function initReadlistPicker(deps: ReadlistPickerDeps): { attach(): void }
 		deps.document.addEventListener(
 			"toggle",
 			(event) => {
-				for (const picker of pickers()) {
+				for (const picker of deps.document.querySelectorAll(PICKER)) {
 					if (picker !== event.target || !picker.hasAttribute("open")) continue;
 					for (const menu of picker.querySelectorAll<HTMLElement>(MENU)) {
 						fitMenu({ menu, viewportHeight: deps.document.documentElement.clientHeight });

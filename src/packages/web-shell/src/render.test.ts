@@ -1,9 +1,15 @@
 import { iconSvg } from "@packages/ui-icons";
 import { combineSurfaces, defineSurface } from "@packages/translations";
+import { withReaderLocale } from "@packages/translations/reader-locale";
 import Handlebars from "handlebars";
 import { createTranslateHelper, render } from "./render";
 
 describe("render", () => {
+	it("supplies the reader's locale and its Open Graph form as render data", () => {
+		expect(render("{{@locale}} {{@ogLocale}}", {})).toBe("en-US en_US");
+		expect(withReaderLocale("en-AU", () => render("{{@locale}} {{@ogLocale}}", {}))).toBe("en-AU en_AU");
+	});
+
 	it("should interpolate data into a Handlebars template", () => {
 		const result = render("<p>{{name}}</p>", { name: "Alice" });
 		expect(result).toBe("<p>Alice</p>");
@@ -131,7 +137,7 @@ describe("render", () => {
 			sample: defineSurface({
 				purpose: "A surface used only by this test",
 				defaultMessages: { page: { heading: "Tom & Jerry’s list", greeting: "Hello, {name}" } },
-				otherLocales: {},
+				otherLocales: { "en-AU": {} },
 			}),
 		});
 		const t = createTranslateHelper(catalog);

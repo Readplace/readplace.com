@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
-import { render } from "@packages/web-shell";
+import { ALERT_STYLES, render } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 
 import { VIEW_BOOK_STYLES } from "./book.styles";
 
-const { t, tPlural } = translator(hutchReader, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchReader);
 
 const BOOK_TEMPLATE = readFileSync(join(__dirname, "book.template.html"), "utf-8");
 const BOOK_STATUS_TEMPLATE = readFileSync(join(__dirname, "book-status.template.html"), "utf-8");
@@ -15,15 +15,17 @@ const BOOK_REFUSED_TEMPLATE = readFileSync(join(__dirname, "book-refused.templat
 
 export type BookLinkState = "reading" | "ready" | "failed" | "not-epub" | "waiting" | "not-link" | "stalled";
 
-const STATE_LABELS: Record<BookLinkState, string> = {
-	reading: t("view.book.state.reading"),
-	ready: t("view.book.state.ready"),
-	failed: t("view.book.state.failed"),
-	"not-epub": t("view.book.state.notEpub"),
-	waiting: t("view.book.state.waiting"),
-	"not-link": t("view.book.state.notLink"),
-	stalled: t("view.book.state.stalled"),
-};
+function stateLabels(): Record<BookLinkState, string> {
+	return {
+		reading: t("view.book.state.reading"),
+		ready: t("view.book.state.ready"),
+		failed: t("view.book.state.failed"),
+		"not-epub": t("view.book.state.notEpub"),
+		waiting: t("view.book.state.waiting"),
+		"not-link": t("view.book.state.notLink"),
+		stalled: t("view.book.state.stalled"),
+	};
+}
 
 export interface BookLinkAction {
 	readonly key: string;
@@ -47,10 +49,11 @@ export function renderBookStatus(input: {
 	const ready = input.entries.some((entry) => entry.state === "ready");
 	const settled = !input.entries.some((entry) => entry.state === "reading");
 	const leftOut = input.entries.filter((entry) => entry.state !== "ready").map((entry) => entry.label);
+	const labels = stateLabels();
 	return render(BOOK_STATUS_TEMPLATE, {
 		status: settled ? "settled" : "reading",
 		pollUrl: input.pollUrl,
-		entries: input.entries.map((entry) => ({ ...entry, stateLabel: STATE_LABELS[entry.state] })),
+		entries: input.entries.map((entry) => ({ ...entry, stateLabel: labels[entry.state] })),
 		downloadClass: settled && ready ? "view-book__download--visible" : "view-book__download--hidden",
 		downloadParams: input.downloadParams.map(([name, value]) => ({ name, value })),
 		leftOutLine: tPlural("view.book.leftOut", { count: leftOut.length }),
@@ -58,22 +61,25 @@ export function renderBookStatus(input: {
 	});
 }
 
-const BOOK_SEO = {
-	title: t("view.book.seoTitle"),
-	description: t("view.book.seoDescription"),
-	canonicalUrl: "https://readplace.com/article-to-epub",
-	robots: "noindex, nofollow",
-} as const;
-
-export function ViewBookPage(input: { linkCount: number; status: string; notices: readonly string[] }): PageBody {
+function bookSeo() {
 	return {
-		seo: BOOK_SEO,
-		styles: VIEW_BOOK_STYLES,
+		title: t("view.book.seoTitle"),
+		description: t("view.book.seoDescription"),
+		canonicalUrl: "https://readplace.com/article-to-epub",
+		robots: "noindex, nofollow",
+	} as const;
+}
+
+export function ViewBookPage(input: { linkCount: number; status: string; notices: readonly string[]; dailySaveNoticeHtml?: string }): PageBody {
+	return {
+		seo: bookSeo(),
+		styles: ALERT_STYLES + VIEW_BOOK_STYLES,
 		bodyClass: "page-view-book",
 		content: {
 			html: render(BOOK_TEMPLATE, {
 				lede: tPlural("view.book.lede", { count: input.linkCount }),
 				notices: input.notices,
+				dailySaveNoticeHtml: input.dailySaveNoticeHtml,
 				status: input.status,
 			}),
 		},
@@ -89,7 +95,7 @@ export function ViewBookRefusedPage(input: { reason: BookRefusal; cap: number; l
 		empty: t("view.book.refused.empty"),
 	};
 	return {
-		seo: BOOK_SEO,
+		seo: bookSeo(),
 		styles: VIEW_BOOK_STYLES,
 		bodyClass: "page-view-book",
 		content: {
@@ -103,12 +109,14 @@ export function bookEpubTitle(chapterCount: number): string {
 	return tPlural("view.book.epubTitle", { count: chapterCount });
 }
 
-export const BOOK_COPY = {
-	tooLong: t("view.book.tooLong"),
-	network: t("view.book.waiting.network"),
-	later: t("view.book.waiting.later"),
-	signup: t("view.book.waiting.signup"),
-	login: t("view.book.waiting.login"),
-	dailyLimit: t("reader.dailySaveLimit.body"),
-	retry: (wait: string) => t("view.book.waiting.retry", { wait }),
-} as const;
+export function bookCopy() {
+	return {
+		tooLong: t("view.book.tooLong"),
+		network: t("view.book.waiting.network"),
+		later: t("view.book.waiting.later"),
+		signup: t("view.book.waiting.signup"),
+		login: t("view.book.waiting.login"),
+		dailyLimit: t("reader.dailySaveLimit.body"),
+		retry: (wait: string) => t("view.book.waiting.retry", { wait }),
+	} as const;
+}

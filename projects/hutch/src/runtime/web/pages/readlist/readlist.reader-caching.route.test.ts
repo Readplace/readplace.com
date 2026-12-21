@@ -135,7 +135,7 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 
 		expect(response.status).toBe(200);
 		expect(response.headers["cache-control"]).toBe("private, max-age=1800");
-		expect(varyFields(response.headers.vary)).toEqual(["accept", "origin", "cookie", "user-agent"]);
+		expect(varyFields(response.headers.vary)).toEqual(["accept", "accept-language", "origin", "cookie", "user-agent"]);
 		assert(response.headers.etag?.startsWith('W/"'), "the reader must carry a weak ETag");
 	});
 
@@ -266,7 +266,7 @@ describe("Reader view browser cache (GET /queue/:id/view)", () => {
 		const response = await agent.get(`/queue/${articleId}/view?platform=ios&v=${version}`);
 
 		expect(response.status).toBe(200);
-		expect(varyFields(response.headers.vary)).toEqual(["accept", "origin"]);
+		expect(varyFields(response.headers.vary)).toEqual(["accept", "accept-language", "origin"]);
 	});
 
 	it("answers a prefetch with the same policy and ETag as the open that follows it, so the prefetched copy is the one a real open would get", async () => {

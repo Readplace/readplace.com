@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 import {
 	type InvoiceId,
 	InvoiceIdSchema,
@@ -105,7 +106,7 @@ function buildPager(page: {
 
 function toRow(invoice: InvoiceSummary): InvoiceRowView {
 	return {
-		date: toAbsoluteDate({ iso: invoice.issuedAt }),
+		date: toAbsoluteDate({ iso: invoice.issuedAt, locale: currentReaderLocale() }),
 		number: invoice.number,
 		amount: formatChargeAmount({ amountMinor: invoice.amountPaidMinor, currency: invoice.currency }),
 		href: invoice.hostedInvoiceUrl,

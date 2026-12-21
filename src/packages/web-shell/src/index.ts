@@ -1,12 +1,12 @@
 export { render } from "./render";
 export {
 	PLAN_OFFERS,
-	PRICING_PANELS,
-	PRICING_PLANS,
-	STATED_PRICING_PANELS,
-	UPGRADE_CTA_LABEL,
 	dueTodayLine,
 	offerPrice,
+	pricingPanels,
+	pricingPlans,
+	statedPricingPanels,
+	upgradeCtaLabel,
 } from "./pricing";
 export type { PricingPanel } from "./pricing";
 export { CLICK_SURFACES, isClickSurface, trackedGetForm, withClickSurface, withInternalTracking } from "./internal-link-tracking";
@@ -39,6 +39,7 @@ export {
 	toRelativeOrDate,
 } from "./local-time.instant";
 export type { LocalTime } from "./local-time.instant";
+export { DEFAULT_LOCALE } from "@packages/translations/locale";
 export { toRelativePhrase } from "./local-time.format";
 export {
 	bannerStateFromRequest,
@@ -67,9 +68,9 @@ export type { NavProps } from "./nav.component";
 export { initialsFor } from "./user-initials";
 export { HtmxLoaded, HtmxOmitted } from "./htmx-script";
 export {
-	NEWER_VERSION_BANNER_TEXT,
-	OFFLINE_BANNER_TEXT,
 	initBase,
+	newerVersionBannerText,
+	offlineBannerText,
 } from "./base.component";
 export type { BaseConfig, RenderBase, RenderSiteNav } from "./base.component";
 export { initChromelessPage } from "./chromeless-page";
@@ -140,3 +141,24 @@ export { htmlText, plainText } from "./trusted-text";
 export type { HtmlText, PlainText } from "./trusted-text";
 export { tldrCallout } from "./tldr-callout";
 export { truncateAtWordBoundary } from "./truncate-at-word-boundary";
+export {
+	APP_SHELL_QUERY,
+	APP_SHELL_VALUE,
+	NATIVE_CLIENT_HEADER,
+	NATIVE_CLIENT_VALUES,
+	PLATFORM_QUERY,
+	WEB_SURFACE,
+	isAppShell,
+	isNativeClient,
+	isNativeSurface,
+	isNativeSurfaceMarked,
+	markedSurfaceOf,
+	nativeClientOf,
+	nativeSurfaceOf,
+	surfaceFields,
+	surfaceOf,
+	surfaceQuery,
+	withSurface,
+} from "./app-surface";
+export type { AppSurface, NativeClientPlatform } from "./app-surface";
+export { keepAppSurface } from "./app-surface.middleware";

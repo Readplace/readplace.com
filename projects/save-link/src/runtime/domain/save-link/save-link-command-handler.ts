@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import type { StagePdfToS3 } from "../article-parser/pdf-page-ocr-invoker.types";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import type { Logger } from "@packages/logger";
 import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
@@ -38,6 +39,7 @@ export function initSaveLinkCommandHandler(deps: {
 	logCrawlOutcome: LogCrawlOutcome;
 	readTierSnapshot: ReadTierSnapshot;
 	resolveOriginalUrl: (url: string) => Promise<string>;
+	stagePdf: StagePdfToS3;
 	verifyWrapperSource: VerifyWrapperSource;
 	prepareArticleIdentity: PrepareArticleIdentity;
 }): Handler<SQSEvent, SQSBatchResponse> {
@@ -61,6 +63,7 @@ export function initSaveLinkCommandHandler(deps: {
 		readTierSnapshot: deps.readTierSnapshot,
 		logPrefix,
 		resolveOriginalUrl: deps.resolveOriginalUrl,
+		stagePdf: deps.stagePdf,
 	});
 
 	const crawlArchiveCapture = initCrawlArchiveCapture({

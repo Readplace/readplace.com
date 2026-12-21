@@ -176,3 +176,18 @@ it("does not query article state or publish freshness events for an unresolved w
 	expect(findArticleCrawlStatus).not.toHaveBeenCalled();
 	expect(requestStaleCheck).not.toHaveBeenCalled();
 });
+
+it("defers stale checks until the reader's save is durable", async () => {
+	const requestStaleCheck = jest.fn();
+	const { refreshArticleIfStale } = createFreshness({ deferUntilSaved: true, requestStaleCheck, findArticleByUrl: async () => makeGlobalArticle() });
+	const freshness = await refreshArticleIfStale({ url: canonicalUrl, requester });
+	expect(requestStaleCheck).not.toHaveBeenCalled();
+	if (freshness.action === "skip") await freshness.afterSave?.();
+	expect(requestStaleCheck).toHaveBeenCalledWith({ url: canonicalUrl, requester });
+});
+
+it("leaves an oversized destination private instead of submitting an invalid sort key", async () => {
+	const { refreshArticleIfStale } = createFreshness();
+	const url = `https://example.org/${"x".repeat(1025)}`;
+	expect(await refreshArticleIfStale({ url, requester })).toEqual({ action: "unresolved", identity: { status: "unresolved" } });
+});

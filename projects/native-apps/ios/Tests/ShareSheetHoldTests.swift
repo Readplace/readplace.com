@@ -31,6 +31,20 @@ final class ShareSheetHoldTests: XCTestCase {
 		)
 	}
 
+	func testAnActionableResultStaysUntilTheReaderDismissesIt() async {
+		let hold = ShareSheetHold(holdSeconds: 0)
+		let settled = Task { @MainActor in hold.waitsForDismissal = true }
+		var dismissed = false
+		let tap = Task { @MainActor in
+			try? await Task.sleep(nanoseconds: 50_000_000)
+			dismissed = true
+			hold.end()
+		}
+		await hold.untilSettledAndRead(settled)
+		XCTAssertTrue(dismissed)
+		await tap.value
+	}
+
 	func testATapOutsideEndsALongHoldAtOnce() async {
 		let events = SheetEvents()
 		let hold = ShareSheetHold(holdSeconds: 30)

@@ -1,3 +1,4 @@
+import type { NativeClientPlatform } from "@packages/web-shell";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert";
@@ -20,13 +21,12 @@ import type {
 } from "@packages/supported-clients";
 
 import { switchHelpers } from "../../handlebars-switch";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
-import { BROWSER_EXTENSIONS_OR } from "../../shared/client-enumerations";
+import { browserExtensionsOr } from "../../shared/client-enumerations";
 import { MCP_GUIDE_PATH, MCP_SERVER_URL } from "../../shared/assistant-roster";
 import { SAVE_INTENT_PROMPT } from "../mcp";
 import { CLIENT_ICON_SVG } from "../../shared/client-icons";
-import type { NativeClientPlatform } from "../../onboarding/native-client";
 import { buildShareDemoVideo } from "../../shared/share-demo-video";
 import { buildExtensionDemoVideo } from "../../shared/extension-demo-video";
 import type { ExtensionDemoBrowser } from "../../shared/extension-demo-video";
@@ -38,66 +38,68 @@ import { firefoxS3Config } from "browser-extension-core/s3-config";
 
 const INSTALL_TEMPLATE = readFileSync(join(__dirname, "install.template.html"), "utf-8");
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchIntegrations);
 
 /** The install page's per-phone-app SEO material — the sentence fragments and
  * the store-listing structured data — one entry per ADVERTISED phone app, so
  * the page cannot keep describing an app whose store listing does not exist. */
-const NATIVE_APP_SEO = {
-	iphone: {
-		pitch: t("installPage.meta.appPitches.iphone"),
-		shareSheet: t("installPage.structuredData.shareSheets.iphone"),
-		structuredData: {
-			"@context": "https://schema.org",
-			"@type": "MobileApplication",
-			name: t("installPage.structuredData.apps.iphone.name"),
-			description: t("installPage.structuredData.apps.iphone.description"),
-			applicationCategory: "ProductivityApplication",
-			operatingSystem: "iOS, macOS",
-			url: "https://readplace.com/install?client=iphone",
-			installUrl: IPHONE_APP_STORE_URL,
-			downloadUrl: IPHONE_APP_STORE_URL,
-			offers: {
-				"@type": "Offer",
-				price: "0",
-				priceCurrency: "USD",
-			},
-			publisher: {
-				"@type": "Organization",
-				name: "Readplace",
-				url: "https://readplace.com",
-			},
-		},
-	},
-	android: {
-		pitch: t("installPage.meta.appPitches.android"),
-		shareSheet: t("installPage.structuredData.shareSheets.android"),
-		structuredData: {
-			"@context": "https://schema.org",
-			"@type": "MobileApplication",
-			name: t("installPage.structuredData.apps.android.name"),
-			description: t("installPage.structuredData.apps.android.description"),
-			applicationCategory: "ProductivityApplication",
-			operatingSystem: "Android",
-			url: "https://readplace.com/install?client=android",
-			installUrl: ANDROID_PLAY_STORE_URL,
-			downloadUrl: ANDROID_PLAY_STORE_URL,
-			offers: {
-				"@type": "Offer",
-				price: "0",
-				priceCurrency: "USD",
-			},
-			publisher: {
-				"@type": "Organization",
-				name: "Readplace",
-				url: "https://readplace.com",
+function nativeAppSeo() {
+	return {
+		iphone: {
+			pitch: t("installPage.meta.appPitches.iphone"),
+			shareSheet: t("installPage.structuredData.shareSheets.iphone"),
+			structuredData: {
+				"@context": "https://schema.org",
+				"@type": "MobileApplication",
+				name: t("installPage.structuredData.apps.iphone.name"),
+				description: t("installPage.structuredData.apps.iphone.description"),
+				applicationCategory: "ProductivityApplication",
+				operatingSystem: "iOS, macOS",
+				url: "https://readplace.com/install?client=iphone",
+				installUrl: IPHONE_APP_STORE_URL,
+				downloadUrl: IPHONE_APP_STORE_URL,
+				offers: {
+					"@type": "Offer",
+					price: "0",
+					priceCurrency: "USD",
+				},
+				publisher: {
+					"@type": "Organization",
+					name: "Readplace",
+					url: "https://readplace.com",
+				},
 			},
 		},
-	},
-} satisfies Record<
-	AdvertisedClientNameInGroup<"nativeApp">,
-	{ pitch: string; shareSheet: string; structuredData: object }
->;
+		android: {
+			pitch: t("installPage.meta.appPitches.android"),
+			shareSheet: t("installPage.structuredData.shareSheets.android"),
+			structuredData: {
+				"@context": "https://schema.org",
+				"@type": "MobileApplication",
+				name: t("installPage.structuredData.apps.android.name"),
+				description: t("installPage.structuredData.apps.android.description"),
+				applicationCategory: "ProductivityApplication",
+				operatingSystem: "Android",
+				url: "https://readplace.com/install?client=android",
+				installUrl: ANDROID_PLAY_STORE_URL,
+				downloadUrl: ANDROID_PLAY_STORE_URL,
+				offers: {
+					"@type": "Offer",
+					price: "0",
+					priceCurrency: "USD",
+				},
+				publisher: {
+					"@type": "Organization",
+					name: "Readplace",
+					url: "https://readplace.com",
+				},
+			},
+		},
+	} satisfies Record<
+		AdvertisedClientNameInGroup<"nativeApp">,
+		{ pitch: string; shareSheet: string; structuredData: object }
+	>;
+}
 const FIREFOX_LATEST_POINTER_URL = firefoxS3Config.getLatestPointerUrl("prod");
 
 const INSTALL_COPY_SCRIPT = `<script src="/client-dist/clipboard-copy.client.js" defer></script>`;
@@ -107,13 +109,17 @@ const INSTALL_COPY_SCRIPT = `<script src="/client-dist/clipboard-copy.client.js"
  * silently break a selector; `label` is the visible heading. Keyed by
  * ClientCategory, so a new category is a compile error here until it is given a
  * tab section — which is what makes /install the place a category is "added". */
-const CATEGORY_TAB_GROUPS = {
-	contentCapture: { slug: "browsers", label: t("installPage.groups.browsers") },
-	urlOnly: { slug: "ai", label: t("installPage.groups.ai") },
-	notesSync: { slug: "notes", label: t("installPage.groups.notes") },
-} as const satisfies Record<ClientCategory, { slug: string; label: string }>;
+function categoryTabGroups() {
+	return {
+		contentCapture: { slug: "browsers", label: t("installPage.groups.browsers") },
+		urlOnly: { slug: "ai", label: t("installPage.groups.ai") },
+		notesSync: { slug: "notes", label: t("installPage.groups.notes") },
+	} as const satisfies Record<ClientCategory, { slug: string; label: string }>;
+}
 
-type BucketKey = (typeof CATEGORY_TAB_GROUPS)[keyof typeof CATEGORY_TAB_GROUPS]["slug"];
+type CategoryTabGroups = ReturnType<typeof categoryTabGroups>;
+
+type BucketKey = CategoryTabGroups[keyof CategoryTabGroups]["slug"];
 
 function clientByName(name: ClientName): SupportedClient {
 	const client = SUPPORTED_CLIENTS.find((candidate) => candidate.name === name);
@@ -174,12 +180,13 @@ interface InstallTabGroup {
 }
 
 function buildTabGroups(active: ClientName): InstallTabGroup[] {
+	const tabGroups = categoryTabGroups();
 	const groups: InstallTabGroup[] = CLIENT_CATEGORIES.map((category) => {
-		const { slug, label } = CATEGORY_TAB_GROUPS[category];
+		const { slug, label } = tabGroups[category];
 		return { key: slug, label, labelId: `install-group-${slug}`, tabs: [] };
 	});
 	for (const client of SUPPORTED_CLIENTS) {
-		const { slug } = CATEGORY_TAB_GROUPS[clientCategoryOfGroup(client.group)];
+		const { slug } = tabGroups[clientCategoryOfGroup(client.group)];
 		const target = groups.find((candidate) => candidate.key === slug);
 		assert(target, `no install tab group for category slug ${slug}`);
 		const isActive = client.name === active;
@@ -198,11 +205,13 @@ function buildTabGroups(active: ClientName): InstallTabGroup[] {
 	return groups.filter((group) => group.tabs.length > 0);
 }
 
-const BROWSER_SETUP_OUTRO =
-	t("installPage.browser.outro");
+function browserSetupOutro(): string {
+	return t("installPage.browser.outro");
+}
 
-const APP_SETUP_OUTRO =
-	t("installPage.nativeApp.outro");
+function appSetupOutro(): string {
+	return t("installPage.nativeApp.outro");
+}
 
 interface NativeAppDemoCopy {
 	platform: NativeClientPlatform;
@@ -214,19 +223,23 @@ interface NativeAppDemoCopy {
  * cannot show — that this works from any browser, and that the same app runs on
  * a Mac. Everything the video demonstrates was removed rather than narrated
  * twice. */
-const IPHONE_DEMO = {
-	platform: "ios",
-	ariaLabel:
-		t("installPage.nativeApp.iphone.demoAriaLabel"),
-	caption: t("installPage.nativeApp.demoCaption"),
-} satisfies NativeAppDemoCopy;
+function iphoneDemo() {
+	return {
+		platform: "ios",
+		ariaLabel:
+			t("installPage.nativeApp.iphone.demoAriaLabel"),
+		caption: t("installPage.nativeApp.demoCaption"),
+	} satisfies NativeAppDemoCopy;
+}
 
-const ANDROID_DEMO = {
-	platform: "android",
-	ariaLabel:
-		t("installPage.nativeApp.android.demoAriaLabel"),
-	caption: t("installPage.nativeApp.demoCaption"),
-} satisfies NativeAppDemoCopy;
+function androidDemo() {
+	return {
+		platform: "android",
+		ariaLabel:
+			t("installPage.nativeApp.android.demoAriaLabel"),
+		caption: t("installPage.nativeApp.demoCaption"),
+	} satisfies NativeAppDemoCopy;
+}
 
 /** The panel copy each client GROUP needs. Indexed by the group a client
  * actually belongs to, so a client cannot be given another group's panel: the
@@ -254,6 +267,7 @@ type PanelCopy = {
 	notesApp: {
 		group: "notesApp";
 		title: string;
+		lead: string;
 		ctaLabel: string;
 		ctaTestId: string;
 		setup: string;
@@ -262,81 +276,84 @@ type PanelCopy = {
 
 type ClientGroupOf<N extends ClientName> = Extract<SupportedClient, { name: N }>["group"];
 
-const PANEL_DATA = {
-	firefox: {
-		group: "browserExtension",
-		intro:
-			t("installPage.browser.firefox.intro"),
-		ctaLabel: t("installPage.browser.firefox.cta"),
-		ctaTestId: "download-firefox",
-		demoBrowser: "firefox",
-		demoAriaLabel:
-			t("installPage.browser.firefox.demoAriaLabel"),
-		demoCaption: t("installPage.browser.demoCaption"),
-	},
-	chrome: {
-		group: "browserExtension",
-		intro: t("installPage.browser.chrome.intro"),
-		ctaLabel: t("installPage.browser.chrome.cta"),
-		ctaTestId: "download-chrome",
-		demoBrowser: "chrome",
-		demoAriaLabel:
-			t("installPage.browser.chrome.demoAriaLabel"),
-		demoCaption: t("installPage.browser.demoCaption"),
-	},
-	iphone: {
-		group: "nativeApp",
-		title: t("installPage.nativeApp.iphone.title"),
-		lead: t("installPage.nativeApp.iphone.lead"),
-		cta: { href: IPHONE_APP_STORE_URL, label: t("installPage.nativeApp.iphone.cta"), testId: "download-iphone" },
-		demo: IPHONE_DEMO,
-		outro: APP_SETUP_OUTRO,
-		outroTestId: "ios-setup-outro",
-	},
-	android: {
-		group: "nativeApp",
-		title: t("installPage.nativeApp.android.title"),
-		lead: t("installPage.nativeApp.android.lead"),
-		cta: { href: ANDROID_PLAY_STORE_URL, label: t("installPage.nativeApp.android.cta"), testId: "download-android" },
-		demo: ANDROID_DEMO,
-		outro: APP_SETUP_OUTRO,
-		outroTestId: "android-setup-outro",
-	},
-	chatgpt: {
-		group: "aiAssistant",
-		intro:
-			t("installPage.ai.chatgpt.intro"),
-		promptLabel: t("installPage.ai.chatgpt.promptLabel"),
-		prompt: "Connect to readplace.com so you can save pages to and read my reading list.",
-		requirement:
-			t("installPage.ai.chatgpt.requirement"),
-	},
-	gemini: {
-		group: "aiAssistant",
-		intro:
-			t("installPage.ai.gemini.intro"),
-		promptLabel: t("installPage.ai.gemini.promptLabel"),
-		prompt: GEMINI_MCP_ADD_COMMAND,
-		requirement:
-			t("installPage.ai.gemini.requirement"),
-	},
-	claude: {
-		group: "aiAssistant",
-		intro:
-			t("installPage.ai.claude.intro"),
-		promptLabel: t("installPage.ai.claude.promptLabel"),
-		prompt: "Connect to readplace.com so you can save pages to and read my reading list.",
-		requirement:
-			t("installPage.ai.claude.requirement"),
-	},
-	obsidian: {
-		group: "notesApp",
-		title: t("installPage.obsidian.title"),
-		ctaLabel: t("installPage.obsidian.cta"),
-		ctaTestId: "obsidian-install",
-		setup: t("installPage.obsidian.setup"),
-	},
-} satisfies { [N in ClientName]: PanelCopy[ClientGroupOf<N>] };
+function panelData() {
+	return {
+		firefox: {
+			group: "browserExtension",
+			intro:
+				t("installPage.browser.firefox.intro"),
+			ctaLabel: t("installPage.browser.firefox.cta"),
+			ctaTestId: "download-firefox",
+			demoBrowser: "firefox",
+			demoAriaLabel:
+				t("installPage.browser.firefox.demoAriaLabel"),
+			demoCaption: t("installPage.browser.demoCaption"),
+		},
+		chrome: {
+			group: "browserExtension",
+			intro: t("installPage.browser.chrome.intro"),
+			ctaLabel: t("installPage.browser.chrome.cta"),
+			ctaTestId: "download-chrome",
+			demoBrowser: "chrome",
+			demoAriaLabel:
+				t("installPage.browser.chrome.demoAriaLabel"),
+			demoCaption: t("installPage.browser.demoCaption"),
+		},
+		iphone: {
+			group: "nativeApp",
+			title: t("installPage.nativeApp.iphone.title"),
+			lead: t("installPage.nativeApp.iphone.lead"),
+			cta: { href: IPHONE_APP_STORE_URL, label: t("installPage.nativeApp.iphone.cta"), testId: "download-iphone" },
+			demo: iphoneDemo(),
+			outro: appSetupOutro(),
+			outroTestId: "ios-setup-outro",
+		},
+		android: {
+			group: "nativeApp",
+			title: t("installPage.nativeApp.android.title"),
+			lead: t("installPage.nativeApp.android.lead"),
+			cta: { href: ANDROID_PLAY_STORE_URL, label: t("installPage.nativeApp.android.cta"), testId: "download-android" },
+			demo: androidDemo(),
+			outro: appSetupOutro(),
+			outroTestId: "android-setup-outro",
+		},
+		chatgpt: {
+			group: "aiAssistant",
+			intro:
+				t("installPage.ai.chatgpt.intro"),
+			promptLabel: t("installPage.ai.chatgpt.promptLabel"),
+			prompt: "Connect to readplace.com so you can save pages to and read my reading list.",
+			requirement:
+				t("installPage.ai.chatgpt.requirement"),
+		},
+		gemini: {
+			group: "aiAssistant",
+			intro:
+				t("installPage.ai.gemini.intro"),
+			promptLabel: t("installPage.ai.gemini.promptLabel"),
+			prompt: GEMINI_MCP_ADD_COMMAND,
+			requirement:
+				t("installPage.ai.gemini.requirement"),
+		},
+		claude: {
+			group: "aiAssistant",
+			intro:
+				t("installPage.ai.claude.intro"),
+			promptLabel: t("installPage.ai.claude.promptLabel"),
+			prompt: "Connect to readplace.com so you can save pages to and read my reading list.",
+			requirement:
+				t("installPage.ai.claude.requirement"),
+		},
+		obsidian: {
+			group: "notesApp",
+			title: t("installPage.obsidian.title"),
+			lead: t("installPage.obsidian.lead"),
+			ctaLabel: t("installPage.obsidian.cta"),
+			ctaTestId: "obsidian-install",
+			setup: t("installPage.obsidian.setup"),
+		},
+	} satisfies { [N in ClientName]: PanelCopy[ClientGroupOf<N>] };
+}
 
 interface BrowserExtension {
 	name: string;
@@ -387,7 +404,7 @@ function buildPanel(
 	staticBaseUrl: string,
 ): PanelView {
 	const client = clientByName(active);
-	const data = PANEL_DATA[active];
+	const data = panelData()[active];
 	switch (data.group) {
 		case "browserExtension":
 			return {
@@ -449,7 +466,7 @@ function buildPanel(
 				app: {
 					key: client.name,
 					title: data.title,
-					lead: client.description,
+					lead: data.lead,
 					cta: { href: client.install.listingUrl, label: data.ctaLabel, testId: data.ctaTestId },
 					setup: data.setup,
 				},
@@ -467,8 +484,8 @@ export function InstallPage(params: {
 		seo: {
 			title: t("installPage.meta.title"),
 			description: t("installPage.meta.description", {
-				browsers: BROWSER_EXTENSIONS_OR,
-				appPitches: Object.values(NATIVE_APP_SEO).map((app) => app.pitch).join(", "),
+				browsers: browserExtensionsOr(),
+				appPitches: Object.values(nativeAppSeo()).map((app) => app.pitch).join(", "),
 			}),
 			canonicalUrl: "https://readplace.com/install",
 			appleItunesApp: APPLE_ITUNES_APP_META,
@@ -480,8 +497,8 @@ export function InstallPage(params: {
 					"@type": "SoftwareApplication",
 					name: "Readplace",
 					description: t("installPage.structuredData.description", {
-						browsers: BROWSER_EXTENSIONS_OR,
-						shareSheets: Object.values(NATIVE_APP_SEO).map((app) => app.shareSheet).join(", "),
+						browsers: browserExtensionsOr(),
+						shareSheets: Object.values(nativeAppSeo()).map((app) => app.shareSheet).join(", "),
 					}),
 					applicationCategory: "ProductivityApplication",
 					operatingSystem: "Windows, macOS, Linux, ChromeOS, iOS",
@@ -498,7 +515,7 @@ export function InstallPage(params: {
 						url: "https://readplace.com",
 					},
 				},
-				...Object.values(NATIVE_APP_SEO).map((app) => app.structuredData),
+				...Object.values(nativeAppSeo()).map((app) => app.structuredData),
 				{
 					"@context": "https://schema.org",
 					"@type": "BreadcrumbList",
@@ -527,7 +544,7 @@ export function InstallPage(params: {
 				{
 					groups: buildTabGroups(params.client),
 					panel,
-					browserOutro: BROWSER_SETUP_OUTRO,
+					browserOutro: browserSetupOutro(),
 					mcpServerUrl: MCP_SERVER_URL,
 					mcpGuideHref: MCP_GUIDE_HREF,
 					mcpOtherClientsGuideHref: MCP_OTHER_CLIENTS_GUIDE_HREF,

@@ -41,6 +41,7 @@ import {
 	initInMemoryOnboardingSignals,
 } from "@packages/test-fixtures/providers/onboarding-signals";
 import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
+import { initInMemoryReadBookSection } from "./reader-book/in-memory-reader-book";
 import { initInMemoryHighlights } from "@packages/test-fixtures/providers/highlights";
 import type { ExtractPdf } from "@packages/crawl-article";
 import {
@@ -61,7 +62,6 @@ import { initExtractLinksFromPageUrl } from "@packages/extract-links-from-page";
 import { initCrawlAndFinalizeArticle, initFinalizeArticle, type PutImageObject } from "@packages/finalize-article";
 import type { PublishStaleCheckRequested } from "@packages/provider-contracts/events";
 import { activateCoverageRules, initArticleCoverageRules, initArticleSiteRules, initReadabilityParser, readabilityAdditions } from "@packages/article-parser";
-import { initRefreshArticleIfStale } from "@packages/finalize-article";
 import {
 	createListUserOAuthClients,
 	createOAuthModel,
@@ -118,7 +118,6 @@ import { initInMemorySaveAnonymousLink, initInMemorySubmitLink } from "@packages
 import { initInMemoryStaleCheckRequested } from "@packages/test-fixtures/providers/events";
 import { initInMemorySaveLinkRawHtmlCommand } from "@packages/test-fixtures/providers/events";
 import { initInMemorySaveLinkRawPdfCommand } from "@packages/test-fixtures/providers/events";
-import { initInMemoryRefreshArticleContent } from "@packages/test-fixtures/providers/events";
 import { initInMemoryRemoveMyContent } from "@packages/test-fixtures/providers/events";
 import { initInMemoryUpdateFetchTimestamp } from "@packages/test-fixtures/providers/events";
 import { initInMemoryPendingHtml } from "@packages/test-fixtures/providers/pending-html";
@@ -159,13 +158,12 @@ import {
 	WRAPPER_RESOLVE_BUDGETS,
 	neverResolveChallengedTracker,
 	initResolveCanonicalIdentity,
-	initRefreshWithSaveIdentity,
 	initResolveSaveIdentity,
 	initSubmitFreshness,
 	initResolveWrapperTarget,
-	neverResolveWrapperTarget,
+	initReplaySaveIdentity,
 } from "@packages/save-article";
-import { ALL_COVERAGE_RULES_OFF, ARTICLE_REFRESH_DEADLINE_MS, isBlockedIpAddress, validateSaveableUrl } from "@packages/domain/article";
+import { ALL_COVERAGE_RULES_OFF, isBlockedIpAddress, validateSaveableUrl } from "@packages/domain/article";
 import { getEnv, requireEnv } from "@packages/require-env";
 import { parseAdminTotpSecrets } from "../web/pages/admin/admin-totp-secrets";
 import { DEFAULT_INBOX_ADDRESS_PURPOSE, DEFAULT_INBOX_ALIAS, GMAIL_FORWARDING_ALIAS, LinkSweepIdSchema } from "@packages/domain/inbox";
@@ -196,10 +194,10 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 	const logInfo = (message: string) => logger.info(message.startsWith('{"level":"INFO",') ? message : JSON.stringify({ level: "INFO", timestamp: new Date().toISOString(), message }));
 
 	const crawlFetch = initCrawlFetch({ fetch: globalThis.fetch, personas: CRAWL_PERSONAS, isBlocked: isBlockedIpAddress, logInfo, egress: { kind: "direct" } });
-	const staleTtlMs = ARTICLE_REFRESH_DEADLINE_MS;
 
 	const auth = initInMemoryAuth({ hashPassword, verifyPassword, now: () => new Date() });
-	const articleStore = initInMemoryArticleStore();
+	const { consumeRateLimit, claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date() });
+	const articleStore = initInMemoryArticleStore({ commitDailySave });
 	const highlights = initInMemoryHighlights();
 	const engagementStarter = initInMemoryEngagementStarter({ library: articleStore });
 	const onboardingSignals = initInMemoryOnboardingSignals({ now: () => new Date() });
@@ -534,7 +532,6 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		const outcome = await runCrawlAndSummariseInline(params.url);
 		crawlStore.settleOperatorRecrawl({ url: params.url, attemptId: params.saveAttemptId, outcome });
 	};
-	const { publishRefreshArticleContent } = initInMemoryRefreshArticleContent({ logger: consoleLogger });
 	const { publishRemoveMyContent } = initInMemoryRemoveMyContent({ logger: consoleLogger });
 	const { publishUpdateFetchTimestamp } = initInMemoryUpdateFetchTimestamp({ logger: consoleLogger });
 	const { publishSaveLinkRawHtmlCommand } = initInMemorySaveLinkRawHtmlCommand({ logger: consoleLogger });
@@ -562,38 +559,17 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		now: () => new Date(),
 	};
 	const resolveSaveIdentity = initResolveSaveIdentity({ ...saveIdentityDeps, resolveWrapperTarget });
-	const resolveStoredSaveIdentity = initResolveSaveIdentity({ ...saveIdentityDeps, resolveWrapperTarget: neverResolveWrapperTarget });
+	const resolveStoredSaveIdentity = initReplaySaveIdentity(saveIdentityDeps);
 	const { createUploadSlot, statPendingUpload, readPendingUploadPrefix } = initInMemoryPendingUpload({
 		uploadBaseUrl: `${input.appOrigin}/e2e/s3`,
 		now: () => new Date(),
 		ttlSeconds: UPLOAD_SLOT_TTL_SECONDS,
 	});
-	const { refreshArticleIfStale: refreshResolvedArticleIfStale } = initRefreshArticleIfStale({
-		findArticleFreshness: articleStore.findArticleFreshness,
-		findArticleCrawlStatus: crawlStore.findArticleCrawlStatus,
-		crawlArticle,
-		finalizeArticle,
-		publishRefreshArticleContent,
-		publishUpdateFetchTimestamp,
-		resolveCanonicalIdentity: async (url) => {
-			const identity = await resolveSaveIdentity(url);
-			assert(identity.status === "resolved", "The wrapper original could not be resolved");
-			return { url: identity.url, originalUrl: identity.originalUrl };
-		},
-		now: () => new Date(),
-		staleTtlMs,
-	});
-	const { refreshArticleIfStale } = initRefreshWithSaveIdentity({
-		resolveSaveIdentity,
-		refreshArticleIfStale: refreshResolvedArticleIfStale,
-	});
-
 	const importSessionStore = initInMemoryImportSession({ now: () => new Date() });
 
 	// In-process counters are valid here because dev runs a single long-lived
 	// server. Defaults are liberal — every local/e2e request shares 127.0.0.1,
 	// so prod-strength per-IP limits would throttle a full e2e run.
-	const { consumeRateLimit, claimRateLimitUnits } = initInMemoryRateLimit({ now: () => new Date() });
 	const rateLimitRules = parseRateLimitRules(requireEnv("RATE_LIMITS"));
 	const { requestStaleCheck } = initRequestStaleCheck({
 		consumeRateLimit,
@@ -603,6 +579,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		logger,
 	});
 	const { refreshArticleIfStale: refreshArticleIfStaleStored } = initSubmitFreshness({
+		deferUntilSaved: true,
 		findArticleByUrl: articleStore.findArticleByUrl,
 		findArticleCrawlStatus: crawlStore.findArticleCrawlStatus,
 		resolveSaveIdentity: resolveStoredSaveIdentity,
@@ -620,6 +597,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		createHighlight: highlights.createHighlight,
 		deleteHighlight: highlights.deleteHighlight,
 		updateHighlightNote: highlights.updateHighlightNote,
+		readBookSection: initInMemoryReadBookSection(articleStore.readContent),
 		readArticleContent: initReadArticleContent({
 			storageProviderQueryOrder: [articleStore.readContent],
 			findItemOwner: articleStore.findItemOwner,
@@ -658,9 +636,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		clearReadlistFromAddresses: inboxAddressStore.clearReadlistFromAddresses,
 		listReceivedSenders: inboxEmailStore.listReceivedSenders,
 		bulkArticles: initLocalBulkOperations({ articles: articleStore, findArticleById: articleStore.findArticleById, findUserById: auth.findUserById,
-			listSenderIssues: inboxEmailStore.listEmailsByUserId, listIssueLinks: inboxEmailLinkStore.listLinksByEmail, resolveCanonicalIdentity,
 			publishLinkQueued, publishLinkDequeued, now: () => new Date() }),
-		listSenderIssues: inboxEmailStore.listEmailsByUserId,
 		listIssueLinks: inboxEmailLinkStore.listLinksByEmail,
 		findIssueLink: inboxEmailLinkStore.getLink,
 		findIssueLinkSaveStates: inboxSavedLinkStore.findSavedLinks,
@@ -748,7 +724,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		startOperatorRecrawl: crawlStore.startOperatorRecrawl,
 		findOperatorRecrawl: crawlStore.findOperatorRecrawl,
 		failOperatorRecrawlDispatch: crawlStore.failOperatorRecrawlDispatch,
-		refreshArticleIfStale,
+		refreshArticleIfStale: refreshArticleIfStaleStored,
 		refreshArticleIfStaleStored,
 		resolveCanonicalIdentity,
 		resolveFirstVisitIdentity: resolveSaveIdentity,

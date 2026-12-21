@@ -170,7 +170,7 @@ describe("/view — highlights kept in a logged-out visitor's browser", () => {
 			Array.from(text.content.querySelectorAll("[data-highlight-popover] :is([data-test-action], [data-highlight-share-target])"), (item) =>
 				item.getAttribute("data-test-action"),
 			),
-			["highlight-panel-note", "highlight-panel-copy", "highlight-panel-delete"],
+			["highlight-panel-note", "highlight-panel-copy", "highlight-panel-select-text", "highlight-panel-delete"],
 		);
 	});
 

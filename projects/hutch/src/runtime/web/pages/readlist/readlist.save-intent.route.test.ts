@@ -1,3 +1,4 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import request from "supertest";
 import type { Token, Client } from "@node-oauth/oauth2-server";
@@ -11,7 +12,6 @@ import {
 	type TestAppFixture,
 } from "@packages/test-fixtures";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
-import { NATIVE_CLIENT_HEADER } from "../../onboarding/native-client";
 
 const TEST_USER_ID = "test-user-save-intent" as UserId;
 
@@ -92,17 +92,31 @@ describe("view_save_intent — authenticated save surfaces", () => {
 			expect(saveIntents(harness)[0]).toMatchObject({ article_host: "fagnerbrack.com", content_class: "own" });
 		});
 
-		it("emits queue_save_bar / saved and lands on the queued notice when the wrapper's original cannot be resolved", async () => {
+		it("emits queue_save_bar / saved and lands on the new bookmark when the wrapper's original cannot be resolved", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const agent = await loginAgent(harness.server, harness.auth);
 
 			const response = await agent.post("/queue/save").type("form").send({ url: "https://archive.ph/abc" });
 
 			expect(response.status).toBe(303);
-			expect(response.headers.location).toBe("/queue?queue_error=save_queued");
+			expect(response.headers.location).toBe("/queue?queue=default#latest-saved");
 			const intents = saveIntents(harness);
 			assert.equal(intents.length, 1, "exactly one view_save_intent");
 			expect(intents[0]).toMatchObject({ path: "/queue/save", article_host: "archive.ph", surface: "queue_save_bar", outcome: "saved" });
+		});
+
+		it.each([new Error("session unavailable"), "session unavailable"])("returns the saved card even when resetting the queue filter fails with %s", async (error) => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp({
+				...fixture,
+				auth: { ...fixture.auth, setSessionReadlistFilter: async () => { throw error; } },
+			});
+			const agent = await loginAgent(harness.server, harness.auth);
+			const response = await agent.post("/queue/save").type("form").send({ url: "https://archive.ph/abc" });
+
+			expect(response.status).toBe(303);
+			expect(response.headers.location).toBe("/queue?queue=default#latest-saved");
+			expect(saveIntents(harness).map((event) => event.outcome)).toEqual(["saved"]);
 		});
 
 		it("emits queue_save_bar / error when the save throws", async () => {

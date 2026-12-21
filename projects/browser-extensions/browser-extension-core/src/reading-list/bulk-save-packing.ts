@@ -1,7 +1,7 @@
 import type { Logger } from "@packages/logger";
 import { assert } from "../invariant";
 import type { BulkSavePage } from "./reading-list.types";
-import type { SirenAction } from "./siren-wire";
+import type { SaveNotice, SirenAction } from "./siren-wire";
 
 function bytesToMb(bytes: number): number {
 	return Math.round((bytes / (1024 * 1024)) * 10) / 10;
@@ -26,6 +26,7 @@ export const REQUEST_ENVELOPE_RESERVE_BYTES = 16 * 1024;
 type BulkSaveLimits = { maxItems: number; maxBytes: number; requestBudget: number };
 
 export type BulkChunkSummary = {
+	notice?: SaveNotice;
 	saved: number;
 	queued: number;
 	skipped: number;

@@ -17,9 +17,12 @@ const lambda = !!getEnv("AWS_LAMBDA_FUNCTION_NAME");
 
 const logger = Logger.from(consoleLogger);
 
+const client = createDynamoDocumentClient();
+const sessionsTableName = requireEnv("DYNAMODB_SESSIONS_TABLE");
+
 const resolveLogin = initResolveWebsiteLogin({
-	client: createDynamoDocumentClient(),
-	sessionsTableName: requireEnv("DYNAMODB_SESSIONS_TABLE"),
+	client,
+	sessionsTableName,
 	salt: requireEnv("ANALYTICS_SALT"),
 	now: () => new Date(),
 	logger,

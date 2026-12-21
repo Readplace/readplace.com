@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { UserIdSchema } from "@packages/domain/user";
+import type { FindUserContactByUserId, UserContact } from "@packages/provider-contracts/auth";
 import type { MarkAutomationSavesHeldEmailSent } from "@packages/provider-contracts/subscription-providers";
 import {
 	EmailKeyReusedError,
@@ -29,6 +30,13 @@ import {
 } from "./send-trial-feedback-email-handler";
 
 const USER_ID = UserIdSchema.parse("6".repeat(32));
+const CONTACT: UserContact = {
+	email: "user@example.com",
+	emailVerified: true,
+	queueDigestOptOutAt: undefined,
+	registeredAt: undefined,
+	earlyIntentionalSaves: 0,
+};
 const FOUNDER_AVATAR_URL = "https://static.readplace.com/fayner-brack.jpg";
 const SENT_AT = new Date("2026-06-04T10:00:00.000Z");
 
@@ -121,7 +129,7 @@ function initResendLikeEmail(): {
 const OPEN_FAILURE = { invoiceId: InvoiceIdSchema.parse("in_1Open"), attemptCount: 1 };
 
 interface SubjectOverrides {
-	findEmail?: (userId: string) => Promise<string | null>;
+	findContact?: FindUserContactByUserId;
 	findArticlesByUser?: FindArticlesByUser;
 	articlesTotal?: number;
 	now?: Date;
@@ -138,7 +146,7 @@ function buildSubject(overrides: SubjectOverrides = {}) {
 		now: () => new Date("2026-06-01T00:00:00.000Z"),
 	});
 	const email = initInMemoryEmail();
-	const findEmailByUserId = overrides.findEmail ?? (async () => "user@example.com");
+	const findUserContactByUserId = overrides.findContact ?? (async () => CONTACT);
 	const now = overrides.now ?? SENT_AT;
 	const lifecycleEvents: LifecycleEmailSentEvent[] = [];
 	const captureLifecycleEvent = (event: LifecycleEmailSentEvent) => { lifecycleEvents.push(event); };
@@ -152,7 +160,6 @@ function buildSubject(overrides: SubjectOverrides = {}) {
 	};
 	const deps: SendTrialFeedbackEmailDeps = {
 		findSubscriptionByUserId: providers.findByUserId,
-		findEmailByUserId,
 		findArticlesByUser:
 			overrides.findArticlesByUser ??
 			fakeFindArticlesByUser(overrides.articlesTotal ?? 0),
@@ -170,7 +177,7 @@ function buildSubject(overrides: SubjectOverrides = {}) {
 			logger: overrides.logger ?? Logger.from(noopLogger),
 			now: () => now,
 		}),
-		findUserContactByUserId: async () => null,
+		findUserContactByUserId,
 		signUnsubscribeToken: () => "signed-token",
 		sendEmail: overrides.sendEmail ?? email.sendEmail,
 		founderAvatarUrl: FOUNDER_AVATAR_URL,
@@ -257,6 +264,28 @@ describe("automation-saves-held notice", () => {
 		);
 	});
 
+	it("writes the notice in the language stored on the reader's account", async () => {
+		const subject = buildSubject({ findContact: async () => ({ ...CONTACT, locale: "en-AU" }) });
+		await seedCancelledTrial(subject.providers);
+
+		await run(subject);
+
+		const sent = subject.email.getSentEmails()[0];
+		assert(sent, "the notice must have been sent");
+		assert.ok(sent.html.includes('<html lang="en-AU">'));
+	});
+
+	it("writes the notice in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const subject = buildSubject({ findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
+		await seedCancelledTrial(subject.providers);
+
+		await run(subject);
+
+		const sent = subject.email.getSentEmails()[0];
+		assert(sent, "the notice must have been sent");
+		assert.ok(sent.html.includes('<html lang="en-AU">'));
+	});
+
 	it("sends only once per lapse however many emails are held", async () => {
 		const subject = buildSubject();
 		await seedCancelledTrial(subject.providers);
@@ -318,7 +347,7 @@ describe("automation-saves-held notice", () => {
 	});
 
 	it("stays silent when no email is on file, leaving the marker unclaimed", async () => {
-		const subject = buildSubject({ findEmail: async () => null });
+		const subject = buildSubject({ findContact: async () => null });
 		await seedCancelledTrial(subject.providers);
 
 		await run(subject);
@@ -383,6 +412,36 @@ describe("send-trial-feedback-email handler", () => {
 		const row = await subject.providers.findByUserId(USER_ID);
 		assert(row, "row must still exist");
 		assert.equal(row.trialFeedbackEmailSentAt, SENT_AT.toISOString());
+	});
+
+	it("writes the email in the language stored on the reader's account", async () => {
+		const subject = buildSubject({ articlesTotal: 9, findContact: async () => ({ ...CONTACT, locale: "en-AU" }) });
+		await seedCancelledTrial(subject.providers);
+
+		await subject.handler(
+			buildSqsEvent([{ messageId: "msg-ok", body: buildEventBridgeBody(USER_ID) }]),
+			buildLambdaContext(),
+			() => {},
+		);
+
+		const sent = subject.email.getSentEmails()[0];
+		assert(sent, "the email must have been sent");
+		assert.ok(sent.html.includes('<html lang="en-AU">'));
+	});
+
+	it("writes the email in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const subject = buildSubject({ articlesTotal: 9, findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
+		await seedCancelledTrial(subject.providers);
+
+		await subject.handler(
+			buildSqsEvent([{ messageId: "msg-ok", body: buildEventBridgeBody(USER_ID) }]),
+			buildLambdaContext(),
+			() => {},
+		);
+
+		const sent = subject.email.getSentEmails()[0];
+		assert(sent, "the email must have been sent");
+		assert.ok(sent.html.includes('<html lang="en-AU">'));
 	});
 
 	it("omits the saved-articles clause when the user saved zero — never fabricates usage", async () => {
@@ -479,7 +538,7 @@ describe("send-trial-feedback-email handler", () => {
 	it("noops when there is no email on file for the user", async () => {
 		const subject = buildSubject({
 			articlesTotal: 5,
-			findEmail: async () => null,
+			findContact: async () => null,
 		});
 		await seedCancelledTrial(subject.providers);
 
@@ -525,7 +584,6 @@ describe("send-trial-feedback-email handler", () => {
 
 		const handler = initSendTrialFeedbackEmailHandler({
 			findSubscriptionByUserId: providers.findByUserId,
-			findEmailByUserId: async () => "user@example.com",
 			findArticlesByUser: fakeFindArticlesByUser(2),
 			markTrialFeedbackEmailSent: providers.markTrialFeedbackEmailSent,
 			markTrialReminderEmailSent: providers.markTrialReminderEmailSent,
@@ -535,7 +593,7 @@ describe("send-trial-feedback-email handler", () => {
 			claimTrialNudge: providers.claimTrialNudge,
 			releaseTrialNudge: providers.releaseTrialNudge,
 			loadNextCharge: async () => undefined,
-			findUserContactByUserId: async () => null,
+			findUserContactByUserId: async () => CONTACT,
 			signUnsubscribeToken: () => "signed-token",
 			sendEmail: async () => {
 				throw new Error("Resend rejected");
@@ -657,6 +715,36 @@ describe("send-trial-feedback-email handler", () => {
 			assert.equal(row.trialFeedbackEmailSentAt, undefined);
 		});
 
+		it("writes the reminder in the language stored on the reader's account", async () => {
+			const subject = buildSubject({ articlesTotal: 3, findContact: async () => ({ ...CONTACT, locale: "en-AU" }) });
+			await seedFutureTrial(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([{ messageId: "msg-rem", body: buildReminderBody(USER_ID) }]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			const sent = subject.email.getSentEmails()[0];
+			assert(sent, "the reminder must have been sent");
+			assert.ok(sent.html.includes('<html lang="en-AU">'));
+		});
+
+		it("writes the reminder in the language the reader's browser last asked for when the account follows System Settings", async () => {
+			const subject = buildSubject({ articlesTotal: 3, findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
+			await seedFutureTrial(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([{ messageId: "msg-rem", body: buildReminderBody(USER_ID) }]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			const sent = subject.email.getSentEmails()[0];
+			assert(sent, "the reminder must have been sent");
+			assert.ok(sent.html.includes('<html lang="en-AU">'));
+		});
+
 		it("noops when the user is no longer trialing (cancelled)", async () => {
 			const subject = buildSubject({ articlesTotal: 3 });
 			await seedCancelledTrial(subject.providers);
@@ -755,7 +843,7 @@ describe("send-trial-feedback-email handler", () => {
 		});
 
 		it("noops when there is no email on file", async () => {
-			const subject = buildSubject({ articlesTotal: 3, findEmail: async () => null });
+			const subject = buildSubject({ articlesTotal: 3, findContact: async () => null });
 			await seedFutureTrial(subject.providers);
 
 			await subject.handler(
@@ -848,6 +936,40 @@ describe("send-trial-feedback-email handler", () => {
 			const row = await subject.providers.findByUserId(USER_ID);
 			assert(row, "row must still exist");
 			assert.equal(row.trialReminderEmailSentAt, SENT_AT.toISOString());
+		});
+
+		it("writes the charge reminder in the language stored on the reader's account", async () => {
+			const subject = buildSubject({ findContact: async () => ({ ...CONTACT, locale: "en-AU" }) });
+			await seedActiveSubscriber(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([
+					{ messageId: "msg-cr", body: buildChargeReminderBody(USER_ID, CHARGE_AT) },
+				]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			const sent = subject.email.getSentEmails()[0];
+			assert(sent, "the charge reminder must have been sent");
+			assert.ok(sent.html.includes('<html lang="en-AU">'));
+		});
+
+		it("writes the charge reminder in the language the reader's browser last asked for when the account follows System Settings", async () => {
+			const subject = buildSubject({ findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
+			await seedActiveSubscriber(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([
+					{ messageId: "msg-cr", body: buildChargeReminderBody(USER_ID, CHARGE_AT) },
+				]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			const sent = subject.email.getSentEmails()[0];
+			assert(sent, "the charge reminder must have been sent");
+			assert.ok(sent.html.includes('<html lang="en-AU">'));
 		});
 
 		it("names the yearly total and cadence when the row carries the plan the checkout was charged on", async () => {
@@ -1040,7 +1162,7 @@ describe("send-trial-feedback-email handler", () => {
 		});
 
 		it("noops when there is no email on file", async () => {
-			const subject = buildSubject({ findEmail: async () => null });
+			const subject = buildSubject({ findContact: async () => null });
 			await seedActiveSubscriber(subject.providers);
 
 			await subject.handler(
@@ -1109,6 +1231,36 @@ describe("send-trial-feedback-email handler", () => {
 			assert.equal(subject.email.getSentEmails().length, 0);
 		});
 
+		it("writes the dunning email in the language stored on the reader's account", async () => {
+			const subject = buildSubject({ findContact: async () => ({ ...CONTACT, locale: "en-AU" }) });
+			await seedActiveSubscriber(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([{ messageId: "msg-pf", body: buildPaymentFailedBody(USER_ID) }]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			const sent = subject.email.getSentEmails()[0];
+			assert(sent, "the dunning email must have been sent");
+			assert.ok(sent.html.includes('<html lang="en-AU">'));
+		});
+
+		it("writes the dunning email in the language the reader's browser last asked for when the account follows System Settings", async () => {
+			const subject = buildSubject({ findContact: async () => ({ ...CONTACT, systemLocale: "en-AU" }) });
+			await seedActiveSubscriber(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([{ messageId: "msg-pf", body: buildPaymentFailedBody(USER_ID) }]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			const sent = subject.email.getSentEmails()[0];
+			assert(sent, "the dunning email must have been sent");
+			assert.ok(sent.html.includes('<html lang="en-AU">'));
+		});
+
 		it("noops when the user is no longer active", async () => {
 			const subject = buildSubject();
 			await seedCancelledTrial(subject.providers);
@@ -1123,7 +1275,7 @@ describe("send-trial-feedback-email handler", () => {
 		});
 
 		it("noops when there is no email on file", async () => {
-			const subject = buildSubject({ findEmail: async () => null });
+			const subject = buildSubject({ findContact: async () => null });
 			await seedActiveSubscriber(subject.providers);
 
 			await subject.handler(
@@ -1312,14 +1464,14 @@ describe("a redrive of payment_failed", () => {
 	function setUp(input: {
 		stripe: { answer: Awaited<ReturnType<FindOpenInvoiceFailure>> | Error };
 		markFailures?: { remaining: number };
-		findEmail?: (userId: string) => Promise<string | null>;
+		findContact?: FindUserContactByUserId;
 	}) {
 		const resend = initResendLikeEmail();
 		const askedFor: string[] = [];
 		const subject = buildSubject({
 			sendEmail: resend.sendEmail,
 			...(input.markFailures ? { markFailures: input.markFailures } : {}),
-			...(input.findEmail ? { findEmail: input.findEmail } : {}),
+			...(input.findContact ? { findContact: input.findContact } : {}),
 			findOpenInvoiceFailure: async ({ subscriptionId }) => {
 				askedFor.push(subscriptionId);
 				const { answer } = input.stripe;
@@ -1517,7 +1669,7 @@ describe("a redrive of payment_failed", () => {
 	it("no email on file sends nothing and records nothing", async () => {
 		const { resend, subject } = setUp({
 			stripe: { answer: { invoiceId: INVOICE, attemptCount: 1 } },
-			findEmail: async () => null,
+			findContact: async () => null,
 		});
 		await seedDunning(subject);
 

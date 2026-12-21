@@ -121,6 +121,7 @@ function createHandler(world: ReturnType<typeof createWorld>, overrides: Partial
 			throw new Error("crawlAndFinalizeArticle not stubbed");
 		},
 		emitSimpleCrawlUnsupported: rejectingEmitSimpleCrawlUnsupported,
+		stagePdf: async () => { throw new Error("stagePdf invoked unexpectedly"); },
 		putTierSource: jest.fn().mockResolvedValue(undefined),
 		updateFetchTimestamp: jest.fn().mockResolvedValue(undefined),
 		transitionAndPersist: world.transitionAndPersist,

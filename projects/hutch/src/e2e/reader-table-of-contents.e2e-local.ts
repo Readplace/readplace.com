@@ -99,7 +99,7 @@ async function signIn(page: Page, input: { email: string; password: string }): P
 	await page.waitForSelector("body.page-readlist");
 }
 
-async function seedOwnerArticle(page: Page, input: { stamp: string; content: string }): Promise<SeededReader> {
+async function seedOwnerArticle(page: Page, input: { stamp: string; content: string; wordCount?: number }): Promise<SeededReader> {
 	const email = `reader-toc-${input.stamp}@example.com`;
 	const userId = await createReader(page, email);
 	const url = `https://example.com/reader-toc-${input.stamp}`;
@@ -108,6 +108,7 @@ async function seedOwnerArticle(page: Page, input: { stamp: string; content: str
 			url,
 			title: "Finding Your Place in a Long Read",
 			content: input.content,
+			wordCount: input.wordCount,
 			contentFetchedAt: CONTENT_FETCHED_AT,
 			savedByUserId: userId,
 			generatedSummary: SUMMARY,
@@ -211,6 +212,39 @@ async function displayOf(page: Page, selector: string): Promise<string> {
 
 test.describe("Table of contents in the reader's rail", () => {
 	test.use({ timezoneId: "UTC", viewport: DESKTOP });
+
+	test("appends a book chapter without moving the reader and updates the URL only when they reach it", async ({ page }, testInfo) => {
+		const reader = await seedOwnerArticle(page, {
+			stamp: `book-${testInfo.workerIndex}-${Date.now()}`,
+			content: Array.from({ length: 30 }, (_, index) => `<h2>Chapter ${index + 1}</h2>${SECTION_BODY.repeat(30)}`).join(""),
+			wordCount: 100_001,
+		});
+		await openReader(page, { reader, query: "" });
+		await page.waitForSelector(READY_SLOT);
+		await expect.poll(() => page.evaluate(htmxIsLive)).toBe(true);
+		await waitForBrandFonts(page, ["Inter"]);
+		const position = ".article-body__section-pager-position";
+		const second = page.locator('[data-book-page="2"]');
+		await expect(second).toHaveCount(0);
+		const pager = await measuredBox(page, position);
+		const before = Math.round(pager.y - DESKTOP.height * 1.5);
+		expect(before).toBeGreaterThan(0);
+		await page.evaluate(recordScrollAfterSwap, position);
+		await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), before);
+		await expect(second).toHaveCount(1);
+		await expect(page.locator("html")).toHaveAttribute(SCROLL_STAMP, String(before));
+		await expect(page.locator("[data-test-section-pager]")).toHaveAttribute("data-section-current", "2");
+		await expect(page.locator('[data-book-page="3"]')).toHaveCount(0);
+		const section = () => new URL(page.url()).searchParams.get("section");
+		expect(section()).toBeNull();
+		await second.evaluate((element) => window.scrollBy({ top: element.getBoundingClientRect().top + 8, behavior: "instant" }));
+		await expect.poll(section).toBe("2");
+		await expect(page.locator('[data-book-page="1"]')).toHaveCount(1);
+		await page.reload();
+		await expect(page.locator('[data-book-page="1"]')).toHaveCount(0);
+		await expect.poll(() => second.evaluate((element) => Math.abs(element.getBoundingClientRect().top + 8))).toBeLessThan(2);
+		await expect(page.locator('[data-book-page="3"]')).toHaveCount(0);
+	});
 
 	test("lists each h2 and h3 as a row of the rail's first card, in document order, and leaves the card out below 1024px", async ({
 		page,

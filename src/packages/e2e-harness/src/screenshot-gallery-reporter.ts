@@ -15,8 +15,8 @@ interface GalleryImage {
 	source: ImageSource;
 }
 
-interface GalleryProject {
-	name: string;
+interface GalleryProjects {
+	names: readonly string[];
 	testDir: string;
 	snapshotDir: string;
 }
@@ -90,18 +90,19 @@ function capturedImage(input: { spec: string; attachmentName: string; source: Im
 	return { spec: input.spec, checkpoint: rest, kind, source: input.source };
 }
 
-async function committedBaselines(project: GalleryProject): Promise<GalleryImage[]> {
-	const baselineSuffix = `-${project.name}.png`;
-	const entries = await readdir(project.snapshotDir, { recursive: true });
-	return entries
-		.filter((entry) => path.dirname(entry).endsWith(SNAPSHOTS_DIR_SUFFIX) && entry.endsWith(baselineSuffix))
-		.sort()
-		.map((entry) => ({
-			spec: path.dirname(entry).slice(0, -SNAPSHOTS_DIR_SUFFIX.length),
-			checkpoint: path.basename(entry).slice(0, -baselineSuffix.length),
-			kind: "baseline",
-			source: { path: path.join(project.snapshotDir, entry) },
-		}));
+async function committedBaselines(projects: GalleryProjects): Promise<GalleryImage[]> {
+	const entries = (await readdir(projects.snapshotDir, { recursive: true })).sort();
+	return projects.names.flatMap((name) => {
+		const baselineSuffix = `-${name}.png`;
+		return entries
+			.filter((entry) => path.dirname(entry).endsWith(SNAPSHOTS_DIR_SUFFIX) && entry.endsWith(baselineSuffix))
+			.map((entry) => ({
+				spec: path.dirname(entry).slice(0, -SNAPSHOTS_DIR_SUFFIX.length),
+				checkpoint: path.basename(entry).slice(0, -baselineSuffix.length),
+				kind: "baseline" as const,
+				source: { path: path.join(projects.snapshotDir, entry) },
+			}));
+	});
 }
 
 function renderFigure(image: GalleryImage & { file: string }): string {
@@ -173,7 +174,7 @@ ${content}
 
 export default class ScreenshotGalleryReporter implements Reporter {
 	private readonly outputFolder: string;
-	private project: GalleryProject | undefined;
+	private project: GalleryProjects | undefined;
 	private readonly captured: GalleryImage[] = [];
 
 	constructor(options: { outputFolder: string; configDir: string }) {
@@ -187,10 +188,17 @@ export default class ScreenshotGalleryReporter implements Reporter {
 	onBegin(config: { projects: readonly Pick<FullProject, "name" | "testDir" | "snapshotDir">[] }): void {
 		const [project] = config.projects;
 		assert(
-			project && config.projects.length === 1,
-			"the screenshot gallery expects the single browser project the Playwright config factory defines",
+			project &&
+				config.projects.every(
+					(other) => other.testDir === project.testDir && other.snapshotDir === project.snapshotDir,
+				),
+			"the screenshot gallery expects the browser projects the Playwright config factory defines, sharing one test directory",
 		);
-		this.project = { name: project.name, testDir: project.testDir, snapshotDir: project.snapshotDir };
+		this.project = {
+			names: config.projects.map((other) => other.name),
+			testDir: project.testDir,
+			snapshotDir: project.snapshotDir,
+		};
 	}
 
 	onTestEnd(

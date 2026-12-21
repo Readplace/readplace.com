@@ -7,7 +7,7 @@ import {
 	type StoredHighlightState,
 	storedHighlightState,
 } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderConfirmPopover, toAbsoluteDate } from "@packages/web-shell";
 import {
@@ -22,7 +22,7 @@ import {
 } from "../highlights/highlight-note-dialog.component";
 import type { ReaderHighlights, ReaderHighlightState } from "../reader-slot/mark-highlights";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const HIGHLIGHTS_RAIL_TEMPLATE = readFileSync(
 	join(__dirname, "highlights-rail.template.html"),
@@ -170,7 +170,7 @@ function rowView(input: {
 		orphaned: shown.state === "orphaned",
 		highlightedOn:
 			shown.state === "orphaned" && highlight.createdOnCandidateId !== undefined
-				? toAbsoluteDate({ iso: highlight.createdAt.toISOString() })
+				? toAbsoluteDate({ iso: highlight.createdAt.toISOString(), locale: currentReaderLocale() })
 				: undefined,
 		jumpHref: marked
 			? `#${ARTICLE_HIGHLIGHT_ID_PREFIX}${highlight.highlightId}`

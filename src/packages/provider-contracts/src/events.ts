@@ -1,4 +1,4 @@
-import type { PersonalPickRequest, CaptureTrigger, SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
+import type { PendingCapture, PersonalPickRequest, CaptureTrigger, SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
 import type { LinkSweepId } from "@packages/domain/inbox";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
@@ -98,6 +98,8 @@ export type PublishRefreshArticleContent = (params: {
 }) => Promise<void>;
 
 export type PublishSubmitLink = (params: {
+	bookmarkCommitted?: true;
+	pendingCapture?: PendingCapture;
 	requestedAt?: string;
 	personalPickAt?: string;
 	personalPickGesture?: PersonalPickRequest;
@@ -123,6 +125,7 @@ export type PublishSaveLinkRawHtmlCommand = (params: {
 	saveAttemptId: SaveAttemptId;
 	sourceOriginalUrl: string;
 	sourceUrl: string;
+	pendingUrl?: string;
 	userId: UserId;
 	title?: string;
 	captureTrigger: CaptureTrigger;
@@ -133,6 +136,7 @@ export type PublishSaveLinkRawPdfCommand = (params: {
 	saveAttemptId: SaveAttemptId;
 	sourceOriginalUrl: string;
 	sourceUrl: string;
+	pendingUrl?: string;
 	userId: UserId;
 	title?: string;
 }) => Promise<void>;

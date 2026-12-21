@@ -137,15 +137,16 @@ describe("the public API's documented contract", () => {
 
 		expect(urlsOf(read.body)).toEqual(["https://example.com/saved-first", "https://example.com/saved-second"]);
 	});
-	it("answers a save still being resolved behind a wrapper link with 409, an error-class entity and one warning message", async () => {
+	it("returns a saved resource and lists the original URL while the worker is stopped", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const token = await createAccessToken(harness);
 
 		const queued = await saveThroughRoot(harness, { token, url: "https://archive.ph/abc" });
 
-		expect(queued.status).toBe(409);
-		expect(queued.body.class).toEqual(["error"]);
-		expect(queued.body.properties.messages.map((message: { type: string }) => message.type)).toEqual(["warning"]);
+		expect(queued.status).toBe(201);
+		expect(queued.headers.location).toBeDefined();
+		const collection = await sirenGet(harness, { path: "/queue", token });
+		expect(urlsOf(collection.body)).toEqual(["https://archive.ph/abc"]);
 	});
 
 	it("varies the collection answer and the 303 to its current address on the same request headers", async () => {

@@ -1,4 +1,4 @@
-import { prepareNewSaveUrl, ReaderArticleHashId, type SaveProvenance, type SavedArticle, validateSaveableUrl } from "@packages/domain/article";
+import { bookmarkId, prepareNewSaveUrl, ReaderArticleHashId, type SaveProvenance, type SavedArticle, validateSaveableUrl } from "@packages/domain/article";
 import { floorToSecond } from "@packages/domain/event-envelope";
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
@@ -9,6 +9,7 @@ import type {
 	ListReadlistFitOverrides,
 	ReadlistFitOverride,
 	ReadlistFilingLandsAs,
+	RecordEmailSender,
 	ResolveCanonicalIdentity,
 	UpdateArticleStatusAcrossReadlists,
 } from "@packages/provider-contracts/article-store";
@@ -20,6 +21,7 @@ export interface FileRequestedArticleIntoReadlistDependencies {
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
 	allocateSavedAt: AllocateSavedAt;
 	updateArticleStatusAcrossReadlists: UpdateArticleStatusAcrossReadlists;
+	recordEmailSender: RecordEmailSender;
 }
 
 type FilingSource = { kind: "reader" } | { kind: "email"; receivedAtMessageId: string; ordinal: string };
@@ -41,6 +43,7 @@ export function initFileRequestedArticleIntoReadlist(
 	const resolvesTo = async ({ overrideUrl, article }: { overrideUrl: string; article: SavedArticle }) => {
 		const validation = validateSaveableUrl(overrideUrl);
 		if (validation.status !== "SUCCESS") return false;
+		if (article.bookmark) return bookmarkId(article.userId, prepareNewSaveUrl(validation.url)).value === article.id.value;
 		const identity = await deps.resolveCanonicalIdentity(prepareNewSaveUrl(validation.url));
 		return ReaderArticleHashId.from(identity).value === article.id.value;
 	};
@@ -74,13 +77,25 @@ export function initFileRequestedArticleIntoReadlist(
 		return false;
 	};
 
+	const filed = async (params: Parameters<FileRequestedArticleIntoReadlist>[0]) => {
+		if (params.provenance.kind === "email") {
+			await deps.recordEmailSender({
+				userId: params.userId,
+				url: params.article.url,
+				readlist: params.readlist,
+				senderEmail: params.provenance.senderEmail,
+			});
+		}
+		return { kind: "filed" } as const;
+	};
+
 	return async (params) => {
 		const { userId, readlist, article, requestedAt } = params;
 		if (await readerDroppedSince(params)) return { kind: "skipped", reason: "reader-dropped" };
 
 		const existing = await deps.findReadlistFiling({ userId, readlist, url: article.url });
-		if (existing?.readAt !== undefined && floorToSecond(existing.readAt) > requestedAt) return { kind: "filed" };
-		if (existing !== undefined && existing.savedAt >= requestedAt) return { kind: "filed" };
+		if (existing?.readAt !== undefined && floorToSecond(existing.readAt) > requestedAt) return filed(params);
+		if (existing !== undefined && existing.savedAt >= requestedAt) return filed(params);
 
 		const landsAs: ReadlistFilingLandsAs =
 			existing === undefined && article.status === "read" && article.readAt !== undefined && article.readAt >= requestedAt
@@ -101,6 +116,6 @@ export function initFileRequestedArticleIntoReadlist(
 		if (outcome === "filed" && existing?.status === "read") {
 			await deps.updateArticleStatusAcrossReadlists({ id: article.id, userId, addressed: readlist, status: "unread" });
 		}
-		return { kind: "filed" };
+		return filed(params);
 	};
 }

@@ -1,8 +1,10 @@
 export {
+	initDeleteArticleFromAllReadlists,
 	initDeleteArticleFromReadlist,
 } from "./delete-article-from-readlist";
 export {
 	initSaveArticleFromUrl,
+	initSaveBookmark,
 	type SaveArticleFromUrlDependencies,
 } from "./save-article-from-url";
 export {

@@ -80,6 +80,7 @@ import { initGetEffectiveAccess } from '@packages/subscription-access'
 import { initMultipartUpload } from '../runtime/web/pages/import/multipart-upload'
 import { GMAIL_SENDERS_PATH } from '../runtime/web/pages/integrations/gmail.url'
 import { initInMemoryArticleImages } from '../runtime/providers/in-memory-article-images'
+import { initInMemoryReadBookSection } from '../runtime/providers/reader-book/in-memory-reader-book'
 import {
 	createDefaultTestAppFixture,
 	createFakeApplyParseResult,
@@ -92,7 +93,7 @@ import {
 import { getEnv, requireEnv } from "@packages/require-env"
 import { READY_NONCE_ENV, readyProbePath } from "@packages/e2e-harness/ready-probe"
 import { initFinalizeArticle, initRefreshArticleIfStale } from '@packages/finalize-article'
-import { initResolveCanonicalIdentity, initResolveSaveIdentity, initSubmitFreshness, neverResolveWrapperTarget } from '@packages/save-article'
+import { initResolveSaveIdentity, initSubmitFreshness, neverResolveWrapperTarget } from '@packages/save-article'
 import type { ChargeOcrPages, CrawlArticle, ExtractPdf, IsBlockedAddress, ThumbnailNotDeliveredEvent } from '@packages/crawl-article'
 import { CRAWL_PERSONAS, initCrawlArticle, rejectDocumentLandingPage, initCrawlFetch, initFetchThumbnailImage } from '@packages/crawl-article'
 import { initExtractLinksFromPageUrl } from '@packages/extract-links-from-page'
@@ -440,9 +441,7 @@ const e2eHostedCheckout: typeof e2eStripe = {
 }
 
 const localBulkArticles = initLocalBulkOperations({ articles: fixture.articleStore, findArticleById: fixture.articleStore.findArticleById,
-	findUserById: fixture.auth.findUserById, listSenderIssues: fixture.inboxEmail.inboxEmailStore.listEmailsByUserId,
-	listIssueLinks: fixture.inboxEmail.inboxEmailLinkStore.listLinksByEmail,
-	resolveCanonicalIdentity: initResolveCanonicalIdentity({ findIdentityRow: fixture.articleStore.findIdentityRow }),
+	findUserById: fixture.auth.findUserById,
 	publishLinkQueued: fixture.events.publishLinkQueued, publishLinkDequeued: fixture.events.publishLinkDequeued, now: fixture.shared.now })
 const holdNextBulkRunFor = new Set<UserId>()
 const heldBulkRuns = new Map<UserId, () => Promise<void>>()
@@ -521,12 +520,18 @@ const { app: readplaceApp, auth, email } = createTestApp({
 		 * (20x repeat) without it. */
 		now: gmailNow, /* 1 */
 	},
-}, { keepOfferEndsAt: new Date('2099-01-01T00:00:00.000Z'), bulkArticles })
+}, {
+	keepOfferEndsAt: new Date('2099-01-01T00:00:00.000Z'),
+	bulkArticles,
+	readBookSection: initInMemoryReadBookSection(fixture.articleStore.readContent),
+})
 
 const server = express().use(images.router)
 
 // JSON body parser for /e2e/* fixture POSTs. Mounted on the outer router only;
 // hutch's app keeps urlencoded for its own forms.
+// The prepared-book fixture must cross the 1 MB reader threshold.
+server.use('/e2e/seed-crawled-article', express.json({ limit: '2mb' }))
 server.use('/e2e', express.json())
 
 server.get(readyProbePath(requireEnv(READY_NONCE_ENV)), (_req, res) => {

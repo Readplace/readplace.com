@@ -7,10 +7,7 @@ import { type EffectiveAccess, type GetEffectiveAccess, hasPaidFeatures } from "
  * The decision is not re-derived here — it reuses `getEffectiveAccess` (the same
  * resolver the web banner reads).
  *
- * Nothing is ever attached to a *successful* result. The ChatGPT app developer
- * guidelines forbid promoting an upgrade from a tool response, and the Anthropic
- * directory requires token frugality; the only entitlement text either permits
- * is an explanation on the call the entitlement actually blocked.
+ * Metered calls report remaining capacity separately from the tool payload.
  */
 
 export type ToolAccess =

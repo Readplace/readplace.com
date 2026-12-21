@@ -966,4 +966,101 @@ describe("Custom emails routes", () => {
 			expect(after.querySelector('[data-test-inbox-status="disabled"]')).not.toBeNull();
 		});
 	});
+
+	describe("in the apps", () => {
+		const APP = "platform=ios&shell=app";
+
+		it("renders the page without the site chrome, its back link going to Connectors and its forms keeping the app marker", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			await agent.post(`/newsletters/custom-emails/create?${APP}`).type("form").send({ name: "my-newsletter" });
+
+			const response = await agent.get(`/newsletters/custom-emails?${APP}`);
+
+			expect(response.status).toBe(200);
+			const doc = new JSDOM(response.text).window.document;
+			expect(doc.body.querySelectorAll(":scope > header, :scope > nav, :scope > footer")).toHaveLength(0);
+			expect(doc.querySelector("[data-test-inbox-back]")?.getAttribute("href")).toBe(
+				`/newsletters?utm_source=inbox-addresses&utm_medium=internal&utm_content=back-to-newsletters&${APP}`,
+			);
+			expect(doc.querySelector("[data-test-inbox-create]")?.closest("form")?.getAttribute("action")).toBe(
+				`/newsletters/custom-emails/create?utm_source=inbox-addresses&utm_medium=internal&utm_content=create-address&${APP}`,
+			);
+			expect(doc.querySelector("[data-test-inbox-disable]")?.closest("form")?.getAttribute("action")).toBe(
+				`/newsletters/custom-emails/disable?utm_source=inbox-addresses&utm_medium=internal&utm_content=disable-address&${APP}`,
+			);
+		});
+
+		it("returns a create and a taken name to the page in the app", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+
+			const created = await agent.post(`/newsletters/custom-emails/create?${APP}`).type("form").send({ name: "my-newsletter" });
+			const taken = await agent.post(`/newsletters/custom-emails/create?${APP}`).type("form").send({ name: "my-newsletter" });
+
+			expect(created.headers.location).toBe(`/newsletters/custom-emails?created=my-newsletter&${APP}`);
+			expect(taken.headers.location).toBe(`/newsletters/custom-emails?error=name-taken&name=my-newsletter&${APP}`);
+		});
+
+		it("returns a create refused at the limit to the page in the app", async () => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			const userId = (await harness.auth.findUserByEmail("test@example.com"))?.userId;
+			assert(userId, "seeded login user must exist");
+			await seedAddressesToCap(fixture, userId);
+
+			const limited = await agent.post(`/newsletters/custom-emails/create?${APP}`).type("form").send({ name: "one-more" });
+
+			expect(limited.headers.location).toBe(`/newsletters/custom-emails?error=limit&name=one-more&${APP}`);
+		});
+
+		it("returns a disable and an enable to the page in the app", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			await agent.post("/newsletters/custom-emails/create").type("form").send({ name: "my-newsletter" });
+			const address = addressFieldValue((await agent.get("/newsletters/custom-emails")).text);
+			assert(address, "the created address must render");
+
+			const disabled = await agent.post(`/newsletters/custom-emails/disable?${APP}`).type("form").send({ address });
+			const enabled = await agent.post(`/newsletters/custom-emails/enable?${APP}`).type("form").send({ address });
+
+			expect(disabled.headers.location).toBe(`/newsletters/custom-emails?${APP}`);
+			expect(enabled.headers.location).toBe(`/newsletters/custom-emails?${APP}`);
+		});
+
+		it("tells a free reader in the app that custom emails aren't in their plan, with no plans link, and refuses a create without commerce", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			const userId = (await harness.auth.findUserByEmail("test@example.com"))?.userId;
+			assert(userId, "seeded login user must exist");
+			await harness.subscriptionProviders.upsertTrialing({
+				userId,
+				trialEndsAt: new Date(Date.now() - ONE_DAY_MS).toISOString(),
+			});
+
+			const page = new JSDOM((await agent.get(`/newsletters/custom-emails?${APP}`)).text).window.document;
+			const refused = await agent.post(`/newsletters/custom-emails/create?${APP}`).type("form").send({ name: "my-newsletter" });
+
+			const alert = page.querySelector('[data-test-alert="paid-plan-locked"]');
+			assert(alert, "the paid-plan alert must render");
+			expect(alert.textContent?.trim().startsWith("Custom emails aren't included in your plan")).toBe(true);
+			expect(Array.from(page.querySelectorAll("a[href]"), (link) => link.getAttribute("href")).filter((href) => href?.startsWith("/account/plans"))).toEqual([]);
+			expect(refused.status).toBe(303);
+			expect(refused.headers.location).toBe(`/account/not-included?${APP}`);
+		});
+
+		it("sends a locked reader in the app to the not-included page instead of the locked screen", async () => {
+			const harness = useApp(fixtureClockedDaysAhead(8));
+			const agent = await loginAgent(harness.server, harness.auth);
+
+			const response = await agent.post(`/newsletters/custom-emails/create?${APP}`).type("form").send({ name: "my-newsletter" });
+			const fragment = await agent.post(`/newsletters/custom-emails/create?${APP}`).set("HX-Request", "true").type("form").send({ name: "my-newsletter" });
+
+			expect(response.status).toBe(303);
+			expect(response.headers.location).toBe(`/account/not-included?reason=locked&${APP}`);
+			expect(fragment.status).toBe(200);
+			expect(fragment.headers["hx-redirect"]).toBe(`/account/not-included?reason=locked&${APP}`);
+		});
+	});
 });

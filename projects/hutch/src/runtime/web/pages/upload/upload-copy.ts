@@ -1,13 +1,15 @@
 import type { MediaKindManifest } from "@packages/media-contracts";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 
-const { t } = translator(hutchIntegrations, DEFAULT_LOCALE);
-const either = new Intl.ListFormat(DEFAULT_LOCALE, { type: "disjunction" });
+const { t } = readerTranslator(hutchIntegrations);
+function either(): Intl.ListFormat {
+	return new Intl.ListFormat(currentReaderLocale(), { type: "disjunction" });
+}
 
 export function uploadHeadingOf(kinds: readonly MediaKindManifest[]): string {
 	return t("upload.heading", {
-		kinds: either.format(
+		kinds: either().format(
 			kinds.map((kind) => t(`upload.kinds.${kind.name}.noun`)),
 		),
 	});
@@ -24,7 +26,7 @@ export function uploadDescriptionsOf(
 }
 
 export function uploadFormatsOf(kinds: readonly MediaKindManifest[]): string {
-	return either.format(kinds.map((kind) => t(`upload.kinds.${kind.name}.format`)));
+	return either().format(kinds.map((kind) => t(`upload.kinds.${kind.name}.format`)));
 }
 
 export function unsupportedTypeMessageOf(

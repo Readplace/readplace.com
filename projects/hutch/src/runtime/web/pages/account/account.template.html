@@ -1,12 +1,16 @@
     <main class="account">
+      <div id="status-toast">{{{statusToastHtml}}}</div>
       <div class="account__layout">
         <div class="account__header">
           {{#if backLink}}
           <a class="account__back" href="{{backLink.href}}" data-test-account-back-link>{{icon "arrow-left"}} {{backLink.label}}</a>
           {{/if}}
           <h1 class="account__title">{{heading}}</h1>
+          {{#if lede}}
           <p class="account__lede">{{lede}}</p>
+          {{/if}}
         </div>
+        {{#unless summary}}
         <section class="account-section" aria-labelledby="account-section-profile" data-test-account-section="profile">
           <h2 class="account-section__heading" id="account-section-profile">{{t "account.profile.heading"}}</h2>
           <div class="account-section__card account-profile" data-test-account-profile>
@@ -28,13 +32,15 @@
           {{{profileEditHtml}}}
         </section>
         {{{securitySectionHtml}}}
+        {{/unless}}
         <section class="account-section" aria-labelledby="account-section-subscription" data-test-account-section="subscription">
-          <h2 class="account-section__heading" id="account-section-subscription">{{subscriptionHeading}}</h2>
+          <h2 class="{{#if summary}}sr-only{{else}}account-section__heading{{/if}}" id="account-section-subscription">{{subscriptionHeading}}</h2>
           <div class="account-section__card" data-test-account-billing>
             {{{cardHtml}}}
             {{{billingHtml}}}
           </div>
         </section>
+        {{#unless summary}}
         {{{connectedAppsHtml}}}
         <section class="account-section" aria-labelledby="account-section-appearance" data-test-account-section="appearance">
           <h2 class="account-section__heading" id="account-section-appearance">{{t "account.appearance.heading"}}</h2>
@@ -49,6 +55,29 @@
                 {{#each appearance.options}}
                 <button type="submit" name="appearance" value="{{value}}" aria-pressed="{{ariaPressed}}" class="btn btn--neutral btn--m account-theme__option" data-test-appearance-option="{{value}}"><span class="form-choice form-choice--mark" aria-hidden="true"></span>{{label}}</button>
                 {{/each}}
+              </form>
+            </div>
+          </div>
+        </section>
+        <section class="account-section" aria-labelledby="account-section-language" data-test-account-section="language">
+          <h2 class="account-section__heading" id="account-section-language">{{t "account.language.heading"}}</h2>
+          <div class="account-section__card" data-test-account-language>
+            <div class="account-row">
+              <span class="account-row__icon" aria-hidden="true">{{icon "globe"}}</span>
+              <div class="account-row__text">
+                <label class="account-row__title" for="account-locale">{{t "account.language.label"}}</label>
+                <p class="account-row__description" id="account-locale-hint">{{t "account.language.description"}}</p>
+              </div>
+              <form class="account-row__actions" method="POST" action="{{language.formAction}}" hx-post="{{language.formAction}}" hx-trigger="change" hx-target="main" hx-select="main" hx-swap="outerHTML show:none">
+                <div class="form-input form-input--within form-input--select">
+                  <select class="form-input__control" id="account-locale" name="locale" aria-describedby="account-locale-hint" data-test-locale-select>
+                    {{#each language.options}}
+                    <option value="{{value}}"{{#if selected}} selected{{/if}} data-test-locale-option="{{value}}">{{label}}</option>
+                    {{/each}}
+                  </select>
+                  <span class="form-input__chevron">{{icon "chevron-down"}}</span>
+                </div>
+                <noscript><button type="submit" class="btn btn--neutral btn--m" data-test-locale-apply>{{t "account.language.apply"}}</button></noscript>
               </form>
             </div>
           </div>
@@ -96,5 +125,6 @@
           </div>
           {{{danger.dialogHtml}}}
         </section>
+        {{/unless}}
       </div>
     </main>

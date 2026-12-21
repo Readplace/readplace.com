@@ -47,6 +47,10 @@ export function isBlockClassResponse(response: Response): boolean {
 	return isBlockClassStatus(response.status) || isAwsWafChallenge(response);
 }
 
+export function isHttp2ProtocolReset(error: unknown): boolean {
+	return error instanceof Error && "code" in error && error.code === "ERR_HTTP2_STREAM_ERROR" && error.message.includes("NGHTTP2_PROTOCOL_ERROR");
+}
+
 export function isBlockClassError(error: unknown): boolean {
 	if (error instanceof DocumentLandingPageError) return true;
 	if (isHardCrawlFailure(error)) return false;
@@ -55,7 +59,7 @@ export function isBlockClassError(error: unknown): boolean {
 	}
 	let link: unknown = error;
 	while (link instanceof Error) {
-		if ("code" in link && link.code === "ERR_HTTP2_ERROR") return true;
+		if (isHttp2ProtocolReset(link) || ("code" in link && link.code === "ERR_HTTP2_ERROR")) return true;
 		const message = link.message.toLowerCase();
 		if (BLOCK_ERROR_SIGNATURES.some((sig) => message.includes(sig))) return true;
 		link = link.cause;

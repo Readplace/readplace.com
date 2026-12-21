@@ -15,6 +15,7 @@ import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.ServerMessage
 import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.SharedArticlesDrop
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenStore
 import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.Translations
@@ -84,6 +85,7 @@ class SaveSharedPage(
 		sharedPdf: (suspend () -> ByteArray?)?,
 		onNotice: (List<ServerMessage>) -> Unit = {},
 		onSaved: (List<ServerMessage>) -> Unit = {},
+		onRelated: ((ShareRelatedLink) -> Unit)? = null,
 		onStillSaving: () -> Unit = {},
 	): SaveSharedOutcome {
 		oauth.recordAuthEvent(AuthEvent.CONTEXT_STARTED, surface = AuthSurface.SHARE)
@@ -92,7 +94,7 @@ class SaveSharedPage(
 			oauth.recordAuthEvent(AuthEvent.LOGIN_PROMPT_SHOWN, reason = AuthReason.NO_CREDENTIALS, surface = AuthSurface.SHARE)
 			return SaveSharedOutcome.NotLoggedIn
 		}
-		if (url == null) return SaveSharedOutcome.NoLink
+		if (url == null) return if (sharedPdf == null) SaveSharedOutcome.NoLink else SaveSharedOutcome.PdfNeedsLink
 
 		return coroutineScope {
 			// Started before the list round trip rather than after it, so the render —
@@ -105,6 +107,7 @@ class SaveSharedPage(
 					content = content,
 					onNotice = onNotice,
 					onSaved = onSaved,
+					onRelated = onRelated,
 					onStillSaving = onStillSaving,
 				)
 			} catch (refused: ApiError.Refused) {
@@ -131,6 +134,7 @@ class SaveSharedPage(
 		content: Deferred<ResolvedContent>,
 		onNotice: (List<ServerMessage>) -> Unit,
 		onSaved: (List<ServerMessage>) -> Unit,
+		onRelated: ((ShareRelatedLink) -> Unit)?,
 		onStillSaving: () -> Unit,
 	): SaveSharedOutcome {
 		var page = api.loadReadlist()
@@ -141,15 +145,18 @@ class SaveSharedPage(
 		onNotice(page.noticeMessages)
 		val action = page.action(named = "save-article") ?: return SaveSharedOutcome.NoSaveAction
 		val pickGesture = api.preparePick(page, url)
+		val received: (List<SirenLink>) -> Unit = { links ->
+			ShareRelatedLink.first(links, api.baseUrl, page.action(named = "create-session"))?.let { onRelated?.invoke(it) }
+		}
 		val confirmation = try {
-			api.saveArticle(action, url, readlists, pickGesture)
+			api.saveArticle(action, url, readlists, pickGesture, received)
 		} catch (cancelled: CancellationException) {
 			throw cancelled
 		} catch (error: Exception) {
 			if (ApiError.isRefusalOrAuthFailure(error)) throw error
 			page = api.rediscoverReadlist()
 			val moved = page.action(named = "save-article") ?: return SaveSharedOutcome.NoSaveAction
-			api.saveArticle(moved, url, readlists, pickGesture)
+			api.saveArticle(moved, url, readlists, pickGesture, received)
 		}
 		unseenSave?.record()
 		val admitted = admit(page = page, url = url, title = fallbackTitle, pickGesture = pickGesture)

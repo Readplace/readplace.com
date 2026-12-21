@@ -15,6 +15,7 @@ import { chooseTiedCandidate } from "./resolve-tie";
 import { canonicalSupersedes } from "./canonical-supersedes";
 import { refreshRefusalFor } from "./refresh-refusal";
 import { bodiesAreNearIdentical } from "./near-identical-bodies";
+import { addsPdfPageImages } from "./pdf-page-images";
 import { COMPARISON_COMPLETED } from "./comparison-log";
 import { computeCanonicalContentHash } from "../generate-summary/compute-canonical-content-hash";
 import { NO_SELECTION_COVERAGE, coverageLossesOf, coverageNoteOf, type SelectionCoverage } from "./coverage-losses";
@@ -249,8 +250,13 @@ export function initPrepareContentSelection(deps: {
 		const directResources = attemptResources.filter((source) => !supersededBy(source));
 		const considered = mode === "recrawl" ? sources.filter((source) => freshIds.has(source.metadata.id)) : attemptResources;
 		const superseded = considered.length > 0 && considered.every(supersededBy) ? previous : undefined;
+		const canonicalHash = article.freshness.canonicalContentHash;
 		const proseUnchanged = excluded.size === 0 && previous !== undefined && sources.length > 1 &&
-			sources.every((source) => proseHashOf(source.html) === article.freshness.canonicalContentHash && candidateIsReadable(source));
+			sources.every((source) => candidateIsReadable(source) && (
+				proseHashOf(source.html) === canonicalHash ||
+				(mode === "recrawl" && freshIds.has(source.metadata.id) && source.metadata.attemptId === saveAttemptId &&
+					addsPdfPageImages({ source, previous, canonicalHash }))
+			));
 		const loneBodyMembers = loneBodyOf({ isFirstContent, sources: eligible, proseHashOf });
 		const loneBody = loneBodyMembers === undefined ? undefined : representativeOf(loneBodyMembers);
 		const loneBodyAnsweredWithError = loneBodyMembers?.some((member) => answeredWithError(member.metadata.httpStatus));

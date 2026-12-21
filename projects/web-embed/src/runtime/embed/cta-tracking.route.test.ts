@@ -26,6 +26,7 @@ function makeServer(): Server {
 			appOrigin: APP_ORIGIN,
 			base,
 			resolveLogin: guestResolver,
+			secureCookies: false,
 		}),
 	);
 	return serve(app);

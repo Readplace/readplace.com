@@ -1,8 +1,8 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchApi } from "@packages/translations/hutch-api";
 import { type SirenMessage, sirenWarning } from "./siren";
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
 /**
  * The notice the iOS Share Extension shows beneath "Saving…" while a save is in

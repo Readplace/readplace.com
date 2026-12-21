@@ -1,7 +1,7 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReader } from "@packages/translations/hutch-reader";
+import { readerTranslator } from "@packages/translations/reader-locale";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 /** The deep links a native app's web view intercepts (and cancels) rather than
  * navigating to. These strings are every shipped app's interception rules, so
@@ -15,10 +15,9 @@ const { t } = translator(hutchReader, DEFAULT_LOCALE);
  * point here — one close contract every in-app sheet shares. */
 const READER_CLOSE_HREF = "readplace://reader/close";
 
-export const APP_BACK_LINK = {
-	topHref: READER_CLOSE_HREF,
-	label: t("reader.appBackLink"),
-} as const;
+export function appBackLink(): { readonly topHref: typeof READER_CLOSE_HREF; readonly label: string } {
+	return { topHref: READER_CLOSE_HREF, label: t("reader.appBackLink") };
+}
 
 /** Dismisses the sheet and signs the user out locally. Deleting the account
  * destroys every session server-side, so the app must drop its own token rather

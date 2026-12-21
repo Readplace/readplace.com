@@ -175,23 +175,17 @@ export function readMessages(body: unknown): Message[] {
 	return parsed.success ? parsed.data.properties.messages : [];
 }
 
-/** Thrown when a save is refused with server-authored messages (e.g. a locked
- * account). Carries the messages so the popup renders them generically and
- * drops the user back into the list — there is nothing for the client to "do",
- * only something for the user to read, so the refusal models no action. */
+export const SaveNoticeSchema = z.object({
+	messages: z.array(SirenMessageSchema),
+	related: z.object({ title: z.string(), href: z.url({ protocol: /^https?$/ }) }).optional(),
+});
+
+export type SaveNotice = z.infer<typeof SaveNoticeSchema>;
+
 export class SaveBlockedError extends Error {
-	constructor(public readonly messages: Message[]) {
+	constructor(public readonly notice: SaveNotice) {
 		super("Save blocked");
 	}
-}
-
-/** Surfaces a message-only refusal as a SaveBlockedError. A no-op when the body
- * isn't one, so the caller falls through to its normal error handling. Called
- * BEFORE the save-content fallback logic so a message-only refusal is
- * never mistaken for a fallback action. */
-export function throwIfBlocked(body: unknown): void {
-	const messages = readMessages(body);
-	if (messages.length > 0) throw new SaveBlockedError(messages);
 }
 
 export const DAILY_SAVE_LIMIT_CODE = "daily_save_limit";
@@ -214,10 +208,29 @@ function escapeHtml(text: string): string {
 		.replaceAll("'", "&#39;");
 }
 
-export function throwIfDailySaveLimitReached(body: unknown): void {
-	const message = readDailySaveLimitMessage(body);
-	if (message === undefined) return;
-	throw new SaveBlockedError([{ type: "warning", content: { type: "text/html", body: escapeHtml(message) } }]);
+/** A daily refusal keeps its plain message for clients that distinguish a
+ * coded error from a messages-only refusal. Only the latter is already HTML. */
+export function readSaveNotice(input: { body: unknown; base: string }): SaveNotice | undefined {
+	const messages = readMessages(input.body);
+	const refusal = readDailySaveLimitMessage(input.body);
+	if (refusal !== undefined) {
+		messages.push({ type: "warning", content: { type: "text/html", body: escapeHtml(refusal) } });
+	}
+	if (messages.length === 0) return undefined;
+	const { links } = SirenSubEntitySchema.parse(input.body);
+	for (const link of links) {
+		if (!link.rel.includes("related") || !link.title) continue;
+		const href = resolveHref({ base: input.base, href: link.href });
+		if (href) return { messages, related: { title: link.title, href } };
+	}
+	return { messages };
+}
+
+/** A server notice is terminal, including when the error advertises a
+ * fallback action. Never try to save the same URL again after a refusal. */
+export function throwIfBlocked(input: { body: unknown; base: string }): void {
+	const notice = readSaveNotice(input);
+	if (notice) throw new SaveBlockedError(notice);
 }
 
 const SirenWarningSchema = z.object({
@@ -225,9 +238,7 @@ const SirenWarningSchema = z.object({
 	message: z.string(),
 });
 
-/** The `save-articles-result` Siren entity the bulk-save route returns. Only
- * `properties` is read; the surrounding `class`/`links` are ignored. The shape
- * matches `BulkSaveResult`, which the popup renders as "Saved N · Skipped M". */
+/** Decode the counts separately from the optional notice and its related link. */
 export const SaveArticlesResultSchema = z.object({
 	properties: z.object({
 		saved: z.number(),
@@ -316,10 +327,6 @@ export function readReadlist(body: SirenCollectionResponse): CollectionReadlist 
 	const current = parsed.success ? parsed.data.find((entry) => entry.rel === "current") : undefined;
 	return current === undefined ? undefined : { label: current.label };
 }
-
-export const UploadSlotResponseSchema = z.object({
-	actions: lenientArray(SirenActionSchema),
-});
 
 export function extractCollectionWarning(
 	body: SirenCollectionResponse,

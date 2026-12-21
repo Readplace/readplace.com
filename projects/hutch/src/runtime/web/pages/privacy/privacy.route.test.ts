@@ -87,7 +87,7 @@ describe("GET /privacy", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("which version of the homepage you were shown during a test (1 year)");
+		expect(response.text).toContain("which version of the homepage you were shown during a test (1 year), the language you chose (1 year), and functional cookies");
 	});
 
 	it("says what newsletters send to an AI provider", async () => {
@@ -125,7 +125,16 @@ describe("GET /privacy", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("Last updated: 27 November 2026");
+		expect(response.text).toContain("Last updated: 13 December 2026");
+	});
+
+	it("lists a file a signed-in reader uploads among the data Readplace collects", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		const doc = new JSDOM(response.text).window.document;
+		const items = Array.from(doc.querySelectorAll("li"), (item) => item.textContent);
+		expect(items).toContain("Files you upload: the book, audio or video file you send from the website or an app, its name and size, and what Readplace reads or makes from it: a book's title, authors and chapter titles, or a recording's length and transcript.");
 	});
 
 	it("lists a file uploaded before signing up among the data Readplace collects", async () => {
@@ -217,6 +226,13 @@ describe("GET /privacy", () => {
 		const response = await request(server).get("/privacy");
 
 		expect(response.text).toContain("Highlights you send to Readplace before signing up, with their notes, are added to your account when you finish signing up or logging in, and are deleted then. If that doesn't happen within 24 hours, they can no longer be added, and they are deleted within a few days after that.");
+	});
+
+	it("names the cookie that holds the language the reader chose", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		expect(response.text).toContain("the language you chose (1 year)");
 	});
 
 	it("names the cookie that holds highlights waiting for a new account", async () => {

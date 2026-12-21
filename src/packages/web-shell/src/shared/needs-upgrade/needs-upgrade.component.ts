@@ -1,4 +1,4 @@
-import { UPGRADE_CTA_LABEL } from "../../pricing";
+import { upgradeCtaLabel } from "../../pricing";
 import { render } from "../../render";
 import { NEEDS_UPGRADE_TEMPLATE } from "./needs-upgrade.template";
 
@@ -13,5 +13,5 @@ export interface NeedsUpgradeControl {
 }
 
 export function renderNeedsUpgrade(control: NeedsUpgradeControl): string {
-	return render(NEEDS_UPGRADE_TEMPLATE, { ...control, chipLabel: UPGRADE_CTA_LABEL });
+	return render(NEEDS_UPGRADE_TEMPLATE, { ...control, chipLabel: upgradeCtaLabel() });
 }

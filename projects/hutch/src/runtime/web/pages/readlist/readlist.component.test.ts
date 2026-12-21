@@ -40,7 +40,7 @@ const CONFIRMED_ARTICLE: ReadlistArticleViewModel = {
 	readTime: { value: "3", label: "3 min read" },
 	saved: { iso: "2025-06-01T12:50:00.000Z", label: "10m ago", mode: "relative" },
 	actions: [],
-	deletion: buildArticleDeletion({ articleId: "abc123", query: "", acknowledged: false }),
+	deletion: buildArticleDeletion({ surface: "queue-card", articleId: "abc123", query: "", acknowledged: false }),
 	markStatusConfirm: {
 		articleId: "abc123",
 		popoverId: markStatusConfirmPopoverId("abc123"),
@@ -69,7 +69,7 @@ const PLAIN_ARTICLE: ReadlistArticleViewModel = {
 	readTime: undefined,
 	saved: { iso: "2025-06-01T12:50:00.000Z", label: "10m ago", mode: "relative" },
 	actions: [],
-	deletion: buildArticleDeletion({ articleId: "def456", query: "", acknowledged: true }),
+	deletion: buildArticleDeletion({ surface: "queue-card", articleId: "def456", query: "", acknowledged: true }),
 	contentState: "available",
 	readerHref: "/queue/def456/view",
 	isStalePending: false,

@@ -1,12 +1,12 @@
 import assert from "node:assert";
 import type { HighlightId } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
 import { hutchReader } from "@packages/translations/hutch-reader";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { parseFragmentRoot } from "../article-body/parse-fragment-root";
 import type { ReaderHighlightState } from "../article-body/reader-slot/mark-highlights";
 import { escapeXmlAttribute, escapeXmlText, paragraphXhtml } from "./epub-xhtml";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const NOTE_REFERENCE_ID_PREFIX = "noteref-highlight-";
 const NOTE_ID_PREFIX = "endnote-highlight-";

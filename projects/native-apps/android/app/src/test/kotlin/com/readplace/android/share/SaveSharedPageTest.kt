@@ -24,6 +24,8 @@ import com.readplace.android.core.ServerEndpoints
 import com.readplace.android.core.ServerMessage
 import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.SharedArticlesDrop
+import com.readplace.android.core.SirenLink
+import com.readplace.android.core.SirenAction
 import com.readplace.android.core.TokenKey
 import com.readplace.android.core.TokenStorage
 import com.readplace.android.core.TokenStore
@@ -1217,6 +1219,60 @@ class SaveSharedPageTest {
 	}
 
 	@Test
+	fun `a save offers the advertised destination without opening it or retrying on queued or refused`() = runTest {
+		val messages = """"messages":[{"type":"warning","content":{"type":"text/html","body":"Allowance used"}}]"""
+		for ((status, properties) in listOf(
+			201 to """"id":"saved","url":"https://example.org/article",$messages""",
+			409 to messages,
+			429 to """"code":"daily_save_limit","message":"Allowance used" """,
+		)) {
+			serveReadlistAndSave { record ->
+				when {
+					record.path != "/queue" -> null
+					record.method == "GET" -> Stub.json(200, Fixtures.collection(emptyList(),
+						actionsJson = Fixtures.COLLECTION_ACTIONS + """,{"name":"create-session","href":"/mint-here","method":"POST"}"""))
+					else -> Stub.json(status, """
+						{"properties":{$properties},"links":[null,{"rel":["related","account"],"title":"Account","href":"/next?platform=android"}]}
+					""")
+				}
+			}
+			val saver = makeSaver(loggedInStore(), FakeHtmlCaptor(page = CapturedPage.Empty), temporaryFolder.newFolder("files-$status"))
+			val links = mutableListOf<ShareRelatedLink>()
+			val outcome = saver.run(url = "https://example.org/article", fallbackTitle = null, sharedPdf = null,
+				onRelated = { links += it })
+			val link = links.single()
+			assertEquals("Account", link.title)
+			assertEquals(server.baseUrl + "/next?platform=android&shell=app", link.url)
+			assertEquals("/mint-here", link.session?.href)
+			assertTrue(server.records("/mint-here").isEmpty())
+			val statusText = ShareStatusPresentation.of(outcome, EnUsTranslations)
+			assertEquals("Allowance used", statusText.subtitle ?: statusText.message)
+			if (status == 429) assertEquals(SaveSharedOutcome.DailySaveLimitReached("Allowance used"), outcome)
+		}
+	}
+
+	@Test
+	fun `only a titled related link on the configured server can open an authenticated sheet`() {
+		val base = "https://readplace.com"
+		val valid = SirenLink(listOf("related"), "/next", "Account")
+		val ignored = listOf(
+			SirenLink(listOf("read"), "/other", "Article"),
+			valid.copy(title = " "),
+			valid.copy(href = "//example.org"),
+			valid.copy(href = "https://example.org"),
+			valid.copy(href = "https://user@readplace.com"),
+			valid.copy(href = "https://readplace.com:4500"),
+			valid.copy(href = "http://readplace.com"),
+			valid.copy(href = "javascript:alert(1)"),
+		)
+		assertNull(ShareRelatedLink.first(ignored, base, null))
+		assertNull(ShareRelatedLink.first(listOf(valid), "not a server", null))
+		val foreign = SirenAction("create-session", "https://example.org", "POST", null, null, null)
+		assertNull(ShareRelatedLink.first(listOf(valid), base, foreign))
+		assertEquals("Account", ShareRelatedLink.first(ignored + valid, base, null)?.title)
+	}
+
+	@Test
 	fun `says the daily save limit is reached without re-discovering or posting again`() = runTest {
 		val store = loggedInStore()
 		val container = temporaryFolder.newFolder("files")
@@ -1503,10 +1559,7 @@ class SaveSharedPageTest {
 	}
 
 	@Test
-	fun `returns no link when only pdf bytes are shared`() = runTest {
-		// A PDF shared with no web link (e.g. straight from the Files app) has no
-		// URL to key the article on, so the journey reports NoLink before any
-		// capture, network call, or PDF byte load.
+	fun `asks for the web link when only pdf bytes are shared`() = runTest {
 		val store = loggedInStore()
 		val captor = FakeHtmlCaptor(page = html(html = "<html></html>", title = "x"))
 		val container = temporaryFolder.newFolder("files")
@@ -1521,11 +1574,24 @@ class SaveSharedPageTest {
 			},
 		)
 
-		assertEquals(SaveSharedOutcome.NoLink, outcome)
+		assertEquals(SaveSharedOutcome.PdfNeedsLink, outcome)
 		assertEquals(emptyList<String>(), captor.capturedUrls)
 		assertTrue("no network must be attempted without an article URL", server.records.isEmpty())
 		assertEquals(emptyList<UploadJob>(), queuedJobs(container))
 		assertUploadedNothing()
+	}
+
+	@Test
+	fun `returns no link when nothing with a link is shared`() = runTest {
+		val store = loggedInStore()
+		val container = temporaryFolder.newFolder("files")
+		val captor = FakeHtmlCaptor(page = html(html = "<html></html>", title = "x"))
+		val saver = makeSaver(store = store, captor = captor, container = container)
+
+		val outcome = saver.run(url = null, fallbackTitle = "Notes", sharedPdf = null)
+
+		assertEquals(SaveSharedOutcome.NoLink, outcome)
+		assertTrue("no network must be attempted without an article URL", server.records.isEmpty())
 	}
 
 	@Test

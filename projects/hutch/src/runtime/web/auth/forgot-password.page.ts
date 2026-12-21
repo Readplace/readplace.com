@@ -5,7 +5,6 @@ import type {
 	DestroyUserSessions,
 	FindUserByEmail,
 	UpdatePassword,
-	UserExistsByEmail,
 } from "@packages/provider-contracts/auth";
 import type {
 	CreatePasswordResetToken,
@@ -15,7 +14,7 @@ import { PasswordResetTokenSchema } from "@packages/provider-contracts/password-
 import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
 import type { RateLimitRule } from "@packages/domain/rate-limit";
 import type { Logger, LogError } from "@packages/logger";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 import { z } from "zod";
 import { createRateLimitMiddleware } from "../middleware/rate-limit";
@@ -30,11 +29,10 @@ import type { RevokeAllUserOAuthTokens } from "@packages/provider-contracts/oaut
 
 const TokenQuerySchema = z.looseObject({ token: z.string().optional() });
 
-const { t, tPlural } = translator(hutchAuth, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchAuth);
 
 interface ForgotPasswordDependencies {
 	sendEmail: SendEmail;
-	userExistsByEmail: UserExistsByEmail;
 	findUserByEmail: FindUserByEmail;
 	updatePassword: UpdatePassword;
 	destroyUserSessions: DestroyUserSessions;
@@ -82,7 +80,7 @@ export function initForgotPasswordRoutes(deps: ForgotPasswordDependencies): Rout
 	const requestPasswordReset = initRequestPasswordReset({
 		consumeRateLimit: deps.consumeRateLimit,
 		accountRule: deps.accountRateLimitRule,
-		userExistsByEmail: deps.userExistsByEmail,
+		findUserByEmail: deps.findUserByEmail,
 		createPasswordResetToken: deps.createPasswordResetToken,
 		sendEmail: deps.sendEmail,
 		baseUrl: deps.baseUrl,
@@ -106,7 +104,7 @@ export function initForgotPasswordRoutes(deps: ForgotPasswordDependencies): Rout
 			return;
 		}
 
-		await requestPasswordReset({ email: parsed.data.email });
+		await requestPasswordReset({ email: parsed.data.email, locale: currentReaderLocale() });
 
 		sendComponent(req, res, Base(ForgotPasswordPage({ sent: { addressLimit: deps.accountRateLimitRule.limit } }), bannerStateFromRequest(req)));
 	});

@@ -1,7 +1,7 @@
 import { OCR_SCRIPT_PACKS, type OcrScriptPack } from "@packages/crawl-article";
-import { PRICING_PLANS, withInternalTracking } from "@packages/web-shell";
+import { pricingPlans, withInternalTracking } from "@packages/web-shell";
 
-import { FIRST_DAYS_STATEMENT } from "../../price-statement";
+import { firstDaysStatement } from "../../price-statement";
 import type {
 	IsoDay,
 	LandingPageAction,
@@ -62,10 +62,10 @@ export const SIGNUP_NOTE = "Google, Apple, or an email address. No card unless y
 
 export const CREDIT_CARD_FAQ: LandingPageFaqEntry = {
 	question: "Do I need a credit card to start?",
-	answer: `No. An account is free, within daily limits on new saves, and no card is asked for. ${FIRST_DAYS_STATEMENT} If you never upgrade, nothing is charged.`,
+	answer: `No. An account is free, within daily limits on new saves, and no card is asked for. ${firstDaysStatement()} If you never upgrade, nothing is charged.`,
 };
 
-export const PLAN_CHOICES = `${PRICING_PLANS.monthly.billedNote} or ${PRICING_PLANS.yearly.billedNote}`;
+export const PLAN_CHOICES = `${pricingPlans().monthly.billedNote} or ${pricingPlans().yearly.billedNote}`;
 
 /** The sentence this whole product is arguing for. Every offer section lands on
  * it, because for a reader who has already lost one readlist it answers the

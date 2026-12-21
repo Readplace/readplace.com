@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { decodeHtmlEntities } from "@packages/crawl-article";
-import type { SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
+import type { SaveAttemptId } from "@packages/domain/article";
+import { emailLinkAttemptId, type AutomaticInboxLink } from "./save-inbox-link";
 import { newSaveAttemptId } from "@packages/domain/article";
 import { validateSaveableInboxLink } from "./saveable-inbox-link";
 import { extractUrls } from "@packages/domain/import-session";
@@ -70,13 +71,6 @@ const SUBMITTING_ORIGINS: Record<EmailReceivedDetail["origin"], boolean> = {
 };
 
 /**
- * Consumes `EmailReceivedEvent` and turns the links found inside the email into
- * `pending` preview rows, then fans out one `CrawlEmailLinkPreview` command per
- * link plus — for a routed user's saveable links — one `SubmitLinkCommand` per
- * link, which lands the article in the reader's unread queue through the same
- * entry point every save surface uses (mirroring how /queue fans each import
- * URL into its own save command).
- *
  * The body is RE-DERIVED from the immutable raw `.eml` on every run — read raw →
  * re-parse → re-sanitize — so a future parse/sanitize change applies to
  * extraction too, never a body sanitized by stale logic. The per-email soft cap
@@ -107,16 +101,7 @@ export function initExtractEmailLinksHandler(deps: {
 		ordinal: EmailLinkOrdinal;
 		url: string;
 	}) => Promise<void>;
-	publishSubmitLink: (input: {
-		requestedAt: string;
-		userId: UserId;
-		url: string;
-		provenance: SaveProvenance;
-		readlist: ReadlistSlug;
-		saveTrigger: SaveTrigger;
-		saveAttemptId: SaveAttemptId;
-		emailOutput: EmailOutputCorrelation;
-	}) => Promise<void>;
+	saveInboxLink: (input: AutomaticInboxLink) => Promise<void>;
 	publishEmailLinksTriaged: (input: {
 		scope: "email";
 		startIndex?: number;
@@ -180,7 +165,7 @@ export function initExtractEmailLinksHandler(deps: {
 		putLinksMeta,
 		setEmailLinkCounts,
 		publishCrawlPreview,
-		publishSubmitLink,
+		saveInboxLink,
 		publishEmailLinksTriaged,
 		publishSaveEmailIssue,
 		findCompletion,
@@ -444,14 +429,14 @@ export function initExtractEmailLinksHandler(deps: {
 						emailOutput,
 					});
 				const submitToAll = (input: { url: string; emailOutput: EmailOutputCorrelation }) =>
-					publishSubmitLink({
+					saveInboxLink({
 						requestedAt: start > 0 ? email.receivedAt : requestedAt,
 						userId,
 						url: input.url,
 						provenance: { kind: "email", senderEmail: email.senderEmail },
 						readlist: DEFAULT_READLIST_SLUG,
 						saveTrigger: "automatic",
-						saveAttemptId: newSaveAttemptId(),
+						saveAttemptId: emailLinkAttemptId(userId, input.emailOutput),
 						emailOutput: input.emailOutput,
 					});
 				const publishHeldNoticeOnce = async () => {

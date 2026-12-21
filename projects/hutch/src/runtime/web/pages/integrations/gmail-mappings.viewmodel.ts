@@ -1,3 +1,4 @@
+import { type AppSurface, withSurface } from "@packages/web-shell";
 import assert from "node:assert";
 import type {
 	ForwardableSender,
@@ -18,13 +19,13 @@ import {
 import { type InboxAddressEntry, isLiveAddress, type EmailDeliveryMode } from "@packages/domain/inbox";
 import { DEFAULT_READLIST, DEFAULT_READLIST_SLUG, type ReadlistRef } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
-import { translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchIntegrations } from "@packages/translations/hutch-integrations";
 import { buildReadlistUrl } from "../readlist/readlist.url";
 import type { UpgradeOffer } from "../../shared/upgrade-offer/upgrade-offer";
 import { type GmailConnectionPrompt, gmailConnectionPrompt } from "./gmail-connection-prompt";
-import { GMAIL_DELIVERY_COPY } from "./gmail-delivery-copy";
-import { type FormField, type GmailFormAction, gmailBodyFields, gmailGetFields, gmailLinkFields, trackGmail } from "./gmail-form-fields";
+import { gmailDeliveryCopy } from "./gmail-delivery-copy";
+import { type FormField, type GmailFormAction, gmailActionOnSurface, gmailBodyFields, gmailGetFields, gmailLinkFields, trackGmail } from "./gmail-form-fields";
 import { importFollowsMapping, latestGmailImportsBySender } from "./gmail-import-actions";
 import type { GmailSenderCandidate } from "./gmail-sender-picker.viewmodel";
 import {
@@ -38,9 +39,8 @@ import {
 	GMAIL_SENDER_REMOVE_PATH,
 	type GmailPickerState,
 } from "./gmail.url";
-import { DEFAULT_LOCALE } from "@packages/translations/locale";
 
-const { t, tPlural } = translator(hutchIntegrations, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchIntegrations);
 
 export type GmailMappingDestination =
 	| { kind: "readlist"; readlists: readonly ReadlistRef[] }
@@ -118,33 +118,40 @@ export interface GmailMappingsInput {
 	importsPollCount: number;
 	discoveryStarted: boolean;
 	addVariant: GmailAddNewslettersAction["variant"];
+	surface: AppSurface;
 }
 
-const FORWARDING_LABELS: Record<GmailForwardingState, string> = {
-	pending: t("gmailMappings.forwarding.pending"),
-	live: t("gmailMappings.forwarding.live"),
-	failed: t("gmailMappings.forwarding.failed"),
-	"confirmation-required": t("gmailMappings.forwarding.confirmationRequired"),
-};
+function forwardingLabels(): Record<GmailForwardingState, string> {
+	return {
+		pending: t("gmailMappings.forwarding.pending"),
+		live: t("gmailMappings.forwarding.live"),
+		failed: t("gmailMappings.forwarding.failed"),
+		"confirmation-required": t("gmailMappings.forwarding.confirmationRequired"),
+	};
+}
 
 type UnresolvedReason = Extract<GmailMappingDestination, { kind: "unresolved" }>["reason"];
 
-const UNRESOLVED_REASONS: Record<UnresolvedReason, string> = {
-	legacy: t("gmailMappings.unresolved.legacy"),
-	missing: t("gmailMappings.unresolved.missing"),
-	disabled: t("gmailMappings.unresolved.disabled"),
-};
+function unresolvedReasons(): Record<UnresolvedReason, string> {
+	return {
+		legacy: t("gmailMappings.unresolved.legacy"),
+		missing: t("gmailMappings.unresolved.missing"),
+		disabled: t("gmailMappings.unresolved.disabled"),
+	};
+}
 
 function unresolvedNote(input: { reason: UnresolvedReason; readlistChoiceShown: boolean }): string {
 	const remedy = input.readlistChoiceShown ? t("gmailMappings.unresolved.editToChoose") : t("gmailMappings.unresolved.reconnectToChoose");
-	return `${UNRESOLVED_REASONS[input.reason]} ${remedy}`;
+	return `${unresolvedReasons()[input.reason]} ${remedy}`;
 }
 
-const FAILURE_MESSAGES: Record<GmailHistoryImportFailureReason, string> = {
-	"gmail-rejected": t("gmailMappings.importFailure.gmailRejected"),
-	"permission-revoked": t("gmailMappings.importFailure.permissionRevoked"),
-	"dead-lettered": t("gmailMappings.importFailure.deadLettered"),
-};
+function failureMessages(): Record<GmailHistoryImportFailureReason, string> {
+	return {
+		"gmail-rejected": t("gmailMappings.importFailure.gmailRejected"),
+		"permission-revoked": t("gmailMappings.importFailure.permissionRevoked"),
+		"dead-lettered": t("gmailMappings.importFailure.deadLettered"),
+	};
+}
 
 function inboxNote(counts: GmailHistoryImportCounts): string {
 	return counts.imported + counts.alreadyImported > 0
@@ -161,7 +168,7 @@ function importMessage(summary: GmailHistoryImportSummary | undefined): string {
 		case "no-unread": return t("gmailMappings.importStatus.noUnread");
 		case "complete": return `${t("gmailMappings.importStatus.complete")}${inboxNote(summary.counts)}`;
 		case "partial-failure": return `${t("gmailMappings.importStatus.partialFailure")}${inboxNote(summary.counts)}`;
-		case "failed": return FAILURE_MESSAGES[summary.reason];
+		case "failed": return failureMessages()[summary.reason];
 		case "cancelled":
 			assert(summary.reason === "user-cancelled", "only the reader's own cancel leaves a stopped import on its current mapping");
 			return t("gmailMappings.importStatus.cancelled");
@@ -181,7 +188,7 @@ function importCounts(summary: GmailHistoryImportSummary | undefined): GmailImpo
 	const shown = summary.status === "cancelled"
 		? [...SETTLED_COUNTS, ["cancelled", "cancelled", "gmailMappings.importCounts.cancelled"] as const]
 		: SETTLED_COUNTS;
-	return shown.map(([key, field, label]) => ({ key, label: t(label, { count: summary.counts[field].toLocaleString(DEFAULT_LOCALE) }) }));
+	return shown.map(([key, field, label]) => ({ key, label: t(label, { count: summary.counts[field].toLocaleString(currentReaderLocale()) }) }));
 }
 
 function resolveEntry(entry: InboxAddressEntry, readlists: readonly ReadlistRef[]): ReadlistRef {
@@ -328,9 +335,9 @@ function toRow(input: GmailMappingsInput & { sender: GmailMapping; job: GmailHis
 		destinationLinks: destination.kind === "readlist" ? destination.readlists.map((readlist) => ({ label: readlist.label, href: trackGmail(buildReadlistUrl({ readlist: readlist.slug }), "open-readlist") })) : [],
 		destinationNote: destination.kind === "readlist" ? undefined : unresolvedNote({ reason: destination.reason, readlistChoiceShown: input.readlistChoiceShown }),
 		deliveryMode,
-		deliveryLabel: GMAIL_DELIVERY_COPY[deliveryMode].row,
+		deliveryLabel: gmailDeliveryCopy()[deliveryMode].row,
 		forwarding,
-		forwardingLabel: FORWARDING_LABELS[forwarding],
+		forwardingLabel: forwardingLabels()[forwarding],
 		importState,
 		importMessage: importMessage(summary),
 		importCounts: importCounts(summary),
@@ -357,32 +364,40 @@ function toRow(input: GmailMappingsInput & { sender: GmailMapping; job: GmailHis
 	};
 }
 
-const RETRY_FILTER_ACTION: GmailFormAction = {
-	key: "retry",
-	method: "POST",
-	action: trackGmail(GMAIL_FILTER_RETRY_PATH, "retry-filter"),
-	label: t("gmailMappings.actions.tryAgain"),
-	variant: "neutral",
-	fields: [],
-};
+function retryFilterAction(): GmailFormAction {
+	return {
+		key: "retry",
+		method: "POST",
+		action: trackGmail(GMAIL_FILTER_RETRY_PATH, "retry-filter"),
+		label: t("gmailMappings.actions.tryAgain"),
+		variant: "neutral",
+		fields: [],
+	};
+}
 
-const FILTER_ACTIONS_BY_STATE: Record<GmailFilterState, GmailFormAction[]> = {
-	reconnect: [],
-	"waiting-confirmation": [],
-	failed: [RETRY_FILTER_ACTION],
-	updating: [RETRY_FILTER_ACTION],
-	live: [],
-	none: [],
-};
+function filterActionsByState(): Record<GmailFilterState, GmailFormAction[]> {
+	return {
+		reconnect: [],
+		"waiting-confirmation": [],
+		failed: [retryFilterAction()],
+		updating: [retryFilterAction()],
+		live: [],
+		none: [],
+	};
+}
 
-export const GMAIL_WAITING_CONFIRMATION_MESSAGE = t("gmailMappings.filter.waitingConfirmation");
+export function gmailWaitingConfirmationMessage() {
+	return t("gmailMappings.filter.waitingConfirmation");
+}
 
-const FILTER_MESSAGES: Record<Exclude<GmailFilterState, "failed" | "live">, string> = {
-	reconnect: t("gmailMappings.filter.reconnect"),
-	"waiting-confirmation": GMAIL_WAITING_CONFIRMATION_MESSAGE,
-	updating: t("gmailMappings.filter.updating"),
-	none: t("gmailMappings.filter.none"),
-};
+function filterMessages(): Record<Exclude<GmailFilterState, "failed" | "live">, string> {
+	return {
+		reconnect: t("gmailMappings.filter.reconnect"),
+		"waiting-confirmation": gmailWaitingConfirmationMessage(),
+		updating: t("gmailMappings.filter.updating"),
+		none: t("gmailMappings.filter.none"),
+	};
+}
 
 function filterTargetLabel(input: {
 	error: Extract<GmailFilterError, { code: "query-too-long" }>;
@@ -419,7 +434,7 @@ function filterMessage(input: GmailMappingsInput, state: GmailFilterState): stri
 		assert(senderCount !== undefined && senderCount > 0, "the live filter state requires senders");
 		return tPlural("gmailMappings.filter.live", { count: senderCount });
 	}
-	return FILTER_MESSAGES[state];
+	return filterMessages()[state];
 }
 
 function filterState(input: GmailMappingsInput, mapped: readonly GmailMapping[]): GmailFilterState {
@@ -457,22 +472,28 @@ export function toGmailMappingsViewModel(input: GmailMappingsInput): GmailMappin
 	const importing = rows.some((row) => row.importState === "queued" || row.importState === "running");
 	const polling = importing && input.importsPollCount < GMAIL_HISTORY_IMPORT_MAX_POLLS;
 	const state = filterState(input, mapped);
-	const addActions = addNewslettersActions(input);
+	const addActions = addNewslettersActions(input).map((action) => gmailActionOnSurface(action, input.surface));
+	const onSurface = (action: GmailFormAction) => gmailActionOnSurface(action, input.surface);
 	return {
-		rows,
+		rows: rows.map((row) => ({
+			...row,
+			destinationLinks: row.destinationLinks.map((link) => ({ ...link, href: withSurface(link.href, input.surface) })),
+			consent: row.consent === undefined ? undefined : { ...row.consent, actions: row.consent.actions.map(onSurface) },
+			actions: row.actions.map(onSurface),
+		})),
 		hasRows: rows.length > 0,
 		headerActions: rows.length > 0 ? addActions : [],
 		emptyActions: rows.length > 0 ? [] : addActions,
 		polling,
 		pollUrl: polling
-			? `${buildGmailUrl({ ...closeGmailDialog(input.state), discovery: "started" })}&imports_poll=${input.importsPollCount + 1}`
+			? withSurface(`${buildGmailUrl({ ...closeGmailDialog(input.state), discovery: "started" })}&imports_poll=${input.importsPollCount + 1}`, input.surface)
 			: undefined,
 		exhausted: importing && !polling,
 		filter: {
 			state,
 			message: filterMessage(input, state),
 			presentation: state === "failed" ? "alert" : "copy",
-			actions: input.paidFeaturesLocked ? [] : FILTER_ACTIONS_BY_STATE[state],
+			actions: input.paidFeaturesLocked ? [] : filterActionsByState()[state].map(onSurface),
 		},
 	};
 }

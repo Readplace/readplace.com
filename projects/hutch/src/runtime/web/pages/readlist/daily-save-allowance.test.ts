@@ -4,7 +4,7 @@ import type { EffectiveAccess } from "@packages/subscription-access";
 import { isDailyLimited } from "@packages/subscription-access";
 import type { ClaimRateLimitUnits } from "@packages/provider-contracts/rate-limit";
 import { initInMemoryRateLimit } from "@packages/test-fixtures/providers/rate-limit";
-import { initClaimDailySaves } from "./daily-save-allowance";
+import { committedSaveNotice, initClaimDailySaves } from "./daily-save-allowance";
 
 const USER = UserIdSchema.parse("00000000000000000000000000000001");
 const DAY_RULE = { limit: 28, windowSeconds: 86_400 };
@@ -34,6 +34,45 @@ function initMetered(input: { saved?: readonly string[]; claimRateLimitUnits?: C
 }
 
 describe("initClaimDailySaves", () => {
+	it("previews a tracker without using a slot when its write never commits", async () => {
+		const { claimDailySaves, limiter } = initMetered({});
+		const url = "https://link.mail.beehiiv.com/ss/c/u001.token";
+		const input = { userId: USER, urls: [url, `${url}#fragment`] };
+		await limiter.claimRateLimitUnits({ bucket: "daily-saves", key: USER, requested: 27, rule: DAY_RULE });
+		const claims = await Promise.all([claimDailySaves(input), claimDailySaves(input)]);
+		assert.deepEqual(claims.map(claim => claim.granted), [input.urls, input.urls]);
+		assert.deepEqual(claims[0].charges?.get(url)?.rule, DAY_RULE);
+		assert.equal(committedSaveNotice(claims[0], 0), undefined);
+		assert.deepEqual(committedSaveNotice(claims[0], 1), { remaining: 0, resetsAt: "1970-01-02T00:00:00.000Z" });
+		const left = await claimDailySaves({ userId: USER, urls: urls(1), reserve: true });
+		assert.deepEqual(left, { granted: urls(1), refused: [], notice: { remaining: 0, resetsAt: "1970-01-02T00:00:00.000Z" }, retryAfterSeconds: undefined });
+	});
+
+	it("counts one oversized link once when previewing the remaining slots in order", async () => {
+		const { claimDailySaves, limiter } = initMetered({});
+		const oversized = `https://example.org/${"a".repeat(1050)}`;
+		await limiter.claimRateLimitUnits({ bucket: "daily-saves", key: USER, requested: 26, rule: DAY_RULE });
+		const [first, second] = urls(2);
+		const result = await claimDailySaves({ userId: USER, urls: [first, oversized, second, oversized] });
+		assert.deepEqual(result.granted, [first, oversized, oversized]);
+		assert.deepEqual(result.refused, [second]);
+		assert.equal(committedSaveNotice(result, 1), undefined);
+		assert.equal(committedSaveNotice(result, 2)?.remaining, 0);
+		assert.equal(result.retryAfterSeconds, 86_400);
+	});
+
+	it("only attaches a charge to new grants when the batch also contains a saved tracker and a refused link", async () => {
+		const held = "https://link.mail.beehiiv.com/ss/c/u001.held";
+		const { claimDailySaves, limiter } = initMetered({ saved: [held] });
+		await limiter.claimRateLimitUnits({ bucket: "daily-saves", key: USER, requested: 27, rule: DAY_RULE });
+		const [first, second] = urls(2);
+		const result = await claimDailySaves({ userId: USER, urls: [held, first, second] });
+		assert.deepEqual(result.granted, [held, first]);
+		assert.deepEqual(result.refused, [second]);
+		assert(result.charges);
+		assert.deepEqual([...result.charges.keys()], [first]);
+	});
+
 	it("grants a full-access account everything without asking the limiter or the store", async () => {
 		const claimDailySaves = initClaimDailySaves({
 			getEffectiveAccess: async () => PAID,
@@ -63,7 +102,7 @@ describe("initClaimDailySaves", () => {
 
 		await claimDailySaves({ userId: USER, urls: urls(2) });
 
-		assert.deepEqual(claims, [{ bucket: "daily-saves", key: USER, requested: 2, rule: DAY_RULE }]);
+		assert.deepEqual(claims, [{ bucket: "daily-saves", key: USER, requested: 2, rule: DAY_RULE, preview: true }]);
 	});
 
 	it("grants 28 of 30 new links from an unspent day, in input order", async () => {
@@ -83,14 +122,22 @@ describe("initClaimDailySaves", () => {
 
 		const claim = await claimDailySaves({ userId: USER, urls: [...alreadySaved, ...urls(1)] });
 
-		assert.deepEqual(claim, { granted: alreadySaved, refused: urls(1), retryAfterSeconds: 86_400 });
+		assert.equal(committedSaveNotice(claim, 0)?.remaining, 0);
+		assert.deepEqual(claim, { granted: alreadySaved, refused: urls(1), notice: { remaining: 0, resetsAt: "1970-01-02T00:00:00.000Z" }, retryAfterSeconds: 86_400 });
+	});
+
+	it("starts warning strictly below one quarter of the allowance", async () => {
+		const { claimDailySaves } = initMetered({});
+		assert.equal((await claimDailySaves({ userId: USER, urls: urls(21), reserve: true })).notice, undefined);
+		assert.deepEqual((await claimDailySaves({ userId: USER, urls: urls(1, "next") })).notice,
+			{ remaining: 6, resetsAt: "1970-01-02T00:00:00.000Z" });
 	});
 
 	it("charges a link repeated in one request once", async () => {
 		const { claimDailySaves, limiter } = initMetered({});
 		const [url] = urls(1);
 
-		const claim = await claimDailySaves({ userId: USER, urls: [url, url] });
+		const claim = await claimDailySaves({ userId: USER, urls: [url, url], reserve: true });
 
 		assert.deepEqual(claim, { granted: [url, url], refused: [], retryAfterSeconds: undefined });
 		const left = await limiter.claimRateLimitUnits({ bucket: "daily-saves", key: USER, requested: 28, rule: DAY_RULE });

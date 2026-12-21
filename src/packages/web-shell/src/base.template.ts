@@ -1,7 +1,5 @@
-import { DEFAULT_LOCALE } from "@packages/translations/locale";
-
 export const BASE_TEMPLATE = `<!DOCTYPE html>
-<html lang="${DEFAULT_LOCALE}">
+<html lang="{{@locale}}">
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,6 +9,9 @@ export const BASE_TEMPLATE = `<!DOCTYPE html>
 	{{/each}}
 	{{{htmxConfigMeta}}}
 	<link rel="canonical" href="{{canonicalUrl}}">
+	{{#each localeAlternates}}
+	<link rel="alternate" hreflang="{{hreflang}}" href="{{href}}">
+	{{/each}}
 	{{#each themeColorMetas}}
 	<meta name="theme-color" content="{{content}}"{{#if media}} media="{{media}}"{{/if}}>
 	{{/each}}
@@ -27,7 +28,7 @@ export const BASE_TEMPLATE = `<!DOCTYPE html>
 	{{#if ogImageType}}<meta property="og:image:type" content="{{ogImageType}}">{{/if}}
 	{{#if ogImageAlt}}<meta property="og:image:alt" content="{{ogImageAlt}}">{{/if}}
 	{{/if}}
-	<meta property="og:locale" content="${DEFAULT_LOCALE.replace("-", "_")}">
+	<meta property="og:locale" content="{{@ogLocale}}">
 
 	<meta name="twitter:card" content="summary_large_image">
 	<meta name="twitter:title" content="{{title}}">

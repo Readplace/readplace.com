@@ -148,7 +148,11 @@ describe("POST /report-article", () => {
 
 		const response = await request(harness.server).post(SEND_PATH).type("form").send({ ...EMPTY_REPORT, ...override });
 
-		expect({ status: response.status, sent: harness.email.getSentEmails().length }).toEqual({ status: 400, sent: 0 });
+		expect({ status: response.status, text: response.text, sent: harness.email.getSentEmails().length }).toEqual({
+			status: 400,
+			text: "This report could not be read.",
+			sent: 0,
+		});
 	});
 
 	it("keeps what the reader wrote and shows the error line when the email cannot be sent", async () => {

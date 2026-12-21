@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import type { StagePdfToS3 } from "../article-parser/pdf-page-ocr-invoker.types";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
@@ -15,7 +16,7 @@ import {
 import type { RefreshIdentifiedArticleIfStale } from "@packages/provider-contracts/article-freshness";
 import type { RecordInboxArticleQueued } from "@packages/provider-contracts/onboarding-signals";
 import type { PublishLinkSaved } from "@packages/provider-contracts/events";
-import { prepareNewSaveUrl, SaveProvenanceSchema } from "@packages/domain/article";
+import { isWrapperUrl, prepareNewSaveUrl, SaveProvenanceSchema, stubMetadataFor, calculateReadTime, type SavedBookmark } from "@packages/domain/article";
 import type { Logger } from "@packages/logger";
 import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
 import type { TransitionAndPersist } from "@packages/domain/article-aggregate";
@@ -26,6 +27,8 @@ import {
 	LinkQueueFailedEvent,
 	QueueEntryCreatedEvent,
 	SubmitLinkCommand,
+	BookmarkHtmlCaptureBoundEvent,
+	BookmarkPdfCaptureBoundEvent,
 	TierContentExtractedEvent,
 } from "@packages/infra-components";
 import type { LogCrawlOutcome, LogParseError } from "@packages/infra-components";
@@ -85,6 +88,7 @@ export function initSubmitLinkCommandHandler(deps: {
 	crawlAndFinalizeArticle: CrawlAndFinalizeArticle;
 	delay: (milliseconds: number) => Promise<unknown>;
 	emitSimpleCrawlUnsupported: EmitSimpleCrawlUnsupported;
+	stagePdf: StagePdfToS3;
 	putTierSource: PutTierSource;
 	updateFetchTimestamp: UpdateFetchTimestamp;
 	transitionAndPersist: TransitionAndPersist;
@@ -119,6 +123,7 @@ export function initSubmitLinkCommandHandler(deps: {
 			readTierSnapshot: deps.readTierSnapshot,
 			logPrefix,
 			resolveOriginalUrl: identity.resolveOriginalUrl,
+			stagePdf: deps.stagePdf,
 		});
 
 		const crawlArchiveCapture = initCrawlArchiveCapture({
@@ -234,9 +239,17 @@ export function initSubmitLinkCommandHandler(deps: {
 				return;
 			}
 
+			const bookmark: SavedBookmark = { submittedUrl: url, status: "pending", attemptId: saveAttemptId };
+			const privateSave = detail.bookmarkCommitted || isWrapperUrl(url);
+			const writeBookmark = async (status: SavedBookmark["status"]) => deps.saveArticleAsRequested({
+				userId, url, provenance, requestedAt, saveTrigger: detail.saveTrigger, savedAt: requestedAt,
+				metadata: { ...stubMetadataFor(new URL(url).hostname), wordCount: 0 }, estimatedReadTime: calculateReadTime(0),
+				bookmark: { ...bookmark, status }, readlists: [readlist], bulkSave: detail.bulkSave,
+				personalPick: detail.personalPickGesture ?? (detail.personalPickAt ? { requestedAt: detail.personalPickAt, attemptId: saveAttemptId } : undefined),
+			});
 			const enrichment: Parameters<PublishLinkSaved>[0][] = [];
 			const saveArticleFromUrl = initSaveArticleFromUrl({
-				saveArticle: (params) => deps.saveArticleAsRequested({ ...params, requestedAt }),
+				saveArticle: (params) => deps.saveArticleAsRequested({ ...params, requestedAt, ...(privateSave && { resolvingBookmark: bookmark }) }),
 				updateArticleStatus: deps.updateArticleStatus,
 				markCrawlPending: deps.markCrawlPending,
 				markSummaryPending: deps.markSummaryPending,
@@ -245,7 +258,9 @@ export function initSubmitLinkCommandHandler(deps: {
 				publishLinkSaved: async (params) => {
 					enrichment.push(params);
 				},
-				publishLinkQueued: (params) => deps.publishEvent(LinkQueuedEvent, params),
+				publishLinkQueued: async (params) => {
+					if (!privateSave) await deps.publishEvent(LinkQueuedEvent, params);
+				},
 				publishQueueEntryCreated: (params) =>
 					deps.publishEvent(QueueEntryCreatedEvent, params),
 			});
@@ -259,19 +274,20 @@ export function initSubmitLinkCommandHandler(deps: {
 				saveReadlistArticle: (params) => deps.saveReadlistArticleAsRequested({ ...params, requestedAt }),
 				updateArticleStatusAcrossReadlists: deps.updateArticleStatusAcrossReadlists,
 			});
-			const freshness = await identity.refreshArticleIfStale({ url, requester: { account: userId } });
-			if (freshness.action === "unresolved") {
-				if (receiveCount < SUBMIT_LINK_MAX_RECEIVE_COUNT) throw new WrapperOriginalUnresolvedError(url);
-				logger.warn(`${logPrefix} wrapper original unresolved on the final receive — giving up the save`, { url });
-				await publishEvent(LinkQueueFailedEvent, {
-					url: detail.url,
-					userId,
-					reason: "wrapper-original-unresolved",
-					receiveCount,
-				});
-				return;
-			}
 			try {
+				if (privateSave && !detail.bookmarkCommitted) {
+					const accepted = await writeBookmark("pending");
+					if (accepted.wroteUserArticle) await publishEvent(LinkQueuedEvent, { url, userId });
+				}
+				const freshness = await identity.refreshArticleIfStale({ url, requester: { account: userId } });
+				if (freshness.action === "unresolved") {
+					if (!privateSave) await writeBookmark("pending");
+					if (receiveCount < SUBMIT_LINK_MAX_RECEIVE_COUNT) throw new WrapperOriginalUnresolvedError(url);
+					await writeBookmark("exhausted");
+					logger.warn(`${logPrefix} wrapper original unresolved on the final receive — bookmark retained`, { saveAttemptId });
+					if (detail.emailOutput) await publishEvent(EmailOutputSavedToAllEvent, { userId, ...detail.emailOutput });
+					return;
+				}
 				const { saved, canonicalUrl, meteredLegs, crawlPending } = await saveArticleAtReadlistTop({
 					userId,
 					url,
@@ -283,6 +299,15 @@ export function initSubmitLinkCommandHandler(deps: {
 					bulkSave: detail.bulkSave,
 					saveAttemptId,
 				});
+				if (detail.pendingCapture) {
+					const capture = {
+						url: canonicalUrl, sourceUrl: url, pendingUrl: url, sourceOriginalUrl: freshness.identity.originalUrl,
+						saveAttemptId, userId, title: detail.pendingCapture.title,
+					};
+					if (detail.pendingCapture.mediaType === "text/html") {
+						await publishEvent(BookmarkHtmlCaptureBoundEvent, { ...capture, captureTrigger: detail.pendingCapture.captureTrigger });
+					} else await publishEvent(BookmarkPdfCaptureBoundEvent, capture);
+				}
 				logger.info(`${logPrefix} saved`, {
 					url: canonicalUrl,
 					saveTrigger: detail.saveTrigger,
@@ -294,7 +319,7 @@ export function initSubmitLinkCommandHandler(deps: {
 				if ("emailOutput" in detail && detail.emailOutput !== undefined) {
 					await publishEvent(EmailOutputSavedToAllEvent, { userId, ...detail.emailOutput });
 				}
-				if (readlist !== DEFAULT_READLIST_SLUG && saved.status === "read") {
+				if (!privateSave && readlist !== DEFAULT_READLIST_SLUG && saved.status === "read") {
 					await deps.assignSavedArticleToReadlist({
 						userId,
 						readlist,
@@ -302,12 +327,18 @@ export function initSubmitLinkCommandHandler(deps: {
 						url: saved.url,
 						savedAt: await deps.allocateSavedAt({ userId }),
 					});
-				} else if (readlist !== DEFAULT_READLIST_SLUG) {
+				} else if (!privateSave && readlist !== DEFAULT_READLIST_SLUG) {
 					await fileArticleIntoReadlist({ userId, readlist, article: saved, provenance });
 				}
 			} catch (error) {
 				if (!(error instanceof ArticlePurgedAfterRequest)) throw error;
-				await refuse("purged-after-request");
+				if (privateSave) {
+					try {
+						await writeBookmark("exhausted");
+					} catch (settlementError) {
+						if (!(settlementError instanceof ArticlePurgedAfterRequest)) throw settlementError;
+					}
+				} else await refuse("purged-after-request");
 				return;
 			}
 

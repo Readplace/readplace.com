@@ -38,6 +38,7 @@ import { type CrawlTermination, initCommitDeferredCrawl } from "../crawl-article
 import type { FinalizeArticle } from "@packages/finalize-article";
 import type { AdoptCanonicalIdentity } from "../save-link/adopt-canonical-identity";
 import type { DownloadStagedPdf } from "../pdf-page-ocr/pdf-page-ocr-handler.types";
+import type { SavePdfImageFor } from "../save-link/save-pdf-image";
 
 export type CrawlArticleWithPermit = (
 	params: Parameters<CrawlArticle>[0] & { permit: PaidLegPermit },
@@ -67,6 +68,7 @@ export function initComprehensiveCrawlHandler(deps: {
 	verifyWrapperSource: VerifyWrapperSource;
 	crawlArticleWithPermit: CrawlArticleWithPermit;
 	downloadStagedPdf: DownloadStagedPdf;
+	savePdfImageFor: SavePdfImageFor;
 	chargeOcrPagesFor: (params: { userId: UserId; claimId: string }) => ChargeOcrPages;
 	markOcrPagesHeld: MarkOcrPagesHeld;
 	runMeteredLeg: RunMeteredLeg;
@@ -355,6 +357,7 @@ export function initComprehensiveCrawlHandler(deps: {
 						permit,
 						url: identity.originalUrl,
 						previousBodyHash,
+						savePdfImage: deps.savePdfImageFor({ url, attemptId: saveAttemptId }),
 						...(prefetchedPdf !== undefined ? { prefetchedPdf } : {}),
 						chargeOcrPages: userId !== undefined
 							? chargeOcrPagesFor({ userId, claimId: record.messageId })

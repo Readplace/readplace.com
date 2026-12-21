@@ -1,12 +1,9 @@
+import { APP_SHELL_QUERY, APP_SHELL_VALUE, PLATFORM_QUERY, withSurface } from "@packages/web-shell";
+import type { AppSurface, NativeClientPlatform } from "@packages/web-shell";
 import type { OAuthClientId } from "@packages/domain/oauth";
-import {
-	APP_SHELL_QUERY,
-	APP_SHELL_VALUE,
-	PLATFORM_QUERY,
-} from "../../onboarding/native-client";
-import type { NativeClientPlatform } from "../../onboarding/native-client";
 
 export function buildAccountUrl(params?: {
+	summary?: boolean;
 	cancelling?: boolean;
 	deleteConfirmationError?: boolean;
 	passwordChanged?: boolean;
@@ -25,6 +22,7 @@ export function buildAccountUrl(params?: {
 	// redirect target names.
 	if (params?.surfacePlatform) search.set(PLATFORM_QUERY, params.surfacePlatform);
 	if (params?.appShell) search.set(APP_SHELL_QUERY, APP_SHELL_VALUE);
+	if (params?.summary) search.set("summary", "1");
 	const qs = search.toString();
 	return qs ? `/account?${qs}` : "/account";
 }
@@ -84,6 +82,17 @@ export const ACCOUNT_EXPORT_URL = "/export";
 export const ACCOUNT_IMPORT_URL = "/import";
 export const ACCOUNT_SUBSCRIBE_URL = "/account/subscribe";
 export const ACCOUNT_PLANS_URL = "/account/plans";
+
+export const ACCOUNT_NOT_INCLUDED_URL = "/account/not-included";
+
+export const NOT_INCLUDED_REASONS = ["plan", "locked"] as const;
+
+export type NotIncludedReason = (typeof NOT_INCLUDED_REASONS)[number];
+
+export function buildAccountNotIncludedUrl(input: { reason: NotIncludedReason; surface: AppSurface }): string {
+	const path = input.reason === "plan" ? ACCOUNT_NOT_INCLUDED_URL : `${ACCOUNT_NOT_INCLUDED_URL}?reason=${input.reason}`;
+	return withSurface(path, input.surface);
+}
 export const ACCOUNT_INVOICES_URL = "/account/invoices";
 export const ACCOUNT_ERROR_PAID_NOT_APPLIED_URL = "/account?error=paid_not_applied";
 

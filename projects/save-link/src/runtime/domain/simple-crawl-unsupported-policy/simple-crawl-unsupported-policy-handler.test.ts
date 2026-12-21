@@ -9,6 +9,10 @@ import { initSimpleCrawlUnsupportedPolicyHandler } from "./simple-crawl-unsuppor
 import type { SQSEvent, SQSRecordAttributes } from "aws-lambda";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { initRecordingPublishEvent } from "@packages/test-fixtures/providers/events";
+import { SaveAttemptIdSchema } from "@packages/domain/article";
+import { initCrawlAndFinalizeArticle } from "@packages/finalize-article";
+import { initSaveLinkWork } from "../save-link/save-link-work";
+import { initEmitSimpleCrawlUnsupported } from "../../dep-bundles/events";
 
 const allowOcrPages: ChargeOcrPages = async () => ({ allowed: true });
 
@@ -285,6 +289,17 @@ describe("initSimpleCrawlUnsupportedPolicyHandler", () => {
 		});
 	});
 
+	it("forwards the PDF the simple crawl staged so the comprehensive crawl reads it instead of the origin", async () => {
+		const { publishEvent, published } = initRecordingPublishEvent();
+		const handler = initSimpleCrawlUnsupportedPolicyHandler({ publishEvent, logger: noopLogger });
+		const stagedPdf = { key: "pdf-rasterise-staging/abc/source.pdf", httpStatus: 200, finalUrl: "https://example.com/doc.pdf" };
+
+		const event = createSqsEvent({ url: "https://example.com/doc.pdf" });
+		await handler({ Records: [{ ...event.Records[0], body: JSON.stringify({ detail: { trigger: "save", url: "https://example.com/doc.pdf", saveAttemptId: "attempt-1", stagedPdf } }) }] }, buildLambdaContext(), () => {});
+
+		expect(published).toEqual([{ detailType: ComprehensiveCrawlCommand.detailType, detail: expect.objectContaining({ url: "https://example.com/doc.pdf", stagedPdf }) }]);
+	});
+
 	it("reports the record as a batch failure when publishEvent throws (so SQS retries)", async () => {
 		const publishEvent = jest.fn().mockRejectedValue(new Error("EventBridge throttled"));
 
@@ -330,6 +345,69 @@ describe("initSimpleCrawlUnsupportedPolicyHandler", () => {
 	});
 });
 
+
+describe("a PDF the simple crawl already read", () => {
+	it("reaches the comprehensive crawl through the staged copy, so the origin is fetched once", async () => {
+		const url = "https://is.gd/report";
+		const pdfUrl = "https://web.archive.org/web/2020id_/https://example.gov/report.pdf";
+		const pdf = Buffer.from("%PDF-1.7\nSynthetic 27 MB report.");
+		const requests: string[] = [];
+		const crawlFetch: CrawlFetch = async (requestedUrl) => {
+			requests.push(requestedUrl);
+			const response = new Response(pdf, { headers: { "content-type": "application/pdf", etag: "\"v1\"" } });
+			Object.defineProperty(response, "url", { value: pdfUrl });
+			return response;
+		};
+		const shared = { now: Date.now, logWarn: () => {}, rejectDocumentLandingPage, crawlFetch, siteRules: [], logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} };
+		const html = "<html><head><title>Pipeline accident report</title></head><body><p>SCADA findings.</p></body></html>";
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "fetched", title: "Pipeline accident report", html }));
+		const comprehensive = initCrawlArticle({ ...shared, extractPdf });
+		const staged = new Map<string, Buffer>();
+		const unsupportedEvents: unknown[] = [];
+		const { saveLinkWork } = initSaveLinkWork({
+			crawlAndFinalizeArticle: initCrawlAndFinalizeArticle({ crawlArticle: initCrawlArticle(shared), finalizeArticle: async () => { throw new Error("a deferred PDF is never finalised by the simple crawl"); } }),
+			emitSimpleCrawlUnsupported: initEmitSimpleCrawlUnsupported({ publishEvent: async (_event, detail) => { unsupportedEvents.push(JSON.parse(JSON.stringify(detail))); } }),
+			stagePdf: async (buffer) => { const key = `pdf-rasterise-staging/${staged.size}/source.pdf`; staged.set(key, buffer); return { key, cleanup: async () => {} }; },
+			resolveOriginalUrl: async (input) => input,
+			putTierSource: async () => { throw new Error("a deferred PDF writes no tier source"); },
+			publishEvent: async () => {},
+			updateFetchTimestamp: async () => {},
+			transitionAndPersist: async () => {},
+			markCrawlStage: async () => {},
+			adoptCanonicalIdentity: async () => {},
+			isSiteRuleUrl: () => false,
+			now: () => new Date("2026-12-21T00:00:00.000Z"),
+			logger: noopLogger,
+			logParseError: () => {},
+			logCrawlOutcome: () => {},
+			readTierSnapshot: async () => ({ tier0Status: "not_attempted" as const, tier1Status: "not_attempted" as const, pickedTier: "none" as const }),
+			logPrefix: "[test]",
+		});
+		const extracted: CrawlArticleResult[] = [];
+		const policy = initSimpleCrawlUnsupportedPolicyHandler({
+			logger: noopLogger,
+			publishEvent: async (_event, detail) => {
+				const command = ComprehensiveCrawlCommand.detailSchema.parse(detail);
+				assert(command.stagedPdf !== undefined, "the comprehensive command carries the staged PDF");
+				const { key, ...received } = command.stagedPdf;
+				const buffer = staged.get(key);
+				assert(buffer !== undefined);
+				extracted.push(await comprehensive({ chargeOcrPages: allowOcrPages, url: command.url, prefetchedPdf: { buffer, ...received } }));
+			},
+		});
+
+		await saveLinkWork(url, { saveAttemptId: SaveAttemptIdSchema.parse("attempt-1") });
+		const [unsupported] = unsupportedEvents;
+		await policy({ Records: [{ ...createSqsEvent({ url }).Records[0], body: JSON.stringify({ detail: unsupported }) }] }, buildLambdaContext(), () => {});
+
+		expect(unsupported).toEqual(expect.objectContaining({ stagedPdf: { key: "pdf-rasterise-staging/0/source.pdf", httpStatus: 200, finalUrl: pdfUrl, etag: "\"v1\"" } }));
+		const [result] = extracted;
+		assert(result?.status === "fetched");
+		expect(result.html).toBe(html);
+		expect(extractPdf).toHaveBeenCalledWith(expect.objectContaining({ buffer: pdf }));
+		expect(requests).toEqual([url]);
+	});
+});
 
 describe("GitHub PDF viewer simple-to-comprehensive routing", () => {
 	it.each(["save", "recrawl"] as const)("extracts the declared PDF after simple deferral (trigger=%s)", async (trigger) => {

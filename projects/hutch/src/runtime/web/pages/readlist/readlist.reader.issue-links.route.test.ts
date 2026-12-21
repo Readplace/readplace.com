@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { MinutesSchema } from "@packages/domain/article";
 import { InboxAddressSchema, MessageIdSchema, EmailLinkOrdinalSchema, type InboxEmailLinkEntry } from "@packages/domain/inbox";
+import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
+import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
 import type { UserId } from "@packages/domain/user";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { JSDOM } from "jsdom";
@@ -22,13 +24,20 @@ function parse(html: string) {
 	return new JSDOM(html).window.document;
 }
 
-async function buildHarness(options: { extraction?: "finished" | "failed" | "pending"; dailySaveLimit?: number; thirdUrl?: string } = {}) {
+async function buildHarness(options: { extraction?: "finished" | "failed" | "pending"; dailySaveLimit?: number; concurrentSave?: true; thirdUrl?: string } = {}) {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	const { dailySaveLimit } = options;
 	if (dailySaveLimit !== undefined) {
 		fixture.rateLimit = {
 			...fixture.rateLimit,
 			rules: { ...fixture.rateLimit.rules, dailySaves: { limit: dailySaveLimit, windowSeconds: 86_400 } },
+		};
+	}
+	if (options.concurrentSave) {
+		const save = fixture.articleStore.saveArticle;
+		fixture.articleStore.saveArticle = async input => {
+			if (input.dailySaveCharge) throw new DailySaveLimitExceeded(input.dailySaveCharge.retryAfterSeconds);
+			return save(input);
 		};
 	}
 	const harness = dailySaveLimit === undefined ? useApp(fixture) : useMeteredApp(fixture);
@@ -114,14 +123,8 @@ it("filters All by source within the current tab and counts shared newsletter li
 	await store.updateArticleStatus(older.id, userId, "read");
 	await store.updateArticleStatus(saved.id, userId, "read");
 	for (const sender of ["first@example.org", "second@example.org"]) {
-		const messageId = MessageIdSchema.parse(`<issue-${sender}>`);
-		const receivedAt = "2026-04-05T00:00:00.000Z";
-		const receivedAtMessageId = `${receivedAt}#${messageId}`;
-		await fixture.inboxEmail.inboxEmailStore.putEmail({ userId, senderEmail: sender, receivedAt, messageId, receivedAtMessageId,
-			recipientAddress: InboxAddressSchema.parse("in-3f9a2c@read.place"), subject: "Weekly", status: "received", rawEmailS3Key: "raw", bodyS3Key: "body", linkCounts: undefined });
-		for (const [ordinal, linkedUrl] of [["0000", url], ["0001", url], ["0002", olderUrl]]) {
-			await fixture.inboxEmail.inboxEmailLinkStore.putLink({ userId, receivedAtMessageId, ordinal: EmailLinkOrdinalSchema.parse(ordinal),
-				url: linkedUrl, resolvedUrl: undefined, status: "pending", title: undefined, excerpt: undefined, siteName: undefined, imageUrl: undefined, failureReason: undefined, skipReason: undefined, anchorText: undefined });
+		for (const linkedUrl of [url, url, olderUrl]) {
+			await store.recordEmailSender({ userId, url: linkedUrl, readlist: DEFAULT_READLIST_SLUG, senderEmail: sender });
 		}
 		const result = await agent.get("/queue").query({ source: "sender", sender, tab: "done" }).expect(200);
 		expect([...parse(result.text).querySelectorAll("[data-test-article]")].map(card => card.getAttribute("data-test-article")).sort())
@@ -142,32 +145,23 @@ it("filters All by source within the current tab and counts shared newsletter li
 });
 
 it("lists the union of the ticked senders, or every sender, and runs a Bulk Action over it", async () => {
-	const { fixture, agent, userId } = await buildHarness();
+	const { fixture, agent, userId, issueId } = await buildHarness();
 	const store = fixture.articleStore;
 	const senders = ["a@example.org", "b@example.org", "c@example.org"];
 	const saved = new Map<string, string>();
 	for (const [index, sender] of senders.entries()) {
-		const messageId = MessageIdSchema.parse(`<union-${index}>`);
-		const receivedAt = `2026-04-0${index + 5}T00:00:00.000Z`;
-		const receivedAtMessageId = `${receivedAt}#${messageId}`;
-		await fixture.inboxEmail.inboxEmailStore.putEmail({ userId, senderEmail: sender, receivedAt, messageId, receivedAtMessageId,
-			recipientAddress: InboxAddressSchema.parse("in-3f9a2c@read.place"), subject: "Weekly", status: "received", rawEmailS3Key: "raw", bodyS3Key: "body", linkCounts: undefined });
 		const url = `https://union.test/${index}`;
-		await fixture.inboxEmail.inboxEmailLinkStore.putLink({ userId, receivedAtMessageId, ordinal: EmailLinkOrdinalSchema.parse("0000"),
-			url, resolvedUrl: undefined, status: "pending", title: undefined, excerpt: undefined, siteName: undefined, imageUrl: undefined, failureReason: undefined, skipReason: undefined, anchorText: undefined });
-		const { saved: article } = await store.saveArticle({ userId, url, savedAt: new Date(receivedAt), provenance: { kind: "web" },
+		const { saved: article } = await store.saveArticle({ userId, url, savedAt: new Date(`2026-04-0${index + 5}T00:00:00.000Z`), provenance: { kind: "email", senderEmail: sender },
 			metadata: { title: `Story ${index}`, siteName: "News", excerpt: "", wordCount: 80 }, estimatedReadTime: MinutesSchema.parse(1), saveTrigger: "manual" });
 		saved.set(sender, article.id.value);
 	}
-	const unrejected = MessageIdSchema.parse("<rejected>");
-	await fixture.inboxEmail.inboxEmailStore.putEmail({ userId, senderEmail: "a@example.org", receivedAt: "2026-04-09T00:00:00.000Z", messageId: unrejected,
-		receivedAtMessageId: `2026-04-09T00:00:00.000Z#${unrejected}`, recipientAddress: InboxAddressSchema.parse("in-3f9a2c@read.place"), subject: "Spam",
-		status: "rejected", rawEmailS3Key: "raw", bodyS3Key: undefined, linkCounts: undefined });
+	await store.saveArticle({ userId, url: "https://union.test/web", savedAt: new Date("2026-04-09T00:00:00.000Z"), provenance: { kind: "web" },
+		metadata: { title: "Not from a newsletter", siteName: "News", excerpt: "", wordCount: 80 }, estimatedReadTime: MinutesSchema.parse(1), saveTrigger: "manual" });
 	const listed = async (query: string) => [...parse((await agent.get(`/queue?${query}`).expect(200)).text).querySelectorAll("[data-test-article]")]
 		.map(card => card.getAttribute("data-test-article")).sort();
 	expect(await listed("source=sender&sender=a%40example.org&sender=b%40example.org"))
 		.toEqual([saved.get("a@example.org"), saved.get("b@example.org")].sort());
-	expect(await listed("source=sender&senders=all")).toEqual([...saved.values()].sort());
+	expect(await listed("source=sender&senders=all")).toEqual([...saved.values(), issueId].sort());
 	const doc = parse((await agent.get("/queue?source=sender&senders=all").expect(200)).text);
 	const form = doc.querySelector("form[action*='/manage/preview']");
 	assert(form);
@@ -176,10 +170,36 @@ it("lists the union of the ticked senders, or every sender, and runs a Bulk Acti
 	const visible = [...form.querySelectorAll<HTMLInputElement>('input[name="visible"]')].map(field => field.value);
 	const preview = await agent.post(action).type("form").send({ extent: "all", visible, action: "read" }).expect(303);
 	const job = parse((await agent.get(preview.headers.location).expect(200)).text);
-	expect(job.querySelector("dd")?.textContent).toBe("3");
+	expect(job.querySelector("dd")?.textContent).toBe("4");
 	expect(job.querySelector("main")?.textContent).toContain("All newsletter senders");
 	await agent.post(`${preview.headers.location}/confirm`).expect(303);
-	expect(await listed("source=sender&senders=all&tab=done")).toEqual([...saved.values()].sort());
+	expect(await listed("source=sender&senders=all&tab=done")).toEqual([...saved.values(), issueId].sort());
+});
+
+it("lists only the ticked sender’s saves inside a named readlist and inside Hand Picked", async () => {
+	const { fixture, agent, userId } = await buildHarness();
+	const store = fixture.articleStore;
+	await agent.post("/queue/queues").type("form").send({ label: "Research" }).expect(303);
+	const [research] = await store.listReadlistDefinitions(userId);
+	const sender = "a@example.org";
+	const ids = new Map<string, string>();
+	for (const [name, provenance] of [["from-sender", { kind: "email", senderEmail: sender }], ["from-other", { kind: "email", senderEmail: "b@example.org" }], ["from-web", { kind: "web" }]] as const) {
+		const save = { userId, url: `https://scoped.test/${name}`, savedAt: new Date("2026-04-05T00:00:00.000Z"), provenance,
+			metadata: { title: name, siteName: "News", excerpt: "", wordCount: 80 }, estimatedReadTime: MinutesSchema.parse(1), saveTrigger: "manual" as const };
+		const { saved } = await store.saveArticle(save);
+		await store.saveReadlistArticle({ ...save, readlist: research.slug });
+		await agent.post(`/queue/${saved.id.value}/move`).type("form").send({ from: "default", to: "~hand-picked" }).expect(303);
+		ids.set(name, saved.id.value);
+	}
+	await store.saveArticle({ userId, url: "https://scoped.test/unfiled", savedAt: new Date("2026-04-05T00:00:00.000Z"), provenance: { kind: "email", senderEmail: sender },
+		metadata: { title: "unfiled", siteName: "News", excerpt: "", wordCount: 80 }, estimatedReadTime: MinutesSchema.parse(1), saveTrigger: "manual" });
+	const listed = async (query: string) => [...parse((await agent.get(`/queue?${query}`).expect(200)).text).querySelectorAll("[data-test-article]")]
+		.map(card => card.getAttribute("data-test-article"));
+	for (const scope of [`queue=${research.slug}`, "scope=hand-picked"]) {
+		expect((await listed(scope)).sort()).toEqual([...ids.values()].sort());
+		expect(await listed(`${scope}&source=sender&sender=${encodeURIComponent(sender)}`)).toEqual([ids.get("from-sender")]);
+		expect((await listed(`${scope}&source=sender&senders=all`)).sort()).toEqual([ids.get("from-sender"), ids.get("from-other")].sort());
+	}
 });
 
 it("loads the senders inside the open Filters drawer, keeping the ticks and focusing Select all", async () => {
@@ -236,8 +256,11 @@ it.each(["page", "all"])("captures the sender’s saved issue and shared link on
 		estimatedReadTime: MinutesSchema.parse(2), provenance: { kind: "email" as const, senderEmail: sender } };
 	const { saved } = await store.saveArticle({ ...save, url: shared, saveTrigger: "manual" });
 	await agent.post(`/queue/${saved.id.value}/move`).type("form").send({ from: "default", to: "~hand-picked" }).expect(303);
-	for (const url of [shared, issueUrlFor(userId), ...Array.from({ length: 99 }, (_, i) => `https://example.org/research/${i}`)]) {
+	for (const url of [shared, issueUrlFor(userId)]) {
 		await store.saveReadlistArticle({ ...save, url });
+	}
+	for (const url of Array.from({ length: 99 }, (_, i) => `https://example.org/research/${i}`)) {
+		await store.saveReadlistArticle({ ...save, url, provenance: { kind: "web" } });
 	}
 	const chooser = await agent.post("/queue/filters").query({ queue: research.slug }).type("form").send({ chooseSenders: "1", time: "under-5", saved: "week" }).expect(303);
 	const choices = parse((await agent.get(chooser.headers.location).expect(200)).text);
@@ -490,6 +513,15 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 		);
 	});
 
+	it("shows the limit on the issue when another save uses the last slot before commit", async () => {
+		const { agent, issueId } = await buildHarness({ dailySaveLimit: 1, concurrentSave: true });
+		const response = await agent
+			.post(`/queue/${issueId}/issue-links`)
+			.type("form")
+			.send({ ordinal: "0001", returnTo: `/queue/${issueId}/view` });
+		expect(response.headers.location).toBe(`/queue/${issueId}/view?issue_link_daily_limit=0001#issue-links`);
+	});
+
 	it("tells the reader the day's new saves are spent when the refused save returns to the issue", async () => {
 		const { agent, issueId } = await buildHarness({ dailySaveLimit: 0 });
 		const refused = await agent
@@ -502,6 +534,7 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 		const notice = new JSDOM(page.text).window.document.querySelector("[data-test-issue-links-daily-limit]");
 		assert(notice, "the issue-links panel must show the daily-limit notice");
 		expect(notice.textContent).toBe("You've reached today's limit for new saves.");
+		expect(notice.parentElement?.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
 	});
 
 	it("saves a metered account's issue link while the day's allowance lasts", async () => {
@@ -514,6 +547,8 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 
 		expect(response.headers.location).toBe(`/queue/${issueId}/view?issue_link_saved=0001#issue-links`);
 		assert(await fixture.articleStore.findArticleByUrl("https://b.test/second"), "the link is saved");
+		const page = await agent.get(response.headers.location);
+		expect(new JSDOM(page.text).window.document.querySelector("[data-test-reader-issue-links] [data-test-daily-save-action]")?.textContent).toBe("View plans");
 	});
 
 	it("saves the link into All with the newsletter as where it came from, and returns to the issue with the link marked saved", async () => {
@@ -537,24 +572,25 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 		]);
 	});
 
-	it("saves a newsletter click-tracker link under the publisher it resolves to", async () => {
+	it("saves a newsletter click-tracker link under its previously verified publisher", async () => {
 		const { agent, fixture, userId, putLink, issueId } = await buildHarness();
 		const tracker = "https://javascriptweekly.com/link/100000/rss";
 		const publisher = "https://sqlite.org/lang_with.html";
 		await putLink({ ordinal: "0003", url: tracker });
-		fixture.wrapperTarget.targets.set(tracker, publisher);
+		await fixture.articleStore.claimAlias({ aliasUrl: tracker, targetOriginalUrl: publisher, sourceBinding: { contentSourceUrl: tracker, sourceOriginalUrl: publisher }, now: new Date() });
 
 		const response = await agent.post(`/queue/${issueId}/issue-links`).type("form").send({ ordinal: "0003" });
 
 		expect(response.status).toBe(303);
 		assert.equal(await fixture.articleStore.findArticleByUrl(tracker), null);
+		assert.deepEqual(fixture.wrapperTarget.calls, []);
 		const saved = await fixture.articleStore.findArticleByUrl(publisher);
 		assert.equal(saved?.url, publisher);
 		assert.deepEqual(fixture.submitLink.submitLinks, []);
 		assert.deepEqual(fixture.publishedQueueEntryCreated, [{ url: publisher, userId }]);
 	});
 
-	it("queues a click-tracker link whose publisher cannot be resolved, writing no article for the tracker", async () => {
+	it("saves an issue link privately even when its publisher cannot be resolved", async () => {
 		const { agent, fixture, userId, putLink, issueId } = await buildHarness();
 		const tracker = "https://javascriptweekly.com/link/100000/rss";
 		await putLink({ ordinal: "0003", url: tracker });
@@ -563,8 +599,13 @@ describe("Saving a link from an issue (POST /queue/:id/issue-links)", () => {
 
 		expect(response.status).toBe(303);
 		assert.equal(await fixture.articleStore.findArticleByUrl(tracker), null);
+		assert.deepEqual(fixture.wrapperTarget.calls, []);
+		const saved = await fixture.articleStore.findArticlesByUser({ userId });
+		assert(saved.articles.some((article) => article.url === tracker));
 		expect(fixture.submitLink.submitLinks).toEqual([
 			{
+				bookmarkCommitted: true,
+				requestedAt: expect.any(String),
 				url: tracker,
 				userId,
 				provenance: { kind: "email", senderEmail: "dan@tldr.tech" },

@@ -1,9 +1,9 @@
+import { isNativeSurface } from "@packages/web-shell";
 import type { BillingPlan } from "@packages/provider-contracts/subscription-providers";
 import type { EffectiveAccess } from "@packages/subscription-access";
 import { type NeedsUpgradeControl, renderNeedsUpgrade, withInternalTracking } from "@packages/web-shell";
 import type { Request } from "express";
 
-import { isNativeSurface } from "../../onboarding/native-client";
 import { ACCOUNT_PLANS_URL } from "../../pages/account/account.url";
 import {
 	SUBSCRIBE_PLANS_POPOVER_ID,

@@ -8,7 +8,7 @@ import { noopLogger } from "@packages/logger";
 import { BROWSER_REQUEST_HEADERS, useTestServer, loginAgent } from "../../../test-app";
 import { accountLockedSirenError } from "../../api/account-locked-siren";
 import { saveAccessTokenForUser } from "../../test-helpers/oauth-token";
-import { UPLOAD_FAILED_MESSAGE, uploadErrorMessageOf } from "./upload.error";
+import { uploadErrorMessageOf, uploadFailedMessage } from "./upload.error";
 import { isSignedInMediaUploadSession } from "./stage-for-review";
 
 const useApp = useTestServer();
@@ -659,7 +659,7 @@ describe("Upload routes for the dropzone's htmx requests", () => {
 		await fixture.mediaUpload.failMediaUpload({ uploadId });
 		const failed = await agent.post(received).set(HTMX);
 		expect(failed.status).toBe(422);
-		expect(refusalOf(failed.text)).toBe(UPLOAD_FAILED_MESSAGE);
+		expect(refusalOf(failed.text)).toBe(uploadFailedMessage());
 	});
 
 	it("renders the upload pages in full for an htmx GET", async () => {
@@ -790,7 +790,7 @@ describe("Upload routes for a bearer client", () => {
 		await fixture.mediaUpload.failMediaUpload({ uploadId });
 		const failed = await sirenGet(`/upload/${uploadId}`);
 		expect(failed.status).toBe(422);
-		expect(failed.body.properties.messages).toEqual(errorMessages(UPLOAD_FAILED_MESSAGE));
+		expect(failed.body.properties.messages).toEqual(errorMessages(uploadFailedMessage()));
 	});
 
 	it("refuses a locked account's stage", async () => {

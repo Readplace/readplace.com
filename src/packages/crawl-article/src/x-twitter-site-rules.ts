@@ -15,28 +15,20 @@ const OembedResponse = z
 	})
 	.catch({ author_name: "", html: "" });
 const X_TWITTER_PATTERN = /^https?:\/\/(x\.com|twitter\.com)\//;
-const TWEET_STATUS_PATH = /^(\/[^/]+\/status\/\d+)/;
+const TWEET_STATUS_PATH = /^\/(?:[^/]+|i\/web)\/status\/\d+(?=\/|$)/;
 const ARTICLE_PATH = /^\/i\/article\/\d+/;
 
-function isTweetUrl(url: string): boolean {
-	return X_TWITTER_PATTERN.test(url);
-}
-
-/** Twitter's oembed endpoint 404s on any tweet URL carrying a sub-path like
- * `/video/<n>`, `/photo/<n>`, `/analytics`, `/likes`, `/retweets`, `/quotes`.
- * Canonicalise to `<origin>/<handle>/status/<id>` so those forms still resolve. */
-function canonicaliseTweetUrl(raw: string): string {
-	try {
-		const u = new URL(raw);
-		const match = u.pathname.match(TWEET_STATUS_PATH);
-		return match ? `${u.origin}${match[1]}` : raw;
-	} catch {
-		return raw;
-	}
+/** oEmbed fails closed, so claiming a trending page would turn its 404 into
+ * a failed crawl. Even tweets need their /video/<n> or /photo/<n> suffix removed. */
+function canonicalTweetUrl(raw: string): string | undefined {
+	if (!X_TWITTER_PATTERN.test(raw)) return undefined;
+	const url = new URL(raw);
+	const status = url.pathname.match(TWEET_STATUS_PATH);
+	return status === null ? undefined : `${url.origin}${status[0]}`;
 }
 
 function isXArticleUrl(url: string): boolean {
-	return isTweetUrl(url) && ARTICLE_PATH.test(new URL(url).pathname);
+	return X_TWITTER_PATTERN.test(url) && ARTICLE_PATH.test(new URL(url).pathname);
 }
 
 function coverLinkCandidates(syntheticHtml: string): string[] {
@@ -97,7 +89,8 @@ export function initXTwitterSiteRules(deps: {
 }): SiteRules {
 	const { crawlFetch, logError } = deps;
 	const onCrawl: SiteRules["onCrawl"] = async (params) => {
-		const canonicalUrl = canonicaliseTweetUrl(params.url);
+		const canonicalUrl = canonicalTweetUrl(params.url);
+		if (canonicalUrl === undefined) return { kind: "skip" };
 		const oembedUrl = `https://publish.twitter.com/oembed?url=${encodeURIComponent(canonicalUrl)}`;
 		try {
 			const response = await crawlFetch(oembedUrl, { budgetMs: FETCH_TIMEOUT_MS });
@@ -116,7 +109,7 @@ export function initXTwitterSiteRules(deps: {
 	};
 
 	return {
-		matches: ({ url }) => isTweetUrl(url),
+		matches: ({ url }) => canonicalTweetUrl(url) !== undefined,
 		onCrawl: skippingArticleCovers({ crawlFetch, oembedCrawl: onCrawl }),
 		recoverContent: noRecovery,
 		extract: noExtract,

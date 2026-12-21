@@ -1,5 +1,6 @@
 import assert from "node:assert";
-import { isSubstackVersionedRedirect, prepareNewSaveUrl, ReaderArticleHashId, validateSaveableUrl } from "@packages/domain/article";
+import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
+import { bookmarkId, isWrapperUrl, isSubstackVersionedRedirect, prepareNewSaveUrl, ReaderArticleHashId, validateSaveableUrl } from "@packages/domain/article";
 import type {
 	FindArticleById,
 	FindSavedArticleForLink,
@@ -16,6 +17,10 @@ export function initFindSavedArticleForLink(deps: {
 		const validation = validateSaveableUrl(input.url);
 		assert(validation.status === "SUCCESS", "a link handed to the readlist lookup is saveable");
 		const prepared = prepareNewSaveUrl(validation.url);
+		if (isWrapperUrl(prepared) || Buffer.byteLength(ArticleResourceUniqueId.parse(prepared).value) > 1024) {
+			const saved = await deps.findArticleById(bookmarkId(input.userId, prepared), input.userId);
+			if (saved) return { kind: "saved", resolvedUrl: saved.url, article: saved };
+		}
 		const replayed = isSubstackVersionedRedirect(prepared) ? await deps.replaySaveIdentity?.(prepared) : undefined;
 		if (replayed?.status === "resolved") {
 			const article = await deps.findArticleById(ReaderArticleHashId.from(replayed.url), input.userId);

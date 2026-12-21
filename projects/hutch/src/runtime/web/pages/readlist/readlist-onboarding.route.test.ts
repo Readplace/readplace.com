@@ -1,3 +1,4 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import { NEXT_READ_MINIMUM_SAVES } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
@@ -13,7 +14,6 @@ import {
 } from "@packages/onboarding-extension-signal";
 import request from "supertest";
 import { NO_CLIENT_ONBOARDING_VERSION, ONBOARDING_VERSION } from "../../onboarding/onboarding.steps";
-import { NATIVE_CLIENT_HEADER } from "../../onboarding/native-client";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
 import { useTestServer, loginAgent, type TestAppHarness } from "../../../test-app";
 

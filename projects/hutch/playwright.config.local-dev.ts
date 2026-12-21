@@ -21,6 +21,7 @@ export default createPlaywrightConfig({
 	baseURL: serverUrl,
 	retries: 0,
 	workers: 2,
+	androidTablet: true,
 	headless: process.env.HEADLESS === 'true',
 	video: 'off',
 	launchOptions: {},

@@ -98,4 +98,4 @@ Every section below is its own file. Read only the one the work needs.
 
 ---
 
-*Last updated: November 2026*
+*Last updated: December 2026*

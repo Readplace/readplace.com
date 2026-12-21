@@ -14,7 +14,7 @@ import type {
 	RelatedArticles,
 } from "@packages/provider-contracts/related-articles";
 import type { ReadlistRef, ReadlistSlug } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderIllustration, toRelativeOrDate, withInternalTracking } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
@@ -109,7 +109,7 @@ import {
 } from "../../shared/report-article/report-article-dialog.component";
 import { isReaderViewReady } from "../../shared/article-state/is-reader-view-ready";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const READER_SHARE_CAMPAIGN: ShareCampaign = "reader-internal";
 
@@ -184,10 +184,11 @@ const READER_SHARE_PANELS = ["dialog", "toolbar", "menu"] as const;
 type ShareState = { content: ArticleBody | undefined; crawl: ArticleCrawl | undefined };
 
 function readerArticleSharing(input: {
-	article: Pick<SavedArticle, "url" | "destinationUrl">;
+	article: Pick<SavedArticle, "url" | "destinationUrl" | "bookmark">;
 	appOrigin: string;
 	state: ShareState;
 }): ArticleSharing {
+	if (input.article.bookmark !== undefined) return { kind: "quote-only", reason: "bookmark" };
 	return articleSharingFor({
 		articleUrl: input.article.url,
 		originalUrl: input.article.destinationUrl,
@@ -347,7 +348,7 @@ export function ReaderPage(
 			markReadActions,
 			readlistPicker: picker,
 			...sharing,
-			menu: { deleteItemsHtml: renderDeleteMenuItems({ deletion: options.deletion, surface: "reader" }) },
+			menu: { deleteItemsHtml: renderDeleteMenuItems(options.deletion) },
 		},
 	});
 	const pastReadsInput: PastReadsSectionInput = {
@@ -370,13 +371,14 @@ export function ReaderPage(
 		url: article.destinationUrl,
 		articleId,
 		provenance: options.provenance,
-		saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: options.now }),
+		saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: options.now, locale: currentReaderLocale() }),
 		publishedOn: article.metadata.publishedOn,
 		factsDisclosureFor: article.url,
 		readlistTags: options.readlistFiling.tags,
 		content: options.content,
 		crawl: options.crawl,
 		ocrPagesHold: article.ocrPagesHold,
+		bookmarkPending: article.bookmark?.status === "pending",
 		readerPollUrl: options.readerPollUrl,
 		capturePollUrls: options.capturePollUrls,
 		summary: options.summary,
@@ -489,12 +491,11 @@ export function ReaderPage(
 			: renderMarkStatusConfirm({ confirm: markStatusConfirm, source: "reader" });
 	const deleteConfirmHtml = renderDeletionDecisions({
 		deletion: options.deletion,
-		surface: "reader",
 		title: article.metadata.title,
 		illustrationHtml: renderIllustration("trash-can"),
 	});
 	const content = render(READER_TEMPLATE, {
-		contentState: contentStateOf({ url: article.url, crawl: options.crawl, summary: options.summary }),
+		contentState: contentStateOf({ url: article.url, bookmark: article.bookmark, crawl: options.crawl, summary: options.summary }),
 		playerHtml: renderPlayer({ articleId, enclosure: options.enclosure }),
 		innerContent,
 		railLandmark,

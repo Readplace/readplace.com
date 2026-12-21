@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { initStagePdfToS3 } from "./domain/article-parser/init-stage-pdf-to-s3";
 import { initSourceIdentityDepBundle } from "./dep-bundles/source-identity";
 import { S3Client } from "@aws-sdk/client-s3";
 import { SQSClient } from "@aws-sdk/client-sqs";
@@ -121,6 +122,7 @@ const articleCrawl = initArticleCrawlDepBundle({ dynamoClient, articlesTable });
 const emitSimpleCrawlUnsupported = initEmitSimpleCrawlUnsupported({
 	publishEvent: events.publishEvent,
 });
+const { stagePdf } = initStagePdfToS3({ client: s3Client, bucketName: contentBucketName, logger: consoleLogger });
 const adoptCanonicalIdentity = initAdoptCanonicalIdentity({
 	adoptDestination: canonicalAliasStore.adoptDestination,
 	reconcileStubMetadata: canonicalAliasStore.reconcileStubMetadata,
@@ -145,6 +147,7 @@ const saveIdentityDeps = {
 	now,
 };
 const submitFreshnessDeps = {
+	deferUntilSaved: true,
 	findArticleByUrl: savedArticleStore.findArticleByUrl,
 	findArticleCrawlStatus: crawlStore.findArticleCrawlStatus,
 	requestStaleCheck: ({ url }: { url: string }) => events.publishEvent(StaleCheckRequestedEvent, { url }),
@@ -167,6 +170,7 @@ const crawlDeps = {
 	crawlAndFinalizeArticle: crawlAndFinalize.crawlAndFinalizeArticle,
 	delay: (milliseconds: number) => sleep(milliseconds),
 	emitSimpleCrawlUnsupported,
+	stagePdf,
 	adoptCanonicalIdentity,
 	isSiteRuleUrl: parser.isSiteRuleUrl,
 	now,

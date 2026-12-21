@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHECKOUT_OFFERS, type CheckoutOffer } from "@packages/provider-contracts/hosted-checkout";
-import { PLAN_OFFERS, PRICING_PLANS, dueTodayLine, offerPrice, render } from "@packages/web-shell";
+import { PLAN_OFFERS, dueTodayLine, offerPrice, pricingPlans, render } from "@packages/web-shell";
 import type { KeepOfferEligibility } from "../../../domain/engagement/keep-offer";
 
 const TEMPLATE = readFileSync(join(__dirname, "readlist-keep-offer.template.html"), "utf-8");
@@ -19,7 +19,7 @@ type ReadlistKeepOfferDisplayModel =
 function dueTodayFor(offer: CheckoutOffer): string {
 	return offer === CHECKOUT_OFFERS.firstYear49
 		? dueTodayLine({ plan: "yearly", price: offerPrice(PLAN_OFFERS.firstYear49) })
-		: PRICING_PLANS.yearly.dueTodayLine;
+		: pricingPlans().yearly.dueTodayLine;
 }
 
 export function toReadlistKeepOfferDisplayModel(eligibility: KeepOfferEligibility): ReadlistKeepOfferDisplayModel {

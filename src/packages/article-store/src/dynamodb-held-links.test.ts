@@ -298,6 +298,18 @@ describe("restoreHeldLink", () => {
 		assert.equal(sent.some((s) => s.name === "TransactWriteCommand"), false);
 	});
 
+	it("keeps the newsletter senders through a hold and its restore", async () => {
+		const senders = new Set(["alpha@example.com", "dan@tldr.tech"]);
+		const holding = createScriptedClient({ GetCommand: [found(emailLink({ emailSenders: senders }))], TransactWriteCommand: [written] });
+		assert.deepEqual(await holding.removedLinks.moveNewsletterLinkToHold(moveParams), { outcome: "held" });
+		const heldItem = Object(transactItems(holding.sent)[0]).Put.Item;
+		assert.deepEqual(heldItem.emailSenders, senders);
+
+		const restoring = createScriptedClient({ GetCommand: [found({ ...heldItem, removedByJobId: JOB }), found({})], TransactWriteCommand: [written] });
+		assert.deepEqual(await restoring.removedLinks.restoreHeldLink({ ...restoreParams, heldKey: heldItem.url }), { outcome: "restored", storedKey: STORED_KEY });
+		assert.deepEqual(Object(transactItems(restoring.sent)[0]).Put.Item.emailSenders, senders);
+	});
+
 	it("puts the row back into All without the hold fields and marks when it was restored", async () => {
 		const { removedLinks, sent } = createScriptedClient({
 			GetCommand: [found(heldRow()), found({})],

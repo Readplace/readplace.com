@@ -1,8 +1,8 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchApi } from "@packages/translations/hutch-api";
 import { type SirenEntity, sirenMessages, sirenWarning } from "./siren";
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
 type AgeAccessRefusal = "refusedUnder13" | "refusedParentalApproval" | "accountPaused";
 

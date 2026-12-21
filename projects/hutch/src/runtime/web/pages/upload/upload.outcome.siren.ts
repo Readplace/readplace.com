@@ -1,12 +1,12 @@
 import type { Response } from "express";
 import type { UploadId } from "@packages/media-contracts";
 import { SIREN_MEDIA_TYPE, type SirenEntity, type SirenMessage, sirenError } from "../../api/siren";
-import { UPLOAD_ERROR_STATUS, UPLOAD_FAILED_MESSAGE, type UploadErrorCode, uploadErrorMessageOf } from "./upload.error";
+import { UPLOAD_ERROR_STATUS, type UploadErrorCode, uploadErrorMessageOf, uploadFailedMessage } from "./upload.error";
 import type { UploadOutcomeWriters, UploadWriteContext } from "./upload.outcome";
 import { type TranscriptRefusalReason, bookQuotaMessageOf, uploadRefusalCopyOf } from "./upload.refusal";
 import type { UploadProtocol } from "./upload.page";
 import { uploadDescriptionOf, uploadHeadingOf } from "./upload-copy";
-import { transcriptAllowanceOf } from "./upload.viewmodel";
+import { transcriptAllowanceOf, transcriptAllowanceSecondsOf } from "./upload.viewmodel";
 
 function sendSiren(res: Response, status: number, entity: SirenEntity): void {
 	res.status(status).type(SIREN_MEDIA_TYPE).json(entity);
@@ -40,6 +40,10 @@ function writeStart(res: Response, context: UploadWriteContext): void {
 				ceilingLabel: kind.ceilingLabel,
 			})),
 			transcriptAllowance: transcriptAllowanceOf({
+				kinds: context.kinds,
+				allowanceSeconds: context.transcriptAllowanceSeconds,
+			}),
+			transcriptAllowanceSeconds: transcriptAllowanceSecondsOf({
 				kinds: context.kinds,
 				allowanceSeconds: context.transcriptAllowanceSeconds,
 			}),
@@ -116,7 +120,7 @@ const UPLOAD_OUTCOME_SIREN: UploadOutcomeWriters = {
 		});
 	},
 	failed: (res) => {
-		sendSiren(res, 422, uploadError({ code: "upload_failed", message: UPLOAD_FAILED_MESSAGE }));
+		sendSiren(res, 422, uploadError({ code: "upload_failed", message: uploadFailedMessage() }));
 	},
 	upload_unsupported_type: errorWriter("upload_unsupported_type"),
 	upload_too_large: errorWriter("upload_too_large"),

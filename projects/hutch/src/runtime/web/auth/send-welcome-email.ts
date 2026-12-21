@@ -1,4 +1,4 @@
-import { FOUNDER_SENDER, REPLY_TO } from "../../email-senders";
+import { founderSender, REPLY_TO } from "../../email-senders";
 import type { UserId } from "@packages/domain/user";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import { trialDayOf } from "../../domain/trial/trial-day";
@@ -8,10 +8,11 @@ import type { SignupClient } from "./signup-client";
 import { buildWelcomeConnectorEmailHtml, buildWelcomeEmailHtml } from "./welcome-email";
 import type { LogError } from "@packages/logger";
 import { emailTrackedUrl } from "@packages/web-analytics";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import type { SupportedLocale } from "@packages/translations/locale";
+import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchEmails);
 
 const WELCOME_EMAIL_UTM_SOURCE = "welcome-email";
 
@@ -30,7 +31,7 @@ interface SendWelcomeEmailDeps {
 	signUnsubscribeToken: (userId: UserId) => string;
 }
 
-type WelcomeRecipient = { email: string; userId: UserId; signupClient: SignupClient } & (
+type WelcomeRecipient = { email: string; userId: UserId; signupClient: SignupClient; locale: SupportedLocale } & (
 	| { tier: "trial"; trialEndsAt: string }
 	| { tier: "free" }
 );
@@ -67,14 +68,14 @@ export function initSendWelcomeEmail(deps: SendWelcomeEmailDeps): SendWelcomeEma
 		};
 	};
 
-	return (recipient: WelcomeRecipient): Promise<void> => {
+	return (recipient: WelcomeRecipient): Promise<void> => withReaderLocale(recipient.locale, () => {
 		const connector = connectorWelcomeFor(recipient);
 		const message =
 			connector === undefined
 				? { html: buildWelcomeEmailHtml({ installUrl: welcomeLink({ url: installUrl, content: "install" }), avatarUrl }) }
 				: connectorMessage({ userId: recipient.userId, assistantName: connector.assistantName });
 		return deps.sendEmail({
-			from: FOUNDER_SENDER,
+			from: founderSender(),
 			to: recipient.email,
 			bcc: "readplace+welcome@readplace.com",
 			replyTo: REPLY_TO,
@@ -92,5 +93,5 @@ export function initSendWelcomeEmail(deps: SendWelcomeEmailDeps): SendWelcomeEma
 		}).catch((err) => {
 			deps.logError("[Email] Welcome email failed", err instanceof Error ? err : new Error(String(err)));
 		});
-	};
+	});
 }

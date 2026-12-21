@@ -217,15 +217,13 @@ describe("Readlist Gmail newsletters section", () => {
 		expect(gmail.discoveryRequests).toEqual([]);
 	});
 
-	it("keeps the Upgrade link for a reader on the in-app surface who cannot connect Gmail", async () => {
+	it("tells a reader on the in-app surface who cannot connect Gmail that it isn't included, with no Upgrade link", async () => {
 		const { agent, harness, userId } = await readerAgent({ connected: false });
 		await harness.subscriptionProviders.upsertTrialing({ userId, trialEndsAt: new Date(Date.now() + ONE_DAY_MS).toISOString() });
 		const doc = load((await agent.get(`${PREFERENCES}?platform=ios`)).text);
 		expect(sectionState(doc)).toBe("upgrade");
-		expect(section(doc).querySelector("[data-test-needs-upgrade]")).toBeNull();
-		const form = section(doc).querySelector('[data-test-action="upgrade-gmail"]')?.closest("form");
-		assert(form, "the upgrade action must render a form");
-		expect([form.getAttribute("method"), form.getAttribute("action")]).toEqual(["GET", "/account/plans?utm_source=queue-preferences&utm_medium=internal&utm_content=upgrade-gmail"]);
+		expect(section(doc).textContent).toContain("Connecting Gmail isn't included in your plan.");
+		expect(Array.from(section(doc).querySelectorAll("[data-test-action], [data-test-needs-upgrade]"), (control) => control.getAttribute("data-test-action"))).toEqual([]);
 	});
 
 	it.each([

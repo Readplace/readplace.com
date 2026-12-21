@@ -1,3 +1,4 @@
+import assert from "node:assert";
 import { toEventInstant } from "@packages/domain/event-envelope";
 import { ReaderArticleHashId, SaveAttemptIdSchema, readlistFilterOf, resolveArticleDiscovery } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, type ReadlistSlug } from "@packages/domain/readlist";
@@ -8,11 +9,11 @@ import type { UserId } from "@packages/domain/user";
 import type { SavedArticle } from "@packages/domain/article";
 import type { ChangePersonalPick, FindArticleById, FindReadlistArticleById, FindReadlistArticles, AssignSavedArticleToReadlist, FindArticlesByUser, FindReadlistRemoval, ListReadlistDefinitions, ListUserSavesForUrl, UpdateArticleStatus } from "@packages/provider-contracts/article-store";
 import type { BulkArticleOperations } from "../web/pages/readlist/bulk-articles.page";
-import { newsletterSourceStore, type NewsletterSourceDependencies } from "../web/pages/readlist/newsletter-source";
 import { BULK_CHUNK_SIZE, BULK_RETENTION_SECONDS, namedOrigin, selectedSenders, selectionTarget, type BulkSelection, type SelectionTarget } from "./selection";
 import { initInMemoryBulkSelections } from "./selection-store";
 
-export function initLocalBulkOperations(deps: NewsletterSourceDependencies & {
+export function initLocalBulkOperations(deps: {
+	findArticleById: FindArticleById;
 	articles: {
 		findArticlesByUser: FindArticlesByUser;
 		findReadlistArticles: FindReadlistArticles;
@@ -104,14 +105,14 @@ export function initLocalBulkOperations(deps: NewsletterSourceDependencies & {
 			if (current.state === "preparing") {
 				const spec = current.spec;
 				const origin = namedOrigin(spec);
-				const findArticleById: FindArticleById = origin ? (id, userId) => deps.articles.findReadlistArticleById({ userId, id, readlist: origin.slug }) : deps.findArticleById;
-				const list: FindArticlesByUser = spec.source === "sender" ? newsletterSourceStore({ ...deps, findArticleById }, selectedSenders(spec)).findArticlesByUser
-					: origin ? query => deps.articles.findReadlistArticles({ ...query, readlist: origin.slug }) : deps.articles.findArticlesByUser;
+				const list: FindArticlesByUser = origin ? query => deps.articles.findReadlistArticles({ ...query, readlist: origin.slug }) : deps.articles.findArticlesByUser;
+				const senders = spec.source === "sender" ? selectedSenders(spec) : undefined;
+				assert(spec.source !== "sender" || senders, "a sender job always names its senders");
 				const discovery = spec.discovery && resolveArticleDiscovery({ ...readlistFilterOf(spec.discovery), q: spec.discovery.q, now: new Date(current.createdAt) });
 				let page = current.cursor ? Number(current.cursor) : 1;
 				while (current?.state === "preparing") {
 					const rows = await list({ userId, status: spec.status, page, pageSize: BULK_CHUNK_SIZE, order: spec.order,
-						discovery, personalScope: spec.source === "picked" && !origin ? "picked" : undefined, managedOrigin: spec.source === "unknown" || spec.source === "bulk" ? spec.source : undefined });
+						discovery, personalScope: spec.source === "picked" && !origin ? "picked" : undefined, managedOrigin: spec.source === "unknown" || spec.source === "bulk" ? spec.source : undefined, senders });
 					const targets = [];
 					for (const article of rows.articles) {
 						if (article.savedAt.toISOString() > job.createdAt) continue;

@@ -1,12 +1,12 @@
 import type { SaveProvenance } from "@packages/domain/article";
 import { SUPPORTED_CLIENTS } from "@packages/supported-clients";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { iconSvg } from "@packages/ui-icons";
 import { findRosterAssistant } from "../../assistant-roster";
 import { CLIENT_ICON_SVG } from "../../client-icons";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 export type ReaderProvenance = SaveProvenance | { kind: "newsletter"; name: string; senderEmail: string };
 

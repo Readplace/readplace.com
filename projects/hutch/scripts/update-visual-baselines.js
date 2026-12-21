@@ -14,6 +14,7 @@ initUpdateVisualBaselines({ ...defaultUpdateVisualBaselinesDeps, log: (message) 
   specPatterns: [
     'src/e2e/**/*-visual.e2e-local.ts',
     'src/e2e/readlist-flow/run.e2e-local.ts',
+    'src/e2e/**/*.android-tablet.e2e-local.ts',
   ],
   playwrightVersion: devDependencies['@playwright/test'],
   argvSpecs: process.argv.slice(2),

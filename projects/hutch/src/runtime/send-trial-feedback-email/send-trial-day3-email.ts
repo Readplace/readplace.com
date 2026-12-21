@@ -3,6 +3,7 @@ import type { SavedArticle } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import type { BuiltInClientName } from "@packages/supported-clients";
 import { isIntentionalSave } from "../domain/engagement/intentional-save";
+import { emailLocaleOf } from "@packages/translations/locale";
 import { TrialDay3Email, type TrialDay3Install } from "../web/auth/trial-day3-email";
 import { readSaves, sendTrialNudge, type TrialNudgeDeps } from "./send-trial-nudge";
 
@@ -39,6 +40,7 @@ export async function sendTrialDay3Email(
 				const sinceSignup = saves.filter((save) => isIntentionalSave(save) && save.savedAt.getTime() >= signup);
 				if (sinceSignup.length === 0) return undefined;
 				return TrialDay3Email({
+					locale: emailLocaleOf(contact),
 					items: sinceSignup.slice(0, LISTED_SAVES).map((save) => ({
 						articleId: save.id,
 						title: save.metadata.title,

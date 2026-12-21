@@ -10,7 +10,7 @@ import {
 	renderMoveDialogs,
 	renderMoveMenuItems,
 } from "./move-dialog.component";
-import { HAND_PICKED } from "../built-in-readlists";
+import { handPicked } from "../built-in-readlists";
 
 const IDEAS = ReadlistSlugSchema.parse("ideas-inspiration");
 const FINANCE = ReadlistSlugSchema.parse("finance");
@@ -242,7 +242,7 @@ describe("renderMoveDialogs", () => {
 	});
 
 	it("draws Hand Picked with the built-in readlist glyph and a custom readlist with the folder", () => {
-		const move = moveFromIdeas({ destinations: [HAND_PICKED, { slug: FINANCE, label: "Finance & Tax" }] });
+		const move = moveFromIdeas({ destinations: [handPicked(), { slug: FINANCE, label: "Finance & Tax" }] });
 		const rows = Array.from(moveDialogOf(dialogsFor(move)).querySelectorAll("[data-test-move-destination]"));
 
 		expect(rows.map((row) => row.querySelector(".readlist-row__main > svg")?.innerHTML)).toEqual([

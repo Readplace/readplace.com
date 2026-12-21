@@ -7,6 +7,8 @@ import { JSDOM } from "jsdom";
 import request from "supertest";
 import { useLoopbackServer } from "@packages/web-test-harness";
 import express from "express";
+import { withReaderLocale } from "@packages/translations/reader-locale";
+import { embedClientJs } from "./embed-client-script";
 import { initEmbedRoutes } from "./embed.page";
 import { PAGE_URL_PLACEHOLDER, SNIPPET_VARIANTS, byteLength, renderCanonicalSnippet } from "./snippet.component";
 
@@ -32,6 +34,7 @@ function makeServer(overrides?: { appOrigin?: string; resolveLogin?: ResolveLogi
 			appOrigin: overrides?.appOrigin ?? "https://readplace.com",
 			base,
 			resolveLogin: overrides?.resolveLogin ?? guestResolver,
+			secureCookies: false,
 		}),
 	);
 	return serve(app);
@@ -182,7 +185,22 @@ describe("GET /embed", () => {
 
 	it("should serve the copy-to-clipboard script with a revalidating cache so it can never go stale against the per-request HTML", async () => {
 		const response = await request(makeServer()).get("/embed/embed.client.js");
-		expect(response.headers["cache-control"]).toBe("public, max-age=0, must-revalidate");
+		expect(response.headers["cache-control"]).toBe("private, max-age=0, must-revalidate");
+	});
+
+	it("should serve the client script built for the default locale outside a reader-locale scope", async () => {
+		const response = await request(makeServer()).get("/embed/embed.client.js");
+		expect(response.text).toBe(embedClientJs());
+		expect(response.text).toContain("toLocaleString('en-US')");
+		expect(response.text).toContain('var BYTES_LABEL = "{size} bytes";');
+		expect(response.text).toContain("flash('Copied');");
+		expect(response.text).toContain("flash('Press Ctrl+C');");
+	});
+
+	it("should build the client script in the reader's locale inside a reader-locale scope", () => {
+		const script = withReaderLocale("en-AU", () => embedClientJs());
+		expect(script).toContain("toLocaleString('en-AU')");
+		expect(script).not.toContain("toLocaleString('en-US')");
 	});
 
 	it("should register / with the default indexable robots directive", async () => {

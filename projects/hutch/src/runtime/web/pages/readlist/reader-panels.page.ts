@@ -1,4 +1,7 @@
+import { DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
+import { isNativeSurface, surfaceQuery, surfaceOf } from "@packages/web-shell";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 
 import { generatedContentOf } from "../../generated-content-of";
 import { tagSaveRefusal } from "../../shared/save-refusal";
@@ -23,6 +26,9 @@ import { appClientOf, } from "../../shared/save-client";
 import { ReaderArticleHashIdSchema, nextReadDismissalOf } from "@packages/domain/article";
 import { ownedEnclosure, viewerFor } from "@packages/domain/article";
 import { parseCaptureWatch } from "../../shared/article-reader/capture-watch";
+import { renderReaderSlot } from "../../shared/article-body/reader-slot/reader-slot.component";
+import { readerPresentationFor } from "../../shared/article-body/reader-slot/reader-presentation";
+import { bookmarkReaderState } from "./bookmark-reader";
 import { transcriptNoticeOf } from "../../shared/article-reader/reader-view";
 import { renderReaderDownloadsOob, renderReaderDownloadsSlotOob } from "../../shared/article-body/reader-actions/reader-actions.component";
 import type { PollHighlights, ReaderViewFailedOob } from "../../shared/article-reader/article-reader.types";
@@ -54,14 +60,11 @@ import { safeReturnPath } from "../../shared/safe-return-path";
 import {
 	extensionInstallUrlIfMissing,
 } from "../../onboarding/extension-install";
-import {
-	isNativeSurface,
-	nativeSurfaceQuery,
-} from "../../onboarding/native-client";
 import type { SavedArticle } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { initReaderHighlightOptions } from "./reader-highlight-options";
 import { initRequestRelatedPasses } from "./request-related-passes";
+import { dailySaveLanding } from "./daily-save-notice";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { type ReadlistShared, relatedPollUrlFor, loadRelatedArticles, pastReadsPollUrlFor, loadPastReads, pastReadsPresentation, nextReadLocksFor, NO_PAST_READS, ISSUE_LINK_SAVED_PARAM, ISSUE_LINK_DAILY_LIMIT_PARAM, ISSUE_LINKS_MAX_POLLS, downloadsOwnerEpub, readerEpubHrefFor } from "./readlist-shared";
 
@@ -70,7 +73,8 @@ const HTMX_STOP_POLLING_STATUS = 286;
 export function initReaderPanelRoutes(
 	deps: Pick<
 		ReadlistDependencies,
-		"findArticleById" | "markArticleViewed" | "now" | "resolveReaderProvenance" | "findRelatedArticles" | "logError" | "markRelatedDismissed" | "findIssueLink" | "validateNewSaveUrl" | "requirePaidFeatures" | "claimDailySaves" | "refreshArticleIfStale" | "publishSubmitLink" | "appOrigin" | "findPastReads" | "publishComputeRelatedPastReads" | "publishComputeRelatedPasses" | "readRelatedPassRequestState" | "markRelatedPassesRequested" | "recordEngagementActivity" | "markSummaryToggled" | "recordAnalyticsEvent" | "salt" | "listArticleHighlights" | "readCanonicalSnapshot" | "getEffectiveAccess"
+		"secureCookies" |
+		"findArticleById" | "markArticleViewed" | "now" | "resolveReaderProvenance" | "findRelatedArticles" | "logError" | "markRelatedDismissed" | "findIssueLink" | "validateNewSaveUrl" | "requirePaidFeatures" | "claimDailySaves" | "refreshArticleIfStale" | "appOrigin" | "findPastReads" | "publishComputeRelatedPastReads" | "publishComputeRelatedPasses" | "readRelatedPassRequestState" | "markRelatedPassesRequested" | "recordEngagementActivity" | "markSummaryToggled" | "recordAnalyticsEvent" | "salt" | "listArticleHighlights" | "readCanonicalSnapshot" | "getEffectiveAccess"
 	>,
 	shared: ReadlistShared,
 ): Router {
@@ -125,6 +129,11 @@ export function initReaderPanelRoutes(
 			return;
 		}
 
+		if (article.bookmark !== undefined) {
+			res.set("Cache-Control", "private, no-cache").status(HTMX_STOP_POLLING_STATUS).end();
+			return;
+		}
+
 		await deps.markArticleViewed({ userId, url: article.url, at: deps.now() });
 
 		const pollCount = parsePollParam(req.query.poll, MAX_POLLS);
@@ -136,14 +145,14 @@ export function initReaderPanelRoutes(
 			articleId: article.id.value,
 			pollCount,
 			pollUrlBuilder: pollUrlBuilderFor(req, article.id.value),
-			readerSection: ownerReaderSection(req, article.id.value),
+			readerSection: ownerReaderSection(req, article),
 			capture: parseCaptureWatch(req.query),
 			extensionInstallUrl: extensionInstallUrlIfMissing(req),
 			summaryToggleUrl: `${READLIST_PATH}/${article.id.value}/summary-toggle`,
 			provenance: await deps.resolveReaderProvenance(article.provenance),
 			readerNotice: transcriptNoticeOf(article.media),
 			ocrPagesHold: article.ocrPagesHold,
-			saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: deps.now() }),
+			saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: deps.now(), locale: currentReaderLocale() }),
 			factsDisclosureFor: article.url,
 			readerViewFailedOob: ownerReaderViewFailedOob(req),
 			renderDownloadsOob: downloadsOobFor(req, article),
@@ -172,9 +181,31 @@ export function initReaderPanelRoutes(
 			return;
 		}
 
+		const pollCount = parsePollParam(req.query.poll, MAX_POLLS);
+		if (req.query.bookmark === "1" && article.bookmark?.status !== "pending") {
+			res.set("Cache-Control", "private, no-cache").set("HX-Refresh", "true").status(204).end();
+			return;
+		}
+		if (article.bookmark !== undefined) {
+			const state = bookmarkReaderState(article.bookmark, pollUrlBuilderFor(req, article.id.value), pollCount);
+			const { slot, notice } = renderReaderSlot({
+				url: article.destinationUrl,
+				articleId: article.id.value,
+				notice: article.bookmark.status === "exhausted" ? "origin-down" : undefined,
+				bookmarkPending: article.bookmark.status === "pending",
+				noticeOob: true,
+				readerPollUrl: state.readerPollUrl,
+				readerSection: ownerReaderSection(req, article),
+				presentation: readerPresentationFor(article.url),
+				appOrigin: deps.appOrigin,
+				now: deps.now(),
+			});
+			res.set("Cache-Control", "private, no-cache");
+			sendComponent(req, res, HtmlPage(slot + notice));
+			return;
+		}
 		await deps.markArticleViewed({ userId, url: article.url, at: deps.now() });
 
-		const pollCount = parsePollParam(req.query.poll, MAX_POLLS);
 		const component = await reader.handleReaderPoll({
 			articleUrl: article.url,
 			viewer: viewerFor(userId),
@@ -183,14 +214,14 @@ export function initReaderPanelRoutes(
 			articleId: article.id.value,
 			pollCount,
 			pollUrlBuilder: pollUrlBuilderFor(req, article.id.value),
-			readerSection: ownerReaderSection(req, article.id.value),
+			readerSection: ownerReaderSection(req, article),
 			capture: parseCaptureWatch(req.query),
 			extensionInstallUrl: extensionInstallUrlIfMissing(req),
 			summaryToggleUrl: `${READLIST_PATH}/${article.id.value}/summary-toggle`,
 			provenance: await deps.resolveReaderProvenance(article.provenance),
 			readerNotice: transcriptNoticeOf(article.media),
 			ocrPagesHold: article.ocrPagesHold,
-			saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: deps.now() }),
+			saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now: deps.now(), locale: currentReaderLocale() }),
 			factsDisclosureFor: article.url,
 			readerViewFailedOob: ownerReaderViewFailedOob(req),
 			renderDownloadsOob: downloadsOobFor(req, article),
@@ -249,7 +280,7 @@ export function initReaderPanelRoutes(
 					? relatedPollUrlFor({
 							articleId: article.id.value,
 							pollCount: pollCount + 1,
-							surfaceQuery: nativeSurfaceQuery(req),
+							surfaceQuery: surfaceQuery(surfaceOf(req)),
 						})
 					: undefined,
 			returnTo: readerReturnPath(req, article.id.value),
@@ -313,18 +344,20 @@ export function initReaderPanelRoutes(
 		assert(target.article.provenance, "an issue is saved with its newsletter's provenance");
 		const returnTo = new URL(safeReturnPath(req.body.returnTo), deps.appOrigin);
 		const allowance = await deps.claimDailySaves({ userId, urls: [target.url] });
-		if (allowance.granted.length === 0) {
+		const returnToIssue = (notice?: typeof allowance.notice) => res.redirect(303, dailySaveLanding({
+			req, res, path: `${returnTo.pathname}${returnTo.search}#issue-links`, secure: deps.secureCookies, notice,
+		}));
+		const refuseForDailyLimit = (notice?: typeof allowance.notice) => {
 			tagSaveRefusal(res, SAVE_REFUSAL_CODES.dailySaveLimit);
 			returnTo.searchParams.set(ISSUE_LINK_DAILY_LIMIT_PARAM, target.ordinal);
-			res.redirect(303, `${returnTo.pathname}${returnTo.search}#issue-links`);
-			return;
-		}
+			returnToIssue(notice);
+		};
+		if (allowance.granted.length === 0) return refuseForDailyLimit(allowance.notice);
 		const freshness = await deps.refreshArticleIfStale({ url: target.url, requester: { account: userId } });
 		const saveAttemptId = newSaveAttemptId();
-		if (freshness.action === "unresolved") {
-			await deps.publishSubmitLink({ url: target.url, userId, provenance: target.article.provenance, readlist: DEFAULT_READLIST_SLUG, personalPickAt, saveTrigger: "manual", saveAttemptId });
-		} else {
-			await saveArticleAtReadlistTop({
+		try {
+			const result = await saveArticleAtReadlistTop({
+				dailySaveCharge: allowance.charges?.get(target.url),
 				userId,
 				url: target.url,
 				freshness,
@@ -333,9 +366,12 @@ export function initReaderPanelRoutes(
 				saveTrigger: "manual",
 				saveAttemptId,
 			});
+			returnTo.searchParams.set(ISSUE_LINK_SAVED_PARAM, target.ordinal);
+			returnToIssue(result.createdUserArticle ? allowance.notice : undefined);
+		} catch (error) {
+			if (error instanceof DailySaveLimitExceeded) return refuseForDailyLimit();
+			throw error;
 		}
-		returnTo.searchParams.set(ISSUE_LINK_SAVED_PARAM, target.ordinal);
-		res.redirect(303, `${returnTo.pathname}${returnTo.search}#issue-links`);
 	});
 
 	router.get("/:id/issue-links", async (req: Request<{ id: string }>, res: Response) => {
@@ -403,7 +439,7 @@ export function initReaderPanelRoutes(
 								articleId: article.id.value,
 								pollCount: pollCount + 1,
 								readlist: sourceReadlist,
-								surfaceQuery: nativeSurfaceQuery(req),
+								surfaceQuery: surfaceQuery(surfaceOf(req)),
 							})
 						: undefined,
 			},

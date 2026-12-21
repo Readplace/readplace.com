@@ -62,7 +62,12 @@ export function createEmbedApp(deps: {
 
 	app.use(
 		"/embed",
-		initEmbedRoutes({ appOrigin: deps.appOrigin, base: deps.base, resolveLogin: deps.resolveLogin }),
+		initEmbedRoutes({
+			appOrigin: deps.appOrigin,
+			base: deps.base,
+			resolveLogin: deps.resolveLogin,
+			secureCookies: deps.secureCookies,
+		}),
 	);
 
 	return app;

@@ -3,7 +3,7 @@ import { JSDOM } from "jsdom";
 import request from "supertest";
 import { useTestServer } from "../../../test-app";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
-import { FREE_PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { freePriceStatement, savesStayStatement } from "../../price-statement";
 import { ADVERTISED_CLIENTS, UNADVERTISED_CLIENTS } from "@packages/supported-clients";
 import { MAX_PDF_BYTES, MAX_PDF_PAGES, OCR_SCRIPT_PACKS } from "@packages/crawl-article";
 import { INBOX_ADDRESS_MAX_PER_USER } from "@packages/domain/inbox";
@@ -196,8 +196,8 @@ describe("landing pages", () => {
 
 		const offer = doc.querySelector('[data-test-section="lp-offer"]');
 		assert(offer, `${slug} must state its offer`);
-		expect(offer.textContent).toContain(FREE_PRICE_STATEMENT);
-		expect(offer.textContent).toContain(SAVES_STAY_STATEMENT);
+		expect(offer.textContent).toContain(freePriceStatement());
+		expect(offer.textContent).toContain(savesStayStatement());
 	});
 
 	it.each(SLUGS)("leads /%s with the free account, not a trial of a subscription", async (slug) => {

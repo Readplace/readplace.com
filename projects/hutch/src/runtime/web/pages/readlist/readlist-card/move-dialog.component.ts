@@ -1,5 +1,5 @@
 import { type ReadlistSlug, DEFAULT_READLIST } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { render, renderConfirmPopover, withInternalTracking } from "@packages/web-shell";
 
@@ -8,7 +8,7 @@ import { renderReadlistFilter } from "../../../shared/readlist-filter/readlist-f
 import { isBuiltInReadlist } from "../built-in-readlists";
 import { renderReadlistCreate, renderReadlistCreateForm } from "../readlist-create.component";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 interface ArticleMoveDestination {
 	slug: ReadlistSlug;
@@ -46,22 +46,24 @@ interface MoveCopy {
 	fallbackLabel: string;
 }
 
-const MOVE_COPY: Record<ArticleMoveViewModel["mode"], MoveCopy> = {
-	move: {
-		itemLabel: t("readlistMove.move.itemLabel"),
-		title: t("readlistMove.move.title"),
-		body: t("readlistMove.move.body"),
-		commitLabel: t("readlistMove.move.commitLabel"),
-		fallbackLabel: t("readlistMove.move.fallbackLabel"),
-	},
-	add: {
-		itemLabel: t("readlistMove.add.itemLabel"),
-		title: t("readlistMove.add.title"),
-		body: t("readlistMove.add.body", { all: DEFAULT_READLIST.label }),
-		commitLabel: t("readlistMove.add.commitLabel"),
-		fallbackLabel: t("readlistMove.add.fallbackLabel"),
-	},
-};
+function moveCopy(): Record<ArticleMoveViewModel["mode"], MoveCopy> {
+	return {
+		move: {
+			itemLabel: t("readlistMove.move.itemLabel"),
+			title: t("readlistMove.move.title"),
+			body: t("readlistMove.move.body"),
+			commitLabel: t("readlistMove.move.commitLabel"),
+			fallbackLabel: t("readlistMove.move.fallbackLabel"),
+		},
+		add: {
+			itemLabel: t("readlistMove.add.itemLabel"),
+			title: t("readlistMove.add.title"),
+			body: t("readlistMove.add.body", { all: DEFAULT_READLIST.label }),
+			commitLabel: t("readlistMove.add.commitLabel"),
+			fallbackLabel: t("readlistMove.add.fallbackLabel"),
+		},
+	};
+}
 
 interface MoveChoice {
 	inputType: "radio" | "checkbox";
@@ -130,7 +132,7 @@ function moveAction(move: ArticleMoveViewModel): string {
 }
 
 function renderMoveDialog(move: ArticleMoveViewModel, title: string): string {
-	const copy = MOVE_COPY[move.mode];
+	const copy = moveCopy()[move.mode];
 	return renderConfirmPopover({
 		id: move.popoverId,
 		key: "move",
@@ -196,7 +198,7 @@ export function renderMoveCreateForm(input: {
 
 export function renderMoveMenuItems(input: { move: ArticleMoveViewModel }): string {
 	const { move } = input;
-	const copy = MOVE_COPY[move.mode];
+	const copy = moveCopy()[move.mode];
 	const fallbackHtml =
 		move.destinations.length === 0
 			? ""

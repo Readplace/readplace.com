@@ -9,12 +9,13 @@ import {
 	sendContentSecurityPolicy,
 } from "@packages/web-shell";
 import type { ResolveLogin } from "@packages/web-session";
+import { readerLocaleCookie, readerLocaleMiddleware } from "@packages/web-shell/reader-locale-negotiation";
 import { z } from "zod";
 import { contentSignalMiddleware } from "./content-signal.middleware";
 import { EmbedPage, type EmbedPageUrl } from "./embed.component";
 import { PreviewPage } from "./preview.component";
 import { EMBED_ICON_SMALL_SVG, EMBED_ICON_SVG } from "./icon";
-import { EMBED_CLIENT_JS } from "./embed-client-script";
+import { embedClientJs } from "./embed-client-script";
 
 const EmbedQuerySchema = z.object({ url: z.string().trim().optional() });
 const PageUrlSchema = z.url();
@@ -32,6 +33,7 @@ export function initEmbedRoutes(deps: {
 	appOrigin: string;
 	base: RenderBase;
 	resolveLogin: ResolveLogin;
+	secureCookies: boolean;
 }): Router {
 	const embedOrigin = `${deps.appOrigin}/embed`;
 	const router = express.Router();
@@ -61,17 +63,6 @@ export function initEmbedRoutes(deps: {
 		});
 	}
 
-	router.get("/", async (req, res) => {
-		const state = await bannerStateFor(req);
-		const pageUrl = parseEmbedQuery(req.query);
-		sendComponent(req, res, deps.base(EmbedPage({ embedOrigin, pageUrl }), state));
-	});
-
-	router.get("/preview", async (req, res) => {
-		const state = await bannerStateFor(req);
-		sendComponent(req, res, deps.base(PreviewPage({ embedOrigin }), state));
-	});
-
 	router.get("/icon.svg", (_req, res) => {
 		res
 			.type("image/svg+xml")
@@ -86,6 +77,29 @@ export function initEmbedRoutes(deps: {
 			.send(EMBED_ICON_SMALL_SVG);
 	});
 
+	router.use(
+		readerLocaleMiddleware({
+			readerOf: async (req) => {
+				const login = await deps.resolveLogin(req.headers.cookie);
+				return login.isAuthenticated
+					? { kind: "signed-in", userId: login.userId, chosen: login.locale }
+					: { kind: "signed-out", cookie: readerLocaleCookie.read(req) };
+			},
+			secureCookies: deps.secureCookies,
+		}),
+	);
+
+	router.get("/", async (req, res) => {
+		const state = await bannerStateFor(req);
+		const pageUrl = parseEmbedQuery(req.query);
+		sendComponent(req, res, deps.base(EmbedPage({ embedOrigin, pageUrl }), state));
+	});
+
+	router.get("/preview", async (req, res) => {
+		const state = await bannerStateFor(req);
+		sendComponent(req, res, deps.base(PreviewPage({ embedOrigin }), state));
+	});
+
 	router.get("/embed.client.js", (_req, res) => {
 		/** Revalidate, don't cache immutably: the page HTML is rendered fresh per
 		 * request, so a stale-but-valid copy would desync from the markup. The
@@ -94,8 +108,8 @@ export function initEmbedRoutes(deps: {
 		 * embedded across the web. */
 		res
 			.type("text/javascript")
-			.set("Cache-Control", "public, max-age=0, must-revalidate")
-			.send(EMBED_CLIENT_JS);
+			.set("Cache-Control", "private, max-age=0, must-revalidate")
+			.send(embedClientJs());
 	});
 
 	return router;

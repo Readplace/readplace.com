@@ -4,10 +4,10 @@ import { EMAIL_COLORS } from "../email-colors";
 import { render } from "@packages/web-shell";
 import { emailTrackedUrl } from "@packages/web-analytics";
 import { renderEmailCard } from "../email-card";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchEmails);
 
 const TEMPLATE = readFileSync(
 	join(__dirname, "password-reset-email.template.html"),

@@ -30,3 +30,14 @@ export function fixedWindowRetryAfterSeconds(params: {
 	const windowEndMs = (windowStart + params.windowSeconds) * 1000;
 	return Math.ceil((windowEndMs - params.nowMs) / 1000);
 }
+
+export interface AllowanceNotice {
+	remaining: number;
+	resetsAt: string;
+}
+
+export function allowanceNotice(input: { rule: RateLimitRule; count: number; windowStartSeconds: number }): { notice?: AllowanceNotice } {
+	const remaining = Math.max(0, input.rule.limit - input.count);
+	if (remaining > 0 && remaining * 4 >= input.rule.limit) return {};
+	return { notice: { remaining, resetsAt: new Date((input.windowStartSeconds + input.rule.windowSeconds) * 1000).toISOString() } };
+}

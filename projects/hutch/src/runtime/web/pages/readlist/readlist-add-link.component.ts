@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SaveableUrlErrorCode } from "@packages/domain/article";
 import { AUDIO, BOOK, VIDEO } from "@packages/media-contracts";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import {
 	type AlertContent,
@@ -29,16 +29,22 @@ const SKIPPED_TEMPLATE = readFileSync(join(__dirname, "readlist-save-feedback-sk
 
 export const ADD_LINK_POPOVER_ID = "add-link";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
-const ADD_ARTICLE_MODES = [
-	{ value: "file", label: t("readlistAddArticle.modes.file"), checked: true },
-	{ value: "link", label: t("readlistAddArticle.modes.link"), checked: false },
-];
+function addArticleModes() {
+	return [
+		{ value: "file", label: t("readlistAddArticle.modes.file"), checked: true },
+		{ value: "link", label: t("readlistAddArticle.modes.link"), checked: false },
+	];
+}
 
-const ADD_LINK_TITLE = t("readlistAddArticle.title");
+function addLinkTitle(): string {
+	return t("readlistAddArticle.title");
+}
 
-const ADD_LINK_FAILURE = t("readlistAddArticle.failure");
+function addLinkFailure(): string {
+	return t("readlistAddArticle.failure");
+}
 
 interface Attribute {
 	name: string;
@@ -70,6 +76,7 @@ export function renderAddLinkForm(input: {
 	action: string;
 	value: string;
 	error?: AddLinkFormError;
+	dailySaveDetailsHtml?: string;
 	pickGesture?: string;
 	saveTipState: SaveTipState;
 	autoSubmit: boolean;
@@ -79,7 +86,7 @@ export function renderAddLinkForm(input: {
 		...input,
 		error: input.error?.message,
 		errorAttributes: errorAttributes(input.error),
-		failureMessage: ADD_LINK_FAILURE,
+		failureMessage: addLinkFailure(),
 	});
 }
 
@@ -108,7 +115,7 @@ export function renderReadlistAddLink(input: {
 			controlHtml: "",
 			dialogHtml: "",
 			pendingHtml: render(PENDING_TEMPLATE, {
-				title: ADD_LINK_TITLE,
+				title: addLinkTitle(),
 				formHtml: form({ value: input.saveUrl, autoSubmit: true, autofocus: false }),
 			}),
 		};
@@ -120,11 +127,11 @@ export function renderReadlistAddLink(input: {
 		dialogHtml: renderConfirmPopover({
 			id: ADD_LINK_POPOVER_ID,
 			key: ADD_LINK_POPOVER_ID,
-			title: ADD_LINK_TITLE,
+			title: addLinkTitle(),
 			body: "",
 			actionsHtml: [
 				render(TABS_TEMPLATE, {
-					modes: ADD_ARTICLE_MODES,
+					modes: addArticleModes(),
 					linkFormHtml: form({ value: "", autoSubmit: false, autofocus: false }),
 					dropzoneHtml: renderUploadDropzone({
 						importAction: ADD_ARTICLE_IMPORT_ACTION,
@@ -149,7 +156,7 @@ interface FeedbackItem {
 	html: string;
 }
 
-function saveErrorItem(error: ComponentError | undefined, code: SaveableUrlErrorCode | undefined): FeedbackItem[] {
+function saveErrorItem(error: ComponentError | undefined, code: SaveableUrlErrorCode | undefined, dailySaveNoticeHtml: string | undefined): FeedbackItem[] {
 	if (!error?.message) return [];
 	return [
 		{
@@ -159,7 +166,7 @@ function saveErrorItem(error: ComponentError | undefined, code: SaveableUrlError
 				content: {
 					variant: "error",
 					title: { text: t("readlistAddArticle.saveError"), element: "p" },
-					message: { text: error.message },
+					message: dailySaveNoticeHtml ? { html: dailySaveNoticeHtml } : { text: error.message },
 				},
 			}),
 		},
@@ -190,6 +197,7 @@ function importSkippedItem(skipped: ImportSkippedViewModel | undefined): Feedbac
 }
 
 export function renderReadlistSaveFeedback(input: {
+	dailySaveNoticeHtml?: string;
 	errors?: ComponentError[];
 	saveErrorCode?: SaveableUrlErrorCode;
 	importFlash?: string;
@@ -197,7 +205,7 @@ export function renderReadlistSaveFeedback(input: {
 }): string {
 	return render(FEEDBACK_TEMPLATE, {
 		items: [
-			...saveErrorItem(input.errors?.[0], input.saveErrorCode),
+			...saveErrorItem(input.errors?.[0], input.saveErrorCode, input.dailySaveNoticeHtml),
 			...importFlashItem(input.importFlash),
 			...importSkippedItem(input.importSkipped),
 		],

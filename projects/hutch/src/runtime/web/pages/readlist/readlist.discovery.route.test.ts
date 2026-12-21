@@ -965,15 +965,23 @@ interface TitledHref {
 	href: string;
 }
 
+interface SirenRow {
+	properties: { id: string; url: string; processing?: { refresh: { href: string } } };
+	links: { rel: string[]; href: string }[];
+	actions: { name: string; href: string; fields?: FindArticlesField[] }[];
+}
+
 interface SirenListing {
-	entities: { properties: { url: string } }[];
+	entities: SirenRow[];
 	links: { rel: string[]; href: string }[];
 	actions: SirenAction[];
 	properties: {
 		total?: { label: string };
 		tabs: { label: string; rel: string[]; href: string }[];
 		sort?: { order: string; rel: string[]; href: string }[];
-		readlists: { label: string; href: string }[];
+		readlists: { label: string; href: string; plainHref?: string }[];
+		pages: { href: string }[];
+		browseReadlists: { label: string; href: string; plainHref?: string }[];
 		findArticles?: { clear: TitledHref; clearSearch?: TitledHref; clearFilters?: TitledHref; noMatches?: { title: string } };
 	};
 }
@@ -1034,7 +1042,7 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 	}
 
 	function criteriaOf(href: string | undefined): [string, string][] {
-		return [...params(href ?? null)].filter(([name]) => ["find", "q", "time", "saved"].includes(name));
+		return [...params(href ?? null)].filter(([name]) => ["find", "q", "time", "saved", "at"].includes(name));
 	}
 
 	const RUST_OLD: SeededArticle = { url: "https://blog.example.net/rust-ownership", title: "Rust ownership explained", minutes: 7, savedAt: new Date(NOW.getTime() - 40 * DAY) };
@@ -1149,6 +1157,382 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 		expect(urlsOf(await sirenAt(harness, token, ascending?.href ?? ""))).toEqual([QUICK.url]);
 	});
 
+	it("keeps the filters on every readlist entry, Hand Picked included, and names each entry's plain href", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await createReadlist(agent, "Later");
+		await seedAll(harness, [QUICK, MID]);
+		const token = await appToken(harness);
+
+		const plain = await sirenAt(harness, token, "/queue");
+		const found = await find(harness, token, { q: "read", time: ["under-5"], saved: ["week"] });
+
+		expect(found.properties.browseReadlists.map((entry) => criteriaOf(entry.href))).toEqual(
+			plain.properties.browseReadlists.map(() => [["find", "articles"], ["time", "under-5"], ["saved", "week"]]),
+		);
+		expect(found.properties.browseReadlists.map((entry) => [entry.label, entry.plainHref])).toEqual(
+			plain.properties.browseReadlists.map((entry) => [entry.label, entry.href]),
+		);
+		expect(found.properties.readlists.map((entry) => [entry.label, entry.plainHref])).toEqual(
+			plain.properties.readlists.map((entry) => [entry.label, entry.href]),
+		);
+		expect([...plain.properties.browseReadlists, ...plain.properties.readlists].map((entry) => entry.plainHref)).toEqual(
+			[...plain.properties.browseReadlists, ...plain.properties.readlists].map(() => undefined),
+		);
+	});
+
+	it("names no search on a readlist link after a search with no filters, and clears to the ordinary list", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await createReadlist(agent, "Later");
+		await seedAll(harness, [QUICK, MID]);
+		const token = await appToken(harness);
+
+		const found = await find(harness, token, { q: "quick" });
+		const cleared = await sirenAt(harness, token, found.properties.findArticles?.clear.href ?? "");
+
+		expect(found.properties.browseReadlists.map((entry) => criteriaOf(entry.href))).toEqual(found.properties.browseReadlists.map(() => []));
+		expect(found.properties.readlists.map((entry) => criteriaOf(entry.href))).toEqual(found.properties.readlists.map(() => []));
+		expect([urlsOf(cleared), cleared.properties.findArticles, criteriaOf(linkOf(cleared, "self"))]).toEqual([[QUICK.url, MID.url], undefined, []]);
+	});
+
+	function rowOf(listing: SirenListing, url: string): SirenRow {
+		const row = listing.entities.find((entity) => entity.properties.url === url);
+		assert(row, `the listing must hold ${url}`);
+		return row;
+	}
+
+	function actionHref(row: SirenRow, name: string): string {
+		const action = row.actions.find((candidate) => candidate.name === name);
+		assert(action, `the row must offer ${name}`);
+		return action.href;
+	}
+
+	function rowLink(row: SirenRow, rel: string): string {
+		const link = row.links.find((candidate) => candidate.rel.includes(rel));
+		assert(link, `the row must link ${rel}`);
+		return link.href;
+	}
+
+	async function postSiren(
+		harness: TestHarness,
+		token: string,
+		input: { href: string; form?: Record<string, string>; json?: Record<string, unknown> },
+	): Promise<string> {
+		const pending = request(harness.server)
+			.post(input.href)
+			.set("Authorization", `Bearer ${token}`)
+			.set("Accept", SIREN_MEDIA_TYPE);
+		const response = input.json === undefined
+			? await pending.type("form").send(input.form ?? {})
+			: await pending.send(input.json);
+		expect(response.status).toBe(303);
+		return response.headers.location;
+	}
+
+	const CRITERIA = [["find", "articles"], ["q", "read"], ["time", "under-5"], ["saved", "week"]];
+	const QUICK_TWIN: SeededArticle = { url: "https://example.com/quick-twin", title: "Quick twin read", minutes: 4, savedAt: new Date(NOW.getTime() - 3 * HOUR) };
+
+	it("keeps the search and filters on every action of a result row and on its refresh link, but not on its read link", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		const slug = await createReadlist(agent, "Later");
+		await seedAll(harness, [{ ...QUICK, readlist: slug }, MID]);
+		const token = await appToken(harness);
+		const plain = rowOf(await sirenAt(harness, token, `/queue?readlist=${slug}`), QUICK.url);
+
+		const later = (await sirenAt(harness, token, `/queue?readlist=${slug}`)).properties.readlists.find((entry) => entry.label === "Later");
+		const found = await sirenAt(harness, token, submit(findArticlesOf(await sirenAt(harness, token, later?.href ?? "")), { q: "read", time: ["under-5"], saved: ["week"] }));
+		const row = rowOf(found, QUICK.url);
+
+		expect(row.actions.map((action) => [action.name, criteriaOf(action.href)])).toEqual(row.actions.map((action) => [action.name, CRITERIA]));
+		expect(row.actions.map((action) => action.name)).toEqual(["update-status", "add-to-readlist", "remove-from-readlist"]);
+		expect(criteriaOf(row.properties.processing?.refresh.href)).toEqual(CRITERIA);
+		expect(rowLink(row, "read")).toBe(rowLink(plain, "read"));
+	});
+
+	it("keeps the search and filters on a Hand Picked result row's own link", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seedAll(harness, [QUICK, MID]);
+		const picked = articleIdOf(await page(agent, "/queue"), QUICK.url);
+		await agent.post(`/queue/${picked}/move`).type("form").send({ from: "default", to: "~hand-picked" }).expect(303);
+		const token = await appToken(harness);
+
+		const found = await sirenAt(harness, token, submit(findArticlesOf(await sirenAt(harness, token, "/queue?scope=hand-picked")), { q: "read", time: ["under-5"], saved: ["week"] }));
+		const row = rowOf(found, QUICK.url);
+
+		expect([criteriaOf(rowLink(row, "self")), criteriaOf(actionHref(row, "remove-from-hand-picked"))]).toEqual([CRITERIA, CRITERIA]);
+	});
+
+	it("lands a row's mark as read on the same search without that row", async () => {
+		const harness = useApp(pinnedFixture());
+		await loginAgent(harness.server, harness.auth);
+		await seedAll(harness, [QUICK, QUICK_TWIN, MID]);
+		const token = await appToken(harness);
+
+		const found = await find(harness, token, { q: "read", time: ["under-5"], saved: ["week"] });
+		const landing = await postSiren(harness, token, { href: actionHref(rowOf(found, QUICK.url), "update-status"), form: { status: "read" } });
+		const landed = await sirenAt(harness, token, landing);
+
+		expect([criteriaOf(landing), urlsOf(found), urlsOf(landed)]).toEqual([CRITERIA, [QUICK.url, QUICK_TWIN.url], [QUICK_TWIN.url]]);
+		expect(landed.properties.findArticles?.clear.title).toBe("Clear search and filters");
+	});
+
+	it("lands a row's add, remove and delete on the same search", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		const slug = await createReadlist(agent, "Later");
+		await seedAll(harness, [QUICK, QUICK_TWIN, MID]);
+		const token = await appToken(harness);
+
+		const found = await find(harness, token, { q: "read", time: ["under-5"], saved: ["week"] });
+		const later = found.properties.readlists.find((entry) => entry.label === "Later");
+		const assigned = await postSiren(harness, token, { href: actionHref(rowOf(found, QUICK.url), "add-to-readlist"), json: { readlists: [later?.plainHref] } });
+		const afterAssign = urlsOf(await sirenAt(harness, token, assigned));
+		const inLater = await sirenAt(harness, token, later?.href ?? "");
+		const unassigned = await postSiren(harness, token, { href: actionHref(rowOf(inLater, QUICK.url), "remove-from-readlist") });
+		const deleted = await postSiren(harness, token, { href: actionHref(rowOf(found, QUICK_TWIN.url), "update-status").replace("/status", "/delete") });
+
+		expect([criteriaOf(assigned), afterAssign]).toEqual([CRITERIA, [QUICK.url, QUICK_TWIN.url]]);
+		expect(urlsOf(inLater)).toEqual([QUICK.url]);
+		expect([criteriaOf(unassigned), params(unassigned).get("readlist"), urlsOf(await sirenAt(harness, token, unassigned))]).toEqual([
+			[["find", "articles"], ["time", "under-5"], ["saved", "week"]],
+			slug,
+			[],
+		]);
+		expect([criteriaOf(deleted), urlsOf(await sirenAt(harness, token, deleted))]).toEqual([CRITERIA, [QUICK.url]]);
+	});
+
+	it("lands a Hand Picked result row's removal on the same search", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seedAll(harness, [QUICK, QUICK_TWIN]);
+		for (const url of [QUICK.url, QUICK_TWIN.url]) {
+			const picked = articleIdOf(await page(agent, "/queue"), url);
+			await agent.post(`/queue/${picked}/move`).type("form").send({ from: "default", to: "~hand-picked" }).expect(303);
+		}
+		const token = await appToken(harness);
+
+		const found = await sirenAt(harness, token, submit(findArticlesOf(await sirenAt(harness, token, "/queue?scope=hand-picked")), { q: "read", time: ["under-5"], saved: ["week"] }));
+		const removal = rowOf(found, QUICK.url).actions.find((action) => action.name === "remove-from-hand-picked");
+		assert(removal, "a Hand Picked row must offer its removal");
+		const hidden = Object.fromEntries((removal.fields ?? []).flatMap((field) => (field.type === "hidden" && field.value !== undefined ? [[field.name, field.value]] : [])));
+		const removed = await postSiren(harness, token, { href: removal.href, form: hidden });
+
+		expect([criteriaOf(removed), params(removed).get("scope"), urlsOf(await sirenAt(harness, token, removed))]).toEqual([CRITERIA, "hand-picked", [QUICK_TWIN.url]]);
+	});
+
+	it("keeps a plain row's hrefs, and lands its actions on the same readlist, tab and order", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		const slug = await createReadlist(agent, "Later");
+		await seedAll(harness, [{ ...QUICK, readlist: slug }, { ...MID, readlist: slug }]);
+		const token = await appToken(harness);
+
+		const listing = await sirenAt(harness, token, `/queue?readlist=${slug}&status=unread&order=asc`);
+		const row = rowOf(listing, QUICK.url);
+		const landing = await postSiren(harness, token, { href: actionHref(row, "update-status"), form: { status: "read" } });
+
+		expect(actionHref(row, "update-status")).toBe(`/queue/${row.properties.id}/status?readlist=${slug}&status=unread&order=asc`);
+		expect(landing).toBe(`/queue?readlist=${slug}&status=unread&order=asc`);
+	});
+
+	it("never carries a remembered web filter onto a Siren card or landing", async () => {
+		const harness = useApp(pinnedFixture());
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seedAll(harness, [QUICK, MID]);
+		await applyFilters(agent, await page(agent, "/queue"), ["time:5-10"]);
+		const id = articleIdOf(await page(agent, "/queue?source=all"), QUICK.url);
+		const bearer = `Bearer ${await appToken(harness)}`;
+
+		const card = await agent.get(`/queue/${id}/card?status=unread`).set("Authorization", bearer).set("Accept", SIREN_MEDIA_TYPE).expect(200);
+		const landing = await agent.post(`/queue/${id}/status?status=unread`).set("Authorization", bearer).set("Accept", SIREN_MEDIA_TYPE).type("form").send({ status: "read" }).expect(303);
+
+		expect([criteriaOf(card.body.actions[0].href), card.body.actions[0].href]).toEqual([[], `/queue/${id}/status?status=unread`]);
+		expect(landing.headers.location).toBe("/queue?status=unread");
+	});
+
+	describe("one instant for every page of a dated result", () => {
+		const MINUTE = 60_000;
+		const READ_AT = new Date(NOW.getTime() + 30_000);
+		const MEASURED_AT = NOW.toISOString();
+
+		function clockedFixture() {
+			const clock = { now: READ_AT };
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			return { clock, fixture: { ...fixture, shared: { ...fixture.shared, now: () => clock.now } } };
+		}
+
+		function todayArticles(): SeededArticle[] {
+			const articles: SeededArticle[] = [];
+			for (let index = 0; index < 25; index += 1) {
+				articles.push({ url: `https://example.com/today-${index}`, title: `Today ${index}`, savedAt: new Date(NOW.getTime() - DAY + (index + 1) * MINUTE) });
+			}
+			return articles;
+		}
+
+		function everyHref(listing: SirenListing): Record<string, string[]> {
+			const findArticles = listing.properties.findArticles;
+			return {
+				tabs: listing.properties.tabs.map((tab) => tab.href),
+				sort: (listing.properties.sort ?? []).map((sort) => sort.href),
+				readlists: listing.properties.readlists.flatMap((entry) => [entry.href, entry.plainHref ?? ""]),
+				browseReadlists: listing.properties.browseReadlists.flatMap((entry) => [entry.href, entry.plainHref ?? ""]),
+				clears: [findArticles?.clear.href, findArticles?.clearSearch?.href, findArticles?.clearFilters?.href].flatMap((href) => (href === undefined ? [] : [href])),
+				rows: listing.entities.flatMap((row) => [...row.actions.map((action) => action.href), ...(row.properties.processing === undefined ? [] : [row.properties.processing.refresh.href])]),
+				action: [findArticlesOf(listing).href],
+			};
+		}
+
+		it("pages oldest first through Today without a repeat or a gap while the clock moves", async () => {
+			const { clock, fixture } = clockedFixture();
+			const harness = useApp(fixture);
+			await loginAgent(harness.server, harness.auth);
+			const articles = todayArticles();
+			await seedAll(harness, articles);
+			const token = await appToken(harness);
+
+			const entry = await sirenAt(harness, token, "/queue?order=asc");
+			const first = await sirenAt(harness, token, submit(findArticlesOf(entry), { saved: ["today"] }));
+			clock.now = new Date(READ_AT.getTime() + 5 * MINUTE);
+			const second = await sirenAt(harness, token, linkOf(first, "next") ?? "");
+
+			expect([...urlsOf(first), ...urlsOf(second)]).toEqual(articles.map((article) => article.url));
+			expect(second.properties.total?.label).toBe(first.properties.total?.label);
+			expect(params(linkOf(first, "next") ?? null).get("at")).toBe(MEASURED_AT);
+		});
+
+		it("pages newest first through Older without repeating a row that crossed 30 days between pages", async () => {
+			const { clock, fixture } = clockedFixture();
+			const harness = useApp(fixture);
+			await loginAgent(harness.server, harness.auth);
+			const older: SeededArticle[] = [];
+			for (let index = 0; index < 24; index += 1) {
+				older.push({ url: `https://example.com/older-${index}`, title: `Older ${index}`, savedAt: new Date(NOW.getTime() - 31 * DAY - index * HOUR) });
+			}
+			const crossing: SeededArticle = { url: "https://example.com/crossing", title: "Crossing", savedAt: new Date(NOW.getTime() - 30 * DAY + 2 * MINUTE) };
+			await seedAll(harness, [...older, crossing]);
+			const token = await appToken(harness);
+
+			const first = await find(harness, token, { saved: ["older"] });
+			clock.now = new Date(READ_AT.getTime() + 5 * MINUTE);
+			const second = await sirenAt(harness, token, linkOf(first, "next") ?? "");
+
+			expect([...urlsOf(first), ...urlsOf(second)]).toEqual(older.map((article) => article.url));
+			expect(second.properties.total?.label).toBe(first.properties.total?.label);
+		});
+
+		it("answers self with the same rows five minutes later, and the tab link with the rows of now", async () => {
+			const { clock, fixture } = clockedFixture();
+			const harness = useApp(fixture);
+			await loginAgent(harness.server, harness.auth);
+			const articles = todayArticles();
+			await seedAll(harness, articles);
+			const token = await appToken(harness);
+
+			const first = await sirenAt(harness, token, submit(findArticlesOf(await sirenAt(harness, token, "/queue?order=asc")), { saved: ["today"] }));
+			clock.now = new Date(READ_AT.getTime() + 5 * MINUTE);
+			const again = await sirenAt(harness, token, linkOf(first, "self") ?? "");
+			const current = first.properties.tabs.find((tab) => tab.rel.includes("current"));
+			const fresh = await sirenAt(harness, token, current?.href ?? "");
+
+			expect(urlsOf(again)).toEqual(urlsOf(first));
+			expect(urlsOf(fresh)).toEqual(articles.slice(4, 24).map((article) => article.url));
+		});
+
+		it("names the instant only on self, prev, next and the numbered pages", async () => {
+			const { fixture } = clockedFixture();
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			await createReadlist(agent, "Later");
+			await seedAll(harness, todayArticles());
+			const token = await appToken(harness);
+
+			const first = await find(harness, token, { q: "today", saved: ["today"] });
+			const second = await sirenAt(harness, token, linkOf(first, "next") ?? "");
+			const named = [linkOf(first, "self"), linkOf(first, "next"), linkOf(second, "self"), linkOf(second, "prev"), ...first.properties.pages.map((entry) => entry.href)];
+
+			expect(named.map((href) => params(href ?? null).get("at"))).toEqual(named.map(() => MEASURED_AT));
+			expect(Object.values(everyHref(first)).flat().filter((href) => params(href).has("at"))).toEqual([]);
+			expect(findArticlesOf(first).fields?.filter((field) => field.type === "hidden").map((field) => field.name)).toEqual(["find", "status"]);
+			expect(Object.values(everyHref(first)).flat().length).toBeGreaterThan(40);
+		});
+
+		it("measures from now when the instant is malformed or in the future, and names none without a saved date", async () => {
+			const { fixture } = clockedFixture();
+			const harness = useApp(fixture);
+			await loginAgent(harness.server, harness.auth);
+			const articles = todayArticles();
+			await seedAll(harness, [...articles, { url: "https://example.com/yesterday-today", title: "Today, yesterday", savedAt: new Date(NOW.getTime() - DAY - HOUR) }]);
+			const token = await appToken(harness);
+
+			const plain = await find(harness, token, { saved: ["today"] });
+			const malformed = await sirenAt(harness, token, `${linkOf(plain, "self")?.replace(/at=[^&]+/, "at=yesterday")}`);
+			const future = await sirenAt(harness, token, `${linkOf(plain, "self")?.replace(/at=[^&]+/, `at=${encodeURIComponent(new Date(NOW.getTime() + DAY).toISOString())}`)}`);
+			const textOnly = await find(harness, token, { q: "today" });
+
+			expect([urlsOf(malformed), urlsOf(future)]).toEqual([urlsOf(plain), urlsOf(plain)]);
+			expect([params(linkOf(malformed, "self") ?? null).get("at"), params(linkOf(future, "self") ?? null).get("at")]).toEqual([MEASURED_AT, MEASURED_AT]);
+			expect([linkOf(textOnly, "self"), linkOf(textOnly, "next")].map((href) => params(href ?? null).get("at"))).toEqual([null, null]);
+		});
+	});
+
+	describe("a result page past the last", () => {
+		async function sirenAnswer(harness: TestHarness, token: string, href: string) {
+			return request(harness.server)
+				.get(href)
+				.set("Authorization", `Bearer ${token}`)
+				.set("Accept", SIREN_MEDIA_TYPE)
+				.redirects(0);
+		}
+
+		it("redirects to the last page of the matches", async () => {
+			const harness = useApp(pinnedFixture());
+			await loginAgent(harness.server, harness.auth);
+			const articles: SeededArticle[] = [];
+			for (let index = 0; index < 23; index += 1) {
+				articles.push({ url: `https://example.com/match-${index}`, title: `Match ${index}`, savedAt: new Date(NOW.getTime() - (index + 1) * HOUR) });
+			}
+			await seedAll(harness, articles);
+			const token = await appToken(harness);
+
+			const answer = await sirenAnswer(harness, token, "/queue?status=unread&find=articles&q=match&saved=week&at=2026-04-25T11%3A00%3A00.000Z&page=9");
+			const last = await sirenAt(harness, token, answer.headers.location);
+
+			expect([answer.status, answer.headers["cache-control"], answer.headers.location]).toEqual([
+				303,
+				"private, no-cache",
+				"/queue?status=unread&find=articles&q=match&saved=week&at=2026-04-25T11%3A00%3A00.000Z&page=2",
+			]);
+			expect([urlsOf(last), linkOf(last, "next")]).toEqual([articles.slice(20).map((article) => article.url), undefined]);
+		});
+
+		it("redirects to page one, which says nothing matched, when nothing matches", async () => {
+			const harness = useApp(pinnedFixture());
+			await loginAgent(harness.server, harness.auth);
+			await seedAll(harness, [QUICK]);
+			const token = await appToken(harness);
+
+			const answer = await sirenAnswer(harness, token, "/queue?status=unread&find=articles&q=nothing-like-this&page=2");
+			const first = await sirenAt(harness, token, answer.headers.location);
+
+			expect([answer.status, answer.headers.location]).toEqual([303, "/queue?status=unread&find=articles&q=nothing-like-this&page=1"]);
+			expect([urlsOf(first), first.properties.findArticles?.noMatches?.title]).toEqual([[], "No matching articles"]);
+		});
+
+		it("still answers a plain list's page past the last with no rows", async () => {
+			const harness = useApp(pinnedFixture());
+			await loginAgent(harness.server, harness.auth);
+			await seedAll(harness, [QUICK]);
+			const token = await appToken(harness);
+
+			const answer = await sirenAnswer(harness, token, "/queue?status=unread&page=9");
+
+			expect([answer.status, answer.body.entities]).toEqual([200, []]);
+		});
+	});
+
 	it("searches only the named readlist it was advertised on", async () => {
 		const harness = useApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);
@@ -1192,7 +1576,7 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 
 		expect([urlsOf(unread), unread.properties.findArticles?.noMatches?.title]).toEqual([[], "No matching articles"]);
 		expect(unread.properties.findArticles?.clear.title).toBe("Clear search and filters");
-		expect(criteriaOf(unread.properties.findArticles?.clear.href)).toEqual([["find", "articles"]]);
+		expect(criteriaOf(unread.properties.findArticles?.clear.href)).toEqual([]);
 		expect(criteriaOf(unread.properties.findArticles?.clearSearch?.href)).toEqual([["find", "articles"], ["time", "under-5"]]);
 		expect(criteriaOf(unread.properties.findArticles?.clearFilters?.href)).toEqual([["find", "articles"], ["q", "nothing-like-this"]]);
 		expect(urlsOf(await sirenAt(harness, token, unread.properties.findArticles?.clear.href ?? ""))).toEqual([QUICK.url, MID.url]);
@@ -1242,6 +1626,10 @@ describe("find-articles (Siren search and filters for the apps)", () => {
 
 const useManagedApp = useTestServer({ bulkArticles: { store: initInMemoryBulkSelections(), dispatch: async () => {} } });
 
+function appliedFilters(doc: Document): (string | null)[] {
+	return Array.from(element(doc, "[data-test-applied-filters]").querySelectorAll("[data-test-applied-filter]"), (chip) => chip.textContent);
+}
+
 describe("Applied source filters", () => {
 	it("keeps an applied source through a search and offers bulk actions only for matches", async () => {
 		const harness = useManagedApp(pinnedFixture());
@@ -1250,7 +1638,7 @@ describe("Applied source filters", () => {
 		const searched = await page(agent, "/queue?q=Atlas");
 		expect(searched.querySelector(".readlist__manage")).toBeNull();
 		const filtered = await page(agent, "/queue?source=bulk");
-		expect(element(filtered, "[data-test-applied-filters]").textContent).toContain("Bulk import");
+		expect(appliedFilters(filtered)).toEqual(["Bulk import"]);
 		expect(new URL(searchSubmission(filtered, "Atlas"), TEST_APP_ORIGIN).searchParams.get("source")).toBe("bulk");
 		expect(element(filtered, ".readlist__manage summary").textContent?.trim()).toBe("Bulk Action");
 		const empty = await page(agent, searchSubmission(filtered, "missing"));
@@ -1278,8 +1666,8 @@ describe("Readlist source eligibility", () => {
 		const harness = useManagedApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);
 		await agent.post("/queue/filters").type("form").send({ source: "sender", sender: "daily@example.com" }).expect(303);
-		expect(element(await page(agent, "/queue?queue=default"), "[data-test-applied-filters]").textContent).toContain("Newsletter from daily@example.com");
-		expect(element(await page(agent, "/queue?time=under-5"), "[data-test-applied-filters]").textContent).not.toContain("daily@example.com");
+		expect(appliedFilters(await page(agent, "/queue?queue=default"))).toEqual(["Newsletter from daily@example.com"]);
+		expect(appliedFilters(await page(agent, "/queue?time=under-5"))).toEqual(["Under 5 min"]);
 		const work = await createReadlist(agent, "Small");
 		expect((await page(agent, `/queue?queue=${work}`)).querySelector("[data-test-applied-filters]")).toBeNull();
 	});
@@ -1290,11 +1678,11 @@ describe("Readlist source eligibility", () => {
 		const several = await agent.post("/queue/filters").type("form").send("source=sender&sender=a%40example.com&sender=b%40example.com").expect(303);
 		const severalUrl = new URL(several.headers.location, "https://internal.invalid");
 		expect([severalUrl.searchParams.get("source"), severalUrl.searchParams.getAll("sender")]).toEqual(["sender", ["a@example.com", "b@example.com"]]);
-		expect(element(await page(agent, "/queue?queue=default"), "[data-test-applied-filters]").textContent).toContain("Newsletters from 2 senders");
+		expect(appliedFilters(await page(agent, "/queue?queue=default"))).toEqual(["Newsletters from 2 senders"]);
 		const all = await agent.post("/queue/filters").type("form").send("source=sender&senders=all&sender=a%40example.com").expect(303);
 		const allUrl = new URL(all.headers.location, "https://internal.invalid");
 		expect([allUrl.searchParams.get("senders"), allUrl.searchParams.getAll("sender")]).toEqual(["all", []]);
-		expect(element(await page(agent, "/queue?queue=default"), "[data-test-applied-filters]").textContent).toContain("All newsletter senders");
+		expect(appliedFilters(await page(agent, "/queue?queue=default"))).toEqual(["All newsletter senders"]);
 	});
 
 	it("shows the no-sender state when Newsletters is applied with nothing ticked", async () => {

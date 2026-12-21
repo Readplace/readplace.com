@@ -6,7 +6,7 @@ import {
 	renderUploadDropzoneStaged,
 } from "../../shared/upload-dropzone/upload-dropzone.component";
 import { ALL_READLIST_PATH } from "../readlist/readlist.url";
-import { UPLOAD_FAILED_MESSAGE, type UploadErrorCode, uploadErrorMessageOf } from "./upload.error";
+import { type UploadErrorCode, uploadErrorMessageOf, uploadFailedMessage } from "./upload.error";
 import type { UploadOutcomeWriters, UploadWriteContext } from "./upload.outcome";
 import { type UploadProtocol, UPLOAD_OUTCOME_HTML, writeStartPage } from "./upload.page";
 import { type TranscriptRefusalReason, bookQuotaMessageOf, uploadRefusalCopyOf } from "./upload.refusal";
@@ -51,7 +51,7 @@ const UPLOAD_OUTCOME_HTMX: UploadOutcomeWriters = {
 	},
 	continue: UPLOAD_OUTCOME_HTML.continue,
 	failed: (res) => {
-		refuse(res, UPLOAD_FAILED_MESSAGE);
+		refuse(res, uploadFailedMessage());
 	},
 	upload_unsupported_type: errorWriter("upload_unsupported_type"),
 	upload_too_large: errorWriter("upload_too_large"),

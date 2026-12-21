@@ -20,7 +20,10 @@ class ShareExtractorTest {
 		urls: List<String> = emptyList(),
 		texts: List<String> = emptyList(),
 		pdfs: List<SharedPdf> = emptyList(),
-	): SharedItem = SharedItem(contentText = contentText, urls = urls, texts = texts, pdfs = pdfs)
+		mediaFiles: List<SharedMediaFile> = emptyList(),
+	): SharedItem = SharedItem(contentText = contentText, urls = urls, texts = texts, pdfs = pdfs, mediaFiles = mediaFiles)
+
+	private val book = SharedMediaFile(uri = "content://files/book", name = "Dune.epub", byteLength = 5_000)
 
 	private fun items(vararg items: SharedItem): SharedItems = SharedItems(items.toList())
 
@@ -246,5 +249,25 @@ class ShareExtractorTest {
 	@Test
 	fun `returns null for no items`() {
 		assertNull(ShareExtractor.extract(items()))
+	}
+
+	@Test
+	fun `a shared file alone is a file to upload`() {
+		assertEquals(
+			ShareExtractor.Shared(url = null, title = null, pdf = null, mediaFile = book),
+			ShareExtractor.extract(items(item(mediaFiles = listOf(book)))),
+		)
+	}
+
+	@Test
+	fun `a shared file keeps the link that came with it, and the first file wins`() {
+		val second = SharedMediaFile(uri = "content://files/talk", name = "talk.mp3", byteLength = null)
+
+		val shared = ShareExtractor.extract(
+			items(item(urls = listOf("https://example.com/book"), mediaFiles = listOf(book)), item(mediaFiles = listOf(second))),
+		)
+
+		assertEquals("https://example.com/book", shared?.url)
+		assertEquals(book, shared?.mediaFile)
 	}
 }

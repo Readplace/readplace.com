@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import {
 	BANNER_AREA_STYLES,
@@ -29,6 +29,8 @@ import type { Component, ParsedComponent } from "./component.types";
 import type { CspNonce } from "./csp-nonce.middleware";
 import { HtmlPage } from "./html-page";
 import type { HtmxDelivery } from "./htmx-script";
+import { localeAlternates, localeVersionUrl } from "./locale-alternates";
+import { currentUrlLocale } from "./url-locale";
 import { injectPageStylesIntoMain, insertAfterMainOpenTag } from "./inject-page-styles";
 import {
 	NEWER_READER_VERSION,
@@ -54,6 +56,7 @@ import {
 import { EXTENSION_SUGGESTION_BANNER_STYLES } from "./shared/extension-suggestion-banner/extension-suggestion-banner.styles";
 import { NEEDS_UPGRADE_STYLES } from "./shared/needs-upgrade/needs-upgrade.component";
 import { renderVerifyBanner } from "./shared/verify-banner/verify-banner.component";
+import { TOAST_SCRIPT } from "./shared/toast/toast.component";
 import { TOAST_STYLES } from "./shared/toast/toast.styles";
 
 function renderFooter(clickSurface: ClickSurface | undefined): string {
@@ -101,17 +104,17 @@ function externalCanonicalUrl(canonicalUrl: string): string {
 	return new URL(canonicalUrl).href;
 }
 
-/** Global so any page's toast auto-dismisses — including one that arrives
- * inside an htmx-swapped <main>, which a page-scoped script would never see. */
-const TOAST_SCRIPT = `<script src="/client-dist/toast.client.js" defer></script>`;
-
 const MENU_SCRIPT = `<script src="/client-dist/menu.client.js" defer></script>`;
 
-const { t } = translator(shell, DEFAULT_LOCALE);
+const { t } = readerTranslator(shell);
 
-export const OFFLINE_BANNER_TEXT = t("offlineBanner.message");
+export function offlineBannerText(): string {
+	return t("offlineBanner.message");
+}
 
-export const NEWER_VERSION_BANNER_TEXT = t("newerVersionBanner.message");
+export function newerVersionBannerText(): string {
+	return t("newerVersionBanner.message");
+}
 
 const offlineIndicatorScript = (cspNonce: CspNonce) => `
 <script nonce="${cspNonce}">
@@ -148,7 +151,7 @@ const offlineIndicatorScript = (cspNonce: CspNonce) => `
 			wasOffline = false;
 		} else {
 			wasOffline = true;
-			banner.textContent = ${JSON.stringify(OFFLINE_BANNER_TEXT)};
+			banner.textContent = ${JSON.stringify(offlineBannerText())};
 			banner.classList.add('offline-banner--visible');
 			banner.setAttribute('aria-hidden', 'false');
 		}
@@ -360,9 +363,10 @@ export function initBase(config: BaseConfig): RenderBase {
 		const ogType = seo.ogType || "website";
 		const robots = seo.robots || "index, follow";
 
+		const pageCanonical = normalizeCanonicalUrl(seo.canonicalUrl);
 		const canonicalUrl = seo.canonicalIsExternal
 			? externalCanonicalUrl(seo.canonicalUrl)
-			: normalizeCanonicalUrl(seo.canonicalUrl);
+			: localeVersionUrl({ canonicalUrl: pageCanonical, locale: currentUrlLocale() });
 		const ogUrl = seo.ogUrl ? normalizeCanonicalUrl(seo.ogUrl) : canonicalUrl;
 		const appearance = resolveAppearance(body, state);
 
@@ -374,6 +378,8 @@ export function initBase(config: BaseConfig): RenderBase {
 			description: seo.description,
 			headMetas: headMetas(seo, robots),
 			canonicalUrl,
+			localeAlternates:
+				robots === "index, follow" && !seo.canonicalIsExternal ? localeAlternates(pageCanonical) : [],
 			ogUrl,
 			ogType,
 			ogImage: seo.ogImage,
@@ -394,9 +400,9 @@ export function initBase(config: BaseConfig): RenderBase {
 			navStyles: NAV_STYLES,
 			footerStyles: FOOTER_STYLES,
 			offlineBannerStyles: OFFLINE_BANNER_STYLES,
-			offlineBannerText: OFFLINE_BANNER_TEXT,
+			offlineBannerText: offlineBannerText(),
 			newerVersionBannerStyles: NEWER_VERSION_BANNER_STYLES,
-			newerVersionBannerText: NEWER_VERSION_BANNER_TEXT,
+			newerVersionBannerText: newerVersionBannerText(),
 			toastStyles: TOAST_STYLES,
 			verifyBannerStyles: VERIFY_BANNER_STYLES,
 			extensionSuggestionBannerStyles: EXTENSION_SUGGESTION_BANNER_STYLES,

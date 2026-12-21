@@ -46,7 +46,10 @@ export function initInMemoryOnboardingSignals(deps: { now: () => Date }): {
 	const gmailStepDismissed = new Map<UserId, Date>();
 	const onboardingOutstandingVersion = new Map<UserId, string>();
 	const markReadAcrossQueuesAcked = new Map<UserId, Date>();
-	const deleteArticleAcked = new Map<UserId, Date>();
+	const deleteArticleAcked = {
+		readlist: new Map<UserId, Date>(),
+		"all-readlists": new Map<UserId, Date>(),
+	};
 	const firstInboxEmailNoticeSent = new Map<UserId, string>();
 
 	const recordNativeAppAnyActivity: RecordNativeAppAnyActivity = async ({ userId, platform }) => {
@@ -101,9 +104,9 @@ export function initInMemoryOnboardingSignals(deps: { now: () => Date }): {
 		markReadAcrossQueuesAcked.set(userId, deps.now());
 	};
 
-	const recordDeleteArticleAcknowledged: RecordDeleteArticleAcknowledged = async ({ userId }) => {
-		if (deleteArticleAcked.has(userId)) return;
-		deleteArticleAcked.set(userId, deps.now());
+	const recordDeleteArticleAcknowledged: RecordDeleteArticleAcknowledged = async ({ userId, scope }) => {
+		if (deleteArticleAcked[scope].has(userId)) return;
+		deleteArticleAcked[scope].set(userId, deps.now());
 	};
 
 	const markFirstInboxEmailNoticeSent: MarkFirstInboxEmailNoticeSent = async ({
@@ -130,7 +133,8 @@ export function initInMemoryOnboardingSignals(deps: { now: () => Date }): {
 		gmailStepDismissedAt: gmailStepDismissed.get(userId),
 		onboardingOutstandingVersion: onboardingOutstandingVersion.get(userId),
 		markReadAcrossQueuesAckedAt: markReadAcrossQueuesAcked.get(userId),
-		deleteArticleAckedAt: deleteArticleAcked.get(userId),
+		deleteArticleAckedAt: deleteArticleAcked.readlist.get(userId),
+		deleteArticleAcrossReadlistsAckedAt: deleteArticleAcked["all-readlists"].get(userId),
 	});
 
 	const deleteOnboarding: DeleteOnboarding = async ({ userId }) => {
@@ -145,7 +149,8 @@ export function initInMemoryOnboardingSignals(deps: { now: () => Date }): {
 		gmailStepDismissed.delete(userId);
 		onboardingOutstandingVersion.delete(userId);
 		markReadAcrossQueuesAcked.delete(userId);
-		deleteArticleAcked.delete(userId);
+		deleteArticleAcked.readlist.delete(userId);
+		deleteArticleAcked["all-readlists"].delete(userId);
 		firstInboxEmailNoticeSent.delete(userId);
 	};
 

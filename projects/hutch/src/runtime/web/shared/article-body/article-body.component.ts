@@ -46,6 +46,7 @@ export interface ArticleBodyInput {
 	content?: ArticleBody;
 	crawl?: ArticleCrawl;
 	readerPollUrl?: string;
+	bookmarkPending?: boolean;
 	capturePollUrls?: CapturePollUrls;
 	summary?: GeneratedSummary;
 	summaryPollUrl?: string;
@@ -127,6 +128,7 @@ export function renderArticleBody(input: ArticleBodyInput): RenderedArticleBody 
 		url: input.url,
 		articleId: input.articleId,
 		readerPollUrl: input.readerPollUrl,
+		bookmarkPending: input.bookmarkPending,
 		capturePollUrls: input.capturePollUrls,
 		extensionInstallUrl: input.extensionInstallUrl,
 		notice: input.readerNotice,

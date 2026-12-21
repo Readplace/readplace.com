@@ -120,7 +120,7 @@ describe("renderDeleteConfirm", () => {
 		const helpId = never.getAttribute("aria-describedby");
 		expect(helpId).toBe("readlist-delete-confirm-abc123-never-help");
 		expect(doc.getElementById(helpId ?? "")?.textContent).toBe(
-			"This also skips the question when you delete other articles from a readlist or the reader.",
+			"This skips the question only when you delete an article from one readlist.",
 		);
 		expect(doc.querySelectorAll("[aria-describedby='readlist-delete-confirm-abc123-never-help']")).toHaveLength(1);
 	});
@@ -184,9 +184,10 @@ describe("renderDeleteConfirm opening focus", () => {
 
 describe("buildArticleDeletion", () => {
 	it("asks first while the reader has not silenced the confirmation", () => {
-		const deletion = buildArticleDeletion({ articleId: "abc123", query: "?tab=done", acknowledged: false });
+		const deletion = buildArticleDeletion({ surface: "queue-card", articleId: "abc123", query: "?tab=done", acknowledged: false });
 
 		expect(deletion).toEqual({
+			surface: "queue-card",
 			articleId: "abc123",
 			url: "/queue/abc123/delete?tab=done",
 			confirm: { articleId: "abc123", popoverId: "readlist-delete-confirm-abc123", fallbackId: "confirm-remove-abc123", url: "/queue/abc123/delete?tab=done" },
@@ -194,15 +195,15 @@ describe("buildArticleDeletion", () => {
 	});
 
 	it("asks first when the caller never read the signal", () => {
-		const deletion = buildArticleDeletion({ articleId: "abc123", query: "", acknowledged: undefined });
+		const deletion = buildArticleDeletion({ surface: "queue-card", articleId: "abc123", query: "", acknowledged: undefined });
 
 		expect(deletion.confirm?.popoverId).toBe("readlist-delete-confirm-abc123");
 	});
 
 	it("deletes straight away once the reader chose not to be asked again", () => {
-		const deletion = buildArticleDeletion({ articleId: "abc123", query: "", acknowledged: true });
+		const deletion = buildArticleDeletion({ surface: "queue-card", articleId: "abc123", query: "", acknowledged: true });
 
-		expect(deletion).toEqual({ articleId: "abc123", url: "/queue/abc123/delete", confirm: undefined });
+		expect(deletion).toEqual({ surface: "queue-card", articleId: "abc123", url: "/queue/abc123/delete", confirm: undefined });
 	});
 });
 
@@ -211,18 +212,22 @@ describe("renderDeleteMenuItems", () => {
 		return parseHTML(`<div>${renderDeleteMenuItems(input)}</div>`).document;
 	}
 
-	it("shows the scoped removal control on the card and in the reader, with no account-wide delete confirmation", () => {
-		const deletion = buildArticleDeletion({ articleId: "abc123", query: "?scope=hand-picked", acknowledged: false, removePick: true });
-		expect(deletion.confirm).toBeUndefined();
-		expect(renderDeleteMenuItems({ deletion, surface: "queue-card" })).toContain("Remove from Hand Picked");
-		expect(renderDeleteMenuItems({ deletion, surface: "reader" })).toContain("Remove from Hand Picked");
+	it("keeps removal from Hand Picked distinct from a reader's direct delete", () => {
+		const input = { articleId: "abc123", query: "?scope=hand-picked", pickFields: [{ name: "pickGesture", type: "hidden", value: "choice" }] };
+		const card = buildArticleDeletion({ ...input, surface: "queue-card", acknowledged: false });
+		expect(card.confirm).toBeUndefined();
+		expect(itemsFor(card).querySelector("button")?.textContent).toBe("Remove from Hand Picked");
+		const reader = itemsFor(buildArticleDeletion({ ...input, surface: "reader", acknowledged: true }));
+		const forms = Array.from(reader.querySelectorAll("form"));
+		expect(forms.map(form => form.querySelector("button")?.textContent)).toEqual(["Remove from Hand Picked", "Delete from EVERY readlist"]);
+		expect(forms.map(form => new URL(form.getAttribute("action") ?? "", "https://internal.invalid").pathname)).toEqual([
+			"/queue/abc123/delete", "/queue/abc123/delete-all",
+		]);
+		expect(forms.map(form => form.querySelectorAll("input[name=pickGesture]").length)).toEqual([1, 0]);
 	});
 
 	it("opens the confirmation, or the in-page question by fragment, while the reader is still asked", () => {
-		const doc = itemsFor({
-			deletion: buildArticleDeletion({ articleId: "abc123", query: "", acknowledged: false }),
-			surface: "queue-card",
-		});
+		const doc = itemsFor(buildArticleDeletion({ surface: "queue-card", articleId: "abc123", query: "", acknowledged: false }));
 
 		const trigger = doc.querySelector("[data-test-action='delete']");
 		const fallback = doc.querySelector("[data-test-action='delete-fallback']");
@@ -240,10 +245,7 @@ describe("renderDeleteMenuItems", () => {
 	});
 
 	it("submits straight away once the reader silenced the confirmation", () => {
-		const doc = itemsFor({
-			deletion: buildArticleDeletion({ articleId: "abc123", query: "", acknowledged: true }),
-			surface: "queue-card",
-		});
+		const doc = itemsFor(buildArticleDeletion({ surface: "queue-card", articleId: "abc123", query: "", acknowledged: true }));
 
 		const control = doc.querySelector("[data-test-action='delete']");
 		assert(control, "the delete control must be rendered");
@@ -253,25 +255,23 @@ describe("renderDeleteMenuItems", () => {
 	});
 
 	it("keeps a list card's scroll position but lands the reader at the top of its readlist", () => {
-		const deletion = buildArticleDeletion({ articleId: "abc123", query: "", acknowledged: true });
-
 		const swaps = (["queue-card", "reader"] as const).map((surface) =>
-			itemsFor({ deletion, surface }).querySelector("form")?.getAttribute("hx-swap"),
+			itemsFor(buildArticleDeletion({ surface, articleId: "abc123", query: "", acknowledged: true })).querySelector("form")?.getAttribute("hx-swap"),
 		);
 
 		expect(swaps).toEqual(["outerHTML show:none", "outerHTML show:window:top"]);
 	});
 
 	it("credits the deletion to the surface it was made from", () => {
-		const deletion = buildArticleDeletion({ articleId: "abc123", query: "?queue=work", acknowledged: true });
+		const deletion = buildArticleDeletion({ surface: "reader", articleId: "abc123", query: "?queue=work", acknowledged: true });
 
 		const action = new URL(
-			itemsFor({ deletion, surface: "reader" }).querySelector("form")?.getAttribute("action") ?? "",
+			itemsFor(deletion).querySelector("form")?.getAttribute("action") ?? "",
 			"https://internal.invalid",
 		);
 
 		expect([action.pathname, action.searchParams.get("queue"), action.searchParams.get("utm_source"), action.searchParams.get("utm_content")]).toEqual([
-			"/queue/abc123/delete",
+			"/queue/abc123/delete-all",
 			"work",
 			"reader",
 			"delete",
@@ -279,10 +279,7 @@ describe("renderDeleteMenuItems", () => {
 	});
 
 	it("never posts a status field, so a native host never reads a deletion as a mark-read", () => {
-		const doc = itemsFor({
-			deletion: buildArticleDeletion({ articleId: "abc123", query: "", acknowledged: false }),
-			surface: "reader",
-		});
+		const doc = itemsFor(buildArticleDeletion({ surface: "reader", articleId: "abc123", query: "", acknowledged: false }));
 
 		expect(doc.querySelectorAll("[name='status']")).toHaveLength(0);
 	});
@@ -292,7 +289,7 @@ describe("renderDeleteConfirm on the reader", () => {
 	it("credits the confirmed deletion to the reader and lands at the top of the readlist", () => {
 		const { document } = parseHTML(
 			`<div>${renderDeleteConfirm({
-				confirm: { articleId: "abc123", popoverId: "readlist-delete-confirm-abc123", fallbackId: "confirm-remove-abc123", url: "/queue/abc123/delete" },
+				confirm: { articleId: "abc123", popoverId: "readlist-delete-confirm-abc123", fallbackId: "confirm-remove-abc123", url: "/queue/abc123/delete-all" },
 				surface: "reader",
 				title: "A Saved Article",
 			})}</div>`,
@@ -312,11 +309,11 @@ describe("renderDeleteFallback", () => {
 		articleId: "1a2b",
 		popoverId: "readlist-delete-confirm-1a2b",
 		fallbackId: "confirm-remove-1a2b",
-		url: "/queue/1a2b/delete?queue=work",
 	};
 
 	function fallbackOn(surface: "queue-card" | "reader", title = "Second of Two Similar Titles") {
-		return parseHTML(`<div>${renderDeleteFallback({ confirm, surface, title })}</div>`).document;
+		const url = surface === "reader" ? "/queue/1a2b/delete-all?queue=work" : "/queue/1a2b/delete?queue=work";
+		return parseHTML(`<div>${renderDeleteFallback({ confirm: { ...confirm, url }, surface, title })}</div>`).document;
 	}
 
 	it("asks the same question in a labelled section the menu reaches by fragment", () => {
@@ -366,7 +363,7 @@ describe("renderDeleteFallback", () => {
 		assert(form, "the fallback must post through a form");
 		const action = new URL(form.getAttribute("action") ?? "", "https://internal.invalid");
 		expect([action.pathname, action.searchParams.get("queue"), action.searchParams.get("utm_source")]).toEqual([
-			"/queue/1a2b/delete",
+			"/queue/1a2b/delete-all",
 			"work",
 			"reader",
 		]);
@@ -377,7 +374,7 @@ describe("renderDeleteFallback", () => {
 		expect(plain.hasAttribute("name")).toBe(false);
 		expect([never.getAttribute("name"), never.getAttribute("value")]).toEqual(["ack", DELETE_ACK_NEVER]);
 		expect(doc.getElementById(never.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-			"This also skips the question when you delete other articles from a readlist or the reader.",
+			"“Ok, don't ask again” turns off this warning for future deletions from the reader.",
 		);
 	});
 
@@ -391,9 +388,9 @@ describe("renderDeleteFallback", () => {
 
 describe("renderDeletionDecisions", () => {
 	function decisionsFor(acknowledged: boolean) {
-		const deletion = buildArticleDeletion({ articleId: "abc123", query: "", acknowledged });
+		const deletion = buildArticleDeletion({ surface: "queue-card", articleId: "abc123", query: "", acknowledged });
 		return parseHTML(
-			`<main>${renderDeletionDecisions({ deletion, surface: "queue-card", title: "A Saved Article" })}</main>`,
+			`<main>${renderDeletionDecisions({ deletion, title: "A Saved Article" })}</main>`,
 		).document;
 	}
 

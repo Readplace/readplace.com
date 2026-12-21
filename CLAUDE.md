@@ -14,6 +14,12 @@ Every change must fix a problem that has been observed — a failing run, a meas
 
 ## Product Constraints
 
+### P0 — an accepted link is immediately visible in the reader's queue
+
+Saving a link is Readplace's primary promise. After the applicable admission checks pass, persist the reader's submitted link and make it visible in their queue before acknowledging the save. The reader can open the original link immediately and after all background retries have failed. Redirect resolution, an HTTP error or timeout, parsing, and summary generation can change the details shown on that entry. They cannot decide whether the reader gets to keep it.
+
+This is an owner requirement from 2026-12-17. Upload → Link reported a Beehiiv link as saved after only dispatching a command. The resolver exhausted its retries and the reader had no card. A regression test for each save entry point must hold the enrichment worker stopped, save a valid URL and read the entry through the normal queue, then exhaust retries and read the same entry again. A later successful resolution must preserve the reader's state and respect intervening removals. [Incident and release gate](./projects/hutch/docs/queue-save-durability-review.md)
+
 ### Imports are self-serve and public
 
 Importing is a top-of-funnel acquisition path: it is reachable **logged out**, not gated behind auth. Do **not** restore the removed "Import Your Data" landing-page card.
@@ -97,6 +103,24 @@ The Gmail newsletters page and every regular readlist's Preferences tab show the
 
 A discovery now starts in three cases only: the hidden load-triggered start the Gmail page renders while the connected mailbox has no discovery at all (grep the Gmail page component for `hx-trigger="load"`); the reader's own "Load senders" button on either surface; and the OAuth callback, when a scan was paused waiting for the reader to re-authorise. A new sender reaches both surfaces through the monitor's observations within six hours. Do not restore a load-triggered start, add a time-based refresh, or start a discovery from the Preferences tab to "keep the list fresh".
 
+### The Newsletters filter reads the save row, never the inbox
+
+On 2026-12-11 the owner reported that the readlist's Newsletters filter with Select all, and bulk actions on that selection, took a long time. The filter did not query saved articles. It walked the reader's inbox and joined four tables one point read at a time (emails, their links, each link's canonical identity, the save row), once for the listing and again for the count: about 30,000 sequential reads for 1,000 emails of 30 links, against a 30-second web timeout. Bulk preparation took one worker step per inbox email. These are counts from the code; nothing was timed in production.
+
+Newsletters is now an origin, like Bulk and Unknown, read from the reader's own rows in `hutch-user-articles`:
+
+| Rule | Where to find it |
+|---|---|
+| Every save attempt whose origin is a newsletter email adds its sender to the row's `emailSenders` string set, as a separate conditional write after the save. It runs whether or not the save wrote, because a save is skipped exactly when the row already exists | Grep the article store for `ADD emailSenders` |
+| A row counts for a sender when its `emailSenders` or its email `provenance` names a selected sender. The listing, its total and bulk preparation all apply this one domain rule | Grep the domain package's non-test sources for `emailSenders` |
+| The listing and its total come from one pass over the reader's partition, and a bulk action on the selection pages the same index with the same filter | Grep the workspace's non-test sources for `attribute_exists(emailSenders)` and follow the constant that holds it |
+
+**Owner decisions, 2026-12-11.** An article counts for a sender when a save from that sender's email reached it; one the reader saved another way that a newsletter merely links does not. There is no backfill: a save made before `emailSenders` existed counts only through its own `provenance`, so a second sender's claim on it, and an article re-saved by hand after the newsletter saved it, are not listed.
+
+**Guards:** the article-store contract test named for a newsletter save recording its sender runs every email-save producer of both stores against a row that already exists. The bulk preparation tests and the DynamoDB Local bulk script prepare a sender selection from save rows.
+
+Do not read the inbox tables to answer a readlist filter or to prepare a bulk selection, do not add an email save path that skips the sender stamp, and do not backfill or restore the walk to recover the older saves without the owner's decision. A filter that one pass over the reader's rows cannot answer first writes what it needs onto the row at save time.
+
 ### The Gmail credentials table lives only while its KMS key does
 
 The table that holds Gmail refresh tokens is encrypted under a customer-managed KMS key created beside it (grep the hutch infra for `hutch-gmail-credentials-key`), for CASA 4.1.3 and 6.7.1. AWS makes the table inaccessible when that key is disabled or scheduled for deletion, and archives it after seven days. Every connected mailbox then stops syncing, and a regular readlist's Preferences tab fails for every signed-in reader, because the web app reads this table there (a Smart Readlist's tab does not) whether or not the reader connected Gmail. Never disable the key, and never remove the key resource while the table's `SSEDescription` names it. To go back to the AWS-owned key, first deploy `serverSideEncryption: { enabled: false }` with the key kept, confirm `SSEDescription` is gone, and only then remove the key; do not `git revert` the commit that added the key, and never apply a preview that deletes the key and shows no change to the table.
@@ -175,6 +199,8 @@ An article's body is shared by everyone who saves its URL and is replaced whenev
 ChatGPT readers call the tool definitions OpenAI's plugin directory published from its last successful scan of our MCP server, not our live `tools/list`, and the scan runs on an OAuth grant of its own. Changing a tool, the scan's credential, the OAuth code, `ANALYTICS_SALT` or the OAuth table is governed by the [MCP skill](./.claude/skills/mcp/SKILL.md), whose guards refuse the dangerous change and name the approval each needs. The [MCP scanner runbook](./projects/hutch/docs/mcp-scanner-runbook.md) has the operations.
 
 ### A DeepSeek dead letter is kept to be redriven
+
+Use the [dead-letter triage skill](./.claude/skills/dead-letter-triage/SKILL.md) for SQS DLQ alarms, investigations and redrives across Readplace.
 
 **Read the row first.** In the 30 days to 2026-10-24 every judge and summary dead letter moved on without a redrive: of 31 judge rows, 27 were ready on 2026-10-24 and 4 had failed again with a parse error, and the 3 summary rows settled. A late redrive is therefore usually stale. Before you redrive a message, read its article row, and delete the message instead when the row has already moved on. SQS cannot edit a message on the way back, so a redrive runs the old command against the row as it is now.
 

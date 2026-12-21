@@ -16,6 +16,12 @@ export const enUS = {
 		title: "Bulk Action",
 		source: "Sources",
 		clear: "Clear all",
+		applied: "Applied filters",
+		appliesTo: "Applies to",
+		progress: {
+			processed: "Processed {done} of {total}",
+			percent: "{percent}% complete",
+		},
 		newsletterFrom: "Newsletter from {sender}",
 		newslettersFrom: "Newsletters from {count} senders",
 		allSenders: "All newsletter senders",
@@ -182,6 +188,8 @@ export const enUS = {
 		filtersTicked: "Filters ({count})",
 		readingTime: "Reading time",
 		savedDate: "Saved date",
+		time: { under5: "Under 5 min", from5To10: "5–10 min", from10To20: "10–20 min", over20: "20+ min" },
+		saved: { today: "Today", week: "This week", month: "This month", older: "Older" },
 		placeholder: "Search by title or site",
 		allSources: "Submit to search all sources in this tab by title or site",
 		shownFrom: "Results shown from {source}.",
@@ -211,6 +219,11 @@ export const enUS = {
 		saved: "Preferences saved",
 		seoDescription: "Your saved articles readlist.",
 		seoTitle: "{readlist} — Readplace",
+	},
+	readlistGone: {
+		title: "This readlist no longer exists",
+		body: "Go back to see your other readlists.",
+		seoTitle: "Readlist not found — Readplace",
 	},
 	readlistFilters: {
 		apply: "Apply filters",
@@ -322,11 +335,30 @@ export const enUS = {
 			title: "Remove this article from this readlist?",
 			body: "Removing your last saved copy can permanently delete its highlights and notes. Saving the article again won't restore them.",
 			never: "Delete and skip future confirmations",
-			neverHelp: "This also skips the question when you delete other articles from a readlist or the reader.",
+			neverHelp: "This skips the question only when you delete an article from one readlist.",
+		},
+	},
+	readerDelete: {
+		label: "Delete from EVERY readlist",
+		confirm: {
+			title: "Delete from every readlist?",
+			body: "You'll permanently lose your highlights and notes, even if you save this article again.",
+			commit: "Ok",
+			never: "Ok, don't ask again",
+			neverHelp: "“Ok, don't ask again” turns off this warning for future deletions from the reader.",
 		},
 	},
 	readlistSaveLimit: {
 		formError: "You've reached today's limit for new saves.",
+		remaining: {
+			one: "You have {count} free save left today.",
+			other: "You have {count} free saves left today.",
+		},
+		reset: "Your allowance resets at {at}.",
+		resetBefore: "Your allowance resets at",
+		resetAfter: ".",
+		plans: "View plans",
+		account: "Account",
 	},
 	readlistSubscription: {
 		trialStatus: {
@@ -409,6 +441,7 @@ export const enUS = {
 		paused: {
 			title: "Smart matching is paused",
 			body: "Smart Readlists are part of a paid plan. Upgrade to match new saves again, or untick the box above to make this a regular readlist.",
+			notIncludedBody: "Smart matching isn't included in your plan. Untick the box above to make this a regular readlist.",
 		},
 	},
 	readlistPage: {
@@ -462,6 +495,8 @@ export const enUS = {
 	readlistCard: {
 		moreOptions: "More options for {title}",
 		processing: "Processing",
+		linkSaved: "Your link is saved. Readplace couldn't open it.",
+		openOriginal: "Open original link",
 		uploadAgain: "Upload again",
 		readTime: {
 			minutes: "{minutes} min read",
@@ -593,6 +628,7 @@ export const enUS = {
 		unknownReadlist: "That readlist no longer exists.",
 		nameTakenTooLong: "You already have a readlist with that name, and it's too long to number. Try a shorter one.",
 		unknownArticle: "That article isn't in this readlist.",
+		unknownDestination: "That readlist can't receive these articles. Choose another one.",
 	},
 	readlistFlash: {
 		markedRead: "Marked as read",

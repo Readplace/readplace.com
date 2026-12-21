@@ -147,6 +147,9 @@ class AppSessionTest {
 				uploads,
 				UnseenSave(folder.newFolder()),
 				DiscoveryHttpCache(folder.newFolder()),
+				object : PurgeableUploadQueue {
+					override fun purgeAll() = Unit
+				},
 			),
 			offlineReading = OfflineReadlistSnapshot(offlineFiles, ioDispatcher, now = { Instant.EPOCH }, diagnostics = {}),
 			sloganDiagnostics = SloganDiagnostics { },

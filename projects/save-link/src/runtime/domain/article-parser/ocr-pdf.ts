@@ -3,7 +3,9 @@ import type { ExtractPdf, ExtractPdfMetadata, ParsedPdfScope, PdfExtractResult }
 import { deriveTitleFromUrl, escapeHtmlText, MAX_PDF_BYTES, MAX_PDF_PAGES } from "@packages/crawl-article";
 import type { Logger } from "@packages/logger";
 import { retriable } from "@packages/retriable";
-import { OcrImageTooLarge } from "../pdf-page-ocr/pdf-page-ocr-output";
+import { restoreNativeLayout } from "./restore-native-layout";
+import { retryPage } from "./retry-ocr";
+import { OcrImageTooLarge, type RecognizedPage } from "../pdf-page-ocr/pdf-page-ocr-output";
 import { normalizeUnknownError } from "./normalize-error";
 import { sanitizeFragment } from "./sanitize-fragment";
 import type { FindParsedPdf, KeepParsedPdf } from "./parsed-pdf.types";
@@ -147,7 +149,7 @@ export function initOcrPdf(deps: {
 
 	return async ({ buffer, url, scope, chargeOcrPages, onProgress }): Promise<PdfExtractResult> => {
 		const t0 = Date.now();
-		logger.info(`[ocr-pdf] start url=${url} bytes=${buffer.length}`);
+		logger.info(`[ocr-pdf] start bytes=${buffer.length}`);
 
 		if (scope.kind === "account") {
 			const stored = await findStoredParse(scope);
@@ -200,22 +202,35 @@ export function initOcrPdf(deps: {
 		try {
 			const staged = await stagePdf(buffer);
 			try {
-				const outcomes = await mapWithConcurrency(
+				const firstPass = await mapWithConcurrency(
 					chunks,
 					concurrency,
 					async (pageIndices): Promise<ChunkOutcome> => {
 						const chunkStart = Date.now();
-						const result = await invokePageOcrWithRetry({ pdfS3Key: staged.key, pageIndices, dpi });
+						const result = await invokePageOcrWithRetry({ pdfS3Key: staged.key, pageIndices, dpi, layout: true });
 						if (!result.ok) {
 							return { ok: false, pageIndices, error: result.error };
 						}
 						logger.info(`[ocr-pdf] chunk pages=[${pageIndices.join(",")}] done dt=${Date.now() - chunkStart}ms chars=${result.html.length} total=${Date.now() - t0}ms`);
 						completedParts += 1;
 						onProgress?.({ partIndex: completedParts, partCount, stage: "comprehensive-extracting" });
-						return { ok: true, pageIndices, html: result.html };
+						return { ...result, pageIndices };
 					},
 				);
 
+				const pages = firstPass.map(outcome => outcome.ok ? outcome : undefined);
+				const outcomes = await mapWithConcurrency(firstPass, concurrency, async (outcome, index): Promise<ChunkOutcome> => {
+					if (!outcome.ok) return outcome;
+					const { pageIndices } = outcome;
+					const chosen = await retryPage({
+						page: outcome, pages, index,
+						invoke: async script => {
+							const retry = await invokePageOcr({ pdfS3Key: staged.key, pageIndices, dpi, layout: true, script });
+							return retry.ok ? retry : undefined;
+						},
+					});
+					return { ...chosen, ok: true, pageIndices };
+				});
 				const successCount = outcomes.filter((o) => o.ok).length;
 				const successRatio = successCount / partCount;
 				if (successRatio < partialSuccessThreshold) {
@@ -245,16 +260,17 @@ export function initOcrPdf(deps: {
 				// partial-success threshold above (Tesseract already produced
 				// usable text for this chunk).
 				const originalTexts: Array<string | null> = outcomes.map((outcome) =>
-					outcome.ok ? joinParagraphsAsText(extractTesseractParagraphs(outcome.html)) : null,
+					outcome.ok && !outcome.positioned ? joinParagraphsAsText(extractTesseractParagraphs(outcome.html)) : null,
 				);
+				const cleaningCount = originalTexts.filter(text => text !== null).length;
 				const cleanedTexts: Array<string | null> = new Array(outcomes.length).fill(null);
 				let cleanupCompletedParts = 0;
 				// Signal the stage transition before the cleanup fan-out so the
 				// orchestrator's `markCrawlStage` advances past "extracting" the
 				// moment Tesseract finishes, even if cleanup itself takes minutes.
-				onProgress?.({ partIndex: 0, partCount, stage: "comprehensive-cleaning" });
+				if (cleaningCount) onProgress?.({ partIndex: 0, partCount: cleaningCount, stage: "comprehensive-cleaning" });
 				await mapWithConcurrency(outcomes, cleanupConcurrency, async (outcome, index) => {
-					if (!outcome.ok) return;
+					if (!outcome.ok || outcome.positioned) return;
 					const originalText = originalTexts[index];
 					assert(originalText !== null, "ok outcome must produce non-null originalText");
 					const cleanupResult = await invokePageLlmCleanup({
@@ -270,7 +286,7 @@ export function initOcrPdf(deps: {
 						cleanedTexts[index] = originalText;
 					}
 					cleanupCompletedParts += 1;
-					onProgress?.({ partIndex: cleanupCompletedParts, partCount, stage: "comprehensive-cleaning" });
+					onProgress?.({ partIndex: cleanupCompletedParts, partCount: cleaningCount, stage: "comprehensive-cleaning" });
 				});
 
 				// Stage 2 — document diff review. Single sync invoke with every
@@ -281,7 +297,7 @@ export function initOcrPdf(deps: {
 				// the final text — same fall-back as if Stage 2 had been disabled.
 				const reviewInputPages = outcomes
 					.map((outcome, index) => ({ outcome, index }))
-					.filter(({ outcome }) => outcome.ok)
+					.filter(({ outcome }) => outcome.ok && !outcome.positioned)
 					.map(({ outcome, index }) => {
 						const originalText = originalTexts[index];
 						const cleanedText = cleanedTexts[index];
@@ -333,14 +349,19 @@ export function initOcrPdf(deps: {
 						htmlByPageIndex.set(page.pageIndex, rewrapAsTesseractHtml(finalText));
 					}
 					htmlConvertCompletedParts += 1;
-					onProgress?.({ partIndex: htmlConvertCompletedParts, partCount, stage: "comprehensive-cleaning" });
+					onProgress?.({ partIndex: htmlConvertCompletedParts, partCount: cleaningCount, stage: "comprehensive-cleaning" });
 				});
 
-				const fragments = outcomes.map((outcome) => {
+				const nativeHtml = restoreNativeLayout(outcomes.map(outcome =>
+					outcome.ok && outcome.positioned ? outcome : undefined,
+				));
+				const fragments = outcomes.map((outcome, index) => {
 					if (!outcome.ok) return renderFailedChunkPlaceholder(outcome.pageIndices);
-					const html = htmlByPageIndex.get(outcome.pageIndices[0]);
+					const html = outcome.positioned
+						? nativeHtml.get(index) ?? outcome.html
+						: htmlByPageIndex.get(outcome.pageIndices[0]);
 					assert(html !== undefined, "ok outcome must have html after stage 3");
-					return html;
+					return sourceMarker(outcome, outcome.pageIndices[0] + 1) + html;
 				});
 
 				// Insert a class-tagged <hr> between adjacent chunk fragments so
@@ -350,7 +371,8 @@ export function initOcrPdf(deps: {
 				// strictly *between* pages — no leading/trailing rule. The
 				// document-level sanitiser allows `class` on <hr>, so the
 				// marker survives the final defensive pass.
-				const combined = fragments.map((t) => t.trim()).filter((t) => t.length > 0).join(PAGE_BREAK_HTML);
+				const combined = fragments.map((t) => t.trim()).filter((t) => t.length > 0)
+					.map(fragment => `<section>${fragment}</section>`).join(PAGE_BREAK_HTML);
 				if (combined.length === 0) {
 					return { kind: "failed", reason: "OCR returned no text across all batches" };
 				}
@@ -388,8 +410,14 @@ export function initOcrPdf(deps: {
 type AccountScope = Extract<ParsedPdfScope, { kind: "account" }>;
 
 type ChunkOutcome =
-	| { ok: true; pageIndices: readonly number[]; html: string }
+	| ({ ok: true; pageIndices: readonly number[] } & RecognizedPage)
 	| { ok: false; pageIndices: readonly number[]; error: Error };
+
+function sourceMarker({ needsImage, recognition: scan }: RecognizedPage, page: number): string {
+	if (needsImage || (scan && (scan.letters < 300 || scan.confidence < 60))) return `<p class="pdf-source">${page}</p>`;
+	if (scan?.uncertainLayout) return `<p class="pdf-source pdf-layout">${page}</p>`;
+	return "";
+}
 
 function collectFailedPages(outcomes: readonly ChunkOutcome[]): number[] {
 	const failed: number[] = [];

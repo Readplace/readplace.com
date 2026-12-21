@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ARTICLE_HIGHLIGHT_ID_PREFIX, HighlightIdSchema } from "@packages/domain/article";
 import { VIEW_HIGHLIGHT_LIMIT, VIEW_HIGHLIGHT_MAX_TEXT_LENGTH } from "@packages/domain/article/highlight";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { CLICK_SURFACES, render, renderConfirmPopover, withClickSurface, withInternalTracking } from "@packages/web-shell";
 import {
@@ -26,7 +26,7 @@ import {
 } from "../../shared/article-body/highlights/highlight-toolbar.component";
 import { VIEW_HIGHLIGHTS_EVENT_PATH, VIEW_HIGHLIGHTS_KEEP_PATH } from "./view-highlights-paths";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const CARD_TEMPLATE = readFileSync(join(__dirname, "view-highlights.template.html"), "utf-8");
 
@@ -71,7 +71,7 @@ function renderKeepForm(input: { articleUrl: string; placement: "popover" | "inl
 		inlineId: INLINE_KEEP_FORM_ID,
 		popoverId: input.placement === "popover" ? VIEW_HIGHLIGHTS_POPOVER_ID : undefined,
 		autofocus: input.placement === "popover",
-		maxLength: VIEW_HIGHLIGHT_MAX_TEXT_LENGTH.toLocaleString(DEFAULT_LOCALE),
+		maxLength: VIEW_HIGHLIGHT_MAX_TEXT_LENGTH.toLocaleString(currentReaderLocale()),
 	}).trim();
 }
 

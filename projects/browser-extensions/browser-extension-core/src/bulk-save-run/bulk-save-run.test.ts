@@ -68,6 +68,23 @@ function runWith(links: RunLink[], overrides: Partial<BulkSaveRun> = {}): BulkSa
 }
 
 describe("parseBulkSaveRuns", () => {
+	it("retains only this run's latest notice across chunks and reopening the popup", () => {
+		const run = runWith([link("a", "sending", "job-a"), link("b", "sending", "job-b")]);
+		const settled = { kind: "settled" as const, tooBigMb: null, outcome: { state: "saved" as const } };
+		const low = { messages: [{ type: "warning" as const, content: { type: "text/html", body: "One left." } }] };
+		const exhausted = {
+			messages: [{ type: "warning" as const, content: { type: "text/html", body: "None left." } }],
+			related: { title: "View plans", href: "https://readplace.com/choose" },
+		};
+		const first = applyLinkEvents(run, [{ ...settled, url: "a", jobId: JOB_A, notice: low }]);
+		expect(first.notice).toEqual(low);
+		const last = applyLinkEvents(first, [
+			{ ...settled, url: "b", jobId: JOB_B, notice: exhausted },
+			{ ...settled, url: "c", jobId: JOB_C, notice: low },
+		]);
+		expect(parseBulkSaveRuns([last])[0].notice).toEqual(exhausted);
+	});
+
 	it("keeps the well-formed runs and drops a malformed or windowless entry", () => {
 		const good = runWith([capturing("https://example.com/a")]);
 		const { windowId: _windowId, ...windowless } = good;

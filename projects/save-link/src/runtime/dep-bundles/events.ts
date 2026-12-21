@@ -10,6 +10,7 @@ import {
 	type CrawlTrigger,
 	SimpleCrawlUnsupportedEvent,
 	type SimpleCrawlUnsupportedDetail,
+	type StagedPdfReference,
 } from "@packages/infra-components";
 import type { CandidateReference } from "../domain/select-content/list-available-tier-sources";
 import { type DispatchGenerateSummary, initGenerateSummaryDispatch } from "./generate-summary-dispatch";
@@ -30,6 +31,7 @@ export type EmitSimpleCrawlUnsupported = (params: {
 	saveAttemptId: SaveAttemptId;
 	candidates?: CandidateReference[];
 	finalUrl?: string;
+	stagedPdf?: StagedPdfReference;
 }) => Promise<void>;
 
 export type EventsDepBundle = {
@@ -60,7 +62,7 @@ export function initEventsDepBundle(deps: {
 export function initEmitSimpleCrawlUnsupported(deps: {
 	publishEvent: PublishEvent;
 }): EmitSimpleCrawlUnsupported {
-	return ({ url, unsupportedReason, userId, trigger, previousBodyHash, saveAttemptId, candidates, finalUrl }) =>
+	return ({ url, unsupportedReason, userId, trigger, previousBodyHash, saveAttemptId, candidates, finalUrl, stagedPdf }) =>
 		deps.publishEvent(SimpleCrawlUnsupportedEvent, {
 			url,
 			unsupportedReason,
@@ -70,5 +72,6 @@ export function initEmitSimpleCrawlUnsupported(deps: {
 			saveAttemptId,
 			candidates,
 			finalUrl,
+			stagedPdf,
 		});
 }

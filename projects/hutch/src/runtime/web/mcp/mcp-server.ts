@@ -26,7 +26,9 @@ import {
 } from "./tool-definitions";
 import type { McpServerDeps, McpToolCallRecord, McpHandshakeRecord, McpRequestContext } from "./mcp-ports.types";
 import { type JsonRpcId, type JsonRpcResponse, EnvelopeSchema, InitializeParams, ToolCallParams, isRecord, extractId, success, failure } from "./json-rpc";
-import { type McpToolEntry, toolError, initToolOutputs } from "./tool-result";
+import type { AllowanceNotice } from "@packages/domain/rate-limit";
+import { withInternalTracking } from "@packages/web-shell";
+import { type MeteredResult, fitOneMcpResponse, type McpToolEntry, toolError, initToolOutputs } from "./tool-result";
 import { initSaveLinkTool, submittedSaveUrl } from "./tools/save-link.tool";
 import { initReadlistTools, requestedSortOrder } from "./tools/readlist.tools";
 import { initArticleReadTools } from "./tools/article-read.tools";
@@ -71,7 +73,7 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 			capabilities: { tools: { listChanged: false } },
 			serverInfo: MCP_SERVER_INFO,
 			instructions:
-				"save_link adds a URL to the user's Readplace reading list; list_readlist_articles lists saved articles, each with an id you pass to get_article (metadata) and get_article_content (reader HTML). Each article's url opens its private Readplace reader view. A user can keep several readlists: list_readlists returns each one's opaque id and name, and readlist arguments take that id exactly as returned — never a name you inferred, never an id from another conversation. list_readlist_articles with no readlist lists every saved article once, combined across all the reader's readlists; pass a readlist id (including All) to list only that one. Pass readlists to save_link to file a new save into several at once. All receives every save, but an article removed from All can still belong to another readlist. add_to_readlist files an article that is already saved using either a readlist id or create_name, which reuses an existing name or creates it. create_readlist makes a new one under a name the user chooses. mark_as_read and mark_as_unread really change the readlist: mark_as_read takes one saved article out of the unread list while it stays saved, and mark_as_unread is its undo, so use them when the user has read the piece or asks you to — but a summary you produced is not the same as the user reading it, so never mark an article read just because you fetched or summarised it. Deleting is the one thing you cannot do: get_article_deletion_steps changes nothing and only returns instructions for the user to remove the article themselves in the Readplace app, because a stray delete costs them something they meant to read. list_highlights returns the user's highlights and notes for one article; create_highlight highlights a passage the user asks you to keep, quoted exactly from get_article_content, never one you chose yourself. Editing or deleting a highlight happens in the reader's Highlights rail in the Readplace app; get_article_deletion_steps is about whole articles.",
+				"save_link adds a URL to the user's Readplace reading list; list_readlist_articles lists saved articles, each with an id you pass to get_article (metadata) and get_article_content (reader HTML). Each article's url opens its private Readplace reader view. A user can keep several readlists: list_readlists returns each one's opaque id and name, and readlist arguments take that id exactly as returned — never a name you inferred, never an id from another conversation. list_readlist_articles with no readlist lists every saved article once, combined across all the reader's readlists; pass a readlist id (including All) to list only that one. Pass readlists to save_link to file a new save into several at once. All receives every save, but an article removed from All can still belong to another readlist. add_to_readlist files an article that is already saved using either a readlist id or create_name, which reuses an existing name or creates it. create_readlist makes a new one under a name the user chooses. mark_as_read and mark_as_unread really change the readlist: mark_as_read takes one saved article out of the unread list while it stays saved, and mark_as_unread is its undo, so use them when the user has read the piece or asks you to — but a summary you produced is not the same as the user reading it, so never mark an article read just because you fetched or summarised it. Deleting is the one thing you cannot do: get_article_deletion_steps changes nothing and only returns instructions for the user to remove the article themselves in the Readplace app, because a stray delete costs them something they meant to read. list_highlights returns the user's highlights and notes for one article; create_highlight highlights a passage the user asks you to keep, quoted exactly from get_article_content, never one you chose yourself. Editing or deleting a highlight happens in the reader's Highlights rail in the Readplace app; get_article_deletion_steps is about whole articles. Report allowance notices once per batch using the latest count for each allowance. Distinguish a last successful call from a refusal.",
 		};
 	}
 
@@ -208,18 +210,46 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 			}
 		}
 
+		let calls: AllowanceNotice | undefined;
+		function respond({ saveNotice: saves, ...result }: MeteredResult): JsonRpcResponse {
+			if (!calls && !saves) return success(id, result);
+			const lines: string[] = [];
+			if (saves) lines.push(`New saves left today: ${saves.remaining}. Resets ${saves.resetsAt}.`);
+			if (calls) lines.push(`Tool calls left today: ${calls.remaining}. Resets ${calls.resetsAt}.`);
+			const allowances = { saves, calls };
+			const exhausted = saves?.remaining === 0 || calls?.remaining === 0;
+			const links: { title: string; href: string }[] = [];
+			if (exhausted) {
+				const href = new URL(withInternalTracking("/free-read-it-later-app", { source: "mcp", content: "daily-limits" }), deps.appOrigin).href;
+				links.push({ title: "Plan limits", href });
+				lines.push(`Plan limits: ${href}`);
+			}
+			function annotated(reply: MeteredResult): MeteredResult {
+				const payload = isRecord(reply.structuredContent) ? reply.structuredContent : {};
+				return {
+					...reply,
+					content: [...reply.content, { type: "text", text: lines.join(" ") }],
+					structuredContent: { ...payload, allowances, ...(exhausted && { links }) },
+				};
+			}
+			// The article can fit on its own but cross the response cap with the notice.
+			const full = annotated(result);
+			const fitted = fitOneMcpResponse(full);
+			return success(id, fitted === full ? full : annotated(fitted));
+		}
 		if (access.state === "ok" && access.dailyLimited) {
-			const allowance = await deps.consumeRateLimit({ bucket: "mcp-call", key: context.userId, rule: deps.mcpCallRule });
-			if (!allowance.allowed) {
+			const allowance = await deps.claimRateLimitUnits({ bucket: "mcp-call", requested: 1, key: context.userId, rule: deps.mcpCallRule });
+			calls = allowance.notice;
+			if (!allowance.granted) {
 				record(MCP_TOOL_OUTCOMES.dailyLimit);
-				return success(id, toolError("You've reached today's limit of tool calls. Try again tomorrow."));
+				return respond(toolError("You've reached today's limit of tool calls. Try again tomorrow."));
 			}
 		}
 
 		const result = await entry.run(rawArgs, context);
 
 		record(result.isError ? MCP_TOOL_OUTCOMES.error : MCP_TOOL_OUTCOMES.ok);
-		return success(id, result);
+		return respond(result);
 	}
 
 	return {

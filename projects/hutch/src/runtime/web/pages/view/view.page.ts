@@ -1,3 +1,4 @@
+import { isNativeSurface, WEB_SURFACE } from "@packages/web-shell";
 import { type ReaderSectionRequest, requestedReaderSection } from "../../shared/article-body/reader-slot/section-pages";
 import { generatedContentOf } from "../../generated-content-of";
 import assert from "node:assert";
@@ -42,9 +43,9 @@ import { rateLimitKeyFromRequest, sendRateLimited } from "../../middleware/rate-
 import { ANALYTICS_EVENTS, SAVE_SURFACE_QUERY, SAVE_SURFACES, STREAMS } from "@packages/web-analytics";
 import { CLICK_SURFACES, wantsMarkdown, htmlToMarkdown, buildMarkdownFrontmatter, MarkdownPage, NotFoundPage, requireCspNonce, sendComponent, withClickSurface, withInternalTracking } from "@packages/web-shell";
 import { FreshForComponent } from "../../conditional-get";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
-import { FIRST_DAYS_STATEMENT, FREE_PLAN_STATEMENT } from "../../price-statement";
+import { firstDaysStatement, freePlanStatement } from "../../price-statement";
 import { DOWNLOAD_GUIDE_POPOVER_ID } from "../../shared/download-guide/download-guide.component";
 
 import { Base } from "../../base.component";
@@ -56,7 +57,6 @@ import {
 	isExtensionInstalled,
 } from "../../onboarding/extension-install";
 import { setLastViewUrl } from "../../last-view";
-import { isNativeSurface } from "../../onboarding/native-client";
 import { buildSaveTip } from "../../shared/save-tip/save-tip.component";
 import { markSaveTipSeen, saveTipState, type SaveTipState } from "../../shared/save-tip/save-tip";
 import { initArticleReader } from "../../shared/article-reader/article-reader";
@@ -102,6 +102,8 @@ import {
 } from "./view.component";
 import type { LogError } from "@packages/logger";
 import type { SaveOnFirstVisit } from "./first-visit-save.types";
+import type { AllowanceNotice } from "@packages/domain/rate-limit";
+import { renderDailySaveNotice, takeDailySaveNotice } from "../readlist/daily-save-notice";
 import { initEpubStatusRoute } from "./epub-status/epub-status.page";
 import type { DownloadEmphasis } from "../../shared/article-body/reader-actions/reader-actions.component";
 
@@ -145,6 +147,7 @@ export interface ViewDependencies {
 	getEffectiveAccess: GetEffectiveAccess;
 	isDailyLimited: (access: EffectiveAccess) => boolean;
 	claimDailySaves: ClaimDailySaves;
+	dailySaveWindowSeconds: number;
 	viewCrawlRateLimit: RateLimitRule;
 	viewCrawlSignedInRateLimit: RateLimitRule;
 	now: () => Date;
@@ -214,7 +217,7 @@ function saveAction(input: {
 	};
 }
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const FOUNDER_POST_HOSTS: readonly string[] = ["fagnerbrack.com", "www.fagnerbrack.com"];
 
@@ -285,26 +288,30 @@ function endCtaActionsFor(input: {
 	];
 }
 
-const PASTE_ANOTHER_ACTION: ViewAction = {
-	key: "paste-another-link",
-	name: t("view.actions.pasteAnother.name"),
-	shortName: t("view.actions.pasteAnother.shortName"),
-	href: withInternalTracking("/", {
-		source: "view-article",
-		content: "paste-another-link",
-		term: CLICK_SURFACES.readerPublic,
-	}),
-	variant: "neutral",
-};
+function pasteAnotherAction(): ViewAction {
+	return {
+		key: "paste-another-link",
+		name: t("view.actions.pasteAnother.name"),
+		shortName: t("view.actions.pasteAnother.shortName"),
+		href: withInternalTracking("/", {
+			source: "view-article",
+			content: "paste-another-link",
+			term: CLICK_SURFACES.readerPublic,
+		}),
+		variant: "neutral",
+	};
+}
 
-const PUBLIC_VIEW_BACK_LINK = {
-	topHref: withInternalTracking("/queue", {
-		source: "view-article",
-		content: "back-to-queue",
-		term: CLICK_SURFACES.readerPublic,
-	}),
-	label: t("view.actions.backToReadlist"),
-} as const;
+function publicViewBackLink(): { topHref: string; label: string } {
+	return {
+		topHref: withInternalTracking("/queue", {
+			source: "view-article",
+			content: "back-to-queue",
+			term: CLICK_SURFACES.readerPublic,
+		}),
+		label: t("view.actions.backToReadlist"),
+	};
+}
 
 function readerPublicInstallUrl(req: Request): string | undefined {
 	const url = extensionInstallUrlIfMissing(req);
@@ -368,7 +375,7 @@ function handleViewRoot(deps: ViewDependencies) {
 	};
 }
 
-type FirstVisitProceeds = { articleUrl: string; existing: GlobalArticleData | null };
+type FirstVisitProceeds = { articleUrl: string; existing: GlobalArticleData | null; notice?: AllowanceNotice };
 
 type FirstVisitWaits = { articleUrl: string; retryAfterSeconds: number };
 
@@ -378,7 +385,7 @@ export type FirstVisitOutcome =
 	| ({ kind: "existing" } & FirstVisitProceeds)
 	| ({ kind: "started" } & FirstVisitProceeds)
 	| ({ kind: "limited" } & FirstVisitWaits)
-	| ({ kind: "daily-limited" } & FirstVisitWaits)
+	| ({ kind: "daily-limited"; notice?: AllowanceNotice } & FirstVisitWaits)
 	| { kind: "unresolved" }
 	| { kind: "purged" };
 
@@ -397,6 +404,7 @@ export function initStartFirstVisit(deps: ViewDependencies): StartFirstVisit {
 		if (req.method === "HEAD" || isPrefetchRequest(req)) return { kind: "skipped", articleUrl, existing };
 		if (isPubliclyWithheld(articleUrl)) return { kind: "withheld", articleUrl, existing };
 		let started = false;
+		let notice: AllowanceNotice | undefined;
 		let wrapperCandidatesQueued = false;
 		const locallyUnwrapped = unwrapWrapperUrl(validatedUrl);
 		const unwrapsToPlainOriginal =
@@ -438,10 +446,11 @@ export function initStartFirstVisit(deps: ViewDependencies): StartFirstVisit {
 				}
 				if (existing?.purgedAt) return { kind: "purged" };
 				if (meteredUserId !== undefined && (!existing || identity.contentSourceUrl !== undefined)) {
-					const claim = await deps.claimDailySaves({ userId: meteredUserId, urls: [articleUrl] });
+					const claim = await deps.claimDailySaves({ userId: meteredUserId, urls: [articleUrl], reserve: true });
+					notice = claim.notice;
 					if (claim.refused.length > 0) {
 						assert(claim.retryAfterSeconds !== undefined, "a refused daily-save claim carries Retry-After");
-						return { kind: "daily-limited", articleUrl, retryAfterSeconds: claim.retryAfterSeconds };
+						return { kind: "daily-limited", articleUrl, retryAfterSeconds: claim.retryAfterSeconds, notice };
 					}
 				}
 				wrapperCandidatesQueued = identity.contentSourceUrl !== undefined;
@@ -458,7 +467,7 @@ export function initStartFirstVisit(deps: ViewDependencies): StartFirstVisit {
 			}
 		}
 		if (existing !== null && !wrapperCandidatesQueued && !isPrefetchOrBot(req)) await deps.requestStaleCheck({ url: articleUrl, requester: staleCheckRequesterOf(req) });
-		return started ? { kind: "started", articleUrl, existing } : { kind: "existing", articleUrl, existing };
+		return started ? { kind: "started", articleUrl, existing, notice } : { kind: "existing", articleUrl, existing };
 	};
 }
 
@@ -491,9 +500,9 @@ function initSaveOnFirstVisit(deps: ViewDependencies, startFirstVisit: StartFirs
 					{ req, path, status: 429, code: SAVE_REFUSAL_CODES.dailySaveLimit, client: saveClientOf(req) },
 				),
 			);
-			return { kind: "daily-save-limited", retryAfterSeconds: visit.retryAfterSeconds };
+			return { kind: "daily-save-limited", retryAfterSeconds: visit.retryAfterSeconds, notice: visit.notice };
 		}
-		return { kind: "proceed", articleUrl: visit.articleUrl, existing: visit.existing };
+		return { kind: "proceed", articleUrl: visit.articleUrl, existing: visit.existing, notice: visit.notice };
 	};
 }
 
@@ -612,7 +621,7 @@ function handleViewArticle(
 		}
 		if (save.kind === "daily-save-limited") {
 			res.set("Retry-After", String(save.retryAfterSeconds));
-			sendComponent(req, res, Base(ViewDailySaveLimitPage(), await deps.buildBannerState(req)));
+			sendComponent(req, res, Base(ViewDailySaveLimitPage(renderDailySaveNotice(req, save.notice, "details")), await deps.buildBannerState(req)));
 			return;
 		}
 		articleUrl = save.articleUrl;
@@ -669,7 +678,7 @@ function handleViewArticle(
 				? {
 						heading: t("view.endCta.heading"),
 						signedByFounder: isFounderPost(articleUrl),
-						lines: [FREE_PLAN_STATEMENT, FIRST_DAYS_STATEMENT],
+						lines: [freePlanStatement(), firstDaysStatement()],
 						actions: endCtaActionsFor({ articleUrl, guide: epubDownloadGuide, leadsWithEpub, epubSend }),
 					}
 				: undefined;
@@ -710,7 +719,7 @@ function handleViewArticle(
 			clickSurface: CLICK_SURFACES.readerPublic,
 		});
 		const actions: ViewAction[] = [
-			PASTE_ANOTHER_ACTION,
+			pasteAnotherAction(),
 			...(isPrivateItemUrl(articleUrl)
 				? []
 				: [
@@ -746,12 +755,13 @@ function handleViewArticle(
 					epubDownloadHref: state.content === undefined || !epubOffered ? undefined : viewEpubHref({ articleUrl, utmSource: "view-article" }),
 					epubDownloadGuide,
 					epubDownloadEmphasis: downloadEmphasisFor(leadsWithEpub),
-					sendNoticeHtml: epubSend === undefined ? "" : renderSendEpubNotice(sendState),
+					sendNoticeHtml: renderDailySaveNotice(req, save.notice ?? takeDailySaveNotice(req, res, deps.now())) +
+						(epubSend === undefined ? "" : renderSendEpubNotice({ state: sendState, surface: WEB_SURFACE })),
 					saveTip,
 					extensionInstallUrl: readerPublicInstallUrl(req),
 					crawlVersions: state.crawlVersions,
 					readerNotice: readerNoticeOf(state.readerView),
-					backLink: req.userId === undefined ? undefined : PUBLIC_VIEW_BACK_LINK,
+					backLink: req.userId === undefined ? undefined : publicViewBackLink(),
 					endCta: endCta ?? endSend,
 					offersLocalHighlights:
 						req.userId === undefined &&
@@ -825,7 +835,7 @@ function viewEpubSendFor(input: {
 	ready: SendEpubDestination | undefined;
 }): SendEpubActions | undefined {
 	if (isNativeSurface(input.req)) return undefined;
-	return { articleUrl: input.articleUrl, returnPath: viewPathFor(input.articleUrl), ready: input.ready, source: "view-end-cta" };
+	return { articleUrl: input.articleUrl, returnPath: viewPathFor(input.articleUrl), ready: input.ready, source: "view-end-cta", surface: WEB_SURFACE };
 }
 
 function viewEpubGuideFor(req: Request, articleUrl: string): EpubDownloadGuide | undefined {

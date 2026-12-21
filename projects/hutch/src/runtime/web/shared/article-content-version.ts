@@ -4,7 +4,7 @@ import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import type { GeneratedSummary } from "@packages/provider-contracts/article-summary";
 
 export interface ArticleContentVersionInput {
-	article: Pick<SavedArticle, "metadata" | "contentFetchedAt" | "servedBody">;
+	article: Pick<SavedArticle, "metadata" | "contentFetchedAt" | "servedBody" | "bookmark">;
 	crawl: ArticleCrawl | undefined;
 	summary: GeneratedSummary | undefined;
 }
@@ -43,6 +43,7 @@ function servedBodyFields(servedBody: ServedBody): string[] {
 export function computeArticleContentVersion(input: ArticleContentVersionInput): string {
 	const { article, crawl, summary } = input;
 	const fields = [
+		...(article.bookmark === undefined ? [] : [article.bookmark.status, article.bookmark.attemptId]),
 		article.metadata.title,
 		article.metadata.excerpt,
 		article.metadata.imageUrl === undefined ? "" : article.metadata.imageUrl,

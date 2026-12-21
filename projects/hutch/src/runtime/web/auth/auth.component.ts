@@ -8,12 +8,12 @@ import {
 	withInternalTracking,
 } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAuth } from "@packages/translations/hutch-auth";
 
-import { FIRST_DAYS_STATEMENT, FREE_PLAN_STATEMENT, UPGRADE_STATEMENT } from "../price-statement";
+import { firstDaysStatement, freePlanStatement, upgradeStatement } from "../price-statement";
 import type { ComponentError } from "../shared/component-error.types";
-import { CONNECTED_APPS_PHRASE } from "../shared/client-surface-phrases";
+import { connectedAppsPhrase } from "../shared/client-surface-phrases";
 import { AUTH_STYLES } from "./auth.styles";
 import { renderAuthProviders } from "./auth-providers.component";
 import { signInClientGroupFrom } from "./oauth-client-id";
@@ -27,11 +27,7 @@ const RESET_PASSWORD_TEMPLATE = readFileSync(join(__dirname, "reset-password.tem
 const CHANGE_PASSWORD_TEMPLATE = readFileSync(join(__dirname, "change-password.template.html"), "utf-8");
 const CHANGE_PASSWORD_FORM_TEMPLATE = readFileSync(join(__dirname, "change-password-form.template.html"), "utf-8");
 
-const CHANGE_PASSWORD_LOADER_HTML = renderInFlightDots("auth-form__loader in-flight-dots");
-
-const { t } = translator(hutchAuth, DEFAULT_LOCALE);
-
-const CHANGE_PASSWORD_FAILURE_MESSAGE = t("changePassword.failure");
+const { t } = readerTranslator(hutchAuth);
 
 export const CHANGE_PASSWORD_CLIENT_SCRIPT = '<script src="/client-dist/change-password.client.js" defer></script>';
 
@@ -81,9 +77,9 @@ function globalErrorHtml(errors: ComponentError[] | undefined): string {
 function authHints({ show }: { show: boolean }): { key: string; text: string }[] {
 	return show
 		? [
-				{ key: "free-plan", text: FREE_PLAN_STATEMENT },
-				{ key: "first-days", text: FIRST_DAYS_STATEMENT },
-				{ key: "upgrade", text: UPGRADE_STATEMENT },
+				{ key: "free-plan", text: freePlanStatement() },
+				{ key: "first-days", text: firstDaysStatement() },
+				{ key: "upgrade", text: upgradeStatement() },
 			]
 		: [];
 }
@@ -224,7 +220,7 @@ export function ResetPasswordPage(
 					}),
 		globalErrorHtml: globalErrorHtml(errors),
 		success: data.success,
-		connectedAppsPhrase: CONNECTED_APPS_PHRASE,
+		connectedAppsPhrase: connectedAppsPhrase(),
 		error: data.error,
 		passwordField: toFieldViewModel(errors, "password"),
 		confirmPasswordField: toFieldViewModel(errors, "confirmPassword"),
@@ -259,8 +255,8 @@ export function renderChangePasswordForm(data: ChangePasswordFormData): string {
 	return render(CHANGE_PASSWORD_FORM_TEMPLATE, {
 		email: data.email,
 		formAction: data.formAction,
-		loaderHtml: CHANGE_PASSWORD_LOADER_HTML,
-		failureMessage: CHANGE_PASSWORD_FAILURE_MESSAGE,
+		loaderHtml: renderInFlightDots("auth-form__loader in-flight-dots"),
+		failureMessage: t("changePassword.failure"),
 		currentPasswordField: field("currentPassword"),
 		passwordField: field("password"),
 		confirmPasswordField: field("confirmPassword"),

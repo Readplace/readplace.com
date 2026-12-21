@@ -22,6 +22,19 @@ export const enUS = {
 				dark: "Dark",
 			},
 		},
+		language: {
+			heading: "Language",
+			label: "Language and spelling",
+			description: "Choose how Readplace spells its pages and emails.",
+			system: "System Settings",
+			optionLabel: "{flag} {country} ({tag})",
+			countries: {
+				unitedStates: "United States",
+				australia: "Australia",
+			},
+			apply: "Apply",
+			saved: "Language saved",
+		},
 		data: {
 			heading: "Your data",
 			export: {
@@ -308,5 +321,10 @@ export const enUS = {
 			invalidTitle: "This link no longer works",
 			invalidBody: "It was already used, it has expired, or the account was deleted.",
 		},
+	},
+	accountNotIncluded: {
+		heading: "Not included in your plan",
+		body: "This isn't included in your plan. Your readlists and saved articles haven't changed.",
+		seoTitle: "Not included in your plan — Readplace",
 	},
 } as const;

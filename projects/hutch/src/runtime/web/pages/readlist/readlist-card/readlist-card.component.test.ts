@@ -68,8 +68,8 @@ const CONFIRMED_MARK_READ_ACTION: ArticleAction = {
 	...MARK_READ_ACTION,
 	confirmPopoverId: "readlist-mark-status-confirm-abc123",
 };
-const CONFIRMED_DELETION = buildArticleDeletion({ articleId: "abc123", query: "", acknowledged: false });
-const UNCONFIRMED_DELETION = buildArticleDeletion({ articleId: "abc123", query: "", acknowledged: true });
+const CONFIRMED_DELETION = buildArticleDeletion({ surface: "queue-card", articleId: "abc123", query: "", acknowledged: false });
+const UNCONFIRMED_DELETION = buildArticleDeletion({ surface: "queue-card", articleId: "abc123", query: "", acknowledged: true });
 const MOVE: ArticleMoveViewModel = {
 	articleId: "abc123",
 	popoverId: moveDialogPopoverId("abc123"),

@@ -1,3 +1,4 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { loginAgent, useTestServer } from "../../test-app";
@@ -18,7 +19,6 @@ import type { UserId } from "@packages/domain/user";
 
 import { SIREN_MEDIA_TYPE } from "./siren";
 import { parseReadlistUrl } from "../pages/readlist/readlist.url";
-import { NATIVE_CLIENT_HEADER } from "../onboarding/native-client";
 import { SIREN_DISCOVERY_MAX_AGE_SECONDS } from "../siren-discovery-cache";
 import {
 	createAccessToken,
@@ -27,10 +27,11 @@ import {
 } from "../test-helpers/oauth-token";
 import { readlistHref } from "./readlist-href";
 import {
-	READLIST_CREATE_REJECTIONS,
-	READLIST_LIMIT_MESSAGE,
-	READLIST_RENAME_REJECTIONS,
-	READLIST_UNKNOWN_ARTICLE_MESSAGE,
+	readlistCreateRejections,
+	readlistLimitMessage,
+	readlistRenameRejections,
+	readlistUnknownArticleMessage,
+	readlistUnknownDestinationMessage,
 } from "../pages/readlist/readlist.error";
 import { buildQueryString } from "./collection-query";
 
@@ -912,7 +913,7 @@ describe("POST /queue/:id/delete (Siren)", () => {
 			.redirects(0);
 
 		expect(deleteResponse.status).toBe(303);
-		expect(deleteResponse.headers.location).toBe("/queue");
+		expect(deleteResponse.headers.location).toBe("/queue?status=unread");
 	});
 
 	it("returns empty collection after following the redirect", async () => {
@@ -2048,7 +2049,7 @@ describe("Siren readlists", () => {
 		]);
 	});
 
-	it("queues an unresolved wrapper for every ticked readlist under one save attempt", async () => {
+	it("commits the unresolved link to every selected readlist before dispatching one attempt", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const harness = useApp(fixture);
 		const { readlist, recipes, accessToken, hrefs } = await readerWithTwoReadlists(harness, {
@@ -2062,12 +2063,16 @@ describe("Siren readlists", () => {
 			readlists: [hrefs[WORK_LABEL], hrefs[RECIPES_LABEL]],
 		});
 
-		expect(queued.status).toBe(409);
+		expect(queued.status).toBe(201);
+		expect(messageBodies(queued.body)).toEqual(["Article saved", "Saved to 'Work' and 'Recipes'"]);
 		const { submitLinks } = fixture.submitLink;
-		expect(submitLinks.map((link) => link.readlist).sort()).toEqual(["default", readlist, recipes].sort());
-		expect(submitLinks.map((link) => link.url)).toEqual(Array(3).fill("https://archive.ph/abc"));
-		expect(typeof submitLinks[0].saveAttemptId).toBe("string");
-		expect(submitLinks.map((link) => link.saveAttemptId)).toEqual(Array(3).fill(submitLinks[0].saveAttemptId));
+		expect(submitLinks).toEqual([expect.objectContaining({
+			readlist: "default", url: "https://archive.ph/abc", saveAttemptId: expect.any(String), bookmarkCommitted: true,
+		})]);
+		for (const path of ["/queue", `/queue?readlist=${readlist}`, `/queue?readlist=${recipes}`]) {
+			const collection = await readCollection(harness, { accessToken, path });
+			expect(articleUrls(collection.body)).toContain("https://archive.ph/abc");
+		}
 	});
 
 	it("leaves the reader's other readlists alone when the save names no readlists", async () => {
@@ -2339,7 +2344,7 @@ describe("Siren readlists", () => {
 			type: SIREN_MEDIA_TYPE,
 			body: {
 				class: ["error"],
-				properties: { code: "unknown-readlist", message: READLIST_RENAME_REJECTIONS["unknown-readlist"].message },
+				properties: { code: "unknown-readlist", message: readlistRenameRejections()["unknown-readlist"].message },
 			},
 		};
 
@@ -2350,7 +2355,7 @@ describe("Siren readlists", () => {
 			type: SIREN_MEDIA_TYPE,
 			body: {
 				class: ["error"],
-				properties: { code: "unknown-article", message: READLIST_UNKNOWN_ARTICLE_MESSAGE },
+				properties: { code: "unknown-article", message: readlistUnknownArticleMessage() },
 			},
 		};
 
@@ -2439,7 +2444,7 @@ describe("Siren readlists", () => {
 				expect(answerOf(response)).toEqual({
 					status: 422,
 					type: SIREN_MEDIA_TYPE,
-					body: { class: ["error"], properties: { code, message: READLIST_CREATE_REJECTIONS[code].message } },
+					body: { class: ["error"], properties: { code, message: readlistCreateRejections()[code].message } },
 				});
 				expect(Object.keys(await advertisedReadlistHrefs(harness, { accessToken }))).toEqual(["All", WORK_LABEL]);
 			},
@@ -2470,7 +2475,7 @@ describe("Siren readlists", () => {
 			expect(answerOf(response)).toEqual({
 				status: 422,
 				type: SIREN_MEDIA_TYPE,
-				body: { class: ["error"], properties: { code: "limit-reached", message: READLIST_LIMIT_MESSAGE } },
+				body: { class: ["error"], properties: { code: "limit-reached", message: readlistLimitMessage() } },
 			});
 		});
 
@@ -2525,7 +2530,7 @@ describe("Siren readlists", () => {
 			expect(answerOf(response)).toEqual({
 				status: 422,
 				type: SIREN_MEDIA_TYPE,
-				body: { class: ["error"], properties: { code, message: READLIST_RENAME_REJECTIONS[code].message } },
+				body: { class: ["error"], properties: { code, message: readlistRenameRejections()[code].message } },
 			});
 			expect(Object.keys(await advertisedReadlistHrefs(harness, { accessToken }))).toEqual([
 				"All",
@@ -2590,6 +2595,48 @@ describe("Siren readlists", () => {
 			});
 			const collection = await followToCollection(harness, { accessToken, response: deleted });
 			expect(collection.body.properties.readlists).toEqual([{ label: "All", rel: "current", href: "/queue", pinned: false }]);
+		});
+
+		it.each([
+			{ what: "is not a readlist slug", migrateTo: "Not_A_Slug" },
+			{ what: "is upper case", migrateTo: "WORK" },
+			{ what: "is too long to be a slug", migrateTo: "a".repeat(25) },
+			{ what: "is an array", migrateTo: ["recipes", "recipes"] },
+			{ what: "is the readlist itself", migrateTo: "work" },
+			{ what: "is All", migrateTo: DEFAULT_READLIST_SLUG },
+			{ what: "is another account's readlist", migrateTo: "ffffffffffffffff" },
+		])("answers 404 unknown-destination to a delete-readlist whose destination $what, and keeps the readlist and its articles", async ({ migrateTo }) => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const { accessToken, hrefs, userId, readlist } = await readerWithTwoReadlists(harness, {
+				email: "readlist-actions-delete-damaged-destination@example.com",
+			});
+			await saveThrough(harness, {
+				accessToken,
+				path: `/queue?queue=${readlist}`,
+				url: "https://example.com/kept-in-work",
+			});
+			const work = await readCollection(harness, { accessToken, path: hrefs[WORK_LABEL] });
+
+			const deleted = await submit(harness, {
+				accessToken,
+				action: actionNamed(work.body, "delete-readlist"),
+				body: { migrate_to: migrateTo },
+			});
+
+			expect(answerOf(deleted)).toEqual({
+				status: 404,
+				type: SIREN_MEDIA_TYPE,
+				body: {
+					class: ["error"],
+					properties: { code: "unknown-destination", message: readlistUnknownDestinationMessage() },
+				},
+			});
+			expect(await harness.articleStore.countReadlistArticles({ userId, readlist })).toBe(1);
+			expect(Object.keys(await advertisedReadlistHrefs(harness, { accessToken }))).toEqual([
+				"All",
+				WORK_LABEL,
+				RECIPES_LABEL,
+			]);
 		});
 
 		it("files an article listed in All into every readlist add-to-readlist names and answers 303 to All", async () => {

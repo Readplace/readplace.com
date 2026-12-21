@@ -44,10 +44,14 @@ const UNSAFE_HREF_SRC = /^\s*(javascript|data):/i;
  * ul/ol, table, pre/code, blockquote, …), so the orchestrator needs a
  * defence-in-depth sanitiser between the model output and the reader.
  */
-export function sanitizeFragment(fragmentHtml: string): string {
+export function sanitizeFragment(fragmentHtml: string, origin: "stitched" | "model" = "stitched"): string {
 	const { document } = parseHTML(`<!DOCTYPE html><html><body><div id="ocr-root">${fragmentHtml}</div></body></html>`);
 	const wrapper = document.querySelector("div#ocr-root");
 	assert(wrapper, "parseHTML must produce the wrapper div");
+	if (origin === "model") {
+		for (const image of wrapper.querySelectorAll("img")) image.remove();
+		for (const marker of wrapper.querySelectorAll("p.pdf-source, p.pdf-layout")) marker.removeAttribute("class");
+	}
 	for (const element of Array.from(wrapper.querySelectorAll("*"))) {
 		const tagName = element.tagName.toLowerCase();
 		if (BLOCKED_ELEMENT_TAGS.has(tagName)) {

@@ -1,9 +1,11 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 
-const { t } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchEmails);
 
-export const EMAIL_REPLY_INVITATION = t("emailCopy.replyInvitation");
+export function emailReplyInvitation(): string {
+	return t("emailCopy.replyInvitation");
+}
 
 export const EMAIL_POSTAL_ADDRESS =
 	"Suite 349/585 Little Collins St, Melbourne VIC 3000";

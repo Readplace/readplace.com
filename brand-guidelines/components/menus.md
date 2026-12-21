@@ -8,4 +8,6 @@ The action panel sits flush below the trigger's hit box with trailing edges alig
 
 The desktop header account dropdown uses the same panel and row values without the shared classes. Gmail sender and destination pickers and the reader's Add to readlist picker are selection lists: they use the panel tokens with a 4px inset, undivided 8px-radius options and a divider above the create row. The reader's picker hangs from the trigger's leading edge, 4px below it, at least the trigger's width and at most 20rem wide. Its 44px rows hold 20px `--foreground` folders and 14/400 labels, and one full-bleed hairline sits before its muted "Create a readlist" row, which opens the naming dialog.
 
+In the reader, clicking outside More options or Add to readlist closes it. Opening either menu closes the other. Escape closes the open menu and returns focus to its trigger if focus was inside.
+
 A menu moves no focus when it opens; focus stays on its toggle. A highlight's actions panel is a dialog and opens on its first action, as the reader's picker does. The reader's picker and the Gmail pickers open on their first option: the Gmail readlist picker on its new-name box while a readlist can still be created, and on its first tickable readlist once capped.

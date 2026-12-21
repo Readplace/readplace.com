@@ -9,6 +9,7 @@ import {
 	type EpubSentOutcome,
 	type RecordAudienceEvent,
 } from "@packages/web-analytics";
+import { surfaceOf, withSurface } from "@packages/web-shell";
 import { parseReturnUrl } from "../../auth/parse-return-url";
 import { generatedContentOf } from "../../generated-content-of";
 import type { SendArticleEpub, SendArticleEpubOutcome } from "../../shared/epub/send-article-epub";
@@ -121,7 +122,7 @@ export function initSendEpubRoutes(deps: SendEpubDependencies): Router {
 			record({ req, body, outcome: ANALYTICS_OUTCOME_OF[outcome.kind] });
 			const status = STATUS_OF[outcome.kind];
 			if (status === undefined) {
-				res.redirect(303, ACCOUNT_KINDLE_SECTION_HREF);
+				res.redirect(303, withSurface(ACCOUNT_KINDLE_SECTION_HREF, surfaceOf(req)));
 				return;
 			}
 			res.redirect(

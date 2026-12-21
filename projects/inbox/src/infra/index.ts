@@ -185,8 +185,6 @@ const webSessions = new DynamoDBAccess("inbox-web-sessions", {
 	actions: ["dynamodb:GetItem", "dynamodb:UpdateItem"],
 });
 
-// users is read-only here: Query the userId-index to resolve the signed-in
-// user's row (same shape as hutch's send-user-digest users grant).
 const webUsersRead = new DynamoDBAccess("inbox-web-users-read", {
 	tables: [{ arn: tableArn(tableNames.users), includeIndexes: true }],
 	actions: ["dynamodb:Query"],
@@ -212,19 +210,17 @@ const webOnboarding = new DynamoDBAccess("inbox-web-onboarding", {
 
 const webArticlesRead = new DynamoDBAccess("inbox-web-articles-read", {
 	tables: [{ arn: tableArn(tableNames.articles), includeIndexes: true }],
-	actions: ["dynamodb:GetItem", "dynamodb:Query"],
+	actions: ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:UpdateItem"],
 });
+
+const bookmarkActions = [
+	"dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem",
+	"dynamodb:UpdateItem", "dynamodb:ConditionCheckItem",
+] as const;
 
 const webUserArticles = new DynamoDBAccess("inbox-web-user-articles", {
 	tables: [{ arn: tableArn(tableNames.userArticles), includeIndexes: false }],
-	actions: [
-		"dynamodb:GetItem",
-		"dynamodb:BatchGetItem",
-		"dynamodb:Query",
-		"dynamodb:PutItem",
-		"dynamodb:DeleteItem",
-		"dynamodb:UpdateItem",
-	],
+	actions: [...bookmarkActions],
 });
 
 const webLambda = new Lambda("inbox-web", {
@@ -536,13 +532,20 @@ const extractEmailLinksAddressesRead = new DynamoDBAccess(
 	},
 );
 
-const extractEmailLinksReadlistDefinitionsRead = new DynamoDBAccess(
-	"inbox-extract-email-links-readlist-definitions-read",
-	{
+const emailSaveAccess = (name: string) => [
+	...new DynamoDBAccess(`${name}-account-standing`, {
+		tables: [{ arn: tableArn(tableNames.users), includeIndexes: true }],
+		actions: ["dynamodb:GetItem", "dynamodb:Query"],
+	}).policies,
+	...new DynamoDBAccess(`${name}-readlist-definitions-read`, {
 		tables: [{ arn: tableArn(tableNames.userArticles), includeIndexes: false }],
-		actions: ["dynamodb:Query"],
-	},
-);
+		actions: [...bookmarkActions],
+	}).policies,
+	...new DynamoDBAccess(`${name}-article-identity`, {
+		tables: [{ arn: tableArn(tableNames.articles), includeIndexes: true }],
+		actions: ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:UpdateItem"],
+	}).policies,
+];
 
 const extractEmailLinksLambda = new Lambda("inbox-extract-email-links", {
 	entryPoint: "./src/runtime/extract-email-links.main.ts",
@@ -554,6 +557,8 @@ const extractEmailLinksLambda = new Lambda("inbox-extract-email-links", {
 	timeout: EXTRACT_EMAIL_LINKS_TIMEOUT_SECONDS,
 	environmentNames: EXTRACT_EMAIL_LINKS_ENV,
 	environment: {
+		DYNAMODB_USERS_TABLE: tableNames.users,
+		DYNAMODB_ARTICLES_TABLE: tableNames.articles,
 		DYNAMODB_INBOX_ADDRESSES_TABLE: tableNames.inboxAddresses,
 		DYNAMODB_INBOX_EMAILS_TABLE: tableNames.inboxEmails,
 		DYNAMODB_INBOX_EMAIL_LINKS_TABLE: tableNames.inboxEmailLinks,
@@ -573,7 +578,7 @@ const extractEmailLinksLambda = new Lambda("inbox-extract-email-links", {
 		...extractEmailLinksPreviousExtraction.policies,
 		...extractEmailLinksSubscriptionProvidersRead.policies,
 		...extractEmailLinksAddressesRead.policies,
-		...extractEmailLinksReadlistDefinitionsRead.policies,
+		...emailSaveAccess("inbox-extract-email-links"),
 		// Reads the raw .eml to re-derive the body; never writes any bucket.
 		...S3ReadWrite.readPoliciesForBucket(
 			"inbox-extract-email-links-raw-read",
@@ -1035,11 +1040,14 @@ const recordEmailLinksFilteredLambda = new Lambda("inbox-record-email-links-filt
 	timeout: RECORD_EMAIL_LINKS_FILTERED_TIMEOUT_SECONDS,
 	environmentNames: RECORD_EMAIL_LINKS_FILTERED_ENV,
 	environment: {
+		DYNAMODB_USERS_TABLE: tableNames.users,
+		DYNAMODB_ARTICLES_TABLE: tableNames.articles,
+		DYNAMODB_USER_ARTICLES_TABLE: tableNames.userArticles,
 		DYNAMODB_INBOX_EMAIL_LINKS_TABLE: tableNames.inboxEmailLinks,
 		DYNAMODB_INBOX_EMAILS_TABLE: tableNames.inboxEmails,
 		EVENT_BUS_NAME: eventBus.eventBusName,
 	},
-	policies: [...recordEmailLinksFilteredDynamodb.policies],
+	policies: [...recordEmailLinksFilteredDynamodb.policies, ...emailSaveAccess("inbox-record-email-links-filtered")],
 });
 
 eventBus.grantPublish(recordEmailLinksFilteredLambda);

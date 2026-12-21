@@ -28,6 +28,7 @@ import { ArticleResourceUniqueId } from "../save-link/article-resource-unique-id
 import { estimatedReadTimeFromWordCount, type DownloadMedia, type ProcessContent } from "@packages/finalize-article";
 import type { ReadTierSnapshot } from "../crawl-article-state/read-tier-snapshot";
 import type { ReadPendingPdf } from "./read-pending-pdf.types";
+import type { SavePdfImageFor } from "../save-link/save-pdf-image";
 
 const TIER = "tier-0";
 
@@ -37,6 +38,7 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 	verifyWrapperSource: VerifyWrapperSource;
 	readPendingPdf: ReadPendingPdf;
 	extractPdf: ExtractPdf;
+	savePdfImageFor: SavePdfImageFor;
 	chargeOcrPagesFor: (params: { userId: UserId; claimId: string }) => ChargeOcrPages;
 	markOcrPagesHeld: MarkOcrPagesHeld;
 	parseHtml: ParseHtml;
@@ -80,8 +82,9 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 			const { saveAttemptId } = detail;
 			const originalUrl = await resolveSubmittedSource(detail);
 
-			const { bytes, capturedAt } = await readPendingPdf(detail.url, { saveAttemptId });
+			const { bytes, capturedAt } = await readPendingPdf(detail.pendingUrl ?? detail.url, { saveAttemptId });
 			const bodyHash = createHash("sha256").update(bytes).digest("hex");
+			const writeContext = { url: detail.url, attemptId: saveAttemptId, authorUserId: detail.userId };
 			const crawlResult = await parsePdfFromBuffer({
 				buffer: bytes,
 				bodyHash,
@@ -93,6 +96,7 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 				maxPdfBytes: MAX_PDF_BYTES.bytes,
 				extractPdf,
 				scope: { kind: "account", userId: detail.userId, fileHash: bodyHash },
+				savePdfImage: deps.savePdfImageFor(writeContext),
 				chargeOcrPages: chargeOcrPagesFor({ userId: detail.userId, claimId: saveAttemptId }),
 				logWarn: logger.warn,
 				logInfo: logger.info,
@@ -179,7 +183,7 @@ export function initSaveLinkRawPdfCommandHandler(deps: {
 
 			const articleResourceUniqueId = ArticleResourceUniqueId.parse(detail.url);
 			const media = await downloadMedia({
-				writeContext: { url: detail.url, attemptId: saveAttemptId, authorUserId: detail.userId },
+				writeContext,
 				html: parseResult.article.content,
 				referer: detail.url,
 				articleResourceUniqueId,

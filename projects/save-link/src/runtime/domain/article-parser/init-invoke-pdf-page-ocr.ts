@@ -42,7 +42,7 @@ export function initInvokePdfPageOcr(deps: {
 			if ("imageTooLarge" in output) {
 				return { ok: false, error: new OcrImageTooLarge(output.imageTooLarge) };
 			}
-			return { ok: true, html: output.html };
+			return { ok: true, ...output };
 		} catch (error) {
 			return { ok: false, error: normalizeUnknownError(error) };
 		}

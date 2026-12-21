@@ -1,15 +1,17 @@
 import { renderEmailCardMessage } from "../email-card";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import type { SupportedLocale } from "@packages/translations/locale";
+import { readerTranslator, withReaderLocale } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 import { TRIAL_REMINDER_LEAD_DAYS } from "../../domain/stripe/stripe-trial-config";
 
-const { t, tPlural } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchEmails);
 
-export const TRIAL_REMINDER_EMAIL_SUBJECT = t("trialReminderEmail.subject", { days: TRIAL_REMINDER_LEAD_DAYS });
-
-const SIGNOFF = t("emailCopy.founderSignoff");
+export function trialReminderEmailSubject(input: { locale: SupportedLocale }): string {
+	return withReaderLocale(input.locale, () => t("trialReminderEmail.subject", { days: TRIAL_REMINDER_LEAD_DAYS }));
+}
 
 interface TrialReminderEmailParams {
+	locale: SupportedLocale;
 	founderAvatarUrl: string;
 	savedArticlesCount: number;
 	ctaUrl: string;
@@ -36,20 +38,23 @@ function bodyParagraphs(freePlan: string): string[] {
 export function TrialReminderEmail(
 	params: TrialReminderEmailParams,
 ): TrialReminderEmailComponent {
-	const paragraphs = bodyParagraphs(freePlanSentence(params.savedArticlesCount));
-	return {
-		to(mediaType) {
-			if (mediaType === "text/html") {
-				return renderEmailCardMessage({
-					titleHtml: t("trialReminderEmail.title"),
-					founderAvatarUrl: params.founderAvatarUrl,
-					paragraphs: paragraphs.map((html) => ({ html })),
-					cta: { url: params.ctaUrl, label: t("trialReminderEmail.cta") },
-					signoff: SIGNOFF,
-				});
-			}
+	const paragraphs = withReaderLocale(params.locale, () =>
+		bodyParagraphs(freePlanSentence(params.savedArticlesCount)),
+	);
+	const render = (mediaType: "text/html" | "text/plain"): string => {
+		if (mediaType === "text/html") {
+			return renderEmailCardMessage({
+				titleHtml: t("trialReminderEmail.title"),
+				founderAvatarUrl: params.founderAvatarUrl,
+				paragraphs: paragraphs.map((html) => ({ html })),
+				cta: { url: params.ctaUrl, label: t("trialReminderEmail.cta") },
+				signoff: t("emailCopy.founderSignoff"),
+			});
+		}
 
-			return [...paragraphs, t("trialReminderEmail.ctaPlain", { ctaUrl: params.ctaUrl }), SIGNOFF].join("\n\n");
-		},
+		return [...paragraphs, t("trialReminderEmail.ctaPlain", { ctaUrl: params.ctaUrl }), t("emailCopy.founderSignoff")].join("\n\n");
+	};
+	return {
+		to: (mediaType) => withReaderLocale(params.locale, () => render(mediaType)),
 	};
 }

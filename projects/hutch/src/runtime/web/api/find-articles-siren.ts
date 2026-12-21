@@ -1,13 +1,13 @@
 import { READ_TIME_BUCKETS, type ReadTimeBucketId, SAVED_WINDOWS, type SavedWindowId } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchApi } from "@packages/translations/hutch-api";
 import { HAND_PICKED_SCOPE } from "../pages/readlist/built-in-readlists";
 import { type ReadlistDiscovery, hasDiscoveryFilters } from "../pages/readlist/readlist.url";
 import { type CollectionQueryParams, FIND_ARTICLES_PARAM, buildQueryString } from "./collection-query";
 import type { SirenAction, SirenField } from "./siren";
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
 const READ_TIME_TITLE_KEYS = {
 	"under-5": "findArticles.time.under5",
@@ -96,7 +96,7 @@ export function findArticlesProperty(input: {
 }): FindArticlesProperty {
 	const { discovery } = input;
 	const hrefWith = (kept: ReadlistDiscovery) =>
-		`/queue${buildQueryString({ ...input.queryParams, findArticles: { discovery: kept }, page: undefined })}`;
+		`/queue${buildQueryString({ ...input.queryParams, findArticles: { discovery: kept }, at: undefined, page: undefined })}`;
 	const hasSearch = discovery.q !== undefined;
 	const hasFilters = hasDiscoveryFilters(discovery);
 	const clearTitle = !hasFilters

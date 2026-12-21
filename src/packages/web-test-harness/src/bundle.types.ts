@@ -195,6 +195,7 @@ import type {
 	DeleteReadlistArticle,
 	PurgeReadlistArticle,
 	FileIntoLiveReadlist,
+	RecordEmailSender,
 	FileSmartReadlistMatch,
 	CompleteSmartReadlistFiling,
 	FindReadlistFiling,
@@ -316,6 +317,8 @@ import type {
 	SetQueueDigestOptOut,
 	SetKindleAddress,
 	SetUserAppearance,
+	SetUserLocale,
+	RecordSystemLocale,
 	SetUserDisplayName,
 	AllocateSavedAt,
 	AllocateSavedAtSequence,
@@ -398,6 +401,8 @@ export interface AuthBundle {
 	findUserPasswordStatus: FindUserPasswordStatus;
 	findUserContactByUserId: FindUserContactByUserId;
 	setUserAppearance: SetUserAppearance;
+	setUserLocale: SetUserLocale;
+	recordSystemLocale: RecordSystemLocale;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
 	setKindleAddress: SetKindleAddress;
 	setUserDisplayName: SetUserDisplayName;
@@ -586,6 +591,7 @@ export interface ArticleStoreBundle {
 	deleteReadlistArticle: DeleteReadlistArticle;
 	purgeReadlistArticle: PurgeReadlistArticle;
 	fileIntoLiveReadlist: FileIntoLiveReadlist;
+	recordEmailSender: RecordEmailSender;
 	fileSmartReadlistMatch: FileSmartReadlistMatch;
 	completeSmartReadlistFiling: CompleteSmartReadlistFiling;
 	deleteArticleRow: (url: string) => Promise<void>;

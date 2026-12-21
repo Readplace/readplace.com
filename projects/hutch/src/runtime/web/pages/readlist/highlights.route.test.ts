@@ -644,6 +644,105 @@ describe("Highlights (POST /queue/:id/highlights)", () => {
 		).toHaveLength(1);
 	});
 
+	describe("a save attempt", () => {
+		const ATTEMPT = "00000000-0000-4000-8000-0000000000a1";
+
+		it("stores the highlight under the attempt the form carries and lands on it", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-attempt");
+
+			const response = await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({ ...(await rangeOf(agent, { articleId, exact: "readability parser" })), attempt: ATTEMPT, intent: "" });
+
+			expect(response.status).toBe(303);
+			expect(highlightIdFrom(response.headers.location)).toBe(ATTEMPT);
+		});
+
+		it("writes nothing for a retry of an attempt that already saved", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-attempt-retry");
+			const range = await rangeOf(agent, { articleId, exact: "readability parser" });
+			await agent.post(createPath(articleId)).type("form").send({ ...range, attempt: ATTEMPT, intent: "" });
+
+			const retry = await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({ ...range, attempt: ATTEMPT, intent: "recover" });
+
+			expect(retry.status).toBe(303);
+			expect(highlightIdFrom(retry.headers.location)).toBe(ATTEMPT);
+			expect(rowsOf((await agent.get(viewPath(articleId))).text)).toHaveLength(1);
+			expect(
+				harness.analytics.events.filter((event) => event.event === "highlight_created"),
+			).toHaveLength(1);
+		});
+
+		it("keeps highlights that already cover a recovered passage apart", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-recover-covered");
+			const first = await createHighlight(agent, { articleId, exact: "readability parser" });
+			await createHighlight(agent, { articleId, exact: "to extract" });
+
+			const response = await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({
+					...(await rangeOf(agent, { articleId, exact: "readability parser to extract" })),
+					attempt: ATTEMPT,
+					intent: "recover",
+				});
+
+			expect(highlightIdFrom(response.headers.location)).toBe(first);
+			expect(marksOf((await agent.get(viewPath(articleId))).text)).toEqual(["readability parser", "to extract"]);
+		});
+
+		it("merges a new selection across the same highlights into one", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-gesture-covered");
+			await createHighlight(agent, { articleId, exact: "readability parser" });
+			await createHighlight(agent, { articleId, exact: "to extract" });
+
+			await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({
+					...(await rangeOf(agent, { articleId, exact: "readability parser to extract" })),
+					attempt: ATTEMPT,
+					intent: "",
+				});
+
+			const reopened = (await agent.get(viewPath(articleId))).text;
+			expect(rowsOf(reopened)).toEqual([{ id: ATTEMPT, state: "anchored" }]);
+		});
+
+		it("answers 400 for an attempt that is not a uuid", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-attempt-malformed");
+
+			const response = await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({ ...(await rangeOf(agent, { articleId, exact: "readability parser" })), attempt: "not-a-uuid" });
+
+			expect(response.status).toBe(400);
+		});
+
+		it("saves a form left empty by a page rendered before attempts were filled in", async () => {
+			const harness = useApp(parsedFixture());
+			const { agent, articleId } = await saveArticle(harness, "https://example.com/highlight-attempt-empty");
+
+			const response = await agent
+				.post(createPath(articleId))
+				.type("form")
+				.send({ ...(await rangeOf(agent, { articleId, exact: "readability parser" })), attempt: "", intent: "" });
+
+			expect(response.status).toBe(303);
+			expect(rowsOf((await agent.get(viewPath(articleId))).text)).toHaveLength(1);
+		});
+	});
+
 	it("records a tap create's origin and highlight id", async () => {
 		const harness = useApp(parsedFixture());
 		const { agent, articleId } = await saveArticle(
@@ -1360,7 +1459,7 @@ describe("A highlight's actions beside the article (GET /queue/:id/view)", () =>
 
 		const panel = panelOf((await agent.get(viewPath(articleId))).text, id);
 
-		expect(actionsOf(panel)).toEqual(["Add note", "Copy highlight", "Share highlight", "Delete highlight"]);
+		expect(actionsOf(panel)).toEqual(["Add note", "Copy highlight", "Select text", "Share highlight", "Delete highlight"]);
 		expect(panel.querySelector(".highlight-popover__note")).toBeNull();
 		expect(panel.hasAttribute("aria-describedby")).toBe(false);
 	});
@@ -1377,7 +1476,7 @@ describe("A highlight's actions beside the article (GET /queue/:id/view)", () =>
 		assert(note, "the panel shows the note");
 		expect(note.textContent).toBe("My thought");
 		expect(panel.getAttribute("aria-describedby")).toBe(note.id);
-		expect(actionsOf(panel)).toEqual(["Edit note", "Copy highlight", "Share highlight", "Delete note", "Delete highlight"]);
+		expect(actionsOf(panel)).toEqual(["Edit note", "Copy highlight", "Select text", "Share highlight", "Delete note", "Delete highlight"]);
 	});
 
 	it("points every panel action at a dialog or form the page renders", async () => {
@@ -1390,6 +1489,7 @@ describe("A highlight's actions beside the article (GET /queue/:id/view)", () =>
 		const targets = Array.from(page.querySelectorAll("[data-highlight-popover] button"), (button) => {
 			if (button.hasAttribute("data-highlight-copy")) return { kind: "copy", role: button.getAttribute("data-highlight-copy") };
 			if (button.hasAttribute("data-highlight-share")) return { kind: "share", role: button.getAttribute("data-share-text") };
+			if (button.hasAttribute("data-highlight-select-text")) return { kind: "select-text", role: page.querySelector("[data-highlight-selecting-done]")?.tagName };
 			const dialogId = button.getAttribute("popovertarget");
 			if (dialogId !== null) return { kind: "dialog", role: page.getElementById(dialogId)?.getAttribute("role") };
 			const formId = button.getAttribute("form");
@@ -1400,6 +1500,7 @@ describe("A highlight's actions beside the article (GET /queue/:id/view)", () =>
 		expect(targets).toEqual([
 			{ kind: "dialog", role: "dialog" },
 			{ kind: "copy", role: "readability parser" },
+			{ kind: "select-text", role: "BUTTON" },
 			{ kind: "share", role: "“readability parser”" },
 			{ kind: "form", role: "FORM" },
 			{ kind: "dialog", role: "dialog" },
@@ -1611,6 +1712,22 @@ describe("Highlights when the article is deleted", () => {
 		expect(marksOf(reopened)).toEqual([]);
 	});
 
+	it("removes highlights and notes when the reader deletes every copy", async () => {
+		const harness = useApp(parsedFixture());
+		const url = "https://example.com/highlight-every-readlist";
+		const { agent, articleId } = await saveArticle(harness, url);
+		await fileInto(agent, { articleId, readlist: await createReadlist(agent, "Work") });
+		const id = await createHighlight(agent, { articleId, exact: "readability parser" });
+		await agent.post(`/queue/${articleId}/highlights/${id}/note`).type("form").send({ note: "My thought" }).expect(303);
+		expect(rowsOf((await agent.get(viewPath(articleId))).text)).toHaveLength(1);
+
+		await agent.post(`/queue/${articleId}/delete-all`).expect(303);
+		await agent.post("/queue/save").type("form").send({ url });
+		const reopened = await agent.get(viewPath(articleId)).expect(200);
+		expect(rowsOf(reopened.text)).toEqual([]);
+		expect(marksOf(reopened.text)).toEqual([]);
+	});
+
 	it("keeps rows and marks when the article is deleted from one of two readlists", async () => {
 		const harness = useApp(parsedFixture());
 		const { agent, articleId } = await saveArticle(
@@ -1683,6 +1800,7 @@ async function runReanchorHandler(
 ): Promise<void> {
 	const publishEvent: PublishEvent = async () => {};
 	const handler = initReanchorHighlightsHandler({
+		prepareBook: async () => {},
 		listHighlightsOfArticle: fixture.highlights.listHighlightsOfArticle,
 		readCanonicalSnapshot: fixture.articleStore.readCanonicalSnapshot,
 		readArticleContent: fixture.articleStore.readArticleContent,

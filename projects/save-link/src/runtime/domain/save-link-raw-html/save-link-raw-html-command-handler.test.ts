@@ -20,7 +20,7 @@ const stubAttributes: SQSRecordAttributes = {
 	ApproximateFirstReceiveTimestamp: "1620000000001",
 };
 
-function createSqsEvent(detail: { url: string; userId: string; title?: string; sourceUrl?: string; captureTrigger?: CaptureTrigger }): SQSEvent {
+function createSqsEvent(detail: { pendingUrl?: string; url: string; userId: string; title?: string; sourceUrl?: string; captureTrigger?: CaptureTrigger }): SQSEvent {
 	return {
 		Records: [{
 			messageId: "msg-1",
@@ -447,4 +447,13 @@ it("writes the tier-0 candidate, logs it, reads the snapshot, logs the outcome, 
 		["logCrawlOutcome", { url, thisTier: "tier-0", thisTierStatus: "success", otherTierStatus: "success", pickedTier: "tier-1" }],
 		["publishEvent", TierContentExtractedEvent.detailType, { saveAttemptId: "attempt-1", candidates: [{ id: metadata.id, tier: "tier-0" }], url, userId: "user-1", extractedAt: "2026-04-18T12:00:00.000Z" }],
 	]);
+});
+
+it("loads a capture staged before the bookmark destination was verified", async () => {
+	const { handler, deps } = createHandler();
+	const pendingUrl = "https://link.mail.beehiiv.com/ss/c/u001.private";
+	const url = "https://publisher.example/story";
+	await handler(createSqsEvent({ url, userId: "user-1", pendingUrl }), buildLambdaContext(), () => {});
+	expect(deps.readPendingHtml).toHaveBeenCalledWith(pendingUrl, { saveAttemptId: "attempt-1" });
+	expect(deps.putTierSource).toHaveBeenCalledWith(expect.objectContaining({ url }));
 });

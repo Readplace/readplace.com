@@ -439,6 +439,63 @@ describe("POST /queue/queues/:slug/delete with a destination readlist", () => {
 		expect(dequeued).toEqual([]);
 	});
 
+	it("refuses a destination that is not a readlist slug and keeps the readlist and its articles", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const agent = await loginAgent(harness.server, harness.auth);
+		const source = await createReadlist(agent, "New Readlist");
+		await seedInto(harness, source, "https://example.com/kept");
+		const userId = await userIdOf(harness);
+
+		const response = await deleteReadlistMovingTo(agent, source, "Not A Slug");
+
+		expect(response.headers.location).toBe("/queue?queue_error=unknown_readlist");
+		expect(
+			await harness.articleStore.countReadlistArticles({ userId, readlist: ReadlistSlugSchema.parse(source) }),
+		).toBe(1);
+		expect(queueSlugs(parse((await agent.get("/queue")).text))).toEqual(["~hand-picked", "default", source]);
+	});
+
+	it.each([
+		{ what: "an upper-case slug", migrateTo: (destination: string) => destination.toUpperCase() },
+		{ what: "a slug of 25 characters", migrateTo: () => "a".repeat(25) },
+		{ what: "an array", migrateTo: (destination: string) => [destination, destination] },
+	])("refuses $what as the destination and keeps every article", async ({ migrateTo }) => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const agent = await loginAgent(harness.server, harness.auth);
+		const source = await createReadlist(agent, "New Readlist");
+		const destination = await createReadlist(agent, "New Readlist 2");
+		await seedInto(harness, source, "https://example.com/kept");
+		const userId = await userIdOf(harness);
+
+		const response = await agent
+			.post(`/queue/queues/${source}/delete`)
+			.type("form")
+			.send({ migrate_to: migrateTo(destination) });
+
+		expect(response.headers.location).toBe("/queue?queue_error=unknown_readlist");
+		expect(
+			await harness.articleStore.countReadlistArticles({ userId, readlist: ReadlistSlugSchema.parse(source) }),
+		).toBe(1);
+		expect(
+			await harness.articleStore.countReadlistArticles({ userId, readlist: ReadlistSlugSchema.parse(destination) }),
+		).toBe(0);
+	});
+
+	it("deletes the readlist and its articles when the request names no destination at all", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const agent = await loginAgent(harness.server, harness.auth);
+		const source = await createReadlist(agent, "New Readlist");
+		await seedInto(harness, source, "https://example.com/left-behind");
+		const userId = await userIdOf(harness);
+
+		const response = await deleteReadlist(agent, source);
+
+		expect(response.headers.location).toBe("/queue?queue=default");
+		expect(
+			await harness.articleStore.countReadlistArticles({ userId, readlist: ReadlistSlugSchema.parse(source) }),
+		).toBe(0);
+	});
+
 	it("refuses the readlist every reader is given as a destination, which already holds every article", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const agent = await loginAgent(harness.server, harness.auth);

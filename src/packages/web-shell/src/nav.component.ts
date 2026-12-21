@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import { findIconSvg, type IconName, type IconVariant } from "@packages/ui-icons";
 import { render } from "./render";
@@ -52,16 +52,18 @@ type NavGroupDisplayModel = Omit<NavGroup, "items"> & {
 	userMenu?: NavUserMenu;
 };
 
-const { t } = translator(shell, DEFAULT_LOCALE);
+const { t } = readerTranslator(shell);
 
-const ANONYMOUS_USER_MENU: NavUserMenu = {
-	initials: "",
-	name: t("nav.userMenu.anonymousName"),
-	ariaLabel: t("nav.userMenu.anonymousAriaLabel"),
-};
+function anonymousUserMenu(): NavUserMenu {
+	return {
+		initials: "",
+		name: t("nav.userMenu.anonymousName"),
+		ariaLabel: t("nav.userMenu.anonymousAriaLabel"),
+	};
+}
 
 function userMenuFrom(user: SignedInUser | undefined): NavUserMenu {
-	if (user === undefined) return ANONYMOUS_USER_MENU;
+	if (user === undefined) return anonymousUserMenu();
 	return {
 		initials: initialsFor(user),
 		name: user.displayName ?? user.email,

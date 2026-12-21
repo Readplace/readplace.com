@@ -177,6 +177,9 @@ export const enUS = {
 	},
 	integrationsIndex: {
 		title: "Connectors",
+		createReadlist: {
+			title: "Create a readlist",
+		},
 		lead: "Choose where your articles come from.",
 		beta: "Beta",
 		meta: {
@@ -199,7 +202,6 @@ export const enUS = {
 			manage: "Manage",
 			connectGmail: "Connect Gmail",
 			reconnectGmail: "Reconnect Gmail",
-			upgrade: "Upgrade",
 			setUp: "Set up",
 			seeGuide: "See guide",
 			keepGmailConnected: "Keep Gmail connected",
@@ -213,6 +215,7 @@ export const enUS = {
 			accountChanged: "Disconnect your current Gmail account before connecting a different one.",
 			exchange: "Google couldn't complete the connection. Try again in a moment.",
 			signedOut: "You were signed out before Google sent you back, so nothing was connected. Connect Gmail again.",
+			otherReader: "Gmail wasn't connected because this browser is signed in to a different Readplace account.",
 		},
 		gmailDisconnectedNotice: "Gmail is disconnecting. I'm removing the Readplace filter and Readplace's access to your Google account. I can't remove the forwarding address, so in Gmail open Settings, See all settings, then Forwarding and POP/IMAP, and remove the address that starts with gmail-. If a filter forwarding to that address is still listed under Filters and Blocked Addresses, delete it too. Readplace keeps the newsletters you set up for this Gmail account, so they come back when you connect it again.",
 		rows: {
@@ -224,6 +227,10 @@ export const enUS = {
 				name: "My Custom Emails",
 				description: "Sign up for newsletters with your own Readplace emails.",
 			},
+			kindle: {
+				name: "Kindle",
+				description: "Send saved articles to your Kindle by email.",
+			},
 			aiAssistant: {
 				name: "AI assistant",
 				description: "Let {assistants} save links, mark articles read, and file them into readlists for you.",
@@ -232,7 +239,7 @@ export const enUS = {
 	},
 	gmailConnectionAccess: {
 		upgradeMessage: "Gmail integration is only available with an active paid subscription.",
-		upgrade: "Upgrade",
+		notIncludedMessage: "Connecting Gmail isn't included in your plan.",
 	},
 	gmailDelivery: {
 		issue: "Each issue is saved as one article to All and the destinations you choose, and checked against your saved readlist preferences. Its links are not checked.",
@@ -337,7 +344,7 @@ export const enUS = {
 		customEmails: {
 			locked: "Custom emails are part of a paid plan.",
 			lock: "Set up custom emails",
-			upgrade: "Upgrade",
+			notIncluded: "Creating email addresses isn't included in your plan.",
 		},
 		gmailDisclaimer: {
 			title: "Gmail integration is experimental",
@@ -513,6 +520,11 @@ export const enUS = {
 	developers: {
 		createSessionAccess: "This session can open the Readplace inbox and read imported and forwarded message bodies. The token can read saved newsletter issues and summaries. Disconnecting Gmail preserves these copies and your app grant. Disconnecting through Connected apps can leave an existing browser session signed in. Revoking a self-registered app's token also leaves its session signed in. Clear its cookie from your web view when disconnected.",
 		browserHandoffSignedIn: "A browser that opens the handoff page with that code is signed in as the reader and can open the Readplace inbox.",
+		plainHrefBefore: "On a search or filter answer, each readlist entry also carries",
+		plainHrefAfter: ": the same readlist with nothing searched or filtered.",
+		findArticlesRows: "An action on a row of a search or filter answer redirects back to the same search and filters.",
+		pastLastSearch: "A search or filter answer redirects to its last page instead.",
+		findArticlesPaging: "Follow the next and previous page links exactly as given. They keep a saved-date filter measured from one moment on every page. Never build or edit a page link.",
 	},
 	exportLimitReached: {
 		title: "Export limit reached",
@@ -576,6 +588,9 @@ export const enUS = {
 				text: "OPML, CSV, Markdown, notes; any file with http(s):// URLs in it.",
 			},
 		},
+		faq: {
+			title: "Frequently asked questions",
+		},
 	},
 	importTabs: {
 		label: "Import source",
@@ -586,6 +601,7 @@ export const enUS = {
 		title: "Import from a link",
 		description: "Paste a newsletter or index page link, and Readplace finds all the links for you to review.",
 		submit: "Fetch link",
+		placeholder: "https://newsletter.example/issue-42",
 		meta: "Readplace will load the page and list every outbound link.",
 	},
 	importUpload: {
@@ -733,6 +749,7 @@ export const enUS = {
 		},
 		obsidian: {
 			title: "Readplace in Obsidian",
+			lead: "Syncs the articles you save into your Obsidian vault as Markdown notes.",
 			cta: "Add Readplace to Obsidian",
 			setup: "On desktop, install and enable Readplace from Community plugins. In Settings → Readplace, sign in, approve the connection in your browser, then choose Return to Obsidian and run Sync now.",
 		},

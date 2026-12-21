@@ -11,7 +11,7 @@ import {
 } from "@packages/domain/article";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import { isPDF } from "@packages/crawl-article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render } from "@packages/web-shell";
 import { type FailedCrawlNotice, failedCrawlNotice, privateItemFailedNotice } from "./failed-crawl-notice";
@@ -22,13 +22,13 @@ import {
 	renderReaderFailed,
 } from "./reader-failed.component";
 import { type OcrPagesHold, shownOcrPagesHold } from "../../ocr-pages-hold";
-import { READER_PENDING_DESCRIPTION, renderReaderPending } from "./reader-pending.component";
+import { readerPendingDescription, renderReaderPending } from "./reader-pending.component";
 import { renderReaderReady, type ScopedReaderHighlights } from "./reader-ready.component";
 import type { ReaderPresentation } from "./reader-presentation";
 import type { ReaderSectionInput } from "./section-pages";
 import type { CapturePollUrls } from "../../article-reader/article-reader.types";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 export const CAPTURE_FAILED_RELAY_SCRIPT = `<script src="/client-dist/capture-failed-relay.client.js" defer></script>`;
 export const READER_IMAGE_BOXES_SCRIPT = '<script src="/client-dist/reader-image-boxes.client.js" defer></script>';
@@ -44,6 +44,7 @@ export interface ReaderSlotInput {
 	url: ArticleDestinationUrl;
 	articleId: string | undefined;
 	readerPollUrl?: string;
+	bookmarkPending?: boolean;
 	extensionInstallUrl?: string;
 	appOrigin: string;
 	capturePollUrls?: CapturePollUrls;
@@ -91,7 +92,9 @@ const CAPTURE_MISSING_NOTICE: FailedCrawlNotice = { variant: "capture-missing", 
  * confidently-wrong rewrites. Pre-fetch we only have the URL, so we pass the
  * pathname signal alone; a false negative just shows the standard pending
  * message. */
-const PDF_LOADING_HINT = t("articleBody.readerPending.pdfHint");
+function pdfLoadingHint(): string {
+	return t("articleBody.readerPending.pdfHint");
+}
 
 function resolveLoadingHint(url: string): string | undefined {
 	let pathname: string;
@@ -100,7 +103,7 @@ function resolveLoadingHint(url: string): string | undefined {
 	} catch {
 		return undefined;
 	}
-	if (isPDF({ pathname })) return PDF_LOADING_HINT;
+	if (isPDF({ pathname })) return pdfLoadingHint();
 	return undefined;
 }
 
@@ -136,7 +139,7 @@ function noticeOrCapture(
 
 function pendingDescriptions(url: string): readonly string[] {
 	const hint = resolveLoadingHint(url);
-	return hint === undefined ? [READER_PENDING_DESCRIPTION] : [READER_PENDING_DESCRIPTION, hint];
+	return hint === undefined ? [readerPendingDescription()] : [readerPendingDescription(), hint];
 }
 
 function pollOrSlow(
@@ -182,6 +185,12 @@ function ready(input: ReaderSlotInput, content: ArticleBody, oob: boolean): Read
 
 export function renderReaderSlot(input: ReaderSlotInput): ReaderRegions {
 	const oob = input.oob === true;
+	if (input.bookmarkPending && input.readerPollUrl !== undefined) {
+		return withEmptyNotice(
+			renderReaderPending({ kind: "bookmark", pollUrl: input.readerPollUrl, url: input.url, oob }),
+			input.noticeOob,
+		);
+	}
 	if (input.notice !== undefined) {
 		return renderReaderFailed({
 			url: input.url,

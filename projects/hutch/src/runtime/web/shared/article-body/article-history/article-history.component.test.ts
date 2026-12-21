@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { JSDOM } from "jsdom";
 import { toAbsoluteDate, toAbsoluteTime } from "@packages/web-shell/local-time.format";
 import type { ArticleVersion } from "../../article-reader/article-reader.types";
@@ -13,7 +14,7 @@ function parse(html: string): Document {
 }
 
 function versionAt(iso: string): ArticleVersion {
-	return { minuteId: iso, date: toAbsoluteDate({ iso }), time: toAbsoluteTime({ iso }) };
+	return { minuteId: iso, date: toAbsoluteDate({ iso, locale: DEFAULT_LOCALE }), time: toAbsoluteTime({ iso, locale: DEFAULT_LOCALE }) };
 }
 
 function pick(scope: ParentNode, selector: string): Element {

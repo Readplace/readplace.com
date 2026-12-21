@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HIGHLIGHT_NOTE_MAX_LENGTH } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
-import { render } from "@packages/web-shell";
+import { render, renderInFlightDots } from "@packages/web-shell";
 import { highlightActionUrl } from "../../../pages/readlist/highlight-surface";
 import { READLIST_PATH } from "../../../pages/readlist/readlist.url";
 import { renderHighlightCopyStatus } from "../highlight-popover/highlight-popover.component";
@@ -35,7 +35,9 @@ function highlightCopiedUrl(scope: HighlightFormScope): string {
 	});
 }
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
+
+const RETRY_LOADER = renderInFlightDots("highlight-status__retry-loader in-flight-dots");
 
 export type HighlightRefusal = "passage-changed" | "too-long" | "notes-too-long" | "cancelled";
 
@@ -47,7 +49,7 @@ function refusalMessage(refusal: HighlightRefusal): string {
 			return t("articleBody.highlightStatus.refused.tooLong");
 		case "notes-too-long":
 			return t("articleBody.highlightStatus.refused.notesTooLong", {
-				max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(DEFAULT_LOCALE),
+				max: HIGHLIGHT_NOTE_MAX_LENGTH.toLocaleString(currentReaderLocale()),
 			});
 		case "cancelled":
 			return t("articleBody.highlightStatus.refused.cancelled");
@@ -72,6 +74,7 @@ export function renderHighlightToolbar(input: {
 		local: false,
 		readerKey: `${input.scope.articleId}:${input.section ?? ""}`,
 		checkUrl: readerCheckUrl({ scope: input.scope, section: input.section }),
+		retryLoaderHtml: RETRY_LOADER,
 		refusal: input.refusal === undefined ? undefined : { code: input.refusal, message: refusalMessage(input.refusal) },
 		createUrl: highlightFormUrl({
 			scope: input.scope,

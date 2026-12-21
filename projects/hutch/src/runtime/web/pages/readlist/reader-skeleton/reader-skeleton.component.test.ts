@@ -4,7 +4,7 @@ import { generateCspNonce } from "@packages/web-shell";
 import { WebReader } from "../../../shared/article-body/reader-actions/reader-actions.component";
 import {
 	renderReaderSkeleton,
-	VIEW_BACK_LINK,
+	viewBackLink,
 } from "./reader-skeleton.component";
 
 const UNSTYLED_HOOK_CLASSES = new Set([
@@ -99,8 +99,8 @@ describe("renderReaderSkeleton", () => {
 	it("gives the back link the reader's own back destination", () => {
 		const back = templateContent().querySelector(".article-body__back");
 		assert(back, "the skeleton toolbar must carry a back link");
-		expect(back.getAttribute("href")).toBe(VIEW_BACK_LINK.topHref);
-		expect(back.textContent).toContain(VIEW_BACK_LINK.label);
+		expect(back.getAttribute("href")).toBe(viewBackLink().topHref);
+		expect(back.textContent).toContain(viewBackLink().label);
 	});
 
 	it("names the header fields the client fills from the card", () => {

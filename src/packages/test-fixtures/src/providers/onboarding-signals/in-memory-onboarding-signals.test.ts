@@ -18,6 +18,7 @@ const NOTHING_RECORDED = {
 	onboardingOutstandingVersion: undefined,
 	markReadAcrossQueuesAckedAt: undefined,
 	deleteArticleAckedAt: undefined,
+	deleteArticleAcrossReadlistsAckedAt: undefined,
 };
 
 function storeAt(...instants: Date[]) {
@@ -172,24 +173,32 @@ describe("initInMemoryOnboardingSignals", () => {
 		expect(signals.markReadAcrossQueuesAckedAt).toBeUndefined();
 	});
 
-	it("stamps the delete acknowledgement set-once with the injected clock", async () => {
+	it("records each delete acknowledgement only once and independently", async () => {
 		const store = storeAt(FIRST, LATER);
 
-		await store.recordDeleteArticleAcknowledged({ userId: USER });
-		await store.recordDeleteArticleAcknowledged({ userId: USER });
+		await store.recordDeleteArticleAcknowledged({ userId: USER, scope: "readlist" });
+		await store.recordDeleteArticleAcknowledged({ userId: USER, scope: "readlist" });
+		expect(await store.getOnboardingSignals({ userId: USER })).toEqual({
+			...NOTHING_RECORDED,
+			deleteArticleAckedAt: FIRST,
+		});
+		await store.recordDeleteArticleAcknowledged({ userId: USER, scope: "all-readlists" });
 
 		const signals = await store.getOnboardingSignals({ userId: USER });
 		expect(signals.deleteArticleAckedAt).toEqual(FIRST);
+		expect(signals.deleteArticleAcrossReadlistsAckedAt).toEqual(LATER);
 	});
 
-	it("clears the delete acknowledgement on deleteOnboarding", async () => {
+	it("clears both delete acknowledgements on deleteOnboarding", async () => {
 		const store = storeAt(FIRST);
-		await store.recordDeleteArticleAcknowledged({ userId: USER });
+		await store.recordDeleteArticleAcknowledged({ userId: USER, scope: "readlist" });
+		await store.recordDeleteArticleAcknowledged({ userId: USER, scope: "all-readlists" });
 
 		await store.deleteOnboarding({ userId: USER });
 
 		const signals = await store.getOnboardingSignals({ userId: USER });
 		expect(signals.deleteArticleAckedAt).toBeUndefined();
+		expect(signals.deleteArticleAcrossReadlistsAckedAt).toBeUndefined();
 	});
 
 	it("clears the inbox, marked-done and version stamps on deleteOnboarding", async () => {

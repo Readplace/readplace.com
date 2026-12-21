@@ -8,7 +8,7 @@ import { SendGmailNewsletterNoticeCommand, GmailNewsletterNoticeProcessedEvent }
 import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
 import type { Logger } from "@packages/logger";
 import type { ListReadlistDefinitions } from "@packages/provider-contracts/article-store";
-import type { FindEmailByUserId } from "@packages/provider-contracts/auth";
+import type { FindUserContactByUserId, UserContact } from "@packages/provider-contracts/auth";
 import type { EmailMessage, SendEmail } from "@packages/provider-contracts/email";
 import type { GmailMonitoringStore, GmailNewsletterNotice, GmailNewsletterNoticeBatch } from "@packages/provider-contracts/gmail-monitoring";
 import { type GetEffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
@@ -16,6 +16,7 @@ import type { Handler, SQSEvent, SQSBatchResponse } from "aws-lambda";
 import { GMAIL_NEWSLETTER_NOTICE_INTERVAL_DAYS } from "./gmail-newsletter-notice-cadence";
 import { selectGmailNewsletterNotices } from "./gmail-newsletter-notice-selection";
 import { emailTrackedUrl } from "@packages/web-analytics";
+import { type SupportedLocale, emailLocaleOf } from "@packages/translations/locale";
 
 class NoticeLeaseHeld extends Error {}
 
@@ -24,7 +25,7 @@ const NOTICE_INTERVAL_MS = GMAIL_NEWSLETTER_NOTICE_INTERVAL_DAYS * 24 * 60 * 60 
 
 export type RenderedNotice = { subject: string; to: (mediaType: "text/html" | "text/plain") => string };
 
-export type RenderNewsletterNotice = (input: { founderAvatarUrl: string; newsletters: readonly { newsletterName: string | undefined; senderEmail: string; choiceUrl: string }[]; gmailUrl: string; waiting: number }) => RenderedNotice;
+export type RenderNewsletterNotice = (input: { locale: SupportedLocale; founderAvatarUrl: string; newsletters: readonly { newsletterName: string | undefined; senderEmail: string; choiceUrl: string }[]; gmailUrl: string; waiting: number }) => RenderedNotice;
 
 type EligibleNewsletter = { senderEmail: ForwardableSender; newsletterName: string | undefined; pendingSince: number | undefined };
 
@@ -34,7 +35,7 @@ export function initSendGmailNewsletterNoticeHandler(deps: {
 	mappings: Pick<GmailMappingStore, "findMapping">;
 	detectNewsletters: DetectNewsletters;
 	listReadlistDefinitions: ListReadlistDefinitions;
-	findEmailByUserId: FindEmailByUserId;
+	findUserContactByUserId: FindUserContactByUserId;
 	getEffectiveAccess: GetEffectiveAccess;
 	sendEmail: SendEmail;
 	founderAvatarUrl: string;
@@ -95,11 +96,11 @@ export function initSendGmailNewsletterNoticeHandler(deps: {
 		await recordDelivered({ userId: input.userId, senders: batch.senders });
 	}
 
-	async function readEligibility(userId: UserId, pending: GmailNewsletterNotice[]): Promise<{ eligible: EligibleNewsletter[]; ineligible: ForwardableSender[]; email: string | null }> {
+	async function readEligibility(userId: UserId, pending: GmailNewsletterNotice[]): Promise<{ eligible: EligibleNewsletter[]; ineligible: ForwardableSender[]; contact: UserContact | null }> {
 		const detection = await deps.detectNewsletters(pending.map((notice) => notice.senderEmail));
 		if (detection.status === "unavailable") throw new Error("Newsletter catalog unavailable before notification");
-		const [connection, checkpoint, email, access] = await Promise.all([
-			deps.connections.findConnectionByUserId(userId), deps.monitoring.findCheckpoint(userId), deps.findEmailByUserId(userId), deps.getEffectiveAccess(userId),
+		const [connection, checkpoint, contact, access] = await Promise.all([
+			deps.connections.findConnectionByUserId(userId), deps.monitoring.findCheckpoint(userId), deps.findUserContactByUserId(userId), deps.getEffectiveAccess(userId),
 		]);
 		const paidFeatures = hasPaidFeatures(access);
 		const eligible: EligibleNewsletter[] = [];
@@ -108,28 +109,29 @@ export function initSendGmailNewsletterNoticeHandler(deps: {
 			const mapping = await deps.mappings.findMapping({ userId, accountEmail: notice.accountEmail, senderEmail: notice.senderEmail });
 			const matching = liveGmailConnection(connection) && connection.gatewayAddress === notice.gatewayAddress && sameGmailAccount(connection.accountEmail, notice.accountEmail) && checkpoint?.mailboxId === notice.mailboxId;
 			const recognition = detection.recognized.get(notice.senderEmail);
-			if (!paidFeatures || !matching || mapping?.addedToFilterAt !== undefined || recognition === undefined || email === null) {
+			if (!paidFeatures || !matching || mapping?.addedToFilterAt !== undefined || recognition === undefined || contact === null) {
 				ineligible.push(notice.senderEmail);
 			} else {
 				eligible.push({ senderEmail: notice.senderEmail, newsletterName: recognition.name, pendingSince: notice.pendingSince });
 			}
 		}
-		return { eligible, ineligible, email };
+		return { eligible, ineligible, contact };
 	}
 
-	async function eligibleNewsletters(userId: UserId, pending: GmailNewsletterNotice[]): Promise<{ eligible: EligibleNewsletter[]; email: string | null }> {
-		const { eligible, ineligible, email } = await readEligibility(userId, pending);
+	async function eligibleNewsletters(userId: UserId, pending: GmailNewsletterNotice[]): Promise<{ eligible: EligibleNewsletter[]; contact: UserContact | null }> {
+		const { eligible, ineligible, contact } = await readEligibility(userId, pending);
 		for (const senderEmail of ineligible) {
 			await deps.monitoring.cancelNotice({ userId, senderEmail });
 			await publish({ userId, senderEmail, outcome: "suppressed" });
 		}
-		return { eligible, email };
+		return { eligible, contact };
 	}
 
-	function noticeMessage(input: { userId: UserId; email: string; eligible: EligibleNewsletter[]; waiting: number }): { senders: ForwardableSender[]; message: EmailMessage } {
+	function noticeMessage(input: { userId: UserId; contact: UserContact; eligible: EligibleNewsletter[]; waiting: number }): { senders: ForwardableSender[]; message: EmailMessage } {
 		const ordered = [...input.eligible].sort((a, b) => (a.newsletterName ?? a.senderEmail).localeCompare(b.newsletterName ?? b.senderEmail));
 		const senders = ordered.map((newsletter) => newsletter.senderEmail);
 		const component = deps.renderNewsletterNotice({
+			locale: emailLocaleOf(input.contact),
 			founderAvatarUrl: deps.founderAvatarUrl,
 			newsletters: ordered.map((newsletter) => ({ ...newsletter, choiceUrl: gmailUrl(newsletter.senderEmail) })),
 			gmailUrl: gmailUrl(undefined),
@@ -138,7 +140,7 @@ export function initSendGmailNewsletterNoticeHandler(deps: {
 		return {
 			senders,
 			message: {
-				from: READPLACE_SENDER, replyTo: REPLY_TO, to: input.email,
+				from: READPLACE_SENDER, replyTo: REPLY_TO, to: input.contact.email,
 				subject: component.subject,
 				html: component.to("text/html"), text: component.to("text/plain"),
 				idempotencyKey: `gmail-newsletter/${createHash("sha256").update(JSON.stringify([input.userId, ...senders])).digest("hex")}`,
@@ -174,11 +176,11 @@ export function initSendGmailNewsletterNoticeHandler(deps: {
 			deps.logger.info("[gmail-newsletter-notice] held until the reader has a readlist besides All", { userId, pending: pending.length });
 			return;
 		}
-		const { eligible, email } = await eligibleNewsletters(userId, pending);
+		const { eligible, contact } = await eligibleNewsletters(userId, pending);
 		if (eligible.length === 0) return;
-		assert(email !== null, "Eligible Gmail newsletter notices always have an account email");
+		assert(contact !== null, "Eligible Gmail newsletter notices always have an account email");
 		const { listed, waiting } = selectGmailNewsletterNotices(eligible);
-		await claimAndDeliver({ userId, ...noticeMessage({ userId, email, eligible: listed, waiting }) });
+		await claimAndDeliver({ userId, ...noticeMessage({ userId, contact, eligible: listed, waiting }) });
 	}
 
 	async function resendUngroupedClaim(userId: UserId, notice: GmailNewsletterNotice): Promise<void> {

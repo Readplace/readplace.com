@@ -10,6 +10,8 @@ import type {
 	SaveTrigger,
 	SuggestionAttribution,
 	SavedArticle,
+	SavedBookmark,
+	SenderSelection,
 } from "@packages/domain/article";
 import type {
 	HeldLink,
@@ -41,6 +43,8 @@ import type {
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { z } from "zod";
+import type { PublishSubmitLink } from "./events";
+import type { DailySaveCharge } from "./rate-limit";
 
 export type ReadPersonalDecision = (input: { userId: UserId; url: string }) => Promise<string | null>;
 
@@ -52,6 +56,11 @@ export type ChangePersonalPick = (input: {
 }) => Promise<"updated" | "superseded" | "missing">;
 
 export interface SaveArticleParams {
+	dailySaveCharge?: DailySaveCharge;
+	bookmark?: SavedBookmark;
+	resolvingBookmark?: SavedBookmark;
+	readlists?: readonly ReadlistSlug[];
+	submission?: Parameters<PublishSubmitLink>[0];
 	requestedAt?: Date;
 	personalPick?: PersonalPickRequest;
 	bulkSave?: true;
@@ -81,6 +90,7 @@ export interface FindArticlesQuery {
 	excludeContent?: boolean;
 	includeTotal?: boolean;
 	discovery?: ArticleDiscoveryQuery;
+	senders?: SenderSelection;
 }
 
 export interface CountArticlesQuery {
@@ -90,6 +100,7 @@ export interface CountArticlesQuery {
 	status?: ArticleStatus;
 	countLimit?: number;
 	discovery?: ArticleDiscoveryQuery;
+	senders?: SenderSelection;
 }
 
 export interface FindArticlesResult {
@@ -102,7 +113,7 @@ export interface FindArticlesResult {
 
 export type SaveArticle = (
 	params: SaveArticleParams,
-) => Promise<{ saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean }>;
+) => Promise<{ saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean; dispatchStored?: boolean }>;
 
 export class ArticlePurgedAfterRequest extends Error {
 	readonly url: string;
@@ -547,6 +558,13 @@ export type FileIntoLiveReadlist = (params: {
 	requestedAt: Date;
 	landsAs: ReadlistFilingLandsAs;
 }) => Promise<{ outcome: FileIntoLiveReadlistOutcome }>;
+
+export type RecordEmailSender = (params: {
+	userId: UserId;
+	url: string;
+	readlist: ReadlistSlug;
+	senderEmail: string;
+}) => Promise<void>;
 
 export type SmartReadlistFilingRefusal = "newer-row-won" | "removed-after-request" | "not-in-all" | "smart-rule-changed";
 

@@ -48,14 +48,14 @@ import {
 	type ReadlistFitOverridesByReadlist,
 } from "./inbox-readlist-fit";
 import { buildMailTabs, type MailTab } from "./mail-tabs";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { inbox } from "@packages/translations/inbox";
 
 /** Initial poll count for a card on first page render: the first htmx tick then
  * requests `?poll=1` and the poll route increments from there. */
 const INITIAL_POLL_COUNT = 1;
 
-const { t, tPlural } = translator(inbox, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(inbox);
 
 export interface AlertCopy {
 	title: string;
@@ -82,49 +82,65 @@ export interface PanelListing {
 	emptyStates: PanelEmptyState[];
 }
 
-const NO_LINKS_EMPTY_STATE: PanelEmptyState = {
-	title: t("emailDetail.emptyStates.noLinks"),
-	body: undefined,
-};
-const ALL_SKIPPED_EMPTY_STATE: PanelEmptyState = {
-	title: t("emailDetail.emptyStates.allSkipped.title"),
-	body: t("emailDetail.emptyStates.allSkipped.body"),
-};
-const NOTHING_SKIPPED_EMPTY_STATE: PanelEmptyState = {
-	title: t("emailDetail.emptyStates.nothingSkipped"),
-	body: undefined,
-};
+function noLinksEmptyState(): PanelEmptyState {
+	return {
+		title: t("emailDetail.emptyStates.noLinks"),
+		body: undefined,
+	};
+}
+function allSkippedEmptyState(): PanelEmptyState {
+	return {
+		title: t("emailDetail.emptyStates.allSkipped.title"),
+		body: t("emailDetail.emptyStates.allSkipped.body"),
+	};
+}
+function nothingSkippedEmptyState(): PanelEmptyState {
+	return {
+		title: t("emailDetail.emptyStates.nothingSkipped"),
+		body: undefined,
+	};
+}
 
 // Both panels report the same extractor run, so they say these in one voice from
 // one place — two copies would drift, and each is a claim about the run rather
 // than about the panel showing it.
-const EXTRACTING_NOTICE: PanelNotice = {
-	key: "extracting",
-	text: t("emailDetail.extracting"),
-	iconName: "loader",
-};
-const STALE_ALERT: AlertCopy = {
-	title: t("emailDetail.staleAlert.title"),
-	body: t("emailDetail.staleAlert.body"),
-};
+function extractingNotice(): PanelNotice {
+	return {
+		key: "extracting",
+		text: t("emailDetail.extracting"),
+		iconName: "loader",
+	};
+}
+function staleAlert(): AlertCopy {
+	return {
+		title: t("emailDetail.staleAlert.title"),
+		body: t("emailDetail.staleAlert.body"),
+	};
+}
 
-const SKIPPED_NOTE_NOTICE: PanelNotice = {
-	key: "skipped-note",
-	text: t("emailDetail.skippedNote"),
-	iconName: undefined,
-};
+function skippedNoteNotice(): PanelNotice {
+	return {
+		key: "skipped-note",
+		text: t("emailDetail.skippedNote"),
+		iconName: undefined,
+	};
+}
 
-const HELD_LINKS_NOTICE: PanelNotice = {
-	key: "held",
-	text: t("emailDetail.savesHeld.links"),
-	iconName: undefined,
-};
+function heldLinksNotice(): PanelNotice {
+	return {
+		key: "held",
+		text: t("emailDetail.savesHeld.links"),
+		iconName: undefined,
+	};
+}
 
-const PAID_PLAN_LOCKED_NOTICE: PanelNotice = {
-	key: "paid-plan-locked",
-	text: t("emailDetail.paidPlanLocked"),
-	iconName: undefined,
-};
+function paidPlanLockedNotice(): PanelNotice {
+	return {
+		key: "paid-plan-locked",
+		text: t("emailDetail.paidPlanLocked"),
+		iconName: undefined,
+	};
+}
 
 function readlistSaveNotices(input: {
 	selectedReadlists: NonNullable<InboxEmailLinksMeta["selectedReadlists"]>;
@@ -350,8 +366,6 @@ function readlistLines(input: {
 	return lines;
 }
 
-const ISSUE_DESTINATIONS = new Intl.ListFormat(DEFAULT_LOCALE, { type: "conjunction" });
-
 function issueSaveNotice(
 	issueSave: NonNullable<InboxEmailLinksMeta["issueSave"]>,
 ): PanelNotice {
@@ -359,24 +373,29 @@ function issueSaveNotice(
 		key: "decided",
 		text: issueSave.held
 			? t("emailDetail.savesHeld.issue")
-			: `Saved this issue to ${ISSUE_DESTINATIONS.format([
-					DEFAULT_READLIST_LABEL,
-					...issueSave.readlists.map(({ label }) => label),
-				])}.`,
+			: t("emailDetail.issueSaved", {
+					readlists: new Intl.ListFormat(currentReaderLocale(), { type: "conjunction" }).format([
+						DEFAULT_READLIST_LABEL,
+						...issueSave.readlists.map(({ label }) => label),
+					]),
+				}),
 		iconName: undefined,
 	};
 }
 
-const UNAVAILABLE_ALERT: AlertCopy = {
-	title: t("emailDetail.unavailable.title"),
-	body: t("emailDetail.unavailable.body"),
-};
+function unavailableAlert(): AlertCopy {
+	return {
+		title: t("emailDetail.unavailable.title"),
+		body: t("emailDetail.unavailable.body"),
+	};
+}
 
-// Present tense on purpose: the save route only publishes SubmitLinkCommand, and
-// the queue write happens in a downstream subscriber. Claiming "Saved" would
-// promise a row a reader jumping straight to /queue might not find yet.
-const SAVED_TOAST_MESSAGE = t("emailDetail.toast.saved");
-const FEEDBACK_TOAST_MESSAGE = t("emailDetail.toast.feedback");
+function savedToastMessage() {
+	return t("emailDetail.toast.saved");
+}
+function feedbackToastMessage() {
+	return t("emailDetail.toast.feedback");
+}
 
 export interface InboxStatusToastUndo {
 	url: string;
@@ -596,11 +615,11 @@ function buildPanelRegions(input: {
 	emptyStates: PanelEmptyState[];
 }): Pick<ExtractionPanelViewModel, "alerts" | "notices" | "listing"> {
 	if (input.status === "extracting") {
-		return { alerts: [], notices: [EXTRACTING_NOTICE], listing: undefined };
+		return { alerts: [], notices: [extractingNotice()], listing: undefined };
 	}
 	if (input.status !== "terminal") {
 		return {
-			alerts: [{ key: input.status, ...STALE_ALERT }],
+			alerts: [{ key: input.status, ...staleAlert() }],
 			notices: [],
 			listing: undefined,
 		};
@@ -811,10 +830,10 @@ export function toInboxEmailDetailViewModel(input: {
 	});
 	const statusToast: InboxStatusToast | undefined =
 		input.savedConfirmed === true
-			? { message: SAVED_TOAST_MESSAGE, undo: undefined }
+			? { message: savedToastMessage(), undo: undefined }
 			: (fitToast ??
 				(input.feedbackConfirmed === true
-					? { message: FEEDBACK_TOAST_MESSAGE, undo: undefined }
+					? { message: feedbackToastMessage(), undo: undefined }
 					: undefined));
 	const panelStatus = panelStatusFor({
 		isExtracting,
@@ -859,11 +878,11 @@ export function toInboxEmailDetailViewModel(input: {
 	const skippedNotices = excludedEntries.some(
 		(link) => link.status === "skipped" && link.skipReason !== "paid-plan",
 	)
-		? [SKIPPED_NOTE_NOTICE]
+		? [skippedNoteNotice()]
 		: [];
-	const heldLinksNotices = linksMeta?.savesHeld === true ? [HELD_LINKS_NOTICE] : [];
+	const heldLinksNotices = linksMeta?.savesHeld === true ? [heldLinksNotice()] : [];
 	const lockedNotices =
-		input.paidFeaturesLocked && linksMeta?.savesHeld !== true ? [PAID_PLAN_LOCKED_NOTICE] : [];
+		input.paidFeaturesLocked && linksMeta?.savesHeld !== true ? [paidPlanLockedNotice()] : [];
 	const shared = {
 		isExtracting,
 		isStalePending,
@@ -876,7 +895,7 @@ export function toInboxEmailDetailViewModel(input: {
 				? t("inboxEmails.unknownSender")
 				: input.entry.senderEmail,
 		recipient: input.entry.recipientAddress,
-		received: toAbsoluteDateTime({ iso: input.entry.receivedAt }),
+		received: toAbsoluteDateTime({ iso: input.entry.receivedAt, locale: currentReaderLocale() }),
 		backHref: withInternalTracking(INBOX_PATH, {
 			source: "inbox-email-detail",
 			content: "back-to-inbox",
@@ -899,7 +918,7 @@ export function toInboxEmailDetailViewModel(input: {
 		canRenderBody,
 		bodyHtml: input.bodyHtml ?? "",
 		imagesCdnBaseUrl: input.imagesCdnBaseUrl,
-		unavailableAlert: UNAVAILABLE_ALERT,
+		unavailableAlert: unavailableAlert(),
 		articles: {
 			...shared,
 			cards: cardsPage.cards,
@@ -926,8 +945,8 @@ export function toInboxEmailDetailViewModel(input: {
 						? []
 						: [
 								excludedLinks.length === 0
-									? NO_LINKS_EMPTY_STATE
-									: ALL_SKIPPED_EMPTY_STATE,
+									? noLinksEmptyState()
+									: allSkippedEmptyState(),
 							],
 			}),
 			panelPollUrl: isPolling
@@ -952,8 +971,8 @@ export function toInboxEmailDetailViewModel(input: {
 						? []
 						: [
 								totalCards === 0
-									? NO_LINKS_EMPTY_STATE
-									: NOTHING_SKIPPED_EMPTY_STATE,
+									? noLinksEmptyState()
+									: nothingSkippedEmptyState(),
 							],
 			}),
 			panelPollUrl: isPolling

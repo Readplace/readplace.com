@@ -1,4 +1,6 @@
-import { HAND_PICKED, HAND_PICKED_SCOPE, builtInCaption, HAND_PICKED_HREF } from "../pages/readlist/built-in-readlists";
+import { PLATFORM_QUERY } from "@packages/web-shell";
+import type { NativeClientPlatform } from "@packages/web-shell";
+import { handPicked, HAND_PICKED_SCOPE, builtInCaption, HAND_PICKED_HREF } from "../pages/readlist/built-in-readlists";
 import assert from "node:assert";
 import type { FindArticlesResult, SortOrder } from "@packages/provider-contracts/article-store";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
@@ -8,15 +10,13 @@ import { DEFAULT_READLIST_SLUG, READLIST_MAX_PER_USER, type ReadlistSlug } from 
 import type { HomeReadlistPreference } from "@packages/provider-contracts/auth";
 import { setHomeReadlistPath } from "../pages/readlist/readlist-home";
 import type { AppearancePreference } from "@packages/domain/user";
-import { PLATFORM_QUERY } from "../onboarding/native-client";
-import type { NativeClientPlatform } from "../onboarding/native-client";
 import type { SirenEntity, SirenLink, SirenMessage } from "./siren";
 import { buildPageList, type PageListEntry } from "./page-list";
 import { buildTabList, type StatusTab, type TabListEntry } from "./tab-list";
 import { buildSortList, type SortListEntry, type SortOption } from "./sort-list";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchApi } from "@packages/translations/hutch-api";
-import { buildReadlistList, type CurrentReadlistDestination, type ReadlistListEntry, type ReadlistOption } from "./readlist-list";
+import { buildReadlistList, type CurrentReadlistDestination, type ReadlistDestination, type ReadlistListEntry, type ReadlistOption } from "./readlist-list";
 import { readlistHref } from "./readlist-href";
 import { READLIST_CREATE_PATH, READLIST_PATH, readlistDeletePath, readlistPinPath, readlistPreferencesPath, readlistRenamePath, readlistUnpinPath } from "../pages/readlist/readlist.url";
 import { INTEGRATIONS_PATH } from "../pages/integrations/gmail-connect.url";
@@ -36,11 +36,20 @@ interface CollectionWarning {
 }
 
 export type CollectionProperties = {
-	browseReadlists: { rel: string; label: string; href: string; description?: string }[];
+	browseReadlists: {
+		rel: string;
+		label: string;
+		href: string;
+		plainHref?: string;
+		description?: string;
+		preferences?: ReadlistDestination;
+		integrations?: ReadlistDestination;
+		createReadlist?: ReadlistDestination;
+	}[];
 	pageSize: number;
 	pages: PageListEntry[];
 	tabs: TabListEntry[];
-	readlists: ReadlistListEntry[];
+	readlists: (ReadlistListEntry & { plainHref?: string })[];
 	total?: { label: string };
 	sort?: SortListEntry[];
 	appearance?: AppearancePreference;
@@ -50,14 +59,30 @@ export type CollectionProperties = {
 	findArticles?: FindArticlesProperty;
 };
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
-function readlistDestination(input: { readlist: ReadlistSlug; platform: NativeClientPlatform }): CurrentReadlistDestination {
+interface ReadlistDestinations {
+	readonly current: CurrentReadlistDestination;
+	readonly createReadlist?: ReadlistDestination;
+}
+
+function readlistDestination(input: { readlist: ReadlistSlug; platform: NativeClientPlatform; offersCreate: boolean }): ReadlistDestinations {
 	const platformQuery = `?${PLATFORM_QUERY}=${input.platform}`;
-	if (input.readlist === DEFAULT_READLIST_SLUG) {
-		return { integrations: { label: t("readlistDestination.integrations"), href: `${INTEGRATIONS_PATH}${platformQuery}` } };
+	if (input.readlist !== HAND_PICKED_SCOPE && input.readlist !== DEFAULT_READLIST_SLUG) {
+		return { current: { preferences: { label: t("readlistDestination.preferences"), href: `${readlistPreferencesPath(input.readlist)}${platformQuery}` } } };
 	}
-	return { preferences: { label: t("readlistDestination.preferences"), href: `${readlistPreferencesPath(input.readlist)}${platformQuery}` } };
+	const current = { integrations: { label: t("readlistDestination.integrations"), href: `${INTEGRATIONS_PATH}${platformQuery}` } };
+	if (!input.offersCreate) return { current };
+	return {
+		current,
+		createReadlist: { label: t("readlistDestination.createReadlist"), href: `${INTEGRATIONS_PATH}${platformQuery}#create-readlist` },
+	};
+}
+
+function browseDestinations(destinations: ReadlistDestinations) {
+	return destinations.createReadlist === undefined
+		? destinations.current
+		: { ...destinations.current, createReadlist: destinations.createReadlist };
 }
 
 export const SEARCH_FIELDS = [
@@ -97,6 +122,7 @@ export function toArticleCollectionEntity(
 		now: Date;
 		warning?: CollectionWarning;
 		surfacePlatform?: NativeClientPlatform;
+		hasPaidFeatures: boolean;
 		showSaveInProgressNotice?: boolean;
 		appearance?: AppearancePreference;
 		homeHref?: string;
@@ -157,28 +183,38 @@ export function toArticleCollectionEntity(
 		});
 	}
 
+	const activeDiscovery = queryParams.findArticles?.discovery;
+	const keptFilters = filtersOnly(activeDiscovery);
+	const placeHref = (readlist: ReadlistSlug) =>
+		`/queue${buildQueryString({ readlistKey: queryParams.readlistKey, readlist, findArticles: { discovery: keptFilters } })}`;
+	const withPlainHref = <Entry extends { href: string }>(entry: Entry, readlist: ReadlistSlug): Entry & { plainHref?: string } =>
+		activeDiscovery === undefined ? entry : { ...entry, plainHref: readlistHref({ readlist, readlistKey: queryParams.readlistKey }) };
+	const offersCreate = options.hasPaidFeatures && options.readlists.every((readlist) => readlist.slug === DEFAULT_READLIST_SLUG);
+	const destinationsFor = surfacePlatform === undefined
+		? undefined
+		: (readlist: ReadlistSlug) => readlistDestination({ readlist, platform: surfacePlatform, offersCreate });
+	const browseExtras = (input: { readlist: ReadlistSlug; current: boolean }) =>
+		input.current && destinationsFor ? browseDestinations(destinationsFor(input.readlist)) : {};
+	const handPickedCurrent = queryParams.readlist === HAND_PICKED_SCOPE;
 	const filingReadlists = buildReadlistList({
 		readlists: options.readlists,
 		pinnedReadlists: options.pinnedReadlists,
 		currentReadlist: queryParams.readlist === HAND_PICKED_SCOPE ? DEFAULT_READLIST_SLUG : queryParams.readlist ?? DEFAULT_READLIST_SLUG,
-		hrefForReadlist: (readlist) =>
-			queryParams.findArticles === undefined
-				? readlistHref({ readlist, readlistKey: queryParams.readlistKey })
-				: `/queue${buildQueryString({ readlistKey: queryParams.readlistKey, readlist, findArticles: { discovery: filtersOnly(queryParams.findArticles.discovery) } })}`,
-		destinationForCurrent: surfacePlatform === undefined
-			? undefined
-			: (readlist) => readlistDestination({ readlist, platform: surfacePlatform }),
-	});
+		hrefForReadlist: placeHref,
+		destinationForCurrent: destinationsFor && ((readlist) => destinationsFor(readlist).current),
+	}).map((entry, index) => withPlainHref(entry, options.readlists[index].slug));
 	const properties: CollectionProperties = {
 		browseReadlists: [
-			{
-				label: HAND_PICKED.label, href: HAND_PICKED_HREF, description: builtInCaption(HAND_PICKED_SCOPE),
-				rel: queryParams.readlist === HAND_PICKED_SCOPE ? "current" : "readlist",
-			},
+			withPlainHref({
+				label: handPicked().label, href: placeHref(HAND_PICKED_SCOPE), description: builtInCaption(HAND_PICKED_SCOPE),
+				rel: handPickedCurrent ? "current" : "readlist",
+				...browseExtras({ readlist: HAND_PICKED_SCOPE, current: handPickedCurrent }),
+			}, HAND_PICKED_SCOPE),
 			...filingReadlists.map((entry, index) => ({
 				...entry,
-				rel: queryParams.readlist === HAND_PICKED_SCOPE ? "readlist" : entry.rel,
+				rel: handPickedCurrent ? "readlist" : entry.rel,
 				description: builtInCaption(options.readlists[index].slug),
+				...browseExtras({ readlist: options.readlists[index].slug, current: !handPickedCurrent && entry.rel === "current" }),
 			})),
 		],
 		pageSize,
@@ -212,7 +248,6 @@ export function toArticleCollectionEntity(
 	// other client — including those apps' in-app web surfaces — simply never
 	// receives it.
 	if (options.showSaveInProgressNotice) properties.messages = saveInProgressNotice();
-	const activeDiscovery = queryParams.findArticles?.discovery;
 	if (activeDiscovery !== undefined) {
 		properties.findArticles = findArticlesProperty({
 			queryParams,
@@ -221,7 +256,7 @@ export function toArticleCollectionEntity(
 		});
 	}
 
-	const setHomeActions = options.setHome ? [setHomeAction({ ...options.setHome, returnTo: `/queue${buildQueryString(queryParams)}` })] : [];
+	const setHomeActions = options.setHome ? [setHomeAction({ ...options.setHome, returnTo: `/queue${buildQueryString({ ...queryParams, at: undefined })}` })] : [];
 	const namedReadlist = (queryParams.readlist === DEFAULT_READLIST_SLUG || queryParams.readlist === HAND_PICKED_SCOPE) ? undefined : queryParams.readlist;
 	return {
 		class: ["collection", "articles"],
@@ -234,7 +269,7 @@ export function toArticleCollectionEntity(
 				summary: options.summaryByUrl?.get(article.url),
 				enclosure: options.enclosureByUrl?.get(article.url),
 				readerProvenance: options.readerProvenanceByUrl?.get(article.url),
-				collectionQuery: { readlistKey: queryParams.readlistKey, readlist: queryParams.readlist, status: queryParams.status, order: queryParams.order },
+				collectionQuery: { readlistKey: queryParams.readlistKey, readlist: queryParams.readlist, status: queryParams.status, order: queryParams.order, findArticles: queryParams.findArticles },
 			}),
 		),
 		links,

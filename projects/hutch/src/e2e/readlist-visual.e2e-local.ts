@@ -2432,15 +2432,17 @@ test.describe("Readlist dialogs on a phone", () => {
 		});
 	}
 
-	test("stacks Delete article above its quiet choice", async ({ page }, testInfo) => {
-		await page.emulateMedia({ colorScheme: "light" });
-		const email = `readlist-delete-article-phone-${testInfo.workerIndex}-${Date.now()}@example.com`;
-		const userId = await createVerifiedUser(page, email);
-		await seedTwoArticles(page, userId, email);
-		await loginAs(page, email);
-		await gotoReadlistQueue(page, "");
-		await captureCheckpoint(page, DELETE_ARTICLE_DIALOG_PHONE);
-	});
+	for (const theme of ["light", "dark"] as const) {
+		test(`stacks Delete article above its quiet choice (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			const email = `readlist-delete-article-phone-${theme}-${testInfo.workerIndex}-${Date.now()}@example.com`;
+			const userId = await createVerifiedUser(page, email);
+			await seedTwoArticles(page, userId, email);
+			await loginAs(page, email);
+			await gotoReadlistQueue(page, "");
+			await captureCheckpoint(page, theme === "light" ? DELETE_ARTICLE_DIALOG_PHONE : withTheme(DELETE_ARTICLE_DIALOG_PHONE, theme));
+		});
+	}
 
 	test("stacks Move above Cancel in the move dialog", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
@@ -2512,11 +2514,13 @@ test.describe("Readlist Add article", () => {
 			await gotoReadlistQueue(page, "");
 			await waitForBrandFonts(page, ["Inter"]);
 			await neutralise(page);
-			for (const viewport of [{ width: 601, height: 900 }, { width: 768, height: 900 }, { width: 1023, height: 900 }]) {
+			for (const viewport of [{ width: 768, height: 900 }, { width: 1023, height: 900 }]) {
 				await page.setViewportSize(viewport);
 				await neverScrollsSideways(page);
 				await addLinkSitsBesideTheTabs(page);
 			}
+			await page.setViewportSize({ width: 767, height: 900 });
+			await addLinkPhoneGeometry(page);
 		});
 
 		test(`opens the dialog on its empty, focused link field (${theme})`, async ({ page }, testInfo) => {
@@ -3273,7 +3277,7 @@ test.describe("Readlist Filters and Bulk Action menus at the WCAG reflow width",
 
 		await gotoReadlistQueue(page, `?source=sender&sender=${encodeURIComponent(LONG_SENDER)}`);
 		await expect(page.locator(APPLIED_FILTERS)).toContainText(LONG_SENDER);
-		const applied = await measuredBox(page, `${APPLIED_FILTERS} span`);
+		const applied = await measuredBox(page, `${APPLIED_FILTERS} [data-test-applied-filter]`);
 		assert.ok(applied.x >= 0 && applied.x + applied.width <= WCAG_REFLOW_MINIMUM.width, "the chosen long sender wraps inside the applied filters");
 		await page.locator(FILTER_DRAWER_TRIGGER).click();
 		await expect(page.locator(OPEN_FILTER_DRAWER)).toBeVisible();

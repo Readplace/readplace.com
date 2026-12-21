@@ -1,10 +1,11 @@
 import { UserIdSchema } from "@packages/domain/user";
+import { bookmarkKey } from "@packages/domain/article";
 import { initDynamoDbFindQueueRowKeys } from "./dynamodb-queue-row-keys";
 
 const TABLE = "user-articles";
 const userId = UserIdSchema.parse("user-1");
 
-type StoredKey = { userId: string; url: string };
+type StoredKey = { userId: string; url: string; bookmarkTarget?: string };
 type BatchGetRequest = { Keys: StoredKey[]; ConsistentRead?: boolean };
 type SentInput = { RequestItems?: Record<string, BatchGetRequest> } & Record<string, unknown>;
 
@@ -104,7 +105,7 @@ describe("initDynamoDbFindQueueRowKeys", () => {
 		]);
 	});
 
-	it("drops a key over 1,024 bytes even when the submitted URL has far fewer characters, and keeps one of exactly 1,024", async () => {
+	it("uses only the short private key for URLs over 1,024 bytes and keeps a normalized key of exactly 1,024", async () => {
 		const { findQueueRowKeys, batchGets } = fakeUserArticles({ readlistSlugs: [], queueRows: [] });
 		const exactPath = "a".repeat(1024 - "example.com/".length);
 		const multibytePath = "é".repeat(170);
@@ -114,16 +115,40 @@ describe("initDynamoDbFindQueueRowKeys", () => {
 			urls: [`https://example.com/${exactPath}`, `https://example.com/${multibytePath}`],
 		});
 
-		expect(batchGets[0]?.Keys).toEqual([{ userId: "user-1", url: `example.com/${exactPath}` }]);
+		expect(batchGets[0]?.Keys).toEqual([
+			{ userId, url: `example.com/${exactPath}` },
+			{ userId, url: bookmarkKey(userId, `https://example.com/${multibytePath}`) },
+		]);
 	});
 
-	it("reads nothing when every candidate key is too long to store", async () => {
+	it("reads nothing without candidates", async () => {
 		const { findQueueRowKeys, queries, batchGets } = fakeUserArticles({ readlistSlugs: [], queueRows: [] });
 
-		const keys = await findQueueRowKeys({ userId, urls: [`https://example.com/${"a".repeat(2000)}`] });
+		const keys = await findQueueRowKeys({ userId, urls: [] });
 
 		expect(keys).toEqual([]);
 		expect(queries).toEqual([]);
 		expect(batchGets).toEqual([]);
+	});
+
+	it("returns private queue rows while unresolved and only live memberships after resolution", async () => {
+		const url = "https://link.mail.beehiiv.com/ss/c/private";
+		const privateKey = bookmarkKey(userId, url);
+		const target = "example.com/article";
+		const { findQueueRowKeys, batchGets } = fakeUserArticles({
+			readlistSlugs: ["work", "later", "other"],
+			queueRows: [
+				{ userId, url: privateKey },
+				{ userId: "user-1#queue/work", url: privateKey, bookmarkTarget: target },
+				{ userId: "user-1#queue/work", url: target },
+				{ userId: "user-1#queue/later", url: privateKey, bookmarkTarget: target },
+				{ userId: "user-1#queue/other", url: privateKey, bookmarkTarget: target },
+			],
+		});
+		expect(await findQueueRowKeys({ userId, urls: [url, url] })).toEqual([
+			{ userId, url: privateKey },
+			{ userId: "user-1#queue/work", url: target },
+		]);
+		expect(batchGets[1]?.ConsistentRead).toBe(true);
 	});
 });

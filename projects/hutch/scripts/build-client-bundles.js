@@ -134,6 +134,10 @@ const BUNDLES = [
     outfile: path.join(OUT_DIR, "table-of-contents.client.js"),
     globalName: "TableOfContents",
     footer: [
+      "TableOfContents.initBookReading({",
+      "  document: window.document, window: window,",
+      "  requestNext: function (element) { element.dispatchEvent(new CustomEvent('book-continue')); }",
+      "});",
       "TableOfContents.initTableOfContents({",
       "  document: window.document,",
       "  window: window,",
@@ -166,6 +170,7 @@ const BUNDLES = [
       "  parseHtml: function (html) { return new window.DOMParser().parseFromString(html, 'text/html'); },",
       "  isAutoPopoverOpen: function () { try { return window.document.querySelector('[popover=\"\"]:popover-open, [popover=\"auto\"]:popover-open') !== null; } catch (e) { return false; } },",
       "  chromeBottom: function () { return Array.from(window.document.querySelectorAll('.banner-area, .header, .page-reader--chromeless .article-body__toolbar')).reduce(function (bottom, element) { return Math.max(bottom, element.getBoundingClientRect().bottom); }, 0); },",
+      "  newAttemptId: function () { return window.crypto.randomUUID(); },",
       "  isOpen: function (popover) { try { return popover.matches(':popover-open'); } catch (e) { return false; } },",
       "  isFocusVisible: function (element) { return element.matches(':focus-visible'); },",
       "  sendBeacon: function (url) { window.navigator.sendBeacon(url); },",
@@ -370,6 +375,15 @@ const BUNDLES = [
     outfile: path.join(OUT_DIR, "account-dialogs.client.js"),
     globalName: "AccountDialogs",
     footer: "AccountDialogs.initAccountDialogs({ document: window.document });",
+  },
+  {
+    entry: path.join(
+      PROJECT_ROOT,
+      "src/runtime/web/pages/account/account-locale.client.ts",
+    ),
+    outfile: path.join(OUT_DIR, "account-locale.client.js"),
+    globalName: "AccountLocale",
+    footer: "AccountLocale.initAccountLocale({ document: window.document });",
   },
   {
     entry: path.join(

@@ -37,10 +37,9 @@ describe("SUPPORTED_CLIENTS", () => {
 		]);
 	});
 
-	it("gives every client a non-empty displayName and description", () => {
+	it("gives every client a non-empty displayName", () => {
 		for (const client of SUPPORTED_CLIENTS) {
 			assert.notEqual(client.displayName, "");
-			assert.notEqual(client.description, "");
 		}
 	});
 

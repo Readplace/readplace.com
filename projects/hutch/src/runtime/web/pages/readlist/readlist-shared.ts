@@ -1,12 +1,17 @@
+import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
+import { OFFLINE_REQUEST_HEADER } from "../../shared/offline-reader/offline-cache";
+import { isNativeSurface, nativeSurfaceOf, surfaceQuery, surfaceOf } from "@packages/web-shell";
+import { renderDailySaveNotice, takeDailySaveNotice } from "./daily-save-notice";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import type { SendEpubActions } from "../../shared/epub/send-epub-actions.component";
 import type { SendEpubDestination } from "../../shared/epub/send-epub-email";
 import {
 	type ReaderSectionInput,
+	WEB_BOOK_THRESHOLD_BYTES,
 	requestedReaderSection,
 } from "../../shared/article-body/reader-slot/section-pages";
 import { renderedLockFor, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { isFreePlanBannerDismissed } from "./free-plan-banner-dismiss";
 
@@ -15,7 +20,7 @@ import {
 } from "@packages/onboarding-extension-signal";
 import type { Request, Response, } from "express";
 import { z } from "zod";
-import type { SaveableUrlErrorCode, } from "@packages/domain/article";
+import type { ReaderArticleHashId, SaveableUrlErrorCode } from "@packages/domain/article";
 import {
 	EmailLinkOrdinalSchema,
 	inboxEmailPath,
@@ -45,6 +50,7 @@ import type { PollUrlBuilder, } from "../../shared/article-reader/article-reader
 import { EPUB_GUIDE_CONTENT, epubDownloadGuideFor, KINDLE_GUIDE_PATH, type EpubDownloadGuide } from "../../shared/epub/epub-download-guide";
 import { articleEpubHref, ownerArticleEpubHref } from "../../shared/epub/epub-link";
 import {
+	initDeleteArticleFromAllReadlists,
 	initDeleteArticleFromReadlist,
 	initDeleteArticleHighlightsUnlessSavedElsewhere,
 	initPublishLinkDequeuedUnlessSavedElsewhere,
@@ -106,11 +112,6 @@ import {
 	isExtensionSavedArticle,
 	advertisedPlatformOf,
 } from "../../onboarding/extension-install";
-import {
-	isNativeSurface,
-	nativeSurfaceOf,
-	nativeSurfaceQuery,
-} from "../../onboarding/native-client";
 import type {
 	GetOnboardingSignals,
 	NativeAppPlatform,
@@ -147,7 +148,7 @@ export async function loadSummaries(params: {
 	logError: LogError;
 }): Promise<Map<string, ShownSummary | undefined>> {
 	const { findGeneratedSummaries, articles, viewer, generatedContent, logError } = params;
-	const urls = articles.map((a) => a.url);
+	const urls = articles.filter((article) => article.bookmark === undefined).map((article) => article.url);
 	try {
 		const byUrl = await findGeneratedSummaries({ urls, viewer, generatedContent });
 		return new Map(urls.map((url) => [url, byUrl.get(url)] as const));
@@ -165,7 +166,7 @@ export async function loadCrawls(
 	articles: readonly SavedArticle[],
 	logError: LogError,
 ): Promise<Map<string, ArticleCrawl | undefined>> {
-	const urls = articles.map((a) => a.url);
+	const urls = articles.filter((article) => article.bookmark === undefined).map((article) => article.url);
 	try {
 		const byUrl = await findArticleCrawlStatuses(urls);
 		return new Map(urls.map((url) => [url, byUrl.get(url)] as const));
@@ -214,7 +215,7 @@ export const pastReadsPollUrlFor = (params: {
 }): string =>
 	`${READLIST_PATH}/${params.articleId}/topic-reads?poll=${params.pollCount}${joinedSurfaceQuery(params.surfaceQuery)}${joinedSurfaceQuery(readlistReturnQuery({ readlist: params.readlist }).slice(1))}`;
 
-const { t: tReader } = translator(hutchReader, DEFAULT_LOCALE);
+const { t: tReader } = readerTranslator(hutchReader);
 
 export const NO_PAST_READS: PastReads = { status: "ready", items: [] };
 
@@ -369,16 +370,6 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		state: parseReadlistUrl(req.query),
 	});
 
-	const publishLinkDequeuedUnlessSavedElsewhere = initPublishLinkDequeuedUnlessSavedElsewhere({
-		listUserSavesForUrl: deps.listUserSavesForUrl,
-		publishLinkDequeued: deps.publishLinkDequeued,
-	});
-
-	const deleteArticleHighlightsUnlessSavedElsewhere = initDeleteArticleHighlightsUnlessSavedElsewhere({
-		listUserSavesForUrl: deps.listUserSavesForUrl,
-		deleteArticleHighlights: deps.deleteArticleHighlights,
-	});
-
 	/** The one place a request's readlist decides which rows it reads and writes.
 	 * The default readlist answers with the untouched mainline dependencies, so every
 	 * handler below runs today's code path byte for byte unless a reader addressed
@@ -396,20 +387,34 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 
 	const findNonEmptyReadlists = initFindNonEmptyReadlists({ countReadlistArticles: deps.countReadlistArticles });
 
+	const findSavedUrl = (readlist: ReadlistSlug) => async (id: ReaderArticleHashId, userId: UserId) =>
+		await deps.findArticleUrlById(id) ?? (await storeFor(readlist).findArticleById(id, userId))?.url ?? null;
+
+	const articleDeletion = {
+		publishLinkDequeued: initPublishLinkDequeuedUnlessSavedElsewhere(deps),
+		deleteArticleHighlights: initDeleteArticleHighlightsUnlessSavedElsewhere(deps),
+	};
+
+	const deleteArticleFromAllReadlists = (readlist: ReadlistSlug) => initDeleteArticleFromAllReadlists({
+		...articleDeletion,
+		findArticleUrlById: findSavedUrl(readlist),
+		deleteArticle: deps.deleteArticle,
+		deleteReadlistArticle: deps.deleteReadlistArticle,
+		listUserSavesForUrl: deps.listUserSavesForUrl,
+	});
+
 	const deleteArticleFromReadlistFor = (readlist: ReadlistSlug) =>
 		initDeleteArticleFromReadlist({
-			...deps,
+			...articleDeletion,
+			findArticleUrlById: findSavedUrl(readlist),
 			deleteArticle: storeFor(readlist).deleteArticle,
-			publishLinkDequeued: publishLinkDequeuedUnlessSavedElsewhere,
-			deleteArticleHighlights: deleteArticleHighlightsUnlessSavedElsewhere,
 		});
 
 	const purgeArticleFromReadlistFor = (readlist: ReadlistSlug) =>
 		initDeleteArticleFromReadlist({
-			...deps,
+			...articleDeletion,
+			findArticleUrlById: findSavedUrl(readlist),
 			deleteArticle: (id, userId) => deps.purgeReadlistArticle({ id, userId, readlist }),
-			publishLinkDequeued: publishLinkDequeuedUnlessSavedElsewhere,
-			deleteArticleHighlights: deleteArticleHighlightsUnlessSavedElsewhere,
 		});
 
 	/** An onboarding signal is non-essential bookkeeping that sits on the critical
@@ -446,7 +451,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	function pollUrlBuilderFor(req: Request, articleId: string): PollUrlBuilder {
 		const readlist = readlistReturnQuery(parseReadlistUrl(req.query)).slice(1);
 		const section = requestedReaderSection(req.query.section);
-		const surface = `${readlist === "" ? "" : `&${readlist}`}${joinedSurfaceQuery(nativeSurfaceQuery(req))}${section === undefined ? "" : `&section=${section}`}`;
+		const surface = `${readlist === "" ? "" : `&${readlist}`}${joinedSurfaceQuery(surfaceQuery(surfaceOf(req)))}${section === undefined ? "" : `&section=${section}`}`;
 		return {
 			summary: (n) => `${READLIST_PATH}/${articleId}/summary?poll=${n}${surface}`,
 			reader: (n, capture) =>
@@ -454,12 +459,14 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		};
 	}
 
-	const ownerReaderSection = (req: Request, articleId: string): ReaderSectionInput => {
+	const ownerReaderSection = (req: Request, article: SavedArticle): ReaderSectionInput => {
 		const readlist = requestReadlistContext(req).state.readlist;
 		return {
 			requested: requestedReaderSection(req.query.section),
-			readerPath: readerPathForReadlist(req)(articleId, readlist === DEFAULT_READLIST_SLUG ? undefined : readlist),
-			thresholdBytes: deps.readerSectionThresholdBytes,
+			readerPath: readerPathForReadlist(req)(article.id.value, readlist === DEFAULT_READLIST_SLUG ? undefined : readlist),
+			thresholdBytes: article.metadata.wordCount < BOOK_MINIMUM_WORDS || isNativeSurface(req) || req.get(OFFLINE_REQUEST_HEADER) === "1"
+				? deps.readerSectionThresholdBytes
+				: Math.min(deps.readerSectionThresholdBytes, WEB_BOOK_THRESHOLD_BYTES),
 		};
 	};
 
@@ -470,7 +477,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		(req: Request) =>
 		(articleId: string, readlist?: ReadlistSlug): string => {
 			const parts: string[] = [];
-			const surface = nativeSurfaceQuery(req);
+			const surface = surfaceQuery(surfaceOf(req));
 			if (surface !== "") parts.push(surface);
 			if (readlist === HAND_PICKED_SCOPE) parts.push("scope=hand-picked");
 			else if (readlist !== undefined) parts.push(`queue=${encodeURIComponent(readlist)}`);
@@ -529,13 +536,14 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		article: SavedArticle;
 		ready: SendEpubDestination | undefined;
 	}): SendEpubActions | undefined =>
-		isNativeSurface(input.req) || parseEmailIssueArticleUrl(input.article.url) !== undefined || !offersEpubDownload(input.article)
+		parseEmailIssueArticleUrl(input.article.url) !== undefined || !offersEpubDownload(input.article)
 			? undefined
 			: {
 					articleUrl: input.article.url,
 					returnPath: readerReturnPath(input.req, input.article.id.value),
 					ready: input.ready,
 					source: "reader",
+					surface: surfaceOf(input.req),
 				};
 
 	const epubGuideFor = (req: Request, article: SavedArticle): EpubDownloadGuide | undefined =>
@@ -799,19 +807,20 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	) => {
 		if (isPrefetchOrBot(req)) return { crawlByUrl: listed.crawlByUrl, summaryByUrl: listed.summaryByUrl };
 		const viewer = viewerFor(listed.userId);
+		const articles = listed.articles.filter((article) => article.bookmark === undefined);
 		const [resolved] = await Promise.all([
 			deps.requestResolutionOnView({
 				surface: listed.surface,
 				viewer,
 				generatedContent: generatedContentOf(req),
 				viewerCanCapture: requestCanCapture(req),
-				articles: listed.articles.map((article) => ({
+				articles: articles.map((article) => ({
 					url: article.url,
 					crawl: listed.crawlByUrl.get(article.url),
 					summary: listed.summaryByUrl.get(article.url),
 				})),
 			}),
-			deps.requestIssueLinksOnView({ surface: listed.surface, viewer, urls: listed.articles.map((article) => article.url) }),
+			deps.requestIssueLinksOnView({ surface: listed.surface, viewer, urls: articles.map((article) => article.url) }),
 		]);
 		return overlayResolution(listed.crawlByUrl, listed.summaryByUrl, resolved);
 	};
@@ -910,7 +919,9 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 			|| await storeFor(DEFAULT_READLIST_SLUG).countArticlesByUser({ userId: input.userId, countLimit: 1 }) > 0;
 		const eligible = await sourcesEligible(input.userId, input.context.state.readlist);
 		const senders = eligible && req.query.chooseSenders === "1" ? await deps.listReceivedSenders(input.userId) : undefined;
-		const page = ReadlistPage(vm, { ...pageOptions, originCreatedAt: input.context.definitions.find(list => list.slug === input.context.state.readlist)?.createdAt.toISOString(), bulkEnabled: eligible, senders, libraryHoldsArticles, keepOffer, query: req.query });
+		const allowance = takeDailySaveNotice(req, res, deps.now());
+		const dailySaveNoticeHtml = renderDailySaveNotice(req, allowance, input.saveError ? "message" : "alert");
+		const page = ReadlistPage(vm, { ...pageOptions, dailySaveNoticeHtml, originCreatedAt: input.context.definitions.find(list => list.slug === input.context.state.readlist)?.createdAt.toISOString(), bulkEnabled: eligible, senders, libraryHoldsArticles, keepOffer, query: req.query });
 		if (keepOffer.shown) {
 			deps.recordAnalyticsEvent(
 				req,
@@ -942,6 +953,8 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		rememberReadlistFilter,
 		storeDiscoveryOf,
 		findNonEmptyReadlists,
+		deleteArticleFromAllReadlists,
+		findSavedUrl,
 		deleteArticleFromReadlistFor,
 		purgeArticleFromReadlistFor,
 		recordOnboardingSignalBestEffort,

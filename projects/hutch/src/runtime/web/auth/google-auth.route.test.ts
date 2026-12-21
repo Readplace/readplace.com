@@ -896,3 +896,28 @@ describe("Google signup allowance per network per day", () => {
 		expect(signupLines).toEqual([]);
 	}, 30000);
 });
+
+describe("the reader's chosen language on Google signup", () => {
+	it("stores the language cookie's choice on the account a Google signup creates", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp({
+			...fixture,
+			google: {
+				exchangeGoogleCode: stubExchange({ email: "aussie-google@example.com" }),
+				clientId: TEST_CLIENT_ID,
+				clientSecret: TEST_CLIENT_SECRET,
+			},
+		});
+		const state = signState(freshState());
+
+		const response = await request(harness.server)
+			.get(`/auth/google/callback?code=test-code&state=${encodeURIComponent(state)}`)
+			.set("Cookie", `hutch_gstate=${encodeURIComponent(state)}; readplace_locale=en-AU`);
+
+		expect(response.status).toBe(303);
+		const lookup = await harness.auth.findUserByEmail("aussie-google@example.com");
+		assert(lookup, "Google signup must persist a user");
+		const user = await harness.auth.findUserById(lookup.userId);
+		expect(user?.locale).toBe("en-AU");
+	}, 30000);
+});

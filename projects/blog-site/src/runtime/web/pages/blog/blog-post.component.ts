@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { APPLE_ITUNES_APP_META } from "@packages/supported-clients";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { blogSite } from "@packages/translations/blog-site";
 import { render, renderTldrDisclosure } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
@@ -9,7 +9,7 @@ import type { PageBody } from "@packages/web-shell";
 import { BLOG_STYLES } from "./blog.styles";
 import type { BlogPost } from "./blog.posts";
 
-const { t } = translator(blogSite, DEFAULT_LOCALE);
+const { t } = readerTranslator(blogSite);
 
 const BLOG_POST_TEMPLATE = readFileSync(join(__dirname, "blog-post.template.html"), "utf-8");
 

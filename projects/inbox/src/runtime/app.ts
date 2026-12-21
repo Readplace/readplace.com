@@ -21,10 +21,8 @@ import type {
 	MarkSessionEmailVerified,
 } from "@packages/provider-contracts/auth";
 import type { FindSubscriptionByUserId } from "@packages/provider-contracts/subscription-providers";
-import type { UserId } from "@packages/domain/user";
-import type { SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
-import type { ReadlistSlug } from "@packages/domain/readlist";
 import type { ResolveLogin } from "@packages/web-session";
+import { readerLocaleCookie, readerLocaleMiddleware } from "@packages/web-shell/reader-locale-negotiation";
 import { initResolveVerificationStatus } from "@packages/web-session";
 import type { Logger, LogError } from "@packages/logger";
 import {
@@ -73,15 +71,7 @@ export function createInboxApp(
 		readEmailContent: ContentProvider;
 		findSavedTrackerDestination: FindSavedTrackerDestination;
 		findQueueRowKeys: FindQueueRowKeys;
-		publishSubmitLink: (input: {
-			userId: UserId;
-			url: string;
-			provenance: SaveProvenance;
-			readlist: ReadlistSlug;
-			personalPickAt?: string;
-			saveTrigger: SaveTrigger;
-			saveAttemptId: SaveAttemptId;
-		}) => Promise<void>;
+		saveInboxLink: Parameters<typeof initInboxRoutes>[0]["saveInboxLink"];
 		publishCrawlPreview: Parameters<typeof initInboxRoutes>[0]["publishCrawlPreview"];
 		publishSavedLinkTriaged: Parameters<typeof initInboxRoutes>[0]["publishSavedLinkTriaged"];
 		recordEngagementActivity: RecordEngagementActivity;
@@ -151,9 +141,20 @@ export function createInboxApp(
 		if (login.isAuthenticated && !login.ageLocked) {
 			req.userId = login.userId;
 			req.emailVerified = login.emailVerified;
+			req.chosenLocale = login.locale;
 		}
 		next();
 	});
+
+	app.use(
+		readerLocaleMiddleware({
+			readerOf: async (req) =>
+				req.userId === undefined
+					? { kind: "signed-out", cookie: readerLocaleCookie.read(req) }
+					: { kind: "signed-in", userId: req.userId, chosen: req.chosenLocale },
+			secureCookies: deps.secureCookies,
+		}),
+	);
 
 	app.use(
 		initResolveVerificationStatus({
@@ -188,7 +189,7 @@ export function createInboxApp(
 		readEmailContent: deps.readEmailContent,
 		findSavedTrackerDestination: deps.findSavedTrackerDestination,
 		findQueueRowKeys: deps.findQueueRowKeys,
-		publishSubmitLink: deps.publishSubmitLink,
+		saveInboxLink: deps.saveInboxLink,
 		publishCrawlPreview: deps.publishCrawlPreview,
 		publishSavedLinkTriaged: deps.publishSavedLinkTriaged,
 		recordEngagementActivity,

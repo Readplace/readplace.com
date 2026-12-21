@@ -310,6 +310,14 @@ describe("initInMemoryAuth", () => {
 			});
 		});
 
+		it("carries the reader's stored language", async () => {
+			const auth = makeAuth();
+			const created = await auth.createUser({ email: "reader@example.com", password: "password123", locale: "en-AU" });
+			assert(created.ok, "User creation failed");
+
+			expect((await auth.findExportRecipient(created.userId))?.locale).toBe("en-AU");
+		});
+
 		it("returns null for an unknown userId", async () => {
 			const auth = makeAuth();
 
@@ -1264,7 +1272,19 @@ describe("initInMemoryAuth", () => {
 				registeredAt: expect.any(String),
 				earlyIntentionalSaves: 0,
 				deletedAt: undefined,
+				locale: undefined,
+				systemLocale: undefined,
 			});
+		});
+
+		it("carries the reader's stored language", async () => {
+			const auth = makeAuth();
+			const created = await auth.createUser({ email: "aussie@example.com", password: "password123", locale: "en-AU" });
+			assert(created.ok, "User creation failed");
+
+			const contact = await auth.findUserContactByUserId(created.userId);
+
+			expect(contact?.locale).toBe("en-AU");
 		});
 
 		it("carries the signup instant and the early intentional save count", async () => {
@@ -1299,6 +1319,7 @@ describe("initInMemoryAuth", () => {
 				emailVerified: false,
 				registeredAt: expect.any(String),
 				appearance: undefined,
+				locale: undefined,
 				displayName: undefined,
 				deletedAt: undefined,
 				signupOAuthClientId: null,
@@ -1327,6 +1348,7 @@ describe("initInMemoryAuth", () => {
 				emailVerified: false,
 				registeredAt: expect.any(String),
 				appearance: undefined,
+				locale: undefined,
 				displayName: undefined,
 				deletedAt: undefined,
 				signupOAuthClientId: null,
@@ -1404,6 +1426,8 @@ describe("initInMemoryAuth", () => {
 				registeredAt: expect.any(String),
 				earlyIntentionalSaves: 0,
 				deletedAt: undefined,
+				locale: undefined,
+				systemLocale: undefined,
 			});
 		});
 
@@ -1425,6 +1449,8 @@ describe("initInMemoryAuth", () => {
 				registeredAt: expect.any(String),
 				earlyIntentionalSaves: 0,
 				deletedAt: undefined,
+				locale: undefined,
+				systemLocale: undefined,
 			});
 		});
 	});
@@ -1529,6 +1555,79 @@ describe("initInMemoryAuth", () => {
 			clock.now = new Date(clock.now.getTime() + (SESSION_TTL_SECONDS + 1) * 1000);
 
 			expect(await auth.renewSession({ sessionId })).toBe("session-gone");
+		});
+	});
+
+	describe("reader language choice", () => {
+		it("stores the language each creator is given and copies it onto a new session", async () => {
+			const auth = makeAuth();
+			const password = await auth.createUser({ email: "password@example.com", password: "password123", locale: "en-AU" });
+			const hashed = await auth.createUserWithPasswordHash({ email: "hashed@example.com", passwordHash: "hash", attribution: undefined, signupOAuthClientId: null, locale: "en-AU" });
+			const google = await auth.createGoogleUser({ email: "google@example.com", userId: UserIdSchema.parse("google-1"), signupOAuthClientId: null, locale: "en-AU" });
+			const apple = await auth.createAppleUser({ email: "apple@example.com", userId: UserIdSchema.parse("apple-1"), appleRefreshToken: "token", signupOAuthClientId: null, locale: "en-AU" });
+			assert(password.ok && hashed.ok && google.ok && apple.ok, "every creator should succeed");
+
+			for (const userId of [password.userId, hashed.userId, google.userId, apple.userId]) {
+				expect((await auth.findUserById(userId))?.locale).toBe("en-AU");
+				const sessionId = await auth.createSession({ userId, emailVerified: true });
+				expect((await auth.getSessionUserId(sessionId))?.locale).toBe("en-AU");
+			}
+		});
+
+		it("leaves the language off the user and the session when none was given", async () => {
+			const auth = makeAuth();
+			const created = await auth.createUser({ email: "plain@example.com", password: "password123" });
+			assert(created.ok, "User creation failed");
+
+			const sessionId = await auth.createSession({ userId: created.userId, emailVerified: true });
+
+			expect((await auth.findUserById(created.userId))?.locale).toBeUndefined();
+			expect(await auth.getSessionUserId(sessionId)).toStrictEqual({ userId: created.userId, emailVerified: true, ageLocked: false, expiresAt: expect.any(Number) });
+		});
+
+		it("writes the choice to the user and to every one of their sessions, leaving other users alone", async () => {
+			const auth = makeAuth();
+			const reader = await auth.createUser({ email: "reader@example.com", password: "password123" });
+			const other = await auth.createUser({ email: "other@example.com", password: "password123" });
+			assert(reader.ok && other.ok, "User creation failed");
+			const laptop = await auth.createSession({ userId: reader.userId, emailVerified: true });
+			const phone = await auth.createSession({ userId: reader.userId, emailVerified: true });
+			const otherSession = await auth.createSession({ userId: other.userId, emailVerified: true });
+
+			expect(await auth.setUserLocale({ userId: reader.userId, locale: "en-AU" })).toBe(true);
+
+			expect((await auth.findUserById(reader.userId))?.locale).toBe("en-AU");
+			expect((await auth.getSessionUserId(laptop))?.locale).toBe("en-AU");
+			expect((await auth.getSessionUserId(phone))?.locale).toBe("en-AU");
+			expect((await auth.getSessionUserId(otherSession))?.locale).toBeUndefined();
+		});
+
+		it("clears the choice from the user and every one of their sessions when the reader picks System Settings", async () => {
+			const auth = makeAuth();
+			const reader = await auth.createUser({ email: "reader@example.com", password: "password123", locale: "en-AU" });
+			assert(reader.ok, "User creation failed");
+			const laptop = await auth.createSession({ userId: reader.userId, emailVerified: true });
+
+			expect(await auth.setUserLocale({ userId: reader.userId, locale: undefined })).toBe(true);
+
+			expect((await auth.findUserById(reader.userId))?.locale).toBeUndefined();
+			expect((await auth.getSessionUserId(laptop))?.locale).toBeUndefined();
+		});
+
+		it("refuses a user that does not exist", async () => {
+			const auth = makeAuth();
+
+			expect(await auth.setUserLocale({ userId: UserIdSchema.parse("missing"), locale: "en-AU" })).toBe(false);
+		});
+
+		it("refuses a user whose deletion is in flight", async () => {
+			const auth = makeAuth();
+			const created = await auth.createUser({ email: "gone@example.com", password: "password123" });
+			assert(created.ok, "User creation failed");
+			await auth.markAccountDeleted({ userId: created.userId, at: "2026-08-31T00:00:00.000Z" });
+
+			expect(await auth.setUserLocale({ userId: created.userId, locale: "en-AU" })).toBe(false);
+			expect((await auth.findUserById(created.userId))?.locale).toBeUndefined();
 		});
 	});
 });

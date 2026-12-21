@@ -1,4 +1,4 @@
-import { HAND_PICKED, HAND_PICKED_SCOPE, withHandPicked, withHandPickedHolding } from "./built-in-readlists";
+import { handPicked, HAND_PICKED_SCOPE, withHandPicked, withHandPickedHolding } from "./built-in-readlists";
 import {
 	ABSENT_ENCLOSURE,
 	type CrawlRemainingEstimate,
@@ -6,6 +6,7 @@ import {
 	isPrivateItemUrl,
 	type DisplayableReadTime,
 	type SavedArticle,
+	type SavedBookmark,
 	type SaveableUrlErrorCode,
 } from "@packages/domain/article";
 import { displayableTime } from "../../shared/displayable-time";
@@ -64,10 +65,10 @@ import type { MoveFlash, StatusFlash } from "./readlist.error";
 import { pickGestureFields } from "./pick-gesture";
 import type { MoveUndoFields } from "./readlist-mutation-fragments";
 import { type EffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 export type SubscriptionBannerState =
 	| { state: "none" }
@@ -130,6 +131,7 @@ export interface ReadlistArticleViewModel {
 	 * card waiting for something that may never land.
 	 */
 	isStalePending: boolean;
+	bookmarkStatus?: SavedBookmark["status"];
 	processingNotice?: string;
 	kind: CardKind | undefined;
 	kindLabel: string | undefined;
@@ -208,7 +210,7 @@ export function toSubscriptionBannerState(
 			}
 			return {
 				state: "cancellation-scheduled",
-				cancellationEffectiveAt: toAbsoluteDate({ iso: access.cancellationEffectiveAt }),
+				cancellationEffectiveAt: toAbsoluteDate({ iso: access.cancellationEffectiveAt, locale: currentReaderLocale() }),
 			};
 		case "free":
 			return options.freePlanBannerDismissed ? { state: "none" } : { state: "free", upgradeOffer };
@@ -282,7 +284,7 @@ function articleMoveOf(input: {
 			readlists: withHandPicked(filing.readlists),
 		}).map((readlist) => readlist.slug),
 	);
-	const candidates: readonly ReadlistRef[] = [HAND_PICKED, ...custom];
+	const candidates: readonly ReadlistRef[] = [handPicked(), ...custom];
 	const destinations = candidates
 		.filter((readlist) => readlist.slug !== input.from && !holders.has(readlist.slug))
 		.map((readlist) => ({ slug: readlist.slug, label: readlist.label, smart: readlist.smart }));
@@ -341,10 +343,10 @@ export function toReadlistArticleViewModel(params: {
 		personalDecision: article.personalDecision,
 	};
 	const deletion = buildArticleDeletion({
-		articleId: id, query: returnQuery, acknowledged: params.deleteAcknowledged, removePick,
+		articleId: id, query: returnQuery, acknowledged: params.deleteAcknowledged, surface: "queue-card",
 		pickFields: removePick ? pickGestureFields(now, article.personalDecision) : undefined,
 	});
-	const excerpt = pickExcerpt(summary, article.metadata.excerpt);
+	const excerpt = pickExcerpt(summary, article.bookmark === undefined ? article.metadata.excerpt : "");
 	const cardKind = cardKindOf(article);
 	const readTime = displayableTime({ article, enclosure: params.enclosure });
 	const markStatusConfirm =
@@ -368,7 +370,7 @@ export function toReadlistArticleViewModel(params: {
 		suggestionLabel: cardSuggestionLabel(article),
 		readTime,
 		via: readlistCardVia(params.readerProvenance),
-		saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now }),
+		saved: toRelativeOrDate({ iso: article.savedAt.toISOString(), now, locale: currentReaderLocale() }),
 		actions: toStatusActions({ id, status: article.status }, returnQuery, markStatusConfirm?.popoverId),
 		deletion,
 		markStatusConfirm,
@@ -381,6 +383,7 @@ export function toReadlistArticleViewModel(params: {
 			contentVersion: computeArticleContentVersion({ article, crawl, summary }),
 		}),
 		isStalePending: phase.kind === "stale",
+		bookmarkStatus: phase.kind === "stale" ? undefined : article.bookmark?.status,
 		processingNotice: article.processingNotice,
 		kind: cardKind?.kind,
 		kindLabel:

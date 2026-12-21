@@ -17,6 +17,12 @@ function picker(state: "open" | "closed"): string {
 
 const PICKER = picker("open");
 
+const MORE = `<details class="menu article-body__more" open>
+	<summary>More options</summary>
+	<div class="menu__panel"><button type="button" popovertarget="delete">Delete</button></div>
+</details>
+<div id="delete" popover></div>`;
+
 const TOOLBAR = `<div class="article-body__actions article-body__actions--top">
 	<a class="article-body__back" href="/queue">Back</a>
 	${PICKER}
@@ -67,6 +73,26 @@ function toggle(dom: JSDOM, { selector, newState }: { selector: string; newState
 function focusedElement(dom: JSDOM): Element | null {
 	return dom.window.document.activeElement;
 }
+
+describe("reader toolbar menus", () => {
+	it("dismisses More options when the reader clicks on the article", () => {
+		const dom = attachedDom(TOOLBAR.replace(PICKER, MORE));
+
+		clickOn(dom, "#body-copy");
+
+		expect(dom.window.document.querySelector("details[open]")).toBeNull();
+	});
+
+	it("returns focus to More options when its confirmation is dismissed", () => {
+		const dom = attachedDom(MORE);
+
+		toggle(dom, { selector: "#delete", newState: "open" });
+		expect(dom.window.document.querySelector("details[open]")).toBeNull();
+		toggle(dom, { selector: "#delete", newState: "closed" });
+
+		expect(focusedElement(dom)?.textContent).toBe("More options");
+	});
+});
 
 describe("readlist picker light dismiss", () => {
 	it("closes when the click lands on the article behind it", () => {

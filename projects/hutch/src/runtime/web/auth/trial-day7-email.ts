@@ -1,30 +1,28 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import type { SupportedLocale } from "@packages/translations/locale";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchEmails } from "@packages/translations/hutch-emails";
 import { render, toAbsoluteDate } from "@packages/web-shell";
 import { EMAIL_COLORS } from "../email-colors";
 import { EMAIL_POSTAL_ADDRESS } from "../email-copy";
-import { RENEWAL_PRICES } from "../price-statement";
-import { KEEP_READPLACE_LABEL, UNSUBSCRIBE_LABEL } from "../queue-digest-email";
+import { renewalPrices } from "../price-statement";
+import { keepReadplaceLabel, unsubscribeLabel } from "../queue-digest-email";
 import {
-	TRIAL_NUDGE_SIGNOFF,
+	trialNudgeSignoff,
 	trialNudgeLinks,
+	trialNudgeEmailIn,
 	type TrialNudgeEmail,
 	type TrialNudgeEmailItem,
 } from "./trial-nudge-email";
 import Handlebars from "handlebars";
 import { renderEmailCard } from "../email-card";
 
-const { t, tPlural } = translator(hutchEmails, DEFAULT_LOCALE);
+const { t, tPlural } = readerTranslator(hutchEmails);
 
 const TEMPLATE = readFileSync(join(__dirname, "trial-day7-email.template.html"), "utf-8");
 
-const SUBJECT = t("trialDay7Email.subject");
-const WAITING_LINE = t("trialDay7Email.waitingLine");
-const CONTINUE_LABEL = t("trialDay7Email.continueReading");
-
-export function TrialDay7Email(params: {
+type TrialDay7EmailParams = {
 	items: TrialNudgeEmailItem[];
 	savedCount: number;
 	readCount: number;
@@ -32,16 +30,18 @@ export function TrialDay7Email(params: {
 	trialEndsAt: string;
 	appOrigin: string;
 	unsubscribeToken: string;
-}): TrialNudgeEmail {
+};
+
+function composeTrialDay7Email(params: TrialDay7EmailParams & { locale: SupportedLocale }): TrialNudgeEmail {
 	const { savedCount, readCount } = params;
 	const savedPhrase = tPlural("trialDay7Email.savedArticles", { count: savedCount });
 	const intro =
 		readCount > 0
 			? t("trialDay7Email.introSavedAndRead", { saved: savedPhrase, read: readCount })
 			: t("trialDay7Email.introSaved", { saved: savedPhrase });
-	const signupDate = toAbsoluteDate({ iso: params.registeredAt }).label;
-	const trialEnd = toAbsoluteDate({ iso: params.trialEndsAt }).label;
-	const pricing = `${t("trialNudgeEmail.choice", { trialEnd, prices: RENEWAL_PRICES })} ${t("trialNudgeEmail.withoutCard")}`;
+	const signupDate = toAbsoluteDate({ iso: params.registeredAt, locale: params.locale }).label;
+	const trialEnd = toAbsoluteDate({ iso: params.trialEndsAt, locale: params.locale }).label;
+	const pricing = `${t("trialNudgeEmail.choice", { trialEnd, prices: renewalPrices() })} ${t("trialNudgeEmail.withoutCard")}`;
 	const footerReason = t("trialNudgeEmail.footerReason", { date: signupDate });
 	const links = trialNudgeLinks({
 		source: "day7-email",
@@ -55,42 +55,46 @@ export function TrialDay7Email(params: {
 	const unsubscribeUrl = links.unsubscribe();
 
 	return {
-		subject: SUBJECT,
+		subject: t("trialDay7Email.subject"),
 		headers: links.headers,
 		to(mediaType) {
 			if (mediaType === "text/plain") {
 				return [
-					SUBJECT,
+					t("trialDay7Email.subject"),
 					intro,
-					WAITING_LINE,
+					t("trialDay7Email.waitingLine"),
 					...listed.map((item) => `- ${item.title} — ${item.siteName}\n${item.url}`),
 					t("trialDay7Email.continueReadingPlain", { url: continueUrl }),
 					pricing,
 					t("queueDigestEmail.keepReadplacePlain", { url: keepUrl }),
-					TRIAL_NUDGE_SIGNOFF,
+					trialNudgeSignoff(),
 					`${footerReason} ${t("queueDigestEmail.unsubscribePlain", { url: unsubscribeUrl })} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
 				].join("\n\n");
 			}
 			return renderEmailCard({
-				titleHtml: Handlebars.Utils.escapeExpression(SUBJECT),
+				titleHtml: Handlebars.Utils.escapeExpression(t("trialDay7Email.subject")),
 				body: render(TEMPLATE, {
-					subject: SUBJECT,
+					subject: t("trialDay7Email.subject"),
 					intro,
-					waitingLine: WAITING_LINE,
+					waitingLine: t("trialDay7Email.waitingLine"),
 					items: listed,
-					continueLabel: CONTINUE_LABEL,
+					continueLabel: t("trialDay7Email.continueReading"),
 					continueUrl,
 					pricing,
-					keepLabel: KEEP_READPLACE_LABEL,
+					keepLabel: keepReadplaceLabel(),
 					keepUrl,
-					signoff: TRIAL_NUDGE_SIGNOFF,
+					signoff: trialNudgeSignoff(),
 					footerReason,
 					unsubscribeUrl,
-					unsubscribeLabel: UNSUBSCRIBE_LABEL,
+					unsubscribeLabel: unsubscribeLabel(),
 					postalAddress: EMAIL_POSTAL_ADDRESS,
 					colors: EMAIL_COLORS,
 				}),
 			});
 		},
 	};
+}
+
+export function TrialDay7Email(params: TrialDay7EmailParams & { locale: SupportedLocale }): TrialNudgeEmail {
+	return trialNudgeEmailIn({ locale: params.locale, compose: () => composeTrialDay7Email(params) });
 }

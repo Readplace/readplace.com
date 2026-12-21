@@ -12,6 +12,8 @@ import com.readplace.android.core.ArticleVia
 import com.readplace.android.core.SirenLink
 import com.readplace.android.pixel.Appearance
 import com.readplace.android.pixel.PIXEL_DEVICE
+import com.readplace.android.pixel.PIXEL_TABLET
+import com.readplace.android.pixel.currentPixelDevice
 import com.readplace.android.pixel.PixelCheckpoint
 import com.readplace.android.pixel.assertMatchesBaseline
 import com.readplace.android.pixel.captureLeaf
@@ -108,7 +110,7 @@ class ArticleRowPixelTest {
 			}
 		}
 		assertMatchesBaseline(
-			checkpoint = PixelCheckpoint(suite = "ArticleRowPixelTest", name = name, appearance = appearance),
+			checkpoint = PixelCheckpoint(suite = "ArticleRowPixelTest", name = name, appearance = appearance, device = currentPixelDevice()),
 			capture = capture,
 		)
 	}
@@ -119,13 +121,29 @@ class ArticleRowPixelTest {
 	fun `an unread row looks right in light`() = assertUnreadRow(Appearance.Light)
 
 	@Test
+	@Config(qualifiers = PIXEL_TABLET)
+	fun `an unread row looks right in light on a tablet`() = assertUnreadRow(Appearance.Light)
+
+	@Test
 	fun `an unread row looks right in dark`() = assertUnreadRow(Appearance.Dark)
+
+	@Test
+	@Config(qualifiers = PIXEL_TABLET)
+	fun `an unread row looks right in dark on a tablet`() = assertUnreadRow(Appearance.Dark)
 
 	@Test
 	fun `a newsletter row with its source and sender looks right in light`() = assertRow(fromNewsletter, "article-row-source", Appearance.Light)
 
 	@Test
+	@Config(qualifiers = PIXEL_TABLET)
+	fun `a newsletter row with its source and sender looks right in light on a tablet`() = assertRow(fromNewsletter, "article-row-source", Appearance.Light)
+
+	@Test
 	fun `a newsletter row with its source and sender looks right in dark`() = assertRow(fromNewsletter, "article-row-source", Appearance.Dark)
+
+	@Test
+	@Config(qualifiers = PIXEL_TABLET)
+	fun `a newsletter row with its source and sender looks right in dark on a tablet`() = assertRow(fromNewsletter, "article-row-source", Appearance.Dark)
 
 	@Test
 	fun `a processing row with its kind looks right in light`() = assertRow(processing, "article-row-processing", Appearance.Light)

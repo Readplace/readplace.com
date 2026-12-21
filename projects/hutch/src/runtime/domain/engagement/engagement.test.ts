@@ -1159,12 +1159,37 @@ describe("starter EPUB attachment", () => {
 		assert.equal(input.links.appOrigin, "https://readplace.com");
 		assert.match(input.links.sendId, /^starter-/);
 		assert.equal(input.links.unsubscribeToken, "unsubscribe-token");
+		assert.equal(input.locale, "en-US");
 		const [message] = app.sent;
 		assert(message);
 		assert.equal(message.subject, "fake subject");
 		assert.equal(message.html, "<p>fake</p>");
 		assert.equal(message.text, "fake");
 		assert.deepEqual(message.headers, { "X-Fake": "1" });
+	});
+
+	it("writes the starter in the language stored on the reader's account", async () => {
+		const app = await subject();
+		await app.enroll(app.id);
+		app.sendDeps.findUserContactByUserId = async () => ({ ...app.contact, locale: "en-AU" });
+
+		await initSendStarter(app.sendDeps)(app.id);
+
+		const [message] = app.sent;
+		assert(message);
+		assert.match(message.html, /<html lang="en-AU">/);
+	});
+
+	it("writes the starter in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const app = await subject();
+		await app.enroll(app.id);
+		app.sendDeps.findUserContactByUserId = async () => ({ ...app.contact, systemLocale: "en-AU" });
+
+		await initSendStarter(app.sendDeps)(app.id);
+
+		const [message] = app.sent;
+		assert(message);
+		assert.match(message.html, /<html lang="en-AU">/);
 	});
 
 	it("sends through the digest email wrapper the same message as the digest email renderer", async () => {

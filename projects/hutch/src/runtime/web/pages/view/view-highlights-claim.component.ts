@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { type CspNonce, type PageBody, render } from "@packages/web-shell";
 import { autoSubmitScript } from "../../shared/auto-submit-script";
 import { VIEW_HIGHLIGHTS_CLAIM_PATH } from "./view-highlights-paths";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const TEMPLATE = readFileSync(join(__dirname, "view-highlights-claim.template.html"), "utf-8");
 

@@ -398,6 +398,31 @@ describe("/view/highlights/claim", () => {
 		]);
 	});
 
+	it("shows the last free save on the reader after claiming a highlight", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		fixture.rateLimit = { ...fixture.rateLimit, rules: { ...fixture.rateLimit.rules, dailySaves: { limit: 1, windowSeconds: 86_400 } } };
+		const harness = await harnessWithArticle(fixture, useMeteredApp);
+		const { agent, claim } = await keepThenSignUpAndClaim({ harness, items: [SECOND_SENTENCE] });
+		const reader = await agent.get(claim.headers.location).set(BROWSER_REQUEST_HEADERS);
+		expect(new JSDOM(reader.text).window.document.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
+	});
+
+	it("carries the highlight allowance through Save and the prefilled form to the queue", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		fixture.rateLimit = { ...fixture.rateLimit, rules: { ...fixture.rateLimit.rules, dailySaves: { limit: 1, windowSeconds: 86_400 } } };
+		const harness = await harnessWithArticle(fixture, useMeteredApp);
+		const returnTo = `/save?url=${encodeURIComponent(ARTICLE_URL)}`;
+		const { agent, claim } = await keepThenSignUpAndClaim({ harness, items: [SECOND_SENTENCE], returnTo });
+		const save = await agent.get(claim.headers.location).set(BROWSER_REQUEST_HEADERS);
+		const queue = await agent.get(save.headers.location).set(BROWSER_REQUEST_HEADERS);
+		const form = new JSDOM(queue.text).window.document.querySelector("[data-test-form=save-article]");
+		const action = form?.getAttribute("action");
+		assert(action, "the Save return page submits the prefilled article");
+		const submitted = await agent.post(action).set(BROWSER_REQUEST_HEADERS).type("form").send({ url: ARTICLE_URL });
+		const landing = await agent.get(submitted.headers.location).set(BROWSER_REQUEST_HEADERS);
+		expect(new JSDOM(landing.text).window.document.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
+	});
+
 	it("refuses the claim once a free account's new saves for the day are spent, and keeps the highlights for later", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		fixture.rateLimit = {
@@ -412,6 +437,7 @@ describe("/view/highlights/claim", () => {
 		expect(String(claim.headers["retry-after"])).toMatch(/^\d+$/);
 		const page = new JSDOM(claim.text).window.document.querySelector("[data-test-view-daily-save-limit]");
 		assert(page, "the daily-limit page must render");
+		expect(page.querySelector("[data-test-daily-save-action]")?.textContent).toBe("View plans");
 		const queue = await agent.get("/queue").set(BROWSER_REQUEST_HEADERS);
 		const empty = new JSDOM(queue.text).window.document.querySelector("[data-test-empty-readlist]");
 		assert(empty, "nothing is saved past the day's allowance");

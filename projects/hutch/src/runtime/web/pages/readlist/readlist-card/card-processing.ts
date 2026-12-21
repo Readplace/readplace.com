@@ -9,19 +9,21 @@ import {
 import type { MediaKindName } from "@packages/media-contracts";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import type { GeneratedSummary } from "@packages/provider-contracts/article-summary";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { cardKindOf } from "./card-kind-label";
 import { type ContentState, contentStateOf } from "./content-state";
 import { isCardTerminal } from "./is-card-terminal";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
-const PREPARING_LABEL: Record<MediaKindName, string> = {
-	book: t("readlistCard.preparing.book"),
-	audio: t("readlistCard.preparing.audio"),
-	video: t("readlistCard.preparing.video"),
-};
+function preparingLabel(): Record<MediaKindName, string> {
+	return {
+		book: t("readlistCard.preparing.book"),
+		audio: t("readlistCard.preparing.audio"),
+		video: t("readlistCard.preparing.video"),
+	};
+}
 
 export type CardPhase =
 	| { kind: "processing"; pollCursor: number; estimate?: CrawlRemainingEstimate }
@@ -53,9 +55,10 @@ function cardPhaseOf(params: {
 	maxPolls: number;
 }): CardPhase {
 	const { article, crawl, summary, now, pollCount, maxPolls } = params;
-	if (isNonArticleHost(article.url) || isCardTerminal(crawl, summary)) return { kind: "terminal" };
+	if (article.bookmark?.status === "exhausted") return { kind: "terminal" };
+	if (article.bookmark === undefined && (isNonArticleHost(article.url) || isCardTerminal(crawl, summary))) return { kind: "terminal" };
 	if (pollCount > maxPolls) return { kind: "stale" };
-	const estimate = crawlEstimateOf({ crawl, now });
+	const estimate = article.bookmark === undefined ? crawlEstimateOf({ crawl, now }) : undefined;
 	return estimate === undefined
 		? { kind: "processing", pollCursor: pollCount }
 		: { kind: "processing", pollCursor: pollCount, estimate };
@@ -71,8 +74,8 @@ export function cardProcessingOf(params: {
 }): CardProcessing {
 	const cardKind = cardKindOf(params.article);
 	return {
-		label: cardKind === undefined ? t("readlistCard.processing") : PREPARING_LABEL[cardKind.kind.name],
+		label: cardKind === undefined ? t("readlistCard.processing") : preparingLabel()[cardKind.kind.name],
 		phase: cardPhaseOf(params),
-		contentState: contentStateOf({ url: params.article.url, crawl: params.crawl, summary: params.summary }),
+		contentState: contentStateOf({ url: params.article.url, bookmark: params.article.bookmark, crawl: params.crawl, summary: params.summary }),
 	};
 }

@@ -1,5 +1,17 @@
 import Foundation
 
+enum CatalogLookup {
+	static let english = localization("en", of: .main)
+
+	static func localization(_ name: String, of bundle: Bundle) -> Bundle? {
+		bundle.path(forResource: name, ofType: "lproj").flatMap(Bundle.init(path:))
+	}
+
+	static func string(forKey key: String, in bundle: Bundle) -> String {
+		bundle.localizedString(forKey: key, value: english?.localizedString(forKey: key, value: nil, table: nil), table: nil)
+	}
+}
+
 enum CatalogText: String, CaseIterable {
 	case addLinksBack = "addLinks.back"
 	case addLinksBody = "addLinks.body"
@@ -66,6 +78,7 @@ enum CatalogText: String, CaseIterable {
 	case shareSheetNoLink = "shareSheet.noLink"
 	case shareSheetNoSaveAction = "shareSheet.noSaveAction"
 	case shareSheetNotSignedIn = "shareSheet.notSignedIn"
+	case shareSheetOpenFailed = "shareSheet.openFailed"
 	case shareSheetPreparing = "shareSheet.preparing"
 	case shareSheetRefusedFallback = "shareSheet.refusedFallback"
 	case shareSheetSaveFailed = "shareSheet.saveFailed"
@@ -76,7 +89,7 @@ enum CatalogText: String, CaseIterable {
 	case webDialogOk = "webDialog.ok"
 
 	var text: String {
-		Bundle.main.localizedString(forKey: rawValue, value: nil, table: nil)
+		CatalogLookup.string(forKey: rawValue, in: .main)
 	}
 }
 
@@ -94,7 +107,7 @@ enum CatalogFormat: String, CaseIterable {
 	case shareSheetStorageUnavailable = "shareSheet.storageUnavailable"
 
 	private var format: String {
-		Bundle.main.localizedString(forKey: rawValue, value: nil, table: nil)
+		CatalogLookup.string(forKey: rawValue, in: .main)
 	}
 
 	static func articleRowEstimateRemaining(seconds: Int) -> String {

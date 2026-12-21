@@ -5,7 +5,7 @@ import { callerHasGivenUp, type CrawlBudget, type LegDeadline } from "./crawl-bu
 import { type OnRedirect, withResolvedUrl } from "./follow-redirects";
 import { CurlFetchFailure } from "./curl-fetch";
 import { type LegFailureClassification, type LegFailureDiagnostic, legFailureDiagnostic } from "./leg-failure-diagnostic";
-import { isBlockClassError } from "./persona-fallback";
+import { isBlockClassError, isHttp2ProtocolReset } from "./persona-fallback";
 import { isHardCrawlFailure, type LegName, TransportLadderFailure, type TransportLegFailure } from "./transport-ladder-failure";
 
 /**
@@ -68,7 +68,12 @@ function isTerminalNetworkError(error: unknown): boolean {
 	return "code" in error && typeof error.code === "string" && TERMINAL_NETWORK_CODES.has(error.code);
 }
 
-function isRecoverableTransportError(error: unknown): boolean {
+function isFetchSocketClose(error: unknown): boolean {
+	return error instanceof TypeError && error.message === "fetch failed" &&
+		error.cause instanceof Error && "code" in error.cause && error.cause.code === "UND_ERR_SOCKET";
+}
+
+export function isRecoverableTransportError(error: unknown): boolean {
 	if (isBlockClassError(error)) return true;
 	let current = error;
 	while (current instanceof Error) {
@@ -187,7 +192,9 @@ export function runTransportLadder(deps: {
 					throw error;
 				}
 				const recoverable = isRecoverableTransportError(error);
-				allFailuresRecoverable = recoverable && allFailuresRecoverable;
+				const resetAfterSocketClose = leg.name === "h2" && isHttp2ProtocolReset(error) &&
+					failedLegs.length === 1 && failedLegs[0].leg === "primary" && isFetchSocketClose(errors[0]);
+				allFailuresRecoverable = recoverable && (allFailuresRecoverable || resetAfterSocketClose);
 				errors.push(error);
 				const diagnostic = legFailureDiagnostic(
 					error,

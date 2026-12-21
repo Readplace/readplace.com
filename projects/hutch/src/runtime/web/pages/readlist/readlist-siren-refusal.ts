@@ -1,10 +1,11 @@
 import type { Response } from "express";
 import { SIREN_MEDIA_TYPE, sirenError } from "../../api/siren";
-import { READLIST_PIN_LIMIT_MESSAGE, READLIST_RENAME_REJECTIONS, READLIST_UNKNOWN_ARTICLE_MESSAGE } from "./readlist.error";
+import { readlistPinLimitMessage, readlistRenameRejections, readlistUnknownArticleMessage, readlistUnknownDestinationMessage } from "./readlist.error";
 
 type ReadlistRefusalCode =
 	| "unknown-readlist"
 	| "unknown-article"
+	| "unknown-destination"
 	| "invalid-name"
 	| "reserved-name"
 	| "name-taken"
@@ -15,6 +16,7 @@ type ReadlistRefusalCode =
 const REFUSAL_STATUS: Record<ReadlistRefusalCode, 404 | 422> = {
 	"unknown-readlist": 404,
 	"unknown-article": 404,
+	"unknown-destination": 404,
 	"invalid-name": 422,
 	"reserved-name": 422,
 	"name-taken": 422,
@@ -28,20 +30,33 @@ export interface ReadlistRefusal {
 	message: string;
 }
 
-export const UNKNOWN_READLIST_REFUSAL: ReadlistRefusal = {
-	code: "unknown-readlist",
-	message: READLIST_RENAME_REJECTIONS["unknown-readlist"].message,
-};
+export function unknownReadlistRefusal(): ReadlistRefusal {
+	return {
+		code: "unknown-readlist",
+		message: readlistRenameRejections()["unknown-readlist"].message,
+	};
+}
 
-export const UNKNOWN_ARTICLE_REFUSAL: ReadlistRefusal = {
-	code: "unknown-article",
-	message: READLIST_UNKNOWN_ARTICLE_MESSAGE,
-};
+export function unknownArticleRefusal(): ReadlistRefusal {
+	return {
+		code: "unknown-article",
+		message: readlistUnknownArticleMessage(),
+	};
+}
 
-export const PIN_LIMIT_REFUSAL: ReadlistRefusal = {
-	code: "pin-limit-reached",
-	message: READLIST_PIN_LIMIT_MESSAGE,
-};
+export function unknownDestinationRefusal(): ReadlistRefusal {
+	return {
+		code: "unknown-destination",
+		message: readlistUnknownDestinationMessage(),
+	};
+}
+
+export function pinLimitRefusal(): ReadlistRefusal {
+	return {
+		code: "pin-limit-reached",
+		message: readlistPinLimitMessage(),
+	};
+}
 
 export function refuseOverSiren(res: Response, refusal: ReadlistRefusal): void {
 	res.status(REFUSAL_STATUS[refusal.code]).type(SIREN_MEDIA_TYPE).json(sirenError(refusal));

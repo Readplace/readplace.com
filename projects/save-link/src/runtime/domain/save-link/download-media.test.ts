@@ -2,6 +2,7 @@ import type { CrawlFetch } from "@packages/crawl-article";
 import { SaveAttemptIdSchema } from "@packages/domain/article";
 import { UserIdSchema } from "@packages/domain/user";
 import { initDownloadMedia } from "./download-media";
+import { initSavePdfImageFor } from "./save-pdf-image";
 import type { PutImageObject } from "@packages/finalize-article";
 import { ArticleResourceUniqueId } from "./article-resource-unique-id";
 
@@ -45,6 +46,38 @@ function createDownloadMedia(overrides?: { putImageObject?: PutImageObject; fetc
 }
 
 describe("initDownloadMedia", () => {
+	it("stores rendered PDF pages once under the observed upload and leaves room for external media", async () => {
+		const { downloadMedia, putImageObject, fakeFetch } = createDownloadMedia();
+		const imagesCdnBaseUrl = "https://d123.cloudfront.net";
+		const writeContext = {
+			url: ARTICLE_URL,
+			attemptId: SaveAttemptIdSchema.parse("pdf-attempt"),
+			authorUserId: UserIdSchema.parse("pdf-author"),
+		};
+		const saveImage = initSavePdfImageFor({ imagesCdnBaseUrl, putImageObject })(writeContext);
+		const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+		const cdnUrl = await saveImage(jpeg);
+		const prefix = articleResourceUniqueId.toImageCdnUrl({ baseUrl: imagesCdnBaseUrl, filename: "" });
+		const filename = cdnUrl.slice(prefix.length);
+		expect(cdnUrl.startsWith(prefix)).toBe(true);
+		expect(filename).toMatch(/^attempts\/[a-f0-9]{32}\/[a-f0-9]{32}\.jpg$/);
+		expect(putImageObject).toHaveBeenCalledWith({
+			key: articleResourceUniqueId.toS3ImageKey(filename),
+			body: jpeg,
+			contentType: "image/jpeg",
+			writeContext,
+		});
+		const media = await downloadMedia({
+			html: `${`<img src="${cdnUrl}">`.repeat(20)}<img src="https://example.com/other.png">`,
+			referer: ARTICLE_URL,
+			articleResourceUniqueId,
+			writeContext,
+		});
+		expect(fakeFetch).toHaveBeenCalledTimes(1);
+		expect(media.map((image) => image.originalUrl)).toEqual(["https://example.com/other.png"]);
+		expect(putImageObject).toHaveBeenCalledTimes(2);
+	});
+
 	it("sends the article URL as Referer so hotlink-protected origins serve the image", async () => {
 		const { downloadMedia, fakeFetch } = createDownloadMedia();
 

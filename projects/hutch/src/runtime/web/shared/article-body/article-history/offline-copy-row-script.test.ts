@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { JSDOM } from "jsdom";
+import { withReaderLocale } from "@packages/translations/reader-locale";
 import { generateCspNonce } from "@packages/web-shell";
 import { toAbsoluteDate, toAbsoluteTime } from "@packages/web-shell/local-time.format";
 import type { ArticleVersion } from "../../article-reader/article-reader.types";
@@ -15,7 +17,7 @@ const OLDER_VERSION_AT = "2026-06-28T22:01:00.000Z";
 const ANNOUNCEMENTS = ["readplace:local-time", "readplace:crawl-bookmark"] as const;
 
 function versionAt(iso: string): ArticleVersion {
-	return { minuteId: iso, date: toAbsoluteDate({ iso }), time: toAbsoluteTime({ iso }) };
+	return { minuteId: iso, date: toAbsoluteDate({ iso, locale: DEFAULT_LOCALE }), time: toAbsoluteTime({ iso, locale: DEFAULT_LOCALE }) };
 }
 
 const SERVER_CARD = renderArticleHistory({ versions: [versionAt(BEST_VERSION_AT), versionAt(OLDER_VERSION_AT)] });
@@ -171,6 +173,19 @@ describe("offlineCopyRowScript", () => {
 		expect(stampOf(row, "time")).toEqual({ className: "article-history__time", datetime: savedAt, label: time });
 		expect(stampOf(row, "date")).toEqual(stampOf(serverRow, "date"));
 		expect(stampOf(row, "time")).toEqual(stampOf(serverRow, "time"));
+	});
+
+	it("writes the date and the time in the reader's locale, day before month for an Australian reader", () => {
+		const { document } = withReaderLocale("en-AU", () =>
+			openPage({
+				mainHtml: readerMain({ card: SERVER_CARD, template: COPY_TEMPLATE }),
+				copy: { path: READER_PATH, savedAt: COPY_SAVED_AT },
+			}),
+		);
+
+		const row = pickOfflineRow(document);
+		expect(stampOf(row, "date").label).toBe("4 Oct 2026");
+		expect(stampOf(row, "time").label).toBe("12:00 pm");
 	});
 
 	it("adds the row when the shell records a stored copy after the page loaded", async () => {

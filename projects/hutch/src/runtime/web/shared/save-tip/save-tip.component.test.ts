@@ -1,9 +1,9 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import type { Request } from "express";
 import { parseHTML } from "linkedom";
 import { ALIVE_COOKIE_NAME, ALIVE_COOKIE_VALUE } from "@packages/onboarding-extension-signal";
 import { CLICK_SURFACES } from "@packages/web-shell";
-import { NATIVE_CLIENT_HEADER } from "../../onboarding/native-client";
 import { type SaveTipSpec, buildSaveTip } from "./save-tip.component";
 import { SAVE_TIP_ELEMENTS, SAVE_TIP_EVENT_PATH, SAVE_TIP_UTM_SOURCE } from "./save-tip-tracking";
 

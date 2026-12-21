@@ -1,11 +1,11 @@
 import type { SubscriptionNextCharge } from "@packages/provider-contracts/subscription-billing";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchAccount } from "@packages/translations/hutch-account";
 import { type LocalTime, toAbsoluteDate } from "@packages/web-shell";
 import { z } from "zod";
 import { formatChargeAmount } from "../../billing-amount";
 
-const { t } = translator(hutchAccount, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchAccount);
 
 export interface NextChargeViewModel {
 	state: "visible" | "hidden";
@@ -56,7 +56,7 @@ export function buildNextChargeViewModel(input: {
 		state: "visible",
 		stateClass: "account-card__next-charge account-card__next-charge--visible",
 		leadIn: t("billing.nextCharge.lead"),
-		date: toAbsoluteDate({ iso: charge.data.at }),
+		date: toAbsoluteDate({ iso: charge.data.at, locale: currentReaderLocale() }),
 		tail: t("billing.nextCharge.tail", { amount: formatChargeAmount(charge.data) }),
 	};
 }

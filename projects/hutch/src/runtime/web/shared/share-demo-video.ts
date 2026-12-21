@@ -1,4 +1,4 @@
-import type { NativeClientPlatform } from "../onboarding/native-client";
+import type { NativeClientPlatform } from "@packages/web-shell";
 import { type DemoVideo, buildDemoVideo } from "./demo-video";
 
 interface ShareDemoAsset {

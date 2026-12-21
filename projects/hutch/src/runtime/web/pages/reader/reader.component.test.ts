@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { JSDOM } from "jsdom";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import {
@@ -82,7 +83,7 @@ function makeArticle(overrides: Partial<SavedArticle> = {}): SavedArticle {
 	};
 }
 
-const TEST_DELETION = buildArticleDeletion({ articleId: articleId.value, query: "", acknowledged: false });
+const TEST_DELETION = buildArticleDeletion({ surface: "reader", articleId: articleId.value, query: "", acknowledged: false });
 
 const DEFAULT_APP_ORIGIN = "http://localhost:3000";
 const TEST_BACK_LINK = {
@@ -106,7 +107,7 @@ function renderReaderDocument(
 }
 
 function versionAt(iso: string): ArticleVersion {
-	return { minuteId: iso, date: toAbsoluteDate({ iso }), time: toAbsoluteTime({ iso }) };
+	return { minuteId: iso, date: toAbsoluteDate({ iso, locale: DEFAULT_LOCALE }), time: toAbsoluteTime({ iso, locale: DEFAULT_LOCALE }) };
 }
 
 function renderReaderPageDocument(options: Partial<Parameters<typeof ReaderPage>[1]>): Document {

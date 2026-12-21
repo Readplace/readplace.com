@@ -40,9 +40,6 @@ const awsAccountId = pulumi.output(aws.getCallerIdentity({})).accountId;
 const sessionsTableName = config.require("dynamodbSessionsTable");
 const sessionsTableArn = pulumi.interpolate`arn:aws:dynamodb:${awsRegion}:${awsAccountId}:table/${sessionsTableName}`;
 
-/** Least-privilege: the embed only reads a single session row per logged-in page
- * view to flip the header nav, so it gets GetItem on the sessions table and
- * nothing else (no indexes, no write actions). */
 const sessionsRead = new DynamoDBAccess("web-embed-sessions-read", {
 	tables: [{ arn: sessionsTableArn, includeIndexes: false }],
 	actions: ["dynamodb:GetItem"],

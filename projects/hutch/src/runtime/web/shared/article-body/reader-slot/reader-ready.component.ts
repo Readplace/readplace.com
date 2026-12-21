@@ -20,13 +20,14 @@ import type { ReaderHighlightState, ReaderHighlights } from "./mark-highlights";
 import { prepareReaderContent } from "./reader-content";
 import type { ReaderPresentation } from "./reader-presentation";
 import type { ArticleBody, HighlightId } from "@packages/domain/article";
-import type { ReaderSectionInput, SectionPage } from "./section-pages";
+import { sectionHref, type ReaderSectionInput, type SectionPage } from "./section-pages";
 
 const TEMPLATE = readFileSync(
 	join(__dirname, "reader-ready.template.html"),
 	"utf-8",
 );
 
+const BOOK_PAGE_TEMPLATE = readFileSync(join(__dirname, "reader-book-page.template.html"), "utf-8");
 const PAGER_TEMPLATE = readFileSync(join(__dirname, "reader-section-pager.template.html"), "utf-8");
 
 export interface ScopedReaderHighlights extends ReaderHighlights {
@@ -79,9 +80,29 @@ function highlightShares(input: {
 	return shares;
 }
 
-function pagerHtmlFor(page: SectionPage): string {
-	if (page.kind === "whole") return "";
-	return render(PAGER_TEMPLATE, page.pager).trim();
+function partsOf(page: SectionPage, section: ReaderSectionInput, continuation: boolean) {
+	if (page.kind === "whole") return { content: page.html, pagerHtml: "" };
+	const { current } = page.pager;
+	const revision = section.book?.revision;
+	const content = revision === undefined ? page.html : render(BOOK_PAGE_TEMPLATE, {
+		content: page.html,
+		revision,
+		current,
+		href: sectionHref({ readerPath: section.readerPath, section: current, anchorId: undefined }),
+	}).trim();
+	return {
+		content,
+		pagerHtml: render(PAGER_TEMPLATE, {
+			...page.pager, revision, continuation, prior: current - 1,
+			autoLoad: revision !== undefined && page.pager.nextHref !== undefined,
+		}).trim(),
+	};
+}
+
+export function renderBookContinuation(input: ReaderReadyInput): string {
+	const page = prepareReaderContent({ ...input, section: input.readerSection });
+	const { content, pagerHtml } = partsOf(page, input.readerSection, true);
+	return content + pagerHtml;
 }
 
 export function renderReaderReady(input: ReaderReadyInput): RenderedReaderReady {
@@ -98,9 +119,8 @@ export function renderReaderReady(input: ReaderReadyInput): RenderedReaderReady 
 	const share = input.highlights?.share;
 	return {
 		html: render(TEMPLATE, {
-			content: page.html,
+			...partsOf(page, input.readerSection, false),
 			emailIssue: input.presentation === "email-issue",
-			pagerHtml: pagerHtmlFor(page),
 			previewsHtml: renderHighlightPreviews(rows),
 			panelsHtml:
 				scope === undefined

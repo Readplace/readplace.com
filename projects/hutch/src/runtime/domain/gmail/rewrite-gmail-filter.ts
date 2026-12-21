@@ -9,6 +9,10 @@ import type { InboxAddressStore } from "@packages/domain/inbox";
 import type { UserId } from "@packages/domain/user";
 import type { GmailApiFailure, GmailFilter, GmailFilters } from "@packages/provider-contracts/gmail-filters";
 import type { Logger } from "@packages/logger";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchStored } from "@packages/translations/hutch-stored";
+
+const { t } = translator(hutchStored, DEFAULT_LOCALE);
 
 export type RewriteGmailFilterOutcome =
 	| { ok: true; filterCount: number; senderCount: number }
@@ -130,7 +134,7 @@ export function initRewriteGmailFilter(deps: {
 		if (!readBack.ok) return surfaceApiFailure(userId, readBack);
 		if (readBack.value.query !== query) {
 			await filters.deleteFilter({ userId, filterId: created.value.id });
-			const message = `Gmail stored a different query than the one sent (${readBack.value.query ?? "none"})`;
+			const message = t("gmailFilter.storedDifferentQuery", { query: readBack.value.query ?? t("gmailFilter.noStoredQuery") });
 			return { ok: false, reason: "rejected", message };
 		}
 

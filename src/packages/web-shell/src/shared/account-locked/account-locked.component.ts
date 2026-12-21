@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import type { PageBody } from "../../page-body.types";
 import { render } from "../../render";
@@ -6,7 +6,7 @@ import { VERIFICATION_CONTACT_EMAIL } from "../verify-banner/verify-banner.compo
 import { ACCOUNT_LOCKED_STYLES } from "./account-locked.styles";
 import { ACCOUNT_LOCKED_TEMPLATE } from "./account-locked.template";
 
-const { t } = translator(shell, DEFAULT_LOCALE);
+const { t } = readerTranslator(shell);
 
 export function AccountLockedPage(input: { logoutTrackSource: string }): PageBody {
 	return {

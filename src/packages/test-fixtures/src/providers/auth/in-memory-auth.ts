@@ -10,6 +10,7 @@ import {
 	gmailIdentityKey,
 } from "@packages/domain/user";
 import type {
+	RecordSystemLocale,
 	ClearAgeLock,
 	CloseUserAccount,
 	FindExportRecipient,
@@ -45,6 +46,7 @@ import type {
 	MarkSessionAdminMfaVerified,
 	SetSessionReadlistFilter,
 	SetUserAppearance,
+	SetUserLocale,
 	FindHomeReadlist,
 	SetHomeReadlist,
 	HomeReadlistPreference,
@@ -58,6 +60,8 @@ import type {
 } from "@packages/provider-contracts/auth";
 import { SESSION_TTL_SECONDS } from "@packages/web-session";
 
+type ReaderLocale = Parameters<SetUserLocale>[0]["locale"];
+
 interface StoredUser {
 	id: UserId;
 	email: string;
@@ -69,6 +73,8 @@ interface StoredUser {
 	deletedAt?: string;
 	attribution?: UserAcquisitionAttribution;
 	appearance?: AppearancePreference;
+	locale?: ReaderLocale;
+	systemLocale?: ReaderLocale;
 	homeReadlist?: HomeReadlistPreference;
 	displayName?: DisplayName;
 	signupOAuthClientId: OAuthClientId | null;
@@ -85,6 +91,8 @@ interface StoredSession {
 	userId: UserId;
 	emailVerified: boolean;
 	ageLocked: boolean;
+	locale?: ReaderLocale;
+	systemLocale?: ReaderLocale;
 	expiresAt: number;
 	readlistFilter?: ReadlistFilter;
 	oauthGrantId: OAuthGrantId | undefined;
@@ -138,6 +146,8 @@ export function initInMemoryAuth(opts: {
 	findUserById: FindUserById;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
+	setUserLocale: SetUserLocale;
+	recordSystemLocale: RecordSystemLocale;
 	findHomeReadlist: FindHomeReadlist;
 	setHomeReadlist: SetHomeReadlist;
 	setUserDisplayName: SetUserDisplayName;
@@ -173,7 +183,7 @@ export function initInMemoryAuth(opts: {
 		return normalizedEmail;
 	};
 
-	const createUser: CreateUser = async ({ email, password, attribution }) => {
+	const createUser: CreateUser = async ({ email, password, attribution, locale }) => {
 		const userId = UserIdSchema.parse(randomBytes(16).toString("hex"));
 		const normalizedEmail = reserveIdentity(email, userId);
 		if (normalizedEmail === null) {
@@ -192,12 +202,13 @@ export function initInMemoryAuth(opts: {
 			registeredAt: at,
 			attribution,
 			signupOAuthClientId: null,
+			locale,
 		});
 
 		return { ok: true, userId };
 	};
 
-	const createUserWithPasswordHash: CreateUserWithPasswordHash = async ({ email, passwordHash, attribution, signupOAuthClientId }) => {
+	const createUserWithPasswordHash: CreateUserWithPasswordHash = async ({ email, passwordHash, attribution, signupOAuthClientId, locale }) => {
 		const userId = UserIdSchema.parse(randomBytes(16).toString("hex"));
 		const normalizedEmail = reserveIdentity(email, userId);
 		if (normalizedEmail === null) {
@@ -215,6 +226,7 @@ export function initInMemoryAuth(opts: {
 			registeredAt: at,
 			attribution,
 			signupOAuthClientId,
+			locale,
 		});
 
 		return { ok: true, userId };
@@ -229,12 +241,14 @@ export function initInMemoryAuth(opts: {
 		attribution,
 		appleRefreshToken,
 		signupOAuthClientId,
+		locale,
 	}: {
 		email: string;
 		userId: UserId;
 		attribution?: UserAcquisitionAttribution;
 		appleRefreshToken?: string;
 		signupOAuthClientId: OAuthClientId | null;
+		locale?: ReaderLocale;
 	}) => {
 		const normalizedEmail = reserveIdentity(email, userId);
 		if (normalizedEmail === null) {
@@ -251,6 +265,7 @@ export function initInMemoryAuth(opts: {
 			registeredAt: new Date().toISOString(),
 			attribution,
 			signupOAuthClientId,
+			locale,
 		});
 
 		return { ok: true as const, userId };
@@ -280,6 +295,7 @@ export function initInMemoryAuth(opts: {
 			userId: user.id,
 			emailVerified: user.emailVerified,
 			registeredAt: user.registeredAt,
+			locale: user.locale,
 		};
 	};
 
@@ -311,10 +327,13 @@ export function initInMemoryAuth(opts: {
 	const createSession: CreateSession = async ({ userId, emailVerified, oauthGrantId }) => {
 		const sessionId = randomBytes(32).toString("hex");
 		const ageLocked = [...users.values()].some((user) => user.id === userId && user.ageLockedAt !== undefined);
+		const owner = [...users.values()].find((user) => user.id === userId);
 		sessions.set(sessionId, {
 			userId,
 			emailVerified,
 			ageLocked,
+			locale: owner?.locale,
+			systemLocale: owner?.systemLocale,
 			expiresAt: nowSeconds() + SESSION_TTL_SECONDS,
 			oauthGrantId,
 		});
@@ -329,6 +348,8 @@ export function initInMemoryAuth(opts: {
 			emailVerified: session.emailVerified,
 			ageLocked: session.ageLocked,
 			expiresAt: session.expiresAt,
+			...(session.locale === undefined ? {} : { locale: session.locale }),
+			...(session.systemLocale === undefined ? {} : { systemLocale: session.systemLocale }),
 		};
 	};
 
@@ -400,6 +421,8 @@ export function initInMemoryAuth(opts: {
 					exportDeliveredRequestedAt: user.exportDeliveredRequestedAt,
 					exportFailedRequestedAt: user.exportFailedRequestedAt,
 					kindleAddress: user.kindleAddress,
+					locale: user.locale,
+					systemLocale: user.systemLocale,
 				};
 			}
 		}
@@ -492,6 +515,8 @@ export function initInMemoryAuth(opts: {
 					registeredAt: user.registeredAt,
 					earlyIntentionalSaves: earlyIntentionalSaves.get(user.id) ?? 0,
 					deletedAt: user.deletedAt,
+					locale: user.locale,
+					systemLocale: user.systemLocale,
 				};
 			}
 		}
@@ -507,6 +532,7 @@ export function initInMemoryAuth(opts: {
 					emailVerified: user.emailVerified,
 					registeredAt: user.registeredAt,
 					appearance: user.appearance,
+					locale: user.locale,
 					displayName: user.displayName,
 					signupOAuthClientId: user.signupOAuthClientId,
 					deletedAt: user.deletedAt,
@@ -553,6 +579,25 @@ export function initInMemoryAuth(opts: {
 		if (!user) return false;
 		user.homeReadlist = preference;
 		return true;
+	};
+
+	const setUserLocale: SetUserLocale = async ({ userId, locale }) => {
+		const user = [...users.values()].find((user) => user.id === userId && !user.deletedAt);
+		if (!user) return false;
+		user.locale = locale;
+		for (const session of sessions.values()) {
+			if (session.userId === userId) session.locale = locale;
+		}
+		return true;
+	};
+
+	const recordSystemLocale: RecordSystemLocale = async ({ userId, locale }) => {
+		const user = [...users.values()].find((user) => user.id === userId && !user.deletedAt);
+		if (!user) return;
+		user.systemLocale = locale;
+		for (const session of sessions.values()) {
+			if (session.userId === userId) session.systemLocale = locale;
+		}
 	};
 
 	const setUserAppearance: SetUserAppearance = async ({ userId, appearance }) => {
@@ -673,6 +718,8 @@ export function initInMemoryAuth(opts: {
 		findUserById,
 		findUserPasswordStatus,
 		setUserAppearance,
+		setUserLocale,
+		recordSystemLocale,
 		findHomeReadlist,
 		setHomeReadlist,
 		setUserDisplayName,

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+	bookmarkId, SaveAttemptIdSchema,
 	ANONYMOUS_VIEWER,
 	articleDestinationUrl,
 	articleDisplayMetadata,
@@ -64,9 +65,11 @@ function harness(opts: {
 	outcome?: FileIntoLiveReadlistOutcome;
 	overrides?: ReadlistFitOverride[];
 	resolve?: (url: string) => string;
+	provenance?: SaveProvenance;
 }) {
 	const landed: ReadlistFilingLandsAs[] = [];
 	const resurfaced: unknown[] = [];
+	const recorded: unknown[] = [];
 	const file = initFileRequestedArticleIntoReadlist({
 		listReadlistFitOverrides: async () => opts.overrides ?? [],
 		resolveCanonicalIdentity: async (url) => (opts.resolve ?? ((u) => u))(url),
@@ -84,10 +87,13 @@ function harness(opts: {
 			resurfaced.push(params);
 			return null;
 		},
+		recordEmailSender: async (params) => {
+			recorded.push(params);
+		},
 	});
 	const run = (article: SavedArticle, source: Parameters<typeof file>[0]["source"] = EMAIL_SOURCE) =>
-		file({ userId: USER, readlist: WORK, article, provenance: PROVENANCE, source, requestedAt: REQUESTED_AT });
-	return { run, landed, resurfaced };
+		file({ userId: USER, readlist: WORK, article, provenance: opts.provenance ?? PROVENANCE, source, requestedAt: REQUESTED_AT });
+	return { run, landed, resurfaced, recorded };
 }
 
 describe("initFileRequestedArticleIntoReadlist", () => {
@@ -179,4 +185,56 @@ describe("initFileRequestedArticleIntoReadlist", () => {
 		expect(await h.run(articleWith())).toEqual({ kind: "filed" });
 		expect(h.landed).toHaveLength(1);
 	});
+
+	describe("records the email sender", () => {
+		const SENDER_RECORD = { userId: USER, url: URL, readlist: WORK, senderEmail: "news@example.com" };
+
+		it.each([
+			["a readlist row read in a later second is left in place", { row: { savedAt: EARLIER, status: "read" as const, readAt: LATER_SECOND } }],
+			["a readlist row saved after the request is left in place", { row: { savedAt: LATER_SECOND, status: "unread" as const } }],
+			["the transaction files the row", { outcome: "filed" as const }],
+			["a newer row won the transaction", { outcome: "newer-row-won" as const }],
+		])("when %s", async (_name, opts) => {
+			const h = harness(opts);
+
+			expect(await h.run(articleWith())).toEqual({ kind: "filed" });
+			expect(h.recorded).toEqual([SENDER_RECORD]);
+		});
+
+		it.each([
+			["a reader filing left in place", { row: { savedAt: LATER_SECOND, status: "unread" as const } }],
+			["a reader filing the transaction files", { outcome: "filed" as const }],
+		])("but not for %s", async (_name, opts) => {
+			const h = harness({ ...opts, provenance: { kind: "web" } });
+
+			expect(await h.run(articleWith(), { kind: "reader" })).toEqual({ kind: "filed" });
+			expect(h.recorded).toEqual([]);
+		});
+
+		it.each(["readlist-gone", "removed-after-request", "not-in-all"] as const)(
+			"but not when the transaction answers %s",
+			async (outcome) => {
+				const h = harness({ outcome });
+
+				await h.run(articleWith());
+				expect(h.recorded).toEqual([]);
+			},
+		);
+
+		it("but not when the reader dropped the link", async () => {
+			const h = harness({ overrides: [override({ url: URL })] });
+
+			expect(await h.run(articleWith())).toEqual({ kind: "skipped", reason: "reader-dropped" });
+			expect(h.recorded).toEqual([]);
+		});
+	});
+});
+
+it("honours a later drop of the private URL before its destination is known", async () => {
+	const url = "https://link.mail.beehiiv.com/ss/c/u001.fixture";
+	const h = harness({ overrides: [override({ url })] });
+	const article = articleWith({ id: bookmarkId(USER, url), url, bookmark: {
+		submittedUrl: url, status: "pending", attemptId: SaveAttemptIdSchema.parse("one"),
+	} });
+	expect(await h.run(article, { kind: "reader" })).toEqual({ kind: "skipped", reason: "reader-dropped" });
 });

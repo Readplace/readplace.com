@@ -61,6 +61,18 @@ class ShareSheetHoldTest {
 	}
 
 	@Test
+	fun `an actionable result waits for a dismissal`() = runTest {
+		val hold = ShareSheetHold(holdDuration = 3.seconds)
+		val settled = launch { hold.waitsForDismissal = true }
+		val sheet = launch { hold.untilSettledAndRead(settled) }
+		advanceUntilIdle()
+		assertTrue(sheet.isActive)
+		hold.end()
+		sheet.join()
+		assertFalse(sheet.isActive)
+	}
+
+	@Test
 	fun `a tap outside ends a long hold at once`() = runTest {
 		val events = mutableListOf<String>()
 		val hold = ShareSheetHold(holdDuration = 30.seconds)

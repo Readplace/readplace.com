@@ -23,6 +23,7 @@ export const enUS = {
 	readlistDestination: {
 		preferences: "Preferences",
 		integrations: "Connectors",
+		createReadlist: "Create a readlist with a purpose",
 	},
 	handPickedHint: {
 		text: "Saves from the web, browser extensions and mobile apps appear here. To add another article, use “Add to readlist” on the web.",
@@ -64,7 +65,6 @@ export const enUS = {
 	},
 	saveNotice: {
 		inProgress: "Don't close this — it's still saving.",
-		queued: "This link is queued while Readplace finds the original article.",
 	},
 	collection: {
 		account: "Account",
@@ -79,7 +79,6 @@ export const enUS = {
 	},
 	saveError: {
 		failed: "Could not save article",
-		originalUnresolved: "The original article could not be resolved. Try saving the original link.",
 		notAPdf: "Uploaded bytes do not look like a PDF (missing %PDF- magic header)",
 		tooManyTabs: "Too many tabs to save in one request (max {max})",
 		tabsTooLarge: "Captured tab content was too large to upload in one request (over {limit})",

@@ -1,3 +1,4 @@
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
@@ -7,10 +8,7 @@ import {
 	createDefaultTestAppFixture,
 } from "@packages/test-fixtures";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
-import {
-	HOME_READLIST_HEADER, NATIVE_CLIENT_HEADER,
-	SAVE_CONTINUITY_HEADER,
-} from "../../onboarding/native-client";
+import { HOME_READLIST_HEADER, SAVE_CONTINUITY_HEADER } from "../../onboarding/native-client";
 import { SIREN_DISCOVERY_MAX_AGE_SECONDS } from "../../siren-discovery-cache";
 import { createAccessToken } from "../../test-helpers/oauth-token";
 import { useTestServer, loginAgent } from "../../../test-app";
@@ -39,6 +37,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 		);
 		expect(varyFields(response.headers.vary)).toEqual([
 			"accept",
+			"accept-language",
 			"origin",
 			"authorization",
 			"user-agent",
@@ -104,6 +103,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 		]);
 		expect(varyFields(response.headers.vary)).toEqual([
 			"accept",
+			"accept-language",
 			"origin",
 			"authorization",
 			"user-agent",
@@ -126,6 +126,7 @@ describe("Siren discovery caching (GET /queue)", () => {
 		expect(response.headers["cache-control"]).toBe("private, no-cache");
 		expect(varyFields(response.headers.vary)).toEqual([
 			"accept",
+			"accept-language",
 			"origin",
 			"authorization",
 			"user-agent",
@@ -195,9 +196,41 @@ describe("Siren discovery caching (GET /queue)", () => {
 
 		expect(response.status).toBe(200);
 		expect(response.headers["cache-control"]).toBe("private, max-age=5");
-		expect(varyFields(response.headers.vary)).toEqual(["accept", "origin", "cookie"]);
+		expect(varyFields(response.headers.vary)).toEqual(["accept", "accept-language", "origin", "cookie"]);
 		const etag = response.headers.etag;
 		assert(etag, "the browser listing must carry an ETag so a stale copy can revalidate");
 		expect(etag.startsWith('W/"')).toBe(true);
+	});
+});
+
+describe("Siren caching of a find-articles result", () => {
+	const NOW = new Date("2026-04-25T12:00:00.000Z");
+
+	it("makes the app ask before reusing a result page, and answers 304 while it holds", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp({ ...fixture, shared: { ...fixture.shared, now: () => NOW } });
+		const token = await createAccessToken(harness);
+		const readResults = (etag?: string) => {
+			const pending = request(harness.server)
+				.get("/queue?status=unread&find=articles&q=rust&saved=week")
+				.set("Accept", SIREN_MEDIA_TYPE)
+				.set("Authorization", `Bearer ${token}`)
+				.set(NATIVE_CLIENT_HEADER, "ios");
+			return etag === undefined ? pending : pending.set("If-None-Match", etag);
+		};
+
+		const results = await readResults();
+		const etag = results.headers.etag;
+		assert(etag, "a result page must carry an ETag so a reused copy can revalidate");
+		const revalidated = await readResults(etag);
+		const plain = await request(harness.server)
+			.get("/queue?status=unread")
+			.set("Accept", SIREN_MEDIA_TYPE)
+			.set("Authorization", `Bearer ${token}`)
+			.set(NATIVE_CLIENT_HEADER, "ios");
+
+		expect([results.status, results.headers["cache-control"]]).toEqual([200, "private, no-cache"]);
+		expect(revalidated.status).toBe(304);
+		expect(plain.headers["cache-control"]).toBe(`private, max-age=${SIREN_DISCOVERY_MAX_AGE_SECONDS}`);
 	});
 });

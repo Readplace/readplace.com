@@ -1,3 +1,7 @@
+import type { AllowanceNotice } from "@packages/domain/rate-limit";
+import { withSaveAllowance } from "../../api/save-allowance-siren";
+import { hasPaidFeatures } from "@packages/subscription-access";
+import { nativeClientOf, nativeSurfaceOf } from "@packages/web-shell";
 import { readPickGesture } from "./pick-gesture";
 
 import { safeJsonParse } from "../../../safe-json-parse";
@@ -11,27 +15,30 @@ import {
 import type { Request, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchApi } from "@packages/translations/hutch-api";
-import type { PersonalPickRequest, BulkSaveOutcome, SaveAttemptId, SaveTrigger, SaveableUrl, SaveableUrlErrorCode, ValidateSaveableUrl } from "@packages/domain/article";
+import type { BulkSaveOutcome, SaveAttemptId, SaveableUrl, SaveableUrlErrorCode, ValidateSaveableUrl } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import { SaveAttemptIdSchema, newSaveAttemptId, BulkSaveManifestSchema, MAX_PAGES_PER_BULK_SAVE, MAX_UPLOAD_REQUEST_BYTES, } from "@packages/domain/article";
 import { buildSaveIntentEvent, } from "@packages/web-analytics";
 import { SAVE_OUTCOMES, SAVE_SURFACES, type SaveOutcome, type SaveSurface } from "@packages/web-analytics";
 import { saveClientOf } from "../../shared/save-client";
 import { isNonArticleHost, ownedEnclosuresByUrl, viewerFor } from "@packages/domain/article";
-import { CaptureTriggerSchema, type CaptureTrigger, } from "@packages/domain/article";
-import type { ResolvedFreshnessResult } from "@packages/provider-contracts/article-freshness";
+import { CaptureTriggerSchema, type CaptureTrigger, type PendingCapture, } from "@packages/domain/article";
+import { type DailySaveCharge, DailySaveLimitExceeded } from "@packages/provider-contracts/rate-limit";
+import type { IdentifiedFreshnessResult } from "@packages/provider-contracts/article-freshness";
 import { isPDF, MAX_HTML_BYTES, MAX_PDF_BYTES } from "@packages/crawl-article";
 import { initMultipartUpload } from "../import/multipart-upload";
 import { UPLOAD_COMPLETION_MAX_AGE_SECONDS } from "./upload-slot-ttl";
-import { SAVE_ARTICLES_TOO_LARGE, SAVE_CONTENT_TOO_LARGE, SAVE_LINK_FALLBACK_ACTION, initBodyTooLargeHandler } from "./body-too-large-handler";
+import { SAVE_ARTICLES_TOO_LARGE, SAVE_CONTENT_TOO_LARGE, saveLinkFallbackAction, initBodyTooLargeHandler } from "./body-too-large-handler";
 import {initSaveArticleFromUrl,
 	rankNewLinksAbove,
 } from "@packages/save-article";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
-import { DAILY_SAVE_LIMIT_MESSAGE, OCR_PAGE_QUOTA_CODE, OCR_PAGE_QUOTA_MESSAGE, sendDailySaveLimit } from "../../middleware/rate-limit";
-import { DAILY_SAVE_LIMIT_FORM_ERROR } from "./readlist.error";
+import { dailySaveLimitMessage, OCR_PAGE_QUOTA_CODE, ocrPageQuotaMessage, sendDailySaveLimit } from "../../middleware/rate-limit";
+import { committedSaveNotice, saveGrantedPages } from "./daily-save-allowance";
+import { dailySaveLimitFormError } from "./readlist.error";
+import { dailySaveLanding, renderDailySaveNotice, takeDailySaveNotice } from "./daily-save-notice";
 import { tagSaveRefusal } from "../../shared/save-refusal";
 import { SAVE_REFUSAL_CODES } from "@packages/web-analytics";
 import { markSaveTipSeen } from "../../shared/save-tip/save-tip";
@@ -43,7 +50,6 @@ import { articleSelfHref, toSavedArticleEntity } from "../../api/article-siren";
 import { readlistsAtHrefs } from "../../api/readlist-href";
 import { megabytesLabel } from "../../shared/bytes-to-mb";
 import { toUploadSlotEntity } from "../../api/upload-slot-siren";
-import { saveQueuedSirenNotice } from "../../api/save-queued-siren";
 import {
 	parseReadlistUrl,
 	buildReadlistUrl,
@@ -55,22 +61,16 @@ import {
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import {
 	DEFAULT_READLIST_SLUG,
-	type ReadlistSlug,
 	DEFAULT_READLIST,
 } from "@packages/domain/readlist";
-import { READLIST_TAB_STATUSES, } from "./readlist.tabs";
+import { readlistTabStatuses, } from "./readlist.tabs";
 import { readlistPageSizeForClient } from "./readlist-page-size";
 import { addToReadlistOfferForClient } from "./add-to-readlist-offer";
 import { resolveSaveProvenance } from "../../shared/save-provenance";
-import { SAVE_FAILED_MESSAGE, READLIST_NOTICE_SAVE_QUEUED, saveFormRejectionMessage, } from "./readlist.error";
+import { saveFailedMessage, saveFormRejectionMessage, } from "./readlist.error";
 import { ADD_LINK_POPOVER_ID, type AddLinkFormError, renderAddLinkForm } from "./readlist-add-link.component";
 import { type HxLocationScroll, hxLocationToMain } from "../../hx-location";
-import {
-	isIosBuildBeforeRekeyedShareTargets,
-	nativeClientOf,
-	nativeSurfaceOf,
-	readlistQueryKeyOf,
-} from "../../onboarding/native-client";
+import { isIosBuildBeforeRekeyedShareTargets, readlistQueryKeyOf } from "../../onboarding/native-client";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { type ReadlistShared, SaveArticleReadlistsSchema, loadSummaries, loadCrawls, NO_READLIST_FILTER, SAVE_ROUTE, SAVE_INTENT_PATH, } from "./readlist-shared";
 
@@ -85,49 +85,34 @@ function markExtensionSavedArticle(res: Response, { secureCookies }: { secureCoo
 }
 
 type SaveContentResult =
-	| { ok: true; dispatch: () => Promise<void> }
+	| { ok: true }
 	| { ok: false; code: string; message: string };
 
 type SaveContentMedia = {
+	mediaType: PendingCapture["mediaType"];
 	uploadCeilingBytes: number;
-	stageInlineBytes: (input: {
-		url: string;
-		bytes: Buffer;
-		title?: string;
-		userId: UserId;
-		saveAttemptId: SaveAttemptId;
-		sourceUrl: string;
-		sourceOriginalUrl: string;
-		captureTrigger: CaptureTrigger;
-	}) => Promise<SaveContentResult>;
-	admitUploadedBytes: (input: {
-		url: string;
-		mediaType: string;
-		title?: string;
-		userId: UserId;
-		saveAttemptId: SaveAttemptId;
-		sourceUrl: string;
-		sourceOriginalUrl: string;
-		captureTrigger: CaptureTrigger;
-	}) => Promise<SaveContentResult>;
+	stageInlineBytes: (input: { url: string; bytes: Buffer; saveAttemptId: SaveAttemptId }) => Promise<SaveContentResult>;
+	admitUploadedBytes: (input: { url: string; saveAttemptId: SaveAttemptId }) => Promise<SaveContentResult>;
 };
 
-const { t } = translator(hutchApi, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchApi);
 
-const ORIGINAL_UNRESOLVED_MESSAGE = t("saveError.originalUnresolved");
+function urlRejectedMessage(): Record<SaveableUrlErrorCode, string> {
+	return {
+		malformed_url: t("urlRejected.malformedUrl"),
+		unsupported_scheme: t("urlRejected.unsupportedScheme"),
+		private_network: t("urlRejected.privateNetwork"),
+		private_item: t("urlRejected.privateItem"),
+	};
+}
 
-const URL_REJECTED_MESSAGE: Record<SaveableUrlErrorCode, string> = {
-	malformed_url: t("urlRejected.malformedUrl"),
-	unsupported_scheme: t("urlRejected.unsupportedScheme"),
-	private_network: t("urlRejected.privateNetwork"),
-	private_item: t("urlRejected.privateItem"),
-};
-
-const NOT_A_PDF: SaveContentResult = {
-	ok: false,
-	code: "not-a-pdf",
-	message: t("saveError.notAPdf"),
-};
+function notAPdf(): SaveContentResult {
+	return {
+		ok: false,
+		code: "not-a-pdf",
+		message: t("saveError.notAPdf"),
+	};
+}
 
 function normalizeMediaType(mediaType: string): string {
 	const base = mediaType.split(";")[0].trim().toLowerCase();
@@ -144,7 +129,7 @@ const SAVE_ATTEMPT_ID_HEADER = "x-readplace-save-attempt-id";
 export function initReadlistSaveRoutes(
 	deps: Pick<
 		ReadlistDependencies,
-		"saveArticleKeepingPosition" | "saveArticleWithoutActivity" | "saveArticleKeepingPositionWithoutActivity" | "recordNativeAppSavedArticle" | "secureCookies" | "recordAnalyticsEvent" | "now" | "salt" | "publishSubmitLink" | "putPendingPdf" | "publishSaveLinkRawPdfCommand" | "readPendingUploadPrefix" | "putPendingHtml" | "publishSaveLinkRawHtmlCommand" | "claimDailySaves" | "hasNoOcrPagesLeft" | "validateNewSaveUrl" | "findArticlesByUser" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "refreshArticleIfStale" | "fileArticleIntoReadlist" | "refreshArticleIfStaleStored" | "findSavedUrls" | "allocateSavedAtSequence" | "recordEngagementActivity" | "allocateSavedAt" | "validateSaveableUrl" | "statPendingUpload" | "resolveSaveIdentity" | "createUploadSlot" | "updateArticleStatus" | "markCrawlPending" | "markSummaryPending" | "pinContentSource" | "publishUpdateFetchTimestamp" | "publishLinkSaved" | "publishLinkQueued" | "publishQueueEntryCreated" | "publishComputeRelatedPasses" | "publishComputeRelatedPastReads" | "readRelatedPassRequestState" | "markRelatedPassesRequested"
+		"saveArticleKeepingPosition" | "saveArticleWithoutActivity" | "saveArticleKeepingPositionWithoutActivity" | "recordNativeAppSavedArticle" | "secureCookies" | "recordAnalyticsEvent" | "now" | "salt" | "publishSubmitLink" | "putPendingPdf" | "publishSaveLinkRawPdfCommand" | "readPendingUploadPrefix" | "putPendingHtml" | "publishSaveLinkRawHtmlCommand" | "claimDailySaves" | "hasNoOcrPagesLeft" | "validateNewSaveUrl" | "findArticlesByUser" | "findArticleCrawlStatuses" | "logError" | "findGeneratedSummaries" | "refreshArticleIfStale" | "fileArticleIntoReadlist" | "refreshArticleIfStaleStored" | "findSavedUrls" | "allocateSavedAtSequence" | "recordEngagementActivity" | "allocateSavedAt" | "validateSaveableUrl" | "statPendingUpload" | "resolveSaveIdentity" | "createUploadSlot" | "updateArticleStatus" | "markCrawlPending" | "markSummaryPending" | "pinContentSource" | "publishUpdateFetchTimestamp" | "publishLinkSaved" | "publishLinkQueued" | "publishQueueEntryCreated" | "publishComputeRelatedPasses" | "publishComputeRelatedPastReads" | "readRelatedPassRequestState" | "markRelatedPassesRequested" | "getEffectiveAccess"
 	>,
 	shared: ReadlistShared,
 ): Router {
@@ -195,69 +180,78 @@ export function initReadlistSaveRoutes(
 		);
 	};
 
-	const queueUnresolvedSave = async (params: {
-		req: Request;
-		res: Response;
-		userId: UserId;
-		url: SaveableUrl;
-		readlists: Iterable<ReadlistSlug>;
-		saveTrigger: SaveTrigger;
-		requestedAt?: string;
-		personalPickAt?: string;
-		personalPickGesture?: PersonalPickRequest;
-		saveAttemptId: SaveAttemptId;
-		path: string;
-	}): Promise<void> => {
-		for (const readlist of params.readlists) {
-			await deps.publishSubmitLink({
-				url: params.url,
-				userId: params.userId,
-				provenance: resolveSaveProvenance(params.req.oauthClientId),
-				readlist,
-				saveTrigger: params.saveTrigger,
-				personalPickAt: params.personalPickAt,
-				personalPickGesture: params.personalPickGesture,
-				requestedAt: params.requestedAt,
-				saveAttemptId: params.saveAttemptId,
-			});
-		}
-		emitSaveIntent({ req: params.req, url: params.url, path: params.path, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.saved });
-		params.res
-			.status(409)
-			.type(SIREN_MEDIA_TYPE)
-			.json(saveQueuedSirenNotice());
-	};
-
 	const saveContentMedia: Record<string, SaveContentMedia> = {
 		"application/pdf": {
+			mediaType: "application/pdf",
 			uploadCeilingBytes: MAX_PDF_BYTES.bytes,
-			stageInlineBytes: async ({ url, bytes, title, userId, saveAttemptId, sourceUrl, sourceOriginalUrl }) => {
-				if (!isPDF({ bodyBytes: bytes })) return NOT_A_PDF;
+			stageInlineBytes: async ({ url, bytes, saveAttemptId }) => {
+				if (!isPDF({ bodyBytes: bytes })) return notAPdf();
 				await deps.putPendingPdf({ url, bytes, saveAttemptId });
-				return { ok: true, dispatch: () => deps.publishSaveLinkRawPdfCommand({ url, userId, title, saveAttemptId, sourceUrl, sourceOriginalUrl }) };
+				return { ok: true };
 			},
-			admitUploadedBytes: async ({ url, mediaType, title, userId, saveAttemptId, sourceUrl, sourceOriginalUrl }) => {
-				const prefix = await deps.readPendingUploadPrefix({ url, mediaType, bytes: 8, saveAttemptId });
-				if (!isPDF({ bodyBytes: prefix })) return NOT_A_PDF;
-				return { ok: true, dispatch: () => deps.publishSaveLinkRawPdfCommand({ url, userId, title, saveAttemptId, sourceUrl, sourceOriginalUrl }) };
+			admitUploadedBytes: async ({ url, saveAttemptId }) => {
+				const prefix = await deps.readPendingUploadPrefix({ url, mediaType: "application/pdf", bytes: 8, saveAttemptId });
+				if (!isPDF({ bodyBytes: prefix })) return notAPdf();
+				return { ok: true };
 			},
 		},
 		"text/html": {
+			mediaType: "text/html",
 			uploadCeilingBytes: MAX_HTML_BYTES.bytes,
-			stageInlineBytes: async ({ url, bytes, title, userId, saveAttemptId, sourceUrl, sourceOriginalUrl, captureTrigger }) => {
+			stageInlineBytes: async ({ url, bytes, saveAttemptId }) => {
 				await deps.putPendingHtml({ url, html: bytes.toString("utf8"), saveAttemptId });
-				return { ok: true, dispatch: () => deps.publishSaveLinkRawHtmlCommand({ url, userId, title, saveAttemptId, sourceUrl, sourceOriginalUrl, captureTrigger }) };
+				return { ok: true };
 			},
-			admitUploadedBytes: async ({ url, title, userId, saveAttemptId, sourceUrl, sourceOriginalUrl, captureTrigger }) => {
-				return { ok: true, dispatch: () => deps.publishSaveLinkRawHtmlCommand({ url, userId, title, saveAttemptId, sourceUrl, sourceOriginalUrl, captureTrigger }) };
-			},
+			admitUploadedBytes: async () => ({ ok: true }),
 		},
 	};
 
-	const mediaFor = (params: { mediaType: string; url: string }): SaveContentMedia | undefined =>
-		isNonArticleHost(params.url)
-			? undefined
-			: saveContentMedia[normalizeMediaType(params.mediaType)];
+	const stageInlineCapture = async (input: {
+		mediaType: string;
+		url: string;
+		title?: string;
+		bytes: Buffer;
+		saveAttemptId: SaveAttemptId;
+		captureTrigger: CaptureTrigger;
+	}): Promise<PendingCapture | undefined> => {
+		if (isNonArticleHost(input.url)) return undefined;
+		const media = saveContentMedia[normalizeMediaType(input.mediaType)];
+		if (!media) return undefined;
+		try {
+			const staged = await media.stageInlineBytes({ url: input.url, saveAttemptId: input.saveAttemptId, bytes: input.bytes });
+			if (staged.ok) return { mediaType: media.mediaType, title: input.title, captureTrigger: input.captureTrigger };
+		} catch (error) {
+			deps.logError("Failed to stage captured content, saving the link alone", error instanceof Error ? error : undefined);
+		}
+		return undefined;
+	};
+
+	const dispatchCapture = async (input: {
+		capture: PendingCapture | undefined;
+		userId: UserId;
+		saveAttemptId: SaveAttemptId;
+		freshness: IdentifiedFreshnessResult;
+		sourceUrl: string;
+		pendingUrl?: string;
+	}): Promise<void> => {
+		const { capture, freshness, sourceUrl, userId, saveAttemptId, pendingUrl } = input;
+		if (!capture || freshness.action === "unresolved") return;
+		const command = {
+			userId,
+			saveAttemptId,
+			url: freshness.identity.url,
+			sourceUrl,
+			sourceOriginalUrl: freshness.identity.originalUrl,
+			title: capture.title,
+			...(pendingUrl ? { pendingUrl } : {}),
+		};
+		try {
+			if (capture.mediaType === "application/pdf") await deps.publishSaveLinkRawPdfCommand(command);
+			else await deps.publishSaveLinkRawHtmlCommand({ ...command, captureTrigger: capture.captureTrigger });
+		} catch (error) {
+			deps.logError("Failed to publish captured content for a saved link", error instanceof Error ? error : undefined);
+		}
+	};
 
 	const parseCaptureTrigger = (raw: string | undefined) =>
 		CaptureTriggerSchema.default("manual").safeParse(raw);
@@ -281,7 +275,7 @@ export function initReadlistSaveRoutes(
 			emitSaveIntent({ req, url: submittedUrl, path: SAVE_INTENT_PATH.saveArticle, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.error });
 			if (validation.error.code === "malformed_url") {
 				res.status(422).type(SIREN_MEDIA_TYPE).json(
-					sirenError({ code: "invalid-url", message: URL_REJECTED_MESSAGE[validation.error.code] }),
+					sirenError({ code: "invalid-url", message: urlRejectedMessage()[validation.error.code] }),
 				);
 				return;
 			}
@@ -306,13 +300,14 @@ export function initReadlistSaveRoutes(
 					collection,
 					{ readlistKey: readlistQueryKeyOf(req), page: collection.page },
 					{
-						tabs: READLIST_TAB_STATUSES,
+						tabs: readlistTabStatuses(),
 						readlists: context.readlists,
 						pinnedReadlists: context.pinnedReadlists,
 						addToReadlist: addToReadlistOfferForClient(req.oauthClientId),
 						now: deps.now(),
-						warning: { code: validation.error.code, message: URL_REJECTED_MESSAGE[validation.error.code] },
+						warning: { code: validation.error.code, message: urlRejectedMessage()[validation.error.code] },
 						surfacePlatform: nativeSurfaceOf(req),
+						hasPaidFeatures: hasPaidFeatures(await deps.getEffectiveAccess(userId)),
 						crawlByUrl,
 						enclosureByUrl: ownedEnclosuresByUrl({ viewer: viewerFor(userId), articles: collection.articles }),
 						summaryByUrl,
@@ -345,25 +340,12 @@ export function initReadlistSaveRoutes(
 			];
 			const freshness = await deps.refreshArticleIfStale({ url: validation.url, requester: { account: userId } });
 			const saveAttemptId = newSaveAttemptId();
-			if (freshness.action === "unresolved") {
-				await queueUnresolvedSave({
-					req,
-					res,
-					userId,
-					url: validation.url,
-					readlists: new Set([DEFAULT_READLIST_SLUG, ...destinations.map((destination) => destination.slug)]),
-					personalPickAt,
-					personalPickGesture,
-					saveTrigger: "manual",
-					saveAttemptId,
-					path: SAVE_INTENT_PATH.saveArticle,
-				});
-				return;
-			}
 			const result = await saveArticleAtReadlistTop({
+				dailySaveCharge: allowance.charges?.get(validation.url),
 				userId,
 				url: validation.url,
 				freshness,
+				...(freshness.action === "unresolved" ? { readlists: destinations.map((destination) => destination.slug) } : {}),
 				provenance: resolveSaveProvenance(req.oauthClientId),
 				personalPickAt,
 				personalPickGesture,
@@ -372,7 +354,7 @@ export function initReadlistSaveRoutes(
 			});
 
 			const filings: { createdUserArticle: boolean; wroteUserArticle: boolean; resurfacedFromRead: boolean }[] = [result];
-			for (const destination of destinations) {
+			for (const destination of freshness.action === "unresolved" ? [] : destinations) {
 				filings.push(await deps.fileArticleIntoReadlist({
 					userId,
 					readlist: destination.slug,
@@ -383,7 +365,7 @@ export function initReadlistSaveRoutes(
 			await recordSaveSignal(req, res, userId);
 			emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.saveArticle, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.saved });
 			res.status(201).location(articleSelfHref(result.saved.id.value)).type(SIREN_MEDIA_TYPE).json(
-				toSavedArticleEntity({
+				withSaveAllowance(req, result.createdUserArticle ? allowance.notice : undefined, toSavedArticleEntity({
 					article: result.saved,
 					createdUserArticle: filings.some((filing) => filing.createdUserArticle),
 					wroteUserArticle: filings.some((filing) => filing.wroteUserArticle),
@@ -394,9 +376,13 @@ export function initReadlistSaveRoutes(
 					},
 					readlistKey: readlistQueryKeyOf(req),
 					now: deps.now(),
-				}),
+				})),
 			);
 		} catch (error) {
+			if (error instanceof DailySaveLimitExceeded) {
+				sendDailySaveLimit(res, error);
+				return;
+			}
 			deps.logError("Failed to save article", error instanceof Error ? error : undefined);
 			emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.saveArticle, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.error });
 			res.status(500).type(SIREN_MEDIA_TYPE).json(
@@ -469,16 +455,18 @@ export function initReadlistSaveRoutes(
 		type PageJob =
 			| { kind: "content"; index: number; url: SaveableUrl; title?: string; keepPosition: boolean; mediaType: string; bytes: Buffer }
 			| { kind: "url-only"; index: number; url: SaveableUrl; title?: string; keepPosition: boolean };
-		type PageOutcome = { index: number; outcome: Exclude<BulkSaveOutcome, "skipped">; code?: "queued" };
+		type PageOutcome =
+			| { index: number; outcome: Exclude<BulkSaveOutcome, "skipped"> }
+			| { index: number; outcome: "skipped"; retryAfterSeconds: number };
 		type SkipCode = SaveableUrlErrorCode | typeof SAVE_REFUSAL_CODES.dailySaveLimit | typeof OCR_PAGE_QUOTA_CODE;
 		const manifestJobs: PageJob[] = [];
 		const skipped: { url: string; code: SkipCode; message: string }[] = [];
-		const entryOutcomes: { outcome: BulkSaveOutcome; code?: SkipCode | "queued" }[] = [];
+		const entryOutcomes: { outcome: BulkSaveOutcome; code?: SkipCode }[] = [];
 
 		manifest.data.forEach((entry, index) => {
 			const validation = deps.validateNewSaveUrl(entry.url);
 			if (validation.status !== "SUCCESS") {
-				skipped.push({ url: entry.url, code: validation.error.code, message: URL_REJECTED_MESSAGE[validation.error.code] });
+				skipped.push({ url: entry.url, code: validation.error.code, message: urlRejectedMessage()[validation.error.code] });
 				entryOutcomes[index] = { outcome: "skipped", code: validation.error.code };
 				return;
 			}
@@ -501,12 +489,9 @@ export function initReadlistSaveRoutes(
 		const findHeldKeepPositionJobs = async (keepPositionJobs: PageJob[]): Promise<Set<PageJob>> => {
 			if (keepPositionJobs.length === 0) return new Set();
 			const identities = await Promise.all(keepPositionJobs.map((job) => deps.resolveSaveIdentity(job.url)));
-			const identityUrls = identities.map((identity) => (identity.status === "unresolved" ? undefined : identity.url));
-			const held = new Set(await deps.findSavedUrls({ userId, urls: identityUrls.filter((url) => url !== undefined) }));
-			return new Set(keepPositionJobs.filter((_job, index) => {
-				const identityUrl = identityUrls[index];
-				return identityUrl !== undefined && held.has(identityUrl);
-			}));
+			const identityUrls = identities.map((identity, index) => identity.status === "unresolved" ? keepPositionJobs[index].url : identity.url);
+			const held = new Set(await deps.findSavedUrls({ userId, urls: identityUrls }));
+			return new Set(keepPositionJobs.filter((_job, index) => held.has(identityUrls[index])));
 		};
 
 		const isPdfJob = (job: PageJob): boolean => job.kind === "content" && isPdfMediaType(job.mediaType);
@@ -514,7 +499,7 @@ export function initReadlistSaveRoutes(
 		const ocrAdmittedJobs = outOfOcrPages ? manifestJobs.filter((job) => !isPdfJob(job)) : manifestJobs;
 		for (const job of manifestJobs) {
 			if (!outOfOcrPages || !isPdfJob(job)) continue;
-			skipped.push({ url: manifest.data[job.index].url, code: OCR_PAGE_QUOTA_CODE, message: OCR_PAGE_QUOTA_MESSAGE });
+			skipped.push({ url: manifest.data[job.index].url, code: OCR_PAGE_QUOTA_CODE, message: ocrPageQuotaMessage() });
 			entryOutcomes[job.index] = { outcome: "skipped", code: OCR_PAGE_QUOTA_CODE };
 		}
 		const heldKeepPositionJobs = await findHeldKeepPositionJobs(ocrAdmittedJobs.filter((job) => job.keepPosition));
@@ -527,79 +512,69 @@ export function initReadlistSaveRoutes(
 		const refusedUrls = new Set<string>(allowance.refused);
 		const isRefused = (job: PageJob): boolean => !heldKeepPositionJobs.has(job) && refusedUrls.has(job.url);
 		const jobs = ocrAdmittedJobs.filter((job) => !isRefused(job));
+		const skipForDailyLimit = (index: number) => {
+			skipped.push({ url: manifest.data[index].url, code: SAVE_REFUSAL_CODES.dailySaveLimit, message: dailySaveLimitMessage() });
+			entryOutcomes[index] = { outcome: "skipped", code: SAVE_REFUSAL_CODES.dailySaveLimit };
+		};
 		for (const job of ocrAdmittedJobs) {
-			if (!isRefused(job)) continue;
-			skipped.push({ url: manifest.data[job.index].url, code: SAVE_REFUSAL_CODES.dailySaveLimit, message: DAILY_SAVE_LIMIT_MESSAGE });
-			entryOutcomes[job.index] = { outcome: "skipped", code: SAVE_REFUSAL_CODES.dailySaveLimit };
+			if (isRefused(job)) skipForDailyLimit(job.index);
 		}
 
 		const failOnePage = (job: PageJob, error: unknown): PageOutcome => {
-			deps.logError(`Failed to bulk-save url=${job.url}`, error instanceof Error ? error : undefined);
+			deps.logError("Failed to save a tab", error instanceof Error ? error : undefined);
 			emitSaveIntent({ req, url: job.url, path: SAVE_INTENT_PATH.saveArticles, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.error });
 			return { index: job.index, outcome: "failed" };
 		};
 
-		type PreparedPage = { job: PageJob; freshness: ResolvedFreshnessResult; saveAttemptId: SaveAttemptId };
+		type PreparedPage = { job: PageJob; freshness: IdentifiedFreshnessResult; saveAttemptId: SaveAttemptId; storageUrl: string };
 
 		const prepareOnePage = async (job: PageJob): Promise<PreparedPage | PageOutcome> => {
 			try {
 				const freshness = await deps.refreshArticleIfStaleStored({ url: job.url, requester: { account: userId } });
 				const saveAttemptId = newSaveAttemptId();
-				if (freshness.action === "unresolved") {
-					await deps.publishSubmitLink({
-						url: job.url,
-						userId,
-						provenance: resolveSaveProvenance(req.oauthClientId),
-						readlist: DEFAULT_READLIST_SLUG,
-						bulkSave: true,
-						requestedAt,
-						personalPickAt: job.keepPosition ? undefined : requestedAt,
-						saveTrigger: "manual",
-						saveAttemptId,
-					});
-					emitSaveIntent({ req, url: job.url, path: SAVE_INTENT_PATH.saveArticles, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.saved });
-					return { index: job.index, outcome: "created", code: "queued" };
-				}
-				return { job, freshness, saveAttemptId };
+				return { job, freshness, saveAttemptId, storageUrl: freshness.action === "unresolved" ? job.url : freshness.identity.url };
 			} catch (error) {
 				return failOnePage(job, error);
 			}
 		};
 
+		let chargedCount = 0;
 		const writeOnePage = async (page: PreparedPage, savedAt: Date): Promise<PageOutcome> => {
 			const { job, freshness } = page;
 			try {
-				let staged: SaveContentResult | undefined;
-				if (job.kind === "content") {
-					/** Stage the captured bytes when the media type is supported; an
-					 * unsupported type stages nothing and the page is saved URL-only,
-					 * so the crawl enriches it the ordinary way. */
-					const media = mediaFor({ mediaType: job.mediaType, url: freshness.identity.url });
-					if (media) staged = await media.stageInlineBytes({ url: freshness.identity.url, bytes: job.bytes, title: job.title, userId, saveAttemptId: page.saveAttemptId, sourceUrl: job.url, sourceOriginalUrl: freshness.identity.originalUrl, captureTrigger: "manual" });
-				}
+				const capture = job.kind === "content"
+					? await stageInlineCapture({ url: page.storageUrl, mediaType: job.mediaType, bytes: job.bytes, title: job.title, saveAttemptId: page.saveAttemptId, captureTrigger: "manual" })
+					: undefined;
 				const save = job.keepPosition ? attachArticleContentWithoutActivity : saveArticleFromUrlWithoutActivity;
+				const dailySaveCharge = heldKeepPositionJobs.has(job) ? undefined : allowance.charges?.get(job.url);
 				const { createdUserArticle } = await save({
+					dailySaveCharge,
 					userId,
 					url: job.url,
 					freshness,
 					provenance: resolveSaveProvenance(req.oauthClientId),
 					bulkSave: true,
+					pendingCapture: freshness.action === "unresolved" ? capture : undefined,
 					requestedAt,
 					personalPickAt: job.keepPosition ? undefined : requestedAt,
 					saveTrigger: "manual",
 					savedAt,
 					saveAttemptId: page.saveAttemptId,
 				});
-				if (staged?.ok) await staged.dispatch();
+				if (createdUserArticle && dailySaveCharge) chargedCount += 1;
+				await dispatchCapture({ capture, userId, saveAttemptId: page.saveAttemptId, freshness, sourceUrl: job.url });
 				emitSaveIntent({ req, url: job.url, path: SAVE_INTENT_PATH.saveArticles, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.saved });
 				return { index: job.index, outcome: createdUserArticle ? "created" : "merged" };
 			} catch (error) {
+				if (error instanceof DailySaveLimitExceeded) {
+					return { index: job.index, outcome: "skipped", retryAfterSeconds: error.retryAfterSeconds };
+				}
 				return failOnePage(job, error);
 			}
 		};
 
 		const findAlreadySaved = async (ready: PreparedPage[]): Promise<Set<string>> => {
-			const canonicalUrls = ready.map((page) => page.freshness.identity.url);
+			const canonicalUrls = ready.map((page) => page.storageUrl);
 			try {
 				return new Set(await deps.findSavedUrls({ userId, urls: canonicalUrls }));
 			} catch (error) {
@@ -622,23 +597,31 @@ export function initReadlistSaveRoutes(
 			const ranked = rankNewLinksAbove({
 				items: ready,
 				instants: savedAts,
-				isNew: (page) => !alreadySaved.has(page.freshness.identity.url),
+				isNew: (page) => !alreadySaved.has(page.storageUrl),
 			});
-			return Promise.all(ready.map((page, index) => writeOnePage(page, ranked[index])));
+			return saveGrantedPages(allowance, ready, (page, index) => writeOnePage(page, ranked[index]));
 		};
 
 		const prepared = await Promise.all(jobs.map(prepareOnePage));
 		const ready = prepared.flatMap((page) => ("outcome" in page ? [] : [page]));
 		const prepareFailures = prepared.flatMap((page) => ("outcome" in page ? [page] : []));
 		const pageOutcomes = [...prepareFailures, ...(await writeAllPages(ready))];
-		const saved = pageOutcomes.filter((o) => o.outcome !== "failed").length;
+		const saved = pageOutcomes.filter((o) => o.outcome === "created" || o.outcome === "merged").length;
 		const failed = pageOutcomes.filter((o) => o.outcome === "failed").length;
 		if (saved > 0) {
 			await deps.recordEngagementActivity({ userId, kind: "personal-save", at: deps.now() });
 		}
 
 		for (const page of pageOutcomes) {
-			entryOutcomes[page.index] = { outcome: page.outcome, code: page.code };
+			if (page.outcome === "skipped") {
+				if (saved === 0 && failed === 0) {
+					sendDailySaveLimit(res, page);
+					return;
+				}
+				skipForDailyLimit(page.index);
+			} else {
+				entryOutcomes[page.index] = { outcome: page.outcome };
+			}
 		}
 		const results = manifest.data.map((entry, index) => {
 			const entryOutcome = entryOutcomes[index];
@@ -648,14 +631,14 @@ export function initReadlistSaveRoutes(
 
 		if (saved > 0) markExtensionSavedArticle(res, { secureCookies: deps.secureCookies });
 		res.status(200).type(SIREN_MEDIA_TYPE).json(
-			toBulkSaveResultEntity({
+			withSaveAllowance(req, committedSaveNotice(allowance, chargedCount), toBulkSaveResultEntity({
 				saved,
 				skipped: skipped.length,
 				failed,
 				tooBig: [],
 				skippedUrls: skipped,
 				results,
-			}),
+			})),
 		);
 	});
 
@@ -690,7 +673,7 @@ export function initReadlistSaveRoutes(
 					sirenError({
 						code: "invalid-save-content",
 						message: "save-content requires a multipart/form-data body",
-						actions: [SAVE_LINK_FALLBACK_ACTION],
+						actions: [saveLinkFallbackAction()],
 					}),
 				);
 				return;
@@ -718,7 +701,7 @@ export function initReadlistSaveRoutes(
 			const refuse = (message: string, code = "invalid-save-content", { status }: { status: 422 | 429 } = { status: 422 }) => {
 				emitSaveIntent({ req, url: submittedUrl, path: SAVE_INTENT_PATH.saveContent, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.error });
 				res.status(status).type(SIREN_MEDIA_TYPE).json(
-					sirenError({ code, message, actions: [SAVE_LINK_FALLBACK_ACTION] }),
+					withSaveAllowance(req, code === SAVE_REFUSAL_CODES.dailySaveLimit ? contentNotice : undefined, sirenError({ code, message, actions: [saveLinkFallbackAction()] })),
 				);
 			};
 
@@ -727,19 +710,25 @@ export function initReadlistSaveRoutes(
 				return;
 			}
 
-			const claimOneDailySave = async (url: string): Promise<boolean> => {
-				const allowance = await deps.claimDailySaves({ userId, urls: [url] });
-				if (allowance.granted.length > 0) return true;
-				assert(allowance.retryAfterSeconds !== undefined, "a refused daily save carries the seconds until the window resets");
+			let contentNotice: AllowanceNotice | undefined;
+			const refuseForDailyLimit = (retryAfterSeconds: number) => {
 				tagSaveRefusal(res, SAVE_REFUSAL_CODES.dailySaveLimit);
-				res.set("Retry-After", String(allowance.retryAfterSeconds));
-				refuse(DAILY_SAVE_LIMIT_MESSAGE, SAVE_REFUSAL_CODES.dailySaveLimit, { status: 429 });
-				return false;
+				res.set("Retry-After", String(retryAfterSeconds));
+				refuse(dailySaveLimitMessage(), SAVE_REFUSAL_CODES.dailySaveLimit, { status: 429 });
+			};
+
+			const claimOneDailySave = async (url: string, reserve?: true) => {
+				const allowance = await deps.claimDailySaves({ userId, urls: [url], reserve });
+				contentNotice = allowance.notice;
+				if (allowance.granted.length > 0) return allowance;
+				assert(allowance.retryAfterSeconds !== undefined, "a refused daily save carries the seconds until the window resets");
+				refuseForDailyLimit(allowance.retryAfterSeconds);
+				return undefined;
 			};
 
 			const refuseWithoutOcrPages = async (pdfMediaType: string): Promise<boolean> => {
 				if (!isPdfMediaType(pdfMediaType) || !(await deps.hasNoOcrPagesLeft({ userId }))) return false;
-				refuse(OCR_PAGE_QUOTA_MESSAGE, OCR_PAGE_QUOTA_CODE, { status: 429 });
+				refuse(ocrPageQuotaMessage(), OCR_PAGE_QUOTA_CODE, { status: 429 });
 				return true;
 			};
 
@@ -750,7 +739,7 @@ export function initReadlistSaveRoutes(
 				}
 				const validation = validate(submittedUrl);
 				if (validation.status === "ERROR") {
-					refuse(URL_REJECTED_MESSAGE[validation.error.code]);
+					refuse(urlRejectedMessage()[validation.error.code]);
 					return undefined;
 				}
 				if (isNonArticleHost(validation.url)) {
@@ -769,12 +758,14 @@ export function initReadlistSaveRoutes(
 				return { articleUrl: validation.url, normalized, media };
 			};
 
-
-			const finishSave = async (articleUrl: SaveableUrl, freshness: ResolvedFreshnessResult, dispatch?: () => Promise<void>): Promise<void> => {
+			const finishSave = async (articleUrl: SaveableUrl, freshness: IdentifiedFreshnessResult, capture: PendingCapture | undefined, options: { pendingUrl?: string; dailySaveCharge?: DailySaveCharge }): Promise<void> => {
+				const context = await resolveReadlistContext(req, userId);
 				const result = await attachArticleContent({
+					dailySaveCharge: options.dailySaveCharge,
 					userId,
 					url: articleUrl,
 					freshness,
+					pendingCapture: freshness.action === "unresolved" ? capture : undefined,
 					provenance: resolveSaveProvenance(req.oauthClientId),
 					personalPickAt: captureTrigger.data === "manual" && !attachment ? requestedAt : undefined,
 					personalPickGesture,
@@ -783,12 +774,11 @@ export function initReadlistSaveRoutes(
 					savedAt: await deps.allocateSavedAt({ userId }),
 					saveAttemptId,
 				});
-				if (dispatch !== undefined) await dispatch();
-				const context = await resolveReadlistContext(req, userId);
+				await dispatchCapture({ capture, userId, saveAttemptId, freshness, sourceUrl: articleUrl, pendingUrl: options.pendingUrl });
 				await recordSaveSignal(req, res, userId);
 				emitSaveIntent({ req, url: articleUrl, path: SAVE_INTENT_PATH.saveContent, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.saved });
 				res.status(201).location(articleSelfHref(result.saved.id.value)).type(SIREN_MEDIA_TYPE).json(
-					toSavedArticleEntity({
+					withSaveAllowance(req, result.createdUserArticle ? contentNotice : undefined, toSavedArticleEntity({
 						article: result.saved,
 						createdUserArticle: result.createdUserArticle,
 						wroteUserArticle: result.wroteUserArticle,
@@ -796,7 +786,7 @@ export function initReadlistSaveRoutes(
 						destination: { filedInto: [DEFAULT_READLIST], readlists: context.readlists },
 						readlistKey: readlistQueryKeyOf(req),
 						now: deps.now(),
-					}),
+					})),
 				);
 			};
 
@@ -808,33 +798,16 @@ export function initReadlistSaveRoutes(
 					}
 					const validation = deps.validateNewSaveUrl(submittedUrl);
 					if (validation.status === "ERROR") {
-						refuse(URL_REJECTED_MESSAGE[validation.error.code]);
+						refuse(urlRejectedMessage()[validation.error.code]);
 						return;
 					}
 					if (await refuseWithoutOcrPages(mediaType)) return;
-					if (!(await claimOneDailySave(validation.url))) return;
+					const allowance = await claimOneDailySave(validation.url);
+					if (!allowance) return;
 					const freshness = await deps.refreshArticleIfStale({ url: validation.url, requester: { account: userId } });
-					if (freshness.action === "unresolved") {
-						await queueUnresolvedSave({
-							req,
-							res,
-							userId,
-							url: validation.url,
-							readlists: [DEFAULT_READLIST_SLUG],
-							personalPickAt: captureTrigger.data === "manual" && !attachment ? requestedAt : undefined,
-							personalPickGesture,
-							requestedAt,
-							saveTrigger: captureTrigger.data,
-							saveAttemptId,
-							path: SAVE_INTENT_PATH.saveContent,
-						});
-						return;
-					}
-					const { identity } = freshness;
-					const stageUrl = identity.url;
-					const media = mediaFor({ mediaType, url: stageUrl });
-					const staged = await media?.stageInlineBytes({ url: stageUrl, bytes: contentBytes, title, userId, saveAttemptId, sourceUrl: validation.url, sourceOriginalUrl: identity.originalUrl, captureTrigger: captureTrigger.data });
-					await finishSave(validation.url, freshness, staged?.ok ? staged.dispatch : undefined);
+					const stageUrl = freshness.action === "unresolved" ? validation.url : freshness.identity.url;
+					const capture = await stageInlineCapture({ url: stageUrl, mediaType, bytes: contentBytes, title, saveAttemptId, captureTrigger: captureTrigger.data });
+					await finishSave(validation.url, freshness, capture, { dailySaveCharge: allowance.charges?.get(validation.url) });
 					return;
 				}
 
@@ -847,12 +820,13 @@ export function initReadlistSaveRoutes(
 					if (!target) return;
 					if (await refuseWithoutOcrPages(target.normalized)) return;
 					const freshness = await deps.refreshArticleIfStale({ url: target.articleUrl, requester: { account: userId } });
-					if (freshness.action === "unresolved") {
-						refuse(ORIGINAL_UNRESOLVED_MESSAGE, "original-unresolved");
-						return;
+					const storageUrl = freshness.action === "unresolved" ? target.articleUrl : freshness.identity.url;
+					let stat = await deps.statPendingUpload({ url: storageUrl, mediaType: target.normalized, saveAttemptId });
+					let pendingUrl: string | undefined;
+					if (!stat && storageUrl !== target.articleUrl) {
+						pendingUrl = target.articleUrl;
+						stat = await deps.statPendingUpload({ url: pendingUrl, mediaType: target.normalized, saveAttemptId });
 					}
-					const { identity } = freshness;
-					const stat = await deps.statPendingUpload({ url: identity.url, mediaType: target.normalized, saveAttemptId });
 					if (!stat) {
 						refuse(t("saveError.uploadNotFound"), "upload-not-found");
 						return;
@@ -866,21 +840,12 @@ export function initReadlistSaveRoutes(
 						refuse(t("saveError.uploadExpired"), "upload-not-found");
 						return;
 					}
-					const admitted = await target.media.admitUploadedBytes({
-						url: identity.url,
-						saveAttemptId,
-						sourceUrl: target.articleUrl,
-						sourceOriginalUrl: identity.originalUrl,
-						mediaType: target.normalized,
-						title,
-						userId,
-						captureTrigger: captureTrigger.data,
-					});
+					const admitted = await target.media.admitUploadedBytes({ url: pendingUrl ?? storageUrl, saveAttemptId });
 					if (!admitted.ok) {
 						refuse(admitted.message, admitted.code);
 						return;
 					}
-					await finishSave(target.articleUrl, freshness, admitted.dispatch);
+					await finishSave(target.articleUrl, freshness, { mediaType: target.media.mediaType, title, captureTrigger: captureTrigger.data }, { pendingUrl });
 					return;
 				}
 
@@ -892,15 +857,12 @@ export function initReadlistSaveRoutes(
 						return;
 					}
 					const identity = await deps.resolveSaveIdentity(target.articleUrl);
-					if (identity.status === "unresolved") {
-						refuse(ORIGINAL_UNRESOLVED_MESSAGE, "original-unresolved");
-						return;
-					}
+					const storageUrl = identity.status === "unresolved" ? target.articleUrl : identity.url;
 					if (await refuseWithoutOcrPages(target.normalized)) return;
-					if (!(await claimOneDailySave(identity.url))) return;
-					const slot = await deps.createUploadSlot({ url: identity.url, mediaType: target.normalized, byteLength: size, saveAttemptId });
+					if (!(await claimOneDailySave(storageUrl, true))) return;
+					const slot = await deps.createUploadSlot({ url: storageUrl, mediaType: target.normalized, byteLength: size, saveAttemptId });
 					res.status(200).type(SIREN_MEDIA_TYPE).json(
-						toUploadSlotEntity({
+						withSaveAllowance(req, contentNotice, toUploadSlotEntity({
 							saveAttemptId,
 							pickGesture: personalPickGesture && JSON.stringify(personalPickGesture),
 							uploadUrl: slot.uploadUrl,
@@ -909,13 +871,18 @@ export function initReadlistSaveRoutes(
 							mediaType: target.normalized,
 							title,
 							completionHref: `${READLIST_PATH}${SAVE_ROUTE.saveContent}`,
-						}),
+						})),
 					);
 					return;
 				}
 
 				refuse("save-content requires a content field, a size to request an upload slot, or uploaded=true to complete an upload");
 			} catch (error) {
+				if (error instanceof DailySaveLimitExceeded) {
+					contentNotice = undefined;
+					refuseForDailyLimit(error.retryAfterSeconds);
+					return;
+				}
 				deps.logError("Failed to save article from content", error instanceof Error ? error : undefined);
 				const intent = deps.validateNewSaveUrl(submittedUrl);
 				if (intent.status === "SUCCESS") {
@@ -939,7 +906,10 @@ export function initReadlistSaveRoutes(
 		const validation = deps.validateNewSaveUrl(submittedUrl);
 		const saveState = parseReadlistUrl({});
 		const fromDialog = req.get("HX-Request") === "true";
-		const land = (path: string, scroll: HxLocationScroll): void => {
+		const landing = (path: string, notice: AllowanceNotice | undefined) =>
+			dailySaveLanding({ req, res, path, secure: deps.secureCookies, notice });
+		const land = (target: string, scroll: HxLocationScroll, notice: AllowanceNotice | undefined): void => {
+			const path = landing(target, notice);
 			if (!fromDialog) {
 				res.redirect(303, scroll === "latest-saved" ? `${path}#latest-saved` : path);
 				return;
@@ -947,9 +917,9 @@ export function initReadlistSaveRoutes(
 			res.set("HX-Location", hxLocationToMain({ path, source: `#${ADD_LINK_POPOVER_ID}`, scroll }));
 			res.status(204).end();
 		};
-		const refuse = (error: AddLinkFormError, errorCode: string): void => {
+		const refuse = (error: AddLinkFormError, errorCode: string, notice?: AllowanceNotice): void => {
 			if (!fromDialog) {
-				res.redirect(303, buildReadlistUrl(saveState, [["error_code", errorCode]]));
+				res.redirect(303, landing(buildReadlistUrl(saveState, [["error_code", errorCode]]), notice));
 				return;
 			}
 			res.status(422).type("html").send(
@@ -958,6 +928,7 @@ export function initReadlistSaveRoutes(
 					value: submittedUrl,
 					pickGesture: personalPickGesture && JSON.stringify(personalPickGesture),
 					error,
+					dailySaveDetailsHtml: renderDailySaveNotice(req, notice, "details"),
 					saveTipState: "seen",
 					autoSubmit: false,
 					autofocus: true,
@@ -974,24 +945,17 @@ export function initReadlistSaveRoutes(
 			return;
 		}
 
+		const refuseForDailyLimit = (notice?: AllowanceNotice) => {
+			tagSaveRefusal(res, SAVE_REFUSAL_CODES.dailySaveLimit);
+			refuse(dailySaveLimitFormError(), SAVE_REFUSAL_CODES.dailySaveLimit, notice);
+		};
 		try {
 			const allowance = await deps.claimDailySaves({ userId, urls: [validation.url] });
-			if (allowance.granted.length === 0) {
-				tagSaveRefusal(res, SAVE_REFUSAL_CODES.dailySaveLimit);
-				refuse(DAILY_SAVE_LIMIT_FORM_ERROR, SAVE_REFUSAL_CODES.dailySaveLimit);
-				return;
-			}
+			if (allowance.granted.length === 0) return refuseForDailyLimit(allowance.notice);
 			const freshness = await deps.refreshArticleIfStale({ url: validation.url, requester: { account: userId } });
 			const saveAttemptId = newSaveAttemptId();
-			if (freshness.action === "unresolved") {
-				await deps.publishSubmitLink({ url: validation.url, userId, provenance: resolveSaveProvenance(req.oauthClientId), readlist: DEFAULT_READLIST_SLUG, personalPickAt, personalPickGesture, saveTrigger: "manual", saveAttemptId });
-				await rememberReadlistFilter(req, NO_READLIST_FILTER);
-				emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.save, surface: SAVE_SURFACES.readlistSaveBar, outcome: SAVE_OUTCOMES.saved });
-				res.set(SAVE_ATTEMPT_ID_HEADER, saveAttemptId);
-				land(buildReadlistUrl(saveState, [["queue_error", READLIST_NOTICE_SAVE_QUEUED]]), "top");
-				return;
-			}
-			await saveArticleAtReadlistTop({
+			const result = await saveArticleAtReadlistTop({
+				dailySaveCharge: allowance.charges?.get(validation.url),
 				userId,
 				url: validation.url,
 				freshness,
@@ -1001,14 +965,18 @@ export function initReadlistSaveRoutes(
 				saveTrigger: "manual",
 				saveAttemptId,
 			});
-			await rememberReadlistFilter(req, NO_READLIST_FILTER);
+			await rememberReadlistFilter(req, NO_READLIST_FILTER).catch((error: unknown) => {
+				deps.logError("Failed to reset the queue filter after saving", error instanceof Error ? error : undefined);
+			});
 			emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.save, surface: SAVE_SURFACES.readlistSaveBar, outcome: SAVE_OUTCOMES.saved });
 			res.set(SAVE_ATTEMPT_ID_HEADER, saveAttemptId);
-			land(buildReadlistUrl(saveState), "latest-saved");
+			const notice = (result.createdUserArticle ? allowance.notice : undefined) ?? takeDailySaveNotice(req, res, deps.now(), submittedUrl);
+			land(buildReadlistUrl(saveState), notice ? "top" : "latest-saved", notice);
 		} catch (error) {
+			if (error instanceof DailySaveLimitExceeded) return refuseForDailyLimit();
 			deps.logError("Failed to save article", error instanceof Error ? error : undefined);
 			emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.save, surface: SAVE_SURFACES.readlistSaveBar, outcome: SAVE_OUTCOMES.error });
-			refuse({ message: SAVE_FAILED_MESSAGE }, "save_failed");
+			refuse({ message: saveFailedMessage() }, "save_failed");
 		}
 	});
 

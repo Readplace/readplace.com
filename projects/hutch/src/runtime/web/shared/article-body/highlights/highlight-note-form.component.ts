@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HIGHLIGHT_NOTE_MAX_LENGTH, type HighlightId } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderInFlightDots } from "@packages/web-shell";
 
@@ -10,13 +10,17 @@ const TEMPLATE = readFileSync(
 	"utf-8",
 );
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 export const HIGHLIGHT_NOTE_FIELD = "note";
 
-export const HIGHLIGHT_NOTE_LABEL = t("articleBody.highlightNote.label");
+export function highlightNoteLabel(): string {
+	return t("articleBody.highlightNote.label");
+}
 
-export const HIGHLIGHT_NOTE_FAILURE = t("articleBody.highlightNote.failure");
+export function highlightNoteFailure(): string {
+	return t("articleBody.highlightNote.failure");
+}
 
 export type HighlightNoteRefusal = "passage";
 
@@ -45,9 +49,9 @@ export function renderHighlightNoteForm(input: {
 	return render(TEMPLATE, {
 		...input,
 		field: HIGHLIGHT_NOTE_FIELD,
-		fieldLabel: HIGHLIGHT_NOTE_LABEL,
+		fieldLabel: highlightNoteLabel(),
 		maxLength: HIGHLIGHT_NOTE_MAX_LENGTH,
-		failureMessage: HIGHLIGHT_NOTE_FAILURE,
+		failureMessage: highlightNoteFailure(),
 		commitLabel: t("articleBody.highlightNote.save"),
 		loaderHtml: LOADER_HTML,
 	}).trim();

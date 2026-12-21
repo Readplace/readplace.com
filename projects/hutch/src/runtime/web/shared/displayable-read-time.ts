@@ -1,8 +1,8 @@
 import { type DisplayableReadTime, type Minutes, readTimeMinutes } from "@packages/domain/article";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
 export function readTimeLabel(minutes: Minutes): string {
 	const hours = Math.floor(minutes / 60);

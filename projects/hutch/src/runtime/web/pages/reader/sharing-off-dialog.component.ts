@@ -1,14 +1,20 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderConfirmPopover } from "@packages/web-shell";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 export const SHARING_OFF_POPOVER_ID = "reader-sharing-off";
 
-export type SharingOffReason = "email-issue" | "private-upload";
+export type SharingOffReason = "email-issue" | "private-upload" | "bookmark";
 
 function sharingOffCopy(reason: SharingOffReason): { title: string; body: string } {
+	if (reason === "bookmark") {
+		return {
+			title: t("reader.sharingOff.privateUpload.title"),
+			body: t("reader.sharingOff.bookmark.body"),
+		};
+	}
 	if (reason === "private-upload") {
 		return {
 			title: t("reader.sharingOff.privateUpload.title"),

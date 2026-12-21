@@ -51,6 +51,26 @@ function document(html: string): Document {
 }
 
 describe("POST /queue/age-range", () => {
+	it("writes the lock email in the account's chosen language when the app's request asks for another", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const userId = await createReader(harness, "aussie-child@example.com");
+		await harness.auth.setUserLocale({ userId, locale: "en-AU" });
+		const token = await saveAccessTokenForUser(harness, userId);
+
+		const response = await request(harness.server)
+			.post("/queue/age-range")
+			.set("Accept", SIREN_MEDIA_TYPE)
+			.set("Accept-Language", "en-US")
+			.set("Authorization", `Bearer ${token}`)
+			.type("form")
+			.send({ ageRange: "under-13", parentalApproval: "none-reported" });
+
+		assert.equal(response.status, 403);
+		const lockEmail = harness.email.getSentEmails().find((sent) => sent.to === "aussie-child@example.com");
+		assert(lockEmail, "the lock email must be sent");
+		assert.ok(lockEmail.html.includes('<html lang="en-AU">'));
+	});
+
 	it("answers 204 and changes nothing for a reader 13 or over", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const userId = await createReader(harness, "teen@example.com");

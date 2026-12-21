@@ -270,7 +270,7 @@ describe("initRewriteGmailFilter", () => {
 		const connection = await connections.findConnectionByUserId(USER);
 		const error = connection?.lastFilterError;
 		assert(error?.code === "rejected");
-		assert.match(error.message, /from:\(truncated/);
+		assert.equal(error.message, "Gmail stored a different query than the one sent (from:(truncated)");
 	});
 
 	it("names the missing query when Gmail reads the filter back with none", async () => {
@@ -290,7 +290,7 @@ describe("initRewriteGmailFilter", () => {
 		const connection = await connections.findConnectionByUserId(USER);
 		const error = connection?.lastFilterError;
 		assert(error?.code === "rejected");
-		assert.match(error.message, /\(none\)/);
+		assert.equal(error.message, "Gmail stored a different query than the one sent (none)");
 	});
 
 	it("reports a user who never connected Gmail", async () => {

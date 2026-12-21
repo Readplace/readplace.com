@@ -90,6 +90,7 @@ export const prepareReaderContent = rememberLastCall({
 		input.content,
 		input.appOrigin,
 		input.url,
+		input.section.book,
 		input.section.requested,
 		input.section.readerPath,
 		input.section.thresholdBytes,

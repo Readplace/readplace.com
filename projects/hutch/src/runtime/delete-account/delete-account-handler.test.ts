@@ -483,6 +483,7 @@ async function seedAccount(
 	await s.onboarding.recordEmailStepMarkedDone({ userId });
 	await s.onboarding.recordGmailStepDismissed({ userId });
 	await s.onboarding.recordOnboardingOutstandingVersion({ userId, version: "seeded-version" });
+	await s.onboarding.recordDeleteArticleAcknowledged({ userId, scope: "all-readlists" });
 
 	if (subscription === "active") {
 		await s.subs.upsertActive({ userId, subscriptionId, customerId });
@@ -687,6 +688,7 @@ describe("delete-account handler", () => {
 			onboardingOutstandingVersion: undefined,
 			markReadAcrossQueuesAckedAt: undefined,
 			deleteArticleAckedAt: undefined,
+			deleteArticleAcrossReadlistsAckedAt: undefined,
 		});
 		assert.equal(await s.subs.findByUserId(victim.userId), undefined);
 		assert.equal(
@@ -777,6 +779,7 @@ describe("delete-account handler", () => {
 			onboardingOutstandingVersion: "seeded-version",
 			markReadAcrossQueuesAckedAt: undefined,
 			deleteArticleAckedAt: undefined,
+			deleteArticleAcrossReadlistsAckedAt: SEED_NOW,
 		});
 		const bystanderSub = await s.subs.findByUserId(bystander.userId);
 		assert(bystanderSub, "expected the bystander subscription to survive");

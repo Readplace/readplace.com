@@ -190,6 +190,7 @@ data class SirenErrorProperties(
 
 data class SirenErrorBody(
 	val properties: SirenErrorProperties,
+	val links: List<SirenLink>?,
 )
 
 /**
@@ -312,13 +313,15 @@ object SirenDecoding {
 	}
 
 	fun errorBody(element: JsonElement): SirenErrorBody? {
-		val properties = (element as? JsonObject)?.get("properties") as? JsonObject ?: return null
+		val obj = element as? JsonObject ?: return null
+		val properties = obj["properties"] as? JsonObject ?: return null
 		return SirenErrorBody(
 			SirenErrorProperties(
 				code = string(properties["code"]),
 				message = string(properties["message"]),
 				messages = lossyList(properties["messages"], ::serverMessage),
 			),
+			links = lossyList(obj["links"], ::link),
 		)
 	}
 

@@ -8,13 +8,13 @@ import {
 	isExcludedLink,
 	safeIssueLinkHref,
 } from "@packages/domain/inbox";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render } from "@packages/web-shell";
 
 const ISSUE_LINKS_TEMPLATE = readFileSync(join(__dirname, "issue-links.template.html"), "utf-8");
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 export interface IssueLinksSectionInput {
 	links: readonly InboxEmailLinkEntry[];
@@ -22,6 +22,7 @@ export interface IssueLinksSectionInput {
 	saveStates: ReadonlyMap<string, InboxLinkSaveState>;
 	justSaved: EmailLinkOrdinal | undefined;
 	dailyLimitReached: boolean;
+	dailySaveNoticeHtml?: string;
 	saveUrl: string;
 	returnTo: string;
 	inboxHref: string;
@@ -105,6 +106,7 @@ export function renderIssueLinksSection(input: IssueLinksSectionInput | undefine
 		pollUrl: input.pollUrl,
 		rows,
 		dailyLimitReached: input.dailyLimitReached,
+		dailySaveNoticeHtml: input.dailySaveNoticeHtml,
 		saveUrl: input.saveUrl,
 		returnTo: input.returnTo,
 		inboxHref: input.inboxHref,

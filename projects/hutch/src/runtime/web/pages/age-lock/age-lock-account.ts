@@ -2,12 +2,14 @@ import { READPLACE_SENDER } from "../../../email-senders";
 import assert from "node:assert";
 import { AGE_LOCK_DELETION_DELAY_MS } from "@packages/domain/user";
 import type { UserId } from "@packages/domain/user";
-import type { DestroyUserSessions, FindEmailByUserId, MarkAgeLocked } from "@packages/provider-contracts/auth";
+import type { DestroyUserSessions, FindUserById, MarkAgeLocked } from "@packages/provider-contracts/auth";
 import type { SendEmail } from "@packages/provider-contracts/email";
 import type { CreateAgeUnlockToken } from "@packages/provider-contracts/email-verification";
 import type { RevokeAllUserOAuthTokens } from "@packages/provider-contracts/oauth";
 import type { CreateAgeLockDeletionSchedule } from "@packages/provider-contracts/trial-scheduler";
 import { ageLockEmail } from "./age-lock-email";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
+import { emailLocaleOf } from "@packages/translations/locale";
 import { AGE_UNLOCK_PATH } from "./age-lock.url";
 
 
@@ -18,7 +20,7 @@ export function initAgeLockAccount(deps: {
 	revokeAllUserOAuthTokens: RevokeAllUserOAuthTokens;
 	destroyUserSessions: DestroyUserSessions;
 	createAgeLockDeletionSchedule: CreateAgeLockDeletionSchedule;
-	findEmailByUserId: FindEmailByUserId;
+	findUserById: FindUserById;
 	createAgeUnlockToken: CreateAgeUnlockToken;
 	sendEmail: SendEmail;
 	baseUrl: string;
@@ -33,10 +35,11 @@ export function initAgeLockAccount(deps: {
 			userId,
 			firesAt: new Date(now.getTime() + AGE_LOCK_DELETION_DELAY_MS).toISOString(),
 		});
-		const email = await deps.findEmailByUserId(userId);
-		assert(email, `age lock: no email for user ${userId}`);
-		const token = await deps.createAgeUnlockToken({ userId, email });
+		const user = await deps.findUserById(userId);
+		assert(user, `age lock: no email for user ${userId}`);
+		const token = await deps.createAgeUnlockToken({ userId, email: user.email });
 		const unlockUrl = `${deps.baseUrl}${AGE_UNLOCK_PATH}?token=${encodeURIComponent(token)}`;
-		await deps.sendEmail({ from: READPLACE_SENDER, to: email, ...ageLockEmail({ unlockUrl }) });
+		const locale = emailLocaleOf({ locale: user.locale, systemLocale: currentReaderLocale() });
+		await deps.sendEmail({ from: READPLACE_SENDER, to: user.email, ...ageLockEmail({ locale, unlockUrl }) });
 	};
 }

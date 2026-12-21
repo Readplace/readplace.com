@@ -6,6 +6,7 @@ export { initGetSessionUserId } from "./get-session-user-id";
 export { authDiagnosticReference, initObserveSession } from "./observe-session";
 export { initResolveLogin } from "./resolve-login";
 export { initResolveWebsiteLogin } from "./resolve-website-login";
+export { initRecordSystemLocale, initSetUserLocale } from "./set-user-locale";
 export type { LoginState, ResolveLogin } from "./resolve-login";
 export { createValidateAccessToken } from "./validate-access-token";
 export { logAndRespondOnError } from "./error-handler";

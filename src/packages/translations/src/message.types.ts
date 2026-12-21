@@ -14,12 +14,8 @@ type SamePlaceholders<S extends string> = S extends `${string}{${infer N}}${infe
 	? `${string}{${N}}${string}` & SamePlaceholders<R>
 	: string;
 
-export type LocaleOf<M> = {
-	readonly [K in keyof M]: M[K] extends string
-		? SamePlaceholders<M[K]>
-		: M[K] extends PluralForms
-			? { readonly [F in keyof M[K]]: M[K][F] extends string ? SamePlaceholders<M[K][F]> : never }
-			: LocaleOf<M[K]>;
+export type LocaleOverrides<M> = {
+	readonly [K in keyof M]?: M[K] extends string ? SamePlaceholders<M[K]> : LocaleOverrides<M[K]>;
 };
 
 export type NonEmptyLeaves<M> = {

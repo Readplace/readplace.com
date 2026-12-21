@@ -1195,6 +1195,34 @@ describe("initLogContentSelection", () => {
 		});
 	});
 
+	describe("a recrawl that adds a PDF page image", () => {
+		const text = "<p>5 min Ø 30 min- 3 hr</p>";
+		const page = `<section><figure><img src="https://cdn.example.com/content/article/images/attempts/abc/one.jpg" alt="PDF · 1"><figcaption>PDF · 1</figcaption></figure>${text}</section>`;
+
+		it.each([
+			{ name: "the OCR changed", before: text, after: page.replace(text, "<p>A different page.</p>") },
+			{ name: "the caption names another page", before: text, after: page.replace(">PDF · 1<", ">PDF · 2<") },
+			{ name: "the caption is prose", before: text, after: page.replace(">PDF · 1<", ">Map legend<") },
+			{ name: "the image lacks a crawl attempt path", before: text, after: page.replace("/images/attempts/", "/photos/") },
+			{ name: "an existing figure would disappear", before: `<img src="https://example.com/old.jpg">${text}`, after: page },
+		])("still asks the judge when $name", async ({ before, after }) => {
+			const previous = source("tier-1", "previous", { html: before });
+			previous.metadata.attemptId = SaveAttemptIdSchema.parse("earlier");
+			const fresh = source("tier-1", "fresh", { html: after });
+			const { prepare } = setup({
+				loadArticle: async () => article({
+					contentSelection: { revision: 1, candidateId: previous.metadata.id, tier: previous.tier },
+					freshness: { contentFetchedAt: NOW, canonicalContentHash: computeCanonicalContentHash(before) },
+				}),
+				listAvailableTierSources: async () => [previous, fresh],
+			});
+
+			const result = await prepare({ url: URL, mode: "recrawl", candidates: [{ id: fresh.metadata.id, tier: fresh.tier }] });
+
+			expect(result).toMatchObject({ outcome: "retained", selectionRule: "judge", judgedBodies: 2 });
+		});
+	});
+
 	describe("a refresh whose fresh body is near-identical to the canonical", () => {
 		const facts = (count: number) => Array.from({ length: count }, (_, index) => `<p>Fact ${index + 1} holds.</p>`).join("");
 		const storedBody = facts(200);

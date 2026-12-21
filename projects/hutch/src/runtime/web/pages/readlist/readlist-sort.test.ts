@@ -1,4 +1,4 @@
-import { READLIST_SORT_OPTIONS, sortLabel } from "./readlist-sort";
+import { readlistSortOptions, sortLabel } from "./readlist-sort";
 
 describe("sortLabel", () => {
 	it("names the descending order newest first", () => {
@@ -10,9 +10,9 @@ describe("sortLabel", () => {
 	});
 });
 
-describe("READLIST_SORT_OPTIONS", () => {
+describe("readlistSortOptions", () => {
 	it("lists newest first before oldest first", () => {
-		expect(READLIST_SORT_OPTIONS).toEqual([
+		expect(readlistSortOptions()).toEqual([
 			{ label: "Newest first", order: "desc" },
 			{ label: "Oldest first", order: "asc" },
 		]);

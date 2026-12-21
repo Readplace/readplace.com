@@ -16,6 +16,8 @@ export interface ApplyDecisionsLog {
 	readonly skippedReasons: ReadonlyArray<{ readonly diff_id: number; readonly reason: string }>;
 }
 
+export type ReviewDecision = DiffDecision | { readonly diff_id: number; readonly decision: "KEEP_CLEANED" };
+
 /**
  * Apply Stage 2 decisions on top of each page's original Tesseract text.
  *
@@ -35,9 +37,9 @@ export interface ApplyDecisionsLog {
 export function applyDecisions(params: {
 	readonly pages: ReadonlyArray<PageInput>;
 	readonly entries: ReadonlyArray<DiffEntry>;
-	readonly decisions: ReadonlyArray<DiffDecision>;
+	readonly decisions: ReadonlyArray<ReviewDecision>;
 }): { readonly pages: ReadonlyArray<{ readonly pageIndex: number; readonly finalText: string }>; readonly log: ApplyDecisionsLog } {
-	const decisionByDiffId = new Map<number, DiffDecision>();
+	const decisionByDiffId = new Map<number, ReviewDecision>();
 	const newDecisionsByPage = new Map<number, DiffDecision[]>();
 	for (const decision of params.decisions) {
 		if (decision.decision === "NEW") {
@@ -77,15 +79,17 @@ export function applyDecisions(params: {
 			const replacement = decision.decision === "MODIFY"
 				? (decision.replacement ?? entry.replacement)
 				: entry.replacement;
-			const violation = perSpanGuardrail({ original: entry.original, replacement });
-			if (violation !== null) {
-				skippedReasons.push({ diff_id: entry.diff_id, reason: `guardrail:${violation}` });
-				continue;
+			if (decision.decision !== "KEEP_CLEANED") {
+				const violation = perSpanGuardrail({ original: entry.original, replacement });
+				if (violation !== null) {
+					skippedReasons.push({ diff_id: entry.diff_id, reason: `guardrail:${violation}` });
+					continue;
+				}
+				if (decision.decision === "MODIFY") modified += 1; else applied += 1;
 			}
 			text = text.slice(0, entry.charOffset)
 				+ replacement
 				+ text.slice(entry.charOffset + entry.original.length);
-			if (decision.decision === "MODIFY") modified += 1; else applied += 1;
 		}
 
 		const pageNewDecisions = newDecisionsByPage.get(page.pageIndex) ?? [];

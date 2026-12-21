@@ -1,19 +1,22 @@
 import type { SortOrder } from "@packages/provider-contracts/article-store";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 
-const { t } = translator(hutchReadlist, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReadlist);
 
-const SORT_LABELS: Record<SortOrder, string> = {
-	desc: t("readlistSort.desc"),
-	asc: t("readlistSort.asc"),
-};
+function sortLabels(): Record<SortOrder, string> {
+	return {
+		desc: t("readlistSort.desc"),
+		asc: t("readlistSort.asc"),
+	};
+}
 
 const SORT_ORDERS: readonly SortOrder[] = ["desc", "asc"];
 
 export function sortLabel(order: SortOrder): string {
-	return SORT_LABELS[order];
+	return sortLabels()[order];
 }
 
-export const READLIST_SORT_OPTIONS: readonly { label: string; order: SortOrder }[] =
-	SORT_ORDERS.map((order) => ({ label: sortLabel(order), order }));
+export function readlistSortOptions(): readonly { label: string; order: SortOrder }[] {
+	return SORT_ORDERS.map((order) => ({ label: sortLabel(order), order }));
+}

@@ -2,6 +2,7 @@ import { bulkArticleRoutes } from "./bulk-articles.page";
 import assert from "node:assert";
 import type { Router } from "express";
 import express from "express";
+import { keepAppSurface } from "@packages/web-shell";
 import { initMapSenderToReadlist } from "../../../domain/gmail/resolve-readlist-mapping";
 import { initStartGmailDiscovery } from "../integrations/gmail-discovery-start";
 import { initSubmitNewsletterSenders } from "../integrations/gmail-submit-newsletter-senders";
@@ -61,6 +62,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 			resolveOwnedArticle: deps.resolveOwnedArticle,
 			findArticleCrawlStatus: deps.findArticleCrawlStatus,
 			findGeneratedSummary: deps.findGeneratedSummary,
+			readBookSection: deps.readBookSection,
 			readArticleContent: deps.readArticleContent,
 			requestResolutionOnView: deps.requestResolutionOnView,
 			requestIssueLinksOnView: deps.requestIssueLinksOnView,
@@ -145,6 +147,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 					submitNewsletterSenders: initSubmitNewsletterSenders(gmail),
 				}),
 			});
+	router.use("/queues/:slug/preferences", keepAppSurface);
 	if (readlistGmail !== undefined) {
 		router.use(readlistGmail.routes);
 	}
@@ -245,6 +248,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				publishComputeRelatedPastReads: deps.publishComputeRelatedPastReads,
 				readRelatedPassRequestState: deps.readRelatedPassRequestState,
 				markRelatedPassesRequested: deps.markRelatedPassesRequested,
+				getEffectiveAccess: deps.getEffectiveAccess,
 			},
 			shared,
 		),
@@ -271,6 +275,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 	router.use(
 		initReaderPanelRoutes(
 			{
+				secureCookies: deps.secureCookies,
 				findArticleById: deps.findArticleById,
 				markArticleViewed: deps.markArticleViewed,
 				now: deps.now,
@@ -283,7 +288,6 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				requirePaidFeatures: deps.requirePaidFeatures,
 				claimDailySaves: deps.claimDailySaves,
 				refreshArticleIfStale: deps.refreshArticleIfStale,
-				publishSubmitLink: deps.publishSubmitLink,
 				appOrigin: deps.appOrigin,
 				findPastReads: deps.findPastReads,
 				publishComputeRelatedPastReads: deps.publishComputeRelatedPastReads,
@@ -324,7 +328,6 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				listReadlistDefinitions: deps.listReadlistDefinitions,
 				listUserSavesForUrls: deps.listUserSavesForUrls,
 				upsertReadlist: deps.upsertReadlist,
-				findArticleUrlById: deps.findArticleUrlById,
 				listUserSavesForUrl: deps.listUserSavesForUrl,
 				publishRemoveMyContent: deps.publishRemoveMyContent,
 			},

@@ -1,3 +1,4 @@
+import { isAppShell, isNativeSurface, nativeSurfaceOf, surfaceOf } from "@packages/web-shell";
 import assert from "node:assert";
 import { accountKindleUrl, kindleNoticeOf, renderKindleSection } from "./account-kindle.component";
 import type { Request, Response, Router } from "express";
@@ -11,8 +12,10 @@ import type {
 	FindUserPasswordStatus,
 	SetUserAppearance,
 	SetUserDisplayName,
+	SetUserLocale,
 	SetKindleAddress,
 } from "@packages/provider-contracts/auth";
+import { SUPPORTED_LOCALES } from "@packages/translations/locale";
 import {
 	AppearancePreferenceSchema,
 	DISPLAY_NAME_MAX_LENGTH,
@@ -88,8 +91,10 @@ import {
 } from "../../../observability/subscription-events";
 import { Base, ChromelessPage } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
-import { ACCOUNT_LOGOUT_HREF, APP_BACK_LINK } from "../../shared/native-app-links";
+import { ACCOUNT_LOGOUT_HREF, appBackLink } from "../../shared/native-app-links";
 import { redirectFullPage } from "../../hx-redirect-page";
+import { negotiateReaderLocale } from "@packages/web-shell/reader-locale-negotiation";
+import { withReaderLocale } from "@packages/translations/reader-locale";
 import { requireCspNonce, sendComponent } from "@packages/web-shell";
 import {
 	type EffectiveAccess,
@@ -97,7 +102,7 @@ import {
 	hasPaidFeatures,
 	resolveEffectiveAccess,
 } from "@packages/subscription-access";
-import { AccountPage, renderAccountCard } from "./account.component";
+import { AccountPage, AccountSummaryPage, renderAccountCard, renderLanguageSavedToast } from "./account.component";
 import { buildConnectedAppsSection } from "./account-connected-apps.view-model";
 import { AccountInvoicesPage } from "./account-invoices.component";
 import {
@@ -109,24 +114,23 @@ import {
 import { PlansPage } from "./plans-page.component";
 import { type PlansPageViewModel, toPlansPageOutcome } from "./plans-page.view-model";
 import {
+	ACCOUNT_LANGUAGE_SECTION_ID,
+	type AccountUrlState,
 	type CardError,
 	DELETE_ACCOUNT_CONFIRMATION_FIELD,
 	DELETE_ACCOUNT_CONFIRMATION_PHRASE,
 	MAX_CARDS,
 	type PaymentSectionInput,
+	SYSTEM_LOCALE_CHOICE,
 	buildAppearanceSection,
+	buildLanguageSection,
 	buildProfileSection,
 	buildSecuritySection,
 	parseAccountQuery,
 	toAccountViewModel,
 	withoutCommerce,
 } from "./account.view-model";
-import {
-	NATIVE_APP_OAUTH_CLIENT_ID,
-	isAppShell,
-	isNativeSurface,
-	nativeSurfaceOf,
-} from "../../onboarding/native-client";
+import { NATIVE_APP_OAUTH_CLIENT_ID } from "../../onboarding/native-client";
 import {
 	ACCOUNT_CONNECTED_APPS_ANCHOR,
 	ACCOUNT_ERROR_ADD_CARD_FAILED_URL,
@@ -154,6 +158,7 @@ interface AccountDependencies {
 	findUserById: FindUserById;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
+	setUserLocale: SetUserLocale;
 	setUserDisplayName: SetUserDisplayName;
 	setKindleAddress: SetKindleAddress;
 	deleteAccount: DeleteAccount;
@@ -241,6 +246,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			nextCharge: SubscriptionNextCharge | undefined;
 			plan: BillingPlan | undefined;
 			hasCustomer: boolean;
+			statusToastHtml: string;
 		},
 	): Promise<void> {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
@@ -264,6 +270,11 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			appShell: isAppShell(req),
 			platform: nativeSurfaceOf(req),
 		});
+		const languageSection = buildLanguageSection({
+			stored: user.locale,
+			appShell: isAppShell(req),
+			platform: nativeSurfaceOf(req),
+		});
 		const now = deps.now();
 		const connectedApps = buildConnectedAppsSection({
 			apps: connectedClients,
@@ -279,9 +290,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			appShell: isAppShell(req),
 			platform: nativeSurfaceOf(req),
 		});
-		const kindleSectionHtml = isNativeSurface(req)
-			? ""
-			: renderKindleSection({ kindleAddress: user.kindleAddress, notice: kindleNoticeOf(req.query) });
+		const kindleSectionHtml = renderKindleSection({ kindleAddress: user.kindleAddress, notice: kindleNoticeOf(req.query), surface: surfaceOf(req) });
 		const webVm = toAccountViewModel({
 			access: input.access,
 			queryState,
@@ -306,9 +315,11 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 							profile,
 							security,
 							appearance: appearanceSection,
+							language: languageSection,
 							connectedApps,
 							kindleSectionHtml,
-							surface: { backLink: { href: APP_BACK_LINK.topHref, label: APP_BACK_LINK.label } },
+							statusToastHtml: input.statusToastHtml,
+							surface: { backLink: { href: appBackLink().topHref, label: appBackLink().label } },
 						},
 					),
 					{ cspNonce: requireCspNonce(req), appearance: currentAppearance },
@@ -327,11 +338,11 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 		sendComponent(
 			req,
 			res,
-			Base(AccountPage(vm, { profile, security, appearance: appearanceSection, connectedApps, kindleSectionHtml }), bannerState),
+			Base(AccountPage(vm, { profile, security, appearance: appearanceSection, language: languageSection, connectedApps, kindleSectionHtml, statusToastHtml: input.statusToastHtml }), bannerState),
 		);
 	}
 
-	router.get("/", async (req: Request, res: Response) => {
+	async function showAccount(req: Request, res: Response, statusToastHtml: string): Promise<void> {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const access = await deps.getEffectiveAccess(req.userId);
 		const row = await deps.findSubscriptionByUserId(req.userId);
@@ -346,6 +357,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 				nextCharge: undefined,
 				plan,
 				hasCustomer,
+				statusToastHtml,
 			});
 			return;
 		}
@@ -362,7 +374,31 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			row,
 			suppressed: query.cancelling || query.errorPaidNotApplied || query.errorReactivateFailed,
 		});
-		await renderAccount(req, res, { access, payment, nextCharge, plan, hasCustomer });
+		await renderAccount(req, res, { access, payment, nextCharge, plan, hasCustomer, statusToastHtml });
+	}
+
+	router.get("/", async (req: Request, res: Response) => {
+		if (req.query.summary === "1" && isNativeSurface(req)) {
+			assert(req.userId, "userId required - route must be protected by requireAuth");
+			// Share sheets cannot drive account management. Ignore those query controls
+			// so neither a management panel nor a poll can bring the actions back.
+			const [vm, user] = await Promise.all([
+				subscriptionCard(req.userId, parseAccountQuery({})),
+				deps.findUserById(req.userId),
+			]);
+			assert(user, "an authenticated account page must resolve a user");
+			const surface = surfaceOf(req);
+			sendComponent(
+				req,
+				res,
+				ChromelessPage(
+					AccountSummaryPage(withoutCommerce(vm, surface), surface.appShell ? appBackLink().topHref : undefined),
+					{ cspNonce: requireCspNonce(req), appearance: user.appearance ?? "system" },
+				),
+			);
+			return;
+		}
+		await showAccount(req, res, "");
 	});
 
 	router.get("/plans", async (req: Request, res: Response) => {
@@ -395,13 +431,12 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 		);
 	});
 
-	router.get("/status", async (req: Request, res: Response) => {
-		assert(req.userId, "userId required - route must be protected by requireAuth");
-		const access = await deps.getEffectiveAccess(req.userId);
-		const row = await deps.findSubscriptionByUserId(req.userId);
-		const webVm = toAccountViewModel({
+	async function subscriptionCard(userId: UserId, queryState: AccountUrlState) {
+		const access = await deps.getEffectiveAccess(userId);
+		const row = await deps.findSubscriptionByUserId(userId);
+		return toAccountViewModel({
 			access,
-			queryState: parseAccountQuery(req.query),
+			queryState,
 			now: deps.now(),
 			nextCharge: undefined,
 			plan: row?.plan,
@@ -409,11 +444,16 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			payment: { kind: "no-customer" },
 			dailySaveLimit: deps.dailySaveLimit,
 		});
+	}
+
+	router.get("/status", async (req: Request, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const webVm = await subscriptionCard(req.userId, parseAccountQuery(req.query));
 		const vm = isNativeSurface(req)
 			? withoutCommerce(webVm, { appShell: isAppShell(req), platform: nativeSurfaceOf(req) })
 			: webVm;
 		res.set("Cache-Control", "private, no-cache");
-		res.set("Vary", "Cookie");
+		res.vary("Cookie");
 		res.status(200).type("html").send(renderAccountCard(vm));
 	});
 
@@ -454,7 +494,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 			cursor: cursor.data,
 		});
 		res.set("Cache-Control", "private, no-cache");
-		res.set("Vary", "Cookie");
+		res.vary("Cookie");
 		sendComponent(
 			req,
 			res,
@@ -578,6 +618,7 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 				nextCharge: row.nextCharge,
 				plan: row.plan,
 				hasCustomer: true,
+				statusToastHtml: "",
 			});
 		} catch (err) {
 			deps.logger.error("[account/cards/new] failed", {
@@ -1025,6 +1066,29 @@ export function initAccountRoutes(deps: AccountDependencies): Router {
 		);
 	});
 
+	router.post("/locale", async (req: Request, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const languageUrl = `${buildAccountUrl({ appShell: isAppShell(req), surfacePlatform: nativeSurfaceOf(req) })}#${ACCOUNT_LANGUAGE_SECTION_ID}`;
+		const parsed = LocaleChoiceSchema.safeParse(req.body);
+		if (!parsed.success) {
+			res.redirect(303, languageUrl);
+			return;
+		}
+		const choice = parsed.data.locale;
+		const chosen = choice === SYSTEM_LOCALE_CHOICE ? undefined : choice;
+		await deps.setUserLocale({ userId: req.userId, locale: chosen });
+		if (req.get("HX-Request") !== "true") {
+			res.redirect(303, languageUrl);
+			return;
+		}
+		const locale = negotiateReaderLocale({
+			reader: { kind: "signed-in", userId: req.userId, chosen },
+			acceptsLanguages: (...tags) => req.acceptsLanguages(...tags),
+		});
+		res.set("Content-Language", locale);
+		await withReaderLocale(locale, () => showAccount(req, res, renderLanguageSavedToast()));
+	});
+
 	router.post("/kindle", async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const accountUrl = buildAccountUrl({ appShell: isAppShell(req), surfacePlatform: nativeSurfaceOf(req) });
@@ -1070,6 +1134,8 @@ function entrySourceOf(req: Request): SubscribePlansSource | null {
 	const parsed = SubscribePlansSourceSchema.safeParse(req.query.utm_source);
 	return parsed.success ? parsed.data : null;
 }
+
+const LocaleChoiceSchema = z.object({ locale: z.enum([SYSTEM_LOCALE_CHOICE, ...SUPPORTED_LOCALES]) });
 
 const PlansPageCampaignSchema = z.object({
 	utm_source: z.string().optional().catch(undefined),

@@ -15,6 +15,7 @@ import { inspectGmailOAuthCallback } from "./gmail-oauth-diagnostics";
 import { GMAIL_OAUTH_STATE_COOKIE, GMAIL_OAUTH_STATE_TTL_MS, type GmailOAuthConsent } from "./gmail-oauth-consent";
 import { type ConnectIntent, ImportIntentBodySchema, ModifyIntentBodySchema } from "./gmail-oauth-intent";
 import { initRequireGmailConnectionAccess } from "./require-gmail-connection-access";
+import { gmailConnectOwnerTag } from "./gmail-connect-owner";
 import type { LogError } from "@packages/logger";
 
 const CallbackQuerySchema = z.object({ code: z.string(), state: z.string() });
@@ -137,6 +138,10 @@ export function registerGmailConnectRoutes(
 		}
 		if (checkedAtMs - payload.createdAt > GMAIL_OAUTH_STATE_TTL_MS) {
 			res.redirect(303, buildIntegrationsUrl({ error: "oauth_state" }));
+			return;
+		}
+		if (payload.owner !== gmailConnectOwnerTag({ secret: gmail.stateSecret, userId })) {
+			res.redirect(303, buildIntegrationsUrl({ error: "oauth_other_reader" }));
 			return;
 		}
 

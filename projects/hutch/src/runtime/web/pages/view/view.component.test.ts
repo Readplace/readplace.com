@@ -14,7 +14,7 @@ import {
 	type ViewEndCta,
 	type ViewPageInput,
 } from "./view.component";
-import { FIRST_DAYS_STATEMENT, FREE_PLAN_STATEMENT } from "../../price-statement";
+import { firstDaysStatement, freePlanStatement } from "../../price-statement";
 import { articleBody } from "@packages/test-fixtures";
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "../../shared/article-body/reader-slot/section-pages";
 
@@ -59,7 +59,7 @@ const baseInput: ViewPageInput = {
 const endCta: ViewEndCta = {
 	heading: "Keep this one",
 	signedByFounder: false,
-	lines: [FREE_PLAN_STATEMENT, FIRST_DAYS_STATEMENT],
+	lines: [freePlanStatement(), firstDaysStatement()],
 	actions: [
 		{
 			kind: "form",
@@ -630,8 +630,8 @@ describe("ViewPage", () => {
 			...baseInput,
 			crawlVersions: ["2026-07-10T09:14Z", "2026-06-28T22:01Z"].map((iso) => ({
 				minuteId: iso,
-				date: toAbsoluteDate({ iso }),
-				time: toAbsoluteTime({ iso }),
+				date: toAbsoluteDate({ iso, locale: DEFAULT_LOCALE }),
+				time: toAbsoluteTime({ iso, locale: DEFAULT_LOCALE }),
 			})),
 		});
 
@@ -770,8 +770,8 @@ describe("ViewPage Keep this one block", () => {
 
 		expect(section.querySelector("h2")?.textContent).toBe("Keep this one");
 		expect(Array.from(section.querySelectorAll(".view__end-cta-line"), (line) => line.textContent)).toEqual([
-			FREE_PLAN_STATEMENT,
-			FIRST_DAYS_STATEMENT,
+			freePlanStatement(),
+			firstDaysStatement(),
 		]);
 		expect(
 			Array.from(section.querySelectorAll("[data-test-view-end-cta-action]"), (action) =>

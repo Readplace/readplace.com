@@ -1,0 +1,23 @@
+    <main class="readlist" data-test-readlist-page data-test-app-settings="preferences">
+      <div class="readlist-app">
+        <div class="readlist-app__header">
+          <a class="readlist-app__back" href="{{backLink.href}}" data-test-app-back-link>{{icon "arrow-left"}} {{backLink.label}}</a>
+          <h1 class="readlist-app__title">{{t "readlistPreferences.title" readlist=readlistLabel}}</h1>
+        </div>
+        {{{alertHtml}}}
+        {{{purposeCardHtml}}}
+        {{#if wizardInlineHtml}}
+        <section class="{{panelClass}}" aria-label="{{t "readlistPreferences.title" readlist=readlistLabel}}" data-test-readlist-preferences>
+          <div class="readlist-preferences__fallback">
+            {{{wizardInlineHtml}}}
+          </div>
+        </section>
+        {{/if}}
+        {{{smartFilingHtml}}}
+        {{{inboxesHtml}}}
+        {{{gmailSendersHtml}}}
+        {{{choicesHtml}}}
+      </div>
+      <div id="status-toast">{{{statusToastHtml}}}</div>
+      {{{wizardPopoverHtml}}}
+    </main>

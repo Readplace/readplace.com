@@ -11,10 +11,10 @@ import { SAVE_OUTCOMES } from "@packages/web-analytics";
 import { saveClientOf } from "../../shared/save-client";
 import { setPendingSaveId } from "../../pending-save";
 import { readerErrorLink, SaveErrorPage } from "./save-error.component";
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const SaveUrlSchema = z.url();
 

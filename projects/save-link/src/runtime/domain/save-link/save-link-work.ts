@@ -11,7 +11,7 @@ import {
 } from "@packages/domain/article-aggregate";
 import type { MarkCrawlStage } from "../../domain/crawl-article-state/crawl-stage.types";
 import type { UpdateFetchTimestamp } from "./update-fetch-timestamp-handler";
-import type { CrawlTrigger, LogCrawlOutcome, LogParseError } from "@packages/infra-components";
+import type { CrawlTrigger, LogCrawlOutcome, LogParseError, StagedPdfReference } from "@packages/infra-components";
 import type { ReadTierSnapshot } from "../crawl-article-state/read-tier-snapshot";
 import { initEmitTier1FailureOutcome } from "../crawl-article-state/emit-tier-1-failure-outcome";
 import type { PutTierSource } from "@packages/tier-source";
@@ -24,11 +24,12 @@ import { terminalUnsupportedReason } from "./terminal-unsupported-reason";
 import type { PublishEvent } from "@packages/infra-components/runtime";
 import { initCommitTierCandidate } from "../crawl-leg/commit-tier-candidate";
 import { changedFetchTarget } from "./changed-fetch-target";
-import { http2StreamResetOf, type TransportLegFailure } from "@packages/crawl-article";
+import { type DeferredPdf, http2StreamResetOf, type TransportLegFailure } from "@packages/crawl-article";
+import type { StagePdfToS3 } from "../article-parser/pdf-page-ocr-invoker.types";
 
 export type SaveLinkWorkResult =
 	| { candidate: { id: CandidateId; tier: "tier-1" } }
-	| { deferred: DeferredUnsupportedKind; finalUrl?: string; legs?: readonly TransportLegFailure[] }
+	| { deferred: DeferredUnsupportedKind; finalUrl?: string; legs?: readonly TransportLegFailure[]; stagedPdf?: StagedPdfReference }
 	| "tier-1-terminal";
 
 export function deferredUnsupportedKind(reason: CrawlUnsupportedReason | undefined): DeferredUnsupportedKind {
@@ -131,6 +132,7 @@ export function initSaveLinkWork(deps: {
 	readTierSnapshot: ReadTierSnapshot;
 	logPrefix: string;
 	resolveOriginalUrl: (url: string) => Promise<string>;
+	stagePdf: StagePdfToS3;
 }): { saveLinkWork: (url: string, options: SaveLinkWorkOptions) => Promise<SaveLinkWorkResult> } {
 	const {
 		crawlAndFinalizeArticle,
@@ -161,6 +163,11 @@ export function initSaveLinkWork(deps: {
 		const target = changedFetchTarget(params);
 		if (target === undefined) return undefined;
 		return isGatedTerminal({ finalUrl: target, isSiteRuleUrl: deps.isSiteRuleUrl }) ? undefined : target;
+	};
+
+	const stageDeferredPdf = async (deferred: { pdf: DeferredPdf; finalUrl: string | undefined }): Promise<StagedPdfReference> => {
+		const { key } = await deps.stagePdf(deferred.pdf.buffer);
+		return { key, httpStatus: deferred.pdf.httpStatus, finalUrl: deferred.finalUrl, etag: deferred.pdf.etag, lastModified: deferred.pdf.lastModified };
 	};
 
 	const deferStreamReset = async (params: { url: string; finalUrl: string | undefined; options: SaveLinkWorkOptions; legs: readonly TransportLegFailure[] }): Promise<SaveLinkWorkResult> => {
@@ -205,14 +212,15 @@ export function initSaveLinkWork(deps: {
 			 * progress bar moves forward immediately. */
 			const unsupportedReason = deferredUnsupportedKind(result.unsupportedReason);
 			const finalUrl = observedFetchTarget({ requestedUrl: originalUrl, finalUrl: result.finalUrl, options });
+			const staged = result.deferredPdf === undefined ? {} : { stagedPdf: await stageDeferredPdf({ pdf: result.deferredPdf, finalUrl: result.finalUrl }) };
 			await markCrawlStage({ url, stage: "comprehensive-fetching" });
-			if (!options.deferUnsupported) await emitSimpleCrawlUnsupported({ url, unsupportedReason, userId: options.userId, trigger: saveCrawlTrigger(options.recrawl), saveAttemptId: options.saveAttemptId, finalUrl });
+			if (!options.deferUnsupported) await emitSimpleCrawlUnsupported({ url, unsupportedReason, userId: options.userId, trigger: saveCrawlTrigger(options.recrawl), saveAttemptId: options.saveAttemptId, finalUrl, ...staged });
 			logger.info(`${logPrefix} tier-1 deferred to comprehensive crawl`, {
 				url,
 				reason: result.reason,
 				unsupportedReason,
 			});
-			return { deferred: unsupportedReason, finalUrl };
+			return { deferred: unsupportedReason, finalUrl, ...staged };
 		}
 
 		if (result.status === "not-found") {

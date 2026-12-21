@@ -12,9 +12,9 @@ import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { buildSqsEvent } from "@packages/test-fixtures/sqs";
 import { initQueueDigestUnsubscribeToken } from "../domain/email/queue-digest-unsubscribe-token";
 import { initEmitLifecycleEmailSent, type LifecycleEmailSentEvent } from "../observability/lifecycle-email-events";
-import { UNSUBSCRIBE_LABEL } from "../web/queue-digest-email";
+import { unsubscribeLabel } from "../web/queue-digest-email";
 import { EMAIL_POSTAL_ADDRESS } from "../web/email-copy";
-import { RENEWAL_PRICES } from "../web/price-statement";
+import { renewalPrices } from "../web/price-statement";
 import { initSendTrialFeedbackEmailHandler } from "./send-trial-feedback-email-handler";
 
 const USER_ID = UserIdSchema.parse("7".repeat(32));
@@ -49,7 +49,6 @@ function buildSubject(options: { contact?: UserContact | null; sendEmail?: SendE
 	const contact = options.contact === undefined ? CONTACT : options.contact;
 	const handler = initSendTrialFeedbackEmailHandler({
 		findSubscriptionByUserId: providers.findByUserId,
-		findEmailByUserId: async () => CONTACT.email,
 		findArticlesByUser: async (params) => {
 			const result = await articleStore.findArticlesByUser(params);
 			if (options.rowsCarryProvenance !== false) return result;
@@ -218,6 +217,39 @@ describe("trial day-3 email", () => {
 		await deliver(subject);
 
 		assert.equal(subject.email.getSentEmails().length, 1);
+	});
+
+	it("writes the email in the language stored on the reader's account", async () => {
+		const subject = buildSubject({ contact: { ...CONTACT, locale: "en-AU" } });
+		await seedEligible(subject);
+
+		await deliver(subject);
+
+		const [message] = subject.email.getSentEmails();
+		assert(message);
+		assert.ok(message.html.includes('<html lang="en-AU">'));
+	});
+
+	it("writes the email in the language the reader's browser last asked for when the account follows System Settings", async () => {
+		const subject = buildSubject({ contact: { ...CONTACT, systemLocale: "en-AU" } });
+		await seedEligible(subject);
+
+		await deliver(subject);
+
+		const [message] = subject.email.getSentEmails();
+		assert(message);
+		assert.ok(message.html.includes('<html lang="en-AU">'));
+	});
+
+	it("writes the email in en-US when the account has no stored language", async () => {
+		const subject = buildSubject();
+		await seedEligible(subject);
+
+		await deliver(subject);
+
+		const [message] = subject.email.getSentEmails();
+		assert(message);
+		assert.ok(message.html.includes('<html lang="en-US">'));
 	});
 
 	describe("once per reader", () => {
@@ -496,11 +528,11 @@ describe("trial day-3 email", () => {
 					"You've saved 2 articles since Nov 6, 2026. Here they are:",
 					`- Title phone — example.com\n${articleHref(phoneSave.id)}`,
 					`- Title browser — example.com\n${articleHref(browserSave.id)}`,
-					`Your trial ends on Nov 20, 2026. If you upgrade, you pay when you complete the purchase: ${RENEWAL_PRICES} Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.`,
+					`Your trial ends on Nov 20, 2026. If you upgrade, you pay when you complete the purchase: ${renewalPrices()} Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.`,
 					`Keep Readplace: ${APP_ORIGIN}/account/plans?${TRACKING}&utm_content=keep`,
 					"If something didn't save the way you expected, reply to this email — it comes straight to me.",
 					"— Fayner Brack, Founder & CEO",
-					`You're getting this because you started a Readplace trial on Nov 6, 2026. ${UNSUBSCRIBE_LABEL}: ${unsubscribeHref} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
+					`You're getting this because you started a Readplace trial on Nov 6, 2026. ${unsubscribeLabel()}: ${unsubscribeHref} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
 				].join("\n\n"),
 			);
 		});

@@ -19,8 +19,8 @@ interface SharedPdf {
 
 /**
  * One item of a share, as the iOS extension saw one `NSExtensionItem`: the host's
- * own caption for it ([contentText]) and its attachments — URLs, plain texts and
- * PDF files — flattened out of the Intent by its adapter so a test can drive the
+ * own caption for it ([contentText]) and its attachments — URLs, plain texts, PDF
+ * files and book, audio or video files — flattened out of the Intent by its adapter so a test can drive the
  * extraction with plain values.
  */
 data class SharedItem(
@@ -28,6 +28,7 @@ data class SharedItem(
 	val urls: List<String>,
 	val texts: List<String>,
 	val pdfs: List<SharedPdf>,
+	val mediaFiles: List<SharedMediaFile> = emptyList(),
 )
 
 /**
@@ -47,19 +48,22 @@ object ShareExtractor {
 		val url: String?,
 		val title: String?,
 		val pdf: SharedPdf?,
+		val mediaFile: SharedMediaFile? = null,
 	)
 
 	fun extract(items: SharedItems): Shared? {
 		var url: String? = null
 		var title: String? = null
 		var pdf: SharedPdf? = null
+		var mediaFile: SharedMediaFile? = null
 		for (item in items.items) {
 			if (url == null) url = webUrl(item)
 			if (pdf == null) pdf = item.pdfs.firstOrNull()
+			if (mediaFile == null) mediaFile = item.mediaFiles.firstOrNull()
 			if (title == null) title = item.contentText
 		}
-		if (url == null && pdf == null) return null
-		return Shared(url = url, title = title ?: pdf?.suggestedName, pdf = pdf)
+		if (url == null && pdf == null && mediaFile == null) return null
+		return Shared(url = url, title = title ?: pdf?.suggestedName, pdf = pdf, mediaFile = mediaFile)
 	}
 
 	/** An item's own URL attachments first, then a URL found inside its plain text —

@@ -1,11 +1,11 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { shell } from "@packages/translations/shell";
 import { NOT_FOUND_STYLES } from "./not-found.styles";
 import { NOT_FOUND_TEMPLATE } from "./not-found.template";
 import type { PageBody } from "./page-body.types";
 import { render } from "./render";
 
-const { t } = translator(shell, DEFAULT_LOCALE);
+const { t } = readerTranslator(shell);
 
 export function NotFoundPage(params: { trackSource: string }): PageBody {
 	return {

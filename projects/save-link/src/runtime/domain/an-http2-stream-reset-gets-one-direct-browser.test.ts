@@ -147,6 +147,7 @@ function pipeline(options: {
 	const shared = {
 		crawlAndFinalizeArticle: initCrawlAndFinalizeArticle({ crawlArticle, finalizeArticle }),
 		emitSimpleCrawlUnsupported: initEmitSimpleCrawlUnsupported({ publishEvent }),
+		stagePdf: async () => { throw new Error("stagePdf invoked unexpectedly"); },
 		putTierSource: (async (source) => { stored.push(source.url); return source.metadata; }) satisfies PutTierSource,
 		updateFetchTimestamp: async () => {},
 		transitionAndPersist,

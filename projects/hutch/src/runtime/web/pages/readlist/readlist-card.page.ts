@@ -1,3 +1,4 @@
+import { isNativeClient, isNativeSurface, isNativeSurfaceMarked, APP_SHELL_QUERY, PLATFORM_QUERY } from "@packages/web-shell";
 import { submittedPickRequest } from "./pick-gesture";
 import { HAND_PICKED_SCOPE, withHandPicked, withHandPickedHolding } from "./built-in-readlists";
 import { generatedContentOf } from "../../generated-content-of";
@@ -22,13 +23,12 @@ import {
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
 import { HxRedirectPage } from "../../hx-redirect-page";
 import { wantsSiren } from "../../content-negotiation";
-import { buildQueryString } from "../../api/collection-query";
+import { buildQueryString, findArticlesOf } from "../../api/collection-query";
 import { readlistsAtHrefs } from "../../api/readlist-href";
 import {
 	hasDiscoveryFilters,
 	parseReadlistUrl,
 	buildReadlistUrl,
-	readlistReturnQuery,
 	READLIST_PATH,
 } from "./readlist.url";
 import {
@@ -56,15 +56,16 @@ import {
 	toReadlistCardDisplayModel,
 } from "./readlist-card/readlist-card.component";
 import { collectUtmParams } from "../../shared/utm";
-import { tabQuery } from "./readlist.tabs";
+import { type TabId, tabQuery } from "./readlist.tabs";
+import type { SortOrder } from "@packages/provider-contracts/article-store";
 import { readlistPageSizeForClient } from "./readlist-page-size";
 import type { StatusFlash } from "./readlist.error";
-import { READLIST_CREATE_REJECTIONS, READLIST_ERROR_LIMIT, READLIST_LIMIT_MESSAGE, type ReadlistCreateDialogRejection, READLIST_ERROR_UNKNOWN_READLIST, statusFlashFor } from "./readlist.error";
+import { readlistCreateRejections, READLIST_ERROR_LIMIT, readlistLimitMessage, type ReadlistCreateDialogRejection, READLIST_ERROR_UNKNOWN_READLIST, statusFlashFor } from "./readlist.error";
 import { renderReadlistCreateForm } from "./readlist-create.component";
 import { moveCreatePopoverId, renderMoveCreateForm } from "./readlist-card/move-dialog.component";
 import type { HxLocationScroll, } from "../../hx-location";
 import { answerReadlistNaming, } from "./readlist-naming-answer";
-import { UNKNOWN_ARTICLE_REFUSAL, UNKNOWN_READLIST_REFUSAL, refuseOverSiren } from "./readlist-siren-refusal";
+import { unknownArticleRefusal, unknownReadlistRefusal, refuseOverSiren } from "./readlist-siren-refusal";
 import { renderReadlistMutationFragment } from "./readlist-mutation-fragments";
 import { MAX_POLLS } from "@packages/web-shell";
 import { parsePollParam } from "@packages/web-shell";
@@ -73,15 +74,8 @@ import { computeReadlistCardEtag } from "./readlist-card/readlist-card.etag";
 import { etagMatches } from "@packages/web-shell";
 import { readerMarkStatusConfirm } from "../reader/reader.component";
 import { safeReturnPath } from "../../shared/safe-return-path";
-import {
-	isNativeClient,
-	isNativeSurface,
-	isNativeSurfaceMarked,
-	APP_SHELL_QUERY,
-	PLATFORM_QUERY,
-	readlistQueryKeyOf,
-} from "../../onboarding/native-client";
-import { APP_BACK_LINK } from "../../shared/native-app-links";
+import { readlistQueryKeyOf } from "../../onboarding/native-client";
+import { appBackLink } from "../../shared/native-app-links";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { type ReadlistShared, SaveArticleReadlistsSchema, readerReadlistFilingFrom, } from "./readlist-shared";
 import { ReadlistDestinationSchema, ReadlistDestinationsSchema, ReadlistSlugsSchema } from "./readlist-slugs";
@@ -102,7 +96,7 @@ const ArticleMoveBodySchema = z.union([
 export function initReadlistCardRoutes(
 	deps: Pick<
 		ReadlistDependencies,
-		"changePersonalPick" | "appOrigin" | "findArticleById" | "findArticleCrawlStatus" | "findGeneratedSummary" | "resolveReaderProvenance" | "getOnboardingSignals" | "now" | "recordMarkReadAcrossQueuesAcknowledged" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "recordAnalyticsEvent" | "salt" | "recordDeleteArticleAcknowledged" | "addArticleToReadlist" | "listReadlistDefinitions" | "listUserSavesForUrls" | "upsertReadlist" | "findArticleUrlById" | "listUserSavesForUrl" | "publishRemoveMyContent"
+		"changePersonalPick" | "appOrigin" | "findArticleById" | "findArticleCrawlStatus" | "findGeneratedSummary" | "resolveReaderProvenance" | "getOnboardingSignals" | "now" | "recordMarkReadAcrossQueuesAcknowledged" | "updateArticleStatusAcrossReadlists" | "recordEngagementActivity" | "recordAnalyticsEvent" | "salt" | "recordDeleteArticleAcknowledged" | "addArticleToReadlist" | "listReadlistDefinitions" | "listUserSavesForUrls" | "upsertReadlist" | "listUserSavesForUrl" | "publishRemoveMyContent"
 	>,
 	shared: ReadlistShared,
 ): Router {
@@ -120,11 +114,20 @@ export function initReadlistCardRoutes(
 
 	const closeAppReader = (req: Request, res: Response): void => {
 		if (req.get("HX-Request") === "true") {
-			sendComponent(req, res, HxRedirectPage(APP_BACK_LINK.topHref));
+			sendComponent(req, res, HxRedirectPage(appBackLink().topHref));
 			return;
 		}
-		res.redirect(303, APP_BACK_LINK.topHref);
+		res.redirect(303, appBackLink().topHref);
 	};
+
+	const sirenLanding = (req: Request, place: { readlist: ReadlistSlug; tab: TabId; order?: SortOrder }): string =>
+		`${READLIST_PATH}${buildQueryString({
+			readlistKey: readlistQueryKeyOf(req),
+			readlist: place.readlist,
+			status: tabQuery(place.tab).status,
+			order: place.order,
+			findArticles: findArticlesOf(req.query),
+		})}`;
 
 	const filedLanding = (returnTo: unknown, slugs: readonly ReadlistSlug[]): string => {
 		const landing = new URL(safeReturnPath(returnTo), deps.appOrigin);
@@ -228,20 +231,20 @@ export function initReadlistCardRoutes(
 
 		if (!article) {
 			if (wantsSiren(req)) {
-				refuseOverSiren(res, UNKNOWN_ARTICLE_REFUSAL);
+				refuseOverSiren(res, unknownArticleRefusal());
 				return;
 			}
 			res.status(404).type("html").send("");
 			return;
 		}
 
+		const [crawl, summary, readerProvenance] = await Promise.all([
+			article.bookmark === undefined ? deps.findArticleCrawlStatus(article.url) : undefined,
+			article.bookmark === undefined ? deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent: generatedContentOf(req) }) : undefined,
+			deps.resolveReaderProvenance(article.provenance),
+		]);
 		if (wantsSiren(req)) {
-			const [crawl, summary, context, readerProvenance] = await Promise.all([
-				deps.findArticleCrawlStatus(article.url),
-				deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent: generatedContentOf(req) }),
-				resolveReadlistContext(req, userId),
-				deps.resolveReaderProvenance(article.provenance),
-			]);
+			const context = await resolveReadlistContext(req, userId);
 			const { state } = context;
 			const { rel: _rel, ...entity } = toArticleSubEntity(article, {
 				addToReadlist: addToReadlistOfferForClient(req.oauthClientId),
@@ -252,6 +255,7 @@ export function initReadlistCardRoutes(
 					readlist: state.readlist,
 					status: tabQuery(state.tab).status,
 					order: state.order,
+					findArticles: findArticlesOf(req.query),
 				},
 				now: deps.now(),
 				pollCount: parsePollParam(req.query.poll, MAX_POLLS) + 1,
@@ -264,19 +268,13 @@ export function initReadlistCardRoutes(
 			return;
 		}
 
-		const [crawl, summary, readerProvenance] = await Promise.all([
-			deps.findArticleCrawlStatus(article.url),
-			deps.findGeneratedSummary({ url: article.url, viewer: viewerFor(userId), generatedContent: generatedContentOf(req) }),
-			deps.resolveReaderProvenance(article.provenance),
-		]);
-
 		const etag = computeReadlistCardEtag({ article, crawl, summary, readerProvenance });
 		/** Per-user data — never share across CDN edges or between users on a
 		 * shared cache. `no-cache` requires revalidation on every request, which
 		 * is exactly what we want: the browser always asks, the server cheaply
 		 * returns 304 when the row hasn't changed during the wait window. */
 		res.set("Cache-Control", "private, no-cache");
-		res.set("Vary", "Cookie");
+		res.vary("Cookie");
 		res.set("ETag", etag);
 
 		if (etagMatches(req.get("If-None-Match"), etag)) {
@@ -386,7 +384,29 @@ export function initReadlistCardRoutes(
 			return;
 		}
 
-		res.redirect(303, buildReadlistUrl(context.state, [...collectUtmParams(req.query), ...flashParams]));
+		res.redirect(303, wantsSiren(req) ? sirenLanding(req, context.state) : buildReadlistUrl(context.state, [...collectUtmParams(req.query), ...flashParams]));
+	});
+
+	router.post("/:id/delete-all", async (req: Request, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const userId = req.userId;
+		const parsedId = ReaderArticleHashIdSchema.safeParse(req.params.id);
+		if (!parsedId.success) {
+			res.status(404).type("html").send("");
+			return;
+		}
+
+		const { state } = requestReadlistContext(req);
+		const deleted = await shared.deleteArticleFromAllReadlists(state.readlist)({ articleId: parsedId.data, userId });
+		if (deleted && req.body?.ack === DELETE_ACK_NEVER) {
+			await deps.recordDeleteArticleAcknowledged({ userId, scope: "all-readlists" });
+		}
+
+		if (isNativeSurface(req)) {
+			closeAppReader(req, res);
+			return;
+		}
+		res.redirect(303, buildReadlistUrl(state));
 	});
 
 	router.post("/:id/delete", async (req: Request, res: Response) => {
@@ -400,7 +420,7 @@ export function initReadlistCardRoutes(
 		}
 
 		if (req.body?.ack === DELETE_ACK_NEVER) {
-			await deps.recordDeleteArticleAcknowledged({ userId });
+			await deps.recordDeleteArticleAcknowledged({ userId, scope: "readlist" });
 		}
 
 		const context = requestReadlistContext(req);
@@ -414,7 +434,7 @@ export function initReadlistCardRoutes(
 			closeAppReader(req, res);
 			return;
 		}
-		res.redirect(303, wantsSiren(req) ? `${READLIST_PATH}${readlistReturnQuery(context.state)}` : buildReadlistUrl(context.state));
+		res.redirect(303, wantsSiren(req) ? sirenLanding(req, context.state) : buildReadlistUrl(context.state));
 	});
 
 	router.post(
@@ -432,23 +452,20 @@ export function initReadlistCardRoutes(
 					readlists: context.readlists,
 				}).filter((readlist) => readlist.slug !== DEFAULT_READLIST_SLUG);
 				if (targets.length === 0) {
-					refuseOverSiren(res, UNKNOWN_READLIST_REFUSAL);
+					refuseOverSiren(res, unknownReadlistRefusal());
 					return;
 				}
 				const article = parsedId.success
 					? await storeFor(context.state.readlist).findArticleById(parsedId.data, userId)
 					: null;
 				if (!article) {
-					refuseOverSiren(res, UNKNOWN_ARTICLE_REFUSAL);
+					refuseOverSiren(res, unknownArticleRefusal());
 					return;
 				}
 				for (const target of targets) {
 					await deps.addArticleToReadlist({ userId, readlist: target.slug, from: context.state.readlist, url: article.url });
 				}
-				res.redirect(
-					303,
-					`${READLIST_PATH}${buildQueryString({ readlistKey: readlistQueryKeyOf(req), readlist: context.state.readlist, status: tabQuery(context.state.tab).status, order: context.state.order })}`,
-				);
+				res.redirect(303, sirenLanding(req, context.state));
 				return;
 			}
 			const parsedReadlists = ReadlistSlugsSchema.safeParse(req.body?.queue);
@@ -579,10 +596,10 @@ export function initReadlistCardRoutes(
 				}
 				case "invalid-name":
 				case "reserved-name":
-					refuse(READLIST_CREATE_REJECTIONS[outcome.status].message);
+					refuse(readlistCreateRejections()[outcome.status].message);
 					return;
 				case "limit-reached":
-					refuse(READLIST_LIMIT_MESSAGE);
+					refuse(readlistLimitMessage());
 					return;
 			}
 		},
@@ -596,20 +613,17 @@ export function initReadlistCardRoutes(
 			const context = await resolveReadlistContext(req, userId);
 			const addressed = readlistToFileInto(context);
 			if (addressed === undefined) {
-				refuseOverSiren(res, UNKNOWN_READLIST_REFUSAL);
+				refuseOverSiren(res, unknownReadlistRefusal());
 				return;
 			}
 			const removed = parsedId.success
 				? await deleteArticleFromReadlistFor(addressed)({ articleId: parsedId.data, userId })
 				: false;
 			if (!removed) {
-				refuseOverSiren(res, UNKNOWN_ARTICLE_REFUSAL);
+				refuseOverSiren(res, unknownArticleRefusal());
 				return;
 			}
-			res.redirect(
-				303,
-				`${READLIST_PATH}${buildQueryString({ readlistKey: readlistQueryKeyOf(req), readlist: addressed, status: tabQuery(context.state.tab).status, order: context.state.order })}`,
-			);
+			res.redirect(303, sirenLanding(req, { ...context.state, readlist: addressed }));
 			return;
 		}
 		const parsedReadlists = ReadlistDestinationsSchema.safeParse(req.body?.queue);
@@ -647,7 +661,7 @@ export function initReadlistCardRoutes(
 				res.redirect(303, landing.path);
 			};
 			const quietLanding = { path: buildReadlistUrl(context.state), scroll: "stay-put" } as const;
-			const url = await deps.findArticleUrlById(articleId);
+			const url = await shared.findSavedUrl(from)(articleId, userId);
 			if (url === null) {
 				land(quietLanding);
 				return;
@@ -726,7 +740,7 @@ export function initReadlistCardRoutes(
 								action: req.originalUrl,
 								from,
 								value: body.label,
-								error: READLIST_CREATE_REJECTIONS[reason].message,
+								error: readlistCreateRejections()[reason].message,
 							}),
 					},
 				});

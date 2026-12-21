@@ -13,6 +13,7 @@ import type { LogError } from "@packages/logger";
 import { type BuildArticleEpub, epubFilename } from "./article-epub";
 import { KINDLE_GUIDE_PATH } from "./epub-download-guide";
 import { SendEpubEmail, type SendEpubDestination } from "./send-epub-email";
+import { currentReaderLocale } from "@packages/translations/reader-locale";
 
 export const SEND_EPUB_FROM_ADDRESS = "readplace@readplace.com";
 
@@ -97,6 +98,7 @@ export function initSendArticleEpub(deps: SendArticleEpubDeps): SendArticleEpub 
 		});
 
 		const email = SendEpubEmail({
+			locale: currentReaderLocale(),
 			destination,
 			title,
 			guideUrl: new URL(KINDLE_GUIDE_PATH, deps.appOrigin).toString(),

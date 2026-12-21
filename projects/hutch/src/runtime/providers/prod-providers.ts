@@ -39,7 +39,7 @@ import {
 	initResolveSaveIdentity,
 	initResolveWrapperTarget,
 	initSubmitFreshness,
-	neverResolveWrapperTarget,
+	initReplaySaveIdentity,
 } from "@packages/save-article";
 import { initDynamoDbOAuthModel } from "./oauth/dynamodb-oauth-model";
 import { initDynamoDbOAuthClients } from "./oauth/dynamodb-oauth-clients";
@@ -62,7 +62,9 @@ import {
 import { initDynamoDbArticleCrawl, initDynamoDbClaimResolutionOnView } from "@packages/article-store";
 import { S3Client } from "@aws-sdk/client-s3";
 import { SchedulerClient } from "@aws-sdk/client-scheduler";
-import { initS3ReadContent, initS3ReadArticleImage, initReadContentLocation, initReadCanonicalSnapshot } from "@packages/article-store";
+import { initS3ReaderBook } from "./reader-book/s3-reader-book";
+import { BOOK_MINIMUM_WORDS, initReadBookSection } from "./reader-book/reader-book";
+import { initReadBookLocation, initS3ReadContent, initS3ReadArticleImage, initReadContentLocation, initReadCanonicalSnapshot } from "@packages/article-store";
 import { initStripeSubscriptions } from "./stripe-subscriptions/stripe-subscriptions";
 import { initStripePrices } from "./stripe-prices/stripe-prices";
 import { initStripePaymentMethods } from "./stripe-payment-methods/stripe-payment-methods";
@@ -130,6 +132,7 @@ import { initDynamoDbPendingSignup } from "./pending-signup/dynamodb-pending-sig
 import { initDynamoDbSubscriptionRead, initGetEffectiveAccess } from "@packages/subscription-access";
 import { initDynamoDbSubscriptionWrites } from "./subscription-providers/dynamodb-subscription-writes";
 import { Logger, consoleLogger, formatErrorLogLine } from "@packages/logger";
+import { initRecoverPendingBookmarks } from "./recover-pending-bookmarks";
 import { isBlockedIpAddress, validateSaveableUrl } from "@packages/domain/article";
 import { requireEnv } from "@packages/require-env";
 import { initDynamoDbInboxAddress, initDynamoDbInboxEmail, initDynamoDbInboxEmailLink, initDynamoDbInboxSavedLink } from "@packages/inbox-store";
@@ -205,7 +208,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 		userArticlesTableName: userArticlesTable,
 	});
 	const onboardingSignals = initOnboardingSignals({ client, onboardingTableName: onboardingTable, now: () => new Date() });
-	const articleStore = initDynamoDbSavedArticleStore({ client, tableName: articlesTable, userArticlesTableName: userArticlesTable, logger, now: () => new Date() });
+	const articleStore = initDynamoDbSavedArticleStore({ client, rateLimitsTableName: rateLimitsTable, tableName: articlesTable, userArticlesTableName: userArticlesTable, logger, now: () => new Date() });
 	const highlights = initDynamoDbHighlights({ client, userArticlesTableName: userArticlesTable });
 	const queueDefinitions = initDynamoDbReadlistDefinitions({ client, userArticlesTableName: userArticlesTable });
 	const readlistFitOverrides = initDynamoDbReadlistFitOverrides({ client, userArticlesTableName: userArticlesTable, now: () => new Date() });
@@ -227,7 +230,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 		now: () => new Date(),
 	};
 	const resolveSaveIdentity = initResolveSaveIdentity({ ...saveIdentityDeps, resolveWrapperTarget });
-	const resolveStoredSaveIdentity = initResolveSaveIdentity({ ...saveIdentityDeps, resolveWrapperTarget: neverResolveWrapperTarget });
+	const resolveStoredSaveIdentity = initReplaySaveIdentity(saveIdentityDeps);
 	const { findItemOwner } = initDynamoDbFindItemOwner({ client, tableName: articlesTable });
 	const readArticleContent = initReadArticleContent({
 		storageProviderQueryOrder: [
@@ -571,13 +574,8 @@ export function initProdProviders(input: { appOrigin: string }) {
 		getEffectiveAccess: initGetEffectiveAccess({ findSubscriptionByUserId: subscriptionProviders.findByUserId, now: () => new Date() }),
 		logger,
 	});
-	const { refreshArticleIfStale } = initSubmitFreshness({
-		findArticleByUrl: articleStore.findArticleByUrl,
-		findArticleCrawlStatus: crawlStore.findArticleCrawlStatus,
-		resolveSaveIdentity,
-		requestStaleCheck,
-	});
 	const { refreshArticleIfStale: refreshArticleIfStaleStored } = initSubmitFreshness({
+		deferUntilSaved: true,
 		findArticleByUrl: articleStore.findArticleByUrl,
 		findArticleCrawlStatus: crawlStore.findArticleCrawlStatus,
 		resolveSaveIdentity: resolveStoredSaveIdentity,
@@ -591,6 +589,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 		}),
 		...auth,
 		...articleStore,
+		...initRecoverPendingBookmarks({ store: articleStore, client, tableName: userArticlesTable, publishEvent, logger, now: () => new Date() }),
 		deleteArticleHighlights: highlights.deleteArticleHighlights,
 		listArticleHighlights: highlights.listArticleHighlights,
 		readCanonicalSnapshot: initReadCanonicalSnapshot({ client, tableName: articlesTable }),
@@ -604,6 +603,10 @@ export function initProdProviders(input: { appOrigin: string }) {
 			metricLog: Logger.fromJSON<ReadlistCapApproachedLine>().info,
 		}),
 		readArticleContent,
+		readBookSection: initReadBookSection({
+			readLocation: initReadBookLocation({ client, tableName: articlesTable, minimumWords: BOOK_MINIMUM_WORDS }),
+			readSection: initS3ReaderBook({ get: (cmd) => s3Client.send(cmd), put: (cmd) => s3Client.send(cmd) }).readSection,
+		}),
 		findItemOwner,
 		readArticleImage,
 		importSessionStore,
@@ -643,7 +646,6 @@ export function initProdProviders(input: { appOrigin: string }) {
 			store: initDynamoBulkSelections(client, userArticlesTable),
 			dispatch: (detail: import("zod").z.infer<typeof RunBulkArticlesCommand.detailSchema>) => publishEvent(RunBulkArticlesCommand, detail),
 		},
-		listSenderIssues: inboxEmailStore.listEmailsByUserId,
 		listIssueLinks: inboxEmailLinkStore.listLinksByEmail,
 		findIssueLink: inboxEmailLinkStore.getLink,
 		findIssueLinkSaveStates: inboxSavedLinkStore.findSavedLinks,
@@ -728,7 +730,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 		startOperatorRecrawl: crawlStore.startOperatorRecrawl,
 		findOperatorRecrawl: crawlStore.findOperatorRecrawl,
 		failOperatorRecrawlDispatch: crawlStore.failOperatorRecrawlDispatch,
-		refreshArticleIfStale,
+		refreshArticleIfStale: refreshArticleIfStaleStored,
 		refreshArticleIfStaleStored,
 		resolveCanonicalIdentity,
 		findIdentityRow: canonicalAlias.findIdentityRow,

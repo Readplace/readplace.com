@@ -1,9 +1,9 @@
-import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { parseFragmentRoot } from "../parse-fragment-root";
 import { MEDIA_SELECTOR, visibleText } from "./visible-text";
 
-const { t } = translator(hutchReader, DEFAULT_LOCALE);
+const { t } = readerTranslator(hutchReader);
 
 const UNSAVED_IMAGE_SELECTOR = "img:not([src]):not([srcset])";
 const UNSAVED_IMAGE_LINK_ATTRIBUTE = "data-reader-image-unsaved";

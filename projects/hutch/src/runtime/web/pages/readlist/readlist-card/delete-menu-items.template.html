@@ -6,6 +6,6 @@
   {{#each pickFields}}
   <input type="hidden" name="{{name}}" value="{{value}}">
   {{/each}}
-  <button class="menu__item" type="submit" title="{{label}}" data-test-action="delete">{{icon "trash"}}<span>{{label}}</span></button>
+  <button class="menu__item" type="submit" title="{{label}}" data-test-action="{{action}}">{{icon "trash"}}<span>{{label}}</span></button>
 </form>
 {{/if}}

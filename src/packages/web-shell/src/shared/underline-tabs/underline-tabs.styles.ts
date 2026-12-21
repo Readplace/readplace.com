@@ -67,7 +67,7 @@ export const UNDERLINE_TABS_STYLES = `.underline-tabs {
 	border-bottom-color: var(--foreground);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 767px) {
 	.underline-tabs__tab {
 		flex: 1 1 0;
 		justify-content: center;

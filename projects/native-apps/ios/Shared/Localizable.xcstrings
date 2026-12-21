@@ -207,6 +207,12 @@
             "state" : "translated",
             "value" : "Authorization was denied (%1$@)."
           }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authorisation was denied (%1$@)."
+          }
         }
       }
     },
@@ -217,6 +223,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No authorization code was returned."
+          }
+        },
+        "en-AU" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No authorisation code was returned."
           }
         }
       }
@@ -822,6 +834,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Readplace and sign in first."
+          }
+        }
+      }
+    },
+    "shareSheet.openFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t open this page. Check your connection and try again."
           }
         }
       }

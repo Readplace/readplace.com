@@ -1,9 +1,9 @@
+import { isAppShell, isNativeSurface, nativeSurfaceOf } from "@packages/web-shell";
+import type { NativeClientPlatform } from "@packages/web-shell";
 import type { Request } from "express";
 import { readplaceNativeClientOf } from "@packages/web-analytics";
 import { type SavingBuiltInOAuthClientId, isSavingBuiltInOAuthClientId } from "@packages/supported-clients";
 import { SAVE_CLIENTS, type SaveClient } from "@packages/web-analytics";
-import { isAppShell, isNativeSurface, nativeSurfaceOf } from "../onboarding/native-client";
-import type { NativeClientPlatform } from "../onboarding/native-client";
 
 const SAVE_CLIENT_BY_PLATFORM = {
 	ios: SAVE_CLIENTS.iosApp,

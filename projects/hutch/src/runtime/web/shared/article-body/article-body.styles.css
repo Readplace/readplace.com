@@ -19,7 +19,7 @@
   padding: 3rem 2.625rem;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 767px) {
   .article-body__reader-notice {
     padding-inline: 1.25rem;
   }
@@ -454,8 +454,7 @@
   display: none;
 }
 
-@media (max-width: 600px) and (min-width: calc(37.5rem + 82px)) and (max-width: calc((746px - 37.5rem) * 100000)),
-  (max-width: 767.98px) and (min-width: calc(37.5rem + 106px)) and (max-width: calc((746px - 37.5rem) * 100000)),
+@media (max-width: 767.98px) and (min-width: calc(37.5rem + 82px)) and (max-width: calc((746px - 37.5rem) * 100000)),
   (max-width: 1023.98px) and (min-width: calc(37.5rem + 114px)) and (max-width: calc((746px - 37.5rem) * 100000)),
   (max-width: 1199.98px) and (min-width: calc(37.5rem + 478px)) and (max-width: calc((746px - 37.5rem) * 100000)),
   (min-width: calc(37.5rem + 550px)) and (max-width: calc((746px - 37.5rem) * 100000)) {

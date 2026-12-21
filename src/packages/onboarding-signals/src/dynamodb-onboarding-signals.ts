@@ -43,6 +43,7 @@ const OnboardingRow = z.object({
 	onboardingOutstandingVersion: dynamoField(z.string()),
 	markReadAcrossQueuesAckedAt: dynamoField(z.string()),
 	deleteArticleAckedAt: dynamoField(z.string()),
+	deleteArticleAcrossReadlistsAckedAt: dynamoField(z.string()),
 	firstInboxEmailNoticeSentAt: dynamoField(z.string()),
 });
 
@@ -178,10 +179,15 @@ export function initOnboardingSignals(deps: {
 		});
 	};
 
-	const recordDeleteArticleAcknowledged: RecordDeleteArticleAcknowledged = async ({ userId }) => {
+	const recordDeleteArticleAcknowledged: RecordDeleteArticleAcknowledged = async ({ userId, scope }) => {
+		const field = {
+			readlist: "deleteArticleAckedAt",
+			"all-readlists": "deleteArticleAcrossReadlistsAckedAt",
+		}[scope];
 		await onboarding.update({
 			Key: { userId },
-			UpdateExpression: "SET deleteArticleAckedAt = if_not_exists(deleteArticleAckedAt, :now)",
+			UpdateExpression: "SET #ack = if_not_exists(#ack, :now)",
+			ExpressionAttributeNames: { "#ack": field },
 			ExpressionAttributeValues: { ":now": deps.now().toISOString() },
 		});
 	};
@@ -209,6 +215,7 @@ export function initOnboardingSignals(deps: {
 		const gmailDismissedAt = row?.gmailStepDismissedAt;
 		const ackedAt = row?.markReadAcrossQueuesAckedAt;
 		const deleteAckedAt = row?.deleteArticleAckedAt;
+		const deleteAcrossReadlistsAckedAt = row?.deleteArticleAcrossReadlistsAckedAt;
 		return {
 			nativeApp: {
 				ios: { installed: !!row?.iosAppActivatedAt, savedArticle: !!row?.iosAppSavedAt },
@@ -225,6 +232,7 @@ export function initOnboardingSignals(deps: {
 			onboardingOutstandingVersion: row?.onboardingOutstandingVersion,
 			markReadAcrossQueuesAckedAt: ackedAt ? new Date(ackedAt) : undefined,
 			deleteArticleAckedAt: deleteAckedAt ? new Date(deleteAckedAt) : undefined,
+			deleteArticleAcrossReadlistsAckedAt: deleteAcrossReadlistsAckedAt ? new Date(deleteAcrossReadlistsAckedAt) : undefined,
 		};
 	};
 

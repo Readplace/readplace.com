@@ -19,9 +19,12 @@ const base = initBase({
 	htmx: HtmxOmitted,
 });
 
+const client = createDynamoDocumentClient();
+const sessionsTableName = requireEnv("DYNAMODB_SESSIONS_TABLE");
+
 const resolveLogin = initResolveWebsiteLogin({
-	client: createDynamoDocumentClient(),
-	sessionsTableName: requireEnv("DYNAMODB_SESSIONS_TABLE"),
+	client,
+	sessionsTableName,
 	salt: requireEnv("ANALYTICS_SALT"),
 	now: () => new Date(),
 	logger,

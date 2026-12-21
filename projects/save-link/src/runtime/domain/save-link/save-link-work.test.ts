@@ -12,6 +12,7 @@ import type { PutTierSource } from "@packages/tier-source";
 import type { EmitSimpleCrawlUnsupported } from "../../dep-bundles/events";
 import { candidateProvenance } from "@packages/tier-source";
 import { deferJavascriptShells } from "./javascript-shell";
+import type { StagePdfToS3 } from "../article-parser/pdf-page-ocr-invoker.types";
 
 const notFoundCrawl = (httpStatus: 404 | 410): CrawlAndFinalizeArticle => async () => ({ status: "not-found", httpStatus });
 
@@ -44,6 +45,7 @@ function createWork(overrides: Partial<WorkDeps> = {}) {
 		logCrawlOutcome: jest.fn(),
 		readTierSnapshot: jest.fn().mockResolvedValue({ tier0Status: "not_attempted", tier1Status: "not_attempted", pickedTier: "none" }),
 		logPrefix: "[save-link-work.test]",
+		stagePdf: jest.fn().mockRejectedValue(new Error("stagePdf invoked unexpectedly")),
 		...overrides,
 	});
 }
@@ -298,6 +300,45 @@ describe("initSaveLinkWork", () => {
 			stage: "comprehensive-fetching",
 		});
 		expect(emitSimpleCrawlUnsupported).toHaveBeenCalled();
+	});
+
+	it("stages the PDF the simple crawl already read and hands its reference to the comprehensive crawl, so the origin is not fetched twice", async () => {
+		const emitSimpleCrawlUnsupported = jest.fn<ReturnType<EmitSimpleCrawlUnsupported>, Parameters<EmitSimpleCrawlUnsupported>>().mockResolvedValue(undefined);
+		const pdfBytes = Buffer.from("%PDF-1.7 tier-1 bytes");
+		const stagePdf = jest.fn<ReturnType<StagePdfToS3>, Parameters<StagePdfToS3>>().mockResolvedValue({ key: "pdf-rasterise-staging/abc/source.pdf", cleanup: async () => {} });
+		const crawlAndFinalizeArticle: CrawlAndFinalizeArticle = async () => ({
+			status: "unsupported",
+			reason: "unsupported content type: application/pdf",
+			finalUrl: "https://web.archive.org/web/2020/https://example.gov/report.pdf",
+			deferredPdf: { buffer: pdfBytes, httpStatus: 200, etag: "\"v1\"", lastModified: "Tue, 01 Dec 2020 00:00:00 GMT" },
+		});
+
+		const { saveLinkWork } = createWork({ crawlAndFinalizeArticle, emitSimpleCrawlUnsupported, stagePdf });
+		const result = await saveLinkWork("https://is.gd/report", { saveAttemptId });
+
+		const stagedPdf = {
+			key: "pdf-rasterise-staging/abc/source.pdf",
+			httpStatus: 200,
+			finalUrl: "https://web.archive.org/web/2020/https://example.gov/report.pdf",
+			etag: "\"v1\"",
+			lastModified: "Tue, 01 Dec 2020 00:00:00 GMT",
+		};
+		expect(stagePdf).toHaveBeenCalledWith(pdfBytes);
+		expect(result).toEqual(expect.objectContaining({ deferred: undefined, stagedPdf }));
+		expect(emitSimpleCrawlUnsupported).toHaveBeenCalledWith(expect.objectContaining({ url: "https://is.gd/report", stagedPdf }));
+	});
+
+	it("leaves the staged PDF reference out when the simple crawl read no PDF", async () => {
+		const emitSimpleCrawlUnsupported = jest.fn<ReturnType<EmitSimpleCrawlUnsupported>, Parameters<EmitSimpleCrawlUnsupported>>().mockResolvedValue(undefined);
+		const stagePdf = jest.fn<ReturnType<StagePdfToS3>, Parameters<StagePdfToS3>>();
+		const crawlAndFinalizeArticle: CrawlAndFinalizeArticle = async () => ({ status: "unsupported", reason: "unsupported content type: application/zip" });
+
+		const { saveLinkWork } = createWork({ crawlAndFinalizeArticle, emitSimpleCrawlUnsupported, stagePdf });
+		const result = await saveLinkWork("https://example.com/archive.zip", { saveAttemptId });
+
+		expect(stagePdf).not.toHaveBeenCalled();
+		expect(result).not.toHaveProperty("stagedPdf");
+		expect(emitSimpleCrawlUnsupported.mock.calls[0]?.[0]).not.toHaveProperty("stagedPdf");
 	});
 
 	it("carries a javascript-required deferral's reason into the emitted event and the result so the policy can route it to the render crawl", async () => {

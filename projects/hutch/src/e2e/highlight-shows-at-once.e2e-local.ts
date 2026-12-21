@@ -306,6 +306,54 @@ test.describe("Recovering when a highlight save does not answer as expected", ()
 		]);
 		await expect(page.locator(MARK)).toHaveCount(0);
 	});
+
+	test("trying a save again while the first is still on its way keeps one highlight", async ({ page }, testInfo) => {
+		await openReader(page, `retry-${testInfo.workerIndex}-${Date.now()}`);
+		const held = await holdCreates(page);
+		await select(page, FIRST_PASSAGE);
+		await page.locator(HIGHLIGHT_BUTTON).click();
+		await held.arrival;
+		await page.locator(STOP_WAITING).click({ timeout: SETTLE_MS });
+		await page.locator(CHECK).click();
+		await expect(page.locator(STATUS)).toHaveText("This passage wasn't highlighted when Readplace checked:", {
+			timeout: SETTLE_MS,
+		});
+
+		await page.locator(RETRY).click();
+		await expect(page.locator(STATUS)).toHaveText(SAVING);
+		await expect(page.locator(RETRY)).toHaveAttribute("aria-busy", "true");
+		await expect.poll(() => held.posted.length, { timeout: SETTLE_MS }).toBe(2);
+		const [first, retry] = held.posted.map((body) => new URLSearchParams(body));
+		expect(retry.get("attempt")).toBe(first.get("attempt"));
+		expect(first.get("intent")).toBe("");
+		expect(retry.get("intent")).toBe("recover");
+
+		held.release();
+		await expect(page.locator(MARK)).toHaveText([FIRST_PASSAGE], { timeout: SETTLE_MS });
+		await expect(page.locator(RAIL_ROW)).toHaveCount(1);
+	});
+
+	test("a retry that also goes unanswered says so and stops offering another", async ({ page }, testInfo) => {
+		await openReader(page, `retry-unanswered-${testInfo.workerIndex}-${Date.now()}`);
+		const held = await holdCreates(page);
+		await select(page, FIRST_PASSAGE);
+		await page.locator(HIGHLIGHT_BUTTON).click();
+		await held.arrival;
+		await page.locator(STOP_WAITING).click({ timeout: SETTLE_MS });
+		await page.locator(CHECK).click();
+		await page.locator(RETRY).click({ timeout: SETTLE_MS });
+
+		await page.locator(STOP_WAITING).click({ timeout: SETTLE_MS });
+		await expect(page.locator(STATUS)).toHaveText("Readplace still couldn't confirm this highlight:");
+		await page.locator(CHECK).click();
+		await expect(page.locator(STATUS)).toHaveText(
+			"Trying again didn't save this passage. Select it again later to highlight it:",
+			{ timeout: SETTLE_MS },
+		);
+		await expect(page.locator(RETRY)).toBeHidden();
+		await expect(page.locator(CHECK)).toBeVisible();
+		expect(held.posted).toHaveLength(2);
+	});
 });
 
 for (const releasedAt of ["before the first movement", "midway through the drag"] as const) {

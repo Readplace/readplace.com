@@ -12,7 +12,7 @@ import {
 	parseInboxHighlight,
 } from "@packages/domain/inbox";
 import { isSubstackVersionedRedirect, newSaveAttemptId, wrapperFamilyOf, newsletterLinksLineOf } from "@packages/domain/article";
-import type { SaveAttemptId, SaveProvenance, SaveTrigger } from "@packages/domain/article";
+import type { ManualInboxLink } from "../../../domain/inbox/save-inbox-link";
 import {
 	DEFAULT_READLIST_SLUG,
 	type ReadlistFitOverriddenLogLine,
@@ -138,15 +138,7 @@ interface InboxDependencies extends InboxReadlistFitDependencies {
 	hasNewsletterLink: HasNewsletterLink;
 	hasHeldLinks: HasHeldLinks;
 	findSavedLinksJob: FindSavedLinksJob;
-	publishSubmitLink: (input: {
-		userId: UserId;
-		url: string;
-		provenance: SaveProvenance;
-		readlist: ReadlistSlug;
-		personalPickAt?: string;
-		saveTrigger: SaveTrigger;
-		saveAttemptId: SaveAttemptId;
-	}) => Promise<void>;
+	saveInboxLink: (input: ManualInboxLink) => Promise<void>;
 	publishCrawlPreview: (input: {
 		userId: UserId;
 		receivedAtMessageId: string;
@@ -617,7 +609,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 				fit,
 			});
 			res.set("Cache-Control", "private, no-cache");
-			res.set("Vary", "Cookie");
+			res.vary("Cookie");
 			res.set("ETag", etag);
 			if (etagMatches(req.get("If-None-Match"), etag)) {
 				res.status(304).end();
@@ -739,7 +731,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 			// so the validated URL cannot grow back past its length cap.
 			const email = await getShownEmail({ userId, receivedAtMessageId });
 			assert(email, "the email a saved link belongs to must still exist");
-			await deps.publishSubmitLink({
+			await deps.saveInboxLink({
 				userId,
 				url: submittedLinkUrl(link),
 				provenance: { kind: "email", senderEmail: email.senderEmail },
@@ -885,11 +877,12 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 			const fileIntoReadlist = async (fit: FileArticleIntoReadlistDetail["fit"]) => {
 				if (saved.kind === "not-saved") {
 					savedToAll = true;
-					await deps.publishSubmitLink({
+					await deps.saveInboxLink({
 						userId,
 						url: submittedLinkUrl(link),
 						provenance,
 						readlist: DEFAULT_READLIST_SLUG,
+						readlists: [readlist],
 						personalPickAt,
 						saveTrigger: "manual",
 						saveAttemptId: newSaveAttemptId(),

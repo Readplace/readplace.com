@@ -513,11 +513,17 @@ extension SirenErrorProperties {
 	}
 }
 
-/// A Siren error response. The client reads only what it renders: an error body
-/// may also advertise actions, but every save it can refuse is one the client has
-/// already completed or has no way to retry, so there is nothing to follow.
 struct SirenError: Decodable {
 	let properties: SirenErrorProperties
+	let links: [SirenLink]?
+
+	private enum CodingKeys: String, CodingKey { case properties, links }
+
+	init(from decoder: Decoder) throws {
+		let container = try decoder.container(keyedBy: CodingKeys.self)
+		properties = try container.decode(SirenErrorProperties.self, forKey: .properties)
+		links = try container.decodeLossyArrayIfPresent(SirenLink.self, forKey: .links)
+	}
 }
 
 // MARK: - Domain model for the UI

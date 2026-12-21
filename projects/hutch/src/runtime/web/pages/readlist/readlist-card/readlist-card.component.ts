@@ -151,7 +151,7 @@ export function toReadlistCardDisplayModel(
 		statusActions: article.actions.map(toAction),
 		statusTriggers: article.actions.flatMap(toTrigger),
 		moveMenuHtml: article.move === undefined ? "" : renderMoveMenuItems({ move: article.move }),
-		deleteMenuHtml: renderDeleteMenuItems({ deletion: article.deletion, surface: "queue-card" }),
+		deleteMenuHtml: renderDeleteMenuItems(article.deletion),
 		titleId: articleTitleId(article.id),
 		menuToggleId: articleMenuToggleId(article.id),
 		uploadAgainUrl: withInternalTracking("/upload", { source: "queue-card", content: "failed-card" }),

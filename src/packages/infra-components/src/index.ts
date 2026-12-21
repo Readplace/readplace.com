@@ -1,6 +1,8 @@
 export {
 	SaveLinkCommand,
 	type SaveLinkDetail,
+	BookmarkHtmlCaptureBoundEvent,
+	BookmarkPdfCaptureBoundEvent,
 	SaveLinkRawHtmlCommand,
 	SaveLinkRawPdfCommand,
 	SaveAnonymousLinkCommand,
@@ -8,6 +10,7 @@ export {
 	type CrawlTrigger,
 	SimpleCrawlUnsupportedEvent,
 	type SimpleCrawlUnsupportedDetail,
+	type StagedPdfReference,
 	ComprehensiveCrawlCommand,
 	RenderCrawlCommand,
 	type RenderCrawlDetail,

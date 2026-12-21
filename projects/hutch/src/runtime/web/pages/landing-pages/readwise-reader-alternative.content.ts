@@ -1,5 +1,5 @@
-import { PRICING_PLANS, withInternalTracking } from "@packages/web-shell";
-import { FREE_PRICE_STATEMENT, SAVES_STAY_STATEMENT } from "../../price-statement";
+import { pricingPlans, withInternalTracking } from "@packages/web-shell";
+import { freePriceStatement, savesStayStatement } from "../../price-statement";
 import {
 	PASTE_A_LINK,
 	PLAN_CHOICES,
@@ -24,7 +24,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 	titleLead: "What Reader does that this ",
 	titleHighlight: "doesn't",
 	titleTail: ", in one table.",
-	lede: `Readplace saves articles, PDFs and newsletter links, writes an AI TL;DR for each, and costs ${PRICING_PLANS.yearly.periodDisplay}, or ${PRICING_PLANS.monthly.totalDisplay} month to month. Readwise Reader does much more. The table lists what Reader has that Readplace doesn't, so you can check the rows you'd miss.`,
+	lede: `Readplace saves articles, PDFs and newsletter links, writes an AI TL;DR for each, and costs ${pricingPlans().yearly.periodDisplay}, or ${pricingPlans().monthly.totalDisplay} month to month. Readwise Reader does much more. The table lists what Reader has that Readplace doesn't, so you can check the rows you'd miss.`,
 	ogImageAlt: "Readplace and Readwise Reader compared row by row, gaps included.",
 	primaryAction: {
 		key: "try-reader",
@@ -61,7 +61,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 	mechanismTitle: "Readplace and Readwise Reader, row by row",
 	mechanismLede: "It's a narrower product, and the narrow part is the point.",
 	mechanismParagraphs: [
-		`Price. Free, with daily limits on new saves; the paid plan is ${PRICING_PLANS.yearly.monthlyDisplay}/month billed yearly, or ${PRICING_PLANS.monthly.totalDisplay} month to month. <a href="${bodyLink("readwise-reader-alternative", "/blog/readwise-reader-pricing", "readwise-reader-pricing")}">What each Readwise plan costs</a>.`,
+		`Price. Free, with daily limits on new saves; the paid plan is ${pricingPlans().yearly.monthlyDisplay}/month billed yearly, or ${pricingPlans().monthly.totalDisplay} month to month. <a href="${bodyLink("readwise-reader-alternative", "/blog/readwise-reader-pricing", "readwise-reader-pricing")}">What each Readwise plan costs</a>.`,
 		`Scanned PDFs. Every page is read from its pixels, and a cleanup pass that changes a number is discarded. <a href="${bodyLink("readwise-reader-alternative", "/pdf-ocr", "pdf-ocr")}">How the checks work</a>.`,
 		`Leaving. If you stop paying, the account moves to the free plan rather than being locked, and export needs only a sign-in. <a href="${bodyLink("readwise-reader-alternative", "/read-it-later-that-wont-die", "free-plan")}">What happens when a subscription ends</a>.`,
 		`AI assistants. ChatGPT, Claude and Gemini can save to and read from a readlist. <a href="${bodyLink("readwise-reader-alternative", "/ai-reading-list", "ai-reading-list")}">How the assistant connection works</a>.`,
@@ -74,7 +74,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 			rows: [
 				{
 					feature: "Price",
-					readplace: `${PRICING_PLANS.yearly.periodDisplay}, or ${PRICING_PLANS.monthly.totalDisplay} month to month`,
+					readplace: `${pricingPlans().yearly.periodDisplay}, or ${pricingPlans().monthly.totalDisplay} month to month`,
 					competitor: "$9.99/month billed annually, $12.99 month to month",
 				},
 				{
@@ -168,7 +168,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 	offer: {
 		title: "What it costs",
 		paragraphs: [
-			`Reading a link you paste here costs nothing. Keeping a library takes an account. ${FREE_PRICE_STATEMENT} ${SAVES_STAY_STATEMENT}`,
+			`Reading a link you paste here costs nothing. Keeping a library takes an account. ${freePriceStatement()} ${savesStayStatement()}`,
 			`Both paid prices buy the same plan: ${PLAN_CHOICES}.`,
 			FREE_PLAN_CLOSE,
 		],

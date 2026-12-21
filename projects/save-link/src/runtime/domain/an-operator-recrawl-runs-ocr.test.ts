@@ -27,6 +27,7 @@ async function recrawlForwardedToComprehensive(requester: { kind: "operator" } |
 		verifyWrapperSource: async ({ articleUrl, sourceUrl }) => ({ originalUrl: articleUrl, sourceUrl }),
 		prepareArticleIdentity: async (url) => ({ status: "resolved", url, originalUrl: url }),
 		resolveOriginalUrl: async (url) => url,
+		stagePdf: async () => { throw new Error("stagePdf invoked unexpectedly"); },
 		crawlAndFinalizeArticle: async () => tier1Fetch,
 		emitSimpleCrawlUnsupported: async (params) => { forwarded.push(params); },
 		putTierSource: jest.fn().mockResolvedValue(undefined),
@@ -76,6 +77,7 @@ async function comprehensiveCrawl(command: Awaited<ReturnType<typeof recrawlForw
 		downloadStagedPdf: async () => {
 			throw new Error("this recrawl stages no PDF");
 		},
+		savePdfImageFor: jest.fn(),
 		chargeOcrPagesFor: (params) => {
 			charged.push(params);
 			return async () => ({ allowed: true });

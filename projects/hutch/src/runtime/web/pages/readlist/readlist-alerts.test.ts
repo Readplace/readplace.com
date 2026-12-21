@@ -47,13 +47,6 @@ describe("readlistAlertFor", () => {
 		});
 	});
 
-	it("tells the reader a saved wrapper link is queued, as a notice rather than an error", () => {
-		expect(readlistAlertFor({ queue_error: "save_queued" })).toEqual({
-			variant: "info",
-			message: { text: "This link is queued while Readplace finds the original article." },
-		});
-	});
-
 	it("renders no alert without a known code", () => {
 		expect(readlistAlertFor({})).toBeUndefined();
 		expect(readlistAlertFor({ queue_error: "made-up" })).toBeUndefined();

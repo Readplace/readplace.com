@@ -17,8 +17,6 @@ import { initScheduleHeldUpload } from "./media-release/schedule-held-upload";
 import { initExportBulkArticles, initDynamoBulkSelections } from "./bulk-articles/selection-store";
 import { initBulkPreparation } from "./bulk-articles/dynamo-preparation";
 import { initBulkWorker } from "./bulk-articles/job-worker";
-import { initCanonicalAliasStore } from "@packages/article-store";
-import { initResolveCanonicalIdentity } from "@packages/save-article";
 import { BulkArticlesProgressedEvent, RunBulkArticlesCommand, AgeLockDeletionDueCommand, DeleteAccountCommand, ExportUserDataCommand, PurgeRemovedNewsletterIssuesCommand, RunSavedLinksJobCommand } from "@packages/infra-components";
 import { readEnv } from "@packages/require-env";
 import { initCreateAppleClientSecret } from "./providers/apple-auth/apple-client-secret";
@@ -351,10 +349,8 @@ const disconnectGmail = initDisconnectGmail({
 const bulkWorker = initBulkWorker({
 	store: initDynamoBulkSelections(dynamoClient, env.DYNAMODB_USER_ARTICLES_TABLE), publishEvent, logger, now,
 	work: {
-		prepare: initBulkPreparation({ client: dynamoClient, saves: env.DYNAMODB_USER_ARTICLES_TABLE, emails: env.DYNAMODB_INBOX_EMAILS_TABLE,
-			links: env.DYNAMODB_INBOX_EMAIL_LINKS_TABLE, findReadlistArticleById: articleStore.findReadlistArticleById, findArticleById: articleStore.findArticleById,
-			resolveCanonicalIdentity: initResolveCanonicalIdentity(initCanonicalAliasStore({ client: dynamoClient, tableName: env.DYNAMODB_ARTICLES_TABLE })),
-		}),
+		prepare: initBulkPreparation({ client: dynamoClient, saves: env.DYNAMODB_USER_ARTICLES_TABLE,
+			findReadlistArticleById: articleStore.findReadlistArticleById, findArticleById: articleStore.findArticleById }),
 		execute: initBulkExecution({ client: dynamoClient, userArticlesTable: env.DYNAMODB_USER_ARTICLES_TABLE, articlesTable: env.DYNAMODB_ARTICLES_TABLE,
 			usersTable: env.DYNAMODB_USERS_TABLE, findUserById: auth.findUserById, listUserSavesForUrl: articleStore.listUserSavesForUrl,
 			listReadlistDefinitions: readlistDefinitions.listReadlistDefinitions, publishEvent, now,
