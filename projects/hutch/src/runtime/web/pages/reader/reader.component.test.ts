@@ -1140,14 +1140,15 @@ describe("ReaderPage highlight share", () => {
 			targets: Array.from(panel.querySelectorAll("[data-highlight-share-target]"), (target) => [
 				target.getAttribute("data-highlight-share-target"),
 				target.getAttribute("href"),
+				target.getAttribute("data-share-fragment"),
 			]),
 		};
 	}
 
 	const QUOTE_ONLY_TARGETS = [
-		["whatsapp", `https://wa.me/?text=${encodeURIComponent(QUOTE)}`],
-		["x", `https://x.com/intent/post?text=${encodeURIComponent(QUOTE)}`],
-		["email", `mailto:?body=${encodeURIComponent(QUOTE)}`],
+		["whatsapp", `https://wa.me/?text=${encodeURIComponent(QUOTE)}`, "false"],
+		["x", `https://x.com/intent/post?text=${encodeURIComponent(QUOTE)}`, "false"],
+		["email", `mailto:?body=${encodeURIComponent(QUOTE)}`, "false"],
 	];
 
 	it.each([
@@ -1174,11 +1175,11 @@ describe("ReaderPage highlight share", () => {
 				"data-share-fragment": "true",
 			},
 			targets: [
-				["whatsapp", `https://wa.me/?text=${encodeURIComponent(`${QUOTE}\nHello World ${link("whatsapp")}`)}`],
-				["facebook", `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link("facebook"))}`],
-				["x", `https://x.com/intent/post?url=${encodeURIComponent(link("x"))}&text=${encodeURIComponent(`${QUOTE}\nHello World`)}`],
-				["email", `mailto:?subject=${encodeURIComponent("Hello World")}&body=${encodeURIComponent(`${QUOTE}\r\n\r\n${link("email")}`)}`],
-				["reddit", `https://www.reddit.com/submit?url=${encodeURIComponent(link("reddit"))}&title=${encodeURIComponent("Hello World")}`],
+				["whatsapp", `https://wa.me/?text=${encodeURIComponent(`${QUOTE}\nHello World ${link("whatsapp")}`)}`, "true"],
+				["facebook", `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link("facebook"))}`, "true"],
+				["x", `https://x.com/intent/post?url=${encodeURIComponent(link("x"))}&text=${encodeURIComponent(`${QUOTE}\nHello World`)}`, "true"],
+				["email", `mailto:?subject=${encodeURIComponent("Hello World")}&body=${encodeURIComponent(`${QUOTE}\r\n\r\n${link("email")}`)}`, "true"],
+				["reddit", `https://www.reddit.com/submit?url=${encodeURIComponent(link("reddit"))}&title=${encodeURIComponent("Hello World")}`, "true"],
 			],
 		});
 	});

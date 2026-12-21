@@ -1,6 +1,6 @@
 import { highlightTextFragment } from "./highlight-text-fragment";
 
-function fragmentOf(input: { pageText: string; passage: string; occurrence?: number }): string | undefined {
+function fragmentsOf(input: { pageText: string; passage: string; occurrence?: number }) {
 	let start = -1;
 	for (let seen = 0; seen <= (input.occurrence ?? 0); seen++) {
 		start = input.pageText.indexOf(input.passage, start + 1);
@@ -12,7 +12,31 @@ function fragmentOf(input: { pageText: string; passage: string; occurrence?: num
 	});
 }
 
+function fragmentOf(input: { pageText: string; passage: string; occurrence?: number }): string | undefined {
+	return fragmentsOf(input)?.full;
+}
+
 describe("highlightTextFragment", () => {
+	it("offers only the opening term for WhatsApp when it occurs once", () => {
+		const passage = "one two three four five six seven eight nine ten eleven twelve thirteen";
+		expect(fragmentsOf({ pageText: passage, passage })?.opening).toBe("#:~:text=one%20two%20three%20four%20five%20six");
+	});
+
+	it("omits a bare opening that recurs later, even when the full range starts at the first match", () => {
+		const passage = "one two three four five six seven eight nine ten eleven twelve thirteen";
+		expect(fragmentsOf({ pageText: `${passage}. ONE TWO THREE FOUR FIVE SIX more.`, passage })).toEqual({
+			full: "#:~:text=one%20two%20three%20four%20five%20six,eight%20nine%20ten%20eleven%20twelve%20thirteen",
+			opening: undefined,
+		});
+	});
+
+	it("never shares a bare term when an earlier match needs context to disambiguate it", () => {
+		expect(fragmentsOf({ pageText: "A cafe opens.\nThe café opens late.", passage: "café opens" })).toEqual({
+			full: "#:~:text=The-,caf%C3%A9%20opens,-late.",
+			opening: undefined,
+		});
+	});
+
 	it("names a short quote whole", () => {
 		expect(fragmentOf({ pageText: "Alpha beta gamma delta.", passage: "beta gamma" })).toBe(
 			"#:~:text=beta%20gamma",
@@ -40,7 +64,7 @@ describe("highlightTextFragment", () => {
 
 	it("drops whitespace at either end of the placed range", () => {
 		expect(
-			highlightTextFragment({ pageText: "Alpha beta gamma.", place: { start: 5, end: 11 } }),
+			highlightTextFragment({ pageText: "Alpha beta gamma.", place: { start: 5, end: 11 } })?.full,
 		).toBe("#:~:text=beta");
 	});
 
