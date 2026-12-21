@@ -8,8 +8,6 @@ import java.net.URI
  * What the reader's WebView should do with a navigation. Pure and value-comparable
  * so the decision can be unit-tested without a live web view.
  */
-typealias ReaderNavigationRule = (url: String, isMainFrame: Boolean, isLinkActivated: Boolean, currentUrl: String?) -> ReaderNavigationDecision
-
 sealed interface ReaderNavigationDecision {
 	data object Allow : ReaderNavigationDecision
 
@@ -26,6 +24,8 @@ sealed interface ReaderNavigationDecision {
 
 	data class OpenExternally(val url: String) : ReaderNavigationDecision
 }
+
+typealias ReaderNavigationRule = (url: String, isMainFrame: Boolean, isLinkActivated: Boolean, currentUrl: String?) -> ReaderNavigationDecision
 
 /**
  * Decides what the Android reader does with each navigation, kept UI-free so the
