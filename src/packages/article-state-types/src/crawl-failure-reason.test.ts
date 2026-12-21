@@ -33,6 +33,15 @@ describe("CrawlFailureReasonSchema", () => {
 		assert.equal(CrawlFailureReasonSchema.safeParse({ kind: "processing-failed" }).success, false);
 	});
 
+	it("accepts identity-unresolved with its cause", () => {
+		const parsed = CrawlFailureReasonSchema.parse({ kind: "identity-unresolved", cause: "missing-original-evidence" });
+		assert.deepEqual(parsed, { kind: "identity-unresolved", cause: "missing-original-evidence" });
+	});
+
+	it("rejects identity-unresolved without a cause", () => {
+		assert.equal(CrawlFailureReasonSchema.safeParse({ kind: "identity-unresolved" }).success, false);
+	});
+
 	it("accepts exhausted-retries with receiveCount", () => {
 		const parsed = CrawlFailureReasonSchema.parse({
 			kind: "exhausted-retries",
