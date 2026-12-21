@@ -57,7 +57,6 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 			recordEngagementActivity: deps.recordEngagementActivity,
 			findUserById: deps.findUserById,
 			chromelessReader: deps.chromelessReader,
-			findArticleCrawlVersions: deps.findArticleCrawlVersions,
 			webReader: deps.webReader,
 			resolveOwnedArticle: deps.resolveOwnedArticle,
 			findArticleCrawlStatus: deps.findArticleCrawlStatus,

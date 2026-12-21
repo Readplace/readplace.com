@@ -16,6 +16,7 @@ import { type CaptureWatch, captureWatchQuery, NO_CAPTURE_WATCH } from "./captur
 import type {
 	ArticleReaderDeps,
 	ArticleSnapshot,
+	KnownReaderState,
 	PollUrlBuilder,
 	ReaderViewFailedOob,
 } from "./article-reader.types";
@@ -2847,6 +2848,222 @@ describe("resolveReaderStateFrom", () => {
 		);
 
 		expect(state.readerView).toEqual({ kind: "not-an-article" });
+	});
+
+	function deferred<T>() {
+		let resolve: (value: T) => void = () => {};
+		let reject: (error: Error) => void = () => {};
+		const promise = new Promise<T>((res, rej) => {
+			resolve = res;
+			reject = rej;
+		});
+		return { promise, resolve, reject };
+	}
+
+	const afterPendingCallbacks = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+	function heldReads(initial: Parameters<typeof initFakeDeps>[0]) {
+		const fake = initFakeDeps(initial);
+		const started: string[] = [];
+		const finished: string[] = [];
+		const freshness = deferred<void>();
+		const versions = deferred<void>();
+		const body = deferred<void>();
+		const deps: ArticleReaderDeps = {
+			...fake.deps,
+			findArticleFreshness: async (url) => {
+				started.push("freshness");
+				await freshness.promise;
+				finished.push("freshness");
+				return fake.deps.findArticleFreshness(url);
+			},
+			findArticleCrawlVersions: async (url) => {
+				started.push("versions");
+				await versions.promise;
+				finished.push("versions");
+				return fake.deps.findArticleCrawlVersions(url);
+			},
+			readArticleContent: async (read) => {
+				started.push("body");
+				await body.promise;
+				finished.push("body");
+				return fake.deps.readArticleContent(read);
+			},
+		};
+		const releaseAll = () => {
+			freshness.resolve();
+			versions.resolve();
+			body.resolve();
+		};
+		return { deps, started, finished, freshness, versions, body, releaseAll };
+	}
+
+	const KNOWN_READY: KnownReaderState = { crawl: { status: "ready" }, summary: undefined };
+
+	it("starts the freshness, version and body reads before any of them answers, and renders their answers whatever order they finish in", async () => {
+		const held = heldReads({ crawl: { status: "ready" }, content: "<p>body</p>", crawlVersions: [{ crawledAtMinute: "2026-07-10T09:14Z" }] });
+		try {
+			const resolving = initArticleReader(held.deps).resolveReaderStateFrom(
+				{ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, viewer: ANONYMOUS_VIEWER, article: makeSnapshot(), pollUrlBuilder: makePollUrlBuilder() },
+				KNOWN_READY,
+			);
+			await afterPendingCallbacks();
+			expect([held.started, held.finished]).toEqual([["freshness", "versions", "body"], []]);
+
+			held.body.resolve();
+			await afterPendingCallbacks();
+			held.versions.resolve();
+			await afterPendingCallbacks();
+			held.freshness.resolve();
+			const state = await resolving;
+
+			expect(held.finished).toEqual(["body", "versions", "freshness"]);
+			expect([state.content, state.crawlVersions.map((version) => version.minuteId)]).toEqual(["<p>body</p>", ["2026-07-10T09:14Z"]]);
+		} finally {
+			held.releaseAll();
+		}
+	});
+
+	it("reads no full body beside a preloaded section, starting only the freshness and version reads", async () => {
+		const held = heldReads({ crawl: { status: "ready" }, content: "<p>whole book</p>" });
+		try {
+			const section = storedArticleBody({ url: ARTICLE_URL, html: "<p>section</p>", viewer: ANONYMOUS_VIEWER, ownerUserId: undefined });
+			assert(section.kind === "article", "the section fixture must be an article body");
+			const resolving = initArticleReader(held.deps).resolveReaderStateFrom(
+				{ preloadedSection: section.body, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, viewer: ANONYMOUS_VIEWER, article: makeSnapshot(), pollUrlBuilder: makePollUrlBuilder() },
+				KNOWN_READY,
+			);
+			await afterPendingCallbacks();
+			expect(held.started).toEqual(["freshness", "versions"]);
+
+			held.releaseAll();
+			const state = await resolving;
+
+			expect([held.started, state.content]).toEqual([["freshness", "versions"], "<p>section</p>"]);
+		} finally {
+			held.releaseAll();
+		}
+	});
+
+	it("rejects with a failed read even while the reads beside it are still held", async () => {
+		const held = heldReads({ crawl: { status: "ready" }, content: "<p>body</p>" });
+		try {
+			const resolving = initArticleReader(held.deps).resolveReaderStateFrom(
+				{ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, viewer: ANONYMOUS_VIEWER, article: makeSnapshot(), pollUrlBuilder: makePollUrlBuilder() },
+				KNOWN_READY,
+			);
+			held.versions.reject(new Error("version log unavailable"));
+
+			await expect(resolving).rejects.toThrow("version log unavailable");
+		} finally {
+			held.releaseAll();
+		}
+	});
+});
+
+describe("resolveReaderState's crawl and summary reads", () => {
+	it("starts the crawl and summary reads together and reads neither again", async () => {
+		const fake = initFakeDeps({ crawl: { status: "ready" }, summary: { status: "ready", summary: "TL;DR" }, content: "<p>body</p>" });
+		const started: string[] = [];
+		let releaseCrawl: () => void = () => {};
+		const crawlHeld = new Promise<void>((resolve) => {
+			releaseCrawl = resolve;
+		});
+		let releaseSummary: () => void = () => {};
+		const summaryHeld = new Promise<void>((resolve) => {
+			releaseSummary = resolve;
+		});
+		const deps: ArticleReaderDeps = {
+			...fake.deps,
+			findArticleCrawlStatus: async (url) => {
+				started.push("crawl");
+				await crawlHeld;
+				return fake.deps.findArticleCrawlStatus(url);
+			},
+			findGeneratedSummary: async (read) => {
+				started.push("summary");
+				await summaryHeld;
+				return fake.deps.findGeneratedSummary(read);
+			},
+			findArticleFreshness: async (url) => {
+				started.push("freshness");
+				return fake.deps.findArticleFreshness(url);
+			},
+		};
+		try {
+			const resolving = initArticleReader(deps).resolveReaderState({
+				generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+				viewer: ANONYMOUS_VIEWER,
+				article: makeSnapshot(),
+				pollUrlBuilder: makePollUrlBuilder(),
+			});
+			await new Promise<void>((resolve) => setImmediate(resolve));
+			expect(started).toEqual(["crawl", "summary"]);
+
+			releaseSummary();
+			releaseCrawl();
+			const state = await resolving;
+
+			expect(started).toEqual(["crawl", "summary", "freshness"]);
+			expect([state.crawl, state.summary]).toEqual([{ status: "ready" }, { status: "ready", summary: "TL;DR" }]);
+		} finally {
+			releaseCrawl();
+			releaseSummary();
+		}
+	});
+});
+
+describe("the owner's authored history minutes", () => {
+	const OWNER = UserIdSchema.parse("owner-user");
+	const SOMEONE_ELSE = UserIdSchema.parse("someone-else");
+
+	async function resolveWith(initial: Parameters<typeof initFakeDeps>[0], historyOwnerId: UserId | undefined) {
+		const { deps } = initFakeDeps({ crawl: { status: "ready" }, content: "<p>body</p>", ...initial });
+		return initArticleReader(deps).resolveReaderStateFrom(
+			{ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, viewer: ANONYMOUS_VIEWER, article: makeSnapshot(), pollUrlBuilder: makePollUrlBuilder(), historyOwnerId },
+			{ crawl: { status: "ready" }, summary: undefined },
+		);
+	}
+
+	it("lists only the minutes the owner authored, read from the same log as the history, newest first", async () => {
+		const state = await resolveWith({
+			crawlVersions: [
+				{ crawledAtMinute: "2026-07-12T09:14Z", authorUserId: SOMEONE_ELSE },
+				{ crawledAtMinute: "2026-07-11T09:14Z", authorUserId: OWNER },
+				{ crawledAtMinute: "2026-07-10T09:14Z" },
+				{ crawledAtMinute: "2026-07-09T09:14Z", authorUserId: OWNER },
+			],
+		}, OWNER);
+
+		expect([state.crawlVersions.map((version) => version.minuteId), state.authoredMinuteIds]).toEqual([
+			["2026-07-12T09:14Z", "2026-07-11T09:14Z", "2026-07-10T09:14Z", "2026-07-09T09:14Z"],
+			["2026-07-11T09:14Z", "2026-07-09T09:14Z"],
+		]);
+	});
+
+	it("keeps an owner minute older than the newest 10 out of the displayed history while still naming it", async () => {
+		const versions: ArticleCrawlVersion[] = Array.from({ length: 11 }, (_v, i) => ({
+			crawledAtMinute: `2026-07-${String(20 - i).padStart(2, "0")}T09:14Z`,
+			...(i === 10 ? { authorUserId: OWNER } : {}),
+		}));
+
+		const state = await resolveWith({ crawlVersions: versions }, OWNER);
+
+		expect([state.crawlVersions.length, state.crawlVersions.some((version) => version.minuteId === "2026-07-10T09:14Z"), state.authoredMinuteIds]).toEqual([
+			10, false, ["2026-07-10T09:14Z"],
+		]);
+	});
+
+	it("grants nothing from the contentFetchedAt fallback row", async () => {
+		const state = await resolveWith({ contentFetchedAt: "2026-03-26T14:32:00.000Z" }, OWNER);
+
+		expect([state.crawlVersions.map((version) => version.minuteId), state.authoredMinuteIds]).toEqual([["2026-03-26T14:32:00.000Z"], []]);
+	});
+
+	it("leaves authored minutes out when the caller asked for no owner history", async () => {
+		const state = await resolveWith({ crawlVersions: [{ crawledAtMinute: "2026-07-11T09:14Z", authorUserId: OWNER }, { crawledAtMinute: "2026-07-10T09:14Z" }] }, undefined);
+
+		expect(Object.hasOwn(state, "authoredMinuteIds")).toBe(false);
 	});
 });
 

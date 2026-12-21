@@ -16,6 +16,7 @@ import { displayableTime } from "../displayable-time";
 import { type CrawlStatus, type ReaderFailedVariant, type SummaryStatus, deriveReaderViewStatus } from "@packages/article-state-types";
 import type { OcrPagesHold } from "../ocr-pages-hold";
 import type { ReaderView } from "./reader-view";
+import type { UserId } from "@packages/domain/user";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import type { GeneratedSummary } from "@packages/provider-contracts/article-summary";
 import type {
@@ -330,6 +331,12 @@ function resolveCrawlVersions(
 	return [];
 }
 
+function authoredMinuteIdsOf(versions: ArticleCrawlVersion[], ownerId: UserId): string[] {
+	return versions
+		.filter((version) => version.authorUserId === ownerId)
+		.map((version) => version.crawledAtMinute);
+}
+
 export const NOT_AN_ARTICLE: ReaderFailedVariant = "not-an-article";
 
 const GATED_READER_STATE: ReaderState = {
@@ -366,8 +373,10 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 		params: ResolveReaderStateParams,
 	): Promise<ReaderState> {
 		if (isNonArticleHost(params.article.url)) return GATED_READER_STATE;
-		const crawl = await deps.findArticleCrawlStatus(params.article.url);
-		const summary = await deps.findGeneratedSummary({ url: params.article.url, viewer: params.viewer, generatedContent: params.generatedContent });
+		const [crawl, summary] = await Promise.all([
+			deps.findArticleCrawlStatus(params.article.url),
+			deps.findGeneratedSummary({ url: params.article.url, viewer: params.viewer, generatedContent: params.generatedContent }),
+		]);
 		return resolveReaderStateFrom(params, { crawl, summary });
 	}
 
@@ -378,10 +387,11 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 		const { article, pollUrlBuilder } = params;
 		if (isNonArticleHost(article.url)) return GATED_READER_STATE;
 		const { crawl, summary } = known;
-		const freshness = await deps.findArticleFreshness(article.url);
-		const versions = await deps.findArticleCrawlVersions(article.url);
-
-		const content = params.preloadedSection ?? bodyOf(await deps.readArticleContent({ url: article.url, viewer: params.viewer }));
+		const [freshness, versions, content] = await Promise.all([
+			deps.findArticleFreshness(article.url),
+			deps.findArticleCrawlVersions(article.url),
+			params.preloadedSection ?? deps.readArticleContent({ url: article.url, viewer: params.viewer }).then(bodyOf),
+		]);
 		const summaryStatus = summary?.status ?? "pending";
 		const summaryPollUrl = summaryStatus === "pending"
 			? pollUrlBuilder.summary(1)
@@ -398,6 +408,7 @@ export function initArticleReader(deps: ArticleReaderDeps): {
 			summaryPollUrl,
 			capturePollUrls: capturePollUrlsFor(crawl, pollUrlBuilder),
 			crawlVersions: resolveCrawlVersions(versions, freshness?.contentFetchedAt),
+			...(params.historyOwnerId === undefined ? {} : { authoredMinuteIds: authoredMinuteIdsOf(versions, params.historyOwnerId) }),
 			readerView: readerViewOf({ crawlStatus: crawl?.status, summaryStatus: summary?.status }),
 		};
 	}
