@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { nextBookmarkRecovery, type BookmarkRecovery, type SavedArticle, type SavedBookmark } from "@packages/domain/article";
+import { nextBookmarkRecovery, type BookmarkRecovery, type SavedArticle, type SavedBookmark, type SaveTrigger } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
 import { UserIdSchema, type UserId } from "@packages/domain/user";
 import { SubmitLinkCommand } from "@packages/infra-components";
@@ -39,7 +39,7 @@ export function initRecoverPendingBookmarks(deps: {
 	client: Pick<DynamoDBDocumentClient, "send">;
 	tableName: string;
 	publishEvent: PublishEvent;
-	claimBookmarkRecovery: (input: { userId: UserId; bookmark: SavedBookmark; next: BookmarkRecovery }) => Promise<boolean>;
+	claimBookmarkRecovery: (input: { userId: UserId; bookmark: SavedBookmark; next: BookmarkRecovery }) => Promise<SaveTrigger | undefined>;
 	logger: Logger;
 	now: () => Date;
 }): QueueReads {
@@ -52,10 +52,11 @@ export function initRecoverPendingBookmarks(deps: {
 			const next = nextBookmarkRecovery({ bookmark, savedAt, now });
 			if (!next) continue;
 			try {
-				if (await deps.claimBookmarkRecovery({ userId, bookmark, next })) {
+				const saveTrigger = await deps.claimBookmarkRecovery({ userId, bookmark, next });
+				if (saveTrigger) {
 					await publishEvent(SubmitLinkCommand, {
 						url: bookmark.submittedUrl, userId, saveAttemptId: bookmark.attemptId, provenance, readlist: DEFAULT_READLIST_SLUG,
-						saveTrigger: "automatic", requestedAt: savedAt.toISOString(), bookmarkCommitted: true, recovery: true,
+						saveTrigger, requestedAt: savedAt.toISOString(), bookmarkCommitted: true, recovery: true,
 					});
 					logger.info("Recovering exhausted bookmark", { attemptId: bookmark.attemptId, lookup: next.count });
 				}

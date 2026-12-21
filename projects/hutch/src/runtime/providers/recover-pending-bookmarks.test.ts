@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
 	ANONYMOUS_VIEWER, MinutesSchema, SaveAttemptIdSchema, articleDestinationUrl,
-	articleDisplayMetadata, bookmarkId, type SavedArticle,
+	articleDisplayMetadata, bookmarkId, type SavedArticle, type SaveTrigger,
 } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
@@ -61,7 +61,7 @@ function setup(options: {
 	};
 	const error = jest.fn();
 	const info = jest.fn();
-	const claimBookmarkRecovery = options.claimBookmarkRecovery ?? jest.fn(async () => true);
+	const claimBookmarkRecovery = options.claimBookmarkRecovery ?? jest.fn(async (): Promise<SaveTrigger | undefined> => "automatic");
 	const { published, publishEvent } = initRecordingPublishEvent();
 	const reads = initRecoverPendingBookmarks({
 		store: {
@@ -170,6 +170,16 @@ describe("recovery of an exhausted bookmark on a visit", () => {
 		expect(JSON.stringify(info.mock.calls).includes(card.url)).toBe(false);
 	});
 
+	it("resubmits a card the reader saved by hand as a manual save", async () => {
+		const card = exhausted("by-hand");
+		const { reads, published } = setup({ articles: [card], now: afterADay, claimBookmarkRecovery: jest.fn(async (): Promise<SaveTrigger | undefined> => "manual") });
+		await reads.findArticlesByUser({ userId });
+		expect(published).toEqual([{ detailType: "SubmitLinkCommand", detail: {
+			url: card.url, userId, saveAttemptId: SaveAttemptIdSchema.parse("by-hand"), provenance: card.provenance, readlist,
+			saveTrigger: "manual", requestedAt: start, bookmarkCommitted: true, recovery: true,
+		} }]);
+	});
+
 	it("leaves a card alone before its next lookup is due, after two lookups, for another reader or without provenance", async () => {
 		const spent = exhausted("spent");
 		assert(spent.bookmark);
@@ -189,7 +199,7 @@ describe("recovery of an exhausted bookmark on a visit", () => {
 	});
 
 	it("does not resubmit when a concurrent visit already claimed the lookup", async () => {
-		const { reads, published } = setup({ articles: [exhausted("raced")], now: afterADay, claimBookmarkRecovery: jest.fn(async () => false) });
+		const { reads, published } = setup({ articles: [exhausted("raced")], now: afterADay, claimBookmarkRecovery: jest.fn(async () => undefined) });
 		await reads.findReadlistArticleById({ id: article.id, userId, readlist });
 		expect(published).toEqual([]);
 	});

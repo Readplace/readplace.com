@@ -1,7 +1,8 @@
+import assert from "node:assert";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
 	bookmarkKey, type BookmarkRecovery, keepsProvenanceAgainstAutomaticSave, nextPersonalDecision, SavedBookmarkSchema, SaveProvenanceSchema,
-	type SavedArticle, type SavedBookmark,
+	type SavedArticle, type SavedBookmark, type SaveTrigger,
 } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, type ReadlistSlug } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
@@ -227,7 +228,7 @@ export function initExhaustSavedBookmark(deps: { client: DynamoDBDocumentClient;
 export function initClaimSavedBookmarkRecovery(deps: { client: DynamoDBDocumentClient; userArticlesTableName: string }) {
 	const { client, userArticlesTableName: tableName } = deps;
 	const rows = defineDynamoTable({ client, tableName, schema: Membership });
-	return async (input: { userId: UserId; bookmark: SavedBookmark; next: BookmarkRecovery }) => {
+	return async (input: { userId: UserId; bookmark: SavedBookmark; next: BookmarkRecovery }): Promise<SaveTrigger | undefined> => {
 		const { userId, bookmark, next } = input;
 		const key = bookmarkKey(userId, bookmark.submittedUrl);
 		const seen = bookmark.recovery?.claimedAt;
@@ -238,8 +239,11 @@ export function initClaimSavedBookmarkRecovery(deps: { client: DynamoDBDocumentC
 			UpdateExpression: "SET bookmark.recovery = :next",
 			ExpressionAttributeNames: { "#state": "status" },
 			ExpressionAttributeValues: { ":attempt": bookmark.attemptId, ":exhausted": "exhausted", ":next": next, ...(seen && { ":seen": seen }) },
+			ReturnValues: "ALL_OLD",
 		}));
-		if (claim.kind === "condition-failed") return false;
+		if (claim.kind === "condition-failed") return undefined;
+		const { Attributes: owner } = claim.result;
+		assert(owner, "A claimed bookmark row must return its prior attributes");
 		const slugs = await listOwnedReadlistSlugs({ client, tableName, userId });
 		await Promise.all(slugs.map(readlist => writeIfCondition(() => rows.update({
 			Key: { userId: partitionFor({ userId, readlist }), url: key },
@@ -247,6 +251,6 @@ export function initClaimSavedBookmarkRecovery(deps: { client: DynamoDBDocumentC
 			UpdateExpression: "SET bookmark.recovery = :next",
 			ExpressionAttributeValues: { ":attempt": bookmark.attemptId, ":next": next },
 		}))));
-		return true;
+		return owner.handPickedAt ? "manual" : "automatic";
 	};
 }
