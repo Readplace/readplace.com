@@ -957,7 +957,7 @@ describe("initSubmitLinkCommandHandler", () => {
 	it("spends one resolver lookup on a recovery of an exhausted card, keeps the card when it fails and reconciles it when it resolves", async () => {
 		const url = "https://link.mail.beehiiv.com/ss/c/u001.recovered";
 		const store = initInMemoryArticleStore();
-		const unresolved = jest.fn(async () => ({ action: "unresolved" as const, identity: { status: "unresolved" as const } }));
+		const unresolved = jest.fn(async () => ({ action: "unresolved" as const, identity: { status: "unresolved" as const, cause: "resolver-unavailable" as const } }));
 		const exhaust = createSqsEvent([{ url, userId }]);
 		exhaust.Records[0].attributes = { ...stubAttributes, ApproximateReceiveCount: String(SUBMIT_LINK_MAX_RECEIVE_COUNT) };
 		await run(createHandler({ refreshArticleIfStale: unresolved, saveArticleAsRequested: store.saveArticleAsRequested }), exhaust);
