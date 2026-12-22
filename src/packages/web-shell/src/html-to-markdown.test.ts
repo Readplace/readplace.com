@@ -226,17 +226,33 @@ describe("htmlToMarkdown", () => {
 		const sentence =
 			"Chapter text about rivers, mountains and the quiet craft of reading slowly. ";
 		const paragraph = `<p>${sentence.repeat(2)}<em>${sentence}</em><a href="https://example.com/x">${sentence}</a></p>`;
-		const html = Array.from(
-			{ length: 10 },
-			(_, chapter) => `<h2>Chapter ${chapter + 1}</h2>${paragraph.repeat(1700)}`,
-		).join("");
-		const started = performance.now();
+		const bookOf = (paragraphsPerChapter: number) =>
+			Array.from(
+				{ length: 10 },
+				(_, chapter) =>
+					`<h2>Chapter ${chapter + 1}</h2>${paragraph.repeat(paragraphsPerChapter)}`,
+			).join("");
+		const sizeGrowth = 8;
+		const shortBook = bookOf(100);
+		const longBook = bookOf(100 * sizeGrowth);
+		const convertTimed = (html: string) => {
+			const before = process.cpuUsage();
+			const markdown = htmlToMarkdown(html);
+			const used = process.cpuUsage(before);
+			return { markdown, cpuMs: (used.user + used.system) / 1000 };
+		};
+		htmlToMarkdown(shortBook);
 
-		const markdown = htmlToMarkdown(html);
+		const runs = Array.from({ length: 3 }, () => ({
+			short: convertTimed(shortBook),
+			long: convertTimed(longBook),
+		}));
 
-		const elapsedMs = performance.now() - started;
-		expect(markdown.startsWith("## Chapter 1")).toBe(true);
-		expect(markdown).toContain("[Chapter text about rivers");
-		expect(elapsedMs).toBeLessThan(3_000);
+		const cpuGrowth =
+			Math.min(...runs.map((run) => run.long.cpuMs)) /
+			Math.min(...runs.map((run) => run.short.cpuMs));
+		expect(runs[0].long.markdown.startsWith("## Chapter 1")).toBe(true);
+		expect(runs[0].long.markdown).toContain("[Chapter text about rivers");
+		expect(cpuGrowth).toBeLessThan(sizeGrowth * 3);
 	});
 });
