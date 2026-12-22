@@ -1,6 +1,6 @@
 import "../zod-config";
 import { assert } from "../invariant";
-import { z } from "zod";
+import * as z from "zod";
 import { bulkSaveNotification } from "../bulk-save-notification";
 import { type BulkSaveJobId, BulkSaveJobIdSchema } from "../bulk-save-queue/bulk-save-job";
 import type { QueueEvent } from "../bulk-save-queue/bulk-save-queue";

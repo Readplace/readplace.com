@@ -1,5 +1,5 @@
 import "../zod-config";
-import { z } from "zod";
+import * as z from "zod";
 
 export type PendingTarget = { url: string; title: string; tabId?: number };
 

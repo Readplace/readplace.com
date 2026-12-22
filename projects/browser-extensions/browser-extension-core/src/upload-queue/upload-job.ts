@@ -1,5 +1,5 @@
 import "../zod-config";
-import { z } from "zod";
+import * as z from "zod";
 
 const UploadJobBaseSchema = z.object({
 	id: z.string(),

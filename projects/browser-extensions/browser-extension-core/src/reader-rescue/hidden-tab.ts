@@ -1,5 +1,5 @@
 import "../zod-config";
-import { z } from "zod";
+import * as z from "zod";
 import { assert } from "../invariant";
 
 export interface Timers {

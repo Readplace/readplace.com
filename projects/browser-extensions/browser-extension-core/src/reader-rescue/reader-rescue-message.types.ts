@@ -1,5 +1,5 @@
 import "../zod-config";
-import { z } from "zod";
+import * as z from "zod";
 
 export const READER_RESCUE_MESSAGE_TYPE = "reader-rescue";
 export const READER_RESCUE_ENDED_MESSAGE_TYPE = "reader-rescue-ended";

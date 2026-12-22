@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { AuthDiagnosticEvent } from "@packages/domain/auth-diagnostics";
 import type { Auth, OAuthAuthDeps, RefreshResult, WhenLoggedIn } from "./auth.types";
 import type { AuthState, AuthStateStore, PendingRefresh } from "./auth-state.types";

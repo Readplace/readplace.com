@@ -1,5 +1,5 @@
 import { AUTH_DIAGNOSTIC_LIMITS, type AuthDiagnosticEvent } from "@packages/domain/auth-diagnostics";
-import { z } from "zod";
+import * as z from "zod";
 import type { AuthState, AuthStateStore, DiagnosticEntry } from "./auth-state.types";
 
 type Detail = Pick<AuthDiagnosticEvent, "event"> & Partial<Omit<AuthDiagnosticEvent, "event" | "event_id" | "occurred_at" | "client" | "context_id" | "client_version">>;

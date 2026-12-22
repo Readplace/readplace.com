@@ -1,5 +1,5 @@
 import "../zod-config";
-import { z } from "zod";
+import * as z from "zod";
 import { ReadingListItemIdSchema } from "../domain/reading-list-item-id";
 import { assert } from "../invariant";
 import type {

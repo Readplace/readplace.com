@@ -1,5 +1,5 @@
 import "../zod-config";
-import { z } from "zod";
+import * as z from "zod";
 import type { Logger } from "@packages/logger";
 import { assert } from "../invariant";
 import type { SaveWarning } from "./reading-list.types";

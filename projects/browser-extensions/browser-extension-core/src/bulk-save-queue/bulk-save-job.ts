@@ -1,5 +1,5 @@
 import "../zod-config";
-import { z } from "zod";
+import * as z from "zod";
 
 export const BulkSaveJobIdSchema = z.string().brand<"BulkSaveJobId">();
 

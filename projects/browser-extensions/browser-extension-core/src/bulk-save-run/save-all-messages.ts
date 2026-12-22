@@ -1,5 +1,5 @@
 import "../zod-config";
-import { z } from "zod";
+import * as z from "zod";
 import { WindowIdSchema } from "../domain/window-id";
 import { BulkSaveRunIdSchema, BulkSaveRunSchema, ClientSkipSchema } from "./bulk-save-run";
 

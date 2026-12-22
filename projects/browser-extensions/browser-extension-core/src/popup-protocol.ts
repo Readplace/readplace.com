@@ -1,5 +1,5 @@
 import "./zod-config";
-import { z } from "zod";
+import * as z from "zod";
 import type { GuardedResult } from "./auth/auth.types";
 import type { LoginReply } from "./core";
 import { ReadingListItemIdSchema } from "./domain/reading-list-item-id";

@@ -1,5 +1,5 @@
 import "../zod-config";
-import { z } from "zod";
+import * as z from "zod";
 
 export const OAuthTokensSchema = z.object({
 	accessToken: z.string(),

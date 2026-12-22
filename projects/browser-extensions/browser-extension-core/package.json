@@ -4,6 +4,7 @@
   "description": "Browser-agnostic core logic for Readplace browser extensions",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "sideEffects": ["./src/zod-config.ts"],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

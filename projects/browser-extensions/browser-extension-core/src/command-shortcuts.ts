@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import "./zod-config";
-import { z } from "zod";
+import * as z from "zod";
 import { advertisesBulkSave } from "./advertised-capabilities";
 import { parseStoredCapabilities } from "./sync-context-menus";
 
