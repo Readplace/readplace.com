@@ -172,6 +172,7 @@ export function initReadlistCardRoutes(
 				order,
 				page,
 				pageSize,
+				includeTotal: false,
 				excludeContent: true,
 				discovery,
 			});

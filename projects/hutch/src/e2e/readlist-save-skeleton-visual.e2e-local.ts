@@ -156,6 +156,7 @@ async function submitSave(page: Page, url: string): Promise<void> {
 	await openAddLink(page);
 	await page.locator(SAVE_INPUT).fill(url);
 	await page.locator(SAVE_BUTTON).click();
+	await expect(page.locator(SAVE_FORM_IN_FLIGHT)).toHaveCount(1);
 	await page.mouse.move(DESKTOP.width - 5, 5);
 	await page.evaluate(pinSaveBarValue, { selector: SAVE_INPUT, value: PINNED_SAVE_URL });
 }

@@ -69,7 +69,7 @@ export function bulkArticleRoutes(deps: ReadlistDependencies, shared: ReadlistSh
 			const listed = new Set(typeof visible === "string" ? [visible] : visible);
 			const store = shared.storeFor(filters.readlist, filters.managedSource, filters.senders);
 			const page = await store.findArticlesByUser({ userId: req.userId, status: tab.status, sort: tab.sort, order: spec.data.order,
-				page: filters.page, pageSize: READLIST_PAGE_SIZE, discovery: shared.storeDiscoveryOf(filters, new Date(job.createdAt)) });
+				page: filters.page, pageSize: READLIST_PAGE_SIZE, includeTotal: false, discovery: shared.storeDiscoveryOf(filters, new Date(job.createdAt)) });
 			const selected = page.articles.filter(article => listed.has(article.id.value) && article.savedAt <= new Date(job.createdAt));
 			const targets = await Promise.all(selected.map(async article => {
 				const target = selectionTarget(article);
