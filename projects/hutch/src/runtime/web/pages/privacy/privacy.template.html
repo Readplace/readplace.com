@@ -1,7 +1,7 @@
   <main class="legal-page">
     <div class="legal-page__container">
       <h1 class="legal-page__title">Privacy Policy</h1>
-      <p class="legal-page__updated">Last updated: 22 December 2026</p>
+      <p class="legal-page__updated">Last updated: 23 December 2026</p>
 
       <section class="legal-page__section">
         <h2>Who operates Readplace</h2>
@@ -41,22 +41,19 @@
 
       <section class="legal-page__section" id="ad-measurement">
         <h2>EPUB converter ads on Facebook and Instagram</h2>
-        <p>If the first visit we see from your browser to readplace.com starts on the article-to-EPUB converter in Australia, we may automatically share that visit with Meta. This applies when you open the page directly, arrive from Google Search or follow one of our tagged Facebook or Instagram ads. We use this information to measure our ads and to show you Readplace ads again on Facebook and Instagram.</p>
-        <div class="legal-page__section">
-          {{#if optedOut}}
-          <p><strong>Reporting is off in this browser.</strong> We remember your choice for 1 year if your browser keeps the cookie.</p>
-          {{else}}
-          <p><strong>{{#if reportingOn}}Reporting is on in this browser.{{else if reportingPending}}Reporting may be on in this browser.{{else}}Reporting is off in this browser.{{/if}}</strong> You can opt out for 1 year in this browser.</p>
-          <form method="post" hx-boost="false" action="{{track '/privacy' source='privacy' content='epub-opt-out'}}">
-            <button class="btn btn--primary" type="submit" name="choice" value="revoke">{{#if reportingOn}}Turn off reporting to Meta{{else if reportingPending}}Turn off reporting to Meta{{else}}Keep reporting off for 1 year{{/if}}</button>
-          </form>
-          {{/if}}
-        </div>
-        <p>If we recognise an earlier visit to any Readplace page, we don’t start sharing when you open the converter. Reporting pauses while you’re signed in and can resume if you sign out within the 7-day window. We use first-party cookies to recognise a browser. A different device, a new browser, or cleared or expired cookies can make a returning visitor look new.</p>
-        <p>For up to 7 days from that first visit, we may also report when your EPUB is ready, when we send the file to your browser and when you create an account. We report each event at most once. We don’t report other page views.</p>
-        <p>We send these reports from our server through Meta’s Conversions API. Each report includes the event name, time and ID, the public converter or signup address, your IP address, your browser’s user agent and, when we recognise a Meta ad referral, the ad click ID and original landing time. We leave out your email address, the link you paste, article titles and text, search terms and reading history.</p>
-        <p>Meta may match this information to your account, personalise ads and process the reports outside Australia, including in the United States. <a href="https://www.facebook.com/privacy/policy/">Meta’s privacy policy</a> explains how it handles your data.</p>
-        <p>You can turn off future sharing on this page without losing access to the converter. We also respect Global Privacy Control and Do Not Track signals. Turning off sharing won’t recall reports already sent or in progress, or immediately remove you from an existing audience. You can manage ads in <a href="https://www.facebook.com/adpreferences/">Meta’s ad preferences</a>. The 7-day limit applies to our reporting. Meta has its own retention policies.</p>
+        <p>We share data through Meta’s server-side Conversions API to run ads only if the first Readplace page you visit in this browser is an article-to-EPUB page.</p>
+        {{#if optedOut}}
+        <p>You’ve opted out of Meta reporting in this browser.</p>
+        {{else if canOptOut}}
+        {{#if reportingOn}}
+        <p>Reporting is on in this browser.</p>
+        {{else if reportingPending}}
+        <p>Reporting may be on in this browser.</p>
+        {{/if}}
+        <form method="post" hx-boost="false" action="{{track '/privacy' source='privacy' content='epub-opt-out'}}">
+          <button class="btn btn--primary" type="submit" name="choice" value="revoke">Turn off reporting to Meta</button>
+        </form>
+        {{/if}}
       </section>
 
       <section class="legal-page__section">

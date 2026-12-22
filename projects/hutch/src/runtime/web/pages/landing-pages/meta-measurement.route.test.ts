@@ -144,7 +144,9 @@ describe("first observed visit to Readplace at the EPUB converter", () => {
 			email: "reader@example.com", password: "password123", loadedAt: String(landedAt - 5000),
 		}).expect(303);
 		expect((await browser.get(PAGE).expect(200)).text).not.toContain("Details and opt-out");
-		await browser.get(PRIVACY).expect(200).expect(/Reporting is off/);
+		const signedIn = await browser.get(PRIVACY).expect(200);
+		expect(signedIn.text).not.toContain("Reporting is on");
+		expect(signedIn.text).toContain("Turn off reporting to Meta");
 		expect(sent.map((event) => event.eventName)).toEqual(["PageView", "EpubReady", "EpubDownloaded", "CompleteRegistration"]);
 		expect(new Set(sent.map((event) => event.eventId)).size).toBe(4);
 		for (const event of sent) {
@@ -225,14 +227,20 @@ describe("first observed visit to Readplace at the EPUB converter", () => {
 		await pageview().expect(204);
 		const policy = await browser.get(PRIVACY).expect(200).expect(/Reporting is on/);
 		expect(policy.headers["cache-control"]).toContain("private");
-		expect(policy.text).toContain("Turn off reporting to Meta");
+		const form = new JSDOM(policy.text).window.document.querySelector("#ad-measurement form[method='post'][hx-boost='false']");
+		assert(form);
+		const action = form.getAttribute("action");
+		assert(action);
+		expect(new URL(action, TEST_APP_ORIGIN).pathname).toBe("/privacy");
+		expect(form.querySelector('button[name="choice"][value="revoke"]')?.textContent).toBe("Turn off reporting to Meta");
 		const result = await revoke().expect(303).expect("Location", "/privacy#ad-measurement");
 		expect(cookieOf(result, "hutch_epub_opt_out")).toBe("hutch_epub_opt_out=1");
-		const after = await browser.get(PRIVACY).expect(200).expect(/Reporting is off/);
+		const after = await browser.get(PRIVACY).expect(200).expect(/You’ve opted out of Meta reporting in this browser/);
 		expect(new JSDOM(after.text).window.document.querySelector("#ad-measurement form")).toBeNull();
 		await revoke().expect(303);
 		expect(revoked.size).toBe(1);
-		await request(server).get(PRIVACY).set(AU).set("Cookie", saved).expect(200).expect(/Reporting is off/);
+		const restored = await request(server).get(PRIVACY).set(AU).set("Cookie", saved).expect(200);
+		expect(new JSDOM(restored.text).window.document.querySelector("#ad-measurement form")).toBeNull();
 		await request(server).get(STATUS).set(AU).set("Cookie", saved).expect(200);
 		await request(server).get("/view/example.com/private-reading-topic?format=epub&utm_source=lp-article-to-epub-hero")
 			.set(AU).set("Cookie", saved).expect(200).expect("Content-Type", "application/epub+zip");
@@ -246,7 +254,7 @@ describe("first observed visit to Readplace at the EPUB converter", () => {
 		const { browser, pageview, sent, revoke, download, seedArticle } = setup();
 		await seedArticle();
 		await browser.get(PAGE).expect(200);
-		await browser.get(PRIVACY).expect(200).expect(/Reporting may be on/);
+		await browser.get(PRIVACY).expect(200).expect(/Reporting may be on/).expect(/Turn off reporting to Meta/);
 		await browser.post(PRIVACY).set("Origin", TEST_APP_ORIGIN).type("form").send({ choice: "allow" }).expect(400);
 		await revoke().expect(303);
 		await pageview().expect(204);
@@ -297,9 +305,9 @@ describe("first observed visit to Readplace at the EPUB converter", () => {
 		await seedArticle();
 		await browser.get(PAGE).expect(200);
 		await pageview().expect(204);
-		await browser.get(PRIVACY).expect(200).expect(/Reporting may be on/);
+		await browser.get(PRIVACY).expect(200).expect(/Reporting may be on/).expect(/Turn off reporting to Meta/);
 		await revoke().expect(303);
-		await browser.get(PRIVACY).expect(200).expect(/Reporting is off/);
+		await browser.get(PRIVACY).expect(200).expect(/You’ve opted out of Meta reporting in this browser/);
 		await download();
 		expect(sent.map((event) => event.eventName)).toEqual(["PageView"]);
 	});

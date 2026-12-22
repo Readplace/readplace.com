@@ -7,7 +7,7 @@ import { LEGAL_PAGE_STYLES } from "./privacy.styles";
 
 const PRIVACY_TEMPLATE = readFileSync(join(__dirname, "privacy.template.html"), "utf-8");
 
-export function PrivacyPage(reporting: "on" | "off" | "pending" | "opted-out"): PageBody {
+export function PrivacyPage(reporting: "on" | "off" | "pending" | "paused" | "opted-out"): PageBody {
 	return {
 		seo: {
 			title: "Privacy Policy — Readplace",
@@ -20,6 +20,7 @@ export function PrivacyPage(reporting: "on" | "off" | "pending" | "opted-out"): 
 		bodyClass: "page-privacy",
 		content: {
 			html: render(PRIVACY_TEMPLATE, {
+				canOptOut: reporting !== "off" && reporting !== "opted-out",
 				reportingOn: reporting === "on",
 				reportingPending: reporting === "pending",
 				optedOut: reporting === "opted-out",

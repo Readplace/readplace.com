@@ -138,10 +138,12 @@ export function initMetaMeasurement(deps: MetaMeasurement & {
 			}
 			res.status(204).end();
 		},
-		async reportingStatus(req: Request): Promise<"on" | "off" | "pending" | "opted-out"> {
+		async reportingStatus(req: Request): Promise<"on" | "off" | "pending" | "paused" | "opted-out"> {
 			if (req.cookies[OPT_OUT] !== undefined) return "opted-out";
 			const current = read(req);
-			if (!current || !metaEpubEnrollment || !sendMetaConversion || !audience(req)) return "off";
+			if (!current || !metaEpubEnrollment || !sendMetaConversion) return "off";
+			// An enrolled reader can still opt out while signed in, before reporting resumes.
+			if (!audience(req)) return "paused";
 			// An immediate visit to the policy can beat the page-load POST.
 			// Always keep the opt-out available, including during a storage outage.
 			try {
