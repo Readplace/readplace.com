@@ -1662,6 +1662,86 @@ describe("Readlist source eligibility", () => {
 		expect(await listedOn(agent, `/queue?queue=${work}&source=bulk`)).toEqual(["https://example.org/101"]);
 	});
 
+	function countedFixture() {
+		const fixture = pinnedFixture();
+		const thresholdChecks: { userId: UserId; readlist: string; status?: string; countLimit?: number }[] = [];
+		const countReadlistArticles: typeof fixture.articleStore.countReadlistArticles = async (query) => {
+			if (query.countLimit === 101) thresholdChecks.push({ userId: query.userId, readlist: query.readlist, status: query.status, countLimit: query.countLimit });
+			return fixture.articleStore.countReadlistArticles(query);
+		};
+		return { fixture: { ...fixture, articleStore: { ...fixture.articleStore, countReadlistArticles } }, thresholdChecks };
+	}
+
+	it.each([
+		[100, undefined, ["Under 5 min"]],
+		[101, "bulk", ["Under 5 min", "Bulk import"]],
+	])("checks a readlist with %i unread once to restore a remembered source", async (unread, restored, chips) => {
+		const { fixture, thresholdChecks } = countedFixture();
+		const harness = useManagedApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const work = await createReadlist(agent, "Research");
+		for (let i = 0; i < 101; i++) await seed(harness, { readlist: work, url: `https://example.org/${i}`, title: String(i), minutes: 3, imported: true });
+		await agent.post(`/queue/filters?queue=${work}`).type("form").send({ source: "bulk", time: "under-5" }).expect(303);
+		if (unread === 100) {
+			const listing = await page(agent, `/queue?queue=${work}`);
+			const [first] = listedUrls(listing);
+			assert(first, "the listing must hold a card to mark read");
+			await agent.post(`/queue/${articleIdOf(listing, first)}/status?queue=${work}`).type("form").send({ status: "read" }).expect(303);
+		}
+		thresholdChecks.length = 0;
+
+		const restoredPage = await page(agent, `/queue?queue=${work}&q=1`);
+
+		expect(thresholdChecks).toEqual([{ userId: await readerId(harness), readlist: work, status: "unread", countLimit: 101 }]);
+		expect(appliedFilters(restoredPage)).toEqual(chips);
+		expect(hiddenFields(element(restoredPage, '[data-test-form="readlist-search"]')).find(([name]) => name === "source")?.[1] ?? undefined).toBe(restored);
+	});
+
+	it("re-renders a status swap that takes the readlist under 101 from a fresh check, after the write", async () => {
+		const { fixture, thresholdChecks } = countedFixture();
+		const harness = useManagedApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const work = await createReadlist(agent, "Research");
+		for (let i = 0; i < 101; i++) await seed(harness, { readlist: work, url: `https://example.org/${i}`, title: String(i), imported: true });
+		await agent.post(`/queue/filters?queue=${work}`).type("form").send({ source: "bulk" }).expect(303);
+		const listing = await page(agent, `/queue?queue=${work}`);
+		expect(listing.querySelector('input[name="source"]')).toBeTruthy();
+		const [first] = listedUrls(listing);
+		assert(first, "the listing must hold a card to mark read");
+		thresholdChecks.length = 0;
+
+		const swapped = await agent.post(`/queue/${articleIdOf(listing, first)}/status?swap=card&queue=${work}`)
+			.set("HX-Request", "true").type("form").send({ status: "read" });
+
+		expect(swapped.status).toBe(200);
+		expect(parse(swapped.text).querySelector('input[name="source"]')).toBeNull();
+		expect(thresholdChecks).toEqual([{ userId: await readerId(harness), readlist: work, status: "unread", countLimit: 101 }]);
+	});
+
+	it("counts the threshold once for a link that names its own source", async () => {
+		const { fixture, thresholdChecks } = countedFixture();
+		const harness = useManagedApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const work = await createReadlist(agent, "Research");
+		await seed(harness, { readlist: work, url: "https://example.org/only", title: "Only", imported: true });
+		thresholdChecks.length = 0;
+
+		await page(agent, `/queue?queue=${work}&source=bulk`);
+
+		expect(thresholdChecks).toEqual([{ userId: await readerId(harness), readlist: work, status: "unread", countLimit: 101 }]);
+	});
+
+	it("counts no threshold on the \"All\" readlist", async () => {
+		const { fixture, thresholdChecks } = countedFixture();
+		const harness = useManagedApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		await agent.post("/queue/filters").type("form").send({ source: "bulk" }).expect(303);
+
+		await page(agent, "/queue?queue=default");
+
+		expect(thresholdChecks).toEqual([]);
+	});
+
 	it("remembers a sender and keeps explicit filters in another tab independent", async () => {
 		const harness = useManagedApp(pinnedFixture());
 		const agent = await loginAgent(harness.server, harness.auth);

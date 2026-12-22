@@ -2,7 +2,7 @@ import assert from "node:assert";
 import type { UserId } from "@packages/domain/user";
 import type { FindUserById } from "@packages/provider-contracts/auth";
 import { CHECKOUT_OFFERS, type CheckoutOffer } from "@packages/provider-contracts/hosted-checkout";
-import type { GetEffectiveAccess } from "@packages/subscription-access";
+import type { EffectiveAccess, GetEffectiveAccess } from "@packages/subscription-access";
 
 const DAY_MS = 86_400_000;
 const KEEP_OFFER_WINDOW_MS = 4 * DAY_MS;
@@ -16,10 +16,10 @@ export function initKeepOffer(deps: {
 	getEffectiveAccess: GetEffectiveAccess;
 	now: () => Date;
 	endsAt: Date;
-}): { eligibility: (userId: UserId) => Promise<KeepOfferEligibility> } {
+}): { eligibility: (userId: UserId, prefetchedAccess?: EffectiveAccess) => Promise<KeepOfferEligibility> } {
 	return {
-		eligibility: async (userId) => {
-			const access = await deps.getEffectiveAccess(userId);
+		eligibility: async (userId, prefetchedAccess) => {
+			const access = prefetchedAccess ?? await deps.getEffectiveAccess(userId);
 			if (access.banner !== "trial-countdown") return { shown: false, reason: "not-trial" };
 
 			const user = await deps.findUserById(userId);

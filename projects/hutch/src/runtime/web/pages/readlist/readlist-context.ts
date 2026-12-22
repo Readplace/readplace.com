@@ -10,9 +10,8 @@ import {
 import type { ReadlistFilter } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import type { ListReadlistDefinitions, ReadlistDefinitionData } from "@packages/provider-contracts/article-store";
-import type { FindSessionReadlistFilter } from "@packages/provider-contracts/auth";
+import type { FindHomeReadlist, FindSessionReadlistFilter, HomeReadlistPreference } from "@packages/provider-contracts/auth";
 import { SESSION_COOKIE_NAME, readCookie } from "@packages/web-session";
-import type { HomeReadlistPreference } from "@packages/provider-contracts/auth";
 import { homeEntryReadlistOf, homeReadlistOf, homeReadlistTargets } from "./readlist-home";
 import { type ReadlistUrlState, parseReadlistUrl } from "./readlist.url";
 
@@ -24,6 +23,7 @@ export interface ReadlistContext {
 	activePurpose: string | undefined;
 	pinnedReadlists: readonly ReadlistSlug[];
 	home?: { slug: ReadlistSlug; entry: ReadlistSlug; targets: ReadonlyMap<ReadlistSlug, HomeReadlistPreference> };
+	sourceEligibility?: { slug: ReadlistSlug; eligible: boolean };
 }
 
 const MAINLINE_READLISTS: readonly ReadlistRef[] = [DEFAULT_READLIST];
@@ -67,7 +67,7 @@ export function initResolveReadlistContext(deps: {
 	listReadlistDefinitions: ListReadlistDefinitions;
 	findSessionReadlistFilter: FindSessionReadlistFilter;
 }): (req: ReadlistRequest, userId: UserId, home?: {
-	preference: HomeReadlistPreference | undefined;
+	findHomeReadlist: FindHomeReadlist;
 	open: boolean;
 }, siren?: boolean) => Promise<ReadlistContext> {
 	const rememberedFilterOf = async (req: ReadlistRequest): Promise<ReadlistFilter | undefined> => {
@@ -75,18 +75,22 @@ export function initResolveReadlistContext(deps: {
 		return sessionId === undefined ? undefined : deps.findSessionReadlistFilter(sessionId);
 	};
 	return async (req, userId, home, siren) => {
-		const [definitions, remembered] = await Promise.all([
+		const [definitions, remembered, preference] = await Promise.all([
 			deps.listReadlistDefinitions(userId),
 			rememberedFilterOf(req),
+			home?.findHomeReadlist(userId),
 		]);
 		const readlists = readerReadlists(definitions);
-		const homeSlug = homeReadlistOf(home?.preference, definitions);
+		const homeSlug = homeReadlistOf(preference, definitions);
 		const { source: _source, sender: _sender, senders: _senders, ...plainQuery } = req.query;
 		const namedSirenScope = siren && (req.query.scope || req.query.readlist || req.query.queue);
 		const parsed = parseReadlistUrl(namedSirenScope ? plainQuery : req.query);
-		const requested = withRememberedFilter({ ...parsed, readlist: (req.query.scope === "home" && req.query.readlist === undefined && req.query.queue === undefined) || (home?.open && homeSlug === home.preference?.slug) ? homeSlug : parsed.readlist }, req.query.source === "all" ? undefined : remembered);
+		const requested = withRememberedFilter({ ...parsed, readlist: (req.query.scope === "home" && req.query.readlist === undefined && req.query.queue === undefined) || (home?.open && homeSlug === preference?.slug) ? homeSlug : parsed.readlist }, req.query.source === "all" ? undefined : remembered);
 		const activeReadlist = requested.readlist === HAND_PICKED_SCOPE ? handPicked() : readlists.find((readlist) => readlist.slug === requested.readlist) ?? DEFAULT_READLIST;
-		if (requested.managedSource && !parsed.managedSource && (siren || deps.sourcesEligible && !await deps.sourcesEligible(userId, activeReadlist.slug))) {
+		const sourceEligibility = requested.managedSource && !parsed.managedSource && !siren && deps.sourcesEligible
+			? { slug: activeReadlist.slug, eligible: await deps.sourcesEligible(userId, activeReadlist.slug) }
+			: undefined;
+		if (requested.managedSource && !parsed.managedSource && (siren || sourceEligibility?.eligible === false)) {
 			delete requested.managedSource;
 			delete requested.senders;
 		}
@@ -97,7 +101,8 @@ export function initResolveReadlistContext(deps: {
 			readlists,
 			activePurpose: readlistPurposeOf(definitions.find((definition) => definition.slug === activeReadlist.slug)),
 			pinnedReadlists: pinnedReadlistSlugs(definitions),
-			...(home ? { home: { slug: homeSlug, entry: homeEntryReadlistOf(home.preference, definitions), targets: homeReadlistTargets(homeSlug, definitions) } } : {}),
+			...(home ? { home: { slug: homeSlug, entry: homeEntryReadlistOf(preference, definitions), targets: homeReadlistTargets(homeSlug, definitions) } } : {}),
+			...(sourceEligibility ? { sourceEligibility } : {}),
 		};
 	};
 }

@@ -148,4 +148,47 @@ describe("initKeepOffer", () => {
 			trialDay: 2,
 		});
 	});
+
+	describe("with the access the caller already read", () => {
+		async function readerWithCountedAccess(stored: EffectiveAccess) {
+			const auth = initInMemoryAuth({ hashPassword, verifyPassword, now: () => REGISTERED_AT });
+			const created = await auth.createUser({ email: "prefetched@example.com", password: "password123" });
+			assert(created.ok, "the reader must be created");
+			await auth.markActivationThresholdReached({ userId: created.userId, at: CROSSED_AT });
+			const reads: string[] = [];
+			const keepOffer = initKeepOffer({
+				findUserById: async (id) => {
+					const user = await auth.findUserById(id);
+					assert(user, "the reader must exist");
+					return { ...user, registeredAt: REGISTERED_AT.toISOString() };
+				},
+				getEffectiveAccess: async (id) => { reads.push(id); return stored; },
+				now: () => CROSSED_AT,
+				endsAt: KEEP_OFFER_ENDS_AT,
+			});
+			return { userId: created.userId, keepOffer, reads };
+		}
+
+		it("decides from the supplied access without reading it again", async () => {
+			const { userId, keepOffer, reads } = await readerWithCountedAccess({ tier: "paid", banner: "none" });
+
+			expect(await keepOffer.eligibility(userId, TRIAL)).toMatchObject({ shown: true, trialEndsAt: TRIAL_ENDS_AT });
+			expect(reads).toEqual([]);
+		});
+
+		it("still hides the offer when the supplied access is a scheduled cancellation on a trial", async () => {
+			const { userId, keepOffer, reads } = await readerWithCountedAccess(TRIAL);
+
+			expect(await keepOffer.eligibility(userId, { tier: "trial", banner: "cancellation-scheduled", cancellationEffectiveAt: TRIAL_ENDS_AT }))
+				.toEqual({ shown: false, reason: "not-trial" });
+			expect(reads).toEqual([]);
+		});
+
+		it("reads the access afresh when the caller supplies none", async () => {
+			const { userId, keepOffer, reads } = await readerWithCountedAccess(TRIAL);
+
+			expect(await keepOffer.eligibility(userId)).toMatchObject({ shown: true });
+			expect(reads).toEqual([userId]);
+		});
+	});
 });
