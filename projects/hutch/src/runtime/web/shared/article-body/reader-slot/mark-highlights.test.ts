@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { type Highlight, HighlightIdSchema } from "@packages/domain/article";
+import * as highlightText from "@packages/domain/article/highlight";
 import {
 	collectTextChunks,
 	describeRange,
@@ -490,5 +491,100 @@ describe("markHighlights", () => {
 			"Lead in. It\u2019s a \u201cfine\u201d day \u2014 or so\nthey say \u2013 often.\nTail.",
 		);
 		expect([...marked.page.places.keys()]).toEqual([FIRST_ID]);
+	});
+});
+
+const PUBLISHED_ARTICLE = [
+	`<h2>Caf\u00e9 notes</h2>`,
+	`<p>Lead <mark class="article-highlight" id="highlight-${SECOND_ID}" data-highlight-id="${SECOND_ID}">their <em>own</em> mark</mark> and <strong>bold</strong> words.</p>`,
+	"<p>It\u2019s a \u201cfine\u201d day \u2014 or   so \u2013 the \ufb01nal na\u0457ve cafe\u0301 \ud83d\ude00 bit.</p>",
+	"<table><tbody><tr><th>Plan</th><th>Price</th></tr><tr><td>Basic</td><td>Free</td></tr></tbody></table>",
+	"<p>Shown<span hidden> hidden words</span> after.</p>",
+].join("");
+
+function orphanOf(html: string): Highlight {
+	return {
+		...highlightOn({ html, exact: "Plan", highlightId: FIRST_ID }),
+		exact: "absent passage",
+		anchorState: "orphaned",
+	};
+}
+
+describe("markHighlights with no highlights", () => {
+	let normalisations: jest.SpiedFunction<typeof highlightText.normaliseText>;
+
+	beforeEach(() => {
+		normalisations = jest.spyOn(highlightText, "normaliseText");
+	});
+
+	afterEach(() => {
+		normalisations.mockRestore();
+	});
+
+	it("serves the html, the served text and the page text the highlighting pass serves for the same article", () => {
+		const reference = markHighlights({
+			html: PUBLISHED_ARTICLE,
+			highlights: { rows: [orphanOf(PUBLISHED_ARTICLE)], canonicalContentHash: CANONICAL_HASH },
+		});
+
+		const marked = markHighlights({
+			html: PUBLISHED_ARTICLE,
+			highlights: { rows: [], canonicalContentHash: undefined },
+		});
+
+		expect(marked.html).toBe(reference.html);
+		expect(marked.text).toBe(reference.text);
+		expect(marked.page.text).toBe(reference.page.text);
+		expect(marked.text).toContain("their own mark");
+		expect(marked.page.text).toContain("\u201cfine\u201d day \u2014 or so \u2013");
+	});
+
+	it("strips the publisher's mark attributes and keeps its words, with every highlight collection empty", () => {
+		const marked = markHighlights({
+			html: PUBLISHED_ARTICLE,
+			highlights: { rows: [], canonicalContentHash: undefined },
+		});
+
+		expect(marksOf(marked.html).map((mark) => [mark.attributes.length, mark.textContent])).toEqual([
+			[0, "their own mark"],
+		]);
+		expect(marked.states).toEqual([]);
+		expect(marked.noteEnds.size).toBe(0);
+		expect(marked.page.places.size).toBe(0);
+	});
+
+	it("normalises no text while only the html, states, note ends and places are read", () => {
+		const marked = markHighlights({
+			html: PUBLISHED_ARTICLE,
+			highlights: { rows: [], canonicalContentHash: undefined },
+		});
+		const { html, states, noteEnds } = marked;
+
+		expect([html.length > 0, states.length, noteEnds.size, marked.page.places.size]).toEqual([true, 0, 0, 0]);
+		expect(normalisations).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["the served text first", (marked: ReturnType<typeof markHighlights>) => [marked.text, marked.page.text, marked.text]],
+		["the page text first", (marked: ReturnType<typeof markHighlights>) => [marked.page.text, marked.text, marked.page.text]],
+	])("normalises the article once when %s is read", (_order, read) => {
+		const marked = markHighlights({
+			html: PUBLISHED_ARTICLE,
+			highlights: { rows: [], canonicalContentHash: undefined },
+		});
+
+		read(marked);
+
+		expect(normalisations).toHaveBeenCalledTimes(1);
+	});
+
+	it("normalises an article with no text once however often its empty text is read", () => {
+		const marked = markHighlights({
+			html: "<p></p>",
+			highlights: { rows: [], canonicalContentHash: undefined },
+		});
+
+		expect([marked.text, marked.page.text, marked.text, marked.page.text]).toEqual(["", "", "", ""]);
+		expect(normalisations).toHaveBeenCalledTimes(1);
 	});
 });

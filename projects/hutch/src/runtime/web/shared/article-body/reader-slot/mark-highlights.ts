@@ -73,17 +73,51 @@ function pageCharacters(input: {
 	return { text: page, offsets };
 }
 
-export function markHighlights(input: {
-	html: string;
-	highlights: ReaderHighlights;
-	section?: SectionHighlights;
-}): MarkedHighlights {
-	const root = parseFragmentRoot(input.html);
+function parseWithoutPublisherMarks(html: string): Element {
+	const root = parseFragmentRoot(html);
 	for (const mark of Array.from(root.querySelectorAll("mark"))) {
 		mark.removeAttribute("class");
 		mark.removeAttribute("id");
 		mark.removeAttribute("data-highlight-id");
 	}
+	return root;
+}
+
+function servedTexts(html: string): { text: string; pageText: string } {
+	const chunks = collectTextChunks<ChildNode>(parseWithoutPublisherMarks(html));
+	const normalised = normaliseText(chunks);
+	return { text: normalised.text, pageText: pageCharacters({ text: normalised.text, spans: normalised.spans, chunks }).text };
+}
+
+function withoutHighlights(input: { html: string; cleanedHtml: string }): MarkedHighlights {
+	let texts: { text: string; pageText: string } | undefined;
+	const computed = () => {
+		texts ??= servedTexts(input.html);
+		return texts;
+	};
+	return {
+		html: input.cleanedHtml,
+		get text() {
+			return computed().text;
+		},
+		page: {
+			get text() {
+				return computed().pageText;
+			},
+			places: new Map(),
+		},
+		states: [],
+		noteEnds: new Set(),
+	};
+}
+
+export function markHighlights(input: {
+	html: string;
+	highlights: ReaderHighlights;
+	section?: SectionHighlights;
+}): MarkedHighlights {
+	const root = parseWithoutPublisherMarks(input.html);
+	if (input.highlights.rows.length === 0) return withoutHighlights({ html: input.html, cleanedHtml: root.innerHTML });
 	const chunks = collectTextChunks<ChildNode>(root);
 	const normalised = normaliseText(chunks);
 	const { section } = input;

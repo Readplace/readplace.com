@@ -45,7 +45,7 @@ export function initReaderHighlightOptions(deps: {
 		const writable = !isNativeSurface(req) || !isAccountLocked(req);
 		return {
 			rows,
-			canonicalContentHash: article.bookmark === undefined ? (await deps.readCanonicalSnapshot(article.url))?.canonicalContentHash : undefined,
+			canonicalContentHash: article.bookmark === undefined && rows.length > 0 ? (await deps.readCanonicalSnapshot(article.url))?.canonicalContentHash : undefined,
 			scope: writable ? highlightFormScopeFor(req, article.id.value) : undefined,
 			copiedUrl: highlightCopiedUrlFor(req, article.id.value),
 		};

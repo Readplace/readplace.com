@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { type Highlight, HighlightIdSchema } from "@packages/domain/article";
+import * as highlightText from "@packages/domain/article/highlight";
 import {
 	collectTextChunks,
 	describeRange,
@@ -496,5 +497,121 @@ describe("prepareReaderContent web articles", () => {
 			'<p><img srcset="https://example.com/a.png 1x" alt="" /></p><p><a href="https://example.com/x"><img alt="A synthetic photo" /></a></p>' +
 				"<table data-reader-fits><tbody><tr><td>Left words</td><td></td></tr><tr><td>More words</td><td>Right words</td></tr></tbody></table>",
 		);
+	});
+});
+
+describe("prepareReaderContent without highlights", () => {
+	let normalisations: jest.SpiedFunction<typeof highlightText.normaliseText>;
+	let articleNumber = 0;
+
+	function uniqueArticle(): string {
+		articleNumber += 1;
+		return `<h2>Article ${articleNumber}</h2><p>Lead <mark id="x" class="pub" data-highlight-id="${PUBLISHER_ID}">their mark</mark> and caf\u00e9 \u201cwords\u201d \u2014 here.</p><table><tbody><tr><td>Cell</td></tr></tbody></table>`;
+	}
+
+	function referenceTextsOf(content: string): { text: string; pageText: string } {
+		const prepared = prepare({
+			content,
+			highlights: [{ ...highlightOn({ text: browserTextOf(prepare({ content }).html), exact: "Lead" }), exact: "absent passage", anchorState: "orphaned" }],
+		});
+		return { text: prepared.text, pageText: prepared.page.text };
+	}
+
+	beforeEach(() => {
+		normalisations = jest.spyOn(highlightText, "normaliseText");
+	});
+
+	afterEach(() => {
+		normalisations.mockRestore();
+	});
+
+	it("normalises no text while the page's html, states, note ends and places are read", () => {
+		const prepared = prepare({ content: uniqueArticle(), highlights: [] });
+
+		expect([prepared.kind, prepared.states.length, prepared.noteEnds.size, prepared.page.places.size]).toEqual(["whole", 0, 0, 0]);
+		expect(marksOf(prepared.html)).toEqual([{ text: "their mark", id: null, highlightId: null, className: null }]);
+		expect(normalisations).not.toHaveBeenCalled();
+	});
+
+	it("serves an omitted and an explicitly empty highlight list the same result, normalised once in either reading order", () => {
+		const content = uniqueArticle();
+		const omitted = prepare({ content });
+		const empty = prepare({ content, highlights: [] });
+
+		expect(empty).toBe(omitted);
+		expect([omitted.page.text, empty.text, omitted.text, empty.page.text].length).toBe(4);
+		expect(normalisations).toHaveBeenCalledTimes(1);
+	});
+
+	it("serves the highlighting pass's served text and page text", () => {
+		const content = uniqueArticle();
+		const reference = referenceTextsOf(content);
+
+		const prepared = prepare({ content });
+
+		expect({ text: prepared.text, pageText: prepared.page.text }).toEqual(reference);
+		expect(prepared.text).toBe(browserTextOf(prepared.html));
+	});
+
+	it("goes back to no marks and the same text when a populated list empties again", () => {
+		const content = uniqueArticle();
+		const first = prepare({ content });
+		const text = first.text;
+		const highlight = highlightOn({ text, exact: "words" });
+		const populated = prepare({ content, highlights: [highlight] });
+		const other = prepare({ content, highlights: [{ ...highlight, highlightId: HighlightIdSchema.parse(PUBLISHER_ID) }] });
+		normalisations.mockClear();
+
+		const emptied = prepare({ content, highlights: [] });
+
+		expect(marksOf(populated.html).map((mark) => mark.highlightId)).toEqual([null, READER_ID]);
+		expect(marksOf(other.html).map((mark) => mark.highlightId)).toEqual([null, PUBLISHER_ID]);
+		expect(marksOf(emptied.html).map((mark) => mark.highlightId)).toEqual([null]);
+		expect(normalisations).not.toHaveBeenCalled();
+		expect(emptied.text).toBe(text);
+		expect(emptied.page.text).toBe(populated.page.text);
+		expect(normalisations).toHaveBeenCalledTimes(1);
+	});
+
+	it("reads a kept result's text from its own article after another article has taken the cache", () => {
+		const content = uniqueArticle();
+		const reference = referenceTextsOf(content);
+		const kept = prepare({ content });
+		prepare({ content: uniqueArticle() });
+		prepare({ content: uniqueArticle(), highlights: [] });
+
+		expect({ pageText: kept.page.text, text: kept.text }).toEqual(reference);
+	});
+
+	it("normalises the whole article once across its section pages", () => {
+		articleNumber += 1;
+		const content = articleBody(
+			`<h2>Chapter ${articleNumber}</h2><p>${"word ".repeat(150)}</p><h2>Chapter 2</h2><p>The second chapter.</p>`,
+		);
+		const pages = [1, 2].map((requested) =>
+			prepareReaderContent({
+				presentation: "article",
+				content,
+				appOrigin: APP_ORIGIN,
+				url: TEST_READER_URL,
+				section: { ...TEST_READER_SECTION, requested, thresholdBytes: 600 },
+			}),
+		);
+		expect(pages.map((page) => page.kind)).toEqual(["paged", "paged"]);
+		expect(normalisations).not.toHaveBeenCalled();
+
+		expect(pages[1].text).toBe(pages[0].text);
+		expect(pages[1].page.text).toBe(pages[0].page.text);
+		expect(normalisations).toHaveBeenCalledTimes(1);
+	});
+
+	it("labels an email issue without normalising its text, and serves the web article's text when asked", () => {
+		articleNumber += 1;
+		const content = `<p>Opening ${articleNumber}</p><a href="https://example.com/watch"><img alt="Poster" width="600"></a>`;
+		const email = prepareAt({ url: EMAIL_ISSUE_URL, content });
+
+		expect(email.html).toContain('data-reader-image-unsaved=""');
+		expect(normalisations).not.toHaveBeenCalled();
+		expect(email.text).toBe(prepareAt({ url: TEST_READER_URL, content }).text);
 	});
 });

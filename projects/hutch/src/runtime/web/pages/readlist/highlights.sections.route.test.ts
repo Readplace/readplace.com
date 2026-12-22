@@ -136,6 +136,31 @@ function highlightIdFrom(location: string): string {
 }
 
 describe("Highlights on a paged article", () => {
+	it("marks the first highlight on a later section straight after an empty view of it, without a snapshot read for that view", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const snapshotReads = jest.spyOn(fixture.articleStore, "readCanonicalSnapshot");
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		await agent.post("/queue/save").type("form").send({ url: BOOK_URL });
+		await fixture.articleStore.writeContent({ url: BOOK_URL, content: PAGED_CONTENT });
+		await fixture.articleCrawl.markCrawlReady({ url: BOOK_URL });
+		const articleId = doc((await agent.get("/queue")).text)
+			.querySelector("[data-test-article-list] .readlist-article")
+			?.getAttribute("data-test-article");
+		assert(articleId, "the saved book must show up in the listing");
+		snapshotReads.mockClear();
+
+		const empty = doc((await agent.get(sectionPath(articleId, 2))).text);
+		const readsForEmptyView = snapshotReads.mock.calls.length;
+		const created = await agent.post(createActionOf(empty)).type("form").send(rangeOn(empty, CHAPTER_TWO_SENTENCE));
+
+		expect(readsForEmptyView).toBe(0);
+		expect(created.status).toBe(303);
+		const location: string = created.headers.location;
+		expect(location.startsWith(sectionPath(articleId, 2))).toBe(true);
+		expect(marksOf(doc((await agent.get(location.split("#")[0])).text))).toEqual([CHAPTER_TWO_SENTENCE]);
+	});
+
 	it("returns to the highlighted page when the original toolbar posts a selection in an appended chapter", async () => {
 		const { agent, articleId } = await savePagedBook();
 		const book = await appendedPages({ agent, articleId, first: 1 });

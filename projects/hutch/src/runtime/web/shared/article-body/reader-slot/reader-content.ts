@@ -77,7 +77,9 @@ const preparedWholeHtml = rememberLastCall({
 		const presented = input.presentation === "email-issue" ? presentEmailIssue(sanitized) : sanitized;
 		return {
 			html: layout === "email" ? labelUnsavedImages(presented) : presented,
-			text: marked.text,
+			get text() {
+				return marked.text;
+			},
 			page: marked.page,
 			states: marked.states,
 			noteEnds: marked.noteEnds,
@@ -112,7 +114,9 @@ export const prepareReaderContent = rememberLastCall({
 				section: input.section,
 				split: readerSectionSplitFor(input.url),
 			}),
-			text: whole.text,
+			get text() {
+				return whole.text;
+			},
 			page: whole.page,
 			states: whole.states,
 			noteEnds: whole.noteEnds,
