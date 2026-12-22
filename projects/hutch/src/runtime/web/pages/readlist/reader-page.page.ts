@@ -204,7 +204,7 @@ function withOfflineReading(page: PageBody, cspNonce: CspNonce): PageBody {
 
 export function initReaderPageRoutes(deps: Pick<
 		ReadlistDependencies,
-		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "findArticleCrawlVersions" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readBookSection" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
+		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readBookSection" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
 	> & { buildArticleEpub: BuildArticleEpub }, shared: ReadlistShared): { router: Router; renderOwnerReader: RenderOwnerReader } {
 	const router = express.Router();
 	const readerHighlightOptions = initReaderHighlightOptions(deps);
@@ -334,6 +334,7 @@ export function initReaderPageRoutes(deps: Pick<
 				estimatedReadTime: ownedArticle.estimatedReadTime,
 			},
 			pollUrlBuilder: pollUrlBuilderFor(req, ownedArticle.id.value),
+			historyOwnerId: isNativeSurface(req) ? undefined : ownedArticle.userId,
 		};
 		if (!isDeliberateReaderRequest(req) || isBotUserAgent(req.get("user-agent"))) {
 			return reader.resolveReaderState(params);
@@ -747,16 +748,8 @@ export function initReaderPageRoutes(deps: Pick<
 		const showExtensionSuggestionBanner =
 			readerContentUnavailable(state.readerView) && canOfferExtensionInstall(req);
 
-		// Owner-only removal controls: which snapshots this owner authored. Only the
-		// full-shell owner reader below gets it — never the public /view or the iOS
-		// chromeless branch above.
-		const authoredVersions =
-			ownedArticle.bookmark === undefined && state.readerView.kind !== "not-an-article" ? await deps.findArticleCrawlVersions(ownedArticle.url) : [];
-		const authoredMinuteIds = authoredVersions
-			.filter((version) => version.authorUserId === ownedArticle.userId)
-			.map((version) => version.crawledAtMinute);
 		const articleHistoryRemoval = {
-			authoredMinuteIds,
+			authoredMinuteIds: state.authoredMinuteIds ?? [],
 			removeVersionUrl: withInternalTracking(
 				`${READLIST_PATH}/${ownedArticle.id.value}/remove-my-version`,
 				{ source: "reader-crawl-bookmark", content: "remove-my-version" },

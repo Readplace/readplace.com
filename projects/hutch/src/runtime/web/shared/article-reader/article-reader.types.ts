@@ -24,6 +24,7 @@ import type {
 	FindGeneratedSummary,
 	GeneratedSummary,
 } from "@packages/provider-contracts/article-summary";
+import type { UserId } from "@packages/domain/user";
 import type { LocalTime } from "@packages/web-shell/local-time.format";
 import type { RequestResolutionOnView } from "../../../domain/resolve-on-view/request-resolution-on-view";
 import type { ReaderFailedVariant } from "@packages/article-state-types";
@@ -112,6 +113,7 @@ export interface ReaderState {
 	 * is the canonical/current version.
 	 */
 	crawlVersions: ArticleVersion[];
+	authoredMinuteIds?: string[];
 	readerView: ReaderView;
 }
 
@@ -121,6 +123,7 @@ export interface ResolveReaderStateParams {
 	pollUrlBuilder: PollUrlBuilder;
 	viewer: Viewer;
 	generatedContent: GeneratedContentAccess;
+	historyOwnerId?: UserId;
 }
 
 /**

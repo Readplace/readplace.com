@@ -19,6 +19,8 @@ import { MAX_CAPTURE_POLLS, MAX_POLLS } from "@packages/web-shell";
 import { ReaderArticleHashId, calculateReadTime, shownSummary, type Viewer } from "@packages/domain/article";
 
 import request from "supertest";
+import type { ArticleCrawlVersion } from "@packages/provider-contracts/article-store";
+import { UserIdSchema } from "@packages/domain/user";
 import { ALIVE_COOKIE_NAME, ALIVE_COOKIE_VALUE } from "@packages/onboarding-extension-signal";
 import { viewPathFor } from "../view/view-path";
 
@@ -1799,6 +1801,109 @@ describe("Readlist routes", () => {
 			expect(after.querySelectorAll("form[data-test-article-history-remove]").length).toBe(1);
 			expect(visibleAlerts(after)).toEqual(visibleAlerts(before));
 			expect(after.querySelectorAll("[data-test-toast]").length).toBe(0);
+		});
+
+		async function seedSharedArticle(emails: string[]) {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const lookups: string[] = [];
+			const storedLookup = fixture.articleStore.findArticleCrawlVersions;
+			let answerAfterFirst: ArticleCrawlVersion[] | undefined;
+			fixture.articleStore.findArticleCrawlVersions = async (url) => {
+				lookups.push(url);
+				const first = await storedLookup(url);
+				return lookups.length > 1 && answerAfterFirst !== undefined ? answerAfterFirst : first;
+			};
+			const harness = useApp(fixture);
+			const readers = [];
+			for (const email of emails) {
+				const created = await harness.auth.createUser({ email, password: "password123" });
+				assert(created.ok, "each reader must be created");
+				const agent = request.agent(harness.server);
+				await agent.post("/login").type("form").send({ email, password: "password123" });
+				await agent.post("/queue/save").type("form").send({ url: ARTICLE_URL });
+				const readlistDoc = new JSDOM((await agent.get("/queue")).text).window.document;
+				const articleId = readlistDoc
+					.querySelector("[data-test-article-list] .readlist-article")
+					?.getAttribute("data-test-article");
+				assert(articleId, "the saved article must render with an id");
+				readers.push({ agent, articleId, userId: created.userId });
+			}
+			return {
+				fixture,
+				readers,
+				lookups,
+				answerLaterReadsWith: (versions: ArticleCrawlVersion[]) => {
+					answerAfterFirst = versions;
+				},
+			};
+		}
+
+		function removableMinutes(doc: Document): (string | null | undefined)[] {
+			return Array.from(doc.querySelectorAll("form[data-test-article-history-remove]"), (form) =>
+				form.querySelector('input[name="versionMinuteId"]')?.getAttribute("value"),
+			);
+		}
+
+		it("reads the history once per owner open and offers removal only on the older version the owner authored", async () => {
+			const { fixture, readers, lookups, answerLaterReadsWith } = await seedSharedArticle(["owner@example.com"]);
+			const [owner] = readers;
+			await fixture.articleStore.setCrawlVersions({
+				url: ARTICLE_URL,
+				versions: [
+					{ crawledAtMinute: "2026-07-12T09:14Z", authorUserId: UserIdSchema.parse("someone-else") },
+					{ crawledAtMinute: "2026-07-11T09:14Z", authorUserId: owner.userId },
+					{ crawledAtMinute: "2026-07-10T09:14Z" },
+				],
+			});
+			answerLaterReadsWith([
+				{ crawledAtMinute: "2026-07-12T09:14Z", authorUserId: owner.userId },
+				{ crawledAtMinute: "2026-07-10T09:14Z", authorUserId: owner.userId },
+			]);
+			lookups.length = 0;
+
+			const doc = new JSDOM((await owner.agent.get(`/queue/${owner.articleId}/view`)).text).window.document;
+
+			expect([lookups, versionKeys(doc), removableMinutes(doc)]).toEqual([
+				[ARTICLE_URL],
+				["canonical", "2026-07-11T09:14Z", "2026-07-10T09:14Z"],
+				["2026-07-11T09:14Z"],
+			]);
+		});
+
+		it("gives each reader of a shared article the removal controls of only the version they authored", async () => {
+			const { fixture, readers } = await seedSharedArticle(["first@example.com", "second@example.com"]);
+			const [first, second] = readers;
+			await fixture.articleStore.setCrawlVersions({
+				url: ARTICLE_URL,
+				versions: [
+					{ crawledAtMinute: "2026-07-12T09:14Z", authorUserId: second.userId },
+					{ crawledAtMinute: "2026-07-11T09:14Z", authorUserId: first.userId },
+				],
+			});
+
+			const firstDoc = new JSDOM((await first.agent.get(`/queue/${first.articleId}/view`)).text).window.document;
+			const secondDoc = new JSDOM((await second.agent.get(`/queue/${second.articleId}/view`)).text).window.document;
+
+			expect([removableMinutes(firstDoc), removableMinutes(secondDoc)]).toEqual([["2026-07-11T09:14Z"], ["2026-07-12T09:14Z"]]);
+		});
+
+		it("renders the history as it stands at each open", async () => {
+			const { fixture, readers } = await seedSharedArticle(["owner@example.com"]);
+			const [owner] = readers;
+			await fixture.articleStore.setCrawlVersions({ url: ARTICLE_URL, versions: [{ crawledAtMinute: "2026-07-11T09:14Z", authorUserId: owner.userId }] });
+			const before = new JSDOM((await owner.agent.get(`/queue/${owner.articleId}/view`)).text).window.document;
+
+			await fixture.articleStore.setCrawlVersions({
+				url: ARTICLE_URL,
+				versions: [{ crawledAtMinute: "2026-07-12T09:14Z" }, { crawledAtMinute: "2026-07-11T09:14Z", authorUserId: owner.userId }],
+			});
+			const after = new JSDOM((await owner.agent.get(`/queue/${owner.articleId}/view`)).text).window.document;
+
+			expect([versionKeys(before), versionKeys(after), removableMinutes(after)]).toEqual([
+				["canonical"],
+				["canonical", "2026-07-11T09:14Z"],
+				["2026-07-11T09:14Z"],
+			]);
 		});
 
 		it("renders no Article history and no removal controls on the iOS chromeless reader (?platform=ios)", async () => {
