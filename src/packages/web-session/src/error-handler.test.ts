@@ -82,6 +82,11 @@ describe("logAndRespondOnError", () => {
 		[404, "ENOTDIR", REQUEST_PATH],
 		[404, "ENOENT", "/client-dist/htmx.client.js/htmx.client.js.map"],
 		[500, "ENOTDIR", "/client-dist/htmx.client.js/htmx.client.js.map"],
+		[404, "ENOENT", "/client-dist/htmx.client.js"],
+		[404, "ENOENT", REQUEST_PATH],
+		[404, "ENOENT", "/fonts/cut-range"],
+		[404, "EACCES", "/client-dist/cut-range"],
+		[500, "ENOENT", "/client-dist/cut-range"],
 	])("keeps HTTP %i %s on %s at ERROR", (statusCode, code, path) => {
 		const { errorCalls } = handle(Object.assign(errorWithStatus(statusCode), { code }), path);
 
@@ -129,6 +134,25 @@ describe("logAndRespondOnError over a real request", () => {
 		expect(warn).toHaveBeenCalledTimes(1);
 		expect(JSON.parse(warn.mock.calls[0][0])).toMatchObject({ level: "WARN", code: "ENOTDIR", url: path });
 	});
+
+	it.each(["/client-dist/cut-range", "/client-dist/highlight-copy.client"])(
+		"warns once and returns 404 when %s, a module name no build emits, is requested",
+		async (path) => {
+			const errorCalls: string[] = [];
+			const warn = jest.fn();
+			const app = express()
+				.use("/client-dist", express.static(__dirname, { fallthrough: false }))
+				.use(logAndRespondOnError({ logger: { ...capturingLogger(errorCalls), warn }, now: () => NOW }));
+
+			const response = await request(serve(app)).get(path);
+
+			expect(response.status).toBe(404);
+			expect(response.body).toEqual({ error: "Not Found", statusCode: 404 });
+			expect(errorCalls).toEqual([]);
+			expect(warn).toHaveBeenCalledTimes(1);
+			expect(JSON.parse(warn.mock.calls[0][0])).toMatchObject({ level: "WARN", code: "ENOENT", url: path });
+		},
+	);
 
 	function probeApp(errorCalls: string[]) {
 		return express()
