@@ -302,13 +302,14 @@ describe("section-coverage rule on a long report", () => {
 		const page = range(400)
 			.map((n) => wrapped(n, `${range(6).map((p) => `<p>${words(`s${n}p${p}`, 25)}</p>`).join("")}${footer}`))
 			.join("");
-		const started = performance.now();
+		const started = process.cpuUsage();
 
 		const inspection = inspected(`<article>${page}</article>`);
 		const outcome = verify({ inspection, readerHtml: page });
 
-		const elapsedMs = performance.now() - started;
+		const { user, system } = process.cpuUsage(started);
+		const cpuMs = (user + system) / 1_000;
 		expect(outcome).toEqual({ outcome: "verified-for-scope", scope: { kind: "article", units: 400 }, covered: 400 });
-		assert(elapsedMs < 5_000, `inspected and verified in ${elapsedMs} ms`);
+		assert(cpuMs < 5_000, `inspected and verified in ${cpuMs} ms of CPU time`);
 	}, 120_000);
 });

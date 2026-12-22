@@ -45,10 +45,14 @@ export function candidateKeys(text: string): { keys: readonly string[]; fullWind
 	return { keys: [...new Set(keys)], fullWindow: spans.length >= window };
 }
 
-export type KeyStream = { readonly text: string; readonly padded: string };
+export type KeyStream = {
+	readonly text: string;
+	readonly padded: string;
+	readonly windowCounts: Map<number, ReadonlyMap<string, number>>;
+};
 
 export function keyStream(text: string): KeyStream {
-	return { text, padded: ` ${text} ` };
+	return { text, padded: ` ${text} `, windowCounts: new Map() };
 }
 
 export function stream(blocks: readonly Block[]): KeyStream {
@@ -67,12 +71,30 @@ export function indexOfKey(params: { stream: KeyStream; key: string; from: numbe
 	return params.stream.padded.indexOf(` ${params.key} `, params.from);
 }
 
+function countsOfWindows(params: { stream: KeyStream; tokens: number }): ReadonlyMap<string, number> {
+	const known = params.stream.windowCounts.get(params.tokens);
+	if (known !== undefined) {
+		return known;
+	}
+	const words = params.stream.text.split(" ");
+	const counts = new Map<string, number>();
+	for (let start = 0; start + params.tokens <= words.length; start += 1) {
+		const window = words.slice(start, start + params.tokens).join(" ");
+		counts.set(window, (counts.get(window) ?? 0) + 1);
+	}
+	params.stream.windowCounts.set(params.tokens, counts);
+	return counts;
+}
+
 export function countKey(params: { stream: KeyStream; key: string }): number {
+	if (!isCjkScript(params.key)) {
+		return countsOfWindows({ stream: params.stream, tokens: params.key.split(" ").length }).get(params.key) ?? 0;
+	}
 	let count = 0;
-	let at = indexOfKey({ stream: params.stream, key: params.key, from: 0 });
+	let at = params.stream.text.indexOf(params.key);
 	while (at >= 0) {
 		count += 1;
-		at = indexOfKey({ stream: params.stream, key: params.key, from: at + 1 });
+		at = params.stream.text.indexOf(params.key, at + 1);
 	}
 	return count;
 }

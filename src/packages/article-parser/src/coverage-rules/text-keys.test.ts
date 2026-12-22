@@ -83,6 +83,18 @@ describe("countKey", () => {
 		expect(countKey({ stream: keyStream("a a a"), key: "a a" })).toBe(2);
 		expect(countKey({ stream: keyStream("b"), key: "a" })).toBe(0);
 	});
+
+	it("counts keys of several lengths in one stream on word boundaries only", () => {
+		const words = keyStream("a b a b a b c install npm installer");
+		expect(countKey({ stream: words, key: "b a b" })).toBe(2);
+		expect(countKey({ stream: words, key: "a b" })).toBe(3);
+		expect(countKey({ stream: words, key: "b a b" })).toBe(2);
+		expect(countKey({ stream: words, key: "npm install" })).toBe(0);
+	});
+
+	it("counts a CJK key inside a run, where words have no spaces between them", () => {
+		expect(countKey({ stream: keyStream("設定を開く 前置き設定を開く"), key: "設定を開く" })).toBe(2);
+	});
 });
 
 describe("codeKey", () => {
