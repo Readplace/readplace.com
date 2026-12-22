@@ -13,6 +13,7 @@ export class TransportLadderFailure extends Error {
 	readonly previousErrors: readonly unknown[];
 	readonly escalatedStatuses: readonly number[];
 	readonly legs: readonly TransportLegFailure[];
+	readonly escalatedResponse?: Response;
 
 	constructor(params: {
 		error: unknown;
@@ -20,12 +21,14 @@ export class TransportLadderFailure extends Error {
 		escalatedStatuses: readonly number[];
 		retryDisposition: "recoverable" | "unclassified";
 		legs: readonly TransportLegFailure[];
+		escalatedResponse?: Response;
 	}) {
 		super(params.error instanceof Error ? params.error.message : String(params.error), { cause: params.error });
 		this.retryDisposition = params.retryDisposition;
 		this.previousErrors = params.previousErrors;
 		this.escalatedStatuses = params.escalatedStatuses;
 		this.legs = params.legs;
+		this.escalatedResponse = params.escalatedResponse;
 	}
 }
 

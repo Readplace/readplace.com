@@ -140,6 +140,7 @@ export function runTransportLadder(deps: {
 				error: errors.at(-1), previousErrors: errors.slice(0, -1), escalatedStatuses,
 				retryDisposition: allFailuresRecoverable ? "recoverable" : "unclassified",
 				legs: failedLegs,
+				escalatedResponse: lastResponse,
 			});
 			logLadderFailure({
 				retryDisposition: ladderFailure.retryDisposition,

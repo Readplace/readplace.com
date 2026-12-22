@@ -123,6 +123,7 @@ describe("a ladder that failed after only a 429", () => {
 		return new TransportLadderFailure({
 			legs: [{ leg: "h2", elapsedMs: 5, code: "ERR_SSL_BAD_EXTENSION" }, { leg: "curl", elapsedMs: 5 }],
 			escalatedStatuses,
+			...(escalatedStatuses.length > 0 && { escalatedResponse: new Response("rate limited", { status: escalatedStatuses.at(-1) }) }),
 			error: curlError,
 			previousErrors: [Object.assign(new Error("bad extension"), { code: "ERR_SSL_BAD_EXTENSION" })],
 			retryDisposition: "unclassified",
@@ -148,18 +149,27 @@ describe("a ladder that failed after only a 429", () => {
 		expect(response.status).toBe(429);
 	});
 
-	it("rethrows the original failure when the retry fails too", async () => {
-		const original = failureAfter([429]);
-		const innerFetch = jest.fn().mockRejectedValueOnce(original).mockRejectedValueOnce(failureAfter([]));
+	it("returns the 429 when the retry fails the same way, so a proxied pass can still run", async () => {
+		const innerFetch = jest.fn().mockRejectedValueOnce(failureAfter([429])).mockRejectedValueOnce(failureAfter([429]));
+		const response = await withRateLimitRetry(innerFetch, { delaysMs: [0] })("https://example.com/a.pdf", request());
 
-		await expect(withRateLimitRetry(innerFetch, { delaysMs: [0] })("https://example.com/a.pdf", request())).rejects.toBe(original);
+		expect(response.status).toBe(429);
+		expect(await response.text()).toBe("rate limited");
+		expect(innerFetch).toHaveBeenCalledTimes(2);
 	});
 
-	it("rethrows the original failure when no retry is configured", async () => {
-		const original = failureAfter([429]);
-		const innerFetch = jest.fn().mockRejectedValueOnce(original);
+	it("propagates a retry failure that saw no 429", async () => {
+		const later = failureAfter([]);
+		const innerFetch = jest.fn().mockRejectedValueOnce(failureAfter([429])).mockRejectedValueOnce(later);
 
-		await expect(withRateLimitRetry(innerFetch, { delaysMs: [] })("https://example.com/a.pdf", request())).rejects.toBe(original);
+		await expect(withRateLimitRetry(innerFetch, { delaysMs: [0] })("https://example.com/a.pdf", request())).rejects.toBe(later);
+	});
+
+	it("returns the 429 when no retry is configured", async () => {
+		const innerFetch = jest.fn().mockRejectedValueOnce(failureAfter([429]));
+		const response = await withRateLimitRetry(innerFetch, { delaysMs: [] })("https://example.com/a.pdf", request());
+
+		expect(response.status).toBe(429);
 		expect(innerFetch).toHaveBeenCalledTimes(1);
 	});
 
@@ -187,6 +197,7 @@ describe("a ladder that failed after only a 429", () => {
 		const original = new TransportLadderFailure({
 			legs: [],
 			escalatedStatuses: [429],
+			escalatedResponse: new Response("rate limited", { status: 429 }),
 			previousErrors: [new DocumentLandingPageError({ requestedUrl: url, landingPageUrl: "https://publisher.example/archive/" })],
 			error: new Error("landing page"),
 			retryDisposition: "recoverable",

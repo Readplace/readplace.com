@@ -23,13 +23,13 @@ function sleepUnlessAborted(ms: number, signal: AbortSignal): Promise<void> {
 	});
 }
 
-function rateLimitedLadderFailure(error: unknown): error is TransportLadderFailure {
-	return error instanceof TransportLadderFailure &&
-		error.escalatedStatuses.length > 0 &&
-		error.escalatedStatuses.every(status => status === 429) &&
+function rateLimitedResponseOf(error: unknown): Response | undefined {
+	if (!(error instanceof TransportLadderFailure)) return undefined;
+	const rateLimitedOnly = error.escalatedStatuses.every(status => status === 429) &&
 		[...error.previousErrors, error.cause].every(legError =>
 			isRecoverableTransportError(legError) || (legError instanceof CurlFetchFailure && legError.exitCode !== undefined)) &&
 		documentLandingPageFailure(error) === undefined;
+	return rateLimitedOnly ? error.escalatedResponse : undefined;
 }
 
 export function withRateLimitRetry(
@@ -37,29 +37,29 @@ export function withRateLimitRetry(
 	options: { delaysMs: readonly number[] },
 ): LadderFetch {
 	return async (url, init) => {
-		let response: Response | undefined;
-		let rateLimitedFailure: TransportLadderFailure | undefined;
-		try {
-			response = await innerFetch(url, init);
-		} catch (error) {
-			if (!rateLimitedLadderFailure(error)) throw error;
-			rateLimitedFailure = error;
-		}
+		const fetchKeepingRateLimit = async (): Promise<Response> => {
+			try {
+				return await innerFetch(url, init);
+			} catch (error) {
+				const rateLimited = rateLimitedResponseOf(error);
+				if (rateLimited === undefined) throw error;
+				return rateLimited;
+			}
+		};
+		let response = await fetchKeepingRateLimit();
 		for (const delayMs of options.delaysMs) {
-			if (response !== undefined && response.status !== 429) return response;
+			if (response.status !== 429) return response;
 			await sleepUnlessAborted(delayMs, init.budget.deadline.signal);
 			init.budget.deadline.signal.throwIfAborted();
 			try {
-				response = await innerFetch(url, init);
+				response = await fetchKeepingRateLimit();
 			} catch (error) {
 				init.budget.deadline.signal.throwIfAborted();
-				if (response === undefined) throw rateLimitedFailure;
 				if (!(error instanceof TransportLadderFailure) || error.retryDisposition !== "recoverable") throw error;
 				if (documentLandingPageFailure(error) !== undefined) throw error;
 				return response;
 			}
 		}
-		if (response === undefined) throw rateLimitedFailure;
 		return response;
 	};
 }
