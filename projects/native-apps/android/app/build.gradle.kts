@@ -96,6 +96,9 @@ dependencies {
 	implementation(libs.media3.exoplayer)
 	implementation(libs.media3.ui)
 	implementation(libs.age.signals)
+	constraints {
+		implementation(libs.androidx.fragment)
+	}
 
 	coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 

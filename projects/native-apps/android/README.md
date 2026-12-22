@@ -339,7 +339,18 @@ platform in any SDK channel yet, so a build against them cannot be produced at a
 - **OkHttp 5.4** (5.5 requires 37; 5.4 requires 36)
 
 Both carry a comment in `gradle/libs.versions.toml` saying to lift them once
-platform 37 ships. Everything else is current.
+platform 37 ships.
+
+**Fragment 1.8.9** is a dependency constraint, not a library the app uses. Age
+Signals pulls in `androidx.fragment` 1.1.0 through `play-services-basement`, and
+release lint (`lintVitalProductionRelease`) fails any `registerForActivityResult`
+call while a fragment below 1.3.0 is on the classpath
+(`InvalidFragmentVersionForActivityResult`), which blocks the Play upload. 1.8.9
+is the newest fragment that moves no other resolved version; 1.9 also raises
+`androidx.tracing` to 2.0.0. The lint check compares versions as strings, so a
+1.10 or later pin reads as older than 1.3.0 and fails the same way.
+
+Everything else is current.
 
 ## Testing
 
