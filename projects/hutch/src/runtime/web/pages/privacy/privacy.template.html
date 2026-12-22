@@ -1,7 +1,7 @@
   <main class="legal-page">
     <div class="legal-page__container">
       <h1 class="legal-page__title">Privacy Policy</h1>
-      <p class="legal-page__updated">Last updated: 13 December 2026</p>
+      <p class="legal-page__updated">Last updated: 22 December 2026</p>
 
       <section class="legal-page__section">
         <h2>Who operates Readplace</h2>
@@ -28,7 +28,7 @@
       <section class="legal-page__section">
         <h2>What Readplace does not collect</h2>
         <ul class="legal-page__list legal-page__list--excluded">
-          <li class="legal-page__item"><span class="legal-page__marker">{{icon "x"}}</span><span class="legal-page__item-text">Readplace does not use third-party analytics or tracking scripts.</span></li>
+          <li class="legal-page__item"><span class="legal-page__marker">{{icon "x"}}</span><span class="legal-page__item-text">Readplace doesn’t load Meta’s tracking script in your browser. We report eligible <a href="#ad-measurement">EPUB converter events</a> from our server.</span></li>
           <li class="legal-page__item"><span class="legal-page__marker">{{icon "x"}}</span><span class="legal-page__item-text">Readplace does not sell or rent your personal data. Service providers include AWS (hosting, and transcription of audio and video files), Stripe (payments), Resend (email), an AI provider (article text, to clean it up and write the summary), and Amazon, when you send an article to your Kindle address.</span></li>
           <li class="legal-page__item"><span class="legal-page__marker">{{icon "x"}}</span><span class="legal-page__item-text">For ordinary support, the sole operator asks for and keeps your explicit permission to view the specific message or saved item. During a security investigation, the operator may access content as necessary to investigate the incident. Article text is sent to an AI provider to pick and clean up the readable text and to write the summary and excerpt on your cards. For newsletters, each issue's subject, sender, link addresses and link text are sent to an AI provider to tell articles from ads and menus, and, for a readlist you described, what you wrote and the articles you kept in it or took out of it are sent with them to choose which fit. To suggest what to read next and what you have already read on the same subject, the title, site and description of an article you save and of your earlier saves, read and unread, are sent to an AI provider to choose which relate and say why.</span></li>
         </ul>
@@ -36,12 +36,32 @@
 
       <section class="legal-page__section">
         <h2>How your data is used</h2>
-        <p>Readplace uses your data solely to provide the Readplace service: authenticating your account, storing your reading list, delivering the web application to your browser, and emailing you about your account and when an article you were waiting on is ready.</p>
+        <p>Readplace uses your data to sign you in, store your reading list, deliver the app, email you about your account and articles, and measure how people use the service. We also use information from eligible EPUB converter visits to measure ads and show follow-up ads on Facebook and Instagram.</p>
+      </section>
+
+      <section class="legal-page__section" id="ad-measurement">
+        <h2>EPUB converter ads on Facebook and Instagram</h2>
+        <p>If the first visit we see from your browser to readplace.com starts on the article-to-EPUB converter in Australia, we may automatically share that visit with Meta. This applies when you open the page directly, arrive from Google Search or follow one of our tagged Facebook or Instagram ads. We use this information to measure our ads and to show you Readplace ads again on Facebook and Instagram.</p>
+        <div class="legal-page__section">
+          {{#if optedOut}}
+          <p><strong>Reporting is off in this browser.</strong> We remember your choice for 1 year if your browser keeps the cookie.</p>
+          {{else}}
+          <p><strong>{{#if reportingOn}}Reporting is on in this browser.{{else if reportingPending}}Reporting may be on in this browser.{{else}}Reporting is off in this browser.{{/if}}</strong> You can opt out for 1 year in this browser.</p>
+          <form method="post" hx-boost="false" action="{{track '/privacy' source='privacy' content='epub-opt-out'}}">
+            <button class="btn btn--primary" type="submit" name="choice" value="revoke">{{#if reportingOn}}Turn off reporting to Meta{{else if reportingPending}}Turn off reporting to Meta{{else}}Keep reporting off for 1 year{{/if}}</button>
+          </form>
+          {{/if}}
+        </div>
+        <p>If we recognise an earlier visit to any Readplace page, we don’t start sharing when you open the converter. Reporting pauses while you’re signed in and can resume if you sign out within the 7-day window. We use first-party cookies to recognise a browser. A different device, a new browser, or cleared or expired cookies can make a returning visitor look new.</p>
+        <p>For up to 7 days from that first visit, we may also report when your EPUB is ready, when we send the file to your browser and when you create an account. We report each event at most once. We don’t report other page views.</p>
+        <p>We send these reports from our server through Meta’s Conversions API. Each report includes the event name, time and ID, the public converter or signup address, your IP address, your browser’s user agent and, when we recognise a Meta ad referral, the ad click ID and original landing time. We leave out your email address, the link you paste, article titles and text, search terms and reading history.</p>
+        <p>Meta may match this information to your account, personalise ads and process the reports outside Australia, including in the United States. <a href="https://www.facebook.com/privacy/policy/">Meta’s privacy policy</a> explains how it handles your data.</p>
+        <p>You can turn off future sharing on this page without losing access to the converter. We also respect Global Privacy Control and Do Not Track signals. Turning off sharing won’t recall reports already sent or in progress, or immediately remove you from an existing audience. You can manage ads in <a href="https://www.facebook.com/adpreferences/">Meta’s ad preferences</a>. The 7-day limit applies to our reporting. Meta has its own retention policies.</p>
       </section>
 
       <section class="legal-page__section">
         <h2>Where your data is stored</h2>
-        <p>Your data is stored on AWS infrastructure in the Asia-Pacific (Sydney) region. Audio and video files you upload are transcribed by AWS's transcription service, which may keep them and their transcripts to improve its services, and may store that copy in an AWS region outside Sydney. Readplace uses industry-standard security practices to protect your data.</p>
+        <p>Readplace stores your data on AWS infrastructure in the Asia-Pacific (Sydney) region. Audio and video files you upload are transcribed by AWS's transcription service, which may keep them and their transcripts to improve its services, and may store that copy in an AWS region outside Sydney. Readplace uses industry-standard security practices to protect your data.</p>
       </section>
 
       <section class="legal-page__section">
@@ -76,7 +96,7 @@
 
       <section class="legal-page__section">
         <h2>Cookies</h2>
-        <p>Readplace uses first-party cookies only &mdash; one to keep you logged in (180 days, renewed as you use the site), an anonymous id to measure how visitors use the site (1 year), a record of the campaign or referrer you arrived from (30 days), which version of the homepage you were shown during a test (1 year), the language you chose (1 year), and functional cookies for sign-in state, pending saves, highlights waiting to be added to your new account (24 hours), imports, extension detection, and banners you have dismissed. No advertising, third-party, or cross-site tracking cookies.</p>
+        <p>Readplace uses first-party cookies only &mdash; one to keep you logged in (180 days, renewed as you use the site), an anonymous id to measure how visitors use the site (1 year), a record of the campaign or referrer you arrived from (30 days), which version of the homepage you were shown during a test (1 year), the language you chose (1 year), and functional cookies for sign-in state, pending saves, highlights waiting to be added to your new account (24 hours), imports, extension detection, and banners you have dismissed. For <a href="#ad-measurement">EPUB converter ads</a>, a first-party cookie links eligible events for up to 7 days. A separate cookie remembers an opt-out for 1 year. Readplace sets no third-party cookies.</p>
       </section>
 
       <section class="legal-page__section">

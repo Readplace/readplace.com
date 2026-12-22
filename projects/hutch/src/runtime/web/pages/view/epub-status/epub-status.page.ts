@@ -16,6 +16,9 @@ import { failedCrawlNotice } from "../../../shared/article-body/reader-slot/fail
 import { readerFailedExplanation } from "../../../shared/article-body/reader-slot/reader-failed.component";
 import { isPrefetchRequest } from "../../../shared/prefetch-request";
 import { initResolveStoredArticle } from "../../../shared/resolve-stored-article";
+import { ANALYTICS_EVENTS } from "@packages/web-analytics";
+import { recordEpubResponse } from "../epub-response";
+import type { ViewDependencies } from "../view.page";
 import type { SaveOnFirstVisit } from "../first-visit-save.types";
 import { retryWaitFor } from "../view-crawl-limit.component";
 import { dailySaveScope, renderDailySaveNotice } from "../../readlist/daily-save-notice";
@@ -35,7 +38,7 @@ const EpubStatusQuerySchema = z.object({
 	wait: PollCountSchema,
 });
 
-export interface EpubStatusDependencies {
+export interface EpubStatusDependencies extends Pick<ViewDependencies, "ownHost" | "recordAnalyticsEvent"> {
 	now: () => Date;
 	dailySaveWindowSeconds: number;
 	validateSaveableUrl: ValidateSaveableUrl;
@@ -146,6 +149,7 @@ export function initEpubStatusRoute(deps: EpubStatusDependencies) {
 			return;
 		}
 		const status = await statusOf(req, res, query.data);
+		if (status.kind === "ready") recordEpubResponse(deps, req, res, { event: ANALYTICS_EVENTS.epubReady });
 		// A poll replaces the status every three seconds. Keep the original
 		// notice in this form only until the reader or the allowance day changes.
 		const { form, poll } = query.data;

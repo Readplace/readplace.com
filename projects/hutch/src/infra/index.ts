@@ -90,6 +90,7 @@ import { GMAIL_HISTORY_IMPORT_OUTCOMES_ENV } from "../runtime/gmail-history-impo
 import { GMAIL_MESSAGE_UPDATE_ENV } from "../runtime/gmail-message-update.env";
 import { GMAIL_HISTORY_IMPORT_DLQ_ENV } from "../runtime/gmail-history-import-dlq.env";
 import { HUTCH_HANDLER_ENV } from "../runtime/lambda.env";
+import { META_CONVERSIONS_PARAMETER_NAME } from "../runtime/meta-conversions";
 import { RECORD_MEDIA_INSPECTION_ENV } from "../runtime/record-media-inspection.env";
 import { USER_DATA_JOBS_ENV } from "../runtime/user-data-jobs.env";
 import { SEND_USER_DIGEST_ENV } from "../runtime/send-user-digest.env";
@@ -105,6 +106,7 @@ import { FORWARD_ANALYTICS_ENV } from "../runtime/forward-analytics.env";
 import { requireEnv } from "@packages/require-env";
 
 const config = new pulumi.Config();
+const metaEpubConversionsEnabled = config.getBoolean("metaEpubConversionsEnabled") === true;
 const storedAdminTotpSecrets = pulumi.secret(adminTotpSecretsParameterValue(requireEnv("ADMIN_TOTP_SECRETS")));
 const stage = config.require("stage");
 const { excludedVisitorIds, excludedUserIds } = validateExcludedIdentities({
@@ -583,6 +585,7 @@ const lambda = new Lambda(LAMBDA_NAMES.hutchHandler, {
 		RATE_LIMITS: formatEnvMap(rateLimitRules),
 		OAUTH_REFRESH_ENROLLMENT_ENABLED: String(config.requireBoolean("oauthRefreshEnrollmentEnabled")),
 		ISSUE_LINK_RECRAWL_ON_VIEW_ENABLED: String(config.requireBoolean("issueLinkRecrawlOnViewEnabled")),
+		META_EPUB_CONVERSIONS_ENABLED: String(metaEpubConversionsEnabled),
 		GOOGLE_LOGIN_CLIENT_ID: requireEnv("GOOGLE_LOGIN_CLIENT_ID"),
 		GOOGLE_LOGIN_CLIENT_SECRET: pulumi.secret(requireEnv("GOOGLE_LOGIN_CLIENT_SECRET")),
 		GMAIL_INTEGRATION_CLIENT_ID: requireEnv("GMAIL_INTEGRATION_CLIENT_ID"),
@@ -2506,6 +2509,20 @@ const authDiagnosticsLogGroup = new aws.cloudwatch.LogGroup("auth-diagnostics-lo
 	name: AUTH_DIAGNOSTICS_LOG_GROUP,
 	retentionInDays: 365,
 }, { retainOnDelete: true });
+
+if (metaEpubConversionsEnabled) {
+	new aws.iam.RolePolicy("hutch-meta-epub-conversions-read", {
+		role: lambda.role.name,
+		policy: pulumi.jsonStringify({
+			Version: "2012-10-17",
+			Statement: [{
+				Effect: "Allow",
+				Action: ["ssm:GetParameter"],
+				Resource: pulumi.interpolate`arn:aws:ssm:${awsRegion}:${awsAccountId}:parameter${META_CONVERSIONS_PARAMETER_NAME}`,
+			}],
+		}),
+	});
+}
 
 new aws.iam.RolePolicy("hutch-admin-totp-secrets-read", {
 	role: lambda.role.name,

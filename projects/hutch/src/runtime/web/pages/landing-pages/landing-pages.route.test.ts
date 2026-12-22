@@ -393,6 +393,10 @@ describe("landing pages", () => {
 
 		const section = doc.querySelector('[data-test-section="lp-form-section"]');
 		assert(section, "article-to-epub must render the several-links section");
+		const jump = doc.querySelector('[data-test-section="lp-hero"] a[href="#several-links"]');
+		assert(jump, "the first screen must link directly to the book form");
+		expect(jump.getAttribute("href")).toBe(`#${section.id}`);
+		expect(jump.getAttribute("hx-boost")).toBe("false");
 		expect(section.querySelector("h2")?.textContent).toBe("Several links into one EPUB");
 		const form = section.querySelector("form.lp-action");
 		assert(form, "the several-links section must render a form");

@@ -104,6 +104,7 @@ import type { LogError } from "@packages/logger";
 import type { SaveOnFirstVisit } from "./first-visit-save.types";
 import type { AllowanceNotice } from "@packages/domain/rate-limit";
 import { renderDailySaveNotice, takeDailySaveNotice } from "../readlist/daily-save-notice";
+import { recordEpubResponse } from "./epub-response";
 import { initEpubStatusRoute } from "./epub-status/epub-status.page";
 import type { DownloadEmphasis } from "../../shared/article-body/reader-actions/reader-actions.component";
 
@@ -587,6 +588,7 @@ function handleViewArticle(
 					is_authenticated: req.userId ? 1 : 0,
 				});
 			}
+			recordEpubResponse(deps, req, res, { event: ANALYTICS_EVENTS.epubDownloaded });
 			res
 				.status(200)
 				.set({

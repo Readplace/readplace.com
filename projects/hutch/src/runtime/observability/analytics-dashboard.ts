@@ -1105,7 +1105,7 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 	widgets.push(
 		...Object.values(ANALYTICS_METRIC_FILTERS).map((filter, index) => ({
 			type: "metric",
-			x: index * 8, y: 366, width: 8, height: 4,
+			x: index * 8, y: 374, width: 8, height: 4,
 			properties: {
 				region,
 				title: filter.widgetTitle,
@@ -1347,6 +1347,57 @@ export function buildAnalyticsDashboardBody(deps: BuildAnalyticsDashboardDeps): 
 			].join(" "),
 			x: 12, y: 358, width: 12, height: 8,
 			view: "timeSeries",
+		}),
+	);
+
+	// A campaign query string alone can also arrive on a returning browser.
+	// A pasted link is direct, so paid results also require the referring host.
+	const campaign = 'utm_source = "meta" and utm_medium = "paid_social" and utm_campaign = "epub_01"';
+	const landing = `stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.pageview}" and meta_epub_candidate = 1 and path = "/article-to-epub" and ${campaign} and ispresent(referrer_host)`;
+	const signup = `stream = "${STREAMS.conversions}" and event = "${CONVERSION_EVENTS.userCreated}" and landing_path = "/article-to-epub" and ${campaign}`;
+	const purchase = `stream = "${STREAMS.subscriptions}" and (event = "${SUBSCRIPTION_EVENTS.chargeSucceeded}" or (event in ["${SUBSCRIPTION_EVENTS.checkoutCompleted}","${SUBSCRIPTION_EVENTS.resubscribeCompleted}"] and paid_now = true))`;
+	widgets.push(
+		logWidget({
+			region,
+			title: "Meta EPUB 01 — first visitors and utility use by creative",
+			logGroupNames: analyticsSource,
+			query: [
+				`filter (${landing}) or (stream = "${STREAMS.analytics}" and ((event = "${ANALYTICS_EVENTS.click}" and utm_content in ["try-epub","try-epub-book"]) or event in ["${ANALYTICS_EVENTS.epubReady}","${ANALYTICS_EVENTS.epubBookStarted}","${ANALYTICS_EVENTS.epubDownloaded}","${ANALYTICS_EVENTS.epubBookDownloaded}"]))`,
+				...exclude,
+				"| filter ispresent(visitor_id)",
+				`| stats earliest(if(event = "${ANALYTICS_EVENTS.pageview}", utm_content, no_creative)) as creative,`,
+				`max(if(event = "${ANALYTICS_EVENTS.click}", 1, 0)) as submitted,`,
+				`max(if(event = "${ANALYTICS_EVENTS.epubReady}", 1, 0)) as ready,`,
+				`max(if(event = "${ANALYTICS_EVENTS.epubBookStarted}", 1, 0)) as book_started,`,
+				`max(if(event = "${ANALYTICS_EVENTS.epubDownloaded}", 1, 0)) as downloaded,`,
+				`max(if(event = "${ANALYTICS_EVENTS.epubBookDownloaded}", 1, 0)) as book_downloaded by visitor_id`,
+				"| filter ispresent(creative)",
+				"| stats count(*) as visitors, sum(submitted) as submissions, sum(ready) as singles_ready, sum(book_started) as books_started, sum(downloaded) as singles_downloaded, sum(book_downloaded) as books_downloaded, sum(downloaded + book_downloaded > 0) as downloaders by creative",
+			].join(" "),
+			x: 0, y: 366, width: 12, height: 8,
+			view: "table",
+		}),
+		logWidget({
+			region,
+			title: "Meta EPUB 01 — visitors who registered, activated or paid by creative",
+			logGroupNames: analyticsSource,
+			// The signup carries both ids. Join charges and activation to its
+			// account before combining those outcomes with its landing browser.
+			query: [
+				`filter (${landing}) or (${signup}) or (stream = "${STREAMS.analytics}" and event = "${ANALYTICS_EVENTS.activationThresholdReached}") or (${purchase})`,
+				...exclude,
+				"| stats sortsFirst(visitor_id) as browser_id,",
+				`sortsFirst(if(event = "${ANALYTICS_EVENTS.pageview}", utm_content, no_creative)) as ad,`,
+				`max(if(event = "${CONVERSION_EVENTS.userCreated}", 1, 0)) as registered,`,
+				`max(if(event = "${ANALYTICS_EVENTS.activationThresholdReached}", 1, 0)) as activated,`,
+				`max(if(stream = "${STREAMS.subscriptions}", 1, 0)) as purchased by coalesce(user_id, visitor_id) as identity_key`,
+				"| filter ispresent(browser_id)",
+				"| stats sortsFirst(ad) as creative, max(registered) as signed_up, max(registered * activated) as active, max(registered * purchased) as paid by browser_id",
+				"| filter ispresent(creative)",
+				"| stats count(*) as visitors, sum(signed_up) as registrations, sum(active) as activated_visitors, sum(paid) as paying_visitors by creative",
+			].join(" "),
+			x: 12, y: 366, width: 12, height: 8,
+			view: "table",
 		}),
 	);
 

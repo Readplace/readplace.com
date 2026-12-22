@@ -2,6 +2,8 @@
 import { RunBulkArticlesCommand, CancelSubscriptionCommand, ComputeRelatedPassesCommand, ComputeRelatedPastReadsCommand, DeleteAccountCommand, ExportUserDataCommand, LinkDequeuedEvent, LinkQueuedEvent, SaveLinkCommand, MediaUploadCommittedEvent, MediaUploadStagedEvent, QueueEntryCreatedEvent, RecrawlLinkInitiatedEvent, RemoveMyContentCommand, RecrawlEmailIssueLinksCommand, ResolveArticleOnViewCommand, SaveAnonymousLinkCommand, SaveLinkRawHtmlCommand, SaveLinkRawPdfCommand, StaleCheckRequestedEvent, SubmitLinkCommand, UpdateFetchTimestampCommand } from "@packages/infra-components";
 import { initDynamoBulkSelections } from "../bulk-articles/selection-store";
 import { SSMClient } from "@aws-sdk/client-ssm";
+import { initSendMetaConversion } from "../meta-conversions";
+import { initMetaEpubEnrollment } from "../meta-epub-enrollment";
 import { initSsmAdminTotpSecrets } from "./admin-totp-secrets/ssm-admin-totp-secrets";
 import {
 	ADMIN_TOTP_SECRETS_PARAMETER_NAME,
@@ -196,6 +198,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 	const eventBusArn = requireEnv("EVENT_BUS_ARN");
 	const client = createDynamoDocumentClient();
 	const ssmClient = new SSMClient({});
+	const metaEpubEnabled = requireEnv<"true" | "false">("META_EPUB_CONVERSIONS_ENABLED") === "true";
 	const s3Client = new S3Client({});
 	const schedulerClient = new SchedulerClient({});
 
@@ -678,6 +681,15 @@ export function initProdProviders(input: { appOrigin: string }) {
 		readNewsletterCatalog: newsletterCatalog.readCatalog,
 		writeNewsletterCatalog: newsletterCatalog.writeCatalog,
 		findCanaryReport: initDynamoDbCanaryReports({ client, tableName: tables.canaryReports }).findCanaryReport,
+		// A reader can revoke an earlier grant even while delivery is disabled.
+		metaEpubEnrollment: initMetaEpubEnrollment({ client, tableName: rateLimitsTable, now: () => new Date() }),
+		sendMetaConversion: initSendMetaConversion({
+			enabled: metaEpubEnabled,
+			appOrigin: input.appOrigin,
+			getParameter: (command, signal) => ssmClient.send(command, { abortSignal: signal }),
+			fetch: globalThis.fetch,
+			logError,
+		}),
 		readAdminTotpSecrets: initSsmAdminTotpSecrets({
 			getParameter: (command) => ssmClient.send(command),
 			parameterName: ADMIN_TOTP_SECRETS_PARAMETER_NAME,

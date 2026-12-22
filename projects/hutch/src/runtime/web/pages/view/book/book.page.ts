@@ -15,6 +15,7 @@ import { type BookChapter, type BuildBookEpub, deflatedBookTextBytes } from "../
 import { retryWaitFor } from "../view-crawl-limit.component";
 import type { AllowanceNotice } from "@packages/domain/rate-limit";
 import { renderDailySaveNotice } from "../../readlist/daily-save-notice";
+import { recordEpubResponse } from "../epub-response";
 import { viewPathFor } from "../view-path";
 import type { FirstVisitOutcome, StartFirstVisit, ViewDependencies } from "../view.page";
 import { BOOK_LINK_CAP, BOOK_PATH, bookPathFor, parseBookLinks } from "../../../../domain/epub-book/book-links";
@@ -188,22 +189,15 @@ export function initBookRoutes(deps: BookDependencies) {
 			chapters,
 			maxImageBytes: epubImageBudgetFor({ deflatedBodyBytes }),
 		});
-		if (isCountableBrowserRequest({ req, ownHost: deps.ownHost })) {
-			assert(req.visitorId, "visitor-id middleware must run before the /view router");
-			deps.recordAnalyticsEvent(req, {
-				stream: STREAMS.analytics,
-				event: ANALYTICS_EVENTS.epubBookDownloaded,
-				timestamp: modifiedAt.toISOString(),
-				path: originalPathOf(req),
-				chapter_count: chapters.length,
-				left_out_count: input.urls.length + input.notLinks.length - reads.filter((read) => read.kind === "ready").length,
-				skipped_count: build.skippedOverBudget.length,
-				skipped_bytes: build.skippedOverBudget.reduce((total, image) => total + image.bytes, 0),
-				embedded_bytes: build.embeddedBytes,
-				visitor_id: req.visitorId,
-				is_authenticated: req.userId ? 1 : 0,
-			});
-		}
+		recordEpubResponse(deps, req, res, {
+			event: ANALYTICS_EVENTS.epubBookDownloaded,
+			path: originalPathOf(req),
+			chapter_count: chapters.length,
+			left_out_count: input.urls.length + input.notLinks.length - reads.filter((read) => read.kind === "ready").length,
+			skipped_count: build.skippedOverBudget.length,
+			skipped_bytes: build.skippedOverBudget.reduce((total, image) => total + image.bytes, 0),
+			embedded_bytes: build.embeddedBytes,
+		});
 		res
 			.status(200)
 			.set({

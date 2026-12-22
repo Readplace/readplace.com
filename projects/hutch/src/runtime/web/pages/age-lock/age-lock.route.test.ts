@@ -168,6 +168,14 @@ describe("a paused account", () => {
 		expect(siren.body.class).toContain("error");
 	});
 
+	it("can withdraw ad measurement while the account is paused", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		await lockAsUnder13(harness, "withdraw@example.com");
+		const agent = await signIn(harness, "withdraw@example.com");
+		await agent.get("/privacy").expect(200).expect(/id="ad-measurement"/);
+		await agent.post("/privacy").type("form").send({ choice: "revoke" }).expect(303).expect("Location", "/privacy#ad-measurement");
+	});
+
 	it("can still export its data and sign out", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		await lockAsUnder13(harness, "leaving@example.com");

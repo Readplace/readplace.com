@@ -72,7 +72,7 @@ describe("TrialReminderEmail", () => {
 		it("says what a subscription funds: the running expenses", () => {
 			const text = TrialReminderEmail(baseParams).to("text/plain");
 			expect(text).toContain(
-				"Readplace has no venture capital and runs no ads.",
+				"Readplace has no venture capital and shows no ads in the app.",
 			);
 			expect(text).toContain("A subscription covers the running expenses.");
 		});
@@ -81,12 +81,12 @@ describe("TrialReminderEmail", () => {
 			const text = TrialReminderEmail({ ...baseParams, savedArticlesCount: 0 }).to(
 				"text/plain",
 			);
-			expect(text).toContain("Readplace has no venture capital and runs no ads");
+			expect(text).toContain("Readplace has no venture capital and shows no ads in the app");
 		});
 
 		it("makes the funding paragraph precede the subscribe ask, keeping 'if it hasn't' next to its antecedent", () => {
 			const text = TrialReminderEmail(baseParams).to("text/plain");
-			const funding = text.indexOf("Readplace has no venture capital and runs no ads");
+			const funding = text.indexOf("Readplace has no venture capital and shows no ads in the app");
 			const earned = text.indexOf("If Readplace has earned a place");
 			const hasnt = text.indexOf("If it hasn't, no action needed");
 			expect(funding).toBeGreaterThanOrEqual(0);
@@ -129,7 +129,7 @@ describe("TrialReminderEmail", () => {
 		it("renders the funding paragraph as its own <p>", () => {
 			const html = TrialReminderEmail(baseParams).to("text/html");
 			expect(html).toMatch(
-				/<p[^>]*>Readplace has no venture capital and runs no ads\. A subscription covers the running expenses\.<\/p>/,
+				/<p[^>]*>Readplace has no venture capital and shows no ads in the app\. A subscription covers the running expenses\.<\/p>/,
 			);
 		});
 
@@ -137,7 +137,7 @@ describe("TrialReminderEmail", () => {
 			const html = TrialReminderEmail({ ...baseParams, savedArticlesCount: 0 }).to(
 				"text/html",
 			);
-			expect(html).toContain("Readplace has no venture capital and runs no ads");
+			expect(html).toContain("Readplace has no venture capital and shows no ads in the app");
 		});
 	});
 });

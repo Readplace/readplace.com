@@ -36,6 +36,9 @@ export interface AnalyticsPageview {
 	utm_content?: string;
 	referrer_host?: string;
 	medium_post_id?: string;
+	/** A first browser landing from a supported EPUB source, before regional and delivery checks.
+	 * No ad click identifier is copied into analytics. */
+	meta_epub_candidate?: 1;
 	/** The experiment this render was an exposure for, and the arm it drew. Set
 	 * by `tagPageviewExperiment` when the arm is chosen server-side, so the
 	 * exposure rides the page the visitor already requested instead of a
@@ -285,6 +288,14 @@ interface ViewCrawlLimitedEvent {
 	visitor_hash: string | null;
 	visitor_id: string;
 	is_authenticated: 0;
+}
+
+interface EpubResponseEvent {
+	stream: typeof STREAMS.analytics;
+	event: typeof ANALYTICS_EVENTS.epubReady | typeof ANALYTICS_EVENTS.epubDownloaded;
+	timestamp: string;
+	visitor_id: string;
+	is_authenticated: 0 | 1;
 }
 
 export interface EpubImagesOverBudgetEvent {
@@ -599,6 +610,7 @@ export type AnalyticsEvent =
 	| McpSessionInitializedEvent
 	| McpToolsListedEvent
 	| OAuthTokenRevokedEvent
+	| EpubResponseEvent
 	| EpubImagesOverBudgetEvent
 	| EpubBookStartedEvent
 	| EpubBookDownloadedEvent

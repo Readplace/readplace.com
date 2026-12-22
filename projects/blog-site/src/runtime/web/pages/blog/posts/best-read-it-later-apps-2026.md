@@ -5,7 +5,7 @@ excerpt: "After Pocket and Omnivore shut down, 7 alternatives get compared on pr
 tldr: "Pocket and Omnivore both shut down, so here are the real alternatives. For most readers I would start with Readplace: AI TL;DR summaries included on every plan ([current plans](/?utm_source=blog-best-read-it-later-apps-2026&utm_medium=internal&utm_content=pricing#pricing)), funded entirely by subscriptions (no ads, no investors, no data selling), and a free plan that needs no credit card: everything you saved stays, and new saves have daily limits. The narrower fits: Readwise Reader ($119.88/year) if you need highlight sync to Obsidian or Notion. Instapaper (free tier) if you read on a Kobo. Karakeep (free, self-hosted) for developers who want to run their own stack. Raindrop.io ($28/year) for bookmark-heavy workflows. Wallabag (free, self-hosted) for the longest open source track record. Matter ($60/year) for social reading."
 slug: "best-read-it-later-apps-2026"
 date: "2026-05-06"
-lastModified: "2026-11-19"
+lastModified: "2026-12-22"
 author: "Fayner Brack"
 keywords: "read it later apps, Pocket alternative, Omnivore alternative, best read it later 2026, Readwise Reader, Instapaper, Karakeep, Wallabag, Raindrop, Matter, Readplace"
 ---
@@ -56,14 +56,14 @@ I built Readplace after 10 years of maintaining a personal reading system that I
 
 The code is source-available, so you can read every line that touches your data. Readplace is younger than most options here and still adding features. What it does today, it does well.
 
-The part that matters most after watching Pocket and Omnivore die: the subscription is the entire funding source. No ads, no investors, no data selling. There is no parent company whose shifting priorities can wind it down.
+The part that matters most after watching Pocket and Omnivore die: the subscription is the entire funding source. No in-app ads, no investors, no data selling. There is no parent company whose shifting priorities can wind it down.
 
 **A free plan, no credit card required.** [Current plans are on the home page](/?utm_source=blog-best-read-it-later-apps-2026&utm_medium=internal&utm_content=pricing#pricing). If you don't upgrade, nothing is charged. The account stays on the free plan, everything you saved stays readable, and you can keep saving within daily limits.
 
 ### Strengths
 
 - AI TL;DR summaries are included on every plan, the free one too. There is no upsell tier to reach them.
-- Hosted in Australia under the Australian Privacy Act, with no third-party tracking scripts and no third-party analytics in the app.
+- Readplace hosts accounts and saved articles in Sydney under the Australian Privacy Act. In Australia, Readplace may automatically [report first visits that start on the EPUB converter to Meta](/privacy#ad-measurement) for ads. You can [turn off future reports](/privacy#ad-measurement).
 - Source-available, so you can audit the code that handles your data.
 - No card and no billing cliff: 14 days with the full product, then the free plan, with daily limits on new saves.
 

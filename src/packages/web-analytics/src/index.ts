@@ -120,3 +120,8 @@ export {
 	type RecordUngatedEvent,
 } from "./record-audience-event";
 export { emailTrackedUrl } from "./email-tracked-url";
+export {
+	createMetaEpubCandidateMiddleware,
+	MetaEpubCreativeSchema,
+	type MetaEpubCandidate,
+} from "./meta-epub-candidate.middleware";

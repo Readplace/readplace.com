@@ -91,9 +91,9 @@ function collectReferencedEvents(queries: readonly string[]): Set<string> {
 }
 
 describe("buildAnalyticsDashboardBody — drift prevention", () => {
-	it("emits 70 widgets (7 traffic+audience, 3 conversions, 3 imports+medium, 3 subscriptions, 2 view-funnel, 1 internal-clicks, 5 save-funnel, 1 summary-engagement, 2 audience-device, 1 errors, 3 homepage, 1 landing-path-signups, 1 arm-tier-signups, 2 page-depth, 1 blog-traffic, 2 signup-form, 2 checkout-funnel, 1 paid-conversions, 1 oauth-client-acquisition, 1 save-refusals, 2 public-reader-controls, 1 public-save-limit-funnel, 1 epub-downloads, 5 queue-digest, 3 key-event-counters, 2 gmail-failure-counters, 1 gmail-failures-by-reason, 1 deepseek-cost, 1 checkout-by-source-and-offer, 1 activation-threshold, 1 trial-emails, 1 keep-offer, 3 highlights, 1 highlights-reanchored, 1 logged-out-highlights, 1 highlights-copied, 1 highlights-shared) — adding or dropping one without updating this count is a deliberate signal to review the dashboard's scope", () => {
+	it("emits 72 widgets (7 traffic+audience, 3 conversions, 3 imports+medium, 3 subscriptions, 2 view-funnel, 1 internal-clicks, 5 save-funnel, 1 summary-engagement, 2 audience-device, 1 errors, 3 homepage, 1 landing-path-signups, 1 arm-tier-signups, 2 page-depth, 1 blog-traffic, 2 signup-form, 2 checkout-funnel, 1 paid-conversions, 1 oauth-client-acquisition, 1 save-refusals, 2 public-reader-controls, 1 public-save-limit-funnel, 1 epub-downloads, 2 paid EPUB campaign, 5 queue-digest, 3 key-event-counters, 2 gmail-failure-counters, 1 gmail-failures-by-reason, 1 deepseek-cost, 1 checkout-by-source-and-offer, 1 activation-threshold, 1 trial-emails, 1 keep-offer, 3 highlights, 1 highlights-reanchored, 1 logged-out-highlights, 1 highlights-copied, 1 highlights-shared) — adding or dropping one without updating this count is a deliberate signal to review the dashboard's scope", () => {
 		const body = buildBody();
-		expect(body.widgets).toHaveLength(70);
+		expect(body.widgets).toHaveLength(72);
 	});
 
 	it.each([
@@ -617,14 +617,6 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 					"Counts EPUB downloads whose images the embed budget dropped, read with an ad-hoc Logs Insights query. The reader still gets a complete 200 download, so no widget watches it; these used to be logError rows in /readplace/errors.",
 			},
 			{
-				event: ANALYTICS_EVENTS.epubBookStarted,
-				reason: "Counts books started from several links on /view/book, read with a Logs Insights query 30 days after the several-links EPUB book ships.",
-			},
-			{
-				event: ANALYTICS_EVENTS.epubBookDownloaded,
-				reason: "Counts several-link EPUB book downloads and what each left out, read with the same Logs Insights query as epub_book_started.",
-			},
-			{
 				event: ANALYTICS_EVENTS.epubSent,
 				reason:
 					"Counts Send to Kindle and Email me the EPUB presses by destination and outcome, read with an ad-hoc Logs Insights query for the launch measurement 28 days after release.",
@@ -635,7 +627,7 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 			},
 		];
 		const queryOnly = new Set(queryOnlyEvents.map((e) => e.event));
-		expect(queryOnly.size).toBe(5);
+		expect(queryOnly.size).toBe(3);
 		const declared = [
 			...Object.values(ANALYTICS_EVENTS),
 			...Object.values(CONVERSION_EVENTS),
@@ -958,6 +950,36 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 		expect(q).toContain(SUBSCRIPTION_EVENTS.checkoutCompleted);
 		expect(q).toContain("stats count_distinct(user_id) as users by bin(1d), event, paid_now");
 		expect(q).not.toContain(SUBSCRIPTION_EVENTS.checkoutStarted);
+	});
+
+	it("counts each first-visit Meta EPUB browser once per milestone, even with repeated polls and downloads", () => {
+		const visits = widgetQueries().find((q) => q.includes("as books_downloaded"));
+		expect(visits).toContain('event = "pageview" and meta_epub_candidate = 1');
+		expect(visits).toContain("and ispresent(referrer_host)");
+		expect(visits).toContain('path = "/article-to-epub"');
+		expect(visits).toContain('utm_source = "meta" and utm_medium = "paid_social" and utm_campaign = "epub_01"');
+		expect(visits).toContain('utm_content in ["try-epub","try-epub-book"]');
+		expect(visits).toContain('event = "epub_ready"');
+		expect(visits).toContain('event = "epub_book_started"');
+		expect(visits).toContain('event = "epub_downloaded"');
+		expect(visits).toContain('event = "epub_book_downloaded"');
+		expect(visits).toContain("by visitor_id | filter ispresent(creative)");
+		expect(visits).toContain("by creative");
+		expect(visits).not.toContain("fbclid");
+	});
+
+	it("joins the Meta EPUB signup to activation and real charges by user, then to its first landing by browser", () => {
+		const accounts = widgetQueries().find((q) => q.includes("as paying_visitors"));
+		expect(accounts).toContain('event = "pageview" and meta_epub_candidate = 1');
+		expect(accounts).toContain("and ispresent(referrer_host)");
+		expect(accounts).toContain('event = "user_created" and landing_path = "/article-to-epub"');
+		expect(accounts).toContain('utm_source = "meta" and utm_medium = "paid_social" and utm_campaign = "epub_01"');
+		expect(accounts).toContain('event = "activation_threshold_reached"');
+		expect(accounts).toContain('event = "charge_succeeded"');
+		expect(accounts).toContain('event in ["checkout_completed","resubscribe_completed"] and paid_now = true');
+		expect(accounts).toContain("by coalesce(user_id, visitor_id) as identity_key");
+		expect(accounts).toContain("by browser_id | filter ispresent(creative)");
+		expect(accounts).toContain("by creative");
 	});
 
 	it("widget positions do not overlap so every chart is visible side-by-side, not stacked", () => {

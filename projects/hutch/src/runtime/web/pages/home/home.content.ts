@@ -263,8 +263,8 @@ export function homeContent() {
 			assurances: [
 				"Export a list of every article you saved, as JSON, anytime — even after you cancel.",
 				"Stop paying and the account moves to the free plan instead of going dark — every saved article stays readable, and saving keeps working within daily limits.",
-				"No venture capital, no ads — revenue comes from subscriptions.",
-				"Hosted in Sydney under the Australian Privacy Act. No 3rd-party trackers, no data resale.",
+				"Subscriptions fund Readplace. No venture capital or in-app ads.",
+				"Readplace stores accounts and saved articles in Sydney and never sells your data.",
 			],
 			sourceLead: "The code is",
 			sourceLink: {
@@ -316,12 +316,12 @@ export function homeContent() {
 				{
 					question: "Where does my data live?",
 					answer:
-						"Accounts and saved articles are stored on AWS in Sydney, under the Australian Privacy Act. Article text is sent to an AI provider to write summaries. No data resale.",
+						"Accounts and saved articles are stored on AWS in Sydney, under the Australian Privacy Act. Article text is sent to an AI provider to write summaries. In Australia, Readplace may automatically tell Meta about a first visit to Readplace that starts on the EPUB converter. Meta may process those reports overseas. You can turn off sharing on the privacy policy page.",
 				},
 				{
 					question: "Who runs Readplace?",
 					answer:
-						"Fayner Brack is the Founder & CEO. Readplace has no venture capital, runs no ads and sells no data; revenue comes from subscriptions. The code is source-available on GitHub.",
+						"Fayner Brack is the Founder & CEO. Subscriptions fund Readplace. It has no venture capital, shows no ads in the app and doesn't sell your data. The code is source-available on GitHub.",
 				},
 			] as const satisfies readonly HomeFaqEntry[],
 		},

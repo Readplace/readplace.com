@@ -76,6 +76,8 @@ import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import { type EffectiveAccess, initGetEffectiveAccess, isDailyLimited } from "@packages/subscription-access";
 
 interface TestAppOverrides {
+	sendMetaConversion?: Parameters<typeof createApp>[0]["sendMetaConversion"];
+	metaEpubEnrollment?: Parameters<typeof createApp>[0]["metaEpubEnrollment"];
 	readBookSection?: Parameters<typeof createApp>[0]["readBookSection"];
 	readBookHighlightSource?: Parameters<typeof createApp>[0]["readBookHighlightSource"];
 	readArticleContent?: Parameters<typeof createApp>[0]["readArticleContent"];

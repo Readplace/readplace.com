@@ -114,6 +114,15 @@ function runMiddlewareEmailClicks(req: Partial<Request>, res: Response & EventEm
 }
 
 describe("createAnalyticsMiddleware", () => {
+	it("marks a paid EPUB candidate without recording the Meta click identifier", () => {
+		const req = createReq({ path: "/article-to-epub", query: { fbclid: "private-click" } });
+		const [event] = runMiddleware(req, createRes(200), undefined, () => {
+			req.metaEpubCandidate = { source: "meta", creative: "seven_tabs", fbclid: "private-click" };
+		});
+		expect(event.meta_epub_candidate).toBe(1);
+		expect(JSON.stringify(event)).not.toContain("private-click");
+	});
+
 	it("absent UTM/referrer keys are dropped from the emitted JSON — extractQueryString returns undefined (not null) so JSON.stringify omits the key; null would serialize as \"utm_source\":null and waste ~80 bytes on every no-UTM pageview", () => {
 		const [event] = runMiddleware(createReq({ path: "/queue" }), createRes(200));
 		const serialized = JSON.stringify(event);

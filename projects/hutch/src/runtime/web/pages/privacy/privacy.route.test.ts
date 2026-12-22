@@ -83,6 +83,30 @@ describe("GET /privacy", () => {
 		expect(section.textContent).toContain("unless another reader has saved the same page");
 	});
 
+	it("explains automatic ad reporting and lets visitors opt out on the policy itself", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+		const section = new JSDOM(response.text).window.document.querySelector("#ad-measurement");
+		assert(section, "the privacy page must carry the ad-measurement anchor");
+		expect(section.textContent).toContain("first visit");
+		expect(section.textContent).toContain("automatically");
+		expect(section.textContent).toContain("Google Search");
+		expect(section.textContent).toContain("IP address");
+		expect(section.textContent).toContain("Global Privacy Control");
+		expect(section.textContent).not.toContain("only if you agree");
+		expect(section.textContent).toContain("Meta’s Conversions API");
+		expect(section.textContent).toContain("7 days");
+		expect(section.textContent).toContain("the link you paste");
+		expect(response.headers["cache-control"]).toContain("no-store");
+		const form = section.querySelector("form[method='post'][hx-boost='false']");
+		assert(form);
+		const action = form.getAttribute("action");
+		assert(action);
+		expect(new URL(action, TEST_APP_ORIGIN).pathname).toBe("/privacy");
+		expect(form.querySelector('button[name="choice"][value="revoke"]')).not.toBeNull();
+		expect(response.text).not.toContain("does not use third-party analytics");
+	});
+
 	it("names the homepage experiment cookie among the first-party cookies", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
@@ -125,7 +149,7 @@ describe("GET /privacy", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("Last updated: 13 December 2026");
+		expect(response.text).toContain("Last updated: 22 December 2026");
 	});
 
 	it("lists a file a signed-in reader uploads among the data Readplace collects", async () => {

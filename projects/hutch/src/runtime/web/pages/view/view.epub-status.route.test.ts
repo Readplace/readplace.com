@@ -155,6 +155,29 @@ describe("GET /view/epub-status", () => {
 		expectSubmitButton(status.action);
 	});
 
+	it("records only the ready response for the visitor, without the submitted link", async () => {
+		const { harness, fixture, summary } = buildHarness();
+		await seedReadyArticle(fixture);
+		await summary.markSummaryPending({ url: ARTICLE_URL });
+		const agent = request.agent(harness.server);
+		const path = statusPath({ url: ARTICLE_URL, form: "hero", poll: "1" });
+		const waiting = parseStatus(await agent.get(path).set(BROWSER_REQUEST_HEADERS));
+		assert(waiting.pollUrl);
+		summary.markSummaryReady({ url: ARTICLE_URL, summary: "First point.", excerpt: "Blurb." });
+
+		await agent.get(waiting.pollUrl).set(BROWSER_REQUEST_HEADERS).set("Purpose", "prefetch");
+		const ready = parseStatus(await agent.get(waiting.pollUrl).set(BROWSER_REQUEST_HEADERS).set("HX-Request", "true"));
+
+		expect(ready.state).toBe("ready");
+		expect(harness.analytics.events.filter((e) => e.event === "epub_ready")).toEqual([{
+			stream: "analytics",
+			event: "epub_ready",
+			timestamp: expect.any(String),
+			visitor_id: expect.any(String),
+			is_authenticated: 0,
+		}]);
+	});
+
 	it("turns the button into a focused Download EPUB link once the text and the summary are ready", async () => {
 		const { harness, fixture, summary } = buildHarness();
 		await seedReadyArticle(fixture);

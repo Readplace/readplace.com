@@ -10,10 +10,10 @@ import { CREATE_FREE_ACCOUNT, FREE_PLAN_CLOSE, founderLine, SIGNUP_NOTE } from "
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
-	lastModified: "2026-11-19",
+	lastModified: "2026-12-22",
 	title: "Free Read-It-Later App: What the Free Plan Includes | Readplace",
 	description:
-		"Readplace is a free read-it-later app with no card and no ads. See what the free plan includes, where its daily limits are, and what the paid plan adds.",
+		"Readplace is a free read-it-later app with no card and no in-app ads. See what the free plan includes, where its daily limits are, and what the paid plan adds.",
 	keywords:
 		"free read it later app, free read-it-later app, read it later free, free Pocket alternative, free reading list app, read it later app without a subscription",
 	headline: "A free read-it-later app, and what its free plan includes",
@@ -51,7 +51,7 @@ export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
 	mechanismParagraphs: [
 		"Readplace fetches every new save, cleans it into a reader view and writes its TL;DR. The free plan takes a limited number of new saves a day, and the paid plan lifts that limit.",
 		"Opening an article you already saved does none of that work again, so reading is never limited.",
-		"No ads, no 3rd-party trackers and no data resale, on any plan.",
+		"No in-app ads or data resale on any plan.",
 	],
 	comparisons: [],
 	limitsTitle: "What the free plan doesn't include",
@@ -89,7 +89,7 @@ export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
 		},
 		{
 			question: "Does the free plan show ads or sell my data?",
-			answer: "No. Readplace runs no ads, has no 3rd-party trackers and sells no data, on any plan.",
+			answer: "No. Readplace doesn't show ads in the app or sell your data. If your first visit to Readplace starts on the EPUB converter in Australia, Readplace may automatically share that visit with Meta to measure and show ads on Facebook and Instagram. You can turn off sharing on the privacy policy page.",
 		},
 	],
 	offer: {

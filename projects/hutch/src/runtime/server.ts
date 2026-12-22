@@ -1,3 +1,4 @@
+import { initMetaMeasurement, type MetaMeasurement } from "./web/pages/landing-pages/meta-measurement";
 import { READER_HOME_HREF } from "./web/pages/readlist/built-in-readlists";
 import type { RequestResolutionOnView } from "./domain/resolve-on-view/request-resolution-on-view";
 import type { CanRecrawlIssueLinks, RequestIssueLinksOnView } from "./domain/resolve-on-view/request-issue-links-on-view";
@@ -259,6 +260,7 @@ import { Logger, type LogError } from "@packages/logger";
 import {
 	type AnalyticsEvent,
 	createClickAttributionMiddleware,
+	createMetaEpubCandidateMiddleware,
 	initRecordAudienceEvent,
 	type RecordUngatedEvent,
 	createVisitorIdMiddleware,
@@ -445,7 +447,7 @@ import "./web/session.types";
 
 export const PORT = requireEnv("PORT");
 
-export interface AppDependencies {
+export interface AppDependencies extends MetaMeasurement {
 	readerSectionThresholdBytes: number;
 	recordEngagementActivity: RecordEngagementActivity;
 	validateSaveableUrl: ValidateSaveableUrl;
@@ -792,8 +794,17 @@ export function createApp(dependencies: AppDependencies): Express {
 		},
 	};
 	const ownHost = new URL(appOrigin).hostname;
-	const recordAnalyticsEvent = initRecordAudienceEvent({ logger: analytics });
-	const recordConversionEvent = initRecordAudienceEvent({ logger: conversionLogger });
+	const campaign = initMetaMeasurement(dependencies);
+	const recordAnalytics = initRecordAudienceEvent({ logger: analytics });
+	const recordConversion = initRecordAudienceEvent({ logger: conversionLogger });
+	const recordAnalyticsEvent = (req: Request, event: AnalyticsEvent) => {
+		recordAnalytics(req, event);
+		campaign.observe(req, event);
+	};
+	const recordConversionEvent = (req: Request, event: ConversionEvent) => {
+		recordConversion(req, event);
+		campaign.observe(req, event);
+	};
 	const recordSubscriptionEvent = initRecordAudienceEvent({ logger: subscriptionLogger });
 	const emitLifecycleEmailSent = initEmitLifecycleEmailSent({ logger: funnelLogger, now: providers.now });
 	const recordUngatedAnalyticsEvent: RecordUngatedEvent<AnalyticsEvent> = (event) => analytics.info(event);
@@ -1006,6 +1017,7 @@ export function createApp(dependencies: AppDependencies): Express {
 		now: deps.now,
 	});
 	app.use(resolveVerificationStatus);
+	app.use(createMetaEpubCandidateMiddleware({ ownHost }));
 	app.use(requireNotAgeLocked);
 
 	const markExtensionInstalled = initMarkExtensionInstalled({ secureCookies });
@@ -1294,14 +1306,18 @@ export function createApp(dependencies: AppDependencies): Express {
 			sendComponent(
 				req,
 				res,
-				Base(LandingPage({ slug, staticBaseUrl }), await buildBannerState(req)),
+				Base(LandingPage({ slug, staticBaseUrl, measurement: campaign.prepare(req, res) }), await buildBannerState(req)),
 			);
 		});
 	}
 
+	app.post("/article-to-epub/pageview", campaign.pageview);
+
 	app.get("/privacy", async (req: Request, res: Response) => {
-		sendComponent(req, res, Base(PrivacyPage(), await buildBannerState(req)));
+		res.set("Cache-Control", "private, no-store");
+		sendComponent(req, res, Base(PrivacyPage(await campaign.reportingStatus(req)), await buildBannerState(req)));
 	});
+	app.post("/privacy", campaign.optOut);
 
 	app.get("/support", async (req: Request, res: Response) => {
 		sendComponent(req, res, Base(SupportPage(), await buildBannerState(req)));

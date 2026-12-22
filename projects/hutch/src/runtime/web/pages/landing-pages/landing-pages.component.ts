@@ -87,6 +87,7 @@ function renderProof(proof: LandingPageProof, staticBaseUrl: string) {
 
 export function LandingPage(params: {
 	slug: LandingPageSlug;
+	measurement?: "first" | "returning";
 	staticBaseUrl: string;
 }): PageBody {
 	const { slug, staticBaseUrl } = params;
@@ -122,6 +123,8 @@ export function LandingPage(params: {
 
 	const content = render(TEMPLATE, {
 		...page,
+		reportLanding: params.measurement === "first",
+		returning: params.measurement === "returning",
 		formSection,
 		proof: renderProof(page.proof, staticBaseUrl),
 		heroActions,

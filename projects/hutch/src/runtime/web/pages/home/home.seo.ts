@@ -154,7 +154,7 @@ export function buildHomeSeo(input: {
 					"Auto dark mode following system preference",
 					"OAuth 2.0 with PKCE authentication",
 					"Data hosted in Sydney, Australia under Australian Privacy Act",
-					"No third-party tracking, no ads, no third-party analytics",
+					"No in-app ads or data resale",
 					"Export of every saved article as a JSON list, at any time, even after cancellation",
 				],
 				review: {

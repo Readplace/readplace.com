@@ -26,7 +26,7 @@ function isPrefetch(req: Request): boolean {
 	return purpose.includes("prefetch");
 }
 
-function isTopLevelNavigation(req: Request): boolean {
+export function isTopLevelNavigation(req: Request): boolean {
 	if (req.get("sec-fetch-mode") !== "navigate") return false;
 	if (req.get("sec-fetch-dest") !== "document") return false;
 	return true;

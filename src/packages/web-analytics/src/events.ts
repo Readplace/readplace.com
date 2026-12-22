@@ -51,6 +51,8 @@ export const ANALYTICS_EVENTS = {
 	mcpSessionInitialized: "mcp_session_initialized",
 	mcpToolsListed: "mcp_tools_listed",
 	oauthTokenRevoked: "oauth_token_revoked",
+	epubReady: "epub_ready",
+	epubDownloaded: "epub_downloaded",
 	epubImagesOverBudget: "epub_images_over_budget",
 	epubBookStarted: "epub_book_started",
 	epubBookDownloaded: "epub_book_downloaded",

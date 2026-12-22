@@ -10,7 +10,7 @@ export const enUS = {
 	},
 	trialReminderEmail: {
 		subject: "your Readplace trial ends in {days} days",
-		noAds: "Readplace has no venture capital and runs no ads. A subscription covers the running expenses.",
+		noAds: "Readplace has no venture capital and shows no ads in the app. A subscription covers the running expenses.",
 		ifNot:
 			"If it hasn't, no action needed. Either way, I'd genuinely like to know what would make it worth keeping: just reply. I respond to all replies personally.",
 		title: "Your Readplace trial ends soon",

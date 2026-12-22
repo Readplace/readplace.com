@@ -97,6 +97,7 @@ export function createAnalyticsMiddleware(deps: {
 				timestamp: deps.now().toISOString(),
 				path,
 				...extractPageviewUtm(req),
+				...(req.metaEpubCandidate ? { meta_epub_candidate: 1 as const } : {}),
 				referrer_host: extractReferrerHost(req),
 				medium_post_id: extractMediumPostId(req),
 				experiment: exposure?.experiment,

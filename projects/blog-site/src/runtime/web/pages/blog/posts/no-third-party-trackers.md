@@ -1,19 +1,20 @@
 ---
-title: "How Readplace Measures Its Site Without Third-Party Trackers"
-description: "Readplace runs no Google Analytics, no ad pixels, and no tracking scripts. It measures traffic with a salted IP hash and two anonymous first-party cookies that stay on its own servers."
-excerpt: "A salted IP hash and 2 anonymous first-party cookies stand in for Google Analytics and ad pixels."
-tldr: "Readplace runs no third-party analytics. No Google Analytics, no ad pixels, no tracking scripts from other companies. It measures traffic two ways. A salted one-way hash of your IP counts visitors in the server logs. Two anonymous first-party cookies connect a first visit to a first saved article. Both stay on Readplace's own servers. A read-it-later app holds a private record of what you read, so the measurement matches that promise."
+title: "How Readplace Counts Visits and Measures EPUB Ads"
+description: "How Readplace counts visits, when it sends EPUB converter events to Meta in Australia and how to turn sharing off."
+excerpt: "What Readplace counts on its own servers and what it sends to Meta for EPUB ads in Australia."
+tldr: "Readplace counts visits with a salted IP hash. In Australia, it may also report a first visit that starts on the EPUB converter to Meta automatically. This can happen even if you came directly or from Google Search. You can turn off future reports on the privacy policy page."
 slug: "no-third-party-trackers"
 date: "2026-06-04"
+lastModified: "2026-12-22"
 author: "Fayner Brack"
-keywords: "privacy read it later, no third-party trackers, no Google Analytics, first-party analytics, anonymous cookie, Pocket alternative privacy, cookieless analytics, read it later privacy"
+keywords: "privacy read it later, no Google Analytics, first-party analytics, anonymous cookie, Pocket alternative privacy, cookieless analytics, read it later privacy"
 ---
 
 Open the network tab on most apps and you find a crowd. Google Analytics, a few ad pixels, a session recorder, tag managers that load more tags, and each one ships a little of your behaviour to a company you did not pick.
 
 Open the same tab on Readplace and the list is short.
 
-The app loads its own code, one web font from a public CDN, one login cookie, two measurement cookies, and not much beyond that.
+One thing the network tab can't show is what a server sends to another server. That matters for Readplace's EPUB ads in Australia.
 
 A read-it-later app sees what you save. Your readlist is a record of what you worry about, what you want to learn, and the things you keep to yourself. That list deserves better than an ad network.
 
@@ -25,9 +26,9 @@ The first tool is a salted hash.
 
 Take a visitor's IP address, mix in a secret that lives only on the server, run it through SHA-256, and keep 16 characters of the result.
 
-The same IP makes the same short string. So I can tell 100 real readers from 3 people hitting refresh, without storing anyone's address.
+The same IP makes the same short string. That gives me a rough count of distinct visitors without putting the address in the visitor count.
 
-The hash runs one way, which means the logs cannot turn back into an IP, and the secret stays on the server. It counts the visit and forgets who you are.
+The visitor count uses the hash. The separate reports for EPUB ads described below include the IP address itself.
 
 ## Two cookies link a first visit to a first save
 
@@ -39,11 +40,25 @@ So I added two cookies. One holds a random id and nothing else, with no name, no
 
 They set on your device, they report back only to Readplace, and together they show me the path from first visit to first save.
 
-Those cookies are first-party. They do not ride along to other sites, and they do not feed an ad profile anywhere.
+Those cookies are first-party. Your browser sends them to Readplace.
+
+## What Readplace sends to Meta
+
+In Australia, Readplace may automatically tell Meta about your visit if the first page you open on readplace.com is the EPUB converter. This applies when you open it directly, arrive from Google Search or follow a paid Readplace ad on Facebook or Instagram. Readplace uses the reports to measure those ads and show you Readplace ads again.
+
+Readplace skips this if you're signed in or it recognizes a previous visit to any page on the site. A different browser or device, or cleared or expired cookies, can make you look new.
+
+A first-party cookie links events for up to 7 days from that visit. Readplace may report the visit, when an EPUB is ready, when it sends the file to your browser and when you create an account. It reports each event at most once and sends no other page views.
+
+Readplace sends reports through Meta's Conversions API. No Meta JavaScript loads in your browser. Reports include the event name, time and ID, the public converter or signup address, your IP address, your browser's user agent and, for a Meta ad, the click ID. Readplace leaves out your email address, the link you paste, article titles and text, search terms and reading history.
+
+Meta may match the reports to your account, personalize ads and process the data overseas, including in the United States. Readplace stops sending reports after 7 days. Meta sets its own retention period.
+
+You can [turn off future reports](/privacy#ad-measurement) and still use the converter. A separate first-party cookie remembers that choice for a year. Readplace also respects Global Privacy Control and Do Not Track. Turning off sharing can't recall earlier reports or immediately remove you from an ad audience. See the [privacy policy](/privacy#ad-measurement) for details.
 
 ## The short list I hold
 
-Here is the full list of what loads in your browser on a Readplace page: the app's own code, the Inter web font from Google Fonts, one session cookie to keep you logged in, two anonymous cookies to measure the funnel, and a few functional cookies that remember things like a banner you dismissed or a save you started before signing in. The icons are inline SVG in the page itself, so they come from the same server as everything else.
+Here is what usually loads in your browser on a Readplace page: the app's own code, the Inter web font from Google Fonts, one session cookie to keep you logged in, two first-party cookies to measure the path to a first save, and a few functional cookies that remember things like a banner you dismissed or a save you started before signing in. The icons are inline SVG in the page itself, so they come from the same server as everything else.
 
 That leaves the font as the only thing on the list I do not serve myself. It used to have company. The small library that powers the interface came from a public CDN until I moved it onto Readplace's own servers, which took one request off the list and one company off the set of people who can see that you loaded a page here.
 
@@ -55,6 +70,6 @@ Plenty of reading apps promise privacy on the marketing page, then load Google A
 
 You do not have to take my word for any of this.
 
-Open your browser's developer tools, load readplace.com, and read the network and cookie tabs. Count what loads, and count what gets set.
+Open your browser's developer tools, load readplace.com, and read the network and cookie tabs. You can see what loads and which cookies are set. The reports to Meta travel directly from Readplace's server, so they won't appear here.
 
 Then start a readlist and watch how little it costs you to do that. Save your first article at [readplace.com](/?utm_source=blog-no-third-party-trackers&utm_medium=internal&utm_content=home).

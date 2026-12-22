@@ -28,7 +28,7 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 	titleLead: "Turn any web page into an ",
 	titleHighlight: "EPUB",
 	titleTail: ".",
-	lede: "Paste a link and press Convert to EPUB. Readplace reads the page, and the same button turns into Download EPUB, right here. The file carries the text, the images and an AI TL;DR ahead of the article. No account, no extension.",
+	lede: "Get a free EPUB without signing up.",
 	ogImageAlt: "Readplace, turning a web article into an EPUB file for an e-reader.",
 	primaryAction: {
 		key: "try-epub",

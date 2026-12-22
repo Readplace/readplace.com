@@ -167,6 +167,13 @@ describe("GET /view/<url>?format=<download>", () => {
 		expect(staleChecks).toEqual([]);
 		expect(harness.analytics.events.filter((e) => e.event === "view_opened")).toEqual([]);
 		expect(harness.analytics.events.filter((e) => e.event === "epub_images_over_budget")).toEqual([]);
+		expect(harness.analytics.events.filter((e) => e.event === "epub_downloaded")).toEqual([{
+			stream: "analytics",
+			event: "epub_downloaded",
+			timestamp: expect.any(String),
+			visitor_id: expect.any(String),
+			is_authenticated: 0,
+		}]);
 		expect(lastViewCookie(response)).toBeUndefined();
 	});
 
@@ -229,6 +236,7 @@ describe("GET /view/<url>?format=<download>", () => {
 
 		expect(response.status).toBe(200);
 		expect(overBudgetEvents(harness.analytics.events)).toEqual([]);
+		expect(harness.analytics.events.filter((e) => e.event === "epub_downloaded")).toEqual([]);
 	});
 
 	it("counts a signed-in reader's capped download as authenticated", async () => {
@@ -244,6 +252,9 @@ describe("GET /view/<url>?format=<download>", () => {
 		const events = overBudgetEvents(harness.analytics.events);
 		assert.equal(events.length, 1, "exactly one epub_images_over_budget");
 		expect(events[0].is_authenticated).toBe(1);
+		expect(harness.analytics.events).toContainEqual(expect.objectContaining({
+			event: "epub_downloaded", visitor_id: events[0].visitor_id, is_authenticated: 1,
+		}));
 	});
 
 	it("opens the EPUB with the title, site name and parsed excerpt while the summary is pending", async () => {
@@ -320,6 +331,16 @@ describe("GET /view/<url>?format=<download>", () => {
 			["p", "Read the Web, not the Slop."],
 			["p", "Made with Readplace · readplace.com"],
 		]);
+	});
+
+	it("does not count HEAD or a cache validation without a response body as a download", async () => {
+		const { harness, fixture } = buildDownloadHarness();
+		await seedReadyArticle(fixture);
+
+		await request(harness.server).head(EPUB_PATH).set(BROWSER_REQUEST_HEADERS).expect(200);
+		await request(harness.server).get(EPUB_PATH).set(BROWSER_REQUEST_HEADERS).set("If-None-Match", "*").expect(304);
+
+		expect(harness.analytics.events.filter((e) => e.event === "epub_downloaded")).toEqual([]);
 	});
 
 	it("does not build a download requested by a browser prefetch", async () => {

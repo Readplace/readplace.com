@@ -1,3 +1,4 @@
+import { withMetaDelivery } from "./meta-delivery";
 import type { Handler } from "aws-lambda";
 import type { Request, Response } from "express";
 import express from "express";
@@ -50,4 +51,5 @@ const application = express()
 	.use(app)
 	.use(logAndRespondOnError({ logger, now: () => new Date() }));
 
-export const handler: Handler = serverless(application, { binary: ["application/epub\\+zip"] });
+const serve = serverless(application, { binary: ["application/epub\\+zip"] });
+export const handler: Handler = (event, context) => withMetaDelivery(() => serve(event, context));
