@@ -33,7 +33,7 @@ class H2StreamEndedWithoutResponse extends Error {
  * before the connection opens.
  */
 export function initFetchH2(deps: { lookup: SocketLookup; assertHostAllowed: AssertHostAllowed }): FetchH2 {
-	const connectOptions = { lookup: deps.lookup };
+	const connectOptions = { lookup: deps.lookup, settings: { enablePush: false } };
 	const h2SingleHop: FetchH2 = async (url, init) => {
 		const parsed = new URL(url);
 		deps.assertHostAllowed(parsed.hostname);
@@ -97,7 +97,6 @@ function h2Request(
 			resolve({ ...response, body: Buffer.concat(chunks) });
 			/* c8 ignore next -- V8 block-coverage phantom: the range between this listener's closing brace and the next statement gets a spurious zero-count sub-range even though every h2 response reaches it; see bcoe/c8#319 and https://v8.dev/blog/javascript-code-coverage */
 		});
-		req.end();
 	});
 }
 

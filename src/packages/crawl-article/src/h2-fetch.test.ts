@@ -51,6 +51,21 @@ describe("fetchH2 — against a local HTTP/2 server", () => {
 		}
 	});
 
+	it("refuses server push, whose streams have no listener to catch a failure", async () => {
+		let pushAllowed: boolean | undefined;
+		const server = await startH2Server((stream) => {
+			pushAllowed = stream.pushAllowed;
+			stream.respond({ ":status": 200, "content-type": "text/html" });
+			stream.end("<html></html>");
+		});
+		try {
+			await fetchH2(`${server.origin}/`);
+			expect(pushAllowed).toBe(false);
+		} finally {
+			await server.close();
+		}
+	});
+
 	it("follows 301 redirects to the final destination", async () => {
 		const server = await startH2Server((stream, headers) => {
 			if (headers[":path"] === "/start") {
