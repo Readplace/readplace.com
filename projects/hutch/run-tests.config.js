@@ -15,8 +15,13 @@ const renderer = {
 };
 
 const maxTestFilesPerShard = 60;
+const sharedMachineMinCores = 16;
+const heavyTasksAllowedAtOnce = 3;
 const cores = os.availableParallelism();
-const concurrentShards = Math.max(1, Math.floor((cores * 80) / 100));
+const concurrentShards =
+  cores >= sharedMachineMinCores
+    ? Math.floor(cores / heavyTasksAllowedAtOnce)
+    : Math.max(1, Math.floor((cores * 80) / 100));
 const testFiles = globSync('dist/**/*.test.js', { cwd: __dirname }).length;
 const jestShards = Math.max(concurrentShards, Math.ceil(testFiles / maxTestFilesPerShard));
 
