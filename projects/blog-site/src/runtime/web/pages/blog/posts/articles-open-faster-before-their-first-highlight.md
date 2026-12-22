@@ -64,8 +64,8 @@ The same day's release took a second trip off the same open. An article's versio
 
 1 read now answers both.
 
-The open's independent reads, the freshness check, the version list, the body, the summary, also start together instead of queueing behind each other.
+The freshness check, the version list and the body now start together instead of queueing behind each other, and so do the crawl status and the summary.
 
 ## Nothing to switch on
 
-Every article already in a queue takes the shorter path on its next open. So does the next page saved at [readplace.com](/?utm_source=blog-articles-open-faster-before-their-first-highlight&utm_medium=internal&utm_content=home), right up until a passage worth keeping gets its mark. Then the map earns its build.
+An unmarked article already in a queue takes the shorter path the next time it's rendered fresh. So does the next page saved at [readplace.com](/?utm_source=blog-articles-open-faster-before-their-first-highlight&utm_medium=internal&utm_content=home), right up until a passage worth keeping gets its mark. Then the map earns its build.
