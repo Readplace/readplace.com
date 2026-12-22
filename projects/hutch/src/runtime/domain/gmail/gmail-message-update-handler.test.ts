@@ -74,6 +74,14 @@ describe("initGmailMessageUpdateHandler", () => {
 		assert.deepEqual(h.published, [{ detailType: "GmailEmailUpdateDeferred", detail: { ...fact, reason: "permission-required" } }]);
 	});
 
+	it("retries an update another worker has claimed without logging an error", async () => {
+		const h = handlerWith(async () => ({ kind: "claimed-elsewhere" }));
+
+		assert.deepEqual(await run(h.handler, [markBody]), { batchItemFailures: [{ itemIdentifier: "m-0" }] });
+		assert.deepEqual(h.published, []);
+		assert.deepEqual(h.logs.map(({ level }) => level), ["info"]);
+	});
+
 	it("publishes a recorded failure", async () => {
 		const h = handlerWith(async () => ({ kind: "failed", reason: "ambiguous-original" }));
 

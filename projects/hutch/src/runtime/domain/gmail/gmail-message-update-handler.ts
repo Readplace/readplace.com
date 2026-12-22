@@ -67,6 +67,11 @@ export function initGmailMessageUpdateHandler(deps: {
 					logger.info("[gmail-message-update] update no longer eligible", fact);
 					continue;
 				}
+				if (outcome.kind === "claimed-elsewhere") {
+					logger.info("[gmail-message-update] another worker holds the claim; retrying after the visibility timeout", { ...fact, messageId: record.messageId });
+					batchItemFailures.push({ itemIdentifier: record.messageId });
+					continue;
+				}
 				if (outcome.kind === "deferred") {
 					await publishEvent(GmailEmailUpdateDeferredEvent, { ...fact, reason: outcome.reason });
 				} else if (outcome.kind === "failed") {

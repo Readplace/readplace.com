@@ -295,7 +295,7 @@ describe("initMarkGmailEmailImported", () => {
 		const stale = { userId: USER, receivedAtMessageId: "unsaved-inbox-message", origin: HISTORY, now: NOW };
 		await h.updates.recordPending(stale);
 		assert(await h.updates.claimPending(stale));
-		await assert.rejects(h.mark(), /another worker/);
+		assert.deepEqual(await h.mark(), { kind: "claimed-elsewhere" });
 		assert.deepEqual(h.opened, []);
 		await h.updates.discardPending(stale);
 		assert.deepEqual(await h.mark(), { kind: "marked" });
@@ -511,7 +511,7 @@ describe("initMarkGmailEmailImported", () => {
 		const h = await harness();
 		const attempts = [h.mark(), h.mark()];
 
-		await assert.rejects(attempts[1], /another worker/);
+		assert.deepEqual(await attempts[1], { kind: "claimed-elsewhere" });
 		assert.deepEqual(await attempts[0], { kind: "marked" });
 		assert.deepEqual(await h.mark(), { kind: "already-marked" });
 		assert.equal(h.fake.calls.filter((call) => call.startsWith("modify")).length, 1);

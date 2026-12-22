@@ -14,7 +14,7 @@ import { GmailUnavailableError, markOriginal } from "./gmail-original-update";
 import type { IsGmailSenderMapped } from "./mark-imported-gate";
 
 export type MarkGmailEmailImportedOutcome =
-	| { kind: "marked" | "already-marked" | "already-read" | "skipped" }
+	| { kind: "marked" | "already-marked" | "already-read" | "skipped" | "claimed-elsewhere" }
 	| { kind: "deferred"; reason: "permission-required" | "account-unavailable" }
 	| { kind: "failed" | "already-failed"; reason: GmailMessageUpdateFailureReason };
 
@@ -73,7 +73,7 @@ export function initMarkGmailEmailImported(deps: {
 		// Claim and bind the durable retry to this verified delivery atomically. A
 		// pre-upgrade pending record can reference another, unsaved inbox message.
 		const claimUntil = await updates.claimPending({ ...input, now: deps.now() });
-		if (claimUntil === undefined) throw new GmailUnavailableError("another worker is processing this Gmail update");
+		if (claimUntil === undefined) return { kind: "claimed-elsewhere" };
 		try {
 			// Record pending work before rechecking the grant so a concurrent reconnect can resume it.
 			const connection = await deps.connections.findConnectionByUserId(userId);
