@@ -20,6 +20,7 @@ function viaSegmentOf(readerProvenance: ReaderProvenance | undefined): string[] 
 	hash.update(via.label);
 	hash.update("|");
 	hash.update(via.sender?.address ?? "");
+	if (via.emailHref !== undefined) hash.update(`|${via.emailHref}`);
 	return [hash.digest("hex").slice(0, 16)];
 }
 

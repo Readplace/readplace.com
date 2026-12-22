@@ -714,6 +714,14 @@
   text-overflow: ellipsis;
 }
 
+a.article-body__provenance {
+  white-space: normal;
+}
+
+a.article-body__provenance .article-body__fact-label {
+  overflow-wrap: anywhere;
+}
+
 .article-body__site svg {
   color: var(--fact-site);
 }
@@ -738,11 +746,13 @@
   display: none;
 }
 
+a.article-body__provenance,
 .article-body__original {
   text-decoration: none;
   transition: color 0.15s ease;
 }
 
+a.article-body__provenance:hover,
 .article-body__original:hover {
   color: var(--primary-text);
 }

@@ -21,10 +21,11 @@ export function initResolveReaderProvenances(deps: { detectNewsletters: DetectNe
 		const detection = await deps.detectNewsletters(forwardable);
 		if (detection.status === "unavailable") return [...provenances];
 		return provenances.map((provenance, index) => {
+			if (provenance?.kind !== "email") return provenance;
 			const sender = senders[index];
 			if (sender === undefined) return provenance;
 			const name = detection.recognized.get(sender)?.name;
-			return name === undefined ? provenance : { kind: "newsletter", name, senderEmail: sender };
+			return name === undefined ? provenance : { kind: "newsletter", name, senderEmail: sender, ...(provenance.delivery === undefined ? {} : { delivery: provenance.delivery }) };
 		});
 	};
 }

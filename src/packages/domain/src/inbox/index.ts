@@ -138,6 +138,7 @@ export {
 	verifiedPublisherDestination,
 } from "./email-link-preview-attempt";
 export { classifyEmailLink } from "./classify-email-link";
+export { emailDeliveryOf } from "./email-delivery";
 export { classifyForwardedEmailLink } from "./classify-forwarded-email-link";
 export type {
 	InboxEmailLinkEntry,

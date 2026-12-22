@@ -47,6 +47,16 @@ describe("initResolveReaderProvenance", () => {
 		});
 	});
 
+	it("keeps which email a named newsletter's save came from", async () => {
+		const delivery = { channel: "gmail", receivedAtMessageId: "2026-12-11T22:26:31.530Z#<issue@tldr.tech>" } as const;
+		assert.deepEqual(await resolve({ kind: "email", senderEmail: "dan@tldr.tech", delivery }), {
+			kind: "newsletter",
+			name: "TLDR",
+			senderEmail: "dan@tldr.tech",
+			delivery,
+		});
+	});
+
 	it("keeps the sender address when the catalog does not name the sender", async () => {
 		assert.deepEqual(
 			await Promise.all([

@@ -502,6 +502,7 @@ describe("initSubmitLinkCommandHandler", () => {
 			body: JSON.stringify({ detail: {
 				scope: "email", userId, receivedAtMessageId: "2026-10-04#gmail-issue", readlist,
 				senderEmail: "letter@example.com", subject: "Weekly articles",
+				delivery: { channel: "gmail", receivedAtMessageId: "2026-10-04#gmail-issue" },
 				links: [{ ordinal: "0000", url: exampleUrl, anchorText: "Story" }],
 			}, time: fixedNow().toISOString() }),
 		})));

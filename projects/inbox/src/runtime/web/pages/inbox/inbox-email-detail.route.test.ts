@@ -242,13 +242,14 @@ function panelCount(doc: ReturnType<typeof parseDoc>): string | null | undefined
 }
 
 describe("Inbox email detail View tab", () => {
-	it("returns 404 for an email the user does not have", async () => {
+	it("shows the not-found page for an email the user does not have, so a saved article's link to a removed email never opens blank", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const agent = await loginAgent(harness.server, harness.auth);
 
 		const response = await agent.get(detailPath);
 
 		expect(response.status).toBe(404);
+		expect(new JSDOM(response.text).window.document.querySelector(".not-found__title")?.textContent).toBe("Page not found");
 	});
 
 	it("renders a received email in a hardened, script-free sandboxed View tab", async () => {

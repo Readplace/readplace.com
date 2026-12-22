@@ -1,4 +1,4 @@
-import { CandidateIdSchema, CrawlFailureReasonSchema, SaveAttemptIdSchema, UserIdSchema } from "@packages/article-state-types";
+import { CandidateIdSchema, CrawlFailureReasonSchema, EmailDeliverySchema, SaveAttemptIdSchema, UserIdSchema } from "@packages/article-state-types";
 import {
 	MediaFailureReasonSchema,
 	MediaInspectionFactsSchema,
@@ -1262,6 +1262,7 @@ export const EmailLinksTriagedEvent = defineEvent({
 			receivedAtMessageId: z.string(),
 			readlist: z.string(),
 			senderEmail: z.string(),
+			delivery: EmailDeliverySchema.optional(),
 			subject: z.string(),
 			links: z.array(TriagedLinkSchema),
 		}),
@@ -1271,6 +1272,7 @@ export const EmailLinksTriagedEvent = defineEvent({
 			receivedAtMessageId: z.string(),
 			readlist: z.string(),
 			senderEmail: z.string(),
+			delivery: EmailDeliverySchema.optional(),
 			subject: z.string(),
 			links: z.tuple([TriagedLinkSchema]),
 		}),
@@ -1288,6 +1290,7 @@ export const SaveEmailIssueCommand = defineEvent({
 		receivedAtMessageId: z.string(),
 		subject: z.string(),
 		senderEmail: z.string(),
+		delivery: EmailDeliverySchema.optional(),
 		senderName: z.string(),
 		issueUrl: z.string(),
 		readlists: z.array(z.string()),

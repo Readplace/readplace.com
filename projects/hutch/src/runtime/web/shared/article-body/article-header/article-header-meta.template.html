@@ -11,10 +11,14 @@
   {{/if}}
   <span class="article-body__fact article-body__read-time{{readTimeEmptyClass}}" data-test-reader-read-time data-test-reader-fact="read-time">{{icon "eye"}}<span>{{readTimeLabel}}</span></span>
   {{#if provenanceLabel}}
+  {{#if provenanceEmailUrl}}
+  <a class="article-body__fact article-body__provenance" href="{{provenanceEmailUrl}}" title="{{provenanceTitle}}" data-test-reader-provenance data-test-reader-fact="provenance">{{{provenanceIconSvg}}}<span class="article-body__fact-label">{{provenanceLabel}}</span></a>
+  {{else}}
   <span class="article-body__fact article-body__provenance{{provenanceFallbackClass}}" title="{{provenanceTitle}}" data-test-reader-provenance-fallback{{#unless provenanceSender}} data-test-reader-provenance data-test-reader-fact="provenance"{{/unless}}>{{{provenanceIconSvg}}}<span class="article-body__fact-label">{{provenanceLabel}}</span></span>
   {{#if provenanceSender}}
   <button class="article-body__fact article-body__provenance sender-popover__trigger" type="button" popovertarget="{{provenancePopoverId}}" title="{{provenanceTitle}}" data-test-reader-provenance data-test-reader-fact="provenance">{{{provenanceIconSvg}}}<span class="article-body__fact-label">{{provenanceLabel}}</span></button>
   <div class="sender-popover" id="{{provenancePopoverId}}" popover="auto" data-test-reader-provenance-sender><span class="sender-popover__name">{{provenanceSender.name}}</span><span class="sender-popover__address">{{provenanceSender.address}}</span></div>
+  {{/if}}
   {{/if}}
   {{/if}}
   {{#if hasOrigin}}

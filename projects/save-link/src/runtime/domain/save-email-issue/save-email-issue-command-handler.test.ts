@@ -22,12 +22,15 @@ const EMAIL_OUTPUT = { receivedAtMessageId: RECEIVED_AT_MESSAGE_ID, outputKey: "
 
 const SAVE_ATTEMPT_ID = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
 
+const EMAIL_DELIVERY = { channel: "gmail", receivedAtMessageId: RECEIVED_AT_MESSAGE_ID };
+
 const COMMAND = {
 	userId: READER,
 	saveAttemptId: SAVE_ATTEMPT_ID,
 	receivedAtMessageId: RECEIVED_AT_MESSAGE_ID,
 	subject: "Employee #1: Yahoo",
 	senderEmail: "dan@tldr.tech",
+	delivery: EMAIL_DELIVERY,
 	senderName: "TLDR",
 	issueUrl: INBOX_PAGE,
 	readlists: ["work"],
@@ -131,11 +134,24 @@ describe("initSaveEmailIssueCommandHandler", () => {
 					publishedOn: "2026-06-24",
 				},
 				estimatedReadTime: 1,
-				provenance: { kind: "email", senderEmail: "dan@tldr.tech" },
+				provenance: { kind: "email", senderEmail: "dan@tldr.tech", delivery: EMAIL_DELIVERY },
 				readlists: ["work"],
 			},
 		]);
 		assert.deepEqual(harness.onboarding, [READER]);
+	});
+
+	it("saves the issue of a message queued before emails recorded how they arrived", async () => {
+		const harness = makeHarness({});
+		const { delivery: _delivery, ...queuedEarlier } = COMMAND;
+
+		const result = await harness.run(queuedEarlier);
+
+		assert.deepEqual(result, { batchItemFailures: [] });
+		assert.deepEqual(
+			harness.saves.map((save) => save.provenance),
+			[{ kind: "email", senderEmail: "dan@tldr.tech" }],
+		);
 	});
 
 	it("saves an issue routed to two readlists into All and both", async () => {

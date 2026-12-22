@@ -1,4 +1,5 @@
-import type { SaveProvenance } from "@packages/domain/article";
+import type { EmailDelivery, SaveProvenance } from "@packages/domain/article";
+import { inboxEmailPath } from "@packages/domain/inbox";
 import { SUPPORTED_CLIENTS } from "@packages/supported-clients";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
@@ -8,12 +9,13 @@ import { CLIENT_ICON_SVG } from "../../client-icons";
 
 const { t } = readerTranslator(hutchReader);
 
-export type ReaderProvenance = SaveProvenance | { kind: "newsletter"; name: string; senderEmail: string };
+export type ReaderProvenance = SaveProvenance | { kind: "newsletter"; name: string; senderEmail: string; delivery?: EmailDelivery };
 
 export interface ProvenanceLabel {
 	label: string;
 	iconSvg?: string;
 	sender?: { name: string; address: string };
+	emailHref?: string;
 }
 
 export function provenanceTitle(label: ProvenanceLabel): string {
@@ -38,6 +40,24 @@ function labelForAssistant(registeredName: string): ProvenanceLabel {
 	return { label: t("articleBody.provenance.via", { name: assistant.displayName }), iconSvg: CLIENT_ICON_SVG[assistant.name] };
 }
 
+function emailLabel(email: { name: string; delivery: EmailDelivery | undefined }): Pick<ProvenanceLabel, "label" | "iconSvg" | "emailHref"> {
+	const { name, delivery } = email;
+	const envelope = iconSvg("envelope");
+	if (delivery === undefined) {
+		return { label: name === "" ? t("articleBody.provenance.email") : t("articleBody.provenance.via", { name }), iconSvg: envelope };
+	}
+	const emailHref = inboxEmailPath(delivery.receivedAtMessageId);
+	if (name === "") return { label: t("articleBody.provenance.email"), iconSvg: envelope, emailHref };
+	return {
+		label:
+			delivery.channel === "gmail"
+				? t("articleBody.provenance.emailFromGmail", { sender: name })
+				: t("articleBody.provenance.emailFromInbox", { sender: name, address: delivery.inboxAddress }),
+		iconSvg: envelope,
+		emailHref,
+	};
+}
+
 export function provenanceLabel(provenance: ReaderProvenance): ProvenanceLabel | undefined {
 	switch (provenance.kind) {
 		case "web":
@@ -52,12 +72,13 @@ export function provenanceLabel(provenance: ReaderProvenance): ProvenanceLabel |
 			return { label: t("articleBody.provenance.founderSeed") };
 		case "client":
 			return labelForClient(provenance.clientName);
-		case "email": {
-			const sender = provenance.senderEmail.trim();
-			return { label: sender === "" ? t("articleBody.provenance.email") : t("articleBody.provenance.via", { name: sender }), iconSvg: iconSvg("envelope") };
-		}
+		case "email":
+			return emailLabel({ name: provenance.senderEmail.trim(), delivery: provenance.delivery });
 		case "newsletter":
-			return { label: t("articleBody.provenance.via", { name: provenance.name }), iconSvg: iconSvg("envelope"), sender: { name: provenance.name, address: provenance.senderEmail } };
+			return {
+				...emailLabel({ name: provenance.name, delivery: provenance.delivery }),
+				sender: { name: provenance.name, address: provenance.senderEmail },
+			};
 		default:
 			return labelForAssistant(provenance.registeredName);
 	}

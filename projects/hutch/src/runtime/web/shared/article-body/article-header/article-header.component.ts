@@ -10,7 +10,7 @@ import {
 	type SiteLabel,
 } from "@packages/domain/article";
 import type { ReadlistSlug } from "@packages/domain/readlist";
-import { render } from "@packages/web-shell";
+import { render, withInternalTracking } from "@packages/web-shell";
 import { type LocalTime, toCalendarDate } from "@packages/web-shell/local-time.format";
 import { type ReaderProvenance, provenanceLabel, provenanceTitle } from "./provenance-label";
 
@@ -74,6 +74,10 @@ function renderMeta(input: ArticleHeaderMetadataInput, oob: boolean): string {
 		provenanceIconSvg: provenance?.iconSvg,
 		provenanceTitle: provenance === undefined ? undefined : provenanceTitle(provenance),
 		provenanceSender: provenance?.sender,
+		provenanceEmailUrl:
+			provenance?.emailHref === undefined
+				? undefined
+				: withInternalTracking(provenance.emailHref, { source: "reader", content: "open-source-email" }),
 		provenanceFallbackClass: provenance?.sender === undefined ? "" : " sender-popover__fallback",
 		provenancePopoverId: PROVENANCE_SENDER_POPOVER_ID,
 		saved: input.saved,

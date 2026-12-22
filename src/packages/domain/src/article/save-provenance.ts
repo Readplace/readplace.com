@@ -1,3 +1,4 @@
+import { type EmailDelivery, EmailDeliverySchema } from "@packages/article-state-types";
 import { z } from "zod";
 
 export const SuggestionAttributionSchema = z.object({
@@ -17,7 +18,7 @@ export type SuggestionAttribution = z.infer<typeof SuggestionAttributionSchema>;
 export const SaveProvenanceSchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("web") }),
 	z.object({ kind: z.literal("client"), clientName: z.string() }), /* 1 */
-	z.object({ kind: z.literal("email"), senderEmail: z.string() }),
+	z.object({ kind: z.literal("email"), senderEmail: z.string(), delivery: EmailDeliverySchema.optional() }),
 	z.object({ kind: z.literal("import") }),
 	z.object({ kind: z.literal("upload") }),
 	z.object({ kind: z.literal("mcp"), registeredName: z.string() }), /* 1 */
@@ -26,6 +27,10 @@ export const SaveProvenanceSchema = z.discriminatedUnion("kind", [
 ]);
 
 export type SaveProvenance = z.infer<typeof SaveProvenanceSchema>;
+
+export function emailProvenance(email: { senderEmail: string; delivery: EmailDelivery }): SaveProvenance {
+	return { kind: "email", senderEmail: email.senderEmail, delivery: email.delivery };
+}
 
 type SaveProvenanceKind = SaveProvenance["kind"];
 

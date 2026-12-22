@@ -1,5 +1,6 @@
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { EventEnvelope } from "@packages/domain/event-envelope";
+import { SaveProvenanceSchema } from "@packages/domain/article";
 import { deriveEmailIssueMetadata, emailIssueArticleUrl, emailIssueReceivedAt } from "@packages/domain/inbox";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { EmailIssueSaveSkippedEvent, EmailOutputSavedToAllEvent, SaveEmailIssueCommand } from "@packages/infra-components";
@@ -56,7 +57,7 @@ export function initSaveEmailIssueCommandHandler(deps: {
 				displayUrl: detail.issueUrl,
 				metadata,
 				estimatedReadTime,
-				provenance: { kind: "email", senderEmail: detail.senderEmail },
+				provenance: SaveProvenanceSchema.parse({ ...detail, kind: "email" }),
 				readlists: detail.readlists.map((readlist) => ReadlistSlugSchema.parse(readlist)),
 				requestedAt,
 				onSavedToAll: async () => {

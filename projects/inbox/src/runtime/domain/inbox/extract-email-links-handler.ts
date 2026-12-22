@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { decodeHtmlEntities } from "@packages/crawl-article";
-import type { SaveAttemptId } from "@packages/domain/article";
+import { type EmailDelivery, emailProvenance, type SaveAttemptId } from "@packages/domain/article";
 import { emailLinkAttemptId, type AutomaticInboxLink } from "./save-inbox-link";
 import { newSaveAttemptId } from "@packages/domain/article";
 import { validateSaveableInboxLink } from "./saveable-inbox-link";
@@ -13,6 +13,7 @@ import {
 	type EmailOutputKey,
 	type EmailOutputSelection,
 	type InboxArticleDestination,
+	emailDeliveryOf,
 	emailMatchBatch,
 	ISSUE_OUTPUT_KEY,
 	linkOutputKey,
@@ -109,6 +110,7 @@ export function initExtractEmailLinksHandler(deps: {
 		receivedAtMessageId: string;
 		readlist: ReadlistSlug;
 		senderEmail: string;
+		delivery: EmailDelivery;
 		subject: string;
 		links: { ordinal: EmailLinkOrdinal; url: string; anchorText: string }[];
 	}) => Promise<void>;
@@ -119,6 +121,7 @@ export function initExtractEmailLinksHandler(deps: {
 		receivedAtMessageId: string;
 		subject: string;
 		senderEmail: string;
+		delivery: EmailDelivery;
 		senderName: string;
 		issueUrl: string;
 		readlists: ReadlistSlug[];
@@ -414,6 +417,7 @@ export function initExtractEmailLinksHandler(deps: {
 				let held = 0;
 				let noticePublished = false;
 				let firstInboxNoticePublished = false;
+				const delivery = emailDeliveryOf(email);
 				const requestedAt = new Date(envelope.time ?? email.receivedAt).toISOString();
 				const saveIssue = (emailOutput: EmailOutputCorrelation) =>
 					publishSaveEmailIssue({
@@ -423,6 +427,7 @@ export function initExtractEmailLinksHandler(deps: {
 						receivedAtMessageId,
 						subject: email.subject,
 						senderEmail: email.senderEmail,
+						delivery,
 						senderName,
 						issueUrl: `${appOrigin}${inboxEmailPath(receivedAtMessageId)}`,
 						readlists: issueReadlists.map(({ readlist }) => readlist),
@@ -433,7 +438,7 @@ export function initExtractEmailLinksHandler(deps: {
 						requestedAt: start > 0 ? email.receivedAt : requestedAt,
 						userId,
 						url: input.url,
-						provenance: { kind: "email", senderEmail: email.senderEmail },
+						provenance: emailProvenance({ senderEmail: email.senderEmail, delivery }),
 						readlist: DEFAULT_READLIST_SLUG,
 						saveTrigger: "automatic",
 						saveAttemptId: emailLinkAttemptId(userId, input.emailOutput),
@@ -580,6 +585,7 @@ export function initExtractEmailLinksHandler(deps: {
 							receivedAtMessageId,
 							readlist,
 							senderEmail: email.senderEmail,
+							delivery,
 							subject: email.subject,
 							links: triagedLinks,
 						});

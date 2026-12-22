@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
 	PROVENANCE_KINDS_KEPT_AGAINST_AUTOMATIC_SAVE,
 	SaveProvenanceSchema,
+	emailProvenance,
 	keepsProvenanceAgainstAutomaticSave,
 	qualifiesForHandPicked,
 	type SaveProvenance,
@@ -54,5 +55,17 @@ describe("Hand Picked sources", () => {
 		expect(qualifiesForHandPicked(undefined)).toBe(false);
 		expect(qualifiesForHandPicked({ kind: "import" })).toBe(false);
 		expect(qualifiesForHandPicked({ kind: "client", clientName: "Chrome" })).toBe(false);
+	});
+});
+
+describe("emailProvenance", () => {
+	it("survives the stored row's parse with the email it came from, leaving out what else the caller held", () => {
+		const delivery = { channel: "gmail", receivedAtMessageId: "2026-12-11T22:26:31.530Z#<issue@example.com>" } as const;
+		const command = { senderEmail: "news@example.com", delivery, subject: "Digest" };
+		assert.deepEqual(SaveProvenanceSchema.parse(emailProvenance(command)), {
+			kind: "email",
+			senderEmail: "news@example.com",
+			delivery,
+		});
 	});
 });

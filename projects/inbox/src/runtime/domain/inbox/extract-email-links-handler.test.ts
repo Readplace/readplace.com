@@ -45,7 +45,8 @@ import type {
 const USER = UserIdSchema.parse("00000000000000000000000000000001");
 const RECEIVED_AT = "2026-06-24T09:00:00.000Z";
 const RAM = `${RECEIVED_AT}#<m@x>`;
-const DIGEST_PROVENANCE = { kind: "email", senderEmail: "news@example.com" };
+const DIGEST_DELIVERY = { channel: "inbox", receivedAtMessageId: RAM, inboxAddress: "in-3f9a2c@read.place" };
+const DIGEST_PROVENANCE = { kind: "email", senderEmail: "news@example.com", delivery: DIGEST_DELIVERY };
 const RAW_KEY = "inbound/ses-msg-1";
 const NOW = "2026-06-24T10:00:00.000Z";
 const WORK = ReadlistSlugSchema.parse("a1b2c3d4");
@@ -1327,6 +1328,7 @@ describe("initExtractEmailLinksHandler", () => {
 					receivedAtMessageId: RAM,
 					readlist: WORK,
 					senderEmail: "news@example.com",
+					delivery: DIGEST_DELIVERY,
 					subject: "Digest",
 					links: [
 						{
@@ -1507,6 +1509,7 @@ describe("initExtractEmailLinksHandler", () => {
 					receivedAtMessageId: RAM,
 					readlist: WORK,
 					senderEmail: "news@example.com",
+					delivery: DIGEST_DELIVERY,
 					subject: "Digest",
 					links: [],
 				},
@@ -1748,6 +1751,7 @@ describe("a Gmail newsletter whose reader keeps the issue", () => {
 				receivedAtMessageId: RAM,
 				subject: "Digest",
 				senderEmail: "news@example.com",
+				delivery: DIGEST_DELIVERY,
 				senderName: "Example News",
 				issueUrl: "https://readplace.com/inbox/2026-06-24T09%3A00%3A00.000Z%23%3Cm%40x%3E",
 				readlists: [WORK],

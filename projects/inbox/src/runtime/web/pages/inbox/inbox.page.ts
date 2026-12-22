@@ -2,7 +2,7 @@ import assert from "node:assert";
 import type { Request, RequestHandler, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
-import { sendComponent } from "@packages/web-shell";
+import { NotFoundPage, sendComponent } from "@packages/web-shell";
 import {
 	type EmailLinkOrdinal,
 	EmailLinkOrdinalSchema,
@@ -10,8 +10,9 @@ import {
 	isCappedAddress,
 	isExcludedLink,
 	parseInboxHighlight,
+	emailDeliveryOf,
 } from "@packages/domain/inbox";
-import { isSubstackVersionedRedirect, newSaveAttemptId, wrapperFamilyOf, newsletterLinksLineOf } from "@packages/domain/article";
+import { type EmailDelivery, emailProvenance, isSubstackVersionedRedirect, newSaveAttemptId, wrapperFamilyOf, newsletterLinksLineOf } from "@packages/domain/article";
 import type { ManualInboxLink } from "../../../domain/inbox/save-inbox-link";
 import {
 	DEFAULT_READLIST_SLUG,
@@ -151,6 +152,7 @@ interface InboxDependencies extends InboxReadlistFitDependencies {
 		receivedAtMessageId: string;
 		readlist: ReadlistSlug;
 		senderEmail: string;
+		delivery: EmailDelivery;
 		subject: string;
 		links: [{ ordinal: EmailLinkOrdinal; url: string; anchorText: string }];
 	}) => Promise<void>;
@@ -348,6 +350,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 				receivedAtMessageId,
 				readlist,
 				senderEmail: email.senderEmail,
+				delivery: emailDeliveryOf(email),
 				subject: email.subject,
 				links: [
 					{
@@ -445,7 +448,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 			receivedAtMessageId,
 		});
 		if (entry === undefined) {
-			res.status(404).type("html").send("");
+			sendComponent(req, res, Base(NotFoundPage({ trackSource: "inbox-not-found" }), await deps.buildBannerState(req)));
 			return;
 		}
 		const activeTab = parseMailTab(req.query.tab);
@@ -734,7 +737,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 			await deps.saveInboxLink({
 				userId,
 				url: submittedLinkUrl(link),
-				provenance: { kind: "email", senderEmail: email.senderEmail },
+				provenance: emailProvenance({ senderEmail: email.senderEmail, delivery: emailDeliveryOf(email) }),
 				readlist: DEFAULT_READLIST_SLUG,
 				personalPickAt,
 				saveTrigger: "manual",
@@ -865,7 +868,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 			});
 			if (verdict === "undo" && current === undefined) return notFound();
 			const saved = await deps.findSavedArticleForLink({ userId, url: link.url });
-			const provenance = { kind: "email" as const, senderEmail: email.senderEmail };
+			const provenance = emailProvenance({ senderEmail: email.senderEmail, delivery: emailDeliveryOf(email) });
 			const removeFromReadlist = async () => {
 				await deps.deleteReadlistArticleByUrl({ userId, readlist, url: saved.resolvedUrl });
 				const remaining = await deps.listUserSavesForUrl({ userId, url: saved.resolvedUrl });

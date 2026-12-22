@@ -63,6 +63,8 @@ export const enUS = {
 			import: "via Import",
 			upload: "via Upload",
 			email: "via Email",
+			emailFromGmail: "From {sender} via Gmail Integration",
+			emailFromInbox: "From {sender} via Inbox Email {address}",
 			connectedApp: "via a connected app",
 			via: "via {name}",
 		},

@@ -32,7 +32,8 @@ const TRIAGED_TIME = "2026-09-23T09:00:00.000Z";
 const WORK = ReadlistSlugSchema.parse("a1b2c3d4");
 const PURPOSE = "Engineering practice: code review, testing, and shipping small changes.";
 const PURPOSE_VERSION = readlistPurposeVersion(PURPOSE);
-const EMAIL_PROVENANCE = { kind: "email", senderEmail: "news@example.com" };
+const EMAIL_DELIVERY = { channel: "inbox", receivedAtMessageId: RAM, inboxAddress: "in-3f9a2c@read.place" };
+const EMAIL_PROVENANCE = { kind: "email", senderEmail: "news@example.com", delivery: EMAIL_DELIVERY };
 
 const TRIAGED = {
 	scope: "email",
@@ -40,6 +41,7 @@ const TRIAGED = {
 	receivedAtMessageId: RAM,
 	readlist: "a1b2c3d4",
 	senderEmail: "news@example.com",
+	delivery: EMAIL_DELIVERY,
 	subject: "This week in software",
 	links: [
 		{ ordinal: "0000", url: "https://a.test/small-prs", anchorText: "Ship small PRs" },
@@ -551,6 +553,18 @@ describe("initFilterEmailLinksHandler", () => {
 			expect(result.batchItemFailures).toEqual([{ itemIdentifier: "rec-1" }]);
 			expect(published).toEqual([]);
 		});
+	});
+
+	it("files the links of a message queued before emails recorded how they arrived", async () => {
+		const harness = makeHarness({ definitions: [workDefinition(undefined)] });
+		const { delivery: _delivery, ...queuedEarlier } = TRIAGED;
+
+		const result = await harness.run(queuedEarlier);
+
+		expect(result?.batchItemFailures).toEqual([]);
+		expect(filings(harness.published)).toEqual(
+			TRIAGED.links.map((link) => expect.objectContaining({ url: link.url, provenance: { kind: "email", senderEmail: "news@example.com" } })),
+		);
 	});
 
 	it("files every link in the no-purpose form without asking the model when the readlist has no purpose", async () => {
@@ -1121,6 +1135,7 @@ describe("initFilterEmailLinksHandler", () => {
 			receivedAtMessageId: RAM,
 			readlist: "a1b2c3d4",
 			senderEmail: "news@example.com",
+			delivery: EMAIL_DELIVERY,
 			subject: "This week in software",
 			links: [{ ordinal: "0007", url: "https://d.test/code-review", anchorText: "Reviewing code kindly" }],
 		};

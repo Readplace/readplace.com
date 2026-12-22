@@ -77,6 +77,17 @@ describe("computeReadlistCardEtag", () => {
 		expect(computeReadlistCardEtag(input)).toBe(computeReadlistCardEtag(input));
 	});
 
+	it("changes when a re-save moves the card to another email from the same sender", () => {
+		const etagFrom = (receivedAtMessageId: string) =>
+			computeReadlistCardEtag({
+				article: makeArticle(),
+				crawl: { status: "ready" },
+				summary: undefined,
+				readerProvenance: { kind: "email", senderEmail: "news@example.com", delivery: { channel: "gmail", receivedAtMessageId } },
+			});
+		expect(new Set([etagFrom("first"), etagFrom("second"), etagFrom("second")]).size).toBe(2);
+	});
+
 	it("changes when crawlStatus changes", () => {
 		const article = makeArticle();
 		const a = computeReadlistCardEtag({ article, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, summary: undefined, readerProvenance: undefined });

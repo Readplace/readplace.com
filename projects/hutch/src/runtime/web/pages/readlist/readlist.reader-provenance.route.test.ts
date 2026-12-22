@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { MinutesSchema } from "@packages/domain/article";
+import { type EmailDelivery, MinutesSchema } from "@packages/domain/article";
 import { ForwardableSenderSchema } from "@packages/domain/gmail";
 import { NewsletterNameSchema } from "@packages/domain/newsletter-catalog";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
@@ -74,7 +74,7 @@ describe("Reader save-provenance tag", () => {
 	describe("for a link saved from an email", () => {
 		const AT = "2026-09-30T00:00:00.000Z";
 
-		async function savedFromEmail(senderEmail: string): Promise<{
+		async function savedFromEmail(senderEmail: string, delivery?: EmailDelivery): Promise<{
 			agent: Awaited<ReturnType<typeof loginAgent>>;
 			articleId: string;
 		}> {
@@ -97,7 +97,7 @@ describe("Reader save-provenance tag", () => {
 				url: "https://example.com/from-a-newsletter",
 				metadata: { title: "From a newsletter", siteName: "example.com", excerpt: "", wordCount: 0 },
 				estimatedReadTime: MinutesSchema.parse(0),
-				provenance: { kind: "email", senderEmail },
+				provenance: { kind: "email", senderEmail, delivery },
 				savedAt: new Date(),
 				saveTrigger: "manual",
 			});
@@ -137,6 +137,24 @@ describe("Reader save-provenance tag", () => {
 			assert(fallback, "the plain tag must render for a browser without popovers");
 			expect(fallback.className).toBe("article-body__fact article-body__provenance sender-popover__fallback");
 			expect([fallback.textContent?.trim(), fallback.getAttribute("title")]).toEqual(["via TLDR", "dan@tldr.tech"]);
+		});
+
+		it("opens the email the article came from", async () => {
+			const { agent, articleId } = await savedFromEmail("stranger@example.com", {
+				channel: "inbox",
+				receivedAtMessageId: "2026-12-11T22:26:31.530Z#<issue@example.com>",
+				inboxAddress: "inbox-abc123@read.place",
+			});
+
+			const doc = new JSDOM((await agent.get(`/queue/${articleId}/view`)).text).window.document;
+
+			const tag = doc.querySelector("[data-test-reader-provenance]");
+			assert(tag, "the provenance tag must render");
+			expect([tag.tagName.toLowerCase(), tag.textContent?.trim(), tag.getAttribute("href")]).toEqual([
+				"a",
+				"From stranger@example.com via Inbox Email inbox-abc123@read.place",
+				"/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E?utm_source=reader&utm_medium=internal&utm_content=open-source-email",
+			]);
 		});
 
 		it("falls back to the sender address, as the plain tag alone, when the catalog does not know the sender", async () => {

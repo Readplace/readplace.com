@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { MinutesSchema } from "@packages/domain/article";
+import { emailProvenance, MinutesSchema } from "@packages/domain/article";
 import {
 	EmailLinkOrdinalSchema,
 	type InboxEmailEntry,
@@ -21,6 +21,10 @@ import { loginAgent, useTestServer } from "../../../test-app";
 
 const useApp = useTestServer();
 const SK = "2026-06-24T09:00:00.000Z#<fit@x>";
+const EMAIL_PROVENANCE = emailProvenance({
+	senderEmail: "news@example.com",
+	delivery: { channel: "inbox", receivedAtMessageId: SK, inboxAddress: "in-3f9a2c@read.place" },
+});
 const WORK = ReadlistSlugSchema.parse("work");
 const PURPOSE_VERSION = ReadlistPurposeVersionSchema.parse("0123456789ab");
 const KEPT_URL = "https://example.com/refactoring";
@@ -127,7 +131,7 @@ async function saveInto(fixture: Fixture, input: { userId: UserId; url: string }
 		url: input.url,
 		metadata: { title: "Saved", siteName: "example.com", excerpt: "Saved", wordCount: 300 },
 		estimatedReadTime: MinutesSchema.parse(2),
-		provenance: { kind: "email" as const, senderEmail: "news@example.com" },
+		provenance: EMAIL_PROVENANCE,
 		savedAt: new Date("2026-06-24T09:01:00.000Z"),
 		saveTrigger: "automatic" as const,
 	};
@@ -141,7 +145,7 @@ async function fileOnlyIntoWork(fixture: Fixture, input: { userId: UserId; url: 
 		url: input.url,
 		metadata: { title: "Filed", siteName: "example.com", excerpt: "Filed", wordCount: 300 },
 		estimatedReadTime: MinutesSchema.parse(2),
-		provenance: { kind: "email" as const, senderEmail: "news@example.com" },
+		provenance: EMAIL_PROVENANCE,
 		savedAt: new Date("2026-06-24T09:01:00.000Z"),
 		readlist: WORK,
 	});
@@ -210,7 +214,7 @@ describe("Inbox link fit route", () => {
 				userId,
 				url: DROPPED_URL,
 				readlist: WORK,
-				provenance: { kind: "email", senderEmail: "news@example.com" },
+				provenance: EMAIL_PROVENANCE,
 				fit: { verdict: "keep", purposeVersion: PURPOSE_VERSION, source: { kind: "reader" } },
 			},
 		]);
@@ -356,7 +360,7 @@ describe("Inbox link fit route", () => {
 				userId,
 				url: KEPT_URL,
 				readlist: WORK,
-				provenance: { kind: "email", senderEmail: "news@example.com" },
+				provenance: EMAIL_PROVENANCE,
 				fit: {
 					verdict: "keep",
 					reason: "Engineering practice",
@@ -387,7 +391,7 @@ describe("Inbox link fit route", () => {
 			userId,
 			url: KEPT_URL,
 			readlist: WORK,
-			provenance: { kind: "email", senderEmail: "news@example.com" },
+			provenance: EMAIL_PROVENANCE,
 			fit: {
 				verdict: "keep",
 				reason: "Engineering practice",
@@ -453,7 +457,7 @@ describe("Inbox link fit route", () => {
 			userId: input.userId,
 			url: input.url,
 			readlist: DEFAULT_READLIST_SLUG,
-			provenance: { kind: "email", senderEmail: "news@example.com" },
+			provenance: EMAIL_PROVENANCE,
 			personalPickAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
 			saveTrigger: "manual",
 		});

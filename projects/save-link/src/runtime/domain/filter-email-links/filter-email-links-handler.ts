@@ -7,6 +7,7 @@ import {
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import { z } from "zod";
 import { EventEnvelope, EventInstantSchema } from "@packages/domain/event-envelope";
+import { SaveProvenanceSchema } from "@packages/domain/article";
 import { type EmailLinkOrdinal, EmailLinkOrdinalSchema, emailIssueReceivedAt } from "@packages/domain/inbox";
 import {
 	DEFAULT_READLIST_LABEL,
@@ -325,7 +326,7 @@ export function initFilterEmailLinksHandler(deps: {
 					userId,
 					readlist,
 					...(originalRequest?.success && { requestedAt: originalRequest.data }),
-					provenance: { kind: "email", senderEmail: detail.senderEmail },
+					provenance: SaveProvenanceSchema.parse({ ...detail, kind: "email" }),
 					fit: filing.fit,
 				});
 			}

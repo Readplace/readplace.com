@@ -1119,7 +1119,8 @@
   white-space: nowrap;
 }
 
-.readlist-article__site:hover {
+.readlist-article__site:hover,
+a.readlist-article__via:hover {
   color: var(--primary-text);
 }
 
@@ -1148,6 +1149,16 @@
 
 .readlist-article__via svg {
   color: var(--fact-provenance);
+}
+
+.readlist-article__via--email {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.readlist-article__via--email .readlist-article__via-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .readlist-article__site--empty,

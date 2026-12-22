@@ -52,6 +52,31 @@ describe("provenanceLabel", () => {
 		});
 	});
 
+	it("says who an email came from and which way it arrived, and points at that email", () => {
+		const receivedAtMessageId = "2026-12-11T22:26:31.530Z#<issue@example.com>";
+		const emailHref = "/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E";
+		expect([
+			provenanceLabel({
+				kind: "email",
+				senderEmail: "news@example.com",
+				delivery: { channel: "inbox", receivedAtMessageId, inboxAddress: "inbox-abc123@read.place" },
+			}),
+			provenanceLabel({ kind: "email", senderEmail: "news@example.com", delivery: { channel: "gmail", receivedAtMessageId } }),
+			provenanceLabel({ kind: "newsletter", name: "TLDR", senderEmail: "dan@tldr.tech", delivery: { channel: "gmail", receivedAtMessageId } }),
+			provenanceLabel({ kind: "email", senderEmail: " ", delivery: { channel: "gmail", receivedAtMessageId } }),
+		]).toEqual([
+			{ label: "From news@example.com via Inbox Email inbox-abc123@read.place", iconSvg: iconSvg("envelope"), emailHref },
+			{ label: "From news@example.com via Gmail Integration", iconSvg: iconSvg("envelope"), emailHref },
+			{
+				label: "From TLDR via Gmail Integration",
+				iconSvg: iconSvg("envelope"),
+				emailHref,
+				sender: { name: "TLDR", address: "dan@tldr.tech" },
+			},
+			{ label: "via Email", iconSvg: iconSvg("envelope"), emailHref },
+		]);
+	});
+
 	it("matches an assistant however it cased the name it registered under", () => {
 		expect(provenanceLabel({ kind: "mcp", registeredName: "  chatgpt  " })).toEqual({
 			label: "via ChatGPT",

@@ -14,7 +14,8 @@ import { loginAgent, useTestServer } from "../../../test-app";
 
 const useApp = useTestServer();
 const SK = "2026-06-24T09:00:00.000Z#<save@x>";
-const EMAIL_PROVENANCE = { kind: "email", senderEmail: "news@example.com" };
+const EMAIL_DELIVERY = { channel: "inbox", receivedAtMessageId: SK, inboxAddress: "in-3f9a2c@read.place" };
+const EMAIL_PROVENANCE = { kind: "email", senderEmail: "news@example.com", delivery: EMAIL_DELIVERY };
 const WORK = ReadlistSlugSchema.parse("work");
 
 function link(userId: UserId, overrides: Partial<InboxEmailLinkEntry> = {}): InboxEmailLinkEntry {
@@ -717,6 +718,7 @@ describe("Inbox link save route moving a skipped link to Extracted Articles", ()
 			userId,
 			receivedAtMessageId: SK,
 			senderEmail: "news@example.com",
+			delivery: EMAIL_DELIVERY,
 			subject: "Weekly digest",
 			links: [{ ordinal: "0000", url: "https://example.com/post", anchorText: "a".repeat(120) }],
 		};

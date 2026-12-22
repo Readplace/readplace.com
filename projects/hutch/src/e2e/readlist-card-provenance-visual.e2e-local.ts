@@ -40,6 +40,17 @@ const NAMED_CARD = {
 	senderEmail: NAMED_SENDER,
 };
 
+const LINKED_CARD = {
+	url: "https://example.com/card-provenance-linked",
+	title: "An article from an email the reader forwarded",
+	senderEmail: "reader@example.com",
+	delivery: {
+		channel: "inbox",
+		receivedAtMessageId: "2026-07-10T09:00:00.000Z#<forwarded@example.com>",
+		inboxAddress: "inbox-abc123@read.place",
+	},
+};
+
 const VIA = "[data-test-article-via]";
 const VIA_LABEL = ".readlist-article__via-label";
 const VIA_SENDER = "[data-test-article-via-sender]";
@@ -89,7 +100,7 @@ async function createOwner(page: Page, email: string): Promise<string> {
 
 async function seedEmailedCard(
 	page: Page,
-	params: { url: string; title: string; senderEmail: string; userId: string },
+	params: { url: string; title: string; senderEmail: string; delivery?: object; userId: string },
 ): Promise<void> {
 	const response = await page.request.post(`${BASE_URL}/e2e/seed-crawled-article`, {
 		data: {
@@ -98,7 +109,7 @@ async function seedEmailedCard(
 			content: "<p>Seeded body for the readlist card provenance baseline.</p>",
 			contentFetchedAt: CONTENT_FETCHED_AT,
 			savedByUserId: params.userId,
-			provenance: { kind: "email", senderEmail: params.senderEmail },
+			provenance: { kind: "email", senderEmail: params.senderEmail, delivery: params.delivery },
 			excerpt: "A fixed excerpt for the card provenance baseline, long enough to fill the card's excerpt line.",
 			generatedSummary: {
 				summary: "Seeded summary for the card provenance baseline.",
@@ -334,5 +345,26 @@ test.describe("Readlist card provenance", () => {
 			squeezed.needed > squeezed.painted,
 			`a 320px row truncates the long sender rather than wrap it — needs ${squeezed.needed}px, paints ${squeezed.painted}px`,
 		);
+	});
+
+	test("a save that knows its email says which way it arrived and links to it, whole on a phone and a desktop card", async ({
+		page,
+	}, testInfo) => {
+		const stamp = `${testInfo.workerIndex}-${Date.now()}`;
+		const email = `card-provenance-linked-${stamp}@example.com`;
+		const userId = await createOwner(page, email);
+		await seedEmailedCard(page, { ...LINKED_CARD, url: `${LINKED_CARD.url}?${stamp}`, userId });
+		await loginAs(page, email);
+		const id = await cardId(page, LINKED_CARD.title);
+		const via = page.locator(`${card(id)} ${VIA}`);
+		await expect(via).toHaveText("From reader@example.com via Inbox Email inbox-abc123@read.place");
+		expect(await via.getAttribute("href")).toContain("/inbox/2026-07-10T09%3A00%3A00.000Z%23%3Cforwarded%40example.com%3E");
+
+		for (const width of [320, 390, 1280]) {
+			await page.setViewportSize({ width, height: 844 });
+			assert.equal(await page.evaluate(pageOverflowsSideways), false, `a ${width}px card never scrolls sideways`);
+			const label = await measureViaLabel(page, id);
+			assert.ok(label.needed <= label.painted, `the label is shown whole at ${width}px — needs ${label.needed}px, paints ${label.painted}px`);
+		}
 	});
 });

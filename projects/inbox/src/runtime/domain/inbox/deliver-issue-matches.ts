@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { emailLinkAttemptId, type AutomaticInboxLink } from "./save-inbox-link";
-import { emailMatchBatch, linkOutputKey, outputLinkOrdinal, type EmailImportCompletionStore, type InboxEmailLinkStore, type InboxEmailStore, type InboxReadlistOutcome } from "@packages/domain/inbox";
+import { emailProvenance } from "@packages/domain/article";
+import { emailDeliveryOf, emailMatchBatch, linkOutputKey, outputLinkOrdinal, type EmailImportCompletionStore, type InboxEmailLinkStore, type InboxEmailStore, type InboxReadlistOutcome } from "@packages/domain/inbox";
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import { EmailOutputsSelectedEvent } from "@packages/infra-components";
@@ -34,7 +35,7 @@ export function initDeliverIssueMatches(deps: {
 				assert(link, "a matching article has an extracted link");
 				const emailOutput = { receivedAtMessageId, outputKey };
 				await deps.saveInboxLink({
-					userId, url: link.url, provenance: { kind: "email", senderEmail: email.senderEmail },
+					userId, url: link.url, provenance: emailProvenance({ senderEmail: email.senderEmail, delivery: emailDeliveryOf(email) }),
 					readlist: DEFAULT_READLIST_SLUG, requestedAt: email.receivedAt, saveTrigger: "automatic", saveAttemptId: emailLinkAttemptId(userId, emailOutput),
 					emailOutput, readlists: [outcome.readlist],
 				});

@@ -45,6 +45,7 @@ export interface ReadlistCardDisplayModel extends ReadlistArticleViewModel {
 	viaLabel: string;
 	viaTitle: string;
 	viaSender: ProvenanceLabel["sender"];
+	viaEmailUrl: string | undefined;
 	viaPopoverId: string;
 	viaEmptyClass: string;
 	viaFallbackClass: string;
@@ -81,7 +82,7 @@ function toDesignAction(
 
 type ViaDisplay = Pick<
 	ReadlistCardDisplayModel,
-	"viaLabel" | "viaTitle" | "viaSender" | "viaPopoverId" | "viaEmptyClass" | "viaFallbackClass"
+	"viaLabel" | "viaTitle" | "viaSender" | "viaEmailUrl" | "viaPopoverId" | "viaEmptyClass" | "viaFallbackClass"
 >;
 
 function toViaDisplay(article: { id: string; via?: ProvenanceLabel }): ViaDisplay {
@@ -91,6 +92,7 @@ function toViaDisplay(article: { id: string; via?: ProvenanceLabel }): ViaDispla
 			viaLabel: "",
 			viaTitle: "",
 			viaSender: undefined,
+			viaEmailUrl: undefined,
 			viaPopoverId,
 			viaEmptyClass: " readlist-article__via--empty",
 			viaFallbackClass: "",
@@ -100,6 +102,10 @@ function toViaDisplay(article: { id: string; via?: ProvenanceLabel }): ViaDispla
 		viaLabel: article.via.label,
 		viaTitle: provenanceTitle(article.via),
 		viaSender: article.via.sender,
+		viaEmailUrl:
+			article.via.emailHref === undefined
+				? undefined
+				: withInternalTracking(article.via.emailHref, { source: "queue-card", content: "open-source-email" }),
 		viaPopoverId,
 		viaEmptyClass: "",
 		viaFallbackClass: article.via.sender === undefined ? "" : " sender-popover__fallback",

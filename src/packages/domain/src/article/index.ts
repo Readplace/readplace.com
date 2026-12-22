@@ -64,6 +64,7 @@ export {
 export {
 	PROVENANCE_KINDS_KEPT_AGAINST_AUTOMATIC_SAVE,
 	SaveProvenanceSchema,
+	emailProvenance,
 	SuggestionAttributionSchema,
 	qualifiesForHandPicked,
 	keepsProvenanceAgainstAutomaticSave,
@@ -299,3 +300,4 @@ export {
 	type CoverageAssessment,
 	type ArticleCoverage,
 } from "./article-coverage";
+export type { EmailDelivery } from "@packages/article-state-types";

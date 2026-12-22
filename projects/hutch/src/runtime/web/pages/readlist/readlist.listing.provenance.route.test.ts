@@ -30,6 +30,22 @@ const SAVES: { url: string; provenance: SaveProvenance }[] = [
 	{ url: FROM_THE_WEB, provenance: { kind: "web" } },
 ];
 
+const EMAIL_ID = "2026-12-11T22:26:31.530Z#<issue@example.com>";
+const LINKED_SAVES: { url: string; provenance: SaveProvenance }[] = [
+	{
+		url: "https://example.com/from-an-inbox-email",
+		provenance: {
+			kind: "email",
+			senderEmail: UNNAMED_SENDER,
+			delivery: { channel: "inbox", receivedAtMessageId: EMAIL_ID, inboxAddress: "inbox-abc123@read.place" },
+		},
+	},
+	{
+		url: "https://example.com/from-gmail",
+		provenance: { kind: "email", senderEmail: NAMED_SENDER, delivery: { channel: "gmail", receivedAtMessageId: EMAIL_ID } },
+	},
+];
+
 interface ViaFact {
 	tag: string;
 	text: string;
@@ -94,7 +110,7 @@ const NONE: ViaFact = {
 	fallback: { text: "", title: "", hiddenUnderPopover: false },
 };
 
-async function readlistWithEmailedSaves(records: readonly NewsletterCatalogRecord[]) {
+async function readlistWithEmailedSaves(records: readonly NewsletterCatalogRecord[], saves = SAVES) {
 	const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 	const catalog = initInMemoryNewsletterCatalog({ version: 1, records: [...records] });
 	const catalogReads: number[] = [];
@@ -112,7 +128,7 @@ async function readlistWithEmailedSaves(records: readonly NewsletterCatalogRecor
 	const userId = (await harness.auth.findUserByEmail("test@example.com"))?.userId;
 	assert(userId, "the seeded login user must exist");
 	const ids = new Map<string, string>();
-	for (const save of SAVES) {
+	for (const save of saves) {
 		const { saved } = await harness.articleStore.saveArticle({
 			userId,
 			url: save.url,
@@ -150,6 +166,30 @@ describe("Readlist card via fact", () => {
 			NONE,
 		]);
 		expect(catalogReads()).toBe(1);
+	});
+
+	it("says which way the email arrived and opens that email in the inbox, on the listing and on the fragment a card polls for", async () => {
+		const { agent, cardId } = await readlistWithEmailedSaves([TLDR], LINKED_SAVES);
+
+		const listing = await agent.get("/queue");
+		const fragments = await Promise.all(
+			LINKED_SAVES.map(async (save): Promise<string> => (await agent.get(`/queue/${cardId(save.url)}/card?poll=1`)).text),
+		);
+
+		const linkOf = (html: string, url: string) => {
+			const via = cardFor({ html, url }).querySelector("[data-test-article-via]");
+			assert(via, "every card renders its via fact");
+			return [via.tagName.toLowerCase(), via.textContent?.trim(), via.getAttribute("title"), via.getAttribute("href")];
+		};
+		const href =
+			"/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E?utm_source=queue-card&utm_medium=internal&utm_content=open-source-email";
+		const inboxLabel = `From ${UNNAMED_SENDER} via Inbox Email inbox-abc123@read.place`;
+		const expected = [
+			["a", inboxLabel, inboxLabel, href],
+			["a", "From TLDR via Gmail Integration", NAMED_SENDER, href],
+		];
+		expect(LINKED_SAVES.map(({ url }) => linkOf(listing.text, url))).toEqual(expected);
+		expect(fragments.map((html, index) => linkOf(html, LINKED_SAVES[index].url))).toEqual(expected);
 	});
 
 	it("keeps the same via on the fragment a card polls for, so a card that stops polling keeps its label", async () => {
