@@ -12,7 +12,6 @@ import { initFinalizeArticle } from "@packages/finalize-article";
 import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "./reader-slot/section-pages";
 
 const TEST_READER_SECTION = { requested: undefined, readerPath: "/queue/a/view", thresholdBytes: READER_SECTION_PAGE_THRESHOLD_BYTES };
-const TEST_READER_URL = destinationUrl("https://example.com/post");
 
 const baseInput = {
 	title: "Hello World",
@@ -423,15 +422,15 @@ describe("renderArticleBody", () => {
 describe("renderArticleRail", () => {
 	const versions = [versionAt("2026-07-10T09:14Z"), versionAt("2026-06-28T22:01Z")];
 	const pastReads = "<section data-test-reader-topic-reads>past reads</section>";
-	const pendingReader: Pick<ArticleRailInput, "title" | "crawl" | "content" | "readerNotice" | "appOrigin" | "url" | "readerSection"> = {
-		url: TEST_READER_URL,
-		readerSection: TEST_READER_SECTION,
-		title: "Field notes",
-		crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" },
-		content: undefined,
-		readerNotice: undefined,
-		appOrigin: "https://readplace.com",
-	};
+	function railFor(reader: Pick<Parameters<typeof renderArticleBody>[0], "crawl" | "content" | "readerNotice">): Pick<ArticleRailInput, "title" | "page" | "readerPath"> {
+		return {
+			title: "Field notes",
+			page: renderArticleBody({ ...baseInput, ...reader }).page,
+			readerPath: TEST_READER_SECTION.readerPath,
+		};
+	}
+
+	const pendingReader = railFor({ crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, content: undefined });
 	const hiddenTableOfContents = { tag: "DIV", marker: "data-test-table-of-contents" };
 
 	function railChildren(html: string): { tag: string; marker: string | undefined }[] {
@@ -493,13 +492,7 @@ describe("renderArticleRail", () => {
 
 	it("lists the ready article's sections in the table of contents above Article history", () => {
 		const html = renderArticleRail({
-			readerSection: TEST_READER_SECTION,
-			url: TEST_READER_URL,
-			title: "Field notes",
-			crawl: { status: "ready" },
-			content: articleBody("<h2>Why it matters</h2><p>One</p><h3>How to start</h3><p>Two</p>"),
-			readerNotice: undefined,
-			appOrigin: "https://readplace.com",
+			...railFor({ crawl: { status: "ready" }, content: articleBody("<h2>Why it matters</h2><p>One</p><h3>How to start</h3><p>Two</p>") }),
 			crawlVersions: versions,
 		});
 
@@ -515,13 +508,7 @@ describe("renderArticleRail", () => {
 
 	it("leaves the article's own title out of the table of contents when it opens the body", () => {
 		const html = renderArticleRail({
-			readerSection: TEST_READER_SECTION,
-			url: TEST_READER_URL,
-			title: "Field notes",
-			crawl: { status: "ready" },
-			content: articleBody("<h2>Field notes</h2><p>One</p><h2>Method</h2><p>Two</p>"),
-			readerNotice: undefined,
-			appOrigin: "https://readplace.com",
+			...railFor({ crawl: { status: "ready" }, content: articleBody("<h2>Field notes</h2><p>One</p><h2>Method</h2><p>Two</p>") }),
 		});
 
 		const rows = Array.from(parse(html).querySelectorAll("[data-test-toc-section]"), (row) => row.getAttribute("href"));
@@ -530,13 +517,7 @@ describe("renderArticleRail", () => {
 
 	it("shows the empty table of contents for a ready article with no h2 or h3", () => {
 		const html = renderArticleRail({
-			readerSection: TEST_READER_SECTION,
-			url: TEST_READER_URL,
-			title: "Field notes",
-			crawl: { status: "ready" },
-			content: articleBody("<p>One paragraph</p><h4>A minor heading</h4>"),
-			readerNotice: undefined,
-			appOrigin: "https://readplace.com",
+			...railFor({ crawl: { status: "ready" }, content: articleBody("<p>One paragraph</p><h4>A minor heading</h4>") }),
 		});
 
 		expect(tableOfContentsState(html)).toBe("empty");
@@ -546,12 +527,12 @@ describe("renderArticleRail", () => {
 		const content = articleBody("<h2>Why it matters</h2><p>One</p>");
 
 		expect([
-			tableOfContentsState(renderArticleRail({ ...pendingReader, content })),
+			tableOfContentsState(renderArticleRail(railFor({ crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, content }))),
 			tableOfContentsState(
-				renderArticleRail({ ...pendingReader, crawl: { status: "failed", outcomeRevision: 1, reason: "fetch-failed" } }),
+				renderArticleRail(railFor({ crawl: { status: "failed", outcomeRevision: 1, reason: "fetch-failed" }, content: undefined })),
 			),
 			tableOfContentsState(
-				renderArticleRail({ ...pendingReader, crawl: { status: "ready" }, content, readerNotice: "not-an-article" }),
+				renderArticleRail(railFor({ crawl: { status: "ready" }, content, readerNotice: "not-an-article" })),
 			),
 		]).toEqual(["hidden", "hidden", "hidden"]);
 	});

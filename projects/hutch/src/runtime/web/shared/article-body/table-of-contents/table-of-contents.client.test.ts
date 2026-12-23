@@ -14,27 +14,25 @@ const SCROLL_PADDING_TOP = "52px";
 const HEADED_CONTENT = "<h2>Alpha</h2><p>One</p><h3>Beta</h3><p>Two</p><h2>Gamma</h2><p>Three</p>";
 
 function readerHtml(html: string): string {
-	const content = articleBody(html);
-	const tableOfContents = renderTableOfContents({
+	const reader = renderReaderReady({
+		presentation: "article",
 		readerSection: TEST_READER_SECTION,
 		url: TEST_READER_URL,
-		crawl: { status: "ready" },
-		content,
-		notice: undefined,
+		content: articleBody(html),
 		appOrigin: APP_ORIGIN,
+	});
+	const tableOfContents = renderTableOfContents({
+		page: reader.page,
+		readerPath: TEST_READER_SECTION.readerPath,
 		title: undefined,
 		oob: false,
 	});
-	return `${tableOfContents}${renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, content, appOrigin: APP_ORIGIN }).html}`;
+	return `${tableOfContents}${reader.html}`;
 }
 
 const PENDING_READER_HTML = renderTableOfContents({
-	readerSection: TEST_READER_SECTION,
-	url: TEST_READER_URL,
-	crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" },
-	content: undefined,
-	notice: undefined,
-	appOrigin: APP_ORIGIN,
+	page: undefined,
+	readerPath: TEST_READER_SECTION.readerPath,
 	title: undefined,
 	oob: false,
 });

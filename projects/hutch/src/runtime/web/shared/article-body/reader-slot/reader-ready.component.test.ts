@@ -533,27 +533,22 @@ describe("renderReaderReady with no highlights", () => {
 	it("renders a paged page, its continuation and its table of contents without normalising the text", () => {
 		const content = articleBody(uniqueBody());
 		const readerSection = { ...TEST_READER_SECTION, requested: 2, thresholdBytes: 600 };
-		const page = parse(
-			renderReaderReady({
-				presentation: "article",
-				readerSection,
-				url: TEST_READER_URL,
-				appOrigin: APP_ORIGIN,
-				content,
-				highlights: { rows: [], canonicalContentHash: undefined, scope: SCOPE, share: SHARE },
-			}).html,
-		);
+		const ready = renderReaderReady({
+			presentation: "article",
+			readerSection,
+			url: TEST_READER_URL,
+			appOrigin: APP_ORIGIN,
+			content,
+			highlights: { rows: [], canonicalContentHash: undefined, scope: SCOPE, share: SHARE },
+		});
+		const page = parse(ready.html);
 		const continuation = parse(
 			renderBookContinuation({ presentation: "article", readerSection, url: TEST_READER_URL, appOrigin: APP_ORIGIN, content }),
 		);
 		const contents = parse(
 			renderTableOfContents({
-				readerSection,
-				url: TEST_READER_URL,
-				crawl: { status: "ready" },
-				content,
-				notice: undefined,
-				appOrigin: APP_ORIGIN,
+				page: ready.page,
+				readerPath: readerSection.readerPath,
 				title: undefined,
 				oob: false,
 			}),

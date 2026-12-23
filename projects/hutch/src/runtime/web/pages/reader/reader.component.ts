@@ -357,7 +357,7 @@ export function ReaderPage(
 		now: options.now,
 		readerPathForReadlist: options.readerPathForReadlist,
 	};
-	const { html: articleBodyHtml, states: highlightStates } = renderArticleBody({
+	const { html: articleBodyHtml, states: highlightStates, page } = renderArticleBody({
 		highlights: {
 			...options.highlights,
 			share: readerHighlightShareFor({ article, appOrigin: options.appOrigin, state: shareState }),
@@ -433,13 +433,9 @@ export function ReaderPage(
 			}),
 	});
 	const railHtml = renderArticleRail({
-		url: article.destinationUrl,
-		readerSection: options.readerSection,
+		page,
+		readerPath: options.readerSection.readerPath,
 		title: article.metadata.title,
-		crawl: options.crawl,
-		content: options.content,
-		readerNotice: options.readerNotice,
-		appOrigin: options.appOrigin,
 		crawlVersions: options.crawlVersions,
 		articleHistoryRemoval: options.articleHistoryRemoval,
 		offlineCopyRow: options.offlineCopyRow,

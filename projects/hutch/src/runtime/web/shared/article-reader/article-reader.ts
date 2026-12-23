@@ -142,13 +142,9 @@ function renderPollResponseBody(input: PollResponseBodyInput): string {
 		oob: input.primary !== "summary",
 	});
 	const tableOfContents = renderTableOfContents({
-		crawl: input.crawl,
-		content: input.content,
-		notice: input.readerNotice,
-		appOrigin: input.appOrigin,
+		page: reader.page,
 		title: input.title,
-		url: input.url,
-		readerSection: input.readerSection,
+		readerPath: input.readerSection.readerPath,
 		oob: true,
 	});
 	if (input.primary === "reader") {

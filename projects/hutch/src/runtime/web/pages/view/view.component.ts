@@ -318,7 +318,7 @@ export function ViewPage(input: ViewPageInput): PageBody {
 	const localHighlights = input.offersLocalHighlights
 		? renderLocalViewHighlights({ articleUrl: input.articleUrl })
 		: undefined;
-	const { html: articleBodyHtml } = renderArticleBody({
+	const { html: articleBodyHtml, page } = renderArticleBody({
 		readerSection: input.readerSection,
 		presentation: "article",
 		now: input.now,
@@ -355,13 +355,9 @@ export function ViewPage(input: ViewPageInput): PageBody {
 			}),
 	});
 	const railHtml = renderArticleRail({
-		url: input.destinationUrl,
-		readerSection: input.readerSection,
+		page,
+		readerPath: input.readerSection.readerPath,
 		title: input.metadata.title,
-		crawl: input.crawl,
-		content: input.content,
-		readerNotice: input.readerNotice,
-		appOrigin: input.appOrigin,
 		crawlVersions,
 		highlightsHtml: localHighlights?.cardHtml,
 	});

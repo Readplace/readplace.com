@@ -180,7 +180,7 @@ function ready(input: ReaderSlotInput, content: ArticleBody, oob: boolean): Read
 		presentation: input.presentation,
 		highlights: input.highlights,
 	});
-	return { ...withEmptyNotice(rendered.html, input.noticeOob), states: rendered.states };
+	return { ...withEmptyNotice(rendered.html, input.noticeOob), states: rendered.states, page: rendered.page };
 }
 
 export function renderReaderSlot(input: ReaderSlotInput): ReaderRegions {

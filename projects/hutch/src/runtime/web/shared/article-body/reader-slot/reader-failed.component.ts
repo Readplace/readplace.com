@@ -12,6 +12,7 @@ import { fullPageCaptureAlternativesPhrase } from "../../client-surface-phrases"
 import type { CapturePollUrls } from "../../article-reader/article-reader.types";
 import type { CaptureRescue } from "./failed-crawl-notice";
 import type { ReaderHighlightState } from "./mark-highlights";
+import type { SectionPage } from "./section-pages";
 
 const TEMPLATE = readFileSync(
 	join(__dirname, "reader-failed.template.html"),
@@ -53,6 +54,7 @@ export interface ReaderRegions {
 	slot: string;
 	notice: string;
 	states: readonly ReaderHighlightState[];
+	page?: SectionPage;
 }
 
 function titles(): Record<ReaderFailedVariant, string> {

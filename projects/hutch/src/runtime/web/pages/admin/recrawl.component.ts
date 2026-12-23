@@ -84,7 +84,7 @@ export interface AdminRecrawlPageInput {
  */
 export function AdminRecrawlPage(input: AdminRecrawlPageInput): PageBody {
 	const actions = WebReader({ actionBtns: { readlistPicker: undefined } });
-	const { html: innerContent } = renderArticleBody({
+	const { html: innerContent, page } = renderArticleBody({
 		readerSection: input.readerSection,
 		presentation: "article",
 		now: input.now,
@@ -106,13 +106,9 @@ export function AdminRecrawlPage(input: AdminRecrawlPageInput): PageBody {
 		topActionsHtml: actions.top.to("text/html").body,
 	});
 	const railHtml = renderArticleRail({
-		url: input.destinationUrl,
-		readerSection: input.readerSection,
+		page,
+		readerPath: input.readerSection.readerPath,
 		title: input.metadata.title,
-		crawl: input.crawl,
-		content: input.content,
-		readerNotice: undefined,
-		appOrigin: input.appOrigin,
 		crawlVersions: input.crawlVersions,
 	});
 

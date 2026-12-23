@@ -5,10 +5,7 @@ import type { ReaderFailedVariant } from "@packages/article-state-types";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import { render } from "@packages/web-shell";
 import { isReaderViewReady } from "../../article-state/is-reader-view-ready";
-import { prepareReaderContent } from "../reader-slot/reader-content";
-import { readerPresentationFor } from "../reader-slot/reader-presentation";
-import type { ArticleBody } from "@packages/domain/article";
-import { type ReaderSectionInput, type SectionPage, sectionHref } from "../reader-slot/section-pages";
+import { type SectionPage, sectionHref } from "../reader-slot/section-pages";
 import { buildArticleOutline, type OutlineEntry } from "./article-outline";
 
 const TABLE_OF_CONTENTS_TEMPLATE = readFileSync(
@@ -65,27 +62,14 @@ function rowFor(input: { entry: OutlineEntry; page: SectionPage; readerPath: str
 }
 
 function resolveState(input: {
-	crawl: ArticleCrawl | undefined;
-	content: ArticleBody | undefined;
-	notice: ReaderFailedVariant | undefined;
-	appOrigin: string;
+	page: SectionPage | undefined;
 	title: string | undefined;
-	url: string;
-	readerSection: ReaderSectionInput;
+	readerPath: string;
 }): TableOfContentsState {
-	if (!isTableOfContentsVisible(input)) return { kind: "hidden" };
-	assert(input.content !== undefined, "a ready reader view always carries its content");
-	const page = prepareReaderContent({
-		content: input.content,
-		appOrigin: input.appOrigin,
-		url: input.url,
-		presentation: readerPresentationFor(input.url),
-		section: input.readerSection,
-	});
+	const { page, readerPath } = input;
+	if (page === undefined) return { kind: "hidden" };
 	const html = page.kind === "paged" ? page.wholeHtml : page.html;
-	const entries = buildArticleOutline({ html, title: input.title }).map((entry) =>
-		rowFor({ entry, page, readerPath: input.readerSection.readerPath }),
-	);
+	const entries = buildArticleOutline({ html, title: input.title }).map((entry) => rowFor({ entry, page, readerPath }));
 	return entries.length > 0 ? { kind: "listed", entries } : { kind: "empty" };
 }
 
@@ -105,13 +89,9 @@ function cardHtmlFor(state: TableOfContentsState): string {
 }
 
 export function renderTableOfContents(input: {
-	crawl: ArticleCrawl | undefined;
-	content: ArticleBody | undefined;
-	notice: ReaderFailedVariant | undefined;
-	appOrigin: string;
+	page: SectionPage | undefined;
 	title: string | undefined;
-	url: string;
-	readerSection: ReaderSectionInput;
+	readerPath: string;
 	oob: boolean;
 }): string {
 	const state = resolveState(input);

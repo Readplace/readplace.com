@@ -24,7 +24,7 @@ import { renderSummarySlot } from "./summary-slot/summary-slot.component";
 import { renderTableOfContents } from "./table-of-contents/table-of-contents.component";
 import type { ReaderHighlightState } from "./reader-slot/mark-highlights";
 import type { ScopedReaderHighlights } from "./reader-slot/reader-ready.component";
-import type { ReaderSectionInput } from "./reader-slot/section-pages";
+import type { ReaderSectionInput, SectionPage } from "./reader-slot/section-pages";
 import type { ReaderPresentation } from "./reader-slot/reader-presentation";
 
 const ARTICLE_BODY_TEMPLATE = readFileSync(
@@ -77,16 +77,13 @@ export interface ArticleBodyInput {
 interface RenderedArticleBody {
 	html: string;
 	states: readonly ReaderHighlightState[];
+	page: SectionPage | undefined;
 }
 
 export interface ArticleRailInput {
 	title: string;
-	url: ArticleDestinationUrl;
-	readerSection: ReaderSectionInput;
-	crawl: ArticleCrawl | undefined;
-	content: ArticleBody | undefined;
-	readerNotice: ReaderFailedVariant | undefined;
-	appOrigin: string;
+	readerPath: string;
+	page: SectionPage | undefined;
 	crawlVersions?: ArticleVersion[];
 	/** Owner-only removal controls. Present only on the
 	 * authenticated owner reader; omitted on the public `/view` and iOS renders. */
@@ -103,13 +100,9 @@ export function renderArticleRail(input: ArticleRailInput): string {
 	return render(ARTICLE_RAIL_TEMPLATE, {
 		highlightsHtml: input.highlightsHtml ?? "",
 		tableOfContentsHtml: renderTableOfContents({
-			crawl: input.crawl,
-			content: input.content,
-			notice: input.readerNotice,
-			appOrigin: input.appOrigin,
+			page: input.page,
 			title: input.title,
-			url: input.url,
-			readerSection: input.readerSection,
+			readerPath: input.readerPath,
 			oob: false,
 		}),
 		articleHistoryHtml: renderArticleHistory({
@@ -171,5 +164,5 @@ export function renderArticleBody(input: ArticleBodyInput): RenderedArticleBody 
 		issueLinksHtml: input.issueLinksHtml ?? "",
 		reportDialogHtml: input.report === undefined ? undefined : renderReportArticleDialog(input.report),
 	});
-	return { html, states: readerRegions.states };
+	return { html, states: readerRegions.states, page: readerRegions.page };
 }

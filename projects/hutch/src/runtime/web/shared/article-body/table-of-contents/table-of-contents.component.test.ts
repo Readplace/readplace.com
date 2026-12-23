@@ -2,18 +2,22 @@ import assert from "node:assert/strict";
 import type { ReaderFailedVariant } from "@packages/article-state-types";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import { JSDOM } from "jsdom";
+import { destinationUrl } from "../../../test-helpers/article-fixtures";
+import { parseFragmentRoot } from "../parse-fragment-root";
 import { renderReaderReady } from "../reader-slot/reader-ready.component";
+import { renderReaderSlot } from "../reader-slot/reader-slot.component";
 import {
 	TABLE_OF_CONTENTS_SCRIPT,
 	isTableOfContentsVisible,
 	renderTableOfContents,
 } from "./table-of-contents.component";
 import { articleBody } from "@packages/test-fixtures";
-import type { ArticleBody } from "@packages/domain/article";
-import { READER_SECTION_PAGE_THRESHOLD_BYTES } from "../reader-slot/section-pages";
+import { type ArticleBody, type Highlight, HighlightIdSchema } from "@packages/domain/article";
+import { collectTextChunks, describeRange, normaliseText } from "@packages/domain/article/highlight";
+import { READER_SECTION_PAGE_THRESHOLD_BYTES, type ReaderSectionInput, type SectionPage } from "../reader-slot/section-pages";
 
 const TEST_READER_SECTION = { requested: undefined, readerPath: "/queue/a/view", thresholdBytes: READER_SECTION_PAGE_THRESHOLD_BYTES };
-const TEST_READER_URL = "https://example.com/post";
+const TEST_READER_URL = destinationUrl("https://example.com/post");
 
 const APP_ORIGIN = "https://readplace.com";
 const HEADED_CONTENT = articleBody(
@@ -75,20 +79,39 @@ function wrapperOf(html: string): Element {
 	return wrapper;
 }
 
+function pageInTheSlot(input: {
+	crawl: ArticleCrawl | undefined;
+	content: ArticleBody | undefined;
+	notice?: ReaderFailedVariant;
+	readerSection?: ReaderSectionInput;
+	rows?: readonly Highlight[];
+}): SectionPage | undefined {
+	return renderReaderSlot({
+		presentation: "article",
+		readerSection: input.readerSection ?? TEST_READER_SECTION,
+		url: TEST_READER_URL,
+		articleId: undefined,
+		crawl: input.crawl,
+		content: input.content,
+		notice: input.notice,
+		appOrigin: APP_ORIGIN,
+		noticeOob: false,
+		now: new Date("2026-11-05T10:01:00.000Z"),
+		highlights: { rows: input.rows ?? [], canonicalContentHash: "hash", scope: undefined, share: undefined },
+	}).page;
+}
+
 function render(input: {
 	crawl: ArticleCrawl | undefined;
 	content: ArticleBody | undefined;
 	notice?: ReaderFailedVariant;
 	oob?: boolean;
 	title?: string;
+	rows?: readonly Highlight[];
 }): string {
 	return renderTableOfContents({
-		readerSection: TEST_READER_SECTION,
-		url: TEST_READER_URL,
-		crawl: input.crawl,
-		content: input.content,
-		notice: input.notice,
-		appOrigin: APP_ORIGIN,
+		page: pageInTheSlot(input),
+		readerPath: TEST_READER_SECTION.readerPath,
 		title: input.title,
 		oob: input.oob === true,
 	});
@@ -242,6 +265,61 @@ describe("renderTableOfContents", () => {
 	});
 });
 
+describe("renderTableOfContents for a highlighted article", () => {
+	const HTML = [
+		"<h2>Why it matters</h2><p>The first reason is time.</p>",
+		"<h3>How to start</h3><p>Pick one short chapter.</p>",
+		"<h2>What to keep</h2><p>Write down one line a day.</p>",
+	].join("");
+	const crawl: ArticleCrawl = { status: "ready" };
+
+	function highlightOf(input: { exact: string; index: number; note?: string }): Highlight {
+		const { text } = normaliseText(collectTextChunks<Node>(parseFragmentRoot(HTML)));
+		const start = text.indexOf(input.exact);
+		assert.ok(start >= 0, `the article must hold "${input.exact}"`);
+		const described = describeRange({ text, start, end: start + input.exact.length });
+		return {
+			...described,
+			highlightId: HighlightIdSchema.parse(`00000000-0000-4000-8000-00000000000${input.index}`),
+			highlightOf: TEST_READER_URL,
+			anchoredContentHash: "hash",
+			anchorState: "anchored",
+			orderKey: described.start,
+			createdAt: new Date("2026-11-01T00:00:00.000Z"),
+			updatedAt: new Date("2026-11-01T00:00:00.000Z"),
+			anchorRevision: 0,
+			...(input.note === undefined ? {} : { note: input.note }),
+		};
+	}
+
+	const PASSAGES = ["first reason", "one short chapter", "one line a day", "Write down"];
+	const highlightCases = [1, 2, 3, 4].flatMap((count) =>
+		[undefined, "Remember this"].map((note) => ({
+			count,
+			note,
+			rows: PASSAGES.slice(0, count).map((exact, index) => highlightOf({ exact, index, note })),
+		})),
+	);
+
+	it.each(highlightCases)("lists the same sections with $count highlights and note $note as with none", ({ rows }) => {
+		const content = articleBody(HTML);
+
+		expect(render({ crawl, content, rows })).toBe(render({ crawl, content }));
+	});
+
+	it("keeps a heading's label and anchor when a highlight runs from the heading into its paragraph", () => {
+		const across = highlightOf({ exact: "matters\nThe first", index: 1 });
+
+		const wrapper = wrapperOf(render({ crawl, content: articleBody(HTML), rows: [across] }));
+
+		expect(Array.from(wrapper.querySelectorAll("[data-test-toc-section]"), (row) => [row.getAttribute("href"), row.innerHTML])).toEqual([
+			["#section-why-it-matters", "Why it matters"],
+			["#section-how-to-start", "How to start"],
+			["#section-what-to-keep", "What to keep"],
+		]);
+	});
+});
+
 describe("isTableOfContentsVisible", () => {
 	it.each(VISIBILITY_CASES)("is $visible when the reader view is $reader", ({ crawl, content, notice, visible }) => {
 		expect(isTableOfContentsVisible({ crawl, content, notice })).toBe(visible);
@@ -255,12 +333,12 @@ describe("renderTableOfContents for a paged body", () => {
 	function renderPaged(requested: number | undefined): Element {
 		return wrapperOf(
 			renderTableOfContents({
-				readerSection: { requested, readerPath: "/queue/a/view", thresholdBytes: READER_SECTION_PAGE_THRESHOLD_BYTES },
-				url: TEST_READER_URL,
-				crawl: { status: "ready" },
-				content: longBody,
-				notice: undefined,
-				appOrigin: APP_ORIGIN,
+				page: pageInTheSlot({
+					crawl: { status: "ready" },
+					content: longBody,
+					readerSection: { requested, readerPath: "/queue/a/view", thresholdBytes: READER_SECTION_PAGE_THRESHOLD_BYTES },
+				}),
+				readerPath: "/queue/a/view",
 				title: undefined,
 				oob: false,
 			}),

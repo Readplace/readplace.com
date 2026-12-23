@@ -50,6 +50,7 @@ type PreparedPage = ReturnType<typeof prepareReaderContent>;
 interface RenderedReaderReady {
 	html: string;
 	states: readonly ReaderHighlightState[];
+	page: SectionPage;
 }
 
 function highlightShares(input: {
@@ -136,5 +137,6 @@ export function renderReaderReady(input: ReaderReadyInput): RenderedReaderReady 
 			oob: input.oob === true,
 		}),
 		states: page.states,
+		page,
 	};
 }
