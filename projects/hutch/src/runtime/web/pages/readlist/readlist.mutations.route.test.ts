@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import request from "supertest";
 import { JSDOM } from "jsdom";
 import { MinutesSchema, type SaveableUrlErrorCode } from "@packages/domain/article";
+import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { useTestServer, loginAgent } from "../../../test-app";
 import type { ArticleReadEvent } from "@packages/web-analytics";
 import {
@@ -1111,6 +1112,76 @@ describe("Readlist routes", () => {
 				"the readlist still holds the article that was just marked read",
 			);
 			assert(doc.querySelector("[data-test-toast]"), "the Undo toast survives the fallback");
+		});
+
+		function countingThresholdChecks() {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const checks: string[] = [];
+			const harness = useApp({
+				...fixture,
+				articleStore: {
+					...fixture.articleStore,
+					countReadlistArticles: async (query) => {
+						if (query.status === "unread" && query.countLimit === 101) checks.push(query.readlist);
+						return fixture.articleStore.countReadlistArticles(query);
+					},
+				},
+			});
+			return { harness, checks };
+		}
+
+		async function createReadlist(agent: Awaited<ReturnType<typeof loginAgent>>, label: string): Promise<string> {
+			const response = await agent.post("/queue/queues").type("form").send({ label });
+			const slug = new URL(response.headers.location, TEST_APP_ORIGIN).searchParams.get("queue");
+			assert(slug, "creating a readlist must land the reader on it");
+			return slug;
+		}
+
+		it("decides the source controls from the readlist as the status change left it, clamping to the last page", async () => {
+			const { harness, checks } = countingThresholdChecks();
+			const agent = await loginAgent(harness.server, harness.auth);
+			const work = await createReadlist(agent, "Research");
+			const user = await harness.auth.findUserByEmail("test@example.com");
+			assert(user, "the signed-in reader must exist");
+			for (let i = 0; i < 101; i++) {
+				await harness.articleStore.saveReadlistArticle({
+					userId: user.userId,
+					readlist: ReadlistSlugSchema.parse(work),
+					url: `https://example.com/held-${i}`,
+					metadata: { title: `Held ${i}`, siteName: "example.com", excerpt: "", wordCount: 0 },
+					estimatedReadTime: MinutesSchema.parse(0),
+					provenance: { kind: "web" },
+					savedAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+				});
+			}
+			const lastPage = 6;
+			const before = new JSDOM((await agent.get(`/queue?queue=${work}&page=${lastPage}`)).text).window.document;
+			assert(before.querySelector('input[name="source"]'), "101 unread holdings offer Sources");
+			const id = await firstCardId(agent, `/queue?queue=${work}&page=${lastPage}`);
+
+			checks.length = 0;
+			const res = await cardStatus(agent, id, `&queue=${work}&page=${lastPage}`).type("form").send({ status: "read" });
+
+			assert.equal(res.headers["hx-retarget"], "main");
+			const doc = new JSDOM(res.text).window.document;
+			assert.equal(doc.querySelectorAll("[data-test-article-list] .readlist-article").length, 20, "clamped to the new last page");
+			assert.equal(doc.querySelector('input[name="source"]'), null, "100 unread holdings no longer offer Sources");
+			assert.deepEqual(checks, [work], "one threshold check, made after the write");
+		});
+
+		it("never reuses a remembered source's check made for the readlist a stale slug fell back to", async () => {
+			const { harness, checks } = countingThresholdChecks();
+			const agent = await loginAgent(harness.server, harness.auth);
+			await saveArticles(agent, 1);
+			await agent.post("/queue/filters?queue=default").type("form").send({ source: "bulk" }).expect(303);
+			const id = await firstCardId(agent, "/queue?queue=default&source=all");
+
+			checks.length = 0;
+			const res = await cardStatus(agent, id, "&queue=gone-readlist").type("form").send({ status: "read" });
+
+			assert.equal(res.status, 200);
+			assert.equal(res.headers["hx-retarget"], "main");
+			assert.deepEqual(checks, ["gone-readlist"], "the addressed slug gets its own check");
 		});
 
 		it("the last row on an out-of-bounds page clamps to the last page in the fallback", async () => {

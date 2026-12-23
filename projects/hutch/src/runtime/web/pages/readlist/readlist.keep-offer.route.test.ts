@@ -85,6 +85,28 @@ describe("Keep Readplace panel on the queue", () => {
 		]);
 	});
 
+	it("reads the reader's access once for the panel and the page it renders on", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		let subscriptionReads = 0;
+		const harness = useApp({
+			...fixture,
+			subscriptionProviders: {
+				...fixture.subscriptionProviders,
+				findByUserId: async (userId) => {
+					subscriptionReads += 1;
+					return fixture.subscriptionProviders.findByUserId(userId);
+				},
+			},
+		});
+		const { agent } = await eligibleReader(harness, "keep-one-read@example.com");
+
+		subscriptionReads = 0;
+		const response = await agent.get("/queue");
+
+		expect(keepOfferAside(response.text).classList.contains("readlist-keep-offer--shown")).toBe(true);
+		expect(subscriptionReads).toBe(1);
+	});
+
 	it("records one impression per shown render", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const { agent } = await eligibleReader(harness, "keep-twice@example.com");
