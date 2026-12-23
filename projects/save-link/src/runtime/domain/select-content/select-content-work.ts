@@ -95,13 +95,14 @@ function freshTierOneDisplay(params: { selection: PreparedContentSelection; cand
 		: { kind: "fresh", shown: shownMetadataOf(fresh.metadata) } as const;
 }
 
-function noReadableReason(params: { selection: PreparedContentSelection; saveAttemptId: SaveAttemptId; liveAttempt?: LiveAttempt }): CrawlFailureReason {
+function noReadableReason(params: { selection: PreparedContentSelection; saveAttemptId: SaveAttemptId; liveAttempt?: LiveAttempt; videoNotFound: boolean }): CrawlFailureReason {
 	const { selection, saveAttemptId } = params;
 	const detail = `no readable article candidate: ${selection.reason}`;
 	if (selection.sources.some((source) => source.tier === "tier-0" && source.metadata.captureTrigger !== "automatic" && source.metadata.attemptId === saveAttemptId)) return { kind: "capture-unreadable", detail };
 	const live = selection.sources.find((source) => source.metadata.kind === "live" && source.metadata.attemptId === saveAttemptId)?.metadata;
 	const httpStatus = live?.httpStatus;
 	if (httpStatus === 404 || httpStatus === 410) return { kind: "not-found", httpStatus };
+	if (params.videoNotFound) return { kind: "not-found", httpStatus: 404 };
 	if (httpStatus !== undefined && (httpStatus === 429 || isBlockClassStatus(httpStatus))) return { kind: "blocked", cause: blockedCauseForStatus(httpStatus) };
 	if (httpStatus === undefined && params.liveAttempt?.failureReason !== undefined) return params.liveAttempt.failureReason;
 	const renderedThrough = live?.renderedThrough;
@@ -128,8 +129,9 @@ function keptCopyOutcome(params: { selection: PreparedContentSelection; saveAtte
 
 type OEmbedCard = { selectionRule: "video-card-fallback" | "post-card-fallback"; served: string; siteName: string; title: string; excerpt: string; wordCount: number; sourceUrl: string; imageUrl: string | undefined; html: string };
 
-async function fetchOEmbedCard(deps: SelectContentDependencies, originalUrl: string, mode: SelectionMode): Promise<OEmbedCard | undefined> {
+async function fetchOEmbedCard(deps: SelectContentDependencies, originalUrl: string, mode: SelectionMode): Promise<OEmbedCard | "not-found" | undefined> {
 	const video = await deps.fetchYouTubeVideoCard({ url: originalUrl });
+	if (video === "not-found") return video;
 	if (video !== undefined) return { selectionRule: "video-card-fallback", served: "video card", siteName: "YouTube", title: video.title, excerpt: video.excerpt, wordCount: 0, sourceUrl: video.watchUrl, imageUrl: video.posterUrl, html: video.html };
 	if (mode !== "recrawl") return undefined;
 	const post = await deps.fetchRedditPostCard({ url: originalUrl });
@@ -137,9 +139,10 @@ async function fetchOEmbedCard(deps: SelectContentDependencies, originalUrl: str
 	return undefined;
 }
 
-async function recoverOEmbedCard(deps: SelectContentDependencies, params: { url: string; saveAttemptId: SaveAttemptId; originalUrl: string; mode: SelectionMode }): Promise<{ card: OEmbedCard; source: VerifiedTierSource } | undefined> {
+async function recoverOEmbedCard(deps: SelectContentDependencies, params: { url: string; saveAttemptId: SaveAttemptId; originalUrl: string; mode: SelectionMode }): Promise<{ card: OEmbedCard; source: VerifiedTierSource } | "not-found" | undefined> {
 	const card = await fetchOEmbedCard(deps, params.originalUrl, params.mode);
 	if (card === undefined) return undefined;
+	if (card === "not-found") return card;
 	const metadata = candidateProvenance({
 		metadata: { title: card.title, siteName: card.siteName, excerpt: card.excerpt, wordCount: card.wordCount, estimatedReadTime: estimatedReadTimeFromWordCount(card.wordCount), imageUrl: card.imageUrl },
 		html: card.html, evaluationHtml: card.html, attemptId: params.saveAttemptId, originalUrl: params.originalUrl, sourceUrl: card.sourceUrl, kind: "live", fetchedAt: deps.now().toISOString(), httpStatus: 200,
@@ -165,7 +168,8 @@ export function initSelectContentWorkUnderLease(deps: SelectContentDependencies,
 		const keepRow = params.liveAttempt?.outcome === "deferred" || prepared.legacyCanonicalWithheld;
 		const uncomparable = prepared.committedBody === "uncomparable";
 		const nothingReadable = prepared.selected === undefined && !keepRow && !uncomparable && prepared.selectionRule !== "judge-deferred";
-		const recovered = nothingReadable ? await recoverOEmbedCard(deps, { url: params.url, saveAttemptId: params.saveAttemptId, originalUrl: prepared.originalUrl, mode: params.mode }) : undefined;
+		const cardLookup = nothingReadable ? await recoverOEmbedCard(deps, { url: params.url, saveAttemptId: params.saveAttemptId, originalUrl: prepared.originalUrl, mode: params.mode }) : undefined;
+		const recovered = cardLookup === "not-found" ? undefined : cardLookup;
 		const selection: PreparedContentSelection = recovered === undefined ? prepared : {
 			...prepared, selected: recovered.source, outcome: "selected", selectionRule: recovered.card.selectionRule, sources: [...prepared.sources, recovered.source],
 			readableIds: new Set([...prepared.readableIds, recovered.source.metadata.id]), reason: `no readable candidate (${prepared.reason}); served the oEmbed ${recovered.card.served}`,
@@ -179,7 +183,7 @@ export function initSelectContentWorkUnderLease(deps: SelectContentDependencies,
 			} else if (!keepRow && selection.selectionRule === "judge-deferred") {
 				await deps.transitionAndPersist(markCrawlAwaitingReader, { url: params.url, input: { deferredLeg: "content-judge", saveAttemptId: params.saveAttemptId, withdrawal: "verified-unpublished" }, selectionExpected: { snapshot: expected } });
 			} else if (nothingReadable) {
-				await deps.transitionAndPersist(markNoReadableArticle, { url: params.url, input: { reason: noReadableReason({ selection, saveAttemptId: params.saveAttemptId, liveAttempt: params.liveAttempt }), saveAttemptId: params.saveAttemptId }, selectionExpected: { snapshot: expected } });
+				await deps.transitionAndPersist(markNoReadableArticle, { url: params.url, input: { reason: noReadableReason({ selection, saveAttemptId: params.saveAttemptId, liveAttempt: params.liveAttempt, videoNotFound: cardLookup === "not-found" }), saveAttemptId: params.saveAttemptId }, selectionExpected: { snapshot: expected } });
 			}
 			return { kind: "settled", selection };
 		}

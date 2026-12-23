@@ -7,7 +7,7 @@ const OembedVideoSchema = z.object({ title: z.string().min(1), author_name: z.st
 
 type YouTubeVideoCard = { title: string; excerpt: string; watchUrl: string; posterUrl: string; html: string };
 
-export type FetchYouTubeVideoCard = (params: { url: string }) => Promise<YouTubeVideoCard | undefined>;
+export type FetchYouTubeVideoCard = (params: { url: string }) => Promise<YouTubeVideoCard | "not-found" | undefined>;
 
 export function initFetchYouTubeVideoCard(deps: { fetch: typeof fetch; logInfo: (message: string) => void; logError: (message: string, details?: { readonly error?: unknown }) => void }): FetchYouTubeVideoCard {
 	return async (params) => {
@@ -19,9 +19,9 @@ export function initFetchYouTubeVideoCard(deps: { fetch: typeof fetch; logInfo: 
 			if (!response.ok) {
 				if (response.status === 404) {
 					deps.logInfo(JSON.stringify({ level: "INFO", event: "youtube-oembed-not-found", url: params.url, httpStatus: response.status }));
-				} else {
-					deps.logError(`[CrawlArticle] youtube oembed HTTP ${response.status} for ${params.url}`);
+					return "not-found";
 				}
+				deps.logError(`[CrawlArticle] youtube oembed HTTP ${response.status} for ${params.url}`);
 				return undefined;
 			}
 			const video = OembedVideoSchema.safeParse(await response.json());

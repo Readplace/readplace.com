@@ -787,6 +787,58 @@ describe("the video card fallback", () => {
 		expect(events).toEqual(["commit", "completion"]);
 	});
 
+	it("stores a video YouTube does not know as not found", async () => {
+		const { work, deps, events } = setupVideo({ fetchYouTubeVideoCard: jest.fn(async () => "not-found" as const) });
+
+		await work(videoRequest);
+
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, { url: VIDEO_URL, input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: videoRequest.saveAttemptId }, selectionExpected: { snapshot: undefined } });
+		expect(deps.putTierSource).not.toHaveBeenCalled();
+		expect(deps.writeCanonicalContent).not.toHaveBeenCalled();
+		expect(comparisonLine(deps.logger)).toMatchObject({ outcome: "no-readable", selectionRule: "judge" });
+		expect(events).toEqual(["commit", "completion"]);
+	});
+
+	it.each([
+		{ ...videoRequest, mode: "recrawl" as const, candidates: [] },
+		{ ...videoRequest, mode: "refresh" as const, refresh: { bodyHash: "raw-body-hash", contentFetchedAt: NOW } },
+	])("stores a video YouTube does not know as not found on a $mode", async (videoWork) => {
+		const { work, deps } = setupVideo({ fetchYouTubeVideoCard: jest.fn(async () => "not-found" as const) });
+
+		await work(videoWork);
+
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: videoRequest.saveAttemptId } }));
+	});
+
+	it("stores a video YouTube does not know as not found when its page answered HTTP 429", async () => {
+		const limited = renderedShell();
+		limited.metadata.httpStatus = 429;
+		const { work, deps } = setupVideo({ listAvailableTierSources: async () => [limited], fetchYouTubeVideoCard: jest.fn(async () => "not-found" as const) });
+
+		await work(videoRequest);
+
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: videoRequest.saveAttemptId } }));
+	});
+
+	it("stores a video YouTube does not know as not found when its page could not be fetched", async () => {
+		const { work, deps } = setupVideo({ listAvailableTierSources: async () => [], fetchYouTubeVideoCard: jest.fn(async () => "not-found" as const) });
+
+		await work({ ...videoRequest, liveAttempt: { outcome: "no-body", failureReason: { kind: "fetch-failed", httpStatus: 500 } } });
+
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: { reason: { kind: "not-found", httpStatus: 404 }, saveAttemptId: videoRequest.saveAttemptId } }));
+	});
+
+	it("keeps the reader's own unreadable capture as the reason when YouTube does not know the video", async () => {
+		const capture = storedDescription("tier-0");
+		capture.metadata.wordCount = 0;
+		const { work, deps } = setupVideo({ listAvailableTierSources: async () => [capture, renderedShell()], fetchYouTubeVideoCard: jest.fn(async () => "not-found" as const) });
+
+		await work(videoRequest);
+
+		expect(deps.fetchYouTubeVideoCard).toHaveBeenCalledWith({ url: VIDEO_URL });
+		expect(deps.transitionAndPersist).toHaveBeenCalledWith(markNoReadableArticle, expect.objectContaining({ input: expect.objectContaining({ reason: expect.objectContaining({ kind: "capture-unreadable" }) }) }));
+	});
+
 	it("waits for the deferred comprehensive crawl before asking for a card", async () => {
 		const { work, deps, events } = setupVideo();
 

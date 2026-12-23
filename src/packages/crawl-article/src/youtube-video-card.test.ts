@@ -49,16 +49,16 @@ describe("initFetchYouTubeVideoCard", () => {
 		});
 	});
 
-	it.each([400, 401, 403, 500])("declines an oEmbed HTTP %i", async (status) => {
+	it.each([400, 401, 403, 410, 500])("declines an oEmbed HTTP %i", async (status) => {
 		const { fetchVideoCard, logError } = setup(answering({ status, body: {} }));
 
 		expect(await fetchVideoCard({ url: WATCH_URL })).toBeUndefined();
 		expect(logError.mock.calls).toEqual([[`[CrawlArticle] youtube oembed HTTP ${status} for ${WATCH_URL}`]]);
 	});
 
-	it("records a missing oEmbed video at info", async () => {
+	it("answers not-found for a video oEmbed does not know, and records it at info", async () => {
 		const { fetchVideoCard, logInfo, logError } = setup(answering({ status: 404 }));
-		expect(await fetchVideoCard({ url: WATCH_URL })).toBeUndefined();
+		expect(await fetchVideoCard({ url: WATCH_URL })).toBe("not-found");
 		expect(JSON.parse(logInfo.mock.calls[0][0])).toEqual({ level: "INFO", event: "youtube-oembed-not-found", url: WATCH_URL, httpStatus: 404 });
 		expect(logError).not.toHaveBeenCalled();
 	});
