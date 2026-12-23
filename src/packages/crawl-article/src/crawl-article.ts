@@ -69,8 +69,8 @@ export const TWO_UNLOCKER_ATTEMPTS_FETCH_TIMEOUTS = {
 const MAX_SITE_RULE_REDIRECTS = 3;
 
 type SiteRuleCrawl =
-	| Exclude<SiteCrawlOutcome, { kind: "skip" | "redirect" }>
-	| { kind: "redirect"; url: string; site: { site: SiteRules; url: string } }
+	| Exclude<SiteCrawlOutcome, { kind: "skip" | "redirect" | "declared-document" }>
+	| { kind: "redirect" | "declared-document"; url: string; site: { site: SiteRules; url: string } }
 	| { kind: "unclaimed" };
 
 function siteRuleContent(html: string): CrawlArticleResult {
@@ -97,6 +97,12 @@ async function recoverRefusedTerminal(params: {
 		bodyHash: createHash("sha256").update(recovered).digest("hex"),
 		finalUrl: fetched.finalUrl,
 	};
+}
+
+function reportedResult(input: { result: CrawlArticleResult; declaredDocument: boolean }): CrawlArticleResult {
+	if (!input.declaredDocument) return input.result;
+	if (!("finalUrl" in input.result)) return input.result;
+	return { ...input.result, finalUrl: undefined };
 }
 
 type FetchTimeouts = { headersMs: number; bodyMs: number };
@@ -543,7 +549,7 @@ export function initCrawlArticle(deps: {
 				return { kind: "failed" };
 			}
 			if (outcome.kind === "skip") continue;
-			if (outcome.kind === "redirect") return { ...outcome, site: { site, url: claimedUrl } };
+			if (outcome.kind === "redirect" || outcome.kind === "declared-document") return { ...outcome, site: { site, url: claimedUrl } };
 			return outcome;
 		}
 		return { kind: "unclaimed" };
@@ -556,6 +562,7 @@ export function initCrawlArticle(deps: {
 	return async (params) => {
 		let currentUrl = params.url;
 		let redirectingSite: { site: SiteRules; url: string } | undefined;
+		let declaredDocument = false;
 		for (let siteRedirects = 0; siteRedirects <= MAX_SITE_RULE_REDIRECTS; siteRedirects++) {
 			if (!URL.canParse(currentUrl)) {
 				logError(`[CrawlArticle] Invalid URL ${currentUrl}`);
@@ -568,7 +575,8 @@ export function initCrawlArticle(deps: {
 			const claimed = await crawlBySiteRule(currentUrl);
 			if (claimed.kind === "failed") return { status: "failed", decision: undefined };
 			if (claimed.kind === "content") return siteRuleContent(claimed.html);
-			if (claimed.kind === "redirect") {
+			if (claimed.kind === "redirect" || claimed.kind === "declared-document") {
+				if (claimed.kind === "declared-document") declaredDocument = true;
 				redirectingSite = claimed.site;
 				currentUrl = claimed.url;
 				continue;
@@ -576,16 +584,17 @@ export function initCrawlArticle(deps: {
 			const fetched = params.prefetchedPdf
 				? prefetchedPdfOutcome({ prefetchedPdf: params.prefetchedPdf, currentUrl })
 				: await conditionalGet({ ...params, url: currentUrl });
-			if (fetched.status !== "ok") return recoverRefusedTerminal({ fetched, redirectingSite, logInfo });
+			if (fetched.status !== "ok") return reportedResult({ result: await recoverRefusedTerminal({ fetched, redirectingSite, logInfo }), declaredDocument });
 			/* c8 ignore next 2 -- V8 block-coverage phantom: the early-return continuation gets a spurious zero-count sub-range even though the ok and non-ok statuses both have tests; restructuring only relocates it. See bcoe/c8#319 and https://v8.dev/blog/javascript-code-coverage */
 			const terminalClaim = await claimRedirectTerminal({ requestedUrl: currentUrl, response: fetched.response });
 			if (terminalClaim.kind === "content") return siteRuleContent(terminalClaim.html);
-			if (terminalClaim.kind === "redirect") {
+			if (terminalClaim.kind === "redirect" || terminalClaim.kind === "declared-document") {
+				if (terminalClaim.kind === "declared-document") declaredDocument = true;
 				redirectingSite = terminalClaim.site;
 				currentUrl = terminalClaim.url;
 				continue;
 			}
-			return parseFetched({ params, currentUrl, fetched });
+			return reportedResult({ result: await parseFetched({ params, currentUrl, fetched }), declaredDocument });
 		}
 		logError(`[CrawlArticle] Too many site-rule redirects (>${MAX_SITE_RULE_REDIRECTS}) for ${params.url}`);
 		return { status: "failed", decision: undefined };

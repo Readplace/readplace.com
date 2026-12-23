@@ -36,6 +36,7 @@ export type SiteArticleContent = {
 export type SiteCrawlOutcome =
 	| { kind: "content"; html: string }
 	| { kind: "redirect"; url: string }
+	| { kind: "declared-document"; url: string }
 	| { kind: "failed" }
 	| { kind: "skip" };
 

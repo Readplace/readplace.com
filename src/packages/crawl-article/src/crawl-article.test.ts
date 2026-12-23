@@ -3338,6 +3338,157 @@ describe("initCrawlArticle — OCR page allowance", () => {
 	});
 });
 
+describe("initCrawlArticle — a site rule declares the document a page stands for", () => {
+	const SAVED_URL = "https://lumitheca.com/books/an-example-book/read?edition=ABC-1234-D567&page=ABC-1234-D567-EXAMPLEPG-ABCDE&mode=EXAMPLEM";
+	const DOWNLOAD_URL = "https://lumitheca.com/api/private-reader/ABC-1234-D567/searchable-pdf";
+	const SIGNED_URL = "https://objects.example/signed/book.pdf?X-Amz-Signature=abc";
+	const TRACKER_URL = "https://tracker.example/ls/click?upn=abc";
+	const SHELL_HTML = '<html><body><a class="text-link" href="/api/private-reader/ABC-1234-D567/searchable-pdf" download="">Download searchable PDF</a></body></html>';
+
+	function declaringSite(params: { recoverContent?: SiteRules["recoverContent"] } = {}): SiteRules {
+		return {
+			matches: ({ hostname }) => hostname === "lumitheca.com",
+			onCrawl: async ({ url }) => (url === SAVED_URL ? { kind: "declared-document", url: DOWNLOAD_URL } : { kind: "skip" }),
+			recoverContent: params.recoverContent ?? noRecovery,
+			extract: noExtract,
+			transform: noTransform,
+		};
+	}
+
+	function signedDocumentFetch(params: { document: () => Response; requested: string[] }): typeof fetch {
+		return async (input) => {
+			const url = String(input);
+			params.requested.push(url);
+			if (url === TRACKER_URL) return new Response(null, { status: 302, headers: { location: SAVED_URL } });
+			if (url === SAVED_URL) return new Response(SHELL_HTML, { status: 200, headers: { "content-type": "text/html" } });
+			if (url === DOWNLOAD_URL) return new Response(null, { status: 307, headers: { location: SIGNED_URL } });
+			if (url === SIGNED_URL) return params.document();
+			return new Response(null, { status: 500 });
+		};
+	}
+
+	const pdfDocument = () => new Response(PDF_MAGIC_BUFFER, { status: 200, headers: { "content-type": "application/pdf" } });
+
+	it("defers the declared PDF the signed host serves, without reporting the signed URL as finalUrl", async () => {
+		const requested: string[] = [];
+		const crawlArticle = initCrawl({ fetch: signedDocumentFetch({ document: pdfDocument, requested }), siteRules: [declaringSite()] });
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: SAVED_URL });
+
+		assert(result.status === "unsupported");
+		expect(result.deferredPdf?.buffer).toEqual(PDF_MAGIC_BUFFER);
+		expect(result.finalUrl).toBeUndefined();
+		expect(requested).toEqual([DOWNLOAD_URL, SIGNED_URL]);
+	});
+
+	it.each([
+		["text/html", "<html><body><article><p>The declared document is a readable page with enough words to parse.</p></article></body></html>"],
+		["text/plain", "The declared document is plain text with enough words to read."],
+	])("parses a declared %s document without reporting the signed URL as finalUrl", async (contentType, body) => {
+		const requested: string[] = [];
+		const document = () => new Response(body, { status: 200, headers: { "content-type": contentType } });
+		const crawlArticle = initCrawl({ fetch: signedDocumentFetch({ document, requested }), siteRules: [declaringSite()] });
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: SAVED_URL });
+
+		assertFetched(result);
+		expect(result.finalUrl).toBeUndefined();
+	});
+
+	it("reports an unsupported declared document without reporting the signed URL as finalUrl", async () => {
+		const requested: string[] = [];
+		const document = () => new Response(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]), { status: 200, headers: { "content-type": "application/zip" } });
+		const crawlArticle = initCrawl({ fetch: signedDocumentFetch({ document, requested }), siteRules: [declaringSite()] });
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: SAVED_URL });
+
+		assert(result.status === "unsupported");
+		expect(result.deferredPdf).toBeUndefined();
+		expect(result.finalUrl).toBeUndefined();
+	});
+
+	it.each([
+		[404, "not-found"],
+		[403, "blocked"],
+	])("reports a declared document refused with %i as %s without a finalUrl", async (status, expected) => {
+		const requested: string[] = [];
+		const document = () => new Response("refused", { status, headers: { "content-type": "text/html" } });
+		const refused = async () => new Response(null, { status });
+		const crawlArticle = initCrawl({
+			fetch: signedDocumentFetch({ document, requested }),
+			fetchH2: refused,
+			fetchCurl: refused,
+			siteRules: [declaringSite()],
+		});
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: SAVED_URL });
+
+		expect(result.status).toBe(expected);
+		expect("finalUrl" in result ? result.finalUrl : undefined).toBeUndefined();
+	});
+
+	it("serves the declaring rule's recovered body for a refused declared document without a finalUrl", async () => {
+		const requested: string[] = [];
+		const recovered: string[] = [];
+		const document = () => new Response("refused", { status: 403, headers: { "content-type": "text/html" } });
+		const refused = async () => new Response(null, { status: 403 });
+		const crawlArticle = initCrawl({
+			fetch: signedDocumentFetch({ document, requested }),
+			fetchH2: refused,
+			fetchCurl: refused,
+			siteRules: [declaringSite({ recoverContent: async ({ url }) => { recovered.push(url); return "<html><body>recovered</body></html>"; } })],
+		});
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: SAVED_URL });
+
+		assertFetched(result);
+		expect(result.html).toBe("<html><body>recovered</body></html>");
+		expect(result.finalUrl).toBeUndefined();
+		expect(recovered).toEqual([SAVED_URL]);
+	});
+
+	it("keeps the saved identity when the declaring page is claimed at an HTTP redirect terminal", async () => {
+		const requested: string[] = [];
+		const crawlArticle = initCrawl({ fetch: signedDocumentFetch({ document: pdfDocument, requested }), siteRules: [declaringSite()] });
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: TRACKER_URL });
+
+		assert(result.status === "unsupported");
+		expect(result.deferredPdf?.buffer).toEqual(PDF_MAGIC_BUFFER);
+		expect(result.finalUrl).toBeUndefined();
+		expect(requested).toEqual([TRACKER_URL, SAVED_URL, DOWNLOAD_URL, SIGNED_URL]);
+	});
+
+	it("holds a declared PDF for a saver when no charge is supplied, without reading it", async () => {
+		const requested: string[] = [];
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "fetched", html: "<p>x</p>", title: "x" }));
+		const crawlArticle = initCrawl({ fetch: signedDocumentFetch({ document: pdfDocument, requested }), extractPdf, siteRules: [declaringSite()] });
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: SAVED_URL });
+
+		expect(result).toEqual({ status: "pdf-awaiting-saver" });
+		expect(extractPdf).not.toHaveBeenCalled();
+	});
+
+	it("extracts the prefetched declared PDF on the comprehensive leg without fetching it or reporting a finalUrl", async () => {
+		const requested: string[] = [];
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "fetched", html: "<html><body><p>Book body</p></body></html>", title: "Book" }));
+		const crawlArticle = initCrawl({ fetch: signedDocumentFetch({ document: pdfDocument, requested }), extractPdf, siteRules: [declaringSite()] });
+
+		const result = await crawlArticle({
+			chargeOcrPages: allowOcrPages,
+			url: SAVED_URL,
+			prefetchedPdf: { buffer: PDF_MAGIC_BUFFER, httpStatus: 200 },
+		});
+
+		assertFetched(result);
+		expect(result.finalUrl).toBeUndefined();
+		expect(requested).toEqual([]);
+		expect(extractPdf.mock.calls[0][0].buffer).toBe(PDF_MAGIC_BUFFER);
+		expect(extractPdf.mock.calls[0][0].url).toBe(DOWNLOAD_URL);
+	});
+});
+
 describe("a PDF the render tier already fetched", () => {
 	const PDF_URL = "https://example.com/report.pdf";
 	const RENDERED_PDF = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(481_453 - 9, 0x20)]);

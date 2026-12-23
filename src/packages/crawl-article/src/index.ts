@@ -78,6 +78,7 @@ export { initNvdCveSiteRules } from "./nvd-cve-site-rules";
 export { initPaprSiteRules } from "./papr-site-rules";
 export { initMsnSiteRules } from "./msn-site-rules";
 export { initGitHubPdfSiteRules } from "./github-pdf-site-rules";
+export { initLumithecaReaderSiteRules } from "./lumitheca-reader-site-rules";
 export { initOjsGalleySiteRules } from "./ojs-galley-site-rules";
 export { initMercadoLibreOpenFileSiteRules } from "./mercadolibre-open-file-site-rules";
 export { initClaudeArtifactSiteRules } from "./claude-artifact-site-rules";

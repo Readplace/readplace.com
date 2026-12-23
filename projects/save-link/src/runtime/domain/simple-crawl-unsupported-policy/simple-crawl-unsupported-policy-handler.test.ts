@@ -504,6 +504,53 @@ describe("OJS galley viewer simple-to-comprehensive routing", () => {
 	});
 });
 
+describe("Lumitheca book reader simple-to-comprehensive routing", () => {
+	it.each(["save", "recrawl"] as const)("extracts the book's declared PDF after simple deferral and keeps the saved page as its identity (trigger=%s)", async (trigger) => {
+		const url = "https://lumitheca.com/books/an-example-book/read?edition=ABC-1234-D567&page=ABC-1234-D567-EXAMPLEPG-ABCDE&mode=EXAMPLEM";
+		const downloadUrl = "https://lumitheca.com/api/private-reader/ABC-1234-D567/searchable-pdf";
+		const signedUrl = "https://objects.example/signed/book.pdf?X-Amz-Signature=abc";
+		const pdf = Buffer.from("%PDF-1.4\nSynthetic book PDF bytes for the injected extractor.");
+		const html = "<html><head><title>An example book</title></head><body><p>The complete book body.</p></body></html>";
+		const reader = `<!DOCTYPE html><html lang="en"><head><title>An example book</title></head><body><main class="reader">
+<a class="text-link" href="/api/private-reader/ABC-1234-D567/searchable-pdf" download="">Download searchable PDF</a>
+<img src="/api/private-reader/ABC-1234-D567/pages/1.png" alt="Page 1" /></main></body></html>`;
+		const requests: string[] = [];
+		const crawlFetch: CrawlFetch = async (requestedUrl) => {
+			requests.push(requestedUrl);
+			const signed = requestedUrl === downloadUrl;
+			const response = signed
+				? new Response(pdf, { status: 200, headers: { "content-type": "application/pdf" } })
+				: new Response(reader, { status: 200, headers: { "content-type": "text/html" } });
+			Object.defineProperty(response, "url", { value: signed ? signedUrl : requestedUrl });
+			return response;
+		};
+		const { siteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch, logError: () => {} });
+		const shared = { now: Date.now, logWarn: () => {}, rejectDocumentLandingPage, crawlFetch, siteRules, logError: () => {}, logInfo: () => {}, logThumbnailNotDelivered: () => {} };
+		const simple = initCrawlArticle(shared);
+		const extractPdf = jest.fn<ReturnType<ExtractPdf>, Parameters<ExtractPdf>>(async () => ({ kind: "fetched", title: "An example book", html }));
+		const comprehensive = initCrawlArticle({ ...shared, extractPdf });
+		const extracted: CrawlArticleResult[] = [];
+		const publishEvent: PublishEvent = async (_event, detail) => {
+			const command = ComprehensiveCrawlCommand.detailSchema.parse(detail);
+			extracted.push(await comprehensive({ chargeOcrPages: allowOcrPages, url: command.url }));
+		};
+		const dispatch = jest.fn(publishEvent);
+		const policy = initSimpleCrawlUnsupportedPolicyHandler({ publishEvent: dispatch, logger: noopLogger });
+
+		expect(await simple({ chargeOcrPages: undefined, url })).toEqual({ status: "unsupported", reason: "unsupported content type: application/pdf", deferredPdf: expect.objectContaining({ httpStatus: 200 }), finalUrl: undefined });
+		await policy(createSqsEvent({ url, trigger }), buildLambdaContext(), () => {});
+
+		expect(dispatch).toHaveBeenCalledWith(ComprehensiveCrawlCommand, expect.objectContaining({ url, trigger, saveAttemptId: "attempt-1" }));
+		expect(extractPdf).toHaveBeenCalledWith({ buffer: pdf, url: signedUrl, scope: { kind: "none" }, chargeOcrPages: allowOcrPages, onProgress: undefined });
+		const [result] = extracted;
+		assert(result?.status === "fetched");
+		expect(result.html).toBe(html);
+		expect(result.finalUrl).toBeUndefined();
+		expect(result.bodyHash).toBe(createHash("sha256").update(pdf).digest("hex"));
+		expect(requests).toEqual([url, downloadUrl, url, downloadUrl]);
+	});
+});
+
 describe("MercadoLibre investor file viewer simple-to-comprehensive routing", () => {
 	it.each(["save", "recrawl"] as const)("extracts the PDF the viewer iframe declares after simple deferral (trigger=%s)", async (trigger) => {
 		const file = "aHR0cHM6Ly9maWxlcy5leGFtcGxlLmNvbS9hbm51YWwtcmVwb3J0LnBkZg==";
