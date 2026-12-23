@@ -12,6 +12,10 @@ final class OfflineReadingSnapshotTests: XCTestCase {
 		("article-row", .light),
 		("article-row-offline", .light),
 		("article-row-offline", .dark),
+		("article-row-via", .light),
+		("article-row-via", .dark),
+		("article-row-via-source-email", .light),
+		("article-row-via-source-email", .dark),
 		("download-running", .light),
 		("download-resume", .light),
 		("download-resume", .dark),
@@ -40,6 +44,34 @@ final class OfflineReadingSnapshotTests: XCTestCase {
 
 		assertHostIsNeutral()
 		assertMatchesBaseline(view, checkpoint: "article-row-offline", style: .dark)
+	}
+
+	func testARowNamesWhereItCameFromInPlainTextWithoutAnEmailToOpen() {
+		let view = mount(rows([articleFromEmail(link: nil)], offline: []))
+
+		assertHostIsNeutral()
+		assertMatchesBaseline(view, checkpoint: "article-row-via", style: .light)
+	}
+
+	func testARowNamesWhereItCameFromInPlainTextWithoutAnEmailToOpenInDarkMode() {
+		let view = mount(rows([articleFromEmail(link: nil)], offline: []))
+
+		assertHostIsNeutral()
+		assertMatchesBaseline(view, checkpoint: "article-row-via", style: .dark)
+	}
+
+	func testARowLinksToTheEmailItCameFrom() {
+		let view = mount(rows([articleFromEmail(link: sourceEmailLink)], offline: []))
+
+		assertHostIsNeutral()
+		assertMatchesBaseline(view, checkpoint: "article-row-via-source-email", style: .light)
+	}
+
+	func testARowLinksToTheEmailItCameFromInDarkMode() {
+		let view = mount(rows([articleFromEmail(link: sourceEmailLink)], offline: []))
+
+		assertHostIsNeutral()
+		assertMatchesBaseline(view, checkpoint: "article-row-via-source-email", style: .dark)
 	}
 
 	func testARunningDownloadShowsItsCountFromTheStart() {
@@ -149,6 +181,15 @@ final class OfflineReadingSnapshotTests: XCTestCase {
 		)
 	}
 
+	private let sourceEmailLink = SirenLink(rel: ["source-email"], href: "/inbox/e1", title: nil)
+
+	private func articleFromEmail(link: SirenLink?) -> Article {
+		var saved = article(id: "a1", title: "A long read about tides")
+		saved.via = ArticleVia(label: "From letters@coastal.example via Inbox Email inbox-ab12cd@read.place", sender: nil)
+		saved.sourceEmailLink = link
+		return saved
+	}
+
 	private func article(id: String, title: String) -> Article {
 		Article(
 			id: id,
@@ -191,7 +232,9 @@ final class OfflineReadingSnapshotTests: XCTestCase {
 					article: article,
 					edge: ListingPanelEdge(of: article, in: articles),
 					isAvailableOffline: offline.contains(article.id),
-					processingReceivedAt: nil
+					processingReceivedAt: nil,
+					isOffline: false,
+					openSourceEmail: { _ in }
 				)
 			}
 		}

@@ -1,5 +1,6 @@
 package com.readplace.android.app
 
+import com.readplace.android.core.Affordance
 import com.readplace.android.core.Article
 import com.readplace.android.core.ArticleProcessing
 import com.readplace.android.core.ArticleSender
@@ -272,6 +273,28 @@ class ArticlePresentationTest {
 		assertEquals(ArticleSender(name = "TLDR", address = "dan@tldr.tech"), named.via?.sender)
 		assertEquals("via someone@example.com", plain.via?.label)
 		assertNull(plain.via?.disclosureLabel)
+		assertNull(named.via?.emailLink)
+		assertNull(named.via?.openEmailLabel)
+	}
+
+	@Test
+	fun `a via label opens its source email only while the server links one and the list is live`() {
+		val link = SirenLink(rel = listOf("source-email"), href = "/inbox/e1", title = null)
+		val saved = article(via = ArticleVia(label = "via Coastal Notes", sender = null), sourceEmailLink = link)
+		val clock = clockAt("2026-08-25T10:00:00Z")
+		val live = ArticlePresentation.of(saved, clock, isAvailableOffline = false, isListStored = false, translations = EnUsTranslations)
+		val stored = ArticlePresentation.of(saved, clock, isAvailableOffline = true, isListStored = true, translations = EnUsTranslations)
+		assertEquals(link, live.via?.emailLink)
+		assertEquals("Open this email in your inbox", live.via?.openEmailLabel)
+		assertEquals("via Coastal Notes", stored.via?.label)
+		assertNull(stored.via?.emailLink)
+		assertNull(stored.via?.openEmailLabel)
+	}
+
+	@Test
+	fun `the untitled source-email link adds no control of its own to the row`() {
+		val link = SirenLink(rel = listOf("source-email"), href = "/inbox/e1", title = null)
+		assertEquals(emptyList<Affordance>(), article(sourceEmailLink = link).copy(links = listOf(link)).rowControls)
 	}
 
 	@Test
@@ -281,6 +304,7 @@ class ArticlePresentationTest {
 				siteName = "Example",
 				originalUrl = "https://example.com/a",
 				via = ArticleVia(label = "via TLDR", sender = null),
+				sourceEmailLink = SirenLink(rel = listOf("source-email"), href = "/inbox/e1", title = null),
 				processing = processing(estimate = null),
 			),
 			clockAt("2026-08-25T10:00:00Z"),
@@ -328,6 +352,7 @@ class ArticlePresentationTest {
 		via: ArticleVia? = null,
 		originalUrl: String? = null,
 		uploadAgainLink: SirenLink? = null,
+		sourceEmailLink: SirenLink? = null,
 	): Article = Article(
 		id = "a1",
 		url = "https://example.com/a",
@@ -349,6 +374,7 @@ class ArticlePresentationTest {
 		via = via,
 		originalUrl = originalUrl,
 		uploadAgainLink = uploadAgainLink,
+		sourceEmailLink = sourceEmailLink,
 	)
 
 	private fun processing(estimate: CrawlEstimate?, label: String = "Processing"): ArticleProcessing =

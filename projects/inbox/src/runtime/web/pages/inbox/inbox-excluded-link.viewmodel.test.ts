@@ -66,6 +66,13 @@ describe("toInboxExcludedLinkViewModel", () => {
 		expect(saveActionOf(vm).method).toBe("POST");
 	});
 
+	it("says a repeated link leads to the same page as another, and still offers its save", () => {
+		const vm = build({ link: link({ skipReason: "repeated-link" }) });
+
+		expect(vm.reasonLabel).toBe("Same page as another link in this email");
+		expect(saveActionOf(vm).method).toBe("POST");
+	});
+
 	it("shows the destination a save of the skipped tracker resolved", () => {
 		const tracker = "https://link.mail.beehiiv.com/ss/c/u001.token-for-the-post/4ab/h1/sig";
 		const vm = build({

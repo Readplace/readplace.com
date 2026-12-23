@@ -892,6 +892,7 @@ final class SirenDecodingTests: XCTestCase {
 		XCTAssertNil(article.via)
 		XCTAssertNil(article.originalURL)
 		XCTAssertNil(article.uploadAgainLink)
+		XCTAssertNil(article.sourceEmailLink)
 	}
 
 	func testOnlyAWebOriginalIsKeptSoAnotherSchemeNeverReachesTheBrowser() throws {
@@ -908,5 +909,21 @@ final class SirenDecodingTests: XCTestCase {
 		let article = try cardArticle(properties: "", links: #"[{ "rel": ["upload-again"], "href": "/upload", "type": "text/html" }]"#)
 
 		XCTAssertEqual(article.uploadAgainLink, SirenLink(rel: ["upload-again"], href: "/upload", title: nil))
+	}
+
+	func testTheSourceEmailLinkIsKeptForTheViaLineAndNeverBecomesARowControl() throws {
+		let article = try cardArticle(
+			properties: #", "via": { "label": "From letters@coastal.example" }"#,
+			links: #"[{ "rel": ["source-email"], "type": "text/html" }, { "rel": ["source-email"], "href": "/inbox/e1?utm_source=app-card", "type": "text/html" }]"#
+		)
+
+		XCTAssertEqual(article.sourceEmailLink, SirenLink(rel: ["source-email"], href: "/inbox/e1?utm_source=app-card", title: nil))
+		XCTAssertTrue(article.rowControls.isEmpty, "the server leaves the link untitled so it is no swipe control")
+	}
+
+	func testASourceEmailLinkWithNoHrefIsNotKept() throws {
+		let article = try cardArticle(properties: "", links: #"[{ "rel": ["source-email"], "type": "text/html" }]"#)
+
+		XCTAssertNil(article.sourceEmailLink)
 	}
 }

@@ -255,6 +255,7 @@ function makePipeline({ maxLinks = 200, preferences }: { maxLinks?: number; pref
 			},
 		],
 		now,
+		findSocialProfileRedirects: async () => new Set(),
 		triageEmailLinks: async (input) => ({
 			status: "triaged",
 			categories: new Map(

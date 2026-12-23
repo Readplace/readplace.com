@@ -9,6 +9,7 @@ import type { UserId } from "@packages/domain/user";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import type { GeneratedSummary } from "@packages/provider-contracts/article-summary";
 import { destinationUrl, siteLabel } from "../test-helpers/article-fixtures";
+import type { ReaderProvenance } from "../shared/article-body/article-header/provenance-label";
 import { computeArticleContentVersion } from "../shared/article-content-version";
 import { toArticleSubEntity, toArticleEntity, toSavedArticleEntity } from "./article-siren";
 import { HAND_PICKED_SCOPE } from "../pages/readlist/built-in-readlists";
@@ -626,6 +627,48 @@ describe("card display and source links", () => {
 		});
 
 		expect(properties?.via).toBeUndefined();
+	});
+
+	const EMAIL_ID = "2026-11-05T09:00:00.000Z#<issue-1@example.com>";
+	const SOURCE_EMAIL_LINK = {
+		rel: ["source-email"],
+		href: "/inbox/2026-11-05T09%3A00%3A00.000Z%23%3Cissue-1%40example.com%3E?utm_source=app-card&utm_medium=internal&utm_content=open-source-email",
+		type: "text/html",
+	};
+
+	it.each<{ arrival: string; readerProvenance: ReaderProvenance; via: { label: string; sender?: { name: string; address: string } } }>([
+		{
+			arrival: "a connected Gmail mailbox",
+			readerProvenance: { kind: "email", senderEmail: "news@example.com", delivery: { channel: "gmail", receivedAtMessageId: EMAIL_ID } },
+			via: { label: "From news@example.com via Gmail Integration" },
+		},
+		{
+			arrival: "a Readplace inbox address",
+			readerProvenance: {
+				kind: "newsletter",
+				name: "The Example Weekly",
+				senderEmail: "weekly@example.com",
+				delivery: { channel: "inbox", receivedAtMessageId: EMAIL_ID, inboxAddress: "inbox-abc123@read.place" },
+			},
+			via: {
+				label: "From The Example Weekly via Inbox Email inbox-abc123@read.place",
+				sender: { name: "The Example Weekly", address: "weekly@example.com" },
+			},
+		},
+	])("links a save delivered to $arrival to its email, untitled, beside an unchanged via", ({ readerProvenance, via }) => {
+		const entity = toArticleSubEntity(makeArticle(), { addToReadlist: "advertised", now: NOW, readerProvenance });
+
+		expect({ links: linkOf(entity, "source-email"), via: entity.properties?.via }).toEqual({ links: [SOURCE_EMAIL_LINK], via });
+	});
+
+	it.each<{ save: string; readerProvenance: ReaderProvenance | undefined }>([
+		{ save: "an email save older than recorded deliveries", readerProvenance: { kind: "email", senderEmail: "news@example.com" } },
+		{ save: "a save from the web", readerProvenance: { kind: "web" } },
+		{ save: "a save with no provenance", readerProvenance: undefined },
+	])("offers no source email for $save", ({ readerProvenance }) => {
+		const entity = toArticleSubEntity(makeArticle(), { addToReadlist: "advertised", now: NOW, readerProvenance });
+
+		expect(linkOf(entity, "source-email")).toEqual([]);
 	});
 });
 

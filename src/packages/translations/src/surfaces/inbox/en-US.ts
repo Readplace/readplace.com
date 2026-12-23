@@ -23,6 +23,7 @@ export const enUS = {
 			showRest: "Show the {count} that didn't",
 		},
 		back: "Inbox",
+		appBack: "Back",
 		recipient: {
 			title: "Sent to {recipient}",
 			label: "to {recipient}",
@@ -84,6 +85,7 @@ export const enUS = {
 			menu: "Site navigation",
 			subscription: "Subscription management",
 			socialHost: "Social link — not saved automatically",
+			repeatedLink: "Same page as another link in this email",
 		},
 		save: {
 			label: "Save as article",

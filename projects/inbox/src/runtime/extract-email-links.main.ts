@@ -9,6 +9,8 @@ import {
 	initCreateDeepseekMessage,
 	initDeepseekClient,
 } from "@packages/ai-message";
+import { DEFAULT_CRAWL_HEADERS, initFetchRedirectHop } from "@packages/crawl-article";
+import { isBlockedIpAddress } from "@packages/domain/article";
 import { initDynamoDbReadlistDefinitions, initCanonicalAliasStore, initDynamoDbSavedArticleStore } from "@packages/article-store";
 import {
 	deriveSanitizedBody,
@@ -41,6 +43,7 @@ import { readEnv } from "@packages/require-env";
 import { EXTRACT_EMAIL_LINKS_ENV } from "./extract-email-links.env";
 import { initDynamoDbSubscriptionRead } from "@packages/subscription-access";
 import { initExtractEmailLinksHandler } from "./domain/inbox/extract-email-links-handler";
+import { initFindSocialProfileRedirects } from "./domain/inbox/find-social-profile-redirects";
 import { initTriageEmailLinks } from "./domain/inbox/triage-email-links";
 
 const env = readEnv(EXTRACT_EMAIL_LINKS_ENV);
@@ -170,6 +173,14 @@ export const handler = initExtractEmailLinksHandler({
 	}).listReadlistDefinitions,
 	now: () => new Date(),
 	triageEmailLinks,
+	findSocialProfileRedirects: initFindSocialProfileRedirects({
+		fetchRedirectHop: initFetchRedirectHop({ fetch: globalThis.fetch, isBlocked: isBlockedIpAddress }),
+		headers: DEFAULT_CRAWL_HEADERS,
+		concurrency: 10,
+		linkTimeoutMs: 4_000,
+		totalTimeoutMs: 20_000,
+		logger,
+	}),
 	logger,
 	maxLinks,
 	appOrigin,

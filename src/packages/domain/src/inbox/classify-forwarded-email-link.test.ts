@@ -30,9 +30,13 @@ describe("classifyForwardedEmailLink", () => {
 		"https://news.linkedin.com/story",
 		"https://business.x.com/post",
 		"https://twitter.com/someone/status/1",
-		"https://www.facebook.com/brand",
+		"https://www.facebook.com/brand/posts/1",
 	])("leaves a host outside the measured rule eligible: %s", (url) => {
 		expect(classify(url)).toEqual(CRAWL);
+	});
+
+	it("skips a direct link to a social profile", () => {
+		expect(classify("https://www.facebook.com/brand")).toEqual(SOCIAL_SKIP);
 	});
 
 	it("leaves an editorial link that only mentions LinkedIn in its path eligible", () => {

@@ -11,10 +11,15 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import com.readplace.android.core.Article
 import com.readplace.android.core.ArticleSender
 import com.readplace.android.core.ArticleVia
@@ -22,6 +27,7 @@ import com.readplace.android.core.SirenLink
 import com.readplace.android.testing.ComposeHostActivityRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,10 +74,19 @@ class ArticleRowLayoutTest {
 		uploadAgainLink = SirenLink(rel = listOf("upload-again"), href = "/upload", title = null),
 	)
 
+	private val emailLabel = "From letters@coastal.example via Inbox Email inbox-ab12cd@read.place"
+
+	private val emailRow = row.copy(
+		notice = null,
+		uploadAgainLink = null,
+		via = ArticleVia(label = emailLabel, sender = ArticleSender(name = "Coastal Notes", address = "letters@coastal.example")),
+		sourceEmailLink = SirenLink(rel = listOf("source-email"), href = "/inbox/e1", title = null),
+	)
+
 	private val calls = mutableListOf<String>()
 	private var fontScale by mutableFloatStateOf(1f)
 
-	private fun show(article: Article) {
+	private fun show(article: Article, isListStored: Boolean = false) {
 		compose.setContent {
 			DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(fontScale)) {
 				ReadplaceTheme {
@@ -81,10 +96,11 @@ class ArticleRowLayoutTest {
 							clock = Clock.fixed(Instant.parse("2026-11-12T00:00:00Z"), ZoneOffset.UTC),
 							processingReceivedAt = null,
 							isAvailableOffline = false,
-							isListStored = false,
+							isListStored = isListStored,
 							onOpen = if (article.readHref == null) null else ({ calls.add("open") }),
 							onOpenOriginal = { calls.add("original $it") },
 							onRecover = { calls.add("recover") },
+							onOpenEmail = { calls.add("email ${it.href}") },
 							translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
 						)
 					}
@@ -138,6 +154,63 @@ class ArticleRowLayoutTest {
 		assertEquals(listOf("open", "original https://example.org/coast", "recover"), calls)
 		assertEquals("letters@example.org", compose.onNodeWithText("letters@example.org", useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text)
 	}
+
+	@Test
+	fun `a label with a source email opens it, and the sender keeps a control of its own`() {
+		show(emailRow)
+
+		compose.onNodeWithText(emailLabel, useUnmergedTree = true).performClick()
+		compose.onNodeWithText("letters@coastal.example", useUnmergedTree = true).assertDoesNotExist()
+		assertEquals(listOf("email /inbox/e1"), calls)
+
+		senderControl().assert(hasStateDescription("Collapsed")).performClick()
+		compose.onNodeWithText("letters@coastal.example", useUnmergedTree = true).assertExists()
+		senderControl().assert(hasStateDescription("Expanded")).performClick()
+		compose.onNodeWithText("letters@coastal.example", useUnmergedTree = true).assertDoesNotExist()
+		assertEquals(listOf("email /inbox/e1"), calls)
+	}
+
+	@Test
+	fun `a source email with no named sender has no sender control`() {
+		show(emailRow.copy(via = ArticleVia(label = emailLabel, sender = null)))
+
+		compose.onNodeWithText(emailLabel, useUnmergedTree = true).performClick()
+
+		assertEquals(listOf("email /inbox/e1"), calls)
+		senderControl().assertDoesNotExist()
+	}
+
+	@Test
+	fun `a stored list keeps the label as the sender control and opens no email`() {
+		show(emailRow, isListStored = true)
+
+		senderControl().assertDoesNotExist()
+		compose.onNodeWithText(emailLabel, useUnmergedTree = true).performClick()
+
+		compose.onNodeWithText("letters@coastal.example", useUnmergedTree = true).assertExists()
+		assertEquals(emptyList<String>(), calls)
+	}
+
+	@Test
+	fun `a long email label wraps whole beside a full-size sender control at every text size`() {
+		show(emailRow)
+		for (scale in listOf(0.85f, 1f, 1.3f, 2f)) {
+			fontScale = scale
+			compose.waitForIdle()
+			val label = bounds(emailLabel)
+			val control = senderControl().fetchSemanticsNode()
+			val target = control.touchBoundsInRoot
+			val minimum = with(control.layoutInfo.density) { 48.dp.toPx() }
+			assertFalse("cut at scale $scale", isCut(textLayout(emailLabel)))
+			assertTrue("the label wraps at scale $scale", textLayout(emailLabel).lineCount > 1)
+			assertTrue("target $target at scale $scale", target.width >= minimum && target.height >= minimum)
+			assertFalse("overlap at scale $scale", label.overlaps(target))
+			assertTrue("inside the row at scale $scale", target.right <= compose.onRoot().fetchSemanticsNode().boundsInRoot.right)
+		}
+	}
+
+	private fun senderControl() =
+		compose.onNodeWithContentDescription("Sender details for $emailLabel")
 
 	private fun isCut(layout: TextLayoutResult): Boolean =
 		layout.multiParagraph.didExceedMaxLines ||

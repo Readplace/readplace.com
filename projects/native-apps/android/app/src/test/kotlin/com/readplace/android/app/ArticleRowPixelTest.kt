@@ -64,6 +64,16 @@ class ArticleRowPixelTest {
 		suggestion = "Added by Readplace from Hacker News",
 	)
 
+	private val fromEmail = unread.copy(
+		id = "a7",
+		originalUrl = "https://example.com/a7",
+		via = ArticleVia(
+			label = "From letters@coastal.example via Inbox Email inbox-ab12cd@read.place",
+			sender = ArticleSender(name = "Coastal Notes", address = "letters@coastal.example"),
+		),
+		sourceEmailLink = SirenLink(rel = listOf("source-email"), href = "/inbox/e1", title = null),
+	)
+
 	private val processing = unread.copy(
 		id = "a3",
 		title = "The Shore at Winter's End",
@@ -106,6 +116,7 @@ class ArticleRowPixelTest {
 					onOpen = if (article.readHref == null) null else ({}),
 					onOpenOriginal = {},
 					onRecover = {},
+					onOpenEmail = {},
 				)
 			}
 		}
@@ -192,4 +203,16 @@ class ArticleRowPixelTest {
 
 	@Test
 	fun `a row on a stored list looks right at large text in dark`() = assertRow(stored, "article-row-stored-large-text", Appearance.Dark, fontScale = RowTextLimits.LARGE_TEXT_SCALE, isListStored = true)
+
+	@Test
+	fun `a row that opens its source email looks right in light`() = assertRow(fromEmail, "article-row-source-email", Appearance.Light)
+
+	@Test
+	fun `a row that opens its source email looks right in dark`() = assertRow(fromEmail, "article-row-source-email", Appearance.Dark)
+
+	@Test
+	fun `a row that opens its source email looks right at the largest text in light`() = assertRow(fromEmail, "article-row-source-email-largest-text", Appearance.Light, fontScale = 2f)
+
+	@Test
+	fun `a row that opens its source email looks right at the largest text in dark`() = assertRow(fromEmail, "article-row-source-email-largest-text", Appearance.Dark, fontScale = 2f)
 }

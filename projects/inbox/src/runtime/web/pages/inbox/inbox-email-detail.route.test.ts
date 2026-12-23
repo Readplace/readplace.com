@@ -1943,3 +1943,152 @@ describe("Inbox email detail filtered by a readlist's call", () => {
 		expect(response.headers.location).toBe(`${detailPath}?tab=articles&readlist=work&show=fit&feedback=sent`);
 	});
 });
+
+describe("Inbox email detail in the apps", () => {
+	const APP = "platform=ios&shell=app";
+	const detailPath = `/inbox/${encodeURIComponent(SK)}`;
+	const BOOST = {
+		"hx-boost": "true",
+		"hx-target": "main",
+		"hx-select": "main",
+		"hx-swap": "outerHTML show:none",
+	};
+
+	function boostOf(element: Element): Record<string, string | null> {
+		return Object.fromEntries(Object.keys(BOOST).map((name) => [name, element.getAttribute(name)]));
+	}
+
+	function expectEveryOwnUrlMarked(html: string): void {
+		const urls = [...JSDOM.fragment(html).querySelectorAll("*")].flatMap((element) =>
+			["href", "action", "hx-get", "hx-post"]
+				.map((name) => element.getAttribute(name) ?? "")
+				.filter((url) => url.startsWith("/inbox")),
+		);
+		expect(urls).not.toEqual([]);
+		expect(urls.filter((url) => !url.endsWith(APP))).toEqual([]);
+	}
+
+	async function openApp() {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		return { fixture, agent };
+	}
+
+	it("renders the page without the site chrome, its back link closing the sheet and its tabs swapping in place", async () => {
+		const { fixture, agent } = await openApp();
+		await seed(fixture, "received");
+
+		const response = await agent.get(`${detailPath}?${APP}`);
+
+		expect(response.status).toBe(200);
+		const doc = new JSDOM(response.text).window.document;
+		expect(doc.body.querySelectorAll(":scope > header, :scope > nav, :scope > footer")).toHaveLength(0);
+		const back = doc.querySelector("[data-test-inbox-back]");
+		expect(back?.getAttribute("href")).toBe("readplace://reader/close");
+		expect(back?.textContent?.trim()).toBe("Back");
+		const tabs = [...doc.querySelectorAll("[data-test-inbox-tab]")];
+		expect(tabs).toHaveLength(3);
+		for (const tab of tabs) expect(boostOf(tab)).toEqual(BOOST);
+		expect(doc.querySelectorAll('script[src="/client-dist/menu.client.js"]')).toHaveLength(1);
+		expectEveryOwnUrlMarked(response.text);
+	});
+
+	it("keeps the site chrome, the Inbox back link and plain tab links on the web, even with a platform marker", async () => {
+		const { fixture, agent } = await openApp();
+		await seed(fixture, "received");
+
+		const doc = new JSDOM((await agent.get(`${detailPath}?platform=ios`)).text).window.document;
+
+		expect(doc.body.querySelectorAll(":scope > header")).toHaveLength(1);
+		const back = doc.querySelector("[data-test-inbox-back]");
+		expect(back?.getAttribute("href")).toBe(
+			"/inbox?utm_source=inbox-email-detail&utm_medium=internal&utm_content=back-to-inbox",
+		);
+		expect(back?.textContent?.trim()).toBe("Inbox");
+		const articles = doc.querySelector('[data-test-inbox-tab="articles"]');
+		assert(articles, "the Articles tab must render");
+		expect(articles.outerHTML).not.toContain("hx-");
+		expect(articles.getAttribute("href")).toBe(
+			`${detailPath}?tab=articles&utm_source=inbox-mail-tabs&utm_medium=internal&utm_content=articles`,
+		);
+		expect(doc.querySelectorAll('script[src="/client-dist/menu.client.js"]')).toHaveLength(1);
+	});
+
+	it("answers a missing email with a chromeless 404 whose only link closes the sheet", async () => {
+		const { agent } = await openApp();
+
+		const response = await agent.get(`${detailPath}?${APP}`);
+
+		expect(response.status).toBe(404);
+		const doc = new JSDOM(response.text).window.document;
+		expect(doc.body.querySelectorAll(":scope > header, :scope > nav, :scope > footer")).toHaveLength(0);
+		expect(doc.querySelector("h1")?.textContent).toBe("Page not found");
+		expect([...doc.querySelectorAll("main a")].map((link) => link.getAttribute("href"))).toEqual([
+			"readplace://reader/close",
+		]);
+	});
+
+	it("keeps the marker on every control of a paged Articles tab and leaves article links plain", async () => {
+		const { fixture, agent } = await openApp();
+		await seed(fixture, "received");
+		await seedLinks(
+			fixture,
+			Array.from({ length: 41 }, (_, index) => ({
+				ordinal: formatEmailLinkOrdinal(index),
+				url: `https://example.com/post-${index}`,
+			})),
+		);
+
+		const page = await agent.get(`${detailPath}?tab=articles&${APP}`);
+		const more = await agent.get(`${detailPath}/articles/more?shown=40&${APP}`);
+
+		expectEveryOwnUrlMarked(page.text);
+		expectEveryOwnUrlMarked(more.text);
+		const card = JSDOM.fragment(page.text).querySelector("[data-test-inbox-article-url]");
+		expect(card?.getAttribute("href")).toBe("https://example.com/post-0");
+		expect(card?.closest("[hx-boost]")).toBeNull();
+		expect(JSDOM.fragment(more.text).querySelectorAll("[data-test-articles-show-more]")).toHaveLength(1);
+	});
+
+	it.each(["articles", "excluded"])(
+		"keeps the marker while the %s panel polls and on the tab strip its last tick ships",
+		async (panel) => {
+			const { fixture, agent } = await openApp();
+			await seed(fixture, "received");
+
+			const page = await agent.get(`${detailPath}?tab=${panel}&${APP}`);
+			const section = JSDOM.fragment(page.text).querySelector(`[data-test-tab-panel="${panel}"]`);
+			assert(section, "the panel must render");
+			expect(section.closest("[hx-boost], [hx-select]")).toBeNull();
+			const pollUrl = section.getAttribute("hx-get");
+			assert(pollUrl, "the panel polls while extraction runs");
+			expectEveryOwnUrlMarked((await agent.get(pollUrl)).text);
+
+			await seedLinks(fixture, [
+				{ ordinal: formatEmailLinkOrdinal(0) },
+				{ ordinal: formatEmailLinkOrdinal(1), status: "skipped", skipReason: "llm-ad" },
+			]);
+			const finished = await agent.get(pollUrl);
+
+			expectEveryOwnUrlMarked(finished.text);
+			const tabs = [...JSDOM.fragment(finished.text).querySelectorAll("[data-test-inbox-tab]")];
+			expect(tabs).toHaveLength(3);
+			for (const tab of tabs) expect(boostOf(tab)).toEqual(BOOST);
+		},
+	);
+
+	it("returns a report to the same tab inside the sheet", async () => {
+		const { fixture, agent } = await openApp();
+		await seed(fixture, "received");
+		await seedLinks(fixture, [{ status: "crawled" }]);
+
+		const response = await agent
+			.post(`${detailPath}/links/0000/feedback?${APP}`)
+			.type("form")
+			.send({ verdict: "should-be-excluded" });
+
+		expect(response.status).toBe(303);
+		expect(response.headers.location).toBe(`${detailPath}?tab=articles&feedback=sent&${APP}`);
+	});
+});

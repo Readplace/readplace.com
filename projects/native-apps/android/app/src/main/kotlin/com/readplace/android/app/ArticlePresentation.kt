@@ -3,6 +3,7 @@ package com.readplace.android.app
 import com.readplace.android.core.Article
 import com.readplace.android.core.ArticleSender
 import com.readplace.android.core.CrawlEstimate
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.Translations
 import java.time.Clock
@@ -44,8 +45,9 @@ data class ArticlePresentation(
 		val actionLabel: String? get() = originalUrl?.let { translations.text(TranslationKey.ARTICLE_SOURCE_OPEN_IN_BROWSER, label) }
 	}
 
-	data class Via(val label: String, val sender: ArticleSender?, private val translations: Translations) {
+	data class Via(val label: String, val sender: ArticleSender?, val emailLink: SirenLink?, private val translations: Translations) {
 		val disclosureLabel: String? get() = sender?.let { translations.text(TranslationKey.ARTICLE_VIA_SENDER_DETAILS, label) }
+		val openEmailLabel: String? get() = emailLink?.let { translations.text(TranslationKey.ARTICLE_VIA_OPEN_EMAIL) }
 	}
 
 	fun estimateText(receivedAt: Instant?, now: Instant): String? {
@@ -84,7 +86,9 @@ data class ArticlePresentation(
 			via = if (article.processing != null) {
 				null
 			} else {
-				article.via?.let { Via(label = it.label, sender = it.sender, translations = translations) }
+				article.via?.let {
+					Via(label = it.label, sender = it.sender, emailLink = if (isListStored) null else article.sourceEmailLink, translations = translations)
+				}
 			},
 			suggestion = article.suggestion,
 			recoveryLabel = if (article.uploadAgainLink != null) translations.text(TranslationKey.ARTICLE_UPLOAD_AGAIN) else null,

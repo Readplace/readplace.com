@@ -15,6 +15,7 @@ export function renderInboxExcludedLinkMoved(input: {
 	ordinal: string;
 	url: string;
 	articlesHref: string;
+	boosted: boolean;
 }): string {
 	return render(INBOX_EXCLUDED_LINK_MOVED_TEMPLATE, {
 		...input,

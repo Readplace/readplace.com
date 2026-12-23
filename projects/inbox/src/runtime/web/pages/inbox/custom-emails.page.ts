@@ -2,7 +2,7 @@ import assert from "node:assert";
 import type { Request, RequestHandler, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
-import { isAppShell, requireCspNonce, sendComponent, surfaceOf, withSurface } from "@packages/web-shell";
+import { sendComponent, surfaceOf, withSurface } from "@packages/web-shell";
 import {
 	AliasNameSchema,
 	buildCustomEmailsUrl,
@@ -18,7 +18,7 @@ import {
 	parseCustomEmailsOrigin,
 } from "@packages/domain/inbox";
 import type { InboxAddressStore } from "@packages/domain/inbox";
-import { Base, ChromelessPage } from "../../base.component";
+import { PageOnSurface } from "../../page-on-surface";
 import type { BuildBannerState } from "../../banner-state";
 import { InboxPage } from "./inbox.component";
 import type { LogError } from "@packages/logger";
@@ -67,16 +67,7 @@ export function initCustomEmailsRoutes(deps: CustomEmailsDependencies): Router {
 			paidFeaturesLocked: bannerState.paidFeaturesLocked === true,
 			surface: surfaceOf(req),
 		});
-		if (isAppShell(req)) {
-			sendComponent(req, res, ChromelessPage(page, {
-				changelogBanner: bannerState.changelogBanner,
-				currentPath: bannerState.currentPath,
-				appearance: bannerState.appearance,
-				cspNonce: requireCspNonce(req),
-			}));
-			return;
-		}
-		sendComponent(req, res, Base(page, bannerState));
+		sendComponent(req, res, PageOnSurface({ req, page, bannerState }));
 	});
 
 	router.post("/create", deps.requireNotLocked, deps.requirePaidFeatures, async (req: Request, res: Response) => {

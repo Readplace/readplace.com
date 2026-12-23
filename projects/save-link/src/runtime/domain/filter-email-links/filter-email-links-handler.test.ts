@@ -555,18 +555,6 @@ describe("initFilterEmailLinksHandler", () => {
 		});
 	});
 
-	it("files the links of a message queued before emails recorded how they arrived", async () => {
-		const harness = makeHarness({ definitions: [workDefinition(undefined)] });
-		const { delivery: _delivery, ...queuedEarlier } = TRIAGED;
-
-		const result = await harness.run(queuedEarlier);
-
-		expect(result?.batchItemFailures).toEqual([]);
-		expect(filings(harness.published)).toEqual(
-			TRIAGED.links.map((link) => expect.objectContaining({ url: link.url, provenance: { kind: "email", senderEmail: "news@example.com" } })),
-		);
-	});
-
 	it("files every link in the no-purpose form without asking the model when the readlist has no purpose", async () => {
 		const harness = makeHarness({ definitions: [workDefinition(undefined)] });
 

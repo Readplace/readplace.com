@@ -20,6 +20,7 @@ enum CatalogText: String, CaseIterable {
 	case ageGateParentalApprovalMissing = "ageGate.parentalApprovalMissing"
 	case ageGateUnder13 = "ageGate.under13"
 	case articleRowEstimateAlmostThere = "articleRow.estimate.almostThere"
+	case articleRowOpenSourceEmail = "articleRow.openSourceEmail"
 	case articleRowSavedOffline = "articleRow.savedOffline"
 	case articleRowStatusRead = "articleRow.status.read"
 	case articleRowStatusUnread = "articleRow.status.unread"

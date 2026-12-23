@@ -1543,6 +1543,7 @@ class SirenModelsTest {
 		assertNull(article.via)
 		assertNull(article.originalUrl)
 		assertNull(article.uploadAgainLink)
+		assertNull(article.sourceEmailLink)
 	}
 
 	@Test
@@ -1569,5 +1570,20 @@ class SirenModelsTest {
 			""",
 		)
 		assertEquals(SirenLink(rel = listOf("upload-again"), href = "/upload", title = null, classes = null), article.uploadAgainLink)
+	}
+
+	@Test
+	fun `the first source-email link with an href is kept for the via label`() {
+		val article = decodedArticle(
+			"""
+			{ "properties": { "id": "a1", "url": "https://example.com/post" },
+			  "links": [
+			    { "rel": ["source-email"], "type": "text/html" },
+			    { "rel": ["source-email"], "href": "/inbox/e1?utm_source=app-card", "type": "text/html" },
+			    { "rel": ["source-email"], "href": "/inbox/e2", "type": "text/html" }
+			  ] }
+			""",
+		)
+		assertEquals(SirenLink(rel = listOf("source-email"), href = "/inbox/e1?utm_source=app-card", title = null, classes = null), article.sourceEmailLink)
 	}
 }

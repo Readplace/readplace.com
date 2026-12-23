@@ -137,9 +137,11 @@ export {
 	safeIssueLinkHref,
 	verifiedPublisherDestination,
 } from "./email-link-preview-attempt";
-export { classifyEmailLink } from "./classify-email-link";
+export { classifyEmailLink, type EmailLinkClassification } from "./classify-email-link";
 export { emailDeliveryOf } from "./email-delivery";
 export { classifyForwardedEmailLink } from "./classify-forwarded-email-link";
+export { emailLinkPageKey } from "./email-link-page-key";
+export { isSocialProfileUrl } from "./social-profile-url";
 export type {
 	InboxEmailLinkEntry,
 	InboxEmailLinksMeta,

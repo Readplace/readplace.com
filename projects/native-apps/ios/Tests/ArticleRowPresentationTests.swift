@@ -174,4 +174,47 @@ final class ArticleRowPresentationTests: XCTestCase {
 
 		XCTAssertEqual(row.noticeText, "This is taking a while.")
 	}
+
+	private let sourceEmail = SirenLink(rel: ["source-email"], href: "/inbox/e1?utm_source=app-card", title: nil)
+	private let viaLabel = "From letters@coastal.example via Inbox Email inbox-ab12cd@read.place"
+
+	private func savedFromEmail(label: String?, link: SirenLink?, processing: ArticleProcessing? = nil) -> Article {
+		Article(
+			id: "a1", url: "https://example.com/a1", title: "Tides", siteName: nil, excerpt: nil, imageURL: nil,
+			readTimeLabel: nil, isRead: false, savedAt: nil, contentVersion: nil, contentState: nil,
+			actions: [], links: [], readHref: nil, processing: processing, notice: nil,
+			via: label.map { ArticleVia(label: $0, sender: nil) }, sourceEmailLink: link
+		)
+	}
+
+	func testTheViaLineOpensTheEmailWhenTheArticleLinksToIt() {
+		let via = ArticleRowVia(article: savedFromEmail(label: viaLabel, link: sourceEmail), isOffline: false)
+
+		XCTAssertEqual(via, .sourceEmail(label: viaLabel, link: sourceEmail))
+		XCTAssertEqual(via?.sourceEmailLink, sourceEmail)
+	}
+
+	func testTheViaLineIsPlainTextWithoutALinkOrOffline() {
+		let unlinked = ArticleRowVia(article: savedFromEmail(label: viaLabel, link: nil), isOffline: false)
+		let offline = ArticleRowVia(article: savedFromEmail(label: viaLabel, link: sourceEmail), isOffline: true)
+
+		XCTAssertEqual(unlinked, .text(viaLabel))
+		XCTAssertNil(unlinked?.sourceEmailLink)
+		XCTAssertEqual(offline, .text(viaLabel))
+		XCTAssertNil(offline?.sourceEmailLink)
+	}
+
+	func testTheViaLineIsAbsentWithoutALabelAndWhileProcessing() {
+		XCTAssertNil(ArticleRowVia(article: savedFromEmail(label: nil, link: sourceEmail), isOffline: false))
+		XCTAssertNil(ArticleRowVia(article: savedFromEmail(label: viaLabel, link: sourceEmail, processing: processing(nil)), isOffline: false))
+	}
+
+	func testTheRowCarriesItsViaLineAndNamesTheActionThatOpensTheEmail() {
+		let row = ArticleRowPresentation(
+			isRead: false, readTimeLabel: nil, savedAt: nil, now: now, locale: enUS, isAvailableOffline: false, via: .text(viaLabel)
+		)
+
+		XCTAssertEqual(row.via, .text(viaLabel))
+		XCTAssertEqual(ArticleRowVia.openSourceEmailLabel, "Open this email in your inbox")
+	}
 }

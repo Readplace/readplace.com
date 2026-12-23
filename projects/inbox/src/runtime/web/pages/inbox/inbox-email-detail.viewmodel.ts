@@ -191,6 +191,7 @@ export interface ReadlistLineFilter {
 	show: InboxEmailFilter["show"];
 	text: string;
 	href: string;
+	boosted?: boolean;
 	current: boolean;
 }
 

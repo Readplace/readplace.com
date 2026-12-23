@@ -570,6 +570,7 @@ struct Article: Identifiable, Hashable {
 	var via: ArticleVia? = nil
 	var originalURL: URL? = nil
 	var uploadAgainLink: SirenLink? = nil
+	var sourceEmailLink: SirenLink? = nil
 }
 
 extension Article {
@@ -621,6 +622,7 @@ extension Article {
 		via = props.via
 		originalURL = links.first { $0.rel.contains("original") }?.href.flatMap(Self.webURL)
 		uploadAgainLink = links.first { $0.rel.contains("upload-again") && $0.href != nil }
+		sourceEmailLink = links.first { $0.rel.contains("source-email") && $0.href != nil }
 	}
 
 	private static func webURL(_ raw: String) -> URL? {

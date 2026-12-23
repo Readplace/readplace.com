@@ -728,3 +728,68 @@ describe("Inbox link fit route", () => {
 		expect(await overrides()).toEqual([]);
 	});
 });
+
+describe("Inbox link fit in the apps", () => {
+	const APP = "platform=ios&shell=app";
+
+	async function openApp() {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seed(fixture);
+		return agent;
+	}
+
+	it("filters the readlist inside the sheet, and with plain links on the web", async () => {
+		const agent = await openApp();
+		const filterOn = async (query: string) => {
+			const response = await agent.get(`${detailPath}?tab=articles${query}`);
+			const filter = JSDOM.fragment(response.text).querySelector('[data-test-readlist-filter="fit"]');
+			assert(filter, "a split decision offers its filters");
+			return filter;
+		};
+
+		const inApp = await filterOn(`&${APP}`);
+		const onWeb = await filterOn("");
+
+		expect(inApp.getAttribute("href")).toBe(`${onWeb.getAttribute("href")}&${APP}`);
+		expect(inApp.getAttribute("hx-boost")).toBe("true");
+		expect(inApp.getAttribute("hx-target")).toBe("main");
+		expect(inApp.getAttribute("hx-select")).toBe("main");
+		expect(inApp.getAttribute("hx-swap")).toBe("outerHTML show:none");
+		expect(onWeb.outerHTML).not.toContain("hx-");
+	});
+
+	it("keeps the marker on the redirect after a choice and on the Undo it lands on", async () => {
+		const agent = await openApp();
+
+		const response = await agent
+			.post(`${detailPath}/links/0001/fit?tab=articles&${APP}`)
+			.type("form")
+			.send({ readlist: "work", verdict: "keep" });
+
+		expect(response.status).toBe(303);
+		expect(response.headers.location).toBe(
+			`${detailPath}?tab=articles&fit=keep&in=work&link=0001&${APP}`,
+		);
+		const landed = await agent.get(response.headers.location);
+		expect(
+			JSDOM.fragment(landed.text).querySelector("form.toast__action-form")?.getAttribute("action"),
+		).toMatch(/&platform=ios&shell=app$/);
+	});
+
+	it("keeps the marker on every piece of an in-place choice", async () => {
+		const agent = await openApp();
+
+		const response = await agent
+			.post(`${detailPath}/links/0000/fit?tab=articles&${APP}`)
+			.set("HX-Request", "true")
+			.type("form")
+			.send({ readlist: "work", verdict: "drop" });
+
+		const fragment = JSDOM.fragment(response.text);
+		const actions = [...fragment.querySelectorAll("form")].map((form) => form.getAttribute("action"));
+		expect(actions).not.toEqual([]);
+		expect(actions.filter((action) => !action?.endsWith(`&${APP}`))).toEqual([]);
+	});
+});

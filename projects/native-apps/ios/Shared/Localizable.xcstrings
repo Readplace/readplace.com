@@ -89,6 +89,17 @@
         }
       }
     },
+    "articleRow.openSourceEmail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open this email in your inbox"
+          }
+        }
+      }
+    },
     "articleRow.savedOffline" : {
       "extractionState" : "manual",
       "localizations" : {

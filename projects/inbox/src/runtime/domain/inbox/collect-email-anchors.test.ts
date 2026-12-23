@@ -1,4 +1,4 @@
-import { collectEmailAnchors } from "./collect-email-anchors";
+import { collectEmailAnchors, listEmailAnchors } from "./collect-email-anchors";
 
 describe("collectEmailAnchors", () => {
 	it("maps an href to its visible label with nested markup flattened", () => {
@@ -39,5 +39,14 @@ describe("collectEmailAnchors", () => {
 		const anchors = collectEmailAnchors('<a href="https://a.test/x"><img alt=""/></a>');
 
 		expect(anchors.size).toBe(0);
+	});
+});
+
+describe("listEmailAnchors", () => {
+	it("keeps every anchor in order, with an image-only one carrying no text", () => {
+		expect(listEmailAnchors('<a href="https://a.test/x"><img alt="Logo"/></a><a href="https://a.test/x">Read</a>')).toEqual([
+			{ href: "https://a.test/x", text: "" },
+			{ href: "https://a.test/x", text: "Read" },
+		]);
 	});
 });

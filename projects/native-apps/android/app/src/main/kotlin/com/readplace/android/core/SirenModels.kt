@@ -541,6 +541,7 @@ data class Article(
 	val via: ArticleVia? = null,
 	val originalUrl: String? = null,
 	val uploadAgainLink: SirenLink? = null,
+	val sourceEmailLink: SirenLink? = null,
 	val contentState: ContentState? = null,
 ) {
 	val isReadyToRead: Boolean get() = contentState == ContentState.Available
@@ -579,6 +580,7 @@ data class Article(
 				via = props.via,
 				originalUrl = links.firstOrNull { it.rel.contains("original") }?.href?.takeIf { isWebUrl(it) },
 				uploadAgainLink = links.firstOrNull { it.rel.contains("upload-again") && it.href != null },
+				sourceEmailLink = links.firstOrNull { it.rel.contains("source-email") && it.href != null },
 				contentState = props.contentState,
 			)
 		}

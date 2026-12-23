@@ -355,6 +355,18 @@ describe("Inbox link save route", () => {
 		expect(feedback).not.toHaveProperty("userId");
 	});
 
+	it("saves a skipped repeated link as a manual save", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const url = "https://www.org.example/written_submissions?n=2";
+		await seedSkipped(fixture, { link: { skipReason: "repeated-link", url } });
+
+		await agent.post(savePath);
+
+		expect(harness.submittedLinks).toMatchObject([{ url, saveTrigger: "manual" }]);
+	});
+
 	it("saves a skipped social link as a manual save and confirms it on the followed redirect", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const harness = useApp(fixture);
@@ -899,5 +911,75 @@ describe("Inbox link save route with a relayed publisher", () => {
 		expect(response.status).toBe(303);
 		expect(relayed).toEqual([{ userId, url: "https://example.com/post", provenance: EMAIL_PROVENANCE, personalPickAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), saveTrigger: "manual", readlist: DEFAULT_READLIST_SLUG }]);
 		expect(harness.submittedLinks).toEqual([{ userId, url: "https://example.com/post", provenance: EMAIL_PROVENANCE, personalPickAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), saveTrigger: "manual", readlist: DEFAULT_READLIST_SLUG }]);
+	});
+});
+
+describe("Inbox link save route in the apps", () => {
+	const APP = "platform=ios&shell=app";
+	const detailPath = `/inbox/${encodeURIComponent(SK)}`;
+
+	it("returns a kept card's save to the Articles tab inside the sheet", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seed(fixture);
+
+		const response = await agent.post(`${savePath}?${APP}`);
+
+		expect(response.status).toBe(303);
+		expect(response.headers.location).toBe(`${detailPath}?tab=articles&saved=1&${APP}`);
+	});
+
+	it("keeps the marker on the card an in-place save and the card's poll answer with", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		await seed(fixture, { status: "pending", title: undefined });
+
+		const saved = await agent.post(`${savePath}?${APP}`).set("HX-Request", "true");
+		const polled = await agent.get(`${cardPath}?poll=1&${APP}`);
+
+		for (const response of [saved, polled]) {
+			const forms = [...JSDOM.fragment(response.text).querySelectorAll("form")];
+			expect(forms).toHaveLength(2);
+			expect(forms.filter((form) => !form.getAttribute("action")?.endsWith(`&${APP}`))).toEqual([]);
+		}
+		expect(JSDOM.fragment(polled.text).querySelector("article")?.getAttribute("hx-get")).toBe(
+			`${cardPath}?poll=2&shown=20&${APP}`,
+		);
+	});
+
+	it("links a moved link to the Articles tab inside the sheet, and plainly on the web", async () => {
+		const movedLink = async (query: string) => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			await seedSkipped(fixture);
+			const response = await agent.post(`${savePath}${query}`).set("HX-Request", "true");
+			const fragment = JSDOM.fragment(response.text);
+			const link = fragment.querySelector("[data-test-inbox-excluded-moved-link]");
+			const tab = fragment.querySelector('[data-test-inbox-tab="view"]');
+			assert(link, "a moved row links to the Articles tab");
+			assert(tab, "a moved row ships the tab strip");
+			return {
+				href: link.getAttribute("href"),
+				boost: link.getAttribute("hx-boost"),
+				swap: link.getAttribute("hx-swap"),
+				tabBoost: tab.getAttribute("hx-boost"),
+			};
+		};
+
+		expect(await movedLink(`?${APP}`)).toEqual({
+			href: `${detailPath}?tab=articles&${APP}`,
+			boost: "true",
+			swap: "outerHTML show:none",
+			tabBoost: "true",
+		});
+		expect(await movedLink("")).toEqual({
+			href: `${detailPath}?tab=articles`,
+			boost: null,
+			swap: null,
+			tabBoost: null,
+		});
 	});
 });

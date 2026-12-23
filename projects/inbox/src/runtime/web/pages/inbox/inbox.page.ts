@@ -2,7 +2,7 @@ import assert from "node:assert";
 import type { Request, RequestHandler, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
-import { NotFoundPage, sendComponent } from "@packages/web-shell";
+import { type AppSurface, NotFoundPage, keepAppSurface, sendComponent } from "@packages/web-shell";
 import {
 	type EmailLinkOrdinal,
 	EmailLinkOrdinalSchema,
@@ -56,6 +56,7 @@ import { validateSaveableInboxLink } from "../../../domain/inbox/saveable-inbox-
 import { stripUtmParams } from "../../../domain/inbox/strip-utm-params";
 import { Base } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
+import { PageOnSurface } from "../../page-on-surface";
 import { isNonBoostedHtmxRequest } from "../../is-non-boosted-htmx-request";
 import { MAX_POLLS, MAX_SAVE_SETTLE_POLLS } from "@packages/web-shell";
 import { etagMatches } from "@packages/web-shell";
@@ -69,6 +70,17 @@ import {
 } from "./inbox-excluded-link-moved.component";
 import { toInboxExcludedLinkUrl } from "./inbox-excluded-link.viewmodel";
 import { renderInboxExcludedPanel } from "./inbox-excluded-panel.component";
+import { InboxEmailNotFoundAppPage } from "./inbox-email-not-found-app.component";
+import {
+	articleCardOnSurface,
+	articleCardsPageOnSurface,
+	emailDetailOnSurface,
+	emailPageSurfaceOf,
+	mailTabsOnSurface,
+	pageLinkOnSurface,
+	readlistLineOnSurface,
+	statusToastOnSurface,
+} from "./inbox-email-surface";
 import {
 	InboxEmailDetailPage,
 	renderInboxStatusToast,
@@ -255,6 +267,7 @@ function parseFitConfirmation(query: unknown) {
 
 export function initInboxRoutes(deps: InboxDependencies): Router {
 	const router = express.Router();
+	router.use(keepAppSurface);
 
 	const findLinkSaveStates = async (input: {
 		userId: UserId;
@@ -365,7 +378,13 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 
 	const sendSkippedLinkMoved = async (
 		res: Response,
-		input: { userId: UserId; receivedAtMessageId: string; link: InboxEmailLinkEntry; articlesHref: string },
+		input: {
+			userId: UserId;
+			receivedAtMessageId: string;
+			link: InboxEmailLinkEntry;
+			articlesHref: string;
+			surface: AppSurface;
+		},
 	): Promise<void> => {
 		const { links } = await deps.inboxEmailLinkStore.listLinksByEmail({
 			userId: input.userId,
@@ -373,11 +392,15 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 		});
 		const excluded = links.filter(isExcludedLink).length;
 		const url = toInboxExcludedLinkUrl(input.link);
-		const tabs = buildMailTabs({
-			emailId: input.receivedAtMessageId,
-			active: "excluded",
-			counts: { articles: links.length - excluded, excluded },
-		});
+		const tabs = mailTabsOnSurface(
+			buildMailTabs({
+				emailId: input.receivedAtMessageId,
+				active: "excluded",
+				counts: { articles: links.length - excluded, excluded },
+			}),
+			input.surface,
+		);
+		const articlesLink = pageLinkOnSurface(input.articlesHref, input.surface);
 		res
 			.status(200)
 			.type("html")
@@ -385,7 +408,8 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 				`${renderInboxExcludedLinkMoved({
 					ordinal: input.link.ordinal,
 					url,
-					articlesHref: input.articlesHref,
+					articlesHref: articlesLink.href,
+					boosted: articlesLink.boosted,
 				})}${renderInboxMailTabs({ tabs, oob: true })}${renderInboxLiveStatus({
 					message: buildSavedAsArticleAnnouncement({ url }),
 					oob: true,
@@ -443,12 +467,15 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 	router.get("/:id", async (req: Request<{ id: string }>, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const receivedAtMessageId = req.params.id;
+		const surface = emailPageSurfaceOf(req);
 		const entry = await getShownEmail({
 			userId: req.userId,
 			receivedAtMessageId,
 		});
 		if (entry === undefined) {
-			sendComponent(req, res, Base(NotFoundPage({ trackSource: "inbox-not-found" }), await deps.buildBannerState(req)));
+			const notFound = { trackSource: "inbox-not-found" };
+			const page = surface.appShell ? InboxEmailNotFoundAppPage(notFound) : NotFoundPage(notFound);
+			sendComponent(req, res, PageOnSurface({ req, page, bannerState: await deps.buildBannerState(req) }));
 			return;
 		}
 		const activeTab = parseMailTab(req.query.tab);
@@ -491,7 +518,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 			filter: parseInboxEmailFilter(req.query),
 			paidFeaturesLocked: bannerState.paidFeaturesLocked === true,
 		});
-		sendComponent(req, res, Base(InboxEmailDetailPage(vm), bannerState));
+		sendComponent(req, res, PageOnSurface({ req, page: InboxEmailDetailPage(vm, surface), bannerState }));
 	});
 
 	// Page-level poll for a panel while extraction is still running. Until the
@@ -515,7 +542,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 				receivedAtMessageId,
 			});
 			const requestedPoll = parsePollParam(req.query.poll, MAX_POLLS);
-			const vm = toInboxEmailDetailViewModel({
+			const detail = toInboxEmailDetailViewModel({
 				entry,
 				activeTab: panel,
 				bodyHtml: undefined,
@@ -528,6 +555,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 				filter: parseInboxEmailFilter(req.query),
 				paidFeaturesLocked: (await deps.buildBannerState(req)).paidFeaturesLocked === true,
 			});
+			const vm = emailDetailOnSurface(detail, emailPageSurfaceOf(req));
 			// The swap only replaces this one panel, so pair it with an out-of-band
 			// swap of the tab strip — otherwise its counts would lag the swapped-in
 			// state until a full reload, and this poll is the only request in flight.
@@ -568,7 +596,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 			filter: parseInboxEmailFilter(req.query),
 			paidFeaturesLocked: (await deps.buildBannerState(req)).paidFeaturesLocked === true,
 		});
-		res.status(200).type("html").send(renderInboxArticlesMore(vm));
+		res.status(200).type("html").send(renderInboxArticlesMore(articleCardsPageOnSurface(vm, emailPageSurfaceOf(req))));
 	});
 
 	// The literal `links/:ordinal/card` suffix means `/:id` (single segment)
@@ -643,7 +671,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 				paidFeaturesLocked: (await deps.buildBannerState(req)).paidFeaturesLocked === true,
 			});
 			sendInboxArticleCard(res, {
-				vm: cardVm,
+				vm: articleCardOnSurface(cardVm, emailPageSurfaceOf(req)),
 				announcement: awaitSave
 					? buildSaveSettledAnnouncement({
 							saveState: linkSaveStates.get(link.url),
@@ -763,7 +791,13 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 					filter: parseInboxEmailFilter(req.body),
 				});
 				if (isNonBoostedHtmxRequest(req)) {
-					await sendSkippedLinkMoved(res, { userId, receivedAtMessageId, link, articlesHref });
+					await sendSkippedLinkMoved(res, {
+						userId,
+						receivedAtMessageId,
+						link,
+						articlesHref,
+						surface: emailPageSurfaceOf(req),
+					});
 					return;
 				}
 				res.redirect(303, `${articlesHref}&saved=1`);
@@ -798,7 +832,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 					paidFeaturesLocked: false,
 				});
 				sendInboxArticleCard(res, {
-					vm: cardVm,
+					vm: articleCardOnSurface(cardVm, emailPageSurfaceOf(req)),
 					announcement: buildSaveSettledAnnouncement({
 						saveState: linkSaveStates.get(link.url),
 						url: cardVm.url,
@@ -972,8 +1006,12 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 						? { mode: "save-poll", pollCount: INITIAL_SAVE_POLL_COUNT, maxPolls: MAX_SAVE_SETTLE_POLLS }
 						: { mode: "static" },
 				});
-				const cardHtml = fitView.card === undefined ? "" : renderInboxArticleCard(fitView.card);
-				const lineHtml = renderInboxReadlistLine(fitView.line).replace(
+				const surface = emailPageSurfaceOf(req);
+				const cardHtml =
+					fitView.card === undefined
+						? ""
+						: renderInboxArticleCard(articleCardOnSurface(fitView.card, surface));
+				const lineHtml = renderInboxReadlistLine(readlistLineOnSurface(fitView.line, surface)).replace(
 					"<div ",
 					'<div hx-swap-oob="outerHTML" ',
 				);
@@ -981,12 +1019,15 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 					verdict === "undo"
 						? ""
 						: `<div id="status-toast" class="inbox-email-detail__toast-mount" hx-swap-oob="outerHTML">${renderInboxStatusToast(
-								fitStatusToast({
-									emailId: receivedAtMessageId,
-									pageState,
-									confirmation: { verdict, readlist, ordinal },
-									label: routed.label,
-								}),
+								statusToastOnSurface(
+									fitStatusToast({
+										emailId: receivedAtMessageId,
+										pageState,
+										confirmation: { verdict, readlist, ordinal },
+										label: routed.label,
+									}),
+									surface,
+								),
 							)}</div>`;
 				res.status(200).type("html").send(`${cardHtml}${lineHtml}${toastHtml}`);
 				return;

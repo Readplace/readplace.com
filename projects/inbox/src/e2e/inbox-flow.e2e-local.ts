@@ -139,6 +139,46 @@ test.describe("Inbox skipped links", () => {
 	});
 });
 
+test.describe("An email opened in an app's web sheet", () => {
+	test.use({ viewport: { width: 390, height: 500 } });
+
+	test("changes tab inside the sheet and keeps the reader's scroll position", async ({ page }) => {
+		await page.request.post("/e2e/session");
+		await page.request.post("/e2e/seed-address", { data: { name: "e2e" } });
+		const seeded = await page.request.post("/e2e/seed-email", {
+			data: {
+				messageId: "<app-sheet@e2e>",
+				receivedAt: RECEIVED_AT,
+				senderEmail: "news@example.com",
+				subject: "Weekly digest",
+				links: Array.from({ length: 12 }, (_, index) => ({
+					url: `https://example.com/story-${index}`,
+					status: index % 2 === 0 ? "crawled" : "skipped",
+				})),
+			},
+		});
+		assert.equal(seeded.status(), 200, await seeded.text());
+		const { emailId } = (await seeded.json()) as { emailId: string };
+		await page.goto(`/inbox/${encodeURIComponent(emailId)}?tab=articles&shell=app`);
+		const requestsLoadedADocument = new Set<boolean>();
+		page.on("request", (request) => {
+			requestsLoadedADocument.add(request.isNavigationRequest());
+		});
+
+		for (const tab of ["excluded", "articles"]) {
+			await page.evaluate(() => window.scrollTo(0, 60));
+			await page.locator(`[data-test-inbox-tab="${tab}"]`).click();
+			await expect(page.locator(`[data-test-tab-panel="${tab}"]`)).toBeVisible();
+			expect(await page.evaluate(() => window.scrollY)).toBe(60);
+		}
+		await page.locator('[data-test-inbox-tab="view"]').click();
+		await expect(page.locator('[data-test-tab-panel="view"]')).toBeVisible();
+
+		expect([...requestsLoadedADocument]).toEqual([false]);
+		await expect(page.locator("[data-test-inbox-back]")).toHaveAttribute("href", "readplace://reader/close");
+	});
+});
+
 test.describe("Inbox address copy control", () => {
 	test("unhides the Copy button, which only happens once this page's client bundle is served and runs", async ({
 		page,

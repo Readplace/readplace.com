@@ -54,6 +54,7 @@
   <string name="article_status_unread">Unread</string>
   <string name="article_source_open_in_browser">Open %1$s in browser</string>
   <string name="article_via_sender_details">Sender details for %1$s</string>
+  <string name="article_via_open_email">Open this email in your inbox</string>
   <string name="article_estimate_seconds_left">~%1$s s left</string>
   <string name="relative_time_past_years">%1$sy ago</string>
   <string name="relative_time_past_months">%1$smo ago</string>

@@ -551,11 +551,11 @@ describe("/developers copy", () => {
 			"past-last-search": "A search or filter answer redirects to its last page instead.",
 			"offline-prefetch":
 				"A next link can carry a class of offline-prefetch. It tells Readplace's own apps how to load that page while they download a readlist for offline reading, so ignore it.",
-			rels: "Links use the IANA rel where one exists, such as self, next and prev. original is Memento's. read, upload-again, root, account, add-links-help and upload are Readplace's own.",
+			rels: "Links use the IANA rel where one exists, such as self, next and prev. original is Memento's. read, upload-again, source-email, root, account, add-links-help and upload are Readplace's own.",
 			"article-self":
 				"Each article entity also carries a self link with no title: the article's own address. Fetch it to get that article alone.",
 			"article-original":
-				"An article whose source is public also carries an original link of type text/html, with no title: the page it came from, to open in a browser without the token. An uploaded file or other private item has none, even though its url is set. An upload Readplace couldn't use carries an untitled upload-again link of type text/html to the signed-in upload page, until the next version of the article drops it. Show each only while it's present.",
+				"An article whose source is public also carries an original link of type text/html, with no title: the page it came from, to open in a browser without the token. An uploaded file or other private item has none, even though its url is set. An upload Readplace couldn't use carries an untitled upload-again link of type text/html to the signed-in upload page, until the next version of the article drops it. An article that reached the reader by email carries an untitled source-email link of type text/html when Readplace knows which email brought it: the reader's signed-in inbox page for that email, to open in a browser. Older saves have none, and the page answers 404 once the email is deleted. Show each only while it's present.",
 			"hand-picked":
 				"Every article a reader saves themselves joins Hand Picked, including each page sent through save-articles. Imports and newsletter links stay in “All” only. The home link opens Hand Picked, or the readlist the reader chose as home when the request sends X-Readplace-Home-Readlist: 1. properties.browseReadlists lists Hand Picked first, then “All” and each named readlist. In Hand Picked, the remove-from-hand-picked article action removes the article from that readlist and keeps the save in “All”. Readers can add other articles with “Add to readlist” on the web.",
 			storefront:

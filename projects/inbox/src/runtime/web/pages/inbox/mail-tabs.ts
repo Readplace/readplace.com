@@ -28,6 +28,7 @@ export interface MailTab {
 	label: string;
 	widestLabel: string;
 	href: string;
+	boosted?: boolean;
 	ariaCurrent: "page" | undefined;
 }
 

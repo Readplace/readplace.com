@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
 	AliasNameSchema,
 	amendEmailSelection,
+	deriveSanitizedBody,
 	type EmailLinkOrdinal,
 	type EmailOutputKey,
 	type EmailOutputSelection,
@@ -35,6 +36,7 @@ import { initInMemoryInboxEmailLink } from "@packages/test-fixtures/providers/in
 import { buildSqsEvent } from "@packages/test-fixtures/sqs";
 import { initDeliverIssueMatches } from "./deliver-issue-matches";
 import { initExtractEmailLinksHandler } from "./extract-email-links-handler";
+import type { FindSocialProfileRedirects } from "./find-social-profile-redirects";
 import { initExtractEmailLinksDlqHandler } from "./extract-email-links-dlq-handler";
 import { initRecordEmailLinksFilteredHandler } from "./record-email-links-filtered-handler";
 import type {
@@ -141,6 +143,7 @@ function makeHarness(opts?: {
 	readRawEmail?: (s3Key: string) => Promise<Buffer | undefined>;
 	parseEmail?: () => Promise<ParseEmailResult>;
 	triageEmailLinks?: TriageEmailLinks;
+	socialProfileRedirects?: string[];
 	derivedHtml?: string;
 	maxLinks?: number;
 	subscription?: SubscriptionRecord;
@@ -200,6 +203,7 @@ function makeHarness(opts?: {
 		| "issue"
 	)[] = [];
 	const triageCalls: Parameters<TriageEmailLinks>[0][] = [];
+	const redirectChecks: Parameters<FindSocialProfileRedirects>[0][] = [];
 	const deriveInputs: { rehostedRemoteImages: Record<string, string> }[] = [];
 	const countsWrites: InboxEmailLinkCounts[] = [];
 	const writeOrder: ("counts" | "meta")[] = [];
@@ -307,6 +311,10 @@ function makeHarness(opts?: {
 		},
 		now: () => new Date(NOW),
 		triageEmailLinks: opts?.triageEmailLinks ?? everythingIsAnArticle,
+		findSocialProfileRedirects: async (input) => {
+			redirectChecks.push(input);
+			return new Set(opts?.socialProfileRedirects);
+		},
 		logger: Logger.from(noopLogger),
 		maxLinks,
 		appOrigin: "https://readplace.com",
@@ -331,6 +339,7 @@ function makeHarness(opts?: {
 		heldNotices,
 		firstInboxNotices,
 		triageCalls,
+		redirectChecks,
 		deriveInputs,
 		countsWrites,
 		writeOrder,
@@ -2342,6 +2351,202 @@ describe("direct social links in forwarded mail", () => {
 		]);
 		expect(harness.published.map((p) => p.url)).toEqual([ARTICLE]);
 		expect(harness.countsWrites).toEqual([{ kept: 1, skipped: 1, truncated: true }]);
+	});
+});
+
+describe("repeated and social profile links in a whole forwarded email", () => {
+	const TOKEN = "0123456789abcdef0123456789abcdef01234567";
+	const TRACKING = `e=${TOKEN}&amp;utm_source=org&amp;utm_medium=email&amp;utm_campaign=update`;
+	const decoded = (href: string) => href.replaceAll("&amp;", "&");
+	const pageHref = (n: number) => `https://www.org.example/written_submissions?${TRACKING}&amp;n=${n}`;
+	const redirectHref = (u: string, n: number) => `https://www.org.example/r?u=${u}&amp;${TRACKING}&amp;n=${n}`;
+	const forwardedBody = (content: string) =>
+		deriveSanitizedBody({
+			html: `<div><p>---------- Forwarded message ---------<br>From: Org &lt;news@org.example&gt;</p>${content}</div>`,
+			inlineImages: [],
+			rehostedRemoteImages: {},
+		});
+	const rowsOf = async (harness: ReturnType<typeof makeHarness>) => {
+		const { links } = await harness.linkStore.listLinksByEmail({ userId: USER, receivedAtMessageId: RAM });
+		return links.map((link) => [link.ordinal, link.url, link.status, link.skipReason, link.anchorText]);
+	};
+
+	const REPEATS = [
+		`<a href="${pageHref(1)}"><img src="cid:banner" alt="Banner"></a>`,
+		`<a href="${pageHref(2)}">Make a submission</a>`,
+		`<a href="${redirectHref("first", 8)}">Watch the hearing</a>`,
+		`<a href="${pageHref(3)}">Read more</a>`,
+		`<a href="${redirectHref("second", 9)}">Read the bill</a>`,
+	].join(" ");
+	const REPEAT_ROWS = [
+		["0000", decoded(pageHref(1)), "pending", undefined, "Make a submission"],
+		["0001", decoded(pageHref(2)), "skipped", "repeated-link", "Make a submission"],
+		["0002", decoded(redirectHref("first", 8)), "pending", undefined, "Watch the hearing"],
+		["0003", decoded(pageHref(3)), "skipped", "repeated-link", "Make a submission"],
+		["0004", decoded(redirectHref("second", 9)), "pending", undefined, "Read the bill"],
+	];
+	const DISTINCT_PAGES = [decoded(pageHref(1)), decoded(redirectHref("first", 8)), decoded(redirectHref("second", 9))];
+
+	it("saves a page linked several times once, under the first text any of its links shows", async () => {
+		const harness = makeHarness({ derivedHtml: forwardedBody(REPEATS) });
+
+		await harness.run(eventBody());
+
+		expect(await rowsOf(harness)).toEqual(REPEAT_ROWS);
+		expect(harness.submitted.map((s) => s.url)).toEqual(DISTINCT_PAGES);
+		expect(harness.published.map((p) => p.url)).toEqual(DISTINCT_PAGES);
+		expect(harness.triageCalls.map((call) => call.links.map((l) => [l.url, l.anchorText]))).toEqual([[
+			[DISTINCT_PAGES[0], "Make a submission"],
+			[DISTINCT_PAGES[1], "Watch the hearing"],
+			[DISTINCT_PAGES[2], "Read the bill"],
+		]]);
+		expect(harness.countsWrites).toEqual([{ kept: 3, skipped: 2, truncated: false }]);
+	});
+
+	it("keeps the repeats skipped across a re-delivery", async () => {
+		const harness = makeHarness({ derivedHtml: forwardedBody(REPEATS), failMeta: true });
+
+		await harness.run(eventBody());
+		await harness.run(eventBody());
+
+		expect(await rowsOf(harness)).toEqual(REPEAT_ROWS);
+		expect(harness.submitted.map((s) => s.url)).toEqual([...DISTINCT_PAGES, ...DISTINCT_PAGES]);
+	});
+
+	it("recognises in a continuation the repeat of a link from an earlier window", async () => {
+		const harness = makeHarness({ derivedHtml: forwardedBody(REPEATS) });
+
+		await harness.run(eventBody(), 1);
+		const [next] = harness.continuations;
+		assert(next);
+		await harness.run(JSON.stringify({ detail: next }), 5);
+
+		expect(await rowsOf(harness)).toEqual(REPEAT_ROWS);
+		expect(harness.submitted.map((s) => s.url)).toEqual(DISTINCT_PAGES);
+	});
+
+	it("keeps every numbered link of a Gmail import", async () => {
+		const harness = makeHarness({ derivedHtml: forwardedBody(REPEATS) });
+
+		await harness.run(eventBody({
+			origin: "gmail-import",
+			routing: { kind: "gmail", destinationAddresses: ["in-3f9a2c@read.place"], deliveryMode: "links" },
+		}));
+
+		expect(harness.published).toHaveLength(5);
+	});
+
+	const ARTICLE = "https://blog.example.com/a-substantive-article";
+	const CREDITED_STORY = "https://news.example.com/story?ref=https%3A%2F%2Fwww.facebook.com%2Fbrand";
+	const TIKTOK_ICON = "https://brand.cmail19.com/t/j-l-abc-def-j/";
+	const STORY_IMAGE = "https://brand.cmail19.com/t/j-l-abc-def-t/";
+	const UNSUBSCRIBE_ICON = "https://brand.cmail19.com/t/j-u-abc-def-y/";
+	const PROFILES = [
+		`<a href="${ARTICLE}">A substantive article</a>`,
+		`<a href="https://www.instagram.com/brand/">Instagram</a>`,
+		`<a href="${CREDITED_STORY}">The full story</a>`,
+		`<a href="${TIKTOK_ICON}"><img src="cid:0a1b2c.png" alt=""></a>`,
+		`<a href="${STORY_IMAGE}"><img src="cid:3d4e5f.png" alt="The story"></a>`,
+		`<a href="${UNSUBSCRIBE_ICON}"><img src="cid:6a7b8c.png" alt=""></a>`,
+	].join(" ");
+	const profileNewsletter = (opts: Parameters<typeof makeHarness>[0] = {}) =>
+		makeHarness({
+			derivedHtml: forwardedBody(PROFILES),
+			parseEmail: async () => parsedOk("", [UNSUBSCRIBE_ICON]),
+			socialProfileRedirects: [TIKTOK_ICON],
+			...opts,
+		});
+	const PROFILE_ROWS = [
+		["0000", ARTICLE, "pending", undefined, "A substantive article"],
+		["0001", "https://www.instagram.com/brand/", "skipped", "social-host", "Instagram"],
+		["0002", CREDITED_STORY, "pending", undefined, "The full story"],
+		["0003", TIKTOK_ICON, "skipped", "social-host", ""],
+		["0004", STORY_IMAGE, "pending", undefined, ""],
+		["0005", UNSUBSCRIBE_ICON, "skipped", "list-unsubscribe", ""],
+	];
+
+	it("skips direct and image-only profile links and saves an article whose address credits a profile", async () => {
+		const harness = profileNewsletter();
+
+		await harness.run(eventBody());
+
+		expect(harness.redirectChecks).toEqual([{ urls: [TIKTOK_ICON, STORY_IMAGE], listUnsubscribeUrls: [UNSUBSCRIBE_ICON] }]);
+		expect(await rowsOf(harness)).toEqual(PROFILE_ROWS);
+		expect(harness.submitted.map((s) => s.url)).toEqual([ARTICLE, CREDITED_STORY, STORY_IMAGE]);
+		expect(harness.published.map((p) => p.url)).toEqual([ARTICLE, CREDITED_STORY, STORY_IMAGE]);
+	});
+
+	it("checks no redirect again for links an earlier delivery already stored", async () => {
+		const harness = profileNewsletter({ failMeta: true });
+
+		await harness.run(eventBody());
+		await harness.run(eventBody());
+
+		expect(harness.redirectChecks).toHaveLength(1);
+		expect(await rowsOf(harness)).toEqual(PROFILE_ROWS);
+		expect(harness.submitted.map((s) => s.url)).toEqual([ARTICLE, CREDITED_STORY, STORY_IMAGE, ARTICLE, CREDITED_STORY, STORY_IMAGE]);
+	});
+
+	it("checks in a continuation only the image links of its own window", async () => {
+		const harness = profileNewsletter();
+
+		await harness.run(eventBody(), 4);
+		const [next] = harness.continuations;
+		assert(next);
+		await harness.run(JSON.stringify({ detail: next }), 6);
+
+		expect(harness.redirectChecks.map(({ urls }) => urls)).toEqual([[TIKTOK_ICON], [STORY_IMAGE]]);
+		expect(await rowsOf(harness)).toEqual(PROFILE_ROWS);
+	});
+
+	it("still checks image links while the triage is unavailable", async () => {
+		const harness = profileNewsletter({ triageEmailLinks: async () => ({ status: "unavailable" }) });
+
+		await harness.run(eventBody());
+
+		expect(await rowsOf(harness)).toEqual(PROFILE_ROWS);
+	});
+
+	it("checks no redirect for a link the triage already skipped", async () => {
+		const harness = profileNewsletter({
+			triageEmailLinks: async ({ links }) => ({
+				status: "triaged",
+				categories: new Map(links.map((link) => [link.ordinal, link.url === ARTICLE ? "article" : "noise"])),
+			}),
+		});
+
+		await harness.run(eventBody());
+
+		expect(harness.redirectChecks).toEqual([]);
+		expect(harness.submitted.map((s) => s.url)).toEqual([ARTICLE]);
+	});
+
+	it("checks no redirect for a link that cannot be saved", async () => {
+		const harness = makeHarness({ derivedHtml: forwardedBody('<a href="https://localhost/private"><img alt=""></a>') });
+
+		await harness.run(eventBody());
+
+		expect(harness.redirectChecks).toEqual([]);
+	});
+
+	it("checks no redirect while a free account's saves are held", async () => {
+		const harness = profileNewsletter({ subscription: FREE_SUBSCRIPTION });
+
+		await harness.run(eventBody());
+
+		expect(harness.redirectChecks).toEqual([]);
+		expect((await rowsOf(harness)).at(3)).toEqual(["0003", TIKTOK_ICON, "skipped", "paid-plan", ""]);
+	});
+
+	it("checks no redirect for mail received through a Gmail mapping", async () => {
+		const harness = profileNewsletter();
+
+		await harness.run(eventBody({
+			routing: { kind: "gmail", destinationAddresses: ["in-3f9a2c@read.place"], deliveryMode: "links" },
+		}));
+
+		expect(harness.redirectChecks).toEqual([]);
+		expect(harness.published).toHaveLength(5);
 	});
 });
 

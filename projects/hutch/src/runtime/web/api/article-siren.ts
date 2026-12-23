@@ -146,6 +146,18 @@ function cardRecoveryLinks(article: SavedArticle): SirenLink[] {
 	return [...original, ...uploadAgain];
 }
 
+function sourceEmailLinks(readerProvenance: ReaderProvenance | undefined): SirenLink[] {
+	const emailHref = readlistCardVia(readerProvenance)?.emailHref;
+	if (emailHref === undefined) return [];
+	return [
+		{
+			rel: ["source-email"],
+			href: withInternalTracking(emailHref, { source: "app-card", content: "open-source-email" }),
+			type: "text/html",
+		},
+	];
+}
+
 export function toArticleSubEntity(
 	article: SavedArticle,
 	options: {
@@ -166,6 +178,7 @@ export function toArticleSubEntity(
 		{ rel: ["read"], title: t("article.read"), href: `/queue/${id}/view${options.collectionQuery ? buildQueryString({ readlistKey: options.collectionQuery.readlistKey, readlist: options.collectionQuery.readlist }) : ""}` },
 		{ rel: ["self"], href: handPicked ? articleSelfHref(id) + hrefQuery : articleSelfHref(id) },
 		...cardRecoveryLinks(article),
+		...sourceEmailLinks(options.readerProvenance),
 	];
 
 	const isRead = article.status === "read";

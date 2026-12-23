@@ -4,6 +4,7 @@ import {
 	type EmailLinkContext,
 } from "./classify-email-link";
 import { parseHttpUrl } from "./parse-http-url";
+import { isSocialProfileUrl } from "./social-profile-url";
 
 const SOCIAL_HOSTS: ReadonlySet<string> = new Set([
 	"x.com",
@@ -20,6 +21,7 @@ function isSocialHost(url: string): boolean {
 
 export function classifyForwardedEmailLink(link: EmailLinkContext): EmailLinkClassification {
 	const classification = classifyEmailLink(link);
-	if (classification.action === "skip" || !isSocialHost(link.url)) return classification;
+	if (classification.action === "skip") return classification;
+	if (!isSocialHost(link.url) && !isSocialProfileUrl(link.url)) return classification;
 	return { action: "skip", reason: "social-host" };
 }

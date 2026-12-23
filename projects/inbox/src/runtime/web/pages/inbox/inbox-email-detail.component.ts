@@ -4,13 +4,15 @@ import { inbox } from "@packages/translations/inbox";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, renderAlert, renderToast } from "@packages/web-shell";
-import type { PageBody } from "@packages/web-shell";
+import type { AppSurface, PageBody } from "@packages/web-shell";
+import { NATIVE_APP_CLOSE_HREF } from "../../native-app-close";
 import { renderInboxArticlesPanel } from "./inbox-articles-panel.component";
 import { renderInboxExcludedPanel } from "./inbox-excluded-panel.component";
 import type { MailTabKey } from "./inbox-email-detail.url";
 import { buildInboxEmailIframeSrcdoc } from "./inbox-email-iframe-srcdoc";
 import { renderInboxLiveStatus } from "./inbox-live-status.component";
 import { renderInboxMailTabs } from "./inbox-mail-tabs.component";
+import { emailDetailOnSurface } from "./inbox-email-surface";
 import { INBOX_EMAIL_DETAIL_STYLES } from "./inbox-email-detail.styles";
 import type {
 	InboxEmailDetailViewModel,
@@ -70,7 +72,16 @@ export function renderInboxStatusToast(toast: InboxStatusToast): string {
 	});
 }
 
-export function InboxEmailDetailPage(vm: InboxEmailDetailViewModel): PageBody {
+const MENU_SCRIPT = `<script src="/client-dist/menu.client.js" defer></script>`;
+
+export function InboxEmailDetailPage(
+	detail: InboxEmailDetailViewModel,
+	surface: AppSurface,
+): PageBody {
+	const vm = emailDetailOnSurface(detail, surface);
+	const back = surface.appShell
+		? { href: NATIVE_APP_CLOSE_HREF, label: t("emailDetail.appBack") }
+		: { href: vm.backHref, label: t("emailDetail.back") };
 	const panelHtml = PANEL_RENDERERS[vm.activeTab](vm);
 	const tabsHtml = renderInboxMailTabs({ tabs: vm.tabs, oob: false });
 	// Empty on load and never a swap target: the poll routes write into it.
@@ -87,9 +98,11 @@ export function InboxEmailDetailPage(vm: InboxEmailDetailViewModel): PageBody {
 		},
 		styles: INBOX_EMAIL_DETAIL_STYLES,
 		bodyClass: "page-inbox",
+		scripts: surface.appShell ? MENU_SCRIPT : undefined,
 		content: {
 			html: render(INBOX_EMAIL_DETAIL_TEMPLATE, {
 				...vm,
+				back,
 				panelHtml,
 				tabsHtml,
 				liveStatusHtml,

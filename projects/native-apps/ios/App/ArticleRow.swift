@@ -5,6 +5,8 @@ struct ArticleRow: View {
 	let edge: ListingPanelEdge
 	let isAvailableOffline: Bool
 	let processingReceivedAt: Date?
+	let isOffline: Bool
+	let openSourceEmail: (SirenLink) -> Void
 	@ScaledMetric(relativeTo: .caption) private var dotSize: CGFloat = 8
 
 	var body: some View {
@@ -27,7 +29,8 @@ struct ArticleRow: View {
 			isAvailableOffline: isAvailableOffline,
 			processing: article.processing,
 			processingReceivedAt: processingReceivedAt,
-			notice: article.notice
+			notice: article.notice,
+			via: ArticleRowVia(article: article, isOffline: isOffline)
 		)
 		VStack(alignment: .leading, spacing: 8) {
 			HStack(spacing: 8) {
@@ -94,6 +97,10 @@ struct ArticleRow: View {
 							.foregroundStyle(Color.brandTextSecondary)
 							.lineLimit(2)
 					}
+
+					if let via = presentation.via {
+						viaLine(via)
+					}
 				}
 				.frame(maxWidth: .infinity, alignment: .leading)
 
@@ -121,6 +128,32 @@ struct ArticleRow: View {
 				.font(.caption.weight(.semibold))
 				.foregroundStyle(presentation.markerColor)
 				.accessibilityLabel(presentation.statusLabel)
+		}
+	}
+
+	@ViewBuilder
+	private func viaLine(_ via: ArticleRowVia) -> some View {
+		switch via {
+		case let .text(label):
+			Text(label)
+				.font(.caption)
+				.foregroundStyle(Color.brandTextSecondary)
+				.fixedSize(horizontal: false, vertical: true)
+		case let .sourceEmail(label, link):
+			Button {
+				openSourceEmail(link)
+			} label: {
+				Text(label)
+					.font(.caption)
+					.underline()
+					.foregroundStyle(Color.brandPrimaryText)
+					.multilineTextAlignment(.leading)
+					.fixedSize(horizontal: false, vertical: true)
+					.padding(.vertical, ArticleRowPresentation.viaTapOutset)
+					.contentShape(Rectangle())
+			}
+			.buttonStyle(.borderless)
+			.padding(.vertical, -ArticleRowPresentation.viaTapOutset)
 		}
 	}
 

@@ -18,6 +18,7 @@ function skipReasonLabels(): Record<EmailLinkSkipReason, string> {
 		"llm-menu": t("excludedLink.reason.menu"),
 		"llm-subscription": t("excludedLink.reason.subscription"),
 		"social-host": t("excludedLink.reason.socialHost"),
+		"repeated-link": t("excludedLink.reason.repeatedLink"),
 		"paid-plan": t("excludedLink.reason.paidPlan"),
 	};
 }

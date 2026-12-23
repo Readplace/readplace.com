@@ -8,7 +8,6 @@ import { extractUrls } from "@packages/domain/import-session";
 import {
 	capEmailLinks,
 	classifyEmailLink,
-	classifyForwardedEmailLink,
 	type EmailImportCompletionStore,
 	type EmailOutputKey,
 	type EmailOutputSelection,
@@ -18,6 +17,7 @@ import {
 	ISSUE_OUTPUT_KEY,
 	linkOutputKey,
 	outputLinkOrdinal,
+	type EmailLinkClassification,
 	type EmailLinkOrdinal,
 	type EmailLinkStatus,
 	formatEmailLinkOrdinal,
@@ -53,6 +53,8 @@ import type {
 } from "aws-lambda";
 import { collectEmailAnchors } from "./collect-email-anchors";
 import { resolveEmailFanOut } from "./email-fan-out";
+import type { FindSocialProfileRedirects } from "./find-social-profile-redirects";
+import { judgeForwardedEmailLinks } from "./judge-forwarded-email-links";
 import { LLM_SKIP_REASONS, type TriageEmailLinks } from "./triage-email-links";
 
 export const TRIAGED_ANCHOR_TEXT_MAX_CHARS = 120;
@@ -153,6 +155,7 @@ export function initExtractEmailLinksHandler(deps: {
 	listReadlistDefinitions: ListReadlistDefinitions;
 	now: () => Date;
 	triageEmailLinks: TriageEmailLinks;
+	findSocialProfileRedirects: FindSocialProfileRedirects;
 	logger: Logger;
 	maxLinks: number;
 	appOrigin: string;
@@ -182,6 +185,7 @@ export function initExtractEmailLinksHandler(deps: {
 		listReadlistDefinitions,
 		now,
 		triageEmailLinks,
+		findSocialProfileRedirects,
 		logger,
 		maxLinks,
 		appOrigin,
@@ -287,8 +291,9 @@ export function initExtractEmailLinksHandler(deps: {
 				const cached = previous?.meta?.extractionFailed === false
 					? { links: previous.links, meta: previous.meta }
 					: undefined;
-				let links: { url: string; ordinal: EmailLinkOrdinal; classification: ReturnType<typeof classifyEmailLink> }[];
+				let links: { url: string; ordinal: EmailLinkOrdinal; classification: EmailLinkClassification }[];
 				let anchors: ReadonlyMap<string, string | undefined>;
+				let imageLinks: { urls: ReadonlySet<string>; listUnsubscribeUrls: string[] } | undefined;
 				let senderName: string;
 				let truncated: boolean;
 				let end: number;
@@ -329,16 +334,22 @@ export function initExtractEmailLinksHandler(deps: {
 					const extracted = extractUrls(Buffer.from(decodeHtmlEntities(sanitizedHtml), "utf8"), batchLimit);
 					const capped = capEmailLinks(extracted, { maxLinks: batchLimit });
 					end = capped.urls.length;
-					const classifyLink =
-						origin === "receive" && routing.kind === "inbox" && userId !== UNROUTED_USER_ID
-							? classifyForwardedEmailLink
-							: classifyEmailLink;
-					links = capped.urls.slice(start).map((url, index) => ({
-						url,
-						ordinal: formatEmailLinkOrdinal(start + index),
-						classification: classifyLink({ url, listUnsubscribeUrls: parsedEmail.email.listUnsubscribeUrls }),
-					}));
-					anchors = collectEmailAnchors(sanitizedHtml);
+					const { listUnsubscribeUrls } = parsedEmail.email;
+					let classifications: ReadonlyMap<string, EmailLinkClassification>;
+					if (origin === "receive" && routing.kind === "inbox" && userId !== UNROUTED_USER_ID) {
+						const judged = judgeForwardedEmailLinks({ urls: capped.urls, listUnsubscribeUrls, html: sanitizedHtml });
+						classifications = judged.classifications;
+						anchors = judged.anchorTexts;
+						imageLinks = { urls: judged.imageLinks, listUnsubscribeUrls };
+					} else {
+						classifications = new Map(capped.urls.map((url) => [url, classifyEmailLink({ url, listUnsubscribeUrls })]));
+						anchors = collectEmailAnchors(sanitizedHtml);
+					}
+					links = capped.urls.slice(start).map((url, index) => {
+						const classification = classifications.get(url);
+						assert(classification, "every extracted link is classified");
+						return { url, ordinal: formatEmailLinkOrdinal(start + index), classification };
+					});
 					senderName = parsedEmail.email.fromName;
 					truncated = capped.truncated;
 					extractionWindow = truncated || start > 0 ? { start, end } : undefined;
@@ -380,6 +391,23 @@ export function initExtractEmailLinksHandler(deps: {
 						})),
 					});
 				}
+
+				const triagedSkipReason = (ordinal: EmailLinkOrdinal) => {
+					const category = triage?.status === "triaged" ? triage.categories.get(ordinal) : undefined;
+					return category === undefined || category === "article" ? undefined : LLM_SKIP_REASONS[category];
+				};
+
+				const unseenImageLinks: string[] = [];
+				if (imageLinks !== undefined && !savesHeld) {
+					for (const { url, ordinal } of crawlCandidates) {
+						if (!imageLinks.urls.has(url) || triagedSkipReason(ordinal) !== undefined) continue;
+						if (validateSaveableInboxLink(url).status !== "SUCCESS") continue;
+						if (await getLink({ userId, receivedAtMessageId, ordinal }) === undefined) unseenImageLinks.push(url);
+					}
+				}
+				const socialProfileRedirects = imageLinks !== undefined && unseenImageLinks.length > 0
+					? await findSocialProfileRedirects({ urls: unseenImageLinks, listUnsubscribeUrls: imageLinks.listUnsubscribeUrls })
+					: undefined;
 
 				const storedLinkStatus = async (
 					row: InboxEmailLinkEntry,
@@ -502,16 +530,9 @@ export function initExtractEmailLinksHandler(deps: {
 						}
 						continue;
 					}
-					const category =
-						triage?.status === "triaged"
-							? triage.categories.get(ordinal)
-							: undefined;
-					if (category !== undefined && category !== "article") {
-						const status = await storedLinkStatus({
-							...link,
-							status: "skipped",
-							skipReason: LLM_SKIP_REASONS[category],
-						});
+					const skipReason = socialProfileRedirects?.has(url) ? "social-host" : triagedSkipReason(ordinal);
+					if (skipReason !== undefined) {
+						const status = await storedLinkStatus({ ...link, status: "skipped", skipReason });
 						if (status === "skipped") {
 							countStored(status);
 							continue;

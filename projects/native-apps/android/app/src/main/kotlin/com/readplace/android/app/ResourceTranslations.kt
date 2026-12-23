@@ -29,6 +29,7 @@ class ResourceTranslations(private val resources: Resources) : Translations {
 			TranslationKey.ARTICLE_STATUS_UNREAD -> R.string.article_status_unread
 			TranslationKey.ARTICLE_SOURCE_OPEN_IN_BROWSER -> R.string.article_source_open_in_browser
 			TranslationKey.ARTICLE_VIA_SENDER_DETAILS -> R.string.article_via_sender_details
+			TranslationKey.ARTICLE_VIA_OPEN_EMAIL -> R.string.article_via_open_email
 			TranslationKey.ARTICLE_ESTIMATE_SECONDS_LEFT -> R.string.article_estimate_seconds_left
 			TranslationKey.RELATIVE_TIME_PAST_YEARS -> R.string.relative_time_past_years
 			TranslationKey.RELATIVE_TIME_PAST_MONTHS -> R.string.relative_time_past_months

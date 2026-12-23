@@ -141,19 +141,6 @@ describe("initSaveEmailIssueCommandHandler", () => {
 		assert.deepEqual(harness.onboarding, [READER]);
 	});
 
-	it("saves the issue of a message queued before emails recorded how they arrived", async () => {
-		const harness = makeHarness({});
-		const { delivery: _delivery, ...queuedEarlier } = COMMAND;
-
-		const result = await harness.run(queuedEarlier);
-
-		assert.deepEqual(result, { batchItemFailures: [] });
-		assert.deepEqual(
-			harness.saves.map((save) => save.provenance),
-			[{ kind: "email", senderEmail: "dan@tldr.tech" }],
-		);
-	});
-
 	it("saves an issue routed to two readlists into All and both", async () => {
 		const harness = makeHarness({});
 

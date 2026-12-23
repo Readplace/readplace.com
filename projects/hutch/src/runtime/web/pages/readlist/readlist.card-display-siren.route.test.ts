@@ -29,10 +29,24 @@ const TLDR: NewsletterCatalogRecord = {
 const FROM_TLDR = "https://example.com/from-tldr";
 const FROM_A_STRANGER = "https://example.com/from-a-stranger";
 const FROM_THE_WEB = "https://example.com/from-the-web";
+const FROM_GMAIL = "https://example.com/from-gmail";
+const FROM_THE_INBOX = "https://example.com/from-the-inbox";
 const SAVES: { url: string; provenance: SaveProvenance }[] = [
 	{ url: FROM_TLDR, provenance: { kind: "email", senderEmail: NAMED_SENDER } },
 	{ url: FROM_A_STRANGER, provenance: { kind: "email", senderEmail: "stranger@example.com" } },
 	{ url: FROM_THE_WEB, provenance: { kind: "web" } },
+	{
+		url: FROM_GMAIL,
+		provenance: { kind: "email", senderEmail: NAMED_SENDER, delivery: { channel: "gmail", receivedAtMessageId: "2026-11-05T09:00:00.000Z#<gmail@example.com>" } },
+	},
+	{
+		url: FROM_THE_INBOX,
+		provenance: {
+			kind: "email",
+			senderEmail: "stranger@example.com",
+			delivery: { channel: "inbox", receivedAtMessageId: "2026-11-05T10:00:00.000Z#<inbox@example.com>", inboxAddress: "inbox-abc123@read.place" },
+		},
+	},
 ];
 
 const Link = z.object({ rel: z.array(z.string()), href: z.string(), title: z.string().optional(), type: z.string().optional() });
@@ -94,6 +108,24 @@ const EXPECTED_VIA = {
 	[FROM_TLDR]: { label: "via TLDR", sender: { name: "TLDR", address: NAMED_SENDER } },
 	[FROM_A_STRANGER]: { label: "via stranger@example.com" },
 	[FROM_THE_WEB]: undefined,
+	[FROM_GMAIL]: { label: "From TLDR via Gmail Integration", sender: { name: "TLDR", address: NAMED_SENDER } },
+	[FROM_THE_INBOX]: { label: "From stranger@example.com via Inbox Email inbox-abc123@read.place" },
+};
+
+const sourceEmailsByUrl = (entities: z.infer<typeof Article>[]) =>
+	Object.fromEntries(entities.map((entity) => [entity.properties.url, entity.links.filter((link) => link.rel.includes("source-email"))]));
+
+const TRACKING = "utm_source=app-card&utm_medium=internal&utm_content=open-source-email";
+const EXPECTED_SOURCE_EMAILS = {
+	[FROM_TLDR]: [],
+	[FROM_A_STRANGER]: [],
+	[FROM_THE_WEB]: [],
+	[FROM_GMAIL]: [
+		{ rel: ["source-email"], href: `/inbox/2026-11-05T09%3A00%3A00.000Z%23%3Cgmail%40example.com%3E?${TRACKING}`, type: "text/html" },
+	],
+	[FROM_THE_INBOX]: [
+		{ rel: ["source-email"], href: `/inbox/2026-11-05T10%3A00%3A00.000Z%23%3Cinbox%40example.com%3E?${TRACKING}`, type: "text/html" },
+	],
 };
 
 describe("article card display over Siren", () => {
@@ -112,7 +144,7 @@ describe("article card display over Siren", () => {
 
 		const cards = await Promise.all(SAVES.map((save) => get(`/queue/${idOf(save.url)}/card`)));
 
-		expect(cards.map((card) => card.status)).toEqual([200, 200, 200]);
+		expect(cards.map((card) => card.status)).toEqual(SAVES.map(() => 200));
 		expect(viaByUrl(cards.map((card) => Article.parse(card.body)))).toEqual(EXPECTED_VIA);
 	});
 
@@ -124,11 +156,17 @@ describe("article card display over Siren", () => {
 		const links = Collection.parse(response.body).entities.map((entity) =>
 			entity.links.filter((link) => link.rel.includes("original") || link.rel.includes("read")).map((link) => link.rel[0]),
 		);
-		expect(links).toEqual([
-			["read", "original"],
-			["read", "original"],
-			["read", "original"],
-		]);
+		expect(links).toEqual(SAVES.map(() => ["read", "original"]));
+	});
+
+	it("links each delivered save to its email on the collection and on the refreshed card alike", async () => {
+		const { get, idOf } = await readerWithEmailedSaves();
+
+		const collection = await get("/queue");
+		const cards = await Promise.all(SAVES.map((save) => get(`/queue/${idOf(save.url)}/card`)));
+
+		expect(sourceEmailsByUrl(Collection.parse(collection.body).entities)).toEqual(EXPECTED_SOURCE_EMAILS);
+		expect(sourceEmailsByUrl(cards.map((card) => Article.parse(card.body)))).toEqual(EXPECTED_SOURCE_EMAILS);
 	});
 });
 
