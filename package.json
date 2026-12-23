@@ -32,11 +32,14 @@
   },
   "packageManager": "pnpm@10.28.0",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=24.9.0"
   },
   "pnpm": {
     "overrides": {
       "semver@>=7.0.0 <7.8.6": "^7.8.6",
+      "parse5@>=7.0.0 <8.1.1": "8.1.1",
+      "parse5-htmlparser2-tree-adapter@<8": "8.0.0",
+      "parse5-parser-stream@<8.1.1": "8.1.1",
       "sanitize-html>htmlparser2": "10.1.0",
       "@babel/helper-compilation-targets>browserslist": "^4.28.7",
       "@grpc/proto-loader>protobufjs": "^7.6.1",
