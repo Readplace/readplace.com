@@ -25,6 +25,7 @@ import { githubPullRequestSiteRules } from "./github-pull-request-site-rules";
 import { granolaSiteRules } from "./granola-site-rules";
 import { intuitPrivacySiteRules } from "./intuit-privacy-site-rules";
 import { lavcaSiteRules } from "./lavca-site-rules";
+import { lessWrongSiteRules } from "./lesswrong-site-rules";
 import { linkedinSiteRules } from "./linkedin-site-rules";
 import { managerDevSiteRules } from "./manager-dev-site-rules";
 import { mediaWikiSiteRules } from "./mediawiki-site-rules";
@@ -63,7 +64,7 @@ export function initArticleSiteRules(deps: {
 		initMsnSiteRules(deps),
 	];
 	return {
-		siteRules: [xkcdSiteRules, lavcaSiteRules, defensePhotoSiteRules, theInformationSiteRules, mediumSiteRules, linkedinSiteRules, mediaWikiSiteRules, quoraSiteRules, substackSiteRules, granolaSiteRules, initYouTubeSiteRules(deps), githubPullRequestSiteRules, githubGistSiteRules, danaMcNeilSiteRules, bugzillaSiteRules, intuitPrivacySiteRules, managerDevSiteRules, furoSiteRules, wechatSiteRules, ...crawlClaimingSiteRules],
+		siteRules: [xkcdSiteRules, lavcaSiteRules, defensePhotoSiteRules, theInformationSiteRules, mediumSiteRules, linkedinSiteRules, mediaWikiSiteRules, quoraSiteRules, substackSiteRules, granolaSiteRules, initYouTubeSiteRules(deps), githubPullRequestSiteRules, githubGistSiteRules, danaMcNeilSiteRules, bugzillaSiteRules, intuitPrivacySiteRules, managerDevSiteRules, furoSiteRules, wechatSiteRules, lessWrongSiteRules, ...crawlClaimingSiteRules],
 		crawlClaimingSiteRules,
 	};
 }
