@@ -63,7 +63,7 @@ describe("initArticleSiteRules", () => {
 			wechatSiteRules,
 			...crawlClaimingSiteRules,
 		]);
-		expect(crawlClaimingSiteRules).toHaveLength(12);
+		expect(crawlClaimingSiteRules).toHaveLength(13);
 	});
 
 	it("claims X, Apple News, GitHub PDF, OJS galley and Stack Overflow URLs among the crawl-claiming rules", () => {
@@ -88,6 +88,7 @@ describe("initArticleSiteRules", () => {
 		expect(claimed("https://hn.algolia.com/?dateRange=all&page=0&prefix=true&query=typescript&sort=byPopularity&type=story")).toBe(1);
 		expect(claimed("https://nvd.nist.gov/vuln/detail/CVE-2099-0001")).toBe(1);
 		expect(claimed("https://papr.space/article/0123456789abcdef01234567?page=2")).toBe(1);
+		expect(claimed("https://www.msn.com/en-xx/news/world/ar-AAbc123?ocid=share")).toBe(1);
 		expect(claimed("https://example.com/story")).toBe(0);
 	});
 
