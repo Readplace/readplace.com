@@ -16,7 +16,7 @@ export function initDeadLetterRouter(deps: {
 }): Handler<SQSEvent, SQSBatchResponse> {
 	const { routes } = deps;
 
-	return async (event, context, callback): Promise<SQSBatchResponse> => {
+	return async (event, context, ...callback): Promise<SQSBatchResponse> => {
 		const batchItemFailures: SQSBatchItemFailure[] = [];
 
 		for (const [sourceQueueName, records] of groupBySourceQueue(event.Records)) {
@@ -26,7 +26,7 @@ export function initDeadLetterRouter(deps: {
 				`No dead-letter route registered for source queue ${sourceQueueName}`,
 			);
 
-			const response = await route({ Records: records }, context, callback);
+			const response = await route({ Records: records }, context, ...callback);
 			assert(
 				response,
 				`Dead-letter route for ${sourceQueueName} returned no batch response`,

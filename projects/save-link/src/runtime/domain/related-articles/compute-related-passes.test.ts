@@ -30,6 +30,16 @@ const contentChanged = record({ messageId: "content-changed", detailType: Canoni
 const event: SQSEvent = { Records: [saved, refresh, contentChanged, record({ messageId: "other", detailType: "other" })] };
 
 describe("related computation passes", () => {
+	it("takes the event and the context only, because nodejs24.x refuses a three-parameter handler at init", () => {
+		const handler = initComputeRelatedPasses({
+			nextReadHandler: async () => ({ batchItemFailures: [] }),
+			pastReadsHandler: async () => ({ batchItemFailures: [] }),
+			recomputeNextReadHandler: async () => ({ batchItemFailures: [] }),
+		});
+
+		expect(handler.length).toBe(2);
+	});
+
 	it("starts every pass before any finishes and unions failures across the three passes", async () => {
 		let release = () => {};
 		const gate = new Promise<void>((resolve) => {

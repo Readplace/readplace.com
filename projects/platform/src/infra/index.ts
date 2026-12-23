@@ -58,7 +58,7 @@ new aws.dynamodb.Table("hutch-media-table", {
 // before any consumer reads it via StackReference.
 const curlImpersonateLayer = new aws.lambda.LayerVersion("curl-impersonate", {
 	layerName: "curl-impersonate-chrome",
-	compatibleRuntimes: [aws.lambda.Runtime.NodeJS22dX],
+	compatibleRuntimes: [aws.lambda.Runtime.NodeJS24dX],
 	code: new pulumi.asset.FileArchive(".lib/curl-impersonate-layer.zip"),
 	description: "curl-impersonate Chrome variant (curl_chrome131) for TLS fingerprint bypass",
 });

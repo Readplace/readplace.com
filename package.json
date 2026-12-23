@@ -21,7 +21,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.4.16",
     "@types/jest": "30.0.0",
-    "@types/node": "22.19.19",
+    "@types/node": "24.19.5",
     "editorconfig-checker": "6.1.1",
     "husky": "9.1.7",
     "jest": "30.5.2",

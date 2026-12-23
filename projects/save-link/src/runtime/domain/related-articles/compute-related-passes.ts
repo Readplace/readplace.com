@@ -25,7 +25,7 @@ export function initComputeRelatedPasses(deps: {
 	const handler: Handler<SQSEvent, SQSBatchResponse> = async (
 		event,
 		context,
-		callback,
+		...callback
 	) => {
 		const nextReadRecords = event.Records.filter(
 			(record) => detailTypeOf(record) === ComputeRelatedPassesCommand.detailType,
@@ -47,17 +47,17 @@ export function initComputeRelatedPasses(deps: {
 			deps.nextReadHandler(
 				{ ...event, Records: nextReadRecords },
 				context,
-				callback,
+				...callback,
 			),
 			deps.pastReadsHandler(
 				{ ...event, Records: pastReadsRecords },
 				context,
-				callback,
+				...callback,
 			),
 			deps.recomputeNextReadHandler(
 				{ ...event, Records: contentChangedRecords },
 				context,
-				callback,
+				...callback,
 			),
 		]);
 		for (const pass of [nextRead, pastReads, recomputeNextRead]) {

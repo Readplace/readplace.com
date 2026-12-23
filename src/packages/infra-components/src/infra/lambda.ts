@@ -202,7 +202,7 @@ export class Lambda<const N extends readonly string[] = readonly string[]> exten
 			 * package into a CJS handler — native modules with `.node`
 			 * binaries (no esbuild loader) and ESM packages with top-level
 			 * `await` (e.g. `mupdf`, which esbuild refuses to inline into
-			 * CJS and Node 22's `require(esm)` rejects with
+			 * CJS and `require(esm)` rejects with
 			 * `ERR_REQUIRE_ASYNC_MODULE`). List each package to ship
 			 * explicitly, including any platform-specific binary
 			 * sub-packages the Lambda resolves at first require. A missing
@@ -355,7 +355,7 @@ export class Lambda<const N extends readonly string[] = readonly string[]> exten
 				format: "cjs",
 				minify: true,
 				outfile: `${outputDir}/index.js`,
-				target: ["node22"],
+				target: ["node24"],
 				loader: esbuildLoaders,
 				plugins: [createDirnamePlugin(assetDir)],
 				external: args.external,
@@ -375,7 +375,7 @@ export class Lambda<const N extends readonly string[] = readonly string[]> exten
 
 			lambdaFunction = new aws.lambda.Function(lambdaName, {
 				name: lambdaName,
-				runtime: aws.lambda.Runtime.NodeJS22dX,
+				runtime: aws.lambda.Runtime.NodeJS24dX,
 				handler: "index.handler",
 				role: this.role.arn,
 				code: lambdaCode,

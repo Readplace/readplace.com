@@ -76,7 +76,7 @@ describe("initBuildHandlerImages", () => {
 		writeFileSync(join(projectRoot, "vendor", "bin", "tool"), "binary");
 		writeFileSync(
 			join(projectRoot, "Dockerfile"),
-			"FROM public.ecr.aws/lambda/nodejs:22\n",
+			"FROM public.ecr.aws/lambda/nodejs:24\n",
 		);
 	});
 

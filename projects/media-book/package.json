@@ -33,7 +33,7 @@
     "@pulumi/pulumi": "3.277.0",
     "@types/aws-lambda": "8.10.161",
     "@types/jest": "30.0.0",
-    "@types/node": "22.19.19",
+    "@types/node": "24.19.5",
     "c8": "11.0.0",
     "concurrently": "10.0.7",
     "jest": "30.5.2",

@@ -1,7 +1,7 @@
 ARG FFMPEG_IMAGE_REF
 FROM mwader/static-ffmpeg:${FFMPEG_IMAGE_REF} AS ffmpeg
 
-FROM public.ecr.aws/lambda/nodejs:22
+FROM public.ecr.aws/lambda/nodejs:24
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 
 ARG HANDLER_DIR

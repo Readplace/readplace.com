@@ -55,7 +55,7 @@ RUN dnf install -y epel-release && \
       | grep -v -E '/(libc|libpthread|libdl|libm|libgcc_s|ld-linux)' \
       | xargs -I {} cp -L --no-clobber {} /opt/tesseract-lib/
 
-FROM public.ecr.aws/lambda/nodejs:22
+FROM public.ecr.aws/lambda/nodejs:24
 
 # poppler-utils provides pdftoppm + pdfinfo + pdftotext; tar + gzip are needed
 # to extract the curl-impersonate tarball below. Cleaning the dnf cache shaves
