@@ -51,7 +51,7 @@ function labelImage(image: Element): boolean {
 	return true;
 }
 
-function serialiseWithEscapedAttributes(root: Element): string {
+export function serialiseWithEscapedAttributes(root: Element): string {
 	for (const element of Array.from(root.querySelectorAll("*"))) {
 		for (const attribute of Array.from(element.attributes)) {
 			if (attribute.value.includes("&")) attribute.value = attribute.value.replaceAll("&", "&amp;");

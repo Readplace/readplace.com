@@ -145,6 +145,36 @@ describe("pageReaderSections", () => {
 		});
 	});
 
+	describe("attribute values", () => {
+		const TITLED = '<p><abbr title="AT&amp;amp;T">AT&amp;T</abbr> and <a href="https://example.com/?a=1&amp;b=2">a link</a></p>';
+		const TITLED_BOOK = `<h2 id="section-ch-1">One</h2>${TITLED}<h2 id="section-ch-2">Two</h2><p>Second.</p>`;
+		const section = { requested: 1, readerPath: READER_PATH, thresholdBytes: 10 };
+
+		it("keeps them as the body wrote them when the body is split", () => {
+			const page = pageReaderSections({ html: TITLED_BOOK, section, split: "chapter-headings" });
+
+			expect(page.kind).toBe("paged");
+			expect(page.html).toBe(`<h2 id="section-ch-1">One</h2>${TITLED}`);
+		});
+
+		it("keeps them as the body wrote them in a prepared section", () => {
+			const page = pageReaderSections({
+				html: TITLED,
+				section: { ...section, book: { current: 1, total: 2, anchors: [], outlineHtml: "", html: TITLED, revision: "r1", text: undefined } },
+				split: "chapter-headings",
+			});
+
+			expect(page.html).toBe(TITLED);
+		});
+
+		it("returns the same section when the same body is paged twice", () => {
+			const first = pageReaderSections({ html: TITLED_BOOK, section, split: "chapter-headings" });
+			const second = pageReaderSections({ html: TITLED_BOOK, section, split: "chapter-headings" });
+
+			expect(second.html).toBe(first.html);
+		});
+	});
+
 	it("gives page 1 a next link only and the last page a previous link only", () => {
 		const first = paged({ requested: 1 }).pager;
 		const last = paged({ requested: 3 }).pager;

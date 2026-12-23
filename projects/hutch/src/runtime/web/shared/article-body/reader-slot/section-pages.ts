@@ -4,6 +4,7 @@ import { isChapterSectionId, isPrivateItemUrl } from "@packages/domain/article";
 import { collectTextChunks, normaliseText } from "@packages/domain/article/highlight";
 import { withInternalTracking } from "@packages/web-shell";
 import { parseFragmentRoot } from "../parse-fragment-root";
+import { serialiseWithEscapedAttributes } from "./label-unsaved-images";
 import type { SectionHighlights } from "./section-highlights";
 import { z } from "zod";
 
@@ -200,7 +201,7 @@ function linkedPage(input: {
 	}
 	return {
 		kind: "paged",
-		html: page.innerHTML,
+		html: serialiseWithEscapedAttributes(page),
 		wholeHtml: input.wholeHtml,
 		pageOfAnchor,
 		pager: {
