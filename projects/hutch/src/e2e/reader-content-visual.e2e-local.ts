@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type { Page } from "@playwright/test";
 import {
 	captureCheckpoint,
+	measuredBox,
 	test,
 	type VisualCheckpoint,
 } from "@packages/e2e-harness";
@@ -412,7 +413,17 @@ test.describe("Reader renders hostile crawled markup inside the column", () => {
 		await page.emulateMedia({ colorScheme: "light" });
 		await seedHostileArticle(page);
 		await openReader(page);
-		await captureCheckpoint(page, READER_CONTENT_HOSTILE_MARKUP);
+		const measuredAtGeometry: { width: number; height: number }[] = [];
+		await captureCheckpoint(page, {
+			...READER_CONTENT_HOSTILE_MARKUP,
+			geometry: async (checkedPage) => {
+				await READER_CONTENT_HOSTILE_MARKUP.geometry(checkedPage);
+				const box = await measuredBox(checkedPage, READER_CONTENT);
+				measuredAtGeometry.push({ width: box.width, height: box.height });
+			},
+		});
+		const captured = await measuredBox(page, READER_CONTENT);
+		assert.deepEqual(measuredAtGeometry, [{ width: captured.width, height: captured.height }]);
 	});
 });
 

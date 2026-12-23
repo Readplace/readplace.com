@@ -304,6 +304,108 @@ describe("captureCheckpoint", () => {
 		]);
 	});
 
+	function beyondViewportPlan(input: {
+		box: { x: number; y: number; width: number; height: number };
+		viewport: { width: number; height: number } | null;
+	}): PagePlan {
+		return {
+			locators: { "[data-test-article]": { count: 1, boxes: [input.box] } },
+			viewport: input.viewport,
+			scroll: { x: 0, y: 312 },
+			pinned: new Map(),
+			elements: new Map([["[data-test-article]", fakeElement({ rect: input.box })]]),
+		};
+	}
+
+	function beyondViewportCheckpoint(calls: string[]): VisualCheckpoint {
+		return {
+			name: "article",
+			settled: async () => {},
+			geometry: async () => {
+				calls.push("geometry");
+			},
+			target: "[data-test-article]",
+			capture: "element",
+			pinnedText: [],
+		};
+	}
+
+	it("renders an element taller than the viewport through the capture path before measuring it, at the scroll the test left", async () => {
+		const { page, calls, imageCaptures } = createCheckpointPage(
+			beyondViewportPlan({ box: { x: 0, y: 64, width: 730, height: 1900 }, viewport: { width: 1280, height: 900 } }),
+		);
+		const { expect: expectFake, probeCount } = createExpectFake(calls);
+		const { testInfo } = createTestInfoFake();
+
+		await initCaptureCheckpoint({ expect: expectFake, testInfo })(page, beyondViewportCheckpoint(calls));
+
+		expect(calls.slice(calls.indexOf("count:[data-test-article]") + 2)).toEqual([
+			"locator:[data-test-article]",
+			"boundingBox:[data-test-article]",
+			"locator:[data-test-article]",
+			"boundingBox:[data-test-article]",
+			"capture:[data-test-article]",
+			"evaluate",
+			"scrollTo:0,312",
+			"locator:[data-test-article]",
+			"boundingBox:[data-test-article]",
+			"locator:[data-test-article]",
+			"boundingBox:[data-test-article]",
+			"geometry",
+			"evaluate",
+			"evaluate",
+			"screenshot:article.png",
+			"capture:[data-test-article]",
+			"evaluate",
+			"scrollTo:0,312",
+		]);
+		expect(probeCount()).toBe(4);
+		expect(imageCaptures).toEqual([
+			{ source: "[data-test-article]", options: { animations: "disabled", caret: "hide", scale: "css" } },
+			{ source: "[data-test-article]", options: { animations: "disabled", caret: "hide", scale: "css" } },
+		]);
+	});
+
+	it("renders an element wider than the viewport through the capture path before measuring it", async () => {
+		const { page, calls } = createCheckpointPage(
+			beyondViewportPlan({ box: { x: 0, y: 64, width: 1400, height: 400 }, viewport: { width: 1280, height: 900 } }),
+		);
+		const { expect: expectFake } = createExpectFake(calls);
+		const { testInfo } = createTestInfoFake();
+
+		await initCaptureCheckpoint({ expect: expectFake, testInfo })(page, beyondViewportCheckpoint(calls));
+
+		expect(calls.indexOf("capture:[data-test-article]")).toBeLessThan(calls.indexOf("geometry"));
+	});
+
+	it("renders an element through the capture path before measuring it when the browser has no fixed viewport", async () => {
+		const { page, calls } = createCheckpointPage(
+			beyondViewportPlan({ box: { x: 0, y: 64, width: 320, height: 96 }, viewport: null }),
+		);
+		const { expect: expectFake } = createExpectFake(calls);
+		const { testInfo } = createTestInfoFake();
+
+		await initCaptureCheckpoint({ expect: expectFake, testInfo })(page, beyondViewportCheckpoint(calls));
+
+		expect(calls.indexOf("capture:[data-test-article]")).toBeLessThan(calls.indexOf("geometry"));
+	});
+
+	it("measures a page-from-top target taller than the viewport without an earlier capture", async () => {
+		const { page, calls, imageCaptures } = createCheckpointPage(
+			beyondViewportPlan({ box: { x: 0, y: 64, width: 730, height: 1900 }, viewport: { width: 1280, height: 900 } }),
+		);
+		const { expect: expectFake } = createExpectFake(calls);
+		const { testInfo } = createTestInfoFake();
+
+		await initCaptureCheckpoint({ expect: expectFake, testInfo })(page, {
+			...beyondViewportCheckpoint(calls),
+			capture: "page-from-top",
+		});
+
+		expect(calls.slice(0, calls.indexOf("geometry")).filter((call) => call.startsWith("capture:"))).toEqual([]);
+		expect(imageCaptures.map((capture) => capture.source)).toEqual(["page"]);
+	});
+
 	it("attaches nothing for a capture that differs from its baseline, leaving the report to show the diff", async () => {
 		const card = fakeElement({ rect: { x: 0, y: 48, width: 320, height: 96 } });
 		const { page, calls, imageCaptures } = createCheckpointPage({
