@@ -2,11 +2,15 @@ import assert from "node:assert";
 import { parseHTML } from "linkedom";
 import { z } from "zod";
 import { noExtract, noRecovery, noTransform } from "@packages/site-rules";
-import type { SiteRules } from "@packages/site-rules";
+import type { SiteCrawlOutcome, SiteRules } from "@packages/site-rules";
 import { HONEST_BOT_HEADERS } from "./crawl-article";
 import type { CrawlFetch } from "./crawl-fetch";
+import { xArticleHtml } from "./x-article-html";
 
 const FETCH_TIMEOUT_MS = 10000;
+const ARTICLE_BY_TWEET_ID_QUERY_ID = "cdlQRFp3jA0rkHZOQqZM7Q";
+const X_WEB_CLIENT_PUBLIC_BEARER =
+	"AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
 
 const OembedResponse = z
 	.object({
@@ -15,7 +19,7 @@ const OembedResponse = z
 	})
 	.catch({ author_name: "", html: "" });
 const X_TWITTER_PATTERN = /^https?:\/\/(x\.com|twitter\.com)\//;
-const TWEET_STATUS_PATH = /^\/(?:[^/]+|i\/web)\/status\/\d+(?=\/|$)/;
+const TWEET_STATUS_PATH = /^\/(?:[^/]+|i\/web)\/status\/(\d+)(?=\/|$)/;
 const ARTICLE_PATH = /^\/i\/article\/\d+/;
 
 /** oEmbed fails closed, so claiming a trending page would turn its 404 into
@@ -66,16 +70,55 @@ async function firstRedirectHopOf(deps: { crawlFetch: CrawlFetch; url: string })
 	}
 }
 
-function skippingArticleCovers(deps: {
+function tweetIdOf(url: string): string {
+	const status = new URL(url).pathname.match(TWEET_STATUS_PATH);
+	assert(status, "an article cover is a tweet permalink");
+	return status[1];
+}
+
+async function fetchArticle(deps: {
 	crawlFetch: CrawlFetch;
+	logError: (message: string, error?: Error) => void;
+	url: string;
+}): Promise<SiteCrawlOutcome> {
+	const { crawlFetch, logError, url } = deps;
+	const variables = encodeURIComponent(JSON.stringify({ restId: tweetIdOf(url) }));
+	try {
+		const response = await crawlFetch(
+			`https://api.x.com/graphql/${ARTICLE_BY_TWEET_ID_QUERY_ID}/ArticleByTweetId?variables=${variables}`,
+			{
+				budgetMs: FETCH_TIMEOUT_MS,
+				headers: { ...HONEST_BOT_HEADERS, authorization: `Bearer ${X_WEB_CLIENT_PUBLIC_BEARER}` },
+			},
+		);
+		if (!response.ok) {
+			logError(`[CrawlArticle] X article API HTTP ${response.status} for ${url}`);
+			return { kind: "failed" };
+		}
+		const article = xArticleHtml(JSON.parse(await response.text()));
+		if (!article.ok) {
+			logError(`[CrawlArticle] X article API answered no article for ${url} (${article.issue})`);
+			return { kind: "failed" };
+		}
+		return { kind: "content", html: article.html };
+	} catch (error) {
+		logError(`[CrawlArticle] X article API error for ${url}`, error instanceof Error ? error : undefined);
+		return { kind: "failed" };
+	}
+}
+
+function readingArticleCovers(deps: {
+	crawlFetch: CrawlFetch;
+	logError: (message: string, error?: Error) => void;
 	oembedCrawl: SiteRules["onCrawl"];
 }): SiteRules["onCrawl"] {
+	const { crawlFetch, logError, oembedCrawl } = deps;
 	return async (params) => {
-		const outcome = await deps.oembedCrawl(params);
+		const outcome = await oembedCrawl(params);
 		if (outcome.kind !== "content") return outcome;
 		for (const url of coverLinkCandidates(outcome.html)) {
-			const hop = await firstRedirectHopOf({ crawlFetch: deps.crawlFetch, url });
-			if (hop !== undefined && isXArticleUrl(hop)) return { kind: "skip" };
+			const hop = await firstRedirectHopOf({ crawlFetch, url });
+			if (hop !== undefined && isXArticleUrl(hop)) return fetchArticle({ crawlFetch, logError, url: params.url });
 		}
 		return outcome;
 	};
@@ -110,7 +153,7 @@ export function initXTwitterSiteRules(deps: {
 
 	return {
 		matches: ({ url }) => canonicalTweetUrl(url) !== undefined,
-		onCrawl: skippingArticleCovers({ crawlFetch, oembedCrawl: onCrawl }),
+		onCrawl: readingArticleCovers({ crawlFetch, logError, oembedCrawl: onCrawl }),
 		recoverContent: noRecovery,
 		extract: noExtract,
 		transform: noTransform,

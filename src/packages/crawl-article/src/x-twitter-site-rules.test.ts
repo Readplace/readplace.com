@@ -151,6 +151,7 @@ describe("xTwitterSiteRules.onCrawl for X Article cover tweets", () => {
 	function stubXFetch(deps: {
 		oembedHtml: string;
 		answerLink: (url: string, init: CrawlFetchInit) => Response;
+		answerArticle: () => Response;
 		requests: RecordedRequest[];
 	}): CrawlFetch {
 		return async (url, init) => {
@@ -158,6 +159,7 @@ describe("xTwitterSiteRules.onCrawl for X Article cover tweets", () => {
 			if (url.startsWith("https://publish.twitter.com/oembed")) {
 				return okJson({ author_name: authorName, html: deps.oembedHtml });
 			}
+			if (url.startsWith("https://api.x.com/")) return deps.answerArticle();
 			return deps.answerLink(url, init);
 		};
 	}
@@ -173,24 +175,54 @@ describe("xTwitterSiteRules.onCrawl for X Article cover tweets", () => {
 		throw new Error(`unexpected link fetch: ${url}`);
 	};
 
-	async function crawl(deps: { oembedHtml: string; answerLink: (url: string, init: CrawlFetchInit) => Response }) {
+	const articleApiUrl =
+		"https://api.x.com/graphql/cdlQRFp3jA0rkHZOQqZM7Q/ArticleByTweetId?variables=%7B%22restId%22%3A%222114751107293749731%22%7D";
+	const articleHtml =
+		"<html><head><title>Replit</title></head><body><article><h1>Replit</h1><p>One thing I love about Amjad</p></article></body></html>";
+	const articleAnswer = {
+		data: {
+			tweet_result_by_rest_id: {
+				result: {
+					article: {
+						article_results: {
+							result: {
+								title: "Replit",
+								content_state: {
+									blocks: [{ type: "unstyled", text: "One thing I love about Amjad", inline_style_ranges: [], entity_ranges: [] }],
+									entity_map: [],
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	};
+	const landingOnArticle = redirectingTo(new Map([[coverLink, "https://x.com/i/article/2114743948346556416"]]));
+
+	async function crawl(deps: {
+		oembedHtml: string;
+		answerLink: (url: string, init: CrawlFetchInit) => Response;
+		answerArticle?: () => Response;
+	}) {
 		const requests: RecordedRequest[] = [];
+		const logError = jest.fn();
 		const site = initXTwitterSiteRules({
-			crawlFetch: stubXFetch({ ...deps, requests }),
-			logError: noopLogError,
+			crawlFetch: stubXFetch({ answerArticle: () => okJson(articleAnswer), ...deps, requests }),
+			logError,
 		});
 		const result = await site.onCrawl({ url: coverTweetUrl });
-		return { result, requests, requestedUrls: requests.map((request) => request.url) };
+		return { result, requests, logError, requestedUrls: requests.map((request) => request.url) };
 	}
 
 	it("t.co answers a browser user-agent with a 200 meta-refresh page, so the hop sends the bot user-agent", async () => {
 		const { result, requests, requestedUrls } = await crawl({
 			oembedHtml: embedWith(tcoAnchor(coverLink)),
-			answerLink: redirectingTo(new Map([[coverLink, "https://x.com/i/article/2114743948346556416"]])),
+			answerLink: landingOnArticle,
 		});
 
-		expect(result).toEqual({ kind: "skip" });
-		expect(requestedUrls).toEqual([oembedUrl, coverLink]);
+		expect(result).toEqual({ kind: "content", html: articleHtml });
+		expect(requestedUrls).toEqual([oembedUrl, coverLink, articleApiUrl]);
 		expect(requests[1]?.init.headers?.["user-agent"]).toBe(HONEST_BOT_HEADERS["user-agent"]);
 		expect(requests[1]?.init.signal?.aborted).toBe(true);
 	});
@@ -268,31 +300,84 @@ describe("xTwitterSiteRules.onCrawl for X Article cover tweets", () => {
 	it("fails open to the oembed content when t.co answers 200 with a body and no redirect", async () => {
 		const embed = embedWith(tcoAnchor(coverLink));
 
-		const { result } = await crawl({
+		const { result, requestedUrls } = await crawl({
 			oembedHtml: embed,
 			answerLink: () => new Response('<noscript><META http-equiv="refresh"></noscript>', { status: 200 }),
 		});
 
 		expect(result).toEqual(contentOf(embed));
+		expect(requestedUrls).toEqual([oembedUrl, coverLink]);
 	});
 
 	it("fails open to the oembed content when t.co answers 200 with no body and no redirect", async () => {
 		const embed = embedWith(tcoAnchor(coverLink));
 
-		const { result } = await crawl({
+		const { result, requestedUrls } = await crawl({
 			oembedHtml: embed,
 			answerLink: () => new Response(null, { status: 200 }),
 		});
 
 		expect(result).toEqual(contentOf(embed));
+		expect(requestedUrls).toEqual([oembedUrl, coverLink]);
 	});
 
 	it("detects an article cover whose t.co lands on the twitter.com spelling", async () => {
-		const { result } = await crawl({
+		const { result, requestedUrls } = await crawl({
 			oembedHtml: embedWith(tcoAnchor(coverLink)),
 			answerLink: redirectingTo(new Map([[coverLink, "https://twitter.com/i/article/1"]])),
 		});
 
-		expect(result).toEqual({ kind: "skip" });
+		expect(result).toEqual({ kind: "content", html: articleHtml });
+		expect(requestedUrls).toEqual([oembedUrl, coverLink, articleApiUrl]);
+	});
+
+	it("asks X's article API as the bot with the web client's public bearer and no guest token", async () => {
+		const { requests } = await crawl({ oembedHtml: embedWith(tcoAnchor(coverLink)), answerLink: landingOnArticle });
+
+		expect(requests[2]?.init).toEqual({
+			budgetMs: 10000,
+			headers: { ...HONEST_BOT_HEADERS, authorization: expect.stringMatching(/^Bearer A{21}/) },
+		});
+	});
+
+	it.each([403, 404, 429])("fails the crawl when the article API answers %i", async (status) => {
+		const { result, logError } = await crawl({
+			oembedHtml: embedWith(tcoAnchor(coverLink)),
+			answerLink: landingOnArticle,
+			answerArticle: () => new Response(null, { status }),
+		});
+
+		expect(result).toEqual({ kind: "failed" });
+		expect(logError.mock.calls).toEqual([[`[CrawlArticle] X article API HTTP ${status} for ${coverTweetUrl}`]]);
+	});
+
+	it("fails the crawl when the article API answers 200 without an article", async () => {
+		const { result, logError } = await crawl({
+			oembedHtml: embedWith(tcoAnchor(coverLink)),
+			answerLink: landingOnArticle,
+			answerArticle: () => okJson({ data: { tweet_result_by_rest_id: { result: {} } } }),
+		});
+
+		expect(result).toEqual({ kind: "failed" });
+		expect(logError.mock.calls).toEqual([
+			[`[CrawlArticle] X article API answered no article for ${coverTweetUrl} (data.tweet_result_by_rest_id.result.article)`],
+		]);
+	});
+
+	const timeout = new Error("The operation timed out");
+
+	it.each([
+		["the answer is not JSON", () => new Response("<html>login</html>", { status: 200 }), expect.any(SyntaxError)],
+		["the request times out", () => { throw timeout; }, timeout],
+		["the request rejects with a non-Error value", () => { throw "string error"; }, undefined],
+	])("fails the crawl when %s", async (_case, answerArticle, loggedError) => {
+		const { result, logError } = await crawl({
+			oembedHtml: embedWith(tcoAnchor(coverLink)),
+			answerLink: landingOnArticle,
+			answerArticle,
+		});
+
+		expect(result).toEqual({ kind: "failed" });
+		expect(logError.mock.calls).toEqual([[`[CrawlArticle] X article API error for ${coverTweetUrl}`, loggedError]]);
 	});
 });

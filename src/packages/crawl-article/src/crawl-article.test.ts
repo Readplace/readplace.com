@@ -171,6 +171,30 @@ describe("initCrawlArticle — single-fetch orchestration", () => {
 		expect(requested).toEqual(["https://publish.twitter.com/oembed?url=https%3A%2F%2Fx.com%2Fuser%2Fstatus%2F123"]);
 	});
 
+	it("fails an X Article cover tweet its article API refuses, without fetching the status page", async () => {
+		const tweetUrl = "https://x.com/pmarca/status/2114751107293749731";
+		const requested: string[] = [];
+		const crawlArticle = initCrawl({
+			fetch: async (input, init) => {
+				init?.signal?.throwIfAborted();
+				const url = String(input);
+				requested.push(url);
+				if (url.startsWith("https://publish.twitter.com/oembed")) {
+					return Response.json({ author_name: "Marc Andreessen", html: '<blockquote><p><a href="https://t.co/rv1SShz6q8">https://t.co/rv1SShz6q8</a></p></blockquote>' });
+				}
+				if (url === "https://t.co/rv1SShz6q8") {
+					return new Response(null, { status: 301, headers: { location: "https://x.com/i/article/2114743948346556416" } });
+				}
+				return new Response(null, { status: 404 });
+			},
+		});
+
+		const result = await crawlArticle({ chargeOcrPages: undefined, url: tweetUrl });
+
+		expect(result.status).toBe("failed");
+		expect(requested.map((url) => new URL(url).hostname)).toEqual(["publish.twitter.com", "t.co", "api.x.com"]);
+	});
+
 	it("falls through to the normal fetch when a matching site declines the crawl (skip)", async () => {
 		const fetched: string[] = [];
 		const fakeFetch: typeof fetch = async (input) => {
