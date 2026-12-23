@@ -13,7 +13,7 @@ Each email's conditions were traced through the code with `path:line` citations,
 - With `PERSISTENCE=development` the local dev server logs each message instead of sending it (`projects/hutch/src/runtime/providers/dev-providers.ts:544`); with `PERSISTENCE=prod` it uses the production providers and sends through Resend (`projects/hutch/src/runtime/dev-app.ts:15`). Staging runs the same code and sends real email through Resend, with links on `https://readplace-staging.com`.
 - The account emails (email verification, welcome, password reset) and the trial day-3 and day-7 emails come from `Fayner from Readplace <fayner@readplace.com>`; every other email comes from `Readplace <readplace@readplace.com>`, the support address. Replies reach `fayner@readplace.com`, a Google Workspace mailbox: through Reply-To on every email that sets one, which is every email except email verification and password reset, and through the From address on those two.
 - Nine emails Bcc an internal archive address of the form `readplace+<tag>@readplace.com`. Email verification, password reset, the readlist digest, the trial-ending digest, the Hacker News starter email, the data export email and the Gmail newsletter notice have no Bcc.
-- Six emails carry `List-Unsubscribe` and `List-Unsubscribe-Post` headers and an unsubscribe link: the three sent from the digest template (the readlist digest, the trial-ending digest and the Hacker News starter email), the trial day-3 and day-7 emails, and the connector welcome. They share one opt-out: unsubscribing from any of them stops all that can still send. The unsubscribe URL names the email it came from with `kind=regular`, `kind=pay`, `kind=starter`, `kind=trial-day3`, `kind=trial-day7` or `kind=welcome-connector`, which the `queue_digest_unsubscribed` event records as `kind`; links delivered before this parameter existed carry none, and their events have no `kind`. The readlist digest and the trial-ending digest tag their links `utm_source=queue-digest`; the Hacker News starter email tags its links `utm_source=starter-email`; the day-3 and day-7 emails tag theirs `utm_source=day3-email` and `utm_source=day7-email`; the connector welcome tags its links `utm_source=welcome-email`. Every other email is transactional or once-only and has no unsubscribe; the inbox saves paused email instead tells the reader that disabling their custom emails stops it.
+- Seven emails carry `List-Unsubscribe` and `List-Unsubscribe-Post` headers and an unsubscribe link: the three sent from the digest template (the readlist digest, the trial-ending digest and the Hacker News starter email), the trial day-3 and day-7 emails, the trial feedback email, and the connector welcome. They share one opt-out: unsubscribing from any of them stops all that can still send. The unsubscribe URL names the email it came from with `kind=regular`, `kind=pay`, `kind=starter`, `kind=trial-day3`, `kind=trial-day7`, `kind=trial-feedback` or `kind=welcome-connector`, which the `queue_digest_unsubscribed` event records as `kind`; links delivered before this parameter existed carry none, and their events have no `kind`. The readlist digest and the trial-ending digest tag their links `utm_source=queue-digest`; the Hacker News starter email tags its links `utm_source=starter-email`; the day-3 and day-7 emails tag theirs `utm_source=day3-email` and `utm_source=day7-email`; the trial feedback email tags its links `utm_source=trial-feedback-email`; the connector welcome tags its links `utm_source=welcome-email`. Every other email is transactional or once-only and has no unsubscribe; the inbox saves paused email instead tells the reader that disabling their custom emails stops it.
 - The Gmail newsletter notice, the Hacker News starter email, the trial day-3 and day-7 emails, the trial feedback, trial reminder, charge reminder and payment-failed emails set a Resend idempotency key. The rest rely on their own once-only markers, or on none.
 - A trial extension does not clear the day-3 marker (`trialDay3EmailSentAt`), the day-7 marker (`trialDay7EmailSentAt`) or the founder-note marker (`founderNoteSentAt`): they are outside the REMOVE list in `projects/hutch/src/runtime/providers/subscription-providers/dynamodb-subscription-writes.ts:55`.
 - Only the three emails sent from the digest template (the readlist digest, the trial-ending digest and the Hacker News starter email) carry an attachment: one EPUB book of the articles they list (`projects/hutch/src/runtime/web/queue-digest-book.ts:12`, passed to Resend at `projects/hutch/src/runtime/providers/email/resend-email.ts:18`). No other email has an attachment.
@@ -29,7 +29,7 @@ Each email's conditions were traced through the code with `path:line` citations,
 | 5 | [Trial pre-expiry reminder](#5-trial-pre-expiry-reminder) | `your Readplace trial ends in 2 days` | 48 hours before a no-card trial ends (12 days after signup, day 13 of 14), if the reader is still trialing and got no trial-ending digest. | `readplace+trial_reminder@readplace.com` |
 | 6 | [Pre-charge reminder](#6-pre-charge-reminder) | `your Readplace membership starts on {chargeDate}` | 7 days before a trial subscriber's first charge, or 5 minutes after subscribing or reactivating when less than 7 days remain. | `readplace+charge_reminder@readplace.com` |
 | 7 | [Payment failed](#7-payment-failed) | `your Readplace payment didn't go through` | Within seconds of each failed renewal charge attempt that Stripe will retry, once per invoice and attempt (re-read from Stripe at send time); not on the final attempt and never during a trial. | `readplace+payment_failed@readplace.com` |
-| 8 | [Trial feedback request](#8-trial-feedback-request) | `you tried Readplace — what was missing?` | About 3 days after a trial ends without a membership, normally 17 days and 1 hour after signup. | `readplace+trial_feedback@readplace.com` |
+| 8 | [Trial feedback request](#8-trial-feedback-request) | `your Readplace trial ended: here's what switched off` | About 3 days after a trial ends without a membership, normally 17 days and 1 hour after signup. | `readplace+trial_feedback@readplace.com` |
 | 9 | [Inbox saves paused](#9-inbox-saves-paused) | `links sent to your Readplace Inbox are waiting` | Immediately, the first time mail to a reader's Readplace inbox address brings article links (or, for a Gmail sender mapped in "issue" or "both" mode, any issue) while their account is on the free plan. Once per lapse. | `readplace+automation_saves_held@readplace.com` |
 | 10 | [Readlist digest](#10-readlist-digest) | `Waiting in your readlist` | At most once every 7 days, for verified paying members (never founding members; trialists are checked, but a 14-day trial never holds a 30-day-old save), while saves at least 30 days old (unread, reader view and summary ready, never listed before) are waiting; checked every 6 hours. | none |
 | 11 | [First inbox email arrived](#11-first-inbox-email-arrived) | `Your first email landed in your Readplace Inbox` | Seconds after the first email with a saveable article link is sent directly to one of the reader's Readplace addresses while the reader can save (a free-plan reader gets Inbox saves paused instead, and this email waits for a later email after paid features return); mail routed from Gmail never sends it; once per account, ever. | `readplace+first_inbox_email@readplace.com` |
@@ -1764,7 +1764,7 @@ Sent only when:
 - This email has not already gone out for the current trial (trialFeedbackEmailSentAt is unset) `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:131`
 - No founder note is recorded on the row (`founderNoteSentAt` is unset) `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:154`
 - An email address is on file for the user `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:140`
-- The saved-article count query returns a total; without one the record fails and is retried `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:153`
+- The reader has not opted out of check-in emails: `queueDigestOptOutAt` is unset `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:187`
 - The recipient is not on a reserved test domain (example.com, example.net, example.org, or a .test, .example, .invalid or .localhost address) `projects/hutch/src/runtime/providers/email/skip-reserved-domain.ts:13`
 
 Not sent when:
@@ -1787,7 +1787,7 @@ Not sent when:
 
 <details><summary>Edge cases</summary>
 
-- The saved-article count is taken at send time, 3 days after the cancellation, over the reader's whole library (read and unread) with a paginated COUNT, and prints without a thousands separator, e.g. "saved 1500 articles" `projects/hutch/src/runtime/web/auth/trial-feedback-email.ts:32`, `src/packages/article-store/src/dynamodb-saved-article-store.ts:527`
+- The count is taken at send time, 3 days after the cancellation, over every article in the reader's library except the ones Readplace added itself (the Hacker News starter picks and founder seeds) `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:195`, `projects/hutch/src/runtime/domain/engagement/intentional-save.ts`. It prints without a thousands separator
 - The cancel reason never changes the content; every trial reason produces the same email `projects/hutch/src/runtime/web/auth/trial-feedback-email.ts:46`
 - The recipient is the address stored at signup, lowercased and trimmed with plus-tags kept `projects/hutch/src/runtime/providers/auth/dynamodb-auth.ts:200`; Gmail uniqueness-claim rows carry ownerUserId instead of userId, so the userId-index lookup never returns a claim key `projects/hutch/src/runtime/providers/auth/dynamodb-auth.ts:84`
 - The address is not checked for verification before sending `projects/hutch/src/runtime/providers/auth/dynamodb-auth.ts:423`
@@ -1809,12 +1809,8 @@ Not sent when:
 > - A stale schedule can email a churned paying member: checkout activation deletes only the trial-end and trial-reminder schedules `projects/hutch/src/runtime/domain/subscription/activate-checkout.ts:120`, and the send step checks only status === cancelled `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:124`, so a cancelled trialist who starts a membership within the 3 days and is cancelled again (for example Stripe-side) before the schedule fires gets this trial email.
 > - Duplicate risk: the send happens before the marker write `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:200`, while the automation-saves-held email in the same file claims its marker first. A retry or redrive within 24 hours replays the Resend idempotency key `trial-feedback/<userId>` and sends no second copy; only a redrive more than 24 hours later can.
 > - A reader who deleted their account can still get it: findEmailByUserId ignores the deletedAt soft-delete marker `projects/hutch/src/runtime/providers/auth/dynamodb-auth.ts:423`, so a schedule that fires between POST /account/delete `projects/hutch/src/runtime/web/pages/account/account.page.ts:625` and the scrub removing it `projects/hutch/src/runtime/delete-account/delete-account-handler.ts:135`, or after the scrub lands in the DLQ, still sends.
-> - Trialists see only Subscribe on the account page, never Cancel `projects/hutch/src/runtime/web/pages/account/account.view-model.ts:791`, so nearly every recipient's trial simply ran out, yet the copy says they "decided not to continue" `projects/hutch/src/runtime/web/auth/trial-feedback-email.ts:37`.
 > - trial_expired_charge_failed is in the accepted reasons but cannot occur: upsertTrialing removes customerId and only upsertActive, which sets status active, writes it, so a trialing row always takes the no-card branch `projects/hutch/src/runtime/providers/subscription-providers/dynamodb-subscription-writes.ts:58`.
-> - The HTML <title> differs from the subject and has typos: "Hii Fayner here! So you tried Readplace.. what was missing?" `projects/hutch/src/runtime/web/auth/trial-feedback-email.template.html:6`.
-> - There is no unsubscribe link, no List-Unsubscribe header and no opt-out check `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:160`; whether that is intended for a one-time founder email is (unverified).
 > - The status-guard log line says "user reactivated during delay window", but reactivation cannot happen once the row is cancelled; the real causes are a checkout membership or an admin trial extension `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:126`.
-> - Copy defect: the closing paragraph sets "ALL" in capitals ("I respond to ALL replies personally, I promise 🤝 :D"), although the brand guidelines rule out all-caps in body text `projects/hutch/src/runtime/web/auth/trial-feedback-email.ts:39`.
 
 ### Message
 
@@ -1824,24 +1820,24 @@ Not sent when:
 | To | The account's login email, looked up by userId in the users table |
 | Bcc | `readplace+trial_feedback@readplace.com` |
 | Reply-To | `fayner@readplace.com` |
-| Subject | you tried Readplace — what was missing? |
-| Headers | none |
-| Plain-text part | Yes: the same three paragraphs and sign-off as plain text, separated by blank lines. |
+| Subject | your Readplace trial ended: here's what switched off |
+| Headers | List-Unsubscribe: <https://readplace.com/email/queue-digest/unsubscribe?t={userId}.{hmacSha256Hex}&kind=trial-feedback>; List-Unsubscribe-Post: List-Unsubscribe=One-Click |
+| Plain-text part | Yes: the same copy, with the switched-off features as a dashed list and the upgrade and unsubscribe URLs written out. |
 | Idempotency key | `trial-feedback/<userId>` |
 
 Content variants:
 
 | Variant | Shown when |
 |---|---|
-| default | The reader has 2 or more saved articles at send time, so the first sentence reads "You started a trial of Readplace, saved N articles, and decided not to continue." with no thousands separator. |
-| one-article | The reader has exactly 1 saved article at send time, so the clause reads "saved 1 article". |
-| no-articles | The reader has 0 saved articles at send time, so the first sentence reads "You started a trial of Readplace and decided not to continue." |
+| default | The reader has 2 or more saves of their own at send time: "The N articles you saved are still yours to read." |
+| one-article | The reader has exactly 1 save of their own at send time: "The article you saved is still yours to read." |
+| no-articles | The reader has no saves of their own at send time: "You can keep saving new links within daily limits." |
 
 ### Example
 
-#### `default` — A reader whose trial ran out with no card on file and who had saved 23 articles, so the first sentence reads "saved 23 articles".
+#### `default` — A reader whose trial ran out with no card on file and who had saved 23 articles.
 
-Subject: **you tried Readplace — what was missing?** · To: `sam.reader@gmail.com`
+Subject: **your Readplace trial ended: here's what switched off** · To: `sam.reader@gmail.com`
 
 <details><summary>Example inputs</summary>
 
@@ -1875,11 +1871,14 @@ Subject: **you tried Readplace — what was missing?** · To: `sam.reader@gmail.
     "trialReminderEmailSentAt": "2026-09-30T14:22:09.350Z"
   },
   "findEmailByUserId": "sam.reader@gmail.com",
-  "savedArticlesTotal": 23,
+  "ownSavedArticles": 23,
   "findArticlesByUserQuery": {
     "userId": "a3f1c9e27b5d4086b2e4f71c0d9a8e35",
     "excludeContent": true,
-    "includeTotal": true
+    "sort": "savedAt",
+    "order": "desc",
+    "pageSize": 50,
+    "page": 1
   },
   "founderAvatarUrl": "https://static.readplace.com/fayner-brack.jpg",
   "env": {
@@ -1911,9 +1910,9 @@ Subject: **you tried Readplace — what was missing?** · To: `sam.reader@gmail.
 
 Exact HTML body: [`html/trial-feedback--default.html`](html/trial-feedback--default.html)
 
-#### `one-article` — A trialist who cancelled early with POST /account/cancel and had saved 1 article, so the first sentence uses the singular "saved 1 article".
+#### `one-article` — A trialist who cancelled early with POST /account/cancel and had saved 1 article.
 
-Subject: **you tried Readplace — what was missing?** · To: `sam.reader@gmail.com`
+Subject: **your Readplace trial ended: here's what switched off** · To: `sam.reader@gmail.com`
 
 <details><summary>Example inputs</summary>
 
@@ -1946,11 +1945,14 @@ Subject: **you tried Readplace — what was missing?** · To: `sam.reader@gmail.
     "updatedAt": "2026-10-02T09:03:52.530Z"
   },
   "findEmailByUserId": "sam.reader@gmail.com",
-  "savedArticlesTotal": 1,
+  "ownSavedArticles": 1,
   "findArticlesByUserQuery": {
     "userId": "7c04e8b1f29a4d5e8b63a0f2c9d17e44",
     "excludeContent": true,
-    "includeTotal": true
+    "sort": "savedAt",
+    "order": "desc",
+    "pageSize": 50,
+    "page": 1
   },
   "founderAvatarUrl": "https://static.readplace.com/fayner-brack.jpg",
   "env": {
@@ -1977,9 +1979,9 @@ Subject: **you tried Readplace — what was missing?** · To: `sam.reader@gmail.
 
 Exact HTML body: [`html/trial-feedback--one-article.html`](html/trial-feedback--one-article.html)
 
-#### `no-articles` — A reader whose trial ran out with no card on file and nothing saved, so the first sentence leaves out the saved-articles clause.
+#### `no-articles` — A reader whose trial ran out with no card on file and nothing saved.
 
-Subject: **you tried Readplace — what was missing?** · To: `sam.reader@gmail.com`
+Subject: **your Readplace trial ended: here's what switched off** · To: `sam.reader@gmail.com`
 
 <details><summary>Example inputs</summary>
 
@@ -2013,11 +2015,14 @@ Subject: **you tried Readplace — what was missing?** · To: `sam.reader@gmail.
     "trialReminderEmailSentAt": "2026-09-30T21:47:31.350Z"
   },
   "findEmailByUserId": "sam.reader@gmail.com",
-  "savedArticlesTotal": 0,
+  "ownSavedArticles": 0,
   "findArticlesByUserQuery": {
     "userId": "e9b27d5a03c14f6896d1b8a4e2f0c357",
     "excludeContent": true,
-    "includeTotal": true
+    "sort": "savedAt",
+    "order": "desc",
+    "pageSize": 50,
+    "page": 1
   },
   "founderAvatarUrl": "https://static.readplace.com/fayner-brack.jpg",
   "env": {
@@ -2048,7 +2053,7 @@ Exact HTML body: [`html/trial-feedback--no-articles.html`](html/trial-feedback--
 
 ### Source
 
-- `projects/hutch/src/runtime/web/auth/trial-feedback-email.ts:43` — renderer: subject constant, saved-articles clause, HTML and plain-text bodies
+- `projects/hutch/src/runtime/web/auth/trial-feedback-email.ts:43` — renderer: subject, unsubscribe headers, HTML and plain-text bodies
 - `projects/hutch/src/runtime/web/auth/trial-feedback-email.template.html:30` — HTML template: white card, founder avatar, paragraphs and sign-off
 - `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:112` — sender: guards, saved-article count, send, then marker
 - `projects/hutch/src/runtime/send-trial-feedback-email.main.ts:45` — composition root: Resend behind the reserved-domain filter, avatar URL

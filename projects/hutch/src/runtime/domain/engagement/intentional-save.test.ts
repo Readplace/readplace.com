@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { SaveProvenance } from "@packages/domain/article";
-import { isIntentionalSave, NOT_INTENTIONAL_SAVE_KINDS } from "./intentional-save";
+import { isAddedByReadplace, isIntentionalSave, NOT_INTENTIONAL_SAVE_KINDS } from "./intentional-save";
 
 const EVERY_KIND: { [Kind in SaveProvenance["kind"]]: { provenance: Extract<SaveProvenance, { kind: Kind }>; intentional: boolean } } = {
 	web: { provenance: { kind: "web" }, intentional: true },
@@ -29,5 +29,18 @@ describe("isIntentionalSave", () => {
 describe("NOT_INTENTIONAL_SAVE_KINDS", () => {
 	it("names exactly the four kinds the reader did not choose", () => {
 		assert.deepEqual([...NOT_INTENTIONAL_SAVE_KINDS].sort(), ["email", "founder-seed", "hn-suggestion", "import"]);
+	});
+});
+
+describe("isAddedByReadplace", () => {
+	it("names only the saves Readplace put in the library itself", () => {
+		const added = Object.values(EVERY_KIND)
+			.filter(({ provenance }) => isAddedByReadplace({ provenance }))
+			.map(({ provenance }) => provenance.kind);
+		assert.deepEqual(added.sort(), ["founder-seed", "hn-suggestion"]);
+	});
+
+	it("leaves a save with no provenance to the reader", () => {
+		assert.equal(isAddedByReadplace({}), false);
 	});
 });

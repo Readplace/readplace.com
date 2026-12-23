@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { MinutesSchema, type SaveProvenance } from "@packages/domain/article";
 import { UserIdSchema } from "@packages/domain/user";
 import type { FindUserContactByUserId, UserContact } from "@packages/provider-contracts/auth";
 import type { MarkAutomationSavesHeldEmailSent } from "@packages/provider-contracts/subscription-providers";
@@ -16,7 +17,7 @@ import {
 import { Logger, noopLogger } from "@packages/logger";
 import { initInMemoryEmail } from "@packages/test-fixtures/providers/email";
 import { initInMemorySubscriptionProviders } from "@packages/test-fixtures/providers/subscription-providers";
-import type { FindArticlesByUser } from "@packages/test-fixtures/providers/article-store";
+import { type FindArticlesByUser, initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-store";
 import { buildSqsEvent } from "@packages/test-fixtures/sqs";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import {
@@ -75,14 +76,26 @@ function buildAutomationSavesHeldBody(
 	});
 }
 
+function libraryOf(saves: readonly SaveProvenance[]): FindArticlesByUser {
+	return async (query) => {
+		const store = initInMemoryArticleStore();
+		for (const [index, provenance] of saves.entries()) {
+			await store.saveArticle({
+				userId: USER_ID,
+				url: `https://example.com/${index}`,
+				metadata: { title: `Title ${index}`, siteName: "example.com", excerpt: "", wordCount: 400 },
+				estimatedReadTime: MinutesSchema.parse(2),
+				provenance,
+				savedAt: new Date(Date.parse("2026-06-02T00:00:00.000Z") + index),
+				saveTrigger: "manual",
+			});
+		}
+		return store.findArticlesByUser(query);
+	};
+}
+
 function fakeFindArticlesByUser(total: number): FindArticlesByUser {
-	return async () => ({
-		articles: [],
-		total,
-		hasMore: false,
-		page: 1,
-		pageSize: 20,
-	});
+	return libraryOf(Array.from({ length: total }, () => ({ kind: "web" })));
 }
 
 type ResendStep = "accept-then-5xx" | "refuse-429" | "refuse-concurrent";
@@ -403,10 +416,14 @@ describe("send-trial-feedback-email handler", () => {
 		assert.equal(sent.from, "Readplace <readplace@readplace.com>");
 		assert.equal(sent.replyTo, "fayner@readplace.com");
 		assert.equal(sent.bcc, "readplace+trial_feedback@readplace.com");
-		assert.equal(sent.subject, "you tried Readplace — what was missing?");
+		assert.equal(sent.subject, "your Readplace trial ended: here's what switched off");
 		assert.ok(sent.text);
-		assert.ok(sent.text.includes("saved 9 articles"));
-		assert.ok(sent.html.includes("saved 9 articles"));
+		assert.ok(sent.text.includes("The 9 articles you saved are still yours to read."));
+		assert.ok(sent.html.includes("The 9 articles you saved are still yours to read."));
+		assert.equal(
+			sent.headers?.["List-Unsubscribe"],
+			"<https://readplace.com/email/queue-digest/unsubscribe?t=signed-token&kind=trial-feedback>",
+		);
 		assert.ok(sent.html.includes("fayner-brack.jpg"));
 
 		const row = await subject.providers.findByUserId(USER_ID);
@@ -444,20 +461,66 @@ describe("send-trial-feedback-email handler", () => {
 		assert.ok(sent.html.includes('<html lang="en-AU">'));
 	});
 
-	it("omits the saved-articles clause when the user saved zero — never fabricates usage", async () => {
-		const subject = buildSubject({ articlesTotal: 0 });
+	it("counts the reader's own saves, not the articles Readplace added", async () => {
+		const pick: SaveProvenance = {
+			kind: "hn-suggestion",
+			campaignId: "hn-starter-v1",
+			snapshotAt: "2026-06-01T00:00:00.000Z",
+			hnItemId: 1,
+			rank: 1,
+		};
+		const subject = buildSubject({
+			findArticlesByUser: libraryOf([
+				{ kind: "web" },
+				{ kind: "import" },
+				{ kind: "founder-seed" },
+				...Array.from({ length: 10 }, () => pick),
+			]),
+		});
 		await seedCancelledTrial(subject.providers);
 
 		await subject.handler(
-			buildSqsEvent([{ messageId: "msg-zero", body: buildEventBridgeBody(USER_ID) }]),
+			buildSqsEvent([{ messageId: "msg-picks", body: buildEventBridgeBody(USER_ID) }]),
 			buildLambdaContext(),
 			() => {},
 		);
 
 		const sent = subject.email.getSentEmails()[0];
-		assert.ok(sent.text);
-		assert.ok(!sent.text.includes("saved"));
-		assert.ok(!sent.text.includes("article"));
+		assert.ok(sent.text?.includes("The 2 articles you saved are still yours to read."));
+	});
+
+	it("counts saves past the first page", async () => {
+		const subject = buildSubject({ articlesTotal: 51 });
+		await seedCancelledTrial(subject.providers);
+
+		await subject.handler(
+			buildSqsEvent([{ messageId: "msg-pages", body: buildEventBridgeBody(USER_ID) }]),
+			buildLambdaContext(),
+			() => {},
+		);
+
+		const sent = subject.email.getSentEmails()[0];
+		assert.ok(sent.text?.includes("The 51 articles you saved are still yours to read."));
+	});
+
+	it("noops when the reader opted out of check-in emails", async () => {
+		const subject = buildSubject({
+			articlesTotal: 5,
+			findContact: async () => ({ ...CONTACT, queueDigestOptOutAt: "2026-06-03T00:00:00.000Z" }),
+		});
+		await seedCancelledTrial(subject.providers);
+
+		const result = await subject.handler(
+			buildSqsEvent([{ messageId: "msg-opted-out", body: buildEventBridgeBody(USER_ID) }]),
+			buildLambdaContext(),
+			() => {},
+		);
+
+		assert(result);
+		assert.equal(result.batchItemFailures.length, 0);
+		assert.equal(subject.email.getSentEmails().length, 0);
+		const row = await subject.providers.findByUserId(USER_ID);
+		assert.equal(row?.trialFeedbackEmailSentAt, undefined);
 	});
 
 	it("noops when the user reactivated during the delay window (status='trialing')", async () => {
@@ -556,22 +619,6 @@ describe("send-trial-feedback-email handler", () => {
 		assert.equal(row.trialFeedbackEmailSentAt, undefined);
 	});
 
-	it("singularises the saved-articles clause when the user saved exactly one article", async () => {
-		const subject = buildSubject({ articlesTotal: 1 });
-		await seedCancelledTrial(subject.providers);
-
-		await subject.handler(
-			buildSqsEvent([{ messageId: "msg-one", body: buildEventBridgeBody(USER_ID) }]),
-			buildLambdaContext(),
-			() => {},
-		);
-
-		const sent = subject.email.getSentEmails()[0];
-		assert.ok(sent.text);
-		assert.ok(sent.text.includes("saved 1 article"));
-		assert.ok(!sent.text.includes("saved 1 articles"));
-	});
-
 	it("reports a batch item failure when sendEmail throws", async () => {
 		const providers = initInMemorySubscriptionProviders({
 			now: () => new Date("2026-06-01T00:00:00.000Z"),
@@ -615,34 +662,6 @@ describe("send-trial-feedback-email handler", () => {
 		assert.equal(result.batchItemFailures.length, 1);
 		assert.equal(result.batchItemFailures[0].itemIdentifier, "msg-fail");
 		const row = await providers.findByUserId(USER_ID);
-		assert(row);
-		assert.equal(row.trialFeedbackEmailSentAt, undefined);
-	});
-
-	it("reports a batch item failure, and sends nothing, when the store answers the includeTotal query without a total", async () => {
-		const subject = buildSubject({
-			findArticlesByUser: async () => ({
-				articles: [],
-				hasMore: false,
-				page: 1,
-				pageSize: 20,
-			}),
-		});
-		await seedCancelledTrial(subject.providers);
-
-		const result = await subject.handler(
-			buildSqsEvent([
-				{ messageId: "msg-no-total", body: buildEventBridgeBody(USER_ID) },
-			]),
-			buildLambdaContext(),
-			() => {},
-		);
-
-		assert(result);
-		assert.equal(result.batchItemFailures.length, 1);
-		assert.equal(result.batchItemFailures[0].itemIdentifier, "msg-no-total");
-		assert.equal(subject.email.getSentEmails().length, 0);
-		const row = await subject.providers.findByUserId(USER_ID);
 		assert(row);
 		assert.equal(row.trialFeedbackEmailSentAt, undefined);
 	});
@@ -873,6 +892,34 @@ describe("send-trial-feedback-email handler", () => {
 			assert.ok(sent.text.includes("your account moves to the free plan, and you can keep saving within daily limits."));
 		});
 
+		it("reports a batch item failure, and sends nothing, when the store answers the includeTotal query without a total", async () => {
+			const subject = buildSubject({
+				findArticlesByUser: async () => ({
+					articles: [],
+					hasMore: false,
+					page: 1,
+					pageSize: 20,
+				}),
+			});
+			await subject.providers.upsertTrialing({ userId: USER_ID, trialEndsAt: "2026-06-06T10:00:00.000Z" });
+
+			const result = await subject.handler(
+				buildSqsEvent([
+					{ messageId: "msg-no-total", body: buildReminderBody(USER_ID) },
+				]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			assert(result);
+			assert.equal(result.batchItemFailures.length, 1);
+			assert.equal(result.batchItemFailures[0].itemIdentifier, "msg-no-total");
+			assert.equal(subject.email.getSentEmails().length, 0);
+			const row = await subject.providers.findByUserId(USER_ID);
+			assert(row);
+			assert.equal(row.trialReminderEmailSentAt, undefined);
+		});
+
 		it("a body WITHOUT kind still runs the feedback path (backward compatible)", async () => {
 			const subject = buildSubject({ articlesTotal: 4 });
 			await seedCancelledTrial(subject.providers);
@@ -885,7 +932,7 @@ describe("send-trial-feedback-email handler", () => {
 
 			assert.equal(subject.email.getSentEmails().length, 1);
 			const sent = subject.email.getSentEmails()[0];
-			assert.equal(sent.subject, "you tried Readplace — what was missing?");
+			assert.equal(sent.subject, "your Readplace trial ended: here's what switched off");
 			const row = await subject.providers.findByUserId(USER_ID);
 			assert(row);
 			assert.equal(row.trialFeedbackEmailSentAt, SENT_AT.toISOString());
@@ -1352,13 +1399,7 @@ describe("a redrive of a keyed kind", () => {
 		const subject = buildSubject({
 			sendEmail: resend.sendEmail,
 			markFailures,
-			findArticlesByUser: async () => ({
-				articles: [],
-				total: articles.total,
-				hasMore: false,
-				page: 1,
-				pageSize: 20,
-			}),
+			findArticlesByUser: (query) => fakeFindArticlesByUser(articles.total)(query),
 		});
 		return { resend, articles, subject };
 	}
@@ -1745,14 +1786,14 @@ describe("lifecycle_email_sent", () => {
 		assert.equal(row?.trialFeedbackEmailSentAt, undefined);
 	});
 
-	it("records trial-feedback with no trial day and no utm source, as a cancelled row has no trialEndsAt and the email no tagged link", async () => {
+	it("records trial-feedback with its utm source and no trial day, as a cancelled row has no trialEndsAt and the email no tagged link", async () => {
 		const subject = buildSubject();
 		await seedCancelledTrial(subject.providers);
 
 		await deliver(subject, buildEventBridgeBody(USER_ID));
 
 		assert.deepEqual(subject.lifecycleEvents, [
-			{ ...baseEvent, kind: "trial-feedback", trial_day: null, utm_source: null },
+			{ ...baseEvent, kind: "trial-feedback", trial_day: null, utm_source: "trial-feedback-email" },
 		]);
 	});
 

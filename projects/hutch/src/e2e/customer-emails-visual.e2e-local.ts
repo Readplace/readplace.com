@@ -229,34 +229,40 @@ const CUSTOMER_EMAILS: readonly CustomerEmail[] = [
 	{
 		slug: "trial-feedback--default",
 		widths: [DESKTOP, MOBILE],
-		buttons: 0,
+		buttons: 1,
 		html: () =>
 			TrialFeedbackEmail({
 				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				savedArticlesCount: 23,
+				appOrigin: "https://readplace.com",
+				unsubscribeToken: "4f9a1c7e2b3d48e6a0c5d9f1e7b2a6c3.b094fe761296dfec0abec0a933e29c42d7f72ee2fdb325b87bc3bd6fbed7b257",
 			}).to("text/html"),
 	},
 	{
 		slug: "trial-feedback--one-article",
 		widths: [DESKTOP],
-		buttons: 0,
+		buttons: 1,
 		html: () =>
 			TrialFeedbackEmail({
 				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				savedArticlesCount: 1,
+				appOrigin: "https://readplace.com",
+				unsubscribeToken: "4f9a1c7e2b3d48e6a0c5d9f1e7b2a6c3.b094fe761296dfec0abec0a933e29c42d7f72ee2fdb325b87bc3bd6fbed7b257",
 			}).to("text/html"),
 	},
 	{
 		slug: "trial-feedback--no-articles",
 		widths: [DESKTOP],
-		buttons: 0,
+		buttons: 1,
 		html: () =>
 			TrialFeedbackEmail({
 				locale: DEFAULT_LOCALE,
 				founderAvatarUrl: FOUNDER_AVATAR,
 				savedArticlesCount: 0,
+				appOrigin: "https://readplace.com",
+				unsubscribeToken: "4f9a1c7e2b3d48e6a0c5d9f1e7b2a6c3.b094fe761296dfec0abec0a933e29c42d7f72ee2fdb325b87bc3bd6fbed7b257",
 			}).to("text/html"),
 	},
 	{

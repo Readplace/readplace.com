@@ -1,180 +1,110 @@
+import assert from "node:assert/strict";
 import { DEFAULT_LOCALE } from "@packages/translations/locale";
-import {
-	TrialFeedbackEmail,
-	trialFeedbackEmailSubject,
-} from "./trial-feedback-email";
+import { pricingPlans } from "@packages/web-shell";
+import { parseHTML } from "linkedom";
+import { EMAIL_POSTAL_ADDRESS } from "../email-copy";
+import { TrialFeedbackEmail } from "./trial-feedback-email";
 
 const baseParams: Parameters<typeof TrialFeedbackEmail>[0] = {
 	locale: DEFAULT_LOCALE,
-	founderAvatarUrl: "https://readplace.com/fayner-brack.jpg",
+	founderAvatarUrl: "https://static.readplace.com/fayner-brack.jpg",
 	savedArticlesCount: 9,
+	appOrigin: "https://readplace.com",
+	unsubscribeToken: "signed-token",
 };
+const TRACKING = "utm_source=trial-feedback-email&utm_medium=email&utm_campaign=trial-ended";
+const UPGRADE_URL = `https://readplace.com/account/plans?${TRACKING}&utm_content=upgrade`;
+const ONE_CLICK_URL = "https://readplace.com/email/queue-digest/unsubscribe?t=signed-token&kind=trial-feedback";
+const UNSUBSCRIBE_URL = `${ONE_CLICK_URL}&${TRACKING}&utm_content=unsubscribe`;
+
+const OPENING =
+	"Your 14-day Readplace trial has ended, and your account is now on the free plan. Nothing was charged.";
+const SWITCHED_OFF = [
+	"Newsletters that save themselves. Links from your Readplace Inbox and Gmail newsletters no longer go into your readlists.",
+	"Smart Readlists. New saves are no longer sorted into the readlists they fit.",
+	"Next read and Past reads. You no longer see what to read next from your library, or what you've already read on the same topic.",
+	"Saving without the free plan's daily limits. New links now have a daily limit.",
+];
+
+function documentOf(params = baseParams) {
+	return parseHTML(TrialFeedbackEmail(params).to("text/html")).document;
+}
 
 describe("TrialFeedbackEmail", () => {
-	describe("subject", () => {
-		it("has no exclamation marks and contains exactly one question mark", () => {
-			expect(trialFeedbackEmailSubject({ locale: DEFAULT_LOCALE })).not.toContain("!");
-			const questionMarks = trialFeedbackEmailSubject({ locale: DEFAULT_LOCALE }).match(/\?/g) ?? [];
-			expect(questionMarks.length).toBe(1);
-		});
+	it("says in the subject that the trial ended and features switched off", () => {
+		assert.equal(TrialFeedbackEmail(baseParams).subject, "your Readplace trial ended: here's what switched off");
+	});
 
-		it("opens with 'you tried Readplace' so the recipient sees the research framing in the inbox", () => {
-			expect(trialFeedbackEmailSubject({ locale: DEFAULT_LOCALE })).toContain("you tried Readplace");
-			expect(trialFeedbackEmailSubject({ locale: DEFAULT_LOCALE })).toContain("what was missing?");
+	it("reads as approved in plain text", () => {
+		assert.equal(
+			TrialFeedbackEmail(baseParams).to("text/plain"),
+			[
+				`${OPENING} The 9 articles you saved are still yours to read.`,
+				"Here's what switched off:",
+				SWITCHED_OFF.map((line) => `- ${line}`).join("\n"),
+				"Upgrade and they all switch back on: $5 a month, billed yearly, or $10 a month. You pay when you complete the purchase.",
+				`Switch them back on: ${UPGRADE_URL}`,
+				"Not upgrading? Tell me why in one sentence: a missing feature, the price, or something that didn't work. I read and answer every reply myself.",
+				"— Fayner Brack, Founder & CEO",
+				`You're getting this because your Readplace trial ended. Stop these emails: ${UNSUBSCRIBE_URL} · Proficient Pty Ltd, ${EMAIL_POSTAL_ADDRESS}`,
+			].join("\n\n"),
+		);
+	});
+
+	it("takes both prices from the plans checkout charges", () => {
+		const text = TrialFeedbackEmail(baseParams).to("text/plain");
+
+		assert.ok(
+			text.includes(
+				`${pricingPlans().yearly.monthlyDisplay} a month, billed yearly, or ${pricingPlans().monthly.periodDisplay}.`,
+			),
+		);
+	});
+
+	it.each([
+		{ savedArticlesCount: 0, kept: "You can keep saving new links within daily limits." },
+		{ savedArticlesCount: 1, kept: "The article you saved is still yours to read." },
+		{ savedArticlesCount: 2, kept: "The 2 articles you saved are still yours to read." },
+	])("says what stays after $savedArticlesCount saves", ({ savedArticlesCount, kept }) => {
+		const email = TrialFeedbackEmail({ ...baseParams, savedArticlesCount });
+
+		assert.ok(email.to("text/plain").startsWith(`${OPENING} ${kept}\n`));
+		const opening = documentOf({ ...baseParams, savedArticlesCount }).querySelector("p");
+		assert.equal(opening?.textContent, `${OPENING} ${kept}`);
+	});
+
+	it("lists every switched-off feature in the HTML part", () => {
+		const items = [...documentOf().querySelectorAll("li")].map((item) => item.textContent);
+
+		assert.deepEqual(items, SWITCHED_OFF);
+	});
+
+	it("links the HTML part to the plans page and to unsubscribe, and nowhere else", () => {
+		const links = [...documentOf().querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]);
+
+		assert.deepEqual(links, [
+			["Switch them back on", UPGRADE_URL],
+			["Stop these emails", UNSUBSCRIBE_URL],
+		]);
+	});
+
+	it("carries one-click unsubscribe headers", () => {
+		assert.deepEqual(TrialFeedbackEmail(baseParams).headers, {
+			"List-Unsubscribe": `<${ONE_CLICK_URL}>`,
+			"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 		});
 	});
 
-	describe("text/plain body — voice and constraints", () => {
-		it("contains a single exclamation mark — the reassuring 'That's completely fine!'", () => {
-			const text = TrialFeedbackEmail(baseParams).to("text/plain");
-			const exclamationMarks = text.match(/!/g) ?? [];
-			expect(exclamationMarks.length).toBe(1);
-			expect(text).toContain("That's completely fine!");
-		});
+	it("shows the founder's photo", () => {
+		const avatar = documentOf().querySelector("img");
 
-		it("asks 'what was missing?' and offers the reasons as a question", () => {
-			const text = TrialFeedbackEmail(baseParams).to("text/plain");
-			const questionMarks = text.match(/\?/g) ?? [];
-			expect(questionMarks.length).toBe(2);
-			expect(text).toContain("what was missing?");
-			expect(text).toContain("or just that it didn't fit?");
-		});
-
-		it("is shorter than 120 words", () => {
-			const text = TrialFeedbackEmail(baseParams).to("text/plain");
-			const words = text.trim().split(/\s+/);
-			expect(words.length).toBeLessThan(120);
-		});
-
-		it("signs off with '— Fayner' and nothing after it", () => {
-			const text = TrialFeedbackEmail(baseParams).to("text/plain");
-			expect(text.trimEnd().endsWith("— Fayner Brack, Founder & CEO")).toBe(true);
-		});
-
-		it("is first-person ('I'/'I'm') and never speaks for the company in plural", () => {
-			const text = TrialFeedbackEmail(baseParams).to("text/plain");
-			expect(text).toMatch(/\bI'?m\b/);
-			expect(text).not.toMatch(/\bwe\b/i);
-			expect(text).not.toMatch(/\bour\b/i);
-		});
-
-		it("uses the brand name 'Readplace' with the correct casing", () => {
-			const text = TrialFeedbackEmail(baseParams).to("text/plain");
-			expect(text).toContain("Readplace");
-			expect(text).not.toContain("readplace ");
-			expect(text).not.toContain("ReadPlace");
-		});
-
-		it("contains no links — there's nothing to click", () => {
-			const text = TrialFeedbackEmail(baseParams).to("text/plain");
-			expect(text).not.toMatch(/https?:\/\//i);
-		});
-
-		it("contains no opt-out footer — strict to the research-email spec", () => {
-			const text = TrialFeedbackEmail(baseParams).to("text/plain");
-			expect(text.toLowerCase()).not.toContain("unsubscribe");
-			expect(text.toUpperCase()).not.toContain("REPLY STOP");
-		});
+		assert.equal(avatar?.getAttribute("src"), baseParams.founderAvatarUrl);
+		assert.equal(avatar?.getAttribute("alt"), "Fayner Brack");
 	});
 
-	describe("text/plain body — saved-articles personalization", () => {
-		it("includes 'saved 9 articles' when the user saved nine", () => {
-			const text = TrialFeedbackEmail({ ...baseParams, savedArticlesCount: 9 }).to(
-				"text/plain",
-			);
-			expect(text).toContain("saved 9 articles");
-		});
+	it("escapes a hostile avatar URL", () => {
+		const html = TrialFeedbackEmail({ ...baseParams, founderAvatarUrl: 'https://readplace.com/a.jpg?"><b>' }).to("text/html");
 
-		it("singularises to '1 article' when the user saved one", () => {
-			const text = TrialFeedbackEmail({
-				...baseParams,
-				savedArticlesCount: 1,
-			}).to("text/plain");
-			expect(text).toContain("saved 1 article");
-			expect(text).not.toContain("saved 1 articles");
-		});
-
-		it("omits the saved-articles clause entirely when the count is zero", () => {
-			const text = TrialFeedbackEmail({
-				...baseParams,
-				savedArticlesCount: 0,
-			}).to("text/plain");
-			expect(text).not.toContain("saved");
-			expect(text).not.toContain("article");
-			expect(text).toContain("You started a trial of Readplace and decided not to continue");
-		});
-	});
-
-	describe("text/html body", () => {
-		it("renders the founder avatar with the absolute URL", () => {
-			const html = TrialFeedbackEmail(baseParams).to("text/html");
-
-			expect(html).toContain('src="https://readplace.com/fayner-brack.jpg"');
-			expect(html).toContain('alt="Fayner Brack"');
-			expect(html).toContain("border-radius:50%");
-		});
-
-		it("escapes HTML entities in the avatar URL so a hostile value cannot inject markup", () => {
-			const html = TrialFeedbackEmail({
-				...baseParams,
-				founderAvatarUrl: "https://readplace.com/avatar.jpg?\"'<>&",
-			}).to("text/html");
-
-			expect(html).toContain(
-				'src="https://readplace.com/avatar.jpg?&quot;&#x27;&lt;&gt;&amp;"',
-			);
-		});
-
-		it("produces a complete HTML document with the subject in the <title>", () => {
-			const html = TrialFeedbackEmail(baseParams).to("text/html");
-
-			expect(html).toContain("<!DOCTYPE html>");
-			expect(html).toContain("</html>");
-			expect(html).toContain("you tried Readplace");
-			expect(html).toContain("what was missing?");
-		});
-
-		it("renders the saved-articles clause when count > 0", () => {
-			const html = TrialFeedbackEmail({ ...baseParams, savedArticlesCount: 9 }).to(
-				"text/html",
-			);
-			expect(html).toContain("saved 9 articles");
-		});
-
-		it("omits the saved-articles clause entirely when count is zero", () => {
-			const html = TrialFeedbackEmail({
-				...baseParams,
-				savedArticlesCount: 0,
-			}).to("text/html");
-			expect(html).not.toContain("saved");
-			expect(html).toContain("You started a trial of Readplace and decided not to continue");
-		});
-
-		it("contains the verified copy paragraphs", () => {
-			const html = TrialFeedbackEmail(baseParams).to("text/html");
-			expect(html).toContain("what was missing?");
-			expect(html).toContain("I'm not trying to change your mind");
-			expect(html).toContain("Please be honest. One sentence is good enough");
-			expect(html).toContain("— Fayner");
-		});
-	});
-
-	describe("html and plain-text parity", () => {
-		it("renders identical body prose in both MIME parts so the two cannot drift", () => {
-			const component = TrialFeedbackEmail(baseParams);
-			const html = component.to("text/html");
-			const text = component.to("text/plain");
-
-			const sharedProse = [
-				"You started a trial of Readplace, saved 9 articles, and decided not to continue. That's completely fine!",
-				"I'm not trying to change your mind",
-				"Please be honest. One sentence is good enough",
-				"— Fayner",
-			];
-			for (const fragment of sharedProse) {
-				expect(html).toContain(fragment);
-				expect(text).toContain(fragment);
-			}
-		});
+		assert.ok(!html.includes('?"><b>'));
 	});
 });

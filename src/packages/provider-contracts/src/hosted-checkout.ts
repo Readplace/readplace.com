@@ -41,6 +41,7 @@ export const SUBSCRIBE_PLANS_SOURCES = [
 	"keep-panel",
 	"day3-email",
 	"day7-email",
+	"trial-feedback-email",
 	"header-nav",
 	"connectors",
 ] as const;

@@ -26,6 +26,8 @@ import type {
 	MarkTrialFeedbackEmailSent,
 	MarkTrialReminderEmailSent,
 } from "@packages/provider-contracts/subscription-providers";
+import { isAddedByReadplace } from "../domain/engagement/intentional-save";
+import { readSaves } from "./send-trial-nudge";
 import { sendTrialDay3Email } from "./send-trial-day3-email";
 import { sendTrialDay7Email } from "./send-trial-day7-email";
 import { hasPaidFeatures, resolveEffectiveAccess } from "@packages/subscription-access";
@@ -34,8 +36,8 @@ import {
 	buildInboxHighlightUrl,
 } from "@packages/domain/inbox";
 import {
+	TRIAL_FEEDBACK_UTM_SOURCE,
 	TrialFeedbackEmail,
-	trialFeedbackEmailSubject,
 } from "../web/auth/trial-feedback-email";
 import {
 	TrialReminderEmail,
@@ -182,31 +184,35 @@ async function processCommand(
 		);
 		return;
 	}
-	const email = contact.email;
-	const locale = emailLocaleOf(contact);
+	if (contact.queueDigestOptOutAt !== undefined) {
+		deps.logger.info(
+			"[send-trial-feedback-email] reader opted out of check-in emails — noop",
+			{ userId, optedOutAt: contact.queueDigestOptOutAt },
+		);
+		return;
+	}
 
-	const { total } = await deps.findArticlesByUser({
-		userId,
-		excludeContent: true,
-		includeTotal: true,
-	});
-	assert(total !== undefined, "includeTotal query must return a total");
+	const saves = await readSaves({ userId, order: "desc", keepReading: () => true }, deps);
+	const savedArticlesCount = saves.filter((save) => !isAddedByReadplace(save)).length;
 
 	const component = TrialFeedbackEmail({
-		locale,
+		locale: emailLocaleOf(contact),
 		founderAvatarUrl: deps.founderAvatarUrl,
-		savedArticlesCount: total,
+		savedArticlesCount,
+		appOrigin: deps.appOrigin,
+		unsubscribeToken: deps.signUnsubscribeToken(userId),
 	});
 
 	await sendUnlessKeyReused(
 		{
 			from: READPLACE_SENDER,
-			to: email,
+			to: contact.email,
 			bcc: EMAIL_BCC,
 			replyTo: REPLY_TO,
-			subject: trialFeedbackEmailSubject({ locale }),
+			subject: component.subject,
 			html: component.to("text/html"),
 			text: component.to("text/plain"),
+			headers: component.headers,
 			idempotencyKey: `trial-feedback/${userId}`,
 		},
 		deps,
@@ -216,7 +222,7 @@ async function processCommand(
 		userId,
 		kind: "trial-feedback",
 		trialDay: null,
-		utmSource: null,
+		utmSource: TRIAL_FEEDBACK_UTM_SOURCE,
 		delivery: "automated",
 	});
 
@@ -224,7 +230,7 @@ async function processCommand(
 	await deps.markTrialFeedbackEmailSent({ userId, sentAt });
 	deps.logger.info("[send-trial-feedback-email] sent", {
 		userId,
-		savedArticlesCount: total,
+		savedArticlesCount,
 		sentAt,
 	});
 }

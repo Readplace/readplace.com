@@ -59,7 +59,7 @@ const ONE_CLICK_UNSUBSCRIBE = "List-Unsubscribe=One-Click";
 export function unsubscribeUrlFor(input: {
 	token: string;
 	appOrigin: string;
-	kind: QueueDigestKind | "welcome-connector" | "trial-day3" | "trial-day7";
+	kind: QueueDigestKind | "welcome-connector" | "trial-day3" | "trial-day7" | "trial-feedback";
 }): URL {
 	const url = tokenUrl({ path: QUEUE_DIGEST_UNSUBSCRIBE_PATH, token: input.token, appOrigin: input.appOrigin });
 	url.searchParams.set(KIND_QUERY, input.kind);

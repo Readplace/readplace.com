@@ -133,19 +133,42 @@ export const enUS = {
 			"If every retry fails, the subscription cancels and your account moves to the free plan. If something looks wrong on my end, just reply and I'll sort it out personally.",
 	},
 	trialFeedbackEmail: {
-		notSelling:
-			"I'm not trying to change your mind or sell you anything. I'd rather know the real reason it didn't earn a place in how you read — a missing feature, the price, something that didn't work, or just that it didn't fit?",
-		beHonest: "Please be honest. One sentence is good enough, and there's nothing to click. I respond to ALL replies personally, I promise 🤝 :D",
-		title: "Hii Fayner here! So you tried Readplace.. what was missing?",
-		subject: "you tried Readplace — what was missing?",
-		opening: {
-			noSaves:
-				"You started a trial of Readplace and decided not to continue. That's completely fine! Your decision is the most useful thing I can learn from you right now, so I'm asking directly: what was missing?",
+		subject: "your Readplace trial ended: here's what switched off",
+		trialEnded:
+			"Your {days}-day Readplace trial has ended, and your account is now on the free plan. Nothing was charged.",
+		kept: {
+			noSaves: "You can keep saving new links within daily limits.",
 			withSaves: {
-				one: "You started a trial of Readplace, saved {count} article, and decided not to continue. That's completely fine! Your decision is the most useful thing I can learn from you right now, so I'm asking directly: what was missing?",
-				other: "You started a trial of Readplace, saved {count} articles, and decided not to continue. That's completely fine! Your decision is the most useful thing I can learn from you right now, so I'm asking directly: what was missing?",
+				one: "The article you saved is still yours to read.",
+				other: "The {count} articles you saved are still yours to read.",
 			},
 		},
+		switchedOffHeading: "Here's what switched off:",
+		switchedOff: {
+			newsletters: {
+				name: "Newsletters that save themselves.",
+				loss: "Links from your Readplace Inbox and Gmail newsletters no longer go into your readlists.",
+			},
+			smartReadlists: {
+				name: "Smart Readlists.",
+				loss: "New saves are no longer sorted into the readlists they fit.",
+			},
+			suggestions: {
+				name: "Next read and Past reads.",
+				loss: "You no longer see what to read next from your library, or what you've already read on the same topic.",
+			},
+			dailyLimits: {
+				name: "Saving without the free plan's daily limits.",
+				loss: "New links now have a daily limit.",
+			},
+		},
+		upgrade:
+			"Upgrade and they all switch back on: {yearlyMonthly} a month, billed yearly, or {monthlyPeriod}. You pay when you complete the purchase.",
+		cta: "Switch them back on",
+		ctaPlain: "Switch them back on: {url}",
+		askWhy:
+			"Not upgrading? Tell me why in one sentence: a missing feature, the price, or something that didn't work. I read and answer every reply myself.",
+		footerReason: "You're getting this because your Readplace trial ended.",
 	},
 	inboxFirstArrivalEmail: {
 		subject: "Your first email landed in your Readplace Inbox",

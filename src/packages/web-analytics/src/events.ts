@@ -84,7 +84,7 @@ const QUEUE_DIGEST_KINDS = ["regular", "pay", "starter"] as const;
 
 export type QueueDigestKind = (typeof QUEUE_DIGEST_KINDS)[number];
 
-export const UNSUBSCRIBE_SOURCES = [...QUEUE_DIGEST_KINDS, "trial-day3", "trial-day7", "welcome-connector"] as const;
+export const UNSUBSCRIBE_SOURCES = [...QUEUE_DIGEST_KINDS, "trial-day3", "trial-day7", "trial-feedback", "welcome-connector"] as const;
 
 export type UnsubscribeSource = (typeof UNSUBSCRIBE_SOURCES)[number];
 

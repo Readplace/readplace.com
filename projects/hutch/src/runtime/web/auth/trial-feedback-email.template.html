@@ -1,0 +1,25 @@
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td align="center" style="padding-bottom:16px;">
+                      <img src="{{founderAvatarUrl}}" width="64" height="64" alt="Fayner Brack" style="border-radius:50%;display:block;">
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">{{opening}}</p>
+                <p style="margin:0 0 8px;font-size:16px;font-weight:600;line-height:1.6;color:{{colors.foreground}};">{{switchedOffHeading}}</p>
+                <ul style="margin:0 0 16px;padding:0 0 0 20px;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">
+                  {{#each switchedOff}}
+                  <li style="margin:0 0 8px;"><strong style="font-weight:600;color:{{../colors.foreground}};">{{name}}</strong> {{loss}}</li>
+                  {{/each}}
+                </ul>
+                <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">{{upgrade}}</p>
+                <table role="presentation" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="border-radius:6px;background-color:{{colors.primary}};">
+                      <a href="{{upgradeUrl}}" style="display:inline-block;padding:12px 24px;font-size:16px;font-weight:600;line-height:20px;color:{{colors.primaryForeground}};text-decoration:none;border-radius:6px;">{{ctaLabel}}</a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:24px 0 0;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">{{askWhy}}</p>
+                <p style="margin:24px 0 0;font-size:16px;line-height:1.6;color:{{colors.mutedForeground}};">{{signoff}}</p>
+                <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:{{colors.mutedForeground}};">{{footerReason}} <a href="{{unsubscribeUrl}}" style="color:{{colors.primaryText}};text-decoration:underline;">{{unsubscribeLabel}}</a> · Proficient Pty Ltd, {{postalAddress}}</p>
