@@ -1,4 +1,4 @@
-import { noopLogger, type Logger } from "@packages/logger";
+import { noopLogger, Logger } from "@packages/logger";
 import { initPdfPageHtmlConvertHandler } from "./pdf-page-html-convert-handler";
 import type { ConvertPageToHtmlWithLlm } from "./pdf-page-html-convert-handler.types";
 
@@ -13,7 +13,7 @@ function capturingLogger(): { logger: Logger; messages: string[] } {
 	const messages: string[] = [];
 	const record = (msg: unknown) => { messages.push(String(msg)); };
 	return {
-		logger: { info: record, warn: record, error: record, debug: record },
+		logger: Logger.from({ info: record, warn: record, error: record, debug: record }),
 		messages,
 	};
 }

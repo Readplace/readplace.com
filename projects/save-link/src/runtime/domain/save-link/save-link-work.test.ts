@@ -1,7 +1,7 @@
 import { UserIdSchema } from "@packages/domain/user";
 import { createHash } from "node:crypto";
 import { type ArticleCoverage, SaveAttemptIdSchema } from "@packages/domain/article";
-import { noopLogger } from "@packages/logger";
+import { Logger, noopLogger } from "@packages/logger";
 import { markCrawlFailed, markCrawlNotFound, markCrawlUnsupported } from "@packages/domain/article-aggregate";
 import { ClassifiedCrawlError, initSaveLinkWork } from "./save-link-work";
 import { type CrawlAndFinalizeArticle, type FinalizeArticle, initCrawlAndFinalizeArticle } from "@packages/finalize-article";
@@ -775,7 +775,7 @@ describe("initSaveLinkWork — the tier-1 commit tail", () => {
 			logCrawlOutcome: (params) => {
 				trace.push(["logCrawlOutcome", params]);
 			},
-			logger: { ...noopLogger, info: (message, context) => trace.push(["logger.info", message, context]) },
+			logger: Logger.from({ ...noopLogger, info: (message, context) => trace.push(["logger.info", message, context]) }),
 			now: () => {
 				tick += 1;
 				trace.push(["now"]);

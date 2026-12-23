@@ -4,7 +4,7 @@ import { SaveAttemptIdSchema } from "@packages/domain/article";
 import { candidateProvenance } from "@packages/tier-source";
 import posthtml from "posthtml";
 import urls from "@11ty/posthtml-urls";
-import { noopLogger } from "@packages/logger";
+import { Logger, noopLogger } from "@packages/logger";
 import { markCrawlAwaitingReader, markCrawlFailed, markCrawlUnsupported } from "@packages/domain/article-aggregate";
 import { TierContentExtractedEvent } from "@packages/infra-components";
 import { initSaveLinkRawPdfCommandHandler } from "./save-link-raw-pdf-command-handler";
@@ -333,7 +333,7 @@ describe("initSaveLinkRawPdfCommandHandler — OCR page allowance", () => {
 		const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
 		const putTierSource = jest.fn().mockResolvedValue(undefined);
 		const infos: { message: string; context: unknown }[] = [];
-		const logger = { ...noopLogger, info: (message: unknown, context?: unknown) => { infos.push({ message: String(message), context }); } };
+		const logger = Logger.from({ ...noopLogger, info: (message: unknown, context?: unknown) => { infos.push({ message: String(message), context }); } });
 		const { handler, published } = createHandler({
 			extractPdf: async () => ({ kind: "over-ocr-quota", pages: 40, pagesLeft: 12, retryAt }),
 			markOcrPagesHeld,

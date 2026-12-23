@@ -336,6 +336,8 @@ const logger = <build shared logger>(<console-backed logger>);
 logger.info("[recovery] Starting…");
 ```
 
+Deployed code never logs an email address: a reader's, an inbox address or a newsletter sender's. Log an id that does not contain it, such as the user id, or the stored email's key when no reader was found. In the 30 days to 2026-12-23, 77 production log lines held an inbox address. A clean-up on 2026-09-16 had replaced addresses with user ids in other modules, and no test failed, because the handler's tests passed the no-op logger. The shared logger now refuses, at compile time, a value whose type carries its never-logged tag (grep the logging package for `never log this value`), so give that tag to every new type or event field that holds an address. The compiler cannot see an address in a plain string, a message, a nested object or a key built from one, and the package's typed JSON-line logger (grep it for `fromJSON`) refuses nothing: do not log an address in any of those ways, and do not widen a tagged value to get past the refusal.
+
 **Swift:** route logging through `os.Logger` (with a subsystem/category) and mark sensitive interpolations `privacy: .private`; raw `NSLog`/`print` is the equivalent of raw `console.log`. Never log credentials, tokens, or user PII (e.g. saved URLs / reading history).
 
 ### Comments

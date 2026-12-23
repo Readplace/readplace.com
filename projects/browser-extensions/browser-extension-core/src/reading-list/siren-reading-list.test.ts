@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { ReadingListItemIdSchema } from "../domain/reading-list-item-id";
-import { noopLogger } from "@packages/logger";
+import { Logger, noopLogger } from "@packages/logger";
 import type { LoadPageResult, CollectionPage } from "./reading-list.types";
 import { UnauthorizedError } from "../auth/unauthorized-error";
 import { type SirenReadingListDeps, initSirenReadingList } from "./siren-reading-list";
@@ -2887,7 +2887,7 @@ describe("initSirenReadingList", () => {
 			const warnings: string[] = [];
 			const list = initSirenReadingList({
 				...createAdapterDeps(fetchFn),
-				logger: { ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) },
+				logger: Logger.from({ ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) }),
 			});
 
 			const result = await list.savePages({
@@ -2992,7 +2992,7 @@ describe("initSirenReadingList", () => {
 			const warnings: string[] = [];
 			const list = initSirenReadingList({
 				...createAdapterDeps(fetchFn),
-				logger: { ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) },
+				logger: Logger.from({ ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) }),
 			});
 
 			const result = await list.savePages({
@@ -3404,7 +3404,7 @@ describe("initSirenReadingList", () => {
 			const warnings: string[] = [];
 			const list = initSirenReadingList({
 				...createAdapterDeps(fetchFn),
-				logger: { ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) },
+				logger: Logger.from({ ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) }),
 			});
 
 			const result = await list.saveUrl({
@@ -3606,7 +3606,7 @@ describe("initSirenReadingList", () => {
 			const { fetchFn, calls } = createRoutingFetch(routes);
 			const list = initSirenReadingList({
 				...createAdapterDeps(fetchFn),
-				logger: { ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) },
+				logger: Logger.from({ ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) }),
 			});
 
 			const result = await list.saveUrl({
@@ -3632,7 +3632,7 @@ describe("initSirenReadingList", () => {
 			const { fetchFn, calls } = createRoutingFetch(routes);
 			const list = initSirenReadingList({
 				...createAdapterDeps(fetchFn),
-				logger: { ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) },
+				logger: Logger.from({ ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) }),
 			});
 
 			const result = await list.saveUrl({
@@ -4364,7 +4364,7 @@ describe("initSirenReadingList deferred content upload", () => {
 		const warnings: string[] = [];
 		const { uploadContent } = initSirenReadingList(
 			uploadDeps(fetchFn, {
-				logger: { ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) },
+				logger: Logger.from({ ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) }),
 			}),
 		);
 
@@ -4390,7 +4390,7 @@ describe("initSirenReadingList deferred content upload", () => {
 		const warnings: string[] = [];
 		const { uploadContent } = initSirenReadingList(
 			uploadDeps(fetchFn, {
-				logger: { ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) },
+				logger: Logger.from({ ...noopLogger, warn: (m: unknown) => warnings.push(String(m)) }),
 			}),
 		);
 

@@ -7,6 +7,7 @@ import {
 	UploadIdSchema,
 } from "@packages/media-contracts";
 import { CheckoutSessionIdSchema } from "@packages/provider-contracts/hosted-checkout";
+import type { NeverLoggedTag } from "@packages/logger";
 import { z } from "zod";
 
 type EventDefinition<T extends z.ZodTypeAny> = {
@@ -1346,7 +1347,7 @@ export const ConfirmGmailForwardingCommand = defineEvent({
 	detailType: "ConfirmGmailForwarding",
 	detailSchema: z.object({
 		userId: UserIdSchema,
-		forwardingAddress: z.string(),
+		forwardingAddress: z.string().brand<NeverLoggedTag>(),
 		verifyUrl: z.string(),
 	}),
 });
@@ -1357,7 +1358,7 @@ export const GmailForwardingConfirmedEvent = defineEvent({
 	detailType: "GmailForwardingConfirmed",
 	detailSchema: z.object({
 		userId: UserIdSchema,
-		forwardingAddress: z.string(),
+		forwardingAddress: z.string().brand<NeverLoggedTag>(),
 	}),
 });
 
@@ -1367,7 +1368,7 @@ export const GmailForwardingConfirmFailedEvent = defineEvent({
 	detailType: "GmailForwardingConfirmFailed",
 	detailSchema: z.object({
 		userId: UserIdSchema,
-		forwardingAddress: z.string(),
+		forwardingAddress: z.string().brand<NeverLoggedTag>(),
 		reason: z.enum(["token-rejected", "not-confirmed", "invalid-url"]),
 	}),
 });

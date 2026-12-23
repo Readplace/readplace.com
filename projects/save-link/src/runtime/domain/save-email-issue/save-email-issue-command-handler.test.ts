@@ -4,7 +4,7 @@ import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { projectEmailIssueHtml } from "@packages/domain/inbox";
 import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { EmailIssueSaveSkippedEvent, EmailOutputSavedToAllEvent, TierContentExtractedEvent } from "@packages/infra-components";
-import type { Logger } from "@packages/logger";
+import { Logger } from "@packages/logger";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
 import { buildSqsEvent } from "@packages/test-fixtures/sqs";
 import type { PutTierSource } from "@packages/tier-source";
@@ -55,7 +55,7 @@ function makeHarness(opts: {
 	const log = (level: string) => (message: unknown, context?: unknown) => {
 		logged.push({ level, message: String(message), context });
 	};
-	const logger: Logger = { info: log("info"), warn: log("warn"), error: log("error"), debug: log("debug") };
+	const logger = Logger.from({ info: log("info"), warn: log("warn"), error: log("error"), debug: log("debug") });
 	const handler = initSaveEmailIssueCommandHandler({
 		readEmailBody: async (id: ArticleResourceUniqueId) => {
 			reads.push(id.value);

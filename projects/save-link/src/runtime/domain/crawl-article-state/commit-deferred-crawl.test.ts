@@ -1,5 +1,5 @@
 import { UserIdSchema } from "@packages/domain/user";
-import { noopLogger } from "@packages/logger";
+import { Logger, noopLogger } from "@packages/logger";
 import { markCrawlBlocked, markCrawlFailed } from "@packages/domain/article-aggregate";
 import { createHash } from "node:crypto";
 import { type ArticleCoverage, CandidateIdSchema, SaveAttemptIdSchema } from "@packages/domain/article";
@@ -246,7 +246,7 @@ describe("initCommitDeferredCrawl", () => {
 				logCrawlOutcome: (params) => {
 					trace.push(["logCrawlOutcome", params]);
 				},
-				logger: { ...noopLogger, info: (message, context) => trace.push(["logger.info", message, context]) },
+				logger: Logger.from({ ...noopLogger, info: (message, context) => trace.push(["logger.info", message, context]) }),
 				now: () => {
 					tick += 1;
 					trace.push(["now"]);

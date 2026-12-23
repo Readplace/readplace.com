@@ -1,4 +1,4 @@
-import type { Logger } from "@packages/logger";
+import { Logger } from "@packages/logger";
 import {
 	type FetchRedirectHop,
 	type FetchTrackerHop,
@@ -24,7 +24,7 @@ function capturingLogger(): { logger: Logger; lines: Array<{ level: string; line
 	const record = (level: string) => (line: unknown) => {
 		lines.push({ level, line: String(line) });
 	};
-	return { logger: { info: record("info"), warn: record("warn"), error: record("error"), debug: record("debug") }, lines };
+	return { logger: Logger.from({ info: record("info"), warn: record("warn"), error: record("error"), debug: record("debug") }), lines };
 }
 
 function scriptedHops(script: Record<string, () => Response | Promise<Response>>) {

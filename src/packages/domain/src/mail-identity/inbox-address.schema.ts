@@ -1,3 +1,4 @@
+import type { NeverLoggedTag } from "@packages/logger";
 import { z } from "zod";
 
 /** A full forwarding address, `<alias>-<token>@<domain>`. Branded so a raw
@@ -7,6 +8,6 @@ import { z } from "zod";
 export const InboxAddressSchema = z
 	.string()
 	.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-z]{6}@[a-z0-9.-]+$/)
-	.brand<"InboxAddress">();
+	.brand<"InboxAddress" | NeverLoggedTag>();
 
 export type InboxAddress = z.infer<typeof InboxAddressSchema>;

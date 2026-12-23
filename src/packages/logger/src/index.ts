@@ -1,8 +1,29 @@
-type LogMethod = (...args: unknown[]) => void;
+import type { $brand } from "zod";
+
+export type NeverLoggedTag = "NeverLogged";
+
+type Refused = "never log this value: log an id that does not contain it";
+
+type Field<V> = V extends $brand<NeverLoggedTag> ? Refused : V;
+
+type Loggable<V> = V extends $brand<NeverLoggedTag>
+	? Refused
+	: V extends object
+		? { [K in keyof V]: Field<V[K]> }
+		: V;
+
+type LogMethod = <A extends unknown[]>(...args: { [I in keyof A]: Loggable<A[I]> }) => void;
 
 export type ErrorDetails = { readonly error?: unknown; readonly [field: string]: unknown };
 
-export type LogErrorLine = (message: string, details?: ErrorDetails) => void;
+export type LogErrorLine = <D extends ErrorDetails>(message: string, details?: D & Loggable<D>) => void;
+
+type LogSink = {
+	info: (...args: unknown[]) => void;
+	error: (message: string, details?: ErrorDetails) => void;
+	warn: (...args: unknown[]) => void;
+	debug: (...args: unknown[]) => void;
+};
 
 export type LogError = (message: string, error?: Error) => void;
 
@@ -21,7 +42,7 @@ export namespace Logger {
 		debug: (data: T) => void;
 	}
 
-	export function from(impl: Logger): Logger {
+	export function from(impl: LogSink): Logger {
 		return impl;
 	}
 
@@ -35,13 +56,13 @@ export namespace Logger {
 	}
 }
 
-export const consoleLogger: Logger = {
+export const consoleLogger: Logger = Logger.from({
 	info: console.info,
 	error: (message, details) =>
 		console.error(details === undefined ? message : formatErrorDetailsLine({ message, details, now: () => new Date() })),
 	warn: console.warn,
 	debug: console.debug,
-};
+});
 
 export const noopLogger: Logger & Logger.Typed<unknown> = {
 	info: () => {},

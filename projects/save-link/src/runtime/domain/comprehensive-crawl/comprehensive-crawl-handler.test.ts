@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { noopLogger } from "@packages/logger";
+import { Logger, noopLogger } from "@packages/logger";
 import { initCrawlArticle, rejectDocumentLandingPage, type ChargeOcrPages, type CrawlArticle, type CrawlFetch, type ExtractPdf } from "@packages/crawl-article";
 import {
 	markCrawlAwaitingReader,
@@ -1444,7 +1444,7 @@ describe("OCR page allowance", () => {
 		const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
 		const refundPaidCrawlBudget = jest.fn().mockResolvedValue(undefined);
 		const infos: { message: string; context: unknown }[] = [];
-		const logger = { ...noopLogger, info: (message: unknown, context?: unknown) => { infos.push({ message: String(message), context }); } };
+		const logger = Logger.from({ ...noopLogger, info: (message: unknown, context?: unknown) => { infos.push({ message: String(message), context }); } });
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const handler = createHandler({ crawlArticle: overQuota, markOcrPagesHeld, transitionAndPersist, refundPaidCrawlBudget, publishEvent, logger });
 

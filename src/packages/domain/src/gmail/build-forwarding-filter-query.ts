@@ -1,3 +1,4 @@
+import type { NeverLoggedTag } from "@packages/logger";
 import { z } from "zod";
 
 export const GMAIL_FILTER_QUERY_MAX_LENGTH = 1024;
@@ -10,7 +11,7 @@ export const ForwardableSenderSchema = z
 	.toLowerCase()
 	.regex(SENDER_PATTERN)
 	.refine((sender) => !sender.startsWith("-"))
-	.brand<"ForwardableSender">();
+	.brand<"ForwardableSender" | NeverLoggedTag>();
 
 export type ForwardableSender = z.infer<typeof ForwardableSenderSchema>;
 

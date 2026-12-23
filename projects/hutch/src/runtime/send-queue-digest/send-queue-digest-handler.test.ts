@@ -6,6 +6,7 @@ import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { MinutesSchema, shownSummary, type Viewer, viewerFor } from "@packages/domain/article";
 import { UserIdSchema } from "@packages/domain/user";
 import { ReaderReadyEmailSentEvent } from "@packages/infra-components";
+import { Logger } from "@packages/logger";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
 import { DigestPageCursorSchema } from "@packages/provider-contracts/article-store";
 import type { GeneratedSummary } from "@packages/provider-contracts/article-summary";
@@ -122,12 +123,12 @@ function createSubject(options: { contact?: UserContact | null; overrides?: Part
 		maxDigestItems: MAX_DIGEST_ITEMS,
 		maxCandidatesRead: MAX_CANDIDATES_READ,
 		now: () => clock.now,
-		logger: {
+		logger: Logger.from({
 			info: (message, data) => { logs.push({ level: "info", message, data }); },
 			warn: (message, data) => { logs.push({ level: "warn", message, data }); },
 			error: (message, data) => { logs.push({ level: "error", message, data }); },
 			debug: (message, data) => { logs.push({ level: "debug", message, data }); },
-		},
+		}),
 		...options.overrides,
 	};
 	const handler = initSendQueueDigestHandler(deps);

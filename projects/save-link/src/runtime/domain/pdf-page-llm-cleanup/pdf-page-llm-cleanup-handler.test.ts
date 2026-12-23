@@ -1,4 +1,4 @@
-import { noopLogger, type Logger } from "@packages/logger";
+import { noopLogger, Logger } from "@packages/logger";
 import { initPdfPageLlmCleanupHandler } from "./pdf-page-llm-cleanup-handler";
 import type { CleanupPageWithLlm } from "./pdf-page-llm-cleanup-handler.types";
 
@@ -13,7 +13,7 @@ function capturingLogger(): { logger: Logger; messages: string[] } {
 	const messages: string[] = [];
 	const record = (msg: unknown) => { messages.push(String(msg)); };
 	return {
-		logger: { info: record, warn: record, error: record, debug: record },
+		logger: Logger.from({ info: record, warn: record, error: record, debug: record }),
 		messages,
 	};
 }

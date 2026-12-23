@@ -3,7 +3,7 @@ import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { initCanonicalAliasStore, initFindSavedArticleForLink } from "@packages/article-store";
 import type { DynamoDBDocumentClient } from "@packages/storage-client";
 import { z } from "zod";
-import { type Logger, noopLogger } from "@packages/logger";
+import { Logger, noopLogger } from "@packages/logger";
 import { markCrawlExhausted } from "@packages/domain/article-aggregate";
 import {
 	MinutesSchema,
@@ -1251,12 +1251,12 @@ describe("initSubmitLinkCommandHandler", () => {
 		const handler = createHandler({
 			recordInboxArticleQueued: jest.fn().mockRejectedValue(new Error("DDB throttled")),
 			crawlAndFinalizeArticle: crawlAndFinalizeArticle as unknown as CrawlAndFinalizeArticle,
-			logger: {
+			logger: Logger.from({
 				...noopLogger,
 				warn: (message, context) => {
 					warnings.push([message, context]);
 				},
-			},
+			}),
 		});
 
 		const response = await run(
@@ -1361,12 +1361,12 @@ describe("initSubmitLinkCommandHandler — the per-save log line", () => {
 		const handler = createHandler({
 			refreshArticleIfStale,
 			markCrawlPending: jest.fn().mockResolvedValue({ kind: "refused", crawlStatus: "pending", carriedMarker: false }),
-			logger: {
+			logger: Logger.from({
 				...noopLogger,
 				info: (message, context) => {
 					if (message === "[SubmitLinkCommand] saved") saves.push(context);
 				},
-			},
+			}),
 		});
 
 		await run(handler, createSqsEvent([{ url: exampleUrl, userId, provenance: { kind: "email", senderEmail: "news@example.com" }, saveTrigger: "automatic" }]));
