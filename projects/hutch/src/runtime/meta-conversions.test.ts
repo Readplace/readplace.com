@@ -3,6 +3,7 @@ import type { GetParameterCommand } from "@aws-sdk/client-ssm";
 import { initSendMetaConversion, type MetaConversion } from "./meta-conversions";
 
 const appOrigin = "https://readplace.com";
+const guideUrl = `${appOrigin}/blog/turn-a-web-page-into-an-epub`;
 const event: MetaConversion = {
 	eventName: "PageView",
 	eventId: "opaque-event-id",
@@ -76,6 +77,26 @@ describe("Meta Conversions API", () => {
 		expect(errors).toEqual([]);
 	});
 
+	it.each([guideUrl, `${appOrigin}/`])("allows the exact PageView source %s", async (eventSourceUrl) => {
+		const { send, calls, errors } = fixture();
+		assert(send);
+		await send({ ...event, eventSourceUrl });
+		expect(errors).toEqual([]);
+		expect(calls).toHaveLength(1);
+		const { body } = calls[0].init;
+		assert(typeof body === "string");
+		expect(JSON.parse(body).data).toEqual([expect.objectContaining({ event_name: "PageView", event_source_url: eventSourceUrl })]);
+	});
+
+	it.each<MetaConversion["eventName"]>(["EpubReady", "EpubDownloaded", "CompleteRegistration"])("refuses the guide and root as %s sources before reading credentials", async (eventName) => {
+		const { send, calls, reads } = fixture();
+		assert(send);
+		await send({ ...event, eventName, eventSourceUrl: guideUrl });
+		await send({ ...event, eventName, eventSourceUrl: `${appOrigin}/` });
+		expect(reads).toEqual([]);
+		expect(calls).toEqual([]);
+	});
+
 	it("omits click identifiers, referrers and reader details for a conversion without a Meta click", async () => {
 		const { send, calls, errors } = fixture();
 		assert(send);
@@ -124,7 +145,21 @@ describe("Meta Conversions API", () => {
 		expect(errors).toEqual(["Meta conversion delivery failed"]);
 	});
 
-	it.each(["https://other.example/article-to-epub", `${appOrigin}/article-to-epub?url=private`, `${appOrigin}/signup`])("does not transmit unexpected event sources %#", async (eventSourceUrl) => {
+	it.each([
+		"https://other.example/article-to-epub",
+		"https://other.example/",
+		appOrigin,
+		`${appOrigin}/?url=private`,
+		`${appOrigin}/#private`,
+		`${appOrigin}/queue/private`,
+		`${appOrigin}/article-to-epub?url=private`,
+		`${appOrigin}/signup`,
+		"https://other.example/blog/turn-a-web-page-into-an-epub",
+		`${guideUrl}?utm_source=private`,
+		`${guideUrl}#private`,
+		`${guideUrl}/`,
+		`${appOrigin}/blog/other`,
+	])("does not transmit unexpected event sources %#", async (eventSourceUrl) => {
 		const { send, calls, reads } = fixture();
 		assert(send);
 		await send({ ...event, eventSourceUrl });

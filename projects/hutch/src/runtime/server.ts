@@ -261,6 +261,7 @@ import {
 	type AnalyticsEvent,
 	createClickAttributionMiddleware,
 	createMetaEpubCandidateMiddleware,
+	createMetaEpubViewMiddleware,
 	initRecordAudienceEvent,
 	type RecordUngatedEvent,
 	createVisitorIdMiddleware,
@@ -1018,6 +1019,9 @@ export function createApp(dependencies: AppDependencies): Express {
 	});
 	app.use(resolveVerificationStatus);
 	app.use(createMetaEpubCandidateMiddleware({ ownHost }));
+	if (dependencies.sendMetaConversion && dependencies.metaEpubEnrollment) {
+		app.use(createMetaEpubViewMiddleware({ salt: deps.salt, now: deps.now, ownHost }));
+	}
 	app.use(requireNotAgeLocked);
 
 	const markExtensionInstalled = initMarkExtensionInstalled({ secureCookies });

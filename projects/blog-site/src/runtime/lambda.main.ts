@@ -48,6 +48,7 @@ const application = express()
 			},
 			{
 				resolveLogin,
+				metaEpubConversionsEnabled: requireEnv<"true" | "false">("META_EPUB_CONVERSIONS_ENABLED") === "true",
 				analyticsLogger: Logger.fromJSON<AnalyticsEvent>(),
 				salt: requireEnv("ANALYTICS_SALT"),
 				now: () => new Date(),

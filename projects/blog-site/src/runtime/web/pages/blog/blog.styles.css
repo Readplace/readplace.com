@@ -125,6 +125,10 @@
   color: var(--muted-foreground);
 }
 
+.blog-post__meta + .blog-post__meta {
+  margin-top: 8px;
+}
+
 .blog-post__date {
   margin-right: 8px;
 }
@@ -185,6 +189,7 @@
   margin-bottom: 6px;
 }
 
+.blog-post__meta a,
 .blog-post__content a:not(.btn) {
   color: var(--primary-text);
   text-decoration: underline;

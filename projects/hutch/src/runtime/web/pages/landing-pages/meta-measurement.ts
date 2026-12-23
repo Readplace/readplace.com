@@ -1,24 +1,18 @@
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { isIP } from "node:net";
-import { viewerOf, VIEWER_HOST_HEADER, VIEWER_IP_HEADER } from "@packages/viewer-identity";
+import { createHmac } from "node:crypto";
 import type { Request, Response } from "express";
-import { z } from "zod";
-import { ANALYTICS_EVENTS, baseCookieOptions, isBotUserAgent, isHttpsOrigin, type AnalyticsEvent } from "@packages/web-analytics";
+import {
+	ANALYTICS_EVENTS, baseCookieOptions, isBotUserAgent, isHttpsOrigin, type AnalyticsEvent,
+	META_EPUB_COOKIE as COOKIE, META_EPUB_ENROLLMENT_SECONDS, META_EPUB_GUIDE_PATH,
+	metaEpubViewerIp, issueMetaEpubCookie, readMetaEpubLanding, readMetaEpubView, type MetaEpubLanding,
+} from "@packages/web-analytics";
 import { SESSION_COOKIE_NAME } from "@packages/web-session";
 import type { ConversionEvent } from "@packages/provider-contracts/auth";
 import type { MetaConversion } from "../../../meta-conversions";
-import { META_EPUB_ENROLLMENT_SECONDS, type MetaEpubEnrollment } from "../../../meta-epub-enrollment";
+import type { MetaEpubEnrollment } from "../../../meta-epub-enrollment";
 import { queueMetaDelivery } from "../../../meta-delivery";
 
-const COOKIE = "hutch_epub_measurement";
 const OPT_OUT = "hutch_epub_opt_out";
 const LANDING = "/article-to-epub";
-const landingSchema = z.object({
-	id: z.string().uuid(),
-	click: z.string().optional(),
-	landing: z.number(),
-});
-type Landing = z.infer<typeof landingSchema>;
 type EventName = MetaConversion["eventName"];
 
 export interface MetaMeasurement {
@@ -36,7 +30,7 @@ function conversionName(req: Request, event: AnalyticsEvent | ConversionEvent): 
 		case ANALYTICS_EVENTS.epubBookDownloaded:
 			return req.query.utm_source === "epub-book" && req.query.utm_content === "download" ? "EpubDownloaded" : undefined;
 		case "user_created":
-			return event.landing_path === LANDING ? "CompleteRegistration" : undefined;
+			return event.landing_path === LANDING || event.landing_path === META_EPUB_GUIDE_PATH ? "CompleteRegistration" : undefined;
 		default:
 			return undefined;
 	}
@@ -50,59 +44,53 @@ export function initMetaMeasurement(deps: MetaMeasurement & {
 }) {
 	const { sendMetaConversion, metaEpubEnrollment } = deps;
 	const now = () => Math.floor(deps.now().getTime() / 1000);
-	const options = baseCookieOptions(isHttpsOrigin(deps.appOrigin));
+	const secureCookies = isHttpsOrigin(deps.appOrigin);
+	const options = baseCookieOptions(secureCookies);
 
 	const host = new URL(deps.appOrigin).hostname;
 
 	// The viewer location is only present on requests authenticated by our edge.
 	// Never use a socket fallback or X-Forwarded-For as the Meta match key.
 	function audience(req: Request) {
-		const viewer = viewerOf(req);
+		const clientIp = metaEpubViewerIp(req, host);
 		const agent = req.get("user-agent");
 		if (req.userId || req.cookies[SESSION_COOKIE_NAME] !== undefined ||
-			viewer.location?.country !== "AU" || req.get(VIEWER_HOST_HEADER) !== host ||
-			!viewer.ip || viewer.ip !== req.get(VIEWER_IP_HEADER) || !isIP(viewer.ip) ||
-			!agent || isBotUserAgent(agent) || req.get("sec-gpc") === "1" ||
+			!clientIp || !agent || isBotUserAgent(agent) || req.get("sec-gpc") === "1" ||
 			req.get("dnt") === "1" || req.cookies[OPT_OUT] !== undefined) return undefined;
-		return { clientIp: viewer.ip, userAgent: agent };
+		return { clientIp, userAgent: agent };
 	}
 
-	function sign(req: Request, encoded: string) {
-		return createHmac("sha256", deps.salt).update(JSON.stringify(["meta-epub-v2", req.visitorId, encoded])).digest("base64url");
-	}
+	const read = (req: Request) => readMetaEpubLanding(req, deps);
 
-	function read(req: Request): Landing | undefined {
-		const raw: unknown = req.cookies[COOKIE];
-		if (typeof raw !== "string") return undefined;
-		const [encoded, signature] = raw.split(".");
-		if (!signature || raw !== `${encoded}.${signature}`) return undefined;
-		const expected = Buffer.from(sign(req, encoded));
-		const received = Buffer.from(signature);
-		if (received.length !== expected.length || !timingSafeEqual(received, expected)) return undefined;
-		const landing = landingSchema.parse(JSON.parse(Buffer.from(encoded, "base64url").toString()));
-		const age = deps.now().getTime() - landing.landing;
-		if (age < 0 || age >= META_EPUB_ENROLLMENT_SECONDS * 1000) return undefined;
-		return landing;
-	}
-
-	async function report(req: Request, visit: Landing, eventName: EventName) {
+	async function report(req: Request, visit: MetaEpubLanding, eventName: EventName, viewId?: string) {
 		const match = audience(req);
 		if (!match || !sendMetaConversion || !metaEpubEnrollment) return;
 		try {
 			const timestamp = now();
 			const landedAt = Math.floor(visit.landing / 1000);
-			if (eventName === "PageView") {
+			const expiresAt = landedAt + META_EPUB_ENROLLMENT_SECONDS;
+			const initial = eventName === "PageView" && !viewId;
+			if (initial) {
 				if (timestamp - landedAt >= 900) return;
-				if (!await metaEpubEnrollment.enroll({ id: visit.id, expiresAt: landedAt + META_EPUB_ENROLLMENT_SECONDS })) return;
+				if (!await metaEpubEnrollment.enroll({ id: visit.id, expiresAt })) return;
+			} else {
+				const claimed = await metaEpubEnrollment.claim(viewId
+					? { id: visit.id, eventName: "PageView", now: timestamp, viewId, expiresAt }
+					: { id: visit.id, eventName, now: timestamp });
+				if (!claimed) return;
 			}
-			if (!await metaEpubEnrollment.claim({ id: visit.id, eventName, now: timestamp })) return;
+			// A return visit may be a private reader URL. Only report the origin.
+			let source = LANDING;
+			if (viewId) source = "/";
+			else if (initial && visit.guide) source = META_EPUB_GUIDE_PATH;
+			else if (eventName === "CompleteRegistration") source = "/signup";
 			await sendMetaConversion({
 				eventName,
-				eventId: createHmac("sha256", deps.salt).update(`${visit.id}/${eventName}`).digest("hex"),
-				eventTime: eventName === "PageView" ? landedAt : timestamp,
+				eventId: createHmac("sha256", deps.salt).update(`${visit.id}/${viewId ?? eventName}`).digest("hex"),
+				eventTime: initial ? landedAt : timestamp,
 				...(visit.click ? { fbc: `fb.1.${visit.landing}.${visit.click}` } : {}),
 				...match,
-				eventSourceUrl: new URL(eventName === "CompleteRegistration" ? "/signup" : LANDING, deps.appOrigin).href,
+				eventSourceUrl: new URL(source, deps.appOrigin).href,
 			});
 		} catch {
 			deps.logError("Could not record EPUB campaign conversion");
@@ -118,23 +106,22 @@ export function initMetaMeasurement(deps: MetaMeasurement & {
 				res.set("Cache-Control", "private, no-store");
 				return "returning";
 			}
-			const visit: Landing = {
-				id: randomUUID(), landing: deps.now().getTime(),
-				...(candidate.source === "meta" ? { click: candidate.fbclid } : {}),
-			};
-			const encoded = Buffer.from(JSON.stringify(visit)).toString("base64url");
-			res.set("Cache-Control", "private, no-store");
-			res.cookie(COOKIE, `${encoded}.${sign(req, encoded)}`, { ...options, maxAge: META_EPUB_ENROLLMENT_SECONDS * 1000 });
+			issueMetaEpubCookie(req, res, { salt: deps.salt, now: deps.now, secureCookies, candidate, guide: false });
 			return "first";
 		},
 		// A browser that cannot return both first-party cookies can look new on
-		// every page. Only the converter's own load request can start reporting.
+		// every page. Only a qualifying landing's own load request can start reporting.
 		async pageview(req: Request, res: Response) {
 			res.set("Cache-Control", "private, no-store");
 			const visit = read(req);
 			if (visit && req.get("HX-Request") === "true" && req.get("Origin") === deps.appOrigin &&
 				req.get("Sec-Fetch-Site") === "same-origin") {
-				await report(req, visit, "PageView");
+				if (req.get("X-Epub-View") === undefined) {
+					await report(req, visit, "PageView");
+				} else {
+					const view = readMetaEpubView(req, visit, deps);
+					if (view) await report(req, visit, "PageView", view);
+				}
 			}
 			res.status(204).end();
 		},

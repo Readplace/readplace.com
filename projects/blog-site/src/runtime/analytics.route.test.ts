@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import request from "supertest";
+import { JSDOM } from "jsdom";
+import { EDGE_SECRET_HEADER, VIEWER_COUNTRY_HEADER, VIEWER_HOST_HEADER, VIEWER_IP_HEADER } from "@packages/viewer-identity";
 import { useLoopbackServer } from "@packages/web-test-harness";
 import type { Response as SupertestResponse } from "supertest";
 import { authenticatedUserIdFrom } from "@packages/domain/user";
 import { GlobalNav, HtmxOmitted } from "@packages/web-shell";
-import type { ResolveLogin } from "@packages/web-session";
+import { readCookie, type ResolveLogin } from "@packages/web-session";
 import type { Logger } from "@packages/logger";
 import type { AnalyticsClick, AnalyticsEvent, AnalyticsPageview } from "@packages/web-analytics";
 import { createBlogApp } from "./app";
@@ -24,7 +26,7 @@ const capture: Logger.Typed<AnalyticsEvent> = {
 
 const guestResolver: ResolveLogin = async () => ({ isAuthenticated: false });
 const authedResolver: ResolveLogin = async (cookieHeader) =>
-	cookieHeader === "hutch_sid=valid"
+	readCookie(cookieHeader, "hutch_sid") === "valid"
 		? { isAuthenticated: true, userId: authenticatedUserIdFrom("user-1"), emailVerified: true, ageLocked: false, sessionExpiresAt: 1_800_000_000 }
 		: { isAuthenticated: false };
 
@@ -33,7 +35,7 @@ const firstSlug = initBlogPosts({ drawFigure, labelTableCells, ownHost: "readpla
 
 const OWN_HOST = "readplace.test";
 
-function makeApp(resolveLogin: ResolveLogin) {
+function makeApp(resolveLogin: ResolveLogin, metaEpubConversionsEnabled = false) {
 	return createBlogApp(
 		{ staticBaseUrl: "", liveReload: false, renderNav: GlobalNav, htmx: HtmxOmitted },
 		{
@@ -44,7 +46,8 @@ function makeApp(resolveLogin: ResolveLogin) {
 			generateVisitorId: () => VISITOR_ID,
 			secureCookies: false,
 			ownHost: OWN_HOST,
-			edgeSecret: "",
+			edgeSecret: "blog-test-edge",
+			metaEpubConversionsEnabled,
 			appOrigin: "https://readplace.test",
 		},
 	);
@@ -252,5 +255,98 @@ describe("blog analytics instrumentation", () => {
 		const guest = await browserGet(guestResolver, "/blog");
 		expect(guest.status).toBe(200);
 		expect(pageviews()[0].is_authenticated).toBe(0);
+	});
+});
+
+describe("EPUB guide first visits", () => {
+	const guide = "/blog/turn-a-web-page-into-an-epub";
+	const headers = {
+		...BROWSER_HEADERS,
+		[EDGE_SECRET_HEADER]: "blog-test-edge",
+		[VIEWER_COUNTRY_HEADER]: "AU",
+		[VIEWER_HOST_HEADER]: OWN_HOST,
+		[VIEWER_IP_HEADER]: "192.0.2.5",
+		"Sec-Fetch-Site": "none",
+	};
+	const measurement = "hutch_epub_measurement";
+	const endpoint = "/article-to-epub/pageview";
+
+	it.each([
+		{ source: "direct", path: guide, extra: {} },
+		{ source: "Google", path: guide, extra: { "Sec-Fetch-Site": "cross-site", Referer: "https://www.google.com.au/" } },
+		{
+			source: "Meta",
+			path: `${guide}?utm_source=meta&utm_medium=paid_social&utm_campaign=epub_01&utm_content=weekend_book&fbclid=test-click`,
+			extra: { "Sec-Fetch-Site": "cross-site", Referer: "https://l.facebook.com/" },
+		},
+	])("requests one same-origin pageview on a first $source landing", async ({ path, extra }) => {
+		const response = await request(serve(makeApp(guestResolver, true))).get(path).set({ ...headers, ...extra }).expect(200);
+		expect(response.headers["cache-control"]).toContain("no-store");
+		expect(cookieNames(setCookieHeaders(response))).toEqual(expect.arrayContaining(["hutch_vid", measurement]));
+		const doc = new JSDOM(response.text).window.document;
+		expect(doc.querySelectorAll('script[src="/client-dist/htmx.client.js"]')).toHaveLength(1);
+		const triggers = doc.querySelectorAll(`[hx-post="${endpoint}"]`);
+		expect(triggers).toHaveLength(1);
+		const trigger = triggers.item(0);
+		expect(trigger.getAttribute("hx-trigger")).toBe("load");
+		expect(trigger.getAttribute("hx-params")).toBe("none");
+		expect(trigger.getAttribute("hx-swap")).toBe("none");
+		expect(trigger.hasAttribute("data-background-request")).toBe(true);
+		expect(trigger.hasAttribute("hx-headers")).toBe(false);
+		expect(trigger.textContent).toContain("We share this visit and certain actions with Meta to measure and show Readplace ads.");
+		const link = trigger.querySelector("a");
+		assert.ok(link);
+		expect(link.textContent).toBe("Details and opt-out");
+		const url = new URL(link.href, "https://readplace.test");
+		expect(url.pathname + url.hash).toBe("/privacy#ad-measurement");
+		expect(url.searchParams.get("utm_content")).toBe("epub-opt-out");
+		expect(trigger.outerHTML).not.toContain("test-click");
+	});
+
+	it.each([
+		{ reason: "disabled", path: guide, enabled: false, extra: {} },
+		{ reason: "other post", path: "/blog/introducing-offline-mode", enabled: true, extra: {} },
+		{ reason: "returning browser", path: guide, enabled: true, extra: { Cookie: `hutch_vid=${VISITOR_ID}` } },
+		{ reason: "signed in", path: guide, enabled: true, extra: { Cookie: "hutch_sid=valid" } },
+		{ reason: "other country", path: guide, enabled: true, extra: { [VIEWER_COUNTRY_HEADER]: "GB" } },
+		{ reason: "privacy signal", path: guide, enabled: true, extra: { "Sec-GPC": "1" } },
+		{ reason: "Markdown", path: guide, enabled: true, extra: { Accept: "text/markdown" } },
+	])("leaves the blog free of reporting for $reason", async ({ path, enabled, extra }) => {
+		const response = await request(serve(makeApp(authedResolver, enabled))).get(path).set({ ...headers, ...extra }).expect(200);
+		expect(cookieNames(setCookieHeaders(response))).not.toContain(measurement);
+		expect(response.text).not.toContain(endpoint);
+		expect(response.text).not.toContain("Details and opt-out");
+		expect(response.text).not.toContain("/client-dist/htmx.client.js");
+	});
+
+	it("confirms subsequent index and post views from other referrers without repeating the landing", async () => {
+		const browser = request.agent(serve(makeApp(guestResolver, true)));
+		await browser.get(guide).set(headers).expect(200);
+		for (const path of ["/blog", "/blog/introducing-offline-mode", guide]) {
+			const response = await browser.get(path).set({ ...headers, "Sec-Fetch-Site": "cross-site", Referer: "https://example.org/" }).expect(200);
+			expect(response.headers["cache-control"]).toContain("no-store");
+			expect(cookieNames(setCookieHeaders(response))).not.toContain(measurement);
+			const doc = new JSDOM(response.text).window.document;
+			expect(doc.querySelectorAll('script[src="/client-dist/htmx.client.js"]')).toHaveLength(1);
+			expect(doc.querySelectorAll(`[hx-post="${endpoint}"]`)).toHaveLength(1);
+			const trigger = doc.querySelector("main [hidden][hx-headers]");
+			assert.ok(trigger);
+			expect(trigger.getAttribute("hx-headers")).toContain("X-Epub-View");
+		}
+	});
+
+	it("omits return confirmations from Markdown, redirects, missing posts and authenticated responses", async () => {
+		const browser = request.agent(serve(makeApp(authedResolver, true)));
+		await browser.get(guide).set(headers).expect(200);
+		const responses = [
+			await browser.get(guide).set(headers).set("Accept", "text/markdown").expect(200),
+			await browser.get("/blog/hutch-vs-readwise-reader").set(headers).expect(301),
+			await browser.get("/blog/no-such-post").set(headers).expect(404),
+			await browser.get("/blog").set(headers).set("Cookie", "hutch_sid=valid").expect(200),
+		];
+		for (const response of responses) {
+			expect(response.text).not.toContain(endpoint);
+			expect(response.text).not.toContain("/client-dist/htmx.client.js");
+		}
 	});
 });

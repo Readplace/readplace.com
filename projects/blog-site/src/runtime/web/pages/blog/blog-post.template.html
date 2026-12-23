@@ -7,6 +7,11 @@
           <time class="blog-post__date" datetime="{{date}}">{{formattedDate}}</time>
           <span class="blog-post__author">{{t "blogPost.byline" author=author}}</span>
         </div>
+        {{#if reportLanding}}
+        <p class="blog-post__meta" data-background-request hx-post="/article-to-epub/pageview" hx-trigger="load" hx-swap="none" hx-params="none">
+          {{t "blogPost.epubAds.notice"}} <a href="{{track '/privacy#ad-measurement' source='blog-turn-a-web-page-into-an-epub' content='epub-opt-out'}}" hx-boost="false">{{t "blogPost.epubAds.link"}}</a>
+        </p>
+        {{/if}}
       </header>
       {{{tldrHtml}}}
       <div class="blog-post__content">

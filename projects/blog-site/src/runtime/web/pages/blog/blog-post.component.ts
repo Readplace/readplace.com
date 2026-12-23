@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { APPLE_ITUNES_APP_META } from "@packages/supported-clients";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { blogSite } from "@packages/translations/blog-site";
-import { render, renderTldrDisclosure } from "@packages/web-shell";
+import { HtmxLoaded, render, renderTldrDisclosure } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 
 import { BLOG_STYLES } from "./blog.styles";
@@ -20,7 +20,7 @@ export function blogPostDocumentTitle(title: string): string {
 	return withSiteName.length <= DOCUMENT_TITLE_MAX_LENGTH ? withSiteName : title;
 }
 
-export function BlogPostPage(params: { post: BlogPost; staticBaseUrl: string }): PageBody {
+export function BlogPostPage(params: { post: BlogPost; staticBaseUrl: string; reportLanding?: boolean }): PageBody {
 	const { post, staticBaseUrl } = params;
 	const shareImage = `${staticBaseUrl}/og-image-1200x630.png`;
 
@@ -89,9 +89,12 @@ export function BlogPostPage(params: { post: BlogPost; staticBaseUrl: string }):
 			],
 		},
 		styles: BLOG_STYLES,
+		// Only this guide visit needs the converter's same-origin load request.
+		scripts: params.reportLanding ? HtmxLoaded.script : undefined,
 		bodyClass: "page-blog-post",
 		content: {
 			html: render(BLOG_POST_TEMPLATE, {
+				reportLanding: params.reportLanding,
 				title: post.title,
 				date: post.date,
 				formattedDate: post.formattedDate,

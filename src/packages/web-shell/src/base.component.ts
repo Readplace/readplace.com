@@ -21,14 +21,14 @@ import {
 	appearanceBodyClass,
 	type AppearanceSetting,
 } from "./base.styles";
-import { BASE_TEMPLATE } from "./base.template";
+import { BASE_TEMPLATE, EPUB_VIEW_TEMPLATE } from "./base.template";
 import { FOOTER_TEMPLATE } from "./footer.template";
 import type { BannerState } from "./banner-state";
 import { renderChangelogBannerSlot } from "./changelog-banner";
 import type { Component, ParsedComponent } from "./component.types";
 import type { CspNonce } from "./csp-nonce.middleware";
 import { HtmlPage } from "./html-page";
-import type { HtmxDelivery } from "./htmx-script";
+import { type HtmxDelivery, HtmxLoaded } from "./htmx-script";
 import { localeAlternates, localeVersionUrl } from "./locale-alternates";
 import { currentUrlLocale } from "./url-locale";
 import { injectPageStylesIntoMain, insertAfterMainOpenTag } from "./inject-page-styles";
@@ -331,7 +331,14 @@ function headMetas(seo: SeoMetadata, robots: string): HeadMeta[] {
 	return metas;
 }
 
-function renderMainContent(body: PageBody, state: BannerState): string {
+function renderMainContent(body: PageBody, state: BannerState, view: string | undefined): string {
+	// Boosted navigation can replace just <main>. Keep this confirmation
+	// with the document it identifies, including on a main-only swap.
+	const content = view ? insertAfterMainOpenTag({
+		content: body.content.html,
+		html: render(EPUB_VIEW_TEMPLATE, { headers: JSON.stringify({ "X-Epub-View": view }) }),
+		missingMainMessage: "PageBody.content must contain a <main> element for a return visit",
+	}) : body.content.html;
 	const dialogs = state.siteDialog === undefined ? [] : [state.siteDialog];
 	const upgradeStyles = state.upgrade === undefined ? [] : [NEEDS_UPGRADE_STYLES];
 	return injectPageStylesIntoMain({
@@ -342,7 +349,7 @@ function renderMainContent(body: PageBody, state: BannerState): string {
 					html: dialog.html,
 					missingMainMessage: "PageBody.content must contain a <main> element when a site dialog is provided",
 				}),
-			body.content.html,
+			content,
 		),
 		styles: [body.styles, ...dialogs.map((dialog) => dialog.styles), ...upgradeStyles].join(""),
 		cspNonce: state.cspNonce,
@@ -356,7 +363,8 @@ export function initBase(config: BaseConfig): RenderBase {
 
 	const siteScripts = config.siteScripts ?? "";
 
-	function renderBaseTemplate(body: PageBody, state: BannerState): string {
+	function renderBaseTemplate(body: PageBody, state: BannerState, view: string | undefined): string {
+		const htmx = view ? HtmxLoaded : config.htmx;
 		const headerVariant = body.headerVariant || "default";
 		const seo: SeoMetadata = body.seo;
 
@@ -372,7 +380,7 @@ export function initBase(config: BaseConfig): RenderBase {
 
 		return render(BASE_TEMPLATE, {
 			staticBaseUrl: config.staticBaseUrl,
-			htmxConfigMeta: config.htmx.configMeta,
+			htmxConfigMeta: htmx.configMeta,
 			cspNonce: state.cspNonce,
 			title: seo.title,
 			description: seo.description,
@@ -429,12 +437,12 @@ export function initBase(config: BaseConfig): RenderBase {
 				clickSurface: body.clickSurface,
 				signedInUser: state.signedInUser,
 			}),
-			content: renderMainContent(body, state),
+			content: renderMainContent(body, state, view),
 			footer: state.isAuthenticated ? "" : renderFooter(body.clickSurface),
 			navScript: navScript(state.cspNonce),
 			offlineScript: offlineIndicatorScript(state.cspNonce),
 			scripts:
-				config.htmx.script +
+				htmx.script +
 				EXTENSION_SUGGESTION_BANNER_SCRIPT +
 				TOAST_SCRIPT +
 				MENU_SCRIPT +
@@ -449,7 +457,10 @@ export function initBase(config: BaseConfig): RenderBase {
 			if (mediaType === "text/markdown") {
 				return MarkdownPage(renderMarkdown(body), body.statusCode).to(mediaType);
 			}
-			return HtmlPage(renderBaseTemplate(body, state), body.statusCode).to(mediaType);
+			const view = !state.isAuthenticated && (body.statusCode ?? 200) === 200 ? state.metaEpubView : undefined;
+			const page = HtmlPage(renderBaseTemplate(body, state, view), body.statusCode).to(mediaType);
+			if (view) page.headers["cache-control"] = "private, no-store";
+			return page;
 		},
 	});
 }

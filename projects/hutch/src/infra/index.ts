@@ -401,6 +401,11 @@ const oauthConditions = new DynamoDBAccess("hutch-oauth-conditions", {
 	actions: ["dynamodb:ConditionCheckItem"],
 });
 
+const epubViewConditions = metaEpubConversionsEnabled ? new DynamoDBAccess("hutch-epub-view-conditions", {
+	tables: [{ arn: storage.rateLimitsTable.arn, includeIndexes: false }],
+	actions: ["dynamodb:ConditionCheckItem"],
+}) : undefined;
+
 const webUserArticleConditions = new DynamoDBAccess("hutch-web-user-article-conditions", {
 	tables: [{ arn: storage.userArticlesTable.arn, includeIndexes: false }],
 	actions: ["dynamodb:ConditionCheckItem"],
@@ -620,6 +625,7 @@ const lambda = new Lambda(LAMBDA_NAMES.hutchHandler, {
 		...dynamodb.policies,
 		...oauthConditions.policies,
 		...webUserArticleConditions.policies,
+		...(epubViewConditions?.policies ?? []),
 		...oauthOutcomesWrite.policies,
 		...webIssueLinksRead.policies,
 		...webInboxEmailLinkSweep.policies,

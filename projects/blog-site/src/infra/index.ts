@@ -53,6 +53,7 @@ const lambda = new Lambda(BLOG_SITE_LAMBDA_NAME, {
 	environmentNames: BLOG_SITE_ENV,
 	environment: {
 		NODE_ENV: nodeEnv,
+		META_EPUB_CONVERSIONS_ENABLED: String(config.getBoolean("metaEpubConversionsEnabled") === true),
 		STATIC_BASE_URL: staticBaseUrl,
 		DYNAMODB_SESSIONS_TABLE: sessionsTableName,
 		// Same deploy-env secret hutch's infra reads: visitor_hash must match

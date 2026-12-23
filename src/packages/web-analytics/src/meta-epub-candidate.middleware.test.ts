@@ -66,6 +66,15 @@ describe("Meta EPUB first observed landing", () => {
 		expect(visit({ query: {}, headers: { "sec-fetch-site": "cross-site", referer } })).toEqual({ source: "google" });
 	});
 
+	it.each(["/article-to-epub", "/blog/turn-a-web-page-into-an-epub"])("admits organic tags on %s only with a Google Search referrer", (path) => {
+		const headers = { "sec-fetch-site": "cross-site", referer: "https://www.google.com.au/search?q=epub" };
+		const query = { utm_source: "google", utm_medium: "organic" };
+		expect(visit({ path, headers, query })).toEqual({ source: "google" });
+		expect(visit({ path, headers, query: { ...query, gclid: "paid" } })).toBeUndefined();
+		expect(visit({ path, headers, query: { ...query, fbclid: paid.fbclid } })).toBeUndefined();
+		expect(visit({ path, headers: { "sec-fetch-site": "none" }, query })).toBeUndefined();
+	});
+
 	it.each(["https://l.facebook.com/", "https://www.instagram.com/", "https://m.facebook.com/", "android-app://com.facebook.katana/", "android-app://com.instagram.android/"])("requires paid tags for %s", (referer) => {
 		const headers = { "sec-fetch-site": "cross-site", referer };
 		expect(visit({ headers })).toEqual({ source: "meta", creative: paid.utm_content, fbclid: paid.fbclid });
@@ -139,6 +148,8 @@ describe("Meta EPUB first observed landing", () => {
 		{ ...paid, fbclid: "" },
 		{ ...paid, fbclid: "a".repeat(513) },
 		{ ...paid, fbclid: "https://example.org/" },
+		{ ...paid, fbclid: "reader@example.org" },
+		{ ...paid, fbclid: "https%3A%2F%2Fexample.org" },
 		{ ...paid, fbclid: [paid.fbclid, paid.fbclid] },
 	])("excludes incomplete or ambiguous campaign traffic %#", (query) => {
 		expect(visit({ query, headers: { "sec-fetch-site": "cross-site", referer: "https://l.facebook.com/" } })).toBeUndefined();

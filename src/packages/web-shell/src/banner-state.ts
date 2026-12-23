@@ -20,6 +20,7 @@ type VerificationStatus =
 	| { state: "locked" };
 
 export interface BannerStateSource {
+	metaEpubView?: string;
 	/** The authenticated user's id as a plain string. The shell reads it only for
 	 * truthiness (isAuthenticated) and carries no domain-layer dependency, so
 	 * it deliberately does not reconstruct the domain's branded UserId here — a
@@ -139,6 +140,7 @@ export interface SignedInUser {
 }
 
 export interface BannerState {
+	metaEpubView?: string;
 	isAuthenticated: boolean;
 	emailVerified: boolean | undefined;
 	/** Verification standing of an unverified account. Undefined for verified
@@ -250,6 +252,7 @@ export function buildNavGroups(input: { paidFeaturesLocked: boolean; upgrade?: U
 export function bannerStateFromRequest(source: BannerStateSource): BannerState {
 	return {
 		isAuthenticated: Boolean(source.userId),
+		metaEpubView: source.metaEpubView,
 		emailVerified: source.emailVerified,
 		verification: source.verificationStatus,
 		currentPath: source.originalUrl,

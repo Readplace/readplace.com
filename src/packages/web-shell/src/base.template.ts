@@ -1,3 +1,5 @@
+export const EPUB_VIEW_TEMPLATE = `<span hidden data-background-request hx-post="/article-to-epub/pageview" hx-trigger="load" hx-params="none" hx-swap="none" hx-headers='{{headers}}'></span>`;
+
 export const BASE_TEMPLATE = `<!DOCTYPE html>
 <html lang="{{@locale}}">
 <head>

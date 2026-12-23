@@ -11,9 +11,10 @@ import {
 	type RenderBase,
 	renderChangelogBannerShell,
 	sendComponent,
+	wantsMarkdown,
 } from "@packages/web-shell";
 import { readCookie, type ResolveLogin } from "@packages/web-session";
-import { isInternalClick } from "@packages/web-analytics";
+import { isInternalClick, META_EPUB_GUIDE_PATH, prepareMetaEpubGuide } from "@packages/web-analytics";
 import { BlogIndexPage } from "./blog-index.component";
 import { BlogPostPage } from "./blog-post.component";
 import type { BlogPosts } from "./blog.posts";
@@ -35,6 +36,7 @@ async function bannerStateFor(resolveLogin: ResolveLogin, req: Request) {
 		userId: login.isAuthenticated ? login.userId : undefined,
 		emailVerified: login.isAuthenticated ? login.emailVerified : undefined,
 		originalUrl: req.originalUrl,
+		metaEpubView: req.metaEpubView,
 		cspNonce: req.cspNonce,
 	});
 }
@@ -119,6 +121,7 @@ export function initBlogRoutes(deps: {
 	base: RenderBase;
 	resolveLogin: ResolveLogin;
 	staticBaseUrl: string;
+	metaEpubGuide?: Parameters<typeof prepareMetaEpubGuide>[2];
 }): Router {
 	const router = express.Router();
 	const { blogPosts, base, resolveLogin, staticBaseUrl } = deps;
@@ -169,7 +172,11 @@ export function initBlogRoutes(deps: {
 			return;
 		}
 		if (redirectInternalClickToCleanUrl(req, res)) return;
-		sendComponent(req, res, base(BlogPostPage({ post, staticBaseUrl }), { ...state, changelogBanner }));
+		const reportLanding = deps.metaEpubGuide !== undefined &&
+			req.baseUrl + req.path === META_EPUB_GUIDE_PATH &&
+			!state.isAuthenticated && !wantsMarkdown(req) &&
+			prepareMetaEpubGuide(req, res, deps.metaEpubGuide);
+		sendComponent(req, res, base(BlogPostPage({ post, staticBaseUrl, reportLanding }), { ...state, changelogBanner }));
 	});
 
 	return router;

@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import cookieParser from "cookie-parser";
+import express from "express";
 import { JSDOM } from "jsdom";
 import request from "supertest";
 import { calculateReadTime } from "@packages/domain/article";
 import { createDefaultTestAppFixture, createFakeSummaryProvider, TEST_APP_ORIGIN } from "@packages/test-fixtures";
-import { EDGE_SECRET_HEADER, VIEWER_COUNTRY_HEADER, VIEWER_HOST_HEADER, VIEWER_IP_HEADER } from "@packages/viewer-identity";
+import { createViewerIdentityMiddleware, EDGE_SECRET_HEADER, VIEWER_COUNTRY_HEADER, VIEWER_HOST_HEADER, VIEWER_IP_HEADER } from "@packages/viewer-identity";
+import {
+	createClickAttributionMiddleware, createMetaEpubCandidateMiddleware, createVisitorIdMiddleware,
+	META_EPUB_GUIDE_PATH, prepareMetaEpubGuide,
+} from "@packages/web-analytics";
 import { SESSION_COOKIE_NAME } from "@packages/web-session";
 import { useLoopbackServer } from "@packages/web-test-harness";
 import type { MetaConversion } from "../../../meta-conversions";
@@ -46,10 +53,12 @@ function setup(mode: "enabled" | "disabled" | "failed" | "unavailable" = "enable
 		async enroll({ id, expiresAt }) {
 			if (enrollments.has(id) || revoked.has(id)) return false;
 			enrollments.set(id, expiresAt);
+			claims.add(`${id}/PageView`);
 			return true;
 		},
-		async claim({ id, eventName, now }) {
-			const key = `${id}/${eventName}`;
+		async claim({ id, eventName, now, viewId }) {
+			if (viewId && !claims.has(`${id}/PageView`)) return false;
+			const key = `${id}/${viewId ?? eventName}`;
 			if (revoked.has(id) || (enrollments.get(id) ?? 0) <= now || claims.has(key)) return false;
 			claims.add(key);
 			return true;
@@ -71,7 +80,24 @@ function setup(mode: "enabled" | "disabled" | "failed" | "unavailable" = "enable
 			sent.push(event);
 		},
 	});
-	const server = serve(harness.app);
+	// The guide lives in a separate deployable on the same host. Exercise
+	// its cookie contract through real first-touch middleware on that path.
+	const site = express();
+	const ownHost = new URL(TEST_APP_ORIGIN).hostname;
+	const cookies = { secure: false, isStaticAssetPath: () => false };
+	site.get(META_EPUB_GUIDE_PATH,
+		createViewerIdentityMiddleware({ edgeSecret: TEST_EDGE_SECRET }),
+		cookieParser(),
+		createMetaEpubCandidateMiddleware({ ownHost }),
+		createVisitorIdMiddleware({ ...cookies, generateVisitorId: randomUUID }),
+		createClickAttributionMiddleware({ ...cookies, ownHost, now: fixture.shared.now, canonicalizeLandingPath: (path) => path }),
+		(req, res) => {
+			prepareMetaEpubGuide(req, res, { ownHost, salt: "test-analytics-salt", now: fixture.shared.now, secureCookies: false });
+			res.status(200).end();
+		},
+	);
+	site.use(harness.app);
+	const server = serve(site);
 	const browser = request.agent(server).set(AU);
 	const pageview = () => browser.post(VIEW).set(POST);
 	const revoke = () => browser.post(PRIVACY).set("Origin", TEST_APP_ORIGIN).type("form").send({ choice: "revoke" });
@@ -135,7 +161,7 @@ describe("first observed visit to Readplace at the EPUB converter", () => {
 		await pageview().expect(204);
 		expect([...enrollments.values()]).toEqual([Math.floor((landedAt + WEEK) / 1000)]);
 		const repeat = await browser.get(PAID).expect(200);
-		expect(hasAutomaticReport(repeat)).toBe(false);
+		expect(hasAutomaticReport(repeat)).toBe(true);
 		expect(repeat.text).toContain("Details and opt-out");
 		expect((await browser.get("/free-read-it-later-app").expect(200)).text).not.toContain("Details and opt-out");
 		await download();
@@ -156,6 +182,112 @@ describe("first observed visit to Readplace at the EPUB converter", () => {
 			expect(event.userAgent).toBe(BROWSER_REQUEST_HEADERS["User-Agent"]);
 		}
 		expect(JSON.stringify(sent)).not.toMatch(/private-topic|private-reading-topic|Private title|Private excerpt|example\.com|google\.com/);
+	});
+
+	it("counts each later navigation once regardless of referrer and never sends its URL", async () => {
+		const { browser, pageview, sent, advance, enrollments } = setup();
+		await browser.get(PAGE).expect(200);
+		await pageview().expect(204);
+		advance(60 * MINUTE);
+		for (const referer of ["https://other.example/path", `${TEST_APP_ORIGIN}/blog`]) {
+			const later = await browser.get("/free-read-it-later-app?search=private-topic").set({
+				Referer: referer, "Sec-Fetch-Site": referer.startsWith(TEST_APP_ORIGIN) ? "same-origin" : "cross-site",
+			}).expect(200);
+			expect(later.headers["cache-control"]).toContain("no-store");
+			const doc = new JSDOM(later.text).window.document;
+			const triggers = doc.querySelectorAll(`main [hx-post="${VIEW}"][hx-headers]`);
+			expect(triggers).toHaveLength(1);
+			const header = triggers[0].getAttribute("hx-headers");
+			assert(header);
+			const token = JSON.parse(header)["X-Epub-View"];
+			await pageview().set("X-Epub-View", `${token}x`).expect(204);
+			await pageview().set("X-Epub-View", token).set("Sec-GPC", "1").expect(204);
+			await pageview().set("X-Epub-View", token).expect(204);
+			await pageview().set("X-Epub-View", token).expect(204);
+			advance(MINUTE);
+		}
+		expect(enrollments.size).toBe(1);
+		expect(sent.map((event) => event.eventSourceUrl)).toEqual([TEST_APP_ORIGIN + PAGE, `${TEST_APP_ORIGIN}/`, `${TEST_APP_ORIGIN}/`]);
+		expect(new Set(sent.map((event) => event.eventId)).size).toBe(3);
+		expect(sent[1].eventTime - sent[0].eventTime).toBe(3600);
+		expect(JSON.stringify(sent)).not.toMatch(/free-read|other\.example|private-topic/);
+	});
+
+	it("cannot enroll from a returning view token or replay it after opt-out", async () => {
+		const { browser, pageview, sent, enrollments, revoke } = setup();
+		await browser.get(PAGE).expect(200);
+		const later = await browser.get(PAGE).expect(200);
+		const doc = new JSDOM(later.text).window.document;
+		const header = doc.querySelector("[hx-headers][hx-post]")?.getAttribute("hx-headers");
+		assert(header);
+		const token = JSON.parse(header)["X-Epub-View"];
+		await pageview().set("X-Epub-View", token).expect(204);
+		expect(enrollments.size).toBe(0);
+		await pageview().expect(204);
+		await revoke().expect(303);
+		await pageview().set("X-Epub-View", token).expect(204);
+		expect(sent).toHaveLength(1);
+	});
+
+	it("keeps a guide first visit through the converter and signup without sending later page URLs", async () => {
+		const { browser, pageview, sent, seedArticle, download, landedAt } = setup();
+		await seedArticle();
+		const guide = await browser.get(META_EPUB_GUIDE_PATH).set({
+			"Sec-Fetch-Site": "cross-site", Referer: "https://www.google.com/search?q=private-topic",
+		}).expect(200);
+		expect(cookieOf(guide, MEASUREMENT)).toBeTruthy();
+		await pageview().expect(204);
+		await browser.get("/free-read-it-later-app").expect(200);
+		const converter = await browser.get(PAID).expect(200);
+		expect(hasAutomaticReport(converter)).toBe(true);
+		const header = new JSDOM(converter.text).window.document.querySelector(`main [hx-post="${VIEW}"]`)?.getAttribute("hx-headers");
+		assert(header);
+		await pageview().set("X-Epub-View", JSON.parse(header)["X-Epub-View"]).expect(204);
+		await download();
+		await browser.post("/signup").type("form").send({
+			email: "reader@example.com", password: "password123", loadedAt: String(landedAt - 5000),
+		}).expect(303);
+		expect(sent.map(({ eventName, eventSourceUrl }) => [eventName, eventSourceUrl])).toEqual([
+			["PageView", TEST_APP_ORIGIN + META_EPUB_GUIDE_PATH],
+			["PageView", `${TEST_APP_ORIGIN}/`],
+			["EpubReady", TEST_APP_ORIGIN + PAGE],
+			["EpubDownloaded", TEST_APP_ORIGIN + PAGE],
+			["CompleteRegistration", `${TEST_APP_ORIGIN}/signup`],
+		]);
+		expect(sent.every((event) => event.fbc === undefined)).toBe(true);
+		expect(JSON.stringify(sent)).not.toMatch(/private-topic|private-reading-topic|example\.com|google\.com/);
+	});
+
+	it("rejects the original guide cookies if the reader opted out before the load request arrived", async () => {
+		const { browser, server, revoke, sent, enrollments } = setup();
+		const guide = await browser.get(META_EPUB_GUIDE_PATH).expect(200);
+		const saved = [cookieOf(guide, "hutch_vid"), cookieOf(guide, MEASUREMENT)].join("; ");
+		await revoke().expect(303);
+		await request(server).post(VIEW).set(AU).set(POST).set("Cookie", saved).expect(204);
+		expect(enrollments.size).toBe(0);
+		expect(sent).toEqual([]);
+	});
+
+	it("expires the guide cookie at the same whole second as its stored enrollment", async () => {
+		const { browser, pageview, advance, landedAt } = setup();
+		advance(900 - landedAt % 1000);
+		await browser.get(META_EPUB_GUIDE_PATH).expect(200);
+		await pageview().expect(204);
+		advance(WEEK - 901);
+		await browser.get(PRIVACY).expect(200).expect(/Reporting is on in this browser/);
+		advance(1);
+		await browser.get(PRIVACY).expect(200).expect((res) => {
+			expect(res.text).not.toContain("Reporting is on in this browser");
+		});
+	});
+
+	it("cannot enroll via the guide after the first visit was elsewhere", async () => {
+		const { browser, pageview, sent } = setup();
+		await browser.get("/").expect(200);
+		const guide = await browser.get(META_EPUB_GUIDE_PATH).expect(200);
+		expect(guide.headers["set-cookie"] ?? []).not.toContainEqual(expect.stringContaining(MEASUREMENT));
+		await pageview().expect(204);
+		expect(sent).toEqual([]);
 	});
 
 	const otherPages = ["/", "/login", "/privacy", "/free-read-it-later-app", "/blog/first-visit", `${PAGE}?utm_source=other`];

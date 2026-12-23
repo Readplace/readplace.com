@@ -14,6 +14,8 @@ import {
 	type AnalyticsEvent,
 	createAnalyticsMiddleware,
 	createClickAttributionMiddleware,
+	createMetaEpubCandidateMiddleware,
+	createMetaEpubViewMiddleware,
 	createVisitorIdMiddleware,
 	utmValidationMiddleware,
 } from "@packages/web-analytics";
@@ -47,6 +49,7 @@ export function createBlogApp(
 		ownHost: string;
 		edgeSecret: string;
 		appOrigin: string;
+		metaEpubConversionsEnabled?: boolean;
 	},
 ): Express {
 	const app = express();
@@ -69,6 +72,10 @@ export function createBlogApp(
 	app.use(sendContentSecurityPolicy);
 	app.use(utmValidationMiddleware);
 	app.use(cookieParser());
+	if (deps.metaEpubConversionsEnabled) {
+		// Match the full landing path and incoming cookies before mounting /blog.
+		app.use(createMetaEpubCandidateMiddleware({ ownHost: deps.ownHost }));
+	}
 	app.use(
 		createVisitorIdMiddleware({
 			generateVisitorId: deps.generateVisitorId,
@@ -76,6 +83,10 @@ export function createBlogApp(
 			isStaticAssetPath,
 		}),
 	);
+
+	if (deps.metaEpubConversionsEnabled) {
+		app.use(createMetaEpubViewMiddleware({ salt: deps.salt, now: deps.now, ownHost: deps.ownHost }));
+	}
 
 	app.use(
 		createClickAttributionMiddleware({
@@ -108,6 +119,7 @@ export function createBlogApp(
 		}),
 	);
 
+	const { salt, now, ownHost, secureCookies } = deps;
 	const base = initBase(config);
 	const blogPosts = initBlogPosts({ drawFigure, labelTableCells, ownHost: deps.ownHost });
 
@@ -116,6 +128,7 @@ export function createBlogApp(
 		"/blog",
 		initBlogRoutes({
 			blogPosts,
+			metaEpubGuide: deps.metaEpubConversionsEnabled ? { salt, now, ownHost, secureCookies } : undefined,
 			base,
 			resolveLogin: deps.resolveLogin,
 			staticBaseUrl: config.staticBaseUrl,

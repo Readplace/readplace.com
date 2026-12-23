@@ -15,5 +15,9 @@ export const enUS = {
 	blogPost: {
 		documentTitle: "{title} | Readplace",
 		byline: "by {author}",
+		epubAds: {
+			notice: "We share this visit and certain actions with Meta to measure and show Readplace ads.",
+			link: "Details and opt-out",
+		},
 	},
 } as const;

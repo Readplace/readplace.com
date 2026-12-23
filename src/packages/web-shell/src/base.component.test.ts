@@ -23,7 +23,7 @@ import { NEEDS_UPGRADE_STYLES } from "./shared/needs-upgrade/needs-upgrade.compo
 import { type HtmxDelivery, HtmxLoaded, HtmxOmitted } from "./htmx-script";
 import { GlobalNav } from "./nav.component";
 import { FETCH_CHANGELOG_BANNER_IN_BROWSER, isChangelogVersion } from "./changelog-banner";
-import type { BannerState } from "./banner-state";
+import { type BannerState, bannerStateFromRequest } from "./banner-state";
 import { generateCspNonce } from "./csp-nonce.middleware";
 import { withUrlLocale } from "./url-locale";
 import type { PageBody } from "./page-body.types";
@@ -1893,5 +1893,39 @@ describe("Base upgrade slot", () => {
 		expect(() => Base(body, { ...FREE_PLAN_STATE, siteDialog: SITE_DIALOG }).to("text/html")).toThrow(
 			"PageBody.content must contain a <main> element when a site dialog is provided",
 		);
+	});
+});
+
+describe("EPUB return visit confirmation", () => {
+	const token = "opaque'&\"<test>";
+	const state = bannerStateFromRequest({ cspNonce: CSP_NONCE, metaEpubView: token });
+	const endpoint = "/article-to-epub/pageview";
+
+	it.each([HtmxLoaded, HtmxOmitted])("sends just one escaped header from inside main with %j", (htmx) => {
+		const base = initBase({ staticBaseUrl: "", liveReload: false, renderNav: GlobalNav, htmx });
+		const response = base(createTestPageBody(), state).to("text/html");
+		expect(response.headers["cache-control"]).toBe("private, no-store");
+		const doc = new JSDOM(response.body).window.document;
+		expect(doc.querySelectorAll('script[src="/client-dist/htmx.client.js"]')).toHaveLength(1);
+		expect(doc.querySelectorAll(`[hx-post="${endpoint}"]`)).toHaveLength(1);
+		const trigger = doc.querySelector(`main [hidden][data-background-request][hx-post="${endpoint}"]`);
+		assert(trigger);
+		expect(trigger.getAttribute("hx-trigger")).toBe("load");
+		expect(trigger.getAttribute("hx-params")).toBe("none");
+		expect(trigger.getAttribute("hx-swap")).toBe("none");
+		expect(trigger.getAttribute("hx-headers")).toBe(JSON.stringify({ "X-Epub-View": token }));
+	});
+
+	it("does not put confirmations in Markdown, authenticated pages, redirects or errors", () => {
+		const responses = [
+			Base(createTestPageBody(), state).to("text/markdown"),
+			Base(createTestPageBody(), { ...state, isAuthenticated: true }).to("text/html"),
+			Base(createTestPageBody({ statusCode: 303 }), state).to("text/html"),
+			Base(createTestPageBody({ statusCode: 404 }), state).to("text/html"),
+		];
+		for (const response of responses) {
+			expect(response.body).not.toContain(endpoint);
+			expect(response.body).not.toContain("X-Epub-View");
+		}
 	});
 });

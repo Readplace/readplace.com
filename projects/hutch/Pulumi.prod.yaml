@@ -3,6 +3,7 @@ config:
   aws:allowedAccountIds:
     - '278728209435'
   hutch:stage: production
+  hutch:metaEpubConversionsEnabled: true
   hutch:oauthRefreshEnrollmentEnabled: true
   hutch:issueLinkRecrawlOnViewEnabled: "false"
   hutch:nodeEnv: production

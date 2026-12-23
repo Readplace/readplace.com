@@ -46,7 +46,7 @@ export function isCountableBrowserRequest(params: { req: Request; ownHost: strin
 	return isCountableBrowserClient(params.req);
 }
 
-function isCountableBrowserClient(req: Request): boolean {
+export function isCountableBrowserClient(req: Request): boolean {
 	if (isBotRequest(req)) return false;
 	if (isPrefetch(req)) return false;
 	return isBrowserClient(req);

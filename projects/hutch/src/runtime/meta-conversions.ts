@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { GetParameterCommand } from "@aws-sdk/client-ssm";
 import { z } from "zod";
+import { META_EPUB_GUIDE_PATH } from "@packages/web-analytics";
 
 export const META_CONVERSIONS_PARAMETER_NAME = "/readplace/meta-epub-conversions";
 
@@ -33,7 +34,13 @@ export function initSendMetaConversion(deps: {
 	return async (input) => {
 		try {
 			const path = input.eventName === "CompleteRegistration" ? "/signup" : "/article-to-epub";
-			assert.equal(input.eventSourceUrl, new URL(path, deps.appOrigin).href);
+			assert(
+				input.eventSourceUrl === new URL(path, deps.appOrigin).href ||
+				(input.eventName === "PageView" && (
+					input.eventSourceUrl === new URL(META_EPUB_GUIDE_PATH, deps.appOrigin).href ||
+					input.eventSourceUrl === new URL("/", deps.appOrigin).href
+				)),
+			);
 			const signal = AbortSignal.timeout(1500);
 			const { Parameter } = await deps.getParameter(
 				new GetParameterCommand({ Name: META_CONVERSIONS_PARAMETER_NAME, WithDecryption: true }),
