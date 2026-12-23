@@ -11,9 +11,25 @@ This canary produces a **debug worklist**. A successful scan can find failed art
 
 Only articles with a recorded full-processing admission for the latest attempt qualify. Deferred-only imports and unverifiable history are excluded. Summary failures hidden by the reader are excluded.
 
+## Address categories
+
+A crawl failure is not reported when the address the reader submitted is in one of four categories. Each rule holds for any article, so a page of one of these kinds needs no pattern and no exact key. The owner approved them on 23 December 2026, when 54 of the 406 exact keys were single homepages and subscribe pages.
+
+| Category | An address is in it when | Why its crawl failure is not reported |
+|---|---|---|
+| Homepage | The path is `/`, every query parameter is a `utm_` campaign tag, and the fragment holds no `/` | It is a site's front page, not one article, so a failed crawl of it loses no article |
+| Subscribe, sign-in or sign-up page | A path segment is exactly `subscribe`, `login`, `signin`, `sign-in`, `signup`, `sign-up` or `register`, and the query carries no other page's address | The page is a form, not an article |
+| Refused address | The product's save validator refuses it: a private-network or loopback host, a scheme other than `http` or `https`, or a malformed host | No crawl can reach it, and a new save of it is refused |
+| Signed storage link | The query carries an S3 or CloudFront signature and its expiry | The storage host refuses the link once the signature lapses, and a recrawl fetches the same link |
+
+- The category is read from the submitted address (`originalUrl`), not from the stored key. The key drops a fragment and a newsletter issue's scheme, so it can look like a homepage or a refused address when the submitted address is neither.
+- A category leaves out the crawl failure only. A summary failure on a page whose crawl succeeded is still reported: 790 readable production rows were in a category on 23 December 2026.
+- These stay reported: a newsletter issue; a homepage whose fragment holds a route, such as `#posts/some-article`; a sign-in address whose query carries another page's address, such as a return link to an article.
+- The rules are in the canary package's module that names the categories. Grep its non-test scripts for `subscribe-or-sign-in-page`.
+
 ## Exact-key exceptions
 
-The initial list covers 197 articles from [#1456](https://github.com/Readplace/readplace.com/issues/1456). It includes 62 login, share, subscription or account pages, 56 apps, indexes, storefronts, profiles or other non-article destinations, 40 access refusals or challenges, and 39 redirect notices. A new article in any of these groups remains eligible for the report unless its own key is added.
+The initial list covers 197 articles from [#1456](https://github.com/Readplace/readplace.com/issues/1456). It includes 62 login, share, subscription or account pages, 56 apps, indexes, storefronts, profiles or other non-article destinations, 40 access refusals or challenges, and 39 redirect notices. A new article in any of these groups remains eligible for the report unless its own key is added or its address is in an address category above.
 
 Three individually approved keys from [#1491](https://github.com/Readplace/readplace.com/issues/1491) with no verifiable article-specific access history bring the list to 200. Later individually approved keys, among them non-article pages and works open only to registered readers from [#1548](https://github.com/Readplace/readplace.com/issues/1548), bring it to 218. Seventeen keys from [#1566](https://github.com/Readplace/readplace.com/issues/1566) whose stored URL carries an HTML-escaped `&amp;` separator written by the link's source, not by Readplace, bring it to 235. Two more from the same issue, a non-article source file and a hostname with no site behind it, bring it to 237. Four non-article pages from [#1571](https://github.com/Readplace/readplace.com/issues/1571) bring it to 241. All other rows with missing access history still follow the ordinary eligibility rules.
 
@@ -63,7 +79,7 @@ gh secret set FAILED_ARTICLES_REVIEWED_ACCESS --env prod < "$reviewed_access_fil
 - **Keep the exact-key and reviewed access lists private.** Share aggregate counts in issues, comments, commits and logs.
 - **Read the report's rows, and any row's production record, in a local session or an admin's browser, never through `@claude` in GitHub Actions.** The `@claude` listener's run log shows every tool result, and that log is public.
 - **The stored `crawl-failed` / `summary-failed` reason strings on each row are the most direct signal of root cause.** Read them before reaching for logs. The schemas live in `src/packages/article-state-types/` (`CrawlFailureReasonSchema`, `SummaryFailureReasonSchema`).
-- **Never edit `src/packages/check-failed-articles/scripts/exclude-patterns.ts` to make the canary quiet.** Each entry must represent a class of URL that is genuinely unsupported by product policy. Adding a fixable failure URL silently hides the regression and tomorrow's cron emits a shorter (misleading) list.
+- **Never edit `src/packages/check-failed-articles/scripts/exclude-patterns.ts` to make the canary quiet.** Each entry must represent a class of URL that is genuinely unsupported by product policy. Adding a fixable failure URL silently hides the regression and tomorrow's cron emits a shorter (misleading) list. The same holds for the address categories: adding or widening one needs the owner's decision.
 - **Never switch `collect-failed-rows.ts` back to a table `Scan`.** It queries the `failed` partitions of the status indexes.
 
 ## Applicable Skills

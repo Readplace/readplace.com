@@ -18,6 +18,7 @@ import {
 	forEachQueryPage,
 } from "@packages/storage-client";
 import { z } from "zod";
+import { addressCategory } from "./address-category";
 import { isExcluded } from "./exclude-patterns";
 
 /* `dynamoField` normalises DDB's `null` for absent attributes to `undefined`. */
@@ -91,7 +92,7 @@ function isNotFound(reason: CrawlFailureReason | undefined): boolean {
 	return reason !== undefined && reason.kind === "not-found";
 }
 
-function classifyAxes(row: z.infer<typeof FailedArticleRow>): {
+function classifyAxes(row: z.infer<typeof FailedArticleRow>, effectiveUrl: string): {
 	axes: FailedAxis[];
 	reasons: Partial<Record<FailedAxis, string>>;
 } {
@@ -101,7 +102,8 @@ function classifyAxes(row: z.infer<typeof FailedArticleRow>): {
 	if (
 		classifyCrawlOutcome(row.crawlStatus) === "error" &&
 		!isSpendCappedBlock(crawlReason) &&
-		!isNotFound(crawlReason)
+		!isNotFound(crawlReason) &&
+		addressCategory(effectiveUrl) === undefined
 	) {
 		axes.push("crawl-failed");
 		if (row.crawlFailureReason !== undefined) reasons["crawl-failed"] = row.crawlFailureReason;
@@ -140,7 +142,7 @@ export async function collectFailedRows(deps: {
 			ignoredKeyHashes?.size &&
 			ignoredKeyHashes.has(createHash("sha256").update(row.url, "utf8").digest("hex"))
 		) continue;
-		const { axes, reasons } = classifyAxes(row);
+		const { axes, reasons } = classifyAxes(row, effectiveUrl);
 		if (axes.length === 0) continue;
 		failed.push({
 			articleKey: row.url,

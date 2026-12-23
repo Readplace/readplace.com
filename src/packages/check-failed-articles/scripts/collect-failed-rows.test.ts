@@ -622,6 +622,88 @@ describe("collectFailedRows", () => {
 		assert.equal(failed.length, 1);
 		assert.equal(failed[0]?.originalUrl, "https://kept.test/b");
 	});
+
+	it("does not report a crawl failure at a homepage, and still reports the article beside it", async () => {
+		const { client } = createIndexClient({
+			[CRAWL_STATUS_INDEX]: [
+				[
+					{
+						url: "site.test/",
+						originalUrl: "https://site.test/",
+						crawlStatus: "failed",
+						crawlFailureReason: "boom",
+						summaryStatus: "skipped",
+						savedAt: "2026-05-10T00:00:00.000Z",
+					},
+					{
+						url: "site.test/posts/some-article",
+						originalUrl: "https://site.test/posts/some-article",
+						crawlStatus: "failed",
+						crawlFailureReason: "boom",
+						summaryStatus: "skipped",
+						savedAt: "2026-05-10T00:00:00.000Z",
+					},
+				],
+			],
+		});
+		const failed = await collect(client);
+		assert.deepEqual(
+			failed.map((row) => row.originalUrl),
+			["https://site.test/posts/some-article"],
+		);
+	});
+
+	it("reports a summary failure at a homepage whose crawl succeeded", async () => {
+		const { client } = createIndexClient({
+			[SUMMARY_STATUS_INDEX]: [
+				[
+					{
+						url: "site.test/",
+						originalUrl: "https://site.test/",
+						crawlStatus: "ready",
+						summaryStatus: "failed",
+						summaryFailureReason: '{"kind":"exhausted-retries","receiveCount":3}',
+						savedAt: "2026-05-10T00:00:00.000Z",
+					},
+				],
+			],
+		});
+		const failed = await collect(client);
+		assert.deepEqual(
+			failed.map((row) => row.axes),
+			[["summary-failed"]],
+		);
+	});
+
+	it("reads the address category from the submitted address, not the stored key", async () => {
+		const { client } = createIndexClient({
+			[CRAWL_STATUS_INDEX]: [
+				[
+					{
+						url: "site.test/",
+						originalUrl: "https://site.test/#posts/some-article",
+						crawlStatus: "failed",
+						crawlFailureReason: "boom",
+						summaryStatus: "skipped",
+						savedAt: "2026-05-10T00:00:00.000Z",
+					},
+					{
+						url: "inbox/reader-1/issue-1",
+						originalUrl: "email://inbox/reader-1/issue-1",
+						crawlStatus: "failed",
+						crawlFailureReason: "boom",
+						summaryStatus: "skipped",
+						savedAt: "2026-05-10T00:00:00.000Z",
+					},
+				],
+			],
+		});
+		const failed = await collect(client);
+		assert.deepEqual(
+			failed.map((row) => row.originalUrl),
+			["https://site.test/#posts/some-article", "email://inbox/reader-1/issue-1"],
+		);
+	});
 });
 
 describe("parseIgnoredKeyHashes", () => {

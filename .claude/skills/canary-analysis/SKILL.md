@@ -97,10 +97,12 @@ When no actionable category remains, add every unresolved row whose evidence sho
 | Waiting for an owner decision | No |
 | Cause unknown, or verification incomplete | No |
 
+Some crawl failures never reach the report, so they need no key. The [investigation contract](../../../.github/workflows/failed-articles-canary.md) defines four address categories: a homepage, a subscribe, sign-in or sign-up page, an address the product refuses to save, and a signed storage link. On 23 December 2026, 54 of the 406 ignored keys were homepages and subscribe pages, and the owner approved the address categories in their place. A page of one of these kinds whose crawl failure is still reported sits outside its address category, such as a sign-in address that carries an article's address. Judge it by the table above.
+
 - Follow the exact-key procedure in the [investigation contract](../../../.github/workflows/failed-articles-canary.md) (its section on exact-key exceptions): update the private hash list, then replace the full prod secret from it. Carry the newest private copy forward from the latest run directory under the Git common directory.
 - Record each key's reason and the list's size before and after in the private ledger. Add the count and the reasons by group, never the keys, to [results.md](references/results.md). An ignored key earns no recovery credit.
 - Then close the snapshot and dispatch one fresh scan. Confirm that no ignored key returned before you stop.
-- This is the documented exact-key mechanism, not a weakened exclude. Never broaden it into a host or pattern rule.
+- This is the documented exact-key mechanism, not a weakened exclude. Never broaden it into a host or pattern rule, and never add or widen an address category. Only the owner decides one.
 
 ## Every exit
 
