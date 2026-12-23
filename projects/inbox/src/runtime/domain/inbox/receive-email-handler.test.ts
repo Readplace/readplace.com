@@ -125,6 +125,7 @@ function makeHarness(opts?: {
 	const imageDownloadCalls: { html: string }[] = [];
 	const interceptions: { recipientCount: number }[] = [];
 	const routings: { recipientAddress: string; purpose: string }[] = [];
+	const logged: { level: "info" | "warn"; line: unknown[] }[] = [];
 
 	const publishEvent: PublishEvent = async (_event, detail) => {
 				if (publishError) { publishError = false; throw new Error("EventBridge unavailable"); }
@@ -187,7 +188,11 @@ function makeHarness(opts?: {
 				routings.push({ recipientAddress, purpose });
 				return { destinationAddresses: [recipientAddress], deliveryMode: "links" };
 			}),
-		logger: Logger.from(noopLogger),
+		logger: Logger.from({
+			...noopLogger,
+			info: (...line) => { logged.push({ level: "info", line }); },
+			warn: (...line) => { logged.push({ level: "warn", line }); },
+		}),
 		maxEmailBytes: opts?.maxEmailBytes ?? 20 * 1024 * 1024,
 	});
 
@@ -213,6 +218,7 @@ function makeHarness(opts?: {
 		imageDownloadCalls,
 		interceptions,
 		routings,
+		logged,
 		handler,
 		run,
 		runMany,
@@ -336,7 +342,7 @@ describe("initReceiveEmailHandler", () => {
 	});
 
 	it("records an unknown recipient under the unrouted partition and ACKs (no page)", async () => {
-		const { emailStore, rawMap, published, imageDownloadCalls, run } =
+		const { emailStore, rawMap, published, imageDownloadCalls, logged, run } =
 			makeHarness();
 		rawMap.set(RAW_KEY, Buffer.from("raw"));
 
@@ -349,12 +355,15 @@ describe("initReceiveEmailHandler", () => {
 		const [row] = await listEmails(emailStore, UNROUTED);
 		expect(row.status).toBe("rejected");
 		expect(published).toHaveLength(0);
+		assert.deepEqual(logged, [
+			{ level: "warn", line: ["[receive-email] unknown recipient", { s3Key: RAW_KEY }] },
+		]);
 		// Spam to a guessed address must not get to trigger outbound image fetches.
 		expect(imageDownloadCalls).toHaveLength(0);
 	});
 
 	it("records a disabled recipient under the unrouted partition and ACKs (no page)", async () => {
-		const { addressStore, emailStore, rawMap, published, run } = makeHarness();
+		const { addressStore, emailStore, rawMap, published, logged, run } = makeHarness();
 		const address = await mintAddress(addressStore);
 		await addressStore.disableAddress({ userId: OWNER, address });
 		rawMap.set(RAW_KEY, Buffer.from("raw"));
@@ -371,6 +380,9 @@ describe("initReceiveEmailHandler", () => {
 		expect(row.status).toBe("rejected");
 		expect(row.recipientAddress).toBe(address);
 		expect(published).toHaveLength(0);
+		assert.deepEqual(logged, [
+			{ level: "warn", line: ["[receive-email] disabled recipient", { userId: OWNER }] },
+		]);
 	});
 
 	it("delivers again to an address that was disabled and then re-enabled", async () => {
@@ -797,6 +809,7 @@ describe("initReceiveEmailHandler", () => {
 			rawMap,
 			published,
 			imageDownloadCalls,
+			logged,
 			run,
 		} = makeHarness();
 		const address = await mintAddress(addressStore);
@@ -834,6 +847,9 @@ describe("initReceiveEmailHandler", () => {
 		);
 		assert.deepEqual(published, []);
 		assert.deepEqual(imageDownloadCalls, []);
+		assert.deepEqual(logged, [
+			{ level: "info", line: ["[receive-email] already ingested", { userId: OWNER }] },
+		]);
 	});
 
 	it("adopts a row stored before identity claims existed instead of storing the copy again", async () => {
@@ -1129,7 +1145,7 @@ describe("initReceiveEmailHandler redrive of a finished extraction", () => {
 
 	it("does not ingest a finished inbox-purpose recipient again", async () => {
 		const bodies: unknown[] = [];
-		const { addressStore, emailStore, linkStore, rawMap, published, imageDownloadCalls, run } = makeHarness({
+		const { addressStore, emailStore, linkStore, rawMap, published, imageDownloadCalls, logged, run } = makeHarness({
 			storeBody: async (input) => {
 				bodies.push(input);
 				return "content/email/content.html";
@@ -1146,6 +1162,9 @@ describe("initReceiveEmailHandler redrive of a finished extraction", () => {
 		expect(bodies).toEqual([]);
 		expect(published).toEqual([]);
 		expect(await listEmails(emailStore, OWNER)).toEqual(rowsBefore);
+		expect(logged).toEqual([
+			{ level: "info", line: ["[receive-email] already extracted", { userId: OWNER }] },
+		]);
 	});
 
 	it("runs a failed extraction again and republishes", async () => {

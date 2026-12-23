@@ -267,9 +267,7 @@ export function initReceiveEmailHandler(deps: {
 						// Unknown address — a guessed/mistyped `in-xxxxxx@`, expected on a
 						// public MX. Auditable row under the unrouted partition, then ACK so
 						// it never pages the operator.
-						logger.warn("[receive-email] unknown recipient", {
-							recipientAddress,
-						});
+						logger.warn("[receive-email] unknown recipient", { s3Key });
 						await putEmail(auditRow(recipientAddress, userId));
 						continue;
 					}
@@ -278,7 +276,7 @@ export function initReceiveEmailHandler(deps: {
 						// not a fault. Audited under the unrouted partition (the owner opted
 						// out — keep it out of their list), then ACK.
 						logger.warn("[receive-email] disabled recipient", {
-							recipientAddress,
+							userId: resolved.userId,
 						});
 						await putEmail(auditRow(recipientAddress, userId));
 						continue;
@@ -290,7 +288,7 @@ export function initReceiveEmailHandler(deps: {
 						? await forwardedGmailOrigin({ userId, senderEmail: sender, rfcMessageId: normalizedMessageId })
 						: undefined;
 					if (await settleExtractedEmail({ userId, receivedAtMessageId, rawEmailS3Key: s3Key, deliversGmail: isGmail, gmailOrigin })) {
-						logger.info("[receive-email] already extracted", { userId, deliveryAddress: recipientAddress });
+						logger.info("[receive-email] already extracted", { userId });
 						continue;
 					}
 					if (isGmail && await resumeAcceptedGmailEmail({ userId, receivedAtMessageId, rawEmailS3Key: s3Key, origin: "receive", gmailOrigin })) continue;
@@ -338,10 +336,7 @@ export function initReceiveEmailHandler(deps: {
 								});
 					if (!resolution.proceed) {
 						await recordDuplicateGmailOrigin({ userId, receivedAtMessageId: resolution.receivedAtMessageId, origin: gmailOrigin });
-						logger.info("[receive-email] already ingested", {
-							userId,
-							deliveryAddress,
-						});
+						logger.info("[receive-email] already ingested", { userId });
 						continue;
 					}
 					imageDownload ??= downloadEmailImages({ html: parsed.email.html });
