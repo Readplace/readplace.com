@@ -451,3 +451,40 @@ The owner asked to work every category on [#1672](https://github.com/Readplace/r
 | Section-coverage rule copying its key stream on every lookup | Yes | [9734e08](https://github.com/Readplace/readplace.com/commit/9734e0852), not reverted | Row 18's 97-page OCR body used to exhaust the 900 s crawl timeout inside the parser. With this fix the crawl finished in 198 s and produced a 41,994-word candidate. Selection then dropped that candidate. The short link redirects to a Wayback snapshot of the PDF, and the identity guards from [eaa93a4](https://github.com/Readplace/readplace.com/commit/eaa93a404) refuse an archive source whose original is not the saved URL's. Lifting that needs an owner decision on canonical identity. | n/a |
 
 The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/50691593107) opened [#1674](https://github.com/Readplace/readplace.com/issues/1674) with 19 rows. All 18 keys from #1672 carried over with their outcomes unchanged. The one new row is a whole book in a page-flip viewer whose configuration is encoded and which serves no text layer. It is not an article, so it was ignored. No actionable category remained.
+
+## 23 December 2026, address categories replace 179 exclusions
+
+The owner asked for an audit of every exclusion against production: 110 patterns and 406 exact keys, read against all 37,846 article rows and the 440 failures that qualified at 04:02Z. 54 of the keys were homepages and subscribe pages. Ten voters reviewed each candidate rule, and the owner approved four address categories and the removal of 179 exclusions. [61eafce](https://github.com/Readplace/readplace.com/commit/61eafced8742aa2c01f54f27c9de2c5bf60d0d93) added the categories and removed the patterns. No article was recovered: this changed what is reported, not what is readable.
+
+| Address category | Production rows | Readable | Qualifying failures | Vote |
+|---|---|---|---|---|
+| Homepage | 973 | 779 | 47 | 10-0 |
+| Subscribe, sign-in or sign-up page | 44 | 11 | 7 | 10-0 |
+| Refused address | 27 | 0 | 3 | 10-0 |
+| Signed storage link | 5 | 0 | 1 | 9-1 |
+
+- A category leaves out the crawl failure only, and is read from the address the reader submitted. Two boundaries were added after the vote, and both make the canary report more. A homepage whose fragment holds a route stays reported: 6 production rows, all readable. A subscribe or sign-in address that carries another page's address with one slash after the scheme stays reported: 2 production rows, both readable.
+- Patterns went from 110 to 6. Of the 104 removed, 3 became the signed storage link category. 5 matched a qualifying failure, 7 rows in all: 5 are in an address category and 2 are YouTube pages. The other 99 matched nothing that qualifies. They also matched 3,031 failing rows that are in no category, are not a 404 or 410, and have never had a full crawl. One of those is reported only if a reader's action starts a full crawl and it fails. 1 more was stopped by our own spend cap and is reported if a later attempt fails for another reason.
+- Exact keys went from 406 to 331. Of the 75 removed, 54 are in an address category (48 homepages, 6 subscribe pages) and 21 no longer qualified (14 readable, 1 unsupported, 6 with no full crawl recorded).
+- Removing the YouTube pattern reverses the decision in the 26 October 2026 entry. 237 of 351 YouTube rows were readable. 2 qualified, both pages saying the video is gone, and both are reported again.
+- The six patterns left are one product page, X profile pages, eight subscription publishers, Amazon Music, one Substack inbox link and one Hacker News address.
+- Thirty other rules were voted down. Among them are the rules that read only the stored failure: the site refused us, HTTP 418 or 999, HTTP 5xx, a fetch with no status, and the content judge's verdicts. The same records describe pages that load on another day or that a later fix recovered.
+
+Replayed over the 440 qualifying failures of 04:02Z, the report held 4 rows before and 6 after: the same 4 and the 2 YouTube rows. The secret was replaced at 06:50Z, after the commit passed CI. A read-only run of the merged code against production at 06:52Z found 10 rows: the 3 on [#1689](https://github.com/Readplace/readplace.com/issues/1689), 2 saved after that snapshot opened, the 2 YouTube rows, and 3 proxy addresses of one PDF, saved two minutes earlier. None is in an address category and none has an ignored key.
+
+### Second pass over the 337 exclusions left
+
+All 331 keys still hid a qualifying failure. 63 of the 337 exclusions were judged again from raw evidence, without the earlier verdicts, and 58 judgements matched. Ten voters settled the other five, and one verdict changed: a news article kept as refused on every route. Our crawler had skipped its residential route, so that was not shown. The audit would now report 83 of the 337 again.
+
+The voters also judged further rules. None was built, and the owner had not decided on them or on the 83 when this was written.
+
+| Rule | Keys it would replace | Votes to add |
+|---|---|---|
+| Homepage that also carries a newsletter click id | 4 | 10 of 10 |
+| Profile address, `/@name` on any site | 4 | 10 of 10 |
+| Account page on Facebook, Instagram or Pinterest | 12 | 10 of 10 |
+| Substack tag or section list | 2 | 9 of 10 |
+| Private ChatGPT or Telegram conversation | 3 | 9 of 10 |
+| YouTube video whose oEmbed answers 404, stored as not found | 0, but both YouTube rows leave the report | 10 of 10 |
+| Link that landed on another site's homepage | 3 | 0 of 10: 74 of 195 such rows hold 500 words or more |
+| Storage bucket with no file | 1 | 2 of 10: one row matches in all of production |
