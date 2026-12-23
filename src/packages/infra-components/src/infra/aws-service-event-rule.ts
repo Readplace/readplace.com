@@ -1,11 +1,8 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
-import { allowRulesToSend } from "./event-bus";
+import { allowRulesToSend, type RuleTarget } from "./event-bus";
 import type { DetailFilter } from "./event-pattern";
 import { eventPatternFor } from "./event-pattern";
-import type { SqsBackedLambda } from "./sqs-backed-lambda";
-
-type RuleTarget = Pick<SqsBackedLambda, "queueArn" | "queueUrl" | "dlqArn" | "ownDlq">;
 
 export const AwsServiceEventRule = {
 	create(

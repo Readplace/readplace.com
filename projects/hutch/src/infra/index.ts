@@ -1600,11 +1600,18 @@ const mediaReleaseWithSQS = new SqsBackedLambda("media-release", {
 	batchSize: 1,
 });
 
-eventBus.subscribe(LinkDequeuedEvent, mediaReleaseWithSQS, {
-	name: "hutch-media-release",
-	detail: { url: [{ prefix: `https://${PRIVATE_ITEM_HOST}/` }] },
-});
-eventBus.subscribe(ReleaseHeldUploadCommand, mediaReleaseWithSQS);
+eventBus.subscribeAll(
+	[
+		{
+			...LinkDequeuedEvent,
+			name: "hutch-media-release",
+			detail: { url: [{ prefix: `https://${PRIVATE_ITEM_HOST}/` }] },
+		},
+		ReleaseHeldUploadCommand,
+	],
+	mediaReleaseWithSQS,
+	{ name: "hutch-media-release", retiringPolicyNames: ["release-held-upload"] },
+);
 
 const settleMediaFailureDynamodb = new DynamoDBAccess("settle-media-failure-dynamodb", {
 	tables: [

@@ -1,7 +1,14 @@
+import assert from "node:assert";
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 import { type DetailFilter, eventPatternFor } from "./event-pattern";
 import type { SqsBackedLambda } from "./sqs-backed-lambda";
+
+export type RuleTarget = Pick<SqsBackedLambda, "queueArn" | "queueUrl" | "dlqArn" | "ownDlq">;
+
+type Message = { name: string; source: string; detailType: string };
+
+const queuesWithPolicy = new WeakSet<RuleTarget["queueUrl"]>();
 
 export class EventBus {
 	public readonly eventBusName: pulumi.Output<string>;
@@ -59,19 +66,37 @@ export class EventBus {
 	}
 
 	subscribe(
-		event: { name: string; source: string; detailType: string },
-		target: SqsBackedLambda,
+		event: Message,
+		target: RuleTarget,
 		opts?: { name?: string; detail?: DetailFilter },
 	): void {
 		const base = opts?.name ?? event.name;
-		this.subscribeAll([{ ...event, name: base }], target, { name: base, detail: opts?.detail });
+		this.writeRulesAndPolicy(
+			[{ name: base, source: event.source, detailType: event.detailType, detail: opts?.detail }],
+			target,
+			{ name: base },
+		);
 	}
 
 	subscribeAll(
-		events: ReadonlyArray<{ name: string; source: string; detailType: string }>,
-		target: SqsBackedLambda,
-		opts: { name: string; detail?: DetailFilter },
+		events: ReadonlyArray<Message & { detail?: DetailFilter }>,
+		target: RuleTarget,
+		opts: { name: string; retiringPolicyNames?: readonly string[] },
 	): void {
+		this.writeRulesAndPolicy(events, target, opts);
+	}
+
+	private writeRulesAndPolicy(
+		events: ReadonlyArray<Message & { detail?: DetailFilter }>,
+		target: RuleTarget,
+		opts: { name: string; retiringPolicyNames?: readonly string[] },
+	): void {
+		assert(
+			!queuesWithPolicy.has(target.queueUrl),
+			`${opts.name}: this queue already has its EventBridge policy: list every event in one subscribeAll call that keeps the first call's name`,
+		);
+		queuesWithPolicy.add(target.queueUrl);
+
 		const ruleArns = events.map((event) => {
 			const rule = new aws.cloudwatch.EventRule(`${event.name}-rule`, {
 				name: `${event.name}-rule`,
@@ -79,7 +104,7 @@ export class EventBus {
 				eventPattern: eventPatternFor({
 					source: event.source,
 					detailType: event.detailType,
-					detail: opts.detail,
+					detail: event.detail,
 				}),
 			});
 
@@ -93,22 +118,31 @@ export class EventBus {
 
 			return rule.arn;
 		});
+		const retiringPolicyNames = opts.retiringPolicyNames ?? [];
 
-		new aws.sqs.QueuePolicy(`${opts.name}-queue-policy`, {
+		const queuePolicy = {
 			queueUrl: target.queueUrl,
 			policy: pulumi
 				.all([target.queueArn, pulumi.all(ruleArns)])
 				.apply(([queueArn, arns]) => allowRulesToSend(queueArn, arns)),
-		});
+		};
+		new aws.sqs.QueuePolicy(`${opts.name}-queue-policy`, queuePolicy);
+		for (const retiringName of retiringPolicyNames) {
+			new aws.sqs.QueuePolicy(`${retiringName}-queue-policy`, queuePolicy, { retainOnDelete: true });
+		}
 
 		const ownDlq = target.ownDlq;
 		if (ownDlq) {
-			new aws.sqs.QueuePolicy(`${opts.name}-dlq-policy`, {
+			const dlqPolicy = {
 				queueUrl: ownDlq.url,
 				policy: pulumi
 					.all([ownDlq.arn, pulumi.all(ruleArns)])
 					.apply(([dlqArn, arns]) => allowRulesToSend(dlqArn, arns)),
-			});
+			};
+			new aws.sqs.QueuePolicy(`${opts.name}-dlq-policy`, dlqPolicy);
+			for (const retiringName of retiringPolicyNames) {
+				new aws.sqs.QueuePolicy(`${retiringName}-dlq-policy`, dlqPolicy, { retainOnDelete: true });
+			}
 		}
 	}
 }
