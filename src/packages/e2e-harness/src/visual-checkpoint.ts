@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { type Expect, type Page, type TestInfo, expect, test } from "@playwright/test";
+import { type Expect, type Locator, type Page, type TestInfo, expect, test } from "@playwright/test";
 import { waitForBrandFonts } from "./hermetic-cdn";
 
 export type CaptureMode = "element" | "page-from-top";
@@ -69,6 +69,42 @@ async function mixedHeightButtonRow(page: Page, target: string): Promise<string 
 
 const SCREENSHOT_OPTIONS = { animations: "disabled", caret: "hide", scale: "css" } as const;
 
+type Box = { x: number; y: number; width: number; height: number };
+
+async function waitForStableBox(input: {
+	expect: Pick<Expect, "poll">;
+	page: Page;
+	selector: string;
+}): Promise<Box> {
+	let previousBox = "";
+	let settledBox: Box | undefined;
+	await input.expect
+		.poll(async () => {
+			settledBox = await measuredBox(input.page, input.selector);
+			const current = JSON.stringify(settledBox);
+			const stable = current === previousBox;
+			previousBox = current;
+			return stable;
+		})
+		.toBe(true);
+	assert.ok(settledBox, `"${input.selector}" must be measured before its box counts as stable`);
+	return settledBox;
+}
+
+function fitsViewport(box: Box, viewport: { width: number; height: number } | null): boolean {
+	return viewport !== null && box.width <= viewport.width && box.height <= viewport.height;
+}
+
+async function renderThroughCapturePath(target: Locator): Promise<void> {
+	await target.screenshot(SCREENSHOT_OPTIONS);
+}
+
+async function restoreScroll(page: Page, scroll: { x: number; y: number }): Promise<void> {
+	await page.evaluate((position) => {
+		window.scrollTo(position.x, position.y);
+	}, scroll);
+}
+
 export function initCaptureCheckpoint(deps: {
 	expect: Pick<Expect, "poll" | "soft">;
 	testInfo: () => Pick<TestInfo, "attach" | "errors">;
@@ -105,16 +141,12 @@ export function initCaptureCheckpoint(deps: {
 				shellName: { selector: SHELL_USER_NAME_SELECTOR, text: SHELL_USER_EMAIL_PLACEHOLDER },
 			},
 		);
-		let previousBox = "";
-		await deps.expect
-			.poll(async () => {
-				const box = await measuredBox(page, checkpoint.target);
-				const current = JSON.stringify(box);
-				const stable = current === previousBox;
-				previousBox = current;
-				return stable;
-			})
-			.toBe(true);
+		const settledBox = await waitForStableBox({ expect: deps.expect, page, selector: checkpoint.target });
+		if (checkpoint.capture === "element" && !fitsViewport(settledBox, page.viewportSize())) {
+			await renderThroughCapturePath(target);
+			await restoreScroll(page, scrollLeftByAction);
+			await waitForStableBox({ expect: deps.expect, page, selector: checkpoint.target });
+		}
 		await checkpoint.geometry(page);
 		const mixedRow = await mixedHeightButtonRow(page, checkpoint.target);
 		assert.equal(
@@ -153,9 +185,7 @@ export function initCaptureCheckpoint(deps: {
 				contentType: "image/png",
 			});
 		}
-		await page.evaluate((scroll) => {
-			window.scrollTo(scroll.x, scroll.y);
-		}, scrollLeftByAction);
+		await restoreScroll(page, scrollLeftByAction);
 	};
 }
 
