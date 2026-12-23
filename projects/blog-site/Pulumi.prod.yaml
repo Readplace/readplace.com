@@ -3,6 +3,7 @@ config:
   aws:allowedAccountIds:
     - '278728209435'
   blog-site:nodeEnv: production
+  blog-site:metaEpubConversionsEnabled: "true"
   blog-site:staticBaseUrl: https://static.readplace.com
   blog-site:hutchStack: organization/hutch/prod
   blog-site:platformStack: organization/platform/prod
