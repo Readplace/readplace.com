@@ -149,6 +149,7 @@ describe("buildQueryInputs", () => {
 		for (const input of buildQueryInputs()) {
 			for (const attr of [
 				"originalUrl",
+				"displayUrl",
 				"crawlStatus",
 				"crawlFailureReason",
 				"summaryStatus",
@@ -702,6 +703,107 @@ describe("collectFailedRows", () => {
 		assert.deepEqual(
 			failed.map((row) => row.originalUrl),
 			["https://site.test/#posts/some-article", "email://inbox/reader-1/issue-1"],
+		);
+	});
+});
+
+describe("collectFailedRows — landed address and private conversations", () => {
+	const crawlFailed = {
+		crawlStatus: "failed",
+		crawlFailureReason: "boom",
+		summaryStatus: "skipped",
+		savedAt: "2026-05-10T00:00:00.000Z",
+	};
+	const unreadableCapture = '{"kind":"capture-unreadable","detail":"no readable capture"}';
+
+	it("does not report a link that landed on a profile address, and reports one that landed on a homepage or has no landed address", async () => {
+		const { client } = createIndexClient({
+			[CRAWL_STATUS_INDEX]: [
+				[
+					{
+						...crawlFailed,
+						url: "click.letter.test/a",
+						originalUrl: "https://click.letter.test/a",
+						displayUrl: "https://site.test/@someone",
+					},
+					{
+						...crawlFailed,
+						url: "click.letter.test/b",
+						originalUrl: "https://click.letter.test/b",
+						displayUrl: "https://site.test/",
+					},
+					{
+						...crawlFailed,
+						url: "click.letter.test/c",
+						originalUrl: "https://click.letter.test/c",
+						displayUrl: null,
+					},
+				],
+			],
+		});
+		const failed = await collect(client);
+		assert.deepEqual(
+			failed.map((row) => row.originalUrl),
+			["https://click.letter.test/b", "https://click.letter.test/c"],
+		);
+	});
+
+	it("reports a private conversation only when the reader's own capture was unreadable", async () => {
+		const { client } = createIndexClient({
+			[CRAWL_STATUS_INDEX]: [
+				[
+					{ ...crawlFailed, url: "chatgpt.com/c/one", originalUrl: "https://chatgpt.com/c/one" },
+					{
+						...crawlFailed,
+						url: "chatgpt.com/c/two",
+						originalUrl: "https://chatgpt.com/c/two",
+						crawlFailureReason: unreadableCapture,
+					},
+					{
+						...crawlFailed,
+						url: "chatgpt.com/c/three",
+						originalUrl: "https://chatgpt.com/c/three",
+						crawlFailureReason: '{"kind":"blocked","cause":"edge-block"}',
+					},
+					{
+						...crawlFailed,
+						url: "site.test/@someone",
+						originalUrl: "https://site.test/@someone",
+						crawlFailureReason: unreadableCapture,
+					},
+				],
+			],
+		});
+		const failed = await collect(client);
+		assert.deepEqual(
+			failed.map((row) => row.originalUrl),
+			["https://chatgpt.com/c/two"],
+		);
+	});
+
+	it("reports a summary failure at a page in each later address category", async () => {
+		const addresses = [
+			"https://site.test/?_bhlid=abc",
+			"https://chatgpt.com/c/one",
+			"https://someletter.substack.com/t/some-tag",
+			"https://site.test/@someone",
+			"https://www.facebook.com/someshop",
+		];
+		const { client } = createIndexClient({
+			[SUMMARY_STATUS_INDEX]: [
+				addresses.map((address) => ({
+					url: address.slice("https://".length),
+					originalUrl: address,
+					crawlStatus: "ready",
+					summaryStatus: "failed",
+					savedAt: "2026-05-10T00:00:00.000Z",
+				})),
+			],
+		});
+		const failed = await collect(client);
+		assert.deepEqual(
+			failed.map((row) => row.axes),
+			addresses.map(() => ["summary-failed"]),
 		);
 	});
 });

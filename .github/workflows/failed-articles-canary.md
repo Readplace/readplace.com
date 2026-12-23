@@ -13,18 +13,31 @@ Only articles with a recorded full-processing admission for the latest attempt q
 
 ## Address categories
 
-A crawl failure is not reported when the address the reader submitted is in one of four categories. Each rule holds for any article, so a page of one of these kinds needs no pattern and no exact key. The owner approved them on 23 December 2026, when 54 of the 406 exact keys were single homepages and subscribe pages.
+A crawl failure is not reported when the address the reader submitted is in one of eight categories. Two of them, Profile address and Account page, also read the address the link was found to lead to. Each rule holds for any article, so a page of one of these kinds needs no pattern and no exact key. The owner approved the first four on 23 December 2026, when 54 of the 406 exact keys were single homepages and subscribe pages. Later that day the owner approved the last four and the newsletter click IDs in the Homepage rule, when 25 of the remaining 331 keys were such pages.
 
 | Category | An address is in it when | Why its crawl failure is not reported |
 |---|---|---|
-| Homepage | The path is `/`, every query parameter is a `utm_` campaign tag, and the fragment holds no `/` | It is a site's front page, not one article, so a failed crawl of it loses no article |
+| Homepage | The path is `/`, every query parameter is a `utm_` campaign tag or a newsletter click ID (`_bhlid`, `embedding_publication_id`), and the fragment holds no `/` | It is a site's front page, not one article, so a failed crawl of it loses no article |
 | Subscribe, sign-in or sign-up page | A path segment is exactly `subscribe`, `login`, `signin`, `sign-in`, `signup`, `sign-up` or `register`, and the query carries no other page's address | The page is a form, not an article |
 | Refused address | The product's save validator refuses it: a private-network or loopback host, a scheme other than `http` or `https`, or a malformed host | No crawl can reach it, and a new save of it is refused |
 | Signed storage link | The query carries an S3 or CloudFront signature and its expiry | The storage host refuses the link once the signature lapses, and a recrawl fetches the same link |
+| Private conversation | The address is `chatgpt.com/c/` and an ID, or `t.me/c/` or `telegram.me/c/` and a number | Only someone signed in to that conversation can open it, so no crawl can read it |
+| Substack tag or section list | The host is one name under `substack.com`, and the whole path is `/t/` or `/s/` and one segment | It is a list of posts, not one article |
+| Profile address | The whole path is `/@` and a name of letters, digits, `_` and `.`, on any site, and the fragment holds no `/` | It is an account's profile, not one article |
+| Account page on Facebook, Instagram or Pinterest | The host is `facebook.com`, `instagram.com` or `pinterest.com`, with or without `www.` or `m.`, or Pinterest with a two-letter country prefix, such as `uk.pinterest.com`. The whole path is one account name, and the fragment holds no `/` | It is an account's page, not one article |
 
 - The category is read from the submitted address (`originalUrl`), not from the stored key. The key drops a fragment and a newsletter issue's scheme, so it can look like a homepage or a refused address when the submitted address is neither.
-- A category leaves out the crawl failure only. A summary failure on a page whose crawl succeeded is still reported: 790 readable production rows were in a category on 23 December 2026.
-- These stay reported: a newsletter issue; a homepage whose fragment holds a route, such as `#posts/some-article`; a sign-in address whose query carries another page's address, such as a return link to an article.
+- Profile address and Account page also read the landed address (`displayUrl`), where the link's redirects ended. It counts only when its host differs from the submitted host, not counting a leading `www.` or `m.`. 12 of the 25 keys were newsletter links that led to such a page. The row does not hold the steps in between, so a link that reached a post and was then sent on to the account's page is left out too.
+- One path segment on Facebook, Instagram or Pinterest is not an account name when it holds no letter, is one of the sites' own page names, such as `watch`, `reels` or `groups`, or ends in `.php`, `.htm`, `.html`, `.asp` or `.aspx`. It is not one either when the query names a post or another page (`story_fbid`, `fbid`, `v`, `id`, `next`, `u` or `url`). The letter matters because a Page post's [permalink](https://developers.facebook.com/documentation/pages-api/posts) is `facebook.com/` and the post's number.
+- A private conversation stays reported when the failure is the reader's own capture being unreadable (`capture-unreadable`). The capture is the one copy that can be read, so that failure is ours to fix.
+- A category leaves out the crawl failure only. A summary failure on a page whose crawl succeeded is still reported: 871 readable production rows were in one of the eight categories on 23 December 2026.
+- These stay reported:
+  - a newsletter issue
+  - a homepage, profile or account address whose fragment holds a route, such as `#posts/some-article`
+  - a sign-in address whose query carries another page's address, such as a return link to an article
+  - a `/@` address whose name holds a hyphen or a comma, such as an article at `/@team-some-article` or a map position, on any site other than Facebook, Instagram and Pinterest
+  - an account name on another Facebook or Pinterest host, such as `business.pinterest.com/some-name`
+  - a link that only led to a page in one of the other six categories
 - The rules are in the canary package's module that names the categories. Grep its non-test scripts for `subscribe-or-sign-in-page`.
 
 ## Exact-key exceptions

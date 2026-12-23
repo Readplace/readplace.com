@@ -25,6 +25,7 @@ import { isExcluded } from "./exclude-patterns";
 const FailedArticleRow = z.object({
 	url: z.string(),
 	originalUrl: dynamoField(z.string()),
+	displayUrl: dynamoField(z.string()),
 	/* Required (not dynamoField): the `attribute_exists(...) AND <> :pending`
 	 * filter only returns rows where both axes are present and terminal. */
 	crawlStatus: CrawlStatusSchema,
@@ -61,7 +62,7 @@ export function buildQueryInputs() {
 	};
 	const shared = {
 		ProjectionExpression:
-			"originalUrl, #u, crawlStatus, crawlFailureReason, " +
+			"originalUrl, displayUrl, #u, crawlStatus, crawlFailureReason, " +
 			"summaryStatus, summaryFailureReason, contentFetchedAt, savedAt, " +
 			"fullCrawlRequestedAt, resolutionOnViewClaimedAt",
 		ExpressionAttributeNames: { "#u": "url" },
@@ -92,6 +93,18 @@ function isNotFound(reason: CrawlFailureReason | undefined): boolean {
 	return reason !== undefined && reason.kind === "not-found";
 }
 
+function isInAddressCategory(crawl: {
+	submitted: string;
+	landed: string | undefined;
+	reason: CrawlFailureReason | undefined;
+}): boolean {
+	const category = addressCategory({ submitted: crawl.submitted, landed: crawl.landed });
+	if (category === "private-conversation") {
+		return crawl.reason === undefined || crawl.reason.kind !== "capture-unreadable";
+	}
+	return category !== undefined;
+}
+
 function classifyAxes(row: z.infer<typeof FailedArticleRow>, effectiveUrl: string): {
 	axes: FailedAxis[];
 	reasons: Partial<Record<FailedAxis, string>>;
@@ -103,7 +116,7 @@ function classifyAxes(row: z.infer<typeof FailedArticleRow>, effectiveUrl: strin
 		classifyCrawlOutcome(row.crawlStatus) === "error" &&
 		!isSpendCappedBlock(crawlReason) &&
 		!isNotFound(crawlReason) &&
-		addressCategory(effectiveUrl) === undefined
+		!isInAddressCategory({ submitted: effectiveUrl, landed: row.displayUrl, reason: crawlReason })
 	) {
 		axes.push("crawl-failed");
 		if (row.crawlFailureReason !== undefined) reasons["crawl-failed"] = row.crawlFailureReason;
