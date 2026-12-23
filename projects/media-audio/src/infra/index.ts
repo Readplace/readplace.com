@@ -33,7 +33,7 @@ const articlesTableName = config.require("articlesTableName");
 const articlesTableArn = config.require("articlesTableArn");
 const transcribeDailyBudgetUsd = config.require("transcribeDailyBudgetUsd");
 
-const eventBus = EventBus.fromPlatformStack(config);
+const eventBus: EventBus = EventBus.fromPlatformStack(config);
 
 const failuresDlq = new SharedDlq(MEDIA_AUDIO_FAILURES_DLQ, {
 	alertEmailDLQEntry: alertEmail,

@@ -295,7 +295,7 @@ new aws.s3.BucketObject("content-media-robots-txt", {
 
 const deepseekApiKey = pulumi.secret(requireEnv("DEEPSEEK_API_KEY"));
 
-const eventBus = EventBus.fromPlatformStack(config);
+const eventBus: EventBus = EventBus.fromPlatformStack(config);
 
 // --- Queues ---
 

@@ -8,6 +8,12 @@ export type RuleTarget = Pick<SqsBackedLambda, "queueArn" | "queueUrl" | "dlqArn
 
 type Message = { name: string; source: string; detailType: string };
 
+type PolicyWritten = { readonly __eventBridgePolicy: "written" };
+
+type OnlyForAQueueWithoutPolicy<T> = T extends PolicyWritten
+	? { "this queue already has its EventBridge policy: list every event in one subscribeAll call that keeps the first call's name": never }
+	: unknown;
+
 const queuesWithPolicy = new WeakSet<RuleTarget["queueUrl"]>();
 
 export class EventBus {
@@ -65,11 +71,11 @@ export class EventBus {
 		});
 	}
 
-	subscribe(
-		event: Message,
-		target: RuleTarget,
+	subscribe<T extends RuleTarget>(
+		event: Message & OnlyForAQueueWithoutPolicy<T>,
+		target: T,
 		opts?: { name?: string; detail?: DetailFilter },
-	): void {
+	): asserts target is T & PolicyWritten {
 		const base = opts?.name ?? event.name;
 		this.writeRulesAndPolicy(
 			[{ name: base, source: event.source, detailType: event.detailType, detail: opts?.detail }],
@@ -78,11 +84,11 @@ export class EventBus {
 		);
 	}
 
-	subscribeAll(
-		events: ReadonlyArray<Message & { detail?: DetailFilter }>,
-		target: RuleTarget,
+	subscribeAll<T extends RuleTarget>(
+		events: ReadonlyArray<Message & { detail?: DetailFilter }> & OnlyForAQueueWithoutPolicy<T>,
+		target: T,
 		opts: { name: string; retiringPolicyNames?: readonly string[] },
-	): void {
+	): asserts target is T & PolicyWritten {
 		this.writeRulesAndPolicy(events, target, opts);
 	}
 

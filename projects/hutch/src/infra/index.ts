@@ -337,7 +337,7 @@ const staticAssets = new HutchStaticAssets("hutch-static", {
 	sourceDir: resolve(__dirname, "../../static-assets"),
 });
 
-const eventBus = EventBus.fromPlatformStack(config);
+const eventBus: EventBus = EventBus.fromPlatformStack(config);
 const ssrEdgeSecret = ssrEdgeSecretFromPlatformStack(config);
 
 // The web Lambda builds initCrawlFetch (article/thumbnail crawls, stale-check

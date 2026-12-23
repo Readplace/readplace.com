@@ -141,6 +141,7 @@ describe("EventBus", () => {
 		const subscribeAgain = (queue: RuleTarget) => eventBus.subscribeAll([ReleaseHeldUpload], queue, { name: "media-release" });
 
 		assert.throws(
+			// @ts-expect-error
 			() => eventBus.subscribe(ReleaseHeldUpload, target),
 			/release-held-upload: this queue already has its EventBridge policy: list every event in one subscribeAll call that keeps the first call's name/,
 		);

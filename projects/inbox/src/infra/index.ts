@@ -145,7 +145,7 @@ const inboxStorage = new InboxStorage("inbox-storage", {
 	},
 });
 
-const eventBus = EventBus.fromPlatformStack(config);
+const eventBus: EventBus = EventBus.fromPlatformStack(config);
 
 // receiveEmailLambda and crawlEmailLinkPreviewLambda both build initCrawlFetch,
 // whose last-resort leg spawns curl_chrome131 from this layer. Without it a
