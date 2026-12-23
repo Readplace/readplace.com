@@ -521,3 +521,20 @@ The owner approved the six rules that ten voters had accepted in the second pass
 - Exact keys went from 335, after the four added from #1690, to 310. The secret was replaced at 14:12Z, after CI passed on main. A read-only run of the merged code against production a few seconds earlier reported the same 5 rows with either list, the 5 on [#1691](https://github.com/Readplace/readplace.com/issues/1691).
 - Both YouTube rows were recrawled at 14:12Z, once the rule was deployed. Each stored `not-found` with HTTP 404 within 16 seconds. The reader's page had said that the article could not be loaded; it now says that the page no longer exists, and opening it no longer starts a crawl. A read-only run at 14:13Z then reported 3 rows: the PDF host, the archive short link and the blocked row.
 - The owner set aside, for now, using a Web Archive copy when the saved link itself leads to one, so the archive short link stays reported.
+
+## 23 December 2026, third pass over the 316 exclusions left
+
+The owner asked for the 310 keys and 6 patterns still in place to be judged again, category by category. One hundred agents voted: five on each of 16 groups, then twenty more on the exclusions that stayed doubtful. A verdict needed four of five votes. No exclusion was changed and no article was recovered.
+
+| Verdict | Exclusions |
+|---|---|
+| Right to hide | 214 |
+| The text exists: already stored 15, loads today 14, missed by our parser 5 | 34 |
+| May be readable: no route has refused it for good, and nobody has seen the text | 64 |
+| Not settled: one site's own book reader, a story to some voters and a book viewer to others | 3 |
+| Cannot tell | 1 |
+
+- The owner decided two things the same day. The 114 articles behind the 83 exclusions that the second pass would report again are not recrawled, and those exclusions stay. No members-only failure is built for Archive of Our Own stories.
+- 33 verdicts differ from the second pass: 22 moved to readable, 7 to hidden and 4 to unclear. That pass read the failure record and the page as it answers today. This one also read the copies production keeps of the pages it received, which 281 of the 356 hidden articles have. The first five voters had left 43 exclusions undecided; with those copies and further votes, 39 were settled.
+- The step that shortens a page for the content judge drops everything after one surplus closing `div` tag, because that tag closes the container the step adds around the page. Of 832 kept pages behind failed saves, 5 lost real text this way, and one story went from 9,368 words to 18. It was not fixed when this was written: the owner had not decided.
+- The subscription-publisher pattern hides 33 qualifying failures. 4 load in full today, 12 are pages of one newspaper that refused us, and 17 stop at a paywall or a short preview.
