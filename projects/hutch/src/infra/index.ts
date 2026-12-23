@@ -1610,7 +1610,7 @@ eventBus.subscribeAll(
 		ReleaseHeldUploadCommand,
 	],
 	mediaReleaseWithSQS,
-	{ name: "hutch-media-release", retiringPolicyNames: ["release-held-upload"] },
+	{ name: "hutch-media-release" },
 );
 
 const settleMediaFailureDynamodb = new DynamoDBAccess("settle-media-failure-dynamodb", {

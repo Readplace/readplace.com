@@ -185,30 +185,4 @@ describe("EventBus", () => {
 		});
 		assert.equal(inputsOf(resources, "media-release-dlq-policy").queueUrl, OWN_DLQ_URL);
 	});
-
-	it("keeps a retiring subscription's policies declared with the merged policy, so neither write narrows the queue", async () => {
-		const resources = recordResources();
-
-		const eventBus: EventBus = bus();
-		eventBus.subscribeAll([LinkDequeued, ReleaseHeldUpload], queueWithOwnDlq(), {
-			name: "hutch-media-release",
-			retiringPolicyNames: ["release-held-upload"],
-		});
-		await resourcesRegistered(resources, 8);
-
-		assert.deepEqual(namesOfType(resources, "aws:sqs/queuePolicy:QueuePolicy"), [
-			"hutch-media-release-dlq-policy",
-			"hutch-media-release-queue-policy",
-			"release-held-upload-dlq-policy",
-			"release-held-upload-queue-policy",
-		]);
-		assert.deepEqual(
-			inputsOf(resources, "release-held-upload-queue-policy"),
-			inputsOf(resources, "hutch-media-release-queue-policy"),
-		);
-		assert.deepEqual(
-			inputsOf(resources, "release-held-upload-dlq-policy"),
-			inputsOf(resources, "hutch-media-release-dlq-policy"),
-		);
-	});
 });

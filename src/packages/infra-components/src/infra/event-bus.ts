@@ -87,7 +87,7 @@ export class EventBus {
 	subscribeAll<T extends RuleTarget>(
 		events: ReadonlyArray<Message & { detail?: DetailFilter }> & OnlyForAQueueWithoutPolicy<T>,
 		target: T,
-		opts: { name: string; retiringPolicyNames?: readonly string[] },
+		opts: { name: string },
 	): asserts target is T & PolicyWritten {
 		this.writeRulesAndPolicy(events, target, opts);
 	}
@@ -95,7 +95,7 @@ export class EventBus {
 	private writeRulesAndPolicy(
 		events: ReadonlyArray<Message & { detail?: DetailFilter }>,
 		target: RuleTarget,
-		opts: { name: string; retiringPolicyNames?: readonly string[] },
+		opts: { name: string },
 	): void {
 		assert(
 			!queuesWithPolicy.has(target.queueUrl),
@@ -124,7 +124,6 @@ export class EventBus {
 
 			return rule.arn;
 		});
-		const retiringPolicyNames = opts.retiringPolicyNames ?? [];
 
 		const queuePolicy = {
 			queueUrl: target.queueUrl,
@@ -133,9 +132,6 @@ export class EventBus {
 				.apply(([queueArn, arns]) => allowRulesToSend(queueArn, arns)),
 		};
 		new aws.sqs.QueuePolicy(`${opts.name}-queue-policy`, queuePolicy);
-		for (const retiringName of retiringPolicyNames) {
-			new aws.sqs.QueuePolicy(`${retiringName}-queue-policy`, queuePolicy, { retainOnDelete: true });
-		}
 
 		const ownDlq = target.ownDlq;
 		if (ownDlq) {
@@ -146,9 +142,6 @@ export class EventBus {
 					.apply(([dlqArn, arns]) => allowRulesToSend(dlqArn, arns)),
 			};
 			new aws.sqs.QueuePolicy(`${opts.name}-dlq-policy`, dlqPolicy);
-			for (const retiringName of retiringPolicyNames) {
-				new aws.sqs.QueuePolicy(`${retiringName}-dlq-policy`, dlqPolicy, { retainOnDelete: true });
-			}
 		}
 	}
 }
