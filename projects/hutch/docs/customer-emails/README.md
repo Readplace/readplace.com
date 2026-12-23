@@ -774,7 +774,7 @@ Trigger chain:
 5. startTrial writes the trialing row last. That write clears trialReminderEmailSentAt and the pay-digest marker, so a reopened trial gets its own reminder `projects/hutch/src/runtime/providers/subscription-providers/dynamodb-subscription-writes.ts:58`
 6. When the schedule fires, the rule send-trial-feedback-email-command-rule forwards the command to send-trial-feedback-email-q, which invokes the send-trial-feedback-email-handler Lambda one message at a time `projects/hutch/src/infra/index.ts:1264`
 7. The handler sends kind "reminder" to processReminder, which reads the subscription row and the email address again and runs the guards `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:82`
-8. processReminder counts the reader's saves, renders the email and sends it through Resend behind the reserved-domain filter. It then sets trialReminderEmailSentAt `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:327`
+8. processReminder counts the reader's own saves, renders the email and sends it through Resend behind the reserved-domain filter. It then sets trialReminderEmailSentAt `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:327`
 
 Sent only when:
 
@@ -812,7 +812,7 @@ Not sent when:
 - A reserved-domain drop returns normally, so the handler still sets trialReminderEmailSentAt `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:338`
 - The recipient is the stored login email, lowercased and trimmed when the account was created, not exactly as the reader typed it `projects/hutch/src/runtime/providers/auth/dynamodb-auth.ts:200`
 - Sign in with Apple accounts get it at whatever address Apple returned, which can be a @privaterelay.appleid.com relay address `projects/hutch/src/runtime/web/auth/apple-auth.page.ts:325`
-- The save count is a COUNT over all of the reader's saves, read and unread, with no status filter `src/packages/article-store/src/dynamodb-saved-article-store.ts:533`
+- The save count covers every article in the reader's library, read and unread, except the ones Readplace added itself (the Hacker News starter picks and founder seeds) `projects/hutch/src/runtime/domain/engagement/intentional-save.ts`
 - The charge reminder uses the same trialReminderEmailSentAt marker and is skipped when the marker is set, and becoming active does not clear it. They do conflict: the 48 hours 5 minutes check runs only when Checkout starts, so a reader who starts Checkout with at least that much left and finishes it after this reminder went out keeps the trial and gets a charge-reminder schedule, but that charge reminder is skipped and the reader is charged at trial end with no pre-charge notice (see the Pre-charge reminder's observations) `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:380`
 - Local dev uses an in-memory scheduler that records schedules and never fires them, so the email is never sent locally `projects/hutch/src/runtime/providers/dev-providers.ts:171`
 
@@ -848,9 +848,9 @@ Content variants:
 
 | Variant | Shown when |
 |---|---|
-| default | The reader has 2 or more saves, read or unread. The first paragraph ends "your account moves to the free plan: the N articles you've saved stay, and you can keep saving within daily limits." |
-| one-saved-article | The reader has exactly 1 save. The plural form turns singular: "the 1 article you've saved stays, and you can keep saving within daily limits." |
-| no-saved-articles | The reader has no saves. The first paragraph ends "your account moves to the free plan, and you can keep saving within daily limits." |
+| default | The reader has 2 or more saves of their own, read or unread. The first paragraph ends "your account moves to the free plan: the N articles you've saved stay, and you can keep saving within daily limits." |
+| one-saved-article | The reader has exactly 1 save of their own. The plural form turns singular: "the 1 article you've saved stays, and you can keep saving within daily limits." |
+| no-saved-articles | The reader has no saves of their own. The first paragraph ends "your account moves to the free plan, and you can keep saving within daily limits." |
 
 ### Example
 
@@ -915,9 +915,12 @@ Subject: **your Readplace trial ends in 2 days** · To: `sam.reader@gmail.com`
   "findArticlesByUserQuery": {
     "userId": "9f3c2a71e4b84d0c8a5e17b6d2f04c93",
     "excludeContent": true,
-    "includeTotal": true
+    "sort": "savedAt",
+    "order": "desc",
+    "pageSize": 50,
+    "page": 1
   },
-  "savedArticlesTotal": 17,
+  "ownSavedArticles": 17,
   "trialReminderEmailSentAtAfter": "2026-10-05T07:42:19.273Z",
   "handlerLogs": [
     "info: [send-trial-feedback-email] reminder sent"
@@ -995,9 +998,12 @@ Subject: **your Readplace trial ends in 2 days** · To: `sam.reader@gmail.com`
   "findArticlesByUserQuery": {
     "userId": "2d7e90b4c1a64f38b5e3a8c0f6d21e57",
     "excludeContent": true,
-    "includeTotal": true
+    "sort": "savedAt",
+    "order": "desc",
+    "pageSize": 50,
+    "page": 1
   },
-  "savedArticlesTotal": 1,
+  "ownSavedArticles": 1,
   "trialReminderEmailSentAtAfter": "2026-10-05T14:05:52.273Z",
   "handlerLogs": [
     "info: [send-trial-feedback-email] reminder sent"
@@ -1011,7 +1017,7 @@ Subject: **your Readplace trial ends in 2 days** · To: `sam.reader@gmail.com`
 
 Exact HTML body: [`html/trial-reminder--one-saved-article.html`](html/trial-reminder--one-saved-article.html)
 
-#### `no-saved-articles` — A trialist with no saves. The first paragraph ends "your account moves to the free plan, and you can keep saving within daily limits."
+#### `no-saved-articles` — A trialist with no saves of their own. The first paragraph ends "your account moves to the free plan, and you can keep saving within daily limits."
 
 Subject: **your Readplace trial ends in 2 days** · To: `sam.reader@gmail.com`
 
@@ -1072,9 +1078,12 @@ Subject: **your Readplace trial ends in 2 days** · To: `sam.reader@gmail.com`
   "findArticlesByUserQuery": {
     "userId": "b61f0a3d8e2c47c59d14e7a20c8f3b6e",
     "excludeContent": true,
-    "includeTotal": true
+    "sort": "savedAt",
+    "order": "desc",
+    "pageSize": 50,
+    "page": 1
   },
-  "savedArticlesTotal": 0,
+  "ownSavedArticles": 0,
   "trialReminderEmailSentAtAfter": "2026-10-05T21:17:04.273Z",
   "handlerLogs": [
     "info: [send-trial-feedback-email] reminder sent"
@@ -1783,7 +1792,7 @@ Not sent when:
 
 **Timing:** The one-shot schedule fires exactly 3 days (259,200,000 ms) after the subscription-events Lambda processes SubscriptionCancelled, as an EventBridge Scheduler at() in UTC to the whole second with no flexible window `projects/hutch/src/runtime/schedule-trial-feedback-email/schedule-trial-feedback-email-handler.ts:19`. For both trial paths that is normally trialEndsAt + 1 hour + 3 days, which for an unextended 14-day trial is signup + 17 days 1 hour (captured: signup 2026-09-18T14:22:08Z, cancellation final 2026-10-02T15:22:09Z, sent 2026-10-05T15:22:10Z).
 
-**If sending fails:** Each record runs in its own try/catch; a Resend, DynamoDB or missing-total error fails only that record, which SQS retries after the 60-second visibility timeout up to 3 receives before moving it to the queue's DLQ, whose CloudWatch alarm emails readplace+devops@readplace.com in prod `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:99`. The email is sent before the trialFeedbackEmailSentAt marker is written, so a failure between the two steps sends again on retry with the idempotency key `trial-feedback/<userId>`. Within Resend's 24-hour key window that replay sends no second copy, and a key Resend refuses as reused with another payload counts as sent. Only a redrive more than 24 hours later can send a second copy.
+**If sending fails:** Each record runs in its own try/catch; a Resend or DynamoDB error fails only that record, which SQS retries after the 60-second visibility timeout up to 3 receives before moving it to the queue's DLQ, whose CloudWatch alarm emails readplace+devops@readplace.com in prod `projects/hutch/src/runtime/send-trial-feedback-email/send-trial-feedback-email-handler.ts:99`. The email is sent before the trialFeedbackEmailSentAt marker is written, so a failure between the two steps sends again on retry with the idempotency key `trial-feedback/<userId>`. Within Resend's 24-hour key window that replay sends no second copy, and a key Resend refuses as reused with another payload counts as sent. Only a redrive more than 24 hours later can send a second copy.
 
 <details><summary>Edge cases</summary>
 

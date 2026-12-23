@@ -76,6 +76,14 @@ function buildAutomationSavesHeldBody(
 	});
 }
 
+const HN_PICK: SaveProvenance = {
+	kind: "hn-suggestion",
+	campaignId: "hn-starter-v1",
+	snapshotAt: "2026-06-01T00:00:00.000Z",
+	hnItemId: 1,
+	rank: 1,
+};
+
 function libraryOf(saves: readonly SaveProvenance[]): FindArticlesByUser {
 	return async (query) => {
 		const store = initInMemoryArticleStore();
@@ -462,19 +470,12 @@ describe("send-trial-feedback-email handler", () => {
 	});
 
 	it("counts the reader's own saves, not the articles Readplace added", async () => {
-		const pick: SaveProvenance = {
-			kind: "hn-suggestion",
-			campaignId: "hn-starter-v1",
-			snapshotAt: "2026-06-01T00:00:00.000Z",
-			hnItemId: 1,
-			rank: 1,
-		};
 		const subject = buildSubject({
 			findArticlesByUser: libraryOf([
 				{ kind: "web" },
 				{ kind: "import" },
 				{ kind: "founder-seed" },
-				...Array.from({ length: 10 }, () => pick),
+				...Array.from({ length: 10 }, () => HN_PICK),
 			]),
 		});
 		await seedCancelledTrial(subject.providers);
@@ -892,32 +893,39 @@ describe("send-trial-feedback-email handler", () => {
 			assert.ok(sent.text.includes("your account moves to the free plan, and you can keep saving within daily limits."));
 		});
 
-		it("reports a batch item failure, and sends nothing, when the store answers the includeTotal query without a total", async () => {
+		it("counts the reader's own saves, not the articles Readplace added", async () => {
 			const subject = buildSubject({
-				findArticlesByUser: async () => ({
-					articles: [],
-					hasMore: false,
-					page: 1,
-					pageSize: 20,
-				}),
-			});
-			await subject.providers.upsertTrialing({ userId: USER_ID, trialEndsAt: "2026-06-06T10:00:00.000Z" });
-
-			const result = await subject.handler(
-				buildSqsEvent([
-					{ messageId: "msg-no-total", body: buildReminderBody(USER_ID) },
+				findArticlesByUser: libraryOf([
+					{ kind: "web" },
+					{ kind: "import" },
+					{ kind: "founder-seed" },
+					...Array.from({ length: 10 }, () => HN_PICK),
 				]),
+			});
+			await seedFutureTrial(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([{ messageId: "msg-rem-picks", body: buildReminderBody(USER_ID) }]),
 				buildLambdaContext(),
 				() => {},
 			);
 
-			assert(result);
-			assert.equal(result.batchItemFailures.length, 1);
-			assert.equal(result.batchItemFailures[0].itemIdentifier, "msg-no-total");
-			assert.equal(subject.email.getSentEmails().length, 0);
-			const row = await subject.providers.findByUserId(USER_ID);
-			assert(row);
-			assert.equal(row.trialReminderEmailSentAt, undefined);
+			const sent = subject.email.getSentEmails()[0];
+			assert.ok(sent.text?.includes("the 2 articles you've saved stay"));
+		});
+
+		it("tells a reader whose library holds only Readplace's picks what the free plan keeps, claiming no saves", async () => {
+			const subject = buildSubject({ findArticlesByUser: libraryOf([HN_PICK]) });
+			await seedFutureTrial(subject.providers);
+
+			await subject.handler(
+				buildSqsEvent([{ messageId: "msg-rem-only-picks", body: buildReminderBody(USER_ID) }]),
+				buildLambdaContext(),
+				() => {},
+			);
+
+			const sent = subject.email.getSentEmails()[0];
+			assert.ok(sent.text?.includes("your account moves to the free plan, and you can keep saving within daily limits."));
 		});
 
 		it("a body WITHOUT kind still runs the feedback path (backward compatible)", async () => {

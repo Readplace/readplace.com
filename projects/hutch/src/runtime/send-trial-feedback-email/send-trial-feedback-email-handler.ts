@@ -4,7 +4,6 @@ import type {
 	SQSBatchResponse,
 	SQSEvent,
 } from "aws-lambda";
-import assert from "node:assert";
 import type { UserId } from "@packages/domain/user";
 import { initSqsRecordHandler } from "@packages/infra-components/runtime";
 import { SendTrialFeedbackEmailCommand, type SendTrialFeedbackEmailDetail } from "@packages/infra-components";
@@ -141,6 +140,14 @@ async function sendUnlessKeyReused(
 	}
 }
 
+async function countReadersOwnSaves(
+	userId: UserId,
+	deps: { findArticlesByUser: FindArticlesByUser },
+): Promise<number> {
+	const saves = await readSaves({ userId, order: "desc", keepReading: () => true }, deps);
+	return saves.filter((save) => !isAddedByReadplace(save)).length;
+}
+
 async function processCommand(
 	userId: UserId,
 	deps: SendTrialFeedbackEmailDeps,
@@ -192,8 +199,7 @@ async function processCommand(
 		return;
 	}
 
-	const saves = await readSaves({ userId, order: "desc", keepReading: () => true }, deps);
-	const savedArticlesCount = saves.filter((save) => !isAddedByReadplace(save)).length;
+	const savedArticlesCount = await countReadersOwnSaves(userId, deps);
 
 	const component = TrialFeedbackEmail({
 		locale: emailLocaleOf(contact),
@@ -375,17 +381,12 @@ async function processReminder(
 	const email = contact.email;
 	const locale = emailLocaleOf(contact);
 
-	const { total } = await deps.findArticlesByUser({
-		userId,
-		excludeContent: true,
-		includeTotal: true,
-	});
-	assert(total !== undefined, "includeTotal query must return a total");
+	const savedArticlesCount = await countReadersOwnSaves(userId, deps);
 
 	const component = TrialReminderEmail({
 		locale,
 		founderAvatarUrl: deps.founderAvatarUrl,
-		savedArticlesCount: total,
+		savedArticlesCount,
 		ctaUrl: emailTrackedUrl({ url: new URL("/account", deps.appOrigin), source: "trial-reminder", campaign: "trial-preexpiry", content: "subscribe" }),
 	});
 
@@ -415,7 +416,7 @@ async function processReminder(
 	await deps.markTrialReminderEmailSent({ userId, sentAt });
 	deps.logger.info("[send-trial-feedback-email] reminder sent", {
 		userId,
-		savedArticlesCount: total,
+		savedArticlesCount,
 		sentAt,
 	});
 }
