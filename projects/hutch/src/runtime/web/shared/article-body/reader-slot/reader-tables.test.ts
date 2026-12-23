@@ -345,6 +345,22 @@ describe("describeReaderTables", () => {
 		assert.equal(describeReaderTables(html, { layout: "article" }), html);
 	});
 
+	it("returns markup without tables or reader attributes as the same text, attribute entities included", () => {
+		const html = '<p title="AT&amp;amp;T">Hello<br></p>';
+
+		assert.equal(describeReaderTables(html, { layout: "article" }), html);
+	});
+
+	it("removes a captured label from markup that holds no table", () => {
+		assert.equal(described('<p data-label="x">p</p>').querySelectorAll("[data-label]").length, 0);
+	});
+
+	it.each(["<TABLE>", "<table\n>", "<table class=x>"])("describes a table that opens as %j", (open) => {
+		const table = firstTable(described(`${open}<tr><th>Plan</th><th>Price</th></tr><tr><td>Basic</td><td>Free</td></tr></table>`));
+
+		assert.equal(firstBodyCell(table).getAttribute("data-label"), "Plan");
+	});
+
 	it("estimates the hostile e2e fixture: the wide table does not fit, the split-bodies and row-header tables do", () => {
 		const headings = ["checksum", "artefact", "platform", "toolchain", "size", "built", "signer", "status"];
 		const row = [

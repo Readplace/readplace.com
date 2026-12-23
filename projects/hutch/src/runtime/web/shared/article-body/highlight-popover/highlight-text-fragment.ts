@@ -1,4 +1,5 @@
 import type { TextRange } from "@packages/domain/article/highlight";
+import { foldForSearch } from "./fold-for-search";
 
 const SHORT_QUOTE_WORDS = 12;
 const TERM_WORDS = 6;
@@ -9,13 +10,6 @@ interface FragmentTerms {
 	start: string;
 	end: string | undefined;
 	suffix: string | undefined;
-}
-
-function foldForSearch(text: string): string {
-	return text
-		.split("")
-		.map((unit) => unit.normalize("NFD").charAt(0).toLowerCase())
-		.join("");
 }
 
 function wordsOf(text: string): string[] {

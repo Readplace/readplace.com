@@ -26,6 +26,10 @@ const ROW_GROUP_TAGS = new Set(["THEAD", "TBODY", "TFOOT"]);
 const CODE_TAGS = ["CODE", "KBD", "SAMP"];
 const LIST_TAGS = ["UL", "OL"];
 const TEXT_NODE = 3;
+const HAS_TABLE_WORK = new RegExp(
+	`<table[\\s/>]|${[READER_CELL_LABEL_ATTRIBUTE, READER_HEADER_ROW_ATTRIBUTE, READER_TABLE_FITS_ATTRIBUTE, READER_TABLE_FLOW_ATTRIBUTE].join("|")}`,
+	"i",
+);
 
 interface Budget {
 	labelHtml: number;
@@ -325,6 +329,7 @@ function flowLayoutTables(root: Element): void {
 }
 
 export function describeReaderTables(html: string, options: { layout: ReaderLayout }): string {
+	if (!HAS_TABLE_WORK.test(html)) return html;
 	const root = parseFragmentRoot(html);
 	for (const attribute of [
 		READER_CELL_LABEL_ATTRIBUTE,

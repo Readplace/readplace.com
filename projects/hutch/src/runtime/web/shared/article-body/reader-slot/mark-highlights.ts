@@ -52,25 +52,37 @@ function pageCharacters(input: {
 	text: string;
 	spans: readonly RawSpan[];
 	chunks: readonly { text: string }[];
-}): { text: string; offsets: readonly number[] } {
-	let page = "";
-	const offsets: number[] = [];
+}): { text: string; offsets: Uint32Array } {
+	const { text, spans, chunks } = input;
+	const offsets = new Uint32Array(text.length + 1);
+	const printed: string[] = [];
+	let length = 0;
+	let run: RawSpan | undefined;
 	let previous: RawSpan | undefined;
-	for (let index = 0; index < input.text.length; index++) {
-		offsets.push(page.length);
-		const character = input.text[index];
-		const span = input.spans[index];
-		if (character === "\n" || character === " ") {
-			page += character;
-			previous = undefined;
+	const printRun = () => {
+		if (run !== undefined) printed.push(chunks[run.chunk].text.slice(run.start, run.end));
+		run = undefined;
+	};
+	for (let index = 0; index < text.length; index++) {
+		offsets[index] = length;
+		const character = text[index];
+		const span = spans[index];
+		const separator = character === "\n" || character === " ";
+		if (!separator && sameSpan(previous, span)) continue;
+		previous = separator ? undefined : span;
+		const asWritten = !separator || chunks[span.chunk].text.slice(span.start, span.end) === character;
+		length += asWritten ? span.end - span.start : 1;
+		if (asWritten && run !== undefined && run.chunk === span.chunk && run.end === span.start) {
+			run.end = span.end;
 			continue;
 		}
-		if (sameSpan(previous, span)) continue;
-		page += input.chunks[span.chunk].text.slice(span.start, span.end);
-		previous = span;
+		printRun();
+		if (asWritten) run = { ...span };
+		else printed.push(character);
 	}
-	offsets.push(page.length);
-	return { text: page, offsets };
+	printRun();
+	offsets[text.length] = length;
+	return { text: printed.join(""), offsets };
 }
 
 function parseWithoutPublisherMarks(html: string): Element {

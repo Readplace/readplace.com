@@ -494,6 +494,49 @@ describe("markHighlights", () => {
 	});
 });
 
+describe("the page text behind a shared highlight", () => {
+	function shared(input: { html: string; rows: readonly Highlight[] }) {
+		const { page } = markHighlights({ html: input.html, highlights: { rows: input.rows, canonicalContentHash: CANONICAL_HASH } });
+		return {
+			text: page.text,
+			passages: Array.from(page.places.values(), ({ start, end }) => page.text.slice(start, end)),
+		};
+	}
+
+	it.each([
+		{ name: "after an emoji", html: "<p>Hi \ud83d\ude00 there wide world</p>", exact: "wide", passage: "wide", text: "Hi \ud83d\ude00 there wide world" },
+		{ name: "holding an emoji", html: "<p>Say hi \ud83d\ude00 now</p>", exact: "hi \ud83d\ude00 now", passage: "hi \ud83d\ude00 now", text: "Say hi \ud83d\ude00 now" },
+		{ name: "holding a no-break space", html: "<p>Ten\u00a0km a day</p>", exact: "Ten km", passage: "Ten km", text: "Ten km a day" },
+		{ name: "holding a combining mark", html: "<p>The cafe\u0301 opens</p>", exact: "caf\u00e9", passage: "cafe\u0301", text: "The cafe\u0301 opens" },
+		{ name: "before a combining mark on a space", html: "<p>One \u0301two</p>", exact: "One", passage: "One", text: "One  \u0301two" },
+		{ name: "in a node that opens with a zero-width character", html: "<p><em>Al</em>\u200bpha beta</p>", exact: "pha", passage: "pha", text: "Alpha beta" },
+		{ name: "across element boundaries and blocks", html: "<p>One <em>two</em> three</p><p>four</p>", exact: "two three\nfour", passage: "two three\nfour", text: "One two three\nfour" },
+	])("is what the page shows for a passage $name", ({ html, exact, passage, text }) => {
+		expect(shared({ html, rows: [highlightOn({ html, exact, highlightId: FIRST_ID })] })).toEqual({ text, passages: [passage] });
+	});
+
+	const FIVE_WORDS = "<p>One two</p><p>three <strong>four</strong> five</p>";
+	it.each([
+		{ name: "one at the start", exacts: ["One"] },
+		{ name: "two side by side", exacts: ["One", " two"] },
+		{ name: "three across blocks", exacts: ["One", "two", "three"] },
+		{ name: "four, the last at the end", exacts: ["One", "two", "three", "four five"] },
+	])("places $name on its own words", ({ exacts }) => {
+		const rows = exacts.map((exact, index) =>
+			highlightOn({ html: FIVE_WORDS, exact, highlightId: HighlightIdSchema.parse(`00000000-0000-4000-8000-00000000000${index}`) }),
+		);
+
+		expect(shared({ html: FIVE_WORDS, rows })).toEqual({ text: "One two\nthree four five", passages: exacts });
+	});
+
+	it("runs to the end of the article when a stored highlight ends past its text", () => {
+		const html = "<p>One two three</p>";
+		const highlight = { ...highlightOn({ html, exact: "two three", highlightId: FIRST_ID }), end: 400 };
+
+		expect(shared({ html, rows: [highlight] }).passages).toEqual(["two three"]);
+	});
+});
+
 const PUBLISHED_ARTICLE = [
 	`<h2>Caf\u00e9 notes</h2>`,
 	`<p>Lead <mark class="article-highlight" id="highlight-${SECOND_ID}" data-highlight-id="${SECOND_ID}">their <em>own</em> mark</mark> and <strong>bold</strong> words.</p>`,
