@@ -861,10 +861,9 @@ final class SaveSharedPageTests: XCTestCase {
 		assertUploadedNothing()
 	}
 
-	func testReturnsNoLinkWhenOnlyPdfBytesShared() async throws {
+	func testAPdfWithNoLinkAsksForItsLink() async throws {
 		// A PDF shared with no web link (e.g. straight from the Files app) has no
-		// URL to key the article on, so the journey reports .noLink before any
-		// capture, network call, or PDF byte load.
+		// URL to key the article on.
 		let store = TestSupport.loggedInStore()
 		let captor = FakeHTMLCaptor(page: CapturedPage(rawHtml: "<html></html>", title: "x", mediaType: nil, mainFrameStatus: 200))
 		let container = TestSupport.temporaryContainer()
@@ -875,11 +874,23 @@ final class SaveSharedPageTests: XCTestCase {
 			return nil
 		})
 
-		XCTAssertEqual(outcome, .noLink)
+		XCTAssertEqual(outcome, .pdfNeedsLink)
 		XCTAssertEqual(captor.capturedURLs, [])
 		XCTAssertTrue(StubURLProtocol.records.isEmpty, "no network must be attempted without an article URL")
 		XCTAssertEqual(queuedJobs(in: container), [])
 		assertUploadedNothing()
+	}
+
+	func testTextWithNoLinkStillReportsNoLink() async throws {
+		let captor = FakeHTMLCaptor(page: CapturedPage(rawHtml: "<html></html>", title: "x", mediaType: nil, mainFrameStatus: 200))
+		let container = TestSupport.temporaryContainer()
+		let saver = makeSaver(store: TestSupport.loggedInStore(), captor: captor, container: container)
+
+		let outcome = await saver.run(url: nil, fallbackTitle: "a note", sharedPdf: nil)
+
+		XCTAssertEqual(outcome, .noLink)
+		XCTAssertEqual(captor.capturedURLs, [])
+		XCTAssertTrue(StubURLProtocol.records.isEmpty)
 	}
 
 	func testReturnsNoSaveActionWhenServerOffersNoUrlOnlySave() async throws {

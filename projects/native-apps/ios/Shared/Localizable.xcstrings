@@ -860,6 +860,28 @@
         }
       }
     },
+    "shareSheet.pdfWithoutLink.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the PDF in your browser and share it from there."
+          }
+        }
+      }
+    },
+    "shareSheet.pdfWithoutLink.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readplace can't save a PDF without its web link."
+          }
+        }
+      }
+    },
     "shareSheet.preparing" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -80,6 +80,8 @@ enum CatalogText: String, CaseIterable {
 	case shareSheetNoSaveAction = "shareSheet.noSaveAction"
 	case shareSheetNotSignedIn = "shareSheet.notSignedIn"
 	case shareSheetOpenFailed = "shareSheet.openFailed"
+	case shareSheetPdfWithoutLinkDetail = "shareSheet.pdfWithoutLink.detail"
+	case shareSheetPdfWithoutLinkTitle = "shareSheet.pdfWithoutLink.title"
 	case shareSheetPreparing = "shareSheet.preparing"
 	case shareSheetRefusedFallback = "shareSheet.refusedFallback"
 	case shareSheetSaveFailed = "shareSheet.saveFailed"

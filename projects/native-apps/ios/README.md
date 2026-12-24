@@ -135,7 +135,8 @@ That produces `build/Readplace-unsigned.ipa` (the app + its share extension).
   server's crawler, which allows far larger PDFs, then fetches it. (A payload
   that instead exceeds the *server's* cap comes back with that same URL-only
   fallback action.) A PDF shared with no web link at all (e.g. straight from
-  Files) reports "No link found to save." — articles are keyed by URL.
+  Files) reports "Readplace can't save a PDF without its web link." and "Open
+  the PDF in your browser and share it from there." — articles are keyed by URL.
 - **Add links via Share**: the `+` button is a client-side control — an
   `add-links-help` affordance the app injects itself and treats as canonical,
   ignoring (deduping) any the server also advertises. It opens a sheet whose
