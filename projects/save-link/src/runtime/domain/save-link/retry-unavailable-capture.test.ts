@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { Logger } from "@packages/logger";
 import { SaveAttemptIdSchema } from "@packages/domain/article";
 import type { CrawlAndFinalizeArticle, CrawlAndFinalizeResult } from "@packages/finalize-article";
-import { REFUSED_CONNECTION_RETRY_DELAYS_MS, withRefusedConnectionRetry } from "./retry-refused-connection";
+import { UNAVAILABLE_CAPTURE_RETRY_DELAYS_MS, withUnavailableCaptureRetry } from "./retry-unavailable-capture";
 
 const ORIGINAL = "https://www.example.com/article";
 const CAPTURE = "https://web.archive.org/web/https://www.example.com/article";
@@ -25,6 +25,8 @@ const fetched: CrawlAndFinalizeResult = {
 	evaluationHtml: "<html><body><p>From the archive</p></body></html>",
 };
 
+const offlinePage: CrawlAndFinalizeResult = { ...fetched, httpStatus: 503 };
+
 function createCrawl(results: CrawlAndFinalizeResult[]) {
 	const crawls: Parameters<CrawlAndFinalizeArticle>[0][] = [];
 	const delays: number[] = [];
@@ -35,7 +37,7 @@ function createCrawl(results: CrawlAndFinalizeResult[]) {
 		error: () => {},
 		debug: () => {},
 	};
-	const crawl = withRefusedConnectionRetry({
+	const crawl = withUnavailableCaptureRetry({
 		crawlAndFinalizeArticle: async (params) => {
 			crawls.push(params);
 			const result = results[crawls.length - 1];
@@ -51,7 +53,7 @@ function createCrawl(results: CrawlAndFinalizeResult[]) {
 	return { crawl, crawls, delays, warns, params };
 }
 
-describe("withRefusedConnectionRetry", () => {
+describe("withUnavailableCaptureRetry", () => {
 	it("crawls again after a pause when the origin refused the connection, and returns the second result", async () => {
 		const { crawl, crawls, delays, warns, params } = createCrawl([refused, fetched]);
 
@@ -60,7 +62,7 @@ describe("withRefusedConnectionRetry", () => {
 		assert.equal(result, fetched);
 		assert.deepEqual(crawls, [params, params]);
 		assert.deepEqual(delays, [5_000]);
-		assert.deepEqual(warns, [["[ArchiveCapture] connection refused, retrying", { url: ORIGINAL, fetchUrl: CAPTURE, retry: 1, delayMs: 5_000 }]]);
+		assert.deepEqual(warns, [["[ArchiveCapture] archive unavailable, retrying", { url: ORIGINAL, fetchUrl: CAPTURE, retry: 1, delayMs: 5_000 }]]);
 	});
 
 	it("keeps retrying with longer pauses while the origin goes on refusing, and returns the first result that is not a refusal", async () => {
@@ -80,7 +82,32 @@ describe("withRefusedConnectionRetry", () => {
 
 		assert.equal(result, refused);
 		assert.equal(crawls.length, 5);
-		assert.deepEqual(delays, REFUSED_CONNECTION_RETRY_DELAYS_MS);
+		assert.deepEqual(delays, UNAVAILABLE_CAPTURE_RETRY_DELAYS_MS);
+	});
+
+	it("crawls again when the archive answered with its HTTP 503 offline page, and returns the capture", async () => {
+		const { crawl, crawls, delays, params } = createCrawl([offlinePage, offlinePage, fetched]);
+
+		const result = await crawl(params);
+
+		assert.equal(result, fetched);
+		assert.equal(crawls.length, 3);
+		assert.deepEqual(delays, [5_000, 10_000]);
+	});
+
+	it("returns the offline page once every retry answered HTTP 503", async () => {
+		const { crawl, delays, params } = createCrawl([offlinePage, offlinePage, offlinePage, offlinePage, offlinePage]);
+
+		assert.equal(await crawl(params), offlinePage);
+		assert.deepEqual(delays, UNAVAILABLE_CAPTURE_RETRY_DELAYS_MS);
+	});
+
+	it("does not retry a page the archive answered with another error status", async () => {
+		const missing: CrawlAndFinalizeResult = { ...fetched, httpStatus: 404 };
+		const { crawl, delays, params } = createCrawl([missing]);
+
+		assert.equal(await crawl(params), missing);
+		assert.deepEqual(delays, []);
 	});
 
 	it("does not retry a failure that is not a refused connection", async () => {
