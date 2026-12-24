@@ -7,7 +7,7 @@ import { ConditionalCheckFailedException, createDynamoDocumentClient, Transactio
 import { z } from "zod";
 import { initClaimSavedBookmarkRecovery, initExhaustSavedBookmark, initSavedBookmarkStore } from "./dynamodb-saved-bookmark";
 import { savedBookmarkFromRow } from "./dynamodb-saved-article-store";
-import { canonicalRemovalKey } from "./user-readlist-partition";
+import { canonicalRemovalKey, readlistDefinitionKey } from "./user-readlist-partition";
 import { readlistRemovedAtAttribute } from "./readlist-removal-marker";
 
 const userId = UserIdSchema.parse("reader");
@@ -22,6 +22,7 @@ const later = "2026-12-16T00:00:00.000Z";
 const key = bookmarkKey(userId, submittedUrl);
 const list = ReadlistSlugSchema.parse("news");
 const named = `${userId}#queue/${list}`;
+const openDefinition = { userId, url: readlistDefinitionKey(list), queueSlug: list };
 const submission = { url: submittedUrl, userId, saveAttemptId: attemptId, bookmarkCommitted: true, readlist: DEFAULT_READLIST_SLUG,
 	saveTrigger: "manual", provenance: { kind: "web" }, requestedAt: savedAt.toISOString() } as const;
 const params: SaveArticleParams = {
@@ -61,9 +62,9 @@ function harness(initial: z.infer<typeof Row>[] = [], opts: { failures?: Error[]
 	});
 	const client = Object.assign(createDynamoDocumentClient(), { send });
 	const store = initSavedBookmarkStore({
-		client, userArticlesTableName: "saves", now: () => savedAt, hydrate: savedBookmarkFromRow,
+		client, userArticlesTableName: "saves", rateLimitsTableName: "rate-limits", now: () => savedAt, hydrate: savedBookmarkFromRow,
 		readResolved: async (_input, createdUserArticle) => ({
-			saved: savedBookmarkFromRow(pending, userId), createdUserArticle, wroteUserArticle: false,
+			saved: savedBookmarkFromRow(pending, userId), createdUserArticle, wroteUserArticle: false, notFiledInto: [],
 		}),
 	});
 	return {
@@ -75,7 +76,7 @@ function harness(initial: z.infer<typeof Row>[] = [], opts: { failures?: Error[]
 
 describe("durable bookmark writes", () => {
 	it("commits owner, filing and recoverable work once and leaves them visible after exhaustion", async () => {
-		const h = harness();
+		const h = harness([openDefinition]);
 		const save = { ...params, readlists: [list, list], bulkSave: true as const, personalPick: { requestedAt: savedAt.toISOString(), attemptId } };
 		const first = await h.save(save, bookmark, false);
 		expect(first).toMatchObject({ dispatchStored: true, createdUserArticle: true, saved: { bookmark, url: submittedUrl, personalPickedAt: savedAt } });
@@ -128,7 +129,7 @@ describe("durable bookmark writes", () => {
 
 	it("does not carry an old resolved target into a new private membership", async () => {
 		const alias = { userId, url: key, bookmarkTarget: target, resolvedAttempt: "prior" };
-		const h = harness([alias, { ...alias, userId: named }]);
+		const h = harness([openDefinition, alias, { ...alias, userId: named }]);
 		await h.save({ ...params, readlists: [list] }, bookmark, false);
 		expect(h.item(key, named)?.bookmarkTarget).toBeUndefined();
 		expect(h.item(key)?.bookmarkTarget).toBeUndefined();
@@ -156,6 +157,50 @@ describe("durable bookmark writes", () => {
 		for (const failures of [[new Error("lost")], [conflict("ValidationError")], Array(5).fill(conflict("TransactionConflict"))]) {
 			await expect(harness([], { failures }).save(params, bookmark, false)).rejects.toThrow();
 		}
+	});
+
+	it.each([
+		{ readlist: "being deleted", definition: [{ ...openDefinition, deletingAt: later }] },
+		{ readlist: "already deleted", definition: [] },
+	])("a save that names a readlist $readlist is written to \"All\" and says which readlist it left out", async ({ definition }) => {
+		const h = harness(definition);
+		const save = { ...params, readlists: [DEFAULT_READLIST_SLUG, list] };
+		expect(await h.save(save, bookmark, false)).toMatchObject({ createdUserArticle: true, notFiledInto: [list] });
+		expect(h.item(key)).toMatchObject({ bookmark });
+		expect(h.item(key, named)).toBeUndefined();
+		expect(await h.save(save, bookmark, false)).toMatchObject({ createdUserArticle: false, notFiledInto: [list] });
+	});
+
+	it("names no readlist as left out once a repeated save finds its copy, before and after the link resolves", async () => {
+		const h = harness([openDefinition]);
+		const save = { ...params, readlists: [list] };
+		expect((await h.save(save, bookmark, false)).notFiledInto).toEqual([]);
+		expect((await h.save(save, bookmark, false)).notFiledInto).toEqual([]);
+		await h.save(resolve, bookmark, false);
+		expect((await h.save(save, bookmark, false)).notFiledInto).toEqual([]);
+	});
+
+	it("checks in the save's own transaction that each named readlist is still open", async () => {
+		const h = harness([openDefinition]);
+		await h.save({ ...params, readlists: [list] }, bookmark, false);
+		const write = h.send.mock.calls.map(([command]) => command).find((command) => command.constructor.name === "TransactWriteCommand");
+		expect(write).toMatchObject({ input: { TransactItems: expect.arrayContaining([{ ConditionCheck: expect.objectContaining({
+			Key: { userId, url: readlistDefinitionKey(list) },
+			ConditionExpression: "attribute_exists(#url) AND attribute_not_exists(deletingAt)",
+		}) }]) } });
+	});
+
+	it("saves the link in \"All\", charged once, when the named readlist stays busy for five attempts", async () => {
+		const conflict = new TransactionCanceledException({ $metadata: {}, message: "conflict", CancellationReasons: [{ Code: "TransactionConflict" }] });
+		const h = harness([openDefinition], { failures: Array(5).fill(conflict) });
+		const dailySaveCharge = { rule: { limit: 2, windowSeconds: 86400 }, windowStartSeconds: 86400, retryAfterSeconds: 1000 };
+		expect(await h.save({ ...params, readlists: [list], dailySaveCharge }, bookmark, false)).toMatchObject({ createdUserArticle: true, notFiledInto: [list] });
+		expect(h.item(key)).toMatchObject({ bookmark });
+		expect(h.item(key, named)).toBeUndefined();
+		const writes = h.send.mock.calls.filter(([command]) => command.constructor.name === "TransactWriteCommand");
+		expect(writes).toHaveLength(6);
+		const { input } = z.object({ input: z.unknown() }).parse(writes[5][0]);
+		expect(JSON.stringify(input).match(/daily-saves#/g)).toHaveLength(1);
 	});
 
 	it.each([true, false])("only exhausts the matching generation from a dead letter (superseded %p)", async conditionFailed => {

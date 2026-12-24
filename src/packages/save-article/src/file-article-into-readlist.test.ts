@@ -34,6 +34,7 @@ describe("initFileArticleIntoReadlist", () => {
 			saveReadlistArticle: async (params) => {
 				saved.push({ readlist: params.readlist, url: params.url, savedAt: params.savedAt });
 				return {
+					outcome: "saved",
 					saved: articleWith("unread"),
 					createdUserArticle: true,
 					wroteUserArticle: true,
@@ -54,7 +55,7 @@ describe("initFileArticleIntoReadlist", () => {
 		expect(saved).toEqual([
 			{ readlist: "work", url: URL, savedAt: new Date("2026-09-01T00:00:00.000Z") },
 		]);
-		expect(result).toEqual({ createdUserArticle: true, wroteUserArticle: true, resurfacedFromRead: false });
+		expect(result).toEqual({ outcome: "saved", createdUserArticle: true, wroteUserArticle: true, resurfacedFromRead: false });
 	});
 
 	it("resets a filing that landed already-read back to unread in the addressed readlist", async () => {
@@ -62,6 +63,7 @@ describe("initFileArticleIntoReadlist", () => {
 		const file = initFileArticleIntoReadlist({
 			allocateSavedAt: async () => new Date("2026-09-01T00:00:00.000Z"),
 			saveReadlistArticle: async () => ({
+				outcome: "saved",
 				saved: articleWith("read"),
 				createdUserArticle: false,
 				wroteUserArticle: true,
@@ -75,13 +77,14 @@ describe("initFileArticleIntoReadlist", () => {
 		const result = await file({ userId: USER, readlist: WORK, article: articleWith("read"), provenance: PROVENANCE });
 
 		expect(resets).toEqual([{ addressed: "work", status: "unread" }]);
-		expect(result.resurfacedFromRead).toBe(true);
+		expect(result).toEqual({ outcome: "saved", createdUserArticle: false, wroteUserArticle: true, resurfacedFromRead: true });
 	});
 
 	it("leaves an existing row alone when the filing wrote nothing", async () => {
 		const file = initFileArticleIntoReadlist({
 			allocateSavedAt: async () => new Date("2026-09-01T00:00:00.000Z"),
 			saveReadlistArticle: async () => ({
+				outcome: "saved",
 				saved: articleWith("read"),
 				createdUserArticle: false,
 				wroteUserArticle: false,
@@ -98,6 +101,20 @@ describe("initFileArticleIntoReadlist", () => {
 			provenance: PROVENANCE,
 		});
 
-		expect(result).toEqual({ createdUserArticle: false, wroteUserArticle: false, resurfacedFromRead: false });
+		expect(result).toEqual({ outcome: "saved", createdUserArticle: false, wroteUserArticle: false, resurfacedFromRead: false });
+	});
+
+	it("passes on that the readlist is gone, touching no status", async () => {
+		const file = initFileArticleIntoReadlist({
+			allocateSavedAt: async () => new Date("2026-09-01T00:00:00.000Z"),
+			saveReadlistArticle: async () => ({ outcome: "readlist-gone" }),
+			updateArticleStatusAcrossReadlists: async () => {
+				throw new Error("must not reset a filing that never landed");
+			},
+		});
+
+		const result = await file({ userId: USER, readlist: WORK, article: articleWith("read"), provenance: PROVENANCE });
+
+		expect(result).toEqual({ outcome: "readlist-gone" });
 	});
 });

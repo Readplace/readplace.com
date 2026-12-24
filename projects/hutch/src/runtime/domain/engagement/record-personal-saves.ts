@@ -1,4 +1,4 @@
-import { ReaderArticleHashId } from "@packages/domain/article";
+import { ReaderArticleHashId, type SavedArticle } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG } from "@packages/domain/readlist";
 import type { CountEarlyIntentionalSave, MarkActivationThresholdReached } from "@packages/provider-contracts/auth";
 import type {
@@ -38,7 +38,7 @@ export function initRecordPersonalSaves(deps: {
 } {
 	const record = async (
 		params: Omit<SaveArticleParams, "saveTrigger">,
-		result: Awaited<ReturnType<SaveArticle>>,
+		saved: SavedArticle,
 	) => {
 		if (
 			params.provenance.kind !== "email" &&
@@ -49,11 +49,10 @@ export function initRecordPersonalSaves(deps: {
 				userId: params.userId,
 				kind: "personal-save",
 				at: deps.now(),
-				articleId: result.saved.id,
-				campaignId: result.saved.suggestionAttribution?.campaignId,
+				articleId: saved.id,
+				campaignId: saved.suggestionAttribution?.campaignId,
 			});
 		}
-		return result;
 	};
 	const countIntentionalSave = async (
 		params: Parameters<SaveArticle>[0],
@@ -81,16 +80,22 @@ export function initRecordPersonalSaves(deps: {
 	};
 	return {
 		saveArticleKeepingPosition: async (params) => {
-			const result = await record(params, await deps.saveArticleKeepingPosition(params));
+			const result = await deps.saveArticleKeepingPosition(params);
+			await record(params, result.saved);
 			await countIntentionalSave(params, result);
 			return result;
 		},
 		saveArticle: async (params) => {
-			const result = await record(params, await deps.saveArticle(params));
+			const result = await deps.saveArticle(params);
+			await record(params, result.saved);
 			await countIntentionalSave(params, result);
 			return result;
 		},
-		saveReadlistArticle: async (params) => record(params, await deps.saveReadlistArticle(params)),
+		saveReadlistArticle: async (params) => {
+			const result = await deps.saveReadlistArticle(params);
+			if (result.outcome === "saved") await record(params, result.saved);
+			return result;
+		},
 		assignSavedArticleToReadlist: async (params) => {
 			const id = ReaderArticleHashId.from(params.url);
 			const source =
@@ -102,7 +107,7 @@ export function initRecordPersonalSaves(deps: {
 							readlist: params.from,
 						});
 			const result = await deps.assignSavedArticleToReadlist(params);
-			if (source !== null) {
+			if (source !== null && result.outcome !== "readlist-gone") {
 				await deps.recordEngagementActivity({
 					userId: params.userId,
 					kind: "personal-save",

@@ -251,7 +251,7 @@ describe("starter readlist", () => {
 					url: personal,
 					savedAt: NOW,
 				})
-			).assigned,
+			).outcome,
 		);
 		const app = useApp(fixture);
 		const agent = request.agent(app.server);

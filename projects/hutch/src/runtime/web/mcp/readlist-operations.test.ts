@@ -12,7 +12,7 @@ import { initMcpReadlistOperations } from "./readlist-operations";
 const userId = authenticatedUserIdFrom("00000000000000000000000000000001");
 const otherUserId = authenticatedUserIdFrom("00000000000000000000000000000002");
 
-function buildOps() {
+function buildOps(overrides: Partial<Parameters<typeof initMcpReadlistOperations>[0]> = {}) {
 	const store = initInMemoryArticleStore();
 	let sequence = 0;
 	const ops = initMcpReadlistOperations({
@@ -25,6 +25,7 @@ function buildOps() {
 		addArticleToReadlist: initAddArticleToReadlist(store),
 		resolveOwnedArticle: initResolveOwnedArticle(store),
 		resolveReadlistMembership: initResolveReadlistMembership(store),
+		...overrides,
 	});
 	return { store, ops };
 }
@@ -118,7 +119,9 @@ describe("initMcpReadlistOperations", () => {
 		const work = await ops.createReadlist({ userId, name: "Work" });
 		const weekend = await ops.createReadlist({ userId, name: "Weekend" });
 		assert(work.status === "created" && weekend.status === "created");
-		const { saved } = await store.saveReadlistArticle({ ...saveParams(), readlist: work.readlist.id });
+		const seeded = await store.saveReadlistArticle({ ...saveParams(), readlist: work.readlist.id });
+		assert(seeded.outcome === "saved");
+		const { saved } = seeded;
 		expect(await store.findArticleById(saved.id, userId)).toBeNull();
 		expect(await ops.addToReadlist({ userId, id: saved.id.value, target: { kind: "existing", readlist: weekend.readlist } })).toMatchObject({ status: "filed", article: { readlists: [work.readlist, weekend.readlist] } });
 		expect(await ops.addToReadlist({ userId, id: saved.id.value, target: { kind: "existing", readlist: { id: DEFAULT_READLIST_SLUG, name: "All" } } })).toMatchObject({
@@ -143,6 +146,17 @@ describe("initMcpReadlistOperations", () => {
 		const { ops } = buildOps();
 		expect(await ops.addToReadlist({ userId, id, target: { kind: "create", name: "Work" } })).toEqual({ status: "article_not_found" });
 		expect(await ops.listReadlists({ userId })).toEqual([{ id: DEFAULT_READLIST_SLUG, name: "All" }]);
+	});
+
+	it.each([
+		{ outcome: "not-in-source", answer: { status: "article_not_found" } },
+		{ outcome: "readlist-gone", answer: { status: "readlist_not_found", readlist: { id: "list-1", name: "Work" } } },
+	] as const)("answers $answer.status when the filing reports $outcome", async ({ outcome, answer }) => {
+		const { store, ops } = buildOps({ addArticleToReadlist: async () => ({ outcome }) });
+		const { saved } = await store.saveArticle(saveParams());
+		const created = await ops.createReadlist({ userId, name: "Work" });
+		assert(created.status === "created");
+		expect(await ops.addToReadlist({ userId, id: saved.id.value, target: { kind: "existing", readlist: created.readlist } })).toEqual(answer);
 	});
 
 	it("does not reach another reader's article", async () => {

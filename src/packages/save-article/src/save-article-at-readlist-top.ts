@@ -32,6 +32,7 @@ export type SaveArticleAtReadlistTop = (params: {
 	canonicalUrl: string;
 	createdUserArticle: boolean;
 	wroteUserArticle: boolean;
+	notFiledInto: readonly ReadlistSlug[];
 	resurfacedFromRead: boolean;
 	meteredLegs: MeteredLegsMode;
 	crawlPending: SaveCrawlPending;

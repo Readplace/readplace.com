@@ -42,7 +42,7 @@ export function initLocalBulkOperations(deps: {
 		const handle = JSON.stringify([userId, job.id, target.key]);
 		const creates = restoring || action.kind === "file";
 		const origin = namedOrigin(job.spec);
-		const exists = !origin || (await deps.articles.listReadlistDefinitions(userId)).some(list => list.slug === origin.slug && list.createdAt.toISOString() === origin.createdAt);
+		const exists = !origin || (await deps.articles.listReadlistDefinitions(userId)).some(list => list.slug === origin.slug && list.createdAt.toISOString() === origin.createdAt && !(restoring && list.deletingAt));
 		const allowed = exists && user && !user.deletedAt && !user.ageLockedAt && (!creates || user.emailVerified || computeVerificationStatus({ registeredAt: user.registeredAt, now }).state !== "locked");
 		if (restoring) {
 			const held = recovery.get(handle);
@@ -63,7 +63,7 @@ export function initLocalBulkOperations(deps: {
 			const removedAt = await deps.articles.findReadlistRemoval({ userId, readlist: action.destination, url: target.url });
 			if (removedAt && removedAt >= toEventInstant(new Date(job.createdAt))) { job.skipped++; return; }
 			const exists = (await deps.articles.listReadlistDefinitions(userId)).some(list => list.slug === action.destination && list.createdAt.toISOString() === action.createdAt);
-			if (!exists || !(await deps.articles.assignSavedArticleToReadlist({ userId, readlist: action.destination, from: origin?.slug ?? DEFAULT_READLIST_SLUG, url: target.url, savedAt: now })).assigned) { job.skipped++; return; }
+			if (!exists || (await deps.articles.assignSavedArticleToReadlist({ userId, readlist: action.destination, from: origin?.slug ?? DEFAULT_READLIST_SLUG, url: target.url, savedAt: now })).outcome !== "assigned") { job.skipped++; return; }
 			break;
 		}
 		case "pick": {

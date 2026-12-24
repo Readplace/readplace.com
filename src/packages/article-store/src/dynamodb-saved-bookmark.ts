@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { setTimeout as delay } from "node:timers/promises";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
 	bookmarkKey, type BookmarkRecovery, keepsProvenanceAgainstAutomaticSave, nextPersonalDecision, SavedBookmarkSchema, SaveProvenanceSchema,
@@ -8,14 +9,14 @@ import { DEFAULT_READLIST_SLUG, type ReadlistSlug } from "@packages/domain/readl
 import type { UserId } from "@packages/domain/user";
 import { ArticlePurgedAfterRequest, type SaveArticle, type SaveArticleParams } from "@packages/provider-contracts/article-store";
 import {
-	defineDynamoTable, type DynamoDBDocumentClient, writeIfCondition, TransactionCanceledException, type TransactWriteCommand, withoutUndefinedAttributes,
+	conflictRetryDelayMs, defineDynamoTable, type DynamoDBDocumentClient, writeIfCondition, TransactionCanceledException, type TransactWriteCommand, withoutUndefinedAttributes,
 } from "@packages/storage-client";
 import { z } from "zod";
 import { initCommitMembership } from "./dynamodb-commit-membership";
 import { pickedFields } from "./personal-membership";
 import { listOwnedReadlistSlugs } from "./readlist-definition-rows";
 import { readlistRemovedAtAttribute } from "./readlist-removal-marker";
-import { canonicalRemovalKey, partitionFor, readlistDefinitionKey, readlistDefinitionsRevisionKey } from "./user-readlist-partition";
+import { canonicalRemovalKey, partitionFor, readlistDefinitionKey, readlistDefinitionsRevisionKey, readlistOpenCheck } from "./user-readlist-partition";
 
 const Membership = z.looseObject({
 	userId: z.string(), url: z.string(), bookmark: SavedBookmarkSchema.optional(),
@@ -26,6 +27,8 @@ const Membership = z.looseObject({
 });
 type Row = z.infer<typeof Membership>;
 type Writes = NonNullable<ConstructorParameters<typeof TransactWriteCommand>[0]["TransactItems"]>;
+
+const MAX_SAVE_ATTEMPTS = 5;
 
 function unchanged(row: Row | undefined, slugs: readonly ReadlistSlug[] = []) {
 	if (!row) return { ConditionExpression: "attribute_not_exists(#url)", ExpressionAttributeNames: { "#url": "url" } };
@@ -119,35 +122,52 @@ export function initSavedBookmarkStore(deps: {
 	const put = (writes: Writes, row: Row, prior?: Row, slugs?: readonly ReadlistSlug[]) => {
 		writes.push({ Put: { TableName: tableName, Item: withoutUndefinedAttributes(row), ...unchanged(prior, slugs) } });
 	};
-	const retry = async (operation: () => ReturnType<SaveArticle>) => {
-		for (let attempt = 0; ; attempt++) {
+	const retry = async (named: readonly ReadlistSlug[], operation: (fileInto: readonly ReadlistSlug[]) => ReturnType<SaveArticle>) => {
+		for (let attempt = 1; ; attempt++) {
+			const attemptsSpent = attempt > MAX_SAVE_ATTEMPTS;
 			try {
-				return await operation();
+				return await operation(attemptsSpent ? [] : named);
 			} catch (error) {
-				if (attempt >= 4 || !(error instanceof TransactionCanceledException) ||
+				if (attemptsSpent || (attempt === MAX_SAVE_ATTEMPTS && named.length === 0) || !(error instanceof TransactionCanceledException) ||
 					!error.CancellationReasons?.some(r => r.Code === "ConditionalCheckFailed" || r.Code === "TransactionConflict")) throw error;
+				await delay(conflictRetryDelayMs(attempt));
 			}
 		}
 	};
+	const readlistsWithout = async (userId: UserId, named: readonly ReadlistSlug[], url: string) => {
+		const copies = await Promise.all(named.map(readlist => get(partitionFor({ userId, readlist }), url)));
+		return named.filter((_readlist, n) => copies[n]?.savedAt === undefined);
+	};
+	const openReadlists = async (userId: UserId, named: readonly ReadlistSlug[]) => {
+		const definitions = await Promise.all(named.map(readlist => get(userId, readlistDefinitionKey(readlist))));
+		return named.filter((_readlist, n) => definitions[n] && definitions[n].deletingAt === undefined);
+	};
 
-	const save = (params: SaveArticleParams, bookmark: SavedBookmark, keepPosition: boolean) => retry(async () => {
+	const save = (params: SaveArticleParams, bookmark: SavedBookmark, keepPosition: boolean) => {
+		const finishing = Boolean(params.resolvingBookmark) || bookmark.status === "exhausted";
+		const named = finishing ? [] : (params.readlists ?? []).filter(readlist => readlist !== DEFAULT_READLIST_SLUG);
+		return retry(named, fileInto => attemptSave({ params, bookmark, keepPosition, finishing, named, fileInto }));
+	};
+	const attemptSave = async ({ params, bookmark, keepPosition, finishing, named, fileInto }: {
+		params: SaveArticleParams; bookmark: SavedBookmark; keepPosition: boolean; finishing: boolean;
+		named: readonly ReadlistSlug[]; fileInto: readonly ReadlistSlug[];
+	}): ReturnType<SaveArticle> => {
 		const { userId, submission } = params;
 		const key = bookmarkKey(userId, bookmark.submittedUrl);
 		const url = params.resolvingBookmark ? ArticleResourceUniqueId.parse(params.url).value : key;
 		const prior = await get(userId, key);
 		const requested = (params.requestedAt ?? params.savedAt).toISOString();
 		const resolving = Boolean(params.resolvingBookmark);
-		const finishing = resolving || bookmark.status === "exhausted";
 		if (prior?.resolvedAttempt === bookmark.attemptId) {
 			const target = prior.bookmarkTarget;
 			if (target && (!resolving || target === url) && (await get(userId, target))?.savedAt) {
-				return deps.readResolved(params, false, target);
+				return { ...await deps.readResolved(params, false, target), notFiledInto: await readlistsWithout(userId, named, target) };
 			}
 			throw new ArticlePurgedAfterRequest(params.url);
 		}
 		if (finishing && prior?.bookmark?.attemptId !== bookmark.attemptId) throw new ArticlePurgedAfterRequest(params.url);
 		if (!finishing && prior?.bookmark && (prior.bookmark.attemptId === bookmark.attemptId || (prior.savedAt && prior.savedAt > requested))) {
-			return { saved: hydrate(prior, userId), createdUserArticle: false, wroteUserArticle: false };
+			return { saved: hydrate(prior, userId), createdUserArticle: false, wroteUserArticle: false, notFiledInto: await readlistsWithout(userId, named, key) };
 		}
 		const markerKey = canonicalRemovalKey(userId, url);
 		const marker = await get(markerKey.userId, markerKey.url);
@@ -164,7 +184,7 @@ export function initSavedBookmarkStore(deps: {
 			const previous = await get(userId, revisionKey.url);
 			writes.push({ ConditionCheck: { TableName: tableName, Key: revisionKey, ...unchanged(previous) } });
 		}
-		const slugs = finishing ? await listOwnedReadlistSlugs({ client, tableName, userId }) : params.readlists ?? [];
+		const slugs = finishing ? await listOwnedReadlistSlugs({ client, tableName, userId }) : await openReadlists(userId, fileInto);
 		const partitions = new Set<ReadlistSlug>([DEFAULT_READLIST_SLUG, ...slugs]);
 		const resolvedAt = deps.now().toISOString();
 		for (const readlist of partitions) {
@@ -175,9 +195,9 @@ export function initSavedBookmarkStore(deps: {
 				writes.push({ ConditionCheck: { TableName: tableName, Key: { userId: partition, url: key }, ...unchanged(before) } });
 				continue;
 			}
-			if (!all) writes.push({ ConditionCheck: {
+			if (!all) writes.push({ ConditionCheck: finishing ? {
 				TableName: tableName, Key: { userId, url: readlistDefinitionKey(readlist) }, ConditionExpression: "attribute_exists(queueSlug)",
-			} });
+			} : readlistOpenCheck({ tableName, userId, readlist }) });
 			const row = all ? owner : {
 				status: owner.status, savedAt: owner.savedAt, readAt: owner.readAt, provenance: owner.provenance, emailSenders: owner.emailSenders,
 				...(before?.bookmark ? before : {}), userId: partition, url: key, bookmark: settled,
@@ -201,8 +221,8 @@ export function initSavedBookmarkStore(deps: {
 		}
 		await commitMembership(writes, userId, prior?.bookmark ? undefined : params.dailySaveCharge);
 		if (resolving) return deps.readResolved(params, !current, url);
-		return { saved: hydrate(owner, userId), createdUserArticle: !prior?.bookmark, wroteUserArticle: !finishing && !(keepPosition && prior?.bookmark), dispatchStored: true as const };
-	});
+		return { saved: hydrate(owner, userId), createdUserArticle: !prior?.bookmark, wroteUserArticle: !finishing && !(keepPosition && prior?.bookmark), dispatchStored: true, notFiledInto: named.filter(readlist => !slugs.includes(readlist)) };
+	};
 	return { save };
 }
 

@@ -26,7 +26,7 @@ function liveRuleCheck(params: { tableName: string; userId: UserId; readlist: Re
 		ConditionCheck: {
 			TableName: params.tableName,
 			Key: { userId: params.userId, url: readlistDefinitionKey(params.readlist) },
-			ConditionExpression: "attribute_exists(#url) AND filingMode = :smart AND filingRuleRevision = :revision",
+			ConditionExpression: "attribute_exists(#url) AND attribute_not_exists(deletingAt) AND filingMode = :smart AND filingRuleRevision = :revision",
 			ExpressionAttributeNames: { "#url": "url" },
 			ExpressionAttributeValues: { ":smart": "smart", ":revision": params.revision },
 		},

@@ -39,13 +39,14 @@ type SaveOutcome = {
 	saved: SavedArticle;
 	createdUserArticle: boolean;
 	wroteUserArticle: boolean;
+	notFiledInto: readonly ReadlistSlug[];
 	resurfacedFromRead: boolean;
 };
 
 async function markUnreadIfRead(
 	saveTrigger: SaveTrigger,
 	updateArticleStatus: UpdateArticleStatus,
-	result: { saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean },
+	result: Omit<SaveOutcome, "resurfacedFromRead">,
 ): Promise<SaveOutcome> {
 	if (saveTrigger === "manual" && result.wroteUserArticle && result.saved.status === "read") {
 		const { savedAt, readAt, statusRevision } = result.saved;
@@ -79,6 +80,7 @@ export type SaveArticleFromUrl = (params: {
 	canonicalUrl: string;
 	createdUserArticle: boolean;
 	wroteUserArticle: boolean;
+	notFiledInto: readonly ReadlistSlug[];
 	resurfacedFromRead: boolean;
 	meteredLegs: MeteredLegsMode;
 	crawlPending: SaveCrawlPending;

@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { setTimeout as delay } from "node:timers/promises";
 import {
 	DEFAULT_READLIST_SLUG,
 	READLIST_MAX_PER_USER,
@@ -12,8 +13,10 @@ import {
 	forEachQueryPage,
 	TransactWriteCommand,
 	transactIfConditions,
+	transactWithConflictRetry,
 } from "@packages/storage-client";
 import type {
+	CloseReadlistDefinition,
 	CreateReadlistDefinition,
 	DeleteReadlistDefinition,
 	ListReadlistDefinitions,
@@ -43,6 +46,7 @@ const ReadlistDefinitionRow = z.object({
 	starterCampaignId: z.string().optional(),
 	createdAt: z.string(),
 	pinnedAt: z.string().optional(),
+	deletingAt: z.string().optional(),
 	filingMode: z.enum(["manual", "smart"]).optional(),
 	filingRuleRevision: z.number().optional(),
 	filingRuleEffectiveAt: z.string().optional(),
@@ -75,6 +79,7 @@ export function initDynamoDbReadlistDefinitions(deps: {
 	client: DynamoDBDocumentClient;
 	userArticlesTableName: string;
 }): {
+	closeReadlistDefinition: CloseReadlistDefinition;
 	createReadlistDefinition: CreateReadlistDefinition;
 	deleteReadlistDefinition: DeleteReadlistDefinition;
 	listReadlistDefinitions: ListReadlistDefinitions;
@@ -126,6 +131,7 @@ export function initDynamoDbReadlistDefinitions(deps: {
 					: { starterCampaignId: row.starterCampaignId }),
 				createdAt: new Date(row.createdAt),
 				...(row.pinnedAt === undefined ? {} : { pinnedAt: new Date(row.pinnedAt) }),
+				...(row.deletingAt === undefined ? {} : { deletingAt: new Date(row.deletingAt) }),
 				...toFiling(row),
 			}))
 			.sort(
@@ -270,6 +276,26 @@ export function initDynamoDbReadlistDefinitions(deps: {
 		return { turnedOff: true };
 	};
 
+	const closeReadlistDefinition: CloseReadlistDefinition = async (params) => {
+		assert(params.slug !== DEFAULT_READLIST_SLUG, "the default readlist is implicit and holds no definition row");
+		const outcome = await transactWithConflictRetry<"readlist-gone">({
+			client: deps.client,
+			delay,
+			maxAttempts: 8,
+			input: { TransactItems: [{ Update: {
+				TableName: deps.userArticlesTableName,
+				Key: { userId: params.userId, url: readlistDefinitionKey(params.slug) },
+				UpdateExpression: "SET deletingAt = if_not_exists(deletingAt, :deletingAt)",
+				ConditionExpression: "attribute_exists(#url)",
+				ExpressionAttributeNames: { "#url": "url" },
+				ExpressionAttributeValues: { ":deletingAt": params.deletingAt.toISOString() },
+			} }] },
+			onCancelled: async ([definition]) =>
+				definition?.Code === "ConditionalCheckFailed" ? { handled: true, value: "readlist-gone" } : { handled: false },
+		});
+		return { closed: outcome.kind === "written" };
+	};
+
 	const deleteReadlistDefinition: DeleteReadlistDefinition = async (params) => {
 		assert(params.slug !== DEFAULT_READLIST_SLUG, "the default readlist is implicit and holds no definition row");
 		const outcome = await transactIfConditions(() => deps.client.send(new TransactWriteCommand({
@@ -290,6 +316,7 @@ export function initDynamoDbReadlistDefinitions(deps: {
 	};
 
 	return {
+		closeReadlistDefinition,
 		createReadlistDefinition,
 		deleteReadlistDefinition,
 		listReadlistDefinitions,

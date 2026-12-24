@@ -7,7 +7,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
@@ -20,6 +26,7 @@ import com.readplace.android.core.SirenLink
 import com.readplace.android.testing.ComposeHostActivityRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +51,7 @@ class ArticleRowLayoutTest {
 
 	private val title = "Two walks along a changing shore, and what the winter storms took from the dunes this year"
 	private val notice = "This book is protected by DRM, so Readplace can't open it. Upload a copy without DRM to read it here."
+	private val suggestion = "Added by Readplace from Hacker News"
 
 	private val row = Article(
 		id = "row-one",
@@ -52,7 +60,7 @@ class ArticleRowLayoutTest {
 		siteName = "Field Journal of the Northern Coast",
 		excerpt = "Two walks along a changing shore, one in the first week of winter and one at its end, after the storms.",
 		imageUrl = null,
-		readTimeLabel = "~12 min read",
+		readTimeLabel = "12 min read",
 		isRead = false,
 		savedAt = Instant.parse("2026-11-10T00:00:00Z"),
 		actions = emptyList(),
@@ -63,12 +71,13 @@ class ArticleRowLayoutTest {
 		contentVersion = null,
 		originalUrl = "https://example.org/coast",
 		uploadAgainLink = SirenLink(rel = listOf("upload-again"), href = "/upload", title = null),
+		suggestion = suggestion,
 	)
 
 	private val calls = mutableListOf<String>()
 	private var fontScale by mutableFloatStateOf(1f)
 
-	private fun show(article: Article) {
+	private fun show(article: Article, modifier: Modifier = Modifier) {
 		compose.setContent {
 			DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(fontScale)) {
 				ReadplaceTheme {
@@ -83,6 +92,7 @@ class ArticleRowLayoutTest {
 							onOpenOriginal = { calls.add("original $it") },
 							onRecover = { calls.add("recover") },
 							translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
+							modifier = modifier,
 						)
 					}
 				}
@@ -97,7 +107,7 @@ class ArticleRowLayoutTest {
 		val overflowing = scales.associateWith { scale ->
 			fontScale = scale
 			compose.waitForIdle()
-			val wrapping = listOf(title, notice) + if (scale >= RowTextLimits.LARGE_TEXT_SCALE) listOf("Field Journal of the Northern Coast") else emptyList()
+			val wrapping = listOf(title, notice, suggestion) + if (scale >= RowTextLimits.LARGE_TEXT_SCALE) listOf("Field Journal of the Northern Coast") else emptyList()
 			wrapping.filter { isCut(textLayout(it)) }
 		}
 		assertEquals(scales.associateWith { emptyList<String>() }, overflowing)
@@ -132,6 +142,55 @@ class ArticleRowLayoutTest {
 		compose.onNodeWithText("Upload again", useUnmergedTree = true).performClick()
 
 		assertEquals(listOf("open", "original https://example.org/coast", "recover"), calls)
+	}
+
+	@Test
+	fun `the card is one button that says its state, facts, title, excerpt and suggestion in the order drawn`() {
+		show(
+			row.copy(notice = null, uploadAgainLink = null),
+			modifier = Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Mark as read") { true }) },
+		)
+
+		val card = spoken(title)
+		assertEquals(listOf("Unread"), card[SemanticsProperties.ContentDescription])
+		assertEquals(listOf("12 min read · 2d ago", title, row.excerpt, suggestion), texts(card))
+		assertIsButton(card)
+		assertEquals(listOf("Mark as read"), card[SemanticsActions.CustomActions].map { it.label })
+
+		val site = spoken("Field Journal of the Northern Coast")
+		assertEquals(listOf("Field Journal of the Northern Coast"), texts(site))
+		assertIsButton(site)
+	}
+
+	@Test
+	fun `a read audio item says Read and its kind once`() {
+		show(row.copy(notice = null, uploadAgainLink = null, isRead = true, kindLabel = "Audio · 47 min listen", readTimeLabel = "47 min listen"))
+
+		val card = spoken(title)
+		assertEquals(listOf("Read"), card[SemanticsProperties.ContentDescription])
+		assertEquals(listOf("Audio · 47 min listen · 2d ago", title, row.excerpt, suggestion), texts(card))
+	}
+
+	@Test
+	fun `a failed upload says its notice with the card, and Upload again is a button of its own`() {
+		show(row.copy(kindLabel = "Book", siteName = "Book", readTimeLabel = null, excerpt = null, suggestion = null, originalUrl = null))
+
+		assertEquals(listOf("Book · 2d ago", title, notice, "Book"), texts(spoken(title)))
+
+		val recovery = spoken("Upload again")
+		assertEquals(listOf("Upload again"), texts(recovery))
+		assertIsButton(recovery)
+	}
+
+	private fun spoken(text: String): SemanticsConfiguration =
+		compose.onNodeWithText(text).fetchSemanticsNode().config
+
+	private fun texts(node: SemanticsConfiguration): List<String> =
+		node[SemanticsProperties.Text].map { it.text }
+
+	private fun assertIsButton(node: SemanticsConfiguration) {
+		assertEquals(Role.Button, node[SemanticsProperties.Role])
+		assertTrue("has a click action", node.contains(SemanticsActions.OnClick))
 	}
 
 	private fun isCut(layout: TextLayoutResult): Boolean =

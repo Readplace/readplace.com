@@ -58,10 +58,10 @@ import {
 import {
 	readlistToFileInto,
 } from "./readlist-context";
-import { HAND_PICKED_SCOPE } from "./built-in-readlists";
 import {
 	DEFAULT_READLIST_SLUG,
 	DEFAULT_READLIST,
+	type ReadlistRef,
 } from "@packages/domain/readlist";
 import { readlistTabStatuses, } from "./readlist.tabs";
 import { readlistPageSizeForClient } from "./readlist-page-size";
@@ -354,13 +354,19 @@ export function initReadlistSaveRoutes(
 			});
 
 			const filings: { createdUserArticle: boolean; wroteUserArticle: boolean; resurfacedFromRead: boolean }[] = [result];
-			for (const destination of freshness.action === "unresolved" ? [] : destinations) {
-				filings.push(await deps.fileArticleIntoReadlist({
-					userId,
-					readlist: destination.slug,
-					article: result.saved,
-					provenance: resolveSaveProvenance(req.oauthClientId),
-				}));
+			const filedInto: ReadlistRef[] = [];
+			for (const destination of destinations) {
+				if (freshness.action !== "unresolved") {
+					const filing = await deps.fileArticleIntoReadlist({
+						userId,
+						readlist: destination.slug,
+						article: result.saved,
+						provenance: resolveSaveProvenance(req.oauthClientId),
+					});
+					if (filing.outcome === "readlist-gone") continue;
+					filings.push(filing);
+				} else if (result.notFiledInto.includes(destination.slug)) continue;
+				filedInto.push(destination);
 			}
 			await recordSaveSignal(req, res, userId);
 			emitSaveIntent({ req, url: validation.url, path: SAVE_INTENT_PATH.saveArticle, surface: SAVE_SURFACES.extension, outcome: SAVE_OUTCOMES.saved });
@@ -371,7 +377,7 @@ export function initReadlistSaveRoutes(
 					wroteUserArticle: filings.some((filing) => filing.wroteUserArticle),
 					resurfacedFromRead: filings.some((filing) => filing.resurfacedFromRead),
 					destination: {
-						filedInto: destinations.length > 0 ? destinations : [context.state.readlist === HAND_PICKED_SCOPE ? DEFAULT_READLIST : context.activeReadlist],
+						filedInto: filedInto.length > 0 ? filedInto : [DEFAULT_READLIST],
 						readlists: context.readlists,
 					},
 					readlistKey: readlistQueryKeyOf(req),

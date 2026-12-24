@@ -105,6 +105,43 @@ describe("marking selected articles read in every readlist", () => {
 		expect(await fixture.articleStore.findReadlistArticleById({ id: saved.id, userId: user.userId, readlist: list.slug })).toMatchObject({ status: "unread" });
 	});
 
+	it("files nothing into a readlist that is being deleted and restores nothing into one", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const { server, auth } = useLocalApp(fixture);
+		const agent = await loginAgent(server, auth);
+		const url = "https://example.org/closing-destination";
+		await agent.post("/queue/save").type("form").send({ url });
+		for (const label of ["Weekend", "Work"]) await agent.post("/queue/queues").type("form").send({ label });
+		const user = await fixture.auth.findUserByEmail("test@example.com");
+		const saved = await fixture.articleStore.findArticleByUrl(url);
+		assert(user && saved);
+		const { userId } = user;
+		const lists = await fixture.articleStore.listReadlistDefinitions(userId);
+		const weekend = lists.find(list => list.label === "Weekend");
+		const work = lists.find(list => list.label === "Work");
+		assert(weekend && work);
+		await fixture.articleStore.assignSavedArticleToReadlist({ userId, readlist: work.slug, from: DEFAULT_READLIST_SLUG, url, savedAt: new Date() });
+		const filing = await agent.post("/queue/manage/preview?saved=month").type("form").send({ extent: "all", action: `file/${weekend.slug}` }).expect(303);
+		await fixture.articleStore.closeReadlistDefinition({ userId, slug: weekend.slug, deletingAt: new Date() });
+		await agent.post(`${filing.headers.location}/confirm`).expect(303);
+		expect(count(view((await agent.get(filing.headers.location).expect(200)).text), "skipped")).toBe("1");
+		expect(await fixture.articleStore.findReadlistArticleById({ id: saved.id, userId, readlist: weekend.slug })).toBeNull();
+
+		for (let index = 0; index < 100; index++) {
+			await fixture.articleStore.saveReadlistArticle({
+				userId, readlist: work.slug, url: `https://example.org/crowd/${index}`, savedAt: new Date(),
+				metadata: saved.metadata, estimatedReadTime: saved.estimatedReadTime, provenance: { kind: "web" },
+			});
+		}
+		const removal = await agent.post(`/queue/manage/preview?queue=${work.slug}&saved=month`).type("form")
+			.send({ extent: "all", action: "remove", originCreatedAt: work.createdAt.toISOString() }).expect(303);
+		await agent.post(`${removal.headers.location}/confirm`).expect(303);
+		await fixture.articleStore.closeReadlistDefinition({ userId, slug: work.slug, deletingAt: new Date() });
+		await agent.post(`${removal.headers.location}/restore`);
+		expect(await fixture.articleStore.findReadlistArticleById({ id: saved.id, userId, readlist: work.slug })).toBeNull();
+		expect(await fixture.articleStore.findArticleById(saved.id, userId)).toMatchObject({ status: "unread" });
+	});
+
 	it("skips an article whose save changed after preview and counts it once", async () => {
 		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
 		const { server, auth } = useLocalApp(fixture);

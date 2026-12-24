@@ -16,6 +16,7 @@ export { generateReadlistSlug } from "./generate-readlist-slug";
 export {
 	DEFAULT_READLIST_LABEL,
 	DEFAULT_READLIST,
+	type ReaderReadlist,
 	type ReadlistRef,
 	readerReadlists,
 	readlistsHoldingArticle,

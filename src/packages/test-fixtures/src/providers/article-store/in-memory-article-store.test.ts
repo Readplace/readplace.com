@@ -46,6 +46,66 @@ function makeArticleParams(
 	};
 }
 
+async function openReadlistsIn(store: ReturnType<typeof initInMemoryArticleStore>) {
+	for (const userId of [USER_A, USER_B]) {
+		for (const slug of [WORK, LATER]) {
+			await store.createReadlistDefinition({ userId, slug, label: slug, createdAt: new Date("2026-01-01T00:00:00.000Z") });
+		}
+	}
+	return store;
+}
+
+describe("a readlist that is being deleted", () => {
+	const DELETING_AT = new Date("2026-12-24T09:00:00.000Z");
+	const closing = async () => {
+		const store = await openReadlistsIn(initInMemoryArticleStore());
+		const { saved } = await store.saveArticle(makeArticleParams());
+		await store.saveReadlistArticle({ ...makeArticleParams(), readlist: LATER });
+		assert.deepEqual(await store.closeReadlistDefinition({ userId: USER_A, slug: WORK, deletingAt: DELETING_AT }), { closed: true });
+		return { store, saved };
+	};
+	const expectNothingFiled = async (store: ReturnType<typeof initInMemoryArticleStore>) =>
+		expect(await store.countReadlistArticles({ userId: USER_A, readlist: WORK })).toBe(0);
+
+	it("keeps the first closing time and lists it, and says when the readlist is already gone", async () => {
+		const { store } = await closing();
+		await store.closeReadlistDefinition({ userId: USER_A, slug: WORK, deletingAt: new Date("2026-12-25T09:00:00.000Z") });
+		const definitions = await store.listReadlistDefinitions(USER_A);
+		expect(definitions.map(({ slug, deletingAt }) => ({ slug, deletingAt }))).toEqual([
+			{ slug: LATER, deletingAt: undefined }, { slug: WORK, deletingAt: DELETING_AT },
+		]);
+		await store.deleteReadlistDefinition({ userId: USER_A, slug: WORK });
+		expect(await store.closeReadlistDefinition({ userId: USER_A, slug: WORK, deletingAt: DELETING_AT })).toEqual({ closed: false });
+	});
+
+	it("takes no save, no copy and no move, and the article stays where it was", async () => {
+		const { store, saved } = await closing();
+		const gone = { outcome: "readlist-gone" };
+		expect(await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK })).toEqual(gone);
+		expect(await store.saveReadlistArticleAsRequested({ ...makeArticleParams(), requestedAt: new Date(), readlist: WORK })).toEqual(gone);
+		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, url: URL, from: DEFAULT_READLIST_SLUG, readlist: WORK, savedAt: new Date() })).toEqual(gone);
+		expect(await store.fileIntoLiveReadlist({ userId: USER_A, url: URL, readlist: WORK, savedAt: new Date(), requestedAt: new Date(),
+			provenance: makeArticleParams().provenance, landsAs: { status: "unread" } })).toEqual(gone);
+		expect(await store.moveReadlistArticles({ userId: USER_A, from: LATER, to: WORK })).toEqual({ outcome: "readlist-gone", moved: 0 });
+		await expectNothingFiled(store);
+		expect((await store.findReadlistArticleById({ id: saved.id, userId: USER_A, readlist: LATER }))?.url).toBe(URL);
+	});
+
+	it("leaves an unresolved link in \"All\" and names the readlist it left out, on the save and on its repeats", async () => {
+		const { store } = await closing();
+		const submittedUrl = "https://link.example.com/unresolved";
+		const attemptId = SaveAttemptIdSchema.parse("attempt");
+		const bookmark = { submittedUrl, attemptId, status: "pending" as const };
+		const save = { ...makeArticleParams({ url: submittedUrl }), bookmark, readlists: [LATER, WORK] };
+		const first = await store.saveArticle(save);
+		expect(first).toMatchObject({ createdUserArticle: true, notFiledInto: [WORK] });
+		expect(await store.saveArticle(save)).toMatchObject({ createdUserArticle: false, notFiledInto: [WORK] });
+		await store.saveArticleAsRequested({ ...makeArticleParams({ url: "https://example.com/resolved" }), requestedAt: new Date(), resolvingBookmark: bookmark });
+		expect(await store.saveArticle(save)).toMatchObject({ createdUserArticle: false, notFiledInto: [WORK] });
+		await expectNothingFiled(store);
+	});
+});
+
 describe("daily allowance when a reader saves an article", () => {
 	async function meteredStore() {
 		const { claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date(0) });
@@ -807,13 +867,15 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("writes the readlist partition and leaves All alone", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 
-			const { saved } = await store.saveReadlistArticleAsRequested({
+			const result = await store.saveReadlistArticleAsRequested({
 				...makeArticleParams({ savedAt: REQUESTED_AT }),
 				readlist: WORK,
 				requestedAt: REQUESTED_AT,
 			});
+			assert(result.outcome === "saved");
+			const { saved } = result;
 
 			expect((await store.findReadlistArticleById({ id: saved.id, userId: USER_A, readlist: WORK }))?.savedAt).toEqual(REQUESTED_AT);
 			expect(await store.findArticleById(ReaderArticleHashId.from(URL), USER_A)).toBeNull();
@@ -1481,7 +1543,7 @@ describe("initInMemoryArticleStore", () => {
 		const SEND_INSTANT = new Date("2026-05-30T12:00:00.000Z");
 
 		it("lists the reader's own unread saves newest first up to the cutoff, leaving out read saves, later saves, readlist copies and other readers' saves", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveArticle(makeArticleParams({ url: "https://example.com/older", savedAt: new Date("2026-05-30T09:00:00.000Z") }));
 			await store.saveArticle(makeArticleParams({ url: "https://example.com/at-cutoff", savedAt: SEND_INSTANT }));
 			await store.saveArticle(makeArticleParams({ url: "https://example.com/newer", savedAt: new Date("2026-05-30T10:00:00.000Z") }));
@@ -1665,7 +1727,7 @@ describe("initInMemoryArticleStore", () => {
 			store.createReadlistDefinition({ userId: USER_A, slug: WORK, label: "Work", createdAt });
 
 		it("returns a page the reader saved only to a named readlist", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await defineWork(store);
 			await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: D1 }), readlist: WORK });
 
@@ -1677,7 +1739,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("reports a page saved to All and a named readlist once, at its latest date", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await defineWork(store);
 			await store.saveArticle(makeArticleParams({ savedAt: D1 }));
 			await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: D3 }), readlist: WORK });
@@ -1690,7 +1752,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("orders unique articles by the latest save or filing date across copies", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await defineWork(store);
 			await store.saveArticle(makeArticleParams({ url: "https://example.com/x", savedAt: D1 }));
 			await store.assignSavedArticleToReadlist({
@@ -1749,7 +1811,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("takes status and read date from the All copy, before filtering", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await defineWork(store);
 			const { saved } = await store.saveArticle(makeArticleParams({ savedAt: D1 }));
 			await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: D1 }), readlist: WORK });
@@ -1764,7 +1826,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("prefers the All copy as representative whatever order the copies were saved", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await defineWork(store);
 			await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: D1 }), readlist: WORK });
 			const { saved } = await store.saveArticle(makeArticleParams({ savedAt: D1 }));
@@ -1789,8 +1851,9 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("skips a save in a readlist the reader no longer owns", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: D1 }), readlist: WORK });
+			await store.deleteReadlistDefinition({ userId: USER_A, slug: WORK });
 
 			const result = await store.findArticlesAcrossReadlists({ userId: USER_A, includeTotal: true });
 
@@ -1798,7 +1861,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("paginates the combined listing over duplicates that span pages", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await defineWork(store);
 			await store.saveArticle(makeArticleParams({ url: "https://example.com/x", savedAt: D3 }));
 			await store.saveReadlistArticle({ ...makeArticleParams({ url: "https://example.com/x", savedAt: D3 }), readlist: WORK });
@@ -1841,7 +1904,7 @@ describe("initInMemoryArticleStore", () => {
 
 	describe("multiple readlists", () => {
 		it("keeps the same URL as an independent copy in each readlist the reader saved it into", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			const { saved } = await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
@@ -1854,7 +1917,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("marks a status change in every readlist the reader holds the article in", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			const { saved } = await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
@@ -1873,7 +1936,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("reverses the status in every readlist when the reader marks it unread again", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			const { saved } = await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 			await store.updateArticleStatusAcrossReadlists({
@@ -1897,7 +1960,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("keeps the read date already earned when a copy is marked read again", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			const { saved } = await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 			const first = await store.updateArticleStatusAcrossReadlists({
@@ -1923,7 +1986,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("reports every URL's memberships from one batched membership read", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
@@ -1937,7 +2000,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("marks the All save of a picked URL as picked in batched membership", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 			await store.changePersonalPick({
@@ -1953,7 +2016,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("restricts batched membership to the supplied readlists, including All only when requested", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 			expect((await store.listUserSavesForUrls({ userId: USER_A, urls: [URL], readlists: [WORK] })).get(URL))
@@ -1965,7 +2028,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("deletes only the copy in the readlist the reader deleted it from", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			const { saved } = await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
@@ -1997,7 +2060,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("keeps readlist copies out of the default listing and counts", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
 			const listing = await store.findArticlesByUser({ userId: USER_A });
@@ -2007,7 +2070,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("lists only the addressed readlist's copies", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({
 				...makeArticleParams({ url: "https://example.com/second" }),
@@ -2019,7 +2082,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("reports every readlist holding a URL so a delete can tell the last copy from one of many", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
@@ -2032,7 +2095,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("assigns the default copy into a readlist keeping its read state", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			const { saved } = await store.saveArticle(makeArticleParams());
 			await store.updateArticleStatus(saved.id, USER_A, "read");
 
@@ -2044,7 +2107,7 @@ describe("initInMemoryArticleStore", () => {
 				savedAt: new Date("2026-08-24T10:00:00.000Z"),
 			});
 
-			expect(result).toEqual({ assigned: true });
+			expect(result).toEqual({ outcome: "assigned" });
 			const copy = await store.findReadlistArticleById({ id: saved.id, userId: USER_A, readlist: WORK });
 			assert(copy, "the readlist must hold the assigned copy");
 			expect(copy.status).toBe("read");
@@ -2055,7 +2118,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("does not assign what the default readlist does not hold", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 
 			const result = await store.assignSavedArticleToReadlist({
 				userId: USER_A,
@@ -2065,11 +2128,11 @@ describe("initInMemoryArticleStore", () => {
 				savedAt: new Date("2026-08-24T10:00:00.000Z"),
 			});
 
-			expect(result).toEqual({ assigned: false });
+			expect(result).toEqual({ outcome: "not-in-source" });
 		});
 
 		it("keeps the first copy when the same readlist is assigned twice", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			const { saved } = await store.saveArticle(makeArticleParams());
 			await store.assignSavedArticleToReadlist({
 				userId: USER_A,
@@ -2087,14 +2150,14 @@ describe("initInMemoryArticleStore", () => {
 				savedAt: new Date("2026-08-24T11:00:00.000Z"),
 			});
 
-			expect(again).toEqual({ assigned: false });
+			expect(again).toEqual({ outcome: "already-there" });
 			const copy = await store.findReadlistArticleById({ id: saved.id, userId: USER_A, readlist: WORK });
 			assert(copy, "the readlist must hold the assigned copy");
 			expect(copy.savedAt).toEqual(new Date("2026-08-24T10:00:00.000Z"));
 		});
 
 		it("files an article back into the default readlist, reading it from the readlist it still lives in", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			const { saved } = await store.saveArticle(makeArticleParams());
 			await store.assignSavedArticleToReadlist({
 				userId: USER_A,
@@ -2114,14 +2177,14 @@ describe("initInMemoryArticleStore", () => {
 				savedAt: new Date("2026-08-25T10:00:00.000Z"),
 			});
 
-			expect(result).toEqual({ assigned: true });
+			expect(result).toEqual({ outcome: "assigned" });
 			const backInDefault = await store.findArticleById(saved.id, USER_A);
 			assert(backInDefault, "the default readlist must hold the re-filed article");
 			expect(backInDefault.savedAt).toEqual(new Date("2026-08-25T10:00:00.000Z"));
 		});
 
 		it("stamps viewedAt on the addressed readlist's copy only", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			const { saved } = await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 			const at = new Date("2026-08-19T10:00:00.000Z");
@@ -2144,7 +2207,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("covers a readlist-only URL when listing everything the reader saved", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
 			expect(await store.listUserArticleUrls(USER_A)).toEqual([
@@ -2153,7 +2216,7 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("reports a URL held in two readlists once", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
@@ -2183,7 +2246,7 @@ describe("initInMemoryArticleStore", () => {
 
 	describe("moveReadlistArticles", () => {
 		it("hands every copy to the destination carrying the read state it had in the readlist it left", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			const { saved } = await store.saveArticle(makeArticleParams());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 			await store.setReadlistArticleStatus({
@@ -2194,6 +2257,7 @@ describe("initInMemoryArticleStore", () => {
 			});
 
 			expect(await store.moveReadlistArticles({ userId: USER_A, from: WORK, to: LATER })).toEqual({
+				outcome: "moved",
 				moved: 1,
 			});
 			const inLater = await store.findReadlistArticleById({
@@ -2207,11 +2271,12 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("drains the source even for a copy the destination already holds, and does not count it", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: LATER });
 
 			expect(await store.moveReadlistArticles({ userId: USER_A, from: WORK, to: LATER })).toEqual({
+				outcome: "moved",
 				moved: 0,
 			});
 			expect(await store.countReadlistArticles({ userId: USER_A, readlist: WORK })).toBe(0);
@@ -2219,11 +2284,12 @@ describe("initInMemoryArticleStore", () => {
 		});
 
 		it("leaves another reader's readlist of the same name alone", async () => {
-			const store = initInMemoryArticleStore();
+			const store = await openReadlistsIn(initInMemoryArticleStore());
 			await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 			await store.saveReadlistArticle({ ...makeArticleParams({ userId: USER_B }), readlist: WORK });
 
 			expect(await store.moveReadlistArticles({ userId: USER_A, from: WORK, to: LATER })).toEqual({
+				outcome: "moved",
 				moved: 1,
 			});
 			expect(await store.countReadlistArticles({ userId: USER_B, readlist: WORK })).toBe(1);
@@ -2690,7 +2756,7 @@ describe("initInMemoryArticleStore discovery", () => {
 	});
 
 	it("searches and counts only the readlist's own partition", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await openReadlistsIn(initInMemoryArticleStore());
 		await store.saveArticle(savedTitled("Deep work at home", 2));
 		await store.saveReadlistArticle({ ...savedTitled("Deep work at the office", 1), readlist: WORK });
 
@@ -2768,7 +2834,7 @@ describe("readlist fit overrides", () => {
 	});
 
 	it("removes an article from a readlist by its URL, and answers false once it is gone", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await openReadlistsIn(initInMemoryArticleStore());
 		await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
 		expect(await store.deleteReadlistArticleByUrl({ userId: USER_A, readlist: WORK, url: URL })).toBe(true);
@@ -2933,7 +2999,7 @@ describe("initInMemoryArticleStore private items", () => {
 
 describe("queue row keys", () => {
 	it("finds a default and a readlist queue row under the normalised key of a raw candidate", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await openReadlistsIn(initInMemoryArticleStore());
 		await store.saveArticle(makeArticleParams());
 		await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
@@ -2953,7 +3019,7 @@ describe("queue row keys", () => {
 	});
 
 	it("answers whether a queue row is still there", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await openReadlistsIn(initInMemoryArticleStore());
 		await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 
 		expect(store.hasQueueRow({ userId: `${USER_A}#queue/work`, url: "example.com/article" })).toBe(true);
@@ -3174,7 +3240,7 @@ describe("initInMemoryArticleStore hand-picked marker", () => {
 	});
 
 	it("never marks a readlist row", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await openReadlistsIn(initInMemoryArticleStore());
 		const { saveTrigger: _saveTrigger, ...params } = makeArticleParams({ url: URL, savedAt: FIRST });
 
 		await store.saveReadlistArticle({ ...params, readlist: WORK });
@@ -3769,7 +3835,7 @@ describe("source-qualified canonical saves", () => {
 	const personal = { userId: USER_A, status: "unread" as const, personalScope: "picked" as const };
 	it("orders a source change and a bulk save by their original save times", async () => {
 		let enabled = false;
-		const store = initInMemoryArticleStore({ handPickedRevision: () => enabled ? "via-v1" : undefined, now: () => admission });
+		const store = await openReadlistsIn(initInMemoryArticleStore({ handPickedRevision: () => enabled ? "via-v1" : undefined, now: () => admission }));
 		await store.saveArticle(makeArticleParams({ savedAt }));
 		await store.saveReadlistArticle({ ...makeArticleParams(), readlist: WORK });
 		enabled = true;
@@ -3918,7 +3984,7 @@ describe("initInMemoryArticleStore newsletter senders", () => {
 	});
 
 	it("recordEmailSender stamps the All row and the named readlist's copy", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await openReadlistsIn(initInMemoryArticleStore());
 		await store.saveArticle(makeArticleParams({ savedAt: FIRST }));
 		await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: FIRST }), readlist: WORK });
 
@@ -3929,7 +3995,7 @@ describe("initInMemoryArticleStore newsletter senders", () => {
 	});
 
 	it("recordEmailSender into the default readlist stamps only the All row", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await openReadlistsIn(initInMemoryArticleStore());
 		await store.saveArticle(makeArticleParams({ savedAt: FIRST }));
 		await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: FIRST }), readlist: WORK });
 
@@ -3952,22 +4018,22 @@ describe("initInMemoryArticleStore newsletter senders", () => {
 	});
 
 	it("carries the senders onto a readlist copy that assignment creates", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await openReadlistsIn(initInMemoryArticleStore());
 		await store.saveArticle(makeArticleParams({ savedAt: FIRST, provenance: fromSender("a@example.com"), saveTrigger: "automatic" }));
 
-		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SECOND })).toEqual({ assigned: true });
+		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SECOND })).toEqual({ outcome: "assigned" });
 
 		expect(await sendersIn(store, WORK)).toEqual(["a@example.com"]);
 	});
 
 	it("merges the senders into a readlist copy that assignment finds already there", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await openReadlistsIn(initInMemoryArticleStore());
 		await store.saveArticle(makeArticleParams({ savedAt: FIRST, provenance: fromSender("z@example.com"), saveTrigger: "automatic" }));
 		await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: FIRST, provenance: fromSender("a@example.com") }), readlist: WORK });
 		await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: FIRST }), readlist: LATER });
 
-		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SECOND })).toEqual({ assigned: false });
-		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: LATER, url: URL, savedAt: SECOND })).toEqual({ assigned: false });
+		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SECOND })).toEqual({ outcome: "already-there" });
+		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: LATER, url: URL, savedAt: SECOND })).toEqual({ outcome: "already-there" });
 
 		expect(await sendersIn(store, WORK)).toEqual(["a@example.com", "z@example.com"]);
 	});
@@ -4025,7 +4091,7 @@ describe("initInMemoryArticleStore sender selection", () => {
 	});
 
 	it("applies the sender selection in a named readlist", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await openReadlistsIn(initInMemoryArticleStore());
 		await store.saveReadlistArticle({ ...makeArticleParams({ url: BY_PROVENANCE, provenance: fromSender("a@example.com") }), readlist: WORK });
 		await store.saveReadlistArticle({ ...makeArticleParams({ url: WEB_ONLY }), readlist: WORK });
 		await store.saveArticle(makeArticleParams({ url: BY_RECORDED, provenance: fromSender("a@example.com"), saveTrigger: "automatic" }));

@@ -83,7 +83,7 @@ describe("initFileSmartReadlistMatch", () => {
 		assert.deepEqual(rule?.ConditionCheck, {
 			TableName: "user-articles",
 			Key: { userId: USER, url: "readplace:queue-def/work" },
-			ConditionExpression: "attribute_exists(#url) AND filingMode = :smart AND filingRuleRevision = :revision",
+			ConditionExpression: "attribute_exists(#url) AND attribute_not_exists(deletingAt) AND filingMode = :smart AND filingRuleRevision = :revision",
 			ExpressionAttributeNames: { "#url": "url" },
 			ExpressionAttributeValues: { ":smart": "smart", ":revision": 4 },
 		});
@@ -175,7 +175,7 @@ describe("initCompleteSmartReadlistFiling", () => {
 		assert.deepEqual(await complete({}, commands), { outcome: "filed", shared: "updated" });
 
 		const [rule, all, readlistRow, shared] = itemsOf(commands);
-		assert.equal(rule?.ConditionCheck?.ConditionExpression, "attribute_exists(#url) AND filingMode = :smart AND filingRuleRevision = :revision");
+		assert.equal(rule?.ConditionCheck?.ConditionExpression, "attribute_exists(#url) AND attribute_not_exists(deletingAt) AND filingMode = :smart AND filingRuleRevision = :revision");
 		assert.deepEqual(all?.ConditionCheck, {
 			TableName: "user-articles",
 			Key: { userId: USER, url: KEY },

@@ -82,6 +82,21 @@ describe("initPublishLinkDequeuedUnlessSavedElsewhere", () => {
 
 		expect(published).toEqual([]);
 	});
+
+	it("stays silent when a move between two other readlists hides both copies from the first look", async () => {
+		const purged: { url: string; userId: UserId }[] = [];
+		const looks = [[], [{}]];
+		const purge = initPublishLinkDequeuedUnlessSavedElsewhere({
+			listUserSavesForUrl: async () => looks.shift() ?? [],
+			publishLinkDequeued: async (params) => {
+				purged.push(params);
+			},
+		});
+
+		await purge({ url: URL, userId: USER });
+
+		expect(purged).toEqual([]);
+	});
 });
 
 describe("initDeleteArticleHighlightsUnlessSavedElsewhere", () => {
@@ -111,5 +126,20 @@ describe("initDeleteArticleHighlightsUnlessSavedElsewhere", () => {
 		await deleteHighlights({ url: URL, userId: USER });
 
 		expect(deleted).toEqual([]);
+	});
+
+	it("keeps the highlights when a move between two other readlists hides both copies from the first look", async () => {
+		const purged: { url: string; userId: UserId }[] = [];
+		const looks = [[], [{}]];
+		const purge = initDeleteArticleHighlightsUnlessSavedElsewhere({
+			listUserSavesForUrl: async () => looks.shift() ?? [],
+			deleteArticleHighlights: async (params) => {
+				purged.push(params);
+			},
+		});
+
+		await purge({ url: URL, userId: USER });
+
+		expect(purged).toEqual([]);
 	});
 });

@@ -1,6 +1,6 @@
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
-import { initAddArticleToReadlist } from "./add-article-to-readlist";
+import { initAddArticleToReadlist, landedInReadlist } from "./add-article-to-readlist";
 
 const USER = UserIdSchema.parse("user-a");
 const WORK = ReadlistSlugSchema.parse("work");
@@ -19,13 +19,13 @@ describe("initAddArticleToReadlist", () => {
 					url: params.url,
 					savedAt: params.savedAt,
 				});
-				return { assigned: true };
+				return { outcome: "assigned" };
 			},
 		});
 
 		const result = await add({ userId: USER, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL });
 
-		expect(result).toEqual({ assigned: true });
+		expect(result).toEqual({ outcome: "assigned" });
 		expect(calls).toEqual([
 			{ readlist: "work", from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SAVED_AT },
 		]);
@@ -34,10 +34,21 @@ describe("initAddArticleToReadlist", () => {
 	it("passes through a store report that nothing was assigned", async () => {
 		const add = initAddArticleToReadlist({
 			allocateSavedAt: async () => SAVED_AT,
-			assignSavedArticleToReadlist: async () => ({ assigned: false }),
+			assignSavedArticleToReadlist: async () => ({ outcome: "already-there" }),
 		});
 		expect(await add({ userId: USER, readlist: WORK, from: WORK, url: URL })).toEqual({
-			assigned: false,
+			outcome: "already-there",
 		});
+	});
+});
+
+describe("landedInReadlist", () => {
+	it.each([
+		{ outcome: "assigned", landed: true },
+		{ outcome: "already-there", landed: true },
+		{ outcome: "not-in-source", landed: false },
+		{ outcome: "readlist-gone", landed: false },
+	] as const)("answers $landed for $outcome", ({ outcome, landed }) => {
+		expect(landedInReadlist(outcome)).toBe(landed);
 	});
 });

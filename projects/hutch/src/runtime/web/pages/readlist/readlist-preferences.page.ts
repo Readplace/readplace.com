@@ -234,7 +234,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			res.set("HX-Replace-Url", readlistPreferencesPath(definition.slug));
 		}
 		const paidFeaturesLocked = !hasPaidFeatures(access);
-		const activeReadlist = { slug: definition.slug, label: definition.label };
+		const activeReadlist = { slug: definition.slug, label: definition.label, closing: definition.deletingAt !== undefined };
 		const homeSlug = homeReadlistOf(preference, definitions);
 		const context = {
 			home: { slug: homeSlug, entry: homeEntryReadlistOf(preference, definitions), targets: homeReadlistTargets(homeSlug, definitions) },

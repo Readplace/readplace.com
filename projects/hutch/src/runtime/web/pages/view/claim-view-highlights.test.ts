@@ -92,6 +92,7 @@ function claimAnswering(
 			canonicalUrl: ARTICLE_URL,
 			createdUserArticle: true,
 			wroteUserArticle: true,
+			notFiledInto: [],
 			resurfacedFromRead: false,
 			meteredLegs: "run",
 			crawlPending: { kind: "not-attempted" },

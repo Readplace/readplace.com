@@ -33,6 +33,7 @@ const saveParams = (url: string, provenance: SaveProvenance) => ({
 function activationHarness(
 	counter?: CountEarlyIntentionalSave,
 	markFailure?: Error,
+	filings: Partial<Pick<ReturnType<typeof initInMemoryArticleStore>, "saveReadlistArticle" | "assignSavedArticleToReadlist">> = {},
 ) {
 	const store = initInMemoryArticleStore();
 	const activity: Parameters<RecordEngagementActivity>[0][] = [];
@@ -43,6 +44,7 @@ function activationHarness(
 	let count = 0;
 	const wrapped = initRecordPersonalSaves({
 		...store,
+		...filings,
 		recordEngagementActivity: async (input) => {
 			activity.push(input);
 		},
@@ -96,6 +98,7 @@ describe("deliberate requests", () => {
 			hnItemId: 1,
 			rank: 1,
 		};
+		await store.createReadlistDefinition({ userId, slug: ReadlistSlugSchema.parse("work"), label: "Work", createdAt: NOW });
 		await wrapped.saveReadlistArticle({
 			...params,
 			url: "https://publisher.com/personal",
@@ -172,11 +175,11 @@ describe("deliberate requests", () => {
 			readlist: work,
 			savedAt: NOW,
 		};
-		expect(await wrapped.assignSavedArticleToReadlist(params)).toEqual({ assigned: true });
-		expect(await wrapped.assignSavedArticleToReadlist(params)).toEqual({ assigned: false });
+		expect(await wrapped.assignSavedArticleToReadlist(params)).toEqual({ outcome: "assigned" });
+		expect(await wrapped.assignSavedArticleToReadlist(params)).toEqual({ outcome: "already-there" });
 		expect(
 			await wrapped.assignSavedArticleToReadlist({ ...params, from: work, readlist: later }),
-		).toEqual({ assigned: true });
+		).toEqual({ outcome: "assigned" });
 		expect(activity).toEqual(
 			Array.from({ length: 3 }, () => ({
 				userId,
@@ -195,7 +198,7 @@ describe("deliberate requests", () => {
 				...params,
 				url: "https://publisher.com/missing",
 			}),
-		).toEqual({ assigned: false });
+		).toEqual({ outcome: "not-in-source" });
 		expect(activity).toHaveLength(3);
 		const personal = await store.saveArticle({
 			userId,
@@ -327,6 +330,24 @@ describe("the second intentional save", () => {
 		expect(counterCalls).toEqual([]);
 	});
 
+	it("passes on a filing refused because the readlist is gone, recording no engagement for it", async () => {
+		const { store, wrapped, activity } = activationHarness(undefined, undefined, {
+			saveReadlistArticle: async () => ({ outcome: "readlist-gone" }),
+			assignSavedArticleToReadlist: async () => ({ outcome: "readlist-gone" }),
+		});
+		const work = ReadlistSlugSchema.parse("work");
+		const params = saveParams("https://publisher.com/refused", { kind: "web" });
+		await store.saveArticle(params);
+
+		const saved = await wrapped.saveReadlistArticle({ ...params, readlist: work });
+		const assigned = await wrapped.assignSavedArticleToReadlist({
+			userId, url: params.url, from: DEFAULT_READLIST_SLUG, readlist: work, savedAt: NOW,
+		});
+
+		expect([saved, assigned]).toEqual([{ outcome: "readlist-gone" }, { outcome: "readlist-gone" }]);
+		expect(activity).toEqual([]);
+	});
+
 	it("keeps the engagement write of a created saveReadlistArticle without counting it", async () => {
 		const { store, wrapped, activity, counterCalls } = activationHarness();
 		const work = ReadlistSlugSchema.parse("work");
@@ -337,7 +358,7 @@ describe("the second intentional save", () => {
 			readlist: work,
 		});
 
-		expect(result.createdUserArticle).toBe(true);
+		expect(result).toMatchObject({ outcome: "saved", createdUserArticle: true });
 		expect(activity).toHaveLength(1);
 		expect(counterCalls).toEqual([]);
 	});

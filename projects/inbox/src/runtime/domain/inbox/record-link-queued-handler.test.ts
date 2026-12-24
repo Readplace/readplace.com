@@ -102,7 +102,10 @@ async function createHandler(options: {
 		const { saved } = await articles.saveArticle(saveParams(url));
 		return { remove: () => articles.deleteArticle(saved.id, userId) };
 	};
-	const queueInReadlist = (url: string) => articles.saveReadlistArticle({ ...saveParams(url), readlist: WORK });
+	const queueInReadlist = async (url: string) => {
+		await articles.createReadlistDefinition({ userId, slug: WORK, label: "Work", createdAt: NOW });
+		return articles.saveReadlistArticle({ ...saveParams(url), readlist: WORK });
+	};
 	const stateOf = async (url: string) => (await store.findSavedLinks({ userId, urls: [url] })).get(url);
 	return { store, articles, auth, userId, lines, run, queue, queueInReadlist, stateOf };
 }
@@ -756,9 +759,8 @@ describe("recordLinkQueuedHandler — a redriven or late deletion fact", () => {
 	});
 
 	it("keeps the link saved while the reader still holds it in another readlist", async () => {
-		const { store, articles, userId, run, queueInReadlist, stateOf } = await createHandler();
+		const { store, userId, run, queueInReadlist, stateOf } = await createHandler();
 		await store.markLinkSaved({ userId, url: POST_URL });
-		await articles.createReadlistDefinition({ userId, slug: WORK, label: "Work", createdAt: NOW });
 		await queueInReadlist(POST_URL);
 
 		await run([dequeuedBody({ url: POST_URL, userId })]);

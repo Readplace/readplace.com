@@ -51,7 +51,7 @@ describe("initUpsertReadlist", () => {
 		const outcome = await upsert({ userId: USER, name: "wOrK" });
 		expect(outcome).toEqual({
 			status: "ok",
-			readlist: { slug: ReadlistSlugSchema.parse("work"), label: "Work" },
+			readlist: { slug: ReadlistSlugSchema.parse("work"), label: "Work", closing: false },
 			created: false,
 		});
 		expect(created).toEqual([]);
@@ -78,7 +78,7 @@ describe("initUpsertReadlist", () => {
 		const { upsert } = build({ definitions: [] });
 		expect(await upsert({ userId: USER, name: "All" })).toEqual({
 			status: "reserved-name",
-			readlist: { slug: DEFAULT_READLIST_SLUG, label: "All" },
+			readlist: { slug: DEFAULT_READLIST_SLUG, label: "All", closing: false },
 		});
 	});
 

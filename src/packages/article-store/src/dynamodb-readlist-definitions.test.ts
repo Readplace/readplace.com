@@ -90,6 +90,28 @@ describe("listReadlistDefinitions", () => {
 		expect(unpinned).not.toHaveProperty("pinnedAt");
 	});
 
+	it("reads when a readlist started being deleted, and leaves an open one without the mark", async () => {
+		const { listReadlistDefinitions } = initDynamoDbReadlistDefinitions({
+			client: createFakeDynamo(
+				[
+					{
+						Items: [
+							definitionItem({ deletingAt: "2026-12-20T09:00:00.000Z" }),
+							definitionItem({ url: "readplace:queue-def/home", queueSlug: "home", createdAt: "2026-08-20T10:00:00.000Z" }),
+						],
+					},
+				],
+				() => undefined,
+			),
+			userArticlesTableName: TABLE,
+		});
+
+		const [closing, open] = await listReadlistDefinitions(USER);
+
+		expect(closing?.deletingAt).toEqual(new Date("2026-12-20T09:00:00.000Z"));
+		expect(open).not.toHaveProperty("deletingAt");
+	});
+
 	it("reads a row that still holds a retired email delivery choice", async () => {
 		const { listReadlistDefinitions } = initDynamoDbReadlistDefinitions({
 			client: createFakeDynamo(
@@ -680,6 +702,44 @@ describe("pinReadlistDefinition", () => {
 		expect(await pinReadlistDefinition({ userId: USER, slug: WORK, pinnedAt: new Date() })).toEqual({
 			pinned: false,
 		});
+	});
+});
+
+describe("closeReadlistDefinition", () => {
+	const DELETING_AT = new Date("2026-12-24T09:00:00.000Z");
+	const cancelled = (Code: string) => () => {
+		throw new TransactionCanceledException({ $metadata: {}, message: "cancelled", CancellationReasons: [{ Code }] });
+	};
+
+	it("keeps the first closing time, leaves the definitions revision alone and retries a conflict", async () => {
+		const commands: { name: string; input: Record<string, unknown> }[] = [];
+		const { closeReadlistDefinition } = initDynamoDbReadlistDefinitions({
+			client: createFakeDynamo([cancelled("TransactionConflict"), {}], (c) => commands.push(c)),
+			userArticlesTableName: TABLE,
+		});
+
+		expect(await closeReadlistDefinition({ userId: USER, slug: WORK, deletingAt: DELETING_AT })).toEqual({ closed: true });
+		expect(commands).toHaveLength(2);
+		expect(commands[1].input).toEqual({
+			TransactItems: [{ Update: {
+				TableName: TABLE,
+				Key: { userId: USER, url: "readplace:queue-def/work" },
+				UpdateExpression: "SET deletingAt = if_not_exists(deletingAt, :deletingAt)",
+				ConditionExpression: "attribute_exists(#url)",
+				ExpressionAttributeNames: { "#url": "url" },
+				ExpressionAttributeValues: { ":deletingAt": DELETING_AT.toISOString() },
+			} }],
+		});
+	});
+
+	it("reports a readlist that no longer has a definition row, and surfaces any other cancellation", async () => {
+		const closing = (Code: string) => initDynamoDbReadlistDefinitions({
+			client: createFakeDynamo([cancelled(Code)], () => {}),
+			userArticlesTableName: TABLE,
+		}).closeReadlistDefinition({ userId: USER, slug: WORK, deletingAt: DELETING_AT });
+
+		expect(await closing("ConditionalCheckFailed")).toEqual({ closed: false });
+		await expect(closing("ThrottlingError")).rejects.toBeInstanceOf(TransactionCanceledException);
 	});
 });
 

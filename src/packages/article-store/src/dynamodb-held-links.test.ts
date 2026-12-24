@@ -375,7 +375,7 @@ describe("restoreHeldLink", () => {
 		assert.deepEqual(Object(writes[1].input).TransactItems[0].Put.Item, { ...emailLink(), restoredAt: NOW.toISOString() });
 	});
 
-	it("puts each held readlist copy back behind a check that its readlist still exists", async () => {
+	it("puts each held readlist copy back behind a check that its readlist is still open", async () => {
 		const copies = [readlistCopy("work"), readlistCopy("later")];
 		const { removedLinks, sent } = createScriptedClient({
 			GetCommand: [found(heldRow({ heldReadlistRows: copies })), found({})],
@@ -387,7 +387,7 @@ describe("restoreHeldLink", () => {
 		assert.equal(Object(items[0]).Put.Item.heldReadlistRows, undefined);
 		assert.deepEqual(Object(items[3]).Put.Item, copies[0]);
 		assert.deepEqual(Object(items[4]).ConditionCheck.Key, { userId: READER, url: "readplace:queue-def/work" });
-		assert.equal(Object(items[4]).ConditionCheck.ConditionExpression, "attribute_exists(#url)");
+		assert.equal(Object(items[4]).ConditionCheck.ConditionExpression, "attribute_exists(#url) AND attribute_not_exists(deletingAt)");
 		assert.deepEqual(Object(items[5]).Put.Item, copies[1]);
 		assert.deepEqual(Object(items[6]).ConditionCheck.Key, { userId: READER, url: "readplace:queue-def/later" });
 	});

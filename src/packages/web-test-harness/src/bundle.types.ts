@@ -215,6 +215,7 @@ import type {
 	DeleteReadlistArticleByUrl,
 	ListReadlistDefinitions,
 	RenameReadlistDefinition,
+	CloseReadlistDefinition,
 	PinReadlistDefinition,
 	UnpinReadlistDefinition,
 	SetSmartReadlistRule,
@@ -612,6 +613,7 @@ export interface ArticleStoreBundle {
 	deleteReadlistArticleByUrl: DeleteReadlistArticleByUrl;
 	listReadlistDefinitions: ListReadlistDefinitions;
 	renameReadlistDefinition: RenameReadlistDefinition;
+	closeReadlistDefinition: CloseReadlistDefinition;
 	pinReadlistDefinition: PinReadlistDefinition;
 	unpinReadlistDefinition: UnpinReadlistDefinition;
 	setSmartReadlistRule: SetSmartReadlistRule;
