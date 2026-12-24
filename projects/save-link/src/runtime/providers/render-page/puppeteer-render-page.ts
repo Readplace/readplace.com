@@ -107,7 +107,12 @@ export function initPuppeteerRenderPage(deps: {
 				if (!(error instanceof TimeoutError)) throw error;
 			}
 			const html = await withinDeadline(page.content(), CONTENT_DEADLINE_MILLISECONDS);
-			if (html === DEADLINE_PASSED) return failed(`page did not serialise within ${CONTENT_DEADLINE_MILLISECONDS} ms`);
+			if (html === DEADLINE_PASSED)
+				return failed(
+					mainDocument === undefined
+						? `no main document within ${navigationTimeoutMilliseconds} ms`
+						: `page did not serialise within ${CONTENT_DEADLINE_MILLISECONDS} ms`,
+				);
 			if (mainDocument === undefined) return failed("no main document response");
 			return {
 				...deps.classifyRenderedDocument({

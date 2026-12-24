@@ -155,6 +155,9 @@ const renderAllowance = (navigationTimeoutMilliseconds: number) =>
 const WEB_UNLOCKER_FETCH_ALLOWANCE =
 	RENDER_CRAWL_TIMEOUTS.webUnlockerFetch.headersMs +
 	RENDER_CRAWL_TIMEOUTS.webUnlockerFetch.bodyMs;
+const WEB_UNLOCKER_RENDER_THRESHOLD =
+	renderAllowance(RENDER_CRAWL_TIMEOUTS.webUnlockerNavigationMs) +
+	RENDER_CRAWL_TIMEOUTS.finalizationReserveMs;
 
 type LegOutcome =
 	| { kind: "committed"; candidate: CandidateReference }
@@ -323,9 +326,8 @@ export async function runRenderLadder(
 			residentialSkipped,
 		};
 
-	if (
-		!fitsInTime(renderAllowance(RENDER_CRAWL_TIMEOUTS.webUnlockerNavigationMs))
-	) {
+	const remainingBeforeRender = legs.remainingMilliseconds();
+	if (remainingBeforeRender < WEB_UNLOCKER_RENDER_THRESHOLD) {
 		return {
 			kind: "unrendered",
 			direct: direct.report,
@@ -334,37 +336,53 @@ export async function runRenderLadder(
 			webUnlockerRender: TIME_EXHAUSTED,
 		};
 	}
-	const renderClaim = await legs.claimLeg("render-web-unlocker-render");
-	if (renderClaim.kind === "deferred")
+	const renderThroughWebUnlocker = async (): Promise<RenderLadderResult> => {
+		const renderClaim = await legs.claimLeg("render-web-unlocker-render");
+		if (renderClaim.kind === "deferred")
+			return {
+				kind: "unrendered",
+				direct: direct.report,
+				residential: residentialReport,
+				webUnlockerFetch,
+				webUnlockerRender: DEFERRED,
+			};
+		if (renderClaim.kind !== "granted")
+			return stopped("render-web-unlocker-render", renderClaim, direct.report);
+		const webUnlockerRender = await underPermit(renderClaim.permit, () =>
+			renderLeg({
+				egress: legs.webUnlockerEgress(renderClaim.permit),
+				navigationTimeoutMilliseconds:
+					RENDER_CRAWL_TIMEOUTS.webUnlockerNavigationMs,
+				renderedThrough: "web-unlocker-render",
+				escalation: "exhausted",
+			}),
+		);
+		if (webUnlockerRender.kind !== "continue")
+			return {
+				kind: "settled",
+				settledThrough: "web-unlocker-render",
+				residentialSkipped,
+			};
 		return {
 			kind: "unrendered",
 			direct: direct.report,
 			residential: residentialReport,
 			webUnlockerFetch,
-			webUnlockerRender: DEFERRED,
+			webUnlockerRender: webUnlockerRender.report,
 		};
-	if (renderClaim.kind !== "granted")
-		return stopped("render-web-unlocker-render", renderClaim, direct.report);
-	const webUnlockerRender = await underPermit(renderClaim.permit, () =>
-		renderLeg({
-			egress: legs.webUnlockerEgress(renderClaim.permit),
-			navigationTimeoutMilliseconds:
-				RENDER_CRAWL_TIMEOUTS.webUnlockerNavigationMs,
-			renderedThrough: "web-unlocker-render",
-			escalation: "exhausted",
-		}),
-	);
-	if (webUnlockerRender.kind !== "continue")
-		return {
-			kind: "settled",
-			settledThrough: "web-unlocker-render",
-			residentialSkipped,
-		};
-	return {
-		kind: "unrendered",
-		direct: direct.report,
-		residential: residentialReport,
-		webUnlockerFetch,
-		webUnlockerRender: webUnlockerRender.report,
 	};
+
+	const first = await renderThroughWebUnlocker();
+	const unanswered =
+		first.kind === "unrendered" &&
+		first.webUnlockerFetch.kind === "no-body" &&
+		first.webUnlockerFetch.outcome === "failed" &&
+		first.webUnlockerRender.kind === "failed";
+	if (!unanswered) return first;
+	const remainingAfterRender = legs.remainingMilliseconds();
+	const repeatable =
+		remainingBeforeRender - remainingAfterRender >=
+			RENDER_CRAWL_TIMEOUTS.webUnlockerRefusalMs &&
+		remainingAfterRender >= WEB_UNLOCKER_RENDER_THRESHOLD;
+	return repeatable ? renderThroughWebUnlocker() : first;
 }
