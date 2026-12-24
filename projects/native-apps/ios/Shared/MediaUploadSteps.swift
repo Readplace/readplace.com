@@ -75,7 +75,11 @@ final class MediaUploadSteps {
 		let ending = await withTaskGroup(of: MediaUploadEnding.self) { group in
 			group.addTask { @MainActor in await self.carry(run) }
 			group.addTask { @MainActor in await self.keepClaim(claim) }
-			let first = await group.next() ?? .stopped
+			var first = MediaUploadEnding.stopped
+			for await ending in group {
+				first = ending
+				break
+			}
 			group.cancelAll()
 			return first
 		}
@@ -126,13 +130,16 @@ final class MediaUploadSteps {
 
 	private func carry(_ run: Run) async -> MediaUploadEnding {
 		do {
-			while true {
-				if let ending = try await step(run) { return ending }
-			}
+			return try await stepUntilEnding(run)
 		} catch {
 			let hasStopped = error is CancellationError || error is MediaUploadClaimLost
 			return hasStopped ? .stopped : .waiting(uploaded: run.job.state == .received)
 		}
+	}
+
+	private func stepUntilEnding(_ run: Run) async throws -> MediaUploadEnding {
+		if let ending = try await step(run) { return ending }
+		return try await stepUntilEnding(run)
 	}
 
 	private func step(_ run: Run) async throws -> MediaUploadEnding? {

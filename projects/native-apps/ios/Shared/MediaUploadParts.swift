@@ -3,6 +3,10 @@ import Foundation
 @MainActor
 struct MediaUploadParts {
 	static let sleep: SleepSeconds = { try await Task.sleep(nanoseconds: UInt64(max(0, $0) * 1_000_000_000)) }
+	static let makeSession: MediaUploadTransfer.MakeSession = { URLSession(configuration: $0, delegate: $1, delegateQueue: nil) }
+	static let now: () -> Date = { Date() }
+	static let readLength: MediaUploadSteps.ReadLength = { await RecordingLength.read($0) }
+	static let writeBody: MediaUploadSteps.WriteBody = { try await $0.writeOffMainActor(to: $1) }
 
 	let store: MediaUploadJobStore
 	let transfer: MediaUploadTransfer
@@ -14,7 +18,7 @@ struct MediaUploadParts {
 			store: store,
 			appGroupId: appGroupId,
 			sleep: Self.sleep,
-			makeSession: { URLSession(configuration: $0, delegate: $1, delegateQueue: nil) }
+			makeSession: Self.makeSession
 		)
 		steps = MediaUploadSteps(
 			store: store,
@@ -22,10 +26,10 @@ struct MediaUploadParts {
 			api: api,
 			oauth: oauth,
 			unseenSave: UnseenSave(containerURL: container.url),
-			now: Date.init,
+			now: Self.now,
 			sleep: Self.sleep,
-			readLength: RecordingLength.read,
-			writeBody: { try await $0.writeOffMainActor(to: $1) }
+			readLength: Self.readLength,
+			writeBody: Self.writeBody
 		)
 	}
 

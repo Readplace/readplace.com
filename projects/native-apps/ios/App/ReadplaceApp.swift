@@ -29,9 +29,7 @@ struct ReadplaceApp: App {
 	@MainActor
 	private static func makeMediaUploads() -> ResumeMediaUploads {
 		let group = TokenStore.resolvedAppGroupId
-		guard let container = AppGroupContainer.entitled(appGroupId: group) else {
-			preconditionFailure("App Group \(group) is required to finish a shared file's upload")
-		}
+		let container = entitledContainer(group)
 		return ResumeMediaUploads(
 			parts: MediaUploadParts(container: container, appGroupId: group, api: session.makeAPI(), oauth: session.makeOAuth()),
 			oauth: session.makeOAuth(),
@@ -49,11 +47,14 @@ struct ReadplaceApp: App {
 	}
 
 	private static func readlistCachingConfiguration() -> URLSessionConfiguration {
-		let group = TokenStore.resolvedAppGroupId
+		ReadlistHTTPCache.configuration(in: entitledContainer(TokenStore.resolvedAppGroupId))
+	}
+
+	private static func entitledContainer(_ group: String) -> AppGroupContainer {
 		guard let container = AppGroupContainer.entitled(appGroupId: group) else {
-			preconditionFailure("App Group \(group) is required for the reading list's offline copy")
+			preconditionFailure("App Group \(group) is required for the reading list's offline copy and a shared file's upload")
 		}
-		return ReadlistHTTPCache.configuration(in: container)
+		return container
 	}
 }
 

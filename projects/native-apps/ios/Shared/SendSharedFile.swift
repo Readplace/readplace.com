@@ -159,7 +159,7 @@ final class SendSharedFile {
 	private func state(after ending: MediaUploadEnding, of id: MediaUploadId, name: String) -> SendSharedFileState {
 		switch ending {
 		case .saved: return .saved(name: name)
-		case .needsAttention(let job): return failed(job, name: name)
+		case .needsAttention(let job): return state(of: job, name: name)
 		case .waiting(let uploaded): return uploaded ? .uploaded(name: name) : .waiting(name: name)
 		case .busyElsewhere, .stopped: return found(id, name: name)
 		}
@@ -167,12 +167,16 @@ final class SendSharedFile {
 
 	private func found(_ id: MediaUploadId, name: String) -> SendSharedFileState {
 		guard let job = store.load(id) else { return .cancelled }
-		if job.failure != nil { return failed(job, name: name) }
+		return state(of: job, name: name)
+	}
+
+	private func state(of job: MediaUploadJob, name: String) -> SendSharedFileState {
+		if let failure = job.failure { return failed(job, failure, name: name) }
 		return job.state == .received ? .uploaded(name: name) : .waiting(name: name)
 	}
 
-	private func failed(_ job: MediaUploadJob, name: String) -> SendSharedFileState {
-		if job.failure?.canRetry == false, !isClosed { _ = steps.discard(job.id) }
-		return .failed(name: name, reason: job.failure?.reason ?? .shareAgain, detail: job.failure?.detail)
+	private func failed(_ job: MediaUploadJob, _ failure: MediaUploadFailure, name: String) -> SendSharedFileState {
+		if !failure.canRetry, !isClosed { _ = steps.discard(job.id) }
+		return .failed(name: name, reason: failure.reason, detail: failure.detail)
 	}
 }

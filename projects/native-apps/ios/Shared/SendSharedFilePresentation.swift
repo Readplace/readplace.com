@@ -106,7 +106,7 @@ func failureLines(reason: MediaUploadFailureReason, detail: String?) -> [String]
 	switch reason {
 	case .refused: return [detail ?? CatalogText.mediaUploadFailureRefused.text]
 	case .unsupportedType: return [CatalogText.mediaUploadFailureUnsupportedType.text, detail].compactMap { $0 }
-	case .tooLarge: return [CatalogFormat.mediaUploadFailureTooLarge(limit: detail ?? "")]
+	case .tooLarge: return [detail.map { CatalogFormat.mediaUploadFailureTooLarge(limit: $0) }].compactMap { $0 }
 	case .tooLong: return [CatalogText.mediaUploadFailureTooLong.text, detail].compactMap { $0 }
 	case .empty: return [CatalogText.mediaUploadFailureEmpty.text]
 	case .noSpace: return [CatalogText.mediaUploadFailureNoSpace.text]

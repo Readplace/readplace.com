@@ -878,4 +878,75 @@ final class MediaUploadStepsTests: XCTestCase {
 
 		XCTAssertEqual(bench.failure(of: claim), failure)
 	}
+
+	func testTheAppsPartsOpenSessionsReadTheClockAndMeasureLengths() async throws {
+		final class Delegate: NSObject, URLSessionDelegate {}
+		let delegate = Delegate()
+		let session = MediaUploadParts.makeSession(.ephemeral, delegate)
+		defer { session.invalidateAndCancel() }
+		XCTAssertTrue(session.delegate === delegate)
+
+		let before = Date()
+		XCTAssertGreaterThanOrEqual(MediaUploadParts.now(), before)
+
+		let missing = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp3")
+		let length = await MediaUploadParts.readLength(missing)
+		XCTAssertNil(length)
+	}
+
+	func testASignInThatCannotBeReadKeepsTheJob() async throws {
+		let defaults = bench.tokenDefaults
+		StubURLProtocol.setHandler { _, _ in
+			defaults.set("not a record", forKey: TokenKey.authRecord.rawValue)
+			return .json(200, UploadFixtures.collection(offersUploads: true))
+		}
+		let claim = try bench.job()
+
+		let ending = await run(claim)
+
+		try assertWaits(claim, ending, uploaded: false)
+	}
+
+	func testALostClaimWritesNoRefusal() async throws {
+		let gate = DispatchSemaphore(value: 0)
+		server.answer(.discover, StubURLProtocol.Stub.json(200, UploadFixtures.collection(offersUploads: false)).held(until: gate))
+		let first = try bench.job()
+		let running = Task { await bench.run(first) }
+		await waitUntil("the discovery starts") { [self] in server.steps.last == .discover }
+		bench.clock += 60
+		let second = try bench.claimAgain(first)
+		let taken = try XCTUnwrap(bench.store.load(first.id))
+
+		gate.signal()
+
+		let ending = await running.value
+		XCTAssertEqual(ending, .stopped)
+		XCTAssertEqual(bench.store.load(second.id), taken)
+	}
+
+	func testAFollowedTransferReportsHowMuchWasSent() async throws {
+		let gate = DispatchSemaphore(value: 0)
+		server.answer(.storage, StubURLProtocol.Stub(status: 201).held(until: gate))
+		let first = try bench.job()
+		let closing = Task { await bench.run(first) }
+		await waitUntil("the send starts") { [self] in server.steps.last == .storage }
+		closing.cancel()
+		_ = await closing.value
+
+		let second = try bench.claimAgain(first)
+		var fractions: [Double] = []
+		let following = Task { await bench.steps.run(second, maySend: true) { _, sent in fractions += [sent].compactMap { $0 } } }
+		let sessions = bench.sessions
+		await waitUntil("the fraction arrives") {
+			sessions.delegates[0].urlSession(
+				sessions.sessions[0],
+				task: sessions.sessions[0].dataTask(with: URL(string: UploadFixtures.storageAddress)!),
+				didSendBodyData: 42, totalBytesSent: 42, totalBytesExpectedToSend: 100
+			)
+			return fractions.contains(0.42)
+		}
+		gate.signal()
+
+		assertSaved(second, await following.value)
+	}
 }

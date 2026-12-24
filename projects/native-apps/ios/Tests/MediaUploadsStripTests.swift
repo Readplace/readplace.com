@@ -80,6 +80,17 @@ final class MediaUploadsStripTests: XCTestCase {
 		XCTAssertEqual(bench.store.loadAll(), [])
 	}
 
+	func testEachControlNamesItsUpload() {
+		var taps: [(MediaUploadRow.Control, MediaUploadId)] = []
+		let lecture = upload("Lecture.mp3") { $0.move(to: .copied) }
+		let strip = MediaUploadsStrip(uploads: [lecture], onTap: { taps.append(($0, $1)) })
+
+		strip.action(.cancel, on: lecture)()
+
+		XCTAssertEqual(taps.map(\.0), [.cancel])
+		XCTAssertEqual(taps.map(\.1), [lecture.id])
+	}
+
 	func testTheStripMatchesItsPictures() {
 		for style in [UIUserInterfaceStyle.light, .dark] {
 			let overEmpty = mount(VStack(spacing: 0) { ReadingListEmptyState(isOffline: false); strip })

@@ -75,10 +75,15 @@ final class MediaUploadBench {
 	let sessions = StubbedSessions()
 	let sleeper = SleepRecorder()
 	let looks = SleepRecorder()
-	let tokens = TestSupport.loggedInStore()
+	let tokenDefaults = TestSupport.ephemeralDefaults()
+	private(set) lazy var tokens: TokenStore = {
+		let store = TokenStore(defaults: tokenDefaults)
+		store.save(OAuthTokens(accessToken: AccessToken(raw: "access-1"), refreshToken: RefreshToken(raw: "refresh-1")))
+		return store
+	}()
 	var clock = Date(timeIntervalSinceReferenceDate: 800_000_000)
 	var length: TimeInterval?
-	var writeBody: MediaUploadSteps.WriteBody = { form, url in try await form.writeOffMainActor(to: url) }
+	var writeBody: MediaUploadSteps.WriteBody = MediaUploadParts.writeBody
 
 	private(set) lazy var store = MediaUploadJobStore(container: container)
 	private(set) lazy var unseenSave = UnseenSave(containerURL: container.url)

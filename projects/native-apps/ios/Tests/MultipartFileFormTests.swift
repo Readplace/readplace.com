@@ -48,7 +48,7 @@ final class MultipartFileFormTests: XCTestCase {
 		)
 
 		XCTAssertThrowsError(try missing.write(to: body)) { error in
-			XCTAssertEqual((error as? CocoaError)?.code, .fileReadNoSuchFile)
+			XCTAssertEqual((error as? CocoaError)?.code, .fileNoSuchFile)
 		}
 		XCTAssertFalse(FileManager.default.fileExists(atPath: body.path))
 	}

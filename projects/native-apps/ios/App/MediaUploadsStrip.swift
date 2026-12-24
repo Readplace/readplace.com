@@ -65,24 +65,28 @@ struct MediaUploadsStrip: View {
 	var body: some View {
 		VStack(spacing: 0) {
 			ForEach(uploads) { upload in
-				MediaUploadRowView(row: MediaUploadRow(upload), fileName: upload.job.fileName) { onTap($0, upload.id) }
+				MediaUploadRowView(row: MediaUploadRow(upload), fileName: upload.job.fileName) { action($0, on: upload) }
 			}
 		}
 		.background(Color.brandSurface.ignoresSafeArea())
+	}
+
+	func action(_ control: MediaUploadRow.Control, on upload: MediaUpload) -> () -> Void {
+		{ onTap(control, upload.id) }
 	}
 }
 
 private struct MediaUploadRowView: View {
 	let row: MediaUploadRow
 	let fileName: String
-	let onTap: (MediaUploadRow.Control) -> Void
+	let action: (MediaUploadRow.Control) -> () -> Void
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 4) {
 			Text(row.title)
 			if let fraction = row.fraction {
 				ProgressView(value: fraction)
-					.progressViewStyle(PillProgressStyle())
+					.progressViewStyle(PillProgressStyle(fraction: fraction))
 					.accessibilityElement(children: .ignore)
 					.accessibilityLabel(row.title)
 					.accessibilityValue(row.lines[0])
@@ -90,7 +94,7 @@ private struct MediaUploadRowView: View {
 			ForEach(row.lines, id: \.self) { Text($0) }
 			HStack(spacing: 24) {
 				ForEach(row.controls, id: \.self) { control in
-					Button { onTap(control) } label: {
+					Button(action: action(control)) {
 						Text(control.title).frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(Rectangle())
 					}
 					.fontWeight(.semibold)
@@ -108,12 +112,14 @@ private struct MediaUploadRowView: View {
 }
 
 private struct PillProgressStyle: ProgressViewStyle {
+	let fraction: Double
+
 	func makeBody(configuration: Configuration) -> some View {
 		GeometryReader { area in
 			Capsule().fill(Color.brandBorder)
 			Capsule()
 				.fill(Color.brandSuccess)
-				.frame(width: area.size.width * (configuration.fractionCompleted ?? 0))
+				.frame(width: area.size.width * fraction)
 		}
 		.frame(height: 6)
 	}

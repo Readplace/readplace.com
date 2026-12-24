@@ -154,8 +154,10 @@ final class SendSharedFileCardTests: XCTestCase {
 		for style in [UIUserInterfaceStyle.light, .dark] {
 			let (card, backdrop) = mount(largestText: largestText)
 			try show(state, on: card)
+			let spinnerHidden = card.spinner.isHidden
 			card.spinner.hidesWhenStopped = false
 			card.spinner.stopAnimating()
+			card.spinner.isHidden = spinnerHidden
 			assertHostIsNeutral()
 			assertLayoutIsStable(backdrop, [card.card, card.scroll, card.titleLabel, card.captionLabel])
 			assertMatchesBaseline(backdrop, checkpoint: checkpoint, style: style)
