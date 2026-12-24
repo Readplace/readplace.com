@@ -102,7 +102,7 @@ class AppConfigTest {
 
 	@Test
 	fun `fallback slogan stands in until the fetched list arrives`() {
-		assertEquals("Your #1 AI-Powered Reading List.", EnUsTranslations.text(TranslationKey.LOGIN_FALLBACK_SLOGAN))
+		assertEquals("A warm, dependable place for your reading list.", EnUsTranslations.text(TranslationKey.LOGIN_FALLBACK_SLOGAN))
 	}
 
 	@Test
