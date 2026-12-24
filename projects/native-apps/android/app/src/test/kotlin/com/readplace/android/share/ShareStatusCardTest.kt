@@ -55,6 +55,8 @@ class ShareStatusCardTest {
 					translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
 					onDismiss = {},
 					onEnded = {},
+					onDismissFile = {},
+					onTryAgain = {},
 				)
 			}
 		}

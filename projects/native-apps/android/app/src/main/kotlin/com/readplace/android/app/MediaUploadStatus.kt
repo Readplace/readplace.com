@@ -18,7 +18,6 @@ sealed interface MediaUploadLine {
 		override val fileName: String,
 		val text: String,
 		val fraction: Float,
-		val more: String?,
 	) : MediaUploadLine
 
 	data class Saved(
@@ -38,14 +37,11 @@ sealed interface MediaUploadLine {
 
 object MediaUploadStatus {
 	fun lines(snapshot: MediaUploadSnapshot, translations: Translations): List<MediaUploadLine> {
-		val running = snapshot.records.filterNot { it.isSettled }
-		val settled = snapshot.records.filter { it.isSettled }.map { settledLine(it, translations) }
-		val first = running.firstOrNull() ?: return settled
-		val more = (running.size - 1).takeIf { it > 0 }?.let { translations.text(TranslationKey.MEDIA_UPLOAD_STATUS_MORE, it.toString()) }
-		return listOf(runningLine(first, snapshot.sent[first.id], more, translations)) + settled
+		val (settled, running) = snapshot.records.partition { it.isSettled }
+		return running.map { runningLine(it, snapshot.sent[it.id], translations) } + settled.map { settledLine(it, translations) }
 	}
 
-	private fun runningLine(record: MediaUploadRecord, sent: Long?, more: String?, translations: Translations): MediaUploadLine.Running {
+	private fun runningLine(record: MediaUploadRecord, sent: Long?, translations: Translations): MediaUploadLine.Running {
 		val percent = MediaUploadText.percent(record, sent)
 		val (text, fraction) = when {
 			record.phase == MediaUploadPhase.WAITING -> translations.text(TranslationKey.MEDIA_UPLOAD_STATUS_WAITING) to 0f
@@ -53,7 +49,7 @@ object MediaUploadStatus {
 			percent == null -> translations.text(TranslationKey.MEDIA_UPLOAD_STATUS_PREPARING) to 0f
 			else -> translations.text(TranslationKey.MEDIA_UPLOAD_STATUS_UPLOADING, percent.toString()) to percent / PERCENT
 		}
-		return MediaUploadLine.Running(record.id, record.fileName, text, fraction, more)
+		return MediaUploadLine.Running(record.id, record.fileName, text, fraction)
 	}
 
 	private fun settledLine(record: MediaUploadRecord, translations: Translations): MediaUploadLine =

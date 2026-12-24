@@ -1,5 +1,6 @@
 package com.readplace.android
 
+import com.readplace.android.share.SharedMediaFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -237,13 +238,18 @@ class ManifestActivationTest {
 	}
 
 	@Test
-	fun `a file Readplace must refuse, or several media files at once, does not offer it`() {
+	fun `several media files in one share offer Readplace`() {
+		val types = SharedMediaFile.MEDIA_TYPES.toList()
+		assertEquals(types, types.filter { shareActivityHandles("android.intent.action.SEND_MULTIPLE", it) })
+	}
+
+	@Test
+	fun `a file Readplace must refuse does not offer it, alone or among others`() {
 		assertEquals(
 			emptyList<String>(),
 			listOf("image/png", "audio/flac", "video/webm", "application/octet-stream").filter {
-				shareActivityHandles("android.intent.action.SEND", it)
+				shareActivityHandles("android.intent.action.SEND", it) || shareActivityHandles("android.intent.action.SEND_MULTIPLE", it)
 			},
 		)
-		assertEquals(false, shareActivityHandles("android.intent.action.SEND_MULTIPLE", "audio/mpeg"))
 	}
 }

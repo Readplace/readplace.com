@@ -76,16 +76,15 @@ class MediaUploadStatusTest {
 	}
 
 	@Test
-	fun `one running upload is shown, and the others are counted`() {
+	fun `every running upload has its own row`() {
 		val shown = lines(
 			record("a", MediaUploadPhase.SENDING),
 			record("b", MediaUploadPhase.WAITING),
 			record("c", MediaUploadPhase.WAITING),
+			sent = mapOf("a" to 40 * MIB),
 		)
-		assertEquals(1, shown.size)
-		assertEquals("a.mp3", shown[0].fileName)
-		assertEquals("and 2 more", running(shown[0]).more)
-		assertEquals(null, running(lines(record("a", MediaUploadPhase.WAITING)).single()).more)
+		assertEquals(listOf("a.mp3", "b.mp3", "c.mp3"), shown.map { it.fileName })
+		assertEquals(listOf("Uploading — 40% complete", "Waiting to upload", "Waiting to upload"), shown.map { running(it).text })
 	}
 
 	@Test

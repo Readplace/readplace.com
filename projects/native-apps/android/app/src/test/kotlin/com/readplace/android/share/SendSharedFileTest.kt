@@ -106,11 +106,11 @@ class SendSharedFileTest {
 	fun `a recreated sheet follows its upload without scheduling it again`() {
 		val first = sender().start(book) as SharedFileStart.Scheduled
 
-		assertEquals(first, sender().reattach(first.id))
+		assertEquals(first, sender().reattach(listOf(first.id)))
 		assertEquals(1, scheduled.size)
 
 		store.delete(first.id)
-		assertEquals(SharedFileStart.Gone, sender().reattach(first.id))
+		assertEquals(SharedFileStart.Gone, sender().reattach(listOf(first.id)))
 		assertEquals(
 			"Readplace couldn't finish this upload. Add the file again.",
 			(view(first) as SharedFileView.Ended).status.message,
@@ -250,6 +250,87 @@ class SendSharedFileTest {
 			emptyList<MediaUploadId>(),
 			sender(TokenStore(MediaUploadFixtures.MemoryTokenStorage())).startEach(listOf(book)),
 		)
+		assertTrue(store.records.isEmpty())
+	}
+
+	private val talk = SharedMediaFile(uri = "content://files/talk", name = "talk.mp3", byteLength = null)
+	private val film = SharedMediaFile(uri = "content://files/film", name = "film.mp4", byteLength = 9_000)
+	private val picture = SharedMediaFile(uri = "content://files/photo", name = "photo.png", byteLength = 10)
+
+	private fun SharedFileStart.shown() = view(this) as SharedFileView.Several
+
+	@Test
+	fun `one file in a share is followed on its own`() {
+		val start = sender().start(listOf(book))
+
+		assertEquals(SharedFileStart.Scheduled(store.records.single().id), start)
+	}
+
+	@Test
+	fun `three shared files are three uploads, and the card counts them`() {
+		val start = sender().start(listOf(book, talk, film))
+
+		assertEquals(SharedFileStart.Several(store.records.map { it.id }), start)
+		assertEquals(3, scheduled.size)
+		assertEquals(3, start.shown().count)
+		assertEquals(listOf("Dune.epub", "talk.mp3", "film.mp4"), start.shown().lines.map { it.fileName })
+	}
+
+	@Test
+	fun `the card shows only the uploads of its own share`() {
+		sender().start(film)
+
+		val start = sender().start(listOf(book, talk))
+
+		assertEquals(listOf("Dune.epub", "talk.mp3"), start.shown().lines.map { it.fileName })
+		assertEquals(2, start.shown().count)
+	}
+
+	@Test
+	fun `a shared picture among books is refused in its own row and not counted`() = runTest {
+		val start = sender().start(listOf(book, picture, talk)) as SharedFileStart.Several
+		engine().run(start.ids[1])
+
+		val shown = start.shown()
+		assertEquals(2, shown.count)
+		val refused = shown.lines.single { it.fileName == "photo.png" } as MediaUploadLine.Failed
+		assertTrue(refused.text.startsWith("Couldn't upload photo.png"))
+	}
+
+	@Test
+	fun `the heading goes when no upload is running`() {
+		val start = sender().start(listOf(book, talk)) as SharedFileStart.Several
+		store.update(start.ids[0]) { it.copy(phase = MediaUploadPhase.DONE, selfHref = "/upload/1") }
+		assertEquals("a file already saved is still one of the share", 2, start.shown().count)
+
+		store.update(start.ids[1]) {
+			it.copy(phase = MediaUploadPhase.FAILED, selfHref = "/upload/2", failure = MediaUploadFailure.TOO_LONG, detail = MediaUploadFixtures.ALLOWANCE)
+		}
+
+		assertNull(start.shown().count)
+		assertEquals(2, start.shown().lines.size)
+	}
+
+	@Test
+	fun `a recreated sheet follows all its uploads`() {
+		val start = sender().start(listOf(book, talk, film)) as SharedFileStart.Several
+
+		assertEquals(start, sender().reattach(start.ids))
+		assertEquals("following does not schedule them again", 3, scheduled.size)
+
+		start.ids.forEach(store::delete)
+		assertEquals(SharedFileStart.Gone, sender().reattach(start.ids))
+		assertEquals(
+			"Readplace couldn't finish this upload. Add the file again.",
+			(view(start) as SharedFileView.Ended).status.message,
+		)
+	}
+
+	@Test
+	fun `several files shared after signing out make no records`() {
+		val start = sender(TokenStore(MediaUploadFixtures.MemoryTokenStorage())).start(listOf(book, talk))
+
+		assertEquals(SharedFileStart.NotLoggedIn, start)
 		assertTrue(store.records.isEmpty())
 	}
 }

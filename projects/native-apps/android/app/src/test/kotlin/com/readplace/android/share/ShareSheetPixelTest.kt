@@ -10,7 +10,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.readplace.android.app.MediaUploadLine
 import com.readplace.android.app.ResourceTranslations
+import com.readplace.android.core.SirenLink
+import com.readplace.android.core.media.MediaUploadId
 import com.readplace.android.pixel.Appearance
 import com.readplace.android.pixel.PIXEL_DEVICE
 import com.readplace.android.pixel.PixelCheckpoint
@@ -42,7 +45,7 @@ class ShareSheetPixelTest {
 		val capture = compose.captureLeaf(appearance = appearance) {
 			Scaled(fontScale) {
 				Box(Modifier.height(420.dp)) {
-					ShareSheet(sheet = sheet, translations = translations, onDismiss = {}, onEnded = {})
+					ShareSheet(sheet = sheet, translations = translations, onDismiss = {}, onEnded = {}, onDismissFile = {}, onTryAgain = {})
 				}
 			}
 		}
@@ -84,6 +87,54 @@ class ShareSheetPixelTest {
 			)
 		}
 
+	private fun oneAccepted(appearance: Appearance) =
+		assertSheet("one-accepted-file", appearance) {
+			file = SharedFileView.Several(
+				count = 1,
+				lines = listOf(
+					MediaUploadLine.Running(id = MediaUploadId("b"), fileName = "Dune.epub", text = "Waiting to upload", fraction = 0f),
+					MediaUploadLine.Failed(
+						id = MediaUploadId("c"),
+						fileName = "photo.png",
+						text = "Couldn't upload photo.png\nThat file type isn't supported.",
+						canRetry = false,
+					),
+				),
+			)
+		}
+
+	private fun severalSaved(appearance: Appearance) =
+		assertSheet("several-files-saved", appearance) {
+			file = SharedFileView.Several(
+				count = null,
+				lines = listOf("Dune.epub", "talk.mp3").map {
+					MediaUploadLine.Saved(
+						id = MediaUploadId(it),
+						fileName = it,
+						text = "Saved",
+						open = SirenLink(rel = listOf("related"), href = "/queue/$it/view", title = "Open it"),
+					)
+				},
+			)
+		}
+
+	private fun several(appearance: Appearance) =
+		assertSheet("several-files", appearance) {
+			file = SharedFileView.Several(
+				count = 2,
+				lines = listOf(
+					MediaUploadLine.Running(id = MediaUploadId("a"), fileName = longName, text = "Uploading — 40% complete", fraction = 0.4f),
+					MediaUploadLine.Running(id = MediaUploadId("b"), fileName = "Dune.epub", text = "Waiting to upload", fraction = 0f),
+					MediaUploadLine.Failed(
+						id = MediaUploadId("c"),
+						fileName = "photo.png",
+						text = "Couldn't upload photo.png\nThat file type isn't supported.",
+						canRetry = false,
+					),
+				),
+			)
+		}
+
 	private fun pdfNeedsLink(appearance: Appearance) =
 		assertSheet("pdf-needs-link", appearance) { outcome = SaveSharedOutcome.PdfNeedsLink }
 
@@ -102,6 +153,18 @@ class ShareSheetPixelTest {
 	@Test fun `refused light`() = refused(Appearance.Light)
 
 	@Test fun `refused dark`() = refused(Appearance.Dark)
+
+	@Test fun `several files light`() = several(Appearance.Light)
+
+	@Test fun `several files dark`() = several(Appearance.Dark)
+
+	@Test fun `one accepted file among several light`() = oneAccepted(Appearance.Light)
+
+	@Test fun `one accepted file among several dark`() = oneAccepted(Appearance.Dark)
+
+	@Test fun `several saved files light`() = severalSaved(Appearance.Light)
+
+	@Test fun `several saved files dark`() = severalSaved(Appearance.Dark)
 
 	@Test fun `pdf needs link light`() = pdfNeedsLink(Appearance.Light)
 

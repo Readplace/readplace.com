@@ -92,6 +92,7 @@
   <string name="share_status_no_link">No link found to save.</string>
   <string name="share_status_pdf_needs_link">Readplace needs the PDF\'s web link.</string>
   <string name="share_file_checking">Checking the file…</string>
+  <string name="share_files_uploading">Uploading %1$s files</string>
   <string name="share_file_uploading_in_background">Uploading in the background</string>
   <string name="share_file_uploading_in_background_detail">Open Readplace to see its progress.</string>
   <string name="share_file_not_signed_in">Sign in to Readplace and share the file again.</string>
@@ -127,7 +128,6 @@
   <string name="media_upload_status_waiting">Waiting to upload</string>
   <string name="media_upload_status_uploading">Uploading — %1$s%% complete</string>
   <string name="media_upload_status_saved">Saved</string>
-  <string name="media_upload_status_more">and %1$s more</string>
   <string name="media_upload_try_again">Try again</string>
   <string name="media_upload_progress_sizes">%1$s of %2$s</string>
   <string name="media_upload_failure_refused_fallback">Readplace didn\'t accept this file.</string>

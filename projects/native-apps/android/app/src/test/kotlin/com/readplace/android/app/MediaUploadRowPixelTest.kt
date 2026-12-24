@@ -32,8 +32,10 @@ class MediaUploadRowPixelTest {
 		fileName = "The Complete Recordings of a Very Long Lecture Series on Tides, Part 12 (final cut).m4a",
 		text = "Uploading — 40% complete",
 		fraction = 0.4f,
-		more = "and 2 more",
 	)
+	private val waiting = listOf("Dune.epub", "talk.mp3").map {
+		MediaUploadLine.Running(id = MediaUploadId(it), fileName = it, text = "Waiting to upload", fraction = 0f)
+	}
 	private val saved = MediaUploadLine.Saved(id = MediaUploadId("saved"), fileName = "Dune.epub", text = "Saved", open = null)
 	private val openable = saved.copy(
 		id = MediaUploadId("openable"),
@@ -61,10 +63,10 @@ class MediaUploadRowPixelTest {
 	}
 
 	@Test
-	fun `running upload light`() = assertRows("running", Appearance.Light, listOf(running))
+	fun `running upload light`() = assertRows("running", Appearance.Light, listOf(running) + waiting)
 
 	@Test
-	fun `running upload dark`() = assertRows("running", Appearance.Dark, listOf(running))
+	fun `running upload dark`() = assertRows("running", Appearance.Dark, listOf(running) + waiting)
 
 	@Test
 	fun `settled uploads light`() = assertRows("settled", Appearance.Light, listOf(saved, refused, unreadable))

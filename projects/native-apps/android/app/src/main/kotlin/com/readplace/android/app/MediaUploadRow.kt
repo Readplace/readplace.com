@@ -92,7 +92,6 @@ private fun RunningUploadRow(line: MediaUploadLine.Running) {
 			drawStopIndicator = {},
 		)
 		Text(text = line.text, style = MaterialTheme.typography.bodySmall, color = brand.textSecondary)
-		line.more?.let { Text(text = it, style = MaterialTheme.typography.bodySmall, color = brand.textSecondary) }
 	}
 }
 

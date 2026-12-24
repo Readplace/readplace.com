@@ -98,7 +98,6 @@ class ResourceTranslations(private val resources: Resources) : Translations {
 			TranslationKey.MEDIA_UPLOAD_STATUS_WAITING -> R.string.media_upload_status_waiting
 			TranslationKey.MEDIA_UPLOAD_STATUS_UPLOADING -> R.string.media_upload_status_uploading
 			TranslationKey.MEDIA_UPLOAD_STATUS_SAVED -> R.string.media_upload_status_saved
-			TranslationKey.MEDIA_UPLOAD_STATUS_MORE -> R.string.media_upload_status_more
 			TranslationKey.MEDIA_UPLOAD_TRY_AGAIN -> R.string.media_upload_try_again
 			TranslationKey.MEDIA_UPLOAD_PROGRESS_SIZES -> R.string.media_upload_progress_sizes
 			TranslationKey.MEDIA_UPLOAD_FAILURE_REFUSED_FALLBACK -> R.string.media_upload_failure_refused_fallback

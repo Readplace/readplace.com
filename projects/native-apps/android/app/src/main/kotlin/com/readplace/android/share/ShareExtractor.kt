@@ -48,22 +48,21 @@ object ShareExtractor {
 		val url: String?,
 		val title: String?,
 		val pdf: SharedPdf?,
-		val mediaFile: SharedMediaFile? = null,
+		val mediaFiles: List<SharedMediaFile> = emptyList(),
 	)
 
 	fun extract(items: SharedItems): Shared? {
 		var url: String? = null
 		var title: String? = null
 		var pdf: SharedPdf? = null
-		var mediaFile: SharedMediaFile? = null
 		for (item in items.items) {
 			if (url == null) url = webUrl(item)
 			if (pdf == null) pdf = item.pdfs.firstOrNull()
-			if (mediaFile == null) mediaFile = item.mediaFiles.firstOrNull()
 			if (title == null) title = item.contentText
 		}
-		if (url == null && pdf == null && mediaFile == null) return null
-		return Shared(url = url, title = title ?: pdf?.suggestedName, pdf = pdf, mediaFile = mediaFile)
+		val mediaFiles = items.items.flatMap { it.mediaFiles }
+		if (url == null && pdf == null && mediaFiles.isEmpty()) return null
+		return Shared(url = url, title = title ?: pdf?.suggestedName, pdf = pdf, mediaFiles = mediaFiles)
 	}
 
 	/** An item's own URL attachments first, then a URL found inside its plain text —
