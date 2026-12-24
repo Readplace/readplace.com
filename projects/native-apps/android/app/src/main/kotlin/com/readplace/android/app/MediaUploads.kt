@@ -39,7 +39,7 @@ class MediaUploads private constructor(context: Context) {
 	val purge = MediaUploadPurge(
 		store = store,
 		stopHosts = scheduler::stopAll,
-		clearNotices = { notifications.clear(store.records) },
+		clearNotices = notifications::clearAll,
 	)
 
 	private val api: ReadplaceApi by lazy {

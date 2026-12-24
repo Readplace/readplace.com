@@ -1,6 +1,7 @@
 package com.readplace.android.media
 
 import android.app.NotificationManager
+import com.readplace.android.app.MediaUploads
 import com.readplace.android.app.ResourceTranslations
 import com.readplace.android.core.media.MediaUploadPhase
 import com.readplace.android.core.media.MediaUploadStore
@@ -76,7 +77,19 @@ class MediaUploadNotificationsTest {
 		assertEquals("Saved to Readplace", posted.contentTitle)
 		assertEquals("Dune.epub", posted.contentText)
 
-		notifications.clear(listOf(done))
+		notifications.clearAll()
+
+		assertTrue(shadowOf(manager).allNotifications.isEmpty())
+	}
+
+	@Test
+	fun `signing out removes a saved notice whose record is already deleted`() {
+		val uploads = MediaUploads.of(application)
+		val created = uploads.store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		uploads.notifications.showSettled(uploads.store.update(created.id) { it.copy(phase = MediaUploadPhase.DONE) })
+		uploads.store.delete(created.id)
+
+		uploads.purge.purgeAll()
 
 		assertTrue(shadowOf(manager).allNotifications.isEmpty())
 	}

@@ -93,10 +93,9 @@ class MediaUploadNotifications(
 		manager.notify(settledId(record), build(MediaUploadNotice.of(record, sentBytes = null, translations)))
 	}
 
-	fun clear(records: List<MediaUploadRecord>) {
-		for (record in records) {
-			manager.cancel(record.jobId)
-			manager.cancel(settledId(record))
+	fun clearAll() {
+		for (posted in manager.activeNotifications) {
+			if (posted.notification.category == NotificationCompat.CATEGORY_PROGRESS) manager.cancel(posted.id)
 		}
 	}
 

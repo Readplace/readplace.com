@@ -7,6 +7,7 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import com.readplace.android.app.MediaUploads
 import com.readplace.android.core.media.MediaUploadId
+import com.readplace.android.core.media.MediaUploadRecord
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ class MediaUploadForegroundService : Service() {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 	private val runs = mutableMapOf<MediaUploadId, Job>()
 	private var lastStartId = 0
+	private var foregroundUpload: MediaUploadId? = null
 
 	override fun onBind(intent: Intent?): IBinder? = null
 
@@ -35,11 +37,11 @@ class MediaUploadForegroundService : Service() {
 			return START_NOT_STICKY
 		}
 		val notifications = uploads.notifications
-		ServiceCompat.startForeground(this, record.jobId, notifications.starting(record), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+		showInForeground(record, notifications)
 		val network = NetworkWait(this, limit = 10.minutes)
 		uploads.store.host(record.id)
 		uploads.store.release(record.id)
-		runs[record.id] = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+		val run = scope.launch(start = CoroutineStart.LAZY) {
 			val post: suspend (MediaUploadNotice) -> Unit = { notice -> notifications.showRunning(record, notice) }
 			val progress = launch(start = CoroutineStart.UNDISPATCHED) { notifications.notices(uploads.store, record.id).collect(post) }
 			try {
@@ -48,12 +50,22 @@ class MediaUploadForegroundService : Service() {
 				uploads.store.unhost(record.id)
 			}
 			progress.cancel()
+			runs.remove(record.id)
+			if (foregroundUpload == record.id) {
+				runs.keys.firstNotNullOfOrNull(uploads.store::get)?.let { showInForeground(it, notifications) }
+			}
 			notifications.clearRunning(record)
 			notifications.showSettled(uploads.store.get(record.id))
-			runs.remove(record.id)
 			stopWhenIdle()
 		}
+		runs[record.id] = run
+		run.start()
 		return START_NOT_STICKY
+	}
+
+	private fun showInForeground(record: MediaUploadRecord, notifications: MediaUploadNotifications) {
+		ServiceCompat.startForeground(this, record.jobId, notifications.starting(record), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+		foregroundUpload = record.id
 	}
 
 	private fun stopWhenIdle() {
