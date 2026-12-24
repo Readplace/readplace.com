@@ -1,6 +1,7 @@
 import { initCreateDeepseekMessage, initCreateDeepseekThinkingMessage } from "./create-deepseek-message";
+import { describeAiProviderError } from "./deepseek-call-failed-log-line";
 import { initCreateDeepseekChatCompletion } from "./deepseek-chat-completion";
-import { type DeepseekClientOptions, initDeepseekClient } from "./deepseek-client";
+import { type DeepseekClientOptions, initDeepseekClient, isContextTooLongError } from "./deepseek-client";
 import { DEEPSEEK_FEATURES } from "./deepseek-feature";
 import type { DeepseekUsageLine } from "./deepseek-usage-line.types";
 
@@ -263,6 +264,63 @@ describe("initDeepseekClient", () => {
 		await expect(answer).rejects.not.toHaveProperty("error");
 		expect(calls).toHaveLength(1);
 		expect(lines).toEqual([]);
+	});
+
+	it("marks a 400 that refuses a prompt longer than the model's context, without DeepSeek's text", async () => {
+		const { fetch, calls } = fakeFetch([
+			{
+				status: 400,
+				body: {
+					error: {
+						message:
+							"This model's maximum context length is 1048565 tokens. However, you requested 1049192 tokens (1041000 in the messages, 8192 in the completion). Please reduce the length of the messages or completion.",
+						type: "invalid_request_error",
+						param: null,
+						code: "invalid_request_error",
+					},
+				},
+			},
+		]);
+		const { client, lines } = door({ fetch });
+
+		const refusal = await initCreateDeepseekMessage({ client })({
+			feature: DEEPSEEK_FEATURES.summary,
+			max_tokens: 8192,
+			system: "You are a summarizer.",
+			messages: [{ role: "user", content: "Summarize this article" }],
+		}).catch((error: unknown) => error);
+
+		expect(isContextTooLongError(refusal)).toBe(true);
+		const described = describeAiProviderError(refusal);
+		expect(described).toMatchObject({
+			kind: "http",
+			status: 400,
+			code: "context-too-long",
+			message: "DeepSeek returned HTTP 400",
+		});
+		expect(JSON.stringify(described)).not.toContain("1048565");
+		expect(calls).toHaveLength(1);
+		expect(lines).toEqual([]);
+	});
+
+	it.each([
+		{ refusal: "a 400 about anything else", status: 400, message: "Invalid request body format" },
+		{ refusal: "a 402 for a low balance", status: 402, message: "Insufficient Balance" },
+		{ refusal: "a 500 that names the context length", status: 500, message: "maximum context length unavailable" },
+	])("does not mark $refusal as a prompt longer than the context", async ({ status, message }) => {
+		const { fetch } = fakeFetch([{ status, body: { error: { message } } }]);
+		const { client } = door({ fetch });
+
+		const refusal = await initCreateDeepseekMessage({ client })({
+			feature: DEEPSEEK_FEATURES.summary,
+			max_tokens: 8192,
+			system: "You are a summarizer.",
+			messages: [{ role: "user", content: "Summarize this article" }],
+		}).catch((error: unknown) => error);
+
+		expect(isContextTooLongError(refusal)).toBe(false);
+		expect(refusal).toMatchObject({ status, message: `DeepSeek returned HTTP ${status}` });
+		expect(refusal).not.toHaveProperty("code");
 	});
 
 	it("identifies malformed HTTP response JSON without exposing the reply in the error", async () => {

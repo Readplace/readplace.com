@@ -40,6 +40,16 @@ describe("renderSummarySkipped", () => {
 		expect(alert.querySelectorAll("[data-test-alert-message]").length).toBe(0);
 	});
 
+	it("tells the reader the article is too long when the reason is content-too-long", () => {
+		const doc = parse(renderSummarySkipped({ reason: "content-too-long" }));
+
+		const slot = skippedSlot(doc);
+		expect(slot.getAttribute("data-test-reader-summary-skip-reason")).toBe("content-too-long");
+		expect(skippedAlert(slot).querySelector("[data-test-alert-title]")?.textContent).toBe(
+			"This article is too long to generate a summary.",
+		);
+	});
+
 	it.each(["ai-unavailable", "declined"])(
 		"renders the no-useful-summary message when the reason is %s",
 		(reason) => {

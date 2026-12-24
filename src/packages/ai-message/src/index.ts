@@ -23,7 +23,7 @@ export {
 	deepseekCostNanodollars,
 	deepseekPeakNanodollarsPerToken,
 } from "./deepseek-pricing";
-export { initDeepseekClient, type DeepseekClientOptions } from "./deepseek-client";
+export { initDeepseekClient, isContextTooLongError, type DeepseekClientOptions } from "./deepseek-client";
 export { DEEPSEEK_FEATURES, type DeepseekFeature } from "./deepseek-feature";
 export type { DeepseekUsageLine, LogDeepseekUsage } from "./deepseek-usage-line.types";
 export { estimateOutputTokens } from "./estimate-output-tokens";

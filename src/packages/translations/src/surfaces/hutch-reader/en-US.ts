@@ -230,6 +230,7 @@ export const enUS = {
 		},
 		summarySkipped: {
 			contentTooShort: "This article is too short to generate a summary.",
+			contentTooLong: "This article is too long to generate a summary.",
 			notUseful: "Readplace couldn't generate a useful summary for this article.",
 			awaitingReader: "Fetching this article…",
 			fallback: "No summary was generated for this article.",

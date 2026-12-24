@@ -3,7 +3,7 @@ import { join } from "node:path";
 import assert from "node:assert";
 import { z } from "zod";
 import type { Logger } from "@packages/logger";
-import { type CreateAiMessage, DEEPSEEK_FEATURES, parseModelJson } from "@packages/ai-message";
+import { type CreateAiMessage, DEEPSEEK_FEATURES, isContextTooLongError, parseModelJson } from "@packages/ai-message";
 import type { MarkSummaryStage } from "./summary-stage.types";
 import { MAX_EXCERPT_LENGTH, MAX_SUMMARY_LENGTH } from "@packages/provider-contracts/article-summary";
 import type { PaidLegPermit } from "@packages/provider-contracts/metered-leg-ledger";
@@ -41,7 +41,7 @@ export type SummarizeResult =
 			cacheHitInputTokens?: number;
 			cacheMissInputTokens?: number;
 		}
-	| { kind: "skipped"; reason: "content-too-short" }
+	| { kind: "skipped"; reason: "content-too-short" | "content-too-long" }
 	| { kind: "declined" }
 	| { kind: "no-text-block" }
 	| { kind: "unusable-answer" };
@@ -80,15 +80,20 @@ export function initLinkSummariser(deps: {
 		}
 
 		await deps.markSummaryStage({ url: params.url, stage: "summary-generating" });
-		const response = await deps.createMessage({
-			feature: DEEPSEEK_FEATURES.summary,
-			max_tokens: 10240,
-			system: SUMMARIZE_PROMPT,
-			messages: [{
-				role: "user",
-				content: deps.fitSummaryInput({ html: params.textContent, maxChars: MAX_SUMMARY_INPUT_CHARS }),
-			}],
-		});
+		const input = deps.fitSummaryInput({ html: params.textContent, maxChars: MAX_SUMMARY_INPUT_CHARS });
+		let response: Awaited<ReturnType<CreateAiMessage>>;
+		try {
+			response = await deps.createMessage({
+				feature: DEEPSEEK_FEATURES.summary,
+				max_tokens: 10240,
+				system: SUMMARIZE_PROMPT,
+				messages: [{ role: "user", content: input }],
+			});
+		} catch (error) {
+			if (!isContextTooLongError(error)) throw error;
+			deps.logger.info("[summarize] content too long, skipping", { url: params.url, inputChars: input.length });
+			return { kind: "skipped", reason: "content-too-long" };
+		}
 
 		const answer = parseModelJson(SummaryPayload, response);
 		if (answer.kind === "no-text") {
