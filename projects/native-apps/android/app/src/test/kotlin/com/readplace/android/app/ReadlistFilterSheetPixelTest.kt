@@ -1,7 +1,10 @@
 package com.readplace.android.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,14 +20,19 @@ import com.readplace.android.pixel.PIXEL_TABLET
 import com.readplace.android.pixel.PixelCheckpoint
 import com.readplace.android.pixel.assertMatchesBaseline
 import com.readplace.android.pixel.captureLeaf
+import com.readplace.android.pixel.captureScreen
 import com.readplace.android.pixel.currentPixelDevice
 import com.readplace.android.testing.ComposeHostActivityRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -68,6 +76,52 @@ class ReadlistFilterSheetPixelTest {
 			)
 		}
 	}
+
+	private fun assertSheetOverList(appearance: Appearance) {
+		val list = ReadingListState(
+			articles = listOf(sampleArticle("a1"), sampleArticle("a2"), sampleArticle("a3")),
+			holdsPage = true,
+			totalLabel = "41 Saved Articles",
+			collectionAffordances = emptyList(),
+			readerBaseUrl = "https://readplace.test",
+		)
+		val capture = compose.captureScreen(appearance = appearance, act = {}) {
+			Box(modifier = Modifier.height(640.dp)) {
+				ArticleList(
+					state = list,
+					clock = Clock.fixed(Instant.parse("2026-11-12T00:00:00Z"), ZoneOffset.UTC),
+					onOpen = {},
+					onOpenOriginal = {},
+					onRecover = {},
+					onOpenEmail = {},
+					onActivate = {},
+					onSort = {},
+					onLoadMore = {},
+					translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
+					listState = rememberLazyListState(),
+				)
+			}
+			ReadlistFilterSheet(
+				draft = sampleFilters(ticked = setOf("under-5", "week")),
+				clearTitle = "Clear filters",
+				canApply = true,
+				onDismiss = {},
+				onToggle = { _, _ -> },
+				onClear = {},
+				onApply = {},
+			)
+		}
+		assertMatchesBaseline(
+			checkpoint = PixelCheckpoint(suite = "ReadlistFilterSheetPixelTest", name = "sheet-over-list", appearance = appearance, device = currentPixelDevice()),
+			capture = capture,
+		)
+	}
+
+	@Test
+	fun `the sheet over the list looks right in light`() = assertSheetOverList(Appearance.Light)
+
+	@Test
+	fun `the sheet over the list looks right in dark`() = assertSheetOverList(Appearance.Dark)
 
 	@Test
 	fun `the button with nothing applied looks right in light`() = assertButton("button-idle", Appearance.Light, idle)

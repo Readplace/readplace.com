@@ -533,20 +533,15 @@ fun ReadingListScreen(
 	}
 
 	state.filterDraft?.let { draft ->
-		ModalBottomSheet(
-			onDismissRequest = viewModel::closeFilters,
-			sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-			containerColor = MaterialTheme.colorScheme.surface,
-		) {
-			FilterSheetContents(
-				draft = draft,
-				clearTitle = state.findArticles?.clearFilters?.title,
-				canApply = state.canReplaceList,
-				onToggle = viewModel::toggleFilter,
-				onClear = { scope.launch { viewModel.clearFilters() } },
-				onApply = { scope.launch { viewModel.applyFilters(draft) } },
-			)
-		}
+		ReadlistFilterSheet(
+			draft = draft,
+			clearTitle = state.findArticles?.clearFilters?.title,
+			canApply = state.canReplaceList,
+			onDismiss = viewModel::closeFilters,
+			onToggle = viewModel::toggleFilter,
+			onClear = { scope.launch { viewModel.clearFilters() } },
+			onApply = { scope.launch { viewModel.applyFilters(draft) } },
+		)
 	}
 
 	if (showingAddInstructions) {

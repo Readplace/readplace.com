@@ -13,6 +13,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.LayoutDirection
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -27,6 +29,7 @@ import com.readplace.android.pixel.PIXEL_TABLET
 import com.readplace.android.pixel.PixelCheckpoint
 import com.readplace.android.pixel.assertMatchesBaseline
 import com.readplace.android.pixel.captureLeaf
+import com.readplace.android.pixel.captureScreen
 import com.readplace.android.pixel.currentPixelDevice
 import com.readplace.android.testing.ComposeHostActivityRule
 import org.junit.Rule
@@ -145,6 +148,23 @@ class ReadlistResultsHeaderPixelTest {
 			ListUnder(state = loaded, heightDp = 380)
 		}
 	}
+
+	private fun assertSortMenuOpen(appearance: Appearance) {
+		val capture = compose.captureScreen(
+			appearance = appearance,
+			act = { compose.onNodeWithContentDescription("Sort order").performClick() },
+		) { ListUnder(state = loaded, heightDp = 640) }
+		assertMatchesBaseline(
+			checkpoint = PixelCheckpoint(suite = "ReadlistResultsHeaderPixelTest", name = "sort-menu-open", appearance = appearance, device = currentPixelDevice()),
+			capture = capture,
+		)
+	}
+
+	@Test
+	fun `the open sort menu looks right in light`() = assertSortMenuOpen(Appearance.Light)
+
+	@Test
+	fun `the open sort menu looks right in dark`() = assertSortMenuOpen(Appearance.Dark)
 
 	@Test
 	fun `the header above the list looks right in light`() = assertList("newest-first", Appearance.Light)
