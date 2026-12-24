@@ -27,4 +27,5 @@ Archive cases do not use the recrawl endpoint: they log into a dedicated canary 
 
 - A received CAPTCHA or HTTP error page is a candidate for the comparison, not a transport failure.
 - An archive.today save that falls back to live, extension or retained content is partial coverage, never proof that the archive copy was fetched.
-- What each case must prove is asserted by the evidence module in the canary's scripts directory — grep it for `retained content cannot make archive health pass`. Read the assertions there rather than inferring them from the run summary.
+- Each case saves the link, waits for that save's own comparison, loads the queue as the canary's reader, which is what starts the second crawl in production, and then checks what the reader is shown. When the archive refused the capture, the report records `capture-missed` with its HTTP status and the case passes if the reader still gets the expected article, even from a stored copy (owner decision, 2026-12-24, after the Internet Archive answered AWS with 503s). A green run with `capture-missed` is therefore not proof that Wayback fetching works.
+- What each case must prove is asserted by the evidence module in the canary's scripts directory — grep it for `capture-missed`. Read the assertions there rather than inferring them from the run summary.

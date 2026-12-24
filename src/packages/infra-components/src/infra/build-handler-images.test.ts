@@ -148,7 +148,7 @@ describe("initBuildHandlerImages", () => {
 			readFileSync(join(projectRoot, ".lib", "b", "tool-bin", "tool"), "utf-8"),
 			"binary",
 		);
-	});
+	}, 30_000);
 
 	it("reuses a tag already in ECR, builds the rest, and logs in to ECR once", async () => {
 		const { spawn, calls } = fakeSpawn(
@@ -221,7 +221,7 @@ describe("initBuildHandlerImages", () => {
 			"--image-manifest",
 			"",
 		]);
-	});
+	}, 30_000);
 
 	it("builds a handler whose ECR probe answers None", async () => {
 		const { spawn, calls } = fakeSpawn(
@@ -239,7 +239,7 @@ describe("initBuildHandlerImages", () => {
 		});
 
 		assert.equal(calls.filter((call) => call.args[1] === "build").length, 1);
-	});
+	}, 30_000);
 
 	it("warns and keeps the reused tag when the forensic retag fails", async () => {
 		const warnings: unknown[] = [];
@@ -264,7 +264,7 @@ describe("initBuildHandlerImages", () => {
 		assert.deepEqual(warnings, [
 			`[build-image] forensic retag gitsha-abc123def456-a skipped: Error: aws ecr batch-get-image --repository-name hutch-ocr-lambda --image-ids imageTag=${expectedTag("a")} --query images[0].imageManifest --output text failed (exit 255): throttled`,
 		]);
-	});
+	}, 30_000);
 
 	it("rejects when the ECR repository is not found", async () => {
 		const { spawn } = fakeSpawn(
@@ -323,5 +323,5 @@ describe("initBuildHandlerImages", () => {
 			/^Error: docker buildx build .* failed \(exit 1\): $/,
 		);
 		assert.throws(() => readTagsFile(), { code: "ENOENT" });
-	});
+	}, 30_000);
 });

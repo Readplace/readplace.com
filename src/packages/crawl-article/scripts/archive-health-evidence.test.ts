@@ -65,23 +65,24 @@ it("accepts a hash-verified legacy candidate without an immutable location while
 	await expect(evidence.verify({ source, saveAttemptId: ATTEMPT, messages: [wrapperWithoutLocation] })).rejects.toThrow("current wrapper must provide");
 });
 
-it("fails Wayback fresh health when CAPTCHA loses to a retained readable article", async () => {
+it("reports a missed capture when CAPTCHA loses to a retained readable article", async () => {
 	const captcha = "<p>Please solve this CAPTCHA.</p>";
 	const evidence = initArchiveHealthEvidence({ readEvaluation: async () => captcha });
 	const messages = [message({
 		candidates: [candidate({ html: captcha, readable: false }), candidate({ id: "retained-wrapper", fresh: false })],
 		selectedCandidateId: "retained-wrapper", outcome: "retained",
 	})];
-	await expect(evidence.verify({ source, saveAttemptId: ATTEMPT, messages })).rejects.toThrow("retained content cannot make archive health pass");
+	expect(await evidence.verify({ source, saveAttemptId: ATTEMPT, messages })).toEqual({
+		label: "Wayback", saveAttemptId: ATTEMPT, originalUrl: ORIGINAL, outcome: "capture-missed",
+		reason: "the archive answered without a readable article", captureHttpStatus: 200,
+	});
 });
 
-it("fails a redelivered current wrapper that is retained despite its latest unreadable verdict", async () => {
+it("reports a missed capture for a redelivered current wrapper that is retained despite its latest unreadable verdict", async () => {
 	const evidence = initArchiveHealthEvidence({ readEvaluation: async () => ARTICLE });
 	const messages = [message({ candidates: [candidate({ readable: false })], selectedCandidateId: "new-wrapper", outcome: "retained" })];
-	await expect(evidence.verify({ source, saveAttemptId: ATTEMPT, messages })).rejects.toThrow("fresh Wayback response is not a readable article");
+	expect(await evidence.verify({ source, saveAttemptId: ATTEMPT, messages })).toMatchObject({ outcome: "capture-missed" });
 });
-
-
 
 it("waits for the live side to settle before accepting a wrapper-only intermediate comparison", async () => {
 	const evidence = initArchiveHealthEvidence({ readEvaluation: async () => ARTICLE });
@@ -93,9 +94,12 @@ it("waits for the live side to settle before accepting a wrapper-only intermedia
 	expect(await evidence.verify({ source, saveAttemptId: ATTEMPT, messages: [wrapperOnly, completed] })).toMatchObject({ outcome: "selected" });
 });
 
-it("does not accept a missing current wrapper candidate when the reader already has an archive copy", async () => {
+it("reports a missed capture without a status when this save fetched no wrapper and the reader already has an archive copy", async () => {
 	const evidence = initArchiveHealthEvidence({ readEvaluation: async () => ARTICLE });
-	await expect(evidence.verify({ source, saveAttemptId: ATTEMPT, messages: [message({ candidates: [candidate({ fresh: false })] })] })).rejects.toThrow("current wrapper response");
+	expect(await evidence.verify({ source, saveAttemptId: ATTEMPT, messages: [message({ candidates: [candidate({ fresh: false })] })] })).toMatchObject({
+		outcome: "capture-missed", reason: "the save fetched no archive response", captureHttpStatus: undefined,
+	});
+	await expect(evidence.verify({ source, saveAttemptId: ATTEMPT, messages: [message({ candidates: [candidate(), candidate({ id: "second" })] })] })).rejects.toThrow("at most one current wrapper");
 });
 
 it("makes calendar health depend on the latest capture requested by this save", async () => {

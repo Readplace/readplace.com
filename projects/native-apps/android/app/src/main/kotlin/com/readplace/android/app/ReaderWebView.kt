@@ -332,12 +332,13 @@ private class ReaderNavigationClient(
 	}
 
 	override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-		val decision = decideNavigation(request.url.toString(), request.isForMainFrame, request.hasGesture(), view.url)
+		val decision = decideNavigation(request.url.toString(), request.isForMainFrame, request.hasGesture(), request.isRedirect, view.url)
 		return when (decision) {
 			ReaderNavigationDecision.Allow -> false
 			// Not overridden, so the WebView loads it and its DownloadListener
 			// receives the attachment instead of a browser taking the user away.
 			ReaderNavigationDecision.Download -> false
+			ReaderNavigationDecision.Cancel -> true
 			ReaderNavigationDecision.Close -> {
 				onClose()
 				true

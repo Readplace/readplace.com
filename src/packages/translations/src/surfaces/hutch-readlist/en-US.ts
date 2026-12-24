@@ -83,7 +83,7 @@ export const enUS = {
 	handPicked: {
 		label: "Hand Picked",
 		caption: "Everything you save yourself is added here",
-		allCaption: "Every save is here, including newsletter links and imports",
+		allCaption: "New saves land here, including newsletter links and imports",
 		browse: "Browse All",
 		addOlder: "Add older saves from All",
 		added: "Added to Hand Picked",
@@ -542,7 +542,7 @@ export const enUS = {
 		add: {
 			itemLabel: "Add to readlist",
 			title: "Add to a readlist",
-			body: "Choose a readlist for this article. It also stays in {all}, which keeps everything you save.",
+			body: "Choose a readlist for this article. It also stays in {all}.",
 			commitLabel: "Add",
 			fallbackLabel: "Add to",
 		},
@@ -623,7 +623,7 @@ export const enUS = {
 		nameLength: "Give the readlist a name of {max} characters or fewer.",
 		limit: "You can create up to {max} readlists. Delete an existing readlist before creating a new one.",
 		purposeInvalid: "Say what this readlist is for, in up to {max} characters.",
-		reservedName: "Pick a name other than All, the readlist that holds every save.",
+		reservedName: "Pick a name other than All, the readlist every new save goes to.",
 		nameTaken: "You already have a readlist with that name, so pick another one.",
 		unknownReadlist: "That readlist no longer exists.",
 		nameTakenTooLong: "You already have a readlist with that name, and it's too long to number. Try a shorter one.",

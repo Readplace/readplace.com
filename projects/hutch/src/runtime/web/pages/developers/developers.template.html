@@ -354,7 +354,7 @@ Content-Type: application/json
             <div class="developers__row">
               <div class="developers__prose">
                 <h2 class="developers__heading">Manage readlists</h2>
-                <p class="developers__text">A readlist is a named list of the reader's articles. All holds every save, and the reader can create up to {{readlistLimit}} named readlists besides it.</p>
+                <p class="developers__text" data-test-copy="readlist-definition">{{t "developers.readlistDefinition" limit=readlistLimit}}</p>
                 <ul class="developers__list">
                   <li class="developers__item"><code data-test-action>create-readlist</code>, on every collection: a form with <code>label</code>. It answers <code>303</code> to the new readlist's collection, which is where you learn the new readlist's href.</li>
                   <li class="developers__item"><code data-test-action>rename-readlist</code>, on a named readlist's collection: a form with <code>label</code>. It answers <code>303</code> to the renamed readlist's collection. A label another readlist already has gets a number added.</li>

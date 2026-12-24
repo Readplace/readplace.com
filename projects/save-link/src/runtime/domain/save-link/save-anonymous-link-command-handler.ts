@@ -14,7 +14,7 @@ import type { LogCrawlOutcome, LogParseError } from "@packages/infra-components"
 import type { ReadTierSnapshot } from "../crawl-article-state/read-tier-snapshot";
 import { ClassifiedCrawlError, initSaveLinkWork, logRecordFailure } from "./save-link-work";
 import { initCrawlArchiveCapture } from "./crawl-archive-capture";
-import { withUnavailableCaptureRetry } from "./retry-unavailable-capture";
+import { withRefusedConnectionRetry } from "./retry-refused-connection";
 import { initCrawlSaveCandidates } from "./crawl-save-candidates";
 import type { PrepareArticleIdentity, VerifyWrapperSource } from "@packages/save-article";
 import type { AdoptCanonicalIdentity } from "./adopt-canonical-identity";
@@ -69,7 +69,7 @@ export function initSaveAnonymousLinkCommandHandler(deps: {
 	});
 
 	const crawlArchiveCapture = initCrawlArchiveCapture({
-		crawlAndFinalizeArticle: withUnavailableCaptureRetry({ crawlAndFinalizeArticle: deps.crawlAndFinalizeArticle, delay: deps.delay, logger }),
+		crawlAndFinalizeArticle: withRefusedConnectionRetry({ crawlAndFinalizeArticle: deps.crawlAndFinalizeArticle, delay: deps.delay, logger }),
 		putTierSource: deps.putTierSource,
 		readTierSnapshot: deps.readTierSnapshot,
 		logCrawlOutcome: deps.logCrawlOutcome,

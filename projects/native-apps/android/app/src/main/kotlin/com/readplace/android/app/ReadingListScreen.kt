@@ -431,7 +431,7 @@ fun ReadingListScreen(
 				translations = translations,
 				mintSession = viewModel::mintReaderSession,
 				offlineSource = { viewModel.offlineSource(presentation.readerUrl) },
-				onLoadChanged = { phase, cacheMode -> viewModel.readerLoadChanged(presentation.readerUrl, phase, cacheMode) },
+				onLoadChanged = { phase, cacheMode -> viewModel.readerLoadChanged(presentation, phase, cacheMode) },
 				reduceMotion = reduceMotion,
 				onMarkedRead = {
 					scope.launch { viewModel.readerStatusChanged() }
