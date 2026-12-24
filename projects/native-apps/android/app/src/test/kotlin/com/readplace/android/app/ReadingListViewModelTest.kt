@@ -26,6 +26,8 @@ import com.readplace.android.core.ReaderPageResponse
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.RefreshToken
 import com.readplace.android.core.ServerEndpoints
+import com.readplace.android.core.SavedListHolder
+import com.readplace.android.core.SavedListRecorder
 import com.readplace.android.core.ServerMessage
 import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.SharedArticlesDrop
@@ -169,6 +171,7 @@ class ReadingListViewModelTest {
 		snapshot: OfflineReadlistSnapshot = OfflineReadlistSnapshot(folder.newFolder(), StandardTestDispatcher(testScheduler), now = { Instant.EPOCH }, diagnostics = {}),
 		readerCopy: OfflineReaderCopy = OfflineReaderCopy(folder.newFolder(), StandardTestDispatcher(testScheduler), now = { Instant.EPOCH }),
 		readerPages: OfflineReaderPages = pagesOn(folder.newFolder()),
+		recorder: SavedListRecorder = SavedListHolder(null).recorder(),
 	): ReadingListViewModel =
 		ReadingListViewModel(
 			api = api(store, ioDispatcher, network),
@@ -191,6 +194,7 @@ class ReadingListViewModelTest {
 			readerCopy = readerCopy,
 			readerPages = readerPages,
 			translations = EnUsTranslations,
+			recorder = recorder,
 			scope = backgroundScope,
 		)
 
@@ -7425,6 +7429,239 @@ class ReadingListViewModelTest {
 
 		assertEquals(ListBody.NoMatch("No matching articles") to false, ListBody.of(offline) to offline.canReplaceList)
 		assertEquals(ListBody.NoMatch("No matching articles") to true, ListBody.of(viewModel.state.value) to viewModel.state.value.canReplaceList)
+	}
+
+	private val oldestHref = "/queue?readlist=weekend&status=unread&order=asc"
+
+	private fun recreated(holder: SavedListHolder) = SavedListHolder(holder.encoded())
+
+	@Test
+	fun `a recreated app shows the same plain list in the order chosen`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder())
+		before.loadIfNeeded()
+		before.selectSort(before.sort("Oldest first"))
+		before.placeMoved(firstVisibleKey = "a2", offset = 9)
+		val sent = server.records.size
+
+		val after = viewModel(recorder = recreated(holder).recorder())
+		after.loadIfNeeded()
+		val scroll = after.state.value.restoredScroll
+		after.placeRestored()
+
+		assertEquals(listOf(oldestHref), server.records.drop(sent).map { it.target })
+		assertEquals("Oldest first", after.state.value.sortChoices.single { it.isCurrent }.label)
+		assertEquals(ListScroll(index = 2, offset = 9) to null, scroll to after.state.value.restoredScroll)
+	}
+
+	@Test
+	fun `a recreated app shows the same results three pages deep`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder())
+		before.openThreeResultPages()
+		before.placeMoved(firstVisibleKey = "m4", offset = 3)
+		before.typeSearch("rust async")
+		before.openFilters()
+		before.toggleFilter(field = "time", value = "5-10")
+
+		val after = viewModel(recorder = recreated(holder).recorder())
+		after.loadIfNeeded()
+
+		assertEquals(listOf("m1", "m2", "m3", "m4", "m5"), after.articleIds)
+		assertEquals("rust async" to mapOf("time" to setOf("5-10"), "saved" to emptySet<String>()), after.state.value.searchText to after.state.value.filterDraft?.choices)
+		assertEquals(ListScroll(index = 4, offset = 3), after.state.value.restoredScroll)
+	}
+
+	@Test
+	fun `a recreated app opens at the top when the saved article is gone`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder())
+		before.loadIfNeeded()
+		before.placeMoved(firstVisibleKey = "a2", offset = 9)
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { WeekendReadlist.page(WeekendReadlist.UNREAD, ids = listOf("a1", "a3")) })))
+
+		val after = viewModel(recorder = recreated(holder).recorder())
+		after.loadIfNeeded()
+
+		assertEquals(ListScroll(index = 0, offset = 0), after.state.value.restoredScroll)
+	}
+
+	@Test
+	fun `a search still pending comes back as unsent text`() = runTest {
+		val gate = Gate()
+		server.handle(WeekendReadlist(mapOf(rustHref to { gate.holding(WeekendReadlist.page(rustHref)) })))
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder(), ioDispatcher = Dispatchers.IO)
+		before.loadIfNeeded()
+		val search = launch { before.search("rust") }
+		awaitArrival(gate)
+		val saved = recreated(holder)
+		gate.release()
+		search.join()
+
+		val after = viewModel(recorder = saved.recorder())
+		after.loadIfNeeded()
+
+		assertEquals(listOf("a1", "a2") to "rust", after.articleIds to after.state.value.searchText)
+	}
+
+	@Test
+	fun `a refusal drops the record`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder())
+		before.loadIfNeeded()
+		before.search("rust")
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.SEARCHED to { Stub.json(404, "{}") })))
+		val sent = server.records.size
+
+		val refused = recreated(holder)
+		val after = viewModel(recorder = refused.recorder())
+		after.loadIfNeeded()
+		val again = viewModel(recorder = recreated(refused).recorder())
+		again.loadIfNeeded()
+
+		assertEquals(listOf(WeekendReadlist.SEARCHED, "/", WeekendReadlist.UNREAD), server.records.drop(sent).map { it.target })
+		assertEquals(listOf("a1", "a2") to listOf("a1", "a2"), after.articleIds to again.articleIds)
+	}
+
+	@Test
+	fun `a saved href that names no tab launches at home`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		viewModel(recorder = holder.recorder()).loadIfNeeded()
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { Stub.json(200, """{ "class": ["collection"], "properties": {}, "entities": [] }""") })))
+		val sent = server.records.size
+
+		viewModel(recorder = recreated(holder).recorder()).loadIfNeeded()
+
+		assertEquals(listOf(WeekendReadlist.UNREAD, "/"), server.records.drop(sent).map { it.target })
+	}
+
+	@Test
+	fun `a lost connection shows the stored launch page and keeps the record`() = runTest {
+		server.handle(WeekendReadlist())
+		val network = OfflineSwitch()
+		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
+		val snapshot = OfflineReadlistSnapshot(folder.newFolder(), StandardTestDispatcher(testScheduler), now = { Instant.EPOCH }, diagnostics = {})
+		val holder = SavedListHolder(null)
+		val before = viewModel(network = network, lastViewed = lastViewed, snapshot = snapshot, recorder = holder.recorder())
+		before.loadIfNeeded()
+		before.search("rust")
+		val saved = holder.encoded()
+		network.down = true
+
+		val stored = recreated(holder)
+		val after = viewModel(network = network, lastViewed = lastViewed, snapshot = snapshot, recorder = stored.recorder())
+		after.loadIfNeeded()
+		val nothingStored = recreated(holder)
+		val empty = viewModel(network = network, recorder = nothingStored.recorder())
+		empty.loadIfNeeded()
+
+		assertEquals(listOf("a1", "a2") to false, after.articleIds to SearchControl.of(after.state.value)?.isEnabled)
+		assertEquals(emptyList<String>() to true, empty.articleIds to empty.state.value.isOffline)
+		assertEquals(listOf(saved, saved), listOf(stored.encoded(), nothingStored.encoded()))
+	}
+
+	@Test
+	fun `a recreated app whose session ended signs out`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		viewModel(recorder = holder.recorder()).loadIfNeeded()
+		var signOuts = 0
+		val sent = server.records.size
+
+		viewModel(store = TokenStore(RecordingTokenStorage()), recorder = recreated(holder).recorder(), onSessionExpired = { signOuts += 1 }).loadIfNeeded()
+
+		assertEquals(1 to sent, signOuts to server.records.size)
+	}
+
+	@Test
+	fun `an open article reopens only when it came back`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder())
+		before.loadIfNeeded()
+		before.openReader(before.state.value.articles.last())
+		val opened = recreated(holder)
+		val openedAgain = recreated(holder)
+		before.closeReader()
+		val closed = recreated(holder)
+
+		val present = viewModel(recorder = opened.recorder())
+		present.loadIfNeeded()
+		val afterClosing = viewModel(recorder = closed.recorder())
+		afterClosing.loadIfNeeded()
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { WeekendReadlist.page(WeekendReadlist.UNREAD, ids = listOf("a1")) })))
+		val absent = viewModel(recorder = openedAgain.recorder())
+		absent.loadIfNeeded()
+
+		assertEquals(listOf("a2", null, null), listOf(present, afterClosing, absent).map { it.state.value.readerPresentation?.articleId })
+	}
+
+	@Test
+	fun `signing out empties the record`() = runTest {
+		val gate = Gate()
+		server.handle(WeekendReadlist(mapOf(rustHref to { gate.holding(WeekendReadlist.page(rustHref)) })))
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder(), ioDispatcher = Dispatchers.IO)
+		before.loadIfNeeded()
+		val search = launch { before.search("rust") }
+		awaitArrival(gate)
+		holder.clear()
+		gate.release()
+		search.join()
+		val sent = server.records.size
+
+		val next = viewModel(recorder = holder.recorder())
+		next.loadIfNeeded()
+
+		assertEquals(listOf("m1", "m2"), before.articleIds)
+		assertEquals(listOf("/") to "", server.records.drop(sent).map { it.target } to next.state.value.searchText)
+	}
+
+	@Test
+	fun `cancelling the load of a saved list keeps the record`() = runTest {
+		val gate = Gate()
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		viewModel(recorder = holder.recorder()).loadIfNeeded()
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { gate.holding(WeekendReadlist.page(WeekendReadlist.UNREAD)) })))
+		val again = recreated(holder)
+		val after = viewModel(recorder = again.recorder(), ioDispatcher = Dispatchers.IO)
+		val screenScope = CoroutineScope(StandardTestDispatcher(testScheduler))
+		val load = screenScope.launch { after.loadIfNeeded() }
+		awaitArrival(gate)
+
+		screenScope.cancel()
+		gate.release()
+		load.join()
+
+		assertEquals(holder.encoded() to emptyList<String>(), again.encoded() to after.articleIds)
+		assertNull(after.state.value.errorText)
+	}
+
+	@Test
+	fun `leaving while the saved list loads shows only the readlist chosen`() = runTest {
+		for (answer in listOf(WeekendReadlist.page(WeekendReadlist.UNREAD), Stub.json(500, "{}"))) {
+			val gate = Gate()
+			server.handle(WeekendReadlist())
+			val holder = SavedListHolder(null)
+			viewModel(recorder = holder.recorder()).loadIfNeeded()
+			server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { gate.holding(answer) })))
+			val after = viewModel(recorder = recreated(holder).recorder(), ioDispatcher = Dispatchers.IO)
+			val load = launch { after.loadIfNeeded() }
+			awaitArrival(gate)
+
+			after.select(identity = "/queue", href = "/queue")
+			gate.release()
+			load.join()
+
+			assertEquals("/queue" to null, after.state.value.selectedReadlistHref to after.state.value.restoredScroll)
+		}
 	}
 
 	private object Fixtures {

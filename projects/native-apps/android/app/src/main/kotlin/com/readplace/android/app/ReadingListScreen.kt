@@ -230,6 +230,8 @@ fun ReadingListScreen(
 		if (state.acceptedReplacements > 0) listState.scrollToItem(0)
 	}
 
+	ListPlace(listState = listState, restored = state.restoredScroll, onRestored = viewModel::placeRestored, onMoved = viewModel::placeMoved)
+
 	/**
 	 * Routes a tapped collection control to the side effect its advertised
 	 * invocation calls for. The decision itself is pure (`ToolbarRoute.route`),

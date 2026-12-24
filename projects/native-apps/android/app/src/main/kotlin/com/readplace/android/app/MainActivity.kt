@@ -57,6 +57,7 @@ import com.readplace.android.core.OfflineReadingDiagnostics
 import com.readplace.android.core.OfflineReadlistSnapshot
 import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.Translations
+import com.readplace.android.core.SavedListHolder
 import com.readplace.android.core.ShareArtifacts
 import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.SloganDiagnostics
@@ -92,6 +93,7 @@ class MainActivity : ComponentActivity() {
 	private lateinit var session: AppSession
 	private lateinit var ageGate: AgeGate
 	private lateinit var intro: LaunchIntroModel
+	private lateinit var savedList: SavedListHolder
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -147,6 +149,9 @@ class MainActivity : ComponentActivity() {
 			},
 		)
 
+		savedList = SavedListHolder(savedInstanceState?.getString(SAVED_LIST))
+		lifecycleScope.launch { savedList.clearWhenSignedOut(session.isLoggedIn) }
+
 		val api = session.makeApi()
 		ageGate = AgeGate(
 			source = PlayAgeSignalSource(this),
@@ -183,6 +188,7 @@ class MainActivity : ComponentActivity() {
 				readerCopy = readerCopy,
 				readerPages = readerPages,
 				translations = translations,
+				recorder = savedList.recorder(),
 				scope = lifecycleScope,
 			)
 		}
@@ -266,6 +272,11 @@ class MainActivity : ComponentActivity() {
 		lifecycleScope.launch { mediaUploads.sweep.sweep() }
 	}
 
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		outState.putString(SAVED_LIST, savedList.encoded())
+	}
+
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
 		setIntent(intent)
@@ -300,6 +311,10 @@ class MainActivity : ComponentActivity() {
 		val controller = WindowCompat.getInsetsController(window, window.decorView)
 		controller.isAppearanceLightStatusBars = !needLightIcons
 		controller.isAppearanceLightNavigationBars = !needLightIcons
+	}
+
+	private companion object {
+		const val SAVED_LIST = "readingList.savedList"
 	}
 }
 

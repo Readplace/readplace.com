@@ -20,6 +20,9 @@ import com.readplace.android.core.Readlist
 import com.readplace.android.core.ReadlistPage
 import com.readplace.android.core.ReadlistQuery
 import com.readplace.android.core.ReadlistSort
+import com.readplace.android.core.SavedList
+import com.readplace.android.core.SavedListRecorder
+import com.readplace.android.core.SavedPlace
 import com.readplace.android.core.SortChoice
 import com.readplace.android.core.ReadlistTab
 import com.readplace.android.core.ReadplaceApi
@@ -77,6 +80,7 @@ data class ReadingListState(
 	val replacementFailure: ListReplacement? = null,
 	val acceptedReplacements: Int = 0,
 	val replacementAnnouncement: String? = null,
+	val restoredScroll: ListScroll? = null,
 	val footerIdentity: FooterIdentity = FooterIdentity(nextHref = null, settles = 0),
 	val errorText: String? = null,
 	val offlineDownloadFailureText: String? = null,
@@ -238,6 +242,7 @@ class ReadingListViewModel(
 	private val readerCopy: OfflineReaderCopy,
 	private val readerPages: OfflineReaderPages,
 	private val translations: Translations,
+	private val recorder: SavedListRecorder,
 	private val scope: CoroutineScope,
 ) {
 	private val addLinksHelp: Affordance = checkNotNull(
@@ -298,6 +303,8 @@ class ReadingListViewModel(
 	private var contextGeneration = 0
 
 	private var pending: PendingReplacement? = null
+	private var savedList: SavedList? = recorder.restored
+	private var place: SavedPlace? = null
 	private var owesRead = false
 	private var owedReadIn: ListGeneration? = null
 
@@ -339,6 +346,93 @@ class ReadingListViewModel(
 
 	suspend fun loadIfNeeded() {
 		if (hasLoadedOnce || states.value.isLoading) return
+		if (savedList?.let { reopen(it) } != true) openHome()
+	}
+
+	private suspend fun reopen(saved: SavedList): Boolean {
+		val generation = listGeneration
+		val read = beginRead()
+		try {
+			val page = api.loadReadlist(path = saved.href)
+			if (!tabUnchanged(generation)) return true
+			if (page.currentTabHref == null) throw ApiError.Decoding()
+			pagesHeld = saved.pagesHeld
+			place = saved.place
+			mutate {
+				it.copy(
+					searchText = saved.unsentText.orEmpty(),
+					isSearchTextEdited = saved.unsentText != null,
+					unappliedChoices = saved.unappliedChoices,
+				)
+			}
+			adoptFirstPage(firstPage = page, href = saved.href, read = read)
+			if (tabUnchanged(generation)) showPlace(saved)
+			return true
+		} catch (cancellation: CancellationException) {
+			throw cancellation
+		} catch (error: Exception) {
+			if (!tabUnchanged(generation)) return true
+			if (error is ApiError.Unauthorized || error is ApiError.NoToken) {
+				handle(error)
+				return true
+			}
+			if (!OfflineReading.isTransportFailure(error)) {
+				keep(null)
+				return false
+			}
+			val stored = cachedLaunchPage()
+			if (stored == null) handle(error) else replace(stored, emptyList(), read)
+			return true
+		} finally {
+			endRead()
+		}
+	}
+
+	private fun showPlace(saved: SavedList) {
+		val draft = saved.filterDraft?.let { choices -> appliedFilters?.copy(choices = choices) }
+		mutate { shown ->
+			val hasHeader = ResultsHeaderPresentation.of(state = shown, translations = translations) != null
+			shown.copy(
+				filterDraft = draft,
+				restoredScroll = ListScroll.to(place = saved.place, articleIds = shown.articles.map { it.id }, hasHeader = hasHeader),
+			)
+		}
+		states.value.articles.firstOrNull { it.id == saved.openArticleId }?.let(::openReader)
+	}
+
+	fun placeRestored() {
+		mutate { it.copy(restoredScroll = null) }
+	}
+
+	fun placeMoved(firstVisibleKey: String, offset: Int) {
+		place = if (states.value.articles.any { it.id == firstVisibleKey }) SavedPlace(articleId = firstVisibleKey, offset = offset) else null
+		record()
+	}
+
+	private fun record() {
+		val shown = states.value
+		if (!shown.holdsPage || shown.showsStoredCopy) return
+		keep(
+			shown.tabs.firstOrNull { it.isCurrent }?.let { tab ->
+				SavedList(
+					href = tab.href,
+					pagesHeld = pagesHeld,
+					place = place,
+					openArticleId = shown.readerPresentation?.articleId,
+					unsentText = shown.searchText.takeIf { shown.isSearchTextEdited },
+					filterDraft = shown.filterDraft?.choices,
+					unappliedChoices = shown.unappliedChoices,
+				)
+			},
+		)
+	}
+
+	private fun keep(list: SavedList?) {
+		savedList = list
+		recorder.record(list)
+	}
+
+	private suspend fun openHome() {
 		val generation = listGeneration
 		val read = beginRead()
 		try {
@@ -1070,6 +1164,7 @@ class ReadingListViewModel(
 
 	fun closeReader() {
 		mutate { it.copy(readerPresentation = null) }
+		savedList?.let { keep(it.copy(openArticleId = null)) }
 	}
 
 	fun dismissError() {
@@ -1342,6 +1437,7 @@ class ReadingListViewModel(
 				else -> reconciled.errorText
 			},
 		)
+		record()
 		restartProcessingRefresh()
 	}
 
@@ -1411,6 +1507,7 @@ class ReadingListViewModel(
 
 	private fun mutate(transform: (ReadingListState) -> ReadingListState) {
 		states.update(transform)
+		record()
 	}
 
 	private class PendingReplacement(val replacement: ListReplacement)
