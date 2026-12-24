@@ -317,8 +317,9 @@ listing and a deliberate human submission. The moving parts:
    contactFirstName".
 4. **Manual, in App Store Connect** — the one-time listing setup no API
    covers: complete the **App Privacy** labels (keep them consistent with
-   `Shared/PrivacyInfo.xcprivacy`: email address, user ID, browsing history —
-   all linked, **none tracking**, and the app-level tracking question answered
+   `Shared/PrivacyInfo.xcprivacy`: email address, user ID, browsing history,
+   audio data, photos or videos, and other user content (the books, audio and
+   video a reader shares) — all linked, **none tracking**, and the app-level tracking question answered
    No; there is no official API for the privacy label, and fastlane's
    `upload_app_privacy_details_to_app_store` needs an Apple ID web session,
    not the API key), **age rating**, **pricing & availability**, the

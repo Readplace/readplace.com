@@ -23,6 +23,7 @@ final class ShareViewController: UIViewController {
 	private let backdropTap = UITapGestureRecognizer()
 	private let hold = ShareSheetHold(holdSeconds: 3)
 	private var chooser: ReadlistChoiceCard?
+	private var fileCard: SendSharedFileCard?
 
 	override func viewDidLoad() {
 		super.viewDidLoad()
@@ -33,8 +34,9 @@ final class ShareViewController: UIViewController {
 	private func run() async {
 		await Self.oauth.recordAuthEvent(.contextStarted)
 		if !store.isLoggedIn { await Self.oauth.recordAuthEvent(.loginPromptShown, reason: .noCredentials) }
-		status.setStatus(CatalogText.shareSheetSaving.text)
 		haptics.prepare()
+		if let file = ShareURLExtractor.sharedFile(in: extensionContext) { return await send(file) }
+		status.setStatus(CatalogText.shareSheetSaving.text)
 		let shared = await ShareURLExtractor.extract(from: extensionContext)
 
 		let captor = LazyHTMLCaptor { [weak self] webView in self?.attachHidden(webView) }
@@ -79,6 +81,27 @@ final class ShareViewController: UIViewController {
 		extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
 	}
 
+	private func send(_ file: SharedFile) async {
+		let group = TokenStore.resolvedAppGroupId
+		guard let container = AppGroupContainer.entitled(appGroupId: group) else {
+			preconditionFailure("App Group \(group) is required to save a shared file")
+		}
+		let parts = MediaUploadParts(container: container, appGroupId: group, api: api, oauth: Self.oauth)
+		let sending = SendSharedFile(
+			tokens: store,
+			oauth: Self.oauth,
+			store: parts.store,
+			steps: parts.steps,
+			now: Date.init,
+			copyFile: { try FileManager.default.copyItem(at: $0, to: $1) },
+			onState: { [weak self] in self?.paint($0) }
+		)
+		showFileCard(onCancel: sending.cancel)
+		await hold.untilSettledAndRead(Task { await sending.run(file) })
+		await sending.close()
+		extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+	}
+
 	@objc private func backdropTapped() {
 		hold.end()
 	}
@@ -111,6 +134,26 @@ final class ShareViewController: UIViewController {
 		webView.isUserInteractionEnabled = false
 		webView.frame = view.bounds
 		view.insertSubview(webView, at: 0)
+	}
+
+	private func showFileCard(onCancel: @escaping () -> Void) {
+		let built = SendSharedFileCard(
+			onCancel: onCancel,
+			onClose: { [weak self] in self?.hold.end() },
+			announce: { UIAccessibility.post(notification: .announcement, argument: $0) }
+		)
+		built.view.frame = view.bounds
+		built.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+		view.addSubview(built.view)
+		fileCard = built
+	}
+
+	private func paint(_ state: SendSharedFileState) {
+		guard let shown = SendSharedFilePresentation(state) else { return hold.end() }
+		fileCard?.show(shown)
+		backdropTap.isEnabled = shown.canClose
+		hold.waitsForDismissal = shown.staysUntilClosed
+		if case .saved = state { haptics.notificationOccurred(.success) }
 	}
 
 	private func paint(_ outcome: SaveSharedOutcome) {
@@ -155,7 +198,8 @@ extension ShareViewController: UIGestureRecognizerDelegate {
 		_ gestureRecognizer: UIGestureRecognizer,
 		shouldReceive touch: UITouch
 	) -> Bool {
-		!status.card.frame.contains(touch.location(in: view))
+		let card = fileCard?.card ?? status.card
+		return !card.frame.contains(touch.location(in: view))
 	}
 }
 
