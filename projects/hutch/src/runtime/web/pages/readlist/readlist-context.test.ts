@@ -5,7 +5,7 @@ import type { ReadlistDefinitionData } from "@packages/provider-contracts/articl
 import type { HomeReadlistPreference } from "@packages/provider-contracts/auth";
 import { initResolveReadlistContext, readlistToFileInto } from "./readlist-context";
 
-const WORK = { slug: ReadlistSlugSchema.parse("work"), label: "Work" };
+const WORK = { slug: ReadlistSlugSchema.parse("work"), label: "Work", closing: false };
 
 describe("readlistToFileInto", () => {
 	it("names the readlist a save must be filed into when the reader addressed one of their own", () => {

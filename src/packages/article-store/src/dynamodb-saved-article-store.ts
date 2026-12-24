@@ -6,6 +6,7 @@ import { UNKNOWN_ORIGIN_FILTER } from "./unknown-origin-filter";
 import { NEWSLETTER_SAVE_FILTER } from "./newsletter-save-filter";
 import { findSavedMemberships, initMembershipForUrl } from "./dynamodb-queue-row-keys";
 import {
+	type CancellationReason,
 	type DynamoDBDocumentClient,
 	assembleRowUpdate,
 	assertItem,
@@ -138,6 +139,7 @@ import {
 	fitsUserArticleSortKey,
 	partitionFor,
 	readlistDefinitionKey,
+	readlistOpenCheck,
 	readlistDefinitionsRevisionKey,
 	readlistPartitionValue,
 	removedLinksPartition,
@@ -200,6 +202,7 @@ const SaveCursorRow = z.object({
 	savedAtCursorMs: z.number(),
 });
 
+const MOVE_BATCH_ROWS = 49;
 const RECENT_SAVE_WINDOW_MS = 15_000;
 const RECENT_RESOLUTION_WINDOW_MS = 5 * 60_000;
 
@@ -616,7 +619,6 @@ export function initDynamoDbSavedArticleStore(deps: {
 	type UserRowSaveParams = Omit<SaveArticleParams, "saveTrigger">;
 	type UserRowWritten = { createdUserArticle: boolean; wroteUserArticle: boolean; inferenceEnabled?: boolean; priorInferred?: boolean };
 	type UserRowWrite = {
-		partition: string;
 		params: UserRowSaveParams;
 		condition: string;
 		conditionValues: Record<string, string>;
@@ -624,7 +626,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 	};
 
 	const commitMembership = initCommitMembership(deps);
-	const updateUserRow = async ({
+	const userRowUpdate = ({
 		partition,
 		params,
 		condition,
@@ -632,9 +634,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		conditionNames,
 		provenance,
 		stampHandPicked,
-	}: UserRowWrite & { provenance: "set" | "keep"; stampHandPicked: boolean }): Promise<
-		UserRowWritten & { oldItem?: Record<string, unknown> }
-	> => {
+	}: UserRowWrite & { partition: string; provenance: "set" | "keep"; stampHandPicked: boolean }) => {
 		const articleResourceUniqueId = ArticleResourceUniqueId.parse(params.url);
 		const sets = [
 			"savedAt = :savedAt",
@@ -646,7 +646,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 				: ["suggestionAttribution = if_not_exists(suggestionAttribution, :attribution)"]),
 			...(stampHandPicked ? ["handPickedAt = if_not_exists(handPickedAt, :savedAt)"] : []),
 		];
-		const update = {
+		return {
 			Key: { userId: partition, url: articleResourceUniqueId.value },
 			UpdateExpression: `SET ${sets.join(", ")}`,
 			ConditionExpression: condition,
@@ -662,70 +662,76 @@ export function initDynamoDbSavedArticleStore(deps: {
 				...conditionValues,
 			},
 		};
-		const requestedAt = params.personalPick ? new Date(params.personalPick.requestedAt).toISOString() : params.requestedAt?.toISOString();
-		const privateUpload = articleResourceUniqueId.value.startsWith(`${PRIVATE_ITEM_HOST}/`);
-		const canonicalOrigin = partition === params.userId ? requestedAt : undefined;
-		if (partition === params.userId) {
-			const userId = params.userId;
-			const key = update.Key.url;
-			for (let attempt = 0; ; attempt++) {
-				if (attempt === 8) throw new Error("The canonical membership changed during each save attempt");
-				const [revision, marker] = await Promise.all([
-					activeHandPickedRevision(client, userArticlesTableName, userId),
-					readDecisionMarker(client, userArticlesTableName, userId, key),
-				]);
-				if (!revision && !marker?.personalDecision) break;
-				const prior = await userArticles.get(update.Key, { consistentRead: true });
-				const source = provenance === "keep" ? prior?.provenance : params.provenance;
-				const choice = marker?.personalDecision ?? prior?.personalDecision;
-				const infer = !prior?.personalPickedAt && !choice && revision !== undefined &&
-					(qualifiesForHandPicked(prior?.provenance) || qualifiesForHandPicked(source));
-				const recreatePick = !prior && marker?.personalDecisionPicked;
-				const fields = {
-					...(!prior && choice ? { personalDecision: choice } : {}),
-					...(infer || recreatePick ? pickedFields({ userId, url: key, status: prior?.status ?? "unread",
-						readAt: prior?.readAt, savedAt: prior?.savedAt ?? params.savedAt.toISOString(),
-						admittedAt: now().toISOString(), unreadOrderAt: prior?.savedAt ?? params.savedAt.toISOString() }) : {}),
-					...(infer ? { personalInferenceRevision: revision, ...(prior?.personalScope ? { personalPreviouslyUncertain: true } : {}) } : {}),
-				};
-				const set = Object.entries(fields).map(([name]) => `${name} = :${name}`);
-				const fence = decisionFence(marker?.personalDecision);
-				const compare = ["savedAt", "provenance", "status", "readAt", "personalPickedAt", "personalDecision", "personalScope"] as const;
-				const checks = compare.map(field => prior?.[field] === undefined
-					? `(attribute_not_exists(#prior${field}) OR attribute_type(#prior${field}, :nullType))` : `#prior${field} = :prior${field}`);
-				const priorValues = Object.fromEntries(compare.filter(field => prior?.[field] !== undefined).map(field => [`:prior${field}`, prior?.[field]]));
-				try {
-					await commitMembership([
-						{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(userId, key),
-							ConditionExpression: [fence.ConditionExpression, ...(canonicalOrigin ? ["(attribute_not_exists(removedAt) OR removedAt < :origin)"] : []),
-								...(privateUpload ? ["attribute_not_exists(privateReleaseClaim)"] : [])].join(" AND "),
-							ExpressionAttributeValues: { ...fence.ExpressionAttributeValues, ...(canonicalOrigin ? { ":origin": canonicalOrigin } : {}) },
-							ReturnValuesOnConditionCheckFailure: "ALL_OLD" } },
-						{ Update: { ...update, TableName: userArticlesTableName,
-							UpdateExpression: [update.UpdateExpression, ...set].join(", "),
-							ConditionExpression: [`(${condition})`, ...checks].join(" AND "),
-							ExpressionAttributeNames: { ...update.ExpressionAttributeNames, ...Object.fromEntries(compare.map(field => [`#prior${field}`, field])) },
-							ExpressionAttributeValues: { ...update.ExpressionAttributeValues, ...priorValues,
-								...(compare.some(field => prior?.[field] === undefined) ? { ":nullType": "NULL" } : {}),
-								...Object.fromEntries(Object.entries(fields).map(([name,value]) => [`:${name}`, value])) },
-							ReturnValuesOnConditionCheckFailure: "ALL_OLD" } },
-						...(infer ? [handPickedRolloutCheck(userArticlesTableName, userId, revision)] : []),
-					], params.userId, prior ? undefined : params.dailySaveCharge);
-					return { createdUserArticle: !prior, wroteUserArticle: true, inferenceEnabled: Boolean(revision), priorInferred: Boolean(prior?.personalInferenceRevision) };
-				} catch (error) {
-					if (!(error instanceof TransactionCanceledException)) throw error;
-					const reasons = error.CancellationReasons;
-					if (reasons?.[0]?.Code === "ConditionalCheckFailed") {
-						const found = z.object({ removedAt: z.object({ S: z.string() }).optional(), privateReleaseClaim: z.unknown().optional() }).parse(reasons[0].Item ?? {});
-						if ((canonicalOrigin && found.removedAt && found.removedAt.S >= canonicalOrigin) || (privateUpload && found.privateReleaseClaim)) throw new ArticlePurgedAfterRequest(params.url);
-						continue;
-					}
-					if (reasons?.[2]?.Code === "ConditionalCheckFailed" || reasons?.some(reason => reason.Code === "TransactionConflict")) continue;
-					if (reasons?.[1]?.Code !== "ConditionalCheckFailed") throw error;
-					const current = await userArticles.get(update.Key, { consistentRead: true });
-					if (compare.some(field => JSON.stringify(current?.[field]) !== JSON.stringify(prior?.[field]))) continue;
-					return { createdUserArticle: false, wroteUserArticle: false, inferenceEnabled: Boolean(revision), oldItem: reasons[1].Item };
+	};
+
+	const isPrivateUploadKey = (key: string) => key.startsWith(`${PRIVATE_ITEM_HOST}/`);
+
+	const updateUserRow = async (
+		write: UserRowWrite & { provenance: "set" | "keep"; stampHandPicked: boolean },
+	): Promise<UserRowWritten & { oldItem?: Record<string, unknown> }> => {
+		const { params, condition, provenance } = write;
+		const { userId } = params;
+		const update = userRowUpdate({ ...write, partition: userId });
+		const { url: key } = update.Key;
+		const canonicalOrigin = params.personalPick ? new Date(params.personalPick.requestedAt).toISOString() : params.requestedAt?.toISOString();
+		const privateUpload = isPrivateUploadKey(key);
+		for (let attempt = 0; ; attempt++) {
+			if (attempt === 8) throw new Error("The canonical membership changed during each save attempt");
+			const [revision, marker] = await Promise.all([
+				activeHandPickedRevision(client, userArticlesTableName, userId),
+				readDecisionMarker(client, userArticlesTableName, userId, key),
+			]);
+			if (!revision && !marker?.personalDecision) break;
+			const prior = await userArticles.get(update.Key, { consistentRead: true });
+			const source = provenance === "keep" ? prior?.provenance : params.provenance;
+			const choice = marker?.personalDecision ?? prior?.personalDecision;
+			const infer = !prior?.personalPickedAt && !choice && revision !== undefined &&
+				(qualifiesForHandPicked(prior?.provenance) || qualifiesForHandPicked(source));
+			const recreatePick = !prior && marker?.personalDecisionPicked;
+			const fields = {
+				...(!prior && choice ? { personalDecision: choice } : {}),
+				...(infer || recreatePick ? pickedFields({ userId, url: key, status: prior?.status ?? "unread",
+					readAt: prior?.readAt, savedAt: prior?.savedAt ?? params.savedAt.toISOString(),
+					admittedAt: now().toISOString(), unreadOrderAt: prior?.savedAt ?? params.savedAt.toISOString() }) : {}),
+				...(infer ? { personalInferenceRevision: revision, ...(prior?.personalScope ? { personalPreviouslyUncertain: true } : {}) } : {}),
+			};
+			const set = Object.entries(fields).map(([name]) => `${name} = :${name}`);
+			const fence = decisionFence(marker?.personalDecision);
+			const compare = ["savedAt", "provenance", "status", "readAt", "personalPickedAt", "personalDecision", "personalScope"] as const;
+			const checks = compare.map(field => prior?.[field] === undefined
+				? `(attribute_not_exists(#prior${field}) OR attribute_type(#prior${field}, :nullType))` : `#prior${field} = :prior${field}`);
+			const priorValues = Object.fromEntries(compare.filter(field => prior?.[field] !== undefined).map(field => [`:prior${field}`, prior?.[field]]));
+			try {
+				await commitMembership([
+					{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(userId, key),
+						ConditionExpression: [fence.ConditionExpression, ...(canonicalOrigin ? ["(attribute_not_exists(removedAt) OR removedAt < :origin)"] : []),
+							...(privateUpload ? ["attribute_not_exists(privateReleaseClaim)"] : [])].join(" AND "),
+						ExpressionAttributeValues: { ...fence.ExpressionAttributeValues, ...(canonicalOrigin ? { ":origin": canonicalOrigin } : {}) },
+						ReturnValuesOnConditionCheckFailure: "ALL_OLD" } },
+					{ Update: { ...update, TableName: userArticlesTableName,
+						UpdateExpression: [update.UpdateExpression, ...set].join(", "),
+						ConditionExpression: [`(${condition})`, ...checks].join(" AND "),
+						ExpressionAttributeNames: { ...update.ExpressionAttributeNames, ...Object.fromEntries(compare.map(field => [`#prior${field}`, field])) },
+						ExpressionAttributeValues: { ...update.ExpressionAttributeValues, ...priorValues,
+							...(compare.some(field => prior?.[field] === undefined) ? { ":nullType": "NULL" } : {}),
+							...Object.fromEntries(Object.entries(fields).map(([name,value]) => [`:${name}`, value])) },
+						ReturnValuesOnConditionCheckFailure: "ALL_OLD" } },
+					...(infer ? [handPickedRolloutCheck(userArticlesTableName, userId, revision)] : []),
+				], userId, prior ? undefined : params.dailySaveCharge);
+				return { createdUserArticle: !prior, wroteUserArticle: true, inferenceEnabled: Boolean(revision), priorInferred: Boolean(prior?.personalInferenceRevision) };
+			} catch (error) {
+				if (!(error instanceof TransactionCanceledException)) throw error;
+				const reasons = error.CancellationReasons;
+				if (reasons?.[0]?.Code === "ConditionalCheckFailed") {
+					const found = z.object({ removedAt: z.object({ S: z.string() }).optional(), privateReleaseClaim: z.unknown().optional() }).parse(reasons[0].Item ?? {});
+					if ((canonicalOrigin && found.removedAt && found.removedAt.S >= canonicalOrigin) || (privateUpload && found.privateReleaseClaim)) throw new ArticlePurgedAfterRequest(params.url);
+					continue;
 				}
+				if (reasons?.[2]?.Code === "ConditionalCheckFailed" || reasons?.some(reason => reason.Code === "TransactionConflict")) continue;
+				if (reasons?.[1]?.Code !== "ConditionalCheckFailed") throw error;
+				const current = await userArticles.get(update.Key, { consistentRead: true });
+				if (compare.some(field => JSON.stringify(current?.[field]) !== JSON.stringify(prior?.[field]))) continue;
+				return { createdUserArticle: false, wroteUserArticle: false, inferenceEnabled: Boolean(revision), oldItem: reasons[1].Item };
 			}
 		}
 		if (canonicalOrigin || privateUpload) {
@@ -739,7 +745,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 					await commitMembership([
 						{ ConditionCheck: {
 							TableName: userArticlesTableName,
-							Key: canonicalRemovalKey(params.userId, articleResourceUniqueId.value),
+							Key: canonicalRemovalKey(userId, key),
 							ConditionExpression: canSave,
 							...(canonicalOrigin ? { ExpressionAttributeValues: { ":origin": canonicalOrigin } } : {}),
 						} },
@@ -748,7 +754,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 							ConditionExpression: `(${condition}) AND attribute_${prior ? "exists" : "not_exists"}(savedAt)`,
 							ReturnValuesOnConditionCheckFailure: "ALL_OLD",
 						} },
-					], params.userId, prior ? undefined : params.dailySaveCharge);
+					], userId, prior ? undefined : params.dailySaveCharge);
 					return { createdUserArticle: !prior, wroteUserArticle: true };
 				} catch (error) {
 					if (!(error instanceof TransactionCanceledException)) throw error;
@@ -813,7 +819,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		manual: async (write) => {
 			const written = await updateUserRow({ ...write, provenance: "set", stampHandPicked: true });
 			if (!written.wroteUserArticle) {
-				await stampHandPickedIfRowExists({ partition: write.partition, url: write.params.url, at: write.params.savedAt });
+				await stampHandPickedIfRowExists({ partition: write.params.userId, url: write.params.url, at: write.params.savedAt });
 			}
 			return written;
 		},
@@ -845,12 +851,59 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const writeUserArticleUnlessConditionLost = async ({
 		saveTrigger,
 		...write
-	}: UserRowWrite & { saveTrigger: SaveTrigger | undefined }): Promise<UserRowWritten> => {
-		const written = await (saveTrigger === undefined
-			? updateUserRow({ ...write, provenance: "set", stampHandPicked: false })
-			: writeUserRowBySaveTrigger[saveTrigger](write));
-		await stampEmailSenderOfSave({ partition: write.partition, url: write.params.url, provenance: write.params.provenance });
+	}: UserRowWrite & { saveTrigger: SaveTrigger }): Promise<UserRowWritten> => {
+		const written = await writeUserRowBySaveTrigger[saveTrigger](write);
+		await stampEmailSenderOfSave({ partition: write.params.userId, url: write.params.url, provenance: write.params.provenance });
 		return written;
+	};
+
+	const openCheckOf = (partition: string) => {
+		const { userId, readlist } = decodeUserArticlePartition(partition);
+		assert(readlist, "only a named readlist can be closed");
+		return { ConditionCheck: readlistOpenCheck({ tableName: userArticlesTableName, userId, readlist }) };
+	};
+
+	const conditionFailed = (reason: CancellationReason | undefined) => reason?.Code === "ConditionalCheckFailed";
+
+	const writeReadlistRow = async (
+		partition: string,
+		write: UserRowWrite,
+	): Promise<{ outcome: "saved"; createdUserArticle: boolean; wroteUserArticle: boolean } | { outcome: "readlist-gone" }> => {
+		const { params, condition } = write;
+		const update = userRowUpdate({ ...write, partition, provenance: "set", stampHandPicked: false });
+		for (let attempt = 0; attempt < 8; attempt++) {
+			const prior = await userArticles.get(update.Key, { consistentRead: true });
+			const written = await transactWithConflictRetry<"readlist-gone" | "newer-row-won" | "row-changed">({
+				client,
+				delay,
+				maxAttempts: 8,
+				input: { TransactItems: [
+					openCheckOf(partition),
+					{ Update: {
+						TableName: userArticlesTableName, ...update,
+						ConditionExpression: `(${condition}) AND attribute_${prior ? "exists" : "not_exists"}(savedAt)`,
+						ReturnValuesOnConditionCheckFailure: "ALL_OLD",
+					} },
+					...(isPrivateUploadKey(update.Key.url) ? [{ ConditionCheck: {
+						TableName: userArticlesTableName,
+						Key: canonicalRemovalKey(params.userId, update.Key.url),
+						ConditionExpression: "attribute_not_exists(privateReleaseClaim)",
+					} }] : []),
+				] },
+				onCancelled: async ([open, row, release]) => {
+					if (conditionFailed(open)) return { handled: true, value: "readlist-gone" };
+					if (conditionFailed(release)) throw new ArticlePurgedAfterRequest(params.url);
+					if (!row || !conditionFailed(row)) return { handled: false };
+					return { handled: true, value: Boolean(row.Item) === Boolean(prior) ? "newer-row-won" : "row-changed" };
+				},
+			});
+			if (written.kind === "decided" && written.value === "readlist-gone") return { outcome: "readlist-gone" };
+			if (written.kind === "decided" && written.value === "row-changed") continue;
+			await stampEmailSenderOfSave({ partition, url: params.url, provenance: params.provenance });
+			const wroteUserArticle = written.kind === "written";
+			return { outcome: "saved", createdUserArticle: wroteUserArticle && !prior, wroteUserArticle };
+		}
+		throw new Error("The readlist's copy changed during each save attempt");
 	};
 
 	const readPersonalDecision: ReadPersonalDecision = async ({ userId, url }) => {
@@ -964,29 +1017,28 @@ export function initDynamoDbSavedArticleStore(deps: {
 		};
 	};
 
-	const initSaveWrite = (userRowCondition: string) => async (
-		partition: string,
-		params: UserRowSaveParams,
-		saveTrigger: SaveTrigger | undefined,
-	) => {
+	const SAVED_BEFORE = "attribute_not_exists(savedAt) OR savedAt < :savedAt";
+
+	const touchSharedArticle = async (params: UserRowSaveParams) => {
 		const globallySavedAt = now();
+		const { created } = await saveArticleGlobally({
+			url: params.url,
+			metadata: params.metadata,
+			estimatedReadTime: params.estimatedReadTime,
+			savedAt: globallySavedAt,
+		});
+		if (!created) {
+			await bumpArticleSavedAt({ url: params.url, savedAt: globallySavedAt });
+		}
+	};
 
-		const upsertGlobal = async () => {
-			const { created } = await saveArticleGlobally({
-				url: params.url,
-				metadata: params.metadata,
-				estimatedReadTime: params.estimatedReadTime,
-				savedAt: globallySavedAt,
-			});
-			if (!created) {
-				await bumpArticleSavedAt({ url: params.url, savedAt: globallySavedAt });
-			}
-		};
-
+	const initSaveWrite = (userRowCondition: string) => async (
+		params: UserRowSaveParams,
+		saveTrigger: SaveTrigger,
+	) => {
 		const [, written] = await Promise.all([
-			upsertGlobal(),
+			touchSharedArticle(params),
 			writeUserArticleUnlessConditionLost({
-				partition,
 				params,
 				condition: userRowCondition,
 				conditionValues: {},
@@ -995,7 +1047,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			}),
 		]);
 
-		return readBackSave({ partition, params, written });
+		return readBackSave({ partition: params.userId, params, written });
 	};
 
 	const privateSaves = initSavedBookmarkStore({
@@ -1007,13 +1059,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 		}),
 	});
 
-	const writeSaveAsRequested = async (
-		partition: string,
-		{ requestedAt, ...params }: UserRowSaveParams & { requestedAt: Date },
-		saveTrigger: SaveTrigger | undefined,
-		keepPosition = false,
-	): ReturnType<SaveArticle> => {
-		const requested = { ":requestedAt": requestedAt.toISOString() };
+	const touchSharedArticleAsRequested = async (params: UserRowSaveParams, requestedAt: Date) => {
 		const globallySavedAt = now();
 		const { created } = await upsertArticleRowWhen({
 			params: {
@@ -1023,7 +1069,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 				savedAt: globallySavedAt,
 			},
 			condition: "attribute_not_exists(#url) OR purgedAt < :requestedAt",
-			conditionValues: requested,
+			conditionValues: { ":requestedAt": requestedAt.toISOString() },
 		});
 		if (!created) {
 			const bumped = await writeIfCondition(() =>
@@ -1037,41 +1083,66 @@ export function initDynamoDbSavedArticleStore(deps: {
 			);
 			if (bumped.kind === "condition-failed") throw new ArticlePurgedAfterRequest(params.url);
 		}
-		if (params.resolvingBookmark && saveTrigger) {
+	};
+
+	const REQUESTED_AFTER = "(attribute_not_exists(savedAt) OR savedAt < :requestedAt) AND (attribute_not_exists(readAt) OR readAt < :requestedAt)";
+
+	const writeSaveAsRequested = async (
+		{ requestedAt, ...params }: UserRowSaveParams & { requestedAt: Date },
+		saveTrigger: SaveTrigger,
+		keepPosition: boolean,
+	): ReturnType<SaveArticle> => {
+		await touchSharedArticleAsRequested(params, requestedAt);
+		if (params.resolvingBookmark) {
 			return privateSaves.save({ ...params, requestedAt, saveTrigger }, params.resolvingBookmark, keepPosition);
 		}
 		const written = await writeUserArticleUnlessConditionLost({
-			partition,
 			params: { ...params, requestedAt },
-			condition: keepPosition ? "attribute_not_exists(savedAt)"
-				: "(attribute_not_exists(savedAt) OR savedAt < :requestedAt) AND (attribute_not_exists(readAt) OR readAt < :requestedAt)",
-			conditionValues: keepPosition ? {} : requested,
+			condition: keepPosition ? "attribute_not_exists(savedAt)" : REQUESTED_AFTER,
+			conditionValues: keepPosition ? {} : { ":requestedAt": requestedAt.toISOString() },
 			conditionNames: {},
 			saveTrigger,
 		});
-		return readBackSave({ partition, params, written, keepPosition });
+		return readBackSave({ partition: params.userId, params, written, keepPosition });
 	};
 
-	const writeSave = initSaveWrite("attribute_not_exists(savedAt) OR savedAt < :savedAt");
+	const writeSave = initSaveWrite(SAVED_BEFORE);
 	const writeSaveKeepingPosition = initSaveWrite("attribute_not_exists(savedAt)");
 
 	const saveCanonical = ({ saveTrigger, ...params }: SaveArticleParams, keepPosition: boolean) => {
 		if (params.bookmark) return privateSaves.save({ ...params, saveTrigger }, params.bookmark, keepPosition);
 		const requestedAt = params.requestedAt ?? (params.personalPick && new Date(params.personalPick.requestedAt)) ?? (params.dailySaveCharge && params.savedAt);
-		if (requestedAt) return writeSaveAsRequested(params.userId, { ...params, requestedAt }, saveTrigger, keepPosition);
+		if (requestedAt) return writeSaveAsRequested({ ...params, requestedAt }, saveTrigger, keepPosition);
 		const write = keepPosition ? writeSaveKeepingPosition : writeSave;
-		return write(params.userId, params, saveTrigger);
+		return write(params, saveTrigger);
 	};
 	const saveArticle: SaveArticle = params => saveCanonical(params, false);
 	const saveArticleKeepingPosition: SaveArticle = params => saveCanonical(params, true);
+	const readBackReadlistSave = async (
+		partition: string,
+		params: UserRowSaveParams,
+		written: Awaited<ReturnType<typeof writeReadlistRow>>,
+	): ReturnType<SaveReadlistArticle> => {
+		if (written.outcome === "readlist-gone") return written;
+		const { saved } = await readBackSave({ partition, params, written });
+		return { ...written, saved };
+	};
 	const saveReadlistArticle: SaveReadlistArticle = async ({ readlist, ...params }) => {
-		const { saved, createdUserArticle, wroteUserArticle } = await writeSave(readlistPartitionValue({ userId: params.userId, readlist }), params, undefined);
-		return { outcome: "saved", saved, createdUserArticle, wroteUserArticle };
+		const partition = readlistPartitionValue({ userId: params.userId, readlist });
+		const [, written] = await Promise.all([
+			touchSharedArticle(params),
+			writeReadlistRow(partition, { params, condition: SAVED_BEFORE, conditionValues: {}, conditionNames: {} }),
+		]);
+		return readBackReadlistSave(partition, params, written);
 	};
 	const saveArticleAsRequested: SaveArticleAsRequested = params => saveCanonical(params, false);
-	const saveReadlistArticleAsRequested: SaveReadlistArticleAsRequested = async ({ readlist, ...params }) => {
-		const { saved, createdUserArticle, wroteUserArticle } = await writeSaveAsRequested(readlistPartitionValue({ userId: params.userId, readlist }), params, undefined);
-		return { outcome: "saved", saved, createdUserArticle, wroteUserArticle };
+	const saveReadlistArticleAsRequested: SaveReadlistArticleAsRequested = async ({ readlist, requestedAt, ...params }) => {
+		const partition = readlistPartitionValue({ userId: params.userId, readlist });
+		await touchSharedArticleAsRequested(params, requestedAt);
+		const written = await writeReadlistRow(partition, {
+			params, condition: REQUESTED_AFTER, conditionValues: { ":requestedAt": requestedAt.toISOString() }, conditionNames: {},
+		});
+		return readBackReadlistSave(partition, params, written);
 	};
 
 
@@ -1629,14 +1700,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 			await client.send(
 				new TransactWriteCommand({
 					TransactItems: [
-						{
-							ConditionCheck: {
-								TableName: userArticlesTableName,
-								Key: { userId, url: readlistDefinitionKey(readlist) },
-								ConditionExpression: "attribute_exists(#url)",
-								ExpressionAttributeNames: { "#url": "url" },
-							},
-						},
+						{ ConditionCheck: readlistOpenCheck({ tableName: userArticlesTableName, userId, readlist }) },
 						{
 							ConditionCheck: {
 								TableName: userArticlesTableName,
@@ -2081,20 +2145,29 @@ export function initDynamoDbSavedArticleStore(deps: {
 	const holdsSave = async (key: { userId: string; url: string }) =>
 		(await bookmarks.get(key, { consistentRead: true }))?.savedAt !== undefined;
 
+	type ReadlistCopy = Record<string, unknown> & { userId: string; url: string };
+
+	const stillSavedIn = (partition: string, url: string) => ({ ConditionCheck: {
+		TableName: userArticlesTableName, Key: { userId: partition, url }, ConditionExpression: "attribute_exists(savedAt)",
+	} });
+
+	const putUnlessSaved = (item: Record<string, unknown>) =>
+		({ Put: { TableName: userArticlesTableName, Item: item, ConditionExpression: "attribute_not_exists(savedAt)" } });
+
+	const copiesAlone = (row: { bookmark?: unknown; url: string }) => Boolean(row.bookmark) || isPrivateUploadKey(row.url);
+
 	const writeReadlistCopy = async (
 		owner: UserId,
 		source: string,
-		item: Record<string, unknown> & { userId: string; url: string },
+		item: ReadlistCopy,
 	): Promise<AssignToReadlistOutcome> => {
 		if (source === item.userId) return "already-there";
-		const sourceCheck = { ConditionCheck: {
-			TableName: userArticlesTableName, Key: { userId: source, url: item.url }, ConditionExpression: "attribute_exists(savedAt)",
-		} };
+		const sourceCheck = stillSavedIn(source, item.url);
 		if (item.userId === owner) {
 			for (let attempt = 0; attempt < 8; attempt++) {
 				const prepared = await prepareCanonicalRestore({ client, tableName: userArticlesTableName, userId: owner, item, at: now().toISOString() });
 				const changed = await transactIfConditions(() => client.send(new TransactWriteCommand({ TransactItems: [
-					{ Put: { TableName: userArticlesTableName, Item: prepared.item, ConditionExpression: "attribute_not_exists(savedAt)" } },
+					putUnlessSaved(prepared.item),
 					{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(owner, item.url),
 						...prepared.markerFence, ConditionExpression: `${prepared.markerFence.ConditionExpression} AND attribute_not_exists(privateReleaseClaim)` } },
 					sourceCheck,
@@ -2106,24 +2179,22 @@ export function initDynamoDbSavedArticleStore(deps: {
 			}
 			throw new Error("The canonical save changed during the move");
 		}
-		const put = { Item: item, ConditionExpression: "attribute_not_exists(savedAt)" };
-		if (!item.bookmark && !item.url.startsWith(`${PRIVATE_ITEM_HOST}/`)) {
-			return (await writeIfCondition(() => userArticles.put(put))).kind === "written" ? "assigned" : "already-there";
-		}
 		const copied = await transactWithConflictRetry<AssignToReadlistOutcome>({
 			client,
 			delay,
 			maxAttempts: 8,
 			input: { TransactItems: [
-				{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(owner, item.url), ConditionExpression: "attribute_not_exists(privateReleaseClaim)" } },
+				openCheckOf(item.userId),
 				sourceCheck,
-				{ Put: { TableName: userArticlesTableName, ...put } },
+				putUnlessSaved(item),
+				...(copiesAlone(item) ? [{ ConditionCheck: {
+					TableName: userArticlesTableName, Key: canonicalRemovalKey(owner, item.url), ConditionExpression: "attribute_not_exists(privateReleaseClaim)",
+				} }] : []),
 			] },
-			onCancelled: async ([releaseCheck, sourceStillThere, putReason]) => {
-				if (putReason?.Code === "ConditionalCheckFailed") return { handled: true, value: "already-there" };
-				if ([releaseCheck, sourceStillThere].some((reason) => reason?.Code === "ConditionalCheckFailed")) {
-					return { handled: true, value: "not-in-source" };
-				}
+			onCancelled: async ([open, sourceStillThere, put, release]) => {
+				if (conditionFailed(open)) return { handled: true, value: "readlist-gone" };
+				if (conditionFailed(put)) return { handled: true, value: "already-there" };
+				if (conditionFailed(sourceStillThere) || conditionFailed(release)) return { handled: true, value: "not-in-source" };
 				return { handled: false };
 			},
 		});
@@ -2156,36 +2227,83 @@ export function initDynamoDbSavedArticleStore(deps: {
 		return { outcome };
 	};
 
+	const copyOfRow = (partition: string, row: z.infer<typeof UserArticleRow>): ReadlistCopy => {
+		const { personalDecision, personalPickedAt, personalScope, personalOrder, personalInferenceRevision, personalUnreadOrderAt, ...copy } = row;
+		return { ...withoutUndefinedAttributes(copy), userId: partition, url: row.url };
+	};
+
 	const copyRowInto = async (
 		userId: UserId,
 		partition: string,
 		row: z.infer<typeof UserArticleRow>,
-	): Promise<AssignToReadlistOutcome> => {
-		const { personalDecision, personalPickedAt, personalScope, personalOrder, personalInferenceRevision, personalUnreadOrderAt, ...copy } = row;
-		return writeReadlistCopy(userId, row.userId, { ...withoutUndefinedAttributes(copy), userId: partition, url: row.url });
+	): Promise<AssignToReadlistOutcome> => writeReadlistCopy(userId, row.userId, copyOfRow(partition, row));
+
+	const copyRowsInto = async (partition: string, rows: readonly z.infer<typeof UserArticleRow>[]) => {
+		const landed: z.infer<typeof UserArticleRow>[] = [];
+		let moved = 0;
+		let pending = rows;
+		while (pending.length > 0) {
+			const batch = pending;
+			const copied = await transactWithConflictRetry<"readlist-gone" | readonly AssignToReadlistOutcome[]>({
+				client,
+				delay,
+				maxAttempts: 8,
+				input: { TransactItems: [
+					openCheckOf(partition),
+					...batch.flatMap((row) => [stillSavedIn(row.userId, row.url), putUnlessSaved(copyOfRow(partition, row))]),
+				] },
+				onCancelled: async ([open, ...reasons]) => {
+					if (conditionFailed(open)) return { handled: true, value: "readlist-gone" };
+					if (!reasons.some(conditionFailed)) return { handled: false };
+					return { handled: true, value: batch.map((_row, n) => {
+						if (conditionFailed(reasons[n * 2 + 1])) return "already-there";
+						return conditionFailed(reasons[n * 2]) ? "not-in-source" : "assigned";
+					}) };
+				},
+			});
+			if (copied.kind === "written") {
+				landed.push(...batch);
+				moved += batch.length;
+				break;
+			}
+			const outcomes = copied.value;
+			if (outcomes === "readlist-gone") return { outcome: "readlist-gone" as const, landed, moved };
+			landed.push(...batch.filter((_row, n) => outcomes[n] === "already-there"));
+			pending = batch.filter((_row, n) => outcomes[n] === "assigned");
+		}
+		return { outcome: "moved" as const, landed, moved };
 	};
 
 	const moveReadlistArticles: MoveReadlistArticles = async ({ userId, from, to }) => {
 		const source = readlistPartitionValue({ userId, readlist: from });
 		const destination = partitionFor({ userId, readlist: to });
+		const removeFromSource = (rows: readonly { url: string }[]) =>
+			Promise.all(rows.map((row) => userArticles.delete({ Key: { userId: source, url: row.url } })));
 		let moved = 0;
+		let outcome: "moved" | "readlist-gone" = "moved";
 		await forEachPartitionRow(source, async (rows) => {
-			const copied = await Promise.all(
-				rows.map(async (row) => {
-					const outcome = await copyRowInto(userId, destination, row);
-					if (outcome === "not-in-source") {
-						if (row.url.startsWith(`${PRIVATE_ITEM_HOST}/`) && await holdsSave({ userId: source, url: row.url })) {
-							throw new Error("Private upload release is in progress. Retry the readlist move.");
-						}
-						return false;
-					}
-					await userArticles.delete({ Key: { userId: source, url: row.url } });
-					return outcome === "assigned";
-				}),
-			);
-			moved += copied.filter(Boolean).length;
+			const alone = rows.filter((row) => destination === userId || copiesAlone(row));
+			const batched = rows.filter((row) => !alone.includes(row));
+			for (let start = 0; start < batched.length && outcome === "moved"; start += MOVE_BATCH_ROWS) {
+				const copied = await copyRowsInto(destination, batched.slice(start, start + MOVE_BATCH_ROWS));
+				await removeFromSource(copied.landed);
+				moved += copied.moved;
+				outcome = copied.outcome;
+			}
+			const moveAlone = async (row: z.infer<typeof UserArticleRow>) => {
+				if (outcome === "readlist-gone") return;
+				const copied = await copyRowInto(userId, destination, row);
+				if (copied === "readlist-gone") outcome = copied;
+				else if (copied !== "not-in-source") await removeFromSource([row]);
+				else if (isPrivateUploadKey(row.url) && await holdsSave({ userId: source, url: row.url })) {
+					throw new Error("Private upload release is in progress. Retry the readlist move.");
+				}
+				if (copied === "assigned") moved += 1;
+			};
+			const turns = destination === userId ? [alone] : alone.map((row) => [row]);
+			for (const turn of turns) await Promise.all(turn.map(moveAlone));
 		});
-		return { moved };
+		return { outcome, moved };
 	};
 
 	const markReaderReadyEmailSent: MarkReaderReadyEmailSent = async ({ userId, url, at }) => {

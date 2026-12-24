@@ -278,7 +278,11 @@ export function initReadlistQueueRoutes(
 					unknownDestination();
 					return;
 				}
-				await deps.moveReadlistArticles({ userId, from: migration.from, to: migration.to });
+				const { outcome } = await deps.moveReadlistArticles({ userId, from: migration.from, to: migration.to });
+				if (outcome === "readlist-gone") {
+					unknownDestination();
+					return;
+				}
 			}
 			await purgeReadlistArticles({ userId, readlist: decision.slug });
 			await deps.purgeReadlistFitOverrides({ userId, readlist: decision.slug });

@@ -18,7 +18,7 @@ async function unresolvedLinkReplacesLeftoverRow({ store, put, get, saves, userI
 			bookmark: { submittedUrl, attemptId: through, status: "pending" },
 		});
 		if (through === "moveReadlistArticles") {
-			assert.deepEqual(await store.moveReadlistArticles({ userId, from: "leftover-source", to: "leftover-target" }), { moved: 1 });
+			assert.deepEqual(await store.moveReadlistArticles({ userId, from: "leftover-source", to: "leftover-target" }), { outcome: "moved", moved: 1 });
 			assert.equal(await store.findReadlistArticleById({ userId, readlist: "leftover-source", id: saved.id }), null);
 		} else {
 			assert.deepEqual(await store.assignSavedArticleToReadlist({
@@ -48,23 +48,28 @@ module.exports = async function exercisePrivateBookmarks({ client, saves, articl
 		provenance: save.provenance, saveTrigger: save.saveTrigger, bookmarkCommitted: true };
 	const key = { userId, url: bookmarkKey(userId, submittedUrl) };
 	const outbox = { userId, url: "readplace:submission/first" };
-	const dailySaveCharge = { rule: { limit: 2, windowSeconds: 86400 }, windowStartSeconds: 86400, retryAfterSeconds: 1000 };
+	const dailySaveCharge = { rule: { limit: 3, windowSeconds: 86400 }, windowStartSeconds: 86400, retryAfterSeconds: 1000 };
 	const counter = { pk: `daily-saves#${userId}#86400` };
-	await assert.rejects(store.saveArticle({
-		...save, bookmark, submission, dailySaveCharge, url: submittedUrl, readlists: ["missing-list"],
-	}), { name: "TransactionCanceledException" });
-	assert.equal(await get(limits, counter), undefined);
-	assert.equal(await get(saves, key), undefined);
-	assert.equal(await get(saves, outbox), undefined);
+	const unfiled = { submittedUrl: submittedUrl + "-unfiled", attemptId: "unfiled", status: "pending" };
+	const unfiledKey = bookmarkKey(userId, unfiled.submittedUrl);
+	const savedInAll = await store.saveArticle({
+		...save, bookmark: unfiled, submission: { ...submission, url: unfiled.submittedUrl, saveAttemptId: unfiled.attemptId },
+		dailySaveCharge, url: unfiled.submittedUrl, readlists: ["missing-list"],
+	});
+	assert.deepEqual(savedInAll.notFiledInto, ["missing-list"]);
+	assert.equal((await get(limits, counter)).count, 1);
+	assert.deepEqual((await get(saves, { userId, url: unfiledKey })).bookmark, unfiled);
+	assert.equal(await get(saves, { userId: `${userId}#queue/missing-list`, url: unfiledKey }), undefined);
+	assert.equal(await store.deleteArticle(savedInAll.saved.id, userId), true);
 	const earlier = new Date(savedAt.getTime() - 1000);
 	await store.saveArticle({ ...save, dailySaveCharge, url, savedAt: earlier, requestedAt: earlier });
-	assert.equal((await get(limits, counter)).count, 1);
+	assert.equal((await get(limits, counter)).count, 2);
 	await put(saves, { userId, url: "readplace:queue-def/news", queueSlug: readlist, createdAt: now().toISOString() });
 	const { saved } = await store.saveArticle({
 		...save, bookmark, submission, dailySaveCharge, url: submittedUrl, readlists: [readlist],
 		personalPick: { attemptId: bookmark.attemptId, requestedAt: savedAt.toISOString() },
 	});
-	assert.equal((await get(limits, counter)).count, 2);
+	assert.equal((await get(limits, counter)).count, 3);
 	const refused = { ...bookmark, submittedUrl: submittedUrl + "-another", attemptId: "denied" };
 	await assert.rejects(store.saveArticle({
 		...save, bookmark: refused, dailySaveCharge, url: refused.submittedUrl,
@@ -96,7 +101,7 @@ module.exports = async function exercisePrivateBookmarks({ client, saves, articl
 	assert.equal((await store.findArticleById(saved.id, userId)).status, "read");
 	const result = await store.saveArticleAsRequested({ ...save, url, resolvingBookmark: bookmark });
 	assert.equal(result.saved.url, url);
-	assert.equal((await get(limits, counter)).count, 2);
+	assert.equal((await get(limits, counter)).count, 3);
 	assert.equal(await get(saves, outbox), undefined);
 	assert.equal((await get(saves, key)).bookmarkTarget, ArticleResourceUniqueId.parse(url).value);
 	assert.equal((await store.findArticleById(saved.id, userId)).url, url);

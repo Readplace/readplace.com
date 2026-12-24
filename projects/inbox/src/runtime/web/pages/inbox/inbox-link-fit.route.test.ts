@@ -136,10 +136,12 @@ async function saveInto(fixture: Fixture, input: { userId: UserId; url: string }
 		saveTrigger: "automatic" as const,
 	};
 	await fixture.articleStore.saveArticle(params);
+	await fixture.articleStore.createReadlistDefinition({ userId: input.userId, slug: WORK, label: "Work", createdAt: new Date("2026-06-24T09:00:00.000Z") });
 	await fixture.articleStore.saveReadlistArticle({ ...params, readlist: WORK });
 }
 
 async function fileOnlyIntoWork(fixture: Fixture, input: { userId: UserId; url: string }) {
+	await fixture.articleStore.createReadlistDefinition({ userId: input.userId, slug: WORK, label: "Work", createdAt: new Date("2026-06-24T09:00:00.000Z") });
 	await fixture.articleStore.saveReadlistArticle({
 		userId: input.userId,
 		url: input.url,

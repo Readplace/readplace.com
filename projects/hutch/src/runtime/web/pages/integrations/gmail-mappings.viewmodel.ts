@@ -203,7 +203,7 @@ export function gmailMappingDestination(input: {
 	readlists: readonly ReadlistRef[];
 }): GmailMappingDestination {
 	if (input.sender.mappedAddresses === undefined) return { kind: "unresolved", reason: "legacy" };
-	const selected = [DEFAULT_READLIST];
+	const selected: ReadlistRef[] = [DEFAULT_READLIST];
 	for (const address of input.sender.mappedAddresses) {
 		const entry = input.destinations.get(address);
 		if (entry === undefined || entry.userId !== input.userId) return { kind: "unresolved", reason: "missing" };

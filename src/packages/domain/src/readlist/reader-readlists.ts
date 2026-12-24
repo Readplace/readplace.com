@@ -9,19 +9,23 @@ export interface ReadlistRef {
 	smart?: true;
 }
 
-export const DEFAULT_READLIST: ReadlistRef = {
+export type ReaderReadlist = ReadlistRef & { closing: boolean };
+
+export const DEFAULT_READLIST: ReaderReadlist = {
 	slug: DEFAULT_READLIST_SLUG,
 	label: DEFAULT_READLIST_LABEL,
+	closing: false,
 };
 
 export function readerReadlists(
-	definitions: readonly (ReadlistRef & { filing?: { mode: "manual" | "smart" } })[],
-): readonly ReadlistRef[] {
+	definitions: readonly (ReadlistRef & { filing?: { mode: "manual" | "smart" }; deletingAt?: Date })[],
+): readonly ReaderReadlist[] {
 	return [
 		DEFAULT_READLIST,
-		...definitions.map(({ slug, label, starterCampaignId, filing }) => ({
+		...definitions.map(({ slug, label, starterCampaignId, filing, deletingAt }) => ({
 			slug,
 			label,
+			closing: deletingAt !== undefined,
 			...(starterCampaignId === undefined ? {} : { starterCampaignId }),
 			...(filing?.mode === "smart" ? { smart: true as const } : {}),
 		})),

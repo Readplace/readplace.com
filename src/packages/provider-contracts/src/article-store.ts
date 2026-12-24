@@ -416,6 +416,7 @@ export interface ReadlistDefinitionData {
 	label: string;
 	createdAt: Date;
 	pinnedAt?: Date;
+	deletingAt?: Date;
 	filing?: ReadlistFiling;
 }
 
@@ -482,6 +483,12 @@ export type UnpinReadlistDefinition = (params: {
 	userId: UserId;
 	slug: ReadlistSlug;
 }) => Promise<{ unpinned: boolean }>;
+
+export type CloseReadlistDefinition = (params: {
+	userId: UserId;
+	slug: ReadlistSlug;
+	deletingAt: Date;
+}) => Promise<{ closed: boolean }>;
 
 export type DeleteReadlistDefinition = (params: {
 	userId: UserId;
@@ -616,7 +623,7 @@ export type MoveReadlistArticles = (params: {
 	userId: UserId;
 	from: ReadlistSlug;
 	to: ReadlistSlug;
-}) => Promise<{ moved: number }>;
+}) => Promise<{ outcome: "moved" | "readlist-gone"; moved: number }>;
 
 export type ListUserSavesForUrl = (params: {
 	userId: UserId;

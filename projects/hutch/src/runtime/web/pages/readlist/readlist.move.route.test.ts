@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { READLIST_LABEL_MAX_LENGTH, READLIST_MAX_PER_USER } from "@packages/domain/readlist";
+import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
+import { HighlightIdSchema } from "@packages/domain/article";
+import { READLIST_LABEL_MAX_LENGTH, READLIST_MAX_PER_USER, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { JSDOM } from "jsdom";
 import type { AssignToReadlistOutcome } from "@packages/provider-contracts/article-store";
@@ -668,6 +670,36 @@ describe("POST /queue/:id/move", () => {
 			expect(response.status).toBe(303);
 			expect(response.headers.location).toBe(`/queue?queue=${weekend}&queue_error=unknown_readlist`);
 			expect(await listedOn(agent, `/queue?queue=${weekend}`)).toEqual([articleId]);
+		});
+
+		it("a move into a readlist that is being deleted keeps the article, and its highlight, where it was", async () => {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			const harness = useApp(fixture);
+			const agent = await loginAgent(harness.server, harness.auth);
+			const weekend = await createReadlist(agent, "Weekend");
+			const finance = await createReadlist(agent, "Finance");
+			const url = "https://example.com/highlighted";
+			await seedInto(harness, { readlist: weekend, url });
+			const articleId = await articleIdOn(agent, { path: `/queue?queue=${weekend}`, url });
+			const userId = (await harness.auth.findUserByEmail("test@example.com"))?.userId;
+			assert(userId, "seeded login user must exist");
+			const highlight = {
+				highlightId: HighlightIdSchema.parse("7f1f4c52-3a4e-4d5b-9a44-0d2f4b1c6e01"),
+				highlightOf: ArticleResourceUniqueId.parse(url).value,
+				exact: "a kept passage", prefix: "", suffix: "", start: 0, end: 14, orderKey: 0,
+				anchoredContentHash: "hash-1", anchorState: "anchored" as const, anchorRevision: 0,
+				createdAt: new Date(), updatedAt: new Date(),
+			};
+			await fixture.highlights.createHighlight({ userId, highlights: [highlight], replacedIds: [] });
+			await fixture.articleStore.closeReadlistDefinition({ userId, slug: ReadlistSlugSchema.parse(finance), deletingAt: new Date() });
+
+			const response = await moveArticle(agent, { articleId, query: `?queue=${weekend}`, from: weekend, to: finance });
+
+			expect(response.status).toBe(303);
+			expect(response.headers.location).toBe(`/queue?queue=${weekend}&queue_error=unknown_readlist`);
+			expect(await listedOn(agent, `/queue?queue=${weekend}`)).toEqual([articleId]);
+			expect(await listedOn(agent, `/queue?queue=${finance}`)).toEqual([]);
+			expect((await fixture.highlights.listArticleHighlights({ userId, url: highlight.highlightOf })).map(({ highlightId }) => highlightId)).toEqual([highlight.highlightId]);
 		});
 
 		it("names only the readlists an article landed in when it was added to several", async () => {

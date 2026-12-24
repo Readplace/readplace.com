@@ -521,6 +521,7 @@ export function createDefaultTestAppFixture(appOrigin: string, articleStoreOptio
 			deleteReadlistArticleByUrl: articleStoreMemory.deleteReadlistArticleByUrl,
 			listReadlistDefinitions: articleStoreMemory.listReadlistDefinitions,
 			renameReadlistDefinition: articleStoreMemory.renameReadlistDefinition,
+			closeReadlistDefinition: articleStoreMemory.closeReadlistDefinition,
 			pinReadlistDefinition: articleStoreMemory.pinReadlistDefinition,
 			unpinReadlistDefinition: articleStoreMemory.unpinReadlistDefinition,
 			setSmartReadlistRule: articleStoreMemory.setSmartReadlistRule,

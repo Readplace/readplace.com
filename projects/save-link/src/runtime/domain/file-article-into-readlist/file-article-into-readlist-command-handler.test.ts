@@ -440,6 +440,18 @@ describe("initFileArticleIntoReadlistCommandHandler on a redrive", () => {
 		expect(JSON.stringify(h.infos)).not.toContain("example.com");
 	});
 
+	it("a filing into a readlist that is being deleted leaves the article in All and logs readlist-gone", async () => {
+		const h = await harness();
+		await h.saveToAll("https://example.com/post");
+		await h.store.closeReadlistDefinition({ userId: USER, slug: WORK, deletingAt: NOW });
+
+		expect(await h.run(command())).toEqual({ batchItemFailures: [] });
+
+		expect(await h.readlistsHolding("https://example.com/post")).toEqual([DEFAULT_READLIST_SLUG]);
+		expect(h.published).toEqual([]);
+		expect(h.skipped()).toEqual([[expect.any(String), expect.objectContaining({ reason: "readlist-gone" })]]);
+	});
+
 	it("an email filing into a Smart Readlist files the link", async () => {
 		const h = await harness();
 		await h.saveToAll(URL);

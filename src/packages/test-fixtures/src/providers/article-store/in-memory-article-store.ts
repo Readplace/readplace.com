@@ -103,6 +103,7 @@ import type {
 	PurgeReadlistFitOverrides,
 	ReadlistFitOverride,
 	RecordReadlistFitOverride,
+	CloseReadlistDefinition,
 	PinReadlistDefinition,
 	RenameReadlistDefinition,
 	SetSmartReadlistRule,
@@ -393,6 +394,7 @@ export function initInMemoryArticleStore(options: {
 	deleteReadlistArticleByUrl: DeleteReadlistArticleByUrl;
 	listReadlistDefinitions: ListReadlistDefinitions;
 	renameReadlistDefinition: RenameReadlistDefinition;
+	closeReadlistDefinition: CloseReadlistDefinition;
 	pinReadlistDefinition: PinReadlistDefinition;
 	unpinReadlistDefinition: UnpinReadlistDefinition;
 	setSmartReadlistRule: SetSmartReadlistRule;
@@ -472,6 +474,7 @@ export function initInMemoryArticleStore(options: {
 			createdAt: Date;
 			starterCampaignId?: string;
 			pinnedAt?: Date;
+			deletingAt?: Date;
 			filingMode?: "manual" | "smart";
 			filingRuleRevision?: number;
 			filingRuleEffectiveAt?: Date;
@@ -689,6 +692,11 @@ export function initInMemoryArticleStore(options: {
 		row.emailSenders = new Set([...(row.emailSenders ?? []), ...adding]);
 	};
 
+	const isOpenReadlist = (userId: UserId, slug: ReadlistSlug): boolean => {
+		const definition = readlistDefinitions.get(readlistDefinitionKey(userId, slug));
+		return definition !== undefined && definition.deletingAt === undefined;
+	};
+
 	const saveInto = async (
 		readlist: ReadlistSlug | undefined,
 		params: Omit<SaveArticleParams, "saveTrigger">,
@@ -782,11 +790,17 @@ export function initInMemoryArticleStore(options: {
 		};
 	};
 
-	const readlistSave = ({ saved, createdUserArticle, wroteUserArticle }: Awaited<ReturnType<SaveArticle>>) =>
-		({ outcome: "saved" as const, saved, createdUserArticle, wroteUserArticle });
+	const readlistSave = async (
+		{ userId, readlist }: { userId: UserId; readlist: ReadlistSlug },
+		save: () => ReturnType<SaveArticle>,
+	): ReturnType<SaveReadlistArticle> => {
+		if (!isOpenReadlist(userId, readlist)) return { outcome: "readlist-gone" };
+		const { saved, createdUserArticle, wroteUserArticle } = await save();
+		return { outcome: "saved", saved, createdUserArticle, wroteUserArticle };
+	};
 
-	const saveReadlistArticle: SaveReadlistArticle = async ({ readlist, ...params }) =>
-		readlistSave(await saveInto(readlist, params, undefined));
+	const saveReadlistArticle: SaveReadlistArticle = ({ readlist, ...params }) =>
+		readlistSave({ userId: params.userId, readlist }, () => saveInto(readlist, params, undefined));
 
 	const saveAsRequested = async (
 		readlist: ReadlistSlug | undefined,
@@ -825,10 +839,12 @@ export function initInMemoryArticleStore(options: {
 		const prior = userArticles.get(key);
 		const requested = params.requestedAt ?? savedAt;
 		const target = targets.get(id.value);
+		const named = bookmark.status === "exhausted" ? [] : (params.readlists ?? []).filter((slug) => slug !== DEFAULT_READLIST_SLUG);
+		const withoutArticle = (articleUrl: string) => named.filter((slug) => !userArticles.has(userArticleKey(userId, articleUrl, slug)));
 		if (target?.attemptId === bookmark.attemptId) {
 			const resolved = await findArticleById(id, userId);
 			if (!resolved) throw new ArticlePurgedAfterRequest(params.url);
-			return { saved: resolved, createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] };
+			return { saved: resolved, createdUserArticle: false, wroteUserArticle: false, notFiledInto: withoutArticle(target.url) };
 		}
 		const removed = removalTimes.get(key);
 		const existing = articles.get(url);
@@ -839,7 +855,7 @@ export function initInMemoryArticleStore(options: {
 			return { saved: toSavedArticle(existing, prior), createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] };
 		}
 		if (prior && existing && (prior.bookmark?.attemptId === bookmark.attemptId || prior.savedAt > requested)) {
-			return { saved: toSavedArticle(existing, prior), createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] };
+			return { saved: toSavedArticle(existing, prior), createdUserArticle: false, wroteUserArticle: false, notFiledInto: withoutArticle(url) };
 		}
 		const article = { url, originalUrl: bookmark.submittedUrl, routeId: id, metadata: params.metadata,
 			estimatedReadTime: params.estimatedReadTime, savedAt, ownerUserId: userId };
@@ -860,10 +876,10 @@ export function initInMemoryArticleStore(options: {
 		const saved = userArticles.get(key);
 		assert(saved);
 		for (const row of userArticles.values()) if (row.url === url) row.bookmark = bookmark;
-		for (const readlist of params.readlists ?? []) {
-			if (readlist !== DEFAULT_READLIST_SLUG) await assignSavedArticleToReadlist({ userId, url: bookmark.submittedUrl, from: DEFAULT_READLIST_SLUG, readlist, savedAt });
+		for (const readlist of named) {
+			await assignSavedArticleToReadlist({ userId, url: bookmark.submittedUrl, from: DEFAULT_READLIST_SLUG, readlist, savedAt });
 		}
-		return { saved: toSavedArticle(article, saved), createdUserArticle: !prior, wroteUserArticle: !(keepPosition && prior), dispatchStored: false, notFiledInto: [] };
+		return { saved: toSavedArticle(article, saved), createdUserArticle: !prior, wroteUserArticle: !(keepPosition && prior), dispatchStored: false, notFiledInto: withoutArticle(url) };
 	};
 
 	const saveArticleAsRequested: SaveArticleAsRequested = async ({ saveTrigger, ...params }) => {
@@ -918,8 +934,8 @@ export function initInMemoryArticleStore(options: {
 		return requestedAt ? saveAsRequested(undefined, { ...params, requestedAt }, saveTrigger) : saveInto(undefined, params, saveTrigger);
 	};
 
-	const saveReadlistArticleAsRequested: SaveReadlistArticleAsRequested = async ({ readlist, ...params }) =>
-		readlistSave(await saveAsRequested(readlist, params, undefined));
+	const saveReadlistArticleAsRequested: SaveReadlistArticleAsRequested = ({ readlist, ...params }) =>
+		readlistSave({ userId: params.userId, readlist }, () => saveAsRequested(readlist, params, undefined));
 
 	const readHandPickedAt = ({ userId, url }: { userId: UserId; url: string }): Date | undefined =>
 		userArticles.get(userArticleKey(userId, ArticleResourceUniqueId.parse(url).value))?.handPickedAt;
@@ -1352,7 +1368,7 @@ export function initInMemoryArticleStore(options: {
 	};
 
 	const fileIntoLiveReadlist: FileIntoLiveReadlist = async (params) => {
-		if (!readlistDefinitions.has(readlistDefinitionKey(params.userId, params.readlist))) {
+		if (!isOpenReadlist(params.userId, params.readlist)) {
 			return { outcome: "readlist-gone" };
 		}
 		if (!userArticles.has(userArticleKey(params.userId, ownedKey(params.userId, params.url)))) {
@@ -1374,7 +1390,7 @@ export function initInMemoryArticleStore(options: {
 		filing: AcceptedSmartFiling;
 	}): SmartReadlistFilingRefusal | undefined => {
 		const definition = readlistDefinitions.get(readlistDefinitionKey(params.userId, params.readlist));
-		if (definition?.filingMode !== "smart" || definition.filingRuleRevision !== params.filing.revision) {
+		if (definition?.filingMode !== "smart" || definition.deletingAt !== undefined || definition.filingRuleRevision !== params.filing.revision) {
 			return "smart-rule-changed";
 		}
 		if (!userArticles.has(userArticleKey(params.userId, ownedKey(params.userId, params.url)))) {
@@ -1534,7 +1550,7 @@ export function initInMemoryArticleStore(options: {
 		applyCanonicalMembership(restored, undefined, now, true);
 		userArticles.set(allKey, restored);
 		for (const { readlist, row } of held.readlistRows) {
-			if (readlistDefinitions.has(readlistDefinitionKey(userId, readlist))) {
+			if (isOpenReadlist(userId, readlist)) {
 				userArticles.set(userArticleKey(userId, held.link.storedKey, readlist), row);
 			}
 		}
@@ -1613,6 +1629,7 @@ export function initInMemoryArticleStore(options: {
 			slug === DEFAULT_READLIST_SLUG
 				? userArticleKey(userId, storedKey)
 				: userArticleKey(userId, storedKey, slug);
+		if (readlist !== DEFAULT_READLIST_SLUG && !isOpenReadlist(userId, readlist)) return { outcome: "readlist-gone" };
 		const source = userArticles.get(partitionKey(from));
 		if (!source) return { outcome: "not-in-source" };
 		const targetKey = partitionKey(readlist);
@@ -1636,6 +1653,7 @@ export function initInMemoryArticleStore(options: {
 
 	const moveReadlistArticles: MoveReadlistArticles = async ({ userId, from, to }) => {
 		let moved = 0;
+		if (to !== DEFAULT_READLIST_SLUG && !isOpenReadlist(userId, to)) return { outcome: "readlist-gone", moved };
 		for (const source of [...userArticles.values()]) {
 			if (source.userId !== userId || source.readlist !== from) continue;
 			const destination = to === DEFAULT_READLIST_SLUG ? undefined : to;
@@ -1649,7 +1667,7 @@ export function initInMemoryArticleStore(options: {
 			}
 			userArticles.delete(userArticleKey(userId, source.url, from));
 		}
-		return { moved };
+		return { outcome: "moved", moved };
 	};
 
 	const listUserSavesForUrl: ListUserSavesForUrl = async ({ userId, url }) => {
@@ -1841,6 +1859,14 @@ export function initInMemoryArticleStore(options: {
 		return { turnedOff: true };
 	};
 
+	const closeReadlistDefinition: CloseReadlistDefinition = async (params) => {
+		assert(params.slug !== DEFAULT_READLIST_SLUG, "the default readlist is implicit and holds no definition row");
+		const definition = readlistDefinitions.get(readlistDefinitionKey(params.userId, params.slug));
+		if (!definition) return { closed: false };
+		definition.deletingAt ??= params.deletingAt;
+		return { closed: true };
+	};
+
 	const deleteReadlistDefinition: DeleteReadlistDefinition = async (params) => {
 		assert(params.slug !== DEFAULT_READLIST_SLUG, "the default readlist is implicit and holds no definition row");
 		return { deleted: readlistDefinitions.delete(readlistDefinitionKey(params.userId, params.slug)) };
@@ -1920,6 +1946,7 @@ export function initInMemoryArticleStore(options: {
 				createdAt: definition.createdAt,
 				...(definition.starterCampaignId === undefined ? {} : { starterCampaignId: definition.starterCampaignId }),
 				...(definition.pinnedAt === undefined ? {} : { pinnedAt: definition.pinnedAt }),
+				...(definition.deletingAt === undefined ? {} : { deletingAt: definition.deletingAt }),
 				...filingOf(definition),
 			}))
 			.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.slug.localeCompare(b.slug));
@@ -2369,6 +2396,7 @@ export function initInMemoryArticleStore(options: {
 		deleteReadlistArticleByUrl,
 		listReadlistDefinitions,
 		renameReadlistDefinition,
+		closeReadlistDefinition,
 		pinReadlistDefinition,
 		unpinReadlistDefinition,
 		setSmartReadlistRule,

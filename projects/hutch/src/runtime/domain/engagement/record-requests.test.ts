@@ -98,6 +98,7 @@ describe("deliberate requests", () => {
 			hnItemId: 1,
 			rank: 1,
 		};
+		await store.createReadlistDefinition({ userId, slug: ReadlistSlugSchema.parse("work"), label: "Work", createdAt: NOW });
 		await wrapped.saveReadlistArticle({
 			...params,
 			url: "https://publisher.com/personal",

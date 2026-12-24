@@ -129,7 +129,10 @@ function inMemoryHarness(): StampHarness {
 			savedAt: SAVED_AT,
 		};
 		if (placement.readlist === undefined) await twin.saveArticle({ ...params, saveTrigger: "manual" });
-		else await twin.saveReadlistArticle({ ...params, readlist: placement.readlist });
+		else {
+			await twin.createReadlistDefinition({ userId: placement.userId, slug: placement.readlist, label: placement.readlist, createdAt: SAVED_AT });
+			await twin.saveReadlistArticle({ ...params, readlist: placement.readlist });
+		}
 	};
 	return {
 		store: twin,

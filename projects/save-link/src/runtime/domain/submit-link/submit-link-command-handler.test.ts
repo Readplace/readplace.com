@@ -1541,7 +1541,7 @@ describe("a redelivered save against the stored rows", () => {
 		saveTrigger: "manual" as const,
 	};
 
-	function storeHandler(store: ReturnType<typeof initInMemoryArticleStore>, overrides: Partial<HandlerDeps> = {}) {
+	function storeHandler(store: ReturnType<typeof initInMemoryArticleStore>, overrides: Partial<HandlerDeps> & Partial<SubmitSourceIdentity> = {}) {
 		return createHandler({
 			saveArticleAsRequested: store.saveArticleAsRequested,
 			allocateSavedAt: store.allocateSavedAt,
@@ -1553,12 +1553,18 @@ describe("a redelivered save against the stored rows", () => {
 		});
 	}
 
+	async function readerStore() {
+		const store = initInMemoryArticleStore();
+		await store.createReadlistDefinition({ userId, slug: custom, label: "Work", createdAt: beforeRequest });
+		return store;
+	}
+
 	const allRow = (store: ReturnType<typeof initInMemoryArticleStore>) => store.findArticleById(id, userId);
 	const customRow = (store: ReturnType<typeof initInMemoryArticleStore>) =>
 		store.findReadlistArticleById({ id, userId, readlist: custom });
 
 	async function seedPurged(at: Date) {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, userId: UserIdSchema.parse("00000000000000000000000000000002"), savedAt: beforeRequest });
 		await store.setPurgedAt({ url: exampleUrl, at });
 		return store;
@@ -1594,7 +1600,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("leaves the row alone when the same message runs twice", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const handler = storeHandler(store, { publishEvent });
 		const event = createSqsEvent([{ url: exampleUrl, userId }]);
@@ -1610,7 +1616,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("keeps a later save's position", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, savedAt: afterRequest });
 
 		await run(storeHandler(store), createSqsEvent([{ url: exampleUrl, userId }]));
@@ -1619,7 +1625,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("keeps a read article read when it was read after the request", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, savedAt: beforeRequest });
 		await store.updateArticleStatus(id, userId, "read");
 		const read = await allRow(store);
@@ -1633,7 +1639,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("keeps a reader's later read when a pick reaches EventBridge after the read", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, savedAt: beforeRequest });
 		await store.updateArticleStatus(id, userId, "read");
 		const read = await allRow(store);
@@ -1651,7 +1657,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("refuses an earlier bulk request published after a reader deleted the save", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, savedAt: beforeRequest });
 		await store.deleteArticle(id, userId);
 		const { publishEvent, published } = initRecordingPublishEvent();
@@ -1663,7 +1669,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("resurfaces an article read before the request", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, savedAt: beforeRequest });
 		await store.updateArticleStatus(id, userId, "read");
 
@@ -1675,7 +1681,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("files both readlists when one save sends two messages in one second", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		const handler = storeHandler(store);
 
 		await run(handler, createSqsEvent([{ url: exampleUrl, userId }]));
@@ -1686,7 +1692,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("keeps a custom readlist's position on a stale message", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, savedAt: afterRequest });
 		await store.saveReadlistArticle({ ...seed, readlist: custom, savedAt: afterRequest });
 
@@ -1697,7 +1703,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("keeps a custom readlist row read when it was read after the request", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, savedAt: afterRequest });
 		await store.saveReadlistArticle({ ...seed, readlist: custom, savedAt: beforeRequest });
 		await store.setReadlistArticleStatus({ id, userId, readlist: custom, status: "read" });
@@ -1713,7 +1719,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("files a lost filing when All was overtaken", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, savedAt: afterRequest });
 
 		await run(storeHandler(store), createSqsEvent([{ url: exampleUrl, userId, readlist: custom }]));
@@ -1723,7 +1729,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("files a lost filing as read when the reader read it after the request", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, savedAt: beforeRequest });
 		await store.updateArticleStatus(id, userId, "read");
 		const all = await allRow(store);
@@ -1737,7 +1743,7 @@ describe("a redelivered save against the stored rows", () => {
 	});
 
 	it("leaves an older custom row in place when All stays read", async () => {
-		const store = initInMemoryArticleStore();
+		const store = await readerStore();
 		await store.saveArticle({ ...seed, savedAt: beforeRequest });
 		await store.updateArticleStatus(id, userId, "read");
 		await store.saveReadlistArticle({ ...seed, readlist: custom, savedAt: beforeRequest });
@@ -1762,6 +1768,37 @@ describe("a redelivered save against the stored rows", () => {
 		expect(published).toEqual([
 			{ detailType: LinkQueueFailedEvent.detailType, detail: { url: exampleUrl, userId, reason: "purged-after-request", receiveCount: 1 } },
 		]);
+	});
+
+	it.each([
+		{ save: "a link still being resolved", url: "https://link.mail.beehiiv.com/ss/c/u001.closing", gone: false },
+		{ save: "a link still being resolved", url: "https://link.mail.beehiiv.com/ss/c/u001.deleted", gone: true },
+		{ save: "a resolved link", url: exampleUrl, gone: false },
+		{ save: "a resolved link", url: exampleUrl, gone: true },
+	])("keeps $save in All when its readlist is being deleted (already deleted: $gone)", async ({ url, gone }) => {
+		const store = await readerStore();
+		await store.closeReadlistDefinition({ userId, slug: custom, deletingAt: beforeRequest });
+		if (gone) await store.deleteReadlistDefinition({ userId, slug: custom });
+		const event = createSqsEvent([{ url, userId, readlist: custom }]);
+		if (url !== exampleUrl) {
+			const unresolved = storeHandler(store, {
+				refreshArticleIfStale: async () => ({ action: "unresolved", identity: { status: "unresolved", cause: "resolver-unavailable" } }),
+			});
+			for (const receive of ["1", String(SUBMIT_LINK_MAX_RECEIVE_COUNT)]) {
+				event.Records[0].attributes = { ...stubAttributes, ApproximateReceiveCount: receive };
+				await run(unresolved, event);
+				expect((await store.findArticlesByUser({ userId })).articles.map((article) => article.destinationUrl)).toEqual([url]);
+				expect((await store.findReadlistArticles({ userId, readlist: custom })).articles).toEqual([]);
+			}
+		}
+
+		const response = await run(storeHandler(store, {
+			refreshArticleIfStale: refreshAs("skip", () => ({ status: "resolved", url: exampleUrl, originalUrl: exampleUrl })),
+		}), event);
+
+		expect(response.batchItemFailures).toEqual([]);
+		expect((await store.findArticlesByUser({ userId })).articles.map((article) => article.url)).toEqual([exampleUrl]);
+		expect((await store.findReadlistArticles({ userId, readlist: custom })).articles).toEqual([]);
 	});
 });
 

@@ -564,6 +564,10 @@ describe("/developers copy", () => {
 				"After the frontmatter comes the summary as a callout, > [!summary] Summary (TL;DR) with the summary quoted beneath it, then the article as Markdown. The callout is there only when readplace_summary_status is ready, and the article is empty until readplace_content_status is ready.",
 			highlights:
 				"When the reader has highlighted the article, the document ends with a ## Highlights section: each highlight as a quote, followed by the reader's note when there is one. A quote whose passage changed in the current version ends with (edited in the current version; you highlighted “…”), and one whose passage is gone ends with (not found in the current version).",
+			"save-destinations":
+				"save-article saves a link, and every save lands in All. To file it in other readlists too, send their hrefs from properties.readlists in its readlists field, which takes several values, as an array in JSON, up to the field's maxItems. A save from a named readlist's collection also files it in that readlist. A readlist that is being deleted is left out: the article is still saved in All, and the answer names only the readlists it was filed in.",
+			"add-to-readlist":
+				"add-to-readlist, on every article, including the one a save answers with: JSON with readlists, hrefs of named readlists from properties.readlists. All isn't a target: every article is already in All. Sending no href for a named readlist the reader owns answers 404 unknown-readlist, including when the only href is All's. A readlist that is being deleted is left out. If no other was sent, the answer is 404 unknown-readlist. It answers 303 to page 1 of the readlist and tab its href was built for: the listing the article came from, or All's To Read tab for the article a save answers with. Filing an article in a named readlist that already holds it succeeds.",
 			created:
 				"201: the saved article, with messages to show and a collection link, and a Location header with the same address as the article's self link. Saving a link again answers 201 too, with a message that it was already saved.",
 			wrapper:

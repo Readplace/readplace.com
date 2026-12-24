@@ -169,7 +169,7 @@ describe("buildReaderReadlistFiling", () => {
 
 		expect(filing.markStatusConfirmReadlists).toEqual([
 			DEFAULT_READLIST,
-			{ slug: LATER, label: "Later" },
+			{ slug: LATER, label: "Later", closing: false },
 		]);
 	});
 

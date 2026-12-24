@@ -6,6 +6,8 @@ import { UserIdSchema } from "@packages/domain/user";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import { MAX_POLLS } from "@packages/web-shell";
+import { ArticlePurgedAfterRequest } from "@packages/provider-contracts/article-store";
+import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { loginAgent, useTestServer } from "../../../test-app";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
 import { saveAccessTokenForUser } from "../../test-helpers/oauth-token";
@@ -184,5 +186,151 @@ describe("Private link before article retrieval", () => {
 		for (const path of ["card", "reader", "summary"]) await other.get(`${base}/${path}`).expect(404);
 		await other.post(`${base}/delete-all`).type("form").send({}).expect(303);
 		await agent.get(`${base}/card`).expect(200);
+	});
+});
+
+describe("A save into a readlist that is being deleted", () => {
+	const STORY = "https://example.com/filed-story";
+
+	async function readerWithClosingReadlist() {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const store = fixture.articleStore;
+		const harness = useApp(fixture);
+		const agent = await loginAgent(harness.server, harness.auth);
+		const user = await harness.auth.findUserByEmail("test@example.com");
+		assert(user);
+		const { userId } = user;
+		const token = await saveAccessTokenForUser(harness, userId);
+		const create = async (label: string) => {
+			const created = await agent.post("/queue/queues").type("form").send({ label }).expect(303);
+			return ReadlistSlugSchema.parse(new URL(created.headers.location, TEST_APP_ORIGIN).searchParams.get("queue"));
+		};
+		const open = await create("Weekend");
+		const closing = await create("Finance");
+		const siren = async (path: string) => {
+			const answer = await request(harness.server).get(path)
+				.set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${token}`).redirects(1).expect(200);
+			return answer.body;
+		};
+		return { harness, store, agent, userId, token, open, closing, siren };
+	}
+	type Reader = Awaited<ReturnType<typeof readerWithClosingReadlist>>;
+	interface NamedSave { url: string; readlists: readonly string[] }
+
+	async function saveOverSiren(reader: Reader, save: NamedSave & { collection: string }): Promise<string> {
+		const body = await reader.siren(save.collection);
+		const action = body.actions.find((candidate: { name: string }) => candidate.name === "save-article");
+		assert(action, "the collection must advertise save-article");
+		const entries: { label: string; href: string }[] = body.properties.readlists;
+		const answer = await request(reader.harness.server).post(action.href)
+			.set("Accept", SIREN_MEDIA_TYPE).set("Authorization", `Bearer ${reader.token}`)
+			.send({ url: save.url, readlists: entries.filter(({ label }) => save.readlists.includes(label)).map(({ href }) => href) })
+			.expect(201);
+		return JSON.stringify(answer.body.properties.messages);
+	}
+
+	const SAVES: { save: string; send: (reader: Reader, url: string) => Promise<string> }[] = [
+		{
+			save: "save-article on the readlist's own collection",
+			send: (reader, url) => saveOverSiren(reader, { url, collection: `/queue?readlist=${reader.closing}`, readlists: ["Weekend"] }),
+		},
+		{
+			save: "save-article naming it among its readlists",
+			send: (reader, url) => saveOverSiren(reader, { url, collection: "/queue", readlists: ["Weekend", "Finance"] }),
+		},
+		{
+			save: "save_link over MCP",
+			send: async (reader, url) => {
+				const answer = await request(reader.harness.server).post("/mcp")
+					.set("Authorization", `Bearer ${reader.token}`)
+					.send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "save_link", arguments: { url, readlists: [reader.open, reader.closing] } } })
+					.expect(200);
+				return JSON.stringify(answer.body.result.structuredContent);
+			},
+		},
+	];
+
+	async function listed(reader: Reader, path: string): Promise<(string | null | undefined)[]> {
+		return Array.from(
+			documentOf((await reader.agent.get(path).expect(200)).text).querySelectorAll("article[data-test-article]"),
+			(card) => card.querySelector("[data-test-submitted-link]")?.textContent
+				?? card.querySelector("[data-test-article-url]")?.getAttribute("href"),
+		);
+	}
+
+	async function saveUnresolved(send: (reader: Reader, url: string) => Promise<string>) {
+		const reader = await readerWithClosingReadlist();
+		const { store, userId, closing } = reader;
+		await store.closeReadlistDefinition({ userId, slug: closing, deletingAt: new Date() });
+		const answer = await send(reader, TRACKER);
+		const article = await store.findArticleById(bookmarkId(userId, TRACKER), userId);
+		assert(article?.bookmark, "the unresolved link must be in the reader's list before any worker runs");
+		const bookmark = article.bookmark;
+		const requested = {
+			userId, url: TRACKER, metadata: article.metadata, estimatedReadTime: article.estimatedReadTime,
+			provenance: { kind: "web" as const }, savedAt: article.savedAt, requestedAt: article.savedAt, saveTrigger: "manual" as const,
+		};
+		return {
+			...reader,
+			reader,
+			answer,
+			base: `/queue/${article.id.value}`,
+			exhaust: () => store.saveArticleAsRequested({ ...requested, bookmark: { ...bookmark, status: "exhausted" } }),
+			resolve: () => store.saveArticleAsRequested({ ...requested, resolvingBookmark: bookmark, url: STORY }),
+		};
+	}
+
+	describe.each(SAVES)("$save", ({ send }) => {
+		it("an unresolved link saved into a readlist that is being deleted is still in the \"All\" readlist, and the answer does not name that readlist", async () => {
+			const { reader, answer, open, closing, base, agent, exhaust, resolve } = await saveUnresolved(send);
+
+			expect(answer).toContain("Weekend");
+			expect(answer.includes("Finance")).toBe(false);
+			expect(await listed(reader, "/queue")).toEqual([TRACKER]);
+			await exhaust();
+			expect(await listed(reader, "/queue")).toEqual([TRACKER]);
+			expect(await listed(reader, `/queue?queue=${closing}`)).toEqual([]);
+			await agent.post(`${base}/status`).type("form").send({ status: "read" }).expect(303);
+			await resolve();
+			expect(await listed(reader, "/queue")).toEqual([]);
+			expect(await listed(reader, "/queue?tab=done")).toEqual([STORY]);
+			expect(await listed(reader, `/queue?queue=${closing}`)).toEqual([]);
+			expect(await listed(reader, `/queue?queue=${closing}&tab=done`)).toEqual([]);
+			expect(await listed(reader, `/queue?queue=${open}&tab=done`)).toEqual([STORY]);
+		});
+
+		it("a later resolution does not return the link to a named readlist the reader removed it from", async () => {
+			const { reader, open, base, agent, resolve } = await saveUnresolved(send);
+			await agent.post(`${base}/delete?queue=${open}`).type("form").send({}).expect(303);
+
+			await resolve();
+
+			expect(await listed(reader, `/queue?queue=${open}`)).toEqual([]);
+			expect(await listed(reader, "/queue")).toEqual([STORY]);
+		});
+
+		it("a later resolution does not return the link to \"All\" when the reader removed it from there", async () => {
+			const { reader, open, base, agent, resolve } = await saveUnresolved(send);
+			await agent.post(`${base}/delete`).type("form").send({}).expect(303);
+
+			await assert.rejects(resolve(), ArticlePurgedAfterRequest);
+
+			expect(await listed(reader, "/queue")).toEqual([]);
+			expect(await listed(reader, `/queue?queue=${open}`)).toEqual([TRACKER]);
+		});
+
+		it("a resolved link is saved in \"All\" and the open readlist, and the answer names only those", async () => {
+			const reader = await readerWithClosingReadlist();
+			const { store, userId, open, closing } = reader;
+			await store.closeReadlistDefinition({ userId, slug: closing, deletingAt: new Date() });
+
+			const answer = await send(reader, STORY);
+
+			expect(answer).toContain("Weekend");
+			expect(answer.includes("Finance")).toBe(false);
+			expect(await listed(reader, "/queue")).toEqual([STORY]);
+			expect(await listed(reader, `/queue?queue=${open}`)).toEqual([STORY]);
+			expect(await listed(reader, `/queue?queue=${closing}`)).toEqual([]);
+		});
 	});
 });

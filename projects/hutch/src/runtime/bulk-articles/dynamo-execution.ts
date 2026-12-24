@@ -203,7 +203,7 @@ export function initBulkExecution(deps: {
 					}
 					mutate.push({ ConditionCheck: { TableName: table, Key: key, ...expected } },
 						{ ConditionCheck: { TableName: table, Key: { userId: job.userId, url: readlistDefinitionKey(action.destination) },
-							ConditionExpression: "createdAt = :created", ExpressionAttributeValues: { ":created": action.createdAt } } },
+							ConditionExpression: "createdAt = :created AND attribute_not_exists(deletingAt)", ExpressionAttributeValues: { ":created": action.createdAt } } },
 						{ Put: { TableName: table, Item: {
 							userId: readlistPartitionValue({ userId: job.userId, readlist: action.destination }), url: target.key, savedAt: at, status: existing.status,
 							...(existing.readAt ? { readAt: existing.readAt } : {}), ...(existing.provenance ? { provenance: existing.provenance } : {}),
@@ -256,7 +256,7 @@ export function initBulkExecution(deps: {
 			];
 		};
 		const identity: Write[] = origin ? [{ ConditionCheck: { TableName: table, Key: { userId: job.userId, url: readlistDefinitionKey(origin.slug) },
-			ConditionExpression: "createdAt = :created", ExpressionAttributeValues: { ":created": origin.createdAt } } }] : [];
+			ConditionExpression: `createdAt = :created${restoring ? " AND attribute_not_exists(deletingAt)" : ""}`, ExpressionAttributeValues: { ":created": origin.createdAt } } }] : [];
 		const applied = mutate.length > 2 && await transact([...identity, ...mutate, ...record(true)]);
 		if (!applied) await transact(record(false));
 		const current = await ledger.get(targetKey(job, target.key), { consistentRead: true });

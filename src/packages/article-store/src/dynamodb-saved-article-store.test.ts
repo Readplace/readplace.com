@@ -24,6 +24,18 @@ const ROUTE_ID = ReaderArticleHashId.from(URL).value;
 const TWO_MINUTES = MinutesSchema.parse(2);
 const provenance: SaveProvenance = { kind: "client", clientName: "chrome" };
 
+const OPEN_CHECK = "attribute_exists(#url) AND attribute_not_exists(deletingAt)";
+
+const copyPut = (commands: CapturedCommand[]) =>
+	commands.flatMap((command) => command.input.TransactItems ?? []).find((item) => item.Put !== undefined)?.Put;
+
+const cancelledWith = (...reasons: { Code: string; Item?: Record<string, { S: string }> }[]) => () => {
+	throw new TransactionCanceledException({ message: "cancelled", $metadata: {}, CancellationReasons: reasons });
+};
+const PASSED = { Code: "None" };
+const FAILED = { Code: "ConditionalCheckFailed" };
+const CONFLICT = { Code: "TransactionConflict" };
+
 interface CapturedCommand {
 	name: string;
 	input: {
@@ -176,8 +188,7 @@ describe("initDynamoDbSavedArticleStore suggestion provenance", () => {
 		});
 
 		expect(result).toEqual({ outcome: "assigned" });
-		const put = commands.find((command) => command.name === "PutCommand");
-		expect(put?.input.Item).toMatchObject({
+		expect(copyPut(commands)?.Item).toMatchObject({
 			provenance: suggestion,
 			suggestionAttribution,
 			status: "read",
@@ -2987,8 +2998,8 @@ describe("bulk private-upload retention", () => {
 	const changed = () => { throw new TransactionCanceledException({ message: "release claimed", $metadata: {},
 		CancellationReasons: [{ Code: "ConditionalCheckFailed" }] }); };
 
-	const copyExists = () => { throw new TransactionCanceledException({ message: "copy exists", $metadata: {},
-		CancellationReasons: [{ Code: "None" }, { Code: "ConditionalCheckFailed" }, { Code: "ConditionalCheckFailed" }] }); };
+	const copyExists = cancelledWith(PASSED, FAILED, FAILED);
+	const releaseClaimed = cancelledWith(PASSED, PASSED, PASSED, FAILED);
 
 	it.each([STORE_NOW, undefined])("a release claim refuses a canonical save even when its request timestamp is %s", async requestedAt => {
 		const { client, commands } = createFakeClient({ TransactWriteCommand: { default: changed } });
@@ -3005,12 +3016,15 @@ describe("bulk private-upload retention", () => {
 		expect(await store.assignSavedArticleToReadlist({ ...params, readlist: WORK })).toEqual({ outcome: "already-there" });
 		expect(await store.assignSavedArticleToReadlist({ ...params, readlist: LATER })).toEqual({ outcome: "assigned" });
 		const items = commands.find(command => command.name === "TransactWriteCommand")?.input.TransactItems;
-		expect(items?.[0]?.ConditionCheck?.Key).toEqual(canonicalRemovalKey(USER, key));
+		expect(items?.[0]?.ConditionCheck?.Key).toEqual({ userId: USER, url: "readplace:queue-def/later" });
+		expect(items?.[0]?.ConditionCheck?.ConditionExpression).toBe(OPEN_CHECK);
 		expect(items?.[1]?.ConditionCheck?.Key).toEqual({ userId: WORK_PARTITION, url: key });
+		expect(items?.[3]?.ConditionCheck?.Key).toEqual(canonicalRemovalKey(USER, key));
 	});
 	it.each([
 		{ write: copyExists, outcome: "already-there" },
-		{ write: changed, outcome: "not-in-source" },
+		{ write: releaseClaimed, outcome: "not-in-source" },
+		{ write: cancelledWith(FAILED, FAILED, FAILED), outcome: "readlist-gone" },
 	])("reports $outcome for a private upload whose copy was refused", async ({ write, outcome }) => {
 		const { client } = createFakeClient({ GetCommand: { default: { Item: source } }, TransactWriteCommand: { default: write } });
 		expect(await initStore(client).assignSavedArticleToReadlist({ userId: USER, from: WORK, readlist: LATER, url, savedAt: STORE_NOW })).toEqual({ outcome });
@@ -3024,11 +3038,11 @@ describe("bulk private-upload retention", () => {
 		const { client, commands } = createFakeClient({
 			QueryCommand: { default: { Items: [source] } },
 			GetCommand: { default: input => input.Key?.userId === (remaining === "source" ? WORK_PARTITION : remaining === "destination" ? LATER_PARTITION : "") ? { Item: source } : {} },
-			TransactWriteCommand: { default: remaining === "destination" ? copyExists : changed },
+			TransactWriteCommand: { default: remaining === "destination" ? copyExists : releaseClaimed },
 		});
 		const move = initStore(client).moveReadlistArticles({ userId: USER, from: WORK, to: LATER });
 		if (remaining === "source") await expect(move).rejects.toThrow("Retry the readlist move");
-		else expect(await move).toEqual({ moved: 0 });
+		else expect(await move).toEqual({ outcome: "moved", moved: 0 });
 		expect(commands.some(command => command.name === "DeleteCommand")).toBe(remaining === "destination");
 	});
 	it("keeps the original URL available to account erasure after its recovery and global article rows disappear", async () => {
@@ -3244,7 +3258,7 @@ describe("initDynamoDbSavedArticleStore readlist-scoped writes", () => {
 	it("saveReadlistArticle keys the copy on the readlist partition and answers with the base user id", async () => {
 		const { client, commands } = createFakeClient({
 			GetCommand: {
-				readlist: [{ Item: articleItem() }, { Item: userArticleItem({ userId: WORK_PARTITION }) }],
+				readlist: [{}, { Item: articleItem() }, { Item: userArticleItem({ userId: WORK_PARTITION }) }],
 			},
 		});
 
@@ -3260,14 +3274,144 @@ describe("initDynamoDbSavedArticleStore readlist-scoped writes", () => {
 		assert(result.outcome === "saved");
 		const { saved } = result;
 
-		const userRowUpdate = commands.find(
-			(c) => c.name === "UpdateCommand" && c.input.ReturnValues === "ALL_OLD",
+		const [open, row] = commands.find((c) => c.name === "TransactWriteCommand")?.input.TransactItems ?? [];
+		expect(open?.ConditionCheck).toMatchObject({ Key: { userId: USER, url: "readplace:queue-def/work" }, ConditionExpression: OPEN_CHECK });
+		expect(row?.Update?.Key).toEqual({ userId: WORK_PARTITION, url: RESOURCE_ID });
+		expect(row?.Update?.ConditionExpression).toBe(
+			"(attribute_not_exists(savedAt) OR savedAt < :savedAt) AND attribute_not_exists(savedAt)",
 		);
-		expect(userRowUpdate?.input.Key).toEqual({ userId: WORK_PARTITION, url: RESOURCE_ID });
-		expect(userRowUpdate?.input.ConditionExpression).toBe(
-			"attribute_not_exists(savedAt) OR savedAt < :savedAt",
-		);
+		expect(result).toMatchObject({ createdUserArticle: true, wroteUserArticle: true });
 		expect(saved.userId).toBe(USER);
+	});
+
+	describe("a write into a named readlist", () => {
+		const save = {
+			userId: USER, readlist: WORK, url: URL, savedAt: OPERATION_SAVED_AT, provenance,
+			metadata: { title: "Title", siteName: "Example", excerpt: "Excerpt", wordCount: 250 }, estimatedReadTime: TWO_MINUTES,
+		};
+		const held = { Item: userArticleItem({ userId: WORK_PARTITION }) };
+		const assignment = { userId: USER, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: STORE_NOW };
+
+		it("answers readlist-gone, reading nothing back, when the readlist closed before the save landed", async () => {
+			const { client, commands } = createFakeClient({ TransactWriteCommand: { default: cancelledWith(FAILED, FAILED) } });
+			expect(await initStore(client).saveReadlistArticle(save)).toEqual({ outcome: "readlist-gone" });
+			expect(commands.filter((c) => c.name === "GetCommand")).toHaveLength(1);
+		});
+
+		it("sends a save again when another write holds the readlist's definition", async () => {
+			const { client, commands } = createFakeClient({
+				TransactWriteCommand: { readlist: [cancelledWith(CONFLICT, PASSED)] },
+				GetCommand: { readlist: [{}, { Item: articleItem() }, held] },
+			});
+			expect(await initStore(client).saveReadlistArticle(save)).toMatchObject({ outcome: "saved", createdUserArticle: true });
+			expect(commands.filter((c) => c.name === "TransactWriteCommand")).toHaveLength(2);
+		});
+
+		it("keeps the row a newer save already wrote", async () => {
+			const { client } = createFakeClient({
+				TransactWriteCommand: { default: cancelledWith(PASSED, { ...FAILED, Item: { savedAt: { S: STORE_NOW.toISOString() } } }) },
+				GetCommand: { readlist: [held, { Item: articleItem() }, held] },
+			});
+			expect(await initStore(client).saveReadlistArticle(save)).toMatchObject({ outcome: "saved", createdUserArticle: false, wroteUserArticle: false });
+		});
+
+		it("reads the row again when it appeared between the read and the write, so it is not counted as created", async () => {
+			const { client, commands } = createFakeClient({
+				TransactWriteCommand: { readlist: [cancelledWith(PASSED, { ...FAILED, Item: { savedAt: { S: "2026-01-01T00:00:00.000Z" } } })] },
+				GetCommand: { readlist: [{}, held, { Item: articleItem() }, held] },
+			});
+			expect(await initStore(client).saveReadlistArticle(save)).toMatchObject({ outcome: "saved", createdUserArticle: false, wroteUserArticle: true });
+			const conditions = commands.filter((c) => c.name === "TransactWriteCommand").map((c) => c.input.TransactItems?.[1]?.Update?.ConditionExpression);
+			expect(conditions.map((condition) => condition?.split(" AND ").at(-1))).toEqual(["attribute_not_exists(savedAt)", "attribute_exists(savedAt)"]);
+		});
+
+		it("gives up on a row that changes during every attempt", async () => {
+			const { client } = createFakeClient({
+				TransactWriteCommand: { default: cancelledWith(PASSED, { ...FAILED, Item: { savedAt: { S: "2026-01-01T00:00:00.000Z" } } }) },
+			});
+			await expect(initStore(client).saveReadlistArticle(save)).rejects.toThrow("changed during each save attempt");
+		});
+
+		it("refuses a private upload whose release was claimed, and surfaces any other cancellation", async () => {
+			const upload = { ...save, url: `https://uploads.readplace.invalid/${"1".repeat(32)}` };
+			const claimed = createFakeClient({ TransactWriteCommand: { default: cancelledWith(PASSED, PASSED, FAILED) } });
+			await expect(initStore(claimed.client).saveReadlistArticle(upload)).rejects.toBeInstanceOf(ArticlePurgedAfterRequest);
+			const throttled = createFakeClient({ TransactWriteCommand: { default: cancelledWith({ Code: "ThrottlingError" }) } });
+			await expect(initStore(throttled.client).saveReadlistArticle(upload)).rejects.toBeInstanceOf(TransactionCanceledException);
+		});
+
+		it("copies an article only while its source holds it and the destination is open", async () => {
+			const { client, commands } = createFakeClient({ GetCommand: { default: { Item: userArticleItem() } } });
+			expect(await initStore(client).assignSavedArticleToReadlist(assignment)).toEqual({ outcome: "assigned" });
+			const items = commands.find((c) => c.name === "TransactWriteCommand")?.input.TransactItems;
+			expect(items).toHaveLength(3);
+			expect(items?.[0]?.ConditionCheck).toMatchObject({ Key: { userId: USER, url: "readplace:queue-def/work" }, ConditionExpression: OPEN_CHECK });
+			expect(items?.[1]?.ConditionCheck).toMatchObject({ Key: { userId: USER, url: RESOURCE_ID }, ConditionExpression: "attribute_exists(savedAt)" });
+			expect(items?.[2]?.Put?.ConditionExpression).toBe("attribute_not_exists(savedAt)");
+		});
+
+		it.each([
+			{ refusal: "the destination closed", codes: [FAILED, FAILED, FAILED], outcome: "readlist-gone" },
+			{ refusal: "the source lost the article", codes: [PASSED, FAILED, PASSED], outcome: "not-in-source" },
+		])("answers $outcome for a copy when $refusal", async ({ codes, outcome }) => {
+			const { client } = createFakeClient({ GetCommand: { default: { Item: userArticleItem() } }, TransactWriteCommand: { default: cancelledWith(...codes) } });
+			expect(await initStore(client).assignSavedArticleToReadlist(assignment)).toEqual({ outcome });
+		});
+	});
+
+	describe("moveReadlistArticles into a named readlist", () => {
+		const rowsNamed = (...urls: string[]) => urls.map((url) => userArticleItem({ userId: WORK_PARTITION, url }));
+		const move = { userId: USER, from: WORK, to: LATER };
+		const deleted = (commands: CapturedCommand[]) => commands.filter((c) => c.name === "DeleteCommand").map((c) => c.input.Key?.url);
+		const putUrls = (command: CapturedCommand | undefined) =>
+			(command?.input.TransactItems ?? []).flatMap((item) => (item.Put?.Item ? [item.Put.Item.url] : []));
+
+		it("copies up to 49 articles under one check that the destination is open", async () => {
+			const urls = Array.from({ length: 50 }, (_, n) => `example.com/${n}`);
+			const { client, commands } = createFakeClient({ QueryCommand: { default: { Items: rowsNamed(...urls) } } });
+			expect(await initStore(client).moveReadlistArticles(move)).toEqual({ outcome: "moved", moved: 50 });
+			const batches = commands.filter((c) => c.name === "TransactWriteCommand");
+			expect(batches.map((batch) => batch.input.TransactItems?.length)).toEqual([99, 3]);
+			for (const batch of batches) {
+				expect(batch.input.TransactItems?.[0]?.ConditionCheck).toMatchObject({ Key: { userId: USER, url: "readplace:queue-def/later" }, ConditionExpression: OPEN_CHECK });
+			}
+			expect(deleted(commands)).toEqual(urls);
+		});
+
+		it("sends a batch again without the article the destination holds and the one the source lost", async () => {
+			const { client, commands } = createFakeClient({
+				QueryCommand: { default: { Items: rowsNamed("example.com/held", "example.com/lost", "example.com/new") } },
+				TransactWriteCommand: { readlist: [
+					cancelledWith(CONFLICT, PASSED, PASSED, PASSED, PASSED, PASSED, PASSED),
+					cancelledWith(PASSED, PASSED, FAILED, FAILED, PASSED, PASSED, PASSED),
+				] },
+			});
+			expect(await initStore(client).moveReadlistArticles(move)).toEqual({ outcome: "moved", moved: 1 });
+			expect(putUrls(commands.filter((c) => c.name === "TransactWriteCommand").at(-1))).toEqual(["example.com/new"]);
+			expect(deleted(commands)).toEqual(["example.com/held", "example.com/new"]);
+		});
+
+		it("keeps the articles not yet moved when the destination closes between batches", async () => {
+			const urls = Array.from({ length: 120 }, (_, n) => `example.com/${n}`);
+			const { client, commands } = createFakeClient({
+				QueryCommand: { default: { Items: rowsNamed(...urls) } },
+				TransactWriteCommand: { readlist: [{}, cancelledWith(FAILED)] },
+			});
+			expect(await initStore(client).moveReadlistArticles(move)).toEqual({ outcome: "readlist-gone", moved: 49 });
+			expect(deleted(commands)).toEqual(urls.slice(0, 49));
+		});
+
+		it("moves unresolved links one at a time and stops when the destination closes", async () => {
+			const bookmark = { submittedUrl: URL, attemptId: "attempt", status: "pending" };
+			const Items = rowsNamed("private/one", "private/two", "private/three").map((row) => ({ ...row, bookmark }));
+			const { client, commands } = createFakeClient({
+				QueryCommand: { default: { Items } },
+				TransactWriteCommand: { readlist: [{}, cancelledWith(FAILED)] },
+			});
+			expect(await initStore(client).moveReadlistArticles(move)).toEqual({ outcome: "readlist-gone", moved: 1 });
+			expect(commands.filter((c) => c.name === "TransactWriteCommand").map(putUrls)).toEqual([["private/one"], ["private/two"]]);
+			expect(deleted(commands)).toEqual(["private/one"]);
+		});
 	});
 
 	it("updateArticleStatusAcrossReadlists writes the addressed copy and every other copy of the same URL", async () => {
@@ -3489,9 +3633,9 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 		});
 
 		expect(result).toEqual({ outcome: "assigned" });
-		const put = commands.find((c) => c.name === "PutCommand");
+		const put = copyPut(commands);
 		assert(put, "the copy must be written with a Put");
-		expect(put.input.Item).toEqual({
+		expect(put.Item).toEqual({
 			userId: WORK_PARTITION,
 			url: RESOURCE_ID,
 			status: "read",
@@ -3499,7 +3643,7 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 			readAt: "2026-06-01T08:00:00.000Z",
 			provenance: { kind: "client", clientName: "chrome" },
 		});
-		expect(put.input.ConditionExpression).toContain("attribute_not_exists");
+		expect(put.ConditionExpression).toContain("attribute_not_exists");
 	});
 
 	it("assignSavedArticleToReadlist writes no readAt or provenance the default row does not carry", async () => {
@@ -3516,9 +3660,9 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 		});
 
 		expect(result).toEqual({ outcome: "assigned" });
-		const put = commands.find((c) => c.name === "PutCommand");
+		const put = copyPut(commands);
 		assert(put, "the copy must be written with a Put");
-		expect(put.input.Item).toEqual({
+		expect(put.Item).toEqual({
 			userId: WORK_PARTITION,
 			url: RESOURCE_ID,
 			status: "unread",
@@ -3538,13 +3682,13 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 		});
 
 		expect(result).toEqual({ outcome: "not-in-source" });
-		expect(commands.filter((c) => c.name === "PutCommand")).toEqual([]);
+		expect(copyPut(commands)).toBeUndefined();
 	});
 
 	it("assignSavedArticleToReadlist surfaces a write failure that is not the copy already existing", async () => {
 		const { client } = createFakeClient({
 			GetCommand: { default: { Item: userArticleItem() } },
-			PutCommand: {
+			TransactWriteCommand: {
 				default: () => {
 					throw new Error("throughput exceeded");
 				},
@@ -3592,11 +3736,7 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 	it("assignSavedArticleToReadlist reports an already-filed article without rewriting it", async () => {
 		const { client } = createFakeClient({
 			GetCommand: { default: { Item: userArticleItem() } },
-			PutCommand: {
-				default: () => {
-					throw new ConditionalCheckFailedException({ $metadata: {}, message: "exists" });
-				},
-			},
+			TransactWriteCommand: { default: cancelledWith(PASSED, PASSED, FAILED) },
 		});
 
 		const result = await initStore(client).assignSavedArticleToReadlist({
@@ -3634,10 +3774,10 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 			to: LATER,
 		});
 
-		expect(result).toEqual({ moved: 1 });
-		const put = commands.find((c) => c.name === "PutCommand");
+		expect(result).toEqual({ outcome: "moved", moved: 1 });
+		const put = copyPut(commands);
 		assert(put, "the row must be written into the destination partition");
-		expect(put.input.Item).toEqual({
+		expect(put.Item).toEqual({
 			userId: LATER_PARTITION,
 			url: RESOURCE_ID,
 			status: "read",
@@ -3646,7 +3786,7 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 			viewedAt: "2026-06-01T07:00:00.000Z",
 			provenance: { kind: "client", clientName: "chrome" },
 		});
-		expect(put.input.ConditionExpression).toContain("attribute_not_exists");
+		expect(put.ConditionExpression).toContain("attribute_not_exists");
 		const remove = commands.find((c) => c.name === "DeleteCommand");
 		assert(remove, "the source row must be taken out of the readlist being emptied");
 		expect(remove.input.Key).toEqual({ userId: WORK_PARTITION, url: RESOURCE_ID });
@@ -3657,11 +3797,7 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 			QueryCommand: {
 				default: { Items: [userArticleItem({ userId: WORK_PARTITION })], Count: 1 },
 			},
-			PutCommand: {
-				default: () => {
-					throw new ConditionalCheckFailedException({ $metadata: {}, message: "exists" });
-				},
-			},
+			TransactWriteCommand: { default: cancelledWith(PASSED, PASSED, FAILED) },
 		});
 
 		const result = await initStore(client).moveReadlistArticles({
@@ -3670,10 +3806,28 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 			to: LATER,
 		});
 
-		expect(result).toEqual({ moved: 0 });
+		expect(result).toEqual({ outcome: "moved", moved: 0 });
 		const remove = commands.find((c) => c.name === "DeleteCommand");
 		assert(remove, "the source row goes either way — the destination already holds the article");
 		expect(remove.input.Key).toEqual({ userId: WORK_PARTITION, url: RESOURCE_ID });
+	});
+
+	it("moveReadlistArticles files each article into the default readlist with no readlist to check", async () => {
+		const rows = ["example.com/one", "example.com/two"].map((url) => userArticleItem({ userId: WORK_PARTITION, url }));
+		const { client, commands } = createFakeClient({ QueryCommand: { readlist: [{ Items: rows }], default: { Items: [] } } });
+
+		expect(await initStore(client).moveReadlistArticles({ userId: USER, from: WORK, to: DEFAULT_READLIST_SLUG })).toEqual({ outcome: "moved", moved: 2 });
+
+		const copies = commands.filter((command) => command.name === "TransactWriteCommand").map((command) => command.input.TransactItems ?? []);
+		expect(copies.map((items) => items.flatMap((item) => (item.Put?.Item ? [[item.Put.Item.userId, item.Put.Item.url]] : [])))).toEqual([
+			[[USER, "example.com/one"]],
+			[[USER, "example.com/two"]],
+		]);
+		expect(copies.flat().filter((item) => item.ConditionCheck?.Key?.url === "readplace:queue-def/default")).toEqual([]);
+		expect(commands.filter((command) => command.name === "DeleteCommand").map((command) => command.input.Key)).toEqual([
+			{ userId: WORK_PARTITION, url: "example.com/one" },
+			{ userId: WORK_PARTITION, url: "example.com/two" },
+		]);
 	});
 
 	it("moveReadlistArticles walks every page the source partition answers with", async () => {
@@ -3697,7 +3851,7 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 
 		expect(
 			await initStore(client).moveReadlistArticles({ userId: USER, from: WORK, to: LATER }),
-		).toEqual({ moved: 2 });
+		).toEqual({ outcome: "moved", moved: 2 });
 		expect(commands.filter((c) => c.name === "DeleteCommand")).toHaveLength(2);
 	});
 
@@ -3706,7 +3860,7 @@ describe("initDynamoDbSavedArticleStore cross-readlist bookkeeping", () => {
 			QueryCommand: {
 				default: { Items: [userArticleItem({ userId: WORK_PARTITION })], Count: 1 },
 			},
-			PutCommand: {
+			TransactWriteCommand: {
 				default: () => {
 					throw new Error("throughput exceeded");
 				},
@@ -4392,17 +4546,18 @@ describe("initDynamoDbSavedArticleStore saves as requested", () => {
 
 	it("fences the readlist partition", async () => {
 		const { client, commands } = createFakeClient({
-			GetCommand: { readlist: [{ Item: articleItem() }, { Item: userArticleItem({ userId: WORK_PARTITION }) }] },
+			GetCommand: { readlist: [{}, { Item: articleItem() }, { Item: userArticleItem({ userId: WORK_PARTITION }) }] },
 		});
 
 		const result = await initStore(client).saveReadlistArticleAsRequested({ ...saveParams, readlist: WORK });
 		assert(result.outcome === "saved");
 		const { saved } = result;
 
-		const [userRow] = userArticlesUpdates(commands);
-		expect(userRow?.input.Key).toEqual({ userId: WORK_PARTITION, url: RESOURCE_ID });
-		expect(userRow?.input.ConditionExpression).toContain("savedAt < :requestedAt");
-		expect(userRow?.input.ExpressionAttributeValues?.[":requestedAt"]).toBe("2026-11-03T10:00:00.000Z");
+		const [open, row] = commands.find((c) => c.name === "TransactWriteCommand")?.input.TransactItems ?? [];
+		expect(open?.ConditionCheck).toMatchObject({ Key: { userId: USER, url: "readplace:queue-def/work" }, ConditionExpression: OPEN_CHECK });
+		expect(row?.Update?.Key).toEqual({ userId: WORK_PARTITION, url: RESOURCE_ID });
+		expect(row?.Update?.ConditionExpression).toContain("savedAt < :requestedAt");
+		expect(row?.Update?.ExpressionAttributeValues?.[":requestedAt"]).toBe("2026-11-03T10:00:00.000Z");
 		expect(saved.userId).toBe(USER);
 	});
 });
@@ -4462,7 +4617,7 @@ describe("initDynamoDbSavedArticleStore readlist filing", () => {
 		expect(result).toEqual({ outcome: "filed" });
 		const [definition, allRow, readlistRow] = itemsOf(commands);
 		expect(definition?.ConditionCheck?.Key).toEqual({ userId: USER, url: "readplace:queue-def/work" });
-		expect(definition?.ConditionCheck?.ConditionExpression).toContain("attribute_exists(#url)");
+		expect(definition?.ConditionCheck?.ConditionExpression).toBe(OPEN_CHECK);
 		expect(allRow?.ConditionCheck?.Key).toEqual({ userId: USER, url: RESOURCE_ID });
 		expect(allRow?.ConditionCheck?.ConditionExpression).toContain("attribute_exists(savedAt)");
 		expect(allRow?.ConditionCheck?.ConditionExpression).toContain("#removedAt <= :requestedAt");
@@ -4807,17 +4962,17 @@ describe("initDynamoDbSavedArticleStore hand-picked marker", () => {
 	});
 
 	it("leaves a readlist row's save as a single write that sets provenance and never marks it", async () => {
-		const { client, commands } = createFakeClient({ GetCommand: readBack });
+		const { client, commands } = createFakeClient({ GetCommand: { readlist: [{}, ...readBack.readlist] } });
 		const { saveTrigger: _saveTrigger, ...params } = saveWith("manual");
 
 		await initStore(client).saveReadlistArticle({ ...params, readlist: ReadlistSlugSchema.parse("work") });
 
-		const updates = userRowUpdates(commands);
-		expect(updates).toHaveLength(1);
-		expect(updates[0]?.input.UpdateExpression).toBe(
+		expect(userRowUpdates(commands)).toEqual([]);
+		const writes = commands.filter((c) => c.name === "TransactWriteCommand");
+		expect(writes).toHaveLength(1);
+		expect(writes[0]?.input.TransactItems?.[1]?.Update?.UpdateExpression).toBe(
 			"SET savedAt = :savedAt, provenance = :provenance, #status = if_not_exists(#status, :unread)",
 		);
-		expect(updates[0]?.input.ConditionExpression).toBe("attribute_not_exists(savedAt) OR savedAt < :savedAt");
 	});
 
 	it("stamps handPickedAt on an existing row when a manual keeping-position save loses its condition", async () => {
@@ -5399,7 +5554,9 @@ describe("initDynamoDbSavedArticleStore newsletter senders", () => {
 	});
 
 	it("adds the sender to the readlist row an email readlist save targeted", async () => {
-		const { client, commands } = createFakeClient(readBack());
+		const { client, commands } = createFakeClient({
+			GetCommand: { default: (input) => ({ Item: input.TableName === "articles" ? articleItem() : userArticleItem() }) },
+		});
 		const { saveTrigger: _saveTrigger, ...params } = save();
 
 		await initStore(client).saveReadlistArticle({ ...params, readlist: WORK });
@@ -5520,7 +5677,7 @@ describe("initDynamoDbSavedArticleStore newsletter senders", () => {
 	});
 
 	const assignment = { userId: USER, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: OPERATION_SAVED_AT };
-	const putConflict = { PutCommand: { default: () => { throw new ConditionalCheckFailedException({ $metadata: {}, message: "copy exists" }); } } };
+	const putConflict = { TransactWriteCommand: { default: cancelledWith(PASSED, PASSED, FAILED) } };
 
 	it("carries the source row's senders onto a new readlist copy", async () => {
 		const senders = new Set([SENDER, "other@example.com"]);
@@ -5528,9 +5685,9 @@ describe("initDynamoDbSavedArticleStore newsletter senders", () => {
 
 		expect(await initStore(client).assignSavedArticleToReadlist(assignment)).toEqual({ outcome: "assigned" });
 
-		const put = commands.find((c) => c.name === "PutCommand");
+		const put = copyPut(commands);
 		assert(put, "the copy must be written with a Put");
-		expect(put.input.Item?.emailSenders).toEqual(senders);
+		expect(put.Item?.emailSenders).toEqual(senders);
 		expect(senderStamps(commands)).toEqual([]);
 	});
 

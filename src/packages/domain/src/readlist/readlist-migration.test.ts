@@ -4,9 +4,9 @@ import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "./readlist-name.schem
 
 const slug = (value: string) => ReadlistSlugSchema.parse(value);
 const readlists = [
-	{ slug: DEFAULT_READLIST_SLUG, label: "All" },
-	{ slug: slug("a1b2c3d4"), label: "Work" },
-	{ slug: slug("e5f6a7b8"), label: "Personal" },
+	{ slug: DEFAULT_READLIST_SLUG, label: "All", closing: false },
+	{ slug: slug("a1b2c3d4"), label: "Work", closing: false },
+	{ slug: slug("e5f6a7b8"), label: "Personal", closing: false },
 ];
 
 describe("decideReadlistMigration", () => {
