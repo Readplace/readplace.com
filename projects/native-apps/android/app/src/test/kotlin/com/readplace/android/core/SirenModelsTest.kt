@@ -1206,6 +1206,20 @@ class SirenModelsTest {
 	}
 
 	@Test
+	fun `appending a query item keeps the fragment last`() {
+		assertEquals(
+			listOf(
+				"https://readplace.com/newsletters?platform=android&shell=app#create-readlist",
+				"https://readplace.com/newsletters?shell=app#create-readlist",
+			),
+			listOf(
+				Href.appending("https://readplace.com/newsletters?platform=android#create-readlist", "shell", "app"),
+				Href.appending("https://readplace.com/newsletters#create-readlist", "shell", "app"),
+			),
+		)
+	}
+
+	@Test
 	fun `an appended query item is percent encoded`() {
 		assertEquals(
 			"https://readplace.com/queue?redirect+uri=a+b%26c%3Dd",
@@ -1362,6 +1376,50 @@ class SirenModelsTest {
 		assertNull(SirenDecoding.readlistEntry(element("""{ "rel": "current", "href": "/queue" }""")))
 		assertNull(SirenDecoding.readlistEntry(element("""{ "label": "All", "href": "/queue" }""")))
 		assertNull(SirenDecoding.readlistEntry(element("""{ "label": "All", "rel": "current" }""")))
+	}
+
+	@Test
+	fun `a current readlist decodes its settings destinations`() {
+		val entry = present(
+			SirenDecoding.readlistEntry(
+				element(
+					"""
+					{
+						"label": "All", "rel": "current", "href": "/queue",
+						"preferences": { "label": "Preferences", "href": "/preferences?platform=android" },
+						"integrations": { "label": "Connectors", "href": "/integrations?platform=android" },
+						"createReadlist": { "label": "Create a readlist", "href": "/newsletters?platform=android#create-readlist" }
+					}
+					""",
+				),
+			),
+			"the readlist entry",
+		)
+
+		val readlist = Readlist.of(entry)
+
+		assertEquals(
+			listOf(
+				ReadlistDestination(label = "Preferences", href = "/preferences?platform=android"),
+				ReadlistDestination(label = "Connectors", href = "/integrations?platform=android"),
+				ReadlistDestination(label = "Create a readlist", href = "/newsletters?platform=android#create-readlist"),
+			),
+			listOf(readlist.preferences, readlist.integrations, readlist.createReadlist),
+		)
+	}
+
+	@Test
+	fun `a malformed destination is dropped and its readlist survives`() {
+		val malformed = listOf("\"/preferences\"", """{ "label": "Preferences" }""", """{ "href": "/preferences" }""")
+
+		assertEquals(
+			malformed.map { CollectionReadlistEntry("Work", "current", "/queue?queue=work") },
+			malformed.map {
+				SirenDecoding.readlistEntry(
+					element("""{ "label": "Work", "rel": "current", "href": "/queue?queue=work", "preferences": $it }"""),
+				)
+			},
+		)
 	}
 
 	@Test

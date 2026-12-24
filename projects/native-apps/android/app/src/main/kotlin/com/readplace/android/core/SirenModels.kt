@@ -153,7 +153,12 @@ data class CollectionReadlistEntry(
 	val rel: String,
 	val href: String,
 	val description: String? = null,
+	val preferences: ReadlistDestination? = null,
+	val integrations: ReadlistDestination? = null,
+	val createReadlist: ReadlistDestination? = null,
 )
+
+data class ReadlistDestination(val label: String, val href: String)
 
 data class CollectionProperties(
 	val warning: SirenWarning?,
@@ -389,7 +394,22 @@ object SirenDecoding {
 		val label = string(obj["label"]) ?: return null
 		val rel = string(obj["rel"]) ?: return null
 		val href = string(obj["href"]) ?: return null
-		return CollectionReadlistEntry(label = label, rel = rel, href = href, description = string(obj["description"]))
+		return CollectionReadlistEntry(
+			label = label,
+			rel = rel,
+			href = href,
+			description = string(obj["description"]),
+			preferences = destination(obj["preferences"]),
+			integrations = destination(obj["integrations"]),
+			createReadlist = destination(obj["createReadlist"]),
+		)
+	}
+
+	private fun destination(element: JsonElement?): ReadlistDestination? {
+		val obj = element as? JsonObject ?: return null
+		val label = string(obj["label"]) ?: return null
+		val href = string(obj["href"]) ?: return null
+		return ReadlistDestination(label = label, href = href)
 	}
 
 	private fun warning(element: JsonElement?): SirenWarning? {
@@ -627,12 +647,23 @@ data class Readlist(
 	val href: String,
 	val isCurrent: Boolean,
 	val description: String? = null,
+	val preferences: ReadlistDestination? = null,
+	val integrations: ReadlistDestination? = null,
+	val createReadlist: ReadlistDestination? = null,
 ) {
 	fun matches(chain: Iterable<String>): Boolean = href in chain
 
 	companion object {
 		fun of(entry: CollectionReadlistEntry): Readlist =
-			Readlist(label = entry.label, href = entry.href, isCurrent = entry.rel == CURRENT_REL, description = entry.description)
+			Readlist(
+				label = entry.label,
+				href = entry.href,
+				isCurrent = entry.rel == CURRENT_REL,
+				description = entry.description,
+				preferences = entry.preferences,
+				integrations = entry.integrations,
+				createReadlist = entry.createReadlist,
+			)
 	}
 }
 
@@ -739,12 +770,14 @@ object Href {
 	fun appending(url: String, name: String, value: String): String {
 		val encodedName = java.net.URLEncoder.encode(name, "UTF-8")
 		val encodedValue = java.net.URLEncoder.encode(value, "UTF-8")
+		val document = url.substringBefore('#')
+		val fragment = url.removePrefix(document)
 		val separator = when {
-			!url.contains('?') -> "?"
-			url.endsWith('?') || url.endsWith('&') -> ""
+			!document.contains('?') -> "?"
+			document.endsWith('?') || document.endsWith('&') -> ""
 			else -> "&"
 		}
-		return "$url$separator$encodedName=$encodedValue"
+		return "$document$separator$encodedName=$encodedValue$fragment"
 	}
 }
 

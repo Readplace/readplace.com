@@ -15,6 +15,7 @@ import com.readplace.android.core.OfflineReaderPages
 import com.readplace.android.core.OfflineReading
 import com.readplace.android.core.OfflineReadlistSnapshot
 import com.readplace.android.core.Readlist
+import com.readplace.android.core.ReadlistDestination
 import com.readplace.android.core.ReadlistPage
 import com.readplace.android.core.ReadlistTab
 import com.readplace.android.core.ReadplaceApi
@@ -127,6 +128,10 @@ data class ReadingListState(
 	private val currentReadlist: Readlist? get() = readlists.firstOrNull { it.matches(listOfNotNull(selectedReadlistHref)) }
 	val currentReadlistLabel: String? get() = currentReadlist?.label
 	val currentReadlistDescription: String? get() = currentReadlist?.description
+	val settingsDestinations: List<ReadlistDestination>
+		get() = currentReadlist?.takeUnless { isOffline }
+			?.let { listOfNotNull(it.preferences, it.integrations, it.createReadlist) }
+			.orEmpty()
 
 	/** The switcher menu, built only from advertised readlists — a stale stored share
 	 * destination the server no longer lists produces no item. */

@@ -23,6 +23,7 @@ import com.readplace.android.core.OfflineReaderCopy
 import com.readplace.android.core.OfflineReaderPages
 import com.readplace.android.core.OfflineReadlistSnapshot
 import com.readplace.android.core.ReaderPageResponse
+import com.readplace.android.core.ReadlistDestination
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.RefreshToken
 import com.readplace.android.core.ServerEndpoints
@@ -3517,6 +3518,95 @@ class ReadingListViewModelTest {
 		assertEquals(
 			listOf(ReadlistHintContent(text = "Older saves stay elsewhere.", linkLabel = "Open it", url = "${server.baseUrl}/queue"), null),
 			listOf(shown, model.state.value.readlistHint),
+		)
+	}
+
+	private fun destinationsHandler(): (RecordingServer.Record) -> Stub = { record ->
+		val all = """"integrations":{"label":"Connectors","href":"/newsletters?platform=android"},"createReadlist":{"label":"Create a readlist","href":"/newsletters?platform=android#create-readlist"}"""
+		val work = """"integrations":{"label":"Work connectors","href":"/newsletters?platform=android"},"preferences":{"label":"Preferences","href":"/queue/queues/work/preferences?platform=android"}"""
+		val readlists = if (record.request.url.query == "queue=work") {
+			"""{"rel":"readlist","label":"All","href":"/queue"},{"rel":"current","label":"Work","href":"/queue?queue=work",$work}"""
+		} else {
+			"""{"rel":"current","label":"All","href":"/queue",$all},{"rel":"readlist","label":"Work","href":"/queue?queue=work"}"""
+		}
+		Stub.json(200, """{"class":["collection","articles"],"entities":[],"properties":{"readlists":[$readlists]}}""")
+	}
+
+	private val ReadingListViewModel.destinationLabels: List<String>
+		get() = state.value.settingsDestinations.map { it.label }
+
+	@Test
+	fun `the current readlist's destinations are offered in order`() = runTest {
+		server.handle(destinationsHandler())
+		val model = viewModel()
+		model.loadIfNeeded()
+
+		model.select("/queue?queue=work")
+
+		assertEquals(
+			listOf(
+				ReadlistDestination(label = "Preferences", href = "/queue/queues/work/preferences?platform=android"),
+				ReadlistDestination(label = "Work connectors", href = "/newsletters?platform=android"),
+			),
+			model.state.value.settingsDestinations,
+		)
+	}
+
+	@Test
+	fun `a destination on a readlist that is not on screen is not offered`() = runTest {
+		server.handle {
+			Stub.json(
+				200,
+				"""
+				{"class":["collection","articles"],"entities":[],"properties":{"readlists":[
+				{"rel":"readlist","label":"Work","href":"/queue?queue=work","preferences":{"label":"Preferences","href":"/queue/queues/work/preferences"}},
+				{"rel":"current","label":"All","href":"/queue","integrations":{"label":"Connectors","href":"/newsletters"}}]}}
+				""".trimIndent(),
+			)
+		}
+		val model = viewModel()
+
+		model.loadIfNeeded()
+
+		assertEquals(listOf("Connectors"), model.destinationLabels)
+	}
+
+	@Test
+	fun `changing readlist hides the destinations until the new page arrives`() = runTest {
+		val gate = Gate()
+		val answer = destinationsHandler()
+		server.handle { record ->
+			if (record.request.url.query == "queue=work") gate.holding(answer(record)) else answer(record)
+		}
+		val model = viewModel(ioDispatcher = Dispatchers.IO)
+		model.loadIfNeeded()
+
+		val switching = launch { model.select("/queue?queue=work") }
+		runCurrent()
+		awaitArrival(gate)
+		val whileLoading = model.destinationLabels
+		gate.release()
+		switching.join()
+
+		assertEquals(
+			listOf(emptyList(), listOf("Preferences", "Work connectors")),
+			listOf(whileLoading, model.destinationLabels),
+		)
+	}
+
+	@Test
+	fun `a stored copy offers no destinations`() = runTest {
+		server.handle(destinationsHandler())
+		val directory = folder.newFolder()
+		val live = viewModel(snapshot = store(directory))
+		live.loadIfNeeded()
+		val offline = viewModel(snapshot = store(directory), network = OfflineSwitch().apply { down = true })
+
+		offline.loadIfNeeded()
+
+		assertEquals(
+			listOf("All" to listOf("Connectors", "Create a readlist"), "All" to emptyList()),
+			listOf(live, offline).map { it.state.value.currentReadlistLabel to it.destinationLabels },
 		)
 	}
 
