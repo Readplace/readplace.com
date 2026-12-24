@@ -32,7 +32,7 @@ async function userIdOf(harness: TestHarness) {
 }
 
 async function seedInto(harness: TestHarness, readlist: string, url: string) {
-	return harness.articleStore.saveReadlistArticle({
+	const result = await harness.articleStore.saveReadlistArticle({
 		userId: await userIdOf(harness),
 		readlist: ReadlistSlugSchema.parse(readlist),
 		url,
@@ -41,6 +41,8 @@ async function seedInto(harness: TestHarness, readlist: string, url: string) {
 		provenance: { kind: "web" },
 		savedAt: new Date(),
 	});
+	assert(result.outcome === "saved", "the seeded readlist must take the article");
+	return result;
 }
 
 function queueSlugs(doc: Document): (string | null)[] {

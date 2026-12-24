@@ -18,7 +18,10 @@ export type FileArticleIntoReadlist = (params: {
 	readlist: ReadlistSlug;
 	article: SavedArticle;
 	provenance: SaveProvenance;
-}) => Promise<{ createdUserArticle: boolean; wroteUserArticle: boolean; resurfacedFromRead: boolean }>;
+}) => Promise<
+	| { outcome: "saved"; createdUserArticle: boolean; wroteUserArticle: boolean; resurfacedFromRead: boolean }
+	| { outcome: "readlist-gone" }
+>;
 
 export function initFileArticleIntoReadlist(
 	deps: FileArticleIntoReadlistDependencies,
@@ -34,6 +37,7 @@ export function initFileArticleIntoReadlist(
 			suggestionAttribution: article.suggestionAttribution,
 			savedAt: await deps.allocateSavedAt({ userId }),
 		});
+		if (filed.outcome === "readlist-gone") return filed;
 		const resurfacedFromRead = filed.wroteUserArticle && filed.saved.status === "read";
 		if (resurfacedFromRead) {
 			await deps.updateArticleStatusAcrossReadlists({
@@ -44,6 +48,7 @@ export function initFileArticleIntoReadlist(
 			});
 		}
 		return {
+			outcome: "saved",
 			createdUserArticle: filed.createdUserArticle,
 			wroteUserArticle: filed.wroteUserArticle,
 			resurfacedFromRead,

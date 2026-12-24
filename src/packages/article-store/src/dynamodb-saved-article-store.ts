@@ -17,6 +17,7 @@ import {
 	TransactGetCommand,
 	TransactWriteCommand,
 	transactIfConditions,
+	transactWithConflictRetry,
 	withoutUndefinedAttributes,
 	writeIfCondition,
 } from "@packages/storage-client";
@@ -65,10 +66,12 @@ import type { Logger } from "@packages/logger";
 import { UserIdSchema } from "@packages/domain/user";
 import type { UserId } from "@packages/domain/user";
 import assert from "node:assert";
+import { setTimeout as delay } from "node:timers/promises";
 import type {
 	AllocateSavedAt,
 	AllocateSavedAtSequence,
 	AssignSavedArticleToReadlist,
+	AssignToReadlistOutcome,
 	MoveReadlistArticles,
 	BumpArticleSavedAt,
 	FindSavedUrls,
@@ -957,7 +960,7 @@ export function initDynamoDbSavedArticleStore(deps: {
 
 		return {
 			saved: toSavedArticle(article, { ...userArticle, userId: params.userId }),
-			createdUserArticle: written.createdUserArticle, wroteUserArticle: written.wroteUserArticle,
+			createdUserArticle: written.createdUserArticle, wroteUserArticle: written.wroteUserArticle, notFiledInto: [],
 		};
 	};
 
@@ -1061,11 +1064,15 @@ export function initDynamoDbSavedArticleStore(deps: {
 	};
 	const saveArticle: SaveArticle = params => saveCanonical(params, false);
 	const saveArticleKeepingPosition: SaveArticle = params => saveCanonical(params, true);
-	const saveReadlistArticle: SaveReadlistArticle = ({ readlist, ...params }) =>
-		writeSave(readlistPartitionValue({ userId: params.userId, readlist }), params, undefined);
+	const saveReadlistArticle: SaveReadlistArticle = async ({ readlist, ...params }) => {
+		const { saved, createdUserArticle, wroteUserArticle } = await writeSave(readlistPartitionValue({ userId: params.userId, readlist }), params, undefined);
+		return { outcome: "saved", saved, createdUserArticle, wroteUserArticle };
+	};
 	const saveArticleAsRequested: SaveArticleAsRequested = params => saveCanonical(params, false);
-	const saveReadlistArticleAsRequested: SaveReadlistArticleAsRequested = ({ readlist, ...params }) =>
-		writeSaveAsRequested(readlistPartitionValue({ userId: params.userId, readlist }), params, undefined);
+	const saveReadlistArticleAsRequested: SaveReadlistArticleAsRequested = async ({ readlist, ...params }) => {
+		const { saved, createdUserArticle, wroteUserArticle } = await writeSaveAsRequested(readlistPartitionValue({ userId: params.userId, readlist }), params, undefined);
+		return { outcome: "saved", saved, createdUserArticle, wroteUserArticle };
+	};
 
 
 	const findInPartition = async (
@@ -2071,32 +2078,56 @@ export function initDynamoDbSavedArticleStore(deps: {
 		]));
 	};
 
-	const writeReadlistCopy = async (owner: UserId, source: string, item: Record<string, unknown> & { userId: string; url: string }) => {
-		if (item.userId === owner && source !== owner) {
+	const holdsSave = async (key: { userId: string; url: string }) =>
+		(await bookmarks.get(key, { consistentRead: true }))?.savedAt !== undefined;
+
+	const writeReadlistCopy = async (
+		owner: UserId,
+		source: string,
+		item: Record<string, unknown> & { userId: string; url: string },
+	): Promise<AssignToReadlistOutcome> => {
+		if (source === item.userId) return "already-there";
+		const sourceCheck = { ConditionCheck: {
+			TableName: userArticlesTableName, Key: { userId: source, url: item.url }, ConditionExpression: "attribute_exists(savedAt)",
+		} };
+		if (item.userId === owner) {
 			for (let attempt = 0; attempt < 8; attempt++) {
 				const prepared = await prepareCanonicalRestore({ client, tableName: userArticlesTableName, userId: owner, item, at: now().toISOString() });
 				const changed = await transactIfConditions(() => client.send(new TransactWriteCommand({ TransactItems: [
 					{ Put: { TableName: userArticlesTableName, Item: prepared.item, ConditionExpression: "attribute_not_exists(savedAt)" } },
 					{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(owner, item.url),
 						...prepared.markerFence, ConditionExpression: `${prepared.markerFence.ConditionExpression} AND attribute_not_exists(privateReleaseClaim)` } },
-					{ ConditionCheck: { TableName: userArticlesTableName, Key: { userId: source, url: item.url }, ConditionExpression: "attribute_exists(savedAt)" } },
+					sourceCheck,
 					...prepared.rolloutChecks,
 				] })));
-				if (changed.kind === "written") return true;
-				if (await userArticles.get({ userId: owner, url: item.url }, { consistentRead: true }) ||
-					!await userArticles.get({ userId: source, url: item.url }, { consistentRead: true })) return false;
+				if (changed.kind === "written") return "assigned";
+				if (await holdsSave({ userId: owner, url: item.url })) return "already-there";
+				if (!await holdsSave({ userId: source, url: item.url })) return "not-in-source";
 			}
 			throw new Error("The canonical save changed during the move");
 		}
-		const put = { Item: item, ConditionExpression: "attribute_not_exists(#url)", ExpressionAttributeNames: { "#url": "url" } };
-		if (!item.bookmark && !item.url.startsWith(`${PRIVATE_ITEM_HOST}/`)) return (await writeIfCondition(() => userArticles.put(put))).kind === "written";
-		if (source === item.userId) return false;
-		const result = await transactIfConditions(() => client.send(new TransactWriteCommand({ TransactItems: [
-			{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(owner, item.url), ConditionExpression: "attribute_not_exists(privateReleaseClaim)" } },
-			{ ConditionCheck: { TableName: userArticlesTableName, Key: { userId: source, url: item.url }, ConditionExpression: "attribute_exists(savedAt)" } },
-			{ Put: { TableName: userArticlesTableName, ...put } },
-		] })));
-		return result.kind === "written";
+		const put = { Item: item, ConditionExpression: "attribute_not_exists(savedAt)" };
+		if (!item.bookmark && !item.url.startsWith(`${PRIVATE_ITEM_HOST}/`)) {
+			return (await writeIfCondition(() => userArticles.put(put))).kind === "written" ? "assigned" : "already-there";
+		}
+		const copied = await transactWithConflictRetry<AssignToReadlistOutcome>({
+			client,
+			delay,
+			maxAttempts: 8,
+			input: { TransactItems: [
+				{ ConditionCheck: { TableName: userArticlesTableName, Key: canonicalRemovalKey(owner, item.url), ConditionExpression: "attribute_not_exists(privateReleaseClaim)" } },
+				sourceCheck,
+				{ Put: { TableName: userArticlesTableName, ...put } },
+			] },
+			onCancelled: async ([releaseCheck, sourceStillThere, putReason]) => {
+				if (putReason?.Code === "ConditionalCheckFailed") return { handled: true, value: "already-there" };
+				if ([releaseCheck, sourceStillThere].some((reason) => reason?.Code === "ConditionalCheckFailed")) {
+					return { handled: true, value: "not-in-source" };
+				}
+				return { handled: false };
+			},
+		});
+		return copied.kind === "written" ? "assigned" : copied.value;
 	};
 
 	const assignSavedArticleToReadlist: AssignSavedArticleToReadlist = async ({
@@ -2109,8 +2140,8 @@ export function initDynamoDbSavedArticleStore(deps: {
 		const partition = partitionFor({ userId, readlist: from });
 		const { key } = await membershipForUrl(userId, url, partition);
 		const source = await findUserArticle(partition, key);
-		if (!source) return { assigned: false };
-		const assigned = await writeReadlistCopy(userId, partition, {
+		if (!source) return { outcome: "not-in-source" };
+		const outcome = await writeReadlistCopy(userId, partition, {
 			userId: partitionFor({ userId, readlist }), url: key, status: source.status,
 			...(source.bookmark ? { bookmark: source.bookmark } : {}),
 			savedAt: savedAt.toISOString(),
@@ -2119,17 +2150,17 @@ export function initDynamoDbSavedArticleStore(deps: {
 			...(source.suggestionAttribution === undefined ? {} : { suggestionAttribution: source.suggestionAttribution }),
 			...(source.emailSenders === undefined ? {} : { emailSenders: source.emailSenders }),
 		});
-		if (!assigned && source.emailSenders !== undefined) {
+		if (outcome === "already-there" && source.emailSenders !== undefined) {
 			await addEmailSendersIfRowExists({ partition: partitionFor({ userId, readlist }), url, senders: source.emailSenders });
 		}
-		return { assigned };
+		return { outcome };
 	};
 
 	const copyRowInto = async (
 		userId: UserId,
 		partition: string,
 		row: z.infer<typeof UserArticleRow>,
-	): Promise<boolean> => {
+	): Promise<AssignToReadlistOutcome> => {
 		const { personalDecision, personalPickedAt, personalScope, personalOrder, personalInferenceRevision, personalUnreadOrderAt, ...copy } = row;
 		return writeReadlistCopy(userId, row.userId, { ...withoutUndefinedAttributes(copy), userId: partition, url: row.url });
 	};
@@ -2141,16 +2172,15 @@ export function initDynamoDbSavedArticleStore(deps: {
 		await forEachPartitionRow(source, async (rows) => {
 			const copied = await Promise.all(
 				rows.map(async (row) => {
-					const landed = await copyRowInto(userId, destination, row);
-					if (!landed && row.url.startsWith(`${PRIVATE_ITEM_HOST}/`) &&
-						!await userArticles.get({ userId: destination, url: row.url }, { consistentRead: true })) {
-						if (await userArticles.get({ userId: source, url: row.url }, { consistentRead: true })) {
+					const outcome = await copyRowInto(userId, destination, row);
+					if (outcome === "not-in-source") {
+						if (row.url.startsWith(`${PRIVATE_ITEM_HOST}/`) && await holdsSave({ userId: source, url: row.url })) {
 							throw new Error("Private upload release is in progress. Retry the readlist move.");
 						}
 						return false;
 					}
 					await userArticles.delete({ Key: { userId: source, url: row.url } });
-					return landed;
+					return outcome === "assigned";
 				}),
 			);
 			moved += copied.filter(Boolean).length;

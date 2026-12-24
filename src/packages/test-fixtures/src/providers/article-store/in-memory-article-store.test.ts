@@ -809,11 +809,13 @@ describe("initInMemoryArticleStore", () => {
 		it("writes the readlist partition and leaves All alone", async () => {
 			const store = initInMemoryArticleStore();
 
-			const { saved } = await store.saveReadlistArticleAsRequested({
+			const result = await store.saveReadlistArticleAsRequested({
 				...makeArticleParams({ savedAt: REQUESTED_AT }),
 				readlist: WORK,
 				requestedAt: REQUESTED_AT,
 			});
+			assert(result.outcome === "saved");
+			const { saved } = result;
 
 			expect((await store.findReadlistArticleById({ id: saved.id, userId: USER_A, readlist: WORK }))?.savedAt).toEqual(REQUESTED_AT);
 			expect(await store.findArticleById(ReaderArticleHashId.from(URL), USER_A)).toBeNull();
@@ -2044,7 +2046,7 @@ describe("initInMemoryArticleStore", () => {
 				savedAt: new Date("2026-08-24T10:00:00.000Z"),
 			});
 
-			expect(result).toEqual({ assigned: true });
+			expect(result).toEqual({ outcome: "assigned" });
 			const copy = await store.findReadlistArticleById({ id: saved.id, userId: USER_A, readlist: WORK });
 			assert(copy, "the readlist must hold the assigned copy");
 			expect(copy.status).toBe("read");
@@ -2065,7 +2067,7 @@ describe("initInMemoryArticleStore", () => {
 				savedAt: new Date("2026-08-24T10:00:00.000Z"),
 			});
 
-			expect(result).toEqual({ assigned: false });
+			expect(result).toEqual({ outcome: "not-in-source" });
 		});
 
 		it("keeps the first copy when the same readlist is assigned twice", async () => {
@@ -2087,7 +2089,7 @@ describe("initInMemoryArticleStore", () => {
 				savedAt: new Date("2026-08-24T11:00:00.000Z"),
 			});
 
-			expect(again).toEqual({ assigned: false });
+			expect(again).toEqual({ outcome: "already-there" });
 			const copy = await store.findReadlistArticleById({ id: saved.id, userId: USER_A, readlist: WORK });
 			assert(copy, "the readlist must hold the assigned copy");
 			expect(copy.savedAt).toEqual(new Date("2026-08-24T10:00:00.000Z"));
@@ -2114,7 +2116,7 @@ describe("initInMemoryArticleStore", () => {
 				savedAt: new Date("2026-08-25T10:00:00.000Z"),
 			});
 
-			expect(result).toEqual({ assigned: true });
+			expect(result).toEqual({ outcome: "assigned" });
 			const backInDefault = await store.findArticleById(saved.id, USER_A);
 			assert(backInDefault, "the default readlist must hold the re-filed article");
 			expect(backInDefault.savedAt).toEqual(new Date("2026-08-25T10:00:00.000Z"));
@@ -3955,7 +3957,7 @@ describe("initInMemoryArticleStore newsletter senders", () => {
 		const store = initInMemoryArticleStore();
 		await store.saveArticle(makeArticleParams({ savedAt: FIRST, provenance: fromSender("a@example.com"), saveTrigger: "automatic" }));
 
-		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SECOND })).toEqual({ assigned: true });
+		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SECOND })).toEqual({ outcome: "assigned" });
 
 		expect(await sendersIn(store, WORK)).toEqual(["a@example.com"]);
 	});
@@ -3966,8 +3968,8 @@ describe("initInMemoryArticleStore newsletter senders", () => {
 		await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: FIRST, provenance: fromSender("a@example.com") }), readlist: WORK });
 		await store.saveReadlistArticle({ ...makeArticleParams({ savedAt: FIRST }), readlist: LATER });
 
-		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SECOND })).toEqual({ assigned: false });
-		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: LATER, url: URL, savedAt: SECOND })).toEqual({ assigned: false });
+		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: DEFAULT_READLIST_SLUG, url: URL, savedAt: SECOND })).toEqual({ outcome: "already-there" });
+		expect(await store.assignSavedArticleToReadlist({ userId: USER_A, readlist: WORK, from: LATER, url: URL, savedAt: SECOND })).toEqual({ outcome: "already-there" });
 
 		expect(await sendersIn(store, WORK)).toEqual(["a@example.com", "z@example.com"]);
 	});

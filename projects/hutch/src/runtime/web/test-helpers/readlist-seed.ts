@@ -12,7 +12,7 @@ export async function seedInto(
 ) {
 	const user = await harness.auth.findUserByEmail("test@example.com");
 	assert(user, "seeded login user must exist");
-	return harness.articleStore.saveReadlistArticle({
+	const result = await harness.articleStore.saveReadlistArticle({
 		userId: user.userId,
 		readlist: ReadlistSlugSchema.parse(seed.readlist),
 		url: seed.url,
@@ -21,4 +21,6 @@ export async function seedInto(
 		provenance: { kind: "web" },
 		savedAt: new Date(),
 	});
+	assert(result.outcome === "saved", "the seeded readlist must take the article");
+	return result;
 }

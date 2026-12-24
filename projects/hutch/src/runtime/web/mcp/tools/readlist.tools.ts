@@ -326,6 +326,8 @@ export function initReadlistTools(
 				}
 				case "article_not_found":
 					return notFoundResult(args.data.id);
+				case "readlist_not_found":
+					return unknownReadlistError(result.readlist.id);
 				case "access_denied":
 				case "invalid_name":
 				case "reserved_name":

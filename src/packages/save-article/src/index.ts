@@ -61,6 +61,7 @@ export {
 } from "./upsert-readlist";
 export {
 	initAddArticleToReadlist,
+	landedInReadlist,
 	type AddArticleToReadlist,
 } from "./add-article-to-readlist";
 

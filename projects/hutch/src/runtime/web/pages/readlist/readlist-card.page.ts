@@ -57,7 +57,8 @@ import {
 } from "./readlist-card/readlist-card.component";
 import { collectUtmParams } from "../../shared/utm";
 import { type TabId, tabQuery } from "./readlist.tabs";
-import type { SortOrder } from "@packages/provider-contracts/article-store";
+import type { AssignToReadlistOutcome, SortOrder } from "@packages/provider-contracts/article-store";
+import { landedInReadlist } from "@packages/save-article";
 import { readlistPageSizeForClient } from "./readlist-page-size";
 import type { StatusFlash } from "./readlist.error";
 import { readlistCreateRejections, READLIST_ERROR_LIMIT, readlistLimitMessage, type ReadlistCreateDialogRejection, READLIST_ERROR_UNKNOWN_READLIST, statusFlashFor } from "./readlist.error";
@@ -463,8 +464,15 @@ export function initReadlistCardRoutes(
 					refuseOverSiren(res, unknownArticleRefusal());
 					return;
 				}
+				const from = context.state.readlist === HAND_PICKED_SCOPE ? DEFAULT_READLIST_SLUG : context.state.readlist;
+				const outcomes: AssignToReadlistOutcome[] = [];
 				for (const target of targets) {
-					await deps.addArticleToReadlist({ userId, readlist: target.slug, from: context.state.readlist, url: article.url });
+					const { outcome } = await deps.addArticleToReadlist({ userId, readlist: target.slug, from, url: article.url });
+					outcomes.push(outcome);
+				}
+				if (!outcomes.some(landedInReadlist)) {
+					refuseOverSiren(res, outcomes.includes("readlist-gone") ? unknownReadlistRefusal() : unknownArticleRefusal());
+					return;
 				}
 				res.redirect(303, sirenLanding(req, context.state));
 				return;
@@ -485,13 +493,13 @@ export function initReadlistCardRoutes(
 			if (article) {
 				const filed: ReadlistSlug[] = [];
 				for (const target of targets) {
-					const { assigned } = await deps.addArticleToReadlist({
+					const { outcome } = await deps.addArticleToReadlist({
 						userId,
 						readlist: target,
 						from: DEFAULT_READLIST_SLUG,
 						url: article.url,
 					});
-					if (assigned) filed.push(target);
+					if (outcome === "assigned") filed.push(target);
 				}
 				if (req.get("HX-Request") === "true" && req.query.swap === "filing") {
 					const returnPath = safeReturnPath(req.body.returnTo);
@@ -586,13 +594,13 @@ export function initReadlistCardRoutes(
 			const outcome = await deps.upsertReadlist({ userId, name: label });
 			switch (outcome.status) {
 				case "ok": {
-					const { assigned } = await deps.addArticleToReadlist({
+					const filing = await deps.addArticleToReadlist({
 						userId,
 						readlist: outcome.readlist.slug,
 						from: DEFAULT_READLIST_SLUG,
 						url: article.url,
 					});
-					land({ path: assigned ? filedLanding(returnTo, [outcome.readlist.slug]) : returnTo, scroll: "stay-put" });
+					land({ path: filing.outcome === "assigned" ? filedLanding(returnTo, [outcome.readlist.slug]) : returnTo, scroll: "stay-put" });
 					return;
 				}
 				case "invalid-name":
@@ -662,6 +670,10 @@ export function initReadlistCardRoutes(
 				res.redirect(303, landing.path);
 			};
 			const quietLanding = { path: buildReadlistUrl(context.state), scroll: "stay-put" } as const;
+			const unknownReadlistLanding = {
+				path: buildReadlistUrl(context.state, [["queue_error", READLIST_ERROR_UNKNOWN_READLIST]]),
+				scroll: "top",
+			} as const;
 			const url = await shared.findSavedUrl(from)(articleId, userId);
 			if (url === null) {
 				land(quietLanding);
@@ -682,14 +694,7 @@ export function initReadlistCardRoutes(
 				for (const to of destination.to) {
 					const decision = decideReadlistArticleMove({ from, to, readlists: destination.readlists, saves });
 					if (!decision.ok) {
-						land(
-							decision.reason === "unknown-readlist"
-								? {
-										path: buildReadlistUrl(context.state, [["queue_error", READLIST_ERROR_UNKNOWN_READLIST]]),
-										scroll: "top",
-									}
-								: quietLanding,
-						);
+						land(decision.reason === "unknown-readlist" ? unknownReadlistLanding : quietLanding);
 						return;
 					}
 					accepted.push(decision);
@@ -707,13 +712,24 @@ export function initReadlistCardRoutes(
 						request, latest: request.observedDecision ?? undefined, currentlyPicked: picked, picked: pickChange.copyInto === HAND_PICKED_SCOPE,
 					});
 				}
+				const landed: ReadlistSlug[] = [];
+				let readlistGone = false;
 				for (const decision of accepted) {
 					if (decision.copyInto !== undefined && decision.copyInto !== HAND_PICKED_SCOPE) {
-						await deps.addArticleToReadlist({ userId, readlist: decision.copyInto, from: from === HAND_PICKED_SCOPE ? DEFAULT_READLIST_SLUG : from, url });
+						const { outcome } = await deps.addArticleToReadlist({ userId, readlist: decision.copyInto, from: from === HAND_PICKED_SCOPE ? DEFAULT_READLIST_SLUG : from, url });
+						if (!landedInReadlist(outcome)) {
+							readlistGone ||= outcome === "readlist-gone";
+							continue;
+						}
 					}
+					landed.push(decision.to);
 					if (decision.removeFrom !== undefined && decision.removeFrom !== HAND_PICKED_SCOPE) {
 						await deleteArticleFromReadlistFor(decision.removeFrom)({ articleId, userId });
 					}
+				}
+				if (landed.length === 0) {
+					land(readlistGone ? unknownReadlistLanding : quietLanding);
+					return;
 				}
 				land({
 					path: buildReadlistUrl(context.state, [
@@ -721,7 +737,7 @@ export function initReadlistCardRoutes(
 						["moved_article", articleId.value],
 						["moved_from", from],
 						...(pickedDecision ? [["picked_decision", pickedDecision] as const] : []),
-						...accepted.map((decision): [string, string] => ["moved_to", decision.to]),
+						...landed.map((slug): [string, string] => ["moved_to", slug]),
 					]),
 					scroll: "stay-put",
 				});

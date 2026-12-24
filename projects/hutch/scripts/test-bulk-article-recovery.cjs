@@ -356,7 +356,7 @@ async function main(endpoint) {
 		assert.deepEqual(released, []);
 		assert(await get(saves, { userId: privateCopy.userId, url: privateKey }));
 		const backInAll = await savedStore.assignSavedArticleToReadlist({ ...privateItem, from: "weekend", readlist: "default", savedAt: now() });
-		assert(backInAll.assigned);
+		assert.deepEqual(backInAll, { outcome: "assigned" });
 		const finalRow = await get(saves, { userId: user.userId, url: privateKey });
 		assert(finalRow);
 		let startFiling, finishFiling;
@@ -376,7 +376,7 @@ async function main(endpoint) {
 		interruptRelease = true;
 		await assert.rejects(retention.releaseExpired(marker), /storage temporarily unavailable/);
 		finishFiling();
-		assert.deepEqual(await lateFiling, { assigned: false });
+		assert.deepEqual(await lateFiling, { outcome: "not-in-source" });
 		assert.equal(await get(saves, { userId: user.userId + "#queue/late", url: privateKey }), undefined);
 		await assert.rejects(savedStore.saveArticle({ ...privateItem, metadata: { title: "Private book", siteName: "", excerpt: "", wordCount: 1 },
 			estimatedReadTime: 1, provenance: { kind: "web" }, saveTrigger: "manual", requestedAt: now(), savedAt: now() }), { name: "ArticlePurgedAfterRequest" });

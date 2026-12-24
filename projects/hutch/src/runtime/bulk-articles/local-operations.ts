@@ -63,7 +63,7 @@ export function initLocalBulkOperations(deps: {
 			const removedAt = await deps.articles.findReadlistRemoval({ userId, readlist: action.destination, url: target.url });
 			if (removedAt && removedAt >= toEventInstant(new Date(job.createdAt))) { job.skipped++; return; }
 			const exists = (await deps.articles.listReadlistDefinitions(userId)).some(list => list.slug === action.destination && list.createdAt.toISOString() === action.createdAt);
-			if (!exists || !(await deps.articles.assignSavedArticleToReadlist({ userId, readlist: action.destination, from: origin?.slug ?? DEFAULT_READLIST_SLUG, url: target.url, savedAt: now })).assigned) { job.skipped++; return; }
+			if (!exists || (await deps.articles.assignSavedArticleToReadlist({ userId, readlist: action.destination, from: origin?.slug ?? DEFAULT_READLIST_SLUG, url: target.url, savedAt: now })).outcome !== "assigned") { job.skipped++; return; }
 			break;
 		}
 		case "pick": {

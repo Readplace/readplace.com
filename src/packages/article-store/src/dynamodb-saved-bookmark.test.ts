@@ -63,7 +63,7 @@ function harness(initial: z.infer<typeof Row>[] = [], opts: { failures?: Error[]
 	const store = initSavedBookmarkStore({
 		client, userArticlesTableName: "saves", now: () => savedAt, hydrate: savedBookmarkFromRow,
 		readResolved: async (_input, createdUserArticle) => ({
-			saved: savedBookmarkFromRow(pending, userId), createdUserArticle, wroteUserArticle: false,
+			saved: savedBookmarkFromRow(pending, userId), createdUserArticle, wroteUserArticle: false, notFiledInto: [],
 		}),
 	});
 	return {

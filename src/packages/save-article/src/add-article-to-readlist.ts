@@ -3,7 +3,12 @@ import type { UserId } from "@packages/domain/user";
 import type {
 	AllocateSavedAt,
 	AssignSavedArticleToReadlist,
+	AssignToReadlistOutcome,
 } from "@packages/provider-contracts/article-store";
+
+export function landedInReadlist(outcome: AssignToReadlistOutcome): boolean {
+	return outcome === "assigned" || outcome === "already-there";
+}
 
 interface AddArticleToReadlistDependencies {
 	allocateSavedAt: AllocateSavedAt;
@@ -15,7 +20,7 @@ export type AddArticleToReadlist = (params: {
 	readlist: ReadlistSlug;
 	from: ReadlistSlug;
 	url: string;
-}) => Promise<{ assigned: boolean }>;
+}) => ReturnType<AssignSavedArticleToReadlist>;
 
 export function initAddArticleToReadlist(
 	deps: AddArticleToReadlistDependencies,

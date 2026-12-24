@@ -147,7 +147,7 @@ export function initSavedBookmarkStore(deps: {
 		}
 		if (finishing && prior?.bookmark?.attemptId !== bookmark.attemptId) throw new ArticlePurgedAfterRequest(params.url);
 		if (!finishing && prior?.bookmark && (prior.bookmark.attemptId === bookmark.attemptId || (prior.savedAt && prior.savedAt > requested))) {
-			return { saved: hydrate(prior, userId), createdUserArticle: false, wroteUserArticle: false };
+			return { saved: hydrate(prior, userId), createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] };
 		}
 		const markerKey = canonicalRemovalKey(userId, url);
 		const marker = await get(markerKey.userId, markerKey.url);
@@ -201,7 +201,7 @@ export function initSavedBookmarkStore(deps: {
 		}
 		await commitMembership(writes, userId, prior?.bookmark ? undefined : params.dailySaveCharge);
 		if (resolving) return deps.readResolved(params, !current, url);
-		return { saved: hydrate(owner, userId), createdUserArticle: !prior?.bookmark, wroteUserArticle: !finishing && !(keepPosition && prior?.bookmark), dispatchStored: true as const };
+		return { saved: hydrate(owner, userId), createdUserArticle: !prior?.bookmark, wroteUserArticle: !finishing && !(keepPosition && prior?.bookmark), dispatchStored: true, notFiledInto: [] };
 	});
 	return { save };
 }

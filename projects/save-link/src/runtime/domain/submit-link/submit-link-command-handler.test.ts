@@ -173,9 +173,9 @@ function createHandler(overrides: Partial<HandlerDeps> & Partial<SubmitSourceIde
 		resolveWrapperTarget: neverResolveWrapperTarget,
 		sourceIdentityFor: () => ({ refreshArticleIfStale, resolveOriginalUrl, verifyWrapperSource }),
 		validateSaveableUrl,
-		saveArticleAsRequested: jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true }),
+		saveArticleAsRequested: jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] }),
 		allocateSavedAt: jest.fn().mockResolvedValue(allocatedSavedAt),
-		saveReadlistArticleAsRequested: jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true }),
+		saveReadlistArticleAsRequested: jest.fn().mockResolvedValue({ outcome: "saved", saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true }),
 		updateArticleStatusAcrossReadlists: jest.fn().mockResolvedValue(true),
 		assignSavedArticleToReadlist: jest.fn().mockResolvedValue(undefined),
 		resolveSubmitterStanding: async () => "may-save",
@@ -226,7 +226,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		"binds staged %s to the verified destination under the original attempt", async (mediaType, detailType) => {
 			const url = "https://link.mail.beehiiv.com/ss/c/u001.private";
 			const { publishEvent, published } = initRecordingPublishEvent();
-			const saveArticleAsRequested = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: false });
+			const saveArticleAsRequested = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: false, notFiledInto: [] });
 			const handler = createHandler({
 				refreshArticleIfStale: refreshAs("skip", () => ({ status: "resolved", url: exampleUrl, originalUrl: exampleUrl })),
 				saveArticleAsRequested, publishEvent,
@@ -243,7 +243,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		const url = "https://link.mail.beehiiv.com/ss/c/u001.removed";
 		const saveArticleAsRequested = jest.fn()
 			.mockRejectedValueOnce(new ArticlePurgedAfterRequest(exampleUrl))
-			.mockResolvedValueOnce({ saved: makeSaved(), createdUserArticle: false, wroteUserArticle: false });
+			.mockResolvedValueOnce({ saved: makeSaved(), createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] });
 		const handler = createHandler({ saveArticleAsRequested,
 			refreshArticleIfStale: refreshAs("skip", () => ({ status: "resolved", url: exampleUrl, originalUrl: exampleUrl })),
 		});
@@ -517,7 +517,7 @@ describe("initSubmitLinkCommandHandler", () => {
 	});
 
 	it("stub-saves a new URL, crawls tier-1 in-process, and emits TierContentExtractedEvent", async () => {
-		const saveArticle = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true });
+		const saveArticle = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] });
 		const markCrawlPending = jest.fn().mockResolvedValue(undefined);
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const putTierSource = jest.fn().mockResolvedValue(undefined);
@@ -677,7 +677,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const handler = createHandler({
 			publishEvent,
-			saveArticleAsRequested: jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: false, wroteUserArticle: true }),
+			saveArticleAsRequested: jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: false, wroteUserArticle: true, notFiledInto: [] }),
 		});
 
 		await run(handler, createSqsEvent([{ url: exampleUrl, userId }]));
@@ -689,7 +689,7 @@ describe("initSubmitLinkCommandHandler", () => {
 	});
 
 	it("attaches an existing article without re-crawling: 'skip' freshness bumps the row and emits only the accepted-save fact", async () => {
-		const saveArticle = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true });
+		const saveArticle = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] });
 		const { publishEvent, published } = initRecordingPublishEvent();
 		const crawlAndFinalizeArticle = jest.fn();
 		const handler = createHandler({
@@ -714,7 +714,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		const handler = createHandler({
 			saveArticleAsRequested: jest
 				.fn()
-				.mockResolvedValue({ saved: makeSaved({ status: "read", readAt: new Date("2026-06-10T00:00:00.000Z") }), createdUserArticle: true, wroteUserArticle: true }),
+				.mockResolvedValue({ saved: makeSaved({ status: "read", readAt: new Date("2026-06-10T00:00:00.000Z") }), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] }),
 			updateArticleStatus,
 			refreshArticleIfStale: refreshAs("skip"),
 		});
@@ -730,7 +730,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		const handler = createHandler({
 			saveArticleAsRequested: jest.fn().mockImplementation(async () => {
 				order.push("saveArticle");
-				return { saved: makeSaved({ status: "read", readAt: new Date() }), createdUserArticle: true, wroteUserArticle: true };
+				return { saved: makeSaved({ status: "read", readAt: new Date() }), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] };
 			}),
 			updateArticleStatus: jest.fn().mockImplementation(async () => {
 				order.push("resurface");
@@ -827,12 +827,12 @@ describe("initSubmitLinkCommandHandler", () => {
 		});
 		const saveReadlistArticleAsRequested = jest.fn(async () => {
 			calls.push("filed");
-			return { saved, createdUserArticle: true, wroteUserArticle: true };
+			return { outcome: "saved" as const, saved, createdUserArticle: true, wroteUserArticle: true };
 		});
 		const handler = createHandler({
 			publishEvent,
 			saveReadlistArticleAsRequested,
-			saveArticleAsRequested: jest.fn().mockResolvedValue({ saved, createdUserArticle: true, wroteUserArticle: true }),
+			saveArticleAsRequested: jest.fn().mockResolvedValue({ saved, createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] }),
 		});
 
 		const response = await run(
@@ -1224,7 +1224,7 @@ describe("initSubmitLinkCommandHandler", () => {
 		const handler = createHandler({
 			saveArticleAsRequested: jest.fn().mockImplementation(async () => {
 				order.push("saveArticle");
-				return { saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true };
+				return { saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] };
 			}),
 			recordInboxArticleQueued: jest.fn().mockImplementation(async () => {
 				order.push("stamp");
@@ -1283,7 +1283,7 @@ describe("initSubmitLinkCommandHandler — a twitter.com link from an email", ()
 
 	it("checks freshness, saves, crawls and announces the x.com article", async () => {
 		const refreshArticleIfStale = jest.fn(refreshAs("new"));
-		const saveArticle = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true });
+		const saveArticle = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] });
 		const crawled: string[] = [];
 		const crawlAndFinalizeArticle: CrawlAndFinalizeArticle = async (params) => {
 			crawled.push(params.url);
@@ -1305,7 +1305,7 @@ describe("initSubmitLinkCommandHandler — a twitter.com link from an email", ()
 	});
 
 	it("leaves a twitter.com subdomain link as it was emailed", async () => {
-		const saveArticle = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true });
+		const saveArticle = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] });
 		const handler = createHandler({ saveArticleAsRequested: saveArticle });
 
 		await run(handler, createSqsEvent([{ url: "https://mobile.twitter.com/jack/status/20", userId }]));
@@ -1320,7 +1320,7 @@ describe("initSubmitLinkCommandHandler — an Amazon title link from an email", 
 
 	it("checks freshness, saves, crawls and announces the bare product article", async () => {
 		const refreshArticleIfStale = jest.fn(refreshAs("new"));
-		const saveArticle = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true });
+		const saveArticle = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] });
 		const crawled: string[] = [];
 		const crawlAndFinalizeArticle: CrawlAndFinalizeArticle = async (params) => {
 			crawled.push(params.url);
@@ -1475,7 +1475,7 @@ describe("a redelivered save", () => {
 		const assignSavedArticleToReadlist = jest.fn().mockResolvedValue(undefined);
 		const saveReadlistArticleAsRequested = jest.fn();
 		const handler = createHandler({
-			saveArticleAsRequested: jest.fn().mockResolvedValue({ saved, createdUserArticle: false, wroteUserArticle: false }),
+			saveArticleAsRequested: jest.fn().mockResolvedValue({ saved, createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] }),
 			assignSavedArticleToReadlist,
 			saveReadlistArticleAsRequested,
 		});
@@ -1494,7 +1494,7 @@ describe("a redelivered save", () => {
 	});
 
 	it("fences the All save with the time the save was requested", async () => {
-		const saveArticleAsRequested = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true });
+		const saveArticleAsRequested = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] });
 		const handler = createHandler({ saveArticleAsRequested });
 
 		await run(handler, createSqsEvent([{ url: exampleUrl, userId }], "2026-06-03T04:05:06Z"));
@@ -1503,7 +1503,7 @@ describe("a redelivered save", () => {
 	});
 
 	it("keeps the original request time for a delayed email article", async () => {
-		const saveArticleAsRequested = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true });
+		const saveArticleAsRequested = jest.fn().mockResolvedValue({ saved: makeSaved(), createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] });
 		const handler = createHandler({ saveArticleAsRequested });
 		const requestedAt = "2026-06-02T04:05:06.000Z";
 		await run(handler, createSqsEvent([{ url: exampleUrl, userId, requestedAt, saveTrigger: "automatic" }], "2026-06-03T04:05:06Z"));

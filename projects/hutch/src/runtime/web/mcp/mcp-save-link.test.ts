@@ -46,8 +46,8 @@ function fakeDeps(overrides: Partial<SaveLinkDeps> = {}): SaveLinkDeps {
 		validateNewSaveUrl: withNewSavePreparation(validateSaveableUrl),
 		refreshArticleIfStale: async () => ({ action: "skip", identity: { status: "resolved", url: exampleUrl, originalUrl: exampleUrl } }),
 		resolveMcpSaveProvenance: async () => provenance,
-		saveArticleAtReadlistTop: async () => ({ saved, canonicalUrl: exampleUrl, createdUserArticle: true, wroteUserArticle: true, resurfacedFromRead: false, meteredLegs: "run", crawlPending: { kind: "not-attempted" } }),
-		fileArticleIntoReadlist: async () => ({ createdUserArticle: true, wroteUserArticle: true, resurfacedFromRead: false }),
+		saveArticleAtReadlistTop: async () => ({ saved, canonicalUrl: exampleUrl, createdUserArticle: true, wroteUserArticle: true, notFiledInto: [], resurfacedFromRead: false, meteredLegs: "run", crawlPending: { kind: "not-attempted" } }),
+		fileArticleIntoReadlist: async () => ({ outcome: "saved", createdUserArticle: true, wroteUserArticle: true, resurfacedFromRead: false }),
 		resolveReadlistMembership: async () => new Map([[exampleUrl, [all, work]]]),
 		logError: () => {},
 		baseUrl: "https://readplace.test",
@@ -157,7 +157,7 @@ describe("initMcpSaveLink", () => {
 
 	it("saves the article, files it into each named readlist other than All, and answers with its readlists", async () => {
 		const fileArticleIntoReadlist = jest.fn<ReturnType<SaveLinkDeps["fileArticleIntoReadlist"]>, Parameters<SaveLinkDeps["fileArticleIntoReadlist"]>>(
-			async () => ({ createdUserArticle: true, wroteUserArticle: true, resurfacedFromRead: false }),
+			async () => ({ outcome: "saved", createdUserArticle: true, wroteUserArticle: true, resurfacedFromRead: false }),
 		);
 		const saveLink = initMcpSaveLink(fakeDeps({ fileArticleIntoReadlist }));
 

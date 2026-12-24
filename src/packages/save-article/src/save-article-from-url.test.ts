@@ -74,7 +74,7 @@ function makeTracker(savedOverride?: SavedArticle): CallTracker {
 		pinContentSource: 0,
 	};
 	const deps: SaveArticleFromUrlDependencies = {
-		saveArticle: async () => ({ saved, createdUserArticle: true, wroteUserArticle: true }),
+		saveArticle: async () => ({ saved, createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] }),
 		updateArticleStatus: async (_id, _u, status) => {
 			if (status === "unread") calls.updateArticleStatusUnread += 1;
 			return { ...saved, status, readAt: undefined };
@@ -181,7 +181,7 @@ describe("saveArticleFromUrl", () => {
 			...tracker.deps,
 			saveArticle: async (p) => {
 				triggers.push(p.saveTrigger);
-				return { saved: tracker.saved, createdUserArticle: true, wroteUserArticle: true };
+				return { saved: tracker.saved, createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] };
 			},
 		};
 
@@ -220,7 +220,7 @@ describe("saveArticleFromUrl", () => {
 			...tracker.deps,
 			saveArticle: async (p) => {
 				triggers.push(p.saveTrigger);
-				return { saved: tracker.saved, createdUserArticle: true, wroteUserArticle: true };
+				return { saved: tracker.saved, createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] };
 			},
 		};
 
@@ -238,7 +238,7 @@ describe("saveArticleFromUrl", () => {
 			...tracker.deps,
 			saveArticle: async (p) => {
 				keyedOn.push(`saveArticle:${p.url}`);
-				return { saved: tracker.saved, createdUserArticle: true, wroteUserArticle: true };
+				return { saved: tracker.saved, createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] };
 			},
 			markCrawlPending: async ({ url }) => {
 				keyedOn.push(`markCrawlPending:${url}`);
@@ -275,7 +275,7 @@ describe("saveArticleFromUrl", () => {
 		const tracker = makeTracker();
 		const deps: SaveArticleFromUrlDependencies = {
 			...tracker.deps,
-			saveArticle: async () => ({ saved: tracker.saved, createdUserArticle: false, wroteUserArticle: true }),
+			saveArticle: async () => ({ saved: tracker.saved, createdUserArticle: false, wroteUserArticle: true, notFiledInto: [] }),
 		};
 
 		await initSaveArticleFromUrl(deps)({ userId, url: exampleUrl, provenance, saveTrigger, savedAt: operationSavedAt, saveAttemptId, freshness: { action: "new", identity: ownIdentity } });
@@ -288,7 +288,7 @@ describe("saveArticleFromUrl", () => {
 		const tracker = makeTracker();
 		const deps: SaveArticleFromUrlDependencies = {
 			...tracker.deps,
-			saveArticle: async () => ({ saved: tracker.saved, createdUserArticle: false, wroteUserArticle: true }),
+			saveArticle: async () => ({ saved: tracker.saved, createdUserArticle: false, wroteUserArticle: true, notFiledInto: [] }),
 		};
 
 		await initSaveArticleFromUrl(deps)({ userId, url: exampleUrl, provenance, saveTrigger: "manual", savedAt: operationSavedAt, saveAttemptId, freshness: { action: "new", identity: ownIdentity } });
@@ -462,7 +462,7 @@ describe("saveArticleFromUrl", () => {
 		const tracker = makeTracker();
 		const deps: SaveArticleFromUrlDependencies = {
 			...tracker.deps,
-			saveArticle: async () => ({ saved: tracker.saved, createdUserArticle: false, wroteUserArticle: true }),
+			saveArticle: async () => ({ saved: tracker.saved, createdUserArticle: false, wroteUserArticle: true, notFiledInto: [] }),
 		};
 
 		const result = await initSaveArticleFromUrl(deps)({ userId, url: exampleUrl, provenance, saveTrigger, savedAt: operationSavedAt, saveAttemptId, freshness });
@@ -480,7 +480,7 @@ describe("saveArticleFromUrl", () => {
 			...tracker.deps,
 			saveArticle: async (p) => {
 				storeSavedAt.push(p.savedAt);
-				return { saved: tracker.saved, createdUserArticle: true, wroteUserArticle: true };
+				return { saved: tracker.saved, createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] };
 			},
 		};
 
@@ -554,7 +554,7 @@ describe("saveArticleFromUrl", () => {
 		const tracker = makeTracker();
 		const deps: SaveArticleFromUrlDependencies = {
 			...tracker.deps,
-			saveArticle: async () => ({ saved: tracker.saved, createdUserArticle: false, wroteUserArticle: true }),
+			saveArticle: async () => ({ saved: tracker.saved, createdUserArticle: false, wroteUserArticle: true, notFiledInto: [] }),
 		};
 
 		const result = await initSaveArticleFromUrl(deps)({
@@ -577,7 +577,7 @@ describe("saveArticleFromUrl", () => {
 		const tracker = makeTracker(newerReadRow);
 		const deps: SaveArticleFromUrlDependencies = {
 			...tracker.deps,
-			saveArticle: async () => ({ saved: newerReadRow, createdUserArticle: false, wroteUserArticle: false }),
+			saveArticle: async () => ({ saved: newerReadRow, createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] }),
 		};
 
 		const result = await initSaveArticleFromUrl(deps)({
@@ -605,7 +605,7 @@ describe("saveArticleFromUrl", () => {
 				...tracker.deps,
 				saveArticle: async (p) => {
 					order.push(`saveArticle:${p.url}`);
-					return { saved: tracker.saved, createdUserArticle: true, wroteUserArticle: true };
+					return { saved: tracker.saved, createdUserArticle: true, wroteUserArticle: true, notFiledInto: [] };
 				},
 				pinContentSource: async ({ articleUrl, contentSourceUrl }) => {
 					order.push(`pinContentSource:${articleUrl}→${contentSourceUrl}`);
@@ -788,7 +788,7 @@ describe("save before resolution", () => {
 	it("stores a retryable submission in the same write and skips duplicate dispatch", async () => {
 		const { deps, calls, saved } = makeTracker();
 		const publishSubmitLink = jest.fn();
-		const saveArticle = jest.fn(async () => ({ saved, createdUserArticle: true, wroteUserArticle: true, dispatchStored: true as const }));
+		const saveArticle = jest.fn(async () => ({ saved, createdUserArticle: true, wroteUserArticle: true, notFiledInto: [], dispatchStored: true as const }));
 		const result = await initSaveArticleFromUrl({ ...deps, saveArticle, publishSubmitLink })({
 			...input, provenance: { kind: "import" }, saveTrigger: "automatic", personalPickAt: operationSavedAt.toISOString(),
 		});
@@ -820,7 +820,7 @@ describe("save before resolution", () => {
 		const { deps, saved } = makeTracker();
 		const publishSubmitLink = jest.fn();
 		await initSaveArticleFromUrl({ ...deps, publishSubmitLink, saveArticle: async () => ({
-			saved, createdUserArticle: false, wroteUserArticle: false, dispatchStored: false,
+			saved, createdUserArticle: false, wroteUserArticle: false, notFiledInto: [], dispatchStored: false,
 		}) })(input);
 		expect(publishSubmitLink).toHaveBeenCalledTimes(1);
 	});
@@ -828,7 +828,7 @@ describe("save before resolution", () => {
 	it("does not resubmit an older attempt when another save won", async () => {
 		const { deps, saved } = makeTracker();
 		const publishSubmitLink = jest.fn();
-		await initSaveArticleFromUrl({ ...deps, publishSubmitLink, saveArticle: async () => ({ saved, createdUserArticle: false, wroteUserArticle: false }) })(input);
+		await initSaveArticleFromUrl({ ...deps, publishSubmitLink, saveArticle: async () => ({ saved, createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] }) })(input);
 		expect(publishSubmitLink).not.toHaveBeenCalled();
 	});
 });

@@ -113,7 +113,13 @@ export interface FindArticlesResult {
 
 export type SaveArticle = (
 	params: SaveArticleParams,
-) => Promise<{ saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean; dispatchStored?: boolean }>;
+) => Promise<{
+	saved: SavedArticle;
+	createdUserArticle: boolean;
+	wroteUserArticle: boolean;
+	dispatchStored?: boolean;
+	notFiledInto: readonly ReadlistSlug[];
+}>;
 
 export class ArticlePurgedAfterRequest extends Error {
 	readonly url: string;
@@ -488,7 +494,10 @@ export interface SaveReadlistArticleParams extends Omit<SaveArticleParams, "save
 
 export type SaveReadlistArticle = (
 	params: SaveReadlistArticleParams,
-) => Promise<{ saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean }>;
+) => Promise<
+	| { outcome: "saved"; saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean }
+	| { outcome: "readlist-gone" }
+>;
 
 export type SaveReadlistArticleAsRequested = (
 	params: SaveReadlistArticleParams & { requestedAt: Date },
@@ -593,13 +602,15 @@ export type MarkReadlistArticleViewed = (params: {
 	at: Date;
 }) => Promise<void>;
 
+export type AssignToReadlistOutcome = "assigned" | "already-there" | "not-in-source" | "readlist-gone";
+
 export type AssignSavedArticleToReadlist = (params: {
 	userId: UserId;
 	readlist: ReadlistSlug;
 	from: ReadlistSlug;
 	url: string;
 	savedAt: Date;
-}) => Promise<{ assigned: boolean }>;
+}) => Promise<{ outcome: AssignToReadlistOutcome }>;
 
 export type MoveReadlistArticles = (params: {
 	userId: UserId;

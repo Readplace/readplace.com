@@ -5,6 +5,32 @@ const { bookmarkKey } = require("@packages/domain/article");
 const { DailySaveLimitExceeded } = require("@packages/provider-contracts/rate-limit");
 const { Logger, noopLogger } = require("@packages/logger");
 
+async function unresolvedLinkReplacesLeftoverRow({ store, put, get, saves, userId, save, now }) {
+	for (const readlist of ["leftover-source", "leftover-target"]) {
+		await put(saves, { userId, url: `readplace:queue-def/${readlist}`, queueSlug: readlist, createdAt: now().toISOString() });
+	}
+	for (const through of ["assignSavedArticleToReadlist", "moveReadlistArticles"]) {
+		const submittedUrl = `https://link.mail.beehiiv.com/ss/c/${through}`;
+		const target = { userId: `${userId}#queue/leftover-target`, url: bookmarkKey(userId, submittedUrl) };
+		await put(saves, { ...target, bookmarkTarget: "destination.invalid/earlier", submittedUrl, resolvedAt: now().toISOString(), resolvedAttempt: "earlier" });
+		const { saved } = await store.saveArticle({
+			...save, savedAt: now(), requestedAt: now(), url: submittedUrl, readlists: ["leftover-source"],
+			bookmark: { submittedUrl, attemptId: through, status: "pending" },
+		});
+		if (through === "moveReadlistArticles") {
+			assert.deepEqual(await store.moveReadlistArticles({ userId, from: "leftover-source", to: "leftover-target" }), { moved: 1 });
+			assert.equal(await store.findReadlistArticleById({ userId, readlist: "leftover-source", id: saved.id }), null);
+		} else {
+			assert.deepEqual(await store.assignSavedArticleToReadlist({
+				userId, url: submittedUrl, from: "leftover-source", readlist: "leftover-target", savedAt: now(),
+			}), { outcome: "assigned" });
+			assert.equal(await store.deleteReadlistArticle({ userId, readlist: "leftover-source", id: saved.id }), true);
+		}
+		assert.equal((await store.findReadlistArticleById({ userId, readlist: "leftover-target", id: saved.id })).url, submittedUrl);
+		assert.equal((await get(saves, target)).bookmark.attemptId, through);
+	}
+}
+
 module.exports = async function exercisePrivateBookmarks({ client, saves, articles, limits, put, get, now }) {
 	const store = initDynamoDbSavedArticleStore({ client, tableName: articles, userArticlesTableName: saves, rateLimitsTableName: limits, logger: Logger.from(noopLogger), now });
 	const queueKeys = initDynamoDbFindQueueRowKeys({ client, userArticlesTableName: saves });
@@ -90,6 +116,7 @@ module.exports = async function exercisePrivateBookmarks({ client, saves, articl
 	assert.equal(await store.deleteArticle(another.saved.id, userId), true);
 	assert.equal(await get(saves, { userId, url: "readplace:submission/second" }), undefined);
 	assert.equal(await store.findArticleById(another.saved.id, userId), null);
+	await unresolvedLinkReplacesLeftoverRow({ store, put, get, saves, userId, save, now });
 	await store.deleteAllUserArticles(userId);
 	assert.equal(await get(saves, key), undefined);
 };

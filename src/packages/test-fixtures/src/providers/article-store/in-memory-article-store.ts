@@ -778,10 +778,15 @@ export function initInMemoryArticleStore(options: {
 			saved: toSavedArticle(article, ua),
 			createdUserArticle: existing === undefined,
 			wroteUserArticle: !newerSaveWon,
+			notFiledInto: [],
 		};
 	};
 
-	const saveReadlistArticle: SaveReadlistArticle = ({ readlist, ...params }) => saveInto(readlist, params, undefined);
+	const readlistSave = ({ saved, createdUserArticle, wroteUserArticle }: Awaited<ReturnType<SaveArticle>>) =>
+		({ outcome: "saved" as const, saved, createdUserArticle, wroteUserArticle });
+
+	const saveReadlistArticle: SaveReadlistArticle = async ({ readlist, ...params }) =>
+		readlistSave(await saveInto(readlist, params, undefined));
 
 	const saveAsRequested = async (
 		readlist: ReadlistSlug | undefined,
@@ -823,7 +828,7 @@ export function initInMemoryArticleStore(options: {
 		if (target?.attemptId === bookmark.attemptId) {
 			const resolved = await findArticleById(id, userId);
 			if (!resolved) throw new ArticlePurgedAfterRequest(params.url);
-			return { saved: resolved, createdUserArticle: false, wroteUserArticle: false };
+			return { saved: resolved, createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] };
 		}
 		const removed = removalTimes.get(key);
 		const existing = articles.get(url);
@@ -831,10 +836,10 @@ export function initInMemoryArticleStore(options: {
 		if (bookmark.status === "exhausted") {
 			if (!prior || !existing || prior.bookmark?.attemptId !== bookmark.attemptId) throw new ArticlePurgedAfterRequest(params.url);
 			for (const row of userArticles.values()) if (row.url === url) row.bookmark = bookmark;
-			return { saved: toSavedArticle(existing, prior), createdUserArticle: false, wroteUserArticle: false };
+			return { saved: toSavedArticle(existing, prior), createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] };
 		}
 		if (prior && existing && (prior.bookmark?.attemptId === bookmark.attemptId || prior.savedAt > requested)) {
-			return { saved: toSavedArticle(existing, prior), createdUserArticle: false, wroteUserArticle: false };
+			return { saved: toSavedArticle(existing, prior), createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] };
 		}
 		const article = { url, originalUrl: bookmark.submittedUrl, routeId: id, metadata: params.metadata,
 			estimatedReadTime: params.estimatedReadTime, savedAt, ownerUserId: userId };
@@ -858,7 +863,7 @@ export function initInMemoryArticleStore(options: {
 		for (const readlist of params.readlists ?? []) {
 			if (readlist !== DEFAULT_READLIST_SLUG) await assignSavedArticleToReadlist({ userId, url: bookmark.submittedUrl, from: DEFAULT_READLIST_SLUG, readlist, savedAt });
 		}
-		return { saved: toSavedArticle(article, saved), createdUserArticle: !prior, wroteUserArticle: !(keepPosition && prior), dispatchStored: false };
+		return { saved: toSavedArticle(article, saved), createdUserArticle: !prior, wroteUserArticle: !(keepPosition && prior), dispatchStored: false, notFiledInto: [] };
 	};
 
 	const saveArticleAsRequested: SaveArticleAsRequested = async ({ saveTrigger, ...params }) => {
@@ -873,7 +878,7 @@ export function initInMemoryArticleStore(options: {
 		const target = targets.get(id.value);
 		if (target?.attemptId === source.attemptId && dest === target.url) {
 			const saved = await findArticleById(id, userId);
-			if (saved) return { saved, createdUserArticle: false, wroteUserArticle: false };
+			if (saved) return { saved, createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] };
 		}
 		if (prior?.bookmark?.attemptId !== source.attemptId) throw new ArticlePurgedAfterRequest(url);
 		const result = await saveAsRequested(undefined, { ...params, savedAt: prior.savedAt, dailySaveCharge: undefined }, saveTrigger);
@@ -913,8 +918,8 @@ export function initInMemoryArticleStore(options: {
 		return requestedAt ? saveAsRequested(undefined, { ...params, requestedAt }, saveTrigger) : saveInto(undefined, params, saveTrigger);
 	};
 
-	const saveReadlistArticleAsRequested: SaveReadlistArticleAsRequested = ({ readlist, ...params }) =>
-		saveAsRequested(readlist, params, undefined);
+	const saveReadlistArticleAsRequested: SaveReadlistArticleAsRequested = async ({ readlist, ...params }) =>
+		readlistSave(await saveAsRequested(readlist, params, undefined));
 
 	const readHandPickedAt = ({ userId, url }: { userId: UserId; url: string }): Date | undefined =>
 		userArticles.get(userArticleKey(userId, ArticleResourceUniqueId.parse(url).value))?.handPickedAt;
@@ -961,7 +966,7 @@ export function initInMemoryArticleStore(options: {
 		assert(article, "Article must exist after set");
 		const current = userArticles.get(userArticleKey(params.userId, articleResourceUniqueId.value));
 		assert(current);
-		return { saved: toSavedArticle(article, current), createdUserArticle: false, wroteUserArticle: false };
+		return { saved: toSavedArticle(article, current), createdUserArticle: false, wroteUserArticle: false, notFiledInto: [] };
 	};
 
 	const findArticleById: FindArticleById = async (id, userId) => {
@@ -1609,18 +1614,18 @@ export function initInMemoryArticleStore(options: {
 				? userArticleKey(userId, storedKey)
 				: userArticleKey(userId, storedKey, slug);
 		const source = userArticles.get(partitionKey(from));
-		if (!source) return { assigned: false };
+		if (!source) return { outcome: "not-in-source" };
 		const targetKey = partitionKey(readlist);
 		if (userArticles.has(targetKey)) {
 			stampEmailSenders(targetKey, source.emailSenders ?? []);
-			return { assigned: false };
+			return { outcome: "already-there" };
 		}
 		const targetReadlist = readlist === DEFAULT_READLIST_SLUG ? undefined : readlist;
 		const { relatedPassesRequestedAt: _assignedAcknowledgement, personalDecision: _decision, personalInferenceRevision: _revision, personalUnreadOrderAt: _order, personalPickedAt: _picked, personalScope: _scope, ...assigned } = source;
 		const copy = { ...assigned, readlist: targetReadlist, savedAt };
 		applyCanonicalMembership(copy, undefined, clock());
 		userArticles.set(targetKey, copy);
-		return { assigned: true };
+		return { outcome: "assigned" };
 	};
 
 	const recordEmailSender: RecordEmailSender = async ({ userId, url, readlist, senderEmail }) => {
