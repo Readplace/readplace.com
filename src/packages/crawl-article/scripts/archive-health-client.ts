@@ -8,6 +8,7 @@ const SIREN = "application/vnd.siren+json";
 const SirenCollection = z.object({ actions: z.array(z.object({ name: z.string(), href: z.string() })) });
 const TokenGrant = z.object({ access_token: z.string(), refresh_token: z.string() });
 const CANARY_OAUTH_CLIENT_ID = "hutch-chrome-extension";
+export const NON_BOT_READER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) ReadplaceCanary/1.0";
 
 type HealthFetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -26,10 +27,11 @@ export function initArchiveHealthClient(deps: {
 		return url.toString();
 	};
 
-	const request = async (input: { href: string; method: "GET" | "POST"; body?: URLSearchParams | FormData; accept?: string; authorization?: string }): Promise<Response> => {
+	const request = async (input: { href: string; method: "GET" | "POST"; body?: URLSearchParams | FormData; accept?: string; authorization?: string; userAgent?: string }): Promise<Response> => {
 		const headers: Record<string, string> = { cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; ") };
 		if (input.accept !== undefined) headers.accept = input.accept;
 		if (input.authorization !== undefined) headers.authorization = input.authorization;
+		if (input.userAgent !== undefined) headers["user-agent"] = input.userAgent;
 		const response = await deps.fetch(sameOriginUrl(input.href), {
 			method: input.method,
 			redirect: "manual",
@@ -46,8 +48,8 @@ export function initArchiveHealthClient(deps: {
 		return response;
 	};
 
-	const readPage = async (href: string): Promise<string> => {
-		const response = await request({ href, method: "GET" });
+	const readPage = async (href: string, userAgent?: string): Promise<string> => {
+		const response = await request({ href, method: "GET", userAgent });
 		assert.equal(response.status, 200, "canary account page must load without an auth redirect");
 		return response.text();
 	};
@@ -146,7 +148,7 @@ export function initArchiveHealthClient(deps: {
 	};
 
 	const findOnlyCard = async (originalUrl: string): Promise<string | undefined> => {
-		const document = parseHTML(await readPage("/queue")).document;
+		const document = parseHTML(await readPage("/queue", NON_BOT_READER_USER_AGENT)).document;
 		const originalId = ArticleResourceUniqueId.parse(originalUrl).value;
 		const cards = [...document.querySelectorAll("[data-test-article]")].filter((card) => {
 			const href = card.querySelector("[data-test-article-url]")?.getAttribute("href");

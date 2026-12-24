@@ -1,5 +1,5 @@
 import { initArchiveHealth } from "./archive-health";
-import type { ArchiveHealthReport, UploadHealthReport } from "./archive-health-evidence";
+import type { ArchiveCaptureMissedReport, ArchiveHealthReport, UploadHealthReport } from "./archive-health-evidence";
 import type { SaveHealthSource } from "./health-sources";
 
 const originalUrl = "https://example.com/article";
@@ -28,6 +28,21 @@ it("saves sequentially, waits for its own completed comparison and checks direct
 	await check({ ...source, url: originalUrl, save: { kind: "direct" } });
 	expect(operations).toEqual(["login", captureUrl, "attempt", "attempt", originalUrl]);
 	expect(reports).toEqual([result, { label: source.label, saveAttemptId: "attempt", originalUrl, cardId: "same-card", outcome: "deduplicated" }]);
+});
+
+it("loads the reader's queue after a missed capture, so the second crawl can start", async () => {
+	const operations: string[] = [];
+	const missed: ArchiveCaptureMissedReport = { label: source.label, saveAttemptId: "attempt", originalUrl, outcome: "capture-missed", reason: "the archive answered without a readable article", captureHttpStatus: 503 };
+	const check = initArchiveHealth({
+		client: {
+			login: async () => {}, save: async () => "attempt", upload: async () => {},
+			findOnlyCard: async (url) => { operations.push(`queue ${url}`); return "card"; },
+		},
+		evidence: { verify: async () => missed, verifyUpload: () => undefined }, readCompletionMessages: async () => [],
+		now: () => 0, wait: async () => {}, timeoutMs: 30, report: async (report) => { operations.push(report.outcome); },
+	});
+	await check(source);
+	expect(operations).toEqual(["capture-missed", `queue ${originalUrl}`]);
 });
 
 it("times out without fresh correlated evidence even when the original card is already ready", async () => {

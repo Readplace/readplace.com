@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import type { initArchiveHealthClient } from "./archive-health-client";
-import type { ArchiveHealthReport, UploadHealthReport, initArchiveHealthEvidence } from "./archive-health-evidence";
+import type { ArchiveCaptureMissedReport, ArchiveHealthReport, UploadHealthReport, initArchiveHealthEvidence } from "./archive-health-evidence";
 import type { SaveHealthSource } from "./health-sources";
 
 export function initArchiveHealth(deps: {
@@ -11,7 +11,7 @@ export function initArchiveHealth(deps: {
 	now: () => number;
 	wait: () => Promise<void>;
 	timeoutMs: number;
-	report: (result: ArchiveHealthReport | UploadHealthReport | { label: string; saveAttemptId: string; originalUrl: string; cardId: string; outcome: "deduplicated" }) => Promise<void>;
+	report: (result: ArchiveHealthReport | ArchiveCaptureMissedReport | UploadHealthReport | { label: string; saveAttemptId: string; originalUrl: string; cardId: string; outcome: "deduplicated" }) => Promise<void>;
 }) {
 	const cardIds = new Map<string, string>();
 	let loggedIn = false;
@@ -39,7 +39,7 @@ export function initArchiveHealth(deps: {
 		const saveAttemptId = await deps.client.save(source.url);
 		if (source.save.kind === "archive") {
 			const archiveSource = { ...source, save: source.save };
-			let report: ArchiveHealthReport | undefined;
+			let report: ArchiveHealthReport | ArchiveCaptureMissedReport | undefined;
 			while (deps.now() - startedAt < deps.timeoutMs) {
 				const messages = await deps.readCompletionMessages({ match: saveAttemptId, startedAt });
 				try {
