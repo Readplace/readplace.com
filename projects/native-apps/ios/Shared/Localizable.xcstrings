@@ -431,6 +431,248 @@
         }
       }
     },
+    "mediaUpload.cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel upload"
+          }
+        }
+      }
+    },
+    "mediaUpload.card.canClose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can close this card. The upload keeps going."
+          }
+        }
+      }
+    },
+    "mediaUpload.card.openToFinish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Readplace to finish saving it."
+          }
+        }
+      }
+    },
+    "mediaUpload.card.uploaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploaded"
+          }
+        }
+      }
+    },
+    "mediaUpload.failed.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't upload %1$@"
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file is empty, so there's nothing to save."
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.fileUnreadable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readplace couldn't open this file. Share it again from the app it's in."
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.mayAlreadyBeSaved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readplace couldn't confirm this upload. The file may already be in your readlist, so check there before you share it again."
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.noSpace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There isn't enough free space to upload this file. Free up some space, then share it again."
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.noUploadLink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readplace isn't taking file uploads right now. Share the file again later."
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.refused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readplace didn't accept this file."
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.shareAgain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readplace couldn't finish this upload. Share the file again."
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.signInAgain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your session expired. Sign in to Readplace and share the file again."
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.tooLarge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That file is too large. The limit is %1$@."
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.tooLong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file is longer than your daily transcript allowance. Split it into shorter parts and share them one at a time."
+          }
+        }
+      }
+    },
+    "mediaUpload.failure.unsupportedType" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That file type isn't supported."
+          }
+        }
+      }
+    },
+    "mediaUpload.notSignedIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to Readplace and share the file again."
+          }
+        }
+      }
+    },
+    "mediaUpload.saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved to Readplace"
+          }
+        }
+      }
+    },
+    "mediaUpload.uploading.percent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%% complete"
+          }
+        }
+      }
+    },
+    "mediaUpload.uploading.sizes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "mediaUpload.uploading.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploading %1$@"
+          }
+        }
+      }
+    },
+    "mediaUpload.waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to upload"
+          }
+        }
+      }
+    },
     "offline.banner" : {
       "extractionState" : "manual",
       "localizations" : {

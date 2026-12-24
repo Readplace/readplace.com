@@ -46,6 +46,23 @@ enum CatalogText: String, CaseIterable {
 	case loginPrivacyPolicy = "login.privacyPolicy"
 	case loginReplayIntro = "login.replayIntro"
 	case loginSignUp = "login.signUp"
+	case mediaUploadCancel = "mediaUpload.cancel"
+	case mediaUploadCardCanClose = "mediaUpload.card.canClose"
+	case mediaUploadCardOpenToFinish = "mediaUpload.card.openToFinish"
+	case mediaUploadCardUploaded = "mediaUpload.card.uploaded"
+	case mediaUploadFailureEmpty = "mediaUpload.failure.empty"
+	case mediaUploadFailureFileUnreadable = "mediaUpload.failure.fileUnreadable"
+	case mediaUploadFailureMayAlreadyBeSaved = "mediaUpload.failure.mayAlreadyBeSaved"
+	case mediaUploadFailureNoSpace = "mediaUpload.failure.noSpace"
+	case mediaUploadFailureNoUploadLink = "mediaUpload.failure.noUploadLink"
+	case mediaUploadFailureRefused = "mediaUpload.failure.refused"
+	case mediaUploadFailureShareAgain = "mediaUpload.failure.shareAgain"
+	case mediaUploadFailureSignInAgain = "mediaUpload.failure.signInAgain"
+	case mediaUploadFailureTooLong = "mediaUpload.failure.tooLong"
+	case mediaUploadFailureUnsupportedType = "mediaUpload.failure.unsupportedType"
+	case mediaUploadNotSignedIn = "mediaUpload.notSignedIn"
+	case mediaUploadSaved = "mediaUpload.saved"
+	case mediaUploadWaiting = "mediaUpload.waiting"
 	case offlineBanner = "offline.banner"
 	case offlineEmptyList = "offline.emptyList"
 	case offlineListProcessing = "offline.list.processing"
@@ -102,6 +119,11 @@ enum CatalogFormat: String, CaseIterable {
 	case errorsApiServerWithCode = "errors.api.server.withCode"
 	case errorsAuthDenied = "errors.auth.denied"
 	case errorsOauthTokenExchangeFailed = "errors.oauth.tokenExchangeFailed"
+	case mediaUploadFailedTitle = "mediaUpload.failed.title"
+	case mediaUploadFailureTooLarge = "mediaUpload.failure.tooLarge"
+	case mediaUploadUploadingPercent = "mediaUpload.uploading.percent"
+	case mediaUploadUploadingSizes = "mediaUpload.uploading.sizes"
+	case mediaUploadUploadingTitle = "mediaUpload.uploading.title"
 	case offlineDownloadPartialFailure = "offlineDownload.partialFailure"
 	case offlineDownloadProgress = "offlineDownload.progress"
 	case offlineDownloadResumable = "offlineDownload.resumable"
@@ -131,6 +153,26 @@ enum CatalogFormat: String, CaseIterable {
 
 	static func errorsOauthTokenExchangeFailed(status: Int) -> String {
 		String(format: errorsOauthTokenExchangeFailed.format, String(status))
+	}
+
+	static func mediaUploadFailedTitle(fileName: String) -> String {
+		String(format: mediaUploadFailedTitle.format, fileName)
+	}
+
+	static func mediaUploadFailureTooLarge(limit: String) -> String {
+		String(format: mediaUploadFailureTooLarge.format, limit)
+	}
+
+	static func mediaUploadUploadingPercent(percentage: Int) -> String {
+		String(format: mediaUploadUploadingPercent.format, String(percentage))
+	}
+
+	static func mediaUploadUploadingSizes(sent: String, total: String) -> String {
+		String(format: mediaUploadUploadingSizes.format, sent, total)
+	}
+
+	static func mediaUploadUploadingTitle(fileName: String) -> String {
+		String(format: mediaUploadUploadingTitle.format, fileName)
 	}
 
 	static func offlineDownloadPartialFailure(failed: Int, total: Int) -> String {
