@@ -16,17 +16,23 @@ data class SharedMediaFile(
 			"audio/x-m4a",
 			"audio/m4a",
 			"audio/mp4a-latm",
+			"audio/x-m4b",
+			"audio/m4b",
 			"video/mp4",
+			"video/x-m4v",
 		)
 
-		private val MEDIA_EXTENSIONS = setOf(".epub", ".mp3", ".m4a", ".mp4")
+		private val MEDIA_EXTENSIONS = setOf(".epub", ".mp3", ".m4a", ".m4b", ".mp4", ".m4v")
 
 		private val EXTENSION_FOR_TYPE = mapOf(
 			"application/epub+zip" to ".epub",
 			"audio/mp4" to ".m4a",
 			"audio/x-m4a" to ".m4a",
 			"audio/m4a" to ".m4a",
+			"audio/x-m4b" to ".m4b",
+			"audio/m4b" to ".m4b",
 			"video/mp4" to ".mp4",
+			"video/x-m4v" to ".m4v",
 		)
 
 		fun of(uri: String, displayName: String?, mimeType: String?, byteLength: Long?): SharedMediaFile? {

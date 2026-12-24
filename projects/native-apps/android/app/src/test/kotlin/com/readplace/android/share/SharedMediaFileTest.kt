@@ -55,4 +55,20 @@ class SharedMediaFileTest {
 		assertEquals(5L, SharedMediaFile.of("content://f/a", "a.mp3", null, byteLength = 5)?.byteLength)
 		assertNull(SharedMediaFile.of("content://f/a", "a.mp3", null, byteLength = null)?.byteLength)
 	}
+
+	@Test
+	fun `an M4V or M4B file is a media file by type or by extension`() {
+		assertEquals("clip.bin", nameOf("clip.bin", "video/x-m4v"))
+		assertEquals("book.bin", nameOf("book.bin", "audio/x-m4b"))
+		assertEquals("book.bin", nameOf("book.bin", "audio/m4b"))
+		assertEquals("clip.M4V", nameOf("clip.M4V", "application/octet-stream"))
+		assertEquals("book.m4b", nameOf("book.m4b", null))
+	}
+
+	@Test
+	fun `a nameless M4V or M4B file gets its own extension`() {
+		assertEquals("clip.m4v", nameOf("clip", "video/x-m4v"))
+		assertEquals("book.m4b", nameOf("book", "audio/x-m4b"))
+		assertEquals("book.m4b", nameOf("book", "audio/m4b"))
+	}
 }

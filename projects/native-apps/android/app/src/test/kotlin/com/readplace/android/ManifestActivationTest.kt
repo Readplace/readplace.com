@@ -227,7 +227,10 @@ class ManifestActivationTest {
 			"audio/x-m4a",
 			"audio/m4a",
 			"audio/mp4a-latm",
+			"audio/x-m4b",
+			"audio/m4b",
 			"video/mp4",
+			"video/x-m4v",
 		)
 
 		assertEquals(emptyList<String>(), offered.filterNot { shareActivityHandles("android.intent.action.SEND", it) })
