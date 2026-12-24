@@ -8,6 +8,7 @@ import {
 	pageHostUrl,
 	stripRedirectAddedParams,
 	unwrapWrapperUrl,
+	waybackCaptureOriginalOf,
 	wrapperFamilyOf,
 } from "./wrapper-url";
 
@@ -574,5 +575,37 @@ describe("isUnlockableTrackerUrl", () => {
 		"not a url",
 	])("keeps %s off the unlocker", (url) => {
 		expect(isUnlockableTrackerUrl(url)).toBe(false);
+	});
+});
+
+describe("waybackCaptureOriginalOf", () => {
+	const ORIGINAL = "https://news.example/story";
+	const QUERIED = "https://news.example/w/index.php?title=Story_(novel)&note=a%20b&at=10%3A30";
+
+	it.each([
+		{ label: "a full timestamp", url: `https://web.archive.org/web/20250925144454/${ORIGINAL}`, original: ORIGINAL },
+		{ label: "a partial timestamp", url: `https://web.archive.org/web/2025/${ORIGINAL}`, original: ORIGINAL },
+		{ label: "an if_ capture", url: `https://web.archive.org/web/20250925144454if_/${ORIGINAL}`, original: ORIGINAL },
+		{ label: "an fr_ capture", url: `https://web.archive.org/web/20250925144454fr_/${ORIGINAL}`, original: ORIGINAL },
+		{ label: "an id_ capture whose address has a query", url: `https://web.archive.org/web/20250925144454id_/${QUERIED}`, original: QUERIED },
+		{ label: "an alternate Wayback host", url: `https://wayback.archive.org/web/20250925144454/${ORIGINAL}`, original: ORIGINAL },
+		{ label: "a collapsed scheme", url: "https://web.archive.org/web/20250925144454/https:/news.example/story", original: ORIGINAL },
+	])("names the archived address of $label", ({ url, original }) => {
+		expect(waybackCaptureOriginalOf(url)).toBe(original);
+	});
+
+	it.each([
+		{ label: "a Save Page Now URL", url: `https://web.archive.org/save/${ORIGINAL}` },
+		{ label: "a capture without a timestamp", url: `https://web.archive.org/web/${ORIGINAL}` },
+		{ label: "a calendar", url: `https://web.archive.org/web/*/${ORIGINAL}` },
+		{ label: "a year calendar", url: `https://web.archive.org/web/2025*/${ORIGINAL}` },
+		{ label: "an asset capture", url: `https://web.archive.org/web/20250925144454im_/${ORIGINAL}` },
+		{ label: "a capture of something that is not an address", url: "https://web.archive.org/web/20250925144454/story" },
+		{ label: "an archive.today capture", url: `https://archive.ph/20250925144454/${ORIGINAL}` },
+		{ label: "a lookalike host", url: `https://web.archive.org.evil.example/web/20250925144454/${ORIGINAL}` },
+		{ label: "an ordinary page", url: ORIGINAL },
+		{ label: "text that is not a URL", url: "not a url" },
+	])("names nothing for $label", ({ url }) => {
+		expect(waybackCaptureOriginalOf(url)).toBeUndefined();
 	});
 });

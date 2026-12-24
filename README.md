@@ -42,6 +42,8 @@ The defence is to stop trusting the origin once an article exists: re-crawls and
 
 Claiming a destination that failed to load means a claim can land before any content has been seen — an attacker can point at a victim URL that blocks the crawler and take the claim without ever serving a page. The trade is deliberate, and it doesn't move the defence: what a claim decides is *where content comes from*, and that answer is always the destination.
 
+There is one exception. A saved link whose own redirect ends on a Wayback Machine capture may show that capture, but only on that link's own article and only as its first content. The article for the archived address is never touched, and once the capture is shown, pointing the link elsewhere does not replace it.
+
 ---
 
 ## AI in the loop

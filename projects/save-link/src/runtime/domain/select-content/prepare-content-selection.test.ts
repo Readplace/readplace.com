@@ -552,6 +552,172 @@ describe("initPrepareContentSelection", () => {
 		expect(verify).toHaveBeenCalledTimes(1);
 	});
 
+	describe("a saved link whose own redirect ends on a Wayback capture of another address", () => {
+		const ARCHIVED = "https://news.example/story";
+		const CAPTURE = `https://web.archive.org/web/20250925144454/${ARCHIVED}`;
+		const FAILED = { kind: "failed", reason: { kind: "not-found", httpStatus: 404 } } as const;
+		const failedArticle = (overrides: Partial<Article> = {}) => article({ crawl: FAILED, summary: { kind: "skipped" }, ...overrides });
+		const refusingVerifier = () => jest.fn<ReturnType<Dependencies["verifyWrapperSource"]>, Parameters<Dependencies["verifyWrapperSource"]>>().mockResolvedValue(undefined);
+		const judgeAnswering = (decision: ContentDecision) => jest.fn<ReturnType<Dependencies["selectMostCompleteContent"]>, Parameters<Dependencies["selectMostCompleteContent"]>>().mockResolvedValue(decision);
+		const NONE: ContentDecision = { kind: "none", reason: "Nothing reads as the article" };
+
+		function from(sourceUrl: string, tier: TierSource["tier"] = "tier-1", id = "followed"): VerifiedTierSource {
+			const followed = source(tier, id, { html: `<p>Body of ${id}</p>` });
+			followed.metadata.sourceUrl = sourceUrl;
+			return followed;
+		}
+
+		it("lets the judge select the capture as the link's first content", async () => {
+			const verify = refusingVerifier();
+			const select = judgeAnswering({ kind: "winner", candidateId: cid("followed"), reason: "The archived story" });
+			const { prepare } = setup({ loadArticle: async () => failedArticle(), listAvailableTierSources: async () => [from(CAPTURE)], selectMostCompleteContent: select, verifyWrapperSource: verify });
+
+			const result = await prepare({ url: URL, candidates: [{ tier: "tier-1", id: cid("followed") }] });
+
+			expect(select).toHaveBeenCalledTimes(1);
+			expect(result).toMatchObject({ outcome: "selected", selectionRule: "judge", originalUrl: URL });
+			expect(result.selected?.metadata).toMatchObject({ id: "followed", originalUrl: URL, sourceUrl: CAPTURE });
+			expect(verify).not.toHaveBeenCalled();
+		});
+
+		it("fails the save when the judge finds the capture unreadable", async () => {
+			const select = judgeAnswering(NONE);
+			const { prepare } = setup({ loadArticle: async () => failedArticle(), listAvailableTierSources: async () => [from(CAPTURE)], selectMostCompleteContent: select, verifyWrapperSource: refusingVerifier() });
+
+			const result = await prepare({ url: URL });
+
+			expect(select).toHaveBeenCalledTimes(1);
+			expect(result).toMatchObject({ outcome: "no-readable", ownCaptureFailed: false });
+		});
+
+		it("falls back to the capture when the judge's provider rejects the request", async () => {
+			const rejectingJudge = initSelectMostCompleteContent({ createChatCompletion: async () => { throw Object.assign(new Error("bad request"), { status: 400 }); }, logger: noopLogger, deepseekCallFailedLog: noopLogger }).selectMostCompleteContent;
+			const prepare = initPrepareContentSelection({
+				...setup({ loadArticle: async () => failedArticle(), listAvailableTierSources: async () => [from(CAPTURE)], verifyWrapperSource: refusingVerifier() }).deps,
+				judge: initJudgeUnderLedger({ selectMostCompleteContent: rejectingJudge, runMeteredLeg: initRunMeteredLeg({ ...initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: () => false, now: () => new Date(NOW) }), logger: noopLogger, now: () => new Date(NOW) }), claimTtlMs: 60_000, heldClaim: "wait-for-holder" }),
+			});
+
+			const result = await prepare({ url: URL, saveAttemptId: FRESH, claimId: "message-1", mode: "save" });
+
+			expect(result).toMatchObject({ outcome: "selected", selectionRule: "provider-rejected-fallback" });
+			expect(result.selected?.metadata.id).toBe("followed");
+		});
+
+		it.each([
+			{ label: "a reader's capture claims the Wayback source", candidate: from(CAPTURE, "tier-0") },
+			{ label: "an archive candidate claims the Wayback source", candidate: from(CAPTURE, "tier-2") },
+			{ label: "the redirect ended on an archive.today short id", candidate: from(ARCHIVE) },
+			{ label: "the redirect ended on an archive.today capture", candidate: from(`https://archive.ph/20250925144454/${ARCHIVED}`) },
+			{ label: "the Wayback address names no capture", candidate: from(`https://web.archive.org/web/${ARCHIVED}`) },
+			{ label: "the archived address is itself a wrapper", candidate: from("https://web.archive.org/web/20250925144454/https://apple.news/AbxPgQQdpQSy-ERx2g-kQZA") },
+			{ label: "the row is pinned to a display address", candidate: from(CAPTURE), row: { contentSelection: { displayUrl: ARCHIVED } } },
+			{ label: "the row is pinned to a content source", candidate: from(CAPTURE), row: { contentSelection: { contentSourceUrl: CAPTURE } } },
+			{ label: "the row is keyed on another address than its original", candidate: from(CAPTURE), row: { url: "https://example.com/other" } },
+			{ label: "the article holds a canonical hash", candidate: from(CAPTURE), row: { freshness: { contentFetchedAt: NOW, canonicalContentHash: "committed-hash" } } },
+			{ label: "the article is ready", candidate: from(CAPTURE), row: { crawl: { kind: "ready" } } },
+			{ label: "the article holds a content location", candidate: from(CAPTURE), row: { contentSelection: { contentLocation: "s3://content/committed.html" } } },
+		] satisfies { label: string; candidate: VerifiedTierSource; row?: Partial<Article> }[])("still asks the verifier, which refuses it, when $label", async ({ candidate, row }) => {
+			const verify = refusingVerifier();
+			const loaded = failedArticle(row);
+			const { prepare } = setup({ loadArticle: async () => loaded, listAvailableTierSources: async () => [candidate], verifyWrapperSource: verify });
+
+			const result = await prepare({ url: loaded.url });
+
+			expect(verify).toHaveBeenCalledTimes(1);
+			expect(result).toMatchObject({ sources: [], outcome: "no-readable" });
+		});
+
+		it("serves the reader's own capture without the judge when a followed capture is also stored", async () => {
+			const select = judgeAnswering(NONE);
+			const { prepare } = setup({ loadArticle: async () => failedArticle(), listAvailableTierSources: async () => [from(CAPTURE), source("tier-0", "capture")], selectMostCompleteContent: select, verifyWrapperSource: refusingVerifier() });
+
+			const result = await prepare({ url: URL, candidates: [{ tier: "tier-0", id: cid("capture") }] });
+
+			expect(select).not.toHaveBeenCalled();
+			expect(result).toMatchObject({ outcome: "selected", selectionRule: "first-capture" });
+			expect(result.selected?.metadata.id).toBe("capture");
+		});
+
+		it.each([
+			{ label: "blank", capture: blankCapture() },
+			{ label: "automatic", capture: automaticCapture() },
+		])("keeps the followed capture beside a reader capture that is $label", async ({ capture }) => {
+			const { prepare } = setup({ loadArticle: async () => failedArticle(), listAvailableTierSources: async () => [from(CAPTURE), capture], selectMostCompleteContent: judgeAnswering({ kind: "winner", candidateId: cid("followed"), reason: "The archived story" }), verifyWrapperSource: refusingVerifier() });
+
+			const result = await prepare({ url: URL });
+
+			expect(result.outcome).toBe("selected");
+			expect(result.selected?.metadata.id).toBe("followed");
+		});
+
+		describe("once the capture is shown", () => {
+			function shown(): VerifiedTierSource {
+				const committed = from(CAPTURE, "tier-1", "shown");
+				committed.metadata.attemptId = SaveAttemptIdSchema.parse("earlier");
+				return committed;
+			}
+			const showing = (committed: VerifiedTierSource) => article({
+				contentSelection: { revision: 1, tier: committed.tier, candidateId: committed.metadata.id, contentLocation: "s3://content/shown.html" },
+				freshness: { contentFetchedAt: NOW, canonicalContentHash: computeCanonicalContentHash(committed.html) },
+			});
+			const judgePreferring = (id: string) => jest.fn<ReturnType<Dependencies["selectMostCompleteContent"]>, Parameters<Dependencies["selectMostCompleteContent"]>>()
+				.mockImplementation(async ({ candidates }) => {
+					const chosen = candidates.find((candidate) => candidate.id === id) ?? candidates[0];
+					return { kind: "winner", candidateId: cid(chosen.id), reason: "Preferred" };
+				});
+
+			it.each([
+				{ label: "an ordinary page", mode: "refresh", sourceUrl: "https://elsewhere.example/page", select: judgePreferring("fresh") },
+				{ label: "an ordinary page", mode: "recrawl", sourceUrl: "https://elsewhere.example/page", select: judgePreferring("fresh") },
+				{ label: "an ordinary page the judge rejects", mode: "refresh", sourceUrl: "https://elsewhere.example/page", select: judgeAnswering(NONE) },
+				{ label: "an ordinary page the judge rejects", mode: "recrawl", sourceUrl: "https://elsewhere.example/page", select: judgeAnswering(NONE) },
+				{ label: "another capture", mode: "recrawl", sourceUrl: "https://web.archive.org/web/20260101000000/https://elsewhere.example/page", select: judgePreferring("fresh") },
+			] as const)("keeps it on a $mode after the link is pointed at $label", async ({ mode, sourceUrl, select }) => {
+				const committed = shown();
+				const { prepare } = setup({ loadArticle: async () => showing(committed), listAvailableTierSources: async () => [committed, from(sourceUrl, "tier-1", "fresh")], selectMostCompleteContent: select });
+
+				const result = await prepare({ url: URL, mode, candidates: [{ tier: "tier-1", id: cid("fresh") }] });
+
+				expect(result.outcome).toBe("retained");
+				expect(result.selected?.metadata.id).toBe("shown");
+				expect(result.sources.map((kept) => kept.metadata.id)).toEqual(["shown"]);
+			});
+
+			it("reports a recrawl whose fetch answered an error", async () => {
+				const committed = shown();
+				const { prepare } = setup({ loadArticle: async () => showing(committed), listAvailableTierSources: async () => [committed, notFoundLive()] });
+
+				const result = await prepare({ url: URL, mode: "recrawl", candidates: [{ tier: "tier-1", id: cid("not-found") }] });
+
+				expect(result).toMatchObject({ outcome: "retained", selectionRule: "live-error-retained", liveErrorExcludedIds: ["not-found"] });
+				expect(result.selected?.metadata.id).toBe("shown");
+			});
+
+			it("still judges a reader's tapped capture against it", async () => {
+				const committed = shown();
+				const select = judgePreferring("capture");
+				const { prepare } = setup({ loadArticle: async () => showing(committed), listAvailableTierSources: async () => [committed, source("tier-0", "capture")], selectMostCompleteContent: select });
+
+				const result = await prepare({ url: URL, candidates: [{ tier: "tier-0", id: cid("capture") }] });
+
+				expect(select.mock.calls[0]?.[0].candidates.map((candidate) => candidate.id)).toEqual(["shown", "capture"]);
+				expect(result.outcome).toBe("selected");
+				expect(result.selected?.metadata.id).toBe("capture");
+			});
+
+			it("still lets a fresh page replace an ordinary archive copy of the row's own address", async () => {
+				const committed = from(`https://web.archive.org/web/20250925144454/${URL}`, "tier-2", "archive-copy");
+				committed.metadata.attemptId = SaveAttemptIdSchema.parse("earlier");
+				const { prepare } = setup({ loadArticle: async () => showing(committed), listAvailableTierSources: async () => [committed, from(URL, "tier-1", "fresh")], selectMostCompleteContent: judgePreferring("fresh") });
+
+				const result = await prepare({ url: URL, mode: "recrawl", candidates: [{ tier: "tier-1", id: cid("fresh") }] });
+
+				expect(result.outcome).toBe("selected");
+				expect(result.selected?.metadata.id).toBe("fresh");
+			});
+		});
+	});
+
 	const APPLE = "https://apple.news/AbxPgQQdpQSy-ERx2g-kQZA";
 
 	it("selects a live candidate fetched from an Apple News link that is its own original", async () => {

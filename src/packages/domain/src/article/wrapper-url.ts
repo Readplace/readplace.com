@@ -155,14 +155,18 @@ function waybackLatestCaptureOf(rawInner: string): UnwrappedUrl | undefined {
 	return inner === undefined ? undefined : { url: inner, contentSourceUrl: `${WAYBACK_ORIGIN}/web/${inner}` };
 }
 
+function waybackCapturedInnerOf(path: string): string | undefined {
+	const stamped = WAYBACK_STAMPED_PATH.exec(path);
+	return stamped !== null && WAYBACK_CAPTURE_TIMESTAMP.test(stamped[1]) ? stamped[2] : undefined;
+}
+
 function unwrapWayback(parsed: URL): UnwrappedUrl | undefined {
 	const path = pathWithQuery(parsed);
+	const capturedInner = waybackCapturedInnerOf(path);
+	if (capturedInner !== undefined) return captureOf({ rawInner: capturedInner, contentSourceUrl: `${WAYBACK_ORIGIN}${path}` });
 	const stamped = WAYBACK_STAMPED_PATH.exec(path);
 	if (stamped !== null) {
 		const [, timestamp, rawInner] = stamped;
-		if (WAYBACK_CAPTURE_TIMESTAMP.test(timestamp)) {
-			return captureOf({ rawInner, contentSourceUrl: `${WAYBACK_ORIGIN}${path}` });
-		}
 		if (WAYBACK_ASSET_TIMESTAMP.test(timestamp)) return undefined;
 		if (WAYBACK_CALENDAR_TIMESTAMP.test(timestamp)) return waybackLatestCaptureOf(rawInner);
 	}
@@ -317,6 +321,13 @@ export function unwrapWrapperUrl(url: string): UnwrappedUrl {
 	const springerViewedArticle = springerViewedArticleOf(parsed);
 	if (springerViewedArticle !== undefined) return { url: springerViewedArticle.href };
 	return { url };
+}
+
+export function waybackCaptureOriginalOf(url: string): string | undefined {
+	const parsed = parseHttpUrl(url);
+	if (parsed === undefined || !WAYBACK_HOSTS.has(hostnameOf(parsed))) return undefined;
+	const capturedInner = waybackCapturedInnerOf(pathWithQuery(parsed));
+	return capturedInner === undefined ? undefined : normaliseInnerUrl(capturedInner);
 }
 
 export function stripRedirectAddedParams(params: { wrapperUrl: string; targetUrl: string }): string {

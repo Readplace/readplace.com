@@ -179,6 +179,7 @@ export {
 	stripRedirectAddedParams,
 	isSubstackVersionedRedirect,
 	unwrapWrapperUrl,
+	waybackCaptureOriginalOf,
 	wrapperFamilyOf,
 	type UnwrappedUrl,
 	type WrapperFamily,

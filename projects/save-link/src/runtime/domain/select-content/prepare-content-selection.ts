@@ -15,6 +15,7 @@ import { chooseTiedCandidate } from "./resolve-tie";
 import { canonicalSupersedes } from "./canonical-supersedes";
 import { refreshRefusalFor } from "./refresh-refusal";
 import { bodiesAreNearIdentical } from "./near-identical-bodies";
+import { awaitsFirstContentUnpinned, competitorsBesideFollowedCapture, followsOwnLinkToWaybackCapture } from "./followed-wayback-capture";
 import { addsPdfPageImages } from "./pdf-page-images";
 import { COMPARISON_COMPLETED } from "./comparison-log";
 import { computeCanonicalContentHash } from "../generate-summary/compute-canonical-content-hash";
@@ -74,9 +75,12 @@ function loneBodyOf(params: { isFirstContent: boolean; sources: readonly Verifie
 	return only !== undefined && others.length === 0 && (params.sources.length === 1 || !only.some((source) => isTapCapture(source.metadata))) ? only : undefined;
 }
 
+function isReadersCapture(source: VerifiedTierSource): boolean {
+	return isTapCapture(source.metadata) && !isWrapperUrl(source.metadata.sourceUrl) && candidateIsReadable(source);
+}
+
 function isOwnFreshCapture(params: { source: VerifiedTierSource; saveAttemptId: SaveAttemptId }): boolean {
-	const { metadata } = params.source;
-	return isTapCapture(metadata) && metadata.attemptId === params.saveAttemptId && !isWrapperUrl(metadata.sourceUrl) && candidateIsReadable(params.source);
+	return params.source.metadata.attemptId === params.saveAttemptId && isReadersCapture(params.source);
 }
 
 function directResourcesOf(params: { sources: readonly VerifiedTierSource[]; saveAttemptId: SaveAttemptId }): VerifiedTierSource[] {
@@ -180,7 +184,12 @@ export function initPrepareContentSelection(deps: {
 		const originalUrl = await deps.resolveOriginalUrl(url);
 		const canonical = expected?.candidateId && expected.tier ? { id: expected.candidateId, tier: expected.tier } : undefined;
 		const loaded = await deps.listAvailableTierSources(url, { candidates, canonical });
-		const verified: VerifiedTierSource[] = [];
+		const admitted: VerifiedTierSource[] = [];
+		const awaitsFirstContent = awaitsFirstContentUnpinned({ article, url, originalUrl });
+		const isFollowedFirstContent = (source: { tier: VerifiedTierSource["tier"]; metadata: CandidateProvenance }) =>
+			awaitsFirstContent && source.tier === "tier-1" && followsOwnLinkToWaybackCapture(source.metadata);
+		const isFreshLiveError = ({ metadata }: VerifiedTierSource) =>
+			metadata.kind === "live" && metadata.attemptId === saveAttemptId && answeredWithError(metadata.httpStatus);
 		const directContentUnpinned = expected?.contentSourceUrl === undefined || expected.directContentBeforePin === true;
 		const legacyDirectTier = !isWrapperUrl(originalUrl) && expected?.candidateId === undefined && directContentUnpinned && expected?.tier !== "tier-2" &&
 			article.freshness.canonicalContentHash !== undefined &&
@@ -202,12 +211,13 @@ export function initPrepareContentSelection(deps: {
 			if (!committedUnderOwnLink && canonicalIdentityOf(metadata.originalUrl) !== canonicalIdentityOf(originalUrl)) continue;
 			if (createHash("sha256").update(source.evaluationHtml ?? source.html).digest("hex") !== metadata.contentHash) continue;
 			if (metadata.kind !== KIND_BY_TIER[source.tier]) continue;
-			if (metadata.id !== canonical?.id && (metadata.kind === "wrapper" || (isWrapperUrl(metadata.sourceUrl) && canonicalIdentityOf(metadata.sourceUrl) !== canonicalIdentityOf(originalUrl)))) {
+			if (metadata.id !== canonical?.id && !isFollowedFirstContent({ tier: source.tier, metadata }) && (metadata.kind === "wrapper" || (isWrapperUrl(metadata.sourceUrl) && canonicalIdentityOf(metadata.sourceUrl) !== canonicalIdentityOf(originalUrl)))) {
 				const verified = await deps.verifyWrapperSource({ articleUrl: url, sourceUrl: metadata.sourceUrl, claimedOriginalUrl: metadata.originalUrl });
 				if (verified === undefined) continue;
 			}
-			verified.push({ ...source, metadata });
+			admitted.push({ ...source, metadata });
 		}
+		const verified = competitorsBesideFollowedCapture({ sources: admitted, canonicalId: canonical?.id, isFollowedFirstContent, isReadersCapture, isFreshLiveError });
 		const unverifiedLegacySource = loaded.some((source) => source.tier === expected?.tier && source.metadata.id === undefined && source.metadata.sourceUrl !== undefined && isWrapperUrl(source.metadata.sourceUrl));
 		const legacyDirectSource = loaded.find((source) => source.tier === legacyDirectTier && source.metadata.id === undefined);
 		let legacyCanonicalWithheld = false;
@@ -233,7 +243,7 @@ export function initPrepareContentSelection(deps: {
 			};
 		}
 		const liveErrorExcludedIds = previous === undefined ? [] : verified
-			.filter((source) => source !== previous && source.metadata.kind === "live" && source.metadata.attemptId === saveAttemptId && answeredWithError(source.metadata.httpStatus))
+			.filter((source) => source !== previous && isFreshLiveError(source))
 			.map((source) => source.metadata.id);
 		const sources = liveErrorExcludedIds.length === 0 ? verified : verified.filter((source) => !liveErrorExcludedIds.includes(source.metadata.id));
 		const liveErrorRetained = liveErrorExcludedIds.length > 0 && sources.length === 1 ? previous : undefined;
