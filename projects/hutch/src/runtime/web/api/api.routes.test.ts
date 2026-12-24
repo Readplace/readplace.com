@@ -16,6 +16,7 @@ import { initReadabilityParser, readabilityAdditions } from "@packages/article-p
 import { MinutesSchema } from "@packages/domain/article";
 import { DEFAULT_READLIST_SLUG, READLIST_LABEL_MAX_LENGTH, READLIST_MAX_PER_USER, type ReadlistSlug, ReadlistSlugSchema } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
+import type { AssignToReadlistOutcome } from "@packages/provider-contracts/article-store";
 
 import { SIREN_MEDIA_TYPE } from "./siren";
 import { parseReadlistUrl } from "../pages/readlist/readlist.url";
@@ -1623,6 +1624,32 @@ describe("Siren readlists", () => {
 		return body.properties.messages.map((message) => message.content.body);
 	}
 
+	it("saves into All and leaves out of the answer each readlist that would not take the article", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp({
+			...fixture,
+			articleStore: {
+				...fixture.articleStore,
+				saveReadlistArticle: async (params) =>
+					params.readlist === "work" ? { outcome: "readlist-gone" } : fixture.articleStore.saveReadlistArticle(params),
+			},
+		});
+		const { accessToken, hrefs } = await readerWithTwoReadlists(harness, { email: "readlists-save-refused@example.com" });
+
+		const nowhere = await saveThrough(harness, { accessToken, path: hrefs[WORK_LABEL], url: "https://example.com/filed-nowhere" });
+		const partly = await saveThrough(harness, {
+			accessToken, path: hrefs[WORK_LABEL], url: "https://example.com/filed-partly", readlists: [hrefs[RECIPES_LABEL]],
+		});
+
+		expect([nowhere.status, partly.status]).toEqual([201, 201]);
+		expect(messageBodies(nowhere.body)).toEqual(["Article saved", "Saved to 'All'"]);
+		expect(messageBodies(partly.body)).toEqual(["Article saved", "Saved to 'Recipes'"]);
+		expect(articleUrls((await readCollection(harness, { accessToken, path: "/queue" })).body)).toEqual([
+			"https://example.com/filed-partly",
+			"https://example.com/filed-nowhere",
+		]);
+	});
+
 	const IOS_BUILD_133 = "Readplace/133 CFNetwork/3860.700.1 Darwin/25.6.0";
 
 	it("redirects a retired-key address of a readlist the reader does not own to the mainline listing", async () => {
@@ -2846,6 +2873,73 @@ describe("Siren readlists", () => {
 			});
 
 			expect(answerOf(response)).toEqual(UNKNOWN_ARTICLE);
+		});
+
+		function refusingFilingInto(refusals: Record<string, AssignToReadlistOutcome>) {
+			const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+			return useApp({
+				...fixture,
+				articleStore: {
+					...fixture.articleStore,
+					assignSavedArticleToReadlist: async (params) => {
+						const outcome = refusals[params.readlist];
+						return outcome ? { outcome } : fixture.articleStore.assignSavedArticleToReadlist(params);
+					},
+				},
+			});
+		}
+
+		it.each([
+			{ why: "one readlist went away", refusals: { work: "readlist-gone", recipes: "not-in-source" }, answer: UNKNOWN_READLIST },
+			{ why: "the article left the listed readlist", refusals: { work: "not-in-source", recipes: "not-in-source" }, answer: UNKNOWN_ARTICLE },
+		] as const)("answers $answer.body.properties.code to an add-to-readlist that filed nowhere because $why", async ({ refusals, answer }) => {
+			const harness = refusingFilingInto(refusals);
+			const { accessToken, hrefs } = await readerWithTwoReadlists(harness, { email: "readlist-actions-add-refused@example.com" });
+			const url = "https://example.com/add-refused";
+			await saveThrough(harness, { accessToken, path: "/queue", url });
+			const entity = await entityListing(harness, { accessToken, path: "/queue", url });
+
+			const response = await submit(harness, {
+				accessToken,
+				action: actionNamed(entity, "add-to-readlist"),
+				body: { readlists: [hrefs[WORK_LABEL], hrefs[RECIPES_LABEL]] },
+			});
+
+			expect(answerOf(response)).toEqual(answer);
+		});
+
+		it("files into the readlists that remain when one an add-to-readlist names went away", async () => {
+			const harness = refusingFilingInto({ work: "readlist-gone" });
+			const { accessToken, hrefs } = await readerWithTwoReadlists(harness, { email: "readlist-actions-add-partly@example.com" });
+			const url = "https://example.com/add-partly";
+			await saveThrough(harness, { accessToken, path: "/queue", url });
+			const entity = await entityListing(harness, { accessToken, path: "/queue", url });
+
+			const response = await submit(harness, {
+				accessToken,
+				action: actionNamed(entity, "add-to-readlist"),
+				body: { readlists: [hrefs[WORK_LABEL], hrefs[RECIPES_LABEL]] },
+			});
+
+			expect(response.status).toBe(303);
+			expect(articleUrls((await readCollection(harness, { accessToken, path: hrefs[RECIPES_LABEL] })).body)).toEqual([url]);
+		});
+
+		it("files an article addressed through Hand Picked from its row in All", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const { accessToken, hrefs } = await readerWithTwoReadlists(harness, { email: "readlist-actions-add-picked@example.com" });
+			const url = "https://example.com/add-from-picked";
+			await saveThrough(harness, { accessToken, path: "/queue", url });
+			const action = actionNamed(await entityListing(harness, { accessToken, path: "/queue", url }), "add-to-readlist");
+
+			const response = await submit(harness, {
+				accessToken,
+				action: { ...action, href: `${action.href.split("?")[0]}?scope=hand-picked` },
+				body: { readlists: [hrefs[WORK_LABEL]] },
+			});
+
+			expect(response.status).toBe(303);
+			expect(articleUrls((await readCollection(harness, { accessToken, path: hrefs[WORK_LABEL] })).body)).toEqual([url]);
 		});
 
 		it("answers 404 unknown-article to an add-to-readlist or remove-from-readlist whose article id is malformed", async () => {

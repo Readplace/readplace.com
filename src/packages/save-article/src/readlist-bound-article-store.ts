@@ -31,13 +31,22 @@ export function bindArticleStoreToReadlist(
 	};
 }
 
+async function isSavedElsewhere(
+	deps: { listUserSavesForUrl: ListUserSavesForUrl },
+	article: { userId: UserId; url: string },
+): Promise<boolean> {
+	const found = await deps.listUserSavesForUrl(article);
+	if (found.length > 0) return true;
+	const foundAfterAnyMoveInFlight = await deps.listUserSavesForUrl(article);
+	return foundAfterAnyMoveInFlight.length > 0;
+}
+
 export function initPublishLinkDequeuedUnlessSavedElsewhere(deps: {
 	listUserSavesForUrl: ListUserSavesForUrl;
 	publishLinkDequeued: PublishLinkDequeued;
 }): PublishLinkDequeued {
 	return async ({ url, userId }) => {
-		const remaining = await deps.listUserSavesForUrl({ userId, url });
-		if (remaining.length > 0) return;
+		if (await isSavedElsewhere(deps, { userId, url })) return;
 		await deps.publishLinkDequeued({ url, userId });
 	};
 }
@@ -47,8 +56,7 @@ export function initDeleteArticleHighlightsUnlessSavedElsewhere(deps: {
 	deleteArticleHighlights: DeleteArticleHighlights;
 }): (params: { url: string; userId: UserId }) => Promise<void> {
 	return async ({ url, userId }) => {
-		const remaining = await deps.listUserSavesForUrl({ userId, url });
-		if (remaining.length > 0) return;
+		if (await isSavedElsewhere(deps, { userId, url })) return;
 		await deps.deleteArticleHighlights({ userId, url: ArticleResourceUniqueId.parse(url).value });
 	};
 }

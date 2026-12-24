@@ -32,7 +32,7 @@ async function userIdOf(harness: TestHarness) {
 }
 
 async function seedInto(harness: TestHarness, readlist: string, url: string) {
-	return harness.articleStore.saveReadlistArticle({
+	const result = await harness.articleStore.saveReadlistArticle({
 		userId: await userIdOf(harness),
 		readlist: ReadlistSlugSchema.parse(readlist),
 		url,
@@ -41,6 +41,8 @@ async function seedInto(harness: TestHarness, readlist: string, url: string) {
 		provenance: { kind: "web" },
 		savedAt: new Date(),
 	});
+	assert(result.outcome === "saved", "the seeded readlist must take the article");
+	return result;
 }
 
 function queueSlugs(doc: Document): (string | null)[] {
@@ -351,6 +353,31 @@ describe("POST /queue/queues/:slug/delete with a destination readlist", () => {
 			"https://example.com/moved",
 		]);
 		expect(queueSlugs(parse((await agent.get("/queue")).text))).toEqual(["~hand-picked", "default", destination]);
+	});
+
+	it("purges nothing when the destination went away while the articles were moving", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const harness = useApp({
+			...fixture,
+			articleStore: {
+				...fixture.articleStore,
+				moveReadlistArticles: async (params) => {
+					await fixture.articleStore.deleteReadlistDefinition({ userId: params.userId, slug: ReadlistSlugSchema.parse(params.to) });
+					return fixture.articleStore.moveReadlistArticles(params);
+				},
+			},
+		});
+		const agent = await loginAgent(harness.server, harness.auth);
+		const source = await createReadlist(agent, "New Readlist");
+		const destination = await createReadlist(agent, "New Readlist 2");
+		await seedInto(harness, source, "https://example.com/nowhere-to-go");
+
+		const response = await deleteReadlistMovingTo(agent, source, destination);
+
+		expect(response.status).toBe(303);
+		expect(response.headers.location).toBe("/queue?queue_error=unknown_readlist");
+		const kept = await harness.articleStore.findReadlistArticles({ userId: await userIdOf(harness), readlist: ReadlistSlugSchema.parse(source) });
+		expect(kept.articles.map((article) => article.url)).toEqual(["https://example.com/nowhere-to-go"]);
 	});
 
 	it("keeps the reader on the destination it moved the articles to when that is the readlist being viewed", async () => {

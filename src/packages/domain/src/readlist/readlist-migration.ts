@@ -1,3 +1,4 @@
+import type { ReaderReadlist } from "./reader-readlists";
 import { DEFAULT_READLIST_SLUG, type ReadlistSlug } from "./readlist-name.schema";
 
 export type ReadlistMigrationRejection = "unknown-readlist" | "same-readlist";
@@ -9,7 +10,7 @@ export type ReadlistMigrationDecision =
 export function decideReadlistMigration(params: {
 	from: ReadlistSlug;
 	to: ReadlistSlug;
-	readlists: readonly { slug: ReadlistSlug; label: string }[];
+	readlists: readonly ReaderReadlist[];
 }): ReadlistMigrationDecision {
 	if (params.from === DEFAULT_READLIST_SLUG) return { ok: false, reason: "unknown-readlist" };
 	if (params.to === DEFAULT_READLIST_SLUG) return { ok: false, reason: "unknown-readlist" };

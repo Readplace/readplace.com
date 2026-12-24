@@ -39,6 +39,7 @@ async function save(store: ReturnType<typeof initInMemoryArticleStore>, url: str
 		saveTrigger: "manual" as const,
 	};
 	await store.saveArticle(params);
+	await store.createReadlistDefinition({ userId, slug: named, label: "Cooking", createdAt: savedAt });
 	await store.saveReadlistArticle({ ...params, readlist: named });
 }
 

@@ -113,7 +113,13 @@ export interface FindArticlesResult {
 
 export type SaveArticle = (
 	params: SaveArticleParams,
-) => Promise<{ saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean; dispatchStored?: boolean }>;
+) => Promise<{
+	saved: SavedArticle;
+	createdUserArticle: boolean;
+	wroteUserArticle: boolean;
+	dispatchStored?: boolean;
+	notFiledInto: readonly ReadlistSlug[];
+}>;
 
 export class ArticlePurgedAfterRequest extends Error {
 	readonly url: string;
@@ -410,6 +416,7 @@ export interface ReadlistDefinitionData {
 	label: string;
 	createdAt: Date;
 	pinnedAt?: Date;
+	deletingAt?: Date;
 	filing?: ReadlistFiling;
 }
 
@@ -477,6 +484,12 @@ export type UnpinReadlistDefinition = (params: {
 	slug: ReadlistSlug;
 }) => Promise<{ unpinned: boolean }>;
 
+export type CloseReadlistDefinition = (params: {
+	userId: UserId;
+	slug: ReadlistSlug;
+	deletingAt: Date;
+}) => Promise<{ closed: boolean }>;
+
 export type DeleteReadlistDefinition = (params: {
 	userId: UserId;
 	slug: ReadlistSlug;
@@ -488,7 +501,10 @@ export interface SaveReadlistArticleParams extends Omit<SaveArticleParams, "save
 
 export type SaveReadlistArticle = (
 	params: SaveReadlistArticleParams,
-) => Promise<{ saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean }>;
+) => Promise<
+	| { outcome: "saved"; saved: SavedArticle; createdUserArticle: boolean; wroteUserArticle: boolean }
+	| { outcome: "readlist-gone" }
+>;
 
 export type SaveReadlistArticleAsRequested = (
 	params: SaveReadlistArticleParams & { requestedAt: Date },
@@ -593,19 +609,21 @@ export type MarkReadlistArticleViewed = (params: {
 	at: Date;
 }) => Promise<void>;
 
+export type AssignToReadlistOutcome = "assigned" | "already-there" | "not-in-source" | "readlist-gone";
+
 export type AssignSavedArticleToReadlist = (params: {
 	userId: UserId;
 	readlist: ReadlistSlug;
 	from: ReadlistSlug;
 	url: string;
 	savedAt: Date;
-}) => Promise<{ assigned: boolean }>;
+}) => Promise<{ outcome: AssignToReadlistOutcome }>;
 
 export type MoveReadlistArticles = (params: {
 	userId: UserId;
 	from: ReadlistSlug;
 	to: ReadlistSlug;
-}) => Promise<{ moved: number }>;
+}) => Promise<{ outcome: "moved" | "readlist-gone"; moved: number }>;
 
 export type ListUserSavesForUrl = (params: {
 	userId: UserId;

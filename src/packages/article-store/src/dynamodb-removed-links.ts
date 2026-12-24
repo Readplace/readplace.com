@@ -50,7 +50,7 @@ import {
 	canonicalRemovalKey,
 	decodeUserArticlePartition,
 	HIGHLIGHT_KEY_PREFIX,
-	readlistDefinitionKey,
+	readlistOpenCheck,
 	readlistPartitionValue,
 	removedLinkKey,
 	removedLinksPartition,
@@ -530,12 +530,7 @@ export function initDynamoDbRemovedLinks(deps: {
 				} : {}),
 			} },
 			{
-				ConditionCheck: {
-					TableName: deps.userArticlesTableName,
-					Key: { userId: params.userId, url: readlistDefinitionKey(readlist) },
-					ConditionExpression: "attribute_exists(#url)",
-					ExpressionAttributeNames: { "#url": "url" },
-				},
+				ConditionCheck: readlistOpenCheck({ tableName: deps.userArticlesTableName, userId: params.userId, readlist }),
 			},
 		];
 	};

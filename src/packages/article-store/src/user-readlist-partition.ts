@@ -87,6 +87,15 @@ export function readlistDefinitionKey(readlist: ReadlistSlug): string {
 	return `${READLIST_DEFINITION_KEY_PREFIX}${readlist}`;
 }
 
+export function readlistOpenCheck(params: { tableName: string; userId: UserId; readlist: ReadlistSlug }) {
+	return {
+		TableName: params.tableName,
+		Key: { userId: params.userId, url: readlistDefinitionKey(params.readlist) },
+		ConditionExpression: "attribute_exists(#url) AND attribute_not_exists(deletingAt)",
+		ExpressionAttributeNames: { "#url": "url" },
+	};
+}
+
 export function readlistFitOverridePrefix(readlist: ReadlistSlug): string {
 	return `${READLIST_FIT_OVERRIDE_KEY_PREFIX}${readlist}/`;
 }

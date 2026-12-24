@@ -5,7 +5,7 @@ import {
 	readerReadlists,
 	type ReadlistSlug,
 	DEFAULT_READLIST,
-	type ReadlistRef,
+	type ReaderReadlist,
 } from "@packages/domain/readlist";
 import type { ReadlistFilter } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
@@ -18,15 +18,15 @@ import { type ReadlistUrlState, parseReadlistUrl } from "./readlist.url";
 export interface ReadlistContext {
 	definitions: Awaited<ReturnType<ListReadlistDefinitions>>;
 	state: ReadlistUrlState;
-	activeReadlist: ReadlistRef;
-	readlists: readonly ReadlistRef[];
+	activeReadlist: ReaderReadlist;
+	readlists: readonly ReaderReadlist[];
 	activePurpose: string | undefined;
 	pinnedReadlists: readonly ReadlistSlug[];
 	home?: { slug: ReadlistSlug; entry: ReadlistSlug; targets: ReadonlyMap<ReadlistSlug, HomeReadlistPreference> };
 	sourceEligibility?: { slug: ReadlistSlug; eligible: boolean };
 }
 
-const MAINLINE_READLISTS: readonly ReadlistRef[] = [DEFAULT_READLIST];
+const MAINLINE_READLISTS: readonly ReaderReadlist[] = [DEFAULT_READLIST];
 
 export function readlistToFileInto(context: ReadlistContext): ReadlistSlug | undefined {
 	const { slug } = context.activeReadlist;

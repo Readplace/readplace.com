@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { DEFAULT_READLIST_SLUG, ReadlistSlugSchema } from "./readlist-name.schema";
 import {
 	DEFAULT_READLIST,
-	type ReadlistRef,
+	type ReaderReadlist,
 	readerReadlists,
 	readlistsHoldingArticle,
 } from "./reader-readlists";
 
-const WORK: ReadlistRef = { slug: ReadlistSlugSchema.parse("work"), label: "Work" };
-const RUST: ReadlistRef = { slug: ReadlistSlugSchema.parse("rust"), label: "Rust" };
+const WORK: ReaderReadlist = { slug: ReadlistSlugSchema.parse("work"), label: "Work", closing: false };
+const RUST: ReaderReadlist = { slug: ReadlistSlugSchema.parse("rust"), label: "Rust", closing: false };
 
 describe("readerReadlists", () => {
 	it("puts the built-in readlist first, then the reader's own in the order given", () => {
@@ -28,6 +28,10 @@ describe("readerReadlists", () => {
 	it("carries only slug and label, dropping any extra fields on the definitions", () => {
 		const withExtras = { slug: WORK.slug, label: WORK.label, createdAt: new Date(0) };
 		assert.deepEqual(readerReadlists([withExtras]), [DEFAULT_READLIST, WORK]);
+	});
+
+	it("says which readlist is being deleted", () => {
+		assert.deepEqual(readerReadlists([{ ...WORK, deletingAt: new Date(0) }, RUST]), [DEFAULT_READLIST, { ...WORK, closing: true }, RUST]);
 	});
 
 	it("marks a smart readlist and leaves a manual one unmarked", () => {

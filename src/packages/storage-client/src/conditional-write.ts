@@ -65,6 +65,10 @@ export function isTransactionConflict(error: unknown): boolean {
 
 const CONFLICT_RETRY_BASE_DELAY_MS = 50;
 
+export function conflictRetryDelayMs(attempt: number): number {
+	return Math.random() * CONFLICT_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
+}
+
 export type CancellationDecision<T> = { handled: true; value: T } | { handled: false };
 
 export type ConflictRetryOutcome<T> = { kind: "written" } | { kind: "decided"; value: T };
@@ -87,7 +91,7 @@ export async function transactWithConflictRetry<T>(p: {
 			if (decision.handled) return { kind: "decided", value: decision.value };
 			const conflicted = reasons.some((reason) => reason.Code === "TransactionConflict");
 			if (!conflicted || attempt >= p.maxAttempts) throw error;
-			await p.delay(Math.random() * CONFLICT_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1));
+			await p.delay(conflictRetryDelayMs(attempt));
 		}
 	}
 }

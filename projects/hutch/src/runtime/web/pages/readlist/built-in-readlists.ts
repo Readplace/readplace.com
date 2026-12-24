@@ -1,4 +1,4 @@
-import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, type ReadlistRef, type ReadlistSlug } from "@packages/domain/readlist";
+import { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE, type ReaderReadlist, type ReadlistRef, type ReadlistSlug } from "@packages/domain/readlist";
 import { hutchReadlist } from "@packages/translations/hutch-readlist";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import type { ReadlistUrlState } from "./readlist.url";
@@ -6,8 +6,8 @@ import type { ReadlistUrlState } from "./readlist.url";
 const { t } = readerTranslator(hutchReadlist);
 
 export { HandPickedScopeSchema, HAND_PICKED_SCOPE } from "@packages/domain/readlist";
-export function handPicked() {
-	return { slug: HAND_PICKED_SCOPE, label: t("handPicked.label") };
+export function handPicked(): ReaderReadlist {
+	return { slug: HAND_PICKED_SCOPE, label: t("handPicked.label"), closing: false };
 }
 export const HAND_PICKED_HREF = "/queue?scope=hand-picked";
 export const READER_HOME_HREF = "/queue?scope=home";

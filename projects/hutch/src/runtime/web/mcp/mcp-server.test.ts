@@ -2408,6 +2408,10 @@ describe("MCP readlist tools", () => {
 			},
 			message: "Verify your email",
 		},
+		{
+			outcome: { status: "readlist_not_found", readlist: work },
+			message: `No readlist with id ${work.id}. Call list_readlists`,
+		},
 	])("explains add_to_readlist refusal $outcome.status", async ({
 		outcome,
 		message,

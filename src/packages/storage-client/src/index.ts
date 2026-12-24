@@ -17,6 +17,7 @@ export { TransactGetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb"
 export {
 	writeIfCondition,
 	transactIfConditions,
+	conflictRetryDelayMs,
 	transactWithConflictRetry,
 	isTransactionConflict,
 	type CancellationDecision,

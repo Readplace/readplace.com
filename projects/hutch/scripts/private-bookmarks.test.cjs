@@ -5,6 +5,32 @@ const { bookmarkKey } = require("@packages/domain/article");
 const { DailySaveLimitExceeded } = require("@packages/provider-contracts/rate-limit");
 const { Logger, noopLogger } = require("@packages/logger");
 
+async function unresolvedLinkReplacesLeftoverRow({ store, put, get, saves, userId, save, now }) {
+	for (const readlist of ["leftover-source", "leftover-target"]) {
+		await put(saves, { userId, url: `readplace:queue-def/${readlist}`, queueSlug: readlist, createdAt: now().toISOString() });
+	}
+	for (const through of ["assignSavedArticleToReadlist", "moveReadlistArticles"]) {
+		const submittedUrl = `https://link.mail.beehiiv.com/ss/c/${through}`;
+		const target = { userId: `${userId}#queue/leftover-target`, url: bookmarkKey(userId, submittedUrl) };
+		await put(saves, { ...target, bookmarkTarget: "destination.invalid/earlier", submittedUrl, resolvedAt: now().toISOString(), resolvedAttempt: "earlier" });
+		const { saved } = await store.saveArticle({
+			...save, savedAt: now(), requestedAt: now(), url: submittedUrl, readlists: ["leftover-source"],
+			bookmark: { submittedUrl, attemptId: through, status: "pending" },
+		});
+		if (through === "moveReadlistArticles") {
+			assert.deepEqual(await store.moveReadlistArticles({ userId, from: "leftover-source", to: "leftover-target" }), { outcome: "moved", moved: 1 });
+			assert.equal(await store.findReadlistArticleById({ userId, readlist: "leftover-source", id: saved.id }), null);
+		} else {
+			assert.deepEqual(await store.assignSavedArticleToReadlist({
+				userId, url: submittedUrl, from: "leftover-source", readlist: "leftover-target", savedAt: now(),
+			}), { outcome: "assigned" });
+			assert.equal(await store.deleteReadlistArticle({ userId, readlist: "leftover-source", id: saved.id }), true);
+		}
+		assert.equal((await store.findReadlistArticleById({ userId, readlist: "leftover-target", id: saved.id })).url, submittedUrl);
+		assert.equal((await get(saves, target)).bookmark.attemptId, through);
+	}
+}
+
 module.exports = async function exercisePrivateBookmarks({ client, saves, articles, limits, put, get, now }) {
 	const store = initDynamoDbSavedArticleStore({ client, tableName: articles, userArticlesTableName: saves, rateLimitsTableName: limits, logger: Logger.from(noopLogger), now });
 	const queueKeys = initDynamoDbFindQueueRowKeys({ client, userArticlesTableName: saves });
@@ -22,23 +48,28 @@ module.exports = async function exercisePrivateBookmarks({ client, saves, articl
 		provenance: save.provenance, saveTrigger: save.saveTrigger, bookmarkCommitted: true };
 	const key = { userId, url: bookmarkKey(userId, submittedUrl) };
 	const outbox = { userId, url: "readplace:submission/first" };
-	const dailySaveCharge = { rule: { limit: 2, windowSeconds: 86400 }, windowStartSeconds: 86400, retryAfterSeconds: 1000 };
+	const dailySaveCharge = { rule: { limit: 3, windowSeconds: 86400 }, windowStartSeconds: 86400, retryAfterSeconds: 1000 };
 	const counter = { pk: `daily-saves#${userId}#86400` };
-	await assert.rejects(store.saveArticle({
-		...save, bookmark, submission, dailySaveCharge, url: submittedUrl, readlists: ["missing-list"],
-	}), { name: "TransactionCanceledException" });
-	assert.equal(await get(limits, counter), undefined);
-	assert.equal(await get(saves, key), undefined);
-	assert.equal(await get(saves, outbox), undefined);
+	const unfiled = { submittedUrl: submittedUrl + "-unfiled", attemptId: "unfiled", status: "pending" };
+	const unfiledKey = bookmarkKey(userId, unfiled.submittedUrl);
+	const savedInAll = await store.saveArticle({
+		...save, bookmark: unfiled, submission: { ...submission, url: unfiled.submittedUrl, saveAttemptId: unfiled.attemptId },
+		dailySaveCharge, url: unfiled.submittedUrl, readlists: ["missing-list"],
+	});
+	assert.deepEqual(savedInAll.notFiledInto, ["missing-list"]);
+	assert.equal((await get(limits, counter)).count, 1);
+	assert.deepEqual((await get(saves, { userId, url: unfiledKey })).bookmark, unfiled);
+	assert.equal(await get(saves, { userId: `${userId}#queue/missing-list`, url: unfiledKey }), undefined);
+	assert.equal(await store.deleteArticle(savedInAll.saved.id, userId), true);
 	const earlier = new Date(savedAt.getTime() - 1000);
 	await store.saveArticle({ ...save, dailySaveCharge, url, savedAt: earlier, requestedAt: earlier });
-	assert.equal((await get(limits, counter)).count, 1);
+	assert.equal((await get(limits, counter)).count, 2);
 	await put(saves, { userId, url: "readplace:queue-def/news", queueSlug: readlist, createdAt: now().toISOString() });
 	const { saved } = await store.saveArticle({
 		...save, bookmark, submission, dailySaveCharge, url: submittedUrl, readlists: [readlist],
 		personalPick: { attemptId: bookmark.attemptId, requestedAt: savedAt.toISOString() },
 	});
-	assert.equal((await get(limits, counter)).count, 2);
+	assert.equal((await get(limits, counter)).count, 3);
 	const refused = { ...bookmark, submittedUrl: submittedUrl + "-another", attemptId: "denied" };
 	await assert.rejects(store.saveArticle({
 		...save, bookmark: refused, dailySaveCharge, url: refused.submittedUrl,
@@ -70,7 +101,7 @@ module.exports = async function exercisePrivateBookmarks({ client, saves, articl
 	assert.equal((await store.findArticleById(saved.id, userId)).status, "read");
 	const result = await store.saveArticleAsRequested({ ...save, url, resolvingBookmark: bookmark });
 	assert.equal(result.saved.url, url);
-	assert.equal((await get(limits, counter)).count, 2);
+	assert.equal((await get(limits, counter)).count, 3);
 	assert.equal(await get(saves, outbox), undefined);
 	assert.equal((await get(saves, key)).bookmarkTarget, ArticleResourceUniqueId.parse(url).value);
 	assert.equal((await store.findArticleById(saved.id, userId)).url, url);
@@ -90,6 +121,7 @@ module.exports = async function exercisePrivateBookmarks({ client, saves, articl
 	assert.equal(await store.deleteArticle(another.saved.id, userId), true);
 	assert.equal(await get(saves, { userId, url: "readplace:submission/second" }), undefined);
 	assert.equal(await store.findArticleById(another.saved.id, userId), null);
+	await unresolvedLinkReplacesLeftoverRow({ store, put, get, saves, userId, save, now });
 	await store.deleteAllUserArticles(userId);
 	assert.equal(await get(saves, key), undefined);
 };

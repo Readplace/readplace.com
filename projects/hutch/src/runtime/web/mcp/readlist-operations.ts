@@ -52,12 +52,14 @@ export function initMcpReadlistOperations(deps: {
 				if (result.status !== "created" && result.status !== "exists") return result;
 				readlist = result.readlist;
 			}
-			const { assigned } = await deps.addArticleToReadlist({
+			const { outcome } = await deps.addArticleToReadlist({
 				userId,
 				readlist: readlist.id,
 				from: owned.readlist,
 				url: owned.article.url,
 			});
+			if (outcome === "not-in-source") return { status: "article_not_found" };
+			if (outcome === "readlist-gone") return { status: "readlist_not_found", readlist };
 			const membership = await deps.resolveReadlistMembership({
 				userId,
 				urls: [owned.article.url],
@@ -65,7 +67,7 @@ export function initMcpReadlistOperations(deps: {
 			const readlists = membership.get(owned.article.url);
 			assert(readlists, "membership must include each requested URL");
 			return {
-				status: assigned ? "filed" : "already_filed",
+				status: outcome === "assigned" ? "filed" : "already_filed",
 				readlist,
 				article: toMcpArticle(owned.article, readlists),
 			};
