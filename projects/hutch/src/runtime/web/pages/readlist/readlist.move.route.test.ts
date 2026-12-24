@@ -390,6 +390,23 @@ describe("POST /queue/:id/move", () => {
 			expect(await listedOn(agent, "/queue")).toEqual([articleId]);
 		});
 
+		it("tells the reader that new saves land in All once an article deleted from All lives on in another readlist", async () => {
+			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+			const agent = await loginAgent(harness.server, harness.auth);
+			const finance = await createReadlist(agent, "Finance");
+			const articleId = await saveArticle(agent, "https://example.com/compound-interest");
+			await fileInto(agent, { articleId, readlist: finance });
+
+			await agent.post(`/queue/${articleId}/delete`).type("form").send({}).expect(303);
+
+			expect(await listedOn(agent, "/queue?queue=default")).toEqual([]);
+			expect(await listedOn(agent, `/queue?queue=${finance}`)).toEqual([articleId]);
+			const all = await listing(agent, "/queue?queue=default");
+			expect(all.querySelector(".readlist__heading p")?.textContent).toBe(
+				"New saves land here, including newsletter links and imports",
+			);
+		});
+
 		it("copies the article back into All when a move back to All finds its All copy gone", async () => {
 			const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 			const agent = await loginAgent(harness.server, harness.auth);
@@ -509,7 +526,7 @@ describe("POST /queue/:id/move", () => {
 			};
 			expect(answers).toEqual([
 				{ ...refused, value: "   ", error: `Give the readlist a name of ${READLIST_LABEL_MAX_LENGTH} characters or fewer.` },
-				{ ...refused, value: "All", error: "Pick a name other than All, the readlist that holds every save." },
+				{ ...refused, value: "All", error: "Pick a name other than All, the readlist every new save goes to." },
 				{ ...refused, value: "finance", error: "You already have a readlist with that name, so pick another one." },
 			]);
 			expect(await readlistLabels(agent)).toEqual(["Hand Picked", "All", "Finance"]);
