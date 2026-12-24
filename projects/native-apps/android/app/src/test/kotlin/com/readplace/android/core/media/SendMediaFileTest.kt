@@ -396,21 +396,32 @@ class SendMediaFileTest {
 	}
 
 	@Test
-	fun `a 5xx to a confirm keeps the record, and the next run confirms first`() = runTest {
+	fun `a 5xx to a confirm keeps the time it was sent, and the next run asks for the state`() = runTest {
 		val scenario = Scenario()
-		scenario.confirms.clear()
-		scenario.confirms += Stub.json(502, "{}")
-		scenario.confirms += Stub.redirect("/queue")
+		scenario.confirms[0] = Stub.json(502, "{}")
+		scenario.states += Stub.redirect("/queue")
 		scenario.install()
 		val record = newRecord()
 
 		assertEquals(MediaRunResult.RetryLater, sender().run(record.id))
 		assertEquals(MediaUploadPhase.CONFIRMING, phaseOf(record))
-		assertNull(store.get(record.id)!!.confirmSentAt)
+		assertEquals(0L, store.get(record.id)!!.confirmSentAt)
 
 		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+		assertEquals(1, readplace.records("/upload/u1/received").size)
 		assertEquals(1, storage.records.size)
 		assertEquals(MediaUploadPhase.DONE, phaseOf(record))
+	}
+
+	@Test
+	fun `a 4xx to a confirm still forgets the time it was sent`() = runTest {
+		Scenario().apply { confirms[0] = Stub.json(422, MediaUploadFixtures.refusal("unreadable-audio", "Unreadable")) }.install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertEquals(MediaUploadPhase.FAILED, phaseOf(record))
+		assertNull(store.get(record.id)!!.confirmSentAt)
 	}
 
 	@Test
@@ -735,7 +746,7 @@ class SendMediaFileTest {
 		val record = stagedRecord(MediaUploadPhase.CONFIRMING, confirmSentAt = 0)
 		store.update(record.id) { it.copy(jobRuns = 7) }
 
-		assertEquals(MediaRunResult.RetryLater, sender().runAsJob(record.id))
+		assertEquals(MediaRunResult.Stopped, sender().runAsJob(record.id))
 		assertEquals(MediaUploadPhase.CONFIRMING, phaseOf(record))
 	}
 

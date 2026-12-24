@@ -34,7 +34,7 @@ class MediaUploads private constructor(context: Context) {
 		now = System::currentTimeMillis,
 		recordSave = UnseenSave(context.filesDir)::record,
 	) }
-	val sweep: MediaUploadSweep by lazy { MediaUploadSweep(store, api, scheduler::hasLiveHost) }
+	val sweep: MediaUploadSweep by lazy { MediaUploadSweep(store, api, scheduler::hasLiveHost, System::currentTimeMillis) }
 	val retry = MediaUploadRetry(store, scheduler::schedule)
 	val purge = MediaUploadPurge(
 		store = store,

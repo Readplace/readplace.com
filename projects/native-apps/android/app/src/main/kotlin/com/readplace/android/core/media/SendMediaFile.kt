@@ -14,6 +14,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+const val LOST_CONFIRM_WAIT_MILLIS = 60_000L
+
 sealed interface MediaRunResult {
 	data object Settled : MediaRunResult
 
@@ -50,7 +52,8 @@ class SendMediaFile(
 		val result = run(id)
 		if (result != MediaRunResult.RetryLater) return result
 		val counted = store.update(id) { it.copy(jobRuns = it.jobRuns + 1) } ?: return MediaRunResult.Stopped
-		return if (counted.jobRuns < MAX_RUNS) result else giveUp(id)
+		if (counted.jobRuns < MAX_RUNS) return result
+		return if (giveUp(id) == MediaRunResult.RetryLater) MediaRunResult.Stopped else MediaRunResult.Settled
 	}
 
 	private fun giveUp(id: MediaUploadId): MediaRunResult {
@@ -166,6 +169,7 @@ class SendMediaFile(
 		try {
 			api.confirmUpload(action)
 		} catch (refused: UploadRefused) {
+			if (refused.status >= SERVER_ERRORS) return MediaRunResult.RetryLater
 			val answered = store.update(sending.id) { it.copy(confirmSentAt = null) } ?: return MediaRunResult.Stopped
 			return afterRefusedConfirm(answered, refused, form, hadLostConfirm, stageAction, stagedAgain)
 		} catch (_: ApiError.Unauthorized) {
@@ -185,7 +189,6 @@ class SendMediaFile(
 		stageAction: SirenAction?,
 		stagedAgain: Boolean,
 	): MediaRunResult {
-		if (refused.status >= SERVER_ERRORS) return MediaRunResult.RetryLater
 		if (refused.status == UNAUTHORIZED) return fail(record.id, MediaUploadFailure.SIGN_IN_AGAIN)
 		if (refused.status == 409 && refused.code == NOT_RECEIVED) {
 			val stagedAt = record.stagedAt
@@ -327,7 +330,6 @@ class SendMediaFile(
 		const val UNAUTHORIZED = 401
 		const val SERVER_ERRORS = 500
 		const val FORM_LIFETIME_MILLIS = 60L * 60 * 1000
-		const val LOST_CONFIRM_WAIT_MILLIS = 60_000L
 		const val COUNT_CHUNK_BYTES = 64 * 1024
 	}
 }
