@@ -632,7 +632,7 @@ class SendMediaFileTest {
 		val record = newRecord()
 		assertTrue(store.claim(record.id))
 
-		assertEquals(MediaRunResult.Stopped, sender().run(record.id))
+		assertEquals(MediaRunResult.HeldByAnotherRun, sender().run(record.id))
 		assertEquals(0, storage.records.size)
 		store.release(record.id)
 
@@ -727,6 +727,19 @@ class SendMediaFileTest {
 		val removed = newRecord()
 		store.delete(removed.id)
 		assertEquals(MediaRunResult.Stopped, sender().runAsJob(removed.id))
+	}
+
+	@Test
+	fun `a run that finds the claim held says so, and is not counted against the retries`() = runTest {
+		Scenario().install()
+		val record = newRecord()
+		store.claim(record.id)
+
+		assertEquals(MediaRunResult.HeldByAnotherRun, sender().runAsJob(record.id))
+		assertEquals(MediaRunResult.HeldByAnotherRun, sender().runUntilSettled(record.id) { true })
+
+		assertEquals(0, store.get(record.id)!!.jobRuns)
+		assertEquals(0L, testScheduler.currentTime)
 	}
 
 	@Test

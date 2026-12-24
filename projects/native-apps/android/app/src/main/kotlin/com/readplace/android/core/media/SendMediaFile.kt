@@ -22,6 +22,8 @@ sealed interface MediaRunResult {
 	data object RetryLater : MediaRunResult
 
 	data object Stopped : MediaRunResult
+
+	data object HeldByAnotherRun : MediaRunResult
 }
 
 class SendMediaFile(
@@ -63,7 +65,7 @@ class SendMediaFile(
 	}
 
 	suspend fun run(id: MediaUploadId): MediaRunResult {
-		if (!store.claim(id)) return MediaRunResult.Stopped
+		if (!store.claim(id)) return if (store.get(id) == null) MediaRunResult.Stopped else MediaRunResult.HeldByAnotherRun
 		try {
 			return attempt(id)
 		} catch (settle: Settle) {

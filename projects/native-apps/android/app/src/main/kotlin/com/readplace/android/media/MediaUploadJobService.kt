@@ -33,7 +33,7 @@ class MediaUploadJobService : JobService() {
 			progress.cancel()
 			notifications.showSettled(uploads.store.get(record.id))
 			runs.remove(params.jobId)
-			jobFinished(params, result == MediaRunResult.RetryLater)
+			jobFinished(params, result == MediaRunResult.RetryLater || result == MediaRunResult.HeldByAnotherRun)
 		}
 		return true
 	}
