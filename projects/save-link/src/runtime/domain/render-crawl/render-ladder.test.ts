@@ -99,6 +99,8 @@ function ladderWith(script: {
 	direct: RenderOutcome;
 	residential?: RenderOutcome;
 	webUnlockerRender?: RenderOutcome;
+	webUnlockerRepeat?: RenderOutcome;
+	repeatClaim?: RenderLegClaim;
 	commits?: Partial<Record<RenderedThrough, RenderCommit>>;
 	webUnlockerFetch?: ProxiedFetchAttempt;
 	budgetAllowed?: boolean;
@@ -115,10 +117,13 @@ function ladderWith(script: {
 	const renderedEgresses: Parameters<RenderPage>[0]["egress"][] = [];
 	const remaining = [...(script.remaining ?? [])];
 	let residentialSessions = 0;
+	let webUnlockerRenders = 0;
+	let webUnlockerRenderClaims = 0;
 	const legFor = (egress: Parameters<RenderPage>[0]["egress"]) => {
 		if (egress.kind === "direct") return script.direct;
 		if (egress.kind === "residential") return script.residential;
-		return script.webUnlockerRender;
+		webUnlockerRenders += 1;
+		return webUnlockerRenders === 1 ? script.webUnlockerRender : script.webUnlockerRepeat;
 	};
 	const renderPage: RenderPage = async (params) => {
 		assert.equal(params.url, URL);
@@ -171,7 +176,8 @@ function ladderWith(script: {
 		},
 		claimLeg: async (leg) => {
 			steps.push(`claim ${SHORT_LEG[leg]}`);
-			const scripted = script.claims?.[leg];
+			if (leg === "render-web-unlocker-render") webUnlockerRenderClaims += 1;
+			const scripted = webUnlockerRenderClaims === 2 ? script.repeatClaim : script.claims?.[leg];
 			if (scripted) return scripted;
 			if (script.budgetAllowed === false && leg !== "render-web-unlocker-fetch")
 				return { kind: "budget-exhausted" };
@@ -691,6 +697,126 @@ describe("runRenderLadder", () => {
 			residential: residentialFailure,
 			webUnlockerFetch: { kind: "skipped", reason: "no-block-evidence" },
 			webUnlockerRender: { kind: "skipped", reason: "time-exhausted" },
+		});
+	});
+
+	describe("the repeated web unlocker render", () => {
+		const unansweredFetch: ProxiedFetchAttempt = { kind: "no-body", outcome: "failed" };
+		const failedWith = (httpStatus: number): RenderOutcome => ({
+			kind: "failed",
+			detail: `main document answered HTTP ${httpStatus}`,
+			httpStatus,
+			requests,
+			resourceHosts,
+		});
+		const clockAround = (render: { tookMs: number; leftMs: number }) => [
+			390_000,
+			render.leftMs + render.tookMs,
+			render.leftMs,
+		];
+		const webUnlockerRendersIn = (steps: string[]) =>
+			steps.filter((step) => step === "render web-unlocker 90000").length;
+		const settledThroughRender = {
+			kind: "settled",
+			settledThrough: "web-unlocker-render",
+			residentialSkipped: true,
+		};
+		const unrenderedWith = (reports: { webUnlockerFetch: ProxiedFetchAttempt; webUnlockerRender: RenderOutcome }) => ({
+			kind: "unrendered",
+			direct: blockedRender,
+			residential: SKIPPED_FOR_BLOCK_EVIDENCE,
+			...reports,
+		});
+
+		it.each([
+			{ label: "no status after 100 s", first: unlockerFailure, tookMs: 100_000, leftMs: 214_000 },
+			{ label: "HTTP 502 after 84 s", first: failedWith(502), tookMs: 84_000, leftMs: 214_000 },
+			{ label: "a failure after exactly 30 s", first: unlockerFailure, tookMs: 30_000, leftMs: 214_000 },
+			{ label: "exactly the repeat's allowance and the reserve left", first: unlockerFailure, tookMs: 100_000, leftMs: WEB_UNLOCKER_RENDER_THRESHOLD },
+		])("settles through a second render under a second claim: $label", async ({ first, tookMs, leftMs }) => {
+			const { run, steps, ledger } = ladderWith({
+				direct: blockedRender,
+				webUnlockerFetch: unansweredFetch,
+				webUnlockerRender: first,
+				webUnlockerRepeat: renderedBody,
+				commits: { "web-unlocker-render": committed },
+				remaining: clockAround({ tookMs, leftMs }),
+			});
+
+			const result = await run();
+
+			assert.deepEqual(result, settledThroughRender);
+			assert.deepEqual(steps, [
+				"render direct 30000",
+				"time 390000",
+				"claim fetch",
+				"web unlocker fetch",
+				`time ${leftMs + tookMs}`,
+				"claim render",
+				"render web-unlocker 90000",
+				`time ${leftMs}`,
+				"claim render",
+				"render web-unlocker 90000",
+				"commit web-unlocker-render exhausted",
+			]);
+			assert.deepEqual(ledger, ["release fetch", "release render", "settle render candidate-1"]);
+		});
+
+		it.each([
+			{ label: "another failure", repeat: failedWith(502) },
+			{ label: "HTTP 403", repeat: blockedRender },
+		])("stops after two renders and reports the second when it ends in $label", async ({ repeat }) => {
+			const { run, steps, ledger } = ladderWith({
+				direct: blockedRender,
+				webUnlockerFetch: unansweredFetch,
+				webUnlockerRender: unlockerFailure,
+				webUnlockerRepeat: repeat,
+				remaining: clockAround({ tookMs: 100_000, leftMs: 214_000 }),
+			});
+
+			const result = await run();
+
+			assert.deepEqual(result, unrenderedWith({ webUnlockerFetch: unansweredFetch, webUnlockerRender: repeat }));
+			assert.equal(webUnlockerRendersIn(steps), 2);
+			assert.deepEqual(ledger, ["release fetch", "release render", "release render"]);
+		});
+
+		it.each([
+			{ label: "HTTP 502 after 2 s", fetch: unansweredFetch, first: failedWith(502), tookMs: 2_000, leftMs: 300_000 },
+			{ label: "no status after 4 s", fetch: unansweredFetch, first: unlockerFailure, tookMs: 4_000, leftMs: 300_000 },
+			{ label: "no status after 29,999 ms", fetch: unansweredFetch, first: unlockerFailure, tookMs: 29_999, leftMs: 214_000 },
+			{ label: "HTTP 403 after 84 s", fetch: unansweredFetch, first: blockedRender, tookMs: 84_000, leftMs: 214_000 },
+			{ label: "a blocked fetch", fetch: noBodyFetch, first: unlockerFailure, tookMs: 100_000, leftMs: 214_000 },
+			{ label: "an unreadable fetch", fetch: { kind: "no-body" as const, outcome: "unreadable" }, first: unlockerFailure, tookMs: 100_000, leftMs: 214_000 },
+			{ label: "a javascript-required fetch", fetch: { kind: "no-body" as const, outcome: "javascript-required" }, first: unlockerFailure, tookMs: 100_000, leftMs: 214_000 },
+			{ label: "1 ms too little time left", fetch: unansweredFetch, first: unlockerFailure, tookMs: 100_000, leftMs: WEB_UNLOCKER_RENDER_THRESHOLD - 1 },
+		])("keeps the first render's report without a second render: $label", async ({ fetch, first, tookMs, leftMs }) => {
+			const { run, steps } = ladderWith({
+				direct: blockedRender,
+				webUnlockerFetch: fetch,
+				webUnlockerRender: first,
+				remaining: clockAround({ tookMs, leftMs }),
+			});
+
+			const result = await run();
+
+			assert.deepEqual(result, unrenderedWith({ webUnlockerFetch: fetch, webUnlockerRender: first }));
+			assert.equal(webUnlockerRendersIn(steps), 1);
+		});
+
+		it("returns in-flight when another message takes the claim before the second render", async () => {
+			const { run, steps } = ladderWith({
+				direct: blockedRender,
+				webUnlockerFetch: unansweredFetch,
+				webUnlockerRender: unlockerFailure,
+				repeatClaim: { kind: "in-flight" },
+				remaining: clockAround({ tookMs: 100_000, leftMs: 214_000 }),
+			});
+
+			const result = await run();
+
+			assert.deepEqual(result, { kind: "in-flight", leg: "render-web-unlocker-render" });
+			assert.equal(webUnlockerRendersIn(steps), 1);
 		});
 	});
 

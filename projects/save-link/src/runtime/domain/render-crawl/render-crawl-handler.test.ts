@@ -1388,6 +1388,99 @@ describe("initRenderCrawlHandler", () => {
 		});
 	});
 
+	describe("a Web Unlocker that answers neither the fetch nor the first render", () => {
+		const unansweredRun = (overrides: { repeat: RenderOutcome }) => {
+			let remainingMilliseconds = 420_000;
+			const webUnlockerAnswers = [failed("no main document within 90000 ms"), overrides.repeat];
+			const renderPage = jest.fn<ReturnType<RenderPage>, Parameters<RenderPage>>(async ({ egress }) => {
+				if (egress.kind === "direct") {
+					remainingMilliseconds -= 6_000;
+					return failed("net::ERR_TIMED_OUT");
+				}
+				remainingMilliseconds -= 100_000;
+				const answer = webUnlockerAnswers.shift();
+				if (answer === undefined) throw new Error("a third Web Unlocker render was not expected to run");
+				return answer;
+			});
+			const { publishEvent, published } = initRecordingPublishEvent();
+			const consumeRenderCrawlBudget = jest.fn().mockResolvedValue({ allowed: true, consumed: true });
+			const transitionAndPersist = jest.fn().mockResolvedValue(undefined);
+			const putTierSource = jest.fn().mockResolvedValue(undefined);
+			const reportProxiedRenderAttempt = jest.fn();
+			const info = jest.fn();
+			const warn = jest.fn();
+			const handler = createHandler({
+				renderPage,
+				proxiedCrawlArticle: async () => {
+					remainingMilliseconds -= 100_000;
+					return { status: "failed", decision: undefined };
+				},
+				publishEvent,
+				consumeRenderCrawlBudget,
+				transitionAndPersist,
+				putTierSource,
+				reportProxiedRenderAttempt,
+				logger: { ...noopLogger, info, warn },
+			});
+			const receive = (trigger: CrawlTrigger) =>
+				handler(createSqsEvent({ url: URL, trigger, unsupportedReason: "blocked" }), { ...buildLambdaContext(), getRemainingTimeInMillis: () => remainingMilliseconds }, () => {});
+			return { receive, published, consumeRenderCrawlBudget, transitionAndPersist, putTierSource, reportProxiedRenderAttempt, info, warn };
+		};
+
+		it.each([
+			{ trigger: "save" as const, event: TierContentExtractedEvent },
+			{ trigger: "recrawl" as const, event: RecrawlContentExtractedEvent },
+		])("commits the body the second render brings, writing no failure and spending one budget unit (trigger=$trigger)", async ({ trigger, event }) => {
+			const ctx = unansweredRun({ repeat: rendered() });
+
+			const response = await ctx.receive(trigger);
+
+			expect(response).toEqual({ batchItemFailures: [] });
+			expect(ctx.putTierSource).toHaveBeenCalledTimes(1);
+			expect(ctx.putTierSource).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ renderedThrough: "web-unlocker-render" }) }));
+			expect(ctx.published.map(({ detailType }) => detailType)).toEqual([event.detailType]);
+			expect(ctx.transitionAndPersist).not.toHaveBeenCalled();
+			expect(ctx.consumeRenderCrawlBudget).toHaveBeenCalledTimes(1);
+			expect(ctx.reportProxiedRenderAttempt.mock.calls.map(([{ outcome, readability, saveAttemptId, renderedThrough }]) => ({ outcome: outcome.kind, readability, saveAttemptId, renderedThrough }))).toEqual([
+				{ outcome: "failed", readability: "unreadable", saveAttemptId: "attempt-1", renderedThrough: "web-unlocker-render" },
+				{ outcome: "rendered", readability: "readable", saveAttemptId: "attempt-1", renderedThrough: "web-unlocker-render" },
+			]);
+			expect(ctx.info.mock.calls.filter(([message]) => message === "[metered-leg]").map(([, { leg, action }]) => `${leg} ${action}`)).toEqual([
+				"render-web-unlocker-fetch claimed",
+				"render-web-unlocker-fetch released",
+				"render-web-unlocker-render claimed",
+				"render-web-unlocker-render released",
+				"render-web-unlocker-render claimed",
+				"render-web-unlocker-render settled",
+			]);
+		});
+
+		it("writes one failure and one leg report, spending one budget unit, when the second render is not answered either", async () => {
+			const ctx = unansweredRun({ repeat: failed("no main document within 90000 ms") });
+
+			const response = await ctx.receive("save");
+
+			expect(response).toEqual({ batchItemFailures: [] });
+			expect(ctx.transitionAndPersist.mock.calls).toEqual([
+				[markCrawlExhausted, {
+					url: URL,
+					input: {
+						reason: {
+							kind: "fetch-failed",
+							detail: "render-failed: direct-egress: net::ERR_TIMED_OUT; residential-per-gb: skipped (block-evidence); web-unlocker-fetch: failed; web-unlocker-render: no main document within 90000 ms",
+							httpStatus: undefined,
+						},
+						receiveCount: 1,
+						saveAttemptId: "attempt-1",
+					},
+				}],
+			]);
+			expect(structuredEvents(ctx.warn, "render-leg-report")).toHaveLength(1);
+			expect(ctx.reportProxiedRenderAttempt).toHaveBeenCalledTimes(2);
+			expect(ctx.consumeRenderCrawlBudget).toHaveBeenCalledTimes(1);
+		});
+	});
+
 	describe("a source-bound article", () => {
 		const captureUrl = `https://web.archive.org/web/20081203/${URL}`;
 		const sourceBound: HandlerDeps["prepareArticleIdentity"] = async () => ({
