@@ -310,19 +310,18 @@ class ReadingListViewModel(
 
 	suspend fun loadIfNeeded() {
 		if (hasLoadedOnce || states.value.isLoading) return
-		val generation = tabGeneration
-		val snapshotGeneration = snapshot.generation
+		val generation = listGeneration
 		val read = beginRead()
 		try {
 			val entry = api.rediscoverReadlist()
 			if (!tabUnchanged(generation)) return
-			snapshot.keepFirstPage(entry, href = null, generation = snapshotGeneration)
+			keepFirstPage(entry, href = null, generation = generation)
 			val home = entry.homeHref
 			if (home == null && lastViewed.href != null) return openRememberedReadlist(fallback = entry)
 			val page = if (home == null || home == entry.currentReadlistHref) entry else loadFirstPage(path = home)
 			if (tabUnchanged(generation)) {
 				currentTabHref = page.currentTabHref ?: page.currentReadlistHref ?: home
-				replace(page, emptyList(), read)
+				if (replace(page, emptyList(), read) && page !== entry) keepFirstPage(page, href = home, generation = generation)
 			}
 		} catch (cancellation: CancellationException) {
 			throw cancellation
@@ -418,13 +417,13 @@ class ReadingListViewModel(
 		val href = lastViewed.href ?: return
 		mutate { it.copy(selectedReadlistHref = href) }
 		restart(href = href)
-		val generation = tabGeneration
+		val generation = listGeneration
 		val read = beginRead()
 		try {
 			val page = loadFirstPage(path = href)
 			if (!tabUnchanged(generation)) return
 			page.homeHref?.takeIf { it != href }?.let { return select(readlistHref = it) }
-			replace(firstPage = page, deeperPages = emptyList(), read = read)
+			if (replace(firstPage = page, deeperPages = emptyList(), read = read)) keepFirstPage(page, href = href, generation = generation)
 		} catch (cancellation: CancellationException) {
 			throw cancellation
 		} catch (error: Exception) {
@@ -442,7 +441,10 @@ class ReadingListViewModel(
 		}
 	}
 
-	private fun tabUnchanged(generation: Int): Boolean = generation == tabGeneration
+	private val listGeneration: ListGeneration
+		get() = ListGeneration(tab = tabGeneration, signOuts = snapshot.generation)
+
+	private fun tabUnchanged(generation: ListGeneration): Boolean = generation == listGeneration
 
 	/** Mirrors the persisted share-destination choice into visible state, so the drop
 	 * row and menu badges reflect a choice made here or in the share target without a
@@ -452,16 +454,17 @@ class ReadingListViewModel(
 	}
 
 	private suspend fun fetchFirstPage() {
-		val generation = tabGeneration
+		val generation = listGeneration
+		val href = currentTabHref
 		val read = beginRead()
 		// A locked account's reads still succeed, so a fresh load reconciles a
 		// stale refusal banner (e.g. after verifying elsewhere): clear it here,
 		// then re-surface it only if a later write (e.g. mark-as-read) is refused.
 		mutate { it.copy(errorText = null, messages = emptyList()) }
 		try {
-			val page = loadFirstPage(path = currentTabHref)
+			val page = loadFirstPage(path = href)
 			if (!tabUnchanged(generation)) return
-			replace(firstPage = page, deeperPages = emptyList(), read = read)
+			if (replace(firstPage = page, deeperPages = emptyList(), read = read)) keepFirstPage(page, href = href, generation = generation)
 		} catch (cancellation: CancellationException) {
 			throw cancellation
 		} catch (error: Exception) {
@@ -480,12 +483,15 @@ class ReadingListViewModel(
 		// and is dropped rather than stitched onto the fresh list. A replacement merely
 		// pending (not yet applied) does not invalidate it — only one that has actually
 		// replaced the collection.
-		val generation = tabGeneration
+		val generation = listGeneration
 		val listVersion = readApplied
 		isLoadingMore = true
 		try {
 			val page = loadNextPage(href = next)
-			if (tabUnchanged(generation) && listVersion == readApplied) apply(page, replacing = false)
+			if (tabUnchanged(generation) && listVersion == readApplied) {
+				apply(page, replacing = false)
+				keepNextPage(page, href = next, generation = generation)
+			}
 		} catch (cancellation: CancellationException) {
 			throw cancellation
 		} catch (error: Exception) {
@@ -511,27 +517,24 @@ class ReadingListViewModel(
 	 * leaves the current list in place; there is no optimistic removal to roll back.
 	 */
 	suspend fun invoke(action: SirenAction) {
-		val generation = tabGeneration
-		val snapshotGeneration = snapshot.generation
+		val generation = listGeneration
 		val tabHref = currentTabHref
 		val read = beginRead()
 		try {
 			val page = api.invoke(action)
-			page?.let { snapshot.keepFirstPage(it, href = it.currentTabHref ?: tabHref, generation = snapshotGeneration) }
 			// A switch mid-mutation abandons the result rather than adopting it into
-			// the new readlist; the error path keeps its existing behaviour (this owns
-			// no new mutation-error policy).
+			// the new readlist.
 			if (tabUnchanged(generation)) {
 				if (action.name == "set-home-readlist" && page != null) {
 					val label = page.browseReadlists.find { it.isCurrent && it.href == page.homeHref }?.label
 					if (label != null) mutate { it.copy(homeStatus = translations.text(TranslationKey.READLIST_HOME_STATUS, label)) }
 				}
-				adopt(page, read)
+				if (page == null) reloadAndAdopt() else adoptFirstPage(firstPage = page, href = page.currentTabHref ?: tabHref, read = read)
 			}
 		} catch (cancellation: CancellationException) {
 			throw cancellation
 		} catch (error: Exception) {
-			handle(error)
+			if (tabUnchanged(generation)) handle(error)
 		} finally {
 			endRead()
 		}
@@ -593,7 +596,7 @@ class ReadingListViewModel(
 	}
 
 	private suspend fun refreshProcessingRows() {
-		val generation = tabGeneration
+		val generation = listGeneration
 		val stalled = mutableSetOf<String>()
 		while (true) {
 			val pending = states.value.articles.mapNotNull { row ->
@@ -682,17 +685,6 @@ class ReadingListViewModel(
 	suspend fun handleWebSheetDismissal() = reloadAndAdopt()
 
 	/**
-	 * Adopts the server's post-action collection: a first page supplies the fresh
-	 * head, and the fresh `next` links are re-followed to the depth held so a
-	 * deep-scrolled list is replaced with server truth rather than kept stale. A
-	 * response that is no collection (a 204 or an HTML page) carries a fresh
-	 * first-page read of its own instead ([reloadAndAdopt]).
-	 */
-	private suspend fun adopt(page: ReadlistPage?, read: Int) {
-		if (page == null) reloadAndAdopt() else adoptFirstPage(firstPage = page, read = read)
-	}
-
-	/**
 	 * Collects a fresh collection to the depth held and applies it as one
 	 * replacement. Starting from [firstPage], each freshly fetched page's own
 	 * `next` href is followed — opaque hrefs only, never a reconstructed page
@@ -704,8 +696,8 @@ class ReadingListViewModel(
 	 * surfaces the failure — but only if this replacement was the one accepted, so a
 	 * superseded older adoption publishes neither its rows nor its hop error.
 	 */
-	private suspend fun adoptFirstPage(firstPage: ReadlistPage, read: Int) {
-		val generation = tabGeneration
+	private suspend fun adoptFirstPage(firstPage: ReadlistPage, href: String?, read: Int) {
+		val generation = listGeneration
 		val deeperPages = mutableListOf<ReadlistPage>()
 		var hopFailure: Exception? = null
 		while (deeperPages.size + 1 < pagesHeld) {
@@ -724,6 +716,10 @@ class ReadingListViewModel(
 		}
 		if (!replace(firstPage, deeperPages, read)) return
 		if (hopFailure != null) handle(hopFailure)
+		keepFirstPage(firstPage, href = href, generation = generation)
+		(listOf(firstPage) + deeperPages).zipWithNext { page, deeper -> page.nextHref to deeper }.forEach { (next, deeper) ->
+			if (next != null) keepNextPage(deeper, href = next, generation = generation)
+		}
 	}
 
 	/**
@@ -733,11 +729,12 @@ class ReadingListViewModel(
 	 * sequence, not suppression, is what keeps overlapping reads in order.
 	 */
 	private suspend fun reloadAndAdopt() {
-		val generation = tabGeneration
+		val generation = listGeneration
+		val href = currentTabHref
 		val read = beginRead()
 		try {
-			val page = loadFirstPage(path = currentTabHref)
-			if (tabUnchanged(generation)) adoptFirstPage(firstPage = page, read = read)
+			val page = loadFirstPage(path = href)
+			if (tabUnchanged(generation)) adoptFirstPage(firstPage = page, href = href, read = read)
 		} catch (cancellation: CancellationException) {
 			throw cancellation
 		} catch (error: Exception) {
@@ -763,28 +760,26 @@ class ReadingListViewModel(
 		return true
 	}
 
-	private suspend fun loadFirstPage(path: String?): ReadlistPage {
-		val generation = snapshot.generation
-		return try {
-			api.loadReadlist(path = path).also { snapshot.keepFirstPage(it, href = path, generation = generation) }
+	private suspend fun loadFirstPage(path: String?): ReadlistPage = loadOrStored(path) { snapshot.firstPage(path) }
+
+	private suspend fun loadNextPage(href: String): ReadlistPage = loadOrStored(href) { snapshot.nextPage(href) }
+
+	private suspend fun loadOrStored(path: String?, stored: suspend () -> ReadlistPage?): ReadlistPage =
+		try {
+			api.loadReadlist(path = path)
 		} catch (cancellation: CancellationException) {
 			throw cancellation
 		} catch (error: Exception) {
 			if (!OfflineReading.isTransportFailure(error)) throw error
-			snapshot.firstPage(path) ?: throw error
+			stored() ?: throw error
 		}
+
+	private suspend fun keepFirstPage(page: ReadlistPage, href: String?, generation: ListGeneration) {
+		if (!page.isStoredCopy) snapshot.keepFirstPage(page, href = href, generation = generation.signOuts)
 	}
 
-	private suspend fun loadNextPage(href: String): ReadlistPage {
-		val generation = snapshot.generation
-		return try {
-			api.loadReadlist(path = href).also { snapshot.keepNextPage(it, href = href, generation = generation) }
-		} catch (cancellation: CancellationException) {
-			throw cancellation
-		} catch (error: Exception) {
-			if (!OfflineReading.isTransportFailure(error)) throw error
-			snapshot.nextPage(href) ?: throw error
-		}
+	private suspend fun keepNextPage(page: ReadlistPage, href: String, generation: ListGeneration) {
+		if (!page.isStoredCopy) snapshot.keepNextPage(page, href = href, generation = generation.signOuts)
 	}
 
 	private fun reconcileShareTargets(against: ReadlistPage) {
@@ -1190,6 +1185,8 @@ class ReadingListViewModel(
 	private fun mutate(transform: (ReadingListState) -> ReadingListState) {
 		states.update(transform)
 	}
+
+	private data class ListGeneration(val tab: Int, val signOuts: Long)
 
 	private class PendingRow(val id: String, val processing: ArticleProcessing)
 

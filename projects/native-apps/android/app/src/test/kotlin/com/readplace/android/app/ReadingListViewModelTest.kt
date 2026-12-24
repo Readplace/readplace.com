@@ -5503,8 +5503,100 @@ class ReadingListViewModelTest {
 		gate.release()
 		read.join()
 
-		assertEquals(listOf("a1"), viewModel.articleIds)
+		assertEquals(emptyList<String>(), viewModel.articleIds)
 		assertEquals(null, snapshot.firstPage(null))
+	}
+
+	@Test
+	fun `a late page for a tab the reader left is not stored`() = runTest {
+		val gate = Gate()
+		val holding = AtomicBoolean(false)
+		server.handle { record ->
+			val status = record.request.url.queryParameter("status")
+			val id = if (holding.get()) "$status-late" else "$status-kept"
+			val stub = Stub.json(200, Fixtures.collection(listOf(Fixtures.article(id)), tabsJson = Fixtures.statusTabs(status ?: "unread")))
+			when {
+				record.path == "/" -> Stub.redirect(to = "/queue?status=unread")
+				holding.get() && status == "unread" -> gate.holding(stub)
+				else -> stub
+			}
+		}
+		val directory = folder.newFolder()
+		val viewModel = viewModel(snapshot = store(directory), ioDispatcher = Dispatchers.IO)
+		viewModel.refresh()
+		holding.set(true)
+
+		val late = launch { viewModel.refresh() }
+		awaitArrival(gate)
+		viewModel.selectTab("/queue?status=read")
+		gate.release()
+		late.join()
+
+		assertEquals(listOf("read-late"), viewModel.articleIds)
+		assertEquals(listOf("unread-kept"), store(directory).firstPage("/queue?status=unread")?.articles?.map { it.id })
+	}
+
+	@Test
+	fun `an answer after a sign-out is not remembered`() = runTest {
+		val gate = Gate()
+		val reads = AtomicInteger()
+		server.handle { record ->
+			val stub = readlistedHandler()(record)
+			if (record.path == "/queue" && reads.incrementAndGet() == 1) gate.holding(stub) else stub
+		}
+		val snapshot = store(folder.newFolder())
+		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
+		val viewModel = viewModel(snapshot = snapshot, lastViewed = lastViewed, ioDispatcher = Dispatchers.IO)
+
+		val read = launch { viewModel.refresh() }
+		awaitArrival(gate)
+		snapshot.purge()
+		gate.release()
+		read.join()
+
+		assertEquals(listOf(null, null), listOf(lastViewed.href, lastViewed.currentTabHref))
+		assertEquals(null, snapshot.firstPage(null))
+	}
+
+	@Test
+	fun `an action that fails after a readlist switch shows nothing`() = runTest {
+		val gate = Gate()
+		server.handle { record ->
+			if (record.path == "/queue/a1/status") gate.holding(Stub.json(500, "{}")) else readlistedHandler()(record)
+		}
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val mutation = launch { viewModel.invoke(advertisedAction(viewModel.state.value.articles.first(), "update-status")) }
+		awaitArrival(gate)
+		viewModel.select("/queue?queue=work")
+		gate.release()
+		mutation.join()
+
+		assertEquals(listOf("w1") to null, viewModel.articleIds to viewModel.state.value.errorText)
+	}
+
+	@Test
+	fun `a refresh answered out of order does not replace the stored page`() = runTest {
+		val gate = Gate()
+		val reads = AtomicInteger()
+		server.handle { record ->
+			when (reads.incrementAndGet()) {
+				1 -> gate.holding(entryPointHandler("older")(record))
+				else -> entryPointHandler("newer")(record)
+			}
+		}
+		val snapshot = store(folder.newFolder())
+		val viewModel = viewModel(snapshot = snapshot, ioDispatcher = Dispatchers.IO)
+
+		val older = launch { viewModel.refresh() }
+		awaitArrival(gate)
+		viewModel.refresh()
+		gate.release()
+		older.join()
+
+		assertEquals(listOf("newer"), viewModel.articleIds)
+		assertEquals(listOf("newer"), snapshot.firstPage(null)?.articles?.map { it.id })
 	}
 
 	@Test
