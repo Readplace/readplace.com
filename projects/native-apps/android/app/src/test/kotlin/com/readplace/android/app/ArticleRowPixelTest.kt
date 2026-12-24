@@ -103,6 +103,23 @@ class ArticleRowPixelTest {
 
 	private val stored = fromNewsletter.copy(id = "a6", suggestion = null)
 
+	private val read = unread.copy(
+		id = "a8",
+		isRead = true,
+		readTimeLabel = "6 min read",
+		savedAt = Instant.parse("2026-11-10T00:00:00Z"),
+	)
+
+	private val audio = unread.copy(
+		id = "a9",
+		title = "The tide tables, read aloud",
+		siteName = null,
+		excerpt = null,
+		readTimeLabel = "47 min listen",
+		kindLabel = "Audio · 47 min listen",
+		savedAt = Instant.parse("2026-11-10T00:00:00Z"),
+	)
+
 	private fun assertRow(article: Article, name: String, appearance: Appearance, fontScale: Float = 1f, isListStored: Boolean = false) {
 		val capture = compose.captureLeaf(appearance = appearance) {
 			DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(fontScale)) {
@@ -155,6 +172,18 @@ class ArticleRowPixelTest {
 	@Test
 	@Config(qualifiers = PIXEL_TABLET)
 	fun `a newsletter row with its source and sender looks right in dark on a tablet`() = assertRow(fromNewsletter, "article-row-source", Appearance.Dark)
+
+	@Test
+	fun `a read row looks right in light`() = assertRow(read, "article-row-read", Appearance.Light)
+
+	@Test
+	fun `a read row looks right in dark`() = assertRow(read, "article-row-read", Appearance.Dark)
+
+	@Test
+	fun `an audio row looks right in light`() = assertRow(audio, "article-row-audio", Appearance.Light)
+
+	@Test
+	fun `an audio row looks right in dark`() = assertRow(audio, "article-row-audio", Appearance.Dark)
 
 	@Test
 	fun `a processing row with its kind looks right in light`() = assertRow(processing, "article-row-processing", Appearance.Light)
