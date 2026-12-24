@@ -68,6 +68,27 @@ describe("condenseCandidateHtml", () => {
 		expect(out).toContain('href="y"');
 	});
 
+	it("wraps the page in a tag no page uses, so leftover closing tags cannot cut off the text after them", () => {
+		const leftover =
+			"</div></div></span></section></article></main></header></footer></nav></aside></ul></li></table></td></center></form></template></body></html>";
+
+		const out = condenseCandidateHtml(
+			`<p>menu</p>${leftover}<p>The ferry left at noon.</p>`,
+			CAP,
+		);
+
+		expect(out).toBe("<p>menu</p><p>The ferry left at noon.</p>");
+	});
+
+	it("keeps the text after crossed tags, where every closing tag has an opening tag", () => {
+		const out = condenseCandidateHtml(
+			"<section><div>menu</section>The ferry left</div> at noon.",
+			CAP,
+		);
+
+		expect(out).toBe("<section><div>menu</div></section>The ferry left at noon.");
+	});
+
 	it("returns the input unchanged for an empty string", () => {
 		expect(condenseCandidateHtml("", CAP)).toBe("");
 	});

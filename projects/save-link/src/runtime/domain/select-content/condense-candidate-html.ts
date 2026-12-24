@@ -2,6 +2,8 @@ import assert from "node:assert";
 import { parseHTML } from "linkedom";
 import { COMMENT_NODE } from "../dom-node-types";
 
+const TAG_NO_PAGE_CLOSES = "candidate-root";
+
 /**
  * Strip everything the select-content model never judges — attributes,
  * comments, script/style text, and whitespace runs — leaving only tag
@@ -13,7 +15,7 @@ import { COMMENT_NODE } from "../dom-node-types";
  *
  * It is assumed, not guaranteed, not to throw: a non-400 throw escapes to
  * the SQS retry chain and DLQs a crawl that in fact succeeded. Both throw
- * sites are safe by construction — the literal `<div id="root">` wrapper
+ * sites are safe by construction — the literal wrapper
  * guarantees the `#root` assert cannot fire, and linkedom does not throw on
  * already-crawled HTML — so preserve both when editing; otherwise wrap the
  * body in a try/catch that returns the raw html.
@@ -31,7 +33,7 @@ export function condenseCandidateHtml(html: string, maxInputChars: number): stri
 	if (!html) return html;
 	if (html.length > maxInputChars) return html;
 
-	const { document } = parseHTML(`<div id="root">${html}</div>`);
+	const { document } = parseHTML(`<${TAG_NO_PAGE_CLOSES} id="root">${html}</${TAG_NO_PAGE_CLOSES}>`);
 	const root = document.getElementById("root");
 	assert(root, "Root element must exist");
 
