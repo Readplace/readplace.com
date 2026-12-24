@@ -101,6 +101,8 @@ class ResourceTranslations(private val resources: Resources) : Translations {
 			TranslationKey.MEDIA_UPLOAD_STATUS_MORE -> R.string.media_upload_status_more
 			TranslationKey.TRY_AGAIN -> R.string.try_again
 			TranslationKey.LIST_UPDATING -> R.string.list_updating
+			TranslationKey.LIST_FILTERS -> R.string.list_filters
+			TranslationKey.LIST_FILTERS_COUNT -> R.string.list_filters_count
 			TranslationKey.MEDIA_UPLOAD_PROGRESS_SIZES -> R.string.media_upload_progress_sizes
 			TranslationKey.MEDIA_UPLOAD_FAILURE_REFUSED_FALLBACK -> R.string.media_upload_failure_refused_fallback
 			TranslationKey.MEDIA_UPLOAD_FAILURE_SHARE_AGAIN -> R.string.media_upload_failure_share_again

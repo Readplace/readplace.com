@@ -334,18 +334,33 @@ fun ReadingListScreen(
 						onSelect = { href -> scope.launch { viewModel.selectTab(href) } },
 					)
 				}
-				SearchControl.of(state)?.let { search ->
-					ReadlistSearchField(
-						search = search,
-						onType = viewModel::typeSearch,
-						onSubmit = {
-							keyboard?.hide()
-							scope.launch { viewModel.submitSearch() }
-						},
-						onClearText = { scope.launch { viewModel.clearSearchText() } },
-						modifier = Modifier.padding(horizontal = GUTTER, vertical = 4.dp),
-					)
+				val searchField: (@Composable (Modifier) -> Unit)? = SearchControl.of(state)?.let { search ->
+					{ placed ->
+						ReadlistSearchField(
+							search = search,
+							onType = viewModel::typeSearch,
+							onSubmit = {
+								keyboard?.hide()
+								scope.launch { viewModel.submitSearch() }
+							},
+							onClearText = { scope.launch { viewModel.clearSearchText() } },
+							modifier = placed,
+						)
+					}
 				}
+				val filtersButton: (@Composable (Modifier) -> Unit)? = FiltersControl.of(state, translations)?.let { filters ->
+					{ placed ->
+						FiltersButton(
+							filters = filters,
+							onOpen = {
+								keyboard?.hide()
+								viewModel.openFilters()
+							},
+							modifier = placed,
+						)
+					}
+				}
+				if (searchField != null || filtersButton != null) FindArticlesRow(search = searchField, filters = filtersButton)
 				val body = ListBody.of(state)
 				val clear = ClearControl.of(state)
 				val onClear: () -> Unit = { scope.launch { viewModel.clearResults() } }
@@ -511,6 +526,23 @@ fun ReadingListScreen(
 					onForcedLogout()
 				},
 				onOpenExternally = onOpenExternally,
+			)
+		}
+	}
+
+	state.filterDraft?.let { draft ->
+		ModalBottomSheet(
+			onDismissRequest = viewModel::closeFilters,
+			sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+			containerColor = MaterialTheme.colorScheme.surface,
+		) {
+			FilterSheetContents(
+				draft = draft,
+				clearTitle = state.findArticles?.clearFilters?.title,
+				canApply = state.canReplaceList,
+				onToggle = viewModel::toggleFilter,
+				onClear = { scope.launch { viewModel.clearFilters() } },
+				onApply = { scope.launch { viewModel.applyFilters(draft) } },
 			)
 		}
 	}
@@ -755,12 +787,12 @@ private fun TabStrip(
 	selectedHref: String?,
 	onSelect: (String) -> Unit,
 ) {
-	val filterLabel = stringResource(R.string.readlist_filter)
+	val statusLabel = stringResource(R.string.readlist_reading_status)
 	SingleChoiceSegmentedButtonRow(
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(horizontal = 16.dp, vertical = 8.dp)
-			.semantics { contentDescription = filterLabel },
+			.semantics { contentDescription = statusLabel },
 	) {
 		tabs.forEachIndexed { index, tab ->
 			SegmentedButton(

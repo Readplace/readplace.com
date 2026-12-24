@@ -6,6 +6,7 @@ import com.readplace.android.core.AppConfig
 import com.readplace.android.core.Article
 import com.readplace.android.core.ArticleProcessing
 import com.readplace.android.core.DownloadedVersions
+import com.readplace.android.core.FilterDraft
 import com.readplace.android.core.FindArticles
 import com.readplace.android.core.Href
 import com.readplace.android.core.LastViewedReadlist
@@ -70,6 +71,8 @@ data class ReadingListState(
 	val findArticles: FindArticles? = null,
 	val searchText: String = "",
 	val isSearchTextEdited: Boolean = false,
+	val filterDraft: FilterDraft? = null,
+	val unappliedChoices: Map<String, Set<String>>? = null,
 	val pendingReplacement: ListReplacement? = null,
 	val replacementFailure: ListReplacement? = null,
 	val acceptedReplacements: Int = 0,
@@ -404,6 +407,43 @@ class ReadingListViewModel(
 		states.value.findArticles?.clear?.let { replaceListing(ListReplacement(href = it.href, source = ReplacementSource.Clear)) }
 	}
 
+	fun openFilters() {
+		val applied = appliedFilters ?: return
+		mutate { it.copy(filterDraft = applied.copy(choices = it.unappliedChoices ?: applied.choices)) }
+	}
+
+	fun toggleFilter(field: String, value: String) {
+		mutate { it.copy(filterDraft = it.filterDraft?.toggled(field = field, value = value)) }
+	}
+
+	fun closeFilters() {
+		mutate { it.copy(filterDraft = null) }
+	}
+
+	suspend fun applyFilters(draft: FilterDraft) {
+		closeFilters()
+		val shown = states.value
+		val action = shown.findAction ?: return
+		if (!shown.canReplaceList) return
+		val isChanged = appliedFilters?.let(draft::differsFrom) == true
+		mutate { it.copy(unappliedChoices = draft.choices.takeIf { isChanged }) }
+		if (!isChanged) return
+		val text = ReadlistQuery.textField(action)?.value.orEmpty()
+		val href = if (draft.count == 0 && text.isEmpty()) {
+			shown.findArticles?.clear?.href
+		} else {
+			ReadlistQuery.href(action = action, text = text, choices = draft.choices, baseUrl = api.baseUrl)
+		}
+		href?.let { replaceListing(ListReplacement(href = it, source = ReplacementSource.Filters)) }
+	}
+
+	suspend fun clearFilters() {
+		closeFilters()
+		states.value.findArticles?.clearFilters?.let { replaceListing(ListReplacement(href = it.href, source = ReplacementSource.Filters)) }
+	}
+
+	private val appliedFilters: FilterDraft? get() = states.value.findAction?.let(FilterDraft::applied)
+
 	suspend fun retryReplacement() {
 		states.value.replacementFailure?.let { replaceListing(it) }
 	}
@@ -451,7 +491,7 @@ class ReadingListViewModel(
 		val accepted = listGeneration
 		if (submitted.replacement.source in listOf(ReplacementSource.Search, ReplacementSource.Clear)) mutate { it.copy(isSearchTextEdited = false) }
 		replace(page, emptyList(), read)
-		mutate { it.copy(acceptedReplacements = it.acceptedReplacements + 1, replacementAnnouncement = ResultsHeaderPresentation.announcement(it)) }
+		mutate { it.copy(unappliedChoices = null, acceptedReplacements = it.acceptedReplacements + 1, replacementAnnouncement = ResultsHeaderPresentation.announcement(it)) }
 		keepFirstPage(page, href = submitted.replacement.href, generation = accepted)
 	}
 
@@ -545,6 +585,8 @@ class ReadingListViewModel(
 				sortChoices = emptyList(),
 				findArticles = null,
 				isSearchTextEdited = false,
+				filterDraft = null,
+				unappliedChoices = null,
 				pendingReplacement = null,
 				replacementFailure = null,
 				replacementAnnouncement = null,

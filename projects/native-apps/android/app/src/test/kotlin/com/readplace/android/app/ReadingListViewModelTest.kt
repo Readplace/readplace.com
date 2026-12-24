@@ -7160,6 +7160,135 @@ class ReadingListViewModelTest {
 		assertEquals(marked, server.records.last().target)
 	}
 
+	private suspend fun ReadingListViewModel.tick(field: String, value: String) {
+		openFilters()
+		toggleFilter(field = field, value = value)
+		applyFilters(checkNotNull(state.value.filterDraft))
+	}
+
+	private val ReadingListViewModel.filtersTitle: String? get() = FiltersControl.of(state.value, EnUsTranslations)?.title
+
+	@Test
+	fun `closing sends nothing`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.openFilters()
+		val withoutAPage = viewModel.state.value.filterDraft
+		viewModel.loadIfNeeded()
+
+		viewModel.openFilters()
+		viewModel.toggleFilter(field = "time", value = "5-10")
+		viewModel.closeFilters()
+		viewModel.toggleFilter(field = "time", value = "5-10")
+		viewModel.openFilters()
+
+		assertNull(withoutAPage)
+		assertEquals(0 to 1, viewModel.state.value.filterDraft?.count to server.records.size)
+	}
+
+	@Test
+	fun `an unchanged draft sends nothing`() = runTest {
+		server.handle(WeekendReadlist(mapOf(filteredEntry)))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.openFilters()
+		viewModel.toggleFilter(field = "time", value = "under-5")
+		viewModel.toggleFilter(field = "time", value = "under-5")
+		viewModel.applyFilters(checkNotNull(viewModel.state.value.filterDraft))
+
+		assertEquals(1 to null, server.records.size to viewModel.state.value.filterDraft)
+	}
+
+	@Test
+	fun `applying the same filters again while they load sends one request`() = runTest {
+		val gate = Gate()
+		val href = "/queue?find=articles&readlist=weekend&status=unread&time=5-10"
+		server.handle(WeekendReadlist(mapOf(href to { gate.holding(WeekendReadlist.page(href)) })))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val first = launch { viewModel.tick(field = "time", value = "5-10") }
+		awaitArrival(gate)
+
+		viewModel.openFilters()
+		viewModel.applyFilters(checkNotNull(viewModel.state.value.filterDraft))
+		gate.release()
+		first.join()
+
+		assertEquals(listOf("/", href) to "Filters (1)", server.records.map { it.target } to viewModel.filtersTitle)
+	}
+
+	@Test
+	fun `apply with nothing left follows clear`() = runTest {
+		server.handle(WeekendReadlist(mapOf("/" to { WeekendReadlist.page("${WeekendReadlist.UNREAD}&find=articles&time=5-10") })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.tick(field = "time", value = "5-10")
+
+		assertEquals(listOf("/", WeekendReadlist.UNREAD), server.records.map { it.target })
+		assertEquals("Filters", viewModel.filtersTitle)
+	}
+
+	@Test
+	fun `filters keep the applied search and unsent typing`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+		viewModel.typeSearch("rust async")
+
+		viewModel.tick(field = "saved", value = "week")
+		val applied = viewModel.filtersTitle
+		viewModel.clearFilters()
+
+		assertEquals(listOf("$rustHref&saved=week", "${WeekendReadlist.UNREAD}&find=articles&q=rust"), server.records.drop(2).map { it.target })
+		assertEquals("Filters (1)" to "Filters", applied to viewModel.filtersTitle)
+		assertEquals("rust async", viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `a failed apply keeps count and draft`() = runTest {
+		val both = "/queue?find=articles&readlist=weekend&status=unread&time=under-5&time=5-10&saved=week"
+		server.handle(WeekendReadlist(mapOf(filteredEntry, both to { Stub.json(500, "{}") })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.tick(field = "time", value = "5-10")
+		viewModel.refresh()
+
+		val title = viewModel.filtersTitle
+		viewModel.openFilters()
+		val reopened = viewModel.state.value.filterDraft
+		viewModel.closeFilters()
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		viewModel.openFilters()
+
+		assertEquals(listOf("/", both), server.records.take(2).map { it.target })
+		assertEquals("Filters (2)" to mapOf("time" to setOf("under-5", "5-10"), "saved" to setOf("week")), title to reopened?.choices)
+		assertEquals(mapOf("time" to setOf("under-5"), "saved" to setOf("week")), viewModel.state.value.filterDraft?.choices)
+	}
+
+	@Test
+	fun `nothing is searched or filtered while a stored copy is shown`() = runTest {
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { WeekendReadlist.page(WeekendReadlist.UNREAD) })))
+		val network = OfflineSwitch()
+		val viewModel = viewModel(network = network)
+		viewModel.loadIfNeeded()
+		viewModel.openFilters()
+		viewModel.toggleFilter(field = "time", value = "5-10")
+		val draft = checkNotNull(viewModel.state.value.filterDraft)
+		network.down = true
+		viewModel.refresh()
+		network.down = false
+		val before = server.records.size
+
+		viewModel.applyFilters(draft)
+		viewModel.clearFilters()
+		viewModel.search("rust")
+
+		assertEquals(before, server.records.size)
+	}
+
 	private object Fixtures {
 		const val LOCKED_MESSAGE = "Your account is locked because your email was never verified. " +
 			"Email <a href='mailto:readplace+verification@readplace.com'>readplace+verification@readplace.com</a> to restore access."
