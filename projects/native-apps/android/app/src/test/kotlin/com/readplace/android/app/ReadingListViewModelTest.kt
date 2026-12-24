@@ -30,6 +30,7 @@ import com.readplace.android.core.ServerMessage
 import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.SirenAction
+import com.readplace.android.core.SortChoice
 import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenKey
 import com.readplace.android.core.TokenStorage
@@ -74,6 +75,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 class ReadingListViewModelTest {
 	@get:Rule
@@ -6239,6 +6241,588 @@ class ReadingListViewModelTest {
 		)
 	}
 
+	private val Record.target: String get() = path + request.url.encodedQuery?.let { "?$it" }.orEmpty()
+
+	private fun targets(prefix: String): List<String> = server.records.map { it.target }.filter { it.startsWith(prefix) }
+
+	private fun sortedHandler(vararg answers: Pair<String, (Record) -> Stub>): (Record) -> Stub {
+		val given = answers.toMap()
+		return { record ->
+			val answer = given[record.target]
+			when {
+				answer != null -> answer(record)
+				record.target == "/" -> Stub.redirect(to = "/sample/tab-a?dir=desc")
+				record.target == "/sample/tab-a?dir=desc" || record.target == Fixtures.NEWEST_HREF ->
+					Stub.json(200, Fixtures.sorted(listOf("m", "a"), order = "desc", next = "/sample/p7"))
+				record.target == "/sample/tab-a?dir=asc" || record.target == Fixtures.OLDEST_HREF ->
+					Stub.json(200, Fixtures.sorted(listOf("z", "a"), order = "asc", next = "/sample/p8"))
+				record.target == "/sample/p7" -> Stub.json(200, Fixtures.sorted(listOf("z"), order = "desc"))
+				record.target == "/sample/p8" -> Stub.json(200, Fixtures.sorted(listOf("m"), order = "asc"))
+				record.target == "/sample/tab-b?dir=desc" -> Stub.json(200, Fixtures.sorted(listOf("r"), order = "desc", tab = "tab-b"))
+				else -> Stub.json(404, "{}")
+			}
+		}
+	}
+
+	private fun ReadingListViewModel.sort(label: String): SortChoice = state.value.sortChoices.first { it.label == label }
+
+	private val ReadingListViewModel.currentSort: String? get() = state.value.sortChoices.firstOrNull { it.isCurrent }?.label
+
+	private fun ListReplacement?.isFor(href: String): Boolean = this?.href == href
+
+	private val html = Stub(200, headers = mapOf("Content-Type" to "text/html"), body = "<p>Sign in</p>".toByteArray())
+
+	@Test
+	fun `an order is requested at its exact href`() = runTest {
+		server.handle(sortedHandler())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		val replaced = viewModel.articleIds
+		viewModel.loadMore()
+
+		assertEquals(listOf(Fixtures.OLDEST_HREF), targets("/sample/r"))
+		assertEquals(listOf("z", "a") to listOf("z", "a", "m"), replaced to viewModel.articleIds)
+		assertEquals("Oldest first", viewModel.currentSort)
+		assertEquals(1, viewModel.state.value.acceptedReplacements)
+	}
+
+	@Test
+	fun `the order shown is the server's answer`() = runTest {
+		val plain = Fixtures.collection(listOf(Fixtures.article("p")), tabsJson = Fixtures.tabs())
+		server.handle(
+			sortedHandler(
+				Fixtures.OLDEST_HREF to { Stub.json(200, Fixtures.sorted(listOf("m"), order = "desc")) },
+				Fixtures.NEWEST_HREF to { Stub.json(200, plain) },
+			),
+		)
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		val answered = viewModel.currentSort to viewModel.state.value.totalLabel
+		viewModel.selectSort(viewModel.sort("Newest first"))
+
+		assertEquals("Newest first" to "41 Saved Articles", answered)
+		assertEquals(listOf("p"), viewModel.articleIds)
+		assertEquals(emptyList<SortChoice>() to null, viewModel.state.value.sortChoices to viewModel.state.value.totalLabel)
+	}
+
+	private fun oldPageAfterASort(status: Int) = runTest {
+		val gate = Gate()
+		server.handle(sortedHandler("/sample/p7" to { gate.holding(Stub.json(status, Fixtures.sorted(listOf("old"), order = "desc"))) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val paging = launch { viewModel.loadMore() }
+		awaitArrival(gate)
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		gate.release()
+		paging.join()
+
+		assertEquals(listOf("z", "a") to null, viewModel.articleIds to viewModel.state.value.errorText)
+		viewModel.loadMore()
+		assertEquals(listOf("z", "a", "m"), viewModel.articleIds)
+	}
+
+	@Test
+	fun `an old next page after a sort changes nothing`() = oldPageAfterASort(status = 200)
+
+	@Test
+	fun `an old next page that fails after a sort shows nothing`() = oldPageAfterASort(status = 500)
+
+	private fun twoSubmits(earlierStatus: Int) = runTest {
+		val gate = Gate()
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { gate.holding(Stub.json(earlierStatus, Fixtures.sorted(listOf("old"), order = "asc"))) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val earlier = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		viewModel.selectSort(viewModel.sort("Newest first"))
+		gate.release()
+		earlier.join()
+
+		assertEquals(listOf(Fixtures.OLDEST_HREF, Fixtures.NEWEST_HREF), targets("/sample/r"))
+		assertEquals(listOf("m", "a") to "Newest first", viewModel.articleIds to viewModel.currentSort)
+		assertEquals(null to null, viewModel.state.value.replacementFailure to viewModel.state.value.pendingReplacement)
+	}
+
+	@Test
+	fun `only the latest of two submits shows`() = twoSubmits(earlierStatus = 200)
+
+	@Test
+	fun `a superseded submit that fails shows nothing`() = twoSubmits(earlierStatus = 500)
+
+	@Test
+	fun `a failed sort keeps the list`() = runTest {
+		val network = OfflineSwitch()
+		val answer = AtomicReference(html)
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { answer.get() }))
+		val snapshot = store(folder.newFolder())
+		val viewModel = viewModel(network = network, snapshot = snapshot)
+		viewModel.loadIfNeeded()
+		viewModel.loadMore()
+		val stored = snapshot.firstPage(null)?.articles?.map { it.id }
+		snapshot.keepFirstPage(checkNotNull(snapshot.firstPage(null)), href = Fixtures.OLDEST_HREF, generation = snapshot.generation)
+		fun kept() = listOf(
+			viewModel.articleIds,
+			viewModel.currentSort,
+			viewModel.state.value.replacementFailure.isFor(Fixtures.OLDEST_HREF),
+			viewModel.state.value.isOffline,
+			viewModel.state.value.errorText,
+		)
+		val expected = listOf(listOf("m", "a", "z"), "Newest first", true, false, null)
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		assertEquals("another format", expected, kept())
+
+		answer.set(Stub.json(200, Fixtures.collection(listOf(Fixtures.article("q")))))
+		viewModel.retryReplacement()
+		assertEquals("no current tab", expected, kept())
+
+		network.down = true
+		viewModel.retryReplacement()
+		assertEquals("no connection", expected, kept())
+		assertEquals(stored, snapshot.firstPage("/sample/tab-a?dir=desc")?.articles?.map { it.id })
+
+		network.down = false
+		answer.set(Stub.json(200, Fixtures.sorted(listOf("z"), order = "asc")))
+		viewModel.retryReplacement()
+
+		assertEquals(listOf("z") to null, viewModel.articleIds to viewModel.state.value.replacementFailure)
+		assertEquals(List(3) { Fixtures.OLDEST_HREF }, targets("/sample/r"))
+	}
+
+	@Test
+	fun `a failure can be dismissed and there is then nothing to retry`() = runTest {
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { Stub.json(500, "{}") }))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+
+		viewModel.dismissReplacementFailure()
+		viewModel.retryReplacement()
+
+		assertEquals(null to 1, viewModel.state.value.replacementFailure to targets("/sample/r").size)
+	}
+
+	@Test
+	fun `a sort the server refuses shows its messages`() = runTest {
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { Stub.json(403, Fixtures.accountLockedError()) }))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+
+		assertEquals(1 to null, viewModel.state.value.messages.size to viewModel.state.value.replacementFailure)
+		assertEquals(listOf("m", "a"), viewModel.articleIds)
+	}
+
+	@Test
+	fun `a sort refused for its credentials keeps the list and asks for the session handling`() = runTest {
+		var expired = 0
+		server.handle(
+			sortedHandler(
+				Fixtures.OLDEST_HREF to { Stub.json(401, "{}") },
+				"/oauth/token" to { Stub.json(400, """{"error":"invalid_grant"}""") },
+			),
+		)
+		val viewModel = viewModel(onSessionExpired = { expired += 1 })
+		viewModel.loadIfNeeded()
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+
+		assertEquals(1 to listOf("m", "a"), expired to viewModel.articleIds)
+		assertTrue(viewModel.state.value.replacementFailure.isFor(Fixtures.OLDEST_HREF))
+	}
+
+	@Test
+	fun `a refresh keeps the failure message`() = runTest {
+		val gate = Gate()
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { gate.holding(Stub.json(500, "{}")) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+		viewModel.refresh()
+		gate.release()
+		sort.join()
+		val afterTheOwedRead = viewModel.state.value.replacementFailure.isFor(Fixtures.OLDEST_HREF)
+		viewModel.refresh()
+
+		assertEquals(listOf(true, true), listOf(afterTheOwedRead, viewModel.state.value.replacementFailure.isFor(Fixtures.OLDEST_HREF)))
+	}
+
+	@Test
+	fun `a page in flight during a failed sort lands once`() = runTest {
+		val paging = Gate()
+		val sorting = Gate()
+		server.handle(
+			sortedHandler(
+				"/sample/p7" to { paging.holding(Stub.json(200, Fixtures.sorted(listOf("z"), order = "desc"))) },
+				Fixtures.OLDEST_HREF to { sorting.holding(Stub.json(500, "{}")) },
+			),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val page = launch { viewModel.loadMore() }
+		awaitArrival(paging)
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(sorting)
+		paging.release()
+		page.join()
+		val whilePending = viewModel.articleIds
+		sorting.release()
+		sort.join()
+		viewModel.loadMore()
+
+		assertEquals(listOf("m", "a", "z") to listOf("m", "a", "z"), whilePending to viewModel.articleIds)
+		assertEquals(listOf("/sample/p7"), targets("/sample/p"))
+	}
+
+	private fun readsOwedDuringASort(status: Int, accepted: String) = runTest {
+		val sorting = Gate()
+		val owed = Gate()
+		val reads = AtomicInteger()
+		val held: (Record) -> Stub = { record ->
+			val stub = Stub.json(200, Fixtures.sorted(listOf("fresh"), order = accepted, next = "/sample/p7"))
+			if (reads.incrementAndGet() == (if (record.target.endsWith("desc")) 2 else 1)) owed.holding(stub) else stub
+		}
+		server.handle(
+			sortedHandler(
+				Fixtures.OLDEST_HREF to { sorting.holding(Stub.json(status, Fixtures.sorted(listOf("z", "a"), order = "asc", next = "/sample/p8"))) },
+				"/sample/tab-a?dir=$accepted" to held,
+			),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val readsBefore = targets("/sample/tab-a").size
+		val settlesBefore = viewModel.state.value.footerIdentity.settles
+
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(sorting)
+		viewModel.refresh()
+		viewModel.handleForeground()
+		viewModel.readerStatusChanged()
+		viewModel.loadMore()
+		val readsWhilePending = targets("/sample/tab-a").size
+		sorting.release()
+		awaitArrival(owed)
+		viewModel.loadMore()
+		val settlesWhileOwed = viewModel.state.value.footerIdentity.settles
+		owed.release()
+		sort.join()
+
+		assertEquals(readsBefore, readsWhilePending)
+		assertEquals("one read, at the accepted href", listOf("/sample/tab-a?dir=$accepted"), targets("/sample/tab-a").drop(readsBefore))
+		assertEquals("no page load beside the owed read", emptyList<String>(), targets("/sample/p"))
+		assertEquals(settlesBefore to settlesBefore + 1, settlesWhileOwed to viewModel.state.value.footerIdentity.settles)
+		assertEquals(listOf("fresh"), viewModel.articleIds)
+	}
+
+	@Test
+	fun `a refresh during a sort runs once afterwards`() = readsOwedDuringASort(status = 200, accepted = "asc")
+
+	@Test
+	fun `a refresh during a failed sort runs once afterwards`() = readsOwedDuringASort(status = 500, accepted = "desc")
+
+	private fun actionAroundASort(sentBefore: Boolean, sortStatus: Int, sortEndsFirst: Boolean) = runTest {
+		val sorting = Gate()
+		val acting = Gate()
+		server.handle(
+			sortedHandler(
+				"/queue/m/status" to { acting.holding(Stub.json(200, Fixtures.sorted(listOf("acted"), order = "desc"))) },
+				Fixtures.OLDEST_HREF to { sorting.holding(Stub.json(sortStatus, Fixtures.sorted(listOf("z", "a"), order = "asc"))) },
+			),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val action = advertisedAction(viewModel.state.value.articles.first(), "update-status")
+		val readsBefore = targets("/sample/tab-a").size
+		val launchAction = { launch { viewModel.invoke(action) } }
+		val launchSort = { launch { viewModel.selectSort(viewModel.sort("Oldest first")) } }
+
+		val jobs = if (sentBefore) {
+			listOf(launchAction().also { awaitArrival(acting) }, launchSort().also { awaitArrival(sorting) })
+		} else {
+			listOf(launchSort().also { awaitArrival(sorting) }, launchAction().also { awaitArrival(acting) }).reversed()
+		}
+		val (act, sort) = jobs
+		if (sortEndsFirst) {
+			sorting.release()
+			sort.join()
+			acting.release()
+			act.join()
+		} else {
+			acting.release()
+			act.join()
+			sorting.release()
+			sort.join()
+		}
+
+		val accepted = if (sortStatus == 200) "asc" else "desc"
+		val adoptsTheAnswer = sortEndsFirst && sortStatus != 200
+		assertEquals(
+			if (adoptsTheAnswer) emptyList() else listOf("/sample/tab-a?dir=$accepted"),
+			targets("/sample/tab-a").drop(readsBefore),
+		)
+		assertEquals(
+			when {
+				adoptsTheAnswer -> listOf("acted")
+				sortStatus == 200 -> listOf("z", "a")
+				else -> listOf("m", "a")
+			},
+			viewModel.articleIds,
+		)
+	}
+
+	@Test
+	fun `an action answered during a sort that is accepted owes one read`() {
+		actionAroundASort(sentBefore = true, sortStatus = 200, sortEndsFirst = false)
+	}
+
+	@Test
+	fun `an action sent and answered during a sort that fails owes one read`() {
+		actionAroundASort(sentBefore = false, sortStatus = 500, sortEndsFirst = false)
+	}
+
+	@Test
+	fun `an action sent before a sort and answered after its acceptance owes one read`() {
+		actionAroundASort(sentBefore = true, sortStatus = 200, sortEndsFirst = true)
+	}
+
+	@Test
+	fun `an action sent during a sort and answered after its acceptance owes one read`() {
+		actionAroundASort(sentBefore = false, sortStatus = 200, sortEndsFirst = true)
+	}
+
+	@Test
+	fun `an action answered after a sort that failed is adopted`() {
+		actionAroundASort(sentBefore = true, sortStatus = 500, sortEndsFirst = true)
+	}
+
+	@Test
+	fun `a Home chosen before a sort is still confirmed after it`() = runTest {
+		val gate = Gate()
+		val home = """, { "rel": ["home"], "href": "/queue" }"""
+		val confirmed = Fixtures.collection(listOf(Fixtures.article("h")), extraLinks = home, tabsJson = Fixtures.tabs(), readlistsJson = Fixtures.readlists())
+		server.handle(sortedHandler("/queue/home" to { gate.holding(Stub.json(200, confirmed)) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val choosing = launch {
+			viewModel.invoke(SirenAction(name = "set-home-readlist", href = "/queue/home", method = "POST", title = "Set as Home", type = null, fields = null))
+		}
+		awaitArrival(gate)
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		gate.release()
+		choosing.join()
+
+		assertEquals(EnUsTranslations.text(TranslationKey.READLIST_HOME_STATUS, "All"), viewModel.state.value.homeStatus)
+		assertEquals(listOf("z", "a"), viewModel.articleIds)
+	}
+
+	@Test
+	fun `cancelling a sort on the wire leaves the list and no message`() = runTest {
+		val gate = Gate()
+		server.handle(
+			sortedHandler(Fixtures.OLDEST_HREF to { gate.holding(Stub.json(200, Fixtures.sorted(listOf("z", "a"), order = "asc"))) }),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val before = viewModel.articleIds
+		val screenScope = CoroutineScope(StandardTestDispatcher(testScheduler))
+		val sorting = screenScope.launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+
+		screenScope.cancel()
+		gate.release()
+		sorting.join()
+
+		assertEquals(before, viewModel.articleIds)
+		assertEquals(listOf(null, null), listOf(viewModel.state.value.pendingReplacement, viewModel.state.value.replacementFailure))
+		assertFalse(viewModel.state.value.isLoading)
+	}
+
+	private fun rowPollAroundASort(status: Int, expectedTitle: String) = runTest {
+		val polling = Gate()
+		val processing = Fixtures.article("m", processingJson = Fixtures.processing("/sample/row"))
+		server.handle(
+			sortedHandler(
+				"/sample/tab-a?dir=desc" to { Stub.json(200, Fixtures.sorted(emptyList(), order = "desc", entitiesJson = listOf(processing))) },
+				"/sample/row" to { polling.holding(Stub.json(200, Fixtures.article("m", title = "Ready"))) },
+				Fixtures.OLDEST_HREF to {
+					Stub.json(status, Fixtures.sorted(emptyList(), order = "asc", entitiesJson = listOf(Fixtures.article("m", title = "Sorted"))))
+				},
+			),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val poll = checkNotNull(viewModel.processingRefresh)
+		awaitArrival(polling)
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		polling.release()
+		poll.join()
+
+		assertEquals(listOf(expectedTitle), viewModel.state.value.articles.map { it.title })
+	}
+
+	@Test
+	fun `a row poll survives a failed sort`() = rowPollAroundASort(status = 500, expectedTitle = "Ready")
+
+	@Test
+	fun `a row poll changes nothing after an accepted sort`() = rowPollAroundASort(status = 200, expectedTitle = "Sorted")
+
+	private fun leavingDuringASort(expectedIds: List<String>, leave: suspend (ReadingListViewModel, OfflineReadlistSnapshot) -> Unit) = runTest {
+		val gate = Gate()
+		server.handle(
+			sortedHandler(
+				Fixtures.OLDEST_HREF to { gate.holding(Stub.json(200, Fixtures.sorted(listOf("z", "a"), order = "asc"))) },
+				"/queue?queue=work" to { Stub.json(200, Fixtures.collection(listOf(Fixtures.article("w1")))) },
+			),
+		)
+		val snapshot = store(folder.newFolder())
+		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
+		val viewModel = viewModel(snapshot = snapshot, lastViewed = lastViewed, ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+		viewModel.refresh()
+
+		leave(viewModel, snapshot)
+		val requests = server.records.size
+		gate.release()
+		sort.join()
+
+		assertEquals(expectedIds, viewModel.articleIds)
+		assertEquals("the owed read is dropped", requests, server.records.size)
+		assertEquals(null to null, viewModel.state.value.pendingReplacement to viewModel.state.value.replacementFailure)
+		assertEquals(null, snapshot.firstPage(Fixtures.OLDEST_HREF))
+	}
+
+	@Test
+	fun `leaving during a sort leaves nothing of it`() {
+		leavingDuringASort(expectedIds = listOf("r")) { viewModel, _ -> viewModel.selectTab("/sample/tab-b?dir=desc") }
+		leavingDuringASort(expectedIds = listOf("w1")) { viewModel, _ -> viewModel.select("/queue?queue=work") }
+		leavingDuringASort(expectedIds = listOf("m", "a")) { _, snapshot -> snapshot.purge() }
+	}
+
+	@Test
+	fun `a list opened during a sort pages and refreshes at once`() = runTest {
+		val gate = Gate()
+		server.handle(
+			sortedHandler(
+				Fixtures.OLDEST_HREF to { gate.holding(Stub.json(200, Fixtures.sorted(listOf("z", "a"), order = "asc"))) },
+				"/sample/tab-b?dir=desc" to { Stub.json(200, Fixtures.sorted(listOf("r"), order = "desc", next = "/sample/p8", tab = "tab-b")) },
+			),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+
+		viewModel.selectTab("/sample/tab-b?dir=desc")
+		viewModel.refresh()
+		viewModel.loadMore()
+		val whileTheOldRequestHangs = viewModel.articleIds to targets("/sample/tab-b").size
+		gate.release()
+		sort.join()
+
+		assertEquals(listOf("r", "m") to 2, whileTheOldRequestHangs)
+	}
+
+	@Test
+	fun `a page dropped for a refresh that replaced its list is asked for again`() = runTest {
+		val paging = Gate()
+		server.handle(sortedHandler("/sample/p7" to { paging.holding(Stub.json(200, Fixtures.sorted(listOf("z"), order = "desc"))) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val identity = viewModel.state.value.footerIdentity
+
+		val page = launch { viewModel.loadMore() }
+		awaitArrival(paging)
+		viewModel.refresh()
+		val afterTheRefresh = viewModel.state.value.footerIdentity
+		paging.release()
+		page.join()
+
+		assertEquals(identity, afterTheRefresh)
+		assertEquals(identity.copy(settles = identity.settles + 1), viewModel.state.value.footerIdentity)
+	}
+
+	@Test
+	fun `a refusal's messages outlast the read owed by a refresh`() = runTest {
+		val gate = Gate()
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { gate.holding(Stub.json(403, Fixtures.accountLockedError())) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+		viewModel.refresh()
+		gate.release()
+		sort.join()
+
+		assertEquals(1 to 1, viewModel.state.value.messages.size to targets("/sample/tab-a").drop(1).size)
+	}
+
+	@Test
+	fun `a return to a deep list during a sort owes no read without a new save`() = runTest {
+		val gate = Gate()
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { gate.holding(Stub.json(500, "{}")) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		viewModel.loadMore()
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+		viewModel.handleForeground()
+		gate.release()
+		sort.join()
+
+		assertEquals(listOf("/sample/tab-a?dir=desc"), targets("/sample/tab-a"))
+	}
+
+	@Test
+	fun `both orders return offline`() = runTest {
+		server.handle(sortedHandler())
+		val snapshot = store(folder.newFolder())
+		val viewModel = viewModel(snapshot = snapshot)
+		viewModel.loadIfNeeded()
+		viewModel.loadMore()
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		viewModel.loadMore()
+
+		suspend fun stored(tab: String): List<String> {
+			val first = checkNotNull(snapshot.firstPage(tab))
+			return (first.articles + checkNotNull(snapshot.nextPage(checkNotNull(first.nextHref))).articles).map { it.id }
+		}
+		assertEquals(listOf("m", "a", "z"), stored("/sample/tab-a?dir=desc"))
+		assertEquals(listOf("z", "a", "m"), stored("/sample/tab-a?dir=asc"))
+	}
+
+	@Test
+	fun `the list can be replaced only while a live page is shown`() = runTest {
+		val network = OfflineSwitch()
+		server.handle(sortedHandler())
+		val viewModel = viewModel(network = network, snapshot = store(folder.newFolder()))
+		val before = viewModel.state.value.canReplaceList
+		viewModel.loadIfNeeded()
+		val live = viewModel.state.value.canReplaceList
+		network.down = true
+		viewModel.refresh()
+		val stored = viewModel.state.value.canReplaceList
+		network.down = false
+		viewModel.loadMore()
+
+		assertEquals(listOf(false, true, false, true), listOf(before, live, stored, viewModel.state.value.canReplaceList))
+		assertEquals(listOf("m", "a", "z"), viewModel.articleIds)
+	}
+
 	private object Fixtures {
 		const val LOCKED_MESSAGE = "Your account is locked because your email was never verified. " +
 			"Email <a href='mailto:readplace+verification@readplace.com'>readplace+verification@readplace.com</a> to restore access."
@@ -6299,6 +6883,7 @@ class ReadingListViewModelTest {
 			appearance: String? = null,
 			tabsJson: String? = null,
 			readlistsJson: String? = null,
+			propertiesJson: String? = null,
 		): String {
 			val appearanceProperty = if (appearance != null) ", \"appearance\": \"$appearance\"" else ""
 			val tabsProperty = if (tabsJson != null) ", \"tabs\": [$tabsJson]" else ""
@@ -6306,7 +6891,7 @@ class ReadingListViewModelTest {
 			return """
 				{
 					"class": ["collection", "articles"],
-					"properties": { "total": $total, "page": $page, "pageSize": 20$appearanceProperty$tabsProperty$readlistsProperty },
+					"properties": { "total": $total, "page": $page, "pageSize": 20$appearanceProperty$tabsProperty$readlistsProperty${propertiesJson?.let { ", $it" }.orEmpty()} },
 					"entities": [${entitiesJson.joinToString(",\n")}],
 					"links": [
 						{ "rel": ["self"], "href": "/queue?page=$page" },
@@ -6338,6 +6923,38 @@ class ReadingListViewModelTest {
 				{ "label": "To Read", "rel": "${rel("unread")}", "href": "/queue?status=unread" },
 				{ "label": "Read", "rel": "${rel("read")}", "href": "/queue?status=read" }
 			"""
+		}
+
+		const val NEWEST_HREF = "/sample/r9"
+		const val OLDEST_HREF = "/sample/r8?part=one&part=two&key=a%2Fb"
+
+		fun sorted(
+			ids: List<String>,
+			order: String,
+			next: String? = null,
+			entitiesJson: List<String> = ids.map { article(it) },
+			readlistsJson: String? = null,
+			actionsJson: String = COLLECTION_ACTIONS,
+			tab: String = "tab-a",
+		): String {
+			fun rel(value: String) = if (value == order) "current" else "sort"
+			return collection(
+				entitiesJson,
+				extraLinks = next?.let { """, { "rel": ["next"], "href": "$it" }""" }.orEmpty(),
+				actionsJson = actionsJson,
+				tabsJson = """
+					{ "label": "To Read", "rel": "${if (tab == "tab-a") "current" else "tab"}", "href": "/sample/tab-a?dir=$order" },
+					{ "label": "Read", "rel": "${if (tab == "tab-b") "current" else "tab"}", "href": "/sample/tab-b?dir=$order" }
+				""",
+				readlistsJson = readlistsJson,
+				propertiesJson = """
+					"total": { "label": "41 Saved Articles" },
+					"sort": [
+						{ "label": "Oldest first", "rel": "${rel("asc")}", "order": "asc", "href": "$OLDEST_HREF" },
+						{ "label": "Newest first", "rel": "${rel("desc")}", "order": "desc", "href": "$NEWEST_HREF" }
+					]
+				""",
+			)
 		}
 
 		fun readArticle(id: String): String =

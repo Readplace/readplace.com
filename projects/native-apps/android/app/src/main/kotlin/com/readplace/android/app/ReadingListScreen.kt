@@ -27,7 +27,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -193,6 +195,7 @@ fun ReadingListScreen(
 
 	var showingAddInstructions by remember { mutableStateOf(false) }
 	var pendingDestructive by remember { mutableStateOf<PendingDestructive?>(null) }
+	val listState = rememberLazyListState()
 	var isRefreshing by remember { mutableStateOf(false) }
 	var dropExplanation by remember { mutableStateOf<String?>(null) }
 
@@ -217,6 +220,10 @@ fun ReadingListScreen(
 		}
 		launch { viewModel.handleForeground() }
 		launch { viewModel.drainStagedUploads() }
+	}
+
+	LaunchedEffect(state.acceptedReplacements) {
+		if (state.acceptedReplacements > 0) listState.scrollToItem(0)
 	}
 
 	/**
@@ -379,6 +386,7 @@ fun ReadingListScreen(
 							onActivate = ::activate,
 							onLoadMore = viewModel::loadMore,
 							translations = translations,
+							listState = listState,
 						)
 					}
 				}
@@ -740,8 +748,9 @@ private fun ArticleList(
 	onActivate: (Affordance) -> Unit,
 	onLoadMore: suspend () -> Unit,
 	translations: Translations,
+	listState: LazyListState,
 ) {
-	LazyColumn(modifier = Modifier.fillMaxSize()) {
+	LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
 		itemsIndexed(state.articles, key = { _, article -> article.id }) { index, article ->
 			ArticleItem(
 				article = article,
@@ -761,15 +770,7 @@ private fun ArticleList(
 
 		if (state.hasMore) {
 			item(key = "load-more") {
-				Box(
-					modifier = Modifier
-						.fillMaxWidth()
-						.padding(16.dp),
-					contentAlignment = Alignment.Center,
-				) {
-					CircularProgressIndicator()
-				}
-				LaunchedEffect(state.articles.size) { onLoadMore() }
+				ReadlistFooter(identity = state.footerIdentity, onLoadMore = onLoadMore)
 			}
 		}
 	}

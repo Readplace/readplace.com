@@ -16,6 +16,8 @@ import com.readplace.android.core.OfflineReading
 import com.readplace.android.core.OfflineReadlistSnapshot
 import com.readplace.android.core.Readlist
 import com.readplace.android.core.ReadlistPage
+import com.readplace.android.core.ReadlistSort
+import com.readplace.android.core.SortChoice
 import com.readplace.android.core.ReadlistTab
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.ServerMessage
@@ -58,6 +60,13 @@ data class ReadingListState(
 	val articles: List<Article> = emptyList(),
 	val isLoading: Boolean = false,
 	val hasMore: Boolean = false,
+	val holdsPage: Boolean = false,
+	val totalLabel: String? = null,
+	val sortChoices: List<SortChoice> = emptyList(),
+	val pendingReplacement: ListReplacement? = null,
+	val replacementFailure: ListReplacement? = null,
+	val acceptedReplacements: Int = 0,
+	val footerIdentity: FooterIdentity = FooterIdentity(nextHref = null, settles = 0),
 	val errorText: String? = null,
 	val offlineDownloadFailureText: String? = null,
 	val warningText: String? = null,
@@ -104,6 +113,8 @@ data class ReadingListState(
 	val mediaUploads: List<MediaUploadLine> = emptyList(),
 	val readerBaseUrl: String,
 ) {
+	val canReplaceList: Boolean get() = holdsPage && !isOffline
+
 	val offlineDownloadHref: String? get() = tabs.firstOrNull()?.href
 
 	val offlineDownloadStatus: OfflineDownloadStatus?
@@ -272,6 +283,12 @@ class ReadingListViewModel(
 	 */
 	private var tabGeneration = 0
 
+	private var contextGeneration = 0
+
+	private var pending: PendingReplacement? = null
+	private var owesRead = false
+	private var owedReadIn: ListGeneration? = null
+
 	/** The server-advertised `create-session` action from the loaded collection,
 	 * followed to mint the reader's browser session. Null against a server that
 	 * hasn't advertised it, in which case the API falls back to a fixed path. */
@@ -348,7 +365,82 @@ class ReadingListViewModel(
 	}
 
 	suspend fun refresh() {
-		fetchFirstPage()
+		if (pending == null) fetchFirstPage() else owesRead = true
+	}
+
+	suspend fun selectSort(choice: SortChoice): Unit = replaceListing(ListReplacement(href = choice.href, source = ReplacementSource.Sort))
+
+	suspend fun retryReplacement() {
+		states.value.replacementFailure?.let { replaceListing(it) }
+	}
+
+	fun dismissReplacementFailure() {
+		mutate { it.copy(replacementFailure = null) }
+	}
+
+	private suspend fun replaceListing(replacement: ListReplacement) {
+		if (pending?.replacement?.href == replacement.href) return
+		val submitted = PendingReplacement(replacement)
+		pending = submitted
+		val generation = listGeneration
+		val context = readerContext
+		val read = beginRead()
+		var isLatest = false
+		var refusal: ApiError.Refused? = null
+		mutate { it.copy(pendingReplacement = replacement, replacementFailure = null) }
+		try {
+			val page = api.loadReadlist(path = replacement.href)
+			if (pending === submitted && tabUnchanged(generation)) accept(page, submitted = submitted, read = read)
+		} catch (cancellation: CancellationException) {
+			throw cancellation
+		} catch (refused: ApiError.Refused) {
+			refusal = refused
+		} catch (error: Exception) {
+			if (pending === submitted && tabUnchanged(generation)) fail(replacement, error)
+		} finally {
+			endRead()
+			isLatest = pending === submitted
+			if (isLatest) {
+				pending = null
+				mutate { it.copy(pendingReplacement = null) }
+			}
+		}
+		if (!isLatest || context != readerContext) return
+		settle()
+		if (context == readerContext) refusal?.let(::handle)
+	}
+
+	private suspend fun accept(page: ReadlistPage, submitted: PendingReplacement, read: Int) {
+		if (page.currentTabHref == null) throw ApiError.Decoding()
+		tabGeneration += 1
+		isLoadingMore = false
+		val accepted = listGeneration
+		replace(page, emptyList(), read)
+		mutate { it.copy(acceptedReplacements = it.acceptedReplacements + 1) }
+		keepFirstPage(page, href = submitted.replacement.href, generation = accepted)
+	}
+
+	private fun fail(replacement: ListReplacement, error: Exception) {
+		mutate { it.copy(replacementFailure = replacement) }
+		if (error is ApiError.Unauthorized || error is ApiError.NoToken) handle(error)
+	}
+
+	private suspend fun settle() {
+		val generation = listGeneration
+		if (owesRead) {
+			owesRead = false
+			owedReadIn = generation
+			try {
+				reloadAndAdopt()
+			} finally {
+				owedReadIn = null
+			}
+		}
+		if (tabUnchanged(generation)) renewFooter()
+	}
+
+	private fun renewFooter() {
+		mutate { it.copy(footerIdentity = it.footerIdentity.copy(settles = it.footerIdentity.settles + 1)) }
 	}
 
 	/**
@@ -402,11 +494,27 @@ class ReadingListViewModel(
 	 * clears the rows and pagination the previous context held. */
 	private fun restart(href: String) {
 		tabGeneration += 1
+		contextGeneration += 1
+		pending = null
+		owesRead = false
 		currentTabHref = href
 		nextHref = null
 		pagesHeld = 0
 		isLoadingMore = false
-		mutate { it.copy(articles = emptyList(), hasMore = false, processingReceivedAt = emptyMap(), setHomeAction = null, homeStatus = null) }
+		mutate {
+			it.copy(
+				articles = emptyList(),
+				hasMore = false,
+				holdsPage = false,
+				totalLabel = null,
+				sortChoices = emptyList(),
+				pendingReplacement = null,
+				replacementFailure = null,
+				processingReceivedAt = emptyMap(),
+				setHomeAction = null,
+				homeStatus = null,
+			)
+		}
 	}
 
 	/**
@@ -446,6 +554,9 @@ class ReadingListViewModel(
 
 	private fun tabUnchanged(generation: ListGeneration): Boolean = generation == listGeneration
 
+	private val readerContext: ListGeneration
+		get() = ListGeneration(tab = contextGeneration, signOuts = snapshot.generation)
+
 	/** Mirrors the persisted share-destination choice into visible state, so the drop
 	 * row and menu badges reflect a choice made here or in the share target without a
 	 * network read. */
@@ -476,7 +587,7 @@ class ReadingListViewModel(
 
 	suspend fun loadMore() {
 		val next = nextHref ?: return
-		if (isLoadingMore) return
+		if (isLoadingMore || pending != null || owedReadIn == listGeneration) return
 		// The context this append belongs to, and the list version it extends. A
 		// readlist switch abandons it wholesale ([tabGeneration]); within the context,
 		// if a replacement lands first the fetched page belongs to a superseded cursor
@@ -499,7 +610,10 @@ class ReadingListViewModel(
 		} finally {
 			// Only this context resets its own paging guard: a switch already reset it
 			// for the new context, and a late completion must not stomp that.
-			if (tabUnchanged(generation)) isLoadingMore = false
+			if (tabUnchanged(generation)) {
+				isLoadingMore = false
+				if (listVersion != readApplied) renewFooter()
+			}
 		}
 	}
 
@@ -518,23 +632,32 @@ class ReadingListViewModel(
 	 */
 	suspend fun invoke(action: SirenAction) {
 		val generation = listGeneration
+		val context = readerContext
 		val tabHref = currentTabHref
 		val read = beginRead()
 		try {
 			val page = api.invoke(action)
 			// A switch mid-mutation abandons the result rather than adopting it into
 			// the new readlist.
-			if (tabUnchanged(generation)) {
+			if (context == readerContext) {
 				if (action.name == "set-home-readlist" && page != null) {
 					val label = page.browseReadlists.find { it.isCurrent && it.href == page.homeHref }?.label
 					if (label != null) mutate { it.copy(homeStatus = translations.text(TranslationKey.READLIST_HOME_STATUS, label)) }
 				}
-				if (page == null) reloadAndAdopt() else adoptFirstPage(firstPage = page, href = page.currentTabHref ?: tabHref, read = read)
+				when {
+					pending != null -> owesRead = true
+					!tabUnchanged(generation) -> {
+						owesRead = true
+						settle()
+					}
+					page == null -> reloadAndAdopt()
+					else -> adoptFirstPage(firstPage = page, href = page.currentTabHref ?: tabHref, read = read)
+				}
 			}
 		} catch (cancellation: CancellationException) {
 			throw cancellation
 		} catch (error: Exception) {
-			if (tabUnchanged(generation)) handle(error)
+			if (context == readerContext) handle(error)
 		} finally {
 			endRead()
 		}
@@ -573,6 +696,10 @@ class ReadingListViewModel(
 	}
 
 	private suspend fun reloadForNewSave() {
+		if (pending != null) {
+			owesRead = owesRead || pagesHeld <= 1 || unseenSave.exists
+			return
+		}
 		// Gated on a completed first load and no replacing read in flight; expressed
 		// as positive conditions (not early returns) so the no-op paths fall through
 		// this body synchronously rather than only via a tail-call resume.
@@ -729,6 +856,10 @@ class ReadingListViewModel(
 	 * sequence, not suppression, is what keeps overlapping reads in order.
 	 */
 	private suspend fun reloadAndAdopt() {
+		if (pending != null) {
+			owesRead = true
+			return
+		}
 		val generation = listGeneration
 		val href = currentTabHref
 		val read = beginRead()
@@ -1069,6 +1200,8 @@ class ReadingListViewModel(
 			val stillProcessing = articles.filter { it.processing != null }.map { it.id }.toSet()
 			reconciled = current.copy(
 				articles = articles,
+				totalLabel = page.totalLabel,
+				sortChoices = ReadlistSort.choices(entries = page.sortEntries, baseUrl = api.baseUrl),
 				// A fresh successful collection reconciles transient banners: a stale
 				// write-refusal (e.g. a since-verified locked account) or error is cleared
 				// here, re-surfacing only if a later write is refused.
@@ -1107,6 +1240,8 @@ class ReadingListViewModel(
 		nextHref = page.nextHref
 		states.value = reconciled.copy(
 			hasMore = page.nextHref != null,
+			holdsPage = true,
+			footerIdentity = current.footerIdentity.copy(nextHref = page.nextHref),
 			warningText = if (page.isStoredCopy) null else page.warning?.message,
 			isOffline = page.isStoredCopy,
 			errorText = when {
@@ -1185,6 +1320,8 @@ class ReadingListViewModel(
 	private fun mutate(transform: (ReadingListState) -> ReadingListState) {
 		states.update(transform)
 	}
+
+	private class PendingReplacement(val replacement: ListReplacement)
 
 	private data class ListGeneration(val tab: Int, val signOuts: Long)
 
