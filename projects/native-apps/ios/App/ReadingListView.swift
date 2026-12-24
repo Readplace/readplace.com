@@ -9,6 +9,7 @@ struct ReadingListView: View {
 	let onSignedOut: () -> Void
 	let externalBrowser: ExternalBrowser
 	@StateObject private var viewModel: ReadingListViewModel
+	@ObservedObject private var mediaUploads = ReadplaceApp.mediaUploads
 	@Environment(\.scenePhase) private var scenePhase
 
 	@State private var showingAddInstructions = false
@@ -44,7 +45,7 @@ struct ReadingListView: View {
 			lastViewed: LastViewedReadlist(defaults: defaults),
 			snapshot: OfflineReadlistSnapshot(container: container),
 			manifest: OfflineDownloadManifest(container: container),
-			backgroundTime: ApplicationBackgroundTime(application: .shared),
+			backgroundTime: ApplicationBackgroundTime(application: .shared, taskName: "Download unread for offline reading"),
 			automaticCaptureAttempts: AutomaticCaptureAttempts(defaults: defaults),
 			reportAutomaticCaptureFailure: { failure in
 				readerLogger.info("automatic capture failed: \(failure, privacy: .public)")
@@ -154,6 +155,7 @@ struct ReadingListView: View {
 				.refreshable { await viewModel.refresh() }
 				.task {
 					await viewModel.loadIfNeeded()
+					mediaUploads.look()
 					await drainStagedUploads()
 				}
 				// Every return to `.active` re-reads, including transient `.inactive`
@@ -163,7 +165,11 @@ struct ReadingListView: View {
 				.onChange(of: scenePhase) { newPhase in
 					guard newPhase == .active else { return viewModel.handleBackground() }
 					Task { await viewModel.handleForeground() }
+					mediaUploads.look()
 					Task { await drainStagedUploads() }
+				}
+				.onChange(of: mediaUploads.savedCount) { _ in
+					Task { await viewModel.handleForeground() }
 				}
 				// `onDismiss` (not the sheet's own close callbacks) carries the probe:
 				// it fires on every dismissal path, including an interactive swipe-down

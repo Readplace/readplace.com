@@ -34,7 +34,7 @@ final class ShareArtifactsTests: XCTestCase {
 		let entry = cache.appendingPathComponent("entry")
 		try Data("a cached readlist response".utf8).write(to: entry)
 
-		ShareArtifacts.purge(appGroupId: TokenStore.resolvedAppGroupId)
+		ShareArtifacts.purge(appGroupId: TokenStore.resolvedAppGroupId, stopTransfers: { _ in })
 
 		XCTAssertEqual(jobs.loadAll(now: Date()), [])
 		XCTAssertFalse(
@@ -42,6 +42,30 @@ final class ShareArtifactsTests: XCTestCase {
 			"a save recorded for one account must not make the next account's list refresh"
 		)
 		XCTAssertFalse(FileManager.default.fileExists(atPath: entry.path))
+	}
+
+	func testSignOutStopsATransferBeforeDeletingItsJob() throws {
+		let group = TokenStore.resolvedAppGroupId
+		let container = try XCTUnwrap(AppGroupContainer.entitled(appGroupId: group))
+		let store = MediaUploadJobStore(container: container)
+		store.purgeAll()
+		let copied = try store.create(accountEpoch: "", fileName: "a.mp3", byteLength: 1, now: Date())
+		let sending = try store.create(accountEpoch: "", fileName: "b.mp3", byteLength: 1, now: Date())
+		try store.update(copied, now: Date()) { $0.move(to: .copied) }
+		try store.update(sending, now: Date()) { $0.move(to: .sending) }
+		var stopped: [MediaUploadId] = []
+		var jobsWhenStopped = 0
+
+		ShareArtifacts.purge(appGroupId: group) { jobs in
+			stopped = jobs.map(\.id)
+			jobsWhenStopped = store.loadAll().count
+		}
+
+		XCTAssertEqual(stopped, [sending.id])
+		XCTAssertEqual(jobsWhenStopped, 2)
+		let folder = container.url.appendingPathComponent("Library/Application Support/media-uploads")
+		XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+		XCTAssertTrue(FileManager.default.fileExists(atPath: container.url.appendingPathComponent("media-uploads.lock").path))
 	}
 
 	func testForgettingReaderChoicesTakesTheShareTargetAndTheLastViewedReadlist() throws {
@@ -76,7 +100,7 @@ final class ShareArtifactsTests: XCTestCase {
 		ShareTarget(container: container).record(hrefs: ["/queue?queue=work"])
 		LastViewedReadlist(defaults: defaults).remember(href: "/queue?queue=work")
 
-		ShareArtifacts.purge(appGroupId: group)
+		ShareArtifacts.purge(appGroupId: group, stopTransfers: { _ in })
 
 		XCTAssertEqual(
 			ShareTarget(container: container).hrefs, ["/queue?queue=work"],
@@ -95,7 +119,7 @@ final class ShareArtifactsTests: XCTestCase {
 		try await jobs.admit(queued)
 		defer { jobs.remove(queued) }
 
-		ShareArtifacts.purge(appGroupId: "group.com.readplace.not-entitled")
+		ShareArtifacts.purge(appGroupId: "group.com.readplace.not-entitled", stopTransfers: { _ in })
 
 		XCTAssertEqual(jobs.loadAll(now: Date()).filter { $0.id == queued.id }, [queued])
 	}

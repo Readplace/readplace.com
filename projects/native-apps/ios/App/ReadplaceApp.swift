@@ -3,16 +3,19 @@ import UIKit
 
 @main
 struct ReadplaceApp: App {
+	@MainActor static let session = makeSession()
+	@MainActor static let mediaUploads = makeMediaUploads()
+
 	@UIApplicationDelegateAdaptor(BackgroundSessionAppDelegate.self) private var backgroundSessions
 	@StateObject private var session: AppSession
 	@StateObject private var ageGate: AgeGate
 
 	init() {
-		let session = ReadplaceApp.makeSession()
-		_session = StateObject(wrappedValue: session)
-		_ageGate = StateObject(wrappedValue: AgeGate(session: session))
+		_session = StateObject(wrappedValue: ReadplaceApp.session)
+		_ageGate = StateObject(wrappedValue: AgeGate(session: ReadplaceApp.session))
 	}
 
+	@MainActor
 	private static func makeSession() -> AppSession {
 		let store = TokenStore()
 		let configuration = readlistCachingConfiguration()
@@ -21,6 +24,21 @@ struct ReadplaceApp: App {
 		Task { await recovery.record(.contextStarted); await recovery.flush() }
 		return AppSession(store: store, nativeUserAgent: processNativeUserAgent(), sessionConfiguration: configuration,
 			readStorefront: StorefrontCountryCode.current, recovery: recovery)
+	}
+
+	@MainActor
+	private static func makeMediaUploads() -> ResumeMediaUploads {
+		let group = TokenStore.resolvedAppGroupId
+		guard let container = AppGroupContainer.entitled(appGroupId: group) else {
+			preconditionFailure("App Group \(group) is required to finish a shared file's upload")
+		}
+		return ResumeMediaUploads(
+			parts: MediaUploadParts(container: container, appGroupId: group, api: session.makeAPI(), oauth: session.makeOAuth()),
+			oauth: session.makeOAuth(),
+			now: Date.init,
+			sleep: MediaUploadParts.sleep,
+			makeBackgroundTime: { ApplicationBackgroundTime(application: .shared, taskName: "Finish saving a shared file") }
+		)
 	}
 
 	var body: some Scene {

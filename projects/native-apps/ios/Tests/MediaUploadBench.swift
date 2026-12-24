@@ -74,6 +74,7 @@ final class MediaUploadBench {
 	let server = ScriptedUploadServer()
 	let sessions = StubbedSessions()
 	let sleeper = SleepRecorder()
+	let looks = SleepRecorder()
 	let tokens = TestSupport.loggedInStore()
 	var clock = Date(timeIntervalSinceReferenceDate: 800_000_000)
 	var length: TimeInterval?
@@ -114,6 +115,16 @@ final class MediaUploadBench {
 			sleep: sleeper.sleep,
 			readLength: { _ in self.length },
 			writeBody: { form, url in try await self.writeBody(form, url) }
+		)
+	}
+
+	func makeResume(backgroundTime: FakeBackgroundTime = FakeBackgroundTime()) -> ResumeMediaUploads {
+		ResumeMediaUploads(
+			parts: MediaUploadParts(store: store, transfer: transfer, steps: steps),
+			oauth: oauth,
+			now: { self.clock },
+			sleep: looks.sleep,
+			makeBackgroundTime: { backgroundTime }
 		)
 	}
 

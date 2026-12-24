@@ -1,7 +1,12 @@
 import Foundation
 
 enum ShareArtifacts {
-	static func purge(appGroupId: String) {
+	static func purge(appGroupId: String, stopTransfers: ([MediaUploadJob]) -> Void) {
+		if let shared = AppGroupContainer.entitled(appGroupId: appGroupId) {
+			let store = MediaUploadJobStore(container: shared)
+			stopTransfers(store.loadAll().filter { $0.state == .sending })
+			store.purgeAll()
+		}
 		guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupId) else { return }
 		UploadJobStore(containerURL: container).purgeAll()
 		UnseenSave(containerURL: container).clear()
