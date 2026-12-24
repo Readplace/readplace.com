@@ -18,7 +18,7 @@ object UploadRecoveryNavigation {
 		return if (target.isAtOrUnder(startUri)) ReaderNavigationDecision.Allow else ReaderNavigationDecision.Close
 	}
 
-	private fun URI.isSameOriginAs(other: URI): Boolean =
+	internal fun URI.isSameOriginAs(other: URI): Boolean =
 		scheme.equals(other.scheme, ignoreCase = true) &&
 			host.equals(other.host, ignoreCase = true) &&
 			effectivePort() == other.effectivePort()

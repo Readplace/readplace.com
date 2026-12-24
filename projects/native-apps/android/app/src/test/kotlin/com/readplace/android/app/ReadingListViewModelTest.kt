@@ -23,6 +23,7 @@ import com.readplace.android.core.OfflineReaderCopy
 import com.readplace.android.core.OfflineReaderPages
 import com.readplace.android.core.OfflineReadlistSnapshot
 import com.readplace.android.core.ReaderPageResponse
+import com.readplace.android.core.ReadlistDestination
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.RefreshToken
 import com.readplace.android.core.ServerEndpoints
@@ -1021,12 +1022,87 @@ class ReadingListViewModelTest {
 		viewModel.open(link)
 		val page = checkNotNull(viewModel.state.value.readerPresentation)
 		val decide = { presentation: ReaderPresentation, path: String ->
-			presentation.decideNavigation("${server.baseUrl}$path", true, false, presentation.readerUrl)
+			presentation.decideNavigation("${server.baseUrl}$path", true, false, false, presentation.readerUrl)
 		}
 
 		assertEquals(
 			listOf(ReaderNavigationDecision.Allow, ReaderNavigationDecision.Close, ReaderNavigationDecision.Allow),
 			listOf(decide(recovery, "/upload/abc/received"), decide(recovery, "/queue"), decide(page, "/queue")),
+		)
+	}
+
+	@Test
+	fun `opening a settings destination adds the shell marker once and keeps its fragment`() = runTest {
+		val viewModel = viewModel()
+
+		viewModel.openSettings(ReadlistDestination(label = "Create a readlist", href = "/newsletters?platform=android#create-readlist"))
+
+		assertEquals(
+			ReaderPresentation(
+				readerUrl = "${server.baseUrl}/newsletters?platform=android&shell=app#create-readlist",
+				articleId = null,
+				purpose = ReaderSheetPurpose.Settings,
+			),
+			viewModel.state.value.readerPresentation,
+		)
+	}
+
+	@Test
+	fun `a destination on another origin opens nothing`() = runTest {
+		val viewModel = viewModel()
+		val elsewhere = listOf("https://example.org/newsletters", "mailto:help@example.org", "https://example.org/a b")
+
+		assertEquals(
+			elsewhere.map { null },
+			elsewhere.map { href ->
+				viewModel.openSettings(ReadlistDestination(label = "Connectors", href = href))
+				viewModel.state.value.readerPresentation
+			},
+		)
+	}
+
+	@Test
+	fun `a settings sheet keeps its own pages and cancels another site that nothing tapped`() = runTest {
+		val viewModel = viewModel()
+		viewModel.openSettings(ReadlistDestination(label = "Connectors", href = "/newsletters?platform=android"))
+		val settings = checkNotNull(viewModel.state.value.readerPresentation)
+
+		assertEquals(
+			listOf(ReaderNavigationDecision.Allow, ReaderNavigationDecision.Cancel),
+			listOf(
+				settings.decideNavigation("${server.baseUrl}/newsletters?shell=app", true, true, false, settings.readerUrl),
+				settings.decideNavigation("https://example.org/", true, false, false, settings.readerUrl),
+			),
+		)
+	}
+
+	@Test
+	fun `a redirect in a settings sheet does not count as tapped`() = runTest {
+		val viewModel = viewModel()
+		viewModel.openSettings(ReadlistDestination(label = "Connectors", href = "/newsletters?platform=android"))
+		val settings = checkNotNull(viewModel.state.value.readerPresentation)
+
+		assertEquals(
+			listOf(ReaderNavigationDecision.Allow, ReaderNavigationDecision.Cancel),
+			listOf("${server.baseUrl}/login", "https://example.org/").map { url ->
+				settings.decideNavigation(url, isMainFrame = true, isLinkActivated = true, isRedirect = true, currentUrl = settings.readerUrl)
+			},
+		)
+	}
+
+	@Test
+	fun `a settings page is never recorded as an offline copy`() = runTest {
+		val viewModel = viewModel()
+		viewModel.openSettings(ReadlistDestination(label = "Connectors", href = "/newsletters?platform=android"))
+		val settings = checkNotNull(viewModel.state.value.readerPresentation)
+
+		viewModel.readerLoadChanged(settings, ReaderLoadPhase.Finished, ReaderCacheMode.PROTOCOL)
+		viewModel.readerLoadChanged(ARTICLE_B, ReaderLoadPhase.Finished, ReaderCacheMode.PROTOCOL)
+		runCurrent()
+
+		assertEquals(
+			listOf(ReaderOfflineSource.Missing, ReaderOfflineSource.CacheRecord),
+			listOf(viewModel.offlineSource(settings.readerUrl), viewModel.offlineSource(READER_B)),
 		)
 	}
 
@@ -1862,7 +1938,7 @@ class ReadingListViewModelTest {
 	fun `a finished online load makes its stored copy showable`() = runTest {
 		val viewModel = viewModel()
 
-		viewModel.readerLoadChanged(READER_A, ReaderLoadPhase.Finished, ReaderCacheMode.PROTOCOL)
+		viewModel.readerLoadChanged(ARTICLE_A, ReaderLoadPhase.Finished, ReaderCacheMode.PROTOCOL)
 		runCurrent()
 
 		assertEquals(ReaderOfflineSource.CacheRecord, viewModel.offlineSource(READER_A))
@@ -1873,7 +1949,7 @@ class ReadingListViewModelTest {
 		val pages = pagesOn(folder.newFolder())
 		pages.keepPage(readerUrl = READER_A, articleId = "a1", contentVersion = "v1")
 		val viewModel = viewModel(readerPages = pages)
-		viewModel.readerLoadChanged(READER_A, ReaderLoadPhase.Finished, ReaderCacheMode.PROTOCOL)
+		viewModel.readerLoadChanged(ARTICLE_A, ReaderLoadPhase.Finished, ReaderCacheMode.PROTOCOL)
 		runCurrent()
 
 		val source = viewModel.offlineSource(READER_A)
@@ -1885,8 +1961,8 @@ class ReadingListViewModelTest {
 	fun `a finished load of a stored copy does not refresh its age`() = runTest {
 		val viewModel = viewModel()
 
-		viewModel.readerLoadChanged(READER_A, ReaderLoadPhase.Finished, ReaderCacheMode.STORED_COPY_FIRST)
-		viewModel.readerLoadChanged(READER_B, ReaderLoadPhase.Finished, ReaderCacheMode.PROTOCOL)
+		viewModel.readerLoadChanged(ARTICLE_A, ReaderLoadPhase.Finished, ReaderCacheMode.STORED_COPY_FIRST)
+		viewModel.readerLoadChanged(ARTICLE_B, ReaderLoadPhase.Finished, ReaderCacheMode.PROTOCOL)
 		runCurrent()
 
 		assertEquals(
@@ -1899,8 +1975,8 @@ class ReadingListViewModelTest {
 	fun `a failed online load does not record a copy`() = runTest {
 		val viewModel = viewModel()
 
-		viewModel.readerLoadChanged(READER_A, ReaderLoadPhase.Failed, ReaderCacheMode.PROTOCOL)
-		viewModel.readerLoadChanged(READER_B, ReaderLoadPhase.Finished, ReaderCacheMode.PROTOCOL)
+		viewModel.readerLoadChanged(ARTICLE_A, ReaderLoadPhase.Failed, ReaderCacheMode.PROTOCOL)
+		viewModel.readerLoadChanged(ARTICLE_B, ReaderLoadPhase.Finished, ReaderCacheMode.PROTOCOL)
 		runCurrent()
 
 		assertEquals(
@@ -3517,6 +3593,95 @@ class ReadingListViewModelTest {
 		assertEquals(
 			listOf(ReadlistHintContent(text = "Older saves stay elsewhere.", linkLabel = "Open it", url = "${server.baseUrl}/queue"), null),
 			listOf(shown, model.state.value.readlistHint),
+		)
+	}
+
+	private fun destinationsHandler(): (RecordingServer.Record) -> Stub = { record ->
+		val all = """"integrations":{"label":"Connectors","href":"/newsletters?platform=android"},"createReadlist":{"label":"Create a readlist","href":"/newsletters?platform=android#create-readlist"}"""
+		val work = """"integrations":{"label":"Work connectors","href":"/newsletters?platform=android"},"preferences":{"label":"Preferences","href":"/queue/queues/work/preferences?platform=android"}"""
+		val readlists = if (record.request.url.query == "queue=work") {
+			"""{"rel":"readlist","label":"All","href":"/queue"},{"rel":"current","label":"Work","href":"/queue?queue=work",$work}"""
+		} else {
+			"""{"rel":"current","label":"All","href":"/queue",$all},{"rel":"readlist","label":"Work","href":"/queue?queue=work"}"""
+		}
+		Stub.json(200, """{"class":["collection","articles"],"entities":[],"properties":{"readlists":[$readlists]}}""")
+	}
+
+	private val ReadingListViewModel.destinationLabels: List<String>
+		get() = state.value.settingsDestinations.map { it.label }
+
+	@Test
+	fun `the current readlist's destinations are offered in order`() = runTest {
+		server.handle(destinationsHandler())
+		val model = viewModel()
+		model.loadIfNeeded()
+
+		model.select("/queue?queue=work")
+
+		assertEquals(
+			listOf(
+				ReadlistDestination(label = "Preferences", href = "/queue/queues/work/preferences?platform=android"),
+				ReadlistDestination(label = "Work connectors", href = "/newsletters?platform=android"),
+			),
+			model.state.value.settingsDestinations,
+		)
+	}
+
+	@Test
+	fun `a destination on a readlist that is not on screen is not offered`() = runTest {
+		server.handle {
+			Stub.json(
+				200,
+				"""
+				{"class":["collection","articles"],"entities":[],"properties":{"readlists":[
+				{"rel":"readlist","label":"Work","href":"/queue?queue=work","preferences":{"label":"Preferences","href":"/queue/queues/work/preferences"}},
+				{"rel":"current","label":"All","href":"/queue","integrations":{"label":"Connectors","href":"/newsletters"}}]}}
+				""".trimIndent(),
+			)
+		}
+		val model = viewModel()
+
+		model.loadIfNeeded()
+
+		assertEquals(listOf("Connectors"), model.destinationLabels)
+	}
+
+	@Test
+	fun `changing readlist hides the destinations until the new page arrives`() = runTest {
+		val gate = Gate()
+		val answer = destinationsHandler()
+		server.handle { record ->
+			if (record.request.url.query == "queue=work") gate.holding(answer(record)) else answer(record)
+		}
+		val model = viewModel(ioDispatcher = Dispatchers.IO)
+		model.loadIfNeeded()
+
+		val switching = launch { model.select("/queue?queue=work") }
+		runCurrent()
+		awaitArrival(gate)
+		val whileLoading = model.destinationLabels
+		gate.release()
+		switching.join()
+
+		assertEquals(
+			listOf(emptyList(), listOf("Preferences", "Work connectors")),
+			listOf(whileLoading, model.destinationLabels),
+		)
+	}
+
+	@Test
+	fun `a stored copy offers no destinations`() = runTest {
+		server.handle(destinationsHandler())
+		val directory = folder.newFolder()
+		val live = viewModel(snapshot = store(directory))
+		live.loadIfNeeded()
+		val offline = viewModel(snapshot = store(directory), network = OfflineSwitch().apply { down = true })
+
+		offline.loadIfNeeded()
+
+		assertEquals(
+			listOf("All" to listOf("Connectors", "Create a readlist"), "All" to emptyList()),
+			listOf(live, offline).map { it.state.value.currentReadlistLabel to it.destinationLabels },
 		)
 	}
 
@@ -6358,5 +6523,7 @@ class ReadingListViewModelTest {
 		const val READ_NEXT = """, { "rel": ["next"], "href": "/queue?status=read&page=2" }"""
 		const val READER_A = "https://readplace.com/read/a?platform=android"
 		const val READER_B = "https://readplace.com/read/b?platform=android"
+		val ARTICLE_A = ReaderPresentation(readerUrl = READER_A, articleId = "a", purpose = ReaderSheetPurpose.Article)
+		val ARTICLE_B = ReaderPresentation(readerUrl = READER_B, articleId = "b", purpose = ReaderSheetPurpose.Article)
 	}
 }

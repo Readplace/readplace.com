@@ -653,6 +653,33 @@ describe("GET /integrations/gmail/callback", () => {
 		expect(page.querySelector('[data-test-alert="oauth_other_reader"]')?.textContent?.trim()).toBe("Gmail wasn't connected because this browser is signed in to a different Readplace account.");
 	});
 
+	it("treats a cookie built from the owner tag as an unknown state", async () => {
+		const { fixture, codes } = fixtureWithGmail();
+		const harness = useApp(fixture);
+		await harness.auth.createUser({ email: "test@example.com", password: "password123" });
+		const login = await request(harness.server).post("/login").set("User-Agent", BROWSER_USER_AGENT).type("form").send({ email: "test@example.com", password: "password123" });
+		const session = login.headers["set-cookie"];
+		assert(Array.isArray(session), "signing in must set the session cookie");
+		const sessionCookies = session.map((cookie) => cookie.split(";")[0]).join("; ");
+		const userId = (await harness.auth.findUserByEmail("test@example.com"))?.userId;
+		assert(userId, "seeded login user must exist");
+		const started = await request(harness.server).post(CONNECT).set("User-Agent", BROWSER_USER_AGENT).set("Cookie", sessionCookies).send();
+		const signed = new URL(started.headers.location).searchParams.get("state");
+		assert(signed, "a consent must carry its state");
+		const { owner } = JSON.parse(signed.slice(0, signed.lastIndexOf(".")));
+		const state = `gmail-connect-owner:${userId}.${owner}`;
+
+		const response = await request(harness.server)
+			.get(CALLBACK)
+			.query({ code: "auth-code", state })
+			.set("User-Agent", BROWSER_USER_AGENT)
+			.set("Cookie", `${sessionCookies}; hutch_gmail_state=${encodeURIComponent(state)}`);
+
+		expect(response.status).toBe(303);
+		expect(response.headers.location).toBe("/newsletters?error=oauth_state");
+		expect(codes).toEqual([]);
+	});
+
 	it("refuses a callback that carries no state cookie at all", async () => {
 		const { fixture } = fixtureWithGmail();
 		const harness = useApp(fixture);
