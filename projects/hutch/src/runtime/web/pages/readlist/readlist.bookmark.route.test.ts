@@ -282,7 +282,7 @@ describe("A save into a readlist that is being deleted", () => {
 
 	describe.each(SAVES)("$save", ({ send }) => {
 		it("an unresolved link saved into a readlist that is being deleted is still in the \"All\" readlist, and the answer does not name that readlist", async () => {
-			const { reader, answer, open, closing, base, agent, exhaust, resolve } = await saveUnresolved(send);
+			const { reader, answer, closing, exhaust } = await saveUnresolved(send);
 
 			expect(answer).toContain("Weekend");
 			expect(answer.includes("Finance")).toBe(false);
@@ -290,6 +290,11 @@ describe("A save into a readlist that is being deleted", () => {
 			await exhaust();
 			expect(await listed(reader, "/queue")).toEqual([TRACKER]);
 			expect(await listed(reader, `/queue?queue=${closing}`)).toEqual([]);
+		});
+
+		it("a later resolution of a link saved into a readlist that is being deleted keeps the reader's state and stays out of that readlist", async () => {
+			const { reader, open, closing, base, agent, exhaust, resolve } = await saveUnresolved(send);
+			await exhaust();
 			await agent.post(`${base}/status`).type("form").send({ status: "read" }).expect(303);
 			await resolve();
 			expect(await listed(reader, "/queue")).toEqual([]);
