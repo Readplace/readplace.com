@@ -1,0 +1,58 @@
+.source-email {
+  width: min(22rem, 100vw - 16px);
+  max-height: calc(100% - 32px);
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.source-email__subject {
+  margin-bottom: 4px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.source-email__arrival {
+  color: var(--muted-foreground);
+}
+
+.source-email__details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 16px 0;
+}
+
+.source-email__term {
+  color: var(--muted-foreground);
+}
+
+.source-email__sender-name {
+  display: block;
+  font-weight: 600;
+}
+
+@supports (position-area: top) {
+  .source-email:popover-open {
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    position-try-fallbacks: flip-block, --source-email-across-above, --source-email-across-below, --source-email-centred;
+  }
+
+  @position-try --source-email-across-above {
+    position-area: top;
+    margin: 0 8px 4px;
+  }
+
+  @position-try --source-email-across-below {
+    position-area: bottom;
+    margin: 4px 8px 0;
+  }
+
+  @position-try --source-email-centred {
+    position-area: none;
+    inset: 0;
+    margin: auto;
+  }
+}

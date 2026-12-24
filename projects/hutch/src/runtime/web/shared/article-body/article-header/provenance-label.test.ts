@@ -52,29 +52,75 @@ describe("provenanceLabel", () => {
 		});
 	});
 
-	it("says who an email came from and which way it arrived, and points at that email", () => {
+	it("names the email a delivered save came from by its subject, and carries what its panel shows", () => {
 		const receivedAtMessageId = "2026-12-11T22:26:31.530Z#<issue@example.com>";
-		const emailHref = "/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E";
-		expect([
+		expect(
 			provenanceLabel({
 				kind: "email",
-				senderEmail: "news@example.com",
+				senderEmail: " news@example.com ",
+				subject: "  Fwd: New Local Stories ",
 				delivery: { channel: "inbox", receivedAtMessageId, inboxAddress: "inbox-abc123@read.place" },
 			}),
-			provenanceLabel({ kind: "email", senderEmail: "news@example.com", delivery: { channel: "gmail", receivedAtMessageId } }),
-			provenanceLabel({ kind: "newsletter", name: "TLDR", senderEmail: "dan@tldr.tech", delivery: { channel: "gmail", receivedAtMessageId } }),
-			provenanceLabel({ kind: "email", senderEmail: " ", delivery: { channel: "gmail", receivedAtMessageId } }),
-		]).toEqual([
-			{ label: "From news@example.com via Inbox Email inbox-abc123@read.place", iconSvg: iconSvg("envelope"), emailHref },
-			{ label: "From news@example.com via Gmail Integration", iconSvg: iconSvg("envelope"), emailHref },
-			{
-				label: "From TLDR via Gmail Integration",
-				iconSvg: iconSvg("envelope"),
-				emailHref,
-				sender: { name: "TLDR", address: "dan@tldr.tech" },
+		).toStrictEqual({
+			label: 'From the email "Fwd: New Local Stories"',
+			iconSvg: iconSvg("envelope"),
+			sourceEmail: {
+				href: "/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E",
+				subject: "Fwd: New Local Stories",
+				from: { address: "news@example.com" },
+				arrival: { channel: "inbox", address: "inbox-abc123@read.place" },
+				receivedAt: "2026-12-11T22:26:31.530Z",
 			},
-			{ label: "via Email", iconSvg: iconSvg("envelope"), emailHref },
-		]);
+		});
+	});
+
+	it("names the newsletter behind a delivered save in the panel and as the sender, not in the label", () => {
+		const receivedAtMessageId = "2026-12-11T22:26:31.530Z#<issue@example.com>";
+		expect(
+			provenanceLabel({
+				kind: "newsletter",
+				name: "TLDR",
+				senderEmail: "dan@tldr.tech",
+				subject: "TLDR 2026-12-11",
+				delivery: { channel: "gmail", receivedAtMessageId },
+			}),
+		).toStrictEqual({
+			label: 'From the email "TLDR 2026-12-11"',
+			iconSvg: iconSvg("envelope"),
+			sourceEmail: {
+				href: "/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E",
+				subject: "TLDR 2026-12-11",
+				from: { name: "TLDR", address: "dan@tldr.tech" },
+				arrival: { channel: "gmail" },
+				receivedAt: "2026-12-11T22:26:31.530Z",
+			},
+			sender: { name: "TLDR", address: "dan@tldr.tech" },
+		});
+	});
+
+	it.each([
+		{ save: "stored before subjects were", subject: undefined },
+		{ save: "whose email had a blank subject", subject: "   " },
+	])("says only that it was an email for a delivered save $save, and leaves out a blank sender", ({ subject }) => {
+		const receivedAtMessageId = "2026-12-11T22:26:31.530Z#<issue@example.com>";
+		expect(
+			provenanceLabel({ kind: "email", senderEmail: " ", subject, delivery: { channel: "gmail", receivedAtMessageId } }),
+		).toStrictEqual({
+			label: "From an email",
+			iconSvg: iconSvg("envelope"),
+			sourceEmail: {
+				href: "/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E",
+				arrival: { channel: "gmail" },
+				receivedAt: "2026-12-11T22:26:31.530Z",
+			},
+		});
+	});
+
+	it("keeps the older label for a save that never recorded its delivery, even when it has a subject", () => {
+		expect(provenanceLabel({ kind: "email", senderEmail: "news@example.com", subject: "New Local Stories" })).toStrictEqual({
+			label: "via news@example.com",
+			iconSvg: iconSvg("envelope"),
+		});
 	});
 
 	it("matches an assistant however it cased the name it registered under", () => {
@@ -94,6 +140,16 @@ describe("provenanceLabel", () => {
 describe("provenanceTitle", () => {
 	it("puts the sender address behind a newsletter name, so hover still reaches the address", () => {
 		expect(provenanceTitle({ label: "via TLDR", sender: { name: "TLDR", address: "dan@tldr.tech" } })).toBe("dan@tldr.tech");
+	});
+
+	it("gives the whole label for a save with a source email, whose label may be cut and whose sender is in the panel", () => {
+		expect(
+			provenanceTitle({
+				label: 'From the email "TLDR 2026-12-11"',
+				sender: { name: "TLDR", address: "dan@tldr.tech" },
+				sourceEmail: { href: "/inbox/issue", arrival: { channel: "gmail" }, receivedAt: "2026-12-11T22:26:31.530Z" },
+			}),
+		).toBe('From the email "TLDR 2026-12-11"');
 	});
 
 	it("repeats the label when it already shows everything there is to show", () => {

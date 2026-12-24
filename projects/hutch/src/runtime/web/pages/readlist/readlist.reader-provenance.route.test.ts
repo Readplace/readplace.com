@@ -74,7 +74,7 @@ describe("Reader save-provenance tag", () => {
 	describe("for a link saved from an email", () => {
 		const AT = "2026-09-30T00:00:00.000Z";
 
-		async function savedFromEmail(senderEmail: string, delivery?: EmailDelivery): Promise<{
+		async function savedFromEmail(senderEmail: string, email: { subject?: string; delivery?: EmailDelivery } = {}): Promise<{
 			agent: Awaited<ReturnType<typeof loginAgent>>;
 			articleId: string;
 		}> {
@@ -97,7 +97,7 @@ describe("Reader save-provenance tag", () => {
 				url: "https://example.com/from-a-newsletter",
 				metadata: { title: "From a newsletter", siteName: "example.com", excerpt: "", wordCount: 0 },
 				estimatedReadTime: MinutesSchema.parse(0),
-				provenance: { kind: "email", senderEmail, delivery },
+				provenance: { kind: "email", senderEmail, ...email },
 				savedAt: new Date(),
 				saveTrigger: "manual",
 			});
@@ -139,22 +139,116 @@ describe("Reader save-provenance tag", () => {
 			expect([fallback.textContent?.trim(), fallback.getAttribute("title")]).toEqual(["via TLDR", "dan@tldr.tech"]);
 		});
 
-		it("opens the email the article came from", async () => {
-			const { agent, articleId } = await savedFromEmail("stranger@example.com", {
-				channel: "inbox",
-				receivedAtMessageId: "2026-12-11T22:26:31.530Z#<issue@example.com>",
-				inboxAddress: "inbox-abc123@read.place",
+		const INBOX_DELIVERY: EmailDelivery = {
+			channel: "inbox",
+			receivedAtMessageId: "2026-12-11T22:26:31.530Z#<issue@example.com>",
+			inboxAddress: "inbox-abc123@read.place",
+		};
+		const GMAIL_DELIVERY: EmailDelivery = {
+			channel: "gmail",
+			receivedAtMessageId: "2026-12-11T22:26:31.530Z#<issue@example.com>",
+		};
+		const EMAIL_PATH = "/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E?utm_source=reader&utm_medium=internal&utm_content=open-source-email";
+
+		function sourceEmail(html: string) {
+			const doc = new JSDOM(html).window.document;
+			const trigger = doc.querySelector("[data-test-reader-provenance]");
+			assert(trigger, "the provenance trigger must render");
+			const panelId = trigger.getAttribute("popovertarget");
+			assert(panelId, "the trigger must name the panel it opens");
+			const panel = doc.getElementById(panelId);
+			assert(panel, "the source email panel must render with the page");
+			const title = doc.getElementById(panel.getAttribute("aria-labelledby") ?? "");
+			return {
+				label: trigger.textContent?.trim(),
+				fallbackHref: doc.querySelector("[data-test-reader-provenance-fallback]")?.getAttribute("href"),
+				title: title?.textContent,
+				details: Array.from(panel.querySelectorAll("dt"), (term) => [
+					term.textContent,
+					term.nextElementSibling?.textContent,
+				]),
+				openHref: panel.querySelector("[data-test-source-email-open]")?.getAttribute("href"),
+			};
+		}
+
+		it("names the email by its subject and opens a panel about it", async () => {
+			const { agent, articleId } = await savedFromEmail("stranger@example.com", { subject: "Fwd: New Local Stories", delivery: INBOX_DELIVERY });
+
+			const response = await agent.get(`/queue/${articleId}/view`);
+
+			expect(sourceEmail(response.text)).toEqual({
+				label: 'From the email "Fwd: New Local Stories"',
+				fallbackHref: EMAIL_PATH,
+				title: "Fwd: New Local Stories",
+				details: [
+					["From", "stranger@example.com"],
+					["Sent to", "inbox-abc123@read.place"],
+					["Received", "Dec 11, 2026, 22:26 UTC"],
+				],
+				openHref: EMAIL_PATH,
 			});
+		});
 
-			const doc = new JSDOM((await agent.get(`/queue/${articleId}/view`)).text).window.document;
+		it("opens the same panel, titled by how the article arrived, for an email saved before its subject was stored", async () => {
+			const { agent, articleId } = await savedFromEmail("stranger@example.com", { delivery: INBOX_DELIVERY });
 
-			const tag = doc.querySelector("[data-test-reader-provenance]");
-			assert(tag, "the provenance tag must render");
-			expect([tag.tagName.toLowerCase(), tag.textContent?.trim(), tag.getAttribute("href")]).toEqual([
-				"a",
-				"From stranger@example.com via Inbox Email inbox-abc123@read.place",
-				"/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E?utm_source=reader&utm_medium=internal&utm_content=open-source-email",
+			const response = await agent.get(`/queue/${articleId}/view`);
+
+			expect(sourceEmail(response.text)).toEqual({
+				label: "From an email",
+				fallbackHref: EMAIL_PATH,
+				title: "This article was saved from an email sent to your custom email.",
+				details: [
+					["From", "stranger@example.com"],
+					["Sent to", "inbox-abc123@read.place"],
+					["Received", "Dec 11, 2026, 22:26 UTC"],
+				],
+				openHref: EMAIL_PATH,
+			});
+		});
+
+		it("names the catalogued newsletter in the panel of an email that arrived through Gmail", async () => {
+			const { agent, articleId } = await savedFromEmail("dan@tldr.tech", { subject: "TLDR 2026-12-11", delivery: GMAIL_DELIVERY });
+
+			const response = await agent.get(`/queue/${articleId}/view`);
+
+			expect(sourceEmail(response.text)).toEqual({
+				label: 'From the email "TLDR 2026-12-11"',
+				fallbackHref: EMAIL_PATH,
+				title: "TLDR 2026-12-11",
+				details: [
+					["From", "TLDR dan@tldr.tech"],
+					["Arrived by", "Gmail Integration"],
+					["Received", "Dec 11, 2026, 22:26 UTC"],
+				],
+				openHref: EMAIL_PATH,
+			});
+		});
+
+		it("swaps in a label that still opens the panel the page rendered, on each poll", async () => {
+			const { agent, articleId } = await savedFromEmail("dan@tldr.tech", { subject: "TLDR 2026-12-11", delivery: GMAIL_DELIVERY });
+
+			const [view, reader, summary] = await Promise.all([
+				agent.get(`/queue/${articleId}/view`),
+				agent.get(`/queue/${articleId}/reader?poll=1`),
+				agent.get(`/queue/${articleId}/summary?poll=1`),
 			]);
+
+			const panel = new JSDOM(view.text).window.document.querySelector("#article-header > [data-test-source-email]");
+			assert(panel, "the page must render the panel in the header");
+			expect(panel.id).toBe("article-source-email");
+			const swapped = [reader, summary].map((response) => {
+				const doc = new JSDOM(response.text).window.document;
+				const trigger = doc.querySelector("#reader-article-meta [data-test-reader-provenance]");
+				assert(trigger, "the poll must swap in the provenance trigger");
+				return {
+					label: trigger.textContent?.trim(),
+					opens: trigger.getAttribute("popovertarget"),
+					panels: doc.querySelectorAll("[data-test-source-email]").length,
+				};
+			});
+			const label = { label: 'From the email "TLDR 2026-12-11"', opens: panel.id, panels: 0 };
+			expect(swapped).toEqual([label, label]);
 		});
 
 		it("falls back to the sender address, as the plain tag alone, when the catalog does not know the sender", async () => {

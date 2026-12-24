@@ -21,6 +21,7 @@ import { CONNECTOR_REDIRECT_URI, gotoConsent, registerConnector } from "./oauth-
 import { seedChromeGrant } from "./oauth-revoke/seed-grant";
 import { type RenderedInk, collectRenderedInk } from "./rendered-ink.browser";
 import { cancellationEndInsideWarning } from "./cancellation-warning-seed";
+import { type EmailedArticle, NAMED_NEWSLETTER, signInWithEmailedArticles } from "./source-email-seed";
 import { trialEndShowingTiles } from "./trial-countdown-seed";
 import { MACOS_CHROME_USER_AGENT } from "./user-agents";
 
@@ -844,6 +845,28 @@ test.describe("Chip tones hold their WCAG contrast in both themes", () => {
 			await expect(page.locator('[data-test-action="article-version-delete-open"]')).toBeVisible();
 			await auditRoot(page, { root: "#article-header", theme, view: "reader-header" });
 			await auditRoot(page, { root: "[data-test-article-history]", theme, view: "chip/article-history" });
+		}
+	});
+
+	test("the open source email panel in the reader clears its contrast minimum", async ({ page }, testInfo) => {
+		const article: EmailedArticle = {
+			key: "contrast",
+			title: "An article from a forwarded email",
+			senderEmail: NAMED_NEWSLETTER.address,
+			subject: "Fwd: New Local Stories",
+			channel: "inbox",
+		};
+		const ids = await signInWithEmailedArticles(page, {
+			stamp: `contrast-${testInfo.workerIndex}-${Date.now()}`,
+			articles: [article],
+		});
+
+		for (const theme of ["light", "dark"] as const) {
+			await page.emulateMedia({ colorScheme: theme });
+			await page.goto(`${BASE_URL}/queue/${ids.get(article.key)}/view`, { waitUntil: "domcontentloaded" });
+			await page.locator("[data-test-reader-provenance]").click();
+			await expect(page.locator("[data-test-source-email]:popover-open")).toBeVisible();
+			await auditRoot(page, { root: "[data-test-source-email]", theme, view: "source-email-panel" });
 		}
 	});
 

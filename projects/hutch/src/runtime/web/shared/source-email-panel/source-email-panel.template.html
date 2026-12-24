@@ -1,0 +1,22 @@
+<div class="sender-popover source-email" id="{{id}}" popover="auto" role="dialog" aria-labelledby="{{id}}-title" tabindex="-1" data-test-source-email>
+  {{#if subject}}
+  <p class="source-email__subject" id="{{id}}-title" data-test-source-email-subject>{{subject}}</p>
+  {{/if}}
+  <p class="source-email__arrival"{{#unless subject}} id="{{id}}-title"{{/unless}} data-test-source-email-arrival>{{#if inbox}}{{t "articleBody.sourceEmail.arrival.inbox"}}{{else}}{{t "articleBody.sourceEmail.arrival.gmail"}}{{/if}}</p>
+  <dl class="source-email__details">
+    {{#if from}}
+    <dt class="source-email__term">{{t "articleBody.sourceEmail.from"}}</dt>
+    <dd data-test-source-email-from>{{#if from.name}}<span class="source-email__sender-name">{{from.name}}</span> {{/if}}{{from.address}}</dd>
+    {{/if}}
+    {{#if inbox}}
+    <dt class="source-email__term">{{t "articleBody.sourceEmail.sentTo"}}</dt>
+    <dd data-test-source-email-sent-to>{{inbox.address}}</dd>
+    {{else}}
+    <dt class="source-email__term">{{t "articleBody.sourceEmail.arrivedBy"}}</dt>
+    <dd data-test-source-email-arrived-by>{{t "articleBody.sourceEmail.gmailIntegration"}}</dd>
+    {{/if}}
+    <dt class="source-email__term">{{t "articleBody.sourceEmail.received"}}</dt>
+    <dd><time datetime="{{received.iso}}" data-local-time="{{received.mode}}" data-test-source-email-received>{{received.label}}</time></dd>
+  </dl>
+  <a class="btn btn--neutral btn--m source-email__open" href="{{openUrl}}" autofocus data-test-source-email-open>{{t "articleBody.sourceEmail.open"}}</a>
+</div>

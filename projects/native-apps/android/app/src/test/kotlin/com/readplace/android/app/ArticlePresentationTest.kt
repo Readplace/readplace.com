@@ -3,8 +3,6 @@ package com.readplace.android.app
 import com.readplace.android.core.Affordance
 import com.readplace.android.core.Article
 import com.readplace.android.core.ArticleProcessing
-import com.readplace.android.core.ArticleSender
-import com.readplace.android.core.ArticleVia
 import com.readplace.android.core.SirenLink
 import com.readplace.android.core.CrawlEstimate
 import com.readplace.android.core.EnUsTranslations
@@ -261,57 +259,23 @@ class ArticlePresentationTest {
 	}
 
 	@Test
-	fun `only a recognised newsletter offers its sender behind a disclosure`() {
-		val clock = clockAt("2026-08-25T10:00:00Z")
-		val named = ArticlePresentation.of(
-			article(via = ArticleVia(label = "via TLDR", sender = ArticleSender(name = "TLDR", address = "dan@tldr.tech"))),
-			clock,
-			isAvailableOffline = false, isListStored = false, translations = EnUsTranslations,
-		)
-		val plain = ArticlePresentation.of(article(via = ArticleVia(label = "via someone@example.com", sender = null)), clock, isAvailableOffline = false, isListStored = false, translations = EnUsTranslations)
-		assertEquals("Sender details for via TLDR", named.via?.disclosureLabel)
-		assertEquals(ArticleSender(name = "TLDR", address = "dan@tldr.tech"), named.via?.sender)
-		assertEquals("via someone@example.com", plain.via?.label)
-		assertNull(plain.via?.disclosureLabel)
-		assertNull(named.via?.emailLink)
-		assertNull(named.via?.openEmailLabel)
-	}
-
-	@Test
-	fun `a via label opens its source email only while the server links one and the list is live`() {
-		val link = SirenLink(rel = listOf("source-email"), href = "/inbox/e1", title = null)
-		val saved = article(via = ArticleVia(label = "via Coastal Notes", sender = null), sourceEmailLink = link)
-		val clock = clockAt("2026-08-25T10:00:00Z")
-		val live = ArticlePresentation.of(saved, clock, isAvailableOffline = false, isListStored = false, translations = EnUsTranslations)
-		val stored = ArticlePresentation.of(saved, clock, isAvailableOffline = true, isListStored = true, translations = EnUsTranslations)
-		assertEquals(link, live.via?.emailLink)
-		assertEquals("Open this email in your inbox", live.via?.openEmailLabel)
-		assertEquals("via Coastal Notes", stored.via?.label)
-		assertNull(stored.via?.emailLink)
-		assertNull(stored.via?.openEmailLabel)
-	}
-
-	@Test
 	fun `the untitled source-email link adds no control of its own to the row`() {
 		val link = SirenLink(rel = listOf("source-email"), href = "/inbox/e1", title = null)
-		assertEquals(emptyList<Affordance>(), article(sourceEmailLink = link).copy(links = listOf(link)).rowControls)
+		assertEquals(emptyList<Affordance>(), article().copy(links = listOf(link)).rowControls)
 	}
 
 	@Test
-	fun `a processing row hides its source and sender until the work settles`() {
+	fun `a processing row hides its source until the work settles`() {
 		val row = ArticlePresentation.of(
 			article(
 				siteName = "Example",
 				originalUrl = "https://example.com/a",
-				via = ArticleVia(label = "via TLDR", sender = null),
-				sourceEmailLink = SirenLink(rel = listOf("source-email"), href = "/inbox/e1", title = null),
 				processing = processing(estimate = null),
 			),
 			clockAt("2026-08-25T10:00:00Z"),
 			isAvailableOffline = false, isListStored = false, translations = EnUsTranslations,
 		)
 		assertNull(row.source)
-		assertNull(row.via)
 	}
 
 	@Test
@@ -349,10 +313,8 @@ class ArticlePresentationTest {
 		contentVersion: String? = null,
 		kindLabel: String? = null,
 		suggestion: String? = null,
-		via: ArticleVia? = null,
 		originalUrl: String? = null,
 		uploadAgainLink: SirenLink? = null,
-		sourceEmailLink: SirenLink? = null,
 	): Article = Article(
 		id = "a1",
 		url = "https://example.com/a",
@@ -371,10 +333,8 @@ class ArticlePresentationTest {
 		contentVersion = contentVersion,
 		kindLabel = kindLabel,
 		suggestion = suggestion,
-		via = via,
 		originalUrl = originalUrl,
 		uploadAgainLink = uploadAgainLink,
-		sourceEmailLink = sourceEmailLink,
 	)
 
 	private fun processing(estimate: CrawlEstimate?, label: String = "Processing"): ArticleProcessing =

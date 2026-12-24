@@ -375,7 +375,6 @@ fun ReadingListScreen(
 							onOpen = viewModel::openReader,
 							onOpenOriginal = onOpenExternally,
 							onRecover = viewModel::openUploadRecovery,
-							onOpenEmail = viewModel::open,
 							onActivate = ::activate,
 							onLoadMore = viewModel::loadMore,
 							translations = translations,
@@ -736,7 +735,6 @@ private fun ArticleList(
 	onOpen: (Article) -> Unit,
 	onOpenOriginal: (String) -> Unit,
 	onRecover: (SirenLink) -> Unit,
-	onOpenEmail: (SirenLink) -> Unit,
 	onActivate: (Affordance) -> Unit,
 	onLoadMore: suspend () -> Unit,
 	translations: Translations,
@@ -754,7 +752,6 @@ private fun ArticleList(
 				onOpen = if (article.readHref == null) null else ({ onOpen(article) }),
 				onOpenOriginal = onOpenOriginal,
 				onRecover = { article.uploadAgainLink?.let(onRecover) },
-				onOpenEmail = onOpenEmail,
 				onActivate = onActivate,
 			)
 		}
@@ -794,7 +791,6 @@ private fun ArticleItem(
 	onOpen: (() -> Unit)?,
 	onOpenOriginal: (String) -> Unit,
 	onRecover: () -> Unit,
-	onOpenEmail: (SirenLink) -> Unit,
 	onActivate: (Affordance) -> Unit,
 	translations: Translations,
 ) {
@@ -829,7 +825,6 @@ private fun ArticleItem(
 					onOpen = onOpen,
 					onOpenOriginal = onOpenOriginal,
 					onRecover = onRecover,
-					onOpenEmail = onOpenEmail,
 				)
 			}
 		}
@@ -878,7 +873,6 @@ private fun ArticleItem(
 					onOpen = onOpen,
 					onOpenOriginal = onOpenOriginal,
 					onRecover = onRecover,
-					onOpenEmail = onOpenEmail,
 					modifier = Modifier
 						.semantics {
 							customActions = controls.map { affordance ->

@@ -213,6 +213,25 @@ describe("every popup opens on its first decision", () => {
 		await fixture.articleCrawl.markCrawlReady({ url: issueUrl });
 		const issue = await fixture.articleStore.findArticleByUrl(issueUrl);
 		assert(issue, "the seeded issue is saved");
+		const { saved: emailed } = await fixture.articleStore.saveArticle({
+			userId: reader.userId,
+			url: "https://example.com/linked-from-an-email",
+			metadata: { title: "Linked from an email", siteName: "example.com", excerpt: "", wordCount: 480 },
+			estimatedReadTime: MinutesSchema.parse(2),
+			provenance: {
+				kind: "email",
+				senderEmail: "news@example.com",
+				subject: "Fwd: New Local Stories",
+				delivery: {
+					channel: "inbox",
+					receivedAtMessageId: "2026-06-25T09:00:00.000Z#<stories@example.com>",
+					inboxAddress: "inbox-abc123@read.place",
+				},
+			},
+			savedAt: new Date("2026-06-25T09:01:00.000Z"),
+			saveTrigger: "manual",
+		});
+		const emailedPath = `/queue/${emailed.id.value}/view`;
 		const highlightedPath = await highlightedReaderPath({ agent, articleId: issue.id.value, exact: "commentary" });
 		const madeReadlist = createdSlug(
 			(await agent.post("/queue/queues").type("form").send({ label: "New Readlist" })).headers.location,
@@ -230,6 +249,7 @@ describe("every popup opens on its first decision", () => {
 		const readerKeys: string[] = [];
 		const highlightedKeys: string[] = [];
 		const highlightedPreviews: { previews: (string | null)[]; marks: (string | null)[] } = { previews: [], marks: [] };
+		const sourceEmailPaths = new Set<string>();
 		let drawerSeen = false;
 		for (const path of [
 			...MEMBER_PATHS,
@@ -237,6 +257,7 @@ describe("every popup opens on its first decision", () => {
 			`/queue/queues/${madeReadlist}/preferences`,
 			`/queue/queues/${describedReadlist}/preferences`,
 			readerHref,
+			emailedPath,
 			`/queue/${issue.id.value}/view`,
 			highlightedPath,
 		]) {
@@ -244,6 +265,7 @@ describe("every popup opens on its first decision", () => {
 			expect({ path, status: response.status }).toEqual({ path, status: 200 });
 			gaps.push(...gapsOn({ path, html: response.text }));
 			for (const key of dialogKeys(response.text)) keys.add(key);
+			if (parse(response.text).querySelector("[data-test-source-email]")) sourceEmailPaths.add(path);
 			if (path === readerHref) readerKeys.push(...dialogKeys(response.text));
 			if (path === highlightedPath) {
 				highlightedKeys.push(...dialogKeys(response.text));
@@ -260,6 +282,7 @@ describe("every popup opens on its first decision", () => {
 
 		expect(gaps).toEqual([]);
 		expect(drawerSeen).toBe(true);
+		expect([...sourceEmailPaths]).toEqual(["/queue", emailedPath]);
 		expect(readerKeys).toContain("delete");
 		expect(highlightedPreviews.marks).toHaveLength(1);
 		expect(highlightedPreviews.previews).toEqual(highlightedPreviews.marks);

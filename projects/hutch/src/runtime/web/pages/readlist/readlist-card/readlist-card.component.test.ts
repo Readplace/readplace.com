@@ -4,6 +4,7 @@ import { iconSvg } from "@packages/ui-icons";
 import { POLL_INTERVAL_SECONDS } from "@packages/web-shell";
 import type { DeviceClass } from "@packages/web-analytics";
 import { JSDOM } from "jsdom";
+import type { ProvenanceLabel } from "../../../shared/article-body/article-header/provenance-label";
 import type { ArticleAction, ReadlistArticleViewModel } from "../readlist.viewmodel";
 import { buildArticleDeletion } from "./delete-confirm.component";
 import { type ArticleMoveViewModel, moveCreatePopoverId, moveDialogPopoverId } from "./move-dialog.component";
@@ -513,6 +514,128 @@ describe("renderReadlistCard", () => {
 			"readlist-article__via sender-popover__trigger",
 			"sender-popover",
 		]);
+	});
+
+	const SOURCE_EMAIL_HREF = "/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E";
+	const TRACKED_SOURCE_EMAIL_HREF = `${SOURCE_EMAIL_HREF}?utm_source=queue-card&utm_medium=internal&utm_content=open-source-email`;
+
+	function sourceEmailFacts(via: ProvenanceLabel) {
+		const doc = parse(renderReadlistCard(display(makeViewModel({ via }), { isFirst: false })));
+		const fact = (element: Element) => ({
+			tag: element.tagName.toLowerCase(),
+			label: element.querySelector(".readlist-article__via-label")?.textContent,
+			title: element.getAttribute("title"),
+			glyph: element.querySelector("svg")?.innerHTML,
+		});
+		const trigger = doc.querySelector("[data-test-article-via]");
+		assert(trigger, "the label that opens the panel must be rendered");
+		const fallback = viaFallback(doc);
+		const panel = doc.querySelector("[data-test-source-email]");
+		assert(panel, "the source email panel must be rendered");
+		const open = panel.querySelector("[data-test-source-email-open]");
+		assert(open, "the panel must link to the email");
+		const text = (element: Element) => element.textContent?.replace(/\s+/g, " ").trim();
+		return {
+			metaRow: metaRow(doc),
+			trigger: {
+				...fact(trigger),
+				type: trigger.getAttribute("type"),
+				popovertarget: trigger.getAttribute("popovertarget"),
+				haspopup: trigger.getAttribute("aria-haspopup"),
+			},
+			fallback: { ...fact(fallback), href: fallback.getAttribute("href") },
+			panel: {
+				id: panel.id,
+				paragraphs: Array.from(panel.querySelectorAll("p"), text),
+				details: Array.from(panel.querySelectorAll("dt, dd:not(:last-child)"), text),
+				received: panel.querySelector("[data-test-source-email-received]")?.getAttribute("datetime"),
+				openHref: open.getAttribute("href"),
+			},
+		};
+	}
+
+	const SOURCE_EMAIL_META_ROW = [
+		"readlist-article__site",
+		"readlist-article__saved",
+		"readlist-article__read-time",
+		"readlist-article__via readlist-article__via--email sender-popover__fallback",
+		"readlist-article__via readlist-article__via--email sender-popover__trigger",
+		"sender-popover source-email",
+	];
+
+	it("names the email a newsletter's save came from, opening its panel on a tap and the email itself in a browser without popovers", () => {
+		const label = 'From the email "Fwd: New Local Stories"';
+		const named = { name: "TLDR", address: "dan@tldr.tech" };
+
+		expect(
+			sourceEmailFacts({
+				label,
+				iconSvg: iconSvg("envelope"),
+				sender: named,
+				sourceEmail: {
+					href: SOURCE_EMAIL_HREF,
+					subject: "Fwd: New Local Stories",
+					from: named,
+					arrival: { channel: "inbox", address: "inbox-abc123@read.place" },
+					receivedAt: "2026-12-11T22:26:31.530Z",
+				},
+			}),
+		).toEqual({
+			metaRow: SOURCE_EMAIL_META_ROW,
+			trigger: {
+				tag: "button",
+				label,
+				title: label,
+				glyph: glyph("envelope"),
+				type: "button",
+				popovertarget: "readlist-via-abc123",
+				haspopup: "dialog",
+			},
+			fallback: { tag: "a", label, title: label, glyph: glyph("envelope"), href: TRACKED_SOURCE_EMAIL_HREF },
+			panel: {
+				id: "readlist-via-abc123",
+				paragraphs: ["Fwd: New Local Stories", "This article was saved from an email sent to your custom email."],
+				details: ["From", "TLDR dan@tldr.tech", "Sent to", "inbox-abc123@read.place", "Received"],
+				received: "2026-12-11T22:26:31.530Z",
+				openHref: TRACKED_SOURCE_EMAIL_HREF,
+			},
+		});
+	});
+
+	it("opens the same panel without a subject for an email whose subject is not stored", () => {
+		const label = "From an email";
+
+		expect(
+			sourceEmailFacts({
+				label,
+				iconSvg: iconSvg("envelope"),
+				sourceEmail: {
+					href: SOURCE_EMAIL_HREF,
+					from: { address: "news@example.com" },
+					arrival: { channel: "gmail" },
+					receivedAt: "2026-12-11T22:26:31.530Z",
+				},
+			}),
+		).toEqual({
+			metaRow: SOURCE_EMAIL_META_ROW,
+			trigger: {
+				tag: "button",
+				label,
+				title: label,
+				glyph: glyph("envelope"),
+				type: "button",
+				popovertarget: "readlist-via-abc123",
+				haspopup: "dialog",
+			},
+			fallback: { tag: "a", label, title: label, glyph: glyph("envelope"), href: TRACKED_SOURCE_EMAIL_HREF },
+			panel: {
+				id: "readlist-via-abc123",
+				paragraphs: ["This article was saved from an email in your connected Gmail."],
+				details: ["From", "news@example.com", "Arrived by", "Gmail Integration", "Received"],
+				received: "2026-12-11T22:26:31.530Z",
+				openHref: TRACKED_SOURCE_EMAIL_HREF,
+			},
+		});
 	});
 
 	it("marks the read time empty when the crawl has not landed", () => {

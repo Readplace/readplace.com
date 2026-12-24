@@ -862,26 +862,17 @@ final class SirenDecodingTests: XCTestCase {
 		return try XCTUnwrap(Article(entity: try decodeEntity(json)))
 	}
 
-	func testACardsKindLabelSuggestionAndNewsletterSenderDecode() throws {
-		let via = #""via": { "label": "via TLDR", "sender": { "name": "TLDR", "address": "dan@tldr.tech" } }"#
-		let article = try cardArticle(properties: #", "kindLabel": "Book · 12 chapters", "suggestion": "Added by Readplace", "# + via)
+	func testACardsKindLabelAndSuggestionDecode() throws {
+		let article = try cardArticle(properties: #", "kindLabel": "Book · 12 chapters", "suggestion": "Added by Readplace""#)
 
 		XCTAssertEqual(article.kindLabel, "Book · 12 chapters")
 		XCTAssertEqual(article.suggestion, "Added by Readplace")
-		XCTAssertEqual(article.via, ArticleVia(label: "via TLDR", sender: ArticleSender(name: "TLDR", address: "dan@tldr.tech")))
-	}
-
-	func testAMalformedSenderDropsTheDisclosureAloneAndKeepsTheViaLabel() throws {
-		let article = try cardArticle(properties: #", "via": { "label": "via TLDR", "sender": { "name": 7 } }"#)
-
-		XCTAssertEqual(article.via, ArticleVia(label: "via TLDR", sender: nil))
 	}
 
 	func testAMalformedCardCueLeavesTheRestOfTheRowIntact() throws {
-		let article = try cardArticle(properties: #", "title": "Kept", "via": "nope", "kindLabel": 3, "suggestion": """#)
+		let article = try cardArticle(properties: #", "title": "Kept", "kindLabel": 3, "suggestion": """#)
 
 		XCTAssertEqual(article.title, "Kept")
-		XCTAssertNil(article.via)
 		XCTAssertNil(article.kindLabel)
 		XCTAssertNil(article.suggestion)
 	}
@@ -889,10 +880,8 @@ final class SirenDecodingTests: XCTestCase {
 	func testALegacyEntityWithNoneOfTheCardFieldsStillDecodes() throws {
 		let article = try cardArticle(properties: "")
 
-		XCTAssertNil(article.via)
 		XCTAssertNil(article.originalURL)
 		XCTAssertNil(article.uploadAgainLink)
-		XCTAssertNil(article.sourceEmailLink)
 	}
 
 	func testOnlyAWebOriginalIsKeptSoAnotherSchemeNeverReachesTheBrowser() throws {
@@ -911,19 +900,12 @@ final class SirenDecodingTests: XCTestCase {
 		XCTAssertEqual(article.uploadAgainLink, SirenLink(rel: ["upload-again"], href: "/upload", title: nil))
 	}
 
-	func testTheSourceEmailLinkIsKeptForTheViaLineAndNeverBecomesARowControl() throws {
+	func testTheUntitledSourceEmailLinkNeverBecomesARowControl() throws {
 		let article = try cardArticle(
-			properties: #", "via": { "label": "From letters@coastal.example" }"#,
-			links: #"[{ "rel": ["source-email"], "type": "text/html" }, { "rel": ["source-email"], "href": "/inbox/e1?utm_source=app-card", "type": "text/html" }]"#
+			properties: "",
+			links: #"[{ "rel": ["source-email"], "href": "/inbox/e1", "type": "text/html" }, { "rel": ["share"], "href": "/share/a1", "title": "Share" }]"#
 		)
 
-		XCTAssertEqual(article.sourceEmailLink, SirenLink(rel: ["source-email"], href: "/inbox/e1?utm_source=app-card", title: nil))
-		XCTAssertTrue(article.rowControls.isEmpty, "the server leaves the link untitled so it is no swipe control")
-	}
-
-	func testASourceEmailLinkWithNoHrefIsNotKept() throws {
-		let article = try cardArticle(properties: "", links: #"[{ "rel": ["source-email"], "type": "text/html" }]"#)
-
-		XCTAssertNil(article.sourceEmailLink)
+		XCTAssertEqual(article.rowControls.map(\.label), ["Share"])
 	}
 }

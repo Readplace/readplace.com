@@ -12,7 +12,8 @@ import {
 import type { ReadlistSlug } from "@packages/domain/readlist";
 import { render, withInternalTracking } from "@packages/web-shell";
 import { type LocalTime, toCalendarDate } from "@packages/web-shell/local-time.format";
-import { type ReaderProvenance, provenanceLabel, provenanceTitle } from "./provenance-label";
+import { renderSourceEmailPanel } from "../../source-email-panel/source-email-panel.component";
+import { type ReaderProvenance, type SourceEmail, provenanceLabel, provenanceTitle } from "./provenance-label";
 
 function readHeaderTemplate(name: string): string {
 	return readFileSync(join(__dirname, name), "utf-8");
@@ -24,6 +25,7 @@ const TAGS_TEMPLATE = readHeaderTemplate("article-header-tags.template.html");
 const META_TEMPLATE = readHeaderTemplate("article-header-meta.template.html");
 
 const PROVENANCE_SENDER_POPOVER_ID = "article-provenance-sender";
+const SOURCE_EMAIL_PANEL_ID = "article-source-email";
 
 export interface ReaderReadlistTags {
 	unassignUrl: string;
@@ -59,6 +61,16 @@ function factsDisclosureKey(articleUrl: string): string {
 	return createHash("sha256").update(articleUrl).digest("hex").slice(0, 16);
 }
 
+function sourceEmailUrl(sourceEmail: SourceEmail): string {
+	return withInternalTracking(sourceEmail.href, { source: "reader", content: "open-source-email" });
+}
+
+function renderSourceEmail(provenance: ReaderProvenance | undefined): string {
+	const sourceEmail = provenance === undefined ? undefined : provenanceLabel(provenance)?.sourceEmail;
+	if (sourceEmail === undefined) return "";
+	return renderSourceEmailPanel({ id: SOURCE_EMAIL_PANEL_ID, sourceEmail, openUrl: sourceEmailUrl(sourceEmail) });
+}
+
 function renderMeta(input: ArticleHeaderMetadataInput, oob: boolean): string {
 	const provenance = input.provenance === undefined ? undefined : provenanceLabel(input.provenance);
 	const published = input.publishedOn === undefined ? undefined : toCalendarDate({ date: input.publishedOn, locale: currentReaderLocale() });
@@ -74,10 +86,8 @@ function renderMeta(input: ArticleHeaderMetadataInput, oob: boolean): string {
 		provenanceIconSvg: provenance?.iconSvg,
 		provenanceTitle: provenance === undefined ? undefined : provenanceTitle(provenance),
 		provenanceSender: provenance?.sender,
-		provenanceEmailUrl:
-			provenance?.emailHref === undefined
-				? undefined
-				: withInternalTracking(provenance.emailHref, { source: "reader", content: "open-source-email" }),
+		sourceEmailUrl: provenance?.sourceEmail === undefined ? undefined : sourceEmailUrl(provenance.sourceEmail),
+		sourceEmailPanelId: SOURCE_EMAIL_PANEL_ID,
 		provenanceFallbackClass: provenance?.sender === undefined ? "" : " sender-popover__fallback",
 		provenancePopoverId: PROVENANCE_SENDER_POPOVER_ID,
 		saved: input.saved,
@@ -94,6 +104,7 @@ export function renderArticleHeader(input: ArticleHeaderInput): string {
 		titleHtml: renderTitle({ title: input.title, oob: false }),
 		tagsHtml: renderTags({ readlistTags: input.readlistTags, oob: false }),
 		metaHtml: renderMeta(input, false),
+		sourceEmailPanelHtml: renderSourceEmail(input.provenance),
 	});
 }
 

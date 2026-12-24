@@ -999,20 +999,6 @@ class ReadingListViewModelTest {
 	}
 
 	@Test
-	fun `a source email opens the advertised href in the sheet as a plain page, and closes back to the list`() = runTest {
-		val viewModel = viewModel()
-
-		viewModel.open(SirenLink(rel = listOf("source-email"), href = "/inbox/e1?utm_source=app-card", title = null))
-
-		val presentation = checkNotNull(viewModel.state.value.readerPresentation)
-		assertEquals("${server.baseUrl}/inbox/e1?utm_source=app-card&shell=app", presentation.readerUrl)
-		assertEquals(ReaderSheetPurpose.Page, presentation.purpose)
-		assertNull("the email names no article", presentation.articleId)
-		viewModel.closeReader()
-		assertNull(viewModel.state.value.readerPresentation)
-	}
-
-	@Test
 	fun `a recovery sheet stays on its upload steps and closes on the return to the list, where a page sheet would load it`() = runTest {
 		val viewModel = viewModel()
 		val link = SirenLink(rel = listOf("upload-again"), href = "/upload", title = null)

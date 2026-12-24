@@ -536,36 +536,6 @@ final class ReadingListViewModelTests: XCTestCase {
 		)
 	}
 
-	func testOpeningASourceEmailShowsItInTheSignedInWebSheetAndClosingKeepsTheList() async throws {
-		let row = """
-		{ "class": ["article"], "rel": ["item"],
-			"properties": { "id": "a1", "url": "https://example.com/a1", "via": { "label": "From letters@coastal.example" } },
-			"links": [
-				{ "rel": ["read"], "href": "/queue/a1/view" },
-				{ "rel": ["source-email"], "href": "/inbox/e1?utm_source=app-card", "type": "text/html" }
-			] }
-		"""
-		StubURLProtocol.setHandler { _, _ in .json(200, Fixtures.collection(entitiesJSON: [row])) }
-		let viewModel = makeViewModel(store: TestSupport.loggedInStore())
-		await viewModel.refresh()
-		let article = try XCTUnwrap(viewModel.articles.first)
-		let link = try XCTUnwrap(ArticleRowVia(article: article, isOffline: viewModel.isOffline)?.sourceEmailLink)
-
-		viewModel.open(link: link)
-
-		XCTAssertEqual(
-			viewModel.readerPresentation?.readerURL.absoluteString,
-			"\(AppConfig.serverBaseURL)/inbox/e1?utm_source=app-card&shell=app"
-		)
-		XCTAssertNil(viewModel.readerPresentation?.articleId, "the sheet shows the email, not the row's reader")
-
-		viewModel.readerPresentation = nil
-		await viewModel.handleWebSheetDismissal()
-
-		XCTAssertEqual(viewModel.articles.map(\.id), ["a1"])
-		XCTAssertNil(viewModel.errorText)
-	}
-
 	func testOpenLinkIsANoOpForAForeignSchemeHref() {
 		let viewModel = makeViewModel(store: TestSupport.loggedInStore())
 

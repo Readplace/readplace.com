@@ -30,6 +30,7 @@ const MIGRATED_DIRECTORIES: readonly string[] = [
 	"shared/player",
 	"shared/report-article",
 	"shared/share-dialog",
+	"shared/source-email-panel",
 	"shared/upload-dropzone",
 	"shared/wizard",
 ];

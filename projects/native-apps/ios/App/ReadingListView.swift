@@ -397,9 +397,7 @@ struct ReadingListView: View {
 					article: article,
 					edge: ListingPanelEdge(of: article, in: viewModel.articles),
 					isAvailableOffline: viewModel.isAvailableOffline(article),
-					processingReceivedAt: viewModel.processingReceivedAt[article.id],
-					isOffline: viewModel.isOffline,
-					openSourceEmail: { viewModel.open(link: $0) }
+					processingReceivedAt: viewModel.processingReceivedAt[article.id]
 				)
 					.contentShape(Rectangle())
 					.onTapGesture {
@@ -413,9 +411,6 @@ struct ReadingListView: View {
 					.accessibilityActions {
 						ForEach(article.rowControls) { affordance in
 							Button(affordance.label) { activate(affordance) }
-						}
-						if let link = ArticleRowVia(article: article, isOffline: viewModel.isOffline)?.sourceEmailLink {
-							Button(ArticleRowVia.openSourceEmailLabel) { viewModel.open(link: link) }
 						}
 					}
 			}

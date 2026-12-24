@@ -134,7 +134,7 @@ describe("initSaveEmailIssueCommandHandler", () => {
 					publishedOn: "2026-06-24",
 				},
 				estimatedReadTime: 1,
-				provenance: { kind: "email", senderEmail: "dan@tldr.tech", delivery: EMAIL_DELIVERY },
+				provenance: { kind: "email", senderEmail: "dan@tldr.tech", delivery: EMAIL_DELIVERY, subject: "Employee #1: Yahoo" },
 				readlists: ["work"],
 			},
 		]);

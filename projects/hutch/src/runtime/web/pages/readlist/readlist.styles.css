@@ -1120,7 +1120,7 @@
 }
 
 .readlist-article__site:hover,
-a.readlist-article__via:hover {
+.readlist-article__via--email:hover {
   color: var(--primary-text);
 }
 
@@ -1152,13 +1152,7 @@ a.readlist-article__via:hover {
 }
 
 .readlist-article__via--email {
-  flex: 0 1 auto;
-  max-width: 100%;
-}
-
-.readlist-article__via--email .readlist-article__via-label {
-  white-space: normal;
-  overflow-wrap: anywhere;
+  flex-basis: 24ch;
 }
 
 .readlist-article__site--empty,

@@ -61,11 +61,22 @@ describe("Hand Picked sources", () => {
 describe("emailProvenance", () => {
 	it("survives the stored row's parse with the email it came from, leaving out what else the caller held", () => {
 		const delivery = { channel: "gmail", receivedAtMessageId: "2026-12-11T22:26:31.530Z#<issue@example.com>" } as const;
-		const command = { senderEmail: "news@example.com", delivery, subject: "Digest" };
+		const command = { senderEmail: "news@example.com", delivery, subject: "Digest", senderName: "Example News" };
 		assert.deepEqual(SaveProvenanceSchema.parse(emailProvenance(command)), {
 			kind: "email",
 			senderEmail: "news@example.com",
 			delivery,
+			subject: "Digest",
+		});
+	});
+
+	it("keeps a blank subject as the email had it", () => {
+		const delivery = { channel: "gmail", receivedAtMessageId: "2026-12-11T22:26:31.530Z#<issue@example.com>" } as const;
+		assert.deepEqual(SaveProvenanceSchema.parse(emailProvenance({ senderEmail: "news@example.com", delivery, subject: " " })), {
+			kind: "email",
+			senderEmail: "news@example.com",
+			delivery,
+			subject: " ",
 		});
 	});
 });
