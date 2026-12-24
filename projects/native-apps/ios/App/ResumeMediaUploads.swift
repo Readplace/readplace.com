@@ -46,6 +46,19 @@ final class ResumeMediaUploads: ObservableObject, BackgroundSessionEvents {
 		Task { await lookAtEveryJob(signOutsSeen: signOutsSeen) }
 	}
 
+	func discard(_ id: MediaUploadId) {
+		guard parts.steps.discard(id) else { return }
+		runs[id]?.cancel()
+		publish()
+		setNextLook()
+	}
+
+	func tryAgain(_ id: MediaUploadId) {
+		guard let claim = parts.store.claim(id, now: now()) else { return }
+		try? parts.steps.tryAgain(claim)
+		run(claim, maySend: true)
+	}
+
 	func stop(_ sending: [MediaUploadJob]) {
 		for job in sending { parts.transfer.cancel(job.id, attempt: job.attempt) }
 		signOuts += 1

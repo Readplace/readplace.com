@@ -246,6 +246,68 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		XCTAssertEqual(bench.server.records(.confirm).count, 0)
 	}
 
+	// MARK: - What the reader taps
+
+	func testCancelStopsTheTransferAndRemovesTheRow() async throws {
+		_ = holdStorage()
+		let id = try released(try bench.job())
+		resume.look()
+		await waitUntil("the send starts") { bench.server.steps.last == .storage }
+
+		resume.discard(id)
+
+		XCTAssertEqual(resume.uploads, [])
+		XCTAssertNil(bench.store.load(id))
+		await settled()
+		XCTAssertEqual(resume.uploads, [])
+		XCTAssertEqual(bench.server.records(.confirm).count, 0)
+	}
+
+	func testCancelDoesNothingOnceAConfirmWasSent() async throws {
+		_ = holdStorage()
+		let claim = try bench.stagedJob(.received)
+		resume.look()
+		await waitUntil("the row shows") { ids() == [claim.id] }
+
+		resume.discard(claim.id)
+
+		XCTAssertEqual(ids(), [claim.id])
+	}
+
+	func testTryAgainAfterAQuotaRefusalSavesTheFile() async throws {
+		let quota = MediaUploadFailure(reason: .refused, detail: "Try again tomorrow.", canRetry: true)
+		let id = try released(try bench.stagedJob(.needsAttention(quota)))
+		resume.look()
+		await waitUntil("the row shows") { ids() == [id] }
+
+		resume.tryAgain(id)
+
+		await waitUntil("the file is saved") { resume.savedCount == 1 }
+		XCTAssertEqual(resume.uploads, [])
+		XCTAssertEqual(bench.server.steps, [.confirm])
+	}
+
+	func testTryAgainOnAJobSomeoneElseHoldsDoesNothing() async throws {
+		let claim = try bench.stagedJob(.received)
+
+		resume.tryAgain(claim.id)
+		await settled()
+
+		XCTAssertEqual(bench.server.steps, [])
+		XCTAssertEqual(bench.store.load(claim.id)?.heldBy, claim.heldBy)
+	}
+
+	func testDismissRemovesTheRow() async throws {
+		let id = try released(try bench.job { $0.move(to: .needsAttention(MediaUploadFailure(reason: .empty))) })
+		resume.look()
+		await waitUntil("the row shows") { ids() == [id] }
+
+		resume.discard(id)
+
+		XCTAssertEqual(resume.uploads, [])
+		XCTAssertNil(bench.store.load(id))
+	}
+
 	// MARK: - On a wake
 
 	private func wake(_ identifier: String, whenDrained: @escaping () -> Void = {}) {

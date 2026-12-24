@@ -475,6 +475,17 @@
         }
       }
     },
+    "mediaUpload.dismiss" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        }
+      }
+    },
     "mediaUpload.failed.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -625,6 +636,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved to Readplace"
+          }
+        }
+      }
+    },
+    "mediaUpload.tryAgain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
           }
         }
       }

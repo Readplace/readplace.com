@@ -375,6 +375,7 @@ struct ReadingListView: View {
 		.background(Color.brandSurface.ignoresSafeArea())
 		.safeAreaInset(edge: .bottom) {
 			VStack(spacing: 0) {
+				MediaUploadsStrip(uploads: mediaUploads.uploads) { mediaUploads.answer($0, on: $1) }
 				if let status = viewModel.homeStatus {
 					Text(status)
 						.font(.footnote)
