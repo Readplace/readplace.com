@@ -129,6 +129,7 @@
   <string name="media_upload_status_more">and %1$s more</string>
   <string name="try_again">Try again</string>
   <string name="sort_order">Sort order</string>
+  <string name="search_clear_text">Clear text</string>
   <string name="list_updating">Updating the list</string>
   <string name="list_update_failed">Couldn’t update the list. Try again in a moment.</string>
   <string name="media_upload_progress_sizes">%1$s of %2$s</string>

@@ -6963,6 +6963,203 @@ class ReadingListViewModelTest {
 		assertNull(viewModel.state.value.offlineDownloadStatus)
 	}
 
+
+	private suspend fun ReadingListViewModel.search(text: String) {
+		typeSearch(text)
+		submitSearch()
+	}
+
+	private val rustHref = "/queue?find=articles&readlist=weekend&status=unread&q=rust"
+
+	@Test
+	fun `typing sends nothing`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.typeSearch("rust")
+
+		assertEquals(listOf("/"), server.records.map { it.target })
+		assertEquals("rust", viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `a search is requested with the server's fields and shows its answer`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.search(" rust ")
+
+		assertEquals(listOf("/", rustHref), server.records.map { it.target })
+		assertEquals(listOf("m1", "m2") to "rust", viewModel.articleIds to viewModel.state.value.searchText)
+		assertEquals("Clear search", viewModel.state.value.findArticles?.clear?.title)
+	}
+
+	@Test
+	fun `a long search shows the returned text`() = runTest {
+		server.handle(WeekendReadlist(mapOf(rustHref + "x".repeat(300) to { WeekendReadlist.page(WeekendReadlist.SEARCHED) })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.search("rust" + "x".repeat(300))
+
+		assertEquals("rust", viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `a page without the action offers neither control`() = runTest {
+		val unusable = WeekendReadlist.findAction(WeekendReadlist.UNREAD).replace("\"href\": \"/queue\"", "\"href\": \"ftp://elsewhere\"")
+		server.handle(
+			WeekendReadlist(
+				mapOf(
+					"/" to { WeekendReadlist.page(WeekendReadlist.WEEKEND, actions = "") },
+					"/queue" to { WeekendReadlist.page("/queue", actions = unusable) },
+				),
+			),
+		)
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		val without = viewModel.state.value.findAction
+		viewModel.search("rust")
+		val sent = server.records.size
+		viewModel.select(identity = "/queue", href = "/queue")
+
+		assertEquals(listOf(null, 1, null), listOf(without, sent, viewModel.state.value.findAction))
+	}
+
+	@Test
+	fun `a blank submit clears only an applied search`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.search("  ")
+		val withNone = server.records.size
+		viewModel.search("rust")
+		viewModel.clearSearchText()
+
+		assertEquals(1, withNone)
+		assertEquals(listOf(rustHref, WeekendReadlist.UNREAD), server.records.drop(1).map { it.target })
+		assertEquals("" to listOf("a1", "a2"), viewModel.state.value.searchText to viewModel.articleIds)
+	}
+
+	@Test
+	fun `clearing the results follows the clear link`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.clearResults()
+		viewModel.search(WeekendReadlist.NOTHING)
+		val noMatch = ListBody.of(viewModel.state.value) to viewModel.state.value.replacementAnnouncement
+
+		viewModel.typeSearch("half")
+		viewModel.clearResults()
+
+		assertEquals(ListBody.NoMatch("No matching articles") to "No matching articles", noMatch)
+		assertEquals(WeekendReadlist.UNREAD, server.records.last().target)
+		assertEquals(ListBody.Articles to "", ListBody.of(viewModel.state.value) to viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `a timed-out search keeps the typed text`() = runTest {
+		server.handle(WeekendReadlist())
+		val network = OfflineSwitch()
+		val viewModel = viewModel(network = network)
+		viewModel.loadIfNeeded()
+
+		network.down = true
+		viewModel.search("rust")
+		val failed = viewModel.state.value
+		network.down = false
+		viewModel.retryReplacement()
+
+		assertEquals("rust" to listOf("a1", "a2"), failed.searchText to failed.articles.map { it.id })
+		assertEquals(ReplacementSource.Search to false, failed.replacementFailure?.source to failed.isOffline)
+		assertEquals(listOf("m1", "m2") to null, viewModel.articleIds to viewModel.state.value.replacementFailure)
+	}
+
+	@Test
+	fun `a refresh keeps unsent typing`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+
+		viewModel.typeSearch("rust async")
+		viewModel.refresh()
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		val kept = viewModel.state.value.searchText
+
+		viewModel.selectTab(viewModel.state.value.tabs.last().href)
+
+		assertEquals("rust async" to "rust", kept to viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `clearing text that was never searched sends nothing`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.typeSearch("rust")
+
+		viewModel.clearSearchText()
+
+		assertEquals(1 to "", server.records.size to viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `a tab change keeps the search`() = runTest {
+		val gate = Gate()
+		val read = "${WeekendReadlist.READ}&find=articles&q=rust"
+		server.handle(WeekendReadlist(mapOf(read to { gate.holding(WeekendReadlist.page(read)) })))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+
+		val change = launch { viewModel.selectTab(viewModel.state.value.tabs.last().href) }
+		awaitArrival(gate)
+		val loading = viewModel.state.value
+		viewModel.search("other")
+		gate.release()
+		change.join()
+
+		assertEquals("rust" to false, SearchControl.of(loading)?.text to SearchControl.of(loading)?.isEnabled)
+		assertNull(loading.findArticles)
+		assertEquals(read, server.records.last().target)
+		assertEquals("m1", viewModel.articleIds.first())
+	}
+
+	@Test
+	fun `a readlist change drops the search`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+		val all = viewModel.state.value.readlistMenu.single { it.label == "All" }
+
+		viewModel.typeSearch("half")
+		viewModel.select(identity = all.identity, href = all.href)
+
+		assertEquals("" to null, viewModel.state.value.searchText to viewModel.state.value.findArticles)
+		assertEquals("/queue", server.records.last().target)
+	}
+
+	@Test
+	fun `marking a result read keeps the search`() = runTest {
+		val marked = "/queue/m1/status?readlist=weekend&status=unread&find=articles&q=rust"
+		server.handle(WeekendReadlist(mapOf(marked to { WeekendReadlist.page(WeekendReadlist.SEARCHED, ids = listOf("m2")) })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+
+		viewModel.invoke(viewModel.state.value.articles.first().actions.single())
+
+		assertEquals(listOf("m2") to "rust", viewModel.articleIds to viewModel.state.value.searchText)
+		assertEquals("Clear search" to "5 Saved Articles", viewModel.state.value.findArticles?.clear?.title to viewModel.state.value.totalLabel)
+		assertEquals(marked, server.records.last().target)
+	}
+
 	private object Fixtures {
 		const val LOCKED_MESSAGE = "Your account is locked because your email was never verified. " +
 			"Email <a href='mailto:readplace+verification@readplace.com'>readplace+verification@readplace.com</a> to restore access."

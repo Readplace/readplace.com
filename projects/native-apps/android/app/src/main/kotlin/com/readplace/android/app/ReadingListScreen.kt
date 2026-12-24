@@ -79,6 +79,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import com.readplace.android.R
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -107,6 +108,7 @@ import com.readplace.android.core.SirenAction
 import com.readplace.android.core.SirenLink
 import com.readplace.android.core.SortChoice
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -176,7 +178,8 @@ fun ReadingListScreen(
 	isForeground: Boolean,
 	translations: Translations,
 ) {
-	val state by viewModel.state.collectAsState()
+	val state by viewModel.state.collectAsState(Dispatchers.Main.immediate)
+	val keyboard = LocalSoftwareKeyboardController.current
 	val scope = rememberCoroutineScope()
 	val tickingNow by produceState(initialValue = now, key1 = now) {
 		while (true) {
@@ -331,6 +334,24 @@ fun ReadingListScreen(
 						onSelect = { href -> scope.launch { viewModel.selectTab(href) } },
 					)
 				}
+				SearchControl.of(state)?.let { search ->
+					ReadlistSearchField(
+						search = search,
+						onType = viewModel::typeSearch,
+						onSubmit = {
+							keyboard?.hide()
+							scope.launch { viewModel.submitSearch() }
+						},
+						onClearText = { scope.launch { viewModel.clearSearchText() } },
+						modifier = Modifier.padding(horizontal = GUTTER, vertical = 4.dp),
+					)
+				}
+				val body = ListBody.of(state)
+				val clear = ClearControl.of(state)
+				val onClear: () -> Unit = { scope.launch { viewModel.clearResults() } }
+				if (clear != null && body !is ListBody.NoMatch) {
+					Box(modifier = Modifier.padding(horizontal = GUTTER)) { ClearResultsLink(clear = clear, onClear = onClear) }
+				}
 				// Above the list (empty or not): the drop row shows only on the landing
 				// tab of a switchable, current readlist, so a shared article's destination
 				// is offered where it would actually arrive.
@@ -373,11 +394,11 @@ fun ReadingListScreen(
 						.fillMaxWidth()
 						.weight(1f),
 				) {
-					when {
-						state.isLoading && state.articles.isEmpty() ->
-							CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-						state.articles.isEmpty() -> EmptyState(isOffline = state.isOffline, translations = translations, modifier = Modifier.align(Alignment.Center))
-						else -> ArticleList(
+					when (body) {
+						is ListBody.NoMatch -> NoMatches(title = body.title, clear = clear, onClear = onClear)
+						ListBody.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+						ListBody.Empty -> CentredScroll { EmptyState(isOffline = state.isOffline, translations = translations) }
+						ListBody.Articles -> ArticleList(
 							state = state,
 							clock = clock,
 							onOpen = viewModel::openReader,
@@ -1036,9 +1057,8 @@ private fun Modifier.longPressAheadOfTap(onLongPress: () -> Unit): Modifier =
 	}
 
 @Composable
-private fun EmptyState(isOffline: Boolean, translations: Translations, modifier: Modifier = Modifier) {
+private fun EmptyState(isOffline: Boolean, translations: Translations) {
 	Column(
-		modifier = modifier.padding(40.dp),
 		verticalArrangement = Arrangement.spacedBy(12.dp),
 		horizontalAlignment = Alignment.CenterHorizontally,
 	) {

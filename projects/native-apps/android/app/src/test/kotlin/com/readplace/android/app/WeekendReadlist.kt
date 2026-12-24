@@ -150,7 +150,15 @@ class WeekendReadlist(private val answers: Map<String, (Record) -> Stub> = empty
 			return built.build()
 		}
 
-		private fun HttpUrl.with(pair: Pair<String, String>): HttpUrl = newBuilder().setQueryParameter(pair.first, pair.second).build()
+		private fun HttpUrl.with(pair: Pair<String, String>): HttpUrl {
+			val built = newBuilder().query(null)
+			for (index in 0 until querySize) {
+				val name = queryParameterName(index)
+				built.addQueryParameter(name, if (name == pair.first) pair.second else queryParameterValue(index))
+			}
+			if (queryParameter(pair.first) == null) built.addQueryParameter(pair.first, pair.second)
+			return built.build()
+		}
 	}
 }
 

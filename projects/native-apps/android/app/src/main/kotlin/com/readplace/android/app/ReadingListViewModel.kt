@@ -6,6 +6,7 @@ import com.readplace.android.core.AppConfig
 import com.readplace.android.core.Article
 import com.readplace.android.core.ArticleProcessing
 import com.readplace.android.core.DownloadedVersions
+import com.readplace.android.core.FindArticles
 import com.readplace.android.core.Href
 import com.readplace.android.core.LastViewedReadlist
 import com.readplace.android.core.OfflineDownloadManifest
@@ -16,6 +17,7 @@ import com.readplace.android.core.OfflineReading
 import com.readplace.android.core.OfflineReadlistSnapshot
 import com.readplace.android.core.Readlist
 import com.readplace.android.core.ReadlistPage
+import com.readplace.android.core.ReadlistQuery
 import com.readplace.android.core.ReadlistSort
 import com.readplace.android.core.SortChoice
 import com.readplace.android.core.ReadlistTab
@@ -64,6 +66,10 @@ data class ReadingListState(
 	val showsStoredCopy: Boolean = false,
 	val totalLabel: String? = null,
 	val sortChoices: List<SortChoice> = emptyList(),
+	val findAction: SirenAction? = null,
+	val findArticles: FindArticles? = null,
+	val searchText: String = "",
+	val isSearchTextEdited: Boolean = false,
 	val pendingReplacement: ListReplacement? = null,
 	val replacementFailure: ListReplacement? = null,
 	val acceptedReplacements: Int = 0,
@@ -373,6 +379,31 @@ class ReadingListViewModel(
 
 	suspend fun selectSort(choice: SortChoice): Unit = replaceListing(ListReplacement(href = choice.href, source = ReplacementSource.Sort))
 
+	fun typeSearch(text: String) {
+		mutate { it.copy(searchText = text, isSearchTextEdited = true) }
+	}
+
+	suspend fun submitSearch() {
+		val shown = states.value
+		val action = shown.findAction ?: return
+		if (!shown.canReplaceList) return
+		val href = if (shown.searchText.isBlank()) {
+			shown.findArticles?.clearSearch?.href
+		} else {
+			ReadlistQuery.href(action = action, text = shown.searchText, choices = ReadlistQuery.appliedChoices(action), baseUrl = api.baseUrl)
+		}
+		href?.let { replaceListing(ListReplacement(href = it, source = ReplacementSource.Search)) }
+	}
+
+	suspend fun clearSearchText() {
+		typeSearch("")
+		submitSearch()
+	}
+
+	suspend fun clearResults() {
+		states.value.findArticles?.clear?.let { replaceListing(ListReplacement(href = it.href, source = ReplacementSource.Clear)) }
+	}
+
 	suspend fun retryReplacement() {
 		states.value.replacementFailure?.let { replaceListing(it) }
 	}
@@ -418,6 +449,7 @@ class ReadingListViewModel(
 		tabGeneration += 1
 		isLoadingMore = false
 		val accepted = listGeneration
+		if (submitted.replacement.source in listOf(ReplacementSource.Search, ReplacementSource.Clear)) mutate { it.copy(isSearchTextEdited = false) }
 		replace(page, emptyList(), read)
 		mutate { it.copy(acceptedReplacements = it.acceptedReplacements + 1, replacementAnnouncement = ResultsHeaderPresentation.announcement(it)) }
 		keepFirstPage(page, href = submitted.replacement.href, generation = accepted)
@@ -472,7 +504,7 @@ class ReadingListViewModel(
 	 */
 	suspend fun select(identity: String, href: String) {
 		if (identity != states.value.selectedReadlistHref) {
-			mutate { it.copy(selectedReadlistHref = identity, tabs = emptyList(), selectedTabHref = null) }
+			mutate { it.copy(selectedReadlistHref = identity, tabs = emptyList(), selectedTabHref = null, findAction = null, searchText = "") }
 			restart(href = href)
 			fetchFirstPage()
 		}
@@ -511,6 +543,8 @@ class ReadingListViewModel(
 				holdsPage = false,
 				totalLabel = null,
 				sortChoices = emptyList(),
+				findArticles = null,
+				isSearchTextEdited = false,
 				pendingReplacement = null,
 				replacementFailure = null,
 				replacementAnnouncement = null,
@@ -1204,10 +1238,17 @@ class ReadingListViewModel(
 			if (page.findArticles == null) page.currentReadlistHref?.let { lastViewed.remember(it) }
 			val shown = current.articles.associateBy { it.id }
 			val articles = page.articles.map { it.keepingEstimate(shownBy = shown[it.id]) }
+			val findAction = page.findArticlesAction?.takeIf {
+				ReadlistQuery.href(action = it, text = "", choices = emptyMap(), baseUrl = api.baseUrl) != null
+			}
+			val appliedText = findAction?.let(ReadlistQuery::textField)?.value.orEmpty()
 			val stillProcessing = articles.filter { it.processing != null }.map { it.id }.toSet()
 			reconciled = current.copy(
 				articles = articles,
 				totalLabel = page.totalLabel,
+				findAction = findAction,
+				findArticles = page.findArticles,
+				searchText = if (current.isSearchTextEdited) current.searchText else appliedText,
 				sortChoices = ReadlistSort.choices(entries = page.sortEntries, baseUrl = api.baseUrl),
 				// A fresh successful collection reconciles transient banners: a stale
 				// write-refusal (e.g. a since-verified locked account) or error is cleared

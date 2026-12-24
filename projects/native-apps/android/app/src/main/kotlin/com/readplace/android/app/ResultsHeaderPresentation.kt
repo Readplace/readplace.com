@@ -21,7 +21,7 @@ data class ResultsHeaderPresentation(val count: String?, val sort: SortControl?)
 		}
 
 		fun announcement(state: ReadingListState): String =
-			listOfNotNull(state.sortChoices.firstOrNull { it.isCurrent }?.label, state.totalLabel).joinToString(", ")
+			state.findArticles?.noMatchesTitle ?: listOfNotNull(state.sortChoices.firstOrNull { it.isCurrent }?.label, state.totalLabel).joinToString(", ")
 
 		private fun sortControl(state: ReadingListState, translations: Translations): SortControl? {
 			val current = state.sortChoices.firstOrNull { it.isCurrent } ?: return null
