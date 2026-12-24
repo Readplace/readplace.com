@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import net from "node:net";
+import { fetch as undiciFetch } from "undici";
 import { initCrawlFetch } from "./crawl-fetch";
 import { createCrawlBudget, deadlineReason } from "./crawl-budget";
 import { CurlFetchFailure } from "./curl-fetch";
@@ -231,7 +232,13 @@ describe("decideFetchFailure on the real direct ladder", () => {
 		assert(address !== null && typeof address === "object", "a TCP server listens on an address");
 		const { port } = address;
 		const crawlFetch = initCrawlFetch({
-			fetch: globalThis.fetch,
+			fetch: (input, init) =>
+				undiciFetch(String(input), {
+					headers: Object.fromEntries(new Headers(init?.headers)),
+					signal: init?.signal,
+					dispatcher: init?.dispatcher,
+					redirect: init?.redirect,
+				}),
 			personas: [{ name: "test", headers: { "user-agent": "test" } }],
 			isBlocked: () => false,
 			logInfo: () => {},
