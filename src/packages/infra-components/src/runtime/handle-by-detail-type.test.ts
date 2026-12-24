@@ -33,6 +33,12 @@ function run(
 }
 
 describe("handle-by-detail-type", () => {
+	it("takes the event and the context only, because nodejs24.x refuses a three-parameter handler at init", () => {
+		const handler = initHandleByDetailType({ routes: {}, logger: Logger.from(noopLogger) });
+
+		assert.equal(handler.length, 2);
+	});
+
 	it("hands each record only to the handlers registered for its detail-type", async () => {
 		const cancelled = recordingHandler();
 		const charged = recordingHandler();

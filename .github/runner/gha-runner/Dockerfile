@@ -26,8 +26,7 @@ RUN apt-get update && apt-get install -y \
     jq unzip zstd openssl build-essential python3 \
  && rm -rf /var/lib/apt/lists/*
 
-# Node 22 + pnpm 10.28.0: the exact pins in ci.yml.
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
  && apt-get install -y nodejs \
  && npm install -g pnpm@10.28.0 \
  && rm -rf /var/lib/apt/lists/*

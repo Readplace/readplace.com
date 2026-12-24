@@ -13,7 +13,7 @@ export function initHandleByDetailType(deps: {
 }): SqsBatchHandler {
 	const routes = new Map(Object.entries(deps.routes));
 
-	return async (event, context, callback) => {
+	return async (event, context, ...callback) => {
 		const failedMessageIds = new Set<string>();
 		const recordsByHandler = new Map<SqsBatchHandler, SQSRecord[]>();
 
@@ -37,7 +37,7 @@ export function initHandleByDetailType(deps: {
 		}
 
 		for (const [handler, records] of recordsByHandler) {
-			const result = await handler({ Records: records }, context, callback);
+			const result = await handler({ Records: records }, context, ...callback);
 			assert(result, "[handle-by-detail-type] handler resolved without an SQSBatchResponse");
 			for (const failure of result.batchItemFailures) {
 				failedMessageIds.add(failure.itemIdentifier);

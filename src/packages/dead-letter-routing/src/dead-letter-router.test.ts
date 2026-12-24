@@ -69,6 +69,12 @@ function routeReturning(
 }
 
 describe("initDeadLetterRouter", () => {
+	it("takes the event and the context only, because nodejs24.x refuses a three-parameter handler at init", () => {
+		const router = initDeadLetterRouter({ routes: {} });
+
+		assert.equal(router.length, 2);
+	});
+
 	it("hands a dead letter to the route registered for the queue it was redriven from", async () => {
 		const saveLink = routeReturning();
 		const generateSummary = routeReturning();

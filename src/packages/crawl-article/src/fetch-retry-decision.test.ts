@@ -232,7 +232,13 @@ describe("decideFetchFailure on the real direct ladder", () => {
 		assert(address !== null && typeof address === "object", "a TCP server listens on an address");
 		const { port } = address;
 		const crawlFetch = initCrawlFetch({
-			fetch: (input, init) => undiciFetch(String(input), init),
+			fetch: (input, init) =>
+				undiciFetch(String(input), {
+					headers: Object.fromEntries(new Headers(init?.headers)),
+					signal: init?.signal,
+					dispatcher: init?.dispatcher,
+					redirect: init?.redirect,
+				}),
 			personas: [{ name: "test", headers: { "user-agent": "test" } }],
 			isBlocked: () => false,
 			logInfo: () => {},

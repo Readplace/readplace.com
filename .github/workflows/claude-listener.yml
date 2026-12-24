@@ -108,7 +108,7 @@ jobs:
         id: setup-node
         uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version: 24
 
       # The pnpm version must come from the checked-out ref's packageManager field and
       # never be pinned here as well. This workflow always runs main's copy of itself but

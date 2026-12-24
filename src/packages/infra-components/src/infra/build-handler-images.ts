@@ -179,7 +179,7 @@ export function initBuildHandlerImages(io: {
 			format: "cjs",
 			minify: true,
 			outfile: `${outputDir}/index.js`,
-			target: ["node22"],
+			target: ["node24"],
 			loader: { ".ts": "ts" },
 		});
 		copyAssetFiles({ src: resolve(projectRoot, "src"), dest: outputDir });

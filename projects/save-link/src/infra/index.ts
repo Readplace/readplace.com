@@ -1154,7 +1154,7 @@ const renderCrawlCommandLambda = new Lambda(SAVE_LINK_LAMBDA_NAMES.renderCrawlCo
 		EVENT_BUS_NAME: eventBus.eventBusName,
 		IMAGES_CDN_BASE_URL: contentMediaCdn.baseUrl,
 		GENERATE_SUMMARY_QUEUE_URL: generateSummaryFifoQueue.queueUrl,
-		AWS_LAMBDA_JS_RUNTIME: "nodejs22.x",
+		AWS_LAMBDA_JS_RUNTIME: "nodejs24.x",
 		DYNAMODB_INBOX_EMAIL_LINKS_TABLE: inboxEmailLinksTableName,
 	},
 	policies: [
