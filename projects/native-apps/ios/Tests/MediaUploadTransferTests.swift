@@ -100,7 +100,7 @@ final class MediaUploadTransferTests: XCTestCase {
 		var fractions: [Double] = []
 
 		let attached = Task { try await transfer.attach(job.id, attempt: 1) { fractions.append($0) } }
-		await waitUntil("progress reaches whoever attached last") {
+		await waitUntil("progress reaches whoever attached last") { [self] in
 			sessions.delegates[0].urlSession(
 				sessions.sessions[0], task: sessions.sessions[0].dataTask(with: URL(string: UploadFixtures.storageAddress)!),
 				didSendBodyData: 1, totalBytesSent: 1, totalBytesExpectedToSend: 4
@@ -130,7 +130,7 @@ final class MediaUploadTransferTests: XCTestCase {
 		_ = holdStorage()
 		let job = try sendingJob()
 		let sending = try startSending(job)
-		await waitUntil("the session opens") { sessions.sessions.count == 1 }
+		await waitUntil("the session opens") { [self] in sessions.sessions.count == 1 }
 
 		sessions.reportInUseElsewhere(0)
 		let first = try await sending.value
@@ -172,7 +172,7 @@ final class MediaUploadTransferTests: XCTestCase {
 		}
 		gate.signal()
 
-		await waitUntil("the transfer still ends in the record") { store.load(job.id)?.state == .received }
+		await waitUntil("the transfer still ends in the record") { [self] in store.load(job.id)?.state == .received }
 	}
 
 	func testCancelStopsTheTask() async throws {
@@ -191,12 +191,12 @@ final class MediaUploadTransferTests: XCTestCase {
 	func testACancelThatFindsTheSessionBusyIsTriedAgain() async throws {
 		transfer.cancel(MediaUploadId(raw: "one"), attempt: 1)
 		sessions.reportInUseElsewhere(0)
-		await waitUntil("it waits before the next cancel") { sleeper.slept == [30] }
+		await waitUntil("it waits before the next cancel") { [self] in sleeper.slept == [30] }
 		XCTAssertEqual(sessions.sessions.count, 1)
 
 		sleeper.wake()
 
-		await waitUntil("it opens the session again") { sessions.sessions.count == 2 }
+		await waitUntil("it opens the session again") { [self] in sessions.sessions.count == 2 }
 		try await Task.sleep(nanoseconds: 100_000_000)
 		XCTAssertEqual(sleeper.slept, [30], "once the session is free, one cancel is enough")
 	}
@@ -204,7 +204,7 @@ final class MediaUploadTransferTests: XCTestCase {
 	func testAWakeWithNoAnswerReturnsWhenTheEventsEnd() async {
 		let identifier = MediaUploadSessionName(id: MediaUploadId(raw: "one"), attempt: 1).identifier
 		let waking = Task { await transfer.eventsDelivered(sessionIdentifier: identifier) }
-		await waitUntil("the session opens") { sessions.sessions.count == 1 }
+		await waitUntil("the session opens") { [self] in sessions.sessions.count == 1 }
 
 		sessions.delegates[0].urlSessionDidFinishEvents(forBackgroundURLSession: sessions.sessions[0])
 

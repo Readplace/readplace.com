@@ -76,7 +76,7 @@ final class SendSharedFileTests: XCTestCase {
 		let file = try shared()
 		let journey = makeJourney()
 		let running = Task { await journey.run(file) }
-		await waitUntil("the send starts") { bench.server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in bench.server.steps.last == .storage }
 
 		bench.sessions.delegates[0].urlSession(
 			bench.sessions.sessions[0],
@@ -84,7 +84,7 @@ final class SendSharedFileTests: XCTestCase {
 			didSendBodyData: 42, totalBytesSent: 42, totalBytesExpectedToSend: 100
 		)
 
-		await waitUntil("the card moves") { states.contains(.uploading(name: "Middlemarch.epub", sent: 42, total: 100)) }
+		await waitUntil("the card moves") { [self] in states.contains(.uploading(name: "Middlemarch.epub", sent: 42, total: 100)) }
 		gate.signal()
 		await running.value
 	}
@@ -99,7 +99,7 @@ final class SendSharedFileTests: XCTestCase {
 		let running = Task { await journey.run(file) }
 		await waitUntil("the fetch starts") { finish != nil }
 
-		await waitUntil("the card moves") {
+		await waitUntil("the card moves") { [self] in
 			fetched.completedUnitCount = 50
 			return states.contains { state in
 				guard case .preparing(nil, let fraction?) = state else { return false }
@@ -255,7 +255,7 @@ final class SendSharedFileTests: XCTestCase {
 		let file = try shared()
 		let journey = makeJourney()
 		let running = Task { await journey.run(file) }
-		await waitUntil("the send starts") { bench.server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in bench.server.steps.last == .storage }
 
 		journey.cancel()
 		await running.value
@@ -271,7 +271,7 @@ final class SendSharedFileTests: XCTestCase {
 		let file = try shared()
 		let journey = makeJourney()
 		let running = Task { await journey.run(file) }
-		await waitUntil("the confirm is sent") { bench.server.steps.last == .confirm }
+		await waitUntil("the confirm is sent") { [self] in bench.server.steps.last == .confirm }
 
 		journey.cancel()
 		gate.signal()
@@ -287,7 +287,7 @@ final class SendSharedFileTests: XCTestCase {
 		let file = try shared()
 		let journey = makeJourney()
 		let running = Task { await journey.run(file) }
-		await waitUntil("the send starts") { bench.server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in bench.server.steps.last == .storage }
 		let shown = states
 
 		await journey.close()
@@ -305,7 +305,7 @@ final class SendSharedFileTests: XCTestCase {
 		let file = try shared()
 		let journey = makeJourney()
 		let running = Task { await journey.run(file) }
-		await waitUntil("the confirm is sent") { bench.server.steps.last == .confirm }
+		await waitUntil("the confirm is sent") { [self] in bench.server.steps.last == .confirm }
 
 		await journey.close()
 		await running.value
@@ -346,7 +346,7 @@ final class SendSharedFileTests: XCTestCase {
 		let file = try shared()
 		let journey = makeJourney()
 		let running = Task { await journey.run(file) }
-		await waitUntil("the send starts") { bench.server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in bench.server.steps.last == .storage }
 		bench.clock += 60
 		let claim = try XCTUnwrap(bench.store.claim(try onlyJob().id, now: bench.clock))
 		try bench.store.update(claim, now: bench.clock) { $0.move(to: .needsAttention(MediaUploadFailure(reason: .shareAgain))) }
@@ -369,12 +369,12 @@ final class SendSharedFileTests: XCTestCase {
 		let journey = makeJourney()
 		let running = Task { await journey.run(file) }
 		await waitUntil("the copy starts") { copying.wait(timeout: .now()) == .success }
-		await waitUntil("it waits to renew") { bench.sleeper.slept == [10] }
+		await waitUntil("it waits to renew") { [self] in bench.sleeper.slept == [10] }
 
 		bench.clock += 500
 		bench.sleeper.wake()
 
-		await waitUntil("the claim is renewed") {
+		await waitUntil("the claim is renewed") { [self] in
 			bench.store.loadAll().first?.heldUntil == bench.clock.addingTimeInterval(60)
 		}
 		copied.signal()
@@ -395,7 +395,7 @@ final class SendSharedFileTests: XCTestCase {
 		let file = try shared()
 		let journey = makeJourney()
 		let running = Task { await journey.run(file) }
-		await waitUntil("the send starts") { bench.server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in bench.server.steps.last == .storage }
 		bench.clock += 60
 		let claim = try XCTUnwrap(bench.store.claim(try onlyJob().id, now: bench.clock))
 		try bench.store.update(claim, now: bench.clock, change)

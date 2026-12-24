@@ -85,7 +85,7 @@ final class MediaUploadStepsTests: XCTestCase {
 		var fractions: [Double] = []
 
 		let running = Task { await bench.steps.run(claim, maySend: true) { _, sent in fractions += [sent].compactMap { $0 } } }
-		await waitUntil("the send starts") { server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in server.steps.last == .storage }
 		bench.sessions.delegates[0].urlSession(
 			bench.sessions.sessions[0],
 			task: bench.sessions.sessions[0].dataTask(with: URL(string: UploadFixtures.storageAddress)!),
@@ -123,7 +123,7 @@ final class MediaUploadStepsTests: XCTestCase {
 		server.answer(.storage, StubURLProtocol.Stub(status: 201).held(until: gate))
 		let first = try bench.job()
 		let closing = Task { await bench.run(first) }
-		await waitUntil("the send starts") { server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in server.steps.last == .storage }
 		closing.cancel()
 		let closed = await closing.value
 		XCTAssertEqual(closed, .stopped)
@@ -141,7 +141,7 @@ final class MediaUploadStepsTests: XCTestCase {
 		server.answer(.storage, StubURLProtocol.Stub(status: 201).held(until: DispatchSemaphore(value: 0)))
 		let claim = try bench.job()
 		let running = Task { await bench.run(claim) }
-		await waitUntil("the send starts") { server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in server.steps.last == .storage }
 		let before = try XCTUnwrap(bench.store.load(claim.id))
 
 		bench.sessions.reportInUseElsewhere(0)
@@ -745,7 +745,7 @@ final class MediaUploadStepsTests: XCTestCase {
 		let second = try bench.claimAgain(first)
 
 		let running = Task { await bench.run(second) }
-		await waitUntil("the send starts") { server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in server.steps.last == .storage }
 
 		XCTAssertEqual(bench.fileNames(of: second), ["\(second.heldBy).multipart", "json", "source.epub"])
 		running.cancel()
@@ -773,12 +773,12 @@ final class MediaUploadStepsTests: XCTestCase {
 		server.answer(.storage, StubURLProtocol.Stub(status: 201).held(until: gate))
 		let claim = try bench.job()
 		let running = Task { await bench.run(claim) }
-		await waitUntil("the send starts") { server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in server.steps.last == .storage }
 
 		bench.clock += 50
 		bench.sleeper.wake()
 
-		await waitUntil("the claim is renewed") {
+		await waitUntil("the claim is renewed") { [self] in
 			bench.store.load(claim.id)?.heldUntil == bench.clock.addingTimeInterval(60)
 		}
 		XCTAssertEqual(bench.sleeper.slept.first, 10)
@@ -791,7 +791,7 @@ final class MediaUploadStepsTests: XCTestCase {
 		server.answer(.storage, StubURLProtocol.Stub(status: 503).held(until: gate))
 		let first = try bench.job()
 		let running = Task { await bench.run(first) }
-		await waitUntil("the send starts") { server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in server.steps.last == .storage }
 		bench.clock += 60
 		let second = try bench.claimAgain(first)
 		let taken = try XCTUnwrap(bench.store.load(first.id))
@@ -809,7 +809,7 @@ final class MediaUploadStepsTests: XCTestCase {
 		server.answer(.storage, StubURLProtocol.Stub(status: 201).held(until: DispatchSemaphore(value: 0)))
 		let claim = try bench.job()
 		let running = Task { await bench.run(claim) }
-		await waitUntil("the send starts") { server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in server.steps.last == .storage }
 		let elsewhere = MediaUploadJobStore(container: bench.container)
 
 		XCTAssertTrue(elsewhere.discard(claim.id))
@@ -826,7 +826,7 @@ final class MediaUploadStepsTests: XCTestCase {
 		server.answer(.storage, StubURLProtocol.Stub(status: 201).held(until: DispatchSemaphore(value: 0)))
 		let claim = try bench.job()
 		let running = Task { await bench.run(claim) }
-		await waitUntil("the send starts") { server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in server.steps.last == .storage }
 
 		XCTAssertTrue(bench.steps.discard(claim.id))
 

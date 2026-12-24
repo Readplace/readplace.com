@@ -43,7 +43,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 
 		resume.look()
 
-		await waitUntil("the file is saved") { resume.savedCount == 1 }
+		await waitUntil("the file is saved") { [self] in resume.savedCount == 1 }
 		XCTAssertNil(bench.store.load(id))
 		XCTAssertEqual(resume.uploads, [])
 		XCTAssertTrue(bench.unseenSave.exists)
@@ -54,7 +54,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		let gate = holdStorage()
 		let id = try released(try bench.job())
 		resume.look()
-		await waitUntil("the send starts") { bench.server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in bench.server.steps.last == .storage }
 
 		bench.sessions.delegates[0].urlSession(
 			bench.sessions.sessions[0],
@@ -62,10 +62,10 @@ final class ResumeMediaUploadsTests: XCTestCase {
 			didSendBodyData: 42, totalBytesSent: 42, totalBytesExpectedToSend: 100
 		)
 
-		await waitUntil("the row moves") { resume.uploads.first?.fraction == 0.42 }
+		await waitUntil("the row moves") { [self] in resume.uploads.first?.fraction == 0.42 }
 		XCTAssertEqual(ids(), [id])
 		gate.signal()
-		await waitUntil("the file is saved") { resume.savedCount == 1 }
+		await waitUntil("the file is saved") { [self] in resume.savedCount == 1 }
 	}
 
 	func testAJobHeldByTheCardIsLeftAlone() async throws {
@@ -74,8 +74,8 @@ final class ResumeMediaUploadsTests: XCTestCase {
 
 		resume.look()
 
-		await waitUntil("the row shows") { ids() == [claim.id] }
-		await waitUntil("it looks again when the claim runs out") { bench.looks.slept == [60] }
+		await waitUntil("the row shows") { [self] in ids() == [claim.id] }
+		await waitUntil("it looks again when the claim runs out") { [self] in bench.looks.slept == [60] }
 		XCTAssertEqual(bench.store.load(claim.id), before)
 		XCTAssertEqual(bench.server.steps, [])
 	}
@@ -85,7 +85,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 
 		resume.look()
 
-		await waitUntil("the row shows") { ids() == [id] }
+		await waitUntil("the row shows") { [self] in ids() == [id] }
 		await settled()
 		XCTAssertEqual(bench.looks.slept, [])
 		XCTAssertEqual(bench.server.steps, [])
@@ -95,13 +95,13 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		let first = try bench.job()
 
 		resume.look()
-		await waitUntil("a look is set") { bench.looks.slept.count == 1 }
+		await waitUntil("a look is set") { [self] in bench.looks.slept.count == 1 }
 		resume.look()
-		await waitUntil("the next one replaces it") { bench.looks.slept.count == 2 }
+		await waitUntil("the next one replaces it") { [self] in bench.looks.slept.count == 2 }
 		try bench.store.release(first)
 		bench.looks.wake()
 
-		await waitUntil("the file is saved") { resume.savedCount == 1 }
+		await waitUntil("the file is saved") { [self] in resume.savedCount == 1 }
 		await settled()
 		XCTAssertEqual(bench.server.records(.confirm).count, 1)
 		XCTAssertEqual(bench.looks.slept, [60, 60])
@@ -111,15 +111,15 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		_ = holdStorage()
 		let id = try released(try bench.job())
 		resume.look()
-		await waitUntil("the send starts") { bench.server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in bench.server.steps.last == .storage }
 
 		bench.sessions.reportInUseElsewhere(0)
 
-		await waitUntil("it waits before the next look") { bench.looks.slept == [30] }
+		await waitUntil("it waits before the next look") { [self] in bench.looks.slept == [30] }
 		XCTAssertEqual(ids(), [id])
 		bench.clock += 30
 		bench.looks.wake()
-		await waitUntil("it follows the job again") { resume.savedCount == 1 }
+		await waitUntil("it follows the job again") { [self] in resume.savedCount == 1 }
 	}
 
 	func testTwoLooksAtOnceConfirmOnce() async throws {
@@ -128,7 +128,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		resume.look()
 		resume.look()
 
-		await waitUntil("the file is saved") { resume.savedCount == 1 }
+		await waitUntil("the file is saved") { [self] in resume.savedCount == 1 }
 		await settled()
 		XCTAssertEqual(bench.server.steps, [.confirm])
 	}
@@ -140,8 +140,8 @@ final class ResumeMediaUploadsTests: XCTestCase {
 
 		resume.look()
 
-		await waitUntil("the second file is saved") { resume.savedCount == 1 }
-		await waitUntil("the first needs attention") { resume.uploads.first?.job.failure?.reason == .empty }
+		await waitUntil("the second file is saved") { [self] in resume.savedCount == 1 }
+		await waitUntil("the first needs attention") { [self] in resume.uploads.first?.job.failure?.reason == .empty }
 		XCTAssertEqual(ids(), [empty])
 	}
 
@@ -153,11 +153,11 @@ final class ResumeMediaUploadsTests: XCTestCase {
 
 		resume.look()
 
-		await waitUntil("the second file is saved") { resume.savedCount == 1 }
-		await waitUntil("the first is still sending") { resume.uploads.map(\.job.state) == [.sending] }
+		await waitUntil("the second file is saved") { [self] in resume.savedCount == 1 }
+		await waitUntil("the first is still sending") { [self] in resume.uploads.map(\.job.state) == [.sending] }
 		XCTAssertEqual(ids(), [long])
 		gate.signal()
-		await waitUntil("both are saved") { resume.savedCount == 2 }
+		await waitUntil("both are saved") { [self] in resume.savedCount == 2 }
 	}
 
 	func testAPassingFailureIsTriedAgainWhenItsTimeComes() async throws {
@@ -166,15 +166,15 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		)
 		_ = try released(try bench.job())
 		resume.look()
-		await waitUntil("it waits for the next try") { bench.looks.slept == [30] }
+		await waitUntil("it waits for the next try") { [self] in bench.looks.slept == [30] }
 
 		resume.look()
-		await waitUntil("an early look leaves the job alone") { bench.looks.slept.count == 2 }
+		await waitUntil("an early look leaves the job alone") { [self] in bench.looks.slept.count == 2 }
 		XCTAssertEqual(bench.server.steps, [.discover])
 
 		bench.clock += 30
 		bench.looks.wake()
-		await waitUntil("the file is saved") { resume.savedCount == 1 }
+		await waitUntil("the file is saved") { [self] in resume.savedCount == 1 }
 	}
 
 	func testAJobFromAnotherSignInIsDeletedAndNeverPublished() async throws {
@@ -185,8 +185,8 @@ final class ResumeMediaUploadsTests: XCTestCase {
 
 		resume.look()
 
-		await waitUntil("the job is deleted") { bench.store.load(copied) == nil }
-		await waitUntil("it looks again for the held one") { bench.looks.slept == [60] }
+		await waitUntil("the job is deleted") { [self] in bench.store.load(copied) == nil }
+		await waitUntil("it looks again for the held one") { [self] in bench.looks.slept == [60] }
 		XCTAssertNotNil(bench.store.load(held.id))
 		XCTAssertEqual(published.filter { !$0.isEmpty }, [])
 		XCTAssertEqual(bench.server.steps, [])
@@ -199,7 +199,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 
 		resume.look()
 
-		await waitUntil("the job is deleted") { bench.store.load(claim.id) == nil }
+		await waitUntil("the job is deleted") { [self] in bench.store.load(claim.id) == nil }
 		XCTAssertEqual(bench.sessions.sessions.count, 1)
 		XCTAssertEqual(bench.server.steps, [])
 	}
@@ -233,7 +233,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		_ = holdStorage()
 		let id = try released(try bench.job())
 		resume.look()
-		await waitUntil("the send starts") { resume.uploads.first?.job.state == .sending }
+		await waitUntil("the send starts") { [self] in resume.uploads.first?.job.state == .sending }
 		let sending = try XCTUnwrap(bench.store.load(id))
 
 		resume.stop([sending])
@@ -252,7 +252,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		_ = holdStorage()
 		let id = try released(try bench.job())
 		resume.look()
-		await waitUntil("the send starts") { bench.server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in bench.server.steps.last == .storage }
 
 		resume.discard(id)
 
@@ -267,7 +267,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		_ = holdStorage()
 		let claim = try bench.stagedJob(.received)
 		resume.look()
-		await waitUntil("the row shows") { ids() == [claim.id] }
+		await waitUntil("the row shows") { [self] in ids() == [claim.id] }
 
 		resume.discard(claim.id)
 
@@ -278,11 +278,11 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		let quota = MediaUploadFailure(reason: .refused, detail: "Try again tomorrow.", canRetry: true)
 		let id = try released(try bench.stagedJob(.needsAttention(quota)))
 		resume.look()
-		await waitUntil("the row shows") { ids() == [id] }
+		await waitUntil("the row shows") { [self] in ids() == [id] }
 
 		resume.tryAgain(id)
 
-		await waitUntil("the file is saved") { resume.savedCount == 1 }
+		await waitUntil("the file is saved") { [self] in resume.savedCount == 1 }
 		XCTAssertEqual(resume.uploads, [])
 		XCTAssertEqual(bench.server.steps, [.confirm])
 	}
@@ -300,7 +300,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 	func testDismissRemovesTheRow() async throws {
 		let id = try released(try bench.job { $0.move(to: .needsAttention(MediaUploadFailure(reason: .empty))) })
 		resume.look()
-		await waitUntil("the row shows") { ids() == [id] }
+		await waitUntil("the row shows") { [self] in ids() == [id] }
 
 		resume.discard(id)
 
@@ -315,7 +315,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 	}
 
 	private func deliverEvents() async {
-		await waitUntil("the session opens") { !bench.sessions.sessions.isEmpty }
+		await waitUntil("the session opens") { [self] in !bench.sessions.sessions.isEmpty }
 		bench.sessions.delegates[0].urlSessionDidFinishEvents(forBackgroundURLSession: bench.sessions.sessions[0])
 	}
 
@@ -328,7 +328,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 
 		await waitUntil("the handler runs") { eventsAtHandler != nil }
 		XCTAssertEqual(eventsAtHandler, ["begin"])
-		await waitUntil("the time is handed back") { time.events == ["begin", "end"] }
+		await waitUntil("the time is handed back") { [self] in time.events == ["begin", "end"] }
 	}
 
 	func testAWakeConfirmsWhatStorageHas() async throws {
@@ -337,7 +337,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		wake(identifier(id))
 		await deliverEvents()
 
-		await waitUntil("the time is handed back") { time.events == ["begin", "end"] }
+		await waitUntil("the time is handed back") { [self] in time.events == ["begin", "end"] }
 		XCTAssertNil(bench.store.load(id))
 		XCTAssertEqual(resume.savedCount, 1)
 		XCTAssertEqual(bench.server.steps, [.confirm])
@@ -349,15 +349,15 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		bench.server.answer(.confirm, ScriptedUploadServer.saved.held(until: confirm))
 		let id = try released(try bench.job())
 		resume.look()
-		await waitUntil("the send starts") { bench.server.steps.last == .storage }
+		await waitUntil("the send starts") { [self] in bench.server.steps.last == .storage }
 
 		wake(identifier(id))
 		storage.signal()
-		await waitUntil("the confirm is sent") { bench.server.steps.last == .confirm }
-		await waitUntil("background time begins") { time.events == ["begin"] }
+		await waitUntil("the confirm is sent") { [self] in bench.server.steps.last == .confirm }
+		await waitUntil("background time begins") { [self] in time.events == ["begin"] }
 		confirm.signal()
 
-		await waitUntil("the time is handed back") { time.events == ["begin", "end"] }
+		await waitUntil("the time is handed back") { [self] in time.events == ["begin", "end"] }
 		XCTAssertEqual(resume.savedCount, 1)
 		XCTAssertEqual(bench.server.records(.confirm).count, 1)
 	}
@@ -365,13 +365,13 @@ final class ResumeMediaUploadsTests: XCTestCase {
 	func testAWakeWritesTheResultOfAHeldJobAndConfirmsNothing() async throws {
 		let claim = try bench.stagedJob(.sending)
 		wake(identifier(claim.id))
-		await waitUntil("the session opens") { bench.sessions.sessions.count == 1 }
+		await waitUntil("the session opens") { [self] in bench.sessions.sessions.count == 1 }
 
 		var upload = URLRequest(url: try XCTUnwrap(URL(string: UploadFixtures.storageAddress)))
 		upload.httpMethod = "POST"
 		bench.sessions.sessions[0].dataTask(with: upload).resume()
 
-		await waitUntil("the time is handed back") { time.events == ["begin", "end"] }
+		await waitUntil("the time is handed back") { [self] in time.events == ["begin", "end"] }
 		XCTAssertEqual(bench.store.load(claim.id)?.state, .received)
 		XCTAssertEqual(bench.store.load(claim.id)?.heldBy, claim.heldBy)
 		XCTAssertEqual(bench.server.records(.confirm).count, 0)
@@ -386,7 +386,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		wake(identifier(id))
 		await deliverEvents()
 
-		await waitUntil("the time is handed back") { time.events == ["begin", "end"] }
+		await waitUntil("the time is handed back") { [self] in time.events == ["begin", "end"] }
 		XCTAssertEqual(bench.store.load(id)?.state, .copied)
 		XCTAssertEqual(bench.server.steps, [.confirm])
 	}
@@ -398,13 +398,13 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		let id = try released(try bench.stagedJob(.received))
 		wake(identifier(id))
 		await deliverEvents()
-		await waitUntil("the confirm is sent") { bench.server.steps.last == .confirm }
+		await waitUntil("the confirm is sent") { [self] in bench.server.steps.last == .confirm }
 
 		resume.look()
 		await settled()
 		confirm.signal()
 
-		await waitUntil("the file is saved") { resume.savedCount == 1 }
+		await waitUntil("the file is saved") { [self] in resume.savedCount == 1 }
 		XCTAssertNil(bench.store.load(id))
 	}
 
@@ -414,7 +414,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 		wake(identifier(MediaUploadId(raw: "gone"))) { drained += 1 }
 		await deliverEvents()
 
-		await waitUntil("the time is handed back") { time.events == ["begin", "end"] }
+		await waitUntil("the time is handed back") { [self] in time.events == ["begin", "end"] }
 		XCTAssertEqual(drained, 1)
 		XCTAssertEqual(bench.server.steps, [])
 	}
@@ -424,7 +424,7 @@ final class ResumeMediaUploadsTests: XCTestCase {
 
 		wake("com.readplace.ShareExtension.media.broken") { drained += 1 }
 
-		await waitUntil("the time is handed back") { time.events == ["begin", "end"] }
+		await waitUntil("the time is handed back") { [self] in time.events == ["begin", "end"] }
 		XCTAssertEqual(drained, 1)
 	}
 }
