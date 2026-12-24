@@ -332,12 +332,12 @@ describe("GET /help/add-links", () => {
 		expect(
 			doc.querySelector("[data-test-help-upload-audio]")?.textContent,
 		).toBe(
-			"Upload an MP3 or M4A of up to 256 MB to listen to it in the reader with a timestamped transcript.",
+			"Upload an MP3, M4A or M4B of up to 256 MB to listen to it in the reader with a timestamped transcript.",
 		);
 		expect(
 			doc.querySelector("[data-test-help-upload-video]")?.textContent,
 		).toBe(
-			"Upload an MP4 video of up to 2 GB to listen to its sound with a timestamped transcript. Audio and video share the same daily transcript minutes.",
+			"Upload an MP4 or M4V video of up to 2 GB to listen to its sound with a timestamped transcript. Audio and video share the same daily transcript minutes.",
 		);
 	});
 

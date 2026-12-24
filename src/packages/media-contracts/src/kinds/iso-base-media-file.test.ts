@@ -25,6 +25,11 @@ describe("isIsoBaseMediaFile", () => {
 		assert.equal(isIsoBaseMediaFile(box({ size: 0x20, type: "moov", length: 32 })), false);
 	});
 
+	it("refuses QuickTime that starts without an ftyp box", () => {
+		assert.equal(isIsoBaseMediaFile(box({ size: 0x20, type: "wide", length: 32 })), false);
+		assert.equal(isIsoBaseMediaFile(box({ size: 0x20, type: "mdat", length: 32 })), false);
+	});
+
 	it("refuses a buffer shorter than 16 bytes", () => {
 		assert.equal(isIsoBaseMediaFile(box({ size: 0x20, type: "ftyp", length: 15 })), false);
 	});

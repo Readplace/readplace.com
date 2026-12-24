@@ -103,10 +103,10 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 				{ feature: "YouTube", readplace: "No", competitor: "Watch and highlight the transcript" },
 				{
 					feature: "Podcasts",
-					readplace: "MP3 or M4A files you upload, with a timestamped transcript",
+					readplace: "MP3, M4A or M4B files you upload, with a timestamped transcript",
 					competitor: "Episodes from Spotify, Overcast and Apple Podcasts",
 				},
-				{ feature: "Video files", readplace: "MP4 files you upload, with a timestamped transcript", competitor: "Not reported" },
+				{ feature: "Video files", readplace: "MP4 or M4V files you upload, with a timestamped transcript", competitor: "Not reported" },
 				{ feature: "Listening", readplace: "No", competitor: "Yes, AI voices" },
 				{
 					feature: "Kindle",

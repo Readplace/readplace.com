@@ -212,7 +212,7 @@ describe("Add article", () => {
 		expect(action.searchParams.get("utm_source")).toBe("queue-add-article");
 		expect(element(dropzone, 'input[type="file"]').id).toBe("add-article-file");
 		expect(element(dropzone, "[data-upload-dropzone-meta]").textContent).toContain(
-			"or a DRM-free EPUB up to 200 MB · or an MP3 or M4A file up to 256 MB",
+			"or a DRM-free EPUB up to 200 MB · or an MP3, M4A or M4B file up to 256 MB",
 		);
 	});
 

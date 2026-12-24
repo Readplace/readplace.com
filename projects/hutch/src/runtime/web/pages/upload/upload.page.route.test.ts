@@ -105,8 +105,8 @@ describe("Upload routes", () => {
 			),
 		).toEqual([
 			"Book: EPUB, DRM-free, up to 200 MB. MOBI and AZW3 are not supported.",
-			"Audio: MP3 or M4A, up to 256 MB.",
-			"Video: MP4, up to 2 GB.",
+			"Audio: MP3, M4A or M4B, up to 256 MB.",
+			"Video: MP4 or M4V, up to 2 GB.",
 		]);
 	});
 
@@ -136,7 +136,7 @@ describe("Upload routes", () => {
 			),
 		).toEqual([
 			"Book: EPUB, DRM-free, up to 200 MB. MOBI and AZW3 are not supported.",
-			"Audio: MP3 or M4A, up to 256 MB.",
+			"Audio: MP3, M4A or M4B, up to 256 MB.",
 		]);
 		expect(
 			doc.querySelector("[data-test-upload-transcript-allowance]")?.textContent,
@@ -151,14 +151,14 @@ describe("Upload routes", () => {
 		);
 		expect(
 			doc.querySelector("[data-test-upload-file]")?.getAttribute("accept"),
-		).toBe(".epub,.mp3,.m4a");
+		).toBe(".epub,.mp3,.m4a,.m4b");
 		expect(
 			[...doc.querySelectorAll("[data-test-upload-staged-description]")].map(
 				(p) => p.textContent,
 			),
 		).toEqual([
 			"Book: EPUB, DRM-free, up to 200 MB. MOBI and AZW3 are not supported.",
-			"Audio: MP3 or M4A, up to 256 MB.",
+			"Audio: MP3, M4A or M4B, up to 256 MB.",
 		]);
 	});
 
@@ -210,7 +210,7 @@ describe("Upload routes", () => {
 		const named = [...form.querySelectorAll("[name]")];
 		const last = named[named.length - 1];
 		expect(last?.getAttribute("name")).toBe("file");
-		expect(last?.getAttribute("accept")).toBe(".epub,.mp3,.m4a,.mp4");
+		expect(last?.getAttribute("accept")).toBe(".epub,.mp3,.m4a,.m4b,.mp4,.m4v");
 		const uploadId = stagedUploadId(doc);
 		const session = await harness.mediaUpload.findMediaUploadByCapability({
 			uploadId,
@@ -275,7 +275,7 @@ describe("Upload routes", () => {
 			documentOf(received.text).querySelector("[data-test-upload-error]")
 				?.textContent,
 		).toContain(
-			"That file type isn't supported. Upload a DRM-free EPUB, an MP3 or M4A file, or an MP4 file.",
+			"That file type isn't supported. Upload a DRM-free EPUB, an MP3, M4A or M4B file, or an MP4 or M4V file.",
 		);
 		expect(harness.mediaUpload.publishedMediaUploadCommitted).toEqual([]);
 	});
@@ -493,8 +493,8 @@ describe("Upload routes", () => {
 		expect(unrecognised.status).toBe(422);
 		expect(unrecognised.body.properties).toEqual({
 			code: "upload_unsupported_type",
-			message: "That file type isn't supported. Upload a DRM-free EPUB, an MP3 or M4A file, or an MP4 file.",
-			messages: errorMessages("That file type isn't supported. Upload a DRM-free EPUB, an MP3 or M4A file, or an MP4 file."),
+			message: "That file type isn't supported. Upload a DRM-free EPUB, an MP3, M4A or M4B file, or an MP4 or M4V file.",
+			messages: errorMessages("That file type isn't supported. Upload a DRM-free EPUB, an MP3, M4A or M4B file, or an MP4 or M4V file."),
 		});
 
 		const unknown = await agent.get("/upload/0123456789abcdef0123456789abcdef").set("Accept", SIREN);
@@ -651,7 +651,7 @@ describe("Upload routes for the dropzone's htmx requests", () => {
 		const unrecognised = await agent.post(received).set(HTMX);
 		expect(unrecognised.status).toBe(422);
 		expect(refusalOf(unrecognised.text)).toBe(
-			"That file type isn't supported. Upload a DRM-free EPUB, an MP3 or M4A file, or an MP4 file.",
+			"That file type isn't supported. Upload a DRM-free EPUB, an MP3, M4A or M4B file, or an MP4 or M4V file.",
 		);
 
 		harness.mediaUpload.receivePendingOriginal({ uploadId, bytes: epubPrefix() });
@@ -782,7 +782,7 @@ describe("Upload routes for a bearer client", () => {
 		const unsupported = await sirenPost(confirm);
 		expect(unsupported.status).toBe(422);
 		expect(unsupported.body.properties.messages).toEqual(
-			errorMessages("That file type isn't supported. Upload a DRM-free EPUB, an MP3 or M4A file, or an MP4 file."),
+			errorMessages("That file type isn't supported. Upload a DRM-free EPUB, an MP3, M4A or M4B file, or an MP4 or M4V file."),
 		);
 
 		harness.mediaUpload.receivePendingOriginal({ uploadId, bytes: epubPrefix() });

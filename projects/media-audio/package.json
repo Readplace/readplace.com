@@ -30,6 +30,7 @@
     "@packages/require-env": "workspace:*",
     "@packages/tier-source": "workspace:*",
     "@packages/transcript-quota": "workspace:*",
+    "@packages/translations": "workspace:*",
     "music-metadata": "12.3.3",
     "zod": "4.6.7"
   },

@@ -73,6 +73,31 @@ describe("detectUploadKind", () => {
 		);
 	});
 
+	it("takes a .mov with the qt brand as video", () => {
+		assert.equal(
+			detectUploadKind({ kinds: MEDIA_KINDS, offered: [BOOK, AUDIO, VIDEO], fileName: "clip.mov", prefix: mp4Prefix("qt  ") }),
+			VIDEO,
+		);
+	});
+
+	it("takes a .m4b with the M4B brand as audio", () => {
+		assert.equal(
+			detectUploadKind({ kinds: MEDIA_KINDS, offered: [BOOK, AUDIO, VIDEO], fileName: "book.m4b", prefix: mp4Prefix("M4B ") }),
+			AUDIO,
+		);
+	});
+
+	it("refuses a .m4b whose bytes are not audio", () => {
+		const epubPrefix = Buffer.alloc(64);
+		Buffer.from([0x50, 0x4b, 0x03, 0x04]).copy(epubPrefix, 0);
+		Buffer.from("mimetypeapplication/epub+zip").copy(epubPrefix, 30);
+
+		assert.equal(
+			detectUploadKind({ kinds: MEDIA_KINDS, offered: [BOOK, AUDIO, VIDEO], fileName: "book.m4b", prefix: epubPrefix }),
+			undefined,
+		);
+	});
+
 	it("sniffs every offered kind when no kind claims the extension", () => {
 		assert.equal(
 			detectUploadKind({ kinds: MEDIA_KINDS, offered: [BOOK, AUDIO, VIDEO], fileName: "talk.bin", prefix: mp4Prefix("avc1") }),
@@ -88,7 +113,7 @@ describe("toUploadStartViewModel", () => {
 		assert.equal(vm.heading, "Upload a book or an audio file");
 		assert.deepEqual(vm.descriptions, [
 			"Book: EPUB, DRM-free, up to 200 MB. MOBI and AZW3 are not supported.",
-			"Audio: MP3 or M4A, up to 256 MB.",
+			"Audio: MP3, M4A or M4B, up to 256 MB.",
 		]);
 	});
 
@@ -141,6 +166,6 @@ describe("transcriptAllowanceSecondsOf", () => {
 
 describe("acceptAttributeOf", () => {
 	it("lists every offered kind's file extensions", () => {
-		assert.equal(acceptAttributeOf([BOOK, AUDIO]), ".epub,.mp3,.m4a");
+		assert.equal(acceptAttributeOf([BOOK, AUDIO]), ".epub,.mp3,.m4a,.m4b");
 	});
 });

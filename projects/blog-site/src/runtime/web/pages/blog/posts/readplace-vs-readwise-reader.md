@@ -5,7 +5,7 @@ excerpt: "Readwise Reader costs $119.88 a year and does more, so the question is
 tldr: "Readwise Reader ($119.88/year) has the deeper feature set: Ghostreader AI, highlight sync to Obsidian/Notion/Logseq, RSS, a newsletter inbox, PDF and EPUB uploads, YouTube transcripts, podcasts, and listening. Readplace is simpler, with AI TL;DR summaries, OCR for scanned PDFs, an address per newsletter, EPUB download and upload, transcripts of uploaded audio and video, Australian hosting, and source-available code. Pick Readwise if you need highlighting that syncs into a note-taking tool, RSS, YouTube, or listening. Pick Readplace if you want AI summaries and privacy at a lower price."
 slug: "readplace-vs-readwise-reader"
 date: "2026-04-06"
-lastModified: "2026-11-29"
+lastModified: "2026-12-24"
 author: "Fayner Brack"
 keywords: "readplace vs readwise, read it later app, read it later AI"
 ---
@@ -29,8 +29,8 @@ I've tried to be fair anyway. Readwise is a good product, and where it's the bet
 | **Newsletter inbox** | A forwarding address per newsletter, article links saved. A Gmail sender can save the whole issue | Dedicated email address |
 | **PDFs** | Link, extension or iPhone share sheet, scans read by OCR | Upload, up to 500 MB |
 | **EPUB** | Download any article as an EPUB, or upload your own, DRM-free, up to 200 MB | Upload EPUB books |
-| **Video** | With an account, upload an MP4, up to 2 GB, read as a timestamped transcript. No YouTube | YouTube with a highlightable transcript |
-| **Podcasts** | Upload an episode's MP3 or M4A, up to 256 MB, read as a timestamped transcript. No subscriptions | Episodes from Spotify, Overcast and Apple Podcasts |
+| **Video** | With an account, upload an MP4 or M4V, up to 2 GB, read as a timestamped transcript. No YouTube | YouTube with a highlightable transcript |
+| **Podcasts** | Upload an episode's MP3, M4A or M4B, up to 256 MB, read as a timestamped transcript. No subscriptions | Episodes from Spotify, Overcast and Apple Podcasts |
 | **Listening** | No | Yes, AI voices |
 | **E-reader** | EPUB download, moved to the device by hand | Sends documents to a Kindle |
 | **Reader view** | Yes | Yes |
@@ -41,6 +41,8 @@ I've tried to be fair anyway. Readwise is a good product, and where it's the bet
 *Updated 2026-11-05: the EPUB row. Readplace accepts an uploaded EPUB, DRM-free, up to 200 MB.*
 
 *Updated 2026-11-15: the Video and Podcasts rows. Readplace turns an uploaded MP4, MP3 or M4A into a timestamped transcript.*
+
+*Updated 2026-12-24: the Video and Podcasts rows. Readplace also takes an uploaded M4V or M4B.*
 
 For the short version, [the Readwise Reader alternative page](/readwise-reader-alternative?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=readwise-reader-alternative) lists the gaps. This post keeps the reasoning behind each row.
 

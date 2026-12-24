@@ -97,8 +97,8 @@ describe("Upload routes for a bearer client", () => {
 		expect(response.body.properties.kinds.map((kind: { name: string }) => kind.name)).toEqual(["book", "audio", "video"]);
 		expect(response.body.properties.kinds[2]).toEqual({
 			name: "video",
-			description: "Video: MP4, up to 2 GB.",
-			accepts: { "video/mp4": [".mp4"] },
+			description: "Video: MP4 or M4V, up to 2 GB.",
+			accepts: { "video/mp4": [".mp4", ".m4v"] },
 			uploadCeilingBytes: 2 * 1024 ** 3,
 			ceilingLabel: "2 GB",
 		});
