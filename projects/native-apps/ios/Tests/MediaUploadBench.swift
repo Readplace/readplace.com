@@ -118,7 +118,11 @@ final class MediaUploadBench {
 		)
 	}
 
-	func makeResume(backgroundTime: FakeBackgroundTime = FakeBackgroundTime()) -> ResumeMediaUploads {
+	func makeResume() -> ResumeMediaUploads {
+		makeResume(backgroundTime: FakeBackgroundTime())
+	}
+
+	func makeResume(backgroundTime: FakeBackgroundTime) -> ResumeMediaUploads {
 		ResumeMediaUploads(
 			parts: MediaUploadParts(store: store, transfer: transfer, steps: steps),
 			oauth: oauth,
