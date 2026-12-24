@@ -124,7 +124,7 @@ class ShareActivity : ComponentActivity() {
 				sheet.opened?.let { link ->
 					ReaderSheet(
 						readerUrl = link.url,
-						decideNavigation = { url, _, isLinkActivated, currentUrl ->
+						decideNavigation = { url, _, isLinkActivated, _, currentUrl ->
 							ReaderNavigation.decide(url = url, isLinkActivated = isLinkActivated, currentUrl = currentUrl)
 						},
 						mintSession = {

@@ -15,6 +15,8 @@ sealed interface ReaderNavigationDecision {
 
 	data object Logout : ReaderNavigationDecision
 
+	data object Cancel : ReaderNavigationDecision
+
 	/**
 	 * One of our own article files. The WebView loads it rather than a browser, so
 	 * its `DownloadListener` receives the attachment and the user keeps the reader
@@ -25,7 +27,7 @@ sealed interface ReaderNavigationDecision {
 	data class OpenExternally(val url: String) : ReaderNavigationDecision
 }
 
-typealias ReaderNavigationRule = (url: String, isMainFrame: Boolean, isLinkActivated: Boolean, currentUrl: String?) -> ReaderNavigationDecision
+typealias ReaderNavigationRule = (url: String, isMainFrame: Boolean, isLinkActivated: Boolean, isRedirect: Boolean, currentUrl: String?) -> ReaderNavigationDecision
 
 /**
  * Decides what the Android reader does with each navigation, kept UI-free so the
@@ -61,7 +63,7 @@ object ReaderNavigation {
 		}
 	}
 
-	private fun deepLinkDecision(url: URI): ReaderNavigationDecision? {
+	internal fun deepLinkDecision(url: URI): ReaderNavigationDecision? {
 		if (url.scheme?.lowercase() != AppConfig.CALLBACK_SCHEME) return null
 		val host: String? = url.host?.lowercase()
 		val path: String? = url.path
@@ -72,7 +74,7 @@ object ReaderNavigation {
 		}
 	}
 
-	private fun URI.isSameDocumentFragmentOf(current: URI): Boolean {
+	internal fun URI.isSameDocumentFragmentOf(current: URI): Boolean {
 		if (rawFragment == null) return false
 		return scheme == current.scheme &&
 			host == current.host &&
