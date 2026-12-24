@@ -1710,6 +1710,9 @@ export function createApp(dependencies: AppDependencies): Express {
 			}),
 			settle: initCommitReceivedUpload({
 				savePrivateItem: deps.savePrivateItem,
+				findArticleById: deps.findArticleById,
+				listReadlistDefinitions: deps.listReadlistDefinitions,
+				fileArticleIntoReadlist,
 				publishMediaUploadCommitted: deps.publishMediaUploadCommitted,
 				markMediaUploadCommitted: deps.markMediaUploadCommitted,
 				now: deps.now,
@@ -1766,6 +1769,7 @@ export function createApp(dependencies: AppDependencies): Express {
 				}),
 			}),
 			createMediaUploadSession: deps.createAnyMediaUploadSession,
+			listReadlistDefinitions: deps.listReadlistDefinitions,
 			findMediaUploadSession: deps.findMediaUploadByCapability,
 			mintMediaPendingPost: deps.mintMediaPendingPost,
 			headMediaPendingOriginal: deps.headMediaPendingOriginal,

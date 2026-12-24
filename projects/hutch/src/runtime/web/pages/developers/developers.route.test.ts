@@ -618,7 +618,7 @@ describe("/developers copy", () => {
 			"upload-entry":
 				"The entry is an entity of class upload. properties.kinds lists the kinds of file this reader can upload, each with its name (book, audio or video), a description to show, accepts (each media type with its file extensions), uploadCeilingBytes and ceilingLabel. heading and transcriptAllowance are text to show as given. transcriptAllowanceSeconds is the same daily allowance in seconds. A file whose length, rounded to the nearest second, is greater is refused.",
 			"stage-upload":
-				"stage-upload: send its fields, fileName and the file's size in bytes as byteLength. It answers 200 with an entity of class upload-staged, a self link to this upload's status, and two actions. The collection offers the same action.",
+				"stage-upload: send its fields: fileName, the file's size in bytes as byteLength, and readlists. readlists is optional: the href values of the readlists to file the upload into, separated by spaces. Every upload also goes into All. It answers 200 with an entity of class upload-staged, a self link to this upload's status, and two actions. The collection offers the same action.",
 			"upload-content-multipart":
 				"upload-content here is a multipart POST: send every field it lists with the value it carries, then the file in the file field, last. Storage answers 201. The same action name on an upload slot is a PUT, so follow each action's own method, type and fields.",
 			"confirm-received":

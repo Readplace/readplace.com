@@ -4,21 +4,25 @@ import type { Request, RequestHandler, Response, Router } from "express";
 import express from "express";
 import { z } from "zod";
 import { newSaveAttemptId } from "@packages/domain/article";
+import { DEFAULT_READLIST_SLUG, readerReadlists } from "@packages/domain/readlist";
 import type {
 	AnyMediaUploadSession,
 	CreateAnyMediaUploadSession,
 	FindMediaUploadByCapability,
 	HeadMediaPendingOriginal,
 	MediaPendingSuccessAction,
+	MediaUploadSession,
 	MintMediaPendingPost,
 	ReadMediaPendingPrefix,
 } from "@packages/domain";
 import { type MediaKindManifest, type MediaKindName, type UploadId, UploadIdSchema } from "@packages/media-contracts";
 import type { Logger } from "@packages/logger";
+import type { ListReadlistDefinitions } from "@packages/provider-contracts/article-store";
 import { sendComponent } from "@packages/web-shell";
 import { Base } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
 import { wantsSiren } from "../../content-negotiation";
+import { readlistsAtHrefs } from "../../api/readlist-href";
 import type { SettleAnyReceivedUpload } from "./commit-received-upload";
 import { UploadPage } from "./upload.component";
 import { UPLOAD_ERROR_STATUS, type UploadErrorCode, uploadErrorMessageOf } from "./upload.error";
@@ -70,6 +74,7 @@ function refusedExtension(fileName: string | undefined): string | null {
 const StartUploadBody = z.object({
 	fileName: z.string().min(1).optional(),
 	byteLength: z.coerce.number().int().positive().optional(),
+	readlists: z.string().optional(),
 });
 
 function sendPage(context: UploadWriteContext, res: Response, page: ReturnType<typeof UploadPage>): void {
@@ -195,6 +200,7 @@ export interface UploadRouteDependencies {
 	stageGates: readonly RequestHandler[];
 	settleReceivedUpload: SettleAnyReceivedUpload;
 	createMediaUploadSession: CreateAnyMediaUploadSession;
+	listReadlistDefinitions: ListReadlistDefinitions;
 	findMediaUploadSession: FindMediaUploadByCapability;
 	mintMediaPendingPost: MintMediaPendingPost;
 	headMediaPendingOriginal: HeadMediaPendingOriginal;
@@ -240,13 +246,22 @@ export function initUploadRouter(deps: UploadRouteDependencies): Router {
 		});
 	}
 
+	async function chosenReadlists(req: Request, hrefs = ""): Promise<Pick<MediaUploadSession, "readlists">> {
+		if (!req.userId || hrefs.trim() === "") return {};
+		const chosen = readlistsAtHrefs({
+			hrefs: hrefs.trim().split(/\s+/),
+			readlists: readerReadlists(await deps.listReadlistDefinitions(req.userId)),
+		});
+		return { readlists: chosen.map((readlist) => readlist.slug).filter((slug) => slug !== DEFAULT_READLIST_SLUG) };
+	}
+
 	router.get("/", async (req, res) => {
 		deps.pickUploadProtocol(req).start(res, await contextOf(req));
 	});
 
 	router.post("/", ...deps.stageGates, async (req, res) => {
 		const body = StartUploadBody.safeParse(req.body);
-		const { fileName, byteLength } = body.success ? body.data : {};
+		const { fileName, byteLength, readlists } = body.success ? body.data : {};
 		const uploadCeilingBytes = Math.max(
 			...viewerKinds(req).map((kind) => kind.uploadCeilingBytes),
 		);
@@ -260,6 +275,7 @@ export function initUploadRouter(deps: UploadRouteDependencies): Router {
 			userId: req.userId,
 			...(fileName === undefined ? {} : { fileName }),
 			...(byteLength === undefined ? {} : { byteLength }),
+			...(await chosenReadlists(req, readlists)),
 			saveAttemptId: newSaveAttemptId(),
 		});
 		const post = await deps.mintMediaPendingPost({

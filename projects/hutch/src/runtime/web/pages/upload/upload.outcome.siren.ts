@@ -83,6 +83,7 @@ function writeStart(res: Response, context: UploadWriteContext): void {
 				fields: [
 					{ name: "fileName", type: "text" },
 					{ name: "byteLength", type: "number" },
+					{ name: "readlists", type: "hidden", value: "" },
 				],
 			},
 		],
