@@ -143,6 +143,8 @@ class SendMediaFile(
 				open = { files.open(record.uri) },
 				onProgress = { store.reportProgress(record.id, it) },
 			)
+		} catch (_: UnreadableFile) {
+			return fail(record.id, MediaUploadFailure.FILE_UNREADABLE)
 		} catch (_: FileReadFailure) {
 			return fail(record.id, MediaUploadFailure.SHARE_AGAIN)
 		} catch (_: IOException) {
@@ -270,7 +272,7 @@ class SendMediaFile(
 		} catch (_: IOException) {
 			throw Settle(fail(id, MediaUploadFailure.SHARE_AGAIN))
 		} catch (_: SecurityException) {
-			throw Settle(fail(id, MediaUploadFailure.SHARE_AGAIN))
+			throw Settle(fail(id, MediaUploadFailure.FILE_UNREADABLE))
 		}
 
 	private fun countBytes(uri: String): Long =

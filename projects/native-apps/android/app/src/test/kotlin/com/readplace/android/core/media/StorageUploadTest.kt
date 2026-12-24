@@ -139,6 +139,30 @@ class StorageUploadTest {
 	}
 
 	@Test
+	fun `a file whose permission ends while it is read is an unreadable file`() = runTest {
+		storage.handle { Stub(201) }
+		val revokedAfterOneChunk = object : InputStream() {
+			private var reads = 0
+
+			override fun read(): Int = throw SecurityException("grant ended")
+
+			override fun read(buffer: ByteArray, offset: Int, count: Int): Int =
+				if (reads++ == 0) minOf(count, 3) else throw SecurityException("grant ended")
+		}
+		try {
+			uploader(storage.host, StandardTestDispatcher(testScheduler)).send(
+				form = form("${storage.baseUrl}/bucket"),
+				fileName = "a.mp3",
+				byteLength = 10,
+				open = { revokedAfterOneChunk },
+				onProgress = {},
+			)
+			fail("a file that can no longer be read must fail")
+		} catch (_: UnreadableFile) {
+		}
+	}
+
+	@Test
 	fun `a misdirected-request answer is not resent, because the body is one-shot`() = runTest {
 		storage.handle { Stub(421) }
 

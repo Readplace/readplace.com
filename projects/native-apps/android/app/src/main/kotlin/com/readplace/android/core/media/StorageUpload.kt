@@ -96,14 +96,17 @@ class StorageUpload(cleartextPolicy: Interceptor, private val ioDispatcher: Coro
 		override fun isOneShot(): Boolean = true
 
 		override fun writeTo(sink: BufferedSink) {
-			val stream = try {
-				open()
+			try {
+				copyTo(sink)
 			} catch (_: SecurityException) {
 				throw UnreadableFile()
 			} catch (_: FileNotFoundException) {
 				throw UnreadableFile()
 			}
-			stream.use { input ->
+		}
+
+		private fun copyTo(sink: BufferedSink) {
+			open().use { input ->
 				val chunk = ByteArray(CHUNK_BYTES)
 				var sent = 0L
 				while (true) {

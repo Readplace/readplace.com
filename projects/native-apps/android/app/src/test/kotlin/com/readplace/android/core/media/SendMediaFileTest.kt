@@ -558,7 +558,7 @@ class SendMediaFileTest {
 
 		val missingAtSend = newRecord()
 		sender().run(missingAtSend.id)
-		assertEquals(MediaUploadFailure.SHARE_AGAIN, store.get(missingAtSend.id)!!.failure)
+		assertEquals(MediaUploadFailure.FILE_UNREADABLE, store.get(missingAtSend.id)!!.failure)
 
 		files.missing = false
 		val wrongLength = newRecord(size = content.size + 10L)
@@ -568,7 +568,7 @@ class SendMediaFileTest {
 	}
 
 	@Test
-	fun `a file whose access ended asks for it again`() = runTest {
+	fun `a file that can no longer be opened settles as unreadable`() = runTest {
 		Scenario().install()
 		val revoked = object : SharedFileReader by files {
 			override fun open(uri: String): InputStream = throw SecurityException("grant ended")
@@ -586,8 +586,8 @@ class SendMediaFileTest {
 		sender.run(atSend.id)
 		sender.run(atLength.id)
 
-		assertEquals(MediaUploadFailure.SHARE_AGAIN, store.get(atSend.id)!!.failure)
-		assertEquals(MediaUploadFailure.SHARE_AGAIN, store.get(atLength.id)!!.failure)
+		assertEquals(MediaUploadFailure.FILE_UNREADABLE, store.get(atSend.id)!!.failure)
+		assertEquals(MediaUploadFailure.FILE_UNREADABLE, store.get(atLength.id)!!.failure)
 	}
 
 	@Test
