@@ -11,8 +11,7 @@
 # stripped-down dnf can't fetch the EPEL release RPM via URL directly. Build
 # tesseract on rockylinux:9 (RHEL 9, same glibc 2.34 as AL2023) where EPEL
 # installs cleanly, then copy the binary + language data + shared libs into
-# the Lambda image. Putting libs under /opt/tesseract-lib avoids any clash
-# with libstdc++/libgomp already present in the AL2023 base.
+# the Lambda image.
 #
 # Install set:
 #   - `tesseract` — the binary + shared libs (EPEL 9).
@@ -52,7 +51,7 @@ RUN dnf install -y epel-release && \
     mkdir -p /opt/tesseract-lib && \
     ldd /usr/bin/tesseract \
       | awk '{ for (i=1; i<=NF; i++) if ($i ~ /^\/.*\.so/) print $i }' \
-      | grep -v -E '/(libc|libpthread|libdl|libm|libgcc_s|ld-linux)' \
+      | grep -v -E '/(libc|libpthread|libdl|libm|libgcc_s|libstdc\+\+|ld-linux)' \
       | xargs -I {} cp -L --no-clobber {} /opt/tesseract-lib/
 
 FROM public.ecr.aws/lambda/nodejs:24
