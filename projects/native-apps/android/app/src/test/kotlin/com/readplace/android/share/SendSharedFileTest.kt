@@ -1,6 +1,11 @@
 package com.readplace.android.share
 
+import com.readplace.android.RecordingServer
+import com.readplace.android.RecordingServer.Stub
+import com.readplace.android.app.MediaUploadLine
+import com.readplace.android.app.MediaUploadStatus
 import com.readplace.android.core.EnUsTranslations
+import com.readplace.android.core.NativeCleartextPolicy
 import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenKey
 import com.readplace.android.core.TokenStorage
@@ -10,6 +15,13 @@ import com.readplace.android.core.media.MediaUploadFixtures
 import com.readplace.android.core.media.MediaUploadId
 import com.readplace.android.core.media.MediaUploadPhase
 import com.readplace.android.core.media.MediaUploadStore
+import com.readplace.android.core.media.SendMediaFile
+import com.readplace.android.core.media.SharedFileFacts
+import com.readplace.android.core.media.SharedFileReader
+import com.readplace.android.core.media.StorageUpload
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -20,6 +32,9 @@ import org.junit.rules.TemporaryFolder
 class SendSharedFileTest {
 	@get:Rule
 	val folder = TemporaryFolder()
+
+	@get:Rule
+	val readplace = RecordingServer()
 
 	private val store by lazy { MediaUploadStore(folder.root) }
 	private val scheduled = mutableListOf<MediaUploadId>()
@@ -82,7 +97,7 @@ class SendSharedFileTest {
 		assertEquals(SharedFileStart.NotScheduled, start)
 		assertTrue(store.records.isEmpty())
 		assertEquals(
-			"Readplace couldn't finish this upload. Share the file again.",
+			"Readplace couldn't finish this upload. Add the file again.",
 			(view(start) as SharedFileView.Ended).status.message,
 		)
 	}
@@ -97,7 +112,7 @@ class SendSharedFileTest {
 		store.delete(first.id)
 		assertEquals(SharedFileStart.Gone, sender().reattach(first.id))
 		assertEquals(
-			"Readplace couldn't finish this upload. Share the file again.",
+			"Readplace couldn't finish this upload. Add the file again.",
 			(view(first) as SharedFileView.Ended).status.message,
 		)
 	}
@@ -125,7 +140,7 @@ class SendSharedFileTest {
 
 		val tooLong = (view(start) as SharedFileView.Ended).status
 		assertEquals(
-			"This file is longer than your daily transcript allowance. Split it into shorter parts and share them one at a time.",
+			"This file is longer than your daily transcript allowance. Split it into shorter parts and add them one at a time.",
 			tooLong.message,
 		)
 		assertEquals(MediaUploadFixtures.ALLOWANCE, tooLong.subtitle)
@@ -143,7 +158,7 @@ class SendSharedFileTest {
 
 		store.update(start.id) { it.copy(failure = null) }
 		assertEquals(
-			"Readplace couldn't finish this upload. Share the file again.",
+			"Readplace couldn't finish this upload. Add the file again.",
 			(view(start) as SharedFileView.Ended).status.message,
 		)
 	}
@@ -159,5 +174,82 @@ class SendSharedFileTest {
 			SirenLink(rel = listOf("related"), href = "/queue/abc/view", title = "Open it"),
 			(view(start) as SharedFileView.Ended).item,
 		)
+	}
+
+	private fun TestScope.engine(): SendMediaFile {
+		readplace.handle { request ->
+			when (request.path) {
+				"/" -> Stub.json(200, MediaUploadFixtures.collection())
+				else -> Stub.json(200, MediaUploadFixtures.entry())
+			}
+		}
+		val io = StandardTestDispatcher(testScheduler)
+		return SendMediaFile(
+			store = store,
+			api = MediaUploadFixtures.api(readplace.baseUrl, io),
+			storage = StorageUpload(NativeCleartextPolicy(emptySet()), io),
+			files = NoBytes,
+			ioDispatcher = io,
+			now = { testScheduler.currentTime },
+			recordSave = { throw AssertionError("no save expected") },
+			sharedReadlists = { emptySet() },
+		)
+	}
+
+	private object NoBytes : SharedFileReader {
+		override fun facts(uri: String) = throw AssertionError("facts were read before the start")
+
+		override fun byteLength(uri: String): Long? = null
+
+		override fun open(uri: String) = throw AssertionError("a refused file is never opened")
+
+		override fun durationSeconds(uri: String): Double? = null
+	}
+
+	private fun rows() = MediaUploadStatus.lines(store.snapshots.value, EnUsTranslations)
+
+	@Test
+	fun `each picked file becomes its own upload`() {
+		val talk = SharedMediaFile(uri = "content://files/talk", name = "talk.mp3", byteLength = null)
+
+		val started = sender().startEach(listOf(book, talk))
+
+		assertEquals(store.records.map { it.id }, started)
+		assertEquals(started, scheduled)
+		assertEquals(listOf("Dune.epub", "talk.mp3"), store.records.map { it.fileName })
+	}
+
+	@Test
+	fun `a picked file of another type is refused in its own row`() = runTest {
+		val picture = SharedMediaFile.described("content://files/photo") {
+			SharedFileFacts(displayName = "photo.png", mimeType = "image/png", byteLength = 10)
+		}
+
+		val started = sender().startEach(listOf(picture, book))
+		engine().run(started.first())
+
+		val refused = rows().single { it.id == started.first() } as MediaUploadLine.Failed
+		assertEquals("photo.png", refused.fileName)
+		assertTrue(refused.text.startsWith("Couldn't upload photo.png\nThat file type isn't supported."))
+		assertEquals(MediaUploadPhase.WAITING, store.get(started.last())?.phase)
+	}
+
+	@Test
+	fun `a picked file the system will not start says so in its row`() {
+		accepts = false
+
+		sender().startEach(listOf(book))
+
+		val row = rows().single() as MediaUploadLine.Failed
+		assertEquals("Couldn't upload Dune.epub\nReadplace couldn't finish this upload. Add the file again.", row.text)
+	}
+
+	@Test
+	fun `a file picked after signing out makes no record`() {
+		assertEquals(
+			emptyList<MediaUploadId>(),
+			sender(TokenStore(MediaUploadFixtures.MemoryTokenStorage())).startEach(listOf(book)),
+		)
+		assertTrue(store.records.isEmpty())
 	}
 }

@@ -1,6 +1,7 @@
 package com.readplace.android.share
 
 import com.readplace.android.core.media.MediaFileCheck
+import com.readplace.android.core.media.SharedFileFacts
 
 data class SharedMediaFile(
 	val uri: String,
@@ -37,12 +38,26 @@ data class SharedMediaFile(
 
 		fun of(uri: String, displayName: String?, mimeType: String?, byteLength: Long?): SharedMediaFile? {
 			if (!uri.startsWith("content:", ignoreCase = true)) return null
-			val type = mimeType?.lowercase()
+			val file = named(uri, displayName, mimeType, byteLength)
+			val isMedia = mimeType?.lowercase() in MEDIA_TYPES || MediaFileCheck.extensionOf(file.name)?.lowercase() in MEDIA_EXTENSIONS
+			return file.takeIf { isMedia }
+		}
+
+		fun described(uri: String, facts: (String) -> SharedFileFacts): SharedMediaFile {
+			val known = try {
+				facts(uri)
+			} catch (_: SecurityException) {
+				null
+			} catch (_: IllegalArgumentException) {
+				null
+			}
+			return named(uri, displayName = known?.displayName, mimeType = known?.mimeType, byteLength = known?.byteLength)
+		}
+
+		private fun named(uri: String, displayName: String?, mimeType: String?, byteLength: Long?): SharedMediaFile {
 			val baseName = displayName?.takeIf { it.isNotBlank() } ?: uri.substringAfterLast('/').ifBlank { FALLBACK_NAME }
-			val extension = MediaFileCheck.extensionOf(baseName)
-			val isMedia = type in MEDIA_TYPES || extension?.lowercase() in MEDIA_EXTENSIONS
-			if (!isMedia) return null
-			val name = if (extension == null) baseName + EXTENSION_FOR_TYPE[type].orEmpty() else baseName
+			val hasExtension = MediaFileCheck.extensionOf(baseName) != null
+			val name = if (hasExtension) baseName else baseName + EXTENSION_FOR_TYPE[mimeType?.lowercase()].orEmpty()
 			return SharedMediaFile(uri = uri, name = name, byteLength = byteLength)
 		}
 

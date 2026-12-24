@@ -102,6 +102,7 @@ data class ReadingListState(
 	val processingReceivedAt: Map<String, Instant> = emptyMap(),
 	val downloadedVersions: DownloadedVersions = DownloadedVersions(emptyMap()),
 	val isOffline: Boolean = false,
+	val offersFileUpload: Boolean = false,
 	val offlineDownload: OfflineDownloadProgress? = null,
 	val interruptedOfflineDownload: OfflineDownloadRun? = null,
 	val mediaUploads: List<MediaUploadLine> = emptyList(),
@@ -1127,6 +1128,7 @@ class ReadingListViewModel(
 				// the toolbar for the whole scroll.
 				collectionAffordances = toolbarOf(page),
 				appearance = page.appearance,
+				offersFileUpload = page.uploadHref != null,
 				readlistHint = page.hint?.let { hint ->
 					Href.resolve(hint.linkHref, api.baseUrl)?.let { url -> ReadlistHintContent(text = hint.text, linkLabel = hint.linkLabel, url = url) }
 				},

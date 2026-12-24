@@ -22,6 +22,7 @@
   <string name="login_mute_music">Mute music</string>
   <string name="add_links_title">Add links with Share</string>
   <string name="add_links_body">Open a link in any app, tap Share, then choose Readplace.</string>
+  <string name="add_links_upload_file">Upload a file</string>
   <string name="add_links_back">← Back to readlist</string>
   <string name="age_verification_title">Google Play needs to confirm your age</string>
   <string name="age_verification_open_play">Open Google Play</string>
@@ -116,7 +117,7 @@
   <string name="size_megabytes">%1$s MB</string>
   <string name="size_gigabytes">%1$s GB</string>
   <string name="media_upload_channel_name">File uploads</string>
-  <string name="media_upload_channel_description">Progress of the books, audio and video you share to Readplace.</string>
+  <string name="media_upload_channel_description">Progress of the files you add to Readplace.</string>
   <string name="media_upload_notice_uploading_title">Uploading %1$s</string>
   <string name="media_upload_notice_saved_title">Saved to Readplace</string>
   <string name="media_upload_notice_failed_title">Couldn\'t upload %1$s</string>
@@ -130,13 +131,13 @@
   <string name="media_upload_try_again">Try again</string>
   <string name="media_upload_progress_sizes">%1$s of %2$s</string>
   <string name="media_upload_failure_refused_fallback">Readplace didn\'t accept this file.</string>
-  <string name="media_upload_failure_share_again">Readplace couldn\'t finish this upload. Share the file again.</string>
-  <string name="media_upload_failure_sign_in_again">Your session expired. Sign in to Readplace and share the file again.</string>
-  <string name="media_upload_failure_may_already_be_saved">Readplace couldn\'t confirm this upload. The file may already be in your readlist, so check there before you share it again.</string>
+  <string name="media_upload_failure_share_again">Readplace couldn\'t finish this upload. Add the file again.</string>
+  <string name="media_upload_failure_sign_in_again">Your session expired. Sign in to Readplace and add the file again.</string>
+  <string name="media_upload_failure_may_already_be_saved">Readplace couldn\'t confirm this upload. The file may already be in your readlist, so check there before you add it again.</string>
   <string name="media_upload_failure_unsupported_type">That file type isn\'t supported.</string>
   <string name="media_upload_failure_too_large">That file is too large. The limit is %1$s.</string>
   <string name="media_upload_failure_empty">This file is empty, so there\'s nothing to save.</string>
-  <string name="media_upload_failure_too_long">This file is longer than your daily transcript allowance. Split it into shorter parts and share them one at a time.</string>
-  <string name="media_upload_failure_no_upload_link">Readplace isn\'t taking file uploads right now. Share the file again later.</string>
-  <string name="media_upload_failure_file_unreadable">Readplace couldn\'t open this file. Share it again from the app it\'s in.</string>
+  <string name="media_upload_failure_too_long">This file is longer than your daily transcript allowance. Split it into shorter parts and add them one at a time.</string>
+  <string name="media_upload_failure_no_upload_link">Readplace isn\'t taking file uploads right now. Add the file again later.</string>
+  <string name="media_upload_failure_file_unreadable">Readplace couldn\'t open this file. Add it again from the app it\'s in.</string>
 </resources>

@@ -74,6 +74,6 @@ class MediaUploadNoticeTest {
 			MediaUploadNotice("Couldn't upload Dune.epub", "This book could not be read.", subText = null, percent = null, ongoing = false),
 			notice(record(MediaUploadPhase.FAILED, MediaUploadFailure.SERVER_REFUSED, "This book could not be read.")),
 		)
-		assertEquals("Readplace couldn't finish this upload. Share the file again.", notice(record(MediaUploadPhase.FAILED)).text)
+		assertEquals("Readplace couldn't finish this upload. Add the file again.", notice(record(MediaUploadPhase.FAILED)).text)
 	}
 }

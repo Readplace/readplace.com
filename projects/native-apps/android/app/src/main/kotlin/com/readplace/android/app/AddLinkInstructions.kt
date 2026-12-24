@@ -4,8 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +46,7 @@ import com.readplace.android.core.Href
  * native back button, since there is no page to render one.
  */
 @Composable
-fun AddLinkInstructions(baseUrl: String, onDismiss: () -> Unit) {
+fun AddLinkInstructions(baseUrl: String, onDismiss: () -> Unit, onUploadFile: (() -> Unit)?) {
 	// Append the same app-shell marker the account href carries, so the help page
 	// is served chromeless with a deep-link back to the native list, together with
 	// the platform marker that lets the server tell this app's sheet from the
@@ -57,22 +61,36 @@ fun AddLinkInstructions(baseUrl: String, onDismiss: () -> Unit) {
 	var loadFailed by remember { mutableStateOf(false) }
 
 	if (helpUrl != null && !loadFailed) {
-		Box(modifier = Modifier.fillMaxSize()) {
-			WebPageSheet(
-				url = helpUrl,
-				onClose = onDismiss,
-				onFinish = { isLoading = false },
-				onFail = {
-					isLoading = false
-					loadFailed = true
-				},
-			)
-			if (isLoading) {
-				CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+		Column(modifier = Modifier.fillMaxSize()) {
+			Box(modifier = Modifier.weight(1f)) {
+				WebPageSheet(
+					url = helpUrl,
+					onClose = onDismiss,
+					onFinish = { isLoading = false },
+					onFail = {
+						isLoading = false
+						loadFailed = true
+					},
+				)
+				if (isLoading) {
+					CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+				}
 			}
+			onUploadFile?.let { UploadFileButton(onClick = it, modifier = Modifier.padding(16.dp)) }
 		}
 	} else {
-		AddLinkFallback(onClose = onDismiss)
+		AddLinkFallback(onClose = onDismiss, onUploadFile = onUploadFile)
+	}
+}
+
+@Composable
+private fun UploadFileButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+	Button(
+		onClick = onClick,
+		colors = ButtonDefaults.buttonColors(containerColor = LocalBrandColors.current.primaryFill),
+		modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+	) {
+		Text(text = stringResource(R.string.add_links_upload_file))
 	}
 }
 
@@ -84,7 +102,7 @@ fun AddLinkInstructions(baseUrl: String, onDismiss: () -> Unit) {
  * reader sheet's native unavailable view.
  */
 @Composable
-private fun AddLinkFallback(onClose: () -> Unit) {
+internal fun AddLinkFallback(onClose: () -> Unit, onUploadFile: (() -> Unit)?) {
 	Column(
 		modifier = Modifier
 			.fillMaxSize()
@@ -108,6 +126,7 @@ private fun AddLinkFallback(onClose: () -> Unit) {
 			color = MaterialTheme.colorScheme.onSurfaceVariant,
 			textAlign = TextAlign.Center,
 		)
+		onUploadFile?.let { UploadFileButton(onClick = it) }
 		TextButton(
 			onClick = onClose,
 			modifier = Modifier.padding(top = 4.dp),

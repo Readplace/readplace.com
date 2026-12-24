@@ -56,10 +56,10 @@ class MediaUploadTextTest {
 
 		assertEquals("This book could not be read.", reason(MediaUploadFailure.SERVER_REFUSED, "This book could not be read."))
 		assertEquals("Readplace didn't accept this file.", reason(MediaUploadFailure.SERVER_REFUSED))
-		assertEquals("Readplace couldn't finish this upload. Share the file again.", reason(MediaUploadFailure.SHARE_AGAIN))
-		assertEquals("Your session expired. Sign in to Readplace and share the file again.", reason(MediaUploadFailure.SIGN_IN_AGAIN))
+		assertEquals("Readplace couldn't finish this upload. Add the file again.", reason(MediaUploadFailure.SHARE_AGAIN))
+		assertEquals("Your session expired. Sign in to Readplace and add the file again.", reason(MediaUploadFailure.SIGN_IN_AGAIN))
 		assertEquals(
-			"Readplace couldn't confirm this upload. The file may already be in your readlist, so check there before you share it again.",
+			"Readplace couldn't confirm this upload. The file may already be in your readlist, so check there before you add it again.",
 			reason(MediaUploadFailure.MAY_ALREADY_BE_SAVED),
 		)
 		assertEquals(
@@ -71,11 +71,11 @@ class MediaUploadTextTest {
 		assertEquals("Readplace didn't accept this file.", reason(MediaUploadFailure.TOO_LARGE))
 		assertEquals("This file is empty, so there's nothing to save.", reason(MediaUploadFailure.EMPTY))
 		assertEquals(
-			"This file is longer than your daily transcript allowance. Split it into shorter parts and share them one at a time.\n" +
+			"This file is longer than your daily transcript allowance. Split it into shorter parts and add them one at a time.\n" +
 				"Audio files get a timestamped transcript, up to 20 minutes a day.",
 			reason(MediaUploadFailure.TOO_LONG, "Audio files get a timestamped transcript, up to 20 minutes a day."),
 		)
-		assertEquals("Readplace isn't taking file uploads right now. Share the file again later.", reason(MediaUploadFailure.NO_UPLOAD_LINK))
-		assertEquals("Readplace couldn't open this file. Share it again from the app it's in.", reason(MediaUploadFailure.FILE_UNREADABLE))
+		assertEquals("Readplace isn't taking file uploads right now. Add the file again later.", reason(MediaUploadFailure.NO_UPLOAD_LINK))
+		assertEquals("Readplace couldn't open this file. Add it again from the app it's in.", reason(MediaUploadFailure.FILE_UNREADABLE))
 	}
 }

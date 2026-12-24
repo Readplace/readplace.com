@@ -49,7 +49,7 @@ class MediaUploadRowPixelTest {
 	private val unreadable = MediaUploadLine.Failed(
 		id = MediaUploadId("unreadable"),
 		fileName = "lecture.mp4",
-		text = "Couldn't upload lecture.mp4\nReadplace couldn't finish this upload. Share the file again.",
+		text = "Couldn't upload lecture.mp4\nReadplace couldn't finish this upload. Add the file again.",
 		canRetry = false,
 	)
 

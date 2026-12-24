@@ -38,6 +38,17 @@ class SendSharedFile(
 		return SharedFileStart.NotScheduled
 	}
 
+	fun startEach(files: List<SharedMediaFile>): List<MediaUploadId> {
+		if (tokens.loadTokens().getOrNull() == null) return emptyList()
+		return files.map { file ->
+			val record = store.create(uri = file.uri, fileName = file.name, byteLength = file.byteLength, now = now())
+			if (!schedule(record.id)) {
+				store.update(record.id) { it.copy(phase = MediaUploadPhase.FAILED, failure = MediaUploadFailure.SHARE_AGAIN) }
+			}
+			record.id
+		}
+	}
+
 	fun reattach(id: MediaUploadId): SharedFileStart =
 		if (store.get(id) == null) SharedFileStart.Gone else SharedFileStart.Scheduled(id)
 }

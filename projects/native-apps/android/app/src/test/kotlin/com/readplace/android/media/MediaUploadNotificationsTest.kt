@@ -48,7 +48,7 @@ class MediaUploadNotificationsTest {
 		assertTrue(posted.isOngoing)
 		val channel = manager.getNotificationChannel(MediaUploadNotifications.CHANNEL_ID)
 		assertEquals("File uploads", channel.name)
-		assertEquals("Progress of the books, audio and video you share to Readplace.", channel.description)
+		assertEquals("Progress of the files you add to Readplace.", channel.description)
 
 		notifications.clearRunning(record)
 

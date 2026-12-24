@@ -19,6 +19,7 @@ import com.readplace.android.core.media.StorageUpload
 import com.readplace.android.media.MediaUploadNotifications
 import com.readplace.android.media.MediaUploadScheduler
 import com.readplace.android.media.SharedFileSource
+import com.readplace.android.share.SendSharedFile
 import kotlinx.coroutines.Dispatchers
 import okhttp3.OkHttpClient
 
@@ -42,6 +43,12 @@ class MediaUploads private constructor(context: Context) {
 		sharedReadlists = { shareTarget.hrefs },
 	) }
 	val sweep: MediaUploadSweep by lazy { MediaUploadSweep(store, api, scheduler::hasLiveHost, System::currentTimeMillis) }
+	val starter = SendSharedFile(
+		tokens = ProcessCredentials.of(context).store,
+		store = store,
+		schedule = scheduler::schedule,
+		now = System::currentTimeMillis,
+	)
 	val retry = MediaUploadRetry(store, scheduler::schedule)
 	val purge = MediaUploadPurge(
 		store = store,

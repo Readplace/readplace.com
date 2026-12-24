@@ -1,5 +1,6 @@
 package com.readplace.android.share
 
+import com.readplace.android.core.media.SharedFileFacts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -70,5 +71,27 @@ class SharedMediaFileTest {
 		assertEquals("clip.m4v", nameOf("clip", "video/x-m4v"))
 		assertEquals("book.m4b", nameOf("book", "audio/x-m4b"))
 		assertEquals("book.m4b", nameOf("book", "audio/m4b"))
+	}
+
+	@Test
+	fun `a picked file keeps its name whatever its type`() {
+		assertEquals(
+			SharedMediaFile(uri = "content://files/photo", name = "photo.png", byteLength = 10),
+			SharedMediaFile.described("content://files/photo") { SharedFileFacts("photo.png", "image/png", 10) },
+		)
+		assertEquals(
+			"memo.m4a",
+			SharedMediaFile.described("content://files/memo") { SharedFileFacts("memo", "audio/mp4", null) }.name,
+		)
+	}
+
+	@Test
+	fun `a picked file its provider will not describe is still kept`() {
+		for (refusal in listOf(SecurityException("no grant"), IllegalArgumentException("gone"))) {
+			assertEquals(
+				SharedMediaFile(uri = "content://files/a.mp3", name = "a.mp3", byteLength = null),
+				SharedMediaFile.described("content://files/a.mp3") { throw refusal },
+			)
+		}
 	}
 }

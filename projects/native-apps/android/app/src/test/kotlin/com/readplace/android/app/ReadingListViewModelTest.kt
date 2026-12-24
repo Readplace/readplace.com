@@ -6546,4 +6546,17 @@ class ReadingListViewModelTest {
 		)
 		assertTrue(uploads.records.isEmpty())
 	}
+
+	@Test
+	fun `the add sheet offers a file upload only when the collection carries the upload link`() = runTest {
+		for ((links, offered) in listOf(""", { "rel": ["upload"], "href": "/upload" }""" to true, "" to false)) {
+			server.handle { Stub.json(200, Fixtures.collection(listOf(Fixtures.article("a1")), extraLinks = links)) }
+			val viewModel = viewModel()
+			assertFalse("nothing is offered before the collection has loaded", viewModel.state.value.offersFileUpload)
+
+			viewModel.refresh()
+
+			assertEquals(offered, viewModel.state.value.offersFileUpload)
+		}
+	}
 }

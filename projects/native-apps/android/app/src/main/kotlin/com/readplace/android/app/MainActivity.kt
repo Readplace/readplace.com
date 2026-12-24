@@ -40,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.readplace.android.BuildConfig
@@ -63,6 +64,8 @@ import com.readplace.android.core.SloganDiagnostics
 import com.readplace.android.core.UnseenSave
 import com.readplace.android.core.UploadJobStore
 import com.readplace.android.core.initWebAuthFlow
+import com.readplace.android.media.SharedFileSource
+import com.readplace.android.share.SharedMediaFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -230,7 +233,7 @@ class MainActivity : ComponentActivity() {
 		).get(SloganRotationOwner::class).rotation
 
 		handleCallback(intent)
-		settleUploads(mediaUploads, UploadNoticePermission(flags))
+		settleUploads(mediaUploads)
 
 		setContent {
 			ReadplaceTheme {
@@ -246,6 +249,7 @@ class MainActivity : ComponentActivity() {
 						isForeground = foreground.collectAsStateWithLifecycle().value,
 						loadSlogans = { session.makeSloganSource().load() },
 						onOpenExternally = ::openExternally,
+						onPickFiles = { pickFiles.launch(SharedMediaFile.MEDIA_TYPES.toTypedArray()) },
 						onOpenPlay = { openExternally("market://details?id=$packageName") },
 						applySystemBarIcons = ::applySystemBarIcons,
 						translations = translations,
@@ -257,13 +261,34 @@ class MainActivity : ComponentActivity() {
 
 	private val askNoticePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
-	private fun settleUploads(mediaUploads: MediaUploads, permission: UploadNoticePermission) {
+	private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked ->
+		lifecycleScope.launch { uploadPicked(picked) }
+	}
+
+	private suspend fun uploadPicked(picked: List<Uri>) {
+		val source = SharedFileSource(this)
+		val files = withContext(Dispatchers.IO) { picked.map { SharedMediaFile.described(it.toString(), source::facts) } }
+		val mediaUploads = MediaUploads.of(this)
+		lifecycle.withResumed {
+			mediaUploads.starter.startEach(files)
+			askForNotices(mediaUploads)
+		}
+	}
+
+	private fun settleUploads(mediaUploads: MediaUploads) {
+		askForNotices(mediaUploads)
+		lifecycleScope.launch { mediaUploads.sweep.sweep() }
+	}
+
+	private fun askForNotices(mediaUploads: MediaUploads) {
+		val permission = UploadNoticePermission(
+			PreferenceFlags(getSharedPreferences(PreferenceFlags.PREFERENCES_NAME, Context.MODE_PRIVATE)),
+		)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 			val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 			val running = mediaUploads.store.records.any { !it.isSettled }
 			if (permission.claimAsk(running, granted)) askNoticePermission.launch(Manifest.permission.POST_NOTIFICATIONS)
 		}
-		lifecycleScope.launch { mediaUploads.sweep.sweep() }
 	}
 
 	override fun onNewIntent(intent: Intent) {
@@ -357,6 +382,7 @@ private fun Root(
 	isForeground: Boolean,
 	loadSlogans: suspend () -> List<String>,
 	onOpenExternally: (String) -> Unit,
+	onPickFiles: () -> Unit,
 	onOpenPlay: () -> Unit,
 	applySystemBarIcons: (needLightIcons: Boolean) -> Unit,
 	translations: Translations,
@@ -409,6 +435,7 @@ private fun Root(
 						viewModel = listViewModel,
 						now = Instant.now(),
 						isForeground = isForeground,
+						onPickFiles = onPickFiles,
 						translations = translations,
 						onSignOut = {
 							scope.launch {

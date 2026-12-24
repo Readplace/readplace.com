@@ -152,16 +152,6 @@ class ShareActivity : ComponentActivity() {
 		uploadId?.let { outState.putString(UPLOAD_ID_KEY, it.raw) }
 	}
 
-	private fun makeFileSender(): SendSharedFile {
-		val uploads = MediaUploads.of(this)
-		return SendSharedFile(
-			tokens = ProcessCredentials.of(this).store,
-			store = uploads.store,
-			schedule = uploads.scheduler::schedule,
-			now = System::currentTimeMillis,
-		)
-	}
-
 	private suspend fun followFile(start: SharedFileStart) {
 		uploadId = (start as? SharedFileStart.Scheduled)?.id
 		val store = MediaUploads.of(this).store
@@ -256,13 +246,13 @@ class ShareActivity : ComponentActivity() {
 	}
 
 	private suspend fun runJourney(saver: SaveSharedPage) {
-		uploadId?.let { return followFile(makeFileSender().reattach(it)) }
+		uploadId?.let { return followFile(MediaUploads.of(this).starter.reattach(it)) }
 		sheet.status = getString(R.string.share_progress_saving)
 		val reader = ShareIntentReader(contentResolver, SharedFileSource(this)::facts)
 		val shared = withContext(Dispatchers.IO) { ShareExtractor.extract(reader.read(intent)) }
 		shared?.mediaFile?.let { file ->
 			sheet.status = getString(R.string.share_file_checking)
-			return followFile(makeFileSender().start(file))
+			return followFile(MediaUploads.of(this).starter.start(file))
 		}
 
 		val sharedPdf = shared?.pdf?.let { pdf ->

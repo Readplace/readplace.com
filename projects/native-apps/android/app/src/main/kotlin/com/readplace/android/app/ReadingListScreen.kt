@@ -170,6 +170,7 @@ fun ReadingListScreen(
 	onSignOut: () -> Unit,
 	onForcedLogout: () -> Unit,
 	onOpenExternally: (String) -> Unit,
+	onPickFiles: () -> Unit,
 	isForeground: Boolean,
 	translations: Translations,
 ) {
@@ -472,7 +473,10 @@ fun ReadingListScreen(
 	}
 
 	if (showingAddInstructions) {
-		AddLinkInstructionsSheet(onDismiss = { showingAddInstructions = false })
+		AddLinkInstructionsSheet(
+			onDismiss = { showingAddInstructions = false },
+			onUploadFile = onPickFiles.takeIf { state.offersFileUpload },
+		)
 	}
 
 	pendingDestructive?.let { pending ->
@@ -653,7 +657,7 @@ private fun ReadlistSwitcher(
  * renders its own back link, so it owns the full sheet.
  */
 @Composable
-private fun AddLinkInstructionsSheet(onDismiss: () -> Unit) {
+private fun AddLinkInstructionsSheet(onDismiss: () -> Unit, onUploadFile: (() -> Unit)?) {
 	val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 	val scope = rememberCoroutineScope()
 	ModalBottomSheet(
@@ -666,6 +670,12 @@ private fun AddLinkInstructionsSheet(onDismiss: () -> Unit) {
 				baseUrl = AppConfig.serverBaseUrl,
 				onDismiss = {
 					scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+				},
+				onUploadFile = onUploadFile?.let { pick ->
+					{
+						onDismiss()
+						pick()
+					}
 				},
 			)
 		}
