@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import request from "supertest";
-import { UploadIdSchema } from "@packages/media-contracts";
+import { ReaderArticleHashId } from "@packages/domain/article";
+import { UploadIdSchema, mintPrivateItemUrl } from "@packages/media-contracts";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
 import { TEST_TRANSCRIPT_ALLOWANCE_SECONDS, type TestAppHarness, useTestServer } from "../../../test-app";
 import { saveAccessTokenForUser } from "../../test-helpers/oauth-token";
@@ -156,6 +157,140 @@ describe("Upload routes for a bearer client", () => {
 		expect(received.status).toBe(303);
 		expect(received.headers.location).toBe("/queue");
 		expect(harness.mediaUpload.publishedMediaUploadCommitted.map((event) => event.userId)).toEqual([userId]);
+	});
+
+	it("links a staged upload to its item without a title", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { token } = await bearerFor(harness, "reader@example.com");
+		const client = sirenAs(harness, token);
+
+		const staged = await client.post("/upload").type("form").send({});
+		const uploadId = uploadIdOf(actionNamed(staged.body, "confirm-received").href);
+		const status = await client.get(`/upload/${uploadId}`);
+
+		const itemLink = { rel: ["uploaded-item"], href: `/upload/${uploadId}/item` };
+		expect(linkNamed(staged.body, "uploaded-item")).toEqual(itemLink);
+		expect(linkNamed(status.body, "uploaded-item")).toEqual(itemLink);
+	});
+
+	it("gives a guest's staged upload no item link", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+		const staged = await request(harness.server).post("/upload").set("Accept", SIREN).type("form").send({});
+
+		expect(staged.status).toBe(200);
+		expect(staged.body.links.map((link: SirenLinkBody) => link.rel)).toEqual([["self"]]);
+	});
+
+	it("answers the reader link of a committed upload", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { token, userId } = await bearerFor(harness, "reader@example.com");
+		const client = sirenAs(harness, token);
+		const staged = await client.post("/upload").type("form").send({ fileName: "dune.epub" });
+		const confirm = actionNamed(staged.body, "confirm-received").href;
+		const uploadId = uploadIdOf(confirm);
+		harness.mediaUpload.receivePendingOriginal({ uploadId, bytes: epubPrefix() });
+		await client.post(confirm);
+
+		const item = await client.get(linkNamed(staged.body, "uploaded-item").href);
+
+		const articleId = ReaderArticleHashId.from(mintPrivateItemUrl(uploadId)).value;
+		expect(item.status).toBe(200);
+		expect(item.headers["content-type"]).toContain(SIREN);
+		expect(item.body).toEqual({
+			class: ["uploaded-item"],
+			links: [
+				{ rel: ["self"], href: `/upload/${uploadId}/item` },
+				{ rel: ["related"], title: "Open it", href: `/queue/${articleId}/view` },
+			],
+		});
+		const owner = request.agent(harness.server);
+		await owner.post("/login").type("form").send({ email: "reader@example.com", password: "password123" });
+		const reader = await owner.get(linkNamed(item.body, "related").href);
+		expect(reader.status).toBe(200);
+		const saved = await harness.articleStore.findArticleById(ReaderArticleHashId.from(mintPrivateItemUrl(uploadId)), userId);
+		expect(saved?.metadata.title).toBe("dune.epub");
+		expect(reader.text).toContain("dune.epub");
+	});
+
+	it("answers a staged upload as its own state does", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { token } = await bearerFor(harness, "reader@example.com");
+		const client = sirenAs(harness, token);
+		const staged = await client.post("/upload").type("form").send({});
+
+		const status = await client.get(linkNamed(staged.body, "self").href);
+		const item = await client.get(linkNamed(staged.body, "uploaded-item").href);
+
+		expect(item.status).toBe(200);
+		expect(item.body.class).toEqual(["upload-staged"]);
+		expect(item.body).toEqual(status.body);
+	});
+
+	it("answers a failed upload with 422", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { token } = await bearerFor(harness, "reader@example.com");
+		const client = sirenAs(harness, token);
+		const staged = await client.post("/upload").type("form").send({ fileName: "dune.epub" });
+		const confirm = actionNamed(staged.body, "confirm-received").href;
+		const uploadId = uploadIdOf(confirm);
+		harness.mediaUpload.receivePendingOriginal({ uploadId, bytes: epubPrefix() });
+		await client.post(confirm);
+		await harness.mediaUpload.failMediaUpload({ uploadId });
+
+		const item = await client.get(linkNamed(staged.body, "uploaded-item").href);
+
+		expect(item.status).toBe(422);
+		expect(item.body.properties.code).toBe("upload_failed");
+	});
+
+	it("answers another reader's upload as not found", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const owner = await bearerFor(harness, "owner@example.com");
+		const other = await bearerFor(harness, "other@example.com");
+		const staged = await sirenAs(harness, owner.token).post("/upload").type("form").send({});
+
+		const item = await sirenAs(harness, other.token).get(linkNamed(staged.body, "uploaded-item").href);
+
+		expect(item.status).toBe(404);
+		expect(item.body.properties.code).toBe("upload_session_not_found");
+	});
+
+	it("answers a guest as not found, and a reader who asks for a guest's upload", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { token } = await bearerFor(harness, "reader@example.com");
+		const staged = await request(harness.server).post("/upload").set("Accept", SIREN).type("form").send({});
+		const itemPath = `/upload/${uploadIdOf(actionNamed(staged.body, "confirm-received").href)}/item`;
+
+		const guest = await request(harness.server).get(itemPath).set("Accept", SIREN);
+		const reader = await sirenAs(harness, token).get(itemPath);
+
+		expect([guest.status, guest.body.properties.code]).toEqual([404, "upload_session_not_found"]);
+		expect([reader.status, reader.body.properties.code]).toEqual([404, "upload_session_not_found"]);
+	});
+
+	it("answers a browser that opens the item address with the site's not-found page", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+
+		const page = await request(harness.server).get("/upload/0123456789abcdef0123456789abcdef/item").set("Accept", "text/html");
+
+		expect(page.status).toBe(404);
+		expect(page.headers["content-type"]).toContain("text/html");
+	});
+
+	it("keeps the 303 to the queue on confirm", async () => {
+		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const { token } = await bearerFor(harness, "reader@example.com");
+		const client = sirenAs(harness, token);
+		const staged = await client.post("/upload").type("form").send({ fileName: "dune.epub" });
+		const confirm = actionNamed(staged.body, "confirm-received").href;
+		harness.mediaUpload.receivePendingOriginal({ uploadId: uploadIdOf(confirm), bytes: epubPrefix() });
+
+		const first = await client.post(confirm);
+		const again = await client.post(confirm);
+
+		expect([first.status, first.headers.location]).toEqual([303, "/queue"]);
+		expect([again.status, again.headers.location]).toEqual([303, "/queue"]);
 	});
 
 	it("hides one account's upload from another account's bearer", async () => {

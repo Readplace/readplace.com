@@ -547,12 +547,12 @@ describe("/developers copy", () => {
 			"stale-href":
 				"If a request to an href or action you kept fails with anything other than a 401, 403 or 422 refusal, such as a 404 or 405, drop your copy, start again from / and retry once.",
 			classes:
-				"An entity's class says what it is: collection and articles on a collection, article on an article, error on a refusal, save-articles-result on a save-articles answer, upload-slot on an upload slot, and upload and upload-staged on the upload entry and a staged upload.",
+				"An entity's class says what it is: collection and articles on a collection, article on an article, error on a refusal, save-articles-result on a save-articles answer, upload-slot on an upload slot, upload and upload-staged on the upload entry and a staged upload, and uploaded-item on a saved upload.",
 			"past-last": "A page past the last answers 200 with no entities, a prev link and no next link.",
 			"past-last-search": "A search or filter answer redirects to its last page instead.",
 			"offline-prefetch":
 				"A next link can carry a class of offline-prefetch. It tells Readplace's own apps how to load that page while they download a readlist for offline reading, so ignore it.",
-			rels: "Links use the IANA rel where one exists, such as self, next and prev. original is Memento's. read, upload-again, source-email, root, account, add-links-help and upload are Readplace's own.",
+			rels: "Links use the IANA rel where one exists, such as self, next and prev. original is Memento's. read, upload-again, source-email, root, account, add-links-help, upload and uploaded-item are Readplace's own.",
 			"article-self":
 				"Each article entity also carries a self link with no title: the article's own address. Fetch it to get that article alone.",
 			"article-original":
@@ -623,6 +623,8 @@ describe("/developers copy", () => {
 				"upload-content here is a multipart POST: send every field it lists with the value it carries, then the file in the file field, last. Storage answers 201. The same action name on an upload slot is a PUT, so follow each action's own method, type and fields.",
 			"confirm-received":
 				"confirm-received: submit it once storage has answered. It answers 303 to the reader's collection, where the file appears.",
+			"uploaded-item":
+				"A staged upload also links to uploaded-item. After the confirm succeeds, fetch it once: its related link opens the saved file in the reader. Until then it answers what the self link answers.",
 			"upload-status":
 				"If your app stops between steps, fetch the self link you kept. While the file is still to be confirmed it answers upload-staged again, with confirm-received. Once the file is saved it answers 303 to the collection, and when Readplace can't open the file it answers 422 upload_failed.",
 			"upload-refusals":

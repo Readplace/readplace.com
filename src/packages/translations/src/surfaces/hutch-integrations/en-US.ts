@@ -384,6 +384,7 @@ export const enUS = {
 	upload: {
 		heading: "Upload {kinds}",
 		unsupportedType: "That file type isn't supported. Upload {formats}.",
+		openItem: "Open it",
 		transcriptAllowance: {
 			audio:
 				"Audio files get a timestamped transcript, up to {minutes} minutes a day.",

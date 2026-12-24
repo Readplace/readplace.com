@@ -1,12 +1,17 @@
 import type { Response } from "express";
-import type { UploadId } from "@packages/media-contracts";
-import { SIREN_MEDIA_TYPE, type SirenEntity, type SirenMessage, sirenError } from "../../api/siren";
+import { ReaderArticleHashId } from "@packages/domain/article";
+import { type UploadId, mintPrivateItemUrl } from "@packages/media-contracts";
+import { hutchIntegrations } from "@packages/translations/hutch-integrations";
+import { readerTranslator } from "@packages/translations/reader-locale";
+import { SIREN_MEDIA_TYPE, type SirenEntity, type SirenLink, type SirenMessage, sirenError } from "../../api/siren";
 import { UPLOAD_ERROR_STATUS, type UploadErrorCode, uploadErrorMessageOf, uploadFailedMessage } from "./upload.error";
 import type { UploadOutcomeWriters, UploadWriteContext } from "./upload.outcome";
 import { type TranscriptRefusalReason, bookQuotaMessageOf, uploadRefusalCopyOf } from "./upload.refusal";
 import type { UploadProtocol } from "./upload.page";
 import { uploadDescriptionOf, uploadHeadingOf } from "./upload-copy";
 import { transcriptAllowanceOf, transcriptAllowanceSecondsOf } from "./upload.viewmodel";
+
+const { t } = readerTranslator(hutchIntegrations);
 
 function sendSiren(res: Response, status: number, entity: SirenEntity): void {
 	res.status(status).type(SIREN_MEDIA_TYPE).json(entity);
@@ -24,6 +29,26 @@ function confirmReceivedAction(uploadId: UploadId) {
 
 function selfLink(uploadId: UploadId) {
 	return { rel: ["self"], href: `/upload/${uploadId}` };
+}
+
+function uploadedItemHref(uploadId: UploadId): string {
+	return `/upload/${uploadId}/item`;
+}
+
+function stagedLinks(uploadId: UploadId, context: UploadWriteContext): SirenLink[] {
+	if (!context.req.userId) return [selfLink(uploadId)];
+	return [selfLink(uploadId), { rel: ["uploaded-item"], href: uploadedItemHref(uploadId) }];
+}
+
+export function writeUploadedItem(res: Response, uploadId: UploadId): void {
+	const articleId = ReaderArticleHashId.from(mintPrivateItemUrl(uploadId)).value;
+	sendSiren(res, 200, {
+		class: ["uploaded-item"],
+		links: [
+			{ rel: ["self"], href: uploadedItemHref(uploadId) },
+			{ rel: ["related"], title: t("upload.openItem"), href: `/queue/${articleId}/view` },
+		],
+	});
 }
 
 function writeStart(res: Response, context: UploadWriteContext): void {
@@ -87,10 +112,10 @@ function refusalWriter(
 }
 
 const UPLOAD_OUTCOME_SIREN: UploadOutcomeWriters = {
-	staged: (res, outcome) => {
+	staged: (res, outcome, context) => {
 		sendSiren(res, 200, {
 			class: ["upload-staged"],
-			links: [selfLink(outcome.uploadId)],
+			links: stagedLinks(outcome.uploadId, context),
 			actions: [
 				{
 					name: "upload-content",
@@ -112,10 +137,10 @@ const UPLOAD_OUTCOME_SIREN: UploadOutcomeWriters = {
 	"staged-for-review": (res, outcome) => {
 		res.redirect(303, `/upload/${outcome.uploadId}`);
 	},
-	continue: (res, outcome) => {
+	continue: (res, outcome, context) => {
 		sendSiren(res, 200, {
 			class: ["upload-staged"],
-			links: [selfLink(outcome.uploadId)],
+			links: stagedLinks(outcome.uploadId, context),
 			actions: [confirmReceivedAction(outcome.uploadId)],
 		});
 	},

@@ -18,6 +18,7 @@ import type { Logger } from "@packages/logger";
 import { sendComponent } from "@packages/web-shell";
 import { Base } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
+import { wantsSiren } from "../../content-negotiation";
 import type { SettleAnyReceivedUpload } from "./commit-received-upload";
 import { UploadPage } from "./upload.component";
 import { UPLOAD_ERROR_STATUS, type UploadErrorCode, uploadErrorMessageOf } from "./upload.error";
@@ -28,6 +29,7 @@ import {
 	type UploadWriteContext,
 	writeUploadOutcome,
 } from "./upload.outcome";
+import { writeUploadedItem } from "./upload.outcome.siren";
 import { type TranscriptRefusalReason, bookQuotaRedirectQueryOf, uploadRefusalOf } from "./upload.refusal";
 import {
 	acceptAttributeOf,
@@ -278,12 +280,7 @@ export function initUploadRouter(deps: UploadRouteDependencies): Router {
 		return deps.findMediaUploadSession({ uploadId: uploadId.data, userId: req.userId });
 	}
 
-	router.get("/:id", async (req, res) => {
-		const session = await findOwnSession(req);
-		if (!session) {
-			await write(req, res, { outcome: "upload_session_not_found" });
-			return;
-		}
+	async function writeSessionState(req: Request, res: Response, session: AnyMediaUploadSession) {
 		assert(isUploadSessionViewState(session.status), `no upload view for ${session.status}`);
 		const views: Record<UploadSessionViewState, UploadOutcome> = {
 			staged: { outcome: "continue", uploadId: session.uploadId },
@@ -291,6 +288,32 @@ export function initUploadRouter(deps: UploadRouteDependencies): Router {
 			failed: { outcome: "failed" },
 		};
 		await write(req, res, views[session.status]);
+	}
+
+	router.get("/:id", async (req, res) => {
+		const session = await findOwnSession(req);
+		if (!session) {
+			await write(req, res, { outcome: "upload_session_not_found" });
+			return;
+		}
+		await writeSessionState(req, res, session);
+	});
+
+	router.get("/:id/item", async (req, res, next) => {
+		if (!wantsSiren(req)) {
+			next();
+			return;
+		}
+		const session = await findOwnSession(req);
+		if (session?.userId === undefined) {
+			await write(req, res, { outcome: "upload_session_not_found" });
+			return;
+		}
+		if (session.status === "committed") {
+			writeUploadedItem(res, session.uploadId);
+			return;
+		}
+		await writeSessionState(req, res, session);
 	});
 
 	router.post("/:id/received", ...deps.stageGates, async (req, res) => {
