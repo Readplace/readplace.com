@@ -1,5 +1,6 @@
 import type { UserId } from "@packages/domain/user";
 import {
+	type RateLimitDecision,
 	allowanceNotice,
 	fixedWindowRetryAfterSeconds,
 	fixedWindowStartSeconds,
@@ -7,6 +8,7 @@ import {
 import {
 	type ClaimRateLimitUnits,
 	type ConsumeRateLimit,
+	type ConsumeRateLimitOnce,
 	type DailySaveCharge,
 	DailySaveLimitExceeded,
 } from "@packages/provider-contracts/rate-limit";
@@ -18,10 +20,12 @@ import {
  */
 export function initInMemoryRateLimit(deps: { now: () => Date }): {
 	consumeRateLimit: ConsumeRateLimit;
+	consumeRateLimitOnce: ConsumeRateLimitOnce;
 	claimRateLimitUnits: ClaimRateLimitUnits;
 	commitDailySave: (userId: UserId, charge: DailySaveCharge) => void;
 } {
 	const windows = new Map<string, number>();
+	const claimed = new Set<string>();
 
 	const commitDailySave = (userId: UserId, charge: DailySaveCharge) => {
 		const key = `daily-saves#${userId}#${charge.windowStartSeconds}`;
@@ -30,7 +34,7 @@ export function initInMemoryRateLimit(deps: { now: () => Date }): {
 		windows.set(key, count + 1);
 	};
 
-	const claimRateLimitUnits: ClaimRateLimitUnits = async ({ bucket, key, requested, rule, preview }) => {
+	const claimUnits = ({ bucket, key, requested, rule, preview }: Parameters<ClaimRateLimitUnits>[0]) => {
 		const nowMs = deps.now().getTime();
 		const windowStartSeconds = fixedWindowStartSeconds({ nowMs, windowSeconds: rule.windowSeconds });
 		const retryAfterSeconds = fixedWindowRetryAfterSeconds({ nowMs, windowSeconds: rule.windowSeconds });
@@ -47,13 +51,25 @@ export function initInMemoryRateLimit(deps: { now: () => Date }): {
 		};
 	};
 
-	const consumeRateLimit: ConsumeRateLimit = async ({ bucket, key, rule }) => {
-		const claim = await claimRateLimitUnits({ bucket, key, requested: 1, rule });
+	const claimRateLimitUnits: ClaimRateLimitUnits = async (claim) => claimUnits(claim);
+
+	const consumeOne = ({ bucket, key, rule }: Parameters<ConsumeRateLimit>[0]): RateLimitDecision => {
+		const claim = claimUnits({ bucket, key, requested: 1, rule });
 		if (claim.retryAfterSeconds !== undefined) {
 			return { allowed: false, retryAfterSeconds: claim.retryAfterSeconds };
 		}
 		return { allowed: true };
 	};
 
-	return { consumeRateLimit, claimRateLimitUnits, commitDailySave };
+	const consumeRateLimit: ConsumeRateLimit = async (params) => consumeOne(params);
+
+	const consumeRateLimitOnce: ConsumeRateLimitOnce = async ({ claimId, ...params }) => {
+		const claimKey = `${params.bucket}-claim#${params.key}#${claimId}`;
+		if (claimed.has(claimKey)) return { allowed: true };
+		const decision = consumeOne(params);
+		if (decision.allowed) claimed.add(claimKey);
+		return decision;
+	};
+
+	return { consumeRateLimit, consumeRateLimitOnce, claimRateLimitUnits, commitDailySave };
 }

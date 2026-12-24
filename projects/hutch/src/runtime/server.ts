@@ -242,6 +242,7 @@ import type {
 import type {
 	ClaimRateLimitUnits,
 	ConsumeRateLimit,
+	ConsumeRateLimitOnce,
 	RateLimitRules,
 	ReadOcrPagesLeft,
 } from "@packages/provider-contracts/rate-limit";
@@ -740,6 +741,7 @@ export interface AppDependencies extends MetaMeasurement {
 	uploadLogger: Logger;
 	salt: string;
 	consumeRateLimit: ConsumeRateLimit;
+	consumeRateLimitOnce: ConsumeRateLimitOnce;
 	claimRateLimitUnits: ClaimRateLimitUnits;
 	readOcrPagesLeft: ReadOcrPagesLeft;
 	rateLimitRules: RateLimitRules;
@@ -1697,7 +1699,7 @@ export function createApp(dependencies: AppDependencies): Express {
 
 	const commitReceivedUpload = initMeterBookUploads({
 		getEffectiveAccess,
-		consumeRateLimit: deps.consumeRateLimit,
+		consumeRateLimitOnce: deps.consumeRateLimitOnce,
 		rule: deps.rateLimitRules.bookUpload,
 		now: deps.now,
 		settle: initChargeBeforeSettle({

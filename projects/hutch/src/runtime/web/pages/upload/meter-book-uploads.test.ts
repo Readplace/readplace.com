@@ -4,8 +4,9 @@ import { SaveAttemptIdSchema } from "@packages/domain/article";
 import type { RateLimitDecision } from "@packages/domain/rate-limit";
 import { UserIdSchema } from "@packages/domain/user";
 import { AUDIO, BOOK, UploadIdSchema } from "@packages/media-contracts";
-import type { ConsumeRateLimit } from "@packages/provider-contracts/rate-limit";
+import type { ConsumeRateLimitOnce } from "@packages/provider-contracts/rate-limit";
 import type { EffectiveAccess, GetEffectiveAccess } from "@packages/subscription-access";
+import { initInMemoryRateLimit } from "@packages/test-fixtures/providers/rate-limit";
 import type { SettleReceivedUpload } from "./commit-received-upload";
 import { initMeterBookUploads } from "./meter-book-uploads";
 
@@ -35,12 +36,12 @@ function accessOf(access: EffectiveAccess): GetEffectiveAccess {
 }
 
 function recordingLimiter(decision: RateLimitDecision) {
-	const consumed: Parameters<ConsumeRateLimit>[0][] = [];
-	const consumeRateLimit: ConsumeRateLimit = async (params) => {
+	const consumed: Parameters<ConsumeRateLimitOnce>[0][] = [];
+	const consumeRateLimitOnce: ConsumeRateLimitOnce = async (params) => {
 		consumed.push(params);
 		return decision;
 	};
-	return { consumed, consumeRateLimit };
+	return { consumed, consumeRateLimitOnce };
 }
 
 function recordingSettle() {
@@ -54,27 +55,27 @@ function recordingSettle() {
 
 describe("initMeterBookUploads", () => {
 	it("counts a metered account's book against the day and settles it while it fits", async () => {
-		const { consumed, consumeRateLimit } = recordingLimiter({ allowed: true });
+		const { consumed, consumeRateLimitOnce } = recordingLimiter({ allowed: true });
 		const { settled, settle } = recordingSettle();
 		const commit = initMeterBookUploads({
 			getEffectiveAccess: accessOf(INACTIVE),
-			consumeRateLimit,
+			consumeRateLimitOnce,
 			rule,
 			now: () => now,
 			settle,
 		});
 
 		assert.deepEqual(await commit(bookParams), { outcome: "committed", uploadId });
-		assert.deepEqual(consumed, [{ bucket: "book-upload", key: userId, rule }]);
+		assert.deepEqual(consumed, [{ bucket: "book-upload", key: userId, rule, claimId: uploadId }]);
 		assert.deepEqual(settled, [bookParams]);
 	});
 
 	it("refuses a metered account's book past the day's limit with the instant it may retry, without settling", async () => {
-		const { consumeRateLimit } = recordingLimiter({ allowed: false, retryAfterSeconds: 9000 });
+		const { consumeRateLimitOnce } = recordingLimiter({ allowed: false, retryAfterSeconds: 9000 });
 		const { settled, settle } = recordingSettle();
 		const commit = initMeterBookUploads({
 			getEffectiveAccess: accessOf(INACTIVE),
-			consumeRateLimit,
+			consumeRateLimitOnce,
 			rule,
 			now: () => now,
 			settle,
@@ -88,11 +89,11 @@ describe("initMeterBookUploads", () => {
 	});
 
 	it("settles a full-access account's book without reading the limiter", async () => {
-		const { consumed, consumeRateLimit } = recordingLimiter({ allowed: false, retryAfterSeconds: 9000 });
+		const { consumed, consumeRateLimitOnce } = recordingLimiter({ allowed: false, retryAfterSeconds: 9000 });
 		const { settled, settle } = recordingSettle();
 		const commit = initMeterBookUploads({
 			getEffectiveAccess: accessOf(FOUNDING),
-			consumeRateLimit,
+			consumeRateLimitOnce,
 			rule,
 			now: () => now,
 			settle,
@@ -104,11 +105,11 @@ describe("initMeterBookUploads", () => {
 	});
 
 	it("settles a metered account's audio without counting it as a book", async () => {
-		const { consumed, consumeRateLimit } = recordingLimiter({ allowed: false, retryAfterSeconds: 9000 });
+		const { consumed, consumeRateLimitOnce } = recordingLimiter({ allowed: false, retryAfterSeconds: 9000 });
 		const { settled, settle } = recordingSettle();
 		const commit = initMeterBookUploads({
 			getEffectiveAccess: accessOf(INACTIVE),
-			consumeRateLimit,
+			consumeRateLimitOnce,
 			rule,
 			now: () => now,
 			settle,
@@ -117,5 +118,45 @@ describe("initMeterBookUploads", () => {
 		assert.deepEqual(await commit(audioParams), { outcome: "committed", uploadId });
 		assert.deepEqual(consumed, []);
 		assert.deepEqual(settled, [audioParams]);
+	});
+
+	it("counts one upload once when two of its confirms overlap", async () => {
+		const limiter = initInMemoryRateLimit({ now: () => now });
+		const { settled, settle } = recordingSettle();
+		const commit = initMeterBookUploads({
+			getEffectiveAccess: accessOf(INACTIVE),
+			consumeRateLimitOnce: limiter.consumeRateLimitOnce,
+			rule,
+			now: () => now,
+			settle,
+		});
+
+		const outcomes = await Promise.all([commit(bookParams), commit(bookParams)]);
+
+		assert.deepEqual(outcomes, [{ outcome: "committed", uploadId }, { outcome: "committed", uploadId }]);
+		assert.deepEqual(settled, [bookParams, bookParams]);
+		const left = await limiter.claimRateLimitUnits({ bucket: "book-upload", key: userId, requested: rule.limit, rule, preview: true });
+		assert.equal(left.granted, rule.limit - 1);
+	});
+
+	it("does not count again when a confirm that failed after counting is repeated", async () => {
+		const limiter = initInMemoryRateLimit({ now: () => now });
+		const oneBookADay = { ...rule, limit: 1 };
+		const { settle } = recordingSettle();
+		let settles = 0;
+		const commit = initMeterBookUploads({
+			getEffectiveAccess: accessOf(INACTIVE),
+			consumeRateLimitOnce: limiter.consumeRateLimitOnce,
+			rule: oneBookADay,
+			now: () => now,
+			settle: async (params) => {
+				settles += 1;
+				if (settles === 1) throw new Error("the bus refused the event");
+				return settle(params);
+			},
+		});
+		await assert.rejects(commit(bookParams), /the bus refused the event/);
+
+		assert.deepEqual(await commit(bookParams), { outcome: "committed", uploadId });
 	});
 });

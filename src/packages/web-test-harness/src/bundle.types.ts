@@ -127,6 +127,7 @@ import type {
 	ClaimRateLimitUnits,
 	ReadOcrPagesLeft,
 	ConsumeRateLimit,
+	ConsumeRateLimitOnce,
 	ContentProvider,
 	ConversionEvent,
 	ChangePersonalPick,
@@ -800,6 +801,7 @@ export interface PasswordResetBundle {
 
 export interface RateLimitBundle {
 	consumeRateLimit: ConsumeRateLimit;
+	consumeRateLimitOnce: ConsumeRateLimitOnce;
 	claimRateLimitUnits: ClaimRateLimitUnits;
 	readOcrPagesLeft: ReadOcrPagesLeft;
 	rules: RateLimitRules;

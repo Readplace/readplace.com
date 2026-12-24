@@ -372,6 +372,7 @@ function flattenFixtureToAppDependencies(
 		mintBrowserHandoffCode: fixture.browserHandoff.mintBrowserHandoffCode,
 		redeemBrowserHandoffCode: fixture.browserHandoff.redeemBrowserHandoffCode,
 		consumeRateLimit: fixture.rateLimit.consumeRateLimit,
+		consumeRateLimitOnce: fixture.rateLimit.consumeRateLimitOnce,
 		claimRateLimitUnits: fixture.rateLimit.claimRateLimitUnits,
 		readOcrPagesLeft: fixture.rateLimit.readOcrPagesLeft,
 		rateLimitRules: fixture.rateLimit.rules,

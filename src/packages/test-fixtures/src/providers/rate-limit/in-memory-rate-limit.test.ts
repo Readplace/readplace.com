@@ -75,6 +75,47 @@ describe("initInMemoryRateLimit", () => {
 	});
 });
 
+describe("initInMemoryRateLimit consumeRateLimitOnce", () => {
+	const upload = { bucket: "book-upload", key: "reader-1", rule: { limit: 1, windowSeconds: 3600 } } as const;
+
+	it("counts overlapping requests for one claim once", async () => {
+		const { consumeRateLimitOnce } = initInMemoryRateLimit({ now: () => new Date(0) });
+
+		const decisions = await Promise.all([
+			consumeRateLimitOnce({ ...upload, claimId: "upload-1" }),
+			consumeRateLimitOnce({ ...upload, claimId: "upload-1" }),
+		]);
+
+		assert.deepEqual(decisions, [{ allowed: true }, { allowed: true }]);
+	});
+
+	it("does not count a claim again in a later window", async () => {
+		const clock = createMutableClock(0);
+		const { consumeRateLimitOnce } = initInMemoryRateLimit({ now: clock.now });
+		await consumeRateLimitOnce({ ...upload, claimId: "upload-1" });
+		clock.advanceSeconds(3600);
+
+		const repeated = await consumeRateLimitOnce({ ...upload, claimId: "upload-1" });
+		const other = await consumeRateLimitOnce({ ...upload, claimId: "upload-2" });
+
+		assert.deepEqual([repeated, other], [{ allowed: true }, { allowed: true }]);
+	});
+
+	it("keeps no claim for a request the limit refuses", async () => {
+		const clock = createMutableClock(0);
+		const { consumeRateLimitOnce } = initInMemoryRateLimit({ now: clock.now });
+		await consumeRateLimitOnce({ ...upload, claimId: "upload-1" });
+
+		const refused = await consumeRateLimitOnce({ ...upload, claimId: "upload-2" });
+		const repeated = await consumeRateLimitOnce({ ...upload, claimId: "upload-2" });
+
+		assert.deepEqual([refused, repeated], [
+			{ allowed: false, retryAfterSeconds: 3600 },
+			{ allowed: false, retryAfterSeconds: 3600 },
+		]);
+	});
+});
+
 describe("initInMemoryRateLimit claimRateLimitUnits", () => {
 	const DAY_RULE = { limit: 28, windowSeconds: 86_400 };
 

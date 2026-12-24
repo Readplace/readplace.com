@@ -211,6 +211,57 @@ describe("Metered upload commit", () => {
 		expect(signed.harness.mediaUpload.publishedMediaUploadCommitted).toHaveLength(1);
 	});
 
+	it("answers both overlapping confirms of one book as saved when the day allows one book", async () => {
+		const fixture = createDefaultTestAppFixture(TEST_APP_ORIGIN);
+		const { consumeRateLimitOnce } = fixture.rateLimit;
+		let metered = 0;
+		let releaseSaves: () => void = () => {};
+		const bothMetered = new Promise<void>((resolve) => {
+			releaseSaves = resolve;
+		});
+		fixture.rateLimit = {
+			...fixture.rateLimit,
+			rules: { ...fixture.rateLimit.rules, bookUpload: { limit: 1, windowSeconds: 86_400 } },
+			consumeRateLimitOnce: async (params) => {
+				const decision = await consumeRateLimitOnce(params);
+				metered += 1;
+				if (metered === 2) releaseSaves();
+				return decision;
+			},
+		};
+		const { savePrivateItem } = fixture.articleStore;
+		fixture.articleStore = {
+			...fixture.articleStore,
+			savePrivateItem: async (params) => {
+				await bothMetered;
+				return savePrivateItem(params);
+			},
+		};
+		const signed = await signedIn(fixture);
+		signed.harness.subscriptionProviders.seedRow({
+			userId: signed.userId,
+			provider: "stripe",
+			status: "cancelled",
+			createdAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+			updatedAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+		});
+		const staged = await signed.agent.post("/upload").type("form").send({});
+		const key = documentOf(staged.text).querySelector<HTMLInputElement>('[data-test-upload-s3-form] input[name="key"]')?.value;
+		assert(key, "the S3 form must carry the object key");
+		const uploadId = UploadIdSchema.parse(key.replace("pending/", "").replace("/original", ""));
+		signed.harness.mediaUpload.receivePendingOriginal({ uploadId, bytes: epubPrefix() });
+
+		const confirms = await Promise.all([
+			signed.agent.post(`/upload/${uploadId}/received`),
+			signed.agent.post(`/upload/${uploadId}/received`),
+		]);
+
+		expect(confirms.map((confirm: { status: number; headers: Record<string, string> }) => [confirm.status, confirm.headers.location])).toEqual([
+			[303, "/queue?queue=default"],
+			[303, "/queue?queue=default"],
+		]);
+	});
+
 	it("answers a bearer client's transcript-quota refusal with messages", async () => {
 		const signed = await signedIn();
 		const token = await saveAccessTokenForUser(signed.harness, signed.userId);
