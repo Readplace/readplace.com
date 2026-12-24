@@ -44,6 +44,10 @@ enum ShareURLExtractor {
 		return Shared(url: url, title: title ?? pdfProvider?.suggestedName, pdfProvider: pdfProvider)
 	}
 
+	static func sharedFile(in items: [NSExtensionItem]) -> SharedFile? {
+		items.lazy.flatMap { $0.attachments ?? [] }.compactMap(SharedFile.init).first
+	}
+
 	private static func webURL(in providers: [NSItemProvider]) async -> URL? {
 		for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
 			if let url = await loadURL(provider), URLDetection.isWebURL(url) { return url }
