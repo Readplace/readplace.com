@@ -13,7 +13,7 @@ export function initBulkUploadRetention(deps: {
 }) {
 	const { client, tableName } = deps;
 	const markers = defineDynamoTable({ client, tableName, schema: z.object({
-		userId: UserIdSchema, removedAt: z.string().optional(), privateReleaseAt: z.number().optional(), privateReleaseUrl: PrivateItemUrlSchema.optional(),
+		userId: UserIdSchema, privateReleaseAt: z.number().optional(), privateReleaseUrl: PrivateItemUrlSchema.optional(),
 	}) });
 	async function releaseIfUnheld(item: { userId: UserId; url: string }, scheduled = false) {
 		const articleKey = ArticleResourceUniqueId.parse(item.url).value;
@@ -23,12 +23,10 @@ export function initBulkUploadRetention(deps: {
 		if (scheduled && (deadline === undefined || hold?.privateReleaseUrl !== item.url)) return "retained" as const;
 		if (deadline !== undefined && deadline > Math.floor(deps.now().getTime() / 1000)) return "retained" as const;
 		const expected = deadline === undefined ? { ConditionExpression: "attribute_not_exists(privateReleaseAt)" }
-			: { ConditionExpression: "privateReleaseAt = :deadline AND removedAt = :removed", ExpressionAttributeValues: { ":deadline": deadline, ":removed": hold?.removedAt } };
+			: { ConditionExpression: "privateReleaseAt = :deadline", ExpressionAttributeValues: { ":deadline": deadline } };
 		let outcome: Awaited<ReturnType<ReleasePrivateItem>> | "retained" = "retained";
 		let copies = await deps.listUserSavesForUrl(item);
 		if (!copies.length) {
-			// A restore puts the canonical row and clears the hold in the same transaction.
-			// Closing its token here decides the race before irreversible object deletion.
 			const claim = await transactIfConditions(() => client.send(new TransactWriteCommand({ TransactItems: [
 				{ ConditionCheck: { TableName: tableName, Key: { userId: item.userId, url: articleKey }, ConditionExpression: "attribute_not_exists(savedAt)" } },
 				deadline === undefined ? { ConditionCheck: { TableName: tableName, Key: key, ...expected } }

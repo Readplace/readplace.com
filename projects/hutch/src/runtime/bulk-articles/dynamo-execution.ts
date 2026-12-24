@@ -104,7 +104,7 @@ export function initBulkExecution(deps: {
 		if (!item.notice) return;
 		const { userId } = job;
 		const url = item.target.url;
-		if (!namedOrigin(job.spec) && item.notice === "dequeued" && isPrivateItemUrl(url)) {
+		if (item.notice === "dequeued" && isPrivateItemUrl(url)) {
 			await deps.schedulePrivateRelease(job.id, canonicalRemovalKey(userId, item.target.key).url, item.expiresAt);
 		}
 		if (item.notice === "queued") await deps.publishEvent(LinkQueuedEvent, { userId, url });
@@ -120,6 +120,8 @@ export function initBulkExecution(deps: {
 		const personal = job.spec.origin?.slug === HAND_PICKED_SCOPE;
 		const key = { userId: origin ? readlistPartitionValue({ userId: job.userId, readlist: origin.slug }) : job.userId, url: target.key };
 		const removalKey = canonicalRemovalKey(key.userId, target.key);
+		const uploadHoldKey = origin && isPrivateItemUrl(target.url) ? canonicalRemovalKey(job.userId, target.key) : undefined;
+		const releaseUnclaimed = "attribute_not_exists(privateReleaseClaim)";
 		const now = deps.now();
 		const at = now.toISOString();
 		const decisionAt = (requestedAt: string) => personalDecisionKey({ requestedAt, attemptId: SaveAttemptIdSchema.parse(job.id) });
@@ -163,8 +165,9 @@ export function initBulkExecution(deps: {
 					item: item.recovery, at }) : undefined;
 				if (prepared) mutate.push(...prepared.rolloutChecks);
 				mutate.push({ Put: { TableName: table, Item: { ...(prepared?.item ?? item.recovery), ...key, restoredAt: at }, ConditionExpression: "attribute_not_exists(userId)" } },
-					{ Update: { TableName: table, Key: removalKey, UpdateExpression: "REMOVE bulkRemoval, privateReleaseAt, privateReleaseUrl",
+					{ Update: { TableName: table, Key: removalKey, UpdateExpression: "REMOVE bulkRemoval",
 						ConditionExpression: `removedAt = :removed AND bulkRemoval = :job${prepared ? ` AND ${prepared.markerFence.ConditionExpression}` : ""}`, ExpressionAttributeValues: { ":removed": item.removedAt, ":job": job.id, ...prepared?.markerFence.ExpressionAttributeValues } } });
+				if (uploadHoldKey) mutate.push({ ConditionCheck: { TableName: table, Key: uploadHoldKey, ConditionExpression: releaseUnclaimed } });
 				notice = "queued";
 			} else if (existing) {
 				const expected = expectedRow(existing, marker ? [marker] : []);
@@ -186,6 +189,9 @@ export function initBulkExecution(deps: {
 							UpdateExpression: `SET removedAt = :at, bulkRemoval = :job${choice ? ", personalDecision = if_not_exists(personalDecision, :choice), personalDecisionPicked = if_not_exists(personalDecisionPicked, :on)" : ""}${privateHold ? ", privateReleaseAt = :deadline, privateReleaseUrl = :url" : ""}`,
 							ConditionExpression: "attribute_not_exists(removedAt) OR removedAt < :at",
 							ExpressionAttributeValues: { ":at": at, ":job": job.id, ...(choice ? { ":choice": choice, ":on": Boolean(existing.personalPickedAt) } : {}), ...(privateHold ? { ":deadline": deadline, ":url": target.url } : {}) } } });
+					if (uploadHoldKey) mutate.push({ Update: { TableName: table, Key: uploadHoldKey,
+						UpdateExpression: "SET privateReleaseAt = :deadline, privateReleaseUrl = :url", ConditionExpression: releaseUnclaimed,
+						ExpressionAttributeValues: { ":deadline": deadline, ":url": target.url } } });
 					notice = "dequeued";
 					break;
 				}

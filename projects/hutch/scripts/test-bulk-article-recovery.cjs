@@ -393,6 +393,7 @@ async function main(endpoint) {
 		assert.equal(await get(saves, { userId: user.userId, url: marker }), undefined);
 		await retention.releaseExpired(marker);
 		assert.deepEqual(released, [privateItem], "an expired schedule cannot rediscover an erased owner");
+		await namedReadlistUploadScenarios({ client, saves, articles, store, savedStore, retention, released, schedules, owner: user.userId, snapshot, finish, put, get, now, setInstant: at => { instant = at; } });
 		await readEverywhereScenarios({ client, saves, users, articles, store, put, get, setInstant: at => { instant = at; }, now });
 		await exercisePrivateBookmarks({ client, saves, articles, limits: await create("limits", ["pk"]), put, get, now });
 		await exerciseHandPickedWriters({ client, saves, articles, put, get, now, remove: (TableName, Key) => client.send(new DeleteCommand({ TableName, Key })) });
@@ -408,6 +409,111 @@ async function main(endpoint) {
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 const RETENTION_SECONDS = 30 * 86400;
+
+async function namedReadlistUploadScenarios({ client, saves, articles, store, savedStore, retention, released, schedules, owner, snapshot, finish, put, get, now, setInstant }) {
+	const definition = async slug => {
+		const createdAt = now().toISOString();
+		await put(saves, { userId: owner, url: "readplace:queue-def/" + slug, queueSlug: slug, queueLabel: slug, createdAt });
+		return { slug, label: slug, createdAt };
+	};
+	const partition = origin => origin ? owner + "#queue/" + origin.slug : owner;
+	const upload = async (...origins) => {
+		const url = "https://uploads.readplace.invalid/" + randomUUID().replaceAll("-", "");
+		const key = new URL(url).host + new URL(url).pathname;
+		await put(articles, { url: key, originalUrl: url, ownerUserId: owner, routeId: ReaderArticleHashId.from(url).value,
+			title: "Private book", siteName: "", excerpt: "", wordCount: 1, estimatedReadTime: 1 });
+		for (const origin of origins) await put(saves, { userId: partition(origin), url: key, savedAt: now().toISOString(), status: "unread" });
+		return { url, key, item: { userId: owner, url }, marker: canonicalRemovalKey(owner, key) };
+	};
+	const copyIn = (file, origin) => get(saves, { userId: partition(origin), url: file.key });
+	const remove = async (file, origin) => {
+		const row = await copyIn(file, origin);
+		const job = await snapshot({ kind: "remove" }, [{ url: file.url, key: file.key, version: articleVersion(row) }], origin);
+		const { header } = await finish(job);
+		assert.equal(header.restorable, 1);
+		assert.equal(await copyIn(file, origin), undefined);
+		return { job, header };
+	};
+	const restore = async ({ job, header }) => {
+		assert(await store.restore(header, now()));
+		return (await finish(job)).header;
+	};
+	const releases = file => released.filter(item => item.url === file.url);
+	const later = days => setInstant(now().getTime() + days * DAY);
+	const deleteFromAll = file => savedStore.deleteArticle(ReaderArticleHashId.from(file.url), owner);
+	const weekend = await definition("uploads-weekend");
+	const work = await definition("uploads-work");
+
+	const lone = await upload(weekend);
+	const before = schedules.length;
+	const first = await remove(lone, weekend);
+	assert.equal(schedules.length, before + 1, "a named readlist's bulk remove schedules the upload's release");
+	assert.equal(await retention.releaseIfUnheld(lone.item), "retained", "the dequeue leaves an upload its job can restore");
+	assert.equal((await get(saves, lone.marker)).removedAt, undefined, "leaving one readlist is not a removal from All");
+	assert.equal((await restore(first)).restoredCount, 1);
+	assert(await copyIn(lone, weekend));
+	const again = await remove(lone, weekend);
+	await client.send(new DeleteCommand({ TableName: saves, Key: targetKey(again.job, lone.key) }));
+	assert((await savedStore.listUserArticleUrls(owner)).includes(lone.url), "erasure finds the held upload after recovery TTL");
+	await retention.releaseExpired(lone.marker.url);
+	assert.deepEqual(releases(lone), []);
+	later(30);
+	await retention.releaseExpired(lone.marker.url);
+	await retention.releaseExpired(lone.marker.url);
+	assert.deepEqual(releases(lone), [lone.item], "the expired hold releases the upload once, for its owner");
+
+	const shared = await upload(undefined, weekend);
+	const fromWeekend = await remove(shared, weekend);
+	assert(await deleteFromAll(shared));
+	assert.equal(await retention.releaseIfUnheld(shared.item), "retained", "deleting the other copy leaves an upload the job can restore");
+	assert.equal((await restore(fromWeekend)).restoredCount, 1);
+
+	const twice = await upload(undefined, weekend, work);
+	const named = await remove(twice, weekend);
+	later(1);
+	const other = await remove(twice, work);
+	const all = await remove(twice);
+	assert.equal((await restore(all)).restoredCount, 1);
+	assert.equal((await restore(other)).restoredCount, 1);
+	assert(await deleteFromAll(twice));
+	assert(await savedStore.deleteReadlistArticle({ id: ReaderArticleHashId.from(twice.url), userId: owner, readlist: work.slug }));
+	assert.equal(await retention.releaseIfUnheld(twice.item), "retained", "restoring one job leaves the file another job can restore");
+	assert.equal((await restore(named)).restoredCount, 1);
+
+	const extended = await upload(weekend, work);
+	await remove(extended, weekend);
+	const firstDate = schedules.at(-1).ScheduleExpression;
+	later(2);
+	await remove(extended, work);
+	assert(schedules.at(-1).ScheduleExpression > firstDate);
+	later(29);
+	await retention.releaseExpired(extended.marker.url);
+	assert.deepEqual(releases(extended), [], "the first job's date leaves a file the second job can restore");
+	later(2);
+	await retention.releaseExpired(extended.marker.url);
+	assert.deepEqual(releases(extended), [extended.item], "the second job's date releases the file");
+
+	const kept = await upload(weekend, work);
+	await remove(kept, weekend);
+	later(30);
+	await retention.releaseExpired(kept.marker.url);
+	assert.deepEqual(releases(kept), [], "an upload still filed elsewhere outlives the hold");
+	const cleared = await get(saves, kept.marker);
+	assert.equal(cleared.privateReleaseAt, undefined);
+	assert.equal(cleared.privateReleaseClaim, undefined);
+
+	const claimed = await upload(weekend);
+	const late = await remove(claimed, weekend);
+	await put(saves, { ...await get(saves, claimed.marker), ...claimed.marker, privateReleaseClaim: true });
+	assert.equal((await restore(late)).restoredCount ?? 0, 0, "a restore cannot bring back an upload whose deletion has started");
+	assert.equal(await copyIn(claimed, weekend), undefined);
+
+	const moved = await upload(work);
+	await put(saves, { ...moved.marker, privateReleaseClaim: true });
+	const refused = await snapshot({ kind: "remove" }, [{ url: moved.url, key: moved.key, version: articleVersion(await copyIn(moved, work)) }], work);
+	assert.equal((await finish(refused)).header.skipped, 1, "a bulk remove never offers to restore an upload whose deletion has started");
+	assert(await copyIn(moved, work));
+}
 
 async function readEverywhereScenarios({ client, saves, users, articles, store, put, get, setInstant, now }) {
 	const defs = initDynamoDbReadlistDefinitions({ client, userArticlesTableName: saves });
