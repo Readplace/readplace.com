@@ -6795,6 +6795,7 @@ class ReadingListViewModelTest {
 		viewModel.loadIfNeeded()
 		viewModel.loadMore()
 		viewModel.selectSort(viewModel.sort("Oldest first"))
+		assertEquals("Oldest first, 41 Saved Articles", viewModel.state.value.replacementAnnouncement)
 		viewModel.loadMore()
 
 		suspend fun stored(tab: String): List<String> {

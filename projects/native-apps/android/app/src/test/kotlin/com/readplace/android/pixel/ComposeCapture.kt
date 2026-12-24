@@ -22,6 +22,8 @@ import kotlin.math.roundToInt
 
 const val PIXEL_DEVICE = "w360dp-h640dp-mdpi"
 
+const val PIXEL_NARROW = "w320dp-h640dp-mdpi"
+
 const val PIXEL_TABLET = "w600dp-h961dp-tvdpi"
 
 fun currentPixelDevice(): PixelDevice {

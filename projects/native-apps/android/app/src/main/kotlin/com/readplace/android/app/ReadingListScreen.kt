@@ -105,6 +105,7 @@ import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.SharedArticlesDropPresentation
 import com.readplace.android.core.SirenAction
 import com.readplace.android.core.SirenLink
+import com.readplace.android.core.SortChoice
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -384,6 +385,7 @@ fun ReadingListScreen(
 							onRecover = viewModel::openUploadRecovery,
 							onOpenEmail = viewModel::open,
 							onActivate = ::activate,
+							onSort = { choice -> scope.launch { viewModel.selectSort(choice) } },
 							onLoadMore = viewModel::loadMore,
 							translations = translations,
 							listState = listState,
@@ -400,11 +402,25 @@ fun ReadingListScreen(
 			state.homeStatus?.let {
 				Text(text = it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 			}
+			Box(
+				modifier = Modifier
+					.size(1.dp)
+					.semantics {
+						contentDescription = state.replacementAnnouncement.orEmpty()
+						liveRegion = LiveRegionMode.Polite
+					},
+			)
 			if (messages.isNotEmpty()) {
 				Banner(
 					text = messages.joinToString(separator = "\n") { it.plainText },
 					tone = if (messages.any { it.kind == ServerMessage.Kind.ERROR }) BannerTone.ERROR else BannerTone.WARNING,
 					onDismiss = viewModel::dismissMessages,
+					modifier = bottom,
+				)
+			} else if (state.replacementFailure != null) {
+				ReplacementFailureBanner(
+					onTryAgain = { scope.launch { viewModel.retryReplacement() } },
+					onDismiss = viewModel::dismissReplacementFailure,
 					modifier = bottom,
 				)
 			} else if (errorText != null) {
@@ -521,7 +537,7 @@ fun ReadingListScreen(
  * ticking an extra does.
  */
 @Composable
-private fun SharedArticlesDropRow(
+internal fun SharedArticlesDropRow(
 	drop: SharedArticlesDrop,
 	translations: Translations,
 	onToggle: (Readlist) -> Unit,
@@ -571,7 +587,7 @@ private fun SharedArticlesDropRow(
 }
 
 @Composable
-private fun OfflineDownloadRow(status: OfflineDownloadStatus, translations: Translations, onDismiss: () -> Unit, onContinue: () -> Unit) {
+internal fun OfflineDownloadRow(status: OfflineDownloadStatus, translations: Translations, onDismiss: () -> Unit, onContinue: () -> Unit) {
 	val brand = LocalBrandColors.current
 	Row(
 		modifier = Modifier
@@ -738,7 +754,7 @@ private fun TabStrip(
 }
 
 @Composable
-private fun ArticleList(
+internal fun ArticleList(
 	state: ReadingListState,
 	clock: Clock,
 	onOpen: (Article) -> Unit,
@@ -746,15 +762,21 @@ private fun ArticleList(
 	onRecover: (SirenLink) -> Unit,
 	onOpenEmail: (SirenLink) -> Unit,
 	onActivate: (Affordance) -> Unit,
+	onSort: (SortChoice) -> Unit,
 	onLoadMore: suspend () -> Unit,
 	translations: Translations,
 	listState: LazyListState,
 ) {
+	val header = ResultsHeaderPresentation.of(state = state, translations = translations)
 	LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+		header?.let { shown ->
+			item(key = "results-header") { ReadlistResultsHeader(presentation = shown, onChoose = onSort) }
+		}
+
 		itemsIndexed(state.articles, key = { _, article -> article.id }) { index, article ->
 			ArticleItem(
 				article = article,
-				edge = PanelEdge(isFirst = index == 0, isLast = index == state.articles.lastIndex),
+				edge = PanelEdge(isFirst = index == 0 && header == null, isLast = index == state.articles.lastIndex),
 				clock = clock,
 				processingReceivedAt = state.processingReceivedAt[article.id],
 				isAvailableOffline = state.isAvailableOffline(article, now = clock.instant()),
@@ -915,7 +937,7 @@ private fun ArticleItem(
 	}
 }
 
-private data class PanelEdge(val isFirst: Boolean, val isLast: Boolean) {
+internal data class PanelEdge(val isFirst: Boolean, val isLast: Boolean) {
 	val rowInsets: PaddingValues
 		get() = PaddingValues(
 			start = GUTTER,
@@ -950,7 +972,7 @@ private data class PanelEdge(val isFirst: Boolean, val isLast: Boolean) {
 	}
 }
 
-private val GUTTER = 16.dp
+internal val GUTTER = 16.dp
 
 @Composable
 private fun RowControlsTray(
@@ -1153,6 +1175,14 @@ internal object Glyph {
 	val SHARE: ImageVector = materialGlyph(
 		name = "Share",
 		pathData = "M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z",
+	)
+	val ARROW_UP: ImageVector = materialGlyph(
+		name = "ArrowUp",
+		pathData = "M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z",
+	)
+	val ARROW_DOWN: ImageVector = materialGlyph(
+		name = "ArrowDown",
+		pathData = "M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z",
 	)
 	val CHECK: ImageVector = materialGlyph(
 		name = "Check",

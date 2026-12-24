@@ -8,6 +8,7 @@ enum class Appearance(val tag: String) {
 }
 
 enum class PixelDevice(val widthDp: Int, val suffix: String) {
+	Narrow(320, "-narrow"),
 	Phone(360, ""),
 	Tablet(600, "-tablet"),
 }

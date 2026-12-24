@@ -61,11 +61,13 @@ data class ReadingListState(
 	val isLoading: Boolean = false,
 	val hasMore: Boolean = false,
 	val holdsPage: Boolean = false,
+	val showsStoredCopy: Boolean = false,
 	val totalLabel: String? = null,
 	val sortChoices: List<SortChoice> = emptyList(),
 	val pendingReplacement: ListReplacement? = null,
 	val replacementFailure: ListReplacement? = null,
 	val acceptedReplacements: Int = 0,
+	val replacementAnnouncement: String? = null,
 	val footerIdentity: FooterIdentity = FooterIdentity(nextHref = null, settles = 0),
 	val errorText: String? = null,
 	val offlineDownloadFailureText: String? = null,
@@ -416,7 +418,7 @@ class ReadingListViewModel(
 		isLoadingMore = false
 		val accepted = listGeneration
 		replace(page, emptyList(), read)
-		mutate { it.copy(acceptedReplacements = it.acceptedReplacements + 1) }
+		mutate { it.copy(acceptedReplacements = it.acceptedReplacements + 1, replacementAnnouncement = ResultsHeaderPresentation.announcement(it)) }
 		keepFirstPage(page, href = submitted.replacement.href, generation = accepted)
 	}
 
@@ -510,6 +512,7 @@ class ReadingListViewModel(
 				sortChoices = emptyList(),
 				pendingReplacement = null,
 				replacementFailure = null,
+				replacementAnnouncement = null,
 				processingReceivedAt = emptyMap(),
 				setHomeAction = null,
 				homeStatus = null,
@@ -1241,6 +1244,7 @@ class ReadingListViewModel(
 		states.value = reconciled.copy(
 			hasMore = page.nextHref != null,
 			holdsPage = true,
+			showsStoredCopy = page.isStoredCopy,
 			footerIdentity = current.footerIdentity.copy(nextHref = page.nextHref),
 			warningText = if (page.isStoredCopy) null else page.warning?.message,
 			isOffline = page.isStoredCopy,
