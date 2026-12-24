@@ -148,7 +148,7 @@ class ReadlistPage(collection: SirenCollection, val chain: List<String>, val sir
 
 	/** The href of the readlist the server marked current, or null when none is —
 	 * the only signal the client trusts to remember a readlist as last viewed. */
-	val currentReadlistHref: String? get() = browseReadlists.firstOrNull { it.isCurrent }?.href
+	val currentReadlistHref: String? get() = browseReadlists.firstOrNull { it.isCurrent }?.identity
 
 	/** The advertised action with this name, when present and invokable. The
 	 * share-sheet save journey needs a specific action to build its bespoke body

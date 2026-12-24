@@ -3379,7 +3379,7 @@ class ReadingListViewModelTest {
 		val viewModel = viewModel()
 		viewModel.loadIfNeeded()
 
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 
 		assertNull(viewModel.state.value.sharedArticlesDrop)
 		assertTrue("the switcher stays — switching readlists is not tab-bound", viewModel.state.value.offersReadlistSwitching)
@@ -3392,7 +3392,7 @@ class ReadingListViewModelTest {
 		viewModel.loadIfNeeded()
 		assertEquals(listOf("a1"), viewModel.articleIds)
 
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 
 		assertEquals(listOf("w1"), viewModel.articleIds)
 		assertEquals("/queue?queue=work", viewModel.state.value.selectedReadlistHref)
@@ -3407,7 +3407,7 @@ class ReadingListViewModelTest {
 		viewModel.loadIfNeeded()
 		val readsBefore = server.records("/queue").size
 
-		viewModel.select("/queue")
+		viewModel.select(identity = "/queue", href = "/queue")
 
 		assertEquals("re-selecting the readlist already shown issues no read", readsBefore, server.records("/queue").size)
 	}
@@ -3420,7 +3420,7 @@ class ReadingListViewModelTest {
 		val viewModel = viewModel(lastViewed = lastViewed)
 
 		viewModel.loadIfNeeded()
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 
 		assertEquals("the server-confirmed current readlist is remembered for next launch", "/queue?queue=work", lastViewed.href)
 	}
@@ -3430,7 +3430,7 @@ class ReadingListViewModelTest {
 		server.handle(readlistedHandler())
 		val viewModel = viewModel()
 		viewModel.loadIfNeeded()
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 		assertEquals(false, viewModel.state.value.sharedArticlesDrop?.showsTick)
 
 		viewModel.toggleSharedArticlesDrop(viewModel.readlist("/queue?queue=work"))
@@ -3514,7 +3514,7 @@ class ReadingListViewModelTest {
 		model.loadIfNeeded()
 		val shown = model.state.value.readlistHint
 
-		model.select("/queue")
+		model.select(identity = "/queue", href = "/queue")
 
 		assertEquals(
 			listOf(ReadlistHintContent(text = "Older saves stay elsewhere.", linkLabel = "Open it", url = "${server.baseUrl}/queue"), null),
@@ -3764,9 +3764,9 @@ class ReadingListViewModelTest {
 		viewModel.loadIfNeeded()
 		assertEquals(listOf("a1"), viewModel.articleIds)
 
-		val toWork = launch { viewModel.select("/queue?queue=work") }
+		val toWork = launch { viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work") }
 		awaitArrival(gate)
-		viewModel.select("/queue")
+		viewModel.select(identity = "/queue", href = "/queue")
 		assertEquals("the switch back to All lands its own rows", listOf("a1"), viewModel.articleIds)
 
 		gate.release()
@@ -3811,7 +3811,7 @@ class ReadingListViewModelTest {
 
 		val more = launch { viewModel.loadMore() }
 		awaitArrival(gate)
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 		assertEquals("the switch replaced the list with the new readlist", listOf("w1"), viewModel.articleIds)
 
 		gate.release()
@@ -3878,7 +3878,7 @@ class ReadingListViewModelTest {
 
 		val mutation = launch { viewModel.invoke(toggle) }
 		awaitArrival(gate)
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 		assertEquals("the switch replaced the list with the new readlist", listOf("w1"), viewModel.articleIds)
 
 		gate.release()
@@ -3926,9 +3926,9 @@ class ReadingListViewModelTest {
 		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
 		viewModel.loadIfNeeded()
 
-		val toWork = launch { viewModel.select("/queue?queue=work") }
+		val toWork = launch { viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work") }
 		awaitArrival(gate)
-		viewModel.select("/queue?queue=later")
+		viewModel.select(identity = "/queue?queue=later", href = "/queue?queue=later")
 		assertEquals("the reader moved on to another readlist while the first was failing", listOf("l1"), viewModel.articleIds)
 
 		gate.release()
@@ -5336,7 +5336,7 @@ class ReadingListViewModelTest {
 		}
 		val model = viewModel(lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage()))
 		model.loadIfNeeded()
-		model.select(handPicked)
+		model.select(identity = handPicked, href = handPicked)
 		model.invoke(checkNotNull(model.state.value.setHomeAction))
 		assertEquals("Hand Picked is now your home readlist.", model.state.value.homeStatus)
 		assertNull(model.state.value.setHomeAction)
@@ -5373,10 +5373,10 @@ class ReadingListViewModelTest {
 		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
 		val live = viewModel(lastViewed = lastViewed, snapshot = store(directory))
 		live.loadIfNeeded()
-		live.select(home)
+		live.select(identity = home, href = home)
 		live.invoke(checkNotNull(live.state.value.setHomeAction))
 		assertEquals("Work is now your home readlist.", live.state.value.homeStatus)
-		live.select("/queue")
+		live.select(identity = "/queue", href = "/queue")
 		assertEquals(home, live.state.value.readlistMenu.single { it.isHome }.href)
 
 		val offline = viewModel(
@@ -5571,7 +5571,7 @@ class ReadingListViewModelTest {
 
 		val mutation = launch { viewModel.invoke(advertisedAction(viewModel.state.value.articles.first(), "update-status")) }
 		awaitArrival(gate)
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 		gate.release()
 		mutation.join()
 
@@ -6241,8 +6241,6 @@ class ReadingListViewModelTest {
 		)
 	}
 
-	private val Record.target: String get() = path + request.url.encodedQuery?.let { "?$it" }.orEmpty()
-
 	private fun targets(prefix: String): List<String> = server.records.map { it.target }.filter { it.startsWith(prefix) }
 
 	private fun sortedHandler(vararg answers: Pair<String, (Record) -> Stub>): (Record) -> Stub {
@@ -6709,7 +6707,7 @@ class ReadingListViewModelTest {
 	@Test
 	fun `leaving during a sort leaves nothing of it`() {
 		leavingDuringASort(expectedIds = listOf("r")) { viewModel, _ -> viewModel.selectTab("/sample/tab-b?dir=desc") }
-		leavingDuringASort(expectedIds = listOf("w1")) { viewModel, _ -> viewModel.select("/queue?queue=work") }
+		leavingDuringASort(expectedIds = listOf("w1")) { viewModel, _ -> viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work") }
 		leavingDuringASort(expectedIds = listOf("m", "a")) { _, snapshot -> snapshot.purge() }
 	}
 
@@ -6822,6 +6820,147 @@ class ReadingListViewModelTest {
 
 		assertEquals(listOf(false, true, false, true), listOf(before, live, stored, viewModel.state.value.canReplaceList))
 		assertEquals(listOf("m", "a", "z"), viewModel.articleIds)
+	}
+
+	private val filteredEntry = "/" to { _: Record -> WeekendReadlist.page(WeekendReadlist.FILTERED) }
+
+	@Test
+	fun `a filtered page keeps the share destination`() = runTest {
+		server.handle(WeekendReadlist(mapOf(filteredEntry)))
+		val destinations = ShareTarget(InMemoryReaderChoiceStorage())
+		destinations.add(WeekendReadlist.WEEKEND)
+		val viewModel = viewModel(shareTarget = destinations)
+
+		viewModel.loadIfNeeded()
+		runCurrent()
+		val ticked = viewModel.state.value.sharedArticlesDrop
+		val kept = destinations.hrefs
+		viewModel.toggleSharedArticlesDrop(checkNotNull(ticked?.choice))
+
+		assertEquals(listOf("/"), server.records.map { it.target })
+		assertEquals(setOf(WeekendReadlist.WEEKEND) to true, kept to ticked?.showsTick)
+		assertEquals(emptySet<String>(), destinations.hrefs)
+	}
+
+	@Test
+	fun `a destination ticked on a filtered page is plain`() = runTest {
+		server.handle(WeekendReadlist(mapOf(filteredEntry)))
+		val destinations = ShareTarget(InMemoryReaderChoiceStorage())
+		val viewModel = viewModel(shareTarget = destinations)
+		viewModel.loadIfNeeded()
+
+		viewModel.toggleSharedArticlesDrop(checkNotNull(viewModel.state.value.sharedArticlesDrop?.choice))
+
+		assertEquals(setOf(WeekendReadlist.WEEKEND), destinations.hrefs)
+	}
+
+	@Test
+	fun `a renamed share destination is rewritten to its plain address from a filtered page`() = runTest {
+		server.handle(WeekendReadlist(mapOf(filteredEntry, "/queue?readlist=old" to { WeekendReadlist.page(WeekendReadlist.WEEKEND) })))
+		val destinations = ShareTarget(InMemoryReaderChoiceStorage())
+		destinations.add("/queue?readlist=old")
+		val viewModel = viewModel(shareTarget = destinations)
+
+		viewModel.loadIfNeeded()
+		viewModel.shareTargetReconciliation?.join()
+
+		assertEquals(setOf(WeekendReadlist.WEEKEND), destinations.hrefs)
+	}
+
+	@Test
+	fun `a switch from a filtered page keeps the filters`() = runTest {
+		val gate = Gate()
+		val filteredAll = "/queue?find=articles&${WeekendReadlist.FILTERS}"
+		server.handle(WeekendReadlist(mapOf(filteredEntry, filteredAll to { gate.holding(WeekendReadlist.page(filteredAll)) })))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val all = viewModel.state.value.readlistMenu.single { it.label == "All" }
+
+		val switch = launch { viewModel.select(identity = all.identity, href = all.href) }
+		awaitArrival(gate)
+		val label = viewModel.state.value.currentReadlistLabel
+		gate.release()
+		switch.join()
+
+		assertEquals("All", label)
+		assertEquals(listOf("/", filteredAll), server.records.map { it.target })
+		assertEquals("All" to listOf("m1", "m2"), viewModel.state.value.currentReadlistLabel to viewModel.articleIds)
+	}
+
+	@Test
+	fun `a result page stores nothing`() = runTest {
+		server.handle(WeekendReadlist(mapOf("/queue?scope=hand-picked" to { WeekendReadlist.page(WeekendReadlist.SEARCHED) })))
+		val choices = InMemoryReaderChoiceStorage()
+		val files = folder.newFolder()
+		val snapshot = OfflineReadlistSnapshot(files, StandardTestDispatcher(testScheduler), now = { Instant.EPOCH }, diagnostics = {})
+		val viewModel = viewModel(lastViewed = LastViewedReadlist(choices), snapshot = snapshot)
+		fun stored() = files.walk().filter { it.isFile }.associate { it.name to it.readText() }
+		viewModel.loadIfNeeded()
+		val before = Triple(choices.getString("readingList.lastViewedReadlistHref"), choices.getString("readingList.cachedCurrentTabHref"), stored())
+
+		viewModel.select(identity = "/queue?scope=hand-picked", href = "/queue?scope=hand-picked")
+		viewModel.loadMore()
+		viewModel.readerStatusChanged()
+
+		assertEquals(listOf("m1", "m2", "m3", "m4"), viewModel.articleIds)
+		assertEquals(before, Triple(choices.getString("readingList.lastViewedReadlistHref"), choices.getString("readingList.cachedCurrentTabHref"), stored()))
+		assertEquals(WeekendReadlist.WEEKEND to WeekendReadlist.UNREAD, before.first to before.second)
+	}
+
+	@Test
+	fun `a Home chosen on a filtered page is remembered`() = runTest {
+		val setHome = """{ "name": "set-home-readlist", "title": "Set as home", "href": "/queue/home", "method": "POST" }"""
+		server.handle(
+			WeekendReadlist(
+				mapOf(
+					"/" to { WeekendReadlist.page(WeekendReadlist.FILTERED, home = "/queue?scope=hand-picked", actions = setHome) },
+					"/queue?scope=hand-picked" to { WeekendReadlist.page(WeekendReadlist.FILTERED, home = "/queue?scope=hand-picked", actions = setHome) },
+					"/queue/home" to { WeekendReadlist.page(WeekendReadlist.FILTERED) },
+				),
+			),
+		)
+		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
+		val viewModel = viewModel(lastViewed = lastViewed)
+		viewModel.loadIfNeeded()
+		val before = lastViewed.homeHref
+
+		viewModel.invoke(checkNotNull(viewModel.state.value.setHomeAction))
+
+		assertEquals("/queue?scope=hand-picked" to WeekendReadlist.WEEKEND, before to lastViewed.homeHref)
+		assertEquals("Weekend is now your home readlist.", viewModel.state.value.homeStatus)
+		assertEquals(null to null, lastViewed.href to lastViewed.currentTabHref)
+	}
+
+	@Test
+	fun `a result page offers no download`() = runTest {
+		server.handle(WeekendReadlist(mapOf(filteredEntry, "${WeekendReadlist.READ}&find=articles&${WeekendReadlist.FILTERS}" to { Stub.json(500, "{}") })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		val onResults = viewModel.state.value.offlineDownloadHref
+
+		viewModel.selectTab(viewModel.state.value.tabs.last().href)
+		val afterAFailedTab = viewModel.state.value.offlineDownloadHref
+		viewModel.select(identity = "/queue", href = "/queue")
+
+		assertEquals(listOf(null, null, "/queue?status=unread"), listOf(onResults, afterAFailedTab, viewModel.state.value.offlineDownloadHref))
+	}
+
+	@Test
+	fun `a running download survives a result page`() = runTest {
+		server.handle(WeekendReadlist(mapOf("/queue?scope=hand-picked" to { WeekendReadlist.page(WeekendReadlist.SEARCHED) })))
+		val download = ScriptedDownload()
+		val viewModel = viewModel(downloadUnreadOffline = download::run)
+		viewModel.loadIfNeeded()
+		viewModel.downloadUnreadOffline()
+		runCurrent()
+
+		viewModel.select(identity = "/queue?scope=hand-picked", href = "/queue?scope=hand-picked")
+		val duringResults = viewModel.state.value.offlineDownloadStatus
+		viewModel.closeOfflineDownload()
+		runCurrent()
+
+		assertEquals(OfflineDownloadStatus.Running(OfflineDownloadProgress(completed = 0, total = 0)), duringResults)
+		assertNull(viewModel.state.value.offlineDownloadStatus)
 	}
 
 	private object Fixtures {

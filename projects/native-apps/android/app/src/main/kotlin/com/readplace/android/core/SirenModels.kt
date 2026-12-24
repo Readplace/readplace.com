@@ -699,7 +699,9 @@ data class Readlist(
 	val description: String? = null,
 	val plainHref: String? = null,
 ) {
-	fun matches(chain: Iterable<String>): Boolean = href in chain
+	val identity: String get() = plainHref ?: href
+
+	fun matches(chain: Iterable<String>): Boolean = identity in chain
 
 	companion object {
 		fun of(entry: CollectionReadlistEntry): Readlist =

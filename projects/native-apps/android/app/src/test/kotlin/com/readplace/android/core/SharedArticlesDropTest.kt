@@ -36,6 +36,16 @@ class SharedArticlesDropTest {
 	}
 
 	@Test
+	fun `a filtered readlist reads ticked`() {
+		val work = Readlist(label = "Work", href = "/queue?queue=work&find=articles&saved=week", isCurrent = true, plainHref = "/queue?queue=work")
+
+		assertEquals(
+			SharedArticlesDrop.Ticked(work),
+			SharedArticlesDrop.of(work, mainlineHref = "/queue", tickedHrefs = setOf("/queue?queue=work")),
+		)
+	}
+
+	@Test
 	fun `an unticked extra shows no tick`() {
 		val work = readlist("Work", "/queue?queue=work")
 

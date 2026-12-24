@@ -97,6 +97,7 @@ data class ReadingListState(
 	/** The status tabs the current collection advertised. Tracked for the drop-row
 	 * gate and reload target; no tab control is rendered today. */
 	val tabs: List<ReadlistTab> = emptyList(),
+	val tabsHoldResults: Boolean = false,
 	val selectedTabHref: String? = null,
 	/** The mainline readlist's href (the collection's `root` link). Null when the
 	 * server advertised none, in which case no readlist is treated as mainline. */
@@ -117,7 +118,7 @@ data class ReadingListState(
 ) {
 	val canReplaceList: Boolean get() = holdsPage && !isOffline
 
-	val offlineDownloadHref: String? get() = tabs.firstOrNull()?.href
+	val offlineDownloadHref: String? get() = if (tabsHoldResults) null else tabs.firstOrNull()?.href
 
 	val offlineDownloadStatus: OfflineDownloadStatus?
 		get() = when {
@@ -469,10 +470,10 @@ class ReadingListViewModel(
 	 * context ([restart]) so a slower load from the readlist just left can never land
 	 * in the new one.
 	 */
-	suspend fun select(readlistHref: String) {
-		if (readlistHref != states.value.selectedReadlistHref) {
-			mutate { it.copy(selectedReadlistHref = readlistHref, tabs = emptyList(), selectedTabHref = null) }
-			restart(href = readlistHref)
+	suspend fun select(identity: String, href: String) {
+		if (identity != states.value.selectedReadlistHref) {
+			mutate { it.copy(selectedReadlistHref = identity, tabs = emptyList(), selectedTabHref = null) }
+			restart(href = href)
 			fetchFirstPage()
 		}
 	}
@@ -482,11 +483,11 @@ class ReadingListViewModel(
 	 * without a fetch. Removing the last extra leaves a chosen-empty answer, not an
 	 * unasked one. */
 	fun toggleSharedArticlesDrop(readlist: Readlist) {
-		if (hasLoadedOnce && states.value.filingReadlists.none { it.href == readlist.href }) return
+		if (hasLoadedOnce && states.value.filingReadlists.none { it.identity == readlist.identity }) return
 		if (readlist.matches(shareTarget.hrefs)) {
-			shareTarget.remove(readlist.href)
+			shareTarget.remove(readlist.identity)
 		} else {
-			shareTarget.add(readlist.href)
+			shareTarget.add(readlist.identity)
 		}
 		syncShareTargetHrefs()
 	}
@@ -533,7 +534,7 @@ class ReadingListViewModel(
 		try {
 			val page = loadFirstPage(path = href)
 			if (!tabUnchanged(generation)) return
-			page.homeHref?.takeIf { it != href }?.let { return select(readlistHref = it) }
+			page.homeHref?.takeIf { it != href }?.let { return select(identity = it, href = it) }
 			if (replace(firstPage = page, deeperPages = emptyList(), read = read)) keepFirstPage(page, href = href, generation = generation)
 		} catch (cancellation: CancellationException) {
 			throw cancellation
@@ -644,7 +645,7 @@ class ReadingListViewModel(
 			// the new readlist.
 			if (context == readerContext) {
 				if (action.name == "set-home-readlist" && page != null) {
-					val label = page.browseReadlists.find { it.isCurrent && it.href == page.homeHref }?.label
+					val label = page.browseReadlists.find { it.isCurrent && it.identity == page.homeHref }?.label
 					if (label != null) mutate { it.copy(homeStatus = translations.text(TranslationKey.READLIST_HOME_STATUS, label)) }
 				}
 				when {
@@ -909,11 +910,11 @@ class ReadingListViewModel(
 		}
 
 	private suspend fun keepFirstPage(page: ReadlistPage, href: String?, generation: ListGeneration) {
-		if (!page.isStoredCopy) snapshot.keepFirstPage(page, href = href, generation = generation.signOuts)
+		if (page.isPlainLiveList) snapshot.keepFirstPage(page, href = href, generation = generation.signOuts)
 	}
 
 	private suspend fun keepNextPage(page: ReadlistPage, href: String, generation: ListGeneration) {
-		if (!page.isStoredCopy) snapshot.keepNextPage(page, href = href, generation = generation.signOuts)
+		if (page.isPlainLiveList) snapshot.keepNextPage(page, href = href, generation = generation.signOuts)
 	}
 
 	private fun reconcileShareTargets(against: ReadlistPage) {
@@ -944,7 +945,7 @@ class ReadingListViewModel(
 			if (resolved == null || resolved.matches(mainline)) {
 				shareTarget.remove(persisted)
 			} else {
-				shareTarget.rewrite(from = persisted, to = resolved.href)
+				shareTarget.rewrite(from = persisted, to = resolved.identity)
 			}
 		}
 		syncShareTargetHrefs()
@@ -1190,14 +1191,17 @@ class ReadingListViewModel(
 			// a cold launch, which the launch load itself surfaces.
 			if (!page.isStoredCopy) {
 				unseenSave.clear()
-				lastViewed.remember(page.homeHref, page.currentTabHref)
+			}
+			when {
+				page.isPlainLiveList -> lastViewed.remember(homeHref = page.homeHref, currentTabHref = page.currentTabHref)
+				!page.isStoredCopy -> lastViewed.rememberHome(page.homeHref)
 			}
 			// The advertised current tab becomes the reload target; a collection that
 			// names none keeps the target the switch or launch aimed at.
 			page.currentTabHref?.let { currentTabHref = it }
 			// Remember a readlist only when the server confirms it as current — never a
 			// mere menu tap, and never fabricated when the collection names none.
-			page.currentReadlistHref?.let { lastViewed.remember(it) }
+			if (page.findArticles == null) page.currentReadlistHref?.let { lastViewed.remember(it) }
 			val shown = current.articles.associateBy { it.id }
 			val articles = page.articles.map { it.keepingEstimate(shownBy = shown[it.id]) }
 			val stillProcessing = articles.filter { it.processing != null }.map { it.id }.toSet()
@@ -1223,6 +1227,7 @@ class ReadingListViewModel(
 				homeHref = page.homeHref,
 				setHomeAction = page.action(named = "set-home-readlist").takeUnless { page.isStoredCopy },
 				tabs = page.tabs,
+				tabsHoldResults = page.findArticles != null,
 				readlists = page.browseReadlists,
 				filingReadlists = page.readlists,
 				selectedTabHref = page.currentTabHref ?: current.selectedTabHref,
@@ -1349,3 +1354,5 @@ private fun Article.keepingEstimate(shownBy: Article?): Article {
 	val estimate = shownBy?.processing?.estimate ?: return this
 	return copy(processing = answer.copy(estimate = estimate))
 }
+
+private val ReadlistPage.isPlainLiveList: Boolean get() = !isStoredCopy && findArticles == null

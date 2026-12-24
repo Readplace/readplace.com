@@ -292,7 +292,7 @@ fun ReadingListScreen(
 							menu = state.readlistMenu,
 							setHomeTitle = state.setHomeAction?.title,
 							onSetHome = { state.setHomeAction?.let { action -> scope.launch { viewModel.invoke(action) } } },
-							onSelect = { href -> scope.launch { viewModel.select(href) } },
+							onSelect = { item -> scope.launch { viewModel.select(identity = item.identity, href = item.href) } },
 						)
 					}
 					if (state.offlineDownloadHref != null) {
@@ -631,7 +631,7 @@ private fun ReadlistSwitcher(
 	menu: List<ReadlistMenuItem>,
 	setHomeTitle: String?,
 	onSetHome: () -> Unit,
-	onSelect: (String) -> Unit,
+	onSelect: (ReadlistMenuItem) -> Unit,
 ) {
 	var open by remember { mutableStateOf(false) }
 	IconButton(onClick = { open = true }) {
@@ -643,7 +643,7 @@ private fun ReadlistSwitcher(
 				text = { Text(text = if (item.isHome) "${item.label} · Home" else item.label) },
 				onClick = {
 					open = false
-					onSelect(item.href)
+					onSelect(item)
 				},
 				leadingIcon = {
 					Icon(
