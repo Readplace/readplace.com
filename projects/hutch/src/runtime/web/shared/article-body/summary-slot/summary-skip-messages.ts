@@ -13,6 +13,7 @@ const RenderedSkipReasonSchema = SummarySkipReasonSchema.exclude(CRAWL_VERDICT_R
 function summarySkipMessages(): Record<z.infer<typeof RenderedSkipReasonSchema>, string> {
 	return {
 		"content-too-short": t("articleBody.summarySkipped.contentTooShort"),
+		"content-too-long": t("articleBody.summarySkipped.contentTooLong"),
 		"ai-unavailable": t("articleBody.summarySkipped.notUseful"),
 		"declined": t("articleBody.summarySkipped.notUseful"),
 		"awaiting-reader": t("articleBody.summarySkipped.awaitingReader"),

@@ -97,6 +97,7 @@ describe("needsResolutionOnView", () => {
 		{ name: "ready", summary: shown({ status: "ready", summary: "s" }) },
 		{ name: "pending", summary: shown({ status: "pending" }) },
 		{ name: "skipped content-too-short", summary: shown({ status: "skipped", reason: "content-too-short" }) },
+		{ name: "skipped content-too-long", summary: shown({ status: "skipped", reason: "content-too-long" }) },
 		{ name: "skipped declined", summary: shown({ status: "skipped", reason: "declined" }) },
 		{ name: "skipped crawl-failed", summary: shown({ status: "skipped", reason: "crawl-failed" }) },
 		{ name: "skipped crawl-unsupported", summary: shown({ status: "skipped", reason: "crawl-unsupported" }) },

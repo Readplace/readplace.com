@@ -69,6 +69,50 @@ describe("initLinkSummariser", () => {
 		expect(createMessage).not.toHaveBeenCalled();
 	});
 
+	it("returns kind 'skipped' with reason='content-too-long' when DeepSeek refuses the article as longer than its context, logging the size it was sent", async () => {
+		const info = jest.fn();
+		const { summarizeArticle } = initLinkSummariser({
+			createMessage: async () => {
+				throw Object.assign(new Error("DeepSeek returned HTTP 400"), { status: 400, code: "context-too-long" });
+			},
+			markSummaryStage: noopMarkStage,
+			logger: { ...noopLogger, info },
+			cleanContent: identity,
+			fitSummaryInput: () => "fitted input",
+			isTooShortToSummarize: () => false,
+		});
+
+		const result = await summarizeArticle({ permit,
+			url: "https://example.com/too-long",
+			textContent: "A very long article.",
+		});
+
+		expect(result).toEqual({ kind: "skipped", reason: "content-too-long" });
+		expect(info).toHaveBeenCalledWith("[summarize] content too long, skipping", {
+			url: "https://example.com/too-long",
+			inputChars: "fitted input".length,
+		});
+	});
+
+	it("lets every other provider error reach the worker, which retries it", async () => {
+		const lowBalance = Object.assign(new Error("DeepSeek returned HTTP 402"), { status: 402 });
+		const { summarizeArticle } = initLinkSummariser({
+			createMessage: async () => {
+				throw lowBalance;
+			},
+			markSummaryStage: noopMarkStage,
+			logger: noopLogger,
+			cleanContent: identity,
+			fitSummaryInput: ({ html }) => html,
+			isTooShortToSummarize: () => false,
+		});
+
+		await expect(summarizeArticle({ permit,
+			url: "https://example.com/low-balance",
+			textContent: "A readable article.",
+		})).rejects.toBe(lowBalance);
+	});
+
 	it("returns kind 'declined' when DeepSeek answers with the 'Summary not available.' sentinel, so the worker retries instead of recording a final skip", async () => {
 		const createMessage = createStubCreateMessage({
 			summary: "Summary not available.",
