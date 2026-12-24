@@ -1,5 +1,6 @@
 package com.readplace.android.app
 
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.Translations
 import com.readplace.android.core.media.MediaUploadId
@@ -20,7 +21,12 @@ sealed interface MediaUploadLine {
 		val more: String?,
 	) : MediaUploadLine
 
-	data class Saved(override val id: MediaUploadId, override val fileName: String, val text: String) : MediaUploadLine
+	data class Saved(
+		override val id: MediaUploadId,
+		override val fileName: String,
+		val text: String,
+		val open: SirenLink?,
+	) : MediaUploadLine
 
 	data class Failed(
 		override val id: MediaUploadId,
@@ -52,7 +58,7 @@ object MediaUploadStatus {
 
 	private fun settledLine(record: MediaUploadRecord, translations: Translations): MediaUploadLine =
 		if (record.phase == MediaUploadPhase.DONE) {
-			MediaUploadLine.Saved(record.id, record.fileName, translations.text(TranslationKey.MEDIA_UPLOAD_STATUS_SAVED))
+			MediaUploadLine.Saved(record.id, record.fileName, translations.text(TranslationKey.MEDIA_UPLOAD_STATUS_SAVED), record.openLink)
 		} else {
 			val title = translations.text(TranslationKey.MEDIA_UPLOAD_NOTICE_FAILED_TITLE, record.fileName)
 			val reason = MediaUploadText.reason(checkNotNull(record.failure), record.detail, translations)

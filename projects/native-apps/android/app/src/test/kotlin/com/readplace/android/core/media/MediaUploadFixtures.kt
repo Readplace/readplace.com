@@ -75,7 +75,8 @@ object MediaUploadFixtures {
 				"fields": [{ "name": "fileName", "type": "text" }, { "name": "byteLength", "type": "number" }] }] }"""
 	}
 
-	fun staged(id: String, storageUrl: String, withContent: Boolean = true): String {
+	fun staged(id: String, storageUrl: String, withContent: Boolean = true, itemHref: String? = null): String {
+		val item = itemHref?.let { """, { "rel": ["uploaded-item"], "href": "$it" }""" } ?: ""
 		val content = if (withContent) {
 			"""{ "name": "upload-content", "href": "$storageUrl", "method": "POST", "type": "multipart/form-data",
 				"fields": [
@@ -86,9 +87,15 @@ object MediaUploadFixtures {
 		} else {
 			""
 		}
-		return """{ "class": ["upload-staged"], "links": [{ "rel": ["self"], "href": "/upload/$id" }],
+		return """{ "class": ["upload-staged"], "links": [{ "rel": ["self"], "href": "/upload/$id" }$item],
 			"actions": [ $content { "name": "confirm-received", "href": "/upload/$id/received", "method": "POST" } ] }"""
 	}
+
+	fun uploadedItem(id: String): String =
+		"""{ "class": ["uploaded-item"], "links": [
+			{ "rel": ["self"], "href": "/upload/$id/item" },
+			{ "rel": ["related"], "href": "/queue/unnamed/view" },
+			{ "rel": ["related"], "title": "Open it", "href": "/queue/abc/view" } ] }"""
 
 	fun refusal(code: String?, message: String, retryAt: String? = null): String {
 		val codeJson = code?.let { """ "code": "$it", "message": "$message",""" } ?: ""

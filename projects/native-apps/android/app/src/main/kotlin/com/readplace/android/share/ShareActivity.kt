@@ -127,15 +127,7 @@ class ShareActivity : ComponentActivity() {
 						decideNavigation = { url, _, isLinkActivated, _, currentUrl ->
 							ReaderNavigation.decide(url = url, isLinkActivated = isLinkActivated, currentUrl = currentUrl)
 						},
-						mintSession = {
-							try {
-								ReaderSessionMint.Minted(api.bootstrapSession(link.session))
-							} catch (cancelled: CancellationException) {
-								throw cancelled
-							} catch (_: Exception) {
-								ReaderSessionMint.Failed
-							}
-						},
+						mintSession = { mintSession(api, link) },
 						offlineSource = { ReaderOfflineSource.Missing },
 						onLoadChanged = { _, _ -> },
 						reduceMotion = true,
@@ -174,13 +166,30 @@ class ShareActivity : ComponentActivity() {
 		uploadId = (start as? SharedFileStart.Scheduled)?.id
 		val store = MediaUploads.of(this).store
 		val following = lifecycleScope.launch {
-			store.snapshots.collect { snapshot -> sheet.file = SharedFileView.of(start, snapshot, translations) }
+			store.snapshots.collect { snapshot -> show(SharedFileView.of(start, snapshot, translations)) }
 		}
 		sheet.canDismiss = true
 		hold.untilSettledAndRead(Job().apply { complete() })
 		following.cancel()
 		sheet.ended = true
 	}
+
+	private fun show(view: SharedFileView) {
+		val item = (view as? SharedFileView.Ended)?.item
+		sheet.related = ShareRelatedLink.first(listOfNotNull(item), AppConfig.serverBaseUrl, session = null)
+		if (sheet.related != null) hold.waitsForDismissal = true
+		sheet.file = view
+	}
+
+	private suspend fun mintSession(api: ReadplaceApi, link: ShareRelatedLink): ReaderSessionMint =
+		try {
+			val session = if (sheet.file == null) link.session else api.loadReadlist().action(named = "create-session")
+			ReaderSessionMint.Minted(api.bootstrapSession(session))
+		} catch (cancelled: CancellationException) {
+			throw cancelled
+		} catch (_: Exception) {
+			ReaderSessionMint.Failed
+		}
 
 	private fun openExternal(url: String) {
 		val target = Uri.parse(url)

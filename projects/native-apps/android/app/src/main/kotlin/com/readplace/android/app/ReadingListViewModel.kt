@@ -196,7 +196,7 @@ data class ReaderPresentation(
 				isLinkActivated = isLinkActivated && !isRedirect,
 				currentUrl = currentUrl,
 			)
-			ReaderSheetPurpose.Article, ReaderSheetPurpose.Page ->
+			ReaderSheetPurpose.Article, ReaderSheetPurpose.Page, ReaderSheetPurpose.UploadedItem ->
 				ReaderNavigation.decide(url = url, isLinkActivated = isLinkActivated, currentUrl = currentUrl)
 		}
 }
@@ -209,6 +209,8 @@ sealed interface ReaderSheetPurpose {
 	data object UploadRecovery : ReaderSheetPurpose
 
 	data object Settings : ReaderSheetPurpose
+
+	data object UploadedItem : ReaderSheetPurpose
 }
 
 /**
@@ -884,6 +886,11 @@ class ReadingListViewModel(
 
 	private fun isOnServerOrigin(url: String): Boolean =
 		runCatching { URI(url).isSameOriginAs(URI(api.baseUrl)) }.getOrDefault(false)
+
+	fun openUploadedItem(id: MediaUploadId, link: SirenLink) {
+		present(link, ReaderSheetPurpose.UploadedItem)
+		dismissUpload(id)
+	}
 
 	private fun present(link: SirenLink, purpose: ReaderSheetPurpose) {
 		val href = link.href ?: return

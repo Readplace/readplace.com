@@ -23,6 +23,7 @@ class ShareSheetHold(private val holdDuration: Duration) {
 			settled.join()
 			if (settled.isCancelled || waitsForDismissal) return@launch
 			delay(holdDuration)
+			if (waitsForDismissal) return@launch
 			if (claim.take()) ended.complete(Unit)
 		}
 		try {

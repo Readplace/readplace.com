@@ -4,6 +4,7 @@ import com.readplace.android.core.ApiError
 import com.readplace.android.core.OAuthError
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.SirenAction
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.StagedUpload
 import com.readplace.android.core.UploadEntry
 import com.readplace.android.core.UploadRefused
@@ -116,6 +117,7 @@ class SendMediaFile(
 			it.copy(
 				phase = MediaUploadPhase.SENDING,
 				selfHref = staged.selfHref,
+				itemHref = staged.itemHref,
 				confirmHref = staged.confirm.href,
 				confirmMethod = staged.confirm.method,
 				stagedAt = now(),
@@ -197,7 +199,7 @@ class SendMediaFile(
 		if (refused.status == 409 && refused.code == NOT_RECEIVED) {
 			val stagedAt = record.stagedAt
 			if (form != null && stagedAt != null && now() - stagedAt < FORM_LIFETIME_MILLIS) {
-				val held = StagedUpload(selfHref = checkNotNull(record.selfHref), content = form, confirm = confirmAction(record))
+				val held = StagedUpload(selfHref = checkNotNull(record.selfHref), itemHref = record.itemHref, content = form, confirm = confirmAction(record))
 				return send(record, held, checkNotNull(stageAction), stagedAgain)
 			}
 			return restageAndSend(record)
@@ -229,13 +231,34 @@ class SendMediaFile(
 		}
 	}
 
-	private fun accepted(id: MediaUploadId): MediaRunResult {
+	private suspend fun accepted(id: MediaUploadId): MediaRunResult {
+		val item = store.get(id)?.itemHref?.let { savedItem(it) }
 		store.update(id) {
-			it.copy(phase = MediaUploadPhase.DONE, confirmSentAt = null, failure = null, detail = null, canRetry = false, retryConfirmOnly = false)
+			it.copy(
+				phase = MediaUploadPhase.DONE,
+				confirmSentAt = null,
+				failure = null,
+				detail = null,
+				canRetry = false,
+				retryConfirmOnly = false,
+				openTitle = item?.title,
+				openHref = item?.href,
+			)
 		} ?: return MediaRunResult.Stopped
 		recordSave()
 		return MediaRunResult.Settled
 	}
+
+	private suspend fun savedItem(href: String): SirenLink? =
+		try {
+			api.uploadedItem(href)
+		} catch (_: ApiError) {
+			null
+		} catch (_: OAuthError) {
+			null
+		} catch (_: IOException) {
+			null
+		}
 
 	private suspend fun loadEntry(id: MediaUploadId): UploadEntry {
 		val href = reachServer(id) { api.loadReadlist() }.uploadHref

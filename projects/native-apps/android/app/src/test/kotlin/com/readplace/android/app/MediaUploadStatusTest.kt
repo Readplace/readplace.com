@@ -1,6 +1,7 @@
 package com.readplace.android.app
 
 import com.readplace.android.core.EnUsTranslations
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.media.MediaUploadFailure
 import com.readplace.android.core.media.MediaUploadId
@@ -90,8 +91,24 @@ class MediaUploadStatusTest {
 	@Test
 	fun `a saved upload says so`() {
 		assertEquals(
-			listOf(MediaUploadLine.Saved(MediaUploadId("a"), "a.mp3", "Saved")),
+			listOf(MediaUploadLine.Saved(MediaUploadId("a"), "a.mp3", "Saved", open = null)),
 			lines(record("a", MediaUploadPhase.DONE)),
+		)
+	}
+
+	@Test
+	fun `a saved upload with a link offers it with the server's title`() {
+		val saved = record("a", MediaUploadPhase.DONE).copy(openTitle = "Open it", openHref = "/queue/abc/view")
+		assertEquals(
+			listOf(
+				MediaUploadLine.Saved(
+					MediaUploadId("a"),
+					"a.mp3",
+					"Saved",
+					open = SirenLink(rel = listOf("related"), href = "/queue/abc/view", title = "Open it"),
+				),
+			),
+			lines(saved),
 		)
 	}
 

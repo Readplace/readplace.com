@@ -3,6 +3,7 @@ package com.readplace.android.app
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.media.MediaUploadId
 import com.readplace.android.pixel.Appearance
 import com.readplace.android.pixel.PIXEL_DEVICE
@@ -33,7 +34,12 @@ class MediaUploadRowPixelTest {
 		fraction = 0.4f,
 		more = "and 2 more",
 	)
-	private val saved = MediaUploadLine.Saved(id = MediaUploadId("saved"), fileName = "Dune.epub", text = "Saved")
+	private val saved = MediaUploadLine.Saved(id = MediaUploadId("saved"), fileName = "Dune.epub", text = "Saved", open = null)
+	private val openable = saved.copy(
+		id = MediaUploadId("openable"),
+		fileName = running.fileName,
+		open = SirenLink(rel = listOf("related"), href = "/queue/abc/view", title = "Open it"),
+	)
 	private val refused = MediaUploadLine.Failed(
 		id = MediaUploadId("refused"),
 		fileName = "talk.mp3",
@@ -49,7 +55,7 @@ class MediaUploadRowPixelTest {
 
 	private fun assertRows(name: String, appearance: Appearance, lines: List<MediaUploadLine>) {
 		val capture = compose.captureLeaf(appearance = appearance) {
-			Column { MediaUploadRows(lines = lines, onDismiss = {}, onTryAgain = {}) }
+			Column { MediaUploadRows(lines = lines, onDismiss = {}, onTryAgain = {}, onOpen = { _, _ -> }) }
 		}
 		assertMatchesBaseline(PixelCheckpoint(suite = "MediaUploadRowPixelTest", name = name, appearance = appearance, device = currentPixelDevice()), capture)
 	}
@@ -65,4 +71,10 @@ class MediaUploadRowPixelTest {
 
 	@Test
 	fun `settled uploads dark`() = assertRows("settled", Appearance.Dark, listOf(saved, refused, unreadable))
+
+	@Test
+	fun `saved upload with a link light`() = assertRows("saved-with-link", Appearance.Light, listOf(openable, saved))
+
+	@Test
+	fun `saved upload with a link dark`() = assertRows("saved-with-link", Appearance.Dark, listOf(openable, saved))
 }

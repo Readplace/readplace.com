@@ -1,6 +1,7 @@
 package com.readplace.android.share
 
 import com.readplace.android.core.EnUsTranslations
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenKey
 import com.readplace.android.core.TokenStorage
 import com.readplace.android.core.TokenStore
@@ -144,6 +145,19 @@ class SendSharedFileTest {
 		assertEquals(
 			"Readplace couldn't finish this upload. Share the file again.",
 			(view(start) as SharedFileView.Ended).status.message,
+		)
+	}
+
+	@Test
+	fun `a saved share offers the server's link`() {
+		val start = sender().start(book) as SharedFileStart.Scheduled
+		store.update(start.id) { it.copy(phase = MediaUploadPhase.DONE) }
+		assertNull((view(start) as SharedFileView.Ended).item)
+
+		store.update(start.id) { it.copy(openTitle = "Open it", openHref = "/queue/abc/view") }
+		assertEquals(
+			SirenLink(rel = listOf("related"), href = "/queue/abc/view", title = "Open it"),
+			(view(start) as SharedFileView.Ended).item,
 		)
 	}
 }

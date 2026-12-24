@@ -1,5 +1,6 @@
 package com.readplace.android.share
 
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenStore
 import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.Translations
@@ -44,7 +45,7 @@ class SendSharedFile(
 sealed interface SharedFileView {
 	data class Uploading(val fileName: String, val percent: Int?) : SharedFileView
 
-	data class Ended(val status: ShareStatusPresentation) : SharedFileView
+	data class Ended(val status: ShareStatusPresentation, val item: SirenLink?) : SharedFileView
 
 	companion object {
 		fun of(start: SharedFileStart, snapshot: MediaUploadSnapshot, translations: Translations): SharedFileView =
@@ -53,6 +54,7 @@ sealed interface SharedFileView {
 				SharedFileStart.NotLoggedIn -> warning(translations.text(TranslationKey.SHARE_FILE_NOT_SIGNED_IN), ShareStatusIcon.PERSON_ALERT)
 				is SharedFileStart.StorageUnavailable -> Ended(
 					ShareStatusPresentation.of(SaveSharedOutcome.StorageUnavailable(start.reason), translations),
+					item = null,
 				)
 				SharedFileStart.NotScheduled, SharedFileStart.Gone -> failed(MediaUploadFailure.SHARE_AGAIN, null, translations)
 			}
@@ -68,6 +70,7 @@ sealed interface SharedFileView {
 						icon = ShareStatusIcon.CHECKMARK,
 						tone = ShareStatusTone.SUCCESS,
 					),
+					item = record.openLink,
 				)
 				MediaUploadPhase.FAILED -> failed(record.failure ?: MediaUploadFailure.SHARE_AGAIN, record.detail, translations)
 				else -> Uploading(record.fileName, MediaUploadText.percent(record, snapshot.sent[id]))
@@ -86,9 +89,10 @@ sealed interface SharedFileView {
 						ShareStatusTone.ERROR
 					},
 				),
+				item = null,
 			)
 
 		private fun warning(message: String, icon: ShareStatusIcon): SharedFileView =
-			Ended(ShareStatusPresentation(message = message, subtitle = null, icon = icon, tone = ShareStatusTone.WARNING))
+			Ended(ShareStatusPresentation(message = message, subtitle = null, icon = icon, tone = ShareStatusTone.WARNING), item = null)
 	}
 }

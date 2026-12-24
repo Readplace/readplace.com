@@ -602,6 +602,12 @@ class ReadplaceApi(
 		}
 	}
 
+	suspend fun uploadedItem(href: String): SirenLink? {
+		val answer = send(Request.Builder().url(absoluteUrl(href)).get().build(), followRedirects = false)
+		if (answer.status != 200) return null
+		return jsonElementOf(answer.body)?.let(MediaUploadDecoding::uploadedItem)
+	}
+
 	private fun uploadRefused(answer: Answer): UploadRefused {
 		val properties = (jsonElementOf(answer.body) as? JsonObject)?.get("properties") as? JsonObject
 		val error = jsonElementOf(answer.body)?.let { SirenDecoding.errorBody(it) }?.properties

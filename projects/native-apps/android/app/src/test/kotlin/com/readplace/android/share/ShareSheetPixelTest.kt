@@ -67,6 +67,7 @@ class ShareSheetPixelTest {
 					icon = ShareStatusIcon.CHECKMARK,
 					tone = ShareStatusTone.SUCCESS,
 				),
+				item = null,
 			)
 		}
 
@@ -79,6 +80,7 @@ class ShareSheetPixelTest {
 					icon = ShareStatusIcon.WARNING_TRIANGLE,
 					tone = ShareStatusTone.WARNING,
 				),
+				item = null,
 			)
 		}
 

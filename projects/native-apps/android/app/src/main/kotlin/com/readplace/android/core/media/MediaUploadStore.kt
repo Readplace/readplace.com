@@ -1,5 +1,6 @@
 package com.readplace.android.core.media
 
+import com.readplace.android.core.SirenLink
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +42,7 @@ data class MediaUploadRecord(
 	val phase: MediaUploadPhase = MediaUploadPhase.WAITING,
 	val scheduled: Boolean = false,
 	val selfHref: String? = null,
+	val itemHref: String? = null,
 	val confirmHref: String? = null,
 	val confirmMethod: String? = null,
 	val stagedAt: Long? = null,
@@ -51,9 +53,12 @@ data class MediaUploadRecord(
 	val detail: String? = null,
 	val canRetry: Boolean = false,
 	val retryConfirmOnly: Boolean = false,
+	val openTitle: String? = null,
+	val openHref: String? = null,
 	val createdAt: Long,
 ) {
 	val isStaged: Boolean get() = selfHref != null && confirmHref != null
+	val openLink: SirenLink? get() = openHref?.let { SirenLink(rel = listOf("related"), href = it, title = openTitle) }
 	val isSettled: Boolean get() = phase == MediaUploadPhase.DONE || phase == MediaUploadPhase.FAILED
 }
 

@@ -6469,7 +6469,7 @@ class ReadingListViewModelTest {
 		runCurrent()
 
 		assertEquals("the saved upload re-reads the first page once, however often its record changes", 2, firstPageReads())
-		assertEquals(listOf(MediaUploadLine.Saved(running.id, "talk.mp3", "Saved")), viewModel.state.value.mediaUploads)
+		assertEquals(listOf(MediaUploadLine.Saved(running.id, "talk.mp3", "Saved", open = null)), viewModel.state.value.mediaUploads)
 	}
 
 	@Test
@@ -6525,5 +6525,25 @@ class ReadingListViewModelTest {
 		const val READER_B = "https://readplace.com/read/b?platform=android"
 		val ARTICLE_A = ReaderPresentation(readerUrl = READER_A, articleId = "a", purpose = ReaderSheetPurpose.Article)
 		val ARTICLE_B = ReaderPresentation(readerUrl = READER_B, articleId = "b", purpose = ReaderSheetPurpose.Article)
+	}
+
+	@Test
+	fun `a saved upload's link opens in the sheet as its item and takes the row away`() = runTest {
+		val uploads = MediaUploadStore(folder.newFolder())
+		val saved = uploads.saved()
+		val viewModel = viewModel(uploads = uploads)
+		val link = SirenLink(rel = listOf("related"), href = "/queue/abc/view", title = "Open it")
+
+		viewModel.openUploadedItem(saved.id, link)
+
+		val presentation = checkNotNull(viewModel.state.value.readerPresentation)
+		assertEquals("${server.baseUrl}/queue/abc/view?shell=app", presentation.readerUrl)
+		assertEquals(ReaderSheetPurpose.UploadedItem, presentation.purpose)
+		assertNull(presentation.articleId)
+		assertEquals(
+			ReaderNavigationDecision.Allow,
+			presentation.decideNavigation(presentation.readerUrl, true, false, null),
+		)
+		assertTrue(uploads.records.isEmpty())
 	}
 }

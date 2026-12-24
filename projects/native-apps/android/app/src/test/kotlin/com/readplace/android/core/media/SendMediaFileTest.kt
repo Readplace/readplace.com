@@ -8,11 +8,13 @@ import com.readplace.android.core.AccessToken
 import com.readplace.android.core.NativeCleartextPolicy
 import com.readplace.android.core.OAuthTokens
 import com.readplace.android.core.RefreshToken
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -63,6 +65,7 @@ class SendMediaFileTest {
 	private inner class Scenario {
 		val confirms = mutableListOf(Stub.redirect("/queue"))
 		val states = mutableListOf<Stub>()
+		val items = mutableListOf<Stub>()
 		val stores = mutableListOf(Stub(201))
 		val collections = mutableListOf(Stub.json(200, MediaUploadFixtures.collection()))
 		val entries = mutableListOf(Stub.json(200, MediaUploadFixtures.entry()))
@@ -96,6 +99,7 @@ class SendMediaFileTest {
 					Stub.json(200, MediaUploadFixtures.staged("u${staged.incrementAndGet()}", storageUrl = "${storage.baseUrl}/bucket"))
 				}
 				record.path.endsWith("/received") -> onConfirm().let { confirmGate?.holding(next(confirms)) ?: next(confirms) }
+				record.path.endsWith("/item") -> next(items)
 				record.path.startsWith("/upload/") -> next(states)
 				else -> Stub.json(404, "{}")
 			}
@@ -916,5 +920,108 @@ class SendMediaFileTest {
 		assertTrue(store.records.isEmpty())
 		assertTrue(folder.root.resolve("media-uploads").listFiles().orEmpty().isEmpty())
 		assertEquals(0, saves)
+	}
+
+	private fun stagedWithItem(itemHref: String): Stub =
+		Stub.json(200, MediaUploadFixtures.staged("u1", storageUrl = "${storage.baseUrl}/bucket", itemHref = itemHref))
+
+	@Test
+	fun `a saved upload keeps the link the server gives for its item`() = runTest {
+		val scenario = Scenario()
+		scenario.stages += stagedWithItem("/upload/u1/item")
+		scenario.items += Stub.json(200, MediaUploadFixtures.uploadedItem("u1"))
+		scenario.install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertEquals(
+			listOf("GET /", "GET /upload", "POST /upload", "POST /upload/u1/received", "GET /upload/u1/item"),
+			readplace.records.map { "${it.method} ${it.path}" },
+		)
+		assertEquals(SirenLink(rel = listOf("related"), href = "/queue/abc/view", title = "Open it"), store.get(record.id)!!.openLink)
+	}
+
+	@Test
+	fun `a saved upload is shown as saved only once its link is known`() = runTest {
+		val scenario = Scenario()
+		scenario.stages += stagedWithItem("/upload/u1/item")
+		scenario.items += Stub.json(200, MediaUploadFixtures.uploadedItem("u1"))
+		scenario.install()
+		val record = newRecord()
+		val linksWhenDone = mutableListOf<SirenLink?>()
+		val watching = launch(UnconfinedTestDispatcher(testScheduler)) {
+			store.snapshots.collect { snapshot ->
+				snapshot.records.filter { it.phase == MediaUploadPhase.DONE }.forEach { linksWhenDone += it.openLink }
+			}
+		}
+
+		sender().run(record.id)
+		watching.cancel()
+
+		assertEquals(listOf("Open it"), linksWhenDone.map { it?.title }.distinct())
+	}
+
+	@Test
+	fun `a lost confirm the server says is saved keeps its item's link too`() = runTest {
+		val scenario = Scenario()
+		scenario.states += Stub.redirect("/queue")
+		scenario.items += Stub.json(200, MediaUploadFixtures.uploadedItem("u0"))
+		scenario.install()
+		val record = stagedRecord(MediaUploadPhase.CONFIRMING, confirmSentAt = 0)
+		store.update(record.id) { it.copy(itemHref = "/upload/u0/item") }
+
+		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertEquals("Open it", store.get(record.id)!!.openLink?.title)
+	}
+
+	@Test
+	fun `a saved upload whose item cannot be read is saved without a link`() = runTest {
+		for ((itemHref, answer) in listOf(
+			"/upload/u1/item" to Stub.json(500, "{}"),
+			"/upload/u1/item" to Stub.json(200, MediaUploadFixtures.staged("u1", storageUrl = "unused")),
+			"/upload/u1/item" to Stub.json(200, "not json"),
+			"mailto:u1" to Stub.json(200, MediaUploadFixtures.uploadedItem("u1")),
+			"http://127.0.0.1:1/upload/u1/item" to Stub.json(200, MediaUploadFixtures.uploadedItem("u1")),
+		)) {
+			val scenario = Scenario()
+			scenario.stages += stagedWithItem(itemHref)
+			scenario.items += answer
+			scenario.install()
+			val record = newRecord()
+
+			assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+			assertEquals(MediaUploadPhase.DONE, phaseOf(record))
+			assertNull(store.get(record.id)!!.openLink)
+		}
+		assertEquals(5, saves)
+	}
+
+	@Test
+	fun `a session that cannot be refreshed leaves a saved upload saved, without a link`() = runTest {
+		val scenario = Scenario()
+		scenario.stages += stagedWithItem("/upload/u1/item")
+		scenario.items += Stub.json(401, "{}")
+		scenario.tokenAnswer = Stub.json(503, "{}")
+		scenario.install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertEquals(MediaUploadPhase.DONE, phaseOf(record))
+		assertNull(store.get(record.id)!!.openLink)
+	}
+
+	@Test
+	fun `a server without the link is not asked`() = runTest {
+		Scenario().install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertTrue(readplace.records.none { it.path.endsWith("/item") })
+		assertNull(store.get(record.id)!!.openLink)
 	}
 }

@@ -172,4 +172,21 @@ class ShareSheetHoldTest {
 	fun `a tap before any hold is running does nothing`() {
 		ShareSheetHold(holdDuration = 3.seconds).end()
 	}
+
+	@Test
+	fun `a card that gains a link while it is held waits for the reader`() = runTest {
+		val hold = ShareSheetHold(holdDuration = 3.seconds)
+		val settled = launch {}
+		val sheet = launch { hold.untilSettledAndRead(settled) }
+		advanceTimeBy(2_000)
+
+		hold.waitsForDismissal = true
+		advanceTimeBy(60_000)
+		runCurrent()
+		assertTrue("the card stays up past its three seconds", sheet.isActive)
+
+		hold.end()
+		runCurrent()
+		assertFalse("the reader's tap closes it", sheet.isActive)
+	}
 }

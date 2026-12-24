@@ -348,6 +348,7 @@ fun ReadingListScreen(
 					lines = state.mediaUploads,
 					onDismiss = viewModel::dismissUpload,
 					onTryAgain = viewModel::tryUploadAgain,
+					onOpen = viewModel::openUploadedItem,
 				)
 				PullToRefreshBox(
 					isRefreshing = isRefreshing,
