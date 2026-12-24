@@ -7289,6 +7289,144 @@ class ReadingListViewModelTest {
 		assertEquals(before, server.records.size)
 	}
 
+	@Test
+	fun `a redirected next adds its unseen rows`() = runTest {
+		val second = "${WeekendReadlist.SEARCHED}&page=2"
+		server.handle(
+			WeekendReadlist(
+				mapOf(
+					"${WeekendReadlist.SEARCHED}&at=2026-12-24T09%3A00%3A00.000Z&page=3" to { Stub.redirect(to = second) },
+					second to { WeekendReadlist.page(second, ids = listOf("m4", "m5", "m6"), isLast = true) },
+				),
+			),
+		)
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+
+		viewModel.loadMore()
+		viewModel.loadMore()
+
+		assertEquals(listOf("m1", "m2", "m3", "m4", "m5", "m6") to false, viewModel.articleIds to viewModel.state.value.hasMore)
+	}
+
+	@Test
+	fun `a page that adds no row still loads its next`() = runTest {
+		val second = "${WeekendReadlist.SEARCHED}&at=2026-12-24T09%3A00%3A00.000Z&page=2"
+		server.handle(WeekendReadlist(mapOf(second to { WeekendReadlist.page(second, ids = listOf("m1", "m2")) })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+		val first = viewModel.state.value.footerIdentity
+
+		viewModel.loadMore()
+		val repeated = viewModel.state.value.footerIdentity
+		viewModel.loadMore()
+
+		assertEquals(false, first == repeated)
+		assertEquals(listOf("m1", "m2", "m5"), viewModel.articleIds)
+	}
+
+	private suspend fun ReadingListViewModel.openThreeResultPages() {
+		loadIfNeeded()
+		search("rust")
+		loadMore()
+		loadMore()
+	}
+
+	@Test
+	fun `closing an article keeps three pages`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.openThreeResultPages()
+
+		viewModel.openReader(viewModel.state.value.articles.last())
+		viewModel.closeReader()
+		viewModel.handleWebSheetDismissal()
+
+		assertEquals(listOf("m1", "m2", "m3", "m4", "m5"), viewModel.articleIds)
+		assertEquals("rust", viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `returning deep in results sends nothing`() = runTest {
+		server.handle(WeekendReadlist())
+		val unseen = UnseenSave(folder.newFolder())
+		val viewModel = viewModel(unseenSave = unseen)
+		viewModel.openThreeResultPages()
+		val before = server.records.size
+
+		viewModel.handleForeground()
+		val afterAReturn = server.records.size
+		unseen.record()
+		viewModel.handleForeground()
+		val afterASave = server.records.drop(before).map { it.target }
+
+		assertEquals(before, afterAReturn)
+		assertEquals(listOf(WeekendReadlist.SEARCHED), afterASave)
+		assertEquals(listOf("m1", "m2"), viewModel.articleIds)
+	}
+
+	@Test
+	fun `an offline search shows the failure`() = runTest {
+		server.handle(WeekendReadlist())
+		val network = OfflineSwitch()
+		val viewModel = viewModel(network = network)
+		viewModel.loadIfNeeded()
+		viewModel.refresh()
+		network.down = true
+
+		viewModel.search("rust")
+
+		assertEquals(listOf("a1", "a2") to false, viewModel.articleIds to viewModel.state.value.isOffline)
+		assertEquals(ReplacementSource.Search, viewModel.state.value.replacementFailure?.source)
+	}
+
+	@Test
+	fun `an offline relaunch shows the plain list until a live page enables the controls`() = runTest {
+		server.handle(WeekendReadlist())
+		val network = OfflineSwitch()
+		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
+		val snapshot = OfflineReadlistSnapshot(folder.newFolder(), StandardTestDispatcher(testScheduler), now = { Instant.EPOCH }, diagnostics = {})
+		val before = viewModel(network = network, lastViewed = lastViewed, snapshot = snapshot)
+		before.loadIfNeeded()
+		before.selectSort(before.sort("Oldest first"))
+		before.refresh()
+		before.search("rust")
+		network.down = true
+
+		val relaunched = viewModel(network = network, lastViewed = lastViewed, snapshot = snapshot)
+		relaunched.loadIfNeeded()
+		val offline = relaunched.state.value
+		network.down = false
+		relaunched.loadMore()
+
+		assertEquals(listOf("a1", "a2") to "Oldest first", offline.articles.map { it.id } to offline.sortChoices.single { it.isCurrent }.label)
+		assertEquals(
+			listOf(true to false, "" to false),
+			listOf(offline.isOffline to SearchControl.of(offline)?.isEnabled, SearchControl.of(offline)?.text to FiltersControl.of(offline, EnUsTranslations)?.isEnabled),
+		)
+		assertEquals(listOf("a1", "a2", "a3", "a4") to true, relaunched.articleIds to SearchControl.of(relaunched.state.value)?.isEnabled)
+	}
+
+	@Test
+	fun `a refresh of the no-match screen enables the controls`() = runTest {
+		server.handle(WeekendReadlist())
+		val network = OfflineSwitch()
+		val viewModel = viewModel(network = network)
+		viewModel.loadIfNeeded()
+		viewModel.search(WeekendReadlist.NOTHING)
+		network.down = true
+		viewModel.refresh()
+		val offline = viewModel.state.value
+		network.down = false
+
+		viewModel.refresh()
+
+		assertEquals(ListBody.NoMatch("No matching articles") to false, ListBody.of(offline) to offline.canReplaceList)
+		assertEquals(ListBody.NoMatch("No matching articles") to true, ListBody.of(viewModel.state.value) to viewModel.state.value.canReplaceList)
+	}
+
 	private object Fixtures {
 		const val LOCKED_MESSAGE = "Your account is locked because your email was never verified. " +
 			"Email <a href='mailto:readplace+verification@readplace.com'>readplace+verification@readplace.com</a> to restore access."

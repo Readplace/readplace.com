@@ -23,7 +23,7 @@ class WeekendReadlist(private val answers: Map<String, (Record) -> Stub> = empty
 		private const val AT = "at=2026-12-24T09%3A00%3A00.000Z"
 		private val APPLIED = listOf("q", "time", "saved")
 
-		fun page(target: String, home: String = WEEKEND, ids: List<String>? = null, actions: String? = null): Stub {
+		fun page(target: String, home: String = WEEKEND, ids: List<String>? = null, actions: String? = null, isLast: Boolean = false): Stub {
 			val asked = "https://readplace.test$target".toHttpUrl()
 			val query = asked.queryParameter("q")
 			val hasFilters = asked.queryParameterValues("time").isNotEmpty() || asked.queryParameterValues("saved").isNotEmpty()
@@ -39,7 +39,7 @@ class WeekendReadlist(private val answers: Map<String, (Record) -> Stub> = empty
 			val list = asked.keeping("readlist", "queue", "scope").with("status" to status)
 			val found = asked.adding(list, listOf("order", "find") + APPLIED)
 			val plainList = asked.keeping("readlist", "queue", "scope")
-			val next = if (number < 3 && query != NOTHING) """, { "rel": ["next"], "href": "${found.target}&$AT&page=${number + 1}" }""" else ""
+			val next = if (number < 3 && query != NOTHING && !isLast) """, { "rel": ["next"], "href": "${found.target}&$AT&page=${number + 1}" }""" else ""
 			return Stub.json(
 				200,
 				"""
