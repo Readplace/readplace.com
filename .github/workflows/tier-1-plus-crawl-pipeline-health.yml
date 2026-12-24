@@ -92,7 +92,7 @@ jobs:
             const body = [
               marker,
               '',
-              'The Tier 1+ crawl pipeline canary failed. Inspect the failing source and archive-health-evidence artifact: archive saves require their own fresh comparison evidence, so retained reader content alone cannot prove archive health. Close this issue once resolved.',
+              'The Tier 1+ crawl pipeline canary failed. Inspect the failing source and archive-health-evidence artifact: archive saves are judged on what the reader is shown, and a `capture-missed` outcome there means the archive itself did not serve its copy. Close this issue once resolved.',
               '',
               '## Context',
               `- **Run**: ${runUrl}`,

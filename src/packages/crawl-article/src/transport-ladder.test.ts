@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { documentLandingPageFailure, rejectDocumentLandingPage } from "./document-landing-page";
 import { withResolvedUrl } from "./follow-redirects";
 import { createCrawlBudget } from "./crawl-budget";
@@ -536,6 +537,29 @@ it("does not hide an unknown failure behind a later block response after receivi
 		{ name: "curl", maxRunMs: 30, fetch: async () => { throw new Error("programming failure"); } },
 	], []);
 	await expect(ladder("https://example.com", { headers: {}, budget: budgetOf(500) })).rejects.toMatchObject({ retryDisposition: "unclassified" });
+});
+
+it("keeps the 429 readable on its failure when HTTP/2 refuses to negotiate and curl rejects the certificate chain", async () => {
+	const alpnRefused = Object.assign(new Error("The pending stream has been canceled (caused by: SSL routines:tls_parse_stoc_alpn:bad extension)"), {
+		code: "ERR_HTTP2_STREAM_CANCEL",
+		cause: Object.assign(new Error("SSL routines:tls_parse_stoc_alpn:bad extension"), { code: "ERR_SSL_BAD_EXTENSION", library: "SSL routines", reason: "bad extension" }),
+	});
+	const untrustedChain = new CurlFetchFailure({
+		url: "https://publisher.example/report.pdf",
+		error: Object.assign(new Error("curl: (60) SSL certificate problem: self signed certificate in certificate chain"), { code: 60 }),
+	});
+	const ladder = ladderOf([
+		{ name: "primary", maxRunMs: 50, fetch: answers(429, "slow down") },
+		{ name: "h2", maxRunMs: 20, fetch: async () => { throw alpnRefused; } },
+		{ name: "curl", maxRunMs: 30, fetch: async () => { throw untrustedChain; } },
+	], []);
+
+	const failure = await ladder("https://publisher.example/report.pdf", { headers: {}, budget: budgetOf(500) }).catch((error: unknown) => error);
+
+	assert(failure instanceof TransportLadderFailure, "the ladder rejects with its typed failure");
+	expect(failure.cause).toBe(untrustedChain);
+	expect(failure.escalatedResponse?.status).toBe(429);
+	expect(await failure.escalatedResponse?.text()).toBe("slow down");
 });
 
 it("marks a non-Error exhausted rejection unclassified", async () => {

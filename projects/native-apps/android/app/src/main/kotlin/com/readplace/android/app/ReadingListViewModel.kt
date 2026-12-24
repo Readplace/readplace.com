@@ -8,6 +8,7 @@ import com.readplace.android.core.ArticleProcessing
 import com.readplace.android.core.DownloadedVersions
 import com.readplace.android.core.FilterDraft
 import com.readplace.android.core.FindArticles
+import com.readplace.android.app.UploadRecoveryNavigation.isSameOriginAs
 import com.readplace.android.core.Href
 import com.readplace.android.core.LastViewedReadlist
 import com.readplace.android.core.OfflineDownloadManifest
@@ -17,6 +18,7 @@ import com.readplace.android.core.OfflineReaderPages
 import com.readplace.android.core.OfflineReading
 import com.readplace.android.core.OfflineReadlistSnapshot
 import com.readplace.android.core.Readlist
+import com.readplace.android.core.ReadlistDestination
 import com.readplace.android.core.ReadlistPage
 import com.readplace.android.core.ReadlistQuery
 import com.readplace.android.core.ReadlistSort
@@ -56,6 +58,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.net.URI
 import java.time.Instant
 
 /**
@@ -154,6 +157,10 @@ data class ReadingListState(
 	private val currentReadlist: Readlist? get() = readlists.firstOrNull { it.matches(listOfNotNull(selectedReadlistHref)) }
 	val currentReadlistLabel: String? get() = currentReadlist?.label
 	val currentReadlistDescription: String? get() = currentReadlist?.description
+	val settingsDestinations: List<ReadlistDestination>
+		get() = currentReadlist?.takeUnless { isOffline }
+			?.let { listOfNotNull(it.preferences, it.integrations, it.createReadlist) }
+			.orEmpty()
 
 	/** The switcher menu, built only from advertised readlists — a stale stored share
 	 * destination the server no longer lists produces no item. */
@@ -194,13 +201,26 @@ data class ReaderPresentation(
 ) {
 	val id: String get() = articleId ?: readerUrl
 
-	fun decideNavigation(url: String, isMainFrame: Boolean, isLinkActivated: Boolean, currentUrl: String?): ReaderNavigationDecision =
+	fun decideNavigation(
+		url: String,
+		isMainFrame: Boolean,
+		isLinkActivated: Boolean,
+		isRedirect: Boolean,
+		currentUrl: String?,
+	): ReaderNavigationDecision =
 		when (purpose) {
 			ReaderSheetPurpose.UploadRecovery -> UploadRecoveryNavigation.decide(
 				start = readerUrl,
 				url = url,
 				isMainFrame = isMainFrame,
 				isLinkActivated = isLinkActivated,
+				currentUrl = currentUrl,
+			)
+			ReaderSheetPurpose.Settings -> SettingsNavigation.decide(
+				start = readerUrl,
+				url = url,
+				isMainFrame = isMainFrame,
+				isLinkActivated = isLinkActivated && !isRedirect,
 				currentUrl = currentUrl,
 			)
 			ReaderSheetPurpose.Article, ReaderSheetPurpose.Page ->
@@ -214,6 +234,8 @@ sealed interface ReaderSheetPurpose {
 	data object Page : ReaderSheetPurpose
 
 	data object UploadRecovery : ReaderSheetPurpose
+
+	data object Settings : ReaderSheetPurpose
 }
 
 /**
@@ -1155,9 +1177,21 @@ class ReadingListViewModel(
 		present(link, ReaderSheetPurpose.UploadRecovery)
 	}
 
+	fun openSettings(destination: ReadlistDestination) {
+		val url = Href.resolve(destination.href, api.baseUrl) ?: return
+		if (isOnServerOrigin(url)) presentInShell(url, ReaderSheetPurpose.Settings)
+	}
+
+	private fun isOnServerOrigin(url: String): Boolean =
+		runCatching { URI(url).isSameOriginAs(URI(api.baseUrl)) }.getOrDefault(false)
+
 	private fun present(link: SirenLink, purpose: ReaderSheetPurpose) {
 		val href = link.href ?: return
 		val url = Href.resolve(href, api.baseUrl) ?: return
+		presentInShell(url, purpose)
+	}
+
+	private fun presentInShell(url: String, purpose: ReaderSheetPurpose) {
 		val shellUrl = Href.appending(url, AppConfig.APP_SHELL_QUERY_NAME, AppConfig.APP_SHELL_QUERY_VALUE)
 		mutate { it.copy(readerPresentation = ReaderPresentation(shellUrl, articleId = null, purpose = purpose)) }
 	}
@@ -1342,8 +1376,9 @@ class ReadingListViewModel(
 		}
 	}
 
-	fun readerLoadChanged(readerUrl: String, phase: ReaderLoadPhase, cacheMode: ReaderCacheMode) {
-		if (ReaderLoad.confirmsStoredCopy(phase = phase, cacheMode = cacheMode)) scope.launch { readerCopy.record(readerUrl) }
+	fun readerLoadChanged(presentation: ReaderPresentation, phase: ReaderLoadPhase, cacheMode: ReaderCacheMode) {
+		if (presentation.purpose == ReaderSheetPurpose.Settings) return
+		if (ReaderLoad.confirmsStoredCopy(phase = phase, cacheMode = cacheMode)) scope.launch { readerCopy.record(presentation.readerUrl) }
 	}
 
 	/**

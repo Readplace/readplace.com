@@ -177,7 +177,7 @@ describe("POST /queue/queues", () => {
 		expect(picked.querySelector(".readlist-empty__title")?.textContent).toBe("Nothing saved yet");
 		expect(emptyActionKeys(picked)).toEqual(["install"]);
 		const all = parse((await agent.get("/queue")).text);
-		expect(all.querySelector(".readlist__heading p")?.textContent).toBe("Every save is here, including newsletter links and imports");
+		expect(all.querySelector(".readlist__heading p")?.textContent).toBe("New saves land here, including newsletter links and imports");
 		expect(named.querySelector(".readlist__heading")).toBeNull();
 	});
 
@@ -299,7 +299,7 @@ describe("POST /queue/queues", () => {
 		expect(answers).toEqual([
 			{ ...refused, value: "   ", error: tooLong },
 			{ ...refused, value: "a".repeat(READLIST_LABEL_MAX_LENGTH + 1), error: tooLong },
-			{ ...refused, value: "All", error: "Pick a name other than All, the readlist that holds every save." },
+			{ ...refused, value: "All", error: "Pick a name other than All, the readlist every new save goes to." },
 			{ ...refused, value: "finance", error: "You already have a readlist with that name, so pick another one." },
 		]);
 		expect(queueLabels(parse((await agent.get("/queue")).text))).toEqual(["Hand Picked", "All", "Finance"]);

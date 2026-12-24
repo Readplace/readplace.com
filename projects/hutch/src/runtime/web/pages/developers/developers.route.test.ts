@@ -4,6 +4,7 @@ import { JSDOM } from "jsdom";
 import request from "supertest";
 import { SAMPLE_TEXT, discover, saveArticle } from "@packages/api-samples";
 import { MinutesSchema } from "@packages/domain/article";
+import { READLIST_MAX_PER_USER } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import { SUPPORTED_CLIENTS } from "@packages/supported-clients";
 import { useTestServer } from "../../../test-app";
@@ -592,6 +593,7 @@ describe("/developers copy", () => {
 				"A refused save-content answers 422 with an error entity and a fallback save-article action that saves the link alone. The codes are invalid-save-content, capture-not-allowed, unsupported-media-type, content-too-large, upload-not-found and not-a-pdf, which save-uploaded-content answers when the uploaded file isn't a PDF. capture-not-allowed, for a URL that isn't an article, and unsupported-media-type come only from a request that sends size or completes an upload. With the bytes in content, the same cases answer 201 and save the link alone.",
 			redirects:
 				"Follow every redirect yourself, sending the token and the Accept header again. Some HTTP clients drop Authorization when they follow a redirect, and the API then answers 401.",
+			"readlist-definition": `A readlist is a named list of the reader's articles. Every new save goes to All, and the reader can create up to ${READLIST_MAX_PER_USER} named readlists besides it.`,
 			"field-limits":
 				"Each action also states its limits in its fields, as maxItems, maxBytes and maxRequestBytes, Readplace's own additions to Siren's fields. Read them from the answer rather than hard-coding these numbers.",
 			"find-articles":

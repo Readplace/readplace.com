@@ -134,7 +134,7 @@ describe("renderMoveDialogs", () => {
 
 		expect(textOf(panel, ".confirm-popover__title")).toBe("Add to a readlist");
 		expect(textOf(panel, ".confirm-popover__body")).toBe(
-			"Choose a readlist for this article. It also stays in All, which keeps everything you save.",
+			"Choose a readlist for this article. It also stays in All.",
 		);
 		expect(textOf(panel, "[data-test-action='move-confirm']")).toBe("Add");
 	});
@@ -365,7 +365,7 @@ describe("renderMoveDialogs", () => {
 					"/queue/abc123/move?queue=ideas-inspiration&utm_source=queue-card&utm_medium=internal&utm_content=create-and-move",
 				from: IDEAS,
 				value: "All",
-				error: "Pick a name other than All, the readlist that holds every save.",
+				error: "Pick a name other than All, the readlist every new save goes to.",
 			}),
 		);
 
@@ -383,7 +383,7 @@ describe("renderMoveDialogs", () => {
 		expect(shape(refusedForm)).toEqual(shape(dialogForm));
 		expect(refusedForm.querySelector("input[name='label']")?.getAttribute("value")).toBe("All");
 		expect(textOf(refusedForm, "[data-dialog-form-error]")).toBe(
-			"Pick a name other than All, the readlist that holds every save.",
+			"Pick a name other than All, the readlist every new save goes to.",
 		);
 	});
 });

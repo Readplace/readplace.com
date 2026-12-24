@@ -472,7 +472,7 @@ test.describe("Creating a readlist from the rail", () => {
 		const dialog = page.locator(`${CREATE_POPOVER}:popover-open`);
 		const field = dialog.locator(CREATE_INPUT);
 		await expect(dialog.locator(CREATE_ERROR)).toHaveText(
-			"Pick a name other than All, the readlist that holds every save.",
+			"Pick a name other than All, the readlist every new save goes to.",
 		);
 		await expect(field).toHaveValue("All");
 		await expect(field).toHaveAttribute("aria-invalid", "true");

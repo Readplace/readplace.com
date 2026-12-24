@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { initArchiveHealthClient } from "./archive-health-client";
+import { NON_BOT_READER_USER_AGENT, initArchiveHealthClient } from "./archive-health-client";
 
 const LOGIN = '<form method="POST" action="/login?source=canary" data-test-form="login"><input type="hidden" name="csrf" value="token"></form>';
 const SAVE = '<form method="POST" action="/queue/save?source=canary" data-test-form="save-article"></form>';
@@ -135,6 +135,12 @@ it("checks the original card identity and rejects duplicate original cards", asy
 	const { client } = clientFor([new Response(card), new Response(card + card)]);
 	expect(await client.findOnlyCard("https://example.com/article")).toBe("original-card");
 	await expect(client.findOnlyCard("https://example.com/article")).rejects.toThrow("at most one");
+});
+
+it("loads the queue as a non-bot reader, because a bot's view never starts the second crawl", async () => {
+	const { client, calls } = clientFor([new Response("<main></main>")]);
+	await client.findOnlyCard("https://example.com/article");
+	expect(calls[0]).toMatchObject({ url: "https://readplace.example/queue", init: { headers: { "user-agent": NON_BOT_READER_USER_AGENT } } });
 });
 
 it("cannot satisfy original identity with an old card keyed on the archive URL", async () => {

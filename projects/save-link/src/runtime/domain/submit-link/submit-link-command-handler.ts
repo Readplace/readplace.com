@@ -47,7 +47,7 @@ import type { AdoptCanonicalIdentity } from "../save-link/adopt-canonical-identi
 import type { UpdateFetchTimestamp } from "../save-link/update-fetch-timestamp-handler";
 import { ClassifiedCrawlError, initSaveLinkWork, logRecordFailure } from "../save-link/save-link-work";
 import { initCrawlArchiveCapture } from "../save-link/crawl-archive-capture";
-import { withUnavailableCaptureRetry } from "../save-link/retry-unavailable-capture";
+import { withRefusedConnectionRetry } from "../save-link/retry-refused-connection";
 import { initResolveWrapperTargetOnce, type ResolveWrapperTarget, type VerifyWrapperSource } from "@packages/save-article";
 import { initCrawlSaveCandidates } from "../save-link/crawl-save-candidates";
 import { SUBMIT_LINK_MAX_RECEIVE_COUNT } from "./max-receive-count";
@@ -127,7 +127,7 @@ export function initSubmitLinkCommandHandler(deps: {
 		});
 
 		const crawlArchiveCapture = initCrawlArchiveCapture({
-			crawlAndFinalizeArticle: withUnavailableCaptureRetry({ crawlAndFinalizeArticle: deps.crawlAndFinalizeArticle, delay: deps.delay, logger }),
+			crawlAndFinalizeArticle: withRefusedConnectionRetry({ crawlAndFinalizeArticle: deps.crawlAndFinalizeArticle, delay: deps.delay, logger }),
 			putTierSource: deps.putTierSource,
 			readTierSnapshot: deps.readTierSnapshot,
 			logCrawlOutcome: deps.logCrawlOutcome,

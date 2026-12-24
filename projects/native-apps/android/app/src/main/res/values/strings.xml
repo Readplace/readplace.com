@@ -45,7 +45,7 @@
   <string name="share_drop_title_unticked">Want shared article to drop here?</string>
   <string name="share_drop_explanation_locked">Articles always drop on %1$s. Reading one marks as read in all readlists.</string>
   <string name="offline_empty_list">You\'re offline. Your reading list will appear once you\'re back online.</string>
-  <string name="login_fallback_slogan">Your #1 AI-Powered Reading List.</string>
+  <string name="login_fallback_slogan">A warm, dependable place for your reading list.</string>
   <string name="error_auth_sign_in_page_did_not_open">Could not open the sign-in page. Please try again.</string>
   <string name="article_estimate_almost_there">Almost there…</string>
   <string name="article_saved_offline">Saved offline</string>

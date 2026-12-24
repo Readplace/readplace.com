@@ -525,6 +525,7 @@ export const enUS = {
 		findArticlesRows: "An action on a row of a search or filter answer redirects back to the same search and filters.",
 		pastLastSearch: "A search or filter answer redirects to its last page instead.",
 		findArticlesPaging: "Follow the next and previous page links exactly as given. They keep a saved-date filter measured from one moment on every page. Never build or edit a page link.",
+		readlistDefinition: "A readlist is a named list of the reader's articles. Every new save goes to All, and the reader can create up to {limit} named readlists besides it.",
 	},
 	exportLimitReached: {
 		title: "Export limit reached",

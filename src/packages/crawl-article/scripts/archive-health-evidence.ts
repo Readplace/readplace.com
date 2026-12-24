@@ -53,6 +53,15 @@ export type ArchiveHealthReport = {
 	selected: { id: string; kind: "live" | "wrapper" | "extension"; fresh: boolean; contentHash: string };
 };
 
+export type ArchiveCaptureMissedReport = {
+	label: string;
+	saveAttemptId: string;
+	originalUrl: string;
+	outcome: "capture-missed";
+	reason: string;
+	captureHttpStatus: number | undefined;
+};
+
 export function initArchiveHealthEvidence(deps: {
 	readEvaluation: (location: string) => Promise<string>;
 }) {
@@ -74,7 +83,7 @@ export function initArchiveHealthEvidence(deps: {
 		source: ArchiveSaveHealthSource;
 		saveAttemptId: string;
 		messages: readonly string[];
-	}): Promise<ArchiveHealthReport | undefined> => {
+	}): Promise<ArchiveHealthReport | ArchiveCaptureMissedReport | undefined> => {
 		const completion = findCompletion(input);
 		if (completion === undefined) return undefined;
 		const originalId = ArticleResourceUniqueId.parse(input.source.expectedDestinationUrl).value;
@@ -83,19 +92,28 @@ export function initArchiveHealthEvidence(deps: {
 			assert.equal(ArticleResourceUniqueId.parse(candidate.originalUrl).value, originalId, "judge considered a candidate for a different original");
 		}
 		const wrappers = completion.candidates.filter((candidate) => candidate.kind === "wrapper" && candidate.fresh);
-		assert.equal(wrappers.length, 1, "judge must consider this save's current wrapper response, including a CAPTCHA body (the capture fetch or its source verification failed)");
+		assert(wrappers.length <= 1, "judge must consider at most one current wrapper response for this save");
+		const captureMissed = (reason: string): ArchiveCaptureMissedReport => ({
+			label: input.source.label,
+			saveAttemptId: input.saveAttemptId,
+			originalUrl: input.source.expectedDestinationUrl,
+			outcome: "capture-missed",
+			reason,
+			captureHttpStatus: wrappers.at(0)?.httpStatus,
+		});
+		if (wrappers.length === 0) return captureMissed("the save fetched no archive response");
 		const wrapper = wrappers[0];
+		assert.equal(wrapper.sourceUrl, input.source.save.captureUrl, "save must fetch the requested capture; a calendar save must request the latest capture");
+		if (!wrapper.readable) return captureMissed("the archive answered without a readable article");
 		const audit = completion.audit;
 		assert(audit?.responseStatus === "completed", "judge must complete a valid comparison; rejected or invalid responses cannot make fallback health pass");
 		assert(audit.judgedCandidates.some((candidate) => candidate.id === wrapper.id && candidate.contentHash === wrapper.contentHash),
 			"current wrapper ID and body hash must be present in the actual judge request");
-		assert.equal(wrapper.sourceUrl, input.source.save.captureUrl, "save must fetch the requested capture; a calendar save must request the latest capture");
 		assert(wrapper.evaluationLocation, "current wrapper must provide its immutable evaluation artifact");
 		const evaluation = await deps.readEvaluation(wrapper.evaluationLocation);
 		assert.equal(createHash("sha256").update(evaluation).digest("hex"), wrapper.contentHash, "current wrapper artifact must match the body hash considered by the judge");
 		const expected = typeof input.source.expectedContent === "string" ? [input.source.expectedContent] : input.source.expectedContent;
 		const containsArticle = expected.every((text) => evaluation.includes(text));
-		assert(wrapper.readable, "fresh Wayback response is not a readable article; retained content cannot make archive health pass");
 		assert(containsArticle, "fresh Wayback artifact is missing expected article content");
 		assert(completion.outcome !== "no-readable", "judge found no readable article for this canary source");
 		const selected = completion.candidates.find((candidate) => candidate.id === completion.selectedCandidateId);
