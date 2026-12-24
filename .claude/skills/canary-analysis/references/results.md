@@ -554,3 +554,19 @@ The owner asked for the 310 keys and 6 patterns still in place to be judged agai
 - Five new rows no code could fix were ignored, so the list grew from 310 to 315: 3 addresses of one PDF on a hostname that does not exist, 1 mistyped hostname whose correct page is already readable, and 1 page of download links.
 
 The [final scan](https://github.com/Readplace/readplace.com/actions/runs/51524395100) opened [#1698](https://github.com/Readplace/readplace.com/issues/1698) with 3 rows and no ignored key. All 3 are blocked: rows 1 and 3 by a Cloudflare challenge, and row 2 by a government host that refuses connections from production and from a home connection. On rows 1 and 3 the direct render met the challenge, the residential render was skipped and the Web Unlocker failed. That is now two rows with one pattern. Changing the render order still needs a measurement across blocked runs. No actionable category remains.
+
+## 24 December 2026, the rows on #1698
+
+[#1698](https://github.com/Readplace/readplace.com/issues/1698) carried 3 rows, and a fourth failed while it was open. One recovered. The cause it shared had also put 17 articles on the ignore list, and 12 of those recovered. Shares use those 13 unique verified recoveries. Each article's text matches the page we received in full; the JAMA photo was not in that page.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Blocked page whose paid Web Unlocker fetch and render both waited without an answer: row 1, and 17 ignored articles | Yes. The recoveries came from recrawls | [b9cfde1](https://github.com/Readplace/readplace.com/commit/b9cfde1317ceceba6890d28e27d1ac9a396a2596), not reverted | These misses are per request: other pages of the same site loaded in the same minute. Nothing retried them, and earlier runs ignored them as refused on every route after one attempt. Row 1 recovered on its first recrawl. Of the 17, 9 recovered before the change was live and 3 on recrawls after it, without needing the extra try. The render now asks the unlocker once more in the same run. In production the extra try ran 12 times and got a page 3 times, each for an article that was already readable, so no recovery is credited to it. The longest run took 308 seconds of the 420 allowed. | 13 of 13 (100%), all full |
+
+- An answer is not repeated. Reuters refuses within seconds on every attempt, and a run against it still makes one unlocker render.
+- Of the 5 ignored articles that did not recover, 1 never got an answer, 1 got either silence or HTTP 403, 1 got the site's own outage notice, 1 got an index of archived copies and 1 is a PDF above the page cap.
+- Changing the render order stays rejected. Another session tested 3 fresh residential addresses against rows 1 and 3, and all 6 requests got HTTP 403.
+- The ignore list went from 315 to 316 with the fourth row, a manga page that holds only images. The other session added rows 2 and 3, which made 318. Removing the 17 left 301.
+- The move to Node 24 made the render worker exit at start from about 08:20 to 10:30 UTC. [43baa20](https://github.com/Readplace/readplace.com/commit/43baa2050b877f62a699754af97630b393b0607e) repaired it. Of 8,644 failed articles, the only one it had failed was a recrawl by this run.
+
+The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/51575751530) opened [#1708](https://github.com/Readplace/readplace.com/issues/1708) with 3 rows, all from the 17. Recrawl them on a later day: 2 wait for the unlocker to get through and 1 for the site to end its outage.
