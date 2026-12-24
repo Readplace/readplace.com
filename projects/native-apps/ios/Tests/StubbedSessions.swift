@@ -41,7 +41,7 @@ final class SleepRecorder {
 
 extension XCTestCase {
 	@MainActor
-	func waitUntil(_ what: String, line: UInt = #line, _ condition: () -> Bool) async {
+	func waitUntil(_ what: String, line: UInt = #line, _ condition: @escaping () -> Bool) async {
 		for _ in 0..<500 {
 			if condition() { return }
 			try? await Task.sleep(nanoseconds: 10_000_000)
