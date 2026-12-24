@@ -8,6 +8,7 @@ import com.readplace.android.core.AppConfig
 import com.readplace.android.core.EphemeralCookieJar
 import com.readplace.android.core.NativeCleartextPolicy
 import com.readplace.android.core.ReadplaceApi
+import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.UnseenSave
 import com.readplace.android.core.media.MediaUploadPurge
 import com.readplace.android.core.media.MediaUploadRetry
@@ -22,6 +23,11 @@ import kotlinx.coroutines.Dispatchers
 import okhttp3.OkHttpClient
 
 class MediaUploads private constructor(context: Context) {
+	private val shareTarget = ShareTarget(
+		PreferenceReaderChoiceStorage(
+			context.getSharedPreferences(PreferenceReaderChoiceStorage.PREFERENCES_NAME, Context.MODE_PRIVATE),
+		),
+	)
 	val store = MediaUploadStore(context.filesDir)
 	val scheduler = MediaUploadScheduler(context, store)
 	val notifications = MediaUploadNotifications(context, ResourceTranslations(context.resources), SystemClock::elapsedRealtime)
@@ -33,6 +39,7 @@ class MediaUploads private constructor(context: Context) {
 		ioDispatcher = Dispatchers.IO,
 		now = System::currentTimeMillis,
 		recordSave = UnseenSave(context.filesDir)::record,
+		sharedReadlists = { shareTarget.hrefs },
 	) }
 	val sweep: MediaUploadSweep by lazy { MediaUploadSweep(store, api, scheduler::hasLiveHost, System::currentTimeMillis) }
 	val retry = MediaUploadRetry(store, scheduler::schedule)

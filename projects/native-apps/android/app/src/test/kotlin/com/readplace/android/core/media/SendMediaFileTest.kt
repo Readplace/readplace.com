@@ -113,6 +113,7 @@ class SendMediaFileTest {
 	private fun TestScope.sender(
 		tokens: TokenStore = MediaUploadFixtures.signedInStore(),
 		baseUrl: String = readplace.baseUrl,
+		sharedReadlists: () -> Set<String> = { emptySet() },
 	): SendMediaFile {
 		val io = StandardTestDispatcher(testScheduler)
 		return SendMediaFile(
@@ -123,6 +124,7 @@ class SendMediaFileTest {
 			ioDispatcher = io,
 			now = { testScheduler.currentTime },
 			recordSave = { saves++ },
+			sharedReadlists = sharedReadlists,
 		)
 	}
 
@@ -582,7 +584,7 @@ class SendMediaFileTest {
 		val io = StandardTestDispatcher(testScheduler)
 		val sender = SendMediaFile(
 			store, MediaUploadFixtures.api(readplace.baseUrl, io), StorageUpload(NativeCleartextPolicy(setOf(storage.host)), io),
-			revoked, io, now = { testScheduler.currentTime }, recordSave = {},
+			revoked, io, now = { testScheduler.currentTime }, recordSave = {}, sharedReadlists = { emptySet() },
 		)
 		val atSend = newRecord()
 		val atLength = newRecord(size = null)
@@ -859,7 +861,7 @@ class SendMediaFileTest {
 		val io = StandardTestDispatcher(testScheduler)
 		val sender = SendMediaFile(
 			store, MediaUploadFixtures.api(readplace.baseUrl, io, tokens, oauth), StorageUpload(NativeCleartextPolicy(setOf(storage.host)), io),
-			files, io, now = { testScheduler.currentTime }, recordSave = {},
+			files, io, now = { testScheduler.currentTime }, recordSave = {}, sharedReadlists = { emptySet() },
 		)
 
 		assertEquals(MediaRunResult.Stopped, sender.run(record.id))
@@ -1023,5 +1025,34 @@ class SendMediaFileTest {
 
 		assertTrue(readplace.records.none { it.path.endsWith("/item") })
 		assertNull(store.get(record.id)!!.openLink)
+	}
+
+	private fun stagedForm(): String = String(readplace.records.single { it.path == "/upload" && it.method == "POST" }.body)
+
+	@Test
+	fun `the start names the readlists chosen for shared links`() = runTest {
+		Scenario().apply { entries[0] = Stub.json(200, MediaUploadFixtures.entry(withReadlists = true)) }.install()
+
+		sender(sharedReadlists = { setOf("/readlist/work", "/readlist/books") }).run(newRecord().id)
+
+		assertEquals("fileName=Dune.epub&byteLength=5000&readlists=%2Freadlist%2Fbooks+%2Freadlist%2Fwork", stagedForm())
+	}
+
+	@Test
+	fun `a reader who was never asked sends the field's own empty value`() = runTest {
+		Scenario().apply { entries[0] = Stub.json(200, MediaUploadFixtures.entry(withReadlists = true)) }.install()
+
+		sender().run(newRecord().id)
+
+		assertEquals("fileName=Dune.epub&byteLength=5000&readlists=", stagedForm())
+	}
+
+	@Test
+	fun `a server without the field is sent nothing`() = runTest {
+		Scenario().install()
+
+		sender(sharedReadlists = { setOf("/readlist/work") }).run(newRecord().id)
+
+		assertEquals("fileName=Dune.epub&byteLength=5000", stagedForm())
 	}
 }

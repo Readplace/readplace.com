@@ -573,8 +573,12 @@ class ReadplaceApi(
 		return decodeSiren(answer, MediaUploadDecoding::entry)
 	}
 
-	suspend fun stageUpload(action: SirenAction, fileName: String, byteLength: Long): StagedUpload {
-		val filled = mapOf(FILE_NAME_FIELD to fileName, BYTE_LENGTH_FIELD to byteLength.toString())
+	suspend fun stageUpload(action: SirenAction, fileName: String, byteLength: Long, readlists: Set<String>): StagedUpload {
+		val filled = buildMap {
+			put(FILE_NAME_FIELD, fileName)
+			put(BYTE_LENGTH_FIELD, byteLength.toString())
+			if (readlists.isNotEmpty()) put(READLISTS_FIELD, readlists.sorted().joinToString(" "))
+		}
 		val fields = LinkedHashMap<String, String>()
 		for (declared in action.fields.orEmpty()) {
 			val value = filled[declared.name] ?: declared.value ?: continue
