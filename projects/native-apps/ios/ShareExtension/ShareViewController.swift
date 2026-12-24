@@ -35,7 +35,8 @@ final class ShareViewController: UIViewController {
 		await Self.oauth.recordAuthEvent(.contextStarted)
 		if !store.isLoggedIn { await Self.oauth.recordAuthEvent(.loginPromptShown, reason: .noCredentials) }
 		haptics.prepare()
-		if let file = ShareURLExtractor.sharedFile(in: extensionContext) { return await send(file) }
+		let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
+		if let file = ShareURLExtractor.sharedFile(in: items) { return await send(file) }
 		status.setStatus(CatalogText.shareSheetSaving.text)
 		let shared = await ShareURLExtractor.extract(from: extensionContext)
 
