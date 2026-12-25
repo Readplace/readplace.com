@@ -435,7 +435,7 @@ import {
 } from "@packages/domain/newsletter-catalog";
 import type { ReadNewsletterCatalog, WriteNewsletterCatalog } from "@packages/provider-contracts/newsletter-catalog";
 import type { FindCanaryReport } from "@packages/provider-contracts/canary-report";
-import { LANDING_PAGE_CONTENT, LandingPage, landingPageLastModified } from "./web/pages/landing-pages";
+import { LANDING_PAGE_CONTENT, LandingPage, landingBannerState, landingPageLastModified } from "./web/pages/landing-pages";
 import type { LandingPageSlug } from "./web/pages/landing-pages";
 import { type EffectiveAccess, initGetEffectiveAccess } from "@packages/subscription-access";
 import { initRequirePaidFeatures } from "./web/middleware/require-paid-features.middleware";
@@ -1313,7 +1313,10 @@ export function createApp(dependencies: AppDependencies): Express {
 			sendComponent(
 				req,
 				res,
-				Base(LandingPage({ slug, staticBaseUrl, measurement: campaign.prepare(req, res) }), await buildBannerState(req)),
+				Base(
+					LandingPage({ slug, staticBaseUrl, measurement: campaign.prepare(req, res) }),
+					landingBannerState(slug, await buildBannerState(req)),
+				),
 			);
 		});
 	}

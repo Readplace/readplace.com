@@ -156,4 +156,5 @@ export interface LandingPageContent {
 	 */
 	readonly closeSecondaryAction?: LandingPageAction;
 	readonly closeNote: string;
+	readonly changelogBanner?: "hidden";
 }

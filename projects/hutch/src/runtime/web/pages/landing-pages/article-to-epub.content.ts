@@ -144,4 +144,5 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 	closeTitle: "Try it on an article you meant to read",
 	closeSecondaryAction: CREATE_FREE_ACCOUNT,
 	closeNote: "Paste a link, press Convert to EPUB, then Download EPUB. No account required.",
+	changelogBanner: "hidden",
 };

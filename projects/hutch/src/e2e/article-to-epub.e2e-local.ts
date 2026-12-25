@@ -10,6 +10,7 @@ import {
 	waitForBrandFonts,
 } from "@packages/e2e-harness";
 import { requireEnv } from "@packages/require-env";
+import { E2E_CHANGELOG_BANNER_HEADER } from "./changelog-banner-fixture";
 import { fitViewportToPage } from "./fit-viewport-to-page";
 import { neutraliseVolatileChrome, pageOverflowsSideways } from "./page-measurements.browser";
 
@@ -29,12 +30,14 @@ const CLOSE_FIELD = `${CLOSE} input[data-test-lp-input]`;
 const CLOSE_ACTION = "#lp-epub-action-close";
 
 const ARTICLE_BODY = "<p>Reading on e-ink is easier on the eyes than a backlit screen.</p>";
+const CHANGELOG_BANNER = "[data-test-changelog-banner]";
 const VOLATILE_CHROME = [
 	".offline-banner",
 	".newer-version-banner",
 	"[data-test-extension-suggestion-banner]",
-	"[data-test-changelog-banner]",
+	CHANGELOG_BANNER,
 ];
+const IPHONE_15_SAFARI_FIRST_SCREEN = { width: 393, height: 659 };
 const VARIANTS = [
 	{ device: "desktop", viewport: { width: 1280, height: 900 }, theme: "light" },
 	{ device: "phone", viewport: { width: 390, height: 844 }, theme: "light" },
@@ -280,6 +283,25 @@ test.describe("article-to-epub converter", () => {
 		const downloadHref = await page.locator(HERO_ACTION).getAttribute("href");
 		assert.ok(downloadHref, "a ready conversion must link its download");
 		assert.equal(new URL(downloadHref, BASE_URL).pathname, `/view/${editedUrl.replace("https://", "")}`);
+	});
+});
+
+test.describe("article-to-epub first screen", () => {
+	test("keeps Convert to EPUB and the sample on an iPhone's first screen while a changelog banner is announced", async ({ page }) => {
+		await page.setViewportSize(IPHONE_15_SAFARI_FIRST_SCREEN);
+		await page.setExtraHTTPHeaders({ [E2E_CHANGELOG_BANNER_HEADER]: "1" });
+		await openConverter(page);
+		await waitForBrandFonts(page, ["Inter"]);
+		await expect(page.locator(`${CHANGELOG_BANNER}[hx-get]`)).toHaveCount(0);
+		await page.evaluate(neutraliseVolatileChrome, {
+			volatile: VOLATILE_CHROME.filter((selector) => selector !== CHANGELOG_BANNER),
+			times: [],
+		});
+
+		for (const selector of [HERO_ACTION, SAMPLE_ACTION]) {
+			const box = await measuredBox(page, selector);
+			expect(box.y + box.height, `${selector} ends on the first screen`).toBeLessThanOrEqual(IPHONE_15_SAFARI_FIRST_SCREEN.height);
+		}
 	});
 });
 

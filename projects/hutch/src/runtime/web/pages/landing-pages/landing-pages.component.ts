@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { APPLE_ITUNES_APP_META } from "@packages/supported-clients";
 import { render, trackedGetForm } from "@packages/web-shell";
-import type { PageBody } from "@packages/web-shell";
+import type { BannerState, PageBody } from "@packages/web-shell";
 
 import { renderEpubFormFragments } from "../view/epub-status/epub-status.component";
 import { EPUB_FORM_SCRIPT } from "./epub-form/epub-form.component";
@@ -118,6 +118,10 @@ function renderProof(proof: LandingPageProof, staticBaseUrl: string) {
 		...proof,
 		screenshot: { ...proof.screenshot, src: `${staticBaseUrl}${proof.screenshot.path}` },
 	};
+}
+
+export function landingBannerState(slug: LandingPageSlug, banner: BannerState): BannerState {
+	return LANDING_PAGE_CONTENT[slug].changelogBanner === "hidden" ? { ...banner, changelogBanner: undefined } : banner;
 }
 
 export function LandingPage(params: {

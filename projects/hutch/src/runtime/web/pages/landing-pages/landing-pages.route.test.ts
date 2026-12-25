@@ -686,6 +686,17 @@ describe("landing pages", () => {
 		expect(pagesWithScript).toEqual(["article-to-epub"]);
 	});
 
+	it("fetches the changelog banner on every landing page but /article-to-epub, where it pushed Convert to EPUB and the sample below a phone's first screen", async () => {
+		const loadEachPage = pageLoader();
+		const pagesWithoutBanner: string[] = [];
+		for (const slug of SLUGS) {
+			const { doc } = await loadEachPage(slug);
+			if (doc.querySelector('[data-test-changelog-banner][hx-get^="/blog/changelog-banner"]') === null) pagesWithoutBanner.push(slug);
+		}
+
+		expect(pagesWithoutBanner).toEqual(["article-to-epub"]);
+	});
+
 	it("leaves every other landing page's forms as plain submits", async () => {
 		const loadEachPage = pageLoader();
 		const enhanced: Record<string, number> = {};
