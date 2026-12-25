@@ -67,6 +67,7 @@ const HANDLERS = [
     name: "render-crawl-command",
     entryPoint: "src/runtime/render-crawl-command.main.ts",
     assets: [{ from: "node_modules/@sparticuz/chromium/bin", to: "chromium-bin" }],
+    buildArgs: { HANDLER_BASE: "chrome" },
   },
 ];
 

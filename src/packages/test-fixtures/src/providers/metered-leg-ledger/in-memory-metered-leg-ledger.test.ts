@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { SaveAttemptIdSchema } from "@packages/domain/article";
 import { initInMemoryMeteredLegLedger } from "./in-memory-metered-leg-ledger";
 
 const URL = "https://example.com/article";
@@ -53,6 +54,29 @@ describe("initInMemoryMeteredLegLedger", () => {
 		const ledger = createLedger({ deferred: new Set([URL]) });
 
 		assert.deepEqual(await ledger.claimMeteredLeg(claim("message-1")), { kind: "deferred" });
+	});
+
+	describe("the on-view residential leg", () => {
+		const opened = SaveAttemptIdSchema.parse("2026-11-04T10:00:00.000Z-opened");
+		const onViewClaim = (saveAttemptId = opened) => ({ ...claim("message-1"), leg: "render-residential-on-view" as const, saveAttemptId });
+		const ledgerOpenedBy = (attempt: typeof opened | undefined) =>
+			initInMemoryMeteredLegLedger({
+				isMeteredLegsDeferred: () => false,
+				readerOpenedAttemptId: () => attempt,
+				now: () => new Date("2026-11-04T10:00:00.000Z"),
+			});
+
+		it("is granted to the crawl a reader's opening started", async () => {
+			assert.equal((await ledgerOpenedBy(opened).claimMeteredLeg(onViewClaim())).kind, "granted");
+		});
+
+		it("is deferred for any other crawl", async () => {
+			const other = SaveAttemptIdSchema.parse("2026-11-04T11:00:00.000Z-resave");
+
+			assert.deepEqual(await ledgerOpenedBy(opened).claimMeteredLeg(onViewClaim(other)), { kind: "deferred" });
+			assert.deepEqual(await ledgerOpenedBy(undefined).claimMeteredLeg(onViewClaim()), { kind: "deferred" });
+			assert.deepEqual(await createLedger().claimMeteredLeg(onViewClaim()), { kind: "deferred" });
+		});
 	});
 
 	it("answers in-flight while another holder's claim is live", async () => {

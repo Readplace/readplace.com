@@ -4,6 +4,9 @@ import { initRejectRenderRequest, initRenderRequestFilter, isMainFrameNavigation
 
 const PRIVATE_ADDRESSES = new Set(["10.0.0.7", "127.0.0.1", "169.254.169.254", "::1"]);
 const isBlocked = (address: string) => PRIVATE_ADDRESSES.has(address);
+const unreadContent = new Set(["image", "media", "font", "embedded-document"]);
+const onArticle = async () => false;
+const onBotCheck = async () => true;
 
 function resolverAnswering(answers: Readonly<Record<string, readonly string[]>>) {
 	const lookedUp: string[] = [];
@@ -25,50 +28,88 @@ function resolverAnswering(answers: Readonly<Record<string, readonly string[]>>)
 describe("rejectRenderRequest", () => {
 	it("lets a document on a public host through", async () => {
 		const { resolve } = resolverAnswering({ "example-spa.test": ["203.0.113.10"] });
-		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked });
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
 
-		expect(await rejectRenderRequest({ url: "https://example-spa.test/post", resourceType: "document" })).toBeUndefined();
+		expect(await rejectRenderRequest({ url: "https://example-spa.test/post", resourceType: "document", isNavigation: true, onBotCheck: onArticle })).toBeUndefined();
 	});
 
 	it("lets a script on a public host through", async () => {
 		const { resolve } = resolverAnswering({ "cdn.example-spa.test": ["203.0.113.11"] });
-		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked });
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
 
-		expect(await rejectRenderRequest({ url: "http://cdn.example-spa.test/app.js", resourceType: "script" })).toBeUndefined();
+		expect(await rejectRenderRequest({ url: "http://cdn.example-spa.test/app.js", resourceType: "script", isNavigation: false, onBotCheck: onArticle })).toBeUndefined();
 	});
 
 	it.each(["image", "media", "font"])("skips a %s request without resolving its host", async (resourceType) => {
 		const { resolve, lookedUp } = resolverAnswering({ "cdn.example-spa.test": ["203.0.113.11"] });
-		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked });
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
 
-		expect(await rejectRenderRequest({ url: "https://cdn.example-spa.test/asset", resourceType })).toBe("type");
+		expect(await rejectRenderRequest({ url: "https://cdn.example-spa.test/asset", resourceType, isNavigation: false, onBotCheck: onArticle })).toBe("type");
 		expect(lookedUp).toEqual([]);
+	});
+
+	it.each(["image", "media", "font"])("lets a %s request through while the page is a bot check", async (resourceType) => {
+		const { resolve } = resolverAnswering({ "cdn.example-spa.test": ["203.0.113.11"] });
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
+
+		expect(await rejectRenderRequest({ url: "https://cdn.example-spa.test/asset", resourceType, isNavigation: false, onBotCheck })).toBeUndefined();
+	});
+
+	const embeddedDocument = { url: "https://ads.example-spa.test/frame", resourceType: "document", isNavigation: false };
+
+	it("skips a document the article embeds without resolving its host", async () => {
+		const { resolve, lookedUp } = resolverAnswering({ "ads.example-spa.test": ["203.0.113.14"] });
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
+
+		expect(await rejectRenderRequest({ ...embeddedDocument, onBotCheck: onArticle })).toBe("type");
+		expect(lookedUp).toEqual([]);
+	});
+
+	it("lets the document a bot check embeds through", async () => {
+		const { resolve } = resolverAnswering({ "ads.example-spa.test": ["203.0.113.14"] });
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
+
+		expect(await rejectRenderRequest({ ...embeddedDocument, onBotCheck })).toBeUndefined();
+	});
+
+	it("lets an embedded document through when only files go unread", async () => {
+		const { resolve } = resolverAnswering({ "ads.example-spa.test": ["203.0.113.14"] });
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent: new Set(["image", "media", "font"]) });
+
+		expect(await rejectRenderRequest({ ...embeddedDocument, onBotCheck: onArticle })).toBeUndefined();
+	});
+
+	it("aborts an image on a blocked address even while the page is a bot check", async () => {
+		const { resolve } = resolverAnswering({});
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
+
+		expect(await rejectRenderRequest({ url: "http://169.254.169.254/pixel.gif", resourceType: "image", isNavigation: false, onBotCheck })).toBe("address");
 	});
 
 	it.each(["file:///etc/passwd", "ftp://example-spa.test/file", "chrome://settings"])(
 		"aborts the non-http(s) request %s",
 		async (url) => {
 			const { resolve } = resolverAnswering({});
-			const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked });
+			const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
 
-			expect(await rejectRenderRequest({ url, resourceType: "document" })).toBe("address");
+			expect(await rejectRenderRequest({ url, resourceType: "document", isNavigation: true, onBotCheck: onArticle })).toBe("address");
 		},
 	);
 
 	it("aborts a request whose URL does not parse", async () => {
 		const { resolve } = resolverAnswering({});
-		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked });
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
 
-		expect(await rejectRenderRequest({ url: "not a url", resourceType: "document" })).toBe("address");
+		expect(await rejectRenderRequest({ url: "not a url", resourceType: "document", isNavigation: true, onBotCheck: onArticle })).toBe("address");
 	});
 
 	it.each(["http://169.254.169.254/latest/meta-data/", "http://127.0.0.1:9001/2018-06-01/runtime/invocation/next", "http://[::1]/"])(
 		"aborts a request to the blocked address literal %s",
 		async (url) => {
 			const { resolve, lookedUp } = resolverAnswering({});
-			const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked });
+			const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
 
-			expect(await rejectRenderRequest({ url, resourceType: "xhr" })).toBe("address");
+			expect(await rejectRenderRequest({ url, resourceType: "xhr", isNavigation: false, onBotCheck: onArticle })).toBe("address");
 			expect(lookedUp).toEqual([]);
 		},
 	);
@@ -77,25 +118,25 @@ describe("rejectRenderRequest", () => {
 		"lets a request to the public address literal %s through without resolving it",
 		async (url) => {
 			const { resolve, lookedUp } = resolverAnswering({});
-			const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked });
+			const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
 
-			expect(await rejectRenderRequest({ url, resourceType: "fetch" })).toBeUndefined();
+			expect(await rejectRenderRequest({ url, resourceType: "fetch", isNavigation: false, onBotCheck: onArticle })).toBeUndefined();
 			expect(lookedUp).toEqual([]);
 		},
 	);
 
 	it("aborts a request to a name that resolves to a blocked address", async () => {
 		const { resolve } = resolverAnswering({ "internal.example-spa.test": ["203.0.113.13", "10.0.0.7"] });
-		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked });
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
 
-		expect(await rejectRenderRequest({ url: "https://internal.example-spa.test/api", resourceType: "fetch" })).toBe("address");
+		expect(await rejectRenderRequest({ url: "https://internal.example-spa.test/api", resourceType: "fetch", isNavigation: false, onBotCheck: onArticle })).toBe("address");
 	});
 
 	it("aborts a request to a name that does not resolve", async () => {
 		const { resolve } = resolverAnswering({});
-		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked });
+		const rejectRenderRequest = initRejectRenderRequest({ resolve, isBlocked, unreadContent });
 
-		expect(await rejectRenderRequest({ url: "https://missing.example-spa.test/api", resourceType: "fetch" })).toBe("address");
+		expect(await rejectRenderRequest({ url: "https://missing.example-spa.test/api", resourceType: "fetch", isNavigation: false, onBotCheck: onArticle })).toBe("address");
 	});
 });
 
@@ -118,7 +159,7 @@ describe("isMainFrameNavigation", () => {
 describe("initRenderRequestFilter", () => {
 	const acceptEveryRequest: RejectRenderRequest = async () => undefined;
 	const ARTICLE_URL = "https://example-spa.test/post";
-	const script = { url: "https://cdn.example-spa.test/app.js", resourceType: "script", isNavigation: false };
+	const script = { url: "https://cdn.example-spa.test/app.js", resourceType: "script", isNavigation: false, onBotCheck: onArticle };
 	const legacyFilter = (render: { proxied: boolean }, rejectRenderRequest: RejectRenderRequest = acceptEveryRequest, maxResourceHostBuckets = 100) =>
 		initRenderRequestFilter({ rejectRenderRequest, maxResourceHostBuckets })({ ...render, url: ARTICLE_URL });
 	const aborts = (verdict: RenderRequestVerdict) => verdict.abort;
@@ -148,7 +189,7 @@ describe("initRenderRequestFilter", () => {
 		const filter = legacyFilter({ proxied: true });
 		for (let request = 1; request <= 40; request++) await filter.decide(script);
 
-		const verdict = await filter.decide({ url: "https://example-spa.test/next", resourceType: "document", isNavigation: true });
+		const verdict = await filter.decide({ url: "https://example-spa.test/next", resourceType: "document", isNavigation: true, onBotCheck: onArticle });
 
 		expect(verdict.abort).toBe(true);
 		expect(filter.tally()).toMatchObject({ continued: 40, continuedNavigations: 0, abortedBy: { type: 0, address: 0, budget: 1 } });
@@ -156,7 +197,7 @@ describe("initRenderRequestFilter", () => {
 
 	it("counts the first navigation as request 1 of 40", async () => {
 		const filter = legacyFilter({ proxied: true });
-		const navigation = { url: ARTICLE_URL, resourceType: "document", isNavigation: true };
+		const navigation = { url: ARTICLE_URL, resourceType: "document", isNavigation: true, onBotCheck: onArticle };
 
 		const verdicts = [aborts(await filter.decide(navigation))];
 		for (let request = 2; request <= 41; request++) verdicts.push(aborts(await filter.decide(script)));
@@ -168,10 +209,10 @@ describe("initRenderRequestFilter", () => {
 
 	it("aborts a second navigation once 40 requests have continued", async () => {
 		const filter = legacyFilter({ proxied: true });
-		await filter.decide({ url: ARTICLE_URL, resourceType: "document", isNavigation: true });
+		await filter.decide({ url: ARTICLE_URL, resourceType: "document", isNavigation: true, onBotCheck: onArticle });
 		for (let request = 2; request <= 40; request++) await filter.decide(script);
 
-		const verdict = await filter.decide({ url: "https://example-spa.test/consent", resourceType: "document", isNavigation: true });
+		const verdict = await filter.decide({ url: "https://example-spa.test/consent", resourceType: "document", isNavigation: true, onBotCheck: onArticle });
 
 		expect(verdict.abort).toBe(true);
 		expect(filter.tally()).toMatchObject({ continuedProxied: 40, continuedNavigations: 1, abortedBy: { type: 0, address: 0, budget: 1 } });
@@ -181,7 +222,7 @@ describe("initRenderRequestFilter", () => {
 		const filter = legacyFilter({ proxied: true });
 		for (let request = 1; request <= 40; request++) await filter.decide(script);
 
-		const verdict = await filter.decide({ url: "https://ads.example-spa.test/frame", resourceType: "document", isNavigation: false });
+		const verdict = await filter.decide({ url: "https://ads.example-spa.test/frame", resourceType: "document", isNavigation: false, onBotCheck: onArticle });
 
 		expect(verdict.abort).toBe(true);
 		expect(filter.tally().abortedByBudget).toBe(1);
@@ -190,7 +231,7 @@ describe("initRenderRequestFilter", () => {
 	it("continues a cross-site stylesheet on the proxied leg", async () => {
 		const filter = legacyFilter({ proxied: true });
 
-		const verdict = await filter.decide({ url: "https://fonts.other-cdn.test/site.css", resourceType: "stylesheet", isNavigation: false });
+		const verdict = await filter.decide({ url: "https://fonts.other-cdn.test/site.css", resourceType: "stylesheet", isNavigation: false, onBotCheck: onArticle });
 
 		expect(verdict.abort).toBe(false);
 		expect(filter.tally().continuedByResourceType).toEqual({ stylesheet: 1 });
@@ -199,7 +240,7 @@ describe("initRenderRequestFilter", () => {
 	it("still refuses a navigation request the address check rejects", async () => {
 		const filter = legacyFilter({ proxied: true }, async () => "address");
 
-		const verdict = await filter.decide({ url: "http://169.254.169.254/", resourceType: "document", isNavigation: true });
+		const verdict = await filter.decide({ url: "http://169.254.169.254/", resourceType: "document", isNavigation: true, onBotCheck: onArticle });
 
 		expect(verdict.abort).toBe(true);
 		expect(filter.tally().abortedBy).toEqual({ type: 0, address: 1, budget: 0 });
@@ -207,15 +248,15 @@ describe("initRenderRequestFilter", () => {
 
 	it("counts address rejections inside abortedByType as it always has", async () => {
 		const filter = legacyFilter({ proxied: true }, async ({ resourceType }) => (resourceType === "image" ? "type" : "address"));
-		await filter.decide({ url: "https://cdn.example-spa.test/a.png", resourceType: "image", isNavigation: false });
-		await filter.decide({ url: "http://10.0.0.7/api", resourceType: "xhr", isNavigation: false });
+		await filter.decide({ url: "https://cdn.example-spa.test/a.png", resourceType: "image", isNavigation: false, onBotCheck: onArticle });
+		await filter.decide({ url: "http://10.0.0.7/api", resourceType: "xhr", isNavigation: false, onBotCheck: onArticle });
 
 		expect(filter.tally()).toMatchObject({ abortedByType: 2, abortedBy: { type: 1, address: 1, budget: 0 } });
 	});
 
 	it("does not count a request aborted by type against the cap", async () => {
 		const filter = legacyFilter({ proxied: true }, async ({ resourceType }) => (resourceType === "image" ? "type" : undefined));
-		for (let request = 1; request <= 50; request++) await filter.decide({ url: "https://cdn.example-spa.test/a.png", resourceType: "image", isNavigation: false });
+		for (let request = 1; request <= 50; request++) await filter.decide({ url: "https://cdn.example-spa.test/a.png", resourceType: "image", isNavigation: false, onBotCheck: onArticle });
 
 		const verdict = await filter.decide(script);
 
@@ -246,7 +287,7 @@ describe("initRenderRequestFilter", () => {
 
 	it("groups continued requests by document site, host, type and route with their outcomes", async () => {
 		const filter = legacyFilter({ proxied: true });
-		const navigation = await filter.decide({ url: ARTICLE_URL, resourceType: "document", isNavigation: true });
+		const navigation = await filter.decide({ url: ARTICLE_URL, resourceType: "document", isNavigation: true, onBotCheck: onArticle });
 		const firstScript = await filter.decide(script);
 		const secondScript = await filter.decide(script);
 		const failedScript = await filter.decide(script);
@@ -289,8 +330,8 @@ describe("initRenderRequestFilter", () => {
 
 	it("moves the document site when the main frame navigates to another site", async () => {
 		const filter = legacyFilter({ proxied: true });
-		await filter.decide({ url: "https://www.other-publisher.test/story", resourceType: "document", isNavigation: true });
-		await filter.decide({ url: "https://static.other-publisher.test/app.js", resourceType: "script", isNavigation: false });
+		await filter.decide({ url: "https://www.other-publisher.test/story", resourceType: "document", isNavigation: true, onBotCheck: onArticle });
+		await filter.decide({ url: "https://static.other-publisher.test/app.js", resourceType: "script", isNavigation: false, onBotCheck: onArticle });
 
 		expect(filter.resourceHosts()).toMatchObject({
 			initialSite: "example-spa.test",
@@ -305,7 +346,7 @@ describe("initRenderRequestFilter", () => {
 	it("counts requests past the bucket bound as overflow instead of dropping them silently", async () => {
 		const filter = legacyFilter({ proxied: true }, acceptEveryRequest, 1);
 		await filter.decide(script);
-		const overflowed = await filter.decide({ url: "https://api.example-spa.test/feed", resourceType: "fetch", isNavigation: false });
+		const overflowed = await filter.decide({ url: "https://api.example-spa.test/feed", resourceType: "fetch", isNavigation: false, onBotCheck: onArticle });
 		assert(!overflowed.abort, "the overflowed request still continues");
 		overflowed.settle({ kind: "response", status: 200 });
 

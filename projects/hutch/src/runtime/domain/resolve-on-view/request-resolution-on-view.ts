@@ -3,6 +3,7 @@ import {
 	isPrivateNetworkDestination,
 	newSaveAttemptId,
 	resolutionOnViewCoolDownCutoff,
+	type SaveAttemptId,
 	type ShownSummary,
 	type Viewer,
 } from "@packages/domain/article";
@@ -27,6 +28,15 @@ export type RequestResolutionOnView = (params: {
 }) => Promise<ReadonlyMap<string, ResolvedOnView>>;
 
 type ResolutionOnViewDecision = ResolutionOnViewNeed | "cooling-down" | "private-destination";
+
+const READER_OPENS_A_PAGE: Record<ResolveOnViewSurface, boolean> = {
+	"readlist-html": true,
+	"readlist-siren": false,
+	"readlist-offline-download": false,
+	reader: true,
+	"reader-capture-gave-up": true,
+	"queue-digest": false,
+};
 
 const COOLS_DOWN: ReadonlySet<ResolutionOnViewNeed> = new Set(["crawl-and-summary", "summary"]);
 
@@ -57,10 +67,10 @@ export function initRequestResolutionOnView(deps: {
 	logger: Logger;
 	now: () => Date;
 }): RequestResolutionOnView {
-	const publish = async (params: { url: string; axes: ResolutionAxes; surface: ResolveOnViewSurface; viewer: Viewer }) => {
+	const publish = async (params: { url: string; axes: ResolutionAxes; surface: ResolveOnViewSurface; viewer: Viewer; saveAttemptId: SaveAttemptId }) => {
 		const { viewer, ...command } = params;
 		try {
-			await deps.publishResolveArticleOnView({ ...command, saveAttemptId: newSaveAttemptId(), userId: viewer.kind === "reader" ? viewer.userId : undefined });
+			await deps.publishResolveArticleOnView({ ...command, userId: viewer.kind === "reader" ? viewer.userId : undefined });
 		} catch (error) {
 			deps.logger.error("[ResolveOnView] publish failed", { url: command.url, axes: command.axes, surface: command.surface, error });
 		}
@@ -84,9 +94,10 @@ export function initRequestResolutionOnView(deps: {
 		const eligible = needs.flatMap(({ url, need }) => axesOf(need).map((axes) => ({ url, axes })));
 		const outcomes = await Promise.all(
 			eligible.map(async ({ url, axes }) => {
-				const claim = await deps.claimResolutionOnView({ url, axes, viewer, generatedContent });
+				const saveAttemptId = newSaveAttemptId();
+				const claim = await deps.claimResolutionOnView({ url, axes, viewer, generatedContent, readerOpenedAttemptId: READER_OPENS_A_PAGE[surface] ? saveAttemptId : undefined });
 				if (claim.kind === "claimed") {
-					await publish({ url, axes, surface, viewer });
+					await publish({ url, axes, surface, viewer, saveAttemptId });
 					return { url, claimed: true, state: { crawl: claim.crawl, summary: claim.summary } };
 				}
 				const [crawl, summary] = await Promise.all([deps.findArticleCrawlStatus(url), deps.findGeneratedSummary({ url, viewer, generatedContent })]);

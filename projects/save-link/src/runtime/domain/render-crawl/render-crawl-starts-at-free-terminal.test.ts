@@ -102,8 +102,8 @@ describe("a tracker link whose publisher blocked the free crawl", () => {
 		const renderPage: RenderPage = async ({ url, egress }) => {
 			navigated.push(url);
 			const outcome: RenderOutcome = egress.kind === "web-unlocker"
-				? { kind: "rendered", html: RENDERED_HTML, finalUrl: url, httpStatus: 200, requests: oneRequest, resourceHosts: publisherDocument }
-				: { kind: "blocked", httpStatus: 403, requests: oneRequest, resourceHosts: publisherDocument };
+				? { kind: "rendered", html: RENDERED_HTML, finalUrl: url, httpStatus: 200, requests: oneRequest, resourceHosts: publisherDocument, botChecks: { met: 0, pressed: 0 } }
+				: { kind: "blocked", httpStatus: 403, requests: oneRequest, resourceHosts: publisherDocument, botChecks: { met: 0, pressed: 0 } };
 			return outcome;
 		};
 		const proxiedCrawlArticle: CrawlArticle = async ({ url }) => {
@@ -134,6 +134,9 @@ describe("a tracker link whose publisher blocked the free crawl", () => {
 			adoptCanonicalIdentity: async () => {},
 			publishEvent,
 			renderPage,
+			renderInChrome: async () => {
+				throw new Error("Web Unlocker opened the page, so Chrome has nothing to add");
+			},
 			reportProxiedRenderAttempt: ({ renderedThrough }) => { reportedLegs.push(renderedThrough); },
 			residentialEgress: () => ({ kind: "residential", proxy: { server: "http://residential.example-egress.test:33335", username: "residential-user", password: "secret" } }),
 			webUnlockerEgress: { kind: "web-unlocker", proxy: { server: "http://unlocker.example-egress.test:33335", username: "unlocker-user", password: "secret" } },

@@ -15,17 +15,17 @@ import { ArticleSummaryRow, rowToGeneratedSummary } from "./dynamodb-generated-s
 
 const ResolutionOnViewRow = ArticleCrawlRow.extend(ArticleSummaryRow.shape);
 
-const CLAIM_BY_AXES: Record<ResolutionAxes, { UpdateExpression: string; ConditionExpression: string; values: Record<string, string> }> = {
+const CLAIM_BY_AXES: Record<ResolutionAxes, { set: string; remove: string; ConditionExpression: string; values: Record<string, string> }> = {
 	"crawl-and-summary": {
-		UpdateExpression:
-			"SET crawlStatus = :pending, crawlPendingSince = :now, summaryStatus = :pending, summaryPendingSince = :now, resolutionOnViewClaimedAt = :now, fullCrawlRequestedAt = :now REMOVE crawlFailureReason, crawlUnsupportedReason, crawlStartedAt, summaryFailureReason, summarySkippedReason, meteredLegsDeferredSince",
+		set: "crawlStatus = :pending, crawlPendingSince = :now, summaryStatus = :pending, summaryPendingSince = :now, resolutionOnViewClaimedAt = :now, fullCrawlRequestedAt = :now",
+		remove: "crawlFailureReason, crawlUnsupportedReason, crawlStartedAt, summaryFailureReason, summarySkippedReason, meteredLegsDeferredSince",
 		ConditionExpression:
 			"crawlStatus IN (:failed, :unsupported) AND (attribute_not_exists(resolutionOnViewClaimedAt) OR resolutionOnViewClaimedAt < :coolDownCutoff)",
 		values: { ":failed": "failed", ":unsupported": "unsupported" },
 	},
 	summary: {
-		UpdateExpression:
-			"SET summaryStatus = :pending, summaryPendingSince = :now, resolutionOnViewClaimedAt = :now, fullCrawlRequestedAt = :now REMOVE summaryFailureReason, summarySkippedReason, meteredLegsDeferredSince",
+		set: "summaryStatus = :pending, summaryPendingSince = :now, resolutionOnViewClaimedAt = :now, fullCrawlRequestedAt = :now",
+		remove: "summaryFailureReason, summarySkippedReason, meteredLegsDeferredSince",
 		ConditionExpression:
 			"crawlStatus = :ready AND (summaryStatus = :failed OR (summaryStatus = :skipped AND summarySkippedReason IN (:awaitingReader, :aiUnavailable))) AND (attribute_not_exists(resolutionOnViewClaimedAt) OR resolutionOnViewClaimedAt < :coolDownCutoff)",
 		values: {
@@ -49,20 +49,21 @@ export function initDynamoDbClaimResolutionOnView(deps: {
 		schema: ResolutionOnViewRow,
 	});
 
-	return async ({ url, axes, viewer, generatedContent }) => {
+	return async ({ url, axes, viewer, generatedContent, readerOpenedAttemptId }) => {
 		const articleResourceUniqueId = ArticleResourceUniqueId.parse(url);
 		const claim = CLAIM_BY_AXES[axes];
 		const now = deps.now();
 		const outcome = await writeIfCondition(() =>
 			table.update({
 				Key: { url: articleResourceUniqueId.value },
-				UpdateExpression: claim.UpdateExpression,
+				UpdateExpression: `SET ${claim.set}${readerOpenedAttemptId === undefined ? "" : ", readerOpenedAttemptId = :readerOpenedAttemptId"} REMOVE ${claim.remove}`,
 				ConditionExpression: claim.ConditionExpression,
 				ExpressionAttributeValues: {
 					":pending": "pending",
 					":now": now.toISOString(),
 					":coolDownCutoff": resolutionOnViewCoolDownCutoff(now),
 					...claim.values,
+					...(readerOpenedAttemptId === undefined ? {} : { ":readerOpenedAttemptId": readerOpenedAttemptId }),
 				},
 				ReturnValues: "ALL_NEW",
 			}),

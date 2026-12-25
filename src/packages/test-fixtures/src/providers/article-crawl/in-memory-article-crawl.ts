@@ -39,13 +39,15 @@ export function initInMemoryArticleCrawl(deps: { now: () => Date }): {
 	crawlStateOf: (url: string) => ArticleCrawl | undefined;
 	resumeMeteredLegs: (url: string) => void;
 	fullCrawlRequestedAt: (url: string) => string | undefined;
-	stampResolutionOnViewClaim: (params: { url: string; claimedAt: string }) => void;
+	stampResolutionOnViewClaim: (params: { url: string; claimedAt: string; readerOpenedAttemptId: SaveAttemptId | undefined }) => void;
+	readerOpenedAttemptId: (url: string) => SaveAttemptId | undefined;
 } {
 	const fullCrawlRequests = new Map<string, string>();
 	const states = new Map<string, ArticleCrawl>();
 	const meteredLegsDeferred = new Set<string>();
 	const outcomeRevisions = new Map<string, number>();
 	const resolutionOnViewClaims = new Map<string, string>();
+	const readerOpenedAttempts = new Map<string, SaveAttemptId>();
 	const operatorRecrawls = new Map<string, OperatorRecrawlAttempt>();
 
 	const withClaimStamp = (key: string, crawl: ArticleCrawl | undefined): ArticleCrawl | undefined => {
@@ -178,14 +180,16 @@ export function initInMemoryArticleCrawl(deps: { now: () => Date }): {
 		meteredLegsDeferred.delete(ArticleResourceUniqueId.parse(url).value);
 	};
 
-	const stampResolutionOnViewClaim = ({ url, claimedAt }: { url: string; claimedAt: string }): void => {
+	const stampResolutionOnViewClaim = ({ url, claimedAt, readerOpenedAttemptId }: { url: string; claimedAt: string; readerOpenedAttemptId: SaveAttemptId | undefined }): void => {
 		resolutionOnViewClaims.set(ArticleResourceUniqueId.parse(url).value, claimedAt);
+		if (readerOpenedAttemptId !== undefined) readerOpenedAttempts.set(ArticleResourceUniqueId.parse(url).value, readerOpenedAttemptId);
 		fullCrawlRequests.set(ArticleResourceUniqueId.parse(url).value, claimedAt);
 	};
 
 	return {
 		fullCrawlRequestedAt: (url) => fullCrawlRequests.get(ArticleResourceUniqueId.parse(url).value),
 		stampResolutionOnViewClaim,
+		readerOpenedAttemptId: (url) => readerOpenedAttempts.get(ArticleResourceUniqueId.parse(url).value),
 		isMeteredLegsDeferred,
 		crawlStateOf,
 		resumeMeteredLegs,

@@ -7,18 +7,18 @@ describe("RENDER_CRAWL_TIMEOUTS", () => {
 		assert.ok(RENDER_CRAWL_TIMEOUTS.sqsVisibilitySeconds >= RENDER_CRAWL_TIMEOUTS.lambdaSeconds);
 	});
 
-	it("a direct render, a residential render and the finalization reserve fit inside the Lambda timeout", () => {
+	it("a direct render in each browser, a residential render and the finalization reserve fit inside the Lambda timeout", () => {
 		const t = RENDER_CRAWL_TIMEOUTS;
 		const directRenderMs = t.directNavigationMs + t.renderOverheadMs;
 		const residentialRenderMs = t.residentialNavigationMs + t.renderOverheadMs;
-		assert.ok(directRenderMs + residentialRenderMs + t.finalizationReserveMs <= t.lambdaSeconds * 1000);
+		assert.ok(2 * directRenderMs + residentialRenderMs + t.finalizationReserveMs <= t.lambdaSeconds * 1000);
 	});
 
-	it("a direct render, a web unlocker fetch that gets no headers, two web unlocker renders and the finalization reserve fit inside the Lambda timeout", () => {
+	it("a direct render in each browser, a web unlocker fetch that gets no headers, two web unlocker renders and the finalization reserve fit inside the Lambda timeout", () => {
 		const t = RENDER_CRAWL_TIMEOUTS;
 		const directRenderMs = t.directNavigationMs + t.renderOverheadMs;
 		const webUnlockerRenderMs = t.webUnlockerNavigationMs + t.renderOverheadMs;
-		assert.ok(directRenderMs + t.webUnlockerFetch.headersMs + 2 * webUnlockerRenderMs + t.finalizationReserveMs <= t.lambdaSeconds * 1000);
+		assert.ok(2 * directRenderMs + t.webUnlockerFetch.headersMs + 2 * webUnlockerRenderMs + t.finalizationReserveMs <= t.lambdaSeconds * 1000);
 	});
 
 	it("the web unlocker fetch reads its body for as long as the shared proxied fetch does", () => {

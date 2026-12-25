@@ -52,7 +52,7 @@ export function classifyFailureHistory(input: {
 	}
 
 	if (
-		surface === "readlist-html" || surface === "readlist-siren" ||
+		surface === "readlist-html" || surface === "readlist-siren" || surface === "readlist-offline-download" ||
 		reviewedAccess === "readlist-admission-reader-history-incomplete"
 	) {
 		return { ...row, historyGroup: "readlist-admission-no-reader-open" };

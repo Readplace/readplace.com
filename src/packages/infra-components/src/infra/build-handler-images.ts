@@ -28,6 +28,7 @@ export type HandlerImage = {
 	name: string;
 	entryPoint: string;
 	assets?: readonly { from: string; to: string }[];
+	buildArgs?: Readonly<Record<string, string>>;
 };
 
 export type BuildHandlerImages = (config: {
@@ -274,11 +275,12 @@ export function initBuildHandlerImages(io: {
 
 		const tags: Record<string, string> = {};
 		for (const handler of handlers) {
+			const handlerBuildArgs = { ...buildArgs, ...handler.buildArgs };
 			const tag = computeImageTag({
 				handlerName: handler.name,
 				handlerOutputDir: resolve(projectRoot, ".lib", handler.name),
 				dockerfileContents,
-				buildArgs,
+				buildArgs: handlerBuildArgs,
 			});
 			const imageUri = `${repositoryUrl}:${tag}`;
 			if (gitSha === null) {
@@ -307,7 +309,7 @@ export function initBuildHandlerImages(io: {
 				repositoryUrl,
 				tag,
 				gitSha,
-				buildArgs,
+				buildArgs: handlerBuildArgs,
 			});
 		}
 

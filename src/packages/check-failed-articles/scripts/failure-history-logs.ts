@@ -76,6 +76,7 @@ const ADMISSION_QUERY = String.raw`filter @message like /\t(${ADMISSION_LABELS})
 const SURFACES = z.enum({
 	"readlist-html": "readlist-html",
 	"readlist-siren": "readlist-siren",
+	"readlist-offline-download": "readlist-offline-download",
 	reader: "reader",
 	"reader-capture-gave-up": "reader-capture-gave-up",
 	"queue-digest": "queue-digest",

@@ -172,6 +172,7 @@ export const SubmitLinkCommand = defineEvent({
 const ResolveOnViewSurfaceSchema = z.enum([
 	"readlist-html",
 	"readlist-siren",
+	"readlist-offline-download",
 	"reader",
 	"reader-capture-gave-up",
 	"queue-digest",

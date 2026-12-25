@@ -15,7 +15,7 @@ describe("initInMemoryArticleCrawl", () => {
 		it("keeps a resolution-on-view claim stamp across a failed settle", async () => {
 			const crawl = initInMemoryArticleCrawl({ now: () => SAVED_AT });
 			await crawl.markCrawlFailed({ url: URL, reason: "parse-error" });
-			crawl.stampResolutionOnViewClaim({ url: URL, claimedAt: "2026-11-05T11:00:00.000Z" });
+			crawl.stampResolutionOnViewClaim({ url: URL, claimedAt: "2026-11-05T11:00:00.000Z", readerOpenedAttemptId: undefined });
 			await crawl.forceMarkCrawlPending({ url: URL });
 			await crawl.markCrawlFailed({ url: URL, reason: "parse-error" });
 

@@ -28,6 +28,7 @@ const proxiedFailure: RenderOutcome = {
 		],
 		overflowedRequests: 2,
 	},
+	botChecks: { met: 0, pressed: 0 },
 };
 
 function reporterLogging(diagnostics: RenderRequestDiagnostics) {

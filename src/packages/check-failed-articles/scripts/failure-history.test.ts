@@ -64,7 +64,7 @@ describe("failed article history groups", () => {
 	});
 
 	it("groups a matched list admission with no confirmed reader open under the readlist trigger", () => {
-		for (const surface of ["readlist-html", "readlist-siren"] as const) {
+		for (const surface of ["readlist-html", "readlist-siren", "readlist-offline-download"] as const) {
 			const classified = classify({ logs: { ...listLogs, admissionSurface: surface } });
 			assert.equal(classified.historyGroup, "readlist-admission-no-reader-open");
 			assert.deepEqual(toCanaryReportRow(classified).labels, [

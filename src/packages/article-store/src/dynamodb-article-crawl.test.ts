@@ -673,10 +673,11 @@ describe("initDynamoDbArticleCrawl", () => {
 			expect(updates).toHaveLength(1);
 			expect(updates[0]?.input.ConditionExpression).toBe("crawlStatus = :ready");
 			expect(updates[0]?.input.UpdateExpression).toBe(
-				"SET operatorRecrawlAttemptId = :attemptId, operatorRecrawlRequestedAt = :requestedAt, operatorRecrawlOutcome = :pending, fullCrawlRequestedAt = :requestedAt REMOVE operatorRecrawlComparison, operatorRecrawlFailureReason, operatorRecrawlSettledAt, #ledgerResidential, #ledgerUnlockerFetch, #ledgerUnlockerRender, #ledgerComprehensive, #ledgerContentJudge, meteredLegsDeferredSince",
+				"SET operatorRecrawlAttemptId = :attemptId, operatorRecrawlRequestedAt = :requestedAt, operatorRecrawlOutcome = :pending, fullCrawlRequestedAt = :requestedAt REMOVE operatorRecrawlComparison, operatorRecrawlFailureReason, operatorRecrawlSettledAt, #ledgerResidential, #ledgerResidentialOnView, #ledgerUnlockerFetch, #ledgerUnlockerRender, #ledgerComprehensive, #ledgerContentJudge, meteredLegsDeferredSince",
 			);
 			expect(updates[0]?.input.ExpressionAttributeNames).toEqual({
 				"#ledgerResidential": "ledger_render-residential-per-gb",
+				"#ledgerResidentialOnView": "ledger_render-residential-on-view",
 				"#ledgerUnlockerFetch": "ledger_render-web-unlocker-fetch",
 				"#ledgerUnlockerRender": "ledger_render-web-unlocker-render",
 				"#ledgerComprehensive": "ledger_comprehensive",
@@ -698,7 +699,7 @@ describe("initDynamoDbArticleCrawl", () => {
 			expect(updates).toHaveLength(2);
 			expect(updates[1]?.input.ConditionExpression).toBe("attribute_not_exists(crawlStatus) OR crawlStatus <> :ready");
 			expect(updates[1]?.input.UpdateExpression).toBe(
-				"SET crawlStatus = :pending, crawlPendingSince = :requestedAt, operatorRecrawlAttemptId = :attemptId, operatorRecrawlRequestedAt = :requestedAt, operatorRecrawlOutcome = :pending, fullCrawlRequestedAt = :requestedAt REMOVE crawlFailureReason, crawlUnsupportedReason, crawlStartedAt, operatorRecrawlComparison, operatorRecrawlFailureReason, operatorRecrawlSettledAt, #ledgerResidential, #ledgerUnlockerFetch, #ledgerUnlockerRender, #ledgerComprehensive, #ledgerContentJudge, meteredLegsDeferredSince",
+				"SET crawlStatus = :pending, crawlPendingSince = :requestedAt, operatorRecrawlAttemptId = :attemptId, operatorRecrawlRequestedAt = :requestedAt, operatorRecrawlOutcome = :pending, fullCrawlRequestedAt = :requestedAt REMOVE crawlFailureReason, crawlUnsupportedReason, crawlStartedAt, operatorRecrawlComparison, operatorRecrawlFailureReason, operatorRecrawlSettledAt, #ledgerResidential, #ledgerResidentialOnView, #ledgerUnlockerFetch, #ledgerUnlockerRender, #ledgerComprehensive, #ledgerContentJudge, meteredLegsDeferredSince",
 			);
 		});
 

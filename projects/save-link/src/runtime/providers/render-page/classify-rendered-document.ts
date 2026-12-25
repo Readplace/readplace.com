@@ -1,5 +1,6 @@
 import { hasFastlyChallengeMarkers, isAwsWafChallenge, isBlockClassStatus } from "@packages/crawl-article";
 import type { ClassifiedDocument } from "../../domain/render-crawl/render-page.types";
+import { toFetchHeaders } from "./fetch-headers";
 
 export type RenderedDocument = {
 	httpStatus: number;
@@ -11,14 +12,6 @@ export type RenderedDocument = {
 export type ClassifyRenderedDocument = (document: RenderedDocument) => ClassifiedDocument;
 
 const TOO_MANY_REQUESTS = 429;
-
-function toFetchHeaders(headers: Readonly<Record<string, string>>): Headers {
-	const fetchHeaders = new Headers();
-	for (const [name, joinedValues] of Object.entries(headers)) {
-		for (const value of joinedValues.split("\n")) fetchHeaders.append(name, value);
-	}
-	return fetchHeaders;
-}
 
 export const classifyRenderedDocument: ClassifyRenderedDocument = ({ httpStatus, headers, html, finalUrl }) => {
 	if (

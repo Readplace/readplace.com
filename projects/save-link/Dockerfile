@@ -7,6 +7,8 @@
 # --platform linux/amd64 --build-arg HANDLER_DIR=.lib/<handler> ...`,
 # producing one image per Lambda.
 
+ARG HANDLER_BASE=handler-base
+
 # Tesseract is not in AL2023's default repos and the Lambda base image's
 # stripped-down dnf can't fetch the EPEL release RPM via URL directly. Build
 # tesseract on rockylinux:9 (RHEL 9, same glibc 2.34 as AL2023) where EPEL
@@ -54,7 +56,7 @@ RUN dnf install -y epel-release && \
       | grep -v -E '/(libc|libpthread|libdl|libm|libgcc_s|libstdc\+\+|ld-linux)' \
       | xargs -I {} cp -L --no-clobber {} /opt/tesseract-lib/
 
-FROM public.ecr.aws/lambda/nodejs:24
+FROM public.ecr.aws/lambda/nodejs:24 AS handler-base
 
 # poppler-utils provides pdftoppm + pdfinfo + pdftotext; tar + gzip are needed
 # to extract the curl-impersonate tarball below. Cleaning the dnf cache shaves
@@ -86,6 +88,18 @@ RUN mkdir -p /opt/bin && \
 
 ENV PATH="/opt/bin:/opt/tesseract/bin:${PATH}"
 
+FROM handler-base AS chrome
+COPY <<EOF /etc/yum.repos.d/google-chrome.repo
+[google-chrome]
+name=google-chrome
+baseurl=https://dl.google.com/linux/chrome/rpm/stable/x86_64/
+enabled=1
+gpgcheck=1
+gpgkey=https://dl.google.com/linux/linux_signing_key.pub
+EOF
+RUN dnf install -y --setopt=install_weak_deps=0 google-chrome-stable xorg-x11-server-Xvfb && dnf clean all
+
+FROM ${HANDLER_BASE}
 ARG HANDLER_DIR
 COPY ${HANDLER_DIR}/ ${LAMBDA_TASK_ROOT}/
 

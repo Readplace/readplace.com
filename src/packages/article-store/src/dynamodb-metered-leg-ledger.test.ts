@@ -3,6 +3,7 @@ import {
 	ConditionalCheckFailedException,
 	type DynamoDBDocumentClient,
 } from "@packages/storage-client";
+import { SaveAttemptIdSchema } from "@packages/domain/article";
 import { PaidLegPermitSchema } from "@packages/provider-contracts/metered-leg-ledger";
 import { initDynamoDbMeteredLegLedger } from "./dynamodb-metered-leg-ledger";
 
@@ -58,6 +59,7 @@ const CLAIM = {
 	claimId: "message-1",
 	expiresAt: "2026-11-04T10:15:00.000Z",
 };
+const OPENED_ATTEMPT = SaveAttemptIdSchema.parse("2026-11-04T10:00:00.000Z-opened");
 const PERMIT = PaidLegPermitSchema.parse({ leg: "render-web-unlocker-fetch", claimId: "message-1", inputHash: "hash-a" });
 
 describe("initDynamoDbMeteredLegLedger", () => {
@@ -101,6 +103,31 @@ describe("initDynamoDbMeteredLegLedger", () => {
 				":hash": "hash-a",
 			});
 			expect(command.ReturnValuesOnConditionCheckFailure).toBe("ALL_OLD");
+		});
+
+		it("claims the on-view residential leg only for the crawl a reader's opening started", async () => {
+			const { client, commands } = capturingClient();
+			const { claimMeteredLeg } = initDynamoDbMeteredLegLedger({ client, tableName: TABLE, now });
+
+			await claimMeteredLeg({ ...CLAIM, leg: "render-residential-on-view", saveAttemptId: OPENED_ATTEMPT });
+
+			const [command] = commands;
+			assert.ok(command);
+			expect(command.ConditionExpression).toContain("attribute_not_exists(meteredLegsDeferredSince)");
+			expect(command.ConditionExpression).toContain(" AND readerOpenedAttemptId = :openedAttemptId");
+			expect(command.ExpressionAttributeValues).toMatchObject({ ":openedAttemptId": OPENED_ATTEMPT });
+		});
+
+		it("answers deferred when the on-view leg is claimed by a crawl no reader's opening started", async () => {
+			const { claimMeteredLeg } = initDynamoDbMeteredLegLedger({
+				client: refusingClient({ url: { S: "example.com/article" } }),
+				tableName: TABLE,
+				now,
+			});
+
+			const result = await claimMeteredLeg({ ...CLAIM, leg: "render-residential-on-view", saveAttemptId: OPENED_ATTEMPT });
+
+			assert.deepEqual(result, { kind: "deferred" });
 		});
 
 		it("answers deferred when the refused row carries the deferral marker", async () => {

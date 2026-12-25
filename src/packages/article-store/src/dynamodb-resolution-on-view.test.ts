@@ -4,7 +4,7 @@ import {
 	type DynamoDBDocumentClient,
 } from "@packages/storage-client";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { ANONYMOUS_VIEWER, GENERATED_CONTENT_OUTSIDE_A_REQUEST, viewerFor } from "@packages/domain/article";
+import { ANONYMOUS_VIEWER, GENERATED_CONTENT_OUTSIDE_A_REQUEST, SaveAttemptIdSchema, viewerFor } from "@packages/domain/article";
 import { UserIdSchema } from "@packages/domain/user";
 import { initDynamoDbClaimResolutionOnView } from "./dynamodb-resolution-on-view";
 
@@ -63,7 +63,7 @@ describe("initDynamoDbClaimResolutionOnView", () => {
 		});
 		const claim = initDynamoDbClaimResolutionOnView({ client, tableName: TABLE, now });
 
-		const result = await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, url: URL, axes: "crawl-and-summary", viewer: ANONYMOUS_VIEWER });
+		const result = await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, readerOpenedAttemptId: undefined, url: URL, axes: "crawl-and-summary", viewer: ANONYMOUS_VIEWER });
 
 		expect(result).toEqual({
 			kind: "claimed",
@@ -87,6 +87,23 @@ describe("initDynamoDbClaimResolutionOnView", () => {
 		});
 	});
 
+	it("records the crawl a reader's opening starts", async () => {
+		const { client, sent } = capturingClient({
+			url: ArticleResourceUniqueId.parse(URL).value,
+			crawlStatus: "pending",
+			crawlPendingSince: FROZEN_NOW.toISOString(),
+			summaryStatus: "pending",
+		});
+		const claim = initDynamoDbClaimResolutionOnView({ client, tableName: TABLE, now });
+		const opened = SaveAttemptIdSchema.parse("2026-11-05T12:00:00.000Z-opened");
+
+		await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, readerOpenedAttemptId: opened, url: URL, axes: "crawl-and-summary", viewer: ANONYMOUS_VIEWER });
+
+		const { input } = sent();
+		expect(input.UpdateExpression).toContain("fullCrawlRequestedAt = :now, readerOpenedAttemptId = :readerOpenedAttemptId REMOVE ");
+		expect(input.ExpressionAttributeValues).toMatchObject({ ":readerOpenedAttemptId": opened });
+	});
+
 	it("claims the summary of a ready crawl whose summary failed or was skipped awaiting the reader or for an unavailable AI", async () => {
 		const { client, sent } = capturingClient({
 			url: ArticleResourceUniqueId.parse(URL).value,
@@ -96,7 +113,7 @@ describe("initDynamoDbClaimResolutionOnView", () => {
 		});
 		const claim = initDynamoDbClaimResolutionOnView({ client, tableName: TABLE, now });
 
-		const result = await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, url: URL, axes: "summary", viewer: ANONYMOUS_VIEWER });
+		const result = await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, readerOpenedAttemptId: undefined, url: URL, axes: "summary", viewer: ANONYMOUS_VIEWER });
 
 		expect(result).toEqual({
 			kind: "claimed",
@@ -134,8 +151,8 @@ describe("initDynamoDbClaimResolutionOnView", () => {
 		});
 		const claim = initDynamoDbClaimResolutionOnView({ client, tableName: TABLE, now });
 
-		const asStranger = await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, url: privateUrl, axes: "summary", viewer: viewerFor(UserIdSchema.parse("someone-else")) });
-		const asOwner = await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, url: privateUrl, axes: "summary", viewer: viewerFor(OWNER) });
+		const asStranger = await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, readerOpenedAttemptId: undefined, url: privateUrl, axes: "summary", viewer: viewerFor(UserIdSchema.parse("someone-else")) });
+		const asOwner = await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, readerOpenedAttemptId: undefined, url: privateUrl, axes: "summary", viewer: viewerFor(OWNER) });
 
 		expect(asStranger).toEqual({ kind: "claimed", crawl: { status: "ready" }, summary: { status: "skipped" } });
 		expect(asOwner).toEqual({ kind: "claimed", crawl: { status: "ready" }, summary: { status: "pending" } });
@@ -147,7 +164,7 @@ describe("initDynamoDbClaimResolutionOnView", () => {
 		});
 		const claim = initDynamoDbClaimResolutionOnView({ client, tableName: TABLE, now });
 
-		const result = await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, url: URL, axes: "crawl-and-summary", viewer: ANONYMOUS_VIEWER });
+		const result = await claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, readerOpenedAttemptId: undefined, url: URL, axes: "crawl-and-summary", viewer: ANONYMOUS_VIEWER });
 
 		expect(result).toEqual({ kind: "not-eligible" });
 	});
@@ -158,6 +175,6 @@ describe("initDynamoDbClaimResolutionOnView", () => {
 		});
 		const claim = initDynamoDbClaimResolutionOnView({ client, tableName: TABLE, now });
 
-		await expect(claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, url: URL, axes: "summary", viewer: ANONYMOUS_VIEWER })).rejects.toThrow("throttled");
+		await expect(claim({ generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST, readerOpenedAttemptId: undefined, url: URL, axes: "summary", viewer: ANONYMOUS_VIEWER })).rejects.toThrow("throttled");
 	});
 });

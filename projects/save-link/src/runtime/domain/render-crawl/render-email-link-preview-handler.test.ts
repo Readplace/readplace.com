@@ -58,6 +58,7 @@ const requests = {
 	continuedByResourceType: { document: 1 },
 };
 const resourceHosts = { initialSite: "publisher.example", finalSite: "publisher.example", buckets: [], overflowedRequests: 0 };
+const botChecks = { met: 0, pressed: 0 };
 
 const rendered = (overrides: { finalUrl?: string; html?: string; httpStatus?: number } = {}): RenderOutcome => ({
 	kind: "rendered",
@@ -66,9 +67,10 @@ const rendered = (overrides: { finalUrl?: string; html?: string; httpStatus?: nu
 	httpStatus: overrides.httpStatus ?? 200,
 	requests,
 	resourceHosts,
+	botChecks,
 });
-const blocked = (httpStatus: number): RenderOutcome => ({ kind: "blocked", httpStatus, requests, resourceHosts });
-const failed = (detail: string): RenderOutcome => ({ kind: "failed", detail, httpStatus: undefined, requests, resourceHosts });
+const blocked = (httpStatus: number): RenderOutcome => ({ kind: "blocked", httpStatus, requests, resourceHosts, botChecks });
+const failed = (detail: string): RenderOutcome => ({ kind: "failed", detail, httpStatus: undefined, requests, resourceHosts, botChecks });
 
 type RenderAnswers = { direct: RenderOutcome; residential?: RenderOutcome; webUnlocker?: RenderOutcome };
 
@@ -458,6 +460,7 @@ describe("initRenderEmailLinkPreviewHandler", () => {
 				adoptCanonicalIdentity: jest.fn().mockResolvedValue(undefined),
 				publishEvent: async () => {},
 				renderPage: deps.renderPage,
+				renderInChrome: async () => blocked(403),
 				residentialEgress: () => RESIDENTIAL_EGRESS,
 				webUnlockerEgress: WEB_UNLOCKER_EGRESS,
 				reportProxiedRenderAttempt: jest.fn(),

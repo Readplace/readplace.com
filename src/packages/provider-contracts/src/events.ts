@@ -190,7 +190,7 @@ export type PublishUpdateFetchTimestamp = (params: {
 	contentFetchedAt: string;
 }) => Promise<void>;
 
-export type ResolveOnViewSurface = "readlist-html" | "readlist-siren" | "reader" | "reader-capture-gave-up" | "queue-digest";
+export type ResolveOnViewSurface = "readlist-html" | "readlist-siren" | "readlist-offline-download" | "reader" | "reader-capture-gave-up" | "queue-digest";
 
 export type IssueLinksOnViewSurface = "readlist-html" | "readlist-siren" | "reader";
 

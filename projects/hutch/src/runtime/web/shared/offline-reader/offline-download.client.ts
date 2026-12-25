@@ -30,7 +30,7 @@ interface DownloadCache {
 	keys(): Promise<ReadonlyArray<{ url: string }>>;
 }
 
-const LISTING_REQUEST = { credentials: "same-origin", headers: { Accept: "text/html" } } as const;
+const LISTING_REQUEST = { credentials: "same-origin", headers: { Accept: "text/html", [OFFLINE_REQUEST_HEADER]: "1" } } as const;
 const PREFETCH_LISTING_REQUEST = {
 	credentials: "same-origin",
 	cache: "no-store",

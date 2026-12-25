@@ -91,7 +91,7 @@ function initPipeline(tier1: CrawlAndFinalizeResult) {
 	const ledger = initInMemoryMeteredLegLedger({ isMeteredLegsDeferred: crawl.isMeteredLegsDeferred, now: () => NOW });
 	const runMeteredLeg = initRunMeteredLeg({ ...ledger, logger: noopLogger, now: () => NOW });
 	const metered: Record<"judge" | "summary" | MeteredLeg, number> = {
-		judge: 0, summary: 0, "render-residential-per-gb": 0, "render-web-unlocker-fetch": 0, "render-web-unlocker-render": 0, comprehensive: 0, "content-judge": 0,
+		judge: 0, summary: 0, "render-residential-per-gb": 0, "render-residential-on-view": 0, "render-web-unlocker-fetch": 0, "render-web-unlocker-render": 0, comprehensive: 0, "content-judge": 0,
 	};
 	const pending: Promise<unknown>[] = [];
 	const effects: Effect[] = [];
@@ -247,7 +247,7 @@ function shapeOf(row: Article | undefined, deferred: boolean): Parked | "pending
 	return "other";
 }
 
-const NO_METERED_CALLS = { judge: 0, summary: 0, "render-residential-per-gb": 0, "render-web-unlocker-fetch": 0, "render-web-unlocker-render": 0, comprehensive: 0, "content-judge": 0 };
+const NO_METERED_CALLS = { judge: 0, summary: 0, "render-residential-per-gb": 0, "render-residential-on-view": 0, "render-web-unlocker-fetch": 0, "render-web-unlocker-render": 0, comprehensive: 0, "content-judge": 0 };
 
 it.each(TIER_1_OUTCOMES)("an automatic save whose tier-1 fetch returns $outcome parks without reaching a metered provider", async ({ outcome, result }) => {
 	const pipeline = initPipeline(result);

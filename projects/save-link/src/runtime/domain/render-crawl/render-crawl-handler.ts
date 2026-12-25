@@ -45,11 +45,13 @@ import {
 	type LadderRender,
 	type ProxiedFetchAttempt,
 	type RenderCommit,
-	type RenderLadderResult,
+	type RenderLadderLegs,
 	type RenderLegReport,
 	runRenderLadder,
 } from "./render-ladder";
 import { initRenderLegLedger } from "./render-leg-ledger";
+import { renderInChromeWhenUnopened } from "./render-in-chrome-when-unopened";
+import { type OnViewLadderResult, renderResidentiallyOnView } from "./render-residentially-on-view";
 import type { ProxiedRenderLeg, ReportProxiedRenderAttempt } from "./report-proxied-render-attempt";
 import { settlesArticleIdentityRefusals, verifiedArticleIdentity } from "../save-link/article-identity-policy";
 import { CRAWL_COMMAND_MAX_RECEIVE_COUNT } from "../save-link/max-receive-count";
@@ -65,7 +67,7 @@ function withoutResourceHosts({ resourceHosts: _resourceHosts, ...outcome }: Ren
 
 const loggedLeg = (report: RenderLegReport) => (report.kind === "skipped" ? report : withoutResourceHosts(report));
 
-type Unrendered = Extract<RenderLadderResult, { kind: "unrendered" }>;
+type Unrendered = Extract<OnViewLadderResult, { kind: "unrendered" }>;
 
 const RecordedCandidateSchema = z.object({ id: CandidateIdSchema, tier: ContentTierSchema });
 
@@ -89,6 +91,7 @@ export function initRenderCrawlHandler(deps: {
 	adoptCanonicalIdentity: AdoptCanonicalIdentity;
 	publishEvent: PublishEvent;
 	renderPage: RenderPage;
+	renderInChrome: RenderPage;
 	residentialEgress: (permit: PaidLegPermit) => ResidentialEgress;
 	webUnlockerEgress: WebUnlockerEgress;
 	reportProxiedRenderAttempt: ReportProxiedRenderAttempt;
@@ -269,7 +272,7 @@ export function initRenderCrawlHandler(deps: {
 	const commitRender = async (render: LadderRender, escalation: Escalation, ctx: DeferredCrawlContext): Promise<RenderCommit> => {
 		const { url } = ctx;
 		const { renderedThrough } = render;
-		logger.info(`${logPrefix} rendered`, { url, renderedThrough, httpStatus: render.httpStatus, requests: render.requests });
+		logger.info(`${logPrefix} rendered`, { url, renderedThrough, httpStatus: render.httpStatus, requests: render.requests, botChecks: render.botChecks });
 		const proxiedLeg = renderedThrough === "direct-egress" ? undefined : renderedThrough;
 		if (Buffer.byteLength(render.html) > MAX_HTML_BYTES.bytes) {
 			if (proxiedLeg !== undefined) deps.reportProxiedRenderAttempt({ outcome: render, readability: "unknown", saveAttemptId: ctx.saveAttemptId, renderedThrough: proxiedLeg });
@@ -299,15 +302,17 @@ export function initRenderCrawlHandler(deps: {
 
 	const legDetail = (report: Exclude<RenderLegReport | FetchLegReport, { kind: "blocked" }>): string =>
 		report.kind === "skipped" ? `skipped (${report.reason})` : report.kind === "no-body" ? report.outcome : report.detail;
+	const chromeDetail = (report: RenderLegReport): string => (report.kind === "blocked" ? `blocked with HTTP ${report.httpStatus}` : legDetail(report));
 
 	const settleWithoutBody = async (rendered: Unrendered, ctx: DeferredCrawlContext, receiveCount: number, paidLegDeferred: boolean): Promise<CrawlTermination> => {
 		const { url } = ctx;
 		if (ctx.candidates !== undefined) return publishArchiveComparison({ ...ctx, recrawl: ctx.trigger === "recrawl", candidates: ctx.candidates });
-		const { direct, residential, webUnlockerFetch, webUnlockerRender } = rendered;
-		const blockedLeg = [webUnlockerRender, residential, direct].find((leg) => leg.kind === "blocked");
+		const { direct, residential, webUnlockerFetch, webUnlockerRender, chrome, residentialOnView } = rendered;
+		const blockedLeg = [residentialOnView, webUnlockerRender, residential, direct].find((leg) => leg.kind === "blocked");
 		if (!paidLegDeferred && ctx.trigger === "recrawl" && parseRedditPostUrl(url) !== undefined && blockedLeg?.kind === "blocked") {
 			return publishArchiveComparison({ ...ctx, recrawl: true, candidates: [], failureReason: { kind: "blocked", cause: blockedCauseForStatus(blockedLeg.httpStatus) } });
 		}
+		if (residentialOnView.kind === "blocked") return resolveBlocked({ url, httpStatus: residentialOnView.httpStatus, saveAttemptId: ctx.saveAttemptId });
 		if (webUnlockerRender.kind === "blocked") return resolveBlocked({ url, httpStatus: webUnlockerRender.httpStatus, saveAttemptId: ctx.saveAttemptId });
 		if (residential.kind === "blocked") return resolveBlocked({ url, httpStatus: residential.httpStatus, saveAttemptId: ctx.saveAttemptId });
 		if (direct.kind === "blocked") return resolveBlocked({ url, httpStatus: direct.httpStatus, saveAttemptId: ctx.saveAttemptId });
@@ -317,12 +322,14 @@ export function initRenderCrawlHandler(deps: {
 			await transitionAndPersist(markCrawlBlocked, { url, input: { reason: { kind: "blocked", cause: "edge-block" }, saveAttemptId: ctx.saveAttemptId } });
 			return { via: "committed-in-process" };
 		}
-		const renderLegs = [webUnlockerRender, residential, direct];
+		const renderLegs = [residentialOnView, webUnlockerRender, residential, direct];
 		const detail = [
 			`render-failed: direct-egress: ${legDetail(direct)}`,
 			`residential-per-gb: ${legDetail(residential)}`,
 			`web-unlocker-fetch: ${legDetail(webUnlockerFetch)}`,
 			`web-unlocker-render: ${legDetail(webUnlockerRender)}`,
+			`direct-chrome: ${chromeDetail(chrome)}`,
+			`residential-on-view: ${legDetail(residentialOnView)}`,
 		].join("; ");
 		const latestStatus = renderLegs.find((leg) => leg.kind === "failed" && leg.httpStatus !== undefined);
 		const httpStatus = latestStatus?.kind === "failed" ? latestStatus.httpStatus : undefined;
@@ -337,10 +344,10 @@ export function initRenderCrawlHandler(deps: {
 		return { via: "committed-in-process" };
 	};
 
-	const resolveLadder = async (rendered: RenderLadderResult, ctx: DeferredCrawlContext, receiveCount: number): Promise<void> => {
+	const resolveLadder = async (rendered: OnViewLadderResult, ctx: DeferredCrawlContext, receiveCount: number): Promise<void> => {
 		const { url } = ctx;
 		if (rendered.kind === "settled") {
-			logger.info(`${logPrefix} ladder settled`, { url, settledThrough: rendered.settledThrough, residentialSkipped: rendered.residentialSkipped });
+			logger.info(`${logPrefix} ladder settled`, { url, saveAttemptId: ctx.saveAttemptId, settledThrough: rendered.settledThrough, residentialSkipped: rendered.residentialSkipped });
 			return;
 		}
 		if (rendered.kind === "in-flight") {
@@ -354,7 +361,7 @@ export function initRenderCrawlHandler(deps: {
 			return;
 		}
 		if (rendered.kind === "deferred") {
-			logger.info(JSON.stringify({ level: "INFO", event: "paid-render-deferred", url, saveAttemptId: ctx.saveAttemptId, awaiting: rendered.awaiting, direct: rendered.direct }));
+			logger.info(JSON.stringify({ level: "INFO", event: "paid-render-deferred", url, saveAttemptId: ctx.saveAttemptId, awaiting: rendered.awaiting, direct: rendered.direct, chrome: loggedLeg(rendered.chrome) }));
 			if (ctx.candidates !== undefined) {
 				await publishArchiveComparison({ ...ctx, recrawl: ctx.trigger === "recrawl", candidates: ctx.candidates });
 				return;
@@ -371,7 +378,7 @@ export function initRenderCrawlHandler(deps: {
 			await backOffRefresh(ctx);
 			return;
 		}
-		const { direct, residential, webUnlockerFetch, webUnlockerRender } = rendered;
+		const { direct, residential, webUnlockerFetch, webUnlockerRender, chrome, residentialOnView } = rendered;
 		const paidLegDeferred = [residential, webUnlockerFetch, webUnlockerRender].some((leg) => leg.kind === "skipped" && leg.reason === "deferred");
 		const legReport = {
 			message: `${logPrefix} not rendered on any leg`,
@@ -381,10 +388,12 @@ export function initRenderCrawlHandler(deps: {
 			residential: loggedLeg(residential),
 			webUnlockerFetch,
 			webUnlockerRender: loggedLeg(webUnlockerRender),
+			chrome: loggedLeg(chrome),
+			residentialOnView: loggedLeg(residentialOnView),
 		};
 		if (paidLegDeferred) logger.info(JSON.stringify({ level: "INFO", event: "paid-render-deferred-leg-report", ...legReport }));
 		else logger.warn(JSON.stringify({ level: "WARN", event: "render-leg-report", ...legReport }));
-		const outOfTime = Object.entries({ residential, webUnlockerFetch, webUnlockerRender })
+		const outOfTime = Object.entries({ residential, webUnlockerFetch, webUnlockerRender, chrome, residentialOnView })
 			.filter(([, report]) => report.kind === "skipped" && report.reason === "time-exhausted")
 			.map(([leg]) => leg);
 		if (outOfTime.length > 0) logger.warn(`${logPrefix} render ladder ran out of time`, { url, skippedLegs: outOfTime });
@@ -425,18 +434,20 @@ export function initRenderCrawlHandler(deps: {
 				const fetchUrl = resumedAt ?? identity.originalUrl;
 				logger.info(`${logPrefix} processing`, {
 					url,
+					saveAttemptId,
 					trigger,
 					resumedAtObservedPage: resumedAt === undefined ? 0 : 1,
 				});
-				const ledger = initRenderLegLedger(deps, { url, inputs: [fetchUrl, previousBodyHash ?? ""], claimId: record.messageId });
-				const rendered = await runRenderLadder({
-					renderPage: async (params) => {
-						const outcome = await deps.renderPage(params);
-						if (params.egress.kind !== "direct" && outcome.kind !== "rendered") {
-							deps.reportProxiedRenderAttempt({ outcome, readability: "unreadable", saveAttemptId, renderedThrough: PROXIED_RENDER_LEG[params.egress.kind] });
-						}
-						return outcome;
-					},
+				const { claimOnViewLeg, ...ledger } = initRenderLegLedger(deps, { url, inputs: [fetchUrl, previousBodyHash ?? ""], claimId: record.messageId });
+				const reported = (renderPage: RenderPage): RenderPage => async (params) => {
+					const outcome = await renderPage(params);
+					if (params.egress.kind !== "direct" && outcome.kind !== "rendered") {
+						deps.reportProxiedRenderAttempt({ outcome, readability: "unreadable", saveAttemptId, renderedThrough: PROXIED_RENDER_LEG[params.egress.kind] });
+					}
+					return outcome;
+				};
+				const legs: RenderLadderLegs = {
+					renderPage: reported(deps.renderPage),
 					url: fetchUrl,
 					residentialEgress: deps.residentialEgress,
 					webUnlockerEgress: () => deps.webUnlockerEgress,
@@ -445,7 +456,10 @@ export function initRenderCrawlHandler(deps: {
 					fetchThroughWebUnlocker: (permit) => fetchThroughWebUnlocker(ctx, { fetchUrl, resumedAt }, permit),
 					...ledger,
 					remainingMilliseconds: () => context.getRemainingTimeInMillis(),
-				});
+				};
+				const chromeLegs = { ...legs, renderPage: reported(deps.renderInChrome) };
+				const triedInChrome = await renderInChromeWhenUnopened(await runRenderLadder(legs), chromeLegs);
+				const rendered = await renderResidentiallyOnView(triedInChrome, { ...chromeLegs, claimOnViewLeg: () => claimOnViewLeg(saveAttemptId) });
 				await resolveLadder(rendered, ctx, record.receiveCount);
 			}),
 		})(event, context, callback);

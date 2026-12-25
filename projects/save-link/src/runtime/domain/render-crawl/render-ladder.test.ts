@@ -48,6 +48,7 @@ const requests = {
 	continuedByResourceType: { document: 1 },
 };
 const resourceHosts = { initialSite: "example-spa.test", finalSite: "example-spa.test", buckets: [], overflowedRequests: 0 };
+const botChecks = { met: 0, pressed: 0 };
 const renderedBody: RenderOutcome = {
 	kind: "rendered",
 	html: "<p>Body</p>",
@@ -55,35 +56,41 @@ const renderedBody: RenderOutcome = {
 	httpStatus: 200,
 	requests,
 	resourceHosts,
+	botChecks,
 };
 const blockedRender: RenderOutcome = {
 	kind: "blocked",
 	httpStatus: 403,
 	requests,
 	resourceHosts,
+	botChecks,
 };
 const failedRender: RenderOutcome = {
 	kind: "failed",
 	detail: "navigation timeout",
 	requests,
 	resourceHosts,
+	botChecks,
 };
 const residentialFailure: RenderOutcome = {
 	kind: "failed",
 	detail: "residential timeout",
 	requests,
 	resourceHosts,
+	botChecks,
 };
 const unlockerFailure: RenderOutcome = {
 	kind: "failed",
 	detail: "unlocker timeout",
 	requests,
 	resourceHosts,
+	botChecks,
 };
 const candidate = { id: CandidateIdSchema.parse("candidate-1"), tier: "tier-1" as const };
 const committed = { kind: "committed", candidate } as const;
 const SHORT_LEG: Record<MeteredLeg, string> = {
 	"render-residential-per-gb": "residential",
+	"render-residential-on-view": "on-view",
 	"render-web-unlocker-fetch": "fetch",
 	"render-web-unlocker-render": "render",
 	comprehensive: "comprehensive",
@@ -269,6 +276,7 @@ describe("runRenderLadder", () => {
 				httpStatus: 200,
 				requests,
 				resourceHosts,
+				botChecks,
 			},
 			residential: residentialFailure,
 			webUnlockerFetch: { kind: "skipped", reason: "no-block-evidence" },
@@ -577,6 +585,7 @@ describe("runRenderLadder", () => {
 				httpStatus: 200,
 				requests,
 				resourceHosts,
+				botChecks,
 			},
 		});
 		assert.deepEqual(steps, [
@@ -708,6 +717,7 @@ describe("runRenderLadder", () => {
 			httpStatus,
 			requests,
 			resourceHosts,
+			botChecks,
 		});
 		const clockAround = (render: { tookMs: number; leftMs: number }) => [
 			390_000,

@@ -44,7 +44,7 @@ describe("generated content withheld from a viewer in mainland China", () => {
 		await crawl.markCrawlFailed({ url: URL, reason: "blocked" });
 		await summary.markSummaryFailed({ url: URL, reason: SENTINEL });
 
-		const result = await claim({ url: URL, axes: "crawl-and-summary", viewer: ANONYMOUS_VIEWER, generatedContent: WITHHELD });
+		const result = await claim({ url: URL, axes: "crawl-and-summary", viewer: ANONYMOUS_VIEWER, generatedContent: WITHHELD, readerOpenedAttemptId: undefined });
 
 		expect(result).toMatchObject({ kind: "claimed", summary: WITHHELD_SUMMARY });
 		expect(JSON.stringify(result)).not.toContain(SENTINEL);

@@ -23,7 +23,7 @@ export function initInMemoryClaimResolutionOnView(deps: {
 	findItemOwner: FindItemOwner;
 	now: () => Date;
 }): ClaimResolutionOnView {
-	return async ({ url, axes, viewer, generatedContent }) => {
+	return async ({ url, axes, viewer, generatedContent, readerOpenedAttemptId }) => {
 		const now = deps.now();
 		const crawl = deps.crawl.crawlStateOf(url);
 		if (axes === "crawl-and-summary") {
@@ -38,7 +38,7 @@ export function initInMemoryClaimResolutionOnView(deps: {
 			deps.summary.forceMarkSummaryPending(url);
 			deps.crawl.resumeMeteredLegs(url);
 		}
-		deps.crawl.stampResolutionOnViewClaim({ url, claimedAt: now.toISOString() });
+		deps.crawl.stampResolutionOnViewClaim({ url, claimedAt: now.toISOString(), readerOpenedAttemptId });
 		const claimedCrawl = deps.crawl.crawlStateOf(url);
 		assert(claimedCrawl, "a claimed resolution-on-view row must carry a crawl state");
 		return {

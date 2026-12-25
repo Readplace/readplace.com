@@ -3,6 +3,7 @@ import { ANONYMOUS_VIEWER, SaveAttemptIdSchema, type ShownSummary, shownSummary 
 import type { Logger } from "@packages/logger";
 import { UserIdSchema } from "@packages/domain/user";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
+import type { ResolveOnViewSurface } from "@packages/provider-contracts/events";
 import { initInMemoryArticleCrawl, initInMemoryClaimResolutionOnView } from "@packages/test-fixtures/providers/article-crawl";
 import { initInMemoryGeneratedSummary } from "@packages/test-fixtures/providers/article-summary";
 import { initInMemoryResolveArticleOnView } from "@packages/test-fixtures/providers/events";
@@ -83,6 +84,31 @@ describe("initRequestResolutionOnView", () => {
 		expect(t.publisher.publishedResolveArticleOnView).toEqual([
 			{ url, axes: "crawl-and-summary", surface: "reader", saveAttemptId: expect.any(String), userId },
 		]);
+	});
+
+	it.each<{ surface: ResolveOnViewSurface; opensAPage: boolean }>([
+		{ surface: "readlist-html", opensAPage: true },
+		{ surface: "readlist-siren", opensAPage: false },
+		{ surface: "readlist-offline-download", opensAPage: false },
+		{ surface: "reader", opensAPage: true },
+		{ surface: "reader-capture-gave-up", opensAPage: true },
+		{ surface: "queue-digest", opensAPage: false },
+	])("records the crawl a $surface request starts as opened by a reader: $opensAPage", async ({ surface, opensAPage }) => {
+		const t = setup();
+		const url = "https://example.com/failed";
+		await t.crawl.markCrawlFailed({ url, reason: PARSE_ERROR });
+
+		await t.requestResolutionOnView({
+			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+			surface,
+			viewer: ANONYMOUS_VIEWER,
+			viewerCanCapture: false,
+			articles: [await t.rowOf(url)],
+		});
+
+		const [published] = t.publisher.publishedResolveArticleOnView;
+		expect(published?.surface).toBe(surface);
+		expect(t.crawl.readerOpenedAttemptId(url)).toBe(opensAPage ? published?.saveAttemptId : undefined);
 	});
 
 	it("claims only the summary of a ready crawl whose summary failed", async () => {
@@ -201,7 +227,7 @@ describe("initRequestResolutionOnView", () => {
 		const t = setup();
 		const url = "https://example.com/failed-again";
 		await t.crawl.markCrawlFailed({ url, reason: PARSE_ERROR });
-		t.crawl.stampResolutionOnViewClaim({ url, claimedAt: ONE_HOUR_AGO });
+		t.crawl.stampResolutionOnViewClaim({ url, claimedAt: ONE_HOUR_AGO, readerOpenedAttemptId: undefined });
 		const forceMarkCrawlPending = jest.spyOn(t.crawl, "forceMarkCrawlPending");
 
 		const resolved = await t.requestResolutionOnView({
@@ -231,7 +257,7 @@ describe("initRequestResolutionOnView", () => {
 		const t = setup();
 		const url = "https://example.com/cooled";
 		await t.crawl.markCrawlFailed({ url, reason: PARSE_ERROR });
-		t.crawl.stampResolutionOnViewClaim({ url, claimedAt: "2026-11-04T11:59:59.999Z" });
+		t.crawl.stampResolutionOnViewClaim({ url, claimedAt: "2026-11-04T11:59:59.999Z", readerOpenedAttemptId: undefined });
 
 		const resolved = await t.requestResolutionOnView({
 			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
@@ -262,7 +288,7 @@ describe("initRequestResolutionOnView", () => {
 		const url = "https://example.com/summary-cooling";
 		await t.crawl.markCrawlReady({ url });
 		await t.summary.markSummaryFailed({ url, reason: "boom" });
-		t.crawl.stampResolutionOnViewClaim({ url, claimedAt: ONE_HOUR_AGO });
+		t.crawl.stampResolutionOnViewClaim({ url, claimedAt: ONE_HOUR_AGO, readerOpenedAttemptId: undefined });
 
 		const resolved = await t.requestResolutionOnView({
 			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
@@ -290,7 +316,7 @@ describe("initRequestResolutionOnView", () => {
 		const t = setup();
 		const url = "https://example.com/blocked-cooling";
 		await t.crawl.markCrawlFailed({ url, reason: EDGE_BLOCK });
-		t.crawl.stampResolutionOnViewClaim({ url, claimedAt: ONE_HOUR_AGO });
+		t.crawl.stampResolutionOnViewClaim({ url, claimedAt: ONE_HOUR_AGO, readerOpenedAttemptId: undefined });
 
 		const resolved = await t.requestResolutionOnView({
 			generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
@@ -406,7 +432,7 @@ describe("initRequestResolutionOnView for a private destination", () => {
 		}],
 		["a row within the cool-down", async (t: ReturnType<typeof setup>, url: string) => {
 			await t.crawl.markCrawlFailed({ url, reason: PARSE_ERROR });
-			t.crawl.stampResolutionOnViewClaim({ url, claimedAt: ONE_HOUR_AGO });
+			t.crawl.stampResolutionOnViewClaim({ url, claimedAt: ONE_HOUR_AGO, readerOpenedAttemptId: undefined });
 		}],
 		["a device-first row", async (t: ReturnType<typeof setup>, url: string) => {
 			await t.crawl.markCrawlFailed({ url, reason: EDGE_BLOCK });

@@ -20,7 +20,7 @@ type RunMeteredLegOutcome =
 
 export type RunMeteredLeg = (p: {
 	url: string;
-	leg: MeteredLeg;
+	leg: Exclude<MeteredLeg, "render-residential-on-view">;
 	inputs: readonly string[];
 	claimId: string;
 	claimTtlMs: number;

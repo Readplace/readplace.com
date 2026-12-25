@@ -100,6 +100,7 @@ function streamResetFetches(options: { captureHtml?: string; primaryError?: Erro
 
 function pipeline(options: {
 	render: (egress: BrowserEgress) => RenderOutcome;
+	chrome?: RenderOutcome;
 	captureHtml?: string;
 	primaryError?: Error;
 	failPublishOf?: string;
@@ -110,7 +111,7 @@ function pipeline(options: {
 	const logger = capturingLogger(logs);
 	const transitions: Array<{ transition: unknown; input: unknown }> = [];
 	const stages: string[] = [];
-	const navigations: BrowserEgress["kind"][] = [];
+	const navigations: Array<BrowserEgress["kind"] | "chrome"> = [];
 	const meteredClaims: string[] = [];
 	const publishEvent: PublishEvent = async (event, detail) => {
 		if (event.detailType === options.failPublishOf) throw new Error(`EventBridge refused ${event.detailType}`);
@@ -191,6 +192,11 @@ function pipeline(options: {
 			navigations.push(egress.kind);
 			return options.render(egress);
 		},
+		renderInChrome: async ({ egress }) => {
+			assert.equal(egress.kind, "direct");
+			navigations.push("chrome");
+			return options.chrome ?? navigationFailed();
+		},
 		residentialEgress: () => ({ kind: "residential", proxy: { server: "http://residential.example-egress.test:1", username: "u", password: "p" } }),
 		webUnlockerEgress: { kind: "web-unlocker", proxy: { server: "http://unlocker.example-egress.test:1", username: "u", password: "p" } },
 		reportProxiedRenderAttempt: () => {},
@@ -202,9 +208,9 @@ function pipeline(options: {
 	return { published, logs, transitions, stages, navigations, meteredClaims, stored, save, recrawl, policy, render, deliver, all, detailOf };
 }
 
-const rendered = (html: string): RenderOutcome => ({ kind: "rendered", html, finalUrl: ARTICLE, httpStatus: 200, requests: NO_REQUESTS, resourceHosts: PUBLISHER_HOSTS });
+const rendered = (html: string): RenderOutcome => ({ kind: "rendered", html, finalUrl: ARTICLE, httpStatus: 200, requests: NO_REQUESTS, resourceHosts: PUBLISHER_HOSTS, botChecks: { met: 0, pressed: 0 } });
 const readable = (): RenderOutcome => rendered(ARTICLE_HTML);
-const navigationFailed = (): RenderOutcome => ({ kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR", requests: NO_REQUESTS, resourceHosts: PUBLISHER_HOSTS });
+const navigationFailed = (): RenderOutcome => ({ kind: "failed", detail: "net::ERR_HTTP2_PROTOCOL_ERROR", requests: NO_REQUESTS, resourceHosts: PUBLISHER_HOSTS, botChecks: { met: 0, pressed: 0 } });
 
 const saveMessage = (captureUrl?: string) => messageOf(SaveLinkCommand, { url: ARTICLE, saveAttemptId: SAVE_ATTEMPT, userId: READER, ...(captureUrl ? { captureUrl } : {}) });
 const recrawlMessage = () => messageOf(RecrawlLinkInitiatedEvent, { url: ARTICLE, saveAttemptId: SAVE_ATTEMPT, requester: { kind: "reader", userId: READER } });
@@ -261,14 +267,27 @@ describe.each([
 		assert.deepEqual(run.transitions, []);
 	});
 
-	it("marks the attempt exhausted when the direct browser fails and nothing else was stored", async () => {
+	it("commits the page Chrome opens after the headless browser failed, still without a paid leg", async () => {
+		const run = pipeline({ render: navigationFailed, chrome: readable() });
+		await run.deliver(run[handler], message());
+		await run.deliver(run.policy, run.all(SimpleCrawlUnsupportedEvent.detailType)[0]);
+
+		await run.deliver(run.render, run.all(RenderCrawlCommand.detailType)[0]);
+
+		assert.deepEqual(run.navigations, ["direct", "chrome"]);
+		assert.deepEqual(run.meteredClaims, []);
+		assert.deepEqual(run.stored, [ARTICLE]);
+		assert.deepEqual(run.transitions, []);
+	});
+
+	it("marks the attempt exhausted when neither browser opens the page and nothing else was stored", async () => {
 		const run = pipeline({ render: navigationFailed });
 		await run.deliver(run[handler], message());
 		await run.deliver(run.policy, run.all(SimpleCrawlUnsupportedEvent.detailType)[0]);
 
 		await run.deliver(run.render, run.all(RenderCrawlCommand.detailType)[0]);
 
-		assert.deepEqual(run.navigations, ["direct"]);
+		assert.deepEqual(run.navigations, ["direct", "chrome"]);
 		assert.deepEqual(run.meteredClaims, []);
 		expect(run.transitions.map(({ transition, input }) => ({ exhausted: transition === markCrawlExhausted, input }))).toEqual([
 			{ exhausted: true, input: expect.objectContaining({ saveAttemptId: SAVE_ATTEMPT }) },
@@ -364,7 +383,7 @@ describe("a save with a stored capture whose live fetch ends in curl exit 92", (
 		assert.deepEqual(event.candidates.map(({ tier }: { tier: string }) => tier).sort(), ["tier-1", "tier-2"]);
 	});
 
-	it("carries the stored candidate to the direct browser and keeps it when the browser fails", async () => {
+	it("carries the stored candidate to the browsers and keeps it when both fail", async () => {
 		const run = pipeline({ render: navigationFailed, captureHtml: ARTICLE_HTML });
 		await run.deliver(run.save, saveMessage(CAPTURE));
 		await run.deliver(run.policy, run.all(SimpleCrawlUnsupportedEvent.detailType)[0]);
@@ -374,7 +393,7 @@ describe("a save with a stored capture whose live fetch ends in curl exit 92", (
 
 		await run.deliver(run.render, run.all(RenderCrawlCommand.detailType)[0]);
 
-		assert.deepEqual(run.navigations, ["direct"]);
+		assert.deepEqual(run.navigations, ["direct", "chrome"]);
 		assert.deepEqual(run.meteredClaims, []);
 		assert.deepEqual(run.transitions, []);
 		assert.deepEqual(run.all(TierContentExtractedEvent.detailType).map(run.detailOf).map(({ saveAttemptId, candidates }) => ({ saveAttemptId, candidates })), [

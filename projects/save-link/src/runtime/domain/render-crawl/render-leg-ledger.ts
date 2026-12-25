@@ -1,6 +1,8 @@
+import type { SaveAttemptId } from "@packages/domain/article";
 import type { Logger } from "@packages/logger";
 import type {
 	ClaimMeteredLeg,
+	MeteredLegCondition,
 	PaidLegPermit,
 	ReleaseMeteredLeg,
 	SettleMeteredLeg,
@@ -23,15 +25,16 @@ export type RenderLegLedgerDeps = {
 export function initRenderLegLedger(
 	deps: RenderLegLedgerDeps,
 	scope: { url: string; inputs: readonly string[]; claimId: string },
-): Pick<RenderLadderLegs, "claimLeg" | "settleLeg" | "releaseLeg"> {
+): Pick<RenderLadderLegs, "claimLeg" | "settleLeg" | "releaseLeg"> & { claimOnViewLeg: (saveAttemptId: SaveAttemptId) => Promise<RenderLegClaim> } {
 	const { logger } = deps;
 	const { url, claimId } = scope;
 	let budgetConsumed = false;
 
-	const claimLeg = async (leg: RenderMeteredLeg): Promise<RenderLegClaim> => {
+	const claimUnder = async (condition: MeteredLegCondition): Promise<RenderLegClaim> => {
+		const { leg } = condition;
 		const claim = await deps.claimMeteredLeg({
+			...condition,
 			url,
-			leg,
 			inputHash: legInputHash({ url, leg, inputs: scope.inputs }),
 			claimId,
 			expiresAt: new Date(deps.now().getTime() + RENDER_CRAWL_TIMEOUTS.sqsVisibilitySeconds * 1000).toISOString(),
@@ -53,7 +56,8 @@ export function initRenderLegLedger(
 	};
 
 	return {
-		claimLeg,
+		claimLeg: (leg: RenderMeteredLeg) => claimUnder({ leg }),
+		claimOnViewLeg: (saveAttemptId) => claimUnder({ leg: "render-residential-on-view", saveAttemptId }),
 		settleLeg: async ({ permit, candidate }) => {
 			await deps.settleMeteredLeg({ url, permit, outcome: JSON.stringify(candidate), settledAt: deps.now().toISOString() });
 			logMeteredLeg(logger, { url, leg: permit.leg, action: "settled" });

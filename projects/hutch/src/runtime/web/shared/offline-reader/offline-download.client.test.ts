@@ -34,7 +34,7 @@ const ARTICLE_REQUEST = {
 	credentials: "same-origin",
 	headers: { Purpose: "prefetch", Accept: "text/html", "X-Readplace-Offline": "1" },
 };
-const LISTING_REQUEST = { credentials: "same-origin", headers: { Accept: "text/html" } };
+const LISTING_REQUEST = { credentials: "same-origin", headers: { Accept: "text/html", "X-Readplace-Offline": "1" } };
 const PREFETCH_LISTING_REQUEST = {
 	credentials: "same-origin",
 	cache: "no-store",

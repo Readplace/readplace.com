@@ -76,7 +76,7 @@ describe("generated content withheld from a viewer in mainland China", () => {
 				now,
 			});
 
-			const result = await claim({ url: URL, axes: "summary", viewer: ANONYMOUS_VIEWER, generatedContent: WITHHELD });
+			const result = await claim({ url: URL, axes: "summary", viewer: ANONYMOUS_VIEWER, generatedContent: WITHHELD, readerOpenedAttemptId: undefined });
 
 			expect(result).toEqual({ kind: "claimed", crawl: { status: "ready" }, summary: WITHHELD_SUMMARY });
 			expect(JSON.stringify(result)).not.toContain(SENTINEL);

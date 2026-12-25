@@ -5,10 +5,12 @@ import { after, before, describe, it } from "node:test";
 import chromium from "@sparticuz/chromium";
 import { activateCoverageRules, initArticleCoverageRules, initReadabilityParser, readabilityAdditions } from "@packages/article-parser";
 import { ALL_COVERAGE_RULES_OFF } from "@packages/domain/article";
+import { isBotCheck } from "./bot-check";
 import { classifyRenderedDocument } from "./classify-rendered-document";
 import { initPuppeteerRenderPage } from "./puppeteer-render-page";
 import type { RenderOutcome, RenderProxy } from "../../domain/render-crawl/render-page.types";
 import { type CreateRenderRequestFilter, initRenderRequestFilter, type RejectRenderRequest } from "./render-request-filter";
+import { withholdRuntimeEnable } from "./withhold-runtime-enable";
 
 const PROXY_USERNAME = "render-zone-user";
 const PROXY_PASSWORD = "render-zone-secret";
@@ -17,8 +19,10 @@ const HYDRATED_MARKER = "Councillors said the late crossing carries more shift w
 const CROSS_SITE_MARKER = "A review of the timetable returns to the authority in March with passenger counts for each sailing.";
 const FILLER = "Ferry passengers queued at the terminal while the harbour master read the revised sailing notice aloud. ".repeat(4);
 const TEST_ONLY_SKIPPED_TYPES = new Set(["image", "media", "font"]);
+const NAVIGATION_TIMEOUT_MILLISECONDS = 30_000;
 
-const testOnlyLoopbackAllowed: RejectRenderRequest = async ({ resourceType }) => (TEST_ONLY_SKIPPED_TYPES.has(resourceType) ? "type" : undefined);
+const testOnlyLoopbackAllowed: RejectRenderRequest = async ({ resourceType, onBotCheck }) =>
+	TEST_ONLY_SKIPPED_TYPES.has(resourceType) && !(await onBotCheck()) ? "type" : undefined;
 
 function listen(server: Server): Promise<number> {
 	return new Promise((resolve) => {
@@ -72,7 +76,11 @@ function articleOrigin(crossSiteOrigin: () => string) {
 	document.querySelector(".story").appendChild(p);
 });`,
 		},
+		"/badge.svg": { type: "image/svg+xml", body: () => '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' },
 		"/api/story.json": { type: "application/json", body: () => JSON.stringify({ paragraph: HYDRATED_MARKER }) },
+		"/mail-link": { type: "text/html", body: () => '<!doctype html><head><script>location.href = "mailto:editor@example.com";</script></head>' },
+		"/timetable": { type: "text/html", body: () => '<!doctype html><p>The timetable is downloading.</p><script>location.href = "/timetable.epub";</script>' },
+		"/timetable.epub": { type: "application/epub+zip", body: () => FILLER },
 	};
 	return (request: IncomingMessage, response: ServerResponse) => {
 		const path = new URL(request.url ?? "/", "http://origin.invalid").pathname;
@@ -80,7 +88,13 @@ function articleOrigin(crossSiteOrigin: () => string) {
 			response.writeHead(302, { location: "/story" }).end();
 			return;
 		}
-		const page = pages[path];
+		if (path === "/checked" && request.headers.cookie !== "passed=1") {
+			response.writeHead(403, { "content-type": "text/html", "cf-mitigated": "challenge" }).end(`<!doctype html>
+<title>Just a moment...</title>
+<img src="/badge.svg" onload="document.cookie = 'passed=1'; location.reload();">`);
+			return;
+		}
+		const page = pages[path === "/checked" ? "/story" : path];
 		if (page === undefined) {
 			response.writeHead(404).end();
 			return;
@@ -159,23 +173,27 @@ describe("puppeteer render page through a Web Unlocker proxy", { skip: packagedC
 		await Promise.all([close(articleServer), close(crossSiteServer), close(proxyServer)]);
 	});
 
-	const renderThrough = async (createRenderRequestFilter: CreateRenderRequestFilter) => {
+	const renderThrough = async (createRenderRequestFilter: CreateRenderRequestFilter, path: string) => {
 		proxied.length = 0;
 		const renderPage = initPuppeteerRenderPage({
-			executablePath: () => chromium.executablePath(),
-			launchArgs: [...chromium.args.filter((arg) => arg !== "--disable-web-security"), "--proxy-bypass-list=<-loopback>"],
-			headless: "shell",
+			prepareLaunch: async () => ({
+				options: { executablePath: await chromium.executablePath(), headless: "shell" },
+				args: [...chromium.args.filter((arg) => arg !== "--disable-web-security"), "--proxy-bypass-list=<-loopback>"],
+				release: () => undefined,
+			}),
+			adaptTransport: withholdRuntimeEnable,
+			isBotCheck,
 			createRenderRequestFilter,
 			classifyRenderedDocument,
 		});
-		const url = `http://127.0.0.1:${articlePort}/short`;
-		const outcome = await renderPage({ url, egress: { kind: "web-unlocker", proxy }, navigationTimeoutMilliseconds: 30_000 });
+		const url = `http://127.0.0.1:${articlePort}${path}`;
+		const outcome = await renderPage({ url, egress: { kind: "web-unlocker", proxy }, navigationTimeoutMilliseconds: NAVIGATION_TIMEOUT_MILLISECONDS });
 		return { outcome, url, proxiedRequests: [...proxied] };
 	};
 
 	const requestFilter = initRenderRequestFilter({ rejectRenderRequest: testOnlyLoopbackAllowed, maxResourceHostBuckets: 100 });
 	it("loads the stylesheet that hides the article and the cross-site widget", async () => {
-		const { outcome, url, proxiedRequests } = await renderThrough(requestFilter);
+		const { outcome, url, proxiedRequests } = await renderThrough(requestFilter, "/short");
 
 		assert.equal(articleDisplay(outcome), "none");
 		assert.deepEqual([...proxiedRequests].sort(), [
@@ -200,5 +218,28 @@ describe("puppeteer render page through a Web Unlocker proxy", { skip: packagedC
 				.every(({ requests, response2xx, responseOther }) => requests === response2xx + responseOther),
 			"every proxied request settles with a response",
 		);
+		assert.deepEqual(outcome.botChecks, { met: 0, pressed: 0 });
 	});
+
+	it("waits for a bot check to pass and returns the article behind it", async () => {
+		const { outcome, url, proxiedRequests } = await renderThrough(requestFilter, "/checked");
+
+		assert(extractedText(outcome, url).includes(ARTICLE_MARKER), "the article behind the check is what was rendered");
+		assert.deepEqual(outcome.botChecks, { met: 1, pressed: 0 });
+		assert(proxiedRequests.includes(`127.0.0.1:${articlePort}/badge.svg`), "the check could load the image it waits for");
+	});
+
+	for (const { path, leavesFor } of [
+		{ path: "/mail-link", leavesFor: "a mail link" },
+		{ path: "/timetable", leavesFor: "a file to download" },
+	]) {
+		it(`does not wait out its limit on a page that leaves for ${leavesFor}`, async () => {
+			const started = Date.now();
+
+			const { outcome } = await renderThrough(requestFilter, path);
+
+			assert.equal(outcome.kind, "rendered");
+			assert(Date.now() - started < NAVIGATION_TIMEOUT_MILLISECONDS, "the render ended when the page stopped loading");
+		});
+	}
 });

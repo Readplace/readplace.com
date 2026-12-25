@@ -1,4 +1,5 @@
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
+import type { SaveAttemptId } from "@packages/domain/article";
 import {
 	type ClaimMeteredLeg,
 	type MeteredLeg,
@@ -15,6 +16,7 @@ function legKey(p: { url: string; leg: MeteredLeg }): LegKey {
 
 export function initInMemoryMeteredLegLedger(deps: {
 	isMeteredLegsDeferred: (url: string) => boolean;
+	readerOpenedAttemptId?: (url: string) => SaveAttemptId | undefined;
 	now: () => Date;
 }): {
 	claimMeteredLeg: ClaimMeteredLeg;
@@ -24,8 +26,10 @@ export function initInMemoryMeteredLegLedger(deps: {
 	const claims = new Map<LegKey, { claimId: string; expiresAt: string }>();
 	const ledger = new Map<LegKey, { inputHash: string; outcome: string; settledAt: string }>();
 
-	const claimMeteredLeg: ClaimMeteredLeg = async ({ url, leg, inputHash, claimId, expiresAt }) => {
+	const claimMeteredLeg: ClaimMeteredLeg = async (request) => {
+		const { url, leg, inputHash, claimId, expiresAt } = request;
 		if (deps.isMeteredLegsDeferred(url)) return { kind: "deferred" };
+		if (request.leg === "render-residential-on-view" && deps.readerOpenedAttemptId?.(url) !== request.saveAttemptId) return { kind: "deferred" };
 		const key = legKey({ url, leg });
 		const entry = ledger.get(key);
 		if (entry?.inputHash === inputHash) return { kind: "settled", outcome: entry.outcome };

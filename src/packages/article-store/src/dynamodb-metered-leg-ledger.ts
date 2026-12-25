@@ -16,6 +16,9 @@ import { classifyRefusedClaim } from "./classify-refused-claim";
 
 const MeteredLegRow = z.object({ url: z.string(), fullCrawlRequestedAt: z.string().optional() });
 
+const CLAIMABLE =
+	"attribute_not_exists(meteredLegsDeferredSince) AND (attribute_not_exists(#claim) OR #claim.expiresAt < :now OR #claim.claimId = :claimId) AND (attribute_not_exists(#ledger) OR #ledger.inputHash <> :hash)";
+
 function legAttributeNames(leg: MeteredLeg) {
 	return { "#claim": `claim_${leg}`, "#ledger": `ledger_${leg}` };
 }
@@ -35,25 +38,27 @@ export function initDynamoDbMeteredLegLedger(deps: {
 		schema: MeteredLegRow,
 	});
 
-	const claimMeteredLeg: ClaimMeteredLeg = async ({ url, leg, inputHash, claimId, expiresAt }) => {
+	const claimMeteredLeg: ClaimMeteredLeg = async (claim) => {
+		const { url, leg, inputHash, claimId, expiresAt } = claim;
+		const openedAttemptId = claim.leg === "render-residential-on-view" ? claim.saveAttemptId : undefined;
 		const written = await writeIfCondition(() =>
 			table.update({
 				Key: { url: ArticleResourceUniqueId.parse(url).value },
 				UpdateExpression: "SET #claim = :claim, fullCrawlRequestedAt = if_not_exists(fullCrawlRequestedAt, :now)",
-				ConditionExpression:
-					"attribute_not_exists(meteredLegsDeferredSince) AND (attribute_not_exists(#claim) OR #claim.expiresAt < :now OR #claim.claimId = :claimId) AND (attribute_not_exists(#ledger) OR #ledger.inputHash <> :hash)",
+				ConditionExpression: openedAttemptId === undefined ? CLAIMABLE : `${CLAIMABLE} AND readerOpenedAttemptId = :openedAttemptId`,
 				ExpressionAttributeNames: legAttributeNames(leg),
 				ExpressionAttributeValues: {
 					":claim": { claimId, expiresAt },
 					":now": deps.now().toISOString(),
 					":claimId": claimId,
 					":hash": inputHash,
+					...(openedAttemptId === undefined ? {} : { ":openedAttemptId": openedAttemptId }),
 				},
 				ReturnValuesOnConditionCheckFailure: "ALL_OLD",
 			}),
 		);
 		if (written.kind === "condition-failed") {
-			return classifyRefusedClaim(written.oldItem, { leg, hash: inputHash });
+			return classifyRefusedClaim(written.oldItem, { leg, hash: inputHash, openedAttemptId });
 		}
 		return { kind: "granted", permit: PaidLegPermitSchema.parse({ leg, claimId, inputHash }) };
 	};

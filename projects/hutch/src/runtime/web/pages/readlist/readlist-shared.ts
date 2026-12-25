@@ -126,6 +126,7 @@ import { offersEpubDownload, ownedEnclosuresByUrl, resolveArticleDiscovery, view
 import type { IssueLinksOnViewSurface } from "@packages/provider-contracts/events";
 import { overlayResolution } from "../../../domain/resolve-on-view/request-resolution-on-view";
 import { requestCanCapture } from "../../onboarding/capture-capable-request";
+import { OFFLINE_REQUEST_HEADER } from "../../shared/offline-reader/offline-cache";
 import { isPrefetchOrBot } from "../../shared/prefetch-request";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import type { LogError } from "@packages/logger";
@@ -823,7 +824,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		const articles = listed.articles.filter((article) => article.bookmark === undefined);
 		const [resolved] = await Promise.all([
 			deps.requestResolutionOnView({
-				surface: listed.surface,
+				surface: req.get(OFFLINE_REQUEST_HEADER) === "1" ? "readlist-offline-download" : listed.surface,
 				viewer,
 				generatedContent: generatedContentOf(req),
 				viewerCanCapture: requestCanCapture(req),

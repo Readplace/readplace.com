@@ -44,7 +44,13 @@ export type ClassifiedDocument =
 	| { kind: "blocked"; httpStatus: number }
 	| { kind: "failed"; detail: string; httpStatus?: number };
 
-export type RenderOutcome = ClassifiedDocument & { requests: RenderRequestTally; resourceHosts: RenderResourceHosts };
+export type BotCheckTally = { met: number; pressed: number };
+
+export type RenderOutcome = ClassifiedDocument & {
+	requests: RenderRequestTally;
+	resourceHosts: RenderResourceHosts;
+	botChecks: BotCheckTally;
+};
 
 export type RenderPage = (params: {
 	url: string;

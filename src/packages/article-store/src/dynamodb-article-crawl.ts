@@ -54,6 +54,7 @@ const OperatorRecrawlRow = z.object({ url: z.string(), ...OperatorRecrawlFields 
 
 const METERED_LEDGERS = {
 	"#ledgerResidential": "ledger_render-residential-per-gb",
+	"#ledgerResidentialOnView": "ledger_render-residential-on-view",
 	"#ledgerUnlockerFetch": "ledger_render-web-unlocker-fetch",
 	"#ledgerUnlockerRender": "ledger_render-web-unlocker-render",
 	"#ledgerComprehensive": "ledger_comprehensive",
@@ -241,7 +242,7 @@ export function initDynamoDbArticleCrawl(deps: {
 		const key = { url: ArticleResourceUniqueId.parse(url).value };
 		const requestedAt = deps.now().toISOString();
 		const startAttempt = "operatorRecrawlAttemptId = :attemptId, operatorRecrawlRequestedAt = :requestedAt, operatorRecrawlOutcome = :pending, fullCrawlRequestedAt = :requestedAt";
-		const clearAttempt = "operatorRecrawlComparison, operatorRecrawlFailureReason, operatorRecrawlSettledAt, #ledgerResidential, #ledgerUnlockerFetch, #ledgerUnlockerRender, #ledgerComprehensive, #ledgerContentJudge, meteredLegsDeferredSince";
+		const clearAttempt = `operatorRecrawlComparison, operatorRecrawlFailureReason, operatorRecrawlSettledAt, ${Object.keys(METERED_LEDGERS).join(", ")}, meteredLegsDeferredSince`;
 		const attemptValues = { ":attemptId": attemptId, ":requestedAt": requestedAt, ":pending": "pending", ":ready": "ready" };
 		const keepPublished = () => table.update({
 			Key: key,

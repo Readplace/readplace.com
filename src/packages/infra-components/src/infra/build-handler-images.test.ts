@@ -223,6 +223,59 @@ describe("initBuildHandlerImages", () => {
 		]);
 	}, 30_000);
 
+	it("adds a handler's own build arguments to its build and its tag only", async () => {
+		const { spawn, calls } = fakeSpawn(
+			awsAnswers((_command, args) =>
+				args[1] === "describe-images"
+					? { status: 254, stdout: "", stderr: "ImageNotFound" }
+					: undefined,
+			),
+		);
+
+		const tags = await initBuildHandlerImages({
+			spawn,
+			logger: Logger.from(noopLogger),
+		})({
+			...config(false),
+			handlers: [
+				handlers[0],
+				{ ...handlers[1], buildArgs: { HANDLER_BASE: "browser" } },
+			],
+		});
+
+		assert.equal(tags.a, `${REPOSITORY_URL}:${expectedTag("a")}`);
+		assert.equal(
+			tags.b,
+			`${REPOSITORY_URL}:${computeImageTag({
+				handlerName: "b",
+				handlerOutputDir: join(projectRoot, ".lib", "b"),
+				dockerfileContents: readFileSync(join(projectRoot, "Dockerfile")),
+				buildArgs: {
+					CURL_IMPERSONATE_VERSION: "1.0.0",
+					HANDLER_BASE: "browser",
+				},
+			})}`,
+		);
+		assert.deepEqual(
+			calls
+				.filter((call) => call.args[1] === "build")
+				.map((call) => call.args.filter((arg) => arg.includes("="))),
+			[
+				[
+					"--provenance=false",
+					"HANDLER_DIR=.lib/a",
+					"CURL_IMPERSONATE_VERSION=1.0.0",
+				],
+				[
+					"--provenance=false",
+					"HANDLER_DIR=.lib/b",
+					"CURL_IMPERSONATE_VERSION=1.0.0",
+					"HANDLER_BASE=browser",
+				],
+			],
+		);
+	}, 30_000);
+
 	it("builds a handler whose ECR probe answers None", async () => {
 		const { spawn, calls } = fakeSpawn(
 			awsAnswers((_command, args) =>

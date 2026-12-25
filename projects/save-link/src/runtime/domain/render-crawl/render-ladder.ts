@@ -13,7 +13,7 @@ export type RenderedThrough =
 	| "direct-egress"
 	| "residential-per-gb"
 	| "web-unlocker-render";
-export type SettledThrough = RenderedThrough | "web-unlocker-fetch";
+export type SettledThrough = RenderedThrough | "web-unlocker-fetch" | "direct-chrome" | "residential-on-view";
 
 type RenderedPage = Extract<RenderOutcome, { kind: "rendered" }>;
 export type TerminalRenderOutcome = Exclude<
@@ -35,7 +35,7 @@ export type ProxiedFetchAttempt =
 
 export type SkippedLeg = {
 	kind: "skipped";
-	reason: "time-exhausted" | "no-block-evidence" | "block-evidence" | "deferred" | "direct-only";
+	reason: "time-exhausted" | "no-block-evidence" | "block-evidence" | "deferred" | "direct-only" | "already-tried";
 };
 export type RenderLegReport = TerminalRenderOutcome | SkippedLeg;
 export type FetchLegReport =
@@ -63,15 +63,18 @@ export type RenderMeteredLeg = Extract<
 	| "render-web-unlocker-render"
 >;
 
+export type OnViewMeteredLeg = Extract<MeteredLeg, "render-residential-on-view">;
+
 const BUDGET_GATE = {
 	"render-residential-per-gb": "residential-per-gb",
 	"render-web-unlocker-fetch": "web-unlocker-fetch",
 	"render-web-unlocker-render": "web-unlocker-render",
+	"render-residential-on-view": "residential-on-view",
 } as const;
 
 type BudgetExhaustedLadder = {
 	kind: "budget-exhausted";
-	gate: (typeof BUDGET_GATE)[RenderMeteredLeg];
+	gate: (typeof BUDGET_GATE)[RenderMeteredLeg | OnViewMeteredLeg];
 	direct: TerminalRenderOutcome;
 };
 
@@ -83,13 +86,13 @@ type DeferredLadder = {
 
 type RecordedLadder = {
 	kind: "recorded";
-	leg: RenderMeteredLeg;
+	leg: RenderMeteredLeg | OnViewMeteredLeg;
 	outcome: string;
 };
 
 type InFlightLadder = {
 	kind: "in-flight";
-	leg: RenderMeteredLeg;
+	leg: RenderMeteredLeg | OnViewMeteredLeg;
 };
 
 export type RenderLadderResult =
@@ -129,7 +132,7 @@ export type RenderLadderLegs = {
 	remainingMilliseconds: () => number;
 };
 
-const TIME_EXHAUSTED: SkippedLeg = {
+export const TIME_EXHAUSTED: SkippedLeg = {
 	kind: "skipped",
 	reason: "time-exhausted",
 };
@@ -141,7 +144,7 @@ const NO_BLOCK_EVIDENCE: SkippedLeg = {
 	kind: "skipped",
 	reason: "no-block-evidence",
 };
-const DEFERRED: SkippedLeg = {
+export const DEFERRED: SkippedLeg = {
 	kind: "skipped",
 	reason: "deferred",
 };
@@ -150,7 +153,7 @@ const DIRECT_ONLY: SkippedLeg = {
 	reason: "direct-only",
 };
 
-const renderAllowance = (navigationTimeoutMilliseconds: number) =>
+export const renderAllowance = (navigationTimeoutMilliseconds: number) =>
 	navigationTimeoutMilliseconds + RENDER_CRAWL_TIMEOUTS.renderOverheadMs;
 const WEB_UNLOCKER_FETCH_ALLOWANCE =
 	RENDER_CRAWL_TIMEOUTS.webUnlockerFetch.headersMs +
@@ -164,9 +167,7 @@ type LegOutcome =
 	| { kind: "settled" }
 	| { kind: "continue"; report: TerminalRenderOutcome };
 
-export async function runRenderLadder(
-	legs: RenderLadderLegs,
-): Promise<RenderLadderResult> {
+export function initLegRun(legs: Omit<RenderLadderLegs, "claimLeg">) {
 	const fitsInTime = (allowanceMilliseconds: number) =>
 		legs.remainingMilliseconds() >=
 		allowanceMilliseconds + RENDER_CRAWL_TIMEOUTS.finalizationReserveMs;
@@ -197,6 +198,7 @@ export async function runRenderLadder(
 				httpStatus: outcome.httpStatus,
 				requests: outcome.requests,
 				resourceHosts: outcome.resourceHosts,
+				botChecks: outcome.botChecks,
 			},
 		};
 	};
@@ -220,15 +222,23 @@ export async function runRenderLadder(
 	};
 
 	const stopped = (
-		leg: RenderMeteredLeg,
+		leg: RenderMeteredLeg | OnViewMeteredLeg,
 		claim: Exclude<RenderLegClaim, { kind: "granted" } | { kind: "deferred" }>,
 		direct: TerminalRenderOutcome,
-	): RenderLadderResult => {
+	): RecordedLadder | InFlightLadder | BudgetExhaustedLadder => {
 		if (claim.kind === "settled")
 			return { kind: "recorded", leg, outcome: claim.outcome };
 		if (claim.kind === "in-flight") return { kind: "in-flight", leg };
 		return { kind: "budget-exhausted", gate: BUDGET_GATE[leg], direct };
 	};
+
+	return { fitsInTime, renderLeg, underPermit, stopped };
+}
+
+export async function runRenderLadder(
+	legs: RenderLadderLegs,
+): Promise<RenderLadderResult> {
+	const { fitsInTime, renderLeg, underPermit, stopped } = initLegRun(legs);
 
 	const direct = await renderLeg({
 		egress: { kind: "direct" },

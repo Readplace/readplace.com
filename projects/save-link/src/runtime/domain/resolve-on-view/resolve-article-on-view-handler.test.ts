@@ -88,7 +88,7 @@ describe("initResolveArticleOnViewHandler", () => {
 		expect(result).toEqual({ batchItemFailures: [] });
 		expect(transitions).toEqual([{ transition: markSummaryPending, params: { url: URL, input: { now: NOW.toISOString() } } }]);
 		expect(crawls).toEqual([]);
-		expect(infos[0]).toEqual(["[ResolveOnView] dispatched", { url: URL, surface: "reader", axes: "summary" }]);
+		expect(infos[0]).toEqual(["[ResolveOnView] dispatched", { url: URL, surface: "reader", axes: "summary", saveAttemptId: ATTEMPT }]);
 	});
 
 	it("acks a summary command whose row already moved on", async () => {

@@ -8,6 +8,7 @@ import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import { MinutesSchema } from "@packages/domain/article";
 import { useTestServer } from "../../../test-app";
 import { SIREN_MEDIA_TYPE } from "../../api/siren";
+import { OFFLINE_REQUEST_HEADER } from "../../shared/offline-reader/offline-cache";
 import { saveAccessTokenForClient } from "../../test-helpers/oauth-token";
 
 const useApp = useTestServer();
@@ -78,6 +79,16 @@ describe("the queue list resolves a parked article a reader sees", () => {
 		expect(card.getAttribute("data-card-status")).toBe("pending");
 		expect(card.getAttribute("hx-get")).toContain("/card");
 		expect(commandsFor(url)).toEqual([expect.objectContaining({ url, axes: "crawl-and-summary", surface: "readlist-html" })]);
+	});
+
+	it("publishes a readlist-offline-download command for a page the offline download loads, so it does not count as an opening", async () => {
+		const url = "https://example.com/downloaded";
+		const { agent, park, commandsFor } = await readerWithSaves([url]);
+		await park(url);
+
+		await agent.get("/queue").set(OFFLINE_REQUEST_HEADER, "1");
+
+		expect(commandsFor(url)).toEqual([expect.objectContaining({ url, axes: "crawl-and-summary", surface: "readlist-offline-download" })]);
 	});
 
 	it("publishes nothing for a second render while the first claim holds the row", async () => {

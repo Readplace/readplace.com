@@ -41,7 +41,7 @@ export function initResolveArticleOnViewHandler(deps: {
 		},
 		malformed: { policy: "retry" },
 		handle: settlesArticleIdentityRefusals({ transitionAndPersist: deps.transitionAndPersist, logger, logPrefix, maxReceiveCount: SUBMIT_LINK_MAX_RECEIVE_COUNT }, async ({ url, saveAttemptId, axes, surface, userId }, record) => {
-			logger.info(`${logPrefix} dispatched`, { url, surface, axes });
+			logger.info(`${logPrefix} dispatched`, { url, surface, axes, saveAttemptId });
 
 			const article = await deps.loadArticle(url);
 			const pendingAxis = axes === "summary" ? article?.summary.kind : article?.crawl.kind;

@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { neverResolveChallengedTracker } from "@packages/save-article";
 import { setTimeout as sleep } from "node:timers/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { S3Client } from "@aws-sdk/client-s3";
 import { SQSClient } from "@aws-sdk/client-sqs";
@@ -23,12 +24,15 @@ import { initLoadPreviewAttempt } from "./domain/email-link-preview/load-preview
 import { initSettlePreviewAttempt } from "./domain/email-link-preview/settle-preview-attempt";
 import { initAdoptCanonicalIdentity } from "./domain/save-link/adopt-canonical-identity";
 import { initDynamoDbPaidCrawlBudget } from "./providers/paid-crawl-budget/dynamodb-paid-crawl-budget";
-import { initPuppeteerRenderPage } from "./providers/render-page/puppeteer-render-page";
+import { isBotCheck } from "./providers/render-page/bot-check";
+import { initPuppeteerRenderPage, startVirtualDisplay } from "./providers/render-page/puppeteer-render-page";
 import { initRejectRenderRequest, initRenderRequestFilter } from "./providers/render-page/render-request-filter";
 import { initReportProxiedRenderAttempt, type RenderRequestDiagnostics } from "./domain/render-crawl/report-proxied-render-attempt";
+import { classifyChromeDocument } from "./providers/render-page/classify-chrome-document";
 import { classifyRenderedDocument } from "./providers/render-page/classify-rendered-document";
 import { parseRenderProxy } from "./providers/render-page/parse-render-proxy";
 import { initResidentialEgress } from "./providers/render-page/residential-egress";
+import { withholdRuntimeEnable } from "./providers/render-page/withhold-runtime-enable";
 import { RENDER_CRAWL_TIMEOUTS } from "./domain/render-crawl/timeouts";
 import { initSourceIdentityDepBundle } from "./dep-bundles/source-identity";
 import { initObservabilityDepBundle } from "./dep-bundles/observability";
@@ -118,14 +122,46 @@ const adoptCanonicalIdentity = initAdoptCanonicalIdentity({
 const RELAXED_ORIGIN_ARGS = new Set(["--disable-web-security"]);
 
 const MAX_RESOURCE_HOST_BUCKETS = 100;
-const rejectRenderRequest = initRejectRenderRequest({ resolve: defaultResolveAll, isBlocked: isBlockedIpAddress });
+const UNREAD_FILES = ["image", "media", "font"];
+const renderRequestsWithout = (unreadContent: readonly string[]) =>
+	initRenderRequestFilter({
+		rejectRenderRequest: initRejectRenderRequest({ resolve: defaultResolveAll, isBlocked: isBlockedIpAddress, unreadContent: new Set(unreadContent) }),
+		maxResourceHostBuckets: MAX_RESOURCE_HOST_BUCKETS,
+	});
+
+const CHROME_ARGS = ["--no-sandbox", "--no-zygote", "--test-type", "--window-size=1366,820", "--window-position=20,20", "--lang=en-US", "--disable-blink-features=AutomationControlled", "--disable-features=HttpsFirstBalancedModeAutoEnable"];
+
+const renderInChrome = initPuppeteerRenderPage({
+	adaptTransport: withholdRuntimeEnable,
+	isBotCheck,
+	createRenderRequestFilter: renderRequestsWithout([...UNREAD_FILES, "embedded-document"]),
+	classifyRenderedDocument: classifyChromeDocument,
+	prepareLaunch: async () => {
+		const display = await startVirtualDisplay();
+		return {
+			options: {
+				executablePath: "/opt/google/chrome/chrome",
+				headless: false,
+				env: { DISPLAY: display.name, HOME: tmpdir() },
+				ignoreDefaultArgs: ["--enable-automation"],
+				defaultViewport: null,
+			},
+			args: CHROME_ARGS,
+			release: display.stop,
+		};
+	},
+});
 
 const renderPage = initPuppeteerRenderPage({
-	executablePath: () => chromium.executablePath(join(__dirname, "chromium-bin")),
-	launchArgs: chromium.args.filter((arg) => !RELAXED_ORIGIN_ARGS.has(arg)),
-	headless: "shell",
-	createRenderRequestFilter: initRenderRequestFilter({ rejectRenderRequest, maxResourceHostBuckets: MAX_RESOURCE_HOST_BUCKETS }),
+	adaptTransport: (transport) => transport,
+	isBotCheck: () => false,
+	createRenderRequestFilter: renderRequestsWithout(UNREAD_FILES),
 	classifyRenderedDocument,
+	prepareLaunch: async () => ({
+		options: { executablePath: await chromium.executablePath(join(__dirname, "chromium-bin")), headless: "shell" },
+		args: chromium.args.filter((arg) => !RELAXED_ORIGIN_ARGS.has(arg)),
+		release: () => {},
+	}),
 });
 
 const proxiedCrawlArticle = initCrawlArticle({
@@ -168,6 +204,7 @@ const renderCrawlHandler = initRenderCrawlHandler({
 	adoptCanonicalIdentity,
 	stagePdf: initStagePdfToS3({ client: s3Client, bucketName: contentBucketName, logger: consoleLogger }).stagePdf,
 	renderPage,
+	renderInChrome,
 	residentialEgress,
 	webUnlockerEgress,
 	reportProxiedRenderAttempt: initReportProxiedRenderAttempt({

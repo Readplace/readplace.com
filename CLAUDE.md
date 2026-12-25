@@ -93,6 +93,23 @@ Purge, capture removal and the canonical-identity rules still withhold content. 
 
 Do not restore an unconditional pending write on the admin route, add a crawl-failure transition that does not declare its withdrawal, or read an attempt's outcome from the row's crawl status.
 
+### Only a reader's opening buys the last residential render
+
+When neither Web Unlocker nor a free render in Chrome can open a blocked page, one last Chrome render goes through the residential proxy, which bills by the gigabyte (about $0.026 a page). The owner approved it on 2026-12-25 on one condition: it is paid for only when a reader opens a readlist page that lists the article, or opens the article in the reader view, never on the crawl that follows a save.
+
+The free Chrome render comes after Web Unlocker on purpose. Of 36 pages that both had opened by 2026-12-25, Chrome read less on 8: 271 words against 1,347 on one, 183 against 4,219 on another.
+
+| Rule | Where to find it |
+|---|---|
+| An opening writes the crawl attempt it starts onto the article row. The email digest, the Siren readlist and the offline download start one too and write nothing. Apps and extensions load the Siren readlist in the background before a save, and an offline download loads a page the reader may not have opened | Grep the article store for `readerOpenedAttemptId` |
+| The render is claimed only while the row still names the attempt being rendered. A first save, a later save, a refresh and an operator recrawl each run an attempt the row does not name | Grep the article store for `render-residential-on-view` |
+
+**Guards:**
+- The main app's test of which surfaces count as an opening (grep its tests for `opensAPage`).
+- The save-link test named for this rule drives the crawl and the render handler over the in-memory stores, and fails if any start but an opening buys the render.
+
+Do not let another start reach this render without the owner's decision.
+
 ### Gmail sender discovery is a deliberate Lambda self-loop
 
 The Gmail discovery worker pages through a mailbox by re-entering its own queue: each page publishes a progress event that routes back to the same queue, and the progress branch dispatches the next page command to that queue directly (the discovery Lambda's composition root — grep the main app's runtime for `GMAIL_DISCOVERY_QUEUE_URL`). Lambda's recursive-loop detection follows that chain and cut it after roughly 16 invocations in production on 2026-09-12, which meant a mailbox of more than about eight pages could never finish loading. The Lambda is therefore provisioned with recursive-loop detection set to **Allow** (the shared Lambda component's opt-in input that creates the `FunctionRecursionConfig` resource — grep the infra-components package for it). Do not remove it, and do not "fix" a stalled discovery by restructuring the continuation into a longer chain of hops: termination is guaranteed by the page token running out, the generation fence on every page claim, and the DLQ consumer that marks an exhausted run failed.

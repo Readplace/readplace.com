@@ -1,7 +1,9 @@
+import type { SaveAttemptId } from "@packages/domain/article";
 import { z } from "zod";
 
 export const MeteredLegSchema = z.enum([
 	"render-residential-per-gb",
+	"render-residential-on-view",
 	"render-web-unlocker-fetch",
 	"render-web-unlocker-render",
 	"comprehensive",
@@ -15,9 +17,12 @@ export const PaidLegPermitSchema = z
 	.brand<"PaidLegPermit">();
 export type PaidLegPermit = z.infer<typeof PaidLegPermitSchema>;
 
-export type ClaimMeteredLeg = (p: {
+export type MeteredLegCondition =
+	| { leg: Exclude<MeteredLeg, "render-residential-on-view"> }
+	| { leg: "render-residential-on-view"; saveAttemptId: SaveAttemptId };
+
+export type ClaimMeteredLeg = (p: MeteredLegCondition & {
 	url: string;
-	leg: MeteredLeg;
 	inputHash: string;
 	claimId: string;
 	expiresAt: string;
