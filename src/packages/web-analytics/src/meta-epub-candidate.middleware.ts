@@ -25,9 +25,11 @@ export type MetaEpubCandidate =
 const googleSearchOrigins = new Set([
 	"https://google.com", "https://www.google.com", "https://google.com.au", "https://www.google.com.au",
 ]);
+const facebookAndroidInAppBrowserOrigin = "http://m.facebook.com";
 const metaOrigins = new Set([
 	"https://facebook.com", "https://www.facebook.com", "https://m.facebook.com", "https://l.facebook.com",
 	"https://lm.facebook.com", "https://instagram.com", "https://www.instagram.com", "https://l.instagram.com",
+	facebookAndroidInAppBrowserOrigin,
 ]);
 
 function firstLanding(req: Request): MetaEpubCandidate | undefined {

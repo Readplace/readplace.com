@@ -75,7 +75,7 @@ describe("Meta EPUB first observed landing", () => {
 		expect(visit({ path, headers: { "sec-fetch-site": "none" }, query })).toBeUndefined();
 	});
 
-	it.each(["https://l.facebook.com/", "https://www.instagram.com/", "https://m.facebook.com/", "android-app://com.facebook.katana/", "android-app://com.instagram.android/"])("requires paid tags for %s", (referer) => {
+	it.each(["https://l.facebook.com/", "https://www.instagram.com/", "https://m.facebook.com/", "http://m.facebook.com/", "http://m.facebook.com", "android-app://com.facebook.katana/", "android-app://com.instagram.android/"])("requires paid tags for %s", (referer) => {
 		const headers = { "sec-fetch-site": "cross-site", referer };
 		expect(visit({ headers })).toEqual({ source: "meta", creative: paid.utm_content, fbclid: paid.fbclid });
 		expect(visit({ headers, query: {} })).toBeUndefined();
@@ -124,6 +124,15 @@ describe("Meta EPUB first observed landing", () => {
 		{ headers: { referer: "https://facebook.com.evil.example/" } },
 		{ headers: { referer: "invalid" } },
 		{ headers: { referer: "android-app://com.facebook.katana.example/" } },
+		{ headers: { referer: "http://facebook.com/" } },
+		{ headers: { referer: "http://www.facebook.com/" } },
+		{ headers: { referer: "http://l.facebook.com/" } },
+		{ headers: { referer: "http://lm.facebook.com/" } },
+		{ headers: { referer: "http://www.instagram.com/" } },
+		{ headers: { referer: "http://m.facebook.com:8080/" } },
+		{ headers: { referer: "http://m.facebook.com.evil.example/" } },
+		{ headers: { referer: "android-app://m.facebook.com/" } },
+		{ headers: { referer: "http://m.facebook.com/" }, cookies: { hutch_vid: "returning" } },
 		{ userId: "signed-in" },
 		{ headers: { "hx-request": "true" } },
 		{ headers: { "sec-purpose": "prefetch;prerender" } },
