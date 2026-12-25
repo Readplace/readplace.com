@@ -6542,7 +6542,7 @@ class ReadingListViewModelTest {
 		assertNull(presentation.articleId)
 		assertEquals(
 			ReaderNavigationDecision.Allow,
-			presentation.decideNavigation(presentation.readerUrl, true, false, null),
+			presentation.decideNavigation(presentation.readerUrl, true, false, false, null),
 		)
 		assertTrue(uploads.records.isEmpty())
 	}
