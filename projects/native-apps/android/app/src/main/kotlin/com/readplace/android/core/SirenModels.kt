@@ -78,16 +78,6 @@ sealed interface CrawlEstimate {
 	data object AlmostThere : CrawlEstimate
 }
 
-data class ArticleSender(
-	val name: String,
-	val address: String,
-)
-
-data class ArticleVia(
-	val label: String,
-	val sender: ArticleSender?,
-)
-
 enum class ContentState(val wire: String) {
 	Available("available"),
 	Processing("processing"),
@@ -132,7 +122,6 @@ data class ArticleProperties(
 	val contentVersion: String?,
 	val kindLabel: String? = null,
 	val suggestion: String? = null,
-	val via: ArticleVia? = null,
 	val contentState: ContentState?,
 )
 
@@ -511,22 +500,8 @@ object SirenDecoding {
 			contentVersion = string(obj["contentVersion"]),
 			kindLabel = string(obj["kindLabel"])?.takeIf { it.isNotBlank() },
 			suggestion = string(obj["suggestion"])?.takeIf { it.isNotBlank() },
-			via = runCatching { via(obj["via"]) }.getOrNull(),
 			contentState = ContentState.of(string(obj["contentState"])),
 		)
-	}
-
-	private fun via(element: JsonElement?): ArticleVia? {
-		val obj = element as? JsonObject ?: return null
-		val label = string(obj["label"])?.takeIf { it.isNotBlank() } ?: return null
-		return ArticleVia(label = label, sender = runCatching { sender(obj["sender"]) }.getOrNull())
-	}
-
-	private fun sender(element: JsonElement?): ArticleSender? {
-		val obj = element as? JsonObject ?: return null
-		val name = string(obj["name"])?.takeIf { it.isNotBlank() } ?: return null
-		val address = string(obj["address"])?.takeIf { it.isNotBlank() } ?: return null
-		return ArticleSender(name = name, address = address)
 	}
 
 	private fun processing(element: JsonElement?): ArticleProcessing? {
@@ -629,10 +604,8 @@ data class Article(
 	val contentVersion: String?,
 	val kindLabel: String? = null,
 	val suggestion: String? = null,
-	val via: ArticleVia? = null,
 	val originalUrl: String? = null,
 	val uploadAgainLink: SirenLink? = null,
-	val sourceEmailLink: SirenLink? = null,
 	val contentState: ContentState? = null,
 ) {
 	val isReadyToRead: Boolean get() = contentState == ContentState.Available
@@ -668,10 +641,8 @@ data class Article(
 				contentVersion = props.contentVersion,
 				kindLabel = props.kindLabel,
 				suggestion = props.suggestion,
-				via = props.via,
 				originalUrl = links.firstOrNull { it.rel.contains("original") }?.href?.takeIf { isWebUrl(it) },
 				uploadAgainLink = links.firstOrNull { it.rel.contains("upload-again") && it.href != null },
-				sourceEmailLink = links.firstOrNull { it.rel.contains("source-email") && it.href != null },
 				contentState = props.contentState,
 			)
 		}

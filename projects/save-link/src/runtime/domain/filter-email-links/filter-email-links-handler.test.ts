@@ -33,7 +33,7 @@ const WORK = ReadlistSlugSchema.parse("a1b2c3d4");
 const PURPOSE = "Engineering practice: code review, testing, and shipping small changes.";
 const PURPOSE_VERSION = readlistPurposeVersion(PURPOSE);
 const EMAIL_DELIVERY = { channel: "inbox", receivedAtMessageId: RAM, inboxAddress: "in-3f9a2c@read.place" };
-const EMAIL_PROVENANCE = { kind: "email", senderEmail: "news@example.com", delivery: EMAIL_DELIVERY };
+const EMAIL_PROVENANCE = { kind: "email", senderEmail: "news@example.com", delivery: EMAIL_DELIVERY, subject: "This week in software" };
 
 const TRIAGED = {
 	scope: "email",

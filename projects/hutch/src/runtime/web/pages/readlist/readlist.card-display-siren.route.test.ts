@@ -37,7 +37,7 @@ const SAVES: { url: string; provenance: SaveProvenance }[] = [
 	{ url: FROM_THE_WEB, provenance: { kind: "web" } },
 	{
 		url: FROM_GMAIL,
-		provenance: { kind: "email", senderEmail: NAMED_SENDER, delivery: { channel: "gmail", receivedAtMessageId: "2026-11-05T09:00:00.000Z#<gmail@example.com>" } },
+		provenance: { kind: "email", senderEmail: NAMED_SENDER, subject: "TLDR 2026-11-05", delivery: { channel: "gmail", receivedAtMessageId: "2026-11-05T09:00:00.000Z#<gmail@example.com>" } },
 	},
 	{
 		url: FROM_THE_INBOX,
@@ -108,8 +108,8 @@ const EXPECTED_VIA = {
 	[FROM_TLDR]: { label: "via TLDR", sender: { name: "TLDR", address: NAMED_SENDER } },
 	[FROM_A_STRANGER]: { label: "via stranger@example.com" },
 	[FROM_THE_WEB]: undefined,
-	[FROM_GMAIL]: { label: "From TLDR via Gmail Integration", sender: { name: "TLDR", address: NAMED_SENDER } },
-	[FROM_THE_INBOX]: { label: "From stranger@example.com via Inbox Email inbox-abc123@read.place" },
+	[FROM_GMAIL]: { label: 'From the email "TLDR 2026-11-05"', sender: { name: "TLDR", address: NAMED_SENDER } },
+	[FROM_THE_INBOX]: { label: "From an email" },
 };
 
 const sourceEmailsByUrl = (entities: z.infer<typeof Article>[]) =>

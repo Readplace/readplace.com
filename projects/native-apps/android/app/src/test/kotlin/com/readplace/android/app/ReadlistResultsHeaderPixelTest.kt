@@ -81,7 +81,6 @@ class ReadlistResultsHeaderPixelTest {
 				onOpen = {},
 				onOpenOriginal = {},
 				onRecover = {},
-				onOpenEmail = {},
 				onActivate = {},
 				onSort = {},
 				onLoadMore = {},

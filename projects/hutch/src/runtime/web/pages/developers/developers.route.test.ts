@@ -649,6 +649,7 @@ describe("/developers copy", () => {
 			readTime: itemOf("data-test-property", "readTime"),
 			sectionCount: itemOf("data-test-property", "sectionCount"),
 			processing: itemOf("data-test-property", "processing"),
+			via: itemOf("data-test-property", "via"),
 		}).toEqual({
 			pages: [
 				"pages: one {label, rel, href} per page, where the page you're on has the rel current, every earlier page prev and every later page next. An empty tab lists page 1 as current. The next and prev links step one page at a time, and the self link is the page you're on.",
@@ -675,6 +676,9 @@ describe("/developers copy", () => {
 			sectionCount: ["sectionCount: present on an uploaded EPUB book: how many sections it has."],
 			processing: [
 				"processing: present only while Readplace is still working on the article. label is display text, estimate is an optional time left, an object whose kind is quiet, with seconds left and revealInSeconds before a countdown is worth showing, counting, with seconds left, or almost-there, with nothing more. refresh gives the href to fetch after afterSeconds for the article's next version. When the next version has no processing, the work has settled or Readplace has stopped waiting, and a messages warning may say why.",
+			],
+			via: [
+				"via: present only on an article that reached the reader by email. label is display text such as From the email \"Fwd: New Local Stories\", From an email when Readplace holds no subject for it, or via The Weekly on an article saved before Readplace kept the link to its email. A label that names a subject holds the whole of it, so cut it yourself when you show it on one line. sender, present only for a recognised newsletter, is {name, address}: show it only when the reader asks for it. The email itself, when it can be opened, is the article's source-email link.",
 			],
 		});
 		expect(marked(root, "data-test-action")).toEqual(expect.arrayContaining(["update-status"]));

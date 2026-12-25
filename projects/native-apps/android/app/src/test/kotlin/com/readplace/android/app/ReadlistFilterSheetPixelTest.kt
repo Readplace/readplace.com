@@ -93,7 +93,6 @@ class ReadlistFilterSheetPixelTest {
 					onOpen = {},
 					onOpenOriginal = {},
 					onRecover = {},
-					onOpenEmail = {},
 					onActivate = {},
 					onSort = {},
 					onLoadMore = {},

@@ -15,7 +15,7 @@ import { loginAgent, useTestServer } from "../../../test-app";
 const useApp = useTestServer();
 const SK = "2026-06-24T09:00:00.000Z#<save@x>";
 const EMAIL_DELIVERY = { channel: "inbox", receivedAtMessageId: SK, inboxAddress: "in-3f9a2c@read.place" };
-const EMAIL_PROVENANCE = { kind: "email", senderEmail: "news@example.com", delivery: EMAIL_DELIVERY };
+const EMAIL_PROVENANCE = { kind: "email", senderEmail: "news@example.com", delivery: EMAIL_DELIVERY, subject: "Weekly digest" };
 const WORK = ReadlistSlugSchema.parse("work");
 
 function link(userId: UserId, overrides: Partial<InboxEmailLinkEntry> = {}): InboxEmailLinkEntry {

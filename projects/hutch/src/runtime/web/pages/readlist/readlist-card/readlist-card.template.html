@@ -27,7 +27,9 @@
       <span class="readlist-article__saved">{{icon "clock"}}<time class="readlist-article__time" datetime="{{saved.iso}}" data-local-time="{{saved.mode}}" data-local-time-tick data-reader-field="saved">{{saved.label}}</time></span>
       <span class="readlist-article__read-time{{readTimeEmptyClass}}" data-test-read-time data-reader-field="read-time">{{icon "eye"}}<span>{{readTimeLabel}}</span></span>
       {{#if viaEmailUrl}}
-      <a class="readlist-article__via readlist-article__via--email" href="{{viaEmailUrl}}" title="{{viaTitle}}" data-test-article-via>{{icon "envelope"}}<span class="readlist-article__via-label">{{viaLabel}}</span></a>
+      <a class="readlist-article__via readlist-article__via--email sender-popover__fallback" href="{{viaEmailUrl}}" title="{{viaTitle}}" data-test-article-via-fallback>{{icon "envelope"}}<span class="readlist-article__via-label">{{viaLabel}}</span></a>
+      <button class="readlist-article__via readlist-article__via--email sender-popover__trigger" type="button" popovertarget="{{viaPopoverId}}" aria-haspopup="dialog" title="{{viaTitle}}" data-test-article-via>{{icon "envelope"}}<span class="readlist-article__via-label">{{viaLabel}}</span></button>
+      {{{viaPanelHtml}}}
       {{else}}
       <span class="readlist-article__via{{viaEmptyClass}}{{viaFallbackClass}}" title="{{viaTitle}}" data-test-article-via-fallback{{#unless viaSender}} data-test-article-via{{/unless}}>{{icon "envelope"}}<span class="readlist-article__via-label">{{viaLabel}}</span></span>
       {{#if viaSender}}

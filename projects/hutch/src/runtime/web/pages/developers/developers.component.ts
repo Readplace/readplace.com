@@ -137,7 +137,7 @@ const ARTICLE_PROPERTY_DOCS = {
 	kindLabel:
 		"display text for an uploaded file's kind and length, such as <code>Book · 12 chapters · 3 h read</code>. Present only when <code>mediaKind</code> isn't <code>null</code>; show it in place of <code>readTime</code>'s label.",
 	suggestion: "display text, present only on an article Readplace suggested rather than one the reader saved.",
-	via: "present only on an article that reached the reader by email. <code>label</code> is display text such as <code>via The Weekly</code>. <code>sender</code>, present only for a recognised newsletter, is <code>{name, address}</code>: show it only when the reader asks for it. The email itself, when it can be opened, is the article's <code>source-email</code> link.",
+	via: "present only on an article that reached the reader by email. <code>label</code> is display text such as <code>From the email \"Fwd: New Local Stories\"</code>, <code>From an email</code> when Readplace holds no subject for it, or <code>via The Weekly</code> on an article saved before Readplace kept the link to its email. A label that names a subject holds the whole of it, so cut it yourself when you show it on one line. <code>sender</code>, present only for a recognised newsletter, is <code>{name, address}</code>: show it only when the reader asks for it. The email itself, when it can be opened, is the article's <code>source-email</code> link.",
 } satisfies Record<keyof ArticleEntityProperties, string>;
 
 const FRONTMATTER_DOCS = {

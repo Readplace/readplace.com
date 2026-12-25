@@ -1713,38 +1713,25 @@ class SirenModelsTest {
 	}
 
 	@Test
-	fun `a card's kind label, suggestion and newsletter sender decode beside the existing fields`() {
+	fun `a card's kind label and suggestion decode beside the existing fields`() {
 		val article = decodedArticle(
 			"""
 			{ "properties": { "id": "a1", "url": "https://example.com/post",
-			  "kindLabel": "Book · 12 chapters", "suggestion": "Added by Readplace",
-			  "via": { "label": "via TLDR", "sender": { "name": "TLDR", "address": "dan@tldr.tech" } } } }
+			  "kindLabel": "Book · 12 chapters", "suggestion": "Added by Readplace" } }
 			""",
 		)
 		assertEquals("Book · 12 chapters", article.kindLabel)
 		assertEquals("Added by Readplace", article.suggestion)
-		assertEquals(ArticleVia(label = "via TLDR", sender = ArticleSender(name = "TLDR", address = "dan@tldr.tech")), article.via)
 	}
 
 	@Test
-	fun `a malformed sender drops the disclosure alone and keeps the via label`() {
+	fun `a malformed kind label leaves the rest of the row intact`() {
 		val article = decodedArticle(
 			"""
-			{ "properties": { "id": "a1", "url": "https://example.com/post", "via": { "label": "via TLDR", "sender": { "name": 7 } } } }
-			""",
-		)
-		assertEquals(ArticleVia(label = "via TLDR", sender = null), article.via)
-	}
-
-	@Test
-	fun `a malformed via or kind label leaves the rest of the row intact`() {
-		val article = decodedArticle(
-			"""
-			{ "properties": { "id": "a1", "url": "https://example.com/post", "title": "Kept", "via": "nope", "kindLabel": 3, "suggestion": "" } }
+			{ "properties": { "id": "a1", "url": "https://example.com/post", "title": "Kept", "kindLabel": 3, "suggestion": "" } }
 			""",
 		)
 		assertEquals("Kept", article.title)
-		assertNull(article.via)
 		assertNull(article.kindLabel)
 		assertNull(article.suggestion)
 	}
@@ -1752,10 +1739,8 @@ class SirenModelsTest {
 	@Test
 	fun `a legacy entity with none of the card fields still decodes`() {
 		val article = decodedArticle("""{ "properties": { "id": "a1", "url": "https://example.com/post" } }""")
-		assertNull(article.via)
 		assertNull(article.originalUrl)
 		assertNull(article.uploadAgainLink)
-		assertNull(article.sourceEmailLink)
 	}
 
 	@Test
@@ -1782,20 +1767,5 @@ class SirenModelsTest {
 			""",
 		)
 		assertEquals(SirenLink(rel = listOf("upload-again"), href = "/upload", title = null, classes = null), article.uploadAgainLink)
-	}
-
-	@Test
-	fun `the first source-email link with an href is kept for the via label`() {
-		val article = decodedArticle(
-			"""
-			{ "properties": { "id": "a1", "url": "https://example.com/post" },
-			  "links": [
-			    { "rel": ["source-email"], "type": "text/html" },
-			    { "rel": ["source-email"], "href": "/inbox/e1?utm_source=app-card", "type": "text/html" },
-			    { "rel": ["source-email"], "href": "/inbox/e2", "type": "text/html" }
-			  ] }
-			""",
-		)
-		assertEquals(SirenLink(rel = listOf("source-email"), href = "/inbox/e1?utm_source=app-card", title = null, classes = null), article.sourceEmailLink)
 	}
 }

@@ -714,12 +714,12 @@
   text-overflow: ellipsis;
 }
 
-a.article-body__provenance {
-  white-space: normal;
+.article-body__provenance--email {
+  anchor-name: --article-source-email;
 }
 
-a.article-body__provenance .article-body__fact-label {
-  overflow-wrap: anywhere;
+.article-body__header > .source-email {
+  position-anchor: --article-source-email;
 }
 
 .article-body__site svg {
@@ -746,13 +746,13 @@ a.article-body__provenance .article-body__fact-label {
   display: none;
 }
 
-a.article-body__provenance,
+.article-body__provenance--email,
 .article-body__original {
   text-decoration: none;
   transition: color 0.15s ease;
 }
 
-a.article-body__provenance:hover,
+.article-body__provenance--email:hover,
 .article-body__original:hover {
   color: var(--primary-text);
 }

@@ -4,6 +4,7 @@ import { ALERT_STYLES, IN_FLIGHT_DOTS_STYLES, TLDR_DISCLOSURE_STYLES } from "@pa
 import { CRAWL_ESTIMATE_STYLES } from "../crawl-estimate/crawl-estimate.styles";
 import { DISCLOSURE_CARD_STYLES } from "../disclosure-card/disclosure-card.styles";
 import { SENDER_POPOVER_STYLES } from "../sender-popover/sender-popover.styles";
+import { SOURCE_EMAIL_PANEL_STYLES } from "../source-email-panel/source-email-panel.styles";
 import { ARTICLE_FRAME_STYLES } from "./article-frame.styles";
 import { REPORT_ARTICLE_STYLES } from "../report-article/report-article-dialog.component";
 
@@ -17,6 +18,7 @@ export const ARTICLE_BODY_STYLES =
 	DISCLOSURE_CARD_STYLES +
 	ARTICLE_FRAME_STYLES +
 	SENDER_POPOVER_STYLES +
+	SOURCE_EMAIL_PANEL_STYLES +
 	IN_FLIGHT_DOTS_STYLES +
 	ALERT_STYLES +
 	TLDR_DISCLOSURE_STYLES +

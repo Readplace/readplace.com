@@ -765,7 +765,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 			await deps.saveInboxLink({
 				userId,
 				url: submittedLinkUrl(link),
-				provenance: emailProvenance({ senderEmail: email.senderEmail, delivery: emailDeliveryOf(email) }),
+				provenance: emailProvenance({ senderEmail: email.senderEmail, delivery: emailDeliveryOf(email), subject: email.subject }),
 				readlist: DEFAULT_READLIST_SLUG,
 				personalPickAt,
 				saveTrigger: "manual",
@@ -902,7 +902,7 @@ export function initInboxRoutes(deps: InboxDependencies): Router {
 			});
 			if (verdict === "undo" && current === undefined) return notFound();
 			const saved = await deps.findSavedArticleForLink({ userId, url: link.url });
-			const provenance = emailProvenance({ senderEmail: email.senderEmail, delivery: emailDeliveryOf(email) });
+			const provenance = emailProvenance({ senderEmail: email.senderEmail, delivery: emailDeliveryOf(email), subject: email.subject });
 			const removeFromReadlist = async () => {
 				await deps.deleteReadlistArticleByUrl({ userId, readlist, url: saved.resolvedUrl });
 				const remaining = await deps.listUserSavesForUrl({ userId, url: saved.resolvedUrl });

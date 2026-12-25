@@ -70,7 +70,6 @@ class ReadlistSearchFieldPixelTest {
 				onOpen = {},
 				onOpenOriginal = {},
 				onRecover = {},
-				onOpenEmail = {},
 				onActivate = {},
 				onSort = {},
 				onLoadMore = {},

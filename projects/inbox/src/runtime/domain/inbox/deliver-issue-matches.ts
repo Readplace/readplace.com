@@ -35,7 +35,7 @@ export function initDeliverIssueMatches(deps: {
 				assert(link, "a matching article has an extracted link");
 				const emailOutput = { receivedAtMessageId, outputKey };
 				await deps.saveInboxLink({
-					userId, url: link.url, provenance: emailProvenance({ senderEmail: email.senderEmail, delivery: emailDeliveryOf(email) }),
+					userId, url: link.url, provenance: emailProvenance({ senderEmail: email.senderEmail, delivery: emailDeliveryOf(email), subject: email.subject }),
 					readlist: DEFAULT_READLIST_SLUG, requestedAt: email.receivedAt, saveTrigger: "automatic", saveAttemptId: emailLinkAttemptId(userId, emailOutput),
 					emailOutput, readlists: [outcome.readlist],
 				});

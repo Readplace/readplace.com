@@ -147,12 +147,12 @@ function cardRecoveryLinks(article: SavedArticle): SirenLink[] {
 }
 
 function sourceEmailLinks(readerProvenance: ReaderProvenance | undefined): SirenLink[] {
-	const emailHref = readlistCardVia(readerProvenance)?.emailHref;
-	if (emailHref === undefined) return [];
+	const sourceEmail = readlistCardVia(readerProvenance)?.sourceEmail;
+	if (sourceEmail === undefined) return [];
 	return [
 		{
 			rel: ["source-email"],
-			href: withInternalTracking(emailHref, { source: "app-card", content: "open-source-email" }),
+			href: withInternalTracking(sourceEmail.href, { source: "app-card", content: "open-source-email" }),
 			type: "text/html",
 		},
 	];

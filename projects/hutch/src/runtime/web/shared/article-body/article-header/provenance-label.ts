@@ -1,5 +1,5 @@
 import type { EmailDelivery, SaveProvenance } from "@packages/domain/article";
-import { inboxEmailPath } from "@packages/domain/inbox";
+import { emailIssueReceivedAt, inboxEmailPath } from "@packages/domain/inbox";
 import { SUPPORTED_CLIENTS } from "@packages/supported-clients";
 import { readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
@@ -9,16 +9,25 @@ import { CLIENT_ICON_SVG } from "../../client-icons";
 
 const { t } = readerTranslator(hutchReader);
 
-export type ReaderProvenance = SaveProvenance | { kind: "newsletter"; name: string; senderEmail: string; delivery?: EmailDelivery };
+export type ReaderProvenance = SaveProvenance | { kind: "newsletter"; name: string; senderEmail: string; subject?: string; delivery?: EmailDelivery };
+
+export interface SourceEmail {
+	href: string;
+	subject?: string;
+	from?: { name?: string; address: string };
+	arrival: { channel: "gmail" } | { channel: "inbox"; address: string };
+	receivedAt: string;
+}
 
 export interface ProvenanceLabel {
 	label: string;
 	iconSvg?: string;
 	sender?: { name: string; address: string };
-	emailHref?: string;
+	sourceEmail?: SourceEmail;
 }
 
 export function provenanceTitle(label: ProvenanceLabel): string {
+	if (label.sourceEmail !== undefined) return label.label;
 	return label.sender?.address ?? label.label;
 }
 
@@ -40,21 +49,39 @@ function labelForAssistant(registeredName: string): ProvenanceLabel {
 	return { label: t("articleBody.provenance.via", { name: assistant.displayName }), iconSvg: CLIENT_ICON_SVG[assistant.name] };
 }
 
-function emailLabel(email: { name: string; delivery: EmailDelivery | undefined }): Pick<ProvenanceLabel, "label" | "iconSvg" | "emailHref"> {
-	const { name, delivery } = email;
+interface EmailSave {
+	name?: string;
+	address: string;
+	subject: string | undefined;
+	delivery: EmailDelivery | undefined;
+}
+
+function arrivalOf(delivery: EmailDelivery): SourceEmail["arrival"] {
+	return delivery.channel === "gmail" ? { channel: "gmail" } : { channel: "inbox", address: delivery.inboxAddress };
+}
+
+function emailLabel(email: EmailSave): Pick<ProvenanceLabel, "label" | "iconSvg" | "sourceEmail"> {
+	const { name, address, delivery } = email;
 	const envelope = iconSvg("envelope");
 	if (delivery === undefined) {
-		return { label: name === "" ? t("articleBody.provenance.email") : t("articleBody.provenance.via", { name }), iconSvg: envelope };
+		const shownName = name ?? address;
+		return {
+			label: shownName === "" ? t("articleBody.provenance.email") : t("articleBody.provenance.via", { name: shownName }),
+			iconSvg: envelope,
+		};
 	}
-	const emailHref = inboxEmailPath(delivery.receivedAtMessageId);
-	if (name === "") return { label: t("articleBody.provenance.email"), iconSvg: envelope, emailHref };
+	const subject = email.subject?.trim();
+	const named = name === undefined ? {} : { name };
 	return {
-		label:
-			delivery.channel === "gmail"
-				? t("articleBody.provenance.emailFromGmail", { sender: name })
-				: t("articleBody.provenance.emailFromInbox", { sender: name, address: delivery.inboxAddress }),
+		label: subject ? t("articleBody.provenance.fromEmail", { subject }) : t("articleBody.provenance.fromUnnamedEmail"),
 		iconSvg: envelope,
-		emailHref,
+		sourceEmail: {
+			href: inboxEmailPath(delivery.receivedAtMessageId),
+			...(subject ? { subject } : {}),
+			...(address === "" ? {} : { from: { ...named, address } }),
+			arrival: arrivalOf(delivery),
+			receivedAt: emailIssueReceivedAt(delivery.receivedAtMessageId),
+		},
 	};
 }
 
@@ -73,10 +100,15 @@ export function provenanceLabel(provenance: ReaderProvenance): ProvenanceLabel |
 		case "client":
 			return labelForClient(provenance.clientName);
 		case "email":
-			return emailLabel({ name: provenance.senderEmail.trim(), delivery: provenance.delivery });
+			return emailLabel({ address: provenance.senderEmail.trim(), subject: provenance.subject, delivery: provenance.delivery });
 		case "newsletter":
 			return {
-				...emailLabel({ name: provenance.name, delivery: provenance.delivery }),
+				...emailLabel({
+					name: provenance.name,
+					address: provenance.senderEmail.trim(),
+					subject: provenance.subject,
+					delivery: provenance.delivery,
+				}),
 				sender: { name: provenance.name, address: provenance.senderEmail },
 			};
 		default:

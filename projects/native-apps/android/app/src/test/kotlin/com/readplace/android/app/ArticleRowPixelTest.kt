@@ -7,8 +7,6 @@ import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.readplace.android.core.Article
 import com.readplace.android.core.ArticleProcessing
-import com.readplace.android.core.ArticleSender
-import com.readplace.android.core.ArticleVia
 import com.readplace.android.core.SirenLink
 import com.readplace.android.pixel.Appearance
 import com.readplace.android.pixel.PIXEL_DEVICE
@@ -60,18 +58,7 @@ class ArticleRowPixelTest {
 		id = "a2",
 		siteName = "A publication with a long name",
 		originalUrl = "https://example.com/a2",
-		via = ArticleVia(label = "via The Weekly Newsletter", sender = ArticleSender(name = "The Weekly", address = "editor@weekly.example")),
 		suggestion = "Added by Readplace from Hacker News",
-	)
-
-	private val fromEmail = unread.copy(
-		id = "a7",
-		originalUrl = "https://example.com/a7",
-		via = ArticleVia(
-			label = "From letters@coastal.example via Inbox Email inbox-ab12cd@read.place",
-			sender = ArticleSender(name = "Coastal Notes", address = "letters@coastal.example"),
-		),
-		sourceEmailLink = SirenLink(rel = listOf("source-email"), href = "/inbox/e1", title = null),
 	)
 
 	private val processing = unread.copy(
@@ -133,7 +120,6 @@ class ArticleRowPixelTest {
 					onOpen = if (article.readHref == null) null else ({}),
 					onOpenOriginal = {},
 					onRecover = {},
-					onOpenEmail = {},
 				)
 			}
 		}
@@ -160,18 +146,18 @@ class ArticleRowPixelTest {
 	fun `an unread row looks right in dark on a tablet`() = assertUnreadRow(Appearance.Dark)
 
 	@Test
-	fun `a newsletter row with its source and sender looks right in light`() = assertRow(fromNewsletter, "article-row-source", Appearance.Light)
+	fun `a newsletter row with its source looks right in light`() = assertRow(fromNewsletter, "article-row-source", Appearance.Light)
 
 	@Test
 	@Config(qualifiers = PIXEL_TABLET)
-	fun `a newsletter row with its source and sender looks right in light on a tablet`() = assertRow(fromNewsletter, "article-row-source", Appearance.Light)
+	fun `a newsletter row with its source looks right in light on a tablet`() = assertRow(fromNewsletter, "article-row-source", Appearance.Light)
 
 	@Test
-	fun `a newsletter row with its source and sender looks right in dark`() = assertRow(fromNewsletter, "article-row-source", Appearance.Dark)
+	fun `a newsletter row with its source looks right in dark`() = assertRow(fromNewsletter, "article-row-source", Appearance.Dark)
 
 	@Test
 	@Config(qualifiers = PIXEL_TABLET)
-	fun `a newsletter row with its source and sender looks right in dark on a tablet`() = assertRow(fromNewsletter, "article-row-source", Appearance.Dark)
+	fun `a newsletter row with its source looks right in dark on a tablet`() = assertRow(fromNewsletter, "article-row-source", Appearance.Dark)
 
 	@Test
 	fun `a read row looks right in light`() = assertRow(read, "article-row-read", Appearance.Light)
@@ -232,16 +218,4 @@ class ArticleRowPixelTest {
 
 	@Test
 	fun `a row on a stored list looks right at large text in dark`() = assertRow(stored, "article-row-stored-large-text", Appearance.Dark, fontScale = RowTextLimits.LARGE_TEXT_SCALE, isListStored = true)
-
-	@Test
-	fun `a row that opens its source email looks right in light`() = assertRow(fromEmail, "article-row-source-email", Appearance.Light)
-
-	@Test
-	fun `a row that opens its source email looks right in dark`() = assertRow(fromEmail, "article-row-source-email", Appearance.Dark)
-
-	@Test
-	fun `a row that opens its source email looks right at the largest text in light`() = assertRow(fromEmail, "article-row-source-email-largest-text", Appearance.Light, fontScale = 2f)
-
-	@Test
-	fun `a row that opens its source email looks right at the largest text in dark`() = assertRow(fromEmail, "article-row-source-email-largest-text", Appearance.Dark, fontScale = 2f)
 }
