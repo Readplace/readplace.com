@@ -16,8 +16,14 @@ const SEVERAL_LINKS: LandingPageActionInput = {
 	placeholder: "https://example.com/first-article\nhttps://example.org/second-article",
 };
 
+export const EPUB_SAMPLE = {
+	key: "try-epub-sample",
+	label: "Try a sample article",
+	url: "https://readplace.com/blog/turn-a-web-page-into-an-epub",
+} as const;
+
 export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
-	lastModified: "2026-11-29",
+	lastModified: "2026-12-25",
 	title: "Webpage to EPUB: Turn Any Article Into an E-Book File | Readplace",
 	description:
 		"Paste a link and download the article as an EPUB, with its images and an AI summary on the first page. Copy it to a Kobo or email it to a Kindle.",
@@ -36,10 +42,11 @@ export const ARTICLE_TO_EPUB_CONTENT: LandingPageContent = {
 		href: "/view?lead=epub",
 		input: {
 			name: "url",
-			label: "Link to an article or PDF",
+			label: "Paste a link to an article or PDF",
+			showLabel: true,
 			placeholder: "https://example.com/article",
 		},
-		enhance: { statusPath: EPUB_STATUS_PATH },
+		enhance: { statusPath: EPUB_STATUS_PATH, sample: EPUB_SAMPLE },
 	},
 	secondaryActions: [],
 	reassurance: "Keep this page open while Readplace reads the article. The download appears where you pressed the button.",

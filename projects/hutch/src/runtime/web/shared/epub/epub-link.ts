@@ -5,6 +5,8 @@ import { viewPathFor } from "../../pages/view/view-path";
 
 export const EPUB_DOWNLOAD_CONTENT = "download-epub";
 
+export const EPUB_SAMPLE_SOURCE = "lp-article-to-epub-sample";
+
 export function articleEpubHref(params: {
 	articleUrl: string;
 	utmSource: string;

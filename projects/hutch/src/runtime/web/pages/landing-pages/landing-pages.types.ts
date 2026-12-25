@@ -16,10 +16,18 @@ export interface LandingPageActionInput {
 	readonly name: string;
 	readonly label: string;
 	readonly placeholder: string;
+	readonly showLabel?: true;
+}
+
+export interface LandingPageActionSample {
+	readonly key: string;
+	readonly label: string;
+	readonly url: string;
 }
 
 export interface LandingPageActionEnhancement {
 	readonly statusPath: string;
+	readonly sample?: LandingPageActionSample;
 }
 
 export interface LandingPageAction {

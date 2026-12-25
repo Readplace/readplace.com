@@ -83,6 +83,7 @@ import {
 import { initBuildBookEpub } from "../../shared/epub/book-epub";
 import { initBookRoutes } from "./book/book.page";
 import { EPUB_GUIDE_CONTENT, epubDownloadGuideFor, KINDLE_GUIDE_PATH, type EpubDownloadGuide } from "../../shared/epub/epub-download-guide";
+import { EPUB_SAMPLE_SOURCE } from "../../shared/epub/epub-link";
 import { renderSendEpubNotice, sendEpubRequestState, type SendEpubActions } from "../../shared/epub/send-epub-actions.component";
 import type { SendEpubDestination } from "../../shared/epub/send-epub-email";
 import { initResolveStoredArticle, type StoredArticle } from "../../shared/resolve-stored-article";
@@ -588,7 +589,7 @@ function handleViewArticle(
 					is_authenticated: req.userId ? 1 : 0,
 				});
 			}
-			recordEpubResponse(deps, req, res, { event: ANALYTICS_EVENTS.epubDownloaded });
+			if (req.query.utm_source !== EPUB_SAMPLE_SOURCE) recordEpubResponse(deps, req, res, { event: ANALYTICS_EVENTS.epubDownloaded });
 			res
 				.status(200)
 				.set({

@@ -4,12 +4,17 @@ import { APPLE_ITUNES_APP_META } from "@packages/supported-clients";
 import { render, trackedGetForm } from "@packages/web-shell";
 import type { PageBody } from "@packages/web-shell";
 
+import { renderEpubFormFragments } from "../view/epub-status/epub-status.component";
+import { EPUB_FORM_SCRIPT } from "./epub-form/epub-form.component";
+import { EPUB_FORM_STEP_PATH } from "./epub-form-step/epub-form-step-tracking";
 import { landingPageLastModified } from "./landing-pages.copy";
 import { LANDING_PAGE_CONTENT } from "./landing-pages.content";
 import { LANDING_PAGE_STYLES } from "./landing-pages.styles";
 import type {
 	LandingPageAction,
+	LandingPageActionEnhancement,
 	LandingPageActionInput,
+	LandingPageActionSample,
 	LandingPageProof,
 	LandingPageSlug,
 } from "./landing-pages.types";
@@ -22,9 +27,21 @@ type ActionStyle = "btn--on-dark" | "btn--on-dark-ghost" | "btn--primary" | "btn
 
 type EnhancedForm = "hero" | "close";
 
-interface RenderedEnhancement {
+interface RenderedFragments {
+	readonly startingHtml: string;
+	readonly failedHtml: string;
+}
+
+interface RenderedSample extends RenderedFragments, LandingPageActionSample {
+	readonly action: string;
+	readonly hiddenParams: readonly { name: string; value: string }[];
+}
+
+interface RenderedEnhancement extends RenderedFragments {
 	readonly statusPath: string;
+	readonly stepPath: string;
 	readonly form: EnhancedForm;
+	readonly sample?: RenderedSample;
 }
 
 interface RenderedAction {
@@ -42,6 +59,24 @@ interface RenderedStep {
 	readonly ordinal: number;
 	readonly heading: string;
 	readonly body: string;
+}
+
+function renderSample(sample: LandingPageActionSample, placement: { source: string; href: string }): RenderedSample {
+	const form = trackedGetForm(placement.href, { source: placement.source, content: sample.key });
+	return { ...sample, ...renderEpubFormFragments("sample"), action: form.action, hiddenParams: form.fields };
+}
+
+function renderEnhancement(
+	enhance: LandingPageActionEnhancement,
+	placement: { source: string; href: string; form: EnhancedForm },
+): RenderedEnhancement {
+	return {
+		...renderEpubFormFragments(placement.form),
+		statusPath: enhance.statusPath,
+		stepPath: EPUB_FORM_STEP_PATH,
+		form: placement.form,
+		sample: enhance.sample && placement.form === "hero" ? renderSample(enhance.sample, placement) : undefined,
+	};
 }
 
 /**
@@ -66,7 +101,7 @@ function renderAction(
 		enhance:
 			action.enhance === undefined || placement.form === undefined
 				? undefined
-				: { statusPath: action.enhance.statusPath, form: placement.form },
+				: renderEnhancement(action.enhance, { source, href: action.href, form: placement.form }),
 		formClass: action.input ? "lp-action lp-action--field" : "lp-action",
 		action: form.action,
 		hiddenParams: form.fields,
@@ -170,6 +205,7 @@ export function LandingPage(params: {
 			],
 		},
 		styles: LANDING_PAGE_STYLES,
+		scripts: page.primaryAction.enhance ? EPUB_FORM_SCRIPT : undefined,
 		/** The hero is the navy gradient, so the header sits on it as the brand
 		 * guidelines specify for a landing hero rather than as an opaque bar
 		 * stacked above it. */

@@ -443,6 +443,7 @@ export const enUS = {
 			invalid: "That isn't a link to a web page. Paste an address that starts with https://.",
 			noText: "This link has no text to put in an EPUB.",
 			signedInLimit: "Too many new links from your network. Try again in about {wait}.",
+			unanswered: "Readplace didn't answer. Check your connection and try again.",
 		},
 	},
 	reader: {

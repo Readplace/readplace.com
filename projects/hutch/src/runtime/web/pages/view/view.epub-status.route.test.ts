@@ -12,6 +12,7 @@ import {
 } from "@packages/test-fixtures";
 import { initInMemoryRateLimit } from "@packages/test-fixtures/providers/rate-limit";
 import { useTestServer, BROWSER_REQUEST_HEADERS, loginAgent } from "../../../test-app";
+import { EPUB_SAMPLE } from "../landing-pages/article-to-epub.content";
 import { readerFailedExplanation } from "../../shared/article-body/reader-slot/reader-failed.component";
 
 const ARTICLE_URL = "https://example.com/post";
@@ -51,10 +52,10 @@ async function seedRow(fixture: TestAppFixture, url: string = ARTICLE_URL) {
 	});
 }
 
-async function seedReadyArticle(fixture: TestAppFixture) {
-	await seedRow(fixture);
-	await fixture.articleStore.writeContent({ url: ARTICLE_URL, content: "<p>Body copy.</p>" });
-	await fixture.articleCrawl.markCrawlReady({ url: ARTICLE_URL });
+async function seedReadyArticle(fixture: TestAppFixture, url: string = ARTICLE_URL) {
+	await seedRow(fixture, url);
+	await fixture.articleStore.writeContent({ url, content: "<p>Body copy.</p>" });
+	await fixture.articleCrawl.markCrawlReady({ url });
 }
 
 interface RenderedStatus {
@@ -95,6 +96,33 @@ function expectSubmitButton(action: Element) {
 	expect(action.localName).toBe("button");
 	expect(action.getAttribute("type")).toBe("submit");
 	expect(action.textContent).toBe("Convert to EPUB");
+}
+
+function limitCrawls(fixture: TestAppFixture, rule: "viewCrawl" | "viewCrawlSignedIn") {
+	fixture.rateLimit = {
+		...fixture.rateLimit,
+		consumeRateLimit: initInMemoryRateLimit({ now: ON_THE_HOUR }).consumeRateLimit,
+		rules: { ...fixture.rateLimit.rules, [rule]: { limit: 1, windowSeconds: 3600 } },
+	};
+}
+
+function serveRowsAsAudio(fixture: TestAppFixture) {
+	const findArticleByUrl = fixture.articleStore.findArticleByUrl;
+	fixture.articleStore = {
+		...fixture.articleStore,
+		findArticleByUrl: async (url, viewer) => {
+			const row = await findArticleByUrl(url, viewer);
+			return row === null ? null : { ...row, media: { kind: "audio", fileName: "talk.mp3", routeId: row.id } };
+		},
+	};
+}
+
+function resultRows(harness: ReturnType<typeof buildHarness>["harness"]) {
+	return harness.analytics.events.filter(({ event }) => event === "epub_ready" || event === "epub_refused" || event === "epub_failed");
+}
+
+function resultRow(row: { event: "epub_refused" | "epub_failed"; is_authenticated: 0 | 1 }) {
+	return { stream: "analytics", timestamp: expect.any(String), visitor_id: expect.any(String), ...row };
 }
 
 describe("GET /view/epub-status", () => {
@@ -176,6 +204,75 @@ describe("GET /view/epub-status", () => {
 			visitor_id: expect.any(String),
 			is_authenticated: 0,
 		}]);
+	});
+
+	it("records a refused result, without the submitted link, for a link that is not a web address", async () => {
+		const { harness } = buildHarness();
+
+		const status = parseStatus(await request(harness.server).get(statusPath({ url: "not a link", form: "hero" })).set(BROWSER_REQUEST_HEADERS));
+
+		expect(status.state).toBe("invalid");
+		expect(resultRows(harness)).toEqual([resultRow({ event: "epub_refused", is_authenticated: 0 })]);
+	});
+
+	it("records a refused result past an anonymous visitor's limit", async () => {
+		const { harness } = buildHarness((fixture) => limitCrawls(fixture, "viewCrawl"));
+
+		await request(harness.server).get(statusPath({ url: NEW_URL, form: "hero" })).set(BROWSER_REQUEST_HEADERS);
+		const status = parseStatus(
+			await request(harness.server).get(statusPath({ url: "https://example.com/second", form: "hero" })).set(BROWSER_REQUEST_HEADERS),
+		);
+
+		expect(status.state).toBe("limit");
+		expect(resultRows(harness)).toEqual([resultRow({ event: "epub_refused", is_authenticated: 0 })]);
+	});
+
+	it("records a refused result for a signed-in visitor past a limit", async () => {
+		const { harness } = buildHarness((fixture) => limitCrawls(fixture, "viewCrawlSignedIn"));
+		const agent = await loginAgent(harness.server, harness.auth);
+
+		await agent.get(statusPath({ url: NEW_URL, form: "hero" })).set(BROWSER_REQUEST_HEADERS);
+		const status = parseStatus(await agent.get(statusPath({ url: "https://example.com/second", form: "hero" })).set(BROWSER_REQUEST_HEADERS));
+
+		expect(status.state).toBe("signed-in-limit");
+		expect(resultRows(harness)).toEqual([resultRow({ event: "epub_refused", is_authenticated: 1 })]);
+	});
+
+	it("records a failed result for a page that cannot be converted", async () => {
+		const { harness, fixture } = buildHarness();
+		await seedRow(fixture);
+		await fixture.articleCrawl.markCrawlUnsupported({ url: ARTICLE_URL, reason: "image" });
+
+		const status = parseStatus(await request(harness.server).get(statusPath({ url: ARTICLE_URL, form: "hero", poll: "2" })).set(BROWSER_REQUEST_HEADERS));
+
+		expect(status.state).toBe("failed");
+		expect(resultRows(harness)).toEqual([resultRow({ event: "epub_failed", is_authenticated: 0 })]);
+	});
+
+	it("records a failed result for a link with no text for an EPUB", async () => {
+		const { harness, fixture } = buildHarness(serveRowsAsAudio);
+		await seedRow(fixture);
+
+		const status = parseStatus(await request(harness.server).get(statusPath({ url: ARTICLE_URL, form: "hero", poll: "1" })).set(BROWSER_REQUEST_HEADERS));
+
+		expect(status.state).toBe("no-text");
+		expect(resultRows(harness)).toEqual([resultRow({ event: "epub_failed", is_authenticated: 0 })]);
+	});
+
+	it("records a failed result once, at the poll cap, and none for the polls before it", async () => {
+		const { harness, fixture } = buildHarness();
+		await seedRow(fixture);
+		await fixture.articleCrawl.markCrawlPending({ url: ARTICLE_URL, measured: false, meteredLegs: "run" });
+
+		const waiting = parseStatus(
+			await request(harness.server).get(statusPath({ url: ARTICLE_URL, form: "hero", poll: String(MAX_POLLS - 1) })).set(BROWSER_REQUEST_HEADERS),
+		);
+		assert(waiting.pollUrl, "the poll before the cap keeps polling");
+		expect(resultRows(harness)).toEqual([]);
+		const capped = parseStatus(await request(harness.server).get(waiting.pollUrl).set(BROWSER_REQUEST_HEADERS));
+
+		expect(capped.state).toBe("failed");
+		expect(resultRows(harness)).toEqual([resultRow({ event: "epub_failed", is_authenticated: 0 })]);
 	});
 
 	it("turns the button into a focused Download EPUB link once the text and the summary are ready", async () => {
@@ -386,16 +483,7 @@ describe("GET /view/epub-status", () => {
 	});
 
 	it("says a link whose row carries media other than a book has no text for an EPUB", async () => {
-		const { harness, fixture } = buildHarness((fixture) => {
-			const findArticleByUrl = fixture.articleStore.findArticleByUrl;
-			fixture.articleStore = {
-				...fixture.articleStore,
-				findArticleByUrl: async (url, viewer) => {
-					const row = await findArticleByUrl(url, viewer);
-					return row === null ? null : { ...row, media: { kind: "audio", fileName: "talk.mp3", routeId: row.id } };
-				},
-			};
-		});
+		const { harness, fixture } = buildHarness(serveRowsAsAudio);
 		await seedRow(fixture);
 
 		const status = parseStatus(await request(harness.server).get(statusPath({ url: ARTICLE_URL, form: "hero", poll: "1" })));
@@ -438,6 +526,98 @@ describe("GET /view/epub-status", () => {
 
 		expect(response.status).toBe(200);
 		expect(publishedUrls).toEqual([]);
+	});
+
+	it("answers a sample with its own status line, ghost button and download source", async () => {
+		const { harness, fixture, summary } = buildHarness();
+		await seedReadyArticle(fixture, EPUB_SAMPLE.url);
+		summary.markSummaryReady({ url: EPUB_SAMPLE.url, summary: "First point.", excerpt: "Blurb." });
+
+		const status = parseStatus(await request(harness.server).get(statusPath({ url: EPUB_SAMPLE.url, form: "sample" })), "sample");
+
+		expect(status.state).toBe("ready");
+		expect(status.action.getAttribute("class")).toBe("btn btn--on-dark-ghost");
+		expect(status.action.getAttribute("href")).toBe(
+			"/view/readplace.com/blog/turn-a-web-page-into-an-epub?format=epub&utm_source=lp-article-to-epub-sample&utm_medium=internal&utm_content=download-epub",
+		);
+		expect(status.links.reader).toBe(
+			"/view/readplace.com/blog/turn-a-web-page-into-an-epub?utm_source=lp-article-to-epub-sample&utm_medium=internal&utm_content=open-reader",
+		);
+	});
+
+	it("puts the sample's own label back on its button after a refusal", async () => {
+		const { harness } = buildHarness();
+
+		const status = parseStatus(await request(harness.server).get(statusPath({ url: "not a link", form: "sample" })), "sample");
+
+		expect(status.state).toBe("invalid");
+		expect(status.action.getAttribute("type")).toBe("submit");
+		expect(status.action.getAttribute("data-test-cta")).toBe("try-epub-sample");
+		expect(status.action.textContent).toBe("Try a sample article");
+	});
+
+	it("accepts the sample link as a public article address", async () => {
+		const { harness, publishedUrls } = buildHarness();
+
+		const status = parseStatus(
+			await request(harness.server).get(statusPath({ url: EPUB_SAMPLE.url, form: "sample" })).set(BROWSER_REQUEST_HEADERS),
+			"sample",
+		);
+
+		expect(status.state).toBe("pending");
+		expect(publishedUrls).toEqual([EPUB_SAMPLE.url]);
+	});
+
+	it("keeps form=sample on the poll address", async () => {
+		const { harness } = buildHarness();
+
+		const status = parseStatus(
+			await request(harness.server).get(statusPath({ url: EPUB_SAMPLE.url, form: "sample" })).set(BROWSER_REQUEST_HEADERS),
+			"sample",
+		);
+
+		expect(status.pollUrl).toBe(`/view/epub-status?url=${encodeURIComponent(EPUB_SAMPLE.url)}&form=sample&poll=1`);
+	});
+
+	it("records no result row for a sample, ready or failed, on the first response and on a later poll", async () => {
+		const { harness, fixture, summary } = buildHarness();
+		await seedReadyArticle(fixture, EPUB_SAMPLE.url);
+		summary.markSummaryReady({ url: EPUB_SAMPLE.url, summary: "First point.", excerpt: "Blurb." });
+		await seedRow(fixture, NEW_URL);
+		await fixture.articleCrawl.markCrawlFailed({ url: NEW_URL, reason: "blocked" });
+		const stateOf = async (params: { url: string; form: string; poll: string }) =>
+			parseStatus(await request(harness.server).get(statusPath(params)).set(BROWSER_REQUEST_HEADERS), params.form).state;
+
+		const sampleStates = [
+			await stateOf({ url: EPUB_SAMPLE.url, form: "sample", poll: "0" }),
+			await stateOf({ url: EPUB_SAMPLE.url, form: "sample", poll: "1" }),
+			await stateOf({ url: NEW_URL, form: "sample", poll: "0" }),
+			await stateOf({ url: NEW_URL, form: "sample", poll: "1" }),
+		];
+
+		expect(sampleStates).toEqual(["ready", "ready", "failed", "failed"]);
+		expect(resultRows(harness)).toEqual([]);
+
+		await stateOf({ url: EPUB_SAMPLE.url, form: "hero", poll: "1" });
+		await stateOf({ url: NEW_URL, form: "hero", poll: "1" });
+
+		expect(resultRows(harness).map(({ event }) => event)).toEqual(["epub_ready", "epub_failed"]);
+	});
+
+	it("marks the action element for the page script in every state", async () => {
+		const { harness, fixture, summary } = buildHarness();
+		await seedReadyArticle(fixture);
+		summary.markSummaryReady({ url: ARTICLE_URL, summary: "First point.", excerpt: "Blurb." });
+		const statusFor = async (url: string) =>
+			parseStatus(await request(harness.server).get(statusPath({ url, form: "hero" })).set(BROWSER_REQUEST_HEADERS));
+
+		const statuses = [await statusFor(ARTICLE_URL), await statusFor(NEW_URL), await statusFor("not a link")];
+
+		expect(statuses.map(({ state, action }) => ({ state, marked: action.hasAttribute("data-epub-action") }))).toEqual([
+			{ state: "ready", marked: true },
+			{ state: "pending", marked: true },
+			{ state: "invalid", marked: true },
+		]);
 	});
 
 	it("refuses a request that names no form", async () => {

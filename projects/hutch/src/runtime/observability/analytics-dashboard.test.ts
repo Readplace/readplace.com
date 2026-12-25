@@ -625,9 +625,24 @@ describe("buildAnalyticsDashboardBody — drift prevention", () => {
 				event: ANALYTICS_EVENTS.viewEndCtaShown,
 				reason: "Counts renders of the public reader's Keep this one block, read with the Logs Insights query in plan 02 Verification 5.",
 			},
+			{
+				event: ANALYTICS_EVENTS.epubFormStep,
+				reason:
+					"Counts the converter form's focus, paste, invalid and submit steps, read with a Logs Insights query after the next converter ad pilot.",
+			},
+			{
+				event: ANALYTICS_EVENTS.epubRefused,
+				reason:
+					"Counts converter submissions the server did not take, read with a Logs Insights query after the next converter ad pilot.",
+			},
+			{
+				event: ANALYTICS_EVENTS.epubFailed,
+				reason:
+					"Counts converter submissions the server took or looked up without making a file, read with a Logs Insights query after the next converter ad pilot.",
+			},
 		];
 		const queryOnly = new Set(queryOnlyEvents.map((e) => e.event));
-		expect(queryOnly.size).toBe(3);
+		expect(queryOnly.size).toBe(6);
 		const declared = [
 			...Object.values(ANALYTICS_EVENTS),
 			...Object.values(CONVERSION_EVENTS),

@@ -57,6 +57,9 @@ export const ANALYTICS_EVENTS = {
 	epubBookStarted: "epub_book_started",
 	epubBookDownloaded: "epub_book_downloaded",
 	epubSent: "epub_sent",
+	epubFormStep: "epub_form_step",
+	epubRefused: "epub_refused",
+	epubFailed: "epub_failed",
 } as const;
 
 export const KEEP_OFFER_SURFACES = {
@@ -99,6 +102,10 @@ export const PAGE_EXIT_KINDS = {
 } as const;
 
 export type PageExitKind = (typeof PAGE_EXIT_KINDS)[keyof typeof PAGE_EXIT_KINDS];
+
+export const EPUB_FORM_STEPS = ["focus", "paste", "invalid", "submit"] as const;
+
+export type EpubFormStep = (typeof EPUB_FORM_STEPS)[number];
 
 export const OAUTH_TOKEN_GRANT_TYPES = {
 	refreshToken: "refresh_token",

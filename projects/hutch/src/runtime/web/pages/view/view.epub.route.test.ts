@@ -333,6 +333,27 @@ describe("GET /view/<url>?format=<download>", () => {
 		]);
 	});
 
+	it("records no download row for the sample's Download link", async () => {
+		const { harness, fixture, summary } = buildDownloadHarness();
+		await seedReadyArticle(fixture);
+		summary.markSummaryReady({ url: ARTICLE_URL, summary: "First point.", excerpt: "Blurb." });
+		const downloadFrom = async (form: string) => {
+			const status = await request(harness.server)
+				.get(`/view/epub-status?url=${encodeURIComponent(ARTICLE_URL)}&form=${form}&poll=1`)
+				.set(BROWSER_REQUEST_HEADERS);
+			const href = new JSDOM(status.text).window.document.querySelector('[data-test-cta="download-epub"]')?.getAttribute("href");
+			assert(href, "a ready status offers the download");
+			await request(harness.server).get(href).set(BROWSER_REQUEST_HEADERS).expect(200).expect("Content-Type", "application/epub+zip");
+		};
+		const downloadRows = () => harness.analytics.events.filter((e) => e.event === "epub_downloaded");
+
+		await downloadFrom("sample");
+		expect(downloadRows()).toEqual([]);
+
+		await downloadFrom("hero");
+		expect(downloadRows()).toHaveLength(1);
+	});
+
 	it("does not count HEAD or a cache validation without a response body as a download", async () => {
 		const { harness, fixture } = buildDownloadHarness();
 		await seedReadyArticle(fixture);

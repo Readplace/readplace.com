@@ -2,6 +2,7 @@ import type { HighlightId } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import type {
 	ANALYTICS_EVENTS,
+	EpubFormStep,
 	INTERNAL_CLICK_MEDIUM,
 	KeepOfferSurface,
 	McpRequestRefusalReason,
@@ -292,10 +293,22 @@ interface ViewCrawlLimitedEvent {
 
 interface EpubResponseEvent {
 	stream: typeof STREAMS.analytics;
-	event: typeof ANALYTICS_EVENTS.epubReady | typeof ANALYTICS_EVENTS.epubDownloaded;
+	event:
+		| typeof ANALYTICS_EVENTS.epubReady
+		| typeof ANALYTICS_EVENTS.epubRefused
+		| typeof ANALYTICS_EVENTS.epubFailed
+		| typeof ANALYTICS_EVENTS.epubDownloaded;
 	timestamp: string;
 	visitor_id: string;
 	is_authenticated: 0 | 1;
+}
+
+interface EpubFormStepEvent {
+	stream: typeof STREAMS.analytics;
+	event: typeof ANALYTICS_EVENTS.epubFormStep;
+	timestamp: string;
+	step: EpubFormStep;
+	visitor_id: string;
 }
 
 export interface EpubImagesOverBudgetEvent {
@@ -604,6 +617,7 @@ export type AnalyticsEvent =
 	| KeepOfferShownEvent
 	| KeepOfferClickedEvent
 	| PageDepthEvent
+	| EpubFormStepEvent
 	| PlansPageViewedEvent
 	| QueueDigestUnsubscribedEvent
 	| McpRequestRefusedEvent

@@ -23,7 +23,7 @@ import type { SaveOnFirstVisit } from "../first-visit-save.types";
 import { retryWaitFor } from "../view-crawl-limit.component";
 import { dailySaveScope, renderDailySaveNotice } from "../../readlist/daily-save-notice";
 import { EPUB_STATUS_PATH } from "./epub-status-path";
-import { EPUB_STATUS_FORMS, type EpubStatus, type EpubStatusForm, renderEpubStatus } from "./epub-status.component";
+import { EPUB_STATUS_FORMS, type EpubStatus, type EpubStatusForm, type EpubStatusRefusal, renderEpubStatus } from "./epub-status.component";
 
 export const SUMMARY_WAIT_POLLS = 10;
 
@@ -100,6 +100,27 @@ function signedInLimit(retryAfterSeconds: number): EpubStatus {
 	};
 }
 
+const REFUSAL_RESULTS = {
+	invalid: ANALYTICS_EVENTS.epubRefused,
+	"signed-in-limit": ANALYTICS_EVENTS.epubRefused,
+	"daily-save-limit": ANALYTICS_EVENTS.epubRefused,
+	failed: ANALYTICS_EVENTS.epubFailed,
+	"no-text": ANALYTICS_EVENTS.epubFailed,
+} satisfies Record<EpubStatusRefusal, string>;
+
+function resultEventOf(status: EpubStatus) {
+	switch (status.kind) {
+		case "pending":
+			return undefined;
+		case "ready":
+			return ANALYTICS_EVENTS.epubReady;
+		case "crawl-limit":
+			return ANALYTICS_EVENTS.epubRefused;
+		case "refused":
+			return REFUSAL_RESULTS[status.refusal];
+	}
+}
+
 export function initEpubStatusRoute(deps: EpubStatusDependencies) {
 	const resolveStoredArticle = initResolveStoredArticle(deps);
 
@@ -149,7 +170,8 @@ export function initEpubStatusRoute(deps: EpubStatusDependencies) {
 			return;
 		}
 		const status = await statusOf(req, res, query.data);
-		if (status.kind === "ready") recordEpubResponse(deps, req, res, { event: ANALYTICS_EVENTS.epubReady });
+		const result = resultEventOf(status);
+		if (result !== undefined && query.data.form !== "sample") recordEpubResponse(deps, req, res, { event: result });
 		// A poll replaces the status every three seconds. Keep the original
 		// notice in this form only until the reader or the allowance day changes.
 		const { form, poll } = query.data;

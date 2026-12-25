@@ -290,6 +290,20 @@ const BUNDLES = [
   {
     entry: path.join(
       PROJECT_ROOT,
+      "src/runtime/web/pages/landing-pages/epub-form/epub-form.client.ts",
+    ),
+    outfile: path.join(OUT_DIR, "epub-form.client.js"),
+    globalName: "EpubForm",
+    footer: [
+      "EpubForm.initEpubForm({",
+      "  document: window.document,",
+      "  sendBeacon: function (url) { window.navigator.sendBeacon(url); }",
+      "});",
+    ].join("\n"),
+  },
+  {
+    entry: path.join(
+      PROJECT_ROOT,
       "src/runtime/web/shared/upload-dropzone/upload-dropzone.client.ts",
     ),
     outfile: path.join(OUT_DIR, "upload-dropzone.client.js"),

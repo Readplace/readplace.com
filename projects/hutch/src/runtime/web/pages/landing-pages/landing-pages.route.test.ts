@@ -53,6 +53,18 @@ function loadPage(slug: LandingPageSlug) {
 	return pageLoader()(slug);
 }
 
+function heroSampleForm(doc: Document): Element {
+	const form = doc.querySelector('[data-test-section="lp-hero"] form.lp-action--sample');
+	assert(form, "article-to-epub must render the sample form in its hero");
+	return form;
+}
+
+function hiddenFieldsOf(form: Element): Record<string, string | null> {
+	return Object.fromEntries(
+		Array.from(form.querySelectorAll('input[type="hidden"]'), (input) => [input.getAttribute("name"), input.getAttribute("value")]),
+	);
+}
+
 describe("landing pages", () => {
 	it.each(SLUGS)("renders a comparison table on /%s only where the content has one", async (slug) => {
 		const { doc } = await loadPage(slug);
@@ -460,9 +472,9 @@ describe("landing pages", () => {
 			return [input.getAttribute("name"), input.getAttribute("placeholder"), label.textContent];
 		});
 		expect(fields).toEqual([
-			["url", "https://example.com/article", "Link to an article or PDF"],
+			["url", "https://example.com/article", "Paste a link to an article or PDF"],
 			["links", "https://example.com/first-article\nhttps://example.org/second-article", "Links to articles, one per line"],
-			["url", "https://example.com/article", "Link to an article or PDF"],
+			["url", "https://example.com/article", "Paste a link to an article or PDF"],
 		]);
 	});
 
@@ -501,6 +513,177 @@ describe("landing pages", () => {
 		expect(status.getAttribute("role")).toBe("status");
 		expect(status.getAttribute("aria-live")).toBe("polite");
 		expect(status.textContent).toBe("");
+	});
+
+	it("shows the /article-to-epub link field's label above the field, in the hero and the close", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const labels = Array.from(doc.querySelectorAll('form.lp-action--field[action="/view"]'), (form) => {
+			const label = form.querySelector("label");
+			assert(label, "the converter form must carry a label");
+			const field = label.nextElementSibling;
+			assert(field, "the label must come right before its field");
+			return [label.className, label.textContent, label.getAttribute("for") === field.id, field.getAttribute("name")];
+		});
+		expect(labels).toEqual([
+			["form-field__label", "Paste a link to an article or PDF", true, "url"],
+			["form-field__label", "Paste a link to an article or PDF", true, "url"],
+		]);
+	});
+
+	it("keeps the paste field's label for screen readers only on every other landing page", async () => {
+		const loadEachPage = pageLoader();
+		const labelClasses: string[] = [];
+		for (const slug of SLUGS.filter((candidate) => candidate !== "article-to-epub")) {
+			const { doc } = await loadEachPage(slug);
+			labelClasses.push(...Array.from(doc.querySelectorAll("form.lp-action label"), (label) => label.className));
+		}
+
+		expect(labelClasses).toEqual(new Array(6).fill("sr-only"));
+	});
+
+	it("offers a sample in the /article-to-epub hero as a GET form to /view that names the EPUB guide", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const sample = heroSampleForm(doc);
+		expect([sample.getAttribute("method"), sample.getAttribute("action")]).toEqual(["GET", "/view"]);
+		expect(hiddenFieldsOf(sample)).toMatchObject({
+			lead: "epub",
+			url: "https://readplace.com/blog/turn-a-web-page-into-an-epub",
+		});
+		const button = sample.querySelector("button");
+		assert(button, "the sample form must carry its button");
+		expect([button.getAttribute("type"), button.className, button.textContent]).toEqual([
+			"submit",
+			"btn btn--on-dark-ghost",
+			"Try a sample article",
+		]);
+	});
+
+	it("sends the sample to the status route as form=sample, into its own status line and button", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const sample = heroSampleForm(doc);
+		expect(sample.getAttribute("hx-get")).toBe("/view/epub-status");
+		expect(sample.getAttribute("hx-target")).toBe("#lp-epub-status-sample");
+		expect(sample.getAttribute("hx-swap")).toBe("outerHTML");
+		expect(hiddenFieldsOf(sample).form).toBe("sample");
+		expect(sample.querySelector("button")?.id).toBe("lp-epub-action-sample");
+		const status = doc.querySelector("#lp-epub-status-sample");
+		assert(status, "the sample must render its own status region");
+		expect([status.getAttribute("role"), status.getAttribute("aria-live"), status.textContent]).toEqual(["status", "polite", ""]);
+	});
+
+	it("tags the sample press try-epub-sample", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const sample = heroSampleForm(doc);
+		expect(hiddenFieldsOf(sample)).toMatchObject({
+			utm_source: "lp-article-to-epub-hero",
+			utm_medium: "internal",
+			utm_content: "try-epub-sample",
+		});
+		expect(sample.querySelector("button")?.getAttribute("data-test-cta")).toBe("try-epub-sample");
+	});
+
+	it("offers no sample in the close section or on any other landing page", async () => {
+		const loadEachPage = pageLoader();
+		const samples: string[] = [];
+		for (const slug of SLUGS) {
+			const { doc } = await loadEachPage(slug);
+			for (const button of doc.querySelectorAll('[data-test-cta="try-epub-sample"]')) {
+				samples.push(`${slug}:${button.closest("section")?.getAttribute("data-test-section")}`);
+			}
+		}
+
+		expect(samples).toEqual(["article-to-epub:lp-hero"]);
+	});
+
+	it("carries the starting and failed fragments inside each converter form", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const fragments = Array.from(doc.querySelectorAll("form[hx-get]"), (form) =>
+			Array.from(form.querySelectorAll("template"), (template) => [
+				template.getAttribute("data-epub-fragment"),
+				template.content.querySelector("[data-test-epub-status]")?.id,
+				template.content.querySelector("[data-test-epub-status-message]")?.textContent,
+				template.content.querySelector("[data-epub-action]")?.id,
+				template.content.querySelector("[data-epub-action]")?.textContent,
+			]),
+		);
+		const fragmentsOf = (form: string, submitLabel: string) => [
+			["starting", `lp-epub-status-${form}`, "Reading the page…", `lp-epub-action-${form}`, "Preparing EPUB…"],
+			[
+				"failed",
+				`lp-epub-status-${form}`,
+				"Readplace didn't answer. Check your connection and try again.",
+				`lp-epub-action-${form}`,
+				submitLabel,
+			],
+		];
+		expect(fragments).toEqual([
+			fragmentsOf("hero", "Convert to EPUB"),
+			fragmentsOf("sample", "Try a sample article"),
+			fragmentsOf("close", "Convert to EPUB"),
+		]);
+	});
+
+	it("marks the hero and close forms, and not the sample, for step counting", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const marks = Array.from(doc.querySelectorAll("form[data-epub-form]"), (form) => [
+			hiddenFieldsOf(form).form,
+			form.getAttribute("data-epub-form-step"),
+			form.querySelectorAll("[data-epub-action]").length,
+		]);
+		expect(marks).toEqual([
+			["hero", "/article-to-epub/form-step", 1],
+			["sample", null, 1],
+			["close", "/article-to-epub/form-step", 1],
+		]);
+	});
+
+	it("gives each converter form a 45-second timeout for its own request", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const timeouts = Array.from(doc.querySelectorAll("form[hx-get]"), (form) => {
+			const settings = form.getAttribute("hx-request");
+			assert(settings, "a converter form must carry its request settings");
+			return JSON.parse(settings);
+		});
+		expect(timeouts).toEqual([{ timeout: 45000 }, { timeout: 45000 }, { timeout: 45000 }]);
+	});
+
+	it("drops a second submit of the hero and close forms while the first is unanswered", async () => {
+		const { doc } = await loadPage("article-to-epub");
+
+		const syncs = Array.from(doc.querySelectorAll("form[data-epub-form]"), (form) => [
+			hiddenFieldsOf(form).form,
+			form.getAttribute("hx-sync"),
+		]);
+		expect(syncs).toEqual([
+			["hero", "this:drop"],
+			["sample", null],
+			["close", "this:drop"],
+		]);
+	});
+
+	it("leaves the forms of a page without the converter free of request syncing", async () => {
+		const { doc } = await loadPage("readwise-reader-alternative");
+
+		expect(doc.querySelectorAll('[data-test-section="lp-hero"] form').length).toBeGreaterThan(0);
+		expect(doc.querySelectorAll("form[hx-sync]").length).toBe(0);
+	});
+
+	it("loads the converter script on /article-to-epub alone", async () => {
+		const loadEachPage = pageLoader();
+		const pagesWithScript: string[] = [];
+		for (const slug of SLUGS) {
+			const { doc } = await loadEachPage(slug);
+			pagesWithScript.push(...Array.from(doc.querySelectorAll('script[src$="/client-dist/epub-form.client.js"]'), () => slug));
+		}
+
+		expect(pagesWithScript).toEqual(["article-to-epub"]);
 	});
 
 	it("leaves every other landing page's forms as plain submits", async () => {

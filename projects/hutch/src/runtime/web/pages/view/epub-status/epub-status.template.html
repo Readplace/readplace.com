@@ -22,9 +22,9 @@
   {{/if}}
 </div>
 {{#if downloadHref}}
-<a class="btn {{buttonClass}}" id="lp-epub-action-{{form}}" href="{{downloadHref}}" autofocus hx-swap-oob="outerHTML" data-test-cta="download-epub">{{t "articleToEpub.status.download"}}</a>
+<a class="btn {{buttonClass}}" id="lp-epub-action-{{form}}" data-epub-action href="{{downloadHref}}" autofocus hx-swap-oob="outerHTML" data-test-cta="download-epub">{{t "articleToEpub.status.download"}}</a>
 {{else if preparing}}
-<button class="btn {{buttonClass}}" id="lp-epub-action-{{form}}" type="button" aria-disabled="true" hx-swap-oob="outerHTML" data-test-cta="preparing-epub">{{t "articleToEpub.status.preparing"}}</button>
+<button class="btn {{buttonClass}}" id="lp-epub-action-{{form}}" data-epub-action type="button" aria-disabled="true" hx-swap-oob="outerHTML" data-test-cta="preparing-epub">{{t "articleToEpub.status.preparing"}}</button>
 {{else}}
-<button class="btn {{buttonClass}}" id="lp-epub-action-{{form}}" type="submit" hx-swap-oob="outerHTML" data-test-cta="try-epub">{{submitLabel}}</button>
+<button class="btn {{buttonClass}}" id="lp-epub-action-{{form}}" data-epub-action type="submit" hx-swap-oob="outerHTML" data-test-cta="{{submitKey}}">{{submitLabel}}</button>
 {{/if}}

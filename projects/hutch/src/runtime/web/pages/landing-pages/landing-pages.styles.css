@@ -121,6 +121,14 @@
   min-width: 0;
 }
 
+.lp-action .form-field__label {
+  flex-basis: 100%;
+}
+
+.lp-hero .form-field__label {
+  color: inherit;
+}
+
 /**
  * A field-carrying action needs room for the input to sit beside its button;
  * a button-only action must not stretch to match it. Growing from a content
@@ -129,6 +137,10 @@
 .lp-hero__actions .lp-action--field {
   flex: 1 1 auto;
   max-width: 520px;
+}
+
+.lp-hero__actions .lp-action--sample {
+  flex-basis: 100%;
 }
 
 .lp-close__actions {

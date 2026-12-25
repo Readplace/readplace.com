@@ -5,7 +5,13 @@ import { isPrefetchRequest } from "../../shared/prefetch-request";
 import type { ViewDependencies } from "./view.page";
 
 type EpubResponse =
-	| { event: typeof ANALYTICS_EVENTS.epubReady | typeof ANALYTICS_EVENTS.epubDownloaded }
+	| {
+		event:
+			| typeof ANALYTICS_EVENTS.epubReady
+			| typeof ANALYTICS_EVENTS.epubRefused
+			| typeof ANALYTICS_EVENTS.epubFailed
+			| typeof ANALYTICS_EVENTS.epubDownloaded;
+	}
 	| Omit<EpubBookDownloadedEvent, "stream" | "timestamp" | "visitor_id" | "is_authenticated">;
 
 // Express can turn a successful build into a bodyless 304 during send. A

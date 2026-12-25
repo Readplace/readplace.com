@@ -410,6 +410,7 @@ import { campaignTag, HOMEPAGE_SPLIT } from "./web/experiments/homepage-split";
 import { buildSaveTip } from "./web/shared/save-tip/save-tip.component";
 import { initSaveTipEventRoute } from "./web/shared/save-tip/save-tip.route";
 import { initPageDepthRoute } from "./web/shared/page-depth/page-depth.route";
+import { initEpubFormStepRoute } from "./web/pages/landing-pages/epub-form-step/epub-form-step.route";
 import { McpConnectPage, parseMcpGuideOrigin } from "./web/pages/mcp";
 import { DEFAULT_SAMPLE_LANGUAGE, DevelopersPage, SampleLanguageSchema } from "./web/pages/developers";
 import { PrivacyPage } from "./web/pages/privacy";
@@ -1437,6 +1438,7 @@ export function createApp(dependencies: AppDependencies): Express {
 	app.use(initChangelogDismissRoute({ secureCookies }));
 	app.use(initSaveTipEventRoute());
 	app.use(initPageDepthRoute({ recordAnalyticsEvent, now: deps.now, salt: deps.salt }));
+	app.use(initEpubFormStepRoute({ recordAnalyticsEvent, now: deps.now }));
 
 	/** Every account-creation path (password, trial, checkout, Google) funnels
 	 * its user creation through these two deps, so wrapping them here provisions
