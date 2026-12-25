@@ -5,6 +5,7 @@ excerpt: "The page behind an X Article became an empty JavaScript shell. The art
 tldr: "After 18 December the web page behind a post on X arrives as an empty JavaScript shell, and the crawl that read an X Article out of that page started coming back with nothing, 4 days in a row. Readplace now sends the request X's own page sends once its scripts wake up: one call to the article API, answered with the article as typed blocks. The saved copy keeps the headings, lists, quotes, code and full-resolution images, with the cover picture and the publish date, and a read the API refuses fails the save instead of storing the one-line cover post."
 slug: "x-articles-still-save-after-x-blanked-its-pages"
 date: "2026-12-25"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save x articles, read x articles later, x article reader, save twitter articles, x com blank page, x articles not loading, x removed server side rendering, read it later for x, readplace"
 ---
@@ -13,7 +14,7 @@ Somewhere past 18 December, x.com stopped putting posts in its pages. The HTML b
 
 A browser runs the JavaScript and the post appears a moment later. Anything that reads the page as a page gets the shell.
 
-For most saves that changed nothing. A plain post was already read through X's public oembed endpoint, which answers with the text and leaves the page alone, [the path that has carried tweets since May](/blog/save-pages-without-getting-blocked?utm_source=blog-x-articles-still-save-after-x-blanked-its-pages&utm_medium=internal&utm_content=post-save-pages-without-getting-blocked).
+For most saves that changed nothing. A plain post was already read through X's public oembed endpoint, which answers with the text and leaves the page alone, [the path that has carried tweets since April](/blog/save-pages-without-getting-blocked?utm_source=blog-x-articles-still-save-after-x-blanked-its-pages&utm_medium=internal&utm_content=post-save-pages-without-getting-blocked).
 
 X Articles are the exception, and they broke.
 
@@ -37,7 +38,7 @@ Since 23 December, Readplace sends that request itself when a save lands on an a
 
 ## What a block-shaped article keeps
 
-Structure survives translation better than scraped markup does. A heading block becomes a heading with its level kept, 6 levels deep. List items fold back into lists and a quote into a blockquote.
+Structure survives translation better than scraped markup does. A heading block becomes a heading under the article's title, up to 5 levels deep. List items fold back into lists and a quote into a blockquote.
 
 A code block keeps its line breaks instead of having them smoothed into spaces. Bold, italics and links arrive as ranges over the text, naming the exact characters they cover, so the formatting lands where the author put it.
 
