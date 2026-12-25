@@ -127,7 +127,7 @@ final class MediaUploadsStripTests: XCTestCase {
 			ForEach(articles) { article in
 				ArticleRow(
 					article: article, edge: ListingPanelEdge(of: article, in: articles), isAvailableOffline: false,
-					processingReceivedAt: nil, isOffline: false, openSourceEmail: { _ in }
+					processingReceivedAt: nil
 				)
 			}
 		}
