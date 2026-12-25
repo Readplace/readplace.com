@@ -36,6 +36,7 @@ export interface BookSection {
 	html: string;
 	current: number;
 	total: number;
+	wholeBytes: number;
 	anchors: [string, number][];
 	outlineHtml: string;
 	text?: BookTextIndex;
@@ -132,7 +133,7 @@ export function initS3ReaderBook(deps: { get: S3GetObject; put: (command: PutObj
 			const textIndex = textIndexOf(text, total);
 			return {
 				html: await section.Body.transformToString("utf-8"),
-				current, total, anchors, outlineHtml,
+				current, total, wholeBytes: offsets[total], anchors, outlineHtml,
 				...(textIndex === undefined ? {} : { text: textIndex }),
 			};
 		} catch (error) {

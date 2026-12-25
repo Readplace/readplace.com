@@ -298,6 +298,50 @@ describe("painting a highlight while it saves", () => {
 });
 
 describe("a save that ends without a reader", () => {
+	it("keeps saying the save is under way while the page it was sent to loads", () => {
+		const t = harness();
+		const request = t.begin();
+		const saving = t.status();
+		t.fire(t.form(), "htmx:afterRequest", { xhr: request, keepIndicators: true });
+
+		assert.equal(t.status(), saving);
+		assert.equal(t.pending.inFlight(), true);
+		assert.equal(t.form().hasAttribute("data-highlight-pending"), true);
+	});
+
+	it("lets the reader highlight again when Back brings the page they saved from", () => {
+		const t = harness();
+		const view = t.h.doc.defaultView;
+		assert(view);
+		const comeBack = (persisted: boolean) => {
+			const event = new view.PageTransitionEvent("pageshow", { persisted });
+			view.dispatchEvent(event);
+			return { inFlight: t.pending.inFlight(), disabled: button.disabled, busy: t.form().classList.contains("htmx-request"), marked: t.form().hasAttribute("data-highlight-pending"), status: t.status() };
+		};
+		const button = t.h.doc.createElement("button");
+		button.setAttribute("data-highlight-toolbar-button", "");
+		t.form().append(button);
+		button.disabled = true;
+		t.form().classList.add("htmx-request");
+		const request = t.begin();
+		t.fire(t.form(), "htmx:afterRequest", { xhr: request, keepIndicators: true });
+		t.h.runTimers();
+
+		assert.deepEqual(comeBack(false), { inFlight: true, disabled: true, busy: true, marked: true, status: "Still saving this highlight" });
+		assert.deepEqual(comeBack(true), { inFlight: false, disabled: false, busy: false, marked: false, status: "" });
+	});
+
+	it("keeps an unsure save on offer when Back brings its page", () => {
+		const t = harness();
+		const view = t.h.doc.defaultView;
+		assert(view);
+		t.fire(t.form(), "htmx:afterRequest", { xhr: t.begin() });
+		view.dispatchEvent(new view.PageTransitionEvent("pageshow", { persisted: true }));
+
+		assert.equal(t.status(), "Readplace may still have saved this passage:");
+		assert.equal(t.action("check").hidden, false);
+	});
+
 	it("says the passage may have saved and offers a check, without resending it", () => {
 		const t = harness();
 		const request = t.begin();

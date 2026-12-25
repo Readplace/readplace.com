@@ -4,6 +4,8 @@ interface BookReadingDeps {
 	requestNext: (element: Element) => void;
 }
 
+const PAGE_SELECTOR = ".article-body__content > [data-book-page]";
+
 function localizeChapters(document: Document): void {
 	const remote = document.querySelectorAll<HTMLAnchorElement>(
 		'#table-of-contents .table-of-contents__link:not([href^="#"]), .highlights-rail__jump:not([href^="#"])',
@@ -25,6 +27,7 @@ export function initBookReading(deps: BookReadingDeps): void {
 	let pages: HTMLElement[] = [];
 	let active: HTMLElement | undefined;
 	let trigger: Element | null = null;
+	let tops = new Map<string | undefined, number>();
 	const requested = new WeakSet<Element>();
 
 	function remember(page: HTMLElement): void {
@@ -44,11 +47,24 @@ export function initBookReading(deps: BookReadingDeps): void {
 	}
 
 	function readPages(): void {
-		pages = Array.from(document.querySelectorAll<HTMLElement>(".article-body__content > [data-book-page]")).reverse();
+		pages = Array.from(document.querySelectorAll<HTMLElement>(PAGE_SELECTOR)).reverse();
 		if (active && !active.isConnected) history.scrollRestoration = "auto";
 		if (!active?.isConnected) active = pages.at(-1);
 		trigger = document.querySelector("[data-book-continue]");
 		if (pages.length > 1) localizeChapters(document);
+	}
+
+	function keepPlace(): void {
+		if (!active || active.isConnected) return;
+		readPages();
+		for (const page of pages) {
+			const top = tops.get(page.dataset.bookHref);
+			if (top === undefined) continue;
+			window.scrollTo({ top: window.scrollY + page.getBoundingClientRect().top - top, behavior: "instant" });
+			active = undefined;
+			remember(page);
+			return;
+		}
 	}
 
 	let pending = false;
@@ -73,6 +89,10 @@ export function initBookReading(deps: BookReadingDeps): void {
 		}
 		sync();
 	});
+	document.body.addEventListener("htmx:beforeSwap", () => {
+		tops = new Map(pages.map((page) => [page.dataset.bookHref, page.getBoundingClientRect().top]));
+	});
+	document.body.addEventListener("htmx:afterSwap", keepPlace);
 	document.body.addEventListener("htmx:afterSettle", () => {
 		readPages();
 		sync();

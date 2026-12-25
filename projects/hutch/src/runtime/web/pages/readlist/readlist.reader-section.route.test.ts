@@ -14,7 +14,7 @@ const useBook = useTestServer({
 		const html = `<h2 id="section-${current}">Indexed ${current}</h2><p>Page ${current}</p>`;
 		return {
 			content: articleBody(html),
-			book: { current, total: 2, html, revision: "stable", anchors: [["section-1", 1], ["section-2", 2]],
+			book: { current, total: 2, wholeBytes: 120, html, revision: "stable", anchors: [["section-1", 1], ["section-2", 2]],
 				outlineHtml: '<h2 id="section-1">Indexed 1</h2><h2 id="section-2">Indexed 2</h2>' },
 		};
 	},

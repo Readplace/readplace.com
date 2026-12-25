@@ -115,7 +115,7 @@ describe("bookContentHash", () => {
 describe("bookSectionHighlights", () => {
 	const html = "<p>Delta beta epsilon</p>";
 	const book: PreparedBookSection = {
-		html, current: 2, total: 3, anchors: [], outlineHtml: "", revision: "r",
+		html, current: 2, total: 3, wholeBytes: 90, anchors: [], outlineHtml: "", revision: "r",
 		text: { ranges: RANGES, textHash: HASH, canonical: undefined },
 	};
 	const input = {

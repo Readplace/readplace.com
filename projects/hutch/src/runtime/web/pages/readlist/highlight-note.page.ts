@@ -15,7 +15,7 @@ import { z } from "zod";
 import { ANALYTICS_EVENTS, STREAMS } from "@packages/web-analytics";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
 import { highlightReaderLocation } from "./highlight-surface";
-import { highlightFormScopeFor } from "./reader-highlight-options";
+import { answerHighlightLanding, type HighlightLandingFor } from "./highlight-landing";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 
 const UpdateHighlightNoteBodySchema = z.object({
@@ -43,6 +43,7 @@ export function initHighlightNoteRoutes(
 			req: Request,
 			id: ReaderArticleHashId,
 		) => Promise<SavedArticle | null>;
+		highlightLandingFor: HighlightLandingFor;
 	},
 ): Router {
 	const router = express.Router();
@@ -74,6 +75,7 @@ export function initHighlightNoteRoutes(
 				res.status(404).type("html").send("");
 				return;
 			}
+			const landing = await reader.highlightLandingFor(req, { article, highlightId: highlightId.data });
 			const { updated, hadNote } = await deps.updateHighlightNote({
 				userId,
 				url: ArticleResourceUniqueId.parse(article.url).value,
@@ -96,13 +98,10 @@ export function initHighlightNoteRoutes(
 					action,
 				});
 			}
-			res.redirect(
-				303,
-				highlightReaderLocation({
-					...highlightFormScopeFor(req, article.id.value),
-					fragment: { highlightId: highlightId.data },
-				}),
-			);
+			answerHighlightLanding(res, {
+				location: highlightReaderLocation({ ...landing.scope, fragment: { highlightId: highlightId.data } }),
+				reload: landing.reload,
+			});
 		},
 	);
 

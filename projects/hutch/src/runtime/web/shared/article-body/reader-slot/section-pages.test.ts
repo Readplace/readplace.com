@@ -160,7 +160,7 @@ describe("pageReaderSections", () => {
 		it("keeps them as the body wrote them in a prepared section", () => {
 			const page = pageReaderSections({
 				html: TITLED,
-				section: { ...section, book: { current: 1, total: 2, anchors: [], outlineHtml: "", html: TITLED, revision: "r1", text: undefined } },
+				section: { ...section, book: { current: 1, total: 2, wholeBytes: 90, anchors: [], outlineHtml: "", html: TITLED, revision: "r1", text: undefined } },
 				split: "chapter-headings",
 			});
 

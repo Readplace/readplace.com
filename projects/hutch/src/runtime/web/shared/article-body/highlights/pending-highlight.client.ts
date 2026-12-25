@@ -12,6 +12,7 @@ const STATUS_SELECTOR = "[data-highlight-status]";
 const MESSAGE_SELECTOR = "[data-highlight-status-message]";
 const QUOTE_SELECTOR = "[data-highlight-status-quote]";
 const DISMISS_SELECTOR = "[data-highlight-status-dismiss]";
+const CREATE_BUTTON_SELECTOR = "[data-highlight-toolbar-button]";
 const READER_ATTRIBUTE = "data-highlight-reader";
 const CHECK_URL_ATTRIBUTE = "data-highlight-check-url";
 const REFUSAL_ATTRIBUTE = "data-highlight-refusal";
@@ -164,6 +165,8 @@ export function coverageOf(input: { content: Element; passage: Passage }): "high
 
 export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighlights {
 	const { document } = deps;
+	const view = document.defaultView;
+	assert(view, "a live reader document has a window");
 	let operation: Operation | undefined;
 	let recovery: Recovery | undefined;
 	let gesture = false;
@@ -335,8 +338,6 @@ export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighli
 			release();
 			return;
 		}
-		const view = document.defaultView;
-		assert(view, "a live reader document has a window");
 		operation.form.dispatchEvent(new view.CustomEvent("htmx:abort", { bubbles: true, detail: {} }));
 	};
 
@@ -391,10 +392,19 @@ export function initPendingHighlights(deps: PendingHighlightDeps): PendingHighli
 
 	document.addEventListener("htmx:afterRequest", (event) => {
 		const current = matches(event);
-		if (current !== undefined) unsure(current);
+		const leavingPage = detailOf(event, "keepIndicators") === true;
+		if (current !== undefined && !leavingPage) unsure(current);
 	});
 
 	document.addEventListener("htmx:historyRestore", discard);
+
+	view.addEventListener("pageshow", (event) => {
+		if (!event.persisted || operation === undefined) return;
+		operation.form.classList.remove("htmx-request");
+		discard();
+		dismiss();
+		for (const button of document.querySelectorAll<HTMLButtonElement>(CREATE_BUTTON_SELECTOR)) button.disabled = false;
+	});
 
 	document.addEventListener("pointerdown", (event) => {
 		const content = document.querySelector(CONTENT_SELECTOR);

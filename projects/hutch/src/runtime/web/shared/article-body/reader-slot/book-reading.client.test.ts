@@ -28,6 +28,8 @@ function setup(html: string, state: object = { htmx: true }) {
 		window.dispatchEvent(new window.Event("scroll"));
 		for (const frame of frames.splice(0)) frame(0);
 	};
+	const beforeSwap = () => document.body.dispatchEvent(new window.Event("htmx:beforeSwap"));
+	const afterSwap = () => document.body.dispatchEvent(new window.Event("htmx:afterSwap"));
 	const settle = () => document.body.dispatchEvent(new window.Event("htmx:afterSettle"));
 	const show = () => window.dispatchEvent(new window.Event("pageshow"));
 	const start = () => initBookReading({
@@ -38,7 +40,7 @@ function setup(html: string, state: object = { htmx: true }) {
 		},
 		requestNext: (element) => requests.push(element),
 	});
-	return { window, document, history, place, start, requests, scrollTo, show, scroll, settle };
+	return { window, document, history, place, start, requests, scrollTo, show, scroll, beforeSwap, afterSwap, settle };
 }
 
 it("loads once near the next link, keeps the current URL until the boundary and follows a reader scrolling back", () => {
@@ -97,4 +99,100 @@ it("arms a reader swapped in from the queue and stops when it leaves", () => {
 	app.scroll();
 	app.window.dispatchEvent(new app.window.Event("scrollend"));
 	expect(app.history.state).toEqual({ htmx: true });
+});
+
+describe("when a save swaps the reader", () => {
+	function readingSection3() {
+		const app = setup(ONE);
+		app.start();
+		app.show();
+		const content = app.document.querySelector(".article-body__content");
+		assert(content);
+		content.insertAdjacentHTML("beforeend", page(2) + page(3));
+		app.place('[data-book-page="1"]', -9000);
+		app.place('[data-book-page="2"]', -5000);
+		app.place('[data-book-page="3"]', -640);
+		app.settle();
+		app.scroll();
+		app.beforeSwap();
+		return app;
+	}
+
+	it("keeps the reader at the same place in the section they were reading, before the page settles", () => {
+		const app = readingSection3();
+		app.document.body.innerHTML = `<div class="article-body__content">${page(3)}</div>`;
+		app.place('[data-book-page="3"]', 210);
+		app.afterSwap();
+
+		expect(app.scrollTo.mock.calls).toEqual([[{ top: 950, behavior: "instant" }]]);
+	});
+
+	it("follows a mark that starts in the next section with the address of that section", () => {
+		const app = setup(ONE);
+		app.start();
+		app.show();
+		const content = app.document.querySelector(".article-body__content");
+		assert(content);
+		content.insertAdjacentHTML("beforeend", page(2));
+		app.place('[data-book-page="1"]', -4000);
+		app.place('[data-book-page="2"]', 300);
+		app.settle();
+		app.beforeSwap();
+		app.document.body.innerHTML = `<div class="article-body__content">${page(2)}</div>`;
+		app.place('[data-book-page="2"]', 700);
+		app.afterSwap();
+
+		expect(app.scrollTo.mock.calls).toEqual([[{ top: 500, behavior: "instant" }]]);
+		expect(app.window.location.search).toBe("?section=2");
+		expect(app.history.scrollRestoration).toBe("manual");
+	});
+
+	it("names the section on the page when the reader scrolls before the page settles", () => {
+		const app = setup(ONE);
+		app.start();
+		app.show();
+		const content = app.document.querySelector(".article-body__content");
+		assert(content);
+		content.insertAdjacentHTML("beforeend", page(2) + page(3));
+		app.place('[data-book-page="1"]', -4000);
+		app.place('[data-book-page="2"]', -300);
+		app.place('[data-book-page="3"]', 5000);
+		app.settle();
+		app.beforeSwap();
+		app.document.body.innerHTML = `<div class="article-body__content">${page(2)}</div>`;
+		app.place('[data-book-page="2"]', -300);
+		app.afterSwap();
+		app.scroll();
+
+		expect(app.window.location.search).toBe("?section=2");
+	});
+
+	it("leaves the scroll to the page when a link opens a section the reader had not loaded", () => {
+		const app = readingSection3();
+		app.document.body.innerHTML = `<div class="article-body__content">${page(9)}</div>`;
+		app.afterSwap();
+
+		expect(app.scrollTo.mock.calls).toEqual([]);
+	});
+
+	it("leaves the scroll alone on a page without a book", () => {
+		const app = setup("<main></main>");
+		app.start();
+		app.show();
+		app.beforeSwap();
+		app.document.body.innerHTML = `<div class="article-body__content">${page(1)}</div>`;
+		app.afterSwap();
+
+		expect(app.scrollTo.mock.calls).toEqual([]);
+	});
+
+	it("leaves the scroll alone when the next section is appended", () => {
+		const app = readingSection3();
+		const content = app.document.querySelector(".article-body__content");
+		assert(content);
+		content.insertAdjacentHTML("beforeend", page(4));
+		app.afterSwap();
+
+		expect(app.scrollTo.mock.calls).toEqual([]);
+	});
 });

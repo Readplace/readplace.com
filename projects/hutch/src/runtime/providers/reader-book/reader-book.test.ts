@@ -38,7 +38,7 @@ it("prepares global anchors once, then reads one section and the compact outline
 		readLocation,
 		readSection: async (input) => {
 			assert.deepEqual(input, { ...source, requested: 2 });
-			return { html: book.pages[1], anchors: book.anchors, outlineHtml: book.outlineHtml, current: 2, total: 2 };
+			return { html: book.pages[1], anchors: book.anchors, outlineHtml: book.outlineHtml, current: 2, total: 2, wholeBytes: 400 };
 		},
 	});
 	const part = await read({ url, requested: 2, viewer: ANONYMOUS_VIEWER });
@@ -110,7 +110,7 @@ it("skips unavailable sources, private identities, small bodies and missing inde
 			}
 		}
 	}
-	const empty = initReadBookSection({ readLocation, readSection: async () => ({ html: "", current: 1, total: 1, anchors: [], outlineHtml: "" }) });
+	const empty = initReadBookSection({ readLocation, readSection: async () => ({ html: "", current: 1, total: 1, wholeBytes: 0, anchors: [], outlineHtml: "" }) });
 	expect(await empty({ url, requested: 1, viewer: ANONYMOUS_VIEWER })).toBeUndefined();
 });
 
@@ -125,7 +125,7 @@ it("reads the prepared text of the served candidate with the same revision as it
 	});
 	const sections = initReadBookSection({
 		readLocation,
-		readSection: async () => ({ html: "<p>One</p>", current: 1, total: 1, anchors: [], outlineHtml: "" }),
+		readSection: async () => ({ html: "<p>One</p>", current: 1, total: 1, wholeBytes: 10, anchors: [], outlineHtml: "" }),
 	});
 	const prepared = await read(url);
 	assert.deepEqual(prepared && { text: prepared.text, index: prepared.index }, { text: "One", index });

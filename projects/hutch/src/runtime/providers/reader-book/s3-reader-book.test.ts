@@ -41,6 +41,7 @@ describe("initS3ReaderBook", () => {
 			html: "📚é",
 			current: 2,
 			total: 3,
+			wholeBytes: 12,
 			anchors: book.anchors,
 			outlineHtml: book.outlineHtml,
 		});

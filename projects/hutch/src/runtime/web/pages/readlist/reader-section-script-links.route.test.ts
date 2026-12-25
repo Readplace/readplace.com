@@ -25,7 +25,7 @@ const useSplitReader = useTestServer({ readerSectionThresholdBytes: 600 });
 const usePreparedReader = useTestServer({
 	readBookSection: async () => ({
 		content: articleBody(CHAPTER_2),
-		book: { current: 2, total: 3, html: CHAPTER_2, revision: "stable", anchors: [], outlineHtml: "" },
+		book: { current: 2, total: 3, wholeBytes: 600, html: CHAPTER_2, revision: "stable", anchors: [], outlineHtml: "" },
 	}),
 });
 
