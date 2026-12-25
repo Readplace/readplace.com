@@ -1,7 +1,7 @@
 ---
 title: "AI Agents Can Now Find and Connect to Readplace on Their Own"
 description: "Readplace now publishes standard discovery files so an AI agent can find its API, read docs written for machines, and log in with a safe OAuth flow."
-excerpt: "One header on the home page points an AI agent to a catalog that lists the docs and a safe sign-in."
+excerpt: "One header on every app page points an AI agent to a catalog that lists the docs and a safe sign-in."
 tldr: "You ask your AI assistant to pull up your reading list, and first it has to find the right service. Readplace now publishes a small set of standard files that tell an agent where its API lives, how to read the docs written for machines, and how to log in with a safe OAuth flow. A `Link` header on every page of the main app points to an API catalog. The catalog points to plain-text docs, a secure sign-in, and a health check. Readplace also tells AI crawlers they may read the app's public pages to answer a question, but not use them to train a model. This blog allows both."
 slug: "ai-agents-discover-readplace"
 date: "2026-06-10"
