@@ -380,19 +380,19 @@ describe("sanitizeArticleHtml on a measured image", () => {
 	it.each([
 		[
 			'<img src="https://cdn.x/a.png" data-reader-image-size="1456x1005" width="1456" height="1005">',
-			'<img src="https://cdn.x/a.png" width="1456" height="1005" data-reader-image-size="1456x1005" style="--reader-image-width:1456px;--reader-image-ratio:1456 / 1005" />',
+			'<img src="https://cdn.x/a.png" width="1456" height="1005" data-reader-image-size style="--reader-image-width:1456px;--reader-image-ratio:1456 / 1005" />',
 		],
 		[
 			'<img src="https://cdn.x/a.png" data-reader-image-size="1456x1005 100vw" style="width:5px">',
-			'<img src="https://cdn.x/a.png" data-reader-image-size="1456x1005 100vw" style="--reader-image-width:100vw;--reader-image-ratio:1456 / 1005" />',
+			'<img src="https://cdn.x/a.png" data-reader-image-size style="--reader-image-width:100vw;--reader-image-ratio:1456 / 1005" />',
 		],
 		[
 			'<img src="https://cdn.x/a.png" data-reader-image-size="1024x683 min(100vw,1024px)">',
-			'<img src="https://cdn.x/a.png" data-reader-image-size="1024x683 min(100vw,1024px)" style="--reader-image-width:min(100vw,1024px);--reader-image-ratio:1024 / 683" />',
+			'<img src="https://cdn.x/a.png" data-reader-image-size style="--reader-image-width:min(100vw,1024px);--reader-image-ratio:1024 / 683" />',
 		],
 		[
 			'<img src="https://cdn.x/a.png" data-reader-image-size="1024x683 600px">',
-			'<img src="https://cdn.x/a.png" data-reader-image-size="1024x683 600px" style="--reader-image-width:600px;--reader-image-ratio:1024 / 683" />',
+			'<img src="https://cdn.x/a.png" data-reader-image-size style="--reader-image-width:600px;--reader-image-ratio:1024 / 683" />',
 		],
 		[
 			'<img src="https://cdn.x/a.png" data-reader-image-size="0x5" style="--reader-image-width:9999px;--reader-image-ratio:1 / 1">',
@@ -413,6 +413,27 @@ describe("sanitizeArticleHtml on a measured image", () => {
 		);
 
 		expect(sanitizeArticleHtml(once)).toBe(once);
+	});
+
+	it("prints no size a scraper could follow as a relative link", () => {
+		const printed = sanitizeArticleHtml('<img src="https://cdn.x/a.png" data-reader-image-size="250x225">');
+
+		expect(printed).toBe(
+			'<img src="https://cdn.x/a.png" data-reader-image-size style="--reader-image-width:250px;--reader-image-ratio:250 / 225" />',
+		);
+	});
+
+	it.each(["width:5px", "--reader-image-width:9999px;--reader-image-ratio:1 / 1;position:fixed"])(
+		"drops an already printed box whose style it did not write: %s",
+		(style) => {
+			expect(sanitizeArticleHtml(`<img src="https://cdn.x/a.png" data-reader-image-size style="${style}">`)).toBe(
+				'<img src="https://cdn.x/a.png" />',
+			);
+		},
+	);
+
+	it("drops an already printed box that lost its style", () => {
+		expect(sanitizeArticleHtml('<img src="https://cdn.x/a.png" data-reader-image-size>')).toBe('<img src="https://cdn.x/a.png" />');
 	});
 
 	it("leaves an unmeasured image's publisher width and height of zero as they are", () => {
@@ -456,7 +477,7 @@ describe("sanitizeNewsletterReaderHtml", () => {
 		],
 		[
 			'<img src="https://cdn.x/a.png" data-reader-image-size="1456x1005">',
-			'<img src="https://cdn.x/a.png" data-reader-image-size="1456x1005" style="--reader-image-width:1456px;--reader-image-ratio:1456 / 1005" />',
+			'<img src="https://cdn.x/a.png" data-reader-image-size style="--reader-image-width:1456px;--reader-image-ratio:1456 / 1005" />',
 		],
 	])("writes the declared box only from a valid size: %s", (input, expected) => {
 		expect(sanitizeNewsletterReaderHtml(input)).toBe(expected);

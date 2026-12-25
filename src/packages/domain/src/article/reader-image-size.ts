@@ -12,16 +12,17 @@ export function formatReaderImageSize(size: ReaderImageSize): string | undefined
 	return STORED_SIZE.test(formatted) ? formatted : undefined;
 }
 
-export function readerImageBox(stored: string | undefined): { attribute: string; style: string } | undefined {
+export function readerImageBoxStyle(stored: string | undefined): string | undefined {
 	const match = STORED_SIZE.exec(stored ?? "");
 	if (!match) return undefined;
-	const [attribute, width, height, sourceSize = `${width}px`] = match;
-	return {
-		attribute,
-		style: `--reader-image-width:${sourceSize};--reader-image-ratio:${width} / ${height}`,
-	};
+	const [, width, height, sourceSize = `${width}px`] = match;
+	return `--reader-image-width:${sourceSize};--reader-image-ratio:${width} / ${height}`;
 }
 
 export function isReaderImageBoxStyle(style: string | null): boolean {
 	return BOX_STYLE.test(style ?? "");
+}
+
+export function printedReaderImageBox(image: { size: string | undefined; style: string | undefined }): string | undefined {
+	return image.size === "" && isReaderImageBoxStyle(image.style ?? null) ? image.style : readerImageBoxStyle(image.size);
 }

@@ -72,6 +72,7 @@ The reader's image rule keeps `width: auto` for publisher markup that declares `
 |---|---|
 | Save time writes `data-reader-image-size` only on a re-hosted image whose final size is certain, and strips any copy a publisher sent | Measurement is the only source we trust. A file whose displayed size depends on metadata the measurement does not read (EXIF, a PNG `eXIf` chunk, a GIF frame outside its screen) gets no attribute. So does an SVG, an unsupported `sizes` form or a srcset candidate that was not measured |
 | The sanitiser turns the attribute into inert custom properties, and a reader CSS rule applies them only under a marker the reader script sets on the root | Without the script (JavaScript off, a missing bundle) nothing is reserved and the page is exactly what it was before |
+| The sanitiser prints `data-reader-image-size` with no value; only the stored body holds the size | A scraper read `250x225` as a relative link and opened it as an article: 96 of the 2,221 anonymous saves in the 30 days to 2026-12-24, each one a crawl of a page that does not exist |
 | The script removes the attribute and the style on each image's `load` or `error` | A settled image is the same markup under the same CSS as before, so a wrong measurement or a broken image ends looking exactly as it did without the reservation |
 | Tables outside the reader's flow layout and embed facades are excluded | Browsers do not reserve the box inside them before load anyway, and the facade sizes itself |
 

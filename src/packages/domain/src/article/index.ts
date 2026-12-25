@@ -143,7 +143,6 @@ export {
 export {
 	READER_IMAGE_SIZE_ATTRIBUTE,
 	formatReaderImageSize,
-	readerImageBox,
 	isReaderImageBoxStyle,
 	type ReaderImageSize,
 } from "./reader-image-size";

@@ -213,7 +213,7 @@ function pageTextOf(html: string): string {
 }
 
 describe("prepareReaderContent measured images", () => {
-	it("keeps a measured image's size and box style through table description and highlight marking", () => {
+	it("keeps a measured image's box through table description and highlight marking", () => {
 		const content =
 			'<p>Lead words to mark</p><img src="https://cdn.example.com/a.png" data-reader-image-size="1456x1005"><table><tbody><tr><td>cell</td></tr></tbody></table>';
 		const highlight = highlightOn({
@@ -226,7 +226,7 @@ describe("prepareReaderContent measured images", () => {
 		const doc = new JSDOM(`<!doctype html><html><body>${prepared.html}</body></html>`).window.document;
 		const image = doc.querySelector("img");
 		assert(image, "the prepared body keeps the image");
-		expect(image.getAttribute("data-reader-image-size")).toBe("1456x1005");
+		expect(image.getAttribute("data-reader-image-size")).toBe("");
 		expect(image.getAttribute("style")).toBe("--reader-image-width:1456px;--reader-image-ratio:1456 / 1005");
 		expect(marksOf(prepared.html).map((mark) => mark.text)).toEqual(["words to"]);
 	});

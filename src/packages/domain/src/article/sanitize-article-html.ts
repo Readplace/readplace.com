@@ -1,7 +1,7 @@
 import sanitizeHtml from "sanitize-html";
 import { HighlightIdSchema } from "./highlight/highlight";
 import { NEWSLETTER_IMAGE_SIZE_ATTRIBUTE, newsletterImageBox } from "./newsletter-image-size";
-import { READER_IMAGE_SIZE_ATTRIBUTE, readerImageBox } from "./reader-image-size";
+import { printedReaderImageBox, READER_IMAGE_SIZE_ATTRIBUTE } from "./reader-image-size";
 
 const ALLOWED_TAGS = [
 	"p",
@@ -107,11 +107,11 @@ const keepOnlyHighlightIds: sanitizeHtml.Transformer = (tagName, attribs) => {
 };
 
 const keepOnlyMeasuredImageBox: sanitizeHtml.Transformer = (tagName, attribs) => {
-	const { style: _publisherStyle, [READER_IMAGE_SIZE_ATTRIBUTE]: stored, ...rest } = attribs;
-	const box = readerImageBox(stored);
+	const { style, [READER_IMAGE_SIZE_ATTRIBUTE]: size, ...rest } = attribs;
+	const box = printedReaderImageBox({ size, style });
 	return {
 		tagName,
-		attribs: box ? { ...rest, [READER_IMAGE_SIZE_ATTRIBUTE]: box.attribute, style: box.style } : rest,
+		attribs: box ? { ...rest, [READER_IMAGE_SIZE_ATTRIBUTE]: "", style: box } : rest,
 	};
 };
 
