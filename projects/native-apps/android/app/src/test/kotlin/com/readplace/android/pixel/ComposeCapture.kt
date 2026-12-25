@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,10 +18,13 @@ import com.readplace.android.app.LocalBrandColors
 import com.readplace.android.app.ReadplaceTheme
 import org.junit.Assert.fail
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import kotlin.math.roundToInt
 
 const val PIXEL_DEVICE = "w360dp-h640dp-mdpi"
+
+const val PIXEL_NARROW = "w320dp-h640dp-mdpi"
 
 const val PIXEL_TABLET = "w600dp-h961dp-tvdpi"
 
@@ -50,6 +54,39 @@ fun AndroidComposeTestRule<*, ComponentActivity>.captureLeaf(
 	val argb = IntArray(width * height)
 	window.getPixels(argb, 0, width, bounds.left.roundToInt(), bounds.top.roundToInt(), width, height)
 	return PixelBitmap(width = width, height = height, argb = argb)
+}
+
+fun AndroidComposeTestRule<*, ComponentActivity>.captureScreen(
+	appearance: Appearance,
+	act: () -> Unit,
+	content: @Composable () -> Unit,
+): PixelBitmap {
+	setContent {
+		ReadplaceTheme(darkTheme = appearance == Appearance.Dark) {
+			Box(Modifier.fillMaxSize().background(LocalBrandColors.current.surface)) { content() }
+		}
+	}
+	waitForIdle()
+	act()
+	waitForIdle()
+	val windows = ReflectionHelpers.getField<List<View>>(
+		ReflectionHelpers.callStaticMethod<Any>(Class.forName("android.view.WindowManagerGlobal"), "getInstance"),
+		"mViews",
+	).filter { it.isShown }
+	val screen = activity.window.decorView
+	val bitmap = Bitmap.createBitmap(screen.width, screen.height, Bitmap.Config.ARGB_8888)
+	val canvas = Canvas(bitmap)
+	val origin = IntArray(2)
+	for (window in windows) {
+		window.getLocationOnScreen(origin)
+		canvas.save()
+		canvas.translate(origin[0].toFloat(), origin[1].toFloat())
+		window.draw(canvas)
+		canvas.restore()
+	}
+	val argb = IntArray(bitmap.width * bitmap.height)
+	bitmap.getPixels(argb, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+	return PixelBitmap(width = bitmap.width, height = bitmap.height, argb = argb)
 }
 
 fun assertMatchesBaseline(checkpoint: PixelCheckpoint, capture: PixelBitmap) {

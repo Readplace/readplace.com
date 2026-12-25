@@ -12,6 +12,7 @@ import com.readplace.android.core.Readlist
  */
 data class ReadlistMenuItem(
 	val label: String,
+	val identity: String,
 	val href: String,
 	val isSelected: Boolean,
 	val isShareTarget: Boolean,
@@ -28,9 +29,10 @@ data class ReadlistMenuItem(
 			readlists.map { readlist ->
 				ReadlistMenuItem(
 					label = readlist.label,
+					identity = readlist.identity,
 					href = readlist.href,
 					isSelected = readlist.matches(listOfNotNull(selectedHref)),
-					isHome = readlist.href == homeHref,
+					isHome = readlist.identity == homeHref,
 					isShareTarget = readlist.matches(listOfNotNull(mainlineHref) + shareTargetHrefs),
 				)
 			}

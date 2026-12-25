@@ -68,6 +68,24 @@ class ReadlistMenuItemTest {
 	}
 
 	@Test
+	fun `a filtered page marks the open readlist and Home`() {
+		val filtered = readlists.map { it.copy(href = "${it.href}&find=articles&saved=week", plainHref = it.href) }
+
+		val items = ReadlistMenuItem.items(
+			readlists = filtered,
+			selectedHref = "/queue?queue=work",
+			mainlineHref = "/queue",
+			homeHref = "/queue?queue=later",
+			shareTargetHrefs = setOf("/queue?queue=work"),
+		)
+
+		assertEquals(listOf(false, true, false), items.map { it.isSelected })
+		assertEquals(listOf(false, false, true), items.map { it.isHome })
+		assertEquals(listOf(true, true, false), items.map { it.isShareTarget })
+		assertEquals("/queue?queue=work" to "/queue?queue=work&find=articles&saved=week", items[1].identity to items[1].href)
+	}
+
+	@Test
 	fun `no readlists yields no items`() {
 		assertEquals(
 			emptyList<ReadlistMenuItem>(),
