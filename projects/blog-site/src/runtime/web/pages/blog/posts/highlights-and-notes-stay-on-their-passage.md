@@ -1,22 +1,22 @@
 ---
 title: "Highlights and notes that stay on their passage"
 description: "Select text in the reader to highlight it or add a note, on the web and in the iPhone app. A highlight is stored as its quote and the words around it, so a recrawled article moves it only when the passage moved and lists it as not found when the passage is gone. Highlights also appear in the markdown copy, the EPUB download, the account export and 2 MCP tools."
-tldr: "Highlight and Add note, both marked Beta, appear when text is selected in the reader on the web and in the iPhone app. Readplace stores a highlight as its quote with 32 characters of text on each side rather than as a position, so when an article's shared body is fetched again it compares the new copy with the one the highlight was placed on, follows a passage that moved or was edited, and lists one it cannot find as \"Not found in this version\" instead of guessing. Highlights show in a rail beside the article, in the markdown copy, in the EPUB download and in the account export, and a connected assistant gets list_highlights and create_highlight."
+tldr: "Highlight and Add note appear when text is selected in the reader on the web and in the iPhone app. Readplace stores a highlight as its quote with 32 characters of text on each side rather than as a position, so when an article's shared body is fetched again it compares the new copy with the one the highlight was placed on, follows a passage that moved or was edited, and lists one it cannot find as \"Not found in this version\" instead of guessing. Highlights show in a rail beside the article, in the markdown copy, in the EPUB download and in the account export, and a connected assistant gets list_highlights and create_highlight."
 excerpt: "Highlights and notes in the reader, kept on their passage when the article is fetched again."
 slug: "highlights-and-notes-stay-on-their-passage"
 date: "2026-11-09"
-lastModified: "2026-11-19"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "highlights, notes, annotations, reader, recrawl, re-anchoring, markdown, EPUB, account export, MCP tools"
 tags: ["changelog"]
 banner: "Highlight a passage and it stays put when the article changes"
 ---
 
-Highlights and notes are in the reader for every signed-in Readplace account, on the web and in the iPhone app. Selecting a passage brings up a bar with 2 buttons, Highlight and Add note, and both carry a Beta label.
+Highlights and notes are in the reader for every signed-in Readplace account, on the web and in the iPhone app. Selecting a passage brings up a bar with 2 buttons, Highlight and Add note.
 
 ## Select a passage, then Highlight or Add note
 
-Open an article from [the readlist](/queue?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=readlist) and select the words to keep. The bar appears under the selection.
+Open an article from [the readlist](/queue?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=readlist) and select the words to keep. On a computer the bar appears above the selection, or below it when there is no room.
 
 Highlight marks the passage in 1 colour and adds it to a Highlights rail beside the article. Add note opens a note field first and saves the highlight and its note in 1 step.
 
@@ -24,7 +24,7 @@ Each row in the rail shows the quote, its note when it has one, a Jump link to t
 
 A new selection that overlaps or touches an existing highlight merges into it, and the notes are joined, as long as the result stays within 8,191 characters. Past that, the two sit side by side, and a long selection is kept as several highlights back to back. A note is capped at 8,191 characters.
 
-Creating a highlight has the same gate as saving a link: a signed-in account with write access. A public `/view` page has no highlighting, since no account owns a mark there.
+Creating a highlight in your readlist has the same gate as saving a link: a signed-in account with write access. On a public `/view` page, a visitor with no account can keep [up to 5 highlights](/blog/highlight-a-shared-article-without-an-account?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=post-highlight-a-shared-article-without-an-account) in that browser alone.
 
 ## On a phone and inside the iPhone app
 
@@ -50,7 +50,7 @@ The first version used only that search. Measured on 7 November 2026 on staging:
 
 ## Where highlights show up
 
-The rail beside the article is the first place, and it is the only one with Jump and Delete.
+The rail beside the article is the first place, and it is the only one with Jump. Delete is there and in the panel that opens when you click or tap a highlight in the text.
 
 The markdown copy of an article, which a connected client reads from the reader's own URL as `text/markdown`, ends with a `## Highlights` section when the article has any. Each quote is a blockquote, with its note under it.
 
@@ -66,12 +66,12 @@ An assistant connected through [the MCP server](/mcp?utm_source=blog-highlights-
 
 `create_highlight` highlights a passage the assistant quotes exactly as `get_article_content` returned it, with an optional note. A quote that is not in the article is refused and nothing is saved. The tool answers "That quote is not in the article's current text. Copy it exactly from get_article_content." A quote that appears more than once is refused too, until the call carries `text_before` with the words just before the passage meant. A quote that overlaps an existing highlight merges into it, as a selection in the reader does.
 
-Creating is gated like saving, and listing is not. Editing and deleting a highlight stay in the reader. The Claude connector lists both tools now. The [ChatGPT connection](/blog/connect-chatgpt-in-one-click?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=post-connect-chatgpt-in-one-click) gets them after OpenAI next scans the tool list, because ChatGPT runs the tools from its last scan.
+Creating is gated like saving, and listing is not. Editing and deleting a highlight stay in the reader. The Claude connector lists both tools now. The [ChatGPT connection](/blog/connect-chatgpt-in-one-click?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=post-connect-chatgpt-in-one-click) runs the tools from OpenAI's last scan of the tool list, so a new tool reaches it only after a scan.
 
 ## Outside this release
 
 Highlights come in 1 colour, and each carries 1 note or none. There are no tags and no second colour.
 
-Nothing syncs out to Obsidian, Notion or Logseq, which is the row where [Readwise Reader is ahead](/blog/readplace-vs-readwise-reader?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=post-readplace-vs-readwise-reader). There is no keyboard shortcut for highlighting.
+The Obsidian plugin copies highlights into an article's note, but a new highlight alone doesn't update that note, and nothing syncs out to Notion or Logseq. That is the row where [Readwise Reader is ahead](/blog/readplace-vs-readwise-reader?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=post-readplace-vs-readwise-reader). There is no keyboard shortcut for highlighting.
 
-Both buttons carry the Beta label. A page where the bar does not appear, or a highlight that lands in the wrong place, goes to [readplace@readplace.com](mailto:readplace@readplace.com).
+A page where the bar does not appear, or a highlight that lands in the wrong place, goes to [readplace@readplace.com](mailto:readplace@readplace.com).

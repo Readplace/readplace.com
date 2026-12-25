@@ -5,7 +5,7 @@ excerpt: "Pocket went offline on July 8, 2025, and old emails and browser histor
 tldr: "Pocket shut down July 8, 2025. If you missed the export window, check your email for Pocket confirmation messages, browser history for getpocket.com URLs, the Wayback Machine, and linked services like IFTTT. If you have the export file, open the Import Links page and use the \"Upload a file\" tab. Pick the file, untick anything you don't want, then click Import. An account is needed only for that last click. Files over 4.5 MB or above 2,000 links have to be split into smaller files first."
 slug: "pocket-migration"
 date: "2026-05-06"
-lastModified: "2026-11-11"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "Pocket migration, Pocket export, Pocket alternative, move from Pocket, Pocket shut down 2025, Pocket replacement"
 ---
@@ -50,9 +50,9 @@ Between the 4 of them I got most of what I cared about back, and the rest I let 
 
 ## Importing into Readplace
 
-Once I had a Pocket export file in hand, the rest was quick. The importer sits on the [Import Links](/import?utm_source=blog-pocket-migration&utm_medium=internal&utm_content=import) page, under the "Upload a file" tab. I chose the file, clicked Upload, and Readplace listed every URL it found. I unticked the few I no longer wanted, clicked "Import N selected", and the cards showed up in my readlist right away. Titles and excerpts filled in over the next minute or two.
+Once I had the links in a file, the rest was quick. The importer sits on the [Import Links](/import?utm_source=blog-pocket-migration&utm_medium=internal&utm_content=import) page, under the "Upload a file" tab. I chose the file, clicked Upload, and Readplace listed every URL it found. I unticked the few I no longer wanted, clicked "Import N selected", and the cards showed up in my readlist right away. Titles and excerpts filled in over the next minute or two.
 
-The importer pulls in every URL the file holds.
+The importer lists every URL the file holds. On the free plan, links over the day's limit for new saves stay selected for the next day.
 
 Tags, highlights, and read/unread state do not come across, because Readplace imports only the URLs. The importer reads any text-shaped file the same way, so there is nothing more to bring over.
 
@@ -74,7 +74,7 @@ The [Pocket alternative page](/pocket-alternative?utm_source=blog-pocket-migrati
 | Tags | Yes | Readlists (up to 15), no tags |
 | Highlights | Yes | Yes |
 | Full-text search | Yes (Premium) | No |
-| Offline reading | Yes (mobile) | Planned |
+| Offline reading | Yes (mobile) | Yes (web and iPhone) |
 | Mobile app | iOS, Android | iPhone and Mac (App Store), Android (Google Play) |
 | Data export | Yes (until November 12, 2025) | Anytime, even after cancelling |
 | Dark mode | Yes | Yes |
@@ -85,11 +85,11 @@ What it does have is an AI-generated TL;DR for every saved article, which Pocket
 
 ## AI summaries for imported articles
 
-Once your articles land, Readplace writes a short AI summary for each one. The summaries show up as each article finishes processing.
+Once your articles land, Readplace writes a short AI summary for each one when it comes up on a page of your readlist or you open it. The summaries show up as each article finishes processing.
 
-There is nothing for you to do here.
+There is no button to press.
 
-The work runs in the background and wraps up within a few hours for most libraries.
+The work runs in the background, so articles further down the readlist get their summaries when you reach them.
 
 ## Common questions
 
@@ -101,7 +101,7 @@ If you downloaded the export file before November 12, 2025, it still works fine.
 
 **How do I import Pocket articles into another app?**
 
-Most read-it-later apps take the export file that Pocket handed out. Readwise Reader, Instapaper, and Raindrop.io all read it, and so does Readplace. Open [Import Links](/import?utm_source=blog-pocket-migration&utm_medium=internal&utm_content=import), upload the file under the "Upload a file" tab, and confirm the link list. For files over 4.5 MB or imports above the 2,000-URL cap, split the export into smaller files and import them one at a time.
+Most read-it-later apps take the export file that Pocket handed out. Readwise Reader, Instapaper, and Raindrop.io all read it, and so does Readplace. Open [Import Links](/import?utm_source=blog-pocket-migration&utm_medium=internal&utm_content=import), upload the file under the "Upload a file" tab, and confirm the link list. If your export is a .zip, unzip it first. For files over 4.5 MB or imports above the 2,000-URL cap, split the export into smaller files and import them one at a time.
 
 **I lost my Omnivore reading list too. Can Readplace help?**
 

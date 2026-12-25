@@ -2,9 +2,10 @@
 title: "Highlighting no longer dims the article"
 description: "Pressing Highlight used to dim the whole article until the server sent back every mark on the page. The passage now takes its colour on the first frame, the server still decides the final mark, a second press can't double it, and a refused or stalled save says so in plain words, on the web and in the iPhone app's reader."
 excerpt: "The article no longer fades while a highlight saves. The mark is painted on the first frame."
-tldr: "Pressing Highlight now paints the passage on the first frame, instead of dimming the article until the server's marks swap in. Readplace still writes the record: the instant colour is a preview, a second press while it saves sends nothing, a refusal shows up in plain words with a retry where the passage still reads the same, and a stalled save offers Stop waiting and a Check highlight that reads the answer back without re-sending the write. The iPhone app's reader now shows the refusals it used to drop."
+tldr: "Pressing Highlight now paints the passage on the first frame, instead of dimming the article until the server's marks swap in. Readplace still writes the record: the instant colour is a preview, a second press while it saves sends nothing, a refusal shows up in plain words, with a retry when another change got in the way, and a stalled save offers Stop waiting and a Check highlight that reads the answer back without re-sending the write. The iPhone app's reader now shows the refusals it used to drop."
 slug: "highlighting-no-longer-dims-the-article"
 date: "2026-11-25"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "instant highlights, highlight web articles, highlight saved articles, annotate while reading, highlight without losing your place, css custom highlight api, read it later with highlights, pocket alternative with highlights, readplace highlights"
 ---
@@ -15,7 +16,7 @@ The dim lasted as long as a round trip. The passage went to the server, the serv
 
 That order is reversed now. The passage takes its colour on the first frame after the press, a screen reader hears "Saving highlight", and the text stays readable while the request is still on the wire.
 
-What hasn't moved is the authority. The server still decides where the mark really starts and ends, what it overlaps, and the id and note it carries. The instant colour is a preview of that decision, and the rest of this change exists to keep the preview and the record from drifting apart.
+What hasn't moved is the authority. The server still decides where the mark really starts and ends, what it overlaps, and the note it carries. The instant colour is a preview of that decision, and the rest of this change exists to keep the preview and the record from drifting apart.
 
 > **The first frame shows the press. The record is still written on the server.**
 
@@ -39,7 +40,7 @@ One create is in flight per reader view, tracked by its own request. Pressing Hi
 
 A save the server turns down used to be easy to miss, and in the iPhone app's reader it was dropped outright: the mark failed without a word on screen.
 
-The refusal now lands in a small status card, on the web and in that same iPhone view, and it names its cause in plain words: "That passage changed; select it again", or "Select a shorter passage". While the passage still reads the same, the card offers Try again. It carries a Dismiss, and the article behind it has stayed readable the whole time.
+The refusal now lands in a small status card, on the web and in that same iPhone view, and it names its cause in plain words: "That passage changed; select it again", or "Select a shorter passage". When another change to the highlight got in the way and the passage still reads the same, the card offers Try again. It carries a Dismiss, and the article behind it has stayed readable the whole time.
 
 ## Stop waiting, then ask
 
@@ -55,4 +56,4 @@ A highlight is made in the middle of a sentence that is going well, and that was
 
 None of it asks to be switched on. The first-frame paint is in the signed-in reader now, on the same toolbar that opens [a note beside the passage](/blog/a-note-opens-beside-the-passage-it-quotes?utm_source=blog-highlighting-no-longer-dims-the-article&utm_medium=internal&utm_content=post-a-note-opens-beside-the-passage-it-quotes), and the server's half of the work kept its shape.
 
-An article has to be saved before it can be marked, and saving one is the whole job of [readplace.com](/?utm_source=blog-highlighting-no-longer-dims-the-article&utm_medium=internal&utm_content=home).
+An article has to be saved before the signed-in reader can mark it, and saving one is the whole job of [readplace.com](/?utm_source=blog-highlighting-no-longer-dims-the-article&utm_medium=internal&utm_content=home).

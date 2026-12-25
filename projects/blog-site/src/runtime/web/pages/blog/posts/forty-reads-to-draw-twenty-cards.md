@@ -1,10 +1,11 @@
 ---
 title: "Forty Reads to Draw Twenty Cards"
-description: "A full page of the Readplace readlist is 20 cards. Drawing it used to fire 40 separate database reads, each hauling back the whole article row. Two batched, projected reads now do it, and the archive and delete buttons dropped a read of their own, which closed a race that could leave a broken half-row behind."
+description: "A full page of the Readplace readlist is 20 cards. Drawing it used to fire 40 database reads, each hauling back a whole row. Two batched reads now do it."
 excerpt: "Drawing 20 cards on one screen used to cost 40 database reads before the first could paint."
-tldr: "A full page of the readlist shows 20 cards, and drawing it used to fire 40 separate reads at the database, one for each card's summary and one for its crawl status. Each read hauled back the whole article row, including the old inline copy of the text the card never shows. Readplace now collects those into two batched reads that ask only for the fields a card renders, so 40 round trips become 2 and the heavy column stays on disk. The readlist's archive and delete buttons dropped a read too. They used to look the row up to check it existed, then write. Now the write carries its own condition, so it is one round trip instead of two, and that change also closed a race where a delete landing mid-write could leave a broken half-row behind."
+tldr: "A full page of the readlist shows 20 cards, and drawing it used to fire 40 separate reads at the database, one for each card's summary and one for its crawl status. Each read hauled back the whole article row, including the old inline copy of the text the card never shows. Readplace now collects those into two batched reads that ask only for the fields a card renders, so 40 round trips become 2 and the heavy column stays on disk. The readlist's mark-as-read and delete buttons dropped a read too. They used to look the row up to check it existed, then write. Then the write took on its own condition, so it was one round trip instead of two, and that change also closed a race where a delete landing mid-write could leave a broken half-row behind."
 slug: "forty-reads-to-draw-twenty-cards"
 date: "2026-07-28"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "fast read it later app, reduce database round trips, dynamodb batchgetitem projection, n+1 reads readlist, conditional write attribute_exists, read it later performance, pocket alternative fast readlist, why the readlist loads fast, save articles fast list"
 ---
@@ -44,9 +45,9 @@ Failure behaves the same as before, on purpose. A row that is missing, or corrup
 
 The render path was the loud cost. The mutation path had a quieter one.
 
-Every time you archive a card or delete it, the readlist writes to the row. Before that write, the old code read the row first, to check it was there. That read did no work the write couldn't do itself. Archiving and deleting are the readlist's most-used buttons, and each tap paid for two round trips when one would do.
+Every time you mark a card read or delete it, the readlist writes to the row. Before that write, the old code read the row first, to check it was there. That read did no work the write couldn't do itself. Marking read and deleting are the readlist's most-used buttons, and each tap paid for two round trips when one would do.
 
-Now the write carries its own condition. The update runs only if the row still holds its saved-at marker, checked as the write lands, and the read in front of it is gone. One round trip. The button answers sooner.
+Then the write took on its own condition. The update ran only if the row still held its saved-at marker, checked as the write landed, and the read in front of it was gone. One round trip. The button answered sooner.
 
 ## The phantom row
 

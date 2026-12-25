@@ -1,10 +1,11 @@
 ---
 title: "How Readplace Saves a Page Without Getting Blocked"
-description: "Some apps fail to save a link. They fetch the page twice and trip its bot protection. Readplace now fetches each page once, then routes HTML, PDFs, and tweets from that single download. Faster saves, fewer blocks."
+description: "Some apps fetch a page twice and trip its bot protection. Readplace downloads it once per save, and tries again if that fails or it needs a browser."
 excerpt: "A PDF that opened fine in a browser failed to save because the crawler fetched it twice."
-tldr: "Readplace now fetches each saved page one time. The crawler downloads the body once, checks the content type, and sends HTML, PDFs, and tweets down the right path from that single download. The old design fetched some pages twice, which raised the load on the origin site and the odds of getting blocked. One request per save means faster saves and a higher success rate on sites that guard against bots."
+tldr: "Readplace now downloads a page once per save, and asks again when that request fails or the page needs a browser to load. The crawler checks the content type and sends HTML and PDFs down the right path from that single download, while tweets come from Twitter's public oembed endpoint. The old design fetched some pages twice, which raised the load on the origin site and the odds of getting blocked. Fewer requests per save means faster saves and a higher success rate on sites that guard against bots."
 slug: "save-pages-without-getting-blocked"
 date: "2026-05-30"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read it later, save articles, save web page, bot protection, cloudflare block, save pdf, conditional get, readplace, web crawler reliability"
 ---
@@ -33,9 +34,9 @@ I rebuilt the crawler around one rule.
 
 Pull the body a single time, then work out what it is from what came back, not from what the URL looked like up front.
 
-The new path sends one request and reads the whole response into memory. Then it branches on the content type. HTML goes to the article parser. A PDF goes to the PDF reader off the bytes already in hand, with no second connection. A link to X or Twitter skips the fetch, because those pages are mostly a login wall to a crawler, and instead reads the post through Twitter's public oembed endpoint, which hands back the text without the wall.
+The new path sends one request and reads the whole response into memory. Then it branches on the content type. HTML goes to the article parser. A PDF goes to the PDF reader off the bytes already in hand, with no second connection. A link to a post on X or Twitter skips the fetch, because those pages are mostly a login wall to a crawler, and instead reads the post through Twitter's public oembed endpoint, which hands back the text without the wall.
 
-One save, one request to the origin. Articles, PDFs, and tweets all run through that single download.
+One save, one request to the origin, unless that request fails or the page needs a browser to load. Articles and PDFs both run through that single download.
 
 > **The fix came down to one thing: making a single save cost the origin a single visit.**
 
@@ -51,8 +52,8 @@ title: One save, one request, stage by stage
 note: Pull the body a single time, then work out what it is from what came back.
 toggle: This stage refuses what it was handed
 step: Conditional re-check | Sends the stored ETag and last-modified date when Readplace re-checks a page you already saved | If nothing changed the origin answers with a 304 and no body, so the save falls back to the copy Readplace already has.
-step: X and Twitter links | Skips the fetch, because those pages are mostly a login wall to a crawler | Falls back to Twitter's public oembed endpoint, which hands back the text without the wall.
-step: One request to the origin | Sends one request and reads the whole response into memory | An edge guard answers with a managed challenge and a cf-mitigated header, and the save falls back to the sorry-we-couldn't-save-this-link line the reader sees.
+step: X and Twitter posts | Skips the fetch, because those pages are mostly a login wall to a crawler | Falls back to Twitter's public oembed endpoint, which hands back the text without the wall.
+step: One request to the origin | Sends one request and reads the whole response into memory | An edge guard answers with a managed challenge and a cf-mitigated header, so Readplace tries again another way, and if every try is blocked the link stays saved with a note that the site blocked it.
 step: Content-type branch | Branches on the content type of what came back, not on what the URL looked like up front | What came back is a PDF and not the markup the article parser wants, so the bytes fall back to the PDF reader with no second connection.
 ```
 
@@ -66,7 +67,7 @@ When a check goes red I fix the crawler until the page loads again, rather than 
 
 ## Try the link your last app refused
 
-Save a dense PDF, a tweet thread, a news page sitting behind an edge guard. See whether it lands in your reader clean and readable, or whether you get the sorry-we-couldn't line.
+Save a dense PDF, a tweet thread, a news page sitting behind an edge guard. See whether it lands in your reader clean and readable, or whether you get the link saved with a note that the article couldn't be loaded.
 
 If it lands, the one-request rule is doing its job. If it doesn't, that URL is a candidate for the health check, and I would rather hear about it than have it fail without me knowing.
 

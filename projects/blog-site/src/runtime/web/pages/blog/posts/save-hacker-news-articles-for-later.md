@@ -1,10 +1,11 @@
 ---
 title: "The Best Way to Save Hacker News Articles for Later"
-description: "You open 15 tabs from the HN front page and read 3. The rest haunt your browser for weeks. There's a better system."
+description: "You open 12 tabs from the HN front page and read 3. The rest haunt your browser for weeks. There's a better system."
 excerpt: "By 8:15 the HN front page has turned into 12 open tabs, and only 3 of them get read."
-tldr: "Tabs are a guilt system, not a reading system. Split discovery from reading: save HN articles to a readlist during your morning scan, then read from the readlist when you have time. AI summaries let you triage 30 to 40 saved articles in minutes. Readplace's browser extension works on news.ycombinator.com, and one click saves the article and generates a summary."
+tldr: "Tabs are a guilt system, not a reading system. Split discovery from reading: save HN articles to a readlist during your morning scan, then read from the readlist when you have time. AI summaries let you triage 30 to 40 saved articles in minutes. Readplace's browser extension works on news.ycombinator.com: right-click a headline, pick \"Save Link to Readplace\", and it saves the article and generates a summary."
 slug: "save-hacker-news-articles-for-later"
 date: "2026-05-06"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "hacker news, save articles, read it later, hn reader, readplace"
 ---
@@ -81,7 +82,7 @@ Think of it as `head -20` for articles. Just enough to decide whether you want t
 
 I built my reading system over a decade of processing thousands of articles from r/programming, r/webdev, and HN, and the pattern held steady the whole time: save fast, read later, triage hard, keep what matters. Readplace is that rhythm turned into a product I use myself.
 
-The Readplace browser extension works on news.ycombinator.com, so you can save an article or a comment thread straight from the page. One click during your morning scan, and it lands in your readlist for when you have time to read it properly.
+The Readplace browser extension works on news.ycombinator.com, so you can save an article or a comment thread straight from the page. Right-click a headline during your morning scan, pick "Save Link to Readplace", and it lands in your readlist for when you have time to read it properly.
 
 Once you trust the readlist, you can close the tab without feeling like you lost the article. The tab guilt goes away, the dead links stop costing you, and the "I read something about this last week, where was it?" question goes away with them.
 

@@ -2,9 +2,10 @@
 title: "You Don't Need an Analytics Vendor to Count Pageviews"
 description: "The HTTP request already contains the fields that matter. The rest is a hash function and a log line, not a third-party tracker and a consent banner."
 excerpt: "A Hacker News spike got counted with a salted hash and a log line, and no tracker."
-tldr: "Readplace counts pageviews without an analytics vendor, tracking scripts, or a consent banner. An Express middleware hashes each visitor's IP with a secret salt (SHA-256, truncated to 16 chars) and logs a JSON line to stdout. The same IP yields the same hash, so distinct visitors are countable, and because the hash is one-way it cannot be reversed into an IP. The logs flow to CloudWatch and the dashboard ships as infrastructure-as-code. About 80 lines of TypeScript stand in for an analytics vendor."
+tldr: "Readplace counts pageviews without an analytics vendor, tracking scripts, or a consent banner. An Express middleware hashes each visitor's IP with a secret salt (SHA-256, truncated to 16 chars) and logs a JSON line to stdout. The same IP yields the same hash, so distinct visitors are countable, and because the hash is one-way it cannot be reversed into an IP. The logs flow to CloudWatch and the dashboard ships as infrastructure-as-code. About 80 lines of TypeScript stood in for an analytics vendor."
 slug: "analytics-without-a-vendor"
 date: "2026-05-06"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "privacy analytics, cookieless analytics, IP hashing, read it later privacy, Google Analytics alternative, privacy first, visitor hash"
 ---
@@ -73,7 +74,7 @@ What it cannot do is tell me a specific person came back on Tuesday. It does not
 
 > The hash is less precise than cookie analytics, and it answers the questions I actually had.
 
-Those are the only questions a product that stores what its users read has any business asking.
+Later I also wanted the path from a first visit to a first save, which the hash cannot follow, so [two first-party cookies](/blog/no-third-party-trackers?utm_source=blog-analytics-without-a-vendor&utm_medium=internal&utm_content=post-no-third-party-trackers) do that part now.
 
 ## Matching the analytics to the product
 
@@ -85,7 +86,7 @@ The rule I kept after that night was to collect the smallest amount of data that
 
 ## The implementation stayed boring
 
-The logs flow to CloudWatch through the standard Lambda log pipeline, and the dashboard ships as infrastructure-as-code alongside the rest of the app. Bot filtering lives in the dashboard query rather than the middleware, so I can change the filter without a redeploy, which mattered the week a scraper skewed one of the referrer charts.
+The logs flow to CloudWatch through the standard Lambda log pipeline, and the dashboard ships as infrastructure-as-code alongside the rest of the app. Bot filtering started in the dashboard query, so I could change the filter without a redeploy, which mattered the week a scraper skewed one of the referrer charts. It now lives in the middleware, so a request that identifies itself as a bot never reaches the pageview log.
 
 There is no vendor SDK, no platform login, and no contract to renew.
 

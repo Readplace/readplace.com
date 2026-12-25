@@ -2,9 +2,10 @@
 title: "A Confirm Dialog Is Not a Guard"
 description: "Deleting a Readplace account removes the account, every saved article, and the reading history behind it, with no undo. That button used to take one tap on OK. It now takes a phrase you type by hand, checked on the server, so the door out stays yours to open on purpose."
 excerpt: "4 typed words now stand between an account and a deletion that has no undo."
-tldr: "Deleting your Readplace account removes the account, every saved article, and your reading history, with no trash and no undo behind it. The old guard on that button was the browser's own confirm box, one tap on OK, the same two taps whether you meant it or mis-scrolled into it. The control now asks you to type a phrase by hand, \"delete my account permanently\", four words matched exactly. The field checks itself in the browser, but the guard that counts sits on the delete route: the server reads the field again and refuses any value that isn't the exact phrase, redirecting back with a notice that your account was not deleted. The same release made deletion self-serve, so it ends your sessions, revokes the tokens behind a Google or Apple sign-in, and clears your data without a person in the loop, on both the web and the iPhone app. You own the way out, and opening it takes a deliberate act instead of a reflex."
+tldr: "Deleting your Readplace account removes the account, every saved article, and your reading history, with no trash and no undo behind it. The old guard on that button was the browser's own confirm box, one tap on OK, the same two taps whether you meant it or mis-scrolled into it. The control now asks you to type a phrase by hand, \"delete my account permanently\", four words matched exactly. The field checks itself in the browser, but the guard that counts sits on the delete route: the server reads the field again and refuses any value that isn't the exact phrase, redirecting back with a notice that your account was not deleted. The same release made deletion self-serve, so it ends your sessions, revokes the token behind an Apple sign-in, and clears your data without a person in the loop, on both the web and the iPhone app. You own the way out, and opening it takes a deliberate act instead of a reflex."
 slug: "delete-your-account-with-a-typed-phrase"
 date: "2026-07-11"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "delete readplace account, delete read it later account, self-serve account deletion, type to confirm account deletion, delete account confirmation phrase, own your reading data, read it later delete my data, delete saved articles, confirm dialog delete account, leave a read it later app"
 tags: ["changelog"]
@@ -43,7 +44,7 @@ The guard that counts is on the server. The delete route reads the field again a
 
 ## Leaving is yours to do
 
-The same release made deletion self-serve. Removing an account used to mean sending an email and waiting on someone to act on it. The control sits on your own account page now, and it runs on its own. It ends your sessions, revokes the tokens behind a Google or Apple sign-in, and clears your data with no person in the loop.
+The same release made deletion self-serve. Removing an account used to mean sending an email and waiting on someone to act on it. The control sits on your own account page now, and it runs on its own. It ends your sessions, revokes the token behind an Apple sign-in, and clears your data with no person in the loop.
 
 Apple's [App Store rules](/view/developer.apple.com/app-store/review/guidelines/?utm_source=blog-delete-your-account-with-a-typed-phrase&utm_medium=internal&utm_content=read-developer-apple-com) ask an app that lets you make an account to let you delete it too, and one route answers both the web and the iPhone app. On the app, a rejected phrase re-renders the account page without any of its subscribe controls, so a mistyped word does not bounce you into a screen asking for money.
 

@@ -1,15 +1,16 @@
 ---
 title: "Tell a readlist what to collect, and it files your saves"
-description: "A readlist can now carry matching instructions. Readplace checks each new save against them, whether it came from the extension, a phone app, an import, a newsletter or the API, and the list takes the ones that fit. All keeps every save, a removal sticks, and matching runs on the paid plan."
+description: "Write what a readlist collects, and new saves that fit are filed into it. Each save still lands in All, a removal sticks, and matching is on the paid plan."
 excerpt: "Write what a readlist collects, and the saves that fit start arriving on their own."
 tldr: "Filing a save used to be a second job after saving it. A readlist can now hold matching instructions, and Readplace checks every new save against them, whether it came from the extension, a phone app, an import, a newsletter or the API, and each list takes the ones that fit. The save stays in All either way, a link removed from the list is not refiled, and editing the instructions changes only the saves that come after. Matching runs on the paid plan and pauses on the free one."
 slug: "tell-a-readlist-what-to-collect"
 date: "2026-11-26"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "smart readlists, automatically organize reading list, auto sort saved articles, ai sorted reading list, read it later smart folders, file saved articles automatically, pocket alternative with smart folders, readplace smart readlists"
 ---
 
-The readlist create dialog grew a switch this week: Automatically add matching articles. Under it sits one question, "What should this readlist collect?", and the answer becomes a standing instruction. A list created with the switch on is a Smart Readlist, and the filing is its job from then on.
+The readlist create dialog grew a switch this week, now labelled Make this a Smart Readlist. Under it sits one question, "What should this readlist collect?", and the answer becomes a standing instruction. A list created with the switch on is a Smart Readlist, and the filing is its job from then on.
 
 Filing by hand is the half of the habit that kept slipping. A link gets saved the second it's found, and the sorting into [readlists](/blog/sort-your-saves-into-readlists?utm_source=blog-tell-a-readlist-what-to-collect&utm_medium=internal&utm_content=post-sort-your-saves-into-readlists) waits for a quieter moment that rarely comes. A few weeks of that, and a list named for a subject holds whatever the last tidy-up reached.
 

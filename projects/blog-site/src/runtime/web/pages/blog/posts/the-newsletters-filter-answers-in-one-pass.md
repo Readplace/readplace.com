@@ -5,6 +5,7 @@ excerpt: "A filter over saved articles answered from the inbox, 4 tables deep, o
 tldr: "The Newsletters filter, the article count beside it, and any bulk action on a sender selection now answer from your saved articles, in one pass over one table. Until 15 December each of them walked Readplace's stored copy of the inbox and joined 4 tables one database read at a time, about 30,000 sequential reads for an inbox of 1,000 emails holding 30 links each, run twice per page view against a 30-second budget. A newsletter save now stamps its sender on the saved article's own row, so the filter reads its answer where the save wrote it. Older saves still count for the sender whose email saved them, through the record each save already carried."
 slug: "the-newsletters-filter-answers-in-one-pass"
 date: "2026-12-15"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "filter by newsletter sender, newsletter filter read it later, bulk actions on newsletters, gmail newsletters readlist, select all senders, write-time denormalization, one pass query, readplace"
 ---
@@ -43,7 +44,7 @@ One rule then serves every surface: an article counts for a sender when a save f
 
 ## The walk is gone from every path
 
-The listing and its count now come from one pass over the reader's saved articles, the way the Bulk import and Unknown source filters already answered. An article from an unticked sender drops out inside the pass, without a read of its own.
+The listing and its count now come from one pass over the reader's saved articles, and the Bulk import and Unknown source filters now answer the same way. An article from an unticked sender drops out inside the pass, without a read of its own.
 
 Bulk preparation pages the same index under the same rule. A worker step fills a batch of 32 targets, hands the next step its place in the index, and leaves the inbox tables closed. A job over a wide selection moves through saved articles 32 at a step, whatever the inbox has grown to.
 

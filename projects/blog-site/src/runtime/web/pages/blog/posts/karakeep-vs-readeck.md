@@ -5,6 +5,7 @@ excerpt: "One runs 3 containers and tags with a model. The other is a single bin
 tldr: "Both are open-source, AGPL-3.0, self-hosted read-it-later apps. Karakeep is the heavier install, with a Chrome and a Meilisearch container beside the app, and it brings model tagging, summaries, semantic search and a paid cloud plan. Readeck is one Go binary with a documented 512 MB memory requirement, no AI by policy, and EPUB and OPDS for e-readers. Pick Karakeep for a homelab that wants a model sorting its saves. Pick Readeck for a small server, an e-reader, or a reading list no model touches."
 slug: "karakeep-vs-readeck"
 date: "2026-11-29"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "karakeep vs readeck, readeck vs karakeep, karakeep, readeck, self-hosted read it later, karakeep cloud, readeck epub, readeck opds"
 ---
@@ -20,14 +21,14 @@ Karakeep suits a homelab that wants a model sorting its saves. Readeck suits a s
 | **Licence** | AGPL-3.0 | AGPL-3.0 |
 | **Runs as** | The app, a Chrome container and a Meilisearch container, under Docker Compose | One Go binary, SQLite recommended |
 | **Documented memory** | No figure | 512 MB |
-| **AI** | Tagging and summaries through OpenAI or a local Ollama model, OCR, semantic search | None, by policy |
+| **AI** | Tagging and summaries through OpenAI or a local Ollama model, OCR, semantic search | None in Readeck itself, by policy. The official iOS app can summarise on the device |
 | **E-reader export** | None in the README | EPUB of any article, OPDS catalogue |
-| **Phone apps** | iOS and Android, with offline reading | Dedicated apps, platforms not named in the README |
-| **Browser extensions** | Chrome, Firefox, Safari | Firefox, Chrome |
+| **Phone apps** | iOS and Android, with offline reading | Official iOS and Android apps, with offline reading |
+| **Browser extensions** | Chrome, Firefox, Safari | Firefox, Chrome, Safari on macOS |
 | **Hosted plan** | Karakeep Cloud, free and paid tiers | Announced for early 2026, no price shown |
-| **Latest release** | [0.35.0, Nov 15, 2026](/view/github.com/karakeep-app/karakeep/releases/tag/v0.35.0) | [0.23.6, Nov 21, 2026](/view/codeberg.org/readeck/readeck/releases) |
+| **Latest release** | [0.36.0, Dec 6, 2026](/view/github.com/karakeep-app/karakeep/releases/tag/v0.36.0) | [0.23.6, Nov 21, 2026](/view/codeberg.org/readeck/readeck/releases) |
 
-Checked on Nov 29, 2026 against [Karakeep's README](/view/github.com/karakeep-app/karakeep), [its Docker install page](/view/docs.karakeep.com/installation/docker), [Readeck's README](/view/codeberg.org/readeck/readeck), [Readeck's documentation](/view/readeck.org/en/docs/) and [its start page](/view/readeck.org/en/start).
+Checked on Dec 25, 2026 against [Karakeep's README](/view/github.com/karakeep-app/karakeep), [its Docker install page](/view/docs.karakeep.com/installation/docker), [Readeck's README](/view/codeberg.org/readeck/readeck), [Readeck's documentation](/view/readeck.org/en/docs/), [its start page](/view/readeck.org/en/start), [its apps page](/view/readeck.org/en/apps) and [its extension page](/view/readeck.org/en/extension).
 
 **Container count** splits them first. A small server that already runs other services has more room for one process than for 3 containers, one of them a browser. **Model policy** comes next, and it is the one row where the two projects disagree on principle rather than on effort. **Reading device** favours Readeck for anyone who reads on a Kobo or a PocketBook, and **who hosts it** favours Karakeep today, because its cloud plan exists and Readeck's is still an announcement.
 
@@ -49,13 +50,13 @@ Readeck says no, in writing. The README's AI policy reads:
 
 > **"AI is not welcome on this project. AI-made contributions will be ignored."**
 
-The second sentence is about code sent to the project, and the feature list matches the first: no tagging, summary or search feature in it uses a model. For a reader who wants nothing on the reading list touched by a model, that policy is the reason to choose it. Karakeep's model features are part of the app, whether or not a given install turns them on.
+The second sentence is about code sent to the project, and the feature list matches the first: no tagging, summary or search feature in it uses a model. The exception is outside the server: the official iOS app can summarise an article with Apple's on-device model, and a setting turns that off. For a reader who wants nothing on the reading list touched by a model, that policy is the reason to choose it. Karakeep's model features are part of the app, whether or not a given install turns them on.
 
 ## Reading the saves after the tab is gone
 
 Readeck builds for the e-reader. Any article exports as an EPUB file, and an e-reader that speaks OPDS can open Readeck's catalogue and collections directly, with no file copied by hand. Highlights and annotations sit on each bookmark, and dedicated phone apps sync the collection.
 
-Karakeep builds for the archive. It keeps a full copy of each page through monolith, so the save survives the original going offline, and it can store a video with yt-dlp. Its iOS and Android apps read saves offline, and it stores highlights. The README names no EPUB export or OPDS feed.
+Karakeep builds for the archive. It keeps the readable text of each page, and a full copy through monolith once the owner turns that on, so the save survives the original going offline, and it can store a video with yt-dlp. Its iOS and Android apps read saves offline, and it stores highlights. The README names no EPUB export or OPDS feed.
 
 ## What breaks, from the projects' own trackers
 
@@ -73,17 +74,17 @@ Both leave the same 2 jobs to the person who installed them. Karakeep shipped 0.
 
 Self-hosted, both cost nothing but the server. Karakeep's self-hosted plan is free with unlimited bookmarks.
 
-Karakeep Cloud has 2 tiers. Free is $0 for 50 bookmarks and 100MB of storage. Pro is $4 per month or $40 a year for 50,000 bookmarks, 50GB of storage, AI-powered tagging and full-text search. Checked on Nov 29, 2026 on [Karakeep's pricing page](/view/karakeep.com/pricing), which holds the current figures.
+Karakeep Cloud has 2 personal tiers. Free is $0 for 10 bookmarks and 20MB of storage. Pro is $4 per month or $40 a year for 50,000 bookmarks and 50GB of storage. Both include AI tagging and full-text search. Checked on Dec 25, 2026 on [Karakeep's pricing page](/view/karakeep.com/pricing), which holds the current figures.
 
 Readeck has no hosted plan to buy. Its [start page](/view/readeck.org/en/start) carries a "Hosted service coming in 2026" heading and says "In early 2026, Readeck will launch its hosted service", with a newsletter sign-up and no price. On Nov 29, 2026 the page still read that way, so as far as the project's own site shows, the service has not launched.
 
 ## Moving in from Pocket or Omnivore
 
-Karakeep's README lists importers for Chrome, Pocket, Linkwarden, Omnivore and Tab Session Manager, and it can keep browser bookmarks in sync through floccus.
+Karakeep's README lists importers for browsers, Pocket, Omnivore, Linkwarden, Instapaper, Readwise Reader, Matter, mymind, OneTab, Tab Session Manager, Instagram Saved and TikTok Favorites, and it can keep browser bookmarks in sync through floccus.
 
 Readeck's [import API documentation](/view/codeberg.org/readeck/readeck/src/branch/main/docs/api/bookmarks/routes-import.yaml) names 9 sources: a browser's bookmarks export, CSV, GoodLinks, Linkwarden, Pinboard, Pocket, Readwise, wallabag and a text file with one URL per line.
 
-A Pocket export goes into either. An Omnivore export goes into Karakeep only. Neither lists the other as a source, so a move between the 2 runs through a plain list of links, which Readeck's text-file import takes as it is.
+A Pocket export goes into either. An Omnivore export goes into Karakeep only. Neither lists the other as a source, so a move between the 2 runs through a browser bookmarks file, which each can export and import.
 
 ## A hosted option from this page's publisher
 

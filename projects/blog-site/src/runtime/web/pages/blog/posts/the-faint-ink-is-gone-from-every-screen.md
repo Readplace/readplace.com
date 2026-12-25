@@ -5,6 +5,7 @@ excerpt: "The logo's own amber tail measured 3.62:1 on white, under the floor ar
 tldr: "Words and marks across the web app, the iPhone app and the Android app sat under their contrast floors: a login error at 4.17:1, menu words at 3.86:1, an empty field's only edge at 1.17:1, and the amber tail of the logo itself at 3.62:1. Readplace moved each one onto darker ink, measured in colour and again in greyscale for e-ink panels, in light and dark themes, and each platform's test suite now re-checks the numbers so a later change can't walk them back."
 slug: "the-faint-ink-is-gone-from-every-screen"
 date: "2026-11-24"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "high contrast reading app, readable in sunlight, wcag aa reading app, dark mode contrast, e-ink contrast, accessible read it later app, faint text fix, contrast ratio 4.5:1, low vision reading app"
 ---
@@ -17,7 +18,7 @@ It carried a claim instead: that 16px at bold weight counts as large text, where
 
 > **The logo is words, and words have a floor.**
 
-The tail now takes the darker amber the links already use, 5.06:1 on white and 5.72:1 with the colour stripped out. On the navy band of the home page it takes a deeper gold pinned for that surface alone.
+The tail now takes the darker amber the links already use, 5.06:1 on white and 5.72:1 with the colour stripped out. On the navy band of the home page it takes a lighter gold pinned for that surface alone.
 
 The "large text" line is out of the brand guidelines, and the pass that caught the logo went over the chrome around the reading: banners, badges, menus and the fills behind them.
 
@@ -27,7 +28,7 @@ Each pair of ink and background on the web and on Android was read 4 ways: light
 
 The grey reading exists for screens that drop colour.
 
-An e-ink panel shows 16 greys and nothing else, and a pair that keeps its contrast without hue doesn't depend on telling red from green either. Plain sRGB greyscale also disagrees with WCAG's luminance maths by up to 0.7:1, so a pair that scrapes past on a laptop can sink on a Kobo.
+A black-and-white e-ink panel shows 16 greys and nothing else, and a pair that keeps its contrast without hue doesn't depend on telling red from green either. Plain sRGB greyscale also disagrees with WCAG's luminance maths by up to 0.7:1, so a pair that scrapes past on a laptop can sink on a Kobo.
 
 ## The phones held the faintest words
 
@@ -59,7 +60,7 @@ The web change alone re-recorded 297 screenshots: 279 in the web app, 8 in each 
 
 ## Daylight is the test
 
-A contrast ratio shows up nowhere in the product. What shows up is a phone at full brightness on a footpath at noon, or a dark room at the other end of the day. An e-ink reader has no colour to drop, and the grey reading was measured for it.
+A contrast ratio shows up nowhere in the product. What shows up is a phone at full brightness on a footpath at noon, or a dark room at the other end of the day. A black-and-white e-ink reader has no colour to drop, and the grey reading was measured for it.
 
 The warnings, the badges and the logo itself hold their ink through each of those, in [either theme](/blog/dark-mode-that-travels-with-your-account?utm_source=blog-the-faint-ink-is-gone-from-every-screen&utm_medium=internal&utm_content=post-dark-mode-that-travels-with-your-account), with no setting behind it.
 

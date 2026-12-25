@@ -2,9 +2,10 @@
 title: "Readplace for Android Is on Google Play"
 description: "The Readplace Android app is on Google Play for Android 10 and later. Share a page or an online PDF from any Android browser and it saves to your readlist in the background, then opens in the app with its TL;DR, on the same account as the laptop."
 excerpt: "\"There is no Android app\" came off the comparison pages this week. It's on Google Play now."
-tldr: "Android phones now save to Readplace from the share sheet. The app is on Google Play for Android 10 and later: share a page or an online PDF from any browser on the phone, the save runs in the background, and the saved copy opens in the app's reader with its TL;DR, on the same account as the laptop and the browser extension. When a site blocks the crawler, the app can copy the page from the phone instead. Offline Mode hasn't reached Android yet, so reading in the app still needs a connection."
+tldr: "Android phones now save to Readplace from the share sheet. The app is on Google Play for Android 10 and later: share a page or an online PDF from any browser on the phone, the save runs in the background, and the saved copy opens in the app's reader with its TL;DR, on the same account as the laptop and the browser extension. When a site blocks the crawler, the app can copy the page from the phone instead. At launch, Offline Mode hadn't reached Android, so reading in the app needed a connection."
 slug: "readplace-android-app-on-google-play"
 date: "2026-11-11"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "android read it later app, readplace android app, save articles from android share sheet, google play read it later, pocket alternative android, save pdf from android share sheet, android save for later, read it later app google play"
 ---
@@ -33,7 +34,7 @@ Android orders that sheet by whatever gets shared to most, so a fresh install st
 
 A PDF open in the browser shares the way a page does. The browser shares its link, and the paper arrives as its own save.
 
-The save needs that link. A PDF shared from the files app carries none, so the sheet answers that it found no link to save.
+The save needs that link. A PDF shared from the files app carries none, so the sheet can't save it and says so.
 
 Scans count too.
 
@@ -57,9 +58,9 @@ Some sites answer Readplace's crawler with a block page instead of the article. 
 
 A block aimed at data-centre traffic has little to say about a phone on its home network. The saved article then holds what the phone saw, which was the point of saving it.
 
-## Still missing on Android
+## Missing on Android at launch
 
-Offline Mode is the part of July's sentence that hasn't made it here. The web keeps unread articles in the browser and the iPhone app keeps them on disk, and the Android app does neither yet, so reading in it needs a connection.
+Offline Mode is the part of July's sentence that hadn't made it here at launch. The web kept unread articles in the browser and the iPhone app kept them on disk, and the Android app did neither, so reading in it needed a connection.
 
 The rest it asks for is small: Android 10 or later, and a Readplace account to sign into.
 

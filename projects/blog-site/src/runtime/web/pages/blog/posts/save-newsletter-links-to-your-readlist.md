@@ -5,7 +5,7 @@ excerpt: "Of 14 links in one newsletter issue, 3 were articles and the rest was 
 tldr: "A newsletter issue arrives as one email, but only a few of its links are the articles you subscribed for. The rest is packaging: an unsubscribe line, a \"view in browser\" link, sponsor slots, a jobs board, section menus. Sorting that has always been yours to do by hand, until now. Readplace now gives each newsletter its own forwarding address, shaped like tldr-a7b2c9@read.place, that you name after the source and point the newsletter at. When an issue lands, it pulls out the links, sets aside the ones that would unsubscribe or confirm on your behalf, and runs a pass that keeps only the articles. Those save to your readlist like any other link, crawled and summarized, while the packaging is dropped. Each address is disposable, so a list that gets sold or noisy is one switch to cut off, and your real inbox is never in the loop. You can hold up to 25, one per newsletter."
 slug: "save-newsletter-links-to-your-readlist"
 date: "2026-07-20"
-lastModified: "2026-10-01"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save newsletter links to read later, read newsletters later, newsletter reading list, email newsletter to read it later, newsletter inbox reader, forward newsletters to read later, dedicated email for newsletters, newsletter read it later app, save links from newsletters, cut a newsletter without unsubscribing"
 tags: ["changelog"]
@@ -49,12 +49,12 @@ note: Yesterday's issue carried 14 links, and 3 of them were articles.
 toggle: This stage refuses the link
 step: The address you gave one newsletter | An issue arrives at an address like tldr-a7b2c9@read.place, which belongs to that newsletter and nothing else. | You switch off the single address you gave that source, and the other 24 keep working.
 step: The unsubscribe and confirm check | A link that would unsubscribe or confirm gets set aside first, before the pass reads what is left. | The link is marked done with no request ever sent to it, so nothing is unsubscribed or confirmed on your behalf.
-step: The article pass | A pass labels each link an article, an ad, a menu, a subscription page, or noise, and only the articles come through — saved to your readlist the way a link you paste in yourself would be, crawled for a clean copy and given an AI summary. | The link is dropped with the packaging and gone from your readlist, like the other 11 links in that issue, though it still shows as a card under the newsletter where you can save it by hand.
+step: The article pass | A pass labels each link an article, an ad, a menu, a subscription page, or noise, and only the articles come through — saved to your readlist the way a link you paste in yourself would be, crawled for a clean copy and given an AI summary. | The link is dropped with the packaging and gone from your readlist, like the other 11 links in that issue, though it still waits on the issue's Skipped tab, where you can save it by hand.
 ```
 
 > **You subscribed for the articles, and the articles are what reach your readlist.**
 
-They also show as cards under the newsletter itself, so you can see what a source has been sending and save an older one by hand if the pass set it aside.
+They also show as cards under the newsletter itself, so you can see what a source has been sending. A link the pass set aside waits on the issue's Skipped tab, where you can save it by hand.
 
 ## The links it will not open
 

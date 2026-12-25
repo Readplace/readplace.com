@@ -1,15 +1,18 @@
 ---
 title: "One Email for Every Ready Article, Not Just the First"
-description: "Readplace used to email you about the first saved article that turned readable and drop the rest for six hours. Now a single digest, sent at most every 6 hours, lists every article you were waiting on that is ready, each with its title, its site, and the first lines of the clean reader text."
+description: "Retired in October 2026: a digest, sent at most every 6 hours, that listed every slow save that had turned readable. The old email named only the first."
 excerpt: "When 5 waiting saves turned readable in one afternoon, the old cap sent word of only the first."
-tldr: "Save several heavy pages, open each while it is still building, then close the tabs. Readplace used to email you about the first page to finish and drop the rest for 6 hours, so you only ever heard about one. It now collects them. Every 6 hours it sends a single digest listing each article you were waiting on that has since turned readable, with its title, its site, and the first lines of the clean reader text. The 6-hour cap still holds, but it bounds the digest now, not the news, so the second and third ready articles arrive in the same email instead of vanishing. What has to be true before it writes you at all did not change: you opened the article and left before it finished, the work ran over a minute, and you have not since read, deleted, or re-saved it."
+tldr: "Retired in October 2026: Readplace no longer sends this email. Save several heavy pages, open each while it is still building, then close the tabs. Readplace used to email you about the first page to finish and drop the rest for 6 hours, so you only ever heard about one. In July 2026 it began to collect them. Every 6 hours it sent a single digest listing each article you were waiting on that had since turned readable, with its title, its site, and the first lines of the clean reader text. The 6-hour cap still held, but it bounded the digest, not the news, so the second and third ready articles arrived in the same email instead of vanishing. What had to be true before it wrote you at all did not change: you opened the article and left before it finished, the work ran over a minute, and you had not since read, deleted, or re-saved it."
 slug: "one-email-for-every-ready-article"
 date: "2026-07-05"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read it later digest email, article ready notification, reader view ready email, one email not many notifications, batched read later emails, saved article ready email, reading list digest, read later app email overload, Readplace digest, email when article is ready"
 tags: ["changelog"]
 banner: "I batched the ready-article emails into one digest"
 ---
+
+*Updated 25 December 2026: Readplace retired this email in October 2026. On a paid plan, it now sends a reminder at most once a week, for saves left unread for 30 days, with an EPUB of them attached. The rest of this post describes the July version.*
 
 Nothing stops a read-it-later app from emailing you the moment each saved article finishes loading. Readplace stopped itself.
 
@@ -39,7 +42,7 @@ The number of emails did not go up. What each email carries did.
 
 ## How it knows you were waiting
 
-Readplace records two moments for every save: when the reader view finishes building, and when you first open that reader. If the open lands before the finish, you were sitting in front of a loading page. That is the signal the digest runs on. A save you opened only after it was done never enters the readlist, and one you did not open at all does not either.
+Readplace records two moments for every save: when the reader view finishes building, and when you first open that reader. If the open lands before the finish, you were sitting in front of a loading page. That is the signal the digest runs on. A save you opened only after it was done never enters the digest, and one you did not open at all does not either.
 
 That is also why the email can trust its own list. Six hours is long enough to read a piece, delete it, or save it again. So each row is re-checked the moment the digest is built, against the live state of that article. A row that no longer holds up is dropped before the email goes out, not after.
 
@@ -55,4 +58,4 @@ None of this asks anything of your machine. The timing lives on Readplace's serv
 
 A rate limit that drops the news keeps your inbox quiet by keeping you in the dark. One that batches the news keeps it quiet and still names every article that is ready.
 
-Save a slow page from [the browser extension](https://readplace.com/install) or from [readplace.com](/?utm_source=blog-one-email-for-every-ready-article&utm_medium=internal&utm_content=home), glance at it before it settles, then close the tab and let the next digest bring it back.
+Save a slow page from [the browser extension](https://readplace.com/install) or from [readplace.com](/?utm_source=blog-one-email-for-every-ready-article&utm_medium=internal&utm_content=home), then close the tab. It's in your readlist when you come back.

@@ -2,16 +2,17 @@
 title: "isbot Thought My iPhone App Was a Crawler"
 description: "isbot flagged the Readplace iPhone app's User-Agent as a crawler, counting 11% of mark-as-read events as bots for 90 days. The fix exempts that User-Agent."
 excerpt: "A bot pattern of '^read' filed 17 of 155 mark-as-read events, 11%, as crawler traffic for 90 days."
-tldr: "An app whose User-Agent opens with the word \"read\" walks straight into a bot-detection pattern that flags exactly that prefix. So for 90 days, Readplace's own iPhone app was filed as a crawler in the analytics: 17 of 155 mark-as-read events, 11%, carried the bot label even though each one required a signed-in reader. The share extension went wrong the other way and counted as a desktop browser. Both clients now match on their one exact User-Agent, anchored front and back so a real crawler can't borrow the exemption, and the audience numbers describe people again."
+tldr: "An app whose User-Agent opens with the word \"read\" walks straight into a bot-detection pattern that flags exactly that prefix. So for 90 days, Readplace's own iPhone app was filed as a crawler in the analytics: 17 of 155 mark-as-read events, 11%, carried the bot label even though each one required a signed-in reader. The share extension went wrong the other way and counted as a desktop browser. Both clients now match on their exact User-Agent, anchored front and back so a real crawler can't borrow the exemption, and the audience numbers describe people again."
 slug: "isbot-thought-my-iphone-app-was-a-crawler"
 date: "2026-08-23"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "isbot false positive, cfnetwork user agent, bot detection false positive, user agent device detection, self-hosted analytics, ios app user agent, crawler detection, read it later app, readplace"
 ---
 
 There are 183 patterns in [isbot](/view/github.com/omrilotan/isbot?utm_source=blog-isbot-thought-my-iphone-app-was-a-crawler&utm_medium=internal&utm_content=read-github-com), the library that tells Readplace's [vendor-free analytics](/blog/analytics-without-a-vendor?utm_source=blog-isbot-thought-my-iphone-app-was-a-crawler&utm_medium=internal&utm_content=post-analytics-without-a-vendor) which requests come from crawlers. One of them is `^read`. A User-Agent that opens with those 4 letters gets called a bot and asked nothing further. I named this product Readplace.
 
-The iPhone app introduces itself to the server as `Readplace/94 CFNetwork/3860.700.1 Darwin/25.6.0`. The first 4 letters settled it.
+In August the iPhone app introduced itself to the server as `Readplace/94 CFNetwork/3860.700.1 Darwin/25.6.0`. The first 4 letters settled it.
 
 ## A bot that marked an article read
 
@@ -35,7 +36,7 @@ The tempting fix is one line. If the User-Agent contains Readplace, it isn't a b
 
 That line is a door with the key taped to it. A scraper that wants past the server's bot checks would only have to type 9 letters into a header it already controls.
 
-So the exemption matches the whole sentence rather than a word in it. Start of string, one of the 2 app names, a slash, a bare integer build, the CFNetwork segment, the Darwin segment, end of string. `ReadplaceBot/2.1` still reads as a bot. So does `Googlebot` with `Readplace/94` pasted into its middle, and so does the real app string with anything at all appended.
+So the exemption matches the whole sentence rather than a word in it. For the August string that means start of string, one of the 2 app names, a slash, a bare integer build, the CFNetwork segment, the Darwin segment, end of string. `ReadplaceBot/2.1` still reads as a bot. So does `Googlebot` with `Readplace/94` pasted into its middle, and so does the real app string with anything at all appended.
 
 > **An exemption a crawler can put on is worse than the false positive it fixes.**
 

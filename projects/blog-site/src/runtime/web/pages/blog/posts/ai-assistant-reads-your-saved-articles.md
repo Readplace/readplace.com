@@ -5,7 +5,7 @@ excerpt: "A connected assistant can now read a saved article and mark it read, b
 tldr: "An assistant connected to Readplace used to do two things: save a page to your readlist and list back what you saved. It can now open a saved article and read it, the cleaned reader text, looked up by the id from your list. It can also mark that article read, or unread again. Marking read shipped as a tool that refused, and I changed my mind: it is an ordinary write you ask for, and one call to `mark_as_unread` puts it back where it was. Deleting is the one tool that still only hands the assistant a note pointing you at the app, and every lookup, read or write, is tied to your account. The per-client setup is the same one page as before, at [readplace.com/mcp](https://readplace.com/mcp)."
 slug: "ai-assistant-reads-your-saved-articles"
 date: "2026-06-22"
-lastModified: "2026-11-05"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "AI assistant read saved articles, Claude read it later, ChatGPT read saved articles, MCP read article content, get_article_content, mark_as_read, mark_as_unread, mark an article read from your assistant, Readplace MCP, read your reading list with AI, MCP read it later"
 tags: ["changelog"]
@@ -26,7 +26,7 @@ Two tools close that gap. `get_article` returns one saved article's details: tit
 
 ## Two tools that move an article, one that changes nothing
 
-The connection carries three more tools, and they do not all act alike.
+Three more tools matter here, and they do not all act alike.
 
 `mark_as_read` and `mark_as_unread` do what they read like. One flips a saved article to read, the other flips it back and clears the read date with it. Both take a single id from your listing and change the same row the app changes when you tap the button in your readlist, so a mark you make in a conversation shows up in the browser and on your phone.
 

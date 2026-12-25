@@ -1,10 +1,11 @@
 ---
 title: "Save a LinkedIn Post and Keep Its Paragraphs"
-description: "Readplace now saves LinkedIn posts with their paragraph breaks intact. The page hides its paragraphs inside an inline tag split by double line breaks, and most readers flatten that into one block. Readplace rebuilds the paragraphs, so a saved post reads the way it was written. The same fix helps Substack notes and plain blog posts."
+description: "Readplace saves LinkedIn posts with their paragraph breaks intact. LinkedIn marks them with bare line breaks, which most readers flatten into one block."
 excerpt: "LinkedIn hides its paragraph breaks in a way most reader tools flatten into one solid block."
 tldr: "Readplace now saves LinkedIn posts with their paragraph breaks intact. A LinkedIn post separates thoughts with blank lines, but the page builds those breaks in a way most readers flatten into one block of text. Readplace reads that layout and rebuilds the paragraphs, so a saved post reads the way the author spaced it. The same fix helps Substack notes and plain blog posts built the same way. You save the link as usual, and the reader does the rest."
 slug: "save-linkedin-posts-to-read-later"
 date: "2026-06-14"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save linkedin posts, read it later linkedin, save linkedin post to read later, linkedin post reader, save substack notes, clean reader view, readplace, read it later app, save articles for later"
 ---
@@ -15,7 +16,7 @@ That is fixed. A saved LinkedIn post now keeps its paragraphs, the way the autho
 
 ## Why the paragraphs went missing
 
-LinkedIn builds a post in a way that looks fine on LinkedIn and falls apart once you take it anywhere else. It wraps the whole post in an inline tag, the kind meant for a few words inside a sentence rather than a stack of paragraphs, and between each thought it drops two line breaks where real paragraph markup should be.
+LinkedIn builds a post in a way that looks fine on LinkedIn and falls apart once you take it anywhere else. In the feed it wraps the whole post in an inline tag, the kind meant for a few words inside a sentence rather than a stack of paragraphs, and between each thought it drops two line breaks where real paragraph markup should be. On the public page behind a post's link, the breaks are only blank lines typed into the text.
 
 Most reader tools count on real paragraph tags.
 
@@ -25,9 +26,9 @@ The post arrives as a wall of text.
 
 ## What Readplace does now
 
-Readplace reads the shape of the page first. It looks for that pattern: an inline wrapper that holds only text and line breaks, with a double break between each chunk. When it finds a match, it re-tags the wrapper as a block. The reader engine then rebuilds the paragraphs on its own, the same engine behind every saved article.
+Readplace reads the shape of the page first. It looks for that pattern: an inline wrapper that holds only text and line breaks, with a double break between each chunk. When it finds a match, it re-tags the wrapper as a block. The reader engine then rebuilds the paragraphs on its own, the same engine behind every saved article. On a LinkedIn post's public page, Readplace splits the text at the blank lines instead.
 
-> The check looks at structure, not at the website name.
+> The double-break check looks at structure, not at the website name.
 
 A page already built with proper paragraph tags is left alone. The fix helps any post shaped this way.
 
@@ -47,6 +48,6 @@ Readplace does this work on its own side, on every save, and you paste the link 
 
 ## Try it
 
-Find a LinkedIn post worth a second read, copy its link, and paste it into your Readplace readlist. It opens with its paragraphs intact, a title on top, and a short summary.
+Find a LinkedIn post worth a second read, copy its link, and paste it into your Readplace readlist. It opens with its paragraphs intact and a title on top. A long post gets a short summary too.
 
 Start at [readplace.com](/?utm_source=blog-save-linkedin-posts-to-read-later&utm_medium=internal&utm_content=home) or [install the browser extension](https://readplace.com/install).

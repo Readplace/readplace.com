@@ -5,6 +5,7 @@ excerpt: "Code comments promised a 180-day sign-in, while 40 of 40 sampled token
 tldr: "Nothing had ever told Readplace's sign-in system how long a sign-in should last, so a library default decided: 14 days. Anyone who left the iPhone app, a browser extension or a connected assistant alone for a fortnight came back signed out, with no message saying why. A sign-in now survives 180 days of absence, any visit resets the clock, and signing out on purpose still takes effect right away."
 slug: "still-signed-in-after-a-month-away"
 date: "2026-09-20"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "app keeps signing me out, stay signed in, read it later app signs me out, refresh token lifetime, oauth2-server default, session expired after two weeks, signed out for no reason, readplace"
 tags: ["changelog"]
@@ -47,9 +48,9 @@ Tokens issued before the change keep their fortnight until their next refresh, w
 
 Longer is not looser. A refresh token is still single-use and a replayed one is still refused, and logout, logout-everywhere and account deletion still revoke on the spot. The 180 days bound one thing only, how long an untouched sign-in stays alive, and any visit resets the count. In practice the reader who types a password again is the one who stayed away a full 6 months.
 
-2 tests now hold the number. Each runs a real token exchange against the live routes, 1 for a fresh sign-in and 1 for a renewal, then reads the stored expiry back and requires 180 days. Remove the configuration line and exactly those 2 fail, reporting the library's fortnight.
+2 tests now hold the number. Each runs a real token exchange against the live routes, 1 for a fresh sign-in and 1 for a renewal, then reads the stored expiry back and requires 180 days. When the fix shipped, removing the configuration line made exactly those 2 fail, reporting the library's fortnight.
 
-One boundary worth naming: this change covers what runs on tokens, which is the iPhone app, the browser extensions, and connected assistants like ChatGPT and Claude. The website in a browser signs in through its own cookie, and that cookie carried its own version of the same problem, an absolute 7-day window that arrived as a hardcoded number rather than a decision. It has since moved to the same 180 days, reset by any visit.
+One boundary worth naming: this change covers what runs on tokens, which is the iPhone and Android apps, the browser extensions, and connected assistants like ChatGPT and Claude. The website in a browser signs in through its own cookie, and that cookie carried its own version of the same problem, an absolute 7-day window that arrived as a hardcoded number rather than a decision. It has since moved to the same 180 days, reset by any visit.
 
 ## Built for coming back
 

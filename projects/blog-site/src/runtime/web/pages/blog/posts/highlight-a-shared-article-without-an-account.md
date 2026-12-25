@@ -5,6 +5,7 @@ excerpt: "The highlight toolbar stopped checking for an account. The first 5 mar
 tldr: "Up to 5 highlights can now be made on a shared article page with no account behind them. Readplace draws each mark in the browser, lists it in a Highlights card, and keeps it in that browser alone. Creating an account or logging in hands the marks to the server first, because finishing either wipes the browser's stored data, and the new account starts with the article saved and every mark and note on it. The 6th highlight, or a passage or note over 1,000 characters, is where the popup asks for an account."
 slug: "highlight-a-shared-article-without-an-account"
 date: "2026-11-18"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "highlight articles without an account, highlight a shared article, web highlighter no sign up, annotate an article before signing up, keep highlights after signing up, logged out highlights, read it later app with highlights, pocket alternative with highlights, readplace"
 ---
@@ -25,7 +26,7 @@ Each mark is also listed in a Highlights card beside the article, labelled plain
 
 The marks live in the browser's own storage. The server holds no copy, and clearing the browser's site data clears them with it.
 
-Readplace learns they exist only when their owner decides they're worth an account.
+Readplace learns what they say only when their owner decides they're worth an account.
 
 The budget is 5 across all articles, not 5 per article. A single passage or note runs to 1,000 characters.
 

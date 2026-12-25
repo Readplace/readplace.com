@@ -6,7 +6,7 @@ tldr: "Readplace now imports links from one page. Open the Import Links page. \"
 slug: "import-links-from-a-page"
 date: "2026-05-31"
 author: "Fayner Brack"
-lastModified: "2026-10-28"
+lastModified: "2026-12-25"
 keywords: "import newsletter links, save all links from a page, bulk save articles, read it later, save newsletter to read later, extract links from web page, blogroll, readplace"
 ---
 
@@ -36,6 +36,6 @@ People who read a lot of newsletters get the most out of this. A weekly roundup 
 
 ## Try it on this week's newsletter
 
-Open the newsletter sitting in your inbox right now. Copy the link to its web version, open your Readplace readlist, and paste it into the Import box. Pick the few pieces you actually mean to read, and let the rest go.
+Open the newsletter sitting in your inbox right now. Copy the link to its web version, open the [Import Links](/import?utm_source=blog-import-links-from-a-page&utm_medium=internal&utm_content=import) page, and paste it into the "Paste a link" tab. Pick the few pieces you actually mean to read, and let the rest go.
 
 [Create an account](https://readplace.com) or [view the source on GitHub](https://github.com/Readplace/readplace.com).

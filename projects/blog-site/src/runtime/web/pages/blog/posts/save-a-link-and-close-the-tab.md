@@ -2,9 +2,10 @@
 title: "Saved the Instant You Click, Even If You Close the Tab"
 description: "The Readplace browser extension used to make you wait for the whole page to upload before it said Saved. Now it saves your link the instant you click, so you can close the tab a second later and still keep it. The page finishes uploading on its own, in both Chrome and Firefox."
 excerpt: "Saved now appears the moment the link is recorded, before the page finishes uploading."
-tldr: "Clicking save in the browser extension used to read the whole rendered page, upload it, and only then say Saved. That wait had nothing to do with whether the link was in your readlist. Readplace now posts a save with the URL alone and paints Saved the instant the server records it. Capturing the page and uploading it move to a persisted background readlist, woken on a timer, so they finish after the popup closes and pick themselves back up if the browser reclaims the worker mid-upload. The job is keyed to the exact address you saved from, not the page's canonical URL, so the bytes land on the article you watched appear rather than a near neighbour. One change had to land first. A background upload that runs an hour later meets an expired access token, and a 401 used to sign you out on the spot. The fetch layer now refreshes the token and replays the request, and only tears the session down if the refresh itself fails. Chrome and Firefox both save this way now. What you give up is the wait. What you keep is the link, even if you close the tab a second after the button turns green."
+tldr: "Clicking save in the browser extension used to read the whole rendered page, upload it, and only then say Saved. That wait had nothing to do with whether the link was in your readlist. Readplace now posts a save without the page and paints Saved the instant the server records it. Capturing the page and uploading it move to a persisted background readlist, woken on a timer, so they finish after the popup closes and pick themselves back up if the browser reclaims the worker mid-upload. The job is keyed to the exact address you saved from, not the page's canonical URL, so the bytes land on the article you watched appear rather than a near neighbour. One change had to land first. A background upload that runs an hour later meets an expired access token, and a 401 used to sign you out on the spot. The fetch layer now refreshes the token and replays the request, and only tears the session down if the refresh itself fails. Chrome and Firefox both save this way now. What you give up is the wait. What you keep is the link, even if you close the tab a second after the button turns green."
 slug: "save-a-link-and-close-the-tab"
 date: "2026-08-01"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save articles fast browser extension, read it later extension instant save, chrome extension read it later, firefox extension read it later, save a link before the page uploads, background upload readlist browser extension, extension save without signing you out, pocket alternative browser extension, save an article without waiting, read it later save button fast"
 ---
@@ -17,9 +18,9 @@ None of that work decides whether the link is in your readlist. The save is fini
 
 ## The save answers first
 
-The popup now posts a save that carries the URL and nothing else, and it repaints the button the moment the server records it. No page read. No upload. No pre-flight round trip to ask whether the link was already there. The button turns on the one request that puts the link in your readlist.
+The popup now posts a save that carries the URL and not the page, and it repaints the button the moment the server records it. No page read. No upload. No stopping to decide what to do if the link was already there. The button turns on the one request that puts the link in your readlist.
 
-That pre-flight check is worth a word, because dropping it changed a behaviour. The extension used to ask the server whether you had this link already, then decide what to do. It doesn't ask now. A second save of the same link is an upsert, the same thing the website's save bar has always done: save it again and the article moves back to the top of your readlist, unread.
+That decision is worth a word, because dropping it changed a behaviour. The extension used to ask the server whether you had this link already, then decide what to do. It doesn't make that decision now. A second save of the same link is an upsert, the same thing the website's save bar has always done: save it again and the article moves back to the top of your readlist, unread.
 
 ## The upload that outlives the popup
 
@@ -27,7 +28,7 @@ Capture and upload didn't vanish. They moved to a readlist that keeps running af
 
 That last part is the one that matters when things go wrong. A background page in an extension is disposable. The browser can decide the worker is idle and reclaim it, and if that lands in the middle of a capture, the job is already recorded, so the next wake finds it and starts over. The captured bytes wait their turn in the browser's own on-disk store, [IndexedDB](/view/developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API?utm_source=blog-save-a-link-and-close-the-tab&utm_medium=internal&utm_content=read-mdn-indexeddb), so a page you saved before you shut the laptop is still there to upload when it opens.
 
-> **The link is saved in one round trip. The page catches up on its own time.**
+> **The link is saved first. The page catches up on its own time.**
 
 ## The URL the bytes belong to
 

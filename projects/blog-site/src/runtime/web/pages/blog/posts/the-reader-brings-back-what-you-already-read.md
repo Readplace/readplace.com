@@ -5,6 +5,7 @@ excerpt: "A familiar argument in a new article can now come back with its source
 tldr: "Halfway into a new article, the sense of having read this before now comes with receipts. A closed card near the top of the reader in Readplace lists up to 3 pieces you already finished on the same subject, the reason each one connects, and the day you read it. The card appears only when a real match exists, so opening it means there's something worth remembering."
 slug: "the-reader-brings-back-what-you-already-read"
 date: "2026-09-19"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "have i read this before, remember what you read, reading history recall, previously read articles, resurface old reads, read it later with memory, connect articles you read, personal reading memory, readplace"
 tags: ["changelog"]
@@ -17,9 +18,9 @@ The reading list had both the whole time. It holds the article and the timestamp
 
 Now the reader hands them back at the top, before the text begins.
 
-## Between the summary and the first paragraph
+## Before you start the article
 
-Open a saved article and a closed card can sit under the TL;DR, before the text begins. Its label is the sentence it exists to say: "You've already seen this before". Beside that, a preview of the best match, title and site, and a "See more".
+Open a saved article and a closed card can sit under the TL;DR, or beside the article on a wide screen. Its label is the sentence it exists to say: "You've already seen this before". On anything wider than a phone, a preview of the best match goes with it, title and site, and a count of any others, like "… and 2 others".
 
 Expanded, the card holds up to 3 articles you finished that discuss the same subject as the one on screen. Each row carries the title, the site, a one-line reason naming the subject both pieces are about, and a line like "You read this 3 weeks ago". Pressing a row opens the old read.
 
@@ -49,10 +50,10 @@ Could search have done the same? Only with a query, and the query is exactly wha
 
 The candidates come from one shelf: articles you finished in Readplace, up to 1,000 of them. Nothing anyone else read is in there, and no interest profile sits behind it. The card runs without an embedding warehouse for the same reasons the Next-read card does, and those reasons are written up in [A Suggestion With No Warehouse Behind It](/blog/a-suggestion-with-no-warehouse-behind-it?utm_source=blog-the-reader-brings-back-what-you-already-read&utm_medium=internal&utm_content=post-a-suggestion-with-no-warehouse-behind-it).
 
-The answer is computed when an article opens, then kept. Reopening the article reuses it, and the model runs again only when the library has changed enough to change the inputs. With JavaScript off the rows still render, and a plain button requests the matching when it hasn't happened yet. The reader inside the apps shows the same card the website does.
+The card comes with the paid plan. The answer is computed when an article opens, then kept. Reopening the article reuses it, and the model runs again only when the library has changed enough to change the inputs. With JavaScript off the rows still render, and a plain button requests the matching when it hasn't happened yet. The reader inside the apps shows the same card the website does.
 
 ## A framework, a diet, an election
 
 The card earns its keep on subjects read in layers: a framework followed across releases, a diet argument, an election. Layered reading is exactly what blurs together.
 
-A good first test is the next thing you save on a subject like that, whether it arrives through [the browser extension](https://readplace.com/install) or gets pasted at [readplace.com](/?utm_source=blog-the-reader-brings-back-what-you-already-read&utm_medium=internal&utm_content=home). Open it in the reader, and the card under the summary says what you already covered, and when.
+A good first test is the next thing you save on a subject like that, whether it arrives through [the browser extension](https://readplace.com/install) or gets pasted at [readplace.com](/?utm_source=blog-the-reader-brings-back-what-you-already-read&utm_medium=internal&utm_content=home). Open it in the reader, and the card says what you already covered, and when.

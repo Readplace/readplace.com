@@ -1,13 +1,16 @@
 ---
 title: "Watch Your Article Save, Step by Step"
-description: "Readplace's browser extension used to play a fake loading animation. Now the progress bar tracks the real save: it reads the page in your tab, then uploads it to Readplace, then fills to done. You see each step and know the save worked."
+description: "Readplace's browser extension once played a fake loading animation. A bar tracking the real save replaced it. Now the popup says when it's saved."
 excerpt: "The old save bar filled to 90 percent on a timer, whether or not the save had moved at all."
-tldr: "The Readplace browser extension used to play a loading animation that ran on a fixed timer, which looked busy but tracked nothing about the real save. The bar now follows the actual work. It reads \"Reading page…\" for the step that pulls the page from your tab, then \"Saving…\" for the upload to Readplace, then snaps to done. Each step holds on screen long enough to read, in both Chrome and Firefox."
+tldr: "The Readplace browser extension used to play a loading animation that ran on a fixed timer, which looked busy but tracked nothing about the real save. In June 2026 a bar that followed the actual work replaced it, with one step for reading the page and one for the upload. The extension has since dropped the bar: the popup says \"Saving…\" until your link is saved, then tells you so, and the page is read from your tab and uploaded after that, in both Chrome and Firefox."
 slug: "watch-your-article-save-step-by-step"
 date: "2026-06-08"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read it later, browser extension, save article, save progress, chrome extension, firefox extension, save articles browser extension, progress bar, readplace"
 ---
+
+*Updated 25 December 2026: the extension now saves the link first, then reads and uploads the page in the background, so the two-step bar described below is gone. The popup says "Saving…", then tells you the link is saved.*
 
 You click save in the extension. A bar slides across. A moment later your article sits in your readlist. For a long time that bar was a small lie. It ran on a fixed timer and filled to 90 percent on its own, whether or not the save had moved an inch, so a stalled save still looked healthy.
 
@@ -27,7 +30,7 @@ That first step matters for more than a label, because the page comes through yo
 
 A small page can read in under a millisecond, which means the two steps sometimes fire almost on top of each other. Drawn straight to the screen, "Reading page…" would flash past too fast to register and you would catch only "Saving…", as if the first step had not run at all.
 
-So each step holds on screen for a short beat before the next one paints. A readlist keeps the steps in order so none of them gets dropped under load. You read "Reading page…", then "Saving…", then done, and that order holds whether your connection is fast or slow.
+So each step holds on screen for a short beat before the next one paints. A queue keeps the steps in order so none of them gets dropped under load. You read "Reading page…", then "Saving…", then done, and that order holds whether your connection is fast or slow.
 
 ## Why a real bar beats a pretty one
 
@@ -37,4 +40,4 @@ A bar tied to the real save gives you something to act on. You watch the page ge
 
 This runs in both the Chrome and Firefox extensions, on every article you save from the toolbar.
 
-Install the extension, open an article, and click save, then watch the bar read the page, send it, and finish. [Install the browser extension](https://readplace.com/install) or start at [readplace.com](/?utm_source=blog-watch-your-article-save-step-by-step&utm_medium=internal&utm_content=home).
+Install the extension, open an article, and click save, then watch the popup go from "Saving…" to saved. [Install the browser extension](https://readplace.com/install) or start at [readplace.com](/?utm_source=blog-watch-your-article-save-step-by-step&utm_medium=internal&utm_content=home).

@@ -5,7 +5,7 @@ tldr: "Sync is the part of a note app that tends to cost extra, either as an add
 excerpt: "Sync is the part of a note app that tends to cost extra. Readplace has nothing to sell there."
 slug: "sync-across-your-devices-comes-with-the-plan"
 date: "2026-11-08"
-lastModified: "2026-11-19"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "free sync read it later, sync articles across devices, read it later app sync, obsidian sync alternative, no device limit, read later iphone and laptop, cross device reading list, evernote device limit, bear pro sync, readplace"
 ---
@@ -36,7 +36,7 @@ What follows you between devices:
 - **Read and unread**, so finishing an article on the laptop takes it off the phone's unread list.
 - **Highlights** you made while reading.
 - **Readlists**, with the links filed into them.
-- **Past reads**, the record of what you already finished.
+- **The Read tab**, the record of what you already finished.
 
 There is no device count and no session cap on the account. Signing in on a work laptop does not sign the iPhone out.
 
@@ -52,13 +52,13 @@ This is also why renaming a route on the server does not break the extension. Th
 
 TBH, there is one case where the devices do disagree, and it is on purpose.
 
-[Offline Mode](/blog/introducing-offline-mode?utm_source=blog-sync-across-your-devices-comes-with-the-plan&utm_medium=internal&utm_content=offline-mode) keeps a copy of your unread articles on the device, so a flight or a dead zone still has something to read. On the web, a service worker keeps that copy for the reading list. On the iPhone, the app stores it on disk.
+[Offline Mode](/blog/introducing-offline-mode?utm_source=blog-sync-across-your-devices-comes-with-the-plan&utm_medium=internal&utm_content=offline-mode) keeps a copy of the articles you opened or downloaded on the device, so a flight or a dead zone still has something to read. On the web, a service worker keeps that copy for the reading list. On the iPhone, the app stores it on disk.
 
 While a device has no connection, it reads that copy and nothing else. The app says so in plain words: "Your internet is not working, your reading is offline. Readplace is read-only until you're back online."
 
 Read-only means read-only. Marking an article as read, saving a new link and adding a highlight are unavailable until the connection comes back. Nothing done offline is stored up and sent later. That keeps one copy of your account on the server instead of two copies that need merging.
 
-The downloads themselves stay on the device that made them. Turning on Offline Mode on the phone does not fill the laptop's disk.
+The downloads themselves stay on the device that made them. Downloading your unread articles on the phone does not fill the laptop's disk.
 
 ## A read-it-later app is not a note app
 
@@ -70,6 +70,6 @@ The comparison that holds is narrower. If your reading list lives in Obsidian, B
 
 Save an article from the browser extension on the laptop and highlight a paragraph. Open the iPhone app. The article is at the top of the list.
 
-Read it on the train and mark it read when you reach the end. Back at the desk, the laptop's unread list no longer has it, and the highlight is there when you open the article from your past reads.
+Read it on the train and mark it read when you reach the end. Back at the desk, the laptop's unread list no longer has it, and the highlight is there when you open the article from the Read tab.
 
 The test takes a few minutes, and [readplace.com](/?utm_source=blog-sync-across-your-devices-comes-with-the-plan&utm_medium=internal&utm_content=home) is the place to run it with your own reading.

@@ -2,9 +2,10 @@
 title: "Readplace: An AI Reading Assistant That Helps You Read More"
 description: "Most AI reading tools replace reading with summaries and auto-curation. Readplace uses AI to help you read more of the right things."
 excerpt: "The AI writes a summary for triage and leaves the order of the list to the reader."
-tldr: "Most \"AI reading assistants\" replace reading with summaries and algorithmic curation. Readplace works the other way. It generates a TL;DR for every saved article so you can triage your list faster, then read the real thing. The AI does not curate, hide, or reorder your content. You save what you want, scan summaries to prioritise, and read in a clean reader view. The workflow is save, summarise, triage, read."
+tldr: "Most \"AI reading assistants\" replace reading with summaries and algorithmic curation. Readplace works the other way. It generates a TL;DR for every saved article so you can triage your list faster, then read the real thing. The AI does not hide or reorder your content. You save what you want, scan summaries to prioritise, and read in a clean reader view. The workflow is save, summarise, triage, read."
 slug: "ai-reading-assistant"
 date: "2026-05-06"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "AI reading assistant, read it later, AI summaries, reading tool, article triage, Pocket alternative"
 ---
@@ -17,7 +18,7 @@ A reading assistant should do the opposite. It should take the friction out of d
 
 Readplace generates a TL;DR summary for every article you save. That summary is a triage tool, not a stand-in for the article, and it tells you just enough to decide whether to read something now, later, or not at all before you commit a minute of your attention to it.
 
-There are no auto-curated feeds, no digest emails, no "here's what you should read today" nudges, and no ranking model deciding what reaches your eyes.
+There are no auto-curated feeds and no ranking model deciding what reaches your eyes. On the paid plan, Readplace can email you a few of your unread saves and suggest a next read, and both come from your own list.
 
 You save what catches your attention, Readplace summarises it, and when a piece looks worth your time you open it and read the real thing in a clean reader view with the ads and cookie banners stripped out so nothing competes with the words on the page.
 
@@ -27,7 +28,7 @@ You keep control of what you read.
 
 Take a typical AI reader. It sits between you and your articles, filtering and ranking until the list you see is the model's idea of what you want rather than the list you built, and give it a few weeks and your reading narrows down to whatever the algorithm happens to reward.
 
-Readplace draws the line in a different place. Every article in your list is one you put there.
+Readplace draws the line in a different place. Your list fills from your own saves and the newsletters you connect.
 
 The summary helps you scan that list faster, but it does not delete, hide, or reorder a single item. The order is the order you chose, and the list stays yours.
 
@@ -41,7 +42,7 @@ You already have plenty of those.
 
 The workflow has 4 steps, and you stay in charge of every one.
 
-**1. Save.** Hit the browser extension on any page with a click or a keyboard shortcut, and the article lands in your reading list. Right-click and every tab you have open goes in at once.
+**1. Save.** Hit the browser extension on any page with a click or a keyboard shortcut, and the article lands in your reading list. Right-click and every tab in the window goes in at once.
 
 **2. Summarise.** Readplace writes a TL;DR for each saved article, pulling out the key points so you know what it covers before you commit to reading it.
 

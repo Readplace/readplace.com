@@ -5,7 +5,7 @@ excerpt: "Share a PDF from Safari on an iPhone and Readplace used to be missing 
 tldr: "On an iPhone, a PDF was the one thing you could not hand to Readplace. Open a PDF in Safari, in Files, or as a mail attachment, tap share, and Readplace was missing from the row of apps. That was a bug in how the app told iOS what it accepts, not a choice. The share extension now declares PDFs too, so it shows up for them, and it uploads the file the share sheet already holds instead of fetching it again. That last part matters for a PDF behind a login: the app sends the bytes it was handed, so a file a crawler would be blocked from still saves. One limit stayed. A PDF shared straight from Files, with no web address behind it, reports no link to save, because Readplace files articles by their URL. The iPhone app is on the App Store."
 slug: "save-pdf-from-iphone-share-sheet"
 date: "2026-07-03"
-lastModified: "2026-10-01"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save pdf from iphone, save pdf to read later iphone, share pdf to read it later, iphone share sheet pdf, save safari pdf ios, read pdf later app iphone, save pdf behind login, ios share extension pdf, readplace iphone"
 ---
@@ -32,13 +32,13 @@ The new rule names three things it will take: a web address that is not a file, 
 
 Showing up for a PDF was half of it. The other half was what to do once the share sheet handed one over.
 
-For a web page, the app loads the address in a hidden browser view and captures the cleaned page. A PDF needs none of that. It is already the finished document, and the share sheet passes the app its bytes directly. So the app uploads those bytes as they are and skips the browser view. No render, and no second trip to the site the file came from.
+For a web page, the app loads the address in a hidden browser view and captures the rendered page. A PDF needs none of that. It is already the finished document, and the share sheet passes the app its bytes directly. So the app uploads those bytes as they are and skips the browser view. No render, and no second trip to the site the file came from.
 
 That second trip is the one worth avoiding. The same idea runs in the [browser extension I wrote about when it started saving PDFs from your own tab](/blog/save-pdfs-straight-from-your-browser?utm_source=blog-save-pdf-from-iphone-share-sheet&utm_medium=internal&utm_content=post-save-pdfs-straight-from-your-browser): a PDF behind a login or a bot check is one a crawler asks for and gets a block page instead of the file. The phone already has the bytes. Sending the ones it was handed means the save does not ride on a fresh request the site can refuse.
 
 > **The app sends the file it already has, so a PDF a crawler would be blocked from still lands in your readlist.**
 
-Before it sends anything, the app reads the first few bytes for the marker every PDF opens with, so a mislabelled file does not go up as one. If that check fails, or the PDF runs past the 25 MiB the extension will carry, it falls back to sending the link alone and lets the server crawler fetch it, which allows far larger files.
+Before it uploads the file, the app reads the first few bytes for the marker every PDF opens with, so a mislabelled file does not go up as one. If that check fails, or the PDF runs past the 25 MiB the extension will carry, it falls back to sending the link alone and lets the server crawler fetch it, which allows far larger files.
 
 ## The PDF with no link
 
@@ -54,7 +54,7 @@ choice: What you hand the share sheet | A web page | A PDF that came off a web p
 choice: Size of the PDF | Up to 25 MiB | Past 25 MiB
 flag: The extension still declares only web pages and plain text
 flag: The first bytes are not the marker every PDF opens with
-when: c1=1 -> ok | Saves the page | For a web page, the app loads the address in a hidden browser view and captures the cleaned page.
+when: c1=1 -> ok | Saves the page | For a web page, the app loads the address in a hidden browser view and captures the rendered page.
 when: f1 -> no | Not in the sheet | iOS hides an app that cannot name every part of what you are sharing, so the PDF pulled Readplace out of the running for the share entirely.
 when: c1=3 -> no | No link to save | Readplace files every article under its web address, and a loose PDF sitting in Files has none.
 when: f2,c2=2 -> ok | Sends the link | A failed marker check, or a PDF past the 25 MiB the extension will carry, falls back to sending the link alone and lets the server crawler fetch it, which allows far larger files.

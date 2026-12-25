@@ -5,6 +5,7 @@ excerpt: "The one-file-per-article limit is gone: 10 pasted links now come back 
 tldr: "Up to 10 links, pasted one per line, now come back as one EPUB book instead of one file each. Readplace builds it on the same page that converts a single link, with no account: the book opens on a contents page, each ready article is a chapter in the order the links were pasted, and every chapter starts with the article's title, site and address. The page shows each link's state while it reads, its address holds the whole list, and when the articles are too long for one file the page asks for the list to be split in two."
 slug: "combine-articles-into-one-epub-book"
 date: "2026-11-30"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "combine articles into one epub, merge web pages into one epub, multiple links to epub, make an ebook from articles, epub from multiple urls, bind articles into a book, web pages to one ebook, epub book from links"
 ---
@@ -41,7 +42,7 @@ A blank line is dropped, a duplicate counts once, and a line that isn't a link i
 
 Reading a new link spends the same daily free reads a first visit spends. A long list of unread links can leave a few of them Waiting, with the time to retry written next to each.
 
-A signed-in account reads against [the free plan's](/blog/readplace-free-plan) daily allowance for new saves instead.
+A signed-in account on [the free plan](/blog/readplace-free-plan) reads against its daily allowance for new saves instead.
 
 ## A row of tabs is one book
 

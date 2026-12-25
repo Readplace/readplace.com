@@ -5,7 +5,7 @@ excerpt: "The whole upload and review runs logged out, and an account comes due 
 tldr: "Importing your saved links into Readplace used to need an account first. Now the importer is open logged out. You upload a file or paste a link, Readplace pulls every web address out of it, and you tick the ones you want to keep. The account waits for one button, Import selected, the step that actually saves the links. Sign up there and the review comes back as you left it, because an unfinished import is reached by its own unguessable link, not tied to an owner yet. The links save under your new account and fill in their titles and text on their own."
 slug: "import-links-before-signing-up"
 date: "2026-06-23"
-lastModified: "2026-10-01"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "import reading list, import Pocket links, import without signing up, Pocket alternative import, Omnivore import, migrate read it later, self serve import, try before signup, import bookmarks, read it later import"
 tags: ["changelog"]
@@ -30,15 +30,15 @@ None of that asked who you are. There is no account yet, and the review is yours
 
 The account comes due at a single button, Import selected. Press it while logged out and Readplace sends you to sign up, then drops you back on the same review, every tick still in place.
 
-That return is the part worth opening up. A half-built import has no owner. Readplace reaches it by capability instead: the review lives at a long, unguessable address, and holding that address is what grants access. A private share link works the same way. When you finish signing up, your new account adopts the review at that address, and the selections travel with it.
+That return is the part worth opening up. A half-built import has no owner. Readplace reaches it by capability instead: the review lives at a long, unguessable address, and holding that address is what grants access. A private share link works the same way. When you finish signing up, you land back on the review at that address, and the selections are still there.
 
 So there is no anonymous account left holding your links, and no migration step that moves them over later. The review was reachable by its link the whole time, and it stays ownerless to the end. Signing up does not change that. It only lets you commit, and the owner attaches to the links you save. The review itself is discarded once those links are under your account. The database keeps the same rule one layer down. An import with no owner is open to whoever holds the link. An import with an owner is closed to anyone but its owner.
 
-On commit, the links you kept save under your account at once, showing just the site name at first. The reader text, the title, and the short summary fill in over the next moments. That is the same pipeline that runs when you save one link by hand, so the cards show up right away and finish on their own.
+On commit, the links you kept save under your account at once, showing just the site name at first. For most links the title and the reader text fill in over the next moments. The short summary follows once a card comes up on a page of your readlist, or once you open it. The cards show up right away and finish on their own.
 
 ## Where the self-serve path stops
 
-Two limits sit on the edge of this. A file over 4.5 MB, or an import past 2,000 links, has to be split into smaller files first. Under those bounds, the whole thing runs start to finish without anyone else touching it.
+Two size limits sit on the edge of this. A file over 4.5 MB, or an import past 2,000 links, has to be split into smaller files first. Under those bounds, the whole thing runs start to finish without anyone else touching it. On the free plan, links over the day's limit for new saves stay selected for the next day.
 
 ## Ask for trust too early and people leave
 

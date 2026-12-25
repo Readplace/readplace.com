@@ -5,6 +5,7 @@ excerpt: "More than 7,000 email domains are refused at signup, each from a servi
 tldr: "A throwaway inbox works for 10 minutes and then forgets you, which is the opposite of a reading list you mean to come back to. So Readplace turns those addresses away at signup. The form reads the domain after the @, checks it against a list of more than 7,000 disposable services, and walks up the name so a fresh subdomain does not slip past. The list comes from an open, community-maintained project, synced by a script and topped up by hand. Sign up with the inbox you actually open, and the account is one that can still reach you next month."
 slug: "disposable-email-blocked-at-signup"
 date: "2026-06-20"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "disposable email signup, temporary email read it later, throwaway email blocked, read it later sign up, real email required, Readplace signup, disposable email blocklist, 10 minute mail, read later account, no fake email"
 ---
@@ -29,7 +30,7 @@ A second, shorter file sits next to it for additions I make by hand. A re-sync r
 
 > One generated list I never edit, one hand-kept list the sync never clobbers.
 
-That split is the part I would have got wrong a year ago. Mix hand edits into a generated file and the next sync wipes them, so you stop syncing, and the list goes stale. Keeping the two apart means I can pull the latest upstream blocklist any day without losing the few domains I added myself.
+That split is the part I would have got wrong a year ago. Mix hand edits into a generated file and the next sync wipes them, so you stop syncing, and the list goes stale. Keeping the two apart means I can pull the latest upstream blocklist any day without losing a domain I added myself.
 
 ```rp-figure
 kind: walk
@@ -54,6 +55,6 @@ There is an abuse side too. Throwaway addresses are how one person registers a h
 
 ## Sign up with an inbox you keep
 
-Use the email you actually open, the one your other accounts already reach you at. The signup wants a real address and a password, and that is the whole gate.
+Use the email you actually open, the one your other accounts already reach you at. The signup wants a real address and a password, or a Google or Apple account. With a password, you also confirm the address within 7 days to keep saving.
 
 Make the account with the inbox you keep, and start a reading list built to outlast the day you opened it. [Install the browser extension](https://readplace.com/install) or start at [readplace.com](/?utm_source=blog-disposable-email-blocked-at-signup&utm_medium=internal&utm_content=home).
