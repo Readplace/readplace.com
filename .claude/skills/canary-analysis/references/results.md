@@ -570,3 +570,18 @@ The [final scan](https://github.com/Readplace/readplace.com/actions/runs/5152439
 - The move to Node 24 made the render worker exit at start from about 08:20 to 10:30 UTC. [43baa20](https://github.com/Readplace/readplace.com/commit/43baa2050b877f62a699754af97630b393b0607e) repaired it. Of 8,644 failed articles, the only one it had failed was a recrawl by this run.
 
 The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/51575751530) opened [#1708](https://github.com/Readplace/readplace.com/issues/1708) with 3 rows, all from the 17. Recrawl them on a later day: 2 wait for the unlocker to get through and 1 for the site to end its outage.
+
+## 25 December 2026, the rows on #1708
+
+[#1708](https://github.com/Readplace/readplace.com/issues/1708) carried 3 rows, and 7 more failed while it was open. One of the 7 recovered, and it is the only recovery shares use. The other 9 rows were ignored.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| Page in a legacy encoding (GBK, Big5, KOI8-R, ISO-8859-1) read as UTF-8: one failed row, and 3 readable articles with garbled text | Yes | [b394326](https://github.com/Readplace/readplace.com/commit/b394326c2e414b8ae4132d68c13e721297813c16), not reverted | A page that is not valid UTF-8 is now read in the encoding its header or its `meta` tag declares. The failed novel chapter came back complete. Two of the garbled articles now match their live pages. On the third the judge kept the old copy, where only one short label is garbled. | 1 of 1 (100%), full |
+| Image sizes in reader HTML that a scraper followed as links: 96 of 2,221 anonymous saves in 30 days, one of them a reported row | Yes, until the count on 1 January 2027 | [6328e3e](https://github.com/Readplace/readplace.com/commit/6328e3e0c), not reverted | A public reader page no longer prints a size as an attribute value, and its images keep their dimensions. Whether those saves stop is not known yet. Revert if a count on 1 January shows no drop. | n/a |
+| The 3 rows of #1708, recrawled on a later day | No change | None | All 3 failed again and were ignored. One is a work restricted to signed-in members: the crawl received the site's login page, whose only text is a banner, so the earlier "outage notice" reading was wrong. Read the stored copy's title before trusting such a reason. One got no unlocker answer on either day. One met a challenge, then silence. | n/a |
+
+- The ignore list went from 301 to 310: 3 pages that are not articles (2 whole-book viewers and an address that does not exist), 4 bot refusals or challenges on every route, 1 login wall and 1 page the unlocker never answered for on two days.
+- Outside the report, 29 of 54 readable Archive of Our Own works saved in 30 days hold 206 words or fewer. 17 hold the site's Terms of Service dialog in place of the work, and 12 hold only the work's blurb. The canary cannot see them, because they never failed. The 3 works saved with `view_adult=true` were all stored in full, so the blurbs are probably the adult-content page. No fix was tried.
+
+The [final scan](https://github.com/Readplace/readplace.com/actions/runs/51747175359) ran in full, found 0 failed rows and opened no issue. No actionable category remains.
