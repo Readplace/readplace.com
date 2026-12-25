@@ -2116,6 +2116,7 @@ eventBus.subscribeAll([StartGmailSenderDiscoveryCommand, GmailSenderDiscoveryPro
 const gmailDiscoveryOwnDlq = gmailDiscoveryWithSqs.ownDlq;
 assert(gmailDiscoveryOwnDlq, "gmail-discovery owns its DLQ, so its arrival alarm has a topic to page");
 new DLQEventHandler("gmail-discovery-dlq", {
+	assetDir: "./src/runtime",
 	deadLetterQueue: gmailDiscoveryOwnDlq,
 	tableArn: storage.gmailDiscoveryTable.arn,
 	environmentNames: GMAIL_DISCOVERY_DLQ_ENV,
@@ -2320,6 +2321,7 @@ eventBus.subscribeAll(
 );
 
 const gmailHistoryImportDlqHandler = new DLQEventHandler("gmail-history-import-dlq", {
+	assetDir: "./src/runtime",
 	deadLetterQueue: gmailHistoryImportFailuresDlq,
 	tableArn: storage.gmailHistoryImportsTable.arn,
 	environmentNames: GMAIL_HISTORY_IMPORT_DLQ_ENV,

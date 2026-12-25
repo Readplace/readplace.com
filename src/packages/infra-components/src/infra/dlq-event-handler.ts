@@ -21,6 +21,7 @@ export class DLQEventHandler<const N extends readonly string[]> extends pulumi.C
 			deadLetterQueue: AlarmedDeadLetterQueue;
 			tableArn: pulumi.Input<string>;
 			eventBus: EventBus;
+			assetDir: string;
 			/** Valid range: 1–10 (AWS SQS EventSourceMapping limit for standard queues). */
 			batchSize: number;
 			environmentNames: N;
@@ -40,7 +41,7 @@ export class DLQEventHandler<const N extends readonly string[]> extends pulumi.C
 		const lambda = new Lambda(name, {
 			entryPoint: `./src/runtime/${name}.main.ts`,
 			outputDir: `.lib/${name}`,
-			assetDir: "./src",
+			assetDir: args.assetDir,
 			memorySize: 256,
 			timeout: 30,
 			environmentNames: args.environmentNames,

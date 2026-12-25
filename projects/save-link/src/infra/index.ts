@@ -445,6 +445,7 @@ const failuresDlqInboxEmailLinksDynamodb = new DynamoDBAccess(`${SAVE_LINK_FAILU
 });
 
 new DLQEventHandler(SAVE_LINK_FAILURES_DLQ_CONSUMER, {
+	assetDir: "./src",
 	deadLetterQueue: failuresDlq,
 	tableArn: articlesTableArn,
 	eventBus,
