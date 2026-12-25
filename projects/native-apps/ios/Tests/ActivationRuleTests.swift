@@ -55,6 +55,45 @@ final class ActivationRuleTests: XCTestCase {
 			"an unmatchable item must not veto a fully-supported URL item")
 		try assertRule(matches: true, [item([["public.plain-text", "public.file-url"]]), item([["public.url"]])],
 			"a text file item must not veto a fully-supported URL item")
+		try assertRule(matches: true, [item([["public.mpeg-4"]])],
+			"a video share")
+	}
+
+	func testAcceptsOneMediaFile() throws {
+		for type in ["org.idpf.epub-container", "public.mp3", "com.apple.m4a-audio", "public.mpeg-4"] {
+			try assertRule(matches: true, [item([[type]])], "\(type) alone")
+			try assertRule(matches: true, [item([[type, "public.file-url"]])], "\(type) from the Files app")
+			try assertRule(matches: true, [item([[type], ["public.url"]])], "\(type) beside a web link in one item")
+			try assertRule(matches: true, [item([[type]]), item([["public.url"]])], "\(type) beside a web link in two items")
+		}
+	}
+
+	func testRejectsTwoMediaFiles() throws {
+		let epub = ["org.idpf.epub-container", "public.file-url"]
+		try assertRule(matches: false, [item([epub, epub])], "two EPUBs in one item")
+		try assertRule(matches: false, [item([["public.mp3"]]), item([["public.mpeg-4"]])], "an MP3 and an MP4 in two items")
+		try assertRule(matches: false, [item([epub, epub]), item([["public.url"]])], "two EPUBs beside a link")
+	}
+
+	func testRejectsAMediaFileBesideAnyOtherFile() throws {
+		let epub = ["org.idpf.epub-container", "public.file-url"]
+		let word = ["org.openxmlformats.wordprocessingml.document", "public.file-url"]
+		let others = [
+			["com.adobe.pdf", "public.file-url"], word, ["public.plain-text", "public.file-url"],
+			["public.jpeg"], ["com.apple.quicktime-movie"],
+		]
+		for other in others {
+			try assertRule(matches: false, [item([epub]), item([other])], "an EPUB item beside \(other[0])")
+		}
+		try assertRule(
+			matches: false, [item([epub, word]), item([["public.url"]])],
+			"an EPUB and a Word file in one item, with a link in another"
+		)
+	}
+
+	func testRejectsVideoTypesTheServerDoesNotTake() throws {
+		try assertRule(matches: false, [item([["com.apple.m4v-video", "public.file-url"]])], "an .m4v file")
+		try assertRule(matches: false, [item([["com.apple.quicktime-movie", "public.file-url"]])], "a .mov file")
 	}
 
 	func testRejectsEveryPayloadShapeTheExtensionCannotHandle() throws {
@@ -64,8 +103,6 @@ final class ActivationRuleTests: XCTestCase {
 			"a photo share")
 		try assertRule(matches: false, [item([["public.file-url"]])],
 			"a bare file URL — a sandbox path is never a saveable article link")
-		try assertRule(matches: false, [item([["public.mpeg-4"]])],
-			"a video share")
 		try assertRule(matches: false, [item([])],
 			"an attachment-less item must not match vacuously")
 		try assertRule(matches: false, [item([]), item([["public.jpeg"]])],

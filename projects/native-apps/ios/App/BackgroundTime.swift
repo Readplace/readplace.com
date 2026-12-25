@@ -8,17 +8,17 @@ protocol BackgroundTimeKeeping {
 
 @MainActor
 final class ApplicationBackgroundTime: BackgroundTimeKeeping {
-	static let taskName = "Download unread for offline reading"
-
 	private let application: UIApplication
+	private let taskName: String
 	private(set) var task = UIBackgroundTaskIdentifier.invalid
 
-	init(application: UIApplication) {
+	init(application: UIApplication, taskName: String) {
 		self.application = application
+		self.taskName = taskName
 	}
 
 	func begin() {
-		task = application.beginBackgroundTask(withName: Self.taskName, expirationHandler: end)
+		task = application.beginBackgroundTask(withName: taskName, expirationHandler: end)
 	}
 
 	func end() {

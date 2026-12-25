@@ -55,6 +55,7 @@ struct ReadlistPage {
 	let nextIsOfflinePrefetch: Bool
 	let rootHref: String?
 	let homeHref: String?
+	let uploadHref: String?
 	let browseReadlists: [Readlist]
 	/// Every collection-level action and navigable link the server advertised, in
 	/// wire order — the complete set, so the share-sheet save journey can still find
@@ -89,6 +90,7 @@ struct ReadlistPage {
 		nextIsOfflinePrefetch = next?.classes?.contains("offline-prefetch") == true
 		homeHref = links.first { $0.rel.contains("home") }?.href
 		rootHref = links.first { $0.rel.contains("root") }?.href
+		uploadHref = links.first { $0.rel.contains("upload") }?.href
 		let actionAffordances = (collection.actions ?? []).compactMap(Affordance.init(action:))
 		let linkAffordances = links.compactMap(Affordance.init(link:))
 		affordances = actionAffordances + linkAffordances
@@ -152,6 +154,8 @@ final class ReadplaceAPI {
 
 	private static let listReadTimeout: TimeInterval = 10
 
+	private static let uploadConfirmTimeout: TimeInterval = 45
+
 	// Defaults to an ephemeral configuration so the session's cookie jar is its
 	// own isolated, in-memory store rather than process-wide `HTTPCookieStorage.shared`:
 	// the session cookie minted by `bootstrapSession` must not linger in the shared
@@ -172,7 +176,7 @@ final class ReadplaceAPI {
 		// handler stays alive for the session's lifetime.
 		self.session = URLSession(
 			configuration: sessionConfiguration,
-			delegate: RedirectHeaderPreservingDelegate(),
+			delegate: RedirectHeaderPreservingDelegate(followsRedirects: true),
 			delegateQueue: nil
 		)
 		let externalConfiguration = session.configuration
@@ -487,9 +491,59 @@ final class ReadplaceAPI {
 		}
 	}
 
+	// MARK: - Uploading a file
+
+	func loadUploadEntry(href: String) async throws -> UploadEntry {
+		try await uploadAnswer(to: uploadLookup(href: href))
+	}
+
+	func stageUpload(entry: UploadEntry, fileName: String, byteLength: Int) async throws -> StagedUpload {
+		let request = try invocationRequest(for: entry.stage, fields: ["fileName": fileName, "byteLength": String(byteLength)])
+		let staged: StagedUpload = try await uploadAnswer(to: request)
+		guard staged.storage != nil else { throw APIError.decoding }
+		return staged
+	}
+
+	func confirmUpload(_ confirm: UploadConfirm) async throws -> UploadSettlement {
+		var request = URLRequest(url: try absoluteURL(confirm.href))
+		request.httpMethod = confirm.method
+		request.timeoutInterval = Self.uploadConfirmTimeout
+		return try await uploadSettlement(of: request)
+	}
+
+	func askAboutUpload(selfHref: String) async throws -> UploadSettlement {
+		try await uploadSettlement(of: uploadLookup(href: selfHref))
+	}
+
+	private func uploadLookup(href: String) throws -> URLRequest {
+		var request = URLRequest(url: try absoluteURL(href))
+		request.httpMethod = "GET"
+		request.cachePolicy = .reloadIgnoringLocalCacheData
+		return request
+	}
+
+	private func uploadSettlement(of request: URLRequest) async throws -> UploadSettlement {
+		let (data, http, _) = try await send(request, followsRedirects: false)
+		if http.statusCode == 303 { return .saved }
+		return .staged(try decodeUpload(data, http))
+	}
+
+	private func uploadAnswer<T: Decodable>(to request: URLRequest) async throws -> T {
+		let (data, http, _) = try await send(request, followsRedirects: false)
+		return try decodeUpload(data, http)
+	}
+
+	private func decodeUpload<T: Decodable>(_ data: Data, _ http: HTTPURLResponse) throws -> T {
+		if http.statusCode == 401 { throw APIError.unauthorized }
+		guard (200...299).contains(http.statusCode) else { throw UploadRefusal(status: http.statusCode, body: data) }
+		return try decodeSiren(T.self, data: data, response: http)
+	}
+
 	// MARK: - Transport
 
-	private func send(_ request: URLRequest, retryOn401: Bool = true, refreshed: OAuthService.RefreshResult? = nil) async throws -> (Data, HTTPURLResponse, [String]) {
+	private func send(
+		_ request: URLRequest, followsRedirects: Bool = true, retryOn401: Bool = true, refreshed: OAuthService.RefreshResult? = nil
+	) async throws -> (Data, HTTPURLResponse, [String]) {
 		let credentials: OAuthService.Snapshot
 		do { credentials = try await oauth.snapshot() }
 		catch OAuthError.noRefreshToken { throw APIError.noToken }
@@ -511,7 +565,7 @@ final class ReadplaceAPI {
 		authed.setValue(AppConfig.saveContinuityBackground, forHTTPHeaderField: AppConfig.saveContinuityHeader)
 		authed.setValue(await readStorefront()?.raw, forHTTPHeaderField: AppConfig.storefrontHeader)
 		authed.setValue(nativeUserAgent, forHTTPHeaderField: "User-Agent")
-		let redirects = RedirectHeaderPreservingDelegate()
+		let redirects = RedirectHeaderPreservingDelegate(followsRedirects: followsRedirects)
 		let (data, response) = try await session.data(for: authed, delegate: redirects)
 		guard let http = response as? HTTPURLResponse else { throw APIError.decoding }
 		if http.statusCode == 401 && retryOn401 {
@@ -519,7 +573,7 @@ final class ReadplaceAPI {
 			do { result = try await oauth.refresh(after: credentials) }
 			catch OAuthError.noRefreshToken { throw APIError.unauthorized }
 			try Task.checkCancellation()
-			return try await send(request, retryOn401: false, refreshed: result)
+			return try await send(request, followsRedirects: followsRedirects, retryOn401: false, refreshed: result)
 		}
 		let followed = [authed.url].compactMap { $0 } + redirects.hops + [http.url].compactMap { $0 }
 		return (data, http, followed.map(\.absoluteString))
@@ -565,7 +619,7 @@ final class ReadplaceAPI {
 		request.setValue(contentType, forHTTPHeaderField: "Content-Type")
 		var components = URLComponents()
 		components.queryItems = queryItems
-		request.httpBody = components.percentEncodedQuery.map { Data($0.utf8) }
+		request.httpBody = components.percentEncodedQuery.map { Data($0.replacingOccurrences(of: "+", with: "%2B").utf8) }
 		return request
 	}
 
@@ -634,7 +688,12 @@ final class ReadplaceAPI {
 
 private final class RedirectHeaderPreservingDelegate: NSObject, URLSessionTaskDelegate {
 	private let lock = NSLock()
+	private let followsRedirects: Bool
 	private var followedHops: [URL?] = []
+
+	init(followsRedirects: Bool) {
+		self.followsRedirects = followsRedirects
+	}
 
 	var hops: [URL] {
 		lock.lock(); defer { lock.unlock() }
@@ -648,6 +707,7 @@ private final class RedirectHeaderPreservingDelegate: NSObject, URLSessionTaskDe
 		newRequest request: URLRequest,
 		completionHandler: @escaping (URLRequest?) -> Void
 	) {
+		guard followsRedirects else { return completionHandler(nil) }
 		var followed = RedirectHeaders.preserving(from: task.originalRequest, onto: request)
 		if let original = task.originalRequest {
 			followed.cachePolicy = original.cachePolicy

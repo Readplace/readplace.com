@@ -12,7 +12,7 @@ private struct FailableDecodable<Wrapped: Decodable>: Decodable {
 	}
 }
 
-private extension KeyedDecodingContainer {
+extension KeyedDecodingContainer {
 	/// Decodes the array under `key` leniently: a missing, null, or non-array value
 	/// yields `nil`, and each element is decoded independently so a single malformed
 	/// element is dropped rather than failing the whole array. The Siren contract

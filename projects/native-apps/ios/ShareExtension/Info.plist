@@ -38,8 +38,8 @@
 			     public.file-url attachment that no dictionary key short of
 			     all-files covers, and the dictionary form hides the extension
 			     unless every attachment class is declared. The URL and text
-			     branches exclude file URLs so arbitrary non-PDF files stay
-			     unmatched, and an item must carry at least one attachment so an
+			     branches exclude file URLs,
+			     and an item must carry at least one attachment so an
 			     all-attachments-match subquery cannot pass vacuously. -->
 			<key>NSExtensionActivationRule</key>
 			<string>SUBQUERY (
@@ -58,8 +58,78 @@
             AND NOT (ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url")
         )
         OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf"
+        OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "org.idpf.epub-container"
+        OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "public.mp3"
+        OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "com.apple.m4a-audio"
+        OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "public.mpeg-4"
     ).@count == $extensionItem.attachments.@count
-).@count &gt;= 1</string>
+).@count &gt;= 1
+AND SUBQUERY (
+    extensionItems,
+    $extensionItem,
+    SUBQUERY (
+        $extensionItem.attachments,
+        $attachment,
+        (
+            ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "org.idpf.epub-container"
+            OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "public.mp3"
+            OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "com.apple.m4a-audio"
+            OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "public.mpeg-4"
+        )
+    ).@count &gt; 1
+).@count == 0
+AND SUBQUERY (
+    extensionItems,
+    $extensionItem,
+    SUBQUERY (
+        $extensionItem.attachments,
+        $attachment,
+        (
+            ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "org.idpf.epub-container"
+            OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "public.mp3"
+            OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "com.apple.m4a-audio"
+            OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "public.mpeg-4"
+        )
+    ).@count &gt; 0
+).@count &lt;= 1
+AND (
+    SUBQUERY (
+        extensionItems,
+        $extensionItem,
+        SUBQUERY (
+            $extensionItem.attachments,
+            $attachment,
+            (
+                ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "org.idpf.epub-container"
+                OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "public.mp3"
+                OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "com.apple.m4a-audio"
+                OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "public.mpeg-4"
+            )
+        ).@count &gt; 0
+    ).@count == 0
+    OR SUBQUERY (
+        extensionItems,
+        $extensionItem,
+        SUBQUERY (
+            $extensionItem.attachments,
+            $attachment,
+            NOT (
+                (
+                    ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url"
+                    AND NOT (ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url")
+                )
+                OR (
+                    ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text"
+                    AND NOT (ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url")
+                )
+                OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "org.idpf.epub-container"
+                OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "public.mp3"
+                OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "com.apple.m4a-audio"
+                OR ANY $attachment.registeredTypeIdentifiers UTI-EQUALS "public.mpeg-4"
+            )
+        ).@count &gt; 0
+    ).@count == 0
+)</string>
 		</dict>
 	</dict>
 </dict>

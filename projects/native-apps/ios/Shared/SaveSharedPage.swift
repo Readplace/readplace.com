@@ -14,6 +14,7 @@ enum SaveSharedOutcome: Equatable {
 	/// rather than telling a signed-in user they are signed out.
 	case storageUnavailable(OSStatus)
 	case noLink
+	case pdfNeedsLink
 	case noSaveAction
 	case refused([ServerMessage])
 	case dailySaveLimitReached(String)
@@ -74,7 +75,7 @@ struct SaveSharedPage {
 		case .success:
 			break
 		}
-		guard let url else { return .noLink }
+		guard let url else { return sharedPdf == nil ? .noLink : .pdfNeedsLink }
 
 		// Started before the list round trip rather than after it, so the render —
 		// the slowest leg by far — overlaps the network instead of following it.

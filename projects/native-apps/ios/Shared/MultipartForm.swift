@@ -25,7 +25,7 @@ struct MultipartForm {
 
 	var contentType: String { "multipart/form-data; boundary=\(boundary)" }
 
-	var body: Data { preamble + filePart.bytes + epilogue }
+	var body: Data { framing.preamble + filePart.bytes + framing.epilogue }
 
 	/// Writes the body around `filePart.bytes` rather than into a buffer that
 	/// duplicates them — the whole reason the body is file-backed.
@@ -33,12 +33,62 @@ struct MultipartForm {
 		FileManager.default.createFile(atPath: url.path, contents: nil)
 		let handle = try FileHandle(forWritingTo: url)
 		defer { try? handle.close() }
-		try handle.write(contentsOf: preamble)
+		try handle.write(contentsOf: framing.preamble)
 		try handle.write(contentsOf: filePart.bytes)
-		try handle.write(contentsOf: epilogue)
+		try handle.write(contentsOf: framing.epilogue)
 	}
 
-	private var preamble: Data {
+	private var framing: MultipartFraming {
+		MultipartFraming(boundary: boundary, textParts: textParts, fileFieldName: filePart.name, filename: filePart.filename)
+	}
+}
+
+struct MultipartFileForm {
+	static let chunkBytes = 1024 * 1024
+
+	let boundary: String
+	let textParts: [MultipartForm.TextPart]
+	let fileFieldName: String
+	let file: URL
+
+	var contentType: String { "multipart/form-data; boundary=\(boundary)" }
+
+	func write(to url: URL) throws {
+		let framing = MultipartFraming(boundary: boundary, textParts: textParts, fileFieldName: fileFieldName, filename: "upload")
+		do {
+			let source = try FileHandle(forReadingFrom: file)
+			defer { try? source.close() }
+			try Data().write(to: url)
+			let body = try FileHandle(forWritingTo: url)
+			defer { try? body.close() }
+			try body.write(contentsOf: framing.preamble)
+			while try copyChunk(from: source, to: body) {}
+			try body.write(contentsOf: framing.epilogue)
+		} catch {
+			try? FileManager.default.removeItem(at: url)
+			throw error
+		}
+	}
+
+	func writeOffMainActor(to url: URL) async throws { try write(to: url) }
+
+	private func copyChunk(from source: FileHandle, to body: FileHandle) throws -> Bool {
+		try Task.checkCancellation()
+		return try autoreleasepool {
+			guard let chunk = try source.read(upToCount: Self.chunkBytes), !chunk.isEmpty else { return false }
+			try body.write(contentsOf: chunk)
+			return true
+		}
+	}
+}
+
+private struct MultipartFraming {
+	let boundary: String
+	let textParts: [MultipartForm.TextPart]
+	let fileFieldName: String
+	let filename: String
+
+	var preamble: Data {
 		var data = Data()
 		for part in textParts {
 			data.append("--\(boundary)\r\n")
@@ -46,11 +96,11 @@ struct MultipartForm {
 			data.append("\(part.value)\r\n")
 		}
 		data.append("--\(boundary)\r\n")
-		data.append("Content-Disposition: form-data; name=\"\(filePart.name)\"; filename=\"\(filePart.filename)\"\r\n\r\n")
+		data.append("Content-Disposition: form-data; name=\"\(fileFieldName)\"; filename=\"\(filename)\"\r\n\r\n")
 		return data
 	}
 
-	private var epilogue: Data {
+	var epilogue: Data {
 		var data = Data()
 		data.append("\r\n")
 		data.append("--\(boundary)--\r\n")

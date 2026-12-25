@@ -1,11 +1,9 @@
-Readplace now opens your home readlist at launch, Hand Picked unless you choose another: open any readlist and set it as home from the readlist menu. Every article you save is added to Hand Picked. The list now starts with the readlist's name and description. Open All to see every save, including newsletter links and imports.
+You can now share books, audio and video to Readplace. Share an EPUB, MP3, M4A or MP4 file from Files or another app. You can close the card while it uploads. Sharing a PDF that has no web link now tells you how to save it.
 
-Cards now show where an article came from, such as the newsletter that sent it, and how to get back a link you removed.
+A card saved from an email now opens that email. Newsletters bring less clutter: Readplace skips repeated links to the same page and links to social profiles, and you can still save them by hand from the inbox.
 
-When your free trial ends, Readplace now moves you to a free plan instead of making your account read-only. You keep every article you saved and can save up to 28 new ones a day. When you reach the day's limit, sharing to Readplace says so plainly, and uploads waiting in the app try again later instead of failing. A subscription adds the Inbox, Next read, Past reads, readlist purpose filtering and Gmail.
+When you have few saves left for the day, sharing to Readplace says how many and when they reset.
 
-Highlights are easier to work with in the reader. A highlight now appears the moment you press Highlight. Tap a highlight to manage it where it sits, see its note beside it, and delete a note with its own button. On a phone, the Highlight bar sits at the bottom of the screen. When an article changes, your highlights follow the edited passage, and any we can't find again are kept and marked "Not found in this version".
+In the reader, you can share a highlight, send an article's EPUB to your Kindle or your own email, and delete an article from all your readlists at once. Long books open faster and load the next section as you scroll.
 
-You can add an article to several readlists at once and keep up to 15 readlists. You can share the original link from the reader, and report an article that looks wrong. Images keep their space while they load. Download unread waits for articles that are still being prepared, and an offline list tells you when a downloaded article has no text to read. Banners, buttons and the sign-in screen are easier to read. Deleting an article now says it leaves only that readlist. The first time you mark an article read or unread in the reader, Readplace explains that read status is shared across your readlists.
-
-On iOS 26.2 and later, Readplace asks your device for your age range once each launch. You can decline to share it. Readplace is for people 13 and over, so a younger reader sees that instead of the sign-in screen.
+You can choose Readplace's language in Account, with Australian English as a new option. By default it follows your device.

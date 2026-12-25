@@ -1,5 +1,4 @@
 import CryptoKit
-import Darwin
 import Foundation
 
 struct NativeRefreshOperation: Codable, Equatable {
@@ -24,19 +23,18 @@ struct NativeAuthRecord: Codable {
 }
 
 final class NativeAuthRecords {
-	private static let processLock = NSRecursiveLock()
 	private let storage: TokenStorage
-	private let lockURL: () throws -> URL?
+	private let lock: SharedFileLock
 
 	init(storage: TokenStorage, lockURL: @escaping () throws -> URL?) {
 		self.storage = storage
-		self.lockURL = lockURL
+		self.lock = SharedFileLock(url: lockURL, unavailable: KeychainError.write(status: errSecIO))
 	}
 
-	func read() throws -> NativeAuthRecord { try locked { try load() } }
+	func read() throws -> NativeAuthRecord { try lock.withLock { try load() } }
 
 	func update<T>(_ work: (inout NativeAuthRecord) throws -> T) throws -> T {
-		try locked {
+		try lock.withLock {
 			var record = try load()
 			let value = try work(&record)
 			let encoded = try JSONEncoder().encode(record).base64EncodedString()
@@ -96,17 +94,5 @@ final class NativeAuthRecords {
 		var record = NativeAuthRecord()
 		if let access, let refresh { record.tokens = OAuthTokens(accessToken: AccessToken(raw: access), refreshToken: RefreshToken(raw: refresh)) }
 		return record
-	}
-
-	private func locked<T>(_ work: () throws -> T) throws -> T {
-		Self.processLock.lock()
-		defer { Self.processLock.unlock() }
-		guard let url = try lockURL() else { return try work() }
-		let descriptor = open(url.path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
-		guard descriptor >= 0 else { throw KeychainError.write(status: errSecIO) }
-		defer { close(descriptor) }
-		guard flock(descriptor, LOCK_EX) == 0 else { throw KeychainError.write(status: errSecIO) }
-		defer { flock(descriptor, LOCK_UN) }
-		return try work()
 	}
 }

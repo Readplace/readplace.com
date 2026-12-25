@@ -109,6 +109,49 @@ final class ShareURLExtractorTests: XCTestCase {
 		XCTAssertNil(shared, "an item with no attachments carries no URL and no PDF")
 	}
 
+	private func fileProvider(_ typeIdentifier: String) -> NSItemProvider {
+		let provider = NSItemProvider()
+		provider.registerFileRepresentation(forTypeIdentifier: typeIdentifier, visibility: .all) { finish in
+			finish(nil, false, nil)
+			return nil
+		}
+		return provider
+	}
+
+	func testFindsEachMediaTypeByItsExactIdentifier() {
+		let types = ["org.idpf.epub-container", "public.mp3", "com.apple.m4a-audio", "public.mpeg-4"]
+		for type in types {
+			let provider = fileProvider(type)
+
+			let file = ShareURLExtractor.sharedFile(in: [item([provider])])
+
+			XCTAssertEqual(file?.typeIdentifier, type)
+			XCTAssertTrue(file?.provider === provider)
+		}
+		XCTAssertEqual(SharedFile.typeIdentifiers, types)
+	}
+
+	func testIgnoresTypesThatOnlyConformToAMediaType() {
+		let items = ["com.apple.m4v-video", "com.apple.quicktime-movie"].map { item([fileProvider($0)]) }
+
+		XCTAssertNil(ShareURLExtractor.sharedFile(in: items))
+		XCTAssertNil(ShareURLExtractor.sharedFile(in: [NSExtensionItem()]))
+	}
+
+	func testFindsTheFileBesideAWebLink() {
+		let link = urlProvider("https://example.com/book")
+		let book = fileProvider("org.idpf.epub-container")
+
+		XCTAssertTrue(ShareURLExtractor.sharedFile(in: [item([link, book])])?.provider === book)
+		XCTAssertTrue(ShareURLExtractor.sharedFile(in: [item([link]), item([book])])?.provider === book)
+	}
+
+	func testAPdfWithItsLinkHasNoSharedFile() throws {
+		let items = [item([urlProvider("https://example.com/doc.pdf"), try pdfProvider()])]
+
+		XCTAssertNil(ShareURLExtractor.sharedFile(in: items))
+	}
+
 	func testCoercesEachItemShapeAHostMayDeliver() {
 		XCTAssertEqual(ShareURLExtractor.coerceURL(from: URL(string: "https://example.com/u")! as NSURL)?.absoluteString, "https://example.com/u")
 		let data = URL(string: "https://example.com/d")!.dataRepresentation

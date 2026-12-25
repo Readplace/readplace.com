@@ -11,6 +11,7 @@ final class StubURLProtocol: URLProtocol {
 		let body: Data
 		private(set) var heldUntil: DispatchSemaphore?
 		private(set) var releases: DispatchSemaphore?
+		private(set) var answersWhenRefused = false
 		private(set) var storagePolicy: URLCache.StoragePolicy = .notAllowed
 
 		init(status: Int, headers: [String: String] = ["Content-Type": "application/vnd.siren+json"], body: Data = Data()) {
@@ -43,6 +44,12 @@ final class StubURLProtocol: URLProtocol {
 
 		static func redirect(to location: String, status: Int = 303) -> Stub {
 			Stub(status: status, headers: ["Location": location])
+		}
+
+		static func unfollowedRedirect(to location: String, status: Int = 303) -> Stub {
+			var stub = redirect(to: location, status: status)
+			stub.answersWhenRefused = true
+			return stub
 		}
 	}
 
@@ -127,7 +134,7 @@ final class StubURLProtocol: URLProtocol {
 		if (300...399).contains(stub.status), let location = stub.headers["Location"],
 			let redirectURL = URL(string: location, relativeTo: url) {
 			client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: redirectURL), redirectResponse: response)
-			return
+			guard stub.answersWhenRefused else { return }
 		}
 		client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: stub.storagePolicy)
 		if !stub.body.isEmpty { client?.urlProtocol(self, didLoad: stub.body) }
