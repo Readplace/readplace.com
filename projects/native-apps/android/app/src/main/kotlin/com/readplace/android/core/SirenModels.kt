@@ -41,6 +41,14 @@ data class SirenField(
 	val name: String,
 	val type: String?,
 	val value: String?,
+	val title: String? = null,
+	val options: List<SirenFieldOption> = emptyList(),
+)
+
+data class SirenFieldOption(
+	val value: String,
+	val title: String,
+	val selected: Boolean,
 )
 
 /**
@@ -142,9 +150,26 @@ data class CollectionReadlistEntry(
 	val rel: String,
 	val href: String,
 	val description: String? = null,
+	val plainHref: String? = null,
 	val preferences: ReadlistDestination? = null,
 	val integrations: ReadlistDestination? = null,
 	val createReadlist: ReadlistDestination? = null,
+)
+
+data class ReadlistSortEntry(
+	val label: String,
+	val rel: String,
+	val order: String,
+	val href: String,
+)
+
+data class ClearFind(val title: String, val href: String)
+
+data class FindArticles(
+	val clear: ClearFind?,
+	val clearSearch: ClearFind?,
+	val clearFilters: ClearFind?,
+	val noMatchesTitle: String?,
 )
 
 data class ReadlistDestination(val label: String, val href: String)
@@ -161,6 +186,9 @@ data class CollectionProperties(
 	val readlists: List<CollectionReadlistEntry>?,
 	val browseReadlists: List<CollectionReadlistEntry>?,
 	val hint: CollectionHint?,
+	val totalLabel: String?,
+	val sort: List<ReadlistSortEntry>?,
+	val findArticles: FindArticles?,
 )
 
 data class CollectionHint(val text: String, val linkLabel: String, val linkHref: String)
@@ -341,7 +369,20 @@ object SirenDecoding {
 	fun field(element: JsonElement): SirenField? {
 		val obj = element as? JsonObject ?: return null
 		val name = string(obj["name"]) ?: return null
-		return SirenField(name = name, type = string(obj["type"]), value = fieldValue(obj["value"]))
+		return SirenField(
+			name = name,
+			type = string(obj["type"]),
+			value = fieldValue(obj["value"]),
+			title = string(obj["title"]),
+			options = lossyList(obj["options"], ::fieldOption).orEmpty(),
+		)
+	}
+
+	private fun fieldOption(element: JsonElement): SirenFieldOption? {
+		val obj = element as? JsonObject ?: return null
+		val value = string(obj["value"]) ?: return null
+		val title = string(obj["title"]) ?: return null
+		return SirenFieldOption(value = value, title = title, selected = boolean(obj["selected"]) ?: false)
 	}
 
 	fun serverMessage(element: JsonElement): ServerMessage? {
@@ -363,7 +404,36 @@ object SirenDecoding {
 			readlists = lossyList(obj["readlists"], ::readlistEntry),
 			browseReadlists = lossyList(obj["browseReadlists"], ::readlistEntry),
 			hint = obj["hint"]?.let(::collectionHint),
+			totalLabel = (obj["total"] as? JsonObject)?.let { string(it["label"]) }?.takeIf { it.isNotBlank() },
+			sort = lossyList(obj["sort"], ::sortEntry),
+			findArticles = findArticles(obj["findArticles"]),
 		)
+	}
+
+	private fun sortEntry(element: JsonElement): ReadlistSortEntry? {
+		val obj = element as? JsonObject ?: return null
+		val label = string(obj["label"]) ?: return null
+		val rel = string(obj["rel"]) ?: return null
+		val order = string(obj["order"]) ?: return null
+		val href = string(obj["href"]) ?: return null
+		return ReadlistSortEntry(label = label, rel = rel, order = order, href = href)
+	}
+
+	private fun findArticles(element: JsonElement?): FindArticles? {
+		val obj = element as? JsonObject ?: return null
+		return FindArticles(
+			clear = clearFind(obj["clear"]),
+			clearSearch = clearFind(obj["clearSearch"]),
+			clearFilters = clearFind(obj["clearFilters"]),
+			noMatchesTitle = (obj["noMatches"] as? JsonObject)?.let { string(it["title"]) },
+		)
+	}
+
+	private fun clearFind(element: JsonElement?): ClearFind? {
+		val obj = element as? JsonObject ?: return null
+		val title = string(obj["title"]) ?: return null
+		val href = string(obj["href"]) ?: return null
+		return ClearFind(title = title, href = href)
 	}
 
 	fun collectionHint(element: JsonElement): CollectionHint? {
@@ -388,6 +458,7 @@ object SirenDecoding {
 			rel = rel,
 			href = href,
 			description = string(obj["description"]),
+			plainHref = string(obj["plainHref"]),
 			preferences = destination(obj["preferences"]),
 			integrations = destination(obj["integrations"]),
 			createReadlist = destination(obj["createReadlist"]),
@@ -618,11 +689,14 @@ data class Readlist(
 	val href: String,
 	val isCurrent: Boolean,
 	val description: String? = null,
+	val plainHref: String? = null,
 	val preferences: ReadlistDestination? = null,
 	val integrations: ReadlistDestination? = null,
 	val createReadlist: ReadlistDestination? = null,
 ) {
-	fun matches(chain: Iterable<String>): Boolean = href in chain
+	val identity: String get() = plainHref ?: href
+
+	fun matches(chain: Iterable<String>): Boolean = identity in chain
 
 	companion object {
 		fun of(entry: CollectionReadlistEntry): Readlist =
@@ -631,6 +705,7 @@ data class Readlist(
 				href = entry.href,
 				isCurrent = entry.rel == CURRENT_REL,
 				description = entry.description,
+				plainHref = entry.plainHref,
 				preferences = entry.preferences,
 				integrations = entry.integrations,
 				createReadlist = entry.createReadlist,
@@ -639,7 +714,7 @@ data class Readlist(
 }
 
 /** The `rel` the server uses to mark the tab/readlist a collection is showing. */
-private const val CURRENT_REL = "current"
+internal const val CURRENT_REL = "current"
 
 /**
  * One advertised control the client renders — either a Siren action it invokes

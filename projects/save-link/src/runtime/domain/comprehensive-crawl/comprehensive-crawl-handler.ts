@@ -274,7 +274,7 @@ export function initComprehensiveCrawlHandler(deps: {
 	): Promise<PrefetchedPdf> => {
 		const { key, ...received } = stagedPdf;
 		const buffer = await downloadStagedPdf({ key });
-		logger.info(`${logPrefix} reusing the PDF the render tier fetched`, { url, key, bytes: buffer.byteLength });
+		logger.info(`${logPrefix} reusing the staged PDF`, { url, key, bytes: buffer.byteLength });
 		return { buffer, ...received };
 	};
 

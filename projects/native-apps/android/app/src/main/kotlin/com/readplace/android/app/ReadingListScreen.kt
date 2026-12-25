@@ -27,7 +27,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -77,6 +79,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import com.readplace.android.R
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -103,7 +106,9 @@ import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.SharedArticlesDropPresentation
 import com.readplace.android.core.SirenAction
 import com.readplace.android.core.SirenLink
+import com.readplace.android.core.SortChoice
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -173,7 +178,8 @@ fun ReadingListScreen(
 	isForeground: Boolean,
 	translations: Translations,
 ) {
-	val state by viewModel.state.collectAsState()
+	val state by viewModel.state.collectAsState(Dispatchers.Main.immediate)
+	val keyboard = LocalSoftwareKeyboardController.current
 	val scope = rememberCoroutineScope()
 	val tickingNow by produceState(initialValue = now, key1 = now) {
 		while (true) {
@@ -193,6 +199,7 @@ fun ReadingListScreen(
 
 	var showingAddInstructions by remember { mutableStateOf(false) }
 	var pendingDestructive by remember { mutableStateOf<PendingDestructive?>(null) }
+	val listState = rememberLazyListState()
 	var isRefreshing by remember { mutableStateOf(false) }
 	var dropExplanation by remember { mutableStateOf<String?>(null) }
 
@@ -218,6 +225,12 @@ fun ReadingListScreen(
 		launch { viewModel.handleForeground() }
 		launch { viewModel.drainStagedUploads() }
 	}
+
+	LaunchedEffect(state.acceptedReplacements) {
+		if (state.acceptedReplacements > 0) listState.scrollToItem(0)
+	}
+
+	ListPlace(listState = listState, restored = state.restoredScroll, onRestored = viewModel::placeRestored, onMoved = viewModel::placeMoved)
 
 	/**
 	 * Routes a tapped collection control to the side effect its advertised
@@ -284,7 +297,7 @@ fun ReadingListScreen(
 							menu = state.readlistMenu,
 							setHomeTitle = state.setHomeAction?.title,
 							onSetHome = { state.setHomeAction?.let { action -> scope.launch { viewModel.invoke(action) } } },
-							onSelect = { href -> scope.launch { viewModel.select(href) } },
+							onSelect = { item -> scope.launch { viewModel.select(identity = item.identity, href = item.href) } },
 						)
 					}
 					if (state.offlineDownloadHref != null) {
@@ -322,6 +335,39 @@ fun ReadingListScreen(
 						selectedHref = state.selectedTabHref,
 						onSelect = { href -> scope.launch { viewModel.selectTab(href) } },
 					)
+				}
+				val searchField: (@Composable (Modifier) -> Unit)? = SearchControl.of(state)?.let { search ->
+					{ placed ->
+						ReadlistSearchField(
+							search = search,
+							onType = viewModel::typeSearch,
+							onSubmit = {
+								keyboard?.hide()
+								scope.launch { viewModel.submitSearch() }
+							},
+							onClearText = { scope.launch { viewModel.clearSearchText() } },
+							modifier = placed,
+						)
+					}
+				}
+				val filtersButton: (@Composable (Modifier) -> Unit)? = FiltersControl.of(state, translations)?.let { filters ->
+					{ placed ->
+						FiltersButton(
+							filters = filters,
+							onOpen = {
+								keyboard?.hide()
+								viewModel.openFilters()
+							},
+							modifier = placed,
+						)
+					}
+				}
+				if (searchField != null || filtersButton != null) FindArticlesRow(search = searchField, filters = filtersButton)
+				val body = ListBody.of(state)
+				val clear = ClearControl.of(state)
+				val onClear: () -> Unit = { scope.launch { viewModel.clearResults() } }
+				if (clear != null && body !is ListBody.NoMatch) {
+					Box(modifier = Modifier.padding(horizontal = GUTTER)) { ClearResultsLink(clear = clear, onClear = onClear) }
 				}
 				// Above the list (empty or not): the drop row shows only on the landing
 				// tab of a switchable, current readlist, so a shared article's destination
@@ -365,19 +411,21 @@ fun ReadingListScreen(
 						.fillMaxWidth()
 						.weight(1f),
 				) {
-					when {
-						state.isLoading && state.articles.isEmpty() ->
-							CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-						state.articles.isEmpty() -> EmptyState(isOffline = state.isOffline, translations = translations, modifier = Modifier.align(Alignment.Center))
-						else -> ArticleList(
+					when (body) {
+						is ListBody.NoMatch -> NoMatches(title = body.title, clear = clear, onClear = onClear)
+						ListBody.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+						ListBody.Empty -> CentredScroll { EmptyState(isOffline = state.isOffline, translations = translations) }
+						ListBody.Articles -> ArticleList(
 							state = state,
 							clock = clock,
 							onOpen = viewModel::openReader,
 							onOpenOriginal = onOpenExternally,
 							onRecover = viewModel::openUploadRecovery,
 							onActivate = ::activate,
+							onSort = { choice -> scope.launch { viewModel.selectSort(choice) } },
 							onLoadMore = viewModel::loadMore,
 							translations = translations,
+							listState = listState,
 						)
 					}
 				}
@@ -391,11 +439,25 @@ fun ReadingListScreen(
 			state.homeStatus?.let {
 				Text(text = it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 			}
+			Box(
+				modifier = Modifier
+					.size(1.dp)
+					.semantics {
+						contentDescription = state.replacementAnnouncement.orEmpty()
+						liveRegion = LiveRegionMode.Polite
+					},
+			)
 			if (messages.isNotEmpty()) {
 				Banner(
 					text = messages.joinToString(separator = "\n") { it.plainText },
 					tone = if (messages.any { it.kind == ServerMessage.Kind.ERROR }) BannerTone.ERROR else BannerTone.WARNING,
 					onDismiss = viewModel::dismissMessages,
+					modifier = bottom,
+				)
+			} else if (state.replacementFailure != null) {
+				ReplacementFailureBanner(
+					onTryAgain = { scope.launch { viewModel.retryReplacement() } },
+					onDismiss = viewModel::dismissReplacementFailure,
 					modifier = bottom,
 				)
 			} else if (errorText != null) {
@@ -469,6 +531,18 @@ fun ReadingListScreen(
 		}
 	}
 
+	state.filterDraft?.let { draft ->
+		ReadlistFilterSheet(
+			draft = draft,
+			clearTitle = state.findArticles?.clearFilters?.title,
+			canApply = state.canReplaceList,
+			onDismiss = viewModel::closeFilters,
+			onToggle = viewModel::toggleFilter,
+			onClear = { scope.launch { viewModel.clearFilters() } },
+			onApply = { scope.launch { viewModel.applyFilters(draft) } },
+		)
+	}
+
 	if (showingAddInstructions) {
 		AddLinkInstructionsSheet(onDismiss = { showingAddInstructions = false })
 	}
@@ -512,7 +586,7 @@ fun ReadingListScreen(
  * ticking an extra does.
  */
 @Composable
-private fun SharedArticlesDropRow(
+internal fun SharedArticlesDropRow(
 	drop: SharedArticlesDrop,
 	translations: Translations,
 	onToggle: (Readlist) -> Unit,
@@ -562,7 +636,7 @@ private fun SharedArticlesDropRow(
 }
 
 @Composable
-private fun OfflineDownloadRow(status: OfflineDownloadStatus, translations: Translations, onDismiss: () -> Unit, onContinue: () -> Unit) {
+internal fun OfflineDownloadRow(status: OfflineDownloadStatus, translations: Translations, onDismiss: () -> Unit, onContinue: () -> Unit) {
 	val brand = LocalBrandColors.current
 	Row(
 		modifier = Modifier
@@ -606,7 +680,7 @@ private fun ReadlistSwitcher(
 	menu: List<ReadlistMenuItem>,
 	setHomeTitle: String?,
 	onSetHome: () -> Unit,
-	onSelect: (String) -> Unit,
+	onSelect: (ReadlistMenuItem) -> Unit,
 ) {
 	var open by remember { mutableStateOf(false) }
 	IconButton(onClick = { open = true }) {
@@ -618,7 +692,7 @@ private fun ReadlistSwitcher(
 				text = { Text(text = if (item.isHome) "${item.label} · Home" else item.label) },
 				onClick = {
 					open = false
-					onSelect(item.href)
+					onSelect(item)
 				},
 				leadingIcon = {
 					Icon(
@@ -709,12 +783,12 @@ private fun TabStrip(
 	selectedHref: String?,
 	onSelect: (String) -> Unit,
 ) {
-	val filterLabel = stringResource(R.string.readlist_filter)
+	val statusLabel = stringResource(R.string.readlist_reading_status)
 	SingleChoiceSegmentedButtonRow(
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(horizontal = 16.dp, vertical = 8.dp)
-			.semantics { contentDescription = filterLabel },
+			.semantics { contentDescription = statusLabel },
 	) {
 		tabs.forEachIndexed { index, tab ->
 			SegmentedButton(
@@ -729,21 +803,28 @@ private fun TabStrip(
 }
 
 @Composable
-private fun ArticleList(
+internal fun ArticleList(
 	state: ReadingListState,
 	clock: Clock,
 	onOpen: (Article) -> Unit,
 	onOpenOriginal: (String) -> Unit,
 	onRecover: (SirenLink) -> Unit,
 	onActivate: (Affordance) -> Unit,
+	onSort: (SortChoice) -> Unit,
 	onLoadMore: suspend () -> Unit,
 	translations: Translations,
+	listState: LazyListState,
 ) {
-	LazyColumn(modifier = Modifier.fillMaxSize()) {
+	val header = ResultsHeaderPresentation.of(state = state, translations = translations)
+	LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+		header?.let { shown ->
+			item(key = "results-header") { ReadlistResultsHeader(presentation = shown, onChoose = onSort) }
+		}
+
 		itemsIndexed(state.articles, key = { _, article -> article.id }) { index, article ->
 			ArticleItem(
 				article = article,
-				edge = PanelEdge(isFirst = index == 0, isLast = index == state.articles.lastIndex),
+				edge = PanelEdge(isFirst = index == 0 && header == null, isLast = index == state.articles.lastIndex),
 				clock = clock,
 				processingReceivedAt = state.processingReceivedAt[article.id],
 				isAvailableOffline = state.isAvailableOffline(article, now = clock.instant()),
@@ -758,15 +839,7 @@ private fun ArticleList(
 
 		if (state.hasMore) {
 			item(key = "load-more") {
-				Box(
-					modifier = Modifier
-						.fillMaxWidth()
-						.padding(16.dp),
-					contentAlignment = Alignment.Center,
-				) {
-					CircularProgressIndicator()
-				}
-				LaunchedEffect(state.articles.size) { onLoadMore() }
+				ReadlistFooter(identity = state.footerIdentity, onLoadMore = onLoadMore)
 			}
 		}
 	}
@@ -908,7 +981,7 @@ private fun ArticleItem(
 	}
 }
 
-private data class PanelEdge(val isFirst: Boolean, val isLast: Boolean) {
+internal data class PanelEdge(val isFirst: Boolean, val isLast: Boolean) {
 	val rowInsets: PaddingValues
 		get() = PaddingValues(
 			start = GUTTER,
@@ -943,7 +1016,7 @@ private data class PanelEdge(val isFirst: Boolean, val isLast: Boolean) {
 	}
 }
 
-private val GUTTER = 16.dp
+internal val GUTTER = 16.dp
 
 @Composable
 private fun RowControlsTray(
@@ -1007,9 +1080,8 @@ private fun Modifier.longPressAheadOfTap(onLongPress: () -> Unit): Modifier =
 	}
 
 @Composable
-private fun EmptyState(isOffline: Boolean, translations: Translations, modifier: Modifier = Modifier) {
+private fun EmptyState(isOffline: Boolean, translations: Translations) {
 	Column(
-		modifier = modifier.padding(40.dp),
 		verticalArrangement = Arrangement.spacedBy(12.dp),
 		horizontalAlignment = Alignment.CenterHorizontally,
 	) {
@@ -1146,6 +1218,14 @@ internal object Glyph {
 	val SHARE: ImageVector = materialGlyph(
 		name = "Share",
 		pathData = "M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z",
+	)
+	val ARROW_UP: ImageVector = materialGlyph(
+		name = "ArrowUp",
+		pathData = "M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z",
+	)
+	val ARROW_DOWN: ImageVector = materialGlyph(
+		name = "ArrowDown",
+		pathData = "M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z",
 	)
 	val CHECK: ImageVector = materialGlyph(
 		name = "Check",

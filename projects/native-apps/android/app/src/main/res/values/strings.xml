@@ -10,7 +10,7 @@
   <string name="readlist_pending_cancel">Cancel</string>
   <string name="readlist_notice_ok">OK</string>
   <string name="readlist_readlists_title">Readlists</string>
-  <string name="readlist_filter">Filter</string>
+  <string name="readlist_reading_status">Reading status</string>
   <string name="readlist_empty_title">Nothing saved yet</string>
   <string name="readlist_empty_body">Open a link in any app, tap Share, and choose Readplace. Tap + for help.</string>
   <string name="readlist_dismiss">Dismiss</string>
@@ -123,7 +123,14 @@
   <string name="media_upload_status_uploading">Uploading — %1$s%% complete</string>
   <string name="media_upload_status_saved">Saved</string>
   <string name="media_upload_status_more">and %1$s more</string>
-  <string name="media_upload_try_again">Try again</string>
+  <string name="try_again">Try again</string>
+  <string name="sort_order">Sort order</string>
+  <string name="search_clear_text">Clear text</string>
+  <string name="list_updating">Updating the list</string>
+  <string name="list_filters">Filters</string>
+  <string name="list_filters_count">Filters (%1$s)</string>
+  <string name="list_filters_apply">Apply filters</string>
+  <string name="list_update_failed">Couldn’t update the list. Try again in a moment.</string>
   <string name="media_upload_progress_sizes">%1$s of %2$s</string>
   <string name="media_upload_failure_refused_fallback">Readplace didn\'t accept this file.</string>
   <string name="media_upload_failure_share_again">Readplace couldn\'t finish this upload. Share the file again.</string>
