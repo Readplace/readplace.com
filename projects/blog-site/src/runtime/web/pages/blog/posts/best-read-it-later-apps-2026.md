@@ -63,7 +63,7 @@ The part that matters most after watching Pocket and Omnivore die: the subscript
 ### Strengths
 
 - AI TL;DR summaries are included on every plan, the free one too. There is no upsell tier to reach them.
-- Readplace hosts accounts and saved articles in Sydney under the Australian Privacy Act. In Australia, Readplace may automatically [report first visits that start on the EPUB converter or its guide to Meta](/privacy#ad-measurement) for ads. You can [turn off future reports](/privacy#ad-measurement).
+- Readplace hosts accounts and saved articles in Sydney under the Australian Privacy Act. In Australia, Readplace may automatically [report first visits that start on the EPUB converter or its guide to Meta](/privacy#ad-measurement) for ads. For up to 7 days it may also report later page views in that browser while you're signed out, but not which pages. You can [turn off future reports](/privacy#ad-measurement).
 - Source-available, so you can audit the code that handles your data.
 - No card and no billing cliff: 14 days without the free plan's daily limits, then the free plan, with daily limits on new saves.
 

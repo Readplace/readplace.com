@@ -54,7 +54,7 @@ If you self-host, you have likely been burned before, because a service you reli
 - **Data export.** You can export a JSON list of every saved article at any time, even after you cancel. It carries each article's URL, title, site, excerpt, read status and dates, not the article text.
 - **Australian hosting.** Readplace stores accounts and saved articles on AWS in Sydney under Australian privacy law. Readplace sends article text to an AI provider to clean up the text and write the summary.
 - **Clear revenue model.** Subscriptions fund Readplace. Readplace has no in-app ads or venture capital.
-- **EPUB converter ads.** In Australia, Readplace may automatically [report a first visit that starts on the EPUB converter or its guide to Meta](/privacy#ad-measurement). You can [turn off sharing](/privacy#ad-measurement).
+- **EPUB converter ads.** In Australia, Readplace may automatically [report a first visit that starts on the EPUB converter or its guide to Meta](/privacy#ad-measurement). For up to 7 days it may also report later page views in that browser while you're signed out, but not which pages. You can [turn off sharing](/privacy#ad-measurement).
 
 I can't promise what a hosted service will look like in 5 years. But each of the choices above is checkable today rather than taken on faith, and together they make a hosted service as trustworthy as it can be without putting the database on your own disk.
 

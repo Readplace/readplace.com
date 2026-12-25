@@ -10,7 +10,7 @@ import { CREATE_FREE_ACCOUNT, FREE_PLAN_CLOSE, founderLine, SIGNUP_NOTE } from "
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
-	lastModified: "2026-12-22",
+	lastModified: "2026-12-25",
 	title: "Free Read-It-Later App: What the Free Plan Includes | Readplace",
 	description:
 		"Readplace is a free read-it-later app with no card and no in-app ads. See what the free plan includes, where its daily limits are, and what the paid plan adds.",
@@ -89,7 +89,7 @@ export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
 		},
 		{
 			question: "Does the free plan show ads or sell my data?",
-			answer: "No. Readplace doesn't show ads in the app or sell your data. If your first visit to Readplace starts on the EPUB converter in Australia, Readplace may automatically share that visit with Meta to measure and show ads on Facebook and Instagram. You can turn off sharing on the privacy policy page.",
+			answer: "No. Readplace doesn't show ads in the app or sell your data. If your first visit to Readplace starts on the EPUB converter or the EPUB guide in Australia, Readplace may automatically share that visit with Meta to measure and show ads on Facebook and Instagram. For up to 7 days after that visit, Readplace may also tell Meta each time you open a Readplace page while signed out, but not which page. You can turn off sharing on the privacy policy page.",
 		},
 	],
 	offer: {

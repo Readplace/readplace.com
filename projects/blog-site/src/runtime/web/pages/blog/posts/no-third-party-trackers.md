@@ -1,6 +1,6 @@
 ---
 title: "How Readplace Counts Visits and Measures EPUB Ads"
-description: "How Readplace counts visits, when it sends EPUB converter events to Meta in Australia and how to turn sharing off."
+description: "How Readplace counts visits, when it sends reports to Meta for EPUB ads in Australia and how to turn sharing off."
 excerpt: "What Readplace counts on its own servers and what it sends to Meta for EPUB ads in Australia."
 tldr: "Readplace counts visits with a salted IP hash. In Australia, it may also automatically report to Meta a first visit that starts on the EPUB converter or its guide, and that you opened more pages in the next 7 days. This can happen even if you came directly or from Google Search. You can turn off future reports on the privacy policy page."
 slug: "no-third-party-trackers"
@@ -46,7 +46,7 @@ Those cookies are first-party. Your browser sends them to Readplace.
 
 In Australia, Readplace may automatically tell Meta about your visit if the first page you open on readplace.com is the EPUB converter or [the guide to turning a web page into an EPUB](/blog/turn-a-web-page-into-an-epub?utm_source=blog-no-third-party-trackers&utm_medium=internal&utm_content=post-turn-a-web-page-into-an-epub). This applies when you open it directly, arrive from Google Search or follow a paid Readplace ad on Facebook or Instagram. Readplace uses the reports to measure those ads and show you Readplace ads again.
 
-Readplace skips this if you're signed in or it recognizes a previous visit to any page on the site. A different browser or device, or cleared or expired cookies, can make you look new.
+Readplace doesn't start reporting if you're signed in or it recognizes a previous visit to any page on the site. A different browser or device, or cleared or expired cookies, can make you look new.
 
 A first-party cookie links events for up to 7 days from that visit. Readplace may report the visit, when an EPUB is ready, when it sends the file to your browser and when you create an account. It reports each of those at most once. While you're signed out, it may also report that you opened another page, giving only the home page's address, not which page it was.
 

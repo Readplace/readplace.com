@@ -1076,7 +1076,7 @@ export function createApp(dependencies: AppDependencies): Express {
 		/** Blog URLs live in the blog's own sitemap at /blog/sitemap.xml
 		 * (advertised in robots.txt), since the blog is a separate deployable. */
 		const pages: { loc: string; priority: string; changefreq: string; lastmod: string }[] = [
-			{ loc: "/", priority: "1.0", changefreq: "weekly", lastmod: "2026-11-19" },
+			{ loc: "/", priority: "1.0", changefreq: "weekly", lastmod: "2026-12-25" },
 			{ loc: "/install", priority: "0.8", changefreq: "monthly", lastmod: "2026-09-11" },
 			{ loc: "/import", priority: "0.8", changefreq: "monthly", lastmod: "2026-10-13" },
 			{ loc: "/mcp", priority: "0.8", changefreq: "monthly", lastmod: "2026-09-12" },
@@ -1088,8 +1088,8 @@ export function createApp(dependencies: AppDependencies): Express {
 			})),
 			{ loc: "/embed/", priority: "0.5", changefreq: "monthly", lastmod: "2026-09-24" },
 			{ loc: "/login", priority: "0.5", changefreq: "yearly", lastmod: "2026-03-01" },
-			{ loc: "/llms.txt", priority: "0.3", changefreq: "monthly", lastmod: "2026-11-19" },
-			{ loc: "/llms-full.txt", priority: "0.3", changefreq: "monthly", lastmod: "2026-11-19" },
+			{ loc: "/llms.txt", priority: "0.3", changefreq: "monthly", lastmod: "2026-12-25" },
+			{ loc: "/llms-full.txt", priority: "0.3", changefreq: "monthly", lastmod: "2026-12-25" },
 			{ loc: "/auth.md", priority: "0.3", changefreq: "monthly", lastmod: "2026-08-05" },
 		];
 

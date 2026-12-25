@@ -316,7 +316,7 @@ export function homeContent() {
 				{
 					question: "Where does my data live?",
 					answer:
-						"Accounts and saved articles are stored on AWS in Sydney, under the Australian Privacy Act. Article text is sent to an AI provider to write summaries. In Australia, Readplace may automatically tell Meta about a first visit to Readplace that starts on the EPUB converter. Meta may process those reports overseas. You can turn off sharing on the privacy policy page.",
+						"Accounts and saved articles are stored on AWS in Sydney, under the Australian Privacy Act. Article text is sent to an AI provider to write summaries. In Australia, Readplace may automatically tell Meta about a first visit to Readplace that starts on the EPUB converter or the EPUB guide. For up to 7 days after that visit, Readplace may also tell Meta each time you open a Readplace page while signed out, but not which page. Meta may process those reports overseas. You can turn off sharing on the privacy policy page.",
 				},
 				{
 					question: "Who runs Readplace?",
