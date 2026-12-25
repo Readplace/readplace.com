@@ -5,7 +5,7 @@ excerpt: "Ask Claude, ChatGPT or Perplexity to keep an article, and it lands in 
 tldr: "Readplace runs an MCP server at `readplace.com/mcp`. Connect Claude, ChatGPT, Perplexity, or another MCP client and your assistant can save pages and read your list back. `save_link` adds a page to your readlist. `list_readlist_articles` reads back what you have saved. You approve a one-time OAuth login, so the assistant acts on your account without holding your password. The step-by-step for each client lives at [readplace.com/mcp](https://readplace.com/mcp)."
 slug: "save-articles-with-your-ai-assistant"
 date: "2026-06-16"
-lastModified: "2026-10-01"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "MCP server, Model Context Protocol, Claude MCP, ChatGPT MCP, Perplexity MCP, read it later MCP, save articles AI assistant, AI readlist, save_link tool, OAuth MCP, Readplace MCP"
 tags: ["changelog"]
@@ -28,7 +28,7 @@ Connecting an assistant should not hand over your password. It does not here. Re
 
 ## How to connect
 
-Each assistant has its own connector settings, but the shape is the same everywhere: paste the Readplace server URL, choose OAuth, and approve the login. ChatGPT has a shorter route now, because [Readplace is an official ChatGPT plugin](/blog/connect-chatgpt-in-one-click?utm_source=blog-save-articles-with-your-ai-assistant&utm_medium=internal&utm_content=post-connect-chatgpt-in-one-click) and adding it takes an Add button and one sign-in. The full walkthrough for Claude, ChatGPT, Perplexity, and developer tools like Claude Code, Cursor, and VS Code lives on one page: **[readplace.com/mcp](https://readplace.com/mcp)**. It is the canonical guide, so it stays current as each client evolves.
+Each assistant has its own connector settings, but the shape is mostly the same: paste the Readplace server URL, choose OAuth, and approve the login. ChatGPT has a shorter route now, because [Readplace is an official ChatGPT plugin](/blog/connect-chatgpt-in-one-click?utm_source=blog-save-articles-with-your-ai-assistant&utm_medium=internal&utm_content=post-connect-chatgpt-in-one-click) and adding it takes an Add button and one sign-in. Claude has one too: open Readplace in [its connector directory](https://claude.ai/directory/readplace), choose Connect, and sign in. The full walkthrough for Claude, ChatGPT, Perplexity, and developer tools like Claude Code, Cursor, and VS Code lives on one page: **[readplace.com/mcp](https://readplace.com/mcp)**. It is the canonical guide, so it stays current as each client evolves.
 
 ## Why this helps you
 

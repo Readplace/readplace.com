@@ -1,11 +1,11 @@
 ---
 title: "You're Subscribed to 30 Newsletters. You Read 3."
 description: "Most developers subscribe to far more newsletters than they read. The problem isn't the newsletters. It's the lack of a system to extract the few links worth reading from each one."
-excerpt: "Each issue carries 10 to 15 links, and in a typical week only 2 or 3 of them touch the work at hand."
-tldr: "You subscribe to dozens of newsletters and read almost none. The fix is plumbing, not discipline. Route the links into a read-it-later app, triage them with summaries, and archive the email. Each issue then costs about 30 seconds of triage instead of a low background guilt. Readplace automates this with a forwarding address per newsletter, so the article links in each issue land in your reading list with AI summaries."
+excerpt: "An issue can carry more than 60 links, and in a typical week only 2 or 3 touch the work at hand."
+tldr: "You subscribe to dozens of newsletters and read almost none. The fix is plumbing, not discipline. Route the links into a read-it-later app, triage them with summaries, and archive the email. Each issue then costs about 30 seconds of triage instead of a low background guilt. On the paid plan, Readplace automates this with a forwarding address per newsletter, so the article links in each issue land in your reading list with AI summaries."
 slug: "newsletter-overload"
 date: "2026-04-06"
-lastModified: "2026-10-01"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "newsletter overload, developer newsletters, read it later, email newsletters, reading system"
 ---
@@ -32,7 +32,7 @@ Run that small loop across 10 or 15 subscriptions at once and you've built a low
 
 The people curating JavaScript Weekly or TLDR filter through hundreds of links every week and ship you the survivors. That's real editorial work, and the quality is genuinely there once you open an issue.
 
-But a single issue still carries 10 to 15 links, and in a typical week only 2 or 3 of those touch what you're actually building.
+But a single issue still carries anywhere from a dozen links to more than 60, and in a typical week only 2 or 3 of those touch what you're actually building.
 
 The rest are fine. They're just not worth your attention this week, and that's a hard thing to admit one link at a time.
 
@@ -56,7 +56,7 @@ That turns a stack of newsletters into a curated feed you chose. Each issue cost
 
 ## One address per newsletter
 
-Readplace automates the funnel step with a forwarding address for each newsletter, shaped like tldr-a7b2c9@read.place. You subscribe with that address, or forward the issues you already get to it. An account holds up to 25 of them.
+Readplace automates the funnel step with a forwarding address for each newsletter, shaped like tldr-a7b2c9@read.place. You subscribe with that address, or forward the issues you already get to it. The addresses are part of the paid plan, which every new account has for its first 14 days, and an account holds up to 25 of them.
 
 When an issue arrives, Readplace pulls out the links and sets aside unsubscribe and confirm links without opening them. A pass keeps the articles and drops the ads, menus and footers. Each article saves to your reading list with an AI summary, ready to triage.
 

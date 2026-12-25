@@ -5,6 +5,7 @@ excerpt: "One choice per newsletter now decides what the AI checks: the issue, t
 tldr: "Every newsletter used to get the same reading from Smart Readlists: each link checked against your readlist purposes, even from a sender set to \"The issue itself\". The What to save choice on each Gmail sender now decides what Readplace checks. Set a sender to \"The issue itself\" and the issue is checked while its links stay unread, \"The articles it links to\" keeps the link checking senders have today, and \"Both\" checks the two together. An essay newsletter can land in a Smart Readlist as itself now, and an email snapshotted before the change finishes under the rule it started with."
 slug: "smart-readlists-stop-reading-links-you-didnt-ask-for"
 date: "2026-12-10"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "newsletter links opt in, choose what ai reads from newsletters, save newsletter issue only, gmail newsletters read it later, smart readlists gmail senders, control newsletter link saving, ai newsletter filter, readplace"
 ---
@@ -43,6 +44,6 @@ Senders need no revisiting either. A sender set to "The articles it links to" be
 
 ## One row per newsletter
 
-The question sits on the Gmail page, one row per sender, under the words What to save. [Connecting Gmail](/blog/introducing-gmail-integration?utm_source=blog-smart-readlists-stop-reading-links-you-didnt-ask-for&utm_medium=internal&utm_content=post-introducing-gmail-integration) lists the mailbox's newsletters with the question waiting on each, and Gmail, like Smart Readlists, runs on the paid plan.
+The Gmail page has one row per sender, and Edit on a row opens the question, under the words What to save. [Connecting Gmail](/blog/introducing-gmail-integration?utm_source=blog-smart-readlists-stop-reading-links-you-didnt-ask-for&utm_medium=internal&utm_content=post-introducing-gmail-integration) lists the mailbox's newsletters to tick, with the question asked once for the ones you add, and Gmail, like Smart Readlists, runs on the paid plan.
 
 Each sender in an account at [readplace.com](/?utm_source=blog-smart-readlists-stop-reading-links-you-didnt-ask-for&utm_medium=internal&utm_content=home) already holds an answer. What your Smart Readlists read from that newsletter is now exactly what it says.

@@ -75,6 +75,7 @@ import { computeReadlistCardEtag } from "./readlist-card/readlist-card.etag";
 import { etagMatches } from "@packages/web-shell";
 import { readerMarkStatusConfirm } from "../reader/reader.component";
 import { safeReturnPath } from "../../shared/safe-return-path";
+import { returnInReadingSection } from "./reading-section";
 import { readlistQueryKeyOf } from "../../onboarding/native-client";
 import { appBackLink } from "../../shared/native-app-links";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
@@ -130,8 +131,10 @@ export function initReadlistCardRoutes(
 			findArticles: findArticlesOf(req.query),
 		})}`;
 
-	const filedLanding = (returnTo: unknown, slugs: readonly ReadlistSlug[]): string => {
-		const landing = new URL(safeReturnPath(returnTo), deps.appOrigin);
+	const returnPathOf = (req: Request): string => returnInReadingSection(req, safeReturnPath(req.body?.returnTo));
+
+	const filedLanding = (returnPath: string, slugs: readonly ReadlistSlug[]): string => {
+		const landing = new URL(returnPath, deps.appOrigin);
 		for (const slug of slugs) landing.searchParams.append(FILED_READLIST_PARAM, slug);
 		return `${landing.pathname}${landing.search}`;
 	};
@@ -502,7 +505,7 @@ export function initReadlistCardRoutes(
 					if (outcome === "assigned") filed.push(target);
 				}
 				if (req.get("HX-Request") === "true" && req.query.swap === "filing") {
-					const returnPath = safeReturnPath(req.body.returnTo);
+					const returnPath = returnPathOf(req);
 					const returnQuery = new URL(returnPath, deps.appOrigin).searchParams;
 					const appSurface =
 						isNativeClient(req) ||
@@ -544,11 +547,11 @@ export function initReadlistCardRoutes(
 					return;
 				}
 				if (filed.length > 0) {
-					res.redirect(303, filedLanding(req.body.returnTo, filed));
+					res.redirect(303, filedLanding(returnPathOf(req), filed));
 					return;
 				}
 			}
-			res.redirect(303, safeReturnPath(req.body.returnTo));
+			res.redirect(303, returnPathOf(req));
 		},
 	);
 
@@ -563,7 +566,7 @@ export function initReadlistCardRoutes(
 				res.status(404).type("html").send("");
 				return;
 			}
-			const returnTo = safeReturnPath(req.body?.returnTo);
+			const returnTo = returnPathOf(req);
 			const land = (landing: { path: string; scroll: HxLocationScroll }): void =>
 				answerReadlistNaming(req, res, {
 					dialogId: READER_READLIST_CREATE_POPOVER_ID,
@@ -642,7 +645,7 @@ export function initReadlistCardRoutes(
 				else if (slug !== DEFAULT_READLIST_SLUG) await deleteArticleFromReadlistFor(slug)({ articleId: parsedId.data, userId });
 			}
 		}
-		res.redirect(303, safeReturnPath(req.body.returnTo));
+		res.redirect(303, returnPathOf(req));
 	});
 
 	router.post(

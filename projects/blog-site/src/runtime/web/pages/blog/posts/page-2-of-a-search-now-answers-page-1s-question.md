@@ -5,6 +5,7 @@ excerpt: "A date filter drifts while its result is paged. Every page of a search
 tldr: "Paging a search for articles saved this week races the clock: measured fresh on every page, the 7-day edge moves between page 1 and page 2, and a row near the boundary can drop out of the answer unseen or turn up twice. The find-articles search on Readplace's hypermedia API now stamps a dated result with the request time, floored to the minute, and the previous, next and numbered page links carry that instant, so every page measures its windows from the same moment. Switching tab or sort, clearing the search or acting on a row starts a fresh question from now, a kept link to a page past the end lands on the last page of matches, and result pages revalidate by ETag instead of being held for an hour."
 slug: "page-2-of-a-search-now-answers-page-1s-question"
 date: "2026-12-17"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "stable pagination, search results skip items when paging, date filter pagination, paginate filtered results, read it later api, hypermedia api pagination, siren api, readplace api, readplace"
 ---
@@ -37,7 +38,7 @@ Bulk actions have held this line for a while. A confirmed selection runs as a jo
 
 The stamp is dropped on purpose at every exit. Switching tab or sort, clearing the search, moving to another readlist and acting on a row each leave `at` out, so the next question starts from a fresh now. A stamp from the future, or one that doesn't parse, is ignored the same way. An old instant lives only as long as the result it belongs to.
 
-The floor to the minute serves the cache. A result page answers with an ETag and an instruction not to reuse it unchecked, so a client coming back asks whether its copy still holds instead of fetching the rows again. 2 searches in the same minute carry the same stamp and name the same address, which is what makes that check land. A plain listing with no search applied keeps its hour of reuse.
+The floor to the minute serves the cache. A result page answers with an ETag and an instruction not to reuse it unchecked, so a client coming back asks whether its copy still holds instead of fetching the rows again. 2 searches in the same minute carry the same stamp and name the same address, which is what makes that check land. In the iOS and Android apps, a plain listing with no search applied keeps its hour of reuse.
 
 ## The edges kept their contract
 

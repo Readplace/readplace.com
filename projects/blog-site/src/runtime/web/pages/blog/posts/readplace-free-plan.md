@@ -5,6 +5,7 @@ excerpt: "An account is free with no card. New saves have daily limits, and the 
 tldr: "An account that stops paying keeps saving now, where it used to go read-only once its first 14 days ended. Readplace's free plan asks for no card, opens every saved article with no limit, and caps new saves, OCR pages, book uploads, AI assistant tool calls and exports per day. The paid plan lifts those limits and adds the Inbox, Next read, Past reads, readlist purpose filtering and Gmail."
 slug: "readplace-free-plan"
 date: "2026-11-19"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "free read it later app, free read-it-later app, readplace free plan, free Pocket alternative"
 ---
@@ -33,7 +34,7 @@ An import larger than a day's allowance keeps its review. The links over the lim
 
 ## 5 features stay on the paid plan
 
-The paid plan lifts those daily limits and adds the Inbox with its newsletter addresses, Next read, Past reads, readlist purpose filtering and Gmail. Every new account has it for its first 14 days, with no card asked for. After that, the account stays on the free plan unless it upgrades. [The paid plan and its prices](/#pricing) are on the home page.
+The paid plan lifts those daily limits and adds the Inbox with its newsletter addresses, Next read, Past reads, readlist purpose filtering and Gmail. Every new account has it for its first 14 days, all but Gmail, with no card asked for. After that, the account stays on the free plan unless it upgrades. [The paid plan and its prices](/#pricing) are on the home page.
 
 ## The limits, line by line
 

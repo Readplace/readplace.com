@@ -50,6 +50,13 @@ export interface HighlightFormScope {
 	surface: LinkParams;
 }
 
+export function highlightScopeInSection({ scope, section }: { scope: HighlightFormScope; section: number }): HighlightFormScope {
+	return {
+		...scope,
+		readlist: [...scope.readlist.filter(([name]) => name !== "section"), ["section", String(section)]],
+	};
+}
+
 export type HighlightFormTarget = { kind: "server"; scope: HighlightFormScope } | { kind: "local" };
 
 export function highlightFormUrl(input: {

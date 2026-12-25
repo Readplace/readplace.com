@@ -1,10 +1,11 @@
 ---
 title: "Turn a Disabled Newsletter Address Back On"
-description: "Switch a noisy newsletter address off in Readplace, then turn it back on whenever you want it, the same address, so every subscription pointing at it keeps landing in your readlist. Disabling used to be a one-way door: re-creating the address by name minted a different one and your newsletters broke with nothing to warn you. Every disabled address now carries an Enable button that brings the exact one back to life."
+description: "Switch a noisy newsletter address off in Readplace, then turn the same one back on with the paid plan, so every subscription pointing at it works again."
 excerpt: "6 random characters at the end of each address used to make a disabled one gone for good."
-tldr: "Switching a newsletter address off in Readplace used to be a one-way door. There was no switching it back on. Now every disabled address carries an Enable button that brings back the exact address you had, so the subscriptions pointing at it start landing in your readlist again. The address is never deleted when you turn it off, because a forwarding address later handed to someone else could leak your mail into a stranger's readlist, so Readplace keeps it, off but still yours. The catch was getting it back: re-creating the address by name minted a different one, and every subscription still aimed at the old address went quiet with nothing to warn you. Press Enable and the same address is live again, down to the last character, without opening a single newsletter's settings. Two limits worth knowing: you can keep 25 live addresses at once, so at the cap you switch one off before turning another on, and you can only bring back an address that's yours."
+tldr: "Switching a newsletter address off in Readplace used to be a one-way door. There was no switching it back on. Now, on the paid plan, every disabled address carries an Enable button that brings back the exact address you had, so the subscriptions pointing at it start landing in your readlist again. The address is never deleted when you turn it off, because a forwarding address later handed to someone else could leak your mail into a stranger's readlist, so Readplace keeps it, off but still yours. The catch was getting it back: re-creating the address by name minted a different one, and every subscription still aimed at the old address went quiet with nothing to warn you. Press Enable and the same address is live again, down to the last character, without opening a single newsletter's settings. Two limits worth knowing: you can keep 25 live addresses at once, so at the cap you switch one off before turning another on, and you can only bring back an address that's yours."
 slug: "re-enable-a-disabled-newsletter-address"
 date: "2026-08-02"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "re-enable disabled email address, reactivate newsletter forwarding address, turn a newsletter email back on, disposable email you can re-enable, per-newsletter email alias read it later, undo disabling an inbox email, recover a disabled forwarding address, forward newsletters to read later, newsletter inbox reader, read it later newsletter address"
 ---
@@ -33,7 +34,7 @@ A per-newsletter address is [disposable](/view/en.wikipedia.org/wiki/Disposable_
 
 ## The button in the collapsed list
 
-Disabled addresses now gather in a collapsed group under the active ones, each with an Enable button beside it. Press it and the marker clears. The address is live again, the same string down to the last character, and the receive path starts delivering to it the instant it flips. The subscriptions that were quietly failing land in your readlist again, and you never opened the newsletter's settings.
+Disabled addresses now gather in a collapsed group under the active ones, and on the paid plan each has an Enable button beside it. Press it and the marker clears. The address is live again, the same string down to the last character, and the receive path starts delivering to it the instant it flips. The subscriptions that were quietly failing land in your readlist again, and you never opened the newsletter's settings.
 
 > **The address that comes back is the one you lost, not a fresh one wearing its name.**
 
@@ -45,4 +46,4 @@ The second limit is ownership. Enabling confirms the address is yours before it 
 
 Disabling a forwarding address and deleting it look the same from where you stand. The mail stops either way. The difference is whether the switch keeps a way back, and now it does.
 
-If a newsletter you cut still has a disabled address waiting in that collapsed list, open [your inbox addresses](/newsletters/custom-emails?utm_source=blog-re-enable-a-disabled-newsletter-address&utm_medium=internal&utm_content=inbox-addresses) and turn it on. If you've never handed a newsletter an address of its own, [readplace.com](/?utm_source=blog-re-enable-a-disabled-newsletter-address&utm_medium=internal&utm_content=home) is where you make the first one.
+If a newsletter you cut still has a disabled address waiting in that collapsed list, open [your inbox addresses](/newsletters/custom-emails?utm_source=blog-re-enable-a-disabled-newsletter-address&utm_medium=internal&utm_content=inbox-addresses) and turn it on. If you've never handed a newsletter an address of its own, [readplace.com](/?utm_source=blog-re-enable-a-disabled-newsletter-address&utm_medium=internal&utm_content=home) is where you make the first one, on the paid plan or in a new account's first 14 days.

@@ -1,11 +1,11 @@
 ---
 title: "Readplace vs Readwise Reader"
 description: "A fair look at two read-it-later apps with AI. Where Readwise wins, where Readplace wins, and how to pick the right one for you."
-excerpt: "Readwise Reader costs $119.88 a year and does more, so the question is which extras get used."
-tldr: "Readwise Reader ($119.88/year) has the deeper feature set: Ghostreader AI, highlight sync to Obsidian/Notion/Logseq, RSS, a newsletter inbox, PDF and EPUB uploads, YouTube transcripts, podcasts, and listening. Readplace is simpler, with AI TL;DR summaries, OCR for scanned PDFs, an address per newsletter, EPUB download and upload, transcripts of uploaded audio and video, Australian hosting, and source-available code. Pick Readwise if you need highlighting that syncs into a note-taking tool, RSS, YouTube, or listening. Pick Readplace if you want AI summaries and privacy at a lower price."
+excerpt: "Readwise's full plan costs $119.88 a year and does more, so the question is which extras get used."
+tldr: "Readwise Reader ($119.88/year with Highlights) has the deeper feature set: Ghostreader AI, highlight sync to Obsidian/Notion/Logseq, RSS, a newsletter inbox, PDF and EPUB uploads, YouTube transcripts, podcasts, and listening. Readplace is simpler, with AI TL;DR summaries, OCR for scanned PDFs, an address per newsletter, EPUB download and upload, transcripts of uploaded audio and video, Australian hosting, and source-available code. Pick Readwise if you need highlighting that syncs into a note-taking tool, RSS, YouTube transcripts, or listening. Pick Readplace if you want AI summaries and privacy at a lower price."
 slug: "readplace-vs-readwise-reader"
 date: "2026-04-06"
-lastModified: "2026-12-24"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "readplace vs readwise, read it later app, read it later AI"
 ---
@@ -22,17 +22,17 @@ I've tried to be fair anyway. Readwise is a good product, and where it's the bet
 
 | | Readplace | Readwise Reader |
 |---|---|---|
-| **Price** | [Plans on the home page](/?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=pricing#pricing) | $119.88/yr ($9.99/mo billed annually, $12.99 month to month) |
+| **Price** | [Plans on the home page](/?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=pricing#pricing) | $119.88/yr with Highlights ($9.99/mo billed annually, $12.99 month to month). Reader alone is $95.88/yr |
 | **AI summaries** | Global TL;DR (included) | Ghostreader (inline AI, Q&A, more advanced) |
-| **Highlights** | One colour, a note on each, no sync | Full highlighting with sync to Obsidian, Notion, Logseq |
+| **Highlights** | One colour, a note on each, copied into Obsidian with the article | Full highlighting with sync to Obsidian, Notion, Logseq |
 | **RSS reader** | No | Yes, built in |
 | **Newsletter inbox** | A forwarding address per newsletter, article links saved. A Gmail sender can save the whole issue | Dedicated email address |
 | **PDFs** | Link, extension or iPhone share sheet, scans read by OCR | Upload, up to 500 MB |
-| **EPUB** | Download any article as an EPUB, or upload your own, DRM-free, up to 200 MB | Upload EPUB books |
-| **Video** | With an account, upload an MP4 or M4V, up to 2 GB, read as a timestamped transcript. No YouTube | YouTube with a highlightable transcript |
-| **Podcasts** | Upload an episode's MP3, M4A or M4B, up to 256 MB, read as a timestamped transcript. No subscriptions | Episodes from Spotify, Overcast and Apple Podcasts |
+| **EPUB** | Download any web article as an EPUB, or upload your own, DRM-free, up to 200 MB | Upload EPUB books |
+| **Video** | With an account, upload an MP4 or M4V, up to 2 GB and 20 minutes a day, read as a timestamped transcript. No YouTube transcripts | YouTube with a highlightable transcript |
+| **Podcasts** | Upload an episode's MP3, M4A or M4B, up to 256 MB and 20 minutes a day, read as a timestamped transcript. No subscriptions | Episodes from Spotify, Overcast and Apple Podcasts |
 | **Listening** | No | Yes, AI voices |
-| **E-reader** | EPUB download, moved to the device by hand | Sends documents to a Kindle |
+| **E-reader** | Send to Kindle emails an article's EPUB. For a Kobo, an EPUB download moved by hand | Sends documents to a Kindle |
 | **Reader view** | Yes | Yes |
 | **Privacy** | Hosted in Sydney, AU. Australian Privacy Act | US-based |
 | **Source code** | source-available | Proprietary |
@@ -42,15 +42,15 @@ I've tried to be fair anyway. Readwise is a good product, and where it's the bet
 
 *Updated 2026-11-15: the Video and Podcasts rows. Readplace turns an uploaded MP4, MP3 or M4A into a timestamped transcript.*
 
-*Updated 2026-12-24: the Video and Podcasts rows. Readplace also takes an uploaded M4V or M4B.*
+*Updated 2026-12-25: the Price, Highlights, EPUB, Video, Podcasts and E-reader rows. Reader has a cheaper plan without Highlights, Readplace can email an EPUB to a Kindle, and it also takes an uploaded M4V or M4B.*
 
 For the short version, [the Readwise Reader alternative page](/readwise-reader-alternative?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=readwise-reader-alternative) lists the gaps. This post keeps the reasoning behind each row.
 
 ## Price
 
-Readwise Reader costs $119.88/year. [The Readwise Reader pricing post](/blog/readwise-reader-pricing) breaks that down plan by plan, with the trial and the discounts. Readplace lists its current plans in the [pricing section of the home page](/?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=pricing#pricing).
+Readwise Reader costs $119.88/year with Highlights, or $95.88/year on its own. [The Readwise Reader pricing post](/blog/readwise-reader-pricing) breaks that down plan by plan, with the trial and the discounts. Readplace lists its current plans in the [pricing section of the home page](/?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=pricing#pricing).
 
-Both include their AI features in that base price, with no add-ons and no usage caps to watch.
+Both include AI summaries of what you save in that base price. Readwise's automatic feed summaries and stronger AI models need your own OpenAI key, which OpenAI bills.
 
 Readwise's price is fair for the breadth you get, because it does more.
 
@@ -76,9 +76,9 @@ Readwise was built around highlighting from the start.
 
 You can highlight passages, tag them, and review them later with spaced repetition, and you can sync those highlights and notes straight into Obsidian, Notion, and Logseq so they land in the tool where you already think.
 
-> **Highlighting that syncs into your notes is the one axis where Readwise is clearly ahead of Readplace.**
+> **Highlighting that syncs into your notes is the axis where Readwise is furthest ahead of Readplace.**
 
-Readplace highlights in one colour, with a note on each, but nothing syncs to a note-taking tool. If deep highlighting with Obsidian sync is part of how you read today, Readwise is the better choice.
+Readplace highlights in one colour, with a note on each. Its Obsidian plugin copies them in with the article, but a new highlight alone doesn't update a note already there, and nothing syncs to Notion or Logseq. If deep highlighting with Obsidian sync is part of how you read today, Readwise is the better choice.
 
 ## RSS
 
@@ -92,7 +92,7 @@ Readwise gives you a dedicated email address for newsletters. Subscribe to anyth
 
 Readplace takes a different route.
 
-Readplace gives each newsletter its own forwarding address, shaped like tldr-a7b2c9@read.place, and an account holds up to 25 of them. When an issue arrives, Readplace pulls out the article links, sets aside unsubscribe and confirm links without opening them, and saves the articles to your readlist with a summary. An address doesn't save the email itself. A newsletter [connected through Gmail](/blog/introducing-gmail-integration?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=post-introducing-gmail-integration) can, and each mapped sender saves the issue as one article, the articles it links to, or both. [How an issue gets sorted](/blog/save-newsletter-links-to-your-readlist?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=post-save-newsletter-links-to-your-readlist).
+On a paid plan, Readplace gives each newsletter its own forwarding address, shaped like tldr-a7b2c9@read.place, and an account holds up to 25 of them. When an issue arrives, Readplace pulls out the article links, sets aside unsubscribe and confirm links without opening them, and saves the articles to your readlist with a summary. An address doesn't save the email itself. A newsletter [connected through Gmail](/blog/introducing-gmail-integration?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=post-introducing-gmail-integration) can, and each mapped sender saves the issue as one article, the articles it links to, or both. [How an issue gets sorted](/blog/save-newsletter-links-to-your-readlist?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=post-save-newsletter-links-to-your-readlist).
 
 So the split is narrower than it looks. Readwise keeps the whole issue. Readplace keeps the articles an issue points to, and through Gmail it can keep the whole issue too.
 
@@ -104,7 +104,7 @@ Both apps handle this well, and it's where they look most alike. Save a page and
 
 Readplace stores accounts and saved articles on AWS in Sydney, Australia, under the Australian Privacy Act. Readplace sends article text to an AI provider to clean up the text and write the summary.
 
-Readwise is a US-based company. It doesn't publicly document where its servers sit, and US data privacy laws apply to what you save there.
+Readwise is a US-based company. Its privacy policy says it may store your data in the United States and other countries, and US data privacy laws apply to what you save there.
 
 Whether this axis matters depends entirely on you. If you care about where your data lives and which jurisdiction governs it, this is a real difference between the two. If jurisdiction isn't something you weigh, it won't move your decision either way.
 
@@ -139,7 +139,7 @@ Fewer features also means less to learn and less to get in your way. If you want
 
 ## Where the gap stands
 
-Readwise Reader does more than Readplace on most rows of the table above. Highlight sync, RSS, YouTube, podcast subscriptions and listening all live in Reader and not in Readplace.
+Readwise Reader does more than Readplace on most rows of the table above. Full highlight sync, RSS, YouTube transcripts, podcast subscriptions and listening all live in Reader and not in Readplace.
 
 Readplace covers a narrower job. It saves articles, PDFs and newsletter links, puts a TL;DR on top of each, and keeps them readable if the subscription ends.
 

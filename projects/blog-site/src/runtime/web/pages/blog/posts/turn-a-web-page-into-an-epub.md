@@ -1,11 +1,11 @@
 ---
 title: "How to turn a web page into an EPUB: 6 ways compared"
-description: "6 ways to turn a web page into an EPUB, run on the same 3 pages: what each needs installed, what it costs, and where it loses images or text."
+description: "6 ways to turn a web page into an EPUB, 3 of them run on the same 3 pages: what each needs installed, what it costs, and where it loses images or text."
 excerpt: "3 converters ran on the same 3 pages. None kept a NASA article's 22 figures."
 tldr: "Pasting the link into a tool that pulls out the article and writes the file is the quickest way to get a web page onto an e-reader. Readplace makes one such tool, and this page compares it with EpubPress, dotEPUB, percollate, Calibre and Push to Kindle on what each needs installed, what it costs, and where it fails. Readplace, percollate and Calibre ran on the same 3 public pages: all 3 finished, the 2 article extractors cut the opening section of an MDN guide, and none of the files held a NASA article's 22 figures. Readplace can bind up to 10 links into one book. EpubPress takes up to 50."
 slug: "turn-a-web-page-into-an-epub"
 date: "2026-11-29"
-lastModified: "2026-12-23"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "how to turn a web page into an epub, save webpage as epub, convert webpage to epub, turn website into epub, how to make epub file from website, webpage to epub tool, EpubPress, dotEPUB, percollate, Calibre html to epub, Push to Kindle"
 ---
@@ -42,14 +42,14 @@ A page behind a login has no reader text, so it has no EPUB either. The download
 
 | Method | Needs installed | Cost and caps | Images | Long pages | Where it fails | Tested here |
 |---|---|---|---|---|---|---|
-| **Readplace** | Nothing, it runs on a web page | Free, no signup, up to 10 links per book | In the file, up to 3.5 MB shared by all images | Whole on Wikipedia, but the MDN guide lost its opening section | No file for a page behind a login | Yes |
+| **Readplace** | Nothing, it runs on a web page | Free, no signup, up to 10 links per book, with a daily limit on new links | In the file, up to 3.5 MB shared by all images | Whole on Wikipedia, but the MDN guide lost its opening section | No file for a page behind a login | Yes |
 | **EpubPress** | Chrome or Firefox extension | Free, no signup, a spare-time project | Up to 30 per book, each 1 MB or less | Up to 50 articles in one book | A book over 10 MB doesn't go by email | No |
 | **dotEPUB** | Bookmarklet, or an extension for Chrome, Firefox, Edge or Safari for Mac | No price, asks for donations | Optional, and dropped in immersive mode | Not stated | Its site is dated August 31, 2021 | No |
 | **percollate** | Node.js 14.17.0 or later, then the npm package | No account | External images bundled into the EPUB | Whole on Wikipedia, but the MDN guide lost its opening section. Several pages into one book by default | Needs a terminal | Yes, 4.3.0 |
 | **Calibre** | The Calibre app, and the page saved as HTML first | Not checked for this page | Whatever the saved copy holds | The whole saved file, menus included | Takes a saved file, not a link | Yes, 7.6.0 |
-| **Push to Kindle** | Nothing to start | Free for 10 articles a month, Premium $2.99 a month, no card or account to start | Not stated | Not stated | Kobo isn't on its list of destinations | No |
+| **Push to Kindle** | Nothing to start | Free for 10 articles a month, Premium $2.99 a month paid yearly or $4.99 paid monthly, no card or account to start | Not stated | Not stated | Kobo isn't on its list of destinations | No |
 
-The tests ran on 2026-11-29 with one article per file. The Readplace book limit was checked on 2026-12-23. Prices and caps for the other tools come from their own pages on the original test date.
+The tests ran on 2026-11-29 with one article per file. The Readplace book limit was checked on 2026-12-23. Prices and caps for the other tools come from their own pages on the original test date, and Push to Kindle's prices were checked again on 2026-12-25.
 
 ## In the browser: EpubPress and dotEPUB
 
@@ -82,7 +82,7 @@ It also means Calibre doesn't pick out the article. A page saved as HTML brings 
 
 ## Straight to a reader: Push to Kindle
 
-[Push to Kindle](/view/www.pushtokindle.com/) sends an article into a reading library instead of handing back a file. Besides a Kindle, its page lists the Kindle app, Apple Books, Dropbox and PocketBook as destinations, and Kobo isn't on the list. The free plan sends 10 articles a month, Premium sends without a cap for $2.99 a month, and neither needs a card or an account to start.
+[Push to Kindle](/view/www.pushtokindle.com/) sends an article into a reading library instead of handing back a file. Besides a Kindle, its page lists the Kindle app, Apple Books, Dropbox and PocketBook as destinations, and Kobo isn't on the list. The free plan sends 10 articles a month, Premium sends without a cap for $2.99 a month paid yearly or $4.99 paid monthly, and neither needs a card or an account to start.
 
 It wasn't tested here, because it delivers into a Kindle library and the test had none to deliver to.
 

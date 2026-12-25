@@ -1,13 +1,16 @@
 ---
-title: "Save a Long Article, Get an Email the Moment It's Ready"
-description: "Save a heavy page in Readplace, then close the tab. When the clean reader view and summary finish, Readplace emails you a link. It only emails if you looked and left, and at most once every six hours."
-excerpt: "Close the tab on a slow save, and an email arrives once the reader view is ready."
-tldr: "You save a long article. Readplace fetches the page, strips the clutter, and writes a short summary, which on a heavy page can take a minute or two. If you peek at it before it finishes and then close the tab, Readplace emails you a link once the clean reader view is done. The email fires under 3 conditions: you opened the article and left before it finished, the work took over a minute, and you have had no other such email in the past 6 hours."
+title: "The Email That Told You a Long Article Was Ready"
+description: "Until October 2026, Readplace emailed you a link when a heavy page you had opened and left was ready to read. These are the rules that email followed."
+excerpt: "How an email told you a slow save was ready to read, until it was retired in October 2026."
+tldr: "You save a long article. Readplace fetches the page, strips the clutter, and writes a short summary, which on a heavy page can take a minute or two. If you peeked at it before it finished and then closed the tab, Readplace used to email you a link once the clean reader view was done. The email fired under 3 conditions: you opened the article and left before it finished, the work took over a minute, and you had no other such email in the past 6 hours. It was retired in October 2026."
 slug: "email-when-your-article-is-ready"
 date: "2026-06-11"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read it later, article ready email, reader view notification, save long articles, clean reader view, read later app, article summary email"
 ---
+
+*Updated 25 December 2026: Readplace no longer sends this email. It became [a digest](/blog/one-email-for-every-ready-article?utm_source=blog-email-when-your-article-is-ready&utm_medium=internal&utm_content=post-one-email-for-every-ready-article) in July and was retired in October. The rest of this post describes how it worked in June.*
 
 Saving an article happens in a click. The slow part is waiting for a heavy page to turn into something you can actually read.
 
@@ -41,8 +44,8 @@ It also checks the basics before each send. If you marked the article read, dele
 
 ```rp-figure
 kind: rule
-title: What decides whether the ready email goes out
-note: The three send conditions, plus the basic checks that run before each send.
+title: What decided whether the ready email went out
+note: How the email worked in June 2026: the three send conditions, plus the basic checks that ran before each send. Readplace no longer sends it.
 choice: What you did with the article | Stayed in the reader until the content arrived | Opened it and left before it finished
 choice: How long the work took | Under a minute | More than a minute
 choice: Another such email in the past 6 hours | None | One already sent
@@ -70,4 +73,4 @@ People who save long reads tend to save them in a hurry. A research paper, a dee
 
 The email picks that exact case up and hands it back to you when it is ready.
 
-Save a long article today, peek at it, then close the tab. Check your inbox in a couple of minutes. [Install the browser extension](https://readplace.com/install) or start at [readplace.com](/?utm_source=blog-email-when-your-article-is-ready&utm_medium=internal&utm_content=home).
+Save a long article today, peek at it, then close the tab. It's in your readlist when you come back. [Install the browser extension](https://readplace.com/install) or start at [readplace.com](/?utm_source=blog-email-when-your-article-is-ready&utm_medium=internal&utm_content=home).

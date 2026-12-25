@@ -5,6 +5,7 @@ excerpt: "The footer said Made in Australia. The spelling above it finally agree
 tldr: "Australian spelling is now a choice in Readplace. A Language row on the Account page switches the pages and emails between United States (en-US) and Australia (en-AU) English, ?locale=en-AU on any address does the same for a signed-out visitor, and a browser that already asks for Australian English in its Accept-Language header is answered in it with nothing set at all. The choice lives on the account once signed in, so each device follows it, and a choice made before signing up carries into the new account. Saved articles keep their authors' spelling, and prices stay in US dollars in both."
 slug: "readplace-now-speaks-australian-english"
 date: "2026-12-13"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "australian english app, read it later app australia, change app language, en-au, authorise or authorize, australian spelling, accept-language, readplace"
 ---
@@ -33,7 +34,7 @@ Signed out, it lives in a cookie, and the cookie has a second job: it survives s
 
 Emails follow the account too. The note sent when Readplace [recognises a newsletter in Gmail](/blog/introducing-gmail-integration?utm_source=blog-readplace-now-speaks-australian-english&utm_medium=internal&utm_content=post-introducing-gmail-integration) spells recognises for an Australian reader and recognizes for an American one.
 
-There's a faster door than the settings page. Any Readplace address takes ?locale=en-AU, stores the choice, and redirects to the same address without the parameter, so one link can hand someone the product in their own spelling.
+There's a door that needs no account. For a signed-out visitor, any Readplace address takes ?locale=en-AU, shows the page in that spelling and stores the choice in the cookie, so one link can hand someone the product in their own spelling.
 
 ## A test guards the letters
 

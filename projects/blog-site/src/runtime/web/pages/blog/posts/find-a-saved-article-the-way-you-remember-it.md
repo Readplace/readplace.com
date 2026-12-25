@@ -5,6 +5,7 @@ excerpt: "A search field and a filter drawer now narrow the readlist from half a
 tldr: "Scrolling is no longer the way to find a saved article. The readlist in Readplace now has a search field under its tabs and a filter drawer beside it: type any part of a title, a site's name or its address and press Enter, or tick chips for reading time and saved date, and the open tab narrows to what matches. The narrowed list keeps its own URL, survives paging and tab switches, works without JavaScript, and when nothing matches, 1 button clears exactly what was set."
 slug: "find-a-saved-article-the-way-you-remember-it"
 date: "2026-10-11"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "search saved articles, read it later search, find a saved article, search reading list, filter reading list by reading time, filter saves by date, pocket alternative with search, readlist search, readplace"
 tags: ["changelog"]
@@ -25,11 +26,11 @@ The search reads the tab that's open, so To Read answers with unread articles an
 
 ## A drawer for length and age
 
-The filter button opens a drawer on the right edge with 2 groups of chips. Reading time holds "Under 5 min", "5–10 min", "10–20 min" and "20+ min". Saved date holds "Today", "This week", "This month" and "Older", and those count back from now: "This month" covers the last 30 days, and "Older" holds everything before that.
+The filter button opens a drawer on the right edge with groups of chips, 2 of them for length and age. Reading time holds "Under 5 min", "5–10 min", "10–20 min" and "20+ min". Saved date holds "Today", "This week", "This month" and "Older", and those count back from now: "This month" covers the last 30 days, and "Older" holds everything before that.
 
-Ticks inside a group widen the answer, and ticks across groups narrow it. "10–20 min" together with "20+ min" asks for anything 10 minutes or longer, and adding "This month" keeps the recent part of that. While any chip is ticked, the filter button carries a dot, and a screen reader hears the count, so a narrowed list doesn't pass for the whole one.
+Ticks inside a group widen the answer, and ticks across groups narrow it. "10–20 min" together with "20+ min" asks for anything 10 minutes or longer, and adding "This month" keeps the recent part of that. While any chip is ticked, the filter button carries an outline, and a screen reader hears the count, so a narrowed list doesn't pass for the whole one.
 
-> **Memory keeps a rough length and a rough date long after it drops the exact title, and those 2 are now the filters.**
+> **Memory keeps a rough length and a rough date long after it drops the exact title, and both are now filters.**
 
 ## The narrowed list has an address
 

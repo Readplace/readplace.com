@@ -17,6 +17,7 @@ import { initReadlistListingRoutes } from "./readlist-listing.page";
 import { initReadlistSaveRoutes } from "./readlist-save.page";
 import { initReadlistQueueRoutes } from "./readlist-queues.page";
 import { initReaderPanelRoutes } from "./reader-panels.page";
+import { initHighlightLanding } from "./highlight-landing";
 import { initHighlightNoteRoutes } from "./highlight-note.page";
 import { initHighlightRoutes } from "./highlights.page";
 import { initReadlistCardRoutes } from "./readlist-card.page";
@@ -74,6 +75,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 		shared,
 	);
 	router.use(readerPage.router);
+	const highlightLandingFor = initHighlightLanding(deps);
 	router.use(
 		initSaveRefusalTrackingRoutes({
 			recordUngatedAnalyticsEvent: deps.recordUngatedAnalyticsEvent,
@@ -105,6 +107,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				},
 				renderOwnerReader: readerPage.renderOwnerReader,
 				readerSectionFor: shared.ownerReaderSection,
+				highlightLandingFor,
 			},
 		),
 	);
@@ -121,6 +124,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 					assert(req.userId, "userId required - route must be protected by requireAuth");
 					return shared.storeFor(shared.requestReadlistContext(req).state.readlist).findArticleById(id, req.userId);
 				},
+				highlightLandingFor,
 			},
 		),
 	);

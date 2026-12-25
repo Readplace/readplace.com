@@ -1,12 +1,12 @@
 ---
 title: "Dark Mode That Travels With Your Account"
-description: "Dark mode in a reading app usually obeys the operating system, or a toggle buried in one browser's storage. Readplace now takes the reader's own answer: System, Light, or Dark, picked once on the account, rendered into the page before it leaves the server, and read by the iPhone app from the same setting. There is no flash of the wrong theme on the way in."
+description: "Dark mode in Readplace takes the reader's own answer: Auto, Light, or Dark, picked once on the account and read by the iPhone app from the same setting."
 excerpt: "The phone flips at sunset and the laptop stays dark, so the theme now lives on the account."
-tldr: "Dark, Light, or System is now a choice on the account instead of a property of each screen. Picked once under Account, it reaches the web pages, the reader inside the app, and the native chrome of the iPhone app, because Readplace resolves it on the server while the page renders. A dark page doesn't open light first. System stays the default and follows the OS exactly as before."
+tldr: "Dark, Light, or Auto is now a choice on the account instead of a property of each screen. Picked once under Account, it reaches the web pages, the reader inside the app, and the native chrome of the iPhone app, because Readplace resolves it on the server while the page renders. A dark page doesn't open light first. Auto stays the default and follows the OS exactly as before."
 slug: "dark-mode-that-travels-with-your-account"
 date: "2026-09-04"
 author: "Fayner Brack"
-lastModified: "2026-09-30"
+lastModified: "2026-12-25"
 keywords: "dark mode reading app, read it later dark mode, dark theme article reader, override system dark mode, dark mode without the flash, theme flash on page load, account dark mode setting, pocket alternative dark mode, readplace"
 ---
 
@@ -16,7 +16,7 @@ For a reading app that is the wrong authority. Reading runs in long sessions at 
 
 So the choice moved onto the account.
 
-Under [Account](/account?utm_source=blog-dark-mode-that-travels-with-your-account&utm_medium=internal&utm_content=account) there is now a section called Appearance with 3 buttons: System, Light, and Dark. Press one and the answer is stored with the account itself, not with the screen it was pressed on.
+Under [Account](/account?utm_source=blog-dark-mode-that-travels-with-your-account&utm_medium=internal&utm_content=account) there is now a section called Appearance with 3 buttons: Auto, Light, and Dark. Press one and the answer is stored with the account itself, not with the screen it was pressed on.
 
 ## The phone follows the laptop
 
@@ -32,11 +32,11 @@ Readplace skips both problems because the server already knows whose page it is 
 
 > **A page that already knows its reader has nothing to correct in front of them.**
 
-## System keeps its job
+## Auto keeps its job
 
-System is the default, and it behaves exactly as the product did last month: the page ships both theme colours behind [`prefers-color-scheme`](/view/developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-color-scheme?utm_source=blog-dark-mode-that-travels-with-your-account&utm_medium=internal&utm_content=read-developer-mozilla-org) media queries and the OS keeps deciding. I left it that way on purpose. An account that skips the new section notices nothing.
+Auto is the default, and it behaves exactly as the product did last month: the page ships both theme colours behind [`prefers-color-scheme`](/view/developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-color-scheme?utm_source=blog-dark-mode-that-travels-with-your-account&utm_medium=internal&utm_content=read-developer-mozilla-org) media queries and the OS keeps deciding. I left it that way on purpose. An account that skips the new section notices nothing.
 
-The choice also stops at the sign-in line. A signed-out page has no account to ask, so it stays pinned to the light palette. And the dark palette didn't change a pixel this week. Its body text already reads at 14.73:1, well past the floors [the e-ink audit](/blog/saved-articles-hold-up-on-e-ink?utm_source=blog-dark-mode-that-travels-with-your-account&utm_medium=internal&utm_content=post-saved-articles-hold-up-on-e-ink) held the rest of the product to, so this change decides when that palette shows rather than what it looks like.
+The choice also stops at the sign-in line. A signed-out page has no account to ask, so it stays pinned to the light palette, except in the public reader, which follows the device. And the dark palette didn't change a pixel this week. Its body text already reads at 14.73:1, well past the floors [the e-ink audit](/blog/saved-articles-hold-up-on-e-ink?utm_source=blog-dark-mode-that-travels-with-your-account&utm_medium=internal&utm_content=post-saved-articles-hold-up-on-e-ink) held the rest of the product to, so this change decides when that palette shows rather than what it looks like.
 
 ## Pick a side once
 

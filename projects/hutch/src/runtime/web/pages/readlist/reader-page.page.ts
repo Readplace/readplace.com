@@ -54,6 +54,7 @@ import type {
 } from "./reader-readlist-filing";
 import { computeArticleContentVersion, withHighlightsVersion, withIssueLinksVersion } from "../../shared/article-content-version";
 import { readerCachePolicy } from "./reader-cache-policy";
+import { appSectionAddress, opensOnSmallSection } from "./book-section-rule";
 import { viewBackLink } from "./reader-skeleton/reader-skeleton.component";
 import type { PageBody } from "@packages/web-shell";
 import { ReaderPage, type ReaderPageHighlights } from "../reader/reader.component";
@@ -208,7 +209,7 @@ export function initReaderPageRoutes(deps: Pick<
 	> & { buildArticleEpub: BuildArticleEpub }, shared: ReadlistShared): { router: Router; renderOwnerReader: RenderOwnerReader } {
 	const router = express.Router();
 	const readerHighlightOptions = initReaderHighlightOptions(deps);
-	const { requestReadlistContext, storeFor, reader, pollUrlBuilderFor, ownerReaderSection, readerPathForReadlist, readerReturnPath, epubGuideFor, issueLinksPanelFor, epubSendFor } = shared;
+	const { requestReadlistContext, storeFor, reader, pollUrlBuilderFor, ownerReaderSection, readOwnerBookSection, readerPathForReadlist, readerReturnPath, epubGuideFor, issueLinksPanelFor, epubSendFor } = shared;
 
 	const resolveReaderPermalinkIn = (readlist: ReadlistSlug) =>
 		initReaderPermalink({
@@ -358,15 +359,13 @@ export function initReaderPageRoutes(deps: Pick<
 	};
 
 	const loadSection = async (req: Request<{ id: string }>, article: SavedArticle) => {
-		const section = ownerReaderSection(req, article);
 		const [highlightRows, part] = await Promise.all([
 			article.bookmark !== undefined ? [] : deps.listArticleHighlights({
 				userId: article.userId, url: ArticleResourceUniqueId.parse(article.url).value,
 			}),
-			article.metadata.wordCount >= BOOK_MINIMUM_WORDS && !isNativeSurface(req) && req.get(OFFLINE_REQUEST_HEADER) !== "1"
-				? deps.readBookSection({ url: article.url, requested: section.requested, viewer: viewerFor(req.userId) })
-				: undefined,
+			readOwnerBookSection(req, article),
 		]);
+		const section = ownerReaderSection(req, article, part?.book.text);
 		if (part === undefined) return { highlightRows, section, content: undefined };
 		if (highlightRows.length === 0) return { highlightRows, section: { ...section, book: part.book }, content: part.content };
 		const highlights = bookSectionHighlights({
@@ -425,6 +424,12 @@ export function initReaderPageRoutes(deps: Pick<
 		}
 
 		const ownedArticle = result.article;
+
+		const sectionAddress = appSectionAddress({ req, wordCount: ownedArticle.metadata.wordCount, appOrigin: deps.appOrigin });
+		if (sectionAddress !== undefined) {
+			const opening = await deps.readBookSection({ url: ownedArticle.url, requested: 1, viewer: viewerFor(req.userId) });
+			if (opensOnSmallSection(opening?.book.text)) return { kind: "redirect", redirect: { statusCode: 302, location: sectionAddress } };
+		}
 
 		if (options.markViewed && !isPrefetchRequest(req)) {
 			await storeFor(readerReadlist).markArticleViewed({

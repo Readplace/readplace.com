@@ -1,5 +1,6 @@
-import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
-import { OFFLINE_REQUEST_HEADER } from "../../shared/offline-reader/offline-cache";
+import { asksForWholeBook, mayReadInSections, readsInSections } from "./book-section-rule";
+import type { ReadBookSection } from "../../../providers/reader-book/reader-book";
+import type { BookTextIndex } from "../../../providers/reader-book/s3-reader-book";
 import { isNativeSurface, nativeSurfaceOf, surfaceQuery, surfaceOf } from "@packages/web-shell";
 import { renderDailySaveNotice, takeDailySaveNotice } from "./daily-save-notice";
 import { HAND_PICKED_SCOPE } from "./built-in-readlists";
@@ -459,14 +460,26 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		};
 	}
 
-	const ownerReaderSection = (req: Request, article: SavedArticle): ReaderSectionInput => {
+	const readOwnerBookSection = async (req: Request, article: SavedArticle): ReturnType<ReadBookSection> => {
+		const request = { req, wordCount: article.metadata.wordCount };
+		if (!mayReadInSections(request)) return undefined;
+		const part = await deps.readBookSection({
+			url: article.url,
+			requested: requestedReaderSection(req.query.section),
+			viewer: viewerFor(req.userId),
+		});
+		if (part === undefined || !readsInSections({ ...request, text: part.book.text })) return undefined;
+		return asksForWholeBook(req) && part.book.wholeBytes <= deps.readerSectionThresholdBytes ? undefined : part;
+	};
+
+	const ownerReaderSection = (req: Request, article: SavedArticle, text?: BookTextIndex): ReaderSectionInput => {
 		const readlist = requestReadlistContext(req).state.readlist;
 		return {
 			requested: requestedReaderSection(req.query.section),
 			readerPath: readerPathForReadlist(req)(article.id.value, readlist === DEFAULT_READLIST_SLUG ? undefined : readlist),
-			thresholdBytes: article.metadata.wordCount < BOOK_MINIMUM_WORDS || isNativeSurface(req) || req.get(OFFLINE_REQUEST_HEADER) === "1"
-				? deps.readerSectionThresholdBytes
-				: Math.min(deps.readerSectionThresholdBytes, WEB_BOOK_THRESHOLD_BYTES),
+			thresholdBytes: readsInSections({ req, wordCount: article.metadata.wordCount, text })
+				? Math.min(deps.readerSectionThresholdBytes, WEB_BOOK_THRESHOLD_BYTES)
+				: deps.readerSectionThresholdBytes,
 		};
 	};
 
@@ -962,6 +975,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		recordOnboardingSignalBestEffort,
 		reader,
 		pollUrlBuilderFor,
+		readOwnerBookSection,
 		ownerReaderSection,
 		readerPathForReadlist,
 		readerReturnPath,

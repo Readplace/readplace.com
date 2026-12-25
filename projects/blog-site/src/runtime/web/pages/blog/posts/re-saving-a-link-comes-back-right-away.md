@@ -5,6 +5,7 @@ excerpt: "Re-saving a stale article used to wait on a full crawl of the page bef
 tldr: "You save a link you kept a while back. Readplace already has it, but its saved copy has aged past fresh, so the save used to go back out to the original page, download it again, read it through, and store the new copy before it would answer you. You waited on a page Readplace already had. Readplace runs a background job whose only purpose is that refresh, and the job is [idempotent](/view/en.wikipedia.org/wiki/Idempotence?utm_source=blog-re-saving-a-link-comes-back-right-away&utm_medium=internal&utm_content=read-en-wikipedia-org), so asking it to run again lands where the first run did. The save leans on that job now instead of redoing its work. It records your save, and when the copy is settled but stale it hands the refresh over with one message, then answers right away. Your card is back at the top of the readlist immediately, and the fresh copy lands a moment later when the job catches up. Every place you save from rides the same path, the save bar on the site, the browser extension, and the iPhone app, so all of them stop waiting on the crawl."
 slug: "re-saving-a-link-comes-back-right-away"
 date: "2026-08-02"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "fast read it later save, instant save article, why is saving an article slow, re-save read it later, save article without waiting, read it later app performance, idempotent refresh pipeline, async crawl read it later, move work off the save path, pocket alternative fast save"
 ---
@@ -15,7 +16,7 @@ A crawl of a live page is not cheap. The server reaches the origin, waits for th
 
 Re-saving isn't rare. A newsletter drops a link you kept last week, and saving it again moves it back to the top of your readlist. You hit save on a page you filed months ago. Each of those went down the slow path whenever the stored copy had aged past its freshness limit.
 
-Readplace already runs a background job whose only purpose is that refresh. It picks up an article once its saved copy goes stale, fetches the page, parses it, and stores the new copy, on its own time and well after any save. The job is [idempotent](/view/en.wikipedia.org/wiki/Idempotence?utm_source=blog-re-saving-a-link-comes-back-right-away&utm_medium=internal&utm_content=read-en-wikipedia-org), so running it twice on the same article leaves the result the first run would have. The save request was doing that job a second time, in the foreground, while you waited.
+Readplace already runs a background job whose only purpose is that refresh. Asked about an article whose saved copy has gone stale, it fetches the page, parses it, and stores the new copy, on its own time and outside any save. The job is [idempotent](/view/en.wikipedia.org/wiki/Idempotence?utm_source=blog-re-saving-a-link-comes-back-right-away&utm_medium=internal&utm_content=read-en-wikipedia-org), so running it twice on the same article leaves the result the first run would have. The save request was doing that job a second time, in the foreground, while you waited.
 
 > **The refresh already had an owner, and the request was redoing its work in front of you.**
 
@@ -33,7 +34,7 @@ The event is safe to send because the job on the other end owns the refresh and 
 
 A brand-new link, or one whose first crawl hasn't finished, still takes the path that starts a fresh fetch, the way a first save always has. The change is narrow on purpose. It lifts the crawl out of the one case that was redoing settled work, and leaves the first save of a genuinely new page alone.
 
-There was a smaller cost on the same path, so it went too. Once the row is written, the accept step has three independent things left: mark the article unread if you'd read it, stamp the fetch time, and publish that the link was saved. They used to run one after another. They run together now. The save itself still runs first and alone, because starting the crawl bookkeeping beside a save that might fail would leave crawl state pointing at a row that was never created.
+There was a smaller cost on the same path, so it went too. Once the row is written, the accept step has three independent things left: mark the article unread if you'd read it, stamp the fetch time, and publish that the link was saved. They used to run one after another. This change ran them together. The save itself still runs first and alone, because starting the crawl bookkeeping beside a save that might fail would leave crawl state pointing at a row that was never created.
 
 > **A save request should own only the work that has to finish before it answers.**
 

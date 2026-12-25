@@ -6,7 +6,7 @@ tldr: "I wrote js-cookie, a tiny JavaScript library browsers download about 22 b
 slug: "why-readplace-exists"
 date: "2026-07-23"
 author: "Fayner Brack"
-lastModified: "2026-11-19"
+lastModified: "2026-12-25"
 keywords: "Readplace founder, why I built Readplace, js-cookie, read-it-later app, Pocket alternative, Omnivore alternative, build in public, data ownership"
 ---
 
@@ -30,7 +30,7 @@ So I started turning my personal system into Readplace, built in Australia, one 
 
 Here's the part that matters most, and it isn't a feature.
 
-A sentence about "we'll always let you export your data" does not survive an acquisition. What survives is the code. So the behaviour is written in rather than promised: if you ever stop paying, your account moves to the **free plan, not dark**. Your readlist, your saved articles, and the reader all keep working. You keep reading everything you saved, and you can keep saving and importing within daily limits. Only the Inbox, Next read, Past reads, readlist purpose filtering and Gmail need a paid plan. And export carries no subscription gate, so you can pull a JSON list of every saved article any time, paying or not.
+A sentence about "we'll always let you export your data" does not survive an acquisition. What survives is the code. So the behaviour is written in rather than promised: if you ever stop paying, your account moves to the **free plan, not dark**. Your readlist, your saved articles, and the reader all keep working. You keep reading everything you saved, and you can keep saving and importing within daily limits. Only the Inbox, Next read, Past reads, readlist purpose filtering and Gmail need a paid plan. And export carries no subscription gate, so you can pull a JSON list of every saved article, paying or not, within a daily limit on the free plan.
 
 The infrastructure sits in Sydney under Australian privacy law. The codebase is [on GitHub](https://github.com/Readplace/readplace.com) and source-available, so the branch that decides what a cancelled account can still do is something you can go and read rather than take my word for.
 

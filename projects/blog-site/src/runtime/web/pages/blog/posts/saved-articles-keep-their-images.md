@@ -1,17 +1,18 @@
 ---
 title: "Your Saved Articles Keep Their Pictures"
-description: "Saved articles keep their images. Readplace stores every image on its own CDN, and a fix saves each photo of a multi-image article at every screen size."
+description: "Saved articles keep their images. Readplace stores up to 20 per article on its own CDN, and a fix saves each of those at every screen size."
 excerpt: "Each photo shipped at 8 widths used to spend 8 of the 20 image slots a saved article gets."
-tldr: "Readplace saves a copy of an article's images on its own CDN, so your saved copy keeps its pictures after the source site changes. A recent fix makes sure each photo in a multi-image article gets saved, at every screen size, not just the first few. A second fix keeps the fresh images when an article gets re-checked and its pictures changed."
+tldr: "Readplace saves a copy of an article's images on its own CDN, so your saved copy keeps its pictures after the source site changes. A recent fix makes sure the first 20 photos in a multi-image article get saved, at every screen size, not just the first few. A second fix keeps the fresh images when an article gets re-checked and its pictures changed."
 slug: "saved-articles-keep-their-images"
 date: "2026-06-01"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read it later, save article images, offline reading, broken images, image preservation, responsive images, srcset, save web page, readplace"
 ---
 
 I saved a long photo feature, opened it on my phone the next morning, and a picture halfway down was the wrong one. Not a gray box where an image used to be, but a close-up of a sauce pan sitting where a wide kitchen shot should have been. The photos further down were broken gray boxes.
 
-That is the kind of thing a read-it-later app is supposed to make impossible. You save now, you read later, and what you saved stays put. Plenty of apps store only the text and point the images back at the source site, so the day that site moves a file you get a gray box. Readplace downloads the images and stores them on its own copy host, so your reader loads pictures from that host and not from the source. The wrong picture meant something in Readplace's own pipeline had gone sideways.
+That is the kind of thing a read-it-later app is supposed to make impossible. You save now, you read later, and what you saved stays put. Plenty of apps store only the text and point the images back at the source site, so the day that site moves a file you get a gray box. Readplace downloads up to 20 images per article and stores them on its own copy host, so your reader loads those from that host and not from the source. The wrong picture meant something in Readplace's own pipeline had gone sideways.
 
 > **The article kept its text, but it served someone else's photo in the middle of mine.**
 
@@ -51,13 +52,13 @@ step: 8 | 2 | 20
 
 No photo gets left half-saved, which is what killed the wrong-image fallback for anything Readplace chose to keep.
 
-Then I found a second hole while testing the first fix. Readplace re-checks saved articles over time, and sometimes the text reads the same on a re-check while the site has swapped the images underneath it. The old comparison saw matching text and kept the stale copy, so a re-save could drop a corrected set of pictures without me noticing.
+Then I found a second hole while testing the first fix. Readplace re-checks an article when its link is saved again, and sometimes the text reads the same on a re-check while the site has swapped the images underneath it. The old comparison saw matching text and kept the stale copy, so a re-save could drop a corrected set of pictures without me noticing.
 
 I made it compare the image URLs as well, and when the pictures have changed it keeps the version with the current images.
 
 ## What this means for you
 
-Save a photo-heavy piece and the photos hold up. A recipe with step-by-step shots, a travel diary, a design teardown, a research paper full of figures all keep their images, loaded from Readplace at the size your screen wants, even after the source site redesigns and drops half of them.
+Save a photo-heavy piece and the photos hold up. A recipe with step-by-step shots, a travel diary, a design teardown, a research paper full of figures all keep up to 20 images, loaded from Readplace at the size your screen wants, even after the source site redesigns and drops half of them.
 
 The lesson I took from this one is small but it cost me a morning: when you cap a resource, count the thing the user cares about, not the file that happens to represent it. A photo is one thing to a reader even when it is 8 files to a browser.
 

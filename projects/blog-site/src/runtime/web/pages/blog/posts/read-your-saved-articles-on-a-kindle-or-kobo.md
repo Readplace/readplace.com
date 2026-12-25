@@ -1,11 +1,11 @@
 ---
 title: "Read your saved articles on a Kindle or Kobo"
-description: "Download any saved article as an EPUB for a Kindle or Kobo, with its text, images and TL;DR as the opening page. Public /view pages have the button too."
+description: "Download a saved web article as an EPUB for a Kindle or Kobo, with its text, images and TL;DR as the opening page. Public /view pages have the button too."
 excerpt: "A Download EPUB button turns a saved article into an e-reader file, with its images and summary."
 tldr: "Tap Download EPUB in the reader and a file lands on your device. It carries the article's text, its images, and its TL;DR as the opening page, so an e-reader shows the same thing the web reader does. The button is on a public /view page too, which means a link someone sent you downloads without an account. Readplace used to keep a saved article inside Readplace. The article can leave now."
 slug: "read-your-saved-articles-on-a-kindle-or-kobo"
 date: "2026-09-12"
-lastModified: "2026-11-29"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "download article as epub, read it later epub export, send saved articles to kindle, save articles to kobo, epub download read it later, export saved article epub, e-reader read it later, offline reading epub, readplace"
 tags: ["changelog"]
@@ -14,7 +14,7 @@ banner: "I gave your saved articles a way onto your e-reader"
 
 Saving an article moves it off an open tab and into a service. It does not move it onto the thing many people actually read on, which is a 6-inch e-ink screen with a browser nobody would choose to use.
 
-The reader toolbar has a Download EPUB button now. It is there for everyone, on every article that has finished crawling, with nothing to switch on.
+The reader toolbar has a Download EPUB button now. It is there for everyone, on every web article that has finished crawling, with nothing to switch on.
 
 ## An article, not a printout
 
@@ -24,7 +24,7 @@ It opens on a title page: the article's title, the site it came from, and its ex
 
 > **A file that drops the images and the summary is not the article. It is the text of the article.**
 
-That matters because of where the file is going. An e-reader on a plane has no network, and a linked image is a grey box. The images ride along until 3.5 MB of them have gone in, and anything past that is left out rather than building a file too large to email to yourself.
+That matters because of where the file is going. An e-reader on a plane has no network, and a linked image is a grey box. The images ride along until 3.5 MB of them have gone in, or less when the text is very long, and anything past that is left out rather than building a file too large to email to yourself.
 
 The name is the article's title, slugged: `how-google-sold-its-engineers-on-management.epub`. Your e-reader's library shows the title, not a hash.
 

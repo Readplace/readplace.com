@@ -5,7 +5,7 @@ excerpt: "Point an assistant at readplace.com/mcp and it registers itself, with 
 tldr: "Connecting a tool to your AI assistant usually starts with an API key, a secret you generate once and keep somewhere safe. Readplace's MCP server skips it. You point Claude, ChatGPT, Perplexity, or a developer client at `readplace.com/mcp`, the assistant registers itself, and Readplace sends you to a sign-in to approve the connection. You don't create a credential or hand one over, and you can revoke the assistant's access whenever you want. Once connected, the assistant can save a page to your readlist and read your list back."
 slug: "connect-ai-assistant-without-an-api-key"
 date: "2026-06-21"
-lastModified: "2026-09-11"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "MCP OAuth, connect AI assistant no API key, dynamic client registration, RFC 7591, Claude MCP, ChatGPT MCP, Perplexity MCP, read it later MCP, MCP server OAuth, save articles AI assistant, revoke AI access"
 ---
@@ -32,7 +32,7 @@ An API key is a small liability you carry around. It sits in the assistant's set
 
 A credential that doesn't exist can't sit in any of those places.
 
-The token Readplace gives you after you sign in is scoped to your account and revocable from your settings. It is not a shared string you typed into a box. So the exposure is smaller. There is no long-lived secret in plain sight, and the access you granted ends the moment you withdraw it.
+The token Readplace gives you after you sign in is scoped to your account and revocable from your settings. It is not a shared string you typed into a box. So the exposure is smaller. There is no long-lived secret in plain sight, and the connection stops working when you disconnect it. Readplace pages the assistant opened may stay signed in until you change your password.
 
 ## What the connection is for
 

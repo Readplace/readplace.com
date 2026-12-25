@@ -2,9 +2,10 @@
 title: "Mark articles read in every readlist at once"
 description: "The bulk Mark as read touched only the \"All\" readlist, so filed copies stayed unread. A new bulk action settles every copy of an article in one job."
 excerpt: "Clearing read articles in bulk now reaches every readlist that holds them, not just \"All\"."
-tldr: "One new entry in the To Read tab's Bulk Action panel, Mark as read in every readlist, marks each selected article read in the \"All\" readlist and in every readlist it was filed into. Readplace offered only the narrower sweep there before, which touches the \"All\" copy alone, so a backlog cleared in bulk kept counting as unread inside the other lists holding it. The panel previews the selection with a count and a confirm-by time, then reports Completed and Skipped once the job finishes. An article whose read state changed between preview and confirm is skipped rather than overwritten, a run that stops partway names its unfinished articles and offers one retry, and the whole flow works without JavaScript."
+tldr: "One new entry in the To Read tab's Bulk Action panel, Mark as read in every readlist, marks each selected article read in the \"All\" readlist and in every readlist it was filed into. Readplace offered only the narrower sweep there before, which touches the \"All\" copy alone, so a backlog cleared in bulk kept counting as unread inside the other lists holding it. The panel previews the selection with a count and a confirm-by time, then reports Completed and Skipped once the job finishes. An article whose read state changed between preview and confirm is skipped rather than overwritten, a run that stops partway counts its unfinished articles and offers one retry, and the whole flow works without JavaScript."
 slug: "mark-as-read-in-every-readlist"
 date: "2026-12-12"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "mark as read in every readlist, bulk mark as read, read status across readlists, reading list read state, clear reading backlog, bulk actions read it later, mark all as read, readplace"
 ---
@@ -21,7 +22,7 @@ Since 10 December the panel carries a second entry, Mark as read in every readli
 
 ## The wider mark sits beside the narrower one
 
-The panel opens from the To Read tab: Select articles, then Preview an action. The menu names where each mark lands. Mark as read in "All" is the narrower sweep, still the right tool for tidying the big list while a project list keeps its own unread count. Mark as read in every readlist is the new one.
+The panel opens from the To Read tab once a filter is on: Select articles, then Preview an action. The menu names where each mark lands. Mark as read in "All" is the narrower sweep, still the right tool for tidying the big list while a project list keeps its own unread count. Mark as read in every readlist is the new one.
 
 The selection takes the filters as they stand. This page acts on the cards in view, and All matching articles takes each article the current source, sender and date choices select, across every page of them.
 
@@ -43,6 +44,6 @@ A run that stops partway doesn't hide the remainder. The page counts it under Un
 
 The stored page is shared. Readers who save the same address read one copy, which is [how a second save finds the first](/blog/one-substack-post-one-saved-article?utm_source=blog-mark-as-read-in-every-readlist&utm_medium=internal&utm_content=post-one-substack-post-one-saved-article). The read marks on that page are not shared: clearing a backlog settles your readlists and moves nobody else's.
 
-The action sits on the To Read tab alone. The Read tab holds articles with nothing left to mark.
+The action sits on the To Read tab alone. The Read tab holds articles this readlist already counts as read.
 
 A backlog cleared at [readplace.com](/?utm_source=blog-mark-as-read-in-every-readlist&utm_medium=internal&utm_content=home) stays cleared now, whichever readlist opens next.

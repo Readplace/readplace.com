@@ -1,10 +1,11 @@
 ---
 title: "AI Agents Can Now Find and Connect to Readplace on Their Own"
-description: "Readplace now publishes standard discovery files so an AI agent can find its API, read docs written for machines, and log in with a safe OAuth flow. A content signal lets AI read the site to answer a question but keeps it out of model training."
-excerpt: "One header on every page points an AI agent to a catalog that lists the docs and a safe sign-in."
-tldr: "You ask your AI assistant to pull up your reading list, and first it has to find the right service. Readplace now publishes a small set of standard files that tell an agent where its API lives, how to read the docs written for machines, and how to log in with a safe OAuth flow. A `Link` header on every page points to an API catalog. The catalog points to plain-text docs, a secure sign-in, and a health check. Readplace also tells AI crawlers they may read the site to answer a question, but not use it to train a model."
+description: "Readplace now publishes standard discovery files so an AI agent can find its API, read docs written for machines, and log in with a safe OAuth flow."
+excerpt: "One header on the home page points an AI agent to a catalog that lists the docs and a safe sign-in."
+tldr: "You ask your AI assistant to pull up your reading list, and first it has to find the right service. Readplace now publishes a small set of standard files that tell an agent where its API lives, how to read the docs written for machines, and how to log in with a safe OAuth flow. A `Link` header on every page of the main app points to an API catalog. The catalog points to plain-text docs, a secure sign-in, and a health check. Readplace also tells AI crawlers they may read the app's public pages to answer a question, but not use them to train a model. This blog allows both."
 slug: "ai-agents-discover-readplace"
 date: "2026-06-10"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "AI agents, agent discovery, read it later API, OAuth PKCE, llms.txt, RFC 9727 api-catalog, AI assistant reading list, MCP, Claude, ChatGPT, Perplexity, read it later"
 ---
@@ -13,7 +14,7 @@ You use an AI assistant, and you want it to reach your saved reading and act on 
 
 ## A header that points the way
 
-Every page Readplace serves carries one extra line in its response: a `Link` header marked `rel="api-catalog"`. This follows RFC 9727, a published standard for API discovery. An agent that lands on any Readplace page reads that header and knows where to look next. It needs no prior knowledge of the site and no hand-written integration.
+Every page of the main Readplace app, the home page included, carries one extra line in its response: a `Link` header marked `rel="api-catalog"`. This follows RFC 9727, a published standard for API discovery. An agent that lands on any of those pages reads that header and knows where to look next. It needs no prior knowledge of the site and no hand-written integration.
 
 ## A catalog written for machines
 
@@ -35,7 +36,7 @@ Your password does not pass through the agent at any point.
 
 ## A signal for AI crawlers
 
-Readplace adds a content signal to its `robots.txt`: `search=yes, ai-input=yes, ai-train=no`. In plain words, a search engine may index the public pages, and an AI may read a page to answer a question you asked, but the site does not feed model training. A read-it-later app holds a private record of what you read, so the signal matches the promise.
+Readplace sends a content signal with the app's public pages, such as the home page: `search=yes, ai-input=yes, ai-train=no`. In plain words, a search engine may index the public pages, and an AI may read a page to answer a question you asked, but those pages are not for model training. This blog is the exception and allows training too. A read-it-later app holds a private record of what you read, so the signal matches the promise.
 
 ## Why this matters now
 

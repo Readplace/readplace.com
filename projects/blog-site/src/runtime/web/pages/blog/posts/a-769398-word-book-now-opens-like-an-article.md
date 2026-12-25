@@ -2,9 +2,10 @@
 title: "A 769,398-word book now opens like an article"
 description: "Opening a 769,398-word saved book used to take 11.5 seconds while the server built every chapter. The web reader now sends the book one section at a time."
 excerpt: "One 769,398-word book took 11.5 seconds to open. Its first chapter now arrives alone."
-tldr: "The web reader used to build a saved book in full before showing any of it, 11.5 seconds of server work for one 769,398-word save. Readplace now cuts a book-length save at its chapter headings as the content lands, answers an open with the outline and an article-sized first section, and loads the next section in the background while the last one is read. The address follows the chapter on screen, a reload returns to the same spot, Previous and Next work as plain links without JavaScript, and a highlight keeps its place across section boundaries. Saves under 100,000 words, books the reader has highlighted, the apps and explicit offline downloads read as before."
+tldr: "The web reader used to build a saved book in full before showing any of it, 11.5 seconds of server work for one 769,398-word save. Readplace now cuts a book-length save at its chapter headings as the content lands, answers an open with the outline and an article-sized first section, and loads the next section in the background while the last one is read. The address follows the chapter on screen, a reload returns to the same spot, Previous and Next work as plain links without JavaScript, and a highlight keeps its place across section boundaries. Saves under 100,000 words, the apps and explicit offline downloads read as before."
 slug: "a-769398-word-book-now-opens-like-an-article"
 date: "2026-12-20"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read long books in the browser, epub reader online, large epub slow to open, read a book section by section, book and article reader in one queue, web reader performance, save books to read later, readplace"
 ---
@@ -51,8 +52,8 @@ The rules that keep [a highlight on its passage](/blog/highlights-and-notes-stay
 
 The web reader looks for a prepared copy on saves of at least 100,000 words. That means books, and the occasional single page long enough to be one. Shorter saves open as before, in one piece, and so does a book whose sectioned copy isn't ready yet: the whole-page path stays as the fallback rather than a failure.
 
-A book the reader has highlighted also opens in one piece. Its marks are placed against the text of the whole version, so that reader's open goes through the whole-book path, with the wait that comes with it.
+Since 21 December, a book the reader has highlighted opens by section too. Its marks are placed against the text of the whole version, so when one can't be matched to the prepared copy, that reader's open goes through the whole-book path, with the wait that comes with it.
 
 The apps and [an explicit offline download](/blog/introducing-offline-mode?utm_source=blog-a-769398-word-book-now-opens-like-an-article&utm_medium=internal&utm_content=post-introducing-offline-mode) keep the single-document shape, since a book saved for a flight should board whole.
 
-A 769,398-word book with no marks in it now opens the way a 900-word post does: one article-sized response, then more as it's read. [readplace.com](/?utm_source=blog-a-769398-word-book-now-opens-like-an-article&utm_medium=internal&utm_content=home) takes the whole book in one upload and hands it back a chapter at a time.
+A 769,398-word book now opens the way a 900-word post does: one article-sized response, then more as it's read. [readplace.com](/?utm_source=blog-a-769398-word-book-now-opens-like-an-article&utm_medium=internal&utm_content=home) takes the whole book in one upload and hands it back a chapter at a time.

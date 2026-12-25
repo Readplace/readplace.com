@@ -5,6 +5,7 @@ excerpt: "Android, highlights, Smart Readlists, book and audio uploads, Obsidian
 tldr: "Between 27 October and 3 December, Readplace shipped an Android app, highlights and notes that survive a publisher's edits, Smart Readlists that collect articles from your saves and newsletters, room for 15 readlists with 4 pinned, EPUB uploads, audio and video transcripts, an Obsidian plugin, and a free plan that keeps your account saving and reading after the trial."
 slug: "november-updates"
 date: "2026-12-03"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "readplace changelog, readplace updates, november 2026, readplace android app, highlights and notes, smart readlists, upload epub, audio transcript, obsidian plugin, free read-it-later app"
 tags: ["changelog"]
@@ -26,7 +27,7 @@ Share a link from any app, pick Readplace, and it lands in your readlist. Same a
 
 ## Highlights and notes
 
-Select a passage in the reader to highlight it or add a note. It works on the web and in the iPhone app.
+Select a passage in the reader to highlight it or add a note. It works on the web and in the iPhone and Android apps.
 
 - Every highlight and its note is listed in a card beside the article.
 - On a phone, tap a highlight to edit its note, copy it or delete it.
@@ -40,7 +41,7 @@ Select a passage in the reader to highlight it or add a note. It works on the we
 
 This is the one I teased last time. Open a readlist's Preferences and write what you want it to collect under Purpose. For example, "How cities make streets safer for cyclists." Save that, and Readplace starts checking new saves for a match. Links you save yourself still go into the "All" readlist.
 
-- To choose which newsletters come in, open Newsletters or Gmail. Readplace checks the articles in each issue against your Smart Readlists.
+- To choose which newsletters come in, open Newsletters or Gmail. Readplace checks the articles in each issue against your Smart Readlists. For a Gmail sender, your What to save choice decides whether it checks the issue, its linked articles or both.
 - For newsletter suggestions, choose Keep or Doesn't fit to help it make better picks next time.
 - Smart Readlists are on the paid plan, and they get populated from every save, bulk or otherwise.
 
@@ -76,7 +77,7 @@ Upload an MP3, M4A or MP4 on the same page and Readplace turns it into a transcr
 Connect your Readplace account to Obsidian and your saved articles appear in your vault as Markdown notes.
 
 - The plugin syncs hourly while Obsidian is open, adding each article's text and its AI summary once it's ready.
-- Your highlights and reader notes stay in Readplace.
+- Your highlights and reader notes come along at the end of each article's note. A new highlight doesn't update a note by itself, so run Refresh all notes to bring it in.
 - The plugin is free on every plan. [Install it from Community plugins](https://community.obsidian.md/plugins/readplace).
 
 ![A saved article as a note inside an Obsidian vault](https://static.readplace.com/blog/november-updates/obsidian-note.webp)

@@ -1,4 +1,4 @@
-import { isNativeSurface, nativeSurfaceOf } from "@packages/web-shell";
+import { nativeSurfaceOf } from "@packages/web-shell";
 import assert from "node:assert";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import {
@@ -25,6 +25,7 @@ import {
 	HIGHLIGHT_NOTE_DIALOG_ID,
 	type HighlightFormScope,
 	highlightFormUrl,
+	highlightScopeInSection,
 	pushesHistory,
 	renderHighlightNoteCreateForm,
 } from "../../shared/article-body/highlights/highlight-note-dialog.component";
@@ -35,8 +36,10 @@ import { readerPresentationFor } from "../../shared/article-body/reader-slot/rea
 import { highlightSectionStarts, type ReaderSectionInput, readerSectionSplitFor } from "../../shared/article-body/reader-slot/section-pages";
 import { servedContentHash } from "../../shared/article-body/reader-slot/served-content-hash";
 import { bookContentHash } from "../../shared/article-body/reader-slot/section-highlights";
-import { OFFLINE_REQUEST_HEADER } from "../../shared/offline-reader/offline-cache";
-import { BOOK_MINIMUM_WORDS } from "../../../providers/reader-book/reader-book";
+import type { BookHighlightSource } from "../../../providers/reader-book/reader-book";
+import type { BookTextIndex } from "../../../providers/reader-book/s3-reader-book";
+import { mayReadInSections, readsInSections } from "./book-section-rule";
+import { answerHighlightLanding, type HighlightLandingFor, leavesWholeCopy } from "./highlight-landing";
 import {
 	highlightActionUrl,
 	highlightNoteLocation,
@@ -121,18 +124,12 @@ function viewPath(scope: HighlightFormScope): string {
 function scopeForMark(input: {
 	scope: HighlightFormScope;
 	starts: readonly number[];
-	opened: number;
+	opened: number | undefined;
 	markStart: number;
 }): HighlightFormScope {
 	const section = input.starts.filter((start) => start <= input.markStart).length;
 	if (section === 0 || section === input.opened) return input.scope;
-	return {
-		...input.scope,
-		readlist: [
-			...input.scope.readlist.filter(([name]) => name !== "section"),
-			["section", String(section)],
-		],
-	};
+	return highlightScopeInSection({ scope: input.scope, section });
 }
 
 interface HighlightSource {
@@ -161,14 +158,20 @@ export function initHighlightRoutes(
 			id: ReaderArticleHashId,
 		) => Promise<SavedArticle | null>;
 		renderOwnerReader: RenderOwnerReader;
-		readerSectionFor: (req: Request, article: SavedArticle) => ReaderSectionInput;
+		readerSectionFor: (req: Request, article: SavedArticle, text: BookTextIndex | undefined) => ReaderSectionInput;
+		highlightLandingFor: HighlightLandingFor;
 	},
 ): Router {
 	const router = express.Router();
 
-	const preparedSourceFor = async (req: Request, article: SavedArticle): Promise<HighlightSource | undefined> => {
-		if (article.metadata.wordCount < BOOK_MINIMUM_WORDS || isNativeSurface(req) || req.get(OFFLINE_REQUEST_HEADER) === "1") return undefined;
+	const bookFor = async (req: Request, article: SavedArticle): Promise<BookHighlightSource | undefined> => {
+		const request = { req, wordCount: article.metadata.wordCount };
+		if (!mayReadInSections(request)) return undefined;
 		const book = await deps.readBookHighlightSource(article.url);
+		return readsInSections({ ...request, text: book?.index }) ? book : undefined;
+	};
+
+	const preparedSourceFor = async (article: SavedArticle, book: BookHighlightSource | undefined): Promise<HighlightSource | undefined> => {
 		if (book === undefined) return undefined;
 		const identity = bookContentHash({ snapshot: await deps.readCanonicalSnapshot(article.url), index: book.index });
 		if (identity === undefined) return undefined;
@@ -179,9 +182,10 @@ export function initHighlightRoutes(
 		req: Request;
 		article: SavedArticle;
 		section: ReaderSectionInput;
+		book: BookHighlightSource | undefined;
 	}): Promise<HighlightSource | undefined> => {
 		const { req, article, section } = input;
-		const prepared = await preparedSourceFor(req, article);
+		const prepared = await preparedSourceFor(article, input.book);
 		if (prepared !== undefined) return prepared;
 		const stored = await deps.readArticleContent({ url: article.url, viewer: viewerFor(req.userId) });
 		if (stored.kind !== "article") return undefined;
@@ -279,8 +283,9 @@ export function initHighlightRoutes(
 				await refuse("too-long");
 				return;
 			}
-			const section = reader.readerSectionFor(req, article);
-			const source = await highlightSourceFor({ req, article, section });
+			const book = await bookFor(req, article);
+			const section = reader.readerSectionFor(req, article, book?.index);
+			const source = await highlightSourceFor({ req, article, section, book });
 			if (source === undefined) {
 				await refuse("passage-changed");
 				return;
@@ -311,7 +316,9 @@ export function initHighlightRoutes(
 			}
 			const landing =
 				"highlight" in outcome ? outcome.highlight : outcome.highlights[0];
-			const landingScope = scopeForMark({ scope, starts, opened, markStart: landing.start });
+			const reload = book !== undefined && leavesWholeCopy({ req, article });
+			const landingScope = scopeForMark({ scope, starts, opened: reload ? undefined : opened, markStart: landing.start });
+			const location = highlightReaderLocation({ ...landingScope, fragment: { highlightId: landing.highlightId } });
 			if (outcome.status === "created" || outcome.status === "merged") {
 				deps.recordAnalyticsEvent(req, {
 					stream: STREAMS.analytics,
@@ -335,7 +342,7 @@ export function initHighlightRoutes(
 					action: "added",
 				});
 			}
-			if (inDialog) {
+			if (inDialog && !reload) {
 				answerReadlistNaming(req, res, {
 					dialogId: HIGHLIGHT_NOTE_DIALOG_ID,
 					naming: {
@@ -351,20 +358,10 @@ export function initHighlightRoutes(
 					...landingScope,
 					highlightId: landing.highlightId,
 				});
-				if (req.get("HX-Request") === "true") {
-					res.status(200).set("HX-Redirect", noteLanding).type("html").send("");
-					return;
-				}
-				res.redirect(303, noteLanding);
+				answerHighlightLanding(res, { location: noteLanding, reload: req.get("HX-Request") === "true" });
 				return;
 			}
-			res.redirect(
-				303,
-				highlightReaderLocation({
-					...landingScope,
-					fragment: { highlightId: landing.highlightId },
-				}),
-			);
+			answerHighlightLanding(res, { location, reload });
 		},
 	);
 
@@ -479,6 +476,7 @@ export function initHighlightRoutes(
 				res.status(404).type("html").send("");
 				return;
 			}
+			const landing = await reader.highlightLandingFor(req, { article, highlightId: highlightId.data });
 			const { deleted } = await deps.deleteHighlight({
 				userId,
 				url: ArticleResourceUniqueId.parse(article.url).value,
@@ -496,13 +494,10 @@ export function initHighlightRoutes(
 				visitor_hash: hashIp({ ip: viewerOf(req).ip, salt: deps.salt }),
 				highlight_id: highlightId.data,
 			});
-			res.redirect(
-				303,
-				highlightReaderLocation({
-					...highlightFormScopeFor(req, article.id.value),
-					fragment: "rail",
-				}),
-			);
+			answerHighlightLanding(res, {
+				location: highlightReaderLocation({ ...landing.scope, fragment: "rail" }),
+				reload: landing.reload,
+			});
 		},
 	);
 

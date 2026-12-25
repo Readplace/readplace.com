@@ -1,11 +1,11 @@
 ---
 title: "Readplace Now Reads Scans in 15 Languages"
-description: "Save a scanned page in Hindi, Chinese or Arabic and Readplace used to return gibberish and call it a successful save. It now reads 15 languages from a scan, each one measured against a real page. A post here in May claimed 100+ and nobody had checked."
+description: "Save a scanned page in Hindi, Chinese or Arabic and Readplace used to return gibberish. It now reads 15 languages from a scan, each tried on a test page."
 excerpt: "Scanned Chinese text once came back as gibberish, and Readplace still filed it as saved."
-tldr: "Save a scanned page in Hindi, Chinese, Arabic or 11 other languages and Readplace used to hand back gibberish, then record the save as successful. It now reads 15 languages from a scan, each one checked against a real degraded page. A post here in May said 100+ languages worked. That was 3 months of a claim nobody had tested."
+tldr: "Save a scanned page in Hindi, Chinese, Arabic or 11 other languages and Readplace used to hand back gibberish, then record the save as successful. It now reads 15 languages from a scan, each one checked against a degraded test page. A post here in May said 100+ languages worked. That was 3 months of a claim nobody had tested."
 slug: "readplace-now-reads-scans-in-15-languages"
 date: "2026-08-23"
-lastModified: "2026-10-01"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "ocr, scanned pdf, hindi ocr, chinese ocr, arabic ocr, japanese ocr, multilingual reader, readplace"
 ---
@@ -19,7 +19,7 @@ That is what Readplace gave a reader who saved a scanned Chinese page. It was 73
 
 ## The 15 that work
 
-Each of these was checked against a real scanned page, degraded to look like it came off a photocopier, and run through the whole pipeline:
+Each of these was checked against a test page, degraded to look like it came off a photocopier, and run through the whole pipeline:
 
 **Chinese, Japanese, Korean, Hindi, Arabic, Hebrew, Russian, Greek, Thai, Bengali, Tamil, Telugu, Kannada, Malayalam, and English.**
 
@@ -30,7 +30,7 @@ Some of those recover better than others. Chinese, Hindi, Russian, Greek and Heb
 ```rp-figure
 kind: bars
 title: Characters recovered from a scanned page, before and after
-note: Fraction of the source page's distinct characters that survived OCR, measured on one degraded single-page scan per language. 1.00 means every character class was read back.
+note: Fraction of the source page's distinct characters that survived OCR, measured on one degraded test page per language. 1.00 means every character class was read back.
 before: Before
 after: After
 row: Chinese | 0 | 0.00 | 1 | 1.00
@@ -46,7 +46,7 @@ row: Languages readable | 1 | 1 of 15 | 15 | 15 of 15
 
 The recogniser does not have a model per language. It has one per alphabet.
 
-That works in your favour more often than not. The model that reads Russian is really a Cyrillic model, so Ukrainian, Bulgarian, Serbian and Kazakh go through the same file. The Arabic one also covers Persian and Urdu. The Hindi one covers Marathi and Nepali. English has been sharing its model with Spanish, German, Portuguese, Turkish and Vietnamese since long before this change.
+That works in your favour more often than not. The model that reads Russian is really a Cyrillic model, so Ukrainian, Bulgarian, Serbian and Kazakh go through the same file. The Arabic one also covers Persian and Urdu. The Hindi one covers Marathi and Nepali. English has been sharing its model with Spanish, German, Portuguese and Turkish since long before this change.
 
 So the honest number is 15 languages tested and a larger number that should follow from them. I am naming the 15 because those are the ones I put a page through. The rest is an inference, and inference is how the last claim went wrong.
 
@@ -74,7 +74,7 @@ The crawl runs after the save, so the card still appears the moment you save the
 
 ## The part that keeps this honest
 
-There is now one scanned page committed for each of the 15 languages, and a test that reads every one and checks the text comes back in its own alphabet rather than transliterated into ours.
+There is now one scanned-looking page committed for each of the 15 languages, and a test that reads every one and checks the text comes back in its own alphabet rather than transliterated into ours.
 
 Run that test against last week's code and it fails on 14 of the 15. It spends no AI tokens, because working out which alphabet is on a page is not a job for a language model.
 

@@ -194,6 +194,20 @@ An article's body is shared by everyone who saves its URL and is replaced whenev
 - The server anchors only against text it rendered itself. It never trusts offsets a client sends or a publisher's own `<mark>` elements; the highlight route tests and the sanitiser tests guard this.
 - Each placing rule exists for a measured case, and the domain tests hold that case as a fixture. Change a rule, the similarity threshold or the sentence word cap only with a new measurement, and keep the fixtures passing. The quote search's baseline, on 2026-11-07, was 185 staging highlights over 37 recrawl pairs: 29% anchored in place, 60% moved and 11% not found, every one of those from a single archived page whose versions alternate between two different pages.
 
+### The iPhone app opens a huge book one section at a time
+
+On 2026-12-25 a 564,000-word book took 5.8 s to open in the iPhone app with no highlights and 7.6 to 12.1 s with 1 to 50, because the server rendered the whole book on every open. The web opened the same book in 0.6 to 1.1 s from the section prepared at save time. A live iPhone open of such a book is now redirected to its first prepared section (grep the hutch route tests for "one section at a time").
+
+**Owner decision, 2026-12-25.** The owner accepted what this costs on the iPhone: a huge book that was opened but never downloaded does not open offline; a new highlight reaches a downloaded copy only at the next download; a downloaded copy stops opening offline 30 days after its download; and later sections do not load once the connection drops. The app downloads a book again only when its listing version changes, and that version holds no highlight, so a highlight in an unchanged book stays out of the downloaded copy.
+
+| Rule | Why |
+|---|---|
+| The book's own address answers a live open with a redirect, never a 200, and no script on the page fetches it | The app keeps the downloaded copy under that address, and any 200 replaces it with one section |
+| A download (`Sec-Purpose: prefetch`) gets the whole book, unless it is too large for one response | It is the offline copy |
+| A book whose first section holds more than half of its text stays whole | The redirect would save nothing |
+| Android stays whole | Its section links count the split made for the response limit, which numbers chapters differently from the prepared sections |
+| A form sent from a section returns to the section the reader has scrolled to | The page keeps the reader's place only when that section comes back |
+
 ### ChatGPT runs the tools OpenAI's scan last published
 
 ChatGPT readers call the tool definitions OpenAI's plugin directory published from its last successful scan of our MCP server, not our live `tools/list`, and the scan runs on an OAuth grant of its own. Changing a tool, the scan's credential, the OAuth code, `ANALYTICS_SALT` or the OAuth table is governed by the [MCP skill](./.claude/skills/mcp/SKILL.md), whose guards refuse the dangerous change and name the approval each needs. The [MCP scanner runbook](./projects/hutch/docs/mcp-scanner-runbook.md) has the operations.

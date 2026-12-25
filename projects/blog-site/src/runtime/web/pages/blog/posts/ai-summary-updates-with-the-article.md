@@ -1,11 +1,11 @@
 ---
 title: "Your AI Summary Updates When the Article Does"
-description: "Readplace keeps one TL;DR per link. When it later reads a cleaner copy of a page, it rebuilds the summary instead of serving the stale one, so your saved articles stay accurate without a manual refresh."
+description: "Readplace keeps one TL;DR per link. When it later reads a cleaner copy of a page, it rebuilds the summary instead of serving the stale one."
 excerpt: "A two-line summary sat over a full article, still describing a thin copy that was gone."
-tldr: "Readplace keeps one TL;DR per link, shared across anyone who saves it. The first save sometimes grabs a thin copy of a page, like a paywall screen or a half-loaded article, and the summary matches that thin copy. Readplace re-reads pages it saved and often lands a cleaner, fuller version. It now rebuilds the summary against that better copy on its own. The refreshed TL;DR replaces the stale one for the next reader who opens that link. You get an accurate summary without asking for a refresh."
+tldr: "Readplace keeps one TL;DR per link, shared across anyone who saves it. The first save sometimes grabs a thin copy of a page, like a paywall screen or a half-loaded article, and the summary matches that thin copy. Readplace re-reads pages it saved and often lands a cleaner, fuller version. It now rebuilds the summary against that better copy on its own. The refreshed TL;DR replaces the stale one for the next reader who opens that link. A re-read starts when someone saves the link again a day or more later, and the summary then follows on its own."
 slug: "ai-summary-updates-with-the-article"
 date: "2026-05-31"
-lastModified: "2026-11-04"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "ai summary, article tl;dr, read it later, stale summary, summary refresh, save articles, readplace"
 ---
@@ -18,7 +18,7 @@ The content grade on the first crawl was low, the body was a thin stub, and the 
 
 What had happened is that the site served a stripped page to the first fetch. That can be a paywall teaser, a bot guard handing back a near-empty shell, or a slow page that drops the connection halfway through the body before the rest arrives. Readplace summarised whatever it got, which on that Monday was the shell.
 
-Then I remembered the part of my own system I had stopped thinking about. Readplace does not stop at the first read. It re-checks saved pages on a schedule, grades each copy it pulls, and a fuller, cleaner copy outranks a thin one, so when the better copy of that news article eventually arrived, Readplace swapped it in as the version the user read. The page had upgraded under the summary while the summary stayed put.
+Then I remembered the part of my own system I had stopped thinking about. Readplace does not stop at the first read. It re-checks a saved page when someone saves the link again a day or more later, grades each copy it pulls, and a fuller, cleaner copy outranks a thin one, so when the better copy of that news article eventually arrived, Readplace swapped it in as the version the user read. The page had upgraded under the summary while the summary stayed put.
 
 > **The summary cached the first copy of a page and stayed pinned there even after a better copy replaced it.**
 
@@ -50,7 +50,7 @@ This rides on top of the re-read system that was already there. Readplace asks a
 
 ## Try it on a stubborn save
 
-Save an article that fought the crawler the first time, like a news page behind a soft wall or a slow longread. Give Readplace a beat to re-read it on its schedule, then open the card and check the TL;DR against the full text. It should describe the article you actually get, not the shell the site served on the first fetch.
+Save an article that fought the crawler the first time, like a news page behind a soft wall or a slow longread. Save the same link again a day or more later so Readplace re-reads it, then open the card and check the TL;DR against the full text. It should describe the article you actually get, not the shell the site served on the first fetch.
 
 The lesson I took from this one is small. If you cache a derived thing like a summary, you have to invalidate it on every input change, not only the inputs you remembered to wire up the first time around.
 

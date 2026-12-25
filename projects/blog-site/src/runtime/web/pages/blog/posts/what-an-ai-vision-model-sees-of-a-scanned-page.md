@@ -1,14 +1,16 @@
 ---
 title: "What an AI Vision Model Actually Sees of a Scanned Page"
-description: "Can an AI vision model read scanned PDFs better than Readplace's Tesseract OCR? No: the vendor's own code shrinks a US Letter page to 76 dots per inch."
-excerpt: "A JavaScript constructor in an AI vendor's docs shows its vision model sees a Letter page at 76 dpi."
-tldr: "An AI vendor shipped a vision model, and the obvious question was whether it could read scanned PDFs better than the Tesseract pipeline that handles them today. It cannot, for a reason the vendor publishes as running code rather than prose: every image is resized before inference, which puts a US Letter page at 76 dots per inch. Measuring that also killed the one argument I had been making for the upgrade, and pointed at layout data Tesseract had been computing all along and throwing away."
+description: "Could an AI vision model beat Readplace's Tesseract OCR on scanned PDFs? Not in August 2026: the vendor's code shrank a US Letter page to 76 dpi."
+excerpt: "A JavaScript constructor in an AI vendor's docs showed its vision model saw a Letter page at 76 dpi."
+tldr: "An AI vendor shipped a vision model, and the obvious question was whether it could read scanned PDFs better than the Tesseract pipeline that handles them today. In August 2026 it could not, for a reason the vendor published as running code rather than prose: every image was resized before inference, which put a US Letter page at 76 dots per inch. Measuring that also killed the one argument I had been making for the upgrade, and pointed at layout data Tesseract had been computing all along and throwing away."
 slug: "what-an-ai-vision-model-sees-of-a-scanned-page"
 date: "2026-08-22"
-lastModified: "2026-11-04"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "ai vision model, ocr, tesseract, hocr, scanned pdf, vision model, readplace, image tokens"
 ---
+
+*Updated 25 December 2026: the vendor retired this model on 10 September. The successor keeps more pixels, about 133 dots per inch for a Letter page. The limits and results below are the August model's, and the new one isn't tested here.*
 
 `new h(14, 3, 384, 4, 8, 147456)`
 
@@ -28,7 +30,7 @@ So the first thing worth checking about a model that accepts images was how many
 
 ## The number the prose gives you
 
-The [vision guide](/view/api-docs.deepseek.com/guides/vision/?utm_source=blog-what-an-ai-vision-model-sees-of-a-scanned-page&utm_medium=internal&utm_content=read-api-docs-deepseek-com) says every image is resized so the total pixel count lands near that of an 800 by 800 image, with a ceiling of 384 tokens per image. It also offers a `detail` field whose `original` setting "keeps the original image", which reads like an escape hatch.
+The [vision guide](/view/api-docs.deepseek.com/guides/vision/?utm_source=blog-what-an-ai-vision-model-sees-of-a-scanned-page&utm_medium=internal&utm_content=read-api-docs-deepseek-com) said in August that every image is resized so the total pixel count lands near that of an 800 by 800 image, with a ceiling of 384 tokens per image. It also offers a `detail` field whose `original` setting "keeps the original image", which reads like an escape hatch.
 
 Both statements cannot be doing what they appear to do. I worked the arithmetic from the prose, got roughly 703 by 910 pixels for a Letter page, and called it 83 dots per inch. Close enough to be useful, wrong enough to matter.
 
@@ -80,7 +82,7 @@ Then I ran Tesseract with `hocr` instead of the plain-text writer, on the same 3
 
 It reports an `x_size` per line: 74.27, 49.0, 38 and 30 for the 20pt, 13pt, 10pt and 8pt lines. Those ratios land within about 3 percent of the true font sizes, which maps onto heading levels directly. It marks the title `ocr_header`. It gives block boxes at x=[293,1199] and x=[1349,2256], the 2 columns, with the gutter measured to the pixel.
 
-All of it on the same pass, at 300 dots per inch, for nothing. The pipeline asks for plain text and drops the rest.
+All of it on the same pass, at 300 dots per inch, for nothing. At the time, the pipeline asked for plain text and dropped the rest.
 
 I had been pricing a way to buy layout at 76 dots per inch, while the same page was handing me the answer at 300.
 
@@ -88,4 +90,4 @@ I had been pricing a way to buy layout at 76 dots per inch, while the same page 
 
 Nothing about scanned PDFs changed this week. Tesseract still does the reading and the 3 text stages still run on top.
 
-What changed is that the upgrade came off the table for a reason I can point at, and the next thing to try is a flag on a command line rather than a new vendor. Save a scanned PDF to [your readlist](/?utm_source=blog-what-an-ai-vision-model-sees-of-a-scanned-page&utm_medium=internal&utm_content=home) and it takes the path it took last month. I just know what the alternative would have cost, down to the pixel.
+What changed is that the upgrade came off the table for a reason I can point at, and the next thing to try is a flag on a command line rather than a new vendor. Save a scanned PDF to [your readlist](/?utm_source=blog-what-an-ai-vision-model-sees-of-a-scanned-page&utm_medium=internal&utm_content=home) and Tesseract still reads it. I just know what the alternative would have cost, down to the pixel.

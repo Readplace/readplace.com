@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { CandidateIdSchema } from "@packages/article-state-types";
 import type { Highlight } from "@packages/domain/article";
 import { HighlightIdSchema } from "@packages/domain/article";
-import { JSDOM } from "jsdom";
+import { type DOMWindow, JSDOM } from "jsdom";
+import { initBookReading } from "../reader-slot/book-reading.client";
 import {
 	type HighlightsRailInput,
 	type HighlightsRailRow,
@@ -720,6 +722,100 @@ describe("renderHighlightsRail", () => {
 					.querySelector('[data-test-action="highlight-jump"]')
 					?.getAttribute("href"),
 			).toBe(`#highlight-${FIRST_ID}`);
+		});
+	});
+
+	describe("Jump to another section", () => {
+		const jumpHref = `/queue/abc/view?platform=ios&section=2#highlight-${FIRST_ID}`;
+		const railHtml = renderHighlightsRail({
+			rows: [{ ...aRow(first, "anchored"), jumpHref }],
+			scope: { articleId: "abc", readlist: [["section", "1"]], surface: [["platform", "ios"]] },
+			openNote: undefined,
+			oob: false,
+		}).html;
+		const bookPage = (section: number, body: string): string =>
+			`<div data-book-page="${section}" data-book-revision="alpha" data-book-href="/queue/abc/view?platform=ios&amp;section=${section}"><h2 id="chapter-${section}">Chapter ${section}</h2>${body}</div>`;
+
+		it("swaps <main> from the section it names, as the contents list does", () => {
+			const jump = new JSDOM(railHtml).window.document.querySelector('[data-test-action="highlight-jump"]');
+			assert(jump, "the rail must offer Jump");
+
+			expect(jump.getAttribute("href")).toBe(jumpHref);
+			expect(
+				Object.fromEntries(
+					jump
+						.getAttributeNames()
+						.filter((name) => name.startsWith("hx-"))
+						.map((name) => [name, jump.getAttribute(name)]),
+				),
+			).toEqual({
+				"hx-boost": "true",
+				"hx-target": "main",
+				"hx-select": "main",
+				"hx-swap": "outerHTML show:none",
+			});
+		});
+
+		const startHtmx = (window: DOMWindow): void => {
+			window.XPathEvaluator = class extends window.XPathEvaluator {
+				createExpression(expression: string): XPathExpression {
+					const compiled = super.createExpression(expression);
+					return {
+						evaluate: (contextNode, type = window.XPathResult.ANY_TYPE, result) =>
+							compiled.evaluate(contextNode, type, result),
+					};
+				}
+			};
+			window.eval(readFileSync(require.resolve("htmx.org/dist/htmx.js"), "utf8"));
+			window.eval("htmx.process(document.body)");
+		};
+
+		it("asks htmx for the section until it is loaded, then lets the in-page link scroll with no request", () => {
+			const { window } = new JSDOM(`<main><div class="article-body__content">${bookPage(1, "")}</div>${railHtml}</main>`, {
+				url: "https://example.org/queue/abc/view?platform=ios&section=1",
+				runScripts: "outside-only",
+			});
+			const { document } = window;
+			startHtmx(window);
+			const requested: string[] = [];
+			document.addEventListener("htmx:confirm", (event) => {
+				assert(event instanceof window.CustomEvent);
+				requested.push(event.detail.path);
+				event.preventDefault();
+			});
+			initBookReading({
+				document,
+				window: {
+					history: window.history,
+					scrollTo: jest.fn(),
+					innerHeight: 800,
+					scrollY: 0,
+					addEventListener: window.addEventListener.bind(window),
+					requestAnimationFrame: jest.fn(),
+				},
+				requestNext: jest.fn(),
+			});
+			const clickJump = (): boolean => {
+				const jump = document.querySelector('[data-test-action="highlight-jump"]');
+				assert(jump, "the rail must offer Jump");
+				return jump.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+			};
+
+			expect(clickJump()).toBe(false);
+			expect(requested).toEqual([jumpHref]);
+
+			const content = document.querySelector(".article-body__content");
+			assert(content);
+			content.insertAdjacentHTML("beforeend", bookPage(2, `<p><mark id="highlight-${FIRST_ID}">${first.exact}</mark></p>`));
+			document.body.dispatchEvent(new window.Event("htmx:afterSettle"));
+			window.eval("htmx.process(document.body)");
+
+			expect(document.querySelector('[data-test-action="highlight-jump"]')?.getAttribute("href")).toBe(
+				`#highlight-${FIRST_ID}`,
+			);
+			expect(clickJump()).toBe(true);
+			expect(requested).toEqual([jumpHref]);
+			window.close();
 		});
 	});
 

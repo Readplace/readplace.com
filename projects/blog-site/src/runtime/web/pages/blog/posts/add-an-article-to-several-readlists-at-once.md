@@ -5,6 +5,7 @@ excerpt: "Tick 3 readlists, press Add once. One Undo takes all 3 back when the f
 tldr: "One article often fits 2 readlists, and filing it into both used to take 2 passes through the same picker. When 2 or more readlists can take an article, the reader's Add to readlist menu and a card's Add to a readlist dialog now show a checkbox per readlist and 1 Add button, and Readplace files every ticked readlist in a single request. One toast reads \"Added to 3 readlists\" and its Undo takes the article back out of all 3. The save stays in All throughout, a lone eligible readlist still files with 1 click, and Move keeps asking for a single destination."
 slug: "add-an-article-to-several-readlists-at-once"
 date: "2026-11-16"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "add article to multiple reading lists, save article to multiple lists, read it later app with multiple lists, file article into several readlists, organize saved articles by topic, readlist checkboxes, pocket alternative with lists, readplace"
 ---
@@ -39,7 +40,7 @@ A multi-add answers with 1 toast, "Added to 3 readlists", and its Undo takes the
 
 Adding is all the checkboxes do.
 
-The dialog's own words cover the rest: "It also stays in All, which keeps everything you save." Ticking Work doesn't take the article out of AI, and nothing here takes it out of All.
+The dialog's own words cover the rest: "It also stays in All." Ticking Work doesn't take the article out of AI, and nothing here takes it out of All.
 
 ## Move kept its radio
 
@@ -61,4 +62,4 @@ The checkboxes came from a reader who asked to file 1 article into several readl
 
 One is probably near the top of the list already, a piece that 2 of the lists could claim. Open it, press Add to readlist, tick every list with a claim, press Add once.
 
-Back in [the readlist](/queue?utm_source=blog-add-an-article-to-several-readlists-at-once&utm_medium=internal&utm_content=readlist-after), the piece now sits in each list it was ticked into. An account comes from [readplace.com](/?utm_source=blog-add-an-article-to-several-readlists-at-once&utm_medium=internal&utm_content=home), and its second readlist is what makes the checkboxes appear.
+Back in [the readlist](/queue?utm_source=blog-add-an-article-to-several-readlists-at-once&utm_medium=internal&utm_content=readlist-after), the piece now sits in each list it was ticked into. An account comes from [readplace.com](/?utm_source=blog-add-an-article-to-several-readlists-at-once&utm_medium=internal&utm_content=home), and the second readlist you create is what makes the checkboxes appear.

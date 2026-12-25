@@ -1,10 +1,11 @@
 ---
 title: "The File That Was Too Big to Save"
-description: "Save large PDFs to read later. The browser uploads the file straight to storage at a one-time address, and Readplace checks it before it counts as saved."
+description: "Save large PDFs to read later. The browser uploads the file straight to storage at a temporary address, and Readplace checks it before it counts as saved."
 excerpt: "A scanned book often runs 80 to 200 MB, and saving one used to mean emailing it off."
-tldr: "Most read-it-later tools keep the files you can save small, because a single web request can only carry so much. Readplace used to do the same. Anything past about 3 megabytes had no direct save and went to a slower path by email. A big file rides a different route now. When it is too large for the request, Readplace hands the browser a one-time upload address that points straight at storage, the file goes there directly, and the request-size limit stays out of it. The ceiling is 500 megabytes for a PDF, up to 300 pages for the read that follows, and 40 megabytes for a web page's HTML. Before a staged file counts as saved, Readplace checks it: the right size, recently uploaded, and starting with the five bytes every PDF starts with. A file that fails any of those is refused, not kept. The browser extension carries the same route, so a heavy capture no longer stops at the old few-megabyte cap. Small saves are unchanged, still going straight through in one request."
+tldr: "Most read-it-later tools keep the files you can save small, because a single web request can only carry so much. Readplace used to do the same. Anything past about 3 megabytes had no direct save and went to a slower path by email. A big file rides a different route now. When it is too large for the request, Readplace hands the browser a short-lived upload address that points straight at storage, the file goes there directly, and the request-size limit stays out of it. The ceiling is 500 megabytes for a PDF, up to 300 pages for the read that follows (98 pages a day on the free plan), and 28 megabytes for a web page's HTML. Before a staged file counts as saved, Readplace checks it: within the size limit, recently uploaded, and starting with the five bytes every PDF starts with. A file that fails any of those is refused, not kept. The browser extension carries the same route, so a heavy capture no longer stops at the old few-megabyte cap. Small saves are unchanged, still going straight through in one request."
 slug: "save-large-pdfs-up-to-500-mb"
 date: "2026-07-17"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save large pdf read it later, read it later pdf size limit, save big pdf to read later, save 500 mb pdf, read it later app large files, save scanned pdf read later, upload large pdf to reader, save big file read it later, read it later no file size limit, save a textbook pdf to read later"
 tags: ["changelog"]
@@ -21,13 +22,13 @@ A copy you can't make is not a copy. A read-it-later tool that only holds the sm
 
 When you save a page, the file travels inside one web request to a small server that runs only for the length of the save. That kind of server, [a Lambda function](/view/docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html?utm_source=blog-save-large-pdfs-up-to-500-mb&utm_medium=internal&utm_content=read-aws-lambda-limits), caps a single request at 6 megabytes. Room for the rest of the request comes out of that, so Readplace advertised a budget near 3 megabytes for the file itself.
 
-Under the budget, the save goes straight through, and it still does. Over it, the file had nowhere to go. The only answer was the slow path Readplace keeps for anything above the caps, [handled by email](/blog/import-page-findable-in-search?utm_source=blog-save-large-pdfs-up-to-500-mb&utm_medium=internal&utm_content=post-import-page-findable-in-search) rather than saved on the spot.
+Under the budget, the save goes straight through, and it still does. Over it, the file had nowhere to go. The only answer was the slow path Readplace kept back then for anything above the caps, handled by email rather than saved on the spot.
 
 So the size of one web request set the size of what you could keep. A limit built into the plumbing became a limit on the product.
 
-## A one-time key straight to storage
+## A short-lived key straight to storage
 
-A big file doesn't need to travel inside the request. It needs a place to land and a way to reach it. So over the budget, Readplace mints one: a [presigned upload address](/view/docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html?utm_source=blog-save-large-pdfs-up-to-500-mb&utm_medium=internal&utm_content=read-aws-s3-presigned-url), a single-use key that points straight at storage and expires in 15 minutes.
+A big file doesn't need to travel inside the request. It needs a place to land and a way to reach it. So over the budget, Readplace mints one: a [presigned upload address](/view/docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html?utm_source=blog-save-large-pdfs-up-to-500-mb&utm_medium=internal&utm_content=read-aws-s3-presigned-url), a key made for that one file. It points straight at storage and expires in 15 minutes.
 
 The browser sends the file's bytes to that address on its own. The request-size cap doesn't apply, because the file no longer rides the request. Readplace hands out the key, the file lands in storage, and the save picks up from there.
 
@@ -39,7 +40,7 @@ One small thing had to be exactly right. Readplace mints the key to carry no con
 
 A key that points at storage is a key that could be pointed at the wrong thing. So a staged file is not trusted on arrival. Before it counts as saved, Readplace reads the object back.
 
-The size has to match what was uploaded. The write has to be recent, measured against a window twice the key's own life, about 30 minutes, so a big file whose upload ran long still counts, while a stale write left from an hour ago does not. And the file has to actually be a PDF, which Readplace tests by reading the five bytes every PDF opens with, `%PDF-`.
+The size has to be within the ceiling. The write has to be recent, measured against a window twice the key's own life, about 30 minutes, so a big file whose upload ran long still counts, while a stale write left from an hour ago does not. And the file has to actually be a PDF, which Readplace tests by reading the five bytes every PDF opens with, `%PDF-`.
 
 A staged object that misses any of those checks is refused. The check sits on the server, past the browser, so a request that skips the page and posts straight at the route answers the same questions. Nothing lands in your readlist on the strength of a key alone.
 
@@ -48,19 +49,19 @@ kind: rule
 title: What decides whether a file counts as saved
 note: Under the budget the file rides the request; over it, the staged object is read back first.
 choice: What you are saving | Under the 3 MB budget | A 200 MB scanned book | A 500 MB PDF, 300 pages
-flag: The staged size doesn't match what was uploaded
+flag: The staged file is over the 500 MB ceiling
 flag: The write is older than the roughly 30-minute window
 flag: The bytes don't start with %PDF-
 when: c1=1 -> ok | Saved | Under the budget, the save goes straight through, and it still does.
-when: f1 -> no | Refused | The size has to match what was uploaded.
+when: f1 -> no | Refused | The size has to be within the ceiling.
 when: f2 -> no | Refused | The write has to be recent, measured against a window twice the key's own life, about 30 minutes.
 when: f3 -> no | Refused | The file has to actually be a PDF, tested by the five bytes every PDF opens with, %PDF-.
-else: ok | Saved | Over the budget the file doesn't ride the request: it gets a one-time key straight to storage, and the read-back finds nothing wrong.
+else: ok | Saved | Over the budget the file doesn't ride the request: it gets a short-lived key straight to storage, and the read-back finds nothing wrong.
 ```
 
 ## The ones you most want held
 
-The ceiling now is 500 megabytes for a PDF, up to 300 pages, which covers the scanned book, the filing, and the proceedings. A web page's HTML gets 40 megabytes, well past the length of any article. Once a big PDF lands, it goes through [the same read a small one gets](/blog/readplace-now-reads-scans-in-15-languages?utm_source=blog-save-large-pdfs-up-to-500-mb&utm_medium=internal&utm_content=post-readplace-now-reads-scans-in-15-languages), turning scanned pages into text you can read and search.
+The ceiling now is 500 megabytes for a PDF, up to 300 pages, which covers the scanned book, the filing, and the proceedings. The free plan reads up to 98 PDF pages a day, so a longer scan needs a paid plan to be read. A web page's HTML gets 28 megabytes, well past the length of any article. Once a big PDF lands, it goes through [the same read a small one gets](/blog/readplace-now-reads-scans-in-15-languages?utm_source=blog-save-large-pdfs-up-to-500-mb&utm_medium=internal&utm_content=post-readplace-now-reads-scans-in-15-languages), turning scanned pages into text you can read and search.
 
 [The browser extension](/blog/save-pdfs-straight-from-your-browser?utm_source=blog-save-large-pdfs-up-to-500-mb&utm_medium=internal&utm_content=post-save-pdfs-straight-from-your-browser) takes the upload route too. A heavy capture straight off a tab now travels the same road, up to half a gigabyte, instead of stopping at the old few-megabyte cap. It keeps the extension awake through the upload so a slow file finishes rather than dies partway.
 
