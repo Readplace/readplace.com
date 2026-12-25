@@ -1,10 +1,11 @@
 ---
 title: "The article stops jumping while its images load"
-description: "Readplace measures every image it re-hosts when an article is saved, and the reader reserves that exact box before the bytes arrive, so the paragraph being read holds still while the page finishes loading."
+description: "Readplace measures an article's images as it is saved. The reader keeps a box for each one whose size is certain, so the text holds still while they load."
 excerpt: "An image that hasn't arrived is 0 pixels tall, and the paragraph under it pays for that."
 tldr: "The text of a saved article holds still while its pictures load. Readplace reads each re-hosted image's width and height from the file's own bytes at save time and stores them with the article, so the reader draws an empty box of the picture's exact shape before fetching it. A size is stored only when the file makes it certain, a settled image renders as it did before the change, a failed image gives its space back, and an article saved earlier picks its boxes up on its next recrawl."
 slug: "the-article-stops-jumping-while-its-images-load"
 date: "2026-11-15"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "article jumps while images load, reader layout shift, cumulative layout shift, read it later app layout stability, page jumps while reading, text moves while page loads, reserve image space before loading, aspect ratio image box, readplace"
 ---
@@ -21,7 +22,7 @@ Now the reader draws an empty box of each picture's exact shape before fetching 
 
 The web's cure for this is old: write `width` and `height` on the `img` tag, and the browser reserves the shape before the fetch. A reader app can't borrow that cure. Readplace renders a cleaned copy of someone else's markup, and that markup lies about its pictures. Crawled Next.js pages ship `width="0" height="0"` and size each image at runtime, through scripts and styles the saved copy doesn't carry. Honour those attributes and a photo that loaded fine renders invisible.
 
-So the reader sizes images from their actual pixels. That is right once the bytes arrive, and 0 tall before they do.
+So the reader sizes a web page's images from their actual pixels. That is right once the bytes arrive, and 0 tall before they do.
 
 ## Measured from the file at save time
 

@@ -5,6 +5,7 @@ excerpt: "A pasted article link drags the cookie banner along, and a Readplace s
 tldr: "Save an article in Readplace and share the link. The preview shows Readplace's clean reader copy: the title with a Reader View label, a short excerpt, and the thumbnail Readplace already downloaded. The link points back to Readplace, so whoever taps it lands in the quiet reader instead of a page full of pop-ups. Search engines still credit the original publisher, so readers see the right source."
 slug: "share-a-clean-article-link"
 date: "2026-06-13"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read it later, share article link, link preview, clean reader link, share saved articles, social link preview, open graph preview, share read later"
 ---
@@ -17,7 +18,7 @@ Readplace fixes that one link.
 
 ## Readplace shares the clean version
 
-Every saved article in Readplace gets a share link.
+Every public article you save in Readplace gets a share link once its reader view is ready. Files you upload, newsletter issues and links that may be personal to you stay private.
 
 Tap the share button and you get a link to the clean reader view, and you can send it anywhere a link goes. Your friend sees the article's title with a Reader View label, a short excerpt, and the thumbnail Readplace saved when it first fetched the page. The card looks finished rather than empty, and the label tells them what sits behind the link before they even tap.
 

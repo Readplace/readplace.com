@@ -5,6 +5,7 @@ excerpt: "A PDF holding its own exact text used to be photographed and re-read b
 tldr: "PDFs that carry their own text are now read word for word, positions and all, instead of being photographed and run through a character recogniser. Readplace turns aligned columns back into real tables, joins hyphenated words, keeps superscripts, and reads a 2-column page in column order. A page holding a figure, a formula, a table or a doubtful scan also keeps the printed page itself, rendered as an image above its text. Scans still go through the recogniser, a page read with low confidence is retried once in the writing system its neighbouring pages agree on, and only pages that actually went through OCR are sent to the model passes that clean OCR text up."
 slug: "saved-pdfs-keep-their-words-tables-and-formulas"
 date: "2026-12-14"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save pdf to read later, pdf read it later app, pdf tables, read research papers later, pdf text layer, pdf ocr accuracy, pdf layout, readplace"
 ---
@@ -21,7 +22,7 @@ A page that holds its own text is now read straight out of the file, through Pop
 
 The positions earn their keep at the edges. A word split across 2 lines with a hyphen is joined back together. A word sitting smaller and shifted off the line becomes a superscript or a subscript, so an exponent, a footnote marker or a chemical formula keeps its shape. A 2-column page is read down the first column, then down the second, not straight across the gutter.
 
-A page read this way skips the recogniser and the 3 cleanup passes behind it. Those passes exist to repair recognition mistakes, and a copied word has none.
+A page read this way skips the 3 cleanup passes, and the recogniser too unless a broken glyph needs a second look. Those passes exist to repair recognition mistakes, and a copied word has none.
 
 > **A word copied out of the file leaves nothing for a model to guess.**
 
@@ -37,7 +38,7 @@ The text stays text, too: searchable, and [reflowing to a phone's width](/pdf-re
 
 Some pages lose something in any extraction. A formula's layout is part of its meaning, and a figure has no text to pull. The recogniser itself doubts a scan it read at low confidence.
 
-Those pages keep the printed original. A 1,800-pixel render of the page sits in the article as a figure, captioned with its page number, above whatever text came off it. The trigger list is concrete: a detected table, a broken glyph, a mathematical symbol in the text (∑, ∫ and ≥ are on the watch list), a picture that prints at an inch or more, or a scanned page read with a confidence under 60 or fewer than 300 letters.
+Those pages keep the printed original. A 1,800-pixel render of the page sits in the article as a figure, usually captioned with its page number, above whatever text came off it. The trigger list is concrete: a detected table, a broken glyph, a mathematical symbol in the text (∑, ∫ and ≥ are on the watch list), a picture that prints at an inch or more, a scanned page read with a confidence under 60 or fewer than 300 letters, or a scan whose layout reads like a table or an index.
 
 The reader shows its best text, and the page as printed sits beside it for the parts text can't carry.
 

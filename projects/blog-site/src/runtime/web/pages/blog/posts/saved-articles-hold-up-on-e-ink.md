@@ -1,10 +1,11 @@
 ---
 title: "Saved Articles That Hold Up on an E-ink Screen"
-description: "11 pairs of ink and background across the Readplace reader and readlist sat under their WCAG contrast floor, with article links rendering fainter than the prose around them. All 11 now clear it, thumbnails and the logout menu work with scripting off, and 3 test suites measure both pages the way an e-ink panel sees them."
+description: "11 ink and background pairs in the Readplace reader and readlist sat under their WCAG contrast floor. All 11 now clear it, and 3 test suites check for it."
 excerpt: "Article links were rendering fainter than the prose around them, at 3.62:1 against a 4.5:1 floor."
 tldr: "An e-reader's built-in browser keeps 16 shades of grey, fires no hover, and often runs no script. Measured under those conditions, Readplace came up short in 11 places: article links fainter than the prose around them, a Mark as read button at 2.95:1 in dark mode, thumbnails a scriptless browser would show as a blank strip, and a menu that kept the logout link out of reach without JavaScript. All 11 are fixed, the worst of them by darkening the one amber button the whole product leans on, and 3 test suites now measure contrast, greyscale ink, and script-free reading on each build."
 slug: "saved-articles-hold-up-on-e-ink"
 date: "2026-08-22"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read articles on e-ink, e-reader browser reading app, wcag contrast reading app, greyscale reading, read it later without javascript, high contrast reader, accessible read it later, link contrast, faint text low contrast fix, pocket alternative e-reader"
 tags: ["changelog"]
@@ -39,14 +40,14 @@ The text pass now reads the label against the fill at the full 4.5:1, and the fi
 
 Two findings had nothing to do with contrast. The readlist's thumbnails were revealed by an inline `onload` handler on a hidden wrapper, and a browser with scripting off runs no handlers, so each card kept a blank 120 by 78 strip where its image belonged. The handler and the hidden state were one mechanism, and both are gone.
 
-The image shows up because it's there.
+The image showed up because it was there. A later redesign took thumbnails off the cards.
 
 The site menu was worse. Below 768 pixels it sat parked off-canvas, and only a script could slide it in, so a signed-in reader without scripting had no path to the logout link. It's a plain `details` disclosure now, and opening an article or marking it read works as an ordinary form submit on the same scriptless page.
 
 ## Measured on each build
 
-Each check ran against the unfixed code before it was kept, because a gate that can't fail is worse than no gate. One arm rejects the old link colour by name, at 3.62:1. Another disables scripting and insists a card's thumbnail is genuinely visible. A third compares greyscale screenshots at a tolerance of 274 pixels out of 548,760, tight enough that reverting the link colour alone fails it.
+Each check ran against the unfixed code before it was kept, because a gate that can't fail is worse than no gate. One arm rejects the old link colour by name, at 3.62:1. Another disables scripting and insists the menu still opens and signs the reader out. A third compares greyscale screenshots and fails on any changed pixel, tight enough that reverting the link colour alone fails it.
 
-Not every fix got a tripwire. The auth page's link underline and the active filter tab ride with no gate of their own, because the default screenshot tolerance barely counts an amber shift as a changed pixel, and tightening it under 61 layout baselines is a separate piece of work.
+Not every fix got a tripwire. The auth page's link underline and the active filter tab shipped with no gate of their own, because the default screenshot tolerance barely counted an amber shift as a changed pixel, and tightening it under 61 layout baselines was a separate piece of work.
 
 The next time the nearest screen is an e-reader's built-in browser, [your readlist](/?utm_source=blog-saved-articles-hold-up-on-e-ink&utm_medium=internal&utm_content=home) reads there the way it reads on this one, and the clean copy of each save is waiting behind its card.

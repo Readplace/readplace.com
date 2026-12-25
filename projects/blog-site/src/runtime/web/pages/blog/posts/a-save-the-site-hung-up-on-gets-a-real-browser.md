@@ -5,11 +5,12 @@ excerpt: "A server that cuts the stream mid-save no longer gets the last word: a
 tldr: "Some servers accept the crawler's connection, take the request, and then cut the stream without answering a byte. 23 saves across 3 sites failed that way on 21 November, each one logged under a 2-word cause: \"fetch failed\". A save whose final fetch ends in curl's exit code 92, the HTTP/2 stream reset, with no HTTP answer on any leg, now goes to a real browser for one direct attempt before the failure is final. A certificate error, a cancelled save or a page that answered with a status still fails as it did."
 slug: "a-save-the-site-hung-up-on-gets-a-real-browser"
 date: "2026-12-06"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "failed to save link, page won't save, read it later fails to save, http2 stream reset, err_http2_protocol_error, curl exit code 92, headless browser fallback, web crawler reliability, readplace"
 ---
 
-"Sorry, we couldn't save this link" is the sentence Readplace shows when its crawler runs out of ways to fetch a page. On 21 November, 23 saves across 3 sites ended on that sentence, and the log behind every one of them named the same 2-word cause: fetch failed.
+"Readplace couldn't load the full article from this site" is the sentence Readplace shows when its crawler runs out of ways to fetch a page. On 21 November, 23 saves across 3 sites ended on that sentence, and the log behind every one of them named the same 2-word cause: fetch failed.
 
 That was the whole explanation.
 
@@ -25,7 +26,7 @@ There was no status code to read, because nothing was ever sent.
 
 ## The browser stayed on the shelf
 
-For pages that refuse an ordinary client, Readplace keeps a heavier tier: a real browser that loads the page the way a reader's would. [The Cloudflare double-fetch bug from May](/blog/save-pages-without-getting-blocked?utm_source=blog-a-save-the-site-hung-up-on-gets-a-real-browser&utm_medium=internal&utm_content=post-save-pages-without-getting-blocked) went through that tier's front door, a block that named itself in a header.
+For pages that refuse an ordinary client, Readplace keeps a heavier tier: a real browser that loads the page the way a reader's would. [The Cloudflare double-fetch bug from May](/blog/save-pages-without-getting-blocked?utm_source=blog-a-save-the-site-hung-up-on-gets-a-real-browser&utm_medium=internal&utm_content=post-save-pages-without-getting-blocked) was the kind of refusal that tier is for, a block that named itself in a header.
 
 Routing to the browser runs on classification. A failure the crawler recognizes as a block escalates. A failure it cannot classify does not, and a "fetch failed" with no cause attached classifies as nothing at all.
 
@@ -37,7 +38,7 @@ So the 23 saves failed on the cheap transports and stopped, while the one fetch 
 
 The first change wasn't routing. It was logging. Each failed leg now records a bounded identity: the error's name, its code, up to 4 nested causes, the curl exit code, and the classification the crawler settled on. Identifiers only, with no URLs, headers or bodies in any of it.
 
-A recrawl of the failed pages on 3 December, with those fields in place, confirmed the signature end to end. A blank primary failure, a protocol error on the HTTP/2 leg, exit 92 from curl, and not one HTTP answer across the run.
+A recrawl of the failed pages on 3 December showed the same signature end to end. A blank primary failure, a protocol error on the HTTP/2 leg, exit 92 from curl, and not one HTTP answer across the run.
 
 That exact signature is narrow enough to act on.
 

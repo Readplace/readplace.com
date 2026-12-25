@@ -1,10 +1,11 @@
 ---
 title: "A note opens beside the passage it quotes"
-description: "Adding a note used to open a dialog over a dimmed, blurred article, highlighted passage included. The editor is now a small panel beside the passage: it quotes the words, follows them while the page scrolls, and leaves the article readable. Shared pages carry the same highlight actions, signed out included."
+description: "A note now opens in a small panel beside its passage, not in a dialog over a blurred article. Shared pages carry the same note and delete actions."
 excerpt: "The dialog that blurred the article is gone. A note is typed beside the words it quotes."
-tldr: "Notes on a highlight now open in a small panel beside the passage they quote, instead of a dialog that dimmed and blurred the whole article. Readplace places the panel above or below the words, keeps it with them while the page scrolls, and leaves the rest of the article readable while the note is typed. Shared article pages carry the full set of highlight actions too, signed out included, and a note typed there no longer disappears when the page checks for its TL;DR in the background."
+tldr: "Notes on a highlight now open in a small panel beside the passage they quote, instead of a dialog that dimmed and blurred the whole article. Readplace places the panel above or below the words, keeps it with them while the page scrolls, and leaves the rest of the article readable while the note is typed. Shared article pages carry the same note and delete actions too, signed out included, and a note typed there no longer disappears when the page checks for its TL;DR in the background."
 slug: "a-note-opens-beside-the-passage-it-quotes"
 date: "2026-11-23"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "add notes to highlights, annotate articles online, margin notes while reading, read it later with notes, highlight and annotate web articles, notes on saved articles, annotate shared articles, readplace notes"
 ---

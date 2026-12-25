@@ -2,10 +2,10 @@
 title: "Read It Later on Your iPhone, From the Share Sheet"
 description: "Read it later on iPhone: tap Share in Safari, Chrome or another browser, pick Readplace, and the link saves to your readlist with no copy-paste."
 excerpt: "Tap Share on a page in Safari or Chrome, pick Readplace, and the link saves without the app opening."
-tldr: "Readplace has an iPhone app. It plugs into the iOS share sheet, the same menu you use to send a link to a friend. Open any page in Safari, Chrome, or another browser, tap Share, and pick Readplace. The link saves to your readlist and renders in the background, so you stay where you are. The app also lists your saved articles, with pull-to-refresh and a swipe that marks an item read or deletes it. Tapping an article opens the clean Readplace reader inside the app. The app is on the App Store, and takes a couple of minutes to set up."
+tldr: "Readplace has an iPhone app. It plugs into the iOS share sheet, the same menu you use to send a link to a friend. Open any page in Safari, Chrome, or another browser, tap Share, and pick Readplace. The link saves to your readlist and renders in the background, so you stay where you are. The app also lists your saved articles, with pull-to-refresh and a swipe that marks an item read. Tapping an article opens the clean Readplace reader inside the app. The app is on the App Store, and takes a couple of minutes to set up."
 slug: "read-it-later-iphone-app"
 date: "2026-06-09"
-lastModified: "2026-10-01"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read it later iphone app, save articles iphone, ios share sheet, save to read later ios, pocket alternative iphone, save article from safari, app store, readplace"
 ---
@@ -30,7 +30,7 @@ This is the part worth trying first. If saving from the share sheet works on you
 
 ## Browse your readlist
 
-The app also shows your saved articles. They appear in order, you pull down to refresh, and you swipe an item left to mark it read or delete it, so you can see what you have lined up and clear the ones you are done with without leaving the app.
+The app also shows your saved articles. They appear in order, you pull down to refresh, and you swipe an item left to mark it read, so you can see what you have lined up and clear the ones you are done with without leaving the app.
 
 Tap an article and [the clean Readplace reader opens in the app](/blog/read-saved-articles-in-the-iphone-app?utm_source=blog-read-it-later-iphone-app&utm_medium=internal&utm_content=post-read-saved-articles-in-the-iphone-app), the summary with it.
 
@@ -40,7 +40,7 @@ The app keeps to the three things you do on the move, which are saving fast, gla
 
 The app is on the App Store. Setup takes a couple of minutes.
 
-Install Readplace, then open it once and sign in, [with Apple if you would rather keep your email private](/blog/sign-in-with-apple-hide-your-email?utm_source=blog-read-it-later-iphone-app&utm_medium=internal&utm_content=post-sign-in-with-apple-hide-your-email). Opening it the first time registers the "Share to Readplace" option in iOS, so saving works from then on.
+Install Readplace, then open it once and sign in, [with Apple if you would rather keep your email private](/blog/sign-in-with-apple-hide-your-email?utm_source=blog-read-it-later-iphone-app&utm_medium=internal&utm_content=post-sign-in-with-apple-hide-your-email). Opening it the first time registers the Readplace option in the iOS share sheet, so saving works from then on.
 
 That first launch matters, because iOS only adds the share option after the app has run at least once.
 

@@ -5,6 +5,7 @@ excerpt: "A tracker link made a second copy of a newsletter post. An issue's lin
 tldr: "Substack moved the tracker links in its emails to a new shape, substack.com/redirect/2/ followed by an opaque token, and the shape wasn't on the list of wrappers Readplace resolves before saving: the tracker saved as an article of its own, and one Pragmatic Engineer issue sat in a readlist as 2 cards. The shape is on the list now. A versioned tracker is followed once to the post it opens, the referral tag the redirect appends is dropped there, and the headline and tracker links land as one saved article, while the Listen link keeps its player and stays a save of its own. The email page reads a saved tracker through to its destination, and a repair script removed the duplicate the gap had already made."
 slug: "one-substack-post-one-saved-article"
 date: "2026-12-08"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save substack posts, substack read it later, substack newsletter duplicate saves, substack redirect link, newsletter tracker links, duplicate article saves, the pragmatic engineer newsletter, readplace"
 ---
@@ -19,7 +20,7 @@ A Substack email reaches one post along several paths. The headline carries the 
 
 The trackers are the third path. A tracker is substack.com/redirect/2/ followed by an opaque token, with nothing of the destination in it, and clicking one gets a redirect to the post with a referral tag appended to the address.
 
-Readplace saves [the links a newsletter brings](/blog/save-newsletter-links-to-your-readlist?utm_source=blog-one-substack-post-one-saved-article&utm_medium=internal&utm_content=post-save-newsletter-links-to-your-readlist) into the "All" readlist when the issue arrives. Each path becomes a save, so the 3 paths should come out as 2 articles: the post, and the post with its player open.
+On the paid plan, Readplace can save [the links a newsletter brings](/blog/save-newsletter-links-to-your-readlist?utm_source=blog-one-substack-post-one-saved-article&utm_medium=internal&utm_content=post-save-newsletter-links-to-your-readlist) into the "All" readlist when the issue arrives. Each path becomes a save, so the 3 paths should come out as 2 articles: the post, and the post with its player open.
 
 ## One path segment off the list
 
@@ -49,6 +50,6 @@ Fixing new saves left the split that had already happened. A repair script remov
 
 The email page keeps up too. A tracker link in [an opened newsletter](/blog/newsletter-links-show-when-already-saved?utm_source=blog-one-substack-post-one-saved-article&utm_medium=internal&utm_content=post-newsletter-links-show-when-already-saved) reads through to its recorded destination before deciding whether to show Saved, so the tick lands on the link whichever address the save sits under.
 
-The reading side of a Substack subscription can live at [readplace.com](/?utm_source=blog-one-substack-post-one-saved-article&utm_medium=internal&utm_content=home): connect [Gmail](/blog/introducing-gmail-integration?utm_source=blog-one-substack-post-one-saved-article&utm_medium=internal&utm_content=post-introducing-gmail-integration) or a forwarding address, and each issue's links become saved articles on arrival, trackers resolved before anything is written.
+The reading side of a Substack subscription can live at [readplace.com](/?utm_source=blog-one-substack-post-one-saved-article&utm_medium=internal&utm_content=home). On the paid plan, connect [Gmail](/blog/introducing-gmail-integration?utm_source=blog-one-substack-post-one-saved-article&utm_medium=internal&utm_content=post-introducing-gmail-integration) and choose to save an issue's links, or forward the newsletter to a Readplace address, and each issue's links become saved articles on arrival, trackers resolved before anything is written.
 
 What reaches the readlist is the post, once.

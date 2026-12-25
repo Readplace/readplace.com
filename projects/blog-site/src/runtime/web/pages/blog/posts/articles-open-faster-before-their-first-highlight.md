@@ -5,6 +5,7 @@ excerpt: "Every fresh render of an unmarked article built the map for placing ma
 tldr: "Until the first highlight lands on an article, there are no marks to place, and the machinery for placing them still ran whenever the page was prepared: a walk over every text node, the characters normalised, the page laid out as one searchable string, a stored snapshot read from the database, with nothing waiting on any of it. Readplace now runs that pass only for a page holding at least 1 highlight. In side-by-side runs the render of a 22,957-word page fell from 204 ms to 147 ms and a 1,726-word article from 15 ms to 9.8 ms, while 40 cached long pages held 68 to 85 MB of memory instead of 208. The first highlight picks up the deferred work once, 69 ms on that same long page, and a page already carrying marks renders as before."
 slug: "articles-open-faster-before-their-first-highlight"
 date: "2026-12-23"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read it later app speed, article opens slowly, fast web reader, highlights performance, server rendering time, lazy text extraction, read it later highlights, readplace"
 ---
@@ -50,7 +51,7 @@ Deferred work comes due somewhere.
 
 Saving the first highlight on a freshly served page triggers the text pass at that moment: 3.5 ms added on the 1,726-word article, 69 ms on the 22,957-word page.
 
-On the long page the trade reads plainly. A render plus an immediate first mark costs roughly 30 ms more than it used to. Every render that doesn't end in a mark hands back about 55.
+On the long page the trade reads plainly. A render plus an immediate first mark costs a little more than it used to. Every render that doesn't end in a mark hands back about 55 ms.
 
 Once a mark exists, the page is prepared with the full pass again, as before.
 

@@ -2,9 +2,10 @@
 title: "A Deleted Page Now Gets a Straight Answer"
 description: "Save a link whose page the site later deleted and Readplace used to blame a bot wall, then pitch the browser extension as the fix. A deleted page now gets a straight answer: the notice says the page is gone, your link stays saved, and the capture offer appears only on failures a capture can still rescue."
 excerpt: "22 failed crawls last week ended at a 404, and each one got advice written for a bot wall."
-tldr: "Save a link to a page its site has since deleted, and the explanation under it used to blame a bot wall and pitch the browser extension as the cure. Readplace now tells that page's story straight: when a site answers 404 or 410, the notice says the page no longer exists at that address, your link and its place in the readlist stay saved, and the capture offer is left out, because a browser capture cannot reach a page that isn't there. The bot-wall explanation and the capture path stay on the failures they're true for, where opening the page in your own browser still rescues the save. 22 of last week's failed crawls ended at a 404, so the wrong advice was showing more often than a corner case would."
+tldr: "Save a link to a page its site has since deleted, and the explanation under it used to blame a bot wall and pitch the browser extension as the cure. Readplace now tells that page's story straight: when a site answers 404 or 410, the notice says the page no longer appears to exist, your link and its place in the readlist stay saved, and the capture offer is left out, because a browser capture cannot reach a page that isn't there. The bot-wall explanation and the capture path stay on the failures they're true for, where opening the page in your own browser still rescues the save. 22 of last week's failed crawls ended at a 404, so the wrong advice was showing more often than a corner case would."
 slug: "a-deleted-page-gets-a-straight-answer"
 date: "2026-08-18"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "saved article 404 page not found, link rot read it later, deleted page saved link, http 410 gone vs 404, dead links in reading list, pocket import link rot, read it later error messages, why a saved article failed, save articles before they disappear, pocket alternative"
 ---
@@ -15,7 +16,7 @@ The trouble was the story the reader told about them.
 
 ## An explanation written for a different failure
 
-A saved link whose page has died still keeps its card. Open it, and the reader leads with "Your link is saved", which stays true whatever the crawl found: the URL, the title, and the card's place in your readlist survive. Under that title sat the explanation, and until this week a deleted page got this one:
+A saved link whose page has died still keeps its card. Open it, and the reader led with "Your link is saved", which stays true whatever the crawl found: the URL, the title, and the card's place in your readlist survive. Under that title sat the explanation, and until this week a deleted page got this one:
 
 "We couldn't pull the article text. The site may be blocking automated fetches. Save it with the browser extension and iPhone app instead."
 
@@ -29,7 +30,7 @@ Follow the old advice to the letter and the cost is concrete: install an extensi
 
 A crawl that ends at a 404 or a 410 now lands on its own explanation, and it reports instead of accusing:
 
-"The site says this page no longer exists at this address, so there is no article text to pull in."
+"This page no longer appears to exist, so Readplace couldn't retrieve the article content."
 
 One control remains on the notice, the link out to the original address. The site's own answer is one click away, in case the page moved and a redirect or a search on that site can still find it.
 

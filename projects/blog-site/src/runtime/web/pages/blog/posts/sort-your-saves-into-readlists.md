@@ -1,11 +1,11 @@
 ---
 title: "Introducing readlists"
-description: "Sort saved articles into readlists you name, beside the All tab that keeps every save. An article in several lists is marked read in all of them at once."
+description: "Sort saved articles into readlists you name, beside the All tab that catches every save. An article in several lists is marked read in all of them at once."
 excerpt: "A 40-minute technical paper and a 5-minute weekend essay used to land in the same pile of saves."
 tldr: "Saved links stop being one long pile. The saved-links page in Readplace now opens on a rail of tabs: All, which still catches every save, and readlists of your own beside it. Filing happens inside the reader, where the menu also takes a name, so a first list can start from the article that made you want one. An article can sit in more than one list, and marking it read once marks it read in every list that holds it."
 slug: "sort-your-saves-into-readlists"
 date: "2026-09-06"
-lastModified: "2026-09-20"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "organize read it later saves, multiple reading lists, reading list folders, sort saved articles into lists, create a reading list while reading, readlist, pocket alternative with folders, file articles into lists, read it later organization, readplace"
 tags: ["changelog"]
@@ -18,7 +18,7 @@ The pile now has tabs.
 
 ## All still catches every save
 
-The leftmost tab is called All, and it does the job the old single list did. Every link saved from [the browser extension](https://readplace.com/install), the apps, a newsletter email or a connected chat lands in it, and the save bar lives on it.
+One tab is called All, and it does the job the old single list did. Every link saved from [the browser extension](https://readplace.com/install), the apps, a newsletter email or a connected chat lands in it, and the save bar lives on it.
 
 The label "My Queue" retired with the single list. A queue promises an order to work through, and a pile of articles saved on impulse doesn't have one. All describes what the tab actually holds.
 
@@ -34,17 +34,17 @@ One article can carry several tags, and the tag's own control takes it back out 
 
 ## A list can start mid-article
 
-The last row of that menu is a name field and a plus button. Type a name, press it, and the list exists with the article you are reading already in it. One submit, no separate create step, no renaming afterwards.
+That menu also has a Create a readlist row. Press it, type a name, and the list exists with the article you are reading already in it. One submit, no separate create step, no renaming afterwards.
 
 That row shows before you own any list at all, which is the point: the first list is worth making at the moment an article makes the pattern visible, and that moment arrives mid-read.
 
 Type a name you have already used, in any casing, and the article files into that list rather than starting a second one with the same name. All is the one name a new list can't take, because that is where every save already lands.
 
-The row is a plain form, so it works with JavaScript switched off, and a create the server turns down puts you back on the article instead of on an error page.
+The row opens a plain form, so it works with JavaScript switched off, and a create the server turns down puts you back on the article instead of on an error page.
 
 There is a cap on how many lists an account holds. At the cap the row leaves the menu and the lists already there keep filing.
 
-Filing is your decision today. The article and the names you picked are enough for a model to work out where a save belongs, so automatic placement into your readlists is what I'm building next.
+Filing was your decision alone when readlists arrived. Since November, on the paid plan, [a readlist can carry instructions you write](/blog/tell-a-readlist-what-to-collect?utm_source=blog-sort-your-saves-into-readlists&utm_medium=internal&utm_content=post-tell-a-readlist-what-to-collect), and Readplace files the new saves that fit them.
 
 ## The rail keeps the housekeeping
 
@@ -60,10 +60,10 @@ Each list carries its own To Read and Read tabs with their own counts. Mark an a
 
 ## The tabs reached the iPhone before the rail
 
-The To Read and Read tabs are now described by the server itself, and the iPhone app draws them as a segmented control. The rail hasn't made that trip yet, so creating lists and filing into them is on the website for now.
+The To Read and Read tabs are now described by the server itself, and the iPhone app draws them as a segmented control. The lists made that trip later: the app now switches between your readlists, and a shared link can go straight into the ones you tick.
 
 ## Name the first one
 
 None of this moved an address. The page is still /queue, a bookmarked filter still opens, and what the extension and the apps write still lands where it did.
 
-Open the next article you save at [readplace.com](/?utm_source=blog-sort-your-saves-into-readlists&utm_medium=internal&utm_content=home) and look at the last row of Add to readlist. The name you type there is the whole setup.
+Open the next article you save at [readplace.com](/?utm_source=blog-sort-your-saves-into-readlists&utm_medium=internal&utm_content=home) and look for Create a readlist under Add to readlist. The name you type there is the whole setup.

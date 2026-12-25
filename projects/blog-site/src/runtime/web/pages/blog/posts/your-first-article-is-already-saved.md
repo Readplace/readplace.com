@@ -1,13 +1,16 @@
 ---
 title: "An Empty Readlist Is a Bad First Impression"
-description: "A brand-new reading account used to open on nothing, the article that talked the reader into signing up already gone. Readplace now holds that article on the logged-out reader for two hours and, if you sign up in that window, saves it into the new readlist before you add a thing."
-excerpt: "Sign up with Google or Apple within 2 hours of a logged-out read, and that article is already saved."
-tldr: "An empty readlist is the least convincing thing a new reading account can show, and it's the first thing most apps hand a new reader. The article that talked them into signing up is already gone from it. Readplace carries that article across instead. Read a piece in the logged-out reader and Readplace holds its address in a short-lived cookie, good for two hours. Sign up inside that window with Google or Apple and the signup routes you through a save, so the article lands in your new readlist before you add a single thing yourself. The cookie is read and cleared in one step, so it saves exactly once, and a later signup on the same browser can't inherit an earlier reader's article. The held address is re-validated with the same check every save runs, so a tampered cookie saves nothing. An explicit save you began before signing up still wins, so the piece you meant to keep never doubles. A new account opens on the thing that brought you, not a blank page."
+description: "A new reading account often opens on nothing. Tap Save before you sign up, and the article you were reading is in the new readlist when it loads."
+excerpt: "Tap Save on a logged-out read, sign up, and that article is already in your readlist."
+tldr: "An empty readlist is the least convincing thing a new reading account can show, and it's the first thing most apps hand a new reader. The article that talked them into signing up is already gone from it. Readplace carries that article across when you save it. Tap Save to My Readlist in the logged-out reader, sign up, and the save rides through the signup, so the article is in your new readlist when it loads. The version this post announced in July 2026 needed no tap: it held the address of the last article you read in a cookie for two hours and saved it at signup. That automatic save was removed on 29 November 2026. With the tap, a new account still opens on the thing that brought you, not a blank page."
 slug: "your-first-article-is-already-saved"
 date: "2026-07-19"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "read it later empty readlist, save the article you were reading, read it later onboarding, new account first article, save article before signing up, read it later no empty start, keep the article that made you sign up, read it later sign up google apple, first save read it later, save what you read logged out"
 ---
+
+*Updated 25 December 2026: signing up no longer saves the last article you read by itself. That was removed on 29 November 2026, and the sections below describe how it worked before then. Today, tap Save to My Readlist before you sign up and the article comes with you. The last section has the steps.*
 
 Readers usually arrive at Readplace already reading. Someone shares a clean link, a logged-out stranger opens it in the reader, gets to the end, and decides they want copies of their own.
 
@@ -45,8 +48,8 @@ An explicit save wins over the read. If you tapped Save on an article before sig
 
 ```rp-figure
 kind: rule
-title: Whether the article you read logged out lands in the new readlist
-note: Three checks sit around the held address, and the two-hour ceiling sits over all of them.
+title: Whether the article you read logged out landed in the new readlist, until 29 November 2026
+note: Three checks sat around the held address, and the two-hour ceiling sat over all of them. Today only an article you tapped Save on comes across.
 choice: When you sign up after reading | Straight away | Inside the two hours | Tonight, after a morning read
 flag: I tapped Save on the article before signing up
 flag: The cookie was edited by hand to point somewhere it shouldn't
@@ -70,6 +73,6 @@ This only reaches a reader who came in through the reader itself, logged out, [w
 
 ## Read one before you sign up
 
-To see it work, come in the way a new reader does. Open any article in the reader without signing in, read a little of it, then make an account with Google or Apple. The piece is waiting in the readlist when it loads.
+To see it work, come in the way a new reader does. Open any article in the reader without signing in, read a little of it, tap Save to My Readlist, then make an account with Google or Apple. The piece is waiting in the readlist when it loads.
 
-If you already have an account, open a shared reader link in a browser you're signed out of and watch it happen there. The article you read is [held past the day the live page moves on](/blog/saved-articles-outlast-the-original-page?utm_source=blog-your-first-article-is-already-saved&utm_medium=internal&utm_content=post-saved-articles-outlast-the-original-page) either way, which is the reason to save it at all. Start a readlist at [readplace.com](/?utm_source=blog-your-first-article-is-already-saved&utm_medium=internal&utm_content=home) or add [the browser extension](https://readplace.com/install), and the first thing you read logged out is the first thing it keeps.
+If you already have an account, open a shared reader link in a browser you're signed out of, tap Save there and sign in. The article you save is [held past the day the live page moves on](/blog/saved-articles-outlast-the-original-page?utm_source=blog-your-first-article-is-already-saved&utm_medium=internal&utm_content=post-saved-articles-outlast-the-original-page) either way, which is the reason to save it at all. Start a readlist at [readplace.com](/?utm_source=blog-your-first-article-is-already-saved&utm_medium=internal&utm_content=home) or add [the browser extension](https://readplace.com/install), and the first thing you save logged out is the first thing it keeps.

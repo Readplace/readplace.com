@@ -2,10 +2,10 @@
 title: "The Next Read Under Your Article Stopped Guessing"
 description: "The card that offers a related save from your own readlist used to invent 1 connection in every 6. After 5 shipped fixes it invents 1 in 32, it hands you unread saves first, and it stays quiet when nothing truly relates. Finishing one article now shortens your pile instead of just ending."
 excerpt: "Under each finished article, the next-read card used to invent 1 connection in every 6."
-tldr: "Under each article you finish in Readplace sits a small card offering one more save from your own readlist, picked because it relates to what you just read, with unread saves taking the slot first. Those picks used to be wrong often enough to ignore: 1 suggestion in 6 had no real connection, and 73% of the explanations opened with the word \"Both\". I graded 544 of the card's own suggestions across 5 rounds of fixes on a live test account, with every \"wrong\" verdict forced to survive 3 independent skeptics. Wrong picks fell from 18 in 116 to 3 in 98, the explanations read like sentences a person would write, and a save with no genuine relative now gets silence instead of an invention. Reading one article pulls the next one off your pile."
+tldr: "On the paid plan, which every new account has for its first 14 days, a small card sits under an article you finish in Readplace, offering one more save from your own readlist, picked because it relates to what you just read, with unread saves taking the slot first. Those picks used to be wrong often enough to ignore: 1 suggestion in 6 had no real connection, and 73% of the explanations opened with the word \"Both\". I graded 544 of the card's own suggestions across 5 rounds of fixes on a live test account, with every \"wrong\" verdict forced to survive 3 independent skeptics. Wrong picks fell from 18 in 116 to 3 in 98, the explanations read like sentences a person would write, and a save with no genuine relative now gets silence instead of an invention. Reading one article pulls the next one off your pile."
 slug: "the-next-read-under-your-article-stopped-guessing"
 date: "2026-08-12"
-lastModified: "2026-11-04"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "what to read next, reduce reading backlog, related articles suggestion, read it later readlist, next read card, pocket alternative, reading pile, ai reading recommendations accuracy, save articles for later"
 ---
@@ -38,7 +38,7 @@ The first 3 fixes were wording. Telling the model that an empty answer is correc
 
 ## 2 bugs the wording never touched
 
-Of the 13 wrong picks left, 9 had explanations that never mentioned the saved article at all. The model reads the article, then a list of up to 150 candidates from your readlist, and by the end of that list it had lost the beginning. No instruction fixes attention. Repeating the saved article at the bottom of the list, right where the model starts writing its answer, did.
+Of the 13 wrong picks left, 9 had explanations that never mentioned the saved article at all. The model read the article, then a list of about 150 candidates from the test readlist, and by the end of that list it had lost the beginning. No instruction fixes attention. Repeating the saved article at the bottom of the list, right where the model starts writing its answer, did.
 
 The other cluster was stranger. Some sites answer a crawler with an anti-bot wall, and Readplace had stored 2 of those walls as real articles titled "Client Challenge". The picker matched them to each other, and to anything. The fix keys on the one property a block page cannot shed: the same exact text serving 2 different websites is not an article. There is no list of vendor phrases to go stale, and the moment a better crawl replaces the wall with the real page, the rule lets it back in on its own.
 
@@ -76,10 +76,10 @@ Round 5, same 44 saves: 3 wrong in 98. About 1 in 32. And 9 of the 44 saves answ
 
 ## What sits under your article now
 
-Finish something from your readlist and look under it. If a save in your pile genuinely relates, the card names it and gives you one plain sentence for why: "A hands-on build of the transformer internals this visualization walks through." The unread save wins the slot. A past read appears only when nothing unread relates, and when nothing relates at all, there is no card.
+The card comes with the paid plan, which every new account has for its first 14 days. Finish something from your readlist and look under it. If a save in your pile genuinely relates, the card names it and gives you one plain sentence for why: "A hands-on build of the transformer internals this visualization walks through." The unread save wins the slot. A past read appears only when nothing unread relates, and when nothing relates at all, there is no card.
 
 The model still overreaches about once in 30 picks, TBH, and one leftover class heals on its own as the duplicate-text rule gathers more evidence. A 6th fix shipped this week and I am grading it the same way as the first 5.
 
 ## Save 3 things on the same subject
 
-3 saves on one topic are enough to watch it work. Keep them in [your readlist](/?utm_source=blog-the-next-read-under-your-article-stopped-guessing&utm_medium=internal&utm_content=home), read one tonight, and the card underneath will hand you the second with a reason you can check against your own memory of saving it. The [browser extension](https://readplace.com/install) makes the 3 saves the fast part.
+The card starts once you have 50 other saves to compare against. From there, 3 saves on one topic are enough to watch it work. Keep them in [your readlist](/?utm_source=blog-the-next-read-under-your-article-stopped-guessing&utm_medium=internal&utm_content=home), read one tonight, and the card underneath can hand you the second with a reason you can check against your own memory of saving it. The [browser extension](https://readplace.com/install) makes the 3 saves the fast part.

@@ -2,9 +2,10 @@
 title: "Saved articles become Markdown notes in your Obsidian vault"
 description: "The Readplace plugin is in Obsidian's community directory. It syncs every saved article into your vault as a Markdown note with the article's text and its AI summary, checks for changes every 60 minutes, and leaves any note you've edited exactly as you left it."
 excerpt: "A vault is plain files on the owner's disk. A plugin that writes into it signs the same deal."
-tldr: "Obsidian's community plugin directory now lists Readplace. The plugin copies every saved article into the vault as a Markdown note holding the article's text and its AI summary, checks for changes every 60 minutes while Obsidian is open, and updates a note only while it's unedited. An edited note stays as its owner left it, a removed article leaves its note behind, sync runs one way into desktop Obsidian, and an account that stops paying can still sync the articles it saved."
+tldr: "Obsidian's community plugin directory now lists Readplace. The plugin copies every saved article into the vault as a Markdown note holding the article's text and its AI summary, checks for changes every 60 minutes while Obsidian is open, and updates a note only while it's unedited. An edited note stays as its owner left it, a removed article leaves its note behind, sync runs one way into Obsidian, and an account that stops paying can still sync the articles it saved."
 slug: "sync-saved-articles-into-obsidian"
 date: "2026-11-12"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "obsidian read it later plugin, sync saved articles into obsidian, save articles as markdown notes, obsidian article sync, read it later app with obsidian export, readplace obsidian plugin, obsidian community plugin, readplace"
 ---
@@ -23,7 +24,7 @@ Sync now, in the plugin's settings, walks through every saved article in the acc
 
 A note carries the article's text as Markdown and, once it's ready, the AI summary. An article saved a minute ago can arrive thin, because the crawl behind it is still running, and the text fills in on a later pass.
 
-The plugin is free and runs on desktop Obsidian, on macOS, Windows and Linux. The mobile apps are outside this release. A Readplace account is the one thing it needs to read from.
+The plugin is free and runs in Obsidian on macOS, Windows and Linux, and in Obsidian's mobile apps. A Readplace account is the one thing it needs to read from.
 
 ## The edit that ends the updates
 
@@ -41,7 +42,7 @@ The subscription follows the same line. An account that stops paying keeps its s
 
 ## Where the sync stops
 
-Sync runs one way, from Readplace into Obsidian. An edit in the vault doesn't travel back, and neither do [highlights made in the reader](/blog/highlights-and-notes-stay-on-their-passage?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=post-highlights-and-notes-stay-on-their-passage), which stay in Readplace. Highlight export into a vault is the row where [Readwise Reader is still ahead](/blog/readplace-vs-readwise-reader?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=post-readplace-vs-readwise-reader).
+Sync runs one way, from Readplace into Obsidian. An edit in the vault doesn't travel back. [Highlights made in the reader](/blog/highlights-and-notes-stay-on-their-passage?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=post-highlights-and-notes-stay-on-their-passage) come across with their notes, at the end of the article's note, but a new highlight alone doesn't update a note already in the vault. Refresh all notes, in the plugin's commands, brings it in. Syncing each new highlight on its own is the row where [Readwise Reader is still ahead](/blog/readplace-vs-readwise-reader?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=post-readplace-vs-readwise-reader).
 
 TBH, the sync is also all or nothing: every saved article comes across, and a single readlist can't be chosen on its own yet.
 
@@ -53,4 +54,4 @@ Install Readplace from Community plugins in Obsidian's settings and turn it on. 
 
 The connection grants the same account access as the other Readplace apps, even though the plugin only reads. It shows under Connected apps in the Readplace account, and revoking it there cuts the plugin off without touching a single note.
 
-[The landing page](/obsidian-read-it-later?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=obsidian-landing) holds the pitch as 1 screenshot: an article synced from Readplace, open as a note beside the owner's own. A vault on a desktop and [a readlist](/queue?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=readlist) with something worth keeping are all that Sync now asks for.
+[The landing page](/obsidian-read-it-later?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=obsidian-landing) holds the pitch as 1 screenshot: an article synced from Readplace, open as a note beside the owner's own. A vault and [a readlist](/queue?utm_source=blog-sync-saved-articles-into-obsidian&utm_medium=internal&utm_content=readlist) with something worth keeping are all that Sync now asks for.

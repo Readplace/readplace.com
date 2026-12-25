@@ -5,7 +5,7 @@ excerpt: "A logged-out reader who tapped Save was sent to sign in to an account 
 tldr: "One line in the save flow changed, and it sits at the warmest step in the funnel. A logged-out visitor reading a Readplace article taps Save to My Readlist. Until now that tap sent them to `/login`, the sign-in page, which asks for an email and password on an account they never made. It goes to `/signup` now. The article's address rides along in a `return` parameter through either page, so the save still finishes the second the account exists. A returning reader who lands on signup by mistake is one link from sign-in, article address intact, so nobody is stranded either way. The redirect just stopped defaulting the newest reader onto the one page built for people who already left."
 slug: "save-button-sent-new-readers-to-sign-in"
 date: "2026-07-09"
-lastModified: "2026-08-24"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save article without an account, read it later save before signup, save to read later no account, save a link you were sent, save button sign in vs sign up, save to my readlist readplace, keep a shared article, read it later signup flow, save link route to signup, read it later no account needed"
 ---
@@ -30,7 +30,7 @@ The save route does a plain thing. Signed in, it drops the link into your readli
 
 That somewhere was `/login`. The fix points it at `/signup`. One word.
 
-The `return` value rides through either page unchanged, so nothing downstream moved. Make the account, and the flow hands you back to the article with it already saved. The mechanics held still. The door the visitor walks up to is the only thing that changed.
+The `return` value rides through either page unchanged, so nothing downstream moved. Make the account, and the flow drops you into your readlist with the article already saved. The mechanics held still. The door the visitor walks up to is the only thing that changed.
 
 A tell had been sitting in the code the whole time. The event Readplace logs at that exact step, the one marking the warmest funnel moment, was already named `promptedToSignUp`. So the analytics called it a signup prompt, while the redirect sent the reader to sign-in. The name knew where they belonged before the redirect did.
 

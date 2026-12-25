@@ -5,7 +5,7 @@ excerpt: "A PDF that opens in a browser tab can now be saved from that tab, even
 tldr: "Readplace can now save a PDF straight from your browser. Open the file in a tab, click save in the extension, and the extension reads the bytes from that tab. The request carries your own session, so sites that block crawlers still let the file through. Readplace reads the text, runs OCR on scanned pages, and drops a clean copy into your readlist. HTML articles save the same way as before."
 slug: "save-pdfs-straight-from-your-browser"
 date: "2026-06-06"
-lastModified: "2026-10-01"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save pdf, read it later pdf, save pdf to read later, save pdf browser extension, save login pdf, bot protection, cloudflare block pdf, ocr pdf, save scanned pdf, readplace"
 ---
@@ -28,7 +28,7 @@ The extension keys off one signal. A PDF tab is not a web page, so the usual tex
 
 On the server, Readplace skips the download step it would run for a normal link. It points its PDF reader at the bytes you sent, takes no second trip to the website, pulls out the words, runs OCR on scanned pages, and saves a clean copy to your list.
 
-No fresh request to the origin means nothing for the site to block.
+No request from the server to the origin means no stranger for the site to block.
 
 ## What changes for you
 
@@ -38,13 +38,13 @@ Your everyday saves stay exactly as they were.
 
 HTML articles take the same path as before, because the browser only grabs bytes for a file it cannot read as a page. A normal article save is still a normal article save.
 
-The upload handles files up to 500 MB, which covers all but the heaviest scans.
+The upload handles files up to 500 MB and 300 pages, which covers all but the longest and heaviest scans.
 
 ## Why grab the bytes from your browser
 
 To a defended website, a server-side crawler and your browser are not the same caller, and the site decides per request. The crawler runs from a data center with a TLS fingerprint that bot protection learns to flag. Your browser runs from your machine, carrying your cookies and a fingerprint the site has already cleared.
 
-So the same PDF that blocks a crawler opens for you, and Readplace borrows that trust for the one save. It reads the file you already loaded instead of asking the site for a copy it would refuse.
+So the same PDF that blocks a crawler opens for you, and Readplace borrows that trust for the one save. It asks for the file from your browser, where the site says yes, instead of from a server the site would refuse.
 
 ## Try it
 

@@ -5,6 +5,7 @@ excerpt: "Apple's relay was dropping replies sent to hidden addresses until read
 tldr: "There is now a second way into a Readplace account, and it asks for no password. Tap Sign in with Apple on the login or signup page, approve on Apple's screen, and the account is made. On that screen you can hide your real email, and Apple hands Readplace a forwarding address at privaterelay.appleid.com in place of it. Forwarding only holds if mail sent to the mask clears Apple's relay check, which reads the sending domain's SPF and DKIM signatures. Readplace's automatic article-ready mail already cleared it, sent on its own signed subdomain. A reply typed by a person from a readplace.com address did not, because the apex carried no SPF record and no Workspace DKIM key, so Apple dropped those replies before they reached the hidden inbox. Readplace now publishes both on the apex, so every kind of mail it sends reaches you, masked address or not."
 slug: "sign-in-with-apple-hide-your-email"
 date: "2026-07-06"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "sign in with apple read it later, hide my email read later, sign in with apple read later app, apple login reading app, private email relay app, hide my email forwarding read later, readplace sign in with apple, apple id login read it later, no password read later app, sign in with apple email delivery"
 tags: ["changelog"]
@@ -27,7 +28,7 @@ So the button does two jobs. It cuts signup to a couple of taps, and it lets a n
 
 A forwarding address is a promise to pass mail on. Apple sits in the middle. It takes what is sent to the mask, checks it, and hands the clean mail to your real inbox. The check is the part that matters here. Apple reads the sending domain's SPF and DKIM records, the two public signatures that vouch a message came from where it claims, and it drops anything that fails them before it reaches you.
 
-Readplace sends you mail in two shapes. One is automatic. The email that tells you a saved article turned readable, [now batched into one digest](/blog/one-email-for-every-ready-article?utm_source=blog-sign-in-with-apple-hide-your-email&utm_medium=internal&utm_content=post-one-email-for-every-ready-article), goes out through a dedicated sending service on its own signed subdomain. That shape already cleared Apple's check and reached masked inboxes.
+Readplace sends you mail in two shapes. One is automatic. The email that told you a saved article had turned readable, by then [batched into one digest](/blog/one-email-for-every-ready-article?utm_source=blog-sign-in-with-apple-hide-your-email&utm_medium=internal&utm_content=post-one-email-for-every-ready-article) and since retired, went out through a dedicated sending service on its own signed subdomain. That shape already cleared Apple's check and reached masked inboxes.
 
 The other shape is a person writing to you. Reply to Readplace, or write to the support address, and a human answers from a readplace.com address running on Google Workspace. That mail leaves under the bare readplace.com apex. The apex carried no SPF record and no Workspace DKIM key of its own.
 
@@ -48,7 +49,7 @@ kind: matrix
 title: The two shapes of Readplace mail at Apple's relay
 note: Apple drops mail that fails the sending domain's SPF and DKIM check, so the apex now publishes both.
 toggle: After the apex published SPF and DKIM
-head: What Readplace sends | Automatic article-ready mail | A reply a person types
+head: What Readplace sends | Automatic mail | A reply a person types
 row: Leaves under | Its own signed subdomain>>Its own signed subdomain | The bare readplace.com apex>>The bare readplace.com apex
 row: Apple's relay check | Already cleared it>>Clears it | !Failed the SPF and DKIM check>>Clears it
 row: Mail to a privaterelay.appleid.com mask | Reached masked inboxes>>Reaches masked inboxes | !Dropped before it reached the hidden inbox>>Reaches the real inbox behind the mask

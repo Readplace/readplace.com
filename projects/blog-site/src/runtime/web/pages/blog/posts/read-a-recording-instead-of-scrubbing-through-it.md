@@ -1,11 +1,11 @@
 ---
 title: "Read a recording instead of scrubbing through it"
-description: "An MP3 or M4A uploaded at readplace.com/upload comes back as a timestamped transcript in the Readplace reader. A tap on any paragraph plays the recording from that line, and the rest skims at reading speed."
+description: "An MP3 or M4A uploaded at readplace.com/upload comes back as a timestamped transcript. A tap on any paragraph's stamp plays the recording from that line."
 excerpt: "A scrub bar is the only way back into an hour of audio. A transcript gives it words instead."
-tldr: "A talk, an interview or a podcast episode saved as an MP3 or M4A becomes a timestamped transcript at readplace.com/upload. Readplace turns each stretch of speech into a paragraph stamped with the second it starts and keeps the recording on the same page, so a tap on a stamp plays that line and the paragraph being spoken stays marked. The review step shows how many of the day's transcript minutes a file uses before any are spent, files go up to 256 MB, and the transcript belongs to the account that uploaded it."
+tldr: "A talk, an interview or a podcast episode saved as an MP3 or M4A becomes a timestamped transcript at readplace.com/upload. Readplace turns each stretch of speech into a paragraph stamped with the second it starts and keeps the recording on the same page, so a tap on a stamp plays that line and the paragraph being spoken stays marked. Signed out, a review step shows how many of the day's transcript minutes a file uses before any are spent. Files go up to 256 MB, and the transcript belongs to the account that saved it."
 slug: "read-a-recording-instead-of-scrubbing-through-it"
 date: "2026-11-09"
-lastModified: "2026-11-15"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "turn audio into a readable transcript, upload mp3 and read it as text, read a podcast episode instead of listening, timestamped transcript reader, m4a to text transcript, read a recorded lecture, read-it-later app for audio files, readplace"
 ---
@@ -30,7 +30,7 @@ No account is needed to start. The upload and the review both work signed out, a
 
 ## A second stamped on every paragraph
 
-Each stretch of speech becomes its own paragraph, and each paragraph opens with the moment it starts, written as 02:41 or 1:07:35. A heading lands every 5 minutes, so an hour of talk reads as 12 short blocks, not one wall of text.
+Each stretch of speech becomes its own paragraph, and each paragraph opens with the moment it starts, written as 02:41 or 17:35. A heading lands every 5 minutes, so a 20-minute talk reads as 4 short blocks, not one wall of text.
 
 That structure is what skimming needs. A claim half-remembered from somewhere in the middle is a scroll away, and the scroll ends on the exact second to hear it back.
 
@@ -48,11 +48,11 @@ Skimming ahead of the playback is the point. A flat paragraph gets passed at rea
 
 ## Minutes measured before any are spent
 
-Transcription draws on a daily allowance of transcript minutes, and the upload page states the day's figure. The review shows the recording's length and how much of the allowance it would use. The minutes come off when the file is saved, not when it's uploaded.
+Transcription draws on a daily allowance of transcript minutes, and the upload page states the day's figure. Signed out, the review shows the recording's length and how much of the allowance it would use, and the minutes come off when the file is saved, not when it's uploaded. Signed in, there's no review: the file is measured, charged and saved as soon as the upload finishes.
 
 The review rounds up to whole minutes, so a 90-second memo shows 2, but the meter runs to the second: only the minute and a half comes off, and the other 30 seconds stay in the day's allowance.
 
-A recording longer than the whole day's allowance is turned back with a note to split it, instead of being transcribed up to a cut and stopped. The allowance resets at 00:00 UTC.
+A recording longer than the whole day's allowance, 20 minutes, is turned back with a note to split it, instead of being transcribed up to a cut and stopped. The allowance resets at 00:00 UTC.
 
 ## A transcript only its uploader can open
 

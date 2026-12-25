@@ -5,7 +5,7 @@ excerpt: "One summary per URL, cached globally, so 10 people saving a link cost 
 tldr: "Readplace generates a short TL;DR for each saved article using a small, fast AI model. Summaries are cached globally by URL, so one API call serves anyone who saves the same link. The prompt bans corporate jargon and forces plain language. The summary is a triage tool to help you decide when to read, not a replacement for reading. Readplace skips smart highlights, AI commentary, and daily briefings."
 slug: "how-ai-tldr-actually-works"
 date: "2026-05-06"
-lastModified: "2026-11-19"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "ai summary, read it later, article tl;dr, ai slop, readplace app"
 ---
@@ -24,7 +24,7 @@ Most AI content features answer one question for you: what should you look at ne
 
 That's the algorithmic feed, and escaping it is the reason people use read-it-later apps in the first place.
 
-When you don't pay for the product, your attention is the thing being sold.
+On a feed like that, your attention is the thing being sold.
 
 Readplace's TL;DR curates nothing. You already saved the article, so the choice of what to read was yours before any summary existed.
 
@@ -44,7 +44,7 @@ If a summary reads like marketing, the prompt is broken, and I treat that as a b
 
 The rules it enforces are simple: active voice, short sentences, plain connectors, specific facts, and no jargon.
 
-> **Write like a person explaining an article to a friend. That is the instruction the model gets.**
+> **Write as a human, in everyday words. That is the instruction the model gets.**
 
 ## How It Works Under the Hood
 
@@ -54,7 +54,7 @@ The design choice that matters most is **one summary per URL, cached globally**.
 
 When you save an article, Readplace checks a cache before it calls anything. If someone saved that exact URL before you, you get their summary back with no model call at all.
 
-On a cache miss, the model writes the summary once and stores it for whoever saves the link next.
+On a cache miss, the model writes the summary and stores it for whoever saves the link next. It writes a new one when the stored article changes.
 
 That single decision does two things at once.
 
@@ -72,7 +72,7 @@ step: 1 | 1 | 1
 step: 10 | 10 | 1
 ```
 
-**It removes personalisation bias.** Every reader sees the same summary for the same URL, so there's no filter bubble and no reframing based on what you have read before. The summary reports what the article says, and that's the whole contract.
+**It removes personalisation bias.** Every reader who gets a summary sees the same one for the same URL, so there's no filter bubble and no reframing based on what you have read before. The summary reports what the article says, and that's the whole contract.
 
 There is also a minimum-length check. Articles below the threshold skip the summary step, because a piece short enough to scan in one sitting gains nothing from being compressed further.
 
@@ -82,7 +82,7 @@ I tested several models against the same articles, and for short factual summari
 
 Summaries are capped at 750 characters. You don't need a frontier model to write 3 accurate sentences, and paying for one would mean either metering the feature or raising the price.
 
-Claude runs as a fallback in some code paths, but the default pipeline calls the small model at save time.
+No larger model runs as a fallback. The same small model writes every summary.
 
 It does the work well and keeps the per-article cost low enough that I can offer it without a meter.
 

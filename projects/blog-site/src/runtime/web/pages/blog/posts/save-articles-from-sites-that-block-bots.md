@@ -2,14 +2,15 @@
 title: "The 403 That Only the Crawler Got"
 description: "A saved link from a normally reliable site came back empty while the same page opened in a browser. Readplace's crawler impersonated Chrome 116, whose TLS fingerprint had aged off the list of current browsers that anti-bot edges allow, so it read as a bot. Switching the persona to Chrome 131 turned those sites from 403 back to 200."
 excerpt: "StackOverflow sent a browser the page and the crawler a 403, from the same machine, seconds apart."
-tldr: "Some sites hand a full page to a browser and a 403 to a crawler, even when both run from the same machine. That is what started happening to saved links Readplace pulled from The Hill, StackOverflow, and other sites behind anti-bot edges. The crawler impersonated Chrome 116, and that browser's TLS fingerprint had aged off the allowlist those edges check, so the fetch read as a bot instead of a browser. Bumping the crawler to pose as Chrome 131 turned those sites from 403 back to 200, checked against every source in the crawler's health canary with no regressions. One site, The Hill, still blocks the datacenter address itself, which no fingerprint change reaches."
+tldr: "Some sites hand a full page to a browser and a 403 to a crawler, even when both run from the same machine. That is what started happening to saved links Readplace pulled from The Hill, StackOverflow, and other sites behind anti-bot edges. The crawler impersonated Chrome 116, and that browser's TLS fingerprint had aged off the allowlist those edges check, so the fetch read as a bot instead of a browser. Bumping the crawler to pose as Chrome 131 turned those sites from 403 back to 200, checked against every source in the crawler's health canary with no regressions. One site, The Hill, also blocks the datacenter address itself, which no fingerprint change reaches, so the crawler now gets to it through a residential proxy."
 slug: "save-articles-from-sites-that-block-bots"
 date: "2026-07-02"
+lastModified: "2026-12-25"
 author: "Fayner Brack"
 keywords: "save article blocked by bot protection, read it later 403 error, couldn't pull the article text, TLS fingerprint JA3, curl-impersonate chrome 131, crawler blocked by Fastly, read it later that saves protected sites, save link that will not load, anti-bot 403, Readplace crawler"
 ---
 
-StackOverflow returned the full page to a browser and a 403 to the crawler. The two requests left the same machine on the same network, seconds apart. The reader showed the message it puts up when a save comes back empty: We couldn't pull the article text.
+StackOverflow returned the full page to a browser and a 403 to the crawler. The two requests left the same machine on the same network, seconds apart. The reader showed the message it put up at the time when a save came back empty: We couldn't pull the article text.
 
 That message had started appearing on sites that saved fine for months. The Hill was the one that tipped me off, because a reader tried to keep a piece from it and got the empty version instead of the article.
 
@@ -41,12 +42,12 @@ I built the real Linux 1.5.6 binary into the Lambda image and ran the same URLs 
 
 Before shipping, I ran the new fingerprint against every source in the crawler's health canary, the list of URL shapes that each broke a real save at some point. Chrome 131 passed all of them and regressed none. It is a straight upgrade over 116.
 
-Then production drew the line of what a fingerprint can do. StackOverflow, which had been 403 from the Lambda on Chrome 116, crawled cleanly on Chrome 131. The Hill did not. From a residential address the same binary loaded it, but from the Lambda's datacenter address it still returned 403. The Hill blocks the AWS egress range on top of the fingerprint check, and no handshake change reaches that. Getting past it needs a residential or mobile proxy, which is separate work. So the fingerprint fix shipped and The Hill came off the canary until that egress piece lands, because a canary that fails every run is noise.
+Then production drew the line of what a fingerprint can do. StackOverflow, which had been 403 from the Lambda on Chrome 116, crawled cleanly on Chrome 131. The Hill did not. From a residential address the same binary loaded it, but from the Lambda's datacenter address it still returned 403. The Hill blocks the AWS egress range on top of the fingerprint check, and no handshake change reaches that. Getting past it needed a residential proxy, which was separate work. So the fingerprint fix shipped and The Hill came off the canary, because a canary that fails every run is noise. The proxy landed that August. The Hill now loads through it and is back on the canary.
 
 ```rp-figure
 kind: matrix
 title: What the Chrome 131 persona reached, and what it did not
-note: I checked each site from one residential address and from the crawler Lambda.
+note: I checked each site in July 2026, from one residential address and from the crawler Lambda.
 toggle: After the crawler posed as Chrome 131 instead of Chrome 116
 head: Check | The Hill | StackOverflow
 row: Fetch from one residential address | !403>>200 | !403>>200
