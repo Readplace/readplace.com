@@ -314,6 +314,29 @@ describe("first observed visit to Readplace at the EPUB converter", () => {
 		expect(sent.map((event) => event.eventName)).toEqual(["PageView", "CompleteRegistration"]);
 	});
 
+	const signupStartedBy = [
+		{ client: "iPhone app", client_id: "ios-app", redirect_uri: "readplace://oauth-callback", reported: ["PageView"] },
+		{ client: "Android app", client_id: "android-app", redirect_uri: "readplace://oauth-callback/android", reported: ["PageView"] },
+		{ client: "Chrome extension", client_id: "hutch-chrome-extension", redirect_uri: "http://127.0.0.1:3000/oauth/callback", reported: ["PageView", "PageView", "CompleteRegistration"] },
+	];
+	it.each(signupStartedBy)("reports $reported once an enrolled browser signs up from the $client", async ({ client_id, redirect_uri, reported }) => {
+		const { browser, pageview, landedAt, sent } = setup();
+		await browser.get(PAGE).expect(200);
+		await pageview().expect(204);
+		const signIn = await browser.get("/oauth/authorize").query({
+			client_id, redirect_uri, response_type: "code", code_challenge: "a".repeat(43), code_challenge_method: "S256", state: "state", screen_hint: "signup",
+		}).expect(303);
+		const signupUrl = signIn.headers.location;
+		expect(signupUrl).toMatch(/^\/signup\?return=/);
+		const form = await browser.get(signupUrl).expect(200);
+		const header = new JSDOM(form.text).window.document.querySelector(`[hx-post="${VIEW}"]`)?.getAttribute("hx-headers");
+		await pageview().set(header ? JSON.parse(header) : {}).expect(204);
+		await browser.post(signupUrl).type("form").send({
+			email: "reader@example.com", password: "password123", loadedAt: String(landedAt - 5000),
+		}).expect(303);
+		expect(sent.map((event) => event.eventName)).toEqual(reported);
+	});
+
 	it.each([
 		{ [VIEWER_COUNTRY_HEADER]: "GB" }, { [VIEWER_COUNTRY_HEADER]: "" }, { [EDGE_SECRET_HEADER]: "wrong" },
 		{ [VIEWER_HOST_HEADER]: "" }, { [VIEWER_HOST_HEADER]: "other.example" }, { [VIEWER_IP_HEADER]: "" }, { [VIEWER_IP_HEADER]: "bad-ip" },

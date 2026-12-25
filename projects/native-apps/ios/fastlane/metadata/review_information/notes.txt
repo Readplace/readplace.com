@@ -6,20 +6,20 @@ GETTING STARTED
 
 SAVING ARTICLES
 - In any app (e.g. Safari) open a page, tap Share, choose Readplace; it appears in the reading list (pull to refresh).
-- On the first share, choose any extra readlists and tap "Done". A share is saved to All and to Hand Picked; each readlist's "Shared articles drop here" checkbox sets the extra destinations.
+- On the first share, if the account has other readlists, choose any and tap "Done". A share is saved to All and to Hand Picked; each readlist's "Want shared article to drop here?" checkbox adds a destination.
 
 CHANGES IN 1.0.181 (since 1.0.175)
 - Share books, audio and video: Readplace now appears in the share sheet for one EPUB, MP3, M4A or MP4 file. To test: in Files, long-press an EPUB, tap Share, choose Readplace. A card shows progress; "Cancel upload" stops it. The card can be closed while it uploads: iOS finishes the transfer in the background (background URLSession) and the app confirms the save, briefly in the background or when next opened. Unfinished or failed uploads show at the bottom of the reading list with Cancel, Try again or Dismiss.
 - Sharing a PDF that has no web link now explains how to save it.
 - A card saved from an email opens that email in the app.
-- When few daily saves remain, the share card says how many and when they reset.
+- Free plan: when few daily saves remain, the share card says how many and when they reset. At zero it adds an "Account" button that opens a read-only plan summary, with no price or purchase control.
 - Server-side (no new binary). Reader: share a highlight; email an article's EPUB to a Kindle or to yourself; delete an article from all readlists; long books load by section. Account: a Language choice (US or Australian English, or the device's). Newsletter emails skip repeated and social-profile links.
 
 NOTES FOR REVIEW
 - API traffic goes only to https://readplace.com. A book, audio or video file the user shares is uploaded to Readplace's own AWS S3 storage, at an address readplace.com issues. The reader and page-capture web views also load saved pages from their sites; NSAllowsArbitraryLoadsInWebContent is only for them, as some are http-only.
 - The reader, account and help screens are in-app web views of readplace.com, so they change between submissions.
 - Readplace is a web-purchased subscription, not IAP; the app works fully during the free trial, keeps working on the free plan afterwards within daily limits, and sells no digital content in-app.
-- TRACKING: the app does not track. No third-party SDK, no AppTrackingTransparency, IDFA or AdSupport reference, and no data shared with third parties or brokers. Its privacy manifest sets NSPrivacyTracking = false with empty NSPrivacyTrackingDomains; the email, user ID, reading history and shared files it collects only run the user's own reading list on our server.
+- TRACKING: the app has no third-party SDK and no AppTrackingTransparency, IDFA or AdSupport reference, and sends nothing to advertisers or data brokers. Its privacy manifest sets NSPrivacyTracking = false with empty NSPrivacyTrackingDomains. Separately, the readplace.com website measures ads for its public EPUB converter through Meta's Conversions API, only for browsers whose first visit was a converter page. The app does not link there, and signing in or up from the app ends that measurement before any page loads, so app sign-ups are never reported. readplace.com/privacy discloses it.
 - ACCOUNT DELETION: in the Reading List tap "Account" (person icon, top-right); the account page opens in-app. Under "Danger zone" tap "Delete account". A dialog asks for the exact phrase
       delete my account permanently
   Type it and tap "Delete account" (on iOS 16 the field and button appear under the row). The account, saved articles, highlights and notes, and reading history are deleted and the app returns to sign-in; same flow at readplace.com/account.

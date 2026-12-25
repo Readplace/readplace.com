@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import {
 	ANALYTICS_EVENTS, baseCookieOptions, isBotUserAgent, isHttpsOrigin, type AnalyticsEvent,
 	META_EPUB_COOKIE as COOKIE, META_EPUB_ENROLLMENT_SECONDS, META_EPUB_GUIDE_PATH,
@@ -10,6 +10,7 @@ import type { ConversionEvent } from "@packages/provider-contracts/auth";
 import type { MetaConversion } from "../../../meta-conversions";
 import type { MetaEpubEnrollment } from "../../../meta-epub-enrollment";
 import { queueMetaDelivery } from "../../../meta-delivery";
+import { signInClientGroupFrom } from "../../auth/oauth-client-id";
 
 const OPT_OUT = "hutch_epub_opt_out";
 const LANDING = "/article-to-epub";
@@ -159,6 +160,10 @@ export function initMetaMeasurement(deps: MetaMeasurement & {
 				}
 			}
 			res.redirect(303, "/privacy#ad-measurement");
+		},
+		endOnNativeAppSignIn(req: Request, res: Response, next: NextFunction) {
+			if (signInClientGroupFrom(req.originalUrl) === "nativeApp") res.clearCookie(COOKIE, options);
+			next();
 		},
 		observe(req: Request, event: AnalyticsEvent | ConversionEvent) {
 			const name = conversionName(req, event);
