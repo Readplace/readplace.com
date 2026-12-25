@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { GetParameterCommand } from "@aws-sdk/client-ssm";
-import { initSendMetaConversion, type MetaConversion } from "./meta-conversions";
+import { initSendMetaConversion, type MetaConversion, type MetaDeliveryFailure } from "./meta-conversions";
 
 const appOrigin = "https://readplace.com";
 const guideUrl = `${appOrigin}/blog/turn-a-web-page-into-an-epub`;
@@ -15,32 +15,79 @@ const event: MetaConversion = {
 };
 
 const credentials = { datasetId: "12345", accessToken: "secret-token" };
+type Parameter = { Type?: string; Value?: string };
 function fixture(params: {
 	enabled?: boolean;
 	value?: string;
-	request?: () => Promise<Response>;
-	ssmError?: Error;
+	getParameter?: () => Promise<{ Parameter?: Parameter }>;
+	request?: (init: RequestInit) => Promise<Response>;
 } = {}) {
 	const calls: Array<{ url: string; init: RequestInit }> = [];
 	const reads: Array<{ command: GetParameterCommand; signal: AbortSignal }> = [];
-	const errors: string[] = [];
+	const failures: MetaDeliveryFailure[] = [];
 	const send = initSendMetaConversion({
 		enabled: params.enabled ?? true,
 		appOrigin,
 		getParameter: async (command, signal) => {
 			reads.push({ command, signal });
-			if (params.ssmError) throw params.ssmError;
+			if (params.getParameter) return params.getParameter();
 			return { Parameter: { Type: "SecureString", Value: params.value ?? JSON.stringify(credentials) } };
 		},
 		fetch: async (url, init) => {
 			calls.push({ url, init });
-			if (params.request) return params.request();
+			if (params.request) return params.request(init);
 			return Response.json({ events_received: 1 }, { status: 200 });
 		},
-		logError: (message) => errors.push(message),
+		logFailure: (failure) => failures.push(failure),
 	});
-	return { calls, reads, send, errors };
+	return { calls, reads, send, failures };
 }
+
+function namedError(params: { name: string; message: string; cause?: unknown }): Error {
+	const error = new Error(params.message, { cause: params.cause });
+	error.name = params.name;
+	return error;
+}
+
+const secretValue = JSON.stringify(credentials);
+const secrets = ["secret-token", secretValue, "private-click", "192.0.2.10", "private-agent"];
+const secretText = secrets.join(" ");
+
+const invalidParameters: Array<{ Parameter?: Parameter }> = [
+	{ Parameter: { Type: "String", Value: secretValue } },
+	{},
+	{ Parameter: { Type: "SecureString", Value: "" } },
+];
+
+const malformedConfigurations = [
+	"{",
+	"{}",
+	JSON.stringify({ ...credentials, datasetId: "../abc" }),
+	JSON.stringify({ ...credentials, testEventCod: "typo" }),
+	`secret-token ${secretValue}`,
+];
+
+const unusableIdentifiers: Array<{ thrown: Error; details: { errorName?: string; networkCode?: string } }> = [
+	{ thrown: namedError({ name: secretText, message: secretText, cause: { code: "ECONNRESET" } }), details: { networkCode: "ECONNRESET" } },
+	{ thrown: namedError({ name: "TypeError", message: secretText, cause: { code: secretText } }), details: { errorName: "TypeError" } },
+	{ thrown: namedError({ name: "TypeError", message: secretText, cause: { code: 104 } }), details: { errorName: "TypeError" } },
+	{ thrown: namedError({ name: "a".repeat(61), message: secretText, cause: secretText }), details: {} },
+];
+
+const unusableRefusals: Array<{ status: number; respond: () => Response }> = [
+	{ status: 500, respond: () => new Response(secretText, { status: 500 }) },
+	{ status: 400, respond: () => Response.json({ error: "secret" }, { status: 400 }) },
+	{ status: 400, respond: () => Response.json({ error: { message: secretText, type: secretText, code: "190", fbtrace_id: secretText } }, { status: 400 }) },
+];
+
+const unacceptedResponses: Array<() => Response> = [
+	() => Response.json({ events_received: 0 }, { status: 200 }),
+	() => new Response(secretText, { status: 200 }),
+];
+
+const refusal = () => Response.json({
+	error: { message: secretText, type: "OAuthException", code: 190, error_subcode: 463, fbtrace_id: secretText },
+}, { status: 400 });
 
 describe("Meta Conversions API", () => {
 	it("has no sender when disabled", () => {
@@ -51,7 +98,7 @@ describe("Meta Conversions API", () => {
 	});
 
 	it.each<MetaConversion["eventName"]>(["PageView", "EpubReady", "EpubDownloaded", "CompleteRegistration"])("sends only the allowed fields for %s under one deadline", async (eventName) => {
-		const { send, calls, reads, errors } = fixture();
+		const { send, calls, reads, failures } = fixture();
 		assert(send);
 		const eventSourceUrl = eventName === "CompleteRegistration" ? `${appOrigin}/signup` : event.eventSourceUrl;
 		await send({ ...event, eventName, eventSourceUrl });
@@ -74,31 +121,35 @@ describe("Meta Conversions API", () => {
 				user_data: { fbc: event.fbc, client_ip_address: event.clientIp, client_user_agent: event.userAgent },
 			}],
 		});
-		expect(errors).toEqual([]);
+		expect(failures).toEqual([]);
 	});
 
 	it.each([guideUrl, `${appOrigin}/`])("allows the exact PageView source %s", async (eventSourceUrl) => {
-		const { send, calls, errors } = fixture();
+		const { send, calls, failures } = fixture();
 		assert(send);
 		await send({ ...event, eventSourceUrl });
-		expect(errors).toEqual([]);
+		expect(failures).toEqual([]);
 		expect(calls).toHaveLength(1);
 		const { body } = calls[0].init;
 		assert(typeof body === "string");
 		expect(JSON.parse(body).data).toEqual([expect.objectContaining({ event_name: "PageView", event_source_url: eventSourceUrl })]);
 	});
 
-	it.each<MetaConversion["eventName"]>(["EpubReady", "EpubDownloaded", "CompleteRegistration"])("refuses the guide and root as %s sources before reading credentials", async (eventName) => {
-		const { send, calls, reads } = fixture();
+	it.each<MetaConversion["eventName"]>(["EpubReady", "EpubDownloaded", "CompleteRegistration"])("names the event source when %s carries the guide or root URL", async (eventName) => {
+		const { send, calls, reads, failures } = fixture();
 		assert(send);
 		await send({ ...event, eventName, eventSourceUrl: guideUrl });
 		await send({ ...event, eventName, eventSourceUrl: `${appOrigin}/` });
 		expect(reads).toEqual([]);
 		expect(calls).toEqual([]);
+		expect(failures).toEqual([
+			{ stage: "event-source", eventName, timedOut: false },
+			{ stage: "event-source", eventName, timedOut: false },
+		]);
 	});
 
 	it("omits click identifiers, referrers and reader details for a conversion without a Meta click", async () => {
-		const { send, calls, errors } = fixture();
+		const { send, calls, failures } = fixture();
 		assert(send);
 		const input = {
 			eventName: event.eventName,
@@ -113,7 +164,7 @@ describe("Meta Conversions API", () => {
 			visitorId: "private-visitor-id",
 		};
 		await send(input);
-		expect(errors).toEqual([]);
+		expect(failures).toEqual([]);
 		const { body } = calls[0].init;
 		assert(typeof body === "string");
 		expect(JSON.parse(body)).toStrictEqual({
@@ -137,12 +188,12 @@ describe("Meta Conversions API", () => {
 		expect(JSON.parse(body).test_event_code).toBe("TEST123");
 	});
 
-	it.each(["", "{", "{}", JSON.stringify({ ...credentials, datasetId: "../abc" }), JSON.stringify({ ...credentials, testEventCod: "typo" })])("rejects malformed configuration %# before transmitting", async (value) => {
-		const { send, calls, errors } = fixture({ value });
+	it.each(malformedConfigurations)("names the config parse without echoing the value %#", async (value) => {
+		const { send, calls, failures } = fixture({ value });
 		assert(send);
 		await send(event);
 		expect(calls).toEqual([]);
-		expect(errors).toEqual(["Meta conversion delivery failed"]);
+		expect(failures).toEqual([{ stage: "config-parse", eventName: "PageView", timedOut: false }]);
 	});
 
 	it.each([
@@ -167,36 +218,117 @@ describe("Meta Conversions API", () => {
 		expect(reads).toEqual([]);
 	});
 
-	it("rejects plaintext parameters", async () => {
-		const logError = jest.fn();
-		const fetch = jest.fn();
-		const send = initSendMetaConversion({
-			enabled: true, appOrigin, logError, fetch,
-			getParameter: async () => ({ Parameter: { Type: "String", Value: JSON.stringify(credentials) } }),
+	it("names the parameter read and the error's name when SSM fails", async () => {
+		const { send, failures, calls } = fixture({
+			getParameter: async () => { throw namedError({ name: "AccessDeniedException", message: secretText }); },
 		});
 		assert(send);
 		await send(event);
-		expect(fetch).not.toHaveBeenCalled();
-		expect(logError).toHaveBeenCalledWith("Meta conversion delivery failed");
+		expect(calls).toEqual([]);
+		expect(failures).toEqual([
+			{ stage: "parameter-read", eventName: "PageView", timedOut: false, errorName: "AccessDeniedException" },
+		]);
 	});
 
-	it("keeps SSM errors private and returns control to the reader", async () => {
-		const { send, errors, calls } = fixture({ ssmError: new Error("private") });
+	it.each(invalidParameters)("names an invalid parameter %#", async (result) => {
+		const { send, failures, calls } = fixture({ getParameter: async () => result });
 		assert(send);
 		await send(event);
 		expect(calls).toEqual([]);
-		expect(errors).toEqual(["Meta conversion delivery failed"]);
+		expect(failures).toEqual([{ stage: "parameter-invalid", eventName: "PageView", timedOut: false }]);
 	});
 
-	it.each([
-		async () => Response.json({ error: "secret" }, { status: 400 }),
-		async () => Response.json({ events_received: 0 }, { status: 200 }),
-		async () => new Response("private", { status: 200 }),
-		async () => { throw new Error("private timeout detail"); },
-	])("keeps provider failures private and returns control to the reader %#", async (request) => {
-		const { send, errors } = fixture({ request });
+	it("names the request and the network code when the connection fails", async () => {
+		const { send, failures } = fixture({
+			request: async () => { throw namedError({ name: "TypeError", message: "fetch failed", cause: { code: "ECONNRESET" } }); },
+		});
 		assert(send);
 		await send(event);
-		expect(errors).toEqual(["Meta conversion delivery failed"]);
+		expect(failures).toEqual([
+			{ stage: "request", eventName: "PageView", timedOut: false, errorName: "TypeError", networkCode: "ECONNRESET" },
+		]);
+	});
+
+	it.each(unusableIdentifiers)("omits an error name or network code that is not a plain identifier %#", async ({ thrown, details }) => {
+		const { send, failures } = fixture({ request: async () => { throw thrown; } });
+		assert(send);
+		await send(event);
+		expect(failures).toEqual([{ stage: "request", eventName: "PageView", timedOut: false, ...details }]);
+	});
+
+	it("adds no error detail when something other than an Error is thrown", async () => {
+		const { send, failures } = fixture({ request: () => Promise.reject({ name: "TypeError", cause: { code: "ECONNRESET" } }) });
+		assert(send);
+		await send(event);
+		expect(failures).toEqual([{ stage: "request", eventName: "PageView", timedOut: false }]);
+	});
+
+	it("reports the deadline when Meta has not answered in 1500 ms", async () => {
+		const { send, failures } = fixture({
+			request: ({ signal }) => new Promise((_resolve, reject) => {
+				assert(signal);
+				signal.addEventListener("abort", () => reject(namedError({ name: signal.reason.name, message: signal.reason.message })));
+			}),
+		});
+		assert(send);
+		await send(event);
+		expect(failures).toEqual([{ stage: "request", eventName: "PageView", timedOut: true, errorName: "TimeoutError" }]);
+	});
+
+	it("names the HTTP status and Meta's error code, subcode and type when Meta refuses", async () => {
+		const { send, failures } = fixture({ request: async () => refusal() });
+		assert(send);
+		await send(event);
+		expect(failures).toEqual([{
+			stage: "http-status",
+			eventName: "PageView",
+			timedOut: false,
+			status: 400,
+			metaErrorCode: 190,
+			metaErrorSubcode: 463,
+			metaErrorType: "OAuthException",
+		}]);
+	});
+
+	it.each(unusableRefusals)("keeps only the status when a refusal has no usable error %#", async ({ status, respond }) => {
+		const { send, failures } = fixture({ request: async () => respond() });
+		assert(send);
+		await send(event);
+		expect(failures).toEqual([{ stage: "http-status", eventName: "PageView", timedOut: false, status }]);
+	});
+
+	it.each(unacceptedResponses)("names the response body when a 200 does not accept one event %#", async (respond) => {
+		const { send, failures } = fixture({ request: async () => respond() });
+		assert(send);
+		await send(event);
+		expect(failures).toEqual([{ stage: "response-body", eventName: "PageView", timedOut: false, status: 200 }]);
+	});
+
+	const failing: Array<{ params: Parameters<typeof fixture>[0]; input?: Partial<MetaConversion> }> = [
+		{ params: {}, input: { eventSourceUrl: `${appOrigin}/?url=${encodeURIComponent(secretText)}` } },
+		{ params: { getParameter: async () => { throw namedError({ name: "AccessDeniedException", message: secretText }); } } },
+		{ params: { getParameter: async () => { throw namedError({ name: secretText, message: secretText, cause: { code: secretText } }); } } },
+		...invalidParameters.map((result) => ({ params: { getParameter: async () => result } })),
+		...malformedConfigurations.map((value) => ({ params: { value } })),
+		...unusableIdentifiers.map(({ thrown }) => ({ params: { request: async () => { throw thrown; } } })),
+		{ params: { request: () => Promise.reject(secretText) } },
+		{ params: { request: async () => refusal() } },
+		...unusableRefusals.map(({ respond }) => ({ params: { request: async () => respond() } })),
+		...unacceptedResponses.map((respond) => ({ params: { request: async () => respond() } })),
+	];
+
+	it.each(failing)("never logs the token, the parameter value, the click id, the address or the user agent on any failure %#", async ({ params, input }) => {
+		const { send, failures } = fixture(params);
+		assert(send);
+		await send({ ...event, ...input });
+		expect(failures).toHaveLength(1);
+		const logged = JSON.stringify(failures);
+		for (const secret of secrets) {
+			expect(logged).not.toContain(secret);
+			expect(logged).not.toContain(JSON.stringify(secret).slice(1, -1));
+		}
+		expect([
+			"stage", "eventName", "timedOut", "status", "metaErrorCode", "metaErrorSubcode", "metaErrorType", "errorName", "networkCode",
+		]).toEqual(expect.arrayContaining(Object.keys(failures[0])));
 	});
 });

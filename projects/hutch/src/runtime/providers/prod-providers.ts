@@ -688,7 +688,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 			appOrigin: input.appOrigin,
 			getParameter: (command, signal) => ssmClient.send(command, { abortSignal: signal }),
 			fetch: globalThis.fetch,
-			logError,
+			logFailure: (failure) => logger.error("Meta conversion delivery failed", failure),
 		}),
 		readAdminTotpSecrets: initSsmAdminTotpSecrets({
 			getParameter: (command) => ssmClient.send(command),
