@@ -63,10 +63,22 @@ export const enUS = {
 			import: "via Import",
 			upload: "via Upload",
 			email: "via Email",
-			emailFromGmail: "From {sender} via Gmail Integration",
-			emailFromInbox: "From {sender} via Inbox Email {address}",
+			fromEmail: "From the email \"{subject}\"",
+			fromUnnamedEmail: "From an email",
 			connectedApp: "via a connected app",
 			via: "via {name}",
+		},
+		sourceEmail: {
+			arrival: {
+				inbox: "This article was saved from an email sent to your custom email.",
+				gmail: "This article was saved from an email in your connected Gmail.",
+			},
+			from: "From",
+			sentTo: "Sent to",
+			arrivedBy: "Arrived by",
+			gmailIntegration: "Gmail Integration",
+			received: "Received",
+			open: "Open email",
 		},
 		history: {
 			title: "Article history",
@@ -230,6 +242,7 @@ export const enUS = {
 		},
 		summarySkipped: {
 			contentTooShort: "This article is too short to generate a summary.",
+			contentTooLong: "This article is too long to generate a summary.",
 			notUseful: "Readplace couldn't generate a useful summary for this article.",
 			awaitingReader: "Fetching this article…",
 			fallback: "No summary was generated for this article.",

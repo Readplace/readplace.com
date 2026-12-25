@@ -51,6 +51,11 @@ struct ShareStatusPresentation: Equatable {
 			subtitle = nil
 			symbol = "link"
 			tone = .warning
+		case .pdfNeedsLink:
+			message = CatalogText.shareSheetPdfWithoutLinkTitle.text
+			subtitle = CatalogText.shareSheetPdfWithoutLinkDetail.text
+			symbol = "doc"
+			tone = .warning
 		case .noSaveAction:
 			message = CatalogText.shareSheetNoSaveAction.text
 			subtitle = nil

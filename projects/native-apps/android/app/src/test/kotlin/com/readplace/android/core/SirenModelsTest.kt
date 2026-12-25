@@ -474,6 +474,160 @@ class SirenModelsTest {
 		assertNull(page.currentTabHref)
 	}
 
+	private fun collectionWith(propertiesJson: String): String =
+		"""
+		{
+			"class": ["collection", "articles"],
+			"properties": { $propertiesJson },
+			"entities": [{ "properties": { "id": "a1", "url": "https://example.com/a1" } }],
+			"links": [{ "rel": ["self"], "href": "/queue" }]
+		}
+		"""
+
+	private val place = "/queue?readlist=weekend&status=unread"
+	private val applied = "find=articles&q=rust&time=under-5&saved=week"
+
+	private val searchedPage: ReadlistPage = decodedPage(
+		"""
+		{
+			"class": ["collection", "articles"],
+			"properties": {
+				"total": { "label": "41 Saved Articles" },
+				"sort": [
+					{ "label": "Newest first", "rel": "current", "order": "desc", "href": "$place&order=desc&$applied" },
+					{ "label": "Oldest first", "rel": "sort", "order": "asc", "href": "$place&order=asc&$applied" }
+				],
+				"readlists": [{
+					"label": "Weekend", "rel": "current",
+					"href": "/queue?readlist=weekend&find=articles&time=under-5&saved=week", "plainHref": "/queue?readlist=weekend"
+				}],
+				"findArticles": {
+					"clear": { "title": "Clear search and filters", "href": "$place" },
+					"clearSearch": { "title": "Clear search", "href": "$place&find=articles&time=under-5&saved=week" },
+					"clearFilters": { "title": "Clear filters", "href": "$place&find=articles&q=rust" }
+				}
+			},
+			"actions": [{ "name": "find-articles", "href": "/queue", "method": "GET", "fields": [
+				{ "name": "find", "type": "hidden", "value": "articles" },
+				{ "name": "q", "type": "search", "title": "Search articles or sources", "value": "rust" },
+				{ "name": "time", "type": "checkbox", "title": "Reading time", "options": [
+					{ "value": "under-5", "title": "Under 5 min", "selected": true },
+					{ "value": "5-10", "title": "5–10 min" },
+					{ "value": "nameless" },
+					{ "title": "Valueless" },
+					7
+				] }
+			] }],
+			"links": [{ "rel": ["self"], "href": "$place&$applied" }]
+		}
+		""",
+	)
+
+	@Test
+	fun `a result page carries its count, orders, applied state and plain readlist address`() {
+		assertEquals("41 Saved Articles", searchedPage.totalLabel)
+		assertEquals(
+			listOf(
+				ReadlistSortEntry(label = "Newest first", rel = "current", order = "desc", href = "$place&order=desc&$applied"),
+				ReadlistSortEntry(label = "Oldest first", rel = "sort", order = "asc", href = "$place&order=asc&$applied"),
+			),
+			searchedPage.sortEntries,
+		)
+		assertEquals(
+			FindArticles(
+				clear = ClearFind(title = "Clear search and filters", href = place),
+				clearSearch = ClearFind(title = "Clear search", href = "$place&find=articles&time=under-5&saved=week"),
+				clearFilters = ClearFind(title = "Clear filters", href = "$place&find=articles&q=rust"),
+				noMatchesTitle = null,
+			),
+			searchedPage.findArticles,
+		)
+		assertEquals("/queue?readlist=weekend", searchedPage.readlists.single().plainHref)
+	}
+
+	@Test
+	fun `a find field keeps its title and options`() {
+		assertEquals(
+			listOf(
+				SirenField(name = "find", type = "hidden", value = "articles"),
+				SirenField(name = "q", type = "search", value = "rust", title = "Search articles or sources"),
+				SirenField(
+					name = "time",
+					type = "checkbox",
+					value = null,
+					title = "Reading time",
+					options = listOf(
+						SirenFieldOption(value = "under-5", title = "Under 5 min", selected = true),
+						SirenFieldOption(value = "5-10", title = "5–10 min", selected = false),
+					),
+				),
+			),
+			searchedPage.findArticlesAction?.fields,
+		)
+	}
+
+	@Test
+	fun `a find action is offered only when its values go in the address`() {
+		fun offered(method: String) = decodedPage(
+			"""{ "actions": [{ "name": "find-articles", "href": "/queue", "method": "$method" }] }""",
+		).findArticlesAction?.method
+
+		assertEquals(listOf("GET", null), listOf(offered("GET"), offered("POST")))
+	}
+
+	@Test
+	fun `a malformed sort entry drops only itself`() {
+		val page = decodedPage(
+			collectionWith(
+				"""
+				"sort": [
+					{ "label": "Newest first", "rel": "current", "order": "desc", "href": "/sample/r9" },
+					{ "label": "Oldest first", "rel": "sort", "order": "asc" },
+					{ "label": "Oldest first", "rel": "sort", "href": "/sample/r8" },
+					{ "label": "Oldest first", "order": "asc", "href": "/sample/r8" },
+					{ "rel": "sort", "order": "asc", "href": "/sample/r8" },
+					"newest"
+				]
+				""",
+			),
+		)
+
+		assertEquals(listOf("/sample/r9"), page.sortEntries.map { it.href })
+	}
+
+	@Test
+	fun `a sort of the wrong type keeps the rest`() {
+		val page = decodedPage(collectionWith(""" "sort": { "label": "Newest first" }, "total": { "label": "1 Saved Article" } """))
+
+		assertEquals(emptyList<ReadlistSortEntry>(), page.sortEntries)
+		assertEquals("1 Saved Article" to listOf("a1"), page.totalLabel to page.articles.map { it.id })
+	}
+
+	@Test
+	fun `a numeric or missing total gives no count`() {
+		val totals = listOf(""" "total": 41 """, """ "page": 1 """, """ "total": { "label": 41 } """, """ "total": { "label": " " } """)
+
+		assertEquals(listOf(null, null, null, null), totals.map { decodedPage(collectionWith(it)).totalLabel })
+	}
+
+	@Test
+	fun `a damaged clear link still marks a result page`() {
+		val damaged = """ "findArticles": { "clear": { "title": "Clear search" }, "clearSearch": { "href": "/queue" }, "clearFilters": 4, "noMatches": { "title": "No matching articles" } } """
+
+		assertEquals(
+			FindArticles(clear = null, clearSearch = null, clearFilters = null, noMatchesTitle = "No matching articles"),
+			decodedPage(collectionWith(damaged)).findArticles,
+		)
+	}
+
+	@Test
+	fun `a page with nothing applied is no result page`() {
+		assertEquals(
+			listOf(null, null),
+			listOf(""" "page": 1 """, """ "findArticles": "rust" """).map { decodedPage(collectionWith(it)).findArticles },
+		)
+	}
+
 	@Test
 	fun `a collection that is not an object does not decode`() {
 		assertNull(SirenDecoding.collection(element("\"not-a-collection\"")))
@@ -1559,38 +1713,25 @@ class SirenModelsTest {
 	}
 
 	@Test
-	fun `a card's kind label, suggestion and newsletter sender decode beside the existing fields`() {
+	fun `a card's kind label and suggestion decode beside the existing fields`() {
 		val article = decodedArticle(
 			"""
 			{ "properties": { "id": "a1", "url": "https://example.com/post",
-			  "kindLabel": "Book · 12 chapters", "suggestion": "Added by Readplace",
-			  "via": { "label": "via TLDR", "sender": { "name": "TLDR", "address": "dan@tldr.tech" } } } }
+			  "kindLabel": "Book · 12 chapters", "suggestion": "Added by Readplace" } }
 			""",
 		)
 		assertEquals("Book · 12 chapters", article.kindLabel)
 		assertEquals("Added by Readplace", article.suggestion)
-		assertEquals(ArticleVia(label = "via TLDR", sender = ArticleSender(name = "TLDR", address = "dan@tldr.tech")), article.via)
 	}
 
 	@Test
-	fun `a malformed sender drops the disclosure alone and keeps the via label`() {
+	fun `a malformed kind label leaves the rest of the row intact`() {
 		val article = decodedArticle(
 			"""
-			{ "properties": { "id": "a1", "url": "https://example.com/post", "via": { "label": "via TLDR", "sender": { "name": 7 } } } }
-			""",
-		)
-		assertEquals(ArticleVia(label = "via TLDR", sender = null), article.via)
-	}
-
-	@Test
-	fun `a malformed via or kind label leaves the rest of the row intact`() {
-		val article = decodedArticle(
-			"""
-			{ "properties": { "id": "a1", "url": "https://example.com/post", "title": "Kept", "via": "nope", "kindLabel": 3, "suggestion": "" } }
+			{ "properties": { "id": "a1", "url": "https://example.com/post", "title": "Kept", "kindLabel": 3, "suggestion": "" } }
 			""",
 		)
 		assertEquals("Kept", article.title)
-		assertNull(article.via)
 		assertNull(article.kindLabel)
 		assertNull(article.suggestion)
 	}
@@ -1598,10 +1739,8 @@ class SirenModelsTest {
 	@Test
 	fun `a legacy entity with none of the card fields still decodes`() {
 		val article = decodedArticle("""{ "properties": { "id": "a1", "url": "https://example.com/post" } }""")
-		assertNull(article.via)
 		assertNull(article.originalUrl)
 		assertNull(article.uploadAgainLink)
-		assertNull(article.sourceEmailLink)
 	}
 
 	@Test
@@ -1628,20 +1767,5 @@ class SirenModelsTest {
 			""",
 		)
 		assertEquals(SirenLink(rel = listOf("upload-again"), href = "/upload", title = null, classes = null), article.uploadAgainLink)
-	}
-
-	@Test
-	fun `the first source-email link with an href is kept for the via label`() {
-		val article = decodedArticle(
-			"""
-			{ "properties": { "id": "a1", "url": "https://example.com/post" },
-			  "links": [
-			    { "rel": ["source-email"], "type": "text/html" },
-			    { "rel": ["source-email"], "href": "/inbox/e1?utm_source=app-card", "type": "text/html" },
-			    { "rel": ["source-email"], "href": "/inbox/e2", "type": "text/html" }
-			  ] }
-			""",
-		)
-		assertEquals(SirenLink(rel = listOf("source-email"), href = "/inbox/e1?utm_source=app-card", title = null, classes = null), article.sourceEmailLink)
 	}
 }

@@ -37,12 +37,26 @@ const LINKED_SAVES: { url: string; provenance: SaveProvenance }[] = [
 		provenance: {
 			kind: "email",
 			senderEmail: UNNAMED_SENDER,
+			subject: "Fwd: New Local Stories",
 			delivery: { channel: "inbox", receivedAtMessageId: EMAIL_ID, inboxAddress: "inbox-abc123@read.place" },
 		},
 	},
 	{
 		url: "https://example.com/from-gmail",
-		provenance: { kind: "email", senderEmail: NAMED_SENDER, delivery: { channel: "gmail", receivedAtMessageId: EMAIL_ID } },
+		provenance: {
+			kind: "email",
+			senderEmail: NAMED_SENDER,
+			subject: "TLDR 2026-12-11",
+			delivery: { channel: "gmail", receivedAtMessageId: EMAIL_ID },
+		},
+	},
+	{
+		url: "https://example.com/from-an-email-without-a-stored-subject",
+		provenance: {
+			kind: "email",
+			senderEmail: UNNAMED_SENDER,
+			delivery: { channel: "inbox", receivedAtMessageId: EMAIL_ID, inboxAddress: "inbox-abc123@read.place" },
+		},
 	},
 ];
 
@@ -168,28 +182,66 @@ describe("Readlist card via fact", () => {
 		expect(catalogReads()).toBe(1);
 	});
 
-	it("says which way the email arrived and opens that email in the inbox, on the listing and on the fragment a card polls for", async () => {
-		const { agent, cardId } = await readlistWithEmailedSaves([TLDR], LINKED_SAVES);
+	it("names the email each save came from and opens its panel, on the listing and on the fragment a card polls for, leaving a save without a link to its email as it was", async () => {
+		const olderSave = { url: FROM_TLDR, provenance: { kind: "email", senderEmail: NAMED_SENDER } } as const;
+		const { agent, cardId } = await readlistWithEmailedSaves([TLDR], [...LINKED_SAVES, olderSave]);
 
 		const listing = await agent.get("/queue");
-		const fragments = await Promise.all(
-			LINKED_SAVES.map(async (save): Promise<string> => (await agent.get(`/queue/${cardId(save.url)}/card?poll=1`)).text),
-		);
+		const fragmentOf = async (url: string): Promise<string> => (await agent.get(`/queue/${cardId(url)}/card?poll=1`)).text;
+		const fragments = await Promise.all(LINKED_SAVES.map(({ url }) => fragmentOf(url)));
+		const olderFragment = await fragmentOf(olderSave.url);
 
-		const linkOf = (html: string, url: string) => {
-			const via = cardFor({ html, url }).querySelector("[data-test-article-via]");
+		const sourceEmailOf = (listed: { html: string; url: string }) => {
+			const card = cardFor(listed);
+			const via = card.querySelector("[data-test-article-via]");
 			assert(via, "every card renders its via fact");
-			return [via.tagName.toLowerCase(), via.textContent?.trim(), via.getAttribute("title"), via.getAttribute("href")];
+			const fallback = card.querySelector("[data-test-article-via-fallback]");
+			assert(fallback, "every card renders the link a browser without popovers shows");
+			const panel = card.querySelector("[data-test-source-email]");
+			assert(panel, "a save that links to its email renders the email's panel");
+			expect(via.getAttribute("popovertarget")).toBe(panel.id);
+			const textOf = (element: Element) => element.textContent?.replace(/\s+/g, " ").trim();
+			return {
+				id: panel.id,
+				trigger: [via.tagName.toLowerCase(), textOf(via), via.getAttribute("title")],
+				fallback: [fallback.tagName.toLowerCase(), textOf(fallback), fallback.getAttribute("title"), fallback.getAttribute("href")],
+				paragraphs: Array.from(panel.querySelectorAll("p"), textOf),
+				details: Array.from(panel.querySelectorAll("dt, dd:not(:last-child)"), textOf),
+				received: panel.querySelector("[data-test-source-email-received]")?.getAttribute("datetime"),
+				openHref: panel.querySelector("[data-test-source-email-open]")?.getAttribute("href"),
+			};
 		};
 		const href =
 			"/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E?utm_source=queue-card&utm_medium=internal&utm_content=open-source-email";
-		const inboxLabel = `From ${UNNAMED_SENDER} via Inbox Email inbox-abc123@read.place`;
 		const expected = [
-			["a", inboxLabel, inboxLabel, href],
-			["a", "From TLDR via Gmail Integration", NAMED_SENDER, href],
-		];
-		expect(LINKED_SAVES.map(({ url }) => linkOf(listing.text, url))).toEqual(expected);
-		expect(fragments.map((html, index) => linkOf(html, LINKED_SAVES[index].url))).toEqual(expected);
+			{
+				label: 'From the email "Fwd: New Local Stories"',
+				paragraphs: ["Fwd: New Local Stories", "This article was saved from an email sent to your custom email."],
+				details: ["From", UNNAMED_SENDER, "Sent to", "inbox-abc123@read.place", "Received"],
+			},
+			{
+				label: 'From the email "TLDR 2026-12-11"',
+				paragraphs: ["TLDR 2026-12-11", "This article was saved from an email in your connected Gmail."],
+				details: ["From", `TLDR ${NAMED_SENDER}`, "Arrived by", "Gmail Integration", "Received"],
+			},
+			{
+				label: "From an email",
+				paragraphs: ["This article was saved from an email sent to your custom email."],
+				details: ["From", UNNAMED_SENDER, "Sent to", "inbox-abc123@read.place", "Received"],
+			},
+		].map(({ label, paragraphs, details }, index) => ({
+			id: `readlist-via-${cardId(LINKED_SAVES[index].url)}`,
+			trigger: ["button", label, label],
+			fallback: ["a", label, label, href],
+			paragraphs,
+			details,
+			received: "2026-12-11T22:26:31.530Z",
+			openHref: href,
+		}));
+		expect(LINKED_SAVES.map(({ url }) => sourceEmailOf({ html: listing.text, url }))).toEqual(expected);
+		expect(fragments.map((html, index) => sourceEmailOf({ html, url: LINKED_SAVES[index].url }))).toEqual(expected);
+		expect(viaOf(cardFor({ html: listing.text, url: olderSave.url }))).toEqual(NAMED);
+		expect(viaOf(cardFor({ html: olderFragment, url: olderSave.url }))).toEqual(NAMED);
 	});
 
 	it("keeps the same via on the fragment a card polls for, so a card that stops polling keeps its label", async () => {

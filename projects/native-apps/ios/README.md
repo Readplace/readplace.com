@@ -120,7 +120,8 @@ That produces `build/Readplace-unsigned.ipa` (the app + its share extension).
   A failed automatic capture is logged rather than shown (an expired session still
   signs the app out), and the capture button stays as the retry.
 - **Save by sharing**: a **Share Extension** appears in the iOS share sheet for
-  URLs/web pages, plain text, and PDF documents — via a SUBQUERY
+  URLs/web pages, plain text, PDF documents, and one EPUB, MP3, M4A or MP4
+  file — via a SUBQUERY
   `NSExtensionActivationRule` predicate ([`ShareExtension/Info.plist`](./ShareExtension/Info.plist)
   explains why the dictionary keys cannot express PDF support without accepting
   every file type). For a page, it loads the URL in an off-screen `WKWebView`,
@@ -135,7 +136,15 @@ That produces `build/Readplace-unsigned.ipa` (the app + its share extension).
   server's crawler, which allows far larger PDFs, then fetches it. (A payload
   that instead exceeds the *server's* cap comes back with that same URL-only
   fallback action.) A PDF shared with no web link at all (e.g. straight from
-  Files) reports "No link found to save." — articles are keyed by URL.
+  Files) reports "Readplace can't save a PDF without its web link." and "Open
+  the PDF in your browser and share it from there." — articles are keyed by URL.
+  A share may hold one book, audio or video file, with nothing beside it but web
+  links and text: any other file would be lost without a word, so the rule does
+  not offer Readplace for it. The file goes straight to storage on a background
+  `URLSession`, because it can be hundreds of megabytes: iOS keeps sending after
+  the card closes, and the app confirms the save when iOS wakes it or the reader
+  next opens it. An upload that is unfinished or failed shows above the bottom of
+  the reading list.
 - **Add links via Share**: the `+` button is a client-side control — an
   `add-links-help` affordance the app injects itself and treats as canonical,
   ignoring (deduping) any the server also advertises. It opens a sheet whose

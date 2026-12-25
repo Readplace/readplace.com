@@ -639,8 +639,8 @@ describe("card display and source links", () => {
 	it.each<{ arrival: string; readerProvenance: ReaderProvenance; via: { label: string; sender?: { name: string; address: string } } }>([
 		{
 			arrival: "a connected Gmail mailbox",
-			readerProvenance: { kind: "email", senderEmail: "news@example.com", delivery: { channel: "gmail", receivedAtMessageId: EMAIL_ID } },
-			via: { label: "From news@example.com via Gmail Integration" },
+			readerProvenance: { kind: "email", senderEmail: "news@example.com", subject: "New Local Stories", delivery: { channel: "gmail", receivedAtMessageId: EMAIL_ID } },
+			via: { label: 'From the email "New Local Stories"' },
 		},
 		{
 			arrival: "a Readplace inbox address",
@@ -651,7 +651,7 @@ describe("card display and source links", () => {
 				delivery: { channel: "inbox", receivedAtMessageId: EMAIL_ID, inboxAddress: "inbox-abc123@read.place" },
 			},
 			via: {
-				label: "From The Example Weekly via Inbox Email inbox-abc123@read.place",
+				label: "From an email",
 				sender: { name: "The Example Weekly", address: "weekly@example.com" },
 			},
 		},

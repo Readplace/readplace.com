@@ -1,4 +1,4 @@
-import { formatReaderImageSize, isReaderImageBoxStyle, readerImageBox } from "./reader-image-size";
+import { formatReaderImageSize, isReaderImageBoxStyle, readerImageBoxStyle } from "./reader-image-size";
 
 describe("formatReaderImageSize", () => {
 	it.each([
@@ -21,18 +21,18 @@ describe("formatReaderImageSize", () => {
 	});
 });
 
-describe("readerImageBox", () => {
+describe("readerImageBoxStyle", () => {
 	it.each([
 		["1456x1005", "--reader-image-width:1456px;--reader-image-ratio:1456 / 1005"],
 		["1456x1005 100vw", "--reader-image-width:100vw;--reader-image-ratio:1456 / 1005"],
 		["1024x683 600px", "--reader-image-width:600px;--reader-image-ratio:1024 / 683"],
 		["1024x683 min(100vw,1024px)", "--reader-image-width:min(100vw,1024px);--reader-image-ratio:1024 / 683"],
 	])("turns %s into its box", (stored, style) => {
-		expect(readerImageBox(stored)).toEqual({ attribute: stored, style });
+		expect(readerImageBoxStyle(stored)).toBe(style);
 	});
 
 	it.each([undefined, "", "1456 1005", "0x5", "10x5;position:fixed", " 10x5", "10x5 "])("refuses %j", (stored) => {
-		expect(readerImageBox(stored)).toBeUndefined();
+		expect(readerImageBoxStyle(stored)).toBeUndefined();
 	});
 });
 
@@ -40,7 +40,7 @@ describe("isReaderImageBoxStyle", () => {
 	it.each(["1456x1005", "1456x1005 100vw", "1024x683 600px", "1024x683 min(100vw,1024px)"])(
 		"accepts the style written for %s",
 		(stored) => {
-			expect(isReaderImageBoxStyle(readerImageBox(stored)?.style ?? null)).toBe(true);
+			expect(isReaderImageBoxStyle(readerImageBoxStyle(stored) ?? null)).toBe(true);
 		},
 	);
 

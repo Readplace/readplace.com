@@ -466,7 +466,7 @@ export function initExtractEmailLinksHandler(deps: {
 						requestedAt: start > 0 ? email.receivedAt : requestedAt,
 						userId,
 						url: input.url,
-						provenance: emailProvenance({ senderEmail: email.senderEmail, delivery }),
+						provenance: emailProvenance({ senderEmail: email.senderEmail, delivery, subject: email.subject }),
 						readlist: DEFAULT_READLIST_SLUG,
 						saveTrigger: "automatic",
 						saveAttemptId: emailLinkAttemptId(userId, input.emailOutput),

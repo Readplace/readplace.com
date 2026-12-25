@@ -24,6 +24,7 @@ const SK = "2026-06-24T09:00:00.000Z#<fit@x>";
 const EMAIL_PROVENANCE = emailProvenance({
 	senderEmail: "news@example.com",
 	delivery: { channel: "inbox", receivedAtMessageId: SK, inboxAddress: "in-3f9a2c@read.place" },
+	subject: "Weekly digest",
 });
 const WORK = ReadlistSlugSchema.parse("work");
 const PURPOSE_VERSION = ReadlistPurposeVersionSchema.parse("0123456789ab");

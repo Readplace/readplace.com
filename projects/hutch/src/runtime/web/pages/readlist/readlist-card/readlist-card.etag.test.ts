@@ -88,6 +88,30 @@ describe("computeReadlistCardEtag", () => {
 		expect(new Set([etagFrom("first"), etagFrom("second"), etagFrom("second")]).size).toBe(2);
 	});
 
+	it("changes when anything the source email's label or panel shows changes", () => {
+		const receivedAtMessageId = "2026-12-11T22:26:31.530Z#<issue@example.com>";
+		const email = {
+			kind: "email",
+			senderEmail: "news@example.com",
+			subject: "New Local Stories",
+			delivery: { channel: "inbox", receivedAtMessageId, inboxAddress: "inbox-abc123@read.place" },
+		} as const;
+		const shown: ReaderProvenance[] = [
+			email,
+			{ ...email, subject: "Other Stories" },
+			{ ...email, senderEmail: "other@example.com" },
+			{ ...email, delivery: { ...email.delivery, inboxAddress: "inbox-def456@read.place" } },
+			{ ...email, delivery: { channel: "gmail", receivedAtMessageId } },
+			{ ...email, delivery: { ...email.delivery, receivedAtMessageId: "2026-12-11T22:26:31.530Z#<other@example.com>" } },
+			{ ...email, kind: "newsletter", name: "The Example Weekly" },
+			{ ...email, kind: "newsletter", name: "The Example Daily" },
+		];
+		const etags = shown.map((readerProvenance) =>
+			computeReadlistCardEtag({ article: makeArticle(), crawl: { status: "ready" }, summary: undefined, readerProvenance }),
+		);
+		expect(new Set(etags).size).toBe(shown.length);
+	});
+
 	it("changes when crawlStatus changes", () => {
 		const article = makeArticle();
 		const a = computeReadlistCardEtag({ article, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, summary: undefined, readerProvenance: undefined });

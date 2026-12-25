@@ -138,7 +138,7 @@ describe("GET /privacy", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("Last updated: 23 December 2026");
+		expect(response.text).toContain("Last updated: 24 December 2026");
 	});
 
 	it("lists a file a signed-in reader uploads among the data Readplace collects", async () => {
@@ -182,13 +182,13 @@ describe("GET /privacy", () => {
 		expect(response.text).toContain("Disconnecting Gmail asks Google to remove the Readplace filter, revokes Readplace's access to your account and deletes the stored credentials, the discovered sender list, the six-hourly check's records and the import and mark-as-read records.");
 	});
 
-	it("says imported messages stay in the inbox after a disconnect and where to disconnect", async () => {
+	it("says imported messages stay in the inbox after a disconnect, what an article saved from one keeps, and where to disconnect", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
 		const doc = new JSDOM(response.text).window.document;
 		const paragraphs = Array.from(doc.querySelectorAll(".legal-page__section p"), (paragraph) => paragraph.textContent);
-		expect(paragraphs.some((text) => text?.includes("Messages already imported or forwarded stay in your Readplace inbox after you disconnect, until you remove them with Newsletter Links Removal or delete your account. To disconnect, open the From Gmail page and press Disconnect Gmail."))).toBe(true);
+		expect(paragraphs.some((text) => text?.includes("Messages already imported or forwarded stay in your Readplace inbox after you disconnect, until you remove them with Newsletter Links Removal or delete your account. An article saved from one of those messages keeps the message's subject, sender and arrival time, which are deleted with the article, and with your account. To disconnect, open the From Gmail page and press Disconnect Gmail."))).toBe(true);
 	});
 
 	it("points the retention section at the Gmail section and states the backup window", async () => {
@@ -278,13 +278,13 @@ describe("GET /privacy", () => {
 		expect(items).toContain("Highlights and notes: the passages you highlight in the reader and any note you add to one, stored with your account. They appear in your reader's markdown and EPUB downloads and in your account data export.");
 	});
 
-	it("says highlights and notes are deleted with the article and with the account", async () => {
+	it("says highlights, notes and the source email's details are deleted with the article and with the account", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
 		const doc = new JSDOM(response.text).window.document;
 		const retention = Array.from(doc.querySelectorAll("p"), (p) => p.textContent).find((text) => text?.startsWith("Readplace keeps your account and saved articles"));
-		expect(retention).toContain("Highlights and notes are deleted with the article, and with your account.");
+		expect(retention).toContain("Highlights and notes are deleted with the article, and with your account. So are the subject, sender, arrival time and receiving address Readplace keeps for an article saved from an email.");
 	});
 
 	it("says the export carries highlights and notes", async () => {

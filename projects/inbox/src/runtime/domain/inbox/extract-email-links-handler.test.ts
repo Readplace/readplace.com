@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { SaveProvenance } from "@packages/domain/article";
 import {
 	AliasNameSchema,
 	amendEmailSelection,
@@ -48,7 +49,7 @@ const USER = UserIdSchema.parse("00000000000000000000000000000001");
 const RECEIVED_AT = "2026-06-24T09:00:00.000Z";
 const RAM = `${RECEIVED_AT}#<m@x>`;
 const DIGEST_DELIVERY = { channel: "inbox", receivedAtMessageId: RAM, inboxAddress: "in-3f9a2c@read.place" };
-const DIGEST_PROVENANCE = { kind: "email", senderEmail: "news@example.com", delivery: DIGEST_DELIVERY };
+const DIGEST_PROVENANCE = { kind: "email", senderEmail: "news@example.com", delivery: DIGEST_DELIVERY, subject: "Digest" };
 const RAW_KEY = "inbound/ses-msg-1";
 const NOW = "2026-06-24T10:00:00.000Z";
 const WORK = ReadlistSlugSchema.parse("a1b2c3d4");
@@ -487,7 +488,7 @@ describe("initExtractEmailLinksHandler", () => {
 		});
 		expect(harness.selection()?.truncated).toBe(false);
 		expect(isEmailSavedToAll({ selection: harness.selection(), savedOutputs })).toBe(false);
-		const matchedSaves: string[] = [];
+		const matchedSaves: { url: string; provenance: SaveProvenance }[] = [];
 		const deliverMatches = initDeliverIssueMatches({
 			findCompletion: async () => ({ selection: harness.selection(), savedOutputs, origins: [] }),
 			amendSelection: harness.amendSelection,
@@ -495,7 +496,7 @@ describe("initExtractEmailLinksHandler", () => {
 			getLink: harness.linkStore.getLink,
 			publishEvent: async () => {},
 			saveInboxLink: async (submitted) => {
-				matchedSaves.push(submitted.url);
+				matchedSaves.push({ url: submitted.url, provenance: submitted.provenance });
 				savedOutputs.add(linkOutputKey(formatEmailLinkOrdinal(300)));
 			},
 		});
@@ -506,7 +507,7 @@ describe("initExtractEmailLinksHandler", () => {
 		await deliverMatches({ ...key, outcome: { ...outcome, readlist: ReadlistSlugSchema.parse("another-list") } });
 		await deliverMatches({ ...key, outcome });
 		await deliverMatches({ ...key, outcome });
-		expect(matchedSaves).toEqual([lastUrl]);
+		expect(matchedSaves).toEqual([{ url: lastUrl, provenance: DIGEST_PROVENANCE }]);
 		expect(isEmailSavedToAll({ selection: harness.selection(), savedOutputs })).toBe(true);
 	});
 

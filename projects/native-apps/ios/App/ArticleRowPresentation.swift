@@ -1,26 +1,5 @@
 import SwiftUI
 
-enum ArticleRowVia: Equatable {
-	case text(String)
-	case sourceEmail(label: String, link: SirenLink)
-
-	static let openSourceEmailLabel = CatalogText.articleRowOpenSourceEmail.text
-
-	init?(article: Article, isOffline: Bool) {
-		guard let label = article.via?.label, article.processing == nil else { return nil }
-		if let link = article.sourceEmailLink, !isOffline {
-			self = .sourceEmail(label: label, link: link)
-		} else {
-			self = .text(label)
-		}
-	}
-
-	var sourceEmailLink: SirenLink? {
-		guard case let .sourceEmail(_, link) = self else { return nil }
-		return link
-	}
-}
-
 struct ArticleRowPresentation: Equatable {
 	enum Marker: Equatable {
 		case unreadDot
@@ -29,7 +8,6 @@ struct ArticleRowPresentation: Equatable {
 
 	static let thumbnailSize = CGSize(width: 72, height: 54)
 	static let thumbnailCornerRadius: CGFloat = 8
-	static let viaTapOutset: CGFloat = 8
 	static let offlineBadgeLabel = CatalogText.articleRowSavedOffline.text
 
 	let marker: Marker
@@ -41,7 +19,6 @@ struct ArticleRowPresentation: Equatable {
 	let showsOfflineBadge: Bool
 	let processingLabel: String?
 	let noticeText: String?
-	let via: ArticleRowVia?
 	private let estimate: CrawlEstimate?
 	private let processingReceivedAt: Date?
 
@@ -54,8 +31,7 @@ struct ArticleRowPresentation: Equatable {
 		isAvailableOffline: Bool,
 		processing: ArticleProcessing? = nil,
 		processingReceivedAt: Date? = nil,
-		notice: String? = nil,
-		via: ArticleRowVia? = nil
+		notice: String? = nil
 	) {
 		marker = isRead ? .readCheck : .unreadDot
 		markerColor = isRead ? .brandSuccessText : .brandPrimaryText
@@ -68,7 +44,6 @@ struct ArticleRowPresentation: Equatable {
 		showsOfflineBadge = isAvailableOffline
 		processingLabel = processing?.label
 		noticeText = notice
-		self.via = via
 		estimate = processing?.estimate
 		self.processingReceivedAt = processingReceivedAt
 	}

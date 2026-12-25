@@ -139,6 +139,10 @@ such as an uploaded book, downloads like any other. The downloader sends those
 headers again on every redirect it follows, so the EPUB route must not redirect to
 another host.
 
+**The list comes back after the system ended the app.** A change of theme, language
+or text size recreates the activity, so Android saves the accepted href, the depth
+and the place. iOS opens Home.
+
 **No landing-tab preference.** iOS remembers the landing tab's href so a cold offline
 launch has a key to look up. Android launches by the remembered readlist href, and
 the stored answer to that href names the tab it landed on, so a failed launch read

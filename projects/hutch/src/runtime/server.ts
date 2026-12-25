@@ -1318,6 +1318,7 @@ export function createApp(dependencies: AppDependencies): Express {
 	}
 
 	app.post("/article-to-epub/pageview", campaign.pageview);
+	app.get("/oauth/authorize", campaign.endOnNativeAppSignIn);
 
 	app.get("/privacy", async (req: Request, res: Response) => {
 		res.set("Cache-Control", "private, no-store");

@@ -10,6 +10,13 @@ import { adaptSdkLogger, type DeepseekLogger } from "./sdk-logger";
 
 const InvalidJsonError = z.object({ name: z.literal("SyntaxError") });
 
+const CONTEXT_TOO_LONG_CODE = "context-too-long";
+const ContextTooLongError = z.object({ code: z.literal(CONTEXT_TOO_LONG_CODE) });
+
+export function isContextTooLongError(thrown: unknown): boolean {
+	return ContextTooLongError.safeParse(thrown).success;
+}
+
 const DEEPSEEK_BASE_URL = "https://api.deepseek.com";
 
 export type DeepseekClientOptions = {
@@ -64,7 +71,11 @@ export function initDeepseekClient(options: DeepseekClientOptions): DeepseekClie
 			} catch (error) {
 				// SDK status errors can include a copy of the provider response and headers.
 				if (error instanceof OpenAI.APIError && typeof error.status === "number") {
-					throw Object.assign(new Error(`DeepSeek returned HTTP ${error.status}`), { status: error.status });
+					const contextTooLong = error.status === 400 && error.message.includes("maximum context length");
+					throw Object.assign(new Error(`DeepSeek returned HTTP ${error.status}`), {
+						status: error.status,
+						...(contextTooLong ? { code: CONTEXT_TOO_LONG_CODE } : {}),
+					});
 				}
 				if (InvalidJsonError.safeParse(error).success) throw new SyntaxError("DeepSeek returned invalid JSON");
 				throw error;

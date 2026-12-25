@@ -11,8 +11,9 @@
   {{/if}}
   <span class="article-body__fact article-body__read-time{{readTimeEmptyClass}}" data-test-reader-read-time data-test-reader-fact="read-time">{{icon "eye"}}<span>{{readTimeLabel}}</span></span>
   {{#if provenanceLabel}}
-  {{#if provenanceEmailUrl}}
-  <a class="article-body__fact article-body__provenance" href="{{provenanceEmailUrl}}" title="{{provenanceTitle}}" data-test-reader-provenance data-test-reader-fact="provenance">{{{provenanceIconSvg}}}<span class="article-body__fact-label">{{provenanceLabel}}</span></a>
+  {{#if sourceEmailUrl}}
+  <a class="article-body__fact article-body__provenance article-body__provenance--email sender-popover__fallback" href="{{sourceEmailUrl}}" title="{{provenanceTitle}}" data-test-reader-provenance-fallback>{{{provenanceIconSvg}}}<span class="article-body__fact-label">{{provenanceLabel}}</span></a>
+  <button class="article-body__fact article-body__provenance article-body__provenance--email sender-popover__trigger" type="button" popovertarget="{{sourceEmailPanelId}}" aria-haspopup="dialog" title="{{provenanceTitle}}" data-test-reader-provenance data-test-reader-fact="provenance">{{{provenanceIconSvg}}}<span class="article-body__fact-label">{{provenanceLabel}}</span></button>
   {{else}}
   <span class="article-body__fact article-body__provenance{{provenanceFallbackClass}}" title="{{provenanceTitle}}" data-test-reader-provenance-fallback{{#unless provenanceSender}} data-test-reader-provenance data-test-reader-fact="provenance"{{/unless}}>{{{provenanceIconSvg}}}<span class="article-body__fact-label">{{provenanceLabel}}</span></span>
   {{#if provenanceSender}}

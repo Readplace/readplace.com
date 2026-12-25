@@ -822,7 +822,7 @@ describe("gmail history import chain (inbox half)", () => {
 				userId: READER,
 				url: STORY_URL,
 				readlist: DEFAULT_READLIST_SLUG,
-				provenance: { kind: "email", senderEmail: "dan@tldr.tech", delivery: { channel: "gmail", receivedAtMessageId: expect.any(String) } },
+				provenance: { kind: "email", senderEmail: "dan@tldr.tech", delivery: { channel: "gmail", receivedAtMessageId: expect.any(String) }, subject: "TLDR 2026-09-20" },
 				requestedAt: INTERNAL_DATE,
 				saveTrigger: "automatic",
 				saveAttemptId: expect.any(String),
@@ -848,7 +848,7 @@ describe("gmail history import chain (inbox half)", () => {
 			{
 				userId: READER,
 				url: STORY_URL,
-				provenance: { kind: "email", senderEmail: "dan@tldr.tech", delivery: { channel: "gmail", receivedAtMessageId: expect.any(String) } },
+				provenance: { kind: "email", senderEmail: "dan@tldr.tech", delivery: { channel: "gmail", receivedAtMessageId: expect.any(String) }, subject: "TLDR 2026-09-20" },
 				requestedAt: INTERNAL_DATE,
 				saveTrigger: "automatic",
 				readlist: DEFAULT_READLIST_SLUG,
@@ -1201,7 +1201,7 @@ for (const delivery of ["forward", "import"] as const) {
 			{
 				userId: READER,
 				url: STORY_URL,
-				provenance: { kind: "email", senderEmail: "dan@tldr.tech", delivery: { channel: "gmail", receivedAtMessageId: expect.any(String) } },
+				provenance: { kind: "email", senderEmail: "dan@tldr.tech", delivery: { channel: "gmail", receivedAtMessageId: expect.any(String) }, subject: "TLDR 2026-09-20" },
 				requestedAt: delivery === "forward" ? FORWARDED_AT : INTERNAL_DATE,
 				saveTrigger: "automatic",
 				readlist: DEFAULT_READLIST_SLUG,

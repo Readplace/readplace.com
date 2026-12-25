@@ -25,7 +25,14 @@ export function initResolveReaderProvenances(deps: { detectNewsletters: DetectNe
 			const sender = senders[index];
 			if (sender === undefined) return provenance;
 			const name = detection.recognized.get(sender)?.name;
-			return name === undefined ? provenance : { kind: "newsletter", name, senderEmail: sender, ...(provenance.delivery === undefined ? {} : { delivery: provenance.delivery }) };
+			if (name === undefined) return provenance;
+			return {
+				kind: "newsletter",
+				name,
+				senderEmail: sender,
+				...(provenance.subject === undefined ? {} : { subject: provenance.subject }),
+				...(provenance.delivery === undefined ? {} : { delivery: provenance.delivery }),
+			};
 		});
 	};
 }

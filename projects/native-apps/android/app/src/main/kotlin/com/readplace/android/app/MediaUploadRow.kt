@@ -62,7 +62,7 @@ private fun FailedUploadBanner(line: MediaUploadLine.Failed, onDismiss: () -> Un
 					modifier = Modifier.heightIn(min = 48.dp),
 					colors = ButtonDefaults.textButtonColors(contentColor = ink),
 				) {
-					Text(stringResource(R.string.media_upload_try_again))
+					Text(stringResource(R.string.try_again))
 				}
 			}
 		},

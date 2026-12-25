@@ -8,6 +8,7 @@ import {
 	provenanceTitle,
 } from "../../../shared/article-body/article-header/provenance-label";
 import type { ArticleAction, ReadlistArticleViewModel } from "../readlist.viewmodel";
+import { renderSourceEmailPanel } from "../../../shared/source-email-panel/source-email-panel.component";
 import { renderCrawlEstimate } from "../../../shared/crawl-estimate/crawl-estimate.component";
 import { articleMenuToggleId, articleTitleId, renderDeleteMenuItems } from "./delete-confirm.component";
 import { renderMoveMenuItems } from "./move-dialog.component";
@@ -46,6 +47,7 @@ export interface ReadlistCardDisplayModel extends ReadlistArticleViewModel {
 	viaTitle: string;
 	viaSender: ProvenanceLabel["sender"];
 	viaEmailUrl: string | undefined;
+	viaPanelHtml: string;
 	viaPopoverId: string;
 	viaEmptyClass: string;
 	viaFallbackClass: string;
@@ -80,10 +82,17 @@ function toDesignAction(
 	};
 }
 
-type ViaDisplay = Pick<
-	ReadlistCardDisplayModel,
-	"viaLabel" | "viaTitle" | "viaSender" | "viaEmailUrl" | "viaPopoverId" | "viaEmptyClass" | "viaFallbackClass"
->;
+type SourceEmailDisplay = Pick<ReadlistCardDisplayModel, "viaEmailUrl" | "viaPanelHtml">;
+
+type ViaDisplay = SourceEmailDisplay &
+	Pick<ReadlistCardDisplayModel, "viaLabel" | "viaTitle" | "viaSender" | "viaPopoverId" | "viaEmptyClass" | "viaFallbackClass">;
+
+function toSourceEmailDisplay(input: { id: string; sourceEmail: ProvenanceLabel["sourceEmail"] }): SourceEmailDisplay {
+	const { id, sourceEmail } = input;
+	if (sourceEmail === undefined) return { viaEmailUrl: undefined, viaPanelHtml: "" };
+	const openUrl = withInternalTracking(sourceEmail.href, { source: "queue-card", content: "open-source-email" });
+	return { viaEmailUrl: openUrl, viaPanelHtml: renderSourceEmailPanel({ id, sourceEmail, openUrl }) };
+}
 
 function toViaDisplay(article: { id: string; via?: ProvenanceLabel }): ViaDisplay {
 	const viaPopoverId = `readlist-via-${article.id}`;
@@ -92,7 +101,7 @@ function toViaDisplay(article: { id: string; via?: ProvenanceLabel }): ViaDispla
 			viaLabel: "",
 			viaTitle: "",
 			viaSender: undefined,
-			viaEmailUrl: undefined,
+			...toSourceEmailDisplay({ id: viaPopoverId, sourceEmail: undefined }),
 			viaPopoverId,
 			viaEmptyClass: " readlist-article__via--empty",
 			viaFallbackClass: "",
@@ -102,10 +111,7 @@ function toViaDisplay(article: { id: string; via?: ProvenanceLabel }): ViaDispla
 		viaLabel: article.via.label,
 		viaTitle: provenanceTitle(article.via),
 		viaSender: article.via.sender,
-		viaEmailUrl:
-			article.via.emailHref === undefined
-				? undefined
-				: withInternalTracking(article.via.emailHref, { source: "queue-card", content: "open-source-email" }),
+		...toSourceEmailDisplay({ id: viaPopoverId, sourceEmail: article.via.sourceEmail }),
 		viaPopoverId,
 		viaEmptyClass: "",
 		viaFallbackClass: article.via.sender === undefined ? "" : " sender-popover__fallback",

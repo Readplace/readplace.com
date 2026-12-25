@@ -126,6 +126,7 @@ describe("initInMemoryClaimResolutionOnView", () => {
 
 		it.each([
 			{ label: "summary skipped as too short", reason: "content-too-short" },
+			{ label: "summary skipped as too long", reason: "content-too-long" },
 			{ label: "summary skipped without a reason", reason: undefined },
 		])("answers not-eligible for a ready crawl's $label", async ({ reason }) => {
 			const { crawl, summary, claim } = setup();

@@ -18,17 +18,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,22 +33,18 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
-import com.readplace.android.R
 import com.readplace.android.core.Translations
 import com.readplace.android.core.Article
-import com.readplace.android.core.SirenLink
 import kotlinx.coroutines.delay
 import java.time.Clock
 import java.time.Instant
@@ -68,7 +60,6 @@ fun ArticleRow(
 	onOpen: (() -> Unit)?,
 	onOpenOriginal: (String) -> Unit,
 	onRecover: () -> Unit,
-	onOpenEmail: (SirenLink) -> Unit,
 	translations: Translations,
 	modifier: Modifier = Modifier,
 ) {
@@ -162,80 +153,7 @@ fun ArticleRow(
 			)
 		}
 
-		if (presentation.source != null || presentation.via != null) {
-			SourceLine(articleId = article.id, source = presentation.source, via = presentation.via, maxLines = limits.metaMaxLines, onOpenOriginal = onOpenOriginal, onOpenEmail = onOpenEmail)
-		}
-	}
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SourceLine(
-	articleId: String,
-	source: ArticlePresentation.Source?,
-	via: ArticlePresentation.Via?,
-	maxLines: Int,
-	onOpenOriginal: (String) -> Unit,
-	onOpenEmail: (SirenLink) -> Unit,
-) {
-	val brand = LocalBrandColors.current
-	var senderShown by rememberSaveable(articleId) { mutableStateOf(false) }
-	Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-		FlowRow(
-			horizontalArrangement = Arrangement.spacedBy(12.dp),
-			verticalArrangement = Arrangement.Center,
-			itemVerticalAlignment = Alignment.CenterVertically,
-		) {
-			source?.let { SourceLabel(source = it, maxLines = maxLines, onOpenOriginal = onOpenOriginal) }
-			via?.let { shown ->
-				ViaLabel(via = shown, senderShown = senderShown, onToggleSender = { senderShown = !senderShown }, onOpenEmail = onOpenEmail)
-			}
-		}
-		val sender = via?.sender
-		if (senderShown && sender != null) {
-			Column(modifier = Modifier.padding(start = 4.dp)) {
-				Text(text = sender.name, style = MaterialTheme.typography.bodyMedium, color = brand.textPrimary)
-				Text(text = sender.address, style = MaterialTheme.typography.bodyMedium, color = brand.textSecondary)
-			}
-		}
-	}
-}
-
-@Composable
-private fun ViaLabel(via: ArticlePresentation.Via, senderShown: Boolean, onToggleSender: () -> Unit, onOpenEmail: (SirenLink) -> Unit) {
-	val brand = LocalBrandColors.current
-	val disclosure = via.disclosureLabel
-	val disclosureState = stringResource(if (senderShown) R.string.article_row_expanded else R.string.article_row_collapsed)
-	val emailLink = via.emailLink
-	val viaModifier = when {
-		emailLink != null ->
-			Modifier
-				.minimumInteractiveComponentSize()
-				.clickable(onClickLabel = via.openEmailLabel, role = Role.Button) { onOpenEmail(emailLink) }
-		disclosure != null ->
-			Modifier
-				.minimumInteractiveComponentSize()
-				.clickable(onClickLabel = disclosure, role = Role.Button, onClick = onToggleSender)
-				.semantics { stateDescription = disclosureState }
-		else -> Modifier
-	}
-	Row(verticalAlignment = Alignment.CenterVertically) {
-		Text(
-			text = via.label,
-			style = MaterialTheme.typography.bodySmall,
-			color = if (emailLink == null && disclosure == null) brand.textSecondary else brand.primaryText,
-			modifier = Modifier.weight(1f, fill = false).then(viaModifier),
-		)
-		if (emailLink != null && disclosure != null) {
-			IconButton(onClick = onToggleSender, modifier = Modifier.semantics { stateDescription = disclosureState }) {
-				Icon(
-					imageVector = if (senderShown) CollapseGlyph else ExpandGlyph,
-					contentDescription = disclosure,
-					tint = brand.primaryText,
-					modifier = Modifier.size(20.dp),
-				)
-			}
-		}
+		presentation.source?.let { SourceLabel(source = it, maxLines = limits.metaMaxLines, onOpenOriginal = onOpenOriginal) }
 	}
 }
 
@@ -363,20 +281,6 @@ private val CheckmarkGlyph: ImageVector by lazy {
 	materialGlyph(
 		name = "Checkmark",
 		pathData = "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
-	)
-}
-
-private val ExpandGlyph: ImageVector by lazy {
-	materialGlyph(
-		name = "Expand",
-		pathData = "M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z",
-	)
-}
-
-private val CollapseGlyph: ImageVector by lazy {
-	materialGlyph(
-		name = "Collapse",
-		pathData = "M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z",
 	)
 }
 

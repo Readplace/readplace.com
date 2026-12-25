@@ -18,6 +18,7 @@ import { type CrawlFetch, PROXIED_CRAWL_HEADERS_MILLISECONDS, TWO_UNLOCKER_ATTEM
 import { isBufferedFastlyClientChallenge } from "./fastly-client-challenge";
 import { decideFetchFailure, type FetchRetryDecision } from "./fetch-retry-decision";
 import { http2StreamResetOf } from "./http2-stream-reset-handoff";
+import { decodeHtml } from "./decode-html";
 import { extractThumbnailCandidates, initFetchThumbnailImage, type LogThumbnailNotDelivered } from "./extract-thumbnail";
 import { withResolvedUrl } from "./follow-redirects";
 import { headerOrUndefined } from "./header-utils";
@@ -386,8 +387,7 @@ function withRedirectStubHop(deps: {
 }
 
 /**
- * HTML body → article result. Decodes the materialised buffer (UTF-8, matching
- * `Response.text()`), extracts thumbnail candidates, and — when `fetchThumbnail`
+ * HTML body → article result. Extracts thumbnail candidates, and — when `fetchThumbnail`
  * is set — prefetches the first candidate that downloads cleanly so callers
  * never fire a second image request. `etag` / `last-modified` ride through from
  * the response so the caller can persist conditional validators.
@@ -404,7 +404,7 @@ export async function parseHtmlFromBuffer(input: {
 	logThumbnailNotDelivered: LogThumbnailNotDelivered;
 }): Promise<CrawlArticleResult> {
 	const { buffer, bodyHash, response, documentUrl, fetchThumbnail, crawlFetch, logError, logInfo, logThumbnailNotDelivered } = input;
-	const html = new TextDecoder().decode(buffer);
+	const html = decodeHtml({ buffer, contentType: response.headers.get("content-type") ?? "" });
 	const candidates = extractThumbnailCandidates({ html, baseUrl: documentUrl });
 	const thumbnailUrl = candidates[0];
 	const fetchThumbnailImage = initFetchThumbnailImage({ crawlFetch, logError, logInfo, logThumbnailNotDelivered });

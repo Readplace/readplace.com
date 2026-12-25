@@ -113,6 +113,9 @@ class ReadlistPage(collection: SirenCollection, val chain: List<String>, val sir
 	val hint: CollectionHint?
 
 	val uploadHref: String?
+	val totalLabel: String?
+	val sortEntries: List<ReadlistSortEntry>
+	val findArticles: FindArticles?
 
 	init {
 		articles = collection.entities.orEmpty().mapNotNull { Article.of(it) }
@@ -133,14 +136,19 @@ class ReadlistPage(collection: SirenCollection, val chain: List<String>, val sir
 		tabs = collection.properties?.tabs.orEmpty().map { ReadlistTab.of(it) }
 		readlists = collection.properties?.readlists.orEmpty().map { Readlist.of(it) }
 		browseReadlists = collection.properties?.browseReadlists?.map { Readlist.of(it) } ?: readlists
+		totalLabel = collection.properties?.totalLabel
+		sortEntries = collection.properties?.sort.orEmpty()
+		findArticles = collection.properties?.findArticles
 	}
+
+	val findArticlesAction: SirenAction? get() = action(named = "find-articles")?.takeIf { it.method.equals("GET", ignoreCase = true) }
 
 	/** The href of the tab the server marked current, or null when none is. */
 	val currentTabHref: String? get() = tabs.firstOrNull { it.isCurrent }?.href
 
 	/** The href of the readlist the server marked current, or null when none is —
 	 * the only signal the client trusts to remember a readlist as last viewed. */
-	val currentReadlistHref: String? get() = browseReadlists.firstOrNull { it.isCurrent }?.href
+	val currentReadlistHref: String? get() = browseReadlists.firstOrNull { it.isCurrent }?.identity
 
 	/** The advertised action with this name, when present and invokable. The
 	 * share-sheet save journey needs a specific action to build its bespoke body

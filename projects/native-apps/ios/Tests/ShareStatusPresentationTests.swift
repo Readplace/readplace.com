@@ -96,6 +96,14 @@ final class ShareStatusPresentationTests: XCTestCase {
 		XCTAssertEqual(status.tone, .warning)
 	}
 
+	func testAPdfWithNoLinkSaysWhatToDo() {
+		let status = present(.pdfNeedsLink)
+		XCTAssertEqual(status.message, "Readplace can't save a PDF without its web link.")
+		XCTAssertEqual(status.subtitle, "Open the PDF in your browser and share it from there.")
+		XCTAssertEqual(status.symbol, "doc")
+		XCTAssertEqual(status.tone, .warning)
+	}
+
 	func testNoSaveActionIsError() {
 		let status = present(.noSaveAction)
 		XCTAssertEqual(status.message, "The server offered no save action.")

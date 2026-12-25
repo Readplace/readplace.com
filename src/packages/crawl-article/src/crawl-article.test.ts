@@ -1656,6 +1656,27 @@ describe("parseHtmlFromBuffer — thumbnailUrl extraction", () => {
 	});
 });
 
+describe("initCrawlArticle — a page in a legacy encoding", () => {
+	it.each([
+		{ declaredBy: "its meta tag", meta: '<meta http-equiv="Content-Type" content="text/html; charset=gbk" />', contentType: "text/html" },
+		{ declaredBy: "its response header", meta: "", contentType: "text/html; charset=gbk" },
+	])("reads a GBK page whose encoding is declared by $declaredBy", async ({ meta, contentType }) => {
+		const page = Buffer.concat([
+			Buffer.from(`<html><head>${meta}</head><body><p>`),
+			Buffer.from("b4baccec", "hex"),
+			Buffer.from("</p></body></html>"),
+		]);
+		const crawlArticle = initCrawl({
+			fetch: async () => new Response(page, { status: 200, headers: { "content-type": contentType } }),
+		});
+
+		const result = await crawlArticle({ url: "https://books.example/chapter-1.html", chargeOcrPages: undefined });
+
+		assertFetched(result);
+		expect(result.html).toBe(`<html><head>${meta}</head><body><p>春天</p></body></html>`);
+	});
+});
+
 describe("parseHtmlFromBuffer — thumbnail prefetch (fetchThumbnail opt-in)", () => {
 	const articleHtml = `<html><head><meta property="og:image" content="https://cdn.example.com/thumb.jpg"></head><body></body></html>`;
 	const imageBytes = Buffer.from([0xff, 0xd8, 0xff]);

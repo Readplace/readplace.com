@@ -1,9 +1,7 @@
 package com.readplace.android.app
 
 import com.readplace.android.core.Article
-import com.readplace.android.core.ArticleSender
 import com.readplace.android.core.CrawlEstimate
-import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.Translations
 import java.time.Clock
@@ -35,7 +33,6 @@ data class ArticlePresentation(
 	val notice: String?,
 	val offlineBadgeLabel: String?,
 	val source: Source?,
-	val via: Via?,
 	val suggestion: String?,
 	val recoveryLabel: String?,
 	private val estimate: CrawlEstimate?,
@@ -43,11 +40,6 @@ data class ArticlePresentation(
 ) {
 	data class Source(val label: String, val originalUrl: String?, private val translations: Translations) {
 		val actionLabel: String? get() = originalUrl?.let { translations.text(TranslationKey.ARTICLE_SOURCE_OPEN_IN_BROWSER, label) }
-	}
-
-	data class Via(val label: String, val sender: ArticleSender?, val emailLink: SirenLink?, private val translations: Translations) {
-		val disclosureLabel: String? get() = sender?.let { translations.text(TranslationKey.ARTICLE_VIA_SENDER_DETAILS, label) }
-		val openEmailLabel: String? get() = emailLink?.let { translations.text(TranslationKey.ARTICLE_VIA_OPEN_EMAIL) }
 	}
 
 	fun estimateText(receivedAt: Instant?, now: Instant): String? {
@@ -83,13 +75,6 @@ data class ArticlePresentation(
 			notice = article.notice,
 			offlineBadgeLabel = if (isAvailableOffline) translations.text(TranslationKey.ARTICLE_SAVED_OFFLINE) else null,
 			source = if (article.processing != null) null else source(article, isListStored, translations),
-			via = if (article.processing != null) {
-				null
-			} else {
-				article.via?.let {
-					Via(label = it.label, sender = it.sender, emailLink = if (isListStored) null else article.sourceEmailLink, translations = translations)
-				}
-			},
 			suggestion = article.suggestion,
 			recoveryLabel = if (article.uploadAgainLink != null) translations.text(TranslationKey.ARTICLE_UPLOAD_AGAIN) else null,
 			estimate = article.processing?.estimate,

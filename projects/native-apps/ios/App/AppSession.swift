@@ -164,7 +164,7 @@ final class AppSession: ObservableObject {
 	}
 
 	private static func removeShareArtifacts() {
-		ShareArtifacts.purge(appGroupId: TokenStore.resolvedAppGroupId)
+		ShareArtifacts.purge(appGroupId: TokenStore.resolvedAppGroupId, stopTransfers: ReadplaceApp.mediaUploads.stop)
 	}
 
 	private static func removeReaderChoices() {

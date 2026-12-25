@@ -23,6 +23,12 @@ const baseInput = {
 	factsDisclosureFor: undefined,
 };
 
+const INBOX_DELIVERY = {
+	channel: "inbox",
+	receivedAtMessageId: "2026-12-11T22:26:31.530Z#<issue@example.com>",
+	inboxAddress: "inbox-abc123@read.place",
+} as const;
+
 const SAVED_URL = "https://example.com/saved";
 
 const SIX_HOURS_AGO = { iso: "2026-04-25T06:00:00.000Z", label: "6h ago", mode: "relative" } as const;
@@ -373,6 +379,70 @@ describe("save provenance tag", () => {
 		]);
 	});
 
+	const EMAIL_PATH = "/inbox/2026-12-11T22%3A26%3A31.530Z%23%3Cissue%40example.com%3E?utm_source=reader&utm_medium=internal&utm_content=open-source-email";
+
+	it("labels a save that links to its email with the subject, on a button that opens the panel and on a plain link for a browser without popovers", () => {
+		const doc = parse(
+			renderArticleHeader({
+				...baseInput,
+				factsDisclosureFor: SAVED_URL,
+				provenance: { kind: "email", senderEmail: "news@example.com", subject: "Fwd: New Local Stories", delivery: INBOX_DELIVERY },
+			}),
+		);
+
+		expect(facts(doc)).toEqual([
+			["site", "example.com"],
+			["read-time", "3 min read"],
+			["provenance", 'From the email "Fwd: New Local Stories"'],
+			["original", "Original article"],
+		]);
+		const trigger = doc.querySelector("[data-test-reader-provenance]");
+		assert(trigger, "the provenance trigger must render");
+		expect(trigger.tagName.toLowerCase()).toBe("button");
+		expect(trigger.getAttribute("type")).toBe("button");
+		expect(trigger.getAttribute("popovertarget")).toBe("article-source-email");
+		expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+		expect(trigger.getAttribute("title")).toBe('From the email "Fwd: New Local Stories"');
+		const fallback = provenanceFallback(doc);
+		expect(fallback.tagName.toLowerCase()).toBe("a");
+		expect(fallback.getAttribute("href")).toBe(EMAIL_PATH);
+		expect(fallback.getAttribute("title")).toBe('From the email "Fwd: New Local Stories"');
+		expect(fallback.textContent?.trim()).toBe('From the email "Fwd: New Local Stories"');
+		const envelope = parse(iconSvg("envelope")).querySelector("svg");
+		assert(envelope, "the envelope must parse as an svg");
+		expect([trigger, fallback].map((label) => label.querySelector("svg")?.outerHTML)).toEqual([envelope.outerHTML, envelope.outerHTML]);
+		expect(metaRow(doc)).toEqual([
+			"article-body__fact article-body__site",
+			"article-body__facts-disclosure",
+			"article-body__fact article-body__read-time",
+			"article-body__fact article-body__provenance article-body__provenance--email sender-popover__fallback",
+			"article-body__fact article-body__provenance article-body__provenance--email sender-popover__trigger",
+			"article-body__fact article-body__original",
+		]);
+	});
+
+	it("renders the source email panel after the meta row, so a poll that replaces the row leaves an open panel alone", () => {
+		const doc = parse(
+			renderArticleHeader({
+				...baseInput,
+				provenance: { kind: "email", senderEmail: "news@example.com", subject: "Fwd: New Local Stories", delivery: INBOX_DELIVERY },
+			}),
+		);
+
+		const header = doc.querySelector("#article-header");
+		assert(header, "header must render");
+		expect(Array.from(header.children, (child) => child.id)).toEqual([
+			"reader-article-title",
+			"reader-readlist-tags",
+			"reader-article-meta",
+			"article-source-email",
+		]);
+		const panel = doc.querySelector("#article-source-email");
+		assert(panel, "the source email panel must render");
+		expect(panel.querySelector("[data-test-source-email-subject]")?.textContent).toBe("Fwd: New Local Stories");
+		expect(panel.querySelector("[data-test-source-email-open]")?.getAttribute("href")).toBe(EMAIL_PATH);
+	});
+
 	it("carries no icon for a save the web app made itself", () => {
 		const doc = parse(renderArticleHeader({ ...baseInput, provenance: { kind: "web" } }));
 
@@ -410,6 +480,21 @@ describe("renderArticleHeaderMetadataOob", () => {
 		expect(doc.querySelector("#reader-article-title")?.textContent).toBe("Hello World");
 		expect(doc.querySelector("#article-header")).toBeNull();
 		expect(doc.querySelector("#reader-readlist-tags")).toBeNull();
+	});
+
+	it("swaps the source email's label without its panel, which the page keeps", () => {
+		const doc = parse(
+			renderArticleHeaderMetadataOob({
+				...metadataInput,
+				provenance: { kind: "email", senderEmail: "news@example.com", subject: "Fwd: New Local Stories", delivery: INBOX_DELIVERY },
+			}),
+		);
+
+		expect(Array.from(doc.querySelectorAll("[id]"), (element) => element.id)).toEqual([
+			"reader-article-title",
+			"reader-article-meta",
+		]);
+		expect(doc.querySelector("[data-test-reader-provenance]")?.getAttribute("popovertarget")).toBe("article-source-email");
 	});
 
 	it("keeps every fact through the swap", () => {

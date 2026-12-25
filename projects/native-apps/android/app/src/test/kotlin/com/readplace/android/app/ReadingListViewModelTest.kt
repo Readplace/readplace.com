@@ -27,10 +27,13 @@ import com.readplace.android.core.ReadlistDestination
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.RefreshToken
 import com.readplace.android.core.ServerEndpoints
+import com.readplace.android.core.SavedListHolder
+import com.readplace.android.core.SavedListRecorder
 import com.readplace.android.core.ServerMessage
 import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.SharedArticlesDrop
 import com.readplace.android.core.SirenAction
+import com.readplace.android.core.SortChoice
 import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenKey
 import com.readplace.android.core.TokenStorage
@@ -75,6 +78,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 class ReadingListViewModelTest {
 	@get:Rule
@@ -168,6 +172,7 @@ class ReadingListViewModelTest {
 		snapshot: OfflineReadlistSnapshot = OfflineReadlistSnapshot(folder.newFolder(), StandardTestDispatcher(testScheduler), now = { Instant.EPOCH }, diagnostics = {}),
 		readerCopy: OfflineReaderCopy = OfflineReaderCopy(folder.newFolder(), StandardTestDispatcher(testScheduler), now = { Instant.EPOCH }),
 		readerPages: OfflineReaderPages = pagesOn(folder.newFolder()),
+		recorder: SavedListRecorder = SavedListHolder(null).recorder(),
 	): ReadingListViewModel =
 		ReadingListViewModel(
 			api = api(store, ioDispatcher, network),
@@ -190,6 +195,7 @@ class ReadingListViewModelTest {
 			readerCopy = readerCopy,
 			readerPages = readerPages,
 			translations = EnUsTranslations,
+			recorder = recorder,
 			scope = backgroundScope,
 		)
 
@@ -997,20 +1003,6 @@ class ReadingListViewModelTest {
 		)
 		assertEquals(ReaderSheetPurpose.UploadRecovery, presentation.purpose)
 		assertNull("the recovery names no article", presentation.articleId)
-	}
-
-	@Test
-	fun `a source email opens the advertised href in the sheet as a plain page, and closes back to the list`() = runTest {
-		val viewModel = viewModel()
-
-		viewModel.open(SirenLink(rel = listOf("source-email"), href = "/inbox/e1?utm_source=app-card", title = null))
-
-		val presentation = checkNotNull(viewModel.state.value.readerPresentation)
-		assertEquals("${server.baseUrl}/inbox/e1?utm_source=app-card&shell=app", presentation.readerUrl)
-		assertEquals(ReaderSheetPurpose.Page, presentation.purpose)
-		assertNull("the email names no article", presentation.articleId)
-		viewModel.closeReader()
-		assertNull(viewModel.state.value.readerPresentation)
 	}
 
 	@Test
@@ -3453,7 +3445,7 @@ class ReadingListViewModelTest {
 		val viewModel = viewModel()
 		viewModel.loadIfNeeded()
 
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 
 		assertNull(viewModel.state.value.sharedArticlesDrop)
 		assertTrue("the switcher stays — switching readlists is not tab-bound", viewModel.state.value.offersReadlistSwitching)
@@ -3466,7 +3458,7 @@ class ReadingListViewModelTest {
 		viewModel.loadIfNeeded()
 		assertEquals(listOf("a1"), viewModel.articleIds)
 
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 
 		assertEquals(listOf("w1"), viewModel.articleIds)
 		assertEquals("/queue?queue=work", viewModel.state.value.selectedReadlistHref)
@@ -3481,7 +3473,7 @@ class ReadingListViewModelTest {
 		viewModel.loadIfNeeded()
 		val readsBefore = server.records("/queue").size
 
-		viewModel.select("/queue")
+		viewModel.select(identity = "/queue", href = "/queue")
 
 		assertEquals("re-selecting the readlist already shown issues no read", readsBefore, server.records("/queue").size)
 	}
@@ -3494,7 +3486,7 @@ class ReadingListViewModelTest {
 		val viewModel = viewModel(lastViewed = lastViewed)
 
 		viewModel.loadIfNeeded()
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 
 		assertEquals("the server-confirmed current readlist is remembered for next launch", "/queue?queue=work", lastViewed.href)
 	}
@@ -3504,7 +3496,7 @@ class ReadingListViewModelTest {
 		server.handle(readlistedHandler())
 		val viewModel = viewModel()
 		viewModel.loadIfNeeded()
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 		assertEquals(false, viewModel.state.value.sharedArticlesDrop?.showsTick)
 
 		viewModel.toggleSharedArticlesDrop(viewModel.readlist("/queue?queue=work"))
@@ -3588,7 +3580,7 @@ class ReadingListViewModelTest {
 		model.loadIfNeeded()
 		val shown = model.state.value.readlistHint
 
-		model.select("/queue")
+		model.select(identity = "/queue", href = "/queue")
 
 		assertEquals(
 			listOf(ReadlistHintContent(text = "Older saves stay elsewhere.", linkLabel = "Open it", url = "${server.baseUrl}/queue"), null),
@@ -3616,7 +3608,7 @@ class ReadingListViewModelTest {
 		val model = viewModel()
 		model.loadIfNeeded()
 
-		model.select("/queue?queue=work")
+		model.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 
 		assertEquals(
 			listOf(
@@ -3656,7 +3648,7 @@ class ReadingListViewModelTest {
 		val model = viewModel(ioDispatcher = Dispatchers.IO)
 		model.loadIfNeeded()
 
-		val switching = launch { model.select("/queue?queue=work") }
+		val switching = launch { model.select(identity = "/queue?queue=work", href = "/queue?queue=work") }
 		runCurrent()
 		awaitArrival(gate)
 		val whileLoading = model.destinationLabels
@@ -3927,9 +3919,9 @@ class ReadingListViewModelTest {
 		viewModel.loadIfNeeded()
 		assertEquals(listOf("a1"), viewModel.articleIds)
 
-		val toWork = launch { viewModel.select("/queue?queue=work") }
+		val toWork = launch { viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work") }
 		awaitArrival(gate)
-		viewModel.select("/queue")
+		viewModel.select(identity = "/queue", href = "/queue")
 		assertEquals("the switch back to All lands its own rows", listOf("a1"), viewModel.articleIds)
 
 		gate.release()
@@ -3974,7 +3966,7 @@ class ReadingListViewModelTest {
 
 		val more = launch { viewModel.loadMore() }
 		awaitArrival(gate)
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 		assertEquals("the switch replaced the list with the new readlist", listOf("w1"), viewModel.articleIds)
 
 		gate.release()
@@ -4041,7 +4033,7 @@ class ReadingListViewModelTest {
 
 		val mutation = launch { viewModel.invoke(toggle) }
 		awaitArrival(gate)
-		viewModel.select("/queue?queue=work")
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
 		assertEquals("the switch replaced the list with the new readlist", listOf("w1"), viewModel.articleIds)
 
 		gate.release()
@@ -4089,9 +4081,9 @@ class ReadingListViewModelTest {
 		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
 		viewModel.loadIfNeeded()
 
-		val toWork = launch { viewModel.select("/queue?queue=work") }
+		val toWork = launch { viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work") }
 		awaitArrival(gate)
-		viewModel.select("/queue?queue=later")
+		viewModel.select(identity = "/queue?queue=later", href = "/queue?queue=later")
 		assertEquals("the reader moved on to another readlist while the first was failing", listOf("l1"), viewModel.articleIds)
 
 		gate.release()
@@ -5499,7 +5491,7 @@ class ReadingListViewModelTest {
 		}
 		val model = viewModel(lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage()))
 		model.loadIfNeeded()
-		model.select(handPicked)
+		model.select(identity = handPicked, href = handPicked)
 		model.invoke(checkNotNull(model.state.value.setHomeAction))
 		assertEquals("Hand Picked is now your home readlist.", model.state.value.homeStatus)
 		assertNull(model.state.value.setHomeAction)
@@ -5536,10 +5528,10 @@ class ReadingListViewModelTest {
 		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
 		val live = viewModel(lastViewed = lastViewed, snapshot = store(directory))
 		live.loadIfNeeded()
-		live.select(home)
+		live.select(identity = home, href = home)
 		live.invoke(checkNotNull(live.state.value.setHomeAction))
 		assertEquals("Work is now your home readlist.", live.state.value.homeStatus)
-		live.select("/queue")
+		live.select(identity = "/queue", href = "/queue")
 		assertEquals(home, live.state.value.readlistMenu.single { it.isHome }.href)
 
 		val offline = viewModel(
@@ -5668,8 +5660,100 @@ class ReadingListViewModelTest {
 		gate.release()
 		read.join()
 
-		assertEquals(listOf("a1"), viewModel.articleIds)
+		assertEquals(emptyList<String>(), viewModel.articleIds)
 		assertEquals(null, snapshot.firstPage(null))
+	}
+
+	@Test
+	fun `a late page for a tab the reader left is not stored`() = runTest {
+		val gate = Gate()
+		val holding = AtomicBoolean(false)
+		server.handle { record ->
+			val status = record.request.url.queryParameter("status")
+			val id = if (holding.get()) "$status-late" else "$status-kept"
+			val stub = Stub.json(200, Fixtures.collection(listOf(Fixtures.article(id)), tabsJson = Fixtures.statusTabs(status ?: "unread")))
+			when {
+				record.path == "/" -> Stub.redirect(to = "/queue?status=unread")
+				holding.get() && status == "unread" -> gate.holding(stub)
+				else -> stub
+			}
+		}
+		val directory = folder.newFolder()
+		val viewModel = viewModel(snapshot = store(directory), ioDispatcher = Dispatchers.IO)
+		viewModel.refresh()
+		holding.set(true)
+
+		val late = launch { viewModel.refresh() }
+		awaitArrival(gate)
+		viewModel.selectTab("/queue?status=read")
+		gate.release()
+		late.join()
+
+		assertEquals(listOf("read-late"), viewModel.articleIds)
+		assertEquals(listOf("unread-kept"), store(directory).firstPage("/queue?status=unread")?.articles?.map { it.id })
+	}
+
+	@Test
+	fun `an answer after a sign-out is not remembered`() = runTest {
+		val gate = Gate()
+		val reads = AtomicInteger()
+		server.handle { record ->
+			val stub = readlistedHandler()(record)
+			if (record.path == "/queue" && reads.incrementAndGet() == 1) gate.holding(stub) else stub
+		}
+		val snapshot = store(folder.newFolder())
+		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
+		val viewModel = viewModel(snapshot = snapshot, lastViewed = lastViewed, ioDispatcher = Dispatchers.IO)
+
+		val read = launch { viewModel.refresh() }
+		awaitArrival(gate)
+		snapshot.purge()
+		gate.release()
+		read.join()
+
+		assertEquals(listOf(null, null), listOf(lastViewed.href, lastViewed.currentTabHref))
+		assertEquals(null, snapshot.firstPage(null))
+	}
+
+	@Test
+	fun `an action that fails after a readlist switch shows nothing`() = runTest {
+		val gate = Gate()
+		server.handle { record ->
+			if (record.path == "/queue/a1/status") gate.holding(Stub.json(500, "{}")) else readlistedHandler()(record)
+		}
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val mutation = launch { viewModel.invoke(advertisedAction(viewModel.state.value.articles.first(), "update-status")) }
+		awaitArrival(gate)
+		viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work")
+		gate.release()
+		mutation.join()
+
+		assertEquals(listOf("w1") to null, viewModel.articleIds to viewModel.state.value.errorText)
+	}
+
+	@Test
+	fun `a refresh answered out of order does not replace the stored page`() = runTest {
+		val gate = Gate()
+		val reads = AtomicInteger()
+		server.handle { record ->
+			when (reads.incrementAndGet()) {
+				1 -> gate.holding(entryPointHandler("older")(record))
+				else -> entryPointHandler("newer")(record)
+			}
+		}
+		val snapshot = store(folder.newFolder())
+		val viewModel = viewModel(snapshot = snapshot, ioDispatcher = Dispatchers.IO)
+
+		val older = launch { viewModel.refresh() }
+		awaitArrival(gate)
+		viewModel.refresh()
+		gate.release()
+		older.join()
+
+		assertEquals(listOf("newer"), viewModel.articleIds)
+		assertEquals(listOf("newer"), snapshot.firstPage(null)?.articles?.map { it.id })
 	}
 
 	@Test
@@ -6312,6 +6396,1425 @@ class ReadingListViewModelTest {
 		)
 	}
 
+	private fun targets(prefix: String): List<String> = server.records.map { it.target }.filter { it.startsWith(prefix) }
+
+	private fun sortedHandler(vararg answers: Pair<String, (Record) -> Stub>): (Record) -> Stub {
+		val given = answers.toMap()
+		return { record ->
+			val answer = given[record.target]
+			when {
+				answer != null -> answer(record)
+				record.target == "/" -> Stub.redirect(to = "/sample/tab-a?dir=desc")
+				record.target == "/sample/tab-a?dir=desc" || record.target == Fixtures.NEWEST_HREF ->
+					Stub.json(200, Fixtures.sorted(listOf("m", "a"), order = "desc", next = "/sample/p7"))
+				record.target == "/sample/tab-a?dir=asc" || record.target == Fixtures.OLDEST_HREF ->
+					Stub.json(200, Fixtures.sorted(listOf("z", "a"), order = "asc", next = "/sample/p8"))
+				record.target == "/sample/p7" -> Stub.json(200, Fixtures.sorted(listOf("z"), order = "desc"))
+				record.target == "/sample/p8" -> Stub.json(200, Fixtures.sorted(listOf("m"), order = "asc"))
+				record.target == "/sample/tab-b?dir=desc" -> Stub.json(200, Fixtures.sorted(listOf("r"), order = "desc", tab = "tab-b"))
+				else -> Stub.json(404, "{}")
+			}
+		}
+	}
+
+	private fun ReadingListViewModel.sort(label: String): SortChoice = state.value.sortChoices.first { it.label == label }
+
+	private val ReadingListViewModel.currentSort: String? get() = state.value.sortChoices.firstOrNull { it.isCurrent }?.label
+
+	private fun ListReplacement?.isFor(href: String): Boolean = this?.href == href
+
+	private val html = Stub(200, headers = mapOf("Content-Type" to "text/html"), body = "<p>Sign in</p>".toByteArray())
+
+	@Test
+	fun `an order is requested at its exact href`() = runTest {
+		server.handle(sortedHandler())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		val replaced = viewModel.articleIds
+		viewModel.loadMore()
+
+		assertEquals(listOf(Fixtures.OLDEST_HREF), targets("/sample/r"))
+		assertEquals(listOf("z", "a") to listOf("z", "a", "m"), replaced to viewModel.articleIds)
+		assertEquals("Oldest first", viewModel.currentSort)
+		assertEquals(1, viewModel.state.value.acceptedReplacements)
+	}
+
+	@Test
+	fun `the order shown is the server's answer`() = runTest {
+		val plain = Fixtures.collection(listOf(Fixtures.article("p")), tabsJson = Fixtures.tabs())
+		server.handle(
+			sortedHandler(
+				Fixtures.OLDEST_HREF to { Stub.json(200, Fixtures.sorted(listOf("m"), order = "desc")) },
+				Fixtures.NEWEST_HREF to { Stub.json(200, plain) },
+			),
+		)
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		val answered = viewModel.currentSort to viewModel.state.value.totalLabel
+		viewModel.selectSort(viewModel.sort("Newest first"))
+
+		assertEquals("Newest first" to "41 Saved Articles", answered)
+		assertEquals(listOf("p"), viewModel.articleIds)
+		assertEquals(emptyList<SortChoice>() to null, viewModel.state.value.sortChoices to viewModel.state.value.totalLabel)
+	}
+
+	private fun oldPageAfterASort(status: Int) = runTest {
+		val gate = Gate()
+		server.handle(sortedHandler("/sample/p7" to { gate.holding(Stub.json(status, Fixtures.sorted(listOf("old"), order = "desc"))) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val paging = launch { viewModel.loadMore() }
+		awaitArrival(gate)
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		gate.release()
+		paging.join()
+
+		assertEquals(listOf("z", "a") to null, viewModel.articleIds to viewModel.state.value.errorText)
+		viewModel.loadMore()
+		assertEquals(listOf("z", "a", "m"), viewModel.articleIds)
+	}
+
+	@Test
+	fun `an old next page after a sort changes nothing`() = oldPageAfterASort(status = 200)
+
+	@Test
+	fun `an old next page that fails after a sort shows nothing`() = oldPageAfterASort(status = 500)
+
+	private fun twoSubmits(earlierStatus: Int) = runTest {
+		val gate = Gate()
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { gate.holding(Stub.json(earlierStatus, Fixtures.sorted(listOf("old"), order = "asc"))) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val earlier = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		viewModel.selectSort(viewModel.sort("Newest first"))
+		gate.release()
+		earlier.join()
+
+		assertEquals(listOf(Fixtures.OLDEST_HREF, Fixtures.NEWEST_HREF), targets("/sample/r"))
+		assertEquals(listOf("m", "a") to "Newest first", viewModel.articleIds to viewModel.currentSort)
+		assertEquals(null to null, viewModel.state.value.replacementFailure to viewModel.state.value.pendingReplacement)
+	}
+
+	@Test
+	fun `only the latest of two submits shows`() = twoSubmits(earlierStatus = 200)
+
+	@Test
+	fun `a superseded submit that fails shows nothing`() = twoSubmits(earlierStatus = 500)
+
+	@Test
+	fun `a failed sort keeps the list`() = runTest {
+		val network = OfflineSwitch()
+		val answer = AtomicReference(html)
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { answer.get() }))
+		val snapshot = store(folder.newFolder())
+		val viewModel = viewModel(network = network, snapshot = snapshot)
+		viewModel.loadIfNeeded()
+		viewModel.loadMore()
+		val stored = snapshot.firstPage(null)?.articles?.map { it.id }
+		snapshot.keepFirstPage(checkNotNull(snapshot.firstPage(null)), href = Fixtures.OLDEST_HREF, generation = snapshot.generation)
+		fun kept() = listOf(
+			viewModel.articleIds,
+			viewModel.currentSort,
+			viewModel.state.value.replacementFailure.isFor(Fixtures.OLDEST_HREF),
+			viewModel.state.value.isOffline,
+			viewModel.state.value.errorText,
+		)
+		val expected = listOf(listOf("m", "a", "z"), "Newest first", true, false, null)
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		assertEquals("another format", expected, kept())
+
+		answer.set(Stub.json(200, Fixtures.collection(listOf(Fixtures.article("q")))))
+		viewModel.retryReplacement()
+		assertEquals("no current tab", expected, kept())
+
+		network.down = true
+		viewModel.retryReplacement()
+		assertEquals("no connection", expected, kept())
+		assertEquals(stored, snapshot.firstPage("/sample/tab-a?dir=desc")?.articles?.map { it.id })
+
+		network.down = false
+		answer.set(Stub.json(200, Fixtures.sorted(listOf("z"), order = "asc")))
+		viewModel.retryReplacement()
+
+		assertEquals(listOf("z") to null, viewModel.articleIds to viewModel.state.value.replacementFailure)
+		assertEquals(List(3) { Fixtures.OLDEST_HREF }, targets("/sample/r"))
+	}
+
+	@Test
+	fun `a failure can be dismissed and there is then nothing to retry`() = runTest {
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { Stub.json(500, "{}") }))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+
+		viewModel.dismissReplacementFailure()
+		viewModel.retryReplacement()
+
+		assertEquals(null to 1, viewModel.state.value.replacementFailure to targets("/sample/r").size)
+	}
+
+	@Test
+	fun `a sort the server refuses shows its messages`() = runTest {
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { Stub.json(403, Fixtures.accountLockedError()) }))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+
+		assertEquals(1 to null, viewModel.state.value.messages.size to viewModel.state.value.replacementFailure)
+		assertEquals(listOf("m", "a"), viewModel.articleIds)
+	}
+
+	@Test
+	fun `a sort refused for its credentials keeps the list and asks for the session handling`() = runTest {
+		var expired = 0
+		server.handle(
+			sortedHandler(
+				Fixtures.OLDEST_HREF to { Stub.json(401, "{}") },
+				"/oauth/token" to { Stub.json(400, """{"error":"invalid_grant"}""") },
+			),
+		)
+		val viewModel = viewModel(onSessionExpired = { expired += 1 })
+		viewModel.loadIfNeeded()
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+
+		assertEquals(1 to listOf("m", "a"), expired to viewModel.articleIds)
+		assertTrue(viewModel.state.value.replacementFailure.isFor(Fixtures.OLDEST_HREF))
+	}
+
+	@Test
+	fun `a refresh keeps the failure message`() = runTest {
+		val gate = Gate()
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { gate.holding(Stub.json(500, "{}")) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+		viewModel.refresh()
+		gate.release()
+		sort.join()
+		val afterTheOwedRead = viewModel.state.value.replacementFailure.isFor(Fixtures.OLDEST_HREF)
+		viewModel.refresh()
+
+		assertEquals(listOf(true, true), listOf(afterTheOwedRead, viewModel.state.value.replacementFailure.isFor(Fixtures.OLDEST_HREF)))
+	}
+
+	@Test
+	fun `a page in flight during a failed sort lands once`() = runTest {
+		val paging = Gate()
+		val sorting = Gate()
+		server.handle(
+			sortedHandler(
+				"/sample/p7" to { paging.holding(Stub.json(200, Fixtures.sorted(listOf("z"), order = "desc"))) },
+				Fixtures.OLDEST_HREF to { sorting.holding(Stub.json(500, "{}")) },
+			),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val page = launch { viewModel.loadMore() }
+		awaitArrival(paging)
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(sorting)
+		paging.release()
+		page.join()
+		val whilePending = viewModel.articleIds
+		sorting.release()
+		sort.join()
+		viewModel.loadMore()
+
+		assertEquals(listOf("m", "a", "z") to listOf("m", "a", "z"), whilePending to viewModel.articleIds)
+		assertEquals(listOf("/sample/p7"), targets("/sample/p"))
+	}
+
+	private fun readsOwedDuringASort(status: Int, accepted: String) = runTest {
+		val sorting = Gate()
+		val owed = Gate()
+		val reads = AtomicInteger()
+		val held: (Record) -> Stub = { record ->
+			val stub = Stub.json(200, Fixtures.sorted(listOf("fresh"), order = accepted, next = "/sample/p7"))
+			if (reads.incrementAndGet() == (if (record.target.endsWith("desc")) 2 else 1)) owed.holding(stub) else stub
+		}
+		server.handle(
+			sortedHandler(
+				Fixtures.OLDEST_HREF to { sorting.holding(Stub.json(status, Fixtures.sorted(listOf("z", "a"), order = "asc", next = "/sample/p8"))) },
+				"/sample/tab-a?dir=$accepted" to held,
+			),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val readsBefore = targets("/sample/tab-a").size
+		val settlesBefore = viewModel.state.value.footerIdentity.settles
+
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(sorting)
+		viewModel.refresh()
+		viewModel.handleForeground()
+		viewModel.readerStatusChanged()
+		viewModel.loadMore()
+		val readsWhilePending = targets("/sample/tab-a").size
+		sorting.release()
+		awaitArrival(owed)
+		viewModel.loadMore()
+		val settlesWhileOwed = viewModel.state.value.footerIdentity.settles
+		owed.release()
+		sort.join()
+
+		assertEquals(readsBefore, readsWhilePending)
+		assertEquals("one read, at the accepted href", listOf("/sample/tab-a?dir=$accepted"), targets("/sample/tab-a").drop(readsBefore))
+		assertEquals("no page load beside the owed read", emptyList<String>(), targets("/sample/p"))
+		assertEquals(settlesBefore to settlesBefore + 1, settlesWhileOwed to viewModel.state.value.footerIdentity.settles)
+		assertEquals(listOf("fresh"), viewModel.articleIds)
+	}
+
+	@Test
+	fun `a refresh during a sort runs once afterwards`() = readsOwedDuringASort(status = 200, accepted = "asc")
+
+	@Test
+	fun `a refresh during a failed sort runs once afterwards`() = readsOwedDuringASort(status = 500, accepted = "desc")
+
+	private fun actionAroundASort(sentBefore: Boolean, sortStatus: Int, sortEndsFirst: Boolean) = runTest {
+		val sorting = Gate()
+		val acting = Gate()
+		server.handle(
+			sortedHandler(
+				"/queue/m/status" to { acting.holding(Stub.json(200, Fixtures.sorted(listOf("acted"), order = "desc"))) },
+				Fixtures.OLDEST_HREF to { sorting.holding(Stub.json(sortStatus, Fixtures.sorted(listOf("z", "a"), order = "asc"))) },
+			),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val action = advertisedAction(viewModel.state.value.articles.first(), "update-status")
+		val readsBefore = targets("/sample/tab-a").size
+		val launchAction = { launch { viewModel.invoke(action) } }
+		val launchSort = { launch { viewModel.selectSort(viewModel.sort("Oldest first")) } }
+
+		val jobs = if (sentBefore) {
+			listOf(launchAction().also { awaitArrival(acting) }, launchSort().also { awaitArrival(sorting) })
+		} else {
+			listOf(launchSort().also { awaitArrival(sorting) }, launchAction().also { awaitArrival(acting) }).reversed()
+		}
+		val (act, sort) = jobs
+		if (sortEndsFirst) {
+			sorting.release()
+			sort.join()
+			acting.release()
+			act.join()
+		} else {
+			acting.release()
+			act.join()
+			sorting.release()
+			sort.join()
+		}
+
+		val accepted = if (sortStatus == 200) "asc" else "desc"
+		val adoptsTheAnswer = sortEndsFirst && sortStatus != 200
+		assertEquals(
+			if (adoptsTheAnswer) emptyList() else listOf("/sample/tab-a?dir=$accepted"),
+			targets("/sample/tab-a").drop(readsBefore),
+		)
+		assertEquals(
+			when {
+				adoptsTheAnswer -> listOf("acted")
+				sortStatus == 200 -> listOf("z", "a")
+				else -> listOf("m", "a")
+			},
+			viewModel.articleIds,
+		)
+	}
+
+	@Test
+	fun `an action answered during a sort that is accepted owes one read`() {
+		actionAroundASort(sentBefore = true, sortStatus = 200, sortEndsFirst = false)
+	}
+
+	@Test
+	fun `an action sent and answered during a sort that fails owes one read`() {
+		actionAroundASort(sentBefore = false, sortStatus = 500, sortEndsFirst = false)
+	}
+
+	@Test
+	fun `an action sent before a sort and answered after its acceptance owes one read`() {
+		actionAroundASort(sentBefore = true, sortStatus = 200, sortEndsFirst = true)
+	}
+
+	@Test
+	fun `an action sent during a sort and answered after its acceptance owes one read`() {
+		actionAroundASort(sentBefore = false, sortStatus = 200, sortEndsFirst = true)
+	}
+
+	@Test
+	fun `an action answered after a sort that failed is adopted`() {
+		actionAroundASort(sentBefore = true, sortStatus = 500, sortEndsFirst = true)
+	}
+
+	@Test
+	fun `a Home chosen before a sort is still confirmed after it`() = runTest {
+		val gate = Gate()
+		val home = """, { "rel": ["home"], "href": "/queue" }"""
+		val confirmed = Fixtures.collection(listOf(Fixtures.article("h")), extraLinks = home, tabsJson = Fixtures.tabs(), readlistsJson = Fixtures.readlists())
+		server.handle(sortedHandler("/queue/home" to { gate.holding(Stub.json(200, confirmed)) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+
+		val choosing = launch {
+			viewModel.invoke(SirenAction(name = "set-home-readlist", href = "/queue/home", method = "POST", title = "Set as Home", type = null, fields = null))
+		}
+		awaitArrival(gate)
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		gate.release()
+		choosing.join()
+
+		assertEquals(EnUsTranslations.text(TranslationKey.READLIST_HOME_STATUS, "All"), viewModel.state.value.homeStatus)
+		assertEquals(listOf("z", "a"), viewModel.articleIds)
+	}
+
+	@Test
+	fun `cancelling a sort on the wire leaves the list and no message`() = runTest {
+		val gate = Gate()
+		server.handle(
+			sortedHandler(Fixtures.OLDEST_HREF to { gate.holding(Stub.json(200, Fixtures.sorted(listOf("z", "a"), order = "asc"))) }),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val before = viewModel.articleIds
+		val screenScope = CoroutineScope(StandardTestDispatcher(testScheduler))
+		val sorting = screenScope.launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+
+		screenScope.cancel()
+		gate.release()
+		sorting.join()
+
+		assertEquals(before, viewModel.articleIds)
+		assertEquals(listOf(null, null), listOf(viewModel.state.value.pendingReplacement, viewModel.state.value.replacementFailure))
+		assertFalse(viewModel.state.value.isLoading)
+	}
+
+	private fun rowPollAroundASort(status: Int, expectedTitle: String) = runTest {
+		val polling = Gate()
+		val processing = Fixtures.article("m", processingJson = Fixtures.processing("/sample/row"))
+		server.handle(
+			sortedHandler(
+				"/sample/tab-a?dir=desc" to { Stub.json(200, Fixtures.sorted(emptyList(), order = "desc", entitiesJson = listOf(processing))) },
+				"/sample/row" to { polling.holding(Stub.json(200, Fixtures.article("m", title = "Ready"))) },
+				Fixtures.OLDEST_HREF to {
+					Stub.json(status, Fixtures.sorted(emptyList(), order = "asc", entitiesJson = listOf(Fixtures.article("m", title = "Sorted"))))
+				},
+			),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val poll = checkNotNull(viewModel.processingRefresh)
+		awaitArrival(polling)
+
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		polling.release()
+		poll.join()
+
+		assertEquals(listOf(expectedTitle), viewModel.state.value.articles.map { it.title })
+	}
+
+	@Test
+	fun `a row poll survives a failed sort`() = rowPollAroundASort(status = 500, expectedTitle = "Ready")
+
+	@Test
+	fun `a row poll changes nothing after an accepted sort`() = rowPollAroundASort(status = 200, expectedTitle = "Sorted")
+
+	private fun leavingDuringASort(expectedIds: List<String>, leave: suspend (ReadingListViewModel, OfflineReadlistSnapshot) -> Unit) = runTest {
+		val gate = Gate()
+		server.handle(
+			sortedHandler(
+				Fixtures.OLDEST_HREF to { gate.holding(Stub.json(200, Fixtures.sorted(listOf("z", "a"), order = "asc"))) },
+				"/queue?queue=work" to { Stub.json(200, Fixtures.collection(listOf(Fixtures.article("w1")))) },
+			),
+		)
+		val snapshot = store(folder.newFolder())
+		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
+		val viewModel = viewModel(snapshot = snapshot, lastViewed = lastViewed, ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+		viewModel.refresh()
+
+		leave(viewModel, snapshot)
+		val requests = server.records.size
+		gate.release()
+		sort.join()
+
+		assertEquals(expectedIds, viewModel.articleIds)
+		assertEquals("the owed read is dropped", requests, server.records.size)
+		assertEquals(null to null, viewModel.state.value.pendingReplacement to viewModel.state.value.replacementFailure)
+		assertEquals(null, snapshot.firstPage(Fixtures.OLDEST_HREF))
+	}
+
+	@Test
+	fun `leaving during a sort leaves nothing of it`() {
+		leavingDuringASort(expectedIds = listOf("r")) { viewModel, _ -> viewModel.selectTab("/sample/tab-b?dir=desc") }
+		leavingDuringASort(expectedIds = listOf("w1")) { viewModel, _ -> viewModel.select(identity = "/queue?queue=work", href = "/queue?queue=work") }
+		leavingDuringASort(expectedIds = listOf("m", "a")) { _, snapshot -> snapshot.purge() }
+	}
+
+	@Test
+	fun `a list opened during a sort pages and refreshes at once`() = runTest {
+		val gate = Gate()
+		server.handle(
+			sortedHandler(
+				Fixtures.OLDEST_HREF to { gate.holding(Stub.json(200, Fixtures.sorted(listOf("z", "a"), order = "asc"))) },
+				"/sample/tab-b?dir=desc" to { Stub.json(200, Fixtures.sorted(listOf("r"), order = "desc", next = "/sample/p8", tab = "tab-b")) },
+			),
+		)
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+
+		viewModel.selectTab("/sample/tab-b?dir=desc")
+		viewModel.refresh()
+		viewModel.loadMore()
+		val whileTheOldRequestHangs = viewModel.articleIds to targets("/sample/tab-b").size
+		gate.release()
+		sort.join()
+
+		assertEquals(listOf("r", "m") to 2, whileTheOldRequestHangs)
+	}
+
+	@Test
+	fun `a page dropped for a refresh that replaced its list is asked for again`() = runTest {
+		val paging = Gate()
+		server.handle(sortedHandler("/sample/p7" to { paging.holding(Stub.json(200, Fixtures.sorted(listOf("z"), order = "desc"))) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val identity = viewModel.state.value.footerIdentity
+
+		val page = launch { viewModel.loadMore() }
+		awaitArrival(paging)
+		viewModel.refresh()
+		val afterTheRefresh = viewModel.state.value.footerIdentity
+		paging.release()
+		page.join()
+
+		assertEquals(identity, afterTheRefresh)
+		assertEquals(identity.copy(settles = identity.settles + 1), viewModel.state.value.footerIdentity)
+	}
+
+	@Test
+	fun `a refusal's messages outlast the read owed by a refresh`() = runTest {
+		val gate = Gate()
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { gate.holding(Stub.json(403, Fixtures.accountLockedError())) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+		viewModel.refresh()
+		gate.release()
+		sort.join()
+
+		assertEquals(1 to 1, viewModel.state.value.messages.size to targets("/sample/tab-a").drop(1).size)
+	}
+
+	@Test
+	fun `a return to a deep list during a sort owes no read without a new save`() = runTest {
+		val gate = Gate()
+		server.handle(sortedHandler(Fixtures.OLDEST_HREF to { gate.holding(Stub.json(500, "{}")) }))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		viewModel.loadMore()
+		val sort = launch { viewModel.selectSort(viewModel.sort("Oldest first")) }
+		awaitArrival(gate)
+		viewModel.handleForeground()
+		gate.release()
+		sort.join()
+
+		assertEquals(listOf("/sample/tab-a?dir=desc"), targets("/sample/tab-a"))
+	}
+
+	@Test
+	fun `both orders return offline`() = runTest {
+		server.handle(sortedHandler())
+		val snapshot = store(folder.newFolder())
+		val viewModel = viewModel(snapshot = snapshot)
+		viewModel.loadIfNeeded()
+		viewModel.loadMore()
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		assertEquals("Oldest first, 41 Saved Articles", viewModel.state.value.replacementAnnouncement)
+		viewModel.loadMore()
+
+		suspend fun stored(tab: String): List<String> {
+			val first = checkNotNull(snapshot.firstPage(tab))
+			return (first.articles + checkNotNull(snapshot.nextPage(checkNotNull(first.nextHref))).articles).map { it.id }
+		}
+		assertEquals(listOf("m", "a", "z"), stored("/sample/tab-a?dir=desc"))
+		assertEquals(listOf("z", "a", "m"), stored("/sample/tab-a?dir=asc"))
+	}
+
+	@Test
+	fun `the list can be replaced only while a live page is shown`() = runTest {
+		val network = OfflineSwitch()
+		server.handle(sortedHandler())
+		val viewModel = viewModel(network = network, snapshot = store(folder.newFolder()))
+		val before = viewModel.state.value.canReplaceList
+		viewModel.loadIfNeeded()
+		val live = viewModel.state.value.canReplaceList
+		network.down = true
+		viewModel.refresh()
+		val stored = viewModel.state.value.canReplaceList
+		network.down = false
+		viewModel.loadMore()
+
+		assertEquals(listOf(false, true, false, true), listOf(before, live, stored, viewModel.state.value.canReplaceList))
+		assertEquals(listOf("m", "a", "z"), viewModel.articleIds)
+	}
+
+	private val filteredEntry = "/" to { _: Record -> WeekendReadlist.page(WeekendReadlist.FILTERED) }
+
+	@Test
+	fun `a filtered page keeps the share destination`() = runTest {
+		server.handle(WeekendReadlist(mapOf(filteredEntry)))
+		val destinations = ShareTarget(InMemoryReaderChoiceStorage())
+		destinations.add(WeekendReadlist.WEEKEND)
+		val viewModel = viewModel(shareTarget = destinations)
+
+		viewModel.loadIfNeeded()
+		runCurrent()
+		val ticked = viewModel.state.value.sharedArticlesDrop
+		val kept = destinations.hrefs
+		viewModel.toggleSharedArticlesDrop(checkNotNull(ticked?.choice))
+
+		assertEquals(listOf("/"), server.records.map { it.target })
+		assertEquals(setOf(WeekendReadlist.WEEKEND) to true, kept to ticked?.showsTick)
+		assertEquals(emptySet<String>(), destinations.hrefs)
+	}
+
+	@Test
+	fun `a destination ticked on a filtered page is plain`() = runTest {
+		server.handle(WeekendReadlist(mapOf(filteredEntry)))
+		val destinations = ShareTarget(InMemoryReaderChoiceStorage())
+		val viewModel = viewModel(shareTarget = destinations)
+		viewModel.loadIfNeeded()
+
+		viewModel.toggleSharedArticlesDrop(checkNotNull(viewModel.state.value.sharedArticlesDrop?.choice))
+
+		assertEquals(setOf(WeekendReadlist.WEEKEND), destinations.hrefs)
+	}
+
+	@Test
+	fun `a renamed share destination is rewritten to its plain address from a filtered page`() = runTest {
+		server.handle(WeekendReadlist(mapOf(filteredEntry, "/queue?readlist=old" to { WeekendReadlist.page(WeekendReadlist.WEEKEND) })))
+		val destinations = ShareTarget(InMemoryReaderChoiceStorage())
+		destinations.add("/queue?readlist=old")
+		val viewModel = viewModel(shareTarget = destinations)
+
+		viewModel.loadIfNeeded()
+		viewModel.shareTargetReconciliation?.join()
+
+		assertEquals(setOf(WeekendReadlist.WEEKEND), destinations.hrefs)
+	}
+
+	@Test
+	fun `a switch from a filtered page keeps the filters`() = runTest {
+		val gate = Gate()
+		val filteredAll = "/queue?find=articles&${WeekendReadlist.FILTERS}"
+		server.handle(WeekendReadlist(mapOf(filteredEntry, filteredAll to { gate.holding(WeekendReadlist.page(filteredAll)) })))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val all = viewModel.state.value.readlistMenu.single { it.label == "All" }
+
+		val switch = launch { viewModel.select(identity = all.identity, href = all.href) }
+		awaitArrival(gate)
+		val label = viewModel.state.value.currentReadlistLabel
+		gate.release()
+		switch.join()
+
+		assertEquals("All", label)
+		assertEquals(listOf("/", filteredAll), server.records.map { it.target })
+		assertEquals("All" to listOf("m1", "m2"), viewModel.state.value.currentReadlistLabel to viewModel.articleIds)
+	}
+
+	@Test
+	fun `a result page stores nothing`() = runTest {
+		server.handle(WeekendReadlist(mapOf("/queue?scope=hand-picked" to { WeekendReadlist.page(WeekendReadlist.SEARCHED) })))
+		val choices = InMemoryReaderChoiceStorage()
+		val files = folder.newFolder()
+		val snapshot = OfflineReadlistSnapshot(files, StandardTestDispatcher(testScheduler), now = { Instant.EPOCH }, diagnostics = {})
+		val viewModel = viewModel(lastViewed = LastViewedReadlist(choices), snapshot = snapshot)
+		fun stored() = files.walk().filter { it.isFile }.associate { it.name to it.readText() }
+		viewModel.loadIfNeeded()
+		val before = Triple(choices.getString("readingList.lastViewedReadlistHref"), choices.getString("readingList.cachedCurrentTabHref"), stored())
+
+		viewModel.select(identity = "/queue?scope=hand-picked", href = "/queue?scope=hand-picked")
+		viewModel.loadMore()
+		viewModel.readerStatusChanged()
+
+		assertEquals(listOf("m1", "m2", "m3", "m4"), viewModel.articleIds)
+		assertEquals(before, Triple(choices.getString("readingList.lastViewedReadlistHref"), choices.getString("readingList.cachedCurrentTabHref"), stored()))
+		assertEquals(WeekendReadlist.WEEKEND to WeekendReadlist.UNREAD, before.first to before.second)
+	}
+
+	@Test
+	fun `a Home chosen on a filtered page is remembered`() = runTest {
+		val setHome = """{ "name": "set-home-readlist", "title": "Set as home", "href": "/queue/home", "method": "POST" }"""
+		server.handle(
+			WeekendReadlist(
+				mapOf(
+					"/" to { WeekendReadlist.page(WeekendReadlist.FILTERED, home = "/queue?scope=hand-picked", actions = setHome) },
+					"/queue?scope=hand-picked" to { WeekendReadlist.page(WeekendReadlist.FILTERED, home = "/queue?scope=hand-picked", actions = setHome) },
+					"/queue/home" to { WeekendReadlist.page(WeekendReadlist.FILTERED) },
+				),
+			),
+		)
+		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
+		val viewModel = viewModel(lastViewed = lastViewed)
+		viewModel.loadIfNeeded()
+		val before = lastViewed.homeHref
+
+		viewModel.invoke(checkNotNull(viewModel.state.value.setHomeAction))
+
+		assertEquals("/queue?scope=hand-picked" to WeekendReadlist.WEEKEND, before to lastViewed.homeHref)
+		assertEquals("Weekend is now your home readlist.", viewModel.state.value.homeStatus)
+		assertEquals(null to null, lastViewed.href to lastViewed.currentTabHref)
+	}
+
+	@Test
+	fun `a result page offers no download`() = runTest {
+		server.handle(WeekendReadlist(mapOf(filteredEntry, "${WeekendReadlist.READ}&find=articles&${WeekendReadlist.FILTERS}" to { Stub.json(500, "{}") })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		val onResults = viewModel.state.value.offlineDownloadHref
+
+		viewModel.selectTab(viewModel.state.value.tabs.last().href)
+		val afterAFailedTab = viewModel.state.value.offlineDownloadHref
+		viewModel.select(identity = "/queue", href = "/queue")
+
+		assertEquals(listOf(null, null, "/queue?status=unread"), listOf(onResults, afterAFailedTab, viewModel.state.value.offlineDownloadHref))
+	}
+
+	@Test
+	fun `a running download survives a result page`() = runTest {
+		server.handle(WeekendReadlist(mapOf("/queue?scope=hand-picked" to { WeekendReadlist.page(WeekendReadlist.SEARCHED) })))
+		val download = ScriptedDownload()
+		val viewModel = viewModel(downloadUnreadOffline = download::run)
+		viewModel.loadIfNeeded()
+		viewModel.downloadUnreadOffline()
+		runCurrent()
+
+		viewModel.select(identity = "/queue?scope=hand-picked", href = "/queue?scope=hand-picked")
+		val duringResults = viewModel.state.value.offlineDownloadStatus
+		viewModel.closeOfflineDownload()
+		runCurrent()
+
+		assertEquals(OfflineDownloadStatus.Running(OfflineDownloadProgress(completed = 0, total = 0)), duringResults)
+		assertNull(viewModel.state.value.offlineDownloadStatus)
+	}
+
+
+	private suspend fun ReadingListViewModel.search(text: String) {
+		typeSearch(text)
+		submitSearch()
+	}
+
+	private val rustHref = "/queue?find=articles&readlist=weekend&status=unread&q=rust"
+
+	@Test
+	fun `typing sends nothing`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.typeSearch("rust")
+
+		assertEquals(listOf("/"), server.records.map { it.target })
+		assertEquals("rust", viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `a search is requested with the server's fields and shows its answer`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.search(" rust ")
+
+		assertEquals(listOf("/", rustHref), server.records.map { it.target })
+		assertEquals(listOf("m1", "m2") to "rust", viewModel.articleIds to viewModel.state.value.searchText)
+		assertEquals("Clear search", viewModel.state.value.findArticles?.clear?.title)
+	}
+
+	@Test
+	fun `a long search shows the returned text`() = runTest {
+		server.handle(WeekendReadlist(mapOf(rustHref + "x".repeat(300) to { WeekendReadlist.page(WeekendReadlist.SEARCHED) })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.search("rust" + "x".repeat(300))
+
+		assertEquals("rust", viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `a page without the action offers neither control`() = runTest {
+		val unusable = WeekendReadlist.findAction(WeekendReadlist.UNREAD).replace("\"href\": \"/queue\"", "\"href\": \"ftp://elsewhere\"")
+		server.handle(
+			WeekendReadlist(
+				mapOf(
+					"/" to { WeekendReadlist.page(WeekendReadlist.WEEKEND, actions = "") },
+					"/queue" to { WeekendReadlist.page("/queue", actions = unusable) },
+				),
+			),
+		)
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		val without = viewModel.state.value.findAction
+		viewModel.search("rust")
+		val sent = server.records.size
+		viewModel.select(identity = "/queue", href = "/queue")
+
+		assertEquals(listOf(null, 1, null), listOf(without, sent, viewModel.state.value.findAction))
+	}
+
+	@Test
+	fun `a blank submit clears only an applied search`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.search("  ")
+		val withNone = server.records.size
+		viewModel.search("rust")
+		viewModel.clearSearchText()
+
+		assertEquals(1, withNone)
+		assertEquals(listOf(rustHref, WeekendReadlist.UNREAD), server.records.drop(1).map { it.target })
+		assertEquals("" to listOf("a1", "a2"), viewModel.state.value.searchText to viewModel.articleIds)
+	}
+
+	@Test
+	fun `clearing the results follows the clear link`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.clearResults()
+		viewModel.search(WeekendReadlist.NOTHING)
+		val noMatch = ListBody.of(viewModel.state.value) to viewModel.state.value.replacementAnnouncement
+
+		viewModel.typeSearch("half")
+		viewModel.clearResults()
+
+		assertEquals(ListBody.NoMatch("No matching articles") to "No matching articles", noMatch)
+		assertEquals(WeekendReadlist.UNREAD, server.records.last().target)
+		assertEquals(ListBody.Articles to "", ListBody.of(viewModel.state.value) to viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `a timed-out search keeps the typed text`() = runTest {
+		server.handle(WeekendReadlist())
+		val network = OfflineSwitch()
+		val viewModel = viewModel(network = network)
+		viewModel.loadIfNeeded()
+
+		network.down = true
+		viewModel.search("rust")
+		val failed = viewModel.state.value
+		network.down = false
+		viewModel.retryReplacement()
+
+		assertEquals("rust" to listOf("a1", "a2"), failed.searchText to failed.articles.map { it.id })
+		assertEquals(ReplacementSource.Search to false, failed.replacementFailure?.source to failed.isOffline)
+		assertEquals(listOf("m1", "m2") to null, viewModel.articleIds to viewModel.state.value.replacementFailure)
+	}
+
+	@Test
+	fun `a refresh keeps unsent typing`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+
+		viewModel.typeSearch("rust async")
+		viewModel.refresh()
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		val kept = viewModel.state.value.searchText
+
+		viewModel.selectTab(viewModel.state.value.tabs.last().href)
+
+		assertEquals("rust async" to "rust", kept to viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `clearing text that was never searched sends nothing`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.typeSearch("rust")
+
+		viewModel.clearSearchText()
+
+		assertEquals(1 to "", server.records.size to viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `a tab change keeps the search`() = runTest {
+		val gate = Gate()
+		val read = "${WeekendReadlist.READ}&find=articles&q=rust"
+		server.handle(WeekendReadlist(mapOf(read to { gate.holding(WeekendReadlist.page(read)) })))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+
+		val change = launch { viewModel.selectTab(viewModel.state.value.tabs.last().href) }
+		awaitArrival(gate)
+		val loading = viewModel.state.value
+		viewModel.search("other")
+		gate.release()
+		change.join()
+
+		assertEquals("rust" to false, SearchControl.of(loading)?.text to SearchControl.of(loading)?.isEnabled)
+		assertNull(loading.findArticles)
+		assertEquals(read, server.records.last().target)
+		assertEquals("m1", viewModel.articleIds.first())
+	}
+
+	@Test
+	fun `a readlist change drops the search`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+		val all = viewModel.state.value.readlistMenu.single { it.label == "All" }
+
+		viewModel.typeSearch("half")
+		viewModel.select(identity = all.identity, href = all.href)
+
+		assertEquals("" to null, viewModel.state.value.searchText to viewModel.state.value.findArticles)
+		assertEquals("/queue", server.records.last().target)
+	}
+
+	@Test
+	fun `marking a result read keeps the search`() = runTest {
+		val marked = "/queue/m1/status?readlist=weekend&status=unread&find=articles&q=rust"
+		server.handle(WeekendReadlist(mapOf(marked to { WeekendReadlist.page(WeekendReadlist.SEARCHED, ids = listOf("m2")) })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+
+		viewModel.invoke(viewModel.state.value.articles.first().actions.single())
+
+		assertEquals(listOf("m2") to "rust", viewModel.articleIds to viewModel.state.value.searchText)
+		assertEquals("Clear search" to "5 Saved Articles", viewModel.state.value.findArticles?.clear?.title to viewModel.state.value.totalLabel)
+		assertEquals(marked, server.records.last().target)
+	}
+
+	private suspend fun ReadingListViewModel.tick(field: String, value: String) {
+		openFilters()
+		toggleFilter(field = field, value = value)
+		applyFilters(checkNotNull(state.value.filterDraft))
+	}
+
+	private val ReadingListViewModel.filtersTitle: String? get() = FiltersControl.of(state.value, EnUsTranslations)?.title
+
+	@Test
+	fun `closing sends nothing`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.openFilters()
+		val withoutAPage = viewModel.state.value.filterDraft
+		viewModel.loadIfNeeded()
+
+		viewModel.openFilters()
+		viewModel.toggleFilter(field = "time", value = "5-10")
+		viewModel.closeFilters()
+		viewModel.toggleFilter(field = "time", value = "5-10")
+		viewModel.openFilters()
+
+		assertNull(withoutAPage)
+		assertEquals(0 to 1, viewModel.state.value.filterDraft?.count to server.records.size)
+	}
+
+	@Test
+	fun `an unchanged draft sends nothing`() = runTest {
+		server.handle(WeekendReadlist(mapOf(filteredEntry)))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.openFilters()
+		viewModel.toggleFilter(field = "time", value = "under-5")
+		viewModel.toggleFilter(field = "time", value = "under-5")
+		viewModel.applyFilters(checkNotNull(viewModel.state.value.filterDraft))
+
+		assertEquals(1 to null, server.records.size to viewModel.state.value.filterDraft)
+	}
+
+	@Test
+	fun `applying the same filters again while they load sends one request`() = runTest {
+		val gate = Gate()
+		val href = "/queue?find=articles&readlist=weekend&status=unread&time=5-10"
+		server.handle(WeekendReadlist(mapOf(href to { gate.holding(WeekendReadlist.page(href)) })))
+		val viewModel = viewModel(ioDispatcher = Dispatchers.IO)
+		viewModel.loadIfNeeded()
+		val first = launch { viewModel.tick(field = "time", value = "5-10") }
+		awaitArrival(gate)
+
+		viewModel.openFilters()
+		viewModel.applyFilters(checkNotNull(viewModel.state.value.filterDraft))
+		gate.release()
+		first.join()
+
+		assertEquals(listOf("/", href) to "Filters (1)", server.records.map { it.target } to viewModel.filtersTitle)
+	}
+
+	@Test
+	fun `apply with nothing left follows clear`() = runTest {
+		server.handle(WeekendReadlist(mapOf("/" to { WeekendReadlist.page("${WeekendReadlist.UNREAD}&find=articles&time=5-10") })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+
+		viewModel.tick(field = "time", value = "5-10")
+
+		assertEquals(listOf("/", WeekendReadlist.UNREAD), server.records.map { it.target })
+		assertEquals("Filters", viewModel.filtersTitle)
+	}
+
+	@Test
+	fun `filters keep the applied search and unsent typing`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+		viewModel.typeSearch("rust async")
+
+		viewModel.tick(field = "saved", value = "week")
+		val applied = viewModel.filtersTitle
+		viewModel.clearFilters()
+
+		assertEquals(listOf("$rustHref&saved=week", "${WeekendReadlist.UNREAD}&find=articles&q=rust"), server.records.drop(2).map { it.target })
+		assertEquals("Filters (1)" to "Filters", applied to viewModel.filtersTitle)
+		assertEquals("rust async", viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `a failed apply keeps count and draft`() = runTest {
+		val both = "/queue?find=articles&readlist=weekend&status=unread&time=under-5&time=5-10&saved=week"
+		server.handle(WeekendReadlist(mapOf(filteredEntry, both to { Stub.json(500, "{}") })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.tick(field = "time", value = "5-10")
+		viewModel.refresh()
+
+		val title = viewModel.filtersTitle
+		viewModel.openFilters()
+		val reopened = viewModel.state.value.filterDraft
+		viewModel.closeFilters()
+		viewModel.selectSort(viewModel.sort("Oldest first"))
+		viewModel.openFilters()
+
+		assertEquals(listOf("/", both), server.records.take(2).map { it.target })
+		assertEquals("Filters (2)" to mapOf("time" to setOf("under-5", "5-10"), "saved" to setOf("week")), title to reopened?.choices)
+		assertEquals(mapOf("time" to setOf("under-5"), "saved" to setOf("week")), viewModel.state.value.filterDraft?.choices)
+	}
+
+	@Test
+	fun `nothing is searched or filtered while a stored copy is shown`() = runTest {
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { WeekendReadlist.page(WeekendReadlist.UNREAD) })))
+		val network = OfflineSwitch()
+		val viewModel = viewModel(network = network)
+		viewModel.loadIfNeeded()
+		viewModel.openFilters()
+		viewModel.toggleFilter(field = "time", value = "5-10")
+		val draft = checkNotNull(viewModel.state.value.filterDraft)
+		network.down = true
+		viewModel.refresh()
+		network.down = false
+		val before = server.records.size
+
+		viewModel.applyFilters(draft)
+		viewModel.clearFilters()
+		viewModel.search("rust")
+
+		assertEquals(before, server.records.size)
+	}
+
+	@Test
+	fun `a redirected next adds its unseen rows`() = runTest {
+		val second = "${WeekendReadlist.SEARCHED}&page=2"
+		server.handle(
+			WeekendReadlist(
+				mapOf(
+					"${WeekendReadlist.SEARCHED}&at=2026-12-24T09%3A00%3A00.000Z&page=3" to { Stub.redirect(to = second) },
+					second to { WeekendReadlist.page(second, ids = listOf("m4", "m5", "m6"), isLast = true) },
+				),
+			),
+		)
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+
+		viewModel.loadMore()
+		viewModel.loadMore()
+
+		assertEquals(listOf("m1", "m2", "m3", "m4", "m5", "m6") to false, viewModel.articleIds to viewModel.state.value.hasMore)
+	}
+
+	@Test
+	fun `a page that adds no row still loads its next`() = runTest {
+		val second = "${WeekendReadlist.SEARCHED}&at=2026-12-24T09%3A00%3A00.000Z&page=2"
+		server.handle(WeekendReadlist(mapOf(second to { WeekendReadlist.page(second, ids = listOf("m1", "m2")) })))
+		val viewModel = viewModel()
+		viewModel.loadIfNeeded()
+		viewModel.search("rust")
+		val first = viewModel.state.value.footerIdentity
+
+		viewModel.loadMore()
+		val repeated = viewModel.state.value.footerIdentity
+		viewModel.loadMore()
+
+		assertEquals(false, first == repeated)
+		assertEquals(listOf("m1", "m2", "m5"), viewModel.articleIds)
+	}
+
+	private suspend fun ReadingListViewModel.openThreeResultPages() {
+		loadIfNeeded()
+		search("rust")
+		loadMore()
+		loadMore()
+	}
+
+	@Test
+	fun `closing an article keeps three pages`() = runTest {
+		server.handle(WeekendReadlist())
+		val viewModel = viewModel()
+		viewModel.openThreeResultPages()
+
+		viewModel.openReader(viewModel.state.value.articles.last())
+		viewModel.closeReader()
+		viewModel.handleWebSheetDismissal()
+
+		assertEquals(listOf("m1", "m2", "m3", "m4", "m5"), viewModel.articleIds)
+		assertEquals("rust", viewModel.state.value.searchText)
+	}
+
+	@Test
+	fun `returning deep in results sends nothing`() = runTest {
+		server.handle(WeekendReadlist())
+		val unseen = UnseenSave(folder.newFolder())
+		val viewModel = viewModel(unseenSave = unseen)
+		viewModel.openThreeResultPages()
+		val before = server.records.size
+
+		viewModel.handleForeground()
+		val afterAReturn = server.records.size
+		unseen.record()
+		viewModel.handleForeground()
+		val afterASave = server.records.drop(before).map { it.target }
+
+		assertEquals(before, afterAReturn)
+		assertEquals(listOf(WeekendReadlist.SEARCHED), afterASave)
+		assertEquals(listOf("m1", "m2"), viewModel.articleIds)
+	}
+
+	@Test
+	fun `an offline search shows the failure`() = runTest {
+		server.handle(WeekendReadlist())
+		val network = OfflineSwitch()
+		val viewModel = viewModel(network = network)
+		viewModel.loadIfNeeded()
+		viewModel.refresh()
+		network.down = true
+
+		viewModel.search("rust")
+
+		assertEquals(listOf("a1", "a2") to false, viewModel.articleIds to viewModel.state.value.isOffline)
+		assertEquals(ReplacementSource.Search, viewModel.state.value.replacementFailure?.source)
+	}
+
+	@Test
+	fun `an offline relaunch shows the plain list until a live page enables the controls`() = runTest {
+		server.handle(WeekendReadlist())
+		val network = OfflineSwitch()
+		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
+		val snapshot = OfflineReadlistSnapshot(folder.newFolder(), StandardTestDispatcher(testScheduler), now = { Instant.EPOCH }, diagnostics = {})
+		val before = viewModel(network = network, lastViewed = lastViewed, snapshot = snapshot)
+		before.loadIfNeeded()
+		before.selectSort(before.sort("Oldest first"))
+		before.refresh()
+		before.search("rust")
+		network.down = true
+
+		val relaunched = viewModel(network = network, lastViewed = lastViewed, snapshot = snapshot)
+		relaunched.loadIfNeeded()
+		val offline = relaunched.state.value
+		network.down = false
+		relaunched.loadMore()
+
+		assertEquals(listOf("a1", "a2") to "Oldest first", offline.articles.map { it.id } to offline.sortChoices.single { it.isCurrent }.label)
+		assertEquals(
+			listOf(true to false, "" to false),
+			listOf(offline.isOffline to SearchControl.of(offline)?.isEnabled, SearchControl.of(offline)?.text to FiltersControl.of(offline, EnUsTranslations)?.isEnabled),
+		)
+		assertEquals(listOf("a1", "a2", "a3", "a4") to true, relaunched.articleIds to SearchControl.of(relaunched.state.value)?.isEnabled)
+	}
+
+	@Test
+	fun `a refresh of the no-match screen enables the controls`() = runTest {
+		server.handle(WeekendReadlist())
+		val network = OfflineSwitch()
+		val viewModel = viewModel(network = network)
+		viewModel.loadIfNeeded()
+		viewModel.search(WeekendReadlist.NOTHING)
+		network.down = true
+		viewModel.refresh()
+		val offline = viewModel.state.value
+		network.down = false
+
+		viewModel.refresh()
+
+		assertEquals(ListBody.NoMatch("No matching articles") to false, ListBody.of(offline) to offline.canReplaceList)
+		assertEquals(ListBody.NoMatch("No matching articles") to true, ListBody.of(viewModel.state.value) to viewModel.state.value.canReplaceList)
+	}
+
+	private val oldestHref = "/queue?readlist=weekend&status=unread&order=asc"
+
+	private fun recreated(holder: SavedListHolder) = SavedListHolder(holder.encoded())
+
+	@Test
+	fun `a recreated app shows the same plain list in the order chosen`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder())
+		before.loadIfNeeded()
+		before.selectSort(before.sort("Oldest first"))
+		before.placeMoved(firstVisibleKey = "a2", offset = 9)
+		val sent = server.records.size
+
+		val after = viewModel(recorder = recreated(holder).recorder())
+		after.loadIfNeeded()
+		val scroll = after.state.value.restoredScroll
+		after.placeRestored()
+
+		assertEquals(listOf(oldestHref), server.records.drop(sent).map { it.target })
+		assertEquals("Oldest first", after.state.value.sortChoices.single { it.isCurrent }.label)
+		assertEquals(ListScroll(index = 2, offset = 9) to null, scroll to after.state.value.restoredScroll)
+	}
+
+	@Test
+	fun `a recreated app shows the same results three pages deep`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder())
+		before.openThreeResultPages()
+		before.placeMoved(firstVisibleKey = "m4", offset = 3)
+		before.typeSearch("rust async")
+		before.openFilters()
+		before.toggleFilter(field = "time", value = "5-10")
+
+		val after = viewModel(recorder = recreated(holder).recorder())
+		after.loadIfNeeded()
+
+		assertEquals(listOf("m1", "m2", "m3", "m4", "m5"), after.articleIds)
+		assertEquals("rust async" to mapOf("time" to setOf("5-10"), "saved" to emptySet<String>()), after.state.value.searchText to after.state.value.filterDraft?.choices)
+		assertEquals(ListScroll(index = 4, offset = 3), after.state.value.restoredScroll)
+	}
+
+	@Test
+	fun `a recreated app opens at the top when the saved article is gone`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder())
+		before.loadIfNeeded()
+		before.placeMoved(firstVisibleKey = "a2", offset = 9)
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { WeekendReadlist.page(WeekendReadlist.UNREAD, ids = listOf("a1", "a3")) })))
+
+		val after = viewModel(recorder = recreated(holder).recorder())
+		after.loadIfNeeded()
+
+		assertEquals(ListScroll(index = 0, offset = 0), after.state.value.restoredScroll)
+	}
+
+	@Test
+	fun `a search still pending comes back as unsent text`() = runTest {
+		val gate = Gate()
+		server.handle(WeekendReadlist(mapOf(rustHref to { gate.holding(WeekendReadlist.page(rustHref)) })))
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder(), ioDispatcher = Dispatchers.IO)
+		before.loadIfNeeded()
+		val search = launch { before.search("rust") }
+		awaitArrival(gate)
+		val saved = recreated(holder)
+		gate.release()
+		search.join()
+
+		val after = viewModel(recorder = saved.recorder())
+		after.loadIfNeeded()
+
+		assertEquals(listOf("a1", "a2") to "rust", after.articleIds to after.state.value.searchText)
+	}
+
+	@Test
+	fun `a refusal drops the record`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder())
+		before.loadIfNeeded()
+		before.search("rust")
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.SEARCHED to { Stub.json(404, "{}") })))
+		val sent = server.records.size
+
+		val refused = recreated(holder)
+		val after = viewModel(recorder = refused.recorder())
+		after.loadIfNeeded()
+		val again = viewModel(recorder = recreated(refused).recorder())
+		again.loadIfNeeded()
+
+		assertEquals(listOf(WeekendReadlist.SEARCHED, "/", WeekendReadlist.UNREAD), server.records.drop(sent).map { it.target })
+		assertEquals(listOf("a1", "a2") to listOf("a1", "a2"), after.articleIds to again.articleIds)
+	}
+
+	@Test
+	fun `a saved href that names no tab launches at home`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		viewModel(recorder = holder.recorder()).loadIfNeeded()
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { Stub.json(200, """{ "class": ["collection"], "properties": {}, "entities": [] }""") })))
+		val sent = server.records.size
+
+		viewModel(recorder = recreated(holder).recorder()).loadIfNeeded()
+
+		assertEquals(listOf(WeekendReadlist.UNREAD, "/"), server.records.drop(sent).map { it.target })
+	}
+
+	@Test
+	fun `a lost connection shows the stored launch page and keeps the record`() = runTest {
+		server.handle(WeekendReadlist())
+		val network = OfflineSwitch()
+		val lastViewed = LastViewedReadlist(InMemoryReaderChoiceStorage())
+		val snapshot = OfflineReadlistSnapshot(folder.newFolder(), StandardTestDispatcher(testScheduler), now = { Instant.EPOCH }, diagnostics = {})
+		val holder = SavedListHolder(null)
+		val before = viewModel(network = network, lastViewed = lastViewed, snapshot = snapshot, recorder = holder.recorder())
+		before.loadIfNeeded()
+		before.search("rust")
+		val saved = holder.encoded()
+		network.down = true
+
+		val stored = recreated(holder)
+		val after = viewModel(network = network, lastViewed = lastViewed, snapshot = snapshot, recorder = stored.recorder())
+		after.loadIfNeeded()
+		val nothingStored = recreated(holder)
+		val empty = viewModel(network = network, recorder = nothingStored.recorder())
+		empty.loadIfNeeded()
+
+		assertEquals(listOf("a1", "a2") to false, after.articleIds to SearchControl.of(after.state.value)?.isEnabled)
+		assertEquals(emptyList<String>() to true, empty.articleIds to empty.state.value.isOffline)
+		assertEquals(listOf(saved, saved), listOf(stored.encoded(), nothingStored.encoded()))
+	}
+
+	@Test
+	fun `a recreated app whose session ended signs out`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		viewModel(recorder = holder.recorder()).loadIfNeeded()
+		var signOuts = 0
+		val sent = server.records.size
+
+		viewModel(store = TokenStore(RecordingTokenStorage()), recorder = recreated(holder).recorder(), onSessionExpired = { signOuts += 1 }).loadIfNeeded()
+
+		assertEquals(1 to sent, signOuts to server.records.size)
+	}
+
+	@Test
+	fun `an open article reopens only when it came back`() = runTest {
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder())
+		before.loadIfNeeded()
+		before.openReader(before.state.value.articles.last())
+		val opened = recreated(holder)
+		val openedAgain = recreated(holder)
+		before.closeReader()
+		val closed = recreated(holder)
+
+		val present = viewModel(recorder = opened.recorder())
+		present.loadIfNeeded()
+		val afterClosing = viewModel(recorder = closed.recorder())
+		afterClosing.loadIfNeeded()
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { WeekendReadlist.page(WeekendReadlist.UNREAD, ids = listOf("a1")) })))
+		val absent = viewModel(recorder = openedAgain.recorder())
+		absent.loadIfNeeded()
+
+		assertEquals(listOf("a2", null, null), listOf(present, afterClosing, absent).map { it.state.value.readerPresentation?.articleId })
+	}
+
+	@Test
+	fun `signing out empties the record`() = runTest {
+		val gate = Gate()
+		server.handle(WeekendReadlist(mapOf(rustHref to { gate.holding(WeekendReadlist.page(rustHref)) })))
+		val holder = SavedListHolder(null)
+		val before = viewModel(recorder = holder.recorder(), ioDispatcher = Dispatchers.IO)
+		before.loadIfNeeded()
+		val search = launch { before.search("rust") }
+		awaitArrival(gate)
+		holder.clear()
+		gate.release()
+		search.join()
+		val sent = server.records.size
+
+		val next = viewModel(recorder = holder.recorder())
+		next.loadIfNeeded()
+
+		assertEquals(listOf("m1", "m2"), before.articleIds)
+		assertEquals(listOf("/") to "", server.records.drop(sent).map { it.target } to next.state.value.searchText)
+	}
+
+	@Test
+	fun `cancelling the load of a saved list keeps the record`() = runTest {
+		val gate = Gate()
+		server.handle(WeekendReadlist())
+		val holder = SavedListHolder(null)
+		viewModel(recorder = holder.recorder()).loadIfNeeded()
+		server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { gate.holding(WeekendReadlist.page(WeekendReadlist.UNREAD)) })))
+		val again = recreated(holder)
+		val after = viewModel(recorder = again.recorder(), ioDispatcher = Dispatchers.IO)
+		val screenScope = CoroutineScope(StandardTestDispatcher(testScheduler))
+		val load = screenScope.launch { after.loadIfNeeded() }
+		awaitArrival(gate)
+
+		screenScope.cancel()
+		gate.release()
+		load.join()
+
+		assertEquals(holder.encoded() to emptyList<String>(), again.encoded() to after.articleIds)
+		assertNull(after.state.value.errorText)
+	}
+
+	@Test
+	fun `leaving while the saved list loads shows only the readlist chosen`() = runTest {
+		for (answer in listOf(WeekendReadlist.page(WeekendReadlist.UNREAD), Stub.json(500, "{}"))) {
+			val gate = Gate()
+			server.handle(WeekendReadlist())
+			val holder = SavedListHolder(null)
+			viewModel(recorder = holder.recorder()).loadIfNeeded()
+			server.handle(WeekendReadlist(mapOf(WeekendReadlist.UNREAD to { gate.holding(answer) })))
+			val after = viewModel(recorder = recreated(holder).recorder(), ioDispatcher = Dispatchers.IO)
+			val load = launch { after.loadIfNeeded() }
+			awaitArrival(gate)
+
+			after.select(identity = "/queue", href = "/queue")
+			gate.release()
+			load.join()
+
+			assertEquals("/queue" to null, after.state.value.selectedReadlistHref to after.state.value.restoredScroll)
+		}
+	}
+
 	private object Fixtures {
 		const val LOCKED_MESSAGE = "Your account is locked because your email was never verified. " +
 			"Email <a href='mailto:readplace+verification@readplace.com'>readplace+verification@readplace.com</a> to restore access."
@@ -6372,6 +7875,7 @@ class ReadingListViewModelTest {
 			appearance: String? = null,
 			tabsJson: String? = null,
 			readlistsJson: String? = null,
+			propertiesJson: String? = null,
 		): String {
 			val appearanceProperty = if (appearance != null) ", \"appearance\": \"$appearance\"" else ""
 			val tabsProperty = if (tabsJson != null) ", \"tabs\": [$tabsJson]" else ""
@@ -6379,7 +7883,7 @@ class ReadingListViewModelTest {
 			return """
 				{
 					"class": ["collection", "articles"],
-					"properties": { "total": $total, "page": $page, "pageSize": 20$appearanceProperty$tabsProperty$readlistsProperty },
+					"properties": { "total": $total, "page": $page, "pageSize": 20$appearanceProperty$tabsProperty$readlistsProperty${propertiesJson?.let { ", $it" }.orEmpty()} },
 					"entities": [${entitiesJson.joinToString(",\n")}],
 					"links": [
 						{ "rel": ["self"], "href": "/queue?page=$page" },
@@ -6411,6 +7915,38 @@ class ReadingListViewModelTest {
 				{ "label": "To Read", "rel": "${rel("unread")}", "href": "/queue?status=unread" },
 				{ "label": "Read", "rel": "${rel("read")}", "href": "/queue?status=read" }
 			"""
+		}
+
+		const val NEWEST_HREF = "/sample/r9"
+		const val OLDEST_HREF = "/sample/r8?part=one&part=two&key=a%2Fb"
+
+		fun sorted(
+			ids: List<String>,
+			order: String,
+			next: String? = null,
+			entitiesJson: List<String> = ids.map { article(it) },
+			readlistsJson: String? = null,
+			actionsJson: String = COLLECTION_ACTIONS,
+			tab: String = "tab-a",
+		): String {
+			fun rel(value: String) = if (value == order) "current" else "sort"
+			return collection(
+				entitiesJson,
+				extraLinks = next?.let { """, { "rel": ["next"], "href": "$it" }""" }.orEmpty(),
+				actionsJson = actionsJson,
+				tabsJson = """
+					{ "label": "To Read", "rel": "${if (tab == "tab-a") "current" else "tab"}", "href": "/sample/tab-a?dir=$order" },
+					{ "label": "Read", "rel": "${if (tab == "tab-b") "current" else "tab"}", "href": "/sample/tab-b?dir=$order" }
+				""",
+				readlistsJson = readlistsJson,
+				propertiesJson = """
+					"total": { "label": "41 Saved Articles" },
+					"sort": [
+						{ "label": "Oldest first", "rel": "${rel("asc")}", "order": "asc", "href": "$OLDEST_HREF" },
+						{ "label": "Newest first", "rel": "${rel("desc")}", "order": "desc", "href": "$NEWEST_HREF" }
+					]
+				""",
+			)
 		}
 
 		fun readArticle(id: String): String =

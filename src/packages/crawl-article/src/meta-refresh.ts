@@ -1,4 +1,5 @@
 import { parseHTML } from "linkedom";
+import { decodeHtml } from "./decode-html";
 import { ALLOWED_PROTOCOLS } from "./follow-redirects";
 import { MAX_HTML_BYTES } from "./html-body-limit";
 import { classifyMediaType } from "./media-type";
@@ -22,8 +23,9 @@ function attributeValue(element: { attributes: Iterable<{ name: string; value: s
 export function htmlDocumentOf(page: { response: Response; buffer: Buffer }): ReturnType<typeof parseHTML>["document"] | undefined {
 	const { response, buffer } = page;
 	if (buffer.byteLength > MAX_HTML_BYTES.bytes) return undefined;
-	if (classifyMediaType({ contentType: response.headers.get("content-type") ?? "", buffer }) !== "html") return undefined;
-	return parseHTML(new TextDecoder().decode(buffer)).document;
+	const contentType = response.headers.get("content-type") ?? "";
+	if (classifyMediaType({ contentType, buffer }) !== "html") return undefined;
+	return parseHTML(decodeHtml({ buffer, contentType })).document;
 }
 
 export function metaRefreshTarget(page: { response: Response; buffer: Buffer; documentUrl: string }): string | undefined {

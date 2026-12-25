@@ -17,8 +17,12 @@ class LastViewedReadlist(private val storage: ReaderChoiceStorage) {
 	val currentTabHref: String? get() = storage.getString(TAB_KEY)
 
 	fun remember(homeHref: String?, currentTabHref: String?) {
-		if (homeHref == null) storage.remove(HOME_KEY) else storage.putString(HOME_KEY, homeHref)
+		rememberHome(homeHref)
 		if (currentTabHref == null) storage.remove(TAB_KEY) else storage.putString(TAB_KEY, currentTabHref)
+	}
+
+	fun rememberHome(href: String?) {
+		if (href == null) storage.remove(HOME_KEY) else storage.putString(HOME_KEY, href)
 	}
 
 	fun forget() {
