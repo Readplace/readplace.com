@@ -4,8 +4,8 @@ import { isIsoBaseMediaFile } from "./iso-base-media-file";
 import { VIDEO } from "./video";
 
 describe("VIDEO", () => {
-	it("accepts MP4 files up to 2 GB", () => {
-		assert.deepEqual(VIDEO.accepts, { "video/mp4": [".mp4"] });
+	it("accepts MP4 and M4V files up to 2 GB", () => {
+		assert.deepEqual(VIDEO.accepts, { "video/mp4": [".mp4", ".m4v"] });
 		assert.equal(VIDEO.uploadCeilingBytes, 2 * 1024 ** 3);
 		assert.equal(VIDEO.ceilingLabel, "2 GB");
 	});

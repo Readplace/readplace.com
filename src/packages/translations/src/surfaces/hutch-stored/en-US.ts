@@ -1,4 +1,7 @@
 export const enUS = {
+	audioFailure: {
+		unreadable: "Readplace couldn't read this audio file. Upload an MP3, M4A or M4B that plays on your device.",
+	},
 	gmailDiscovery: {
 		paused: "Gmail sender loading paused. Try again to continue.",
 		rejected: "Gmail could not load your senders. Try again.",

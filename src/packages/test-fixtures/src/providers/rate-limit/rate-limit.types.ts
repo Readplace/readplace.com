@@ -1,6 +1,7 @@
 export type {
 	ClaimRateLimitUnits,
 	ConsumeRateLimit,
+	ConsumeRateLimitOnce,
 	RateLimitBucket,
 	RateLimitRules,
 	ReadOcrPagesLeft,

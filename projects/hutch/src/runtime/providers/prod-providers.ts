@@ -561,10 +561,11 @@ export function initProdProviders(input: { appOrigin: string }) {
 		newGmailHistoryImportGeneration: randomUUID,
 		diagnosticsLogger: logger,
 	};
-	const { consumeRateLimit, claimRateLimitUnits } = initDynamoDbRateLimit({
+	const { consumeRateLimit, consumeRateLimitOnce, claimRateLimitUnits } = initDynamoDbRateLimit({
 		client,
 		tableName: rateLimitsTable,
 		now: () => new Date(),
+		delay: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 	});
 	// Strict (no defaults) so a deploy missing a limit fails at cold start
 	// instead of silently running unthrottled. Values come from the Pulumi
@@ -766,6 +767,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 			onboardingSignals.recordMarkReadAcrossQueuesAcknowledged,
 		recordDeleteArticleAcknowledged: onboardingSignals.recordDeleteArticleAcknowledged,
 		consumeRateLimit,
+		consumeRateLimitOnce,
 		claimRateLimitUnits,
 		readOcrPagesLeft: initDynamoDbOcrPagesLeft({ client, tableName: rateLimitsTable, now: () => new Date() }).readOcrPagesLeft,
 		rateLimitRules,

@@ -93,7 +93,7 @@ function expectedFailure(reason: "staged-bytes-gone" | "unreadable", notice: str
 	return [{ event: "MediaProcessingFailed", detail: MediaProcessingFailedEvent.detailSchema.parse({ uploadId, kind, url, saveAttemptId, attempt, reason, notice }) }];
 }
 
-const UNREADABLE = "We couldn't read this audio file. Upload an MP3 or M4A that plays on your device.";
+const UNREADABLE = "Readplace couldn't read this audio file. Upload an MP3, M4A or M4B that plays on your device.";
 
 describe("initKeepAudioHandler", () => {
 	it("keeps an MP3 under its digest, records its enclosure, writes the tier-0 body bound to this save's attempt, then announces it", async () => {

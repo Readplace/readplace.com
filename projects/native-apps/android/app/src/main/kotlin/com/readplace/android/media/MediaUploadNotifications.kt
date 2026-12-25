@@ -16,19 +16,33 @@ import com.readplace.android.core.media.MediaUploadId
 import com.readplace.android.core.media.MediaUploadRecord
 import com.readplace.android.core.media.MediaUploadStore
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
 
 class MediaUploadNotifications(
 	private val context: Context,
 	private val translations: Translations,
+	private val clock: () -> Long,
 ) {
 	private val manager: NotificationManager get() = context.getSystemService(NotificationManager::class.java)
 
 	fun notices(store: MediaUploadStore, id: MediaUploadId): Flow<MediaUploadNotice> =
-		store.snapshots.mapNotNull { snapshot ->
-			snapshot.records.firstOrNull { it.id == id }?.let { MediaUploadNotice.of(it, snapshot.sent[id], translations) }
-		}.distinctUntilChanged()
+		flow {
+			var shown: MediaUploadNotice? = null
+			var shownAt = 0L
+			store.snapshots.mapNotNull { snapshot ->
+				snapshot.records.firstOrNull { it.id == id }?.let { MediaUploadNotice.of(it, snapshot.sent[id], translations) }
+			}.collect { notice ->
+				val last = shown
+				val at = clock()
+				val progressOnly = last != null && notice.percent != null && last.percent != null
+				if (notice != last && (!progressOnly || at - shownAt >= PROGRESS_INTERVAL_MILLIS)) {
+					shown = notice
+					shownAt = at
+					emit(notice)
+				}
+			}
+		}
 
 	fun build(notice: MediaUploadNotice): Notification {
 		ensureChannel()
@@ -79,10 +93,9 @@ class MediaUploadNotifications(
 		manager.notify(settledId(record), build(MediaUploadNotice.of(record, sentBytes = null, translations)))
 	}
 
-	fun clear(records: List<MediaUploadRecord>) {
-		for (record in records) {
-			manager.cancel(record.jobId)
-			manager.cancel(settledId(record))
+	fun clearAll() {
+		for (posted in manager.activeNotifications) {
+			if (posted.notification.category == NotificationCompat.CATEGORY_PROGRESS) manager.cancel(posted.id)
 		}
 	}
 
@@ -99,5 +112,6 @@ class MediaUploadNotifications(
 	companion object {
 		const val CHANNEL_ID = "media-uploads"
 		private const val FULL = 100
+		private const val PROGRESS_INTERVAL_MILLIS = 1_000L
 	}
 }

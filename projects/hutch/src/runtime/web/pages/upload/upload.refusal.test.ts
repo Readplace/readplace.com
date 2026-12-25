@@ -75,14 +75,14 @@ describe("uploadRefusalCopyOf", () => {
 	it("tells the reader Readplace couldn't read an unreadable audio file", () => {
 		assert.equal(
 			uploadRefusalCopyOf(1200)["unreadable-audio"],
-			"Readplace couldn't read this audio file. Upload an MP3 or M4A that plays on your device.",
+			"Readplace couldn't read this audio file. Upload an MP3, M4A or M4B that plays on your device.",
 		);
 	});
 
 	it("reads the refusal in the reader's locale, which en-AU inherits from en-US", () => {
 		assert.equal(
 			withReaderLocale("en-AU", () => uploadRefusalCopyOf(1200)["unreadable-audio"]),
-			"Readplace couldn't read this audio file. Upload an MP3 or M4A that plays on your device.",
+			"Readplace couldn't read this audio file. Upload an MP3, M4A or M4B that plays on your device.",
 		);
 	});
 });

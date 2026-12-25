@@ -677,7 +677,11 @@ describe("toArticleCollectionEntity", () => {
 		expect(stageUpload?.href).toBe("/upload");
 		expect(stageUpload?.method).toBe("POST");
 		expect(stageUpload?.type).toBe("application/x-www-form-urlencoded");
-		expect(stageUpload?.fields?.map((f) => f.name)).toEqual(["fileName", "byteLength"]);
+		expect(stageUpload?.fields).toEqual([
+			{ name: "fileName", type: "text" },
+			{ name: "byteLength", type: "number" },
+			{ name: "readlists", type: "hidden", value: "" },
+		]);
 		expect(stageUpload?.title).toBe(undefined);
 	});
 

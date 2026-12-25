@@ -69,10 +69,10 @@ describe("AUDIO", () => {
 		assert.equal(AUDIO.sniff(new Uint8Array()), false);
 	});
 
-	it("accepts MP3 and M4A files, one media type each", () => {
+	it("accepts MP3, M4A and M4B files", () => {
 		assert.deepEqual(AUDIO.accepts, {
 			"audio/mpeg": [".mp3"],
-			"audio/mp4": [".m4a"],
+			"audio/mp4": [".m4a", ".m4b"],
 		});
 	});
 

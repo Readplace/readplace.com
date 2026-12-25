@@ -8,11 +8,13 @@ import com.readplace.android.core.AccessToken
 import com.readplace.android.core.NativeCleartextPolicy
 import com.readplace.android.core.OAuthTokens
 import com.readplace.android.core.RefreshToken
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TokenStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -63,6 +65,7 @@ class SendMediaFileTest {
 	private inner class Scenario {
 		val confirms = mutableListOf(Stub.redirect("/queue"))
 		val states = mutableListOf<Stub>()
+		val items = mutableListOf<Stub>()
 		val stores = mutableListOf(Stub(201))
 		val collections = mutableListOf(Stub.json(200, MediaUploadFixtures.collection()))
 		val entries = mutableListOf(Stub.json(200, MediaUploadFixtures.entry()))
@@ -96,6 +99,7 @@ class SendMediaFileTest {
 					Stub.json(200, MediaUploadFixtures.staged("u${staged.incrementAndGet()}", storageUrl = "${storage.baseUrl}/bucket"))
 				}
 				record.path.endsWith("/received") -> onConfirm().let { confirmGate?.holding(next(confirms)) ?: next(confirms) }
+				record.path.endsWith("/item") -> next(items)
 				record.path.startsWith("/upload/") -> next(states)
 				else -> Stub.json(404, "{}")
 			}
@@ -109,6 +113,7 @@ class SendMediaFileTest {
 	private fun TestScope.sender(
 		tokens: TokenStore = MediaUploadFixtures.signedInStore(),
 		baseUrl: String = readplace.baseUrl,
+		sharedReadlists: () -> Set<String> = { emptySet() },
 	): SendMediaFile {
 		val io = StandardTestDispatcher(testScheduler)
 		return SendMediaFile(
@@ -119,6 +124,7 @@ class SendMediaFileTest {
 			ioDispatcher = io,
 			now = { testScheduler.currentTime },
 			recordSave = { saves++ },
+			sharedReadlists = sharedReadlists,
 		)
 	}
 
@@ -396,21 +402,32 @@ class SendMediaFileTest {
 	}
 
 	@Test
-	fun `a 5xx to a confirm keeps the record, and the next run confirms first`() = runTest {
+	fun `a 5xx to a confirm keeps the time it was sent, and the next run asks for the state`() = runTest {
 		val scenario = Scenario()
-		scenario.confirms.clear()
-		scenario.confirms += Stub.json(502, "{}")
-		scenario.confirms += Stub.redirect("/queue")
+		scenario.confirms[0] = Stub.json(502, "{}")
+		scenario.states += Stub.redirect("/queue")
 		scenario.install()
 		val record = newRecord()
 
 		assertEquals(MediaRunResult.RetryLater, sender().run(record.id))
 		assertEquals(MediaUploadPhase.CONFIRMING, phaseOf(record))
-		assertNull(store.get(record.id)!!.confirmSentAt)
+		assertEquals(0L, store.get(record.id)!!.confirmSentAt)
 
 		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+		assertEquals(1, readplace.records("/upload/u1/received").size)
 		assertEquals(1, storage.records.size)
 		assertEquals(MediaUploadPhase.DONE, phaseOf(record))
+	}
+
+	@Test
+	fun `a 4xx to a confirm still forgets the time it was sent`() = runTest {
+		Scenario().apply { confirms[0] = Stub.json(422, MediaUploadFixtures.refusal("unreadable-audio", "Unreadable")) }.install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertEquals(MediaUploadPhase.FAILED, phaseOf(record))
+		assertNull(store.get(record.id)!!.confirmSentAt)
 	}
 
 	@Test
@@ -547,7 +564,7 @@ class SendMediaFileTest {
 
 		val missingAtSend = newRecord()
 		sender().run(missingAtSend.id)
-		assertEquals(MediaUploadFailure.SHARE_AGAIN, store.get(missingAtSend.id)!!.failure)
+		assertEquals(MediaUploadFailure.FILE_UNREADABLE, store.get(missingAtSend.id)!!.failure)
 
 		files.missing = false
 		val wrongLength = newRecord(size = content.size + 10L)
@@ -557,7 +574,7 @@ class SendMediaFileTest {
 	}
 
 	@Test
-	fun `a file whose access ended asks for it again`() = runTest {
+	fun `a file that can no longer be opened settles as unreadable`() = runTest {
 		Scenario().install()
 		val revoked = object : SharedFileReader by files {
 			override fun open(uri: String): InputStream = throw SecurityException("grant ended")
@@ -567,7 +584,7 @@ class SendMediaFileTest {
 		val io = StandardTestDispatcher(testScheduler)
 		val sender = SendMediaFile(
 			store, MediaUploadFixtures.api(readplace.baseUrl, io), StorageUpload(NativeCleartextPolicy(setOf(storage.host)), io),
-			revoked, io, now = { testScheduler.currentTime }, recordSave = {},
+			revoked, io, now = { testScheduler.currentTime }, recordSave = {}, sharedReadlists = { emptySet() },
 		)
 		val atSend = newRecord()
 		val atLength = newRecord(size = null)
@@ -575,8 +592,8 @@ class SendMediaFileTest {
 		sender.run(atSend.id)
 		sender.run(atLength.id)
 
-		assertEquals(MediaUploadFailure.SHARE_AGAIN, store.get(atSend.id)!!.failure)
-		assertEquals(MediaUploadFailure.SHARE_AGAIN, store.get(atLength.id)!!.failure)
+		assertEquals(MediaUploadFailure.FILE_UNREADABLE, store.get(atSend.id)!!.failure)
+		assertEquals(MediaUploadFailure.FILE_UNREADABLE, store.get(atLength.id)!!.failure)
 	}
 
 	@Test
@@ -621,7 +638,7 @@ class SendMediaFileTest {
 		val record = newRecord()
 		assertTrue(store.claim(record.id))
 
-		assertEquals(MediaRunResult.Stopped, sender().run(record.id))
+		assertEquals(MediaRunResult.HeldByAnotherRun, sender().run(record.id))
 		assertEquals(0, storage.records.size)
 		store.release(record.id)
 
@@ -691,6 +708,65 @@ class SendMediaFileTest {
 		assertEquals(MediaUploadFailure.SHARE_AGAIN, store.get(record.id)!!.failure)
 		assertEquals(8, readplace.records("/").size)
 		assertEquals((30L + 60 + 120 + 240 + 300 + 300 + 300) * 1_000, testScheduler.currentTime)
+	}
+
+	@Test
+	fun `a job told to retry again and again gives up on its eighth run, as the foreground run does`() = runTest {
+		Scenario().apply { collections[0] = Stub.json(503, "{}") }.install()
+		val record = newRecord()
+
+		val results = List(8) { sender().runAsJob(record.id) }
+
+		assertEquals(List(7) { MediaRunResult.RetryLater } + MediaRunResult.Settled, results)
+		assertEquals(MediaUploadFailure.SHARE_AGAIN, store.get(record.id)!!.failure)
+		assertEquals(8, readplace.records("/").size)
+	}
+
+	@Test
+	fun `a job that settles or stops is not counted against its retries`() = runTest {
+		Scenario().install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Settled, sender().runAsJob(record.id))
+		assertEquals(0, store.get(record.id)!!.jobRuns)
+
+		val removed = newRecord()
+		store.delete(removed.id)
+		assertEquals(MediaRunResult.Stopped, sender().runAsJob(removed.id))
+	}
+
+	@Test
+	fun `a run that finds the claim held says so, and is not counted against the retries`() = runTest {
+		Scenario().install()
+		val record = newRecord()
+		store.claim(record.id)
+
+		assertEquals(MediaRunResult.HeldByAnotherRun, sender().runAsJob(record.id))
+		assertEquals(MediaRunResult.HeldByAnotherRun, sender().runUntilSettled(record.id) { true })
+
+		assertEquals(0, store.get(record.id)!!.jobRuns)
+		assertEquals(0L, testScheduler.currentTime)
+	}
+
+	@Test
+	fun `a job whose record is removed during a retried run stops`() = runTest {
+		val scenario = Scenario()
+		scenario.collections[0] = Stub.json(503, "{}")
+		val record = newRecord()
+		scenario.onCollection = { store.delete(record.id) }
+		scenario.install()
+
+		assertEquals(MediaRunResult.Stopped, sender().runAsJob(record.id))
+	}
+
+	@Test
+	fun `a lost confirm a job cannot resolve is left for the app to check`() = runTest {
+		Scenario().apply { states += Stub.json(503, "{}") }.install()
+		val record = stagedRecord(MediaUploadPhase.CONFIRMING, confirmSentAt = 0)
+		store.update(record.id) { it.copy(jobRuns = 7) }
+
+		assertEquals(MediaRunResult.Stopped, sender().runAsJob(record.id))
+		assertEquals(MediaUploadPhase.CONFIRMING, phaseOf(record))
 	}
 
 	@Test
@@ -785,7 +861,7 @@ class SendMediaFileTest {
 		val io = StandardTestDispatcher(testScheduler)
 		val sender = SendMediaFile(
 			store, MediaUploadFixtures.api(readplace.baseUrl, io, tokens, oauth), StorageUpload(NativeCleartextPolicy(setOf(storage.host)), io),
-			files, io, now = { testScheduler.currentTime }, recordSave = {},
+			files, io, now = { testScheduler.currentTime }, recordSave = {}, sharedReadlists = { emptySet() },
 		)
 
 		assertEquals(MediaRunResult.Stopped, sender.run(record.id))
@@ -846,5 +922,137 @@ class SendMediaFileTest {
 		assertTrue(store.records.isEmpty())
 		assertTrue(folder.root.resolve("media-uploads").listFiles().orEmpty().isEmpty())
 		assertEquals(0, saves)
+	}
+
+	private fun stagedWithItem(itemHref: String): Stub =
+		Stub.json(200, MediaUploadFixtures.staged("u1", storageUrl = "${storage.baseUrl}/bucket", itemHref = itemHref))
+
+	@Test
+	fun `a saved upload keeps the link the server gives for its item`() = runTest {
+		val scenario = Scenario()
+		scenario.stages += stagedWithItem("/upload/u1/item")
+		scenario.items += Stub.json(200, MediaUploadFixtures.uploadedItem("u1"))
+		scenario.install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertEquals(
+			listOf("GET /", "GET /upload", "POST /upload", "POST /upload/u1/received", "GET /upload/u1/item"),
+			readplace.records.map { "${it.method} ${it.path}" },
+		)
+		assertEquals(SirenLink(rel = listOf("related"), href = "/queue/abc/view", title = "Open it"), store.get(record.id)!!.openLink)
+	}
+
+	@Test
+	fun `a saved upload is shown as saved only once its link is known`() = runTest {
+		val scenario = Scenario()
+		scenario.stages += stagedWithItem("/upload/u1/item")
+		scenario.items += Stub.json(200, MediaUploadFixtures.uploadedItem("u1"))
+		scenario.install()
+		val record = newRecord()
+		val linksWhenDone = mutableListOf<SirenLink?>()
+		val watching = launch(UnconfinedTestDispatcher(testScheduler)) {
+			store.snapshots.collect { snapshot ->
+				snapshot.records.filter { it.phase == MediaUploadPhase.DONE }.forEach { linksWhenDone += it.openLink }
+			}
+		}
+
+		sender().run(record.id)
+		watching.cancel()
+
+		assertEquals(listOf("Open it"), linksWhenDone.map { it?.title }.distinct())
+	}
+
+	@Test
+	fun `a lost confirm the server says is saved keeps its item's link too`() = runTest {
+		val scenario = Scenario()
+		scenario.states += Stub.redirect("/queue")
+		scenario.items += Stub.json(200, MediaUploadFixtures.uploadedItem("u0"))
+		scenario.install()
+		val record = stagedRecord(MediaUploadPhase.CONFIRMING, confirmSentAt = 0)
+		store.update(record.id) { it.copy(itemHref = "/upload/u0/item") }
+
+		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertEquals("Open it", store.get(record.id)!!.openLink?.title)
+	}
+
+	@Test
+	fun `a saved upload whose item cannot be read is saved without a link`() = runTest {
+		for ((itemHref, answer) in listOf(
+			"/upload/u1/item" to Stub.json(500, "{}"),
+			"/upload/u1/item" to Stub.json(200, MediaUploadFixtures.staged("u1", storageUrl = "unused")),
+			"/upload/u1/item" to Stub.json(200, "not json"),
+			"mailto:u1" to Stub.json(200, MediaUploadFixtures.uploadedItem("u1")),
+			"http://127.0.0.1:1/upload/u1/item" to Stub.json(200, MediaUploadFixtures.uploadedItem("u1")),
+		)) {
+			val scenario = Scenario()
+			scenario.stages += stagedWithItem(itemHref)
+			scenario.items += answer
+			scenario.install()
+			val record = newRecord()
+
+			assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+			assertEquals(MediaUploadPhase.DONE, phaseOf(record))
+			assertNull(store.get(record.id)!!.openLink)
+		}
+		assertEquals(5, saves)
+	}
+
+	@Test
+	fun `a session that cannot be refreshed leaves a saved upload saved, without a link`() = runTest {
+		val scenario = Scenario()
+		scenario.stages += stagedWithItem("/upload/u1/item")
+		scenario.items += Stub.json(401, "{}")
+		scenario.tokenAnswer = Stub.json(503, "{}")
+		scenario.install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertEquals(MediaUploadPhase.DONE, phaseOf(record))
+		assertNull(store.get(record.id)!!.openLink)
+	}
+
+	@Test
+	fun `a server without the link is not asked`() = runTest {
+		Scenario().install()
+		val record = newRecord()
+
+		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertTrue(readplace.records.none { it.path.endsWith("/item") })
+		assertNull(store.get(record.id)!!.openLink)
+	}
+
+	private fun stagedForm(): String = String(readplace.records.single { it.path == "/upload" && it.method == "POST" }.body)
+
+	@Test
+	fun `the start names the readlists chosen for shared links`() = runTest {
+		Scenario().apply { entries[0] = Stub.json(200, MediaUploadFixtures.entry(withReadlists = true)) }.install()
+
+		sender(sharedReadlists = { setOf("/readlist/work", "/readlist/books") }).run(newRecord().id)
+
+		assertEquals("fileName=Dune.epub&byteLength=5000&readlists=%2Freadlist%2Fbooks+%2Freadlist%2Fwork", stagedForm())
+	}
+
+	@Test
+	fun `a reader who was never asked sends the field's own empty value`() = runTest {
+		Scenario().apply { entries[0] = Stub.json(200, MediaUploadFixtures.entry(withReadlists = true)) }.install()
+
+		sender().run(newRecord().id)
+
+		assertEquals("fileName=Dune.epub&byteLength=5000&readlists=", stagedForm())
+	}
+
+	@Test
+	fun `a server without the field is sent nothing`() = runTest {
+		Scenario().install()
+
+		sender(sharedReadlists = { setOf("/readlist/work") }).run(newRecord().id)
+
+		assertEquals("fileName=Dune.epub&byteLength=5000", stagedForm())
 	}
 }

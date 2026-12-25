@@ -42,7 +42,7 @@ function sniffAudioOf(brands: readonly string[]): (firstBytes: Uint8Array) => bo
 export const AUDIO = defineMediaKind({
 	name: "audio",
 	label: "Audio",
-	accepts: { "audio/mpeg": [".mp3"], "audio/mp4": [".m4a"] },
+	accepts: { "audio/mpeg": [".mp3"], "audio/mp4": [".m4a", ".m4b"] },
 	uploadCeilingBytes: 256 * 1024 * 1024,
 	ceilingLabel: "256 MB",
 	meter: "transcript-seconds",

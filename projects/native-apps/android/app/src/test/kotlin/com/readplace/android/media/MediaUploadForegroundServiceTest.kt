@@ -89,4 +89,41 @@ class MediaUploadForegroundServiceTest {
 		assertEquals(record, store.get(record.id))
 		assertFalse(store.isClaimed(record.id))
 	}
+
+	@Test
+	fun `when the upload that holds the foreground notice ends, a running one takes it over`() {
+		val waiting = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		store.update(waiting.id) {
+			it.copy(phase = MediaUploadPhase.CONFIRMING, selfHref = "/upload/u1", confirmHref = "/upload/u1/received", confirmSentAt = System.currentTimeMillis())
+		}
+		val ending = store.create(uri = "content://files/2", fileName = "talk.mp3", byteLength = 1000, now = 0)
+		val service = Robolectric.buildService(MediaUploadForegroundService::class.java).create().get()
+
+		service.onStartCommand(intentFor(waiting.id.raw), 0, 1)
+		service.onStartCommand(intentFor(ending.id.raw), 0, 2)
+		idleUntil { !store.isHosted(ending.id) }
+
+		assertEquals(waiting.jobId, shadowOf(service).lastForegroundNotificationId)
+		val manager = application.getSystemService(NotificationManager::class.java)
+		assertEquals(null, shadowOf(manager).getNotification(ending.jobId))
+		assertFalse(shadowOf(service).isStoppedBySelf)
+		service.onDestroy()
+	}
+
+	@Test
+	fun `an upload that ended earlier does not take the foreground notice over`() {
+		val endedEarlier = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		val waiting = store.create(uri = "content://files/2", fileName = "talk.mp3", byteLength = 1000, now = 0)
+		store.update(waiting.id) {
+			it.copy(phase = MediaUploadPhase.CONFIRMING, selfHref = "/upload/u1", confirmHref = "/upload/u1/received", confirmSentAt = System.currentTimeMillis())
+		}
+		val ending = store.create(uri = "content://files/3", fileName = "notes.epub", byteLength = 1000, now = 0)
+		val service = Robolectric.buildService(MediaUploadForegroundService::class.java).create().get()
+
+		for ((index, id) in listOf(endedEarlier.id, waiting.id, ending.id).withIndex()) service.onStartCommand(intentFor(id.raw), 0, index + 1)
+		idleUntil { !store.isHosted(ending.id) }
+
+		assertEquals(waiting.jobId, shadowOf(service).lastForegroundNotificationId)
+		service.onDestroy()
+	}
 }

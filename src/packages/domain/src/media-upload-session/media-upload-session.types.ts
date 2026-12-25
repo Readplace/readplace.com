@@ -1,5 +1,6 @@
 import type { Enclosure, MediaImageFile, MediaKindName, PrivateItemUrl, UploadId } from "@packages/media-contracts";
 import type { SaveAttemptId } from "../article";
+import type { ReadlistSlug } from "../readlist";
 import type { UserId } from "../user/user.schema";
 
 export type MediaUploadSessionState = "staged" | "committed" | "failed";
@@ -11,6 +12,7 @@ export interface MediaUploadSession {
 	readonly fileName?: string;
 	readonly byteLength?: number;
 	readonly saveAttemptId: SaveAttemptId;
+	readonly readlists?: readonly ReadlistSlug[];
 	readonly status: MediaUploadSessionState;
 }
 

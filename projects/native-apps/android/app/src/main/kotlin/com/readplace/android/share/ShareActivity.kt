@@ -106,11 +106,11 @@ class ShareActivity : ComponentActivity() {
 	private val translations by lazy { ResourceTranslations(resources) }
 	private val hold = ShareSheetHold(holdDuration = 3.seconds)
 
-	private var uploadId: MediaUploadId? = null
+	private var uploadIds: List<MediaUploadId> = emptyList()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		uploadId = savedInstanceState?.getString(UPLOAD_ID_KEY)?.let(::MediaUploadId)
+		uploadIds = savedInstanceState?.getStringArray(UPLOAD_ID_KEY).orEmpty().map(::MediaUploadId)
 		val api = makeApi()
 		val saver = makeSaver(api)
 		setContent {
@@ -120,6 +120,8 @@ class ShareActivity : ComponentActivity() {
 					translations = translations,
 					onDismiss = hold::end,
 					onEnded = ::finish,
+					onDismissFile = ::dismissFile,
+					onTryAgain = MediaUploads.of(this).retry::tryAgain,
 				)
 				sheet.opened?.let { link ->
 					ReaderSheet(
@@ -127,15 +129,7 @@ class ShareActivity : ComponentActivity() {
 						decideNavigation = { url, _, isLinkActivated, _, currentUrl ->
 							ReaderNavigation.decide(url = url, isLinkActivated = isLinkActivated, currentUrl = currentUrl)
 						},
-						mintSession = {
-							try {
-								ReaderSessionMint.Minted(api.bootstrapSession(link.session))
-							} catch (cancelled: CancellationException) {
-								throw cancelled
-							} catch (_: Exception) {
-								ReaderSessionMint.Failed
-							}
-						},
+						mintSession = { mintSession(api, link) },
 						offlineSource = { ReaderOfflineSource.Missing },
 						onLoadChanged = { _, _ -> },
 						reduceMotion = true,
@@ -157,30 +151,47 @@ class ShareActivity : ComponentActivity() {
 
 	override fun onSaveInstanceState(outState: Bundle) {
 		super.onSaveInstanceState(outState)
-		uploadId?.let { outState.putString(UPLOAD_ID_KEY, it.raw) }
-	}
-
-	private fun makeFileSender(): SendSharedFile {
-		val uploads = MediaUploads.of(this)
-		return SendSharedFile(
-			tokens = ProcessCredentials.of(this).store,
-			store = uploads.store,
-			schedule = uploads.scheduler::schedule,
-			now = System::currentTimeMillis,
-		)
+		outState.putStringArray(UPLOAD_ID_KEY, uploadIds.map { it.raw }.toTypedArray())
 	}
 
 	private suspend fun followFile(start: SharedFileStart) {
-		uploadId = (start as? SharedFileStart.Scheduled)?.id
+		uploadIds = when (start) {
+			is SharedFileStart.Scheduled -> listOf(start.id)
+			is SharedFileStart.Several -> start.ids
+			else -> emptyList()
+		}
 		val store = MediaUploads.of(this).store
 		val following = lifecycleScope.launch {
-			store.snapshots.collect { snapshot -> sheet.file = SharedFileView.of(start, snapshot, translations) }
+			store.snapshots.collect { snapshot -> show(SharedFileView.of(start, snapshot, translations)) }
 		}
 		sheet.canDismiss = true
 		hold.untilSettledAndRead(Job().apply { complete() })
 		following.cancel()
 		sheet.ended = true
 	}
+
+	private fun dismissFile(id: MediaUploadId) {
+		val store = MediaUploads.of(this).store
+		if (uploadIds.all { it == id || store.get(it) == null }) hold.end()
+		store.delete(id)
+	}
+
+	private fun show(view: SharedFileView) {
+		val item = (view as? SharedFileView.Ended)?.item
+		sheet.related = ShareRelatedLink.first(listOfNotNull(item), AppConfig.serverBaseUrl, session = null)
+		if (sheet.related != null || (view as? SharedFileView.Several)?.offersItem == true) hold.waitsForDismissal = true
+		sheet.file = view
+	}
+
+	private suspend fun mintSession(api: ReadplaceApi, link: ShareRelatedLink): ReaderSessionMint =
+		try {
+			val session = if (sheet.file == null) link.session else api.loadReadlist().action(named = "create-session")
+			ReaderSessionMint.Minted(api.bootstrapSession(session))
+		} catch (cancelled: CancellationException) {
+			throw cancelled
+		} catch (_: Exception) {
+			ReaderSessionMint.Failed
+		}
 
 	private fun openExternal(url: String) {
 		val target = Uri.parse(url)
@@ -247,13 +258,13 @@ class ShareActivity : ComponentActivity() {
 	}
 
 	private suspend fun runJourney(saver: SaveSharedPage) {
-		uploadId?.let { return followFile(makeFileSender().reattach(it)) }
+		if (uploadIds.isNotEmpty()) return followFile(MediaUploads.of(this).starter.reattach(uploadIds))
 		sheet.status = getString(R.string.share_progress_saving)
 		val reader = ShareIntentReader(contentResolver, SharedFileSource(this)::facts)
 		val shared = withContext(Dispatchers.IO) { ShareExtractor.extract(reader.read(intent)) }
-		shared?.mediaFile?.let { file ->
+		shared?.mediaFiles?.takeIf { it.isNotEmpty() }?.let { files ->
 			sheet.status = getString(R.string.share_file_checking)
-			return followFile(makeFileSender().start(file))
+			return followFile(MediaUploads.of(this).starter.start(files))
 		}
 
 		val sharedPdf = shared?.pdf?.let { pdf ->
@@ -308,6 +319,8 @@ internal fun ShareSheet(
 	translations: Translations,
 	onDismiss: () -> Unit,
 	onEnded: () -> Unit,
+	onDismissFile: (MediaUploadId) -> Unit,
+	onTryAgain: (MediaUploadId) -> Unit,
 ) {
 	val brand = LocalBrandColors.current
 	val haptics = LocalHapticFeedback.current
@@ -338,7 +351,7 @@ internal fun ShareSheet(
 		}
 		Surface(
 			modifier = Modifier
-				.width(260.dp)
+				.width(if (file is SharedFileView.Several) 340.dp else 260.dp)
 				// The card is the sheet's content, not its backdrop: a tap that lands on
 				// it is not a request to leave.
 				.pointerInput(Unit) { detectTapGestures {} },
@@ -346,12 +359,23 @@ internal fun ShareSheet(
 			color = MaterialTheme.colorScheme.surface,
 		) {
 			Column(
-				modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
+				modifier = Modifier.verticalScroll(rememberScrollState())
+					.padding(horizontal = if (file is SharedFileView.Several) 4.dp else 24.dp, vertical = 28.dp),
 				horizontalAlignment = Alignment.CenterHorizontally,
 				verticalArrangement = Arrangement.spacedBy(16.dp),
 			) {
 				if (file is SharedFileView.Uploading) {
 					MediaSendCard(file)
+					return@Column
+				}
+				if (file is SharedFileView.Several) {
+					SeveralFilesCard(
+						several = file,
+						onDismiss = onDismissFile,
+						onTryAgain = onTryAgain,
+						onDone = onDismiss,
+						onOpen = { sheet.opened = ShareRelatedLink.first(listOf(it), AppConfig.serverBaseUrl, session = null) },
+					)
 					return@Column
 				}
 				if (status == null) {

@@ -1,5 +1,6 @@
 import type { FailMediaUpload, MarkMediaUploadCommitted } from "@packages/domain";
 import { SaveAttemptIdSchema } from "@packages/domain/article";
+import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import {
 	type DynamoDBDocumentClient,
@@ -19,6 +20,7 @@ const SessionRow = z.object({
 	fileName: dynamoField(z.string()),
 	byteLength: dynamoField(z.number().int().nonnegative()),
 	saveAttemptId: SaveAttemptIdSchema,
+	readlists: dynamoField(z.array(ReadlistSlugSchema)),
 	status: z.enum(["staged", "committed", "failed"]),
 });
 

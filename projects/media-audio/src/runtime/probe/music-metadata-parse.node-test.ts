@@ -10,9 +10,11 @@ import { initProbeMedia } from "./probe-media";
 const FIXTURES = join(__dirname, "../../../fixtures");
 
 describe("parseAudioStream", () => {
-	for (const { file, container, codec } of [
-		{ file: "tone.mp3", container: "MPEG", codec: "MPEG 1 Layer 3" },
-		{ file: "tone.m4a", container: "M4A/isom/iso2", codec: "MPEG-4/AAC" },
+	for (const { file, container, codec, hasVideo } of [
+		{ file: "tone.mp3", container: "MPEG", codec: "MPEG 1 Layer 3", hasVideo: false },
+		{ file: "tone.m4a", container: "M4A/isom/iso2", codec: "MPEG-4/AAC", hasVideo: false },
+		{ file: "book-with-cover-and-chapters.m4b", container: "M4A/isom/iso2", codec: "MPEG-4/AAC", hasVideo: false },
+		{ file: "tone.m4v", container: "M4V/isom/iso2/avc1", codec: "MPEG-4/AAC", hasVideo: true },
 	]) {
 		it(`reads ${file} as ${container} carrying ${codec} and a three-second duration`, async () => {
 			const path = join(FIXTURES, file);
@@ -20,7 +22,7 @@ describe("parseAudioStream", () => {
 			const facts = await parseAudioStream(createReadStream(path), { size: statSync(path).size });
 
 			assert.notEqual(facts, "unrecognised");
-			assert.deepEqual(facts !== "unrecognised" && { container: facts.container, codec: facts.codec, hasAudio: facts.hasAudio, hasVideo: facts.hasVideo, seconds: Math.round(facts.duration ?? 0) }, { container, codec, hasAudio: true, hasVideo: false, seconds: 3 });
+			assert.deepEqual(facts !== "unrecognised" && { container: facts.container, codec: facts.codec, hasAudio: facts.hasAudio, hasVideo: facts.hasVideo, seconds: Math.round(facts.duration ?? 0) }, { container, codec, hasAudio: true, hasVideo, seconds: 3 });
 		});
 
 		it(`lets probeMedia digest all of ${file} through the real parser`, async () => {
@@ -28,8 +30,8 @@ describe("parseAudioStream", () => {
 
 			const probed = await initProbeMedia({ parseAudioStream })({ body: createReadStream(path), size: statSync(path).size });
 
-			assert.notEqual(probed, "unreadable");
-			assert.equal(probed !== "unreadable" && probed.sha256, createHash("sha256").update(readFileSync(path)).digest("hex"));
+			const digest = createHash("sha256").update(readFileSync(path)).digest("hex");
+			assert.equal(probed === "unreadable" ? probed : probed.sha256, hasVideo ? "unreadable" : digest);
 		});
 	}
 

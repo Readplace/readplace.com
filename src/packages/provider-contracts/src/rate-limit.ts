@@ -40,6 +40,10 @@ export type ConsumeRateLimit = (params: {
 	rule: RateLimitRule;
 }) => Promise<RateLimitDecision>;
 
+export type ConsumeRateLimitOnce = (
+	params: Parameters<ConsumeRateLimit>[0] & { claimId: string },
+) => Promise<RateLimitDecision>;
+
 export type ReadOcrPagesLeft = (params: { userId: UserId }) => Promise<number>;
 
 export interface DailySaveCharge {

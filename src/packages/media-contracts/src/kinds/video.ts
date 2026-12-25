@@ -11,7 +11,7 @@ function refuseVideoFacts(facts: TimedMediaFacts): TimedFactsRefusal | undefined
 export const VIDEO = defineMediaKind({
 	name: "video",
 	label: "Video",
-	accepts: { "video/mp4": [".mp4"] },
+	accepts: { "video/mp4": [".mp4", ".m4v"] },
 	uploadCeilingBytes: 2 * 1024 ** 3,
 	ceilingLabel: "2 GB",
 	sniff: isIsoBaseMediaFile,

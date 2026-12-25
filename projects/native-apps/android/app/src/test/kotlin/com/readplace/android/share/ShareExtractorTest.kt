@@ -254,13 +254,13 @@ class ShareExtractorTest {
 	@Test
 	fun `a shared file alone is a file to upload`() {
 		assertEquals(
-			ShareExtractor.Shared(url = null, title = null, pdf = null, mediaFile = book),
+			ShareExtractor.Shared(url = null, title = null, pdf = null, mediaFiles = listOf(book)),
 			ShareExtractor.extract(items(item(mediaFiles = listOf(book)))),
 		)
 	}
 
 	@Test
-	fun `a shared file keeps the link that came with it, and the first file wins`() {
+	fun `every shared file is kept, in order, and so is the link`() {
 		val second = SharedMediaFile(uri = "content://files/talk", name = "talk.mp3", byteLength = null)
 
 		val shared = ShareExtractor.extract(
@@ -268,6 +268,6 @@ class ShareExtractorTest {
 		)
 
 		assertEquals("https://example.com/book", shared?.url)
-		assertEquals(book, shared?.mediaFile)
+		assertEquals(listOf(book, second), shared?.mediaFiles)
 	}
 }

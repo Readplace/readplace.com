@@ -24,6 +24,7 @@ data class UploadEntry(
 
 data class StagedUpload(
 	val selfHref: String,
+	val itemHref: String?,
 	val content: SirenAction?,
 	val confirm: SirenAction,
 )
@@ -48,6 +49,9 @@ object MediaUploadDecoding {
 	const val STAGE_ACTION = "stage-upload"
 	const val CONTENT_ACTION = "upload-content"
 	const val CONFIRM_ACTION = "confirm-received"
+	private const val ITEM_REL = "uploaded-item"
+	private const val ITEM_CLASS = "uploaded-item"
+	private const val RELATED_REL = "related"
 
 	fun entry(element: JsonElement): UploadEntry? {
 		val obj = element as? JsonObject ?: return null
@@ -64,13 +68,23 @@ object MediaUploadDecoding {
 
 	fun staged(element: JsonElement): StagedUpload? {
 		val obj = element as? JsonObject ?: return null
-		val selfHref = (obj["links"] as? JsonArray).orEmpty()
-			.mapNotNull { runCatching { SirenDecoding.link(it) }.getOrNull() }
-			.firstOrNull { it.rel.contains("self") }?.href ?: return null
+		val links = links(obj)
+		val selfHref = links.firstOrNull { it.rel.contains("self") }?.href ?: return null
 		val actions = actions(obj)
 		val confirm = actions.firstOrNull { it.name == CONFIRM_ACTION && it.href != null } ?: return null
 		val content = actions.firstOrNull { it.name == CONTENT_ACTION && isStorageForm(it) }
-		return StagedUpload(selfHref = selfHref, content = content, confirm = confirm)
+		return StagedUpload(
+			selfHref = selfHref,
+			itemHref = links.firstOrNull { ITEM_REL in it.rel }?.href,
+			content = content,
+			confirm = confirm,
+		)
+	}
+
+	fun uploadedItem(element: JsonElement): SirenLink? {
+		val obj = element as? JsonObject ?: return null
+		if ((obj["class"] as? JsonArray).orEmpty().none { string(it) == ITEM_CLASS }) return null
+		return links(obj).firstOrNull { RELATED_REL in it.rel && it.href != null && !it.title.isNullOrBlank() }
 	}
 
 	private fun isStorageForm(action: SirenAction): Boolean =
@@ -91,6 +105,9 @@ object MediaUploadDecoding {
 			ceilingLabel = string(obj["ceilingLabel"]) ?: return null,
 		)
 	}
+
+	private fun links(obj: JsonObject): List<SirenLink> =
+		(obj["links"] as? JsonArray).orEmpty().mapNotNull { runCatching { SirenDecoding.link(it) }.getOrNull() }
 
 	private fun actions(obj: JsonObject): List<SirenAction> =
 		(obj["actions"] as? JsonArray).orEmpty().mapNotNull { runCatching { SirenDecoding.action(it) }.getOrNull() }

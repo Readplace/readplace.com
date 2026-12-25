@@ -2,11 +2,13 @@ package com.readplace.android.app
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import com.readplace.android.BuildConfig
 import com.readplace.android.core.AppConfig
 import com.readplace.android.core.EphemeralCookieJar
 import com.readplace.android.core.NativeCleartextPolicy
 import com.readplace.android.core.ReadplaceApi
+import com.readplace.android.core.ShareTarget
 import com.readplace.android.core.UnseenSave
 import com.readplace.android.core.media.MediaUploadPurge
 import com.readplace.android.core.media.MediaUploadRetry
@@ -17,13 +19,19 @@ import com.readplace.android.core.media.StorageUpload
 import com.readplace.android.media.MediaUploadNotifications
 import com.readplace.android.media.MediaUploadScheduler
 import com.readplace.android.media.SharedFileSource
+import com.readplace.android.share.SendSharedFile
 import kotlinx.coroutines.Dispatchers
 import okhttp3.OkHttpClient
 
 class MediaUploads private constructor(context: Context) {
+	private val shareTarget = ShareTarget(
+		PreferenceReaderChoiceStorage(
+			context.getSharedPreferences(PreferenceReaderChoiceStorage.PREFERENCES_NAME, Context.MODE_PRIVATE),
+		),
+	)
 	val store = MediaUploadStore(context.filesDir)
 	val scheduler = MediaUploadScheduler(context, store)
-	val notifications = MediaUploadNotifications(context, ResourceTranslations(context.resources))
+	val notifications = MediaUploadNotifications(context, ResourceTranslations(context.resources), SystemClock::elapsedRealtime)
 	val sender: SendMediaFile by lazy { SendMediaFile(
 		store = store,
 		api = api,
@@ -32,13 +40,20 @@ class MediaUploads private constructor(context: Context) {
 		ioDispatcher = Dispatchers.IO,
 		now = System::currentTimeMillis,
 		recordSave = UnseenSave(context.filesDir)::record,
+		sharedReadlists = { shareTarget.hrefs },
 	) }
-	val sweep: MediaUploadSweep by lazy { MediaUploadSweep(store, api, scheduler::hasLiveHost) }
+	val sweep: MediaUploadSweep by lazy { MediaUploadSweep(store, api, scheduler::hasLiveHost, System::currentTimeMillis) }
+	val starter = SendSharedFile(
+		tokens = ProcessCredentials.of(context).store,
+		store = store,
+		schedule = scheduler::schedule,
+		now = System::currentTimeMillis,
+	)
 	val retry = MediaUploadRetry(store, scheduler::schedule)
 	val purge = MediaUploadPurge(
 		store = store,
 		stopHosts = scheduler::stopAll,
-		clearNotices = { notifications.clear(store.records) },
+		clearNotices = notifications::clearAll,
 	)
 
 	private val api: ReadplaceApi by lazy {

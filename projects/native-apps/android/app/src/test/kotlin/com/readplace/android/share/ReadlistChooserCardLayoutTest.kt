@@ -69,6 +69,8 @@ class ReadlistChooserCardLayoutTest {
 					translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
 					onDismiss = { dismissed = true },
 					onEnded = {},
+					onDismissFile = {},
+					onTryAgain = {},
 				)
 			}
 		}
@@ -92,6 +94,8 @@ class ReadlistChooserCardLayoutTest {
 						translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
 						onDismiss = {},
 						onEnded = {},
+						onDismissFile = {},
+						onTryAgain = {},
 					)
 				}
 			}
@@ -182,6 +186,8 @@ class ReadlistChooserCardLayoutTest {
 						translations = ResourceTranslations(RuntimeEnvironment.getApplication().resources),
 						onDismiss = {},
 						onEnded = {},
+						onDismissFile = {},
+						onTryAgain = {},
 					)
 				}
 			}

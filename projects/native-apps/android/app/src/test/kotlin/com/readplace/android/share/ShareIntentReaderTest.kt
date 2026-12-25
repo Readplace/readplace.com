@@ -1,5 +1,6 @@
 package com.readplace.android.share
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import com.readplace.android.core.media.SharedFileFacts
@@ -53,7 +54,7 @@ class ShareIntentReaderTest {
 
 		val shared = ShareExtractor.extract(reader.read(intent))
 
-		assertEquals(SharedMediaFile(uri = uri, name = "Dune.epub", byteLength = 5_000), shared?.mediaFile)
+		assertEquals(listOf(SharedMediaFile(uri = uri, name = "Dune.epub", byteLength = 5_000)), shared?.mediaFiles)
 		assertEquals(null, shared?.url)
 	}
 
@@ -65,6 +66,62 @@ class ShareIntentReaderTest {
 		}
 
 		assertEquals(null, ShareExtractor.extract(reader.read(intent)))
+	}
+
+	private fun shareOf(vararg uris: String): Intent {
+		val streams = ArrayList(uris.map(Uri::parse))
+		return Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+			type = "*/*"
+			putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams)
+			clipData = ClipData("files", arrayOf("*/*"), ClipData.Item(streams.first())).apply {
+				streams.drop(1).forEach { addItem(ClipData.Item(it)) }
+			}
+		}
+	}
+
+	private val book = "content://com.example.files/book"
+	private val picture = "content://com.example.files/picture"
+	private val report = "content://com.example.files/report"
+
+	private fun describeFiles() {
+		described[book] = SharedFileFacts(displayName = "Dune.epub", mimeType = "application/epub+zip", byteLength = 5_000)
+		described[picture] = SharedFileFacts(displayName = "photo.png", mimeType = "image/png", byteLength = 10)
+		described[report] = SharedFileFacts(displayName = "report.pdf", mimeType = "application/pdf", byteLength = 20)
+	}
+
+	@Test
+	fun `a file that is in the stream and in the clip is read once`() {
+		describeFiles()
+
+		val shared = ShareExtractor.extract(reader.read(shareOf(book, book)))
+
+		assertEquals(listOf(SharedMediaFile(uri = book, name = "Dune.epub", byteLength = 5_000)), shared?.mediaFiles)
+	}
+
+	@Test
+	fun `every file shared with a book is one to upload, in order, whatever its type`() {
+		describeFiles()
+		val unreadable = "content://com.example.files/revoked.mp3"
+
+		val shared = ShareExtractor.extract(reader.read(shareOf(picture, book, report, unreadable)))
+
+		assertEquals(
+			listOf(
+				SharedMediaFile(uri = picture, name = "photo.png", byteLength = 10),
+				SharedMediaFile(uri = book, name = "Dune.epub", byteLength = 5_000),
+				SharedMediaFile(uri = report, name = "report.pdf", byteLength = 20),
+				SharedMediaFile(uri = unreadable, name = "revoked.mp3", byteLength = null),
+			),
+			shared?.mediaFiles,
+		)
+		assertEquals(null, shared?.pdf)
+	}
+
+	@Test
+	fun `files shared without a book, audio or video among them are not uploads`() {
+		describeFiles()
+
+		assertEquals(null, ShareExtractor.extract(reader.read(shareOf(picture))))
 	}
 
 	@Test

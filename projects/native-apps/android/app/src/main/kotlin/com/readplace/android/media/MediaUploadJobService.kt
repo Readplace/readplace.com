@@ -29,11 +29,11 @@ class MediaUploadJobService : JobService() {
 				setNotification(params, record.jobId, notifications.build(notice), JOB_END_NOTIFICATION_POLICY_REMOVE)
 			}
 			val progress = launch(start = CoroutineStart.UNDISPATCHED) { notifications.notices(uploads.store, record.id).collect(post) }
-			val result = uploads.sender.run(record.id)
+			val result = uploads.sender.runAsJob(record.id)
 			progress.cancel()
 			notifications.showSettled(uploads.store.get(record.id))
 			runs.remove(params.jobId)
-			jobFinished(params, result == MediaRunResult.RetryLater)
+			jobFinished(params, result == MediaRunResult.RetryLater || result == MediaRunResult.HeldByAnotherRun)
 		}
 		return true
 	}

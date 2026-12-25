@@ -29,8 +29,8 @@ I've tried to be fair anyway. Readwise is a good product, and where it's the bet
 | **Newsletter inbox** | A forwarding address per newsletter, article links saved. A Gmail sender can save the whole issue | Dedicated email address |
 | **PDFs** | Link, extension or iPhone share sheet, scans read by OCR | Upload, up to 500 MB |
 | **EPUB** | Download any web article as an EPUB, or upload your own, DRM-free, up to 200 MB | Upload EPUB books |
-| **Video** | With an account, upload an MP4, up to 2 GB and 20 minutes a day, read as a timestamped transcript. No YouTube transcripts | YouTube with a highlightable transcript |
-| **Podcasts** | Upload an episode's MP3 or M4A, up to 256 MB and 20 minutes a day, read as a timestamped transcript. No subscriptions | Episodes from Spotify, Overcast and Apple Podcasts |
+| **Video** | With an account, upload an MP4 or M4V, up to 2 GB and 20 minutes a day, read as a timestamped transcript. No YouTube transcripts | YouTube with a highlightable transcript |
+| **Podcasts** | Upload an episode's MP3, M4A or M4B, up to 256 MB and 20 minutes a day, read as a timestamped transcript. No subscriptions | Episodes from Spotify, Overcast and Apple Podcasts |
 | **Listening** | No | Yes, AI voices |
 | **E-reader** | Send to Kindle emails an article's EPUB. For a Kobo, an EPUB download moved by hand | Sends documents to a Kindle |
 | **Reader view** | Yes | Yes |
@@ -42,7 +42,7 @@ I've tried to be fair anyway. Readwise is a good product, and where it's the bet
 
 *Updated 2026-11-15: the Video and Podcasts rows. Readplace turns an uploaded MP4, MP3 or M4A into a timestamped transcript.*
 
-*Updated 2026-12-25: the Price, Highlights, EPUB, Video, Podcasts and E-reader rows. Reader has a cheaper plan without Highlights, and Readplace can email an EPUB to a Kindle.*
+*Updated 2026-12-25: the Price, Highlights, EPUB, Video, Podcasts and E-reader rows. Reader has a cheaper plan without Highlights, Readplace can email an EPUB to a Kindle, and it also takes an uploaded M4V or M4B.*
 
 For the short version, [the Readwise Reader alternative page](/readwise-reader-alternative?utm_source=blog-readplace-vs-readwise-reader&utm_medium=internal&utm_content=readwise-reader-alternative) lists the gaps. This post keeps the reasoning behind each row.
 

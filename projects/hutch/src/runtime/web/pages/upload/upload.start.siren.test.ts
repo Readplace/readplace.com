@@ -27,6 +27,17 @@ describe("Siren upload entry", () => {
 		expect(response.body.properties.transcriptAllowanceSeconds).toBe(1250);
 	});
 
+	it("offers readlists on stage-upload as a hidden field with an empty value", async () => {
+		const response = await request(appStarting(["book"])).get("/upload");
+
+		const stageUpload = response.body.actions.find((action: { name: string }) => action.name === "stage-upload");
+		expect(stageUpload.fields).toEqual([
+			{ name: "fileName", type: "text" },
+			{ name: "byteLength", type: "number" },
+			{ name: "readlists", type: "hidden", value: "" },
+		]);
+	});
+
 	it("gives neither the allowance sentence nor its number when no offered kind is transcribed", async () => {
 		const response = await request(appStarting(["book"])).get("/upload");
 

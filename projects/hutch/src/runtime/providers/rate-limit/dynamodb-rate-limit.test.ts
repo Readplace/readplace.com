@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import {
 	ConditionalCheckFailedException,
 	type DynamoDBDocumentClient,
+	TransactWriteCommand,
+	TransactionCanceledException,
 } from "@packages/storage-client";
 import { initDynamoDbRateLimit } from "./dynamodb-rate-limit";
 
@@ -39,6 +41,7 @@ describe("initDynamoDbRateLimit", () => {
 			}),
 			tableName: TABLE,
 			now: midWindowNow,
+			delay: async () => {},
 		});
 
 		const decision = await consumeRateLimit({
@@ -72,6 +75,7 @@ describe("initDynamoDbRateLimit", () => {
 			}),
 			tableName: TABLE,
 			now: midWindowNow,
+			delay: async () => {},
 		});
 
 		const decision = await consumeRateLimit({
@@ -90,6 +94,7 @@ describe("initDynamoDbRateLimit", () => {
 			}),
 			tableName: TABLE,
 			now: midWindowNow,
+			delay: async () => {},
 		});
 
 		await expect(
@@ -124,6 +129,7 @@ describe("initDynamoDbRateLimit claimRateLimitUnits", () => {
 			}),
 			tableName: TABLE,
 			now: dayNow,
+			delay: async () => {},
 		});
 		return { claimRateLimitUnits, sent };
 	}
@@ -147,7 +153,7 @@ describe("initDynamoDbRateLimit claimRateLimitUnits", () => {
 	});
 
 	it("previews an empty day without writing a counter", async () => {
-		const { claimRateLimitUnits } = initDynamoDbRateLimit({ client: createFakeClient(() => ({})), tableName: TABLE, now: dayNow });
+		const { claimRateLimitUnits } = initDynamoDbRateLimit({ client: createFakeClient(() => ({})), tableName: TABLE, now: dayNow, delay: async () => {} });
 		const claim = await claimRateLimitUnits({ bucket: "daily-saves", key: "user-1", requested: 1, rule: DAY_RULE, preview: true });
 		expect(claim.granted).toBe(1);
 		expect(claim.retryAfterSeconds).toBeUndefined();
@@ -222,5 +228,161 @@ describe("initDynamoDbRateLimit claimRateLimitUnits", () => {
 
 		assert.deepEqual(claim, { granted: 0, retryAfterSeconds: undefined });
 		assert.equal(sent.length, 0);
+	});
+});
+
+describe("initDynamoDbRateLimit consumeRateLimitOnce", () => {
+	const DAY = { limit: 9, windowSeconds: 86_400 };
+	const book = { bucket: "book-upload", key: "reader-1", rule: DAY, claimId: "upload-1" } as const;
+	const CLAIM_KEY = "book-upload-claim#reader-1#upload-1";
+	const noon = new Date("2026-11-13T12:00:00.000Z");
+	const noonSeconds = noon.getTime() / 1000;
+	const midnightSeconds = noonSeconds - 12 * 3600;
+
+	function cancelledBecause(codes: string[]): TransactionCanceledException {
+		return new TransactionCanceledException({
+			message: "Transaction cancelled",
+			$metadata: {},
+			CancellationReasons: codes.map((Code) => ({ Code })),
+		});
+	}
+
+	function limiterOver(params: { claimExists?: true; answers: (TransactionCanceledException | Error | "written")[]; now?: () => Date }) {
+		const reads: unknown[] = [];
+		const transactions: TransactWriteCommand["input"][] = [];
+		const delays: number[] = [];
+		const answers = [...params.answers];
+		const { consumeRateLimitOnce } = initDynamoDbRateLimit({
+			client: createFakeClient((command) => {
+				if (!(command instanceof TransactWriteCommand)) {
+					reads.push((command as CapturedUpdate).input);
+					return params.claimExists ? { Item: { pk: CLAIM_KEY } } : {};
+				}
+				transactions.push(command.input);
+				const answer = answers.shift();
+				assert(answer, "the test must answer every transaction");
+				if (answer !== "written") throw answer;
+				return {};
+			}),
+			tableName: TABLE,
+			now: params.now ?? (() => noon),
+			delay: async (milliseconds) => {
+				delays.push(milliseconds);
+			},
+		});
+		return { consumeRateLimitOnce, reads, transactions, delays };
+	}
+
+	it("counts and claims in one transaction", async () => {
+		const { consumeRateLimitOnce, reads, transactions } = limiterOver({ answers: ["written"] });
+
+		assert.deepEqual(await consumeRateLimitOnce(book), { allowed: true });
+
+		assert.deepEqual(reads, [{ TableName: TABLE, Key: { pk: CLAIM_KEY }, ConsistentRead: true }]);
+		assert.deepEqual(transactions, [
+			{
+				TransactItems: [
+					{
+						Put: {
+							TableName: TABLE,
+							Item: { pk: CLAIM_KEY, expiresAt: noonSeconds + 48 * 3600 },
+							ConditionExpression: "attribute_not_exists(pk)",
+						},
+					},
+					{
+						Update: {
+							TableName: TABLE,
+							Key: { pk: `book-upload#reader-1#${midnightSeconds}` },
+							UpdateExpression: "ADD #count :one SET expiresAt = if_not_exists(expiresAt, :expiresAt)",
+							ConditionExpression: "attribute_not_exists(#count) OR #count < :limit",
+							ExpressionAttributeNames: { "#count": "count" },
+							ExpressionAttributeValues: { ":one": 1, ":limit": 9, ":expiresAt": midnightSeconds + 2 * 86_400 },
+						},
+					},
+				],
+			},
+		]);
+	});
+
+	it("writes no claim when the limit refuses", async () => {
+		const { consumeRateLimitOnce, transactions } = limiterOver({
+			answers: [cancelledBecause(["None", "ConditionalCheckFailed"])],
+		});
+
+		assert.deepEqual(await consumeRateLimitOnce(book), { allowed: false, retryAfterSeconds: 12 * 3600 });
+
+		assert.equal(transactions.length, 1);
+	});
+
+	it("allows a claim that exists without counting it", async () => {
+		const { consumeRateLimitOnce, transactions } = limiterOver({ claimExists: true, answers: [] });
+
+		assert.deepEqual(await consumeRateLimitOnce(book), { allowed: true });
+
+		assert.deepEqual(transactions, []);
+	});
+
+	it("allows a claim another confirm wrote after the read, even when the limit is now reached", async () => {
+		const { consumeRateLimitOnce } = limiterOver({
+			answers: [cancelledBecause(["ConditionalCheckFailed", "ConditionalCheckFailed"])],
+		});
+
+		assert.deepEqual(await consumeRateLimitOnce(book), { allowed: true });
+	});
+
+	it("allows a claim another confirm wrote after the read, when the limit still has room", async () => {
+		const { consumeRateLimitOnce, transactions } = limiterOver({
+			answers: [cancelledBecause(["ConditionalCheckFailed", "None"])],
+		});
+
+		assert.deepEqual(await consumeRateLimitOnce(book), { allowed: true });
+
+		assert.equal(transactions.length, 1);
+	});
+
+	it("still knows the claim in the next window", async () => {
+		const nextDay = new Date(noon.getTime() + 86_400_000);
+		const { consumeRateLimitOnce, reads, transactions } = limiterOver({ claimExists: true, answers: [], now: () => nextDay });
+
+		assert.deepEqual(await consumeRateLimitOnce(book), { allowed: true });
+
+		assert.deepEqual(reads, [{ TableName: TABLE, Key: { pk: CLAIM_KEY }, ConsistentRead: true }]);
+		assert.deepEqual(transactions, []);
+	});
+
+	it("tries again when two transactions conflict", async () => {
+		const { consumeRateLimitOnce, transactions, delays } = limiterOver({
+			answers: [
+				cancelledBecause(["TransactionConflict", "None"]),
+				cancelledBecause(["None", "TransactionConflict"]),
+				cancelledBecause(["TransactionConflict", "ConditionalCheckFailed"]),
+				"written",
+			],
+		});
+
+		assert.deepEqual(await consumeRateLimitOnce(book), { allowed: true });
+
+		assert.equal(transactions.length, 4);
+		assert.equal(delays.length, 3);
+		assert(delays.every((milliseconds, index) => milliseconds >= 0 && milliseconds <= 50 * 2 ** index));
+	});
+
+	it("gives up after six conflicts", async () => {
+		const conflict = cancelledBecause(["None", "TransactionConflict"]);
+		const { consumeRateLimitOnce, transactions } = limiterOver({ answers: Array.from({ length: 6 }, () => conflict) });
+
+		await assert.rejects(consumeRateLimitOnce(book), conflict);
+
+		assert.equal(transactions.length, 6);
+	});
+
+	it.each([
+		{ shape: "a cancellation for another reason", error: cancelledBecause(["None", "ThrottlingError"]) },
+		{ shape: "a cancellation that gives no reasons", error: new TransactionCanceledException({ message: "cancelled", $metadata: {} }) },
+		{ shape: "any other failure", error: new Error("socket reset") },
+	])("passes on $shape", async ({ error }) => {
+		const { consumeRateLimitOnce } = limiterOver({ answers: [error] });
+
+		await assert.rejects(consumeRateLimitOnce(book), (raised) => raised === error);
 	});
 });

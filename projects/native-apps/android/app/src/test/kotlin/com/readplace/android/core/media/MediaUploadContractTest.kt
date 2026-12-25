@@ -102,7 +102,7 @@ class MediaUploadContractTest {
 		val api = MediaUploadFixtures.api(server.baseUrl, StandardTestDispatcher(testScheduler))
 		val name = "Café notes 🎧 — part 2.m4a"
 
-		val staged = api.stageUpload(stageAction(), fileName = name, byteLength = 1234)
+		val staged = api.stageUpload(stageAction(), fileName = name, byteLength = 1234, readlists = emptySet())
 
 		val body = String(server.records.single().body, Charsets.UTF_8)
 		val fields = body.split("&").associate { pair ->
@@ -182,7 +182,7 @@ class MediaUploadContractTest {
 		server.handle { Stub.json(403, MediaUploadFixtures.refusal(code = null, message = "Your account is locked.")) }
 		val api = MediaUploadFixtures.api(server.baseUrl, StandardTestDispatcher(testScheduler))
 
-		val refused = failure<UploadRefused> { api.stageUpload(stageAction(), fileName = "a.epub", byteLength = 1) }
+		val refused = failure<UploadRefused> { api.stageUpload(stageAction(), fileName = "a.epub", byteLength = 1, readlists = emptySet()) }
 
 		assertEquals(403, refused.status)
 		assertNull(refused.code)

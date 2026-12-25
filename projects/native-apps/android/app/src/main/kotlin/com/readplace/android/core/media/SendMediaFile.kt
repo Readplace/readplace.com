@@ -4,6 +4,7 @@ import com.readplace.android.core.ApiError
 import com.readplace.android.core.OAuthError
 import com.readplace.android.core.ReadplaceApi
 import com.readplace.android.core.SirenAction
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.StagedUpload
 import com.readplace.android.core.UploadEntry
 import com.readplace.android.core.UploadRefused
@@ -14,12 +15,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+const val LOST_CONFIRM_WAIT_MILLIS = 60_000L
+
 sealed interface MediaRunResult {
 	data object Settled : MediaRunResult
 
 	data object RetryLater : MediaRunResult
 
 	data object Stopped : MediaRunResult
+
+	data object HeldByAnotherRun : MediaRunResult
 }
 
 class SendMediaFile(
@@ -30,6 +35,7 @@ class SendMediaFile(
 	private val ioDispatcher: CoroutineDispatcher,
 	private val now: () -> Long,
 	private val recordSave: () -> Unit,
+	private val sharedReadlists: () -> Set<String>,
 ) {
 	private class Settle(val result: MediaRunResult) : Exception()
 
@@ -46,6 +52,14 @@ class SendMediaFile(
 		return if (result == MediaRunResult.RetryLater) giveUp(id) else result
 	}
 
+	suspend fun runAsJob(id: MediaUploadId): MediaRunResult {
+		val result = run(id)
+		if (result != MediaRunResult.RetryLater) return result
+		val counted = store.update(id) { it.copy(jobRuns = it.jobRuns + 1) } ?: return MediaRunResult.Stopped
+		if (counted.jobRuns < MAX_RUNS) return result
+		return if (giveUp(id) == MediaRunResult.RetryLater) MediaRunResult.Stopped else MediaRunResult.Settled
+	}
+
 	private fun giveUp(id: MediaUploadId): MediaRunResult {
 		if (store.get(id)?.confirmSentAt != null) return MediaRunResult.RetryLater
 		fail(id, MediaUploadFailure.SHARE_AGAIN)
@@ -53,7 +67,7 @@ class SendMediaFile(
 	}
 
 	suspend fun run(id: MediaUploadId): MediaRunResult {
-		if (!store.claim(id)) return MediaRunResult.Stopped
+		if (!store.claim(id)) return if (store.get(id) == null) MediaRunResult.Stopped else MediaRunResult.HeldByAnotherRun
 		try {
 			return attempt(id)
 		} catch (settle: Settle) {
@@ -99,11 +113,12 @@ class SendMediaFile(
 
 	private suspend fun stage(record: MediaUploadRecord, stageAction: SirenAction): Pair<MediaUploadRecord, StagedUpload> {
 		val length = checkNotNull(record.byteLength)
-		val staged = reachServer(record.id) { api.stageUpload(stageAction, record.fileName, length) }
+		val staged = reachServer(record.id) { api.stageUpload(stageAction, record.fileName, length, sharedReadlists()) }
 		val updated = store.update(record.id) {
 			it.copy(
 				phase = MediaUploadPhase.SENDING,
 				selfHref = staged.selfHref,
+				itemHref = staged.itemHref,
 				confirmHref = staged.confirm.href,
 				confirmMethod = staged.confirm.method,
 				stagedAt = now(),
@@ -131,6 +146,8 @@ class SendMediaFile(
 				open = { files.open(record.uri) },
 				onProgress = { store.reportProgress(record.id, it) },
 			)
+		} catch (_: UnreadableFile) {
+			return fail(record.id, MediaUploadFailure.FILE_UNREADABLE)
 		} catch (_: FileReadFailure) {
 			return fail(record.id, MediaUploadFailure.SHARE_AGAIN)
 		} catch (_: IOException) {
@@ -159,6 +176,7 @@ class SendMediaFile(
 		try {
 			api.confirmUpload(action)
 		} catch (refused: UploadRefused) {
+			if (refused.status >= SERVER_ERRORS) return MediaRunResult.RetryLater
 			val answered = store.update(sending.id) { it.copy(confirmSentAt = null) } ?: return MediaRunResult.Stopped
 			return afterRefusedConfirm(answered, refused, form, hadLostConfirm, stageAction, stagedAgain)
 		} catch (_: ApiError.Unauthorized) {
@@ -178,12 +196,11 @@ class SendMediaFile(
 		stageAction: SirenAction?,
 		stagedAgain: Boolean,
 	): MediaRunResult {
-		if (refused.status >= SERVER_ERRORS) return MediaRunResult.RetryLater
 		if (refused.status == UNAUTHORIZED) return fail(record.id, MediaUploadFailure.SIGN_IN_AGAIN)
 		if (refused.status == 409 && refused.code == NOT_RECEIVED) {
 			val stagedAt = record.stagedAt
 			if (form != null && stagedAt != null && now() - stagedAt < FORM_LIFETIME_MILLIS) {
-				val held = StagedUpload(selfHref = checkNotNull(record.selfHref), content = form, confirm = confirmAction(record))
+				val held = StagedUpload(selfHref = checkNotNull(record.selfHref), itemHref = record.itemHref, content = form, confirm = confirmAction(record))
 				return send(record, held, checkNotNull(stageAction), stagedAgain)
 			}
 			return restageAndSend(record)
@@ -215,13 +232,34 @@ class SendMediaFile(
 		}
 	}
 
-	private fun accepted(id: MediaUploadId): MediaRunResult {
+	private suspend fun accepted(id: MediaUploadId): MediaRunResult {
+		val item = store.get(id)?.itemHref?.let { savedItem(it) }
 		store.update(id) {
-			it.copy(phase = MediaUploadPhase.DONE, confirmSentAt = null, failure = null, detail = null, canRetry = false, retryConfirmOnly = false)
+			it.copy(
+				phase = MediaUploadPhase.DONE,
+				confirmSentAt = null,
+				failure = null,
+				detail = null,
+				canRetry = false,
+				retryConfirmOnly = false,
+				openTitle = item?.title,
+				openHref = item?.href,
+			)
 		} ?: return MediaRunResult.Stopped
 		recordSave()
 		return MediaRunResult.Settled
 	}
+
+	private suspend fun savedItem(href: String): SirenLink? =
+		try {
+			api.uploadedItem(href)
+		} catch (_: ApiError) {
+			null
+		} catch (_: OAuthError) {
+			null
+		} catch (_: IOException) {
+			null
+		}
 
 	private suspend fun loadEntry(id: MediaUploadId): UploadEntry {
 		val href = reachServer(id) { api.loadReadlist() }.uploadHref
@@ -258,7 +296,7 @@ class SendMediaFile(
 		} catch (_: IOException) {
 			throw Settle(fail(id, MediaUploadFailure.SHARE_AGAIN))
 		} catch (_: SecurityException) {
-			throw Settle(fail(id, MediaUploadFailure.SHARE_AGAIN))
+			throw Settle(fail(id, MediaUploadFailure.FILE_UNREADABLE))
 		}
 
 	private fun countBytes(uri: String): Long =
@@ -320,7 +358,6 @@ class SendMediaFile(
 		const val UNAUTHORIZED = 401
 		const val SERVER_ERRORS = 500
 		const val FORM_LIFETIME_MILLIS = 60L * 60 * 1000
-		const val LOST_CONFIRM_WAIT_MILLIS = 60_000L
 		const val COUNT_CHUNK_BYTES = 64 * 1024
 	}
 }

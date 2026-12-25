@@ -24,31 +24,34 @@ class ShareIntentReader(
 	private val facts: (String) -> SharedFileFacts,
 ) {
 	fun read(intent: Intent): SharedItems {
-		val items = mutableListOf<SharedItem>()
+		val clip = intent.clipData
+		val clipItems = (0 until (clip?.itemCount ?: 0)).mapNotNull { clip?.getItemAt(it) }
+		val streams = streams(intent).distinct()
+		val inClipOnly = clipItems.mapNotNull { it.uri }.distinct() - streams.toSet()
 
-		val streams = streams(intent)
-		items += SharedItem(
-			contentText = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() },
-			urls = streams.filterNot { isPdf(it, intent.type) }.map { it.toString() },
-			texts = listOfNotNull(intent.getStringExtra(Intent.EXTRA_TEXT)),
-			pdfs = streams.filter { isPdf(it, intent.type) }.map { ContentPdf(resolver, it) },
-			mediaFiles = streams.filterNot { isPdf(it, intent.type) }.mapNotNull { mediaFile(it, intent.type) },
-		)
-
-		intent.clipData?.let { clip ->
-			for (index in 0 until clip.itemCount) {
-				val item = clip.getItemAt(index)
-				val uri = item.uri
-				items += SharedItem(
-					contentText = null,
-					urls = listOfNotNull(uri?.takeUnless { isPdf(it, intent.type) }?.toString()),
-					texts = listOfNotNull(item.text?.toString()),
-					pdfs = listOfNotNull(uri?.takeIf { isPdf(it, intent.type) }?.let { ContentPdf(resolver, it) }),
-					mediaFiles = listOfNotNull(uri?.takeUnless { isPdf(it, intent.type) }?.let { mediaFile(it, intent.type) }),
-				)
-			}
+		val media = (streams + inClipOnly).mapNotNull { uri -> mediaFile(uri, intent.type)?.let { uri to it } }.toMap()
+		val uploadsEveryFile = intent.action == Intent.ACTION_SEND_MULTIPLE && media.isNotEmpty()
+		fun item(contentText: String?, texts: List<String>, uris: List<Uri>): SharedItem {
+			val files = if (uploadsEveryFile) uris.filter { it.scheme == ContentResolver.SCHEME_CONTENT } else uris.filter { it in media }
+			val (pdfs, others) = (uris - files.toSet()).partition { isPdf(it, intent.type) }
+			return SharedItem(
+				contentText = contentText,
+				urls = others.map { it.toString() },
+				texts = texts,
+				pdfs = pdfs.map { ContentPdf(resolver, it) },
+				mediaFiles = files.map { media[it] ?: SharedMediaFile.described(it.toString(), facts) },
+			)
 		}
-		return SharedItems(items)
+
+		val own = item(
+			contentText = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() },
+			texts = listOfNotNull(intent.getStringExtra(Intent.EXTRA_TEXT)),
+			uris = streams,
+		)
+		val clipped = clipItems.map { clipItem ->
+			item(contentText = null, texts = listOfNotNull(clipItem.text?.toString()), uris = listOfNotNull(clipItem.uri).filter { it in inClipOnly })
+		}
+		return SharedItems(listOf(own) + clipped)
 	}
 
 	private fun streams(intent: Intent): List<Uri> =
@@ -60,7 +63,7 @@ class ShareIntentReader(
 		}
 
 	private fun mediaFile(uri: Uri, intentType: String?): SharedMediaFile? {
-		if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
+		if (uri.scheme != ContentResolver.SCHEME_CONTENT || isPdf(uri, intentType)) return null
 		val described = try {
 			facts(uri.toString())
 		} catch (_: SecurityException) {

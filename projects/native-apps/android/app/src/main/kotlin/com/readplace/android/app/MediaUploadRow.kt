@@ -25,18 +25,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.readplace.android.R
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.media.MediaUploadId
 
 @Composable
-internal fun MediaUploadRows(lines: List<MediaUploadLine>, onDismiss: (MediaUploadId) -> Unit, onTryAgain: (MediaUploadId) -> Unit) {
-	for (line in lines) UploadLine(line, onDismiss = { onDismiss(line.id) }, onTryAgain = { onTryAgain(line.id) })
+internal fun MediaUploadRows(
+	lines: List<MediaUploadLine>,
+	onDismiss: (MediaUploadId) -> Unit,
+	onTryAgain: (MediaUploadId) -> Unit,
+	onOpen: (MediaUploadId, SirenLink) -> Unit,
+) {
+	for (line in lines) {
+		UploadLine(line, onDismiss = { onDismiss(line.id) }, onTryAgain = { onTryAgain(line.id) }, onOpen = { onOpen(line.id, it) })
+	}
 }
 
 @Composable
-private fun UploadLine(line: MediaUploadLine, onDismiss: () -> Unit, onTryAgain: () -> Unit) =
+private fun UploadLine(line: MediaUploadLine, onDismiss: () -> Unit, onTryAgain: () -> Unit, onOpen: (SirenLink) -> Unit) =
 	when (line) {
 		is MediaUploadLine.Running -> RunningUploadRow(line)
-		is MediaUploadLine.Saved -> SavedUploadRow(line, onDismiss)
+		is MediaUploadLine.Saved -> SavedUploadRow(line, onDismiss, onOpen)
 		is MediaUploadLine.Failed -> FailedUploadBanner(line, onDismiss, onTryAgain)
 	}
 
@@ -84,12 +92,11 @@ private fun RunningUploadRow(line: MediaUploadLine.Running) {
 			drawStopIndicator = {},
 		)
 		Text(text = line.text, style = MaterialTheme.typography.bodySmall, color = brand.textSecondary)
-		line.more?.let { Text(text = it, style = MaterialTheme.typography.bodySmall, color = brand.textSecondary) }
 	}
 }
 
 @Composable
-private fun SavedUploadRow(line: MediaUploadLine.Saved, onDismiss: () -> Unit) {
+private fun SavedUploadRow(line: MediaUploadLine.Saved, onDismiss: () -> Unit, onOpen: (SirenLink) -> Unit) {
 	val brand = LocalBrandColors.current
 	Row(
 		modifier = Modifier
@@ -102,6 +109,15 @@ private fun SavedUploadRow(line: MediaUploadLine.Saved, onDismiss: () -> Unit) {
 		Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 			FileName(line.fileName)
 			Text(text = line.text, style = MaterialTheme.typography.bodySmall, color = brand.success)
+		}
+		line.open?.let { link ->
+			TextButton(
+				onClick = { onOpen(link) },
+				modifier = Modifier.heightIn(min = 48.dp),
+				colors = ButtonDefaults.textButtonColors(contentColor = brand.textPrimary),
+			) {
+				Text(text = link.title.orEmpty())
+			}
 		}
 		IconButton(onClick = onDismiss) {
 			Icon(imageVector = Glyph.CLOSE_CIRCLE, contentDescription = stringResource(R.string.readlist_dismiss), tint = brand.textSecondary)

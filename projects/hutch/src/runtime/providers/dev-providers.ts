@@ -196,7 +196,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 	const crawlFetch = initCrawlFetch({ fetch: globalThis.fetch, personas: CRAWL_PERSONAS, isBlocked: isBlockedIpAddress, logInfo, egress: { kind: "direct" } });
 
 	const auth = initInMemoryAuth({ hashPassword, verifyPassword, now: () => new Date() });
-	const { consumeRateLimit, claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date() });
+	const { consumeRateLimit, consumeRateLimitOnce, claimRateLimitUnits, commitDailySave } = initInMemoryRateLimit({ now: () => new Date() });
 	const articleStore = initInMemoryArticleStore({ commitDailySave });
 	const highlights = initInMemoryHighlights();
 	const engagementStarter = initInMemoryEngagementStarter({ library: articleStore });
@@ -742,6 +742,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 			onboardingSignals.recordMarkReadAcrossQueuesAcknowledged,
 		recordDeleteArticleAcknowledged: onboardingSignals.recordDeleteArticleAcknowledged,
 		consumeRateLimit,
+		consumeRateLimitOnce,
 		claimRateLimitUnits,
 		readOcrPagesLeft: initInMemoryOcrPagesLeft({ pagesLeft: OCR_PAGE_QUOTA_RULE.limit }).readOcrPagesLeft,
 		rateLimitRules,

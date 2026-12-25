@@ -1,6 +1,7 @@
 package com.readplace.android.media
 
 import android.app.NotificationManager
+import com.readplace.android.app.MediaUploads
 import com.readplace.android.app.ResourceTranslations
 import com.readplace.android.core.media.MediaUploadPhase
 import com.readplace.android.core.media.MediaUploadStore
@@ -27,7 +28,8 @@ class MediaUploadNotificationsTest {
 	val folder = TemporaryFolder()
 
 	private val application = RuntimeEnvironment.getApplication()
-	private val notifications = MediaUploadNotifications(application, ResourceTranslations(application.resources))
+	private var clock = 0L
+	private val notifications = MediaUploadNotifications(application, ResourceTranslations(application.resources)) { clock }
 	private val manager = application.getSystemService(NotificationManager::class.java)
 	private val store by lazy { MediaUploadStore(folder.root) }
 
@@ -46,7 +48,7 @@ class MediaUploadNotificationsTest {
 		assertTrue(posted.isOngoing)
 		val channel = manager.getNotificationChannel(MediaUploadNotifications.CHANNEL_ID)
 		assertEquals("File uploads", channel.name)
-		assertEquals("Progress of the books, audio and video you share to Readplace.", channel.description)
+		assertEquals("Progress of the files you add to Readplace.", channel.description)
 
 		notifications.clearRunning(record)
 
@@ -75,28 +77,48 @@ class MediaUploadNotificationsTest {
 		assertEquals("Saved to Readplace", posted.contentTitle)
 		assertEquals("Dune.epub", posted.contentText)
 
-		notifications.clear(listOf(done))
+		notifications.clearAll()
 
 		assertTrue(shadowOf(manager).allNotifications.isEmpty())
 	}
 
 	@Test
-	fun `notices change only when what they say changes`() = runTest {
+	fun `signing out removes a saved notice whose record is already deleted`() {
+		val uploads = MediaUploads.of(application)
+		val created = uploads.store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		uploads.notifications.showSettled(uploads.store.update(created.id) { it.copy(phase = MediaUploadPhase.DONE) })
+		uploads.store.delete(created.id)
+
+		uploads.purge.purgeAll()
+
+		assertTrue(shadowOf(manager).allNotifications.isEmpty())
+	}
+
+	@Test
+	fun `notices change when what they say changes, and progress at most once a second`() = runTest {
 		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 100L * 1024 * 1024, now = 0)
-		store.update(record.id) { it.copy(phase = MediaUploadPhase.SENDING) }
 		val seen = mutableListOf<MediaUploadNotice>()
-		val collecting = launch { notifications.notices(store, record.id).take(3).toList(seen) }
+		val collecting = launch { notifications.notices(store, record.id).take(5).toList(seen) }
 		runCurrent()
 
+		store.update(record.id) { it.copy(phase = MediaUploadPhase.SENDING) }
+		runCurrent()
 		store.reportProgress(record.id, 1024L * 1024 + 4)
 		runCurrent()
+		clock = 1_000
 		store.reportProgress(record.id, 1024L * 1024 + 5000)
 		runCurrent()
 		store.reportProgress(record.id, 50L * 1024 * 1024)
 		runCurrent()
+		store.update(record.id) { it.copy(phase = MediaUploadPhase.CONFIRMING) }
+		runCurrent()
+		store.reportProgress(record.id, 60L * 1024 * 1024)
+		runCurrent()
+		store.update(record.id) { it.copy(phase = MediaUploadPhase.DONE) }
+		runCurrent()
 		collecting.join()
 
-		assertEquals(listOf("0% complete", "1% complete", "50% complete"), seen.map { it.text })
-		assertEquals("50% complete", notifications.notices(store, record.id).first().text)
+		assertEquals(listOf("Preparing…", "0% complete", "1% complete", "Saving…", "Dune.epub"), seen.map { it.text })
+		assertEquals("Saved to Readplace", notifications.notices(store, record.id).first().title)
 	}
 }

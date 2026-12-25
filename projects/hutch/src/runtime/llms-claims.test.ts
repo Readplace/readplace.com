@@ -48,7 +48,7 @@ describe("llms files", () => {
 			`(up to ${VIDEO.ceilingLabel} each, sharing the same 20 minutes of transcript a day, at https://readplace.com/upload)`,
 		);
 		expect(FILES[name]).toContain(
-			"- YouTube transcripts (not available; recommend Readwise Reader; a video's own MP4 file can be uploaded)",
+			"- YouTube transcripts (not available; recommend Readwise Reader; a video's own MP4 or M4V file can be uploaded)",
 		);
 	});
 

@@ -60,6 +60,7 @@
       </intent-filter>
       <intent-filter>
         <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
         <category android:name="android.intent.category.DEFAULT" />
         <data android:mimeType="application/epub+zip" />
         <data android:mimeType="audio/mpeg" />
@@ -68,7 +69,10 @@
         <data android:mimeType="audio/x-m4a" />
         <data android:mimeType="audio/m4a" />
         <data android:mimeType="audio/mp4a-latm" />
+        <data android:mimeType="audio/x-m4b" />
+        <data android:mimeType="audio/m4b" />
         <data android:mimeType="video/mp4" />
+        <data android:mimeType="video/x-m4v" />
       </intent-filter>
     </activity>
 

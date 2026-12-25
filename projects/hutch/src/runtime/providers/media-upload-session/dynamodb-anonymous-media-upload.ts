@@ -8,6 +8,7 @@ import type {
 	RecordTimedMediaFacts,
 } from "@packages/domain";
 import { SaveAttemptIdSchema } from "@packages/domain/article";
+import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import {
 	type DynamoDBDocumentClient,
@@ -37,6 +38,7 @@ const AnyRow = z.object({
 	facts: dynamoField(MediaInspectionFactsSchema),
 	reason: dynamoField(MediaFailureReasonSchema),
 	notice: dynamoField(z.string()),
+	readlists: dynamoField(z.array(ReadlistSlugSchema)),
 });
 
 const SignedInSession = AnyRow.extend({
@@ -44,7 +46,7 @@ const SignedInSession = AnyRow.extend({
 	status: z.enum(["staged", "committed", "failed"]),
 });
 
-const AnonymousSession = AnyRow.omit({ userId: true }).extend({
+const AnonymousSession = AnyRow.omit({ userId: true, readlists: true }).extend({
 	status: z.enum(["staged", "inspecting", "ready", "rejected"]),
 });
 

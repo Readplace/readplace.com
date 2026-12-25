@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { AnyMediaUploadSession } from "@packages/domain";
 import { SaveAttemptIdSchema } from "@packages/domain/article";
+import { ReadlistSlugSchema } from "@packages/domain/readlist";
 import { UserIdSchema } from "@packages/domain/user";
 import { ConditionalCheckFailedException, type DynamoDBDocumentClient } from "@packages/storage-client";
 import { UploadIdSchema } from "@packages/media-contracts";
@@ -124,6 +125,17 @@ describe.each(implementations)("anonymous media upload sessions ($name)", ({ ini
 		assert.equal(guest.status, "staged");
 		assert.equal(member.userId, READER);
 		assert.equal((await store.findMediaUploadByCapability({ uploadId: UNKNOWN_ID, userId: READER }))?.status, "staged");
+	});
+
+	it("keeps the readlists a reader chose at the start", async () => {
+		const store = init();
+		const readlists = [ReadlistSlugSchema.parse("work"), ReadlistSlugSchema.parse("rust")];
+		await store.createAnyMediaUploadSession({ ...session, userId: READER, readlists });
+
+		const found = await store.findMediaUploadByCapability({ uploadId: UPLOAD_ID, userId: READER });
+
+		assert(found?.userId !== undefined, "the reader must find their own upload");
+		assert.deepEqual(found.readlists, readlists);
 	});
 
 	it("refuses to create an upload id twice", async () => {
@@ -358,5 +370,18 @@ describe("initDynamoDbAnonymousMediaUpload", () => {
 			}),
 			{ message: "throttled" },
 		);
+	});
+});
+
+describe("media upload rows", () => {
+	it("reads a row written before readlists were kept", async () => {
+		const store = dynamoStore();
+		store.rows.set(UPLOAD_ID, { uploadId: UPLOAD_ID, userId: READER, fileName: "dune.epub", saveAttemptId: SAVE_ATTEMPT_ID, status: "staged" });
+
+		const found = await store.findMediaUploadByCapability({ uploadId: UPLOAD_ID, userId: READER });
+
+		assert(found?.userId !== undefined, "the reader must find their own upload");
+		assert.equal(found.fileName, "dune.epub");
+		assert.equal(found.readlists, undefined);
 	});
 });

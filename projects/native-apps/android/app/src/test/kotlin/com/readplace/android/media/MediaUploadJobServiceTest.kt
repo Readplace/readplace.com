@@ -75,4 +75,16 @@ class MediaUploadJobServiceTest {
 		assertFalse(shadowOf(service).isRescheduleNeeded)
 		assertEquals(record, store.get(record.id))
 	}
+
+	@Test
+	fun `a job that finds its upload held by another run asks to be started again`() {
+		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		store.claim(record.id)
+		val service = Robolectric.buildService(MediaUploadJobService::class.java).create().get()
+
+		assertTrue(service.onStartJob(params(record.jobId)))
+		idleUntil { shadowOf(service).isJobFinished }
+
+		assertTrue(shadowOf(service).isRescheduleNeeded)
+	}
 }

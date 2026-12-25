@@ -242,6 +242,7 @@ import type {
 import type {
 	ClaimRateLimitUnits,
 	ConsumeRateLimit,
+	ConsumeRateLimitOnce,
 	RateLimitRules,
 	ReadOcrPagesLeft,
 } from "@packages/provider-contracts/rate-limit";
@@ -741,6 +742,7 @@ export interface AppDependencies extends MetaMeasurement {
 	uploadLogger: Logger;
 	salt: string;
 	consumeRateLimit: ConsumeRateLimit;
+	consumeRateLimitOnce: ConsumeRateLimitOnce;
 	claimRateLimitUnits: ClaimRateLimitUnits;
 	readOcrPagesLeft: ReadOcrPagesLeft;
 	rateLimitRules: RateLimitRules;
@@ -1700,7 +1702,7 @@ export function createApp(dependencies: AppDependencies): Express {
 
 	const commitReceivedUpload = initMeterBookUploads({
 		getEffectiveAccess,
-		consumeRateLimit: deps.consumeRateLimit,
+		consumeRateLimitOnce: deps.consumeRateLimitOnce,
 		rule: deps.rateLimitRules.bookUpload,
 		now: deps.now,
 		settle: initChargeBeforeSettle({
@@ -1711,6 +1713,9 @@ export function createApp(dependencies: AppDependencies): Express {
 			}),
 			settle: initCommitReceivedUpload({
 				savePrivateItem: deps.savePrivateItem,
+				findArticleById: deps.findArticleById,
+				listReadlistDefinitions: deps.listReadlistDefinitions,
+				fileArticleIntoReadlist,
 				publishMediaUploadCommitted: deps.publishMediaUploadCommitted,
 				markMediaUploadCommitted: deps.markMediaUploadCommitted,
 				now: deps.now,
@@ -1767,6 +1772,7 @@ export function createApp(dependencies: AppDependencies): Express {
 				}),
 			}),
 			createMediaUploadSession: deps.createAnyMediaUploadSession,
+			listReadlistDefinitions: deps.listReadlistDefinitions,
 			findMediaUploadSession: deps.findMediaUploadByCapability,
 			mintMediaPendingPost: deps.mintMediaPendingPost,
 			headMediaPendingOriginal: deps.headMediaPendingOriginal,

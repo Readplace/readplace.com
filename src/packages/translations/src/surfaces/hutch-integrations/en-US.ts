@@ -384,6 +384,7 @@ export const enUS = {
 	upload: {
 		heading: "Upload {kinds}",
 		unsupportedType: "That file type isn't supported. Upload {formats}.",
+		openItem: "Open it",
 		transcriptAllowance: {
 			audio:
 				"Audio files get a timestamped transcript, up to {minutes} minutes a day.",
@@ -400,14 +401,14 @@ export const enUS = {
 			},
 			audio: {
 				noun: "an audio file",
-				format: "an MP3 or M4A file",
-				description: "Audio: MP3 or M4A, up to {ceiling}.",
+				format: "an MP3, M4A or M4B file",
+				description: "Audio: MP3, M4A or M4B, up to {ceiling}.",
 				tooLarge: "That audio is too large. The limit is {ceiling}.",
 			},
 			video: {
 				noun: "a video",
-				format: "an MP4 file",
-				description: "Video: MP4, up to {ceiling}.",
+				format: "an MP4 or M4V file",
+				description: "Video: MP4 or M4V, up to {ceiling}.",
 				tooLarge: "That video is too large. The limit is {ceiling}.",
 			},
 		},
@@ -419,7 +420,7 @@ export const enUS = {
 			transcriptQuota: "You've used your {minutes} minutes of transcript for today. It resets at 00:00 UTC.",
 			transcriptTooLong:
 				"This file is longer than your {minutes} minutes of transcript a day. Split it into parts of {minutes} minutes or less.",
-			unreadableAudio: "Readplace couldn't read this audio file. Upload an MP3 or M4A that plays on your device.",
+			unreadableAudio: "Readplace couldn't read this audio file. Upload an MP3, M4A or M4B that plays on your device.",
 			noAudioTrack: "This video has no sound, so there's nothing to transcribe.",
 		},
 		errors: {

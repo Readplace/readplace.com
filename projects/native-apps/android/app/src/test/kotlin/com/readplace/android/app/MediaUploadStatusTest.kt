@@ -1,6 +1,7 @@
 package com.readplace.android.app
 
 import com.readplace.android.core.EnUsTranslations
+import com.readplace.android.core.SirenLink
 import com.readplace.android.core.TranslationKey
 import com.readplace.android.core.media.MediaUploadFailure
 import com.readplace.android.core.media.MediaUploadId
@@ -75,23 +76,38 @@ class MediaUploadStatusTest {
 	}
 
 	@Test
-	fun `one running upload is shown, and the others are counted`() {
+	fun `every running upload has its own row`() {
 		val shown = lines(
 			record("a", MediaUploadPhase.SENDING),
 			record("b", MediaUploadPhase.WAITING),
 			record("c", MediaUploadPhase.WAITING),
+			sent = mapOf("a" to 40 * MIB),
 		)
-		assertEquals(1, shown.size)
-		assertEquals("a.mp3", shown[0].fileName)
-		assertEquals("and 2 more", running(shown[0]).more)
-		assertEquals(null, running(lines(record("a", MediaUploadPhase.WAITING)).single()).more)
+		assertEquals(listOf("a.mp3", "b.mp3", "c.mp3"), shown.map { it.fileName })
+		assertEquals(listOf("Uploading — 40% complete", "Waiting to upload", "Waiting to upload"), shown.map { running(it).text })
 	}
 
 	@Test
 	fun `a saved upload says so`() {
 		assertEquals(
-			listOf(MediaUploadLine.Saved(MediaUploadId("a"), "a.mp3", "Saved")),
+			listOf(MediaUploadLine.Saved(MediaUploadId("a"), "a.mp3", "Saved", open = null)),
 			lines(record("a", MediaUploadPhase.DONE)),
+		)
+	}
+
+	@Test
+	fun `a saved upload with a link offers it with the server's title`() {
+		val saved = record("a", MediaUploadPhase.DONE).copy(openTitle = "Open it", openHref = "/queue/abc/view")
+		assertEquals(
+			listOf(
+				MediaUploadLine.Saved(
+					MediaUploadId("a"),
+					"a.mp3",
+					"Saved",
+					open = SirenLink(rel = listOf("related"), href = "/queue/abc/view", title = "Open it"),
+				),
+			),
+			lines(saved),
 		)
 	}
 

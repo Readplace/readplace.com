@@ -121,7 +121,7 @@ describe("Guest audio review", () => {
 		const { doc } = await reviewOf(harness, uploadId);
 		expect(doc.querySelector("#upload-status")?.getAttribute("data-upload-status")).toBe("rejected");
 		expect(doc.querySelector("[data-test-upload-notice]")?.textContent).toBe(
-			"Readplace couldn't read this audio file. Upload an MP3 or M4A that plays on your device.",
+			"Readplace couldn't read this audio file. Upload an MP3, M4A or M4B that plays on your device.",
 		);
 		expect(uploadAgainPathOf(doc)).toBe("/upload");
 	});
@@ -135,7 +135,7 @@ describe("Guest audio review", () => {
 		{
 			name: "inside the allowance as unreadable",
 			atLeastSeconds: 600,
-			notice: "Readplace couldn't read this audio file. Upload an MP3 or M4A that plays on your device.",
+			notice: "Readplace couldn't read this audio file. Upload an MP3, M4A or M4B that plays on your device.",
 		},
 	])("rejects a flagged guest's audio whose scan was cut off $name", async ({ atLeastSeconds, notice }) => {
 		duration = { atLeastSeconds };

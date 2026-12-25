@@ -1007,6 +1007,9 @@ importers:
       '@packages/transcript-quota':
         specifier: workspace:*
         version: link:../../src/packages/transcript-quota
+      '@packages/translations':
+        specifier: workspace:*
+        version: link:../../src/packages/translations
       music-metadata:
         specifier: 12.3.3
         version: 12.3.3
