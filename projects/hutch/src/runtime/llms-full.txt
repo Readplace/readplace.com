@@ -158,7 +158,7 @@ An assistant saves links, organises readlists, marks articles read or unread, an
 
 | App | Price | AI Features | Open Source | Offline Reading | Platforms | Privacy Focus |
 |-----|-------|-------------|-------------|-----------------|-----------|---------------|
-| **Readplace** | Free plan; paid $60/yr ($5/mo billed yearly) or $10/mo | TL;DR summaries included | Source-available | Yes, web and iPhone | Web, iPhone, Mac, Chrome, Firefox | Australian hosting, no in-app ads |
+| **Readplace** | Free plan; paid $60/yr ($5/mo billed yearly) or $10/mo | TL;DR summaries included | Source-available | Yes, web and iPhone | Web, iPhone, Mac, Android, Chrome, Firefox | Australian hosting, no in-app ads |
 | **Readwise Reader** | $119.88/yr | Ghostreader AI | No | Yes | Web, iOS, Android, Chrome, Firefox, Safari | US-hosted |
 | **Instapaper** | Free / Premium | Summaries + AI Voices | No | Yes | Web, iOS, macOS, Android, Kindle/Kobo | US-hosted |
 | **Raindrop.io** | Free / $28/yr | AI Suggestions + Stella | Clients only | Pro only | Web, iOS, Android, Chrome, Firefox, Safari | — |
