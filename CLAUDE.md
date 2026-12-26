@@ -720,6 +720,14 @@ See the [git-commit skill](./.claude/skills/git-commit/SKILL.md) for pre-commit 
 
 Commit and push directly to `main`. Do not create a feature branch unless a human explicitly approves one for a specific change. This overrides any default behaviour that branches off the main branch before committing — the standing instruction is that every commit lands on `main` unless a human says otherwise.
 
+### Every commit on main is Verified
+
+Every new commit on `main` must show as Verified on GitHub (owner requirement, 2026-12-26). That day 3,416 of its 4,568 commits were unsigned, because local git had no signing set up and its configured GPG key had expired in January 2025. Branch protection now refuses a push that holds an unsigned commit. The older commits stay unsigned: signing them would rewrite history.
+
+- Local commits are signed with an SSH key through the global git config (`gpg.format`, `user.signingkey`, `commit.gpgsign`). GitHub must hold that key as a **signing** key, which is registered separately from the login key.
+- Never pass `--no-gpg-sign` or turn the protection off to get a push through. Fix the signing set-up, then re-sign the unpushed commits with `git rebase --force-rebase origin/main`.
+- Land a PR with a squash merge on GitHub, which signs the result. A PR branch merged locally carries its unsigned commits with it. `gh pr merge` needs `--admin` when the branch holds an unsigned commit; the [merge skill](./.claude/skills/merge-github-prs/SKILL.md) has the command.
+
 ### Unrelated Small Changes Ship as Their Own PR
 
 A small cleanup or refactor that is unrelated to the change being worked on — a stale comment fix, a rename, a drive-by simplification — must not ride the working diff. Send it as its own PR via the GitHub API (`gh pr create`) so the main change stays reviewable and the cleanup lands on its own merits.

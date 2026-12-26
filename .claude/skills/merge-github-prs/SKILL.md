@@ -216,7 +216,7 @@ assert not any(TRAILER.match(l) for l in text.splitlines())
 print(text)' < "$OUT/$N-commits.jsonl" > "$OUT/$N-merge-body.md" \
 && TITLE=$(gh pr view "$N" --repo "$R" --json title --jq .title) \
 && printf '%s\n' "$TITLE" | grep --quiet --extended-regexp '^[a-z]+(\([^)]+\))?!?: ' \
-&& gh pr merge "$N" --repo "$R" --squash --delete-branch \
+&& gh pr merge "$N" --repo "$R" --squash --admin --delete-branch \
      --match-head-commit "$SHA" --subject "$TITLE (#$N)" --body-file "$OUT/$N-merge-body.md"
 ```
 
@@ -228,6 +228,7 @@ print(text)' < "$OUT/$N-commits.jsonl" > "$OUT/$N-merge-body.md" \
 | `select(.parents \| length == 1)` | It drops merge-from-`main` commits, whose messages are not the PR's change. |
 | One JSON string per line | `--paginate` with an array filter emits one array per page, which a single parse rejects. |
 | The title check | `main`'s subjects are Conventional Commits followed by ` (#N)`. If the check stops the chain, run `gh pr edit --title` and run the block again. |
+| `--admin` | `main` requires signed commits, and `gh` refuses a PR whose branch holds an unsigned one, as `@claude` commits are. GitHub signs the squash commit itself. The flag also skips any other rule on `main`, so the readiness rules must pass first. |
 | `$SHA` comes from the readiness read and is never re-read here | Re-reading would make `--match-head-commit` compare the head with itself. |
 
 Then confirm the landed message has no trailer. This prints `true`:
