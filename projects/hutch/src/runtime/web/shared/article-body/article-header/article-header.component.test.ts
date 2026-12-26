@@ -102,6 +102,12 @@ describe("renderArticleHeader (inline)", () => {
 		]);
 	});
 
+	it("lets the browser take the title's direction from the title's own text", () => {
+		const doc = parse(renderArticleHeader(baseInput));
+
+		expect(doc.querySelector("[data-test-reader-title]")?.getAttribute("dir")).toBe("auto");
+	});
+
 	it("leaves out the Original link for a private upload, which has no origin to open", () => {
 		const doc = parse(
 			renderArticleHeader({
@@ -480,6 +486,12 @@ describe("renderArticleHeaderMetadataOob", () => {
 		expect(doc.querySelector("#reader-article-title")?.textContent).toBe("Hello World");
 		expect(doc.querySelector("#article-header")).toBeNull();
 		expect(doc.querySelector("#reader-readlist-tags")).toBeNull();
+	});
+
+	it("keeps the title's own direction when the title is swapped in", () => {
+		const doc = parse(renderArticleHeaderMetadataOob(metadataInput));
+
+		expect(doc.querySelector("#reader-article-title")?.getAttribute("dir")).toBe("auto");
 	});
 
 	it("swaps the source email's label without its panel, which the page keeps", () => {

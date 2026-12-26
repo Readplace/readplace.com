@@ -348,6 +348,14 @@ describe("QueueDigestEmail", () => {
 			).toBe(true);
 		});
 
+		it("prints a starter pick without a preview as its title and link, with no empty line between them", () => {
+			const blocks = starterDigest([item({ preview: "" })]).to("text/plain").split("\n\n");
+
+			const card = blocks.map((block) => block.split("\n")).find(([title]) => title === "Distributed systems");
+			assert(card, "the pick is listed");
+			expect(card.map((line) => (URL.canParse(line) ? "link" : line))).toEqual(["Distributed systems", "link"]);
+		});
+
 		it("closes a starter email with an unsubscribe link that names the starter and its own campaign", () => {
 			const text = starterDigest([item()]).to("text/plain");
 

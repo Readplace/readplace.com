@@ -18,12 +18,15 @@ const { TransactionCanceledException } = storageRequire("@aws-sdk/client-dynamod
 const { DynamoDBDocumentClient, PutCommand, GetCommand, DeleteCommand, QueryCommand, TransactWriteCommand, BatchGetCommand } = storageRequire("@aws-sdk/lib-dynamodb");
 const { initDynamoBulkSelections, initExportBulkArticles } = require("../dist/runtime/bulk-articles/selection-store");
 const { newSelection, articleVersion, targetKey } = require("../dist/runtime/bulk-articles/selection");
-const { ReaderArticleHashId, personalReadlistOrder, personalReadlistPartition } = require("@packages/domain/article");
+const { bookmarkKey, ReaderArticleHashId, personalReadlistOrder, personalReadlistPartition } = require("@packages/domain/article");
 const { initBulkPreparation } = require("../dist/runtime/bulk-articles/dynamo-preparation");
 const { initBulkExecution } = require("../dist/runtime/bulk-articles/dynamo-execution");
 const { initBulkUploadRetention } = require("../dist/runtime/media-release/bulk-upload-retention");
+const { initHeldHighlights } = require("../dist/runtime/media-release/held-highlights");
 const { initScheduleHeldUpload } = require("../dist/runtime/media-release/schedule-held-upload");
-const { initDynamoDbSavedArticleStore, initDynamoDbPrivateItem, initDynamoDbReadlistDefinitions, canonicalRemovalKey, UNKNOWN_ORIGIN_FILTER } = require("@packages/article-store");
+const { initDynamoDbSavedArticleStore, initDynamoDbPrivateItem, initDynamoDbReadlistDefinitions, initDynamoDbHighlights, initExhaustSavedBookmark, initClaimSavedBookmarkRecovery, canonicalRemovalKey, UNKNOWN_ORIGIN_FILTER } = require("@packages/article-store");
+const { ArticleResourceUniqueId } = require("@packages/article-resource-unique-id");
+const { DEFAULT_READLIST_SLUG, HAND_PICKED_SCOPE } = require("@packages/domain/readlist");
 const { Logger, noopLogger } = require("@packages/logger");
 
 async function main(endpoint) {
@@ -64,8 +67,9 @@ async function main(endpoint) {
 		const schedules = [];
 		const schedulePrivateRelease = initScheduleHeldUpload({ client: { send: async command => schedules.push(command.input) },
 			group: "test", roleArn: "scheduler", eventBusArn: "bus", now, publishEvent: async () => assert.fail("expected a future expiry") });
+		const highlights = initDynamoDbHighlights({ client, userArticlesTableName: saves });
 		const execute = initBulkExecution({
-			client, userArticlesTable: saves, articlesTable: articles, usersTable: users, findUserById: async () => user,
+			client, listArticleHighlights: highlights.listArticleHighlights, userArticlesTable: saves, articlesTable: articles, usersTable: users, findUserById: async () => user,
 			schedulePrivateRelease,
 			listUserSavesForUrl: async () => [], now, publishEvent: async (definition, detail) => {
 				if (failNotice) { failNotice = false; throw new Error("notification unavailable"); }
@@ -409,6 +413,7 @@ async function main(endpoint) {
 		await retention.releaseExpired(marker);
 		assert.deepEqual(released, [privateItem], "an expired schedule cannot rediscover an erased owner");
 		await namedReadlistUploadScenarios({ client, saves, articles, store, savedStore, retention, released, schedules, owner: user.userId, snapshot, finish, put, get, now, setInstant: at => { instant = at; } });
+		await heldHighlightScenarios({ client, saves, articles, store, savedStore, highlights, retention, released, schedules, owner: user.userId, snapshot, finish, put, get, now, setInstant: at => { instant = at; } });
 		await readEverywhereScenarios({ client, saves, users, articles, store, put, get, setInstant: at => { instant = at; }, now });
 		await exercisePrivateBookmarks({ client, saves, articles, limits: await create("limits", ["pk"]), put, get, now });
 		await exerciseClosingReadlists({ client, saves, articles, get, now, remove: (TableName, Key) => client.send(new DeleteCommand({ TableName, Key })) });
@@ -531,6 +536,251 @@ async function namedReadlistUploadScenarios({ client, saves, articles, store, sa
 	assert(await copyIn(moved, work));
 }
 
+async function heldHighlightScenarios({ client, saves, articles, store, savedStore, highlights, retention, released, schedules, owner, snapshot, finish, put, get, now, setInstant }) {
+	const held = initHeldHighlights({ client, tableName: saves, listUserSavesForUrl: savedStore.listUserSavesForUrl,
+		deleteArticleHighlights: highlights.deleteArticleHighlights, now });
+	const release = async file => {
+		await retention.releaseExpired(file.marker.url);
+		await held.releaseExpired(file.marker.url);
+	};
+	const partition = origin => origin && origin.slug !== HAND_PICKED_SCOPE ? owner + "#queue/" + origin.slug : owner;
+	const seed = async (url, { origins = [undefined], highlighted = true, row = {} } = {}) => {
+		const key = ArticleResourceUniqueId.parse(url).value;
+		const article = { url, key, marker: canonicalRemovalKey(owner, key) };
+		await put(articles, { url: key, originalUrl: url, ownerUserId: owner, routeId: ReaderArticleHashId.from(url).value,
+			title: "Story", siteName: "", excerpt: "", wordCount: 1, estimatedReadTime: 1 });
+		for (const origin of origins) await put(saves, { userId: partition(origin), url: key, savedAt: now().toISOString(), status: "unread", ...row });
+		if (highlighted) await highlight(article);
+		return article;
+	};
+	const highlight = async article => {
+		const at = now();
+		await highlights.createHighlight({ userId: owner, replacedIds: [], highlights: [{
+			highlightId: randomUUID(), highlightOf: article.key, exact: "passage", prefix: "", suffix: "", start: 0, end: 7,
+			anchoredContentHash: "hash", anchorState: "anchored", orderKey: 0, note: "private note", createdAt: at, updatedAt: at, anchorRevision: 0,
+		}] });
+		assert.deepEqual(await notes(article), ["private note"]);
+	};
+	const notes = async article => (await highlights.listArticleHighlights({ userId: owner, url: article.key })).map(({ note }) => note);
+	const copyIn = (article, origin) => get(saves, { userId: partition(origin), url: article.key });
+	const holdOf = async article => {
+		const marker = await get(saves, article.marker);
+		return { until: marker?.highlightsHeldUntil, url: marker?.highlightsHeldUrl };
+	};
+	const remove = async (article, origin) => {
+		const row = await copyIn(article, origin);
+		const job = await snapshot({ kind: "remove" }, [{ url: article.url, key: article.key, version: articleVersion(row) }], origin);
+		const { header } = await finish(job);
+		assert.equal(header.completed, 1);
+		return { job, header, ledger: await get(saves, targetKey(job, article.key)) };
+	};
+	const timersFor = article => schedules.filter(({ Target }) => JSON.parse(Target.Input).marker === article.marker.url).length;
+	const later = days => setInstant(now().getTime() + days * DAY);
+	const none = { until: undefined, url: undefined };
+	const createdAt = now().toISOString();
+	const weekend = { slug: "highlights-weekend", label: "highlights-weekend", createdAt };
+	await put(saves, { userId: owner, url: "readplace:queue-def/" + weekend.slug, queueSlug: weekend.slug, queueLabel: weekend.label, createdAt });
+
+	const lone = await seed("https://example.org/held/lone?edition=7&page=2");
+	const first = await remove(lone);
+	assert.equal(first.ledger.heldHighlights, true, "the job's row records that the removed article had highlights");
+	assert.deepEqual(await holdOf(lone), { until: first.ledger.expiresAt, url: lone.url }, "the reader's marker keeps the date and the address");
+	assert.equal(timersFor(lone), 1);
+	await release(lone);
+	assert.deepEqual(await notes(lone), ["private note"], "a release before the date keeps the highlights");
+	assert.deepEqual(await holdOf(lone), { until: first.ledger.expiresAt, url: lone.url });
+	later(30);
+	await release(lone);
+	assert.deepEqual(await notes(lone), [], "the expired hold deletes the highlights");
+	assert.deepEqual(await holdOf(lone), none);
+
+	const plain = await seed("https://example.org/held/plain?edition=7", { highlighted: false });
+	const unhighlighted = await remove(plain);
+	assert.equal(unhighlighted.ledger.heldHighlights, undefined);
+	assert.deepEqual(await holdOf(plain), none);
+	assert.equal(timersFor(plain), 0, "an article without highlights books no timer");
+
+	const restored = await seed("https://example.org/held/restored?edition=7");
+	const undone = await remove(restored);
+	assert(await store.restore(undone.header, now()));
+	assert.equal((await finish(undone.job)).header.restoredCount, 1);
+	assert.equal((await get(saves, targetKey(undone.job, restored.key))).heldHighlights, undefined);
+	assert.deepEqual(await notes(restored), ["private note"]);
+	assert.deepEqual(await holdOf(restored), none, "a restore disarms the delete");
+	later(30);
+	await release(restored);
+	assert.deepEqual(await notes(restored), ["private note"], "a restored article keeps its highlights");
+	assert.deepEqual(await holdOf(restored), none);
+
+	for (const { url, origins, origin } of [
+		{ url: "https://example.org/held/dropped-all?edition=7", origins: [undefined] },
+		{ url: "https://example.org/held/dropped-named?edition=7", origins: [weekend], origin: weekend },
+		{ url: "https://uploads.readplace.invalid/" + randomUUID().replaceAll("-", ""), origins: [weekend], origin: weekend },
+	]) {
+		const dropped = await seed(url, { origins });
+		const removal = await remove(dropped, origin);
+		assert(await store.restore(removal.header, now()));
+		assert.equal((await finish(removal.job)).header.restoredCount, 1);
+		assert.deepEqual(await holdOf(dropped), none);
+		await client.send(new DeleteCommand({ TableName: saves, Key: { userId: partition(origin), url: dropped.key } }));
+		later(30);
+		await held.releaseExpired(dropped.marker.url);
+		assert.deepEqual(await notes(dropped), ["private note"], "an undone removal deletes nothing when the restored copy is dropped later");
+	}
+
+	const highlightedLater = await seed("https://example.org/held/highlighted-later?edition=7", { origins: [undefined, weekend], highlighted: false });
+	const beforeHighlight = await remove(highlightedLater, weekend);
+	await highlight(highlightedLater);
+	await remove(highlightedLater);
+	assert(await store.restore(beforeHighlight.header, now()));
+	assert.equal((await finish(beforeHighlight.job)).header.restoredCount, 1);
+	assert.deepEqual(await holdOf(highlightedLater), none, "a restore disarms the delete another removal armed");
+
+	const tracked = await seed("https://example.org/held/tracked?edition=7");
+	await remove(tracked);
+	later(30);
+	const submittedUrl = "https://link.mail.beehiiv.com/ss/c/held-tracked";
+	const bookmark = { submittedUrl, attemptId: "held-tracked", status: "pending" };
+	const trackerSave = { userId: owner, saveTrigger: "manual", provenance: { kind: "web" }, metadata: { title: "Story", siteName: "", excerpt: "", wordCount: 1 },
+		estimatedReadTime: 1, savedAt: now(), requestedAt: now() };
+	await savedStore.saveArticle({ ...trackerSave, url: submittedUrl, bookmark, submission: { userId: owner, saveAttemptId: bookmark.attemptId, url: submittedUrl,
+		provenance: trackerSave.provenance, saveTrigger: "manual", bookmarkCommitted: true } });
+	await release(tracked);
+	await savedStore.saveArticleAsRequested({ ...trackerSave, url: tracked.url, resolvingBookmark: bookmark });
+	assert(await copyIn(tracked));
+	assert.deepEqual(await notes(tracked), ["private note"], "a link still resolving at the date brings its article back with the notes");
+
+	const oldLink = async name => {
+		const submittedUrl = "https://link.mail.beehiiv.com/ss/c/" + name;
+		const bookmark = { submittedUrl, attemptId: name, status: "exhausted" };
+		for (const status of ["pending", "exhausted"]) {
+			await savedStore.saveArticle({ ...trackerSave, url: submittedUrl, bookmark: { ...bookmark, status }, savedAt: now(), requestedAt: now() });
+		}
+		return bookmark;
+	};
+	const unrelatedLink = await oldLink("held-unrelated");
+	later(1);
+	const unblocked = await seed("https://example.org/held/unblocked?edition=7");
+	await remove(unblocked);
+	assert.deepEqual(await savedStore.listUserSavesForUrl({ userId: owner, url: unrelatedLink.submittedUrl }), [{}], "the older link is still waiting for a lookup");
+	later(30);
+	await release(unblocked);
+	assert.deepEqual(await notes(unblocked), [], "a link saved before the removal does not keep the notes");
+	await assert.rejects(savedStore.saveArticleAsRequested({ ...trackerSave, url: unblocked.url, savedAt: new Date(now().getTime() - 31 * DAY),
+		requestedAt: new Date(now().getTime() - 31 * DAY), resolvingBookmark: unrelatedLink }), { name: "ArticlePurgedAfterRequest" }, "a link saved before the removal cannot bring the article back");
+	const neverRemoved = await seed("https://example.org/held/never-removed?edition=7", { origins: [weekend] });
+	await remove(neverRemoved, weekend);
+	later(30);
+	await release(neverRemoved);
+	assert.deepEqual(await notes(neverRemoved), ["private note"], "any unresolved link keeps the notes of an article that was never removed from All");
+	await client.send(new DeleteCommand({ TableName: saves, Key: { userId: owner, url: bookmarkKey(owner, unrelatedLink.submittedUrl) } }));
+
+	const refiled = await oldLink("held-refiled");
+	later(1);
+	const kept = await seed("https://example.org/held/refiled?edition=7");
+	await remove(kept);
+	later(1);
+	const filedAt = now();
+	assert.equal((await savedStore.assignSavedArticleToReadlist({ userId: owner, readlist: weekend.slug, from: DEFAULT_READLIST_SLUG,
+		url: refiled.submittedUrl, savedAt: filedAt })).outcome, "assigned");
+	later(30);
+	await release(kept);
+	await savedStore.saveArticleAsRequested({ ...trackerSave, url: kept.url, savedAt: filedAt, requestedAt: filedAt, resolvingBookmark: refiled });
+	assert(await copyIn(kept));
+	assert.deepEqual(await notes(kept), ["private note"], "an older link filed into a readlist after the removal brings its article back with the notes");
+
+	const askedAgain = { ...await oldLink("held-asked-again"), attemptId: "held-asked-again-2", status: "pending" };
+	later(1);
+	const reopened = await seed("https://example.org/held/asked-again?edition=7");
+	await remove(reopened);
+	later(30);
+	const askedAt = now();
+	await savedStore.saveArticleKeepingPosition({ ...trackerSave, url: askedAgain.submittedUrl, bookmark: askedAgain, savedAt: askedAt, requestedAt: askedAt,
+		submission: { userId: owner, saveAttemptId: askedAgain.attemptId, url: askedAgain.submittedUrl, requestedAt: askedAt.toISOString(),
+			provenance: trackerSave.provenance, saveTrigger: "manual", bookmarkCommitted: true } });
+	await release(reopened);
+	await savedStore.saveArticleAsRequested({ ...trackerSave, url: reopened.url, savedAt: askedAt, requestedAt: askedAt, resolvingBookmark: askedAgain });
+	assert(await copyIn(reopened));
+	assert.deepEqual(await notes(reopened), ["private note"], "an older link asked for again after the removal brings its article back with the notes");
+
+	const exhaust = initExhaustSavedBookmark({ client, userArticlesTableName: saves });
+	const claimLookup = initClaimSavedBookmarkRecovery({ client, userArticlesTableName: saves });
+	const lastLookup = await seed("https://example.org/held/last-lookup?edition=7");
+	await remove(lastLookup);
+	later(20);
+	const lookedUpAt = now();
+	let lookedUp = { submittedUrl: "https://link.mail.beehiiv.com/ss/c/held-last-lookup", attemptId: "held-last-lookup", status: "pending" };
+	await savedStore.saveArticle({ ...trackerSave, url: lookedUp.submittedUrl, bookmark: lookedUp, savedAt: lookedUpAt, requestedAt: lookedUpAt });
+	await exhaust({ userId: owner, url: lookedUp.submittedUrl, attemptId: lookedUp.attemptId });
+	lookedUp = { ...lookedUp, status: "exhausted" };
+	for (const count of [1, 2]) {
+		later(5);
+		const next = { count, claimedAt: now().toISOString() };
+		assert(await claimLookup({ userId: owner, bookmark: lookedUp, next }));
+		lookedUp = { ...lookedUp, recovery: next };
+	}
+	await release(lastLookup);
+	await savedStore.saveArticleAsRequested({ ...trackerSave, url: lastLookup.url, savedAt: lookedUpAt, requestedAt: lookedUpAt, resolvingBookmark: lookedUp });
+	assert(await copyIn(lastLookup));
+	assert.deepEqual(await notes(lastLookup), ["private note"], "a link in its last lookup at the date brings its article back with the notes");
+
+	const again = await seed("https://example.org/held/again?edition=7");
+	await remove(again);
+	later(10);
+	await savedStore.saveArticle({ userId: owner, url: again.url, metadata: { title: "Story", siteName: "", excerpt: "", wordCount: 1 },
+		estimatedReadTime: 1, provenance: { kind: "web" }, saveTrigger: "manual", requestedAt: now(), savedAt: now() });
+	const second = await remove(again);
+	assert.equal(timersFor(again), 2);
+	later(20);
+	await release(again);
+	assert.deepEqual(await notes(again), ["private note"], "the first removal's date keeps highlights the second removal can restore");
+	assert.deepEqual(await holdOf(again), { until: second.ledger.expiresAt, url: again.url });
+	later(10);
+	await release(again);
+	assert.deepEqual(await notes(again), [], "the second removal's date deletes the highlights");
+
+	const shared = await seed("https://example.org/held/shared?edition=7", { origins: [undefined, weekend] });
+	const fromWeekend = await remove(shared, weekend);
+	assert.deepEqual(await holdOf(shared), { until: fromWeekend.ledger.expiresAt, url: shared.url });
+	assert.equal((await get(saves, shared.marker)).removedAt, undefined, "leaving one readlist is not a removal from All");
+	later(30);
+	await release(shared);
+	assert.deepEqual(await notes(shared), ["private note"], "the copy in All keeps the highlights");
+	assert.deepEqual(await holdOf(shared), none);
+
+	const named = await seed("https://example.org/held/named?edition=7", { origins: [weekend] });
+	await remove(named, weekend);
+	assert.equal(timersFor(named), 1);
+	later(30);
+	await release(named);
+	assert.deepEqual(await notes(named), [], "a named readlist's last copy takes the highlights with it");
+
+	for (const origin of [undefined, weekend]) {
+		const upload = await seed("https://uploads.readplace.invalid/" + randomUUID().replaceAll("-", ""), { origins: [origin] });
+		const { ledger } = await remove(upload, origin);
+		assert.equal(timersFor(upload), 1, "an upload with highlights books one timer");
+		const marker = await get(saves, upload.marker);
+		assert.equal(marker.privateReleaseAt, ledger.expiresAt);
+		assert.equal(marker.highlightsHeldUntil, ledger.expiresAt);
+		await release(upload);
+		assert.deepEqual(await notes(upload), ["private note"]);
+		later(30);
+		await release(upload);
+		assert.deepEqual(released.filter(item => item.url === upload.url), [{ userId: owner, url: upload.url }]);
+		assert.deepEqual(await notes(upload), [], "one release deletes the file and its highlights");
+	}
+
+	const pickedAt = now().toISOString();
+	const picked = await seed("https://example.org/held/picked?edition=7", { row: { personalPickedAt: pickedAt, personalUnreadOrderAt: pickedAt,
+		personalScope: personalReadlistPartition(owner, "picked", "unread"), personalOrder: personalReadlistOrder(pickedAt, ReaderArticleHashId.from("https://example.org/held/picked?edition=7")) } });
+	const unpicked = await remove(picked, { slug: HAND_PICKED_SCOPE, label: "Hand Picked" });
+	assert.equal(unpicked.ledger.heldHighlights, undefined);
+	assert.equal((await copyIn(picked)).personalPickedAt, undefined);
+	assert.deepEqual(await holdOf(picked), none);
+	assert.equal(timersFor(picked), 0, "leaving Hand picked holds nothing");
+	assert.deepEqual(await notes(picked), ["private note"]);
+}
+
 async function readEverywhereScenarios({ client, saves, users, articles, store, put, get, setInstant, now }) {
 	const defs = initDynamoDbReadlistDefinitions({ client, userArticlesTableName: saves });
 	const savedStore = initDynamoDbSavedArticleStore({ client, tableName: articles, userArticlesTableName: saves, logger: Logger.from(noopLogger), now });
@@ -560,6 +810,7 @@ async function readEverywhereScenarios({ client, saves, users, articles, store, 
 		client: watched, userArticlesTable: saves, articlesTable: articles, usersTable: users, now,
 		findUserById: async userId => (await get(users, { email: owners.get(userId).email })),
 		listUserSavesForUrl: async () => assert.fail("a bulk read does not look up other saves"),
+		listArticleHighlights: async () => assert.fail("a bulk read does not look up highlights"),
 		publishEvent: async (definition, detail) => { sideEffects.push([definition.detailType, detail]); },
 		schedulePrivateRelease: async (...args) => { sideEffects.push(["private-release", args]); },
 		listReadlistDefinitions: async userId => {

@@ -5,7 +5,7 @@ tldr: "Highlight and Add note appear when text is selected in the reader on the 
 excerpt: "Highlights and notes in the reader, kept on their passage when the article is fetched again."
 slug: "highlights-and-notes-stay-on-their-passage"
 date: "2026-11-09"
-lastModified: "2026-12-25"
+lastModified: "2026-12-26"
 author: "Fayner Brack"
 keywords: "highlights, notes, annotations, reader, recrawl, re-anchoring, markdown, EPUB, account export, MCP tools"
 tags: ["changelog"]
@@ -56,7 +56,7 @@ The markdown copy of an article, which a connected client reads from the reader'
 
 The EPUB downloaded from the reader marks each highlighted passage in the text and ends with the same list. It is the same [EPUB download](/blog/read-your-saved-articles-on-a-kindle-or-kobo?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=post-read-your-saved-articles-on-a-kindle-or-kobo) that goes to a Kindle or a Kobo, now with the marks in it.
 
-The [account export](/export?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=export) lists each article's highlights and notes, with the passage and the note. Highlights and notes are deleted with the article, and with the account.
+The [account export](/export?utm_source=blog-highlights-and-notes-stay-on-their-passage&utm_medium=internal&utm_content=export) lists each article's highlights and notes, with the passage and the note. Highlights and notes are deleted with the article, and with the account. When articles are removed with Bulk Action, they are kept for 30 days so the articles can be restored, and are then deleted unless a readlist still holds the article, or holds a link Readplace has not been able to open yet that may lead to it.
 
 ## list_highlights and create_highlight for a connected assistant
 

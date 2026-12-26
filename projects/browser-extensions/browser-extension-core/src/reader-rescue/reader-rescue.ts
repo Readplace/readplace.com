@@ -2,13 +2,11 @@ import type { Logger } from "@packages/logger";
 import type { CaptureTrigger } from "../reading-list/reading-list.types";
 import type { UploadQueue } from "../upload-queue/upload-queue.types";
 import type { ReaderRescueAnswer } from "./reader-rescue-message.types";
-import type { RescueAttempts } from "./rescue-attempts";
 import type { RescueCapture } from "./rescue-capture";
 
 type RescueRequest = { url: string; articleId: string; trigger: CaptureTrigger; openerTabId?: number };
 
 export function initReaderRescue(deps: {
-	attempts: RescueAttempts;
 	capture: RescueCapture;
 	enqueueCaptured: UploadQueue["enqueueCaptured"];
 	tellOpenerNothingCopied: (params: { articleId: string; trigger: CaptureTrigger; openerTabId: number }) => Promise<unknown>;
@@ -45,8 +43,8 @@ export function initReaderRescue(deps: {
 	}
 
 	return async (request) => {
-		if (request.trigger === "automatic" && (await deps.attempts.claim(request.articleId)) === "repeat") {
-			return { answer: { outcome: "skipped", reason: "already-attempted" }, completion: Promise.resolve() };
+		if (request.trigger === "automatic") {
+			return { answer: { outcome: "skipped", reason: "tap-required" }, completion: Promise.resolve() };
 		}
 		return { answer: { outcome: "started" }, completion: rescue(request) };
 	};

@@ -12,7 +12,6 @@ const ARTICLE_CONTENT: TabContent = {
 
 function createHarness(
 	options: {
-		claim?: "first" | "repeat";
 		capture?: () => Promise<RescueCaptureResult>;
 		tellOpener?: () => Promise<unknown>;
 	} = {},
@@ -24,12 +23,6 @@ function createHarness(
 	const debugs: string[] = [];
 
 	const rescue = initReaderRescue({
-		attempts: {
-			claim: async (articleId) => {
-				events.push(`claim ${articleId}`);
-				return options.claim ?? "first";
-			},
-		},
 		capture: async ({ url, openerTabId }) => {
 			events.push(`capture ${url} beside ${openerTabId}`);
 			return options.capture ? options.capture() : { kind: "captured", content: ARTICLE_CONTENT, title: "The article" };
@@ -54,7 +47,7 @@ function createHarness(
 }
 
 describe("initReaderRescue", () => {
-	it("an automatic rescue claims the article id before the tab opens", async () => {
+	it("a browser extension copies a page only on a tap: an automatic request opens no tab and uploads nothing", async () => {
 		const harness = createHarness();
 
 		const { answer, completion } = await harness.rescue({
@@ -65,46 +58,24 @@ describe("initReaderRescue", () => {
 		});
 		await completion;
 
-		assert.deepEqual(answer, { outcome: "started" });
-		assert.deepEqual(harness.events, ["claim article-1", `capture ${ARTICLE_URL} beside 7`, `enqueue ${ARTICLE_URL}`]);
+		assert.deepEqual(answer, { outcome: "skipped", reason: "tap-required" });
+		assert.deepEqual(harness.events, []);
 	});
 
-	it("a repeated automatic rescue of the same article id is skipped without opening a tab", async () => {
-		const harness = createHarness({ claim: "repeat" });
-
-		const { answer, completion } = await harness.rescue({
-			url: ARTICLE_URL,
-			articleId: "article-1",
-			trigger: "automatic",
-		});
-		await completion;
-
-		assert.deepEqual(answer, { outcome: "skipped", reason: "already-attempted" });
-		assert.deepEqual(harness.events, ["claim article-1"]);
-	});
-
-	it("a manual rescue ignores the memory", async () => {
-		const harness = createHarness({ claim: "repeat" });
+	it("a tap copies the page beside the opener tab and enqueues it as manual", async () => {
+		const harness = createHarness();
 
 		const { answer, completion } = await harness.rescue({
 			url: ARTICLE_URL,
 			articleId: "article-1",
 			trigger: "manual",
+			openerTabId: 7,
 		});
 		await completion;
 
 		assert.deepEqual(answer, { outcome: "started" });
-		assert.deepEqual(harness.events, [`capture ${ARTICLE_URL} beside undefined`, `enqueue ${ARTICLE_URL}`]);
-	});
-
-	it("a captured page is enqueued with its trigger", async () => {
-		const harness = createHarness();
-
-		await (await harness.rescue({ url: ARTICLE_URL, articleId: "article-1", trigger: "automatic" })).completion;
-		await (await harness.rescue({ url: ARTICLE_URL, articleId: "article-1", trigger: "manual" })).completion;
-
+		assert.deepEqual(harness.events, [`capture ${ARTICLE_URL} beside 7`, `enqueue ${ARTICLE_URL}`]);
 		assert.deepEqual(harness.enqueued, [
-			{ url: ARTICLE_URL, title: "The article", content: ARTICLE_CONTENT, trigger: "automatic" },
 			{ url: ARTICLE_URL, title: "The article", content: ARTICLE_CONTENT, trigger: "manual" },
 		]);
 	});
@@ -112,7 +83,7 @@ describe("initReaderRescue", () => {
 	it("a refused capture enqueues nothing and resolves completion", async () => {
 		const harness = createHarness({ capture: async () => ({ kind: "no-capture", reason: "blocked-status" }) });
 
-		const { completion } = await harness.rescue({ url: ARTICLE_URL, articleId: "article-1", trigger: "automatic" });
+		const { completion } = await harness.rescue({ url: ARTICLE_URL, articleId: "article-1", trigger: "manual" });
 		await completion;
 
 		assert.deepEqual(harness.enqueued, []);
@@ -129,7 +100,7 @@ describe("initReaderRescue", () => {
 		const { answer, completion } = await harness.rescue({
 			url: ARTICLE_URL,
 			articleId: "article-1",
-			trigger: "automatic",
+			trigger: "manual",
 		});
 		await completion;
 
@@ -165,20 +136,6 @@ describe("initReaderRescue", () => {
 		assert.deepEqual(harness.events, [
 			`capture ${ARTICLE_URL} beside 7`,
 			"tell tab 7 nothing was copied for article-1 (manual)",
-		]);
-	});
-
-	it("the opener tab hears which trigger's rescue copied nothing", async () => {
-		const harness = createHarness({ capture: async () => ({ kind: "no-capture", reason: "blocked-status" }) });
-
-		await (
-			await harness.rescue({ url: ARTICLE_URL, articleId: "article-1", trigger: "automatic", openerTabId: 7 })
-		).completion;
-
-		assert.deepEqual(harness.events, [
-			"claim article-1",
-			`capture ${ARTICLE_URL} beside 7`,
-			"tell tab 7 nothing was copied for article-1 (automatic)",
 		]);
 	});
 

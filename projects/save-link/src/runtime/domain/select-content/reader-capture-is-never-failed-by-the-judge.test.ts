@@ -45,6 +45,13 @@ const blankCanonical = (url: string): Article => ({
 	contentSelection: { revision: 1, tier: "tier-1", candidateId: blankLiveCanonical(url).metadata.id },
 });
 const legacyBlankCanonical = (url: string): Article => ({ ...blankCanonical(url), contentSelection: { tier: "tier-1" } });
+const removedCopy = (url: string) => candidate({ tier: "tier-0", url, wordCount: 6, attemptId: EARLIER_ATTEMPT, html: "<p>The copy the reader took back.</p>", evaluationHtml: "<html><body><p>The copy the reader took back.</p></body></html>" });
+const failedNamingRemovedCopy = (url: string): Article => ({
+	...FIRST_SAVE, url,
+	freshness: { contentFetchedAt: NOW, canonicalContentHash: computeCanonicalContentHash(removedCopy(url).html) },
+	crawl: { kind: "failed", reason: { kind: "not-found", httpStatus: 404 } }, summary: { kind: "skipped", reason: "crawl-failed" },
+	contentSelection: { revision: 2, tier: "tier-0", candidateId: removedCopy(url).metadata.id, revokedCandidateIds: [removedCopy(url).metadata.id] },
+});
 
 function event(detail: unknown): SQSEvent {
 	return { Records: [{ messageId: "message-0", receiptHandle: "receipt", body: JSON.stringify({ detail }), attributes: { ApproximateReceiveCount: "1", SentTimestamp: "1", SenderId: "sender", ApproximateFirstReceiveTimestamp: "1" }, messageAttributes: {}, md5OfBody: "", eventSource: "aws:sqs", eventSourceARN: "arn:aws:sqs:ap-southeast-2:123:test", awsRegion: "ap-southeast-2" }] };
@@ -59,6 +66,7 @@ const ARTICLE_STATES = [
 	{ state: "an article whose blank committed canonical is no longer listed", article: blankCanonical, canonicalContent: { content: "" }, canonical: (_url: string) => [], judgedBesideFresh: 0 },
 	{ state: "an article whose blank committed canonical is still listed", article: blankCanonical, canonicalContent: { content: "" }, canonical: (url: string) => [blankLiveCanonical(url)], judgedBesideFresh: 1 },
 	{ state: "a legacy article whose stored body is the blank canonical", article: legacyBlankCanonical, canonicalContent: { content: "" }, canonical: (_url: string) => [], judgedBesideFresh: 1 },
+	{ state: "a failed article that still names a removed copy", article: failedNamingRemovedCopy, canonicalContent: undefined, canonical: (url: string) => [removedCopy(url)], judgedBesideFresh: 0 },
 ];
 
 const PRODUCERS = [

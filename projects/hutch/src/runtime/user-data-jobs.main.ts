@@ -353,6 +353,7 @@ const bulkWorker = initBulkWorker({
 			findReadlistArticleById: articleStore.findReadlistArticleById, findArticleById: articleStore.findArticleById }),
 		execute: initBulkExecution({ client: dynamoClient, userArticlesTable: env.DYNAMODB_USER_ARTICLES_TABLE, articlesTable: env.DYNAMODB_ARTICLES_TABLE,
 			usersTable: env.DYNAMODB_USERS_TABLE, findUserById: auth.findUserById, listUserSavesForUrl: articleStore.listUserSavesForUrl,
+			listArticleHighlights: highlights.listArticleHighlights,
 			listReadlistDefinitions: readlistDefinitions.listReadlistDefinitions, publishEvent, now,
 			schedulePrivateRelease: initScheduleHeldUpload({ client: schedulerClient, group: env.TRIAL_SCHEDULER_GROUP_NAME,
 				roleArn: env.TRIAL_SCHEDULER_ROLE_ARN, eventBusArn: env.EVENT_BUS_ARN, now, publishEvent }),

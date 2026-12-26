@@ -45,6 +45,13 @@ describe("toCanonicalArticleUrl", () => {
 		);
 	});
 
+	it("gives a FlipHTML5 book one identity from its page-image viewer and its public page", () => {
+		const viewer = "https://online.fliphtml5.com/abcde/fghi/";
+		const book = "https://fliphtml5.com/abcde/fghi/";
+		assert.equal(toCanonicalArticleUrl(viewer), book);
+		assert.equal(canonicalIdentityOf(viewer), canonicalIdentityOf(book));
+	});
+
 	it("saves the comment button link of a Substack email as the post", () => {
 		assert.equal(
 			toCanonicalArticleUrl(

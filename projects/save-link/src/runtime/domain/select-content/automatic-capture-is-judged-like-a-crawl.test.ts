@@ -57,6 +57,15 @@ function articleHolding(canonical: VerifiedTierSource): Article {
 	};
 }
 
+function failedArticleNamingRemovedCopy(): Article {
+	const removed = candidate({ tier: "tier-0", attemptId: EARLIER_SAVE, wordCount: 7, html: "<p>The copy the reader took back.</p>" });
+	return {
+		...failedArticle(),
+		freshness: { contentFetchedAt: NOW, canonicalContentHash: computeCanonicalContentHash(removed.html) },
+		contentSelection: { revision: 2, tier: "tier-0", candidateId: removed.metadata.id, revokedCandidateIds: [removed.metadata.id] },
+	};
+}
+
 function event(detail: unknown): SQSEvent {
 	return { Records: [{ messageId: "message-0", receiptHandle: "receipt", body: JSON.stringify({ detail }), attributes: { ApproximateReceiveCount: "1", SentTimestamp: "1", SenderId: "sender", ApproximateFirstReceiveTimestamp: "1" }, messageAttributes: {}, md5OfBody: "", eventSource: "aws:sqs", eventSourceARN: "arn:aws:sqs:ap-southeast-2:123:test", awsRegion: "ap-southeast-2" }] };
 }
@@ -95,6 +104,7 @@ type Outcome = "marked unreadable" | "promoted" | "passed over for the canonical
 const COMPANIONS = [
 	{ companions: "alone", holdsContent: false, article: failedArticle, others: (): VerifiedTierSource[] => [] },
 	{ companions: "with the failed crawl's 403 page", holdsContent: false, article: failedArticle, others: () => [candidate({ tier: "tier-1", attemptId: FAILED_CRAWL, httpStatus: 403, wordCount: 4, html: "<p>Verify you are human</p>" })] },
+	{ companions: "alone on a row that still names a removed copy", holdsContent: false, article: failedArticleNamingRemovedCopy, others: (): VerifiedTierSource[] => [] },
 	{ companions: "with committed content present", holdsContent: true, article: () => articleHolding(committedCanonical()), others: () => [committedCanonical()] },
 ];
 

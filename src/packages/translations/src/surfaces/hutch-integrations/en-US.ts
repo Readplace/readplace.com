@@ -656,7 +656,7 @@ export const enUS = {
 			readTimestamps: "Read timestamps",
 			wordCounts: "Word counts and estimated read times",
 			highlights: "Highlights and notes, with the passage and your note",
-			highlightsDeleted: "Highlights and notes are deleted with the article, and with your account.",
+			highlightsDeleted: "Highlights and notes are deleted with the article, and with your account. When you remove articles with Bulk Action, they are kept for 30 days so you can restore the articles, and are then deleted unless one of your readlists holds the article, or holds a link Readplace has not been able to open yet that may lead to it.",
 		},
 		format: {
 			title: "Format",
@@ -755,7 +755,7 @@ export const enUS = {
 			title: "Readplace in Obsidian",
 			lead: "Syncs the articles you save into your Obsidian vault as Markdown notes.",
 			cta: "Add Readplace to Obsidian",
-			setup: "On desktop, install and enable Readplace from Community plugins. In Settings → Readplace, sign in, approve the connection in your browser, then choose Return to Obsidian and run Sync now.",
+			setup: "Install and enable Readplace from Community plugins. In Settings → Readplace, sign in, approve the connection in your browser, then choose Return to Obsidian and run Sync now.",
 		},
 		meta: {
 			title: "Install Readplace — Browser, Phone, AI & Obsidian",

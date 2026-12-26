@@ -242,16 +242,16 @@ describe("the Siren saved-state lookup for one url", () => {
 	});
 });
 
-describe("a capture-capable viewer leaves a blocked row to the device", () => {
-	it("publishes nothing when the extension's alive cookie is present", async () => {
+describe("a blocked row is claimed for a web page and left to the device for an app's or extension's Siren read", () => {
+	it("claims the blocked row for a browser that has the extension, which copies only on a tap", async () => {
 		const url = "https://example.com/edge-blocked";
 		const { agent, fail, commandsFor } = await readerWithSaves([url]);
 		await fail(url, EDGE_BLOCK);
 
 		const card = cardFor((await agent.get("/queue").set("Cookie", `${ALIVE_COOKIE_NAME}=${ALIVE_COOKIE_VALUE}`)).text, url);
 
-		expect(card.getAttribute("data-card-status")).not.toBe("pending");
-		expect(commandsFor(url)).toEqual([]);
+		expect(card.getAttribute("data-card-status")).toBe("pending");
+		expect(commandsFor(url)).toEqual([expect.objectContaining({ surface: "readlist-html" })]);
 	});
 
 	it.each<BuiltInOAuthClientId>(["hutch-firefox-extension", "ios-app"])("publishes nothing for a Siren read from %s", async (clientId) => {

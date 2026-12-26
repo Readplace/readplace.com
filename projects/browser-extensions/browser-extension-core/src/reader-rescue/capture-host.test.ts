@@ -100,8 +100,8 @@ describe("initCaptureHost", () => {
 		assert.equal(harness.announcements(), 1);
 	});
 
-	it("reveals the capture control as the retry, without announcing, when this device already tried the article", async () => {
-		const harness = createHarness(async () => ({ outcome: "skipped", reason: "already-attempted" }));
+	it("reveals the capture control, without announcing, when a page change is answered tap-required", async () => {
+		const harness = createHarness(async () => ({ outcome: "skipped", reason: "tap-required" }));
 		harness.elements.push(OFFERED_NOTICE);
 
 		await harness.host.pageChanged();
@@ -110,7 +110,7 @@ describe("initCaptureHost", () => {
 		assert.equal(harness.announcements(), 0);
 	});
 
-	it("keeps the capture control hidden and announces nothing while the extension is signed out", async () => {
+	it("keeps the capture control hidden and announces nothing when a page change is answered not-logged-in", async () => {
 		const harness = createHarness(async () => ({ outcome: "skipped", reason: "not-logged-in" }));
 		harness.elements.push(OFFERED_NOTICE);
 
@@ -196,7 +196,7 @@ describe("initCaptureHost", () => {
 	});
 
 	it("awaits no automatic rescue the background did not start", async () => {
-		const harness = createHarness(async () => ({ outcome: "skipped", reason: "already-attempted" }));
+		const harness = createHarness(async () => ({ outcome: "skipped", reason: "tap-required" }));
 		harness.elements.push(OFFERED_NOTICE);
 		await harness.host.pageChanged();
 

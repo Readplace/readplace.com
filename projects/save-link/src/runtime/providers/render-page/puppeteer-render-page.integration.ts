@@ -4,12 +4,15 @@ import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import chromium from "@sparticuz/chromium";
 import { activateCoverageRules, initArticleCoverageRules, initReadabilityParser, readabilityAdditions } from "@packages/article-parser";
-import { ALL_COVERAGE_RULES_OFF } from "@packages/domain/article";
+import { defaultResolveAll, type IsBlockedAddress, type ResolveAll } from "@packages/crawl-article";
+import { ALL_COVERAGE_RULES_OFF, isBlockedIpAddress } from "@packages/domain/article";
+import { consoleLogger, Logger, noopLogger } from "@packages/logger";
 import { isBotCheck } from "./bot-check";
 import { classifyRenderedDocument } from "./classify-rendered-document";
-import { initPuppeteerRenderPage } from "./puppeteer-render-page";
+import { initStartDirectRoute } from "./direct-route";
+import { initPuppeteerRenderPage, type RenderBrowserLaunch } from "./puppeteer-render-page";
 import type { RenderOutcome, RenderProxy } from "../../domain/render-crawl/render-page.types";
-import { type CreateRenderRequestFilter, initRenderRequestFilter, type RejectRenderRequest } from "./render-request-filter";
+import { type CreateRenderRequestFilter, initRejectRenderRequest, initRenderRequestFilter, type RejectRenderRequest } from "./render-request-filter";
 import { withholdRuntimeEnable } from "./withhold-runtime-enable";
 
 const PROXY_USERNAME = "render-zone-user";
@@ -24,12 +27,12 @@ const NAVIGATION_TIMEOUT_MILLISECONDS = 30_000;
 const testOnlyLoopbackAllowed: RejectRenderRequest = async ({ resourceType, onBotCheck }) =>
 	TEST_ONLY_SKIPPED_TYPES.has(resourceType) && !(await onBotCheck()) ? "type" : undefined;
 
-function listen(server: Server): Promise<number> {
+function listen(server: Server, address = "127.0.0.1"): Promise<number> {
 	return new Promise((resolve) => {
-		server.listen(0, "127.0.0.1", () => {
-			const address = server.address();
-			assert(address !== null && typeof address === "object", "a listening server has an address");
-			resolve((address satisfies AddressInfo).port);
+		server.listen(0, address, () => {
+			const listening = server.address();
+			assert(listening !== null && typeof listening === "object", "a listening server has an address");
+			resolve((listening satisfies AddressInfo).port);
 		});
 	});
 }
@@ -153,6 +156,12 @@ function articleDisplay(outcome: RenderOutcome): string | undefined {
 
 const packagedChromeAvailable = process.platform === "linux";
 
+const preparePackagedLaunch = async (): Promise<RenderBrowserLaunch> => ({
+	options: { executablePath: await chromium.executablePath(), headless: "shell" },
+	args: chromium.args.filter((arg) => arg !== "--disable-web-security"),
+	release: () => undefined,
+});
+
 describe("puppeteer render page through a Web Unlocker proxy", { skip: packagedChromeAvailable ? false : "the packaged @sparticuz/chromium binary runs on Linux only" }, () => {
 	const proxied: string[] = [];
 	const articleServer = createServer();
@@ -176,11 +185,8 @@ describe("puppeteer render page through a Web Unlocker proxy", { skip: packagedC
 	const renderThrough = async (createRenderRequestFilter: CreateRenderRequestFilter, path: string) => {
 		proxied.length = 0;
 		const renderPage = initPuppeteerRenderPage({
-			prepareLaunch: async () => ({
-				options: { executablePath: await chromium.executablePath(), headless: "shell" },
-				args: [...chromium.args.filter((arg) => arg !== "--disable-web-security"), "--proxy-bypass-list=<-loopback>"],
-				release: () => undefined,
-			}),
+			prepareLaunch: preparePackagedLaunch,
+			startDirectRoute: initStartDirectRoute({ resolve: defaultResolveAll, isBlocked: isBlockedIpAddress, logger: consoleLogger }),
 			adaptTransport: withholdRuntimeEnable,
 			isBotCheck,
 			createRenderRequestFilter,
@@ -242,4 +248,77 @@ describe("puppeteer render page through a Web Unlocker proxy", { skip: packagedC
 			assert(Date.now() - started < NAVIGATION_TIMEOUT_MILLISECONDS, "the render ended when the page stopped loading");
 		});
 	}
+});
+
+describe("puppeteer render page on a direct render", { skip: packagedChromeAvailable ? false : "the packaged @sparticuz/chromium binary runs on Linux only" }, () => {
+	const renderDirect = (deps: { resolve: ResolveAll; isBlocked: IsBlockedAddress; logger: Logger }) =>
+		initPuppeteerRenderPage({
+			prepareLaunch: preparePackagedLaunch,
+			startDirectRoute: initStartDirectRoute(deps),
+			adaptTransport: (transport) => transport,
+			isBotCheck: () => false,
+			createRenderRequestFilter: initRenderRequestFilter({
+				rejectRenderRequest: initRejectRenderRequest({ ...deps, unreadContent: TEST_ONLY_SKIPPED_TYPES }),
+				maxResourceHostBuckets: 100,
+			}),
+			classifyRenderedDocument,
+		});
+
+	it("connects only to an address that was checked", async () => {
+		const requests: string[] = [];
+		const internalServer = createServer((request, response) => {
+			requests.push(String(request.url));
+			response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><article><p>${ARTICLE_MARKER}</p><p>${FILLER}</p></article>`);
+		});
+		const port = await listen(internalServer);
+		const answers = ["93.184.216.34"];
+		const connectionsNotOpened: unknown[] = [];
+		const renderPage = renderDirect({
+			resolve: (_hostname, _options, callback) => callback(null, [{ address: answers.shift() ?? "127.0.0.1", family: 4 }]),
+			isBlocked: isBlockedIpAddress,
+			logger: Logger.from({ ...noopLogger, info: (_message, details) => connectionsNotOpened.push(details) }),
+		});
+
+		const outcome = await renderPage({ url: `http://moved.localhost:${port}/story`, egress: { kind: "direct" }, navigationTimeoutMilliseconds: NAVIGATION_TIMEOUT_MILLISECONDS });
+		await close(internalServer);
+
+		assert.deepEqual({ kind: outcome.kind, requests }, { kind: "failed", requests: [] });
+		assert.partialDeepStrictEqual(connectionsNotOpened, [{ host: "moved.localhost", port, code: "EBLOCKEDADDRESS" }]);
+	});
+
+	it("renders a page and holds its WebSocket", async () => {
+		const upgrades: string[] = [];
+		const internalServer = createServer();
+		internalServer.on("upgrade", (request, socket) => {
+			upgrades.push(String(request.url));
+			socket.destroy();
+		});
+		const internalPort = await listen(internalServer, "127.0.0.2");
+		const pageServer = createServer((_request, response) => {
+			response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html>
+<html>
+<head><title>Night ferry kept</title><script>new WebSocket("ws://127.0.0.2:${internalPort}/");</script></head>
+<body><article><h1>Night ferry kept</h1><p>${ARTICLE_MARKER}</p><p>${FILLER}</p></article></body>
+</html>`);
+		});
+		const url = `http://page.localhost:${await listen(pageServer)}/`;
+		const namesAsked: string[] = [];
+		const connectionsNotOpened: unknown[] = [];
+		const renderPage = renderDirect({
+			resolve: (hostname, _options, callback) => {
+				namesAsked.push(hostname);
+				callback(null, [{ address: "127.0.0.1", family: 4 }]);
+			},
+			isBlocked: (address) => address === "127.0.0.2",
+			logger: Logger.from({ ...noopLogger, info: (_message, details) => connectionsNotOpened.push(details) }),
+		});
+
+		const outcome = await renderPage({ url, egress: { kind: "direct" }, navigationTimeoutMilliseconds: NAVIGATION_TIMEOUT_MILLISECONDS });
+		await Promise.all([close(pageServer), close(internalServer)]);
+
+		assert(extractedText(outcome, url).includes(ARTICLE_MARKER), "the page itself is rendered");
+		assert(namesAsked.includes("page.localhost"), "the page's own host was looked up");
+		assert.deepEqual(upgrades, []);
+		assert.partialDeepStrictEqual(connectionsNotOpened, [{ host: "127.0.0.2", port: internalPort, code: "EBLOCKEDADDRESS" }]);
+	});
 });

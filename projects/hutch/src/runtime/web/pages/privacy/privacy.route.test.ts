@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import request from "supertest";
+import { ERRORS_LOG_GROUP_RETENTION_DAYS } from "../../../observability/events";
 import { useTestServer } from "../../../test-app";
 import {
 	TEST_APP_ORIGIN,
@@ -58,6 +59,15 @@ describe("GET /privacy", () => {
 		]);
 	});
 
+	it("says what a use from mainland China records and what it is kept for", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		const doc = new JSDOM(response.text).window.document;
+		const items = Array.from(doc.querySelectorAll("li"), (item) => item.textContent);
+		expect(items).toContain("Mainland China use: the date and time Readplace first recorded your signed-in account being used from a network address in mainland China, or from the iOS app on a device whose App Store is set to mainland China. Readplace keeps it so that the emails it sends on its own about your saved or suggested articles leave out text written by an AI model. No city or network address is stored with it. It is deleted with your account.");
+	});
+
 	it("covers the iOS and Android apps and what they send", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
@@ -89,7 +99,7 @@ describe("GET /privacy", () => {
 		const section = new JSDOM(response.text).window.document.querySelector("#ad-measurement");
 		assert(section, "the privacy page must carry the ad-measurement anchor");
 		expect(Array.from(section.querySelectorAll("p"), (p) => p.textContent)).toEqual([
-			"We share data through Meta’s server-side Conversions API to run ads only if the first Readplace page you visit in this browser is an article-to-EPUB page.",
+			"Readplace shares data through Meta’s server-side Conversions API to run ads only if you are in Australia and the first Readplace page you visit in this browser is the article-to-EPUB converter or the EPUB guide. Readplace may report that visit, and for up to 7 days after it may also tell Meta when your EPUB is ready, when you download it, when you create an account, and each time you open a Readplace page while signed out, but not which page. Each report includes your IP address, your browser’s user agent and, if you arrived from one of these ads, its click ID. It never includes your email address, the links you paste or the articles you read.",
 		]);
 		expect(section.querySelector("form, button")).toBeNull();
 		expect(response.headers["cache-control"]).toContain("no-store");
@@ -134,11 +144,36 @@ describe("GET /privacy", () => {
 		expect(response.text).toContain("Readplace is not directed at children under 13 and does not knowingly collect their personal information. When the Readplace app runs on a device whose app store reports that its user is under 13, Readplace signs that account out everywhere, stops it from using Readplace, and emails the account holder. Unless the holder confirms within 30 days that they are 13 or over, the account and its data are deleted. Readplace keeps a record that an account was paused for this reason until the account is unlocked or deleted.");
 	});
 
+	it("says that other readers can be shown a page a reader sends, and that one can be sent when an article is opened", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		expect(response.text).toContain("Other readers who save or open the same link can be shown that copy of the page or PDF, even if you could open it only because you were signed in to the site.");
+		expect(response.text).toContain("when you open an article Readplace couldn’t get a readable copy of, the browser extension or app can load that page on your device and send Readplace a copy without asking first. If you’re signed in to that site, the copy can be the page as you see it signed in. Other readers who save or open the same link can be shown that copy too.");
+	});
+
+	it("says that usage events and connected-assistant records carry the account id and outlast the account", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		expect(response.text).toContain("It uses this only to see which assistants work and where they fail. These records carry your account id and are kept indefinitely, like the usage events below.");
+		expect(response.text).toContain("Usage events, which carry a visitor id, your account id once you’re signed in, and a hashed email rather than your address, are kept indefinitely.");
+		expect(response.text).toContain("Usage events and records of calls from connected assistants are kept. Both carry your account id, and usage events carry a hashed email rather than your address. Some usage events also carry a code for an article that you, or an assistant you connected, opened or marked as read, so that part of your reading history is kept. When you open an article at a readplace.com/view address, the usage event keeps that address with your visitor id. If that was the first Readplace page you opened in that browser and you signed up within 30 days, the sign-up event keeps the address with your account id too.");
+	});
+
+	it("says that error records are kept for as long as the errors log group keeps them", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		expect(response.text).toContain(`Server logs are kept for 30 days, error records for ${ERRORS_LOG_GROUP_RETENTION_DAYS} days, app sign-in diagnostics for a year,`);
+		expect(response.text).toContain(`Server logs are kept for up to 30 days, error records for up to ${ERRORS_LOG_GROUP_RETENTION_DAYS} days and app sign-in diagnostics for up to a year after deletion.`);
+	});
+
 	it("carries the date of its latest change", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("Last updated: 24 December 2026");
+		expect(response.text).toContain("Last updated: 26 December 2026");
 	});
 
 	it("lists a file a signed-in reader uploads among the data Readplace collects", async () => {
@@ -267,6 +302,7 @@ describe("GET /privacy", () => {
 		const response = await request(server).get("/privacy");
 
 		expect(response.text).toContain("along with your saved list, your highlights and notes, and your reading history");
+		expect(response.text).toContain('What is kept is listed under <a href="#delete-account">Deleting your account</a>.');
 	});
 
 	it("lists highlights and notes among the data Readplace collects", async () => {
@@ -284,7 +320,7 @@ describe("GET /privacy", () => {
 
 		const doc = new JSDOM(response.text).window.document;
 		const retention = Array.from(doc.querySelectorAll("p"), (p) => p.textContent).find((text) => text?.startsWith("Readplace keeps your account and saved articles"));
-		expect(retention).toContain("Highlights and notes are deleted with the article, and with your account. So are the subject, sender, arrival time and receiving address Readplace keeps for an article saved from an email.");
+		expect(retention).toContain("Highlights and notes are deleted with the article, and with your account. So are the subject, sender, arrival time and receiving address Readplace keeps for an article saved from an email. When you remove articles with Bulk Action, Readplace keeps these for 30 days so you can restore the articles. It then deletes them, unless at that time one of your readlists holds the article, or holds a link Readplace has not been able to open yet that may lead to it.");
 	});
 
 	it("says the export carries highlights and notes", async () => {

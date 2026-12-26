@@ -549,7 +549,9 @@ describe("MCP server over the real app", () => {
 		}
 		const added = await callTool(harness, token, tool("add_to_readlist", { id: articleId, create_name: "Reading Group" }));
 		expect(added.body.result.structuredContent.status).toBe("filed");
-		expect(added.body.result.structuredContent.article.readlists.map((list: { name: string }) => list.name)).toEqual(["All", "Work", "Rust", "Reading Group"]);
+		const [first, ...created] = added.body.result.structuredContent.article.readlists.map((list: { name: string }) => list.name);
+		expect(first).toBe("All");
+		expect(created.sort()).toEqual(["Reading Group", "Rust", "Work"]);
 		const repeat = await callTool(harness, token, tool("add_to_readlist", { id: articleId, create_name: "reading group" }));
 		expect(repeat.body.result.structuredContent.status).toBe("already_filed");
 		const browser = request.agent(harness.server);

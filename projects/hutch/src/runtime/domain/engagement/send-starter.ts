@@ -20,7 +20,14 @@ import type {
 	ListUserSavesForUrl,
 	ReadArticleContent,
 } from "@packages/provider-contracts/article-store";
-import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, ReaderArticleHashId, type Viewer, viewerFor } from "@packages/domain/article";
+import {
+	type GeneratedContentAccess,
+	ReaderArticleHashId,
+	type Viewer,
+	generatedContentAccessForRecipient,
+	isReadyOrWithheld,
+	viewerFor,
+} from "@packages/domain/article";
 import type { FindGeneratedSummary } from "@packages/provider-contracts/article-summary";
 import type { FindReaderReadyEmailState } from "@packages/provider-contracts/reader-ready-state";
 import type { EmailAttachment, SendEmail } from "@packages/provider-contracts/email";
@@ -96,12 +103,17 @@ export function initSendStarter(deps: {
 		itemCount?: number;
 	}) => void;
 }): (userId: UserId) => Promise<boolean> {
-	const chaptersFor = (urls: readonly string[], viewer: Viewer): Promise<BookChapter[]> =>
+	const chaptersFor = (input: {
+		urls: readonly string[];
+		viewer: Viewer;
+		generatedContent: GeneratedContentAccess;
+	}): Promise<BookChapter[]> =>
 		Promise.all(
-			urls.map(async (url) => {
+			input.urls.map(async (url) => {
+				const { viewer, generatedContent } = input;
 				const [article, summary, stored] = await Promise.all([
 					deps.findArticleByUrl(url),
-					deps.findGeneratedSummary({ url, viewer, generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST }),
+					deps.findGeneratedSummary({ url, viewer, generatedContent }),
 					deps.readArticleContent({ url, viewer }),
 				]);
 				assert(article, `a claimed starter pick is a stored article: ${url}`);
@@ -109,7 +121,13 @@ export function initSendStarter(deps: {
 				return bookChapterOf({ article, summary, contentHtml: stored.body });
 			}),
 		);
-	const bookFor = async (input: { pack: StarterPack; message: FrozenStarterMessage; userId: UserId; locale: SupportedLocale }) => {
+	const bookFor = async (input: {
+		pack: StarterPack;
+		message: FrozenStarterMessage;
+		userId: UserId;
+		locale: SupportedLocale;
+		generatedContent: GeneratedContentAccess;
+	}) => {
 		const { articleUrls, firstAttemptAt } = input.pack;
 		assert(articleUrls, "a claimed starter pack records the articles it lists");
 		assert(firstAttemptAt, "a claimed starter pack records its first attempt");
@@ -117,7 +135,11 @@ export function initSendStarter(deps: {
 			subject: input.message.subject,
 			sendId: input.message.idempotencyKey,
 			sentAt: new Date(firstAttemptAt),
-			chapters: await chaptersFor(articleUrls, viewerFor(input.userId)),
+			chapters: await chaptersFor({
+				urls: articleUrls,
+				viewer: viewerFor(input.userId),
+				generatedContent: input.generatedContent,
+			}),
 			locale: input.locale,
 		});
 	};
@@ -174,6 +196,15 @@ export function initSendStarter(deps: {
 			return true;
 		}
 		const recipientLocale = emailLocaleOf(recipient);
+		const generatedContent = generatedContentAccessForRecipient(recipient);
+		const setStoredMessageAside = async (): Promise<true> => {
+			const reason = "stored-message-set-aside";
+			if (await deps.state.markStarterEmailReview({ userId, reason })) {
+				deps.emit({ userId, campaignId: pack.campaignId, event: "failure", reason });
+			}
+			return true;
+		};
+		if (message !== undefined && generatedContent === "withheld") return setStoredMessageAside();
 		if (message === undefined) {
 			const latestDigest = Math.max(
 				slot.lastSentAt?.getTime() ?? Number.NEGATIVE_INFINITY,
@@ -189,14 +220,14 @@ export function initSendStarter(deps: {
 			for (const pick of pack.picks) {
 				const [article, summary, memberships, stored] = await Promise.all([
 					deps.findArticleByUrl(pick.url),
-					deps.findGeneratedSummary({ url: pick.url, viewer: viewerFor(userId), generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST }),
+					deps.findGeneratedSummary({ url: pick.url, viewer: viewerFor(userId), generatedContent }),
 					deps.listUserSavesForUrl({ userId, url: pick.url }),
 					deps.readArticleContent({ url: pick.url, viewer: viewerFor(userId) }),
 				]);
 				if (
 					article?.purgedAt !== undefined ||
 					article?.readerAvailableAt === undefined ||
-					summary?.status !== "ready" ||
+					!isReadyOrWithheld(summary) ||
 					stored.kind !== "article"
 				) {
 					continue;
@@ -280,13 +311,14 @@ export function initSendStarter(deps: {
 				articleUrls: chapters.map((chapter) => chapter.articleUrl),
 			});
 			if (claim === undefined) return true;
+			if (claim.message !== frozen && generatedContent === "withheld") return setStoredMessageAside();
 			message = claim.message;
 			itemCount = claim.itemCount;
 			assert(message, "a claimed starter pack carries its frozen message");
-			book = claim.message === frozen ? freshBook : await bookFor({ pack: claim, message, userId, locale: recipientLocale });
+			book = claim.message === frozen ? freshBook : await bookFor({ pack: claim, message, userId, locale: recipientLocale, generatedContent });
 		}
 		assert(message, "a starter attempt uses the complete frozen message");
-		const attachment = book ?? (await bookFor({ pack, message, userId, locale: recipientLocale }));
+		const attachment = book ?? (await bookFor({ pack, message, userId, locale: recipientLocale, generatedContent }));
 		try {
 			await deps.sendEmail({ ...message, attachments: [attachment] });
 		} catch (error) {

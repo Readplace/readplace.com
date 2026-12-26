@@ -100,7 +100,7 @@ describe("Export routes", () => {
 			const doc = new JSDOM(response.text).window.document;
 			const items = Array.from(doc.querySelectorAll(".export__list-item"), (item) => item.textContent);
 			expect(items).toContain("Highlights and notes, with the passage and your note");
-			expect(doc.body.textContent).toContain("Highlights and notes are deleted with the article, and with your account.");
+			expect(doc.body.textContent).toContain("Highlights and notes are deleted with the article, and with your account. When you remove articles with Bulk Action, they are kept for 30 days so you can restore the articles, and are then deleted unless one of your readlists holds the article, or holds a link Readplace has not been able to open yet that may lead to it.");
 		});
 
 		it("renders a 'preparing' confirmation when ?status=preparing is present", async () => {

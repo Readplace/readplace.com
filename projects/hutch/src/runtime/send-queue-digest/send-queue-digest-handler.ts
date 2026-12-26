@@ -3,7 +3,7 @@ import { READPLACE_SENDER, REPLY_TO } from "../email-senders";
 import assert from "node:assert";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
-import { type ArticleBody, GENERATED_CONTENT_OUTSIDE_A_REQUEST, type ShownSummary, viewerFor } from "@packages/domain/article";
+import { type ArticleBody, type GeneratedContentAccess, type ShownSummary, generatedContentAccessForRecipient, isReadyOrWithheld, viewerFor } from "@packages/domain/article";
 import type { UserId } from "@packages/domain/user";
 import type { Logger } from "@packages/logger";
 import { ReaderReadyEmailSentEvent, SendUserDigestCommand } from "@packages/infra-components";
@@ -17,7 +17,7 @@ import type {
 	ReadArticleContent,
 } from "@packages/provider-contracts/article-store";
 import type { FindArticleCrawlStatus } from "@packages/provider-contracts/article-crawl";
-import type { FindGeneratedSummary, GeneratedSummary } from "@packages/provider-contracts/article-summary";
+import type { FindGeneratedSummary } from "@packages/provider-contracts/article-summary";
 import type { FindUserContactByUserId } from "@packages/provider-contracts/auth";
 import { EmailRejectedError, type SendEmail } from "@packages/provider-contracts/email";
 import type {
@@ -89,7 +89,7 @@ export interface SendQueueDigestDeps {
 
 interface ReadyItem {
 	candidate: DigestCandidate;
-	summary: GeneratedSummary;
+	summary: ShownSummary | undefined;
 	contentHtml: ArticleBody;
 }
 
@@ -190,7 +190,12 @@ async function processQueueDigest(params: {
 		: regularDigestPlan(context);
 	if (plan.held) return skip("cadence");
 
-	const items = await selectReadyItems({ deps, userId, query: plan.query });
+	const items = await selectReadyItems({
+		deps,
+		userId,
+		generatedContent: generatedContentAccessForRecipient(contact),
+		query: plan.query,
+	});
 	if (items.length === 0) return skipAndRecord(plan.emptyReason);
 
 	const email = plan.email({
@@ -367,9 +372,10 @@ async function settleHeldClaim(params: {
 async function selectReadyItems(params: {
 	deps: SendQueueDigestDeps;
 	userId: UserId;
+	generatedContent: GeneratedContentAccess;
 	query: DigestQuery;
 }): Promise<ReadyItem[]> {
-	const { deps, userId, query } = params;
+	const { deps, userId, generatedContent, query } = params;
 	const ready: ReadyItem[] = [];
 	let resolutionBudget = deps.maxDigestItems;
 	let candidatesRequested = 0;
@@ -378,11 +384,11 @@ async function selectReadyItems(params: {
 		const limit = Math.min(deps.maxDigestItems + 1, deps.maxCandidatesRead - candidatesRequested);
 		const page = await deps.findUnreadSavesForDigest({ userId, ...query, limit, cursor });
 		candidatesRequested += limit;
-		const pageItems = await readyItemsOf({ candidates: page.candidates, deps, userId });
+		const pageItems = await readyItemsOf({ candidates: page.candidates, deps, userId, generatedContent });
 		ready.push(...pageItems.ready.slice(0, deps.maxDigestItems - ready.length));
 		const parked = pageItems.parked.slice(0, resolutionBudget);
 		resolutionBudget -= parked.length;
-		await requestResolutionOf({ parked, deps, userId });
+		await requestResolutionOf({ parked, deps, userId, generatedContent });
 		cursor = page.nextCursor;
 	} while (cursor !== undefined && ready.length < deps.maxDigestItems && candidatesRequested < deps.maxCandidatesRead);
 	return ready;
@@ -392,6 +398,7 @@ async function readyItemsOf(params: {
 	candidates: DigestCandidate[];
 	deps: SendQueueDigestDeps;
 	userId: UserId;
+	generatedContent: GeneratedContentAccess;
 }): Promise<PageItems> {
 	const listable = params.candidates.filter(
 		(candidate) =>
@@ -402,8 +409,8 @@ async function readyItemsOf(params: {
 	);
 	const items = await Promise.all(
 		listable.map(async (candidate): Promise<PageItems> => {
-			const summary = await params.deps.findGeneratedSummary({ url: candidate.article.url, viewer: viewerFor(params.userId), generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST });
-			if (candidate.readerAvailableAt === undefined || summary?.status !== "ready") {
+			const summary = await params.deps.findGeneratedSummary({ url: candidate.article.url, viewer: viewerFor(params.userId), generatedContent: params.generatedContent });
+			if (candidate.readerAvailableAt === undefined || !isReadyOrWithheld(summary)) {
 				return { ready: [], parked: [{ candidate, summary }] };
 			}
 			const stored = await params.deps.readArticleContent({ url: candidate.article.url, viewer: viewerFor(params.userId) });
@@ -417,6 +424,7 @@ async function requestResolutionOf(params: {
 	parked: ParkedItem[];
 	deps: SendQueueDigestDeps;
 	userId: UserId;
+	generatedContent: GeneratedContentAccess;
 }): Promise<void> {
 	if (params.parked.length === 0) return;
 	const articles = await Promise.all(
@@ -429,7 +437,7 @@ async function requestResolutionOf(params: {
 	await params.deps.requestResolutionOnView({
 		surface: "queue-digest",
 		viewer: viewerFor(params.userId),
-		generatedContent: GENERATED_CONTENT_OUTSIDE_A_REQUEST,
+		generatedContent: params.generatedContent,
 		viewerCanCapture: false,
 		articles,
 	});

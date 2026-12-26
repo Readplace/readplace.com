@@ -53,7 +53,7 @@
       "minimatch@3>brace-expansion": "^1.1.20",
       "minimatch@9>brace-expansion": "^2.1.6",
       "minimatch@10>brace-expansion": "^5.0.11",
-      "nx>axios": "^1.20.0",
+      "nx>axios": "^1.22.0",
       "nx>brace-expansion": "^5.0.11",
       "nx>follow-redirects": "^1.16.2",
       "nx>smol-toml": "^1.7.1",
