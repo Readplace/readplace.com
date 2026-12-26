@@ -52,13 +52,13 @@ export const enUS = {
 			heading: "Danger zone",
 			title: "Delete your account",
 			description:
-				"Permanently delete your account, every saved article, and your reading history. This can't be undone — you will lose all your data.",
+				"Permanently delete your account and every saved article. This can't be undone. The privacy page lists the records Readplace keeps.",
 			action: "Delete account",
 			confirmNotice: 'Your account was not deleted. Type "{phrase}" exactly to confirm.',
 			confirmTitle: "Type the phrase exactly: {phrase}",
 			dialog: {
 				title: "Delete your account?",
-				body: "This deletes your account, every saved article, and your reading history. It can't be undone.",
+				body: "This deletes your account and every saved article. It can't be undone. The privacy page lists the records Readplace keeps.",
 				cancel: "Cancel",
 			},
 		},

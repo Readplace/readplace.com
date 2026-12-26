@@ -4326,7 +4326,7 @@ describe("GET /account (danger zone)", () => {
 		}
 	});
 
-	it("warns the deletion is irreversible and loses all data, and requires typing the confirmation phrase in either form", async () => {
+	it("says the deletion is irreversible and that some records are kept, and requires typing the confirmation phrase in either form", async () => {
 		const harness = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const agent = await loginAgent(harness.server, harness.auth);
 
@@ -4335,7 +4335,16 @@ describe("GET /account (danger zone)", () => {
 
 		const danger = doc.querySelector("[data-test-account-danger]");
 		assert(danger, "the danger zone must render");
-		expect(danger.textContent).toContain("This can't be undone — you will lose all your data.");
+		const description = danger.querySelector(".account-row__description");
+		assert(description, "the danger row must describe the deletion");
+		expect(description.textContent).toBe(
+			"Permanently delete your account and every saved article. This can't be undone. The privacy page lists the records Readplace keeps.",
+		);
+		const dialogBody = doc.querySelector('[data-test-confirm-popover="delete-account"] .confirm-popover__body');
+		assert(dialogBody, "the delete dialog must describe the deletion");
+		expect(dialogBody.textContent).toBe(
+			"This deletes your account and every saved article. It can't be undone. The privacy page lists the records Readplace keeps.",
+		);
 
 		expectConfirmationField(dangerForm(doc, "dialog"), "delete-account-confirmation-dialog", true);
 		expectConfirmationField(dangerForm(doc, "fallback"), "delete-account-confirmation", false);
