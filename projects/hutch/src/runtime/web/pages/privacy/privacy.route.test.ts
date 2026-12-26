@@ -173,7 +173,7 @@ describe("GET /privacy", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("Last updated: 26 December 2026");
+		expect(response.text).toContain("Last updated: 27 December 2026");
 	});
 
 	it("lists a file a signed-in reader uploads among the data Readplace collects", async () => {
@@ -297,11 +297,12 @@ describe("GET /privacy", () => {
 		expect(response.text).toContain("the name you add on your Account page");
 	});
 
-	it("scopes the account-deletion claim to the saved list, highlights and notes, and reading history, not 'every saved article'", async () => {
+	it("scopes the account-deletion claim to the saved list, highlights and notes, not the reading history or 'every saved article'", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("along with your saved list, your highlights and notes, and your reading history");
+		expect(response.text).toContain("along with your saved list and your highlights and notes");
+		expect(response.text).toContain("Deletion erases your account, your saved list, your newsletter inbox and forwarding addresses");
 		expect(response.text).toContain('What is kept is listed under <a href="#delete-account">Deleting your account</a>.');
 	});
 

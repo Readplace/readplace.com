@@ -22,6 +22,6 @@ NOTES FOR REVIEW
 - TRACKING: the app has no third-party SDK and no AppTrackingTransparency, IDFA or AdSupport reference, and sends nothing to advertisers or data brokers. Its privacy manifest sets NSPrivacyTracking = false with empty NSPrivacyTrackingDomains. Separately, the readplace.com website measures ads for its public EPUB converter through Meta's Conversions API, only for browsers whose first visit was a converter page. The app does not link there, and signing in or up from the app ends that measurement before any page loads, so app sign-ups are never reported. readplace.com/privacy discloses it.
 - ACCOUNT DELETION: in the Reading List tap "Account" (person icon, top-right); the account page opens in-app. Under "Danger zone" tap "Delete account". A dialog asks for the exact phrase
       delete my account permanently
-  Type it and tap "Delete account" (on iOS 16 the field and button appear under the row). The account, saved articles, highlights and notes, and reading history are deleted and the app returns to sign-in; same flow at readplace.com/account.
+  Type it and tap "Delete account" (on iOS 16 the field and button appear under the row). The account, saved articles, highlights and notes are deleted and the app returns to sign-in; same flow at readplace.com/account.
 
 Demo account: in the App Review Information fields.
