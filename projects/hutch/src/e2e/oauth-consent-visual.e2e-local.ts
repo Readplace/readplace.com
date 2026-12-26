@@ -170,23 +170,25 @@ test.describe("OAuth consent page for a built-in browser extension on a phone", 
 test.describe("OAuth consent page for the iPhone app", () => {
 	test.use({ timezoneId: "UTC", viewport: PHONE.viewport });
 
-	test("asks to connect the iOS app on a phone-width card", async ({ page }) => {
-		await page.emulateMedia({ colorScheme: "light" });
-		await captureCheckpoint(
-			page,
-			consentCheckpoint({
-				name: "oauth-consent-app-phone-light",
-				settled: (settling) =>
-					openBuiltInConsent(settling, {
-						baseUrl: BASE_URL,
-						clientId: "ios-app",
-						redirectUri: IOS_REDIRECT_URI,
-						email: "consentphone@example.com",
-					}),
-				layout: PHONE,
-			}),
-		);
-	});
+	for (const theme of ["light", "dark"] as const) {
+		test(`asks to connect the iOS app on a phone-width card (${theme})`, async ({ page }) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await captureCheckpoint(
+				page,
+				consentCheckpoint({
+					name: `oauth-consent-app-phone-${theme}`,
+					settled: (settling) =>
+						openBuiltInConsent(settling, {
+							baseUrl: BASE_URL,
+							clientId: "ios-app",
+							redirectUri: IOS_REDIRECT_URI,
+							email: `consent-app-phone-${theme}@example.com`,
+						}),
+					layout: PHONE,
+				}),
+			);
+		});
+	}
 });
 
 test.describe("OAuth consent page for a self-registered connector", () => {

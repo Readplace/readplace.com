@@ -3,7 +3,7 @@ export const enUS = {
 		connectThe: "Connect the {clientName}",
 		connect: "Connect {clientName}",
 		browserExtensionBody: "Allow the {clientName} to access your readlists so you can save, manage, and remove articles directly from your browser. When you save a page, or open a saved link that Readplace couldn't load, the extension can send Readplace a copy of the page as your browser shows it. Anyone who saves or opens the same link can be shown that copy, even if you had to sign in to the site to see it.",
-		nativeAppBody: "Allow the {clientName} to access your readlists so you can save, manage, and remove articles from your phone. When you share a page to the app, or open a saved link that Readplace couldn't load, the app can load the page itself and send Readplace a copy of it. Anyone who saves or opens the same link can be shown that copy.",
+		nativeAppBody: "Allow the {clientName} to access your readlists so you can save, manage, and remove articles from your phone. When you share a link or a PDF to Readplace, or open a saved link that Readplace couldn't load, the app can send Readplace a copy of the page as it loads in the app, or of the PDF as you shared it. Anyone who saves or opens the same link can be shown that copy, even if you had to sign in to get the PDF.",
 		notesAppBody: "Allow {clientName} to read your readlists so it can copy the articles you save into your vault as notes. It receives the same access as every Readplace app.",
 		account: "Account",
 		signedInAs: "You're signed in as",

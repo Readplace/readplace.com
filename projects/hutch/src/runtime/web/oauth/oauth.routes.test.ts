@@ -218,13 +218,13 @@ describe("OAuth routes", () => {
 				clientId: "ios-app",
 				redirectUri: "readplace://oauth-callback",
 				heading: "Connect the Readplace iOS App",
-				body: "Allow the Readplace iOS App to access your readlists so you can save, manage, and remove articles from your phone. When you share a page to the app, or open a saved link that Readplace couldn't load, the app can load the page itself and send Readplace a copy of it. Anyone who saves or opens the same link can be shown that copy.",
+				body: "Allow the Readplace iOS App to access your readlists so you can save, manage, and remove articles from your phone. When you share a link or a PDF to Readplace, or open a saved link that Readplace couldn't load, the app can send Readplace a copy of the page as it loads in the app, or of the PDF as you shared it. Anyone who saves or opens the same link can be shown that copy, even if you had to sign in to get the PDF.",
 			},
 			{
 				clientId: "android-app",
 				redirectUri: "readplace://oauth-callback/android",
 				heading: "Connect the Readplace Android App",
-				body: "Allow the Readplace Android App to access your readlists so you can save, manage, and remove articles from your phone. When you share a page to the app, or open a saved link that Readplace couldn't load, the app can load the page itself and send Readplace a copy of it. Anyone who saves or opens the same link can be shown that copy.",
+				body: "Allow the Readplace Android App to access your readlists so you can save, manage, and remove articles from your phone. When you share a link or a PDF to Readplace, or open a saved link that Readplace couldn't load, the app can send Readplace a copy of the page as it loads in the app, or of the PDF as you shared it. Anyone who saves or opens the same link can be shown that copy, even if you had to sign in to get the PDF.",
 			},
 			{
 				clientId: "obsidian-plugin",
