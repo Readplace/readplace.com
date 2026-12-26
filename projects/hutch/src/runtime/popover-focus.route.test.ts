@@ -48,7 +48,7 @@ async function connectChromeExtension(agent: Awaited<ReturnType<typeof loginAgen
 		code_challenge: createHash("sha256").update(verifier).digest("base64url"),
 		code_challenge_method: "S256",
 		state: "popover-focus",
-		disclosure_version: "2026-11-27",
+		disclosure_version: "2026-12-26",
 		action: "approve",
 	});
 	const code = new URL(authorize.headers.location).searchParams.get("code");

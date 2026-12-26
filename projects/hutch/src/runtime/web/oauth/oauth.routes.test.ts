@@ -56,7 +56,7 @@ async function obtainTokenPair(
 			code_challenge: pkce.challenge,
 			code_challenge_method: "S256",
 			state: "token-pair-state",
-			disclosure_version: "2026-11-27",
+			disclosure_version: "2026-12-26",
 			action: "approve",
 		});
 
@@ -182,7 +182,7 @@ describe("OAuth routes", () => {
 			expect(document.title).toBe("Connect the Readplace Firefox Extension — Readplace");
 			expect(textOf(document, ".oauth-authorize__title")).toBe("Connect the Readplace Firefox Extension");
 			expect(textOf(document, ".oauth-authorize__text")).toBe(
-				"Allow the Readplace Firefox Extension to access your readlists so you can save, manage, and remove articles directly from your browser.",
+				"Allow the Readplace Firefox Extension to access your readlists so you can save, manage, and remove articles directly from your browser. When you save a page, or open a saved link that Readplace couldn't load, the extension can send Readplace a copy of the page as your browser shows it. Anyone who saves or opens the same link can be shown that copy, even if you had to sign in to the site to see it.",
 			);
 			const notice = document.querySelector('[data-test-alert="consent-notice"]');
 			assert(notice, "the consent notice slot must render");
@@ -212,7 +212,7 @@ describe("OAuth routes", () => {
 				clientId: "hutch-chrome-extension",
 				redirectUri: "http://127.0.0.1:3000/oauth/callback",
 				heading: "Connect the Readplace Chrome Extension",
-				body: "Allow the Readplace Chrome Extension to access your readlists so you can save, manage, and remove articles directly from your browser.",
+				body: "Allow the Readplace Chrome Extension to access your readlists so you can save, manage, and remove articles directly from your browser. When you save a page, or open a saved link that Readplace couldn't load, the extension can send Readplace a copy of the page as your browser shows it. Anyone who saves or opens the same link can be shown that copy, even if you had to sign in to the site to see it.",
 			},
 			{
 				clientId: "ios-app",
@@ -300,7 +300,7 @@ describe("OAuth routes", () => {
 				agent.post(button.formaction).type("form").send({ ...hiddenFields, action: button.action });
 			const [deny, approve, switchAccount] = buttons;
 
-			expect(hiddenFields.disclosure_version).toBe("2026-11-27");
+			expect(hiddenFields.disclosure_version).toBe("2026-12-26");
 			expect(page.text).toContain("read your saved newsletter issues");
 			expect(page.text).toContain("use your Readplace inbox");
 			const withoutVersion = { ...hiddenFields };
@@ -325,7 +325,7 @@ describe("OAuth routes", () => {
 			assert(code, "the approval must produce a code");
 			const stored = await harness.oauthModel.getAuthorizationCode(code);
 			assert(stored, "the code must carry the consent record");
-			expect(stored.user.signedIn).toMatchObject({ consent: { disclosureVersion: "2026-11-27", action: "approve" } });
+			expect(stored.user.signedIn).toMatchObject({ consent: { disclosureVersion: "2026-12-26", action: "approve" } });
 			const denied = await submit(deny);
 			expect(denied.status).toBe(302);
 			expect(denied.headers.location).toContain("error=access_denied");
@@ -496,7 +496,7 @@ describe("OAuth routes", () => {
 					response_type: "code",
 					code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
 					code_challenge_method: "S256",
-					disclosure_version: "2026-11-27",
+					disclosure_version: "2026-12-26",
 					action: "approve",
 				});
 
@@ -586,7 +586,7 @@ describe("OAuth routes", () => {
 					code_challenge: pkce.challenge,
 					code_challenge_method: "S256",
 					state: "test-state",
-					disclosure_version: "2026-11-27",
+					disclosure_version: "2026-12-26",
 					action: "approve",
 				});
 
@@ -879,7 +879,7 @@ describe("OAuth routes", () => {
 					code_challenge: pkce.challenge,
 					code_challenge_method: "S256",
 					state: "token-test-state",
-					disclosure_version: "2026-11-27",
+					disclosure_version: "2026-12-26",
 					action: "approve",
 				});
 
@@ -1528,7 +1528,7 @@ describe("OAuth routes", () => {
 					code_challenge: pkce.challenge,
 					code_challenge_method: "S256",
 					state: "dyn-state",
-					disclosure_version: "2026-11-27",
+					disclosure_version: "2026-12-26",
 					action: "approve",
 				});
 
@@ -1619,7 +1619,7 @@ describe("OAuth routes", () => {
 					code_challenge: pkce.challenge,
 					code_challenge_method: "S256",
 					state: "loopback-state",
-					disclosure_version: "2026-11-27",
+					disclosure_version: "2026-12-26",
 					action: "approve",
 				});
 
@@ -1701,7 +1701,7 @@ describe("consent seed save on approve", () => {
 			code_challenge: pkce.challenge,
 			code_challenge_method: "S256",
 			state: "seed-state",
-			disclosure_version: "2026-11-27",
+			disclosure_version: "2026-12-26",
 			action: "approve",
 		});
 	}
@@ -1798,7 +1798,7 @@ describe("consent seed save on approve", () => {
 			response_type: "code",
 			code_challenge: pkce.challenge,
 			code_challenge_method: "S256",
-			disclosure_version: "2026-11-27",
+			disclosure_version: "2026-12-26",
 			action: "approve",
 		});
 
