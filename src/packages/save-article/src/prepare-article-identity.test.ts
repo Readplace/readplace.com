@@ -91,6 +91,11 @@ it("fetches a stored LinkedIn email link at its public post under the row's own 
 	const identity = await harness({ kind: "article", originalUrl: url }).prepare(url);
 	assert.deepEqual(identity, { status: "resolved", url, originalUrl: "https://www.linkedin.com/feed/update/urn:li:activity:1234567890123456789/" });
 });
+it("fetches a stored FlipHTML5 viewer link at the book's public page under the row's own key", async () => {
+	const url = "https://online.fliphtml5.com/abcde/fghi/";
+	const identity = await harness({ kind: "article", originalUrl: url }).prepare(url);
+	assert.deepEqual(identity, { status: "resolved", url, originalUrl: "https://fliphtml5.com/abcde/fghi/" });
+});
 it("fetches the post of a row pinned to its Substack comment view under the row's own key", async () => {
 	const url = "https://newsletter.example/p/a-post/comments?action=post-comment&comments=true";
 	const identity = await harness({ kind: "article", originalUrl: url }).prepare(url);
