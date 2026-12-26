@@ -202,7 +202,7 @@ export function homeContent() {
 		},
 		ways: {
 			title: "Every way to save.",
-			noteLead: `Readplace's PDF extraction doesn't hallucinate the way an LLM can — Tesseract reads the text off the pixels directly, up to ${MAX_PDF_PAGES} pages.`,
+			noteLead: `Readplace's PDF extraction doesn't hallucinate the way an LLM can — a page's own text is copied from the file, and Tesseract reads any other page off its pixels, up to ${MAX_PDF_PAGES} pages.`,
 			noteLink: {
 				label: "How PDF extraction works",
 				href: "/pdf-ocr",
@@ -311,7 +311,7 @@ export function homeContent() {
 				{
 					question: "Does Readplace hallucinate text when extracting PDFs?",
 					answer:
-						"No. Tesseract OCR does the recognition deterministically, character by character, on the actual pixels of the page. The AI is only allowed to restore structural markup — paragraphs, headings, lists — and a document-diff then rejects any word it tried to add or remove. The words you read are the words that were on the page.",
+						"A page that holds its own text is read straight from the file. On a scan with no text of its own, Tesseract OCR does the recognition deterministically, character by character, on the actual pixels of the page. AI passes then fix OCR noise and restore paragraphs, headings and lists. A cleanup pass that changes a number is thrown away, but a word can still change.",
 				},
 				{
 					question: "Where does my data live?",

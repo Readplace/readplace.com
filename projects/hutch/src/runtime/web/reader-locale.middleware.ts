@@ -8,7 +8,7 @@ import {
 } from "@packages/web-shell/reader-locale-negotiation";
 import type { Request, RequestHandler } from "express";
 
-async function hutchReaderOf(req: Request): Promise<ReaderLocaleSource> {
+export async function hutchReaderOf(req: Request): Promise<ReaderLocaleSource> {
 	if (req.headers.authorization?.startsWith("Bearer ")) {
 		return { kind: "api" };
 	}

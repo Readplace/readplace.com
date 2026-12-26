@@ -4,7 +4,7 @@ import { CREATE_FREE_ACCOUNT } from "./landing-pages.copy";
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const OBSIDIAN_READ_IT_LATER_CONTENT: LandingPageContent = {
-	lastModified: "2026-11-19",
+	lastModified: "2026-12-26",
 	title: "Read It Later in Obsidian — Saved Articles as Markdown | Readplace",
 	description:
 		"Sync the articles you save in Readplace into your Obsidian vault as Markdown notes, with their text and AI summary. Your edits stay yours.",
@@ -18,7 +18,7 @@ export const OBSIDIAN_READ_IT_LATER_CONTENT: LandingPageContent = {
 	ogImageAlt: "Readplace — saved articles become Markdown notes in your Obsidian vault.",
 	primaryAction: { key: "install", label: "Set up Readplace in Obsidian", href: "/install?client=obsidian" },
 	secondaryActions: [],
-	reassurance: "Free plugin for Obsidian on macOS, Windows and Linux. A Readplace account is required.",
+	reassurance: "Free plugin for Obsidian on macOS, Windows and Linux, and in Obsidian's mobile apps. A Readplace account is required.",
 	stepsTitle: "From saved article to vault note",
 	stepsLede: "Install the plugin, connect your account, then sync.",
 	steps: [
@@ -56,16 +56,17 @@ export const OBSIDIAN_READ_IT_LATER_CONTENT: LandingPageContent = {
 	limitsTitle: "What this does not do",
 	limits: [
 		"Sync goes one way, from Readplace into Obsidian. Your edits, highlights and notes don't sync back to Readplace.",
-		"Every saved article comes across. You can't choose a single readlist, and highlights and annotations aren't synced.",
+		"Every saved article comes across. You can't choose a single readlist.",
 		"The Markdown has no tags and no author, and a published date only when one is known.",
+		"Your highlights and their notes come at the end of the article's note. A new highlight alone doesn't update a note already in your vault: run Refresh all notes to bring it in, unless you've edited that note.",
 		"An article still being processed may arrive with little or no text. It fills in on a later sync only if you haven't edited the note.",
 		"Images stay as links to their original hosts. The plugin doesn't download image files for offline use.",
-		"This release is for desktop Obsidian. It doesn't run on Obsidian's mobile apps.",
+		"Sync runs only while Obsidian is open, on desktop or in Obsidian's mobile apps.",
 	],
 	faq: [
 		{
 			question: "What do I need?",
-			answer: "A Readplace account and Obsidian on macOS, Windows or Linux. Install Readplace from Community plugins and connect your account in the plugin settings.",
+			answer: "A Readplace account and Obsidian on macOS, Windows or Linux, or Obsidian's mobile app. Install Readplace from Community plugins and connect your account in the plugin settings.",
 		},
 		{
 			question: "Can I edit an article after it syncs?",
@@ -94,5 +95,5 @@ export const OBSIDIAN_READ_IT_LATER_CONTENT: LandingPageContent = {
 	},
 	closeTitle: "Bring your reading into your vault",
 	closeSecondaryAction: CREATE_FREE_ACCOUNT,
-	closeNote: `Install the plugin on your desktop, or create your Readplace account now and connect it later. <a href="${withInternalTracking("/support", { source: "lp-obsidian-read-it-later-close", content: "support" })}">Get help with setup</a>.`,
+	closeNote: `Install the plugin in Obsidian, or create your Readplace account now and connect it later. <a href="${withInternalTracking("/support", { source: "lp-obsidian-read-it-later-close", content: "support" })}">Get help with setup</a>.`,
 };

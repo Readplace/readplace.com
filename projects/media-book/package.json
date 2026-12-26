@@ -23,6 +23,7 @@
     "@packages/media-contracts": "workspace:*",
     "@packages/require-env": "workspace:*",
     "@packages/tier-source": "workspace:*",
+    "@packages/translations": "workspace:*",
     "fflate": "0.8.3",
     "linkedom": "0.18.12",
     "zod": "4.6.7"

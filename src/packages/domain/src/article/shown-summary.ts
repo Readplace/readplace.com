@@ -28,3 +28,9 @@ export function shownSummary(stored: {
 	if (stored.summary === undefined) return undefined;
 	return ShownSummarySchema.parse(stored.summary);
 }
+
+export function isReadyOrWithheld(summary: ShownSummary | undefined): boolean {
+	return (
+		summary?.status === "ready" || (summary?.status === "skipped" && summary.reason === SUMMARY_WITHHELD_REASON)
+	);
+}

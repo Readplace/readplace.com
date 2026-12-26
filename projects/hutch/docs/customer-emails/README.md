@@ -570,7 +570,7 @@ Sent only when:
 - The user has not unsubscribed from the readlist digest `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:173`
 - At least one save qualifies: it is in the All readlist and unread, at any age, including saves already listed in an earlier digest `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:320`
 - Its reader view has loaded, its content has not been purged, and it is not the consent-seed article `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:383`
-- Its AI summary is ready `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:392`
+- Its AI summary is ready, or the reader is marked as seen in mainland China (`mainlandChinaSeenAt` on the user row): then the summary is withheld and the save is listed whatever its summary's state `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:413`
 - It is not a webmail page (a host in the domain package's non-article host list) and its saved article body can be read from the content store: for a webmail save the summary store reports skipped and the content store reports it as not an article `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:394`
 - The email lists at most 10 qualifying saves, newest save first `projects/hutch/src/runtime/send-user-digest.main.ts:50`
 - The EPUB of the listed saves builds `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:191`
@@ -635,7 +635,7 @@ Content variants:
 |---|---|
 | pay | The trial-ending digest is due. Unlike the readlist digest, the intro is '{n} articles you saved are ready to read.' and the footer reason is 'You're getting this because you save articles to Readplace.'. Below a divider it adds 'Your trial ends on {trialEndsAt date, e.g. Oct 9, 2026}. If you upgrade, you pay when you complete the purchase: {RENEWAL_PRICES} Without a card, your account moves to the free plan when the trial ends and keeps everything you saved.' and an amber Keep Readplace button to /account/plans; Continue reading becomes a white button with a grey border, and every link carries utm_campaign=pay. Before the reply line it adds 'The {n} articles above are attached as one EPUB book. To read them on a Kindle, forward this email to your Send to Kindle address.' followed by a How Send to Kindle works link to /blog/read-your-saved-articles-on-a-kindle-or-kobo tagged utm_content=kindle-guide; with one article it reads 'The article above is attached as an EPUB. To read it on a Kindle, forward this email to your Send to Kindle address.' |
 | pay-single-article | Exactly one ready unread save: intro '1 article you saved is ready to read.'. Not captured for this version. |
-| pay-summary-fallback-preview | Card previews follow the readlist digest's rules: the excerpt, or for a summary that predates excerpts, the summary cut to 200 characters with '…'. Not captured for this version. |
+| pay-summary-fallback-preview | Card previews follow the readlist digest's rules: the excerpt, or for a summary that predates excerpts, the summary cut to 200 characters with '…'. A reader marked as seen in mainland China gets no preview and no summary in the book. Not captured for this version. |
 
 ### Example
 
@@ -2298,7 +2298,7 @@ Exact HTML body: [`html/automation-saves-held--no-inbox-address.html`](html/auto
 
 ### When it is sent
 
-Every 6 hours Readplace checks every trialist and paying member. If at least 7 days less 30 minutes have passed since their last digest and their All readlist holds unread saves that are at least 30 days old, were never in an earlier digest, and have a ready reader view, AI summary and readable saved body, it emails up to 10 of the newest, with one EPUB of them attached. On the checks where a trialist's trial-ending digest is due, that version goes out instead, and once it is sent the next readlist digest waits at least 7 days less 30 minutes from it and never repeats the saves it listed. A trial ends 14 days after signup, so in practice the readlist digest goes to paying members, not trialists.
+Every 6 hours Readplace checks every trialist and paying member. If at least 7 days less 30 minutes have passed since their last digest and their All readlist holds unread saves that are at least 30 days old, were never in an earlier digest, and have a ready reader view, AI summary (not needed for a reader marked as seen in mainland China) and readable saved body, it emails up to 10 of the newest, with one EPUB of them attached. On the checks where a trialist's trial-ending digest is due, that version goes out instead, and once it is sent the next readlist digest waits at least 7 days less 30 minutes from it and never repeats the saves it listed. A trial ends 14 days after signup, so in practice the readlist digest goes to paying members, not trialists.
 
 Trigger chain:
 
@@ -2324,7 +2324,7 @@ Sent only when:
 - At least one save qualifies: it is in the All readlist, unread, and was saved at least 30 days before this check `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:295`
 - The save was never listed in an earlier regular or trial-ending digest `src/packages/article-store/src/dynamodb-saved-article-store.ts:635`
 - Its reader view has loaded, its content has not been purged, and it is not the consent-seed article (the one saved automatically when a user with no saves first authorizes an external app or AI assistant) `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:383`
-- Its AI summary is ready `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:392`
+- Its AI summary is ready, or the reader is marked as seen in mainland China (`mainlandChinaSeenAt` on the user row): then the summary is withheld and the save is listed whatever its summary's state `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:413`
 - It is not a webmail page (a host in the domain package's non-article host list) and its saved article body can be read from the content store: for a webmail save the summary store reports skipped and the content store reports it as not an article `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:394`
 - The email lists at most 10 qualifying saves, newest save first `projects/hutch/src/runtime/send-user-digest.main.ts:50`
 - The EPUB of the listed saves builds `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:191`
@@ -2340,7 +2340,7 @@ Not sent when:
 - No qualifying save: skipped with reason no-eligible-items; nothing is recorded, so a later check can still send `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:185`
 - Saves under 30 days old are not listed yet; because a trial ends 14 days after signup `projects/hutch/src/runtime/domain/trial/start-trial.ts:33`, a trialist whose trial was not extended holds no qualifying save and is skipped with reason no-eligible-items on every check outside the trial-ending window `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:295`
 - A save listed in any earlier digest, regular or trial-ending, is stamped once and never listed in a regular digest again, so a user whose waiting saves were all listed gets nothing `src/packages/article-store/src/dynamodb-saved-article-store.ts:1270`
-- Saves whose summary was skipped or failed, or whose reader view never loads, are never listed `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:392`
+- Saves whose reader view never loads are never listed. Saves whose summary was skipped or failed are listed only for a reader marked as seen in mainland China (`mainlandChinaSeenAt` on the user row) `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:413`
 - Saves whose saved body cannot be read are never listed `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:394`
 - Saves of a webmail page (Gmail, Outlook and the other non-article hosts) are never listed `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:394`
 - Deleting an account does not stop the digest right away; it stops when the background deletion job removes the user's saves `projects/hutch/src/runtime/delete-account/delete-account-handler.ts:182`
@@ -2405,7 +2405,7 @@ Content variants:
 | single-article | Exactly one qualifying save: the intro paragraph 'This article is ready and has been in your readlist for some time but is still unread. This is a one-time reminder about it.' and the attachment line 'The article above is attached as an EPUB. To read it on a Kindle, forward this email to your Send to Kindle address.'. |
 | excerpt-preview | The article's ready summary has an excerpt, as all current summaries do: the card preview is the excerpt with whitespace collapsed and no length cap, so a model excerpt longer than the prompt's 100 characters shows in full. Captured in default. |
 | summary-fallback-preview | The summary predates excerpts: the preview is the summary text with whitespace collapsed, cut at a word boundary to 200 characters with '…' only when longer. Captured in single-article. |
-| no-preview | The template drops the preview line when the preview is empty; unreachable because only ready summaries, which always carry text, are listed. Not captured. |
+| no-preview | The reader is marked as seen in mainland China: every card drops its preview line, and the attached book has no summary and no model-written excerpt. Not captured. |
 
 ### Example
 
@@ -3722,7 +3722,7 @@ Exact HTML body: [`html/user-data-export--no-articles.html`](html/user-data-expo
 
 ### When it is sent
 
-On the readlist digest's 6-hourly check, Readplace first tries to enroll the reader in the Hacker News starter campaign. An enrolled reader who has been inactive for 72 hours and has fewer than 5 personal saves gets ten fresh Hacker News articles saved into All and into a new "Hacker News picks" readlist. On that check or a later one, if at least one of those picks is still unread and has a ready reader view, summary and readable saved body, and 47.5 hours have passed since the reader's last readlist or trial-ending digest, Readplace emails the unread picks once, with one EPUB of them attached. It is the same template as the readlist digest, with its own intro, subject and button. Whatever the check decides about the starter email, a check that handles it sends no readlist digest.
+On the readlist digest's 6-hourly check, Readplace first tries to enroll the reader in the Hacker News starter campaign. An enrolled reader who has been inactive for 72 hours and has fewer than 5 personal saves gets ten fresh Hacker News articles saved into All and into a new "Hacker News picks" readlist. On that check or a later one, if at least one of those picks is still unread and has a ready reader view, summary (not needed for a reader marked as seen in mainland China) and readable saved body, and 47.5 hours have passed since the reader's last readlist or trial-ending digest, Readplace emails the unread picks once, with one EPUB of them attached. It is the same template as the readlist digest, with its own intro, subject and button. Whatever the check decides about the starter email, a check that handles it sends no readlist digest.
 
 Trigger chain:
 
@@ -3747,7 +3747,7 @@ Sent only when:
 - The trial-ending digest is not due on this check `projects/hutch/src/runtime/send-queue-digest/send-queue-digest-handler.ts:171`
 - On every attempt, the reader is still verified, subscribed to the digest, not pending deletion, at a deliverable address and on a trial or paid tier `projects/hutch/src/runtime/domain/engagement/send-starter.ts:169`
 - At least 47.5 hours have passed since the later of the last readlist digest and the trial-ending digest, and the trial-ending digest window does not open within those 47.5 hours `projects/hutch/src/runtime/domain/engagement/send-starter.ts:189`
-- At least one pick has a ready reader view and summary, a readable saved body on an article host, has not been purged, and is still unread in a readlist that holds it as this campaign's suggestion `projects/hutch/src/runtime/domain/engagement/send-starter.ts:200`
+- At least one pick has a ready reader view, a ready summary (or the reader is marked as seen in mainland China, `mainlandChinaSeenAt` on the user row, and the summary is withheld), a readable saved body on an article host, has not been purged, and is still unread in a readlist that holds it as this campaign's suggestion `projects/hutch/src/runtime/domain/engagement/send-starter.ts:200`
 - The EPUB of the listed picks builds `projects/hutch/src/runtime/domain/engagement/send-starter.ts:277`
 
 Not sent when:
@@ -3755,6 +3755,7 @@ Not sent when:
 - The pack was already sent, suppressed or set aside for review `projects/hutch/src/runtime/domain/engagement/send-starter.ts:138`
 - The reader became ineligible before the message was built: the email is suppressed for good with reason recipient-ineligible `projects/hutch/src/runtime/domain/engagement/send-starter.ts:183`
 - The reader became ineligible after an attempt: never sent again, set aside for review with reason recipient-ineligible-after-attempt `projects/hutch/src/runtime/domain/engagement/send-starter.ts:183`
+- The reader is marked as seen in mainland China and a message was already stored by an earlier or concurrent attempt: never sent, because it may hold a summary; set aside for review with reason stored-message-set-aside `projects/hutch/src/runtime/domain/engagement/send-starter.ts:200`
 - Every pick was read, filed away from the campaign or dropped: suppressed for good with reason no-unread-picks `projects/hutch/src/runtime/domain/engagement/send-starter.ts:244`
 - Under 47.5 hours since the last digest, or the trial-ending window opens soon: held, and that check sends no readlist digest either `projects/hutch/src/runtime/domain/engagement/send-starter.ts:189`
 - The first attempt is 23 hours 55 minutes old (Resend's idempotency window less 5 minutes): set aside for review with reason provider-window-expired and never sent `projects/hutch/src/runtime/domain/engagement/send-starter.ts:150`
@@ -3762,7 +3763,7 @@ Not sent when:
 
 **Timing:** Checked every 6 hours with the readlist digest. The picks are saved on the first check after 72 hours of inactivity, and the email goes out on that check or the first later one that is 47.5 hours after the reader's last digest (`projects/hutch/src/runtime/domain/engagement/starter-policy.ts:12`). Once per account.
 
-**If sending fails:** A Resend error throws, which fails the SQS record of the send-user-digest queue for a retry. The retry resends the message frozen on the starter pack row, only if the reader is still eligible, with the same idempotency key `starter/{sha256 of userId and campaign}` (`projects/hutch/src/runtime/domain/engagement/send-starter.ts:257`), so Resend delivers it once. It rebuilds the EPUB from the article URLs stored on the pack, dated by the first attempt, so the attachment bytes match the first attempt (`projects/hutch/src/runtime/domain/engagement/send-starter.ts:125`). The first attempt builds the EPUB before the claim; a build failure on either attempt (a stored pick whose body can no longer be read, an image missing from the content store, or an image read error) fails the record, which SQS retries and then moves to the send-user-digest DLQ, so the email never goes out without the attachment (`projects/hutch/src/runtime/domain/engagement/send-starter.ts:112`, `projects/hutch/src/runtime/web/shared/epub/book-epub.ts:30`). A failure marking the pack sent after Resend accepted it also throws, and the retry is answered by Resend's idempotency key.
+**If sending fails:** A Resend error throws, which fails the SQS record of the send-user-digest queue for a retry. The retry resends the message frozen on the starter pack row, only if the reader is still eligible and not marked as seen in mainland China, with the same idempotency key `starter/{sha256 of userId and campaign}` (`projects/hutch/src/runtime/domain/engagement/send-starter.ts:257`), so Resend delivers it once. It rebuilds the EPUB from the article URLs stored on the pack, dated by the first attempt, so the attachment bytes match the first attempt (`projects/hutch/src/runtime/domain/engagement/send-starter.ts:125`). The first attempt builds the EPUB before the claim; a build failure on either attempt (a stored pick whose body can no longer be read, an image missing from the content store, or an image read error) fails the record, which SQS retries and then moves to the send-user-digest DLQ, so the email never goes out without the attachment (`projects/hutch/src/runtime/domain/engagement/send-starter.ts:112`, `projects/hutch/src/runtime/web/shared/epub/book-epub.ts:30`). A failure marking the pack sent after Resend accepted it also throws, and the retry is answered by Resend's idempotency key.
 
 ### Message
 
@@ -3784,6 +3785,7 @@ Content variants:
 |---|---|
 | default | The intro 'Readplace selected ten articles from Hacker News for you once. {n} picks are still unread. They're in All and Hacker News picks; you can read, file, or delete them.', one card per unread pick linking to its reader view inside the Hacker News picks readlist, an amber Read your Hacker News picks button to /queue?queue={readlist}, the readlist digest's attachment line ('The {n} articles above are attached as one EPUB book...') with its How Send to Kindle works link, the footer 'You're getting this because you save articles to Readplace. Stop these emails.', and every link tagged utm_source=starter-email and utm_campaign=hn-starter-v1. |
 | single-pick | One unread pick: the intro reads '1 pick is still unread' and the attachment line reads 'The article above is attached as an EPUB...'. Not captured. |
+| no-preview | The reader is marked as seen in mainland China: the cards and the plain text have no preview, and the attached book has no summary and no model-written excerpt. Not captured. |
 
 ### Example
 

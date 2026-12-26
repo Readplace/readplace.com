@@ -372,6 +372,10 @@
     border-bottom: 1px solid var(--border);
   }
 
+  .lp-comparison th {
+    overflow-wrap: break-word;
+  }
+
   .lp-comparison td::before {
     content: none;
   }

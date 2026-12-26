@@ -57,6 +57,7 @@ import type {
 	SetUserAppearance,
 	SetUserLocale,
 	RecordSystemLocale,
+	RecordMainlandChinaSeen,
 	SetUserDisplayName,
 	UpdatePassword,
 	MarkAccountDeleted,
@@ -374,6 +375,7 @@ import { initAddArticleToReadlist, initFileArticleIntoReadlist, initUpsertReadli
 import { initDualAuth, initPresentedSirenBearerAuth } from "./web/dual-auth.middleware";
 import { initMarkdownBearerAuth } from "./web/markdown-bearer-auth.middleware";
 import { initMarkExtensionInstalled } from "./web/mark-extension-installed.middleware";
+import { initRememberCookieReaderInMainlandChina, initRememberMainlandChinaUse } from "./web/mainland-china-seen";
 import { initHutchReaderLocale, initRecordSystemLocale } from "./web/reader-locale.middleware";
 import { initOAuthRoutes } from "./web/oauth/oauth.routes";
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
@@ -492,6 +494,7 @@ export interface AppDependencies extends MetaMeasurement {
 	setUserAppearance: SetUserAppearance;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
+	recordMainlandChinaSeen: RecordMainlandChinaSeen;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
 	setKindleAddress: SetKindleAddress;
 	setUserDisplayName: SetUserDisplayName;
@@ -1025,6 +1028,12 @@ export function createApp(dependencies: AppDependencies): Express {
 	if (dependencies.sendMetaConversion && dependencies.metaEpubEnrollment) {
 		app.use(createMetaEpubViewMiddleware({ salt: deps.salt, now: deps.now, ownHost }));
 	}
+	const rememberMainlandChinaUse = initRememberMainlandChinaUse({
+		recordMainlandChinaSeen: deps.recordMainlandChinaSeen,
+		now: deps.now,
+		logError: deps.logError,
+	});
+	app.use(initRememberCookieReaderInMainlandChina({ rememberMainlandChinaUse }));
 	app.use(requireNotAgeLocked);
 
 	const markExtensionInstalled = initMarkExtensionInstalled({ secureCookies });
@@ -1078,8 +1087,8 @@ export function createApp(dependencies: AppDependencies): Express {
 		/** Blog URLs live in the blog's own sitemap at /blog/sitemap.xml
 		 * (advertised in robots.txt), since the blog is a separate deployable. */
 		const pages: { loc: string; priority: string; changefreq: string; lastmod: string }[] = [
-			{ loc: "/", priority: "1.0", changefreq: "weekly", lastmod: "2026-12-25" },
-			{ loc: "/install", priority: "0.8", changefreq: "monthly", lastmod: "2026-09-11" },
+			{ loc: "/", priority: "1.0", changefreq: "weekly", lastmod: "2026-12-26" },
+			{ loc: "/install", priority: "0.8", changefreq: "monthly", lastmod: "2026-12-26" },
 			{ loc: "/import", priority: "0.8", changefreq: "monthly", lastmod: "2026-10-13" },
 			{ loc: "/mcp", priority: "0.8", changefreq: "monthly", lastmod: "2026-09-12" },
 			...LANDING_PAGE_SLUGS.map((slug) => ({
@@ -1090,8 +1099,8 @@ export function createApp(dependencies: AppDependencies): Express {
 			})),
 			{ loc: "/embed/", priority: "0.5", changefreq: "monthly", lastmod: "2026-09-24" },
 			{ loc: "/login", priority: "0.5", changefreq: "yearly", lastmod: "2026-03-01" },
-			{ loc: "/llms.txt", priority: "0.3", changefreq: "monthly", lastmod: "2026-12-25" },
-			{ loc: "/llms-full.txt", priority: "0.3", changefreq: "monthly", lastmod: "2026-12-25" },
+			{ loc: "/llms.txt", priority: "0.3", changefreq: "monthly", lastmod: "2026-12-26" },
+			{ loc: "/llms-full.txt", priority: "0.3", changefreq: "monthly", lastmod: "2026-12-26" },
 			{ loc: "/auth.md", priority: "0.3", changefreq: "monthly", lastmod: "2026-08-05" },
 		];
 
@@ -1627,6 +1636,7 @@ export function createApp(dependencies: AppDependencies): Express {
 	const dualAuthMiddleware = initDualAuth({
 		validateAccessToken: deps.validateAccessToken,
 		baseUrl: deps.baseUrl,
+		rememberMainlandChinaUse,
 	});
 	const markdownBearerAuth = initMarkdownBearerAuth({
 		validateAccessToken: deps.validateAccessToken,
@@ -1731,6 +1741,7 @@ export function createApp(dependencies: AppDependencies): Express {
 		initPresentedSirenBearerAuth({
 			validateAccessToken: deps.validateAccessToken,
 			baseUrl: deps.baseUrl,
+			rememberMainlandChinaUse,
 		}),
 		resolveVerificationStatus,
 	);

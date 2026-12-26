@@ -109,7 +109,7 @@ export function buildHomeSeo(input: {
 		twitterImage: `${staticBaseUrl}/twitter-card-1200x600.png`,
 		author: "Fayner Brack",
 		appleItunesApp: APPLE_ITUNES_APP_META,
-		keywords: `free read it later app, free read-it-later app, read it later free, free Pocket alternative, read it later, read-it-later app, online reader, online reading app, personal reading list, web reader, no LLM hallucination, real OCR, Tesseract OCR, deterministic PDF extraction, save articles, bookmark manager, reading list, Pocket alternative, Omnivore alternative, browser extension, ${BROWSER_EXTENSION_KEYWORDS}, article reader, distraction free reading, AI summaries, ${AI_ASSISTANT_SAVE_KEYWORDS}, MCP server, ${Object.values(NATIVE_APP_SEO)
+		keywords: `free read it later app, free read-it-later app, read it later free, free Pocket alternative, read it later, read-it-later app, online reader, online reading app, personal reading list, web reader, real OCR, Tesseract OCR, save articles, bookmark manager, reading list, Pocket alternative, Omnivore alternative, browser extension, ${BROWSER_EXTENSION_KEYWORDS}, article reader, distraction free reading, AI summaries, ${AI_ASSISTANT_SAVE_KEYWORDS}, MCP server, ${Object.values(NATIVE_APP_SEO)
 			.map((app) => app.keywords)
 			.join(", ")}, import bookmarks, import Pocket export, newsletter to read later`,
 		structuredData: [
@@ -125,7 +125,7 @@ export function buildHomeSeo(input: {
 					NATIVE_APP_SEO,
 				)
 					.map((app) => app.deviceMention)
-					.join(", ")}, an AI assistant over MCP, a pasted link, or a bulk import — then read what you saved, with an AI TL;DR summary on every article to help you choose. Real Tesseract OCR for scanned PDFs — no LLM hallucination.`,
+					.join(", ")}, an AI assistant over MCP, a pasted link, or a bulk import — then read what you saved, with an AI TL;DR summary on every article to help you choose. Real Tesseract OCR for scanned PDFs, with a check that rejects changed numbers.`,
 				applicationCategory: "ProductivityApplication",
 				applicationSubCategory: "Read-It-Later",
 				operatingSystem: "Web",
