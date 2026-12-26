@@ -69,6 +69,12 @@ describe("renderReaderReady", () => {
 		expect(content.classList.contains("article-body__content")).toBe(true);
 	});
 
+	it("lets the browser take the body's direction from the article's own text", () => {
+		const doc = parse(renderReaderReady({ presentation: "article", readerSection: TEST_READER_SECTION, url: TEST_READER_URL, appOrigin: "https://readplace.com", content: articleBody("<p>مرحبا بالعالم</p>") }).html);
+
+		expect(readerContent(doc).getAttribute("dir")).toBe("auto");
+	});
+
 	it("strips event-handler attributes from captured markup, which the page origin would otherwise execute", () => {
 		const doc = parse(
 			renderReaderReady({
@@ -349,6 +355,28 @@ describe("renderReaderReady paged body", () => {
 			swap: next.getAttribute("hx-swap"),
 		}).toEqual({ boost: "true", target: "main", select: "main", swap: "outerHTML show:none scroll:html:top" });
 		expect(pager.querySelector("[data-test-section-previous]")).toBeNull();
+	});
+
+	it("gives every section of a book its own direction", () => {
+		const sectionOf = (current: number) => ({
+			presentation: "article" as const,
+			readerSection: {
+				...TEST_READER_SECTION,
+				requested: current,
+				book: { html: "<p>نص</p>", current, total: 2, wholeBytes: 0, anchors: [], outlineHtml: "", revision: "r1" },
+			},
+			url: TEST_READER_URL,
+			appOrigin: APP_ORIGIN,
+			content: articleBody("<p>نص</p>"),
+		});
+		const directions = (html: string) =>
+			Array.from(parse(html).querySelectorAll("[data-book-page]"), (section) => [
+				section.getAttribute("data-book-page"),
+				section.getAttribute("dir"),
+			]);
+
+		expect(directions(renderReaderReady(sectionOf(1)).html)).toEqual([["1", "auto"]]);
+		expect(directions(renderBookContinuation(sectionOf(2)))).toEqual([["2", "auto"]]);
 	});
 
 	it("renders no pager for a body under the threshold", () => {

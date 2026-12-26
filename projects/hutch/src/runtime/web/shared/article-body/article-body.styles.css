@@ -196,7 +196,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.25rem 0.75rem 0.25rem 0.375rem;
+  padding-block: 0.25rem;
+  padding-inline: 0.375rem 0.75rem;
   border-radius: var(--radius-pill);
   background-color: var(--primary-fill);
   color: var(--primary-foreground);
@@ -217,22 +218,23 @@
 
 .article-body__content blockquote {
   margin: 1.5rem 0;
-  padding: 0.5rem 0 0.5rem 1.25rem;
-  border-left: 3px solid var(--border);
+  padding-block: 0.5rem;
+  padding-inline: 1.25rem 0;
+  border-inline-start: 3px solid var(--border);
   color: var(--muted-foreground);
 }
 
 /**
  * Substitute the article-parser inserts in place of a native <video>
  * the reader cannot play (many publishers lazy-load video via JS so the
- * stored HTML never has a playable src). Subtle brand-tinted left
+ * stored HTML never has a playable src). Subtle brand-tinted
  * border, echoing the blockquote callout.
  */
 .article-body__content .reader-video-placeholder {
   margin: 1.5rem 0;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--color-brand);
+  border-inline-start: 3px solid var(--color-brand);
   border-radius: var(--radius-sm);
   background: var(--muted);
   color: var(--muted-foreground);
@@ -322,10 +324,24 @@
   background: none;
 }
 
+.article-body__content :is(pre, code) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.article-body__content:not(:has(> [data-book-page])):has(math):dir(rtl),
+.article-body__content > [data-book-page]:has(math):dir(rtl) {
+  overflow: auto hidden;
+}
+
+.article-body__content math:dir(rtl) {
+  min-width: max-content;
+}
+
 .article-body__content ul,
 .article-body__content ol {
   margin: 1rem 0;
-  padding-left: 1.5rem;
+  padding-inline-start: 1.5rem;
 }
 
 .article-body__content li {
@@ -406,7 +422,7 @@
   padding: 15px 16px;
   border-bottom: 1px solid var(--border);
   font-weight: 600;
-  text-align: left;
+  text-align: start;
 }
 
 .article-body__content :where(table > * > tr) {
@@ -425,7 +441,7 @@
   display: block;
   min-width: 0;
   padding: 0;
-  text-align: left;
+  text-align: start;
   vertical-align: top;
   border: 0;
 }
@@ -500,19 +516,19 @@
   }
 
   .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :first-child) {
-    border-top-left-radius: calc(var(--radius-lg) - 1px);
+    border-start-start-radius: calc(var(--radius-lg) - 1px);
   }
 
   .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :last-child) {
-    border-top-right-radius: calc(var(--radius-lg) - 1px);
+    border-start-end-radius: calc(var(--radius-lg) - 1px);
   }
 
   .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :first-child) {
-    border-bottom-left-radius: calc(var(--radius-lg) - 1px);
+    border-end-start-radius: calc(var(--radius-lg) - 1px);
   }
 
   .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :last-child) {
-    border-bottom-right-radius: calc(var(--radius-lg) - 1px);
+    border-end-end-radius: calc(var(--radius-lg) - 1px);
   }
 }
 
@@ -560,19 +576,19 @@
   }
 
   :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :first-child) {
-    border-top-left-radius: calc(var(--radius-lg) - 1px);
+    border-start-start-radius: calc(var(--radius-lg) - 1px);
   }
 
   :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody):not(:is(thead, tbody, tfoot) ~ *) > tr:first-child > :last-child) {
-    border-top-right-radius: calc(var(--radius-lg) - 1px);
+    border-start-end-radius: calc(var(--radius-lg) - 1px);
   }
 
   :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :first-child) {
-    border-bottom-left-radius: calc(var(--radius-lg) - 1px);
+    border-end-start-radius: calc(var(--radius-lg) - 1px);
   }
 
   :where(.reading-layout:not(.reading-layout--with-rail-card, :has(> .reading-layout__rail > :not(.reading-layout__top, .past-reads--hidden, .table-of-contents--hidden, .highlights-rail:empty, noscript, template)))) .article-body__content :where(table[data-reader-fits]:not(:is(td, th) table) > :is(thead, tbody, tfoot):last-child > tr:last-child > :last-child) {
-    border-bottom-right-radius: calc(var(--radius-lg) - 1px);
+    border-end-end-radius: calc(var(--radius-lg) - 1px);
   }
 }
 

@@ -39,6 +39,10 @@ describe("renderReaderSkeleton", () => {
 		expect(template.getAttribute("data-body-class-from")).toBe("page-readlist");
 	});
 
+	it("lets the browser take the loading title's direction from the title's own text", () => {
+		expect(templateContent().querySelector(".article-body__title")?.getAttribute("dir")).toBe("auto");
+	});
+
 	it("shows every toolbar slot the real reader shows, so the row does not reflow at the swap", () => {
 		const content = templateContent();
 		const slots = [
