@@ -281,7 +281,7 @@ function queueDigestEmailInScope(params: QueueDigestEmailParams): QueueDigestEma
 				...cards.map((card) =>
 					starter === undefined
 						? `${card.title}\n${card.readerUrl}`
-						: `${card.title}\n${card.preview}\n${card.readerUrl}`,
+						: [card.title, ...(card.preview === "" ? [] : [card.preview]), card.readerUrl].join("\n"),
 				),
 				...readlistButtons.map((button) => tEmails(button.plainKey, { url: button.href })),
 				...payBlocks.flatMap((block) => [...block.paragraphs, tEmails("queueDigestEmail.keepReadplacePlain", { url: block.keepUrl })]),

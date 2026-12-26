@@ -755,7 +755,7 @@ export const enUS = {
 			title: "Readplace in Obsidian",
 			lead: "Syncs the articles you save into your Obsidian vault as Markdown notes.",
 			cta: "Add Readplace to Obsidian",
-			setup: "On desktop, install and enable Readplace from Community plugins. In Settings → Readplace, sign in, approve the connection in your browser, then choose Return to Obsidian and run Sync now.",
+			setup: "Install and enable Readplace from Community plugins. In Settings → Readplace, sign in, approve the connection in your browser, then choose Return to Obsidian and run Sync now.",
 		},
 		meta: {
 			title: "Install Readplace — Browser, Phone, AI & Obsidian",

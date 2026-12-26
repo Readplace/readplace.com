@@ -57,6 +57,21 @@ export function pageOverflowsSideways(): boolean {
 	return document.documentElement.scrollWidth > document.documentElement.clientWidth;
 }
 
+export function wordsSplitAcrossLines(selector: string): string[] {
+	return [...document.querySelectorAll(selector)].flatMap((element) =>
+		[...element.childNodes].flatMap((node) =>
+			node instanceof Text
+				? [...node.data.matchAll(/\S+/g)].flatMap(({ 0: word, index }) => {
+						const range = document.createRange();
+						range.setStart(node, index);
+						range.setEnd(node, index + word.length);
+						return new Set([...range.getClientRects()].map(({ top }) => top)).size > 1 ? [word] : [];
+					})
+				: [],
+		),
+	);
+}
+
 export function neutraliseVolatileChrome(input: {
 	volatile: readonly string[];
 	times: readonly string[];

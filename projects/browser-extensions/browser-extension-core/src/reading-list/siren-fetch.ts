@@ -1,5 +1,4 @@
 import { UnauthorizedError } from "../auth/unauthorized-error";
-import { assert } from "../invariant";
 import type { RefreshTokens } from "../auth/auth.types";
 import { SIREN_MEDIA_TYPE, RefreshUnavailableError } from "./siren-wire";
 import type { DoFetch, DoFetchInit, ActionHandler } from "./siren-navigation.types";
@@ -12,7 +11,7 @@ export function createAuthorizedFetch(deps: {
 }): DoFetch {
 	async function attempt(url: string, init?: DoFetchInit): Promise<{ response: Response; accessToken: string }> {
 		const accessToken = await deps.getAccessToken();
-		assert(accessToken, "No access token available");
+		if (accessToken === null) throw new UnauthorizedError();
 		const headers: Record<string, string> = {
 			Authorization: `Bearer ${accessToken}`,
 			Accept: SIREN_MEDIA_TYPE,

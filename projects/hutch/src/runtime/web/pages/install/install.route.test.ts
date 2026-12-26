@@ -91,7 +91,7 @@ describe("GET /install", () => {
 		}]);
 		expect(doc.querySelector('[data-test-tab="obsidian"]')?.getAttribute("aria-current")).toBe("page");
 		expect(panel.querySelector('[data-test-section="obsidian-setup"]')?.textContent).toBe(
-			"On desktop, install and enable Readplace from Community plugins. In Settings → Readplace, sign in, approve the connection in your browser, then choose Return to Obsidian and run Sync now.",
+			"Install and enable Readplace from Community plugins. In Settings → Readplace, sign in, approve the connection in your browser, then choose Return to Obsidian and run Sync now.",
 		);
 		const tabs = Array.from(doc.querySelectorAll("[data-test-tab]")).map((el) => el.getAttribute("data-test-tab"));
 		expect(tabs).toEqual(["firefox", "chrome", "iphone", "android", "chatgpt", "gemini", "claude", "obsidian"]);

@@ -75,9 +75,7 @@ export function initUploadQueue(deps: {
 		await deps.scheduler.cancel();
 	}
 
-	/** An UnauthorizedError here has already been through the upload's own
-	 * refresh-and-replay, so the session is genuinely gone rather than merely
-	 * stale — retrying or refreshing again would only spend a second refresh
+	/** Retrying or refreshing again would only spend a second refresh
 	 * token against a session that no longer exists. */
 	async function send(payload: {
 		pickGesture?: string;

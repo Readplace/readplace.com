@@ -3665,7 +3665,7 @@ describe("initSirenReadingList", () => {
 	});
 
 	describe("authHeaders error handling", () => {
-		it("throws when access token is null", async () => {
+		it("answers a request that finds no stored credentials as signed out", async () => {
 			const { fetchFn } = createRoutingFetch({
 				"GET http://localhost:3000/queue": {
 					status: 200,
@@ -3682,9 +3682,7 @@ describe("initSirenReadingList", () => {
 				onAdvertisedActions: () => {},
 			};
 			const list = initSirenReadingList(deps);
-			await expect(list.getItems()).rejects.toThrow(
-				"No access token available",
-			);
+			await expect(list.getItems()).rejects.toBeInstanceOf(UnauthorizedError);
 		});
 	});
 });

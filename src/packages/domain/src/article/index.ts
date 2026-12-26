@@ -164,6 +164,7 @@ export {
 	type StoredArticleBody,
 } from "./article-body";
 export {
+	isReadyOrWithheld,
 	shownSummary,
 	type GeneratedSummary,
 	type ShownSummary,
@@ -274,6 +275,7 @@ export {
 	GENERATED_CONTENT_OUTSIDE_A_REQUEST,
 	SUMMARY_WITHHELD_REASON,
 	generatedContentAccessFor,
+	generatedContentAccessForRecipient,
 	parseStorefrontCountryCode,
 	type GeneratedContentAccess,
 	type StorefrontCountryCode,

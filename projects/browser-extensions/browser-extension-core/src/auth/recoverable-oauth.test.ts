@@ -3,6 +3,8 @@ import { Logger, noopLogger } from "@packages/logger";
 import type { AuthState, AuthStateStore } from "./auth-state.types";
 import { initRecoverableOAuthAuth } from "./recoverable-oauth";
 import { initRefreshProof } from "./refresh-proof";
+import { UnauthorizedError } from "./unauthorized-error";
+import { createAuthorizedFetch } from "../reading-list/siren-fetch";
 
 const now = Date.parse("2026-10-16T00:00:00Z");
 const json = (body: unknown, status = 200, headers?: Record<string, string>) => new Response(JSON.stringify(body), { status, headers });
@@ -334,6 +336,26 @@ describe("recoverable browser authentication", () => {
 		expect(await auth.refreshTokens({ refusedAccessToken: "A0" })).toEqual({ ok: false, reason: "no-refresh-token" });
 		await auth.ensureWebSession(); await auth.logout();
 		expect(f.requests).toHaveLength(1);
+	});
+
+	it("answers a request that arrives while a refused session is being cleared as signed out", async () => {
+		const f = await fixture(); f.answer(async () => json({ error: "invalid_grant", readplace_reason: "unknown" }, 400));
+		const auth = await initRecoverableOAuthAuth(f.deps);
+		const clearing = deferred<void>(); const written = deferred<void>();
+		const update = f.store.update;
+		f.store.update = async mutate => {
+			const result = await update(mutate);
+			if (!(await f.store.read()).credentials) { clearing.resolve(); await written.promise; }
+			return result;
+		};
+		const refused = auth.refreshTokens({ refusedAccessToken: "A0" });
+		await clearing.promise;
+		const authorizedFetch = createAuthorizedFetch({ getAccessToken: auth.getAccessToken, refreshTokens: auth.refreshTokens, fetchFn: f.deps.fetchFn, onUnauthorized: auth.resourceRejected });
+		const late = auth.whenLoggedIn(() => authorizedFetch("https://readplace.test/"));
+		assert(late.ok, "the session reads as signed in until the clearing write returns");
+		await expect(late.value).rejects.toBeInstanceOf(UnauthorizedError);
+		written.resolve();
+		expect(await refused).toEqual({ ok: false, reason: "refresh-failed" });
 	});
 
 	it("does not spin indefinitely on nonce challenges", async () => {
