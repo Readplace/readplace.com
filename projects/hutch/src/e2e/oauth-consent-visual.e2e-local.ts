@@ -143,6 +143,30 @@ test.describe("OAuth consent page for a built-in browser extension", () => {
 	}
 });
 
+test.describe("OAuth consent page for a built-in browser extension on a phone", () => {
+	test.use({ timezoneId: "UTC", viewport: PHONE.viewport });
+
+	for (const theme of ["light", "dark"] as const) {
+		test(`asks to connect the Chrome extension on a phone-width card (${theme})`, async ({ page }) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await captureCheckpoint(
+				page,
+				consentCheckpoint({
+					name: `oauth-consent-extension-phone-${theme}`,
+					settled: (settling) =>
+						openBuiltInConsent(settling, {
+							baseUrl: BASE_URL,
+							clientId: "hutch-chrome-extension",
+							redirectUri: EXTENSION_REDIRECT_URI,
+							email: `consent-extension-phone-${theme}@example.com`,
+						}),
+					layout: PHONE,
+				}),
+			);
+		});
+	}
+});
+
 test.describe("OAuth consent page for the iPhone app", () => {
 	test.use({ timezoneId: "UTC", viewport: PHONE.viewport });
 

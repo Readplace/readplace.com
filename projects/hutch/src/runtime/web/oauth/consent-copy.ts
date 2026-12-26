@@ -6,7 +6,7 @@ import { hutchAuth } from "@packages/translations/hutch-auth";
 import { render } from "@packages/web-shell";
 import type { AlertContent } from "@packages/web-shell";
 
-export const CONSENT_DISCLOSURE_VERSION = "2026-11-27";
+export const CONSENT_DISCLOSURE_VERSION = "2026-12-26";
 
 const { t } = readerTranslator(hutchAuth);
 
