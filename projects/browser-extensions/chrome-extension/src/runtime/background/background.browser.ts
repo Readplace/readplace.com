@@ -20,12 +20,10 @@ import {
 	initUploadQueue,
 	initOpenHiddenTab,
 	initReaderRescue,
-	initRescueAttempts,
 	initRescueCapture,
 	ADVERTISED_CAPABILITIES_STORAGE_KEY,
 	COMMAND_BINDINGS_STORAGE_KEY,
 	READER_RESCUE_ENDED_MESSAGE_TYPE,
-	READER_RESCUES_STORAGE_KEY,
 	ReaderRescueRequestSchema,
 	SAVE_ALL_SHORTCUT_MESSAGE_TYPE,
 	SAVE_ALL_TABS_COMMAND,
@@ -36,7 +34,6 @@ import {
 	type ReaderRescueAnswer,
 	type ReaderRescueEnded,
 	type ResponseStart,
-	type RescueAttemptStore,
 	type Timers,
 	type UploadJobStore,
 	type WakeScheduler,
@@ -88,16 +85,6 @@ const advertisedCapabilityStore: AdvertisedCapabilityStore = {
 		await browser.storage.local.set({
 			[ADVERTISED_CAPABILITIES_STORAGE_KEY]: capabilities,
 		});
-	},
-};
-
-const rescueAttemptStore: RescueAttemptStore = {
-	async read(): Promise<unknown> {
-		const stored = await browser.storage.local.get(READER_RESCUES_STORAGE_KEY);
-		return stored[READER_RESCUES_STORAGE_KEY];
-	},
-	async write(articleIds): Promise<void> {
-		await browser.storage.local.set({ [READER_RESCUES_STORAGE_KEY]: articleIds });
 	},
 };
 
@@ -309,7 +296,6 @@ async function initCore() {
 	});
 
 	const readerRescue = initReaderRescue({
-		attempts: initRescueAttempts({ store: rescueAttemptStore }),
 		capture: initRescueCapture({
 			openHiddenTab: initOpenHiddenTab({ tabs: browser.tabs, timers, captureTimeoutMs: CAPTURE_HTML_TIMEOUT_MS }),
 			timers,

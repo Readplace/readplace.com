@@ -22,7 +22,7 @@ export type ReaderRescueRequest = z.infer<typeof ReaderRescueRequestSchema>;
 
 export const ReaderRescueAnswerSchema = z.discriminatedUnion("outcome", [
 	z.object({ outcome: z.literal("started") }),
-	z.object({ outcome: z.literal("skipped"), reason: z.enum(["already-attempted", "not-logged-in"]) }),
+	z.object({ outcome: z.literal("skipped"), reason: z.enum(["tap-required", "not-logged-in"]) }),
 ]);
 
 export type ReaderRescueAnswer = z.infer<typeof ReaderRescueAnswerSchema>;

@@ -115,8 +115,6 @@ export type { ReaderRescueAnswer, ReaderRescueEnded } from "./reader-rescue/read
 export { initAnnounceCaptureStarted } from "./reader-rescue/announce-capture-started";
 export { initCaptureHost } from "./reader-rescue/capture-host";
 export { navigationResponseStatus } from "./reader-rescue/navigation-response-status";
-export { READER_RESCUES_STORAGE_KEY, initRescueAttempts } from "./reader-rescue/rescue-attempts";
-export type { RescueAttemptStore } from "./reader-rescue/rescue-attempts";
 export { initOpenHiddenTab } from "./reader-rescue/hidden-tab";
 export type { Timers } from "./reader-rescue/hidden-tab";
 export { initRescueCapture } from "./reader-rescue/rescue-capture";
