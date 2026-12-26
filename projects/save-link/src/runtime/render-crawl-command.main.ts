@@ -25,6 +25,7 @@ import { initSettlePreviewAttempt } from "./domain/email-link-preview/settle-pre
 import { initAdoptCanonicalIdentity } from "./domain/save-link/adopt-canonical-identity";
 import { initDynamoDbPaidCrawlBudget } from "./providers/paid-crawl-budget/dynamodb-paid-crawl-budget";
 import { isBotCheck } from "./providers/render-page/bot-check";
+import { initStartDirectRoute } from "./providers/render-page/direct-route";
 import { initPuppeteerRenderPage, startVirtualDisplay } from "./providers/render-page/puppeteer-render-page";
 import { initRejectRenderRequest, initRenderRequestFilter } from "./providers/render-page/render-request-filter";
 import { initReportProxiedRenderAttempt, type RenderRequestDiagnostics } from "./domain/render-crawl/report-proxied-render-attempt";
@@ -131,7 +132,10 @@ const renderRequestsWithout = (unreadContent: readonly string[]) =>
 
 const CHROME_ARGS = ["--no-sandbox", "--no-zygote", "--test-type", "--window-size=1366,820", "--window-position=20,20", "--lang=en-US", "--disable-blink-features=AutomationControlled", "--disable-features=HttpsFirstBalancedModeAutoEnable"];
 
+const startDirectRoute = initStartDirectRoute({ resolve: defaultResolveAll, isBlocked: isBlockedIpAddress, logger: consoleLogger });
+
 const renderInChrome = initPuppeteerRenderPage({
+	startDirectRoute,
 	adaptTransport: withholdRuntimeEnable,
 	isBotCheck,
 	createRenderRequestFilter: renderRequestsWithout([...UNREAD_FILES, "embedded-document"]),
@@ -153,6 +157,7 @@ const renderInChrome = initPuppeteerRenderPage({
 });
 
 const renderPage = initPuppeteerRenderPage({
+	startDirectRoute,
 	adaptTransport: (transport) => transport,
 	isBotCheck: () => false,
 	createRenderRequestFilter: renderRequestsWithout(UNREAD_FILES),

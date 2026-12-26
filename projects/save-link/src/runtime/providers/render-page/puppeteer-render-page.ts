@@ -6,7 +6,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import puppeteer, { type Browser, type CDPSession, type ConnectionTransport, type HTTPRequest, type HTTPResponse, type LaunchOptions, type Page, type Target, TargetType, TimeoutError } from "puppeteer-core";
 import type { ClassifyRenderedDocument } from "./classify-rendered-document";
 import type { IsBotCheck } from "./bot-check";
-import { browserLaunchArgs } from "./browser-launch-args";
+import { browserLaunchArgs, type LaunchEgress } from "./browser-launch-args";
+import type { StartDirectRoute } from "./direct-route";
 import type { BrowserEgress, RenderOutcome, RenderPage } from "../../domain/render-crawl/render-page.types";
 import { type CreateRenderRequestFilter, isMainFrameNavigation } from "./render-request-filter";
 import type { SettleRenderRequest } from "./render-resource-hosts";
@@ -64,7 +65,7 @@ async function openBrowserTransport(endpoint: string): Promise<ConnectionTranspo
 
 type OpenBrowser = { browser: Browser; page: Page; session: CDPSession; exited: Promise<unknown> };
 
-async function openBrowser(params: { launch: RenderBrowserLaunch; adaptTransport: AdaptTransport; egress: BrowserEgress; protocolTimeout: number; signal: AbortSignal }): Promise<OpenBrowser> {
+async function openBrowser(params: { launch: RenderBrowserLaunch; adaptTransport: AdaptTransport; egress: LaunchEgress; protocolTimeout: number; signal: AbortSignal }): Promise<OpenBrowser> {
 	const { launch, protocolTimeout, signal } = params;
 	const launched = await puppeteer.launch({ ...launch.options, signal, protocolTimeout, timeout: OPEN_DEADLINE_MILLISECONDS, args: browserLaunchArgs({ inheritedArgs: launch.args, egress: params.egress }) });
 	const browserProcess = launched.process();
@@ -76,6 +77,12 @@ async function openBrowser(params: { launch: RenderBrowserLaunch; adaptTransport
 	const browser = await puppeteer.connect({ transport, protocolTimeout, defaultViewport: launch.options.defaultViewport, downloadBehavior: { policy: "deny" } });
 	const page = await browser.newPage();
 	return { browser, page, session: await page.createCDPSession(), exited };
+}
+
+async function openRoute(egress: BrowserEgress, startDirectRoute: StartDirectRoute): Promise<{ launchEgress: LaunchEgress; stop: () => Promise<void> }> {
+	if (egress.kind !== "direct") return { launchEgress: egress, stop: async () => undefined };
+	const route = await startDirectRoute();
+	return { launchEgress: { kind: "direct", server: route.server }, stop: route.stop };
 }
 
 async function closeBrowser({ browser, exited }: OpenBrowser): Promise<void> {
@@ -140,6 +147,7 @@ export type AdaptTransport = (transport: ConnectionTransport) => ConnectionTrans
 
 export function initPuppeteerRenderPage(deps: {
 	prepareLaunch: () => Promise<RenderBrowserLaunch>;
+	startDirectRoute: StartDirectRoute;
 	adaptTransport: AdaptTransport;
 	isBotCheck: IsBotCheck;
 	createRenderRequestFilter: CreateRenderRequestFilter;
@@ -147,6 +155,7 @@ export function initPuppeteerRenderPage(deps: {
 }): RenderPage {
 	return async ({ url, egress, navigationTimeoutMilliseconds }) => {
 		const finished = new AbortController();
+		let route: Awaited<ReturnType<typeof openRoute>> | undefined;
 		let launch: RenderBrowserLaunch | undefined;
 		let opened: OpenBrowser | typeof DEADLINE_PASSED = DEADLINE_PASSED;
 		let mainDocument: MainDocument | undefined;
@@ -159,9 +168,10 @@ export function initPuppeteerRenderPage(deps: {
 				? { kind: "failed", detail, ...evidence() }
 				: { kind: "failed", detail, httpStatus: mainDocument.response.status(), ...evidence() };
 		try {
+			route = await openRoute(egress, deps.startDirectRoute);
 			launch = await deps.prepareLaunch();
 			opened = await withinDeadline(
-				openBrowser({ launch, adaptTransport: deps.adaptTransport, egress, protocolTimeout: navigationTimeoutMilliseconds + PROTOCOL_MARGIN_MILLISECONDS, signal: finished.signal }),
+				openBrowser({ launch, adaptTransport: deps.adaptTransport, egress: route.launchEgress, protocolTimeout: navigationTimeoutMilliseconds + PROTOCOL_MARGIN_MILLISECONDS, signal: finished.signal }),
 				OPEN_DEADLINE_MILLISECONDS,
 			);
 			if (opened === DEADLINE_PASSED) return failed(`browser did not open within ${OPEN_DEADLINE_MILLISECONDS} ms`);
@@ -258,6 +268,7 @@ export function initPuppeteerRenderPage(deps: {
 			if (opened !== DEADLINE_PASSED) await closeBrowser(opened);
 			finished.abort();
 			launch?.release();
+			await route?.stop();
 		}
 	};
 }

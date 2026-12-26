@@ -47,7 +47,7 @@ export type { TransportLegFailure } from "./transport-ladder-failure";
 export { assertCurlImpersonateAvailable, CurlFetchFailure, defaultCurlImpersonateProbe } from "./curl-fetch";
 export { readBodyWithCap, BodyTooLargeError } from "./read-capped-body";
 export type { IsBlockedAddress, ResolveAll } from "./blocked-address-lookup";
-export { createLiteralHostGuard, createPinnedAddressResolver, defaultResolveAll } from "./blocked-address-lookup";
+export { createBlockedAddressLookup, createLiteralHostGuard, createPinnedAddressResolver, defaultResolveAll } from "./blocked-address-lookup";
 export { isAwsWafChallenge } from "./aws-waf-challenge";
 export { hasFastlyChallengeMarkers } from "./fastly-client-challenge";
 export type { ChargeOcrPages, ExtractPdf, OcrPageCharge, ParsedPdfScope, PdfExtractResult, SavePdfImage } from "./pdf-extract.types";

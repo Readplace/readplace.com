@@ -5,11 +5,13 @@ const inheritedArgs = ["--no-sandbox", "--single-process"];
 const proxy = { server: "http://brd.superproxy.io:33335", username: "brd-customer-c1-zone-z1", password: "secret-pass" };
 
 describe("browserLaunchArgs", () => {
-	it("adds no proxy flags for a direct render", () => {
-		assert.deepEqual(browserLaunchArgs({ inheritedArgs, egress: { kind: "direct" } }), [
+	it("routes a direct render through its own route server, loopback hosts included", () => {
+		assert.deepEqual(browserLaunchArgs({ inheritedArgs, egress: { kind: "direct", server: "socks5://127.0.0.1:49152" } }), [
 			"--no-sandbox",
 			"--single-process",
 			"--block-new-web-contents",
+			"--proxy-bypass-list=<-loopback>",
+			"--proxy-server=socks5://127.0.0.1:49152",
 		]);
 	});
 
@@ -18,6 +20,7 @@ describe("browserLaunchArgs", () => {
 			"--no-sandbox",
 			"--single-process",
 			"--block-new-web-contents",
+			"--proxy-bypass-list=<-loopback>",
 			"--proxy-server=http://brd.superproxy.io:33335",
 		]);
 	});
@@ -27,6 +30,7 @@ describe("browserLaunchArgs", () => {
 			"--no-sandbox",
 			"--single-process",
 			"--block-new-web-contents",
+			"--proxy-bypass-list=<-loopback>",
 			"--proxy-server=http://brd.superproxy.io:33335",
 			"--ignore-certificate-errors",
 		]);
