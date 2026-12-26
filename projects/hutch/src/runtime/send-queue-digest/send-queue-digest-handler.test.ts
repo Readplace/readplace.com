@@ -1811,3 +1811,82 @@ describe("initSendQueueDigestHandler", () => {
 		});
 	});
 });
+
+describe("China mainland readers get no AI-written text: the digest", () => {
+	const MARKED_CONTACT: UserContact = { ...VERIFIED_CONTACT, mainlandChinaSeenAt: "2026-06-01T00:00:00.000Z" };
+	const ALPHA = "https://example.com/alpha";
+	const GENERATED_TEXT = ["Alpha summary.", "Alpha teaser."];
+
+	async function digestFor(contact: UserContact) {
+		const subject = createSubject({ contact });
+		await subject.subscriptions.upsertActive({ userId: USER_ID, subscriptionId: "sub", customerId: "customer" });
+		await saveReadyArticle(subject, { url: ALPHA, title: "Alpha", savedAt: DAY_OLD_SAVE });
+		return subject;
+	}
+
+	function generatedTextIn(message: ReturnType<typeof onlySentEmail>) {
+		const [book] = message.attachments ?? [];
+		assert(book, "the digest carries its book");
+		const parts = {
+			html: message.html,
+			text: message.text ?? "",
+			book: Object.values(unzipSync(book.content)).map((entry) => strFromU8(entry)).join("\n"),
+		};
+		return Object.fromEntries(
+			Object.entries(parts).map(([part, content]) => [part, GENERATED_TEXT.filter((sentence) => content.includes(sentence))]),
+		);
+	}
+
+	it("sends a marked reader the email and its book with no summary and no model-written excerpt", async () => {
+		const subject = await digestFor(MARKED_CONTACT);
+
+		await subject.run();
+
+		const message = onlySentEmail(subject);
+		expect(cardTitlesOf(message.text)).toEqual(["Alpha"]);
+		expect(bookOf(message).chapterTitles).toEqual(["Alpha"]);
+		expect(generatedTextIn(message)).toEqual({ html: [], text: [], book: [] });
+	});
+
+	it("keeps the summary in an unmarked reader's email and book", async () => {
+		const subject = await digestFor(VERIFIED_CONTACT);
+
+		await subject.run();
+
+		expect(generatedTextIn(onlySentEmail(subject))).toEqual({
+			html: ["Alpha teaser."],
+			text: [],
+			book: GENERATED_TEXT,
+		});
+	});
+
+	it.each([
+		{ reader: "a marked reader", contact: MARKED_CONTACT, titles: ["Beta", "Alpha"] },
+		{ reader: "an unmarked reader", contact: VERIFIED_CONTACT, titles: ["Alpha"] },
+	])("lists $titles for $reader while Beta's summary is still pending", async ({ contact, titles }) => {
+		const subject = await digestFor(contact);
+		const beta = "https://example.com/beta";
+		await saveArticle(subject, { url: beta, title: "Beta", savedAt: hoursBefore(29) });
+		await subject.articleStore.setReaderAvailableAt({ url: beta, at: hoursBefore(29) });
+		await subject.articleStore.writeContent({ url: beta, content: "<p>Beta body.</p>" });
+		await subject.summaries.markSummaryPending({ url: beta });
+
+		await subject.run();
+
+		expect(cardTitlesOf(onlySentEmail(subject).text).sort()).toEqual([...titles].sort());
+	});
+
+	it.each([
+		{ reader: "a marked reader", contact: MARKED_CONTACT, access: "withheld" },
+		{ reader: "an unmarked reader", contact: VERIFIED_CONTACT, access: "shown" },
+	])("asks for an unreadable save to be resolved as $access for $reader", async ({ contact, access }) => {
+		const subject = await digestFor(contact);
+		await saveArticle(subject, { url: "https://example.com/gamma", title: "Gamma", savedAt: DAY_OLD_SAVE });
+
+		await subject.run();
+
+		expect(subject.resolutionRequests.map((asked) => [asked.generatedContent, asked.articles.map(({ url }) => url)])).toEqual([
+			[access, ["https://example.com/gamma"]],
+		]);
+	});
+});

@@ -57,6 +57,7 @@ import type {
 	SetUserAppearance,
 	SetUserLocale,
 	RecordSystemLocale,
+	RecordMainlandChinaSeen,
 	SetUserDisplayName,
 	UpdatePassword,
 	MarkAccountDeleted,
@@ -374,6 +375,7 @@ import { initAddArticleToReadlist, initFileArticleIntoReadlist, initUpsertReadli
 import { initDualAuth, initPresentedSirenBearerAuth } from "./web/dual-auth.middleware";
 import { initMarkdownBearerAuth } from "./web/markdown-bearer-auth.middleware";
 import { initMarkExtensionInstalled } from "./web/mark-extension-installed.middleware";
+import { initRememberCookieReaderInMainlandChina, initRememberMainlandChinaUse } from "./web/mainland-china-seen";
 import { initHutchReaderLocale, initRecordSystemLocale } from "./web/reader-locale.middleware";
 import { initOAuthRoutes } from "./web/oauth/oauth.routes";
 import type { RecordEngagementActivity } from "@packages/provider-contracts/engagement-starter";
@@ -492,6 +494,7 @@ export interface AppDependencies extends MetaMeasurement {
 	setUserAppearance: SetUserAppearance;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
+	recordMainlandChinaSeen: RecordMainlandChinaSeen;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
 	setKindleAddress: SetKindleAddress;
 	setUserDisplayName: SetUserDisplayName;
@@ -1025,6 +1028,12 @@ export function createApp(dependencies: AppDependencies): Express {
 	if (dependencies.sendMetaConversion && dependencies.metaEpubEnrollment) {
 		app.use(createMetaEpubViewMiddleware({ salt: deps.salt, now: deps.now, ownHost }));
 	}
+	const rememberMainlandChinaUse = initRememberMainlandChinaUse({
+		recordMainlandChinaSeen: deps.recordMainlandChinaSeen,
+		now: deps.now,
+		logError: deps.logError,
+	});
+	app.use(initRememberCookieReaderInMainlandChina({ rememberMainlandChinaUse }));
 	app.use(requireNotAgeLocked);
 
 	const markExtensionInstalled = initMarkExtensionInstalled({ secureCookies });
@@ -1627,6 +1636,7 @@ export function createApp(dependencies: AppDependencies): Express {
 	const dualAuthMiddleware = initDualAuth({
 		validateAccessToken: deps.validateAccessToken,
 		baseUrl: deps.baseUrl,
+		rememberMainlandChinaUse,
 	});
 	const markdownBearerAuth = initMarkdownBearerAuth({
 		validateAccessToken: deps.validateAccessToken,
@@ -1731,6 +1741,7 @@ export function createApp(dependencies: AppDependencies): Express {
 		initPresentedSirenBearerAuth({
 			validateAccessToken: deps.validateAccessToken,
 			baseUrl: deps.baseUrl,
+			rememberMainlandChinaUse,
 		}),
 		resolveVerificationStatus,
 	);

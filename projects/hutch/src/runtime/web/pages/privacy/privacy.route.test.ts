@@ -58,6 +58,15 @@ describe("GET /privacy", () => {
 		]);
 	});
 
+	it("says what a use from mainland China records and what it is kept for", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/privacy");
+
+		const doc = new JSDOM(response.text).window.document;
+		const items = Array.from(doc.querySelectorAll("li"), (item) => item.textContent);
+		expect(items).toContain("Mainland China use: the date and time Readplace first recorded your signed-in account being used from a network address in mainland China, or from the iOS app on a device whose App Store is set to mainland China. Readplace keeps it so that the emails it sends on its own about your saved or suggested articles leave out text written by an AI model. No city or network address is stored with it. It is deleted with your account.");
+	});
+
 	it("covers the iOS and Android apps and what they send", async () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");

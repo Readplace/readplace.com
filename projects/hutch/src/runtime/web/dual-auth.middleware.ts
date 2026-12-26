@@ -4,10 +4,12 @@ import type { ValidateAccessToken } from "@packages/provider-contracts/oauth";
 import { wantsSiren } from "./content-negotiation";
 import { SIREN_MEDIA_TYPE, sirenError } from "./api/siren";
 import { PROTECTED_RESOURCE_METADATA_PATH } from "./agent-auth";
+import type { RememberMainlandChinaUse } from "./mainland-china-seen";
 
 interface DualAuthDeps {
 	validateAccessToken: ValidateAccessToken;
 	baseUrl: string;
+	rememberMainlandChinaUse: RememberMainlandChinaUse;
 }
 
 function initAuthenticateSirenBearer(deps: DualAuthDeps) {
@@ -33,6 +35,7 @@ function initAuthenticateSirenBearer(deps: DualAuthDeps) {
 			// record lookup (and self-heal) still runs — see resolve-verification-status.
 			req.emailVerified = validated.emailVerified;
 			req.oauthClientId = validated.oauthClientId;
+			await deps.rememberMainlandChinaUse({ req, userId: validated.userId });
 			next();
 		},
 	};
