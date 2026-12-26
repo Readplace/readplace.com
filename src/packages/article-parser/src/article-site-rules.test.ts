@@ -65,10 +65,10 @@ describe("initArticleSiteRules", () => {
 			lessWrongSiteRules,
 			...crawlClaimingSiteRules,
 		]);
-		expect(crawlClaimingSiteRules).toHaveLength(14);
+		expect(crawlClaimingSiteRules).toHaveLength(15);
 	});
 
-	it("claims X, Apple News, GitHub PDF, OJS galley, Lumitheca reader and Stack Overflow URLs among the crawl-claiming rules", () => {
+	it("claims X, Apple News, GitHub PDF, OJS galley, Lumitheca reader, Digital Books preview and Stack Overflow URLs among the crawl-claiming rules", () => {
 		const { crawlClaimingSiteRules } = initArticleSiteRules({ logInfo: jest.fn(), crawlFetch: recordingCrawlFetch([]), logError: () => {} });
 
 		const claimed = (url: string) =>
@@ -84,6 +84,8 @@ describe("initArticleSiteRules", () => {
 		expect(claimed("https://journals.example.org/index.php/sample/article/view/37")).toBe(0);
 		expect(claimed("https://lumitheca.com/books/an-example-book/read?edition=ABC-1234-D567&page=ABC-1234-D567-EXAMPLEPG-ABCDE&mode=EXAMPLEM")).toBe(1);
 		expect(claimed("https://lumitheca.com/books/an-example-book/read")).toBe(0);
+		expect(claimed("https://reader.digitalbooks.pro/book/preview/12345/id-001?1700000000000")).toBe(1);
+		expect(claimed("https://reader.digitalbooks.pro/book/12345/id-001")).toBe(0);
 		expect(claimed("https://investor.mercadolibre.com/open-file?file=aHR0cHM6Ly9maWxlcy5leGFtcGxlLmNvbS9yZXBvcnQucGRm")).toBe(1);
 		expect(claimed("https://investor.mercadolibre.com/open-file/pdf?file=aHR0cHM6Ly9maWxlcy5leGFtcGxlLmNvbS9yZXBvcnQucGRm")).toBe(0);
 		expect(claimed("https://claude.ai/artifact/InventedArtifactId123")).toBe(1);
