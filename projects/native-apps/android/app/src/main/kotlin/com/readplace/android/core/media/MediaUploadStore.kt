@@ -39,6 +39,7 @@ data class MediaUploadRecord(
 	val uri: String,
 	val fileName: String,
 	val byteLength: Long?,
+	val readlists: Set<String> = emptySet(),
 	val phase: MediaUploadPhase = MediaUploadPhase.WAITING,
 	val scheduled: Boolean = false,
 	val selfHref: String? = null,
@@ -80,7 +81,7 @@ class MediaUploadStore(filesRoot: File) {
 
 	val progress: Map<MediaUploadId, Long> get() = state.value.sent
 
-	fun create(uri: String, fileName: String, byteLength: Long?, now: Long): MediaUploadRecord =
+	fun create(uri: String, fileName: String, byteLength: Long?, readlists: Set<String>, now: Long): MediaUploadRecord =
 		synchronized(lock) {
 			val jobId = (records.maxOfOrNull { it.jobId } ?: FIRST_JOB_ID - 1) + 1
 			val record = MediaUploadRecord(
@@ -89,6 +90,7 @@ class MediaUploadStore(filesRoot: File) {
 				uri = uri,
 				fileName = fileName,
 				byteLength = byteLength,
+				readlists = readlists,
 				createdAt = now,
 			)
 			write(record)

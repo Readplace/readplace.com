@@ -40,7 +40,6 @@ class MediaUploads private constructor(context: Context) {
 		ioDispatcher = Dispatchers.IO,
 		now = System::currentTimeMillis,
 		recordSave = UnseenSave(context.filesDir)::record,
-		sharedReadlists = { shareTarget.hrefs },
 	) }
 	val sweep: MediaUploadSweep by lazy { MediaUploadSweep(store, api, scheduler::hasLiveHost, System::currentTimeMillis) }
 	val starter = SendSharedFile(
@@ -48,6 +47,7 @@ class MediaUploads private constructor(context: Context) {
 		store = store,
 		schedule = scheduler::schedule,
 		now = System::currentTimeMillis,
+		shareReadlists = { shareTarget.hrefs },
 	)
 	val retry = MediaUploadRetry(store, scheduler::schedule)
 	val purge = MediaUploadPurge(

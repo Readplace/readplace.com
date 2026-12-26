@@ -33,7 +33,7 @@ class MediaUploadJobServiceTest {
 
 	@Test
 	fun `a job runs its upload, posts how it ended and finishes without a reschedule`() {
-		val created = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		val created = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, readlists = emptySet(), now = 0)
 		val done = checkNotNull(store.update(created.id) { it.copy(phase = MediaUploadPhase.DONE) })
 		val service = Robolectric.buildService(MediaUploadJobService::class.java).create().get()
 
@@ -66,7 +66,7 @@ class MediaUploadJobServiceTest {
 
 	@Test
 	fun `a job shows the upload's progress while it runs, and stops a signed-out run untouched`() {
-		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, readlists = emptySet(), now = 0)
 		val service = Robolectric.buildService(MediaUploadJobService::class.java).create().get()
 
 		assertTrue(service.onStartJob(params(record.jobId)))
@@ -78,7 +78,7 @@ class MediaUploadJobServiceTest {
 
 	@Test
 	fun `a job that finds its upload held by another run asks to be started again`() {
-		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, readlists = emptySet(), now = 0)
 		store.claim(record.id)
 		val service = Robolectric.buildService(MediaUploadJobService::class.java).create().get()
 

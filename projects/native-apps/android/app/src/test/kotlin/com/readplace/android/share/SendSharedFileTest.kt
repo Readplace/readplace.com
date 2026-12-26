@@ -49,8 +49,10 @@ class SendSharedFileTest {
 		override fun removeValue(key: TokenKey) = Unit
 	}
 
+	private var shareReadlists = emptySet<String>()
+
 	private fun sender(tokens: TokenStore = MediaUploadFixtures.signedInStore()) =
-		SendSharedFile(tokens = tokens, store = store, schedule = { scheduled += it; accepts }, now = { 42 })
+		SendSharedFile(tokens = tokens, store = store, schedule = { scheduled += it; accepts }, now = { 42 }, shareReadlists = { shareReadlists })
 
 	private fun view(start: SharedFileStart) = SharedFileView.of(start, store.snapshots.value, EnUsTranslations)
 
@@ -192,7 +194,6 @@ class SendSharedFileTest {
 			ioDispatcher = io,
 			now = { testScheduler.currentTime },
 			recordSave = { throw AssertionError("no save expected") },
-			sharedReadlists = { emptySet() },
 		)
 	}
 
@@ -209,10 +210,30 @@ class SendSharedFileTest {
 	private fun rows() = MediaUploadStatus.lines(store.snapshots.value, EnUsTranslations)
 
 	@Test
+	fun `a shared file keeps the readlists chosen when it was shared`() {
+		shareReadlists = setOf("/readlist/work")
+		val one = sender().start(book) as SharedFileStart.Scheduled
+		val several = sender().start(listOf(book, book)) as SharedFileStart.Several
+		shareReadlists = setOf("/readlist/later")
+
+		assertEquals(setOf("/readlist/work"), store.get(one.id)?.readlists)
+		assertEquals(listOf(setOf("/readlist/work"), setOf("/readlist/work")), several.ids.map { store.get(it)?.readlists })
+	}
+
+	@Test
+	fun `a picked file is filed into the readlists it was started with, not the share choice`() {
+		shareReadlists = setOf("/readlist/work")
+
+		val started = sender().startEach(listOf(book), readlists = emptySet())
+
+		assertEquals(emptySet<String>(), store.get(started.single())?.readlists)
+	}
+
+	@Test
 	fun `each picked file becomes its own upload`() {
 		val talk = SharedMediaFile(uri = "content://files/talk", name = "talk.mp3", byteLength = null)
 
-		val started = sender().startEach(listOf(book, talk))
+		val started = sender().startEach(listOf(book, talk), readlists = emptySet())
 
 		assertEquals(store.records.map { it.id }, started)
 		assertEquals(started, scheduled)
@@ -225,7 +246,7 @@ class SendSharedFileTest {
 			SharedFileFacts(displayName = "photo.png", mimeType = "image/png", byteLength = 10)
 		}
 
-		val started = sender().startEach(listOf(picture, book))
+		val started = sender().startEach(listOf(picture, book), readlists = emptySet())
 		engine().run(started.first())
 
 		val refused = rows().single { it.id == started.first() } as MediaUploadLine.Failed
@@ -238,7 +259,7 @@ class SendSharedFileTest {
 	fun `a picked file the system will not start says so in its row`() {
 		accepts = false
 
-		sender().startEach(listOf(book))
+		sender().startEach(listOf(book), readlists = emptySet())
 
 		val row = rows().single() as MediaUploadLine.Failed
 		assertEquals("Couldn't upload Dune.epub\nReadplace couldn't finish this upload. Add the file again.", row.text)
@@ -248,7 +269,7 @@ class SendSharedFileTest {
 	fun `a file picked after signing out makes no record`() {
 		assertEquals(
 			emptyList<MediaUploadId>(),
-			sender(TokenStore(MediaUploadFixtures.MemoryTokenStorage())).startEach(listOf(book)),
+			sender(TokenStore(MediaUploadFixtures.MemoryTokenStorage())).startEach(listOf(book), readlists = emptySet()),
 		)
 		assertTrue(store.records.isEmpty())
 	}

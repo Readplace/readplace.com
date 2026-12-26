@@ -19,8 +19,8 @@ class MediaUploadStoreTest {
 	fun `a created record is listed, persisted and given its own job id`() {
 		val store = store()
 
-		val first = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, now = 1)
-		val second = store.create(uri = "content://files/2", fileName = "talk.mp3", byteLength = null, now = 2)
+		val first = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, readlists = emptySet(), now = 1)
+		val second = store.create(uri = "content://files/2", fileName = "talk.mp3", byteLength = null, readlists = emptySet(), now = 2)
 
 		assertEquals(listOf(first, second), store.records)
 		assertEquals(first.jobId + 1, second.jobId)
@@ -32,7 +32,7 @@ class MediaUploadStoreTest {
 	@Test
 	fun `an update after purgeAll does not bring a record back`() {
 		val store = store()
-		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, now = 1)
+		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, readlists = emptySet(), now = 1)
 
 		store.purgeAll()
 		val updated = store.update(record.id) { it.copy(phase = MediaUploadPhase.DONE) }
@@ -48,7 +48,7 @@ class MediaUploadStoreTest {
 	@Test
 	fun `a second claim is refused until release, and a missing record cannot be claimed`() {
 		val store = store()
-		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, now = 1)
+		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, readlists = emptySet(), now = 1)
 
 		assertTrue(store.claim(record.id))
 		assertFalse(store.claim(record.id))
@@ -62,7 +62,7 @@ class MediaUploadStoreTest {
 	@Test
 	fun `a new store on the same folder reads the records and no progress`() {
 		val store = store()
-		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, now = 1)
+		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, readlists = setOf("/readlist/work"), now = 1)
 		val changed = store.update(record.id) { it.copy(phase = MediaUploadPhase.SENDING, sends = 1) }
 		store.reportProgress(record.id, 7)
 		assertEquals(mapOf(record.id to 7L), store.progress)
@@ -78,7 +78,7 @@ class MediaUploadStoreTest {
 	@Test
 	fun `delete removes the record, its file and its progress`() {
 		val store = store()
-		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, now = 1)
+		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, readlists = emptySet(), now = 1)
 		store.reportProgress(record.id, 3)
 
 		store.delete(record.id)
@@ -86,6 +86,19 @@ class MediaUploadStoreTest {
 		assertNull(store.get(record.id))
 		assertEquals(emptyMap<MediaUploadId, Long>(), store.progress)
 		assertEquals(emptyList<MediaUploadRecord>(), store().records)
+	}
+
+	@Test
+	fun `a record written before uploads kept their readlists still loads`() {
+		val directory = File(folder.root, "media-uploads").apply { mkdirs() }
+		File(directory, "old.json").writeText(
+			"""{"id":"old","jobId":7300000,"uri":"content://files/1","fileName":"dune.epub","byteLength":10,"scheduled":true,"createdAt":1}""",
+		)
+
+		val record = store().records.single()
+
+		assertEquals(MediaUploadId("old"), record.id)
+		assertEquals(emptySet<String>(), record.readlists)
 	}
 
 	@Test
@@ -100,7 +113,7 @@ class MediaUploadStoreTest {
 
 	@Test
 	fun `settled and staged describe the record`() {
-		val record = store().create(uri = "content://files/1", fileName = "a.mp4", byteLength = 1, now = 1)
+		val record = store().create(uri = "content://files/1", fileName = "a.mp4", byteLength = 1, readlists = emptySet(), now = 1)
 
 		assertFalse(record.isSettled)
 		assertFalse(record.isStaged)
@@ -113,7 +126,7 @@ class MediaUploadStoreTest {
 	@Test
 	fun `a host keeps its upload until it lets go, and a purge forgets every host`() {
 		val store = store()
-		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, now = 1)
+		val record = store.create(uri = "content://files/1", fileName = "dune.epub", byteLength = 10, readlists = emptySet(), now = 1)
 
 		store.host(record.id)
 		assertTrue(store.isHosted(record.id))

@@ -35,7 +35,6 @@ class SendMediaFile(
 	private val ioDispatcher: CoroutineDispatcher,
 	private val now: () -> Long,
 	private val recordSave: () -> Unit,
-	private val sharedReadlists: () -> Set<String>,
 ) {
 	private class Settle(val result: MediaRunResult) : Exception()
 
@@ -113,7 +112,7 @@ class SendMediaFile(
 
 	private suspend fun stage(record: MediaUploadRecord, stageAction: SirenAction): Pair<MediaUploadRecord, StagedUpload> {
 		val length = checkNotNull(record.byteLength)
-		val staged = reachServer(record.id) { api.stageUpload(stageAction, record.fileName, length, sharedReadlists()) }
+		val staged = reachServer(record.id) { api.stageUpload(stageAction, record.fileName, length, record.readlists) }
 		val updated = store.update(record.id) {
 			it.copy(
 				phase = MediaUploadPhase.SENDING,

@@ -34,7 +34,7 @@ class MediaUploadForegroundServiceTest {
 
 	@Test
 	fun `the service runs in the foreground, posts how the upload ended and stops`() {
-		val created = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		val created = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, readlists = emptySet(), now = 0)
 		val done = checkNotNull(store.update(created.id) { it.copy(phase = MediaUploadPhase.DONE) })
 		store.claim(done.id)
 		val controller = Robolectric.buildService(MediaUploadForegroundService::class.java, intentFor(done.id.raw)).create()
@@ -54,7 +54,7 @@ class MediaUploadForegroundServiceTest {
 
 	@Test
 	fun `a start for an upload that is gone releases its claim and stops`() {
-		val created = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		val created = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, readlists = emptySet(), now = 0)
 		store.claim(created.id)
 		store.delete(created.id)
 		val service = Robolectric.buildService(MediaUploadForegroundService::class.java).create().get()
@@ -79,7 +79,7 @@ class MediaUploadForegroundServiceTest {
 
 	@Test
 	fun `the service shows the upload's progress while it runs, and stops after a signed-out run`() {
-		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, readlists = emptySet(), now = 0)
 		store.claim(record.id)
 		val service = Robolectric.buildService(MediaUploadForegroundService::class.java).create().get()
 
@@ -92,11 +92,11 @@ class MediaUploadForegroundServiceTest {
 
 	@Test
 	fun `when the upload that holds the foreground notice ends, a running one takes it over`() {
-		val waiting = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		val waiting = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, readlists = emptySet(), now = 0)
 		store.update(waiting.id) {
 			it.copy(phase = MediaUploadPhase.CONFIRMING, selfHref = "/upload/u1", confirmHref = "/upload/u1/received", confirmSentAt = System.currentTimeMillis())
 		}
-		val ending = store.create(uri = "content://files/2", fileName = "talk.mp3", byteLength = 1000, now = 0)
+		val ending = store.create(uri = "content://files/2", fileName = "talk.mp3", byteLength = 1000, readlists = emptySet(), now = 0)
 		val service = Robolectric.buildService(MediaUploadForegroundService::class.java).create().get()
 
 		service.onStartCommand(intentFor(waiting.id.raw), 0, 1)
@@ -112,12 +112,12 @@ class MediaUploadForegroundServiceTest {
 
 	@Test
 	fun `an upload that ended earlier does not take the foreground notice over`() {
-		val endedEarlier = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
-		val waiting = store.create(uri = "content://files/2", fileName = "talk.mp3", byteLength = 1000, now = 0)
+		val endedEarlier = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, readlists = emptySet(), now = 0)
+		val waiting = store.create(uri = "content://files/2", fileName = "talk.mp3", byteLength = 1000, readlists = emptySet(), now = 0)
 		store.update(waiting.id) {
 			it.copy(phase = MediaUploadPhase.CONFIRMING, selfHref = "/upload/u1", confirmHref = "/upload/u1/received", confirmSentAt = System.currentTimeMillis())
 		}
-		val ending = store.create(uri = "content://files/3", fileName = "notes.epub", byteLength = 1000, now = 0)
+		val ending = store.create(uri = "content://files/3", fileName = "notes.epub", byteLength = 1000, readlists = emptySet(), now = 0)
 		val service = Robolectric.buildService(MediaUploadForegroundService::class.java).create().get()
 
 		for ((index, id) in listOf(endedEarlier.id, waiting.id, ending.id).withIndex()) service.onStartCommand(intentFor(id.raw), 0, index + 1)

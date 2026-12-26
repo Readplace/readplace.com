@@ -33,7 +33,7 @@ class MediaUploadNotificationsTest {
 	private val manager = application.getSystemService(NotificationManager::class.java)
 	private val store by lazy { MediaUploadStore(folder.root) }
 
-	private fun newRecord() = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+	private fun newRecord() = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, readlists = emptySet(), now = 0)
 
 	@Test
 	fun `a running upload shows its progress under its job id, in the uploads channel`() {
@@ -85,7 +85,7 @@ class MediaUploadNotificationsTest {
 	@Test
 	fun `signing out removes a saved notice whose record is already deleted`() {
 		val uploads = MediaUploads.of(application)
-		val created = uploads.store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, now = 0)
+		val created = uploads.store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 1000, readlists = emptySet(), now = 0)
 		uploads.notifications.showSettled(uploads.store.update(created.id) { it.copy(phase = MediaUploadPhase.DONE) })
 		uploads.store.delete(created.id)
 
@@ -96,7 +96,7 @@ class MediaUploadNotificationsTest {
 
 	@Test
 	fun `notices change when what they say changes, and progress at most once a second`() = runTest {
-		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 100L * 1024 * 1024, now = 0)
+		val record = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 100L * 1024 * 1024, readlists = emptySet(), now = 0)
 		val seen = mutableListOf<MediaUploadNotice>()
 		val collecting = launch { notifications.notices(store, record.id).take(5).toList(seen) }
 		runCurrent()

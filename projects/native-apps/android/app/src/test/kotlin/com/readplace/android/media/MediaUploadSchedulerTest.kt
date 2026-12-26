@@ -31,7 +31,7 @@ class MediaUploadSchedulerTest {
 	private val scheduler by lazy { MediaUploadScheduler(application, store) }
 	private val jobs: JobScheduler get() = application.getSystemService(JobScheduler::class.java)
 
-	private fun newRecord() = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 5_000, now = 0)
+	private fun newRecord() = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 5_000, readlists = emptySet(), now = 0)
 
 	@Test
 	fun `from API 34 an upload is a user-initiated job that carries the file's read grant`() {

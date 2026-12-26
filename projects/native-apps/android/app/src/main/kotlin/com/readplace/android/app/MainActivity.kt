@@ -276,7 +276,7 @@ class MainActivity : ComponentActivity() {
 		val files = withContext(Dispatchers.IO) { picked.map { SharedMediaFile.described(it.toString(), source::facts) } }
 		val mediaUploads = MediaUploads.of(this)
 		lifecycle.withResumed {
-			mediaUploads.starter.startEach(files)
+			mediaUploads.starter.startEach(files, readlists = emptySet())
 			askForNotices(mediaUploads)
 		}
 	}

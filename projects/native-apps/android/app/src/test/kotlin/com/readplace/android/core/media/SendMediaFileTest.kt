@@ -113,7 +113,6 @@ class SendMediaFileTest {
 	private fun TestScope.sender(
 		tokens: TokenStore = MediaUploadFixtures.signedInStore(),
 		baseUrl: String = readplace.baseUrl,
-		sharedReadlists: () -> Set<String> = { emptySet() },
 	): SendMediaFile {
 		val io = StandardTestDispatcher(testScheduler)
 		return SendMediaFile(
@@ -124,12 +123,15 @@ class SendMediaFileTest {
 			ioDispatcher = io,
 			now = { testScheduler.currentTime },
 			recordSave = { saves++ },
-			sharedReadlists = sharedReadlists,
 		)
 	}
 
-	private fun newRecord(name: String = "Dune.epub", size: Long? = content.size.toLong()): MediaUploadRecord =
-		store.create(uri = "content://files/1", fileName = name, byteLength = size, now = 0)
+	private fun newRecord(
+		name: String = "Dune.epub",
+		size: Long? = content.size.toLong(),
+		readlists: Set<String> = emptySet(),
+	): MediaUploadRecord =
+		store.create(uri = "content://files/1", fileName = name, byteLength = size, readlists = readlists, now = 0)
 
 	private fun stagedRecord(phase: MediaUploadPhase, confirmSentAt: Long? = null): MediaUploadRecord {
 		val record = newRecord()
@@ -215,13 +217,17 @@ class SendMediaFileTest {
 	@Test
 	fun `not received with no form held stages again, then sends`() = runTest {
 		val scenario = Scenario()
+		scenario.entries[0] = Stub.json(200, MediaUploadFixtures.entry(withReadlists = true))
 		scenario.confirms.clear()
 		scenario.confirms += Stub.json(409, MediaUploadFixtures.refusal("upload_not_received", "Not received"))
 		scenario.confirms += Stub.redirect("/queue")
 		scenario.install()
 		val record = stagedRecord(MediaUploadPhase.CONFIRMING)
+		store.update(record.id) { it.copy(readlists = setOf("/readlist/work")) }
 
 		assertEquals(MediaRunResult.Settled, sender().run(record.id))
+
+		assertEquals("fileName=Dune.epub&byteLength=5000&readlists=%2Freadlist%2Fwork", stagedForm())
 
 		assertEquals(
 			listOf("POST /upload/u0/received", "GET /", "GET /upload", "POST /upload", "POST /upload/u1/received"),
@@ -584,7 +590,7 @@ class SendMediaFileTest {
 		val io = StandardTestDispatcher(testScheduler)
 		val sender = SendMediaFile(
 			store, MediaUploadFixtures.api(readplace.baseUrl, io), StorageUpload(NativeCleartextPolicy(setOf(storage.host)), io),
-			revoked, io, now = { testScheduler.currentTime }, recordSave = {}, sharedReadlists = { emptySet() },
+			revoked, io, now = { testScheduler.currentTime }, recordSave = {},
 		)
 		val atSend = newRecord()
 		val atLength = newRecord(size = null)
@@ -861,7 +867,7 @@ class SendMediaFileTest {
 		val io = StandardTestDispatcher(testScheduler)
 		val sender = SendMediaFile(
 			store, MediaUploadFixtures.api(readplace.baseUrl, io, tokens, oauth), StorageUpload(NativeCleartextPolicy(setOf(storage.host)), io),
-			files, io, now = { testScheduler.currentTime }, recordSave = {}, sharedReadlists = { emptySet() },
+			files, io, now = { testScheduler.currentTime }, recordSave = {},
 		)
 
 		assertEquals(MediaRunResult.Stopped, sender.run(record.id))
@@ -1030,10 +1036,10 @@ class SendMediaFileTest {
 	private fun stagedForm(): String = String(readplace.records.single { it.path == "/upload" && it.method == "POST" }.body)
 
 	@Test
-	fun `the start names the readlists chosen for shared links`() = runTest {
+	fun `the start names the readlists the upload was created with`() = runTest {
 		Scenario().apply { entries[0] = Stub.json(200, MediaUploadFixtures.entry(withReadlists = true)) }.install()
 
-		sender(sharedReadlists = { setOf("/readlist/work", "/readlist/books") }).run(newRecord().id)
+		sender().run(newRecord(readlists = setOf("/readlist/work", "/readlist/books")).id)
 
 		assertEquals("fileName=Dune.epub&byteLength=5000&readlists=%2Freadlist%2Fbooks+%2Freadlist%2Fwork", stagedForm())
 	}
@@ -1051,7 +1057,7 @@ class SendMediaFileTest {
 	fun `a server without the field is sent nothing`() = runTest {
 		Scenario().install()
 
-		sender(sharedReadlists = { setOf("/readlist/work") }).run(newRecord().id)
+		sender().run(newRecord(readlists = setOf("/readlist/work")).id)
 
 		assertEquals("fileName=Dune.epub&byteLength=5000", stagedForm())
 	}

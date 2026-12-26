@@ -44,7 +44,7 @@ class MediaUploadSweepTest {
 		confirmSentAt: Long? = null,
 		selfHref: String = "/upload/u1",
 	): MediaUploadRecord {
-		val created = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 5_000, now = 0)
+		val created = store.create(uri = "content://files/1", fileName = "Dune.epub", byteLength = 5_000, readlists = emptySet(), now = 0)
 		return checkNotNull(
 			store.update(created.id) {
 				it.copy(

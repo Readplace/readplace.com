@@ -19,7 +19,7 @@ class MediaUploadRetryTest {
 	}
 
 	private fun failed(staged: Boolean, canRetry: Boolean = true): MediaUploadRecord {
-		val record = store.create(uri = "content://files/book", fileName = "Dune.epub", byteLength = 5_000, now = 1)
+		val record = store.create(uri = "content://files/book", fileName = "Dune.epub", byteLength = 5_000, readlists = emptySet(), now = 1)
 		return checkNotNull(
 			store.update(record.id) {
 				it.copy(
@@ -67,7 +67,7 @@ class MediaUploadRetryTest {
 	@Test
 	fun `a failure that cannot be retried, or a record that is not failed, is left alone`() {
 		val final = failed(staged = true, canRetry = false)
-		val running = store.create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, now = 2)
+		val running = store.create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, readlists = emptySet(), now = 2)
 		val missing = MediaUploadId("missing")
 
 		retry().tryAgain(final.id)

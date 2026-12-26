@@ -32,22 +32,23 @@ class SendSharedFile(
 	private val store: MediaUploadStore,
 	private val schedule: (MediaUploadId) -> Boolean,
 	private val now: () -> Long,
+	private val shareReadlists: () -> Set<String>,
 ) {
 	fun start(file: SharedMediaFile): SharedFileStart {
 		signInProblem()?.let { return it }
-		val record = store.create(uri = file.uri, fileName = file.name, byteLength = file.byteLength, now = now())
+		val record = store.create(uri = file.uri, fileName = file.name, byteLength = file.byteLength, readlists = shareReadlists(), now = now())
 		if (schedule(record.id)) return SharedFileStart.Scheduled(record.id)
 		store.delete(record.id)
 		return SharedFileStart.NotScheduled
 	}
 
 	fun start(files: List<SharedMediaFile>): SharedFileStart =
-		files.singleOrNull()?.let(::start) ?: signInProblem() ?: SharedFileStart.Several(startEach(files))
+		files.singleOrNull()?.let(::start) ?: signInProblem() ?: SharedFileStart.Several(startEach(files, shareReadlists()))
 
-	fun startEach(files: List<SharedMediaFile>): List<MediaUploadId> {
+	fun startEach(files: List<SharedMediaFile>, readlists: Set<String>): List<MediaUploadId> {
 		if (signInProblem() != null) return emptyList()
 		return files.map { file ->
-			val record = store.create(uri = file.uri, fileName = file.name, byteLength = file.byteLength, now = now())
+			val record = store.create(uri = file.uri, fileName = file.name, byteLength = file.byteLength, readlists = readlists, now = now())
 			if (!schedule(record.id)) {
 				store.update(record.id) { it.copy(phase = MediaUploadPhase.FAILED, failure = MediaUploadFailure.SHARE_AGAIN) }
 			}

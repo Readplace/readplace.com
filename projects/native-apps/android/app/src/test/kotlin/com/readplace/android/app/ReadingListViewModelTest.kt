@@ -7985,7 +7985,7 @@ class ReadingListViewModelTest {
 
 
 	private fun MediaUploadStore.saved(): MediaUploadRecord {
-		val record = create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, now = 0)
+		val record = create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, readlists = emptySet(), now = 0)
 		return checkNotNull(update(record.id) { it.copy(phase = MediaUploadPhase.DONE, scheduled = true) })
 	}
 
@@ -7995,7 +7995,7 @@ class ReadingListViewModelTest {
 		val uploads = MediaUploadStore(folder.newFolder())
 		val viewModel = viewModel(uploads = uploads)
 		viewModel.refresh()
-		val running = uploads.create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, now = 0)
+		val running = uploads.create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, readlists = emptySet(), now = 0)
 		runCurrent()
 		assertEquals(1, firstPageReads())
 
@@ -8025,7 +8025,7 @@ class ReadingListViewModelTest {
 	fun `a failed upload is still shown after a restart until it is dismissed`() = runTest {
 		val directory = folder.newFolder()
 		val before = MediaUploadStore(directory)
-		val record = before.create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, now = 0)
+		val record = before.create(uri = "content://files/talk", fileName = "talk.mp3", byteLength = 10, readlists = emptySet(), now = 0)
 		before.update(record.id) {
 			it.copy(phase = MediaUploadPhase.FAILED, failure = MediaUploadFailure.FILE_UNREADABLE)
 		}
