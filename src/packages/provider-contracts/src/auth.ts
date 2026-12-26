@@ -170,6 +170,8 @@ export type SetUserLocale = (input: { userId: UserId; locale: SupportedLocale | 
 
 export type RecordSystemLocale = (input: { userId: UserId; locale: SupportedLocale }) => Promise<void>;
 
+export type RecordMainlandChinaSeen = (input: { userId: UserId; at: Date }) => Promise<void>;
+
 export type SetQueueDigestOptOut = (input: {
 	userId: UserId;
 	optedOutAt: string | undefined;
@@ -200,6 +202,7 @@ export type UserContact = {
 	deletedAt?: string;
 	locale?: SupportedLocale;
 	systemLocale?: SupportedLocale;
+	mainlandChinaSeenAt?: string;
 };
 
 /** Resolve a user's email + verification status by id (via the userId-index).

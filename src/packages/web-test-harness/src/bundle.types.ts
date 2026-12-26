@@ -321,6 +321,7 @@ import type {
 	SetUserAppearance,
 	SetUserLocale,
 	RecordSystemLocale,
+	RecordMainlandChinaSeen,
 	SetUserDisplayName,
 	AllocateSavedAt,
 	AllocateSavedAtSequence,
@@ -405,6 +406,7 @@ export interface AuthBundle {
 	setUserAppearance: SetUserAppearance;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
+	recordMainlandChinaSeen: RecordMainlandChinaSeen;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
 	setKindleAddress: SetKindleAddress;
 	setUserDisplayName: SetUserDisplayName;

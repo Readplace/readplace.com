@@ -11,6 +11,7 @@ import {
 } from "@packages/domain/user";
 import type {
 	RecordSystemLocale,
+	RecordMainlandChinaSeen,
 	ClearAgeLock,
 	CloseUserAccount,
 	FindExportRecipient,
@@ -85,6 +86,7 @@ interface StoredUser {
 	exportDeliveredRequestedAt?: string;
 	exportFailedRequestedAt?: string;
 	ageLockedAt?: string;
+	mainlandChinaSeenAt?: string;
 }
 
 interface StoredSession {
@@ -148,6 +150,7 @@ export function initInMemoryAuth(opts: {
 	setUserAppearance: SetUserAppearance;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
+	recordMainlandChinaSeen: RecordMainlandChinaSeen;
 	findHomeReadlist: FindHomeReadlist;
 	setHomeReadlist: SetHomeReadlist;
 	setUserDisplayName: SetUserDisplayName;
@@ -515,6 +518,7 @@ export function initInMemoryAuth(opts: {
 					registeredAt: user.registeredAt,
 					earlyIntentionalSaves: earlyIntentionalSaves.get(user.id) ?? 0,
 					deletedAt: user.deletedAt,
+					mainlandChinaSeenAt: user.mainlandChinaSeenAt,
 					locale: user.locale,
 					systemLocale: user.systemLocale,
 				};
@@ -598,6 +602,12 @@ export function initInMemoryAuth(opts: {
 		for (const session of sessions.values()) {
 			if (session.userId === userId) session.systemLocale = locale;
 		}
+	};
+
+	const recordMainlandChinaSeen: RecordMainlandChinaSeen = async ({ userId, at }) => {
+		const user = [...users.values()].find((user) => user.id === userId && !user.deletedAt && !user.mainlandChinaSeenAt);
+		if (!user) return;
+		user.mainlandChinaSeenAt = at.toISOString();
 	};
 
 	const setUserAppearance: SetUserAppearance = async ({ userId, appearance }) => {
@@ -720,6 +730,7 @@ export function initInMemoryAuth(opts: {
 		setUserAppearance,
 		setUserLocale,
 		recordSystemLocale,
+		recordMainlandChinaSeen,
 		findHomeReadlist,
 		setHomeReadlist,
 		setUserDisplayName,

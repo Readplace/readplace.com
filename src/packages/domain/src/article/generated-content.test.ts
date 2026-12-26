@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
 	GENERATED_CONTENT_OUTSIDE_A_REQUEST,
 	generatedContentAccessFor,
+	generatedContentAccessForRecipient,
 	parseStorefrontCountryCode,
 	type StorefrontCountryCode,
 } from "./generated-content";
@@ -61,5 +62,15 @@ describe("parseStorefrontCountryCode", () => {
 		{ name: "null", raw: null },
 	])("rejects $name", ({ raw }) => {
 		expect(parseStorefrontCountryCode(raw)).toBeUndefined();
+	});
+});
+
+describe("generatedContentAccessForRecipient", () => {
+	it("withholds generated content from a recipient seen in mainland China", () => {
+		expect(generatedContentAccessForRecipient({ mainlandChinaSeenAt: "2026-12-26T10:00:00.000Z" })).toBe("withheld");
+	});
+
+	it("shows generated content to a recipient never seen there", () => {
+		expect(generatedContentAccessForRecipient({})).toBe("shown");
 	});
 });

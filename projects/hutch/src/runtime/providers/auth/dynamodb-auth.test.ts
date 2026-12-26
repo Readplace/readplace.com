@@ -497,6 +497,7 @@ describe("initDynamoDbAuth", () => {
 				deletedAt: undefined,
 				locale: undefined,
 				systemLocale: undefined,
+				mainlandChinaSeenAt: undefined,
 			});
 		});
 
@@ -516,6 +517,7 @@ describe("initDynamoDbAuth", () => {
 				deletedAt: undefined,
 				locale: undefined,
 				systemLocale: undefined,
+				mainlandChinaSeenAt: undefined,
 			});
 		});
 
@@ -554,6 +556,16 @@ describe("initDynamoDbAuth", () => {
 			const contact = await initAuth(client).findUserContactByUserId(USER);
 
 			expect(contact?.systemLocale).toBe("en-AU");
+		});
+
+		it("carries when the reader was first seen in mainland China, so emails can leave generated text out", async () => {
+			const { client } = createQueryFakeClient({
+				row: { email: "user@example.com", userId: "abc123", mainlandChinaSeenAt: "2026-12-26T10:00:00.000Z" },
+			});
+
+			const contact = await initAuth(client).findUserContactByUserId(USER);
+
+			expect(contact?.mainlandChinaSeenAt).toBe("2026-12-26T10:00:00.000Z");
 		});
 	});
 
@@ -685,6 +697,57 @@ describe("initDynamoDbAuth", () => {
 			});
 
 			expect(commands.map((c) => c.name)).toEqual(["QueryCommand"]);
+		});
+	});
+
+	describe("recordMainlandChinaSeen", () => {
+		const AT = new Date("2026-12-26T10:00:00.000Z");
+
+		it("stores the instant only on this reader's live row that does not hold one yet", async () => {
+			const { client, commands } = createQueryFakeClient({ row: { email: "user@example.com", userId: "abc123" } });
+
+			await initAuth(client).recordMainlandChinaSeen({ userId: USER, at: AT });
+
+			expect(commands.find((c) => c.name === "UpdateCommand")?.input).toStrictEqual({
+				TableName: "users",
+				Key: { email: "user@example.com" },
+				UpdateExpression: "SET mainlandChinaSeenAt = :at",
+				ConditionExpression: "userId = :userId AND attribute_not_exists(deletedAt) AND attribute_not_exists(mainlandChinaSeenAt)",
+				ExpressionAttributeValues: { ":userId": USER, ":at": "2026-12-26T10:00:00.000Z" },
+			});
+		});
+
+		it("costs a marked reader one index read and no write", async () => {
+			const { client, commands } = createQueryFakeClient({
+				row: { email: "user@example.com", userId: "abc123", mainlandChinaSeenAt: "2026-12-20T10:00:00.000Z" },
+			});
+
+			await initAuth(client).recordMainlandChinaSeen({ userId: USER, at: AT });
+
+			expect(commands.map((c) => [c.name, c.input.IndexName])).toEqual([["QueryCommand", "userId-index"]]);
+		});
+
+		it("no-ops when the user row is already gone", async () => {
+			const { client, commands } = createQueryFakeClient({});
+
+			await initAuth(client).recordMainlandChinaSeen({ userId: USER, at: AT });
+
+			expect(commands.map((c) => c.name)).toEqual(["QueryCommand"]);
+		});
+
+		it("accepts losing to a concurrent mark or an account deletion", async () => {
+			let updates = 0;
+			const { client } = createCounterFakeClient({
+				row: { email: "user@example.com", userId: "abc123" },
+				onUpdate: () => {
+					updates++;
+					throw new ConditionalCheckFailedException({ $metadata: {}, message: "conditional" });
+				},
+			});
+
+			await initAuth(client).recordMainlandChinaSeen({ userId: USER, at: AT });
+
+			expect(updates).toBe(1);
 		});
 	});
 

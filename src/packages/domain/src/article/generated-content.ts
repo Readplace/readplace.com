@@ -28,4 +28,8 @@ export function generatedContentAccessFor(signals: {
 
 export const GENERATED_CONTENT_OUTSIDE_A_REQUEST: GeneratedContentAccess = GeneratedContentAccessSchema.parse("shown");
 
+export function generatedContentAccessForRecipient(recipient: { mainlandChinaSeenAt?: string }): GeneratedContentAccess {
+	return GeneratedContentAccessSchema.parse(recipient.mainlandChinaSeenAt === undefined ? "shown" : "withheld");
+}
+
 export const SUMMARY_WITHHELD_REASON = "generated-content-withheld";

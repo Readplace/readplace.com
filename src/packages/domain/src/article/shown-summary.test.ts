@@ -1,7 +1,7 @@
 import { UserIdSchema } from "../user/user.schema";
 import { GENERATED_CONTENT_OUTSIDE_A_REQUEST, SUMMARY_WITHHELD_REASON, generatedContentAccessFor } from "./generated-content";
 import { ANONYMOUS_VIEWER, viewerFor } from "./private-item-access";
-import { shownSummary } from "./shown-summary";
+import { type GeneratedSummary, isReadyOrWithheld, shownSummary } from "./shown-summary";
 
 const PRIVATE_URL = "https://uploads.readplace.invalid/0123456789abcdef0123456789abcdef";
 const OWNER = UserIdSchema.parse("owner-user");
@@ -99,5 +99,33 @@ describe("shownSummary", () => {
 				summary: READY,
 			}),
 		).toEqual({ status: "skipped" });
+	});
+});
+
+describe("isReadyOrWithheld", () => {
+	const shown = (summary: GeneratedSummary | undefined) =>
+		shownSummary({ generatedContent: SHOWN, url: "https://example.com/post", viewer: ANONYMOUS_VIEWER, ownerUserId: undefined, summary });
+
+	it("accepts a ready summary", () => {
+		expect(isReadyOrWithheld(shown(READY))).toBe(true);
+	});
+
+	it("accepts a summary withheld from a reader in mainland China, whatever is stored", () => {
+		const withheld = shownSummary({
+			generatedContent: WITHHELD, url: "https://example.com/post", viewer: ANONYMOUS_VIEWER, ownerUserId: undefined,
+			summary: { status: "pending" },
+		});
+
+		expect(isReadyOrWithheld(withheld)).toBe(true);
+	});
+
+	it.each<{ name: string; summary: GeneratedSummary | undefined }>([
+		{ name: "no summary", summary: undefined },
+		{ name: "a pending summary", summary: { status: "pending" } },
+		{ name: "a failed summary", summary: { status: "failed", reason: "provider error" } },
+		{ name: "a summary skipped for another reason", summary: { status: "skipped", reason: "too-short" } },
+		{ name: "a summary skipped without a reason", summary: { status: "skipped" } },
+	])("refuses $name", ({ summary }) => {
+		expect(isReadyOrWithheld(shown(summary))).toBe(false);
 	});
 });

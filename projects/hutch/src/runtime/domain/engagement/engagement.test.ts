@@ -1260,3 +1260,78 @@ describe("permanent experiment policy", () => {
 		}
 	});
 });
+
+describe("China mainland readers get no AI-written text: the starter", () => {
+	const SEEN_AT = "2026-10-01T00:00:00.000Z";
+	const GENERATED_TEXT = "A useful summary of this article.";
+	const SET_ASIDE = "stored-message-set-aside";
+
+	function partsHoldingGeneratedText(message: EmailMessage | undefined): string[] {
+		assert(message, "the starter must be sent");
+		const [book] = message.attachments ?? [];
+		assert(book, "the starter carries its book");
+		const parts = {
+			html: message.html,
+			text: message.text ?? "",
+			book: Object.values(unzipSync(book.content)).map((entry) => strFromU8(entry)).join("\n"),
+		};
+		return Object.entries(parts).flatMap(([part, content]) => (content.includes(GENERATED_TEXT) ? [part] : []));
+	}
+
+	it.each([
+		{ reader: "a marked reader", mainlandChinaSeenAt: SEEN_AT, parts: [] },
+		{ reader: "an unmarked reader", mainlandChinaSeenAt: undefined, parts: ["html", "text", "book"] },
+	])("sends $reader every pick with the summary in $parts", async ({ mainlandChinaSeenAt, parts }) => {
+		const app = await subject();
+		app.contact.mainlandChinaSeenAt = mainlandChinaSeenAt;
+		await app.enroll(app.id);
+
+		await app.send(app.id);
+
+		expect(chapterTitlesOf(app.sent[0])).toEqual(app.picks.map((pick) => `HN ${pick.rank}`));
+		expect(partsHoldingGeneratedText(app.sent[0])).toEqual(parts);
+	});
+
+	it("never re-sends a stored message to a reader marked after the first attempt", async () => {
+		const { app, attempts } = await frozenAttempt();
+		app.contact.mainlandChinaSeenAt = SEEN_AT;
+
+		expect(await app.send(app.id)).toBe(true);
+
+		expect(attempts).toHaveLength(1);
+		const pack = await app.state.findStarterPack(app.id);
+		expect([pack?.emailStatus, pack?.reason]).toEqual(["review", SET_ASIDE]);
+		expect(app.events.at(-1)).toEqual({
+			userId: app.id,
+			campaignId: rollout.campaignId,
+			event: "failure",
+			reason: SET_ASIDE,
+		});
+	});
+
+	it("never sends a marked reader the message a concurrent attempt stored first", async () => {
+		const { app, attempts, frozen } = await frozenAttempt();
+		app.contact.mainlandChinaSeenAt = SEEN_AT;
+		app.sendDeps.state = {
+			...app.state,
+			findStarterPack: async () => ({ ...frozen, emailStatus: "pending", message: undefined, firstAttemptAt: undefined }),
+		};
+
+		expect(await initSendStarter(app.sendDeps)(app.id)).toBe(true);
+
+		expect(attempts).toHaveLength(1);
+		expect((await app.state.findStarterPack(app.id))?.reason).toBe(SET_ASIDE);
+	});
+
+	it("leaves an attempt already settled elsewhere alone", async () => {
+		const { app, frozen } = await frozenAttempt();
+		app.contact.mainlandChinaSeenAt = SEEN_AT;
+		await app.state.markStarterEmailSent({ userId: app.id, at: NOW });
+		app.sendDeps.state = { ...app.state, findStarterPack: async () => frozen };
+
+		expect(await initSendStarter(app.sendDeps)(app.id)).toBe(true);
+
+		expect((await app.state.findStarterPack(app.id))?.emailStatus).toBe("sent");
+		expect(app.events.at(-1)?.reason).toBe("email-attempt-failed");
+	});
+});

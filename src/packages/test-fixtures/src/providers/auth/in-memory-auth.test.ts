@@ -1274,6 +1274,7 @@ describe("initInMemoryAuth", () => {
 				deletedAt: undefined,
 				locale: undefined,
 				systemLocale: undefined,
+				mainlandChinaSeenAt: undefined,
 			});
 		});
 
@@ -1428,6 +1429,7 @@ describe("initInMemoryAuth", () => {
 				deletedAt: undefined,
 				locale: undefined,
 				systemLocale: undefined,
+				mainlandChinaSeenAt: undefined,
 			});
 		});
 
@@ -1451,6 +1453,7 @@ describe("initInMemoryAuth", () => {
 				deletedAt: undefined,
 				locale: undefined,
 				systemLocale: undefined,
+				mainlandChinaSeenAt: undefined,
 			});
 		});
 	});
@@ -1628,6 +1631,35 @@ describe("initInMemoryAuth", () => {
 
 			expect(await auth.setUserLocale({ userId: created.userId, locale: "en-AU" })).toBe(false);
 			expect((await auth.findUserById(created.userId))?.locale).toBeUndefined();
+		});
+	});
+
+	describe("recordMainlandChinaSeen", () => {
+		it("keeps the first date the reader was seen", async () => {
+			const auth = makeAuth();
+			const created = await auth.createUser({ email: "reader@example.com", password: "password123" });
+			assert(created.ok, "User creation failed");
+			await auth.recordMainlandChinaSeen({ userId: created.userId, at: new Date("2026-12-26T10:00:00.000Z") });
+			await auth.recordMainlandChinaSeen({ userId: created.userId, at: new Date("2026-12-27T10:00:00.000Z") });
+
+			const contact = await auth.findUserContactByUserId(created.userId);
+
+			expect(contact?.mainlandChinaSeenAt).toBe("2026-12-26T10:00:00.000Z");
+		});
+
+		it("writes nothing for a user whose deletion is in flight or who does not exist", async () => {
+			const auth = makeAuth();
+			const created = await auth.createUser({ email: "gone@example.com", password: "password123" });
+			assert(created.ok, "User creation failed");
+			await auth.markAccountDeleted({ userId: created.userId, at: "2026-08-31T00:00:00.000Z" });
+			const at = new Date("2026-12-26T10:00:00.000Z");
+
+			await auth.recordMainlandChinaSeen({ userId: created.userId, at });
+			await auth.recordMainlandChinaSeen({ userId: UserIdSchema.parse("missing"), at });
+
+			const contact = await auth.findUserContactByUserId(created.userId);
+			assert(contact, "a tombstoned row stays readable");
+			expect(contact.mainlandChinaSeenAt).toBeUndefined();
 		});
 	});
 });

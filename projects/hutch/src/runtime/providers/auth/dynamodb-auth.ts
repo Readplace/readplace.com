@@ -67,6 +67,7 @@ import type {
 	SetUserAppearance,
 	SetUserLocale,
 	RecordSystemLocale,
+	RecordMainlandChinaSeen,
 	FindHomeReadlist,
 	SetHomeReadlist,
 	SetUserDisplayName,
@@ -104,6 +105,7 @@ const UserRow = z.object({
 	appearance: dynamoField(AppearancePreferenceSchema),
 	locale: dynamoField(z.enum(SUPPORTED_LOCALES)),
 	systemLocale: dynamoField(z.enum(SUPPORTED_LOCALES)),
+	mainlandChinaSeenAt: dynamoField(z.string()),
 	displayName: dynamoField(DisplayNameSchema),
 	signupOAuthClientId: dynamoField(OAuthClientIdSchema),
 	queueDigestOptOutAt: dynamoField(z.string()),
@@ -164,6 +166,7 @@ function initUserRowLookups(users: ReturnType<typeof defineUsersTable>) {
 			deletedAt: row.deletedAt,
 			locale: row.locale,
 			systemLocale: row.systemLocale,
+			mainlandChinaSeenAt: row.mainlandChinaSeenAt,
 		};
 	};
 
@@ -224,6 +227,7 @@ export function initDynamoDbAuth(deps: {
 	setUserAppearance: SetUserAppearance;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
+	recordMainlandChinaSeen: RecordMainlandChinaSeen;
 	findHomeReadlist: FindHomeReadlist;
 	setHomeReadlist: SetHomeReadlist;
 	setUserDisplayName: SetUserDisplayName;
@@ -790,6 +794,19 @@ export function initDynamoDbAuth(deps: {
 	const setUserLocale = initSetUserLocale(deps);
 	const recordSystemLocale = initRecordSystemLocale(deps);
 
+	const recordMainlandChinaSeen: RecordMainlandChinaSeen = async ({ userId, at }) => {
+		const row = await findUserRowByUserId(userId);
+		if (row === undefined || row.mainlandChinaSeenAt !== undefined) return;
+		await writeIfCondition(() =>
+			users.update({
+				Key: { email: row.email },
+				UpdateExpression: "SET mainlandChinaSeenAt = :at",
+				ConditionExpression: "userId = :userId AND attribute_not_exists(deletedAt) AND attribute_not_exists(mainlandChinaSeenAt)",
+				ExpressionAttributeValues: { ":userId": userId, ":at": at.toISOString() },
+			}),
+		);
+	};
+
 	const setUserDisplayName: SetUserDisplayName = async ({ userId, displayName }) => {
 		const email = await findEmailByUserId(userId);
 		if (email === null) return;
@@ -918,6 +935,7 @@ export function initDynamoDbAuth(deps: {
 		setUserAppearance,
 		setUserLocale,
 		recordSystemLocale,
+		recordMainlandChinaSeen,
 		findHomeReadlist,
 		setHomeReadlist,
 		setUserDisplayName,
