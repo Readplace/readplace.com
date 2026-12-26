@@ -5,7 +5,7 @@ excerpt: "After Pocket and Omnivore shut down, 7 alternatives get compared on pr
 tldr: "Pocket and Omnivore both shut down, so here are the real alternatives. For most readers I would start with Readplace: AI TL;DR summaries included on every plan ([current plans](/?utm_source=blog-best-read-it-later-apps-2026&utm_medium=internal&utm_content=pricing#pricing)), funded entirely by subscriptions (no ads, no investors, no data selling), and a free plan that needs no credit card: everything you saved stays, and new saves have daily limits. The narrower fits: Readwise Reader ($119.88/year) if you need highlight sync to Obsidian or Notion. Instapaper (free tier) if you read on a Kobo. Karakeep (free, self-hosted) for developers who want to run their own stack. Raindrop.io ($28/year) for bookmark-heavy workflows. Wallabag (free, self-hosted) for the longest open source track record. Matter ($60/year) for finding new articles to read."
 slug: "best-read-it-later-apps-2026"
 date: "2026-05-06"
-lastModified: "2026-12-25"
+lastModified: "2026-12-26"
 author: "Fayner Brack"
 keywords: "read it later apps, Pocket alternative, Omnivore alternative, best read it later 2026, Readwise Reader, Instapaper, Karakeep, Wallabag, Raindrop, Matter, Readplace"
 ---
@@ -31,7 +31,7 @@ These 5 axes leave things out. They say nothing about reading-view typography, p
 | **Instapaper** | Free / $59.99/yr | Summaries | No | Yes | Web, iOS, macOS, Android, Kindle/Kobo, Chrome, Firefox, Safari |
 | **Raindrop.io** | Free / $28/yr | AI Suggestions + Stella | Clients only | No | Web, iOS, Android, macOS, Windows, Chrome, Firefox, Safari |
 | **Karakeep** | Free (self-hosted) | AI tagging + summaries | Yes | Yes, in the mobile apps | Web, iOS, Android, Chrome, Firefox, Safari |
-| **Wallabag** | Free (self-hosted) / 11 EUR/yr hosted | No (core) | Yes | Yes | Web, iOS (no longer official), Android, Chrome, Firefox |
+| **Wallabag** | Free (self-hosted) / hosted 11 EUR/yr if first paid before Jan 4, 2027, 19 EUR/yr if later | No (core) | Yes | Yes | Web, iOS (no longer official), Android, Chrome, Firefox |
 | **Matter** | Free / $60/yr | AI co-reader | No | Yes | iOS, macOS, Web, Chrome, Firefox, Safari |
 
 ## PDFs, newsletters and e-readers
@@ -165,7 +165,7 @@ Karakeep, previously known as Hoarder, is a self-hosted bookmarking and read-it-
 
 Wallabag is the longest-standing open source read-it-later application. It has been around since 2013 and supports self-hosting, article parsing, tagging, and export, and a managed hosting option exists for a small fee. Wallabag does what it says, which is save articles and let you read them later. The trade-off is a user interface that has not kept pace with what people expect now, and reviewers reliably describe it as dated.
 
-**Free (self-hosted) or 11 EUR/year for managed hosting**
+**Free (self-hosted), or managed hosting for 11 EUR/year if your first payment is before January 4, 2027, and 19 EUR/year if it is later**
 
 ### Strengths
 

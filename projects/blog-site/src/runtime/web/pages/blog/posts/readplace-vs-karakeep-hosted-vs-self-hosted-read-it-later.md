@@ -5,7 +5,7 @@ excerpt: "Self-hosting Karakeep, Readeck or wallabag leaves updates, backups and
 tldr: "Karakeep is open-source and free to self-host with Docker, and it has a managed cloud version too. Self-hosting gives you full data control and AI auto-tagging via Ollama, but you handle updates, backups, and uptime. Readeck and wallabag are 2 more open-source, self-hosted options, compared with Karakeep in their own table. Readplace is a hosted service with a free plan, AI summaries included and no setup. You trade self-hosted control for convenience. Pick Karakeep if you already run a homelab. Pick Readplace if you would rather not maintain infrastructure for your reading list."
 slug: "readplace-vs-karakeep-hosted-vs-self-hosted-read-it-later"
 date: "2026-05-06"
-lastModified: "2026-12-25"
+lastModified: "2026-12-26"
 author: "Fayner Brack"
 keywords: "karakeep, hoarder, readplace, read it later, self-hosted, pocket alternative, readeck, wallabag"
 ---
@@ -100,7 +100,7 @@ Readeck and wallabag are 2 more self-hosted read-it-later apps that get compared
 
 Readeck runs as one Go binary with SQLite as its default database, and it needs at least [512 MB of RAM](/view/readeck.org/en/docs/?utm_source=blog-readplace-vs-karakeep-hosted-vs-self-hosted-read-it-later&utm_medium=internal&utm_content=read-readeck-docs). It exports articles and whole collections as EPUB for an e-reader, but saving PDFs is an [open request, filed Sep 5, 2023](/view/codeberg.org/readeck/readeck/issues/24?utm_source=blog-readplace-vs-karakeep-hosted-vs-self-hosted-read-it-later&utm_medium=internal&utm_content=read-codeberg-readeck-pdf-request). Its [Get Started page](/view/readeck.org/en/start?utm_source=blog-readplace-vs-karakeep-hosted-vs-self-hosted-read-it-later&utm_medium=internal&utm_content=read-readeck-start) offers self-hosting as the only option today, with a hosted version still marked as coming in 2026. [Karakeep vs Readeck](/blog/karakeep-vs-readeck) sets the 2 side by side on install, AI, e-readers, upkeep and cost.
 
-On the server, wallabag is a PHP app that runs on MySQL, PostgreSQL or SQLite. It also comes hosted as [wallabag.it](/view/wallabag.it/en/pricing/?utm_source=blog-readplace-vs-karakeep-hosted-vs-self-hosted-read-it-later&utm_medium=internal&utm_content=read-wallabag-it), which runs the same open-source code at 4 EUR for 3 months or 11 EUR for a year. It exports to EPUB, PDF, JSON and CSV, and community apps connect it to Kobo, Kindle and PocketBook readers.
+On the server, wallabag is a PHP app that runs on MySQL, PostgreSQL or SQLite. It also comes hosted as [wallabag.it](/view/wallabag.it/en/pricing/?utm_source=blog-readplace-vs-karakeep-hosted-vs-self-hosted-read-it-later&utm_medium=internal&utm_content=read-wallabag-it), which runs the same open-source code. It costs 4 EUR for 3 months or 11 EUR for a year if your first payment is before January 4, 2027, and 7 EUR or 19 EUR if it is later. It exports to EPUB, PDF, JSON and CSV, and community apps connect it to Kobo, Kindle and PocketBook readers.
 
 Readplace sits apart from all 3 as a hosted-only service, and it writes an AI summary for every saved article with nothing to configure.
 

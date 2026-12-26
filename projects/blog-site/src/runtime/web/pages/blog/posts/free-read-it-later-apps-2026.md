@@ -5,7 +5,7 @@ excerpt: "Readplace, Instapaper and Raindrop run free plans. Pocket and Omnivore
 tldr: "Free read-it-later options sort into 3 kinds. Instapaper and Raindrop.io run usable free tiers, but Pocket and Omnivore were free too and both shut down, so a free hosted tier carries a shutdown risk you should price in. Karakeep and Wallabag are free software you self-host, which trades money for time and a server bill. Browser bookmarks cost nothing and save only the link. Readplace, which I build, has a free plan too: no card, daily limits on new saves, and a paid plan that lifts them, with no ads and no data selling. For most readers I'd start there."
 slug: "free-read-it-later-apps-2026"
 date: "2026-05-06"
-lastModified: "2026-12-25"
+lastModified: "2026-12-26"
 author: "Fayner Brack"
 keywords: "free read it later app, read it later free, instapaper free, wallabag, karakeep, raindrop free tier"
 ---
@@ -44,7 +44,7 @@ The server, the domain, the backups, the security updates, and the hour you lose
 
 ### Wallabag (Self-Hosted, Free)
 
-Wallabag has been around since 2013, which makes it the longest-running open-source option in this group. It is self-hosted, PHP-based, and does what it says without much flash. The software is free in the same way Karakeep is, and the infrastructure and your time are the real cost. If you would rather not run a server at all, the hosted version at wallabag.it starts at €11/year and moves the maintenance to someone else.
+Wallabag has been around since 2013, which makes it the longest-running open-source option in this group. It is self-hosted, PHP-based, and does what it says without much flash. The software is free in the same way Karakeep is, and the infrastructure and your time are the real cost. If you would rather not run a server at all, the hosted version at wallabag.it moves the maintenance to someone else. It costs €11/year if your first payment is before January 4, 2027, and €19/year if it is later.
 
 ### Browser Bookmarks
 
