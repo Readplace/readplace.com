@@ -585,3 +585,20 @@ The [replacement scan](https://github.com/Readplace/readplace.com/actions/runs/5
 - Outside the report, 29 of 54 readable Archive of Our Own works saved in 30 days hold 206 words or fewer. 17 hold the site's Terms of Service dialog in place of the work, and 12 hold only the work's blurb. The canary cannot see them, because they never failed. The 3 works saved with `view_adult=true` were all stored in full, so the blurbs are probably the adult-content page. No fix was tried.
 
 The [final scan](https://github.com/Readplace/readplace.com/actions/runs/51747175359) ran in full, found 0 failed rows and opened no issue. No actionable category remains.
+
+## 26 December 2026, the rows on #1721
+
+[#1721](https://github.com/Readplace/readplace.com/issues/1721) carried 3 rows, 5 more failed while it was open, and 1 came back from the ignore list. Shares use the 5 unique articles that recovered, all in full with their summaries ready. The other 4 were ignored.
+
+| Category | Fix retained | Commit(s) | Verified outcome | Recovery share |
+|---|---|---|---|---|
+| FlipHTML5 book saved from its image-only viewer: one row of #1721, one ignored since 20 December, one that failed 27 minutes before the deployment | Yes | [fc27fae](https://github.com/Readplace/readplace.com/commit/fc27faea7d4485279b471c9e217d8e216452a771), not reverted | The viewer address serves page pictures and about 3 words; the same book's public page serves the whole text. A viewer address now stands for the public page, for new saves and for recrawls of old rows. The books came back with 12,982, 96,001 and 91,462 words and every numbered page that holds text. One matched its public page word for word, and one had the same content hash as a separate crawl of that page. Known limit: a book offered only in the viewer would get a dead link; none has been seen. | 3 of 5 (60%), all full |
+| Book preview whose chapter loads in a frame: one row of #1721 | Yes | [22550d7](https://github.com/Readplace/readplace.com/commit/22550d7cb56e3394845533bc541bf2998b64d118), not reverted | The saved page holds only reading controls. The crawl now reads the chapter's file name from that page and fetches the chapter, because the address alone can point to another file. The chapter came back complete, with 776 words and its own title, and needed no paid request. A preview page that is only a cover picture still fails. | 1 of 5 (20%), full |
+| Forum chapter whose paid Web Unlocker fetch went unanswered and whose render came back empty | Existing code | None | A recrawl the same day got all 6,100 words. An unlocker render that answers 200 with no words is a miss of that request, like silence, so recrawl before looking for a cause. | 1 of 5 (20%), full |
+| Series page of a novel site: one row of #1721 | No, not committed | None | Ignored as a catalogue page with a 45-word synopsis. Reading the parts its scripts reveal would have stored a ratings widget as the article, so that parser change was dropped. | n/a |
+
+- The ignore list went from 312 to 315: the recovered book left it, and 4 pages that are not articles joined it. They are the series page, a whole-book viewer, a manga chapter of page pictures and a chapter that holds 15 illustrations and no text.
+- The illustrations chapter failed twice because the site scrambles the chapter in its page source and the unlocker returned that source. A full render might collect the pictures. That was not tried, because the page has no text.
+- Site rules do not run on the render tier's Web Unlocker fetch. A rule for a page behind a challenge has to change the address before the crawl starts, as the FlipHTML5 one does.
+
+The [final scan](https://github.com/Readplace/readplace.com/actions/runs/51974175668) ran in full, found 0 failed rows and opened no issue. No actionable category remains.
