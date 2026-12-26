@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { SaveAttemptIdSchema } from "@packages/article-state-types";
 import { CandidateIdSchema } from "../article/article.schema";
 import type { Article } from "./article.types";
+import { CanonicalImageUrlSchema } from "./canonical-image-url";
+import { CanonicalPublishedOnSchema } from "./canonical-published-on";
 import { ArticleChangedSinceLoadError } from "./article-changed-since-load";
 import type { Effect } from "./effects.types";
 import type { OperatorRecrawlAttempt } from "./operator-recrawl.types";
 import type { ArticleStore, SaveArticle } from "./storage.types";
 import { type TransitionAndPersist, initTransitionAndPersist } from "./transition-and-persist";
+import { awaitFirstBodyAfterRemoval } from "./transitions/await-first-body-after-removal";
 import { markCrawlAwaitingReader } from "./transitions/mark-crawl-awaiting-reader";
 import { markCrawlBlocked } from "./transitions/mark-crawl-blocked";
 import { markCrawlExhausted } from "./transitions/mark-crawl-exhausted";
@@ -15,6 +18,7 @@ import { markCrawlNotFound } from "./transitions/mark-crawl-not-found";
 import { markCrawlUnsupported } from "./transitions/mark-crawl-unsupported";
 import { recrawlPromoteTier } from "./transitions/recrawl-promote-tier";
 import { recrawlTieKeptCanonical } from "./transitions/recrawl-tie-kept-canonical";
+import { refreshContent } from "./transitions/refresh-content";
 
 const URL = "https://example.com/article";
 const NOW = "2026-12-01T00:00:00.000Z";
@@ -154,6 +158,43 @@ describe("a failed crawl never hides a published article", () => {
 		assert.deepEqual(saves.map((save) => ({ writes: [...save.writes], unpublishedExpected: save.unpublishedExpected, operatorRecrawlExpected: save.operatorRecrawlExpected })), [
 			{ writes: ["crawl", "summary", "operatorRecrawl"], unpublishedExpected: { snapshot: undefined }, operatorRecrawlExpected: THIS_ATTEMPT },
 		]);
+	});
+
+	it.each(failuresOverPublished)("publishes the body a refresh stores over a waiting row, so %s that reaches it later is dropped", async (_label, fail) => {
+		const { article: refreshed } = refreshContent(awaitingFirstBody({ contentSelection: COMMITTED }), {
+			display: { kind: "candidate" },
+			metadata: { title: "Refreshed title", siteName: "Example", excerpt: "Refreshed excerpt", wordCount: 1200, imageUrl: CanonicalImageUrlSchema.parse(undefined), publishedOn: CanonicalPublishedOnSchema.parse(undefined) },
+			freshness: { contentFetchedAt: NOW },
+			estimatedReadTime: 6,
+			now: NOW,
+			canonicalContentHash: "hash-of-1200-words",
+		});
+		const { transitionAndPersist, row, saves, dispatched } = orchestratorOver(refreshed);
+
+		await fail(transitionAndPersist);
+
+		assert.deepEqual(row().crawl, { kind: "ready" });
+		assert.deepEqual(row(), refreshed);
+		assert.deepEqual(saves, []);
+		assert.deepEqual(dispatched, []);
+	});
+
+	it.each(failuresOverPublished)("fails a row a removal put back to waiting exactly as it fails a first save when %s reaches it", async (_label, fail) => {
+		const { article: putBack } = awaitFirstBodyAfterRemoval(
+			publishedArticle({ contentSelection: { ...COMMITTED, revokedCandidateIds: [COMMITTED.candidateId] } }),
+			{ now: NOW, hostname: "example.com" },
+		);
+		const afterRemoval = orchestratorOver(putBack);
+		const afterFirstSave = orchestratorOver({ ...putBack, contentSelection: undefined });
+
+		await fail(afterRemoval.transitionAndPersist);
+		await fail(afterFirstSave.transitionAndPersist);
+
+		assert.ok(["failed", "unsupported"].includes(afterRemoval.row().crawl.kind));
+		assert.deepEqual(
+			{ crawl: afterRemoval.row().crawl, summary: afterRemoval.row().summary, dispatched: afterRemoval.dispatched },
+			{ crawl: afterFirstSave.row().crawl, summary: afterFirstSave.row().summary, dispatched: afterFirstSave.dispatched },
+		);
 	});
 
 	it("gives way to a commit that lands between its load and its save: the newer body, its summary and no failure effect", async () => {

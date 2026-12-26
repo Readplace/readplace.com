@@ -310,15 +310,39 @@ describe("refreshContent", () => {
 		assert.ok(writes.includes("crawl"), "recovery-from-failed must declare a crawl write");
 	});
 
-	it("does not declare a crawl write when the previous state was pending (avoids racing an in-flight crawl)", () => {
+	it("promotes crawl to ready when the previous state was pending, so a later crawl failure is dropped", () => {
 		const before = buildArticle({
 			crawl: { kind: "pending", pendingSince: "2026-01-01T00:00:00.000Z" },
 		});
 
 		const { article, writes } = refreshContent(before, buildInput());
 
-		assert.deepEqual(article.crawl, before.crawl);
-		assert.ok(!writes.includes("crawl"), "refresh must not write crawl when an inline crawl is in flight");
+		assert.deepEqual(article.crawl, { kind: "ready" });
+		assert.ok(writes.includes("crawl"), "a row that was waiting must declare a crawl write");
+	});
+
+	it("stamps the reader-available time when a refresh first makes a waiting row ready", () => {
+		const before = buildArticle({
+			crawl: { kind: "pending", pendingSince: "2026-01-01T00:00:00.000Z" },
+		});
+
+		const { article, writes } = refreshContent(before, buildInput());
+
+		assert.equal(article.readerAvailableAt, NOW);
+		assert.ok(writes.includes("readerAvailability"));
+	});
+
+	it("keeps a waiting row's reader-available time", () => {
+		const first = "2026-01-02T00:00:00.000Z";
+		const before = buildArticle({
+			crawl: { kind: "pending", pendingSince: "2026-01-03T00:00:00.000Z" },
+			readerAvailableAt: first,
+		});
+
+		const { article, writes } = refreshContent(before, buildInput());
+
+		assert.equal(article.readerAvailableAt, first);
+		assert.ok(!writes.includes("readerAvailability"));
 	});
 
 	it("does not declare a crawl write when the previous state was unsupported (no recovery from policy decisions)", () => {

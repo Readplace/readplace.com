@@ -34,6 +34,10 @@ export type {
 export type { AttemptEndingResult } from "./settle-crawl-attempt";
 export type { DispatchEffect } from "./effect-dispatcher.types";
 export {
+	awaitFirstBodyAfterRemoval,
+	type AwaitFirstBodyAfterRemovalInput,
+} from "./transitions/await-first-body-after-removal";
+export {
 	refreshContent,
 	type RefreshContentInput,
 } from "./transitions/refresh-content";

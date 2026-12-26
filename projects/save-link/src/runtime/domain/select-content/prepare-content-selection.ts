@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { createHash } from "node:crypto";
 import { canonicalIdentityOf } from "@packages/article-resource-unique-id";
 import { isWrapperUrl, type CoverageRuleModes } from "@packages/domain/article";
-import type { Article, LoadArticle } from "@packages/domain/article-aggregate";
+import { isCanonicalCandidateRevoked, type Article, type LoadArticle } from "@packages/domain/article-aggregate";
 import type { VerifyWrapperSource } from "@packages/save-article";
 import type { Logger } from "@packages/logger";
 import type { CrawlFailureReason } from "@packages/article-state-types";
@@ -252,6 +252,7 @@ export function initPrepareContentSelection(deps: {
 		const eligible = excluded.size === 0 ? sources : sources.filter((source) => !excluded.has(source.metadata.id));
 		const coverageRetained = excluded.size > 0 && eligible.length === 1 && eligible[0] === previous ? previous : undefined;
 		const isFirstContent = article.freshness.canonicalContentHash === undefined ||
+			isCanonicalCandidateRevoked(article.contentSelection) ||
 			(article.freshness.canonicalContentHash === EMPTY_TEXT_HASH && previous === undefined);
 		const firstCapture = firstCaptureOf({ isFirstContent, sources });
 		const freshIds = new Set(candidates?.map((candidate) => candidate.id));

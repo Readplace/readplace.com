@@ -1,7 +1,7 @@
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { newSaveAttemptId } from "@packages/domain/article";
 import { EventEnvelope } from "@packages/domain/event-envelope";
-import { isCanonicalCandidateRevoked, type LoadArticle, type SaveArticle } from "@packages/domain/article-aggregate";
+import { awaitFirstBodyAfterRemoval, isCanonicalCandidateRevoked, type LoadArticle, type SaveArticle } from "@packages/domain/article-aggregate";
 import type { Handler, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import type { Logger } from "@packages/logger";
 import { initSqsRecordHandler, type PublishEvent } from "@packages/infra-components/runtime";
@@ -91,15 +91,13 @@ export function initRemoveMyContentCommandHandler(deps: {
 			if (selection.candidateId !== undefined) {
 				await deleteContentObjects([legacyCanonicalKey]);
 				if (!isCanonicalCandidateRevoked(selection)) return;
-			} else {
-				if (remaining.some((source) => source.tier === canonicalTier && (canonicalTier !== "tier-0" || source.metadata.id === undefined))) return;
-				await deps.saveArticle({
-					article: { ...article, freshness: { ...article.freshness, canonicalContentHash: undefined } },
-					writes: ["freshness"],
-					selectionExpected: { snapshot: selection },
-				});
-				await deleteContentObjects([legacyCanonicalKey]);
+			} else if (remaining.some((source) => source.tier === canonicalTier && (canonicalTier !== "tier-0" || source.metadata.id === undefined))) {
+				return;
 			}
+
+			const waiting = awaitFirstBodyAfterRemoval(article, { now: now().toISOString(), hostname: new URL(detail.url).hostname });
+			await deps.saveArticle({ article: waiting.article, writes: waiting.writes, selectionExpected: { snapshot: selection } });
+			if (selection.candidateId === undefined) await deleteContentObjects([legacyCanonicalKey]);
 
 			if (reselectable) {
 				await publishEvent(ReselectAfterRemovalEvent, { url: detail.url });

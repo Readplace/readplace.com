@@ -1,4 +1,4 @@
-import { type CandidateId, CandidateIdSchema } from "@packages/domain/article";
+import { type CandidateId, CandidateIdSchema, calculateReadTime, stubMetadataFor } from "@packages/domain/article";
 import { noopLogger } from "@packages/logger";
 import {
 	RecrawlLinkInitiatedEvent,
@@ -7,6 +7,7 @@ import {
 import type { SQSEvent, SQSRecordAttributes } from "aws-lambda";
 import type { Article } from "@packages/domain/article-aggregate";
 import { buildLambdaContext } from "@packages/test-fixtures/lambda-context";
+import { initInMemoryArticleStore } from "@packages/test-fixtures/providers/article-aggregate";
 import type { TierSource } from "@packages/tier-source";
 import { initRemoveMyContentCommandHandler } from "./remove-my-content-command-handler";
 import { initRecordingPublishEvent } from "@packages/test-fixtures/providers/events";
@@ -69,6 +70,21 @@ const REQUESTED_AT = "2026-07-16T09:59:58Z";
 const URL = "https://example.com/post";
 const AUTHORED_KEY = "content-versions/example.com%2Fpost/2026-07-10T09-41Z/content.html";
 const LEGACY_CANONICAL_KEY = "content/example.com%2Fpost/content.html";
+
+function backToWaiting(stored: Article) {
+	return {
+		article: {
+			...stored,
+			metadata: { ...stubMetadataFor("example.com"), wordCount: 0 },
+			estimatedReadTime: calculateReadTime(0),
+			freshness: { contentFetchedAt: FIXED_NOW.toISOString(), canonicalContentHash: undefined },
+			crawl: { kind: "pending", pendingSince: FIXED_NOW.toISOString() },
+			summary: { kind: "pending", pendingSince: FIXED_NOW.toISOString() },
+		},
+		writes: ["metadata", "freshness", "crawl", "summary"],
+		selectionExpected: { snapshot: stored.contentSelection },
+	};
+}
 
 type HandlerDeps = Parameters<typeof initRemoveMyContentCommandHandler>[0];
 
@@ -215,11 +231,7 @@ describe("initRemoveMyContentCommandHandler", () => {
 		await handler(removalOf(), buildLambdaContext(), () => {});
 
 		expect(steps).toEqual([`deleted ${AUTHORED_KEY}`, "deleted ", "hash cleared", `deleted ${LEGACY_CANONICAL_KEY}`, "published"]);
-		expect(deps.saveArticle).toHaveBeenCalledWith({
-			article: { ...stored, freshness: { contentFetchedAt: FIXED_NOW.toISOString(), canonicalContentHash: undefined } },
-			writes: ["freshness"],
-			selectionExpected: { snapshot: { tier: "tier-0" } },
-		});
+		expect(deps.saveArticle).toHaveBeenCalledWith(backToWaiting(stored));
 		expect(published).toContainEqual({ detailType: ReselectAfterRemovalEvent.detailType, detail: { url: URL } });
 	});
 
@@ -238,11 +250,7 @@ describe("initRemoveMyContentCommandHandler", () => {
 		await handler(removalOf(), buildLambdaContext(), () => {});
 
 		expect(steps).toEqual(["hash cleared", "published", "hash cleared", "published"]);
-		expect(deps.saveArticle).toHaveBeenCalledWith({
-			article: { ...stored, freshness: { contentFetchedAt: FIXED_NOW.toISOString(), canonicalContentHash: undefined } },
-			writes: ["freshness"],
-			selectionExpected: { snapshot: { tier: "tier-0" } },
-		});
+		expect(deps.saveArticle).toHaveBeenCalledWith(backToWaiting(stored));
 		expect(published).toHaveLength(2);
 		expect(published).toContainEqual({ detailType: RecrawlLinkInitiatedEvent.detailType, detail: { url: URL, saveAttemptId: expect.any(String), requester: { kind: "reader", userId: "user-1" } } });
 		expect(deps.purgeArticleContent).not.toHaveBeenCalled();
@@ -330,6 +338,87 @@ describe("initRemoveMyContentCommandHandler", () => {
 });
 
 const article = (revoked: readonly CandidateId[] | undefined) => ({ url: URL, metadata: { title: "Article", siteName: "example.com", excerpt: "text", wordCount: 100 }, estimatedReadTime: 1, freshness: { contentFetchedAt: FIXED_NOW.toISOString() }, crawl: { kind: "ready" as const }, summary: { kind: "skipped" as const }, summaryAutoHeal: { attempts: 0 }, contentSelection: { candidateId: cid("removed"), tier: "tier-0" as const, revokedCandidateIds: revoked } });
+
+describe("a removal that leaves no shown copy", () => {
+	it("puts a row whose shown copy was removed back to waiting before it asks for a crawl", async () => {
+		const steps: string[] = [];
+		const stored = article([cid("removed")]);
+		const { handler, deps, published } = createHandler({
+			loadArticle: async () => stored,
+			countSaversByUrl: jest.fn().mockResolvedValue(1),
+			saveArticle: jest.fn(async () => { steps.push("back to waiting"); }),
+			onPublish: () => { steps.push("published"); },
+		});
+
+		await handler(removalOf(), buildLambdaContext(), () => {});
+
+		expect(steps).toEqual(["back to waiting", "published"]);
+		expect(deps.saveArticle).toHaveBeenCalledWith(backToWaiting(stored));
+		expect(published).toEqual([{ detailType: RecrawlLinkInitiatedEvent.detailType, detail: { url: URL, saveAttemptId: expect.any(String), requester: { kind: "reader", userId: "user-1" } } }]);
+	});
+
+	it("puts an older row back to waiting and drops its summary, title and extract", async () => {
+		const store = initInMemoryArticleStore();
+		const legacy = legacyArticle("tier-0");
+		store.seed({
+			...legacy,
+			metadata: { ...legacy.metadata, imageUrl: "https://cdn.example.com/erased.jpg", publishedOn: "2026-07-01" },
+			summary: { kind: "ready", summary: "Summary of the erased capture", excerpt: "Short summary", sourceContentHash: "hash-of-the-erased-capture" },
+		});
+		const { handler } = createHandler({
+			loadArticle: store.load,
+			saveArticle: store.save,
+			countSaversByUrl: jest.fn().mockResolvedValue(1),
+		});
+
+		await handler(removalOf(), buildLambdaContext(), () => {});
+
+		expect(await store.load(URL)).toEqual(backToWaiting(legacy).article);
+	});
+
+	it.each([
+		{ row: "a row that names the copy it showed", stored: article([cid("removed")]) },
+		{ row: "an older row that names no copy", stored: legacyArticle("tier-0") },
+	])("puts the row back to waiting before it re-selects: $row", async ({ stored }) => {
+		const steps: string[] = [];
+		const { handler, deps, published } = createHandler({
+			loadArticle: async () => stored,
+			listAvailableTierSources: async () => [tierSource("tier-1", cid("surviving-crawl"))],
+			saveArticle: jest.fn(async () => { steps.push("back to waiting"); }),
+			onPublish: () => { steps.push("published"); },
+		});
+
+		await handler(removalOf(), buildLambdaContext(), () => {});
+
+		expect(steps).toEqual(["back to waiting", "published"]);
+		expect(deps.saveArticle).toHaveBeenCalledWith(backToWaiting(stored));
+		expect(published).toEqual([{ detailType: ReselectAfterRemovalEvent.detailType, detail: { url: URL } }]);
+	});
+
+	it.each([
+		{ row: "a row that names the copy it showed", stored: article([cid("removed")]) },
+		{ row: "an older row that names no copy", stored: legacyArticle("tier-0") },
+	])("fails the record and writes nothing when a new body was stored after the load: $row", async ({ stored }) => {
+		const store = initInMemoryArticleStore();
+		store.seed(stored);
+		const withNewBody: Article = { ...stored, contentSelection: { ...stored.contentSelection, revision: 8, candidateId: cid("new-body"), contentLocation: "s3://content/new-body.html" } };
+		const { handler, published } = createHandler({
+			loadArticle: async (url) => {
+				const loaded = await store.load(url);
+				store.seed(withNewBody);
+				return loaded;
+			},
+			saveArticle: store.save,
+			countSaversByUrl: jest.fn().mockResolvedValue(1),
+		});
+
+		const result = await handler(removalOf(), buildLambdaContext(), () => {});
+
+		expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "msg-1" }] });
+		expect(await store.load(URL)).toEqual(withNewBody);
+		expect(published).toEqual([]);
+	});
+});
 
 describe("immutable authored candidate removal", () => {
 	it("revokes before deletion and reselects even when another candidate occupies the same tier", async () => {

@@ -283,17 +283,17 @@ describe("a refresh-content-extracted message yields to a row that moved on", ()
 	});
 
 	it.each([
-		{ name: "a ready row whose clock is years older", seed: atT0({ freshness: { contentFetchedAt: "2020-01-01T00:00:00.000Z", etag: "E0", bodyHash: "H0", canonicalContentHash: hashOf(C0) } }), crawl: { kind: "ready" } },
-		{ name: "a pending row whose clock is older", seed: atT0({ crawl: { kind: "pending", pendingSince: T2 } }), crawl: { kind: "pending", pendingSince: T2 } },
-		{ name: "a row whose clock a failed recrawl left at the epoch", seed: atT0({ freshness: { contentFetchedAt: EPOCH, etag: "E0", bodyHash: "H0", canonicalContentHash: hashOf(C0) } }), crawl: { kind: "ready" } },
-		{ name: "a row with no clock and no save time", seed: atT0({ freshness: { contentFetchedAt: "", canonicalContentHash: hashOf(C0) } }), crawl: { kind: "ready" } },
-	])("commits the message on $name", async ({ seed, crawl }) => {
+		{ name: "a ready row whose clock is years older", seed: atT0({ freshness: { contentFetchedAt: "2020-01-01T00:00:00.000Z", etag: "E0", bodyHash: "H0", canonicalContentHash: hashOf(C0) } }) },
+		{ name: "a pending row whose clock is older", seed: atT0({ crawl: { kind: "pending", pendingSince: T2 } }) },
+		{ name: "a row whose clock a failed recrawl left at the epoch", seed: atT0({ freshness: { contentFetchedAt: EPOCH, etag: "E0", bodyHash: "H0", canonicalContentHash: hashOf(C0) } }) },
+		{ name: "a row with no clock and no save time", seed: atT0({ freshness: { contentFetchedAt: "", canonicalContentHash: hashOf(C0) } }) },
+	])("commits the message on $name and leaves it ready", async ({ seed }) => {
 		const harness = setup({ seed, loadable: [C0, C1] });
 
 		await harness.deliver(message.t1);
 
 		const row = await harness.row();
-		expect(row?.crawl).toEqual(crawl);
+		expect(row?.crawl).toEqual({ kind: "ready" });
 		expect(row?.freshness).toEqual(freshnessOf(message.t1));
 		expect(row?.contentSelection?.candidateId).toBe(C1.metadata.id);
 		expect(harness.refusedLines()).toEqual([]);

@@ -17,16 +17,6 @@ export interface RefreshContentInput {
 	canonicalContentHash: string;
 }
 
-/* `writes` excludes "crawl" by default — a concurrent inline crawl writer
- * must not be clobbered by the refresh aggregate save when the crawl is
- * still in flight. The summary axis is only written + regenerated when the
- * canonical content hash actually changed (lazy backfill: a row without a
- * prior hash is treated as changed).
- *
- * Exception: when the existing crawl is in the terminal "failed" state, the
- * refresh has just delivered fresh content that proves the row is recoverable.
- * Promote crawl to "ready" so the /view route stops rendering the failed UI.
- * A failed row has no in-flight writer to race with, so this write is safe. */
 export function refreshContent(
 	article: Article,
 	input: RefreshContentInput,
@@ -57,7 +47,7 @@ export function refreshContent(
 	}
 
 	let nextCrawl: Article["crawl"] = article.crawl;
-	if (article.crawl.kind === "failed") {
+	if (article.crawl.kind === "failed" || article.crawl.kind === "pending") {
 		nextCrawl = { kind: "ready" };
 		writes.push("crawl");
 	}
