@@ -500,7 +500,7 @@ describe("initExtension", () => {
 			);
 		});
 
-		it("should throw when access token is null", async () => {
+		it("answers a request that finds no stored credentials as signed out", async () => {
 			const { fetchFn } = createRoutingFetch({
 				"GET http://localhost:3000/queue": {
 					status: 200,
@@ -515,9 +515,7 @@ describe("initExtension", () => {
 				refreshTokens: async () => ({ ok: false, reason: "no-refresh-token" }),
 			};
 			const start = initExtension(createUnderstandings(), deps);
-			await expect(start()).rejects.toThrow(
-				"No access token available",
-			);
+			await expect(start()).rejects.toBeInstanceOf(UnauthorizedError);
 		});
 
 		it("should pass resolveItem context to entity-level action handlers", async () => {
