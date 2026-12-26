@@ -3,6 +3,7 @@ import { JSDOM } from "jsdom";
 import request from "supertest";
 import { ALIVE_COOKIE_NAME, ALIVE_COOKIE_VALUE } from "@packages/onboarding-extension-signal";
 import { TEST_APP_ORIGIN, createDefaultTestAppFixture } from "@packages/test-fixtures";
+import { NATIVE_CLIENT_HEADER } from "@packages/web-shell";
 import { BROWSER_USER_AGENT } from "@packages/web-test-harness";
 import { useTestServer } from "../../../test-app";
 
@@ -92,12 +93,41 @@ describe("opening the reader resolves the article it shows", () => {
 		expect(commands()).toEqual([expect.objectContaining({ url, axes: "crawl-and-summary", surface: "reader" })]);
 	});
 
-	it("leaves an edge-blocked row to the extension that can capture it", async () => {
+	it("claims an edge-blocked row when the reader's browser has the extension, which copies only on a tap", async () => {
 		const url = "https://example.com/edge-blocked";
 		const { agent, articleId, settle, commands } = await readerWithSave(url);
 		await settle("failed", EDGE_BLOCK);
 
 		const response = await agent.get(`/queue/${articleId}/view`).set("Cookie", EXTENSION_ALIVE);
+
+		expect(readerRegions(response.text).slot).toBe("pending");
+		expect(commands()).toEqual([expect.objectContaining({ url, axes: "crawl-and-summary", surface: "reader" })]);
+	});
+
+	it("offers the capture again when the attempt that opening started fails", async () => {
+		const url = "https://example.com/edge-blocked-again";
+		const { agent, articleId, settle, commands } = await readerWithSave(url);
+		await settle("failed", EDGE_BLOCK);
+		await agent.get(`/queue/${articleId}/view`).set("Cookie", EXTENSION_ALIVE);
+		await settle("failed", EDGE_BLOCK);
+
+		const response = await agent.get(`/queue/${articleId}/view`).set("Cookie", EXTENSION_ALIVE);
+
+		const notice = new JSDOM(response.text).window.document.querySelector("[data-test-reader-notice]");
+		assert(notice, "the blocked notice must be rendered");
+		expect({
+			status: notice.getAttribute("data-reader-status"),
+			rescueUrl: notice.getAttribute("data-reader-rescue-url"),
+		}).toEqual({ status: "blocked", rescueUrl: url });
+		expect(commands()).toHaveLength(1);
+	});
+
+	it("still leaves an edge-blocked row to a phone app, which copies by itself", async () => {
+		const url = "https://example.com/edge-blocked-in-app";
+		const { agent, articleId, settle, commands } = await readerWithSave(url);
+		await settle("failed", EDGE_BLOCK);
+
+		const response = await agent.get(`/queue/${articleId}/view`).set(NATIVE_CLIENT_HEADER, "ios");
 
 		expect(readerRegions(response.text).notice).toBe("blocked");
 		expect(commands()).toEqual([]);

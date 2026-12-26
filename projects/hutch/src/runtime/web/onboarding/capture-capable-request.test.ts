@@ -20,8 +20,8 @@ function requestWith(input: {
 }
 
 describe("requestCanCapture", () => {
-	it("is true when the browser extension's alive cookie is present", () => {
-		expect(requestCanCapture(requestWith({ cookies: { [ALIVE_COOKIE_NAME]: ALIVE_COOKIE_VALUE } }))).toBe(true);
+	it("is false for the browser extension's alive cookie alone: an extension copies a page only on a tap", () => {
+		expect(requestCanCapture(requestWith({ cookies: { [ALIVE_COOKIE_NAME]: ALIVE_COOKIE_VALUE } }))).toBe(false);
 	});
 
 	it("is true inside an app's web sheet", () => {

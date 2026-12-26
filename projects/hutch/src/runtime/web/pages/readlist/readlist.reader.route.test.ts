@@ -2064,6 +2064,10 @@ describe("Readlist routes", () => {
 				.querySelector("[data-test-article-list] .readlist-article")
 				?.getAttribute("data-test-article");
 			assert(articleId, "the saved article must render with an id");
+			await fixture.articleCrawl.markCrawlFailed({
+				url: ARTICLE_URL,
+				reason: JSON.stringify({ kind: "blocked", cause: "edge-block" }),
+			});
 
 			const doc = new JSDOM((await agent.get(`/queue/${articleId}/view`).set("Cookie", EXTENSION_ALIVE_COOKIE)).text).window.document;
 			const slot = doc.querySelector("[data-test-reader-slot]");
@@ -2121,6 +2125,10 @@ describe("Readlist routes", () => {
 				.querySelector("[data-test-article-list] .readlist-article")
 				?.getAttribute("data-test-article");
 			assert(articleId, "the saved article must render with an id");
+			await fixture.articleCrawl.markCrawlFailed({
+				url: ARTICLE_URL,
+				reason: JSON.stringify({ kind: "blocked", cause: "edge-block" }),
+			});
 			const encodedUrl = encodeURIComponent(ARTICLE_URL);
 			const visitor = request(harness.server);
 			const asAdmin = (path: string) => visitor.get(path).set("x-service-token", fixture.admin.recrawlServiceToken);
@@ -2194,8 +2202,12 @@ describe("Readlist routes", () => {
 				.querySelector("[data-test-article-list] .readlist-article")
 				?.getAttribute("data-test-article");
 			assert(articleId, "the saved article must render with an id");
+			await fixture.articleCrawl.markCrawlFailed({
+				url,
+				reason: JSON.stringify({ kind: "blocked", cause: "edge-block" }),
+			});
 
-			const capturing = await agent.get(`/queue/${articleId}/reader?poll=1&captureNotice=1&captureTrigger=manual`).set("Cookie", EXTENSION_ALIVE_COOKIE);
+			const capturing = await agent.get(`/queue/${articleId}/reader?poll=1&captureNotice=2&captureTrigger=manual`).set("Cookie", EXTENSION_ALIVE_COOKIE);
 			expect(capturing.status).toBe(200);
 			const capturingSlot = new JSDOM(capturing.text).window.document.querySelector(
 				"[data-test-reader-slot]",
@@ -2206,13 +2218,13 @@ describe("Readlist routes", () => {
 				capturingSlot.querySelector("[data-test-reader-pending-title]")?.textContent,
 			).toBe("Copying the page from your device");
 			expect(capturingSlot.getAttribute("hx-get")).toBe(
-				`/queue/${articleId}/reader?poll=2&captureSince=1&captureTrigger=manual`,
+				`/queue/${articleId}/reader?poll=2&captureSince=2&captureTrigger=manual`,
 			);
 
 			await fixture.articleStore.writeContent({ url, content: "<p>Captured body</p>" });
 			await fixture.articleCrawl.markCrawlReady({ url });
 
-			const healed = await agent.get(`/queue/${articleId}/reader?poll=2&captureSince=1&captureTrigger=manual`).set("Cookie", EXTENSION_ALIVE_COOKIE);
+			const healed = await agent.get(`/queue/${articleId}/reader?poll=2&captureSince=2&captureTrigger=manual`).set("Cookie", EXTENSION_ALIVE_COOKIE);
 			const healedSlot = new JSDOM(healed.text).window.document.querySelector(
 				"[data-test-reader-slot]",
 			);
