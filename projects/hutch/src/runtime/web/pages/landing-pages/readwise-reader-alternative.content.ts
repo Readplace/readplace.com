@@ -13,7 +13,7 @@ import {
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
-	lastModified: "2026-11-29",
+	lastModified: "2026-12-26",
 	title: "Readwise Reader Alternative, With the Gaps Listed | Readplace",
 	description:
 		"Readplace next to Readwise Reader, row by row: what it does for less, and the RSS, YouTube, podcast subscription and listening features it doesn't have.",
@@ -62,7 +62,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 	mechanismLede: "It's a narrower product, and the narrow part is the point.",
 	mechanismParagraphs: [
 		`Price. Free, with daily limits on new saves; the paid plan is ${pricingPlans().yearly.monthlyDisplay}/month billed yearly, or ${pricingPlans().monthly.totalDisplay} month to month. <a href="${bodyLink("readwise-reader-alternative", "/blog/readwise-reader-pricing", "readwise-reader-pricing")}">What each Readwise plan costs</a>.`,
-		`Scanned PDFs. Every page is read from its pixels, and a cleanup pass that changes a number is discarded. <a href="${bodyLink("readwise-reader-alternative", "/pdf-ocr", "pdf-ocr")}">How the checks work</a>.`,
+		`Scanned PDFs. A scanned page with no text of its own is read from its pixels, and a cleanup pass that changes a number is discarded. <a href="${bodyLink("readwise-reader-alternative", "/pdf-ocr", "pdf-ocr")}">How the checks work</a>.`,
 		`Leaving. If you stop paying, the account moves to the free plan rather than being locked, and export needs only a sign-in. <a href="${bodyLink("readwise-reader-alternative", "/read-it-later-that-wont-die", "free-plan")}">What happens when a subscription ends</a>.`,
 		`AI assistants. ChatGPT, Claude and Gemini can save to and read from a readlist. <a href="${bodyLink("readwise-reader-alternative", "/ai-reading-list", "ai-reading-list")}">How the assistant connection works</a>.`,
 	],
@@ -70,12 +70,12 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 		{
 			title: "Readplace and Readwise Reader",
 			competitorName: "Readwise Reader",
-			note: "Readwise Reader's column comes from readwise.io on Oct 1, 2026. Check it there before you decide.",
+			note: "Readwise Reader's column comes from readwise.io on Oct 1, 2026, and its price from readwise.io on Dec 25, 2026. Check it there before you decide.",
 			rows: [
 				{
 					feature: "Price",
 					readplace: `${pricingPlans().yearly.periodDisplay}, or ${pricingPlans().monthly.totalDisplay} month to month`,
-					competitor: "$9.99/month billed annually, $12.99 month to month",
+					competitor: "$119.88/year with Highlights ($9.99/month billed annually, $12.99 month to month). Reader alone is $95.88/year",
 				},
 				{
 					feature: "Free use",
@@ -91,7 +91,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 				{ feature: "EPUB", readplace: "Download any article as an EPUB, or upload your own, DRM-free, up to 200 MB", competitor: "Upload EPUB books" },
 				{
 					feature: "Newsletters",
-					readplace: "One address per newsletter, article links saved",
+					readplace: "One address per newsletter, article links saved. A Gmail sender can save the whole issue",
 					competitor: "Email address, issues saved in Reader",
 				},
 				{
@@ -110,7 +110,7 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 				{ feature: "Listening", readplace: "No", competitor: "Yes, AI voices" },
 				{
 					feature: "Kindle",
-					readplace: "EPUB file you send yourself",
+					readplace: "Send to Kindle emails an article's EPUB",
 					competitor: "Sends documents to a Kindle",
 				},
 				{ feature: "Offline reading", readplace: "Yes, web and iPhone", competitor: "Yes" },
@@ -130,16 +130,16 @@ export const READWISE_READER_ALTERNATIVE_CONTENT: LandingPageContent = {
 	],
 	limitsTitle: "What this does not do",
 	limits: [
-		"No highlight sync to Notion, Obsidian or Logseq.",
+		"No highlight sync to Notion or Logseq. The Obsidian plugin copies highlights in with the article, but a new highlight alone doesn't update a note already there.",
 		"No RSS or podcast subscriptions.",
 		"No listening or text-to-speech.",
 		"No full-text search across saved articles.",
-		"Newsletters bring their article links across, not the email body as an article.",
+		"A newsletter address brings the article links across, not the email body as an article. Saving a whole issue takes a connected Gmail account, which needs the paid plan.",
 	],
 	faq: [
 		{
 			question: "Is Readplace cheaper than Readwise Reader?",
-			answer: `Yes. Readplace has a free plan with daily limits on new saves, and its paid plan is ${PLAN_CHOICES}. Readwise listed Reader at $9.99/month billed annually or $12.99 month to month on Oct 1, 2026.`,
+			answer: `Yes. Readplace has a free plan with daily limits on new saves, and its paid plan is ${PLAN_CHOICES}. On Dec 25, 2026, Readwise listed Reader at $119.88/year with Highlights ($9.99/month billed annually, or $12.99 month to month), or $95.88/year on its own.`,
 		},
 		{
 			question: "Can I move my Reader library across?",

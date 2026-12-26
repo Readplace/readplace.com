@@ -15,10 +15,10 @@ import {
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const PDF_OCR_CONTENT: LandingPageContent = {
-	lastModified: "2026-11-19",
+	lastModified: "2026-12-26",
 	title: "Read-It-Later for PDFs, Scans Read by OCR | Readplace",
 	description:
-		"Save PDFs from a link, the browser extension or the iPhone share sheet, and read them as text. Scanned pages are read by OCR from their pixels, and a cleanup pass that changes a number is thrown away.",
+		"Save PDFs from a link, the browser extension or the iPhone share sheet, and read them as text. Scans with no text of their own are read by OCR from their pixels, and a cleanup pass that changes a number is thrown away.",
 	keywords:
 		"pdf ocr, scanned pdf to text, ocr scanned document, read it later app pdf, save pdf to read later, save pdf from iphone, research paper reader",
 	headline: "A read-it-later app for PDFs, with scans read by OCR",
@@ -26,7 +26,7 @@ export const PDF_OCR_CONTENT: LandingPageContent = {
 	titleLead: "Read the PDF, not a ",
 	titleHighlight: "guess",
 	titleTail: " at it.",
-	lede: "Paste a PDF link to read it now, with no account. To keep PDFs, save them the way you save articles, from the browser extension on the open tab or the iPhone share sheet, and each one lands in your readlist as text. Scans are read by OCR from their pixels, and a cleanup pass that changes any number is thrown away.",
+	lede: "Paste a PDF link to read it now, with no account. To keep PDFs, save them the way you save articles, from the browser extension on the open tab or the iPhone share sheet, and each one lands in your readlist as text. Scans with no text of their own are read by OCR from their pixels, and a cleanup pass that changes any number is thrown away.",
 	ogImageAlt:
 		"Readplace — read a scanned PDF as text, with the numbers checked against what came off the scan.",
 	primaryAction: {
@@ -41,12 +41,12 @@ export const PDF_OCR_CONTENT: LandingPageContent = {
 	stepsLede: "Three stages, and each one can be thrown away.",
 	steps: [
 		{
-			heading: "Every page is rasterised",
-			body: "Each page is rendered to a 300 DPI image and read by Tesseract. This happens whether or not the PDF claims to have a text layer, so a scan with no text layer is the ordinary case rather than a special one.",
+			heading: "Each page is read",
+			body: "A page that holds its own text is read straight from the file. A scan with no text of its own, or a page whose text is garbled, is rendered to a 300 DPI image and read by Tesseract.",
 		},
 		{
 			heading: "Three passes clean it up",
-			body: "One language-model pass fixes OCR noise, a second reviews a word-level diff of those edits, and a third turns the result into structured HTML.",
+			body: "A page read by OCR gets three passes. One language-model pass fixes OCR noise, a second reviews a word-level diff of those edits, and a third turns the result into structured HTML.",
 		},
 		{
 			heading: "Each pass has to survive a check",
@@ -77,7 +77,7 @@ export const PDF_OCR_CONTENT: LandingPageContent = {
 		`PDFs up to ${MAX_PDF_PAGES} pages and ${MAX_PDF_BYTES.label}. Past either limit the file is rejected rather than partly processed.`,
 		"If more than 20 percent of pages fail OCR the whole extraction is rejected. Below that, failed pages appear as OCR-unavailable markers.",
 		"Non-numeric words can still change within the length and structure bounds. The checks catch altered numbers, not every altered word.",
-		"Every page is re-rasterised even when the PDF has a clean text layer, which costs time that reading the text layer would have saved.",
+		"A page that holds its own text, as a searchable scan does, skips the cleanup passes, so a mistake in the file's own text stays.",
 		"Extraction runs after the page opens, so a long PDF takes a few minutes to fill in.",
 		"A PDF with no web address behind it, such as one shared straight from the iPhone Files app, can't be saved, because Readplace files everything by its link.",
 	],
@@ -85,7 +85,7 @@ export const PDF_OCR_CONTENT: LandingPageContent = {
 		{
 			question: "Does this work on scanned PDFs?",
 			answer:
-				"Yes, and that is the ordinary case. Extraction never reads the PDF's text layer — every page is read from its pixels — so a scan without a text layer works the same way as anything else.",
+				"Yes. A scanned page with no text of its own is read by OCR from its pixels. If the file already holds text for the page, as a searchable scan does, that text is used.",
 		},
 		{
 			question: "Can the language model make things up?",

@@ -14,7 +14,7 @@ import {
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const PDF_REFLOW_CONTENT: LandingPageContent = {
-	lastModified: "2026-11-19",
+	lastModified: "2026-12-26",
 	title: "Reflow a PDF Online to Read on Your Phone | Readplace",
 	description:
 		"Paste a PDF link and read it as text that fits your screen, with no pinching or sideways scrolling. Scanned pages are read too. No account needed.",
@@ -25,7 +25,7 @@ export const PDF_REFLOW_CONTENT: LandingPageContent = {
 	titleLead: "A PDF that ",
 	titleHighlight: "fits",
 	titleTail: " the screen.",
-	lede: "Paste a link to a PDF and Readplace reads it into text that reflows in the same reader it uses for articles. No pinching, no sideways scrolling, and scanned pages are read from their pixels.",
+	lede: "Paste a link to a PDF and Readplace reads it into text that reflows in the same reader it uses for articles. No pinching, no sideways scrolling, and scans with no text of their own are read from their pixels.",
 	ogImageAlt: "Readplace, reading a PDF as text that reflows to fit a phone screen.",
 	primaryAction: {
 		key: "try-reflow",
@@ -39,12 +39,12 @@ export const PDF_REFLOW_CONTENT: LandingPageContent = {
 	stepsLede: "Three stages, and the result is ordinary text.",
 	steps: [
 		{
-			heading: "Every page is read as an image",
-			body: "Each page is rendered to an image and read by OCR, so a scan with no text layer works like any other PDF.",
+			heading: "Each page is read",
+			body: "A page that holds its own text is read straight from the file. A scan with no text of its own is rendered to an image and read by OCR.",
 		},
 		{
 			heading: "The text is tidied into paragraphs",
-			body: "Language-model passes fix OCR noise and turn the text into headings and paragraphs. A cleanup pass that changes any number is thrown away.",
+			body: "On a page read by OCR, language-model passes fix the noise and turn the text into headings and paragraphs. A cleanup pass that changes any number is thrown away.",
 		},
 		{
 			heading: "It opens in the reader",
@@ -70,7 +70,7 @@ export const PDF_REFLOW_CONTENT: LandingPageContent = {
 	comparisons: [],
 	limitsTitle: "What this does not do",
 	limits: [
-		"Figures, charts and photos are not carried over. The result is the text on the page.",
+		"Figures, charts and photos don't reflow. A page with its own text keeps a picture of the whole page above that text when it holds a large photo, a table or a formula. Other figures, such as a chart drawn as lines, may be left out.",
 		`PDFs up to ${MAX_PDF_PAGES} pages and ${MAX_PDF_BYTES.label}. Past either limit the file is rejected.`,
 		"A PDF behind a login can't be fetched from a pasted link. With an account, the browser extension saves one from the open tab.",
 		"Extraction runs after the page opens, so a long PDF takes a few minutes to fill in.",
@@ -79,12 +79,12 @@ export const PDF_REFLOW_CONTENT: LandingPageContent = {
 	faq: [
 		{
 			question: "Is it free?",
-			answer: "Reading a PDF you paste here is free and needs no account. Saving PDFs to a readlist takes a free account, with no card; on the free plan, pages read by OCR have a daily limit.",
+			answer: "Reading a PDF you paste here is free and needs no account. Saving PDFs to a readlist takes a free account, with no card; on the free plan, PDF pages have a daily limit, scanned or not.",
 		},
 		{
 			question: "Does it work on scanned PDFs?",
 			answer:
-				"Yes. Every page is read from its pixels, so a scan works the same way as a PDF with a text layer.",
+				"Yes. A scanned page with no text of its own is read by OCR from its pixels. If the file already holds text for the page, as a searchable scan does, that text is used.",
 		},
 		{ question: "What languages work?", answer: OCR_LANGUAGES_ANSWER },
 		{

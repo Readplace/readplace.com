@@ -41,12 +41,12 @@ describe("Obsidian read-it-later landing page", () => {
 		expect(image.getAttribute("alt")).toBe("An article synced from Readplace, open as a Markdown note in Obsidian");
 	});
 
-	it("states the export, one-way sync and desktop limits before offering setup", async () => {
+	it("states the export, one-way sync and open-app limits before offering setup", async () => {
 		const doc = await loadPage();
 		const limits = Array.from(doc.querySelectorAll(".lp-limits__item")).map((item) => item.textContent);
 		expect(limits).toContain("The Markdown has no tags and no author, and a published date only when one is known.");
 		expect(limits).toContain("Sync goes one way, from Readplace into Obsidian. Your edits, highlights and notes don't sync back to Readplace.");
-		expect(limits).toContain("This release is for desktop Obsidian. It doesn't run on Obsidian's mobile apps.");
+		expect(limits).toContain("Sync runs only while Obsidian is open, on desktop or in Obsidian's mobile apps.");
 		const faq = Array.from(doc.querySelectorAll("[data-test-lp-faq-answer]")).map((answer) => answer.textContent);
 		expect(faq).toContain("The plugin only reads your articles, but the connection grants the same full account access as other Readplace apps. You can disconnect it from Connected apps in your Readplace account, or sign out in the plugin settings.");
 	});
