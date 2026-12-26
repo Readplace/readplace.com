@@ -1,24 +1,28 @@
 import type { MediaFailureReason } from "@packages/media-contracts";
+import { DEFAULT_LOCALE, translator } from "@packages/translations";
+import { hutchStored } from "@packages/translations/hutch-stored";
+
+const { t } = translator(hutchStored, DEFAULT_LOCALE);
 
 export type BookFailure = "staged-bytes-gone" | "drm-protected" | "not-an-epub" | "too-large-for-reader";
 
 export const BOOK_FAILURES: Record<BookFailure, { reason: MediaFailureReason; notice: string }> = {
 	"staged-bytes-gone": {
 		reason: "staged-bytes-gone",
-		notice: "We couldn't find the file you uploaded. Please upload it again.",
+		notice: t("bookFailure.stagedBytesGone"),
 	},
 	"drm-protected": {
 		reason: "unreadable",
-		notice: "This book is protected by DRM, so we can't open it. Upload a DRM-free copy.",
+		notice: t("bookFailure.drmProtected"),
 	},
 	"not-an-epub": {
 		reason: "unreadable",
-		notice: "This file isn't an EPUB we can read. Check the file and upload it again.",
+		notice: t("bookFailure.notAnEpub"),
 	},
 	"too-large-for-reader": {
 		reason: "too-large-for-reader",
-		notice: "This book is too large to read or export. Split it into smaller EPUB files and upload each one.",
+		notice: t("bookFailure.tooLargeForReader"),
 	},
 };
 
-export const PROCESSING_EXHAUSTED_NOTICE = "We couldn't prepare this book. Please upload it again.";
+export const PROCESSING_EXHAUSTED_NOTICE = t("bookFailure.processingExhausted");
