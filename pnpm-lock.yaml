@@ -1083,6 +1083,9 @@ importers:
       '@packages/tier-source':
         specifier: workspace:*
         version: link:../../src/packages/tier-source
+      '@packages/translations':
+        specifier: workspace:*
+        version: link:../../src/packages/translations
       fflate:
         specifier: 0.8.3
         version: 0.8.3
