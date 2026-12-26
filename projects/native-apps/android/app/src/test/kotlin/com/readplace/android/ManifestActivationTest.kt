@@ -244,6 +244,15 @@ class ManifestActivationTest {
 	}
 
 	@Test
+	fun `one PDF offers Readplace and several at once do not`() {
+		val actions = listOf("android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE")
+		assertEquals(
+			listOf("android.intent.action.SEND"),
+			actions.filter { shareActivityHandles(it, "application/pdf") },
+		)
+	}
+
+	@Test
 	fun `a file Readplace must refuse does not offer it, alone or among others`() {
 		assertEquals(
 			emptyList<String>(),
