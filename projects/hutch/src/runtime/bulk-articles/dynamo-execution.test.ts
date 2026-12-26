@@ -51,7 +51,7 @@ async function runFile(extra: Record<string, unknown>) {
 		client, userArticlesTable: "user-articles", articlesTable: "articles", usersTable: "users",
 		findUserById: async () => ({ userId: user, email: "reader@example.org", emailVerified: true, displayName: undefined, signupOAuthClientId: null,
 			activationThresholdReachedAt: undefined, keepOfferDismissedAt: undefined, earlyIntentionalSaves: 0, ageLockedAt: undefined, kindleAddress: undefined }),
-		listUserSavesForUrl: async () => [], listReadlistDefinitions: async () => [], publishEvent: async () => {}, now: () => now,
+		listUserSavesForUrl: async () => [], listArticleHighlights: async () => [], listReadlistDefinitions: async () => [], publishEvent: async () => {}, now: () => now,
 		schedulePrivateRelease: async () => {},
 	});
 	await execute(job, () => 60_000);

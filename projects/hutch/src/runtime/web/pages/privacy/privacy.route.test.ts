@@ -138,7 +138,7 @@ describe("GET /privacy", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/privacy");
 
-		expect(response.text).toContain("Last updated: 24 December 2026");
+		expect(response.text).toContain("Last updated: 26 December 2026");
 	});
 
 	it("lists a file a signed-in reader uploads among the data Readplace collects", async () => {
@@ -284,7 +284,7 @@ describe("GET /privacy", () => {
 
 		const doc = new JSDOM(response.text).window.document;
 		const retention = Array.from(doc.querySelectorAll("p"), (p) => p.textContent).find((text) => text?.startsWith("Readplace keeps your account and saved articles"));
-		expect(retention).toContain("Highlights and notes are deleted with the article, and with your account. So are the subject, sender, arrival time and receiving address Readplace keeps for an article saved from an email.");
+		expect(retention).toContain("Highlights and notes are deleted with the article, and with your account. So are the subject, sender, arrival time and receiving address Readplace keeps for an article saved from an email. When you remove articles with Bulk Action, Readplace keeps these for 30 days so you can restore the articles. It then deletes them, unless at that time one of your readlists holds the article, or holds a link Readplace has not been able to open yet that may lead to it.");
 	});
 
 	it("says the export carries highlights and notes", async () => {

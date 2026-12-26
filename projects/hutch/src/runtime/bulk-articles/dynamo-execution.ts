@@ -2,12 +2,14 @@ import assert from "node:assert";
 import { z } from "zod";
 import { batchGetFromTable, defineDynamoTable, transactIfConditions, TransactWriteCommand, type DynamoDBDocumentClient } from "@packages/storage-client";
 import { prepareCanonicalRestore, handPickedRolloutCheck, canonicalRemovalKey, READLIST_DEFINITIONS_REVISION_ATTRIBUTE, readlistDefinitionsRevisionKey, readlistRemovedAtAttribute, readlistDefinitionKey, readlistPartitionValue } from "@packages/article-store";
+import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import { isPrivateItemUrl, ReaderArticleHashId, SaveAttemptIdSchema, personalDecisionKey, personalReadlistOrder, personalReadlistPartition } from "@packages/domain/article";
 import { HAND_PICKED_SCOPE } from "@packages/domain/readlist";
 import { toEventInstant } from "@packages/domain/event-envelope";
 import { computeVerificationStatus } from "@packages/domain/user";
 import type { FindUserById } from "@packages/provider-contracts/auth";
 import type { ListReadlistDefinitions, ListUserSavesForUrl } from "@packages/provider-contracts/article-store";
+import type { ListArticleHighlights } from "@packages/provider-contracts/highlights";
 import { LinkDequeuedEvent, LinkQueuedEvent } from "@packages/infra-components";
 import type { PublishEvent } from "@packages/infra-components/runtime";
 import { namedOrigin, articleVersion, type BulkAction, BULK_CHUNK_SIZE, BULK_RETENTION_SECONDS, BulkSelection, SelectionTarget, selectionKey, targetKey } from "./selection";
@@ -22,6 +24,7 @@ type Row = z.infer<typeof Row>;
 const Ledger = z.object({
 	url: z.string(), target: SelectionTarget, outcome: z.enum(["pending", "completed", "skipped", "failed", "restored", "restore-skipped"]),
 	notice: z.enum(["queued", "dequeued"]).optional(), recovery: Row.optional(), removedAt: z.string().optional(), expiresAt: z.number(),
+	heldHighlights: z.literal(true).optional(),
 });
 type Ledger = z.infer<typeof Ledger>;
 
@@ -86,6 +89,7 @@ function expectedRow(row: Row, extra: string[]) {
 export function initBulkExecution(deps: {
 	client: DynamoDBDocumentClient; userArticlesTable: string; articlesTable: string; usersTable: string;
 	findUserById: FindUserById; listUserSavesForUrl: ListUserSavesForUrl; listReadlistDefinitions: ListReadlistDefinitions; publishEvent: PublishEvent; now: () => Date;
+	listArticleHighlights: ListArticleHighlights;
 	schedulePrivateRelease: (jobId: string, marker: string, expiresAt: number) => Promise<void>;
 }) {
 	const table = deps.userArticlesTable;
@@ -104,7 +108,7 @@ export function initBulkExecution(deps: {
 		if (!item.notice) return;
 		const { userId } = job;
 		const url = item.target.url;
-		if (item.notice === "dequeued" && isPrivateItemUrl(url)) {
+		if (item.notice === "dequeued" && (isPrivateItemUrl(url) || item.heldHighlights)) {
 			await deps.schedulePrivateRelease(job.id, canonicalRemovalKey(userId, item.target.key).url, item.expiresAt);
 		}
 		if (item.notice === "queued") await deps.publishEvent(LinkQueuedEvent, { userId, url });
@@ -121,6 +125,7 @@ export function initBulkExecution(deps: {
 		const key = { userId: origin ? readlistPartitionValue({ userId: job.userId, readlist: origin.slug }) : job.userId, url: target.key };
 		const removalKey = canonicalRemovalKey(key.userId, target.key);
 		const uploadHoldKey = origin && isPrivateItemUrl(target.url) ? canonicalRemovalKey(job.userId, target.key) : undefined;
+		const highlightsHoldFields = "highlightsHeldUntil, highlightsHeldUrl";
 		const releaseUnclaimed = "attribute_not_exists(privateReleaseClaim)";
 		const now = deps.now();
 		const at = now.toISOString();
@@ -138,6 +143,7 @@ export function initBulkExecution(deps: {
 		const eligible = writable && !changedDestination && (restoring ? (personal ? existing && item.removedAt && existing.personalDecision === decisionAt(item.removedAt) && !existing.personalPickedAt : !existing) && item.recovery && item.expiresAt > Math.floor(now.getTime() / 1000) : existing && currentVersion === target.version);
 		const mutate: Write[] = [];
 		let notice: Ledger["notice"];
+		let holdsHighlights = false;
 		if (eligible && user) {
 			mutate.push({ ConditionCheck: { TableName: deps.usersTable, Key: { email: user.email },
 				ConditionExpression: "userId = :id AND attribute_not_exists(deletedAt) AND attribute_not_exists(ageLockedAt)" +
@@ -165,9 +171,10 @@ export function initBulkExecution(deps: {
 					item: item.recovery, at }) : undefined;
 				if (prepared) mutate.push(...prepared.rolloutChecks);
 				mutate.push({ Put: { TableName: table, Item: { ...(prepared?.item ?? item.recovery), ...key, restoredAt: at }, ConditionExpression: "attribute_not_exists(userId)" } },
-					{ Update: { TableName: table, Key: removalKey, UpdateExpression: "REMOVE bulkRemoval",
+					{ Update: { TableName: table, Key: removalKey, UpdateExpression: `REMOVE bulkRemoval${origin ? "" : `, ${highlightsHoldFields}`}`,
 						ConditionExpression: `removedAt = :removed AND bulkRemoval = :job${prepared ? ` AND ${prepared.markerFence.ConditionExpression}` : ""}`, ExpressionAttributeValues: { ":removed": item.removedAt, ":job": job.id, ...prepared?.markerFence.ExpressionAttributeValues } } });
-				if (uploadHoldKey) mutate.push({ ConditionCheck: { TableName: table, Key: uploadHoldKey, ConditionExpression: releaseUnclaimed } });
+				if (origin) mutate.push({ Update: { TableName: table, Key: canonicalRemovalKey(job.userId, target.key),
+					UpdateExpression: `REMOVE ${highlightsHoldFields}`, ...(uploadHoldKey ? { ConditionExpression: releaseUnclaimed } : {}) } });
 				notice = "queued";
 			} else if (existing) {
 				const expected = expectedRow(existing, marker ? [marker] : []);
@@ -182,16 +189,20 @@ export function initBulkExecution(deps: {
 						mutate.push({ Put: { TableName: table, Item: { ...unpicked, personalDecision: decisionAt(at) }, ...expected } });
 						break;
 					}
+					holdsHighlights = (await deps.listArticleHighlights({ userId: job.userId, url: ArticleResourceUniqueId.parse(target.url).value })).length > 0;
+					const highlightsHold = "highlightsHeldUntil = :deadline, highlightsHeldUrl = :url";
 					const privateHold = !origin && isPrivateItemUrl(target.url);
 					const choice = !origin && existing.personalDecision;
 					mutate.push({ Delete: { TableName: table, Key: key, ...expected } },
 						{ Update: { TableName: table, Key: removalKey,
-							UpdateExpression: `SET removedAt = :at, bulkRemoval = :job${choice ? ", personalDecision = if_not_exists(personalDecision, :choice), personalDecisionPicked = if_not_exists(personalDecisionPicked, :on)" : ""}${privateHold ? ", privateReleaseAt = :deadline, privateReleaseUrl = :url" : ""}`,
+							UpdateExpression: `SET removedAt = :at, bulkRemoval = :job${choice ? ", personalDecision = if_not_exists(personalDecision, :choice), personalDecisionPicked = if_not_exists(personalDecisionPicked, :on)" : ""}${privateHold ? ", privateReleaseAt = :deadline, privateReleaseUrl = :url" : ""}${!origin && holdsHighlights ? `, ${highlightsHold}` : ""}`,
 							ConditionExpression: "attribute_not_exists(removedAt) OR removedAt < :at",
-							ExpressionAttributeValues: { ":at": at, ":job": job.id, ...(choice ? { ":choice": choice, ":on": Boolean(existing.personalPickedAt) } : {}), ...(privateHold ? { ":deadline": deadline, ":url": target.url } : {}) } } });
+							ExpressionAttributeValues: { ":at": at, ":job": job.id, ...(choice ? { ":choice": choice, ":on": Boolean(existing.personalPickedAt) } : {}), ...(privateHold || (!origin && holdsHighlights) ? { ":deadline": deadline, ":url": target.url } : {}) } } });
 					if (uploadHoldKey) mutate.push({ Update: { TableName: table, Key: uploadHoldKey,
-						UpdateExpression: "SET privateReleaseAt = :deadline, privateReleaseUrl = :url", ConditionExpression: releaseUnclaimed,
+						UpdateExpression: `SET privateReleaseAt = :deadline, privateReleaseUrl = :url${holdsHighlights ? `, ${highlightsHold}` : ""}`, ConditionExpression: releaseUnclaimed,
 						ExpressionAttributeValues: { ":deadline": deadline, ":url": target.url } } });
+					else if (origin && holdsHighlights) mutate.push({ Update: { TableName: table, Key: canonicalRemovalKey(job.userId, target.key),
+						UpdateExpression: `SET ${highlightsHold}`, ExpressionAttributeValues: { ":deadline": deadline, ":url": target.url } } });
 					notice = "dequeued";
 					break;
 				}
@@ -237,9 +248,10 @@ export function initBulkExecution(deps: {
 		}
 		const record = (applied: boolean): Write[] => {
 			const outcome = restoring ? (applied ? "restored" : "restore-skipped") : (applied ? "completed" : "skipped");
-			const { recovery: _prior, notice: _sent, ...before } = item;
+			const { recovery: _prior, notice: _sent, heldHighlights: _held, ...before } = item;
 			const next = { ...before, ...targetKey(job, target.key), outcome,
 				...(applied && notice ? { notice } : {}),
+				...(applied && holdsHighlights ? { heldHighlights: true } : {}),
 				...(applied && !restoring && action.kind === "remove" ? { recovery: existing, removedAt: at, expiresAt: deadline } : {}) };
 			const counter = !applied ? "skipped" : restoring ? "restoredCount" : "completed";
 			const condition = jobCondition(job);
@@ -266,7 +278,7 @@ export function initBulkExecution(deps: {
 		return (await headers.get(selectionKey(job.userId, job.id), { consistentRead: true }))?.selection;
 	}
 	function settle(job: BulkSelection, item: Ledger, outcome: "completed" | "skipped"): Write[] {
-		const { recovery: _prior, notice: _sent, ...before } = item;
+		const { recovery: _prior, notice: _sent, heldHighlights: _held, ...before } = item;
 		const condition = jobCondition(job);
 		return [
 			{ Put: { TableName: table, Item: { ...before, ...targetKey(job, item.target.key), outcome }, ConditionExpression: "#outcome = :before",

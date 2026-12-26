@@ -3,6 +3,7 @@ import {
 	initDeleteArticleRow,
 	initDeleteUserArticleLinks,
 	initDynamoDbFindItemOwner,
+	initDynamoDbHighlights,
 	initDynamoDbSavedArticleStore,
 	initPurgeArticleContent,
 	initS3DeleteContentObjects,
@@ -18,6 +19,7 @@ import { initDynamoDbTranscriptLedger } from "@packages/transcript-quota";
 import { MEDIA_RELEASE_ENV } from "./media-release.env";
 import { initMediaReleaseHandler } from "./media-release/media-release-handler";
 import { initBulkUploadRetention } from "./media-release/bulk-upload-retention";
+import { initHeldHighlights } from "./media-release/held-highlights";
 import { initPrivateItemReleaseSteps, initReleasePrivateItem } from "./media-release/private-item-release-steps";
 
 const env = readEnv(MEDIA_RELEASE_ENV);
@@ -59,6 +61,8 @@ const logger = Logger.from(consoleLogger);
 const now = () => new Date();
 const saves = initDynamoDbSavedArticleStore({ client: dynamoClient, tableName: articlesTable, userArticlesTableName: userArticlesTable, logger, now });
 const retention = initBulkUploadRetention({ client: dynamoClient, tableName: userArticlesTable, listUserSavesForUrl: saves.listUserSavesForUrl, releasePrivateItem, now });
+const highlights = initDynamoDbHighlights({ client: dynamoClient, userArticlesTableName: userArticlesTable });
+const heldHighlights = initHeldHighlights({ client: dynamoClient, tableName: userArticlesTable, listUserSavesForUrl: saves.listUserSavesForUrl, deleteArticleHighlights: highlights.deleteArticleHighlights, now });
 export const handler = initHandleByDetailType({
 	logger,
 	routes: {
@@ -66,6 +70,9 @@ export const handler = initHandleByDetailType({
 		[ReleaseHeldUploadCommand.detailType]: [initSqsRecordHandler({
 			definition: ReleaseHeldUploadCommand, logger, failure: { message: "[media-release] expired hold release failed" }, malformed: { policy: "retry" },
 			handle: ({ marker }) => retention.releaseExpired(marker),
+		}), initSqsRecordHandler({
+			definition: ReleaseHeldUploadCommand, logger, failure: { message: "[media-release] held highlights release failed" }, malformed: { policy: "retry" },
+			handle: ({ marker }) => heldHighlights.releaseExpired(marker),
 		})],
 	},
 });
