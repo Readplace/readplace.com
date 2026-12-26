@@ -10,7 +10,7 @@ import { CREATE_FREE_ACCOUNT, FREE_PLAN_CLOSE, founderLine, SIGNUP_NOTE } from "
 import type { LandingPageContent } from "./landing-pages.types";
 
 export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
-	lastModified: "2026-12-25",
+	lastModified: "2026-12-26",
 	title: "Free Read-It-Later App: What the Free Plan Includes | Readplace",
 	description:
 		"Readplace is a free read-it-later app with no card and no in-app ads. See what the free plan includes, where its daily limits are, and what the paid plan adds.",
@@ -58,7 +58,7 @@ export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
 	limits: [
 		"The Inbox, Next read, Past reads, readlist purpose filtering and Gmail need the paid plan.",
 		"New saves have a daily limit, whichever way you save: the extension, the apps, an import or an AI assistant.",
-		"Pages read by OCR, book uploads, AI assistant tool calls and exports have daily limits too.",
+		"PDF pages, book uploads, AI assistant tool calls and exports have daily limits too.",
 		"Readplace tells you when you reach a limit, and everything you already saved still opens.",
 	],
 	faq: [
@@ -73,7 +73,7 @@ export const FREE_READ_IT_LATER_APP_CONTENT: LandingPageContent = {
 		{
 			question: "What are the daily limits?",
 			answer:
-				"On the free plan, new saves have a daily limit, and so do pages read by OCR, book uploads, AI assistant tool calls and exports. Reading, highlights and notes have none. When you reach a limit Readplace says so, and everything you already saved still opens.",
+				"On the free plan, new saves have a daily limit, and so do PDF pages, book uploads, AI assistant tool calls and exports. Reading, highlights and notes have none. When you reach a limit Readplace says so, and everything you already saved still opens.",
 		},
 		{
 			question: "What does the paid plan add?",

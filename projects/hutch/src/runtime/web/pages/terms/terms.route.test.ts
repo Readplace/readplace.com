@@ -30,7 +30,7 @@ describe("GET /terms", () => {
 		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
 		const response = await request(server).get("/terms");
 
-		expect(response.text).toContain("Last updated: 20 November 2026");
+		expect(response.text).toContain("Last updated: 26 December 2026");
 		for (const heading of [
 			"Subscriptions, billing and renewals",
 			"Using Readplace with AI assistants",
@@ -38,6 +38,15 @@ describe("GET /terms", () => {
 		]) {
 			expect(response.text).toContain(heading);
 		}
+	});
+
+	it("says the permission to show a captured page covers one opened only while signed in", async () => {
+		const { server } = useApp(createDefaultTestAppFixture(TEST_APP_ORIGIN));
+		const response = await request(server).get("/terms");
+
+		expect(response.text).toContain("capture with the browser extensions or the iPhone and Android apps.");
+		expect(response.text).toContain("normal use of the official clients (browser extensions, the iPhone and Android apps)");
+		expect(response.text).toContain("That includes a page you could open only because you were signed in to a site, so do not save a page that shows something private.");
 	});
 
 	it("states the minimum age", async () => {

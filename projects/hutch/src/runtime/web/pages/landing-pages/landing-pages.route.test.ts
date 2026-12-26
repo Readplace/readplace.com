@@ -33,7 +33,7 @@ const AMOUNTS_BY_SLUG: Record<LandingPageSlug, readonly string[]> = {
 	"pdf-reflow": STATED_AMOUNTS,
 	"pocket-alternative": STATED_AMOUNTS,
 	"read-it-later-that-wont-die": STATED_AMOUNTS,
-	"readwise-reader-alternative": ["$10", "$12.99", "$5", "$60", "$9.99"],
+	"readwise-reader-alternative": ["$10", "$119.88", "$12.99", "$5", "$60", "$9.99", "$95.88"],
 	"save-newsletter-links": STATED_AMOUNTS,
 	"obsidian-read-it-later": STATED_AMOUNTS,
 	"free-read-it-later-app": STATED_AMOUNTS,

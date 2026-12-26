@@ -12,7 +12,7 @@ const GUIDE: LandingPageAction = {
 };
 
 export const SAVE_NEWSLETTER_LINKS_CONTENT: LandingPageContent = {
-	lastModified: "2026-11-19",
+	lastModified: "2026-12-26",
 	title: "Save Newsletter Links to Read Later, One Address Each | Readplace",
 	description:
 		"Give each newsletter its own Readplace address. The article links in every issue land in your readlist with an AI summary, and the ads and unsubscribe links are left behind.",
@@ -31,7 +31,7 @@ export const SAVE_NEWSLETTER_LINKS_CONTENT: LandingPageContent = {
 		href: "/signup?return=/inbox",
 	},
 	secondaryActions: [GUIDE],
-	reassurance: `Newsletter addresses come with the paid plan. Every new account has it for ${STRIPE_TRIAL_PERIOD_DAYS} days, no card.`,
+	reassurance: `Newsletter addresses come with the paid plan, and every new account can make them for its first ${STRIPE_TRIAL_PERIOD_DAYS} days, no card.`,
 	stepsTitle: "How an address works",
 	stepsLede: "Three steps, set up once per newsletter.",
 	steps: [
@@ -66,12 +66,12 @@ export const SAVE_NEWSLETTER_LINKS_CONTENT: LandingPageContent = {
 	comparisons: [],
 	limitsTitle: "What this does not do",
 	limits: [
-		"An address doesn't save the email itself as an article. To keep a newsletter's whole issue in your readlist, connect Gmail and choose the issue itself for that sender.",
+		"An address doesn't save the email itself as an article. To keep a newsletter's whole issue in your readlist, connect Gmail, which needs the paid plan, and choose the issue itself for that sender.",
 		"Attachments are dropped, so a PDF attached to an issue is not saved.",
 		"An address only receives what is sent to it. Past issues in your inbox have to be forwarded one at a time.",
 		`Up to ${INBOX_ADDRESS_MAX_PER_USER} live addresses per account.`,
 		"A link the model labels wrongly is not saved automatically. It waits on the Skipped tab of that email, where you can save it by hand.",
-		`Making an address needs the paid plan, which every new account has for its first ${STRIPE_TRIAL_PERIOD_DAYS} days.`,
+		`Making an address needs the paid plan, or a new account in its first ${STRIPE_TRIAL_PERIOD_DAYS} days.`,
 	],
 	faq: [
 		{
@@ -99,7 +99,7 @@ export const SAVE_NEWSLETTER_LINKS_CONTENT: LandingPageContent = {
 		},
 		{
 			question: "Do I need an account?",
-			answer: `Yes. Addresses belong to an account. An account is free, within daily limits, and no card is asked for; newsletter addresses are part of the paid plan, which every new account has for its first ${STRIPE_TRIAL_PERIOD_DAYS} days.`,
+			answer: `Yes. Addresses belong to an account. An account is free, within daily limits, and no card is asked for; newsletter addresses are part of the paid plan, and every new account can make them for its first ${STRIPE_TRIAL_PERIOD_DAYS} days.`,
 		},
 		{
 			question: "What happens to saved articles if I stop paying?",

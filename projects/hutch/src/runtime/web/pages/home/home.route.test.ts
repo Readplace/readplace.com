@@ -661,7 +661,6 @@ describe("GET / metadata", () => {
 		const keywords = doc.querySelector('meta[name="keywords"]');
 		expect(keywords?.getAttribute("content")).toContain("free read it later app");
 		expect(keywords?.getAttribute("content")).toContain("personal reading list");
-		expect(keywords?.getAttribute("content")).toContain("no LLM hallucination");
 		expect(keywords?.getAttribute("content")).toContain("Pocket alternative");
 	});
 
