@@ -21,6 +21,7 @@ services:
   ci-runner:
     build: .
     restart: unless-stopped
+    cpus: 10
     # NET_ADMIN lets entrypoint-secure.sh block job egress to the OrbStack host
     # (the Mac) before any job runs. It is dropped from the job's own privileges
     # by RUN_AS_ROOT=false; the rule persists in the netns regardless.
@@ -149,6 +150,39 @@ services:
       - claude-listener-runner-toolcache:/opt/hostedtoolcache
       - claude-listener-runner-nx:/nx
       - claude-listener-runner-persist:/persist
+
+  vm-cache-trimmer:
+    build: .
+    restart: unless-stopped
+    init: true
+    user: "0:0"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    read_only: true
+    volumes:
+      - /proc/sys/vm/drop_caches:/vm-drop-caches
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        check_every_seconds=60
+        idle_below_percent_of_one_cpu=50
+        clear_above_reclaimable_kb=1048576
+        cpu_ticks() { read -r _ user nice system _ < /proc/stat; echo $$((user + nice + system)); }
+        reclaimable_kb() { while read -r key kb _; do [ "$$key" = SReclaimable: ] && echo "$$kb"; done < /proc/meminfo; }
+        ticks=$$(cpu_ticks)
+        while sleep "$$check_every_seconds"; do
+          previous=$$ticks
+          ticks=$$(cpu_ticks)
+          busy_percent=$$(( (ticks - previous) / check_every_seconds ))
+          reclaimable=$$(reclaimable_kb)
+          [ "$$busy_percent" -lt "$$idle_below_percent_of_one_cpu" ] || continue
+          [ "$$reclaimable" -ge "$$clear_above_reclaimable_kb" ] || continue
+          echo 2 > /vm-drop-caches
+          echo "cleared reclaimable slab: $$reclaimable kB -> $$(reclaimable_kb) kB (VM at $$busy_percent% of one CPU)"
+        done
 
 volumes:
   toolcache:

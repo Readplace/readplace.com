@@ -44,7 +44,7 @@ if [ "$#" -eq 0 ]; then
 fi
 
 echo "--- browser image: ${CI_BROWSER_IMAGE} ---"
-docker compose build --build-arg "BROWSER_IMAGE=${CI_BROWSER_IMAGE}" "$@"
+docker compose build --pull --build-arg "BROWSER_IMAGE=${CI_BROWSER_IMAGE}" "$@"
 docker compose up -d --no-deps "$@"
 
 running=()
