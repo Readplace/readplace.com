@@ -806,6 +806,7 @@ function handleViewPoll(deps: ViewDependencies, poll: ReturnType<typeof initArti
 			pollCount,
 			pollUrlBuilder: pollUrlBuilderFor({ articleUrl, utmParams, section: requestedReaderSection(req.query.section), leadsWithEpub }),
 			readerSection: { requested: requestedReaderSection(req.query.section), readerPath: viewPathFor(articleUrl), thresholdBytes: deps.readerSectionThresholdBytes },
+			offersFeedLinks: false,
 			capture: NO_CAPTURE_WATCH,
 			extensionInstallUrl: readerPublicInstallUrl(req),
 			summaryToggleUrl: undefined,

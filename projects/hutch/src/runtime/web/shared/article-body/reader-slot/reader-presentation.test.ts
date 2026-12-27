@@ -31,6 +31,7 @@ function renderContent(input: { html: string; presentation: ReaderPresentation }
 			appOrigin: "https://readplace.com",
 			content: articleBody(input.html),
 			presentation: input.presentation,
+			offersFeedLinks: false,
 		}).html,
 	);
 	const content = doc.querySelector("[data-test-reader-content]");
@@ -199,6 +200,7 @@ describe("renderReaderReady email-issue presentation", () => {
 				appOrigin: "https://readplace.com",
 				content: articleBody(FOOTER),
 				presentation,
+				offersFeedLinks: false,
 				highlights: { rows: [highlight], canonicalContentHash: "hash", scope: undefined, share: undefined },
 			});
 
@@ -243,6 +245,7 @@ describe("renderReaderReady email-issue presentation", () => {
 				appOrigin: "https://readplace.com",
 				content: articleBody(html),
 				presentation: "email-issue",
+				offersFeedLinks: false,
 			}).html,
 		).querySelector("[data-test-reader-content]");
 		assert(content, "reader content must be rendered");

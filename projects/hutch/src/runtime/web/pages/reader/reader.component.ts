@@ -269,6 +269,7 @@ export function ReaderPage(
 		appOrigin: string;
 		content: ArticleBody | undefined;
 		readerSection: ReaderSectionInput;
+		offersFeedLinks: boolean;
 		summary?: GeneratedSummary;
 		summaryPollUrl?: string;
 		crawl?: ArticleCrawl;
@@ -374,6 +375,7 @@ export function ReaderPage(
 		},
 		readerSection: options.readerSection,
 		presentation: readerPresentationFor(article.url),
+		offersFeedLinks: options.offersFeedLinks,
 		now: options.now,
 		title: article.metadata.title,
 		siteName: article.metadata.siteName,

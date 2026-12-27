@@ -87,6 +87,7 @@ export function AdminRecrawlPage(input: AdminRecrawlPageInput): PageBody {
 	const { html: innerContent, page } = renderArticleBody({
 		readerSection: input.readerSection,
 		presentation: "article",
+		offersFeedLinks: false,
 		now: input.now,
 		title: input.metadata.title,
 		siteName: input.metadata.siteName,

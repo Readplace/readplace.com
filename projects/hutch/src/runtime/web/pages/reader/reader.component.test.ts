@@ -150,6 +150,7 @@ const READER_PATH_FOR_READLIST = (id: string) => `/queue/${id}/view`;
 const OWNER_READER_OPTIONS = {
 	readerPathForReadlist: READER_PATH_FOR_READLIST,
 	exitConfirmScopes: [EXIT_CONFIRM_SCOPE.nextReadCard],
+	offersFeedLinks: false,
 } as const;
 
 const READY_PAST_READS = {

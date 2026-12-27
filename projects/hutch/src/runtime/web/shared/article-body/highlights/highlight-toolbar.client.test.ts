@@ -84,6 +84,7 @@ function mainHtml(
 	const content = input.content ?? CONTENT;
 	const reader = renderReaderReady({
 		presentation: "article",
+		offersFeedLinks: false,
 		readerSection: READER_SECTION,
 		url: READER_URL,
 		content: articleBody(content),

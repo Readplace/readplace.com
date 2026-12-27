@@ -54,6 +54,7 @@ describe("renderReaderSlot", () => {
 	it("returns only the two region fragments (no outer page)", () => {
 		const { slot, notice } = renderReaderSlot({
 			presentation: "article",
+			offersFeedLinks: false,
 			readerSection: TEST_READER_SECTION,
 			crawl: { status: "ready" },
 			content: articleBody("<p>Body</p>"),
@@ -72,6 +73,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" },
 				ocrPagesHold: { pages: 40, pagesLeft: 12, retryAt: new Date("2026-11-06T03:00:00.000Z") },
@@ -95,6 +97,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "ready" },
 				content: articleBody("<p>Body</p>"),
@@ -114,6 +117,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" },
 				url: URL,
@@ -137,6 +141,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z", stage: "crawl-parsed" },
 				url: URL,
@@ -160,6 +165,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z", stage },
 				url: URL,
@@ -178,6 +184,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: URL,
 				articleId: ARTICLE_ID,
@@ -195,6 +202,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: {
 					status: "pending", startedAt: "2026-11-05T10:00:00.000Z",
@@ -219,6 +227,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" },
 				url: destinationUrl("https://www.cia.gov/readingroom/docs/COMPUTERS%20AND%20AUTOMATION%20[16505689].pdf"),
@@ -240,6 +249,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" },
 				url: destinationUrl("https://example.com/articles/some-post"),
@@ -260,6 +270,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" },
 				url: destinationUrl("not-a-valid-url"),
@@ -280,6 +291,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" },
 				url: URL,
@@ -304,6 +316,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "failed", outcomeRevision: 1, reason: "exceeded SQS maxReceiveCount" },
 				url: URL,
@@ -337,6 +350,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "failed", outcomeRevision: 1, reason },
 				url: destinationUrl("https://uploads.readplace.invalid/0123456789abcdef0123456789abcdef"),
@@ -364,6 +378,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: {
 					status: "failed",
@@ -391,6 +406,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: {
 					status: "unsupported",
@@ -418,6 +434,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "ready" },
 				content: articleBody("<p>Body copy</p>"),
@@ -441,6 +458,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				url: URL,
 				articleId: ARTICLE_ID,
@@ -459,7 +477,7 @@ describe("renderReaderSlot", () => {
 	});
 
 	it("renders the 'slow' reframe when crawl status is missing and there is no poll URL left", () => {
-		const doc = parse(renderReaderSlot({ presentation: "article", readerSection: TEST_READER_SECTION, url: URL, articleId: ARTICLE_ID, appOrigin: APP_ORIGIN, noticeOob: false, now: NOW }));
+		const doc = parse(renderReaderSlot({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, url: URL, articleId: ARTICLE_ID, appOrigin: APP_ORIGIN, noticeOob: false, now: NOW }));
 
 		const slot = doc.querySelector("[data-test-reader-slot]");
 		assert(slot, "reader slot must be rendered");
@@ -470,6 +488,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				content: articleBody("<p>Legacy body</p>"),
 				url: URL,
@@ -489,6 +508,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "ready" },
 				url: URL,
@@ -510,6 +530,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "ready" },
 				url: URL,
@@ -529,6 +550,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: {
 					status: "failed",
@@ -557,6 +579,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: {
 					status: "failed",
@@ -607,6 +630,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: {
 					status: "failed",
@@ -638,6 +662,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "ready" },
 				content: articleBody("<p>Captured body</p>"),
@@ -661,6 +686,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "failed", outcomeRevision: 1, reason: JSON.stringify({ kind: "parse-error", detail: "no readable article candidate: judge answered none" }) },
 				url: URL,
@@ -685,27 +711,27 @@ describe("renderReaderSlot", () => {
 	it.each<{ state: string; input: Omit<ReaderSlotInput, "url" | "articleId" | "appOrigin" | "noticeOob" | "now">; status: string }>([
 		{
 			state: "a deleted page",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "failed", outcomeRevision: 1, reason: JSON.stringify({ kind: "not-found", httpStatus: 404 }) } },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "failed", outcomeRevision: 1, reason: JSON.stringify({ kind: "not-found", httpStatus: 404 }) } },
 			status: "not-found",
 		},
 		{
 			state: "an unreachable origin",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "failed", outcomeRevision: 1, reason: JSON.stringify({ kind: "origin-unreachable", httpStatus: 522 }) } },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "failed", outcomeRevision: 1, reason: JSON.stringify({ kind: "origin-unreachable", httpStatus: 522 }) } },
 			status: "origin-down",
 		},
 		{
 			state: "an unsupported page",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "unsupported", reason: "non-html content type: application/pdf" } },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "unsupported", reason: "non-html content type: application/pdf" } },
 			status: "unsupported",
 		},
 		{
 			state: "a link that is not an article",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, notice: "not-an-article", crawl: { status: "ready" }, content: articleBody("<p>x</p>") },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, notice: "not-an-article", crawl: { status: "ready" }, content: articleBody("<p>x</p>") },
 			status: "not-an-article",
 		},
 		{
 			state: "a crawl past the poll cap",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" } },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" } },
 			status: "slow",
 		},
 	])("renders the capture control withheld on $state, which no device can rescue", ({ input, status }) => {
@@ -723,6 +749,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "failed", outcomeRevision: 1, reason: JSON.stringify({ kind: "parse-error", detail: "no readable article candidate: judge answered none" }) },
 				url: URL,
@@ -751,6 +778,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "failed", outcomeRevision: 1, reason: JSON.stringify({ kind: "parse-error", detail: "no readable article candidate: judge answered none" }) },
 				url: URL,
@@ -777,6 +805,7 @@ describe("renderReaderSlot", () => {
 		const doc = parse(
 			renderReaderSlot({
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				notice: "not-an-article",
 				crawl: { status: "ready" },
@@ -807,43 +836,43 @@ describe("renderReaderSlot", () => {
 	}>([
 		{
 			state: "ready",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "ready" }, content: articleBody("<p>x</p>") },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "ready" }, content: articleBody("<p>x</p>") },
 			slot: { status: "ready", stateClass: "article-body__reader-slot--ready" },
 			notice: { status: "none", stateClass: "article-body__reader-notice--hidden" },
 		},
 		{
 			state: "legacy row with content",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, content: articleBody("<p>x</p>") },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, content: articleBody("<p>x</p>") },
 			slot: { status: "ready", stateClass: "article-body__reader-slot--ready" },
 			notice: { status: "none", stateClass: "article-body__reader-notice--hidden" },
 		},
 		{
 			state: "pending",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, readerPollUrl: "/p" },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, readerPollUrl: "/p" },
 			slot: { status: "pending", stateClass: "article-body__reader-slot--pending" },
 			notice: { status: "none", stateClass: "article-body__reader-notice--hidden" },
 		},
 		{
 			state: "ready without content, still polling",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "ready" }, readerPollUrl: "/p" },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "ready" }, readerPollUrl: "/p" },
 			slot: { status: "pending", stateClass: "article-body__reader-slot--pending" },
 			notice: { status: "none", stateClass: "article-body__reader-notice--hidden" },
 		},
 		{
 			state: "pending past the poll cap",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" } },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" } },
 			slot: { status: "slow", stateClass: "article-body__reader-slot--notice" },
 			notice: { status: "slow", stateClass: "article-body__reader-notice--visible" },
 		},
 		{
 			state: "failed",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "failed", outcomeRevision: 1, reason: "x" } },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "failed", outcomeRevision: 1, reason: "x" } },
 			slot: { status: "failed", stateClass: "article-body__reader-slot--notice" },
 			notice: { status: "failed", stateClass: "article-body__reader-notice--visible" },
 		},
 		{
 			state: "unsupported",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "unsupported", reason: "x" } },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "unsupported", reason: "x" } },
 			slot: { status: "unsupported", stateClass: "article-body__reader-slot--notice" },
 			notice: { status: "unsupported", stateClass: "article-body__reader-notice--visible" },
 		},
@@ -851,6 +880,7 @@ describe("renderReaderSlot", () => {
 			state: "capturing on the device",
 			input: {
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "failed", outcomeRevision: 1, reason: JSON.stringify({ kind: "blocked", cause: "edge-block" }) },
 				capture: { kind: "copying", pollUrl: "/p", gaveUpUrl: "/g" },
@@ -862,6 +892,7 @@ describe("renderReaderSlot", () => {
 			state: "a capture that never arrived",
 			input: {
 				presentation: "article",
+				offersFeedLinks: false,
 				readerSection: TEST_READER_SECTION,
 				crawl: { status: "failed", outcomeRevision: 1, reason: JSON.stringify({ kind: "blocked", cause: "edge-block" }) },
 				capture: { kind: "missing" },
@@ -871,7 +902,7 @@ describe("renderReaderSlot", () => {
 		},
 		{
 			state: "a notice override on a ready crawl",
-			input: { presentation: "article", readerSection: TEST_READER_SECTION, notice: "not-an-article", crawl: { status: "ready" }, content: articleBody("<p>x</p>") },
+			input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, notice: "not-an-article", crawl: { status: "ready" }, content: articleBody("<p>x</p>") },
 			slot: { status: "not-an-article", stateClass: "article-body__reader-slot--notice" },
 			notice: { status: "not-an-article", stateClass: "article-body__reader-notice--visible" },
 		},
@@ -906,7 +937,7 @@ describe("renderReaderSlot", () => {
 			{ oob: true, noticeOob: true },
 		].map(({ oob, noticeOob }) => {
 			const doc = parse(
-				renderReaderSlot({ presentation: "article", readerSection: TEST_READER_SECTION, crawl, readerPollUrl, url: URL, articleId: ARTICLE_ID, appOrigin: APP_ORIGIN, oob, noticeOob, now: NOW }),
+				renderReaderSlot({ presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl, readerPollUrl, url: URL, articleId: ARTICLE_ID, appOrigin: APP_ORIGIN, oob, noticeOob, now: NOW }),
 			);
 			const slotElement = doc.querySelector("[data-test-reader-slot]");
 			assert(slotElement, "reader slot must be rendered");
@@ -928,10 +959,10 @@ describe("renderReaderSlot", () => {
 			input: Parameters<typeof renderReaderSlot>[0];
 			expected: string;
 		}> = [
-			{ input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "ready" }, content: articleBody("<p>x</p>"), url: URL, articleId: ARTICLE_ID, appOrigin: APP_ORIGIN, noticeOob: false, now: NOW }, expected: "ready" },
-			{ input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, url: URL, articleId: ARTICLE_ID, readerPollUrl: "/p", appOrigin: APP_ORIGIN, noticeOob: false, now: NOW }, expected: "pending" },
-			{ input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "failed", outcomeRevision: 1, reason: "x" }, url: URL, articleId: ARTICLE_ID, appOrigin: APP_ORIGIN, noticeOob: false, now: NOW }, expected: "failed" },
-			{ input: { presentation: "article", readerSection: TEST_READER_SECTION, crawl: { status: "unsupported", reason: "x" }, url: URL, articleId: ARTICLE_ID, appOrigin: APP_ORIGIN, noticeOob: false, now: NOW }, expected: "unsupported" },
+			{ input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "ready" }, content: articleBody("<p>x</p>"), url: URL, articleId: ARTICLE_ID, appOrigin: APP_ORIGIN, noticeOob: false, now: NOW }, expected: "ready" },
+			{ input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "pending", startedAt: "2026-11-05T10:00:00.000Z" }, url: URL, articleId: ARTICLE_ID, readerPollUrl: "/p", appOrigin: APP_ORIGIN, noticeOob: false, now: NOW }, expected: "pending" },
+			{ input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "failed", outcomeRevision: 1, reason: "x" }, url: URL, articleId: ARTICLE_ID, appOrigin: APP_ORIGIN, noticeOob: false, now: NOW }, expected: "failed" },
+			{ input: { presentation: "article", offersFeedLinks: false, readerSection: TEST_READER_SECTION, crawl: { status: "unsupported", reason: "x" }, url: URL, articleId: ARTICLE_ID, appOrigin: APP_ORIGIN, noticeOob: false, now: NOW }, expected: "unsupported" },
 		];
 
 		for (const { input, expected } of variants) {
@@ -967,6 +998,7 @@ describe("renderReaderSlot highlight states", () => {
 		now: NOW,
 		readerSection: TEST_READER_SECTION,
 		presentation: "article" as const,
+		offersFeedLinks: false,
 		highlights: { rows: [highlight], canonicalContentHash: "hash", scope: undefined, share: undefined },
 	};
 
