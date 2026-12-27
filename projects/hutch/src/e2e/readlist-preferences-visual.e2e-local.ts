@@ -694,13 +694,46 @@ const SET_PHONE: VisualCheckpoint = {
 	geometry: phoneGuideSitsBetweenRailAndTabs,
 };
 
-const LISTING_PURPOSE: Omit<VisualCheckpoint, "name"> = {
-	settled: listingPurposeShown,
-	geometry: listingPurposeLeadsTheTabs,
-	target: BROWSE,
-	capture: "element",
-	pinnedText: [],
-};
+async function emptyListingLaysOutLikeItsRegularSibling(page: Page): Promise<void> {
+	const [card, button] = [
+		await measuredBox(page, ".readlist-empty"),
+		await measuredBox(page, "[data-test-empty-action]"),
+	];
+	assert.equal(button.height, 48, "the empty Smart Readlist's button must be as tall as the regular one's");
+	const offCentre = Math.abs(button.x + button.width / 2 - (card.x + card.width / 2));
+	assert.ok(offCentre <= 1, `the button must sit in the middle of the card, not ${offCentre}px off it`);
+}
+
+function emptyListingView(action: "check-unread" | "see-progress"): Omit<VisualCheckpoint, "name"> {
+	return {
+		settled: async (page) => {
+			await listingPurposeShown(page);
+			await expect(page.locator("[data-test-empty-action]")).toHaveCount(1);
+			await expect(page.locator(`[data-test-empty-action="${action}"]`)).toBeVisible();
+		},
+		geometry: async (page) => {
+			await listingPurposeLeadsTheTabs(page);
+			await emptyListingLaysOutLikeItsRegularSibling(page);
+		},
+		target: BROWSE,
+		capture: "element",
+		pinnedText: [],
+	};
+}
+
+const LISTING_OFFER = emptyListingView("check-unread");
+
+const LISTING_RUNNING = emptyListingView("see-progress");
+
+function onPhone(view: Omit<VisualCheckpoint, "name">): Omit<VisualCheckpoint, "name"> {
+	return {
+		...view,
+		geometry: async (page) => {
+			await phoneListingPurposeLeadsTheTabs(page);
+			await emptyListingLaysOutLikeItsRegularSibling(page);
+		},
+	};
+}
 
 const PINNED_INBOX_ADDRESSES = [
 	"news-a1b2c3@read.place",
@@ -1212,12 +1245,23 @@ test.describe("Readlist preferences on a phone", () => {
 	});
 });
 
+async function openListingTab(page: Page, tab: string): Promise<void> {
+	await clickAndWaitForPageReload(page, page.locator(tab));
+	await expect(page.locator(`${tab}[aria-current="page"]`)).toHaveCount(1);
+	await page.mouse.move(5, 5);
+}
+
 async function openListingWithPurpose(page: Page, input: { stamp: string; tab: string }): Promise<void> {
 	const { slug } = await openPreferencesByRequest(page, input.stamp);
 	await seedPurpose(page, slug);
-	await clickAndWaitForPageReload(page, page.locator(input.tab));
-	await expect(page.locator(`${input.tab}[aria-current="page"]`)).toHaveCount(1);
-	await page.mouse.move(5, 5);
+	await openListingTab(page, input.tab);
+}
+
+async function openListingWhileChecking(page: Page, stamp: string): Promise<void> {
+	const opened = await openPreferencesByRequest(page, stamp);
+	await seedPurpose(page, opened.slug);
+	await showUnreadCheck(page, { ...opened, check: UNREAD_CHECKS[0] });
+	await openListingTab(page, TO_READ_TAB);
 }
 
 test.describe("Readlist purpose on the listing tabs", () => {
@@ -1227,14 +1271,20 @@ test.describe("Readlist purpose on the listing tabs", () => {
 		test(`shows the purpose above To read's tabs (${theme})`, async ({ page }, testInfo) => {
 			await page.emulateMedia({ colorScheme: theme });
 			await openListingWithPurpose(page, { stamp: `to-read-${theme}-${testInfo.workerIndex}-${Date.now()}`, tab: TO_READ_TAB });
-			await captureCheckpoint(page, themed(LISTING_PURPOSE, `readlist-purpose-to-read-${theme}`));
+			await captureCheckpoint(page, themed(LISTING_OFFER, `readlist-purpose-to-read-${theme}`));
+		});
+
+		test(`points an empty Smart Readlist at its running check (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await openListingWhileChecking(page, `to-read-running-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await captureCheckpoint(page, themed(LISTING_RUNNING, `readlist-purpose-to-read-running-${theme}`));
 		});
 	}
 
 	test("shows the purpose above Read's tabs (light)", async ({ page }, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
 		await openListingWithPurpose(page, { stamp: `read-light-${testInfo.workerIndex}-${Date.now()}`, tab: READ_TAB });
-		await captureCheckpoint(page, themed(LISTING_PURPOSE, "readlist-purpose-read-light"));
+		await captureCheckpoint(page, themed(LISTING_OFFER, "readlist-purpose-read-light"));
 	});
 
 	test("edits the purpose from To read and lands back on To read", async ({ page }, testInfo) => {
@@ -1254,14 +1304,19 @@ test.describe("Readlist purpose on the listing tabs", () => {
 test.describe("Readlist purpose on a phone's listing", () => {
 	test.use({ timezoneId: "UTC", viewport: PHONE });
 
-	test("shows the purpose above To read's tabs on a phone (light)", async ({ page }, testInfo) => {
-		await page.emulateMedia({ colorScheme: "light" });
-		await openListingWithPurpose(page, { stamp: `to-read-phone-${testInfo.workerIndex}-${Date.now()}`, tab: TO_READ_TAB });
-		await captureCheckpoint(page, {
-			...themed(LISTING_PURPOSE, "readlist-purpose-to-read-phone"),
-			geometry: phoneListingPurposeLeadsTheTabs,
+	for (const theme of THEMES) {
+		test(`shows the purpose above To read's tabs on a phone (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await openListingWithPurpose(page, { stamp: `to-read-phone-${theme}-${testInfo.workerIndex}-${Date.now()}`, tab: TO_READ_TAB });
+			await captureCheckpoint(page, themed(onPhone(LISTING_OFFER), `readlist-purpose-to-read-phone${PHONE_SUFFIX[theme]}`));
 		});
-	});
+
+		test(`points an empty Smart Readlist at its running check on a phone (${theme})`, async ({ page }, testInfo) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await openListingWhileChecking(page, `to-read-running-phone-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			await captureCheckpoint(page, themed(onPhone(LISTING_RUNNING), `readlist-purpose-to-read-running-phone${PHONE_SUFFIX[theme]}`));
+		});
+	}
 });
 
 test.describe("Readlist preferences at the reflow minimum", () => {

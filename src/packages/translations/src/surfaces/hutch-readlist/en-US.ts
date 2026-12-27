@@ -148,6 +148,12 @@ export const enUS = {
 			title: "No articles in this readlist yet",
 			text: "Choose an article from {all} and add it here to start organising this readlist. Set its preferences so links from the emails and newsletters you choose come here automatically when you import them in bulk.",
 		},
+		smartReadlist: {
+			offer: "New saves that match this readlist’s purpose are added here. You can also check the unread articles you already saved, up to {limit} a day.",
+			running: "Readplace is checking your unread articles. The ones that match are added to this readlist.",
+			seeProgress: "See progress",
+			fills: "New saves that match this readlist’s purpose are added here.",
+		},
 		setPreferences: "Set readlist preferences",
 		noMatches: {
 			title: "No matching articles",

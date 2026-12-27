@@ -773,4 +773,77 @@ describe("checking a Smart Readlist's unread articles", () => {
 		expect(await harness.articleStore.findUnreadCheck({ userId })).toBeUndefined();
 		expect(await harness.articleStore.findUnreadCheck({ userId: others.userId })).toBeUndefined();
 	});
+
+	function emptyActionKeys(doc: Document): (string | null)[] {
+		return Array.from(doc.querySelectorAll("[data-test-empty-action]"), (action) => action.getAttribute("data-test-empty-action"));
+	}
+
+	it("starts a check from the empty Smart Readlist and shows it running there", async () => {
+		const { agent, slug, published } = await startedFrom();
+		const before = parse((await agent.get(`/queue?queue=${slug}`)).text);
+		expect(emptyActionKeys(before)).toEqual(["check-unread"]);
+		const form = before.querySelector('[data-test-empty-action="check-unread"]')?.closest("form");
+		assert(form, "an empty Smart Readlist must offer the check");
+
+		const response = await agent.post(form.getAttribute("action") ?? "").type("form").send({});
+
+		expect([response.status, response.headers.location]).toEqual([303, sectionPath(slug)]);
+		expect(published).toHaveLength(1);
+		expect(emptyActionKeys(parse((await agent.get(`/queue?queue=${slug}`)).text))).toEqual(["see-progress"]);
+	});
+
+	it("offers the check again on the empty Smart Readlist once its purpose is edited", async () => {
+		const { agent, harness, slug, userId } = await startedFrom();
+		await agent.post(unreadPath(slug)).type("form").send({});
+		await harness.articleStore.setSmartReadlistRule({
+			userId,
+			slug: ReadlistSlugSchema.parse(slug),
+			purpose: "Essays on compilers.",
+			effectiveAt: new Date(),
+		});
+
+		expect(emptyActionKeys(parse((await agent.get(`/queue?queue=${slug}`)).text))).toEqual(["check-unread"]);
+	});
+
+	it("keeps the regular empty state on a free plan", async () => {
+		const { harness, agent, slug } = await startedFrom((fixture) => {
+			fixture.articleStore.findUnreadCheck = async () => {
+				throw new Error("a paused Smart Readlist must not read the check");
+			};
+		});
+		await makeFreePlan(harness);
+
+		const response = await agent.get(`/queue?queue=${slug}`);
+
+		expect(response.status).toBe(200);
+		expect(emptyActionKeys(parse(response.text))).toEqual(["preferences"]);
+	});
+
+	it("does not read the check when the readlist holds an article", async () => {
+		const { harness, agent, slug } = await startedFrom((fixture) => {
+			fixture.articleStore.findUnreadCheck = async () => {
+				throw new Error("a readlist that holds an article must not read the check");
+			};
+		});
+		await seedInto(harness, { readlist: slug, url: "https://example.com/raft" });
+
+		const response = await agent.get(`/queue?queue=${slug}`);
+
+		expect(response.status).toBe(200);
+		expect(emptyActionKeys(parse(response.text))).toEqual([]);
+	});
+
+	it("keeps the regular empty state on an empty readlist that isn't Smart, without reading the check", async () => {
+		const { agent } = await startedFrom((fixture) => {
+			fixture.articleStore.findUnreadCheck = async () => {
+				throw new Error("a regular readlist must not read the check");
+			};
+		});
+		const regular = await createReadlist(agent, { label: "Reading" });
+
+		const response = await agent.get(`/queue?queue=${regular}`);
+
+		expect(response.status).toBe(200);
+		expect(emptyActionKeys(parse(response.text))).toEqual(["preferences"]);
+	});
 });
