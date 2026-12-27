@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { parseHTML } from "linkedom";
 import { getDomain } from "tldts";
-import { BodyTooLargeError, type CrawlFetch, isHtmlContentType, readBodyWithCap } from "@packages/crawl-article";
+import { BodyTooLargeError, type CrawlFetch, isFeedContentType, isHtmlContentType, readBodyWithCap, readFeed } from "@packages/crawl-article";
 import type { ValidateSaveableUrl } from "@packages/domain/article";
 import {
 	collectImportLinks,
@@ -98,7 +98,7 @@ export function initExtractLinksFromPageUrl(deps: {
 		}
 
 		const contentType = response.headers.get("content-type") ?? "";
-		if (!isHtmlContentType(contentType)) {
+		if (!isHtmlContentType(contentType) && !isFeedContentType(contentType)) {
 			return { status: "UNSUPPORTED_CONTENT_TYPE", contentType };
 		}
 
@@ -114,8 +114,15 @@ export function initExtractLinksFromPageUrl(deps: {
 			return { status: "FETCH_FAILED", reason: classifyFetchFailure(error) };
 		}
 
-		const html = new TextDecoder("utf-8").decode(buffer);
 		const baseUrl = response.url === "" ? validation.url : response.url;
+		const feed = readFeed({ buffer, contentType, baseUrl });
+		if (feed !== undefined) {
+			const addresses = feed.posts.map((post) => post.address).filter((address) => address !== undefined);
+			return { status: "OK", links: collectImportLinks(addresses) };
+		}
+		if (!isHtmlContentType(contentType)) return { status: "UNSUPPORTED_CONTENT_TYPE", contentType };
+
+		const html = new TextDecoder("utf-8").decode(buffer);
 		const links = harvestLinks(html, baseUrl, validation.url);
 		return { status: "OK", links };
 	};

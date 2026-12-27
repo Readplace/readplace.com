@@ -1,7 +1,7 @@
 {
   "name": "@packages/extract-links-from-page",
   "version": "1.0.0",
-  "description": "Fetches a page via CrawlFetch and harvests its outbound links for the /import from-url acquirer",
+  "description": "Fetches a page or feed via CrawlFetch and lists a page's outbound links, or a feed's posts, for the /import from-url acquirer",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "private": true,
