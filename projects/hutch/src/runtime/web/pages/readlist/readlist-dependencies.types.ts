@@ -84,6 +84,7 @@ import type {
 	SetKeepOfferDismissed,
 	FindHomeReadlist,
 	SetHomeReadlist,
+	SetUserTextSize,
 } from "@packages/provider-contracts/auth";
 import type {
 	FindArticleCrawlStatus,
@@ -196,6 +197,7 @@ export interface ReadlistDependencies {
 	setInboxAddressReadlist: InboxAddressStore["setAddressReadlist"];
 	createRoutedInboxAddress: CreateRoutedInboxAddress;
 	markSummaryToggled: MarkSummaryToggled;
+	setUserTextSize: SetUserTextSize;
 	recordEngagementActivity: RecordEngagementActivity;
 	markRelatedDismissed: MarkRelatedDismissed;
 	publishLinkSaved: PublishLinkSaved;

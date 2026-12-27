@@ -14,6 +14,7 @@ import type {
 	RelatedArticles,
 } from "@packages/provider-contracts/related-articles";
 import type { ReadlistRef, ReadlistSlug } from "@packages/domain/readlist";
+import type { TextSize } from "@packages/domain/user";
 import { currentReaderLocale, readerTranslator } from "@packages/translations/reader-locale";
 import { hutchReader } from "@packages/translations/hutch-reader";
 import { render, renderIllustration, toRelativeOrDate, withInternalTracking } from "@packages/web-shell";
@@ -101,6 +102,7 @@ import {
 import { READER_TOP_SCRIPT } from "./reader-top-script";
 import { type ArticleSharing, articleSharingFor } from "./article-sharing";
 import type { HighlightShareInput } from "../../shared/article-body/highlight-popover/highlight-popover.component";
+import { readerMainClass } from "./reader-main-class.component";
 import { READER_STYLES } from "./reader.styles";
 import type { EnclosureRead } from "@packages/domain/article";
 import { displayableTime } from "../../shared/displayable-time";
@@ -309,6 +311,7 @@ export function ReaderPage(
 		deletion: ArticleDeletion;
 		enclosure: EnclosureRead;
 		offersListen?: boolean;
+		textSize: TextSize | undefined;
 	},
 ): PageBody {
 	const articleId = article.id.value;
@@ -503,6 +506,7 @@ export function ReaderPage(
 		illustrationHtml: renderIllustration("trash-can"),
 	});
 	const content = render(READER_TEMPLATE, {
+		mainClass: readerMainClass(options.textSize),
 		contentState: contentStateOf({ url: article.url, bookmark: article.bookmark, crawl: options.crawl, summary: options.summary }),
 		playerHtml: renderPlayer({ articleId, enclosure: options.enclosure }),
 		innerContent,

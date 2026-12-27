@@ -688,7 +688,10 @@ export function initReaderPageRoutes(deps: Pick<
 						cacheControl: "private, no-cache",
 					})
 				: withStatusCode(component, options.statusCode);
-		const access = await deps.getEffectiveAccess(ownedArticle.userId);
+		const [access, user] = await Promise.all([
+			deps.getEffectiveAccess(ownedArticle.userId),
+			deps.findUserById(ownedArticle.userId),
+		]);
 		const paidFeaturesLocked = !hasPaidFeatures(access);
 		const nextReadLocks = paidFeaturesLocked && requestReadlistContext(req).state.readlist !== HAND_PICKED_SCOPE ? nextReadLocksFor({ req, access }) : undefined;
 		const pastReadsOptions = {
@@ -722,7 +725,6 @@ export function initReaderPageRoutes(deps: Pick<
 			(issueLinks ? "" : dailySaveNoticeHtml);
 
 		if (isNativeSurface(req)) {
-			const appearance = (await deps.findUserById(ownedArticle.userId))?.appearance ?? "system";
 			const offersListen = generatedContentOf(req) !== "withheld";
 			const readerBody = ReaderPage(ownedArticle, {
 				appOrigin: deps.appOrigin,
@@ -759,6 +761,7 @@ export function initReaderPageRoutes(deps: Pick<
 				highlights,
 				highlightRefusal: options.highlightRefusal,
 				offersListen,
+				textSize: user?.textSize,
 			});
 			assert(readerBody.scripts, "the reader page always sets its scripts");
 			sendComponent(
@@ -782,7 +785,7 @@ export function initReaderPageRoutes(deps: Pick<
 							// the chromeless shell rather than the full web one.
 							currentPath,
 							cspNonce,
-							appearance,
+							appearance: user?.appearance ?? "system",
 						},
 					),
 				),
@@ -847,8 +850,9 @@ export function initReaderPageRoutes(deps: Pick<
 					deletion,
 					highlights,
 					highlightRefusal: options.highlightRefusal,
+					textSize: user?.textSize,
 				}), cspNonce), {
-					...(await deps.buildBannerState(req, { preFetchedAccess: access })),
+					...(await deps.buildBannerState(req, { preFetchedAccess: access, preFetchedUser: user })),
 					currentPath,
 					showExtensionSuggestionBanner,
 					extensionInstalled: isExtensionInstalled(req),

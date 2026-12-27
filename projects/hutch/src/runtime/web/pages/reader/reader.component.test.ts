@@ -151,6 +151,7 @@ const OWNER_READER_OPTIONS = {
 	readerPathForReadlist: READER_PATH_FOR_READLIST,
 	exitConfirmScopes: [EXIT_CONFIRM_SCOPE.nextReadCard],
 	offersFeedLinks: false,
+	textSize: undefined,
 } as const;
 
 const READY_PAST_READS = {

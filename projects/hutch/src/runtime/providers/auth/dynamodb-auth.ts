@@ -15,6 +15,7 @@ import {
 	AccountEmailSchema,
 	UserIdSchema,
 	AppearancePreferenceSchema,
+	TextSizeSchema,
 	DisplayNameSchema,
 	KindleAddressSchema,
 	normalizeEmail,
@@ -72,6 +73,7 @@ import type {
 	MarkSessionAdminMfaVerified,
 	SetSessionReadlistFilter,
 	SetUserAppearance,
+	SetUserTextSize,
 	SetUserLocale,
 	RecordSystemLocale,
 	RecordMainlandChinaSeen,
@@ -110,6 +112,7 @@ const UserRow = z.object({
 	deletedAt: dynamoField(z.string()),
 	homeReadlist: dynamoField(z.object({ slug: HomeReadlistSlugSchema, createdAt: z.string().optional() })),
 	appearance: dynamoField(AppearancePreferenceSchema),
+	textSize: dynamoField(TextSizeSchema),
 	locale: dynamoField(z.enum(SUPPORTED_LOCALES)),
 	systemLocale: dynamoField(z.enum(SUPPORTED_LOCALES)),
 	mainlandChinaSeenAt: dynamoField(z.string()),
@@ -379,6 +382,7 @@ export function initDynamoDbAuth(deps: {
 	findUserById: FindUserById;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
+	setUserTextSize: SetUserTextSize;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
 	recordMainlandChinaSeen: RecordMainlandChinaSeen;
@@ -873,6 +877,7 @@ export function initDynamoDbAuth(deps: {
 			emailVerified: row.emailVerified === true,
 			registeredAt: row.registeredAt,
 			appearance: row.appearance,
+			textSize: row.textSize,
 			locale: row.locale,
 			displayName: row.displayName,
 			signupOAuthClientId: row.signupOAuthClientId ?? null,
@@ -950,6 +955,17 @@ export function initDynamoDbAuth(deps: {
 			UpdateExpression: "SET appearance = :appearance",
 			ConditionExpression: "attribute_exists(email)",
 			ExpressionAttributeValues: { ":appearance": appearance },
+		});
+	};
+
+	const setUserTextSize: SetUserTextSize = async ({ userId, textSize }) => {
+		const email = await findEmailByUserId(userId);
+		if (email === null) return;
+		await users.update({
+			Key: { email },
+			UpdateExpression: "SET textSize = :textSize",
+			ConditionExpression: "attribute_exists(email)",
+			ExpressionAttributeValues: { ":textSize": textSize },
 		});
 	};
 
@@ -1095,6 +1111,7 @@ export function initDynamoDbAuth(deps: {
 		findUserById,
 		findUserPasswordStatus,
 		setUserAppearance,
+		setUserTextSize,
 		setUserLocale,
 		recordSystemLocale,
 		recordMainlandChinaSeen,

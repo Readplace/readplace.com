@@ -300,6 +300,7 @@ export function initReadlistRoutes(deps: ReadlistDependencies): Router {
 				markRelatedPassesRequested: deps.markRelatedPassesRequested,
 				recordEngagementActivity: deps.recordEngagementActivity,
 				markSummaryToggled: deps.markSummaryToggled,
+				setUserTextSize: deps.setUserTextSize,
 				recordAnalyticsEvent: deps.recordAnalyticsEvent,
 				salt: deps.salt,
 				listArticleHighlights: deps.listArticleHighlights,

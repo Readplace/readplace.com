@@ -20,7 +20,7 @@ const SHELL_BUTTON_CLASSES = new Set(["btn", "btn--secondary", "btn--neutral", "
 const SHELL_UTILITY_CLASSES = new Set(["sr-only"]);
 
 function templateContent(): DocumentFragment {
-	const html = renderReaderSkeleton({ cspNonce: generateCspNonce() });
+	const html = renderReaderSkeleton({ cspNonce: generateCspNonce(), textSize: undefined });
 	const template = new JSDOM(html).window.document.querySelector("template");
 	assert(template, "the skeleton must render a single <template>");
 	return template.content;
@@ -28,7 +28,7 @@ function templateContent(): DocumentFragment {
 
 describe("renderReaderSkeleton", () => {
 	it("marks the template with the classes the client applies at paint", () => {
-		const html = renderReaderSkeleton({ cspNonce: generateCspNonce() });
+		const html = renderReaderSkeleton({ cspNonce: generateCspNonce(), textSize: undefined });
 		const template = new JSDOM(html).window.document.querySelector("template");
 		assert(template, "the skeleton must render a single <template>");
 		expect(template.hasAttribute("data-reader-skeleton")).toBe(true);
@@ -167,7 +167,7 @@ describe("renderReaderSkeleton", () => {
 
 	it("ships the reader's frame and placeholder CSS in a nonce'd style tag", () => {
 		const nonce = generateCspNonce();
-		const template = new JSDOM(renderReaderSkeleton({ cspNonce: nonce })).window.document.querySelector(
+		const template = new JSDOM(renderReaderSkeleton({ cspNonce: nonce, textSize: undefined })).window.document.querySelector(
 			"template",
 		);
 		assert(template, "the skeleton must render a single <template>");

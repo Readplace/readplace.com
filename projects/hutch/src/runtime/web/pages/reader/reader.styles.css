@@ -87,3 +87,25 @@
     }
   }
 }
+
+.reader--text-small {
+  --article-text-scale: 0.875;
+}
+
+.reader--text-large {
+  --article-text-scale: 1.25;
+}
+
+.reader--text-extra-large {
+  --article-text-scale: 1.5;
+}
+
+.reader--text-largest {
+  --article-text-scale: 2;
+}
+
+.reader--text-large .article-body__title,
+.reader--text-extra-large .article-body__title,
+.reader--text-largest .article-body__title {
+  line-height: 1.3;
+}

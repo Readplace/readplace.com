@@ -57,6 +57,7 @@ import { NO_ADD_LINK, renderReadlistAddLink, renderReadlistSaveFeedback } from "
 import { READER_PAGE_SCRIPTS, renderReaderSkeleton } from "./reader-skeleton/reader-skeleton.component";
 import type { ReadlistRailViewModel } from "./readlist-rail";
 import { DEFAULT_READLIST } from "@packages/domain/readlist";
+import type { TextSize } from "@packages/domain/user";
 import { type TabId, tabLabel, tabQuery } from "./readlist.tabs";
 import {
 	type ReadlistDiscovery,
@@ -142,6 +143,7 @@ export interface ReadlistPageOptions {
 	purpose: string | undefined;
 	query: Record<string, unknown>;
 	minutesHtml: string;
+	textSize: TextSize | undefined;
 }
 
 interface EmptyActionField {
@@ -703,7 +705,7 @@ export function ReadlistPage(vm: ReadlistViewModel, options: ReadlistPageOptions
 			)
 			.join("\n"),
 		filtersDrawerHtml: renderReadlistFiltersDrawer(discovery),
-		readerSkeletonHtml: renderReaderSkeleton({ cspNonce: options.cspNonce }),
+		readerSkeletonHtml: renderReaderSkeleton({ cspNonce: options.cspNonce, textSize: options.textSize }),
 	});
 
 	const scripts = [readlistPageScripts(options.cspNonce)];

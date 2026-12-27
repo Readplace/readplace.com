@@ -216,6 +216,7 @@ function flattenFixtureToAppDependencies(
 		findHomeReadlist: fixture.auth.findHomeReadlist,
 		setHomeReadlist: fixture.auth.setHomeReadlist,
 		setUserAppearance: fixture.auth.setUserAppearance,
+		setUserTextSize: fixture.auth.setUserTextSize,
 		setUserLocale: fixture.auth.setUserLocale,
 		recordSystemLocale: fixture.auth.recordSystemLocale,
 		recordMainlandChinaSeen: fixture.auth.recordMainlandChinaSeen,

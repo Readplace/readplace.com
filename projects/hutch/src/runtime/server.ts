@@ -55,6 +55,7 @@ import type {
 	SetQueueDigestOptOut,
 	SetKindleAddress,
 	SetUserAppearance,
+	SetUserTextSize,
 	SetUserLocale,
 	RecordSystemLocale,
 	RecordMainlandChinaSeen,
@@ -494,6 +495,7 @@ export interface AppDependencies extends MetaMeasurement {
 	keepOfferEndsAt: Date;
 	findUserPasswordStatus: FindUserPasswordStatus;
 	setUserAppearance: SetUserAppearance;
+	setUserTextSize: SetUserTextSize;
 	setUserLocale: SetUserLocale;
 	recordSystemLocale: RecordSystemLocale;
 	recordMainlandChinaSeen: RecordMainlandChinaSeen;

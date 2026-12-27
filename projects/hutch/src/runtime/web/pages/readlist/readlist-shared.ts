@@ -879,7 +879,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 	): Promise<void> => {
 		const effectiveAccessPromise = deps.getEffectiveAccess(input.userId);
 		const urls = input.result.articles.map((article) => article.url);
-		const [loadedSummaryByUrl, loadedCrawlByUrl, effectiveAccess, readlistHoldsArticles, tabHoldsRows, signals, nonEmptyReadlists, savesByUrl, readerProvenances, keepOffer, minutesHtml] =
+		const [loadedSummaryByUrl, loadedCrawlByUrl, effectiveAccess, readlistHoldsArticles, tabHoldsRows, signals, nonEmptyReadlists, savesByUrl, readerProvenances, keepOffer, minutesHtml, user] =
 			await Promise.all([
 				loadSummaries({
 					findGeneratedSummaries: deps.findGeneratedSummaries,
@@ -907,6 +907,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 				deps.resolveReaderProvenances(input.result.articles.map((article) => article.provenance)),
 				effectiveAccessPromise.then((access) => deps.keepOffer.eligibility(input.userId, access)),
 				minutesHtmlFor(req, { userId: input.userId, state: input.context.state, rowCount: input.result.articles.length }),
+				deps.findUserById(input.userId),
 			]);
 		const { crawlByUrl, summaryByUrl } = await resolveListedOnView(req, {
 			userId: input.userId,
@@ -959,7 +960,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 		const senders = eligible && req.query.chooseSenders === "1" ? await deps.listReceivedSenders(input.userId) : undefined;
 		const allowance = takeDailySaveNotice(req, res, deps.now());
 		const dailySaveNoticeHtml = renderDailySaveNotice(req, allowance, input.saveError ? "message" : "alert");
-		const page = ReadlistPage(vm, { ...pageOptions, dailySaveNoticeHtml, originCreatedAt: input.context.definitions.find(list => list.slug === input.context.state.readlist)?.createdAt.toISOString(), bulkEnabled: eligible, senders, libraryHoldsArticles, keepOffer, query: req.query, minutesHtml });
+		const page = ReadlistPage(vm, { ...pageOptions, dailySaveNoticeHtml, originCreatedAt: input.context.definitions.find(list => list.slug === input.context.state.readlist)?.createdAt.toISOString(), bulkEnabled: eligible, senders, libraryHoldsArticles, keepOffer, query: req.query, minutesHtml, textSize: user?.textSize });
 		if (keepOffer.shown) {
 			deps.recordAnalyticsEvent(
 				req,
@@ -975,7 +976,7 @@ export function initReadlistShared(deps: ReadlistDependencies) {
 			FreshForComponent(
 				Base(
 					page,
-					await deps.buildBannerState(req, { preFetchedAccess: effectiveAccess, upgradeSource: "queue-banner" }),
+					await deps.buildBannerState(req, { preFetchedAccess: effectiveAccess, preFetchedUser: user, upgradeSource: "queue-banner" }),
 				),
 				{ ifNoneMatch: req.get("If-None-Match"), cspNonce, cacheControl: "private, max-age=5" },
 			),
