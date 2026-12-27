@@ -4,12 +4,14 @@ import type { UserId } from "@packages/domain/user";
 import type {
 	DeleteAllReadingPlaces,
 	DeleteReadingPlace,
+	FindReadingPlace,
 	LoadReadingPlaces,
 	SaveReadingPlace,
 } from "@packages/provider-contracts/reading-places";
 
 export interface InMemoryReadingPlaces {
 	saveReadingPlace: SaveReadingPlace;
+	findReadingPlace: FindReadingPlace;
 	deleteReadingPlace: DeleteReadingPlace;
 	deleteAllReadingPlaces: DeleteAllReadingPlaces;
 	loadReadingPlaces: LoadReadingPlaces;
@@ -24,6 +26,8 @@ export function initInMemoryReadingPlaces(): InMemoryReadingPlaces {
 	const saveReadingPlace: SaveReadingPlace = async ({ userId, url, place }) => {
 		rows.set(keyOf({ userId, url }), { userId, place: { ...place } });
 	};
+
+	const findReadingPlace: FindReadingPlace = async (params) => rows.get(keyOf(params))?.place;
 
 	const deleteReadingPlace: DeleteReadingPlace = async (params) => {
 		rows.delete(keyOf(params));
@@ -40,5 +44,5 @@ export function initInMemoryReadingPlaces(): InMemoryReadingPlaces {
 		return (url) => loaded.get(keyOf({ userId, url }))?.place;
 	};
 
-	return { saveReadingPlace, deleteReadingPlace, deleteAllReadingPlaces, loadReadingPlaces };
+	return { saveReadingPlace, findReadingPlace, deleteReadingPlace, deleteAllReadingPlaces, loadReadingPlaces };
 }

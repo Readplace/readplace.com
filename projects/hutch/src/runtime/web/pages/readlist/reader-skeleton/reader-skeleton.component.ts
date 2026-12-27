@@ -16,6 +16,7 @@ import {
 } from "../../../shared/article-body/reader-slot/reader-slot.component";
 import { SUMMARY_TOGGLE_SCRIPT } from "../../../shared/article-body/summary-slot/summary-slot.component";
 import { REPORT_ARTICLE_SCRIPT } from "../../../shared/report-article/report-article-dialog.component";
+import { READING_PLACE_SCRIPT } from "../../../shared/article-body/reading-place/reading-place.component";
 import { TABLE_OF_CONTENTS_SCRIPT } from "../../../shared/article-body/table-of-contents/table-of-contents.component";
 import { RAIL_SCROLL_SCRIPT } from "../../../shared/reading-layout/rail-scroll-script";
 import { READING_LAYOUT_STYLES } from "../../../shared/reading-layout/reading-layout.styles";
@@ -56,6 +57,7 @@ export const READER_PAGE_SCRIPTS =
 	RAIL_SCROLL_SCRIPT +
 	READER_TOP_SCRIPT +
 	TABLE_OF_CONTENTS_SCRIPT +
+	READING_PLACE_SCRIPT +
 	HIGHLIGHT_TOOLBAR_SCRIPT +
 	PLAYER_SCRIPT;
 

@@ -173,6 +173,28 @@ const BUNDLES = [
   {
     entry: path.join(
       PROJECT_ROOT,
+      "src/runtime/web/shared/article-body/reading-place/reading-place.client.ts",
+    ),
+    outfile: path.join(OUT_DIR, "reading-place.client.js"),
+    globalName: "ReadingPlace",
+    footer: [
+      "ReadingPlace.initReadingPlace({",
+      "  document: window.document,",
+      "  address: function () { return window.location; },",
+      "  navigationType: function () { return performance.getEntriesByType('navigation')[0].type; },",
+      "  edge: function () { return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop); },",
+      "  scrollY: function () { return window.scrollY; },",
+      "  scrollBy: function (top) { window.scrollBy({ top: top, behavior: 'instant' }); },",
+      "  addScrollListener: function (listener) { window.addEventListener('scroll', listener, { passive: true }); },",
+      "  addSettleListener: function (listener) { window.document.body.addEventListener('htmx:afterSettle', listener); },",
+      "  addResizeListener: function (listener) { new ResizeObserver(listener).observe(window.document.body); },",
+      "  requestFrame: function (callback) { window.requestAnimationFrame(callback); }",
+      "});",
+    ].join("\n"),
+  },
+  {
+    entry: path.join(
+      PROJECT_ROOT,
       "src/runtime/web/shared/article-body/highlights/highlight-toolbar.client.ts",
     ),
     outfile: path.join(OUT_DIR, "highlight-toolbar.client.js"),

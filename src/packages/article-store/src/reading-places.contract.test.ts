@@ -32,6 +32,10 @@ function dynamoDbStore() {
 	const send = async (command: { constructor: { name: string }; input: Item }) => {
 		const { input } = command;
 		if (command.constructor.name === "QueryCommand") return query(input);
+		if (command.constructor.name === "GetCommand") {
+			assert.equal(input.ConsistentRead, true, "a place is read with strong consistency");
+			return { Item: items.get(idOf(Object(input.Key))) };
+		}
 		if (command.constructor.name === "PutCommand") {
 			const item = Object(input.Item);
 			assert.deepEqual(
@@ -67,6 +71,15 @@ describe.each([
 		await store.saveReadingPlace({ userId: READER, url: URL, place: PLACE });
 
 		assert.deepEqual((await store.loadReadingPlaces(READER))(`${URL}?utm_source=newsletter`), PLACE);
+	});
+
+	it("finds one article's place, and nothing for another reader", async () => {
+		const store = initStore();
+		await store.saveReadingPlace({ userId: READER, url: URL, place: PLACE });
+
+		assert.deepEqual(await store.findReadingPlace({ userId: READER, url: `${URL}?utm_source=newsletter` }), PLACE);
+		assert.equal(await store.findReadingPlace({ userId: READER, url: `${URL}/2` }), undefined);
+		assert.equal(await store.findReadingPlace({ userId: OTHER, url: URL }), undefined);
 	});
 
 	it("deletes one article's place", async () => {

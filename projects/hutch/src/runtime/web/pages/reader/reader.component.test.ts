@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { READING_PLACE_SCRIPT } from "../../shared/article-body/reading-place/reading-place.component";
+import { READER_PAGE_SCRIPTS } from "../readlist/reader-skeleton/reader-skeleton.component";
 import { DEFAULT_LOCALE } from "@packages/translations/locale";
 import { JSDOM } from "jsdom";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
@@ -153,6 +155,8 @@ const OWNER_READER_OPTIONS = {
 	offersFeedLinks: false,
 	textSize: undefined,
 	textSizeAction: "/queue/abc/text-size",
+	readingPlace: undefined,
+	readingPlaceAction: "/queue/abc/place",
 } as const;
 
 const READY_PAST_READS = {
@@ -911,6 +915,17 @@ describe("ReaderPage", () => {
 
 		assert.equal(doc.querySelectorAll("[data-test-confirm-popover='exit-confirm']").length, 0);
 		expect(html).toContain("/client-dist/reader-exit-confirm.client.js");
+	});
+
+	it("loads the reading place script", () => {
+		const html = Base(
+			ReaderPage(makeArticle(), { ...OWNER_READER_OPTIONS, readerSection: TEST_READER_SECTION, enclosure: ABSENT_ENCLOSURE, highlights: NO_HIGHLIGHTS, content: articleBody("<p>Body</p>"), appOrigin: DEFAULT_APP_ORIGIN, backLink: TEST_BACK_LINK, renderActions: WebReader, readlistFiling: NO_QUEUE_FILING, provenance: undefined, now: NOW, currentPath: TEST_CURRENT_PATH, readerPathFor: TEST_READER_PATH, deletion: TEST_DELETION }),
+			{ isAuthenticated: true, emailVerified: undefined, cspNonce: CSP_NONCE },
+		).to("text/html").body;
+		const doc = new JSDOM(html).window.document;
+
+		assert.equal(doc.querySelectorAll('script[src="/client-dist/reading-place.client.js"][defer]').length, 1);
+		assert(READER_PAGE_SCRIPTS.includes(READING_PLACE_SCRIPT), "a readlist opens the reader without loading a page, so it must load the script too");
 	});
 
 	it("renders the share dialog's link against the supplied appOrigin, not a hardcoded host", () => {

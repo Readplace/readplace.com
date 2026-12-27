@@ -81,7 +81,7 @@ import { MARKED_READ_EVENT } from "../reader/reader-exit-confirm.client";
 import { LISTEN_MESSAGE_EVENT } from "../../shared/article-body/listen/reader-listen.client";
 import { READER_LISTEN_SCRIPT } from "../../shared/article-body/listen/reader-listen-script";
 import { appBackLink } from "../../shared/native-app-links";
-import type { SavedArticle } from "@packages/domain/article";
+import type { ReadingPlace, SavedArticle } from "@packages/domain/article";
 import { ArticleResourceUniqueId } from "@packages/article-resource-unique-id";
 import type { ReadlistDependencies } from "./readlist-dependencies.types";
 import { highlightActionUrl, JUMP_HIGHLIGHT_PARAM } from "./highlight-surface";
@@ -242,7 +242,7 @@ function untrackedLocation(input: { href: string; appOrigin: string }): string {
 
 export function initReaderPageRoutes(deps: Pick<
 		ReadlistDependencies,
-		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readBookSection" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
+		"findArticleUrlById" | "findArticleByUrl" | "findItemOwner" | "presignMediaImage" | "listUserSavesForUrl" | "appOrigin" | "listIssueLinks" | "findIssueLinkSaveStates" | "dualAuth" | "listReadlistDefinitions" | "getOnboardingSignals" | "now" | "findRelatedArticles" | "logError" | "findPastReads" | "resolveReaderProvenance" | "markdownBearerAuth" | "buildBannerState" | "recordEngagementActivity" | "findUserById" | "chromelessReader" | "webReader" | "resolveOwnedArticle" | "findArticleCrawlStatus" | "findGeneratedSummary" | "readBookSection" | "readArticleContent" | "requestResolutionOnView" | "requestIssueLinksOnView" | "findIssueLinkSweep" | "listArticleHighlights" | "findReadingPlace" | "readCanonicalSnapshot" | "presignEnclosure" | "findArticleById" | "getEffectiveAccess"
 	> & { buildArticleEpub: BuildArticleEpub }, shared: ReadlistShared): { router: Router; renderOwnerReader: RenderOwnerReader } {
 	const router = express.Router();
 	const readerHighlightOptions = initReaderHighlightOptions(deps);
@@ -338,6 +338,7 @@ export function initReaderPageRoutes(deps: Pick<
 				state: ResolvedReaderState;
 				section: ReaderSectionInput;
 				highlightRows: ReaderPageHighlights["rows"];
+				readingPlace: ReadingPlace | undefined;
 				related: RelatedArticles;
 				relatedPollUrl: string | undefined;
 				previouslyRead: PastReads;
@@ -396,15 +397,16 @@ export function initReaderPageRoutes(deps: Pick<
 	};
 
 	const loadSection = async (req: Request<{ id: string }>, article: SavedArticle) => {
-		const [highlightRows, part] = await Promise.all([
+		const [highlightRows, readingPlace, part] = await Promise.all([
 			article.bookmark !== undefined ? [] : deps.listArticleHighlights({
 				userId: article.userId, url: ArticleResourceUniqueId.parse(article.url).value,
 			}),
+			article.bookmark !== undefined ? undefined : deps.findReadingPlace({ userId: article.userId, url: article.url }),
 			readOwnerBookSection(req, article),
 		]);
 		const section = ownerReaderSection(req, article, part?.book.text);
-		if (part === undefined) return { highlightRows, section, content: undefined };
-		if (highlightRows.length === 0) return { highlightRows, section: { ...section, book: part.book }, content: part.content };
+		if (part === undefined) return { highlightRows, readingPlace, section, content: undefined };
+		if (highlightRows.length === 0) return { highlightRows, readingPlace, section: { ...section, book: part.book }, content: part.content };
 		const highlights = bookSectionHighlights({
 			url: article.url,
 			appOrigin: deps.appOrigin,
@@ -414,9 +416,9 @@ export function initReaderPageRoutes(deps: Pick<
 			snapshot: await deps.readCanonicalSnapshot(article.url),
 			readerPath: section.readerPath,
 		});
-		if (highlights === undefined) return { highlightRows, section, content: undefined };
+		if (highlights === undefined) return { highlightRows, readingPlace, section, content: undefined };
 		const revision = withHighlightsVersion({ contentVersion: part.book.revision, highlights: highlightRows });
-		return { highlightRows, section: { ...section, book: { ...part.book, revision }, highlights }, content: part.content };
+		return { highlightRows, readingPlace, section: { ...section, book: { ...part.book, revision }, highlights }, content: part.content };
 	};
 
 	const openBody = async (
@@ -424,9 +426,9 @@ export function initReaderPageRoutes(deps: Pick<
 		article: SavedArticle,
 		loaded: Awaited<ReturnType<typeof loadSection>> | undefined,
 	) => {
-		const { section, highlightRows, content } = loaded ?? (await loadSection(req, article));
+		const { section, highlightRows, readingPlace, content } = loaded ?? (await loadSection(req, article));
 		const state = await readerStateOnOpen(req, article, content);
-		return { state, highlightRows, section };
+		return { state, highlightRows, readingPlace, section };
 	};
 
 	const resolveOwnerReader = async (
@@ -651,7 +653,7 @@ export function initReaderPageRoutes(deps: Pick<
 			deletion,
 			provenance,
 		} = resolved;
-		const { highlightRows, section } = resolved;
+		const { highlightRows, readingPlace, section } = resolved;
 		const bodyBytes = Buffer.byteLength(state.content ?? "");
 		const isBook = ownedArticle.metadata.wordCount >= BOOK_MINIMUM_WORDS;
 		if (!isNativeSurface(req) && isBook) {
@@ -719,6 +721,10 @@ export function initReaderPageRoutes(deps: Pick<
 			path: `${READLIST_PATH}/${ownedArticle.id.value}/text-size`,
 			...highlightFormScopeFor(req, ownedArticle.id.value),
 		});
+		const readingPlaceAction = highlightActionUrl({
+			path: `${READLIST_PATH}/${ownedArticle.id.value}/place`,
+			...highlightFormScopeFor(req, ownedArticle.id.value),
+		});
 		const readerNotice = ownedArticle.bookmark?.status === "exhausted" ? "origin-down" : readerNoticeOf(state.readerView) ?? transcriptNoticeOf(ownedArticle.media);
 
 		res.set(ARTICLE_VERSION_HEADER, contentVersion);
@@ -767,6 +773,8 @@ export function initReaderPageRoutes(deps: Pick<
 				offersListen,
 				textSize: user?.textSize,
 				textSizeAction,
+				readingPlace,
+				readingPlaceAction,
 			});
 			assert(readerBody.scripts, "the reader page always sets its scripts");
 			sendComponent(
@@ -857,6 +865,8 @@ export function initReaderPageRoutes(deps: Pick<
 					highlightRefusal: options.highlightRefusal,
 					textSize: user?.textSize,
 					textSizeAction,
+					readingPlace,
+					readingPlaceAction,
 				}), cspNonce), {
 					...(await deps.buildBannerState(req, { preFetchedAccess: access, preFetchedUser: user })),
 					currentPath,

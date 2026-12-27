@@ -2,7 +2,7 @@ import type { ReaderSectionInput } from "../../shared/article-body/reader-slot/s
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readerScripts } from "../../shared/reader-nav-script";
-import type { ArticleBody, ArticleStatus, HighlightId, SavedArticle } from "@packages/domain/article";
+import type { ArticleBody, ArticleStatus, HighlightId, ReadingPlace, SavedArticle } from "@packages/domain/article";
 import { nextReadDismissalOf } from "@packages/domain/article";
 import type { ReaderFailedVariant } from "@packages/article-state-types";
 import type { ArticleCrawl } from "@packages/provider-contracts/article-crawl";
@@ -85,6 +85,7 @@ import {
 	renderShareFallbacks,
 	renderSharePanelsOob,
 } from "../../shared/share-dialog/share-dialog.component";
+import { READING_PLACE_SCRIPT, renderReadingPlace } from "../../shared/article-body/reading-place/reading-place.component";
 import { TEXT_SIZE_SCRIPT, renderTextSizeRow } from "../../shared/article-body/reader-actions/text-size-row.component";
 import { renderReadlistCreate } from "../readlist/readlist-create.component";
 import { READLIST_CLIENT_SCRIPT } from "../readlist/readlist-name-form.component";
@@ -314,6 +315,8 @@ export function ReaderPage(
 		offersListen?: boolean;
 		textSize: TextSize | undefined;
 		textSizeAction: string;
+		readingPlace: ReadingPlace | undefined;
+		readingPlaceAction: string;
 	},
 ): PageBody {
 	const articleId = article.id.value;
@@ -429,10 +432,11 @@ export function ReaderPage(
 		openNote,
 		oob: false,
 	});
+	const articleHtml = articleBodyHtml + renderReadingPlace({ action: options.readingPlaceAction, place: options.readingPlace });
 	const innerContent =
 		highlights.scope === undefined
-			? articleBodyHtml
-			: articleBodyHtml +
+			? articleHtml
+			: articleHtml +
 				renderHighlightToolbar({
 					scope: highlights.scope,
 					rowNoteOpen: openNote !== undefined,
@@ -552,6 +556,7 @@ export function ReaderPage(
 			RAIL_SCROLL_SCRIPT +
 			READER_TOP_SCRIPT +
 			TABLE_OF_CONTENTS_SCRIPT +
+			READING_PLACE_SCRIPT +
 			HIGHLIGHT_TOOLBAR_SCRIPT,
 		),
 	};

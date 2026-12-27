@@ -123,6 +123,10 @@
   display: flow-root;
 }
 
+.article-body__content [tabindex="-1"]:focus {
+  outline: none;
+}
+
 .article-body__content p {
   margin: 0 0 calc(1rem * var(--article-text-scale, 1));
   text-wrap: pretty;

@@ -4,6 +4,7 @@ import type { UserId } from "@packages/domain/user";
 import type {
 	DeleteAllReadingPlaces,
 	DeleteReadingPlace,
+	FindReadingPlace,
 	LoadReadingPlaces,
 	SaveReadingPlace,
 } from "@packages/provider-contracts/reading-places";
@@ -18,8 +19,13 @@ function keyOf(url: string): string {
 	return readingPlaceKey(ArticleResourceUniqueId.parse(url).value);
 }
 
+function placeOf({ words, block, within }: ReadingPlaceRow): ReadingPlace {
+	return { words, block, within };
+}
+
 export function initDynamoDbReadingPlaces(deps: { client: DynamoDBDocumentClient; userArticlesTableName: string }): {
 	saveReadingPlace: SaveReadingPlace;
+	findReadingPlace: FindReadingPlace;
 	deleteReadingPlace: DeleteReadingPlace;
 	deleteAllReadingPlaces: DeleteAllReadingPlaces;
 	loadReadingPlaces: LoadReadingPlaces;
@@ -46,6 +52,11 @@ export function initDynamoDbReadingPlaces(deps: { client: DynamoDBDocumentClient
 		await places.put({ Item: { userId, url: keyOf(url), ...place } });
 	};
 
+	const findReadingPlace: FindReadingPlace = async ({ userId, url }) => {
+		const row = await places.get({ userId, url: keyOf(url) }, { consistentRead: true });
+		return row && placeOf(row);
+	};
+
 	const deleteReadingPlace: DeleteReadingPlace = async ({ userId, url }) => {
 		await places.delete({ Key: { userId, url: keyOf(url) } });
 	};
@@ -59,10 +70,10 @@ export function initDynamoDbReadingPlaces(deps: { client: DynamoDBDocumentClient
 	const loadReadingPlaces: LoadReadingPlaces = async (userId) => {
 		const found = new Map<string, ReadingPlace>();
 		await forEachPlacePage(userId, async (rows) => {
-			for (const { userId: _userId, url, ...place } of rows) found.set(url, place);
+			for (const row of rows) found.set(row.url, placeOf(row));
 		});
 		return (url) => found.get(keyOf(url));
 	};
 
-	return { saveReadingPlace, deleteReadingPlace, deleteAllReadingPlaces, loadReadingPlaces };
+	return { saveReadingPlace, findReadingPlace, deleteReadingPlace, deleteAllReadingPlaces, loadReadingPlaces };
 }

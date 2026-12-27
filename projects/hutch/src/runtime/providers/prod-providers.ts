@@ -609,6 +609,7 @@ export function initProdProviders(input: { appOrigin: string }) {
 		deleteHighlight: highlights.deleteHighlight,
 		updateHighlightNote: highlights.updateHighlightNote,
 		saveReadingPlace: readingPlaces.saveReadingPlace,
+		findReadingPlace: readingPlaces.findReadingPlace,
 		deleteReadingPlace: readingPlaces.deleteReadingPlace,
 		...queueDefinitions,
 		...readlistFitOverrides,

@@ -81,6 +81,7 @@ import type {
 import type {
 	DeleteAllReadingPlaces,
 	DeleteReadingPlace,
+	FindReadingPlace,
 	LoadReadingPlaces,
 	SaveReadingPlace,
 } from "@packages/provider-contracts/reading-places";
@@ -766,6 +767,7 @@ export interface HighlightsBundle {
 
 export interface ReadingPlacesBundle {
 	saveReadingPlace: SaveReadingPlace;
+	findReadingPlace: FindReadingPlace;
 	deleteReadingPlace: DeleteReadingPlace;
 	deleteAllReadingPlaces: DeleteAllReadingPlaces;
 	loadReadingPlaces: LoadReadingPlaces;

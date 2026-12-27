@@ -601,6 +601,7 @@ export function initDevProviders(input: { appOrigin: string; putImageObject: Put
 		deleteHighlight: highlights.deleteHighlight,
 		updateHighlightNote: highlights.updateHighlightNote,
 		saveReadingPlace: readingPlaces.saveReadingPlace,
+		findReadingPlace: readingPlaces.findReadingPlace,
 		deleteReadingPlace: readingPlaces.deleteReadingPlace,
 		...initInMemoryReaderBook({ readContent: articleStore.readContent, readCanonicalSnapshot: articleStore.readCanonicalSnapshot, appOrigin: input.appOrigin }),
 		readArticleContent: initReadArticleContent({

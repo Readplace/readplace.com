@@ -21,3 +21,10 @@ export function readingBlocks(content: HTMLElement): HTMLElement[] {
 export function hasBox(block: HTMLElement): boolean {
 	return block.getClientRects().length > 0;
 }
+
+const WORDS_LENGTH = 120;
+
+export function wordsOf(block: HTMLElement): string {
+	const words = String(block.textContent).replace(/\s+/g, " ").trim().slice(0, WORDS_LENGTH);
+	return words.replace(/[\uD800-\uDBFF]$/, "");
+}
