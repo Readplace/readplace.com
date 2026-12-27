@@ -38,6 +38,19 @@ enum CatalogText: String, CaseIterable {
 	case healCaptureWasEmpty = "heal.captureWasEmpty"
 	case healNoSaveContentAction = "heal.noSaveContentAction"
 	case healPageNotServed = "heal.pageNotServed"
+	case listenAgain = "listen.again"
+	case listenBack = "listen.back"
+	case listenClose = "listen.close"
+	case listenDismiss = "listen.dismiss"
+	case listenFinished = "listen.finished"
+	case listenForward = "listen.forward"
+	case listenPause = "listen.pause"
+	case listenPaused = "listen.paused"
+	case listenPlay = "listen.play"
+	case listenPreparing = "listen.preparing"
+	case listenSpeaking = "listen.speaking"
+	case listenStopped = "listen.stopped"
+	case listenTryAgain = "listen.tryAgain"
 	case loginFallbackSlogan = "login.fallbackSlogan"
 	case loginLogIn = "login.logIn"
 	case loginMusicMute = "login.music.mute"
@@ -120,6 +133,7 @@ enum CatalogFormat: String, CaseIterable {
 	case errorsApiServerWithCode = "errors.api.server.withCode"
 	case errorsAuthDenied = "errors.auth.denied"
 	case errorsOauthTokenExchangeFailed = "errors.oauth.tokenExchangeFailed"
+	case listenNoVoice = "listen.noVoice"
 	case mediaUploadFailedTitle = "mediaUpload.failed.title"
 	case mediaUploadFailureTooLarge = "mediaUpload.failure.tooLarge"
 	case mediaUploadUploadingPercent = "mediaUpload.uploading.percent"
@@ -154,6 +168,10 @@ enum CatalogFormat: String, CaseIterable {
 
 	static func errorsOauthTokenExchangeFailed(status: Int) -> String {
 		String(format: errorsOauthTokenExchangeFailed.format, String(status))
+	}
+
+	static func listenNoVoice(language: String) -> String {
+		String(format: listenNoVoice.format, language)
 	}
 
 	static func mediaUploadFailedTitle(fileName: String) -> String {

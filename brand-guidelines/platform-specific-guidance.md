@@ -54,6 +54,7 @@
 - The save flow should be possible via share sheet / system share — no need to open the app.
 - Offline reading is a first-class feature. Design for it from day one.
 - Respect platform conventions (iOS HIG, Material Design) while maintaining Readplace's visual identity. Don't fight the platform.
+- **The Listen bar** (iPhone and Android) is the last thing under the open article, from the tap on Listen until it is closed. It holds the words, then Back, Play or Pause, Forward and Close, and focus follows that order. It has no fill, only a 1px border line on top. The words and Close are in secondary text, the other buttons in primary text, with no amber and no motion. Buttons are 44pt on the iPhone and 48dp on Android and touch each other, except for 8 before Close, because a slip from Forward would end the session. The bar keeps 16 at the start, 10 between the words and the buttons, and 4 at the end, above and below. At large text sizes the buttons move to a row of their own under the words. When the device has no voice for the article's language, or the voice stops, the app's error banner with Try again and Dismiss takes the bar's place.
 
 ### CLI (Future)
 

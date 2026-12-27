@@ -228,3 +228,96 @@ private struct ReaderUnavailableView: View {
 		.background(Color.brandSurface)
 	}
 }
+
+struct ListenBar: View {
+	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+	let presentation: ListenBarPresentation
+	let pageLabel: String?
+	let onBack: () -> Void
+	let onPlayOrPause: () -> Void
+	let onForward: () -> Void
+	let onClose: () -> Void
+
+	var body: some View {
+		switch presentation {
+		case let .controls(words, middle, canSkip):
+			controls(words: words, middle: middle, canSkip: canSkip)
+		case let .failure(words):
+			ListBanner(
+				text: words,
+				tone: .error,
+				action: ListBannerAction(
+					label: CatalogText.listenTryAgain.text,
+					perform: onPlayOrPause,
+					dismissLabel: CatalogText.listenDismiss.text
+				),
+				onDismiss: onClose
+			)
+		}
+	}
+
+	private func controls(words: String, middle: ListenBarPresentation.Middle, canSkip: Bool) -> some View {
+		layout {
+			VStack(alignment: .leading, spacing: 0) {
+				Text(words)
+				if let pageLabel {
+					Text(pageLabel)
+				}
+			}
+			.font(.footnote)
+			.foregroundStyle(Color.brandTextSecondary)
+			.fixedSize(horizontal: false, vertical: true)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			HStack(spacing: 0) {
+				button("backward.end.fill", label: CatalogText.listenBack.text, action: onBack)
+					.disabled(!canSkip)
+					.opacity(canSkip ? 1 : 0.5)
+				button(
+					middle == .pause ? "pause.fill" : "play.fill",
+					label: middle.label,
+					action: onPlayOrPause
+				)
+				button("forward.end.fill", label: CatalogText.listenForward.text, action: onForward)
+					.disabled(!canSkip)
+					.opacity(canSkip ? 1 : 0.5)
+				button("xmark.circle.fill", label: CatalogText.listenClose.text, color: .brandTextSecondary, action: onClose)
+					.padding(.leading, 8)
+			}
+		}
+		.padding(.leading, 16)
+		.padding([.top, .trailing, .bottom], 4)
+		.overlay(alignment: .top) {
+			Color.brandBorder.frame(height: 1)
+		}
+	}
+
+	private var layout: AnyLayout {
+		dynamicTypeSize.isAccessibilitySize
+			? AnyLayout(VStackLayout(alignment: .trailing, spacing: 10))
+			: AnyLayout(HStackLayout(spacing: 10))
+	}
+
+	private func button(
+		_ symbol: String,
+		label: String,
+		color: Color = .brandTextPrimary,
+		action: @escaping () -> Void
+	) -> some View {
+		Button(action: action) {
+			Image(systemName: symbol)
+				.font(.system(size: 20))
+				.foregroundStyle(color)
+				.frame(width: 44, height: 44)
+				.contentShape(Rectangle())
+		}
+		.buttonStyle(SymbolButtonStyle())
+		.accessibilityLabel(label)
+	}
+
+	private struct SymbolButtonStyle: ButtonStyle {
+		func makeBody(configuration: Configuration) -> some View {
+			configuration.label.opacity(configuration.isPressed ? 0.5 : 1)
+		}
+	}
+}

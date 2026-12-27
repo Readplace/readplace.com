@@ -499,21 +499,72 @@ struct ReadingListEmptyState: View {
 	}
 }
 
+struct ListBannerAction {
+	let label: String
+	let perform: () -> Void
+	let dismissLabel: String
+}
+
 struct ListBanner: View {
+	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
 	let text: String
 	let tone: BannerTone
+	var action: ListBannerAction? = nil
 	let onDismiss: () -> Void
 
 	var body: some View {
-		HStack {
-			Text(text).font(.footnote).foregroundStyle(tone.ink)
-			Spacer()
-			Button(action: onDismiss) { Image(systemName: "xmark.circle.fill").foregroundStyle(tone.ink) }
+		content
+			.padding(12)
+			.background(tone.fill, in: RoundedRectangle(cornerRadius: 10))
+			.padding()
+			.background(tone.backdrop.ignoresSafeArea())
+	}
+
+	@ViewBuilder private var content: some View {
+		if let action {
+			actionLayout {
+				Text(text)
+					.font(.footnote)
+					.foregroundStyle(tone.ink)
+					.fixedSize(horizontal: false, vertical: true)
+					.frame(maxWidth: .infinity, alignment: .leading)
+				buttons(for: action)
+			}
+		} else {
+			HStack {
+				Text(text).font(.footnote).foregroundStyle(tone.ink)
+				Spacer()
+				Button(action: onDismiss) { Image(systemName: "xmark.circle.fill").foregroundStyle(tone.ink) }
+			}
 		}
-		.padding(12)
-		.background(tone.fill, in: RoundedRectangle(cornerRadius: 10))
-		.padding()
-		.background(tone.backdrop.ignoresSafeArea())
+	}
+
+	private var actionLayout: AnyLayout {
+		dynamicTypeSize.isAccessibilitySize
+			? AnyLayout(VStackLayout(alignment: .trailing))
+			: AnyLayout(HStackLayout())
+	}
+
+	private func buttons(for action: ListBannerAction) -> some View {
+		HStack {
+			Button(action: action.perform) {
+				Text(action.label)
+					.font(.footnote.weight(.semibold))
+					.foregroundStyle(tone.ink)
+					.frame(minWidth: 44, minHeight: 44)
+					.contentShape(Rectangle())
+			}
+			.buttonStyle(.borderless)
+			Button(action: onDismiss) {
+				Image(systemName: "xmark.circle.fill")
+					.foregroundStyle(tone.ink)
+					.frame(minWidth: 44, minHeight: 44)
+					.contentShape(Rectangle())
+			}
+			.buttonStyle(.borderless)
+			.accessibilityLabel(action.dismissLabel)
+		}
 	}
 }
 
