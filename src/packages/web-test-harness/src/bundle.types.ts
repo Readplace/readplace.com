@@ -58,7 +58,7 @@ import type { FindCanaryReport, SaveCanaryReport } from "@packages/provider-cont
 import type { MintBrowserHandoffCode, RedeemBrowserHandoffCode } from "@packages/provider-contracts/browser-handoff";
 import type { Logger, LogError } from "@packages/logger";
 import type { ClaimResolutionOnView } from "@packages/provider-contracts/article-resolution-on-view";
-import type { PublishRecrawlEmailIssueLinks, PublishResolveArticleOnView } from "@packages/provider-contracts/events";
+import type { PublishCheckUnreadSaves, PublishRecrawlEmailIssueLinks, PublishResolveArticleOnView } from "@packages/provider-contracts/events";
 import type {
 	ArticleMetadata,
 	ArticleStatus,
@@ -996,6 +996,10 @@ export interface TestAppFixture {
 	recrawlEmailIssueLinks: {
 		publishRecrawlEmailIssueLinks: PublishRecrawlEmailIssueLinks;
 		publishedRecrawlEmailIssueLinks: Parameters<PublishRecrawlEmailIssueLinks>[0][];
+	};
+	checkUnreadSaves: {
+		publishCheckUnreadSaves: PublishCheckUnreadSaves;
+		publishedCheckUnreadSaves: Parameters<PublishCheckUnreadSaves>[0][];
 	};
 	publishedComputeRelatedPastReads: { url: string; userId: UserId; readlist?: string }[];
 	pendingHtml: PendingHtmlBundle;

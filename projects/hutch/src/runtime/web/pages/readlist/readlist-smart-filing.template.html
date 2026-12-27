@@ -36,7 +36,8 @@
     </div>
   </div>
   {{/if}}
-  <div class="readlist-smart__body{{#if paused}} readlist-smart__body--divided{{/if}}">
+  {{{unreadHtml}}}
+  <div class="readlist-smart__body readlist-smart__body--divided">
     <h3 class="readlist-smart__heading">{{t "readlistSmart.sources.title"}}</h3>
     <p class="readlist-smart__note">{{t "readlistSmart.sources.body"}}</p>
     <ul class="readlist-smart__sources">

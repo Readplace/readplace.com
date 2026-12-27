@@ -443,6 +443,42 @@ export const enUS = {
 			body: "Smart Readlists are part of a paid plan. Upgrade to match new saves again, or untick the box above to make this a regular readlist.",
 			notIncludedBody: "Smart matching isn't included in your plan. Untick the box above to make this a regular readlist.",
 		},
+		unread: {
+			title: "Unread articles",
+			note: "Readplace can also check the unread articles you already saved and add the ones that match. It checks the newest first, up to {limit} a day across all your Smart Readlists. Newsletter links are left out.",
+			button: "Check unread articles",
+			working: "Checking your unread articles…",
+			leave: "You can leave this page. The check continues.",
+			progress: "Checked {checked} of {total}. Added {added} so far.",
+			result: {
+				one: "Checked 1 unread article and added {added}.",
+				other: "Checked {formatted} unread articles and added {added}.",
+			},
+			noneAdded: {
+				one: "Checked 1 unread article. It wasn’t added to this readlist.",
+				other: "Checked {formatted} unread articles. None were added to this readlist.",
+			},
+			edit: "Edit the purpose to change what matches.",
+			nothing: "There are no unread articles left to check.",
+			partial: {
+				one: "Checked {checked} of 1 unread article and added {added}.",
+				other: "Checked {checked} of {total} unread articles and added {added}.",
+			},
+			leftOut: {
+				one: "1 newsletter link was left out.",
+				other: "{formatted} newsletter links were left out.",
+			},
+			unchecked: {
+				one: "1 article couldn’t be checked yet. Check again later.",
+				other: "{formatted} articles couldn’t be checked yet. Check again later.",
+			},
+			limitTitle: "You’ve reached today’s limit.",
+			limitBefore: "Readplace checks up to {limit} unread articles a day across all your Smart Readlists. You can check more after",
+			limitAfter: ".",
+			stoppedTitle: "Couldn’t finish checking your unread articles",
+			stoppedBody: "Any articles already added stay in this readlist. Check again to continue.",
+			busy: "Readplace is checking your unread articles for another readlist. You can check them for this readlist when it finishes.",
+		},
 	},
 	readlistPage: {
 		seoDescription: "Your saved articles readlist.",

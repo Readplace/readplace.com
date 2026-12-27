@@ -19,18 +19,26 @@ import {
 	readerReadlists,
 	type ReadlistPurposeRejection,
 	type ReadlistSlug,
+	type UnreadCheckRunId,
+	type UnreadCheckView,
+	unreadCheckView,
 } from "@packages/domain/readlist";
 import type { UserId } from "@packages/domain/user";
 import type { LogError } from "@packages/logger";
 import type {
 	DeleteReadlistFitOverride,
+	FindUnreadCheck,
 	ListReadlistDefinitions,
 	ListReadlistFitOverrides,
+	ReadlistDefinitionData,
 	SetSmartReadlistRule,
+	StartUnreadCheck,
+	StopUnreadCheck,
 	TurnOffSmartReadlistMatching,
 } from "@packages/provider-contracts/article-store";
+import type { PublishCheckUnreadSaves } from "@packages/provider-contracts/events";
 import { type EffectiveAccess, type GetEffectiveAccess, hasPaidFeatures } from "@packages/subscription-access";
-import { isAppShell, requireCspNonce, sendComponent, surfaceOf } from "@packages/web-shell";
+import { HtmlPage, isAppShell, requireCspNonce, sendComponent, surfaceOf } from "@packages/web-shell";
 import type { AlertContent } from "@packages/web-shell";
 import express from "express";
 import type { Request, RequestHandler, Response, Router } from "express";
@@ -38,6 +46,7 @@ import { z } from "zod";
 
 import { Base, ChromelessPage } from "../../base.component";
 import type { BuildBannerState } from "../../banner-state";
+import { redirectFullPage } from "../../hx-redirect-page";
 import { requireNotLocked } from "../../middleware/require-not-locked.middleware";
 import {
 	gmailSelectionAlert,
@@ -58,10 +67,11 @@ import { ReadlistGoneAppPage } from "./readlist-gone-app.component";
 import { renderReadlistPurposeWizard } from "./readlist-purpose-card.component";
 import { buildReadlistRail } from "./readlist-rail";
 import { readlistSmartViewOf } from "./readlist-smart-filing.component";
+import { READLIST_SMART_UNREAD_SECTION_ID, renderReadlistSmartUnread } from "./readlist-smart-unread.component";
 import { readlistPurposeInvalidMessage } from "./readlist.error";
 import { PURPOSE_ORIGINS, readlistPreferencesPath, readlistPurposeLandingPath } from "./readlist.url";
 import { unknownReadlistLanding } from "./readlist-gone-landing";
-import { standingOf, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
+import { type UpgradeStanding, standingOf, upgradeOfferFor } from "../../shared/upgrade-offer/upgrade-offer";
 import { toSubscriptionBannerState } from "./readlist.viewmodel";
 import { isFreePlanBannerDismissed } from "./free-plan-banner-dismiss";
 
@@ -127,11 +137,20 @@ const SmartToggleBodySchema = z
 	.object({ smart: z.literal("1").optional().catch(undefined) })
 	.catch({ smart: undefined });
 
+function smartStandingOf(req: Request, access: EffectiveAccess): UpgradeStanding {
+	return standingOf({ gated: !hasPaidFeatures(access), offer: upgradeOfferFor({ req, access }) });
+}
+
 export function initReadlistPreferencesRoutes(deps: {
 	findHomeReadlist: FindHomeReadlist;
 	listReadlistDefinitions: ListReadlistDefinitions;
 	setSmartReadlistRule: SetSmartReadlistRule;
 	turnOffSmartReadlistMatching: TurnOffSmartReadlistMatching;
+	startUnreadCheck: StartUnreadCheck;
+	stopUnreadCheck: StopUnreadCheck;
+	findUnreadCheck: FindUnreadCheck;
+	publishCheckUnreadSaves: PublishCheckUnreadSaves;
+	newUnreadCheckRunId: () => UnreadCheckRunId;
 	listReadlistFitOverrides: ListReadlistFitOverrides;
 	deleteReadlistFitOverride: DeleteReadlistFitOverride;
 	listInboxAddresses: InboxAddressStore["listAddressesByUserId"];
@@ -176,6 +195,17 @@ export function initReadlistPreferencesRoutes(deps: {
 		unknownReadlistRedirect(req, res);
 	};
 
+	const unreadCheckOf = async (input: {
+		userId: UserId;
+		definition: ReadlistDefinitionData;
+		standing: UpgradeStanding;
+	}): Promise<UnreadCheckView | undefined> => {
+		const { filing, slug: readlist } = input.definition;
+		if (filing?.mode !== "smart" || input.standing !== "open") return undefined;
+		const check = await deps.findUnreadCheck({ userId: input.userId });
+		return unreadCheckView({ check, readlist, revision: filing.revision, now: deps.now() });
+	};
+
 	router.get("/queues/:slug/preferences", async (req: Request, res: Response) => {
 		assert(req.userId, "userId required - route must be protected by requireAuth");
 		const userId = req.userId;
@@ -198,15 +228,16 @@ export function initReadlistPreferencesRoutes(deps: {
 		const purpose = readlistPurposeOf(definition);
 		const readlists = readerReadlists(definitions);
 		const accessPromise = deps.getEffectiveAccess(userId);
-		const smartViewPromise = accessPromise.then((resolved) =>
+		const standingPromise = accessPromise.then((resolved) => smartStandingOf(req, resolved));
+		const smartViewPromise = standingPromise.then((standing) =>
 			readlistSmartViewOf({
 				smart: definition.filing?.mode === "smart",
-				standing: standingOf({ gated: !hasPaidFeatures(resolved), offer: upgradeOfferFor({ req, access: resolved }) }),
+				standing,
 				toggle: { submitted: parsed.smart_toggle !== undefined, ticked: parsed.smart !== undefined },
 			}),
 		);
 		const { loadGmailSenders } = deps;
-		const [access, smartView, onboarding, inboxes, nonEmptyReadlists, choices, gmailSenders] = await Promise.all([
+		const [access, smartView, onboarding, inboxes, nonEmptyReadlists, choices, gmailSenders, unreadCheck] = await Promise.all([
 			accessPromise,
 			smartViewPromise,
 			accessPromise.then((resolved) => deps.resolveOnboarding(req, userId, resolved, definitions, definition.slug)),
@@ -227,6 +258,7 @@ export function initReadlistPreferencesRoutes(deps: {
 						surface: surfaceOf(req),
 					}),
 			),
+			standingPromise.then((standing) => unreadCheckOf({ userId, definition, standing })),
 		]);
 		const saved = parsed.preferences_saved !== undefined;
 		const inboxCreated = parsed.inbox_created;
@@ -279,6 +311,7 @@ export function initReadlistPreferencesRoutes(deps: {
 			smartView,
 			smartRestorable: readlistKeptPurposeOf(definition) !== undefined,
 			smartError: error.smartPurposeError,
+			unreadCheck,
 			cspNonce: requireCspNonce(req),
 			surface: surfaceOf(req),
 		};
@@ -456,6 +489,75 @@ export function initReadlistPreferencesRoutes(deps: {
 			res.redirect(303, `${readlistPreferencesPath(slug)}?preferences_saved=1`);
 		},
 	);
+
+	router.post(
+		"/queues/:slug/preferences/smart/unread",
+		requireNotLocked,
+		deps.requirePaidFeatures,
+		async (req: Request, res: Response) => {
+			assert(req.userId, "userId required - route must be protected by requireAuth");
+			const userId = req.userId;
+			const requested = ReadlistSlugSchema.safeParse(req.params.slug);
+			if (!requested.success) {
+				unknownReadlistRedirect(req, res);
+				return;
+			}
+			const slug = requested.data;
+			const definitions = await deps.listReadlistDefinitions(userId);
+			const definition = definitions.find((owned) => owned.slug === slug);
+			if (!definition) {
+				unknownReadlistRedirect(req, res);
+				return;
+			}
+			if (definition.filing?.mode !== "smart") {
+				res.redirect(303, readlistPreferencesPath(slug));
+				return;
+			}
+			const runId = deps.newUnreadCheckRunId();
+			const { outcome } = await deps.startUnreadCheck({
+				userId,
+				runId,
+				readlist: slug,
+				revision: definition.filing.revision,
+				pressedAt: deps.now(),
+			});
+			if (outcome === "started") {
+				try {
+					await deps.publishCheckUnreadSaves({ userId, runId, generation: 0 });
+				} catch (error) {
+					deps.logError(
+						`[ReadlistPreferences] Failed to send unread check ${runId} of readlist ${slug} for user ${userId}`,
+						error instanceof Error ? error : new Error(String(error)),
+					);
+					await deps.stopUnreadCheck({ userId, runId, generation: 0 });
+				}
+			}
+			res.redirect(303, `${readlistPreferencesPath(slug)}#${READLIST_SMART_UNREAD_SECTION_ID}`);
+		},
+	);
+
+	router.get("/queues/:slug/preferences/smart/unread", async (req: Request, res: Response) => {
+		assert(req.userId, "userId required - route must be protected by requireAuth");
+		const userId = req.userId;
+		const requested = ReadlistSlugSchema.safeParse(req.params.slug);
+		if (!requested.success) {
+			redirectFullPage(req, res, unknownReadlistLanding(req));
+			return;
+		}
+		const slug = requested.data;
+		const [definitions, access] = await Promise.all([
+			deps.listReadlistDefinitions(userId),
+			deps.getEffectiveAccess(userId),
+		]);
+		const definition = definitions.find((owned) => owned.slug === slug);
+		const view = definition && (await unreadCheckOf({ userId, definition, standing: smartStandingOf(req, access) }));
+		res.set("Cache-Control", "private, no-store");
+		if (view === undefined) {
+			redirectFullPage(req, res, readlistPreferencesPath(slug));
+			return;
+		}
+		sendComponent(req, res, HtmlPage(renderReadlistSmartUnread({ slug, view, surface: surfaceOf(req) })));
+	});
 
 	const SMART_RULE_REJECTIONS: Record<
 		ReadlistPurposeRejection,

@@ -1,0 +1,24 @@
+<div class="readlist-smart__body" id="{{sectionId}}" data-test-smart-unread="{{kind}}"{{#if poll}} data-background-request hx-get="{{poll.url}}" hx-trigger="every 5s" hx-target="this" hx-select="#{{sectionId}}" hx-swap="outerHTML"{{/if}}>
+  <h3 class="readlist-smart__heading">{{t "readlistSmart.unread.title"}}</h3>
+  {{#if running}}
+  <div class="readlist-smart__note" role="status">
+    <p class="readlist-article__processing">{{icon "loader"}}<span>{{t "readlistSmart.unread.working"}}</span></p>
+  </div>
+  <p class="readlist-smart__note">{{t "readlistSmart.unread.leave"}}</p>
+  <p class="readlist-smart__note readlist-smart__count">{{running.progress}}</p>
+  {{/if}}
+  {{#each sentences}}
+  <p class="readlist-smart__note"{{#if spoken}} role="status"{{/if}}>{{text}}</p>
+  {{/each}}
+  {{{alertHtml}}}
+  {{#if checkAction}}
+  <div class="readlist-smart__actions">
+    <form method="post" action="{{track checkAction source='queue-preferences' content='smart-check-unread'}}" data-test-form="smart-check-unread">
+      <button class="btn btn--neutral btn--m" type="submit">{{t "readlistSmart.unread.button"}}</button>
+    </form>
+  </div>
+  {{/if}}
+  {{#if poll}}
+  <noscript><a class="readlist-smart__source-link" href="{{track poll.refreshHref source='queue-preferences' content='smart-unread-refresh'}}">{{t "manage.refresh"}}</a></noscript>
+  {{/if}}
+</div>

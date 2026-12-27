@@ -269,6 +269,9 @@ function flattenFixtureToAppDependencies(
 		unpinReadlistDefinition: fixture.articleStore.unpinReadlistDefinition,
 		setSmartReadlistRule: fixture.articleStore.setSmartReadlistRule,
 		turnOffSmartReadlistMatching: fixture.articleStore.turnOffSmartReadlistMatching,
+		startUnreadCheck: fixture.articleStore.startUnreadCheck,
+		stopUnreadCheck: fixture.articleStore.stopUnreadCheck,
+		findUnreadCheck: fixture.articleStore.findUnreadCheck,
 		createReadlistDefinition: fixture.articleStore.createReadlistDefinition,
 		deleteReadlistDefinition: fixture.articleStore.deleteReadlistDefinition,
 		purgeReadlistFitOverrides: fixture.articleStore.purgeReadlistFitOverrides,
@@ -320,6 +323,7 @@ function flattenFixtureToAppDependencies(
 		publishRemoveMyContent: fixture.events.publishRemoveMyContent,
 		publishSaveAnonymousLink: fixture.events.publishSaveAnonymousLink,
 		publishSubmitLink: fixture.submitLink.publishSubmitLink,
+		publishCheckUnreadSaves: fixture.checkUnreadSaves.publishCheckUnreadSaves,
 		requestStaleCheck: initRequestStaleCheck({
 			consumeRateLimit: fixture.rateLimit.consumeRateLimit,
 			rule: fixture.rateLimit.rules.staleCheck,

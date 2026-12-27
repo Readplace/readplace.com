@@ -1486,7 +1486,7 @@ test.describe("Readlist preferences colour roles hold their WCAG contrast in bot
 
 	test("every rendered preferences surface clears its contrast minimum", async ({ page }, testInfo) => {
 		const email = `colour-contrast-preferences-${testInfo.workerIndex}-${Date.now()}@example.com`;
-		await createChipReader(page, email);
+		const userId = await createChipReader(page, email);
 		await loginChipReader(page, email);
 		const created = await page.request.post(`${BASE_URL}/queue/queues`, { form: { label: "Weekend" } });
 		assert.equal(created.status(), 200, "a readlist under the cap must be created and landed on");
@@ -1515,6 +1515,25 @@ test.describe("Readlist preferences colour roles hold their WCAG contrast in bot
 			await expect(page.locator('[data-test-smart-filing="smart"]')).toBeVisible();
 			await auditRoot(page, { root: "[data-test-readlist-purpose]", theme, view: "preferences/set" });
 			await auditRoot(page, { root: smart, theme, view: "preferences/smart" });
+		}
+
+		await page.route("**/preferences/smart/unread", (route) => route.abort());
+		for (const check of [
+			{ state: "done", checked: 412, added: 27, checksUsed: 415 },
+			{ state: "limit", checked: 997, added: 58, checksUsed: 1000 },
+			{ state: "stopped", checked: 320, added: 14, checksUsed: 320 },
+			{ state: "running", checked: 320, added: 14, checksUsed: 320 },
+		]) {
+			const seeded = await page.request.post(`${BASE_URL}/e2e/seed-unread-check`, {
+				data: { userId, slug, total: 1240, leftOut: 36, unchecked: 3, ...check },
+			});
+			assert.equal(seeded.status(), 201, "the unread check seed endpoint must answer 201");
+			for (const theme of ["light", "dark"] as const) {
+				await page.emulateMedia({ colorScheme: theme });
+				await page.goto(preferencesUrl, { waitUntil: "domcontentloaded" });
+				await expect(page.locator(`[data-test-smart-unread="${check.state}"]`)).toBeVisible();
+				await auditRoot(page, { root: smart, theme, view: `preferences/smart/unread-${check.state}` });
+			}
 		}
 	});
 });

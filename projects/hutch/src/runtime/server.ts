@@ -161,6 +161,9 @@ import type {
 	UnpinReadlistDefinition,
 	SetSmartReadlistRule,
 	TurnOffSmartReadlistMatching,
+	FindUnreadCheck,
+	StartUnreadCheck,
+	StopUnreadCheck,
 	CreateReadlistDefinition,
 	DeleteReadlistDefinition,
 	PurgeReadlistFitOverrides,
@@ -214,7 +217,7 @@ import type {
 } from "@packages/provider-contracts/related-articles";
 import type { PublishRecrawlLinkInitiated } from "@packages/provider-contracts/events";
 import type { PublishRemoveMyContent } from "@packages/provider-contracts/events";
-import type { PublishSaveAnonymousLink, PublishSubmitLink } from "@packages/provider-contracts/events";
+import type { PublishSaveAnonymousLink, PublishSubmitLink, PublishCheckUnreadSaves } from "@packages/provider-contracts/events";
 import type { RequestStaleCheck } from "@packages/provider-contracts/events";
 import type { PublishSaveLinkRawHtmlCommand } from "@packages/provider-contracts/events";
 import type { PublishSaveLinkRawPdfCommand } from "@packages/provider-contracts/events";
@@ -561,6 +564,9 @@ export interface AppDependencies extends MetaMeasurement {
 	unpinReadlistDefinition: UnpinReadlistDefinition;
 	setSmartReadlistRule: SetSmartReadlistRule;
 	turnOffSmartReadlistMatching: TurnOffSmartReadlistMatching;
+	startUnreadCheck: StartUnreadCheck;
+	stopUnreadCheck: StopUnreadCheck;
+	findUnreadCheck: FindUnreadCheck;
 	createReadlistDefinition: CreateReadlistDefinition;
 	deleteReadlistDefinition: DeleteReadlistDefinition;
 	purgeReadlistFitOverrides: PurgeReadlistFitOverrides;
@@ -612,6 +618,7 @@ export interface AppDependencies extends MetaMeasurement {
 	publishRemoveMyContent: PublishRemoveMyContent;
 	publishSaveAnonymousLink: PublishSaveAnonymousLink;
 	publishSubmitLink: PublishSubmitLink;
+	publishCheckUnreadSaves: PublishCheckUnreadSaves;
 	requestStaleCheck: RequestStaleCheck;
 	publishSaveLinkRawHtmlCommand: PublishSaveLinkRawHtmlCommand;
 	publishSaveLinkRawPdfCommand: PublishSaveLinkRawPdfCommand;

@@ -58,6 +58,8 @@ const INLINE_SAVE = `${INLINE} [data-test-action="readlist-preferences-save-fall
 const INLINE_CANCEL = `${INLINE} [data-test-action="readlist-preferences-cancel-fallback"]`;
 const SMART_SECTION = "#readlist-smart";
 const SMART_FILING = "[data-test-smart-filing]";
+const SMART_UNREAD = "[data-test-smart-unread]";
+const SMART_UNREAD_BUTTON = '[data-test-form="smart-check-unread"] button';
 const SMART_CONVERT = '[data-test-action="smart-convert"]';
 const SMART_TOGGLE = '[data-test-field="smart-toggle"]';
 const PREFERENCES_TAB = '[data-test-filter="preferences"]';
@@ -154,16 +156,16 @@ async function reopenPreferences(page: Page, input: { slug: string; query?: stri
 	await page.mouse.move(5, 5);
 }
 
-async function openPreferencesByRequest(page: Page, stamp: string): Promise<string> {
+async function openPreferencesByRequest(page: Page, stamp: string): Promise<{ userId: string; slug: string }> {
 	const email = `readlist-preferences-visual-${stamp}@example.com`;
-	await createVerifiedUser(page, email);
+	const userId = await createVerifiedUser(page, email);
 	await loginAs(page, email);
 	const created = await page.request.post(`${BASE_URL}/queue/queues`, { form: { label: "New Readlist" } });
 	assert.equal(created.status(), 200, "a readlist under the cap must be created and landed on");
 	const slug = new URL(created.url()).searchParams.get("queue");
 	assert.ok(slug, "creating a readlist must land the reader on it");
 	await reopenPreferences(page, { slug });
-	return slug;
+	return { userId, slug };
 }
 
 async function seedPurpose(page: Page, slug: string): Promise<void> {
@@ -174,9 +176,26 @@ async function seedPurpose(page: Page, slug: string): Promise<void> {
 	await reopenPreferences(page, { slug });
 }
 
-async function openSetPreferences(page: Page, stamp: string): Promise<void> {
-	const { slug } = await openPreferences(page, stamp);
-	await seedPurpose(page, slug);
+async function openSetPreferences(page: Page, stamp: string): Promise<{ userId: string; slug: string }> {
+	const opened = await openPreferences(page, stamp);
+	await seedPurpose(page, opened.slug);
+	return opened;
+}
+
+const UNREAD_CHECKS = [
+	{ state: "running", total: 1240, leftOut: 0, checked: 320, added: 14, unchecked: 0, checksUsed: 320 },
+	{ state: "done", total: 412, leftOut: 36, checked: 412, added: 27, unchecked: 3, checksUsed: 415 },
+	{ state: "limit", total: 1240, leftOut: 36, checked: 997, added: 58, unchecked: 3, checksUsed: 1000 },
+	{ state: "stopped", total: 1240, leftOut: 0, checked: 320, added: 14, unchecked: 0, checksUsed: 320 },
+] as const;
+type UnreadCheckSeed = (typeof UNREAD_CHECKS)[number];
+
+async function showUnreadCheck(page: Page, input: { userId: string; slug: string; check: UnreadCheckSeed }): Promise<void> {
+	const { userId, slug, check } = input;
+	const seeded = await page.request.post(`${BASE_URL}/e2e/seed-unread-check`, { data: { userId, slug, ...check } });
+	assert.equal(seeded.status(), 201, "the e2e unread check fixture must answer the seed request");
+	await page.route("**/preferences/smart/unread", (route) => route.abort());
+	await reopenPreferences(page, { slug });
 }
 
 async function wizardOpen(page: Page): Promise<void> {
@@ -592,6 +611,42 @@ const SET: Omit<VisualCheckpoint, "name"> = {
 	pinnedText: [],
 };
 
+async function unreadSectionKeepsOneColumn(page: Page): Promise<void> {
+	await smartSectionStandsAloneUnderTheTabs(page);
+	const lines = await page.locator(`${SMART_UNREAD} > :not(noscript)`).evaluateAll((elements) =>
+		elements.map((element) => {
+			const { left, top, bottom } = element.getBoundingClientRect();
+			return { left, top, bottom };
+		}),
+	);
+	const [heading, ...rest] = lines;
+	assert.ok(heading, "the unread section must lead with its heading");
+	for (const [index, line] of rest.entries()) {
+		assert.ok(near({ actual: line.left, expected: heading.left, within: 0.5 }), "every line must share the heading's left edge");
+		const gap = line.top - lines[index].bottom;
+		assert.ok(near({ actual: gap, expected: 12, within: 1 }), `the lines must sit 12px apart, measured ${gap}px`);
+	}
+	const section = await measuredBox(page, SMART_UNREAD);
+	for (const button of await page.locator(SMART_UNREAD_BUTTON).all()) {
+		const box = await button.boundingBox();
+		assert.ok(box && box.width < section.width * 0.75, "the button must keep its own width");
+	}
+}
+
+function unreadCheckView(state: UnreadCheckSeed["state"]): Omit<VisualCheckpoint, "name"> {
+	return {
+		settled: async (page) => {
+			await smartToggleShown(page);
+			await expect(page.locator(SMART_UNREAD)).toHaveAttribute("data-test-smart-unread", state);
+		},
+		geometry: unreadSectionKeepsOneColumn,
+		target: SMART_SECTION,
+		capture: "element",
+		pinnedText:
+			state === "limit" ? [{ selector: `${SMART_UNREAD} time[data-local-time]`, text: "Dec 26, 2026, 00:00 UTC" }] : [],
+	};
+}
+
 const EDIT_FOCUSED: Omit<VisualCheckpoint, "name"> = {
 	settled: editFocusedSettled,
 	geometry: editShowsItsFocusRing,
@@ -908,6 +963,18 @@ test.describe("Readlist preferences panel", () => {
 			await captureCheckpoint(page, themed(SMART_VIEW, `readlist-preferences-smart-${theme}`));
 		});
 
+		for (const check of UNREAD_CHECKS) {
+			test(`shows a Smart Readlist its unread check when ${check.state} (${theme})`, async ({ page }, testInfo) => {
+				await page.emulateMedia({ colorScheme: theme });
+				const opened = await openSetPreferences(page, `unread-${check.state}-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+				await showUnreadCheck(page, { ...opened, check });
+				await captureCheckpoint(
+					page,
+					themed(unreadCheckView(check.state), `readlist-preferences-smart-unread-${check.state}-${theme}`),
+				);
+			});
+		}
+
 		test(`shows the saved purpose with a pencil to edit it (${theme})`, async ({ page }, testInfo) => {
 			await page.emulateMedia({ colorScheme: theme });
 			await openSetPreferences(page, `set-${theme}-${testInfo.workerIndex}-${Date.now()}`);
@@ -1110,25 +1177,43 @@ test.describe("Readlist preferences on a phone", () => {
 
 		test(`shows a Smart Readlist its ticked toggle on a phone (${theme})`, async ({ page }, testInfo) => {
 			await page.emulateMedia({ colorScheme: theme });
-			const slug = await openPreferencesByRequest(page, `smart-phone-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			const { slug } = await openPreferencesByRequest(page, `smart-phone-${theme}-${testInfo.workerIndex}-${Date.now()}`);
 			await seedPurpose(page, slug);
 			await captureCheckpoint(page, themed(SMART_VIEW, `readlist-preferences-smart-phone${PHONE_SUFFIX[theme]}`));
 		});
 
+		for (const check of UNREAD_CHECKS) {
+			test(`shows a Smart Readlist its unread check on a phone when ${check.state} (${theme})`, async ({ page }, testInfo) => {
+				await page.emulateMedia({ colorScheme: theme });
+				const opened = await openPreferencesByRequest(
+					page,
+					`unread-phone-${check.state}-${theme}-${testInfo.workerIndex}-${Date.now()}`,
+				);
+				await seedPurpose(page, opened.slug);
+				await showUnreadCheck(page, { ...opened, check });
+				await captureCheckpoint(
+					page,
+					themed(
+						unreadCheckView(check.state),
+						`readlist-preferences-smart-unread-${check.state}-phone${PHONE_SUFFIX[theme]}`,
+					),
+				);
+			});
+		}
 	}
 
 	test("puts the setup guide between the readlist rail and the tabs on a phone (light)", async ({
 		page,
 	}, testInfo) => {
 		await page.emulateMedia({ colorScheme: "light" });
-		const slug = await openPreferencesByRequest(page, `set-phone-${testInfo.workerIndex}-${Date.now()}`);
+		const { slug } = await openPreferencesByRequest(page, `set-phone-${testInfo.workerIndex}-${Date.now()}`);
 		await seedPurpose(page, slug);
 		await captureCheckpoint(page, SET_PHONE);
 	});
 });
 
 async function openListingWithPurpose(page: Page, input: { stamp: string; tab: string }): Promise<void> {
-	const slug = await openPreferencesByRequest(page, input.stamp);
+	const { slug } = await openPreferencesByRequest(page, input.stamp);
 	await seedPurpose(page, slug);
 	await clickAndWaitForPageReload(page, page.locator(input.tab));
 	await expect(page.locator(`${input.tab}[aria-current="page"]`)).toHaveCount(1);
@@ -1183,7 +1268,7 @@ test.describe("Readlist preferences at the reflow minimum", () => {
 	test.use({ timezoneId: "UTC", viewport: WCAG_REFLOW_MINIMUM });
 
 	test("never scrolls sideways at 320px, with or without a purpose", async ({ page }, testInfo) => {
-		const slug = await openPreferencesByRequest(page, `reflow-${testInfo.workerIndex}-${Date.now()}`);
+		const { slug } = await openPreferencesByRequest(page, `reflow-${testInfo.workerIndex}-${Date.now()}`);
 		await expect(page.locator(SMART_SECTION)).toHaveAttribute("data-test-smart-filing", "regular");
 		await neverScrollsSideways(page);
 		await seedPurpose(page, slug);
@@ -1441,7 +1526,7 @@ test.describe("Readlist preferences in the iOS and Android apps", () => {
 		test(`floats the saved toast over the app's preferences sheet (${theme})`, async ({ page }, testInfo) => {
 			await page.emulateMedia({ colorScheme: theme });
 			await page.route("**/client-dist/toast.client.js", (route) => route.abort());
-			const slug = await openPreferencesByRequest(page, `app-saved-${theme}-${testInfo.workerIndex}-${Date.now()}`);
+			const { slug } = await openPreferencesByRequest(page, `app-saved-${theme}-${testInfo.workerIndex}-${Date.now()}`);
 			await reopenPreferences(page, { slug, query: "?preferences_saved=1&platform=ios&shell=app" });
 			await expect(page.locator("#toast-live-region")).toHaveCount(1);
 			await captureCheckpoint(page, {

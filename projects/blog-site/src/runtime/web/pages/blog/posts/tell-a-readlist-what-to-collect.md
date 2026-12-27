@@ -5,7 +5,7 @@ excerpt: "Write what a readlist collects, and the saves that fit start arriving 
 tldr: "Filing a save used to be a second job after saving it. A readlist can now hold matching instructions, and Readplace checks every new save against them, whether it came from the extension, a phone app, an import, a newsletter or the API, and each list takes the ones that fit. The save stays in All either way, a link removed from the list is not refiled, and editing the instructions changes only the saves that come after. Matching runs on the paid plan and pauses on the free one."
 slug: "tell-a-readlist-what-to-collect"
 date: "2026-11-26"
-lastModified: "2026-12-25"
+lastModified: "2026-12-27"
 author: "Fayner Brack"
 keywords: "smart readlists, automatically organize reading list, auto sort saved articles, ai sorted reading list, read it later smart folders, file saved articles automatically, pocket alternative with smart folders, readplace smart readlists"
 ---
@@ -38,7 +38,7 @@ The matcher only adds.
 
 An article leaves a Smart Readlist when the reader takes it out, and the removal sticks: the same link is not filed into that list again.
 
-The past stays where it was put, too. Instructions apply to the saves that come after them, so editing the rule changes the next save and leaves the backlog as the reader shelved it.
+The past stays where it was put, too. Instructions apply to the saves that come after them, so editing the rule changes the next save and leaves the backlog as the reader shelved it. Check unread articles, on the Preferences tab, is the exception: one press runs the instructions over unread saves already in All, newest first, up to a daily limit, and leaves out newsletter links.
 
 Switching smart matching off takes nothing with it. The articles already filed stay where they are, with their read status, and new ones arrive only by hand through [the Add dialog](/blog/add-an-article-to-several-readlists-at-once?utm_source=blog-tell-a-readlist-what-to-collect&utm_medium=internal&utm_content=post-add-an-article-to-several-readlists-at-once).
 
