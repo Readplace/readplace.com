@@ -44,7 +44,7 @@ The guard that counts is on the server. The delete route reads the field again a
 
 ## Leaving is yours to do
 
-The same release made deletion self-serve. Removing an account used to mean sending an email and waiting on someone to act on it. The control sits on your own account page now, and it runs on its own. It ends your sessions, revokes the token behind an Apple sign-in, and clears your saved articles with no person in the loop. Readplace keeps some records, and the [privacy page](/privacy?utm_source=blog-delete-your-account-with-a-typed-phrase&utm_medium=internal&utm_content=privacy) lists them.
+The same release made deletion self-serve. Removing an account used to mean sending an email and waiting on someone to act on it. The control sits on your own account page now, and it runs on its own. It ends your sessions, revokes the token behind an Apple sign-in, and clears your saved articles with no person in the loop. Readplace keeps some records, and the [privacy page](/privacy?utm_source=blog-delete-your-account-with-a-typed-phrase&utm_medium=internal&utm_content=privacy#delete-account) lists them.
 
 Apple's [App Store rules](/view/developer.apple.com/app-store/review/guidelines/?utm_source=blog-delete-your-account-with-a-typed-phrase&utm_medium=internal&utm_content=read-developer-apple-com) ask an app that lets you make an account to let you delete it too, and one route answers both the web and the iPhone app. On the app, a rejected phrase re-renders the account page without any of its subscribe controls, so a mistyped word does not bounce you into a screen asking for money.
 
