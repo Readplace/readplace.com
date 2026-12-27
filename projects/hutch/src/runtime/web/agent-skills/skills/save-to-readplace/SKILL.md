@@ -62,6 +62,7 @@ Once connected, these are the operations:
 - list_readlist_articles: lists what the user has saved, unique across every readlist by default, or narrowed to one readlist (including All), filtered to unread or already-read.
 - get_article: returns one saved article's details, including the readlists it sits in.
 - get_article_content: returns one saved article's clean reader text.
+- find_quotes: finds quoted words in the saved text of one article, or says they are not there.
 - create_readlist: creates a readlist under a name the user chooses and returns its id.
 - add_to_readlist: files one saved article into a readlist, named by id or by a name it reuses or creates.
 - mark_as_read: marks one saved article read in every readlist it is on; it stays in the readlist and leaves the unread list.

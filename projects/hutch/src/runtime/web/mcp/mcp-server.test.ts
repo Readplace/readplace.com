@@ -7,7 +7,7 @@ import { MCP_TOOL_OUTCOMES, MCP_UA_CLIENTS } from "@packages/web-analytics";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_INFO } from "./protocol";
 import { decodeReadlistCursor, encodeReadlistCursor } from "./cursor";
 import { initMcpServer } from "./mcp-server";
-import type { McpArticle, McpHighlight, CreateHighlightResult, ListHighlightsResult, CreateReadlistResult, AddToReadlistResult, McpHandshakeRecord, McpServerDeps, McpToolCallRecord } from "./mcp-ports.types";
+import type { McpArticle, McpHighlight, CreateHighlightResult, FindQuotesResult, ListHighlightsResult, CreateReadlistResult, AddToReadlistResult, McpHandshakeRecord, McpServerDeps, McpToolCallRecord } from "./mcp-ports.types";
 import {
 	GET_ARTICLE_SUMMARY_LEGACY_NAME,
 	GET_RELATED_ARTICLES_LEGACY_NAME,
@@ -40,6 +40,7 @@ function fakeDeps(overrides?: Partial<McpServerDeps>): McpServerDeps {
 		getRelatedArticles: async () => ({ status: "not_found" }),
 		markAsRead: async () => ({ status: "not_found" }),
 		markAsUnread: async () => ({ status: "not_found" }),
+		findQuotes: async () => ({ status: "not_found" }),
 		listHighlights: async () => ({ status: "not_found" }),
 		createHighlight: async () => ({ status: "not_found" }),
 		resolveToolAccess: async () => ({ state: "ok", dailyLimited: false, paidFeatures: true }),
@@ -118,7 +119,7 @@ describe("initMcpServer", () => {
 			"Pass readlists to save_link to file a new save into several at once. To save several links, such as the sources of an answer, call save_links once if it is listed, otherwise save_link for each. All receives every save",
 			"get_article_deletion_steps changes nothing",
 			"Readplace app",
-			"list_highlights returns the user's highlights and notes for one article; create_highlight highlights a passage the user asks you to keep, quoted exactly from get_article_content, never one you chose yourself. Editing or deleting a highlight happens in the reader's Highlights rail in the Readplace app; get_article_deletion_steps is about whole articles.",
+			"list_highlights returns the user's highlights and notes for one article; create_highlight highlights a passage the user asks you to keep, quoted exactly from get_article_content, never one you chose yourself. Editing or deleting a highlight happens in the reader's Highlights rail in the Readplace app; get_article_deletion_steps is about whole articles. To show what backs a claim, read the saved source (ask before saving one), pick the passage and pass it to find_quotes if it is listed. If you read all of the text and no passage backs the claim, say none was found in the text Readplace saved. If a source has no text, or was too long to read in full, say it was not checked. Report allowance notices",
 		]) {
 			expect(response).toMatchObject({
 				result: { instructions: expect.stringContaining(claim) },
@@ -151,6 +152,7 @@ describe("initMcpServer", () => {
 					{ name: "list_readlist_articles", annotations: { readOnlyHint: true } },
 					{ name: "get_article", annotations: { readOnlyHint: true } },
 					{ name: "get_article_content", annotations: { readOnlyHint: true } },
+					{ name: "find_quotes", annotations: { readOnlyHint: true } },
 					{ name: "create_readlist", annotations: { readOnlyHint: false } },
 					{ name: "add_to_readlist", annotations: { readOnlyHint: false } },
 					{ name: "mark_as_read", annotations: { readOnlyHint: false } },
@@ -1058,6 +1060,147 @@ describe("initMcpServer", () => {
 		});
 	});
 
+	describe("tools/call find_quotes", () => {
+		const articleId = "a".repeat(32);
+		const readerUrl = `https://readplace.test/queue/${articleId}/view?from=mcp`;
+
+		it("prints each quote's result in the order sent", async () => {
+			const findQuotes = jest.fn(async (): Promise<FindQuotesResult> => ({
+				status: "ready",
+				articleId,
+				readlist: DEFAULT_READLIST_SLUG,
+				title: "How tides work",
+				quotes: [
+					{ status: "found", passage: "The moon pulls the sea.\nThe sun pulls less.", matches: 1 },
+					{ status: "found", passage: "high tide", matches: 3 },
+					{ status: "not_found" },
+				],
+			}));
+			const server = initMcpServer(fakeDeps({ findQuotes }));
+			const quotes = ["The moon pulls the sea. The sun pulls less.", "high tide", "The wind makes the tides."];
+
+			expect(await call(server, 1, "find_quotes", { id: articleId, quotes })).toEqual({
+				jsonrpc: "2.0",
+				id: 1,
+				result: {
+					content: [
+						{
+							type: "text",
+							text: [
+								`Found 2 of 3 quotes in the text Readplace saved for "How tides work". Read in Readplace: ${readerUrl}`,
+								"1. Found:\n> The moon pulls the sea.\n> The sun pulls less.",
+								"2. Found in 3 places. The first:\n> high tide",
+								"3. Not found: these exact words aren't in the saved text, which may be only part of the page.",
+								"Found means the words are in the saved text. It doesn't mean they support a claim.",
+							].join("\n\n"),
+						},
+					],
+					structuredContent: {
+						status: "ready",
+						articleId,
+						title: "How tides work",
+						url: readerUrl,
+						quotes: [
+							{ position: 1, status: "found", passage: "The moon pulls the sea.\nThe sun pulls less.", matches: 1 },
+							{ position: 2, status: "found", passage: "high tide", matches: 3 },
+							{ position: 3, status: "not_found" },
+						],
+					},
+				},
+			});
+			expect(findQuotes).toHaveBeenCalledWith({ userId, id: articleId, quotes });
+		});
+
+		it("names an article without a title by its private url, and drops the closing line when no quote was found", async () => {
+			const url = `${readerUrl}&queue=work`;
+			const server = initMcpServer(
+				fakeDeps({
+					findQuotes: async () => ({
+						status: "ready",
+						articleId,
+						readlist: ReadlistSlugSchema.parse("work"),
+						title: "",
+						quotes: [{ status: "not_found" }],
+					}),
+				}),
+			);
+
+			expect(await call(server, 1, "find_quotes", { id: articleId, quotes: ["a passage"] })).toEqual({
+				jsonrpc: "2.0",
+				id: 1,
+				result: {
+					content: [
+						{
+							type: "text",
+							text: `Found 0 of 1 quote in the text Readplace saved for "${url}". Read in Readplace: ${url}\n\n1. Not found: these exact words aren't in the saved text, which may be only part of the page.`,
+						},
+					],
+					structuredContent: { status: "ready", articleId, title: "", url, quotes: [{ position: 1, status: "not_found" }] },
+				},
+			});
+		});
+
+		it.each<{ outcome: FindQuotesResult; reply: string; answer: unknown }>([
+			{ outcome: { status: "not_found" }, reply: `No saved article with id ${articleId} is in your readlist.`, answer: { found: false } },
+			{ outcome: { status: "not_an_article" }, reply: "This link isn't an article, so there's no reader view — open the link itself.", answer: { status: "not_an_article" } },
+			{ outcome: { status: "pending" }, reply: "That article is still being fetched; its reader view isn't ready yet. Check again in about 2 minutes.", answer: { status: "pending" } },
+			{ outcome: { status: "gone" }, reply: "The site says this page doesn't exist, so there's no text to read. The link is still saved.", answer: { status: "gone" } },
+			{ outcome: { status: "unavailable" }, reply: "Readplace has no readable text for this page and isn't fetching it now. The link is still saved.", answer: { status: "unavailable" } },
+		])("says why nothing was searched when the article is $outcome.status", async ({ outcome, reply, answer }) => {
+			const server = initMcpServer(fakeDeps({ findQuotes: async () => outcome }));
+
+			expect(await call(server, 1, "find_quotes", { id: articleId, quotes: ["a passage"] })).toEqual({
+				jsonrpc: "2.0",
+				id: 1,
+				result: { content: [{ type: "text", text: reply }], structuredContent: answer },
+			});
+		});
+
+		it("refuses arguments it cannot read before reading the article", async () => {
+			const findQuotes = jest.fn(fakeDeps().findQuotes);
+			const server = initMcpServer(fakeDeps({ findQuotes }));
+
+			expect(await call(server, 1, "find_quotes", { id: articleId, quotes: Array.from({ length: 21 }, () => "a passage") })).toEqual({
+				jsonrpc: "2.0",
+				id: 1,
+				result: {
+					isError: true,
+					content: [
+						{
+							type: "text",
+							text: "find_quotes takes an `id` and `quotes`, a list of 1 to 20 passages of up to 8191 characters each. Nothing was checked.",
+						},
+					],
+				},
+			});
+			expect(findQuotes).toHaveBeenCalledTimes(0);
+		});
+
+		it("logs a failed find_quotes and hides the cause", async () => {
+			const logError = jest.fn();
+			const server = initMcpServer(
+				fakeDeps({
+					findQuotes: async () => {
+						throw new Error("body store unavailable");
+					},
+					logError,
+				}),
+			);
+
+			expect(await call(server, 1, "find_quotes", { id: articleId, quotes: ["a passage"] })).toEqual({
+				jsonrpc: "2.0",
+				id: 1,
+				result: {
+					isError: true,
+					content: [
+						{ type: "text", text: "Could not find the quotes — something went wrong on Readplace's side. Try again in a moment." },
+					],
+				},
+			});
+			expect(logError).toHaveBeenCalledWith("MCP find_quotes failed", new Error("body store unavailable"));
+		});
+	});
+
 	describe("tools/call the unlisted get_article_summary", () => {
 		it("returns the summary when ready", async () => {
 			const server = initMcpServer(
@@ -1530,6 +1673,7 @@ describe("initMcpServer", () => {
 				const response = await call(server, 71, tool, { id: "x".repeat(32) });
 				expect(response).not.toMatchObject({ result: { isError: true } });
 			}
+			expect(await call(server, 71, "find_quotes", { id: "x".repeat(32), quotes: ["a passage"] })).toMatchObject({ result: { structuredContent: { found: false } } });
 			expect(listReadlist).toHaveBeenCalled();
 			expect(markAsRead).toHaveBeenCalledTimes(1);
 			expect(markAsUnread).toHaveBeenCalledTimes(1);
@@ -1698,6 +1842,7 @@ describe("initMcpServer", () => {
 			});
 			expect(listReadlist).toHaveBeenCalled();
 			expect(await call(server, 77, "list_highlights", { id: "x".repeat(32) })).not.toMatchObject({ result: { isError: true } });
+			expect(await call(server, 78, "find_quotes", { id: "x".repeat(32), quotes: ["a passage"] })).toMatchObject({ result: { structuredContent: { found: false } } });
 		});
 
 		it("lists every tool to a caller on the free plan", async () => {

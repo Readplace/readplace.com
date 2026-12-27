@@ -81,6 +81,16 @@ export const MCP_OPERATIONS = [
 		effect: "read",
 	},
 	{
+		name: "find_quotes",
+		title: "Find quotes in a saved article",
+		description:
+			"Find quotes in the saved text of one article. Use it when the user asks what in a source backs a claim, or whether it does. First read it with get_article_content, pick the passage behind each claim yourself, and send the passages copied exactly. If the source contradicts a claim, pick that passage and tell the user it says the opposite. One result per quote, in the same order: the passage from the saved text, or not found. It compares words only and does not judge whether a passage supports a claim, so tell the user that you picked the passages. If a quote is not found, copy the passage again, once, and never show the user a quote that was not found. It saves nothing; if the user asks to keep a passage, use create_highlight. " +
+			ARTICLE_LINK_GUIDANCE,
+		summary:
+			"finds quoted words in the saved text of one article, or says they are not there.",
+		effect: "read",
+	},
+	{
 		name: "create_readlist",
 		title: "Create a readlist",
 		description:

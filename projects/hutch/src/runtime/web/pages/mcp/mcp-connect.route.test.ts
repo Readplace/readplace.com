@@ -107,6 +107,7 @@ describe("GET /mcp (browser connection guide)", () => {
 		expect(operationsIn("capabilities")).toEqual(
 			expect.arrayContaining([
 				"save_links",
+				"find_quotes",
 				"mark_as_read",
 				"mark_as_unread",
 				"list_highlights",

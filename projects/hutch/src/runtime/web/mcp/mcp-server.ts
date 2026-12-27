@@ -10,6 +10,7 @@ import {
 	CREATE_READLIST_TOOL,
 	ADD_TO_READLIST_TOOL,
 	DELETE_ARTICLE_LEGACY_NAME,
+	FIND_QUOTES_TOOL,
 	GET_ARTICLE_CONTENT_TOOL,
 	GET_ARTICLE_SUMMARY_LEGACY_NAME,
 	GET_RELATED_ARTICLES_LEGACY_NAME,
@@ -69,7 +70,7 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 	const { runSaveLinks } = initSaveLinksTool(deps, outputs);
 	const { runGetArticle, runGetArticleContent, runGetArticleSummary, runGetRelatedArticles } = initArticleReadTools(deps, outputs);
 	const { runMarkAsRead, runMarkAsUnread, runGetArticleDeletionSteps } = initArticleStatusTools(deps, outputs);
-	const { runListHighlights, runCreateHighlight } = initHighlightTools(deps, outputs);
+	const { runFindQuotes, runListHighlights, runCreateHighlight } = initHighlightTools(deps, outputs);
 
 	function initializeResult(): unknown {
 		return {
@@ -77,7 +78,7 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 			capabilities: { tools: { listChanged: false } },
 			serverInfo: MCP_SERVER_INFO,
 			instructions:
-				"save_link adds a URL to the user's Readplace reading list; list_readlist_articles lists saved articles, each with an id you pass to get_article (metadata) and get_article_content (reader HTML). Each article's url opens its private Readplace reader view. A user can keep several readlists: list_readlists returns each one's opaque id and name, and readlist arguments take that id exactly as returned — never a name you inferred, never an id from another conversation. list_readlist_articles with no readlist lists every saved article once, combined across all the reader's readlists; pass a readlist id (including All) to list only that one. Pass readlists to save_link to file a new save into several at once. To save several links, such as the sources of an answer, call save_links once if it is listed, otherwise save_link for each. All receives every save, but an article removed from All can still belong to another readlist. add_to_readlist files an article that is already saved using either a readlist id or create_name, which reuses an existing name or creates it. create_readlist makes a new one under a name the user chooses. mark_as_read and mark_as_unread really change the readlist: mark_as_read takes one saved article out of the unread list while it stays saved, and mark_as_unread is its undo, so use them when the user has read the piece or asks you to — but a summary you produced is not the same as the user reading it, so never mark an article read just because you fetched or summarised it. Deleting is the one thing you cannot do: get_article_deletion_steps changes nothing and only returns instructions for the user to remove the article themselves in the Readplace app, because a stray delete costs them something they meant to read. list_highlights returns the user's highlights and notes for one article; create_highlight highlights a passage the user asks you to keep, quoted exactly from get_article_content, never one you chose yourself. Editing or deleting a highlight happens in the reader's Highlights rail in the Readplace app; get_article_deletion_steps is about whole articles. Report allowance notices once per batch using the latest count for each allowance. Distinguish a last successful call from a refusal.",
+				"save_link adds a URL to the user's Readplace reading list; list_readlist_articles lists saved articles, each with an id you pass to get_article (metadata) and get_article_content (reader HTML). Each article's url opens its private Readplace reader view. A user can keep several readlists: list_readlists returns each one's opaque id and name, and readlist arguments take that id exactly as returned — never a name you inferred, never an id from another conversation. list_readlist_articles with no readlist lists every saved article once, combined across all the reader's readlists; pass a readlist id (including All) to list only that one. Pass readlists to save_link to file a new save into several at once. To save several links, such as the sources of an answer, call save_links once if it is listed, otherwise save_link for each. All receives every save, but an article removed from All can still belong to another readlist. add_to_readlist files an article that is already saved using either a readlist id or create_name, which reuses an existing name or creates it. create_readlist makes a new one under a name the user chooses. mark_as_read and mark_as_unread really change the readlist: mark_as_read takes one saved article out of the unread list while it stays saved, and mark_as_unread is its undo, so use them when the user has read the piece or asks you to — but a summary you produced is not the same as the user reading it, so never mark an article read just because you fetched or summarised it. Deleting is the one thing you cannot do: get_article_deletion_steps changes nothing and only returns instructions for the user to remove the article themselves in the Readplace app, because a stray delete costs them something they meant to read. list_highlights returns the user's highlights and notes for one article; create_highlight highlights a passage the user asks you to keep, quoted exactly from get_article_content, never one you chose yourself. Editing or deleting a highlight happens in the reader's Highlights rail in the Readplace app; get_article_deletion_steps is about whole articles. To show what backs a claim, read the saved source (ask before saving one), pick the passage and pass it to find_quotes if it is listed. If you read all of the text and no passage backs the claim, say none was found in the text Readplace saved. If a source has no text, or was too long to read in full, say it was not checked. Report allowance notices once per batch using the latest count for each allowance. Distinguish a last successful call from a refusal.",
 		};
 	}
 
@@ -105,6 +106,7 @@ export function initMcpServer(deps: McpServerDeps): McpServer {
 		{ name: LIST_READLIST_ARTICLES_LEGACY_NAME, sortOrder: "recorded", run: runListReadlistArticles },
 		{ name: GET_ARTICLE_TOOL.name, sortOrder: "not-recorded", run: runGetArticle },
 		{ name: GET_ARTICLE_CONTENT_TOOL.name, sortOrder: "not-recorded", run: runGetArticleContent },
+		{ name: FIND_QUOTES_TOOL.name, sortOrder: "not-recorded", run: runFindQuotes },
 		{ name: GET_ARTICLE_SUMMARY_LEGACY_NAME, sortOrder: "not-recorded", run: runGetArticleSummary },
 		{ name: GET_RELATED_ARTICLES_LEGACY_NAME, sortOrder: "not-recorded", run: runGetRelatedArticles },
 		{ name: CREATE_READLIST_TOOL.name, sortOrder: "not-recorded", run: runCreateReadlist },

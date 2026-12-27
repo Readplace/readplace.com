@@ -69,6 +69,7 @@ export function mcpServerDependenciesFrom(
 			now: deps.now,
 		}),
 		logError: deps.logError,
+		findQuotes: highlightOperations.findQuotes,
 		listHighlights: highlightOperations.listHighlights,
 		createHighlight: gated(highlightOperations.createHighlight),
 		saveLink: initMcpSaveLink({

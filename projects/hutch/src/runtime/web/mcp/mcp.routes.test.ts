@@ -49,6 +49,7 @@ function buildObservedApp(overrides: Partial<McpServerDeps> = {}): { app: Expres
 		getRelatedArticles: async () => ({ status: "not_found" }),
 		markAsRead: async () => ({ status: "not_found" }),
 		markAsUnread: async () => ({ status: "not_found" }),
+		findQuotes: async () => ({ status: "not_found" }),
 		listHighlights: async () => ({ status: "not_found" }),
 		createHighlight: async () => ({ status: "not_found" }),
 		resolveToolAccess: async () => ({ state: "ok", dailyLimited: false, paidFeatures: true }),

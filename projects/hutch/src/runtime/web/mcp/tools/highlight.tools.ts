@@ -5,11 +5,14 @@ import {
 	ArticleIdArgs,
 	CREATE_HIGHLIGHT_TOOL,
 	CreateHighlightArgs,
+	FIND_QUOTES_MAX,
+	FIND_QUOTES_TOOL,
+	FindQuotesArgs,
 	LIST_HIGHLIGHTS_TOOL,
 	TEXT_BEFORE_MAX_LENGTH,
 } from "../tool-definitions";
-import type { McpHighlight, McpHighlightOutput, McpServerDeps, McpRequestContext } from "../mcp-ports.types";
-import { type ToolOutputs, type ToolResult, data, toolError, NOT_AN_ARTICLE_REPLY, PENDING_REPLY, notFoundResult } from "../tool-result";
+import type { McpHighlight, McpHighlightOutput, McpServerDeps, McpRequestContext, QuoteInSavedText } from "../mcp-ports.types";
+import { type ToolOutputs, type ToolResult, data, toolError, NOT_AN_ARTICLE_REPLY, PENDING_REPLY, GONE_REPLY, UNAVAILABLE_REPLY, notFoundResult } from "../tool-result";
 
 function stateSuffix(highlight: McpHighlightOutput): string {
 	if (highlight.highlighted !== undefined) {
@@ -18,14 +21,25 @@ function stateSuffix(highlight: McpHighlightOutput): string {
 	return highlight.state === "orphaned" ? " (not found in the current version)" : "";
 }
 
+function blockquote(passage: string): string {
+	return passage.split("\n").map((line) => `> ${line}`).join("\n");
+}
+
 function formatHighlight(highlight: McpHighlightOutput): string {
-	const lines = highlight.quote.split("\n").map((line) => `> ${line}`);
-	const quoted = `${lines.join("\n")}${stateSuffix(highlight)}`;
+	const quoted = `${blockquote(highlight.quote)}${stateSuffix(highlight)}`;
 	return highlight.note === undefined ? quoted : `${quoted}\n${highlight.note}`;
 }
 
+function formatQuote(quote: QuoteInSavedText): string {
+	if (quote.status === "not_found") {
+		return "Not found: these exact words aren't in the saved text, which may be only part of the page.";
+	}
+	const heading = quote.matches === 1 ? "Found:" : `Found in ${quote.matches} places. The first:`;
+	return `${heading}\n${blockquote(quote.passage)}`;
+}
+
 export function initHighlightTools(
-	deps: Pick<McpServerDeps, "listHighlights" | "createHighlight">,
+	deps: Pick<McpServerDeps, "findQuotes" | "listHighlights" | "createHighlight">,
 	helpers: ToolOutputs,
 ) {
 	const { privateArticleUrl, unexpectedFailure } = helpers;
@@ -38,6 +52,56 @@ export function initHighlightTools(
 		const url = new URL(privateArticleUrl({ articleId: params.articleId, readlist: params.readlist }));
 		if (params.highlight.state === "anchored" || params.highlight.state === "moved") url.hash = `highlight-${params.highlight.id}`;
 		return { ...params.highlight, url: url.toString() };
+	}
+
+	async function runFindQuotes(
+		rawArgs: unknown,
+		context: McpRequestContext,
+	): Promise<ToolResult> {
+		const args = FindQuotesArgs.safeParse(rawArgs);
+		if (!args.success) {
+			return toolError(
+				`find_quotes takes an \`id\` and \`quotes\`, a list of 1 to ${FIND_QUOTES_MAX} passages of up to ${HIGHLIGHT_MAX_EXACT_LENGTH} characters each. Nothing was checked.`,
+			);
+		}
+		try {
+			const result = await deps.findQuotes({
+				userId: context.userId,
+				id: args.data.id,
+				quotes: args.data.quotes,
+			});
+			switch (result.status) {
+				case "not_found":
+					return notFoundResult(args.data.id);
+				case "not_an_article":
+					return data(NOT_AN_ARTICLE_REPLY, result);
+				case "pending":
+					return data(PENDING_REPLY, result);
+				case "gone":
+					return data(GONE_REPLY, result);
+				case "unavailable":
+					return data(UNAVAILABLE_REPLY, result);
+				case "ready": {
+					const { status, articleId, title, quotes } = result;
+					const url = privateArticleUrl({ articleId, readlist: result.readlist });
+					const found = quotes.filter((quote) => quote.status === "found").length;
+					const blocks = [
+						`Found ${found} of ${quotes.length} ${quotes.length === 1 ? "quote" : "quotes"} in the text Readplace saved for "${title || url}". Read in Readplace: ${url}`,
+						...quotes.map((quote, index) => `${index + 1}. ${formatQuote(quote)}`),
+						...(found === 0 ? [] : ["Found means the words are in the saved text. It doesn't mean they support a claim."]),
+					];
+					return data(blocks.join("\n\n"), {
+						status,
+						articleId,
+						title,
+						url,
+						quotes: quotes.map((quote, index) => ({ position: index + 1, ...quote })),
+					});
+				}
+			}
+		} catch (error) {
+			return unexpectedFailure(FIND_QUOTES_TOOL.name, error, "find the quotes");
+		}
 	}
 
 	async function runListHighlights(
@@ -132,5 +196,5 @@ export function initHighlightTools(
 		}
 	}
 
-	return { runListHighlights, runCreateHighlight };
+	return { runFindQuotes, runListHighlights, runCreateHighlight };
 }

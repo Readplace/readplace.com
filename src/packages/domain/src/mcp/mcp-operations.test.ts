@@ -41,6 +41,7 @@ describe("MCP operations", () => {
 			"list_readlist_articles",
 			"get_article",
 			"get_article_content",
+			"find_quotes",
 			"list_highlights",
 			"create_readlist",
 			"add_to_readlist",

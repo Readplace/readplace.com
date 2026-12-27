@@ -82,11 +82,20 @@ export const ArticleIdArgs = z.object({
 	id: z.string().min(1),
 });
 
+const QuoteSchema = z.string().min(1).refine((quote) => quote.length <= HIGHLIGHT_MAX_EXACT_LENGTH);
+
+export const FIND_QUOTES_MAX = 20;
+
+export const FindQuotesArgs = z.object({
+	id: z.string().min(1),
+	quotes: z.array(QuoteSchema).min(1).max(FIND_QUOTES_MAX),
+});
+
 export const TEXT_BEFORE_MAX_LENGTH = 200;
 
 export const CreateHighlightArgs = z.object({
 	id: z.string().min(1),
-	quote: z.string().min(1).refine((quote) => quote.length <= HIGHLIGHT_MAX_EXACT_LENGTH),
+	quote: QuoteSchema,
 	note: HighlightNoteSchema.optional(),
 	text_before: z.string().min(1).max(TEXT_BEFORE_MAX_LENGTH).optional(),
 });
@@ -234,6 +243,35 @@ export const GET_ARTICLE_CONTENT_TOOL: McpToolDefinition = {
 		type: "object",
 		properties: { ...ID_PROPERTY },
 		required: ["id"],
+		additionalProperties: false,
+	},
+	annotations: {
+		readOnlyHint: true,
+		destructiveHint: false,
+		openWorldHint: false,
+	},
+};
+
+export const FIND_QUOTES_TOOL: McpToolDefinition = {
+	...mcpOperationMetadata("find_quotes"),
+	inputSchema: {
+		type: "object",
+		properties: {
+			id: {
+				type: "string",
+				description:
+					"The article's id from a save_links, save_link or list_readlist_articles result (a 32-character hex string).",
+			},
+			quotes: {
+				type: "array",
+				items: { type: "string", minLength: 1, maxLength: HIGHLIGHT_MAX_EXACT_LENGTH },
+				minItems: 1,
+				maxItems: FIND_QUOTES_MAX,
+				description:
+					"The passages to find, copied exactly from get_article_content's text. Send whole sentences: words cut out of one can lose a 'not', and a short word can match inside a longer one.",
+			},
+		},
+		required: ["id", "quotes"],
 		additionalProperties: false,
 	},
 	annotations: {
@@ -399,6 +437,7 @@ export const TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
 	LIST_READLIST_ARTICLES_TOOL,
 	GET_ARTICLE_TOOL,
 	GET_ARTICLE_CONTENT_TOOL,
+	FIND_QUOTES_TOOL,
 	CREATE_READLIST_TOOL,
 	ADD_TO_READLIST_TOOL,
 	MARK_AS_READ_TOOL,

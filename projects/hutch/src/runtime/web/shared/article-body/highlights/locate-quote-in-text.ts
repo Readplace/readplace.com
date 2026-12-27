@@ -1,6 +1,6 @@
 import { locateQuote, type QuoteLocation } from "@packages/domain/article";
 import { collectTextChunks, normaliseText } from "@packages/domain/article/highlight";
-import { parseFragmentRoot } from "../parse-fragment-root";
+import { parseHTML } from "linkedom";
 
 function hasVisibleText(value: string): boolean {
 	return normaliseText([{ text: value, blockBoundaryBefore: false }]).text.trim() !== "";
@@ -9,8 +9,8 @@ function hasVisibleText(value: string): boolean {
 const NOT_FOUND: QuoteLocation = { status: "not-found" };
 
 function decodedFragmentText(fragment: string): string {
-	const root = parseFragmentRoot(fragment);
-	return normaliseText(collectTextChunks<Node>(root)).text;
+	const { document } = parseHTML(`<!DOCTYPE html><html><body>${fragment}</body></html>`);
+	return normaliseText(collectTextChunks<Node>(document.body)).text;
 }
 
 export function locateQuoteInText(params: { text: string; quote: string; textBefore?: string }): QuoteLocation {

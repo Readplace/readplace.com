@@ -10,6 +10,8 @@ import {
 	CreateHighlightArgs,
 	CREATE_HIGHLIGHT_TOOL,
 	DELETE_ARTICLE_LEGACY_NAME,
+	FIND_QUOTES_TOOL,
+	FindQuotesArgs,
 	LIST_HIGHLIGHTS_TOOL,
 	LIST_READLISTS_TOOL,
 	LIST_READLIST_ARTICLES_LEGACY_NAME,
@@ -39,6 +41,7 @@ describe("MCP tool definitions", () => {
 			"list_readlist_articles",
 			"get_article",
 			"get_article_content",
+			"find_quotes",
 			"create_readlist",
 			"add_to_readlist",
 			"mark_as_read",
@@ -92,6 +95,7 @@ describe("MCP tool definitions", () => {
 			LIST_READLIST_ARTICLES_TOOL,
 			GET_ARTICLE_TOOL,
 			GET_ARTICLE_CONTENT_TOOL,
+			FIND_QUOTES_TOOL,
 		]) {
 			expect(tool.annotations).toMatchObject({
 				readOnlyHint: true,
@@ -305,6 +309,9 @@ describe("MCP tool definitions", () => {
 			).not.toHaveProperty("userId");
 			expect(
 				CreateHighlightArgs.parse({ id: "abc", quote: "a passage", userId: "victim" }),
+			).not.toHaveProperty("userId");
+			expect(
+				FindQuotesArgs.parse({ id: "abc", quotes: ["a passage"], userId: "victim" }),
 			).not.toHaveProperty("userId");
 		});
 	});

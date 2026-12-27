@@ -187,6 +187,22 @@ export type CreateHighlightResult =
 	| { readonly status: "conflict" }
 	| { readonly status: "access_denied"; readonly message: string };
 
+export type QuoteInSavedText =
+	| { readonly status: "found"; readonly passage: string; readonly matches: number }
+	| { readonly status: "not_found" };
+
+export type FindQuotesResult =
+	| { readonly status: "not_found" }
+	| { readonly status: "not_an_article" }
+	| { readonly status: MissingTextStatus }
+	| {
+			readonly status: "ready";
+			readonly articleId: string;
+			readonly readlist: ReadlistSlug;
+			readonly title: string;
+			readonly quotes: readonly QuoteInSavedText[];
+		};
+
 export interface ListReadlistResult {
 	readonly total: number;
 	readonly page: number;
@@ -272,6 +288,11 @@ export interface McpServerDeps {
 		note?: string;
 		textBefore?: string;
 	}) => Promise<CreateHighlightResult>;
+	findQuotes: (params: {
+		userId: AuthenticatedUserId;
+		id: string;
+		quotes: readonly string[];
+	}) => Promise<FindQuotesResult>;
 	resolveToolAccess: (userId: AuthenticatedUserId) => Promise<ToolAccess>;
 	claimRateLimitUnits: ClaimRateLimitUnits;
 	mcpCallRule: RateLimitRule;

@@ -921,6 +921,7 @@ export function createApp(dependencies: AppDependencies): Express {
 		resolveOwnedArticle,
 		readArticleContent: deps.readArticleContent,
 		readCanonicalSnapshot: deps.readCanonicalSnapshot,
+		findArticleCrawlStatus: deps.findArticleCrawlStatus,
 		listArticleHighlights: deps.listArticleHighlights,
 		createHighlight: createReaderHighlight,
 		appOrigin,
