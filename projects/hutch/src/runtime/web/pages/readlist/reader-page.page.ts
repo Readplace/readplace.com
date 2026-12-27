@@ -632,7 +632,8 @@ export function initReaderPageRoutes(deps: Pick<
 		} = resolved;
 		const { highlightRows, section } = resolved;
 		const bodyBytes = Buffer.byteLength(state.content ?? "");
-		if (!isNativeSurface(req) && ownedArticle.metadata.wordCount >= BOOK_MINIMUM_WORDS) {
+		const isBook = ownedArticle.metadata.wordCount >= BOOK_MINIMUM_WORDS;
+		if (!isNativeSurface(req) && isBook) {
 			res.vary(OFFLINE_REQUEST_HEADER);
 			res.vary(CONTINUE_BOOK_HEADER);
 		}
@@ -739,6 +740,7 @@ export function initReaderPageRoutes(deps: Pick<
 				markStatusConfirmReadlists: readlistFiling.markStatusConfirmReadlists,
 				readerNotice,
 				epubDownloadHref: epubHrefFor(req, ownedArticle, state.content),
+				crawlVersions: isBook ? state.crawlVersions : undefined,
 				epubSend,
 				sendNoticeHtml,
 				issueLinks,

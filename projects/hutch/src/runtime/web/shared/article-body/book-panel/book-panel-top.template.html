@@ -1,0 +1,7 @@
+<template data-book-panel-part>
+            <button class="book-panel__dismiss popover__backdrop-dismiss" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" tabindex="-1" aria-label="{{t "articleBody.bookPanel.close"}}"></button>
+            <header class="book-panel__header">
+              <h2 class="book-panel__title" id="{{popoverId}}-title">{{t "articleBody.bookPanel.title"}}</h2>
+              <button class="book-panel__close" type="button" popovertarget="{{popoverId}}" popovertargetaction="hide" autofocus aria-label="{{t "articleBody.bookPanel.close"}}" data-test-action="book-panel-close">{{icon "x"}}</button>
+            </header>
+          </template>

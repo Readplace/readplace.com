@@ -20,6 +20,7 @@ import { render, renderIllustration, toRelativeOrDate, withInternalTracking } fr
 import type { PageBody } from "@packages/web-shell";
 
 import { renderArticleBody, renderArticleRail } from "../../shared/article-body/article-body.component";
+import { bookPanelFor } from "../../shared/article-body/book-panel/book-panel.component";
 import {
 	highlightsRailRowsFromStates,
 	storedHighlightsRailRows,
@@ -343,6 +344,10 @@ export function ReaderPage(
 		epubSend: options.epubSend,
 	});
 	const picker = options.readlistFiling.picker;
+	const bookPanel = bookPanelFor({
+		wordCount: article.metadata.wordCount,
+		reportOffered: reportViewUrl !== undefined,
+	});
 	const actions = options.renderActions({
 		actionBtns: {
 			backLink: options.backLink,
@@ -353,6 +358,7 @@ export function ReaderPage(
 				deleteItemsHtml: renderDeleteMenuItems(options.deletion),
 				listen: options.offersListen ? { articleId } : undefined,
 			},
+			bookPanel,
 		},
 	});
 	const pastReadsInput: PastReadsSectionInput = {
@@ -500,6 +506,7 @@ export function ReaderPage(
 		innerContent,
 		railLandmark,
 		railHtml,
+		bookPanel,
 		nextRead,
 		exitConfirmHtml,
 		markStatusConfirmHtml,

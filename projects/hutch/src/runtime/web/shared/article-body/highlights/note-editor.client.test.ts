@@ -36,6 +36,8 @@ interface Harness {
 	scrolls: number[];
 	frames: number;
 	autoOpen: boolean;
+	bookPanel: Element | null;
+	panelScrolls: number[];
 	chromeBottom: number;
 	viewport: {
 		width: number;
@@ -65,6 +67,8 @@ function harness(): Harness {
 		scrolls: [],
 		frames: 0,
 		autoOpen: false,
+		bookPanel: null,
+		panelScrolls: [],
 		chromeBottom: 64,
 		viewport: { width: 1440, height: 900, offsetLeft: 0, offsetTop: 0 },
 		rects: new Map(),
@@ -123,6 +127,7 @@ function harness(): Harness {
 			h.rects.get(range === createRange ? doc : range.startContainer) ?? [],
 		hidePopover: (panel) => h.log.push(`hide ${panel.id}`),
 		isAutoPopoverOpen: () => h.autoOpen,
+		openBookPanel: () => h.bookPanel,
 		paintDraft: (range) =>
 			h.log.push(range === createRange ? "paint create" : "paint other"),
 		clearDraft: () => h.log.push("clear"),
@@ -416,6 +421,106 @@ describe("initNoteEditors", () => {
 				frames: 0,
 				open: false,
 			});
+		});
+	});
+
+	it("closes a rail note whose quote left the page when the rail became a closed panel", () => {
+		const h = harness();
+		h.rects.set(markOf(h, FIRST), []);
+		openEdit(h, { id: FIRST, from: "rail" });
+		h.rects.set(quoteOf(h, FIRST), []);
+
+		h.doc.dispatchEvent(new h.window.Event("htmx:afterSettle"));
+
+		expect(h.log.filter((line) => line.startsWith("hide"))).toEqual([`hide note-highlight-${FIRST}`]);
+	});
+
+	describe("from the open book panel", () => {
+		const PHONE = { width: 390, height: 844, offsetLeft: 0, offsetTop: 0 };
+		const PANEL = { top: 0, bottom: 844, left: 0, width: 390 };
+		const HEADER = { top: 0, bottom: 73, left: 0, width: 390 };
+
+		function withBookPanel(): Harness {
+			const h = harness();
+			h.viewport = PHONE;
+			const panel = h.doc.createElement("div");
+			const header = h.doc.createElement("header");
+			header.className = "book-panel__header";
+			panel.append(header);
+			Object.assign(panel, {
+				getBoundingClientRect: () => PANEL,
+				scrollBy: (options: { top: number }) => h.panelScrolls.push(options.top),
+			});
+			Object.assign(header, { getBoundingClientRect: () => HEADER });
+			element(h, "main").append(panel);
+			h.bookPanel = panel;
+			return h;
+		}
+
+		it("keeps clear of the quote under the panel's header and scrolls the panel, never the book", () => {
+			const h = withBookPanel();
+			const quote = { top: 30, bottom: 60, left: 40, width: 300 };
+			h.rects.set(markOf(h, FIRST), [ON_SCREEN_MARK]);
+			h.rects.set(quoteOf(h, FIRST), [quote]);
+
+			openEdit(h, { id: FIRST, from: "rail" });
+
+			const placement = placeNoteEditor({
+				rects: [quote],
+				editor: EDITOR_SIZE,
+				viewport: PHONE,
+				topInset: HEADER.bottom,
+				column: PANEL,
+				chrome: [],
+				trigger: { reason: "open" },
+			});
+			expect(placed(panelOf(h, FIRST))).toEqual(styleOf(placement));
+			expect({ panel: h.panelScrolls, book: h.scrolls }).toEqual({ panel: [quote.top - HEADER.bottom], book: [] });
+		});
+
+		it("gives the panel a screen of room, so a short list can still lift its last quote above the keyboard", () => {
+			const h = withBookPanel();
+
+			openEdit(h, { id: FIRST, from: "rail" });
+
+			expect(sheetSpace(h)).toBe("844px");
+		});
+
+		it("asks to be placed again when the panel scrolls, and not when anything else in it does", () => {
+			const h = withBookPanel();
+			openEdit(h, { id: FIRST, from: "rail" });
+			assert(h.bookPanel, "the book panel is open");
+			const frames = [h.frames];
+
+			quoteOf(h, FIRST).dispatchEvent(new h.window.Event("scroll"));
+			frames.push(h.frames);
+			h.bookPanel.dispatchEvent(new h.window.Event("scroll"));
+			frames.push(h.frames);
+
+			expect(frames).toEqual([1, 1, 2]);
+		});
+
+		it("Escape closes the note and leaves the panel open", () => {
+			const h = withBookPanel();
+			openEdit(h, { id: FIRST, from: "rail" });
+			const escapeKey = new h.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+
+			h.doc.body.dispatchEvent(escapeKey);
+
+			expect({ hidden: h.log.filter((line) => line.startsWith("hide")), prevented: escapeKey.defaultPrevented }).toEqual({
+				hidden: [`hide note-highlight-${FIRST}`],
+				prevented: true,
+			});
+		});
+
+		it("closes the note with the panel that opened it", () => {
+			const h = withBookPanel();
+			openEdit(h, { id: FIRST, from: "rail" });
+			assert(h.bookPanel, "the book panel is open");
+
+			toggle(h, { panel: h.bookPanel, type: "toggle", newState: "closed" });
+
+			expect(h.log.filter((line) => line.startsWith("hide"))).toEqual([`hide note-highlight-${FIRST}`]);
 		});
 	});
 

@@ -9,6 +9,7 @@ const RAIL_SELECTOR = ".highlights-rail";
 const ROW_SELECTOR = "[data-highlight-row]";
 const QUOTE_SELECTOR = "blockquote";
 const COLUMN_SELECTOR = ".article-body__content";
+const PANEL_HEADER_SELECTOR = ".book-panel__header";
 const CHROME_SELECTORS = [RAIL_SELECTOR, ".reading-layout__top"];
 
 type NoteEditorTrigger = Parameters<typeof placeNoteEditor>[0]["trigger"];
@@ -32,6 +33,7 @@ interface NoteEditorDeps {
 	rectsOf: (range: Range) => readonly PassageRect[];
 	hidePopover: (panel: Element) => void;
 	isAutoPopoverOpen: () => boolean;
+	openBookPanel: () => Element | null;
 	paintDraft: (range: Range) => void;
 	clearDraft: () => void;
 	chromeBottom: () => number;
@@ -52,6 +54,7 @@ export interface NoteEditors {
 interface OpenEditor {
 	panel: HTMLElement;
 	drafted: boolean;
+	bookPanel: Element | null;
 	passage: () => PassageRect[];
 	height: number;
 	next: NoteEditorTrigger;
@@ -111,16 +114,46 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 		open = editor;
 	};
 
+	const surfaceOf = (bookPanel: Element | null) => {
+		if (bookPanel !== null) {
+			const header = bookPanel.querySelector(PANEL_HEADER_SELECTOR);
+			assert(header, "the book panel opens under its header");
+			const column = boxOf(bookPanel);
+			return {
+				scroller: bookPanel,
+				topInset: boxOf(header).bottom,
+				column,
+				chrome: [],
+				scrollSpace: `${column.bottom - column.top}px`,
+			};
+		}
+		const column = document.querySelector(COLUMN_SELECTOR);
+		assert(column, "a note editor opens over an article column");
+		return {
+			scroller: window,
+			topInset: deps.chromeBottom(),
+			column: boxOf(column),
+			chrome: CHROME_SELECTORS.flatMap((selector) =>
+				[...document.querySelectorAll(selector)].map(boxOf),
+			),
+			scrollSpace: undefined,
+		};
+	};
+
 	const place = (editor: OpenEditor, trigger: NoteEditorTrigger): void => {
 		const { panel } = editor;
+		const rects = editor.passage();
+		if (rects.length === 0) {
+			deps.hidePopover(panel);
+			return;
+		}
 		const viewport = window.visualViewport;
 		panel.style.width = "";
 		panel.style.maxHeight = "";
 		const size = panel.getBoundingClientRect();
-		const column = document.querySelector(COLUMN_SELECTOR);
-		assert(column, "a note editor opens over an article column");
+		const surface = surfaceOf(editor.bookPanel);
 		const placement = placeNoteEditor({
-			rects: editor.passage(),
+			rects,
 			editor: { width: size.width, height: size.height },
 			viewport: {
 				width: viewport.width,
@@ -128,11 +161,9 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 				offsetLeft: viewport.offsetLeft,
 				offsetTop: viewport.offsetTop,
 			},
-			topInset: deps.chromeBottom(),
-			column: boxOf(column),
-			chrome: CHROME_SELECTORS.flatMap((selector) =>
-				[...document.querySelectorAll(selector)].map(boxOf),
-			),
+			topInset: surface.topInset,
+			column: surface.column,
+			chrome: surface.chrome,
 			trigger,
 		});
 		panel.style.top = `${placement.top}px`;
@@ -143,8 +174,8 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 		panel.style.margin = "0px";
 		panel.style.maxHeight =
 			placement.maxHeight === undefined ? "" : `${placement.maxHeight}px`;
-		root.style.setProperty(SHEET_SPACE_PROPERTY, `${placement.bottomSpace}px`);
-		if (placement.scrollBy !== 0) window.scrollBy({ top: placement.scrollBy });
+		root.style.setProperty(SHEET_SPACE_PROPERTY, surface.scrollSpace ?? `${placement.bottomSpace}px`);
+		if (placement.scrollBy !== 0) surface.scroller.scrollBy({ top: placement.scrollBy });
 		editor.next = { reason: "scroll", mode: placement.mode };
 		editor.height = viewport.height;
 	};
@@ -154,13 +185,14 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 			`.${ARTICLE_HIGHLIGHT_CLASS}[data-highlight-id="${id}"]`,
 		);
 
-	const editPassage = (row: Element): (() => PassageRect[]) => {
+	const editPassage = (input: { row: Element; bookPanel: Element | null }): (() => PassageRect[]) => {
+		const { row, bookPanel } = input;
 		const id = row.getAttribute("data-highlight-row");
 		const marks = (): PassageRect[] => rectsOfContents(marksOf(id));
 		if (!openedFromRail) return marks;
 		const quote = (): PassageRect[] =>
 			rectsOfContents(row.querySelectorAll(QUOTE_SELECTOR));
-		if (!onScreen(marks())) return quote;
+		if (bookPanel !== null || !onScreen(marks())) return quote;
 		if (!onScreen(quote())) return marks;
 		return () => [...marks(), ...quote()];
 	};
@@ -189,8 +221,9 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 				.querySelector(`${RAIL_SELECTOR} [popovertarget="${target.id}"]`)
 				?.closest(ROW_SELECTOR);
 			const highlightId = target.id.slice(EDIT_EDITOR_ID_PREFIX.length);
+			const bookPanel = openedFromRail ? deps.openBookPanel() : null;
 			const passage = row
-				? editPassage(row)
+				? editPassage({ row, bookPanel })
 				: marksOf(highlightId).length > 0
 					? () => rectsOfContents(marksOf(highlightId))
 					: undefined;
@@ -198,6 +231,7 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 			take({
 				panel,
 				drafted: false,
+				bookPanel,
 				passage,
 				height: 0,
 				next: { reason: "open" },
@@ -210,12 +244,18 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 	document.addEventListener(
 		"toggle",
 		(event) => {
-			if (
-				Reflect.get(event, "newState") === "closed" &&
-				open !== undefined &&
-				event.target === open.panel
-			)
-				forget();
+			if (Reflect.get(event, "newState") !== "closed" || open === undefined)
+				return;
+			if (event.target === open.bookPanel) deps.hidePopover(open.panel);
+			if (event.target === open.panel) forget();
+		},
+		true,
+	);
+
+	document.addEventListener(
+		"scroll",
+		(event) => {
+			if (open !== undefined && event.target === open.bookPanel) deps.requestReposition();
 		},
 		true,
 	);
@@ -224,7 +264,9 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 		if (event.key !== "Escape" || event.isComposing || deps.isAutoPopoverOpen())
 			return;
 		const editor = tracked();
-		if (editor !== undefined) deps.hidePopover(editor.panel);
+		if (editor === undefined) return;
+		if (editor.bookPanel !== null) event.preventDefault();
+		deps.hidePopover(editor.panel);
 	});
 
 	document.addEventListener("htmx:afterSettle", () => {
@@ -248,6 +290,7 @@ export function initNoteEditors(deps: NoteEditorDeps): NoteEditors {
 			const editor: OpenEditor = {
 				panel,
 				drafted: true,
+				bookPanel: null,
 				passage: () => [...deps.rectsOf(range)],
 				height: 0,
 				next: { reason: "open" },

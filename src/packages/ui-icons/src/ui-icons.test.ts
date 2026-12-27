@@ -90,6 +90,7 @@ const STROKE_NAMES: readonly IconName[] = [
 	"folder",
 	"folder-input",
 	"headphones",
+	"highlighter",
 	"inbox",
 	"info",
 	"link",

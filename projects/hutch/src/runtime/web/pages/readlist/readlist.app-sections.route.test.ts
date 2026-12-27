@@ -81,6 +81,7 @@ async function openBook(input: { content: string; wordCount: number; prepared: b
 	});
 	await opened.articleStore.writeContent({ url: BOOK_URL, content: input.content });
 	await opened.articleCrawl.markCrawlReady({ url: BOOK_URL });
+	await opened.articleStore.setCrawlVersions({ url: BOOK_URL, versions: [{ crawledAtMinute: "2026-12-01T01:02Z" }] });
 	counts.whole = 0;
 	activity.splice(0);
 	const viewedAt = async () => (await opened.articleStore.findArticleById(ReaderArticleHashId.from(BOOK_URL), user.userId))?.viewedAt;
@@ -323,4 +324,40 @@ describe("The apps open a huge book one section at a time", () => {
 			.toEqual([{ section: "1", chapters: ["Chapter 1"] }, { section: "1", chapters: ["Chapter 1"] }]);
 		expect(chapterHeadings(doc(offline.text))).toEqual(ALL_CHAPTERS);
 	}, 60000);
+});
+
+describe("The highlights and article history panel of a book", () => {
+	function panelOn(page: Document) {
+		const layout = page.querySelector(".reading-layout");
+		const rail = page.querySelector("[data-test-reader-rail]");
+		assert(layout && rail, "the reader must render its rail");
+		return {
+			book: layout.classList.contains("reading-layout--book"),
+			panel: rail.getAttribute("data-book-panel"),
+			parts: rail.querySelectorAll("template[data-book-panel-part]").length,
+			buttons: page.querySelectorAll('[data-test-action="book-panel-open"]').length,
+			history: page.querySelectorAll("[data-test-article-history]").length,
+			removals: page.querySelectorAll("[data-test-article-history-remove]").length,
+		};
+	}
+	const PANELLED = { book: true, panel: "book-panel", parts: 2, buttons: 1, history: 1, removals: 0 };
+	const PLAIN = { book: false, panel: null, parts: 0, buttons: 0, history: 0, removals: 0 };
+
+	it.each(["ios", "android"])("reaches the %s app with its history and no removal controls", async (platform) => {
+		const { agent, articleId } = await openBook({ content: "<p>One short chapter.</p>", wordCount: 100_000, prepared: true });
+
+		expect(panelOn(doc((await agent.get(appPath({ articleId, platform })).expect(200)).text))).toEqual(PANELLED);
+	});
+
+	it("is on the web reader of a book", async () => {
+		const { agent, articleId } = await openBook({ content: "<p>One short chapter.</p>", wordCount: 100_000, prepared: true });
+
+		expect(panelOn(doc((await agent.get(readerPath(articleId)).expect(200)).text))).toMatchObject({ book: true, parts: 2, buttons: 1, history: 1 });
+	});
+
+	it("leaves a shorter article in the app as it was", async () => {
+		const { agent, articleId } = await openBook({ content: "<p>One short chapter.</p>", wordCount: 99_999, prepared: true });
+
+		expect(panelOn(doc((await agent.get(appPath({ articleId, platform: "ios" })).expect(200)).text))).toEqual(PLAIN);
+	});
 });

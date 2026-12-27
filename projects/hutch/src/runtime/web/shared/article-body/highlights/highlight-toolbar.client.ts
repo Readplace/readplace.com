@@ -78,6 +78,7 @@ interface HighlightToolbarDeps {
 	sendBeacon: (url: string) => void;
 	share: ((data: WebShareData) => Promise<void>) | undefined;
 	isAutoPopoverOpen: () => boolean;
+	openBookPanel: () => Element | null;
 	paintDraft: (range: Range) => void;
 	clearDraft: () => void;
 	paintPending: (range: Range) => boolean;
@@ -405,6 +406,7 @@ export function initHighlightToolbar(deps: HighlightToolbarDeps): void {
 		rectsOf: deps.rectsOf,
 		hidePopover: deps.hidePopover,
 		isAutoPopoverOpen: deps.isAutoPopoverOpen,
+		openBookPanel: deps.openBookPanel,
 		paintDraft: deps.paintDraft,
 		clearDraft: deps.clearDraft,
 		chromeBottom: deps.chromeBottom,

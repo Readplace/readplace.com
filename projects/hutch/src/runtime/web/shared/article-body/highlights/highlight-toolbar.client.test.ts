@@ -233,6 +233,7 @@ function harness(bodyHtml: string = mainHtml()): Harness {
 		sendBeacon: (url) => h.beacons.push(url),
 		share: undefined,
 		isAutoPopoverOpen: () => false,
+		openBookPanel: () => null,
 		paintDraft: () => h.order.push("paint"),
 		clearDraft: () => h.order.push("clear"),
 		paintPending: (range) => {

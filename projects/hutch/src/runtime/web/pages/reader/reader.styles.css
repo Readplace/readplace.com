@@ -55,3 +55,35 @@
 .page-reader--chromeless .reading-layout__top {
   display: none;
 }
+
+@supports selector(:popover-open) {
+  @media (max-width: 1023px) {
+    html:has(> body.page-reader--chromeless .reading-layout--book),
+    html:has(> body.page-distraction-free .reading-layout--book):not(:has(.reader-player)) {
+      scroll-padding-top: calc(var(--banner-area-height, 52px) + 72px);
+    }
+
+    body:not(.page-reader--chromeless) .reader:has(.reading-layout--book) {
+      overflow-x: clip;
+    }
+
+    body:not(.page-reader--chromeless) .reader:not(:has(> .reader-player)) > .reading-layout--book .article-body__toolbar {
+      position: sticky;
+      top: var(--banner-area-height, 52px);
+      z-index: 12;
+      margin: -16px 0 24px;
+      padding: 16px 0 8px;
+      background: var(--muted);
+      isolation: isolate;
+    }
+
+    body:not(.page-reader--chromeless) .reader:not(:has(> .reader-player)) > .reading-layout--book .article-body__toolbar::before {
+      content: "";
+      position: absolute;
+      inset: 0 -100vmax;
+      z-index: -1;
+      background: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+  }
+}
