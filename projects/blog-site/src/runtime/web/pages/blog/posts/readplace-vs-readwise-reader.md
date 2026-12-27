@@ -5,7 +5,7 @@ excerpt: "Readwise's full plan costs $119.88 a year and does more, so the questi
 tldr: "Readwise Reader ($119.88/year with Highlights) has the deeper feature set: Ghostreader AI, highlight sync to Obsidian/Notion/Logseq, RSS, a newsletter inbox, PDF and EPUB uploads, YouTube transcripts, podcasts, and listening. Readplace is simpler, with AI TL;DR summaries, OCR for scanned PDFs, an address per newsletter, EPUB download and upload, transcripts of uploaded audio and video, Australian hosting, and source-available code. Pick Readwise if you need highlighting that syncs into a note-taking tool, RSS, YouTube transcripts, or listening. Pick Readplace if you want AI summaries and privacy at a lower price."
 slug: "readplace-vs-readwise-reader"
 date: "2026-04-06"
-lastModified: "2026-12-25"
+lastModified: "2026-12-27"
 author: "Fayner Brack"
 keywords: "readplace vs readwise, read it later app, read it later AI"
 ---
@@ -84,7 +84,7 @@ Readplace highlights in one colour, with a note on each. Its Obsidian plugin cop
 
 Readwise Reader includes a full RSS reader. You subscribe to feeds and new posts land next to your saved articles, so one app holds both your feeds and your reading list.
 
-Readplace has no RSS, and it may stay that way, because I'd rather do a few things well than bolt on features that pull attention away from the reading itself. If RSS is part of your daily habit, Readwise has it and Readplace doesn't.
+Readplace doesn't follow RSS feeds, and it may stay that way, because I'd rather do a few things well than bolt on features that pull attention away from the reading itself. If following feeds is part of your daily habit, Readwise does it and Readplace doesn't.
 
 ## Newsletter Inbox
 
@@ -139,7 +139,7 @@ Fewer features also means less to learn and less to get in your way. If you want
 
 ## Where the gap stands
 
-Readwise Reader does more than Readplace on most rows of the table above. Full highlight sync, RSS, YouTube transcripts, podcast subscriptions and listening all live in Reader and not in Readplace.
+Readwise Reader does more than Readplace on most rows of the table above. Full highlight sync, RSS subscriptions, YouTube transcripts, podcast subscriptions and listening all live in Reader and not in Readplace.
 
 Readplace covers a narrower job. It saves articles, PDFs and newsletter links, puts a TL;DR on top of each, and keeps them readable if the subscription ends.
 
