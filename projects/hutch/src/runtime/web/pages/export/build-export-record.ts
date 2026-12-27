@@ -64,7 +64,7 @@ export function toExportRemovedArticle(params: {
 }
 
 export interface ExportEnvelope {
-	account: { kindleAddress: string | null };
+	account: { kindleAddress: string | null; weeklyBook: { on: boolean; lastSentAt: string | null } };
 	bulkArticles?: Record<string, unknown>[];
 	engagement: EngagementState;
 	starterPack?: StarterPack;

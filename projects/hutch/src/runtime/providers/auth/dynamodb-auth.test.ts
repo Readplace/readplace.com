@@ -7,8 +7,8 @@ import {
 } from "@packages/storage-client";
 import { HomeReadlistSlugSchema, ReadlistSlugSchema } from "@packages/domain/readlist";
 import { OAuthClientIdSchema, OAuthGrantIdSchema } from "@packages/domain/oauth";
-import { AppearancePreferenceSchema, DisplayNameSchema, KindleAddressSchema, UserIdSchema, hashPassword } from "@packages/domain/user";
-import { initDynamoDbAuth, initDynamoDbUserContact } from "./dynamodb-auth";
+import { AccountEmailSchema, AppearancePreferenceSchema, DisplayNameSchema, KindleAddressSchema, UserIdSchema, hashPassword } from "@packages/domain/user";
+import { initDynamoDbAuth, initDynamoDbUserContact, initDynamoDbWeeklyBook } from "./dynamodb-auth";
 
 /** Fake that honours the GetCommand projection so a row with fields missing from it round-trips as real DynamoDB would. */
 function createFakeClient(
@@ -284,6 +284,27 @@ describe("initDynamoDbAuth", () => {
 			expect(recipient?.kindleAddress).toBe("reader@kindle.com");
 			const get = commands.find((c) => c.name === "GetCommand");
 			expect(Object.values(z.record(z.string(), z.string()).parse(get?.input.ExpressionAttributeNames))).toContain("kindleAddress");
+		});
+
+		it("reads the weekly book switch and last sent time so the export carries them", async () => {
+			const { client, commands } = createRecipientFakeClient({
+				indexed: { email: "user@example.com", userId: "abc123" },
+				byEmail: {
+					email: "user@example.com",
+					userId: "abc123",
+					weeklyBook: "on",
+					weeklyBookSentAt: "2026-12-20T00:00:00.000Z",
+				},
+			});
+
+			const recipient = await initAuth(client).findExportRecipient(USER);
+
+			expect(recipient?.weeklyBook).toBe("on");
+			expect(recipient?.weeklyBookSentAt).toBe("2026-12-20T00:00:00.000Z");
+			const get = commands.find((c) => c.name === "GetCommand");
+			expect(Object.values(z.record(z.string(), z.string()).parse(get?.input.ExpressionAttributeNames))).toEqual(
+				expect.arrayContaining(["weeklyBook", "weeklyBookSentAt"]),
+			);
 		});
 
 		it("reads the reader's stored language so the export email is written in it", async () => {
@@ -639,7 +660,7 @@ describe("initDynamoDbAuth", () => {
 			});
 		});
 
-		it("removes the address when the reader removes it", async () => {
+		it("removes the address, the switch and any claimed book together", async () => {
 			const { client, commands } = createQueryFakeClient({
 				row: { email: "user@example.com", userId: "abc123" },
 			});
@@ -650,7 +671,7 @@ describe("initDynamoDbAuth", () => {
 			expect(update?.input).toStrictEqual({
 				TableName: "users",
 				Key: { email: "user@example.com" },
-				UpdateExpression: "REMOVE kindleAddress",
+				UpdateExpression: "REMOVE kindleAddress, weeklyBook, weeklyBookIssue",
 				ConditionExpression: "attribute_exists(email)",
 			});
 		});
@@ -2347,5 +2368,236 @@ describe("initDynamoDbUserContact", () => {
 		const { client } = createQueryFakeClient({});
 
 		expect(await initUserContact(client).findUserContactByUserId(USER)).toBeNull();
+	});
+});
+
+describe("initDynamoDbWeeklyBook", () => {
+	const INDEXED = { email: "user@example.com", userId: "abc123" };
+	const EMAIL = AccountEmailSchema.parse("user@example.com");
+	const KINDLE = KindleAddressSchema.parse("reader@kindle.com");
+	const DUE_AT = "2026-12-20T00:00:00.000Z";
+	const AT = new Date("2026-12-20T01:00:00.000Z");
+	const NEXT = new Date("2026-12-27T00:30:00.000Z");
+
+	const initWeeklyBook = (client: DynamoDBDocumentClient) => initDynamoDbWeeklyBook({ client, usersTableName: "users" });
+
+	function createWeeklyBookFakeClient(opts: {
+		indexed?: Record<string, unknown>;
+		byEmail?: Record<string, unknown>;
+		conditionFails?: boolean;
+	}): { client: DynamoDBDocumentClient; commands: CapturedCommand[] } {
+		const commands: CapturedCommand[] = [];
+		const client = {
+			send: (async (command: { constructor: { name: string }; input: Record<string, unknown> }) => {
+				const name = command.constructor.name;
+				commands.push({ name, input: command.input });
+				if (name === "QueryCommand") return { Items: opts.indexed ? [opts.indexed] : [], Count: 1 };
+				if (name === "GetCommand") return { Item: opts.byEmail };
+				if (opts.conditionFails) {
+					throw new ConditionalCheckFailedException({ message: "condition failed", $metadata: {} });
+				}
+				return {};
+			}) as DynamoDBDocumentClient["send"],
+		};
+		return { client: client as typeof client & DynamoDBDocumentClient, commands };
+	}
+
+	it("turns the book on only for a live, verified reader with an address, and keeps an existing due time", async () => {
+		const { client, commands } = createWeeklyBookFakeClient({ indexed: INDEXED });
+
+		expect(await initWeeklyBook(client).setWeeklyBook({ userId: USER, on: true, at: AT })).toBe("saved");
+
+		expect(commands.find((c) => c.name === "UpdateCommand")?.input).toStrictEqual({
+			TableName: "users",
+			Key: { email: "user@example.com" },
+			UpdateExpression: "SET weeklyBook = :on, weeklyBookDueAt = if_not_exists(weeklyBookDueAt, :at)",
+			ConditionExpression:
+				"attribute_exists(kindleAddress) AND emailVerified = :verified AND attribute_not_exists(deletedAt)",
+			ExpressionAttributeValues: { ":on": "on", ":at": "2026-12-20T01:00:00.000Z", ":verified": true },
+		});
+	});
+
+	it("turns the book off and drops a claimed book, keeping the due and sent times", async () => {
+		const { client, commands } = createWeeklyBookFakeClient({ indexed: INDEXED });
+
+		expect(await initWeeklyBook(client).setWeeklyBook({ userId: USER, on: false, at: AT })).toBe("saved");
+
+		expect(commands.find((c) => c.name === "UpdateCommand")?.input).toStrictEqual({
+			TableName: "users",
+			Key: { email: "user@example.com" },
+			UpdateExpression: "REMOVE weeklyBook, weeklyBookIssue",
+			ConditionExpression: "attribute_exists(email)",
+		});
+	});
+
+	it("answers refused when the condition fails", async () => {
+		const { client } = createWeeklyBookFakeClient({ indexed: INDEXED, conditionFails: true });
+
+		expect(await initWeeklyBook(client).setWeeklyBook({ userId: USER, on: true, at: AT })).toBe("refused");
+	});
+
+	it("answers refused without a write when no row exists for the id", async () => {
+		const { client, commands } = createWeeklyBookFakeClient({});
+
+		expect(await initWeeklyBook(client).setWeeklyBook({ userId: USER, on: true, at: AT })).toBe("refused");
+		expect(commands.map((c) => c.name)).toEqual(["QueryCommand"]);
+	});
+
+	it("lists the due readers of every index page", async () => {
+		const { client, commands } = createPaginatedQueryFakeClient([
+			{
+				rows: [{ email: "a@example.com", userId: "reader-a", weeklyBook: "on", weeklyBookDueAt: "2026-12-19T00:00:00.000Z" }],
+				lastEvaluatedKey: { email: "a@example.com" },
+			},
+			{ rows: [{ email: "b@example.com", userId: "reader-b", weeklyBook: "on", weeklyBookDueAt: DUE_AT }] },
+		]);
+
+		expect(await initWeeklyBook(client).listDueWeeklyBooks({ dueBy: AT })).toEqual([
+			{ userId: "reader-a", dueAt: "2026-12-19T00:00:00.000Z" },
+			{ userId: "reader-b", dueAt: DUE_AT },
+		]);
+		expect(commands.map((c) => c.input.ExclusiveStartKey)).toEqual([undefined, { email: "a@example.com" }]);
+		expect(commands[0].input).toMatchObject({
+			TableName: "users",
+			IndexName: "weekly-book-index",
+			KeyConditionExpression: "weeklyBook = :on AND weeklyBookDueAt <= :dueBy",
+			ExpressionAttributeValues: { ":on": "on", ":dueBy": "2026-12-20T01:00:00.000Z" },
+		});
+	});
+
+	it("reads every weekly book field of the reader from a consistent read", async () => {
+		const issue = { dueAt: DUE_AT, claimedAt: "2026-12-20T00:10:00.000Z", urls: ["https://example.com/a"] };
+		const { client, commands } = createWeeklyBookFakeClient({
+			indexed: INDEXED,
+			byEmail: {
+				...INDEXED,
+				emailVerified: true,
+				kindleAddress: "reader@kindle.com",
+				weeklyBook: "on",
+				weeklyBookDueAt: NEXT.toISOString(),
+				weeklyBookSentAt: "2026-12-13T00:00:00.000Z",
+				weeklyBookIssue: issue,
+				deletedAt: "2026-12-21T00:00:00.000Z",
+				ageLockedAt: "2026-12-22T00:00:00.000Z",
+				locale: "en-AU",
+				systemLocale: "en-US",
+			},
+		});
+
+		expect(await initWeeklyBook(client).findWeeklyBookReader(USER)).toEqual({
+			email: "user@example.com",
+			emailVerified: true,
+			on: true,
+			kindleAddress: "reader@kindle.com",
+			dueAt: NEXT.toISOString(),
+			sentAt: "2026-12-13T00:00:00.000Z",
+			issue,
+			deletedAt: "2026-12-21T00:00:00.000Z",
+			ageLockedAt: "2026-12-22T00:00:00.000Z",
+			locale: "en-AU",
+			systemLocale: "en-US",
+		});
+		const get = commands.find((c) => c.name === "GetCommand");
+		expect(get?.input).toMatchObject({ TableName: "users", Key: { email: "user@example.com" }, ConsistentRead: true });
+		expect(
+			Object.values(z.record(z.string(), z.string()).parse(get?.input.ExpressionAttributeNames)).sort(),
+		).toEqual([
+			"ageLockedAt", "deletedAt", "email", "emailVerified", "kindleAddress", "locale", "systemLocale", "userId",
+			"weeklyBook", "weeklyBookDueAt", "weeklyBookIssue", "weeklyBookSentAt",
+		]);
+	});
+
+	it("reads no reader when the id is unknown, the row is gone, or the address belongs to another userId", async () => {
+		const unknown = createWeeklyBookFakeClient({});
+		const gone = createWeeklyBookFakeClient({ indexed: INDEXED });
+		const reassigned = createWeeklyBookFakeClient({
+			indexed: INDEXED,
+			byEmail: { email: "user@example.com", userId: "someone-else" },
+		});
+
+		for (const { client } of [unknown, gone, reassigned]) {
+			expect(await initWeeklyBook(client).findWeeklyBookReader(USER)).toBeNull();
+		}
+	});
+
+	it("claims the due week for the address the book was built for", async () => {
+		const { client, commands } = createWeeklyBookFakeClient({});
+
+		const outcome = await initWeeklyBook(client).claimWeeklyBook({
+			userId: USER,
+			email: EMAIL,
+			kindleAddress: KINDLE,
+			dueAt: DUE_AT,
+			nextDueAt: NEXT,
+			claimedAt: AT,
+			urls: ["https://example.com/a"],
+		});
+
+		expect(outcome).toBe("claimed");
+		expect(commands[0].input).toStrictEqual({
+			TableName: "users",
+			Key: { email: "user@example.com" },
+			UpdateExpression: "SET weeklyBookDueAt = :nextDueAt, weeklyBookIssue = :issue",
+			ConditionExpression:
+				"userId = :userId AND weeklyBook = :on AND weeklyBookDueAt = :dueAt AND kindleAddress = :kindleAddress AND emailVerified = :verified AND attribute_not_exists(deletedAt) AND attribute_not_exists(ageLockedAt)",
+			ExpressionAttributeValues: {
+				":nextDueAt": "2026-12-27T00:30:00.000Z",
+				":issue": { dueAt: DUE_AT, claimedAt: "2026-12-20T01:00:00.000Z", urls: ["https://example.com/a"] },
+				":userId": "abc123",
+				":on": "on",
+				":dueAt": DUE_AT,
+				":kindleAddress": "reader@kindle.com",
+				":verified": true,
+			},
+		});
+	});
+
+	it("answers lost when another run took the week or the reader changed something", async () => {
+		const { client } = createWeeklyBookFakeClient({ conditionFails: true });
+
+		const outcome = await initWeeklyBook(client).claimWeeklyBook({
+			userId: USER,
+			email: EMAIL,
+			kindleAddress: KINDLE,
+			dueAt: DUE_AT,
+			nextDueAt: NEXT,
+			claimedAt: AT,
+			urls: [],
+		});
+
+		expect(outcome).toBe("lost");
+	});
+
+	it("moves the due time on only while the book is still due then", async () => {
+		const { client, commands } = createWeeklyBookFakeClient({ conditionFails: true });
+
+		await initWeeklyBook(client).postponeWeeklyBook({ userId: USER, email: EMAIL, dueAt: DUE_AT, nextDueAt: NEXT });
+
+		expect(commands[0].input).toStrictEqual({
+			TableName: "users",
+			Key: { email: "user@example.com" },
+			UpdateExpression: "SET weeklyBookDueAt = :nextDueAt",
+			ConditionExpression: "userId = :userId AND weeklyBook = :on AND weeklyBookDueAt = :dueAt",
+			ExpressionAttributeValues: {
+				":nextDueAt": "2026-12-27T00:30:00.000Z",
+				":userId": "abc123",
+				":on": "on",
+				":dueAt": DUE_AT,
+			},
+		});
+	});
+
+	it("records the send and drops the claimed book", async () => {
+		const { client, commands } = createWeeklyBookFakeClient({});
+
+		await initWeeklyBook(client).finishWeeklyBook({ userId: USER, email: EMAIL, sentAt: AT });
+
+		expect(commands[0].input).toStrictEqual({
+			TableName: "users",
+			Key: { email: "user@example.com" },
+			UpdateExpression: "SET weeklyBookSentAt = :sentAt REMOVE weeklyBookIssue",
+			ConditionExpression: "userId = :userId",
+			ExpressionAttributeValues: { ":sentAt": "2026-12-20T01:00:00.000Z", ":userId": "abc123" },
+		});
 	});
 });

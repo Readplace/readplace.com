@@ -12,6 +12,7 @@ import {
 } from "@packages/storage-client";
 import { z } from "zod";
 import {
+	AccountEmailSchema,
 	UserIdSchema,
 	AppearancePreferenceSchema,
 	DisplayNameSchema,
@@ -28,6 +29,7 @@ import { type OAuthClientId, OAuthClientIdSchema } from "@packages/domain/oauth"
 import { SUPPORTED_LOCALES, type SupportedLocale } from "@packages/translations/locale";
 import { SESSION_TTL_SECONDS, SessionRow, initGetSessionUserId, initRecordSystemLocale, initSetUserLocale } from "@packages/web-session";
 import type {
+	ClaimWeeklyBook,
 	CloseUserAccount,
 	CountEarlyIntentionalSave,
 	CreateAppleUser,
@@ -49,11 +51,15 @@ import type {
 	FindUserByEmail,
 	FindUserContactByUserId,
 	FindUserPasswordStatus,
+	FindWeeklyBookReader,
+	FinishWeeklyBook,
 	GetSessionUserId,
+	ListDueWeeklyBooks,
 	MarkAccountDeleted,
 	MarkAgeLocked,
 	ClearAgeLock,
 	MarkEmailVerified,
+	PostponeWeeklyBook,
 	RenewSession,
 	MarkSessionEmailVerified,
 	ObserveSession,
@@ -62,6 +68,7 @@ import type {
 	SetKeepOfferDismissed,
 	SetQueueDigestOptOut,
 	SetKindleAddress,
+	SetWeeklyBook,
 	MarkSessionAdminMfaVerified,
 	SetSessionReadlistFilter,
 	SetUserAppearance,
@@ -110,6 +117,10 @@ const UserRow = z.object({
 	signupOAuthClientId: dynamoField(OAuthClientIdSchema),
 	queueDigestOptOutAt: dynamoField(z.string()),
 	kindleAddress: dynamoField(KindleAddressSchema),
+	weeklyBook: dynamoField(z.literal("on")),
+	weeklyBookDueAt: dynamoField(z.string()),
+	weeklyBookSentAt: dynamoField(z.string()),
+	weeklyBookIssue: dynamoField(z.object({ dueAt: z.string(), claimedAt: z.string(), urls: z.array(z.string()) })),
 	earlyIntentionalSaves: dynamoField(z.number()),
 	activationThresholdReachedAt: dynamoField(z.string()),
 	keepOfferDismissedAt: dynamoField(z.string()),
@@ -184,6 +195,149 @@ export function initDynamoDbUserContact(deps: {
 	return { findEmailByUserId, findUserContactByUserId };
 }
 
+export function initDynamoDbWeeklyBook(deps: {
+	client: DynamoDBDocumentClient;
+	usersTableName: string;
+}): {
+	setWeeklyBook: SetWeeklyBook;
+	listDueWeeklyBooks: ListDueWeeklyBooks;
+	findWeeklyBookReader: FindWeeklyBookReader;
+	claimWeeklyBook: ClaimWeeklyBook;
+	postponeWeeklyBook: PostponeWeeklyBook;
+	finishWeeklyBook: FinishWeeklyBook;
+} {
+	const users = defineUsersTable(deps);
+	const { findEmailByUserId } = initUserRowLookups(users);
+
+	const setWeeklyBook: SetWeeklyBook = async ({ userId, on, at }) => {
+		const email = await findEmailByUserId(userId);
+		if (email === null) return "refused";
+		const outcome = await writeIfCondition(() =>
+			users.update({
+				Key: { email },
+				...(on
+					? {
+							UpdateExpression:
+								"SET weeklyBook = :on, weeklyBookDueAt = if_not_exists(weeklyBookDueAt, :at)",
+							ConditionExpression:
+								"attribute_exists(kindleAddress) AND emailVerified = :verified AND attribute_not_exists(deletedAt)",
+							ExpressionAttributeValues: { ":on": "on", ":at": at.toISOString(), ":verified": true },
+						}
+					: {
+							UpdateExpression: "REMOVE weeklyBook, weeklyBookIssue",
+							ConditionExpression: "attribute_exists(email)",
+						}),
+			}),
+		);
+		return outcome.kind === "written" ? "saved" : "refused";
+	};
+
+	const listDueWeeklyBooks: ListDueWeeklyBooks = async ({ dueBy }) => {
+		const due: Awaited<ReturnType<ListDueWeeklyBooks>> = [];
+		await forEachQueryPage(
+			users,
+			{
+				IndexName: "weekly-book-index",
+				KeyConditionExpression: "weeklyBook = :on AND weeklyBookDueAt <= :dueBy",
+				ExpressionAttributeValues: { ":on": "on", ":dueBy": dueBy.toISOString() },
+			},
+			async (rows) => {
+				for (const row of rows) {
+					assert(row.weeklyBookDueAt, "every weekly-book-index row carries its range key");
+					due.push({ userId: row.userId, dueAt: row.weeklyBookDueAt });
+				}
+			},
+		);
+		return due;
+	};
+
+	const findWeeklyBookReader: FindWeeklyBookReader = async (userId) => {
+		const email = await findEmailByUserId(userId);
+		if (email === null) return null;
+		const row = await users.get(
+			{ email },
+			{
+				projection: [
+					"email", "userId", "emailVerified", "kindleAddress", "weeklyBook", "weeklyBookDueAt",
+					"weeklyBookSentAt", "weeklyBookIssue", "deletedAt", "ageLockedAt", "locale", "systemLocale",
+				],
+				consistentRead: true,
+			},
+		);
+		if (row === undefined || row.userId !== userId) return null;
+		return {
+			email: AccountEmailSchema.parse(row.email),
+			emailVerified: row.emailVerified === true,
+			on: row.weeklyBook === "on",
+			kindleAddress: row.kindleAddress,
+			dueAt: row.weeklyBookDueAt,
+			sentAt: row.weeklyBookSentAt,
+			issue: row.weeklyBookIssue,
+			deletedAt: row.deletedAt,
+			ageLockedAt: row.ageLockedAt,
+			locale: row.locale,
+			systemLocale: row.systemLocale,
+		};
+	};
+
+	const claimWeeklyBook: ClaimWeeklyBook = async (claim) => {
+		const outcome = await writeIfCondition(() =>
+			users.update({
+				Key: { email: claim.email },
+				UpdateExpression: "SET weeklyBookDueAt = :nextDueAt, weeklyBookIssue = :issue",
+				ConditionExpression:
+					"userId = :userId AND weeklyBook = :on AND weeklyBookDueAt = :dueAt AND kindleAddress = :kindleAddress AND emailVerified = :verified AND attribute_not_exists(deletedAt) AND attribute_not_exists(ageLockedAt)",
+				ExpressionAttributeValues: {
+					":nextDueAt": claim.nextDueAt.toISOString(),
+					":issue": { dueAt: claim.dueAt, claimedAt: claim.claimedAt.toISOString(), urls: claim.urls },
+					":userId": claim.userId,
+					":on": "on",
+					":dueAt": claim.dueAt,
+					":kindleAddress": claim.kindleAddress,
+					":verified": true,
+				},
+			}),
+		);
+		return outcome.kind === "written" ? "claimed" : "lost";
+	};
+
+	const postponeWeeklyBook: PostponeWeeklyBook = async ({ userId, email, dueAt, nextDueAt }) => {
+		await writeIfCondition(() =>
+			users.update({
+				Key: { email },
+				UpdateExpression: "SET weeklyBookDueAt = :nextDueAt",
+				ConditionExpression: "userId = :userId AND weeklyBook = :on AND weeklyBookDueAt = :dueAt",
+				ExpressionAttributeValues: {
+					":nextDueAt": nextDueAt.toISOString(),
+					":userId": userId,
+					":on": "on",
+					":dueAt": dueAt,
+				},
+			}),
+		);
+	};
+
+	const finishWeeklyBook: FinishWeeklyBook = async ({ userId, email, sentAt }) => {
+		await writeIfCondition(() =>
+			users.update({
+				Key: { email },
+				UpdateExpression: "SET weeklyBookSentAt = :sentAt REMOVE weeklyBookIssue",
+				ConditionExpression: "userId = :userId",
+				ExpressionAttributeValues: { ":sentAt": sentAt.toISOString(), ":userId": userId },
+			}),
+		);
+	};
+
+	return {
+		setWeeklyBook,
+		listDueWeeklyBooks,
+		findWeeklyBookReader,
+		claimWeeklyBook,
+		postponeWeeklyBook,
+		finishWeeklyBook,
+	};
+}
+
 export function initDynamoDbAuth(deps: {
 	client: DynamoDBDocumentClient;
 	usersTableName: string;
@@ -233,6 +387,12 @@ export function initDynamoDbAuth(deps: {
 	setUserDisplayName: SetUserDisplayName;
 	setQueueDigestOptOut: SetQueueDigestOptOut;
 	setKindleAddress: SetKindleAddress;
+	setWeeklyBook: SetWeeklyBook;
+	listDueWeeklyBooks: ListDueWeeklyBooks;
+	findWeeklyBookReader: FindWeeklyBookReader;
+	claimWeeklyBook: ClaimWeeklyBook;
+	postponeWeeklyBook: PostponeWeeklyBook;
+	finishWeeklyBook: FinishWeeklyBook;
 	markActivationThresholdReached: MarkActivationThresholdReached;
 	setKeepOfferDismissed: SetKeepOfferDismissed;
 } {
@@ -662,7 +822,7 @@ export function initDynamoDbAuth(deps: {
 		if (email === null) return null;
 		const row = await users.get(
 			{ email },
-			{ projection: ["email", "userId", "deletedAt", "exportDeliveredRequestedAt", "exportFailedRequestedAt", "kindleAddress", "locale", "systemLocale"], consistentRead: true },
+			{ projection: ["email", "userId", "deletedAt", "exportDeliveredRequestedAt", "exportFailedRequestedAt", "kindleAddress", "weeklyBook", "weeklyBookSentAt", "locale", "systemLocale"], consistentRead: true },
 		);
 		if (row === undefined || row.userId !== userId) return null;
 		return {
@@ -671,6 +831,8 @@ export function initDynamoDbAuth(deps: {
 			exportDeliveredRequestedAt: row.exportDeliveredRequestedAt,
 			exportFailedRequestedAt: row.exportFailedRequestedAt,
 			kindleAddress: row.kindleAddress,
+			weeklyBook: row.weeklyBook,
+			weeklyBookSentAt: row.weeklyBookSentAt,
 			locale: row.locale,
 			systemLocale: row.systemLocale,
 		};
@@ -873,7 +1035,7 @@ export function initDynamoDbAuth(deps: {
 		if (kindleAddress === undefined) {
 			await users.update({
 				Key: { email },
-				UpdateExpression: "REMOVE kindleAddress",
+				UpdateExpression: "REMOVE kindleAddress, weeklyBook, weeklyBookIssue",
 				ConditionExpression: "attribute_exists(email)",
 			});
 			return;
@@ -941,6 +1103,7 @@ export function initDynamoDbAuth(deps: {
 		setUserDisplayName,
 		setQueueDigestOptOut,
 		setKindleAddress,
+		...initDynamoDbWeeklyBook(deps),
 		markActivationThresholdReached,
 		setKeepOfferDismissed,
 	};
