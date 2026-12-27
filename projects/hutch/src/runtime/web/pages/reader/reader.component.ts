@@ -306,6 +306,7 @@ export function ReaderPage(
 		issueLinks?: IssueLinksSectionInput;
 		deletion: ArticleDeletion;
 		enclosure: EnclosureRead;
+		offersListen?: boolean;
 	},
 ): PageBody {
 	const articleId = article.id.value;
@@ -348,7 +349,10 @@ export function ReaderPage(
 			markReadActions,
 			readlistPicker: picker,
 			...sharing,
-			menu: { deleteItemsHtml: renderDeleteMenuItems(options.deletion) },
+			menu: {
+				deleteItemsHtml: renderDeleteMenuItems(options.deletion),
+				listen: options.offersListen ? { articleId } : undefined,
+			},
 		},
 	});
 	const pastReadsInput: PastReadsSectionInput = {

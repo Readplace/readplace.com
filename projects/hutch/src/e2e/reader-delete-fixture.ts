@@ -115,3 +115,8 @@ export async function openMenu(page: Page): Promise<void> {
 	await page.click(MENU_TOGGLE);
 	await page.waitForSelector(`${MENU}[open] ${MENU_PANEL}`);
 }
+
+export async function offerListen(page: Page): Promise<void> {
+	await page.evaluate(() => document.dispatchEvent(new Event("readplace-listen-offered")));
+	await page.waitForSelector("html[data-reader-listen-host]");
+}

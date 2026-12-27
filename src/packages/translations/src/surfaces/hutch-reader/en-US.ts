@@ -100,6 +100,7 @@ export const enUS = {
 		actions: {
 			moreOptions: "More options",
 			downloadEpub: "Download EPUB",
+			listen: "Listen",
 			share: "Share",
 			addToReadlist: "Add to readlist",
 			createReadlist: "Create a readlist",

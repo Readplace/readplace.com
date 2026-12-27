@@ -29,6 +29,9 @@
     <details class="menu article-body__more" data-test-reader-menu>
       <summary class="btn btn--neutral btn--icon article-body__more-toggle" id="reader-article-menu" data-test-action="reader-menu">{{icon "ellipsis"}}<span class="sr-only">{{t "articleBody.actions.moreOptions"}}</span></summary>
       <div class="menu__panel article-body__more-panel" data-test-reader-menu-panel>
+        {{#if menu.listen}}
+        <div class="article-body__listen-slot"><button class="menu__item" type="button" data-reader-listen data-article-id="{{menu.listen.articleId}}" data-test-action="menu-listen">{{icon "speaker"}}<span>{{t "articleBody.actions.listen"}}</span></button></div>
+        {{/if}}
         {{{menu.shareHtml}}}
         {{{menu.downloadsHtml}}}
         {{{menu.deleteItemsHtml}}}

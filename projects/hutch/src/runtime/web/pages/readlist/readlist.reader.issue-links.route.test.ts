@@ -400,7 +400,7 @@ describe("Links in this issue (GET /queue/:id/view)", () => {
 		assert.equal(panelOf(response.text).state, "absent");
 	});
 
-	function assertSharingOff(doc: Document, popovers: readonly string[]) {
+	function assertSharingOff(doc: Document, expected: { popovers: readonly string[]; panelBlocks: readonly string[] }) {
 		assert.deepEqual(
 			Array.from(doc.querySelectorAll(".article-body__actions--top > *"), (slot) => {
 				const block = slot.classList.item(0);
@@ -420,13 +420,13 @@ describe("Links in this issue (GET /queue/:id/view)", () => {
 				const block = item.classList.item(0);
 				return item.classList.contains(`${block}--hidden`) ? `${block} (hidden)` : block;
 			}),
-			["article-body__menu-slot", "article-body__menu-slot", "menu__item", "menu__item"],
+			expected.panelBlocks,
 		);
 		assert.deepEqual(
 			Array.from(doc.querySelectorAll("[data-test-confirm-popover]"), (popover) =>
 				popover.getAttribute("data-test-confirm-popover"),
 			),
-			popovers,
+			expected.popovers,
 		);
 		assert.deepEqual(
 			Array.from(
@@ -458,7 +458,10 @@ describe("Links in this issue (GET /queue/:id/view)", () => {
 
 		const doc = parse((await agent.get(`/queue/${issueId}/view`)).text);
 
-		assertSharingOff(doc, ["highlight-note", "exit-confirm", "delete", "sharing-off", "readlist-create"]);
+		assertSharingOff(doc, {
+			popovers: ["highlight-note", "exit-confirm", "delete", "sharing-off", "readlist-create"],
+			panelBlocks: ["article-body__menu-slot", "article-body__menu-slot", "menu__item", "menu__item"],
+		});
 	});
 
 	it("dims Share and the EPUB download on a private newsletter issue in the app's chromeless reader", async () => {
@@ -467,7 +470,10 @@ describe("Links in this issue (GET /queue/:id/view)", () => {
 		const doc = parse((await agent.get(`/queue/${issueId}/view?shell=app`)).text);
 
 		assert.equal(doc.body.classList.contains("page-reader--chromeless"), true);
-		assertSharingOff(doc, ["highlight-note", "exit-confirm", "delete", "sharing-off", "readlist-create"]);
+		assertSharingOff(doc, {
+			popovers: ["highlight-note", "exit-confirm", "delete", "sharing-off", "readlist-create"],
+			panelBlocks: ["article-body__listen-slot", "article-body__menu-slot", "article-body__menu-slot", "menu__item", "menu__item"],
+		});
 	});
 
 	it("swaps no EPUB download in when a reader poll for an issue settles", async () => {

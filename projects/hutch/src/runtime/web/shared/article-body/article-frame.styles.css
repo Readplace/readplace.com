@@ -359,6 +359,15 @@
   display: none;
 }
 
+.article-body__listen-slot {
+  display: none;
+}
+
+[data-reader-listen-host] .article-body__listen-slot {
+  display: flex;
+  flex-direction: column;
+}
+
 .article-body__menu-link {
   text-decoration: none;
 }
