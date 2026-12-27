@@ -11,7 +11,7 @@ interface Box {
 
 type Layout = Record<string, Box | undefined>;
 
-const CONTENT = `<div class="article-body__content">
+const CONTENT = `<div class="article-body__content" id="content">
 	<p id="first">The first paragraph.</p>
 	<p id="saved">The saved   paragraph.</p>
 	<table><tr id="header"><th id="head">Stage</th></tr><tr><td id="cell">Crawl</td></tr></table>
@@ -24,11 +24,15 @@ const LAYOUT: Layout = {
 	head: undefined,
 	cell: { top: 700, height: 40 },
 	last: { top: 800, height: 100 },
+	content: { top: 100, height: 900 },
 };
 
 const SAVED: ReadingPlace = { words: "The saved paragraph.", block: 1, within: 25 };
 const SAVED_LINE = 450;
 const TOP = 0;
+const WINDOW_HEIGHT = 300;
+const REST = 3_000;
+const BETWEEN_SENDS = 15_000;
 
 function form(input: { article?: string; query?: string; place?: ReadingPlace }): string {
 	return renderReadingPlace({ action: `/queue/${input.article ?? "abc"}/place${input.query ?? ""}`, place: input.place });
@@ -51,7 +55,7 @@ function open(input: PageInput = {}) {
 	);
 	const { document } = dom.window;
 	const page = { scrollY: 0, layout: structuredClone(LAYOUT) };
-	const listeners = { scroll: () => {}, settle: () => {}, resize: () => {} };
+	const listeners = { scroll: () => {}, settle: () => {}, resize: () => {}, hidden: () => {}, input: () => {} };
 	const { HTMLElement: ElementPrototype, DOMRect } = dom.window;
 	const boxOf = (element: Element) => page.layout[element.id];
 	Object.defineProperty(ElementPrototype.prototype, "getClientRects", {
@@ -69,6 +73,20 @@ function open(input: PageInput = {}) {
 	});
 	if (input.focused) document.querySelector("button")?.focus();
 	const frames: (() => void)[] = [];
+	const clock = { now: 0, nextTimer: 1, timers: new Map<number, { at: number; callback: () => void }>() };
+	const sent: { path: string; words: string; block: string; within: string }[] = [];
+	const wait = (ms: number) => {
+		const until = clock.now + ms;
+		for (;;) {
+			const due = [...clock.timers].filter(([, timer]) => timer.at <= until).sort(([, a], [, b]) => a.at - b.at)[0];
+			if (due === undefined) break;
+			const [id, timer] = due;
+			clock.timers.delete(id);
+			clock.now = timer.at;
+			timer.callback();
+		}
+		clock.now = until;
+	};
 	const scrollTo = (top: number) => {
 		page.scrollY = top;
 		listeners.scroll();
@@ -90,7 +108,35 @@ function open(input: PageInput = {}) {
 			listeners.resize = listener;
 		},
 		requestFrame: (callback) => frames.push(callback),
+		windowBottom: () => WINDOW_HEIGHT,
+		setTimer: (callback, delayMs) => {
+			const id = clock.nextTimer++;
+			clock.timers.set(id, { at: clock.now + delayMs, callback });
+			return id;
+		},
+		clearTimer: (timer) => {
+			if (timer !== undefined) clock.timers.delete(timer);
+		},
+		addHiddenListener: (listener) => {
+			listeners.hidden = listener;
+		},
+		addReaderInputListener: (listener) => {
+			listeners.input = listener;
+		},
+		send: (sentForm) => {
+			const value = (name: string) => String(sentForm.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value);
+			sent.push({
+				path: String(sentForm.getAttribute("hx-post")),
+				words: value("words"),
+				block: value("block"),
+				within: value("within"),
+			});
+		},
 	});
+	const rest = (top: number) => {
+		scrollTo(top);
+		wait(REST);
+	};
 	const swap = (next: { main: string; path?: string; scrolledTo?: number }) => {
 		const current = document.querySelector("main");
 		assert(current, "the page must hold a <main>");
@@ -112,7 +158,7 @@ function open(input: PageInput = {}) {
 		scrollTo(page.scrollY + height);
 		listeners.resize();
 	};
-	return { document, page, scrollTo, swap, lateContent, lateContentTheBrowserFollows };
+	return { document, page, scrollTo, swap, lateContent, lateContentTheBrowserFollows, wait, rest, sent, hide: () => listeners.hidden(), touch: () => listeners.input() };
 }
 
 function element(document: Document, id: string): HTMLElement {
@@ -263,5 +309,273 @@ describe("Holding the place while late content arrives", () => {
 		lateContent(48);
 
 		expect(page.scrollY).toBe(SAVED_LINE);
+	});
+});
+
+const UNREAD = { main: CONTENT + form({ place: undefined }) };
+const PLACE_PATH = "/queue/abc/place";
+const SAVED_AT_QUARTER = { path: PLACE_PATH, words: "The saved paragraph.", block: "1", within: "25" };
+const SAVED_AT_HALF = { ...SAVED_AT_QUARTER, within: "50" };
+const CLEARED = { path: PLACE_PATH, words: "", block: "", within: "" };
+const END = 700;
+
+describe("Noting where the reader stops", () => {
+	it("sends the line at the top edge after 3 seconds without scrolling", () => {
+		const { scrollTo, wait, sent } = open(UNREAD);
+		scrollTo(500);
+		wait(REST - 1);
+		scrollTo(SAVED_LINE);
+		wait(REST - 1);
+		expect(sent).toEqual([]);
+
+		wait(1);
+
+		expect(sent).toEqual([SAVED_AT_QUARTER]);
+	});
+
+	it("measures from under the pinned toolbar", () => {
+		const { rest, sent } = open({ ...UNREAD, edge: 72 });
+
+		rest(SAVED_LINE - 72);
+
+		expect(sent).toEqual([SAVED_AT_QUARTER]);
+	});
+
+	it("notes the next paragraph when the edge is between two", () => {
+		const { rest, sent } = open(UNREAD);
+
+		rest(350);
+
+		expect(sent).toEqual([{ ...SAVED_AT_QUARTER, within: "0" }]);
+	});
+
+	it("notes a whole percent, never the whole paragraph", () => {
+		const { rest, sent } = open(UNREAD);
+
+		rest(599.9);
+
+		expect(sent).toEqual([{ ...SAVED_AT_QUARTER, within: "99" }]);
+	});
+
+	it("never notes a block without a box", () => {
+		const { rest, sent } = open(UNREAD);
+
+		rest(650);
+
+		expect(sent).toEqual([{ path: PLACE_PATH, words: "Crawl", block: "3", within: "0" }]);
+	});
+
+	it("sends once in 15 seconds, with the latest place", () => {
+		const { rest, wait, sent } = open(UNREAD);
+		rest(500);
+		expect(sent).toEqual([SAVED_AT_HALF]);
+		rest(550);
+		rest(SAVED_LINE);
+
+		wait(BETWEEN_SENDS - 2 * REST - 1);
+		expect(sent).toHaveLength(1);
+		wait(1);
+
+		expect(sent).toEqual([SAVED_AT_HALF, SAVED_AT_QUARTER]);
+	});
+
+	it("sends a waiting place at once when the page is hidden, and only once", () => {
+		const { rest, wait, hide, sent } = open(UNREAD);
+		rest(500);
+		rest(SAVED_LINE);
+
+		hide();
+		hide();
+		wait(BETWEEN_SENDS);
+
+		expect(sent).toEqual([SAVED_AT_HALF, SAVED_AT_QUARTER]);
+	});
+
+	it("sends nothing for a waiting place the reader left again for the stored one", () => {
+		const { rest, wait, sent } = open(UNREAD);
+		rest(500);
+		rest(SAVED_LINE);
+		rest(500);
+
+		wait(BETWEEN_SENDS);
+
+		expect(sent).toEqual([SAVED_AT_HALF]);
+	});
+
+	it("sends into the form that replaced the one it opened with", () => {
+		const { rest, wait, swap, sent } = open(UNREAD);
+		rest(500);
+		rest(SAVED_LINE);
+
+		swap({ main: CONTENT + form({ place: undefined, query: "?queue=work" }) });
+		wait(BETWEEN_SENDS);
+
+		expect(sent).toEqual([SAVED_AT_HALF, { ...SAVED_AT_QUARTER, path: `${PLACE_PATH}?queue=work` }]);
+	});
+});
+
+describe("Clearing the place at the end of the text", () => {
+	it("clears a stored place after 3 seconds at the end of the text", () => {
+		const { scrollTo, wait, sent } = open();
+		scrollTo(END);
+		wait(REST - 1);
+		expect(sent).toEqual([]);
+
+		wait(1);
+
+		expect(sent).toEqual([CLEARED]);
+	});
+
+	it("clears within 15 seconds of a send, and drops the waiting place", () => {
+		const { rest, wait, sent } = open(UNREAD);
+		rest(500);
+		rest(SAVED_LINE);
+
+		rest(END);
+		expect(sent).toEqual([SAVED_AT_HALF, CLEARED]);
+		wait(BETWEEN_SENDS);
+
+		expect(sent).toHaveLength(2);
+	});
+
+	it("waits 15 seconds after the clear before the next place", () => {
+		const { rest, wait, sent } = open();
+		rest(END);
+
+		rest(500);
+		expect(sent).toEqual([CLEARED]);
+		wait(BETWEEN_SENDS - REST);
+
+		expect(sent).toEqual([CLEARED, SAVED_AT_HALF]);
+	});
+
+	it("keeps the place just before the end", () => {
+		const { rest, sent } = open();
+
+		rest(END - 1);
+
+		expect(sent).toEqual([{ path: PLACE_PATH, words: "Crawl", block: "3", within: "0" }]);
+	});
+
+	it("sends nothing at the end when no place is stored", () => {
+		const { rest, sent } = open(UNREAD);
+
+		rest(END);
+
+		expect(sent).toEqual([]);
+	});
+});
+
+describe("Noting nothing", () => {
+	it("while the page holds the stored line", () => {
+		const { wait, lateContent, sent } = open();
+		lateContent(48);
+
+		wait(REST);
+
+		expect(sent).toEqual([]);
+	});
+
+	it.each(["reload", "back_forward"])("on a %s until the reader's own input", (navigationType) => {
+		const { rest, touch, sent } = open({ ...UNREAD, navigationType });
+		rest(500);
+		expect(sent).toEqual([]);
+
+		touch();
+		rest(SAVED_LINE);
+
+		expect(sent).toEqual([SAVED_AT_QUARTER]);
+	});
+
+	it("when the reader rests at the stored place again", () => {
+		const { rest, scrollTo, sent } = open();
+		scrollTo(20);
+
+		rest(SAVED_LINE);
+
+		expect(sent).toEqual([]);
+	});
+
+	it.each([
+		{ title: "a page without a form", main: CONTENT },
+		{ title: "an article without text", main: form({ place: SAVED }) },
+		{ title: "a split text", main: `${CONTENT}<nav class="article-body__section-pager"></nav>${form({ place: undefined })}` },
+		{ title: "a text whose blocks have no box", main: `<div class="article-body__content" id="content"><p>Hidden</p></div>${form({ place: SAVED })}` },
+	])("on $title", ({ main }) => {
+		const { rest, sent } = open({ main });
+
+		rest(500);
+
+		expect(sent).toEqual([]);
+	});
+
+	it("while the text itself is hidden", () => {
+		const { page, rest, sent } = open();
+		page.layout.content = undefined;
+
+		rest(500);
+
+		expect(sent).toEqual([]);
+	});
+
+	it("while a link's target is at the edge", () => {
+		const { rest, sent } = open({ ...UNREAD, hash: "#saved" });
+
+		rest(401);
+		expect(sent).toEqual([]);
+		rest(402);
+
+		expect(sent).toEqual([{ ...SAVED_AT_QUARTER, within: "1" }]);
+	});
+
+	it("before the first paragraph has left the page", () => {
+		const { rest, sent } = open(UNREAD);
+
+		rest(299);
+		expect(sent).toEqual([]);
+		rest(300);
+
+		expect(sent).toEqual([{ ...SAVED_AT_QUARTER, within: "0" }]);
+	});
+
+	it("when the text ends above the edge but not above the window's bottom", () => {
+		const { page, rest, sent } = open(UNREAD);
+		page.layout.content = { top: 100, height: 5_000 };
+
+		rest(900);
+
+		expect(sent).toEqual([]);
+	});
+
+	it.each([
+		{ title: "the reader rested", leave: (_wait: (ms: number) => void) => {} },
+		{ title: "the reader was still resting", leave: (wait: (ms: number) => void) => wait(REST - 1) },
+	])("for an article that another one replaced after $title", ({ leave }) => {
+		const { rest, scrollTo, wait, swap, hide, sent } = open(UNREAD);
+		rest(500);
+		rest(SAVED_LINE);
+		scrollTo(550);
+		leave(wait);
+
+		swap({ main: CONTENT + form({ article: "next", place: undefined }), path: "/queue/next/view" });
+		hide();
+		wait(BETWEEN_SENDS);
+
+		expect(sent).toEqual([SAVED_AT_HALF]);
+	});
+
+	it("for an article that has replaced another one but has not settled yet", () => {
+		const { document, rest, scrollTo, wait, hide, sent } = open(UNREAD);
+		rest(500);
+		rest(SAVED_LINE);
+		scrollTo(550);
+		const main = document.querySelector("main");
+		assert(main, "the page must hold a <main>");
+
+		main.innerHTML = CONTENT + form({ article: "next", place: undefined });
+		wait(REST);
+		hide();
+
+		expect(sent).toEqual([SAVED_AT_HALF]);
 	});
 });

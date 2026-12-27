@@ -656,6 +656,7 @@ export const enUS = {
 			readTimestamps: "Read timestamps",
 			wordCounts: "Word counts and estimated read times",
 			highlights: "Highlights and notes, with the passage and your note",
+			readingPlace: "Your place in an article, as the first words of the paragraph",
 			highlightsDeleted: "Highlights and notes are deleted with the article, and with your account. When you remove articles with Bulk Action, they are kept for 30 days so you can restore the articles, and are then deleted unless one of your readlists holds the article, or holds a link Readplace has not been able to open yet that may lead to it.",
 		},
 		format: {

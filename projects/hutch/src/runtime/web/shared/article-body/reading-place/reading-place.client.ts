@@ -11,6 +11,12 @@ export interface ReadingPlaceDeps {
 	addSettleListener: (listener: () => void) => void;
 	addResizeListener: (listener: () => void) => void;
 	requestFrame: (callback: () => void) => void;
+	windowBottom: () => number;
+	setTimer: (callback: () => void, delayMs: number) => number;
+	clearTimer: (timer: number | undefined) => void;
+	addHiddenListener: (listener: () => void) => void;
+	addReaderInputListener: (listener: () => void) => void;
+	send: (form: Element) => void;
 }
 
 interface Target {
@@ -26,7 +32,18 @@ interface Hold {
 	top: number;
 }
 
+interface Noted {
+	path: string;
+	fields: Fields;
+}
+
+type Fields = Record<"words" | "block" | "within", string>;
+
+const REST_MS = 3_000;
+const BETWEEN_SENDS_MS = 15_000;
+const NO_PLACE: Fields = { words: "", block: "", within: "" };
 const FORM = "[data-reading-place]";
+const SPLIT_TEXT = ".article-body__section-pager";
 const TARGET_PARAMS = ["section", "t", "note"];
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -37,16 +54,24 @@ function pathOf(form: Element): string {
 	return String(form.getAttribute("hx-post")).split("?")[0];
 }
 
-function storedValue(form: Element, name: string): string {
+function fieldOf(form: Element, name: string): HTMLInputElement {
 	const field = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
 	assert(field, `the reading place form must hold ${name}`);
-	return field.value;
+	return field;
+}
+
+function storedValue(form: Element, name: string): string {
+	return fieldOf(form, name).value;
 }
 
 export function initReadingPlace(deps: ReadingPlaceDeps): void {
 	const { document } = deps;
 	let path: string | undefined;
 	let hold: Hold | undefined;
+	let resting: number | undefined;
+	let waiting: Noted | undefined;
+	let betweenSends: number | undefined;
+	let browserPlaced = false;
 
 	function linkNamesTarget(): boolean {
 		const { hash, search } = deps.address();
@@ -95,7 +120,10 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 		const newPath = form === null ? undefined : pathOf(form);
 		if (newPath === path) return;
 		path = newPath;
+		browserPlaced = input.browserPlaces;
 		hold = undefined;
+		waiting = undefined;
+		deps.clearTimer(resting);
 		if (form === null || input.browserPlaces || linkNamesTarget()) return;
 		const target = storedTarget(form);
 		if (target === undefined) return;
@@ -111,8 +139,72 @@ export function initReadingPlace(deps: ReadingPlaceDeps): void {
 		return held.shown.isConnected && (Math.abs(deps.scrollY() - held.scrollY) <= 1 || browserKeptLine(held));
 	}
 
+	function linkHoldsLine(): boolean {
+		const target = document.getElementById(decodeURIComponent(deps.address().hash.slice(1)));
+		return target !== null && Math.abs(target.getBoundingClientRect().top - deps.edge()) <= 1;
+	}
+
+	function placeAtEdge(content: HTMLElement): Fields | undefined {
+		const edge = deps.edge();
+		const blocks = readingBlocks(content);
+		const shown = blocks.filter(hasBox).map((block) => ({ block, box: block.getBoundingClientRect() }));
+		if (shown.length === 0 || shown[0].box.bottom > edge) return undefined;
+		const spanning = shown.filter(({ box }) => box.top <= edge && box.bottom > edge);
+		const line = spanning.at(-1) ?? shown.find(({ box }) => box.top > edge);
+		if (line === undefined) return undefined;
+		const above = Math.max(0, edge - line.box.top) / line.box.height;
+		return {
+			words: wordsOf(line.block),
+			block: String(blocks.indexOf(line.block)),
+			within: String(Math.min(99, Math.floor(above * 100))),
+		};
+	}
+
+	function send(form: Element, fields: Fields): void {
+		waiting = undefined;
+		for (const [name, value] of Object.entries(fields)) fieldOf(form, name).value = value;
+		deps.send(form);
+		deps.clearTimer(betweenSends);
+		betweenSends = deps.setTimer(() => {
+			betweenSends = undefined;
+			sendWaiting();
+		}, BETWEEN_SENDS_MS);
+	}
+
+	function sendWaiting(): void {
+		const noted = waiting;
+		waiting = undefined;
+		const form = document.querySelector(FORM);
+		if (noted === undefined || form === null || pathOf(form) !== noted.path) return;
+		send(form, noted.fields);
+	}
+
+	function noteRest(): void {
+		const form = document.querySelector(FORM);
+		const content = readingContent(document);
+		if (form === null || pathOf(form) !== path || content === null || !hasBox(content)) return;
+		if (document.querySelector(SPLIT_TEXT) !== null || linkHoldsLine()) return;
+		if (content.getBoundingClientRect().bottom <= deps.windowBottom()) {
+			waiting = undefined;
+			if (storedValue(form, "words") !== "") send(form, NO_PLACE);
+			return;
+		}
+		const fields = placeAtEdge(content);
+		if (fields === undefined) return;
+		const stored = Object.entries(fields).every(([name, value]) => storedValue(form, name) === value);
+		waiting = stored ? undefined : { path: pathOf(form), fields };
+		if (betweenSends === undefined) sendWaiting();
+	}
+
 	deps.addScrollListener(() => {
-		if (hold !== undefined && !goesOn(hold)) hold = undefined;
+		if (browserPlaced || (hold !== undefined && goesOn(hold))) return;
+		hold = undefined;
+		deps.clearTimer(resting);
+		resting = deps.setTimer(noteRest, REST_MS);
+	});
+	deps.addHiddenListener(sendWaiting);
+	deps.addReaderInputListener(() => {
+		browserPlaced = false;
 	});
 	deps.addResizeListener(() => {
 		if (hold === undefined) return;
